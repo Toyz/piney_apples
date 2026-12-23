@@ -166,6 +166,7 @@ impl Codex {
         index.enemies(v, &foes, &keywords, &story, &open);
         index.story(&story);
         index.spring(f, &open);
+        index.foods(&keywords);
         Codex {
             volume: v,
             items: items::all(b),
@@ -712,6 +713,63 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Each Grunty food has the fields or the dungeons that hold it; the
+    /// area page names the area's.
+    #[test]
+    fn grunty_foods_by_field_and_dungeon() {
+        use keywords::FieldKind;
+        let food = |row| ItemId::of_food(row);
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let lies = |id| {
+                let s = c.sources(id).iter();
+                s.filter(|s| {
+                    matches!(s, Source::FieldFood { .. } | Source::DungeonFood { .. } | Source::LakeFood { .. })
+                })
+                .cloned()
+                .collect()
+            };
+            let none: Vec<i32> = (22..38).filter(|&r| Vec::is_empty(&lies(food(r)))).collect();
+            assert!(none.is_empty(), "{v:?}: {none:?}");
+            assert_eq!(lies(food(33)), [Source::LakeFood { odds: 30 }], "{v:?}");
+            assert_eq!(lies(food(25)), [Source::FieldFood { kind: FieldKind::Cactus }], "{v:?}");
+            let under = |under| Source::DungeonFood { under, odds: 20 };
+            assert_eq!(lies(food(34)), [under(FieldKind::Ruins), under(FieldKind::Meadow)], "{v:?}");
+            assert_eq!(lies(food(22)).len(), 11, "{v:?}: the Golden Egg");
+            // A story area's page: its kind of field and both its foods.
+            let k = &c.keywords;
+            for a in k.stories.iter().filter_map(|s| k.story_area(s.code)) {
+                assert_eq!(a.foods.field.is_none(), a.lake() || a.story_map, "{v:?} {:?}", a.story);
+                assert!(a.foods.lake.is_none() || a.lake(), "{v:?} {:?}", a.story);
+                let what = &c.area_sections(&a)[0];
+                assert!(what.links().contains(&Link::Item(a.foods.dungeon)), "{v:?} {:?}", a.story);
+            }
+        }
+    }
+
+    /// The Flag Race's prizes are Mutation's on, in the open towns with a
+    /// ranch; the breeder's flute is every volume's.
+    #[test]
+    fn race_prizes_and_the_flute() {
+        let flute = ItemId { category: Category::Item(Kind::Key), id: 49 };
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            assert_eq!(c.sources(flute), [Source::Breeder], "{v:?}");
+            let mut towns: Vec<Town> = Vec::new();
+            for i in &c.items {
+                towns.extend(c.sources(i.id).iter().filter_map(|s| match s {
+                    Source::Race { town, .. } => Some(*town),
+                    _ => None,
+                }));
+            }
+            towns.sort_by_key(|&t| t as i32);
+            towns.dedup();
+            let open = c.servers().len();
+            let want: &[Town] = if v == Volume::Inf { &[] } else { &Town::ALL[1..open] };
+            assert_eq!(towns, want, "{v:?}");
         }
     }
 

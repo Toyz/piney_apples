@@ -2527,12 +2527,11 @@ impl DungeonArea {
     /// dungeon: its type, the story rows, the slots of [`Self::gim_slots`],
     /// each room's turn, `lakeFlag` (the lake types), and `WORLD_MAN`'s
     /// `timeSym` ([`crate::area::WorldMan::time_sym`]), `GetFieldAttrb()`
-    /// and `GetFood()` (by the dungeon's type: 34-37 for types 0-7 in fours,
-    /// 33 for the lakes, else 23).
+    /// and `GetFood()` (`dungeon_food`).
     pub fn dungeon_gims(&mut self, field_attr: i32, time_sym: bool) -> piney_battle::enemy::entry::DungeonGims {
         use piney_battle::enemy::entry::{DungeonGims, EditGim, EditRoom};
         let slots = self.gim_slots();
-        let food = self.def.food;
+        let food = piney_battle::enemy::entry::dungeon_food(self.dtype);
         let edit = self.edit.map(|e| {
             e.gimmicks
                 .iter()
@@ -2880,6 +2879,31 @@ mod tests {
             let room = d.room.as_ref().unwrap();
             let drawn = room.objects.iter().filter(|o| d.rooms.obj_models.contains_key(&o.target)).count();
             assert!(drawn > 0, "field {field}: the statue room's pieces");
+        }
+    }
+
+    /// A lake has box places (`OBJ_0ppi*`) for its food, up to six of
+    /// them and some lakes none; another field kind's dungeon always has.
+    #[test]
+    fn lakes_have_box_places() {
+        for (volume, disc) in Volume::ALL.into_iter().zip(["infection", "mutation", "outbreak", "quarantine"]) {
+            let Some(archive) = crate::town::tests::archive_of(disc) else { continue };
+            let boxes = |field_type: u32| {
+                (0..8u32).map(move |n| (field_type, n.wrapping_mul(0x9e37_79b9) & 0x7fff_ffff)).map(
+                    |(field_type, s)| {
+                        let dungeon_seed = [s, s ^ 0x55, s ^ 0xaa];
+                        let wm =
+                            WorldMan { field_type, dungeon_seed, level_max: 3, room_max: 7, ..WorldMan::default() };
+                        let mut scene = Scene::init(volume);
+                        scene.area = 2;
+                        let mut d = DungeonArea::new(&archive, &wm, &scene, &mut dungeon::Rng::new(0)).unwrap();
+                        d.gim_slots().iter().filter(|s| s.kind == 0).count()
+                    },
+                )
+            };
+            let lakes: Vec<usize> = boxes(4).collect();
+            assert!(lakes.contains(&0) && lakes.iter().any(|&n| n > 3), "{disc}: {lakes:?}");
+            assert!(boxes(0).all(|n| n > 6), "{disc}");
         }
     }
 

@@ -37,6 +37,67 @@ impl Slot {
     }
 }
 
+/// The kinds of field (`fieldType` 0-10), named for what stands in them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FieldKind {
+    /// Molten ground under black mountains.
+    Lava,
+    /// Burnt ground, giant axes and helmets stuck in it.
+    Battlefield,
+    Cactus,
+    Desert,
+    /// No field: the gate leads into the woods round a lake.
+    Lake,
+    Snow,
+    Ice,
+    /// Bare ground among broken walls hung with banners.
+    Ruins,
+    Badlands,
+    Autumn,
+    Meadow,
+}
+
+impl FieldKind {
+    pub const ALL: [FieldKind; 11] = [
+        FieldKind::Lava,
+        FieldKind::Battlefield,
+        FieldKind::Cactus,
+        FieldKind::Desert,
+        FieldKind::Lake,
+        FieldKind::Snow,
+        FieldKind::Ice,
+        FieldKind::Ruins,
+        FieldKind::Badlands,
+        FieldKind::Autumn,
+        FieldKind::Meadow,
+    ];
+
+    pub fn of(field_type: i32) -> Option<FieldKind> {
+        FieldKind::ALL.get(usize::try_from(field_type).ok()?).copied()
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            FieldKind::Lava => "lava field",
+            FieldKind::Battlefield => "scorched battlefield",
+            FieldKind::Cactus => "cactus land",
+            FieldKind::Desert => "desert",
+            FieldKind::Lake => "forest lake",
+            FieldKind::Snow => "snowfield",
+            FieldKind::Ice => "ice field",
+            FieldKind::Ruins => "ruined fortress",
+            FieldKind::Badlands => "red badlands",
+            FieldKind::Autumn => "autumn wood",
+            FieldKind::Meadow => "green meadow",
+        }
+    }
+
+    /// The food `WORLD::SetFood` lays in it (none for the lake).
+    pub fn food(self) -> Option<ItemId> {
+        (self != FieldKind::Lake).then(|| ItemId::of_food(entry::field_food(self as i32)))
+    }
+}
+
 /// What a word pins of the area (`WORDPARAM +0x0c .. +0x2c`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pin {
@@ -56,7 +117,9 @@ impl Pin {
     /// player can weigh).
     pub fn name(self) -> String {
         match self {
-            Pin::FieldType(_) => "the kind of field".into(),
+            Pin::FieldType(n) => {
+                FieldKind::of(n).map_or("the kind of field".into(), |k| format!("the kind of field ({})", k.name()))
+            }
             Pin::DungeonSize(_) => "the dungeon's size".into(),
             Pin::Weather(_) => "the sky".into(),
             Pin::Ground(_) => "the hills".into(),
@@ -191,6 +254,22 @@ pub fn time_name(t: u32) -> &'static str {
     ["day", "evening", "night"].get(t as usize).copied().unwrap_or("night")
 }
 
+/// An area's Grunty foods (`GetFood()`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Foods {
+    /// Lying about its field: none with a lake for one, or on a story map.
+    pub field: Option<ItemId>,
+    /// In its lake's box places.
+    pub lake: Option<ItemId>,
+    /// In its dungeon's.
+    pub dungeon: ItemId,
+}
+
+/// The food of every lake (dungeon types 8 and 9).
+pub fn lake_food() -> ItemId {
+    ItemId::of_food(entry::dungeon_food(8))
+}
+
 /// An area an address makes on a server.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Area {
@@ -211,6 +290,7 @@ pub struct Area {
     /// the lake, for field type 4), and how it is made.
     pub floors: u32,
     pub dungeon: Dungeon,
+    pub foods: Foods,
     /// The `enemyTbl` rows each place registers (`ccRegisterEnemyList`).
     pub enemies: Vec<(Place, Vec<u16>)>,
     /// The items each area list can give at each place (`AreaItem`).
@@ -426,6 +506,12 @@ impl Keywords {
             protect: t.is_protect_area(code.event, false),
             skip_init: false,
         });
+        let field_food = FieldKind::of(a.field_type).filter(|_| !story_map).and_then(FieldKind::food);
+        let foods = Foods {
+            field: field_food,
+            lake: (!has_field && piney_data::dungeon::is_lake(types[0])).then(lake_food),
+            dungeon: ItemId::of_food(entry::dungeon_food(types[main])),
+        };
         let skies = field::skies(a.field_type as u32);
         Some(Area {
             server,
@@ -437,6 +523,7 @@ impl Keywords {
             level,
             floors,
             dungeon,
+            foods,
             enemies,
             items,
             story_map,
@@ -444,6 +531,13 @@ impl Keywords {
             spring,
             code,
         })
+    }
+
+    /// The food in the box places of a generated dungeon under a field of
+    /// `kind` (below the lake for a lake's).
+    pub fn dungeon_food(&self, kind: FieldKind) -> ItemId {
+        let types = self.tables.dungeon_rule().types(kind as u32, 0, 0, false);
+        ItemId::of_food(entry::dungeon_food(types[usize::from(kind == FieldKind::Lake)]))
     }
 
     /// Whether story area `code` has no field but a lake (field type 4):

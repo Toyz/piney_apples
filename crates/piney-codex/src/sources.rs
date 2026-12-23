@@ -1,7 +1,8 @@
 //! Where an item comes from and what takes it, from the tables that name
 //! items: the shops' stock, the areas' item lists, the time attack
-//! idols, what a new game carries, the trade lists, the wanted gifts and
-//! the Grunties' food. Built once a volume into an index by item.
+//! idols, what a new game carries, the trade lists, the Flag Race's
+//! prizes, the wanted gifts and the Grunties' food. Built once a volume
+//! into an index by item.
 
 use std::collections::HashMap;
 
@@ -11,6 +12,7 @@ use piney_data::volume::Volume;
 use piney_data::world::{Server, Town};
 
 use crate::items::{Category, ItemId, Kind};
+use crate::keywords::FieldKind;
 use crate::text::Text;
 
 /// The three shops of a Root Town (`VenderMenu`'s merchant types).
@@ -90,6 +92,16 @@ pub enum Holder {
     Member(u16),
 }
 
+/// How a Flag Race ends for its prize: the rank its time took (1-3), 4
+/// for one within a second of the third, else 0 (`enter_time`). Once a
+/// town has given a rank's prize three times it gives another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum RaceResult {
+    Ranked { rank: u8, gone: bool },
+    Close,
+    Unranked,
+}
+
 /// Where an item comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -121,6 +133,18 @@ pub enum Source {
     /// The Spring of Myst gives it as an axe: the answer that names it, or
     /// with the other axe for a piece it does not know.
     SpringAxe,
+    /// A Grunty food lying in the fields of a kind (`WORLD::SetFood`).
+    FieldFood { kind: FieldKind },
+    /// A Grunty food in a box's place (`SetItemBox`), `odds` in 100, in the
+    /// dungeons under fields of a kind.
+    DungeonFood { under: FieldKind, odds: u8 },
+    /// The same in a lake, its food for the egg too.
+    LakeFood { odds: u8 },
+    /// A town's Flag Race gives it (menu 88, from Mutation on).
+    Race { town: Town, result: RaceResult },
+    /// A breeder's gift for a Grunty grown into a kind its town has not,
+    /// while Kite has none (`BreederMenu`).
+    Breeder,
 }
 
 /// What takes an item.
@@ -185,7 +209,48 @@ impl Index {
             let id = ItemId { category: Category::Item(Kind::Key), id: 26 + k as u16 };
             ix.use_(Some(id), Use::Food(*food));
         }
+        ix.source(Some(ItemId { category: Category::Item(Kind::Key), id: GRUNTY_FLUTE }), Source::Breeder);
+        ix.races(volume);
         ix
+    }
+
+    /// The Flag Race's prizes (`race::prizes` by server 1-4 and result).
+    fn races(&mut self, volume: Volume) {
+        if volume == Volume::Inf {
+            return;
+        }
+        let t = piney_data::tables::race::of(volume);
+        for (gone, table) in [(false, t.prizes), (true, t.prizes_gone)] {
+            for (town, row) in Town::ALL.into_iter().skip(1).zip(table) {
+                for (k, p) in row.iter().enumerate() {
+                    let result = match k {
+                        1..=3 => RaceResult::Ranked { rank: k as u8, gone },
+                        4 => RaceResult::Close,
+                        _ => RaceResult::Unranked,
+                    };
+                    // Only a rank's prize runs out.
+                    if gone && !matches!(result, RaceResult::Ranked { .. }) {
+                        continue;
+                    }
+                    self.source(
+                        ItemId::of_code(i32::from(p.cat) << 16 | i32::from(p.id)),
+                        Source::Race { town, result },
+                    );
+                }
+            }
+        }
+    }
+
+    /// The Grunty foods of the fields and the dungeons (`set_item_box`: of
+    /// 100, a box place's 10 the Golden Egg and 20 the dungeon's food, a
+    /// lake's 30 its food).
+    pub(crate) fn foods(&mut self, k: &crate::keywords::Keywords) {
+        for kind in FieldKind::ALL {
+            self.source(kind.food(), Source::FieldFood { kind });
+            self.source(Some(k.dungeon_food(kind)), Source::DungeonFood { under: kind, odds: 20 });
+            self.source(Some(ItemId::of_food(GOLDEN_EGG)), Source::DungeonFood { under: kind, odds: 10 });
+        }
+        self.source(Some(crate::keywords::lake_food()), Source::LakeFood { odds: 30 });
     }
 
     /// The items the volume's events give.
@@ -321,7 +386,7 @@ impl Index {
         let town_open = |t: Town| Server::from_index(t as i32).is_some_and(|s| open.contains(&s));
         for v in self.sources.values_mut() {
             v.retain(|s| match s {
-                Source::Shop { town, .. } => town_open(*town),
+                Source::Shop { town, .. } | Source::Race { town, .. } => town_open(*town),
                 Source::AreaList { server, .. } => open.contains(server),
                 _ => true,
             });
@@ -443,6 +508,11 @@ impl Index {
         }
     }
 }
+
+/// The breeder's gift (`breeder::PG_GIFT`), a key item.
+const GRUNTY_FLUTE: u16 = 49;
+/// The Golden Egg's gimmick row, any dungeon's but a lake's.
+pub(crate) const GOLDEN_EGG: i32 = 22;
 
 /// Whether member `sid`'s row of `gift_wants` is all blank entries
 /// (category 0, id 0: zero bytes in the executable). The game's check

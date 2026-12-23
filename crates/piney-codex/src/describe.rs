@@ -6,8 +6,8 @@
 use std::collections::BTreeMap;
 
 use crate::items::{self, Category, Item, ItemId, Stat};
-use crate::keywords::{Area, Dungeon, Place};
-use crate::sources::{AreaList, Holder, Source, Trader, Use};
+use crate::keywords::{Area, Dungeon, FieldKind, Place};
+use crate::sources::{AreaList, Holder, RaceResult, Source, Trader, Use};
 use crate::{Codex, Element, Link, Piece};
 
 /// A table: a row per thing, a column per place, a mark where it is.
@@ -286,7 +286,77 @@ impl Codex {
             }
         }
         out.extend(self.spring_source_lines(id));
+        out.extend(self.food_source_lines(id));
+        out.extend(self.race_source_lines(id));
+        if all.contains(&Source::Breeder) {
+            out.push(vec![text(
+                "A breeder's gift to Kite, while he has none, when a Grunty grows into a kind the town does not have",
+            )]);
+        }
         out
+    }
+
+    /// A Grunty food's fields and dungeons, a line each.
+    fn food_source_lines(&self, id: ItemId) -> Vec<Vec<Piece>> {
+        let all = self.sources(id);
+        let named = |kinds: Vec<FieldKind>| and(&kinds.iter().map(|k| k.name().to_string()).collect::<Vec<_>>());
+        let fields: Vec<FieldKind> = all
+            .iter()
+            .filter_map(|s| match s {
+                Source::FieldFood { kind } => Some(*kind),
+                _ => None,
+            })
+            .collect();
+        let mut out = Vec::new();
+        if !fields.is_empty() {
+            out.push(vec![text(format!("Lies in fields of this kind: {}", named(fields)))]);
+        }
+        let mut dungeons: BTreeMap<u8, Vec<FieldKind>> = BTreeMap::new();
+        for s in all {
+            if let Source::DungeonFood { under, odds } = s {
+                dungeons.entry(*odds).or_default().push(*under);
+            }
+        }
+        for (odds, under) in dungeons {
+            let place = format!("Stands in a treasure box's place {odds} times in 100");
+            out.push(vec![text(match under.len() == FieldKind::ALL.len() {
+                true => format!("{place}, in any dungeon but a lake"),
+                false => format!("{place}, in dungeons under: {}", named(under)),
+            })]);
+        }
+        for s in all {
+            if let Source::LakeFood { odds } = s {
+                out.push(vec![text(format!("Stands in a treasure box's place {odds} times in 100, in a forest lake"))]);
+            }
+        }
+        out
+    }
+
+    /// The Flag Races that give an item, a line for each result.
+    fn race_source_lines(&self, id: ItemId) -> Vec<Vec<Piece>> {
+        let mut races: BTreeMap<RaceResult, Vec<String>> = BTreeMap::new();
+        for s in self.sources(id) {
+            if let Source::Race { town, result } = s {
+                races.entry(*result).or_default().push(self.town_name(*town).trim().to_string());
+            }
+        }
+        let place = |rank: u8| ["first", "second", "third"].get(usize::from(rank) - 1).copied().unwrap_or("third");
+        races
+            .into_iter()
+            .map(|(result, towns)| {
+                let what = match result {
+                    RaceResult::Ranked { rank, gone: false } => {
+                        format!("for {} place (three in each town)", place(rank))
+                    }
+                    RaceResult::Ranked { rank, gone: true } => {
+                        format!("for {} place, once the town's three first prizes for it are gone", place(rank))
+                    }
+                    RaceResult::Close => "for a time less than a second behind third place".to_string(),
+                    RaceResult::Unranked => "for any slower time".to_string(),
+                };
+                vec![text(format!("The Flag Race's prize at {} {what}", and(&towns)))]
+            })
+            .collect()
     }
 
     /// A use as a line, its items linked.
@@ -890,7 +960,7 @@ impl Codex {
         let objects = ["most of its", "more of its", "all its"].get(at.object as usize).copied().unwrap_or("its");
         what.push(vec![text(match (a.field, a.story_map) {
             (_, true) => "Its field is the story's own map".to_string(),
-            (Some(_), _) => format!("Its field has {hills} small hills and {objects} scenery"),
+            (Some(_), _) => format!("Its field is {}, with {hills} small hills and {objects} scenery", kind(a)),
             (None, _) => "No field: its gate leads into a lake".to_string(),
         })]);
         what.push(vec![text(match (a.dungeon, a.floors, a.lake()) {
@@ -902,6 +972,23 @@ impl Codex {
         if a.code.time_sym {
             what.push(vec![text("Its dungeon ends at a time attack idol")]);
         }
+        if let Some(food) = a.foods.field {
+            what.push(vec![text("Grunty food in its field: "), self.item_link(food)]);
+        }
+        if let Some(food) = a.foods.lake {
+            what.push(vec![
+                text("Grunty food in its lake, in a treasure box's place: "),
+                self.item_link(food),
+                text(" 30 times in 100"),
+            ]);
+        }
+        what.push(vec![
+            text("Grunty food in its dungeon, in a treasure box's place: "),
+            self.item_link(a.foods.dungeon),
+            text(" 20 times in 100, "),
+            self.item_link(ItemId::of_food(crate::sources::GOLDEN_EGG)),
+            text(" 10"),
+        ]);
         let mut words = vec![vec![text(
             "Where two words set the same thing, the one of higher priority wins; what no word sets the address's own draw decides.",
         )]];
@@ -1020,6 +1107,16 @@ fn behaviour_lines(b: &crate::enemies::Behaviour) -> Vec<Vec<Piece>> {
     .into_iter()
     .map(|l| vec![text(l)])
     .collect()
+}
+
+/// An area's kind of field with its article: "an ice field".
+fn kind(a: &Area) -> String {
+    let name = FieldKind::of(a.code.attrs.field_type).map_or("field", FieldKind::name);
+    match name {
+        "cactus land" | "red badlands" => name.into(),
+        _ if name.starts_with(['a', 'e', 'i', 'o', 'u']) => format!("an {name}"),
+        _ => format!("a {name}"),
+    }
 }
 
 fn plural(n: u32) -> &'static str {

@@ -24,9 +24,9 @@ pub enum RoomStep {
 }
 
 /// A dungeon type: the lakes (types 8 and 9, a field type 4 area's,
-/// open to the sky: one floor, no event rooms, statues), `GetFood()`'s
-/// gimmick, `EntryBreakObject`'s rows (none in the lakes), the story
-/// rooms' `ROOM_INFO` family (`sroom_infoE`, types t and t + 4 share it),
+/// open to the sky: one floor, no event rooms, statues),
+/// `EntryBreakObject`'s rows (none in the lakes), the story rooms'
+/// `ROOM_INFO` family (`sroom_infoE`, types t and t + 4 share it),
 /// `MoveDoor`'s sound (its jump tables @8659 and @8664) and whether an
 /// open door's leaf leaves the hit list; its systems; `SetRoom`'s steps;
 /// `Draw`'s steps awake and asleep. One `static` a type.
@@ -35,7 +35,6 @@ pub struct DungeonDef {
     pub class: GameClass,
     pub ty: u8,
     pub lake: bool,
-    pub food: i32,
     pub breakables: Option<[i32; 4]>,
     pub family: usize,
     pub door_se: i32,
@@ -189,7 +188,6 @@ pub const BASE_DUNGEON: DungeonDef = DungeonDef {
     class: GameClass::Dungeon,
     ty: 0,
     lake: false,
-    food: 23,
     breakables: None,
     family: 4,
     door_se: 45,
@@ -211,7 +209,6 @@ const BREAK_3: [i32; 4] = [13, 14, 11, 12];
 
 pub static DUNGEON_0: DungeonDef = DungeonDef {
     ty: 0,
-    food: 34,
     breakables: Some(BREAK_0),
     family: 4,
     door_se: 45,
@@ -227,7 +224,6 @@ pub static DUNGEON_0: DungeonDef = DungeonDef {
 
 pub static DUNGEON_1: DungeonDef = DungeonDef {
     ty: 1,
-    food: 35,
     breakables: Some(BREAK_1),
     family: 5,
     door_se: 46,
@@ -243,7 +239,6 @@ pub static DUNGEON_1: DungeonDef = DungeonDef {
 
 pub static DUNGEON_2: DungeonDef = DungeonDef {
     ty: 2,
-    food: 36,
     breakables: Some(BREAK_2),
     family: 6,
     door_se: 47,
@@ -259,7 +254,6 @@ pub static DUNGEON_2: DungeonDef = DungeonDef {
 
 pub static DUNGEON_3: DungeonDef = DungeonDef {
     ty: 3,
-    food: 37,
     breakables: Some(BREAK_3),
     family: 7,
     door_se: 51,
@@ -276,7 +270,6 @@ pub static DUNGEON_3: DungeonDef = DungeonDef {
 
 pub static DUNGEON_4: DungeonDef = DungeonDef {
     ty: 4,
-    food: 34,
     breakables: Some(BREAK_0),
     family: 4,
     door_se: 45,
@@ -292,7 +285,6 @@ pub static DUNGEON_4: DungeonDef = DungeonDef {
 
 pub static DUNGEON_5: DungeonDef = DungeonDef {
     ty: 5,
-    food: 35,
     breakables: Some(BREAK_1),
     family: 5,
     door_se: 46,
@@ -308,7 +300,6 @@ pub static DUNGEON_5: DungeonDef = DungeonDef {
 
 pub static DUNGEON_6: DungeonDef = DungeonDef {
     ty: 6,
-    food: 36,
     breakables: Some(BREAK_2),
     family: 6,
     door_se: 47,
@@ -324,7 +315,6 @@ pub static DUNGEON_6: DungeonDef = DungeonDef {
 
 pub static DUNGEON_7: DungeonDef = DungeonDef {
     ty: 7,
-    food: 37,
     breakables: Some(BREAK_3),
     family: 7,
     door_se: 51,
@@ -344,7 +334,6 @@ pub static DUNGEON_7: DungeonDef = DungeonDef {
 pub static DUNGEON_8: DungeonDef = DungeonDef {
     ty: 8,
     lake: true,
-    food: 33,
     family: 4,
     door_se: 48,
     leaf_off: true,
@@ -362,7 +351,6 @@ pub static DUNGEON_8: DungeonDef = DungeonDef {
 pub static DUNGEON_9: DungeonDef = DungeonDef {
     ty: 9,
     lake: true,
-    food: 33,
     family: 5,
     door_se: 48,
     leaf_off: true,

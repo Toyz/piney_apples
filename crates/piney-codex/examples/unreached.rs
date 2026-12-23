@@ -1,18 +1,14 @@
 //! What the discs' tables hold and no volume gives or places
 //! (docs/content/unused.md): the items without a source in any of the four,
-//! and each volume's enemies seen nowhere, as `Codex` counts both. What it
-//! has no source for yet is added here: the Flag Race's prizes, the Grunty
-//! foods and the breeder's gift. Reads the discs under `work/`.
+//! and each volume's enemies seen nowhere, as `Codex` counts both. Reads the
+//! discs under `work/`.
 
 use std::collections::{BTreeMap, HashSet};
 
 use piney_codex::Codex;
-use piney_codex::items::{Category, ItemId, Kind};
+use piney_codex::items::{Category, ItemId};
 use piney_data::volume::Volume;
 
-/// The key items a field, a dungeon's box (`GetFood()`) or a breeder gives.
-const FOODS: std::ops::Range<u16> = 26..42;
-const FLUTE: u16 = 49;
 /// The key items that name the desktop's pictures, tunes and films.
 const DESKTOP: [&str; 3] = ["Image ", "BGM ", "Movie "];
 
@@ -27,7 +23,7 @@ fn main() {
             .map(|e| format!("{} {}", e.row, e.name))
             .collect();
         println!("{volume:?}: {} enemies nothing places: {}", unseen.len(), unseen.join(", "));
-        let given = given(*volume, codex);
+        let given = given(codex);
         let here = codex.items.iter().filter(|i| !given.contains(&i.id));
         let here: BTreeMap<ItemId, String> = here.map(|i| (i.id, i.name.to_string())).collect();
         println!("{volume:?}: {} of {} items nothing gives", here.len(), codex.items.len());
@@ -52,9 +48,8 @@ fn main() {
     }
 }
 
-/// Every item something in `volume` gives.
-fn given(volume: Volume, codex: &Codex) -> HashSet<ItemId> {
-    let key = |id| ItemId { category: Category::Item(Kind::Key), id };
+/// Every item something in the volume gives.
+fn given(codex: &Codex) -> HashSet<ItemId> {
     let mut all: HashSet<ItemId> = codex.items.iter().map(|i| i.id).filter(|&i| !codex.sources(i).is_empty()).collect();
     // A town's pick of equipment for a walking PC reads the ladders.
     for l in &codex.ladders {
@@ -63,11 +58,5 @@ fn given(volume: Volume, codex: &Codex) -> HashSet<ItemId> {
     }
     // The members' own first weapons are most of the unique ones.
     all.extend(codex.members.iter().flat_map(|m| m.equipment.iter().copied()));
-    all.extend(FOODS.chain([FLUTE]).map(key));
-    if volume != Volume::Inf {
-        let race = piney_data::tables::race::of(volume);
-        let prizes = race.prizes.iter().chain(race.prizes_gone).flatten();
-        all.extend(prizes.filter_map(|p| ItemId::of_code(i32::from(p.cat) << 16 | i32::from(p.id))));
-    }
     all
 }

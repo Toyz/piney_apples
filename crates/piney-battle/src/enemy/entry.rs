@@ -2291,6 +2291,16 @@ pub fn field_food(field_type: i32) -> i32 {
     usize::try_from(field_type).ok().and_then(|t| FOOD.get(t)).copied().unwrap_or(23)
 }
 
+/// `WORLD_MAN::GetFood()` in a dungeon, by its type: 34-37 for types 0-7
+/// in fours, the lakes' 33, else 23.
+pub fn dungeon_food(dungeon_type: u8) -> i32 {
+    match dungeon_type {
+        0..=7 => 34 + i32::from(dungeon_type % 4),
+        8 | 9 => 33,
+        _ => 23,
+    }
+}
+
 /// A field gimmick's entry: row `id` at `pos`, `area` 1, `entRoot` -1,
 /// `game.field`'s, `land` 0.
 fn field_entry(cx: &Cx, id: i32, pos: V4) -> EntryParam {

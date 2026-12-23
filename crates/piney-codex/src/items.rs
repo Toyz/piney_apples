@@ -149,6 +149,12 @@ impl ItemId {
         Some(ItemId { category: Category::from_number(i32::from(l.category))?, id: u16::try_from(l.id).ok()? })
     }
 
+    /// The key item a Grunty food's gimmick row gives (`FoodMenu`: rows
+    /// 22-37 are items 26-41).
+    pub fn of_food(row: i32) -> ItemId {
+        ItemId { category: Category::Item(Kind::Key), id: (row + 4) as u16 }
+    }
+
     /// The console line that gives one to Kite.
     pub fn console(self) -> String {
         format!("item {self}")

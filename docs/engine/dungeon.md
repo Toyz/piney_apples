@@ -652,7 +652,7 @@ nothing to draw.
 
 **The port.** Each dungeon type is a `DungeonDef`
 (`piney_world::dungeon::def`, one `static` a type, each `BASE_DUNGEON`
-with its differences): whether it is a lake, its food, its breakables'
+with its differences): whether it is a lake, its breakables'
 rows, its story rooms' `ROOM_INFO` family, `MoveDoor`'s sound and whether
 an open door's leaf leaves the hit list, and its systems:
 

@@ -316,7 +316,8 @@ two areas comes from the substitute too (read from the code; not run).
 
 ## Unknown
 
-- What the values of `fieldType`, `weather`, `ground`, `object`, `circleOfs`
-  produce in the game.
+- What the values of `weather`, `ground`, `object`, `circleOfs` produce in
+  the game (`fieldType`'s kinds are named in
+  [the codex](../port/codex.md#the-kinds-of-field)).
 - `EVENTAREA_INFO.model` beyond the music bank, `.protect` beyond
   `protect[1]` and the event VM's item pairs, `.dungeonNum`.
