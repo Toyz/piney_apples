@@ -16,6 +16,9 @@ screen fader, the memory-card question and the load screen's text.
 `crates/piney-demo` is the port, checked against the game's code by
 `tools/test_demo_rs.py` (see [Checks](#checks)).
 
+Japanese Vol. 1's title, where not the same, is on
+[its own page](japanese-vol1.md#the-title).
+
 ## Setup
 
 `ccSetupDemo` (0x00168160): `ccAllSoundOff`, `ccGame.enableReset` 0,

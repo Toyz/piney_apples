@@ -11,7 +11,8 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::disp::member_name;
 use crate::menus::party::{can_join, menu_face_row};
 use crate::menus::personal::check;
-use crate::menus::system::{extract_menu, item_rows, str_cat};
+use crate::menus::system::{extract_menu, item_rows};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `spcMsgPartyIn10`, `11`, `20`, `21`, `spcMsgPartyOut10`, `11`: a
 /// `ccEvMsgData*` per member.
@@ -139,7 +140,7 @@ pub fn party_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     m.reverse_head = (m.reverse_head | 1) & !6;
                 }
                 m.lists[i].disp = 7;
-                let rows = item_rows(m);
+                let rows = item_rows(m, x);
                 extract_menu(m, rows);
                 x.req.push(Request::TargetFix(true));
                 x.change_target(None);
@@ -399,7 +400,7 @@ pub fn party_out_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let mut buf = Vec::new();
             let o = others(x);
             for (_, c) in &o {
-                str_cat(&mut buf, &c.name, 16);
+                push_slot(x.texts.volume, &mut buf, &c.name);
             }
             let l = &mut m.lists[i];
             l.disp = 7;

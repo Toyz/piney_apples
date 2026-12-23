@@ -13,10 +13,11 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::EVENT_STATUS;
 use crate::menus::check_operate;
-use crate::menus::system::{extract_menu, item_rows, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::spr::{Grid, Obj, font_type, make_num, set_clm};
 use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
 use crate::words::{UNSET, Word, field_attr};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The save's gate lists (`ccSaveData`).
 pub const TOWN_MOVE_FLAG: usize = 0x2234;
@@ -334,7 +335,7 @@ pub fn gate_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 x.req.push(Request::Affect { target: t.handle, kind: 11 });
                 x.req.push(Request::Flash);
             }
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             if order_list(x).is_empty() {
                 m.reverse_head |= 4;
@@ -839,7 +840,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let mut buf = Vec::new();
             for &t in &ts {
                 let s = x.texts.gt_town_str.get(t as usize).cloned().unwrap_or_default();
-                str_cat(&mut buf, &s, 16);
+                push_slot(x.texts.volume, &mut buf, &s);
             }
             m.lists[i].y = ts.len() as i16;
             if ts.is_empty() {
@@ -1040,7 +1041,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         for id in part_words(x, i32::from(l.index)) {
             if n >= i32::from(l.dy) {
                 if let Some(w) = t.words.word(id) {
-                    str_cat(&mut buf, &w.text, 16);
+                    push_slot(x.texts.volume, &mut buf, &w.text);
                 }
                 let y = from_int(s3 + 16 + row * 20);
                 if i32::from(l.select) == n {
@@ -1075,7 +1076,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             buf.extend_from_slice(&piece(k));
         }
         buf.extend_from_slice(&piece(attr + 4));
-        str_cat(&mut buf, &t.gt_area_info, 16);
+        push_slot(x.texts.volume, &mut buf, &t.gt_area_info);
         set_clm(&mut m.kanji, 16, 0, 0, 1);
         extract_menu(m, buf);
         let s3 = fp + 112;
@@ -1156,13 +1157,13 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     disp_square(&mut m.win, 17, 9, Some(&t.gt_status));
     let mut buf = Vec::new();
     for k in 0..8 {
-        str_cat(&mut buf, &t.gt_new_str1.get(k).cloned().unwrap_or_default(), 16);
+        push_slot(x.texts.volume, &mut buf, &t.gt_new_str1.get(k).cloned().unwrap_or_default());
     }
     m.setting_text[4] = buf;
     set_clm(&mut m.setting[4], 16, 0, 0, 1);
     let mut buf = Vec::new();
     for k in 8..12 {
-        str_cat(&mut buf, &t.gt_new_str1.get(k).cloned().unwrap_or_default(), 16);
+        push_slot(x.texts.volume, &mut buf, &t.gt_new_str1.get(k).cloned().unwrap_or_default());
     }
     m.setting_text[5] = buf;
     set_clm(&mut m.setting[5], 16, 0, 0, 1);
@@ -1462,7 +1463,7 @@ pub fn gate_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 x.req.push(Request::Flash);
                 m.menu_status = 1;
-                let rows = item_rows(m);
+                let rows = item_rows(m, x);
                 extract_menu(m, rows);
                 m.reverse_head |= 29;
                 m.target_forbid = 0;

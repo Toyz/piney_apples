@@ -6,6 +6,7 @@
 //! `ccSpriteColorTable[7]`; the messages are `saveSysMsg`, split by
 //! `ccKanjiStrSeparate`, the other strings the overlay's `STR_` pointers.
 
+use piney_data::card_message;
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
@@ -97,9 +98,7 @@ impl DialogAssets {
     pub fn read(volume: Volume, fonts: Fonts, title: &SceneFile) -> Result<Self> {
         // Each message's lines up to the first empty one (InfoMessage stops
         // there), at most LINES.
-        let messages = title::of(volume)
-            .save_sys_msg
-            .iter()
+        let messages = card_message::all(volume)
             .map(|m| m.map(|lines| lines.iter().take(LINES).take_while(|l| !l.is_empty()).map(|l| encode(l)).collect()))
             .collect();
         let find = |name: &str| title.ccs.find_object(name).ok_or_else(|| Error::NotFound(name.to_string()));
@@ -110,23 +109,24 @@ impl DialogAssets {
         let clut = cursor.map(|t| t.clut).ok_or_else(|| Error::NotFound(crate::names::CURSOR_TEXTURE.into()))?;
         let cursor_h = cursor.map_or(0, |t| t.height(0) as i32);
         let key = DialogKey { volume, fonts: *fonts.own_key(), title: title.stem.clone() };
+        let t = title::of(volume);
         Ok(DialogAssets {
             key,
             fonts,
-            yes: encode(title::shared().yes),
-            no: encode(title::shared().no),
-            highlight: encode(title::shared().highlight),
-            lv: encode(title::shared().lv),
-            alltime: encode(title::shared().alltime),
-            nodeta: encode(title::shared().nodeta),
-            noflg_deta: encode(title::shared().noflg_deta),
-            memorycard: encode(title::shared().memorycard),
-            slot1: encode(title::shared().slot1),
-            slot2: encode(title::shared().slot2),
-            data: encode(title::shared().data),
-            clear: encode(title::shared().clear),
-            parody: encode(title::shared().parody),
-            vol: encode(title::shared().vol),
+            yes: encode(t.yes),
+            no: encode(t.no),
+            highlight: encode(t.highlight),
+            lv: encode(t.lv),
+            alltime: encode(t.alltime),
+            nodeta: encode(t.nodeta),
+            noflg_deta: encode(t.noflg_deta),
+            memorycard: encode(t.memorycard),
+            slot1: encode(t.slot1),
+            slot2: encode(t.slot2),
+            data: encode(t.data),
+            clear: encode(t.clear),
+            parody: encode(t.parody),
+            vol: encode(t.vol),
             messages,
             cursor: TexRef::Ccs { file: title.stem.clone(), texture, clut },
             cursor_h,

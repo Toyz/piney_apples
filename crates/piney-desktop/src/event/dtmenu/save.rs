@@ -6,11 +6,12 @@
 //! mode is on, and waits for the menus to close.
 
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 
 use super::{C_WHITE, DtMenu, MENU_SAVE, MenuCtx, MenuDraw, Resume};
 use crate::card::savesys::{SaveSys, code};
 use crate::draw::kanji::Names;
+use crate::draw::kanji::slots::{push_slot, slots};
 use crate::{Request, Se};
 
 /// What `SaveMenu`'s `ccSaveSys::StartReq` is given: the `$a1`
@@ -37,7 +38,7 @@ pub const C_PARODY: usize = 18;
 /// The texts the save menus draw: the disc's, so a state writes none.
 #[derive(Clone, Debug, Default)]
 pub struct SaveTexts {
-    /// The clear data's question, three lines.
+    /// The clear data's question, three lines (Japan's two, the last empty).
     pub clear_flag: [Vec<u8>; 3],
     /// `recordMenuStr`, the rows `Extract` makes of it.
     pub record: Vec<u8>,
@@ -58,24 +59,27 @@ impl piney_data::keyed::OfVolume for SaveTexts {
     }
 }
 
+/// The card slots' list's width in cells: Japan's names are shorter.
+fn slot_width(volume: Volume) -> i16 {
+    volume.region().pick(11, 9)
+}
+
 impl SaveTexts {
     /// The volume's (`piney_data::tables::dtmenu`, and `saveSysMsg` from
-    /// `piney_data::tables::title`).
+    /// `piney_data::card_message`).
     pub fn of(volume: Volume) -> Self {
-        use piney_data::tables::{dtmenu, title};
-        let messages = title::of(volume)
-            .save_sys_msg
-            .iter()
+        use piney_data::tables::dtmenu;
+        let messages = piney_data::card_message::all(volume)
             .map(|m| m.map(|lines| [0, 1, 2, 3].map(|k| lines.get(k).map_or(Vec::new(), |l| encode(l)))))
             .collect();
-        let q = dtmenu::of(volume).clear_flag;
+        let t = dtmenu::of(volume);
         SaveTexts {
-            clear_flag: [0, 1, 2].map(|k| encode(q[k])),
-            record: super::slots(dtmenu::shared().record),
-            unused: super::slots(&dtmenu::shared().record[2..]),
-            colon: encode(dtmenu::shared().colon),
-            lv: encode(dtmenu::shared().lv),
-            time_max: encode(dtmenu::shared().time_max),
+            clear_flag: [0, 1, 2].map(|k| encode(t.clear_flag[k])),
+            record: slots(volume, t.record),
+            unused: slots(volume, &t.record[2..]),
+            colon: encode(t.colon),
+            lv: encode(t.lv),
+            time_max: encode(t.time_max),
             messages,
         }
     }
@@ -102,11 +106,6 @@ pub fn dec2str(n: usize, v: u64) -> Vec<u8> {
     out
 }
 
-/// `ccKanjiStrcat(buf, s, 16)`: `s` padded to 16 glyphs.
-fn strcat16(buf: &mut Vec<u8>, s: &[u8]) {
-    super::str_cat(buf, s, 16);
-}
-
 impl DtMenu {
     /// `ccMsg->DispInfo(l0, l1, l2, l3)`, noted for the trace.
     fn msg_disp_info(&mut self, lines: [Option<&[u8]>; 4], names: &Names) {
@@ -128,10 +127,11 @@ impl DtMenu {
     }
 
     /// `SaveSelMenu`'s question, every frame: `DispInfo` of
-    /// `clearFlagStr[volumeNum - 1]`'s three lines (the fourth null).
+    /// `clearFlagStr[volumeNum - 1]`'s lines, null past the last.
     pub(super) fn clear_flag_info(&mut self, names: &Names) {
-        let [a, b, c] = self.save_texts.clear_flag.clone();
-        self.msg_disp_info([Some(&a), Some(&b), Some(&c), None], names);
+        let lines = self.save_texts.clear_flag.clone();
+        let line = |i: usize| lines.get(i).filter(|l| !l.is_empty()).map(Vec::as_slice);
+        self.msg_disp_info(std::array::from_fn(line), names);
     }
 
     /// The close both save menus end with: `menuNext` -1, the window
@@ -222,7 +222,7 @@ impl DtMenu {
                     self.exception_disp = 1;
                     self.menu_status = 1;
                     let l = &mut self.lists[m];
-                    (l.disp, l.width, l.count) = (4, 11, 2);
+                    (l.disp, l.width, l.count) = (4, slot_width(self.volume), 2);
                     sys.slot_select_req();
                     self.cursor.init(true);
                     self.proccess = 2;
@@ -421,16 +421,19 @@ impl DtMenu {
         match self.exception_disp {
             1 => {
                 // menuKanji: recordMenuStr's rows; MEMORY CARD and the
-                // slot's name on each row.
+                // slot's name on each row, the name alone in Japan.
+                let region = self.volume.region();
                 self.rows = Some(self.save_texts.record.clone());
                 Self::square(f, 179.0, 136.0, i32::from(l.width), i32::from(l.count), a, C_WHITE);
                 for s in 0..l.count.max(0) {
                     let y = f32::from(152 + 20 * s);
                     if l.port == s {
-                        self.cursor_cells(f, 179.0, y, 11, s);
+                        self.cursor_cells(f, 179.0, y, i32::from(slot_width(self.volume)), s);
                     }
-                    f.rows.push((4, 193.0, y, C_WHITE));
-                    f.rows.push((s as u8, 289.0, y, C_WHITE));
+                    if region == Region::America {
+                        f.rows.push((4, 193.0, y, C_WHITE));
+                    }
+                    f.rows.push((s as u8, region.pick(289.0, 193.0), y, C_WHITE));
                 }
             }
             2 => {
@@ -466,7 +469,7 @@ impl DtMenu {
                     put(f, &mut fx, dec2str(2, (s + 1) as u64));
                     put(f, &mut fx, self.save_texts.colon.clone());
                     if rec.status != 0 {
-                        strcat16(&mut buf, rec.name());
+                        push_slot(self.volume, &mut buf, rec.name());
                         f.sets.push((set, row, xf + 56.0, y, colour));
                         let mut fx = xf + 182.0;
                         put(f, &mut fx, self.save_texts.lv.clone());
@@ -494,7 +497,7 @@ impl DtMenu {
                             put(f, &mut fx, self.save_texts.time_max.clone());
                         }
                     } else {
-                        strcat16(&mut buf, &self.save_texts.unused);
+                        push_slot(self.volume, &mut buf, &self.save_texts.unused);
                         f.sets.push((set, row, xf + 56.0, y, colour));
                     }
                     if row == 7 {

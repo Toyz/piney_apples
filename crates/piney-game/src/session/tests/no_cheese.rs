@@ -194,6 +194,12 @@ fn targets(s: &Session) -> Option<Targets> {
     Some(Targets { chest, portal, statue, up: d.floors[0].up })
 }
 
+/// The frame as the fixtures hash it: its `Debug` text, without the fields a
+/// renderer was given since that are not the game's.
+fn drawn(frame: &piney_render::Frame) -> String {
+    format!("{frame:?}").replace(", finer: None", "")
+}
+
 /// A frame driver: the pad still, every event routed to the sound from
 /// the session's first frame, each frame's print (the title, the events,
 /// the frame drawn, the save, the generators and the sound) into the
@@ -229,7 +235,7 @@ impl Drive {
         let h = &mut self.hundred;
         h.update(Mode::title(s).as_bytes());
         h.update(format!("{events:?}").as_bytes());
-        h.update(format!("{frame:?}").as_bytes());
+        h.update(drawn(&frame).as_bytes());
         if let Some(mut save) = s.save_copy() {
             if self.blind {
                 without_port_mail(&mut save);
@@ -623,7 +629,7 @@ pub(super) fn saved(iso: &Path, dir: &Path, state: &piney_desktop::SaveState) {
     let volume = volume_of(iso);
     let mut card = piney_desktop::card::FilesCard::slot1(volume, dir);
     if card.check_port(0) != piney_desktop::card::PortState::Ready {
-        assert!(card.make_dir(0));
+        assert!(card.make_dir(0).is_ok());
     }
     let mut sys = SaveSys::new(volume);
     sys.info.copy_from_slice(&card.read_index(0, volume.number()).unwrap());

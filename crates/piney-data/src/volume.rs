@@ -53,6 +53,16 @@ pub enum Region {
     Japan,
 }
 
+impl Region {
+    /// The value of this region, where the two differ only in one.
+    pub fn pick<T>(self, america: T, japan: T) -> T {
+        match self {
+            Region::America => america,
+            Region::Japan => japan,
+        }
+    }
+}
+
 /// How new a disc's program is, oldest first. The Japanese programs follow
 /// one another and the American ones come after the fourth, but for American
 /// Infection, a branch taken before the third was finished. So a rule
@@ -196,12 +206,18 @@ impl Volume {
     /// The disc whose `GCMN.PRG` these bytes are, if the port plays it.
     pub fn detect(gcmn: &[u8]) -> Result<Volume, Unknown> {
         let v = Volume::identify(gcmn)?;
-        if v.played() { Ok(v) } else { Err(Unknown::NotPlayed(v)) }
+        if v.taken() { Ok(v) } else { Err(Unknown::NotPlayed(v)) }
     }
 
     /// Whether it is one of [`Volume::PLAYED`].
     pub fn played(self) -> bool {
         Volume::PLAYED.contains(&self)
+    }
+
+    /// Whether a build takes a disc of it: one the port plays, or any for
+    /// work on the rest, with `PINEY_UNFINISHED` set. A release never looks.
+    pub fn taken(self) -> bool {
+        self.played() || cfg!(debug_assertions) && std::env::var_os("PINEY_UNFINISHED").is_some()
     }
 
     /// What the port knows of it ([`VolumeInfo`]).

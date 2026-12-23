@@ -17,8 +17,7 @@ use piney_desktop::SaveState;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_desktop::draw::view::View;
-use piney_desktop::event::dtmenu::{DtMenu, MenuCtx};
-use piney_desktop::event::message::WindowTexture;
+use piney_desktop::event::dtmenu::{DtMenu, MenuCtx, Pictures};
 use piney_input::{Buttons, Pad, Raw};
 use piney_render::{
     AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, Scissor, TexFunc, TexRef, TexState, Upload,
@@ -52,8 +51,8 @@ impl QuitPrompt {
     /// The window opening over the game. `save`: the game's, for its OK and
     /// Cancel buttons (a new game's when there is none yet).
     pub fn open(volume: Volume, archive: &Arc<Archive>, fonts: Fonts, save: Option<SaveData>) -> Self {
-        let save = save.unwrap_or_else(default_save);
-        let mut menu = DtMenu::new(volume, WindowTexture::read(archive), None);
+        let save = save.unwrap_or_else(|| default_save(volume));
+        let mut menu = DtMenu::new(volume, Pictures::read(archive));
         menu.open_quit();
         QuitPrompt { menu, save: SaveState::new(save), fonts, pad: Pad::default(), held: None, sound: None }
     }
@@ -170,11 +169,12 @@ impl QuitPrompt {
     }
 }
 
-/// A save with `ccSaveData::Init`'s buttons (OK Cross, Cancel Circle), for
-/// a prompt before any game.
-fn default_save() -> SaveData {
+/// A save with `ccSaveData::Init`'s buttons (OK Cross and Cancel Circle,
+/// the other way round in Japan), for a prompt before any game.
+fn default_save(volume: Volume) -> SaveData {
+    let (ok, cancel) = volume.region().pick((Buttons::CROSS, Buttons::CIRCLE), (Buttons::CIRCLE, Buttons::CROSS));
     let mut s = SaveData::new();
-    s.set_i16(offset::ASSIGN_PAD_OK, Buttons::CROSS.bits() as i16);
-    s.set_i16(offset::ASSIGN_PAD_CANCEL, Buttons::CIRCLE.bits() as i16);
+    s.set_i16(offset::ASSIGN_PAD_OK, ok.bits() as i16);
+    s.set_i16(offset::ASSIGN_PAD_CANCEL, cancel.bits() as i16);
     s
 }

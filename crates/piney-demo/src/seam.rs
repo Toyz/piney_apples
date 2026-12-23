@@ -8,8 +8,7 @@ use piney_data::archive::Archive;
 use piney_desktop::SaveState;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Names};
-use piney_desktop::event::dtmenu::{DtMenu, MenuCtx};
-use piney_desktop::event::message::WindowTexture;
+use piney_desktop::event::dtmenu::{DtMenu, MenuCtx, Pictures};
 use piney_input::Pad;
 
 use crate::Request;
@@ -97,16 +96,9 @@ pub struct TitleMenu {
 }
 
 impl TitleMenu {
-    /// `ccThDtMenu`'s `new ccDtMenu`, with the menu window's texture and
-    /// the Controller's picture (`XCONTROL.CCS`) from `DATA.BIN`.
+    /// `ccThDtMenu`'s `new ccDtMenu`, with its pictures from `DATA.BIN`.
     pub fn new(volume: piney_data::volume::Volume, archive: &Archive) -> Self {
-        let window = WindowTexture::read(archive);
-        let control = WindowTexture::read_named(
-            archive,
-            piney_desktop::event::dtmenu::CONTROL_FILE,
-            piney_desktop::event::dtmenu::CONTROL_TEX,
-        );
-        let mut menu = DtMenu::new(volume, window, control);
+        let mut menu = DtMenu::new(volume, Pictures::read(archive));
         menu.title = true;
         TitleMenu { menu, display: true }
     }

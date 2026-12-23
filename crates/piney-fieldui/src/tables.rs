@@ -410,7 +410,7 @@ impl Texts {
             target_info: two(t.target_info),
             target_warn: encode(t.target_warn),
             target_drain_warn: two(t.target_drain_warn),
-            dialog_default: piney_desktop::event::dtmenu::slots(dialog),
+            dialog_default: piney_desktop::draw::kanji::slots::slots(volume, dialog),
             virus_col: t.virus_col.to_vec(),
             chat_tags: all(t.chat_tags),
             chat_str: all(t.chat_str),

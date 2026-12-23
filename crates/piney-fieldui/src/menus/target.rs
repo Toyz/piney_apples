@@ -9,8 +9,9 @@
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, UseTail};
 use crate::items::{self, Item, SkillParam, drain_blocked, flat_dist, in_reach};
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::world::CharInfo;
+use piney_desktop::draw::kanji::slots::push_slot;
 
 fn is_drain(s: i32) -> bool {
     (2..=5).contains(&s)
@@ -203,7 +204,7 @@ pub fn target_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let cands = candidates(&u, x);
     let mut names = Vec::new();
     for c in &cands {
-        str_cat(&mut names, &c.name, 16);
+        push_slot(x.texts.volume, &mut names, &c.name);
     }
     let n = cands.len() as i16;
     m.lists[i].my = n;

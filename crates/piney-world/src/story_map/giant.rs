@@ -9,7 +9,7 @@
 use piney_data::classes::StoryMapGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Volume;
+use piney_data::volume::Game;
 use piney_desktop::MoveTexTable;
 
 use crate::story_map::{
@@ -116,7 +116,7 @@ pub static GIANT: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea07,
     fields: &[AREA],
     file: FILE,
-    tables: Some(Volume::Inf),
+    tables: Some(Game::Infection),
     clear: BG_COLOR,
     spread: Spread::About(StartSpread::AHEAD),
     doors: [Door::Dungeon, Door::Block(0)],
@@ -164,6 +164,7 @@ mod tests {
     use crate::systems::bob::Bob;
     use crate::systems::clouds::Clouds;
     use crate::systems::statics::{StaticModels, StaticObjects};
+    use piney_data::volume::Volume;
 
     fn counts(g: &StoryArea) -> (usize, usize, usize) {
         let s = g.systems();

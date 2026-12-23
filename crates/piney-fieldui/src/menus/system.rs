@@ -7,62 +7,15 @@
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_BUZZ, SE_OK};
 use crate::menus::check_operate;
+use piney_desktop::draw::kanji::slots::push_slot;
 
-/// `ccKanjiStrcat(buf, s, n)` (main 0x0015eed0): `s` as `n` glyphs,
-/// padded with spaces. `#0` / `#1` (the names) are left out here; `#x`
-/// colour codes are kept and not counted; `%x` counts one; a Shift-JIS
-/// character becomes its `%x` code (`ccGetExtendedCode`) or else `_` for
-/// its first byte alone.
-pub fn str_cat(buf: &mut Vec<u8>, s: &[u8], n: usize) {
-    let at = |i: usize| s.get(i).copied().unwrap_or(0);
-    let (mut i, mut t) = (0usize, 0usize);
-    while t < n {
-        let c = at(i);
-        if c == b'#' && (at(i + 1) == b'0' || at(i + 1) == b'1') {
-            i += 2;
-            continue;
-        }
-        if c == 0 {
-            buf.push(b' ');
-            t += 1;
-            continue;
-        }
-        if c == b'#' {
-            buf.extend_from_slice(&[c, at(i + 1)]);
-            i += 2;
-            continue;
-        }
-        if c == b'%' {
-            buf.extend_from_slice(&[c, at(i + 1)]);
-            i += 2;
-            t += 1;
-            continue;
-        }
-        if (0x20..0x80).contains(&c) {
-            buf.push(c);
-            i += 1;
-            t += 1;
-            continue;
-        }
-        let e = piney_desktop::draw::kanji::extended_code(u16::from_be_bytes([c, at(i + 1)]));
-        if (e >> 8) as u8 == b'%' {
-            buf.extend_from_slice(&e.to_be_bytes());
-            i += 2;
-        } else {
-            buf.push(b'_');
-            i += 1;
-        }
-        t += 1;
-    }
-}
-
-/// The rows of a list: each item's name, 16 glyphs a row.
-pub fn item_rows(m: &MenuCtrl) -> Vec<u8> {
+/// The rows of a list: each item's name in a slot.
+pub fn item_rows(m: &MenuCtrl, x: &Ctx) -> Vec<u8> {
     let l = m.list();
     let mut buf = Vec::new();
     for &it in l.items.iter().take(l.y.max(0) as usize) {
-        let name = m.lists.get(it.max(0) as usize).map(|x| x.name.clone()).unwrap_or_default();
-        str_cat(&mut buf, &name, 16);
+        let name = m.lists.get(it.max(0) as usize).map(|l| l.name.clone()).unwrap_or_default();
+        push_slot(x.texts.volume, &mut buf, &name);
     }
     buf
 }
@@ -83,7 +36,7 @@ fn no_row_6(m: &MenuCtrl, x: &Ctx) -> bool {
 pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             x.req.push(Request::TargetFix(true));
             x.change_target(None);

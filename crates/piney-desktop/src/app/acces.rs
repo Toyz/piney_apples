@@ -33,6 +33,8 @@ pub const ROW_Y: i32 = 3;
 /// Where a row's text starts, and the two caption lines.
 pub const TEXT_X: f32 = 32.0;
 pub const CAPTION: [(f32, f32); 2] = [(18.0, 165.0), (18.0, 186.0)];
+/// The caption's x on the Japanese discs.
+const CAPTION_X_JAPAN: f32 = 12.0;
 /// The cursor's x, and its y past its row's.
 pub const CURSOR_X: i32 = 20;
 pub const CURSOR_DY: i32 = 7;
@@ -128,7 +130,7 @@ impl Accessory {
 
     /// `MainAcces_control` (0x00403c40). Returns -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Keys::of(pad, x.save);
+        let k = x.keys(pad);
         match self.acces_mode {
             0 => {
                 if self.list.is_empty() {
@@ -143,7 +145,7 @@ impl Accessory {
             }
             1 => {
                 self.wall_list(x, k);
-                1
+                self.acces_mode
             }
             3 => {
                 if self.kill_flg == 0 {
@@ -182,7 +184,7 @@ impl Accessory {
         }
         self.set_length();
         self.write_list(x);
-        if k.push & k.ok != 0 {
+        if k.asked().push & k.ok != 0 {
             x.req.push(Request::Se(Se::OPEN));
             if self.change_flg == 0 {
                 self.change_flg = 1;
@@ -303,8 +305,10 @@ impl Accessory {
                 let mut s = b"#G".to_vec();
                 s.extend_from_slice(&wall.title);
                 x.text(KANJI_LAYER, &view, TEXT_X, y, &s, true);
-                x.text(KANJI_LAYER, &view, CAPTION[0].0, CAPTION[0].1, &wall.comment, true);
-                x.text(KANJI_LAYER, &view, CAPTION[1].0, CAPTION[1].1, &wall.comment2, true);
+                for ((dx, dy), line) in CAPTION.into_iter().zip([&wall.comment, &wall.comment2]) {
+                    let dx = x.fonts.region().pick(dx, CAPTION_X_JAPAN);
+                    x.text(KANJI_LAYER, &view, dx, dy, line, true);
+                }
                 cur_y = ROW_Y + ROW_H * r + CURSOR_DY;
             } else {
                 x.text(KANJI_LAYER, &view, TEXT_X, y, &wall.title, true);
@@ -360,6 +364,24 @@ pub mod probe {
             let k = Keys::probe(pad, x.save);
             self.list_move(x, k);
             (self.list_no, self.min_max, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
+        }
+
+        /// The members `tools/test_desktop_apps_rs.py` follows, in its order,
+        /// the wallpaper up and the save's.
+        pub fn probe_all(&self, save: &SaveState) -> Vec<i32> {
+            vec![
+                self.rep.push_flg,
+                self.rep.push_cnt,
+                self.list_no,
+                self.acces_mode,
+                self.wall_proccess,
+                self.change_flg,
+                self.min_max,
+                self.kill_flg,
+                i32::from(self.rep.repeat_count),
+                self.old_wall as i32,
+                save.dt_wallpaper() as i32,
+            ]
         }
 
         /// SetLength at top row `min_max`: each packet's (dx, dy, sx, sy).

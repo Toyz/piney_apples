@@ -21,7 +21,8 @@ fn image(volume: &str) -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-const VOLUMES: [(&str, Dialect, usize); 4] = [
+const VOLUMES: [(&str, Dialect, usize); 5] = [
+    ("infection-jp", Dialect::InfectionJp, 176),
     ("infection", Dialect::Infection, 192),
     ("mutation", Dialect::Mutation, 196),
     ("outbreak", Dialect::Outbreak, 199),
@@ -80,9 +81,8 @@ fn events_with_messages_round_trip_as_text() {
 /// messages, event for event, on every volume.
 #[test]
 fn the_builds_scripts_are_the_executables() {
-    for (vol, v) in
-        [("infection", Volume::Inf), ("mutation", Volume::Mut), ("outbreak", Volume::Out), ("quarantine", Volume::Qua)]
-    {
+    for v in [Volume::InfJp].into_iter().chain(Volume::PLAYED) {
+        let vol = v.dir();
         let Some(path) = image(vol) else { continue };
         let mut iso = Iso::open(&path).unwrap();
         let off = official::load_iso(&mut iso).unwrap();
@@ -91,6 +91,9 @@ fn the_builds_scripts_are_the_executables() {
         assert_eq!(read.len(), off.events.len(), "{vol}");
         for (r, e) in read.iter().zip(&off.events) {
             assert_eq!(r, e, "{vol} event {}", e.number);
+        }
+        if !v.played() {
+            continue;
         }
         assert_eq!(*official::events(&mut iso).unwrap(), *off.events, "{vol}");
         assert_eq!(*official::events_of(v).unwrap(), *off.events, "{vol}");

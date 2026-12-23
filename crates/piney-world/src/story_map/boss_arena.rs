@@ -14,7 +14,7 @@ use glam::Mat4;
 use piney_data::classes::StoryMapGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Volume;
+use piney_data::volume::Game;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
@@ -179,7 +179,7 @@ const fn arena(fields: &'static [i32], file: &'static str) -> StoryMapDef {
         class: StoryMapGameClass::Eventareab0,
         fields,
         file,
-        tables: Some(Volume::Inf),
+        tables: Some(Game::Infection),
         stage: Some(NAMES),
         clear: BG_COLOR,
         blocks: &[STAGE],
@@ -220,7 +220,7 @@ pub static ARENA_8: StoryMapDef = StoryMapDef {
             ..BASE_BLOCK
         },
     ],
-    stage_byte: Some(StageByte { volume: Volume::Qua, byte: LAST_STAGE_BYTE, block: 1 }),
+    stage_byte: Some(StageByte { game: Game::Quarantine, byte: LAST_STAGE_BYTE, block: 1 }),
     ..arena(&[LAST_FIELD], STAGES[8])
 };
 
@@ -383,6 +383,7 @@ mod tests {
     use crate::systems::MapView;
     use crate::systems::fireflies::Fireflies2;
     use crate::systems::scrolls::Scrolls;
+    use piney_data::volume::Volume;
 
     /// Skeith's arena: the stage's models, the floor's collision, the
     /// start at the centre, the lights.

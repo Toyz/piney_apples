@@ -12,13 +12,13 @@ use piney_desktop::eef::{add, from_int, mul, sub};
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::key;
-use crate::menus::system::str_cat;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
 use crate::spr::{Grid, font_type, make_signed_num, set_clm};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_square, disp_target, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::Volume;
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `saveData.spcParam[id]` (+0x7488, 0xdc bytes).
 pub const SPC_PARAM: usize = 0x7488;
@@ -364,21 +364,21 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     // The equipment: its label and the five pieces' names.
     let t = &x.texts;
     let mut buf = Vec::new();
-    str_cat(&mut buf, t.status_menu.get(4).map_or(&[][..], |v| &v[..]), 16);
+    push_slot(x.texts.volume, &mut buf, t.status_menu.get(4).map_or(&[][..], |v| &v[..]));
     let eq = |k: usize| i32::from(spc_i16(x, id, SPC_EQUIPMENT + 2 * k));
     let job = i32::from(spc_i16(x, id, SPC_JOB));
     let bt = &t.pers.battle;
     let name = |p: Option<&piney_battle::param::EquipParam>| p.map(|p| p.name.clone()).unwrap_or_default();
     if eq(4) != -1 {
-        str_cat(&mut buf, &name(bt.job_weapon(job, eq(4))), 16);
+        push_slot(x.texts.volume, &mut buf, &name(bt.job_weapon(job, eq(4))));
     } else {
-        str_cat(&mut buf, b"", 16);
+        push_slot(x.texts.volume, &mut buf, b"");
     }
     for (k, cat) in [(0, 6), (1, 7), (2, 8), (3, 9)] {
         if eq(k) != -1 {
-            str_cat(&mut buf, &name(bt.equip(cat, eq(k))), 16);
+            push_slot(x.texts.volume, &mut buf, &name(bt.equip(cat, eq(k))));
         } else {
-            str_cat(&mut buf, b"", 16);
+            push_slot(x.texts.volume, &mut buf, b"");
         }
     }
     m.setting_text[6] = buf;
@@ -588,7 +588,7 @@ pub fn skill_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, list: &[(i16, usi
             continue;
         }
         let name = x.texts.items.skill(i32::from(s)).map(|p| p.name.clone()).unwrap_or_default();
-        str_cat(&mut buf, &name, 16);
+        push_slot(x.texts.volume, &mut buf, &name);
         let k = &mut m.setting[kanji];
         k.set_colour(colour.min(23));
         k.set_alpha(ka);
@@ -634,7 +634,7 @@ pub fn beff_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, cono: Option<&[i16
             continue;
         }
         let name = x.texts.pers.beff_name.get(i).cloned().unwrap_or_default();
-        str_cat(&mut buf, &name, 16);
+        push_slot(x.texts.volume, &mut buf, &name);
         let colour = if old(i) == 0 {
             20
         } else if con.is_none() || has_new {
@@ -742,7 +742,7 @@ pub fn item_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     m.win.dx = 87.0;
     m.win.dy = 28.0;
-    let n = piney_desktop::event::message::str_len(&c.name, &x.save.names());
+    let n = piney_desktop::draw::kanji::str_len(x.texts.volume, &c.name, &x.save.names());
     disp_target(&mut m.win, n, 0);
     let k = &mut m.name;
     k.set_colour(7);
@@ -981,8 +981,8 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     let ep = equip_by_code(x, m.item_num).unwrap_or_default();
     let mut buf = Vec::new();
-    str_cat(&mut buf, x.texts.status_menu.get(4).map_or(&[][..], |v| &v[..]), 16);
-    str_cat(&mut buf, &ep.name, 16);
+    push_slot(x.texts.volume, &mut buf, x.texts.status_menu.get(4).map_or(&[][..], |v| &v[..]));
+    push_slot(x.texts.volume, &mut buf, &ep.name);
     m.setting_text[6] = buf;
     let k6 = &mut m.setting[6];
     set_clm(k6, 16, 0, 0, 1);

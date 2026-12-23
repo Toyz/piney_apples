@@ -9,6 +9,7 @@
 
 pub mod adpcm;
 pub mod hd;
+pub mod number;
 pub mod sq;
 pub mod voice;
 
@@ -111,6 +112,12 @@ pub struct SeTbl {
     pub velocity: i8,
     pub dummy: i8,
     pub decay: i16,
+}
+
+impl SeTbl {
+    /// A row that plays nothing: the senders leave one whose program is below
+    /// zero.
+    pub const NONE: SeTbl = SeTbl { prog: -1, port: 0, ch: 0, note: 0, velocity: 0, dummy: 0, decay: 0 };
 }
 
 /// A `WaveData` row of the desktop jukebox (`Wave`, `INF desktop.prg`),

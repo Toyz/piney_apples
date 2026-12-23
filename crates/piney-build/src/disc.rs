@@ -93,7 +93,7 @@ fn look(path: &Path) -> Result<Verdict, String> {
         return match Volume::identify(&gcmn) {
             Ok(found) if found == v => {
                 let id = DiscId { volume: v, boot, size, gcmn: fnv1a64(&gcmn) };
-                Ok(if v.played() { Verdict::Hack(id) } else { Verdict::NotPlayed(id) })
+                Ok(if v.taken() { Verdict::Hack(id) } else { Verdict::NotPlayed(id) })
             }
             Ok(found) => Err(format!("{boot} boots {}, but {GCMN_PATH} is {}'s", v.name(), found.name())),
             Err(e) => Err(e.to_string()),

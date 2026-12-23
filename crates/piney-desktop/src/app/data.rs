@@ -15,7 +15,7 @@ use piney_input::repeat::CurRepeat;
 
 use piney_data::tables::sjis::encode;
 use piney_data::tables::title;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Revision, Volume};
 use piney_input::{Buttons, Pad};
 use piney_render::TexRef;
 
@@ -24,7 +24,7 @@ use crate::assets::{Assets, SceneFile};
 use crate::card::savesys::{INFO_SIZE, OPERATE_DESKTOP, SaveDataInfo, SaveSys, code};
 use crate::card::{MemoryCard, NoCard};
 use crate::draw::anm::Anm;
-use crate::draw::kanji::{Kanji, dec2sjis};
+use crate::draw::kanji::{Kanji, dec2sjis, play_time};
 use crate::draw::layers::{KANJI_LAYER, Layers, RES_LAYER, RESK_LAYER};
 use crate::draw::sprite::Sprite;
 use crate::draw::view::LayerView;
@@ -90,21 +90,20 @@ impl piney_data::keyed::OfVolume for Strings {
 
 impl Strings {
     fn of(volume: Volume) -> Self {
-        let messages = title::of(volume)
-            .save_sys_msg
-            .iter()
+        let messages = piney_data::card_message::all(volume)
             .map(|m| m.map(|lines| lines.iter().take(4).take_while(|l| !l.is_empty()).map(|l| encode(l)).collect()))
             .collect();
+        let t = title::of(volume);
         Strings {
-            yes: encode(title::shared().yes),
-            no: encode(title::shared().no),
-            lv: encode(title::shared().lv),
-            alltime: encode(title::shared().alltime),
-            nodeta: encode(title::shared().nodeta),
-            data: encode(title::shared().data),
-            clear: encode(title::shared().clear),
-            parody: encode(title::shared().parody),
-            vol: encode(title::shared().vol),
+            yes: encode(t.yes),
+            no: encode(t.no),
+            lv: encode(t.lv),
+            alltime: encode(t.alltime),
+            nodeta: encode(t.nodeta),
+            data: encode(t.data),
+            clear: encode(t.clear),
+            parody: encode(t.parody),
+            vol: encode(t.vol),
             messages,
         }
     }
@@ -165,7 +164,8 @@ pub struct Data {
     /// +0x4c `tempPN`: the done jingle is still to play.
     pub temp_pn: i32,
     /// +0x54 `ParFlg`: the slot panel is drawn (clear for the frame after
-    /// every cursor move).
+    /// every cursor move). Japan's first two volumes have no such flag: their
+    /// panel is always drawn.
     par_flg: bool,
     /// +0x84 `Back`, +0x88 `tempback` (an index into it).
     back: [Anm; 3],
@@ -424,26 +424,24 @@ impl Data {
 
     /// `SlotSelect` (0x004106e0): choosing MEMORY CARD slot 1 or 2.
     fn slot_select(&mut self, x: &mut MailCtx, k: Keys) {
+        let region = self.save_sys.volume.region();
         if self.save_mode == 1 {
             let px = to_int(sub(LAYSIZE[0], 2.0));
-            let py = to_int(add(14.0, add(LAYSIZE[1], from_int(36 * self.slot))));
+            let (first, pitch) = region.pick((14.0, 36), (0.0, 14));
+            let py = to_int(add(first, add(LAYSIZE[1], from_int(pitch * self.slot))));
             self.time_alpha_cur_draw(x, px, py, false);
         }
-        if self.rep.step(&k, Buttons::UP.bits()) {
-            self.slot -= 1;
-            se(x, SE_MOVE);
-        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
-            self.slot += 1;
-            se(x, SE_MOVE);
-        } else if k.push & k.ok != 0 {
-            self.save_mode = 2;
-            self.list_no = self.save_sys.file_num + 1;
-            self.dialog = 0;
-            se(x, Se::OPEN);
-            self.save_sys.load_info_req(self.slot);
-        } else if k.push & k.cancel != 0 {
-            // No sound: ChooseMode plays 7 as the screen closes next frame.
-            self.save_mode = 7;
+        // America's moves the cursor or decides; Japan's decides, then moves.
+        match region {
+            Region::America => {
+                if !self.slot_move(x, k) {
+                    self.slot_decide(x, k);
+                }
+            }
+            Region::Japan => {
+                self.slot_decide(x, k);
+                self.slot_move(x, k);
+            }
         }
         if self.slot < 0 {
             self.slot = 1;
@@ -454,6 +452,34 @@ impl Data {
         let pn = self.save_sys.result;
         if let Some(m) = self.message(pn) {
             self.info_window(x, Some(m), pn);
+        }
+    }
+
+    /// Up and down between the slots; whether either acted.
+    fn slot_move(&mut self, x: &mut MailCtx, k: Keys) -> bool {
+        let step = if self.rep.step(&k, Buttons::UP.bits()) {
+            -1
+        } else if self.rep.step(&k, Buttons::DOWN.bits()) {
+            1
+        } else {
+            return false;
+        };
+        self.slot += step;
+        se(x, SE_MOVE);
+        true
+    }
+
+    /// Ok reads the slot's index; cancel leaves the screen.
+    fn slot_decide(&mut self, x: &mut MailCtx, k: Keys) {
+        if k.push & k.ok != 0 {
+            self.save_mode = 2;
+            self.list_no = self.save_sys.file_num + 1;
+            self.dialog = 0;
+            se(x, Se::OPEN);
+            self.save_sys.load_info_req(self.slot);
+        } else if k.push & k.cancel != 0 {
+            // No sound: ChooseMode plays 7 as the screen closes next frame.
+            self.save_mode = 7;
         }
     }
 
@@ -552,7 +578,7 @@ impl Data {
         self.list_move(x, k);
         self.file = self.list_no - 1;
         self.info_state = self.file.clamp(0, SLOT_MAX - 1) as usize;
-        if self.par_flg {
+        if self.par_flg || self.save_sys.volume.revision() < Revision::Inf {
             if self.save_mode != 1 {
                 self.set_save_par(x, Rec::Index(self.info_state), self.file);
             }
@@ -759,11 +785,12 @@ impl Data {
         }
     }
 
-    /// `DrawCur` (0x00410110): the list cursor at `listNO`'s row.
+    /// `DrawCur` (0x00410110): the list cursor at `listNO`'s row, which
+    /// Japan's page has a row and three pixels higher.
     fn draw_cur(&mut self, x: &mut MailCtx) {
         let move_y = f32::from_bits(MOVE_Y);
         let row = add(LAYSIZE[1], mul(move_y, from_int(self.list_no)));
-        let py = to_int(add(3.0, add(move_y, row)));
+        let py = to_int(self.save_sys.volume.region().pick(add(3.0, add(move_y, row)), row));
         self.time_alpha_cur_draw(x, to_int(LAYSIZE[0]), py, false);
     }
 
@@ -861,16 +888,12 @@ impl Data {
     /// parody mode; an empty slot shows "Unused" on the second line.
     fn set_save_par(&mut self, x: &mut MailCtx, rec: Rec, no: i32) {
         let (r, name) = self.record(rec);
-        let pt = r.playtime;
-        let hour = pt / 216_000;
-        let rest = pt.wrapping_sub(hour.wrapping_mul(216_000));
-        let minute = rest / 3600;
-        let second = rest.wrapping_sub(minute.wrapping_mul(3600)) / 60;
         let st = &self.strings;
-        let par = [st.data.as_slice(), &dec2sjis(no + 1, 2, 2)].concat();
+        let v = self.save_sys.volume;
+        let par = [st.data.as_slice(), &dec2sjis(v, no + 1, 2, 2)].concat();
         let (line, colour) = if i32::from(r.clear_flag) >= self.save_sys.volume.number() {
             (
-                [st.vol.as_slice(), &dec2sjis(i32::from(r.clear_flag), 1, 0), &st.clear].concat(),
+                [st.vol.as_slice(), &dec2sjis(v, i32::from(r.clear_flag), 1, 0), &st.clear].concat(),
                 kanji::shared().sprite_color_table[6],
             )
         } else if r.parody_flag != 0 {
@@ -882,17 +905,9 @@ impl Data {
         let (mx, my) = (MOJIPOS[0], MOJIPOS[1]);
         let at = |name, dy, rgba| Line { name, layer: INFO_LAYER, view: &view, dx: mx, dy, rgba };
         if r.status != 0 {
-            let lv = [st.lv.as_slice(), &dec2sjis(i32::from(r.level), 2, 2)].concat();
-            let time = [
-                st.alltime.as_slice(),
-                b" ",
-                &dec2sjis(hour, 3, 1),
-                b":",
-                &dec2sjis(minute, 2, 2),
-                b":",
-                &dec2sjis(second, 2, 2),
-            ]
-            .concat();
+            let lv = [st.lv.as_slice(), &dec2sjis(v, i32::from(r.level), 2, 2)].concat();
+            let space: &[u8] = if v.region() == Region::Japan { &[0x81, 0x40] } else { b" " };
+            let time = [&st.alltime, space, &play_time(v, r.playtime)].concat();
             disp(x, at("kanji[3]", my, colour), &par);
             disp(x, at("kanji[4]", add(16.0, my), colour), &line);
             disp(x, at("kanji[0]", add(32.0, my), colour), &lv);

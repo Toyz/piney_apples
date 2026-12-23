@@ -15,10 +15,11 @@ use piney_desktop::eef::from_int;
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE};
 use crate::menus::personal;
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{Spr, font_type, make_num, set_clm};
 use crate::talk::{self, Base, MenuTail, TalkReq, Then};
 use crate::window::{SelectBox, disp_line_h, disp_square, disp_square_sb, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// gcmn's literal "STATUS" (`@15433`).
 pub const STR_STATUS: &[u8] = b"STATUS";
@@ -217,12 +218,12 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let first = m.lists[i].items.first().copied().unwrap_or(-1);
             let name = m.lists.get(first.max(0) as usize).map(|l| l.name.clone()).unwrap_or_default();
             let mut buf = Vec::new();
-            str_cat(&mut buf, &name, 16);
+            push_slot(x.texts.volume, &mut buf, &name);
             let t = &x.texts.talk.breeder;
             let race = race_offered(m, x);
             let rows = if race { &t.race_rows[..] } else { &t.breeder_rows[..] };
             for r in rows {
-                str_cat(&mut buf, r, 16);
+                push_slot(x.texts.volume, &mut buf, r);
             }
             // From Mutation on the list's rows are set: Talk and two or three.
             if x.texts.volume.later() {
@@ -399,9 +400,9 @@ pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             (time, row) => (x.save.save.name().to_vec(), row, time),
         };
         let mut buf = Vec::new();
-        str_cat(&mut buf, &name, 16);
+        push_slot(x.texts.volume, &mut buf, &name);
         let npc = usize::try_from(row).ok().and_then(|n| x.texts.npc_names.get(n)).cloned().unwrap_or_default();
-        str_cat(&mut buf, &npc, 16);
+        push_slot(x.texts.volume, &mut buf, &npc);
         m.setting_text[r + 1] = buf;
         let k = &mut m.setting[r + 1];
         k.set_colour(7);
@@ -602,7 +603,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         3 if m.menu_status == 0 => {
             let t = &x.texts.talk.breeder;
             let mut s = t.help[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff));
             s.extend_from_slice(&x.texts.talk.talk.end);
@@ -831,7 +832,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         if seen >= i32::from(l.dy) {
-            str_cat(&mut buf, &x.texts.items.item_name(FOOD_CAT, k), 16);
+            push_slot(x.texts.volume, &mut buf, &x.texts.items.item_name(FOOD_CAT, k));
             let y = row * 20 + 52;
             if row == i32::from(l.select) - i32::from(l.dy) {
                 let df = if m.exception_disp == 2 { 2 } else { 3 };

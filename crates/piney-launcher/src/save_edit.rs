@@ -675,7 +675,7 @@ pub(crate) mod testing {
     pub fn put(card: &Path, v: Volume, slot: usize, bytes: &[u8]) {
         let mut fc = FilesCard::slot1(v, card);
         if fc.check_port(0) != PortState::Ready {
-            assert!(fc.make_dir(0));
+            assert!(fc.make_dir(0).is_ok());
         }
         let mut index: [u8; INDEX_SIZE] =
             fc.read_index(0, v.number()).and_then(|i| i.try_into().ok()).unwrap_or([0; INDEX_SIZE]);

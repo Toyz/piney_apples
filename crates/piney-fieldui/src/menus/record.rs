@@ -15,10 +15,11 @@ use piney_desktop::eef::from_int;
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_OK};
-use crate::menus::system::{extract_menu, str_cat};
+use crate::menus::system::extract_menu;
 use crate::spr::{font_type, make_num, set_clm};
 use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_square, set_type};
+use piney_desktop::draw::kanji::slots::{push_slot, slot_bytes, slots};
 
 /// gcmn's ":" and "999:59:59".
 pub const STR_COLON: &[u8] = b":";
@@ -38,18 +39,16 @@ pub struct Texts {
 }
 
 impl Texts {
-    /// The volume's: `recordMenuStr`'s 16-glyph rows, and `saveSysMsg`
+    /// The volume's: `recordMenuStr`'s slots, and `saveSysMsg`
     /// (`piney_data::tables::title`).
     pub fn of(volume: Volume) -> Texts {
         use crate::tables::piece;
         let record = piney_data::tables::fieldui::of(volume).record_str;
         Texts {
-            record_str: piney_desktop::event::dtmenu::slots(record),
+            record_str: slots(volume, record),
             colon: STR_COLON.to_vec(),
             max_time: STR_MAX_TIME.to_vec(),
-            messages: piney_data::tables::title::of(volume)
-                .save_sys_msg
-                .iter()
+            messages: piney_data::card_message::all(volume)
                 .map(|m| m.map(|l| [piece(l, 0), piece(l, 1), piece(l, 2), piece(l, 3)]))
                 .collect(),
         }
@@ -441,7 +440,7 @@ fn files(m: &mut MenuCtrl, x: &mut Ctx, l: &crate::tables::MenuList) {
         }
         m.font.make_str(&t.colon);
         if rec[0] != 0 {
-            str_cat(&mut buf, &rec[4..], 16);
+            push_slot(x.texts.volume, &mut buf, &rec[4..]);
             m.setting[s6].dx = from_int(s1 + 95);
             m.setting[s6].dy = from_int(y);
             m.setting[s6].make_packet(s5);
@@ -480,7 +479,7 @@ fn files(m: &mut MenuCtrl, x: &mut Ctx, l: &crate::tables::MenuList) {
                 m.font.make_str(&t.max_time);
             }
         } else {
-            str_cat(&mut buf, t.record_str.get(32..).unwrap_or(&[]), 16);
+            push_slot(x.texts.volume, &mut buf, t.record_str.get(2 * slot_bytes(x.texts.volume)..).unwrap_or(&[]));
             m.setting[s6].dx = from_int(s1 + 95);
             m.setting[s6].dy = from_int(y);
             m.setting[s6].make_packet(s5);

@@ -8,7 +8,7 @@
 //! 6`) and runs the staff roll over it. docs/engine/evarea.md.
 
 use piney_data::Result;
-use piney_data::volume::Volume;
+use piney_data::volume::Game;
 
 use crate::story_map::{BASE_BLOCK, BASE_STORY_MAP, BlockDef, StoryFrame, StoryMapDef, StoryRequest};
 use crate::systems::{BuildCx, MapSystem, SystemDef};
@@ -38,7 +38,7 @@ impl MapSystem for Panels {
 /// desktop).
 pub static ENDING: StoryMapDef = StoryMapDef {
     fields: &[AREA],
-    volumes: &[Volume::Qua],
+    games: &[Game::Quarantine],
     blocks: &[BlockDef { systems: &[SystemDef::Panels(&())], ..BASE_BLOCK }],
     ..BASE_STORY_MAP
 };

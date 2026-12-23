@@ -40,6 +40,7 @@ use crate::app::audio::Audio;
 use crate::app::data::Data;
 use crate::app::mail::{MailCtx, Mailer, Views};
 use crate::app::news::News;
+use crate::app::refusal::Refusal;
 use crate::app::{App, Page, Pass};
 use crate::assets::Assets;
 use crate::card::MemoryCard;
@@ -50,8 +51,8 @@ use crate::draw::kanji;
 use crate::draw::statics;
 use crate::draw::view::View;
 use crate::event::dtmenu;
-use crate::event::dtmenu::{DtMenu, MenuCtx};
-use crate::event::message::{MessageKind, WindowTexture};
+use crate::event::dtmenu::{DtMenu, MenuCtx, Pictures};
+use crate::event::message::MessageKind;
 use crate::event::staffroll;
 
 /// `ccSystem.frameRate` on the desktop: one vertical blank a frame
@@ -194,6 +195,7 @@ macro_rules! mail_ctx {
             views: &mut $s.views,
             count: $s.count,
             frame_rate: $s.frame_rate,
+            menu_free: keys::menu_free($s.assets.volume, $s.menu.idle()),
         }
     };
 }
@@ -209,6 +211,8 @@ pub struct Desktop {
     news: News,
     acces: Accessory,
     audio: Audio,
+    /// The Audio screen's refusal of a movie, while its windows are up.
+    refusal: Option<Refusal>,
     data: Data,
     /// `dtMenu` (`ccThDtMenu`), with the event windows' `ccMsg`.
     menu: DtMenu,
@@ -248,8 +252,7 @@ impl Desktop {
         let acces = Accessory::new(&assets)?;
         let audio = Audio::new(&assets, &state)?;
         let data = Data::new(&assets)?;
-        let control = WindowTexture::read_named(&assets.archive, dtmenu::CONTROL_FILE, dtmenu::CONTROL_TEX);
-        let menu = DtMenu::new(assets.volume, WindowTexture::read(&assets.archive), control);
+        let menu = DtMenu::new(assets.volume, Pictures::read(&assets.archive));
         let requests = vec![Request::Bgm(state.dt_bgm()), Request::EnableReset(true)];
         Ok(Desktop {
             assets,
@@ -259,6 +262,7 @@ impl Desktop {
             news,
             acces,
             audio,
+            refusal: None,
             data,
             menu,
             last: None,
@@ -436,6 +440,12 @@ impl Desktop {
         if !std::mem::take(&mut self.count_set) {
             self.count = self.count.wrapping_add(1);
         }
+        // The Audio screen's refusal (priority 2, before every other task).
+        if let Some(task) = &mut self.refusal
+            && !task.frame(&mut self.menu, &self.save, pad, &mut self.requests)
+        {
+            self.refusal = None;
+        }
         // ccThSaveSys as the save menu's StartReq made it (priority 20,
         // before the menu task): its first frame only breathes.
         match self.menu.save_task {
@@ -455,8 +465,6 @@ impl Desktop {
             };
             self.menu.frame(&mut x);
         }
-        // The desktop's input gates test CheckMenuType() == -1.
-        let desk_pad = if self.menu.idle() { *pad } else { Pad::default() };
         let mut out = if self.slept {
             Frame::new()
         } else if self.menu.asleep {
@@ -465,7 +473,7 @@ impl Desktop {
                 None => Frame::new(),
             }
         } else {
-            let f = self.desktop_frame(&desk_pad);
+            let f = self.desktop_frame(pad);
             match (&self.last, self.menu.still) {
                 (Some(l), true) => l.clone(),
                 _ => {
@@ -678,6 +686,10 @@ impl Desktop {
             None if cancel => Pass::Close,
             None => Pass::Open,
         };
+        if self.audio.take_refusal() {
+            self.refusal = Some(Refusal::new(self.assets.volume));
+            self.menu.open_req = dtmenu::MENU_FADE;
+        }
         if pass == Pass::Close {
             self.requests.push(Request::Se(Se::CLOSE));
             if let Some((app, mut x)) = self.app(icon, ctx) {

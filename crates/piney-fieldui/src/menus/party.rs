@@ -7,12 +7,12 @@ use piney_desktop::eef::add;
 
 use crate::ctrl::{Ctx, MenuCtrl};
 use crate::disp::member_name;
-use crate::menus::system::str_cat;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::{disp_square, set_type};
 use crate::world::CharInfo;
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `saveData.partyMemberFlag` (+0x2220): a bit per member who can join.
 pub const PARTY_MEMBER_FLAG: usize = 0x2220;
@@ -77,7 +77,7 @@ pub fn party_in_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             if y < row - dy {
                 break;
             }
-            str_cat(&mut buf, &member_name(x, k), 16);
+            push_slot(x.texts.volume, &mut buf, &member_name(x, k));
         }
         row += 1;
     }
@@ -119,7 +119,7 @@ pub fn level_disp(m: &mut MenuCtrl, x: &mut Ctx, px: f32, py: f32, id: i32, fram
     m.font.shadow = true;
     let mut buf = x.texts.status_menu.first().cloned().unwrap_or_default();
     let class = x.texts.status_class.get(p.class.max(0) as usize).cloned().unwrap_or_default();
-    str_cat(&mut buf, &class, 16);
+    push_slot(x.texts.volume, &mut buf, &class);
     m.setting_text[0] = buf;
     let k = &mut m.setting[0];
     set_clm(k, 16, 0, 0, 1);

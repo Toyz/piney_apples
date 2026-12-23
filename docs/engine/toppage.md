@@ -19,6 +19,9 @@ asks for it with `ChangeRequest(4, 7)` ([the desktop](desktop.md)).
 `crates/piney-toppage` is the port, checked against the game's code by
 `tools/test_toppage_rs.py`.
 
+Japanese Vol. 1's top page and board, where not the same, are on
+[its own page](japanese-vol1.md#the-top-page-and-the-board).
+
 ## Setup
 
 `ccSetupToppage` (0x00168570):

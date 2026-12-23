@@ -40,6 +40,9 @@ pub struct Entry {
     /// How the stripped volumes read it, where neither their carry nor
     /// their code tells the table from its neighbours.
     pub stripped: Option<CustomFn>,
+    /// The Japanese programs' name for a table the American ones have not,
+    /// or keep without a use: empty there.
+    pub japan: Option<&'static str>,
 }
 
 impl Entry {
@@ -87,12 +90,24 @@ fn e(name: &'static str, inf: u32, layout: Layout, overlay: Option<&'static str>
         absent: Vec::new(),
         carried: false,
         stripped: None,
+        japan: None,
     }
 }
 
 /// An entry placed by its own layout, or `after` another.
 fn derived(name: &'static str, layout: Layout, overlay: Option<&'static str>, doc: &'static str) -> Entry {
-    Entry { name, inf: None, layout, overlay, doc, after: None, absent: Vec::new(), carried: false, stripped: None }
+    Entry { inf: None, ..e(name, 0, layout, overlay, doc) }
+}
+
+/// An entry of the Japanese programs alone, by its name there.
+fn japan_only(
+    name: &'static str,
+    own: &'static str,
+    layout: Layout,
+    overlay: Option<&'static str>,
+    doc: &'static str,
+) -> Entry {
+    Entry { japan: Some(own), ..derived(name, layout, overlay, doc) }
 }
 
 // The overlay loaded when the game reads an entry.
@@ -429,18 +444,21 @@ fn chat_warn_rows() -> CountFn {
     Rc::new(|c| Ok(own_size(c, 0x0033_E8C0, GCMN)?.map_or(6, |size| size as usize / 4)))
 }
 
-/// `CheckName`'s forbidden names: its loop's bound (the `slti` before the
-/// `bnez` back), 21 on Infection and 24 from Mutation (MUT desktop.prg
-/// 0x0042bf90).
+/// `CheckName`'s forbidden names: its last loop's bound (the `slti` before
+/// the `bnez` back), 21 on Infection, 24 from Mutation (MUT desktop.prg
+/// 0x0042bf90) and 22 on the Japanese Vol. 1, whose loop over the name's
+/// characters comes first.
 fn forbidden_names() -> CountFn {
+    const RETURN: u32 = 0x03E0_0008;
     Rc::new(|c| {
         let f = find(c, 0x0041_8DB0, DESKTOP)?;
         (f..f + 0x400)
             .step_by(4)
-            .find_map(|a| {
-                let (w, next) = (c.p.u32(a).ok()?, c.p.u32(a + 4).ok()?);
-                (w >> 26 == 0x0a && next >> 16 == 0x1440 && next & 0x8000 != 0).then_some((w & 0xffff) as usize)
-            })
+            .map_while(|a| Some((c.p.u32(a).ok()?, c.p.u32(a + 4).ok()?)))
+            .take_while(|&(w, _)| w != RETURN)
+            .filter(|&(w, next)| w >> 26 == 0x0a && next >> 16 == 0x1440 && next & 0x8000 != 0)
+            .last()
+            .map(|(w, _)| (w & 0xffff) as usize)
             .ok_or_else(|| format!("CheckName at 0x{f:08x}: no loop bound"))
     })
 }
@@ -476,6 +494,14 @@ fn save_sys_msg_lines(c: &Ctx) -> Read {
 /// An array indexed by `volumeNum - 1`: the volume's own element.
 fn by_volume(inf: u32, layout: Layout) -> CustomFn {
     Rc::new(move |c| layout.read(c, find(c, inf, None)? + 4 * c.volume.game() as u32))
+}
+
+/// `STR_STR_LOCK`'s lines: from Outbreak on seven more follow the eleven.
+fn lock_lines() -> CustomFn {
+    Rc::new(|c| {
+        let n = if c.volume.revision() >= Revision::Out { 18 } else { 11 };
+        ptr(lines(n)).read(c, find(c, 0x0037_857C, DESKTOP)?)
+    })
 }
 
 fn sext16(w: u32) -> i128 {
@@ -935,7 +961,7 @@ fn fonts() -> Group {
     group(
         "fonts",
         "Fonts",
-        "The two bitmap fonts in main that ccKanji draws ASCII with.",
+        "The bitmap fonts in main that ccKanji draws with: ASCII in America, kanji in Japan.",
         vec![
             e("ef8x16", 0x002F_5600, bytes(7 * 16 * 64), MAIN, "`ef8x16`: 8x16 glyphs, 16 a row, 64 bytes a row line."),
             derived(
@@ -946,6 +972,28 @@ fn fonts() -> Group {
             )
             .after("ef8x16", 7 * 16 * 64),
             e("ef12x20", 0x002F_2180, bytes(9 * 20 * 96), MAIN, "`ef12x20`: 12x20 glyphs, 96 bytes a row line."),
+            japan_only(
+                "kf14x16",
+                "kf14x16",
+                bytes(215 * 16 * 112),
+                MAIN,
+                "`kf14x16`: 14x16 glyphs in JIS order, 16 a row, 112 bytes a row line (Infection keeps it unused).",
+            ),
+            japan_only(
+                "kf20x20",
+                "kf20x20",
+                bytes(215 * 20 * 160),
+                MAIN,
+                "`kf20x20`: the same glyphs at 20x20, 160 bytes a row line.",
+            ),
+            japan_only(
+                "kfa14x16",
+                "kfa14x16",
+                bytes(11 * 16 * 112),
+                MAIN,
+                "`kfa14x16`: Greek letters, the pieces of the face marks and more kanji at 14x16.",
+            ),
+            japan_only("kfa20x20", "kfa20x20", bytes(11 * 20 * 160), MAIN, "`kfa20x20`: those at 20x20."),
         ],
     )
 }
@@ -1133,7 +1181,13 @@ fn desktop(cx: &Gen) -> Group {
             // The audio screen's (audio.cpp's).
             e("audio_str_mode", 0x0037_8574, ptr(cstr()), DESKTOP, "`STR_STR_MODE`"),
             e("audio_snd_mode", 0x0037_8578, ptr(cstr()), DESKTOP, "`STR_SND_MODE`"),
-            e("audio_lock", 0x0037_857C, ptr(lines(11)), DESKTOP, "`STR_STR_LOCK`: eleven lines."),
+            e(
+                "audio_lock",
+                0x0037_857C,
+                custom(lock_lines(), lines(11)),
+                DESKTOP,
+                "`STR_STR_LOCK`: eleven lines, and seven more from Outbreak on (movies without Japanese voices).",
+            ),
         ],
     )
 }
@@ -1142,7 +1196,7 @@ fn kanji() -> Group {
     group(
         "kanji",
         "Kanji",
-        "What `ccKanji` and the sprites draw text with (main): the ASCII glyphs' trims, the colours, the blends.",
+        "What `ccKanji` and the sprites draw text with (main): the ASCII glyphs' trims, the colours, the blends, the Japanese face marks.",
         vec![
             e(
                 "english_font_ofs_s",
@@ -1174,6 +1228,21 @@ fn kanji() -> Group {
                 "`ccSpriteColorTable`: the 24 RGBA colours the #R #G #B #Y escapes and the sprites index (0x80 = 1.0; each entry 8 bytes, the low four used).",
             ),
             e("alpha_blend_tbl", 0x0034_8580, array(U64, 9), MAIN, "`alphaBlendTbl`: the nine ALPHA register values."),
+            japan_only(
+                "extended_font",
+                "extendedFont",
+                array(
+                    strukt(
+                        "Extended",
+                        12,
+                        vec![("cells", 0, I16), ("glyphs", 2, fixed(I16, 5))],
+                        "What a `%x` escape draws: so many of the extended sheet's glyphs side by side (a face mark takes two to five), the rest -1.",
+                    ),
+                    115,
+                ),
+                MAIN,
+                "`extendedFont`: the `%0` to `%9`, `%A` on.",
+            ),
         ],
     )
 }
@@ -1436,20 +1505,53 @@ fn nameentry() -> Group {
                 DESKTOP,
                 "`EigoBlock` (`char[][14]`): the English grid, 18 rows of five two-byte cells.",
             ),
+            japan_only("kana_block", "KanaBlock", array_stride(cstr(), 18, 14), DESKTOP, "`KanaBlock`: the katakana."),
+            japan_only("kigou_block", "KigouBlock", array_stride(cstr(), 15, 14), DESKTOP, "`KigouBlock`: the symbols."),
+            japan_only(
+                "kanji_block",
+                "KanjiBlock",
+                array_stride(cstr(), 10, 14),
+                DESKTOP,
+                "`KanjiBlock`: the kana a kanji's reading begins with.",
+            ),
+            japan_only(
+                "kanji_list",
+                "KanjiList",
+                array_stride(cstr(), 46, 14),
+                DESKTOP,
+                "`KanjiList`: the labels between the readings of the kanji list.",
+            ),
+            japan_only(
+                "kanji_code_block",
+                "KanjiCodeBlock",
+                array_stride(cstr(), 242, 38),
+                DESKTOP,
+                "`KanjiCodeBlock` (`char[][38]`): the kanji by reading, up to 18 a row; `@Act` rows are labels, `NULL` the end.",
+            ),
+            japan_only(
+                "modes",
+                "ModeBlock",
+                array(ptr(cstr()), 5),
+                DESKTOP,
+                "`ModeBlock`: the line that names the grid shown, by `NowMode`.",
+            ),
+            japan_only("warning", "STR_WARNING", ptr(cstr()), DESKTOP, "`STR_WARNING`: under the kanji readings."),
             derived(
                 "eigo_before",
                 array_stride(fixed_text(14), 3, 14),
                 DESKTOP,
                 "The three rows before `EigoBlock` that `SetBufBlock` copies with the cursor off its top (rows -3 to -1): the volume's own bytes there, `@2319`'s last pointers from Outbreak on.",
             )
-            .after("eigo_block", -42),
+            .after("eigo_block", -42)
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             derived(
                 "eigo_past",
                 array_stride(fixed_text(14), 3, 14),
                 DESKTOP,
                 "The three rows past `EigoBlock`'s end that `SetBufBlock` copies with the cursor off its foot (rows 18 to 20).",
             )
-            .after("eigo_block", 18 * 14),
+            .after("eigo_block", 18 * 14)
+            .absent(Volume::InfJp, Value::List(Vec::new())),
             e("default_game_name", 0x0046_10C8, cstr(), DESKTOP, "`@1389`: the default character name."),
             e("face_dashes", 0x0037_2C70, cstr(), MAIN, "`@2275`: the face panel's HP and SP before a name."),
             e(

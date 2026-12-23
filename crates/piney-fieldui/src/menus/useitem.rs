@@ -342,7 +342,7 @@ fn open_info(m: &mut MenuCtrl, x: &mut Ctx, info: Info) {
             let piece = |k: i32| t.status_up.get(k.max(0) as usize).cloned().unwrap_or_default();
             let mut line = piece(stat);
             line.extend_from_slice(&piece(if amount < 0 { 1 } else { 0 }));
-            line.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(amount.abs(), 16, 0));
+            line.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(x.texts.volume, amount.abs(), 16, 0));
             line.extend_from_slice(&t.status_up_stop);
             m.open_info(x, [Some(&line), None, None, None]);
         }

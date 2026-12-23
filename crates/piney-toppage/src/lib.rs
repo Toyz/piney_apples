@@ -27,8 +27,8 @@ use piney_data::iso::Iso;
 use piney_demo::fade::ScFade;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
-use piney_desktop::event::dtmenu::{self, DtMenu, MenuCtx};
-use piney_desktop::event::message::{MessageKind, WindowTexture};
+use piney_desktop::event::dtmenu::{self, DtMenu, MenuCtx, Pictures};
+use piney_desktop::event::message::MessageKind;
 use piney_input::Pad;
 use piney_render::Frame;
 
@@ -127,8 +127,7 @@ impl TopPage {
         let mut state = state;
         let assets = Assets::read(iso, archive)?;
         let ctl = TopPageCtrl::new(assets.bbs.file.clone(), assets.neutral.clone(), &assets.bbs, &mut state);
-        let control = WindowTexture::read_named(&assets.archive, dtmenu::CONTROL_FILE, dtmenu::CONTROL_TEX);
-        let menu = DtMenu::new(assets.disc, WindowTexture::read(&assets.archive), control);
+        let menu = DtMenu::new(assets.disc, Pictures::read(&assets.archive));
         let requests =
             vec![Request::AllSoundOff, Request::SqLoad(BANK), Request::EnableReset(true), Request::SqPlay(0)];
         Ok(TopPage {

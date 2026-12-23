@@ -101,6 +101,11 @@ def load_symbol_file(path, index):
     return out
 
 
+# What a Japanese program calls a function that takes no argument there.
+JAPANESE_NAMES = {"Init__10ccSaveDataFi": "Init__10ccSaveDataFv",
+                  "NewGame__10ccSaveDataFi": "NewGame__10ccSaveDataFv"}
+
+
 class Program:
     def __init__(self, elf_path, overlay=None, symbols=None):
         self.elf = elf = Elf(elf_path)
@@ -229,7 +234,8 @@ class Program:
         return {0: "UND", 0xfff1: "ABS", 0xfff2: "COMMON"}.get(shndx, str(shndx))
 
     def symbol_named(self, name):
-        return self._named.get(name)
+        s = self._named.get(name)
+        return s if s is not None else self._named.get(JAPANESE_NAMES.get(name))
 
     def symbol_at(self, va, near=0):
         """(symbol, offset) for the innermost sized symbol covering `va`, else

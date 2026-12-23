@@ -147,14 +147,15 @@ impl Subtitles {
     pub fn read(volume: Volume, num: usize, save: &SaveData) -> Result<Option<Subtitles>> {
         let Some(records) = Table::read(volume, num, save.parody())? else { return Ok(None) };
         Ok(Some(Subtitles::new(
+            volume,
             records,
             save.u8(offset::STR_WIN_MODE) != 0,
             Names { name: save.name().to_vec(), real: save.real_name().to_vec() },
         )))
     }
 
-    pub fn new(records: Table, movie_text: bool, names: Names) -> Subtitles {
-        Subtitles { records, movie_text, names, window: MsgWindow::default(), look: None, closed: false }
+    pub fn new(volume: Volume, records: Table, movie_text: bool, names: Names) -> Subtitles {
+        Subtitles { records, movie_text, names, window: MsgWindow::of(volume), look: None, closed: false }
     }
 
     /// Draw with `look`.

@@ -5,8 +5,8 @@
 //! places`) and kept as a list beside this file.
 //!
 //! The list's columns: the section (`main` or an overlay), Infection's
-//! address, the volume's (`-` for a table it has not), the two tables'
-//! sizes, Infection's name for it, and how it was found.
+//! address (`-` for a table it has no use for), the volume's (`-` for one
+//! it has not), the two tables' sizes, the name, and how it was found.
 
 mod find;
 
@@ -30,8 +30,17 @@ pub struct Place {
     pub size: u32,
 }
 
-/// A volume's places by section (`main` is the empty name) and address.
-pub(crate) type Places = Rc<HashMap<(&'static str, u32), Place>>;
+/// What the manifest asks for a table by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Key {
+    /// Infection's address of it.
+    Infection(u32),
+    /// The Japanese programs' own name, where Infection has none to go by.
+    Own(&'static str),
+}
+
+/// A volume's places by section (`main` is the empty name) and key.
+pub(crate) type Places = Rc<HashMap<(&'static str, Key), Place>>;
 
 /// The volume's list, for the Japanese discs that have one.
 fn text(v: Volume) -> Option<&'static str> {
@@ -47,14 +56,15 @@ fn section(overlay: Option<&'static str>, inf: u32) -> &'static str {
 }
 
 /// One line of a list.
-fn row(line: &'static str) -> Result<((&'static str, u32), Place), String> {
+fn row(line: &'static str) -> Result<((&'static str, Key), Place), String> {
     let bad = || format!("not a place: {line:?}");
     let f: Vec<&'static str> = line.split('\t').collect();
-    let [sec, inf, va, inf_size, size, _name, _how] = f[..] else { return Err(bad()) };
+    let [sec, inf, va, inf_size, size, name, _how] = f[..] else { return Err(bad()) };
     let hex = |s: &str| u32::from_str_radix(s, 16).map_err(|_| bad());
     let va = if va == "-" { None } else { Some(hex(va)?) };
     let place = Place { va, inf_size: hex(inf_size)?, size: hex(size)? };
-    Ok(((sec, hex(inf)?), place))
+    let key = if inf == "-" { Key::Own(name) } else { Key::Infection(hex(inf)?) };
+    Ok(((sec, key), place))
 }
 
 fn places(cx: &Gen, v: Volume) -> Result<Places, String> {
@@ -69,9 +79,25 @@ fn places(cx: &Gen, v: Volume) -> Result<Places, String> {
 pub fn place(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Result<Place, String> {
     let sec = section(overlay, inf);
     places(cx, v)?
-        .get(&(sec, inf))
+        .get(&(sec, Key::Infection(inf)))
         .copied()
         .ok_or_else(|| format!("{}: Infection's {sec} 0x{inf:08x} is not in its list (piney-gen places)", v.tag()))
+}
+
+/// Where the Japanese volume `v` keeps its own table `name`, with the size
+/// `l` gives it for Infection's: its rows are then the volume's own.
+pub fn own(
+    cx: &Gen,
+    v: Volume,
+    overlay: Option<&'static str>,
+    name: &'static str,
+    l: &Layout,
+) -> Result<Place, String> {
+    let sec = overlay.unwrap_or("main");
+    let found = places(cx, v)?.get(&(sec, Key::Own(name))).copied();
+    let place = found.ok_or_else(|| format!("{}: its {name} is not in its list (piney-gen places)", v.tag()))?;
+    let inf_size = if place.size == 0 { 0 } else { l.size().unwrap_or(0) };
+    Ok(Place { inf_size, ..place })
 }
 
 /// `n` rows of `step` bytes, on a volume whose table is another size: all

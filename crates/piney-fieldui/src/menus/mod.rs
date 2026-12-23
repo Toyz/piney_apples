@@ -40,20 +40,15 @@ pub mod trade;
 pub mod tutorial;
 pub mod useitem;
 
+use piney_data::operate;
+
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl};
 
-/// `ccEvent::CheckOperate(n, flag)` (0x001b32f0): operation `n` allowed;
-/// flag 0 records the first one asked in `operateSet`.
+/// `ccEvent::CheckOperate(n, flag)`: operation `n` allowed; flag 0 notes it
+/// in `operateSet` ([`operate::check`]).
 pub fn check_operate(x: &mut Ctx, n: i32, flag: i32) -> bool {
-    if n < 0 {
-        return true;
-    }
-    if flag == 0 && x.save.operate_set < 0 {
-        x.save.operate_set = n as i16;
-    }
-    let bit = (1i32.wrapping_shl(n as u32)) as i64 as u64;
-    !(x.save.operate != 0 && x.save.operate & bit != 0)
+    operate::check(x.texts.volume, x.save.operate, &mut x.save.operate_set, n, flag == 0)
 }
 
 /// A menu's handler, run by the task once a frame.

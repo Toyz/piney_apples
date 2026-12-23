@@ -82,14 +82,38 @@ TITLE = volume.DATA + "::title%d" % volume.number()
 # gp globals (INF SLUS_202.67 .sdata).
 CCSYS, SAVEDATA, DTMENU, SCFADEDEF, SAVESYS, GAME = (inf_va(0x003788e0), inf_va(0x003789d8), inf_va(0x003789d0), inf_va(0x00378968), inf_va(0x003789d4),
                                                      inf_va(0x003789cc))
-RESETOPFLG, FONTLAYER = inf_va(0x003789c0), inf_va(0x00378950)
+FONTLAYER = inf_va(0x00378950)
+# Japan's discs have no such flag: their logos always play.
+RESETOPFLG = None if volume.JAPAN else inf_va(0x003789c0)
 # Scratch memory.
 SYS, SAVE, DTM, FADE, SSYS, THIS, ANMS, STRS = (0x01800000, 0x01810000, 0x01830000, 0x01831000, 0x01832000,
                                                  0x01840000, 0x01850000, 0x01870000)
 COORD, BOOTMEM, DATALOAD, WORK, TSCB, STREAM, LAYER = (0x01880000, 0x01881000, 0x01882000, 0x01890000, 0x018a0000,
                                                        0x018a1000, 0x018a2000)
-OK, CANCEL, UP, DOWN = 0x40, 0x20, 0x1000, 0x4000
+OK, CANCEL = (0x20, 0x40) if volume.JAPAN else (0x40, 0x20)
+UP, DOWN = 0x1000, 0x4000
 ONE = 0x3f800000
+
+# sizeof ccKanji.
+KANJI = 224 if volume.JAPAN else 232
+
+
+def dc(off):
+    """Data_Control's field at America's offset `off`: Japan has no
+    `kanjiMc` (+0x4c), the memory card's own line."""
+    return off - 4 if volume.JAPAN and off > 0x4c else off
+
+
+def copied(save):
+    """A loaded save's bytes (hex) but those its copy leaves: Japan's Vol. 1
+    copies each character member by member, not the two bytes of padding at
+    ccSpcParam +0x12."""
+    b = bytearray.fromhex(save)
+    if volume.DISC == "infection-jp":
+        for i in range(18):
+            b[0x7488 + 0xdc * i + 0x12:0x7488 + 0xdc * i + 0x14] = bytes(2)
+    return bytes(b)
+
 
 # ccOpening_Control (DWARF), and the functions under test (demo.prg).
 O = dict(next=0x1fc, nextsw=0x21c, mask=0x4, nowvol=0x8, pushflg=0xa, pushcnt=0xc, repeat=0xe, newgamesw=0x10, demo=0x14, flash=0x18,
@@ -106,7 +130,14 @@ FN = dict(main=inf_va(0x004043b0), logo=inf_va(0x00404540), movecount=inf_va(0x0
           setnext=inf_va(0x00409470), playnext=inf_va(0x00406f40))
 # The sqc2 $vf0 stores the interpreter does not run; their vectors only
 # feed hooked matrix setters.
-SQC2 = (inf_va(0x00407978), inf_va(0x00407714), inf_va(0x0040771c), inf_va(0x00407724))
+def sqc2s():
+    p = volume.program(ELF, "demo")
+    for name in ("SetNeutral__17ccOpening_ControlFv", "SetBootMemCard__17ccOpening_ControlFv"):
+        f = p.symbol_named(name)
+        yield from (a for a in range(f.value, f.value + f.size, 4) if p.u32(a) >> 26 == 0x3e and not p.u32(a) >> 16 & 31)
+
+
+SQC2 = tuple(sqc2s())
 ANM = 0x110
 GROUPS = (("ico", "a_ico", 5), ("icod", "a_ico_d", 5), ("app", "a_app", 5), ("appd", "a_app_d", 5),
           ("win", "a_win", 1), ("back", "a_back", 4))
@@ -135,7 +166,8 @@ def volumes(test):
     """Run a test once for each volume, 1-4."""
     def run(self):
         try:
-            for v in (1, 2, 3, 4):
+            # Japan's scenes are ported a disc at a time.
+            for v in (DISC_VOL,) if volume.JAPAN else (1, 2, 3, 4):
                 VOL[0] = v
                 with self.subTest(volume=v):
                     test(self)
@@ -707,16 +739,16 @@ class DemoAgainstGame(unittest.TestCase):
             m = self.machine()
             self.neutral(m)
             # BootMem_Control as its constructor and Init leave it.
-            m.store(BOOTMEM, 0x94, 0)
-            for off, n, v in ((0x18, 2, 1), (0x30, 2, 30), (0x10, 1, 1), (0x8c, 4, 0), (0x90, 4, 0xffffffff)):
+            m.store(BOOTMEM, dc(0x94), 0)
+            for off, n, v in ((0x18, 2, 1), (0x30, 2, 30), (0x10, 1, 1), (dc(0x8c), 4, 0), (dc(0x90), 4, 0xffffffff)):
                 m.store(BOOTMEM + off, n, v)
-            m.store(BOOTMEM + 0x88, 4, inf_va(0x00377a70))
+            m.store(BOOTMEM + dc(0x88), 4, inf_va(0x00377a70))
             m.store(SSYS + 0x2a8, 4, 0)
             out = []
             prev = 0
             for res, push in s:
                 if res != -99:
-                    m.store(SSYS + 0x2a8, 4, res & 0xffffffff)
+                    m.store(SSYS + 0x2a8, 4, volume.own_result(res) & 0xffffffff)
                 m.store(SYS + 0x2d0, 4, push)
                 m.store(SYS + 0x2d4, 4, prev & ~push)
                 m.store(SYS + 0x2d8, 4, push)
@@ -725,7 +757,7 @@ class DemoAgainstGame(unittest.TestCase):
                 r = m.call(FN["bootcard"], [THIS])
                 shown = [e for e in self.events if e & 0x8000]
                 out.append([r, m.load(THIS + O["boot"], 4, True), m.load(THIS + O["err"], 4, True),
-                            m.load(BOOTMEM + 0x8c, 4, True), m.load(BOOTMEM + 0x90, 4, True),
+                            m.load(BOOTMEM + dc(0x8c), 4, True), m.load(BOOTMEM + dc(0x90), 4, True),
                             m.load(BOOTMEM + 0x2a, 2, True), m.load(SSYS + 0x2a8, 4, True),
                             shown[0] if shown else -1, self.se, self.calls])
             want.append(out)
@@ -734,7 +766,11 @@ class DemoAgainstGame(unittest.TestCase):
                 pads.append(f"frame {res} {push} {prev & ~push} {push}")
                 prev = push
             lines += ["boot"] + pads + ["end"]
-        self.check("PlayBootMemCard", scripts, want, ask(lines))
+        got = ask(lines)
+        for out in got:
+            for f in out:
+                f[6], f[7] = volume.own_result(f[6]), volume.own_result(f[7])
+        self.check("PlayBootMemCard", scripts, want, got)
 
     def test_question_texts(self):
         """The boot questions' texts in the port's tables against the
@@ -755,8 +791,8 @@ class DemoAgainstGame(unittest.TestCase):
             return out
 
         no_card, no_room, yes, no, hi = ask(["consts"])[0]
-        self.assertEqual(pieces(m.load(table + 4 * 0x28, 4)), no_card)
-        self.assertEqual(pieces(m.load(table + 4 * 0x29, 4)), no_room)
+        self.assertEqual(pieces(m.load(table + 4 * volume.own_result(0x28), 4)), no_card)
+        self.assertEqual(pieces(m.load(table + 4 * volume.own_result(0x29), 4)), no_room)
         self.assertEqual(bytes.fromhex(yes), _cstr(m, m.load(inf_va(0x003783ec), 4)))
         self.assertEqual(bytes.fromhex(no), _cstr(m, m.load(inf_va(0x003783f0), 4)))
         self.assertEqual(bytes.fromhex(hi), b"#G")
@@ -846,7 +882,8 @@ class DemoAgainstGame(unittest.TestCase):
         m = self.machine()
         out, left = [], [frames]
         boots, mains, skips = list(boots), list(mains), list(skips)
-        m.store(RESETOPFLG, 1, reset)
+        if RESETOPFLG is not None:
+            m.store(RESETOPFLG, 1, reset)
         m.store(DTM + 0x18, 2, 0xffff)
         m.store(GAME, 4, 0x018b0000)
 
@@ -901,15 +938,16 @@ class DemoAgainstGame(unittest.TestCase):
             inf_va(0x001798f0): lambda mm, a0, *a: out.append(["sq", a0]) or 0,
             inf_va(0x001794b0): lambda mm, a0, *a: out.append(["vol", a0]) or 0,
             inf_va(0x00179b50): lambda mm, a0, a1, a2, a3: out.append(["sqfade", a0, a1, a2, a3]) or 0,
-            inf_va(0x00174d70): lambda mm, a0, a1, *a: out.append(["newgame", a1]) or 0,
+            inf_va(0x00174d70): lambda mm, a0, a1, *a: out.append(["newgame", 0 if volume.JAPAN else a1]) or 0,
             inf_va(0x00175110): lambda mm, *a: out.append(["loadgame"]) or 0,
-            inf_va(0x001752a0): lambda mm, *a: out.append(["convgame"]) or 0,
             inf_va(0x001b55f0): lambda mm, *a: 0,
             inf_va(0x001671e0): lambda mm, a0, a1, a2, *a: out.append(["change", a1, a2]) or 0,
             inf_va(0x00159ed0): lambda mm, *a: TSCB, inf_va(0x00159f70): lambda mm, *a: 0,
             inf_va(0x0019ab80): stream_adrs, inf_va(0x0019aaf0): lambda mm, *a: 0,
             inf_va(0x00160240): lambda mm, *a: 0, inf_va(0x00160360): lambda mm, *a: 0,
         })
+        if not volume.JAPAN:
+            m.hooks[inf_va(0x001752a0)] = lambda mm, *a: out.append(["convgame"]) or 0
         try:
             m.call(FN["thdemo"], [0x018c0000], limit=50_000_000)
         except Stop:
@@ -925,6 +963,9 @@ class DemoAgainstGame(unittest.TestCase):
             (0, [0, 0, 0, 1], [1], [0, 0, 5, 0, 0], 180),
             (1, [], [1], [0, 1, 0, 4, 0], 30),
         ]
+        if volume.JAPAN:
+            # No ResetOpFlg, and Vol. 1 has nothing to convert.
+            runs = [(0, *r[1:]) for r in runs if 4 not in r[3]]
         want, lines = [], []
         for reset, skips, boots, mains, frames in runs:
             want.append(self.run_thread(reset, skips, boots, mains, frames))
@@ -1001,7 +1042,7 @@ class DemoAgainstGame(unittest.TestCase):
             return r
 
         def kanji(mm, a0, *a):
-            mm.mem[a0:a0 + 232] = bytes(232)
+            mm.mem[a0:a0 + KANJI] = bytes(KANJI)
             for off in (104, 108, 112, 116):
                 mm.store(a0 + off, 4, 0x80)
             return a0
@@ -1016,9 +1057,11 @@ class DemoAgainstGame(unittest.TestCase):
         def kname(a):
             for name, off, n in (("info", 0x44, 4), ("slot", 0x3c, 2), ("data", 0x40, 12), ("dia", 0x48, 2),
                                  ("mc", 0x4c, 2), ("par", 0x50, 4)):
-                base = m.load(DATALOAD + off, 4)
-                if base <= a < base + 232 * n:
-                    return f"{name}[{(a - base) // 232}]"
+                if name == "mc" and volume.JAPAN:
+                    continue
+                base = m.load(DATALOAD + dc(off), 4)
+                if base <= a < base + KANJI * n:
+                    return f"{name}[{(a - base) // KANJI}]"
             return hex(a)
 
         def disp(mm, a0, a1, *a):
@@ -1160,9 +1203,11 @@ class DemoAgainstGame(unittest.TestCase):
         self.assertGreater(loads, 0, "no script loaded a save")
         for c, w, g in zip(cases, want, got):
             for i, (a, b) in enumerate(zip(w["frames"], g["frames"])):
+                b[8] = volume.own_result(b[8])
+                b[12] = [["se", volume.own_se(e[1])] if e[0] == "se" else e for e in b[12]]
                 self.assertEqual(a, b, f"{c} frame {i}")
             self.assertEqual(len(w["frames"]), len(g["frames"]), f"{c}")
-            self.assertEqual(w["save"], g["save"], f"{c}: the save")
+            self.assertEqual(copied(w["save"]), copied(g["save"]), f"{c}: the save")
 
     def next_card(self, root, rng, kind, first_cleared):
         """A card for CONVERT under `root`: the previous volume's directory

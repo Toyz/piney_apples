@@ -10,11 +10,12 @@ use piney_desktop::eef::from_int;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, PLCOL, SKILL_SLOTS};
 use crate::menus::check_operate;
-use crate::menus::system::{push_msg_requests, str_cat};
+use crate::menus::system::push_msg_requests;
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::{Game, Volume};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The help a blocked Data Drain says: Kite's promise (2), or from
 /// `volumeNum` 4 on "Cannot use Data Drain." (3; the test is on every disc,
@@ -252,7 +253,7 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         let Some(p) = x.texts.items.skill(i32::from(skill)).cloned() else { continue };
-        str_cat(&mut buf, &p.name, 16);
+        push_slot(x.texts.volume, &mut buf, &p.name);
         let bit = 1u32 << s2;
         if x.world.game.area == 0 || i32::from(sp) < p.cost {
             m.reverse_head |= bit;

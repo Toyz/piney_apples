@@ -1,10 +1,10 @@
-//! `ccKanji`: proportional text rasterised into a sprite's own 4-bit texture
-//! and drawn as one SPRITE per run (`docs/engine/font.md`). A port of
-//! `tools/font.py` (`expand`, `extract`, `make_packet_str`, `Kanji.disp`),
-//! which `font.py check` holds to the game's own functions run in eemu.
+//! `ccKanji`: text rasterised into a sprite's own 4-bit texture and drawn as
+//! one SPRITE per run (`docs/engine/font.md`). A port of `tools/font.py`
+//! (`expand`, `extract`, `make_packet_str`, `Kanji.disp`), which `font.py
+//! check` holds to the game's own functions run in eemu.
 //!
-//! The two bitmap fonts are read from the executable at run time; the glyph
-//! trims and the escape colours are engine tables (`tables.rs`).
+//! The American discs draw proportional ASCII ([`Latin`]), the Japanese
+//! ones kanji in cells of one size ([`japan`]); a run is drawn alike.
 
 use piney_data::keyed::Keyed;
 use piney_render::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
@@ -12,7 +12,10 @@ use piney_render::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexS
 use crate::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::kanji;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
+
+pub mod japan;
+pub mod slots;
 
 /// Bytes a row of a ccKanji texture: 128 texels at 4 bits.
 pub const TEX_W: usize = 64;
@@ -39,7 +42,8 @@ struct Face {
 const SMALL: Face = Face { cw: 8, ch: 16, per_row: 16, stride: 64, small: true };
 const LARGE: Face = Face { cw: 12, ch: 20, per_row: 10, stride: 96, small: false };
 
-/// ccKanji.kt: which font, and whether glyphs pack proportionally.
+/// ccKanji.kt: which font, and whether glyphs pack proportionally. Japanese
+/// Vol. 1's is only the size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kt {
     /// ef8x16, proportional: chat, WORLD, the mailer, the board, menus.
@@ -69,19 +73,39 @@ impl Kt {
     }
 }
 
-/// The two bitmap fonts out of the executable, and `CLT_xasc00`: disc
-/// data, so a state writes its [`FontKey`] and a load builds it again.
+/// The bitmap fonts out of the executable, and `CLT_xasc00`: disc data, so
+/// a state writes its [`FontKey`] and a load builds it again.
 #[derive(Clone)]
 pub struct Fonts {
     key: FontKey,
+    lettering: Lettering,
+    /// `CLT_xasc00`: 0 clear, 1-3 white, 4-15 a black-to-white ramp.
+    pub palette: Option<Keyed<Colours>>,
+}
+
+/// What the region's discs write with.
+#[derive(Clone)]
+enum Lettering {
+    Latin(Latin),
+    Japanese(japan::Sheets),
+}
+
+/// What `Disp` meets in an expanded string: a colour escape, or a glyph
+/// and how far it moves the text on.
+enum Step {
+    Colour(u8),
+    Glyph(i32),
+}
+
+/// The American discs' two fonts of ASCII.
+#[derive(Clone)]
+struct Latin {
     small: Vec<u8>,
     large: Vec<u8>,
     /// `englishFontOfsS` and `englishFontOfsL` with the three halfwords
     /// past each that %X-%Z read (the volume's next global).
     trims_s: Vec<i16>,
     trims_l: Vec<i16>,
-    /// `CLT_xasc00`: 0 clear, 1-3 white, 4-15 a black-to-white ramp.
-    pub palette: Option<Keyed<Colours>>,
 }
 
 /// Which fonts: the volume's, with `xasc00`'s palette or with none.
@@ -125,6 +149,12 @@ impl<'de> serde::Deserialize<'de> for Fonts {
 const BITMAP_GLYPH_ROWS: usize = 9;
 
 impl Fonts {
+    pub fn volume(&self) -> Volume {
+        match self.key {
+            FontKey::Bare(v) | FontKey::Palette(v) => v,
+        }
+    }
+
     /// The volume's (`piney_data::tables::fonts`): `ef8x16` with the rows
     /// past its end the game reads, and `ef12x20`, [`BITMAP_GLYPH_ROWS`]
     /// glyph rows each.
@@ -139,6 +169,59 @@ impl Fonts {
 
     fn of(key: FontKey, palette: Option<Keyed<Colours>>) -> Self {
         let (FontKey::Bare(volume) | FontKey::Palette(volume)) = key;
+        let lettering = match volume.region() {
+            Region::America => Lettering::Latin(Latin::of(volume)),
+            Region::Japan => Lettering::Japanese(japan::Sheets::of(volume)),
+        };
+        Fonts { key, lettering, palette }
+    }
+
+    /// The string as `ccKanji::Disp`'s first pass leaves it.
+    pub fn expand(&self, raw: &[u8], names: &Names) -> Vec<u8> {
+        match self.lettering {
+            Lettering::Latin(_) => expand(raw, names),
+            Lettering::Japanese(_) => japan::expand(raw, names),
+        }
+    }
+
+    /// Texels across a glyph's cell, texel rows down it, and glyphs in a row
+    /// of the text's texture.
+    fn cell(&self, kt: Kt) -> (usize, usize, usize) {
+        match self.lettering {
+            Lettering::Latin(_) => {
+                let f = kt.face();
+                (f.cw, f.ch, f.per_row)
+            }
+            Lettering::Japanese(_) => {
+                let (w, h) = japan::Sheets::cell(kt.small());
+                (w, h, usize::from(TEX_TEXELS) / w)
+            }
+        }
+    }
+
+    /// The region of the disc whose lettering this is.
+    pub fn region(&self) -> Region {
+        match self.lettering {
+            Lettering::Latin(_) => Region::America,
+            Lettering::Japanese(_) => Region::Japan,
+        }
+    }
+
+    fn steps(&self, kt: Kt, strn: &[u8]) -> Vec<Step> {
+        match &self.lettering {
+            Lettering::Latin(latin) => latin.steps(kt, strn),
+            Lettering::Japanese(sheets) => sheets.steps(strn, kt.small()),
+        }
+    }
+
+    /// Whether glyphs pack to their own widths.
+    fn proportional(&self, kt: Kt) -> bool {
+        matches!(self.lettering, Lettering::Latin(_)) && kt.proportional()
+    }
+}
+
+impl Latin {
+    fn of(volume: Volume) -> Latin {
         use piney_data::tables::{fonts, kanji};
         let small = [fonts::shared().ef8x16, fonts::of(volume).ef8x16_past].concat();
         let large = fonts::shared().ef12x20.to_vec();
@@ -146,7 +229,7 @@ impl Fonts {
         let trims_l = [kanji::shared().english_font_ofs_l, kanji::shared().english_font_ofs_l_past].concat();
         debug_assert_eq!(small.len(), BITMAP_GLYPH_ROWS * SMALL.ch * SMALL.stride);
         debug_assert_eq!(large.len(), BITMAP_GLYPH_ROWS * LARGE.ch * LARGE.stride);
-        Fonts { key, small, large, trims_s, trims_l, palette }
+        Latin { small, large, trims_s, trims_l }
     }
 
     fn bitmap(&self, f: Face) -> &[u8] {
@@ -161,35 +244,62 @@ impl Fonts {
     fn byte(&self, f: Face, at: usize) -> u8 {
         self.bitmap(f).get(at).copied().unwrap_or(0)
     }
-}
 
-impl Fonts {
     /// Glyph `g`'s trim for `kt`.
     fn trim(&self, kt: Kt, g: usize) -> i32 {
         let t = if kt.small() { &self.trims_s } else { &self.trims_l };
         t.get(g).copied().unwrap_or(0) as i32
     }
 
+    /// `Disp`'s walk over an expanded string.
+    fn steps(&self, kt: Kt, strn: &[u8]) -> Vec<Step> {
+        let cw = kt.face().cw as i32;
+        let glyph = |g: usize| Step::Glyph(if kt.proportional() { cw - self.trim(kt, g) } else { cw });
+        let mut out = Vec::new();
+        let s = pad(strn);
+        let mut i = 0;
+        while s[i] != 0 {
+            i += match s[i] {
+                0x23 => {
+                    out.push(Step::Colour(s[i + 1]));
+                    2
+                }
+                0x25 => {
+                    out.extend(percent_glyph(s[i + 1]).map(glyph));
+                    2
+                }
+                c => {
+                    out.push(glyph(if (0x20..0x80).contains(&c) { usize::from(c) - 0x20 } else { 63 }));
+                    1
+                }
+            };
+        }
+        out
+    }
+}
+
+impl Fonts {
     /// An ASCII character (0x20-0x7f) of `ef8x16`, for the port's own text
     /// drawn outside the game's windows (the console): its 16 rows of 8
     /// palette indices (each byte two texels, the low nibble on the left)
     /// and its proportional width (`englishFontOfsS`); None for any other
-    /// byte.
+    /// byte, and on the Japanese discs, which have no such font.
     pub fn small_ascii(&self, c: u8) -> Option<([[u8; 8]; 16], i32)> {
+        let Lettering::Latin(latin) = &self.lettering else { return None };
         if !(0x20..0x80).contains(&c) {
             return None;
         }
         let g = usize::from(c - 0x20);
-        let src = Fonts::glyph_src(SMALL, g);
+        let src = Latin::glyph_src(SMALL, g);
         let mut rows = [[0u8; 8]; 16];
         for (r, row) in rows.iter_mut().enumerate() {
             for j in 0..4 {
-                let b = self.byte(SMALL, src + r * SMALL.stride + j);
+                let b = latin.byte(SMALL, src + r * SMALL.stride + j);
                 row[2 * j] = b & 15;
                 row[2 * j + 1] = b >> 4;
             }
         }
-        Some((rows, self.trim(Kt::SmallProportional, g)))
+        Some((rows, latin.trim(Kt::SmallProportional, g)))
     }
 }
 
@@ -282,10 +392,34 @@ pub fn expand(raw: &[u8], names: &Names) -> Vec<u8> {
     out
 }
 
-/// `dec2sjis(n, buf, width, mode)` (0x0015f8e0), which writes ASCII
-/// digits: the low `width` digits of `n`, leading zeros dropped (mode 0),
-/// as spaces (1) or kept (2); a lone 0 is written as "0".
-pub fn dec2sjis(n: i32, width: i32, mode: i32) -> Vec<u8> {
+/// `dec2sjis(n, buf, width, mode)` (0x0015f8e0), as `v`'s disc writes it: in
+/// ASCII, or in full width on a Japanese one (INFJ main 0x0015d8f0).
+pub fn dec2sjis(v: Volume, n: i32, width: i32, mode: i32) -> Vec<u8> {
+    let ascii = digits(n, width, mode);
+    match v.region() {
+        Region::America => ascii,
+        Region::Japan => japan::wide_digits(&ascii),
+    }
+}
+
+/// A save's play time from its sixtieths of a second, "HHH:MM:SS" as the save
+/// screens write it, the hours' leading zeros as spaces; in full width with a
+/// full-width colon on a Japanese disc.
+pub fn play_time(v: Volume, sixtieths: i32) -> Vec<u8> {
+    let hour = sixtieths / 216_000;
+    let rest = sixtieths.wrapping_sub(hour.wrapping_mul(216_000));
+    let minute = rest / 3600;
+    let second = rest.wrapping_sub(minute.wrapping_mul(3600)) / 60;
+    let colon: &[u8] = match v.region() {
+        Region::America => b":",
+        Region::Japan => &[0x81, 0x46],
+    };
+    [&dec2sjis(v, hour, 3, 1), colon, &dec2sjis(v, minute, 2, 2), colon, &dec2sjis(v, second, 2, 2)].concat()
+}
+
+/// The low `width` digits of `n`, leading zeros dropped (mode 0), as spaces
+/// (1) or kept (2); a lone 0 is written as "0".
+fn digits(n: i32, width: i32, mode: i32) -> Vec<u8> {
     let mut digits = [0i32; 16];
     let mut v = n;
     for d in digits.iter_mut().rev() {
@@ -332,68 +466,121 @@ pub fn str_separate(buf: &[u8], n: usize) -> usize {
     i
 }
 
-/// `ccKanjiStrWidth(m, kt)` (0x0015f2a0) in pixels.
+/// `ccKanjiStrWidth(m, kt)` (0x0015f2a0) in pixels; on the Japanese discs,
+/// which have no such function, `ccKanjiStrlen`'s cells of one width.
 pub fn str_width(fonts: &Fonts, raw: &[u8], kt: Kt, names: &Names) -> i32 {
-    let adv = |g: usize| -> i32 {
-        match kt {
-            Kt::SmallFixed => 8,
-            Kt::SmallProportional => 8 - fonts.trim(Kt::SmallProportional, g),
-            Kt::LargeFixed => 12,
-            Kt::LargeProportional => 12 - fonts.trim(Kt::LargeProportional, g),
-        }
-    };
-    let s = pad(raw);
-    let mut w = 0;
+    match &fonts.lettering {
+        Lettering::Latin(latin) => latin.str_width(raw, kt, names),
+        Lettering::Japanese(sheets) => (sheets.str_len(raw, names) * japan::Sheets::cell(kt.small()).0) as i32,
+    }
+}
+
+/// `ccKanjiStrlen` (0x0015f120): glyphs in a line; in America's text `#0` and `#1` counted as
+/// the names they stand for, other `#` escapes as none, `%%` and `%#` as
+/// one, other `%` pairs as none.
+pub fn str_len(v: Volume, s: &[u8], names: &Names) -> i32 {
+    if v.region() == Region::Japan {
+        return japan::str_len(kanji::of(v).extended_font, s, names) as i32;
+    }
+    let at = |i: usize| s.get(i).copied().unwrap_or(0);
+    let mut n = 0;
     let mut i = 0;
-    while s[i] != 0 {
-        let c = s[i];
-        if c == 0x23 {
-            if s[i + 1] == 0x30 {
-                w += str_width(fonts, &names.name, kt, names);
-            } else if s[i + 1] == 0x31 {
-                w += str_width(fonts, &names.real, kt, names);
+    while at(i) != 0 {
+        let c = at(i);
+        if c == b'#' {
+            match at(i + 1) {
+                b'0' => n += str_len(v, &names.name, names),
+                b'1' => n += str_len(v, &names.real, names),
+                _ => {}
             }
             i += 2;
-        } else if c == 0x25 {
-            match kt {
-                Kt::SmallFixed => w += 8,
-                Kt::LargeFixed => w += 12,
-                _ => {
-                    if let Some(g) = percent_glyph(s[i + 1]) {
-                        w += adv(g);
-                    }
-                }
+        } else if c == b'%' {
+            if at(i + 1) == b'%' || at(i + 1) == b'#' {
+                n += 1;
             }
             i += 2;
         } else if (0x20..0x80).contains(&c) {
-            w += adv(c as usize - 0x20);
+            n += 1;
             i += 1;
         } else {
-            let e = extended_code(u16::from(c) << 8 | u16::from(s[i + 1]));
-            if e >> 8 == 0x25 {
-                let lo = e as u8;
+            let e = extended_code(u16::from(c) << 8 | u16::from(at(i + 1)));
+            i += if (e >> 8) & 0xff == 0x25 { 2 } else { 1 };
+            n += 1;
+        }
+    }
+    n
+}
+
+impl Latin {
+    fn str_width(&self, raw: &[u8], kt: Kt, names: &Names) -> i32 {
+        let adv = |g: usize| -> i32 {
+            match kt {
+                Kt::SmallFixed => 8,
+                Kt::SmallProportional => 8 - self.trim(Kt::SmallProportional, g),
+                Kt::LargeFixed => 12,
+                Kt::LargeProportional => 12 - self.trim(Kt::LargeProportional, g),
+            }
+        };
+        let s = pad(raw);
+        let mut w = 0;
+        let mut i = 0;
+        while s[i] != 0 {
+            let c = s[i];
+            if c == 0x23 {
+                if s[i + 1] == 0x30 {
+                    w += self.str_width(&names.name, kt, names);
+                } else if s[i + 1] == 0x31 {
+                    w += self.str_width(&names.real, kt, names);
+                }
+                i += 2;
+            } else if c == 0x25 {
                 match kt {
                     Kt::SmallFixed => w += 8,
                     Kt::LargeFixed => w += 12,
-                    _ if (0x30..=0x39).contains(&lo) => w += adv(lo as usize + 47),
-                    // The quirk: the pair's own trail byte is tested.
-                    _ if (0x41..=0x5a).contains(&s[i + 1]) => w += adv(lo as usize + 40),
-                    _ => {}
+                    _ => {
+                        if let Some(g) = percent_glyph(s[i + 1]) {
+                            w += adv(g);
+                        }
+                    }
                 }
                 i += 2;
-            } else {
-                w += adv(63);
+            } else if (0x20..0x80).contains(&c) {
+                w += adv(c as usize - 0x20);
                 i += 1;
+            } else {
+                let e = extended_code(u16::from(c) << 8 | u16::from(s[i + 1]));
+                if e >> 8 == 0x25 {
+                    let lo = e as u8;
+                    match kt {
+                        Kt::SmallFixed => w += 8,
+                        Kt::LargeFixed => w += 12,
+                        _ if (0x30..=0x39).contains(&lo) => w += adv(lo as usize + 47),
+                        // The quirk: the pair's own trail byte is tested.
+                        _ if (0x41..=0x5a).contains(&s[i + 1]) => w += adv(lo as usize + 40),
+                        _ => {}
+                    }
+                    i += 2;
+                } else {
+                    w += adv(63);
+                    i += 1;
+                }
             }
         }
+        w
     }
-    w
 }
 
 /// `ccKanji::Extract` (0x0015d490) over an expanded string: rasterise into
 /// `tex` (128 x th texels, 4-bit, VRAM order). Returns the glyphs extracted
 /// (ccKanji.clm).
 pub fn extract(fonts: &Fonts, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) -> usize {
+    match &fonts.lettering {
+        Lettering::Latin(latin) => extract_latin(latin, strn, kt, th, tex),
+        Lettering::Japanese(sheets) => sheets.extract(strn, kt.small(), th, tex),
+    }
+}
+
+fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) -> usize {
     let f = kt.face();
     let rows = f.ch as i32;
     let lines = th as i32 / rows;
@@ -446,7 +633,7 @@ pub fn extract(fonts: &Fonts, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) ->
         }
         last_face = Some(f);
         let afi = fonts.trim(kt, g);
-        let src = Fonts::glyph_src(f, g);
+        let src = Latin::glyph_src(f, g);
         if kt.proportional() {
             let dst = row0(l) + c * cwb - c_div(aflp, 2);
             let afo = c_div(f.cw as i32 + 1 - afi, 2);
@@ -645,59 +832,42 @@ impl Kanji {
         if c == 0 {
             return Vec::new();
         }
-        let strn = expand(raw, names);
+        let strn = fonts.expand(raw, names);
         let mut tex = std::mem::take(&mut self.tex);
         self.clm = extract(fonts, &strn, self.kt, self.th, &mut tex);
         self.tex = tex;
         let c = if c < 0 || c as usize > self.clm { self.clm } else { c as usize };
         let kt = self.kt;
-        let f = kt.face();
-        let (cw, ch, per_row) = (f.cw as i32, f.ch as i32, f.per_row);
-        let adv = |g: usize| -> i32 {
-            match kt {
-                Kt::LargeProportional | Kt::SmallProportional => cw - fonts.trim(kt, g),
-                _ => cw,
-            }
-        };
+        let (_, ch, per_row) = fonts.cell(kt);
+        let ch = ch as i32;
         let start = self.colour;
         let mut quads = Vec::new();
-        let s = pad(&strn);
-        let (mut i, mut glyphs, mut run, mut row_used, mut run_u, mut run_w) =
-            (0usize, 0usize, 0usize, 0usize, 0i32, 0i32);
+        let mut steps = fonts.steps(kt, &strn).into_iter();
+        let (mut glyphs, mut run, mut row_used, mut run_u, mut run_w) = (0usize, 0usize, 0usize, 0i32, 0i32);
         let mut pending = 0u8;
         loop {
-            let flush;
-            let mut end = false;
-            let chr = s[i];
-            if chr == 0 || glyphs >= c {
-                end = true;
-                flush = run != 0;
-            } else if chr == 0x23 {
-                pending = s[i + 1];
-                flush = run != 0;
-                i += 2;
-            } else if chr == 0x25 {
-                let g = percent_glyph(s[i + 1]);
-                i += 2;
-                let Some(g) = g else { continue };
-                run_w += adv(g);
-                glyphs += 1;
-                run += 1;
-                flush = row_used + run >= per_row;
-            } else {
-                glyphs += 1;
-                run += 1;
-                flush = row_used + run >= per_row;
-                run_w += adv(if (0x20..0x80).contains(&chr) { chr as usize - 0x20 } else { 63 });
-                i += 1;
-            }
+            let step = if glyphs < c { steps.next() } else { None };
+            let flush = match step {
+                Some(Step::Colour(colour)) => {
+                    pending = colour;
+                    run != 0
+                }
+                Some(Step::Glyph(width)) => {
+                    run_w += width;
+                    glyphs += 1;
+                    run += 1;
+                    row_used + run >= per_row
+                }
+                None => run != 0,
+            };
             if flush {
+                let packed = fonts.proportional(kt);
                 match kt {
-                    Kt::LargeProportional => {
+                    Kt::LargeProportional if packed => {
                         self.sx = run_w as f32;
                         self.su = run_w - 1;
                     }
-                    Kt::SmallProportional => {
+                    Kt::SmallProportional if packed => {
                         self.sx = (run_w - 1) as f32;
                         self.su = run_w;
                     }
@@ -713,7 +883,7 @@ impl Kanji {
                 run_u += run_w;
                 run_w = 0;
                 self.run_packet(screen, &mut quads);
-                if kt == Kt::SmallProportional {
+                if packed && kt == Kt::SmallProportional {
                     self.dx += 1.0;
                 }
                 row_used += run;
@@ -723,7 +893,7 @@ impl Kanji {
                 }
                 run = 0;
             }
-            if end {
+            if step.is_none() {
                 break;
             }
             if pending != 0 {

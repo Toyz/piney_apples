@@ -8,7 +8,7 @@
 use crate::keys::Keys;
 use piney_data::tables::desktop;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Revision, Volume};
 use piney_input::repeat::CurRepeat;
 use piney_input::{Buttons, Pad};
 use piney_render::TexRef;
@@ -38,6 +38,8 @@ pub const ROW_Y: i32 = 5;
 pub const TEXT_X: f32 = 32.0;
 /// The two info lines (`Infokanji[2]`, `[3]`).
 pub const INFO: [(f32, f32); 2] = [(165.0, 140.0), (165.0, 157.0)];
+/// Their x on the Japanese discs.
+const INFO_X_JAPAN: f32 = 159.0;
 /// The menu's two items and their cursor.
 pub const MENU: [(f32, f32); 2] = [(34.0, 60.0), (34.0, 95.0)];
 pub const MENU_CURSOR: [(i32, i32); 2] = [(21, 65), (21, 100)];
@@ -63,11 +65,22 @@ pub const MOVIE_FADE: u32 = 30;
 /// The sound for Movie Mode refused in parody mode.
 pub const SE_REFUSED: Se = Se(20);
 
-/// The screen's strings, alike on the four volumes
-/// (`piney_data::tables::desktop`'s `AUDIO_`). `lock`'s lines: 0 "#YClear
-/// the game#W", 1 "for #YVol." 2 "#W movies.", 3-4 "Watch movies " /
-/// "you've obtained.", 5-6 "Change desktop " / "music.", 7 "???", 8
-/// "#YClear the game#W.", 9-10 "Cannot be used in" / "Parody Mode.".
+/// The two info lines (`Infokanji`).
+fn info(x: &mut MailCtx, lines: [&[u8]; 2]) {
+    let view = x.views.kanji;
+    for ((dx, dy), line) in INFO.into_iter().zip(lines) {
+        let dx = x.fonts.region().pick(dx, INFO_X_JAPAN);
+        x.text(KANJI_LAYER, &view, dx, dy, line, true);
+    }
+}
+
+/// The screen's strings (`piney_data::tables::desktop`'s `AUDIO_`). `lock`'s
+/// lines: 0 "#YClear the game#W", 1 "for #YVol." 2 "#W movies.", 3-4 "Watch
+/// movies " / "you've obtained.", 5-6 "Change desktop " / "music.", 7 "???",
+/// 8 "#YClear the game#W.", 9-10 "Cannot be used in" / "Parody Mode.", and
+/// from Outbreak on 11-17, what [`crate::app::refusal`] says. Japan words the
+/// first three the other way round: "#YVol." and the number, "#W's movies",
+/// then "can be seen #Yafter the game is cleared#W".
 #[derive(Clone)]
 struct Strings {
     snd_mode: Vec<u8>,
@@ -77,17 +90,18 @@ struct Strings {
 
 /// The disc's texts, never changed: a state writes none of them.
 impl piney_data::keyed::OfVolume for Strings {
-    fn of_volume(_: Volume) -> Strings {
-        Strings::new()
+    fn of_volume(v: Volume) -> Strings {
+        Strings::of(v)
     }
 }
 
 impl Strings {
-    fn new() -> Self {
+    fn of(volume: Volume) -> Self {
+        let t = desktop::of(volume);
         Strings {
-            snd_mode: encode(desktop::shared().audio_snd_mode),
-            str_mode: encode(desktop::shared().audio_str_mode),
-            lock: desktop::shared().audio_lock.iter().map(|s| encode(s)).collect(),
+            snd_mode: encode(t.audio_snd_mode),
+            str_mode: encode(t.audio_str_mode),
+            lock: t.audio_lock.iter().map(|s| encode(s)).collect(),
         }
     }
 }
@@ -138,7 +152,14 @@ pub struct Audio {
     scrmask: Option<Sprite>,
     scr_view: LayerView,
     fade: Option<Fade>,
+    /// A movie without Japanese voices was asked for with them on: the
+    /// desktop starts [`crate::app::refusal::Refusal`].
+    refused: bool,
 }
+
+/// The volumes whose movies Outbreak and Quarantine do not play in Japanese:
+/// they send the player to those discs.
+const LAST_WITHOUT_JAPANESE: i32 = 2;
 
 impl Audio {
     /// The constructor (0x00405b70) and the tables as the overlay loads
@@ -148,7 +169,7 @@ impl Audio {
         let streams = content::rows(assets.volume, content::streams);
         Ok(Audio {
             curs: cursor_texture(&assets.desk),
-            strings: Strings::new(),
+            strings: Strings::of(assets.volume),
             volume: assets.volume,
             waves,
             streams,
@@ -169,6 +190,7 @@ impl Audio {
             scrmask: None,
             scr_view: scr_frame(),
             fade: None,
+            refused: false,
         })
     }
 
@@ -190,7 +212,7 @@ impl Audio {
         }
         for i in 0..self.streams.len() {
             if save.movie_unlocked(i) {
-                self.str_list.push((i, content::stream_volume(i)));
+                self.str_list.push((i, content::stream_volume(self.volume, i)));
             }
         }
     }
@@ -204,7 +226,7 @@ impl Audio {
 
     /// `MainAudio_control` (0x00405700). Returns -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Keys::of(pad, x.save);
+        let k = x.keys(pad);
         match self.mode {
             0 => {
                 self.set_data();
@@ -336,10 +358,14 @@ impl Audio {
         } else if x.save.parody() {
             [st.lock[9].clone(), st.lock[10].clone()]
         } else {
-            [st.lock[0].clone(), [st.lock[1].as_slice(), &dec2sjis(self.volume.number(), 2, 0), &st.lock[2]].concat()]
+            let num = dec2sjis(self.volume, self.volume.number(), 2, 0);
+            let [a, b, c] = [&st.lock[0], &st.lock[1], &st.lock[2]];
+            match self.volume.region() {
+                Region::America => [a.clone(), [b, &num[..], c].concat()],
+                Region::Japan => [[a, &num[..], b].concat(), c.clone()],
+            }
         };
-        x.text(KANJI_LAYER, &view, INFO[0].0, INFO[0].1, &lines[0], true);
-        x.text(KANJI_LAYER, &view, INFO[1].0, INFO[1].1, &lines[1], true);
+        info(x, [&lines[0], &lines[1]]);
         r
     }
 
@@ -419,8 +445,7 @@ impl Audio {
             if self.list_no == self.min_max + r {
                 let s = [b"#G".as_slice(), &wave.title].concat();
                 x.text(KANJI_LAYER, &view, TEXT_X, y, &s, true);
-                x.text(KANJI_LAYER, &view, INFO[0].0, INFO[0].1, &wave.comment, true);
-                x.text(KANJI_LAYER, &view, INFO[1].0, INFO[1].1, &wave.comment2, true);
+                info(x, [&wave.comment, &wave.comment2]);
                 cur_y = ROW_Y + ROW_H * r + CURSOR_DY;
             } else {
                 x.text(KANJI_LAYER, &view, TEXT_X, y, &wave.title, true);
@@ -438,7 +463,7 @@ impl Audio {
             x.req.push(Request::EnableReset(true));
             return;
         }
-        if k.push & k.ok != 0 {
+        if k.asked().push & k.ok != 0 {
             x.req.push(Request::Se(Se::OPEN));
             let Some(&w) = self.wave_list.get(self.list_no as usize) else { return };
             let n = self.waves[w].no.max(0) as usize;
@@ -469,11 +494,29 @@ impl Audio {
         self.write_str_list(x);
     }
 
+    /// A movie of `vol` has English voices alone while the save wants
+    /// Japanese ones (`saveData.voice` 0), which Outbreak and Quarantine say
+    /// rather than play it.
+    fn english_only(&self, save: &SaveState, vol: i32) -> bool {
+        self.volume.revision() >= Revision::Out
+            && save.save.u8(piney_data::save::offset::VOICE) == 0
+            && vol <= LAST_WITHOUT_JAPANESE
+    }
+
+    /// Whether the last frame refused a movie, once.
+    pub fn take_refusal(&mut self) -> bool {
+        std::mem::take(&mut self.refused)
+    }
+
     /// `StartStream` (0x00406f90): OK on a movie the save may watch fades
     /// out over 30 frames, then mode 5 plays it.
     fn start_stream(&mut self, x: &mut MailCtx, k: Keys) {
-        if self.preview_count == -1 && k.push & k.ok != 0 {
+        if self.preview_count == -1 && k.asked().push & k.ok != 0 {
             let vol = self.str_list.get(self.list_no as usize).map_or(i32::MAX, |s| s.1);
+            if vol <= self.clear_flg && self.english_only(x.save, vol) {
+                self.refused = true;
+                return;
+            }
             if vol <= self.clear_flg {
                 self.preview_count = 0;
                 self.fade = Some(Fade { c0: 0, c1: 0x8000_0000, cnt: 0 });
@@ -491,9 +534,24 @@ impl Audio {
         }
     }
 
-    /// `WriteStrList(listNO, MinMax)` (0x00407860): the movie rows (grey,
-    /// `ccSpriteColorTable[0]`, while the save's clear flag is below the
-    /// movie's volume), the selected one's comment or "???", the cursor.
+    /// A movie row's text and colour of `ccSpriteColorTable`: grey (0) while
+    /// the save's clear flag is below its volume, `#G` under the cursor. From
+    /// Outbreak on the cursor's row takes a colour too, green (20) or a dark
+    /// green (12) for one that will not play, and the others' grey is also a
+    /// movie's without the voices asked for.
+    fn row_text(&self, save: &SaveState, name: &[u8], vol: i32, selected: bool) -> (Vec<u8>, usize) {
+        let plays = vol <= self.clear_flg && !self.english_only(save, vol);
+        match (selected, plays) {
+            (true, _) if self.volume.revision() < Revision::Out => ([b"#G".as_slice(), name].concat(), 7),
+            (true, true) => (name.to_vec(), 20),
+            (true, false) => (name.to_vec(), 12),
+            (false, true) => (name.to_vec(), 7),
+            (false, false) => (name.to_vec(), 0),
+        }
+    }
+
+    /// `WriteStrList(listNO, MinMax)` (0x00407860): the movie rows, the
+    /// selected one's comment or "???", the cursor.
     fn write_str_list(&mut self, x: &mut MailCtx) {
         let view = x.views.kanji;
         let mut cur_y = CURSOR_NONE;
@@ -503,23 +561,18 @@ impl Audio {
             let r = r as i32;
             let y = (ROW_Y + ROW_H * r) as f32;
             let strm = &self.streams[s];
-            let playable = vol <= self.clear_flg;
-            if self.list_no == self.min_max + r {
-                let name = [b"#G".as_slice(), &strm.name].concat();
-                x.text(KANJI_LAYER, &view, TEXT_X, y, &name, true);
+            let selected = self.list_no == self.min_max + r;
+            let (name, colour) = self.row_text(x.save, &strm.name, vol, selected);
+            x.text_rgb(KANJI_LAYER, &view, TEXT_X, y, &name, kanji::shared().sprite_color_table[colour]);
+            if selected {
                 self.temp_str = Some(s);
-                let (a, b) = if playable {
+                let (a, b) = if vol <= self.clear_flg {
                     (strm.comment.clone(), strm.comment2.clone())
                 } else {
                     (self.strings.lock[7].clone(), self.strings.lock[8].clone())
                 };
-                x.text(KANJI_LAYER, &view, INFO[0].0, INFO[0].1, &a, true);
-                x.text(KANJI_LAYER, &view, INFO[1].0, INFO[1].1, &b, true);
+                info(x, [&a, &b]);
                 cur_y = ROW_Y + ROW_H * r + CURSOR_DY;
-            } else if playable {
-                x.text(KANJI_LAYER, &view, TEXT_X, y, &strm.name, true);
-            } else {
-                x.text_rgb(KANJI_LAYER, &view, TEXT_X, y, &strm.name, kanji::shared().sprite_color_table[0]);
             }
         }
         self.time_alpha_cur_draw(x, CURSOR_X, cur_y);
@@ -583,6 +636,26 @@ pub mod probe {
             let k = Keys::probe(pad, x.save);
             self.list_move(x, k, n);
             (self.list_no, self.min_max, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
+        }
+
+        /// The members `tools/test_desktop_apps_rs.py` follows, in its order,
+        /// and the save's music.
+        pub fn probe_all(&self, save: &SaveState) -> Vec<i32> {
+            vec![
+                self.rep.push_flg,
+                self.rep.push_cnt,
+                self.clear_flg,
+                self.list_no,
+                self.mode,
+                self.min_max,
+                i32::from(self.kill_flg),
+                self.now_num as i32,
+                self.preview_count,
+                i32::from(self.rep.repeat_count),
+                self.accs_mode,
+                i32::from(self.load_flag),
+                save.dt_bgm() as i32,
+            ]
         }
 
         /// SetLength(MinMax, Number) with the cursor at `list_no`: (dx, dy,

@@ -75,8 +75,10 @@ pub(crate) struct HostState {
     pub(crate) iso: PathBuf,
     #[serde(with = "piney_data::keyed::archive_opt")]
     pub(crate) archive: Option<Arc<Archive>>,
-    /// This frame's pad (`ccSys.pad[0]`).
+    /// This frame's pad (`ccSys.pad[0]`), and its `ccSys.count` where the
+    /// mode is told it.
     pub(crate) pad: Pad,
+    sys_frames: u32,
     /// The window last opened is a camera tutorial prompt, whose voice
     /// stops when it closes.
     teach_open: bool,
@@ -428,7 +430,7 @@ impl Host for Bridge<'_> {
         let Target::Setup(state, _) = &mut self.target else { return true };
         let Some(n) = &mut self.st.name_entry else { return true };
         let pad = self.st.pad;
-        self.st.name_frame = Some(n.step(&pad, state));
+        self.st.name_frame = Some(n.step(&pad, state, self.st.sys_frames));
         for r in n.take_requests() {
             if let Request::Se(se) = r {
                 self.st.events.push(Event::Se(se.0));
@@ -893,6 +895,7 @@ impl Mode for DesktopMode {
     /// The cursor blink and the staff roll's `srand` read it.
     fn set_sys_frames(&mut self, n: u32) {
         self.sys_frames = Some(n);
+        self.st.sys_frames = n;
     }
 
     /// `ccSetupDesktop` returned to the mother task, its

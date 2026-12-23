@@ -8,15 +8,17 @@
 
 use piney_data::names;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_input::{Buttons, Pad};
 use piney_render::TexRef;
 
 use crate::card::savesys::{INFO_COUNT, SaveDataInfo, SaveSys};
 use crate::draw::anm::Ctx;
-use crate::draw::fade;
-use crate::draw::kanji::{Fonts, Kanji, Kt, Names, expand, extract};
+use crate::draw::cursor::bar_fade;
+use crate::draw::kanji::slots::{push_slot, row_width, slots};
+use crate::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
 use crate::draw::sprite::Sprite;
+use crate::draw::{fade, font};
 use crate::event::message::{MENU_LAYER, MessageKind, MsgWindow, WindowTexture, menu_view, render};
 use crate::save::{SaveState, offset};
 use crate::{Request, Se};
@@ -38,16 +40,18 @@ pub const SE_MOVE: Se = Se(17);
 pub const SE_OK: Se = Se(18);
 pub const SE_BACK: Se = Se(19);
 /// Decide and back on the title screen (`ccGame.status == 1`): the
-/// title's own sounds.
+/// title's own sounds. Japan's title has its own for the cursor too.
+pub const SE_TITLE_MOVE_JAPAN: Se = Se(6);
 pub const SE_TITLE_OK: Se = Se(4);
 pub const SE_TITLE_BACK: Se = Se(7);
 /// The chosen row's colour on the title screen, where no select cursor is
 /// drawn (`ccSpriteColorTable[20]`).
 pub const C_TITLE_CHOSEN: usize = 20;
 /// The title's OPTION list (`disp` 5): its rows at (193, 152 + 12), 24
-/// apart, with no window.
+/// apart, with no window; Japan's, two rows shorter, at 152 + 24.
 pub const TITLE_LIST_X: f32 = 193.0;
 pub const TITLE_LIST_Y: f32 = 164.0;
+pub const TITLE_LIST_Y_JAPAN: f32 = 176.0;
 pub const TITLE_ROW_PITCH: f32 = 24.0;
 /// The lists `ccDtMenu` has; `InitMenuList` fills the first 13 from
 /// `dtMenuElementData` (0x00306f70, `piney_data::tables::dtmenu`).
@@ -178,6 +182,7 @@ enum Resume {
 /// `ccMenuWindow::DispSelectCursol`'s state: the fading bars and the wing.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct SelectCursor {
+    volume: Volume,
     sel: i16,
     idx: usize,
     a: [i16; 12],
@@ -189,8 +194,9 @@ struct SelectCursor {
 }
 
 impl SelectCursor {
-    fn new() -> Self {
+    fn new(volume: Volume) -> Self {
         SelectCursor {
+            volume,
             sel: -2,
             idx: 0,
             a: [0; 12],
@@ -249,8 +255,7 @@ impl SelectCursor {
                     self.a[s] += if step >= 0 { -1 } else { step };
                 }
             } else {
-                let step = ((self.a[s] >> 3) / fade_div).max(4);
-                self.a[s] -= step;
+                self.a[s] -= bar_fade(self.volume, self.a[s], rate);
                 if self.a[s] < 8 {
                     self.a[s] = 0;
                     continue;
@@ -398,36 +403,34 @@ struct Texts {
 }
 
 impl Texts {
-    /// `InitMenuList`'s texts (`piney_data::tables::dtmenu`, alike on the
-    /// four volumes).
-    fn new() -> Texts {
-        use piney_data::tables::dtmenu as t;
+    /// `InitMenuList`'s texts (`piney_data::tables::dtmenu`, alike on a
+    /// region's volumes).
+    fn new(v: Volume) -> Texts {
+        let t = piney_data::tables::dtmenu::of(v);
+        let slots = |words| slots(v, words);
         Texts {
-            on_off: slots(t::shared().on_off),
-            voice: slots(t::shared().voice),
-            sound: slots(t::shared().sound),
-            ctrl: slots(t::shared().ctrl),
-            ctrl_btn: slots(t::shared().ctrl_btn),
-            ctrl_mov: slots(t::shared().ctrl_mov),
-            ctrl_cam: slots(t::shared().ctrl_cam),
-            // The desktop's window shows each setting's first line.
-            info: [t::shared().vibration_info, t::shared().voice_info, t::shared().strwin_info]
-                .map(|i| [encode(i[0][0]), encode(i[1][0])]),
-            help: [0, 1, 2, 3].map(|k| [encode(t::shared().help[k][0]), encode(t::shared().help[k][1])]),
-            screen: [encode(t::shared().screen_x), encode(t::shared().screen_y)],
-            dialog: slots(t::shared().dialog),
-            reset_info: [
-                encode(t::shared().reset_info),
-                encode(t::shared().reset_info2[0]),
-                encode(t::shared().reset_info2[1]),
-            ],
+            on_off: slots(t.on_off),
+            voice: slots(t.voice),
+            sound: slots(t.sound),
+            ctrl: slots(t.ctrl),
+            ctrl_btn: slots(t.ctrl_btn),
+            ctrl_mov: slots(t.ctrl_mov),
+            ctrl_cam: slots(t.ctrl_cam),
+            // The desktop's window shows each setting's first line. The
+            // Japanese Vol. 1 sets neither the voices nor the movies' text.
+            info: [t.vibration_info, t.voice_info, t.strwin_info]
+                .map(|i| [0, 1].map(|row| i.get(row).map(|lines| encode(lines[0])).unwrap_or_default())),
+            help: [0, 1, 2, 3].map(|k| [encode(t.help[k][0]), encode(t.help[k][1])]),
+            screen: [encode(t.screen_x), encode(t.screen_y)],
+            dialog: slots(t.dialog),
+            reset_info: [encode(t.reset_info), encode(t.reset_info2[0]), encode(t.reset_info2[1])],
         }
     }
 }
 
 impl piney_data::keyed::OfVolume for Texts {
-    fn of_volume(_: Volume) -> Texts {
-        Texts::new()
+    fn of_volume(v: Volume) -> Texts {
+        Texts::new(v)
     }
 }
 
@@ -516,43 +519,44 @@ pub struct DtMenu {
     save_records: [SaveDataInfo; INFO_COUNT],
     /// The disc's (`volumeNum`): clear data of it or later shows as such.
     volume: Volume,
-    window: Option<WindowTexture>,
-    control: Option<WindowTexture>,
+    pictures: Pictures,
     /// What the menu did this frame, for `tools/test_desktop_menu_rs.py`.
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
 }
 
-/// The game's fixed-width menu text from its words: each word's Shift-JIS
-/// in a 16-glyph slot, space-padded, as the game's strings hold them (its
-/// code copies slot k with `ccKanjiStrcat(buf, str + 16 * k, 16)`).
-pub fn slots(words: &[&str]) -> Vec<u8> {
-    words
-        .iter()
-        .flat_map(|w| {
-            let mut b = encode(w);
-            b.resize(SLOT, b' ');
-            b
-        })
-        .collect()
-}
-
-/// A menu text slot's width.
-const SLOT: usize = 16;
-
 /// The port's quit prompt's lines, in the voice of the game's Reset
 /// (`resetMenuInfo`): not the game's text.
 pub const QUIT_INFO: [&str; 2] = ["#YQuit#W and close the game.", "#YData not saved will be lost.#W"];
 
+/// What the menu draws from: a part not read is not drawn.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct Pictures {
+    window: Option<WindowTexture>,
+    /// The Controller's picture (`XCONTROL.CCS`).
+    control: Option<WindowTexture>,
+    /// `menuFont`'s.
+    font: Option<WindowTexture>,
+}
+
+impl Pictures {
+    /// The volume's, out of `DATA.BIN`.
+    pub fn read(archive: &piney_data::archive::Archive) -> Pictures {
+        Pictures {
+            window: WindowTexture::read(archive),
+            control: WindowTexture::read_named(archive, CONTROL_FILE, CONTROL_TEX),
+            font: font::texture(archive),
+        }
+    }
+}
+
 impl DtMenu {
     /// `ccThDtMenu`'s `new ccDtMenu` (0x00169b60) with `InitMenuList`
     /// (0x0016a0b0): the lists from `dtMenuElementData` and the option
-    /// texts (`piney_data::tables::dtmenu`); with the window texture and the
-    /// Controller's picture.
-    pub fn new(volume: Volume, window: Option<WindowTexture>, control: Option<WindowTexture>) -> Self {
-        use piney_data::tables::dtmenu as t;
+    /// texts (`piney_data::tables::dtmenu`).
+    pub fn new(volume: Volume, pictures: Pictures) -> Self {
         let text = |s: Option<&str>| s.map(encode).unwrap_or_default();
-        let mut lists: Vec<MenuList> = t::shared()
+        let mut lists: Vec<MenuList> = piney_data::tables::dtmenu::of(volume)
             .elements
             .iter()
             .map(|e| {
@@ -594,8 +598,8 @@ impl DtMenu {
             rows: None,
             quit: false,
             quit_ok: false,
-            texts: Texts::new(),
-            cursor: SelectCursor::new(),
+            texts: Texts::new(volume),
+            cursor: SelectCursor::new(volume),
             msg: MsgWindow::of(volume),
             msg_cursol: 0,
             frame_rate: 1,
@@ -603,8 +607,7 @@ impl DtMenu {
             save_task: 0,
             save_records: [SaveDataInfo::default(); INFO_COUNT],
             volume,
-            window,
-            control,
+            pictures,
             #[cfg(feature = "trace")]
             trace: Vec::new(),
         }
@@ -655,7 +658,7 @@ impl DtMenu {
                 self.asleep = true;
                 self.still = true;
             }
-            if n != MENU_FADE {
+            if n != MENU_FADE || self.volume == Volume::InfJp {
                 req.push(Request::Se(SE_OPEN));
             }
         }
@@ -721,20 +724,29 @@ impl DtMenu {
         }
     }
 
-    /// The loop's START test (0x0016ad44).
+    /// The loop's START test (0x0016ad44). The two oldest programs do not ask
+    /// for operation 28, and open the menu at the next frame's request.
     fn start_check(&mut self, x: &mut MenuCtx) {
         if !x.enable_reset || x.pad.push.bits() & Buttons::START.bits() == 0 || self.forbid {
             return;
         }
-        if !x.save.check_operate(OPERATE_START[0]) || !x.save.check_operate(OPERATE_START[1]) {
+        let queued = self.volume.revision() < Revision::Inf;
+        let operations = if queued { &OPERATE_START[..1] } else { &OPERATE_START[..] };
+        if !operations.iter().all(|&n| x.save.check_operate(self.volume, n)) {
             return;
         }
-        self.open_menu(MENU_SYSTEM, x.req);
+        if queued {
+            self.open_req = MENU_SYSTEM;
+        } else {
+            self.open_menu(MENU_SYSTEM, x.req);
+        }
     }
 
     /// `Select(0, 0)` (0x0016a900): up and down (repeat bits) move the
-    /// current list's cursor over its `y` rows, wrapping, with sound 17.
+    /// current list's cursor over its `y` rows, wrapping, with sound 17
+    /// (6 on Japan's title).
     fn select(&mut self, x: &mut MenuCtx) {
+        let moved = if self.title { self.volume.region().pick(SE_MOVE, SE_TITLE_MOVE_JAPAN) } else { SE_MOVE };
         let Some(l) = self.lists.get_mut(self.menu as usize) else { return };
         let n = l.count;
         if n <= 0 {
@@ -743,10 +755,10 @@ impl DtMenu {
         let rep = x.pad.repeat.bits();
         if rep & Buttons::UP.bits() != 0 {
             l.select -= 1;
-            x.req.push(Request::Se(SE_MOVE));
+            x.req.push(Request::Se(moved));
         } else if rep & Buttons::DOWN.bits() != 0 {
             l.select += 1;
-            x.req.push(Request::Se(SE_MOVE));
+            x.req.push(Request::Se(moved));
         }
         if l.select < 0 {
             l.select = n - 1;
@@ -832,7 +844,7 @@ impl DtMenu {
                 let mut buf = Vec::new();
                 for &it in &self.lists[m].items {
                     let name = self.lists.get(it as usize).map_or(&[][..], |l| &l.name[..]);
-                    str_cat(&mut buf, name, 16);
+                    push_slot(self.volume, &mut buf, name);
                 }
                 self.rows = Some(buf);
                 // The title's menu has no dim (its fade stays -1).
@@ -1235,7 +1247,7 @@ impl DtMenu {
             self.draw_list(&mut f);
         }
         let draws = self.msg.disp(frame_rate);
-        render(&draws, ctx, fonts, names, self.window.as_ref());
+        render(&draws, ctx, fonts, names, self.pictures.window.as_ref());
         self.send(ctx, fonts, names, &f);
         if let Some(fd) = self.fade.as_mut() {
             draw_dim(ctx, fd);
@@ -1263,16 +1275,18 @@ impl DtMenu {
     /// list (`disp` 5: no window, no cursor).
     fn draw_list(&mut self, f: &mut MenuDraw) {
         let Some(l) = self.lists.get(self.menu.max(0) as usize).cloned() else { return };
-        let (wx, wy, rx, ry, h) = match l.disp {
-            7 => (179.0, 136.0, 193.0, 152.0, 7),
-            11 => (200.0, 248.0, 214.0, 264.0, 2),
-            5 => (0.0, 0.0, TITLE_LIST_X, if self.title { TITLE_LIST_Y } else { 152.0 }, 0),
+        let region = self.volume.region();
+        let (wx, wy, rx, ry) = match l.disp {
+            7 => (179.0, 136.0, 193.0, 152.0),
+            11 => (200.0, 248.0, 214.0, 264.0),
+            5 if self.title => (0.0, 0.0, TITLE_LIST_X, region.pick(TITLE_LIST_Y, TITLE_LIST_Y_JAPAN)),
+            5 => (0.0, 0.0, TITLE_LIST_X, 152.0),
             _ => return,
         };
         let a = self.alpha;
         if l.disp != 5 {
             let title = if l.title.is_empty() { None } else { Some(&l.title[..]) };
-            for c in square_cells(wx, wy, i32::from(l.width), h, title, a) {
+            for c in square_cells(wx, wy, i32::from(l.width), i32::from(l.count), title, a) {
                 f.win.push((c, Some(C_WHITE)));
             }
         }
@@ -1407,9 +1421,11 @@ impl DtMenu {
         let cell =
             |f: &mut MenuDraw, g, code: u8, x: f32, y: f32| f.win.push((Cell::plain(g, code, x, y, a), Some(C_WHITE)));
         let label = |f: &mut MenuDraw, set: usize, row: u8, x: f32, y: f32| f.sets.push((set, row, x, y, C_WHITE));
-        // The buttons: triangle, circle, cross, square.
+        // The buttons: triangle, circle, cross, square; the last two's
+        // labels are the other way round in Japan's text.
         Self::square(f, 320.0, 128.0, 9, 4, a, 0);
-        for (k, (button, row)) in [(17u8, 0u8), (18, 1), (16, 3), (19, 2)].into_iter().enumerate() {
+        let (cross, square) = self.volume.region().pick((3, 2), (2, 3));
+        for (k, (button, row)) in [(17u8, 0u8), (18, 1), (16, cross), (19, square)].into_iter().enumerate() {
             let y = 144.0 + (20 * k) as f32;
             cell(f, grid::TYPE_2, button, 326.0, y);
             label(f, 0, row, 342.0, y);
@@ -1492,18 +1508,19 @@ impl DtMenu {
     fn send(&mut self, ctx: &mut Ctx, fonts: &Fonts, names: &Names, f: &MenuDraw) {
         let view = menu_view();
         let a = self.alpha.clamp(0, 255) as u8;
+        let width = row_width(self.volume);
         // menuKanji: Init(3, 24), kt 0, a 128 x 16 texture row an item.
         // The rows are drawn even before anything is extracted (START's
         // frame), from an empty texture.
         if !f.rows.is_empty() {
             let rows = self.rows.clone().unwrap_or_default();
             let mut k = Kanji::init(3, 24);
-            let strn = expand(&rows, names);
+            let strn = fonts.expand(&rows, names);
             k.clm = extract(fonts, &strn, Kt::SmallProportional, k.th, &mut k.tex);
             let id = ctx.uploads.len() as u32;
             ctx.uploads.push(k.upload(id, fonts));
             let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 24);
-            (s.wu, s.wv, s.wi, s.su, s.sv, s.sx, s.sy) = (0, 0, 1, 128, 16, 128.0, 16.0);
+            (s.wu, s.wv, s.wi, s.su, s.sv, s.sx, s.sy) = (0, 0, 1, width, 16, width as f32, 16.0);
             for &(row, x, y, c) in &f.rows {
                 let t = kanji::shared().sprite_color_table[c];
                 s.colour = [t[0], t[1], t[2], a];
@@ -1511,7 +1528,7 @@ impl DtMenu {
                 s.dy = y;
                 s.make_packet(row, &view);
                 #[cfg(feature = "trace")]
-                self.trace.push(pk("kanji", row, x, y, 128.0, 16.0, s.colour));
+                self.trace.push(pk("kanji", row, x, y, s.sx, 16.0, s.colour));
             }
             s.send(&mut ctx.layers);
         }
@@ -1523,12 +1540,12 @@ impl DtMenu {
                 continue;
             }
             let mut k = Kanji::init(3, 32);
-            let strn = expand(rows, names);
+            let strn = fonts.expand(rows, names);
             k.clm = extract(fonts, &strn, Kt::SmallProportional, k.th, &mut k.tex);
             let id = ctx.uploads.len() as u32;
             ctx.uploads.push(k.upload(id, fonts));
             let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 32);
-            (s.wu, s.wv, s.wi, s.su, s.sv, s.sx, s.sy) = (0, 0, 1, 128, 16, 128.0, 16.0);
+            (s.wu, s.wv, s.wi, s.su, s.sv, s.sx, s.sy) = (0, 0, 1, width, 16, width as f32, 16.0);
             for &&(_, row, x, y, c) in &mine {
                 let t = kanji::shared().sprite_color_table[c];
                 s.colour = [t[0], t[1], t[2], a];
@@ -1536,31 +1553,30 @@ impl DtMenu {
                 s.dy = y;
                 s.make_packet(row, &view);
                 #[cfg(feature = "trace")]
-                self.trace.push(pk(&format!("set{i}"), row, x, y, 128.0, 16.0, s.colour));
+                self.trace.push(pk(&format!("set{i}"), row, x, y, s.sx, 16.0, s.colour));
             }
             s.send(&mut ctx.layers);
         }
-        // menuFont: xasc00's fixed cells with a shadow (drawn here with the
-        // large fixed font).
+        // menuFont: xasc00's cells of 12 x 16, with a shadow.
         #[cfg(feature = "trace")]
         for (text, x, y, c) in &f.font {
             let t = kanji::shared().sprite_color_table[*c];
-            self.trace.push(format!(
-                "[\"str\",\"{}\",{x},{y},[{},{},{},{a}]]",
-                String::from_utf8_lossy(text),
-                t[0],
-                t[1],
-                t[2]
-            ));
+            self.trace.push(format!("[\"str\",\"{}\",{x},{y},[{},{},{},{a}]]", byte_chars(text), t[0], t[1], t[2]));
         }
-        for (text, x, y, c) in &f.font {
-            let mut k = Kanji::init(3, 16);
-            k.kt = Kt::LargeFixed;
-            let t = kanji::shared().sprite_color_table[*c];
-            k.colour = [t[0], t[1], t[2], a];
-            k.dx = *x;
-            k.dy = *y;
-            ctx.disp(fonts, &mut k, MENU_LAYER, &view, text, names);
+        if let Some(w) = &self.pictures.font
+            && !f.font.is_empty()
+        {
+            let mut s = Sprite::mask(MENU_LAYER, w.tex.clone(), w.tex_h, 256);
+            s.shadow = true;
+            font::set_type(&mut s, 1);
+            for (text, x, y, c) in &f.font {
+                let t = kanji::shared().sprite_color_table[*c];
+                s.colour = [t[0], t[1], t[2], a];
+                s.dx = *x;
+                s.dy = *y;
+                font::put_str(&mut s, text, &view);
+            }
+            s.send(&mut ctx.layers);
         }
         #[cfg(feature = "trace")]
         for (name, list) in
@@ -1589,7 +1605,7 @@ impl DtMenu {
         if let Some((x, y)) = f.mask {
             self.trace.push(pk("mask", 0, x, y, 256.0, 128.0, [128, 128, 128, a]));
         }
-        let Some(win) = &self.window else { return };
+        let Some(win) = &self.pictures.window else { return };
         let mut cells = |list: Vec<(Cell, Option<usize>)>, blend: usize| {
             let mut s = Sprite::mask(MENU_LAYER, win.tex.clone(), win.tex_h, 300);
             s.alpha_blend = blend;
@@ -1612,7 +1628,7 @@ impl DtMenu {
         cells(f.win_a.iter().map(|&(c, i)| (c, Some(i))).collect(), 1);
         cells(f.win.clone(), 0);
         // menuMask: the Controller's picture, whole.
-        if let (Some((x, y)), Some(pic)) = (f.mask, &self.control) {
+        if let (Some((x, y)), Some(pic)) = (f.mask, &self.pictures.control) {
             let mut s = Sprite::mask(MENU_LAYER, pic.tex.clone(), pic.tex_h, 2);
             (s.wu, s.wv, s.wi, s.su, s.sv, s.sx, s.sy, s.dx, s.dy) = (0, 0, 1, 256, 128, 256.0, 128.0, x, y);
             s.colour = [128, 128, 128, a];
@@ -1665,27 +1681,19 @@ fn pk(obj: &str, code: u8, x: f32, y: f32, w: f32, h: f32, rgba: [u8; 4]) -> Str
     format!("[\"pk\",\"{obj}\",{code},{x},{y},{w},{h},[{},{},{},{}]]", rgba[0], rgba[1], rgba[2], rgba[3])
 }
 
-/// Up to four lines as a JSON list, null for none.
-fn json_lines(lines: &[Option<&[u8]>; 4]) -> String {
-    let v: Vec<String> = lines
-        .iter()
-        .map(|l| l.map_or("null".to_string(), |b| format!("\"{}\"", String::from_utf8_lossy(b).replace('"', "\\\""))))
-        .collect();
-    format!("[{}]", v.join(","))
+/// A game text in a JSON string, each byte as the character of its value.
+fn byte_chars(text: &[u8]) -> String {
+    text.iter()
+        .map(|&b| char::from(b))
+        .map(|c| if matches!(c, '"' | '\\') { format!("\\{c}") } else { c.into() })
+        .collect()
 }
 
-/// `ccKanjiStrcat(buf, s, n)`: `s` padded with spaces to `n` glyphs.
-fn str_cat(buf: &mut Vec<u8>, s: &[u8], n: usize) {
-    let mut glyphs = 0;
-    let mut i = 0;
-    while i < s.len() && s[i] != 0 && glyphs < n {
-        let c = s[i];
-        let w = if (0x20..0x80).contains(&c) { 1 } else { 2 };
-        buf.extend_from_slice(&s[i..(i + w).min(s.len())]);
-        i += w;
-        glyphs += 1;
-    }
-    buf.extend(std::iter::repeat_n(b' ', n.saturating_sub(glyphs)));
+/// Up to four lines as a JSON list, null for none.
+fn json_lines(lines: &[Option<&[u8]>; 4]) -> String {
+    let v: Vec<String> =
+        lines.iter().map(|l| l.map_or("null".to_string(), |b| format!("\"{}\"", byte_chars(b)))).collect();
+    format!("[{}]", v.join(","))
 }
 
 /// The dim: `ccScFade` on the menu layer.

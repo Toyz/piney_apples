@@ -74,11 +74,13 @@ impl OptionTexts {
     pub fn of(volume: piney_data::volume::Volume) -> OptionTexts {
         use crate::tables::piece;
         use piney_data::tables::sjis::encode;
-        use piney_desktop::event::dtmenu::slots;
+        use piney_desktop::draw::kanji::slots::slots;
         let d = piney_data::tables::dtmenu::of(volume);
         let f = piney_data::tables::fieldui::of(volume);
+        let slots = |words| slots(volume, words);
         let two = |l: &[&str]| [piece(l, 0), piece(l, 1)];
-        let pair = |l: &[&[&str]]| [two(l[0]), two(l[1])];
+        // A page the disc has not (Japan's voices and subtitles) has no lines.
+        let pair = |l: &[&[&str]]| [0, 1].map(|k| l.get(k).map(|l| two(l)).unwrap_or_default());
         let help = d.help;
         OptionTexts {
             ctrl: slots(d.ctrl),

@@ -1,18 +1,22 @@
 //! Finding the event tables through the game's code, without symbols; the same
-//! patterns hold on all four volumes (`docs/engine/event-vm.md`, Finding the
-//! tables). `ccEvent::Execute` and `CheckOpen` are the only loops shaped `lw
-//! a,0(p); addiu b,a,2; sw b,0(p); lh c,0(a); beqz c; sltiu at,c,N` (N is 41
-//! for CheckOpen, 168-170 for Execute by volume); the jump table is the
+//! patterns hold on the American volumes and on Japanese Vol. 1
+//! (`docs/engine/event-vm.md`, Finding the tables). `ccEvent::Execute` and
+//! `CheckOpen` are the only loops shaped `lw a,0(p); addiu b,a,2; sw b,0(p);
+//! lh c,0(a); beqz c; sltiu at,c,N` (N is 41 for CheckOpen, 168-170 for
+//! Execute by volume; 39 and 157 on the Japanese one); the jump table is the
 //! `lui`/`addiu` pair after the bound. `eventTbl` is indexed right after the
 //! divide by 50 (`lui 0x51eb`) in `eventSub` and `ccEventFlagSet`; `evMsgTblp`
 //! and `evMsgTbl` are the first two addresses Execute's message case (6) builds.
 
 use crate::error::{Error, Result};
 use crate::official::elf::Executable;
+use piney_data::volume::Volume;
 
 /// Which volume's instruction encoding a script uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Dialect {
+    /// `.hack//Kansen Kakudai`: 157 Execute entries, in an older numbering.
+    InfectionJp,
     /// `.hack//Infection`: 168 Execute entries, code 99 without an operand.
     Infection,
     /// `.hack//Mutation`: 169 entries, 99 takes a level, 168 added.
@@ -24,13 +28,22 @@ pub enum Dialect {
 }
 
 impl Dialect {
-    pub fn volume(self) -> i32 {
+    pub const ALL: [Dialect; 5] =
+        [Dialect::InfectionJp, Dialect::Infection, Dialect::Mutation, Dialect::Outbreak, Dialect::Quarantine];
+
+    /// The disc whose scripts are written in it.
+    pub fn disc(self) -> Volume {
         match self {
-            Dialect::Infection => 1,
-            Dialect::Mutation => 2,
-            Dialect::Outbreak => 3,
-            Dialect::Quarantine => 4,
+            Dialect::InfectionJp => Volume::InfJp,
+            Dialect::Infection => Volume::Inf,
+            Dialect::Mutation => Volume::Mut,
+            Dialect::Outbreak => Volume::Out,
+            Dialect::Quarantine => Volume::Qua,
         }
+    }
+
+    pub fn volume(self) -> i32 {
+        self.disc().number()
     }
 }
 
@@ -146,8 +159,8 @@ pub fn locate(exe: &Executable) -> Result<Layout> {
             _ => Err(Error::Format(format!("{} candidates for {what}", hits.len()))),
         }
     };
-    let (co_loop, _) = find(&|n| n == 41, "CheckOpen")?;
-    let (ex_loop, ex_count) = find(&|n| (160..=200).contains(&n), "Execute")?;
+    let (co_loop, _) = find(&|n| matches!(n, 39 | 41), "CheckOpen")?;
+    let (ex_loop, ex_count) = find(&|n| (150..=200).contains(&n), "Execute")?;
     let check_open = function_start(exe, co_loop).ok_or_else(|| Error::Format("no CheckOpen prologue".into()))?;
 
     let table = address_pairs(exe, ex_loop, ex_loop + 0x40)
@@ -156,6 +169,7 @@ pub fn locate(exe: &Executable) -> Result<Layout> {
         .ok_or_else(|| Error::Format("no jump table after Execute's bound".into()))?;
     let cases: Vec<u32> = (0..ex_count).map(|i| exe.u32(table + 4 * i).unwrap_or(0)).collect();
     let dialect = match ex_count {
+        157 => Dialect::InfectionJp,
         168 => Dialect::Infection,
         169 => Dialect::Mutation,
         170 if cases[169] == ex_loop => Dialect::Outbreak,

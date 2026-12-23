@@ -12,11 +12,13 @@ use piney_data::tables::types::Streamdata;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 
-/// Entries in each of the volume's tables: 134 on Infection, 140 from
-/// Mutation on, whose six new streams before `str6100` move the later ones
-/// up by six (the gate's 107 to 113, the Ryu Books' covers 112 to 118).
+/// Entries in each of the volume's tables: 106 on Japanese Vol. 1, 134 on
+/// Infection, 140 from Mutation on, whose six new streams before `str6100`
+/// move the later ones up by six (the gate's 107 to 113, the Ryu Books'
+/// covers 112 to 118).
 pub fn count(volume: Volume) -> usize {
-    stream::of(volume).lists_e.len()
+    let t = stream::of(volume);
+    t.lists.len().max(t.lists_e.len())
 }
 /// `sizeof(STREAMDATA)`.
 pub const RECORD: u32 = 0x14;
@@ -232,13 +234,6 @@ impl Def {
     }
 }
 
-/// The Chaos Gate's own stream (`str7000`: `str7200`, then `str7300`
-/// looping), which `ccSetupGameCtrl` starts with `setupMode` set: 107 on
-/// Infection, 113 from Mutation on (where 107 is empty; each volume's
-/// `ccSndStreamCtrl` names it too).
-pub fn gate_stream(volume: Volume) -> usize {
-    if volume.later() { 113 } else { 107 }
-}
 /// `str7000Out` (INF main 0x0030f1b0: `{field, arrival}` shorts, ended by
 /// a negative field)'s arrival for `field`; 0 when it is not listed.
 pub fn gate_hack_arrival(volume: Volume, field: i32) -> u32 {

@@ -39,7 +39,7 @@ pub struct Desktop {
     pub audio_str_mode: &'static str,
     /// `STR_SND_MODE` Alike on every volume.
     pub audio_snd_mode: &'static str,
-    /// `STR_STR_LOCK`: eleven lines. Alike on every volume.
+    /// `STR_STR_LOCK`: eleven lines, and seven more from Outbreak on (movies without Japanese voices).
     pub audio_lock: &'static [&'static str],
 }
 

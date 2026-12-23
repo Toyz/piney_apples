@@ -37,7 +37,7 @@ use piney_data::archive::{Archive, FileKey};
 use piney_data::classes::TownGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::light::{AnimLight, Light};
-use piney_data::volume::{Revision, Volume};
+use piney_data::volume::{Game, Revision, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
@@ -357,13 +357,15 @@ pub struct TownDef {
     pub class: TownGameClass,
     /// What the window's title calls it.
     pub name: piney_data::keyed::Name,
-    pub volumes: &'static [Volume],
+    /// The games that have it, on every disc of theirs.
+    pub games: &'static [Game],
     pub file: piney_data::keyed::Name,
     /// `town0Nd`, loaded when the save's crisis byte is set.
     pub crisis_file: Option<piney_data::keyed::Name>,
-    /// Whose statics tables its rows are: Infection's for the first five
-    /// on every disc, Quarantine's for the sixth.
-    pub tables: Volume,
+    /// Whose statics tables its rows are, of the disc's own region:
+    /// Infection's for the first five on every disc, Quarantine's for the
+    /// sixth.
+    pub tables: Game,
     /// The light animation and the class's light table (`town00Light`
     /// ..: the distant light, then the omnis).
     pub light_anim: piney_data::keyed::Name,
@@ -398,10 +400,10 @@ pub static BASE_TOWN: TownDef = TownDef {
     no: -1,
     class: TownGameClass::Roottown,
     name: "a Root Town",
-    volumes: &Volume::PLAYED,
+    games: &Game::ALL,
     file: "",
     crisis_file: None,
-    tables: Volume::Inf,
+    tables: Game::Infection,
     light_anim: "",
     lights: &[],
     fog: FogParams { near: 0.0, far: 0.0, near_rate: 0.0, far_rate: 0.0, colour: [0; 3] },
@@ -425,7 +427,7 @@ pub static TOWNS: [&TownDef; 6] = [
 impl TownDef {
     /// `game.town` `no`'s def on `volume`.
     pub fn of(no: i32, volume: Volume) -> Option<&'static TownDef> {
-        TOWNS.iter().copied().find(|d| d.no == no && d.volumes.contains(&volume))
+        TOWNS.iter().copied().find(|d| d.no == no && d.games.contains(&volume.game()))
     }
 }
 
@@ -473,7 +475,8 @@ impl Town {
     /// its systems, which draw from `fieldrand` (`rng`).
     pub fn build(def: &'static TownDef, env: &TownEnv, rng: &mut Rng) -> Result<Town> {
         let stem = def.crisis_file.filter(|_| env.crisis).unwrap_or(def.file);
-        let mut core = AreaCore::read(env.archive, def.tables, stem, def.light_anim, def.lights, def.fog)?;
+        let tables = env.volume.sibling(def.tables);
+        let mut core = AreaCore::read(env.archive, tables, stem, def.light_anim, def.lights, def.fog)?;
         // The towns' tables are Infection's on every disc; the collision
         // takes the disc's square root.
         core.hits.volume = env.volume;
@@ -481,7 +484,7 @@ impl Town {
         let file = core.file.clone();
         let mut cx = BuildCx {
             archive: env.archive,
-            tables: def.tables,
+            tables,
             volume: env.volume,
             file: &file,
             stem: def.file,

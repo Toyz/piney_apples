@@ -733,6 +733,8 @@ impl Vm {
             Op::PrevRoom {} | Op::Room { .. } | Op::RoomPoint { .. } => {}
             Op::Hold { ty, code } => host.hold(Some((ty, code))),
             Op::HoldEnd {} => host.hold(None),
+            Op::ClearConditions {} => host.clear_conditions(),
+            Op::RestoreConditions {} => host.restore_conditions(),
             Op::ConditionFxOn {} => host.condition_effect(true),
             Op::ConditionFxOff {} => host.condition_effect(false),
             Op::TargetForbid { num } => host.target_forbid(num != 0),

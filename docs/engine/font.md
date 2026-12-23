@@ -25,6 +25,9 @@ black-to-white ramp, alpha 0x80. TEX0 has TCC on and TFX MODULATE
 nearest. The blend is `alphaBlendTbl[0]` (0x00348580),
 `(Cs - Cd) * As + Cd`.
 
+Japanese Vol. 1's lettering, where not the same, is on
+[its own page](japanese-vol1.md#lettering).
+
 ## ccFont: fixed cells
 
 `fontSetup` (0x0015ca70) loads `xasc00::TEX_xasc00`, and

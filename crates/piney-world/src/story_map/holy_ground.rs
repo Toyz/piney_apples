@@ -9,7 +9,7 @@
 use piney_data::classes::StoryMapGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Volume;
+use piney_data::volume::Game;
 use piney_desktop::MoveTexTable;
 
 use crate::ee::V4;
@@ -125,7 +125,7 @@ pub static HOLY_GROUND: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea02,
     fields: &[AREA],
     file: FILE,
-    tables: Some(Volume::Inf),
+    tables: Some(Game::Infection),
     clear: BG_COLOR,
     doors: [Door::Block(1), Door::Block(0)],
     blocks: &[
@@ -179,6 +179,7 @@ mod tests {
     use crate::story_map::tests::made;
     use crate::systems::anim::Anim;
     use crate::systems::statics::{StaticModels, StaticObjects};
+    use piney_data::volume::Volume;
 
     /// The constructor's block 0 and the church: their models, the floor's
     /// collision, the start places and the door's way back and forth.

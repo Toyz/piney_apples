@@ -597,7 +597,7 @@ fn name_entry_writes_the_names() {
     let mut drawn = 0;
     let mut step = |ne: &mut NameEntry, state: &mut SaveState, b: Buttons| {
         pad.read(&Raw { buttons: b, ..Raw::default() });
-        let f = ne.step(&pad, state);
+        let f = ne.step(&pad, state, 0);
         drawn += usize::from(!f.cmds.is_empty());
         se.extend(ne.take_requests());
     };
@@ -621,7 +621,7 @@ fn name_entry_writes_the_names() {
     for b in [Buttons::CROSS, Buttons::RIGHT, Buttons::CROSS, Buttons::RIGHT, Buttons::CROSS] {
         press(&mut ne, &mut state, b);
     }
-    assert_eq!(&ne.logic().sur_name[..4], b"ABC_");
+    assert_eq!(&ne.logic().names[1][..4], b"ABC_");
     // START puts the cursor on Enter.
     press(&mut ne, &mut state, Buttons::START);
     press(&mut ne, &mut state, Buttons::CROSS);
@@ -644,7 +644,7 @@ fn name_entry_writes_the_names() {
     }
     // Nothing more once done.
     pad.read(&Raw { buttons: Buttons::CROSS, ..Raw::default() });
-    assert!(ne.step(&pad, &mut state).cmds.is_empty());
+    assert!(ne.step(&pad, &mut state, 0).cmds.is_empty());
 }
 
 /// A toy rule's mails: a letter that waits for a reply, and a notice.

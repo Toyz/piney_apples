@@ -277,9 +277,10 @@ class InitAgainstGame(unittest.TestCase):
         # What the port's fresh saves were missing: the bag's empty entries,
         # the buttons, fountainRecord cut by protectArea's loop.
         self.assertEqual(want[0x30:0x34], bytes([0xFF, 0xFF, 0xFF, 0]))
-        self.assertEqual(want[0x8404:0x8408], bytes([0x40, 0, 0x10, 0]))
+        self.assertEqual(want[0x8404:0x8408], bytes([0x20 if volume.JAPAN else 0x40, 0, 0x10, 0]))
         self.assertEqual(want[0x65dc + 4 * 26:0x65dc + 4 * 28], bytes(4) + bytes([0xFF]) * 4)
 
+    @unittest.skipIf(volume.JAPAN, "the port never wrote a Japanese save without Init")
     def test_repair(self):
         boot = self.game_boot()
         rng = random.Random(2)

@@ -957,7 +957,7 @@ impl MenuCtrl {
         let l = self.list().clone();
         self.menu_next = l.items.get(l.select.max(0) as usize).copied().unwrap_or(-1);
         let op = if self.menu_next == 10 { 14 } else { -1 };
-        if x.save.check_operate(op) {
+        if x.save.check_operate(x.texts.volume, op) {
             if self.menu_next != -1 {
                 let m = self.menu;
                 let n = self.list_at(self.menu_next);

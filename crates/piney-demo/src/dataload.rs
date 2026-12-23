@@ -8,10 +8,10 @@
 //! `Data_Control::Init` (0x00402e40) on layer 129 (docs/engine/title.md).
 
 use piney_data::tables::kanji;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_desktop::card::savesys::{INFO_SIZE, SaveDataInfo, SaveSys, code};
 use piney_desktop::draw::anm::Ctx;
-use piney_desktop::draw::kanji::{Kanji, Names, dec2sjis};
+use piney_desktop::draw::kanji::{Kanji, Names, dec2sjis, play_time};
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::LayerView;
 use piney_desktop::eef::{add, div, from_int, lt, mul, sub, to_int};
@@ -61,6 +61,28 @@ pub const COLOUR_TEXT: usize = 7;
 /// `@1613`'s filler between the slot number and "PARODY": two SJIS
 /// full-width spaces.
 pub const WIDE_SPACES: [u8; 4] = [0x81, 0x40, 0x81, 0x40];
+
+/// The spacing around the save panel's words: single width, or the Japanese
+/// discs' full width (INFJ demo.prg `@1577`, `@1580`, `@1581`).
+struct Words {
+    /// Between the save's number and the volume it cleared.
+    gap: &'static [u8],
+    /// After the number of a save that cleared none.
+    end: &'static [u8],
+    /// Before the play time.
+    space: &'static [u8],
+}
+
+impl Words {
+    fn of(v: Volume) -> Words {
+        match v.region() {
+            Region::America => Words { gap: b"  ", end: b"", space: b" " },
+            Region::Japan => {
+                Words { gap: &WIDE_SPACES, end: &[0x81, 0x40, 0x81, 0x40, 0x81, 0x40], space: &WIDE_SPACES[..2] }
+            }
+        }
+    }
+}
 
 /// Where a cancel's sound (se 7) plays. Infection to Outbreak: in `Main`,
 /// for every cancel push. Quarantine's recompiled `Data_Control` (QUA
@@ -549,7 +571,6 @@ impl DataLoad {
         let mut data = DataControl::new(LOAD_LAYER);
         data.hi = 17;
         data.slot_x = 75;
-        data.slot_y = 17 * 7;
         data.data_x = 75;
         data.data_y = 17 * 6;
         data.info_x = 165;
@@ -583,6 +604,7 @@ impl DataLoad {
     pub fn init(&mut self, sys: &mut SaveSys) {
         let d = &mut self.data;
         d.cancel_sound = CancelSound::of(sys.volume);
+        d.slot_y = d.hi * sys.volume.region().pick(7, 6);
         d.cur_xy = (0, 0);
         d.prev_flg = 0;
         d.load_flg = false;
@@ -627,8 +649,9 @@ impl DataLoad {
         0
     }
 
-    /// `Slot_Select` (0x00400e20): "MEMORY CARD" / "slot 1" and "slot 2",
-    /// the chosen one "#G"; ok reads that card's index.
+    /// `Slot_Select` (0x00400e20): "MEMORY CARD" (not on the Japanese discs)
+    /// over "slot 1" and "slot 2", the chosen one "#G"; ok reads that card's
+    /// index.
     fn slot_select(&mut self, dr: &mut Draw, sys: &mut SaveSys) {
         let d = &mut self.data;
         if d.sel_init {
@@ -637,6 +660,8 @@ impl DataLoad {
         }
         let s = sys.result;
         let white = kanji::shared().sprite_color_table[COLOUR_TEXT];
+        // America's slots have a line of their own for "MEMORY CARD".
+        let pitch = d.hi * sys.volume.region().pick(3, 1);
         for i in 0..2i32 {
             let mut card = Vec::new();
             let mut slot = Vec::new();
@@ -648,11 +673,13 @@ impl DataLoad {
                 card.extend_from_slice(&a.memorycard);
                 slot.extend_from_slice(if i == 0 { &a.slot1 } else { &a.slot2 });
             }
-            let y = d.slot_y + i * 3 * d.hi;
-            d.disp(dr, &format!("mc[{i}]"), d.slot_x - 7, y - d.hi, white, &card);
+            let y = d.slot_y + i * pitch;
+            if sys.volume.region() == Region::America {
+                d.disp(dr, &format!("mc[{i}]"), d.slot_x - 7, y - d.hi, white, &card);
+            }
             d.disp(dr, &format!("slot[{i}]"), d.slot_x, y, white, &slot);
         }
-        d.cur_xy = (d.slot_x - 12, d.slot_y + i32::from(d.cur_no) * 3 * d.hi + 3);
+        d.cur_xy = (d.slot_x - 12, d.slot_y + i32::from(d.cur_no) * pitch + 3);
         let (x, y) = d.cur_xy;
         d.time_alpha_cur_draw(dr, x, y, false, sys.result);
         if d.sw == 1 {
@@ -820,7 +847,7 @@ impl DataLoad {
                     text.extend_from_slice(&a.highlight);
                 }
                 text.extend_from_slice(&a.data);
-                text.extend_from_slice(&dec2sjis(s + 1, 2, 2));
+                text.extend_from_slice(&dec2sjis(sys.volume, s + 1, 2, 2));
             }
             d.disp(dr, &format!("data[{s}]"), d.data_x, d.data_y + d.hi * s, white, &text);
         }
@@ -841,19 +868,16 @@ impl DataLoad {
         let r = SaveDataInfo::from_bytes(bytes);
         let name = &bytes[4..];
         let name = &name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())];
-        let pt = r.playtime;
-        let hour = pt / 216_000;
-        let rest = pt.wrapping_sub(hour.wrapping_mul(216_000));
-        let minute = rest / 3600;
-        let second = rest.wrapping_sub(minute.wrapping_mul(3600)) / 60;
         let Some(a) = dr.assets else {
             // Only the colour matters without the texts.
             return;
         };
-        let num = dec2sjis(no + 1, 2, 2);
+        let own = Words::of(sys.volume);
+        let digits = |n: i32, width: i32, mode: i32| dec2sjis(sys.volume, n, width, mode);
+        let num = digits(no + 1, 2, 2);
         let clear = || {
-            let l =
-                [a.data.as_slice(), &num, b"  ", &a.vol, &dec2sjis(i32::from(r.clear_flag), 1, 0), &a.clear].concat();
+            let volume = digits(i32::from(r.clear_flag), 1, 0);
+            let l = [a.data.as_slice(), &num, own.gap, &a.vol, &volume, &a.clear].concat();
             (l, kanji::shared().sprite_color_table[COLOUR_CLEAR])
         };
         let vol = sys.volume.number();
@@ -865,7 +889,9 @@ impl DataLoad {
                 [a.data.as_slice(), &num, &WIDE_SPACES, &a.parody].concat(),
                 kanji::shared().sprite_color_table[COLOUR_PARODY],
             )),
-            (false, _) => Some(([a.data.as_slice(), &num].concat(), kanji::shared().sprite_color_table[COLOUR_TEXT])),
+            (false, _) => {
+                Some(([a.data.as_slice(), &num, own.end].concat(), kanji::shared().sprite_color_table[COLOUR_TEXT]))
+            }
             (true, c) if c >= vol - 1 => Some(clear()),
             (true, _) => None,
         };
@@ -873,17 +899,8 @@ impl DataLoad {
             d.par_colour = colour;
         }
         if let (Some((line, colour)), true) = (head, r.status != 0) {
-            let lv = [a.lv.as_slice(), &dec2sjis(i32::from(r.level), 2, 2)].concat();
-            let time = [
-                a.alltime.as_slice(),
-                b" ",
-                &dec2sjis(hour, 3, 1),
-                b":",
-                &dec2sjis(minute, 2, 2),
-                b":",
-                &dec2sjis(second, 2, 2),
-            ]
-            .concat();
+            let lv = [a.lv.as_slice(), &digits(i32::from(r.level), 2, 2)].concat();
+            let time = [&a.alltime, own.space, &play_time(sys.volume, r.playtime)].concat();
             d.disp(dr, "par[3]", d.par_x, d.par_y, colour, &line);
             d.disp(dr, "par[0]", d.par_x, d.par_y + d.hi, colour, &lv);
             d.disp(dr, "par[1]", d.par_x, d.par_y + 2 * d.hi, colour, name);
@@ -891,7 +908,9 @@ impl DataLoad {
         } else {
             let white = kanji::shared().sprite_color_table[COLOUR_TEXT];
             d.par_colour = white;
-            let text = if prev && r.status != 0 { &a.noflg_deta } else { &a.nodeta };
+            // Japanese Vol. 1 has no words for a save without the flag.
+            let flagless = prev && r.status != 0 && !a.noflg_deta.is_empty();
+            let text = if flagless { &a.noflg_deta } else { &a.nodeta };
             d.disp(dr, "par[0]", d.par_x, d.par_y + d.hi, white, text);
         }
     }

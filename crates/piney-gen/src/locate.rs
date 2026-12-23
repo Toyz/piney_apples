@@ -278,6 +278,13 @@ impl Gen {
         }
         Ok(self.sought.borrow().iter().copied().collect())
     }
+
+    /// The tables only the Japanese programs have, by the overlay and the
+    /// name there: the rest of what a volume's list must hold.
+    pub fn asked_by_name(&self) -> Result<Vec<(Option<&'static str>, &'static str)>, String> {
+        let groups = self.groups()?;
+        Ok(groups.iter().flat_map(|g| &g.entries).filter_map(|e| Some((e.overlay, e.japan?))).collect())
+    }
 }
 
 /// The value that stands for an entry the volume has not. What American
@@ -302,14 +309,15 @@ fn extract_placed(cx: &Gen, g: &Group, v: Volume) -> Result<Values, String> {
             if let Some(value) = absent(e, v) {
                 return Ok((value.clone(), None));
             }
-            let place = match (e.after, e.inf) {
-                (Some((base, off)), _) => {
+            let place = match *e {
+                Entry { japan: Some(name), .. } => japan::own(cx, v, e.overlay, name, &e.layout)?,
+                Entry { after: Some((base, off)), .. } => {
                     let va = found[base].map(|va| va.wrapping_add(off as u32));
                     japan::Place { va, inf_size: 0, size: 0 }
                 }
+                Entry { inf: Some(inf), .. } => japan::place(cx, v, e.overlay, inf)?,
                 // Its own finder.
-                (None, None) => return Ok((read_at(g, e, &c, 0)?, None)),
-                (None, Some(inf)) => japan::place(cx, v, e.overlay, inf)?,
+                _ => return Ok((read_at(g, e, &c, 0)?, None)),
             };
             let Some(at) = place.va else { return Ok((e.layout.empty(), None)) };
             let value = japan::read(&e.layout, &c, at, place);
@@ -340,6 +348,10 @@ fn extract(cx: &Gen, g: &Group, v: Volume) -> Result<Values, String> {
         let c = cx.ctx(v, e.overlay);
         if let Some((_, val)) = e.absent.iter().find(|(av, _)| *av == v) {
             out.push(val.clone());
+            continue;
+        }
+        if e.japan.is_some() {
+            out.push(e.layout.empty());
             continue;
         }
         if let Some((base, off)) = e.after {

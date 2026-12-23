@@ -119,7 +119,7 @@ fn gate_hack_stream_matches_request_str_play_gh() {
         let f: Vec<&str> = line.split_whitespace().collect();
         let v: Vec<i32> = f[1..5].iter().map(|x| x.parse().unwrap()).collect();
         let (english, crisis, town, field) = (v[0] != 0, v[1] != 0, v[2], v[3]);
-        let d = table::Def::read(volume, table::gate_stream(volume), english).unwrap();
+        let d = table::Def::read(volume, piney_data::streams::gate(volume), english).unwrap();
         let files = table::gate_hack_files(volume, &d, town, field, crisis).unwrap();
         let at = f.iter().position(|x| *x == "scenes").unwrap();
         let pre = f.iter().position(|x| *x == "preload").unwrap();

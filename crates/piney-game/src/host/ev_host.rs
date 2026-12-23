@@ -92,6 +92,8 @@ pub trait HostWorld {
         None
     }
     fn condition_effect(&mut self, _on: bool) {}
+    fn clear_conditions(&mut self) {}
+    fn restore_conditions(&mut self) {}
 
     /// The entry control and the boss as the conditions read them: a
     /// town's list has no enemies, portals or boss.
@@ -737,6 +739,16 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
     fn condition_effect(&mut self, on: bool) {
         self.world.condition_effect(on);
         self.st.log(format!("condition_effect {on}"));
+    }
+
+    fn clear_conditions(&mut self) {
+        self.world.clear_conditions();
+        self.st.log("clear_conditions".into());
+    }
+
+    fn restore_conditions(&mut self) {
+        self.world.restore_conditions();
+        self.st.log("restore_conditions".into());
     }
 
     fn remove(&mut self, ty: i16, code: i16) {

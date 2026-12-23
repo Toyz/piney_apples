@@ -89,6 +89,9 @@ How each part is checked:
   `tools/eemu.py` by `tools/iopemu.py voice-fixture`, the stream model
   (`crates/piney-sound/src/seword.rs`) playing the same samples.
 
+Japanese Vol. 1's sounds, where not the same, are on
+[its own page](japanese-vol1.md#sound-effects).
+
 ## The IOP side (SNDBASE.IRX)
 
 ```

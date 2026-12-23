@@ -121,9 +121,10 @@ pub fn behind(cdeg: u16) -> bool {
 /// not written) and `ccSeOffLoop` (whose slot stays taken). MUT main
 /// 0x0017c4cc, 0x0017c6a4, 0x0017c890, 0x0017cd64; OUT 0x0017c15c,
 /// 0x0017c344, 0x0017c540, 0x0017ca34; QUA 0x0017c0bc, 0x0017c2a4,
-/// 0x0017c4a0, 0x0017c994. Infection sends it as program `prog & 0x7f`.
+/// 0x0017c4a0, 0x0017c994. Infection sends it as program `prog & 0x7f`; a
+/// row its disc has not ([`SeTbl::NONE`]) is silent all the same.
 pub fn sounds(volume: Volume, se: &SeTbl) -> bool {
-    !volume.later() || se.prog >= 0
+    se.prog >= 0 || !volume.later() && *se != SeTbl::NONE
 }
 
 /// What the 3D forms send to port 0, in order: the program change

@@ -152,7 +152,7 @@ impl LoadDisp {
             };
             let server = Server::from_index(scene.server.clamp(0, 4)).unwrap_or(Server::Delta);
             lines.push(Line { text: encode(server.symbol()), x: 364.0, y: 40.0, colour });
-            lines.push(Line { text: encode(loaddisp::shared().server), x: 388.0, y: 40.0, colour });
+            lines.push(Line { text: encode(loaddisp::of(volume).server), x: 388.0, y: 40.0, colour });
         }
         LoadDisp { kind, alpha: 0, after: None, anm, title, lines, fonts }
     }

@@ -2,8 +2,8 @@
 title: The ALTIMIT desktop
 status: partial
 volumes: INF
-covers: INF SLUS_202.67:0x00168320 ccSetupDesktop, 0x00169a20 ccSetFileListDesktop, 0x001524d0 ccAnm::Draw, 0x0013f220 ccObj::Draw, 0x0013eab0 ccModel::Draw, 0x001052c0 ccView::SetView, 0x00104ae0 ccView::SetFrame, 0x00104e40 ccView::SetAspect, 0x001386b0 ccCam::SetMatrix_PosRotXYZ, 0x00101f60 ccSetViewScreenClipMatrix, 0x001107b0 sceVu0InversMatrix, 0x00127d10 tanf, 0x0014e950 ccStream::DecodeF_Obj, 0x0014ece0 ccStream::DecodeF_Camera, 0x0015aed0 ccSprite::MakePacketStr, 0x0015abb0 ccSprite::SendPacket, 0x0015c0c0 ccSprite::SetTag, 0x00108570 ccLayer::AddAll, 0x0015fb80 ccScFade::SendPacket, 0x001b32f0 ccEvent::CheckOperate, 0x00178af0 ccSaveData::NewMail, 0x00178b80 ReadNewMail, 0x00178ac0 CheckMail; INF desktop.prg:0x00400910 ccThDesktop, 0x004015c0 Desktop_control::SetStream, 0x004014d0 SetWall, 0x00400d10 PlayOpening, 0x00400e40 SelectMode, 0x00401020 ChooseMode, 0x00402690 DrawLogo, 0x00402300 DrawBack, 0x004020c0 NewIconDraw, 0x00408350 MailList_control::MainMailer, 0x00409800 AddMailList, 0x0040ca10 MoveLine, 0x0040a3f0 WriteTitle, 0x0040a150 WriteMail, 0x0040b1a0 ResWindow_Control, 0x0040bbf0 PreviewRes, 0x0040d1d0 Web_control::MainWebNews, 0x0040d5c0 AddHtmlList, 0x0040dc10 MoveCur, 0x0040ded0 WebMove, 0x0040e0f0 WriteList, 0x0040e5d0 SetLength, 0x0040e7e0 SetWebLength, 0x0040ec10 DeleteWeb, 0x00403c40 Acces_control::MainAcces_control, 0x004044f0 AddWallList, 0x00404710 WallList, 0x00404c70 ChangeWall, 0x00404f20 SetLength, 0x004050c0 WriteList, 0x004053d0 ListMove, 0x00405700 Audio_control::MainAudio_control, 0x00406450 AddWaveList, 0x004065b0 AddStrList, 0x00406770 SelectMode, 0x00406f90 StartStream, 0x00407100 SimplePlayStream, 0x004072c0 ChangeWeve, 0x00407730 SetLength, 0x00407860 WriteStrList, 0x00407db0 WriteList, 0x00408050 ListMove, 0x0015f8e0 dec2sjis, 0x00171c20 ccSaveSys::MainProccess, 0x00173f90 NextProccess, 0x001716e0 CheckRightInfo, 0x00174300 GetMessage, 0x003753e0 __sinit_sdmng.cpp, 0x001bba30 ccFacePanel::Draw, 0x0016ac00 ccThDtMenu, 0x0016a7a0 ccDtMenu::OpenMenu, 0x0016aeb0 SystemMenu, 0x0016e930 ResetMenu, 0x0016ee20 FadeMenu, 0x001a4730 ccMessage::Disp, 0x001a5960 Check, 0x001a54a0 Change, 0x001a6000 ChangeInfo, 0x001b27b0 ccEvent::DispInfo, 0x0016a8e0 ccDtMenu::CheckMenuType, 0x001b7910 ccMenuWindow::DispSelectCursol, 0x001baa10 DispPageCursol, 0x00414310 NameEntry_Control::Main, 0x004195b0 Init, 0x00415830 AllTlans, 0x00418960 JudgmentProcess, 0x00419390 CutInBlock, 0x0041a4e0 CurRepeat, 0x0040ede0 SaveData_control::MainSaveData_control, 0x0040eef0 SetData, 0x004106e0 SlotSelect, 0x00410a00 SlotStateData, 0x00410c50 Slot_control, 0x00411720 SaveData, 0x0040fa50 ReCheckData, 0x00411ae0 ListMove, 0x00410f80 SetSavePar, 0x00411d80 InfoWindow, 0x00410430 DispButton, 0x0040fc30 DiaWindow, 0x00412040 ResWindow, 0x004101b0 TimeAlphaCurDraw, 0x0040fb00 DrawBack, 0x0041bac0 desktopFileList, 0x0042b1b0 WallTbl, 0x0041c120 HtmlTbl, INF desktop.prg:0x004125c0 ccThStaffRoll, 0x004126d0 ccThStaffRollCtrl::ccThStaffRollCtrl, 0x00412a80 Main, 0x00412b70 ChangePage, 0x00412d10 BuildPage, 0x00412e50 _Random, 0x00413210 _Fix, 0x00413410 _End, 0x00413690 _BGOnly, 0x00413990 ccThStaffRollLine::Draw, 0x00413b10 Init, 0x00413bb0 SetLink, 0x00413d50 StopChar, 0x00413e50 Build, 0x00414020 DrawFix, 0x00414100 Except, 0x00414210 DrawBackShadow, 0x00412410 ccTransCode2Name, 0x0042c500 g_srDataGrp; INF SLUS_202.67:0x00105080 ccView::SetLayerCenter, 0x00104aa0 ccView::ApplyLayerScreenMatrix; INF SLUS_202.67:0x001b52c0 ccEnableThEvent; MUT SLUS_205.62:0x001c7070 staff_roll (case 147); OUT SLUS_205.63:0x001bd430 staff_roll (case 147); QUA SLUS_205.64:0x001c4a88 staff_roll (case 147), 0x001c8620 ccEnableThEvent
-worklog: 37, 41, 45, 371, 386, 388, 389, 438, 497, 507, 613, 615, 617, 658
+covers: INF SLUS_202.67:0x00168320 ccSetupDesktop, 0x00169a20 ccSetFileListDesktop, 0x001524d0 ccAnm::Draw, 0x0013f220 ccObj::Draw, 0x0013eab0 ccModel::Draw, 0x001052c0 ccView::SetView, 0x00104ae0 ccView::SetFrame, 0x00104e40 ccView::SetAspect, 0x001386b0 ccCam::SetMatrix_PosRotXYZ, 0x00101f60 ccSetViewScreenClipMatrix, 0x001107b0 sceVu0InversMatrix, 0x00127d10 tanf, 0x0014e950 ccStream::DecodeF_Obj, 0x0014ece0 ccStream::DecodeF_Camera, 0x0015aed0 ccSprite::MakePacketStr, 0x0015abb0 ccSprite::SendPacket, 0x0015c0c0 ccSprite::SetTag, 0x00108570 ccLayer::AddAll, 0x0015fb80 ccScFade::SendPacket, 0x001b32f0 ccEvent::CheckOperate, 0x00178af0 ccSaveData::NewMail, 0x00178b80 ReadNewMail, 0x00178ac0 CheckMail; INF desktop.prg:0x00400910 ccThDesktop, 0x004015c0 Desktop_control::SetStream, 0x004014d0 SetWall, 0x00400d10 PlayOpening, 0x00400e40 SelectMode, 0x00401020 ChooseMode, 0x00402690 DrawLogo, 0x00402300 DrawBack, 0x004020c0 NewIconDraw, 0x00408350 MailList_control::MainMailer, 0x00409800 AddMailList, 0x0040ca10 MoveLine, 0x0040a3f0 WriteTitle, 0x0040a150 WriteMail, 0x0040b1a0 ResWindow_Control, 0x0040bbf0 PreviewRes, 0x0040d1d0 Web_control::MainWebNews, 0x0040d5c0 AddHtmlList, 0x0040dc10 MoveCur, 0x0040ded0 WebMove, 0x0040e0f0 WriteList, 0x0040e5d0 SetLength, 0x0040e7e0 SetWebLength, 0x0040ec10 DeleteWeb, 0x00403c40 Acces_control::MainAcces_control, 0x004044f0 AddWallList, 0x00404710 WallList, 0x00404c70 ChangeWall, 0x00404f20 SetLength, 0x004050c0 WriteList, 0x004053d0 ListMove, 0x00405700 Audio_control::MainAudio_control, 0x00406450 AddWaveList, 0x004065b0 AddStrList, 0x00406770 SelectMode, 0x00406f90 StartStream, 0x00407100 SimplePlayStream, 0x004072c0 ChangeWeve, 0x00407730 SetLength, 0x00407860 WriteStrList, 0x00407db0 WriteList, 0x00408050 ListMove, 0x0015f8e0 dec2sjis, 0x00171c20 ccSaveSys::MainProccess, 0x00173f90 NextProccess, 0x001716e0 CheckRightInfo, 0x00174300 GetMessage, 0x003753e0 __sinit_sdmng.cpp, 0x001bba30 ccFacePanel::Draw, 0x0016ac00 ccThDtMenu, 0x0016a7a0 ccDtMenu::OpenMenu, 0x0016aeb0 SystemMenu, 0x0016e930 ResetMenu, 0x0016ee20 FadeMenu, 0x001a4730 ccMessage::Disp, 0x001a5960 Check, 0x001a54a0 Change, 0x001a6000 ChangeInfo, 0x001b27b0 ccEvent::DispInfo, 0x0016a8e0 ccDtMenu::CheckMenuType, 0x001b7910 ccMenuWindow::DispSelectCursol, 0x001baa10 DispPageCursol, 0x00414310 NameEntry_Control::Main, 0x004195b0 Init, 0x00415830 AllTlans, 0x00418960 JudgmentProcess, 0x00419390 CutInBlock, 0x0041a4e0 CurRepeat, 0x0040ede0 SaveData_control::MainSaveData_control, 0x0040eef0 SetData, 0x004106e0 SlotSelect, 0x00410a00 SlotStateData, 0x00410c50 Slot_control, 0x00411720 SaveData, 0x0040fa50 ReCheckData, 0x00411ae0 ListMove, 0x00410f80 SetSavePar, 0x00411d80 InfoWindow, 0x00410430 DispButton, 0x0040fc30 DiaWindow, 0x00412040 ResWindow, 0x004101b0 TimeAlphaCurDraw, 0x0040fb00 DrawBack, 0x0041bac0 desktopFileList, 0x0042b1b0 WallTbl, 0x0041c120 HtmlTbl, INF desktop.prg:0x004125c0 ccThStaffRoll, 0x004126d0 ccThStaffRollCtrl::ccThStaffRollCtrl, 0x00412a80 Main, 0x00412b70 ChangePage, 0x00412d10 BuildPage, 0x00412e50 _Random, 0x00413210 _Fix, 0x00413410 _End, 0x00413690 _BGOnly, 0x00413990 ccThStaffRollLine::Draw, 0x00413b10 Init, 0x00413bb0 SetLink, 0x00413d50 StopChar, 0x00413e50 Build, 0x00414020 DrawFix, 0x00414100 Except, 0x00414210 DrawBackShadow, 0x00412410 ccTransCode2Name, 0x0042c500 g_srDataGrp; INF SLUS_202.67:0x00105080 ccView::SetLayerCenter, 0x00104aa0 ccView::ApplyLayerScreenMatrix; INF SLUS_202.67:0x001b52c0 ccEnableThEvent; OUT desktop.prg:0x00415e70 Audio_control::StartStream, 0x004169f0 WriteStrList, 0x00416040 the refusal's task; QUA desktop.prg:0x00308940 the refusal's task; MUT SLUS_205.62:0x001c7070 staff_roll (case 147); OUT SLUS_205.63:0x001bd430 staff_roll (case 147); QUA SLUS_205.64:0x001c4a88 staff_roll (case 147), 0x001c8620 ccEnableThEvent
+worklog: 37, 41, 45, 371, 386, 388, 389, 438, 497, 507, 613, 615, 617, 658, 722
 ---
 
 # The ALTIMIT desktop
@@ -22,6 +22,9 @@ entry, setup passes, staff roll), `draw/` (animations, sprites, text,
 layers, views, fades, noise, shadows, the software GS) and `card/` (the
 memory card seam and `ccSaveSys`), with `Desktop_control` (`desktop`), the
 content, the assets and the save seam at the root.
+
+Japanese Vol. 1's desktop and name entry, where not the same, are on
+[its own page](japanese-vol1.md#the-desktop).
 
 ## Setup and the task
 
@@ -555,6 +558,28 @@ black over 30 frames) and `enableReset` 0; 30 frames later
 the list takes input again and `enableReset` is 1. OK on a locked movie
 does nothing. No save data is written.
 
+**Movies without Japanese voices.** On Outbreak and Quarantine a movie of
+volume 1 or 2 does not play while `saveData.voice` (+0x842c) is 0, Japanese:
+those discs send the player to the earlier one for it. `WriteStrList` (OUT desktop.prg
+0x004169f0) also marks the rows by colour there, where Infection and Mutation
+put `#G` before the selected one:
+
+| `ccSpriteColorTable` row | selected | not selected |
+| --- | --- | --- |
+| plays | 20 | 7 |
+| locked, or no Japanese voices | 12 | 0 |
+
+The comment stays the movie's own. OK on such a movie (`StartStream`, OUT
+0x00415e70) asks for the fade menu (`dtMenu +0x06 = 7`) and starts a task (OUT
+0x00416040, QUA 0x00308940; priority 2, before every other, flag 2, so the
+menu leaves it awake). From the next frame it plays sound 16 and shows three
+windows with `ccMsg->ChangeInfo`, `STR_STR_LOCK`'s lines 11-12, 13-15 and
+16-17: "This movie cannot be viewed in Japanese.", "To view movies from a
+previous part in Japanese, please use the corresponding disc.", "Otherwise
+switch the voiceover to English." Each is asked with `Check(0)` from the fifth
+frame on. The last one closed, it writes `dtMenu +0x10 = 1`, which ends the
+fade menu, and deletes itself.
+
 `SimplePlayStream` (0x00407100) sets the background colour to 0, starts
 `ccThExecuteStream` (33) with the number, waits for it to return and puts
 the colour back. The stream is played as anywhere else: `RequestStrPlay`
@@ -843,8 +868,13 @@ picture (`still`, `OffFlipExcept`): the desktop stands still under the menu
 until the menu wakes it. It plays sound 16 unless `n` is 7. A close sets
 `menuNext` -1 and the window closing, wakes every task, draws, breathes,
 and only then turns the flip back on; `CheckMenuType` reads 12 for the two
-frames the window takes to go, and the desktop's input tests
-(`CheckMenuType() == -1`) stay shut until it reads -1. The window's alpha
+frames the window takes to go. Some of the desktop's input tests ask for
+`CheckMenuType() == -1` beside the button and stay shut until then: every one
+of the mailer's (`MailList_control::CurRepeat` too), and OK alone in the
+news' list, the wallpapers' and the Audio screen's two. The others, cancel
+and the cursors of those three, the icons and the whole Data screen, take the
+pad in those frames. Japan's Vols. 1 and 2 ask nowhere; its Vol. 3 asks in as
+many places as America's discs. The window's alpha
 climbs by 12 and falls by 14. The dim under a menu is a `ccScFade` on the
 menu layer, `EntryFade(6, 0, 0x60000000, 0, 0, 512, 448)`, undone by
 `ContinueFade(6, 0)`.

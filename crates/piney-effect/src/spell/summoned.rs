@@ -9,7 +9,7 @@
 use crate::ee::{self, F, NEG_HALF_PI, ONE, PI, V4, VF0, wrap_hi};
 use crate::effect::Burst;
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::vu0;
 
 use crate::eff::Eff;
@@ -68,6 +68,9 @@ impl SummonedTables {
     pub fn read(volume: Volume) -> SummonedTables {
         let t = piney_data::tables::effect::of(volume);
         let (g, f) = (t.element_generators, t.element_ffs);
+        // Japan's Vol. 1 has no thirteenth row: its light balls take the
+        // seventh, which reads the same (gcmn 0x004b02c0).
+        let ball = if volume.revision() == Revision::InfJp { 6 } else { 12 };
         SummonedTables {
             fire: first(t.summoned_fire),
             water: first(t.summoned_water),
@@ -83,7 +86,7 @@ impl SummonedTables {
             conv_gen: GenParam::other(g, t.element_generators_va, 4),
             conv_ff: FfParam::row(f, t.element_ffs_va, 12),
             dark_star_gen: GenParam::other(g, t.element_generators_va, 5),
-            ball_gen: GenParam::other(g, t.element_generators_va, 12),
+            ball_gen: GenParam::other(g, t.element_generators_va, ball),
             ball_ff: FfParam::row(f, t.element_ffs_va, 14),
             star_gen: GenParam::other(g, t.element_generators_va, 8),
             star_ff: FfParam::row(f, t.element_ffs_va, 16),

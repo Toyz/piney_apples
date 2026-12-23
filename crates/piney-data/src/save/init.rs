@@ -10,7 +10,7 @@
 use super::{SIZE, SaveData, by_id, ext, offset::*};
 use crate::Result;
 use crate::iso::Iso;
-use crate::volume::Volume;
+use crate::volume::{Region, Volume};
 
 /// The later volumes' blocks Init clears (save.md, "Unknown": what reads
 /// them is not known).
@@ -27,6 +27,8 @@ pub const MAX_WAVE_NUM: i8 = 50;
 /// start, map select, ok cross, cancel circle, camera in R1, out R2, reset
 /// L1, mode L2 (the pad's bits as `ccPad` reads them).
 pub const ASSIGN_PAD_DEFAULT: [i16; 11] = [0x40, 0x10, 0x80, 0x800, 0x100, 0x40, 0x20, 0x08, 0x02, 0x04, 0x01];
+/// Japan's (INFJ main 0x00171a90): circle acts and decides, cross cancels.
+pub const ASSIGN_PAD_JAPAN: [i16; 11] = [0x20, 0x10, 0x80, 0x800, 0x100, 0x20, 0x40, 0x08, 0x02, 0x04, 0x01];
 
 const TIME_IDOL_RANKS: usize = 5;
 const TIME_IDOL_FIELD: usize = 20;
@@ -62,11 +64,10 @@ pub struct InitText {
 }
 
 impl InitText {
-    /// The volume's: `timeIdolRankDefStr` (`crate::tables::title`, alike on
-    /// every disc).
+    /// The volume's: `timeIdolRankDefStr` (`crate::tables::title`).
     pub fn of(volume: Volume) -> Self {
         let time_idol_rank =
-            crate::tables::title::shared().time_idol_rank.iter().map(|s| crate::tables::sjis::encode(s)).collect();
+            crate::tables::title::of(volume).time_idol_rank.iter().map(|s| crate::tables::sjis::encode(s)).collect();
         InitText { time_idol_rank, volume }
     }
 
@@ -94,9 +95,12 @@ impl SaveData {
     /// `flag` is 0. The later volumes' five differences (the accessors for 21
     /// characters, the `talkNum`, trade count, `partyTime` and `spcPresent`
     /// setters, the blocks at +0x8432 and +0x8462) are keyed on `later`
-    /// (`docs/formats/save.md`, The extension).
+    /// (`docs/formats/save.md`, The extension). The Japanese Vol. 1's takes no
+    /// flag: it writes the options each time, without the four of America's
+    /// own (`voice`, `mapMode`, `strWinMode`, `cameraMode`).
     pub fn init(&mut self, flag: i32, snd: &SoundLevels, text: &InitText) {
         let later = text.volume.later();
+        let japan = text.volume.region() == Region::Japan;
         self.set_u8(PL_REAL_NAME, 0);
         self.fill_items(PL_ITEM_LIST, 99);
         self.fill(IMP_ITEM_LIST, 320, 0);
@@ -105,19 +109,21 @@ impl SaveData {
             self.fill_i16(by_id::skill_list(c), 20, -1);
         }
         self.set_i32(PARTY_MEMBER_FLAG, 0);
-        self.set_i32(PARTY_MEMBER_CALL, 0x3fffe);
+        self.set_i32(PARTY_MEMBER_CALL, if japan { 0 } else { 0x3fffe });
         self.set_i32(PARTY_MEMBER_EXP, 0);
         self.set_i32(PARTY_MEMBER_SAVE, 0);
         self.set_i16(TOWN_MOVE_FLAG, 1);
         self.set_u8(LAST_TOWN, 0);
-        for (k, &b) in ASSIGN_PAD_DEFAULT.iter().enumerate() {
+        for (k, &b) in text.volume.region().pick(ASSIGN_PAD_DEFAULT, ASSIGN_PAD_JAPAN).iter().enumerate() {
             self.set_i16(ASSIGN_PAD_ACTION + 2 * k, b);
         }
         self.set_u8(NEW_GAME_FLAG, 0);
-        if flag == 0 {
+        if flag == 0 || japan {
             self.set_u8(CAM_TYPE, 0);
             self.set_u8(VIBRATION, 1);
-            self.set_u8(VOICE, 1);
+            if !japan {
+                self.set_u8(VOICE, 1);
+            }
             self.set_i16(SCREEN_X, 0);
             self.set_i16(SCREEN_Y, 0);
             self.set_i16(MAIN_VOL, snd.main as i16);
@@ -204,11 +210,13 @@ impl SaveData {
         self.fill(PUCCI_FOOD_COUNT, 2 * 20, 0);
         self.fill(ITEM_IDOL_COUNT, 2 * 3, 0);
         self.fill(INU_COUNT, 2 * 9, 0);
-        self.fill(MAP_MODE, 3, 0);
-        if flag == 0 {
-            self.set_u8(STR_WIN_MODE, 1);
+        if !japan {
+            self.fill(MAP_MODE, 3, 0);
+            if flag == 0 {
+                self.set_u8(STR_WIN_MODE, 1);
+            }
+            self.set_u8(CAMERA_MODE, 3);
         }
-        self.set_u8(CAMERA_MODE, 3);
         if later {
             // Four rows of three: two shorts at +0x8432 (12 bytes a row),
             // a byte at +0x8462 (3 a row).

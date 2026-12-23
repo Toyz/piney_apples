@@ -256,7 +256,7 @@ impl StreamPlayer {
         let save = &state.save;
         let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
         let volume = disc.volume().map_err(|e| format!("{}: {e}", iso.display()))?;
-        let num = piney_stream::table::gate_stream(volume);
+        let num = piney_data::streams::gate(volume);
         let err = |e: piney_data::Error| format!("stream {num} (the gate hack): {e}");
         let opts = options(save, state.voice, false);
         let rand = &mut state.main.gens.rand;
@@ -443,12 +443,13 @@ pub(crate) mod tests {
             let movies = piney_desktop::content::streams(v).into_iter().map(|m| m.str_num as usize);
             let drains = piney_fieldui::menus::drain::movies(v).into_iter().map(|n| n as usize);
             let menu = (!v.later()).then_some(20);
-            let first = piney_data::tables::book::of(v).cover_stream as usize;
+            let covers = piney_data::streams::book_covers(v);
+            let first = covers.start;
             let cases: Vec<(FileList, usize)> = movies
                 .map(|n| (FileList::Desktop, n))
                 .chain(drains.chain(menu).map(|n| (FileList::Field, n)))
                 .filter(|&(_, n)| on_disc(n))
-                .chain((first..first + 8).map(|n| (FileList::Town, n)))
+                .chain(covers.map(|n| (FileList::Town, n)))
                 .collect();
             for &(list, num) in &cases {
                 let def = piney_stream::table::Def::read(v, num, false).unwrap();

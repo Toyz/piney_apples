@@ -28,10 +28,11 @@ use piney_data::archive::Archive;
 use piney_data::exe::Overlay;
 use piney_data::iso::Iso;
 use piney_data::save::{SaveData, offset};
+use piney_data::volume::{Region, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
-use piney_input::Pad;
+use piney_input::{Buttons, Pad};
 use piney_render::Frame;
 
 use piney_desktop::SaveState;
@@ -128,10 +129,11 @@ pub struct Config {
     /// `parodyFlag`, and applies `NewGame(0)` on New Game.
     pub save: SaveData,
     /// `ResetOpFlg == 0`: the first boot, so the logos play. After a soft
-    /// reset (`ResetOpFlg` 1) they are skipped.
+    /// reset (`ResetOpFlg` 1) they are skipped. Japan's discs have no such
+    /// flag: their logos always play.
     pub first_boot: bool,
-    /// `m_ParoFLG`: the Parody item. Infection's code never sets it; this
-    /// is here to exercise the branch.
+    /// `m_ParoFLG`: the Parody item. America's code never sets it; this
+    /// is here to exercise the branch. (Japan's title asks the cards.)
     pub parody_item: bool,
     /// The memory cards: the boot check and the load screen read them.
     pub card: Box<dyn MemoryCard>,
@@ -144,7 +146,7 @@ pub struct Config {
     /// [`Demo::with_file`]).
     pub menu: Option<Menu>,
     /// The disc's volume: the title's `m_NowVol` (`volumeNum`).
-    pub volume: piney_data::volume::Volume,
+    pub volume: Volume,
     /// Not the game's: how many of the logo movies ([`names::LOGO_MOVIES`])
     /// were played before this title (the port's launcher plays the three
     /// logos), so that the first boot starts `m_LogoAct` there.
@@ -160,7 +162,7 @@ impl Default for Config {
             card: Box::new(MemCard::default()),
             card_position: (0, 0),
             menu: None,
-            volume: piney_data::volume::Volume::Inf,
+            volume: Volume::Inf,
             logos_played: 0,
         }
     }
@@ -202,6 +204,7 @@ pub struct Demo {
     state: SaveState,
     parody_flag: bool,
     first_boot: bool,
+    volume: Volume,
     card: Box<dyn MemoryCard>,
     /// `saveSys` and its task.
     sys: SaveSys,
@@ -274,7 +277,8 @@ impl Demo {
             open,
             state: SaveState::new(config.save),
             parody_flag,
-            first_boot: config.first_boot,
+            first_boot: config.first_boot || config.volume.region() == Region::Japan,
+            volume: config.volume,
             card: config.card,
             sys,
             sys_task: SaveSysTask::default(),
@@ -342,7 +346,7 @@ impl Demo {
 
     /// Not the game's: the rules' hook as a game begins, new or carried
     /// in (`ConvGame`).
-    fn started(&mut self, volume: piney_data::volume::Volume, carried: bool) {
+    fn started(&mut self, volume: Volume, carried: bool) {
         let hook = piney_rules::Hook::GameStarted(piney_rules::hook::GameStarted { carried });
         self.state.rules.tell(volume, &hook, &mut self.state.save);
     }
@@ -406,7 +410,13 @@ impl Demo {
                 parody_flag: &mut self.parody_flag,
                 dialog: self.dialog.as_ref(),
             };
+            let booting = self.phase == Phase::Boot;
             self.phase = task(&mut self.open, self.phase, &mut env, &mut self.movie_skipped, self.first_boot);
+            // ccThDemo in Japan, once the card check is over:
+            // ChackClFLG(saveSys->ClearFlagCheck()).
+            if booting && self.phase != Phase::Boot && self.volume.region() == Region::Japan {
+                self.open.check_clear_flag(env.sys.clear_flag_check(&mut *self.card));
+            }
         }
         if let Some(&Request::Stream { frames, .. }) =
             self.requests[asked..].iter().find(|r| matches!(r, Request::Stream { .. }))
@@ -463,7 +473,12 @@ impl Demo {
     /// last step left it), the end flash. Either one only, once.
     pub fn stream_tick(&mut self, pad: &Pad, frame: u32) {
         let Some(count) = self.stream_flash else { return };
-        if pad.push.bits() & u32::from(self.state.save.assign_pad_cancel()) != 0 {
+        // Japan's Vol. 1 reads cross itself, not the cancel button.
+        let skip = match self.volume {
+            Volume::InfJp => Buttons::CROSS.bits(),
+            _ => u32::from(self.state.save.assign_pad_cancel()),
+        };
+        if pad.push.bits() & skip != 0 {
             let (t, c) = STREAM_SKIP_FLASH;
             self.fade.entry_flash(t, c);
             self.stream_flash = None;

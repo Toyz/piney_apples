@@ -1032,22 +1032,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                             f(*sx),
                                             f(*sy)
                                         )),
-                                        MsgDraw::Text { line, text, count, dx, dy, rgba, centred } => mt.push(format!(
-                                            "[{line},{},{count},{},{},[{},{},{},{}]]",
-                                            jstr(text),
-                                            f(piney_desktop::event::message::text_dx(
-                                                *dx,
-                                                text,
-                                                *centred,
-                                                &fonts,
-                                                &save.names()
-                                            )),
-                                            f(*dy),
-                                            rgba[0],
-                                            rgba[1],
-                                            rgba[2],
-                                            rgba[3]
-                                        )),
+                                        MsgDraw::Text { line, text, kt, count, dx, dy, rgba, centred } => {
+                                            mt.push(format!(
+                                                "[{line},{},{count},{},{},[{},{},{},{}]]",
+                                                jstr(text),
+                                                f(piney_desktop::event::message::text_dx(
+                                                    *dx,
+                                                    text,
+                                                    *kt,
+                                                    *centred,
+                                                    &fonts,
+                                                    &save.names()
+                                                )),
+                                                f(*dy),
+                                                rgba[0],
+                                                rgba[1],
+                                                rgba[2],
+                                                rgba[3]
+                                            ))
+                                        }
                                         MsgDraw::Send => {}
                                     }
                                 }
@@ -1411,7 +1414,7 @@ mod sim_card {
 
     use piney_data::volume::{Game, Volume};
     use piney_desktop::card::savesys::INDEX_SIZE;
-    use piney_desktop::card::{self, MemoryCard, PortState};
+    use piney_desktop::card::{self, MakeDirFault, MemoryCard, PortState};
 
     #[derive(Clone, Default)]
     pub struct SimPort {
@@ -1517,23 +1520,23 @@ mod sim_card {
             true
         }
 
-        fn make_dir(&mut self, port: i32) -> bool {
+        fn make_dir(&mut self, port: i32) -> Result<(), MakeDirFault> {
             let v = self.1;
             let mut p = self.port(port);
             p.dir = true;
             if p.fail_write {
                 p.files.entry(slot_path(v, 0)).or_default();
-                return false;
+                return Err(MakeDirFault::NotWritten);
             }
             for s in 0..12 {
                 p.files.insert(slot_path(v, s), vec![0; piney_desktop::card::savesys::slot_size(v)]);
             }
             if p.fail_sys {
                 p.files.entry(index_path(self.1)).or_default();
-                return false;
+                return Err(MakeDirFault::NotWritten);
             }
             p.files.insert(index_path(v), vec![0; INDEX_SIZE]);
-            true
+            Ok(())
         }
     }
 }

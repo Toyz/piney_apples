@@ -10,8 +10,9 @@
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::menus::check_operate;
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{Obj, set_clm};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// Whether the Sprite Ocarina's order shows: in a dungeon, not floors 8 or
 /// 9, not in battle, operation 14 allowed.
@@ -300,9 +301,9 @@ fn row_text(m: &mut MenuCtrl, s: usize, text: Vec<u8>, colour: usize) {
 }
 
 /// A member's name as a row of its own kanji.
-fn member_row(m: &mut MenuCtrl, s: usize, name: &[u8]) {
+fn member_row(m: &mut MenuCtrl, x: &Ctx, s: usize, name: &[u8]) {
     let mut buf = Vec::new();
-    str_cat(&mut buf, name, 16);
+    push_slot(x.texts.volume, &mut buf, name);
     m.setting_text[s] = buf;
     let c = if m.reverse_head & (1 << s) != 0 { 0 } else { 7 };
     let k = &mut m.setting[s];
@@ -337,7 +338,7 @@ pub fn chat_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 }
                 1 => {
                     for (s, name) in members.iter().enumerate() {
-                        member_row(m, s, name);
+                        member_row(m, x, s, name);
                     }
                 }
                 _ => {}
@@ -368,7 +369,7 @@ pub fn chat_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 }
                 2 => {
                     for (s, name) in members.iter().enumerate() {
-                        member_row(m, s, name);
+                        member_row(m, x, s, name);
                     }
                 }
                 _ => {}

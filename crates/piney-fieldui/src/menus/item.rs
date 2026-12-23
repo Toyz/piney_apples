@@ -12,9 +12,10 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::check_operate;
 use crate::menus::skill::tab_frame;
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{Grid, font_type, make_num, set_clm};
 use crate::window::set_type;
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `SetItemList(0, page, list, 1)`.
 pub fn set_item_list_fit(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [Item; ITEMS] {
@@ -348,7 +349,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
-        str_cat(&mut buf, &name, 16);
+        push_slot(x.texts.volume, &mut buf, &name);
         if m.menu == 5 {
             let c = if item_greyed(x, it) { 0 } else { 7 };
             m.setting[kanji].set_colour(c);

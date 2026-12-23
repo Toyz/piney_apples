@@ -3,14 +3,15 @@ title: The Japanese discs
 status: partial
 volumes: all
 covers: SLPS_251.21, SLPS_251.43, SLPS_251.58, SLPS_252.02, their DATA/GCMN.PRG and DATA/DATA.BIN; the eight programs' order
-worklog: 719, 720, 721
+worklog: 719, 720, 721, 722
 ---
 
 # The Japanese discs
 
 The four games as they came out in Japan, and how their programs stand to the
 American ones. The port knows these discs by name and does not play them yet
-([the plan](../../plans/japanese.md)).
+([the plan](../../plans/japanese.md)); how far Vol. 1's rules are read is on
+[its own page](../engine/japanese-vol1.md).
 
 | | Vol. 1 | Vol. 2 | Vol. 3 | Vol. 4 |
 | --- | --- | --- | --- | --- |

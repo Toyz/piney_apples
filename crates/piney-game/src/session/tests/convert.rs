@@ -20,7 +20,7 @@ use super::*;
 pub(super) fn save_to(dir: &Path, volume: Volume, file: i32, save: &SaveData) {
     let mut card = FilesCard::slot1(volume, dir);
     if card.check_port(0) != PortState::Ready {
-        assert!(card.make_dir(0));
+        assert!(card.make_dir(0).is_ok());
     }
     let mut sys = SaveSys::new(volume);
     sys.info.copy_from_slice(&card.read_index(0, volume.number()).unwrap());

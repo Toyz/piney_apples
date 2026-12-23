@@ -8,7 +8,7 @@
 use piney_data::keyed::Keyed;
 use piney_data::names;
 
-use piney_data::volume::PerGame;
+use piney_data::volume::{PerGame, Revision, Volume};
 use piney_data::vu0;
 
 use crate::assets::{Assets, SceneFile};
@@ -145,7 +145,7 @@ impl Icon {
 }
 
 /// `ccEvent::CheckOperate` numbers the desktop asks about: an icon `n`, and
-/// its second lock `n + 19`.
+/// its second lock `n + 19` (Japan's first two volumes have none).
 pub const OPERATE_SECOND: i32 = 19;
 
 /// Which page-title animation a DrawLogo case sets.
@@ -213,6 +213,7 @@ const LOGO_CASES: [(usize, Option<Turn>, Option<Turn>); 8] = [
 /// `Desktop_control`'s animations and state (DWARF layout, 0x1d0 bytes).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DesktopControl {
+    volume: Volume,
     pub desk: Keyed<SceneFile>,
     /// The news page's animation: `WEBNEWS_ANM[volumeNum - 1]`.
     #[serde(with = "piney_data::keyed::name")]
@@ -303,6 +304,7 @@ impl DesktopControl {
         scr_back.set(&wall_file, &wall.anm_name);
         scr_back.forward();
         let mut c = DesktopControl {
+            volume: assets.volume,
             new_icon: set_fwd(NEW_ICON_ANM),
             back_bar: set_fwd(BACK_BAR_ANM),
             back,
@@ -414,8 +416,9 @@ impl DesktopControl {
             } else if self.start_flg
                 && push & save.ok() != 0
                 && push & Buttons::START.bits() == 0
-                && save.check_operate(self.dsel)
-                && save.check_operate(self.dsel + OPERATE_SECOND)
+                && save.check_operate(self.volume, self.dsel)
+                && (self.volume.revision() < Revision::Inf
+                    || save.check_operate(self.volume, self.dsel + OPERATE_SECOND))
             {
                 self.draw_flg = 0;
                 self.new_mail = 0;
@@ -543,7 +546,10 @@ impl DesktopControl {
     pub fn draw_back(&mut self, ctx: &mut Ctx, new_mail: bool, new_news: bool) {
         ctx.set_view(&self.back[BACK_CAMERA]);
         self.scr_back.draw(ctx);
-        self.new_icon_draw(ctx, new_mail, new_news);
+        // Japan's first two volumes have no such mark.
+        if self.volume.revision() >= Revision::Inf {
+            self.new_icon_draw(ctx, new_mail, new_news);
+        }
         if self.draw_flg != 1 {
             self.back[BACK_STATIC].draw(ctx);
             for i in BACK_PLAYED {

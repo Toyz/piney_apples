@@ -114,6 +114,8 @@ impl Sprite {
     /// `ccSprite::MakePacket(code, 1)`: cell `code` at (dx, dy) through
     /// `view`, the shadow first when on; moves dx on by sx.
     pub fn make_packet(&mut self, code: u8, view: &LayerView) {
+        #[cfg(feature = "trace")]
+        super::trace::packet(self, code);
         if self.rot.is_some() || self.vcol.is_some() {
             return self.make_strip(code, view);
         }

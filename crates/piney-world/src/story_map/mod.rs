@@ -33,7 +33,7 @@ use piney_data::classes::StoryMapGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::save::SaveData;
 use piney_data::statics::Position;
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
@@ -244,14 +244,14 @@ pub enum Asleep {
 
 /// A save byte that starts a map at another block (QUA gcmn 0x0030a170:
 /// field 8's last stage once Corbenik's third form has begun).
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct StageByte {
-    pub volume: Volume,
+    pub game: Game,
     pub byte: usize,
     pub block: usize,
 }
 
-/// What a story map is: its class, the fields and discs `GO(1)` makes it
+/// What a story map is: its class, the fields and games `GO(1)` makes it
 /// for, its file, whose statics tables it reads, the stage its class's
 /// names are written for, its clear colour, how the party stands, its
 /// doors (from block 0, or -1 the constructor's, and from any other), its
@@ -262,12 +262,13 @@ pub struct StageByte {
 pub struct StoryMapDef {
     pub class: StoryMapGameClass,
     pub fields: &'static [i32],
-    pub volumes: &'static [Volume],
+    /// The games that have it, on every disc of theirs.
+    pub games: &'static [Game],
     /// The stream (+0x1a4); empty for none (the ending's).
     pub file: piney_data::keyed::Name,
-    /// Infection's for the classes that read them on every disc, None the
-    /// disc's own.
-    pub tables: Option<Volume>,
+    /// Infection's (of the disc's region) for the classes that read them
+    /// on every disc, None the disc's own.
+    pub tables: Option<Game>,
     pub stage: Option<piney_data::keyed::Name>,
     /// `ccSys.bgColor` as the class leaves it.
     pub clear: [u8; 3],
@@ -297,7 +298,7 @@ impl Eq for StoryMapDef {}
 pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea,
     fields: &[],
-    volumes: &Volume::PLAYED,
+    games: &Game::ALL,
     file: "",
     tables: None,
     stage: None,
@@ -339,7 +340,7 @@ pub static MAPS: [&StoryMapDef; 20] = [
 impl StoryMapDef {
     /// The map `GO(1)` makes for `field` on `volume`, if any.
     pub fn of(field: i32, volume: Volume) -> Option<&'static StoryMapDef> {
-        MAPS.iter().copied().find(|d| d.fields.contains(&field) && d.volumes.contains(&volume))
+        MAPS.iter().copied().find(|d| d.fields.contains(&field) && d.games.contains(&volume.game()))
     }
 }
 
@@ -442,7 +443,7 @@ impl StoryArea {
         };
         let mut cx = BuildCx {
             archive: env.archive,
-            tables: def.tables.unwrap_or(env.volume),
+            tables: def.tables.map_or(env.volume, |g| env.volume.sibling(g)),
             volume: env.volume,
             file: &file,
             stem: def.file,
@@ -456,7 +457,7 @@ impl StoryArea {
         };
         a.systems = Systems::build(def.systems, &mut cx)?;
         a.make_block(0, env.area_prev, env.field_rand, map, shorten(Some(&mut *env.cc)))?;
-        if let Some(s) = def.stage_byte.filter(|s| s.volume == env.volume && env.save.record()[s.byte] != 0) {
+        if let Some(s) = def.stage_byte.filter(|s| s.game == env.volume.game() && env.save.record()[s.byte] != 0) {
             a.make_block(s.block, env.area_prev, env.field_rand, map, None)?;
         }
         if let Some(start) = &def.start
@@ -483,7 +484,7 @@ impl StoryArea {
         let archive = self.archive.clone();
         let mut cx = BuildCx {
             archive: &archive,
-            tables: self.def.tables.unwrap_or(volume),
+            tables: self.def.tables.map_or(volume, |g| volume.sibling(g)),
             volume,
             file: &file,
             stem: self.def.file,

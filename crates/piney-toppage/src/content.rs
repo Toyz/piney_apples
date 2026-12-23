@@ -10,10 +10,6 @@ use piney_data::tables::sjis::encode;
 use piney_data::tables::toppage::{self, BBSMsgList, BBSThreadList};
 use piney_data::volume::Volume;
 
-/// The loops over the threads run to 63 (`_CreateReadTable` 0x004021e8,
-/// `CheckNewMessage` 0x00402308).
-pub const THREAD_COUNT: usize = 63;
-
 /// One post (`ccBBSMsgList`).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MsgList {
@@ -50,7 +46,8 @@ fn thread(t: &BBSThreadList) -> ThreadList {
     ThreadList { title: text(t.title), msgs: t.msg_list.unwrap_or_default().iter().map(msg).collect() }
 }
 
-/// The volume's 63 threads (or Parody Mode's) with their posts.
+/// The volume's threads (or Parody Mode's) with their posts: 63, in Japan's
+/// Vol. 1 58.
 pub fn threads(volume: Volume, parody: bool) -> Vec<ThreadList> {
     let t = toppage::of(volume);
     let tbl = if parody { t.threads_parody } else { t.threads };

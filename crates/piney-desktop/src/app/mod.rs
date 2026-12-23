@@ -7,6 +7,7 @@ pub mod audio;
 pub mod data;
 pub mod mail;
 pub mod news;
+pub mod refusal;
 
 use piney_input::Pad;
 

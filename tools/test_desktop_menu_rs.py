@@ -47,8 +47,9 @@ P = Program(ELF, None)
 CCSYS, SAVEDATA, EVENTMNG, GAME, DTMENU = inf_va(0x003788e0), inf_va(0x003789d8), inf_va(0x00378a94), inf_va(0x003789cc), inf_va(0x003789d0)
 FONTTEX, FONTDEF, FONT, SCFADEDEF, CCMSG, MENUWIN = inf_va(0x00378960), inf_va(0x00378958), inf_va(0x00378954), inf_va(0x00378968), inf_va(0x00378a8c), inf_va(0x00378a9c)
 SYS, SAVE, EV, GAMEOBJ, SCRATCH, HEAP = 0x01800000, 0x01810000, 0x01830000, 0x01831000, 0x01840000, 0x01900000
-OK, CANCEL = 0x40, 0x20
+OK, CANCEL = (0x20, 0x40) if volume.JAPAN else (0x40, 0x20)
 UP, DOWN, START = 0x1000, 0x4000, 0x800
+LAYERS = 0x78 if volume.JAPAN else 0x80  # ccGame's layer list
 
 
 def sym(name):
@@ -72,6 +73,11 @@ def advance(mm, this, text, newline=None):
             mm.store(this + 0x40, 4, f_add(mm.load(this + 0x40, 4), mm.load(this + 0x48, 4)))
 
 
+# Voiceover and Movie Text: Japan's saves have neither option.
+LATER_SUBS = () if volume.JAPAN else ("VoiceMenu__8ccDtMenuFv", "StrwinMenu__8ccDtMenuFv")
+OPTIONS = 4 if volume.JAPAN else 6
+
+
 class BaseEmu:
     def __init__(self, status=2):
         m = self.m = Machine(P)
@@ -88,12 +94,12 @@ class BaseEmu:
         # cancel circle).
         test_save_init_rs.place_save(m, SAVE - 0x8000, test_save_init_rs.fresh_slot(ELF), ELF)
         m.store(EVENTMNG, 4, EV)
-        m.store(EV + 0x770, 8, 0)
-        m.store(EV + 0x778, 2, 0xffff)
+        m.store(EV + volume.member("ccEvent", 0x770), 8, 0)
+        m.store(EV + volume.member("ccEvent", 0x778), 2, 0xffff)
         m.store(GAME, 4, GAMEOBJ)
         m.store(GAMEOBJ + 0, 4, status)
         m.store(GAMEOBJ + 0x4c, 4, 1)          # enableReset
-        m.store(GAMEOBJ + 0x80, 4, self.alloc(0x40))
+        m.store(GAMEOBJ + LAYERS, 4, self.alloc(0x40))
         for g in (FONTTEX, FONTDEF, SCFADEDEF):
             m.store(g, 4, self.alloc(0x100))
         self.sprites = {}
@@ -177,8 +183,7 @@ class BaseEmu:
             return 0
         hook("SendPacket__8ccScFadeFv", fade_send)
         for name in ("ControllerMenu__8ccDtMenuFv", "VibrationMenu__8ccDtMenuFv", "ScreenMenu__8ccDtMenuFv",
-                     "SoundMenu__8ccDtMenuFv", "VoiceMenu__8ccDtMenuFv", "StrwinMenu__8ccDtMenuFv",
-                     "SaveSelMenu__8ccDtMenuFv", "SaveMenu__8ccDtMenuFv"):
+                     "SoundMenu__8ccDtMenuFv", *LATER_SUBS, "SaveSelMenu__8ccDtMenuFv", "SaveMenu__8ccDtMenuFv"):
             hook(name, (lambda n: (lambda mm, *a: self.ev("submenu", name=n) or 0))(name.split("__")[0]))
         self.tscb = self.alloc(0x60)
 
@@ -237,7 +242,7 @@ class BaseEmu:
 
 LEFT, RIGHT = 0x8000, 0x2000
 SUBS = ("ControllerMenu__8ccDtMenuFv", "VibrationMenu__8ccDtMenuFv", "ScreenMenu__8ccDtMenuFv",
-        "SoundMenu__8ccDtMenuFv", "VoiceMenu__8ccDtMenuFv", "StrwinMenu__8ccDtMenuFv")
+        "SoundMenu__8ccDtMenuFv", *LATER_SUBS)
 SAVE_BASE = SAVE - 0x8000
 
 
@@ -349,8 +354,9 @@ class Emu(BaseEmu):
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
                        "desktop_probe")
 ISO = volume.ISO
-FRESH = {(0x841e, 2): 256, (0x8420, 2): 256, (0x8422, 2): 256, (0x8424, 2): 1, (0x8428, 1): 1, (0x842c, 1): 1,
-         (0x8430, 1): 1}
+FRESH = {(0x841e, 2): 256, (0x8420, 2): 256, (0x8422, 2): 256, (0x8424, 2): 1, (0x8428, 1): 1}
+if not volume.JAPAN:
+    FRESH.update({(0x842c, 1): 1, (0x8430, 1): 1})  # voice and movie text, which Japan's saves have not
 
 
 def game(script, frames, title_open=None):
@@ -419,6 +425,8 @@ def port(script, frames, title_open=None):
             if r[0] == "vibration":
                 if r[1]:
                     o["ev"].append(("vibration", 1))
+            elif r[0] == "se":
+                o["ev"].append(("se", volume.own_se(r[1])))
             else:
                 o["ev"].append(tuple(r))
         out[j["f"]] = o
@@ -471,6 +479,8 @@ class MenuAgainstGame(unittest.TestCase):
                          (2, [(0, RIGHT), (0, RIGHT), (0, DOWN), (0, LEFT | DOWN)]),  # Adjust Screen
                          (3, [(0, LEFT), (0, LEFT), (0, DOWN), (0, RIGHT), (0, DOWN), (0, DOWN), (0, LEFT)]),
                          (0, [(0, DOWN), (OK, 0), (0, DOWN), (OK, 0)])):         # Controller
+            if k >= OPTIONS:
+                continue
             script = {2: (START, 0)}
             f = 16
             for _ in range(k):
@@ -506,6 +516,8 @@ class MenuAgainstGame(unittest.TestCase):
                          (3, [(0, RIGHT), (0, RIGHT), (0, DOWN), (0, LEFT | DOWN)]),
                          (4, [(0, LEFT), (0, LEFT), (0, DOWN), (0, RIGHT), (0, DOWN), (0, DOWN), (0, LEFT)]),
                          (5, [(0, DOWN), (OK, 0), (0, DOWN), (OK, 0)])):
+            if k >= OPTIONS:
+                continue
             script = {}
             f = 16
             for _ in range(k):

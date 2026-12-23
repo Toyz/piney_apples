@@ -24,6 +24,7 @@ use crate::draw::sprite::Sprite;
 use crate::save::SaveState;
 use crate::{Request, Se};
 use piney_data::keyed::Keyed;
+use piney_data::volume::{Region, Revision, Volume};
 
 /// `Numremit`: rows the list shows.
 pub const ROWS: i32 = 12;
@@ -35,6 +36,10 @@ pub const ROW_H: f32 = 16.5;
 pub const ROW_Y: f32 = 5.0;
 /// Where a row's text starts.
 pub const TEXT_X: f32 = 44.0;
+/// The Japanese discs' text x, first row and pitch, in black, where the chosen
+/// row alone has the drop shadow (INFJ desktop.prg 0x003ee5a0). The cursor
+/// keeps America's first row.
+const TEXT_ROWS_JAPAN: (f32, f32, f32) = (37.0, 2.0, 17.0);
 /// `laysize` (x, y, hi, wid): the list's frame on the kanji layer
 /// (`SetData` 0x0040d780: `SetFrame(116, 140, 364, 180, 182, 90, 1, 6/7)`).
 pub const LAYSIZE: [f32; 4] = [116.0, 140.0, 180.0, 364.0];
@@ -66,6 +71,7 @@ struct Page {
 pub struct News {
     #[serde(with = "piney_data::keyed::archive")]
     archive: Arc<Archive>,
+    volume: Volume,
     curs: (TexRef, i32),
     /// `HtmlTbl` in RAM: its `flg` is 0 in the file, 3 once `AddHtmlList`
     /// finds the headline read, 1 once a page closes.
@@ -110,6 +116,7 @@ impl News {
         let flags = table.iter().map(|h| h.flg).collect();
         Ok(News {
             archive: assets.archive.clone(),
+            volume: assets.volume,
             curs: cursor_texture(&assets.desk),
             table,
             flags,
@@ -171,7 +178,7 @@ impl News {
     /// `MainWebNews` (0x0040d1d0). Returns -1 to leave, else `Webmode`
     /// (3 while a page shows).
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Keys::of(pad, x.save);
+        let k = x.keys(pad);
         match self.web_mode {
             0 => {
                 if self.list.is_empty() {
@@ -223,7 +230,7 @@ impl News {
         self.write_list(x);
         if k.push & k.cancel != 0 {
             self.web_mode = 4;
-        } else if k.push & k.ok != 0 {
+        } else if k.asked().push & k.ok != 0 {
             x.req.push(Request::Se(Se::OPEN));
             self.html = self.list.get(self.list_no as usize).copied();
             self.web_mode = 2;
@@ -271,8 +278,14 @@ impl News {
                     self.pre_mode = 3;
                     x.req.push(Request::Se(Se::CLOSE));
                 }
-                self.web_move(k);
-                self.previw_web(x);
+                // Japan's first volume draws the page before it scrolls it.
+                if self.volume.revision() == Revision::InfJp {
+                    self.previw_web(x);
+                    self.web_move(k);
+                } else {
+                    self.web_move(k);
+                    self.previw_web(x);
+                }
                 self.set_web_length(x);
             }
             3 => {
@@ -354,16 +367,19 @@ impl News {
         let view = x.views.kanji;
         let mut cur_y = 0;
         let top = self.min_max.max(0) as usize;
+        let japan = x.fonts.region() == Region::Japan;
+        let (text_x, row_y, row_h) = if japan { TEXT_ROWS_JAPAN } else { (TEXT_X, ROW_Y, ROW_H) };
         for (r, &h) in self.list.iter().skip(top).take(ROWS as usize).enumerate() {
-            let f = mul(ROW_H, from_int(r as i32));
-            let dy = add(ROW_Y, f);
+            let f = mul(row_h, from_int(r as i32));
+            let dy = add(row_y, f);
+            let chosen = self.list_no == self.min_max + r as i32;
             let mut s = Vec::new();
-            if self.list_no == self.min_max + r as i32 {
+            if chosen {
                 s.extend_from_slice(b"#G");
-                cur_y = to_int(dy);
+                cur_y = to_int(add(ROW_Y, f));
             }
             s.extend_from_slice(&self.table[h].title);
-            x.text(KANJI_LAYER, &view, TEXT_X, dy, &s, false);
+            x.dark_text(&view, text_x, dy, &s, japan && chosen);
             if self.flags[h] == 0
                 && let Some(m) = self.mask.as_mut()
             {
@@ -544,6 +560,27 @@ pub mod probe {
         /// (listNO, MinMax, pushflg, pushcnt, RepeatCount).
         pub fn probe_state(&self) -> (i32, i32, i32, i32, i16) {
             (self.list_no, self.min_max, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count)
+        }
+
+        /// The members `tools/test_desktop_apps_rs.py` follows, in its order,
+        /// and how many headlines the save has as read.
+        pub fn probe_all(&self, save: &SaveState) -> Vec<i32> {
+            let read = (0..piney_data::save::WEBNEWS_SLOTS).filter(|&i| save.save.webnews(i) == NEWS_READ).count();
+            vec![
+                self.web_mode,
+                self.rep.push_flg,
+                self.rep.push_cnt,
+                self.list_no,
+                self.hi,
+                self.pre_mode,
+                self.min_max,
+                i32::from(self.kill_flg),
+                i32::from(self.subkill),
+                self.new_web_num,
+                self.html_proccess,
+                i32::from(self.rep.repeat_count),
+                read as i32,
+            ]
         }
 
         /// One MoveCur with the pad (direct, push, unpush, repeat).

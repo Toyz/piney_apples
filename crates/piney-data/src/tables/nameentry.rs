@@ -40,6 +40,20 @@ pub struct NameEntry {
     pub hira_block: &'static [&'static str],
     /// `EigoBlock` (`char[][14]`): the English grid, 18 rows of five two-byte cells. Alike on every volume.
     pub eigo_block: &'static [&'static str],
+    /// `KanaBlock`: the katakana. Alike on every volume.
+    pub kana_block: &'static [&'static str],
+    /// `KigouBlock`: the symbols. Alike on every volume.
+    pub kigou_block: &'static [&'static str],
+    /// `KanjiBlock`: the kana a kanji's reading begins with. Alike on every volume.
+    pub kanji_block: &'static [&'static str],
+    /// `KanjiList`: the labels between the readings of the kanji list. Alike on every volume.
+    pub kanji_list: &'static [&'static str],
+    /// `KanjiCodeBlock` (`char[][38]`): the kanji by reading, up to 18 a row; `@Act` rows are labels, `NULL` the end. Alike on every volume.
+    pub kanji_code_block: &'static [&'static str],
+    /// `ModeBlock`: the line that names the grid shown, by `NowMode`. Alike on every volume.
+    pub modes: &'static [&'static str],
+    /// `STR_WARNING`: under the kanji readings. Alike on every volume.
+    pub warning: &'static str,
     /// The three rows before `EigoBlock` that `SetBufBlock` copies with the cursor off its top (rows -3 to -1): the volume's own bytes there, `@2319`'s last pointers from Outbreak on.
     pub eigo_before: &'static [&'static str],
     /// The three rows past `EigoBlock`'s end that `SetBufBlock` copies with the cursor off its foot (rows 18 to 20). Alike on every volume.

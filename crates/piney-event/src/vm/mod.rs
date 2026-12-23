@@ -19,6 +19,7 @@ use crate::host::{CharRef, Host};
 use crate::ir::{Event, MAX_BLOCKS, Message, Script, Tag};
 use crate::state::{CLOSED, DONE, ScriptSave};
 use piney_data::keyed::{Disc, OwnKey, Source};
+use piney_data::operate::{self, sllv64};
 use piney_data::volume::Volume;
 
 /// Scripts and message tables by event number (0-499), and the volume
@@ -365,12 +366,6 @@ impl EventMng {
             *p = EvPos { floor: floor as i16, block: block as i16, num, dirc, pos: [pos[0], pos[1], pos[2], 1.0] };
         }
     }
-}
-
-/// A 32-bit `sllv` sign-extended to 64 bits: the mask the game builds to
-/// test or set bit `n` of the 64-bit `operate` word.
-pub fn sllv64(n: i32) -> u64 {
-    (1u32 << (n & 31)) as i32 as i64 as u64
 }
 
 /// A town NPC entry: `1 << type & 0x18` by `sllv`, which takes the low
@@ -751,17 +746,8 @@ impl Vm {
     /// operation 9 (talk) the command target becomes `operate_target`, and
     /// talking to a registered target is intercepted too.
     pub fn check_operate<H: Host + ?Sized>(&mut self, num: i32, flag: i32, host: &mut H) -> bool {
-        if num < 0 {
-            return true;
-        }
         let m = &mut self.mng;
-        if flag == 0 && m.operate_set < 0 {
-            m.operate_set = num as i16;
-        }
-        let mut go = true;
-        if m.operate != 0 && m.operate & sllv64(num) != 0 {
-            go = false;
-        }
+        let go = operate::check(self.lib.volume, m.operate, &mut m.operate_set, num, flag == 0);
         if num == 9
             && let Some(t) = host.command_target()
         {

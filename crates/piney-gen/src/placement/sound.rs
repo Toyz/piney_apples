@@ -10,7 +10,7 @@ use crate::context::Gen;
 use crate::program::Program;
 use crate::volume::{self, Volume};
 use piney_data::le::Le;
-use piney_data::sound::{BgmTrack, Context, SeNt, SeTbl, Setbl, SqLoad, SqTbl, Tables, WaveData};
+use piney_data::sound::{BgmTrack, Context, SeNt, SeTbl, Setbl, SqLoad, SqTbl, Tables, WaveData, number};
 use piney_data::store::to_bytes;
 
 const FIELD_LOAD: [&str; 9] = ["typeA", "typeC", "typeE", "typeG", "typeI", "typeK", "typeM", "typeO", "piroshi"];
@@ -221,7 +221,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         toppage: toppage?,
         event: event?,
         stream: stream?,
-        se: keep_rows(se),
+        se: keep_rows(number::at_engine_numbers(v, se)),
         wave: keep_rows(wave),
         bgm: keep_rows(bgm),
     };
@@ -250,7 +250,7 @@ pub fn setbl(cx: &Gen, v: Volume) -> Result<Option<Vec<u8>>, String> {
         .step_by(8)
         .map(|a| {
             let b = p.read(a, 8)?;
-            Ok(SeNt { code: b.read_le(0), note: b[4] as i8, velocity: b[5] as i8 })
+            Ok(SeNt { code: number::from_own(v, b.read_le(0)), note: b[4] as i8, velocity: b[5] as i8 })
         })
         .collect::<Result<Vec<_>, String>>()?;
     // Each pointer table runs to the next object in the data (padding read

@@ -209,8 +209,8 @@ pub struct Opening {
     pub next_act: i32,
     pub boot_act: i32,
     pub err_flg: i32,
-    /// +0x20c `m_ParoFLG`: shows the Parody item. `Init` clears it and
-    /// nothing in Infection's DEMO.PRG sets it.
+    /// +0x20c `m_ParoFLG`: shows the Parody item. `Init` clears it;
+    /// America's DEMO.PRG never sets it, Japan's `ChackClFLG` does.
     pub paro_flg: bool,
     /// +0x20d `m_NutLock`: the first `SetNeutral` still to reset the
     /// backdrop and icons.
@@ -389,6 +389,16 @@ impl Opening {
     pub fn set_max_cur(&mut self) {
         if self.later() {
             self.max_cur_no = 4;
+        }
+    }
+
+    /// Japan's `ChackClFLG` (INFJ demo 0x003e7230) with what
+    /// `ClearFlagCheck` found: a finished game on a card puts the Parody
+    /// item on the menu.
+    pub fn check_clear_flag(&mut self, finished: bool) {
+        if finished {
+            self.paro_flg = true;
+            self.max_cur_no = self.items() as i32;
         }
     }
 

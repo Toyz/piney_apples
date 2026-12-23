@@ -95,7 +95,7 @@ impl SetupScreen {
     /// `Change` (or `ChangeInfo`); its first `Disp` is the next frame's
     /// step. The arguments are [`crate::Desktop::open_message`]'s.
     pub fn open_message(&mut self, kind: MessageKind, emode: i32, name: Option<&[u8]>, lines: &[&[u8]]) {
-        let mut m = MsgWindow::default();
+        let mut m = MsgWindow::of(self.fonts.volume());
         let line = |i: usize| lines.get(i).copied();
         match kind {
             MessageKind::Speech => {

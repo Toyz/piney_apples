@@ -694,7 +694,8 @@ pub struct ModelDraw {
     pub edits: Option<piney_data::keyed::SharedSync<VertexEdits>>,
     /// Not the game's: the MDL_ object of the same file this one is the light
     /// copy of, for being seen from afar: the same meshes in the same order,
-    /// finer ([`ModelDraw::finest`]).
+    /// finer ([`ModelDraw::finest`]). Left out of what the no-cheese walk's
+    /// fixtures hash, as any new field of a frame's must be.
     pub finer: Option<u32>,
 }
 

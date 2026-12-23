@@ -100,6 +100,8 @@ impl Ctx {
         text: TextRun,
     ) {
         let TextRun { s, names, count } = text;
+        #[cfg(feature = "trace")]
+        super::trace::text(k, s, count);
         let quads = k.disp(fonts, s, count, view, names);
         if quads.is_empty() {
             return;

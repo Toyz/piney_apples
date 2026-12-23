@@ -802,6 +802,14 @@ pub trait Host {
     fn condition_effect(&mut self, on: bool) {
         unported("condition_effect");
     }
+    /// `ccChar::ClearCondition` of each party member built.
+    fn clear_conditions(&mut self) {
+        unported("clear_conditions");
+    }
+    /// `ccRestoreSpcCondition` of each, then `ccSpcConditionEffectON`.
+    fn restore_conditions(&mut self) {
+        unported("restore_conditions");
+    }
     fn target_forbid(&mut self, on: bool) {
         unported("target_forbid");
     }
@@ -981,6 +989,12 @@ impl Host for LogHost {
     }
     fn condition_effect(&mut self, on: bool) {
         self.note(format_args!("condition_effect {on}"));
+    }
+    fn clear_conditions(&mut self) {
+        self.note(format_args!("clear_conditions"));
+    }
+    fn restore_conditions(&mut self) {
+        self.note(format_args!("restore_conditions"));
     }
     fn target_forbid(&mut self, on: bool) {
         self.note(format_args!("target_forbid {on}"));

@@ -54,7 +54,7 @@ impl Session {
         use piney_demo::pause::{self, Pause};
         let plugged = !pad.unplugged;
         let push = pad.push.bits();
-        let starts = pause::starts(self.stage_playing(), self.pause_flag, plugged);
+        let starts = pause::starts(self.env.volume, self.stage_playing(), self.pause_flag, plugged);
         let f = match self.pause.as_mut() {
             Some(p) => p.frame(plugged, push),
             None if starts => {
@@ -100,7 +100,7 @@ impl Session {
                     return None;
                 }
             };
-            let font = match piney_demo::pause::font(&self.env.archive) {
+            let font = match piney_demo::pause::font_sprite(&self.env.archive) {
                 Ok(f) => f,
                 Err(e) => {
                     tracing::warn!("the pause's font: {e}");

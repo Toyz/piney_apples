@@ -798,11 +798,8 @@ impl World {
         };
         let area = self.carry.scene.area;
         self.combat.entrance = self.entrance();
-        // ccRestoreSpcCondition's test, for the constructors below.
-        let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
-        self.combat.restore =
-            crate::chara::party::restores_condition(area, self.carry.scene.area_prev, self.carry.scene.field, es39)
-                .then_some(self.carry.gcmn.spcs.store);
+        // For the constructors below.
+        self.combat.restore = self.restores_conditions().then_some(self.carry.gcmn.spcs.store);
         let body = piney_data::keyed::Shared::new(self.kite.body.clone());
         let bracelet = self.carry.state.save.u8(offset::PLCOL) != 0;
         let swaps = self.kite.swaps(bracelet);
@@ -1750,6 +1747,7 @@ impl World {
             camera: &mut self.camera,
             area: self.carry.scene.area,
             kite: k,
+            volume: self.volume,
         };
         let out = self.targeting.frame(&leader, &mut cands, &input, &battle, &mut game, &mut host);
         self.combat.battle = game;
@@ -2997,6 +2995,14 @@ impl World {
         self.carry.gcmn.spcs.store_conditions(c.members.iter().map(|&(id, who)| (id, &c.scene.chars[who])));
     }
 
+    /// `ccRestoreSpcCondition`'s test in this scene
+    /// ([`crate::chara::party::restores_condition`]).
+    fn restores_conditions(&self) -> bool {
+        let scene = &self.carry.scene;
+        let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
+        crate::chara::party::restores_condition(scene.area, scene.area_prev, scene.field, es39)
+    }
+
     /// Who stands here ([`cast::Cast`]; tests see its type through
     /// `<dyn Cast>::get`).
     pub fn cast(&self) -> &dyn cast::Cast {
@@ -3739,6 +3745,23 @@ impl World {
         self.condition_fx = on;
     }
 
+    /// `clear_conditions` (INFJ main 0x001a896c): each built character's
+    /// conditions, buffs and debuffs cleared, with nothing stored first.
+    pub fn clear_conditions(&mut self) {
+        self.combat.menu_ban_conditions();
+        self.combat.store_records(&mut self.carry.state.save);
+    }
+
+    /// `restore_conditions` (INFJ main 0x001a9a68): what `menu_ban` or the
+    /// last scene stored given back to each, and the condition tints on.
+    pub fn restore_conditions(&mut self) {
+        if self.restores_conditions() {
+            self.combat.restore_conditions(&self.carry.gcmn.spcs.store);
+            self.combat.store_records(&mut self.carry.state.save);
+        }
+        self.condition_fx = true;
+    }
+
     /// `ccClearSpcCondition()` (gcmn 0x0056d300), which a boss's death calls:
     /// the condition effects off, then each character built put under manual
     /// control at remote command 0 (its revival of the fallen taken back),
@@ -3793,9 +3816,7 @@ impl World {
         self.carry.spc_mode = spc_mode;
         if !on {
             // ccRestoreSpcCondition and ConditionAdjustment on each.
-            let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
-            let restore =
-                crate::chara::party::restores_condition(area, self.carry.scene.area_prev, self.carry.scene.field, es39);
+            let restore = self.restores_conditions();
             let store = self.carry.gcmn.spcs.store;
             let info = self.task_info();
             let mut x = tasks(
@@ -4218,11 +4239,12 @@ struct CtrlHost<'a> {
     camera: &'a mut crate::camera::Camera,
     area: i32,
     kite: usize,
+    volume: piney_data::volume::Volume,
 }
 
 impl talk::Host for CtrlHost<'_> {
     fn check_operate(&mut self, n: i32) -> bool {
-        self.save.check_operate(n)
+        self.save.check_operate(self.volume, n)
     }
     fn skill_check(&mut self) -> i32 {
         let c = &self.combat;

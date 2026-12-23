@@ -794,9 +794,6 @@ impl Combat {
         }
     }
 
-    /// `ccEvent::MenuBan`'s condition part after its `ccStoreSpcCondition`
-    /// (main 0x001b2580): each built character's conditions, buffs and
-    /// debuffs cleared (`ccChar::ClearCondition(ccSpcParam *)`).
     /// `ccClearConditionAllEnemy()` (gcmn 0x0042e4f0): `clearConditionEnemy`
     /// on each enemy of the list with `objFlag` set and `freezeFlag` clear,
     /// its conditions cleared and its condition effect ended
@@ -810,6 +807,9 @@ impl Combat {
         }
     }
 
+    /// `ccEvent::MenuBan`'s condition part after its `ccStoreSpcCondition`
+    /// (main 0x001b2580): each built character's conditions, buffs and
+    /// debuffs cleared (`ccChar::ClearCondition(ccSpcParam *)`).
     pub fn menu_ban_conditions(&mut self) {
         for &(_, who) in &self.members {
             affect::clear_condition(&mut self.scene.chars[who]);
@@ -844,6 +844,16 @@ impl Combat {
             if let Some(p) = self.scene.chars[m].spc() {
                 p.store(save, id as usize);
                 self.stored.push((id, *p));
+            }
+        }
+    }
+
+    /// `ccRestoreSpcCondition` alone on each built character: its stored
+    /// condition back, a down one not made a ghost.
+    pub fn restore_conditions(&mut self, store: &[crate::chara::party::StoredCondition; 18]) {
+        for &(id, who) in &self.members {
+            if let Some(stored) = usize::try_from(id).ok().and_then(|i| store.get(i)) {
+                stored.restore(&mut self.scene.chars[who]);
             }
         }
     }

@@ -13,9 +13,10 @@ use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, open_info2, pers};
-use crate::menus::system::{extract_menu, str_cat};
+use crate::menus::system::extract_menu;
 use crate::spr::{font_type, make_num, set_clm};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `saveData.impItemList` (+0xcfc): how many of each key item.
 pub const IMP_ITEMS: usize = 291;
@@ -270,7 +271,7 @@ fn grunty_list(m: &mut MenuCtrl, x: &mut Ctx, i: usize) -> Flow {
     let mut n = 0;
     for g in x.world.pg_adult.iter().flatten() {
         let name = x.texts.npc_names.get((145 + g) as usize).cloned().unwrap_or_default();
-        str_cat(&mut buf, &name, 16);
+        push_slot(x.texts.volume, &mut buf, &name);
         n += 1;
     }
     if n == 0 {
@@ -451,7 +452,7 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
-        str_cat(&mut buf, &name, 16);
+        push_slot(x.texts.volume, &mut buf, &name);
         let c = if key_item_greyed(x, it) { 0 } else { 7 };
         m.setting[kanji].set_colour(c);
         m.font.set_colour(c);
@@ -610,7 +611,12 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = throw_list(m, x, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let mut text = x.texts.item_help.get(7).map(|h| h[0].clone()).unwrap_or_default();
-            text.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            text.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(
+                x.texts.volume,
+                i32::from(m.wait_count),
+                16,
+                0,
+            ));
             text.extend_from_slice(b" #G");
             text.extend_from_slice(&x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
             text.extend_from_slice(b"#W.");

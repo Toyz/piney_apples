@@ -11,8 +11,9 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, flat_dist};
 use crate::menus::chat::shut;
 use crate::menus::skill::set_skill_list_fit;
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::world::CharInfo;
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The `chatMember`th filled slot of 1 and 2 and its index (0 or 1); not
 /// found, the loop leaves slot 2 (filled or not) and index -1.
@@ -122,7 +123,7 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.menu_status = 1;
             let mut buf = Vec::new();
             for &k in rows(x) {
-                str_cat(&mut buf, &piece(&x.texts.chat_str, k), 16);
+                push_slot(x.texts.volume, &mut buf, &piece(&x.texts.chat_str, k));
             }
             let n = rows(x).len() as i16;
             m.lists[i].y = n;
@@ -520,7 +521,7 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         if k < l.dy {
             continue;
         }
-        str_cat(&mut buf, &c.name, 16);
+        push_slot(x.texts.volume, &mut buf, &c.name);
         if k - l.dy >= l.y - 1 {
             break;
         }

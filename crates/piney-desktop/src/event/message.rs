@@ -13,11 +13,12 @@ use piney_render::TexRef;
 
 use crate::draw::anm::Ctx;
 use crate::draw::anm::TextRun;
-use crate::draw::kanji::{Fonts, Kanji, Kt, Names, extended_code, str_width};
+use crate::draw::kanji::{Fonts, Kanji, Kt, Names, str_len, str_width};
 use crate::draw::sprite::Sprite;
 use crate::draw::view::LayerView;
 use crate::{Request, Se};
 use piney_data::tables::kanji;
+use piney_data::volume::{Region, Volume};
 
 /// `dtMenu->menuLayer`: `ccLayer::Init(242, 0)`.
 pub const MENU_LAYER: i16 = 242;
@@ -30,8 +31,8 @@ pub const TYPE_INFO: i16 = 6;
 /// Where `Change` and `ChangeInfo` put the window (`dx`, `dy`).
 pub const SPEECH_POS: (f32, f32) = (39.0, 328.0);
 pub const INFO_POS: (f32, f32) = (39.0, 240.0);
-/// `SetMsg`: a line of this many glyphs or more is dropped.
-pub const MAX_GLYPHS: i32 = 73;
+/// `SetMsg`: a line of this many glyphs or more is dropped, by region.
+const MAX_GLYPHS: (i32, i32) = (73, 37);
 /// Alpha steps of the fades: in by 24, out by 28.
 pub const FADE_IN: i16 = 24;
 pub const FADE_OUT: i16 = 28;
@@ -42,9 +43,6 @@ pub const WAIT_CLOSE: i16 = 2;
 /// Sound effects: the window closing, an answer moving.
 pub const SE_CLOSE: Se = Se(18);
 pub const SE_SELECT: Se = Se(17);
-/// Frames a glyph takes to type (`Disp`: the emode 0x200 test gives 1
-/// either way).
-pub const TYPE_FRAMES: i16 = 1;
 /// Window cells a row wide and three rows high (`DispSquare(29, 3)`).
 pub const SQUARE_W: i32 = 29;
 pub const SQUARE_H: i32 = 3;
@@ -88,6 +86,7 @@ pub enum MsgDraw {
     Text {
         line: usize,
         text: Vec<u8>,
+        kt: Kt,
         count: i32,
         dx: f32,
         dy: f32,
@@ -133,14 +132,13 @@ pub struct MsgWindow {
     /// `ccMenuWindow` +0x1ac / +0x1ae: the page cursor's alpha and step.
     page_a: i16,
     page_da: i16,
-    /// Mutation's `Disp` and later ones (MUT 0x001b98a0): a speech line
-    /// of an `emode` with 0x1000 starts 4 in from the window, not 28.
-    pub narrow: bool,
+    /// Whose `Disp` and `SetMsg`.
+    volume: Volume,
 }
 
-impl Default for MsgWindow {
-    /// The constructor (0x001a4580): mode 7, the rest 0.
-    fn default() -> Self {
+impl MsgWindow {
+    /// The constructor (0x001a4580) on `volume`'s `Disp`: mode 7, the rest 0.
+    pub fn of(volume: Volume) -> Self {
         MsgWindow {
             kanji_status: 0,
             window_status: 0,
@@ -163,60 +161,45 @@ impl Default for MsgWindow {
             ln: 0,
             page_a: 0,
             page_da: 0,
-            narrow: false,
+            volume,
         }
     }
-}
 
-impl MsgWindow {
     /// The lines (0 the name) as the window holds them.
     pub fn lines(&self) -> &[Option<Vec<u8>>; 4] {
         &self.lines
     }
 
-    /// The constructor's window on `volume`'s `Disp` ([`MsgWindow::narrow`]).
-    pub fn of(volume: piney_data::volume::Volume) -> Self {
-        MsgWindow { narrow: volume.later(), ..MsgWindow::default() }
+    fn region(&self) -> Region {
+        self.volume.region()
+    }
+
+    /// Frames a glyph takes to type: one in America, whatever `emode` says;
+    /// in Japan two, or one with 0x200.
+    fn type_frames(&self) -> i16 {
+        self.region().pick(1, if self.emode & 0x200 != 0 { 1 } else { 2 })
+    }
+
+    /// Where a speech line starts in the window. Mutation's `Disp` and later
+    /// ones (MUT 0x001b98a0) move a line of an `emode` with 0x1000 out.
+    fn margin(&self) -> f32 {
+        match self.region() {
+            Region::America if self.volume.later() && self.emode & 0x1000 != 0 => 4.0,
+            Region::America => 28.0,
+            Region::Japan => 14.0,
+        }
+    }
+
+    /// `ccKanji.kt`: the small letters with 0x400.
+    fn kt(&self) -> Kt {
+        if self.emode & 0x400 != 0 { Kt::SmallProportional } else { Kt::LargeProportional }
     }
 }
 
 /// Where a [`MsgDraw::Text`] line starts: at dx, or for an information
 /// line, `256 - width / 2`.
-pub fn text_dx(dx: f32, text: &[u8], centred: bool, fonts: &Fonts, names: &Names) -> f32 {
-    if centred { (dx as i32 - str_width(fonts, text, Kt::LargeProportional, names) / 2) as f32 } else { dx }
-}
-
-/// `ccKanjiStrlen` (0x0015f120): glyphs in a line, `#0` and `#1` counted as
-/// the names they stand for, other `#` escapes as none, `%%` and `%#` as
-/// one, other `%` pairs as none.
-pub fn str_len(s: &[u8], names: &Names) -> i32 {
-    let at = |i: usize| s.get(i).copied().unwrap_or(0);
-    let mut n = 0;
-    let mut i = 0;
-    while at(i) != 0 {
-        let c = at(i);
-        if c == b'#' {
-            match at(i + 1) {
-                b'0' => n += str_len(&names.name, names),
-                b'1' => n += str_len(&names.real, names),
-                _ => {}
-            }
-            i += 2;
-        } else if c == b'%' {
-            if at(i + 1) == b'%' || at(i + 1) == b'#' {
-                n += 1;
-            }
-            i += 2;
-        } else if (0x20..0x80).contains(&c) {
-            n += 1;
-            i += 1;
-        } else {
-            let e = extended_code(u16::from(c) << 8 | u16::from(at(i + 1)));
-            i += if (e >> 8) & 0xff == 0x25 { 2 } else { 1 };
-            n += 1;
-        }
-    }
-    n
+pub fn text_dx(dx: f32, text: &[u8], kt: Kt, centred: bool, fonts: &Fonts, names: &Names) -> f32 {
+    if centred { (dx as i32 - str_width(fonts, text, kt, names) / 2) as f32 } else { dx }
 }
 
 /// The cursor state an emode leaves once its text is out (`Check`).
@@ -266,9 +249,9 @@ impl MsgWindow {
             };
             match src {
                 Some(s) => {
-                    let n = str_len(s, names);
+                    let n = str_len(self.volume, s, names);
                     self.str_clm[i] = clm;
-                    if n < MAX_GLYPHS {
+                    if n < self.region().pick(MAX_GLYPHS.0, MAX_GLYPHS.1) {
                         self.sf[i] = n as i16;
                         self.lines[i] = Some(s.to_vec());
                     } else {
@@ -346,9 +329,9 @@ impl MsgWindow {
         self.emode = emode;
         match name {
             Some(s) => {
-                let n = str_len(s, names);
+                let n = str_len(self.volume, s, names);
                 self.str_clm[0] = -1;
-                if n < MAX_GLYPHS {
+                if n < self.region().pick(MAX_GLYPHS.0, MAX_GLYPHS.1) {
                     self.sf[0] = n as i16;
                     self.lines[0] = Some(s.to_vec());
                 } else {
@@ -365,9 +348,9 @@ impl MsgWindow {
         for i in 1..4 {
             match text.get(i - 1).filter(|l| !l.is_empty()) {
                 Some(s) => {
-                    let n = str_len(s, names);
+                    let n = str_len(self.volume, s, names);
                     self.str_clm[i] = start;
-                    if n < MAX_GLYPHS {
+                    if n < self.region().pick(MAX_GLYPHS.0, MAX_GLYPHS.1) {
                         self.sf[i] = n as i16;
                         self.lines[i] = Some(s.to_vec());
                     } else {
@@ -468,7 +451,7 @@ impl MsgWindow {
         for (i, l) in lines.iter().enumerate() {
             match l {
                 Some(s) => {
-                    self.sf[i] = str_len(s, names) as i16;
+                    self.sf[i] = str_len(self.volume, s, names) as i16;
                     self.lines[i] = Some(s.to_vec());
                     self.ln = i as i32 + 1;
                 }
@@ -594,7 +577,8 @@ impl MsgWindow {
     }
 
     /// A status's alpha step (`Disp`): whether to draw, and the new status.
-    fn step(status: &mut i16, alpha: &mut i16, text: bool) -> bool {
+    /// `rise`: at 2 the alpha still climbs, which only America's text does.
+    fn step(status: &mut i16, alpha: &mut i16, rise: bool) -> bool {
         match *status {
             1 => {
                 *alpha += FADE_IN;
@@ -605,7 +589,7 @@ impl MsgWindow {
                 true
             }
             2 => {
-                if text {
+                if rise {
                     *alpha = (*alpha + FADE_IN).clamp(0, 128);
                 }
                 true
@@ -633,8 +617,9 @@ impl MsgWindow {
             9 => self.close(),
             _ => {}
         }
+        let rise = self.region() == Region::America;
         let draw_window = Self::step(&mut self.window_status, &mut self.window_alpha, false);
-        let draw_text = Self::step(&mut self.kanji_status, &mut self.kanji_alpha, true);
+        let draw_text = Self::step(&mut self.kanji_status, &mut self.kanji_alpha, rise);
         let (x, y) = (self.dx, self.dy);
         let wa = self.window_alpha.clamp(0, 255) as u8;
         if draw_window {
@@ -665,12 +650,12 @@ impl MsgWindow {
                         kanji::shared().sprite_color_table[7]
                     };
                     rgba[3] = self.kanji_alpha as u8;
-                    let margin = if self.narrow && self.emode & 0x1000 != 0 { 4.0 } else { 28.0 };
                     out.push(MsgDraw::Text {
                         line: i,
                         text,
+                        kt: self.kt(),
                         count: i32::from(self.str_clm[i]),
-                        dx: margin + x,
+                        dx: self.margin() + x,
                         dy,
                         rgba,
                         centred: false,
@@ -689,6 +674,7 @@ impl MsgWindow {
                         line: i,
                         dx: 256.0,
                         text,
+                        kt: self.kt(),
                         count: -1,
                         dy: (top + 12 + 21 * i as i32) as f32,
                         rgba,
@@ -730,7 +716,7 @@ impl MsgWindow {
             return;
         }
         self.str_cnt += 1;
-        if self.str_cnt < TYPE_FRAMES {
+        if self.str_cnt < self.type_frames() {
             return;
         }
         self.str_cnt = 0;
@@ -857,11 +843,11 @@ pub fn render(draws: &[MsgDraw], ctx: &mut Ctx, fonts: &Fonts, names: &Names, wi
                 s.colour = [128, 128, 128, *alpha];
                 s.make_packet(*code, &view);
             }
-            MsgDraw::Text { text, count, dx, dy, rgba, centred, .. } => {
+            MsgDraw::Text { text, kt, count, dx, dy, rgba, centred, .. } => {
                 let mut k = Kanji::init(3, 16);
-                k.kt = Kt::LargeProportional;
+                k.kt = *kt;
                 k.colour = *rgba;
-                k.dx = text_dx(*dx, text, *centred, fonts, names);
+                k.dx = text_dx(*dx, text, *kt, *centred, fonts, names);
                 k.dy = *dy;
                 ctx.disp_count(fonts, &mut k, MENU_LAYER, &view, TextRun { s: text, names, count: *count });
             }

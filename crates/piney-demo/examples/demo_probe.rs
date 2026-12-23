@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
+use piney_data::volume::Volume;
 use piney_demo::card::SaveSysTask;
 use piney_demo::dataload::{self, DataLoad, Draw, Keys};
 use piney_demo::dialog::DialogAssets;
@@ -55,10 +56,16 @@ impl SystemMenu for Menu {
 }
 
 /// The probe's disc's volume, once read.
-static DISC: std::sync::OnceLock<piney_data::volume::Volume> = std::sync::OnceLock::new();
+static DISC: std::sync::OnceLock<Volume> = std::sync::OnceLock::new();
 
-const OK: u32 = 0x40;
-const CANCEL: u32 = 0x20;
+/// The boot's OK and cancel buttons: the disc's region's.
+fn buttons() -> (u32, u32) {
+    disc().region().pick((0x40, 0x20), (0x20, 0x40))
+}
+
+fn disc() -> Volume {
+    DISC.get().copied().unwrap_or(Volume::Inf)
+}
 
 /// The test's requests. Numbers are decimal (or hex after `0x`), floats
 /// their bit patterns.
@@ -362,7 +369,7 @@ impl World {
             fade: ScFade::default(),
             menu: Menu { ty: menu_type, ..Menu::default() },
             // The disc's own ccSaveSys (its volumeNum).
-            sys: SaveSys::new(DISC.get().copied().unwrap_or(piney_data::volume::Volume::Inf)),
+            sys: SaveSys::new(disc()),
             parody: false,
         }
     }
@@ -371,8 +378,8 @@ impl World {
         Env {
             ctx: &mut self.ctx,
             pad,
-            ok: OK,
-            cancel: CANCEL,
+            ok: buttons().0,
+            cancel: buttons().1,
             count: 0,
             main_vol: 0x3fff,
             req: &mut self.req,
@@ -449,7 +456,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Each volume's title (Infection's archive has all four), and the
     // volume the requests after a `vol N` line run as.
     let mut files = vec![file];
-    for v in [piney_data::volume::Volume::Mut, piney_data::volume::Volume::Out, piney_data::volume::Volume::Qua] {
+    for v in [Volume::Mut, Volume::Out, Volume::Qua] {
         files.push(SceneFile::read(&archive, piney_demo::names::title_file(v))?);
     }
     let mut vol = disc.number() as i16;
@@ -625,7 +632,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // DataLoad_Control::Main_Control made to return RESULT: a
                 // cancel push on the slot choice (-1), a load flagged in
                 // LoadData (1), nothing (0).
-                let p = if result == -1 { pad(CANCEL, 0, CANCEL) } else { Pad::default() };
+                let p = if result == -1 { pad(buttons().1, 0, buttons().1) } else { Pad::default() };
                 if result == 1 {
                     o.data_load.data.slot_proc = 3;
                     o.data_load.data.load_flg = true;
@@ -654,7 +661,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (o.main_act, o.start_mode, o.mask, o.transp, o.transp_ico) = (11, 0, 0, 0.5, 0.25);
                 // NextDataLoad_Control::Main_Control made to return RESULT,
                 // as for playload.
-                let p = if result == -1 { pad(CANCEL, 0, CANCEL) } else { Pad::default() };
+                let p = if result == -1 { pad(buttons().1, 0, buttons().1) } else { Pad::default() };
                 if result == 1 {
                     o.next_load.data.slot_proc = 3;
                     o.next_load.data.load_flg = true;
@@ -744,16 +751,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 use piney_data::tables::{sjis::encode, title};
                 let hex = |s: &str| encode(s).iter().map(|x| format!("{x:02x}")).collect::<String>();
                 let msg = |n: usize| {
-                    let lines = title::of(disc).save_sys_msg[n].unwrap_or_default();
+                    let lines = piney_data::card_message::all(disc).nth(n).flatten().unwrap_or_default();
                     lines.iter().map(|s| format!("\"{}\"", hex(s))).collect::<Vec<_>>().join(",")
                 };
                 println!(
                     "[[{}],[{}],\"{}\",\"{}\",\"{}\"]",
                     msg(0x28),
                     msg(0x29),
-                    hex(title::shared().yes),
-                    hex(title::shared().no),
-                    hex(title::shared().highlight)
+                    hex(title::of(disc).yes),
+                    hex(title::of(disc).no),
+                    hex(title::of(disc).highlight)
                 );
             }
             Req::Draw { act, paro } => {

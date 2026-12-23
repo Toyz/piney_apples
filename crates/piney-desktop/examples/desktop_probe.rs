@@ -21,10 +21,11 @@ use piney_desktop::app::news::News;
 use piney_desktop::assets::Assets;
 use piney_desktop::desktop::DesktopControl;
 use piney_desktop::draw::anm::{Ctx, trace};
-use piney_desktop::draw::kanji::{Kanji, Kt, Names};
+use piney_desktop::draw::kanji::{Kanji, Kt, Names, slots, str_len};
 use piney_desktop::draw::view::{LayerView, View};
 use piney_desktop::event::message::{MsgDraw, MsgWindow};
 use piney_desktop::{Request, SaveState};
+use piney_input::{Buttons, Pad};
 use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words, until_end};
 use piney_render::Scissor;
 
@@ -135,6 +136,16 @@ enum Req {
     },
     /// `PARODY ORDER... ; STATE...`.
     Inbox(Inbox),
+    /// The mailer whole on such an inbox, a frame a `pad` line, to `end`.
+    Appmail(Inbox),
+    /// Another application whole, on a new save with bytes set: offset and
+    /// value pairs. A frame a `pad` line, to `end`.
+    Apprun {
+        app: AppName,
+        bytes: Vec<i64>,
+    },
+    /// The task that refuses a movie: a frame a `push` line, to `end`.
+    Refusal,
     Alpha {
         count: u32,
         rate: u32,
@@ -213,16 +224,82 @@ impl Arg for Inbox {
     }
 }
 
+enum AppName {
+    Acces,
+    Audio,
+    News,
+}
+
+impl Arg for AppName {
+    fn take(w: &mut Words<'_>, _: Radix) -> Result<AppName, Error> {
+        match w.word("an application")? {
+            "acces" => Ok(AppName::Acces),
+            "audio" => Ok(AppName::Audio),
+            "news" => Ok(AppName::News),
+            _ => Err(Error::Missing { what: "acces, audio or news" }),
+        }
+    }
+}
+
 /// A list's or a mail's pads: direct, push, unpush, repeat.
 #[derive(Command)]
 enum PadStep {
     Pad([u32; 4]),
 }
 
+/// A frame of an application: its pad, and whether `CheckMenuType` is -1.
+#[derive(Command)]
+enum AppStep {
+    Pad { keys: [u32; 4], free: bool },
+}
+
+/// A frame of the movie's refusal: the buttons pushed.
+#[derive(Command)]
+enum PushStep {
+    Push(u32),
+}
+
 /// The menu's pads by frame.
 #[derive(Command)]
 enum MenuStep {
     Pad { frame: usize, push: u32, repeat: u32 },
+}
+
+/// An application's main over `pads`: a line a frame, what it returned, its
+/// members, and its sounds and draws in call order.
+fn run_app(
+    assets: &Assets,
+    save: &mut SaveState,
+    pads: Vec<AppStep>,
+    mut main: impl FnMut(&mut MailCtx, &Pad) -> (i32, Vec<i32>),
+) {
+    let mut views = Views::default();
+    for (f, AppStep::Pad { keys, free }) in pads.into_iter().enumerate() {
+        let [direct, push, unpush, repeat] = keys.map(Buttons);
+        let pad = Pad { direct, push, unpush, repeat, ..Pad::default() };
+        let mut req = Vec::new();
+        let mut ctx = Ctx::new(View::default());
+        let mut x = MailCtx {
+            ctx: &mut ctx,
+            fonts: &assets.fonts,
+            names: save.names(),
+            save: &mut *save,
+            req: &mut req,
+            views: &mut views,
+            count: f as u32,
+            frame_rate: 1,
+            menu_free: piney_desktop::keys::menu_free(assets.volume, free),
+        };
+        piney_desktop::draw::trace::start();
+        let (r, st) = main(&mut x, &pad);
+        let mut draws = piney_desktop::draw::trace::stop();
+        draws.extend(req.iter().filter_map(|r| match r {
+            Request::Se(s) => Some(format!("[\"se\",{}]", s.0)),
+            Request::Movie { stream, bgm } => Some(format!("[\"movie\",{stream},{bgm}]")),
+            _ => None,
+        }));
+        println!("{{\"r\":{r},\"st\":{st:?},\"draws\":[{}]}}", draws.join(","));
+    }
 }
 
 fn ses(req: &[Request]) -> String {
@@ -258,7 +335,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut news = News::new(&assets)?;
     let mut acces = Accessory::new(&assets)?;
     let mut audio = Audio::new(&assets, &save)?;
-    let mut msg = MsgWindow::default();
+    let mut msg = MsgWindow::of(assets.volume);
     let msg_names = Names { name: b"Kite".to_vec(), real: Vec::new() };
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
@@ -357,6 +434,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     views: &mut views,
                     count: 0,
                     frame_rate: 1,
+                    menu_free: true,
                 };
                 if let Req::List { list } = r {
                     mailer.probe_list(list);
@@ -398,6 +476,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     views: &mut views,
                     count: 0,
                     frame_rate: 1,
+                    menu_free: true,
                 };
                 match r {
                     Req::Newslen { list, list_no, min_max } => {
@@ -435,7 +514,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .into_iter()
                     .map(|MenuStep::Pad { frame, push, repeat }| (frame, (push, repeat)))
                     .collect();
-                let mut menu = piney_desktop::event::dtmenu::DtMenu::new(assets.volume, None, None);
+                let mut menu = piney_desktop::event::dtmenu::DtMenu::new(assets.volume, Default::default());
                 menu.title = title_open.is_some();
                 let mut state = fresh(&assets);
                 let names = state.names();
@@ -499,7 +578,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Req::Msgclose => msg.close(),
             Req::Msgframe { push, repeat, check } => {
                 let mut req = Vec::new();
-                let r = if check { msg.check(push, repeat, 0x40, &mut req).to_string() } else { "null".to_string() };
+                let r =
+                    if check { msg.check(push, repeat, save.ok(), &mut req).to_string() } else { "null".to_string() };
                 let draws: Vec<String> = msg
                     .disp(1)
                     .iter()
@@ -516,9 +596,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             grid.1,
                             grid.4
                         ),
-                        MsgDraw::Text { text, count, dx, dy, rgba, centred, .. } => {
-                            let dx =
-                                piney_desktop::event::message::text_dx(*dx, text, *centred, &assets.fonts, &msg_names);
+                        MsgDraw::Text { text, kt, count, dx, dy, rgba, centred, .. } => {
+                            let dx = piney_desktop::event::message::text_dx(
+                                *dx,
+                                text,
+                                *kt,
+                                *centred,
+                                &assets.fonts,
+                                &msg_names,
+                            );
                             let h: String = text.iter().map(|b| format!("{b:02x}")).collect();
                             format!(
                                 "[\"kanji\",\"{h}\",{count},{},{},[{},{},{},{}]]",
@@ -573,7 +659,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("[[{}],[{}]]", w.join(","), st.join(","));
             }
             Req::Dec { n, width, mode } => {
-                let s = piney_desktop::draw::kanji::dec2sjis(n, width, mode);
+                let s = piney_desktop::draw::kanji::dec2sjis(assets.volume, n, width, mode);
                 let h: String = s.iter().map(|b| format!("{b:02x}")).collect();
                 println!("\"{h}\"");
             }
@@ -590,6 +676,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     views: &mut views,
                     count: 0,
                     frame_rate: 1,
+                    menu_free: true,
                 };
                 audio.probe_reset(loading);
                 let mut out = Vec::new();
@@ -630,6 +717,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     views: &mut views,
                     count: 0,
                     frame_rate: 1,
+                    menu_free: true,
                 };
                 acces.probe_list(list);
                 let mut out = Vec::new();
@@ -657,6 +745,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     views: &mut views,
                     count: 0,
                     frame_rate: 1,
+                    menu_free: true,
                 };
                 let (dy, sy) = mailer.probe_length(&mut x, top);
                 println!("[{},{}]", dy.to_bits(), sy.to_bits());
@@ -687,6 +776,83 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     after.join(","),
                     flags.join(",")
                 );
+            }
+            Req::Appmail(Inbox { parody, order, states }) => {
+                let mut st = fresh(&assets);
+                st.save.set_u8(piney_data::save::offset::PARODY_FLAG, parody);
+                for (i, (&m, &s)) in order.iter().zip(&states).enumerate() {
+                    st.save.set_mail_order(i, m as i16);
+                    st.save.set_mail(m as usize, s as u8);
+                }
+                let mut m = Mailer::new(&assets, &st)?;
+                m.probe_reset_inbox();
+                m.add_mail_list(&mut st);
+                run_app(&assets, &mut st, until_end(&mut lines)?, |x, pad| (m.main(x, pad), m.probe_all()));
+            }
+            Req::Apprun { app, bytes } => {
+                let mut st = fresh(&assets);
+                for at in bytes.as_chunks::<2>().0 {
+                    st.save.set_u8(at[0] as usize, at[1] as u8);
+                }
+                let pads = until_end(&mut lines)?;
+                // What entering it does, at the first frame.
+                let mut entered = false;
+                match app {
+                    AppName::Acces => {
+                        let mut a = Accessory::new(&assets)?;
+                        a.add_wall_list(&st);
+                        run_app(&assets, &mut st, pads, |x, pad| {
+                            if !std::mem::replace(&mut entered, true) {
+                                a.control_data_set(x);
+                            }
+                            (a.main(x, pad), a.probe_all(x.save))
+                        });
+                    }
+                    AppName::Audio => {
+                        let mut a = Audio::new(&assets, &st)?;
+                        a.add_lists(&st);
+                        run_app(&assets, &mut st, pads, |x, pad| {
+                            if !std::mem::replace(&mut entered, true) {
+                                a.control_data_set(x);
+                            }
+                            let r = a.main(x, pad);
+                            let mut st = a.probe_all(x.save);
+                            st.push(a.take_refusal().into());
+                            (r, st)
+                        });
+                    }
+                    AppName::News => {
+                        let mut a = News::new(&assets)?;
+                        a.add_html_list(&st);
+                        run_app(&assets, &mut st, pads, |x, pad| {
+                            if !std::mem::replace(&mut entered, true) {
+                                a.set_data(x);
+                            }
+                            (a.main(x, pad), a.probe_all(x.save))
+                        });
+                    }
+                }
+            }
+            Req::Refusal => {
+                let st = fresh(&assets);
+                let mut menu = piney_desktop::event::dtmenu::DtMenu::new(assets.volume, Default::default());
+                let mut task = piney_desktop::app::refusal::Refusal::new(assets.volume);
+                let mut out = Vec::new();
+                for PushStep::Push(push) in until_end(&mut lines)? {
+                    let mut req = Vec::new();
+                    let pad = Pad { push: Buttons(push), ..Pad::default() };
+                    let on = task.frame(&mut menu, &st, &pad, &mut req);
+                    let line = |l: &Option<Vec<u8>>| match l {
+                        Some(l) => format!("\"{}\"", l.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+                        None => "null".into(),
+                    };
+                    let text: Vec<String> = menu.msg.lines().iter().map(line).collect();
+                    out.push(format!("[{on},{},[{}],{}]", menu.extern_flag, text.join(","), ses(&req)));
+                    if !on {
+                        break;
+                    }
+                }
+                println!("[{}]", out.join(","));
             }
             Req::Alpha { count, rate } => println!("{}", cursor_alpha(count, rate)),
             Req::Kanji { font, view: [sx, sy, ox, oy], text } => {
@@ -722,7 +888,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     })
                     .collect();
                 let hexs: String = k.tex.iter().map(|b| format!("{b:02x}")).collect();
-                println!("{{\"clm\":{},\"tex\":\"{hexs}\",\"quads\":[{}]}}", k.clm, q.join(","));
+                let volume = assets.fonts.volume();
+                let mut slot = Vec::new();
+                slots::push_slot(volume, &mut slot, &bytes);
+                println!(
+                    "{{\"clm\":{},\"tex\":\"{hexs}\",\"quads\":[{}],\"len\":{},\"slot\":\"{}\"}}",
+                    k.clm,
+                    q.join(","),
+                    str_len(volume, &bytes, &Names::default()),
+                    slot.iter().map(|b| format!("{b:02x}")).collect::<String>()
+                );
             }
             Req::Datascen => println!("{}", data_probe::scenario(&assets, &mut lines)?),
             Req::Savemenu => data_probe::save_menu(&assets, &mut lines)?,
@@ -756,7 +931,7 @@ mod data_probe {
     use piney_desktop::app::mail::{MailCtx, Views};
     use piney_desktop::assets::Assets;
     use piney_desktop::card::savesys::{INDEX_SIZE, INFO_SIZE};
-    use piney_desktop::card::{self, MemoryCard, PortState};
+    use piney_desktop::card::{self, MakeDirFault, MemoryCard, PortState};
     use piney_desktop::draw::anm::Ctx;
     use piney_desktop::draw::view::View;
     use piney_input::{Buttons, Pad};
@@ -775,6 +950,7 @@ mod data_probe {
         fail_write: bool,
         fail_sys: bool,
         fail_fmt: bool,
+        fail_dir: bool,
         dir: bool,
         files: BTreeMap<String, Vec<u8>>,
     }
@@ -858,36 +1034,39 @@ mod data_probe {
             true
         }
 
-        fn make_dir(&mut self, port: i32) -> bool {
+        fn make_dir(&mut self, port: i32) -> Result<(), MakeDirFault> {
             let v = self.1;
             p_make_dir(&mut self.port(port), v)
         }
     }
 
     /// ccMcard::MakeDir: the directory, twelve slot files, the index.
-    fn p_make_dir(p: &mut SimPort, v: Volume) -> bool {
+    fn p_make_dir(p: &mut SimPort, v: Volume) -> Result<(), MakeDirFault> {
+        if p.fail_dir {
+            return Err(MakeDirFault::NoDirectory);
+        }
         p.dir = true;
         if p.fail_write {
             p.files.entry(slot_path(v, 0)).or_default();
-            return false;
+            return Err(MakeDirFault::NotWritten);
         }
         for s in 0..12 {
             p.files.insert(slot_path(v, s), vec![0; piney_desktop::card::savesys::slot_size(v)]);
         }
         if p.fail_sys {
             p.files.entry(index_path(v)).or_default();
-            return false;
+            return Err(MakeDirFault::NotWritten);
         }
         p.files.insert(index_path(v), vec![0; INDEX_SIZE]);
-        true
+        Ok(())
     }
 
     /// A card port's flags: present, PS2, formatted, full, then the
-    /// failures of writes, the index and formatting.
-    fn set_port(p: &mut SimPort, flags: [bool; 7]) {
-        let [present, ps2, formatted, full, fail_write, fail_sys, fail_fmt] = flags;
+    /// failures of writes, the index, formatting and the directory.
+    fn set_port(p: &mut SimPort, flags: [bool; 8]) {
+        let [present, ps2, formatted, full, fail_write, fail_sys, fail_fmt, fail_dir] = flags;
         (p.present, p.ps2, p.formatted, p.full) = (present, ps2, formatted, full);
-        (p.fail_write, p.fail_sys, p.fail_fmt) = (fail_write, fail_sys, fail_fmt);
+        (p.fail_write, p.fail_sys, p.fail_fmt, p.fail_dir) = (fail_write, fail_sys, fail_fmt, fail_dir);
     }
 
     /// The card and save lines both scripts share.
@@ -895,7 +1074,7 @@ mod data_probe {
     pub enum CardLine {
         Card {
             port: i32,
-            flags: [bool; 7],
+            flags: [bool; 8],
         },
         Dir(i32),
         /// A file in the volume's directory (the directory made too).
@@ -1014,6 +1193,7 @@ mod data_probe {
                         views: &mut views,
                         count,
                         frame_rate: rate,
+                        menu_free: true,
                     };
                     trace::start();
                     if !entered {
@@ -1094,7 +1274,7 @@ mod data_probe {
                 }
             }
         }
-        let mut menu = DtMenu::new(assets.volume, None, None);
+        let mut menu = DtMenu::new(assets.volume, Default::default());
         let names = save.names();
         for f in 1..n {
             if f == open {
@@ -1191,6 +1371,7 @@ mod data_probe {
             views: &mut views,
             count,
             frame_rate: rate,
+            menu_free: true,
         };
         data.probe_set_data(&mut x);
         trace::start();
@@ -1245,13 +1426,13 @@ mod name_probe {
         state.save.set_u8(offset::NEW_GAME_FLAG, new_game);
         let mut ne = NameEntry::of(assets.volume, &assets.archive, &state)?;
         let mut frames = Vec::new();
-        for Step::Pad { push, unpush, repeat, draw } in until_end(lines)? {
+        for (count, Step::Pad { push, unpush, repeat, draw }) in (0..).zip(until_end(lines)?) {
             let pad = Pad { push: Buttons(push), unpush: Buttons(unpush), repeat: Buttons(repeat), ..Pad::default() };
             let was = ne.done();
             if draw {
                 trace::start();
             }
-            ne.step(&pad, &mut state);
+            ne.step(&pad, &mut state, count);
             let ev = if draw { format!(",\"ev\":[{}]", trace::stop().join(",")) } else { String::new() };
             let se: Vec<String> = ne
                 .take_requests()
@@ -1296,12 +1477,14 @@ mod name_probe {
             ];
             let st: Vec<String> = st.iter().map(|x| x.to_string()).collect();
             let strs = [
-                &g.sur_name[..],
-                &g.game_name,
+                &g.names[0][..],
+                &g.names[1],
+                &g.names[2],
                 &g.temp_name,
                 &g.cbuf,
                 &g.blockbuf,
-                &g.true_sur_name,
+                &g.true_names[0],
+                &g.true_names[1],
                 &g.entry_name,
                 &g.entry_game_name,
             ]

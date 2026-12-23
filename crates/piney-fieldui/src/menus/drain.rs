@@ -7,6 +7,7 @@
 //! [`crate::FieldUi::drain_side_effect`]. `waitCount` is only zeroed at 0's
 //! start. The steps are in docs/engine/field-ui.md (Data Drain).
 
+use piney_data::volume::Revision;
 use piney_event::ScriptSave;
 
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl};
@@ -256,10 +257,18 @@ const INF_MOVIES: Movies =
     Movies { small: 109, middle: 110, large: 111, by_id: [18, 37, 44, 67, 69, 111, 111, 100], other: 111 };
 const LATER_MOVIES: Movies =
     Movies { small: 115, middle: 116, large: 117, by_id: [18, 37, 44, 67, 69, 96, 100, 106], other: 117 };
+/// Japan's Vol. 1 (gcmn 0x004e3dac - 0x004e3e64) numbers the last streams
+/// for itself and names only ids 0-2.
+const INF_JP_MOVIES: Movies =
+    Movies { small: 94, middle: 95, large: 96, by_id: [18, 37, 44, 96, 96, 96, 96, 96], other: 96 };
 
 impl Movies {
     fn of(volume: piney_data::volume::Volume) -> &'static Movies {
-        if volume.later() { &LATER_MOVIES } else { &INF_MOVIES }
+        match volume.revision() {
+            Revision::InfJp => &INF_JP_MOVIES,
+            _ if volume.later() => &LATER_MOVIES,
+            _ => &INF_MOVIES,
+        }
     }
 }
 

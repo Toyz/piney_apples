@@ -15,6 +15,9 @@ draw, with their own PCM audio. `ccRequestLoadStream(num)` plays stream
 checked against the game's code by `tools/test_stream_rs.py` (see
 [Checks](#checks)).
 
+Japanese Vol. 1's scenes, where not the same, are on
+[its own page](japanese-vol1.md#scenes).
+
 ## Who plays a stream
 
 | caller | stream | around it |

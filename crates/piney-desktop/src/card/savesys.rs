@@ -11,7 +11,7 @@ use piney_data::save::{SaveData, offset};
 use piney_data::volume::{Game, Revision, Volume};
 
 use crate::SaveState;
-use crate::card::{MemoryCard, PortState};
+use crate::card::{MakeDirFault, MemoryCard, PortState};
 
 /// `ccSaveDataInfo`: 28 bytes, twelve in the index.
 pub const INFO_SIZE: usize = 28;
@@ -129,7 +129,7 @@ impl SaveDataInfo {
 /// in range (level 0-99, clear flag 0-4, parody flag 0-1, play time below
 /// [`PLAY_TIME_LIMIT`]) or empty with every field but the name zero.
 pub fn check_right_info(index: &[u8; INDEX_SIZE]) -> bool {
-    index.as_chunks::<INFO_SIZE>().0.iter().map(|r| SaveDataInfo::from_bytes(r)).all(|r| match r.status {
+    records(index).all(|r| match r.status {
         1 => {
             (0..100).contains(&r.level)
                 && (0..5).contains(&r.clear_flag)
@@ -139,6 +139,20 @@ pub fn check_right_info(index: &[u8; INDEX_SIZE]) -> bool {
         0 => r.level == 0 && r.clear_flag == 0 && r.parody_flag == 0 && r.sum == 0 && r.playtime == 0,
         _ => false,
     })
+}
+
+/// An index's records.
+fn records(index: &[u8; INDEX_SIZE]) -> impl Iterator<Item = SaveDataInfo> {
+    index.as_chunks::<INFO_SIZE>().0.iter().map(|r| SaveDataInfo::from_bytes(r))
+}
+
+/// What `ReadSys` read, in the buffer of 0xff the callers give it, when
+/// `CheckRightInfo` passes it.
+fn right_index(read: &[u8]) -> Option<[u8; INDEX_SIZE]> {
+    let mut index = [0xff; INDEX_SIZE];
+    let n = read.len().min(INDEX_SIZE);
+    index[..n].copy_from_slice(&read[..n]);
+    check_right_info(&index).then_some(index)
 }
 
 /// `ccSaveSys` (0x2b8 bytes). The game has one, built at boot, so `port`
@@ -440,7 +454,12 @@ impl SaveSys {
             }
             15 => {
                 self.proccess = 1;
-                if !card.make_dir(self.port) {
+                let made = card.make_dir(self.port);
+                // Japan's first two volumes test MakeDir for 9 alone: files
+                // that were not written still report "created" (INFJ
+                // 0x001715fc, MUTJ 0x001734bc).
+                let unseen = made == Err(MakeDirFault::NotWritten) && self.volume.revision() < Revision::Inf;
+                if made.is_err() && !unseen {
                     self.result = 0x2027;
                 } else {
                     self.init_info();
@@ -539,11 +558,21 @@ impl SaveSys {
             self.result = self.no_directory(volume);
             return None;
         };
-        let mut tmp = [0xffu8; INDEX_SIZE];
-        let n = read.len().min(INDEX_SIZE);
-        tmp[..n].copy_from_slice(&read[..n]);
         self.result = code::DONE;
-        check_right_info(&tmp).then_some(tmp)
+        right_index(&read)
+    }
+
+    /// Japan's `ClearFlagCheck` (INFJ main 0x0016ecf0): whether a card in
+    /// either port holds a game with this volume finished.
+    pub fn clear_flag_check(&self, card: &mut dyn MemoryCard) -> bool {
+        let volume = self.volume.number();
+        (0..2).any(|port| {
+            card.check_port(port) == PortState::Ready
+                && card
+                    .read_index(port, volume)
+                    .and_then(|read| right_index(&read))
+                    .is_some_and(|index| records(&index).any(|r| i32::from(r.clear_flag) >= volume))
+        })
     }
 
     /// proccess 11 (0x00173c08): an empty slot asks "Create new data?"; a
@@ -747,7 +776,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let mut card = FilesCard::slot1(Volume::Inf, &root);
-        assert!(card.make_dir(0));
+        assert!(card.make_dir(0).is_ok());
         let sum = |b: &[u8]| b.iter().fold(0u16, |s, &x| s.wrapping_add(u16::from(x)));
         for (len, summed, want) in [(SIZE, SIZE, LOAD_DONE), (FULL, FULL, LOAD_DONE), (FULL, SIZE + 1, LOAD_BAD_SUM)] {
             let mut slot: Vec<u8> = (0..len).map(|i| (i * 31 % 251) as u8).collect();
@@ -794,7 +823,7 @@ mod tests {
     fn save_to(root: &std::path::Path, volume: Volume, file: i32, save: &SaveData) {
         let mut card = FilesCard::slot1(volume, root);
         if card.check_port(0) != PortState::Ready {
-            assert!(card.make_dir(0));
+            assert!(card.make_dir(0).is_ok());
         }
         let mut sys = SaveSys::new(volume);
         sys.info.copy_from_slice(&card.read_index(0, volume.number()).unwrap());

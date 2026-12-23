@@ -1220,11 +1220,12 @@ class Game:
         self.p = program
         m = self.m = eemu.Machine(program)
         sym = lambda n: program.symbol_named(n).value      # noqa: E731
+        # Japan's programs have no ccKanjiStrWidth.
         self.fn = {k: sym(v) for k, v in dict(
             ext="ccGetExtendedCode__FUs", width="ccKanjiStrWidth__FPci", strlen="ccKanjiStrlen__FPc",
             separate="ccKanjiStrSeparate__FPci", strcat="ccKanjiStrcat__FPcPci",
             extract="Extract__7ccKanjiFPc", disp="Disp__7ccKanjiFPciff", settype="SetType__6ccFontFi",
-            packetstr="MakePacketStr__8ccSpriteFPci").items()}
+            packetstr="MakePacketStr__8ccSpriteFPci").items() if program.symbol_named(v)}
         m.store(sym("saveData"), 4, self.SAVE)
         m.store(sym("ccSys"), 4, self.SYS)
         m.store(self.SYS + 604, 4, self.SCRATCH)

@@ -353,7 +353,7 @@ impl Stream {
         rand: &mut Rand,
     ) -> Result<Stream> {
         let volume = iso.volume()?;
-        let def = Def::read(volume, table::gate_stream(volume), opts.english)?;
+        let def = Def::read(volume, piney_data::streams::gate(volume), opts.english)?;
         let files = table::gate_hack_files(volume, &def, town, field, crisis)?;
         Stream::from_files(iso, volume, def, files, opts, rand, Source::default())
     }

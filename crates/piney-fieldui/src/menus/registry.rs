@@ -13,10 +13,11 @@ use piney_desktop::eef::from_int;
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK};
 use crate::menus::flag_race::wallpaper;
-use crate::menus::system::{extract_menu, item_rows, str_cat};
+use crate::menus::system::{extract_menu, item_rows};
 use crate::spr::{Grid, font_type, set_clm};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `ccSeOn(74)`: a desktop item's sound.
 const SE_DESKTOP: i32 = 74;
@@ -179,7 +180,7 @@ pub fn event_npc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() {
                 return talk::close(m, x, Then::Nothing);
             }
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             if m.first_time != 0 {
                 if let Some(base) = talk::target_base(m, x)
@@ -286,7 +287,7 @@ fn check(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
 fn desktop_item(m: &mut MenuCtrl, x: &mut Ctx, add: usize, n: i32) {
     let book = world::of(x.texts.volume).book;
     let mut s = encode(book.get(add).copied().unwrap_or(""));
-    s.extend(dec2sjis(n, 3, 0));
+    s.extend(dec2sjis(x.texts.volume, n, 3, 0));
     let msg = encode(book.first().copied().unwrap_or(""));
     m.change_info(x, [Some(&s), Some(&msg), None, None]);
     x.se(SE_DESKTOP);
@@ -310,7 +311,7 @@ fn mutation(x: &Ctx) -> bool {
 /// 0x0058e040); Outbreak's the number and the first, then the second (OUT
 /// gcmn 0x0058a0c0).
 fn registered_info(m: &mut MenuCtrl, x: &Ctx, lines: &[&str], n: i32) {
-    let num = dec2sjis(n, 2, 0);
+    let num = dec2sjis(x.texts.volume, n, 2, 0);
     let p = |k| crate::tables::piece(lines, k);
     let (l0, l1) = if mutation(x) { ([p(0), num, p(1)].concat(), p(2)) } else { ([num, p(0)].concat(), p(1)) };
     m.open_info(x, [Some(&l0), Some(&l1), None, None]);
@@ -542,8 +543,8 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             // to come after the second on Mutation, before it later.
             let (reg, all) = (m.talk.temp[0], m.talk.temp[1]);
             let p = |k| crate::tables::piece(s.count, k);
-            let l0 = [p(0), dec2sjis(reg, 3, 0)].concat();
-            let left = dec2sjis(all - reg, 3, 0);
+            let l0 = [p(0), dec2sjis(x.texts.volume, reg, 3, 0)].concat();
+            let left = dec2sjis(x.texts.volume, all - reg, 3, 0);
             let l1 = if mutation(x) { [p(1), left].concat() } else { [left, p(1)].concat() };
             let l2 = p(2);
             let names = x.save.names();
@@ -675,7 +676,7 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         let (ic, iid) = item_of(cat, id);
-        str_cat(&mut buf, &items.item_name(ic, iid), 16);
+        push_slot(x.texts.volume, &mut buf, &items.item_name(ic, iid));
         let c = if x.save.save.registered(cat, id) { 7 } else { 0 };
         m.setting[kanji].set_colour(c);
         m.item_icon.set_colour(c);

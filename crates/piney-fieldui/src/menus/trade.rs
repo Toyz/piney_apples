@@ -15,11 +15,12 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after};
 use crate::spr::{Grid, Spr, font_type, make_num, set_clm};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `tradeMenuHelp[7]` (main 0x0033ec40): the pages' help, questions and
 /// refusals, up to three lines each.
@@ -988,13 +989,13 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let name_of = |c: i32| items.item_name(c >> 16, c & 0xffff);
     // settingKanji[0]'s rows.
     let mut buf = texts.talk.trade.menu_str.clone();
-    str_cat(&mut buf, &t.name, 16);
-    str_cat(&mut buf, &kite, 16);
+    push_slot(x.texts.volume, &mut buf, &t.name);
+    push_slot(x.texts.volume, &mut buf, &kite);
     for &c in &d[..4] {
         if c < 0 {
-            str_cat(&mut buf, b"", 16);
+            push_slot(x.texts.volume, &mut buf, b"");
         } else {
-            str_cat(&mut buf, &name_of(c), 16);
+            push_slot(x.texts.volume, &mut buf, &name_of(c));
         }
     }
     m.setting_text[0] = buf;
@@ -1006,7 +1007,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     m.win.dx = 40.0;
     m.win.dy = 24.0;
-    disp_target(&mut m.win, piney_desktop::event::message::str_len(&t.name, &names), 0);
+    disp_target(&mut m.win, piney_desktop::draw::kanji::str_len(x.texts.volume, &t.name, &names), 0);
     m.setting[0].dx = 65.0;
     m.setting[0].dy = 30.0;
     m.setting[0].make_packet(2);
@@ -1034,7 +1035,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     m.win.dx = 322.0;
     m.win.dy = 24.0;
-    disp_target(&mut m.win, piney_desktop::event::message::str_len(&kite, &names), 0);
+    disp_target(&mut m.win, piney_desktop::draw::kanji::str_len(x.texts.volume, &kite, &names), 0);
     m.setting[0].dx = 347.0;
     m.setting[0].dy = 30.0;
     m.setting[0].make_packet(3);
@@ -1136,7 +1137,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let y = add(144.0, from_int(row * 20));
         if it.cat >= 0 && it.id >= 0 {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-            str_cat(&mut buf, &items.item_name(cat, id), 16);
+            push_slot(x.texts.volume, &mut buf, &items.item_name(cat, id));
             let c = if m.exception_disp != 1 { 0 } else { 7 };
             m.setting[1].set_colour(c);
             m.item_icon.set_colour(c);
@@ -1155,7 +1156,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let num = if it.code() == d[0] { i32::from(it.num) - n[0] } else { i32::from(it.num) };
             make_num(&mut m.font, 2, num);
         } else {
-            str_cat(&mut buf, b"", 16);
+            push_slot(x.texts.volume, &mut buf, b"");
         }
         if row == n[4] - n[5] && m.exception_disp == 1 {
             m.cursor.disp(&mut m.win, SelectBox { x: 24.0, y, w: 12, sn: row, alpha: a, df: 3 }, fr);
@@ -1177,7 +1178,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let y = add(144.0, from_int(row * 20));
         if it.cat >= 0 && it.id >= 0 {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-            str_cat(&mut buf, &items.item_name(cat, id), 16);
+            push_slot(x.texts.volume, &mut buf, &items.item_name(cat, id));
             let c = if m.exception_disp != 2 { 0 } else { 7 };
             m.setting[2].set_colour(c);
             m.item_icon.set_colour(c);
@@ -1200,7 +1201,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             };
             make_num(&mut m.font, 2, num);
         } else {
-            str_cat(&mut buf, b"", 16);
+            push_slot(x.texts.volume, &mut buf, b"");
         }
         if row == n[6] - n[7] && m.exception_disp == 2 {
             m.cursor.disp(&mut m.win, SelectBox { x: 278.0, y, w: 12, sn: row, alpha: a, df: 3 }, fr);

@@ -18,9 +18,10 @@ use crate::menus::personal::check;
 use crate::menus::status::{
     SPC_EQUIPMENT, SPC_JOB, SPC_PARAM, SPC_SIZE, beff_disp, param_disp, skill_disp, skill_list, spc_i16, spc_real,
 };
-use crate::menus::system::{extract_menu, str_cat};
+use crate::menus::system::extract_menu;
 use crate::spr::{Grid, font_type, set_clm};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_scroll_bar, disp_square, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 use piney_desktop::eef::from_int;
 
 /// An equipment row's numbers, what the equipment page reads of it.
@@ -782,7 +783,7 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     k6.set_colour(7);
     k6.set_alpha(a);
-    str_cat(&mut buf, &name(p.worn), 16);
+    push_slot(x.texts.volume, &mut buf, &name(p.worn));
     if l.index == 0 {
         m.cursor.disp(&mut m.win, SelectBox { x: 40.0, y: 50.0, w: 10, sn: 0, alpha: a, df: 3 }, fr);
     }
@@ -813,7 +814,7 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         if (k as i32) < i32::from(l.dy) {
             continue;
         }
-        str_cat(&mut buf, &name(item), 16);
+        push_slot(x.texts.volume, &mut buf, &name(item));
         let y = n * 19;
         if l.index == 1 && n == i32::from(l.select) - i32::from(l.dy) {
             m.cursor.disp(

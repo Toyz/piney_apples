@@ -95,8 +95,19 @@ SERVER_TBL = server_table()
 SYS, SAVE, EV, GAMEOBJ, DTM, FADE, LAYER, VIEW, HEAP = (0x01800000, 0x01810000, 0x01830000, 0x01831000,
                                                         0x01832000, 0x01833000, 0x01834000, 0x01835000,
                                                         0x01900000)
-OK, CANCEL, UP, DOWN, START = 0x40, 0x20, 0x1000, 0x4000, 0x800
+OK, CANCEL = (0x20, 0x40) if volume.JAPAN else (0x40, 0x20)
+UP, DOWN, START = 0x1000, 0x4000, 0x800
 BBS_LIST, LAST_TOWN, PARODY, TIME_IDOL = 0x28e4, 0x8426, 0x842b, 0x6775
+
+
+def board(off):
+    """This disc's offset of what Infection's `ccThBBSCtrl` keeps at `off`:
+    its three pages are structs of their own, and hold `ccKanji`s."""
+    for start, end, page in ((0, 0x180, "ccThreadPage"), (0x180, 0x500, "ccMsgPage"), (0x500, 0x618, "ccWriteMsgPage")):
+        if start <= off < end:
+            return volume.member("ccThBBSCtrl", start) + volume.member(page, off - start)
+    return volume.member("ccThBBSCtrl", off)
+
 
 CTOR, MAIN = inf_va(0x004009c0), inf_va(0x00400f50)
 HOOKED = ("__nw__FUi", "__nwa__FUi", "__dl__FPv", "__dla__FPv", "__ct__5ccAnmFv", "__dt__5ccAnmFv",
@@ -158,8 +169,8 @@ class Game:
         m.mem[SAVE:SAVE + 0x8530] = test_save_init_rs.fresh_save(ELF)
         for off, data in saves:
             m.mem[SAVE + off:SAVE + off + len(data)] = data
-        m.store(EV + 0x770, 8, operate)
-        m.store(EV + 0x778, 2, 0xffff)
+        m.store(EV + volume.member("ccEvent", 0x770), 8, operate)
+        m.store(EV + volume.member("ccEvent", 0x778), 2, 0xffff)
         m.store(GAMEOBJ + 0x4c, 4, 1)
         m.store(TP_CNTR, 4, keys[0])
         m.store(TP_FLAG, 4, keys[1])
@@ -300,16 +311,16 @@ class Game:
             self.labels[ld(t + off)] = name
         bc = ld(t)
         self.labels[bc] = "thpage"
-        self.labels[bc + 0x1c0] = "msgpage"
+        self.labels[bc + board(0x1c0)] = "msgpage"
         for base, n, pre in ((0x130, 18, "th"), (0x4a0, 7, "title"), (0x4bc, 10, "msg")):
             for i in range(n):
-                k = ld(bc + base + 4 * i)
+                k = ld(bc + board(base) + 4 * i)
                 if k:
                     self.labels[k] = f"{pre}{i}"
-        self.labels[bc + 0x2d0] = "nomsg"
-        self.labels[bc + 0x3b8] = "thread"
-        self.labels[bc + 0x508] = "newmsg"
-        mask = ld(bc + 0x824)
+        self.labels[bc + board(0x2d0)] = "nomsg"
+        self.labels[bc + board(0x3b8)] = "thread"
+        self.labels[bc + board(0x508)] = "newmsg"
+        mask = ld(bc + board(0x824))
         if mask:
             self.labels[mask] = "mask"
 
@@ -353,14 +364,14 @@ class Game:
         u = lambda a: m.load(a, 4)  # noqa: E731
         t = self.this
         bc = u(t)
-        thnum = ld(bc + 0x838)
-        tbl = [u(bc + 0x61c + 4 * i) for i in range(max(thnum, 0))]
+        thnum = ld(bc + board(0x838))
+        tbl = [u(bc + board(0x61c) + 4 * i) for i in range(max(thnum, 0))]
         threads = []
         for th in tbl:
             n = ld(th + 0x208)
             msgs = [u(th + 8 + 4 * i) for i in range(n)]
             threads.append([ld(th), ld(th + 0x20c), [[ld(mo + 0x478), ld(mo + 0x270)] for mo in msgs]])
-        wt, wm = u(bc + 0x500), u(bc + 0x504)
+        wt, wm = u(bc + board(0x500)), u(bc + board(0x504))
         ti = tbl.index(wt) if wt in tbl else -1
         mi = -1
         if ti >= 0 and wm:
@@ -368,18 +379,18 @@ class Game:
             mi = msgs.index(wm) if wm in msgs else -1
         sb = lambda a: [ld(a + 4 * i) for i in range(8)]  # noqa: E731
         command = u(t + 0x1c)
-        bbs = {"draw": ld(bc + 0x618), "exit": ld(bc + 0x840), "init": ld(bc + 0x83c), "thnum": thnum,
-               "tindex": ld(bc + 0x178), "tstart": ld(bc + 0x17c),
-               "sb": [sb(bc + 0x110), sb(bc + 0x180), sb(bc + 0x1a0)],
-               "m": [ld(bc + o) for o in (0x4e4, 0x4e8, 0x4ec, 0x4f0, 0x4f4, 0x4f8)],
-               "w": [ti, mi] + [ld(bc + o) for o in range(0x5f0, 0x614, 4)],
-               "mark": [ld(bc + 0x828), ld(bc + 0x82c), ld(bc + 0x830), int(u(bc + 0x834) != 0)],
+        bbs = {"draw": ld(bc + board(0x618)), "exit": ld(bc + board(0x840)), "init": ld(bc + board(0x83c)),
+               "thnum": thnum, "tindex": ld(bc + board(0x178)), "tstart": ld(bc + board(0x17c)),
+               "sb": [sb(bc + board(0x110)), sb(bc + board(0x180)), sb(bc + board(0x1a0))],
+               "m": [ld(bc + board(o)) for o in (0x4e4, 0x4e8, 0x4ec, 0x4f0, 0x4f4, 0x4f8)],
+               "w": [ti, mi] + [ld(bc + board(o)) for o in range(0x5f0, 0x614, 4)],
+               "mark": [ld(bc + board(0x828)), ld(bc + board(0x82c)), ld(bc + board(0x830)), int(u(bc + board(0x834)) != 0)],
                "threads": threads}
         posts = [[i, v] for i, v in enumerate(m.mem[SAVE + BBS_LIST:SAVE + BBS_LIST + 128 * 48]) if v]
         return {"mode": ld(t + 0x28), "cmd": ld(t + 0x34), "act": ld(t + 0x3c), "proc": ld(t + 0x38),
                 "bbsnew": ld(t + 0x40), "command": self.labels.get(command, "none") if command else "none",
                 "exit": ld(t + 0x2c), "bbs": bbs, "keys": [ld(TP_FLAG), ld(TP_CNTR)], "reset": ld(GAMEOBJ + 0x4c),
-                "opset": ld(EV + 0x778, 2), "posts": posts, "lasttown": ld(SAVE + LAST_TOWN, 1)}
+                "opset": ld(EV + volume.member("ccEvent", 0x778), 2), "posts": posts, "lasttown": ld(SAVE + LAST_TOWN, 1)}
 
 
 def seen(port):
@@ -532,10 +543,12 @@ class TopPageAgainstGame(unittest.TestCase):
         self.run_scenario("fresh", raws=raws, expect=expect)
 
     def event1_posts(self):
-        return {(62, p): 1 for p in range(7)}
+        # Japan's Vol. 1 has only 58 threads: its last long one.
+        self.event1 = max(t for t, th in enumerate(self.tables[0]) if len(th) >= 7)
+        return {(self.event1, p): 1 for p in range(7)}
 
     def test_board_reading(self):
-        # Event 1's posts (thread 62, posts 0-6) and more, some read: the log-in
+        # Event 1's posts (America's thread 62, posts 0-6) and more, some read: the log-in
         # skipped, the board, a thread's posts, a post read and scrolled, back
         # out, then Log in on lastTown 2.
         st = self.event1_posts()
@@ -564,7 +577,7 @@ class TopPageAgainstGame(unittest.TestCase):
         # hurried with OK; each opens its thread on it; the second is found
         # on leaving the first's thread.
         st = self.event1_posts()
-        st.update({(62, 2): 7, (3, 1): 7, (3, 0): 1})
+        st.update({(self.event1, 2): 7, (3, 1): 7, (3, 0): 1})
         saves = posts_bytes(st)
         script = {5: CANCEL, 70: DOWN, 80: OK, 400: OK, 405: OK, 420: CANCEL, 430: OK, 432: OK,
                   440: OK, 460: CANCEL, 470: CANCEL, 480: CANCEL}
@@ -575,7 +588,7 @@ class TopPageAgainstGame(unittest.TestCase):
             for want in (("page", 2), "written out", ("disp", "newmsg"), ("reading", 0)):
                 self.assertIn(want, s)
             posts = dict(map(tuple, port[-1]["state"]["posts"]))
-            self.assertEqual((posts[48 * 62 + 2], posts[48 * 3 + 1]), (3, 3))
+            self.assertEqual((posts[48 * self.event1 + 2], posts[48 * 3 + 1]), (3, 3))
 
         self.run_scenario("writing", saves=saves, raws=raws, expect=expect)
 
@@ -604,8 +617,10 @@ class TopPageAgainstGame(unittest.TestCase):
 
         def expect(port):
             s = seen(port)
-            for want in ("title scrolled away", "arrow", "post scrolled", ("text", b"Player: Kite0"),
-                         ("text", b"Time:   02:12:34"), ("reading", 1)):
+            player, time = (b"\x82\x6f\x82\x62" + b"\x81\x40" * 3, b"\x83\x5e\x83\x43\x83\x80\x81\x40") if volume.JAPAN \
+                else (b"Player: ", b"Time:   ")
+            for want in ("title scrolled away", "arrow", "post scrolled", ("text", player + b"Kite0"),
+                         ("text", time + b"02:12:34"), ("reading", 1)):
                 self.assertIn(want, s)
             self.assertEqual(max(p["state"]["bbs"]["m"][1] for p in port[1:]), 9)
             self.assertIn(-1, [p["state"]["bbs"]["sb"][2][2] for p in port[1:]])
@@ -614,7 +629,8 @@ class TopPageAgainstGame(unittest.TestCase):
 
     def test_parody_locks_and_menu(self):
         # A parody save with a post in every thread: Log in locked by the
-        # events (operation 25; operateSet takes the 6 asked first), the
+        # events (operation 25, which Japan's Vol. 1 does not ask, so there
+        # 6, the one asked first, which operateSet takes), the
         # thread list scrolled past its 18 rows, OK and cancel pushed while
         # the system menu is open (CheckMenuType 0, then 12), Log out; a
         # key-repeat count carried in.
@@ -631,16 +647,17 @@ class TopPageAgainstGame(unittest.TestCase):
             for want in ("threads scrolled", ("mode", 3, 7), ("reading", 1)):
                 self.assertIn(want, s)
             self.assertNotIn(("mode", 5, 8), s)
-            self.assertEqual(port[-1]["state"]["opset"], 6)
+            # Japan's Vol. 1 keeps the last command asked, Log out.
+            self.assertEqual(port[-1]["state"]["opset"], 8 if volume.JAPAN else 6)
 
-        self.run_scenario("parody", saves=saves, operate=1 << 25, keys=(4, 1), raws=raws,
+        self.run_scenario("parody", saves=saves, operate=1 << (6 if volume.JAPAN else 25), keys=(4, 1), raws=raws,
                           menu={265: 0, 290: 12}, expect=expect)
 
     # random --------------------------------------------------------------------
     def test_random_runs(self):
         choices = [0, 0, 0, 0, UP, DOWN, OK, CANCEL, UP | DOWN, OK | CANCEL, START, OK | DOWN]
         reached = set()
-        for seed in range(6):
+        for seed in range(12 if volume.JAPAN else 6):
             rng = random.Random(seed)
             st = {}
             for t, th in enumerate(self.tables[seed % 2]):

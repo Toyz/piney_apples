@@ -8,11 +8,12 @@
 
 use crate::driver::{Command, Driver};
 use piney_data::sound::Tables;
+use piney_data::streams;
 use piney_data::volume::{Revision, Volume};
 
 /// What `ccSndStreamCtrl` reads of the game besides the stream:
 /// `game.status` (+0x00; 7 is the stream viewer, where nothing changes
-/// after a stream) and `game.field` (+0x24; stream 107, the Chaos Gate,
+/// after a stream) and `game.field` (+0x24; the Chaos Gate's stream
 /// starts the field's music again only in area 16).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StreamGame {
@@ -85,14 +86,20 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
     let StreamCue { num, size, after, game } = cue;
     let later = volume.later();
     let outbreak = volume.revision() >= Revision::Out;
+    // Japan's Vol. 1 numbers its scenes from 52 on for itself; of the ones
+    // its switch names there, 56 is America's 58 (`str1310`).
+    let first = volume.revision() == Revision::InfJp;
+    let cover = streams::book_covers(volume).contains(&num);
     if !after {
         if size & BEFORE == 0 {
             return;
         }
         match (later, num) {
-            (false, 112..=119) | (true, 118..=125) => d.sq_fade(0, 128, FADE, 1),
+            _ if cover => d.sq_fade(0, 128, FADE, 1),
             (_, 25 | 26) => d.sq_fade(0, 0, FADE, 1),
-            (false, 57) | (true, 57 | 132) => d.sq_fade(1, 0, FADE, 3),
+            (_, 56) if first => hand_over(d, out),
+            (_, 57 | 58) if first => {}
+            (_, 57) | (true, 132) => d.sq_fade(1, 0, FADE, 3),
             (true, 87 | 134) => d.sq_fade(0, 0, FADE, 3),
             (true, 126 | 131) => {
                 let sq = if outbreak && d.battle_music { 1 } else { 0 };
@@ -103,7 +110,7 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
                 battle_switch(d, out);
                 d.sq_status[1] = 1;
             }
-            (false, 8 | 58) | (true, 8 | 58 | 127..=130) => hand_over(d, out),
+            (_, 8 | 58) | (true, 127..=130) => hand_over(d, out),
             _ => {}
         }
         return;
@@ -112,8 +119,8 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
         return;
     }
     match (later, num) {
-        (false, 112..=119) | (true, 118..=125) => d.sq_fade(0, 256, FADE, 1),
-        (false, 107) | (true, 113) => {
+        _ if cover => d.sq_fade(0, 256, FADE, 1),
+        _ if num == streams::gate(volume) => {
             if game.field == 16 {
                 d.sq_play(0, out);
                 if d.sq_num >= 3 {

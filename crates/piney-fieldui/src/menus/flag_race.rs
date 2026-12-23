@@ -16,6 +16,7 @@ use crate::menus::system::extract_menu;
 use crate::spr::set_clm_large;
 use crate::talk;
 use crate::window::{SelectBox, disp_square, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The race costs 100 GP.
 pub const COST: i32 = 100;
@@ -139,7 +140,7 @@ fn wake(m: &mut MenuCtrl, x: &mut Ctx, t: Tail) -> Flow {
 pub(crate) fn wallpaper(m: &mut MenuCtrl, x: &mut Ctx, wp: i16) {
     let book = world::of(x.texts.volume).book;
     let mut s = encode(book.get(1).copied().unwrap_or(""));
-    s.extend(dec2sjis(i32::from(wp), 3, 0));
+    s.extend(dec2sjis(x.texts.volume, i32::from(wp), 3, 0));
     let add = encode(book.first().copied().unwrap_or(""));
     info(m, x, &s, Some(&add));
     x.se(SE_DESKTOP);
@@ -418,7 +419,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let hund = (rem - 30 * sec) * 100 / 30;
             let mut s = Vec::new();
             for (v, k) in [(min, 1), (sec, 2), (hund, 3)] {
-                s.extend(dec2sjis(v, 2, 2));
+                s.extend(dec2sjis(x.texts.volume, v, 2, 2));
                 s.extend(line(rs.record, k));
             }
             let name = breeder_name(m, x);
@@ -621,7 +622,7 @@ fn grunty_page(m: &mut MenuCtrl, x: &mut Ctx) {
     if let Some(rows) = usize::try_from(server - 1).ok().and_then(|s| rows.get(s)) {
         for (k, g) in rows.iter().enumerate() {
             let name = usize::try_from(g.row).ok().and_then(|n| x.texts.npc_names.get(n)).cloned().unwrap_or_default();
-            crate::menus::system::str_cat(&mut text, &name, 16);
+            push_slot(x.texts.volume, &mut text, &name);
             // Each column's x by its stars, the second's and third's test
             // for none reading the first's (the game's).
             let at = |v: i16, first: i16| {

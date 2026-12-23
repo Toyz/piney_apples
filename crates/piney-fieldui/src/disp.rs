@@ -10,7 +10,6 @@ use piney_data::tables::kanji;
 use piney_desktop::eef::{add, div, from_int, mul, sub, to_int};
 
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
-use crate::menus::system::str_cat;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
 use crate::spr::{Anchor, Grid, Obj, Spr, font_type, make_num, set_clm};
@@ -19,6 +18,7 @@ use crate::window::{
 };
 use crate::world::CharInfo;
 use crate::{Noise, Request};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `ccGetNowMaxColor(n, m)` (0x0056a9f0): a colour index by how full a
 /// gauge is: 2 below 20 %, 23 below 40 %, 6 below 60 %, else 22.
@@ -657,8 +657,8 @@ fn targets(v: piney_data::volume::Volume) -> u32 {
 fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
     let mut buf = Vec::new();
     match target {
-        Some(t) => str_cat(&mut buf, &t.name, 16),
-        None => str_cat(&mut buf, b"", 16),
+        Some(t) => push_slot(x.texts.volume, &mut buf, &t.name),
+        None => push_slot(x.texts.volume, &mut buf, b""),
     }
     match target {
         Some(t) => {
@@ -672,22 +672,22 @@ fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
                 2
             };
             let s = x.texts.help.get(h).cloned().unwrap_or_default();
-            str_cat(&mut buf, &s, 16);
+            push_slot(x.texts.volume, &mut buf, &s);
         }
-        None => str_cat(&mut buf, b"", 16),
+        None => push_slot(x.texts.volume, &mut buf, b""),
     }
     for p in &x.world.party {
         match p {
-            Some(c) => str_cat(&mut buf, &c.name, 16),
-            None => str_cat(&mut buf, b"", 16),
+            Some(c) => push_slot(x.texts.volume, &mut buf, &c.name),
+            None => push_slot(x.texts.volume, &mut buf, b""),
         }
     }
     if x.world.game.area == 0 {
         let n = member_name(x, i32::from(m.face_num));
-        str_cat(&mut buf, &n, 16);
+        push_slot(x.texts.volume, &mut buf, &n);
     } else {
         let piece = target.and_then(CharInfo::tolerance).and_then(|(k, _)| x.texts.kyvia_status.get(k));
-        str_cat(&mut buf, piece.map_or(&b""[..], |p| p), 16);
+        push_slot(x.texts.volume, &mut buf, piece.map_or(&b""[..], |p| p));
     }
     buf.extend_from_slice(&x.texts.new_mail);
     let differs = buf != m.name_text;
@@ -843,7 +843,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     m.win.dx = 35.0;
     m.win.dy = 96.0;
     let names = x.save.names();
-    let sn = piney_desktop::event::message::str_len(&t.name, &names);
+    let sn = piney_desktop::draw::kanji::str_len(x.texts.volume, &t.name, &names);
     disp_target(&mut m.win, sn, 0);
     m.name.set_colour(7);
     m.name.set_alpha(ta);

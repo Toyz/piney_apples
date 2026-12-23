@@ -210,7 +210,7 @@ fn trading_pc(m: &mut MenuCtrl, x: &mut Ctx, base: &talk::Base) {
     let items = &x.texts.items;
     let piece = |k: u32| {
         let (iid, cat, num) = entry(k);
-        let mut s = piney_desktop::draw::kanji::dec2sjis(i32::from(num), 16, 0);
+        let mut s = piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(num), 16, 0);
         s.extend_from_slice(&t.green);
         s.extend(items.item_name(i32::from(cat), i32::from(iid)));
         s
@@ -298,7 +298,7 @@ pub fn spc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() {
                 return talk::close(m, x, Then::Nothing);
             }
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             if m.first_time != 0 {
                 let base = talk::target_base(m, x).unwrap_or_default();
@@ -799,7 +799,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         3 if m.menu_status == 0 => {
             let it = bag_item(m, x, m.lists[i].select);
             let mut s = present_help(x, 1)[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
             s.extend_from_slice(&x.texts.talk.talk.end);

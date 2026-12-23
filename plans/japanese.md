@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: steps 1 and 2 done, step 3 next. Written 2026-12-23.
+Status: steps 1 to 3 done, step 4 next. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -95,8 +95,9 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
    such thing, from its own disc alone ([what they
    hold](../docs/disc/japanese.md)). They are held against the running program
    with the rules that read them, in step 4.
-3. **Boot**: the title, a new game, the name entry (kana and kanji: code the
-   American build emptied), the desktop, the first town, in Japanese text.
+3. **Boot.** Done: the title, a new game, the name entry, the desktop with
+   its mail, news and saves, the top page and board, and the first town, all
+   in Japanese text ([what differs](../docs/engine/japanese-vol1.md)).
 4. **Vol. 1's rules**, file by file from the list below, each with a harness
    that runs the Japanese program beside the port.
 5. **Its story end to end**, saves and Parody Mode's voices and streams.
@@ -104,6 +105,48 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 
 Nothing of it ships before step 5: until then a Japanese disc is refused as
 it is now.
+
+## Working on it
+
+- A build of a disc the port does not play yet needs `PINEY_UNFINISHED=1`, for
+  `piney-build` and for the game, and a debug build. A release never looks.
+- A harness runs on it with `PINEY_VOLUME=infection-jp`. Members that moved
+  are asked for by `volume.member(class, offset in Infection)`.
+- Tables America's four discs share (`X::shared()`) are not shared with
+  Japan's: text is read with `X::of(volume)`.
+- A thing numbered by the disc is asked for by name: a scene with
+  `piney_data::streams::numbered`, a sound by the later discs' number, which
+  the table turns into its own. A town or story map names the games that have
+  it, not the discs.
+
+## What step 4 begins with
+
+- **`ccMenuWindow`.** The field's menus (`piney-fieldui`, `window.rs`) and the
+  name entry draw the same window pieces twice. One module in `piney-desktop`
+  should serve both, by region: `DispTarget` moves 14 pixels a character,
+  `DispScrollBar` has no 0.5, and the tags' frames are others.
+- **The menus' words** are slots of 9 characters, and the field's cursors and
+  lists still use America's 16.
+- **evmng.cpp.** 27 of the 156 instructions act differently.
+  `ccEvent::DispInfo` (0x001aa310) shows its lines at once, and the member,
+  gate and item notices are put together in Japanese order: "オルカのメンバー
+  アドレス / を入手した！" comes out upside down today. `test_event_vm.py` and
+  `test_desktop_announce_rs.py` need Vol. 1's instruction numbers.
+- **Clearing conditions** (field 13 of a character) goes by revision.
+- **Effects.** America's particle textures 59 to 66 are new, so every id from
+  67 on is 8 lower in Vol. 1. The tables have its own; the ids written in the
+  code (109 and on in `drawelm.rs`) are America's. Several of the bosses'
+  tables are empty.
+- **Sounds** the engine names that Vol. 1 has no row for: 70, 99 to 103, 196,
+  197, 213, 214, 232 to 234, 236.
+- **The camera** reads the save's `cameraMode`, which Vol. 1 never writes.
+- **The gate hack** (`RequestStrPlayGH`) and the wait for a scene's end are
+  other code; the town in crisis has no scene.
+
+For step 5: Parody Mode's scenes and voices (`STR1P.BIN`, `EVVOL1P.BIN`), and
+the staff roll, whose letters are scrambled with `ccGetRandomSJIS`. For step
+6: Vol. 2's mailer has a reply window between Vol. 1's and the later one, and
+each volume's own numbers for its scenes.
 
 ## Vol. 1's list
 

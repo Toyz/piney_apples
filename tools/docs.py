@@ -19,7 +19,7 @@ DOCS = ROOT / "docs"
 INDEX = DOCS / "README.md"
 
 STATUS = ["solid", "partial", "guess"]
-VOLUMES = ["INF", "MUT", "OUT", "QUA", "all"]
+VOLUMES = ["INF", "MUT", "OUT", "QUA", "INFJ", "MUTJ", "OUTJ", "QUAJ", "all"]
 
 SECTIONS = [
     ("disc", "The discs", "File systems, boot, and what sits where on each DVD."),
@@ -40,7 +40,8 @@ The [worklog](../WORKLOG.md) is the other half: it says how each of these was
 worked out. `status` below is the honesty knob - `solid` means every field is
 accounted for, `partial` means named unknowns remain, `guess` means a hypothesis
 nobody has knocked down yet. `volumes` says which games the page has been
-checked against: `INF`, `MUT`, `OUT`, `QUA`, or `all`.
+checked against: `INF`, `MUT`, `OUT`, `QUA`, the Japanese `INFJ`,
+`MUTJ`, `OUTJ`, `QUAJ`, or `all`.
 """
 
 EMPTY = """

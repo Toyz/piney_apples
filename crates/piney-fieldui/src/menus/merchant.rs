@@ -89,9 +89,9 @@ pub fn open_greeting(m: &mut MenuCtrl, x: &mut Ctx, rec: u32, name: &[u8]) {
     talk::open_record(m, x, rec, name, -1, -1);
 }
 
-/// The rows: each item's name, 16 glyphs a row, into menuKanji.
-fn rows(m: &mut MenuCtrl) {
-    let r = item_rows(m);
+/// The rows: each item's name in a slot, into menuKanji.
+fn rows(m: &mut MenuCtrl, x: &Ctx) {
+    let r = item_rows(m, x);
     extract_menu(m, r);
 }
 
@@ -104,7 +104,7 @@ pub fn merchant_menu(m: &mut MenuCtrl, x: &mut Ctx, store: bool) -> Flow {
             if x.target.is_none() {
                 return m.close_menu(x);
             }
-            rows(m);
+            rows(m, x);
             if m.first_time != 0 {
                 if let Some(base) = talk::target_base(m, x)
                     && base.msg != 0
@@ -182,7 +182,7 @@ pub fn pc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if x.target.is_none() {
                 return m.close_menu(x);
             }
-            rows(m);
+            rows(m, x);
             let mut first = false;
             let base = talk::target_base(m, x).unwrap_or_default();
             let id = i32::from(base.id);

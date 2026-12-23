@@ -38,7 +38,7 @@ pub fn face_panel(m: &mut MenuCtrl, x: &mut Ctx, c: &CharInfo, panel: FacePanel)
     m.win_pr.set_rgb_u32(fcol2.wrapping_add(0x8080_8080));
     m.win_pr.set_alpha(a);
     let names = x.save.names();
-    let n = piney_desktop::event::message::str_len(&c.name, &names);
+    let n = piney_desktop::draw::kanji::str_len(x.texts.volume, &c.name, &names);
     m.name_pr.set_colour(7);
     m.name_pr.set_alpha(a);
     m.name_pr.dx = add(50.0, px);

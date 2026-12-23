@@ -13,6 +13,7 @@ pub mod sprite;
 pub mod town;
 
 use crate::ee::{self, F, wrap_hi};
+use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
@@ -76,17 +77,17 @@ impl MapModes {
 /// `ccThGameCtrl`'s map button (gcmn 0x00517d84): `push` the pad's pushed
 /// buttons. With the button pushed and operation 13 allowed
 /// (`SaveState::check_operate`, which also records the operation tried),
-/// the mode of `WORLD_MAN.flag`'s area steps and is stored at
+/// the area's mode (`WORLD_MAN.flag`, here `game.area`) steps and is stored at
 /// `saveData.mapMode[game.area]`. True when the mode changed.
-pub fn button(save: &mut SaveState, modes: &mut MapModes, flag: i32, area: i32, push: u32) -> bool {
+pub fn button(volume: Volume, save: &mut SaveState, modes: &mut MapModes, area: i32, push: u32) -> bool {
     let b = save.save.i16(ASSIGN_PAD_MAP) as u16;
     // A save with no assignment takes Init's (select), as the town's other
     // buttons do.
     let b = if b == 0 { DEFAULT_MAP_BUTTON } else { b };
-    if push & u32::from(b) == 0 || !save.check_operate(OPERATION) {
+    if push & u32::from(b) == 0 || !save.check_operate(volume, OPERATION) {
         return false;
     }
-    modes.change(flag);
+    modes.change(area);
     if (kind::TOWN..=kind::DUNGEON).contains(&area) {
         save.save.set_u8(MAP_MODE + area as usize, modes.of(area) as u8);
     }
@@ -170,10 +171,9 @@ impl MapState {
         self.alpha = a.to_bits();
     }
 
-    /// The map button ([`button`]) with `WORLD_MAN.flag` and `game.area`
-    /// both `area`.
-    pub fn button(&mut self, save: &mut SaveState, area: i32, push: u32) -> bool {
-        button(save, &mut self.modes, area, area, push)
+    /// The map button ([`button`]).
+    pub fn button(&mut self, volume: Volume, save: &mut SaveState, area: i32, push: u32) -> bool {
+        button(volume, save, &mut self.modes, area, push)
     }
 }
 

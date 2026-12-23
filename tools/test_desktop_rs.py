@@ -25,6 +25,7 @@ hooked and recorded:
     NewMailNum, the result, the states and the table flags left behind;
   - ccKanji::Disp over the mail table's titles, senders and body lines, and
     synthetic strings, against font.py: the texture bytes and every quad;
+    on Japan's discs against its own code, with ccKanjiStrlen and Strcat;
   - Acces_control::ListMove, SetLength (bit exact) and AddWallList;
     Audio_control::ListMove (loading or not), SetLength (bit exact),
     AddWaveList and AddStrList; dec2sjis;
@@ -50,7 +51,9 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import font  # noqa: E402
 import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
+from eemu import run_ctors  # noqa: E402
 from volume import va  # noqa: E402
 inf_va = functools.partial(va, overlay='desktop')  # this overlay's globals
 import test_save_init_rs  # noqa: E402
@@ -66,12 +69,16 @@ CCSYS, SAVEDATA, EVENTMNG, GAME, CMNDTARGET = inf_va(0x003788e0), inf_va(0x00378
 # Scratch memory for the interpreter.
 SYS, SAVE, EV, GAMEOBJ, THIS, ANMS, STRS = (0x01800000, 0x01810000, 0x01830000, 0x01831000, 0x01840000,
                                              0x01850000, 0x01860000)
-OK, CANCEL = 0x40, 0x20
+OK, CANCEL = (0x20, 0x40) if volume.JAPAN else (0x40, 0x20)
 UP, RIGHT, DOWN, LEFT, SELECT, START = 0x1000, 0x2000, 0x4000, 0x8000, 0x100, 0x800
 
-SELECT_MODE, CHOOSE_MODE, DRAW_LOGO, NEW_ICON_DRAW = inf_va(0x00400e40), inf_va(0x00401020), inf_va(0x00402690), inf_va(0x004020c0)
+SELECT_MODE, CHOOSE_MODE, DRAW_LOGO = inf_va(0x00400e40), inf_va(0x00401020), inf_va(0x00402690)
+# Vol. 1 of Japan has no NEW mark.
+NEW_ICON_DRAW = None if volume.JAPAN else inf_va(0x004020c0)
 MOVE_LINE, MOVE_BODY, SET_LENGTH, TIME_ALPHA = inf_va(0x0040ca10), inf_va(0x0040cc10), inf_va(0x0040c620), inf_va(0x00409020)
 SET_ANM, ANIMATE_FORWARD, ANM_DRAW = inf_va(0x00151c60), inf_va(0x00152270), inf_va(0x001524d0)
+DESK, NEWS, ACCES, EVENT = (functools.partial(volume.member, c) for c in (
+    "Desktop_control", "Web_control", "Acces_control", "ccEvent"))
 SET_FOG_BLEND, RESET_FOG_BLEND, SET_POS_ROT = inf_va(0x001057f0), inf_va(0x00105810), inf_va(0x00138240)
 
 
@@ -84,6 +91,20 @@ def ask(lines):
     p = subprocess.run([EXAMPLE, ISO], input="\n".join(lines) + "\n", capture_output=True, text=True,
                        check=True, cwd=ROOT)
     return [json.loads(line) for line in p.stdout.splitlines()]
+
+
+def wide(text):
+    """A Latin line in full-width letters, which are what Japan's windows
+    type and measure; `#x` escapes and Shift-JIS stay."""
+    if text is None:
+        return None
+    out, i = bytearray(), 0
+    while i < len(text):
+        n = 2 if text[i] >= 0x80 or text[i] in b"#%" else 1
+        c = text[i:i + n]
+        out += c if n == 2 else b"\x81\x40" if c == b" " else chr(c[0] + 0xfee0).encode("cp932")
+        i += n
+    return bytes(out)
 
 
 @unittest.skipUnless(os.path.exists(ELF) and os.path.exists(ISO) and shutil.which("cargo"),
@@ -130,20 +151,20 @@ class DesktopAgainstGame(unittest.TestCase):
             dsel, lr, app, check, flg, start, drawflg, lock, operate, push = c
             for off, v in ((0x190, dsel), (0x194, lr), (0x198, app), (0x19c, check), (0x1a0, flg),
                            (0x1a4, 5), (0x1ac, drawflg)):
-                m.store(THIS + off, 4, v)
-            m.store(THIS + 0x1b4, 1, start)
-            m.store(THIS + 0x1b6, 1, lock)
-            m.store(EV + 0x770, 8, operate)
-            m.store(EV + 0x778, 2, 0xffff)
+                m.store(THIS + DESK(off), 4, v)
+            m.store(THIS + DESK(0x1b4), 1, start)
+            m.store(THIS + DESK(0x1b6), 1, lock)
+            m.store(EV + EVENT(0x770), 8, operate)
+            m.store(EV + EVENT(0x778), 2, 0xffff)
             m.store(GAMEOBJ + 0x4c, 4, 1)
             m.store(SYS + 0x2d0, 4, push)
             self.se = []
             m.call(SELECT_MODE, [THIS])
-            want = {"dsel": m.load(THIS + 0x190, 4, True), "lr": m.load(THIS + 0x194, 4, True),
-                    "app": m.load(THIS + 0x198, 4, True), "check": m.load(THIS + 0x19c, 4, True),
-                    "flg": m.load(THIS + 0x1a0, 4, True), "drawflg": m.load(THIS + 0x1ac, 4, True),
-                    "lock": m.load(THIS + 0x1b6, 1), "newmail": m.load(THIS + 0x1a4, 4, True),
-                    "operate_set": m.load(EV + 0x778, 2, True), "se": self.se,
+            want = {"dsel": m.load(THIS + DESK(0x190), 4, True), "lr": m.load(THIS + DESK(0x194), 4, True),
+                    "app": m.load(THIS + DESK(0x198), 4, True), "check": m.load(THIS + DESK(0x19c), 4, True),
+                    "flg": m.load(THIS + DESK(0x1a0), 4, True), "drawflg": m.load(THIS + DESK(0x1ac), 4, True),
+                    "lock": m.load(THIS + DESK(0x1b6), 1), "newmail": m.load(THIS + DESK(0x1a4), 4, True),
+                    "operate_set": m.load(EV + EVENT(0x778), 2, True), "se": self.se,
                     "reset": int(m.load(GAMEOBJ + 0x4c, 4) == 0)}
             if want != g:
                 bad += 1
@@ -168,7 +189,7 @@ class DesktopAgainstGame(unittest.TestCase):
         self.anm_label = {}
         for i, (off, label) in enumerate(self.SLOTS.items()):
             a = ANMS + 0x200 * i
-            m.store(THIS + off, 4, a)
+            m.store(THIS + DESK(off), 4, a)
             m.store(a + 0xac, 4, 1)          # anmIndex set
             self.anm_label[a] = label
         self.calls = []
@@ -208,9 +229,9 @@ class DesktopAgainstGame(unittest.TestCase):
         for c, g in zip(cases, got):
             dsel, lr, lock, drawflg, start, fl, fi, fo, ft = c
             for off, v in ((0x190, dsel), (0x194, lr), (0x1ac, drawflg)):
-                m.store(THIS + off, 4, v)
-            m.store(THIS + 0x1b4, 1, start)
-            m.store(THIS + 0x1b6, 1, lock)
+                m.store(THIS + DESK(off), 4, v)
+            m.store(THIS + DESK(0x1b4), 1, start)
+            m.store(THIS + DESK(0x1b6), 1, lock)
             for a in self.anm_label:
                 m.store(a + 0x9c, 2, 256)
             self.calls = []
@@ -221,8 +242,8 @@ class DesktopAgainstGame(unittest.TestCase):
             want_spd = [order["in"], order["out"], order["title"]]
             del spd
             port = g["calls"]
-            same = (ret == g["ret"] and m.load(THIS + 0x190, 4, True) == g["dsel"]
-                    and m.load(THIS + 0x1b4, 1) == g["start"] and m.load(THIS + 0x1b6, 1) == g["lock"]
+            same = (ret == g["ret"] and m.load(THIS + DESK(0x190), 4, True) == g["dsel"]
+                    and m.load(THIS + DESK(0x1b4), 1) == g["start"] and m.load(THIS + DESK(0x1b6), 1) == g["lock"]
                     and want_spd == g["spd"]
                     and sorted(x for x in self.calls if x[0] == "set") == sorted(x for x in port if x[0] == "set")
                     and sorted(x for x in self.calls if x[0] == "fwd") == sorted(x for x in port if x[0] == "fwd")
@@ -234,6 +255,7 @@ class DesktopAgainstGame(unittest.TestCase):
         self.assertEqual(bad, 0, f"{bad} of {len(cases)} DrawLogo cases differ")
 
     # NewIconDraw --------------------------------------------------------------
+    @unittest.skipIf(NEW_ICON_DRAW is None, "this disc has no NEW mark")
     def test_new_icon(self):
         from eemu import f_from_py
         m = self.machine()
@@ -451,12 +473,12 @@ class DesktopAgainstGame(unittest.TestCase):
         m = self.machine()
         for o, v in ((0x14, 12), (0x18, 0), (0x1c, 0), (0x20, 0), (0x24, 0), (0x38, 0), (0x40, 6), (0xb0, 8),
                      (0xb4, 3)):
-            m.store(THIS + o, 4, v)
-        m.store(THIS + 0xac, 2, 30)
+            m.store(THIS + NEWS(o), 4, v)
+        m.store(THIS + NEWS(0xac), 2, 30)
         for base, rect in ((0x64, (0, 12, 181, 7)), (0x74, (116, 140, 180, 364)), (0x84, (358, 12, 180, 5)),
                            (0x94, (118, 140, 206, 376))):
             for k, v in enumerate(rect):
-                m.store(THIS + base + 4 * k, 4, f_from_py(float(v)))
+                m.store(THIS + NEWS(base) + 4 * k, 4, f_from_py(float(v)))
         return m
 
     def test_news_move_cur(self):
@@ -464,24 +486,24 @@ class DesktopAgainstGame(unittest.TestCase):
         for n in (1, 2, 5, 11, 12, 13, 23, 69):
             pads = self.pads(rng, 800)
             m = self.news_machine()
-            m.store(THIS + 0x10, 4, n)
+            m.store(THIS + NEWS(0x10), 4, n)
             want = []
             for pd in pads:
                 for o, v in zip((0x2cc, 0x2d0, 0x2d4, 0x2d8), pd):
                     m.store(SYS + o, 4, v)
                 self.se = []
                 m.call(self.NEWS_MOVE_CUR, [THIS])
-                want.append([m.load(THIS + 0x20, 4, True), m.load(THIS + 0x38, 4, True), m.load(THIS + 0x18, 4, True),
-                             m.load(THIS + 0x1c, 4, True), m.load(THIS + 0xac, 2, True), self.se])
+                want.append([m.load(THIS + NEWS(0x20), 4, True), m.load(THIS + NEWS(0x38), 4, True), m.load(THIS + NEWS(0x18), 4, True),
+                             m.load(THIS + NEWS(0x1c), 4, True), m.load(THIS + NEWS(0xac), 2, True), self.se])
             got = ask([f"newscur {n}"] + [f"pad {' '.join(str(v) for v in p)}" for p in pads] + ["end"])[0]
             self.assertEqual(want, got, f"MoveCur over {n} headlines")
 
     def test_news_lengths(self):
         m = self.news_machine()
         mask, html = ANMS, ANMS + 0x1000
-        m.store(THIS + 0x54, 4, mask)
-        m.store(THIS + 0x5c, 4, mask)
-        m.store(THIS + 0x60, 4, html)
+        m.store(THIS + NEWS(0x54), 4, mask)
+        m.store(THIS + NEWS(0x5c), 4, mask)
+        m.store(THIS + NEWS(0x60), 4, html)
         seen = []
         m.hooks[self.p.symbol_named("MakePacket__8ccSpriteFii").value] = \
             lambda mm, a0, *a: seen.append([mm.load(a0 + 0x44, 4), mm.load(a0 + 0x4c, 4)]) or 0
@@ -501,13 +523,13 @@ class DesktopAgainstGame(unittest.TestCase):
         for (kind, a, b, c), g in zip(cases, got):
             seen.clear()
             if kind == "list":
-                m.store(THIS + 0x10, 4, a)
-                m.store(THIS + 0x20, 4, b)
-                m.store(THIS + 0x38, 4, c)
+                m.store(THIS + NEWS(0x10), 4, a)
+                m.store(THIS + NEWS(0x20), 4, b)
+                m.store(THIS + NEWS(0x38), 4, c)
                 m.call(self.NEWS_SET_LENGTH, [THIS])
             else:
                 m.store(html + 0x18, 4, a)
-                m.store(THIS + 0x24, 4, b)
+                m.store(THIS + NEWS(0x24), 4, b)
                 m.call(self.NEWS_WEB_LENGTH, [THIS])
             if seen[0] != g:
                 bad += 1
@@ -528,14 +550,14 @@ class DesktopAgainstGame(unittest.TestCase):
                 pads.append((0, 0, key, 0))
             m = self.news_machine()
             html = ANMS + 0x1000
-            m.store(THIS + 0x60, 4, html)
+            m.store(THIS + NEWS(0x60), 4, html)
             m.store(html + 0x18, 4, h)
             want = []
             for pd in pads:
                 for o, v in zip((0x2cc, 0x2d0, 0x2d4, 0x2d8), pd):
                     m.store(SYS + o, 4, v)
                 m.call(self.NEWS_WEB_MOVE, [THIS])
-                want.append([m.load(THIS + 0x24, 4, True), m.load(THIS + 0x18, 4, True), m.load(THIS + 0x1c, 4, True)])
+                want.append([m.load(THIS + NEWS(0x24), 4, True), m.load(THIS + NEWS(0x18), 4, True), m.load(THIS + NEWS(0x1c), 4, True)])
             got = ask([f"webmove {h}"] + [f"pad {' '.join(str(v) for v in p)}" for p in pads] + ["end"])[0]
             self.assertEqual(want, got, f"WebMove on a page {h} high")
 
@@ -546,11 +568,11 @@ class DesktopAgainstGame(unittest.TestCase):
         from eemu import f_from_py
         m = self.machine()
         for o, v in ((0x0c, 0), (0x10, 0), (0x14, 0), (0x18, 9), (0x1c, n), (0x2c, 0), (0x60, 6), (0x64, 2)):
-            m.store(THIS + o, 4, v)
-        m.store(THIS + 0x5c, 2, 30)
+            m.store(THIS + ACCES(o), 4, v)
+        m.store(THIS + ACCES(0x5c), 2, 30)
         for base, rect in ((0x3c, (240, 12, 156, 5)), (0x4c, (180, 130, 178, 192))):
             for k, v in enumerate(rect):
-                m.store(THIS + base + 4 * k, 4, f_from_py(float(v)))
+                m.store(THIS + ACCES(base) + 4 * k, 4, f_from_py(float(v)))
         return m
 
     def test_acces_list_move(self):
@@ -564,8 +586,8 @@ class DesktopAgainstGame(unittest.TestCase):
                     m.store(SYS + o, 4, v)
                 self.se = []
                 m.call(self.ACC_LIST_MOVE, [THIS])
-                want.append([m.load(THIS + 0x14, 4, True), m.load(THIS + 0x2c, 4, True), m.load(THIS + 0x0c, 4, True),
-                             m.load(THIS + 0x10, 4, True), m.load(THIS + 0x5c, 2, True), self.se])
+                want.append([m.load(THIS + ACCES(0x14), 4, True), m.load(THIS + ACCES(0x2c), 4, True), m.load(THIS + ACCES(0x0c), 4, True),
+                             m.load(THIS + ACCES(0x10), 4, True), m.load(THIS + ACCES(0x5c), 2, True), self.se])
             got = ask([f"acclist {n}"] + [f"pad {' '.join(str(v) for v in p)}" for p in pads] + ["end"])[0]
             self.assertEqual(want, got, f"ListMove over {n} wallpapers")
 
@@ -575,8 +597,8 @@ class DesktopAgainstGame(unittest.TestCase):
         bad = 0
         for (n, top), g in zip(cases, got):
             m = self.acces_machine(n)
-            m.store(THIS + 0xd0, 4, ANMS)
-            m.store(THIS + 0x2c, 4, top)
+            m.store(THIS + ACCES(0xd0), 4, ANMS)
+            m.store(THIS + ACCES(0x2c), 4, top)
             seen = []
             m.hooks[self.p.symbol_named("MakePacket__8ccSpriteFii").value] = \
                 lambda mm, a0, *a: seen.append([mm.load(a0 + o, 4) for o in (0x40, 0x44, 0x48, 0x4c)]) or 0
@@ -592,7 +614,8 @@ class DesktopAgainstGame(unittest.TestCase):
         cases = [[0, 0, 0], [0xffffffff, 0xffffffff, 0xffffffff], [1 << 31, 1 << 16, 0]]
         cases += [[rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(32)] for _ in range(40)]
         got = ask([f"walls {' '.join(map(str, c))}" for c in cases])
-        [insert] = volume.vector_inserts("AddWallList__13Acces_controlFv", "desktop")
+        # Japan's first volumes push in line, into the room the vector has.
+        inserts = volume.vector_inserts("AddWallList__13Acces_controlFv", "desktop")
         wall_tbl = self.p.symbol_named("WallTbl").value
         for c, g in zip(cases, got):
             m = self.machine()
@@ -600,7 +623,7 @@ class DesktopAgainstGame(unittest.TestCase):
             for w, bits in enumerate(c):
                 m.store(save + 0x2238 + 4 * w, 4, bits)
             data = ANMS
-            m.store(THIS + 0, 4, 0)
+            m.store(THIS + 0, 4, 512)
             m.store(THIS + 4, 4, 0)
             m.store(THIS + 8, 4, data)
 
@@ -613,7 +636,8 @@ class DesktopAgainstGame(unittest.TestCase):
                     mm.store(dat + 4 * k, 4, v)
                 mm.store(vec + 4, 4, len(items))
                 return pos
-            m.hooks[insert] = ins
+            for at in inserts:
+                m.hooks[at] = ins
             m.call(self.ACC_ADD_WALL_LIST, [THIS])
             size = m.load(THIS + 4, 4)
             want = [(m.load(data + 4 * k, 4) - wall_tbl) // 0x18 for k in range(size)]
@@ -689,7 +713,7 @@ class DesktopAgainstGame(unittest.TestCase):
                 m.store(save + 0x2250 + 4 * w, 4, bits)
             vecs = {0: ANMS, 0xc: ANMS + 0x1000, 0x18: ANMS + 0x2000}
             for off, data in vecs.items():
-                m.store(THIS + off, 4, 0)
+                m.store(THIS + off, 4, 512)
                 m.store(THIS + off + 4, 4, 0)
                 m.store(THIS + off + 8, 4, data)
 
@@ -860,6 +884,12 @@ class DesktopAgainstGame(unittest.TestCase):
              {20, 30}, ()),
             (("info_now", [b"Only the text", None, None, None]), {30}, ()),
         ]
+        if volume.JAPAN:
+            scenarios += [
+                ((kind, (args[0], wide(args[1]), [wide(x) for x in args[2]]) if kind == "speech" else
+                  [wide(x) for x in args]), pushes, reps) for (kind, args), pushes, reps in scenarios]
+            # The selection bar is found below by the text drawn before it.
+            scenarios = [s for s in scenarios if s[0][0] != "speech" or s[0][1][0] != 3 or s[0][1][1] != b"Orca"]
         for sc, pushes, reps in scenarios:
             want = self.message_run(sc, pushes, repeats=reps)
             got = self.message_port(sc, pushes, repeats=reps)
@@ -873,8 +903,8 @@ class DesktopAgainstGame(unittest.TestCase):
                 self.assertEqual(w, g, f"{sc} frame {f}")
 
     # ccKanji against font.py --------------------------------------------------
+    @unittest.skipIf(volume.JAPAN, "font.py knows America's letters only")
     def test_kanji(self):
-        import font
         fonts = font.Fonts(ELF, os.path.join(ROOT, "work", "infection", "disc", "DATA", "DATA.BIN"))
         tbl = self.p.symbol_named("MailTbl").value
         strings = [b"You have new mail.", b"#0 and #1 %0%9%A #Rred#W #Ggreen #Bblue #Yyellow",
@@ -912,6 +942,70 @@ class DesktopAgainstGame(unittest.TestCase):
                         diff = [i // 2 for i in range(0, len(a), 2) if a[i:i + 2] != b[i:i + 2]]
                         print("kanji", kt, s, k.clm, g["clm"], want_q[:2], g["quads"][:2], "texture bytes", diff[:8])
             self.assertEqual(bad, 0, f"kt {kt}: {bad} of {len(strings)} strings differ")
+
+    @unittest.skipUnless(volume.JAPAN, "Japan's sheets of kanji")
+    def test_kanji_japan(self):
+        game = JapaneseText(self.p)
+        strings = self.japanese_strings()
+        for kt, port_kt in (0, 0), (1, 3):
+            screen = font.Screen()
+            got = ask([f"kanji {port_kt} {screen.sx} {screen.sy} {screen.ox} {screen.oy} {s.hex()}" for s in strings])
+            bad = 0
+            for s, g in zip(strings, got):
+                tex, clm, quads, _ = game.disp(s, kt)
+                # This engine sends what lies outside the screen too.
+                quads = [[list(rgba), *(list(p) for p in points)] for rgba, *points in quads
+                         if points[1][0] <= 0x9000 and points[3][0] >= 0x7000]
+                want = {"clm": clm, "tex": tex.hex(), "quads": quads, "len": game.strlen(s)}
+                # An escape in a menu's slot never ends the disc's loop.
+                if b"#" in s or b"%" in s:
+                    g.pop("slot")
+                else:
+                    want["slot"] = game.strcat(s, 9).hex()
+                g["quads"] = [[[v & 0xffffffff for v in p] for p in q[:5]] for q in g["quads"]]
+                wrong = [k for k in want if want[k] != g[k]]
+                if wrong:
+                    bad += 1
+                    if bad < 6:
+                        print("kanji", kt, s, wrong, [(want[k], g[k]) for k in wrong if k != "tex"])
+            self.assertEqual(bad, 0, f"kt {kt}: {bad} of {len(strings)} strings differ")
+
+    def japanese_strings(self):
+        """The mail's own lines, every row of the sheets, every escape, the
+        characters that become one, and bytes that are no character. 0x839f to
+        0x8645, Greek to box drawing, are left out: the game takes them from
+        the memory before its sheets, and no text of the disc has any."""
+        sjis = [bytes([hi, lo]) for hi in (*range(0x81, 0xa0), *range(0xe0, 0xf0)) for lo in range(0x40, 0xfd)
+                if lo != 0x7f and not 0x839f <= hi << 8 | lo <= 0x8645]
+        sjis += [bytes([0x83, lo]) for lo in (0xa2, 0xa6, 0xa9, 0xb0, 0xb6)]
+        strings = [b"", b"#0 and #1", b"#0\x81\x40#1", wide(b"#Rred#W #Ggreen #Bblue #Yyellow"), b"#R#G#B#Y#W#Q#",
+                   wide(b"a%0%9b%A%Zc%a%zd"), b"%!%-%\x80", b"A\xb1\xb2B\x82\xa0C", wide(b"#" + b"m" * 60)]
+        strings += [b"%" + bytes([k]) for k in range(0x21, 0x7f)]
+        strings += [b"".join(sjis[i:i + 40]) for i in range(0, len(sjis), 40)]
+        rng = random.Random(9)
+        pieces = sjis + [b"#0", b"#1", b"#R", b"#W", b"#B", b"%A", b"%c", b"%9", b"x", b" ", b"\xc0"]
+        strings += [b"".join(rng.choices(pieces, weights=[1] * len(sjis) + [400] * 11, k=rng.randrange(1, 30)))
+                    for _ in range(120)]
+        mm, tbl = run_ctors(self.p), self.p.symbol_named("MailTbl")
+        text = lambda va: bytes(mm.mem[va:mm.mem.index(0, va)]) if va else b""  # noqa: E731
+        for rec in range(tbl.value, tbl.value + tbl.size, 3 * 0x48):
+            strings += [text(mm.load(rec + 0x0c, 4)), text(mm.load(rec + 0x10, 4))]
+            body = mm.load(rec + 0x1c, 4)
+            for _ in range(min(3, mm.load(rec + 0x18, 4)) if body else 0):
+                strings.append(text(body))
+                body += len(strings[-1]) + 1
+        return strings
+
+
+class JapaneseText(font.Game):
+    """`font.Game` on Japan's `ccKanji`: one texture at +0xd8, its paper the
+    palette's clear colour, and `kt` only the size."""
+
+    def _kanji(self, kt, th, *args, **kwargs):
+        super()._kanji(kt, th, *args, **kwargs)
+        self.m.store(self.OBJ + 0xd8, 4, self.TEXA)
+        self.m.mem[self.TEXA:self.TEXA + font.TEX_W * th] = b"\x11" * (font.TEX_W * th)
+        self.m.f[12] = self.m.f[13] = 0x3f800000      # Disp's scale
 
 
 if __name__ == "__main__":

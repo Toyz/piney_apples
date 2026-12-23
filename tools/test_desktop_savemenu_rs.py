@@ -37,6 +37,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 inf_va = functools.partial(va, overlay='desktop')  # this overlay's globals
 
@@ -48,6 +49,7 @@ OK, CANCEL, UP, DOWN = M.OK, M.CANCEL, M.UP, M.DOWN
 SAVESYS, MCOBJ = 0x01850000, 0x01852000
 CCMSG = inf_va(0x00378a8c)
 LIST8, LIST9 = 0x50 + 8 * 32, 0x50 + 9 * 32
+LAST, RESULT = 10, 16  # where a frame's state has list 9's last result and ccSaveSys's
 
 
 def nested_call(m, addr, args, limit=50_000_000):
@@ -212,8 +214,9 @@ class Scenario:
         # volume's number (the ending's clear_count).
         self.patches = [(0x7488, struct.pack("<I", M.SAVE_BASE)), (0x7496, bytes([7])), (0x842a, bytes([VOL]))]
 
-    def card(self, port, present=1, ps2=1, formatted=1, full=0, failwrite=0, failsys=0, failfmt=0):
-        self.setup.append(("card", port, present, ps2, formatted, full, failwrite, failsys, failfmt))
+    def card(self, port, present=1, ps2=1, formatted=1, full=0, failwrite=0, failsys=0, failfmt=0,
+             faildir=0):
+        self.setup.append(("card", port, present, ps2, formatted, full, failwrite, failsys, failfmt, faildir))
         return self
 
     def file(self, port, name, data):
@@ -267,7 +270,7 @@ class Scenario:
         card = Card()
         for s in self.setup:
             if s[0] == "card":
-                keys = ("present", "ps2", "formatted", "full", "failwrite", "failsys", "failfmt")
+                keys = ("present", "ps2", "formatted", "full", "failwrite", "failsys", "failfmt", "faildir")
                 card.ports[s[1]].update(dict(zip(keys, s[2:])))
             else:
                 card.ports[s[1]]["dir"] = 1
@@ -313,6 +316,11 @@ def port(scenarios):
             cur = {}
             continue
         o = {"pk": [], "ev": [], "st": j["st"][:5] + j["save"][:11] + j["sys"]}
+        # Results by the disc's own message numbers: list 9's last, a
+        # halfword, and ccSaveSys's.
+        last = volume.own_result(o["st"][LAST] & 0xFFFF)
+        o["st"][LAST] = last - ((last & 0x8000) << 1)
+        o["st"][RESULT] = volume.own_result(o["st"][RESULT])
         for e in j["ev"]:
             if e[0] == "pk":
                 o["pk"].append((e[1], e[2], e[3], e[4], e[5], e[6], e[7]))
@@ -321,7 +329,7 @@ def port(scenarios):
             elif e[0] in ("disp_info", "disp_msg"):
                 o["ev"].append((e[0], e[1]))
         for r in j["req"]:
-            o["ev"].append(tuple(r))
+            o["ev"].append(("se", volume.own_se(r[1])) if r[0] == "se" else tuple(r))
         cur[j["f"]] = o
     return runs
 
@@ -441,14 +449,14 @@ class SaveMenusAgainstGame(unittest.TestCase):
             with self.subTest(s.name):
                 w = self.compare(s, g)
                 st = [f["st"] for _, f in sorted(w["frames"].items()) if f["st"]]
-                seen |= {x[16] for x in st}
+                seen |= {x[RESULT] for x in st}
                 if s.name != "random pads":
                     self.assertEqual(st[-1][0], -1, f"{s.name}: the menu closes")
         v = 2 * (VOL - 1)
         for r in (0x1, 0x2, 0x4, 0xd, 0x19, 0x100a, 0x101c, 0x1022, 0x1026, 0x102a + v, 0x1032 + v, 0x2005, 0x2006,
                   0x2007, 0x2008, 0x2009, 0x201d, 0x2023, 0x800b, 0x801e, 0x801f, 0x802b + v, 0x8033 + v, 0x10020,
                   0x10024):
-            self.assertIn(r, seen, f"no scenario reached result {r:#x}")
+            self.assertIn(volume.own_result(r), seen, f"no scenario reached result {r:#x}")
 
     def test_saved_clear_data(self):
         """The first scenario's save: the second file holds the save, its

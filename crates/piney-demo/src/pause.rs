@@ -7,7 +7,9 @@
 //! a controller back, the START line, and START ends it. See
 //! docs/engine/overview.md ("The pause").
 
+use piney_data::volume::Volume;
 use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::font;
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::LayerView;
 
@@ -87,23 +89,14 @@ pub struct Pause {
 }
 
 /// The mother's test (INF 0x00167d28): a playing mode, `pauseFlag` clear,
-/// no controller.
-pub fn starts(playing: bool, pause_flag: bool, plugged: bool) -> bool {
-    playing && !pause_flag && !plugged
+/// no controller. Japan's Vol. 1 has no pause: its mother goes on.
+pub fn starts(volume: Volume, playing: bool, pause_flag: bool, plugged: bool) -> bool {
+    volume != Volume::InfJp && playing && !pause_flag && !plugged
 }
 
-/// `ccFont::SetType(t)` for the pause's two types: the cell's grid (`wu`,
-/// `wv` in 1/16 texels, cells a row), its texels and its size.
-pub fn font_type(s: &mut Sprite, t: i32) {
-    (s.wu, s.wv, s.su, s.sv, s.wi, s.sx, s.sy) = font_cells(t);
-}
-
-/// `SetType(t)`'s fields: `wu`, `wv`, `su`, `sv`, cells a row, `sx`, `sy`.
-pub fn font_cells(t: i32) -> (i32, i32, i32, i32, i32, f32, f32) {
-    match t {
-        1 => (0, 0, 12, 16, 16, 12.0, 16.0),
-        _ => (2048, 2688, 8, 12, 16, 8.0, 12.0),
-    }
+/// The size of a cell of the pause's two types (`ccFont::SetType`).
+fn cell(kind: i32) -> (f32, f32) {
+    if kind == 1 { (12.0, 16.0) } else { (8.0, 12.0) }
 }
 
 impl Pause {
@@ -142,7 +135,7 @@ impl Pause {
         }
         let mut f = Frame { fades: self.fade.advance(), ..Frame::default() };
         let at = |kind: i32, x: f32, y: f32| {
-            let (.., sx, sy) = font_cells(kind);
+            let (sx, sy) = cell(kind);
             (x * sx, y * sy)
         };
         let (dx, dy) = at(1, 16.0, 10.0);
@@ -165,40 +158,24 @@ impl Pause {
 /// `fontSys` as `fontInit` and `fontSetup` make it (main 0x0015c900,
 /// 0x0015ca70): a 512-packet TF sprite on `xasc00`'s `TEX_xasc00`, its own
 /// palette. It sends to `ccSys.stillLayer`, drawn here over the rest.
-pub fn font(archive: &piney_data::archive::Archive) -> piney_data::Result<Sprite> {
-    use piney_data::Error;
-    let ccs = piney_data::ccs::Ccs::parse(archive.inflate_named("xasc00")?)?;
-    let object =
-        ccs.find_object(piney_data::names::TEX_XASC00).ok_or_else(|| Error::NotFound("xasc00::TEX_xasc00".into()))?;
-    let (textures, _) = piney_data::texture::read(&ccs)?;
-    let t = textures
-        .iter()
-        .find(|t| t.object == object)
-        .ok_or_else(|| Error::NotFound(piney_data::names::TEX_XASC00.into()))?;
-    let tex = piney_render::TexRef::Ccs { file: "xasc00".into(), texture: object, clut: t.clut };
-    Ok(Sprite::mask(piney_desktop::draw::layers::FONT_LAYER, tex, 1 << t.th, 512))
+pub fn font_sprite(archive: &piney_data::archive::Archive) -> piney_data::Result<Sprite> {
+    let t = font::texture(archive).ok_or_else(|| piney_data::Error::NotFound("xasc00::TEX_xasc00".into()))?;
+    Ok(Sprite::mask(piney_desktop::draw::layers::FONT_LAYER, t.tex, t.tex_h, 512))
 }
 
 /// The texts on `fontSys` (`ccSpriteColorTable[20]`, alpha 128), each a
-/// `MakePacketStr(text, 0)`: a cell for each byte in 0x21-0x7f (code
-/// `c - 0x20`), every byte a cell's width on.
-pub fn draw_texts(ctx: &mut Ctx, font: &mut Sprite, texts: &[Text]) {
+/// `MakePacketStr(text, 0)`.
+pub fn draw_texts(ctx: &mut Ctx, sprite: &mut Sprite, texts: &[Text]) {
     let view = LayerView::default_layer();
     let t = piney_data::tables::kanji::shared().sprite_color_table[COLOUR];
-    font.colour = [t[0], t[1], t[2], 0x80];
+    sprite.colour = [t[0], t[1], t[2], 0x80];
     for x in texts {
-        font_type(font, x.kind);
-        font.dx = x.dx;
-        font.dy = x.dy;
-        for &c in x.text.iter().take_while(|&&c| c != 0) {
-            if (0x21..0x80).contains(&c) {
-                font.make_packet(c - 0x20, &view);
-            } else {
-                font.dx = piney_desktop::eef::add(font.dx, font.sx);
-            }
-        }
+        font::set_type(sprite, x.kind);
+        sprite.dx = x.dx;
+        sprite.dy = x.dy;
+        font::put_str(sprite, &x.text, &view);
     }
-    font.send(&mut ctx.layers);
+    sprite.send(&mut ctx.layers);
 }
 
 #[cfg(test)]

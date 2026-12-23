@@ -694,7 +694,7 @@ fn load_from_the_card() {
     }
     let dir = empty_card();
     let mut card = FilesCard::slot1(piney_data::volume::Volume::Inf, &dir);
-    assert!(card.make_dir(0));
+    assert!(card.make_dir(0).is_ok());
     let mut data = SaveState::fresh().save.bytes().to_vec();
     data[0x8400..0x8404].copy_from_slice(&123_456i32.to_le_bytes());
     let sum = data.iter().fold(0u16, |s, &b| s.wrapping_add(u16::from(b)));

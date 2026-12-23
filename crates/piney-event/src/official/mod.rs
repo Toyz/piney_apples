@@ -11,12 +11,13 @@ pub mod elf;
 pub mod locate;
 
 use piney_data::le::Le;
+use piney_data::sound::number;
 use piney_data::volume::PerVolume;
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
 use crate::error::{Error, Result};
-use crate::ir::{Block, Cond, CondKind, Event, GameText, MAX_BLOCKS, Message, OpKind, Script, TagKind};
+use crate::ir::{Block, Cond, CondKind, Event, GameText, MAX_BLOCKS, Message, Op, OpKind, Script, TagKind};
 pub use elf::Executable;
 pub use locate::{Dialect, Layout, locate};
 
@@ -250,8 +251,37 @@ const TAGS: &[TagKind] = {
     &[BlockDone, Phase, GameStatus, InPoint, Scene, InTown, InField, InDungeon, Status, StatusRange]
 };
 
+/// Infection's codes Japanese Vol. 1's interpreter has not: its own run on
+/// without them, to its 156, Infection's 163 (INFJ main 0x001a18cc). Two that
+/// remain do something else there: [`OLDER_OPS`].
+const LATER_CODES: [i16; 7] = [46, 47, 82, 99, 109, 129, 152];
+
+/// Infection's codes that Japanese Vol. 1 gives another instruction. 134 is a
+/// hole in Infection's table, and 151 only shows the conditions again there.
+const OLDER_OPS: [(i16, OpKind); 2] = [(134, OpKind::ClearConditions), (151, OpKind::RestoreConditions)];
+
+/// The last of Infection's codes Japanese Vol. 1 has: `BattleReady`.
+const LAST_OLDER_CODE: i16 = 163;
+
+/// Japanese Vol. 1's `code` as Infection numbers it.
+fn from_older(code: i16) -> Option<i16> {
+    let same = LATER_CODES.into_iter().fold(code, |c, later| if c >= later { c + 1 } else { c });
+    (1..=LAST_OLDER_CODE).contains(&same).then_some(same)
+}
+
+/// Infection's `code` as Japanese Vol. 1 numbers it.
+fn to_older(code: i16) -> Option<i16> {
+    (code <= LAST_OLDER_CODE && !LATER_CODES.contains(&code))
+        .then(|| code - LATER_CODES.iter().filter(|&&later| later < code).count() as i16)
+}
+
 /// The instruction a code stands for in `d`.
 pub fn op_kind(d: Dialect, code: i16) -> Option<OpKind> {
+    if d == Dialect::InfectionJp {
+        let code = from_older(code)?;
+        let own = OLDER_OPS.iter().find(|&&(c, _)| c == code).map(|&(_, k)| k);
+        return own.or_else(|| op_kind(Dialect::Infection, code));
+    }
     match (code, d) {
         (99, Dialect::Infection) => Some(OpKind::Noise3),
         (99, _) => Some(OpKind::Noise),
@@ -264,6 +294,11 @@ pub fn op_kind(d: Dialect, code: i16) -> Option<OpKind> {
 
 /// The code for an instruction in `d`, if that volume has it.
 pub fn op_code(d: Dialect, k: OpKind) -> Option<i16> {
+    let older = OLDER_OPS.iter().find(|&&(_, own)| own == k).map(|&(c, _)| c);
+    if d == Dialect::InfectionJp {
+        let code = older.or_else(|| op_code(Dialect::Infection, k))?;
+        return to_older(code).filter(|&c| op_kind(d, c) == Some(k));
+    }
     match k {
         OpKind::Noise3 => (d == Dialect::Infection).then_some(99),
         OpKind::Noise => (d != Dialect::Infection).then_some(99),
@@ -273,12 +308,54 @@ pub fn op_code(d: Dialect, k: OpKind) -> Option<i16> {
     }
 }
 
-pub fn cond_kind(code: i16) -> Option<CondKind> {
-    usize::try_from(code).ok().and_then(|c| c.checked_sub(1)).and_then(|i| CONDS.get(i)).copied()
+/// The last operands `d`'s own instruction does not take, as the values it acts
+/// by: Japanese Vol. 1's `entry_mc` always opens one circle (INFJ main
+/// 0x001adbf0).
+fn implied(d: Dialect, k: OpKind) -> &'static [i16] {
+    match (d, k) {
+        (Dialect::InfectionJp, OpKind::EntryMc) => &[1],
+        _ => &[],
+    }
 }
 
-pub fn cond_code(k: CondKind) -> i16 {
-    CONDS.iter().position(|&x| x == k).unwrap() as i16 + 1
+/// `sound`'s command that plays the sound effect its next operand numbers.
+const PLAY_SE: i16 = 4;
+
+/// The instruction with `d`'s own sound effect number as the engine's
+/// (`piney_data::sound::number`).
+fn from_own_sound(d: Dialect, op: Op) -> Op {
+    match op {
+        Op::Sound { cmd: PLAY_SE, p0, p1, p2 } => {
+            Op::Sound { cmd: PLAY_SE, p0: number::from_own(d.disc(), p0.into()) as i16, p1, p2 }
+        }
+        op => op,
+    }
+}
+
+/// [`from_own_sound`] undone.
+fn to_own_sound(d: Dialect, op: &Op) -> Result<Op> {
+    match *op {
+        Op::Sound { cmd: PLAY_SE, p0, p1, p2 } => {
+            let own = number::to_own(d.disc(), p0.into())
+                .ok_or_else(|| Error::format(format!("sound effect {p0} does not exist in {d:?}")))?;
+            Ok(Op::Sound { cmd: PLAY_SE, p0: own as i16, p1, p2 })
+        }
+        _ => Ok(*op),
+    }
+}
+
+/// The conditions `d` has: Japanese Vol. 1 lacks the last two, the volume
+/// and the room (INFJ main 0x001a01a0).
+fn conds(d: Dialect) -> &'static [CondKind] {
+    if d == Dialect::InfectionJp { &CONDS[..CONDS.len() - 2] } else { CONDS }
+}
+
+pub fn cond_kind(d: Dialect, code: i16) -> Option<CondKind> {
+    usize::try_from(code).ok().and_then(|c| c.checked_sub(1)).and_then(|i| conds(d).get(i)).copied()
+}
+
+pub fn cond_code(d: Dialect, k: CondKind) -> Option<i16> {
+    conds(d).iter().position(|&x| x == k).map(|i| i as i16 + 1)
 }
 
 pub fn tag_kind(code: i16) -> Option<TagKind> {
@@ -297,6 +374,7 @@ const CURRENT: i16 = -2;
 
 #[derive(Clone)]
 struct Reader<'a> {
+    d: Dialect,
     s: &'a [i16],
     pos: usize,
 }
@@ -326,7 +404,7 @@ impl Reader<'_> {
             if code == 0 {
                 return Ok(out);
             }
-            let Some(k) = cond_kind(code) else { return self.err(at, format!("condition {code} has no case")) };
+            let Some(k) = cond_kind(self.d, code) else { return self.err(at, format!("condition {code} has no case")) };
             let args = self.take(k.arity())?;
             out.push(k.build(args).unwrap());
         }
@@ -336,7 +414,7 @@ impl Reader<'_> {
 /// A script from the start of its array. Returns the script and the number
 /// of shorts it takes, up to and including the -1.
 pub fn decode(d: Dialect, shorts: &[i16]) -> Result<(Script, usize)> {
-    let mut r = Reader { s: shorts, pos: 0 };
+    let mut r = Reader { d, s: shorts, pos: 0 };
     let mut script = Script { open: r.conds()?, blocks: Vec::new() };
     for _ in 0..MAX_BLOCKS {
         if r.peek()? == END {
@@ -358,8 +436,9 @@ pub fn decode(d: Dialect, shorts: &[i16]) -> Result<(Script, usize)> {
                 break;
             }
             let Some(k) = op_kind(d, code) else { return r.err(at, format!("instruction {code} has no case")) };
-            let args = r.take(k.arity())?;
-            b.ops.push(k.build(args).unwrap());
+            let implied = implied(d, k);
+            let args = [r.take(k.arity() - implied.len())?, implied].concat();
+            b.ops.push(from_own_sound(d, k.build(&args).unwrap()));
         }
         script.blocks.push(b);
     }
@@ -375,26 +454,33 @@ pub fn encode(d: Dialect, s: &Script) -> Result<Vec<i16>> {
         return Err(Error::format(format!("{} blocks; the game walks at most {MAX_BLOCKS}", s.blocks.len())));
     }
     let mut out = Vec::new();
-    let conds = |out: &mut Vec<i16>, cs: &[Cond]| {
+    let conds = |out: &mut Vec<i16>, cs: &[Cond]| -> Result<()> {
         for c in cs {
-            out.push(cond_code(c.kind()));
+            let code = cond_code(d, c.kind())
+                .ok_or_else(|| Error::format(format!("the condition {} does not exist in {d:?}", c.name())))?;
+            out.push(code);
             out.extend(c.args());
         }
         out.push(0);
+        Ok(())
     };
-    conds(&mut out, &s.open);
+    conds(&mut out, &s.open)?;
     for b in &s.blocks {
         for t in &b.tags {
             out.push(CURRENT);
             out.push(tag_code(t.kind()));
             out.extend(t.args());
         }
-        conds(&mut out, &b.conds);
+        conds(&mut out, &b.conds)?;
         for o in &b.ops {
             let code =
                 op_code(d, o.kind()).ok_or_else(|| Error::format(format!("{} does not exist in {d:?}", o.name())))?;
+            let args = to_own_sound(d, o)?.args();
+            let own = args.strip_suffix(implied(d, o.kind())).ok_or_else(|| {
+                Error::format(format!("{} always ends with {:?} in {d:?}", o.name(), implied(d, o.kind())))
+            })?;
             out.push(code);
-            out.extend(o.args());
+            out.extend(own);
         }
         out.push(0);
     }
@@ -645,26 +731,45 @@ mod tests {
     #[test]
     fn code_tables_cover_every_kind() {
         for &k in OpKind::ALL {
-            let codes: Vec<_> = [Dialect::Infection, Dialect::Mutation, Dialect::Outbreak, Dialect::Quarantine]
-                .map(|d| op_code(d, k))
-                .into();
-            assert!(codes.iter().any(|c| c.is_some()), "{k:?} has no code");
-            for (d, c) in
-                [Dialect::Infection, Dialect::Mutation, Dialect::Outbreak, Dialect::Quarantine].iter().zip(codes)
-            {
-                if let Some(c) = c {
-                    assert_eq!(op_kind(*d, c), Some(k));
-                }
+            let codes = Dialect::ALL.map(|d| (d, op_code(d, k)));
+            assert!(codes.iter().any(|(_, c)| c.is_some()), "{k:?} has no code");
+            for (d, c) in codes {
+                assert!(c.is_none_or(|c| op_kind(d, c) == Some(k)), "{k:?} in {d:?}");
             }
         }
         assert_eq!(OPS.len(), 165);
-        assert_eq!(cond_code(CondKind::InRoom), 40);
-        assert_eq!(tag_code(TagKind::StatusRange), 11);
-        for &k in CondKind::ALL {
-            assert_eq!(cond_kind(cond_code(k)), Some(k));
+        for d in Dialect::ALL {
+            for &k in CondKind::ALL {
+                assert!(cond_code(d, k).is_none_or(|c| cond_kind(d, c) == Some(k)), "{k:?} in {d:?}");
+            }
         }
+        assert_eq!(cond_code(Dialect::Infection, CondKind::InRoom), Some(40));
+        assert_eq!(cond_code(Dialect::InfectionJp, CondKind::InRoom), None);
+        assert_eq!(tag_code(TagKind::StatusRange), 11);
         for &k in TagKind::ALL {
             assert_eq!(tag_kind(tag_code(k)), Some(k));
+        }
+    }
+
+    /// Japanese Vol. 1's 156 codes: each has an instruction, and one alone.
+    #[test]
+    fn the_older_codes_run_on() {
+        let d = Dialect::InfectionJp;
+        for code in 1..=156 {
+            let k = op_kind(d, code).unwrap_or_else(|| panic!("no instruction {code}"));
+            assert_eq!(op_code(d, k), Some(code), "{k:?}");
+        }
+        assert_eq!((op_kind(d, 0), op_kind(d, 157)), (None, None));
+        for (code, k) in [
+            (45, OpKind::Radiator),
+            (46, OpKind::Camera),
+            (81, OpKind::CallLock),
+            (128, OpKind::ClearConditions),
+            (145, OpKind::RestoreConditions),
+            (146, OpKind::PlayerSkill),
+            (156, OpKind::BattleReady),
+        ] {
+            assert_eq!(op_kind(d, code), Some(k), "{code}");
         }
     }
 

@@ -6,6 +6,8 @@
 //! `ccKanji` `Init(3, 16)` in `ccSpriteColorTable[7]`; icons, cursors and
 //! window tiles are cells of `TEX_xddcurs1` (64 x 64).
 
+mod first;
+
 use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};
 use crate::keys::Keys;
 use piney_data::keyed::Keyed;
@@ -15,7 +17,7 @@ use piney_input::repeat::CurRepeat;
 use glam::Vec3;
 use piney_data::tables::desktop;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Revision, Volume};
 use piney_data::vu0;
 use piney_input::{Buttons, Pad};
 use piney_render::TexRef;
@@ -23,7 +25,7 @@ use piney_render::TexRef;
 use crate::assets::{Assets, SceneFile};
 use crate::content::{self, Mail, ReMail, Rows};
 use crate::draw::anm::{Anm, Ctx, Instance, draw_model};
-use crate::draw::kanji::{Fonts, Kanji, Names};
+use crate::draw::kanji::{Fonts, Kanji, Names, dec2sjis};
 use crate::draw::layers::{KANJI_LAYER, RES_LAYER, RESK_LAYER};
 use crate::draw::sprite::Sprite;
 use crate::draw::view::LayerView;
@@ -36,9 +38,50 @@ pub const ROWS: i32 = 14;
 /// `shiftRemit`, `UpRemit`: where the list starts scrolling down / up.
 pub const SHIFT_REMIT: i32 = 9;
 pub const UP_REMIT: i32 = 4;
-/// Row pitch and first row of the list and a body.
+/// Row pitch of the list and a body.
 pub const ROW_H: i32 = 17;
-pub const ROW_Y: i32 = 48;
+
+/// Where the mailer's texts go, by region (`WriteTitle`, `WriteMail`,
+/// `PreviewRes`; INFJ desktop.prg 0x003ea830, 0x003ea560, 0x003ebff0).
+struct Places {
+    /// First row of the list and a body.
+    row_y: i32,
+    body_x: f32,
+    title_x: f32,
+    from_x: f32,
+    /// An open mail's title and sender: their x, and their y.
+    head: ([f32; 2], f32),
+    /// The first row's read and unread icon.
+    icon_y: i32,
+    /// The count of new mails.
+    count_y: f32,
+}
+
+impl Places {
+    fn of(region: Region) -> Places {
+        region.pick(
+            Places {
+                row_y: 48,
+                body_x: 8.0,
+                title_x: 139.0,
+                from_x: 20.0,
+                head: ([140.0, 22.0], 24.0),
+                icon_y: 48,
+                count_y: 3.0,
+            },
+            Places {
+                row_y: 44,
+                body_x: 15.0,
+                title_x: 134.0,
+                from_x: 15.0,
+                head: ([134.0, 15.0], 22.0),
+                icon_y: 47,
+                count_y: 1.0,
+            },
+        )
+    }
+}
+
 /// `laysize` (x, y, hi, wid): the list's frame on the kanji layer.
 pub const LAYSIZE: [f32; 4] = [167.0, 70.0, 250.0, 318.0];
 /// `scrsize` (x, y, hi, wid): the scroll bar's travel and width.
@@ -75,25 +118,25 @@ struct Strings {
 
 /// The disc's texts, never changed: a state writes none of them.
 impl piney_data::keyed::OfVolume for Strings {
-    fn of_volume(_: Volume) -> Strings {
-        Strings::new()
+    fn of_volume(v: Volume) -> Strings {
+        Strings::of(v)
     }
 }
 
 impl Strings {
-    /// The mailer's `STR_` texts, alike on the four volumes
-    /// (`piney_data::tables::desktop`'s `MAIL_`); `mail` is "You have ",
+    /// The mailer's `STR_` texts (`piney_data::tables::desktop`'s `MAIL_`); `mail` is "You have ",
     /// " new mail.", "No new mail.", " new mails.".
-    fn new() -> Self {
+    fn of(volume: Volume) -> Self {
+        let t = desktop::of(volume);
         Strings {
-            yes: encode(desktop::shared().mail_yes),
-            no: encode(desktop::shared().mail_no),
-            nores: encode(desktop::shared().mail_nores),
-            send_comp: encode(desktop::shared().mail_send_comp),
-            sel_remail: encode(desktop::shared().mail_sel_remail),
-            send_mail: encode(desktop::shared().mail_send_mail),
-            newmail: encode(desktop::shared().mail_newmail),
-            mail: desktop::shared().mail_count.iter().map(|s| encode(s)).collect(),
+            yes: encode(t.mail_yes),
+            no: encode(t.mail_no),
+            nores: encode(t.mail_nores),
+            send_comp: encode(t.mail_send_comp),
+            sel_remail: encode(t.mail_sel_remail),
+            send_mail: encode(t.mail_send_mail),
+            newmail: encode(t.mail_newmail),
+            mail: t.mail_count.iter().map(|s| encode(s)).collect(),
         }
     }
 }
@@ -166,13 +209,14 @@ pub struct Mailer {
     mail: Option<usize>,
     /// SetMailData's text is live (+0xf8, +0x10c).
     mail_text: bool,
-    /// PreviewRes's text (+0x104 / +0x110) and the copy kept after a send
-    /// (+0x17c / +0x180).
-    res_text: bool,
+    /// PreviewRes's text (+0x104 / +0x110), by the mail and reply it was
+    /// made for, and the copy kept after a send (+0x17c / +0x180).
+    res_text: Option<(usize, i32)>,
     tmp_res_text: bool,
     /// ResWindow_Control's four kanji (+0x100) exist.
     res_kanji: bool,
-    res_kanji_alpha: u8,
+    /// Their alphas: the first text's, and the other three's.
+    res_kanji_alpha: [u8; 2],
     info_alpha: u8,
     /// The sender's photo (`NowPhot`): a `PhotName` index and where.
     now_phot: Option<(usize, Vec3)>,
@@ -195,7 +239,7 @@ impl Mailer {
         let curs = cursor_texture(&assets.desk);
         let mut mailer = Mailer {
             desk: assets.desk.clone(),
-            strings: Strings::new(),
+            strings: Strings::of(assets.volume),
             parody,
             volume: assets.volume,
             count,
@@ -230,10 +274,10 @@ impl Mailer {
             counter: 0,
             mail: None,
             mail_text: false,
-            res_text: false,
+            res_text: None,
             tmp_res_text: false,
             res_kanji: false,
-            res_kanji_alpha: 128,
+            res_kanji_alpha: [128; 2],
             info_alpha: 128,
             now_phot: None,
             mailview: Anm::new(),
@@ -338,7 +382,8 @@ impl Mailer {
 
     /// `MainMailer` (0x00408350). Returns -1 to leave.
     pub fn main(&mut self, x: &mut MailCtx, pad: &Pad) -> i32 {
-        let k = Keys::of(pad, x.save);
+        // Every test of the mailer's asks for the menu, but the gate's two.
+        let k = x.keys(pad).asked();
         match self.mail_mode {
             0 => {
                 if self.list.is_empty() {
@@ -394,7 +439,7 @@ impl Mailer {
     fn gate(&mut self, k: Keys) {
         if self.reflg == 0 && k.direct & k.ok == 0 {
             self.reflg = 1;
-        } else if k.push & k.cancel != 0 {
+        } else if k.any_push & k.cancel != 0 {
             self.rep.push_flg = 0;
             self.rep.push_cnt = 0;
         }
@@ -434,27 +479,23 @@ impl Mailer {
         }
     }
 
-    /// `MoveLine(pos, line)` (0x0040cc10): a body's scroll.
+    /// `MoveLine(pos, line)` (0x0040cc10): a body's scroll. Japan's first
+    /// two volumes sound at its ends too.
     fn move_body(&mut self, x: &mut MailCtx, k: Keys, which: Scroll, line: i32) {
         self.gate(k);
         let mut pos = self.scroll(which);
+        let always = self.volume.revision() < Revision::Inf;
         if self.rep.step(&k, Buttons::UP.bits()) {
-            pos -= 1;
-            if pos < 0 {
-                pos = 0;
-            } else {
+            if pos > 0 || always {
                 x.req.push(Request::Se(Se(6)));
             }
+            pos = (pos - 1).max(0);
         } else if self.rep.step(&k, Buttons::DOWN.bits()) {
-            pos += 1;
-            if line < pos + ROWS {
-                pos -= 1;
-            } else {
+            let more = pos + 1 + ROWS <= line;
+            if more || always {
                 x.req.push(Request::Se(Se(6)));
             }
-            if pos < 0 {
-                pos = 0;
-            }
+            pos = (pos + i32::from(more)).max(0);
         }
         *self.scroll_mut(which) = pos;
     }
@@ -537,9 +578,10 @@ impl Mailer {
         let mut sel_row = 0;
         let s = self.icon_scale;
         let view = x.views.kanji;
+        let at = Places::of(x.fonts.region());
         for (r, &m) in self.list.iter().skip(top.max(0) as usize).take(ROWS as usize).enumerate() {
             let r = r as i32;
-            let y = (ROW_Y + ROW_H * r) as f32;
+            let y = (at.row_y + ROW_H * r) as f32;
             let mail = row(&self.table, &self.port, m);
             let (mut title, mut from) = (Vec::new(), Vec::new());
             if self.mail_no == top + r {
@@ -549,8 +591,8 @@ impl Mailer {
             }
             title.extend_from_slice(&mail.title);
             from.extend_from_slice(&mail.from);
-            x.text(KANJI_LAYER, &view, 139.0, y, &title, true);
-            x.text(KANJI_LAYER, &view, 20.0, y, &from, true);
+            x.text(KANJI_LAYER, &view, at.title_x, y, &title, true);
+            x.text(KANJI_LAYER, &view, at.from_x, y, &from, true);
             let mk = &mut self.mask;
             if self.flags[m].mail_flg == 0 {
                 let (wu, wv, w, h) = cell::UNREAD;
@@ -560,7 +602,7 @@ impl Mailer {
                 mk.cx = mul(-6.0, s);
                 mk.cy = mul(-17.0, s);
                 mk.dx = 8.0;
-                mk.dy = add(add(48.0, mul(9.0, sub(s, 1.0))), from_int(ROW_H * (r + 1)));
+                mk.dy = add(add(from_int(at.icon_y), mul(9.0, sub(s, 1.0))), from_int(ROW_H * (r + 1)));
                 mk.make_packet(0, &view);
                 mk.cx = 0.0;
                 mk.cy = 0.0;
@@ -568,24 +610,29 @@ impl Mailer {
                 let (wu, wv, w, h) = cell::READ;
                 mk.cell(wu, wv, w, h);
                 mk.dx = 0.0;
-                mk.dy = y;
+                mk.dy = from_int(at.icon_y + ROW_H * r);
                 mk.make_packet(0, &view);
             }
         }
-        let st = &self.strings;
-        let line = if self.new_mail_num > 0 {
-            let mut l = st.mail[0].clone();
-            l.extend_from_slice(self.new_mail_num.to_string().as_bytes());
-            l.extend_from_slice(&st.mail[if self.new_mail_num == 1 { 1 } else { 3 }]);
-            l
-        } else {
-            st.mail[2].clone()
-        };
+        let line = self.count_line(x.fonts.region());
         let mut k = Kanji::init(3, 16);
-        k.dx = 20.0;
-        k.dy = 3.0;
+        k.dx = at.from_x;
+        k.dy = at.count_y;
         x.disp(&mut k, KANJI_LAYER, &view, &line);
-        self.time_alpha_cur_draw(x, 0, 53 + ROW_H * sel_row, false, false);
+        self.time_alpha_cur_draw(x, 0, at.row_y + 5 + ROW_H * sel_row, false, false);
+    }
+
+    /// "You have N new mails.", or that there are none (`STR_MAIL`'s pieces:
+    /// America's four go around the number, Japan's follow it).
+    fn count_line(&self, region: Region) -> Vec<u8> {
+        let (st, n) = (&self.strings.mail, self.new_mail_num);
+        let num = n.to_string();
+        match (region, n > 0) {
+            (Region::America, true) => [&st[0], num.as_bytes(), &st[if n == 1 { 1 } else { 3 }]].concat(),
+            (Region::America, false) => st[2].clone(),
+            (Region::Japan, true) => [&dec2sjis(self.volume, n.into(), 3, 0), st[0].as_slice()].concat(),
+            (Region::Japan, false) => st[1].clone(),
+        }
     }
 
     /// `TimeAlphaCurDraw(x, y, small, mask)` (0x00409020): the blinking
@@ -606,12 +653,14 @@ impl Mailer {
     /// title and sender (no shadow), and the read / unread icon.
     fn write_mail(&mut self, x: &mut MailCtx, pos: i32, m: usize) {
         let view = x.views.kanji;
+        let at = Places::of(x.fonts.region());
         let mail = row(&self.table, &self.port, m);
         for (r, line) in mail.lines.iter().skip(pos.max(0) as usize).take(ROWS as usize).enumerate() {
-            x.text(KANJI_LAYER, &view, 8.0, (ROW_Y + ROW_H * r as i32) as f32, line, true);
+            x.text(KANJI_LAYER, &view, at.body_x, (at.row_y + ROW_H * r as i32) as f32, line, true);
         }
-        x.text(KANJI_LAYER, &view, 140.0, 24.0, &mail.title, false);
-        x.text(KANJI_LAYER, &view, 22.0, 24.0, &mail.from, false);
+        let ([title_x, from_x], y) = at.head;
+        x.head(&view, title_x, y, &mail.title);
+        x.head(&view, from_x, y, &mail.from);
         let (wu, wv, w, h) = if self.flags[m].mail_flg == 0 { cell::UNREAD } else { cell::READ };
         self.mask.cell(wu, wv, w, h);
         self.mask.dx = 0.0;
@@ -741,9 +790,15 @@ impl Mailer {
                 }
                 self.set_length_body(x, self.re_pos, self.re_pos, line);
                 self.write_mail(x, self.re_pos, m);
-                if self.resub_mode == 8 && k.push & (k.ok | k.cancel) != 0 && s0 != 2 {
-                    x.req.push(Request::Se(Se::OPEN));
-                    self.resub_mode = 9;
+                if self.resub_mode == 8 && k.push & (k.ok | k.cancel) != 0 {
+                    // Leaving the chooser is a press too: Japan's first
+                    // volume sounds for it before looking.
+                    if s0 != 2 || self.first() {
+                        x.req.push(Request::Se(Se::OPEN));
+                    }
+                    if s0 != 2 {
+                        self.resub_mode = 9;
+                    }
                 }
             }
             13 => {
@@ -772,8 +827,12 @@ impl Mailer {
     }
 
     fn chosen(&self, m: usize) -> Option<ReMail> {
+        self.reply(m, self.res_no)
+    }
+
+    fn reply(&self, m: usize, res_no: i32) -> Option<ReMail> {
         let mail = row(&self.table, &self.port, m);
-        match self.res_no {
+        match res_no {
             0 => mail.one_res.clone(),
             1 => mail.two_res.clone(),
             _ => None,
@@ -783,6 +842,9 @@ impl Mailer {
     /// `ResWindow_Control(mail)` (0x0040b1a0): the reply chooser, its
     /// preview and the YES / NO confirmation. -1 while running.
     fn res_window_control(&mut self, x: &mut MailCtx, k: Keys, m: usize) -> i32 {
+        if self.first() {
+            return self.first_res_window_control(x, k, m);
+        }
         let ret = self.res_window_state(x, k, m);
         if ret != -1 {
             return ret;
@@ -793,45 +855,88 @@ impl Mailer {
         -1
     }
 
+    /// The mailer is Japan's first volume's ([`first`]).
+    fn first(&self) -> bool {
+        self.volume.revision() == Revision::InfJp
+    }
+
+    /// The chooser's four texts made, and its fade-in begun.
+    fn open_replies(&mut self) {
+        self.res_kanji = true;
+        self.alpha = 0;
+        self.res_mode = 10;
+        self.resw_rdel = false;
+        self.resw_del = false;
+    }
+
+    /// A window's alpha a frame on; whether it is all there.
+    fn fade_in(&mut self) -> bool {
+        self.alpha = (self.alpha + 8).min(128);
+        self.alpha == 128
+    }
+
+    /// The chooser's cursor: the two replies and "Don't reply".
+    fn choose_reply(&mut self, x: &mut MailCtx, k: Keys) {
+        for (key, by) in [(Buttons::UP, -1), (Buttons::DOWN, 1)] {
+            if self.rep.step(&k, key.bits()) {
+                self.res_no += by;
+                x.req.push(Request::Se(Se(6)));
+            }
+        }
+        self.res_no = wrap(self.res_no, 3);
+    }
+
+    /// The confirmation's cursor: YES 1 above NO 0.
+    fn choose_yes_no(&mut self, x: &mut MailCtx, k: Keys) {
+        for (key, by) in [(Buttons::UP, 1), (Buttons::DOWN, -1)] {
+            if self.rep.step(&k, key.bits()) {
+                self.check_no += by;
+                x.req.push(Request::Se(Se(6)));
+                break;
+            }
+        }
+        self.check_no = wrap(self.check_no, 2);
+    }
+
+    /// The chosen reply sent: the mail's state in the save.
+    fn answered(&mut self, x: &mut MailCtx, m: usize) {
+        x.save.set_mail(m, if self.res_no == 0 { MailState::RepliedOne } else { MailState::RepliedTwo });
+        if x.save.rules.listening(piney_rules::HookKind::MailReplied) {
+            let (mail, port) = (m as u16, x.save.rules.mail(m as u16).map(|(id, _)| id));
+            let answer = u8::from(self.res_no != 0);
+            self.tell(x.save, &piney_rules::Hook::MailReplied(piney_rules::hook::MailReplied { mail, port, answer }));
+        }
+    }
+
+    /// The chooser gone: 3 a reply sent, 5 none, 2 back to the mail.
+    fn close_replies(&mut self) -> i32 {
+        self.res_mode = 8;
+        self.res_no = 0;
+        self.check_no = 0;
+        self.res_kanji = false;
+        match (self.resw_del, self.lock) {
+            (true, _) => 3,
+            (false, 1) => 5,
+            (false, _) => 2,
+        }
+    }
+
     fn res_window_state(&mut self, x: &mut MailCtx, k: Keys, m: usize) -> i32 {
         let chosen = self.chosen(m);
         match self.res_mode {
             8 | 10 => {
                 if self.res_mode == 8 {
-                    self.res_kanji = true;
-                    self.alpha = 0;
-                    self.res_mode = 10;
-                    self.resw_rdel = false;
-                    self.resw_del = false;
+                    self.open_replies();
                 }
-                self.alpha += 8;
-                if self.alpha >= 128 {
-                    self.alpha = 128;
-                    let freed = self.tmp_res_text;
-                    self.tmp_res_text = false;
-                    if !freed {
-                        self.res_mode = 9;
-                    }
+                if self.fade_in() && !std::mem::take(&mut self.tmp_res_text) {
+                    self.res_mode = 9;
                 }
                 self.set_a(self.alpha);
                 self.res_window(x, Some(RELAYSIZE), 0);
                 self.reply_list(x, m);
             }
             9 => {
-                if self.rep.step(&k, Buttons::UP.bits()) {
-                    self.res_no -= 1;
-                    x.req.push(Request::Se(Se(6)));
-                }
-                if self.rep.step(&k, Buttons::DOWN.bits()) {
-                    self.res_no += 1;
-                    x.req.push(Request::Se(Se(6)));
-                }
-                if self.res_no >= 3 {
-                    self.res_no = 0;
-                }
-                if self.res_no < 0 {
-                    self.res_no = 2;
-                }
+                self.choose_reply(x, k);
                 if self.lock > 0 && k.push & k.ok != 0 {
                     self.rep.push_flg = 0;
                     self.rep.push_cnt = 0;
@@ -878,9 +983,7 @@ impl Mailer {
                 }
             }
             11 => {
-                self.alpha += 8;
-                if self.alpha >= 128 {
-                    self.alpha = 128;
+                if self.fade_in() {
                     self.res_mode = 14;
                 }
                 self.set_a(self.alpha);
@@ -891,34 +994,13 @@ impl Mailer {
                 }
             }
             14 => {
-                if self.rep.step(&k, Buttons::UP.bits()) {
-                    self.check_no += 1;
-                    x.req.push(Request::Se(Se(6)));
-                } else if self.rep.step(&k, Buttons::DOWN.bits()) {
-                    self.check_no -= 1;
-                    x.req.push(Request::Se(Se(6)));
-                }
-                if self.check_no >= 2 {
-                    self.check_no = 0;
-                }
-                if self.check_no < 0 {
-                    self.check_no = 1;
-                }
+                self.choose_yes_no(x, k);
                 if k.push & k.ok != 0 {
                     x.req.push(Request::Se(Se::OPEN));
                     if self.check_no == 1 {
                         if let Some(re) = &chosen {
                             self.preview_res(x, k, re, m, 1);
-                            x.save.set_mail(
-                                m,
-                                if self.res_no == 0 { MailState::RepliedOne } else { MailState::RepliedTwo },
-                            );
-                            if x.save.rules.listening(piney_rules::HookKind::MailReplied) {
-                                let (mail, port) = (m as u16, x.save.rules.mail(m as u16).map(|(id, _)| id));
-                                let answer = u8::from(self.res_no != 0);
-                                let replied = piney_rules::hook::MailReplied { mail, port, answer };
-                                self.tell(x.save, &piney_rules::Hook::MailReplied(replied));
-                            }
+                            self.answered(x, m);
                             self.preview_res(x, k, re, m, 1);
                         }
                         self.alpha = 0;
@@ -949,19 +1031,7 @@ impl Mailer {
             }
             15 => {
                 self.tmp_res_text = false;
-                let mut s0 = if self.lock == 1 { 3 } else { 0 };
-                self.res_mode = 8;
-                self.res_no = 0;
-                self.check_no = 0;
-                if self.resw_del {
-                    s0 = 1;
-                }
-                self.res_kanji = false;
-                return match s0 {
-                    0 => 2,
-                    1 => 3,
-                    _ => 5,
-                };
+                return self.close_replies();
             }
             _ => {}
         }
@@ -977,7 +1047,7 @@ impl Mailer {
                     if self.tmp_res_text {
                         return;
                     }
-                    self.res_text = true;
+                    self.res_text = Some((m, self.res_no));
                     self.pre_res_mode = 17;
                 }
                 self.move_body(x, k, Scroll::PreRes, line);
@@ -1014,31 +1084,36 @@ impl Mailer {
                 }
             }
             19 => {
-                let _ = m;
-                self.tmp_res_text = self.res_text;
-                self.res_text = false;
+                self.tmp_res_text = self.res_text.take().is_some();
                 self.pre_res_mode = 16;
             }
             _ => {}
         }
     }
 
-    /// PreviewRes's text: the body at (20, 48 + 17 r), title (139, 22),
-    /// sender (20, 22).
+    /// PreviewRes's text: the body under the title and the sender.
     fn write_res(&mut self, x: &mut MailCtx, re: &ReMail) {
         let view = x.views.kanji;
+        let at = Places::of(x.fonts.region());
         for (r, l) in re.lines.iter().skip(self.pre_res_pos.max(0) as usize).take(ROWS as usize).enumerate() {
-            x.text(KANJI_LAYER, &view, 20.0, (ROW_Y + ROW_H * r as i32) as f32, l, true);
+            x.text(KANJI_LAYER, &view, at.from_x, (at.row_y + ROW_H * r as i32) as f32, l, true);
         }
-        x.text(KANJI_LAYER, &view, 139.0, 22.0, &re.title, false);
-        x.text(KANJI_LAYER, &view, 20.0, 22.0, &re.from, false);
+        x.head(&view, at.title_x, 22.0, &re.title);
+        x.head(&view, at.from_x, 22.0, &re.from);
     }
 
-    /// `SetA(kanji, a)` (0x0040c1c0): the reply window's alpha.
+    /// `SetA(kanji, a)` (0x0040c1c0): the reply window's alpha. The window
+    /// hands over its first text, which is always set; the others only while
+    /// it opens, so they stay at 120.
     fn set_a(&mut self, a: i32) {
         self.resmask.colour[3] = a as u8;
+        self.res_kanji_alpha[0] = a as u8;
+        self.set_a_opening(a);
+    }
+
+    fn set_a_opening(&mut self, a: i32) {
         if self.res_mode == 10 || self.res_mode == 11 {
-            self.res_kanji_alpha = a as u8;
+            self.res_kanji_alpha = [a as u8; 2];
         }
     }
 
@@ -1046,17 +1121,18 @@ impl Mailer {
     pub fn set_a_info(&mut self, a: i32) {
         self.resmask.colour[3] = a as u8;
         self.info_alpha = a as u8;
+        self.set_a_opening(a);
     }
 
     /// `ReplyList(mail, n)` (0x0040cd80): the two replies, "Don't reply",
     /// the heading, and the small cursor on the reply window.
     fn reply_list(&mut self, x: &mut MailCtx, m: usize) {
         let view = x.views.resk;
-        let a = self.res_kanji_alpha;
+        let [first, a] = self.res_kanji_alpha;
         let mail = row(&self.table, &self.port, m);
         let one = mail.one_res.as_ref().map(|r| r.title.clone()).unwrap_or_default();
         let two = mail.two_res.as_ref().map(|r| r.title.clone()).unwrap_or_default();
-        x.text_a(RESK_LAYER, &view, 24.0, 22.0, &one, a);
+        x.text_a(RESK_LAYER, &view, 24.0, 22.0, &one, first);
         x.text_a(RESK_LAYER, &view, 24.0, 40.0, &two, a);
         x.text_a(RESK_LAYER, &view, 24.0, 58.0, &self.strings.nores.clone(), a);
         x.text_a(RESK_LAYER, &view, 10.0, 5.0, &self.strings.sel_remail.clone(), a);
@@ -1066,8 +1142,8 @@ impl Mailer {
     /// `CheckList(n)` (0x0040ced0): "Send e-mail?", YES, NO.
     fn check_list(&mut self, x: &mut MailCtx) {
         let view = x.views.resk;
-        let a = self.res_kanji_alpha;
-        x.text_a(RESK_LAYER, &view, 10.0, 10.0, &self.strings.send_mail.clone(), a);
+        let [first, a] = self.res_kanji_alpha;
+        x.text_a(RESK_LAYER, &view, 10.0, 10.0, &self.strings.send_mail.clone(), first);
         x.text_a(RESK_LAYER, &view, 24.0, 28.0, &self.strings.yes.clone(), a);
         x.text_a(RESK_LAYER, &view, 24.0, 46.0, &self.strings.no.clone(), a);
         self.time_alpha_cur_draw(x, 8, 49 - ROW_H * self.check_no, true, true);
@@ -1131,7 +1207,8 @@ impl Mailer {
     pub fn info_window(&mut self, x: &mut MailCtx) -> i32 {
         x.views.res = LayerView::frame(INFO_POS[0], INFO_POS[1], RESSIZE[3], RESSIZE[2], 1.0, AY_SQUARE);
         let view = x.views.res;
-        x.text_a(RES_LAYER, &view, 48.0, 28.0, &self.strings.newmail.clone(), self.info_alpha);
+        let [dx, dy] = x.fonts.region().pick([48.0, 28.0], [24.0, 25.0]);
+        x.text_a(RES_LAYER, &view, dx, dy, &self.strings.newmail.clone(), self.info_alpha);
         self.res_window(x, None, 0);
         self.resmask.send(&mut x.ctx.layers);
         self.counter += 1;
@@ -1142,7 +1219,8 @@ impl Mailer {
     fn info_window_end(&mut self, x: &mut MailCtx) {
         x.views.res = LayerView::frame(INFO_END_POS[0], INFO_END_POS[1], RESSIZE[3], RESSIZE[2], 1.0, AY_SQUARE);
         let view = x.views.res;
-        x.text_a(RES_LAYER, &view, 72.0, 30.0, &self.strings.send_comp.clone(), self.info_alpha);
+        let dx = x.fonts.region().pick(72.0, 50.0);
+        x.text_a(RES_LAYER, &view, dx, 30.0, &self.strings.send_comp.clone(), self.info_alpha);
         self.res_window(x, None, 0);
     }
 
@@ -1195,6 +1273,15 @@ impl Mailer {
     }
 }
 
+/// A cursor of `n` places, past one end back at the other.
+fn wrap(at: i32, n: i32) -> i32 {
+    match at {
+        i32::MIN..0 => n - 1,
+        at if at >= n => 0,
+        at => at,
+    }
+}
+
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Scroll {
     Pre,
@@ -1244,9 +1331,17 @@ pub struct MailCtx<'a> {
     /// `ccSys.count`: frames since boot.
     pub count: u32,
     pub frame_rate: u32,
+    /// `CheckMenuType()` is -1, or the program never asks: see
+    /// [`Keys::asked`].
+    pub menu_free: bool,
 }
 
 impl MailCtx<'_> {
+    /// The pad this frame, with whether a menu is in the way.
+    pub(crate) fn keys(&self, pad: &Pad) -> Keys {
+        Keys { menu_free: self.menu_free, ..Keys::of(pad, self.save) }
+    }
+
     /// A kanji in `ccSpriteColorTable[7]`, sent at (dx, dy).
     pub(crate) fn text(&mut self, layer: i16, view: &LayerView, dx: f32, dy: f32, s: &[u8], shadow: bool) {
         let mut k = Kanji::init(3, 16);
@@ -1255,6 +1350,22 @@ impl MailCtx<'_> {
         k.dx = dx;
         k.dy = dy;
         self.ctx.disp(self.fonts, &mut k, layer, view, s, &self.names);
+    }
+
+    /// An open mail's title or sender, as `SetMailData` leaves them.
+    fn head(&mut self, view: &LayerView, dx: f32, dy: f32, s: &[u8]) {
+        self.dark_text(view, dx, dy, s, false);
+    }
+
+    /// A text on the list's layer that is black in Japan (an open mail's
+    /// head, the headlines), white in America.
+    pub(crate) fn dark_text(&mut self, view: &LayerView, dx: f32, dy: f32, s: &[u8], shadow: bool) {
+        let mut k = Kanji::init(3, 16);
+        k.colour = kanji::shared().sprite_color_table[self.fonts.region().pick(7, 15)];
+        k.shadow = shadow;
+        k.dx = dx;
+        k.dy = dy;
+        self.ctx.disp(self.fonts, &mut k, KANJI_LAYER, view, s, &self.names);
     }
 
     /// A kanji in another colour of `ccSpriteColorTable` (its RGB; the
@@ -1319,6 +1430,34 @@ pub mod probe {
 
         pub fn probe_set(&mut self, s: ListState) {
             (self.mail_no, self.min_max, self.reflg, self.rep.push_flg, self.rep.push_cnt, self.rep.repeat_count) = s;
+        }
+
+        /// The members `tools/test_desktop_apps_rs.py` follows, in its order,
+        /// and the photo shown.
+        pub fn probe_all(&self) -> Vec<i32> {
+            let photo = self.now_phot.map_or(-1, |(n, _)| n as i32);
+            vec![
+                self.mail_mode,
+                self.pre_mode,
+                self.resub_mode,
+                self.res_mode,
+                self.pre_res_mode,
+                self.pre_pos,
+                self.re_pos,
+                self.pre_res_pos,
+                self.res_no,
+                self.check_no,
+                self.lock,
+                self.alpha,
+                self.mail_no,
+                self.min_max,
+                self.reflg,
+                self.rep.push_flg,
+                self.rep.push_cnt,
+                i32::from(self.rep.repeat_count),
+                i32::from(self.new_mail_num),
+                photo,
+            ]
         }
 
         /// A fresh inbox (the table's flags as loaded).

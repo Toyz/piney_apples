@@ -561,6 +561,10 @@ instruction_set! {
         ClearCount = "clear_count" {},
         Friendship = "friendship" { pc: i16, num: i16 },
         Menu = "menu" { num: i16 },
+        /// The party's conditions cleared (Japanese Vol. 1 alone).
+        ClearConditions = "clear_conditions" {},
+        /// The conditions stored as the scene began given back, and shown.
+        RestoreConditions = "restore_conditions" {},
         ConditionFxOn = "condition_fx_on" {},
         ConditionFxOff = "condition_fx_off" {},
         PlayerSkill = "player_skill" {},
@@ -685,7 +689,7 @@ mod tests {
         for &k in OpKind::ALL {
             assert!(seen.insert(k.name()), "{}", k.name());
         }
-        assert_eq!(OpKind::ALL.len(), 169);
+        assert_eq!(OpKind::ALL.len(), 171);
         assert_eq!(CondKind::ALL.len(), 40);
         assert_eq!(TagKind::ALL.len(), 10);
     }

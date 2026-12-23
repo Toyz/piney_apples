@@ -13,10 +13,11 @@ use piney_desktop::eef::from_int;
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
-use crate::menus::system::{extract_menu, push_msg_requests, str_cat};
+use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{Grid, font_type, make_num, set_clm};
 use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 pub const STOCK: usize = 24;
 pub const SERVERS: usize = 5;
@@ -289,12 +290,12 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let (cat, id) = split(code);
             let h = x.texts.talk.shop.buy_help[1].clone();
             let mut s = h[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(cat, id));
             s.extend_from_slice(&h[1]);
             let cost = price(x, cat, id).wrapping_mul(i32::from(m.wait_count)).min(GOLD_MAX);
-            s.extend(piney_desktop::draw::kanji::dec2sjis(cost, 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, cost, 16, 0));
             s.extend_from_slice(&h[2]);
             open_info(m, x, [Some(&s), None, None]);
             m.exception_disp = 0;
@@ -454,10 +455,10 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     while s1 < i32::from(l.my) {
         let code = at(s1);
         if code < 0 {
-            str_cat(&mut buf, b"", 16);
+            push_slot(x.texts.volume, &mut buf, b"");
         } else {
             let (cat, id) = split(code);
-            str_cat(&mut buf, &x.texts.items.item_name(cat, id), 16);
+            push_slot(x.texts.volume, &mut buf, &x.texts.items.item_name(cat, id));
         }
         rows += 1;
         if rows >= i32::from(l.y) {
@@ -652,12 +653,12 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             let h = x.texts.talk.shop.sell_help[1].clone();
             let mut s = h[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(cat, id));
             s.extend_from_slice(&h[1]);
             let pay = (i32::from(m.wait_count).wrapping_mul(price(x, cat, id) / 2)).min(GOLD_MAX);
-            s.extend(piney_desktop::draw::kanji::dec2sjis(pay, 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, pay, 16, 0));
             s.extend_from_slice(&h[2]);
             open_info(m, x, [Some(&s), None, None]);
             m.exception_disp = 0;
@@ -888,7 +889,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let list = haven_list(m, x, h, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let mut s = help[1][0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(i32::from(m.wait_count), 16, 0));
+            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
             s.extend_from_slice(&x.texts.talk.talk.green);
             s.extend(x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
             s.extend_from_slice(&x.texts.talk.talk.end);
@@ -1130,7 +1131,7 @@ pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 continue;
             }
             let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
-            str_cat(&mut buf, &name, 16);
+            push_slot(x.texts.volume, &mut buf, &name);
             let y = (row + (kanji as i32) * 8) * 20 + 112;
             let greyed = m.reverse_head & 1u32.wrapping_shl((s2 as i32 - dy) as u32) != 0;
             let c = match (greyed, m.exception_disp == 1) {

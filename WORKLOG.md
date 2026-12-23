@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-721 entries: audio 57, battle 188, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 155, save 32, script 71, test 310, tooling 89, ui 149, video 20, volumes 132, world 217. 215 entries still have open questions - [listed below](#still-open).
+722 entries: audio 57, battle 188, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 155, save 33, script 72, test 310, tooling 89, ui 150, video 20, volumes 133, world 217. 216 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -733,9 +733,11 @@ The [reference](docs/README.md) says what is true now.
 | 719 | [The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) - *corrected by [720](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md)* | 2026-12-23 | volumes, decomp, tooling |
 | 720 | [A disc is a game, a region and a revision of the engine](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md) | 2026-12-23 | volumes, build, disc |
 | 721 | [Japanese Vol. 1's tables, from its own disc alone](worklog/0721-japanese-vol-1-s-tables-from-its-own-disc-alone.md) | 2026-12-23 | disc, volumes, tooling |
+| 722 | [Japanese Vol. 1 boots into its first town](worklog/0722-japanese-vol-1-boots-into-its-first-town.md) | 2026-12-23 | volumes, ui, script, save |
 
 ## Still open
 
+- [722. Japanese Vol. 1 boots into its first town](worklog/0722-japanese-vol-1-boots-into-its-first-town.md) (3 questions) - the 27 instructions of Vol.
 - [721. Japanese Vol. 1's tables, from its own disc alone](worklog/0721-japanese-vol-1-s-tables-from-its-own-disc-alone.md) (2 questions) - which of Vol.
 - [720. A disc is a game, a region and a revision of the engine](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md) - which of the rules behind later() Japanese Vol.
 - [719. The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) (2 questions) - where Japanese Vol.

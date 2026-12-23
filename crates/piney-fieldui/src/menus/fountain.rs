@@ -16,6 +16,7 @@ use crate::spr::{font_type, make_num, set_clm};
 use crate::talk::{self, TalkReq};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target};
 use piney_data::le::Le;
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The two strings `FountainMenu3` builds its lines with (gcmn @13687,
 /// @13904: "#G" and "#W?").
@@ -660,7 +661,7 @@ pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
-        crate::menus::system::str_cat(&mut rows, &name, 16);
+        push_slot(x.texts.volume, &mut rows, &name);
         if shown == l.select - l.dy {
             m.cursor.disp(
                 &mut m.win,
@@ -699,9 +700,9 @@ pub fn fountain_menu_disp3(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dx = 35.0;
     m.win.dy = 96.0;
     let names = x.save.names();
-    disp_target(&mut m.win, piney_desktop::event::message::str_len(&name, &names), 0);
+    disp_target(&mut m.win, piney_desktop::draw::kanji::str_len(x.texts.volume, &name, &names), 0);
     let mut buf = Vec::new();
-    crate::menus::system::str_cat(&mut buf, &name, 16);
+    push_slot(x.texts.volume, &mut buf, &name);
     m.setting_text[0] = buf;
     let k = &mut m.setting[0];
     set_clm(k, 16, 0, 0, 1);

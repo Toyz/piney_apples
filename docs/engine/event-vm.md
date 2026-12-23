@@ -16,6 +16,9 @@ and the opcode table are on [the events page](events.md). Every statement
 here is Infection's; the tests that hold it are listed under
 [Checks](#checks).
 
+Japanese Vol. 1's instructions, where not the same, are on
+[its own page](japanese-vol1.md#event-scripts).
+
 ## The port
 
 ```

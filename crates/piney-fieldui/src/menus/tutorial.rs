@@ -8,7 +8,8 @@
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BUZZ, SE_OK, SE_OPEN};
 use crate::menus::gate::GateAfter;
-use crate::menus::system::{extract_menu, item_rows, str_cat};
+use crate::menus::system::{extract_menu, item_rows};
+use piney_desktop::draw::kanji::slots::push_slot;
 
 /// An event record the tutorials show: event 2's message `n`.
 pub fn record(x: &Ctx, event: u16, n: usize) -> Option<piney_event::ir::Message> {
@@ -40,7 +41,7 @@ pub fn change(m: &mut MenuCtrl, x: &mut Ctx, event: u16, n: usize) {
 pub fn personal_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             x.req.push(Request::TargetFix(true));
             x.change_target(None);
@@ -81,7 +82,7 @@ pub fn personal_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 pub fn party_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             m.reverse_head = 6;
             open(m, x, 2, 14);
@@ -302,7 +303,7 @@ fn close_panels(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 pub fn personal_menu_ts(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
-            let rows = item_rows(m);
+            let rows = item_rows(m, x);
             extract_menu(m, rows);
             x.req.push(Request::TargetFix(true));
             x.change_target(None);
@@ -393,7 +394,7 @@ pub fn target_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let mut buf = Vec::new();
     let mut cands = Vec::new();
     for c in x.world.party.iter().flatten() {
-        str_cat(&mut buf, &c.name, 16);
+        push_slot(x.texts.volume, &mut buf, &c.name);
         cands.push(c.clone());
     }
     m.lists[i].y = cands.len() as i16;

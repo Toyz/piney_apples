@@ -361,7 +361,7 @@ desktop	0042b6f0	0040c4e0	4e0	4e0	Wave	name
 desktop	0042bbf0	0040c9e0	10	10	@1066	used by, other bytes, ccThStaffRoll__FPv
 desktop	0042c500	0040d0b0	15c	150	g_srDataGrp	name
 desktop	0042c660	0040d200	c	c	NameInfoBlock	name
-desktop	0042c6b0	-	10	0	MenuBlockE$1831	not in the volume
+desktop	0042c6b0	0040d230	10	10	MenuBlockE$1831	by hand: MenuBlock, a table of the file's own there
 desktop	0042c6c0	0040d280	54	58	@2319	by hand: the 22 names CheckName refuses
 desktop	0042c760	0040d320	e	fc	HiraBlock	name
 desktop	0042c7e0	0040d520	fc	d2	EigoBlock	name
@@ -1007,3 +1007,15 @@ toppage	00408630	003e9130	1f	1f	@1793	used by DrawMessagePage__11ccThBBSCtrlFv
 toppage	00408650	003e9150	9	b	@2039	used by, other size, Init__11ccBBSMsgObjFP14ccBBSThreadObjiP12ccBBSMsgListi
 toppage	00408660	003e9160	9	9	@2065	used by, other bytes, _SetupTimeIdolMessage__11ccBBSMsgObjFv
 toppage	00408670	003e9170	9	b	@2066	used by, other size, _SetupTimeIdolMessage__11ccBBSMsgObjFv
+main	-	001d3a80	0	0	kf14x16	its own name
+main	-	00231b80	0	0	kf20x20	its own name
+main	-	002e2480	0	0	kfa14x16	its own name
+main	-	002d9b00	0	0	kfa20x20	its own name
+main	-	002eb530	0	564	extendedFont	its own name
+desktop	-	0040d420	0	fc	KanaBlock	its own name
+desktop	-	0040d600	0	d2	KigouBlock	its own name
+desktop	-	0040d6e0	0	8c	KanjiBlock	its own name
+desktop	-	0040d770	0	284	KanjiList	its own name
+desktop	-	0040da00	0	23ec	KanjiCodeBlock	its own name
+desktop	-	0040d210	0	14	ModeBlock	its own name
+desktop	-	003598b0	0	4	STR_WARNING	its own name

@@ -107,6 +107,15 @@ impl PortState {
     }
 }
 
+/// Why `ccMcard::MakeDir` failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MakeDirFault {
+    /// 9: no directory, or `icon.sys` or an icon could not be written in it.
+    NoDirectory,
+    /// 6: the directory is there, a slot file or the index was not written.
+    NotWritten,
+}
+
 /// The memory card calls `ccSaveSys` makes, one method each. A `false` or
 /// `None` is the call's failure code, which `MainProccess` turns into its
 /// message.
@@ -134,8 +143,8 @@ pub trait MemoryCard: CloneCard {
 
     /// `ccMcard::MakeDir(port, 0)` (0x001659b0): the save directory with
     /// `icon.sys`, the three icons and all twelve slot files, then the
-    /// index; false when any of it fails (9 or 6).
-    fn make_dir(&mut self, port: i32) -> bool;
+    /// index.
+    fn make_dir(&mut self, port: i32) -> Result<(), MakeDirFault>;
 
     /// The card as a save state on disk holds it; None for a card no state
     /// can hold (the checks' simulated ones): such a state is not written.
@@ -244,8 +253,8 @@ impl MemoryCard for NoCard {
         false
     }
 
-    fn make_dir(&mut self, _port: i32) -> bool {
-        false
+    fn make_dir(&mut self, _port: i32) -> Result<(), MakeDirFault> {
+        Err(MakeDirFault::NoDirectory)
     }
 }
 
@@ -367,14 +376,14 @@ impl MemoryCard for FilesCard {
         sides_at(&self.slot_path(port, slot, vol)?, slot).into_iter().next()
     }
 
-    fn make_dir(&mut self, port: i32) -> bool {
-        let Some(d) = self.save_dir(port) else { return false };
-        if fs::create_dir_all(&d).is_err() {
-            return false;
-        }
+    fn make_dir(&mut self, port: i32) -> Result<(), MakeDirFault> {
+        let d = self.save_dir(port).ok_or(MakeDirFault::NoDirectory)?;
+        fs::create_dir_all(&d).map_err(|_| MakeDirFault::NoDirectory)?;
         let zero = vec![0u8; slot_size(self.volume)];
-        (0..INFO_COUNT).all(|s| fs::write(d.join(slot_file_name(s)), &zero).is_ok())
-            && fs::write(d.join(own_dir_name(self.volume)), [0u8; INDEX_SIZE]).is_ok()
+        (0..INFO_COUNT)
+            .try_for_each(|s| fs::write(d.join(slot_file_name(s)), &zero))
+            .and_then(|()| fs::write(d.join(own_dir_name(self.volume)), [0u8; INDEX_SIZE]))
+            .map_err(|_| MakeDirFault::NotWritten)
     }
 }
 
@@ -1126,14 +1135,14 @@ impl MemoryCard for MemCard {
         port == 0
     }
 
-    fn make_dir(&mut self, port: i32) -> bool {
+    fn make_dir(&mut self, port: i32) -> Result<(), MakeDirFault> {
         if port != 0 {
-            return false;
+            return Err(MakeDirFault::NoDirectory);
         }
         self.dir = true;
         self.index = [0; INDEX_SIZE];
         self.slots = vec![vec![0; self.slot_size]; INFO_COUNT];
-        true
+        Ok(())
     }
 
     /// One directory: `vol` is not told apart.
@@ -1241,7 +1250,7 @@ mod tests {
         assert_eq!(c.check_port(0), PortState::NoDirectory);
         assert!(c.read_index(0, 1).is_none());
         assert!(!c.write_index(0, &[0; INDEX_SIZE]));
-        assert!(c.make_dir(0));
+        assert!(c.make_dir(0).is_ok());
         assert_eq!(c.check_port(0), PortState::Ready);
         assert_eq!(c.read_index(0, 1), Some(vec![0; INDEX_SIZE]));
         let size = slot_size(Volume::Inf);

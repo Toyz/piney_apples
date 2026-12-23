@@ -1879,8 +1879,8 @@ impl Mode for AreaMode {
         // where its test came, past the game over, ghoFlag and menuClrWait.
         self.world.step_game_ctrl(pad);
         if self.world.map_test() && !self.asleep && self.setup != Setup::Left {
-            let area = self.world.scene().area;
-            self.map_st.button(self.world.state_mut(), area, pad.push.bits());
+            let (volume, area) = (self.world.volume(), self.world.scene().area);
+            self.map_st.button(volume, self.world.state_mut(), area, pad.push.bits());
         }
         // ccThGameCtrl's first step of the game over: CloseMenu,
         // ccMessage::Close, ccMenu.forbid (the party's AI and the enemies'
@@ -2493,6 +2493,14 @@ impl HostWorld for World {
 
     fn condition_effect(&mut self, on: bool) {
         World::condition_effect(self, on);
+    }
+
+    fn clear_conditions(&mut self) {
+        World::clear_conditions(self);
+    }
+
+    fn restore_conditions(&mut self) {
+        World::restore_conditions(self);
     }
 
     fn entry_present(&self, list: piney_event::host::EntryList, ty: i16, code: i16) -> bool {

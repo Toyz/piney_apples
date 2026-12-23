@@ -38,6 +38,7 @@ const BY_HAND: &[(Volume, &str, u32, Option<u32>, &str)] = &[
     (Volume::InfJp, "gcmn", 0x0063_8890, Some(0x005C_8460), ONE_STORY),
     (Volume::InfJp, "gcmn", 0x006E_0140, None, "GtNewMenuDisp writes no title"),
     (Volume::InfJp, "main", 0x0037_2C70, None, "ccFacePanel::Draw writes its numbers, no dashes"),
+    (Volume::InfJp, "desktop", 0x0042_C6B0, Some(0x0040_D230), "MenuBlock, a table of the file's own there"),
     (Volume::InfJp, "desktop", 0x0042_C6C0, Some(0x0040_D280), "the 22 names CheckName refuses"),
     (Volume::InfJp, "desktop", 0x0046_10C8, Some(0x0044_48D0), "Kite's own name, filled up to eight characters"),
 ];
@@ -360,6 +361,17 @@ pub fn list(cx: &Gen, v: Volume) -> Result<String, String> {
                 let name = pair.inf.name_at(inf, 0).unwrap_or_default();
                 unclear.push(format!("{sec} 0x{inf:08x} {name}: {why}"));
             }
+        }
+    }
+    for (overlay, name) in cx.asked_by_name()? {
+        let sec = overlay.unwrap_or("main");
+        let mut mine = pairs[&overlay].own.symbols.iter().filter(|s| s.name == name && s.value != 0);
+        match (mine.next(), mine.next()) {
+            (Some(s), None) => {
+                writeln!(out, "{sec}\t-\t{:08x}\t0\t{:x}\t{name}\tits own name", s.value, s.size).unwrap()
+            }
+            (None, _) => writeln!(out, "{sec}\t-\t-\t0\t0\t{name}\tnot in the volume").unwrap(),
+            _ => unclear.push(format!("{sec} {name}: more than one")),
         }
     }
     if unclear.is_empty() {

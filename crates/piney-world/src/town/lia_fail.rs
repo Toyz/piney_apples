@@ -12,7 +12,7 @@
 use piney_data::classes::TownGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Volume;
+use piney_data::volume::Game;
 use piney_desktop::ExeScroll;
 
 use crate::draw::OBJ_LAYER;
@@ -65,9 +65,9 @@ pub static LIA_FAIL: TownDef = TownDef {
     no: 5,
     class: TownGameClass::Roottown06,
     name: "Lia Fail",
-    volumes: &[Volume::Qua],
+    games: &[Game::Quarantine],
     file: "town06",
-    tables: Volume::Qua,
+    tables: Game::Quarantine,
     light_anim: LIGHT_ANIM,
     lights: &LIGHTS,
     fog: FOG,
@@ -86,6 +86,7 @@ mod tests {
     use crate::systems::statics::StaticModels;
     use crate::systems::{Drawn, Piece};
     use crate::town::Town;
+    use piney_data::volume::Volume;
 
     fn town() -> Option<Town> {
         let archive = crate::town::tests::archive_of("quarantine")?;

@@ -28,6 +28,7 @@ scale in double precision, bit exact) directly.
 Skipped when the disc is not extracted or cargo is missing.
 """
 
+import functools
 import os
 import random
 import shutil
@@ -44,7 +45,7 @@ from test_desktop_rs import ELF, ISO, ask, build  # noqa: E402
 # Scratch memory for the interpreter.
 SYS, SAVE, MC, GAME, CCSYS, THIS, HEAP = (0x01800000, 0x01810000, 0x01830000, 0x01840000, 0x01850000, 0x01860000,
                                           0x01900000)
-OK, CANCEL = 0x40, 0x20
+OK, CANCEL = (0x20, 0x40) if volume.JAPAN else (0x40, 0x20)
 UP, DOWN = 0x1000, 0x4000
 DIR = "/" + volume.card_dir()
 INDEX = DIR + DIR
@@ -52,6 +53,9 @@ MC_CREAT = 0x200
 SLOT_SIZE = volume.SLOT_SIZE
 # The disc's volumeNum: clear data of it or later warns before an overwrite.
 VOL = volume.number()
+# SaveData_control's fields by Infection's offsets, and a ccKanji's size.
+AT = functools.partial(volume.member, "SaveData_control")
+KANJI = 0xE0 if volume.JAPAN else 0xE8
 
 
 def f_bits(m, a):
@@ -63,8 +67,8 @@ class Card:
     path, answering the sceMc* calls as they complete at once."""
 
     def __init__(self):
-        self.ports = [dict(present=0, ps2=1, formatted=1, full=0, failwrite=0, failsys=0, failfmt=0, dir=0,
-                           files={}) for _ in range(2)]
+        self.ports = [dict(present=0, ps2=1, formatted=1, full=0, failwrite=0, failsys=0, failfmt=0, faildir=0,
+                           dir=0, files={}) for _ in range(2)]
         self.fds = {}
         self.pending = 0
         self.next_fd = 3
@@ -127,6 +131,9 @@ class Card:
 
         def mc_mkdir(m, port, slot, path, *_):
             p = self.ports[port & 1]
+            if p["faildir"]:
+                self.pending = -5
+                return 0
             self.pending = -4 if p["dir"] else 0
             p["dir"] = 1
             return 0
@@ -246,7 +253,7 @@ class Game:
         return 0
 
     def _anm_draw(self, m, a0, *a):
-        back = m.load(THIS + 0x84, 4)
+        back = m.load(THIS + AT(0x84), 4)
         self.events.append(["anm", (a0 - back) // 0x110])
         return 0
 
@@ -334,11 +341,11 @@ class Game:
         kl = self._malloc(m, 0x40)
         self.layers[kl] = 127
         self.call("SetData__16SaveData_controlFP8ccStreamP7ccLayer", THIS, 0x0abc0000, kl)
-        g = lambda o: m.load(THIS + o, 4)  # noqa: E731
+        g = lambda o: m.load(THIS + AT(o), 4)  # noqa: E731
         self.names = {g(o): n for o, n in self.NAMES.items()}
         for base, n, stem in ((0x68, 5, "kanji"), (0x70, 4, "infokanji"), (0x74, 2, "diakanji")):
             for k in range(n):
-                a = g(base) + 0xe8 * k
+                a = g(base) + KANJI * k
                 self.names[a] = f"{stem}[{k}]"
                 m.store(a + 0x74, 4, 128)
         for o in self.NAMES:
@@ -348,8 +355,7 @@ class Game:
 
     def state(self):
         m = self.m
-        return [m.load(THIS + 0x14, 4, True), m.load(THIS + 0x24, 4, True), m.load(THIS + 0xc, 4, True),
-                m.load(THIS + 0x48, 4, True), m.load(THIS + 0, 4, True), m.load(THIS + 0x4c, 4, True),
+        return [*(m.load(THIS + AT(o), 4, True) for o in (0x14, 0x24, 0xc, 0x48, 0, 0x4c)),
                 m.load(SYS + 0x2a8, 4), m.load(SYS + 0x2ac, 4, True), m.load(SYS + 0x2a4, 4, True),
                 m.load(SYS + 0x2a0, 4, True)]
 
@@ -380,8 +386,9 @@ class Scenario:
         self.sys_port, self.sys_file = 0, 0
         self.patches = [(0x7488, struct.pack("<I", SAVE)), (0x7496, bytes([7]))]
 
-    def card(self, port, present=1, ps2=1, formatted=1, full=0, failwrite=0, failsys=0, failfmt=0):
-        self.setup.append(("card", port, present, ps2, formatted, full, failwrite, failsys, failfmt))
+    def card(self, port, present=1, ps2=1, formatted=1, full=0, failwrite=0, failsys=0, failfmt=0,
+             faildir=0):
+        self.setup.append(("card", port, present, ps2, formatted, full, failwrite, failsys, failfmt, faildir))
         return self
 
     def dir(self, port):
@@ -435,7 +442,7 @@ class Scenario:
         card = Card()
         for s in self.setup:
             if s[0] == "card":
-                keys = ("present", "ps2", "formatted", "full", "failwrite", "failsys", "failfmt")
+                keys = ("present", "ps2", "formatted", "full", "failwrite", "failsys", "failfmt", "faildir")
                 card.ports[s[1]].update(dict(zip(keys, s[2:])))
             elif s[0] == "dir":
                 card.ports[s[1]]["dir"] = 1
@@ -520,6 +527,9 @@ def scenarios():
     s = Scenario("create fails").card(0, failwrite=1)
     s.press(0, 0, OK, 0, 0, OK, 0, 0, UP, OK, 0, 0, OK, 0, 0, 0)
     out.append(s)
+    s = Scenario("no directory made").card(0, faildir=1)
+    s.press(0, 0, OK, 0, 0, OK, 0, 0, UP, OK, 0, 0, OK, 0, 0, 0)
+    out.append(s)
     s = Scenario("write fails").card(0, failwrite=1).prepared(0)
     s.press(0, 0, OK, 0, 0, DOWN, 0, OK, 0, UP, OK, 0, 0, OK, 0, 0, 0)
     out.append(s)
@@ -583,6 +593,9 @@ class DataAgainstGame(unittest.TestCase):
 
     def compare(self, s, got):
         want = s.run_game(self.p)
+        for g in got["frames"]:
+            g["state"][6] = volume.own_result(g["state"][6])
+            g["ev"] = [["se", volume.own_se(e[1])] if e[0] == "se" else e for e in g["ev"]]
         for i, (w, g) in enumerate(zip(want["frames"], got["frames"])):
             if w != g:
                 print(f"{s.name}: frame {i} pad {s.pads[i]}")
@@ -613,7 +626,7 @@ class DataAgainstGame(unittest.TestCase):
         v = 2 * (VOL - 1)
         for r in (0, 1, 2, 4, 13, 25, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x100a, 0x800b, 0x1022, 0x2023,
                   0x1032 + v, 0x8033 + v, 0x1026, 0x2027, 0x801e, 0x801f, 0x102a + v, 0x802b + v, 0x101c, 0x201d):
-            self.assertIn(r, seen, f"no scenario reached result {r:#x}")
+            self.assertIn(volume.own_result(r), seen, f"no scenario reached result {r:#x}")
 
     def test_saved_files(self):
         """The first scenario's save: slot 2's file is the save data, its
@@ -682,7 +695,7 @@ class DataAgainstGame(unittest.TestCase):
                 g.events = []
                 if c[0] == "cur":
                     _, lst, result, count = c
-                    g.m.store(THIS + 0xc, 4, lst)
+                    g.m.store(THIS + AT(0xc), 4, lst)
                     g.m.store(SYS + 0x2a8, 4, result)
                     g.m.store(CCSYS + 0x358, 4, count)
                     g.call("DrawCur__16SaveData_controlFv", THIS)

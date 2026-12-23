@@ -14,6 +14,9 @@ a 0x854-byte extension after it, plus a 336-byte index of all twelve slots.
 against a memory card kept in Python, so everything below was produced by
 the game's code on all four volumes unless marked *read*.
 
+Japanese Vol. 1's save, where not the same, is on
+[its own page](../engine/japanese-vol1.md#a-new-save).
+
 ## Files
 
 ```

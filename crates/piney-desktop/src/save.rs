@@ -8,7 +8,9 @@
 //! `parodyFlag` (their offsets are in docs/formats/save.md).
 
 use crate::draw::statics::{AmbientStatics, ExeStatics, MoveTex};
+use piney_data::operate;
 pub use piney_data::save::{InitText, MAIL_SLOTS, MAX_WAVE_NUM, ORIGINAL_WALL_1, SaveData, offset};
+use piney_data::volume::Volume;
 /// `assignPADaction` (+0x8404): the first of the eleven button assignments.
 pub const ASSIGN_PAD: usize = 0x8404;
 
@@ -66,8 +68,8 @@ pub struct SaveState {
     /// `ccEvent.operate` (+0x770): a bit per operation the events have
     /// locked; the desktop asks about icon `n` and `n + 19`.
     pub operate: u64,
-    /// `ccEvent.operateSet` (+0x778): the first operation the player tried
-    /// since the events last cleared it, -1 for none; events wait on it.
+    /// `ccEvent.operateSet` (+0x778): the operation the player tried since
+    /// the events last cleared it, -1 for none; events wait on it.
     pub operate_set: i16,
     /// Main's image and bss: power-on to power-off ([`MainMemory`]).
     pub main: MainMemory,
@@ -264,16 +266,10 @@ impl SaveState {
         }
     }
 
-    /// `ccEvent::CheckOperate(n, 0)` (0x001b32f0): whether operation `n` is
-    /// allowed; records `n` in `operateSet` when that is negative.
-    pub fn check_operate(&mut self, n: i32) -> bool {
-        if n < 0 {
-            return true;
-        }
-        if self.operate_set < 0 {
-            self.operate_set = n as i16;
-        }
-        !(self.operate != 0 && n < 64 && self.operate & (1u64 << n) != 0)
+    /// `ccEvent::CheckOperate(n, 0)`: whether operation `n` is allowed, noted
+    /// in `operateSet` ([`operate::check`]).
+    pub fn check_operate(&mut self, volume: Volume, n: i32) -> bool {
+        operate::check(volume, self.operate, &mut self.operate_set, n, true)
     }
 }
 
@@ -344,9 +340,9 @@ mod tests {
     fn operate_records_first_try() {
         let mut s = SaveState::fresh();
         s.operate = 1 << 1;
-        assert!(!s.check_operate(1));
-        assert!(s.check_operate(2));
+        assert!(!s.check_operate(Volume::Inf, 1));
+        assert!(s.check_operate(Volume::Inf, 2));
         assert_eq!(s.operate_set, 1);
-        assert!(s.check_operate(-1));
+        assert!(s.check_operate(Volume::Inf, -1));
     }
 }

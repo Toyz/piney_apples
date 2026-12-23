@@ -12,6 +12,7 @@ use piney_data::names;
 
 use piney_data::save::offset;
 use piney_data::tables::kanji;
+use piney_data::volume::{Revision, Volume};
 use piney_desktop::SaveState;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
@@ -103,10 +104,11 @@ pub fn check_write_bbs(save: &SaveState) -> (i32, i32) {
     (-1, -1)
 }
 
-/// `ccThBBSCtrl::CheckNewMessage` (0x00402260): whether any post of the 63
-/// threads is new (state 1).
-pub fn check_new_message(tbl: &[ThreadList], save: &SaveState) -> bool {
-    tbl.iter().enumerate().any(|(t, th)| (0..th.msgs.len()).any(|p| bbs_state(save, t as i32, p as i32) == POST_NEW))
+/// Where a post's date starts, `x` past the end of its title. America counts
+/// 8 texels a byte, Japan 14 a character of two.
+fn date_x(volume: Volume, title: &[u8], x: i32) -> i32 {
+    let len = title.len() as i32;
+    volume.region().pick(len * 8, len / 2 * 14) + x
 }
 
 /// `ccBBSMsgObj` (0x480 bytes): one post as the board shows it.
@@ -309,6 +311,7 @@ pub struct ScrollMark {
 /// What the board reads from the disc.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BbsAssets {
+    pub volume: Volume,
     pub file: Keyed<SceneFile>,
     /// `bbsThreadTbl` and `bbsThreadTblP` with their posts.
     pub tables: [Vec<ThreadList>; 2],
@@ -337,6 +340,17 @@ impl BbsAssets {
     pub fn threads(&self, save: &SaveState) -> &[ThreadList] {
         &self.tables[usize::from(save.parody())]
     }
+
+    /// `ccThBBSCtrl::CheckNewMessage` (0x00402260, INFJ 0x003e31a0): whether
+    /// any post is new (state 1). Japan's Vol. 1 and 2 look at the whole of
+    /// `bbsList`, the others at the posts of the threads there are.
+    pub fn new_message(&self, save: &SaveState) -> bool {
+        let new = |t: usize, p: usize| bbs_state(save, t as i32, p as i32) == POST_NEW;
+        if self.volume.revision() < Revision::Inf {
+            return (0..BBS_SIZE).any(|i| new(i / BBS_ROW, i % BBS_ROW));
+        }
+        self.threads(save).iter().enumerate().any(|(t, th)| (0..th.msgs.len()).any(|p| new(t, p)))
+    }
 }
 
 /// What a board frame needs of the rest of the game.
@@ -354,12 +368,18 @@ pub struct BbsEnv<'a> {
 }
 
 impl BbsEnv<'_> {
+    /// Whether the board takes the buttons: not under an open menu, which
+    /// Japan's Vol. 1 and 2 do not ask about.
+    fn listens(&self) -> bool {
+        self.menu_type == -1 || self.fonts.volume().revision() < Revision::Inf
+    }
+
     fn ok(&self) -> bool {
-        self.push & self.save.ok() != 0 && self.menu_type == -1
+        self.push & self.save.ok() != 0 && self.listens()
     }
 
     fn cancel(&self) -> bool {
-        self.push & self.save.cancel() != 0 && self.menu_type == -1
+        self.push & self.save.cancel() != 0 && self.listens()
     }
 
     fn repeat(&mut self, key: Buttons) -> bool {
@@ -839,7 +859,7 @@ impl Bbs {
             self.pkt(Cell { wu: 0, wv, su: 16, sv: 16, sx: 16.0, sy: 16.0, dx: 80.0, dy: y as f32 });
             // The post icon.
             self.pkt(Cell { wu: 256, wv: 512, su: 16, sv: 16, sx: 16.0, sy: 16.0, dx: 96.0, dy: y as f32 });
-            self.date(dateindex, title.len() as i32 * 8 + 126, y as f32);
+            self.date(dateindex, date_x(a.volume, &title, 126), y as f32);
             y += 16;
         }
         match self.msg_page.i_draw_state {
@@ -904,9 +924,10 @@ impl Bbs {
             return;
         };
         let view = bbs_view();
-        let (max_lines, dateindex, title_len) = {
+        let volume = x.fonts.volume();
+        let (max_lines, dateindex, date_x) = {
             let m = &self.threads[ti].msgs[mi];
-            (m.max_lines, m.dateindex, m.title.len() as i32)
+            (m.max_lines, m.dateindex, date_x(volume, &m.title, 54))
         };
         let p = &mut self.msg_page;
         if max_lines - 7 < p.msg_start {
@@ -927,14 +948,14 @@ impl Bbs {
             self.more_below(395.0);
         }
         if start == 0 {
-            self.date(dateindex, title_len * 8 + 54, 216.0);
+            self.date(dateindex, date_x, 216.0);
         }
         let mut y = 216;
         let mut k = 0usize;
         for s4 in start..last {
             if let Some(s) = self.threads[ti].msgs[mi].sentence(s4).map(<[u8]>::to_vec) {
                 if let Some(t) = self.msg_page.k_msg.get_mut(k) {
-                    (t.k.dx, t.k.dy) = (48.0, y as f32);
+                    (t.k.dx, t.k.dy) = (volume.region().pick(48.0, 40.0), y as f32);
                     t.disp(x.ctx, x.fonts, x.names, BBS_LAYER, &view, &s);
                 }
                 k += 1;
@@ -974,9 +995,10 @@ impl Bbs {
             (k.k.dx, k.k.dy) = (100.0, 100.0);
             k.disp(x.ctx, x.fonts, x.names, ACTIVE_LAYER, &active_view(), &a.new_msg);
         }
-        let (max_lines, dateindex, title_len) = {
+        let volume = x.fonts.volume();
+        let (max_lines, dateindex, date_x) = {
             let m = &self.threads[ti].msgs[mi];
-            (m.max_lines, m.dateindex, m.title.len() as i32)
+            (m.max_lines, m.dateindex, date_x(volume, &m.title, 54))
         };
         let w = &self.write;
         let (mut frame_cnt, mut fp, mut s5, mut ncl, mut end, mut s6) =
@@ -989,7 +1011,7 @@ impl Bbs {
         }
         let s7 = if s6 + 10 < s5 { s6 + 10 } else { s5 };
         if s6 == 0 {
-            self.date(dateindex, title_len * 8 + 54, 216.0);
+            self.date(dateindex, date_x, 216.0);
         }
         self.msg_page.sb_low.set_range(0, max_lines + 3);
         self.msg_page.sb_low.set_pos(s6);

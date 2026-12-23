@@ -8,6 +8,7 @@
 
 use piney_data::keyed::Keyed;
 use piney_data::names;
+use piney_data::volume::Revision;
 
 use piney_demo::fade::ScFade;
 use piney_desktop::SaveState;
@@ -17,7 +18,7 @@ use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_input::{Buttons, Pad};
 
 use crate::Request;
-use crate::bbs::{Bbs, BbsAssets, BbsEnv, check_new_message};
+use crate::bbs::{Bbs, BbsAssets, BbsEnv};
 use crate::draw::Anim;
 use crate::util::KeyRepeat;
 
@@ -51,7 +52,8 @@ pub const SE_LOGIN: i32 = 13;
 pub const SE_DECIDE: i32 = 4;
 
 /// `ccEvent::CheckOperate(cmd + 6)` and `(cmd + 25)`: the events lock the
-/// commands as operations 6-8 and 25-27.
+/// commands as operations 6-8 and 25-27. Japan's Vol. 1 and 2 ask only the
+/// first.
 pub const OPERATE_BASE: [i32; 2] = [6, 25];
 
 /// `EntryFlash(30, 0x80e0ffff, 0, 0, 512, 384)`: a pale flash fading out
@@ -222,7 +224,7 @@ impl TopPageCtrl {
         let (f, n) = (self.file.clone(), self.neutral.clone());
         self.anm(AnmId::Neutral).set(&f, &n);
         if mode == MODE_NORMAL {
-            self.bbs_new = check_new_message(a.threads(save), save);
+            self.bbs_new = a.new_message(save);
         } else if mode == MODE_EXIT
             && let Some((fade, req)) = out
         {
@@ -307,8 +309,8 @@ impl TopPageCtrl {
         self.cmd = c;
         self.command_for(c);
         if x.pad.push.bits() & x.save.ok() != 0
-            && x.save.check_operate(c + OPERATE_BASE[0])
-            && x.save.check_operate(c + OPERATE_BASE[1])
+            && x.save.check_operate(a.volume, c + OPERATE_BASE[0])
+            && (a.volume.revision() < Revision::Inf || x.save.check_operate(a.volume, c + OPERATE_BASE[1]))
         {
             x.req.push(Request::Se(if c == CMD_LOGIN { SE_LOGIN } else { SE_DECIDE }));
             self.change_mode(MODE_EXIT, a, x.save, Some((&mut *x.fade, &mut *x.req)));

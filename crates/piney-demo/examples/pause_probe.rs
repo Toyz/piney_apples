@@ -45,7 +45,7 @@ fn main() {
         let Req::F { playing, flag, plugged, push } = Req::parse(&line.unwrap()).expect("a frame");
         let f = match p.as_mut() {
             Some(q) => q.frame(plugged, push),
-            None if pause::starts(playing, flag, plugged) => {
+            None if pause::starts(volume, playing, flag, plugged) => {
                 let (q, f) = Pause::begin(texts.clone(), std::mem::take(&mut fade), plugged, push);
                 p = Some(q);
                 f
@@ -60,7 +60,8 @@ fn main() {
             .texts
             .iter()
             .map(|t| {
-                let (wu, wv, su, sv, wi, sx, sy) = pause::font_cells(t.kind);
+                let (wu, wv, su, sv, wi) = piney_desktop::draw::font::grid(t.kind).expect("a type of the pause's");
+                let (sx, sy) = (su as f32, sv as f32);
                 let hex: String = t.text.iter().map(|b| format!("{b:02x}")).collect();
                 format!(
                     "[\"{hex}\",{},{},{},{},{su},{sv},{wu},{wv},{wi},[{},{},{},128]]",
