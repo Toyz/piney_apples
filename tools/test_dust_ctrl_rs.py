@@ -17,9 +17,14 @@ The dust_probe example runs the port's `ctrl` on the same rows and steps;
 each step's rings (n, life, s, r, in order) are compared. The rings'
 places and puffs are the particle harness's (test_smoke_and_dust).
 
+Japan's Vol. 1 has no controller: its races call ccEnemyGenerateDust(n,
+info, obj) (gcmn 0x00418940 there), which holds nothing between frames and
+has no note. There that runs against the port's `generate`.
+
 Skipped when the disc is not extracted or cargo is missing.
 """
 
+import functools
 import json
 import os
 import shutil
@@ -34,8 +39,10 @@ from volume import va as inf_va  # noqa: E402
 
 import eemu  # noqa: E402
 import test_anim  # noqa: E402
+from test_battle_enemy_ai_rs import FIRST, at as own_at  # noqa: E402  # a ccEnemy member's own offset
 
-eemu.Machine = test_anim.machine_class()
+# a made-up row has no period: divided by 0 the EE leaves the dividend
+eemu.Machine = functools.partial(test_anim.machine_class(), ee_div=True)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
@@ -46,8 +53,9 @@ EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "ta
 # controller and its nodes, the enemy.
 BASE = 0x01E00000
 SYS, SCR, SYN, CTRL, OBJ = BASE, BASE + 0x1000, BASE + 0x2000, BASE + 0x8000, BASE + 0x9000
-# The races' tables: (address, rows).
-TABLES = ((inf_va(0x005DD6D0), 4), (inf_va(0x005DB2C0), 5), (inf_va(0x005DE270), 3))
+# The races' tables: (address, rows). e1h1DustInfo has three on Japan's
+# Vol. 1.
+TABLES = ((inf_va(0x005DD6D0), 4), (inf_va(0x005DB2C0), 3 if FIRST else 5), (inf_va(0x005DE270), 3))
 ONE = 0x3F800000
 
 
@@ -107,13 +115,22 @@ class Game:
             m.store(a + 8, 2, 0)
             m.store(a + 12, 4, nodes[k + 1] if k + 1 < n else 0)
 
-    def ctrl(self, flag, disp, anm, frame):
+    def enemy(self, disp, anm, frame):
         m = self.m
         m.store(OBJ + 0xE0, 1, 0x10 if disp else 0)
-        m.store(OBJ + 0x256, 2, 116)
-        m.store(OBJ + 0x2BC, 2, anm)
-        m.store(OBJ + 0x2C0, 2, frame)
+        m.store(OBJ + own_at(0x256), 2, 116)
+        m.store(OBJ + own_at(0x2BC), 2, anm)
+        m.store(OBJ + own_at(0x2C0), 2, frame)
         self.rings = []
+
+    def generate(self, info, n, anm, frame):
+        self.enemy(True, anm, frame)
+        self.m.call(self.sym("ccEnemyGenerateDust__FiP15ccEnemyDustInfoP10ccEntryObj"), (n, info, OBJ))
+        return self.rings
+
+    def ctrl(self, flag, disp, anm, frame):
+        m = self.m
+        self.enemy(disp, anm, frame)
         m.call(self.sym("ctrl__15ccEnemyDustCtrlFP10ccEntryObji"), (CTRL, OBJ, flag))
         return self.rings
 
@@ -161,8 +178,12 @@ class DustCtrlAgainstGame(unittest.TestCase):
                 flag = int((x >> 8) % 4 == 0)
                 x = lcg(x)
                 disp = (x >> 8) % 16 != 0
-                want = self.game.ctrl(flag, disp, anm, frame)
-                rings = self.probe.ask("ctrl %x %x %x" % (flag, anm, frame)) if disp else []
+                if FIRST:
+                    want = self.game.generate(info, n, anm, frame)
+                    rings = self.probe.ask("generate %x %x" % (anm, frame))
+                else:
+                    want = self.game.ctrl(flag, disp, anm, frame)
+                    rings = self.probe.ask("ctrl %x %x %x" % (flag, anm, frame)) if disp else []
                 got = [[r[1], r[2], r[3], r[4]] for r in rings]
                 self.assertEqual(want, got, "table %x step %d (anm %d frame %d flag %d)" % (info, step, anm, frame,
                                                                                             flag))

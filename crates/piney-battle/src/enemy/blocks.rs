@@ -101,7 +101,7 @@ pub fn br_info(volume: Volume, info: InfoRef) -> crate::enemy::breath::BrInfo {
     let Some(r) = breath_info(volume, info) else { return crate::enemy::breath::BrInfo::default() };
     crate::enemy::breath::BrInfo {
         kind: r.axis,
-        smoke: r.eff_type,
+        smoke: volume.texture_named(r.eff_type),
         node: r.obj_name.unwrap_or_default(),
         eff: r.eff_name.unwrap_or_default(),
         clut: r.clt_name.filter(|c| !c.is_empty()),

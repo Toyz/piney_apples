@@ -419,18 +419,21 @@ class ParticleMachine(EffectMachine):
             self.call("ccParticleExplode__FPfPffi", p, v, n[7], fargs=(n[6],))
         elif op == "smoke":
             p, v = self.args(n[0:3], n[3:6])
-            extra["ret"] = self.call("effSmoke__FPfPffiiUsUs", p, v, n[7], n[8], n[9], n[10], fargs=(n[6],))
+            extra["ret"] = self.call("effSmoke__FPfPffiiUsUs", p, v, n[7], volume.own_texture(n[8]), n[9], n[10],
+                                     fargs=(n[6],))
         elif op == "pawsmoke":
             extra["ret"] = self.paw_smoke(n[0:3], n[3:6], n[6], n[7], n[8])
         elif op == "enemydust":
             (p,) = self.args(n[0:3])
-            self.call("ccEnemyEffDust__FPfifii", p, n[3], n[5], n[6], fargs=(n[4],))
+            self.call("ccEnemyEffDust__FPfifii", p, n[3], n[5], volume.own_texture(n[6]), fargs=(n[4],))
         elif op == "dustring":
             (p,) = self.args(n[0:3])
-            self.call("ccEnemyEffDustRing__FPfffiii", p, n[5], n[6], n[7], fargs=(n[3], n[4]))
+            self.call("ccEnemyEffDustRing__FPfffiii", p, n[5], n[6], volume.own_texture(n[7]),
+                      fargs=(n[3], n[4]))
         elif op == "dustringch":
             (o,) = self.args(n[1:4])
-            self.call("ccEnemyEffDustRing__FP6ccCharPfffiii", self.chars[n[0]], o, n[6], n[7], n[8],
+            self.call("ccEnemyEffDustRing__FP6ccCharPfffiii", self.chars[n[0]], o, n[6], n[7],
+                      volume.own_texture(n[8]),
                       fargs=(n[4], n[5]))
         elif op == "psetup":
             (p,) = self.args(n[1:4])

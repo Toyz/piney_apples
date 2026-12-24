@@ -14,6 +14,7 @@ use piney_battle::enemy::weapon::{Pair, Weapon, WeaponAt, WeaponCtrl, WeaponOut,
 use piney_battle::geom::{self, M4, V4};
 use piney_battle::gimmick::prim::{RadOut, RadWorld, Radiate};
 use piney_battle::world::Note;
+use piney_data::volume::Volume;
 use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words};
 
 struct World {
@@ -211,12 +212,14 @@ fn main() {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
     let mut world = World { mats: BTreeMap::new(), chunks: BTreeMap::new(), cam: [0; 4] };
+    let disc = std::env::args().nth(1).expect("the disc's directory name");
+    let volume = Volume::from_dir(&disc).expect("a disc");
     let mut ctrl = WeaponCtrl::default();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
         let mut out = Vec::new();
         match Req::parse(&line).unwrap_or_else(|e| panic!("{e}: {line}")) {
-            Req::New(rows) => ctrl = WeaponCtrl::new(rows.into_iter().map(|r| r.0).collect()),
+            Req::New(rows) => ctrl = WeaponCtrl::new(volume, rows.into_iter().map(|r| r.0).collect()),
             Req::Mat(Name(name), Mat(m)) => {
                 world.mats.insert(name, m);
             }

@@ -1627,7 +1627,7 @@ fn spawn_request(t_: &Tables, st: &SpawnTables, line: &str) -> Result<String, Er
             let markers = marks.markers(&game);
             run(t_, st, &mut s, &mut out, |c, cx, seam| {
                 for e in mcs.iter().filter(|e| e[0] != -1) {
-                    if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game) {
+                    if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game, crate::probe_volume()) {
                         c.entry_object(cx, seam, &mut ep);
                     }
                 }

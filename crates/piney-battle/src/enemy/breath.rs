@@ -5,11 +5,13 @@
 //! breath every frame the enemy is displayed ([`Breath::ctrl`]) and in its
 //! breath attacks asks for a flame ([`Breath::set`]). The ground, the walls and
 //! the player's frame are [`BreathWorld`]'s; the draws and the smoke are
-//! [`BreathOut`]s. The flames' rules are in docs/engine/battle.md.
+//! [`BreathOut`]s. The flames' rules are in docs/engine/battle.md, what
+//! Japan's Vol. 1 does another way in docs/engine/japanese-vol1.md.
 
 use crate::geom::{pi_limit, rand_f};
 use piney_data::le::Le;
 use piney_data::libm;
+use piney_data::volume::Volume;
 
 use crate::geom::*;
 use crate::rand::Rng;
@@ -125,6 +127,8 @@ pub struct BrPart {
 /// the flames (a list in the order `initBreath` made them).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Breath {
+    /// By the rules of Japan's Vol. 1.
+    pub first: bool,
     pub count: i32,
     pub info: BrInfo,
     pub parts: Vec<BrPart>,
@@ -194,14 +198,15 @@ fn neg(v: F) -> F {
 impl Breath {
     /// `ccEnemyBreath::initBreath(info)` (gcmn 0x0043bdb0): 64 flames, none
     /// alive (their effects `ccEff::Init(chunk, 0)` with the palette).
-    pub fn new(info: BrInfo) -> Breath {
-        Breath { count: 0, info, parts: vec![BrPart::default(); PARTS] }
+    pub fn new(volume: Volume, info: BrInfo) -> Breath {
+        Breath { first: volume.first(), count: 0, info, parts: vec![BrPart::default(); PARTS] }
     }
 
     /// `ccEnemyBreath::setBreath(param, obj)` (gcmn 0x0043bfe0) for an
     /// enemy displayed (`disp`) at `transparency` in frame `act_cnt` of its
     /// attack, the breath's node at `node` (the node's world matrix, which
-    /// a kind 0 breath changes).
+    /// a kind 0 breath changes). Japan's Vol. 1 leaves the frames to the
+    /// race and asks nothing of the display.
     pub fn set(&mut self, param: &BrParam, disp: bool, transparency: F, act_cnt: i16, node: &mut M4) {
         if !disp || lt(transparency, K_0_05) {
             return;
@@ -272,8 +277,11 @@ impl Breath {
         }
     }
 
-    /// `ccEnemyBrPart::move()` (gcmn 0x0043b620).
+    /// `ccEnemyBrPart::move()` (gcmn 0x0043b620). Japan's Vol. 1 does not
+    /// put the flame into the player's frame at the end, so one that
+    /// crosses the edge of the field is not brought round to him.
     fn move_part(&mut self, k: usize, w: &mut dyn BreathWorld, cc: &mut dyn Rng, out: &mut Vec<BreathOut>) {
+        let first = self.first;
         let p = &mut self.parts[k];
         match p.state {
             1 => {
@@ -333,8 +341,10 @@ impl Breath {
         let p = &mut self.parts[k];
         p.rot = mov2rot(vsub(next, p.pos));
         p.pos = next;
-        let q = w.w2p(p.pos);
-        p.pos = w.p2w(q);
+        if !first {
+            let q = w.w2p(p.pos);
+            p.pos = w.p2w(q);
+        }
     }
 
     /// `ccEnemyBrPart::anim()` (gcmn 0x0043b480).

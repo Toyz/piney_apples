@@ -15,7 +15,7 @@ use piney_data::statics::DrawPass;
 use piney_data::volume::Game;
 use piney_desktop::ExeScroll;
 
-use crate::draw::OBJ_LAYER;
+use crate::draw::{OBJ_LAYER, REF_LAYER};
 use crate::ee::F;
 use crate::systems::scrolls::ScrollsDef;
 use crate::systems::sky::{SkyClump, SkyDef};
@@ -33,7 +33,6 @@ pub const LIGHTS: [(i32, &str); 1] = [(0, names::LGT_SR6LIG1)];
 pub const BACK: &str = names::CMP_SR6BAC1;
 pub const CROSSES: [&str; 3] = [names::CMP_SR6CRO1, names::CMP_SR6CRO2, names::CMP_SR6CRO3];
 pub const METEOR: &str = names::CMP_SR6MET1;
-const REF_LAYER: i16 = 30;
 
 /// `SetFog(1500, 10000, 0, 75, 0x00f0c080)` (0x004ec3cc) and the same
 /// colour as `ccSys.bgColor`: Net Slum's.

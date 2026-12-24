@@ -180,6 +180,9 @@ static INFO: PerVolume<VolumeInfo> = PerVolume::new([
     },
 ]);
 
+/// The particle textures Japan's Vol. 1 has not got yet.
+const LATER_TEXTURES: std::ops::Range<i32> = 59..67;
+
 impl Volume {
     pub const ALL: [Volume; 8] = [
         Volume::Inf,
@@ -293,6 +296,23 @@ impl Volume {
     /// The disc of an [`Volume::id`].
     pub fn from_id(id: u32) -> Option<Volume> {
         Volume::ALL.into_iter().find(|v| v.id() == id)
+    }
+
+    /// The disc of a [`Volume::dir`].
+    pub fn from_dir(dir: &str) -> Option<Volume> {
+        Volume::ALL.into_iter().find(|v| v.dir() == dir)
+    }
+
+    /// America's number of the particle texture (a `particleCcsAnmTbl` row)
+    /// this disc's own code and tables call `own`: the numbers the port uses.
+    /// Japan's Vol. 1 lacks 59 to 66, so every later one is lower there.
+    pub fn texture_named(self, own: i32) -> i32 {
+        if self.first() && own >= LATER_TEXTURES.start { own + LATER_TEXTURES.len() as i32 } else { own }
+    }
+
+    /// This disc's own row of the texture America calls `n`.
+    pub fn own_texture(self, n: i32) -> i32 {
+        if self.first() && n >= LATER_TEXTURES.end { n - LATER_TEXTURES.len() as i32 } else { n }
     }
 
     /// The game's title.

@@ -14,6 +14,8 @@ use crate::enemy::entry::{Cx, Out, rand_s, set_hit_sw};
 use crate::geom::{self, F, V4};
 use crate::world::{AnmSlot, CharHit, World};
 
+mod first;
+
 /// `ccEnemyG`'s members (+0x340 on, 0x40 bytes): the gold goblins'
 /// hoarding and escape (`checkGold`, `thinkGold`, `moveGold`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -740,7 +742,8 @@ pub fn check_gold(cx: &mut Cx, e: &mut Enemy, who: usize) {
 /// 0x00451460) for enemy `who`; None for another race.
 pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option<(Char, Enemy)> {
     let r = ctor_of(race)?;
-    if race == 14 && (203..=206).contains(&ent.id) {
+    let first = cx.t.volume.first();
+    if race == 14 && (203..=206).contains(&ent.id) && !first {
         return None;
     }
     let (ch, mut e) = init_enemy(cx, ent, who);
@@ -761,13 +764,14 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
     }
     let k = id - r.first;
     let row = usize::try_from(k).ok().and_then(|i| r.rows.get(i)).copied();
+    let row = if first { row.map(|row| first::row(race, id, row)) } else { row };
     if let Some((ty, _, _)) = row {
         e.ene_type = ty;
         if race == 10 && G_GOLD[k as usize] {
             e.gold.flag = true;
         }
     }
-    if e.gold.flag {
+    if e.gold.flag && !first {
         check_gold(cx, &mut e, who);
     }
     let ty = e.ene_type;
@@ -789,10 +793,11 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
         cx.out.push(Out::Dust { who, info, n });
     }
     if race == 14 {
-        // ccEnemyL: types 2 and 4 breathe; then four ccRandS for the type
-        // 3's colours (drawn for every type)
+        // ccEnemyL: types 2 and 4 (3 on Japan's Vol. 1) breathe; then four
+        // ccRandS for America's type 3's colours (drawn for every type)
         let k = match ty {
             2 => Some(id - 197),
+            3 if first => Some(id - 197),
             4 => Some(id - 201),
             _ => None,
         };
@@ -801,13 +806,16 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
             cx.out.push(Out::Breath { who, slot: 0, info: InfoRef::new("elBrInfo", k as usize) });
             e.breath = true;
         }
-        for v in e.l_rand.iter_mut() {
-            *v = rand_s(cx.rnds);
+        if !first {
+            for v in e.l_rand.iter_mut() {
+                *v = rand_s(cx.rnds);
+            }
         }
     }
     // the spellcasters' attacks made rarer: ccEnemyG type 4, ccEnemy3 and
-    // ccEnemy4 types 1 and 2
-    if (race == 10 && ty == 4) || ((race == 2 || race == 3) && (ty == 1 || ty == 2)) {
+    // ccEnemy4 types 1 and 2 (no shares on Japan's Vol. 1)
+    let rarer = (race == 10 && ty == 4) || ((race == 2 || race == 3) && (ty == 1 || ty == 2));
+    if rarer && !first {
         for i in 0..e.skill_num.clamp(0, 6) as usize {
             match i {
                 0 | 1 => e.skill_list[i].percentage = 0x3dcc_cccd,

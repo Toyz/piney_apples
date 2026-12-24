@@ -41,6 +41,7 @@ from volume import va as inf_va  # noqa: E402
 
 import eemu  # noqa: E402
 import test_anim  # noqa: E402
+from test_battle_enemy_ai_rs import FIRST, at as own_at  # noqa: E402  # a ccEnemy member's own offset
 
 eemu.Machine = test_anim.machine_class()
 
@@ -57,6 +58,10 @@ MT, MTI = inf_va(0x003FF400), inf_va(0x00377FD0)
 # the game's breath rows: ccEnemyH's, ccEnemyL's dragons' two and wyrms'
 PARAMS = (inf_va(0x005E2760), inf_va(0x005E5A20), inf_va(0x005E5A60), inf_va(0x005E5AA0))
 MINUS_ONE = 0xBF800000
+# a ccEnemyBrPart's members where this disc has them
+LIFE, ACT_NUM, ACT_CNT, PATTERN, ALPHA, STATUS, RATE, EFF, NEXT = (
+    volume.member("ccEnemyBrPart", o) for o in (2, 6, 8, 10, 12, 48, 52, 56, 68))
+SET = "setBreath__13ccEnemyBreathFP14ccEnemyBrParam" + ("" if FIRST else "P10ccEntryObj")
 
 
 def f32(x):
@@ -143,11 +148,11 @@ class Game:
         out, p = [], self.m.load(BR + 12, 4)
         for _ in range(64):
             out.append(p)
-            p = self.m.load(p + 68, 4)
+            p = self.m.load(p + NEXT, 4)
         return out
 
     def draw(self, mm, eff, pat, *_):
-        k = next(i for i, p in enumerate(self.parts()) if mm.load(p + 56, 4) == eff)
+        k = next(i for i, p in enumerate(self.parts()) if mm.load(p + EFF, 4) == eff)
         self.outs.append(["draw", k, self.vec(eff + 16), self.get(eff + 32, "<2I"), mm.load(eff + 40, 4),
                           mm.load(eff + 52, 4), pat & 0xFFFF])
         return 0
@@ -196,11 +201,11 @@ class Game:
         m = self.m
         ps = []
         for p in self.parts():
-            e = m.load(p + 56, 4)
+            e = m.load(p + EFF, 4)
             fl0 = m.load(p, 1)
-            v = [m.load(p + 48, 4), fl0 & 1, (fl0 >> 1) & 1, m.load(p + 2, 2), m.load(p + 6, 2), m.load(p + 8, 2),
-                 m.load(p + 10, 2), m.load(p + 12, 4)]
-            v += self.vec(p + 16) + self.vec(p + 32) + [m.load(p + 52, 4)]
+            v = [m.load(p + STATUS, 4), fl0 & 1, (fl0 >> 1) & 1, m.load(p + LIFE, 2), m.load(p + ACT_NUM, 2),
+                 m.load(p + ACT_CNT, 2), m.load(p + PATTERN, 2), m.load(p + ALPHA, 4)]
+            v += self.vec(p + 16) + self.vec(p + 32) + [m.load(p + RATE, 4)]
             v += self.vec(e + 16) + self.get(e + 32, "<2I") + [m.load(e + 40, 4), m.load(e + 52, 4)]
             ps.append(v)
         return [s32(m.load(BR, 4)), ps]
@@ -217,8 +222,12 @@ class Game:
         self.put(NODE, "<16I", *node)
         self.m.store(OBJ + 0xE0, 1, 0x10 if disp else 0)
         self.m.store(OBJ + 0x88, 4, trans)
-        self.put(OBJ + 0x25C, "<h", cnt)
-        self.m.call(self.sym("setBreath__13ccEnemyBreathFP14ccEnemyBrParamP10ccEntryObj"), (BR, param, OBJ))
+        self.put(OBJ + own_at(0x25C), "<h", cnt)
+        start, end, mask = self.get(param + 2, "<3H")
+        # Japan's Vol. 1: the race asks in the attack's frames alone, and
+        # whether it is displayed or seen through is not looked at
+        if not FIRST or start <= cnt <= end and not cnt & mask:
+            self.m.call(self.sym(SET), (BR, param, OBJ))
         return self.read(), self.get(NODE, "<16I")
 
     def ctrl(self):
@@ -229,7 +238,7 @@ class Game:
 
 class Probe:
     def __init__(self):
-        self.p = subprocess.Popen([EXAMPLE], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
+        self.p = subprocess.Popen([EXAMPLE, volume.DISC], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
 
     def ask(self, line):
         self.p.stdin.write(line + "\n")
@@ -316,9 +325,9 @@ class EnemyBreathAgainstGame(unittest.TestCase):
                 pose[3 + i] += rng.uniform(-30, 30)
             node = matrix(*pose[:3], pose[3:])
             cnt = 0 if cnt > 140 or rng.random() < 0.01 else cnt + 1
-            if rng.random() < 0.03:
+            if rng.random() < 0.03 and not FIRST:
                 disp = 1 - disp
-            if rng.random() < 0.03:
+            if rng.random() < 0.03 and not FIRST:
                 trans = rng.choice((f32(1.0), f32(1.0), f32(0.04), f32(0.05), f32(0.5)))
             want = game.set(param, disp, trans, cnt, node)
             got = probe.ask("set %s %d %x %d %s" % (phex, disp, trans, cnt, " ".join("%x" % x for x in node)))

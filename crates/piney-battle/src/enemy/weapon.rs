@@ -4,7 +4,9 @@
 //! rows; the race's `exclusive()` runs it each frame ([`WeaponCtrl::ctrl`])
 //! and its `note()` hands it every note ([`WeaponCtrl::note`]). Nothing here
 //! draws a random number. The layouts and the functions are in
-//! docs/engine/battle.md ("The weapon trails and flashes").
+//! docs/engine/battle.md ("The weapon trails and flashes"); what Japan's
+//! Vol. 1 does another way ([`Weapon::first`]) in
+//! docs/engine/japanese-vol1.md.
 
 use crate::geom::{
     F, M4, ONE, PI, TWO_PI, UNIT, V4, add, apply, div, fptoui, from_int, lt, mul, mul_matrix, pi_limit, rot_matrix,
@@ -14,15 +16,24 @@ use crate::gimmick::prim::{RadInfo, RadOut, RadWorld, Radiate, fractional_hsv};
 use crate::rules::damage::fptosi;
 use crate::world::Note;
 use piney_data::le::Le;
+use piney_data::volume::Volume;
 
 /// `sizeof(ccEnemyWpInfo)`.
 pub const INFO_SIZE: usize = 0x60;
 
 /// `attrHsvTable` (gcmn 0x005d5900): each element's colour (v, s, h).
 pub const ATTR_HSV: [u32; 8] = [0x80ffff, 0x80ffff, 0x1cffff, 0x98ffff, 0x08ffff, 0x55ffff, 0x2affff, 0xd5ffff];
+/// Japan's Vol. 1's (gcmn 0x005779a0): earth, water and fire a little apart.
+const FIRST_ATTR_HSV: [u32; 8] = [0x80ffff, 0x80ffff, 0x21ffff, 0xaaffff, 0x00ffff, 0x55ffff, 0x2affff, 0xd5ffff];
 /// `attrRgbTable` (gcmn 0x005d58e0).
 pub const ATTR_RGB: [u32; 8] =
     [0x80ff_ffff, 0x80ff_ff00, 0x8000_80ff, 0x80ff_0000, 0x8000_00ff, 0x8000_ff00, 0x8000_ffff, 0x80ff_00ff];
+/// An element's colour (v, s, h), its alpha 0x80.
+fn attr_hsv(first: bool, attr: i32) -> u32 {
+    let table = if first { &FIRST_ATTR_HSV } else { &ATTR_HSV };
+    table[usize::try_from(attr).unwrap_or(0) & 7] | 0x8000_0000
+}
+
 /// `wpRadInfo` (gcmn 0x005d59b0): a plate (4) facing the camera (1) of 8
 /// rays, all else 0.
 pub const WP_RAD_INFO: RadInfo = RadInfo { ty: 5, pnum: 8, center: 0, length: 0, width: 0, fzoom: 0, col0: 0, col1: 0 };
@@ -38,6 +49,7 @@ pub mod flag {
     pub const SPLINE: u32 = 0x40;
 }
 
+const K_0_1: F = 0x3dcc_cccd;
 const K_0_4: F = 0x3ecc_cccd;
 const K_0_5: F = 0x3f00_0000;
 const K_0_7: F = 0x3f33_3333;
@@ -123,8 +135,9 @@ pub struct Vert {
     pub pos: V4,
 }
 
-/// `ccEnemyCell` (0xd0 bytes): +0 bit 0 put between two, +2 life, +4
-/// alpha, +8 the newer cell, +0xc the older, +0x10 the edges' points.
+/// `ccEnemyCell` (0xd0 bytes): +0 bit 0 put between two (not told on
+/// Japan's Vol. 1, whose life is the whole word), +2 life, +4 alpha, +8
+/// the newer cell, +0xc the older, +0x10 the edges' points.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cell {
     pub between: bool,
@@ -186,6 +199,8 @@ pub trait WeaponWorld: RadWorld {
 /// `ccEnemyWeapon` (0x74 bytes).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Weapon {
+    /// By the rules of Japan's Vol. 1.
+    pub first: bool,
     /// +0x00 bit 0 the node is the animation's (`EXT_`), bit 1 a flash
     /// asked for, bit 2 the flash follows the node (a skill's).
     pub ext: bool,
@@ -215,9 +230,10 @@ pub struct Weapon {
 
 impl Weapon {
     /// `new ccEnemyWeapon(info, obj)` (gcmn 0x0043c970).
-    pub fn new(info: WpInfo) -> Weapon {
+    pub fn new(volume: Volume, info: WpInfo) -> Weapon {
         let n = if info.life < 2 { 1 } else { i32::from(info.life) * (i32::from(info.between as i16) + 1) };
         let mut w = Weapon {
+            first: volume.first(),
             ext: is_ext_name(&info.node),
             on: false,
             skill: false,
@@ -246,7 +262,8 @@ impl Weapon {
     /// `setEdgeRate()` (gcmn 0x0043ce60): each edge's distance from the
     /// first along the axis the last is farthest on, over that distance
     /// (`fptodp`, `fabs`, `dpdiv`, `dptofp`); by index (1 / edges i) should
-    /// no axis be the greatest.
+    /// no axis be the greatest. Japan's Vol. 1 wants an axis greater than
+    /// both others, and without one leaves every share 1.
     fn set_edge_rate(&mut self) {
         self.rate = [ONE; 4];
         let n = self.edges();
@@ -255,11 +272,13 @@ impl Weapon {
         let last = pts[(self.edges as usize).wrapping_sub(1) & 3];
         let d: [F; 3] = std::array::from_fn(|i| sub(last[i], first[i]) & 0x7fff_ffff);
         let (dx, dy, dz) = (d[0], d[1], d[2]);
-        let axis = if !lt(dx, dy) && !lt(dx, dz) {
+        let first_disc = self.first;
+        let beats = |a: F, b: F| if first_disc { lt(b, a) } else { !lt(a, b) };
+        let axis = if beats(dx, dy) && beats(dx, dz) {
             Some(0)
-        } else if !lt(dy, dx) && !lt(dy, dz) {
+        } else if beats(dy, dx) && beats(dy, dz) {
             Some(1)
-        } else if !lt(dz, dx) && !lt(dz, dy) {
+        } else if beats(dz, dx) && beats(dz, dy) {
             Some(2)
         } else {
             None
@@ -270,6 +289,7 @@ impl Weapon {
                     *r = dp_ratio(sub(p[a], first[a]) & 0x7fff_ffff, d[a]);
                 }
             }
+            None if first_disc => {}
             None => {
                 let step = div(ONE, from_int(i32::from(self.edges)));
                 for (i, r) in self.rate.iter_mut().enumerate().take(n) {
@@ -313,7 +333,7 @@ impl Weapon {
     /// `ccFractionalHsv(hsv, rate, 0.7 rate)`).
     fn init_cell_color(&mut self, k: usize) {
         let a = usize::try_from(self.attr).unwrap_or(0) & 7;
-        let hsv = ATTR_HSV[a] | 0x8000_0000;
+        let hsv = attr_hsv(self.first, self.attr);
         for i in 0..self.edges() {
             let v = &mut self.cells[k].vert[i];
             v.drawn = false;
@@ -382,7 +402,9 @@ impl Weapon {
         p
     }
 
-    /// `setCell()` (gcmn 0x0043db50).
+    /// `setCell()` (gcmn 0x0043db50). On Japan's Vol. 1 (0x0041b8c0) this
+    /// is what keeps a skill's flash at the edges, so it stays behind once
+    /// the weapon no longer shows.
     fn set_cell(&mut self, w: &mut dyn WeaponWorld) {
         let k = self.get_new_cell();
         if self.oldest.is_none() {
@@ -408,17 +430,19 @@ impl Weapon {
         }
         let pos = self.cells[k].vert.map(|v| v.pos);
         let p = self.rad_point(&pos);
-        if !self.on {
-            return;
+        if self.on {
+            let r = &mut self.rad;
+            r.init();
+            r.pos = p;
+            r.attr = self.attr as i16;
+            r.life = self.rad_life as i16;
+            r.scale = self.info.scale;
+            r.rad_flag = true;
+            self.on = false;
         }
-        let r = &mut self.rad;
-        r.init();
-        r.pos = p;
-        r.attr = self.attr as i16;
-        r.life = self.rad_life as i16;
-        r.scale = self.info.scale;
-        r.rad_flag = true;
-        self.on = false;
+        if self.first && self.skill {
+            self.rad.pos = p;
+        }
     }
 
     /// `interpolateCell()` (gcmn 0x0043d3b0): between the second and third
@@ -451,7 +475,7 @@ impl Weapon {
                 l = ONE;
             }
             self.cells[k].life = fptosi(l) as i16;
-            self.cells[k].between = true;
+            self.cells[k].between = !self.first;
             for e in 0..self.edges() {
                 for &c in &q {
                     self.cells[c].vert[e].pos = w.fw2lw(self.cells[c].vert[e].pos);
@@ -554,7 +578,8 @@ impl Weapon {
     /// frame (`ccTransPosFW2LW`; its screen place `sceVu0RotTransPers` on
     /// the active layer's view is the renderer's); into the strip packet as
     /// they are and into the line packet with their alphas 1.1 times (held
-    /// to 0-255).
+    /// to 0-255). Japan's Vol. 1 takes a tenth, and stores the second
+    /// edge's over the first's: the second keeps its strip colour.
     fn make_packet_cell(
         &mut self,
         i: usize,
@@ -576,11 +601,13 @@ impl Weapon {
             p.push(pair);
         }
         if let Some(l) = lines {
-            let brighter = |c: u32| {
-                let x = fptosi(mul(from_int((c >> 24) as i32), K_1_1)).clamp(0, 255) as u32;
+            let k = if self.first { K_0_1 } else { K_1_1 };
+            let of_line = |c: u32| {
+                let x = fptosi(mul(from_int((c >> 24) as i32), k)).clamp(0, 255) as u32;
                 (x << 24) | (c & 0x00ff_ffff)
             };
-            l.push(Pair { color: pair.color.map(brighter), ..pair });
+            let color = if self.first { [of_line(b.color), b.color] } else { pair.color.map(of_line) };
+            l.push(Pair { color, ..pair });
         }
     }
 
@@ -588,7 +615,7 @@ impl Weapon {
     /// node's edges; while it shines its frame (`ccEnemyWeaponRad::ctrl`),
     /// `create` and `disp`.
     fn ctrl_radiate(&mut self, weapon: usize, w: &mut dyn WeaponWorld, out: &mut Vec<WeaponOut>) {
-        if self.skill {
+        if self.skill && !self.first {
             let m = self.node(w);
             let pos: [V4; 4] = std::array::from_fn(|i| apply(&m, self.info.pts[i]));
             self.rad.pos = self.rad_point(&pos);
@@ -597,7 +624,7 @@ impl Weapon {
             return;
         }
         let mut o = Vec::new();
-        rad_ctrl(&mut self.rad, w, &mut o);
+        rad_ctrl(&mut self.rad, self.first, w, &mut o);
         self.rad.create(w);
         if !self.rad.parts.is_empty() {
             self.rad.disp(w, &mut o);
@@ -616,8 +643,8 @@ pub struct WeaponCtrl {
 impl WeaponCtrl {
     /// `new ccEnemyWeaponCtrl(n, info, obj)` (gcmn 0x0043e760): a weapon a
     /// row.
-    pub fn new(rows: Vec<WpInfo>) -> WeaponCtrl {
-        WeaponCtrl { weapons: rows.into_iter().map(Weapon::new).collect() }
+    pub fn new(volume: Volume, rows: Vec<WpInfo>) -> WeaponCtrl {
+        WeaponCtrl { weapons: rows.into_iter().map(|r| Weapon::new(volume, r)).collect() }
     }
 
     /// `ctrl(obj)` (gcmn 0x0043e900), the enemy as `at` says.
@@ -673,17 +700,18 @@ impl WeaponCtrl {
 }
 
 /// `ccEnemyWeaponRad::ctrl()` (gcmn 0x0043c600), the flash's frame: act 0
-/// takes the element's colours (`ccFractionalHsv(hsv, 1.0, 0.7)` inside,
-/// `(hsv, 0, 0)` outside), length and zoom 0, width 2 pi / pnum, and goes
-/// on at once to act 1; act 1 turns it about x, swells it with `param[0]`
-/// (alpha sin, the light 1.5 sin in the scene's group at its place in
-/// Kite's frame, length 40 sin, width 20 sin, zoom 10 sin; pi / life a
-/// frame) and after `life + 2` frames goes to act 2, which puts it out.
-pub fn rad_ctrl(r: &mut Radiate, w: &mut dyn RadWorld, out: &mut Vec<RadOut>) {
+/// takes the element's colours (`ccFractionalHsv(hsv, 1.0, 0.7)` inside, 0.4
+/// on Japan's Vol. 1 (`first`), `(hsv, 0, 0)` outside), length and zoom 0,
+/// width 2 pi / pnum, and goes on at once to act 1; act 1 turns it about x,
+/// swells it with `param[0]` (alpha sin, the light 1.5 sin in the scene's
+/// group at its place in Kite's frame, length 40 sin, width 20 sin, zoom 10
+/// sin; pi / life a frame) and after `life + 2` frames goes to act 2, which
+/// puts it out.
+pub fn rad_ctrl(r: &mut Radiate, first: bool, w: &mut dyn RadWorld, out: &mut Vec<RadOut>) {
     match r.act_num {
         0 => {
-            let hsv = ATTR_HSV[usize::try_from(r.attr).unwrap_or(0) & 7] | 0x8000_0000;
-            let c0 = fractional_hsv(hsv, ONE, K_0_7);
+            let hsv = attr_hsv(first, i32::from(r.attr));
+            let c0 = fractional_hsv(hsv, ONE, if first { K_0_4 } else { K_0_7 });
             let c1 = fractional_hsv(hsv, 0, 0);
             r.set_color(c0, c1);
             r.length = 0;
@@ -802,7 +830,7 @@ mod tests {
 
     #[test]
     fn a_weapon_shows_on_its_attacks() {
-        let w = Weapon::new(row(0x0280 | flag::HSV, 4, 16, 1));
+        let w = Weapon::new(Volume::Inf, row(0x0280 | flag::HSV, 4, 16, 1));
         assert!(w.check_weapon(6, 0) && w.check_weapon(6, 2));
         assert!(!w.check_weapon(6, 1) && !w.check_weapon(5, 0) && !w.check_weapon(6, 6) && !w.check_weapon(6, -1));
         // life x (between + 1) cells; the shares along y.
@@ -820,7 +848,7 @@ mod tests {
 
     #[test]
     fn a_hit_flashes_the_weapon_it_names() {
-        let mut c = WeaponCtrl::new(vec![row(0x1f80 | 0x12, 1, 1, 0), row(0x1f80 | 0x12, 1, 1, 0)]);
+        let mut c = WeaponCtrl::new(Volume::Inf, vec![row(0x1f80 | 0x12, 1, 1, 0), row(0x1f80 | 0x12, 1, 1, 0)]);
         let at = WeaponAt { disp_sw: true, act_num: 6, act_cnt: 3, atk_num: 0, attr: 2 };
         c.note(&at, Note { event: 0x8005, param: 9 });
         assert!(!c.weapons[0].on && c.weapons[1].on && c.weapons[1].rad_life == 20);

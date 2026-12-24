@@ -19,7 +19,7 @@ pub const DUST_LIFE: i32 = 30;
 pub const DUST_TEX: i32 = 109;
 
 /// One puff of `effSmoke`: at `pos` flying `v`, size `s`, up to `life`
-/// frames, texture `t`, and its fades' `(in, out)` steps.
+/// frames, texture `t` by America's number, and its fades' `(in, out)` steps.
 #[derive(Clone, Copy, Debug)]
 pub struct Puff {
     pub pos: V4,
@@ -68,6 +68,7 @@ fn smoke(cx: &mut Cx, puff: Puff, dist: bool) -> bool {
     let cut = ee::div(ee::mul(ee::mul(0x3f00_0000, l), ee::from_int(rn % 101)), 0x42c8_0000);
     let life = ee::to_int(ee::sub(l, cut));
     let smoke = cx.particles.statics[0];
+    let t = cx.assets.texture(t);
     let Some(k) = particle::cc_particle_setup(cx, t, pos, life as i16, 0, smoke) else { return false };
     let p = &mut cx.particles.slots[k];
     if !dist {

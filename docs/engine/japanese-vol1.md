@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem
-worklog: 722, 724, 725, 726, 728, 729, 730
+worklog: 722, 724, 725, 726, 728, 729, 730, 731
 ---
 
 # How Japanese Vol. 1 differs
@@ -442,7 +442,52 @@ between its first frame and its last.
 
 **Dogs, wyrms and dragons.** A dog breathes from both heads at once, in attack 4;
 America's takes turns. The dragons rise in attack 4. The breaths do not ask
-whether the foe can be seen.
+whether the foe can be seen. A flame that crosses the edge of the field is not
+brought round to the player's side of it (`ccEnemyBrPart::move`, 0x00419470).
+
+**Weapon trails and flashes** (`ccEnemyWeapon`, 0x0041a3a0 - 0x0041c840):
+
+| | Vol. 1 | America |
+| --- | --- | --- |
+| layer of the trails and of every ray (`ccPrimRadiate`) | `effLayer` (3) | `refLayer` (6) |
+| colours of a trail's lines | alpha a tenth of the strip's; the second edge's lands on the first, so a pair shows (tenth of the second, the second as in the strip) | each its own, alpha 1.1 of it |
+| alpha of a flash at its heart | 0.4 | 0.7 |
+| hues of earth, water and fire | 0x21, 0xaa, 0 | 0x1c, 0x98, 8 |
+| a skill's flash | follows the weapon while the trail shows, then stays | follows it to the end |
+| an edge's share of the colour, no axis longer than both others | 1 | by its number |
+
+The rays face `cameraGetRot` in the eye view too. Eleven of the 61 kinds of foe
+with trails of their own have fewer than America's, one to three for two to
+five; the first kind of each race but the fourteenth has none.
+
+## How enemies and objects are made
+
+`ccEntryCtrl` and the races' constructors (gcmn 0x0041c8c0 - 0x0042aa00).
+
+**Who placed it.** `ccEntryParam.entRoot` (+0x40) has other numbers for the same
+things: 0 a corpse's box, 1 a portal's, 2 an event's, America's 1, 2 and 0. The
+port uses America's.
+
+**The races.** Each constructor leaves out what came later: the dust controller,
+the hoard of a gold goblin, the percentage a skill's row is cut by. Rows 203 to
+217 are the wyrms, all of two types that breathe; America's Vol. 1 put its
+special foes on 203 to 206. A foe is 0x370 bytes, a menhir 0x360.
+
+**A portal's group** is all of the row the area drew; America may draw again for
+each after the first. A lone foe is doubled as in America, but not when its row
+stands for a group of three or four. What an event's portal gives counts as the
+portal's, America's as the event's; neither leaves a box.
+
+**Objects:**
+
+- An event's object has a row of 6 bytes with no count: it places one.
+- A box that is disarmed leaves a twin with no trap at all (`param[2]` -1),
+  America's one with trap 3. Nobody in the party says a word when a trap goes
+  off, and its effect starts at the box's foot, not half way up it.
+- A symbol that was used is still used when its room is entered again.
+- In a dungeon, `SetItemBox` leaves out the boxes of kind 7, kind 0 is empty,
+  and a boss warning that is not placed uses up no number of the event's.
+- In a field, `SetFood` puts one food at a spot, America's up to three.
 
 ## A fight
 
@@ -640,7 +685,9 @@ entry), `test_toppage_rs.py` (the top page and the board),
 `test_battle_chat_rs.py`, `test_battle_navi_rs.py` (the party's AI),
 `test_battle_rs.py`, `test_battle_flow_rs.py`, `test_battle_fellow_rs.py`,
 `test_battle_kite_rs.py` (a fight), `test_battle_enemy_ai_rs.py`,
-`test_battle_enemy_motion_rs.py` (the enemies), `test_effect_rs.py`,
+`test_battle_enemy_motion_rs.py`, `test_battle_spawn_rs.py`,
+`test_enemy_weapon_rs.py`, `test_enemy_breath_rs.py`, `test_dust_ctrl_rs.py`
+(the enemies and the objects), `test_effect_rs.py`,
 `test_effect_draw_rs.py`, `test_effect_hit_rs.py`, `test_effect_str_rs.py`,
 `test_effect_skill_rs.py`, `test_effect_particle_rs.py`,
 `test_effect_misc_rs.py`, `test_effect_spell_rs.py` (effects and the attack

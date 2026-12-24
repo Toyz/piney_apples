@@ -39,6 +39,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -51,6 +52,7 @@ from volume import va as inf_va  # noqa: E402
 
 import eemu  # noqa: E402
 import test_anim  # noqa: E402
+from test_battle_enemy_ai_rs import FIRST, at as own_at  # noqa: E402  # a ccEnemy member's own offset
 
 eemu.Machine = test_anim.machine_class()
 
@@ -70,15 +72,15 @@ HEAP, HEAP_END = 0x01C00000, 0x01E00000
 
 def race_tables():
     """Every (weapon table, rows) the race constructors name
-    (crates/piney-battle/src/enemy/races.rs: a row's type, then its weapon)."""
-    import re
-    src = open(os.path.join(ROOT, "crates", "piney-battle", "src", "enemy", "races.rs")).read()
-    out = []
-    for a, n in re.findall(r"\(\s*-?\d+,\s*Some\(\(0x([0-9a-f_]+),\s*(\d+)\)\)", src):
-        t = (int(a.replace("_", ""), 16), int(n))
-        if t not in out:
-            out.append(t)
-    return out
+    (crates/piney-battle/src/enemy/races.rs; Japan's Vol. 1 has its own in
+    races/first.rs but for the first two races)."""
+    src = os.path.join(ROOT, "crates", "piney-battle", "src", "enemy", "races")
+    with open(src + ".rs", encoding="utf-8") as f:
+        out = re.findall(r'"(\w+WpInfo)",\s*(\d+)', f.read())
+    if FIRST:
+        with open(os.path.join(src, "first.rs"), encoding="utf-8") as f:
+            out = [t for t in out if t[0][:2] in ("e1", "e2")] + re.findall(r'"(\w+WpInfo)",\s*(\d+)', f.read())
+    return [(name, int(n)) for name, n in dict.fromkeys(out)]
 
 
 TABLES = race_tables()
@@ -143,7 +145,7 @@ class Game:
         m.store(OBJ + 0xCC, 4, LAYER + 0x800)
         m.store(OBJ + 0xD0, 4, LAYER + 0x900)
         m.store(OBJ + 0xD4, 4, LAYER + 0xA00)
-        m.store(OBJ + 0x2CC, 4, SKP)
+        m.store(OBJ + own_at(0x2CC), 4, SKP)
         self.coords = {}      # node name -> ccCoord address, None for none
         self.chunk_rot = None
         self.outs = []
@@ -281,7 +283,7 @@ class Game:
         disp, act, cnt, atk = at[:4]
         m = self.m
         m.store(OBJ + 0xE0, 1, 0x10 if disp else 0)
-        self.put(OBJ + 0x25A, "<hhh", act, cnt, atk)
+        self.put(OBJ + own_at(0x25A), "<hhh", act, cnt, atk)
         m.store(SKP + 0x2C, 4, ty)
 
     def note(self, at, ty, event, param):
@@ -321,8 +323,9 @@ class Game:
         cl = []
         for k in range(n):
             c = cells + 0xD0 * k
-            v = [m.load(c, 1) & 1, s16(m.load(c + 2, 2)), m.load(c + 4, 4), ix(m.load(c + 8, 4)),
-                 ix(m.load(c + 0xC, 4))]
+            # Japan's Vol. 1: the life alone, a word
+            life = [0, s32(m.load(c, 4))] if FIRST else [m.load(c, 1) & 1, s16(m.load(c + 2, 2))]
+            v = life + [m.load(c + 4, 4), ix(m.load(c + 8, 4)), ix(m.load(c + 0xC, 4))]
             for e in range(min(edges, 4)):
                 p = c + 0x10 + 0x30 * e
                 v += [m.load(p, 1) & 1, m.load(p + 4, 4)] + self.get(p + 0x10, "<4I")
@@ -359,7 +362,7 @@ class Game:
 
 class Probe:
     def __init__(self):
-        self.p = subprocess.Popen([EXAMPLE], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
+        self.p = subprocess.Popen([EXAMPLE, volume.DISC], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
 
     def ask(self, line):
         self.p.stdin.write(line + "\n")
@@ -503,7 +506,7 @@ class EnemyWeaponAgainstGame(unittest.TestCase):
             game.cam_type = rng.choice([0, 1])
             game.rot = [f32(rng.uniform(-3, 3)) for _ in range(3)] + [0]
             game.rot2 = [f32(rng.uniform(-3, 3)) for _ in range(3)] + [0]
-            cam = game.rot2 if game.cam_type == 1 else game.rot
+            cam = game.rot2 if game.cam_type == 1 and not FIRST else game.rot
             want = game_outs(game, game.ctrl(at, ty))
             got = probe.ask("ctrl %s %s" % (at_s, " ".join("%x" % x for x in cam)))
             have = game.read()
@@ -518,7 +521,8 @@ class EnemyWeaponAgainstGame(unittest.TestCase):
 
     def test_tables(self):
         seen = {"mp": 0, "rays": 0, "light_off": 0, "notes": 0}
-        for i, (info, n) in enumerate(TABLES + [(ROWS, len(MADE_UP))]):
+        self.assertGreater(len(TABLES), 50, "the race constructors' tables")
+        for i, (info, n) in enumerate([(self.game.sym(t), n) for t, n in TABLES] + [(ROWS, len(MADE_UP))]):
             with self.subTest(table=hex(info)):
                 s = self.run_table(info, n, 1000 + i)
                 for k in seen:

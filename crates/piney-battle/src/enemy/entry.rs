@@ -1669,11 +1669,14 @@ impl EntryCtrl {
     /// `entryObjectCheck`, one object on the spot for `n` 1, else `n` objects
     /// 300 away round it, each facing 90 degrees on with `param[3]` its number;
     /// after each enemy of an `entRoot` other than 0 and 3 a registered row may
-    /// take the entry's row (docs/engine/battle.md, "Spawning"). The entry is
-    /// changed in place. Returns the last object made.
+    /// take the entry's row (docs/engine/battle.md, "Spawning"; on Japan's
+    /// Vol. 1 a group is all of one row). The entry is changed in place.
+    /// Returns the last object made (a circle on Japan's Vol. 1 alone).
     pub fn entry_object_n(&mut self, cx: &mut Cx, seam: &mut dyn Seam, ep: &mut EntryParam, n: i32) -> Option<usize> {
+        let first = cx.t.volume.first();
         if self.entry_object_check(cx, ep) {
-            return None;
+            let circle = self.lists[Kind::Circle as usize].foot;
+            return circle.filter(|_| first && ep.id == MAGIC_CIRCLE);
         }
         let mut obj = None;
         if n == 1 {
@@ -1711,7 +1714,7 @@ impl EntryCtrl {
                 0 => {
                     ep.param[3] = i;
                     obj = Some(self.entry_enemy(cx, seam, ep));
-                    if ep.ent_root != 0 && ep.ent_root != 3 {
+                    if ep.ent_root != 0 && ep.ent_root != 3 && !first {
                         let r = random_row(cx);
                         let esize = cx.t.enemies.get(r as usize).map_or(0, |row| row.esize);
                         if esize == 3 || esize == 4 {
@@ -1729,12 +1732,12 @@ impl EntryCtrl {
     /// `ccEntryCtrl::entryObject(ep)` (gcmn 0x00430c90): how many objects
     /// the entry makes, then [`EntryCtrl::entry_object_n`]. An enemy (a
     /// registered row at random for row -1) makes one more than
-    /// `abs(ccRand() % esize)` by its row's `esize`: 1 always one; 3 one to three, a one
-    /// becoming two when `(ccRand() >> 2) & 1`; 4 one to four, a one
-    /// becoming two. A gimmick makes its table row's `esize`. An NPC (type
-    /// 2, `entryNpc`) is the world's NPC list's, made by its class. (Of
-    /// another type the game passes an unset register; the port makes
-    /// none.)
+    /// `abs(ccRand() % esize)` by its row's `esize`: 1 always one; 3 one to
+    /// three, a one becoming two when `(ccRand() >> 2) & 1`; 4 one to four, a
+    /// one becoming two (Japan's Vol. 1 leaves a one alone). A gimmick makes
+    /// its table row's `esize`. An NPC (type 2, `entryNpc`) is the world's NPC
+    /// list's, made by its class. (Of another type the game passes an unset
+    /// register; the port makes none.)
     pub fn entry_object(&mut self, cx: &mut Cx, seam: &mut dyn Seam, ep: &mut EntryParam) -> Option<usize> {
         let n = match ep.ty {
             0 => {
@@ -1745,6 +1748,7 @@ impl EntryCtrl {
                 let r = cx.cc.rand();
                 let mut n = if esize == 0 { 1 } else { r.wrapping_rem(esize).wrapping_abs() + 1 };
                 match esize {
+                    _ if cx.t.volume.first() => {}
                     3 if n == 1 && (cx.cc.rand() >> 2) & 1 != 0 => n += 1,
                     4 if n == 1 => n += 1,
                     _ => {}
@@ -1762,8 +1766,8 @@ impl EntryCtrl {
     /// 8 (`(ccRand() & 7) == 3`) a gimmick) and `param[2]` (-1: a
     /// registered row, or gimmick `ccRand() & 1`), made from a copy of its
     /// entry (`entRoot` 2, `land` -1, heading `plDirc`, `param` all -1; an
-    /// enemy of a circle an event placed keeps `entRoot` 0 and `param[2]`
-    /// 0), `param[3]` of them (-1: `entryObject(ep)`'s count).
+    /// enemy of a circle an event placed keeps `param[2]` 0 and, but on
+    /// Japan's Vol. 1, `entRoot` 0), `param[3]` of them (-1: `entryObject(ep)`'s count).
     pub fn entry_circle_object(&mut self, cx: &mut Cx, seam: &mut dyn Seam, ent: &EntryParam, pl_dirc: F) {
         let mut kind = ent.param[1];
         if kind == -1 {
@@ -1786,7 +1790,9 @@ impl EntryCtrl {
         ep.param = [-1; 4];
         if ent.ent_root == 0 && kind == 0 {
             ep.param[2] = 0;
-            ep.ent_root = 0;
+            if !cx.t.volume.first() {
+                ep.ent_root = 0;
+            }
         }
         if ent.param[3] == -1 {
             self.entry_object(cx, seam, &mut ep);
@@ -2084,7 +2090,8 @@ impl EntryCtrl {
                 p.main(cx.world, cx.cc, frame);
             }
         }
-        if mc.obj.act_num == 0 && !lt(mc.obj.pl_dist, geom::k(7000.0)) {
+        // On Japan's Vol. 1 an opening portal is left alone from afar too.
+        if (mc.obj.act_num == 0 || cx.t.volume.first()) && !lt(mc.obj.pl_dist, geom::k(7000.0)) {
             return false;
         }
         mc.obj.anm_flag = i32::from(cx.world.anim_forward(who, AnmSlot::Main, 256));
@@ -2327,7 +2334,8 @@ fn node_place(node: V4, wp: V4) -> V4 {
 /// `OBJ_xgfood0a*` nodes: `fieldrand(n) + 1` foods (`GetFood()`), each at
 /// a node not yet taken (`ccRand() % n` until a free one: signed on
 /// Infection and Mutation, unsigned from Outbreak on, OUT gcmn 0x005d397c
-/// `divu` where INF 0x005aaafc has `div`).
+/// `divu` where INF 0x005aaafc has `div`). On Japan's Vol. 1 (0x0054dd80) one
+/// food at node `fieldrand(n)`, however many nodes there are.
 pub fn world_set_food(
     ctrl: &mut EntryCtrl,
     cx: &mut Cx,
@@ -2347,10 +2355,15 @@ pub fn world_set_food(
     let unsigned = cx.t.volume.revision() >= Revision::Out;
     for o in g.fobj2.iter().chain(g.fobj.iter()) {
         let n = o.food.len();
-        if n == 0 || n >= 4 {
+        if n == 0 || (n >= 4 && !cx.t.volume.first()) {
             continue;
         }
         let k = rng.below(n as u32) + 1;
+        if cx.t.volume.first() {
+            let mut ep = field_entry(cx, food, node_place(o.food[k as usize - 1], o.wp));
+            ctrl.entry_object(cx, seam, &mut ep);
+            continue;
+        }
         let mut taken = [false; 3];
         for _ in 0..k {
             // Signed, a negative remainder reads the words below `used[]`
@@ -2505,11 +2518,13 @@ pub fn story_circle_w(volume: Volume, reg: &Register, item_box_w: F) -> F {
     if reg.exist.iter().all(|&e| e == 0) {
         return 0;
     }
-    // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150: `{13, the
-    // CCS name buffer}`); the Japanese programs' is not read yet.
+    // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150, Japan's
+    // Vol. 1 0x00359300: `{13, the CCS name buffer}`); Japan's Vol. 2's is
+    // not read yet.
     match volume {
         Volume::Inf => 0x006a_7b78,
         Volume::Mut => 0x006d_d8c0,
+        Volume::InfJp => 0x0062_b280,
         _ => 0,
     }
 }
@@ -2668,9 +2683,16 @@ pub struct EvPos {
 /// `entry_mc TYPE CODE MARKER PARAM` (type 0 or 1): a magic circle (gimmick
 /// 15, `entRoot` 0) at the marker's position ([`EvPos`]) on the current area,
 /// floor and block, giving `param[1]` TYPE, `param[2]` CODE and `param[3]`
-/// PARAM (0 and 1 mean 1) ([`crate::marker::Markers::object`]). The runtime hands it to [`EntryCtrl::entry_object`];
-/// in a dungeon the game also closes the room's doors (`DUNGEON::CloseDoor`).
-pub fn event_magic_circle(e: [i16; 4], markers: &crate::marker::Markers, game: &Game) -> Option<EntryParam> {
+/// PARAM (0 and 1 mean 1, as Japan's Vol. 1 always has it)
+/// ([`crate::marker::Markers::object`]). The runtime hands it to
+/// [`EntryCtrl::entry_object`]; in a dungeon the game also closes the room's
+/// doors (`DUNGEON::CloseDoor`).
+pub fn event_magic_circle(
+    e: [i16; 4],
+    markers: &crate::marker::Markers,
+    game: &Game,
+    volume: Volume,
+) -> Option<EntryParam> {
     if e[0] != 0 && e[0] != 1 {
         return None;
     }
@@ -2692,7 +2714,7 @@ pub fn event_magic_circle(e: [i16; 4], markers: &crate::marker::Markers, game: &
     ep.param[0] = -1;
     ep.param[1] = i32::from(e[0]);
     ep.param[2] = i32::from(e[1]);
-    ep.param[3] = if e[3] == 0 || e[3] == 1 { 1 } else { i32::from(e[3]) };
+    ep.param[3] = if e[3] == 0 || volume.first() { 1 } else { i32::from(e[3]) };
     Some(ep)
 }
 
@@ -2726,7 +2748,7 @@ pub fn event_enemy(e: [i16; 4], markers: &crate::marker::Markers, game: &Game, v
         2 => ep.area_num = game.dungeon,
         _ => {}
     }
-    let one = matches!(e[3], 0 | 1) || volume.revision() == Revision::InfJp;
+    let one = matches!(e[3], 0 | 1) || volume.first();
     (ep, if one { 1 } else { i32::from(e[3]) })
 }
 

@@ -25,6 +25,9 @@ pub const OBJ2_LAYER: i16 = -10;
 pub const OBJ_LAYER: i16 = 0;
 pub const CHAR_LAYER: i16 = 10;
 pub const EFF_LAYER: i16 = 20;
+/// `refLayer` (`WORLD_MAN` +0x4d0), where the heat haze and the frame
+/// buffer's copy it samples go.
+pub const REF_LAYER: i16 = 30;
 /// `ccGame.layer`, where `ccGame.fade` (the field's entry fades) draws:
 /// `ccThMother`'s (main 0x00167a2c), with a view of its own, older than a
 /// boss's 254, so drawn with `fade::draw_older`.

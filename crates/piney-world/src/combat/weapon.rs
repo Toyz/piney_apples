@@ -55,6 +55,8 @@ struct World<'a> {
     posed: Option<Posed<'a>>,
     frame: PlayerFrame,
     camera: &'a Camera,
+    /// Japan's Vol. 1, whose plates take `cameraGetRot` in the eye view too.
+    first: bool,
 }
 
 impl RadWorld for World<'_> {
@@ -71,7 +73,8 @@ impl RadWorld for World<'_> {
     /// `cameraGetRot(camID)`.
     fn camera_rot(&mut self) -> V4 {
         let l = &self.camera.list;
-        if l.kind() == crate::camera::kind::EYE { l.get_rot2(crate::camera::CamId::Field, [0; 4]) } else { l.rot() }
+        let eye = !self.first && l.kind() == crate::camera::kind::EYE;
+        if eye { l.get_rot2(crate::camera::CamId::Field, [0; 4]) } else { l.rot() }
     }
 }
 
@@ -125,7 +128,8 @@ impl Combat {
                     }
                     let matrix = self.weapons.last.get(&who).copied();
                     let frame = PlayerFrame { bounds: frame.bounds, player: frame.player };
-                    let mut w = World { actor, matrix, posed: None, frame, camera };
+                    let first = self.data.volume.first();
+                    let mut w = World { actor, matrix, posed: None, frame, camera, first };
                     let mut out = Vec::new();
                     c.ctrl(&at, &mut w, &mut out);
                     for o in out {
@@ -159,6 +163,6 @@ impl Combat {
     /// the controller over its rows.
     pub(super) fn weapon_made(&mut self, who: usize, info: InfoRef, n: i32) {
         let rows = blocks::weapons(self.data.volume, info, n);
-        self.weapons.ctrl.insert(who, WeaponCtrl::new(rows));
+        self.weapons.ctrl.insert(who, WeaponCtrl::new(self.data.volume, rows));
     }
 }

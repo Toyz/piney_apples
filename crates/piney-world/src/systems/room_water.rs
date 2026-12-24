@@ -15,10 +15,9 @@ use piney_data::names;
 
 use super::{BuildCx, DrawCx, Hook, Kind, MapSystem, Others, Piece, Request, RoomCx, RoomPart, StepCx};
 use crate::chara::pose::Play;
-use crate::draw::{Fogging, OBJ_LAYER};
+use crate::draw::{Fogging, OBJ_LAYER, REF_LAYER};
 use crate::dungeon::Rooms;
 use crate::ee::{self, F, ONE, V4};
-use crate::field::area::REF_LAYER;
 use crate::town::{WaterZero, water_rows};
 
 /// `SetWater`'s dummy (an exact name).

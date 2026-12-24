@@ -138,10 +138,11 @@ it is now.
   ([the party's AI](../docs/engine/japanese-vol1.md#the-partys-ai)).
 - **A fight** is done: skills, damage, conditions, a member's and Kite's frame
   ([a fight](../docs/engine/japanese-vol1.md#a-fight)).
-- **The enemies' AI and movement** are done
-  ([the enemies' AI](../docs/engine/japanese-vol1.md#the-enemies-ai)). How they
-  are made (the constructors, the weapon trails, the breath, the entry control)
-  is next in it.
+- **The enemies** are done: their AI and movement
+  ([the enemies' AI](../docs/engine/japanese-vol1.md#the-enemies-ai)), and how
+  they and the area's objects are made
+  ([enemies and objects](../docs/engine/japanese-vol1.md#how-enemies-and-objects-are-made)).
+  The bosses are next.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
   ([effects](../docs/engine/japanese-vol1.md#effects)). The bosses' effects are

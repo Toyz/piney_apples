@@ -3287,8 +3287,7 @@ impl World {
                 // The spring (ccGimEtc row 20): its water on refLayer at
                 // the matrix it set, SetBlendType(4).
                 (Look::Gimmick(20), Some(m)) => {
-                    let mut t =
-                        draw::Target { layers: &mut ctx.layers, layer: crate::field::area::REF_LAYER, to_screen };
+                    let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::REF_LAYER, to_screen };
                     let look = BodyLook::new(1.0, lights);
                     a.ch.body.draw(&mut t, &a.ch.play, piney_data::vu0::to_mat4(m), &look);
                 }
@@ -3517,7 +3516,7 @@ impl World {
     /// each ray's four points through `sceVu0RotTransPers(world_screen)`, a
     /// gouraud strip (`cczGsPrimPoly`, PRIM 0x4c) blended `(Cs - Cd) As +
     /// Cd` (ALPHA 0x44), depth-tested GREATER with no depth write (TEST
-    /// 0x73001, ZMSK), on `refLayer` (priority 30). Its two `makePacket`
+    /// 0x73001, ZMSK), on [`World::prim_layer`]. Its two `makePacket`
     /// calls start the strip with the inner pair; the outer pair kicks the
     /// ray's two triangles only where `pair_continues` holds.
     fn draw_rays(&self, ctx: &mut Ctx) {
@@ -3525,7 +3524,6 @@ impl World {
         use piney_render::{
             AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
         };
-        const REF_LAYER: i16 = 30;
         if self.combat.rays.is_empty() {
             return;
         }
@@ -3560,12 +3558,19 @@ impl World {
                 group.push(Cmd::Prim(Prim { kind: PrimKind::Strip, gouraud: true, state: state.clone(), verts }));
             }
         }
-        ctx.layers.prepend(REF_LAYER, group);
+        ctx.layers.prepend(self.prim_layer(), group);
+    }
+
+    /// The layer prim.cpp and the weapon trails draw on: `refLayer` (6,
+    /// priority 30), on Japan's Vol. 1 `effLayer` (3).
+    fn prim_layer(&self) -> i16 {
+        if self.volume.first() { draw::EFF_LAYER } else { draw::REF_LAYER }
     }
 
     /// `ccEnemyWeapon::dispCell`'s packets, each weapon's sent by
-    /// `ccPrimPacket::sendPacket` (gcmn 0x00438820) on `refLayer` (blend `(Cs -
-    /// Cd) As + Cd`, depth GREATER, no depth write): the lines, then the strip
+    /// `ccPrimPacket::sendPacket` (gcmn 0x00438820) on
+    /// [`World::prim_layer`] (blend `(Cs - Cd) As + Cd`, depth GREATER, no
+    /// depth write): the lines, then the strip
     /// through every pair. `makePacket` (0x00438580) sets ADC on a pair that
     /// starts a run, has a point behind the eye, or lies far off the screen; such
     /// a vertex draws nothing. Under two pairs nothing is sent
@@ -3575,7 +3580,6 @@ impl World {
         use piney_render::{
             AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
         };
-        const REF_LAYER: i16 = 30;
         if self.combat.trails.is_empty() {
             return;
         }
@@ -3651,7 +3655,7 @@ impl World {
                 }
             }
         }
-        ctx.layers.prepend(REF_LAYER, group);
+        ctx.layers.prepend(self.prim_layer(), group);
     }
 
     // --- what the event scripts reach (the area's event host) ---------------

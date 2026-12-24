@@ -1447,7 +1447,7 @@ impl Combat {
         }
         let mut cx = entry_cx!();
         for e in entries_mc.iter().filter(|e| e[0] >= 0) {
-            if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game) {
+            if let Some(mut ep) = entry::event_magic_circle(*e, &markers, &game, self.data.volume) {
                 self.ctrl.entry_object(&mut cx, &mut seam, &mut ep);
             }
         }

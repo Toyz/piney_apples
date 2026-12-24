@@ -710,8 +710,8 @@ fn use_entry(cx: &mut Cx, o: &EntryObj) {
     }
 }
 
-/// The trapped object's untrapped twin made in its place (`param[2]` 3,
-/// row `id`), fully opaque; the old one leaves the list, `effRemoveTrap(pos,
+/// The trapped object's untrapped twin made in its place (`param[2]` 3, -1
+/// on Japan's Vol. 1; row `id`), fully opaque; the old one leaves the list, `effRemoveTrap(pos,
 /// -1, -1)`, sound 104.
 fn disarm(ctrl: &mut EntryCtrl, cx: &mut Cx, seam: &mut dyn Seam, who: usize, o: &mut EntryObj, id: Option<i32>) {
     let mut ep = o.ent;
@@ -720,7 +720,7 @@ fn disarm(ctrl: &mut EntryCtrl, cx: &mut Cx, seam: &mut dyn Seam, who: usize, o:
     if let Some(id) = id {
         ep.id = id;
     }
-    ep.param[2] = 3;
+    ep.param[2] = if cx.t.volume.first() { -1 } else { 3 };
     if let Some(n) = ctrl.entry_object(cx, seam, &mut ep)
         && let Some(no) = ctrl.entry_obj_mut(n)
     {
@@ -948,9 +948,13 @@ fn break_object(cx: &mut Cx, who: usize, o: &EntryObj) {
 /// trap on `affectPerson` (trap 0 the hit, 1 and 2 the skills: the
 /// world's [`Call::TrapDamage`], [`Call::TrapSkill`]), sound 39,
 /// `effOpenTrapBox(pos + height / 2, kind, trap)` (kind 0 the treasure
-/// box, 1 the wooden box and barrel; trap 0, 3 or 4).
+/// box, 1 the wooden box and barrel; trap 0, 3 or 4). On Japan's Vol. 1
+/// the party says nothing and the effect is at the box's foot.
 fn invoke_trap(cx: &mut Cx, who: usize, o: &EntryObj) {
-    cx.out.push(Out::SpcMessage(MSG_OPEN_TRAP_BOX));
+    let first = cx.t.volume.first();
+    if !first {
+        cx.out.push(Out::SpcMessage(MSG_OPEN_TRAP_BOX));
+    }
     let target = cx.scene.chars[who].affect.person;
     let sid = i32::from(cx.scene.chars[who].skill_id);
     let trap = match o.ent.param[2] {
@@ -970,7 +974,7 @@ fn invoke_trap(cx: &mut Cx, who: usize, o: &EntryObj) {
         _ => 0,
     };
     let ch = &cx.scene.chars[who];
-    let p = mid(ch);
+    let p = if first { ch.pos } else { mid(ch) };
     cx.out.push(Out::Se { se: 39, pos: ch.pos });
     match o.gim_id {
         1 => cx.out.push(Out::OpenTrapBox { pos: p, kind: 0, trap }),
@@ -1090,7 +1094,8 @@ fn symbol_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
         return false;
     }
     let Class::Symbol(sym) = &mut o.class else { return false };
-    if o.init_flag {
+    // Japan's Vol. 1 leaves a symbol as it was when its place comes back.
+    if o.init_flag && !cx.t.volume.first() {
         if sym.act != 0 {
             sym.fires.iter_mut().for_each(|f| f.state = 0);
             sym.act = 2;
@@ -1354,8 +1359,9 @@ fn special_room(d: &DungeonGims, floor: i32, block: i32) -> bool {
 /// `GIMMICKDATA` row too, `entRoot` 0 with the next event entry number: type 0
 /// a box at (x, y, 250), type 3 the row `KIND_GIMMICK` gives (kinds 7-26
 /// skipped; the warning only with no banned room and while
-/// [`check_boss_effect`]). The rooms `SetRoom` builds for the land checks are
-/// the runtime's.
+/// [`check_boss_effect`]). On Japan's Vol. 1 kinds 7 on are all skipped, kind
+/// 0 has no item and a warning not made takes no number. The rooms `SetRoom`
+/// builds for the land checks are the runtime's.
 pub fn set_item_box(
     ctrl: &mut EntryCtrl,
     cx: &mut Cx,
@@ -1389,6 +1395,7 @@ pub fn set_item_box(
     // The GetFood() the function asks first is stored over the table's
     // sixth word (its local copy at sp+240, the result at sp+260): kind 5
     // is the area's food.
+    let first = cx.t.volume.first();
     let mut table = KIND_GIMMICK;
     table[5] = d.food;
     for (row, g) in edit.iter().enumerate() {
@@ -1424,7 +1431,7 @@ pub fn set_item_box(
                 ctrl.entry_object(cx, seam, &mut ep);
             }
             3 => {
-                if (7..27).contains(&g.kind) {
+                if (7..if first { i32::MAX } else { 27 }).contains(&g.kind) {
                     continue;
                 }
                 let Some(&id) = usize::try_from(g.kind).ok().and_then(|k| table.get(k)) else { continue };
@@ -1441,8 +1448,11 @@ pub fn set_item_box(
                         ep.pos = *p;
                     }
                     ep.param[0] = d.counter;
-                    d.counter = d.counter.wrapping_add(1);
-                    if check_boss_effect(cx.save, cx.game.field) {
+                    let made = check_boss_effect(cx.save, cx.game.field);
+                    if made || !first {
+                        d.counter = d.counter.wrapping_add(1);
+                    }
+                    if made {
                         ctrl.entry_object(cx, seam, &mut ep);
                     }
                     continue;
@@ -1450,7 +1460,7 @@ pub fn set_item_box(
                 if g.kind >= 27 {
                     ep.param[1] = (g.kind - 27) | 0xf_0000;
                 }
-                if g.kind == 0 {
+                if g.kind == 0 && !first {
                     ep.param[1] = 0;
                 }
                 ep.param[0] = d.counter;

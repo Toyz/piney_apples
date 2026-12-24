@@ -132,7 +132,7 @@ impl Combat {
     /// A race constructor's breath (`entry::Out::Breath`).
     pub(super) fn breath_made(&mut self, who: usize, slot: usize, info: InfoRef) {
         let info = blocks::br_info(self.data.volume, info);
-        self.breaths.map.insert((who, slot), Breath::new(info));
+        self.breaths.map.insert((who, slot), Breath::new(self.data.volume, info));
     }
 
     /// The frame's flames as sprites (layer 3, `ccEff::Init(chunk, 0)`:

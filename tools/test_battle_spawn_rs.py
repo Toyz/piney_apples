@@ -132,11 +132,18 @@ G_VT = inf_va(0x00376250)
 RACE_VTS = {inf_va(0x00376110) + 0x20 * i: k for i, k in enumerate(
     ("1", "2", "3", "4", "A", "B", "C", "D", "E", "F", "G", "H", "I", "K", "L", "P", "S", "T", "U", "V", "W",
      "Z"))}
-# the races races.rs constructs: all (but ccEnemyL's type 3, rows 203-206)
+FIRST = EA.FIRST        # Japan's Vol. 1
+# the races races.rs constructs: all (but America's ccEnemyL type 3, rows
+# 203-206)
 BUILT = tuple(range(22))
-ELG = range(203, 207)
+ELG = () if FIRST else range(203, 207)
 # where a race keeps its wc and dc (ccEnemyWeaponCtrl*, ccEnemyDustCtrl*)
-CTRL_AT = {"G": (0x374, 0x378), "C": (0x348, 0x34C)}
+CTRL_AT = {"G": (0x364, None), "C": (0x368, None)} if FIRST else {"G": (0x374, 0x378), "C": (0x348, 0x34C)}
+CTRL_OF = (0x360, None) if FIRST else (0x340, 0x344)
+# a race's first own member (ccEnemyG's gold, ccEnemyC's spin), and where
+# ccEnemyH and ccEnemyL keep a breath
+OWN_AT, BREATH_AT = (0x360, 0x364) if FIRST else (0x340, 0x348)
+SMOKE_AT = EA.at(0x256)
 ENEMY_INFLUENCE = inf_va(0x00432840)
 CIRCLE_FUNC = inf_va(0x00455820)            # ccEntryGimCircle
 
@@ -145,6 +152,8 @@ CTRL = 0x013C0000
 KITE_BASE = 0x013C1000
 WMAN = 0x013C2000
 EVT = 0x013C3000
+# the event manager's entryMc rows (Japan's Vol. 1 has no count) and evPos
+MC_ROW, EVPOS = (6, 0x1A0) if FIRST else (8, 0x1C0)
 WP = 0x013C4000                     # worldman->wordparam
 VT_GIM = 0x013C5000
 STUB_GIM = 0x013C5200
@@ -168,7 +177,9 @@ KILL_COUNT, KILL_AREA = 0x68B7, 0x69F0
 COUNTERS = (0x6864, 0x6866, 0x6868)
 PATNUM = 6
 PARTS = 128
-OBJ_SIZES = {0x380, 0x350, 0x3B0, 0x39F0}   # ccEnemyG, the other races, ccEnemyL, the circle
+# ccEnemyG, the other races, ccEnemyL, the circle (on Japan's Vol. 1 every
+# race but the menhirs, the menhirs, the circle)
+OBJ_SIZES = {0x370, 0x360, 0x39F0} if FIRST else {0x380, 0x350, 0x3B0, 0x39F0}
 GIM_SIZE = 0x1F0                    # ccGimBox, ccGimIdol
 FOOD_SIZE = 0x240                   # ccGimFood
 ETC_SIZE = 0x270                    # ccGimEtc
@@ -526,11 +537,11 @@ class Harness:
             return this
 
         def se(mm, n, pos, *_):
-            H.outs.append(["se", s32(n), vec(pos)])
+            H.outs.append(["se", c_se(mm, n), vec(pos)])
             return 0
 
         def trap(mm, pos, a, b, *_):
-            H.outs.append(["remove_trap", vec(pos), s32(a), s32(b)])
+            H.outs.append(["remove_trap", vec(pos), c_tex(mm, a), c_tex(mm, b)])
             return 0
 
         def rad_owner(rad):
@@ -598,7 +609,7 @@ class Harness:
 
         def dust_ring_at(mm, pos, n, life, tex, *_):
             H.outs.append(["dust_ring_at", vec(pos), mm.f[12] & 0xFFFFFFFF, mm.f[13] & 0xFFFFFFFF, s32(n), s32(life),
-                           s32(tex)])
+                           c_tex(mm, tex)])
             return 0
 
         def mm_load(a):
@@ -630,6 +641,12 @@ class Harness:
         def c_int(mm, a):
             return s32(a)
 
+        def c_se(mm, a):
+            return volume.engine_se(s32(a))
+
+        def c_tex(mm, a):
+            return volume.engine_texture(s32(a))
+
         def c_vec(mm, a):
             return vec(a)
 
@@ -658,7 +675,7 @@ class Harness:
             return 1
 
         def se_note(mm, n, pos, note, *_):
-            H.outs.append(["se_note", s32(n), vec(pos), note & 0xFF])
+            H.outs.append(["se_note", c_se(mm, n), vec(pos), note & 0xFF])
             return 0
 
         def thread(mm, *_):
@@ -764,9 +781,9 @@ class Harness:
             "EntryFlash__8ccScFadeFiiffff": flash, "EntryFlash2__8ccScFadeFiiiffff": flash2,
             "ccEnemyEffDustRing__FPfffiii": dust_ring_at,
             "disp__13ccPrimRadiateFP10ccPrimPart": rays,
-            "ccSeOn__Fi": rec_out("se2d", c_int),
+            "ccSeOn__Fi": rec_out("se2d", c_se),
             "effOpenBox__FPf": rec_out("open_box", c_vec),
-            "effOpenTrapBox__FPfii": rec_out("open_trap_box", c_vec, c_int, c_int),
+            "effOpenTrapBox__FPfii": rec_out("open_trap_box", c_vec, c_tex, c_tex),
             "effCrushBarrel__FPfi": lambda mm, p, *_: H.outs.append(["crush", 0, vec(p)]) or 0,
             "effCrushPot__FPfi": lambda mm, p, *_: H.outs.append(["crush", 1, vec(p)]) or 0,
             "effCrushCorpse__FPfi": lambda mm, p, *_: H.outs.append(["crush", 2, vec(p)]) or 0,
@@ -775,13 +792,14 @@ class Harness:
             "effStatueOfGod__FPfPi": statue,
             "ccEnemyEffDustRing__FP6ccCharPfffiii": dust_ring,
             "ccSpcMessageOpenTrapBox__Fv": lambda mm, *_: H.outs.append(["spc_msg", 0x1000F]) or 0,
-            "CalcBattleDamage__6ccCharFP6ccCharifi": trap_damage,
+            "CalcBattleDamage__6ccCharFP6ccChar" + ("ii" if FIRST else "ifi"): trap_damage,
             "ccItemSkillRequest__FP6ccCharP6ccCharii": trap_skill,
             "Draw__6ccCharFv": idol_draw,
             "ccVoicePgFood__Fi": rec_out("food_voice", c_int), "ccSeOn3DNote__FiPfc": se_note,
         }
         for n, h in hooks.items():
-            m.hooks[sym(n)] = h
+            if self.g.has(n):       # Japan's Vol. 1 lacks some
+                m.hooks[sym(n)] = h
         # the port names a destructor by Infection's address
         for n, a in DESTS:
             m.hooks[sym(n)] = (lambda aa: lambda mm, obj, *_: (H.outs.append(
@@ -802,11 +820,15 @@ class Harness:
         return 0 if i is None or i < 0 else self.addrs[i]
 
     def read_ent(self, a):
-        return self.get(a, "<8I") + self.get(a + 0x20, "<14i")
+        ent = self.get(a, "<8I") + self.get(a + 0x20, "<14i")
+        ent[16] = volume.engine_root(ent[16])
+        return ent
 
     def put_ent(self, a, ent):
         self.put(a, "<8I", *ent[:8])
         self.put(a + 0x20, "<14i", *ent[8:])
+        m = self.m
+        m.store(a + 0x40, 4, volume.own_root(ent[16]) & 0xFFFFFFFF)
         self.m.mem[a + 0x58:a + 0x60] = bytes(8)
 
     def put_bare(self, a, row, ent, vt):
@@ -1046,7 +1068,7 @@ class Harness:
         self.put(va + 0x70, "<4h", *ch[9:13])
         self.put(va + 0x7C, "<hh", ch[31], ch[32])
         m.store(va + 0x94, 4, ENEMY_INFLUENCE if kind == 1 else 0)
-        m.store(va + 0x140, 4, ch[33] & 0xFFFFFFFF)
+        m.store(va + 0x140, 4, volume.own_root(ch[33]) & 0xFFFFFFFF)
 
     def read_char(self, va):
         m = self.m
@@ -1054,7 +1076,7 @@ class Harness:
         v = [s32(m.load(base + 8, 4)), s16(m.load(base + 0xC, 2))]
         v += self.get(va + 0x40, "<4I") + self.get(va + 0x50, "<4I") + self.get(va + 0x70, "<4h")
         v += self.get(va + 8, "<16h") + [m.load(va + 0x28, 4), s32(m.load(va + 0x30, 4))]
-        v += self.get(va + 0x7C, "<hh") + [m.load(va + 0x140, 4)]
+        v += self.get(va + 0x7C, "<hh") + [volume.engine_root(m.load(va + 0x140, 4))]
         v.append(1 if m.load(va + 0x94, 4) == ENEMY_INFLUENCE else 0)
         return v
 
@@ -1127,6 +1149,8 @@ class Harness:
         grotSpd transparency setTransparency destFunc hit[10] anmTbl."""
         m = self.m
         self.ea.put_enemy(va, e, m.load(va, 4))
+        m.store(va + 0x140, 4, volume.own_root(e["ent"][16]) & 0xFFFFFFFF)
+        m.store(va + SMOKE_AT, 2, volume.own_texture(e["shorts"][2]) & 0xFFFF)
         m.store(va + 0x1CC, 4, CCENEMY_VT)
         m.store(va + 0xE4, 4, ex[0])
         m.store(va + 0xE8, 4, ex[1])
@@ -1154,20 +1178,22 @@ class Harness:
         v += self.get(va + 0xF4, "<hh") + [m.load(va + 0x88, 4), m.load(va + 0x8C, 4), DEST_BACK().get(dest, dest)]
         v += self.read_hit(va) + [self.anm_row(va)]
         race = RACE_VTS.get(m.load(va + 0x1CC, 4))
-        wc_at, dc_at = CTRL_AT.get(race, (0x340, 0x344))
-        for at in (wc_at, dc_at):
-            p = m.load(va + at, 4) if race else 0
+        for at in CTRL_AT.get(race, CTRL_OF):
+            p = m.load(va + at, 4) if race and at else 0
             v += [m.load(p + 4, 4), s32(m.load(p, 4))] if p else [0, 0]
-        if race == "G":
+        if race == "G" and FIRST:       # the flag alone
+            v += [m.load(va + OWN_AT, 2) & 1] + [0] * 14 + [F_ONE, 0]
+        elif race == "G":
             fl = m.load(va + 0x340, 2)
             v += [fl & 0xF] + self.get(va + 0x342, "<hhh") + self.get(va + 0x348, "<4h")
             v += self.get(va + 0x350, "<4I") + self.get(va + 0x360, "<4I") + [s32(m.load(va + 0x370, 4))]
         else:
             v += [0] * 17
-        # ccEnemyC's spin (+0x340), ccEnemyH's and L's breaths made (+0x348),
+        # ccEnemyC's spin, ccEnemyH's and L's breaths made, America's
         # ccEnemyL's four ccRandS (+0x390)
-        v += [m.load(va + 0x340, 4) if race == "C" else 0, int(race in ("H", "L") and m.load(va + 0x348, 4) != 0)]
-        v += list(self.get(va + 0x390, "<4h")) if race == "L" else [0] * 4
+        v += [m.load(va + OWN_AT, 4) if race == "C" else 0,
+              int(race in ("H", "L") and m.load(va + BREATH_AT, 4) != 0)]
+        v += list(self.get(va + 0x390, "<4h")) if race == "L" and not FIRST else [0] * 4
         return v
 
     # the scene -----------------------------------------------------------------------
@@ -1494,8 +1520,8 @@ class Harness:
         m.mem[HAND:HAND + 0xB0] = bytes(0xB0)
         self.put(HAND, "<16I", *hand[1:17])
         m.store(KITE_AI, 4, hand[0] & 1)
-        m.store(k + 0x128, 4, KITE_AI)
-        m.store(k + 0x130, 4, HAND)
+        m.store(k + volume.member("ccSpcChar", 0x128), 4, KITE_AI)
+        m.store(k + volume.member("ccSpcChar", 0x130), 4, HAND)
 
     def ser_scene(self, sc):
         v = []
@@ -1571,7 +1597,9 @@ class Harness:
             if kind == 1:
                 eid = s32(m.load(va + 0x244, 4))
                 self.ea.cur = eid
-                o["enemy"] = self.ea.read_enemy(va, eid)
+                e = o["enemy"] = self.ea.read_enemy(va, eid)
+                e["ent"][16] = volume.engine_root(e["ent"][16])
+                e["shorts"][2] = volume.engine_texture(e["shorts"][2])
                 o["extra"] = self.read_enemy_extra(va)
                 if self.motion:
                     o["char"] = self.read_full(i, True)
@@ -2149,9 +2177,9 @@ def check_event_mc(checks, rnd):
     m.mem[EVT:EVT + 0x800] = bytes(0x800)
     for k in range(16):
         h.put(EVT + 0x80 + 8 * k, "<4h", -1, 0, 0, 0)
-        h.put(EVT + 0x100 + 8 * k, "<4h", -1, 0, 0, 0)
+        h.put(EVT + 0x100 + MC_ROW * k, "<h", -1)
     for k, p in enumerate(evp):
-        a = EVT + 0x1C0 + 32 * k
+        a = EVT + EVPOS + 32 * k
         h.put(a, "<hhiI", p[0], p[1], p[2], p[3])
         h.put(a + 0x10, "<4I", *p[4:8])
     if enemy:
@@ -2166,7 +2194,7 @@ def check_event_mc(checks, rnd):
             code = rnd.choice(h.ported_rows()) if ty == 0 else rnd.choice((0, 1, 2))
             mcs[k] = [ty, code, rnd.choice((0, 1, 2, 3, 100, 7)), rnd.choice((0, 1, 2, 3))]
         for k, e in enumerate(mcs):
-            h.put(EVT + 0x100 + 8 * k, "<4h", *e)
+            h.put(EVT + 0x100 + MC_ROW * k, f"<{MC_ROW // 2}h", *e[:MC_ROW // 2])
     h.call("ccEntryEventMng__Fv")
     out = h.read_scene()
     h.restore()
@@ -2377,7 +2405,7 @@ def check_event_register(checks, rnd):
     for k, (ty, code) in enumerate(entries):
         h.put(EVT + 0x80 + 8 * k, "<hhhh", ty, code, 0, 0)
     for k, (ty, code) in enumerate(mcs):
-        h.put(EVT + 0x100 + 8 * k, "<hhhh", ty, code, 0, 0)
+        h.put(EVT + 0x100 + MC_ROW * k, "<hhh", ty, code, 0)
     stubs = {"GetEventAreaInfo__9WORLD_MANFv": lambda mm, *_: EV_INFO,
              "GetFieldAttrb__9WORLD_MANFv": lambda mm, *_: attr,
              "EntrySpc__5ccSPCFi": lambda mm, *_: 0xFFFFFFFF,
@@ -2420,7 +2448,7 @@ def check_save(checks, rnd):
         h.land, h.attr = [0], [attr]
         h.put(EP, "<4I", *pos)
         m.mem[EP + 0x40:EP + 0x50] = struct.pack("<4I", *pos)
-        v = s16(h.call("ccCheckDustColor__FP6ccChar", (EP,)))
+        v = volume.engine_texture(s16(h.call("ccCheckDustColor__FP6ccChar", (EP,))))
         return f"dust {attr} {' '.join(map(str, pos))}", {"ret": v, "calls": h.wcalls}, "dust"
     if kind == "rands":
         s = rnd.getrandbits(16)
@@ -2616,9 +2644,9 @@ def motion_hooks(h):
 
     def se(mm, n, pos, *_):
         if ENEMY_G[0] <= (mm.r[31] & 0xFFFFFFFF) < ENEMY_G[1]:
-            H.wcalls.append(["se3d", s32(n), vec(pos)])
+            H.wcalls.append(["se3d", volume.engine_se(s32(n)), vec(pos)])
         else:
-            H.outs.append(["se", s32(n), vec(pos)])
+            H.outs.append(["se", volume.engine_se(s32(n)), vec(pos)])
         return 0
 
     def char_draw(mm, ch, *_):
@@ -2631,10 +2659,25 @@ def motion_hooks(h):
             mm.store(anm + 4 * k, 4, w)
         return 1
 
+    # an enemy that fades is drawn twice, its second ccAnm on a layer of its own
+    disp = h.sym("dispEnemy__7ccEnemyFv")
+    all_layers, all_draws = (m.hooks[h.sym(n)] for n in ("SetActiveLayer__9WORLD_MANFi", "Draw__5ccAnmFv"))
+
+    def layer(mm, *a):
+        return 0 if disp <= (mm.r[31] & 0xFFFFFFFF) < disp + 0x240 else all_layers(mm, *a)
+
+    def anm_draw(mm, anm, *a):
+        who, _ = H.owner_anm(anm)
+        if not (0 <= who < len(H.kinds) and H.kinds[who] == 1):
+            return all_draws(mm, anm, *a)
+        H.wcalls.append(["drawSecond", g.name(H.addrs[who])] + [mm.load(anm + 0x40 + 4 * k, 4) for k in range(16)]
+                        + [mm.load(anm + 0x88, 4)])
+        return 0
+
     def breath_owner(mm, br):
         for va in H.addrs:
             for slot in (0, 1):
-                if mm.load(va + 0x348 + 4 * slot, 4) == br and RACE_VTS.get(mm.load(va + 0x1CC, 4)) in ("H", "L"):
+                if mm.load(va + BREATH_AT + 4 * slot, 4) == br and RACE_VTS.get(mm.load(va + 0x1CC, 4)) in ("H", "L"):
                     return va, slot
         return 0, -1
 
@@ -2654,7 +2697,18 @@ def motion_hooks(h):
         H.wcalls.append(["effSkillStart", g.name(a), H.ea.skcode(sk, eid), s32(x), s32(y)])
         return 0
 
-    return {
+    def fly_num(mm, kind, value, pos, *_):
+        # the first disc's numbers get a place, the character's or a copy
+        if kind != 19:
+            at = (pos, h.c.scene.copied.get(pos, 0))
+            rec("ccEntryFlyFontNew", kind, value, next((va for va in H.addrs for p in at if va <= p < va + 0x360), 0))
+        return 0
+
+    # the first disc has no dust controller: the races call the generator
+    own = {"ccEnemyGenerateDust__FiP15ccEnemyDustInfoP10ccEntryObj":
+           lambda mm, n, info, obj, *_: H.wcalls.append(["dustOf", g.name(obj), n, info]) or 0,
+           "ccEntryFlyFontNum__FiiPfffi": fly_num} if FIRST else {}
+    return own | {
         "ccLandHitCheck__FPfUi": land, "checkHitResultAttlibute__Fv": attr,
         "ccCheckCameraDeg__FPfs": camdeg, "ccGetCameraTransparency__FPfffff": camtr,
         "CollisionDetection__9ccCharHitFv": collide, "ccHitCheckLM2__FPfPfUi": line,
@@ -2671,16 +2725,17 @@ def motion_hooks(h):
             lambda mm, this, obj, *_: H.wcalls.append(["weaponCtrl", g.name(obj)]) or 0,
         "ctrl__15ccEnemyDustCtrlFP10ccEntryObji":
             lambda mm, this, obj, flag, *_: H.wcalls.append(["dustCtrl", g.name(obj), s32(flag)]) or 0,
-        "Draw__6ccCharFv": char_draw,
+        "Draw__6ccCharFv": char_draw, "Draw__5ccAnmFv": anm_draw, "SetActiveLayer__9WORLD_MANFi": layer,
         "GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult": lambda mm, c, name, *_: (
             H.wcalls.append(["footDust", (name - FOOT_OBJ_TBL) // 30])
             if FOOT_OBJ_TBL <= name < FOOT_OBJ_TBL + 120 else None, 0)[1],
         "ctrlBreath__13ccEnemyBreathFv": lambda mm, br, *_: H.wcalls.append(
             ["breathCtrl", g.name(breath_owner(mm, br)[0]), breath_owner(mm, br)[1]]) or 0,
-        "setBreath__13ccEnemyBreathFP14ccEnemyBrParamP10ccEntryObj": lambda mm, br, prm, obj, *_: H.wcalls.append(
-            ["breathSet", g.name(obj), breath_owner(mm, br)[1], prm]) or 0,
+        "setBreath__13ccEnemyBreathFP14ccEnemyBrParam" + ("" if FIRST else "P10ccEntryObj"):
+            lambda mm, br, prm, *_: H.wcalls.append(
+                ["breathSet", g.name(breath_owner(mm, br)[0]), breath_owner(mm, br)[1], prm]) or 0,
         "ccEnemyEffDust__FPfifii": lambda mm, p, kind, a2, a3: H.wcalls.append(
-            ["dust", vec(p), s32(kind), mm.f[12] & 0xFFFFFFFF, s32(a2), s32(s16(a3))]) or 0,
+            ["dust", vec(p), s32(kind), mm.f[12] & 0xFFFFFFFF, s32(a2), volume.engine_texture(s32(s16(a3)))]) or 0,
         "effAfterDrain__FP6ccChari": lambda mm, o, k, *_: H.outs.append(["after_drain", H.index_of(o), s32(k)]) or 0,
         "ccExpDistributor__Fs": lambda mm, a, *_: H.wcalls.append(["ccExpDistributor", s16(a)]) or 0,
         "effSkillStart__FP6ccCharP12ccSkillParamii": skill_start,
@@ -2689,7 +2744,9 @@ def motion_hooks(h):
         "deleteConditionEffect__FP17ccConditionEffect":
             lambda mm, a, *_: H.wcalls.append(["deleteConditionEffect", a]) or 0,
         # the affects' presentation (the enemy motion harness's stubs)
-        "ccHitMarkDisp__FP6ccCharP6ccChar": lambda mm, a, b_, *_: rec("ccHitMarkDisp", a, b_),
+        # a blow this check lands itself has no attacker ("c?")
+        "ccHitMarkDisp__FP6ccCharP6ccChar":
+            lambda mm, a, b_, *_: H.wcalls.append(["ccHitMarkDisp", g.name(a), g.name(b_) if b_ else "c?"]) or 0,
         "DamageActuate__8ccPlayerFi": lambda mm, a, b_, *_: rec("DamageActuate", b_),
         "SetPanelBure__10ccMenuCtrlFis": lambda mm, a, b_, c, *_: rec("SetPanelBure", b_, b.s16(c)),
         "ccSkillCheck__FP6ccChar": lambda mm, *_: H.running,
@@ -2709,6 +2766,8 @@ def enter_motion(h):
     recorded EntryAffect out); returns what to put back."""
     m, saved = h.m, {}
     for n, f in motion_hooks(h).items():
+        if not h.g.has(n):
+            continue
         a = h.sym(n)
         saved.setdefault(a, m.hooks.get(a))
         m.hooks[a] = f
@@ -2884,7 +2943,7 @@ def check_frame_enemies(checks, rnd):
         m.mem[SAVE + 0x6870:SAVE + KILL_AREA + 8 * 313] = bytes(KILL_AREA + 8 * 313 - 0x6870)
         g.put_env(env)
         g.set_rand(state)
-        m.store(m.load(g.sym("eventMng"), 4) + 0x78C, 4, puppet)
+        m.store(m.load(g.sym("eventMng"), 4) + EA.PUPPET, 4, puppet)
         m.store(g.sym("pgRideFlag"), 4, ride)
         m.store(g.sym("ccPartyManager"), 4, h.addrs[0])
         m.store(g.sym("ccMenu"), 4, TB.MENU)
@@ -2934,7 +2993,7 @@ def check_frame_enemies(checks, rnd):
                 va = h.addrs[i]
                 eid = s32(m.load(va + 0x244, 4))
                 kind = 0 if kill_at[i] == f else rnd.choice((0, 1, 1, 3) + ((2, 2, 2, 1) if eid in GOLD else ()))
-                if kind == 3 and eid in DRAINED:
+                if kind == 3 and (FIRST or eid in DRAINED):     # no drainFlag there
                     kind = 0
                 a = b_ = 0
                 if kind == 0:
@@ -3552,6 +3611,8 @@ SPAWN = {
     "radiator_entry": check_radiator_entry,
     "field_gims": check_field_gims,
 }
+if FIRST:
+    del SPAWN["check"]      # part of entryObject itself there
 
 
 @unittest.skipUnless(rs.READY, "needs the extracted disc and cargo")

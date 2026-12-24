@@ -35,7 +35,7 @@ impl Tables {
     pub fn read(volume: Volume) -> Tables {
         let t = piney_data::tables::effect::of(volume);
         let row = |r: &[i32]| -> [i16; 8] {
-            std::array::from_fn(|i| r.get(i).map_or(0, |&v| crate::files::texture_named(volume, v as i16)))
+            std::array::from_fn(|i| r.get(i).map_or(0, |&v| volume.texture_named(i32::from(v as i16)) as i16))
         };
         Tables {
             up: std::array::from_fn(|k| row(t.ability_up[k])),

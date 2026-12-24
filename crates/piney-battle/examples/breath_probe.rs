@@ -13,6 +13,7 @@ use std::io::{BufRead, Write};
 use piney_battle::enemy::breath::{BrInfo, BrParam, BrPart, Breath, BreathOut, BreathWorld};
 use piney_battle::geom::{self, F, M4, V4};
 use piney_battle::rand::Genrand;
+use piney_data::volume::Volume;
 use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words};
 
 struct World {
@@ -126,14 +127,16 @@ fn out_json(o: &BreathOut) -> String {
 fn main() {
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
-    let mut breath = Breath::new(BrInfo::default());
+    let disc = std::env::args().nth(1).expect("the disc's directory name");
+    let volume = Volume::from_dir(&disc).expect("a disc");
+    let mut breath = Breath::new(volume, BrInfo::default());
     let mut cc = Genrand::default();
     for line in stdin.lock().lines() {
         let line = line.unwrap();
         let req = Req::parse(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
         let reply = match req {
             Req::New { kind, smoke, seed, mti } => {
-                breath = Breath::new(BrInfo { kind, smoke, ..BrInfo::default() });
+                breath = Breath::new(volume, BrInfo { kind, smoke, ..BrInfo::default() });
                 cc = Genrand::seeded(seed);
                 cc.mti = mti;
                 format!("{{\"b\":{}}}", breath_json(&breath))

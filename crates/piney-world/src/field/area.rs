@@ -26,7 +26,7 @@ use piney_render::VertexEdits;
 
 use crate::area::AreaCore;
 use crate::chara::pose::Play;
-use crate::draw::{self, Draw, FLOOR_LAYER, OBJ_LAYER, OBJ2_LAYER};
+use crate::draw::{self, Draw, FLOOR_LAYER, OBJ_LAYER, OBJ2_LAYER, REF_LAYER};
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
@@ -1082,10 +1082,6 @@ pub fn ambient_layer(k: u8) -> i16 {
 pub fn active_layer(layer: i16) -> u8 {
     (0..=6).find(|&k| ambient_layer(k) == layer).unwrap_or(0)
 }
-
-/// `refLayer` (`WORLD_MAN` +0x4d0, priority 30), where the heat haze and
-/// the frame buffer's copy it samples go.
-pub const REF_LAYER: i16 = 30;
 
 /// `ccDrawEnv::SetFog(near, far, 0, percent, colour)` as VU1 fogs each
 /// vertex by its depth.
