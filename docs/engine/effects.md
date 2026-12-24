@@ -3,7 +3,7 @@ title: The field's effects - ccThEffect and ccThParticle
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x001c2e60 ccThEffect, 0x001c3030 ccEffectCtrl::ccEffectCtrl, 0x001c38a0 ccEffectCtrl::Main, 0x001c2f70 ccThEffectStr, 0x001c39c0 ccEffectCtrl::MainStr, 0x001d8810 ccEffect::MainStr, 0x001cc620 effHitMarkStr, 0x001ce220 effTransferStr, 0x001c0620 ccParticle::MainStr, 0x001c2a20 ccParticleCtrlAddGenerator, 0x001c2af0 ccParticleCtrlGenerateParticle, 0x001c0e10 ccParticleCtrl::InitParticleCtrl, 0x001c3a60 ccNewEffect, 0x001c3af0 ccEffect::InitEffect, 0x001c3e10 ccEffect::Main, 0x001cc0c0 FadeIn, 0x001cc120 FadeOut, 0x001cc190 FadeInOut, 0x001ce020 effTransfer, 0x001cdef0 effTransferRing, 0x001ce120 effWarpTransfer, 0x0013ba20 ccEff::Init, 0x0013bc00 ccEff::SetBlendType, 0x0014cca0 ccStream::Decode_Eff, 0x001da710 ccCheckCameraDeg, 0x00138050 ccCoord::SetMatrix_PosRotXYZScale, 0x00138120 ccCoord::SetMatrix_PosRotZYXScale, 0x002fd4f0 effectCCSTbl, 0x0033fa60 effectTbl2, 0x0033f230 oneVector, 0x00348580 alphaBlendTbl, 0x0013bcb0 ccEff::Draw, 0x0013bc90 ccEff::Draw(pos, pat), 0x0013bb40 ccEff::SetRenderState, VU1 micro 0x595 mc_DrawEff, 0x001052c0 ccView::SetView, 0x001107b0 sceVu0InversMatrix, 0x00108260 ccLayer::Init, 0x001081d0 ccDLSort::Add, 0x001054d0 ccDrawEnv::Reset, 0x00105820 ccDrawEnv::SetFog, 0x0013f470 ccClump::Draw, 0x0013d7d0 ccClump::SetTransparency, 0x0013c5e0 ccClump::Init, 0x0013f220 ccObj::Draw, 0x00138380 ccCoord::_SetLWMatrix, 0x00138490 ccCoord::_GetTransparency, 0x001524d0 ccAnm::Draw, 0x001cc3e0 effHitMark, 0x001cc410 effHitRing, 0x001cc550 effHitPhoton, 0x001cf250 effProtect, 0x001cc890 effAttributeGuard, 0x001ccb40 effAttributeCritical, 0x001d9510 effCheckAttributeGuardEntry, 0x001d9560 effAddAttributeGuardEntry, 0x001d95c0 effDelAttributeGuardEntry, 0x001bca90 ccParticleAttributeCritical, 0x001bcc40 ccParticleAttributeGuard, 0x001bc540 ccParticleCritical, 0x001bc6d0 ccParticleDying, 0x001bc8c0 ccParticleNoDamage, 0x00162f10 checkCameraShakeRange, 0x001633c0 ccTransPosW2CZW, 0x00162cd0 cameraShake, 0x0015aed0 ccSprite::MakePacketStr, 0x0015cde0 MakeSignedNum, 0x0015cfc0 sdec2str, 0x001cdde0 effLevelUp, 0x001d79f0 effDrainCtrl, 0x001d7c40 effDrain, 0x001cd380 effAfterDrain, 0x00155210 normal2Angle, 0x00123b38 __ieee754_acosf, 0x001274c8 sin, 0x00126ee0 cos, 0x001d9620 genrand, 0x001d9a90 ccRandF, 0x0033f240 effectTbl, 0x003feeb0 effAttributeGuardEntry, 0x00377eec panelCamDist; INF gcmn.prg:0x0059b9c0 ccTransPosFW2LW, 0x0059b5a0 ccPlayer::W2PPos, 0x0059b710 ccPlayer::P2WPos, 0x00421630 ROOTTOWN01's SetFog, 0x005714e0 ccHitMarkDisp, 0x0051a8c0 ccInitFlyFont, 0x0051a900 ccEntryFlyFontNum, 0x0051aa10 ccCtrlFlyFont, 0x0051afc0 ccEntryFlyFontNew, 0x0051aea0 ccEntryFlyFontNewExp, 0x0051af20 ccEntryFlyFontNewLevelDown, 0x0051af70 ccEntryFlyFontNewMiss, 0x0051add0 Int2StrFF, 0x0072ebd0 flyFontCtrl, 0x0051b710 ccDamUprStr::ResetAll, 0x0051b780 ccDamUprStr::CtrlAll, 0x0051bb20 ccDamUprStr::DrawAll, 0x0051bb80 ccDamUprStr::AddStr, 0x0051b0b0 ccUprollStr::ccUprollStr, 0x0051b140 ccUprollStr::AddStr, 0x0051b530 ccUprollStr::Ctrl, 0x0051b320 ccUprollStr::Draw, 0x0052170c ccMenuCtrl::Disp (the numbers), 0x0059a7f4 ccPlayer::AnimCtrl (the transfers), 0x00598404 ccPlayer::Main (level up), 0x004353f0 ccEnemy::interruptThink, 0x004313f0 ccEntryCtrl::entryMagicCircle, 0x00455820 ccEntryGimCircle, 0x00455900 ccMagicCircle::ccMagicCircle, 0x00455b60 ccMagicCircle::main, 0x00455710 ccMagicCircle::createPart, 0x00455510 ccMagicCircle::setPart, 0x004548e0 ccMcPart::main, 0x00454840 ccMcPart::fade, 0x0042e670 ccEntryChangeCLUT, 0x001d1090 effMagicAttackSign, 0x001cd4e0 effMeteoFireBall2, 0x001ccec0 effFlareRing, 0x001d80c0 effSkillBreakSE, 0x001d3d80 effSkillTornadeRingsPos, 0x001d57b0 effSkillTornadeObjPos, 0x001d48b0 effSkillTornadeSmoke, 0x001d5da0 effSkillChargeObject, 0x001d5eb0 effSkillChargeObj, 0x001d12a0 effUpheavalFragment, 0x001d1740 effUpheavalFlash, 0x001d1aa0 effSummonsRing, 0x001d1d30 effSummonsElement, 0x001d1f10 effSummonsShockWave, 0x001d22b0 effSmmonsFragment, 0x001d8190 effSBLockon, 0x001d8410 effTCDrillMissile, 0x001cda30 effSmokeRock, 0x001d4a20 effDarkSmoke, 0x001d4cd0 effRadiateSomething, 0x001d5110 effRadiateSomething2, 0x001d6410 effSmokeIce, 0x001cc240 ccEffect2::InitEffect, 0x001cc290 ccEffect2::Main, 0x00123f78 __ieee754_asinf; INF gcmn.prg:0x005731d0 ccSkill::Main, 0x00577a30 FallSystem, 0x00577540 TornadoSystem, 0x00578060 ConvergenceSystem, 0x005787c0 UpheavalSystem, 0x00579000 SummonsSystem, 0x004e8da0 ccEffectElementManager::Main, 0x004fef30 ccFallElementGenerate, 0x00500bd0 ccSkillTornadeElementsGenerate, 0x004ffd10 ccConvergenceElementGenerate, 0x005007e0 ccUpheavalElementGenerate, 0x005006b0 ccSummonsElementGenerate, 0x00500dc0 ccThunderBoltElement, 0x004fbbe0 ccRingElement, 0x005000b0 effExplode3, 0x004fff50 effEnergyGrow, 0x005002a0 effThunderShock; INF SLUS_202.67:0x001d35f0 effSkillStart, 0x001d3650 effSkillStart(ccSkillParam), 0x001d39d0 effSkillStartEffect, 0x001d2d80 effSkillExecRing, 0x001d2f50 effSkillExecForceRing, 0x001d3100 effSkillExecForceRing2, 0x001d32b0 effSkillExecSummonsCircle, 0x001d3450 effSkillExecCircle, 0x001d2790 effPhysicalSkillHitShockWave, 0x001ccd20 effHeal, 0x001cccf0 effHealSkill, 0x001cef50 effCure, 0x001cf0d0 effSanity, 0x001cedd0 effResurrect, 0x001ced40 effOpenBox, 0x001d0ae0 effFountain, 0x001d0be0 effBossRoomEntrance, 0x001d0c90 effDungeonEntrance, 0x003401f0 effDungeonEntranceColor, 0x001d0980 effRemoveTrap, 0x001d0f00 effEvolvePG, 0x001d0fd0 effGrowPG, 0x001d7380 effAbilityUp, 0x001d7630 effAbilityDown, 0x001d78c0 checkEffAbilityColor, 0x0033fdf0 tableAbilityUpS1-S4, 0x0033fe70 tableAbilityDownS1-S3, 0x00340170 the cures' generator rows, 0x00377ef0 the rings' and waves' tables, 0x001d9ce0 ccGetDirc; INF gcmn.prg:0x00573a10 ccSkillCheckNote, 0x00573be0 ccSkillCheckType, 0x00573c30 _ccSkillCheckType, 0x00501ab0 effResistantShield, 0x00501cb0 effResistantShield(scale), 0x00501970 ccResistantShieldElement::Main, 0x005018e0 ~ccResistantShieldElement, OUT gcmn.prg:0x004b07c0 ccBoss05Brother::Affect, INF gcmn.prg: 0x0059b980 ccTransPosP2W, 0x0056f950 ccChar::DispConditionEffect, INF SLUS_202.67:0x001ceaa0 effIceRock; INF gcmn.prg:0x00462d00 ccBossEffIceMissile::Draw, 0x0046cc10 ccBossEffIceBreak::Draw
-worklog: 484, 485, 551, 584, 594
+worklog: 484, 485, 551, 584, 594, 727
 ---
 
 # The field's effects - ccThEffect and ccThParticle
@@ -1958,6 +1958,18 @@ deleted:
 | wind `ccTreeSummonsElement` | 0x004f5850 / 0x004f6420 | the great tree CMP_x401b_1 and roots ANM_x403 growing, the leaves falling; level 4 32 `ccNeedleElement`s along splines |
 | none `ccGoblinSummonsElement` (293, 294) | 0x004f7020 / 0x004f79e0 | level 3 eight falling `ccStarElement`s; level 4 stars along splines from 680 over the target |
 
+**Their particle generators.** Nine of the thirteen rows of
+`effElementGeneratorTbl` run without an end of their own (`gLife` -1), so
+whoever holds one stops it. The destructors of the star (0x004fa140), the dark ball (0x004f9580), the light ball
+(0x004f8960), the wind upheaval's manager (0x004efc70) and the wind, dark
+and goblin summons (0x004f6330, 0x004f3c90, 0x004f78b0) clear
+`pauseFlag` and call `ParticleKill`: the generator makes no more and leaves
+the list with its last particle. A star's tail is paused from its
+constructor on. Goblin King's falling stars open it while they fall; King
+of Goblin's never do (`_EntryElement` 0x004f8070 sets the pause again as a
+star sets off), and trail the generator of their own slot instead. Port:
+`Element::destroy`, called by the manager for a deleted element.
+
 ### From Mutation on
 
 MUT's systems are Infection's with two changes, and OUT's and QUA's
@@ -2354,7 +2366,8 @@ every draw in order, every event and `rand()`'s state:
   and CLUT), every `ccEffect2` and element (every DWARF member), the
   `ccSkill`'s fields, the draws in order (clumps with their CLUT swaps, anms,
   sprites), the events with their arguments, every generator started (row,
-  force fields, what it follows, every field set), the casters' skill state,
+  force fields, what it follows, every field set) and which of all so far
+  are killed or paused, the casters' skill state,
   and both generators' positions (`rand()` and `genrand()`).
 
   - every attack spell (102 ids: all four levels of the five systems and
@@ -2370,7 +2383,8 @@ every draw in order, every event and `rand()`'s state:
     3 and 4 (8 ids, 8 casts) 9573; all 0 mismatches;
   - unit tests (spell.rs, fall.rs): the id ranges, a level 1 tornado's nine
     hits, the end frames of upheaval and summons, convergence and fall's
-    single damage, and every level 3-4 system's end frame and hits.
+    single damage, every level 3-4 system's end frame and hits, and that no
+    generator is left 300 frames after any spell.
   
   Masked or pinned (neither side can know): a convergence piece's pos.w until
   it moves (the stack's leftover plus 1) and a summoned creature's offset.z

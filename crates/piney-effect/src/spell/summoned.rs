@@ -672,6 +672,26 @@ impl Summoned {
         Base { skill: Some(s.key), target: s.target, level, ..Base::default() }
     }
 
+    /// The generators it and its parts hold.
+    pub fn generators(&self) -> Vec<GenRef> {
+        match &self.kind {
+            SummonKind::Dark { balls, dark_ball, .. } => {
+                let balls = balls.iter().flatten().flat_map(|b| b.elm.generators());
+                dark_ball.generators().chain(balls).collect()
+            }
+            SummonKind::Tree { gp_leaf, .. } => gp_leaf.iter().copied().collect(),
+            SummonKind::Goblin { elements, stars, .. } => {
+                let stars = stars.iter().flatten().flat_map(|s| s.elm.generators());
+                let trails = elements.iter().flatten().flat_map(|e| e.gp.into_iter().chain(e.star.generators()));
+                stars.chain(trails).collect()
+            }
+            SummonKind::Fire { .. }
+            | SummonKind::Water { .. }
+            | SummonKind::Thunder { .. }
+            | SummonKind::Soil { .. } => Vec::new(),
+        }
+    }
+
     /// The class the checks know it by.
     pub fn class(&self) -> &'static str {
         match self.kind {
@@ -1855,8 +1875,9 @@ impl Summoned {
             an.ep = ep;
             an.pos = gpos;
             an.scale[..3].fill(0x4040_0000);
+            // Its own tail stays shut: the trail above is its only one.
             if let DrawKind::Star { gp_tail, .. } = e.star.kind {
-                pause(cx, gp_tail, false);
+                pause(cx, gp_tail, true);
             }
             from = r;
         }

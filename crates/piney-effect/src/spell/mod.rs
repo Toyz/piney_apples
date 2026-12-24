@@ -576,6 +576,12 @@ mod tests {
     /// `ccSkill::Main` would (the effects, then the system with the count
     /// before its increment) until it ends: the frames and the events.
     fn cast(sid: i32) -> Option<(i16, Vec<Event>)> {
+        cast_and_after(sid, 0).map(|(count, events, _)| (count, events))
+    }
+
+    /// [`cast`], the particles run too, then `after` frames more: also the
+    /// generators left.
+    fn cast_and_after(sid: i32, after: usize) -> Option<(i16, Vec<Event>, usize)> {
         let mut fx = crate::testing::effects()?;
         fx.ctrl.town = false;
         let mut rng = piney_world::Rand(11);
@@ -600,8 +606,17 @@ mod tests {
             fx.spells.get_mut(7)?.count = count;
             assert!(fx.spell_system(&mut host, 7));
             events.extend(fx.take_events());
+            // The particles draw from the same numbers as the spell.
+            if after != 0 {
+                fx.step_particles(&mut host);
+            }
             if fx.spells.get(7)?.status != 0 {
-                return Some((count, events));
+                fx.spell_remove(7);
+                for _ in 0..after {
+                    fx.step(&mut host);
+                    fx.step_particles(&mut host);
+                }
+                return Some((count, events, fx.particles.gens.len()));
             }
         }
         None
@@ -614,6 +629,16 @@ mod tests {
                 matches!(e, Event::SkillDamage { .. } | Event::SkillDamageAt { .. } | Event::SkillDamage2 { .. })
             })
             .count()
+    }
+
+    #[test]
+    fn no_generator_outlives_its_spell() {
+        let left: Vec<(i32, usize)> = (150..304)
+            .filter(|&sid| System::of(sid).is_some())
+            .filter_map(|sid| cast_and_after(sid, 300).map(|(_, _, left)| (sid, left)))
+            .filter(|&(_, left)| left != 0)
+            .collect();
+        assert_eq!(left, []);
     }
 
     #[test]

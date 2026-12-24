@@ -12,6 +12,7 @@ pub mod shield;
 
 use crate::ee::{self, F, ONE, V4, VF0};
 use crate::effect::EffectCtrl;
+use crate::particle::GenRef;
 use crate::{Cx, effect::tornado, space, spell::convergence, spell::fall, spell::summoned, spell::upheaval};
 
 /// `ccEffectElementManager::m_effTbl`.
@@ -330,6 +331,27 @@ impl Element {
     pub fn deleted(&self) -> bool {
         self.base().is_some_and(|b| b.del_flag != 0)
     }
+
+    /// The particle generators it and its parts hold.
+    fn generators(&self) -> Vec<GenRef> {
+        match self {
+            Element::Draw(e) => e.generators().collect(),
+            Element::Upheaval(e) => e.generators().collect(),
+            Element::Summons(e) => e.summoned().generators(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Its destructor: each generator it holds let go on and killed, so it
+    /// ends with its last particle.
+    fn destroy(self, cx: &mut Cx) {
+        for g in self.generators() {
+            if let Some(g) = cx.particles.get_mut(g) {
+                g.pause = false;
+            }
+            cx.particles.particle_kill(g);
+        }
+    }
 }
 
 /// `ccEffectElementManager`: the slots.
@@ -397,6 +419,7 @@ pub fn manager_main(ctrl: &mut EffectCtrl, cx: &mut Cx) {
     for i in 0..SLOTS {
         let Some(e) = cx.spells.elements.slots[i].take() else { continue };
         if e.deleted() {
+            e.destroy(cx);
             continue;
         }
         cx.spells.elements.slots[i] = Some(Element::Busy);

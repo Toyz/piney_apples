@@ -38,8 +38,8 @@ spells reach for:
 
 The spell_probe example runs the port on the same requests; each frame every
 live effect slot, ccEffect2 slot, element, the ccSkill's own fields, the draws
-in order, the events, the generators, and both generators' states are
-compared.
+in order, the events, the particle generators started and which of all so far
+are killed or paused, and both random generators' states are compared.
 
     python3 tools/test_effect_spell_rs.py            the unit tests
     python3 tools/test_effect_spell_rs.py bulk N [SYSTEMS]
@@ -273,6 +273,7 @@ class SpellMachine(base.EffectMachine):
         self.__dict__.setdefault("fog", {})  # clump or ccAnm -> its objects' fog bit
         self.fogs = []
         self.dup = {}                    # duplicated clump -> source
+        self.started, self.killed = [], set()   # every generator started, those ParticleKill was called on
         for n in range(245):
             m.store(PARTICLE_CCS_ADRS + 4 * n, 4, CLUT_TAG + 0x10 * n)
         # ccMenu with its ccNoiz at +0xe8.
@@ -315,6 +316,8 @@ class SpellMachine(base.EffectMachine):
             "ChangeClut__7ccModelFP11ccClutChunkP11ccClutChunk": self.model_change_clut,
             # startParticleEffect's way onto the list.
             "ccParticleCtrlAddGenerator__FP19ccParticleGenerator": self.start_generator,
+            "ParticleKill__19ccParticleGeneratorFv": lambda mm, g, *a: self.killed.add(g) or 0,
+            "ccCheckParticleGenerator__FP19ccParticleGenerator": lambda mm, g, *a: int(g in self.started),
             "ccLandHitCheck2__FPffUi": self.land_hit_check2,
             "EntryFlash__8ccScFadeFiiffff":
                 lambda mm, fade, time, color, *a: rec(["flash", time, color, [mm.f[12 + i] for i in range(4)]]),
@@ -532,6 +535,7 @@ class SpellMachine(base.EffectMachine):
             obj = m.load(g + 0x34 + 4 * i, 4)
             va = m.load(obj, 4) if obj else 0
             ff.append(va if va and not (FF_TBL <= va < FF_TBL + FF_TBL_SIZE) else None)
+        self.started.append(g)
         self.gens.append({"row": row, "ff": ff,
                           "sync": [ref(m.load(g + 0x14, 4)), ref(m.load(g + 0x18, 4)), ref(m.load(g + 0x1C, 4))],
                           "syncSW": ref(m.load(g + 0x20, 4)),
@@ -666,6 +670,7 @@ class SpellMachine(base.EffectMachine):
                 self.call("__dt__7ccSkillFv", p, 1)
             p = nxt
         return {"slots": self.live(), "draws": self.draws, "fog": self.fogs, "events": self.events, "gens": self.gens,
+                "held": [[int(g in self.killed), self.m.load(g + 5, 1) & 1] for g in self.started],
                 "skills": [self.skill_state(k) for k in sorted(self.skills)],
                 "chars": {str(c): self.char_state(c) for c in sorted(self.chars)},
                 "elements": self.elements(), "eff2": self.effects2(),

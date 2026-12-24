@@ -491,6 +491,15 @@ fn wave_hit(cx: &mut Cx, key: u32, t_pos: V4) {
 }
 
 impl UpheavalMngr {
+    /// The generator it holds: the great tree's leaves.
+    pub fn generators(&self) -> impl Iterator<Item = GenRef> + use<> {
+        let leaf = match &self.kind {
+            MngrKind::Tree(t) => t.gp_leaf,
+            _ => None,
+        };
+        leaf.into_iter()
+    }
+
     fn base_of(s: &crate::spell::Spell, level: i32) -> Base {
         Base { level, target: s.target, ..Base::default() }
     }

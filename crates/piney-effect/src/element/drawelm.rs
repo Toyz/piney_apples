@@ -524,6 +524,18 @@ impl DrawElm {
         }
     }
 
+    /// The generators it holds: a star's tail, a dark ball's two, a light
+    /// ball's.
+    pub fn generators(&self) -> impl Iterator<Item = GenRef> + use<> {
+        let held = match self.kind {
+            DrawKind::Star { gp_tail, .. } => [gp_tail, None],
+            DrawKind::DarkBall { gp_star, gp_conv, .. } => [gp_conv, gp_star],
+            DrawKind::LightBall { gp_ball, .. } => [gp_ball, None],
+            _ => [None; 2],
+        };
+        held.into_iter().flatten()
+    }
+
     /// The class `ccEffectElementManager` and the checks know it by.
     pub fn class(&self) -> &'static str {
         match self.kind {

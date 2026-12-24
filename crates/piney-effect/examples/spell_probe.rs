@@ -22,7 +22,7 @@ use piney_effect::element::ElmPtr;
 use piney_effect::element::drawelm::{AnmObj, DrawElm, DrawKind};
 use piney_effect::element::{Animate, Base, Element};
 use piney_effect::files::ObjRef;
-use piney_effect::particle::Generator;
+use piney_effect::particle::{GenRef, Generator};
 use piney_effect::spell::Spell;
 use piney_effect::spell::summoned::{SummonKind, Summoned};
 use piney_effect::spell::upheaval::{MngrKind, PartKind};
@@ -63,6 +63,8 @@ struct Probe {
     area: (i32, i32, i32),
     ground: u32,
     chars: HashMap<CharRef, Char>,
+    /// Every generator started since the reset.
+    started: Vec<GenRef>,
 }
 
 impl Probe {
@@ -76,6 +78,7 @@ impl Probe {
             area,
             ground: 0,
             chars: HashMap::new(),
+            started: Vec::new(),
         }
     }
 
@@ -1346,7 +1349,7 @@ fn main() {
             Req::Start(start) => {
                 let ret = start.run(&mut fx, &mut host);
                 let events: Vec<String> = fx.take_events().iter().filter_map(event).collect();
-                let gens: Vec<String> = std::mem::take(&mut fx.particles.started).iter().map(generator).collect();
+                let gens = started(&mut fx, &mut host);
                 println!(
                     "{{\"ret\": {}, \"events\": [{}], \"gens\": [{}], \"rand\": {}, \"genrand\": {}}}",
                     ret.map_or(-1, |r| r as i64),
@@ -1358,6 +1361,13 @@ fn main() {
             }
         }
     }
+}
+
+/// The generators started since the last answer.
+fn started(fx: &mut Effects, host: &mut Probe) -> Vec<String> {
+    let new = std::mem::take(&mut fx.particles.started);
+    host.started.extend(new.iter().map(|g| g.sn));
+    new.iter().map(generator).collect()
 }
 
 /// One frame: the effects' pass, then `ccSkill::Main` on every live spell,
@@ -1383,7 +1393,13 @@ fn frame(fx: &mut Effects, host: &mut Probe) {
     let draws: Vec<String> = fx.draws().iter().map(|d| draw(fx, d)).collect();
     let fogs: Vec<String> = fx.draws().iter().filter_map(|d| fog(fx, d)).collect();
     let events: Vec<String> = events.iter().filter_map(event).collect();
-    let gens: Vec<String> = std::mem::take(&mut fx.particles.started).iter().map(generator).collect();
+    let gens = started(fx, host);
+    let held: Vec<String> = host
+        .started
+        .iter()
+        .filter_map(|&g| fx.particles.get(g))
+        .map(|g| format!("[{}, {}]", u8::from(g.kill_flag != 0), u8::from(g.pause)))
+        .collect();
     let mut skills: Vec<&Spell> = fx.spells.runs.iter().collect();
     skills.sort_by_key(|s| s.key);
     let skills: Vec<String> = skills.iter().map(|s| skill(fx, s)).collect();
@@ -1404,7 +1420,7 @@ fn frame(fx: &mut Effects, host: &mut Probe) {
     println!(
         concat!(
             "{{\"slots\": [{}], \"draws\": [{}], \"fog\": [{}], \"events\": [{}], \"gens\": [{}], ",
-            "\"skills\": [{}], \"chars\": {{{}}}, \"elements\": [{}], \"eff2\": [{}], \"rand\": {}, ",
+            "\"held\": [{}], \"skills\": [{}], \"chars\": {{{}}}, \"elements\": [{}], \"eff2\": [{}], \"rand\": {}, ",
             "\"genrand\": {}}}"
         ),
         slots.join(", "),
@@ -1412,6 +1428,7 @@ fn frame(fx: &mut Effects, host: &mut Probe) {
         fogs.join(", "),
         events.join(", "),
         gens.join(", "),
+        held.join(", "),
         skills.join(", "),
         chars.join(", "),
         elements.join(", "),
