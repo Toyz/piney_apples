@@ -325,7 +325,7 @@ fn squeeze(base: &[u8], data: &[u8], room: &mut Vec<u8>) -> Result<Vec<u8>, Stri
     c.compress2(room, data).map_err(zstd_says)?;
     // Only its bytes kept, not the room a whole state needs: kept, that
     // room made a ten-minute run grow 1 GiB (worklog 652).
-    Ok(room.as_slice().to_vec())
+    Ok(room.clone())
 }
 
 /// [`squeeze`]'s `delta` from `base` back, `len` bytes.

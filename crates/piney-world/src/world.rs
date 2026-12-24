@@ -4475,28 +4475,6 @@ fn omni_light(o: &piney_battle::gimmick::prim::OmniLight) -> piney_data::light::
     piney_data::light::Light { priority: 1, ..piney_data::light::Light::omni(o.matrix[3], colour, o.intensity, far) }
 }
 
-#[cfg(test)]
-mod symbol_light_tests {
-    use super::*;
-    use crate::chara::kite::light_matrix;
-    use crate::town::TownLights;
-
-    /// The symbol's light at 1.0: half its orange (doubled, as VU1 does)
-    /// on a model 500 below it, none 1000 or more away. It once reached
-    /// the whole field, flickering with `symMain`'s random intensity.
-    #[test]
-    fn a_symbol_lights_only_near_it() {
-        let at = |d: f32| {
-            let town = TownLights { lights: vec![symbol_light([0, 0, ee::k(d), ONE], ONE)], ..TownLights::default() };
-            light_matrix(&town, glam::Mat4::IDENTITY, false).colours[2]
-        };
-        let near = at(500.0);
-        assert!((near[0] - 1.0).abs() < 1e-5 && (near[1] - 127.0 / 255.0).abs() < 2e-7 && near[2] == 0.0, "{near:?}");
-        assert_eq!(at(1000.0), [0.0; 3]);
-        assert_eq!(at(2500.0), [0.0; 3]);
-    }
-}
-
 /// The boss's own layer (`OnMagicAtk`'s `new ccLayer`, `Init(1,
 /// sysLayer's view)`): priority 1, over the map and under the characters.
 const REVERSE_LAYER: i16 = 1;
@@ -4817,5 +4795,27 @@ impl World {
     /// A party member's affect tint, when it is in the town.
     pub fn fellow_affect(&self, code: i32) -> Option<crate::chara::char::AffectColour> {
         self.combat.member_actor(code).map(|f| f.ch.affect)
+    }
+}
+
+#[cfg(test)]
+mod symbol_light_tests {
+    use super::*;
+    use crate::chara::kite::light_matrix;
+    use crate::town::TownLights;
+
+    /// The symbol's light at 1.0: half its orange (doubled, as VU1 does)
+    /// on a model 500 below it, none 1000 or more away. It once reached
+    /// the whole field, flickering with `symMain`'s random intensity.
+    #[test]
+    fn a_symbol_lights_only_near_it() {
+        let at = |d: f32| {
+            let town = TownLights { lights: vec![symbol_light([0, 0, ee::k(d), ONE], ONE)], ..TownLights::default() };
+            light_matrix(&town, glam::Mat4::IDENTITY, false).colours[2]
+        };
+        let near = at(500.0);
+        assert!((near[0] - 1.0).abs() < 1e-5 && (near[1] - 127.0 / 255.0).abs() < 2e-7 && near[2] == 0.0, "{near:?}");
+        assert_eq!(at(1000.0), [0.0; 3]);
+        assert_eq!(at(2500.0), [0.0; 3]);
     }
 }

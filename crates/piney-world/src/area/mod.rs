@@ -349,122 +349,6 @@ impl Restock {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Log in's `WORLD_MAN::Init` makes a random area with `hackFlag` 2
-    /// and `eventAreaNumber` -1 (`game.field`), even in the crisis, and
-    /// keeps the last story map's `eventStartPos`.
-    #[test]
-    fn init_keeps_the_start_and_sets_the_hack_flag() {
-        use piney_data::store::Table;
-        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
-            eprintln!("skipped: no tables");
-            return;
-        }
-        let t = piney_data::area::AreaTables::of(piney_data::volume::Volume::Inf);
-        let (code, _) = piney_data::area::world_man_init(t, 1000, 0, false);
-        let code = code.expect("an area");
-        let before = WorldMan { event_start: [1, 2, 3, 4], hack: 3, event: 7, ..WorldMan::default() };
-        let wm = before.init(&code, t, true, false);
-        assert_eq!((wm.hack, wm.event, wm.event_start), (2, -1, [1, 2, 3, 4]));
-        assert_eq!(wm.words, [code.a, code.b, code.c]);
-    }
-
-    /// `ccSetupGameCtrl`'s restocks: each way out of a town the trade
-    /// lists, a town from a field or dungeon or from Log in (`areaPrev`
-    /// -1 after its `InitScene`) the kit too, nothing between a field and
-    /// its dungeon or from a floor to the next.
-    #[test]
-    fn restocks_by_the_scene_left() {
-        let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
-        assert_eq!((s.area, s.area_prev), (kind::TOWN, -1));
-        assert_eq!(s.restock(), Restock::KitAndTrades);
-        s.change_area(kind::FIELD, 14, &mut save);
-        assert_eq!(s.restock(), Restock::Trades);
-        s.change_area(kind::DUNGEON, 14, &mut save);
-        assert_eq!(s.restock(), Restock::Nothing);
-        s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
-        assert_eq!(s.restock(), Restock::Nothing);
-        s.change_area(kind::TOWN, 0, &mut save);
-        assert_eq!(s.restock(), Restock::KitAndTrades);
-        s.change_area(kind::TOWN, 1, &mut save);
-        assert_eq!(s.restock(), Restock::Trades);
-        s.change_area(kind::DUNGEON, 3, &mut save);
-        assert_eq!(s.restock(), Restock::Trades);
-        // Log out (ChangeRequest(4)) and in again from the dungeon.
-        s.game_cnt = [5, 6, 7, 8];
-        s.change_request(4);
-        s.log_in(&mut save);
-        assert_eq!((s.area_prev, s.restock()), (-1, Restock::KitAndTrades));
-        assert_eq!(s.game_cnt, [0, 0, 0, 8], "InitScene keeps the clocks; [3] runs on");
-    }
-
-    /// `gameCnt`: [2] runs from the town's gate through the field and
-    /// the dungeon's floors (the Zeit statue's time); [1] restarts with
-    /// each new scene, [0] at every change.
-    #[test]
-    fn the_clocks_run_from_the_gate() {
-        let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
-        for _ in 0..10 {
-            s.add_play_time(1);
-        }
-        assert_eq!(s.game_cnt, [10, 10, 10, 10]);
-        s.change_scene(SceneTarget::field(-2, 14), &mut save);
-        assert_eq!(s.game_cnt, [0, 0, 0, 10]);
-        s.add_play_time(2);
-        s.change_area(kind::DUNGEON, 14, &mut save);
-        assert_eq!(s.game_cnt, [0, 0, 2, 12]);
-        s.add_play_time(3);
-        // The next floor of the same dungeon: not a new scene.
-        s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
-        assert_eq!(s.game_cnt, [0, 3, 5, 15]);
-        s.game_cnt = [PLAY_TIME_MAX; 4];
-        s.add_play_time(2);
-        assert_eq!(s.game_cnt, [PLAY_TIME_MAX; 4]);
-    }
-
-    #[test]
-    fn to_the_field_and_back() {
-        let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
-        assert_eq!((s.area, s.town, s.server, s.field), (0, 0, 0, -1));
-        // Event 2's `scene area=1 town=0 field=14`.
-        s.change_scene(SceneTarget::field(0, 14), &mut save);
-        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon), (1, 0, 0, 14, -1));
-        assert!(s.changed());
-        // WORLD_MAN::Enter at the entrance: ChangeArea(2, 0).
-        s.change_area(2, 0, &mut save);
-        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon, s.floor, s.block), (2, 1, 0, 14, 0, 0, 0));
-        // A door: ChangeScene(-2, ..., room 3) - the same scene.
-        s.change_scene(SceneTarget { area: -2, town: -2, field: -2, dungeon: -2, floor: -2, block: 3 }, &mut save);
-        assert_eq!((s.area, s.area_prev, s.block, s.block_prev), (2, 2, 3, 0));
-        assert!(!s.changed());
-        // Gate Out: ChangeArea(0, town).
-        s.change_area(0, s.town.max(0), &mut save);
-        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon), (0, 2, 0, -1, -1));
-        assert_eq!(save.u8(offset::LAST_TOWN), 0);
-    }
-
-    #[test]
-    fn the_gates_calls() {
-        use piney_data::area::Go;
-        let mut save = SaveData::default();
-        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
-        // A story area's field from the Chaos Gate.
-        s.go(Go::ChangeArea(1, 14), &mut save);
-        assert_eq!((s.area, s.town, s.field, s.dungeon), (1, 0, 14, -1));
-        // Field type 4: a story area's first dungeon at once.
-        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
-        s.go(Go::ChangeScene([2, -2, 31, 0, 0, 0]), &mut save);
-        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon, s.floor, s.block), (2, 0, 0, 31, 0, 0, 0));
-        assert!(s.changed());
-    }
-}
-
 /// What `WORLD_MAN` holds of the area three words make
 /// (`WORLD_MAN::SimGenerateCode` main 0x0019e5c0, `docs/engine/area-words.md`)
 /// and `GO` reads: the field's and dungeons' seeds and attributes.
@@ -729,5 +613,121 @@ impl WorldMan {
             protect: self.protect,
             skip_init: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Log in's `WORLD_MAN::Init` makes a random area with `hackFlag` 2
+    /// and `eventAreaNumber` -1 (`game.field`), even in the crisis, and
+    /// keeps the last story map's `eventStartPos`.
+    #[test]
+    fn init_keeps_the_start_and_sets_the_hack_flag() {
+        use piney_data::store::Table;
+        if !piney_data::store::has_tables(piney_data::volume::Volume::Inf) {
+            eprintln!("skipped: no tables");
+            return;
+        }
+        let t = piney_data::area::AreaTables::of(piney_data::volume::Volume::Inf);
+        let (code, _) = piney_data::area::world_man_init(t, 1000, 0, false);
+        let code = code.expect("an area");
+        let before = WorldMan { event_start: [1, 2, 3, 4], hack: 3, event: 7, ..WorldMan::default() };
+        let wm = before.init(&code, t, true, false);
+        assert_eq!((wm.hack, wm.event, wm.event_start), (2, -1, [1, 2, 3, 4]));
+        assert_eq!(wm.words, [code.a, code.b, code.c]);
+    }
+
+    /// `ccSetupGameCtrl`'s restocks: each way out of a town the trade
+    /// lists, a town from a field or dungeon or from Log in (`areaPrev`
+    /// -1 after its `InitScene`) the kit too, nothing between a field and
+    /// its dungeon or from a floor to the next.
+    #[test]
+    fn restocks_by_the_scene_left() {
+        let mut save = SaveData::default();
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
+        assert_eq!((s.area, s.area_prev), (kind::TOWN, -1));
+        assert_eq!(s.restock(), Restock::KitAndTrades);
+        s.change_area(kind::FIELD, 14, &mut save);
+        assert_eq!(s.restock(), Restock::Trades);
+        s.change_area(kind::DUNGEON, 14, &mut save);
+        assert_eq!(s.restock(), Restock::Nothing);
+        s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
+        assert_eq!(s.restock(), Restock::Nothing);
+        s.change_area(kind::TOWN, 0, &mut save);
+        assert_eq!(s.restock(), Restock::KitAndTrades);
+        s.change_area(kind::TOWN, 1, &mut save);
+        assert_eq!(s.restock(), Restock::Trades);
+        s.change_area(kind::DUNGEON, 3, &mut save);
+        assert_eq!(s.restock(), Restock::Trades);
+        // Log out (ChangeRequest(4)) and in again from the dungeon.
+        s.game_cnt = [5, 6, 7, 8];
+        s.change_request(4);
+        s.log_in(&mut save);
+        assert_eq!((s.area_prev, s.restock()), (-1, Restock::KitAndTrades));
+        assert_eq!(s.game_cnt, [0, 0, 0, 8], "InitScene keeps the clocks; [3] runs on");
+    }
+
+    /// `gameCnt`: [2] runs from the town's gate through the field and
+    /// the dungeon's floors (the Zeit statue's time); [1] restarts with
+    /// each new scene, [0] at every change.
+    #[test]
+    fn the_clocks_run_from_the_gate() {
+        let mut save = SaveData::default();
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
+        for _ in 0..10 {
+            s.add_play_time(1);
+        }
+        assert_eq!(s.game_cnt, [10, 10, 10, 10]);
+        s.change_scene(SceneTarget::field(-2, 14), &mut save);
+        assert_eq!(s.game_cnt, [0, 0, 0, 10]);
+        s.add_play_time(2);
+        s.change_area(kind::DUNGEON, 14, &mut save);
+        assert_eq!(s.game_cnt, [0, 0, 2, 12]);
+        s.add_play_time(3);
+        // The next floor of the same dungeon: not a new scene.
+        s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
+        assert_eq!(s.game_cnt, [0, 3, 5, 15]);
+        s.game_cnt = [PLAY_TIME_MAX; 4];
+        s.add_play_time(2);
+        assert_eq!(s.game_cnt, [PLAY_TIME_MAX; 4]);
+    }
+
+    #[test]
+    fn to_the_field_and_back() {
+        let mut save = SaveData::default();
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
+        assert_eq!((s.area, s.town, s.server, s.field), (0, 0, 0, -1));
+        // Event 2's `scene area=1 town=0 field=14`.
+        s.change_scene(SceneTarget::field(0, 14), &mut save);
+        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon), (1, 0, 0, 14, -1));
+        assert!(s.changed());
+        // WORLD_MAN::Enter at the entrance: ChangeArea(2, 0).
+        s.change_area(2, 0, &mut save);
+        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon, s.floor, s.block), (2, 1, 0, 14, 0, 0, 0));
+        // A door: ChangeScene(-2, ..., room 3) - the same scene.
+        s.change_scene(SceneTarget { area: -2, town: -2, field: -2, dungeon: -2, floor: -2, block: 3 }, &mut save);
+        assert_eq!((s.area, s.area_prev, s.block, s.block_prev), (2, 2, 3, 0));
+        assert!(!s.changed());
+        // Gate Out: ChangeArea(0, town).
+        s.change_area(0, s.town.max(0), &mut save);
+        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon), (0, 2, 0, -1, -1));
+        assert_eq!(save.u8(offset::LAST_TOWN), 0);
+    }
+
+    #[test]
+    fn the_gates_calls() {
+        use piney_data::area::Go;
+        let mut save = SaveData::default();
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
+        // A story area's field from the Chaos Gate.
+        s.go(Go::ChangeArea(1, 14), &mut save);
+        assert_eq!((s.area, s.town, s.field, s.dungeon), (1, 0, 14, -1));
+        // Field type 4: a story area's first dungeon at once.
+        let mut s = Scene::first_log_in(Volume::Inf, &mut save);
+        s.go(Go::ChangeScene([2, -2, 31, 0, 0, 0]), &mut save);
+        assert_eq!((s.area, s.area_prev, s.town, s.field, s.dungeon, s.floor, s.block), (2, 0, 0, 31, 0, 0, 0));
+        assert!(s.changed());
     }
 }
