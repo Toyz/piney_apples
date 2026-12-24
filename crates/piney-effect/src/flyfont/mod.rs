@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn a_number_rises_and_fades() {
-        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

@@ -30,7 +30,7 @@ use gpui::{
 };
 use import::Importer;
 use piney_data::home::Places;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_desktop::card::Take;
 use piney_game::settings::{Key, Value};
 use saves::SavePage;
@@ -150,6 +150,8 @@ enum Game {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
     PlayAll,
+    /// The region whose discs are shown.
+    Region(Region),
     /// Build again after a failure, or build what is not built yet.
     TryAgain,
     AddDiscs,
@@ -232,6 +234,8 @@ enum Block {
     /// The build, or Play .hack// ([`Top`]).
     Top,
     Intro,
+    /// The regions, when the player has more than one's discs.
+    Regions,
     /// A newer release is out.
     Update,
     Banner,
@@ -325,6 +329,8 @@ pub struct Launcher {
     job: Option<BuildJob>,
     /// What the running build is for: discs added, or an update.
     job_kind: JobKind,
+    /// Whose build it is: a build is of one region.
+    job_region: Region,
     /// Discs came while busy: one more build once the running one ends.
     build_again: bool,
     /// The last build's failure and its log.
@@ -429,6 +435,7 @@ impl Launcher {
             banner: None,
             job: None,
             job_kind: JobKind::Discs,
+            job_region: Region::America,
             build_again: false,
             failed: None,
             game,
@@ -468,7 +475,9 @@ impl Launcher {
         if me.unwritable.is_none() {
             // Another window's build owns its partial files while it runs.
             if !Lock::held(&me.places, Busy::Building) {
-                job::remove_partial_build(&me.places.build());
+                for r in Region::ALL {
+                    job::remove_partial_build(&me.places.build(r));
+                }
             }
             for v in Volume::PLAYED {
                 let line = format!("{}: {:?}", v.name(), me.library.state(v));
@@ -477,7 +486,7 @@ impl Launcher {
             if me.game.is_some() {
                 me.note("a game started earlier is running");
             } else {
-                me.auto_rebuild();
+                me.auto_rebuild(&Region::ALL);
             }
         }
         me.focus = me.first_focus();
@@ -524,25 +533,44 @@ impl Launcher {
         }
     }
 
-    /// A build of another version made again, from the remembered discs
-    /// and the build itself.
-    fn auto_rebuild(&mut self) {
-        match self.library.auto_rebuild() {
-            AutoRebuild::Nothing => self.note("auto rebuild: not needed"),
-            AutoRebuild::Start(inputs) => {
-                self.note(&format!("auto rebuild: started from {} disc(s) and the build", inputs.len()));
-                self.start_build(inputs, JobKind::Update);
-            }
-            AutoRebuild::Waiting(missing) => {
-                let names: Vec<&str> = missing.iter().map(|v| v.name()).collect();
-                self.note(&format!("auto rebuild: waiting for {}", names.join(", ")));
-                self.banner = banner(
-                    Tone::Bad,
-                    format!(
-                        "piney apples was updated and the game must be made again, but these discs are not where they were: {}. Point at them again.",
-                        names.join(", ")
-                    ),
-                );
+    /// The region whose discs the Library shows: the one chosen while the
+    /// player has a disc or a build of it, else the one they have.
+    fn region(&self) -> Region {
+        let have = self.library.regions();
+        let chosen = Some(self.config.region).filter(|r| have.contains(r));
+        chosen.or(have.first().copied()).unwrap_or(Region::America)
+    }
+
+    fn show_region(&mut self, r: Region) {
+        if self.config.region != r {
+            self.config.region = r;
+            self.store_config();
+        }
+    }
+
+    /// The first of `regions` whose build is another version's made again,
+    /// from the remembered discs and the build itself; the regions after it
+    /// follow once it is done.
+    fn auto_rebuild(&mut self, regions: &[Region]) {
+        for &r in regions {
+            match self.library.auto_rebuild(r) {
+                AutoRebuild::Nothing => self.note(&format!("auto rebuild, {r}: not needed")),
+                AutoRebuild::Start(inputs) => {
+                    self.note(&format!("auto rebuild, {r}: started from {} disc(s) and the build", inputs.len()));
+                    self.start_build(r, inputs, JobKind::Update);
+                    return;
+                }
+                AutoRebuild::Waiting(missing) => {
+                    let names: Vec<&str> = missing.iter().map(|v| v.name()).collect();
+                    self.note(&format!("auto rebuild, {r}: waiting for {}", names.join(", ")));
+                    self.banner = banner(
+                        Tone::Bad,
+                        format!(
+                            "piney apples was updated and the game must be made again, but these discs are not where they were: {}. Point at them again.",
+                            names.join(", ")
+                        ),
+                    );
+                }
             }
         }
     }
@@ -595,13 +623,20 @@ impl Launcher {
                 // Said in the build's panel, with Try again.
                 Outcome::Failed(_) => None,
             };
-            let again = std::mem::take(&mut self.build_again) && outcome == Outcome::Done;
+            let done = outcome == Outcome::Done;
+            let again = std::mem::take(&mut self.build_again) && done;
+            if !done {
+                self.show_region(self.job_region);
+            }
             self.failed = match outcome {
                 Outcome::Failed(e) => Some((e, log)),
                 _ => None,
             };
             if again {
                 self.build_library();
+            } else if done && self.job_kind == JobKind::Update {
+                let next = Region::ALL.iter().position(|&r| r == self.job_region).map_or(0, |i| i + 1);
+                self.auto_rebuild(&Region::ALL[next..]);
             }
         }
         match &mut self.game {
@@ -626,7 +661,7 @@ impl Launcher {
                 self.game_ended();
                 self.note("the game started earlier closed");
                 self.banner = None;
-                self.auto_rebuild();
+                self.auto_rebuild(&Region::ALL);
                 changed = true;
             }
             _ => {}
@@ -645,10 +680,10 @@ impl Launcher {
         }
     }
 
-    fn start_build(&mut self, inputs: Vec<PathBuf>, kind: JobKind) {
+    fn start_build(&mut self, r: Region, inputs: Vec<PathBuf>, kind: JobKind) {
         // No images and nothing built: nothing to make. Images missing
         // with a build: the builder makes it again from itself.
-        if self.busy() || inputs.is_empty() && !self.library.any_built() {
+        if self.busy() || inputs.is_empty() && !self.library.any_built(r) {
             return;
         }
         if Lock::held(&self.places, Busy::Building) {
@@ -659,9 +694,10 @@ impl Launcher {
             );
             return;
         }
-        match BuildJob::start(&self.program, &self.places, inputs) {
+        match BuildJob::start(&self.program, &self.places, r, inputs) {
             Ok(j) => {
-                self.note(&format!("build started, log {}", j.log.display()));
+                self.note(&format!("{r} build started, log {}", j.log.display()));
+                self.job_region = r;
                 self.failed = None;
                 self.job = Some(j);
                 self.job_kind = kind;
@@ -670,20 +706,24 @@ impl Launcher {
         }
     }
 
-    /// The one build of the library: every disc found, the build's own
-    /// for the rest, a later volume without Infection left out. Asked for
-    /// while a build or a game runs, it comes once that ends: the builder
-    /// cannot take a disc into a build already running.
+    /// A region's one build, the shown region's first: every disc found, the
+    /// build's own for the rest, a later volume without Infection left out.
+    /// Asked for while a build or a game runs, it comes once that ends: the
+    /// builder cannot take a disc into a build already running. The other
+    /// region's comes after it the same way.
     fn build_library(&mut self) {
-        if !self.library.wants_build() {
-            return;
-        }
+        let wants = |r: &Region| self.library.wants_build(*r);
+        let mut waiting = Region::ALL.to_vec();
+        waiting.sort_by_key(|&r| r != self.region());
+        waiting.retain(wants);
+        let Some(&r) = waiting.first() else { return };
         if self.busy() {
             self.build_again = true;
             return;
         }
-        let inputs = self.library.build_inputs();
-        self.start_build(inputs, JobKind::Discs);
+        let inputs = self.library.build_inputs(r);
+        self.start_build(r, inputs, JobKind::Discs);
+        self.build_again = self.job.is_some() && waiting.len() > 1;
     }
 
     /// Images the player gave (folders: their `.iso` files), each checked
@@ -694,8 +734,9 @@ impl Launcher {
         for path in expand(paths) {
             let added = self.library.add(&path);
             self.note(&format!("{}: {}", path.display(), added.message));
-            if added.volume.is_none() {
-                tone = Tone::Bad;
+            match added.volume {
+                Some(v) => self.show_region(v.region()),
+                None => tone = Tone::Bad,
             }
             said.push(added.message);
         }
@@ -705,7 +746,7 @@ impl Launcher {
         if self.job.is_some() || self.game.is_some() {
             said.push("It is built once the running build or game ends.".into());
         }
-        // Adding discs builds the game: one shared copy for all four.
+        // Adding discs builds the game: one shared copy for a region's.
         self.build_library();
         if !said.is_empty() {
             let b = Banner { tone, text: said.join(" ") };
@@ -807,7 +848,8 @@ impl Launcher {
             return;
         }
         let name = playing_name(v);
-        match job::play(&self.program, &self.places, v, &self.card(), &[]) {
+        let region = v.map_or(self.region(), Volume::region);
+        match job::play(&self.program, &self.places, region, v, &self.card(), &[]) {
             Ok(p) => {
                 self.note(&format!("{name} started, log {}", p.log.display()));
                 self.banner = None;
@@ -870,8 +912,10 @@ impl Launcher {
             .into_iter()
             .filter_map(|k| logs::latest(&logs_dir, k))
             .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        let have = self.library.regions();
         let discs = Volume::PLAYED
             .iter()
+            .filter(|v| v.region() == Region::America || have.contains(&v.region()))
             .map(|&v| {
                 let given = match self.library.disc(v).map(|d| &d.check) {
                     Some(Check::Found(id)) => id.boot.clone(),
@@ -920,9 +964,10 @@ impl Launcher {
                 b.extend(self.game.is_some().then_some(Block::Playing));
                 b.extend(self.shown_update().map(|_| Block::Update));
                 b.push(Block::Intro);
+                b.extend((self.library.regions().len() > 1).then_some(Block::Regions));
                 b.extend(self.top().map(|_| Block::Top));
                 b.extend(banner);
-                b.extend(Volume::PLAYED.map(Block::Volume));
+                b.extend(self.region().played().map(Block::Volume));
             }
             Page::Database => {
                 b.extend(banner);
@@ -965,6 +1010,7 @@ impl Launcher {
             },
             Block::Intro if game_mode() => vec![Target::AddDiscs],
             Block::Intro => vec![Target::FindDiscs, Target::AddDiscs],
+            Block::Regions => self.library.regions().into_iter().map(Target::Region).collect(),
             Block::Volume(v) => row_targets(v, &self.library.state(v)),
             Block::Heading(g) => self.heading_targets(g),
             Block::Setting(k) if settings_page::is_binding(k) => vec![Target::Setting(k), Target::Clear(k)],
@@ -1024,7 +1070,7 @@ impl Launcher {
             if let Some(&t) = top.iter().find(|&&t| t == Target::PlayAll).or(top.first()) {
                 return Focus::On(t);
             }
-            let first_ready = Volume::PLAYED.into_iter().find(|&v| self.library.state(v) == State::Ready);
+            let first_ready = self.region().played().find(|&v| self.library.state(v) == State::Ready);
             return Focus::On(first_ready.map_or(Target::AddDiscs, Target::Volume));
         }
         let (rows, lens) = self.grid();
@@ -1047,10 +1093,10 @@ impl Launcher {
             Some(Top::Building)
         } else if self.failed.is_some() {
             Some(Top::Failed)
-        } else if self.library.wants_build() && self.game.is_none() {
+        } else if self.library.wants_build(self.region()) && self.game.is_none() {
             Some(Top::NotBuilt)
         } else {
-            (self.library.ready() >= 2).then_some(Top::PlayAll)
+            (self.library.ready(self.region()) >= 2).then_some(Top::PlayAll)
         }
     }
 
@@ -1231,6 +1277,7 @@ impl Launcher {
         }
         match t {
             Target::PlayAll => self.play(None),
+            Target::Region(r) => self.show_region(r),
             Target::TryAgain => self.build_library(),
             Target::AddDiscs => self.system_dialog(Dialog::Discs, cx),
             Target::FindDiscs => self.system_dialog(Dialog::ScanFolder, cx),
@@ -1500,7 +1547,7 @@ impl Launcher {
     fn building(&self, v: Volume) -> bool {
         let found = matches!(self.library.disc(v).map(|d| &d.check), Some(Check::Found(_)));
         let left_out = self.library.state(v) == State::WantsInfection;
-        self.job.is_some() && !left_out && (found || self.library.is_built(v))
+        self.job.is_some() && self.job_region == v.region() && !left_out && (found || self.library.is_built(v))
     }
 
     /// Volume `v`'s action and whether it can be taken now; None while it
@@ -1800,6 +1847,7 @@ impl Launcher {
             Block::Playing => self.playing_view(),
             Block::Top => self.top_view(cx),
             Block::Intro => self.intro_view(cx),
+            Block::Regions => self.regions_view(cx),
             Block::Banner => self.banner_view(),
             Block::Volume(v) => self.volume_row(v, cx),
             Block::SettingsNote => self.settings_note(),
@@ -1928,7 +1976,7 @@ impl Launcher {
                     .min_w_0()
                     .text_size(px(15.))
                     .text_color(theme::muted_light())
-                    .child("Drop your North American .hack disc images (.iso) here, or add them."),
+                    .child("Drop your .hack disc images (.iso) here, or add them: the four North American volumes, or Japan's first."),
             )
             .child(
                 div()
@@ -1947,6 +1995,14 @@ impl Launcher {
                     )),
             )
             .into_any_element()
+    }
+
+    /// The regions side by side, the one shown filled.
+    fn regions_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let shown = self.region();
+        let regions = self.library.regions().into_iter();
+        let parts = regions.map(|r| self.db_segment(Target::Region(r), r.to_string(), r == shown, cx)).collect();
+        div().flex().child(widgets::segmented(parts)).into_any_element()
     }
 
     /// The panel above the rows: the one build with its bar, step and
@@ -1971,8 +2027,8 @@ impl Launcher {
         left: impl IntoElement,
         right: impl IntoElement,
     ) -> AnyElement {
-        let stops =
-            Volume::PLAYED.map(|v| div().h(px(4.)).flex_1().bg(if lit(v) { theme::volume(v) } else { theme::faint() }));
+        let bar = |v| div().h(px(4.)).flex_1().bg(if lit(v) { theme::volume(v) } else { theme::faint() });
+        let stops: Vec<gpui::Div> = self.region().played().map(bar).collect();
         panel()
             .flex()
             .flex_col()
@@ -2051,8 +2107,9 @@ impl Launcher {
     }
 
     fn not_built_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let names: Vec<&str> = Volume::PLAYED
-            .into_iter()
+        let names: Vec<&str> = self
+            .region()
+            .played()
             .filter(|&v| matches!(self.library.state(v), State::ReadyToBuild | State::NeedsRebuild(_)))
             .map(Volume::name)
             .collect();
@@ -2064,14 +2121,14 @@ impl Launcher {
                 div()
                     .text_size(px(13.))
                     .text_color(theme::muted_light())
-                    .child(format!("{}. One shared copy of the game holds all four parts.", names.join(", "))),
+                    .child(format!("{}. One shared copy of the game holds all its parts.", names.join(", "))),
             );
         let build = self.target_button(Target::TryAgain, "Build", !self.busy(), cx);
         self.top_panel(|v| self.library.state(v) == State::Ready, self.lit(Target::TryAgain), left, build)
     }
 
     fn play_all_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let all = self.library.ready() == 4;
+        let all = self.library.ready(self.region()) == 4;
         let lit = self.lit(Target::PlayAll);
         let left = div()
             .flex()
@@ -2151,7 +2208,7 @@ impl Launcher {
                 RowAction::Add(_) => Look::Secondary,
             };
             styled_button(
-                SharedString::from(format!("row-{}", v.number())),
+                SharedString::from(format!("row-{}", v.id())),
                 a.label(),
                 look,
                 enabled,
@@ -2170,7 +2227,7 @@ impl Launcher {
         // action at full strength.
         let dim = if quiet { 0.45 } else { 1.0 };
         div()
-            .id(SharedString::from(format!("vol-{}", v.number())))
+            .id(SharedString::from(format!("vol-{}", v.id())))
             .flex()
             .items_center()
             .h(px(86.))

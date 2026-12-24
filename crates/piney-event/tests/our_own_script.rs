@@ -219,7 +219,7 @@ fn a_gift_keeps_the_later_discs_items() {
             vm.frame(&mut host);
         }
         let got: Vec<(i8, i16)> = host.save.stock(Stock::Bag(0)).map(|h| (h.category, h.id)).collect();
-        let kept: &[(i8, i16)] = if volume == Volume::Inf { &[] } else { &LAST };
+        let kept: &[(i8, i16)] = if volume.later() { &LAST } else { &[] };
         assert_eq!(got, [&[(10, 0)], kept].concat(), "{volume}");
     }
 }

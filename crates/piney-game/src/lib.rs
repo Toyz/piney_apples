@@ -1640,6 +1640,14 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
     }
 }
 
+/// The build played when none is named: America's, else Japan's.
+fn default_build() -> Option<PathBuf> {
+    piney_data::volume::Region::ALL
+        .into_iter()
+        .filter_map(piney_data::home::build)
+        .find(|d| !piney_data::pack::volumes_in(d).is_empty())
+}
+
 /// Volume `v`'s tables from `disc`, all of them read: what is wrong with
 /// the disc's data is said before the game starts.
 fn use_tables(v: piney_data::volume::Volume, disc: PathBuf) -> Result<(), String> {
@@ -1728,15 +1736,11 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             "--game" => game = args.next().map(PathBuf::from),
             "--volume" => {
-                volume_arg = match args.next().as_deref().map(str::to_ascii_lowercase).as_deref() {
-                    Some("1" | "inf" | "infection") => Some(piney_data::volume::Volume::Inf),
-                    Some("2" | "mut" | "mutation") => Some(piney_data::volume::Volume::Mut),
-                    Some("3" | "out" | "outbreak") => Some(piney_data::volume::Volume::Out),
-                    Some("4" | "qua" | "quarantine") => Some(piney_data::volume::Volume::Qua),
-                    v => {
-                        tracing::error!("--volume wants 1-4 or inf, mut, out, qua, not {}", v.unwrap_or("nothing"));
-                        return ExitCode::from(2);
-                    }
+                let said = args.next().unwrap_or_default();
+                volume_arg = piney_data::volume::Volume::named(&said);
+                if volume_arg.is_none() {
+                    tracing::error!("--volume wants 1-4 or inf, mut, out, qua (5 or infj for Japan's first), not {said:?}");
+                    return ExitCode::from(2);
                 }
             }
             "--mode" => mode_name = args.next().unwrap_or(mode_name),
@@ -1782,7 +1786,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--iso PATH: a disc image, or a disc of a build (DIR/outbreak.disc); --game DIR: a piney-build build (by default {}), its launcher when it holds more than one disc; --volume 1-4 (inf, mut, out, qua): that disc of the build, no launcher",
-                    piney_data::home::build().map_or_else(|| "none".into(), |d| d.display().to_string())
+                    default_build().map_or_else(|| "none".into(), |d| d.display().to_string())
                 );
                 println!(
                     "piney-game [--iso PATH] [--mode MODE] --shot OUT.png [--frames N] [--press F[-G]:BUTTON,... | --replay FILE] [--every N] [--fast N]"
@@ -1824,7 +1828,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut built: Vec<PathBuf> = Vec::new();
     let build = match &game {
         Some(dir) => Some(dir.clone()),
-        None if !iso_given => piney_data::home::build().filter(|d| !piney_data::pack::volumes_in(d).is_empty()),
+        None if !iso_given => default_build(),
         None => None,
     };
     if volume_arg.is_some() && build.is_none() {

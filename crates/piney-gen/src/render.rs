@@ -204,11 +204,11 @@ pub fn structs_of(g: &Group) -> Vec<Rc<StructDef>> {
 /// its `store::Table` impl with `of(volume)` and `shared()` (the entries
 /// alike on every volume say so), and the keyed entries' enum methods.
 pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
-    let values: Vec<Rc<Vec<Value>>> = Volume::PLAYED.iter().map(|&v| cx.extract(g, v)).collect::<Result<_, _>>()?;
+    let values: Vec<Rc<Vec<Value>>> = Volume::AMERICAN.iter().map(|&v| cx.extract(g, v)).collect::<Result<_, _>>()?;
     let n = g.entries.len();
     let alike: Vec<bool> = (0..n).map(|i| values.iter().all(|vv| vv[i] == values[0][i])).collect();
     // The data run registers the functions and characters the values use.
-    for &v in &Volume::PLAYED {
+    for &v in &Volume::AMERICAN {
         crate::data::group_bytes(cx, g, v)?;
     }
     let mut lines: Vec<String> = vec![
@@ -459,6 +459,23 @@ pub fn sjis_rs(cx: &Gen) -> Result<String, String> {
             "            Ok(v) => out.push(v as u8),",
             "            Err(_) => out.push(b'?'),",
             "        }",
+            "    }",
+            "    out",
+            "}",
+            "",
+            "/// Shift-JIS bytes, as a save holds a name, as text: each character by the",
+            "/// table, `encode`'s inverse. One it lacks is U+FFFD.",
+            "pub fn decode(bytes: &[u8]) -> String {",
+            "    let mut out = String::new();",
+            "    let mut it = bytes.iter().copied();",
+            "    while let Some(b) = it.next() {",
+            "        if b.is_ascii() {",
+            "            out.push(b as char);",
+            "            continue;",
+            "        }",
+            "        let single = (0xa1..=0xdf).contains(&b);",
+            "        let code = if single { u16::from(b) } else { u16::from_be_bytes([b, it.next().unwrap_or(0)]) };",
+            "        out.push(CODES.iter().find(|c| c.1 == code).map_or(char::REPLACEMENT_CHARACTER, |c| c.0));",
             "    }",
             "    out",
             "}",

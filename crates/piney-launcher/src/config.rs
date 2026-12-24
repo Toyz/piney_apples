@@ -1,18 +1,23 @@
 //! The launcher's own choices, kept in `launcher.toml` in the data folder:
 //! the save folder, the memory card the game plays with (`--card`; by
-//! default the data folder's `memcard/slot1`, its layout the game's), and
-//! the update check (on unless turned off, a version the player skipped).
+//! default the data folder's `memcard/slot1`, its layout the game's), the
+//! update check (on unless turned off, a version the player skipped), and
+//! the region whose discs the Library shows.
 //! A move to another folder copies the saves only into an empty folder and
 //! never removes the old ones ([`plan`], [`copy_saves`]).
 
 use std::path::{Path, PathBuf};
 
 use piney_data::home::Places;
+use piney_data::volume::Region;
 
 /// The file's keys.
 const SAVE_FOLDER: &str = "save_folder";
 const CHECK_FOR_UPDATES: &str = "check_for_updates";
 const SKIP_VERSION: &str = "skip_version";
+const REGION: &str = "region";
+/// [`REGION`]'s word for Japan; America is the default.
+const JAPAN: &str = "japan";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -22,11 +27,14 @@ pub struct Config {
     pub check_for_updates: bool,
     /// A newer version the player chose not to be told of again.
     pub skip_version: Option<String>,
+    /// Whose discs the Library shows, when the player has more than one
+    /// region's.
+    pub region: Region,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { save_folder: None, check_for_updates: true, skip_version: None }
+        Config { save_folder: None, check_for_updates: true, skip_version: None, region: Region::America }
     }
 }
 
@@ -48,6 +56,10 @@ impl Config {
             save_folder: string(SAVE_FOLDER).map(PathBuf::from),
             check_for_updates: value(CHECK_FOR_UPDATES).is_none_or(|v| v != "false"),
             skip_version: string(SKIP_VERSION),
+            region: match string(REGION).as_deref() {
+                Some(JAPAN) => Region::Japan,
+                _ => Region::America,
+            },
         }
     }
 
@@ -61,6 +73,9 @@ impl Config {
         }
         if let Some(v) = &self.skip_version {
             t.push_str(&format!("{SKIP_VERSION} = {}\n", quote(v)));
+        }
+        if self.region == Region::Japan {
+            t.push_str(&format!("{REGION} = {}\n", quote(JAPAN)));
         }
         t
     }
@@ -185,7 +200,12 @@ mod tests {
         assert_eq!(c.card(&places), PathBuf::from(r#"/syncs/my "saves"\dot hack"#));
         assert_eq!(Config::parse("# nothing\nsave_folder = \"\"\n"), Config::default());
         assert!(Config::default().check_for_updates);
-        let quiet = Config { check_for_updates: false, skip_version: Some("0.1.1".into()), ..Config::default() };
+        let quiet = Config {
+            check_for_updates: false,
+            skip_version: Some("0.1.1".into()),
+            region: Region::Japan,
+            ..Config::default()
+        };
         quiet.store(&places).unwrap();
         assert_eq!(Config::load(&places), quiet);
         let _ = std::fs::remove_dir_all(&dir);

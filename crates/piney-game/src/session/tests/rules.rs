@@ -293,7 +293,7 @@ fn desktop_state(s: &mut Session) -> piney_desktop::SaveState {
 /// Old Worlds off, the PS2's save has no port mail on any volume.
 #[test]
 fn helba_s_mail_is_carried_infection_to_quarantine() {
-    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }

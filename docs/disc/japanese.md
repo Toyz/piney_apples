@@ -3,7 +3,7 @@ title: The Japanese discs
 status: partial
 volumes: all
 covers: SLPS_251.21, SLPS_251.43, SLPS_251.58, SLPS_252.02, their DATA/GCMN.PRG and DATA/DATA.BIN; the eight programs' order
-worklog: 719, 720, 721, 722, 745
+worklog: 719, 720, 721, 722, 745, 749
 ---
 
 # The Japanese discs

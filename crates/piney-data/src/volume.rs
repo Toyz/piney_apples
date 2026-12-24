@@ -54,6 +54,13 @@ pub enum Region {
 }
 
 impl Region {
+    pub const ALL: [Region; 2] = [Region::America, Region::Japan];
+
+    /// Its discs the port plays ([`Volume::PLAYED`]).
+    pub fn played(self) -> impl DoubleEndedIterator<Item = Volume> + Clone {
+        self.volumes().into_iter().filter(|v| v.played())
+    }
+
     /// The value of this region, where the two differ only in one.
     pub fn pick<T>(self, america: T, japan: T) -> T {
         match self {
@@ -197,7 +204,10 @@ impl Volume {
 
     /// The discs the port plays. The Japanese ones join as each is finished
     /// (`plans/japanese.md`).
-    pub const PLAYED: [Volume; 4] = Region::America.volumes();
+    pub const PLAYED: [Volume; 5] = [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp];
+
+    /// America's four, whose numbers and names the port's code uses.
+    pub const AMERICAN: [Volume; 4] = Region::America.volumes();
 
     /// The disc whose `GCMN.PRG` these bytes are, played or not.
     pub fn identify(gcmn: &[u8]) -> Result<Volume, Unknown> {
@@ -338,6 +348,13 @@ impl Volume {
     /// Its tag ([`VolumeInfo::tag`]).
     pub fn tag(self) -> &'static str {
         self.info().tag
+    }
+
+    /// The disc a command line names: its [`Volume::id`], its tag or its
+    /// folder, in any case.
+    pub fn named(name: &str) -> Option<Volume> {
+        let is = |v: &Volume| v.tag().eq_ignore_ascii_case(name) || v.dir().eq_ignore_ascii_case(name);
+        name.parse().ok().and_then(Volume::from_id).or_else(|| Volume::ALL.into_iter().find(is))
     }
 
     /// The volume a tag names ([`VolumeInfo::tag`]).
@@ -582,12 +599,12 @@ mod tests {
     fn each_volume_has_its_tables() {
         use crate::store::Table;
         use crate::{area::AreaTables, dungeon, field, statics};
-        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
         let (inf_models, inf_objs, inf_sets) = statics::of(Volume::Inf);
-        for v in Volume::PLAYED {
+        for v in Volume::AMERICAN {
             assert_eq!(AreaTables::of(v).volume, v);
             let d = dungeon::tables_of(v);
             assert_eq!(d.volume, v);

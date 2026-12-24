@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use piney_build::build::Step;
 use piney_data::home::Places;
-use piney_data::volume::{PerVolume, Volume};
+use piney_data::volume::{PerVolume, Region, Volume};
 
 use crate::builder::{Message, Order};
 use crate::logs::{self, Kind};
@@ -106,14 +106,14 @@ pub struct BuildJob {
 }
 
 impl BuildJob {
-    /// A build of `inputs` into the data folder's build, started: `program`
+    /// A build of `inputs` into region `r`'s in the data folder, started: `program`
     /// (the executable, or the `.AppImage` it came in, as Play runs it) in
     /// [`BUILD_MODE`].
-    pub fn start(program: &Path, places: &Places, inputs: Vec<PathBuf>) -> io::Result<BuildJob> {
+    pub fn start(program: &Path, places: &Places, r: Region, inputs: Vec<PathBuf>) -> io::Result<BuildJob> {
         let (log, file) = logs::fresh(&places.logs(), Kind::Build)?;
         let mut command = Command::new(program);
-        command.arg(BUILD_MODE).arg(places.build()).args(inputs);
-        BuildJob::spawn(command, places.build(), log, file, QUIET_AFTER_CANCEL)
+        command.arg(BUILD_MODE).arg(places.build(r)).args(inputs);
+        BuildJob::spawn(command, places.build(r), log, file, QUIET_AFTER_CANCEL)
     }
 
     /// `command` started as the build of `build`, its account into `file`
@@ -398,10 +398,11 @@ fn open_lock(places: &Places, busy: Busy) -> Option<File> {
     OpenOptions::new().read(true).write(true).create(true).truncate(false).open(busy.path(places)).ok()
 }
 
-/// The game's arguments: the build in `places`, volume `v` (None: the
-/// game's four-part selector, for a build of several), the save folder.
-pub fn game_args(places: &Places, v: Option<Volume>, card: &Path) -> Vec<String> {
-    let mut args = vec!["--game".to_string(), places.build().display().to_string()];
+/// The game's arguments: region `r`'s build in `places`, its volume `v`
+/// (None: the game's four-part selector, for a build of several), the save
+/// folder.
+pub fn game_args(places: &Places, r: Region, v: Option<Volume>, card: &Path) -> Vec<String> {
+    let mut args = vec!["--game".to_string(), places.build(r).display().to_string()];
     if let Some(v) = v {
         args.extend(["--volume".to_string(), v.id().to_string()]);
     }
@@ -409,13 +410,14 @@ pub fn game_args(places: &Places, v: Option<Volume>, card: &Path) -> Vec<String>
     args
 }
 
-/// Volume `v` (None: the selector) started: `program` (the executable, or
+/// Region `r`'s volume `v` (None: the selector) started: `program` (the executable, or
 /// the `.AppImage` it came in, which mounts itself again for the game) in
 /// game mode with [`game_args`] and then `extra`, its output into a new
 /// game log.
 pub fn play(
     program: &Path,
     places: &Places,
+    r: Region,
     v: Option<Volume>,
     card: &Path,
     extra: &[String],
@@ -424,7 +426,7 @@ pub fn play(
     let err = file.try_clone()?;
     let child = Command::new(program)
         .arg(GAME_MODE)
-        .args(game_args(places, v, card))
+        .args(game_args(places, r, v, card))
         .args(extra)
         .stdin(Stdio::null())
         .stdout(file)
@@ -480,12 +482,15 @@ mod tests {
     #[test]
     fn the_games_arguments() {
         let places = Places::new(PathBuf::from("/p"));
-        let build = places.build().display().to_string();
+        let build = |r| places.build(r).display().to_string();
         let card = Path::new("/saves");
-        let args = game_args(&places, Some(Volume::Out), card);
-        assert_eq!(args, ["--game", &build, "--volume", "3", "--card", "/saves"]);
+        let args = game_args(&places, Region::America, Some(Volume::Out), card);
+        assert_eq!(args, ["--game", &build(Region::America), "--volume", "3", "--card", "/saves"]);
+        let args = game_args(&places, Region::Japan, Some(Volume::InfJp), card);
+        assert_eq!(args, ["--game", &build(Region::Japan), "--volume", "5", "--card", "/saves"]);
         // The selector: no volume.
-        assert_eq!(game_args(&places, None, card), ["--game", &build, "--card", "/saves"]);
+        let args = game_args(&places, Region::America, None, card);
+        assert_eq!(args, ["--game", &build(Region::America), "--card", "/saves"]);
     }
 
     /// The variable that makes [`fake_builder`] a build's process.

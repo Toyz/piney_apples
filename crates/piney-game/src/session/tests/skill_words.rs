@@ -36,7 +36,7 @@ fn word(vol: Volume, v: &piney_data::tables::voice::Voice, ty: i32, c: i16, sid:
 /// and Quarantine give all three their files.
 #[test]
 fn every_party_characters_skill_words() {
-    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }

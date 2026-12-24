@@ -271,7 +271,7 @@ impl Gen {
     /// Every address of Infection's the American volumes' entries ask for,
     /// and the overlay it is in: what a Japanese volume's list must hold.
     pub fn asked(&self) -> Result<Vec<(Option<&'static str>, u32)>, String> {
-        for v in Volume::PLAYED {
+        for v in Volume::AMERICAN {
             for g in self.groups()?.iter() {
                 self.extract(g, v)?;
             }

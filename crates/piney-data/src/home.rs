@@ -11,6 +11,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use crate::volume::Region;
+
 /// The folder piney-apples keeps everything in, beside itself.
 pub const PORTABLE_DIR: &str = "piney-apples-data";
 
@@ -99,9 +101,10 @@ impl Places {
         Places { root }
     }
 
-    /// The build piney-build makes when not told where (`game`).
-    pub fn build(&self) -> PathBuf {
-        self.root.join("game")
+    /// The build piney-build makes of a region's discs when not told where:
+    /// `game` of America's, `game-japan` of Japan's. A build is of one region.
+    pub fn build(&self, region: Region) -> PathBuf {
+        self.root.join(region.pick("game", "game-japan"))
     }
 
     /// A disc image's port data (it has no `PINEY/` of its own):
@@ -168,9 +171,9 @@ impl Places {
     }
 }
 
-/// The build piney-build makes when not told where: `game` in [`root`].
-pub fn build() -> Option<PathBuf> {
-    places().map(|p| p.build())
+/// The build piney-build makes when not told where ([`Places::build`]).
+pub fn build(region: Region) -> Option<PathBuf> {
+    places().map(|p| p.build(region))
 }
 
 /// Where a disc image's port data lives ([`Places::image_data`]).
@@ -213,7 +216,8 @@ mod tests {
     #[test]
     fn the_places() {
         let p = Places::new(PathBuf::from("/r"));
-        assert_eq!(p.build(), Path::new("/r/game"));
+        assert_eq!(p.build(Region::America), Path::new("/r/game"));
+        assert_eq!(p.build(Region::Japan), Path::new("/r/game-japan"));
         assert_eq!(p.image_data("infection", 0x1234), Path::new("/r/data/infection-1234"));
         assert_eq!(p.memory_card(), Path::new("/r/memcard/slot1"));
         assert_eq!(p.settings(), Path::new("/r/settings.toml"));

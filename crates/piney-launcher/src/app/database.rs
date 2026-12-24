@@ -20,7 +20,7 @@ use piney_codex::describe::Section;
 use piney_codex::items::{Category, Item, ItemId};
 use piney_codex::keywords::{Area, Slot};
 use piney_codex::{Codex, Link};
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_data::world::{Server, Town};
 
 use super::{Block, Focus, Launcher, Target, Tone, banner};
@@ -578,7 +578,7 @@ impl Launcher {
     /// Keywords while a position is picked), the chosen row's heading and
     /// a block per section of its detail, so the page scrolls to each.
     pub(super) fn database_blocks(&self) -> Vec<Block> {
-        if !self.library.any_built() {
+        if !Region::ALL.into_iter().any(|r| self.library.any_built(r)) {
             return vec![Block::DbNote];
         }
         let mut b = vec![Block::DbTabs, Block::DbHeader];
@@ -656,7 +656,7 @@ impl Launcher {
     }
 
     pub(super) fn db_show(&mut self, v: Volume) {
-        let disc = self.places.build().join(piney_data::pack::disc_name(v));
+        let disc = self.places.build(v.region()).join(piney_data::pack::disc_name(v));
         self.db.show(v, disc);
     }
 

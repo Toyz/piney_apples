@@ -2288,7 +2288,7 @@ mod tests {
     #[test]
     fn drained_forms_by_volume() {
         use piney_data::volume::{Revision, Volume};
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

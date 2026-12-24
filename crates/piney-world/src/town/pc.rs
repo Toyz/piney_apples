@@ -1660,7 +1660,7 @@ mod tests {
     /// fifty only once their events are done.
     #[test]
     fn mutations_pool() {
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -1688,7 +1688,7 @@ mod tests {
     /// stage 5.
     #[test]
     fn search_marks() {
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

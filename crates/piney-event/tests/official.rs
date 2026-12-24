@@ -81,7 +81,7 @@ fn events_with_messages_round_trip_as_text() {
 /// messages, event for event, on every volume.
 #[test]
 fn the_builds_scripts_are_the_executables() {
-    for v in [Volume::InfJp].into_iter().chain(Volume::PLAYED) {
+    for v in Volume::PLAYED {
         let vol = v.dir();
         let Some(path) = image(vol) else { continue };
         let mut iso = Iso::open(&path).unwrap();

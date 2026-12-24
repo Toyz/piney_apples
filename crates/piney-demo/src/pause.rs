@@ -187,7 +187,7 @@ mod tests {
     /// `MakePacketStr`: Infection's START line misspelt, fixed from Mutation.
     #[test]
     fn the_texts_are_each_volume_s() {
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

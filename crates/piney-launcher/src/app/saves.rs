@@ -71,7 +71,7 @@ pub enum Row {
 /// being entered digit by digit, or a list to pick from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Open {
-    Name { text: Vec<u8>, cursor: usize, why: Option<String> },
+    Name { text: Vec<char>, cursor: usize, why: Option<String> },
     Number { field: Field, value: i64, digit: u32 },
     Pick { what: Pickable, query: String, at: usize },
 }
@@ -293,7 +293,7 @@ impl Editing {
         let Some(row) = self.row() else { return };
         self.open = match row {
             Row::Name => {
-                let text = self.edit.save().name().to_vec();
+                let text: Vec<char> = self.edit.name().chars().collect();
                 Some(Open::Name { cursor: text.len(), text, why: None })
             }
             Row::Number(field) => Some(Open::Number { field, value: self.edit.value(field), digit: 0 }),
@@ -339,7 +339,7 @@ impl Editing {
         self.open = match (open, a) {
             (_, Action::Back) => None,
             (Open::Name { text, cursor, .. }, Action::Choose) => {
-                let name = String::from_utf8_lossy(&text).into_owned();
+                let name = String::from_iter(&text);
                 match self.edit.set_name(&name) {
                     Ok(()) => None,
                     Err(why) => Some(Open::Name { text, cursor, why: Some(why) }),
@@ -353,7 +353,7 @@ impl Editing {
             }
             (Open::Name { mut text, cursor, .. }, Action::Up | Action::Down) => {
                 let chars = self.edit.rules.name_chars();
-                if !chars.is_empty() && cursor < piney_desktop::event::name_entry::GAME_MAX as usize {
+                if !chars.is_empty() && cursor < self.edit.rules.name_max() {
                     let by = if a == Action::Up { 1 } else { chars.len() - 1 };
                     let now = text.get(cursor).and_then(|c| chars.iter().position(|x| x == c));
                     let next =
@@ -458,19 +458,20 @@ impl Editing {
     /// Backspace takes one back. False when nothing took it.
     pub fn type_key(&mut self, key: &str, ch: Option<&str>) -> bool {
         let Some(open) = &mut self.open else { return false };
-        let c = ch.filter(|c| c.chars().count() == 1).and_then(|c| c.bytes().next());
+        let letter = ch.filter(|c| c.chars().count() == 1).and_then(|c| c.chars().next());
+        let c = letter.and_then(|c| u8::try_from(c).ok());
         match open {
             Open::Name { text, cursor, why } => {
                 *why = None;
-                match (key, c) {
+                match (key, letter) {
                     ("backspace", _) if *cursor > 0 => {
                         text.remove(*cursor - 1);
                         *cursor -= 1;
                     }
                     ("backspace", _) => {}
-                    (_, Some(c)) if c.is_ascii() && !c.is_ascii_control() => {
-                        if text.len() < piney_desktop::event::name_entry::GAME_MAX as usize {
-                            text.insert(*cursor, c);
+                    (_, Some(c)) if !c.is_control() => {
+                        if text.len() < self.edit.rules.name_max() {
+                            text.insert(*cursor, self.edit.rules.typed(c));
                             *cursor += 1;
                         }
                     }
@@ -858,7 +859,7 @@ fn row_text(e: &Editing, row: Row) -> (String, Option<String>, String) {
             let p = ed.member(m);
             (r.member_name(m), Some(format!("Level {}", p.base.level)), String::new())
         }
-        Row::Name => (ed.name(), Some("The player's name, up to 14 characters".into()), String::new()),
+        Row::Name => (ed.name(), Some(format!("The player's name, up to {} characters", r.name_max())), String::new()),
         Row::Number(f) => {
             let v = ed.value(f);
             let (label, under) = match f {
@@ -980,7 +981,7 @@ impl Launcher {
         match ask {
             Some(Ask::Leave) => self.focus = Focus::Pages,
             Some(Ask::Load(v)) => {
-                let disc = self.places.build().join(piney_data::pack::disc_name(v));
+                let disc = self.places.build(v.region()).join(piney_data::pack::disc_name(v));
                 self.note(&format!("save editor: reading {}'s tables", v.name()));
                 self.save_page.load(v, disc);
             }
@@ -1043,7 +1044,7 @@ impl Launcher {
             .parts
             .iter()
             .map(|&v| widgets::Segment {
-                id: SharedString::from(format!("saves-part-{}", v.number())),
+                id: SharedString::from(format!("saves-part-{}", v.id())),
                 label: v.name().into(),
                 chosen: p.part == Some(v),
                 lit: lit && p.part == Some(v),
@@ -1384,10 +1385,8 @@ impl Launcher {
         };
         match open {
             Open::Name { text, cursor, why } => {
-                let shown = String::from_utf8_lossy(text).into_owned();
-                let (before, after) = shown.split_at((*cursor).min(shown.len()));
-                let mut after = after.chars();
-                let at = after.next().map(String::from).unwrap_or_else(|| " ".into());
+                let (before, after) = text.split_at((*cursor).min(text.len()));
+                let at = after.first().map_or_else(|| " ".into(), char::to_string);
                 let field = div()
                     .flex()
                     .items_center()
@@ -1398,9 +1397,9 @@ impl Launcher {
                     .border_color(theme::line_strong())
                     .bg(theme::faint())
                     .text_size(px(20.))
-                    .child(before.to_string())
+                    .child(String::from_iter(before))
                     .child(div().bg(theme::accent()).child(at))
-                    .child(after.collect::<String>());
+                    .child(String::from_iter(after.iter().skip(1)));
                 let body = div()
                     .flex()
                     .flex_col()
@@ -1601,7 +1600,7 @@ mod tests {
         press(&mut p, &card, &[Down, Down, Choose]);
         let e = p.editing().expect("slot 2 opened");
         assert_eq!((e.edit.slot, e.tab, e.at), (1, Tab::Player, Spot::Tabs));
-        let first = e.edit.rules.name_chars()[0] as char;
+        let first = e.edit.rules.name_chars()[0];
         // The name: A opens it, Up gives the next place the grid's first letter.
         press(&mut p, &card, &[Down, Choose, Up, Choose]);
         assert_eq!(p.editing().unwrap().edit.name(), format!("Kite{first}"));

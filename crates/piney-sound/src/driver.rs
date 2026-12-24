@@ -1589,7 +1589,7 @@ mod tests {
     /// sends nothing.
     #[test]
     fn the_output_mode_goes_out_at_the_next_sd_command() {
-        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -1613,7 +1613,7 @@ mod tests {
     /// once its fade ends.
     #[test]
     fn a_sound_fade_out_fades_before_it_stops() {
-        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -1655,7 +1655,7 @@ mod tests {
     /// 2 ends the control.
     #[test]
     fn the_gate_hack_silences_the_music_and_a_cancel_brings_it_back() {
-        if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

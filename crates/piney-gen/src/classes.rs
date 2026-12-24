@@ -76,7 +76,7 @@ fn classes(cx: &Gen) -> Result<BTreeMap<String, Class>, String> {
         }
     }
     let mut out: BTreeMap<String, Class> = BTreeMap::new();
-    for v in Volume::PLAYED {
+    for v in Volume::AMERICAN {
         let text = cx.symbols_text(v)?;
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let f: Vec<&str> = line.split('\t').collect();
@@ -188,7 +188,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
     };
     let mut own: BTreeMap<(String, usize), u32> = BTreeMap::new();
     for (n, c) in out.iter() {
-        for (k, v) in Volume::PLAYED.iter().enumerate() {
+        for (k, v) in Volume::AMERICAN.iter().enumerate() {
             for a in ancestors(n) {
                 let Some(t) = out.get(&a).and_then(|c| c.vtable[k]) else { continue };
                 let Some(&(at, _)) = c.stores[k].iter().rfind(|s| s.1 == t) else { continue };
@@ -201,7 +201,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
     let polymorphic = |a: &String| out.get(a).is_some_and(|c| c.vtable.iter().any(Option::is_some));
     let mut read: Vec<(String, usize, u32)> = Vec::new();
     for (n, c) in out.iter() {
-        for (k, v) in Volume::PLAYED.iter().enumerate() {
+        for (k, v) in Volume::AMERICAN.iter().enumerate() {
             if c.ctor[k].is_none() {
                 continue;
             }
@@ -243,7 +243,7 @@ fn vtables(out: &mut BTreeMap<String, Class>) -> Result<(), String> {
 /// no symbol names is the class's own, the named one then stored by no
 /// constructor (Mutation's `ccBossEffEnergyGrow2`).
 fn reassign(out: &mut BTreeMap<String, Class>, n: &str, k: usize, t: u32) -> Result<(), String> {
-    let v = Volume::PLAYED[k];
+    let v = Volume::AMERICAN[k];
     let c = &out[n];
     let named = c.vtable[k];
     if v == crate::volume::Volume::Inf {
@@ -470,7 +470,7 @@ pub fn render(cx: &Gen) -> Result<String, String> {
          //! vtable on each volume. A class is listed when it has a vtable or a\n\
          //! constructor on some volume, or is the base of one that does. The\n\
          //! families are narrow enums with the same discriminants.\n\n\
-         use crate::volume::Volume;\n\n\
+         use crate::volume::{Region, Volume};\n\n\
          /// A class of the game's, by its name in the symbols.\n\
          #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\n\
          #[repr(u16)]\n\
@@ -505,8 +505,8 @@ pub fn render(cx: &Gen) -> Result<String, String> {
     s += "];\n\nimpl GameClass {\n    /// Its row.\n    pub const fn info(self) -> &'static ClassInfo {\n        &CLASSES[self as usize]\n    }\n\n\
           \x20   /// Its name in the symbols and the DWARF.\n    pub const fn name(self) -> &'static str {\n        self.info().name\n    }\n\n\
           \x20   /// Its base class.\n    pub const fn base(self) -> Option<GameClass> {\n        self.info().base\n    }\n\n\
-          \x20   /// Its constructor's address on `v`.\n    pub const fn constructor(self, v: Volume) -> Option<u32> {\n        self.info().constructor[v as usize]\n    }\n\n\
-          \x20   /// Its vtable's address on `v`.\n    pub const fn vtable(self, v: Volume) -> Option<u32> {\n        self.info().vtable[v as usize]\n    }\n\n\
+          \x20   /// Its constructor's address on `v`; America's volumes only.\n    pub const fn constructor(self, v: Volume) -> Option<u32> {\n        match v.region() {\n            Region::America => self.info().constructor[v as usize],\n            Region::Japan => None,\n        }\n    }\n\n\
+          \x20   /// Its vtable's address on `v`; America's volumes only.\n    pub const fn vtable(self, v: Volume) -> Option<u32> {\n        match v.region() {\n            Region::America => self.info().vtable[v as usize],\n            Region::Japan => None,\n        }\n    }\n\n\
           \x20   /// Every class, in order.\n    pub fn all() -> impl Iterator<Item = GameClass> {\n        CLASSES.iter().map(|c| c.class)\n    }\n}\n";
     for (family, root, doc) in FAMILIES {
         let members: Vec<&String> = cs.keys().filter(|n| descends(&cs, n, root)).collect();

@@ -55,7 +55,7 @@ impl Verdict {
                 format!("This is {}, the {} {american} ({boot}), which is not supported yet.", v.name(), v.region())
             }
             Verdict::OtherRegion { boot } => {
-                format!("This is a .hack disc of another region ({boot}); only North American discs work for now.")
+                format!("This is a .hack disc of another region ({boot}); only North American discs and Japan's first volume work for now.")
             }
             Verdict::NotHack => "This is not a .hack disc.".to_string(),
             Verdict::Damaged(_) => "The image looks damaged or incomplete.".to_string(),
@@ -260,7 +260,7 @@ pub(crate) mod tests {
         assert_eq!(v, Verdict::OtherRegion { boot: "SLES_512.34".into() });
         assert_eq!(
             v.message(),
-            "This is a .hack disc of another region (SLES_512.34); only North American discs work for now."
+            "This is a .hack disc of another region (SLES_512.34); only North American discs and Japan's first volume work for now."
         );
         // Another region's disc without the engine is another game.
         let alone = write("pal-other.iso", &image(&[("SYSTEM.CNF", &pal)]));
@@ -284,10 +284,10 @@ pub(crate) mod tests {
     /// A Japanese disc is named, and told apart from one the port plays.
     #[test]
     fn a_japanese_disc_is_known_and_not_played() {
-        let id = DiscId { volume: Volume::InfJp, boot: "SLPS_251.21".into(), size: 0, gcmn: 0 };
+        let id = DiscId { volume: Volume::MutJp, boot: "SLPS_251.43".into(), size: 0, gcmn: 0 };
         let v = Verdict::NotPlayed(id);
         assert_eq!(v.id(), None);
-        let says = "This is Kansen Kakudai, the Japanese Infection (SLPS_251.21), which is not supported yet.";
+        let says = "This is Akusei Hen'i, the Japanese Mutation (SLPS_251.43), which is not supported yet.";
         assert_eq!(v.message(), says);
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
         let Ok(images) = std::fs::read_dir(&dir) else {
@@ -295,8 +295,9 @@ pub(crate) mod tests {
             return;
         };
         for path in images.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "iso")) {
-            let Verdict::NotPlayed(id) = identify(&path) else { panic!("{}", path.display()) };
+            let (Verdict::Hack(id) | Verdict::NotPlayed(id)) = identify(&path) else { panic!("{}", path.display()) };
             assert_eq!((id.volume.region(), id.boot.as_str()), (Region::Japan, id.volume.executable()));
+            assert_eq!(identify(&path).id().is_some(), id.volume.played(), "{}", id.volume);
         }
     }
 

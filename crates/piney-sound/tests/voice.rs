@@ -58,7 +58,7 @@ fn words(cmds: &[Command]) -> Vec<String> {
 /// here and in Japan.
 #[test]
 fn the_race_holds_channel_0_as_the_game_does() {
-    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -122,7 +122,7 @@ struct Asked {
 
 #[test]
 fn the_driver_asks_what_the_game_asks() {
-    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
@@ -241,7 +241,7 @@ fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
 /// after it (Repth, 150) plays. The port used to keep Orca's word queued.
 #[test]
 fn a_word_outside_its_table_does_not_stick() {
-    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }

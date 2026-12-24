@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, channel};
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, PathPromptOptions, SharedString, div, prelude::*, px, relative,
 };
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_desktop::card::savesys::{INFO_COUNT, SaveDataInfo};
 use piney_desktop::card::{self, Brought, Imported, Move, Moved, Offered, Take};
 
@@ -496,7 +496,7 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
 impl Launcher {
     /// Why an import cannot start now, if it cannot.
     pub(super) fn import_blocked(&self) -> Option<&'static str> {
-        blocked(self.library.ready() > 0, self.game.is_some(), self.job.is_some())
+        blocked(Region::ALL.into_iter().any(|r| self.library.ready(r) > 0), self.game.is_some(), self.job.is_some())
     }
 
     /// The chooser opened for `take`, the cards looked for afresh.
@@ -714,7 +714,7 @@ impl Launcher {
                 ),
                 Line::Folder => (
                     "Choose a folder...".into(),
-                    "A folder memory card, or a save folder exported from one (BASLUS-...DOTHACK)".into(),
+                    "A folder memory card, or a save folder exported from one (BASLUS- or BISLPS-...DOTHACK)".into(),
                     None,
                 ),
             };
@@ -1001,7 +1001,7 @@ impl Launcher {
             }
         };
         let right = div()
-            .id(SharedString::from(format!("import-port-{}-{slot}", v.number())))
+            .id(SharedString::from(format!("import-port-{}-{slot}", v.id())))
             .flex()
             .flex_1()
             .min_w_0()
@@ -1069,7 +1069,7 @@ fn part_heading(v: Volume, card: &str) -> AnyElement {
 
 /// A save as its record says it: the name, its level and play time.
 pub(super) fn save_text(info: &SaveDataInfo) -> AnyElement {
-    let name = String::from_utf8_lossy(info.name()).into_owned();
+    let name = piney_data::tables::sjis::decode(info.name());
     let name = if name.trim().is_empty() { "No name".to_string() } else { name };
     div()
         .flex()

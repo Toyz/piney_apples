@@ -921,7 +921,7 @@ mod tests {
 
     #[test]
     fn tables_hang_together() {
-        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::AMERICAN.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -945,7 +945,7 @@ mod tests {
 
     #[test]
     fn dungeon_types() {
-        if !crate::volume::Volume::PLAYED.into_iter().all(crate::store::has_tables) {
+        if !crate::volume::Volume::AMERICAN.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

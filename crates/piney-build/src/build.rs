@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use piney_data::iso::{Entry, Iso};
 use piney_data::pack::{self, Chunk, Manifest, PackEntry};
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 
 use crate::Gen;
 use crate::disc::{self, DiscId};
@@ -281,9 +281,8 @@ fn one_region(volumes: impl IntoIterator<Item = Volume>) -> Result<(), String> {
     }
 }
 
-/// The discs among `inputs`: images, and folders' images, each told
-/// apart by its `DATA/GCMN.PRG`.
-fn find_discs(inputs: &[PathBuf], report: &mut dyn Report) -> Result<Vec<Source>, String> {
+/// The images among `inputs`: files, and folders' `.iso` files by name.
+fn images(inputs: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     let mut paths = Vec::new();
     for p in inputs {
         if p.is_dir() {
@@ -301,8 +300,18 @@ fn find_discs(inputs: &[PathBuf], report: &mut dyn Report) -> Result<Vec<Source>
             paths.push(p.clone());
         }
     }
+    Ok(paths)
+}
+
+/// The region of the first .hack disc among `inputs`: whose build it is.
+pub fn region_of(inputs: &[PathBuf]) -> Option<Region> {
+    images(inputs).ok()?.iter().find_map(|p| Some(Iso::open(p).ok()?.volume().ok()?.region()))
+}
+
+/// The discs among `inputs`, each told apart by its `DATA/GCMN.PRG`.
+fn find_discs(inputs: &[PathBuf], report: &mut dyn Report) -> Result<Vec<Source>, String> {
     let mut out: Vec<Source> = Vec::new();
-    for path in paths {
+    for path in images(inputs)? {
         let mut disc = Iso::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let volume = disc.volume().map_err(|e| format!("{}: not a disc this port plays ({e})", path.display()))?;
         if let Some(prev) = out.iter().find(|s| s.volume == volume) {

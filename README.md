@@ -124,7 +124,7 @@ there in Desktop Mode. The save folder can only be changed in Desktop Mode.
 
 To skip the launcher and start a part straight away, give the AppImage
 (or `piney-apples`) the launch option `--start N`, with N from 1
-(Infection) to 4 (Quarantine). In Steam: the game's Properties, Launch
+(Infection) to 4 (Quarantine), or `infection-jp` for the Japanese Vol. 1. In Steam: the game's Properties, Launch
 Options, `--start 1`. It plays as that row's Play does and ends when the
 game ends.
 
@@ -156,7 +156,8 @@ to **Clear** to take it off. See [Controls](#controls) and
 
 ## Which discs work
 
-Disc images (`.iso`) of the four North American releases:
+Disc images (`.iso`) of the four North American releases, and of the first
+Japanese one:
 
 | part | disc |
 | --- | --- |
@@ -164,6 +165,13 @@ Disc images (`.iso`) of the four North American releases:
 | .hack//Mutation | `SLUS_205.62` |
 | .hack//Outbreak | `SLUS_205.63` |
 | .hack//Quarantine | `SLUS_205.64` |
+| .hack//Kansen Kakudai Vol. 1 (Japan) | `SLPS_251.21` |
+
+The Japanese disc plays in Japanese, as its own game: Circle confirms and
+Cross goes back, and its rules, menus and foes are those of that release.
+North American and Japanese discs are built apart, each region's volumes
+beside each other; with discs of both, the Library has a switch between
+them.
 
 Each disc you add is checked by its own data and named:
 
@@ -171,8 +179,8 @@ Each disc you add is checked by its own data and named:
 | --- | --- |
 | This is Mutation (SLUS_205.62). | Nothing: it is in, and the build starts. |
 | Needs Infection's disc too | Add Infection's disc as well. Mutation, Outbreak and Quarantine are made with Infection's disc beside them, so the build leaves them out until it is there. |
-| This is Kansen Kakudai, the Japanese Infection (SLPS_251.21), which is not supported yet. | Use a North American disc for now. The Japanese discs are being worked on. |
-| This is a .hack disc of another region (SLES_...); only North American discs work for now. | Use a North American disc. PAL discs are planned. |
+| This is Akusei Hen'i, the Japanese Mutation (SLPS_251.43), which is not supported yet. | Nothing yet: the other three Japanese volumes are being worked on. |
+| This is a .hack disc of another region (SLES_...); only North American discs and Japan's first volume work for now. | Use a North American disc. PAL discs are planned. |
 | This is .hack//fragment (SLPS_255.27), which is not supported yet. | Nothing yet: fragment comes later. |
 | This is not a .hack disc. | Check that you picked the right file. |
 | The image looks damaged or incomplete. | Make the image again from the disc; the copy is cut short or unreadable. |

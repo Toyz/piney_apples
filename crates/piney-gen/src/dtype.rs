@@ -21,7 +21,7 @@ impl Gen {
     /// declare the types the tables use alike (`japan`'s tests).
     pub fn dwarf(&self) -> Result<Rc<Dwarf>, String> {
         let given = |v: &Volume| self.disc(*v).is_some();
-        let v = if Volume::PLAYED.iter().any(given) {
+        let v = if Volume::AMERICAN.iter().any(given) {
             Volume::Inf
         } else {
             [Volume::InfJp, Volume::MutJp, Volume::OutJp].into_iter().find(given).unwrap_or(Volume::Inf)

@@ -2914,7 +2914,7 @@ mod tests {
     /// them and some lakes none; another field kind's dungeon always has.
     #[test]
     fn lakes_have_box_places() {
-        for (volume, disc) in Volume::PLAYED.into_iter().zip(["infection", "mutation", "outbreak", "quarantine"]) {
+        for (volume, disc) in Volume::PLAYED.into_iter().map(|v| (v, v.dir())) {
             let Some(archive) = crate::town::tests::archive_of(disc) else { continue };
             let boxes = |field_type: u32| {
                 (0..8u32).map(move |n| (field_type, n.wrapping_mul(0x9e37_79b9) & 0x7fff_ffff)).map(

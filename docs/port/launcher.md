@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749
 ---
 
 # piney-apples, the player's launcher
@@ -23,7 +23,7 @@ piney-apples --add-disc ISO      a disc checked and remembered, then the window
 piney-apples --page NAME         the window on library, database, saves, rules, settings, help or licenses
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
-piney-apples --start N [-- ARGS] volume N played as its row's Play does, waited for
+piney-apples --start N [-- ARGS] volume N (1-4, or infection-jp) played as its row's Play does, waited for
 piney-apples --licenses FILE     what it is built from and each licence, written to FILE
 piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```
@@ -49,7 +49,7 @@ piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --he
 - **Closing during a build asks first**: keep building, or cancel the
   build and close once it has stopped (the old build stays as it was).
 - **The build** is the program again in build mode, `--build-job <data>/game
-  DISCS...`, the same program Play runs (the `.AppImage` in an AppImage),
+  DISCS...` (`<data>/game-japan` for Japan's), the same program Play runs (the `.AppImage` in an AppImage),
   for the window and for `--build`. Its process runs
   `piney_build::build::run` and is gone when the build ends, its memory
   with it (in the window's own process glibc kept some 750 MB of the
@@ -58,8 +58,8 @@ piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --he
   with `CREATE_NO_WINDOW`, its stdin and stdout pipes.
 - **The build's lines.** Its stdout is one message a line
   (`piney-launcher/src/builder.rs`): `say TEXT` (a line of the account,
-  `\`, `\n` and `\r` escaped), `progress V STEP DONE TOTAL` (volume 1 to
-  4, `files`, `port-data` or `verify`, no oftener than every 50 ms but for
+  `\`, `\n` and `\r` escaped), `progress V STEP DONE TOTAL` (the
+  volume's number in the disc list, `files`, `port-data` or `verify`, no oftener than every 50 ms but for
   a step's start and end), and last `done`, `cancelled` or `failed TEXT`.
   The window writes the account to the build's log, keeps the numbers it
   draws on its 150 ms timer, and logs a line that is no message as such.
@@ -103,17 +103,18 @@ the second and third. Inside the folder (`home::Places`):
 
 | path | what | written by |
 | --- | --- | --- |
-| `game/` | the build: `chunks.pak`, one `<volume>.disc` per disc, `build.txt`, `stamp.txt` | the builder |
+| `game/` | the build of the North American discs: `chunks.pak`, one `<volume>.disc` per disc, `build.txt`, `stamp.txt` | the builder |
+| `game-japan/` | the same of Japan's discs | the builder |
 | `data/<image>-<size hex>/` | a disc image's port data, when one is played without a build | the game |
 | `memcard/slot1/` | the memory card a build's game plays with | the game |
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
 | `padlogs/` | the console's `pad_log` recordings | the game |
-| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`) | the game |
+| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/`) | the game |
 | `console_history.txt` | the console's typed lines | the game |
 | `recent.jsonl` | the game's journal of what happens in play ([piney-events](events.md)), the newest 2000 entries | the game (a windowed run) |
 | `logs/` | `game-*.log`, `build-*.log`, `launcher-*.log` | piney-apples |
-| `discs.txt` | the disc images given, `<volume number> <path>` a line | piney-apples |
-| `launcher.toml` | the launcher's own choices: `save_folder = "<path>"` when the player chose one | piney-apples |
+| `discs.txt` | the disc images given, `<volume number> <path>` a line: 1 to 4 the North American volumes, 5 Japan's first | piney-apples |
+| `launcher.toml` | the launcher's own choices: `save_folder = "<path>"` when the player chose one, `region = "japan"` while Japan's volumes are shown | piney-apples |
 | `playing.lock` | locked by a running game in game mode | piney-apples |
 | `building.lock` | locked by a running build in build mode | piney-apples |
 
@@ -139,9 +140,10 @@ folder.
    checked by length and FNV-1a 64 (`Volume::identify`). It must be that
    volume's. If it is, the disc is that volume ("This is Mutation
    (SLUS_205.62)."). If not, it is damaged. The four
-   [Japanese discs](../disc/japanese.md) are checked the same way and are
-   **not supported yet** ("This is Kansen Kakudai, the Japanese Infection
-   (SLPS_251.21), which is not supported yet.").
+   [Japanese discs](../disc/japanese.md) are checked the same way. The
+   first, Kansen Kakudai (`SLPS_251.21`), is played; the other three are
+   **not supported yet** ("This is Akusei Hen'i, the Japanese Mutation
+   (SLPS_251.43), which is not supported yet.").
 5. `SLPS_255.27` is .hack//fragment's Japanese disc: **not supported yet**.
 6. Any other boot file that is not `SLUS_`/`SCUS_`, on a disc with
    `DATA/DATA.BIN` and a `DATA/GCMN*.PRG`, is a **.hack disc of another
@@ -152,8 +154,11 @@ The four discs under `work/` and fragment's own `SYSTEM.CNF` were checked
 this way (worklog 618), and so were the four Japanese ones. PAL boot files
 are not listed: the region comes from the prefix and the engine's files.
 
-Every disc of a build is of one region. A set that mixes them is refused by
-name, a disc kept from an earlier build in the same folder included.
+Every disc of a build is of one region. The builder refuses a set that mixes
+them by name, a disc kept from an earlier build in the same folder included.
+The launcher keeps the regions apart itself: each has its own folder, stamp
+and rebuild, and discs of both given together make two builds, one after the
+other.
 
 ## The stamp
 
@@ -186,8 +191,8 @@ start, the build's `.disc` files and the stamp:
 | ready | built, with a current stamp naming this disc |
 
 A built volume plays from the build whether or not its image is still
-there. At start, if any volume needs a rebuild because of the formats, the
-build is made again from every remembered image and from the build itself:
+there. At start, if any volume needs a rebuild because of the formats, its
+region's build is made again from every remembered image and from the build itself:
 the builder keeps a volume whose image is not given ("keeping ... from the
 build") and makes its port data again from the build's own copy of its
 files. That needs the build's chunk file to be of this builder's format
@@ -221,7 +226,15 @@ paths in `motif.rs`), the pad's focus rim, the main button.
   Infection's disc or Find the disc. A built volume has Import saves
   beside its Play ([Importing PCSX2 saves](#importing-pcsx2-saves)). A
   volume with no disc is dimmed but for its action.
-- **One build.** piney-build makes one shared build (one `chunks.pak`, a
+- **Regions.** The rows are one region's volumes: the four North American
+  ones, or Japan's. With discs or builds of both, a segmented control above
+  the rows (the Database's) chooses, and the choice is kept in
+  `launcher.toml`; a disc just added shows its own region. With one region
+  there is no control.
+- **Japanese text** (names of saves, the Database) is drawn in the system's own
+  font, since the launcher carries Fira Sans alone. A machine without a
+  Japanese font shows boxes there; the game is not touched, it has the disc's.
+- **One build.** Of a region's discs piney-build makes one shared build (one `chunks.pak`, a
   `.disc` per volume), so the window shows one build, not four. Adding
   discs (the dialog, a drop, Scan a folder, Find discs, `--add-disc`)
   starts the build of the whole library by itself, every disc found but
@@ -626,8 +639,10 @@ each line says which parts' save directories it holds and how many saves
 each index marks used (`card::holds`), "No .hack saves", or "Cannot be
 read". In Desktop Mode two more lines open the system's dialog, one for a
 file (a `.ps2` card or a slot file) and one for a folder (a folder card or
-an exported `BASLUS-...DOTHACK`): the XDG portal picks either files or
-folders, not both. Game Mode has only the cards found.
+an exported `BASLUS-...DOTHACK` or `BISLPS-...`): the XDG portal picks either
+files or folders, not both. Game Mode has only the cards found. A slot file
+alone says its volume by its size, and Infection's from Japan's Vol. 1's, of
+one size, by the player's name: Shift-JIS on the second alone.
 
 Choosing a source opens its saves beside the save folder's
 (`card::offered`, `card::slots`, nothing written): for the part (from a

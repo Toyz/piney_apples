@@ -73,7 +73,7 @@ fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, 
                 3 if m.list().page != 0 => press(Buttons::LEFT),
                 3 if m.list().select < row => press(Buttons::DOWN),
                 3 if m.list().select > row => press(Buttons::UP),
-                3 => press(Buttons::CROSS),
+                3 => press(confirm(s.env.volume)),
                 _ => still,
             }
         };
@@ -116,10 +116,13 @@ fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, 
 fn kite_calls_the_party_in_town() {
     for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         let Some(mut s) = mac_anu_with_black_rose(disc) else { continue };
-        for (row, line) in [(0, "Everyone gather!"), (1, "Let's scatter!")] {
+        let lines =
+            s.env.volume.region().pick(["Everyone gather!", "Let's scatter!"], ["みんな集まれ！", "分かれて行動しよう！"]);
+        for (row, line) in (0..).zip(lines) {
+            let line = String::from_utf8_lossy(&piney_data::tables::sjis::encode(line)).into_owned();
             let call = party_call(&mut s, row, |_, _, _| {});
             eprintln!("{disc} row {row}: {call:?}");
-            assert_eq!(call.kite.as_deref(), Some(line), "{disc} row {row}: Kite's line: {call:?}");
+            assert_eq!(call.kite.as_ref(), Some(&line), "{disc} row {row}: Kite's line: {call:?}");
             assert_eq!(call.kite_frames, 120, "{disc} row {row}: Kite's balloon frames: {call:?}");
             assert!(!call.members.is_empty(), "{disc} row {row}: BlackRose's answer: {call:?}");
         }

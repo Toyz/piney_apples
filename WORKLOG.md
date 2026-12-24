@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-748 entries: audio 58, battle 200, build 77, content 9, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 35, script 75, test 327, tooling 92, ui 157, video 21, volumes 157, world 224. 221 entries still have open questions - [listed below](#still-open).
+749 entries: audio 58, battle 200, build 78, content 9, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 36, script 75, test 327, tooling 92, ui 157, video 21, volumes 158, world 224. 221 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -760,6 +760,7 @@ The [reference](docs/README.md) says what is true now.
 | 746 | [The sound of Japan's Vol. 1, and the church's music through its door](worklog/0746-the-sound-of-japan-s-vol-1-and-the-church-s-music-through.md) | 2026-12-24 | audio, iop, volumes, test, tooling |
 | 747 | [Parody Mode's cutscenes, Japan's staff roll and four options its save has not](worklog/0747-parody-mode-s-cutscenes-japan-s-staff-roll-and-four-options.md) | 2026-12-24 | video, script, save, volumes, test |
 | 748 | [Japan's Vol. 1 from its first mail to its staff roll](worklog/0748-japan-s-vol-1-from-its-first-mail-to-its-staff-roll.md) | 2026-12-24 | volumes, test, content |
+| 749 | [Japan's Vol. 1 in the launcher, a build for each region](worklog/0749-japan-s-vol-1-in-the-launcher-a-build-for-each-region.md) | 2026-12-24 | volumes, build, save |
 
 ## Still open
 

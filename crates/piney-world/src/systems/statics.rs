@@ -463,7 +463,7 @@ mod tests {
     /// `anmNum` 0), so every object the loader skips is one no class makes.
     #[test]
     fn every_built_object_row_names_an_animation() {
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

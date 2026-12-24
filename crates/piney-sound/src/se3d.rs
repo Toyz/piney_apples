@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn later_volumes_step_silently_on_a_ground_with_no_row() {
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }
@@ -510,7 +510,7 @@ mod tests {
 
     #[test]
     fn notes_are_the_volumes_own() {
-        if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

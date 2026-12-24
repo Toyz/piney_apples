@@ -552,7 +552,7 @@ mod tests {
     /// The shared values are a volume's own, read once.
     #[test]
     fn shared_is_a_volumes_values() {
-        if !Volume::PLAYED.into_iter().all(crate::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(crate::store::has_tables) {
             eprintln!("skipped: no tables");
             return;
         }

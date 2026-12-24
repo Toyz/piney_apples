@@ -471,8 +471,8 @@ pub struct Moved {
 
 /// A save's name and level as a player reads them: "Kite (level 34)".
 pub fn named(info: &SaveDataInfo) -> String {
-    let name = String::from_utf8_lossy(info.name());
-    let name = if name.trim().is_empty() { "No name".into() } else { name };
+    let name = piney_data::tables::sjis::decode(info.name());
+    let name = if name.trim().is_empty() { "No name".to_string() } else { name };
     format!("{name} (level {})", info.level)
 }
 
@@ -647,12 +647,17 @@ fn lone_slots(src: &Path) -> Result<Vec<SlotFile>, CardError> {
     Ok(out)
 }
 
-/// The volume a lone slot file is of: Infection's size (0x8530) is
-/// Infection's; the later volumes' (0x8d84, also an Infection slot as a
-/// PCSX2 export can hold it) is `hint`'s, the disc being played.
-fn slot_volume(len: usize, hint: Option<Volume>) -> Result<Volume, CardError> {
-    match len {
-        n if n == piney_data::save::SIZE => Ok(Volume::Inf),
+/// The volume a lone slot file is of: the first volume's size (0x8530) is
+/// Infection's, or Japan's Vol. 1's when the player's name is in Shift-JIS
+/// (its name entry has full-width letters alone, America's has none); the
+/// later volumes' (0x8d84, also an Infection slot as a PCSX2 export can hold
+/// it) is `hint`'s, the disc being played.
+fn slot_volume(bytes: &[u8], hint: Option<Volume>) -> Result<Volume, CardError> {
+    match bytes.len() {
+        n if n == piney_data::save::SIZE => {
+            let wide = bytes[piney_data::save::offset::PL_NAME] >= 0x80;
+            Ok(if wide { Volume::InfJp } else { Volume::Inf })
+        }
         n if n == piney_data::save::FULL => hint.ok_or(CardError::WhichPart),
         n => Err(CardError::Size(n)),
     }
@@ -724,11 +729,11 @@ impl Saves {
         }
         let Some((_, first, _)) = slots.first() else { return Err(none(wanted(take))) };
         // Every slot refused: say why for the first.
-        let first_part = slot_volume(first.len(), take.hint())?;
+        let first_part = slot_volume(first, take.hint())?;
         let lone: Vec<Lone> = slots
             .into_iter()
             .filter_map(|(slot, bytes, beside)| {
-                let part = slot_volume(bytes.len(), take.hint()).ok().filter(|&v| take.wants(v))?;
+                let part = slot_volume(&bytes, take.hint()).ok().filter(|&v| take.wants(v))?;
                 Some(Lone { part, slot, bytes, beside })
             })
             .collect();
@@ -1218,18 +1223,19 @@ mod tests {
         assert_eq!(slot_file_name(11), "dhdata12");
     }
 
-    /// A disc names its own save directory as every later disc does
-    /// (Infection's names for the later ones are placeholders), so the
-    /// discs had name every save the volumes played can read.
+    /// A disc names its own save directory as every later disc of its
+    /// region does (Infection's names for the later ones are
+    /// placeholders), so the discs had name every save the volumes played
+    /// can read.
     #[test]
     fn later_discs_name_each_save_directory_alike() {
         // The save folder names are in the parts' tables: none without them (CI).
-        if ![Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua].into_iter().all(piney_data::store::has_tables) {
+        if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
             return;
         }
         assert_eq!(dir_name(Volume::Inf, 2), "BASLUS-00001DOTHACK");
         for v in Volume::PLAYED {
-            for w in Volume::PLAYED.into_iter().filter(|&w| w.number() >= v.number()) {
+            for w in v.region().played().filter(|&w| w.number() >= v.number()) {
                 assert_eq!(dir_name(w, v.number()), own_dir_name(v), "{w} on {v}");
             }
         }
@@ -1398,6 +1404,38 @@ mod tests {
         assert_eq!(seen(&import(&later, &card, Take::Part(Volume::Out)).unwrap().brought), s1(Volume::Out));
         fs::write(&later, [0u8; 100]).unwrap();
         assert!(import(&later, &card, all).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A Japanese card and slot file go to Vol. 1 of Japan: a card of both
+    /// regions' saves brings each to its own directory, and a lone slot is
+    /// told from Infection's, of the same size, by its name's letters.
+    #[test]
+    fn a_japanese_save_imports_as_its_own() {
+        if !tables(&[Volume::Inf, Volume::InfJp]) {
+            return;
+        }
+        let root = scratch("piney-japan");
+        let card = root.join("memcard").join("slot1");
+        let (inf, jp) = (own_dir_name(Volume::Inf), own_dir_name(Volume::InfJp));
+        let mut save = piney_data::save::SaveData::new();
+        let name = piney_data::tables::sjis::encode("カイト");
+        save.bytes_mut()[..name.len()].copy_from_slice(&name);
+        let dir = |name: &'static str| (name, vec![(name, index_with(&[0])), ("dhdata01", save.bytes().to_vec())]);
+        let src = root.join("Mcd001.ps2");
+        fs::write(&src, piney_data::ps2card::image(&[dir(inf), dir(jp)], true).unwrap()).unwrap();
+        let all = Take::All { hint: None };
+        let b = |part| (part, None, 1, 0);
+        assert_eq!(seen(&import(&src, &card, all).unwrap().brought), [b(Volume::Inf), b(Volume::InfJp)]);
+        assert_eq!(fs::read(card.join(jp).join("dhdata01")).unwrap(), save.bytes());
+        let lone = root.join("dhdata03");
+        fs::write(&lone, save.bytes()).unwrap();
+        let done = import(&lone, &card, all).unwrap();
+        assert_eq!(seen(&done.brought), [(Volume::InfJp, Some((2, 2)), 1, 0)]);
+        let mut c = FilesCard::slot1(Volume::InfJp, &card);
+        let index = c.read_index(0, 1).unwrap();
+        let r = SaveDataInfo::from_bytes(&index[2 * INFO_SIZE..]);
+        assert_eq!((r.status, piney_data::tables::sjis::decode(r.name())), (1, "カイト".to_string()));
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -34,7 +34,7 @@ fn the_built_new_game_is_the_title_s() {
             .take(16)
             .collect();
         assert!(differ.is_empty(), "{disc}: the built save differs from the title's at {differ:#x?}");
-        assert_eq!(built.u8(offset::PLCOL), u8::from(disc != "infection"), "{disc}: plcol");
+        assert_eq!(built.u8(offset::PLCOL), u8::from(volume_of(&iso).later()), "{disc}: plcol");
     }
 }
 
@@ -58,7 +58,7 @@ fn kite_wears_the_bracelet_s_colours_in_a_later_volume_s_town() {
             panic!("{disc}: not in the town")
         }
         let bracelet = w.world().state().save.u8(offset::PLCOL) != 0;
-        assert_eq!(bracelet, disc != "infection", "{disc}: plcol");
+        assert_eq!(bracelet, s.env.volume.later(), "{disc}: plcol");
         assert_eq!(w.world().kite_model().swaps(bracelet).is_empty(), bracelet, "{disc}: CLT_ctu1bodyc1");
         assert_eq!(w.ui().ctrl.face_tex[0], if bracelet { 0 } else { 18 }, "{disc}: Kite's face");
     }

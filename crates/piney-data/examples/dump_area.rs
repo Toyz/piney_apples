@@ -2,7 +2,7 @@
 use piney_data::store::Table;
 
 fn main() {
-    for v in piney_data::volume::Volume::PLAYED {
+    for v in piney_data::volume::Volume::AMERICAN {
         println!("{v}: {:#?}", piney_data::area::AreaTables::of(v));
     }
 }

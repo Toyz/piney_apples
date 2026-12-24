@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: steps 1 to 3 done, step 4 begun. Written 2026-12-23.
+Status: steps 1 to 5 done, Vol. 1 ships. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -88,9 +88,10 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 ## Steps
 
 1. **Which disc.** Done. `Volume` as above; the eight discs detected; the
-   builder and the launcher name a Japanese disc and say it is not supported
-   yet, and a build refuses a mix of regions. Vol. 1 joins `Volume::PLAYED`
-   when its story is done; the launcher then shows a set of discs by region.
+   builder and the launcher name a Japanese disc, and a build refuses a mix of
+   regions. `Volume::PLAYED` is the American four and Japan's Vol. 1; the
+   other three are named and refused as not supported yet. The launcher keeps
+   a build for each region ([its pages](../docs/port/launcher.md)).
 2. **Vol. 1's tables.** Done: every group read, or empty where Vol. 1 has no
    such thing, from its own disc alone ([what they
    hold](../docs/disc/japanese.md)). They are held against the running program
@@ -98,22 +99,24 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 3. **Boot.** Done: the title, a new game, the name entry, the desktop with
    its mail, news and saves, the top page and board, and the first town, all
    in Japanese text ([what differs](../docs/engine/japanese-vol1.md)).
-4. **Vol. 1's rules**, file by file from the list below, each with a harness
-   that runs the Japanese program beside the port.
-5. **Its story end to end**, and saves. Done: the staff roll, Parody Mode's
-   voices and scenes, and the four settings (`voice`, `message_window`,
-   `field_camera`, `map_mode`) that have no byte in its save. In Vol. 2 `mapMode` is at +0x842c
-   and the rest are missing; Vol. 3 has `cameraMode` too, at +0x842f, and the
-   Flag Race's records (`pgRaceResultTown`) at +0x8430.
+4. **Vol. 1's rules.** Done, file by file from the list below, each with a
+   harness that runs the Japanese program beside the port.
+5. **Its story end to end**, and saves. Done: the autopilot plays the 31
+   events from the first mail to the staff roll; Parody Mode has its voices
+   and scenes; the four settings (`voice`, `message_window`, `field_camera`,
+   `map_mode`) have no byte in its save. In Vol. 2 `mapMode` is at +0x842c and
+   the rest are missing; Vol. 3 has `cameraMode` too, at +0x842f, and the Flag
+   Race's records (`pgRaceResultTown`) at +0x8430.
 6. Volumes 2, 3 and 4 the same way; the carry-over between them.
 
-Nothing of it ships before step 5: until then a Japanese disc is refused as
-it is now.
+A volume ships when its step 5 is done. Until then its disc is refused.
 
 ## Working on it
 
 - A build of a disc the port does not play yet needs `PINEY_UNFINISHED=1`, for
   `piney-build` and for the game, and a debug build. A release never looks.
+- A test that states a fact of the American discs loops over
+  `Volume::AMERICAN`; one that holds for any disc over `Volume::PLAYED`.
 - A harness runs on it with `PINEY_VOLUME=infection-jp`. Members that moved
   are asked for by `volume.member(class, offset in Infection)`.
 - Tables America's four discs share (`X::shared()`) are not shared with
@@ -123,7 +126,7 @@ it is now.
   the table turns into its own. A town or story map names the games that have
   it, not the discs.
 
-## What step 4 begins with
+## What step 4 did
 
 - **`ccMenuWindow`** goes by region in the field's menus (`piney-fieldui`,
   `window.rs`). The name entry still draws its few pieces of it itself.

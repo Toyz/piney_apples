@@ -116,12 +116,19 @@ fn to_menu(s: &mut Session, pad: &mut Pad, mut each: impl FnMut(Vec<Event>)) {
     }
 }
 
+/// The button that confirms on a disc fresh from the shop: Cross, on
+/// Japan's Circle.
+pub(super) fn confirm(v: Volume) -> Buttons {
+    v.region().pick(Buttons::CROSS, Buttons::CIRCLE)
+}
+
 /// NEWGAME from the menu (Up from DATALOAD, then OK), to the desktop's
 /// setup.
 fn new_game(s: &mut Session, pad: &mut Pad) {
     to_menu(s, pad, drop);
     // The menu's fade-in.
-    run(s, pad, 0..40, &[(20, Buttons::UP), (30, Buttons::CROSS)]);
+    let ok = confirm(s.env.volume);
+    run(s, pad, 0..40, &[(20, Buttons::UP), (30, ok)]);
     let mut n = 0;
     while title(s).is_some() {
         press(s, pad, Buttons::NONE);

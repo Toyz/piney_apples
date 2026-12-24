@@ -73,7 +73,7 @@ fn random_dungeons_from_the_disc() {
 
 #[test]
 fn first_story_dungeon() {
-    if !piney_data::volume::Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !piney_data::volume::Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }

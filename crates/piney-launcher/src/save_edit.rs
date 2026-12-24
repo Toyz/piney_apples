@@ -14,10 +14,11 @@ use piney_battle::rules::item::{self, CategoryOrder};
 use piney_codex::Codex;
 use piney_codex::items::{Category, Kind};
 use piney_data::save::{self, Held, KEY_ITEMS, SaveData, Stock, by_id};
-use piney_data::volume::Volume;
+use piney_data::tables::sjis;
+use piney_data::volume::{Region, Volume};
 use piney_data::world::Town;
 use piney_desktop::card::savesys::PLAY_TIME_LIMIT;
-use piney_desktop::event::name_entry::GAME_MAX;
+use piney_desktop::event::name_entry::Letters;
 use piney_fieldui::menus::equip::{EquipRaw, add_skill, change_equipment, del_skill, job_weapon};
 
 /// The most of one item a list or the key items hold (`AddItem`).
@@ -87,9 +88,11 @@ pub struct Rules {
     pub words: Vec<(usize, String)>,
     /// The towns the part's gate reaches but the first, by name.
     pub towns: Vec<(Town, String)>,
-    /// The English name grid's characters, and the names refused.
-    name_chars: Vec<u8>,
-    forbidden: Vec<Vec<u8>>,
+    /// The name entry's characters, the most of them, and the names
+    /// refused.
+    name_chars: Vec<char>,
+    name_max: usize,
+    forbidden: Vec<String>,
 }
 
 impl Rules {
@@ -121,15 +124,6 @@ impl Rules {
         words.sort();
         words.dedup_by_key(|w| w.0);
         let ne = piney_data::tables::nameentry::of(part);
-        let encode = piney_data::tables::sjis::encode;
-        let mut name_chars: Vec<u8> = piney_data::tables::nameentry::shared()
-            .eigo_block
-            .iter()
-            .flat_map(|row| encode(row).chunks(2).map(|c| c[0]).collect::<Vec<_>>())
-            .filter(|c| (b' '..=b'~').contains(c))
-            .collect();
-        name_chars.sort_unstable();
-        name_chars.dedup();
         Rules {
             part,
             members: codex.members.iter().map(|m| m.name.plain()).collect(),
@@ -140,8 +134,9 @@ impl Rules {
             items,
             words,
             towns,
-            name_chars,
-            forbidden: ne.forbidden.iter().map(|s| encode(s)).collect(),
+            name_chars: name_chars(part),
+            name_max: usize::try_from(Letters::of(part).max[2]).unwrap_or(0),
+            forbidden: ne.forbidden.iter().map(|s| s.split('\0').next().unwrap_or_default().to_string()).collect(),
         }
     }
 
@@ -203,27 +198,65 @@ impl Rules {
     /// Why a name cannot be the character's, if it cannot: the name entry
     /// takes up to 14 characters of its grid, not only spaces, and refuses
     /// its forbidden names (`CheckName`).
-    pub fn name_refused(&self, name: &[u8]) -> Option<String> {
-        if name.len() > GAME_MAX as usize {
-            return Some(format!("At most {GAME_MAX} characters."));
+    pub fn name_refused(&self, name: &str) -> Option<String> {
+        if name.chars().count() > self.name_max {
+            return Some(format!("At most {} characters.", self.name_max));
         }
-        if let Some(c) = name.iter().find(|c| !self.name_chars.contains(c)) {
-            return Some(format!("'{}' is not on the name entry's grid.", *c as char));
+        if let Some(c) = name.chars().find(|c| !self.name_chars.contains(c)) {
+            return Some(format!("'{c}' is not on the name entry's grid."));
         }
-        let plain: Vec<u8> = name.iter().map(u8::to_ascii_lowercase).filter(|&c| c != b' ').collect();
+        let plain: String =
+            name.chars().filter(|&c| c != ' ' && c != WIDE_SPACE).map(|c| c.to_ascii_lowercase()).collect();
         if plain.is_empty() {
             return Some("The name cannot be empty.".into());
         }
-        if self.forbidden.iter().any(|f| f.split(|&c| c == 0).next() == Some(&plain[..])) {
-            return Some("The game refuses that name.".into());
-        }
-        None
+        self.forbidden.contains(&plain).then(|| "The game refuses that name.".into())
     }
 
     /// The characters a name may hold, in order.
-    pub fn name_chars(&self) -> &[u8] {
+    pub fn name_chars(&self) -> &[char] {
         &self.name_chars
     }
+
+    /// The most characters a name may have.
+    pub fn name_max(&self) -> usize {
+        self.name_max
+    }
+
+    /// The letter a key enters: its wide form where the grid has only that
+    /// (Japan's), else itself.
+    pub fn typed(&self, c: char) -> char {
+        let wide = match c {
+            ' ' => Some(WIDE_SPACE),
+            '!'..='~' => char::from_u32(c as u32 + 0xfee0),
+            _ => None,
+        };
+        wide.filter(|w| !self.name_chars.contains(&c) && self.name_chars.contains(w)).unwrap_or(c)
+    }
+}
+
+/// The wide space, which Japan's names are padded and parted with.
+const WIDE_SPACE: char = '\u{3000}';
+
+/// The characters of the part's name entry: America's one grid of letters
+/// in code order (a cell is a letter and a blank); Japan's in the order of
+/// its grids (kana, letters, symbols, then the kanji by reading).
+fn name_chars(part: Volume) -> Vec<char> {
+    let t = piney_data::tables::nameentry::of(part);
+    let kanji = t.kanji_code_block.iter().copied().take_while(|r| *r != "NULL").filter(|r| !r.starts_with('@'));
+    let grids = part.region().pick(vec![t.eigo_block], vec![t.hira_block, t.kana_block, t.eigo_block, t.kigou_block]);
+    let rows = grids.into_iter().flatten().copied().chain(kanji.filter(|_| part.region() == Region::Japan));
+    let holds = |c: &char| part.region().pick((' '..='~').contains(c), !c.is_ascii());
+    let mut out: Vec<char> = Vec::new();
+    for c in rows.flat_map(str::chars).filter(holds) {
+        if !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    if part.region() == Region::America {
+        out.sort_unstable();
+    }
+    out
 }
 
 /// A number the editor changes, each with the range the game keeps it in.
@@ -293,24 +326,20 @@ impl Edit {
         self.original.record()[..self.len].to_vec()
     }
 
-    pub fn save(&self) -> &SaveData {
-        &self.save
-    }
-
     pub fn changed(&self) -> bool {
         self.save != self.original
     }
 
     pub fn name(&self) -> String {
-        String::from_utf8_lossy(self.save.name()).into_owned()
+        sjis::decode(self.save.name())
     }
 
     /// The player's name, when the name entry would take it.
     pub fn set_name(&mut self, name: &str) -> Result<(), String> {
-        if let Some(why) = self.rules.name_refused(name.as_bytes()) {
+        if let Some(why) = self.rules.name_refused(name) {
             return Err(why);
         }
-        self.save.set_name(name.as_bytes());
+        self.save.set_name(&sjis::encode(name));
         Ok(())
     }
 
@@ -521,7 +550,7 @@ impl Edit {
         let r = &self.rules;
         let mut out = Vec::new();
         if a.name() != b.name() {
-            let n = |s: &SaveData| String::from_utf8_lossy(s.name()).into_owned();
+            let n = |s: &SaveData| sjis::decode(s.name());
             out.push(format!("Name: {} to {}", n(a), n(b)));
         }
         if a.play_time() / 60 != b.play_time() / 60 {
@@ -695,7 +724,7 @@ mod tests {
     use super::testing::{fresh, put, rules, scratch};
     use super::*;
 
-    const PARTS: [Volume; 2] = [Volume::Inf, Volume::Mut];
+    const PARTS: [Volume; 3] = [Volume::Inf, Volume::Mut, Volume::InfJp];
 
     /// The bytes of a character's own record, and its skills.
     fn spc(id: usize) -> Range<usize> {
@@ -742,7 +771,7 @@ mod tests {
             let bag_at = Stock::Bag(0).place().0;
             type Change = Box<dyn Fn(&mut Edit)>;
             let cases: Vec<(&str, Change, Vec<Range<usize>>)> = vec![
-                ("name", Box::new(|e| e.set_name("Kiteru").unwrap()), vec![span(offset::PL_NAME, NAME_FIELD)]),
+                ("name", Box::new(move |e| e.set_name(v.region().pick("Kiteru", "カイトル")).unwrap()), vec![span(offset::PL_NAME, NAME_FIELD)]),
                 ("play time", Box::new(|e| _ = e.set(Field::PlayTime, 3600)), vec![span(offset::PLAY_TIME, 4)]),
                 ("gold", Box::new(|e| _ = e.set(Field::Gold(0), 12345)), vec![spc(0)]),
                 ("level", Box::new(|e| _ = e.set(Field::Level(0), 30)), vec![spc(0)]),
@@ -864,12 +893,20 @@ mod tests {
             e.set(Field::Level(0), 1);
             e.set(Field::Level(0), 99);
             assert_eq!(e.member(0), at_99);
-            assert!(e.set_name("ABCDEFGHIJKLMNO").is_err(), "15 characters");
-            assert!(e.set_name("    ").is_err(), "only spaces");
+            // Japan's grids are of wide letters, eight a name.
+            let (long, blank, refused, taken) = v.region().pick(
+                ("ABCDEFGHIJKLMNO", "    ", "Balmung", "Orca 2"),
+                ("ＡＢＣＤＥＦＧＨＩ", "\u{3000}\u{3000}", "バルムンク", "勇者カイト２"),
+            );
+            assert!(e.set_name(long).is_err(), "one character too many");
+            assert!(e.set_name(blank).is_err(), "only spaces");
             assert!(e.set_name("Ki\u{e9}te").is_err(), "off the grid");
-            assert!(e.set_name("Balmung").is_err(), "a name the game refuses");
-            assert!(e.set_name("Orca 2").is_ok());
-            assert_eq!(e.name(), "Orca 2");
+            assert!(e.set_name(refused).is_err(), "a name the game refuses");
+            assert_eq!(e.set_name(taken), Ok(()));
+            assert_eq!(e.name(), taken);
+            let typed: String = "Orca2".chars().map(|c| r.typed(c)).collect();
+            assert_eq!(typed, v.region().pick("Orca2", "Ｏｒｃａ２"));
+            assert_eq!(e.set_name(&typed), Ok(()));
         }
     }
 
@@ -881,7 +918,7 @@ mod tests {
     fn the_game_loads_an_edited_save() {
         for v in PARTS {
             let Some(r) = rules(v) else { return };
-            let card = scratch(&format!("save-edit-load-{}", v.number()));
+            let card = scratch(&format!("save-edit-load-{}", v.dir()));
             let start = fresh(&r);
             put(&card, v, 3, &start);
             let read = card::read_save(&card, v, 3).unwrap();
@@ -889,7 +926,8 @@ mod tests {
             let mut e = Edit::new(r.clone(), 3, &read).unwrap();
             let m = other(&e);
             let item = r.stockable().find(|x| x.category < 6).unwrap().clone();
-            e.set_name("Kite2").unwrap();
+            let name = v.region().pick("Kite2", "カイト２");
+            e.set_name(name).unwrap();
             e.set(Field::Level(0), 40);
             e.set(Field::Gold(0), 777_777);
             e.set(Field::PlayTime, 7200);
@@ -910,7 +948,7 @@ mod tests {
             sys.start_req(OPERATE_TITLE);
             sys.load_info_req(0);
             sys.main_proccess_load(&mut fc, &mut got);
-            assert_eq!(sys.record(3).name(), b"Kite2");
+            assert_eq!(sys.record(3).name(), sjis::encode(name));
             assert_eq!(sys.record(3).level, 40);
             sys.load_data_req(3);
             for _ in 0..4 {
@@ -924,7 +962,7 @@ mod tests {
             }
             assert_eq!(sys.result, savesys::load_done(v), "{v} loads the edit");
             let got = got.save;
-            assert_eq!(got.name(), b"Kite2");
+            assert_eq!(got.name(), sjis::encode(name));
             let kite = piney_battle::param::SpcParam::from_save(&got, 0);
             assert_eq!((kite.base.level, kite.base.gold), (40, 777_777));
             assert_eq!(got.play_time(), 7200 * 60);

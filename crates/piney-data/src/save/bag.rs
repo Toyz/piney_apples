@@ -337,13 +337,18 @@ mod tests {
     }
 
     /// The discs' own tables: Infection's rows, and from Mutation on one
-    /// more twin blade, heavy axe and staff.
+    /// more twin blade, heavy axe and staff; Japan's first disc has fewer
+    /// of the scrolls, talismans and equipment.
     #[test]
     fn each_disc_has_its_order() {
         for v in Volume::PLAYED.into_iter().filter(|&v| crate::store::has_tables(v)) {
             let mut want = ORDER;
-            if v != Volume::Inf {
+            if v.later() {
                 (want[5].1, want[8].1, want[10].1) = (83, 76, 77);
+            }
+            if v.first() {
+                let rows = [23, 3, 72, 30, 22, 76, 69, 90, 68, 67, 68, 68, 67, 66, 67];
+                want = std::array::from_fn(|k| (ORDER[k].0, rows[k]));
             }
             assert_eq!(category_order(v), want, "{v}");
         }

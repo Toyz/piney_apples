@@ -109,7 +109,7 @@ fn later_volumes_classes_read_from_their_code() {
         assert!(f.constructor(Volume::Qua).is_some() && f.vtable(Volume::Qua).is_some(), "{}", f.name());
     }
     for f in [GameClass::CcFellow18, GameClass::CcFellow19, GameClass::CcFellow20] {
-        assert_eq!(Volume::PLAYED.map(|v| f.constructor(v).is_some()), [false, false, false, true], "{}", f.name());
+        assert_eq!(Volume::AMERICAN.map(|v| f.constructor(v).is_some()), [false, false, false, true], "{}", f.name());
     }
 }
 
@@ -119,8 +119,8 @@ fn later_volumes_classes_read_from_their_code() {
 #[test]
 fn later_volumes_vtables_read_at_the_vptr() {
     use piney_data::volume::Volume;
-    for c in GameClass::all().filter(|c| Volume::PLAYED.iter().any(|&v| c.vtable(v).is_some())) {
-        for v in Volume::PLAYED {
+    for c in GameClass::all().filter(|c| Volume::AMERICAN.iter().any(|&v| c.vtable(v).is_some())) {
+        for v in Volume::AMERICAN {
             assert!(c.constructor(v).is_none() || c.vtable(v).is_some(), "{} {v:?}", c.name());
         }
     }

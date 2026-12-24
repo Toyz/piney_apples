@@ -3388,3 +3388,20 @@ pub fn encode(s: &str) -> Vec<u8> {
     }
     out
 }
+
+/// Shift-JIS bytes, as a save holds a name, as text: each character by the
+/// table, `encode`'s inverse. One it lacks is U+FFFD.
+pub fn decode(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    let mut it = bytes.iter().copied();
+    while let Some(b) = it.next() {
+        if b.is_ascii() {
+            out.push(b as char);
+            continue;
+        }
+        let single = (0xa1..=0xdf).contains(&b);
+        let code = if single { u16::from(b) } else { u16::from_be_bytes([b, it.next().unwrap_or(0)]) };
+        out.push(CODES.iter().find(|c| c.1 == code).map_or(char::REPLACEMENT_CHARACTER, |c| c.0));
+    }
+    out
+}

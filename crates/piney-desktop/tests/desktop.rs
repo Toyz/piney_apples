@@ -217,7 +217,7 @@ fn content_tables_read() {
     use piney_data::volume::Volume;
     use piney_desktop::content;
     // The mail is in the parts' tables: none without them (CI).
-    if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
+    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         return;
     }
     for v in [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua] {

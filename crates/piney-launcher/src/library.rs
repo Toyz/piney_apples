@@ -1,9 +1,9 @@
-//! The four volumes as the launcher shows them: which disc image the player
-//! gave for each (the disc list, `discs.txt` in the data folder), what the
-//! build in the data folder holds and its stamp, and from these each
-//! card's [`State`]. At start every remembered disc is checked again by
-//! its own data; a stale stamp asks for the build to be made again from
-//! them ([`Library::auto_rebuild`]).
+//! The volumes as the launcher shows them: which disc image the player gave
+//! for each (the disc list, `discs.txt` in the data folder), what the
+//! builds in the data folder hold (one a region) and their stamps, and from
+//! these each card's [`State`]. At start every remembered disc is checked
+//! again by its own data; a stale stamp asks for that region's build to be
+//! made again from them ([`Library::auto_rebuild`]).
 
 use std::path::{Path, PathBuf};
 
@@ -11,7 +11,7 @@ use piney_build::disc::{self, DiscId, Verdict};
 use piney_build::stamp::Stamp;
 use piney_data::home::Places;
 use piney_data::pack;
-use piney_data::volume::{PerVolume, Volume};
+use piney_data::volume::{Game, PerVolume, Region, Volume};
 
 /// A remembered disc image, checked again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ pub fn state(v: Volume, disc: Option<&Remembered>, built: bool, stamp: Option<&S
     }
     match (disc, found) {
         (None, _) => State::NoDisc,
-        (Some(_), Some(_)) if v.later() && !infection_there => State::WantsInfection,
+        (Some(_), Some(_)) if v.game() != Game::Infection && !infection_there => State::WantsInfection,
         (Some(_), Some(_)) => State::ReadyToBuild,
         (Some(d), None) => State::Moved(d.path.clone()),
     }
@@ -127,7 +127,8 @@ pub struct Library {
     places: Places,
     discs: PerVolume<Option<Remembered>>,
     built: PerVolume<bool>,
-    stamp: Option<Stamp>,
+    /// Each region's build's, in [`Region::ALL`]'s order.
+    stamps: [Option<Stamp>; 2],
 }
 
 impl Library {
@@ -140,25 +141,35 @@ impl Library {
             let check = recheck(v, &path);
             discs[v] = Some(Remembered { path, check });
         }
-        let mut lib = Library { places, discs, built: PerVolume::default(), stamp: None };
+        let mut lib = Library { places, discs, built: PerVolume::default(), stamps: [None, None] };
         lib.reload_build();
         lib
     }
 
-    /// The build's volumes and stamp read again (after a build). Its discs
+    /// The builds' volumes and stamps read again (after a build). Their discs
     /// become their volumes' tables (`store::use_disc`): the save import
     /// names the save directories by them, which without would be read
     /// from the tools' `work/` a player never has (worklog 637).
     pub fn reload_build(&mut self) {
-        let build = self.places.build();
         self.built = PerVolume::default();
-        for (v, disc) in pack::volumes_in(&build) {
+        for (v, disc) in Region::ALL.into_iter().flat_map(|r| pack::volumes_in(&self.places.build(r))) {
             self.built[v] = true;
             // A volume whose tables this run has read from another build
             // keeps them: `Codex::open` says so when a page asks.
             let _ = piney_data::store::use_disc(v, disc);
         }
-        self.stamp = Stamp::read(&build);
+        self.stamps = Region::ALL.map(|r| Stamp::read(&self.places.build(r)));
+    }
+
+    /// The stamp of the build `v` is in.
+    fn stamp(&self, v: Volume) -> Option<&Stamp> {
+        self.stamps[v.region() as usize].as_ref()
+    }
+
+    /// The regions the player has a disc or a build of.
+    pub fn regions(&self) -> Vec<Region> {
+        let has = |v: Volume| self.discs[v].is_some() || self.built[v];
+        Region::ALL.into_iter().filter(|r| r.played().any(has)).collect()
     }
 
     pub fn disc(&self, v: Volume) -> Option<&Remembered> {
@@ -171,10 +182,12 @@ impl Library {
 
     /// Volume `v`'s card.
     pub fn state(&self, v: Volume) -> State {
+        // Japan's discs are read each by itself.
         let inf = Volume::Inf;
-        let infection_there =
-            self.built[inf] || matches!(self.discs[inf], Some(Remembered { check: Check::Found(_), .. }));
-        state(v, self.disc(v), self.built[v], self.stamp.as_ref(), infection_there)
+        let infection_there = v.region() == Region::Japan
+            || self.built[inf]
+            || matches!(self.discs[inf], Some(Remembered { check: Check::Found(_), .. }));
+        state(v, self.disc(v), self.built[v], self.stamp(v), infection_there)
     }
 
     /// An image the player gave: checked, and remembered for its volume
@@ -196,21 +209,20 @@ impl Library {
         std::fs::write(self.places.discs(), list_text(&self.discs))
     }
 
-    /// How many volumes are ready to play.
-    pub fn ready(&self) -> usize {
-        Volume::PLAYED.iter().filter(|&&v| self.state(v) == State::Ready).count()
+    /// How many of a region's volumes are ready to play.
+    pub fn ready(&self, r: Region) -> usize {
+        r.played().filter(|&v| self.state(v) == State::Ready).count()
     }
 
-    /// Whether anything is built.
-    pub fn any_built(&self) -> bool {
-        self.built.values().any(|&b| b)
+    /// Whether anything of a region is built.
+    pub fn any_built(&self, r: Region) -> bool {
+        r.played().any(|v| self.built[v])
     }
 
-    /// The images a build is made from: every remembered disc found, but
-    /// a later volume's without Infection (its row says why).
-    pub fn build_inputs(&self) -> Vec<PathBuf> {
-        Volume::PLAYED
-            .into_iter()
+    /// The images a region's build is made from: every remembered disc
+    /// found, but a later volume's without Infection (its row says why).
+    pub fn build_inputs(&self, r: Region) -> Vec<PathBuf> {
+        r.played()
             .filter(|&v| self.state(v) != State::WantsInfection)
             .filter_map(|v| self.disc(v))
             .filter(|d| matches!(d.check, Check::Found(_)))
@@ -218,11 +230,9 @@ impl Library {
             .collect()
     }
 
-    /// Whether a disc is given and not built (or built from another).
-    pub fn wants_build(&self) -> bool {
-        Volume::PLAYED
-            .iter()
-            .any(|&v| matches!(self.state(v), State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc)))
+    /// Whether a region's disc is given and not built (or built from another).
+    pub fn wants_build(&self, r: Region) -> bool {
+        r.played().any(|v| matches!(self.state(v), State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc)))
     }
 
     /// Whether volume `v`'s build can be made again from the build itself:
@@ -230,23 +240,23 @@ impl Library {
     /// disc it was made from. The builder keeps such a volume's files and
     /// makes its port data again from them, so its image is not needed.
     pub fn rebuilds_from_build(&self, v: Volume) -> bool {
-        self.built[v] && self.stamp.as_ref().is_some_and(|s| s.pack == pack::VERSION && s.disc(v).is_some())
+        self.built[v] && self.stamp(v).is_some_and(|s| s.pack == pack::VERSION && s.disc(v).is_some())
     }
 
-    /// At start: a build of another version is made again, from the
+    /// At start: a region's build of another version is made again, from the
     /// remembered discs and the build itself, once every built volume can
     /// be: its disc found, or its build readable ([`Self::rebuilds_from_build`]).
-    pub fn auto_rebuild(&self) -> AutoRebuild {
-        let stale = Volume::PLAYED.iter().any(|&v| self.state(v) == State::NeedsRebuild(Why::OtherVersion));
+    pub fn auto_rebuild(&self, r: Region) -> AutoRebuild {
+        let stale = r.played().any(|v| self.state(v) == State::NeedsRebuild(Why::OtherVersion));
         if !stale {
             return AutoRebuild::Nothing;
         }
-        let missing: Vec<Volume> = Volume::PLAYED
-            .into_iter()
+        let missing: Vec<Volume> = r
+            .played()
             .filter(|&v| self.built[v] && !matches!(self.disc(v).map(|d| &d.check), Some(Check::Found(_))))
             .filter(|&v| !self.rebuilds_from_build(v))
             .collect();
-        if missing.is_empty() { AutoRebuild::Start(self.build_inputs()) } else { AutoRebuild::Waiting(missing) }
+        if missing.is_empty() { AutoRebuild::Start(self.build_inputs(r)) } else { AutoRebuild::Waiting(missing) }
     }
 }
 
@@ -304,15 +314,15 @@ mod tests {
     fn the_build_leaves_out_what_wants_infection() {
         let (m, o) = (found(Volume::Mut, 20), found(Volume::Out, 30));
         let lib = library([None, Some(m.clone()), Some(o), None], [false; 4], None);
-        assert!(lib.build_inputs().is_empty());
-        assert!(!lib.wants_build());
+        assert!(lib.build_inputs(Region::America).is_empty());
+        assert!(!lib.wants_build(Region::America));
         let inf = found(Volume::Inf, 10);
         let lib = library([Some(inf.clone()), Some(m.clone()), None, None], [false; 4], None);
-        assert_eq!(lib.build_inputs(), [inf.path.clone(), m.path.clone()]);
-        assert!(lib.wants_build());
+        assert_eq!(lib.build_inputs(Region::America), [inf.path.clone(), m.path.clone()]);
+        assert!(lib.wants_build(Region::America));
         let built = Stamp::current(vec![id(Volume::Inf, 10), id(Volume::Mut, 20)]);
         let lib = library([Some(inf), Some(m), None, None], [true, true, false, false], Some(built));
-        assert!(!lib.wants_build());
+        assert!(!lib.wants_build(Region::America));
     }
 
     #[test]
@@ -324,14 +334,15 @@ mod tests {
         assert_eq!(back, [(Volume::Mut, "/isos/Mut.iso".into()), (Volume::Qua, "/x y/quarantine.iso".into())]);
     }
 
+    /// A library of America's discs and build.
     fn library(discs: [Option<Remembered>; 4], built: [bool; 4], stamp: Option<Stamp>) -> Library {
         let mut lib = Library {
             places: Places::new("/nowhere".into()),
             discs: PerVolume::default(),
             built: PerVolume::default(),
-            stamp,
+            stamps: [stamp, None],
         };
-        for ((v, disc), built) in Volume::PLAYED.into_iter().zip(discs).zip(built) {
+        for ((v, disc), built) in Volume::AMERICAN.into_iter().zip(discs).zip(built) {
             lib.discs[v] = disc;
             lib.built[v] = built;
         }
@@ -345,11 +356,11 @@ mod tests {
         let inf = found(Volume::Inf, 10);
         let current = Stamp::current(vec![id(Volume::Inf, 10)]);
         let lib = library([Some(inf.clone()), None, None, None], [true, false, false, false], Some(current.clone()));
-        assert_eq!(lib.auto_rebuild(), AutoRebuild::Nothing);
+        assert_eq!(lib.auto_rebuild(Region::America), AutoRebuild::Nothing);
         let mut stale = current;
         stale.pack += 1;
         let lib = library([Some(inf.clone()), None, None, None], [true, false, false, false], Some(stale.clone()));
-        assert_eq!(lib.auto_rebuild(), AutoRebuild::Start(vec![inf.path]));
+        assert_eq!(lib.auto_rebuild(Region::America), AutoRebuild::Start(vec![inf.path]));
         // A moved disc: a build of this chunk format is made again from
         // itself; one of another format waits for the image.
         let moved = Remembered { path: "/gone.iso".into(), check: Check::Moved };
@@ -357,13 +368,41 @@ mod tests {
         old_data.data -= 1;
         let lib = library([Some(moved.clone()), None, None, None], [true, false, false, false], Some(old_data));
         assert!(lib.rebuilds_from_build(Volume::Inf));
-        assert_eq!(lib.auto_rebuild(), AutoRebuild::Start(vec![]));
+        assert_eq!(lib.auto_rebuild(Region::America), AutoRebuild::Start(vec![]));
         let lib = library([Some(moved.clone()), None, None, None], [true, false, false, false], Some(stale));
         assert!(!lib.rebuilds_from_build(Volume::Inf));
-        assert_eq!(lib.auto_rebuild(), AutoRebuild::Waiting(vec![Volume::Inf]));
+        assert_eq!(lib.auto_rebuild(Region::America), AutoRebuild::Waiting(vec![Volume::Inf]));
         // No stamp: the disc it was made from is not known, so it waits.
         let lib = library([Some(moved), None, None, None], [true, false, false, false], None);
-        assert_eq!(lib.auto_rebuild(), AutoRebuild::Waiting(vec![Volume::Inf]));
+        assert_eq!(lib.auto_rebuild(Region::America), AutoRebuild::Waiting(vec![Volume::Inf]));
+    }
+
+    /// Each region has its own build: one's discs, stamp and rebuild say
+    /// nothing of the other's.
+    #[test]
+    fn the_regions_stand_apart() {
+        use Region::{America, Japan};
+        let inf = found(Volume::Inf, 10);
+        let current = Stamp::current(vec![id(Volume::Inf, 10)]);
+        let mut lib = library([Some(inf.clone()), None, None, None], [true, false, false, false], Some(current));
+        assert_eq!(lib.regions(), [America]);
+        assert_eq!(lib.state(Volume::InfJp), State::NoDisc);
+
+        let jp = found(Volume::InfJp, 30);
+        lib.discs[Volume::InfJp] = Some(jp.clone());
+        assert_eq!(lib.regions(), [America, Japan]);
+        assert_eq!((lib.state(Volume::Inf), lib.state(Volume::InfJp)), (State::Ready, State::ReadyToBuild));
+        assert!(!lib.wants_build(America) && lib.wants_build(Japan));
+        assert_eq!(lib.build_inputs(America), [inf.path]);
+        assert_eq!(lib.build_inputs(Japan), std::slice::from_ref(&jp.path));
+
+        let mut stale = Stamp::current(vec![id(Volume::InfJp, 30)]);
+        stale.pack += 1;
+        lib.built[Volume::InfJp] = true;
+        lib.stamps[Japan as usize] = Some(stale);
+        assert_eq!(lib.auto_rebuild(America), AutoRebuild::Nothing);
+        assert_eq!(lib.auto_rebuild(Japan), AutoRebuild::Start(vec![jp.path]));
+        assert_eq!((lib.ready(America), lib.ready(Japan)), (1, 0));
     }
 
     /// A loaded library's build names every built part's save directory,
@@ -397,14 +436,14 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::os::unix::fs::symlink(std::fs::canonicalize(&dist).unwrap(), root.join("game")).unwrap();
         let lib = Library::load(Places::new(root.clone()));
-        assert!(Volume::PLAYED.iter().all(|&v| lib.is_built(v)));
+        assert!(Volume::AMERICAN.iter().all(|&v| lib.is_built(v)));
         let dirs: Vec<piney_data::ps2card::DirFiles> =
-            Volume::PLAYED.iter().map(|&v| (own_dir_name(v), vec![("dhdata01", vec![1u8; 64])])).collect();
+            Volume::AMERICAN.iter().map(|&v| (own_dir_name(v), vec![("dhdata01", vec![1u8; 64])])).collect();
         let src = root.join("Mcd001.ps2");
         std::fs::write(&src, piney_data::ps2card::image(&dirs, true).unwrap()).unwrap();
         let done = card::import(&src, &root.join("memcard").join("slot1"), Take::All { hint: None }).unwrap();
         let parts: Vec<Volume> = done.brought.iter().map(|b| b.part).collect();
-        assert_eq!(parts, Volume::PLAYED);
+        assert_eq!(parts, Volume::AMERICAN);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

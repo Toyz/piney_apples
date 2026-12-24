@@ -38,7 +38,7 @@ use gpui::{
     WindowOptions, point, px, size,
 };
 use piney_data::home::{self, Places};
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 
 use crate::config::Config;
 use crate::job::{BuildJob, Busy, Lock, Outcome};
@@ -56,7 +56,7 @@ piney-apples --add-disc ISO  the disc checked and remembered (repeatable), then 
 piney-apples --page NAME     the window on library, database, saves, rules, settings, help or licenses
 piney-apples --status        each volume's state and whether a rebuild is due
 piney-apples --build         the remembered discs built, the progress printed
-piney-apples --start N [-- GAME ARGS]  volume N (1-4) played as its Play does, waited for
+piney-apples --start N [-- GAME ARGS]  volume N (1-4, or infection-jp) played as its Play does, waited for
 piney-apples --licenses FILE what it is built from and each licence, written to FILE
 piney-apples --play ARGS     game mode: the game itself (piney-game's arguments)
 Everything goes in piney-apples-data beside the program (an AppImage: beside the .AppImage file).";
@@ -120,8 +120,8 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
             "--status" => h.status = true,
             "--build" => h.build = true,
             "--start" => {
-                let n = it.next().and_then(|n| n.parse().ok()).and_then(Volume::from_id);
-                let v = n.filter(|v| v.played()).ok_or("--start wants a volume, 1 to 4")?;
+                let v = it.next().and_then(|n| Volume::named(&n)).filter(|v| v.played());
+                let v = v.ok_or("--start wants a volume: 1 to 4, or infection-jp")?;
                 let rest: Vec<String> = it.by_ref().collect();
                 let extra = match rest.split_first() {
                     Some((dash, more)) if dash == "--" => more.to_vec(),
@@ -320,35 +320,38 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
         for v in Volume::PLAYED {
             println!("{}: {:?}", v.name(), lib.state(v));
         }
-        println!("auto rebuild: {:?}", lib.auto_rebuild());
+        for r in Region::ALL {
+            println!("auto rebuild, {r}: {:?}", lib.auto_rebuild(r));
+        }
     }
-    if h.build {
-        let inputs = match lib.auto_rebuild() {
+    // A build is of one region: each that the player has, in turn.
+    for r in lib.regions().into_iter().filter(|_| h.build) {
+        let inputs = match lib.auto_rebuild(r) {
             AutoRebuild::Start(inputs) => inputs,
-            _ => lib.build_inputs(),
+            _ => lib.build_inputs(r),
         };
-        let mut job = match BuildJob::start(program, places, inputs) {
+        let mut job = match BuildJob::start(program, places, r, inputs) {
             Ok(j) => j,
             Err(e) => {
                 eprintln!("piney-apples: the build could not start: {e}");
                 return ExitCode::FAILURE;
             }
         };
-        println!("build log: {}", job.log.display());
+        println!("{r} build log: {}", job.log.display());
         let outcome = loop {
             std::thread::sleep(Duration::from_secs(5));
             if let Some(o) = job.finished() {
                 break o;
             }
             let s = job.snapshot();
-            let line: Vec<String> = Volume::PLAYED
-                .iter()
-                .filter(|&&v| s.discs[v].step.is_some())
-                .map(|&v| format!("{}: {}", v.name(), s.discs[v].text()))
+            let line: Vec<String> = r
+                .played()
+                .filter(|&v| s.discs[v].step.is_some())
+                .map(|v| format!("{}: {}", v.name(), s.discs[v].text()))
                 .collect();
             println!("{}", line.join("; "));
         };
-        println!("build: {outcome:?}");
+        println!("{r} build: {outcome:?}");
         if outcome != Outcome::Done {
             return ExitCode::FAILURE;
         }
@@ -356,7 +359,7 @@ fn headless(program: &Path, places: &Places, h: Headless) -> ExitCode {
     }
     if let Some((v, extra)) = h.start {
         let card = Config::load(places).card(places);
-        let mut p = match job::play(program, places, Some(v), &card, &extra) {
+        let mut p = match job::play(program, places, v.region(), Some(v), &card, &extra) {
             Ok(p) => p,
             Err(e) => {
                 eprintln!("piney-apples: {} could not start: {e}", v.name());
@@ -424,7 +427,9 @@ mod tests {
                 start: Some((Volume::Out, args(&["--shot", "x.png"]))),
             })
         );
-        assert!(parse(args(&["--start", "5"])).is_err());
+        let h = parse(args(&["--start", "infection-jp"]));
+        assert_eq!(h, Ok(Run::Headless(Headless { start: Some((Volume::InfJp, vec![])), ..Headless::default() })));
+        assert!(parse(args(&["--start", "6"])).is_err());
         assert!(parse(args(&["--frobnicate"])).is_err());
         // A build's process, as the window starts it.
         let b = parse(args(&["--build-job", "/d/build", "/discs/inf.iso", "/discs"])).unwrap();

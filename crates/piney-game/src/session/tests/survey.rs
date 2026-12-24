@@ -3104,7 +3104,22 @@ fn whole_story(disc: &str) {
     let stall: u64 = std::env::var("PINEY_SURVEY_STALL").ok().and_then(|v| v.parse().ok()).unwrap_or(200_000);
     let mut last_end = 0u64;
     let mut best_levels = 0i32;
+    // `PINEY_SURVEY_SAVE=FRAME:FILE` writes the game as it stands at that
+    // frame, and `PINEY_SURVEY_LOAD=FILE` goes on from there with a new
+    // pilot: a fight far into the story looked at again in seconds.
+    let keep = std::env::var("PINEY_SURVEY_SAVE").ok();
+    let keep = keep.as_deref().and_then(|v| v.split_once(':')).map(|(at, file)| (at.parse::<u64>().unwrap(), file));
+    if let Ok(file) = std::env::var("PINEY_SURVEY_LOAD") {
+        let (archive, disc, card) = (s.env.archive.clone(), s.env.iso.clone(), s.env.card.clone());
+        let against = piney_data::keyed::Against { archive, volume, disc: Some(disc), card };
+        s.restore(piney_data::keyed::read(&std::fs::read(file).unwrap(), against).unwrap()).unwrap();
+    }
     for f in 0..frames {
+        if let Some((at, file)) = keep
+            && f == at
+        {
+            std::fs::write(file, piney_data::keyed::write(&s.view(), volume).unwrap()).unwrap();
+        }
         // As the survey's god: the infection held at 0, the hack's cores.
         if aids != Aids::None && f.is_multiple_of(30) {
             s.console("infection 0");
@@ -4017,13 +4032,15 @@ pub(super) fn fighters(a: &crate::mode::area::AreaMode) -> String {
         let ch = &c.scene.chars[k];
         match &ch.body {
             Body::Spc(p) => format!(
-                "{}/{} sp {}/{} lv {} cond {:?} act {} cnt {} flags {:#x}",
+                "{}/{} sp {}/{} lv {} cond {:?} skill {}/{} act {} cnt {} flags {:#x}",
                 ch.hp,
                 ch.max_hp,
                 ch.sp,
                 ch.max_sp,
                 p.base.level,
                 &ch.cond.v[..2],
+                ch.skill_id,
+                ch.skill_status,
                 ch.spc_char.act_num,
                 ch.spc_char.cnt,
                 ch.spc_char.flags
@@ -4041,15 +4058,17 @@ pub(super) fn fighters(a: &crate::mode::area::AreaMode) -> String {
                     .as_ref()
                     .map_or(String::new(), |b| format!(" boss act {} epitaph {}", b.base.act_num, b.base.epitaph));
                 format!(
-                    "{} {}/{} lv {} pp {} break {}{boss} at {d:.0} aims {:?} skill {}",
+                    "{} act {} {}/{} lv {} pp {} break {}{boss} at {d:.0} aims {:?} skill {}/{}",
                     String::from_utf8_lossy(&f.row.name),
+                    c.foes.get(k).and_then(Option::as_ref).map_or(-1, |e| e.act_num),
                     ch.hp,
                     ch.max_hp,
                     f.row.base.level,
                     p.pp,
                     p.pp_count,
                     ch.target_char,
-                    ch.skill_id
+                    ch.skill_id,
+                    ch.skill_status
                 )
             }
             Body::Other { .. } => String::new(),
@@ -4057,7 +4076,14 @@ pub(super) fn fighters(a: &crate::mode::area::AreaMode) -> String {
     };
     let party: Vec<_> = c.members.iter().map(|&(_, k)| one(k)).collect();
     let foes: Vec<_> = foes(c).into_iter().map(one).collect();
-    format!("party {party:?} foes {foes:?}")
+    // The skills under way: id, caster to target, status, frames run.
+    let skills = c.skills.borrow();
+    let runs: Vec<_> = skills
+        .runs
+        .iter()
+        .map(|r| format!("{} {:?}>{:?} st {} f {}", r.id, r.creator, r.target, r.status, r.count))
+        .collect();
+    format!("party {party:?} foes {foes:?} runs {runs:?}")
 }
 
 /// Outbreak's story start 211 in area 47's field: the straight walk to

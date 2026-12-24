@@ -1,9 +1,9 @@
 //! piney-build: one game from the .hack discs (`piney-build [--out DIR]
 //! [--no-verify] [--export-symbols DIR] DISC...`; `README.md`). Each DISC is
 //! an image or a folder of them, told apart by content. The build is
-//! [`piney_build::build`]'s, into DIR (by default the port's `game` folder,
-//! `piney_data::home`; `$PINEY_HOME` moves it), keeping an earlier build's
-//! other discs and checking every file unless `--no-verify`.
+//! [`piney_build::build`]'s, into DIR (by default the discs' region's folder
+//! in the port's, `piney_data::home`; `$PINEY_HOME` moves it), keeping an
+//! earlier build's other discs and checking every file unless `--no-verify`.
 //! `--export-symbols DIR` writes each disc's `<executable>.syms`; with no
 //! DISC, the build's own. Its account is printed as it goes.
 #![forbid(unsafe_code)]
@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use piney_build::build::{self, Options, Report};
+use piney_data::volume::Region;
 
 /// The account on stdout, a line at a time.
 struct Print;
@@ -36,8 +37,11 @@ fn main() -> ExitCode {
             "-h" | "--help" => {
                 println!("piney-build [--out DIR] [--no-verify] [--export-symbols DIR] DISC...");
                 println!();
-                println!("DISC: a .hack disc image (.iso), or a folder of them; one to four discs,");
-                println!("in any order. DIR: where the build goes, by default {}.", show(piney_data::home::build()));
+                println!("DISC: a .hack disc image (.iso), or a folder of them; one to four discs");
+                println!("of one region, in any order. DIR: where the build goes, by default");
+                for r in Region::ALL {
+                    println!("  {} for {r} discs", show(piney_data::home::build(r)));
+                }
                 println!("A disc of an earlier build in DIR that is not given again is kept.");
                 println!("--export-symbols DIR: each executable's names as DIR/<executable>.syms too");
                 println!("(the later volumes' carried from Infection's, which needs its disc);");
@@ -51,7 +55,9 @@ fn main() -> ExitCode {
             _ => inputs.push(PathBuf::from(a)),
         }
     }
-    let Some(out) = out.or_else(piney_data::home::build) else {
+    // With no disc given, the American build's own.
+    let region = || build::region_of(&inputs).unwrap_or(Region::America);
+    let Some(out) = out.or_else(|| piney_data::home::build(region())) else {
         eprintln!("no folder to build into: give --out DIR");
         return ExitCode::from(2);
     };

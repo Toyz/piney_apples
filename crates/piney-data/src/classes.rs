@@ -5,7 +5,7 @@
 //! constructor on some volume, or is the base of one that does. The
 //! families are narrow enums with the same discriminants.
 
-use crate::volume::Volume;
+use crate::volume::{Region, Volume};
 
 /// A class of the game's, by its name in the symbols.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -989,14 +989,20 @@ impl GameClass {
         self.info().base
     }
 
-    /// Its constructor's address on `v`.
+    /// Its constructor's address on `v`; America's volumes only.
     pub const fn constructor(self, v: Volume) -> Option<u32> {
-        self.info().constructor[v as usize]
+        match v.region() {
+            Region::America => self.info().constructor[v as usize],
+            Region::Japan => None,
+        }
     }
 
-    /// Its vtable's address on `v`.
+    /// Its vtable's address on `v`; America's volumes only.
     pub const fn vtable(self, v: Volume) -> Option<u32> {
-        self.info().vtable[v as usize]
+        match v.region() {
+            Region::America => self.info().vtable[v as usize],
+            Region::Japan => None,
+        }
     }
 
     /// Every class, in order.

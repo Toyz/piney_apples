@@ -175,7 +175,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 }
             }
             let mut current = true;
-            for v in Volume::PLAYED.into_iter().filter(|&v| v != Volume::Inf && only.is_none_or(|o| o == v)) {
+            for v in Volume::AMERICAN.into_iter().filter(|&v| v != Volume::Inf && only.is_none_or(|o| o == v)) {
                 let written = if cmd == "carry" { carry::write(cx, v, check) } else { syms::write(cx, v, check) };
                 current &= written?;
             }
