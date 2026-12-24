@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem
-worklog: 722, 724, 725, 726, 728
+worklog: 722, 724, 725, 726, 728, 729
 ---
 
 # How Japanese Vol. 1 differs
@@ -471,6 +471,39 @@ frames after the ring (12) and live 40 (20); the pieces come 10 after the waves,
 bosses' own, `ccBossEffThunderbolt`. `ccSkill::Main` has no system for the
 spells 289 and 290 and ends them at once.
 
+**The spells of levels 3 and 4** (gcmn effect2.cpp, 0x004a0a00 - 0x004b80c4).
+Every element reads where the target is from the spell as it goes, where
+America's keep a copy:
+
+| spell | Vol. 1 | America |
+| --- | --- | --- |
+| fall | hurts whoever stands where the target is now, nobody once it has gone; 16 pieces of debris at 45, at level 4 a ring for each piece | hurts the target; 4 at 20, no ring |
+| thunder fall | a sound for every bolt, and lightning where each lands at level 4 | a sound for every second bolt, and lightning once at the end |
+| convergence | each piece bursts alone; level 4 ends with a burst at 10 of them; one charging sound a cast | bursts of two kinds, and up to three sounds |
+| upheaval | the raised rock, tree and hand trail dust from 200 above and throw nothing as they go | no dust; fragments, debris and a flash |
+
+A fire and a fire ball leave two trails, a plasma ball one. The dark ball has
+three generators of stars, America's one. A lightning bolt has a sprite on every
+link. Rings, balls and the summons' sprites stay in the fog.
+
+**The summons of levels 3 and 4** (`ccSummonsSystemElement`, 0x004a5330). The
+creature starts once the magic circle has grown, faded and gone; America's
+starts at frame 30, over the circle. No creature hurts anybody: the spell's own
+system strikes.
+
+| summons | Vol. 1 | America |
+| --- | --- | --- |
+| the rising sparks | 5 a frame at first, 100 for each level | 3, 80 |
+| water, level 4 | each bubble throws 12 and 28 pieces | 10, and a ring |
+| thunder | 12 bolts, each with a ring and lightning | 6, the last with a ring, lightning and an explosion |
+| dark, level 3 | a bat that has landed flies again, for 120 frames | each of the 32 flies once, for 60 |
+| dark, level 4 | 16 light balls, one to four every 16 frames for 120, each along one curve | 4, one every 16 frames for 150, each over four curves |
+| none, level 3 | 16 stars with tails | 8 without |
+| none, level 4 | every star bursts with a ring of any of eight colours and 16 pieces | every second star explodes |
+
+The curves' weights are multiplied in another order, `t * ((3 * (1 - t)) * t)`
+for America's `(3 * (1 - t)) * (t * t)`, and round differently.
+
 ## The loading card
 
 `ccLoadDisp` (0x00193e80 - 0x001955d4) centres its lines by 20 pixels a
@@ -530,8 +563,8 @@ entry), `test_toppage_rs.py` (the top page and the board),
 `test_battle_kite_rs.py` (a fight), `test_effect_rs.py`,
 `test_effect_draw_rs.py`, `test_effect_hit_rs.py`, `test_effect_str_rs.py`,
 `test_effect_skill_rs.py`, `test_effect_particle_rs.py`,
-`test_effect_misc_rs.py`, `test_effect_spell_rs.py` (effects, and the spells of
-levels 1 and 2) and `test_loaddisp_rs.py` (the loading card). They run with
+`test_effect_misc_rs.py`, `test_effect_spell_rs.py` (effects and the attack
+spells) and `test_loaddisp_rs.py` (the loading card). They run with
 `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
 A new game played off screen reaches Mac Anu: the opening, the names, the
@@ -540,6 +573,5 @@ mails, LOG IN and Orca's first talk.
 ## Unknown
 
 - The field's rules: menus, items, dungeons.
-- The spells of levels 3 and 4, whose elements (gcmn effect2.cpp) differ and are
-  not ported.
+- The bosses and their effects.
 - What the Parody Mode scenes show.

@@ -15,12 +15,14 @@ use piney_data::vu0;
 use crate::eff::Eff;
 use crate::effect::EffectCtrl;
 use crate::element::drawelm::{self, AnmObj, DrawElm, DrawKind};
-use crate::element::{Animate, Base, Element, ElmPtr};
+use crate::element::{Animate, Base, Element, ElmPtr, follow};
 use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef};
 use crate::spell::fall::{self, damage2_of, eff_skill_break_se};
 use crate::spell::{Spell, attr, bits, camera_shake, check_camera_shake_range, first, noise, strings};
 use crate::{Cx, Event, effect::debris, effect::thunder, element::ring, space, spell::pfx};
+
+mod first;
 
 /// The summoned elements' tables (gcmn), names read from the executable.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -117,9 +119,19 @@ fn out_by(x: F, ty: F, tz: F) -> V4 {
     ee::apply(&m, [x, 0, 0, ONE])
 }
 
-/// The cubic Bernstein weights of `t` as the elements work them out.
-fn bernstein(t: F) -> V4 {
+/// The cubic Bernstein weights of `t` as the elements work them out (Vol. 1
+/// of Japan multiplies in another order, which rounds otherwise).
+fn bernstein(cx: &Cx, t: F) -> V4 {
     let f4 = ee::sub(ONE, t);
+    if cx.first() {
+        let three = ee::mul(0x4040_0000, f4);
+        return [
+            ee::mul(f4, ee::mul(f4, f4)),
+            ee::mul(t, ee::mul(three, f4)),
+            ee::mul(t, ee::mul(three, t)),
+            ee::mul(t, ee::mul(t, t)),
+        ];
+    }
     let f3 = ee::mul(f4, f4);
     let f2 = ee::mul(t, t);
     [ee::mul(f3, f4), ee::mul(ee::mul(0x4040_0000, f3), t), ee::mul(ee::mul(0x4040_0000, f4), f2), ee::mul(t, f2)]
@@ -163,15 +175,24 @@ fn shake_noise(cx: &mut Cx, pos: V4) {
     }
 }
 
-/// A generator following an element's position: what its `syncPos`
-/// gives it each particle frame (the port has the owner move it).
-fn follow(cx: &mut Cx, g: Option<GenRef>, pos: V4) {
-    if let Some(g) = g.and_then(|g| cx.particles.get_mut(g))
-        && g.g_sync
+/// The hit a creature lands (`ccSkillDamage2`). On Vol. 1 of Japan none
+/// does: the spell's own system strikes.
+fn strike(cx: &mut Cx, key: Option<u32>) {
+    if let Some(k) = key
+        && !cx.first()
     {
-        g.pos = ee::vadd(g.offset, pos);
-        g.pos[3] = ONE;
+        damage2_of(cx, k);
     }
+}
+
+/// The magic circle to nothing over 30 frames from where it is.
+fn fade_circle(c: &mut DrawElm) {
+    let d = ee::sub(c.base.anim.transparency, 0);
+    if let DrawKind::MagicCircle { fade_spd, fade_limit, .. } = &mut c.kind {
+        *fade_limit = 0;
+        *fade_spd = if ee::le(d, 0) { 0 } else { ee::div(d, 0xc1f0_0000) };
+    }
+    c.base.status[0] += 1;
 }
 
 /// A generator's pause bit.
@@ -207,7 +228,7 @@ pub fn element_shock(cx: &mut Cx, pos: V4, atr: i32) {
 
 /// `effThunderShock(pos, n)` (gcmn 0x005002a0): a ring 200 at `pos`, the
 /// fall's lightning generator there (texture 11), and an explosion of kind
-/// 2 growing from 1 to 5 over 15 frames.
+/// 2 growing from 1 to 5 over 15 frames (none on Vol. 1 of Japan).
 pub fn eff_thunder_shock(cx: &mut Cx, pos: V4) {
     let mut r = ring::RingElement::new(cx, pos, VF0, [ONE; 4], 200);
     r.eny_flg = 1;
@@ -217,6 +238,9 @@ pub fn eff_thunder_shock(cx: &mut Cx, pos: V4) {
         g.pos = pos;
         g.p_tex_mod = 11;
     });
+    if cx.first() {
+        return;
+    }
     if let Some(k) = drawelm::eff_explode3(cx, pos, VF0, ONE, 2)
         && let Some(b) = cx.spells.elements.base_mut(k)
     {
@@ -283,7 +307,7 @@ impl EnergyGrow {
     /// `new ccEnergyGrowElement(gen, mov, rad, fade, n)` (gcmn 0x004fde60).
     fn new(cx: &Cx, Growth { gen_, mov, rad, fades }: Growth, n: i32) -> EnergyGrow {
         let num = ee::to_int(gen_[2]).max(0) as usize;
-        let mut energy = drawelm::particle_eff(cx, "EFF_x005");
+        let mut energy = drawelm::summons_eff(cx, "EFF_x005");
         if let Some(e) = energy.as_mut() {
             if (134..141).contains(&n) {
                 let name = &cx.spells.data.summoned.energy_clut[(n - 134) as usize];
@@ -486,10 +510,10 @@ impl SummonsSystem {
             *fade_spd = 0x3d88_8889;
         }
         let circle = cx.spells.elements.add_ptr(Element::Draw(Box::new(c)));
-        let lv = ee::from_int(level * 80);
+        let (start, most) = if cx.first() { (0x40a0_0000, 100) } else { (0x4040_0000, 80) };
         let pos = base.anim.pos;
         let growth = Growth {
-            gen_: [0x4040_0000, ONE, lv, 0],
+            gen_: [start, ONE, ee::from_int(level * most), 0],
             mov: [0x4120_0000, 0x3f00_0000, 0x42c8_0000, ONE],
             rad: [0x42c8_0000, 0x41a0_0000, 0x43fa_0000, 0x3f00_0000],
             fades: [0x4170_0000, 0x41f0_0000, 0x4170_0000, ONE],
@@ -501,6 +525,9 @@ impl SummonsSystem {
 
     /// `ccSummonsSystemElement::Main` (gcmn 0x004ed840).
     pub fn main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
+        if cx.first() {
+            return self.main_first(ctrl, cx);
+        }
         if let Some(p) = self.circle {
             let mut done = false;
             let mut drop_it = false;
@@ -512,13 +539,7 @@ impl SummonsSystem {
                         let n = *count;
                         *count = n + 1;
                         if n == 60 {
-                            let t = c.base.anim.transparency;
-                            if let DrawKind::MagicCircle { fade_spd, fade_limit, .. } = &mut c.kind {
-                                *fade_limit = 0;
-                                let d = ee::sub(t, 0);
-                                *fade_spd = if ee::le(d, 0) { 0 } else { ee::div(d, 0xc1f0_0000) };
-                            }
-                            c.base.status[0] += 1;
+                            fade_circle(c);
                         }
                     }
                     _ => {}
@@ -672,23 +693,35 @@ impl Summoned {
         Base { skill: Some(s.key), target: s.target, level, ..Base::default() }
     }
 
-    /// The generators it and its parts hold.
+    /// The drawn elements it holds, but the bolts it leaves to the manager.
+    pub fn parts(&self) -> Vec<&DrawElm> {
+        fn held(slots: &Option<Vec<HeldSlot>>) -> impl Iterator<Item = &DrawElm> {
+            slots.iter().flatten().map(|s| &s.elm)
+        }
+        match &self.kind {
+            SummonKind::Fire { elements } => elements.iter().map(|s| &s.elm).collect(),
+            SummonKind::Water { elements, ice_fall } => {
+                held(elements).chain(ice_fall.iter().flat_map(|f| f.parts())).collect()
+            }
+            SummonKind::Thunder { bolts, .. } => bolts.iter().map(|s| &s.elm).collect(),
+            SummonKind::Dark { bats, balls, dark_ball, .. } => {
+                let flying = bats.iter().chain(balls).flatten().map(|s| &s.elm);
+                flying.chain([&**dark_ball]).collect()
+            }
+            SummonKind::Soil { elements } => elements.iter().map(|s| &s.elm).collect(),
+            SummonKind::Tree { needles, .. } => held(needles).collect(),
+            SummonKind::Goblin { elements, stars, .. } => {
+                held(stars).chain(elements.iter().flatten().map(|e| &e.star)).collect()
+            }
+        }
+    }
+
+    /// The generators it holds beside its parts'.
     pub fn generators(&self) -> Vec<GenRef> {
         match &self.kind {
-            SummonKind::Dark { balls, dark_ball, .. } => {
-                let balls = balls.iter().flatten().flat_map(|b| b.elm.generators());
-                dark_ball.generators().chain(balls).collect()
-            }
             SummonKind::Tree { gp_leaf, .. } => gp_leaf.iter().copied().collect(),
-            SummonKind::Goblin { elements, stars, .. } => {
-                let stars = stars.iter().flatten().flat_map(|s| s.elm.generators());
-                let trails = elements.iter().flatten().flat_map(|e| e.gp.into_iter().chain(e.star.generators()));
-                stars.chain(trails).collect()
-            }
-            SummonKind::Fire { .. }
-            | SummonKind::Water { .. }
-            | SummonKind::Thunder { .. }
-            | SummonKind::Soil { .. } => Vec::new(),
+            SummonKind::Goblin { elements, .. } => elements.iter().flatten().filter_map(|e| e.gp).collect(),
+            _ => Vec::new(),
         }
     }
 
@@ -707,6 +740,10 @@ impl Summoned {
 
     /// Its `Main`.
     fn main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
+        // The fire and the stars stay where they were cast on America's.
+        if cx.first() || !matches!(self.kind, SummonKind::Fire { .. } | SummonKind::Goblin { .. }) {
+            self.track(cx);
+        }
         match self.kind {
             SummonKind::Fire { .. } => self.fire_main(cx),
             SummonKind::Water { .. } => self.water_main(ctrl, cx),
@@ -728,12 +765,6 @@ impl Summoned {
         }
     }
 
-    fn damage(&self, cx: &mut Cx) {
-        if let Some(k) = self.base.skill {
-            damage2_of(cx, k);
-        }
-    }
-
     /// `(W2P(tPos) + (0, 0, up))` and it back in the world.
     fn above(cx: &Cx, tp: V4, up: F) -> (V4, V4) {
         let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
@@ -751,6 +782,7 @@ impl Summoned {
         base.anim.pos = s.t_pos;
         let (top, _) = Self::above(cx, s.t_pos, 0x438c_0000);
         let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
+        let late = i32::from(!cx.first());
         let mut elements = Vec::new();
         for i in 0..n.max(0) {
             let mut elm = DrawElm::explode(cx, attr::FIRE);
@@ -766,7 +798,7 @@ impl Summoned {
             elm.base.anim.sp = p;
             let dirc = random_turn(cx);
             ring::eff_summon_ring_element(cx, p, dirc, 162);
-            elements.push(FireSlot { elm, interval: i * 5 / 2 + 1 });
+            elements.push(FireSlot { elm, interval: i * 5 / 2 + late });
         }
         Summoned { base, elm_num: n, t_pos: s.t_pos, kind: SummonKind::Fire { elements } }
     }
@@ -788,10 +820,8 @@ impl Summoned {
                     element_shock(cx, pos, attr::FIRE);
                     cx.raise(Event::Sound3d { se: 35, pos });
                     shake_noise(cx, tp);
-                    if i == 0
-                        && let Some(k) = key
-                    {
-                        damage2_of(cx, k);
+                    if i == 0 {
+                        strike(cx, key);
                     }
                 }
                 slot.elm.main(cx);
@@ -835,7 +865,7 @@ impl Summoned {
                 a.scale[0] = 0x4120_0000;
                 a.scale[1] = 0x4120_0000;
                 a.scale[2] = 0x4120_0000;
-                slot.interval = i as i32 * 5 / 2 + 1;
+                slot.interval = i as i32 * 5 / 2 + i32::from(!cx.first());
                 let dirc = random_turn(cx);
                 ring::eff_summon_ring_element(cx, p, dirc, 161);
             }
@@ -847,7 +877,6 @@ impl Summoned {
     /// `ccWaterSummonsElement::Main` (gcmn 0x004f2320): level 3 the ice
     /// fall, then (it deleted) the hit and the end; level 4 the bubbles.
     fn water_main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
-        self.track(cx);
         let tp = self.t_pos;
         let key = self.base.skill;
         let level = self.base.level;
@@ -856,9 +885,7 @@ impl Summoned {
             if let Some(f) = ice_fall.as_mut() {
                 f.main(ctrl, cx);
                 if f.base.del_flag != 0 {
-                    if let Some(k) = key {
-                        damage2_of(cx, k);
-                    }
+                    strike(cx, key);
                     self.base.del_flag = 1;
                 }
             }
@@ -872,11 +899,13 @@ impl Summoned {
             }
             slot.interval -= 1;
             if slot.interval <= 0 {
-                if slot.interval == 0 {
+                let pos = slot.elm.base.anim.pos;
+                if slot.interval == 0 && cx.first() {
+                    Self::burst_bubble(ctrl, cx, i, pos, tp);
+                } else if slot.interval == 0 {
                     let mut r = VF0;
                     r[0] = ee::deg2rad(-16384);
                     r[2] = cx.rand_f(PI);
-                    let pos = slot.elm.base.anim.pos;
                     debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x4234_0000, n: 10 }, attr::WATER);
                     ring::eff_summon_ring_element(cx, pos, r, 161);
                     if i & 3 == 0 {
@@ -886,10 +915,8 @@ impl Summoned {
                     if i & 1 != 0 {
                         element_shock(cx, pos, attr::WATER);
                     }
-                    if i == 0
-                        && let Some(k) = key
-                    {
-                        damage2_of(cx, k);
+                    if i == 0 {
+                        strike(cx, key);
                     }
                 }
                 slot.elm.main(cx);
@@ -910,7 +937,7 @@ impl Summoned {
         let (_, p) = Self::above(cx, s.t_pos, 0x438c_0000);
         base.anim.pos = p;
         base.anim.sp = p;
-        let bolts = (0..6).map(|_| ThunderSlot { elm: DrawElm::thunder(cx), status: 0 }).collect();
+        let bolts = (0..Self::bolts(cx)).map(|_| ThunderSlot { elm: DrawElm::thunder(cx), status: 0 }).collect();
         let small = Box::new([SmallThunder { thunder: None, status: 0 }; 16]);
         let mut e = Summoned {
             base,
@@ -920,6 +947,12 @@ impl Summoned {
         };
         e.thunder_init(cx);
         e
+    }
+
+    /// How many bolts strike, and how many of the small ones level 4 looks
+    /// after.
+    fn bolts(cx: &Cx) -> usize {
+        if cx.first() { 12 } else { 6 }
     }
 
     /// `(|(int)ccRandF(100)|, 0, 0, 1)` turned about z at random.
@@ -993,7 +1026,8 @@ impl Summoned {
     }
 
     /// The bolts' pass: each one's `Main`, and as each strikes the hit's
-    /// sounds, shake and (the sixth) a ring; true when all are done.
+    /// sounds, shake and (the sixth; on Vol. 1 of Japan every one) a ring;
+    /// true when all are done.
     fn thunder_bolts(&mut self, cx: &mut Cx, four: bool) -> bool {
         let tp = self.t_pos;
         let key = self.base.skill;
@@ -1011,10 +1045,10 @@ impl Summoned {
             }
             b.status += 1;
             let ep = b.elm.base.anim.ep;
-            if i == 5 {
+            if i == 5 || cx.first() {
                 eff_thunder_shock(cx, ep);
-                if four && let Some(k) = key {
-                    damage2_of(cx, k);
+                if four {
+                    strike(cx, key);
                 }
             }
             // The hit's sounds, once: on Infection only when the shake is
@@ -1030,11 +1064,8 @@ impl Summoned {
             if near {
                 camera_shake(cx, 2, 2, 30, 2);
             }
-            if !four
-                && i == 0
-                && let Some(k) = key
-            {
-                damage2_of(cx, k);
+            if !four && i == 0 {
+                strike(cx, key);
             }
         }
         all
@@ -1042,7 +1073,6 @@ impl Summoned {
 
     /// `ccThunderSummonsElement::Main` (gcmn 0x004f30a0).
     fn thunder_main(&mut self, cx: &mut Cx) {
-        self.track(cx);
         match self.base.level {
             3 => {
                 if self.thunder_bolts(cx, false) {
@@ -1066,7 +1096,7 @@ impl Summoned {
                 }
                 let dirc = self.base.anim.dirc;
                 let SummonKind::Thunder { small, .. } = &mut self.kind else { return };
-                for s in small.iter_mut().take(6) {
+                for s in small.iter_mut().take(Self::bolts(cx)) {
                     let Some(p) = s.thunder else { continue };
                     let (struck, ep, gone) = match cx.spells.elements.get_ptr(p) {
                         Some(Element::Draw(e)) => (e.base.status[0] != 0, e.base.anim.ep, e.base.del_flag != 0),
@@ -1122,14 +1152,19 @@ impl Summoned {
             }
             bats = Some(v);
         } else if level == 4 {
-            let mut v: Vec<SplineSlot> = (0..4).map(|_| blank(DrawElm::light_ball())).collect();
-            for i in 0..4 {
+            let n = if cx.first() { 16 } else { 4 };
+            let mut v: Vec<SplineSlot> = (0..n).map(|_| blank(DrawElm::light_ball())).collect();
+            for i in 0..n {
                 v[i].elm.light_ball_init(cx, p, 8);
                 if let DrawKind::LightBall { gp_ball, .. } = v[i].elm.kind {
                     pause(cx, gp_ball, true);
                 }
                 v[i].status = 0;
                 v[i].t = 0;
+                if cx.first() {
+                    v[i].cp = [VF0; 2];
+                    continue;
+                }
                 v[i].add_time = ee::add(0x3d23_d70a, cx.rand_f(0x3c23_d70a));
                 v[i].time_mode = 0;
                 // The game writes the first ball's spP and epP each time.
@@ -1259,7 +1294,9 @@ impl Summoned {
 
     /// `ccDarkSummonsElement::Main` (gcmn 0x004f3f80).
     fn dark_main(&mut self, cx: &mut Cx) {
-        self.track(cx);
+        if cx.first() {
+            return self.dark_main_first(cx);
+        }
         let tp = self.t_pos;
         let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
         match self.base.level {
@@ -1275,7 +1312,7 @@ impl Summoned {
                     b.elm.main(cx);
                     let t = b.t;
                     let m = [b.sp, b.cp[0], b.cp[1], b.ep];
-                    let mut p = ee::apply(&m, bernstein(t));
+                    let mut p = ee::apply(&m, bernstein(cx, t));
                     p[3] = ONE;
                     let w = space::p2w(p, player, bounds);
                     let cur = space::w2p(b.elm.base.anim.pos, player, bounds);
@@ -1304,15 +1341,12 @@ impl Summoned {
                 }
                 if let SummonKind::Dark { dark_ball, .. } = &mut self.kind {
                     dark_ball.main(cx);
-                    let (pos, gs) = (dark_ball.base.anim.pos, dark_gens(dark_ball));
-                    follow(cx, gs.0, pos);
-                    follow(cx, gs.1, pos);
                 }
                 let c = self.base.count;
                 if c >= 60 {
                     if all {
                         self.base.del_flag = 1;
-                        self.damage(cx);
+                        strike(cx, self.base.skill);
                     }
                 } else if c & 0x20 == 0 {
                     self.entry_bat(cx);
@@ -1334,7 +1368,7 @@ impl Summoned {
                     let SummonKind::Dark { balls: Some(balls), .. } = &self.kind else { return };
                     if balls.iter().all(|b| b.status == 0) {
                         self.base.del_flag = 1;
-                        self.damage(cx);
+                        strike(cx, self.base.skill);
                     }
                 }
                 let pos = self.base.anim.pos;
@@ -1345,7 +1379,7 @@ impl Summoned {
                         continue;
                     }
                     let m = [b.sp, b.cp[0], b.cp[0], b.cp[0]];
-                    let mut p = ee::apply(&m, bernstein(t));
+                    let mut p = ee::apply(&m, bernstein(cx, t));
                     p[3] = ONE;
                     b.elm.base.anim.pos = space::p2w(p, player, bounds);
                     let gp = match b.elm.kind {
@@ -1371,13 +1405,9 @@ impl Summoned {
                         }
                     }
                     b.t = t;
-                    follow(cx, gp, b.elm.base.anim.pos);
                 }
                 if let SummonKind::Dark { dark_ball, .. } = &mut self.kind {
                     dark_ball.main(cx);
-                    let (pos, gs) = (dark_ball.base.anim.pos, dark_gens(dark_ball));
-                    follow(cx, gs.0, pos);
-                    follow(cx, gs.1, pos);
                 }
             }
             _ => {}
@@ -1421,7 +1451,6 @@ impl Summoned {
 
     /// `ccSoilSummonsElement::Main` (gcmn 0x004f5390).
     fn soil_main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
-        self.track(cx);
         let tp = self.t_pos;
         let key = self.base.skill;
         let level = self.base.level;
@@ -1472,10 +1501,8 @@ impl Summoned {
                             Burst { p: pos, r: d, v: 0x4234_0000, n: 4 },
                             attr::SOIL,
                         );
-                        if i == 0
-                            && let Some(k) = key
-                        {
-                            damage2_of(cx, k);
+                        if i == 0 {
+                            strike(cx, key);
                         }
                         cx.raise(Event::Sound3d { se: 65, pos });
                         slot.elm.base.del_flag = 1;
@@ -1601,7 +1628,6 @@ impl Summoned {
     /// `ccTreeSummonsElement::Main` (gcmn 0x004f6420).
     fn tree_main(&mut self, cx: &mut Cx) {
         let alpha = self.base.anim.transparency;
-        self.track(cx);
         let tp = self.t_pos;
         let key = self.base.skill;
         let half = ee::vscale(self.base.anim.scale, 0x3f00_0000);
@@ -1652,9 +1678,7 @@ impl Summoned {
                 if c >= 120 {
                     if c == 120 {
                         pause(cx, g, true);
-                        if let Some(k) = key {
-                            damage2_of(cx, k);
-                        }
+                        strike(cx, key);
                     }
                     if self.base.anim.animate_fade() {
                         self.base.del_flag = 1;
@@ -1699,7 +1723,7 @@ impl Summoned {
                                 space::w2p(n.cp[1], player, bounds),
                                 space::w2p(an.ep, player, bounds),
                             ];
-                            let mut p = space::p2w(ee::apply(&m, bernstein(n.t)), player, bounds);
+                            let mut p = space::p2w(ee::apply(&m, bernstein(cx, n.t)), player, bounds);
                             p[3] = ONE;
                             let cur = space::w2p(an.pos, player, bounds);
                             let q = space::w2p(p, player, bounds);
@@ -1717,10 +1741,8 @@ impl Summoned {
                                 let r = random_turn(cx);
                                 ring::eff_summon_ring_element(cx, p, r, 196);
                                 eff_skill_break_se(cx, p, attr::WIND);
-                                if i == 0
-                                    && let Some(k) = key
-                                {
-                                    damage2_of(cx, k);
+                                if i == 0 {
+                                    strike(cx, key);
                                 }
                             }
                             all = false;
@@ -1767,7 +1789,7 @@ impl Summoned {
         let mut elements = None;
         let mut stars = None;
         if level == 3 {
-            let mut v: Vec<HeldSlot> = (0..8)
+            let mut v: Vec<HeldSlot> = (0..if cx.first() { 16 } else { 8 })
                 .map(|_| HeldSlot { elm: DrawElm::star(cx), status: 0, interval: 0, cp: [[0; 4]; 2], t: 0 })
                 .collect();
             for (i, st) in v.iter_mut().enumerate() {
@@ -1845,7 +1867,8 @@ impl Summoned {
         let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
         let epp = space::w2p(self.base.anim.ep, player, bounds);
         let SummonKind::Goblin { gen_pos, gen_pos_p, elements: Some(els), .. } = &mut self.kind else { return };
-        let (gpos, gpp) = (*gen_pos, *gen_pos_p);
+        let gpos = *gen_pos;
+        let gpp = if cx.first() { space::w2p(gpos, player, bounds) } else { *gen_pos_p };
         let mut from = 0;
         for _ in 0..n {
             let Some(r) = (0..8).find(|&a| els.get(from + a).is_some_and(|e| e.status == 0)) else { return };
@@ -1902,6 +1925,11 @@ impl Summoned {
                             st.interval = iv - 1;
                             if iv < 0 {
                                 st.status += 1;
+                                if cx.first()
+                                    && let DrawKind::Star { gp_tail, .. } = st.elm.kind
+                                {
+                                    pause(cx, gp_tail, false);
+                                }
                                 cx.raise(Event::Sound3d { se: 75, pos: st.elm.base.anim.pos });
                             }
                         }
@@ -1931,18 +1959,16 @@ impl Summoned {
                                 debris::eff_radiate_something2(ctrl, cx, Burst { p: ep, r, v: 0x4234_0000, n: 16 }, -1);
                                 st.status += 1;
                             }
-                            follow(cx, gp, st.elm.base.anim.pos);
                         }
                         _ => {}
                     }
                 }
                 if all {
-                    if let Some(k) = key {
-                        damage2_of(cx, k);
-                    }
+                    strike(cx, key);
                     self.base.del_flag = 1;
                 }
             }
+            4 if cx.first() => self.stars_main_first(ctrl, cx),
             4 => {
                 let tp = self.t_pos;
                 let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
@@ -1959,7 +1985,7 @@ impl Summoned {
                         space::w2p(e.cp_p[1], player, bounds),
                         space::w2p(e.ep_p, player, bounds),
                     ];
-                    let mut p = space::p2w(ee::apply(&m, bernstein(e.t)), player, bounds);
+                    let mut p = space::p2w(ee::apply(&m, bernstein(cx, e.t)), player, bounds);
                     p[3] = ONE;
                     let w = space::p2w(p, player, bounds);
                     let t = ee::add(e.t, e.spd);
@@ -1976,9 +2002,8 @@ impl Summoned {
                     e.pos = w;
                     e.star.base.anim.pos = w;
                     e.star.main(cx);
-                    follow(cx, e.gp, e.pos);
-                    if let DrawKind::Star { gp_tail, .. } = e.star.kind {
-                        follow(cx, gp_tail, e.star.base.anim.pos);
+                    if let Some(g) = e.gp {
+                        follow(cx, g, e.pos);
                     }
                     all = false;
                 }
@@ -1989,22 +2014,12 @@ impl Summoned {
                         self.goblin_entry(cx, 3);
                     }
                 } else if all {
-                    if let Some(k) = key {
-                        damage2_of(cx, k);
-                    }
+                    strike(cx, key);
                     self.base.del_flag = 1;
                 }
             }
             _ => {}
         }
-    }
-}
-
-/// The dark ball's two generators.
-fn dark_gens(b: &DrawElm) -> (Option<GenRef>, Option<GenRef>) {
-    match b.kind {
-        DrawKind::DarkBall { gp_star, gp_conv, .. } => (gp_star, gp_conv),
-        _ => (None, None),
     }
 }
 

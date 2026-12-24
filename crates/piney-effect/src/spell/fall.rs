@@ -13,6 +13,7 @@ use crate::effect::debris;
 use crate::effect::thunder::{self, Lightning, ThunderData};
 use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR};
 use crate::element::drawelm::{self, DrawElm};
+use crate::element::ring::eff_summon_ring_element;
 use crate::element::{Base, Element};
 use crate::particle::{FfParam, GenParam};
 use crate::spell::{Spell, attr, bits, camera_shake, check_camera_shake_range, first, noise};
@@ -544,6 +545,11 @@ pub struct FallElement {
 }
 
 impl FallElement {
+    /// The pieces it drops.
+    pub fn parts(&self) -> impl Iterator<Item = &DrawElm> {
+        self.elements.iter().map(|s| &s.elm)
+    }
+
     /// `new ccFallElement(skill, attr, level)` (gcmn 0x004e9610), levels 3
     /// and 4 (level 2's spiral is not reached by `FallSystem`).
     pub fn new(cx: &mut Cx, s: &Spell, atr: i32, level: i32) -> FallElement {
@@ -621,7 +627,8 @@ impl FallElement {
         e
     }
 
-    /// `ccFallElement::Main` (gcmn 0x004ea300).
+    /// `ccFallElement::Main` (gcmn 0x004ea300). On Vol. 1 of Japan
+    /// (0x004a2170) the meteors hurt the target where it stands now, ice too.
     pub fn main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
         let cnt = self.base.count;
         self.base.count = cnt + 1;
@@ -675,8 +682,12 @@ impl FallElement {
             }
             done = false;
         }
-        if atr != attr::WATER && self.hit_now(cnt, &cx.spells.data.fall.hits.clone(), 5) {
-            damage2_of(cx, self.skill);
+        if self.hit_now(cnt, &cx.spells.data.fall.hits.clone(), 5) {
+            if cx.first() {
+                damage_where_it_stands(cx, self.skill, self.base.target);
+            } else if atr != attr::WATER {
+                damage2_of(cx, self.skill);
+            }
         }
         if done {
             self.base.count = 0;
@@ -689,7 +700,8 @@ impl FallElement {
     }
 
     /// `ccFallElement::Shock(pos)` (gcmn 0x004ea6c0): an explosion, the
-    /// debris (`effRadiateSomething2`), a shake, the sound.
+    /// debris (`effRadiateSomething2`), a shake, the sound. On Vol. 1 of Japan
+    /// (0x004a27b0) more debris, faster, and at level 4 a ring.
     fn shock(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4) {
         let r = [ee::deg2rad(-16384), 0, cx.rand_f(PI), ONE];
         let kind = match self.base.attr & 0xfc {
@@ -701,7 +713,21 @@ impl FallElement {
             _ => 0,
         };
         drawelm::eff_explode3(cx, pos, VF0, 0x4000_0000, kind);
-        debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x41a0_0000, n: 4 }, self.base.attr & 0xfc);
+        let (v, n) = if cx.first() { (0x4234_0000, 16) } else { (0x41a0_0000, 4) };
+        debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v, n }, self.base.attr & 0xfc);
+        if cx.first() && self.base.level == 4 {
+            let ring = match self.base.attr & 0xfc {
+                attr::SOIL => Some(167),
+                attr::DARK => Some(165),
+                attr::WATER => Some(161),
+                attr::FIRE => Some(162),
+                _ => None,
+            };
+            if let Some(ring) = ring {
+                let dirc = [0, cx.rand_f(PI), 0, ONE];
+                eff_summon_ring_element(cx, pos, dirc, ring);
+            }
+        }
         if check_camera_shake_range(cx, pos) {
             camera_shake(cx, 2, 2, 3, 2);
         }
@@ -718,8 +744,13 @@ impl FallElement {
 }
 
 /// `ccSkillDamage2(creator, target, tPos, tType, &acFlag, ID)` of a spell
-/// still on `SkillEntryTop`.
+/// still on `SkillEntryTop`; on Vol. 1 of Japan `ccSkillDamage(creator, tPos,
+/// tType, ID)`.
 pub(crate) fn damage2_of(cx: &mut Cx, key: u32) {
+    if cx.first() {
+        let pos = cx.spells.get(key).map_or(VF0, |s| s.t_pos);
+        return damage_at(cx, key, pos);
+    }
     if !cx.spells.entry_check(key) {
         return;
     }
@@ -732,6 +763,22 @@ pub(crate) fn damage2_of(cx: &mut Cx, key: u32) {
         ttype: s.t_type,
         sid: s.id,
     });
+}
+
+/// `ccSkillDamage(creator, pos, tType, ID)` of a spell.
+fn damage_at(cx: &mut Cx, key: u32, pos: V4) {
+    if let Some(s) = cx.spells.get(key).cloned() {
+        cx.raise(Event::SkillDamageAt { attacker: s.creator, pos, ttype: s.t_type, sid: s.id });
+    }
+}
+
+/// Vol. 1 of Japan's `ccSkillDamage(creator, target's place, tType, ID)` of
+/// the falls: nothing once the target is off the lists.
+fn damage_where_it_stands(cx: &mut Cx, key: u32, target: Option<CharRef>) -> bool {
+    let Some(target) = target.filter(|&t| cx.host.check_target(t)) else { return false };
+    let pos = cx.host.char_pos(target);
+    damage_at(cx, key, pos);
+    true
 }
 
 /// One of `ccThunderFallElement`'s `ELEMENT_T`s (12 bytes).
@@ -759,7 +806,8 @@ pub struct ThunderFallElement {
 impl ThunderFallElement {
     /// `new ccThunderFallElement(skill, level)` (gcmn 0x004ea890): bolts
     /// from 2000 up within 300 of the target (a random bearing) down 2100
-    /// (to the target when no model is hit), 5 frames apart.
+    /// (to the target when no model is hit), 5 frames apart; every other one
+    /// is heard, on Vol. 1 of Japan (0x004a2a40) each.
     pub fn new(cx: &mut Cx, s: &Spell, level: i32) -> ThunderFallElement {
         let n = cx.spells.data.fall.bolts.get((level - 1) as usize).copied().unwrap_or(0);
         let base = Base { level, target: s.target, ..Base::default() };
@@ -787,7 +835,7 @@ impl ThunderFallElement {
                 a.pos = sp;
                 a.scale[..3].fill(0x4000_0000);
                 e.elements.push(ThunderFallSlot { elm, interval: i * 5, status: 0 });
-                if i & 1 != 0 {
+                if i & 1 != 0 || cx.first() {
                     cx.raise(Event::Sound3dNote { se: 41, pos: ep, note: 67 });
                 }
             }
@@ -795,8 +843,10 @@ impl ThunderFallElement {
         e
     }
 
-    /// `ccThunderFallElement::Main` (gcmn 0x004eae10).
-    pub fn main(&mut self, cx: &mut Cx) {
+    /// `ccThunderFallElement::Main` (gcmn 0x004eae10). On Vol. 1 of Japan
+    /// (0x004a2f60) the bolts hurt the target where it stands now, and nothing
+    /// follows the last.
+    pub fn main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
         let cnt = self.base.count;
         self.base.count = cnt + 1;
         let mut done = true;
@@ -819,14 +869,26 @@ impl ThunderFallElement {
             slot.elm.main(cx);
             if slot.elm.base.end_flag != 0 && slot.status == 0 {
                 let ep = slot.elm.base.anim.ep;
-                self.shock(cx, ep);
+                if cx.first() {
+                    self.shock_first(ctrl, cx, ep);
+                } else {
+                    self.shock(cx, ep);
+                }
                 self.elements[i].status += 1;
             }
             done = false;
         }
         let hits = cx.spells.data.fall.bolt_hits;
-        if hits.iter().any(|&h| cnt == h + 25) && cx.spells.entry_check(self.skill) {
-            damage2_of(cx, self.skill);
+        let hit = hits.iter().any(|&h| cnt == h + 25);
+        let hit = if cx.first() {
+            hit && damage_where_it_stands(cx, self.skill, self.base.target)
+        } else {
+            if hit {
+                damage2_of(cx, self.skill);
+            }
+            hit && cx.spells.entry_check(self.skill)
+        };
+        if hit {
             let tp = cx.spells.get(self.skill).map_or(VF0, |s| s.t_pos);
             if check_camera_shake_range(cx, tp) {
                 noise(cx, 20);
@@ -835,6 +897,8 @@ impl ThunderFallElement {
         }
         if done {
             self.base.del_flag = 1;
+        }
+        if done && !cx.first() {
             let (param, ff) = (cx.spells.data.fall.thunder_gen, cx.spells.data.fall.thunder_ff);
             let tp = self.t_pos;
             pfx::start_param(cx, param, [Some(ff[0]), Some(ff[1]), None, None], |g| {
@@ -870,6 +934,29 @@ impl ThunderFallElement {
         } else {
             drawelm::eff_explode3(cx, pos, VF0, 0x4000_0000, 2);
         }
+        cx.raise(Event::Sound3dNote { se: 41, pos, note: 67 });
+        eff_skill_break_se(cx, pos, attr::THUNDER);
+    }
+
+    /// Vol. 1 of Japan's `Shock(pos)` (gcmn 0x004a31a0): a ring on the
+    /// ground, from level 4 the thunder's particles and eight rings about it,
+    /// before that an explosion; debris always.
+    fn shock_first(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4) {
+        eff_summon_ring_element(cx, pos, VF0, 177);
+        if self.base.level == 4 {
+            let (param, ff) = (cx.spells.data.fall.thunder_gen, cx.spells.data.fall.thunder_ff);
+            pfx::start_param(cx, param, [Some(ff[0]), Some(ff[1]), None, None], |g| g.pos = pos);
+            for _ in 0..8 {
+                let dirc = [0, cx.rand_f(PI), cx.rand_f(PI), ONE];
+                eff_summon_ring_element(cx, pos, dirc, 161);
+            }
+            let tp = cx.spells.get(self.skill).map_or(self.t_pos, |s| s.t_pos);
+            cx.raise(Event::Sound3dNote { se: 56, pos: tp, note: 72 });
+        } else {
+            drawelm::eff_explode3(cx, pos, VF0, 0x4000_0000, 2);
+        }
+        let r = [ee::deg2rad(-16384), 0, cx.rand_f(PI), ONE];
+        debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x4234_0000, n: 4 }, self.base.attr);
         cx.raise(Event::Sound3dNote { se: 41, pos, note: 67 });
         eff_skill_break_se(cx, pos, attr::THUNDER);
     }

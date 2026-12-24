@@ -14,6 +14,7 @@ use crate::ee::{self, F, ONE, V4};
 use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR};
 use crate::element::drawelm::{self, DrawElm};
 use crate::element::{Base, Element};
+use crate::particle::cc_particle_explode;
 use crate::spell::fall::eff_skill_break_se;
 use crate::spell::{attr, camera_shake, check_camera_shake_range, first, noise};
 use crate::{CharRef, Cx, Event, effect::debris, effect::thunder, effect::tornado, element::ring, space};
@@ -575,6 +576,13 @@ impl ConvergenceElement {
         }
     }
 
+    /// Whether a piece coming out is to be heard: America's discs look at
+    /// `m_generateSEOne` as it was when `Main` began, so every piece of that
+    /// frame is; Vol. 1 of Japan's looks at it now, so only the first.
+    fn unheard(&self, cx: &Cx, at_start: i32) -> bool {
+        (if cx.first() { self.generate_se_one } else { at_start }) == 0
+    }
+
     /// Inline `AnimateFade` and `AnimateScale` of a piece growing: true
     /// once both are over.
     fn grow(a: &mut crate::element::Animate) -> bool {
@@ -627,7 +635,7 @@ impl ConvergenceElement {
                 done = false;
                 continue;
             }
-            if gen_se == 0 {
+            if self.unheard(cx, gen_se) {
                 cx.raise(Event::Sound3d { se: 63, pos: self.t_pos });
                 self.generate_se_one = 1;
             }
@@ -658,9 +666,14 @@ impl ConvergenceElement {
                     let life = slot.life;
                     slot.life = life - 1;
                     if life < 0 || slot.elm.base.anim.animate_pos(player, bounds) {
-                        self.shock3(ctrl, cx, pos);
-                        if i == n - 1 && self.base.attr == attr::THUNDER {
-                            self.thunder_generator(cx);
+                        if cx.first() {
+                            // The game leaves the ring's turn unset.
+                            self.shock_first(ctrl, cx, pos, [0; 4]);
+                        } else {
+                            self.shock3(ctrl, cx, pos);
+                            if i == n - 1 && self.base.attr == attr::THUNDER {
+                                self.thunder_generator(cx);
+                            }
                         }
                         self.shock_se(cx);
                         self.elements[i].elm.base.del_flag = 1;
@@ -693,7 +706,7 @@ impl ConvergenceElement {
                 0 => {
                     self.elements[i].interval -= 1;
                     if self.elements[i].interval <= 0 {
-                        if gen_se == 0 {
+                        if self.unheard(cx, gen_se) {
                             self.generate_se_one = 1;
                             cx.raise(Event::Sound3d { se: 63, pos });
                         }
@@ -760,7 +773,15 @@ impl ConvergenceElement {
             return;
         }
         let tp = self.t_pos;
-        self.shock4(ctrl, cx, tp);
+        if cx.first() {
+            for i in 0..self.elements.len().min(10) {
+                let a = &self.elements[i].elm.base.anim;
+                let (pos, dirc) = (a.pos, a.dirc);
+                self.shock_first(ctrl, cx, pos, dirc);
+            }
+        } else {
+            self.shock4(ctrl, cx, tp);
+        }
         cx.raise(Event::Sound3d { se: 56, pos: tp });
         cx.raise(Event::Sound3d { se: 35, pos: tp });
         if self.base.attr == attr::WATER {
@@ -826,6 +847,37 @@ impl ConvergenceElement {
                 );
             }
             _ => {}
+        }
+    }
+
+    /// Vol. 1 of Japan's `Shock(pos, dirc)` (gcmn 0x004a4a80), of both
+    /// levels: the element's ring, water's debris, fire's two bursts.
+    fn shock_first(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4, dirc: V4) {
+        let r = [ee::deg2rad(-16384), 0, cx.rand_f(ee::PI), ONE];
+        let atr = self.base.attr & 0xfc;
+        let ring = match atr {
+            attr::WATER => {
+                let burst = Burst { p: pos, r, v: 0x4234_0000, n: self.base.level * 5 / 2 };
+                debris::eff_radiate_something(ctrl, cx, burst, atr);
+                161
+            }
+            attr::FIRE => {
+                for up in [0x4170_0000, 0x4120_0000] {
+                    cc_particle_explode(cx, pos, [0, 0, up, ONE], 0x40a0_0000, 1);
+                }
+                162
+            }
+            attr::THUNDER => 161,
+            attr::DARK => 165,
+            attr::WIND => 164,
+            _ => -1,
+        };
+        if ring != -1 {
+            ring::eff_summon_ring_element(cx, pos, dirc, ring);
+        }
+        if check_camera_shake_range(cx, self.t_pos) {
+            noise(cx, 20);
+            camera_shake(cx, 2, 2, 20, 2);
         }
     }
 

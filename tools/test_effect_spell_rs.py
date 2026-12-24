@@ -53,6 +53,7 @@ are killed or paused, and both random generators' states are compared.
 Skipped when the disc is not extracted or cargo is missing.
 """
 
+import itertools
 import os
 import random
 import shutil
@@ -355,15 +356,13 @@ class SpellMachine(base.EffectMachine):
         # prologue (ra saved): the locals cleared, the move done, then on.
         # OUT's and QUA's recompiled frames keep them elsewhere.
         late = volume.NAME in ("outbreak", "quarantine")
-        for pc, early, later in ((0x004FCF00, 160, 112),   # ccTreeUpheavalElement::Draw's throw
-                                 (0x004EE724, 64, 80),     # ccIceUpheavalMngrElement::Delete's
-                                 (0x004F7040, 192, 256)):  # ccGoblinSummonsElement's rings
-            if FIRST:
-                continue
-            lo = later if late else early
-            m.hooks[inf_va(pc)] = self.zeroing(inf_va(pc), lo, lo + 16)
-        if not FIRST:
-            m.hooks[inf_va(0x004F80DC)] = self.goblin_status
+        for pc, lo in ((0x004A3DD4, 256),       # ccConvergenceElement::Main's rings
+                       (0x004A62B0, 48)) if FIRST else (              # ccIceUpheavalMngrElement::Delete's
+                       (inf_va(0x004FCF00), 112 if late else 160),    # ccTreeUpheavalElement::Draw's throw
+                       (inf_va(0x004EE724), 80 if late else 64),      # ccIceUpheavalMngrElement::Delete's
+                       (inf_va(0x004F7040), 256 if late else 192)):   # ccGoblinSummonsElement's rings
+            m.hooks[pc] = self.zeroing(pc, lo, lo + 16)
+        m.hooks[0x004AF9AC if FIRST else inf_va(0x004F80DC)] = self.goblin_status
 
     @staticmethod
     def goblin_status(mm, *a):
@@ -371,10 +370,11 @@ class SpellMachine(base.EffectMachine):
         element's status (lw v1, 544(v1)); after its first find it counts
         from that element and reads past the table's end, into whatever the
         heap holds there. Such a read answers busy, as the port takes it."""
+        at, size, back = (0x5B0, 640, 0x004AF9B0) if FIRST else (0x5C0, 688, inf_va(0x004F80E0))
         e = mm.r[3] & 0xFFFFFFFF
-        table = mm.load((mm.r[19] & 0xFFFFFFFF) + 0x5C0, 4)
-        mm.r[3] = mm.load(e + 544, 4, True) if e < table + 8 * 688 else 1
-        mm.r[31] = inf_va(0x004F80E0)
+        table = mm.load((mm.r[19] & 0xFFFFFFFF) + at, 4)
+        mm.r[3] = mm.load(e + 544, 4, True) if e < table + 8 * size else 1
+        mm.r[31] = back
         return mm.r[2] & 0xFFFFFFFF
 
     @staticmethod
@@ -383,9 +383,10 @@ class SpellMachine(base.EffectMachine):
             sp = mm.r[29] & 0xFFFFFFFF
             for o in range(lo, hi, 4):
                 mm.store(sp + o, 4, 0)
-            # The hooked `move rd, rs` (daddu rd, rs, $zero), done here.
+            # The hooked `move rd, rs` (daddu or paddub rd, rs, $zero), done
+            # here.
             w = mm.load(pc, 4)
-            assert w >> 26 == 0 and w & 0x1F07FF == 0x2D, "0x%08x: not a move" % pc
+            assert w & 0xFC1F07FF in (0x2D, 0x70000628), "0x%08x: not a move" % pc
             mm.r[(w >> 11) & 31] = mm.r[(w >> 21) & 31]
             mm.r[31] = pc + 4
             return mm.r[2] & 0xFFFFFFFF
@@ -823,14 +824,14 @@ class SpellMachine(base.EffectMachine):
         return [eff_index(self, a), self.rvec(a + 0x10), m.load(a + 0x20, 4), m.load(a + 0x24, 4),
                 m.load(a + 0x28, 4), m.load(a + 0x2C, 4), m.load(a + 0x34, 4), m.load(a + 0x62, 2), clut]
 
-    def struct_array(self, e, cls, field, n, stride):
+    def struct_array(self, e, cls, field, n):
         """The `n` structs a member of `e` points at, each by DWARF."""
         for name, off, t, _, _ in fields(cls):
             if name == field:
                 arr = self.m.load(e + off, 4)
                 if not arr:
                     return None
-                members = die_fields(t[1][2])
+                members, stride = die_fields(t[1][2]), dwarf().sizeof(t[1])
                 return [read_members(self.m, arr + stride * i, members, self.ptr) for i in range(n)]
         raise KeyError(field)
 
@@ -848,29 +849,26 @@ class SpellMachine(base.EffectMachine):
                            for i in range(n)] if arr else None
 
     def expand_ccWaterSummonsElement(self, e, d):
-        d["m_elements"] = self.struct_array(e, "ccWaterSummonsElement", "m_elements", self.m.load(e + 0x590, 4, True),
-                                            0x1B0)
+        d["m_elements"] = self.struct_array(e, "ccWaterSummonsElement", "m_elements", self.m.load(e + 0x590, 4, True))
         d["m_iceFall"] = self.owned(e, 0x5A8)
 
     def expand_ccDarkSummonsElement(self, e, d):
-        d["m_elements"] = self.struct_array(e, "ccDarkSummonsElement", "m_elements", 32, 0x200)
-        d["m_ballTbl"] = self.struct_array(e, "ccDarkSummonsElement", "m_ballTbl", 4, 0x1E0)
+        d["m_elements"] = self.struct_array(e, "ccDarkSummonsElement", "m_elements", 32)
+        d["m_ballTbl"] = self.struct_array(e, "ccDarkSummonsElement", "m_ballTbl", 16 if FIRST else 4)
         d["m_darkBall"] = self.owned(e, 0x5B4)
 
     def expand_ccSoilSummonsElement(self, e, d):
-        d["m_elements"] = self.struct_array(e, "ccSoilSummonsElement", "m_elements", self.m.load(e + 0x590, 4, True),
-                                            0x1B0)
+        d["m_elements"] = self.struct_array(e, "ccSoilSummonsElement", "m_elements", self.m.load(e + 0x590, 4, True))
 
     def expand_ccTreeSummonsElement(self, e, d):
-        d["m_needleTbl"] = self.struct_array(e, "ccTreeSummonsElement", "m_needleTbl", 32, 0x1E0)
+        d["m_needleTbl"] = self.struct_array(e, "ccTreeSummonsElement", "m_needleTbl", 32)
 
     def expand_ccGoblinSummonsElement(self, e, d):
-        d["m_elements"] = self.struct_array(e, "ccGoblinSummonsElement", "m_elements", 8, 0x2B0)
-        d["m_starTbl"] = self.struct_array(e, "ccGoblinSummonsElement", "m_starTbl", 8, 0x220)
+        d["m_elements"] = self.struct_array(e, "ccGoblinSummonsElement", "m_elements", 8)
+        d["m_starTbl"] = self.struct_array(e, "ccGoblinSummonsElement", "m_starTbl", 16 if FIRST else 8)
 
     def expand_ccEnergyGrowElement(self, e, d):
-        d["m_energyTbl"] = self.struct_array(e, "ccEnergyGrowElement", "m_energyTbl", self.m.load(e + 0x204, 4, True),
-                                             0x40)
+        d["m_energyTbl"] = self.struct_array(e, "ccEnergyGrowElement", "m_energyTbl", self.m.load(e + 0x204, 4, True))
 
     def expand_ccExplodeElement(self, e, d):
         d["subst"] = getattr(self, "anm_clut", {}).get(self.m.load(e + 0x190, 4), [])
@@ -967,10 +965,36 @@ def mask(frame):
     return frame
 
 
+def own(want, got):
+    """The port's answer without the members the disc's class lacks (Japan's
+    Vol. 1: a target's place kept from the skill, a skill's type)."""
+    if isinstance(want, dict) and isinstance(got, dict):
+        return {k: own(want[k], v) for k, v in got.items() if k in want}
+    if isinstance(want, list) and isinstance(got, list) and len(want) == len(got):
+        return [own(a, b) for a, b in zip(want, got)]
+    return got
+
+
+def leaves(want, got, at=""):
+    """Each place two values differ at, and what each has there."""
+    if isinstance(want, dict) and isinstance(got, dict):
+        for k in want:
+            yield from leaves(want[k], got.get(k), "%s.%s" % (at, k))
+    elif isinstance(want, list) and isinstance(got, list) and len(want) == len(got):
+        for i, (a, b) in enumerate(zip(want, got)):
+            yield from leaves(a, b, "%s[%d]" % (at, i))
+    elif isinstance(want, list) and isinstance(got, list) and len(want) + len(got) > 8:
+        yield at, "%d long" % len(want), "%d long" % len(got)
+    elif want != got:
+        yield at, want, got
+
+
 def compare(want, got, what):
     """The first difference of two frames, or None."""
     mask(want)
     mask(got)
+    if FIRST and len(want["elements"]) == len(got.get("elements") or []):
+        got["elements"] = own(want["elements"], got["elements"])
     for k in want:
         if want[k] != got.get(k):
             if k in ("slots", "elements", "eff2", "skills") and isinstance(want[k], list):
@@ -978,11 +1002,7 @@ def compare(want, got, what):
                     return "%s: %s: %d against %d" % (what, k, len(want[k]), len(got.get(k) or []))
                 for a, b in zip(want[k], got[k]):
                     if a != b:
-                        if isinstance(a, dict):
-                            diff = {kk: (a[kk], b.get(kk)) for kk in a if a[kk] != b.get(kk)}
-                        else:
-                            diff = (a, b)
-                        return "%s: %s differs: %s" % (what, k, diff)
+                        return "%s: %s differs: %s" % (what, k, list(itertools.islice(leaves(a, b), 12)))
             if k == "draws" and len(want[k]) == len(got.get(k) or []):
                 for i, (a, b) in enumerate(zip(want[k], got[k])):
                     if a != b:
@@ -1040,9 +1060,8 @@ SPELLS = {
     "summons": _levels([204, 220, 236, 252, 268, 284], [1, 2, 3, 4]) + [289, 290, 291, 292, 293, 294],
 }
 if FIRST:
-    # The elements of levels 3 and 4 are not ported yet; 289 and 290 are no
-    # attack spells there.
-    SPELLS = {k: [i for i in ids if i < 293 and (i > 288 or (i - ids[0]) % 4 < 2)] for k, ids in SPELLS.items()}
+    # 289 and 290 are no attack spells there.
+    SPELLS["summons"] = [i for i in SPELLS["summons"] if i not in (289, 290)]
 
 
 def run_cases(sids, n, seed, frames=400, verbose=False):

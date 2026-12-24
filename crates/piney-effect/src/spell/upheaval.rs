@@ -13,7 +13,7 @@ use piney_data::vu0;
 
 use crate::effect::{Burst, Effect, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
 use crate::element::drawelm::{self, AnmObj, DrawElm};
-use crate::element::{Animate, Base, Element};
+use crate::element::{Animate, Base, Element, follow};
 use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef};
 use crate::spell::fall::damage2_of;
@@ -662,7 +662,7 @@ impl UpheavalMngr {
         an.scale[1] = s;
         an.scale[2] = s;
         an.dirc = heading(a);
-        cx.spells.elements.add(Element::UpheavalPart(Box::new(e)))
+        e.enter(cx)
     }
 
     /// `ccTreeUpheavalMngrElement::_EntryLevel4(n)` (gcmn 0x004f0740):
@@ -687,7 +687,7 @@ impl UpheavalMngr {
         an.pos = p;
         an.sp = p;
         an.dirc = heading(a);
-        cx.spells.elements.add(Element::UpheavalPart(Box::new(e)))
+        e.enter(cx)
     }
 
     /// `ccDarkUpheavalMngrElement::Main` (gcmn 0x004edce0).
@@ -739,7 +739,7 @@ impl UpheavalMngr {
         e.base.anim.scale[0] = s;
         e.base.anim.scale[1] = s;
         e.base.anim.scale[2] = s;
-        cx.spells.elements.add(Element::UpheavalPart(Box::new(e)))
+        e.enter(cx)
     }
 
     fn ice_parts(&mut self) -> &mut IceParts {
@@ -1173,6 +1173,9 @@ pub enum PartKind {
 pub struct UpheavalPart {
     pub base: Base,
     pub kind: PartKind,
+    /// The dust that rises with it on Vol. 1 of Japan. The element keeps no
+    /// pointer to it, so it runs out by itself.
+    pub trail: Option<GenRef>,
 }
 
 impl UpheavalPart {
@@ -1186,14 +1189,20 @@ impl UpheavalPart {
         base
     }
 
+    /// The element of what it throws; Vol. 1 of Japan's throws nothing and
+    /// sets none.
+    fn debris_attr(cx: &Cx, atr: i32) -> i32 {
+        if cx.first() { 0 } else { atr }
+    }
+
     /// `new ccSoilUpheavalElement(-1)` (gcmn 0x004fc5a0): a random rock of
     /// four (abs(ccRand() & 3)).
     fn rock(cx: &mut Cx) -> UpheavalPart {
         let i = (cx.cc_rand() & 3).wrapping_abs();
         let name = cx.spells.data.upheaval.rocks[i as usize].clone();
         let mut base = Self::fading_in(0x3e00_0000);
-        base.attr = attr::SOIL;
-        UpheavalPart { base, kind: PartKind::Rock { rock: drawelm::particle_clump(cx, &name) } }
+        base.attr = Self::debris_attr(cx, attr::SOIL);
+        UpheavalPart { base, kind: PartKind::Rock { rock: drawelm::particle_clump(cx, &name) }, trail: None }
     }
 
     /// `new ccTreeUpheavalElement(-1)` (gcmn 0x004fcc00): a random tree of
@@ -1202,15 +1211,29 @@ impl UpheavalPart {
         let i = (cx.cc_rand() & 3).wrapping_abs();
         let name = cx.spells.data.upheaval.trees[i as usize].clone();
         let mut base = Self::fading_in(0x3e00_0000);
-        base.attr = attr::WIND;
+        base.attr = Self::debris_attr(cx, attr::WIND);
         base.anim.scale[..3].fill(0x4000_0000);
-        UpheavalPart { base, kind: PartKind::Tree { tree: drawelm::particle_clump(cx, &name) } }
+        UpheavalPart { base, kind: PartKind::Tree { tree: drawelm::particle_clump(cx, &name) }, trail: None }
     }
 
     /// `new ccDarkHandElement` (gcmn 0x004f8b60).
     fn hand(cx: &Cx) -> UpheavalPart {
         let base = Self::fading_in(0x3e2a_aaab);
-        UpheavalPart { base, kind: PartKind::Hand { hand: AnmObj::new(cx, "particle", names::ANM_X605), offset: VF0 } }
+        let hand = AnmObj::new(cx, "particle", names::ANM_X605);
+        UpheavalPart { base, kind: PartKind::Hand { hand, offset: VF0 }, trail: None }
+    }
+
+    /// Off into the element manager, on Vol. 1 of Japan with a trail of dust
+    /// 200 above it (`particleGeneratorTbl` row 147, a hand's 149).
+    fn enter(mut self, cx: &mut Cx) -> Option<usize> {
+        if cx.first() {
+            let row = if matches!(self.kind, PartKind::Hand { .. }) { 149 } else { 147 };
+            let mut g = cx.particles.generator(cx.assets, row);
+            g.sync_pos_type = false;
+            g.offset = [0, 0, 0x4348_0000, 0];
+            self.trail = Some(cx.particles.start(g));
+        }
+        cx.spells.elements.add(Element::UpheavalPart(Box::new(self)))
     }
 
     /// The class `ccEffectElementManager` knows it by.
@@ -1231,7 +1254,14 @@ impl UpheavalPart {
                 self.base.del_flag = 1;
             }
         }
-        if matches!(self.kind, PartKind::Hand { .. }) { self.hand_draw(cx) } else { self.rise(ctrl, cx) }
+        if matches!(self.kind, PartKind::Hand { .. }) {
+            self.hand_draw(cx)
+        } else {
+            self.rise(ctrl, cx)
+        }
+        if let Some(g) = self.trail {
+            follow(cx, g, self.base.anim.pos);
+        }
     }
 
     /// The rock's and the tree's `Draw`.
@@ -1280,11 +1310,15 @@ impl UpheavalPart {
                     r[0] = ee::deg2rad(-16384);
                     r[2] = cx.rand_f(PI);
                 }
-                eff_upheaval_fragment(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: 2 }, kind);
-                debris::eff_radiate_something2(ctrl, cx, Burst { p: pos, r, v: 0x4234_0000, n: 4 }, self.base.attr);
-                let mut r = VF0;
-                r[0] = ee::deg2rad(-16384);
-                eff_upheaval_flash(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: 6 }, kind);
+                // Vol. 1 of Japan's (0x004b4600, 0x004b4c70) throws nothing.
+                if !cx.first() {
+                    eff_upheaval_fragment(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: 2 }, kind);
+                    let burst = Burst { p: pos, r, v: 0x4234_0000, n: 4 };
+                    debris::eff_radiate_something2(ctrl, cx, burst, self.base.attr);
+                    let mut r = VF0;
+                    r[0] = ee::deg2rad(-16384);
+                    eff_upheaval_flash(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: 6 }, kind);
+                }
                 if !tree {
                     ring::eff_summon_ring_element(cx, self.base.anim.sp, self.base.anim.dirc, 202);
                 }

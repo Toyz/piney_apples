@@ -142,10 +142,10 @@ it is now.
   `ccEnemyInfluence` only marks it, and `affectEnemy` runs in its own frame. The
   harnesses above give the foes of Vol. 1 no affect of their own until then.
 - **Clearing conditions** (field 13 of a character) goes by revision.
-- **Effects.** America's particle textures 59 to 66 are new, so every id from
-  67 on is 8 lower in Vol. 1. The tables have its own; the ids written in the
-  code (109 and on in `drawelm.rs`) are America's. Several of the bosses'
-  tables are empty.
+- **Effects** and the attack spells are done
+  ([effects](../docs/engine/japanese-vol1.md#effects)). The bosses' effects are
+  not: their texture ids in the code are America's and must go through
+  `Assets::texture`, and several of their tables are empty.
 - **Sounds** the engine names that Vol. 1 has no row for: 70, 99 to 103, 196,
   197, 213, 214, 232 to 234, 236.
 - **The gate hack** (`RequestStrPlayGH`) and the wait for a scene's end are

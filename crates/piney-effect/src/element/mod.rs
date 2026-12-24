@@ -12,6 +12,7 @@ pub mod shield;
 
 use crate::ee::{self, F, ONE, V4, VF0};
 use crate::effect::EffectCtrl;
+use crate::element::drawelm::DrawElm;
 use crate::particle::GenRef;
 use crate::{Cx, effect::tornado, space, spell::convergence, spell::fall, spell::summoned, spell::upheaval};
 
@@ -332,13 +333,36 @@ impl Element {
         self.base().is_some_and(|b| b.del_flag != 0)
     }
 
+    /// The drawn elements it is or holds, but an upheaval's: those have no
+    /// generators.
+    fn parts(&self) -> Vec<&DrawElm> {
+        match self {
+            Element::Draw(e) => vec![e],
+            Element::Fall(e) => e.parts().collect(),
+            Element::ThunderFall(e) => e.elements.iter().map(|s| &s.elm).collect(),
+            Element::Convergence(e) => e.elements.iter().map(|s| &s.elm).collect(),
+            Element::Summons(e) => e.summoned().parts(),
+            _ => Vec::new(),
+        }
+    }
+
     /// The particle generators it and its parts hold.
     fn generators(&self) -> Vec<GenRef> {
-        match self {
-            Element::Draw(e) => e.generators().collect(),
+        let own = match self {
             Element::Upheaval(e) => e.generators().collect(),
             Element::Summons(e) => e.summoned().generators(),
             _ => Vec::new(),
+        };
+        self.parts().into_iter().flat_map(DrawElm::generators).chain(own).collect()
+    }
+
+    /// Has its parts' generators follow them: what `syncPos` gives a
+    /// generator each particle frame (the port has the owner move it).
+    fn lead(&self, cx: &mut Cx) {
+        for part in self.parts() {
+            for g in part.generators() {
+                follow(cx, g, part.base.anim.pos);
+            }
         }
     }
 
@@ -424,7 +448,18 @@ pub fn manager_main(ctrl: &mut EffectCtrl, cx: &mut Cx) {
         }
         cx.spells.elements.slots[i] = Some(Element::Busy);
         let e = run(e, ctrl, cx);
+        e.lead(cx);
         cx.spells.elements.slots[i] = Some(e);
+    }
+}
+
+/// Moves a generator that follows something to it, `pos`.
+pub(crate) fn follow(cx: &mut Cx, g: GenRef, pos: V4) {
+    if let Some(g) = cx.particles.get_mut(g)
+        && g.g_sync
+    {
+        g.pos = ee::vadd(g.offset, pos);
+        g.pos[3] = ONE;
     }
 }
 
@@ -436,7 +471,7 @@ fn run(mut e: Element, ctrl: &mut EffectCtrl, cx: &mut Cx) -> Element {
         Element::Tornade(t) => t.main(ctrl, cx),
         Element::Fall(f) => f.main(ctrl, cx),
         Element::Convergence(c) => c.main(ctrl, cx),
-        Element::ThunderFall(t) => t.main(cx),
+        Element::ThunderFall(t) => t.main(ctrl, cx),
         Element::Draw(d) => d.main(cx),
         Element::Upheaval(u) => u.main(ctrl, cx),
         Element::UpheavalPart(u) => u.main(ctrl, cx),

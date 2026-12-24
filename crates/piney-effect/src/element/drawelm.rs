@@ -17,7 +17,7 @@ use crate::eff::Eff;
 use crate::effect::EFFECT_LAYER;
 use crate::element::{Base, Element};
 use crate::files::ObjRef;
-use crate::particle::GenRef;
+use crate::particle::{FfParam, GenParam, GenRef};
 use crate::spell::attr;
 use crate::{Cx, space, spell::pfx};
 
@@ -38,6 +38,10 @@ pub struct DrawTables {
     pub suffix: [String; 6],
     /// `effExplode3`'s kinds (0x005ed7c0): the element of each.
     pub kinds: [i32; 6],
+    /// The trails of Vol. 1 of Japan's fires (`effElementGeneratorTbl` row 1,
+    /// `effElementFFTbl` row 6) and plasma balls (3, 10).
+    pub fire_trail: (GenParam, FfParam),
+    pub plasma_trail: (GenParam, FfParam),
 }
 
 impl DrawTables {
@@ -45,6 +49,10 @@ impl DrawTables {
     pub fn read(volume: Volume) -> DrawTables {
         let t = piney_data::tables::effect::of(volume);
         use crate::spell::{first, strings};
+        let trail = |row, ff| {
+            let param = GenParam::other(t.element_generators, t.element_generators_va, row);
+            (param, FfParam::row(t.element_ffs, t.element_ffs_va, ff))
+        };
         DrawTables {
             rock: strings(t.draw_rock),
             ice: strings(t.draw_ice),
@@ -53,6 +61,8 @@ impl DrawTables {
             clut: strings(t.draw_clut),
             suffix: strings(t.draw_suffix),
             kinds: first(t.draw_kinds),
+            fire_trail: trail(1, 6),
+            plasma_trail: trail(3, 10),
         }
     }
 }
@@ -79,8 +89,8 @@ impl AnmObj {
     }
 
     /// `ccAnm::SetFogSw(0)`.
-    pub fn fog_off(mut self) -> AnmObj {
-        self.fog = false;
+    pub fn fog_off(mut self, cx: &Cx) -> AnmObj {
+        self.fog = cx.first();
         self
     }
 
@@ -149,14 +159,44 @@ pub(crate) fn draw_clump_clut(
     }
 }
 
-/// `new ccEff`, `Init(GetChunkAdrsF("particle", name), 1)`, then PRIM's
-/// fog bit (0x20) off, as the summons' sprites set theirs up.
-pub(crate) fn particle_eff(cx: &Cx, name: &str) -> Option<Box<Eff>> {
+/// `new ccEff`, `Init(GetChunkAdrsF("particle", name), 1)`.
+fn new_eff(cx: &Cx, name: &str) -> Option<Box<Eff>> {
     let o = cx.assets.find("particle", name)?;
     let (j, c) = cx.assets.eff_chunk(o)?;
-    let mut e = Eff::init(o.file, j, c, true, &cx.assets.alpha_blend);
+    Some(Box::new(Eff::init(o.file, j, c, true, &cx.assets.alpha_blend)))
+}
+
+/// [`new_eff`], then PRIM's fog bit (0x20) off, as the summons' sprites set
+/// theirs up.
+pub(crate) fn particle_eff(cx: &Cx, name: &str) -> Option<Box<Eff>> {
+    let mut e = new_eff(cx, name)?;
     e.prim &= !0x20;
-    Some(Box::new(e))
+    Some(e)
+}
+
+/// [`particle_eff`] of a summons' bubble, star or rising spark, which Vol. 1
+/// of Japan leaves in the fog.
+pub(crate) fn summons_eff(cx: &Cx, name: &str) -> Option<Box<Eff>> {
+    if cx.first() { new_eff(cx, name) } else { particle_eff(cx, name) }
+}
+
+/// A generator of Vol. 1 of Japan's elements that trails its owner.
+fn trail(cx: &mut Cx, (param, ff): (GenParam, FfParam), tex: Option<i16>) -> Option<GenRef> {
+    Some(pfx::start_param(cx, param, [Some(ff), None, None, None], |g| {
+        g.sync_pos_type = false;
+        if let Some(tex) = tex {
+            g.p_tex_mod = tex;
+        }
+    }))
+}
+
+/// A fire's two trails there, the second of texture 31.
+fn fire_trails(cx: &mut Cx) -> [Option<GenRef>; 2] {
+    if !cx.first() {
+        return [None; 2];
+    }
+    let row = cx.spells.data.draw.fire_trail;
+    [trail(cx, row, None), trail(cx, row, Some(31))]
 }
 
 /// `ccEff::Draw(pos, pat)` (main 0x0013bcb0's caller): `pos` into the
@@ -186,13 +226,15 @@ fn turn(a: F, d: F) -> F {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DrawKind {
     /// +0x190 `m_anmFire`, +0x194 `m_cmpKasa`, +0x198 `m_kasaRot`, +0x19c
-    /// `m_syncSW` (1), +0x1a0 `m_count`.
+    /// `m_syncSW` (1), +0x1a0 `m_count`; on Vol. 1 of Japan +0x1a4
+    /// `m_gp[2]`, its trails.
     Fire {
         anm: Option<AnmObj>,
         kasa: Option<ObjRef>,
         kasa_rot: F,
         sync_sw: i32,
         count: i32,
+        gp: [Option<GenRef>; 2],
     },
     /// +0x190 the clump.
     Rock {
@@ -205,10 +247,14 @@ pub enum DrawKind {
         cmp: Option<ObjRef>,
     },
     /// +0x190 `m_bow`, +0x1a0 `m_connection[20]` (each the point and it
-    /// in the player's frame), +0x420 `m_anmIndex`, +0x424 `m_bShock`.
+    /// in the player's frame), +0x420 `m_anmIndex`, +0x424 `m_bShock`. On
+    /// Vol. 1 of Japan a sprite (`m_thunder`, EFF_x011) lies on every link too,
+    /// and a point keeps a random pattern nothing reads (`index`).
     Thunder {
         bow: Option<ObjRef>,
+        sprite: Option<Box<Eff>>,
         connection: Box<[[V4; 2]; 20]>,
+        index: [i32; 20],
         anm_index: i32,
         b_shock: i32,
     },
@@ -217,15 +263,17 @@ pub enum DrawKind {
         anm: Option<AnmObj>,
         subst: Vec<(String, String)>,
     },
-    /// +0x190 `m_anmBall` (ANM_x300, looping).
+    /// +0x190 `m_anmBall` (ANM_x300, looping), `m_gp[2]` as the fire's.
     FireBall {
         anm: Option<AnmObj>,
+        gp: [Option<GenRef>; 2],
     },
     /// +0x190 `m_anmBall` (ANM_x502, once), +0x194 `m_orgScale` (never
-    /// set).
+    /// set); on Vol. 1 of Japan `m_gp`, its trail.
     PlasmaBall {
         anm: Option<AnmObj>,
         org_scale: F,
+        gp: Option<GenRef>,
     },
     /// +0x190 `m_anmBat` (ANM_x603, looping).
     DarkBat {
@@ -263,10 +311,10 @@ pub enum DrawKind {
         gp_tail: Option<GenRef>,
         gp_tail2: Option<GenRef>,
     },
-    /// `ccDarkBallElement`: +0x190 `m_gpStar`, +0x194 `m_gpConv`, +0x198
-    /// `m_effDark` (EFF_x000).
+    /// `ccDarkBallElement`: +0x190 `m_gpStar` (three on Vol. 1 of Japan),
+    /// +0x194 `m_gpConv`, +0x198 `m_effDark` (EFF_x000).
     DarkBall {
-        gp_star: Option<GenRef>,
+        gp_star: Vec<GenRef>,
         gp_conv: Option<GenRef>,
         eff: Option<Box<Eff>>,
     },
@@ -278,6 +326,10 @@ pub enum DrawKind {
     },
 }
 
+/// The textures of the dark ball's stars on Vol. 1 of Japan (gcmn 0x0058a3a0),
+/// as America numbers them.
+const FIRST_DARK_STARS: [i16; 3] = [123, 120, 119];
+
 /// A `ccDrawElement` (0x190 bytes and its class's own).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DrawElm {
@@ -287,13 +339,15 @@ pub struct DrawElm {
 
 impl DrawElm {
     /// `new ccFireElement` (gcmn 0x004f96f0).
-    pub fn fire(cx: &Cx) -> DrawElm {
+    pub fn fire(cx: &mut Cx) -> DrawElm {
+        let gp = fire_trails(cx);
         let kind = DrawKind::Fire {
-            anm: AnmObj::new(cx, "particle", names::ANM_X300).map(AnmObj::fog_off),
+            anm: AnmObj::new(cx, "particle", names::ANM_X300).map(|a| a.fog_off(cx)),
             kasa: particle_clump(cx, names::CMP_X100),
             kasa_rot: 0,
             sync_sw: 1,
             count: 0,
+            gp,
         };
         DrawElm { base: Base::default(), kind }
     }
@@ -321,10 +375,18 @@ impl DrawElm {
         DrawElm { base: Base::default(), kind: DrawKind::Ice { cmp: particle_clump(cx, &name) } }
     }
 
-    /// `new ccThunderElement` (0x004fa940).
-    pub fn thunder(cx: &Cx) -> DrawElm {
+    /// `new ccThunderElement` (0x004fa940); on Vol. 1 of Japan (0x004b23b0)
+    /// with a ccRand() for the pattern of each of the first 18 points.
+    pub fn thunder(cx: &mut Cx) -> DrawElm {
+        let sprite = if cx.first() { new_eff(cx, "EFF_x011") } else { None };
+        let mut index = [0; 20];
+        if let Some(e) = &sprite {
+            index[..18].fill_with(|| cx.cc_rand() % i32::from(e.pat_num.max(1)));
+        }
         let kind = DrawKind::Thunder {
             bow: particle_clump(cx, names::CMP_X012),
+            sprite,
+            index,
             connection: Box::new([[[0; 4]; 2]; 20]),
             anm_index: 0,
             b_shock: 0,
@@ -358,18 +420,20 @@ impl DrawElm {
     }
 
     /// `new ccFireBallElement` (gcmn 0x004fbfd0).
-    pub fn fire_ball(cx: &Cx) -> DrawElm {
-        DrawElm {
-            base: Base::default(),
-            kind: DrawKind::FireBall { anm: AnmObj::new(cx, "particle", names::ANM_X300).map(AnmObj::fog_off) },
-        }
+    pub fn fire_ball(cx: &mut Cx) -> DrawElm {
+        let gp = fire_trails(cx);
+        let anm = AnmObj::new(cx, "particle", names::ANM_X300).map(|a| a.fog_off(cx));
+        DrawElm { base: Base::default(), kind: DrawKind::FireBall { anm, gp } }
     }
 
     /// `new ccPlasmaBallElement` (gcmn 0x004fc2d0).
-    pub fn plasma_ball(cx: &Cx) -> DrawElm {
+    pub fn plasma_ball(cx: &mut Cx) -> DrawElm {
+        let row = cx.spells.data.draw.plasma_trail;
+        let gp = if cx.first() { trail(cx, row, Some(158)) } else { None };
         let kind = DrawKind::PlasmaBall {
-            anm: AnmObj::new(cx, "particle", names::ANM_X502).map(AnmObj::fog_off),
+            anm: AnmObj::new(cx, "particle", names::ANM_X502).map(|a| a.fog_off(cx)),
             org_scale: 0,
+            gp,
         };
         DrawElm { base: Base::default(), kind }
     }
@@ -438,7 +502,7 @@ impl DrawElm {
         a.scale = VF0;
         a.scale_flag = 1;
         a.scale_accel = VF0;
-        DrawElm { base, kind: DrawKind::Bubble { eff: particle_eff(cx, "EFF_x006"), pat: 0 } }
+        DrawElm { base, kind: DrawKind::Bubble { eff: summons_eff(cx, "EFF_x006"), pat: 0 } }
     }
 
     /// `new ccNeedleElement` (gcmn 0x004f9be0): one of four (abs(ccRand() &
@@ -462,13 +526,13 @@ impl DrawElm {
         if let Some(g) = cx.particles.get_mut(g) {
             g.pause = true;
         }
-        let kind = DrawKind::Star { eff: particle_eff(cx, "EFF_x018"), gp_sm: None, gp_tail: Some(g), gp_tail2: None };
+        let kind = DrawKind::Star { eff: summons_eff(cx, "EFF_x018"), gp_sm: None, gp_tail: Some(g), gp_tail2: None };
         DrawElm { base, kind }
     }
 
     /// `new ccDarkBallElement` (gcmn 0x004f9160): EFF_x000 (blend 2,
     /// CLT_x000c7) and two generators following it (the gathering, then the
-    /// stars), paused.
+    /// stars; on Vol. 1 of Japan, 0x004b0a00, three of stars), paused.
     pub fn dark_ball(cx: &mut Cx) -> DrawElm {
         let base = Base::default();
         let pos = base.anim.pos;
@@ -488,17 +552,22 @@ impl DrawElm {
         if let Some(g) = cx.particles.get_mut(conv) {
             g.pause = true;
         }
-        let star = pfx::start_param(cx, t.dark_star_gen, [None; 4], |g| {
-            g.pos = pos;
-            g.dist_sw = false;
-            g.p_tex_mod = t.dark_star_tex;
-            g.g_sync = true;
-            g.sync_pos_type = false;
+        let textures: &[i16] = if cx.first() { &FIRST_DARK_STARS } else { &[t.dark_star_tex] };
+        let gp_star = textures.iter().map(|&tex| {
+            let star = pfx::start_param(cx, t.dark_star_gen, [None; 4], |g| {
+                g.pos = pos;
+                g.dist_sw = false;
+                g.p_tex_mod = tex;
+                g.g_sync = true;
+                g.sync_pos_type = false;
+            });
+            if let Some(g) = cx.particles.get_mut(star) {
+                g.pause = true;
+            }
+            star
         });
-        if let Some(g) = cx.particles.get_mut(star) {
-            g.pause = true;
-        }
-        DrawElm { base, kind: DrawKind::DarkBall { gp_star: Some(star), gp_conv: Some(conv), eff } }
+        let gp_star = gp_star.collect();
+        DrawElm { base, kind: DrawKind::DarkBall { gp_star, gp_conv: Some(conv), eff } }
     }
 
     /// A `BALL_T`'s `ccLightBallElement`, made (0x004f3ab0) with no
@@ -524,16 +593,17 @@ impl DrawElm {
         }
     }
 
-    /// The generators it holds: a star's tail, a dark ball's two, a light
-    /// ball's.
-    pub fn generators(&self) -> impl Iterator<Item = GenRef> + use<> {
-        let held = match self.kind {
-            DrawKind::Star { gp_tail, .. } => [gp_tail, None],
-            DrawKind::DarkBall { gp_star, gp_conv, .. } => [gp_conv, gp_star],
-            DrawKind::LightBall { gp_ball, .. } => [gp_ball, None],
-            _ => [None; 2],
-        };
-        held.into_iter().flatten()
+    /// The generators it holds: a star's tail, a dark ball's, a light ball's,
+    /// the trails of a fire or a plasma ball.
+    pub fn generators(&self) -> Vec<GenRef> {
+        match &self.kind {
+            DrawKind::Star { gp_tail: gp, .. }
+            | DrawKind::LightBall { gp_ball: gp, .. }
+            | DrawKind::PlasmaBall { gp, .. } => gp.iter().copied().collect(),
+            DrawKind::DarkBall { gp_star, gp_conv, .. } => gp_conv.iter().chain(gp_star).copied().collect(),
+            DrawKind::Fire { gp, .. } | DrawKind::FireBall { gp, .. } => gp.iter().flatten().copied().collect(),
+            _ => Vec::new(),
+        }
     }
 
     /// The class `ccEffectElementManager` and the checks know it by.
@@ -589,7 +659,7 @@ impl DrawElm {
                         anm.restart();
                     }
                 }
-                draw_clump(cx, *kasa, m, a.transparency, false);
+                draw_clump(cx, *kasa, m, a.transparency, cx.first());
                 *kasa_rot = turn(*kasa_rot, 0x3dd6_7750);
             }
             DrawKind::Rock { cmp } => {
@@ -611,9 +681,9 @@ impl DrawElm {
                 m[3] = a.pos;
                 draw_clump(cx, *cmp, m, a.transparency, true);
             }
-            DrawKind::Thunder { bow, connection, anm_index, b_shock } => {
+            DrawKind::Thunder { bow, sprite, connection, anm_index, b_shock, .. } => {
                 let (bow, idx) = (*bow, *anm_index);
-                thunder_draw(cx, &a, bow, connection, idx);
+                thunder_draw(cx, &a, bow, sprite.as_deref_mut(), connection, idx);
                 let mut idx = idx;
                 if idx != 19 {
                     idx += 1;
@@ -636,7 +706,7 @@ impl DrawElm {
                 }
                 *anm_index = idx;
             }
-            DrawKind::FireBall { anm } | DrawKind::DarkBat { anm } => {
+            DrawKind::FireBall { anm, .. } | DrawKind::DarkBat { anm } => {
                 if let Some(anm) = anm {
                     let ended = anm.forward(cx);
                     anm.draw(cx, vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale), a.transparency);
@@ -655,7 +725,10 @@ impl DrawElm {
                 draw_clump(cx, *cmp, vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale), a.transparency, true);
             }
             DrawKind::MagicCircle { cmp, clut, scale_spd, scale_limit, fade_spd, fade_limit } => {
-                draw_clump_clut(cx, *cmp, vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale), a.transparency, *clut, false);
+                // Vol. 1 of Japan takes it out of the fog as it swaps the
+                // palette, so not water's.
+                let fog = cx.first() && clut.is_none();
+                draw_clump_clut(cx, *cmp, vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale), a.transparency, *clut, fog);
                 let b = &mut self.base;
                 if !ee::eq(0, *scale_spd) {
                     let mut v = ee::add(b.anim.scale[0], *scale_spd);
@@ -726,7 +799,7 @@ impl DrawElm {
                 }
                 self.base.anim.dirc[1] = turn(self.base.anim.dirc[1], 0x3e56_7750);
             }
-            DrawKind::DarkBall { gp_star, eff, .. } => {
+            DrawKind::DarkBall { gp_star, gp_conv, eff } => {
                 if let Some(e) = eff.as_mut() {
                     e.scale_y = a.scale[0];
                     e.scale_x = a.scale[0];
@@ -734,10 +807,14 @@ impl DrawElm {
                 }
                 let c = self.base.proccess;
                 self.base.proccess = c + 1;
-                if c == 0
-                    && let Some(g) = gp_star.and_then(|g| cx.particles.get_mut(g))
-                {
-                    g.pause = false;
+                if c == 0 {
+                    // Vol. 1 of Japan's (0x004b0f90) lets the gathering go too.
+                    let conv = gp_conv.filter(|_| cx.first());
+                    for &g in conv.iter().chain(gp_star.iter()) {
+                        if let Some(g) = cx.particles.get_mut(g) {
+                            g.pause = false;
+                        }
+                    }
                 }
             }
             // Never drawn: its owner (the dark summons' BALL_T) never runs
@@ -749,8 +826,11 @@ impl DrawElm {
                     ended = anm.forward(cx);
                     anm.draw(cx, vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale), a.transparency);
                 }
-                self.base.anim.animate_fade();
-                self.base.anim.animate_scale();
+                // Vol. 1 of Japan's (0x004b59d0) neither fades nor grows.
+                if !cx.first() {
+                    self.base.anim.animate_fade();
+                    self.base.anim.animate_scale();
+                }
                 let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
                 let an = &mut self.base.anim;
                 an.pos = space::p2w(ee::vadd(space::w2p(an.pos, player, bounds), an.speed), player, bounds);
@@ -763,8 +843,16 @@ impl DrawElm {
 }
 
 /// `ccThunderElement::Draw`'s chain: the points between redrawn at random,
-/// then `idx` links drawn.
-fn thunder_draw(cx: &mut Cx, a: &crate::element::Animate, bow: Option<ObjRef>, c: &mut [[V4; 2]; 20], idx: i32) {
+/// then `idx` links drawn, on Vol. 1 of Japan (0x004b26d0) each with its
+/// sprite in a random pattern.
+fn thunder_draw(
+    cx: &mut Cx,
+    a: &crate::element::Animate,
+    bow: Option<ObjRef>,
+    mut sprite: Option<&mut Eff>,
+    c: &mut [[V4; 2]; 20],
+    idx: i32,
+) {
     let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
     c[0][0] = a.sp;
     c[0][1] = space::w2p(c[0][0], player, bounds);
@@ -779,6 +867,10 @@ fn thunder_draw(cx: &mut Cx, a: &crate::element::Animate, bow: Option<ObjRef>, c
         let k = (i + 1) as usize;
         c[k][1] = ee::vadd(v, sp);
         c[k][0] = space::p2w(c[k][1], player, bounds);
+        if cx.first() {
+            // Only the point in the field is kept there.
+            c[k][1] = space::w2p(c[k][0], player, bounds);
+        }
     }
     for i in 0..idx.max(0) as usize {
         let (p, q) = (c[i][1], c[i + 1][1]);
@@ -795,11 +887,20 @@ fn thunder_draw(cx: &mut Cx, a: &crate::element::Animate, bow: Option<ObjRef>, c
         m = vu0::rot_matrix_z(&m, dirc);
         m = vu0::rot_matrix_z(&m, NEG_HALF_PI);
         m = vu0::trans_matrix(&m, c[i][0]);
-        draw_clump(cx, bow, m, a.transparency, false);
+        draw_clump(cx, bow, m, a.transparency, cx.first());
+        if let Some(e) = sprite.as_deref_mut() {
+            e.scale_x = 0x4040_0000;
+            e.scale_y = ee::mul(0x3ccc_cccd, d3);
+            e.rotate = pi_limit(ee::add(tilt, NEG_HALF_PI));
+            e.transparency = a.transparency;
+            let pat = cx.cc_rand() % i32::from(e.pat_num.max(1));
+            draw_eff_at(cx, e, c[i][0], pat as u16);
+        }
     }
 }
 
 use piney_battle::geom::get_dirc;
+use piney_data::cc::pi_limit;
 
 /// `effExplode3(pos, spd, scale, n)` (gcmn 0x005000b0): an explosion of
 /// kind n (0-5, else a random one: abs(ccRand() % 6)) at `pos` moving by

@@ -294,13 +294,16 @@ pub fn ring_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
     let e = &mut ctrl.effects[i];
     let base = if e.temp[0] != 0 { e.pos_t } else { e.pos };
     e.pos = ee::vadd(base, e.offset);
+    // Vol. 1 of Japan leaves the sum's w as it is: 2 beside a character.
+    if !cx.first() {
+        e.pos[3] = ONE;
+    }
     let p = (e.param & 3) as usize;
     let f = (e.flags & 3) as usize;
     let cnt = ee::from_int(i32::from(e.cnt));
     let lerp = |a: F, b: F| ee::add(a, ee::mul(cnt, ee::div(ee::sub(b, a), ee::from_int(TIME))));
     let (a, b, c, d) = match e.id {
         RING_A => {
-            e.pos[3] = ONE;
             let turn = i32::from(ee::rad2deg(e.rot[2])) + 16384 / TIME;
             e.rot[2] = ee::deg2rad(turn as i16);
             (t.a89[0][p], t.a89[1][p], t.a89[2][p], t.a89[3][p])
@@ -314,7 +317,6 @@ pub fn ring_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
                 (t.t91[4][f][p], t.turn91[f], [t.t91[0][f][p], t.t91[1][f][p], t.t91[2][f][p], t.t91[3][f][p]])
             };
             e.pos[2] = ee::add(e.pos[2], ee::div(ee::mul(ee::from_int(n), rise), ee::from_int(TIME)));
-            e.pos[3] = ONE;
             let turn = i32::from(ee::rad2deg(e.rot[2])) + i32::from(turn) / TIME;
             e.rot[2] = ee::deg2rad(turn as i16);
             (tab[0], tab[1], tab[2], tab[3])
@@ -547,9 +549,12 @@ impl TornadeElement {
 
     /// `ccTornadeElement::Main` (gcmn 0x004ff3f0): the target's position
     /// while the skill runs (deleted once its caster is off the lists),
-    /// then the level's step.
+    /// then the level's step. Vol. 1 of Japan's (0x004b6fd0) is the step
+    /// alone, on the skill's own position.
     pub fn main(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
-        if cx.spells.entry_check(self.skill) {
+        if cx.first() {
+            self.t_pos = cx.spells.get(self.skill).map_or(self.t_pos, |s| s.t_pos);
+        } else if cx.spells.entry_check(self.skill) {
             let s = cx.spells.get(self.skill).cloned().unwrap_or_else(|| crate::spell::Spell::new(0, 0));
             self.t_pos = s.t_pos;
             if !s.creator.is_some_and(|c| cx.host.check_target(c)) {
@@ -563,7 +568,9 @@ impl TornadeElement {
     /// `_Level3` (gcmn 0x004ff4a0) and `_Level4` (0x004ff8b0): the smoke and
     /// rings at the counts of `START_1` and `START_2`, `ccSkillDamage` every 5
     /// frames, the shake at `START_2[0]` + 10, then `m_delFlag`. The counts are
-    /// in docs/engine/effects.md ("TornadoSystem").
+    /// in docs/engine/effects.md ("TornadoSystem"). On Vol. 1 of Japan
+    /// (0x004b7030, 0x004b74c0) the tornados turn round the target itself, the
+    /// element ends when it is gone and the caster is let go with the rings.
     fn level(&mut self, ctrl: &mut EffectCtrl, cx: &mut Cx) {
         let l4 = self.base.level != 3;
         let t = &cx.spells.data.tornade;
@@ -574,13 +581,21 @@ impl TornadeElement {
         let tc9 = tc1 + 40;
         let count = self.base.count;
         self.base.count = count.wrapping_add(1);
-        let live = cx.spells.entry_check(self.skill);
+        let first = cx.first();
+        let live = first || cx.spells.entry_check(self.skill);
         let skill = cx.spells.get(self.skill).cloned();
         let (creator, target) = match (&skill, live) {
             (Some(s), true) => (s.creator, s.target),
             _ => (None, None),
         };
         let t_pos = self.t_pos;
+        let listed = target.filter(|&t| cx.host.check_target(t));
+        let round = if first { listed.map(Round::Char) } else { Some(Round::Spot(t_pos)) };
+        let release = |cx: &mut Cx| {
+            if let Some(s) = &skill {
+                s.release(cx);
+            }
+        };
         let player = cx.host.player_pos();
         let bounds = cx.host.bounds();
         let n = if l4 { 4 } else { 3 };
@@ -592,9 +607,14 @@ impl TornadeElement {
             } else {
                 i32::from(self.skill_type) & 0xfc
             };
-            eff_skill_tornade_smoke(cx, Round::Spot(t_pos), Some(self.offsets[i]), atr);
-            let p = ee::vadd(t_pos, self.offsets[(self.index & 3) as usize]);
-            ring::eff_summon_ring_element(cx, p, self.base.anim.dirc, 195);
+            if let Some(round) = round {
+                eff_skill_tornade_smoke(cx, round, Some(self.offsets[i]), atr);
+                let p = ee::vadd(t_pos, self.offsets[(self.index & 3) as usize]);
+                ring::eff_summon_ring_element(cx, p, self.base.anim.dirc, 195);
+            } else {
+                self.base.del_flag = 1;
+                release(cx);
+            }
         }
         let index = start_2[..n].iter().position(|&c| c == count);
         if let Some(i) = index {
@@ -606,20 +626,29 @@ impl TornadeElement {
                 (0, 2)
             };
             let snd = if l4 { snd } else { sndcode[((self.base.level - 1) & 3) as usize] };
-            let off = self.offsets[(self.index & 3) as usize];
-            let p = space::p2w(ee::vadd(space::w2p(t_pos, player, bounds), off), player, bounds);
-            cx.raise(Event::Sound3d { se: snd, pos: p });
-            let atr = skill.as_ref().map_or(0, |s| data_type(cx, s)) & 0xfc;
-            self.index = self.index.wrapping_add(1);
-            eff_skill_tornade_rings_offset(ctrl, cx, Round::Spot(t_pos), off, atr, level);
+            if let Some(round) = round {
+                let off = self.offsets[(self.index & 3) as usize];
+                let p = space::p2w(ee::vadd(space::w2p(t_pos, player, bounds), off), player, bounds);
+                cx.raise(Event::Sound3d { se: snd, pos: p });
+                let atr = skill.as_ref().map_or(0, |s| data_type(cx, s)) & 0xfc;
+                self.index = self.index.wrapping_add(1);
+                eff_skill_tornade_rings_offset(ctrl, cx, round, off, atr, level);
+            } else {
+                self.base.del_flag = 1;
+            }
+            if first {
+                release(cx);
+            }
         }
         if count >= tc1 && count <= tc9 && (count - tc1) % 5 == 0 {
             if live && let Some(s) = &skill {
-                match target {
-                    Some(tg) if cx.host.check_target(tg) => {
+                match listed {
+                    Some(tg) => {
                         cx.raise(Event::SkillDamage { spell: s.key, attacker: creator, target: Some(tg), sid: s.id });
                     }
-                    _ => cx.raise(Event::SkillDamageAt { attacker: creator, pos: s.t_pos, ttype: s.t_type, sid: s.id }),
+                    None => {
+                        cx.raise(Event::SkillDamageAt { attacker: creator, pos: s.t_pos, ttype: s.t_type, sid: s.id })
+                    }
                 }
             }
         } else if count > tc9 {
