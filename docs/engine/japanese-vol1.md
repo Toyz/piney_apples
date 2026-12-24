@@ -2,8 +2,8 @@
 title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
-covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem
-worklog: 722, 724, 725, 726, 728, 729, 730, 731
+covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732
 ---
 
 # How Japanese Vol. 1 differs
@@ -11,8 +11,8 @@ worklog: 722, 724, 725, 726, 728, 729, 730, 731
 The rules of Kansen Kakudai (`SLPS_251.21`) from power-on to the first town
 that are not American Infection's. Everything not named here was compared and
 is the same, for the desktop, the event scripts, Kite's movement and camera,
-the players who walk about a town, the party's AI, a fight and the effects; the
-rest of the field's rules are not read yet
+the players who walk about a town, the party's AI, a fight, its boss and the
+effects; the rest of the field's rules are not read yet
 ([the plan](../../plans/japanese.md)). Addresses are INFJ's. The disc, its
 program's age and its tables are in [the Japanese discs](../disc/japanese.md).
 
@@ -535,6 +535,53 @@ buff or debuff, where America shows it on the target of an attack.
 member went down or got up. Each kill takes 1 to 3 off Kite's infection
 (`count % 3 + 1`), America's 2 to 4.
 
+## Skeith
+
+Vol. 1 fights one boss, in event 30. The code of the second to the eighth and
+of Kyvia is on the disc and nothing reaches it. Skeith's acts, their clips and
+his order of attacks are the American ones ([boss](boss.md)); his picture, his
+effects and their lives too. What differs:
+
+**No staging.** There is no cinema: no bars and no name over his magic, and the
+cursor stays. The wave does not shake the camera, and the stage keeps its layer
+through the magic, which America switches as it starts and back at the end.
+
+**Holding the party** (`LockPlayer`) forbids the menus at once. America asks for
+it and forbids them when none is open.
+
+**His Data Drain** (0x0044bb70) comes at once. He holds the party, aims and
+starts the scene in one frame, where America waits 45. When there is nobody to
+aim at the party is held all the same, until a later attack lets it go.
+
+**Being hit** (`ccBoss::Affect`, 0x004340a0):
+
+- Kite's Data Drain takes him to a tenth of his HP, now his most as well, and
+  ends his protect in the frame it lands. America does both after the scene
+  (affect 21), and then gives him 4500 HP.
+- A blow counts even with the whole party down.
+- While he is held his protect still falls to a blow, and it does not come back
+  by itself; America's is the other way round.
+- He keeps the speed he had as he dies.
+
+**Whom he aims at** (`SelectTarget`, 0x004359b0) has 11 rules, America's 15: the
+four that weigh a member's magic are missing, and 8, 9 and 10 are America's 12,
+13 and 14.
+
+**The boss camera** (`ccBossCam`, 0x130 bytes, America's 0x140):
+
+- It turns from where the camera points in each frame, not from its own last
+  turn, and swings round to him from the first frame, where America starts out
+  behind Kite in line with him.
+- The turn is measured on the plane about Kite, so it takes the short way over
+  the edge of the map.
+- It looks one unit ahead of itself, America's 1000.
+- With camera schemes 0 and 1 L1 brings it near and L2 takes it far; America has
+  R2 and L2 there. Schemes 2 and 3 are the same.
+
+**The death's effect** (`ccBossEffDead`, 0x0043e230) asks its last generator for
+its end after that has been freed. It works because nothing has written there
+yet. The port ends it with the generator, as America's does.
+
 ## Effects
 
 `ccEffectCtrl` and the spells, against [Infection's](effects.md). All of this is
@@ -691,7 +738,9 @@ entry), `test_toppage_rs.py` (the top page and the board),
 `test_effect_draw_rs.py`, `test_effect_hit_rs.py`, `test_effect_str_rs.py`,
 `test_effect_skill_rs.py`, `test_effect_particle_rs.py`,
 `test_effect_misc_rs.py`, `test_effect_spell_rs.py` (effects and the attack
-spells) and `test_loaddisp_rs.py` (the loading card). They run with
+spells), `test_battle_boss_rs.py`, `test_bosscam_rs.py`,
+`test_boss_effect_rs.py` (Skeith, his camera and his effects) and
+`test_loaddisp_rs.py` (the loading card). They run with
 `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
 A new game played off screen reaches Mac Anu: the opening, the names, the
@@ -700,5 +749,4 @@ mails, LOG IN and Orca's first talk.
 ## Unknown
 
 - The field's rules: menus, items, dungeons.
-- The bosses and their effects.
 - What the Parody Mode scenes show.

@@ -389,7 +389,7 @@ pub(super) fn check_disc_move(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx:
             let core = t.core.as_ref().map_or(cx.me, |c| c.me);
             x.max_hp = i32::from(cx.scene.chars[core].max_hp);
             x.switch_hp = x.max_hp / 5;
-            b.unlock_player();
+            b.unlock_player(cx);
             let lv = t.disc.lv;
             switch_gate_off(t.places(), cx, lv);
         }
@@ -398,7 +398,7 @@ pub(super) fn check_disc_move(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx:
         t.places().rising = 0;
         t.disc.wait_count = 0;
         ex_on(b, x, t, cx);
-        b.unlock_player();
+        b.unlock_player(cx);
     }
 }
 
@@ -797,7 +797,7 @@ pub(super) fn hell_e_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut
                 return;
             }
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         _ => {}
     }
@@ -864,7 +864,7 @@ pub(super) fn big_megid(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut 
                 cx.out(Out::Blur(Set::Scale(ONE)));
                 cx.out(Out::Blur(Set::Abgr(x.default_argb)));
                 b.change_action(cx, act::NEUTRAL, 1, true);
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.cam_mode(cx, 6);
                 if ex(x) {
                     super::core_end_fade_ex(t, cx);
@@ -922,7 +922,7 @@ pub(super) fn skill_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut 
         }
         2 => {
             b.cam_mode(cx, 6);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.change_action(cx, act::NEUTRAL, 0, true);
             super::core_end_fade_ex(t, cx);
         }
@@ -1042,7 +1042,7 @@ pub(super) fn magic_ball_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: 
                 return;
             }
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         _ => {}
     }
@@ -1121,7 +1121,7 @@ pub(super) fn rebirth(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx
         }
         36 => {
             as_me(cx, me, |cx| b.entry_cmnd_target(cx));
-            b.unlock_player();
+            b.unlock_player(cx);
             b.change_action(cx, act::NEUTRAL, 0, true);
             fourth_of(x).rebirth_flg = 1;
         }
@@ -1233,7 +1233,7 @@ pub(super) fn dead(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
         }
         3 => {
             b.exit = 1;
-            b.unlock_player();
+            b.unlock_player(cx);
             cx.out(Out::DummyTarget(None));
             cx.out(Out::CursorOff(false));
             cx.out(Out::Cinema(None));

@@ -2,7 +2,9 @@
 //! tables, his constructor ([`new`]), his `Main`, `Affect`, `Think`,
 //! `Action` and pattern code over `ccBoss`'s (docs/engine/boss.md). No
 //! later boss derives from `ccBoss01` (the DWARF of every boss class names
-//! `ccBoss` as its base), so nothing here is shared.
+//! `ccBoss` as its base), so nothing here is shared. Japan's Vol. 1
+//! ([`Cx::first`]) fights him by an older hand: no cinema, no quakes, the
+//! drain at once (docs/engine/japanese-vol1.md, "Skeith").
 
 use piney_data::names;
 use piney_data::tables::combat;
@@ -142,7 +144,8 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     // InitAfterImage, InitBossEffect, InitBossCamera(200, 1000) (INF gcmn
     // ccBoss01::ccBoss01 0x0047b410), InitCenterPos, InitStageEffect.
     b.init_boss_camera(cx, 0x4348_0000, 0x447a_0000);
-    let mut boss = Boss::build(&super::defs::SKEITH, b);
+    let def = if cx.first() { &super::defs::SKEITH_FIRST } else { &super::defs::SKEITH };
+    let mut boss = Boss::build(def, b);
     let Boss { base: b, systems, .. } = &mut boss;
     let (skeith, _) = systems.split::<Skeith>().expect("Skeith's def has him");
     let _ = skeith.exec_pattern_index(b, cx, words(Tbl::Normal), 0);
@@ -242,12 +245,13 @@ impl Patterns for Skeith {
 /// The end of `ccBoss01::Main` (gcmn 0x0047bd50) after `ccBoss::Main`'s
 /// blocks and the hold let go: `DrawCross` (0x0047c390) finds the sword's
 /// dummies once in the cross (proccess 0 to 1; the trail is the field's),
-/// and while the party is held or the target erased, the PP count ticks.
+/// and while the party is held or the target erased, the PP count ticks
+/// (it does not on Japan's Vol. 1).
 fn late(b: &mut BossBase, cx: &mut Cx) {
     if b.act_num == act::CROSS && b.act_proccess == 0 {
         b.act_proccess = 1;
     }
-    if (b.lock_player != 0 || b.erase_target != 0) && b.epitaph == 0 {
+    if !cx.first() && (b.lock_player != 0 || b.erase_target != 0) && b.epitaph == 0 {
         cx.pp_count_tick();
     }
 }
@@ -274,6 +278,13 @@ fn think(b: &mut BossBase, s: &mut Skeith, o: &mut Others, cx: &mut Cx) {
     }
 }
 
+/// The wave shakes the camera by 35, but not on Japan's Vol. 1.
+fn quake(b: &mut BossBase, cx: &mut Cx) {
+    if !cx.first() {
+        b.quake_cam(cx, 0x420c_0000);
+    }
+}
+
 /// `OnThinkEpitaphWave` (0x0047cdc0).
 fn on_epitaph_wave(b: &mut BossBase, w: &mut Wave, cx: &mut Cx) {
     match b.act_proccess {
@@ -295,7 +306,7 @@ fn on_epitaph_wave(b: &mut BossBase, w: &mut Wave, cx: &mut Cx) {
                 let done = w.anm.forward();
                 w.anm.speed = 512;
                 cx.out(Out::DrawWave);
-                b.quake_cam(cx, 0x420c_0000);
+                quake(b, cx);
                 if b.anm_status != 0 && done {
                     b.change_action(cx, act::EPITAPH_NEUTRAL, 3, true);
                 }
@@ -435,7 +446,7 @@ fn on_wave(b: &mut BossBase, s: &mut Skeith, w: &mut Wave, cx: &mut Cx) {
                 let pos = cx.pos();
                 b.skill_damage(cx, None, Some(pos), SKILL_WAVE);
             }
-            b.quake_cam(cx, 0x420c_0000);
+            quake(b, cx);
             let done = w.anm.forward();
             cx.out(Out::DrawWave);
             if b.anm_status != 0 && done {
@@ -467,7 +478,9 @@ fn on_magic(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
                 cx.out(Out::StageEnd { rgba: 0, t: -1 });
                 s.stage_eff_id = -1;
             }
-            cx.out(Out::SwitchLayer);
+            if !cx.first() {
+                cx.out(Out::SwitchLayer);
+            }
             if b.use_stage_eff {
                 s.stage_eff_id = 0;
                 cx.out(Out::StageBegin { rgba: 0x6400_0000, t: [15, 15, 32767] });
@@ -477,7 +490,7 @@ fn on_magic(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
             b.anm.set(ANM_MAGIC, cx.clips);
             b.effect(cx, EffKind::MagicSquare { n: 0 });
             cx.se3d(225);
-            cx.out(Out::Cinema(Some(2)));
+            cx.cinema(2);
             b.act_proccess += 1;
         }
         1 => {
@@ -545,7 +558,7 @@ fn on_magic(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
         4 => {
             let c = b.act_count;
             b.act_count += 1;
-            if c == 15 {
+            if c == 15 && !cx.first() {
                 cx.out(Out::SwitchLayer);
             }
             if b.effects.enabled(s.eff_ice_break) {
@@ -555,7 +568,7 @@ fn on_magic(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
             b.draw_sw = 1;
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             if b.use_stage_eff && s.stage_eff_id >= 0 {
                 cx.out(Out::StageEnd { rgba: 0x6400_0000, t: 15 });
                 s.stage_eff_id = -1;
@@ -567,7 +580,7 @@ fn on_magic(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
             cx.out(Out::Se3dNote { se: 66, pos, note: 52 });
             cx.se3d(65);
             cx.se3d(56);
-            cx.out(Out::Cinema(None));
+            cx.cinema_off();
             s.change_next_pattern(b, cx);
         }
         _ => {}
@@ -589,8 +602,10 @@ fn action(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
         }
         act::DEAD => match b.act_proccess {
             0 => {
-                b.move_spd = 0;
-                b.move_vector = [0; 4];
+                if !cx.first() {
+                    b.move_spd = 0;
+                    b.move_vector = [0; 4];
+                }
                 crate::party::fellow::delete_cmnd(cx.scene, cx.me);
                 cx.out(Out::DeleteCmnd);
                 s.eff_dead = Some(b.begin_dead_effect(cx, 0x44fa_0000, 0x44fa_0000));
@@ -618,16 +633,17 @@ fn action(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
     }
 }
 
-/// `ccBoss01::Affect` (Skeith's, and a plain boss's).
+/// `ccBoss01::Affect` (Skeith's, and a plain boss's). Japan's Vol. 1 looks
+/// at the PP of a hit even while he is held, and has no 21.
 fn affect(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
     let me = cx.me;
     let t = cx.scene.chars[me].affect.ty;
-    if t != 21 && (b.act_forbid == 2 || b.lock_player != 0) {
+    if !cx.first() && t != 21 && (b.act_forbid == 2 || b.lock_player != 0) {
         return;
     }
     b.base_affect(cx);
     let t = cx.scene.chars[me].affect.ty;
-    if t == 21 {
+    if t == 21 && !cx.first() {
         let ch = &mut cx.scene.chars[me];
         ch.hp = 4500;
         ch.max_hp = 4500;
@@ -817,6 +833,9 @@ fn on_cross(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
 
 /// `OnDataDrainAtk` (0x0047e410): a member drained through menu 74.
 fn on_drain(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
+    if cx.first() {
+        return on_first_drain(b, s, cx);
+    }
     let c = b.act_count;
     b.act_count += 1;
     let me = cx.me;
@@ -833,33 +852,63 @@ fn on_drain(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
         }
         b.calc_target_info(cx);
         b.lock_player(cx, false);
-        cx.out(Out::Cinema(Some(-1)));
+        cx.cinema(-1);
         b.act_count = 0;
         b.act_proccess += 1;
     }
     match b.act_proccess {
         1 if c == 45 => {
-            let id = cx.scene.chars[me].target_char.map_or(-1, |t| i32::from(cx.scene.chars[t].id()));
-            let slot = cx.party.slot_of(id);
-            cx.out(Out::StreamMenu { stream: 20, mask: 1 << slot });
+            drain_scene(cx);
             b.act_count = 0;
             b.act_proccess += 1;
         }
-        2 if cx.env.menu_type == -1 => {
-            let c2 = b.act_count;
-            b.act_count += 1;
-            if c2 >= 2 {
-                let t = cx.scene.chars[me].target_char;
-                if let Some(tp) = t
-                    && cx.valid(t)
-                {
-                    cx.affect(tp, 13, 0);
-                }
-                b.unlock_player();
-                cx.out(Out::Cinema(None));
+        2 if cx.env.menu_type == -1 => drained(b, s, cx),
+        _ => {}
+    }
+    b.spd_down(0, 0x40a0_0000);
+}
+
+/// The drain's scene asked for on the one he aims at.
+fn drain_scene(cx: &mut Cx) {
+    let id = cx.scene.chars[cx.me].target_char.map_or(-1, |t| i32::from(cx.scene.chars[t].id()));
+    cx.out(Out::StreamMenu { stream: 20, mask: 1 << cx.party.slot_of(id) });
+}
+
+/// Two frames after the scene the target is drained and the party let go.
+fn drained(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
+    let c = b.act_count;
+    b.act_count += 1;
+    if c < 2 {
+        return;
+    }
+    let t = cx.scene.chars[cx.me].target_char;
+    if let Some(tp) = t
+        && cx.valid(t)
+    {
+        cx.affect(tp, 13, 0);
+    }
+    b.unlock_player(cx);
+    cx.cinema_off();
+    s.change_next_pattern(b, cx);
+}
+
+/// `OnDataDrainAtk` of Japan's Vol. 1 (INFJ gcmn 0x0044bb70): the party held
+/// before anyone is aimed at (and still held when there is nobody), the
+/// scene in the same frame.
+fn on_first_drain(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
+    match b.act_proccess {
+        0 => {
+            b.lock_player(cx, false);
+            let t = b.select(cx, 0);
+            if !cx.valid(t) && b.select(cx, 0).is_none() {
                 s.change_next_pattern(b, cx);
+            } else {
+                b.calc_target_info(cx);
+                drain_scene(cx);
+                b.act_proccess += 1;
             }
         }
+        1 if cx.env.menu_type == -1 => drained(b, s, cx),
         _ => {}
     }
     b.spd_down(0, 0x40a0_0000);

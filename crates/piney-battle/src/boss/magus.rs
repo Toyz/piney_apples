@@ -1126,7 +1126,7 @@ fn on_drain_atk(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             {
                 cx.affect(tp, 13, 0);
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             change_action(b, x, cx, act::NEUTRAL, 3, true);
         }
         _ => {}
@@ -1186,7 +1186,7 @@ fn on_cast(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
         3 if c == 15 => {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             cx.cams().change(CamId::Field);
             x.change_next_pattern(b, cx);
         }
@@ -1753,7 +1753,7 @@ fn on_laser(b: &mut BossBase, x: &mut Magus, l: &mut Laser, cx: &mut Cx) {
             cx.scene.chars[me].pos[2] = 0;
             x.cam_id = 1;
             cx.cams().change(CamId::Field);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             change_action(b, x, cx, act::NEUTRAL, 3, true);
@@ -1881,7 +1881,7 @@ fn on_fall(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
         2 => {
             cx.cams().change(CamId::Field);
             x.cam_id = 1;
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.scene.chars[me].pos[2] = 0;

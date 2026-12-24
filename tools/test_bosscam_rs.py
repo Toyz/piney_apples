@@ -30,7 +30,8 @@ The pads: the left stick often, the right stick and the camera buttons
 (L1, R1, L2, R2, pressures) now and then, over the four control schemes.
 
 With ZrotControlFlg set (Kyvia's, +0x129; Mutation's +0x139) the stick,
-or L1 and R1, turns ZrotCont, compared too. On a later volume (whose
+or L1 and R1, turns ZrotCont, compared too (nothing of the kind on Japan's
+Vol. 1, whose camera has neither that nor InitLock). On a later volume (whose
 ccBossCam is 0x150 bytes, its members from +0xd0 on 0x10 further) SetMode
 3 and 4 come and go as well: ExLock's bit 4 holds the pad between them.
 
@@ -69,11 +70,14 @@ IDLE = (0, 0, 0, 0, 0, 0, [0] * 12)
 # puts Xrot to the count 4 further and, aligned, RotZ on 0x10 further; the
 # camera is 0x150 bytes.
 LATER = volume.NAME != "infection"
-SIZE = 0x150 if LATER else 0x140
+FIRST = volume.DISC == "infection-jp"
+SIZE = 0x150 if LATER else volume.classes(ELF)["ccBossCam"][0] if FIRST else 0x140
 
 
 def off(o):
     """A ccBossCam member's (Infection's offset) offset on this volume."""
+    if FIRST:
+        return volume.member("ccBossCam", o)
     if not LATER or o < 0xDC:
         return o
     return o + 4 if o < 0xF0 else o + 0x10
@@ -111,13 +115,14 @@ class Game(tev.Game):
 
     def boss_state(self):
         m, c = self.m, self.bc
-        return {
-            "init_lock": m.load(c + 1, 1), "reset": m.load(c + 4, 4, True), "view": self.rvec(c + 0x10),
+        out = {} if FIRST else {"init_lock": m.load(c + 1, 1), "zrot_cont": m.load(c + off(0x100), 4)}
+        return out | {
+            "reset": m.load(c + 4, 4, True), "view": self.rvec(c + 0x10),
             "pos": self.rvec(c + 0x20), "rot": self.rvec(c + 0x30), "move_transfer": self.rvec(c + 0xB0),
             "deg": m.load(c + off(0xE0), 2, True), "mem_dirc_z": m.load(c + off(0xE2), 2, True),
             "remit_rot_max": m.load(c + off(0xE4), 2, True), "count": m.load(c + off(0xE8), 4, True),
-            "camera_type": m.load(c + off(0x10C), 4, True), "quake_flg": m.load(c + 2, 1),
-            "quake": self.rvec(c + 0xC0), "zrot_cont": m.load(c + off(0x100), 4), "ex_lock": m.load(c + off(0x128), 1),
+            "camera_type": m.load(c + off(0x10C), 4, True), "quake_flg": m.load(c + off(2), 1),
+            "quake": self.rvec(c + 0xC0), "ex_lock": m.load(c + off(0x128), 1),
         }
 
     def make(self, transfer, boss):
@@ -156,8 +161,8 @@ class Game(tev.Game):
         cameraSetRot copies them to tcam: the port takes zero."""
         m = self.m
         b = self.malloc(m, 0x200)
-        m.store(b + 0x14C, 4, self.bc)
-        m.store(b + 0x150, 4, 1)
+        m.store(b + volume.member("ccBoss", 0x14C), 4, self.bc)
+        m.store(b + volume.member("ccBoss", 0x150), 4, 1)
         self.call("OffBossCamera__6ccBossFv", b)
         m.store(TCAM + 0x24, 4, 0)
         m.store(TCAM + 0x2C, 4, 0)
@@ -208,6 +213,7 @@ class BossCameraAgainstGame(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         build()
+        tw.build()
         cls.g = Game()
         cls.probe = Probe()
 
@@ -260,7 +266,7 @@ class BossCameraAgainstGame(unittest.TestCase):
             self.seen["reset"].add(b["reset"])
             self.seen["count"] = max(self.seen["count"], b["count"])
             self.seen["zoom"].add(b["move_transfer"][1])
-            self.seen["zrot"].add(b["zrot_cont"])
+            self.seen["zrot"].add(b.get("zrot_cont"))
         self.same(self.g.off(), self.probe.ask("off"), f"{label}: OffBossCamera")
         for f, pad in enumerate([IDLE] * 2 + pads(rng, 6, l2=False)):
             self.frame(pad, f"{label}: frame {f} back on camera 1")
@@ -276,6 +282,7 @@ class BossCameraAgainstGame(unittest.TestCase):
         self.assertEqual(self.seen["reset"], {0, 1, 2})
         self.assertGreater(len(self.seen["zoom"]), 20)
 
+    @unittest.skipIf(FIRST, "no ZrotControlFlg yet")
     def test_sway(self):
         """ZrotControlFlg: the stick and L1/R1 turn the eye, held to +-0.5."""
         rng = random.Random(3)

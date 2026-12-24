@@ -657,7 +657,7 @@ fn stream_attack(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx, ty: i32, stream: 
             } else if let Some(t) = t.filter(|&t| cx.valid(Some(t))) {
                 cx.affect(t, 13, 0);
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             entry_brothers(x, cx);
             if stream == 72 {
                 cx.cinema_off();
@@ -950,7 +950,7 @@ fn on_kerse(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
                 entry_brothers(x, cx);
                 cx.out(Out::SwitchLayer);
                 cx.cams().change(CamId::Battle);
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.draw_sw = 0;
                 cx.cinema_off();
                 change_action(b, x, cx, act::NEUTRAL, 3, true);
@@ -1057,7 +1057,7 @@ fn on_skill(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
             b.act_count += 1;
             if c == 15 {
                 cx.cinema_off();
-                b.unlock_player();
+                b.unlock_player(cx);
                 entry_brothers(x, cx);
                 cx.out(Out::SwitchLayer);
                 cx.cams().change(CamId::Battle);
@@ -1129,7 +1129,7 @@ fn on_magic(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
                 cx.cams().change(CamId::Battle);
                 let id = std::mem::replace(&mut x.own.stage_eff_id, -1);
                 b.end_stage_effect(cx, id, 0x6400_0000, 15);
-                b.unlock_player();
+                b.unlock_player(cx);
                 entry_brothers(x, cx);
                 x.change_next_pattern(b, cx);
             }

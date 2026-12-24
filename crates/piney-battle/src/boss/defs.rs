@@ -188,6 +188,36 @@ pub static SKEITH: BossDef = BossDef {
     ..BASE_BOSS
 };
 
+/// Skeith of Japan's Vol. 1 (INFJ gcmn 0x00449640, `ccBoss::Main`
+/// 0x00433cf0): the party held before he thinks, and his effects as ever.
+pub static SKEITH_FIRST: BossDef = BossDef {
+    code: Some(0),
+    row: Some(0),
+    rows: &[0],
+    class: BossGameClass::CcBoss01,
+    file: "x11",
+    make: |cx, s| skeith::new(cx, s.kite_pos, s.kite_dirc, s.center),
+    systems: &[Kind::Wave, Kind::Skeith],
+    order: &[
+        Step::TickEffects,
+        Step::Live(&[
+            Step::Prologue,
+            Step::LockParty,
+            Step::TickStop,
+            Step::Run(Kind::Skeith, Hook::Think),
+            Step::Run(Kind::Skeith, Hook::Action),
+            Step::Move,
+            Step::CamMain,
+            Step::Run(Kind::Skeith, Hook::PreDraw),
+            Step::ForwardAndDraw,
+        ]),
+        Step::ClearHold,
+        Step::Run(Kind::Skeith, Hook::Late),
+    ],
+    affect: &[Step::Run(Kind::Skeith, Hook::Affect)],
+    ..BASE_BOSS
+};
+
 /// Innis (`ccBoss02`, `x21`): its body, its three images (`Mon1`-`Mon3`'s
 /// models), its mirrors' shards. `InitBossCamera(200, 900)`. Its wave, its
 /// missiles' pass, its images and its own; `ccThBossEffect`'s pass, then
@@ -707,10 +737,12 @@ pub static BOSSES: [&BossDef; 12] = [
     &KYVIA_FOURTH,
 ];
 
-/// Every def: the codes', Corbenik's later forms and the parts.
-pub static ALL: [&BossDef; 23] = [
+/// Every def: the codes', Skeith's on Japan's Vol. 1, Corbenik's later
+/// forms and the parts.
+pub static ALL: [&BossDef; 24] = [
     &BASE_BOSS,
     &SKEITH,
+    &SKEITH_FIRST,
     &INNIS,
     &MAGUS,
     &FIDCHELL,

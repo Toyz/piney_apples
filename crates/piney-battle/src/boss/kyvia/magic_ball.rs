@@ -459,7 +459,7 @@ pub(super) fn magic_ball_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: 
         }
         5 if core_fade_check(t) => {
             b.change_action(cx, super::act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         _ => {}
     }

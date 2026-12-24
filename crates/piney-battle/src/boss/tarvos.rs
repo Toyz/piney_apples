@@ -602,7 +602,7 @@ fn on_sacrifice(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
                     b.cam_mode(cx, 6);
                 }
                 cx.out(Out::Cinema(None));
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.entry_cmnd_target(cx);
                 cx.cursor(false);
                 x.change_next_pattern(b, cx);
@@ -723,7 +723,7 @@ fn on_skill(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             b.cam_mode(cx, 6);
             cx.out(Out::Cinema(None));
             cx.out(Out::SwitchLayer);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.cams().change(CamId::Battle);
@@ -836,7 +836,7 @@ fn on_magic(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             cx.out(Out::Cinema(None));
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             if b.cam.is_some() {
                 b.cam_mode(cx, 6);
             }
@@ -884,7 +884,7 @@ fn on_phantom(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             }
             let pos = cx.pos();
             b.skill_damage(cx, None, Some(pos), 25);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.out(Out::Cinema(None));
@@ -922,7 +922,7 @@ fn on_data_drain_atk(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             b.act_proccess += 1;
         }
         2 if cx.env.menu_type == -1 => {
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             let t = cx.scene.chars[me].target_char;
@@ -1050,7 +1050,7 @@ fn on_transfer(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             if cx.env.menu_type != -1 {
                 return;
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             let pos = cx.pos();
             cx.out(Pic::TransEffect { pos });
             b.act_proccess += 1;

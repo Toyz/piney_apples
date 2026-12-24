@@ -15,6 +15,7 @@ use piney_battle::party::kite;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_world::camera::{Cam, Camera};
+use piney_world::chara::char;
 use piney_world::combat::Show;
 use piney_world::hit::{HitModel, Hits};
 
@@ -167,7 +168,8 @@ fn main() {
                 let at = r.kite.pos();
                 let b = r.boss.as_mut().unwrap();
                 let c = &mut r.kite.camera;
-                b.cam_main(&mut c.list, c.scheme, &pad, at, boss);
+                let heading = b.heading(at, boss, |p| char::w2p(p, at));
+                b.cam_main(&mut c.list, c.scheme, &pad, at, boss, heading);
                 let (b, s) = (boss_cam(b), sounds(&r.kite));
                 println!("{{\"boss\": {b}, \"cameras\": {}, \"sounds\": {s}}}", cameras(&r.kite.camera));
             }

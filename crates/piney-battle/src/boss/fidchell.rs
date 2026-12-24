@@ -645,7 +645,7 @@ fn on_prediction(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             b.act_count += 1;
             if c2 == 15 {
                 cx.out(Out::SwitchLayer);
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.entry_cmnd_target(cx);
                 cx.cursor(false);
                 cx.cams().change(CamId::Battle);
@@ -692,7 +692,7 @@ fn on_drain_atk(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             {
                 cx.affect(tp, 13, 0);
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.cinema_off();
@@ -791,7 +791,7 @@ fn on_exec_prediction(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
                 if x.pred_id != 1 {
                     cx.out(Out::SwitchLayer);
                 }
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.entry_cmnd_target(cx);
                 cx.cursor(false);
                 cx.cinema_off();
@@ -1015,7 +1015,7 @@ fn on_ice_break(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) -> bool {
             b.draw_sw = 1;
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             x.eff_magic = None;
             let tp = b.target_pos;
             b.skill_damage(cx, None, Some(tp), super::SKILL_MAGIC);
@@ -1355,7 +1355,7 @@ fn on_skill(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             let c = b.act_count;
             b.act_count += 1;
             if c == 15 {
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.entry_cmnd_target(cx);
                 cx.cursor(false);
                 cx.cams().change(CamId::Battle);
@@ -1424,7 +1424,7 @@ fn on_magic(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
         3 if c == 15 => {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             cx.cams().change(CamId::Battle);
             cx.out(Out::SwitchLayer);
             cx.cinema_off();
@@ -1519,7 +1519,7 @@ fn on_transfer(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
             let pp = cx.scene.chars[me].pos_p;
             cx.scene.chars[me].pos = super::p2w(cx, pp);
             x.transparency = ONE;
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             b.change_action(cx, act::NEUTRAL, 3, true);

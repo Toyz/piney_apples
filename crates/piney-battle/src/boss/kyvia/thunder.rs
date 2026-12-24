@@ -556,10 +556,10 @@ pub(super) fn thunderbolt_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx:
         9 if ex => {
             super::core_end_fade_ex(t, cx);
             b.change_action(cx, super::act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         9 if core_fade_check(t) => {
-            b.unlock_player();
+            b.unlock_player(cx);
             b.change_action(cx, super::act::NEUTRAL, 1, true);
         }
         _ => {}

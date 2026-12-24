@@ -59,6 +59,36 @@ STAGE = 0x01390000              # the stage fader
 PLW, PARTY = inf_va(0x007302E0), inf_va(0x00730310)
 MENU = 0x01020000               # test_battle's ccMenu
 BOSS_SIZE = 0x296B0
+FIRST = volume.DISC == "infection-jp"   # Japan's Vol. 1
+
+
+def at(o):
+    """A member's own offset, by America's: ccChar's, ccBoss's (0x29350
+    bytes there) or ccBoss01's. None where Japan's Vol. 1 lacks it."""
+    if not FIRST or o < 0x170:
+        return o
+    try:
+        return volume.member("ccBoss" if o < 0x29350 else "ccBoss01", o)
+    except KeyError:
+        return None
+
+
+def engine_se(se):
+    """A sound as the engine numbers it (volume.engine_se)."""
+    return volume.engine_se(s32(se)) if FIRST else s32(se)
+
+
+def menu_word(m, o):
+    """A word of the menus' control; the stream menu asked for (+0x14) is
+    number 72 on Japan's Vol. 1, America's 74."""
+    v = s16(m.load(MENU + volume.member("ccMenuCtrl", o), 2))
+    return v + 2 if FIRST and o == 0x14 and v == 0x1048 else v
+
+
+# ccBossEffManager: its blur, the slots (no cinema before them on Japan's
+# Vol. 1), its size; and where an effect keeps its vtable.
+BLUR, SLOTS, MGR_SIZE = (0, 0x30, 0x1034) if FIRST else (4, 0x34, 0x1038)
+EFF_VT = 4 if FIRST else 12
 
 
 # The effect manager's blur (ccBossBlur at the manager's +4; docs/engine/
@@ -67,7 +97,9 @@ BOSS_SIZE = 0x296B0
 # callbacks' statics set, ccBossBlur::Main run at the end of the manager's
 # pass with SetReflex recorded. Each boss harness uses these.
 BLUR_STUBS = ("__ct__16ccDrawPacketCtrlFv", "Init__7ccLayerFsP6ccView", "__ct__16ccBufferSamplingFv",
-              "__ct__19ccBossEffCinemaFadeFP13CinemaDataSet")
+              *(() if FIRST else ("__ct__19ccBossEffCinemaFadeFP13CinemaDataSet",)))
+# The blur callback's statics (blurRad, init), as the compiler numbered them.
+BLUR_STATICS = ("blurRad$898", "init$899") if FIRST else ("blurRad$1067", "init$1068")
 
 
 def blur_case(rnd):
@@ -88,7 +120,8 @@ def install_blur(game):
         game.blur_reflex = [mm.f[12], mm.f[13], colour & 0xFFFFFFFF]
         return 0
     m.hooks[sym("SetReflex__16ccBufferSamplingFffUi")] = reflex
-    m.hooks[sym("MakePacket__16ccBufferSamplingFP7ccLayer")] = lambda mm, *a: 0
+    m.hooks[sym("MakePacketBufferSampling__7ccLayerFP16ccBufferSampling" if FIRST else
+                "MakePacket__16ccBufferSamplingFP7ccLayer")] = lambda mm, *a: 0
     game.blur_reflex = None
 
 
@@ -96,8 +129,7 @@ def blur_statics(game):
     """ccBoss03BlurParamCB's blurRad and (Infection and Mutation) its init
     flag; Outbreak's and Quarantine's start at the .bss's 0."""
     s = game.g.prog.symbol_named
-    rad = s("blurRad$1067")
-    init = s("init$1068")
+    rad, init = (s(n) for n in BLUR_STATICS)
     return rad.value, init.value if init is not None else None
 
 
@@ -106,8 +138,8 @@ def make_manager(game, mgr, case):
     m, sym = game.m, game.sym
     game.blur_reflex = None
     exit_word, init, rad = case["blur"]
-    m.mem[mgr:mgr + 0x1038] = bytes(0x1038)
-    m.store(mgr + 0x2C, 4, exit_word)
+    m.mem[mgr:mgr + MGR_SIZE] = bytes(MGR_SIZE)
+    m.store(mgr + BLUR + 0x28, 4, exit_word)
     saved = {sym(n): m.hooks.get(sym(n)) for n in BLUR_STUBS}
     for n in BLUR_STUBS:
         m.hooks[sym(n)] = lambda mm, a, *_: a
@@ -140,7 +172,7 @@ CAMERA_CALLS = ("changeCamera__Fi", "cameraGetPos__FPfi", "cameraGetView__FPfi",
                 "checkCameraID__Fv", "checkCameraType__Fv", "cameraShake__Fiiii", "checkCameraShakeRange__FPf",
                 "InitBossCamera__6ccBossFff", "SetMode__9ccBossCamFifPfP6ccChar",
                 "SetFreeCamPosView__9ccBossCamFPfPf", "QuakeCam__9ccBossCamFPf", "CamMain__9ccBossCamFv",
-                "SetRotXLimit__9ccBossCamFf", "CheckMoveCamera__9ccBossCamFv")
+                *(() if FIRST else ("SetRotXLimit__9ccBossCamFf",)), "CheckMoveCamera__9ccBossCamFv")
 # From Mutation on a float at +0xdc of the ccBossCam (0x150 bytes) moves
 # Xrot to the count 4 further, and from +0xf0 0x10 further
 # (tools/test_bosscam_rs.py).
@@ -149,9 +181,16 @@ LATER = volume.NAME != "infection"
 
 def cam_off(o):
     """A ccBossCam member's (Infection's offset) offset on this volume."""
+    if FIRST:
+        return volume.member("ccBossCam", o)
     if not LATER or o < 0xDC:
         return o
     return o + 4 if o < 0xF0 else o + 0x10
+
+
+# What Japan's Vol. 1's ccBossCam lacks, as the port leaves it there:
+# InitLock, ZrotCont, ZrotControlFlg, BasisRot and LimitRot.
+NO_CAM = {1: 0, 0x100: 0, 0x129: 0, 0x104: 0, 0x108: F_ONE}
 
 
 def cam_case(rnd, draw):
@@ -256,8 +295,10 @@ def bosscam_state(game, boss):
         return [m.load(c + o + 4 * k, 4) for k in range(3)]
 
     def ld(o, n=4, signed=False):
+        if FIRST and o in NO_CAM:
+            return NO_CAM[o]
         return m.load(c + cam_off(o), n, signed)
-    return [int(m.load(boss + 0x150, 4) != 0), m.load(c, 1), m.load(c + 1, 1), m.load(c + 2, 1),
+    return [int(m.load(boss + 0x150, 4) != 0), m.load(c, 1), ld(1, 1), ld(2, 1),
             s32(m.load(c + 4, 4)), v3(0x10), v3(0x20), v3(0x30), v3(0x40), v3(0x50), v3(0xB0), v3(0xC0),
             m.load(c + 0xD8, 4), ld(0xDC), ld(0xE0, 2, True), ld(0xE2, 2, True), ld(0xE4, 2, True),
             ld(0xE8, 4, True), ld(0x100), ld(0x10C, 4, True), ld(0x128, 1), ld(0x129, 1), ld(0x104), ld(0x108)]
@@ -349,7 +390,7 @@ def put_draw_camera(game, case):
 def blur_main(game, mgr):
     """The end of the manager's pass: ccBossBlur::Main."""
     game.blur_reflex = None
-    game.m.call(game.sym("Main__10ccBossBlurFv"), (mgr + 4,))
+    game.m.call(game.sym("Main__10ccBossBlurFv"), (mgr + BLUR,))
 
 
 def blur_state(game, mgr, own=None):
@@ -358,7 +399,7 @@ def blur_state(game, mgr, own=None):
     the callback (ccBoss03's by name, and `own`, a boss's (symbol, name)),
     blurRad, and the frame's SetReflex."""
     m = game.m
-    b = mgr + 4
+    b = mgr + BLUR
     func = m.load(b + 0x2C, 4)
     names = {game.sym("ccBoss03BlurParamCB__FPfPfPUi"): "boss03"}
     if own is not None:
@@ -531,11 +572,12 @@ class BossGame:
         hook("_AnimateForward__5ccAnmFUi", forward)
 
         def stage_init(mm, a, *_):
-            mm.store(a + 0x29340, 4, self.STAGE + 0x100)
-            mm.store(a + 0x29344, 4, self.STAGE)
-            mm.store(a + 0x29348, 1, 1)
-            mm.store(a + 0x2934C, 4, 0)
-            mm.store(a + 0x2933C, 1, 1)
+            mm.store(a + at(0x29340), 4, self.STAGE + 0x100)
+            mm.store(a + at(0x29344), 4, self.STAGE)
+            mm.store(a + at(0x29348), 1, 1)
+            if not FIRST:
+                mm.store(a + 0x2934C, 4, 0)
+            mm.store(a + at(0x2933C), 1, 1)
             return 0
         hook("InitStageEffect__6ccBossFv", stage_init)
         self.stage_on = False
@@ -554,15 +596,16 @@ class BossGame:
             mm.store(ref, 4, 0xFFFFFFFF)
             return 0
         hook("EndStageEffect__6ccBossFRiii", end_stage)
-        hook("ccSeOn3D__FiPf", lambda mm, se, p, *_: out.append(["se3d", s32(se)]) or 0)
-        hook("ccSeOn__Fi", lambda mm, se, *_: out.append(["se", s32(se)]) or 0)
-        hook("ccSeOn3DNote__FiPfc", lambda mm, se, p, n, *_: out.append(["se3dnote", s32(se), n & 0xFF]) or 0)
-        hook("OnCinemaMode__16ccBossEffManagerFi", lambda mm, a, n, *_: out.append(["cinema", s32(n)]) or 0)
-        hook("OffCinemaMode__16ccBossEffManagerFv", lambda mm, *a: out.append(["cinema", -99]) or 0)
-        hook("ccEntryFlyFontNew__FiiPfP6ccCharff",
+        hook("ccSeOn3D__FiPf", lambda mm, se, p, *_: out.append(["se3d", engine_se(se)]) or 0)
+        hook("ccSeOn__Fi", lambda mm, se, *_: out.append(["se", engine_se(se)]) or 0)
+        hook("ccSeOn3DNote__FiPfc", lambda mm, se, p, n, *_: out.append(["se3dnote", engine_se(se), n & 0xFF]) or 0)
+        if not FIRST:
+            hook("OnCinemaMode__16ccBossEffManagerFi", lambda mm, a, n, *_: out.append(["cinema", s32(n)]) or 0)
+            hook("OffCinemaMode__16ccBossEffManagerFv", lambda mm, *a: out.append(["cinema", -99]) or 0)
+            hook("ccClearSpcCondition__Fv", lambda mm, *a: out.append(["clear_spc"]) or 0)
+        hook("ccEntryFlyFontNum__FiiPfffi" if FIRST else "ccEntryFlyFontNew__FiiPfP6ccCharff",
              lambda mm, k, n, *_: out.append(["flyfont", s32(k), s32(n)]) or 0)
         hook("ccHitMarkDisp__FP6ccCharP6ccChar", lambda mm, *a: out.append(["hitmark"]) or 0)
-        hook("ccClearSpcCondition__Fv", lambda mm, *a: out.append(["clear_spc"]) or 0)
         # W2P/P2W are identity.
         copy = lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0  # noqa: E731
         hook("ccTransPosW2P__FPfPf", copy)
@@ -690,8 +733,8 @@ class BossGame:
             mm.store(e, 1, 1)
             self.effs[e] = [kind, 0, life(mm, a)]
             for k in range(1024):
-                if mm.load(self.MGR + 52 + 4 * k, 4) == 0:
-                    mm.store(self.MGR + 52 + 4 * k, 4, e)
+                if mm.load(self.MGR + SLOTS + 4 * k, 4) == 0:
+                    mm.store(self.MGR + SLOTS + 4 * k, 4, e)
                     self.out.append(["eff", kind, k])
                     return ret(k)
             self.out.append(["eff", kind, -1])
@@ -702,7 +745,7 @@ class BossGame:
         """The manager's slots in use: (slot, effect)."""
         m = self.m
         for k in range(1024):
-            e = m.load(self.MGR + 52 + 4 * k, 4)
+            e = m.load(self.MGR + SLOTS + 4 * k, 4)
             if e:
                 yield k, e
 
@@ -710,7 +753,7 @@ class BossGame:
         """Each slot's [slot, kind, enabled]: a stand-in's kind, a native's
         by its vtable (vt: vtable -> kind, -1 when not listed)."""
         m = self.m
-        return [[k, self.effs[e][0] if e in self.effs else vt.get(m.load(e + 12, 4), -1), m.load(e, 1)]
+        return [[k, self.effs[e][0] if e in self.effs else vt.get(m.load(e + EFF_VT, 4), -1), m.load(e, 1)]
                 for k, e in self.slots()]
 
     def manager_pass(self, starts=None, start_life=0):
@@ -721,11 +764,11 @@ class BossGame:
         m = self.m
         # Read slot by slot: a native Draw may fill a later slot this pass.
         for k in range(1024):
-            e = m.load(self.MGR + 52 + 4 * k, 4)
+            e = m.load(self.MGR + SLOTS + 4 * k, 4)
             if not e:
                 continue
             if not m.load(e, 1):
-                m.store(self.MGR + 52 + 4 * k, 4, 0)
+                m.store(self.MGR + SLOTS + 4 * k, 4, 0)
                 continue
             st = self.effs.get(e)
             if st is not None:
@@ -733,7 +776,7 @@ class BossGame:
                 if st[1] >= st[2]:
                     m.store(e, 1, 0)
                 continue
-            m.call(m.load(m.load(e + 12, 4) + 8, 4), (e,))
+            m.call(m.load(m.load(e + EFF_VT, 4) + 8, 4), (e,))
         for e in starts or ():
             starts[e] += 1
             if starts[e] >= start_life:
@@ -860,9 +903,9 @@ def member_hp(game, who, p0):
 def set_act(game, boss, p0):
     """The act (+0x1a2) at p0, its process and count at 0."""
     m = game.m
-    m.store(boss + 0x1A2, 2, p0 & 0xFFFF)
-    m.store(boss + 0x1A4, 2, 0)
-    m.store(boss + 0x1A6, 2, 0)
+    m.store(boss + at(0x1A2), 2, p0 & 0xFFFF)
+    m.store(boss + at(0x1A4), 2, 0)
+    m.store(boss + at(0x1A6), 2, 0)
 
 
 def listed(game, ch):
@@ -938,15 +981,16 @@ NATIVE_VECS = (("p", (100.0, -200.0, 0.0, 1.0)), ("d", (0.0, 0.0, 0.5, 0.0)), ("
                ("q", (1.5707964, 0, 0, -1.0)), ("s", (0.0, 0.33333334, 10.0, 0.0)))
 
 
-def native_life(game, name, ptrs, floats, ints, vecs=NATIVE_VECS, fade=True):
+def native_life(game, name, ptrs, floats, ints, vecs=NATIVE_VECS, fade=True, each=NOP):
     """The Draws the game's effect runs until it clears m_bEnabled: its
     Create `name` run natively (the stand-in unhooked) on the vectors
     `ptrs` names, `floats` in f12 on and `ints` after them, then the Draw of
     what it put in the manager, frame after frame (the particles' check
-    native too). `fade`: scFadeDef at the stage fader."""
+    native too). `fade`: scFadeDef at the stage fader; `each(m, e)` before
+    every Draw."""
     m, sym = game.m, game.sym
     game.fake_at, game.heap_at = game.FAKE, game.HEAP
-    m.mem[game.MGR:game.MGR + 0x1038] = bytes(0x1038)
+    m.mem[game.MGR:game.MGR + MGR_SIZE] = bytes(MGR_SIZE)
     m.store(sym("_g_bossEffManager"), 4, game.MGR)
     if fade:
         m.store(sym("scFadeDef"), 4, game.STAGE + 0x200)
@@ -966,19 +1010,20 @@ def native_life(game, name, ptrs, floats, ints, vecs=NATIVE_VECS, fade=True):
         m.hooks[sym(name)] = stand_in
     # The effect the id names (a magic square's -1: the one it made).
     made = [e for _, e in game.slots()]
-    e = m.load(game.MGR + 52 + 4 * k, 4) if k >= 0 else made[0]
-    draw = m.load(m.load(e + 12, 4) + 8, 4)
+    e = m.load(game.MGR + SLOTS + 4 * k, 4) if k >= 0 else made[0]
+    draw = m.load(m.load(e + EFF_VT, 4) + 8, 4)
     check = sym("ccCheckParticleGenerator__FP19ccParticleGenerator")
     alive = m.hooks.pop(check, None)
     n = 0
     try:
         while m.load(e, 1) and n < 2000:
+            each(m, e)
             m.call(draw, (e,))
             n += 1
     finally:
         if alive is not None:
             m.hooks[check] = alive
-    m.mem[game.MGR:game.MGR + 0x1038] = bytes(0x1038)
+    m.mem[game.MGR:game.MGR + MGR_SIZE] = bytes(MGR_SIZE)
     return n
 
 
@@ -1051,8 +1096,8 @@ class Game(BossGame):
 
         def center(mm, a, *_):
             for k in range(4):
-                mm.store(a + 0x1E0 + 4 * k, 4, self.center[k])
-                mm.store(a + 0x1F0 + 4 * k, 4, self.center[k])
+                mm.store(a + at(0x1E0) + 4 * k, 4, self.center[k])
+                mm.store(a + at(0x1F0) + 4 * k, 4, self.center[k])
             return 0
         hook("InitCenterPos__6ccBossFv", center)
 
@@ -1072,10 +1117,11 @@ class Game(BossGame):
         self.hook_flash()
         hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", lambda mm, *a: out.append(["afterimage"]) or 0)
         # Unnamed in Outbreak's build (0x00417db0, as test_battle_gorre_rs.py
-        # finds it): OnMagicAtk's only unnamed callee.
+        # finds it): OnMagicAtk's only unnamed callee. Not on Japan's Vol. 1.
         named = volume.program(volume.ELF).symbol_named("SwitchLayer__11EVENTAREAB0Fv")
-        at = named.value if named else volume.callee("OnMagicAtk__8ccBoss01Fv", 0)
-        m.hooks[at] = lambda mm, *a: out.append(["switch_layer"]) or 0
+        if not FIRST:
+            layer = named.value if named else volume.callee("OnMagicAtk__8ccBoss01Fv", 0)
+            m.hooks[layer] = lambda mm, *a: out.append(["switch_layer"]) or 0
 
         # Kind 2's (num, life), kind 3's ring by its last argument.
         def life(kind):
@@ -1190,9 +1236,9 @@ def run_game(game, case):
 def game_state(game, n):
     m = game.m
     a = BOSS
-    ld = lambda o, s=4, sg=False: m.load(a + o, s, sg)  # noqa: E731
+    ld = lambda o, s=4, sg=False: m.load(a + at(o), s, sg) if at(o) is not None else 0  # noqa: E731
     anm = m.load(a + 0xD4, 4)
-    wave = m.load(a + 0x29358, 4)
+    wave = ld(0x29358)
     clip = game.anms.get(anm, [None, 0])
     wclip = game.anms.get(wave, [None, 0])
     tgt = m.load(a + 0x78, 4)
@@ -1202,7 +1248,7 @@ def game_state(game, n):
         party.append([s16(m.load(va + 0x70, 2)), s16(m.load(va + 10, 2)), s16(m.load(va + 8, 2))])
     return {
         "act": [ld(0x1A2, 2, True), ld(0x1A4, 2, True), ld(0x1A6, 2, True)],
-        "pat": [pat_tbl(m.load(a + 0x208, 4)), s32(ld(0x20C)), s32(ld(0x210)), s32(ld(0x29644))],
+        "pat": [pat_tbl(ld(0x208)), s32(ld(0x20C)), s32(ld(0x210)), s32(ld(0x29644))],
         "stop": [s32(ld(0x29328)), s32(ld(0x2932C)), ld(0x1D2, 1, True), ld(0x1A0, 2, True)],
         "move": [ld(0x188), ld(0x18C), ld(0x190), ld(0x194), ld(0x198)],
         "tgt": [(tgt - SCN) // 0x1000 if tgt else -1, ld(0x180), ld(0x184)],
@@ -1216,13 +1262,12 @@ def game_state(game, n):
                   ld(0x1D1, 1, True)],
         "anm": [clip[0] or "", clip[1] >> 8],
         "wave": [wclip[0] or "", wclip[1] >> 8, m.load(wave + 0x9C, 2)],
-        "tr": [ld(0x294B0 + 0x120 - 0x130), ld(0x8C), ld(0x88)],
+        "tr": [ld(0x29380 + 0x120), ld(0x8C), ld(0x88)],
         "center": [ld(0x200), ld(0x204)],
         "eff": game.effects(),
         "party": party,
         "out": list(game.out),
-        "menu": [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                 s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2))],
+        "menu": [menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2)],
         "blur": blur_state(game, MGR),
         "rand": game.g.rand_now(),
         "cc": s32(m.load(eai.MTI, 4)),
@@ -1260,12 +1305,22 @@ CREATES = {
 }
 
 
+def end_generator(m, e):
+    """The death's last generator (+8 Pgp) ended (its endFlag): Japan's
+    Vol. 1 reads the flag itself, after the generator is freed, where
+    America's asks whether it is still listed."""
+    g = m.load(e + 8, 4)
+    if g:
+        m.store(g + 0xF1, 1, 1)
+
+
 def skeith_life(game, kind):
     """native_life for Skeith's kind: its ring's param OnMagicAtk's
     (0, 1/3, 10)."""
     name, ptrs, floats, ints = CREATES[kind]
     vecs = NATIVE_VECS[:2] + (("q", (0.0, 1.0 / 3, 10.0, 0.0)),)
-    return native_life(game, name, ptrs, floats, ints, vecs, fade=False)
+    each = end_generator if FIRST and kind == 5 else NOP
+    return native_life(game, name, ptrs, floats, ints, vecs, fade=False, each=each)
 
 
 class Against(unittest.TestCase):
@@ -1299,7 +1354,7 @@ class Against(unittest.TestCase):
                      rnd.choice((0, 0, 0, rnd.getrandbits(32))), rnd.randrange(2)]
             case = {"blur": [state[7], rnd.randrange(2), fbits(rnd.uniform(-3.14, 3.14))]}
             make_manager(game, MGR, case)
-            b = MGR + 4
+            b = MGR + BLUR
             for o, v in zip((0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28), state):
                 m.store(b + o, 4, v)
             m.store(b + 0x2C, 4, game.sym("ccBoss03BlurParamCB__FPfPfPUi") if state[8] else 0)

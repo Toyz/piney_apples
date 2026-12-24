@@ -67,6 +67,9 @@ PROFILE = os.environ.get("PINEY_PROFILE", "debug")
 EXAMPLE = os.path.join(TARGET, PROFILE, "examples", "boss_probe")
 FIRST = volume.DISC == "infection-jp"
 MGR = 0x01A00000                # _g_bossEffManager (0x1038 bytes)
+# Its slots (on Japan's Vol. 1 no cinema stands before them), and where an
+# effect keeps its vtable (there two words of its base are missing).
+SLOTS, EFF_VT = (MGR + 48, 4) if FIRST else (MGR + 52, 12)
 SCFADE = 0x01A02000             # a stand-in ccScFade
 MGR_P, SCFADE_P = inf_va(0x00378BBC), inf_va(0x00378968)
 LIGHT_VT = inf_va(0x00376700)           # ccBossEffLight's vtable
@@ -117,11 +120,11 @@ class BossFx(EffectMachine):
         self.clut = {}
 
         def note(mm, n, pos, v, *a):
-            self.events.append(["se3dnote", n, self.rvec(pos), v & 0xFF])
+            self.events.append(["se3dnote", volume.engine_se(n), self.rvec(pos), v & 0xFF])
             return 0
 
         def senote(mm, n, v, *a):
-            self.events.append(["senote", n, v & 0xFF])
+            self.events.append(["senote", volume.engine_se(n), v & 0xFF])
             return 0
 
         def flash(mm, fade, t, color, *a):
@@ -158,7 +161,7 @@ class BossFx(EffectMachine):
         m.hooks[sym("ccSeOnNote__Fic")] = senote
         m.hooks[sym("EntryFlash__8ccScFadeFiiffff")] = flash
         m.hooks[sym("genrand__Fv")] = genrand
-        m.hooks[sym("ccSeOn__Fi")] = lambda mm, n, *a: self.events.append(["se", n]) or 0
+        m.hooks[sym("ccSeOn__Fi")] = lambda mm, n, *a: self.events.append(["se", volume.engine_se(n)]) or 0
         m.hooks[sym("ParticleKill__19ccParticleGeneratorFv")] = kill
         m.hooks[sym("ParticleDelete__19ccParticleGeneratorFv")] = lambda mm, g, *a: self.deleted.add(g) or 0
         m.hooks[sym("ccCheckParticleGenerator__FP19ccParticleGenerator")] = lambda mm, g, *a: int(g in self.started)
@@ -244,8 +247,8 @@ class BossFx(EffectMachine):
         if sync:
             # a photon's pos: its effect (slot) and its index
             for k in range(1024):
-                e = m.load(MGR + 52 + 4 * k, 4)
-                if e and m.load(e + 12, 4) == BRIGHT_VT:
+                e = m.load(SLOTS + 4 * k, 4)
+                if e and m.load(e + EFF_VT, 4) == BRIGHT_VT:
                     ph = m.load(e + 0x20, 4)
                     if ph <= sync < ph + 0x60 * m.load(e + 0x4C, 4):
                         ref = ["anchor", k, (sync - 0x10 - ph) // 0x60]
@@ -256,7 +259,7 @@ class BossFx(EffectMachine):
             # one of Innis's missiles (its pos at +0x10): its slot, or the
             # next free one while its Create makes it
             obj = sync - 0x10
-            if ref is None and m.load(obj + 12, 4) in self.missile_vts:
+            if ref is None and m.load(obj + EFF_VT, 4) in self.missile_vts:
                 held = [k for k in range(1024) if self.slot_ptr(k) == obj]
                 ref = ["missile", held[0] if held else next(k for k in range(1024) if not self.slot_ptr(k))]
             # one of Kyvia's meteors' places (its `now` array at +0x60), by
@@ -264,7 +267,7 @@ class BossFx(EffectMachine):
             if ref is None:
                 for k in range(1024):
                     e = self.slot_ptr(k)
-                    if e and m.load(e + 12, 4) == self.meteor_vt:
+                    if e and m.load(e + EFF_VT, 4) == self.meteor_vt:
                         now, n = m.load(e + 0x60, 4), m.load(e + 0x84, 4)
                         if now <= sync < now + 16 * n:
                             ref = ["meteor", k, (sync - now) // 16]
@@ -279,7 +282,7 @@ class BossFx(EffectMachine):
             if ref is None:
                 for k in range(1024):
                     e = self.slot_ptr(k)
-                    if e and m.load(e + 12, 4) == self.ball_vt:
+                    if e and m.load(e + EFF_VT, 4) == self.ball_vt:
                         for which, off in ((0x400400, 0xBC), (0x400500, 0xC0)):
                             arr = m.load(e + off, 4)
                             if arr <= sync < arr + 16 * m.load(e + 0x18, 4):
@@ -288,7 +291,7 @@ class BossFx(EffectMachine):
             # held or in its Create (`hell_obj`, the object it makes)
             if ref is None:
                 hells = [self.slot_ptr(k) for k in range(1024)]
-                hells = [e for e in hells if e and m.load(e + 12, 4) == self.hell_vt] + [self.hell_obj]
+                hells = [e for e in hells if e and m.load(e + EFF_VT, 4) == self.hell_vt] + [self.hell_obj]
                 for e in hells:
                     if e is not None and e + 0xD0 <= sync < e + 0x120:
                         ref = ["anchor", 0x400600, (sync - e - 0xD0) // 16]
@@ -297,7 +300,7 @@ class BossFx(EffectMachine):
                 ref = ["anchor", -1, sync]
         flags = m.load(g + 4, 1)
         self.gens.append([m.load(g, 4), [m.load(m.load(g + 0x34 + 4 * k, 4), 4) if m.load(g + 0x34 + 4 * k, 4) else 0 for k in range(4)], flags & 1,
-                          (flags >> 4) & 1, m.load(g + 0x2C, 2, True), self.rvec(g + 0x60), self.rvec(g + 0x80),
+                          (flags >> 4) & 1, volume.engine_texture(m.load(g + 0x2C, 2, True)), self.rvec(g + 0x60), self.rvec(g + 0x80),
                           ref])
         return 0
 
@@ -316,7 +319,7 @@ class BossFx(EffectMachine):
         return 0
 
     def slot_ptr(self, k):
-        return self.m.load(MGR + 52 + 4 * k, 4)
+        return self.m.load(SLOTS + 4 * k, 4)
 
     def create(self, name, ints=(), floats=()):
         self.events, self.gens, self.draws = [], [], []
@@ -332,10 +335,10 @@ class BossFx(EffectMachine):
             e = self.slot_ptr(k)
             if not e:
                 continue
-            vt = m.load(e + 12, 4)
+            vt = m.load(e + EFF_VT, 4)
             if not m.load(e, 1):
                 self.call(m.load(vt + 12, 4), e, 1)
-                m.store(MGR + 52 + 4 * k, 4, 0)
+                m.store(SLOTS + 4 * k, 4, 0)
             else:
                 # The top quadword of the Draw's callee's frame as the game
                 # leaves it (the ball's DrawPlasma reads it): the task's s7,
@@ -348,11 +351,11 @@ class BossFx(EffectMachine):
             if not e:
                 continue
             enabled.append([k, m.load(e, 1)])
-            if m.load(e + 12, 4) == LIGHT_VT:
+            if m.load(e + EFF_VT, 4) == LIGHT_VT:
                 lt = m.load(e + 0x9C, 4)
                 lights.append([int(lt in self.grp), self.rvec(lt + 0x70, 3), self.rvec(lt + 0xB0)])
             # A meteor swarm's m_light while it has one.
-            if m.load(e + 12, 4) == METEO_VT and m.load(e + 0x30, 4):
+            if m.load(e + EFF_VT, 4) == METEO_VT and m.load(e + 0x30, 4):
                 lt = m.load(e + 0x30, 4)
                 lights.append(["meteo", int(lt in self.grp), self.rvec(lt + 0x70, 3), self.rvec(lt + 0xB0)]
                               + self.rvec(lt + 0xC0, 3))
@@ -917,6 +920,7 @@ class BossEffectsAgainstGame(unittest.TestCase):
                 counts[case[0]] = counts.get(case[0], 0) + len(frames)
         print("\nframes " + " ".join("%s %d" % kv for kv in sorted(counts.items())), file=sys.stderr)
 
+    @unittest.skipIf(FIRST, "nothing makes it on Japan's Vol. 1")
     def test_gorre_flash(self):
         """Gorre's Kerse's FinalPhotonFlash: the sprite shrinking onto the
         target (its scale, colour, palette and depth test), its sounds, the

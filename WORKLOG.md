@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-731 entries: audio 57, battle 196, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 158, save 33, script 74, test 314, tooling 89, ui 151, video 20, volumes 141, world 218. 221 entries still have open questions - [listed below](#still-open).
+732 entries: audio 57, battle 197, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 158, save 33, script 74, test 315, tooling 89, ui 151, video 20, volumes 142, world 218. 221 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -743,6 +743,7 @@ The [reference](docs/README.md) says what is true now.
 | 729 | [Every attack spell of Japanese Vol. 1, elements and summons](worklog/0729-every-attack-spell-of-japanese-vol-1-elements-and-summons.md) | 2026-12-24 | render, battle, volumes |
 | 730 | [How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) | 2026-12-24 | battle, volumes |
 | 731 | [How the foes and objects of Japanese Vol. 1 are made](worklog/0731-how-the-foes-and-objects-of-japanese-vol-1-are-made.md) | 2026-12-24 | battle, volumes, test |
+| 732 | [Skeith of Japanese Vol. 1 and his camera](worklog/0732-skeith-of-japanese-vol-1-and-his-camera.md) | 2026-12-24 | battle, volumes, test |
 
 ## Still open
 

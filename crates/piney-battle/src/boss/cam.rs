@@ -7,7 +7,8 @@
 //! (Mutation's `SetTransfer`), `SetRotXLimit` and the stick's turn about
 //! the player (`ZrotControlFlg`). `tools/test_bosscam_rs.py` checks it
 //! (docs/engine/boss.md). The boss holds it (`ccBoss` +0x14c `bossCam`,
-//! +0x150 `bossCamSW`: [`crate::boss::BossBase::cam`]).
+//! +0x150 `bossCamSW`: [`crate::boss::BossBase::cam`]). Japan's Vol. 1 has
+//! an earlier one ([`BossCam::first`]; docs/engine/japanese-vol1.md).
 
 use crate::camera::button::{L1, L2, R1, R2};
 use crate::camera::{CamId, CamList, CamPad, Scheme, kind};
@@ -24,6 +25,8 @@ const QUARTER_PI: F = 0x3f49_0fdb;
 const MINUS_QUARTER_PI: F = 0xbf49_0fdb;
 /// `(0, -1000, 0)`: the point looked at, ahead of the eye before it turns.
 const AHEAD: V4 = [0, 0xc47a_0000, 0, ONE];
+/// Japan's Vol. 1 looks one unit ahead.
+const FIRST_AHEAD: V4 = [0, 0xbf80_0000, 0, ONE];
 /// A reset's step (a quarter of what is left) and where it snaps.
 const FOUR: F = 0x4080_0000;
 const EIGHT: F = 0x4100_0000;
@@ -79,7 +82,8 @@ pub struct BossCam {
     pub basis_rot: F,
     pub limit_rot: F,
     /// +0x10c `CameraType`: `cameraControlType` as `Pad_Control` last read
-    /// it (the constructor's 0 or 1 until then).
+    /// it (the constructor's 0 or 1 until then; those alone on Japan's
+    /// Vol. 1).
     pub camera_type: i32,
     /// +0x128 `ExLock` (Mutation's +0x138): bit 4 from `SetMode(3)` until
     /// 4, bit 0 from 5 until 6; while either is set the pad is not read.
@@ -103,6 +107,9 @@ pub struct BossCam {
     pub lift: F,
     /// From Mutation on `CamMain` adds the lift and sets `CamPos.w` 1.
     pub later: bool,
+    /// Japan's Vol. 1: the heading is camera 2's own as it stands, it is
+    /// not taken outright on the first frame, and no pitch goes by the zoom.
+    pub first: bool,
 }
 
 impl BossCam {
@@ -110,20 +117,24 @@ impl BossCam {
     /// `player` (`tempChar.pos`), `MoveTransfer` = `transfer`, camera 2 made
     /// active and of the following kind. `view` is the boss's place.
     pub fn new(cams: &mut CamList, scheme: Scheme, transfer: V4, player: V4) -> Self {
+        let first = cams.volume().first();
         cams.change(CamId::Battle);
-        cams.active_mut().kind = kind::FOLLOW;
+        if !first {
+            cams.active_mut().kind = kind::FOLLOW;
+        }
         // CamPos gets Rz(CamRot.z) transfer added, then is copied over
-        // from tempChar.pos again; RotZ (+0xf0), the heading to the boss,
-        // is never read.
+        // from tempChar.pos again (not on Japan's Vol. 1); RotZ (+0xf0),
+        // the heading to the boss, is never read.
+        let pos = if first { vadd(player, apply(&UNIT, transfer)) } else { player };
         BossCam {
             lock: false,
-            init_lock: true,
+            init_lock: !first,
             quake_flg: false,
             quake: VF0,
             ren_xrot: true,
             reset: 0,
             view: [0; 4],
-            pos: player,
+            pos,
             rot: VF0,
             transfer,
             move_transfer: transfer,
@@ -148,6 +159,7 @@ impl BossCam {
             trans_saved: 0,
             lift: 0,
             later: cams.volume().later(),
+            first,
         }
     }
 
@@ -220,17 +232,30 @@ impl BossCam {
     /// `ccBossCam::CamMain()` (0x0045fbe0, MUT gcmn 0x004755a0): the eye
     /// and view for this frame from the pad, `player` (`tempChar.pos`) and
     /// `view_at` (the boss's `pos`), set on camera 2 (`cameraSetPos`,
-    /// `cameraSetView`) with the quake added.
-    pub fn cam_main(&mut self, cams: &mut CamList, scheme: Scheme, pad: &CamPad, player: V4, view_at: V4) {
+    /// `cameraSetView`) with the quake added. `heading` is the one from
+    /// the player to the boss ([`BossCam::heading`]).
+    pub fn cam_main(&mut self, cams: &mut CamList, scheme: Scheme, pad: &CamPad, player: V4, view_at: V4, heading: F) {
         if !self.lock {
             self.view = view_at;
             self.set_transfer(scheme, pad);
-            let d = self.pos_view_dirc(player, view_at);
-            self.rot = apply(&rot_matrix_z(&UNIT, self.zrot_cont), self.rot);
-            self.mem_dirc_z = rad2deg(d[2]);
-            self.deg = rad2deg(self.rot[2]);
+            // GetPosViewDirc (0x00460010): the eye back over the player.
+            self.pos = player;
+            let now = if self.first {
+                cams.get_rot(CamId::Battle, VF0)[2]
+            } else {
+                self.rot = apply(&rot_matrix_z(&UNIT, self.zrot_cont), self.rot);
+                self.rot[2]
+            };
+            self.mem_dirc_z = rad2deg(heading);
+            self.deg = rad2deg(now);
             self.rot[2] = self.z_rot_deg2dad(self.mem_dirc_z, self.deg);
-            if matches!(self.reset, 0..=4) {
+            if self.first {
+                let m = rot_matrix_z(&UNIT, self.rot[2]);
+                self.pos = vadd(self.pos, apply(&m, self.move_transfer));
+                let tilted = matches!(self.reset, 0..=4) && !geom::eq(self.xrot, 0);
+                let m = if tilted { rot_matrix_z(&rot_matrix_x(&UNIT, self.xrot), self.rot[2]) } else { m };
+                self.view = vadd(self.pos, apply(&m, FIRST_AHEAD));
+            } else if matches!(self.reset, 0..=4) {
                 let mut t = 0;
                 let left = sub(add(self.transfer[1], self.max_range), self.move_transfer[1]);
                 if !lt(left, 0) {
@@ -270,11 +295,10 @@ impl BossCam {
         self.quake_flg = false;
     }
 
-    /// `ccBossCam::GetPosViewDirc(out)` (0x00460010): the eye back over the
-    /// player, and (0, 0, the heading from him to the boss, 1).
-    fn pos_view_dirc(&mut self, player: V4, view_at: V4) -> V4 {
-        self.pos = player;
-        [0, 0, geom::get_dirc(self.pos, view_at), ONE]
+    /// `GetPosViewDirc`'s heading from `player` to the boss: between their
+    /// places, on Japan's Vol. 1 between those on the plane (`w2p`).
+    pub fn heading(&self, player: V4, view_at: V4, w2p: impl Fn(V4) -> V4) -> F {
+        if self.first { geom::get_dirc(w2p(player), w2p(view_at)) } else { geom::get_dirc(player, view_at) }
     }
 
     /// `ccBossCam::SetTransfer()` (0x00460930): the pad, or a reset easing
@@ -347,9 +371,10 @@ impl BossCam {
     /// `checkCameraDistModValue` up to the farthest, within pi/4 of pi
     /// down to the nearest; R2 eases in, else L2 eases out. Schemes B
     /// (2, 3): R2 adds it up to the farthest and R1 down to the nearest,
-    /// the same value both; L1 eases in and L2 out. Then the turn.
+    /// the same value both; L1 eases in and L2 out. Then the turn. On
+    /// Japan's Vol. 1 schemes A ease in with L1 too, and nothing turns.
     fn pad_control(&mut self, scheme: Scheme, pad: &CamPad) {
-        self.camera_type = scheme.number;
+        self.camera_type = if self.first { scheme.number / 2 } else { scheme.number };
         if (self.ex_lock >> 4) | (self.ex_lock & 1) != 0 {
             return;
         }
@@ -367,7 +392,7 @@ impl BossCam {
                 s.move_transfer[1] = s.transfer[1];
             }
         };
-        match self.camera_type {
+        match scheme.number {
             0 | 1 => {
                 if pad.pow_r >= 2 {
                     let a = pad.dirc_r;
@@ -379,7 +404,7 @@ impl BossCam {
                         zoom_in(self);
                     }
                 }
-                if pad.direct & R2 != 0 {
+                if pad.direct & if self.first { L1 } else { R2 } != 0 {
                     self.reset = 1;
                 } else if pad.direct & L2 != 0 {
                     self.reset = 2;
@@ -448,7 +473,8 @@ impl BossCam {
     /// frames, 128 when it is 113-127 and none under 112, where the heading
     /// is the target's. The first call, or a turn of nothing, takes the
     /// target outright; within 128 of it (as ints, no wrap) it is the
-    /// target and the count starts again.
+    /// target and the count starts again. Japan's Vol. 1 never takes it
+    /// outright, so it stays where it is just across the half turn.
     fn z_rot_deg2dad(&mut self, target: i16, cur: i16) -> F {
         let mut s = target.wrapping_sub(cur);
         let a = i32::from(s).abs() as i16;
@@ -465,10 +491,10 @@ impl BossCam {
         }
         if a < 112 {
             s = 0;
-            self.count = 0;
+            self.count = if self.first { 2 } else { 0 };
         }
         let mut deg = cur;
-        if !self.init_lock && s != 0 {
+        if self.first || (!self.init_lock && s != 0) {
             deg = deg.wrapping_add(s >> 2);
         } else {
             deg = target;
@@ -478,6 +504,9 @@ impl BossCam {
             deg = target;
             self.count = 0;
             self.remit_rot_max = self.remit_rot;
+        }
+        if self.first {
+            self.deg = deg;
         }
         deg2rad(deg)
     }
@@ -508,13 +537,19 @@ mod tests {
         (cams, b)
     }
 
+    fn main(b: &mut BossCam, cams: &mut CamList, boss: V4) {
+        let at = [0, 0, 0, ONE];
+        let heading = b.heading(at, boss, |p| p);
+        b.cam_main(cams, Scheme::new(0), &CamPad::default(), at, boss, heading);
+    }
+
     #[test]
     fn stands_behind_the_player_facing_the_boss() {
         let (mut camera, mut b) = cam();
         assert_eq!(camera.id(), CamId::Battle);
         // The boss 500 below (at -y): the eye 1000 above him, 200 up.
         let boss = [0, k(-500.0), 0, ONE];
-        b.cam_main(&mut camera, Scheme::new(0), &CamPad::default(), [0, 0, 0, ONE], boss);
+        main(&mut b, &mut camera, boss);
         let p = camera.cam(CamId::Battle).pos;
         assert!(
             (f32::from_bits(p[1]) - 1000.0).abs() < 0.01 && f32::from_bits(p[2]) == 200.0,
@@ -541,12 +576,12 @@ mod tests {
     fn a_quake_lasts_one_frame() {
         let (mut camera, mut b) = cam();
         let boss = [0, k(-500.0), 0, ONE];
-        b.cam_main(&mut camera, Scheme::new(0), &CamPad::default(), [0, 0, 0, ONE], boss);
+        main(&mut b, &mut camera, boss);
         let still = camera.cam(CamId::Battle).pos;
         b.quake([k(10.0), 0, 0]);
-        b.cam_main(&mut camera, Scheme::new(0), &CamPad::default(), [0, 0, 0, ONE], boss);
+        main(&mut b, &mut camera, boss);
         assert_eq!(camera.cam(CamId::Battle).pos[0], add(still[0], k(10.0)));
-        b.cam_main(&mut camera, Scheme::new(0), &CamPad::default(), [0, 0, 0, ONE], boss);
+        main(&mut b, &mut camera, boss);
         assert_eq!(camera.cam(CamId::Battle).pos, still);
     }
 }

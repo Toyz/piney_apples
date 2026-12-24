@@ -687,7 +687,7 @@ fn on_magic(b: &mut BossBase, x: &mut First, cx: &mut Cx) {
             if c != 15 {
                 return;
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             seeds_targetable(x, cx, true);
             cx.out(Out::CursorOff(false));

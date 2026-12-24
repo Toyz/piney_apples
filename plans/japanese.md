@@ -142,12 +142,11 @@ it is now.
   ([the enemies' AI](../docs/engine/japanese-vol1.md#the-enemies-ai)), and how
   they and the area's objects are made
   ([enemies and objects](../docs/engine/japanese-vol1.md#how-enemies-and-objects-are-made)).
-  The bosses are next.
+- **Skeith**, the only boss of Vol. 1, is done with his camera and his effects
+  ([Skeith](../docs/engine/japanese-vol1.md#skeith)). The menus are next.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
-  ([effects](../docs/engine/japanese-vol1.md#effects)). The bosses' effects are
-  not: their texture ids in the code are America's and must go through
-  `Assets::texture`, and several of their tables are empty.
+  ([effects](../docs/engine/japanese-vol1.md#effects)).
 - **Sounds** the engine names that Vol. 1 has no row for: 70, 99 to 103, 196,
   197, 213, 214, 232 to 234, 236.
 - **The gate hack** (`RequestStrPlayGH`) and the wait for a scene's end are

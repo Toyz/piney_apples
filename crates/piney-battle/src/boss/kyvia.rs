@@ -1072,7 +1072,7 @@ fn next_stage(b: &mut BossBase, x: &mut Kyvia, disc: &mut Disc, cx: &mut Cx) {
         20 => ride_camera(b, x, disc, cx),
         40 => cx.out(Out::Blur(Set::Abgr(0x5080_8080))),
         60 => {
-            b.unlock_player();
+            b.unlock_player(cx);
             disc.st_flg = 1;
             disc.lv += 1;
             disc.wait_count = 0;
@@ -1217,7 +1217,7 @@ fn action(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
                     set_pitch(b, x, x.cam_rot_x);
                     b.change_action(cx, act::NEUTRAL, 0, true);
                     x.dmg_anm_flg = 0;
-                    b.unlock_player();
+                    b.unlock_player(cx);
                 }
                 _ => {}
             }
@@ -1393,7 +1393,7 @@ fn dead(b: &mut BossBase, x: &mut Kyvia, cx: &mut Cx) {
         }
         3 => {
             b.exit = 1;
-            b.unlock_player();
+            b.unlock_player(cx);
             cx.out(Out::Cinema(None));
         }
         _ => {}
@@ -1700,15 +1700,15 @@ fn hand_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
         7 if ex => {
             core_end_fade_ex(t, cx);
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         7 if x.fight == Fight::Fourth && core_fade_check(t) => {
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         7 if x.fight != Fight::Fourth && b.anm_status != 0 && core_fade_check(t) => {
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         _ => {}
     }
@@ -1851,11 +1851,11 @@ fn megid_flame(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
         9 if ex => {
             core_end_fade_ex(t, cx);
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         9 if core_fade_check(t) => {
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         _ => {}
     }
@@ -2180,11 +2180,11 @@ fn light_atk(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
         9 if ex => {
             core_end_fade_ex(t, cx);
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         9 if core_fade_check(t) => {
             b.change_action(cx, act::NEUTRAL, 1, true);
-            b.unlock_player();
+            b.unlock_player(cx);
         }
         _ => {}
     }

@@ -32,7 +32,7 @@ pub(super) fn send(b: &mut BossBase, x: &mut G<'_>, from: usize, msg: Msg, cx: &
         Msg::Held => return cx.affect(x.brothers[1 - from].me, 5, 0),
         _ if !both => return,
         Msg::WaveDone => {
-            b.unlock_player();
+            b.unlock_player(cx);
             entry_brothers(x, cx);
         }
         Msg::Dead => b.exit = 1,
@@ -48,7 +48,7 @@ pub(super) fn send(b: &mut BossBase, x: &mut G<'_>, from: usize, msg: Msg, cx: &
         }
         Msg::TornadeDone => {
             cx.cams().change(CamId::Battle);
-            b.unlock_player();
+            b.unlock_player(cx);
             entry_brothers(x, cx);
             cx.cinema_off();
             return x.change_next_pattern(b, cx);

@@ -633,7 +633,7 @@ fn on_skill(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
             b.act_count = 0;
         }
         4 if c == 15 => {
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             b.cam_mode(cx, 6);
@@ -908,7 +908,7 @@ fn on_light_ball(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
             cx.out(Out::SwitchLayer);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             x.change_next_pattern(b, cx);
         }
         _ => {}
@@ -1084,7 +1084,7 @@ fn on_charm(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
                 cx.out(Out::Cinema(None));
                 cx.out(Out::SwitchLayer);
                 b.cam_mode(cx, 6);
-                b.unlock_player();
+                b.unlock_player(cx);
                 b.entry_cmnd_target(cx);
                 cx.cursor(false);
                 x.change_next_pattern(b, cx);
@@ -1179,7 +1179,7 @@ fn on_data_drain_atk(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
             b.act_proccess += 1;
         }
         2 if cx.env.menu_type == -1 => {
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             let t = cx.scene.chars[me].target_char;
@@ -1251,7 +1251,7 @@ fn on_magic(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.out(Out::SwitchLayer);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.cam_mode(cx, 6);
             x.change_next_pattern(b, cx);
         }

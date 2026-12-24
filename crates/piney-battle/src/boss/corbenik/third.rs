@@ -602,7 +602,7 @@ fn on_data_drain(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             {
                 cx.affect(tp, 13, 0);
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             killers_targets(x, cx, true);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
@@ -667,7 +667,7 @@ fn on_entry_eye(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             }
         }
         2 => {
-            b.unlock_player();
+            b.unlock_player(cx);
             killers_targets(x, cx, true);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
@@ -902,7 +902,7 @@ fn on_tera_laser(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             b.body_hit_sw = 1;
             b.dirc = VF0;
             b.cam_mode(cx, 6);
-            b.unlock_player();
+            b.unlock_player(cx);
             killers_targets(x, cx, true);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
@@ -1173,7 +1173,7 @@ fn on_laser(b: &mut BossBase, x: &mut Third, cx: &mut Cx) {
             reset_refrect_laser_pos(x, cx);
             cx.scene.chars[me].pos = x.act_pos;
             b.draw_sw = 1;
-            b.unlock_player();
+            b.unlock_player(cx);
             b.cam_mode(cx, 6);
             killers_targets(x, cx, true);
             b.entry_cmnd_target(cx);

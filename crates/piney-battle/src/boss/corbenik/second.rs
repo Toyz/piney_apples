@@ -613,7 +613,7 @@ fn on_sybly(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
                 cx.out(Out::SwitchLayer);
                 b.entry_cmnd_target(cx);
                 cx.cursor(false);
-                b.unlock_player();
+                b.unlock_player(cx);
                 cx.out(Out::Cinema(None));
                 b.cam_mode(cx, 6);
                 x.change_next_pattern(b, cx);
@@ -754,7 +754,7 @@ fn on_star_dust(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             b.cam_mode(cx, 6);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
-            b.unlock_player();
+            b.unlock_player(cx);
             cx.out(Out::Cinema(None));
             cx.out(Out::Blur(blur::Set::Enable));
             x.change_next_pattern(b, cx);
@@ -930,7 +930,7 @@ fn on_body_press(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             b.transparency = ONE;
             b.set_transparency = ONE;
             cx.out(Out::SwitchLayer);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.out(Out::Cinema(None));
@@ -1073,7 +1073,7 @@ fn on_magic(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             if c != 15 {
                 return;
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.out(Out::SwitchLayer);
@@ -1138,7 +1138,7 @@ fn on_setup_barrier(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             }
             cx.out(Out::SwitchLayer);
             b.cam_mode(cx, 6);
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.out(Out::Cinema(None));
@@ -1227,7 +1227,7 @@ fn on_barrier_msg(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             if cx.env.menu_type != -1 {
                 return;
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             x.change_next_pattern(b, cx);
@@ -1264,7 +1264,7 @@ fn on_die(b: &mut BossBase, _x: &mut Second, cx: &mut Cx) {
             if cx.scene.chars[me].cond[cond::HOLD] != 0 || cx.env.menu_type != -1 {
                 return;
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             b.draw_sw = 0;
             b.cam_mode(cx, 6);
             b.exit = 1;
@@ -1352,7 +1352,7 @@ fn on_random_drive(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
                 b.change_action(cx, act::STAR_DUST, 3, true);
                 b.act_count = 0;
             }
-            b.unlock_player();
+            b.unlock_player(cx);
             b.with_cam(|c| c.lock = false);
         }
         _ => {}
@@ -1651,7 +1651,7 @@ fn self_affects(b: &mut BossBase, x: &mut Second, cx: &mut Cx, from: usize, targ
 
 /// The root drain's end: all back and the next pattern.
 fn root_drain_end(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
-    b.unlock_player();
+    b.unlock_player(cx);
     b.entry_cmnd_target(cx);
     cx.cursor(false);
     b.cam_mode(cx, 6);
