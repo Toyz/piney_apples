@@ -13,7 +13,7 @@ use piney_data::names;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Anm;
 
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::camera::{CamId, Camera};
 use crate::ee::{self, F, ONE, V4};
@@ -108,9 +108,10 @@ pub fn hack_out_id(
 /// `ccAI::ccAI`'s `arrivalChatCnt` (+0x80, gcmn 0x0057c8f4): 150 in a
 /// town, and in a field (or with no field, field type 4, a dungeon with
 /// `game.dungeon` 0) entered from a town unless the gate was hacked; else
-/// -1.
-pub fn arrival_chat(area: i32, area_prev: i32, no_field: bool, dungeon: i32, gt_hack: bool) -> i16 {
-    let place = area == 1 || (area == 2 && no_field && dungeon == 0);
+/// -1. Japan's Vol. 1 knows no dungeon entered from a town.
+pub fn arrival_chat(volume: Volume, area: i32, area_prev: i32, no_field: bool, dungeon: i32, gt_hack: bool) -> i16 {
+    let first = volume.revision() == Revision::InfJp;
+    let place = area == 1 || (area == 2 && no_field && dungeon == 0 && !first);
     match area {
         0 => 150,
         _ if place && area_prev == 0 && !gt_hack => 150,

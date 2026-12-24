@@ -8,19 +8,19 @@
 //! The world is [`FellowWorld`], the rest of the game [`Runtime`].
 
 use piney_data::save::SaveData;
-use piney_data::volume::Revision;
 
 use crate::chara::{self, Char, Env, cmod, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{F, ONE, V4, add, atan2f, cosf, div, fptoui, from_int, le, lt, mul, neg, sinf, sub};
 use crate::param::{AiParam, cond};
 use crate::party::ai::SysMsg;
-use crate::party::ai::{Call, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
+use crate::party::ai::{Call, Chat, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
 use crate::party::collide::{FAR, Mover};
 use crate::party::follow;
 use crate::rand::Rng;
 use crate::rules::BattleCx;
 use crate::rules::affect::{self, AffectCtx};
+use crate::rules::damage::estimate;
 use crate::rules::exp::Party;
 use crate::scene::Scene;
 use crate::tables::Tables;
@@ -497,7 +497,7 @@ impl Frame<'_> {
             }
         }
         let ch = &mut self.scene.chars[me];
-        if ch.cond[cond::POISON] != 0 && env.menu_type == -1 {
+        if ch.cond[cond::POISON] != 0 && chara::poison_runs(self.t.volume, env) {
             ch.cond[cond::POISON] = ch.cond[cond::POISON].wrapping_sub(1);
             if cmod(i32::from(ch.cond[cond::POISON]), 90) == 0 && !(is_pc && ch.no_death) {
                 let v = at_least_1(i32::from(ch.max_hp) / 100);
@@ -554,28 +554,12 @@ impl Frame<'_> {
         self.world.call(c, self.scene, self.crew, self.rng);
     }
 
-    /// `ccSkillDamageValue(this, tp, sid)` (0x00594e90), 0 with no target.
-    fn value(&self, me: usize, tp: Option<usize>, sid: i32) -> i32 {
-        let Some(tp) = tp else { return 0 };
-        let (a, b) = (self.scene.listed(me), self.scene.listed(tp));
-        crate::rules::damage::skill_damage_value(
-            self.t,
-            &self.scene.view(me),
-            &self.scene.view(tp),
-            sid,
-            a,
-            b,
-            &Env::default(),
-        )
-        .dmg
-    }
-
     /// `ccAISysMsgSendP(0x10008, -1, id, id, 0, 0, estimate, tp)`: the
     /// damage about to be dealt, to the party at once.
     fn announce(&mut self, me: usize, sid: i32) {
         let tp = self.sp(me).target_char;
         let id = self.crew.sys_msg_id(me) as u16;
-        let v = self.value(me, tp, sid);
+        let v = estimate(self.t, self.scene, me, tp, sid);
         self.crew.send(SysMsg::new(0x10008, id, id).carrying(v, tp), 0);
     }
 
@@ -625,7 +609,7 @@ impl Frame<'_> {
     /// module's table). Japan's Vol. 1 (gcmn 0x003fbe40) looks at a member
     /// falling, called back or leaving before it places him.
     pub fn main(&mut self, me: usize) {
-        let first = self.t.volume.revision() == Revision::InfJp;
+        let first = self.first();
         sync_in(self.scene, self.crew, me);
         let w = ((self.scene.chars[me].spc_char.flags >> flag::WEAPON_SHIFT) as i32) << 30 >> 30;
         if w == -1 {
@@ -761,6 +745,7 @@ impl Frame<'_> {
     /// A member away: called back, he is transferred in; dismissed, he is
     /// gone (true, his frame over).
     fn called(&mut self, me: usize) -> bool {
+        let first = self.first();
         let c = &self.scene.chars[me];
         if c.spc_char.flags & flag::RECALL != 0 && party_flag(c) < 0 && self.sp(me).act_num == act::AWAY {
             let c = &mut self.scene.chars[me];
@@ -769,7 +754,7 @@ impl Frame<'_> {
             self.spc(me).act_num = act::TRANSFER_IN;
             if let Some(a) = self.crew.ais.get_mut(&me) {
                 a.invite_flag = true;
-                a.act_type = 95;
+                a.act_type = if first { 3 } else { 95 };
                 a.arrival_chat_cnt = -1;
             }
         }
@@ -800,7 +785,12 @@ impl Frame<'_> {
     /// `ccAI::Brains()` (gcmn 0x0057ca00) for the member, its calls made
     /// on the frame's runtime.
     fn brains(&mut self, me: usize) -> i32 {
-        let mut ctx = Ctx {
+        self.ctx().brains(me)
+    }
+
+    /// The decisions' view of this frame.
+    fn ctx(&mut self) -> Ctx<'_> {
+        Ctx {
             t: self.t,
             scene: &mut *self.scene,
             party: self.party,
@@ -810,8 +800,7 @@ impl Frame<'_> {
             ents: self.ents,
             rng: &mut *self.rng,
             rt: &mut *self.world,
-        };
-        ctx.brains(me)
+        }
     }
 
     /// `ccFellow::Move()` (gcmn 0x0041bc50): the step this frame
@@ -887,7 +876,7 @@ impl Frame<'_> {
             return false;
         }
         let flat = |[x, y, ..]: V4| crate::geom::length_on(volume, [x, y, 0, ONE]);
-        let d = if volume.revision() == Revision::InfJp {
+        let d = if volume.first() {
             let leader = self.party.members[0].filter(|&k| self.scene.listed(k));
             leader.map_or(K_100000, |k| {
                 let k = &self.scene.chars[k];
@@ -931,8 +920,14 @@ impl Frame<'_> {
         }
     }
 
+    /// Japan's Vol. 1.
+    fn first(&self) -> bool {
+        self.t.volume.first()
+    }
+
     /// `ccFellow::Action()` (gcmn 0x0041c670): the act state machine (see
-    /// the module doc).
+    /// the module doc). Japan's Vol. 1 (gcmn 0x003fccf0) plays its run and
+    /// walk clips slower, at the step's own rate and at the clip's.
     pub fn action(&mut self, me: usize) {
         self.skill_state(me);
         let c = &self.scene.chars[me];
@@ -963,6 +958,8 @@ impl Frame<'_> {
         let s = self.sp(me);
         let sv = self.scene.chars[me].cond.speed_value;
         let step = match a {
+            act::RUN if self.first() => fptoui(mul(F_256, mul(s.speed_rate, sv))) as u16,
+            act::WALK if self.first() => 256,
             act::RUN => fptoui(mul(F_256, mul(mul(F_1_375, s.speed_rate), sv))) as u16,
             act::WALK => fptoui(mul(F_256, mul(s.speed_rate, sv))) as u16,
             _ => 256,
@@ -984,7 +981,9 @@ impl Frame<'_> {
     }
 
     /// Action's first part: the normal attack against what it should not
-    /// hit, a requested skill started, the combo run, a skill's end.
+    /// hit, a requested skill started, the combo run, a skill's end. Japan's
+    /// Vol. 1 starts a skill whatever has become of its target, and tells
+    /// the party of a swing's damage alone.
     fn skill_state(&mut self, me: usize) {
         let c = &self.scene.chars[me];
         if c.skill_id == 1
@@ -1007,7 +1006,7 @@ impl Frame<'_> {
         let st = self.scene.chars[me].skill_status;
         if st & 1 != 0 {
             let sid = self.scene.chars[me].skill_id;
-            if sid != 180 && !self.target_up(me) {
+            if sid != 180 && !self.first() && !self.target_up(me) {
                 self.cancel(me);
                 self.scene.chars[me].spc_char.attack = 0;
                 return;
@@ -1052,7 +1051,7 @@ impl Frame<'_> {
             self.out.push(Out::SkillStart { sid: c.skill_id, flag });
             self.out.push(Out::ArmsEffectColor(c.skill_id));
             self.out.push(Out::StartArmsEffect(c.skill_id));
-            if self.manual(me) {
+            if self.manual(me) || self.first() {
                 return;
             }
             let cc = &self.scene.chars[me].cond;
@@ -1086,7 +1085,7 @@ impl Frame<'_> {
                         self.face_target(me);
                         self.spc(me).move_flag = false;
                         self.announce(me, 1);
-                    } else if a < 7 {
+                    } else if a < 7 && !self.first() {
                         self.scene.chars[me].spc_char.attack = 3;
                     }
                 }
@@ -1122,10 +1121,11 @@ impl Frame<'_> {
         c.spc_char.attack = 0;
     }
 
-    /// A combo's next swing needs the target up and in reach; otherwise
-    /// the attack is called off (`attack` 0).
+    /// A combo's next swing needs the target up (there, for Japan's Vol. 1)
+    /// and in reach; otherwise the attack is called off (`attack` 0).
     fn combo_reach(&mut self, me: usize) -> bool {
-        if !self.target_up(me) || !self.in_arms(me) {
+        let there = self.sp(me).target_char.is_some_and(|t| self.scene.listed(t));
+        if !(there && self.first() || self.target_up(me)) || !self.in_arms(me) {
             self.cancel(me);
             self.scene.chars[me].spc_char.attack = 0;
             return false;
@@ -1146,7 +1146,8 @@ impl Frame<'_> {
     /// The idle fidget: free and standing out of battle, every 451 frames
     /// or so (`reactCnt` restarts at `rand() % 60`) act 0 turns to 1 and 2
     /// to 3, and a member of the party away from the Root Town not a
-    /// ghost queues 0x10015 to itself in 0, 11 or 22 frames.
+    /// ghost queues 0x10015 to itself in 0, 11 or 22 frames. In Japan's
+    /// Vol. 1 it speaks its idle line there and then, from act 2 alone.
     fn fidget(&mut self, me: usize) {
         let c = &self.scene.chars[me];
         let idle = !self.manual(me)
@@ -1173,6 +1174,12 @@ impl Frame<'_> {
             _ => return,
         };
         self.spc(me).act_num = a;
+        if self.first() {
+            if a == act::EASE_FIDGET && self.has_ai(me) && self.game.area != 0 {
+                self.ctx().chat(me, Chat::Neutral);
+            }
+            return;
+        }
         if self.has_ai(me) && self.game.area != 0 && self.game.in_battle != 1 && !self.sp(me).ghost {
             let id = self.crew.sys_msg_id(me) as u16;
             self.crew.sys.delete_delay(0x10015, id, id);
@@ -1222,7 +1229,7 @@ impl Frame<'_> {
                 if !self.manual(me) {
                     entry_cmnd(self.scene, me);
                 }
-                if self.scene.chars[me].cond[cond::DEAD] == 0 {
+                if self.first() || self.scene.chars[me].cond[cond::DEAD] == 0 {
                     let mut hit = self.sp(me).body_hit;
                     self.world.hit_switch(me, &mut hit, true);
                     self.spc(me).body_hit = hit;
@@ -1239,7 +1246,8 @@ impl Frame<'_> {
     /// Going down and up: lying (act 10) at `dead` 3 or 4 fades out over 50
     /// frames into a ghost (`dead` 4, act 2; the whole party down hides it,
     /// `dispSW` 0); a ghost standing fades in to half over 30 frames;
-    /// `dead` 5 gets up over 78 frames (`dead` 0).
+    /// `dead` 5 gets up over 78 frames (`dead` 0). The arms' effect is
+    /// cleared at both ends, but not in Japan's Vol. 1.
     fn fade(&mut self, me: usize) {
         let dead = self.scene.chars[me].cond[cond::DEAD];
         if dead == 3 || dead == 4 {
@@ -1258,7 +1266,7 @@ impl Frame<'_> {
                         c.spc_char.flags &= !spc_flag::RESTRAINT;
                         c.spc_char.cnt = 0;
                         self.spc(me).ghost = true;
-                        self.out.push(Out::ClearArmsEffect);
+                        self.clear_arms();
                         HALF
                     };
                     self.scene.chars[me].spc_char.cloak = f;
@@ -1300,10 +1308,16 @@ impl Frame<'_> {
                 c.spc_char.cnt = 0;
                 c.cond[cond::DEAD] = 0;
                 self.spc(me).ghost = false;
-                self.out.push(Out::ClearArmsEffect);
+                self.clear_arms();
                 ONE
             };
             self.scene.chars[me].spc_char.cloak = f;
+        }
+    }
+
+    fn clear_arms(&mut self) {
+        if !self.first() {
+            self.out.push(Out::ClearArmsEffect);
         }
     }
 
@@ -1339,10 +1353,11 @@ impl Frame<'_> {
 
     /// The transfer acts' fades: out (12: the effect and off the collision
     /// at frame 1, faded by frame 41, done at 141), in (13: the effect at
-    /// frame 30, or 0 for a warp; faded in over 50-70, 20-40 for a warp).
+    /// frame 30, or 0 for a warp; faded in over 50-70, 20-40 for a warp). A
+    /// ghost fades from and to half, in Japan's Vol. 1 as the living do.
     fn transfer(&mut self, me: usize) {
         let a = self.sp(me).act_num;
-        let ghost = self.sp(me).ghost;
+        let ghost = self.sp(me).ghost && !self.first();
         let n = self.sp(me).act_cnt;
         if a == act::TRANSFER_IN {
             let warp = self.field.warp_flag;
@@ -1368,7 +1383,7 @@ impl Frame<'_> {
             if n == 1 {
                 self.out.push(Out::Transfer);
                 // Japan's Vol. 1 leaves the body to the next HitCheck.
-                if self.t.volume.revision() != Revision::InfJp {
+                if !self.first() {
                     let mut hit = self.sp(me).body_hit;
                     self.world.hit_switch(me, &mut hit, false);
                     self.spc(me).body_hit = hit;

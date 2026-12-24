@@ -226,7 +226,7 @@ impl Navi {
         w: &mut dyn NaviWorld,
         s: V4,
         g: V4,
-    ) -> i32 {
+    ) -> Way {
         let a = pos_2d(s);
         let b = pos_2d(g);
         let (sx, sy) = (fptosi(a[0]), fptosi(a[1]));
@@ -234,12 +234,10 @@ impl Navi {
         self.path_finding_cells(finish, area, map, w, [sx, sy], [gx, gy])
     }
 
-    /// `ccNavi::PathFindingInDungeon(sx, sy, gx, gy)` (gcmn 0x005149a0):
-    /// -1 before `SetPathFindingMap` has run or when the goal cell has no
-    /// way into it; 0 outside a dungeon, for the same cell, for an end
-    /// outside the window, or when no way is found; 1 with a way: the
-    /// beacons set (`SetBeacon`), `name` and `landmark` 0, the ends kept,
-    /// `finishFlag` 0.
+    /// `ccNavi::PathFindingInDungeon(sx, sy, gx, gy)` (gcmn 0x005149a0).
+    /// Outside a dungeon, for the same cell and for an end outside the
+    /// window there is no way. With one the beacons are set (`SetBeacon`),
+    /// `name` and `landmark` 0, the ends kept, `finishFlag` 0.
     pub fn path_finding_cells(
         &mut self,
         finish: &mut i16,
@@ -248,23 +246,20 @@ impl Navi {
         w: &mut dyn NaviWorld,
         [sx, sy]: [i32; 2],
         [gx, gy]: [i32; 2],
-    ) -> i32 {
+    ) -> Way {
         if map.ready == 0 {
-            return -1;
+            return Way::NoMap;
         }
-        if area != 2 {
-            return 0;
-        }
-        if sx == gx && sy == gy {
-            return 0;
+        if area != 2 || (sx == gx && sy == gy) {
+            return Way::None;
         }
         let (x0, y0, s) = (i32::from(self.map_x), i32::from(self.map_y), i32::from(self.map_s));
         let (xe, ye) = (x0 + s - 1, y0 + s - 1);
         if sx < x0 || xe < sx || sy < y0 || ye < sy || gx < x0 || xe < gx || gy < y0 || ye < gy {
-            return 0;
+            return Way::None;
         }
         if map.link_at(gx, gy) & 0xf == 0 {
-            return -1;
+            return Way::Closed;
         }
         // Get2DMapPtr is only tested against null: the map is always there.
         let _ = w.map_2d();
@@ -281,14 +276,12 @@ impl Navi {
         }
         map.set_cost(sx, sy, 0);
         map.set_cost(gx, gy, -2);
-        if self.heuristic_type1(map) != 0 {
-            // Never taken: HeuristicType1 returns 0 either way.
-            return 2;
-        }
+        // HeuristicType1 returns 0 either way.
+        self.heuristic_type1(map);
         if !self.short_path(map, gx, gy) {
-            return 0;
+            return Way::None;
         }
-        let Some(tbl) = self.make_beacon_tbl(map, gx, gy) else { return 0 };
+        let Some(tbl) = self.make_beacon_tbl(map, gx, gy) else { return Way::None };
         self.set_beacon(&tbl);
         self.name = 0;
         self.landmark = 0;
@@ -297,7 +290,7 @@ impl Navi {
         self.goal_x = gx as i16;
         self.goal_y = gy as i16;
         *finish = 0;
-        1
+        Way::Found
     }
 
     /// The four neighbour tests of `LinkInfo`, `MinimumLinkDirc` and
@@ -501,6 +494,30 @@ fn step(d: i32, x: i32, y: i32) -> Option<(i32, i32)> {
         2 => Some((x, y + 1)),
         3 => Some((x - 1, y)),
         _ => None,
+    }
+}
+
+/// What a path search in a dungeon came to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Found,
+    None,
+    /// No way leads into the goal's cell.
+    Closed,
+    /// `SetPathFindingMap` has not run.
+    NoMap,
+}
+
+impl Way {
+    /// The number the game answers with. The party AI follows straight on
+    /// any but 0, so a member of Japan's Vol. 1 stays for a closed goal.
+    pub fn code(self, volume: Volume) -> i32 {
+        match self {
+            Way::Found => 1,
+            Way::Closed if volume.first() => 0,
+            Way::Closed | Way::NoMap => -1,
+            Way::None => 0,
+        }
     }
 }
 
@@ -810,7 +827,7 @@ mod tests {
         assert_eq!(map.link_at(12, 15), 0);
         let mut finish = 1;
         let r = navi.path_finding_cells(&mut finish, 2, &mut map, &mut w, [10, 10], [10, 19]);
-        assert_eq!(r, 1);
+        assert_eq!(r, Way::Found);
         assert_eq!(finish, 0);
         // Round the wall through its gap: 27 cells after the start, the
         // wave's 28 steps (20 * 14 / 10) just enough.
@@ -822,7 +839,7 @@ mod tests {
         assert_eq!(map.link_at(10, 19) & 0x20, 0x20);
         // Too far for a 10-cell window's 14 steps.
         let mut small = Navi { map_x: 10, map_y: 10, map_s: 10, ..Navi::new() };
-        assert_eq!(small.path_finding_cells(&mut finish, 2, &mut map, &mut w, [10, 10], [10, 19]), 0);
+        assert_eq!(small.path_finding_cells(&mut finish, 2, &mut map, &mut w, [10, 10], [10, 19]), Way::None);
     }
 
     #[test]

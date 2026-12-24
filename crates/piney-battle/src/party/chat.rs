@@ -351,7 +351,11 @@ const MODIFY_MAX: usize = 79;
 /// The game checks the length only between codes, so a name copied from
 /// near the end (Balmung's line naming two elements) runs past its 80-byte
 /// `chatText` and crashes it; the port keeps the whole name.
+///
+/// `width` is how many bytes of the line it copies between two looks at the
+/// length: 1, and in Japan's Vol. 1 (gcmn 0x005316d0) 2, one character.
 pub fn modify(
+    width: usize,
     line: &[u8],
     leader: &[u8],
     a1: Option<&[u8]>,
@@ -364,8 +368,8 @@ pub fn modify(
     while out.len() < MODIFY_MAX {
         let Some(&c) = line.get(i).filter(|&&c| c != 0) else { break };
         if c != b'#' {
-            out.push(c);
-            i += 1;
+            out.extend(line[i..].iter().copied().take(width).take_while(|&b| b != 0));
+            i += width;
             continue;
         }
         let with = match line.get(i + 1) {
@@ -462,11 +466,21 @@ impl Ctx<'_> {
         let leader_ch = member(self.party, 0);
         let leader = self.chat_name(leader_ch).unwrap_or_default();
         let none = self.t.chat.none.clone();
-        let text = modify(&line, &leader, a1, a2, a3, &none);
+        let width = if self.first() { 2 } else { 1 };
+        let text = modify(width, &line, &leader, a1, a2, a3, &none);
         if let Some(a) = self.crew.ais.get_mut(&me) {
             a.chat_text = text;
             a.chat_request = true;
         }
+    }
+
+    /// One of a character's three lines, each as likely
+    /// (`(rand() >> 3) % 3`); Japan's Vol. 1 has one a character there, and
+    /// draws nothing.
+    fn chat_say_any(&mut self, me: usize, at: u32) {
+        let v = if self.first() { None } else { Some(self.chat_draw() % 3) };
+        let line = self.chat_row(me, at, v);
+        self.chat_say(me, line, None, None, None);
     }
 
     /// A line from a table of one a character, said.
@@ -636,6 +650,7 @@ impl Ctx<'_> {
                 self.chat_drop_heal_me(me);
             }
             Chat::Affect(kind, from, n, hp) => match kind {
+                18 if self.first() => self.chat_template(me, TREATMENT_PLZ),
                 18 => return self.chat_line(me, Chat::ConditionModify(n)),
                 17 => self.chat_thanks(me, THX_BUFF, from),
                 20 => self.chat_thanks(me, THX_RESURRECT, from),
@@ -719,13 +734,14 @@ impl Ctx<'_> {
     /// thanks the healer; then, in the party or not, the "heal me" request
     /// is withdrawn when half the member's HP (as the affect found it,
     /// `hp`) is below `n` or it heals itself (`CheckSkillMask()` bit 4).
+    /// Japan's Vol. 1 has no such request.
     fn chat_thanks_heal(&mut self, me: usize, from: Option<usize>, n: i32, hp: i16) {
         if self.chat_gate(me) && self.chat_draw() & 7 != 0 {
             let name = self.chat_name(from);
             let line = self.chat_row(me, va::THX_HEAL, None);
             self.chat_say(me, line, name.as_deref(), None, None);
         }
-        if i32::from(hp) / 2 < n || self.check_skill_mask(me) & 4 != 0 {
+        if !self.first() && (i32::from(hp) / 2 < n || self.check_skill_mask(me) & 4 != 0) {
             self.chat_drop_heal_me(me);
         }
     }
@@ -755,23 +771,22 @@ impl Ctx<'_> {
     }
 
     /// `ChatMessageChatCmdAccept(cmd)` (0x0058fb40): the answer to a
-    /// command of the CHAT menu.
+    /// command of the CHAT menu. Japan's Vol. 1 has no line of its own for 5,
+    /// 11 and 16, and leaves one in eight of its answers to 0 out as well.
     fn chat_cmd_accept(&mut self, me: usize, cmd: i32) {
         use va::*;
+        let first = self.first();
         match cmd {
+            5 | 11 | 16 if first => self.chat_chance_variant(me, true, ACCEPT),
             0 | 13 | 14 => {
-                if !self.chat_gate(me) {
+                if !self.chat_gate(me) || (first && self.chat_draw() & 7 == 0) {
                     return;
                 }
                 // By the command the AI holds (chatCmd), not the one given.
                 match self.crew.ais.get(&me).map_or(-1, |a| a.chat_cmd) {
-                    0 => {
-                        let v = self.chat_draw() % 3;
-                        let line = self.chat_row(me, USE_ALL_ATTACK_SKILL_ACCEPT, Some(v));
-                        self.chat_say(me, line, None, None, None);
-                    }
-                    13 if self.chat_draw() & 7 != 0 => self.chat_say_row(me, USE_PHYSICAL_SKILL_ACCEPT),
-                    14 if self.chat_draw() & 7 != 0 => self.chat_say_row(me, USE_MAGIC_SKILL_ACCEPT),
+                    0 => self.chat_say_any(me, USE_ALL_ATTACK_SKILL_ACCEPT),
+                    13 if first || self.chat_draw() & 7 != 0 => self.chat_say_row(me, USE_PHYSICAL_SKILL_ACCEPT),
+                    14 if first || self.chat_draw() & 7 != 0 => self.chat_say_row(me, USE_MAGIC_SKILL_ACCEPT),
                     _ => {}
                 }
             }
@@ -788,14 +803,17 @@ impl Ctx<'_> {
 
     /// `ChatMessageAttackTarget(tp)` (0x0058d7b0): what a member says as it
     /// takes on a foe. Returns 1-3 the level lines, 4 an element, 5 a
-    /// crowd, 6 a foe that changes conditions, 0 nothing.
+    /// crowd, 6 a foe that changes conditions, 0 nothing. Japan's Vol. 1
+    /// (inline in `Reconnoiter`) has the level lines alone, and always says
+    /// one.
     fn chat_attack_target(&mut self, me: usize, tp: Option<usize>) -> i32 {
         use va::*;
         if !self.chat_gate(me) {
             return 0;
         }
         let body = self.chat_body(me);
-        if let Some(t) = tp {
+        let first = self.first();
+        if let Some(t) = tp.filter(|_| !first) {
             let ty = self.scene.chars[t].ty();
             if ty & 0xe0 == 0 {
                 return 0;
@@ -828,7 +846,7 @@ impl Ctx<'_> {
             }
         }
         let Some(t) = tp.or_else(|| self.crew.ais.get(&me).and_then(|a| a.target)) else { return 0 };
-        if self.chat_draw() % 3 == 0 {
+        if !first && self.chat_draw() % 3 == 0 {
             return 0;
         }
         let diff = i32::from(self.scene.chars[t].level()) - i32::from(self.scene.chars[body].level());
@@ -839,14 +857,14 @@ impl Ctx<'_> {
         } else {
             (DASH_FOR_ENEMY, 3)
         };
-        let v = self.chat_draw() % 3;
-        let line = self.chat_row(me, at, Some(v));
-        self.chat_say(me, line, None, None, None);
+        self.chat_say_any(me, at);
         kind
     }
 
     /// `ChatMessageAttack(tp, dmg, sid)` (0x00590790): a member's hit on
-    /// a foe, every third one (`atkMsgCnt`) worth a line.
+    /// a foe, every third one (`atkMsgCnt`) worth a line. Japan's Vol. 1
+    /// knows nothing of a blocked hit, and leaves out only small hits on a
+    /// boss.
     fn chat_attack(&mut self, me: usize, tp: Option<usize>, dmg: i32, sid: i32) {
         use va::*;
         if dmg < 0 {
@@ -865,6 +883,7 @@ impl Ctx<'_> {
         }
         let Some(t) = tp else { return };
         let ty = self.scene.chars[t].ty();
+        let first = self.first();
         if self.t.volume.later() {
             // From Mutation on a blocked hit tells which Exdefense held.
             if dmg == 0 {
@@ -884,7 +903,7 @@ impl Ctx<'_> {
                     return;
                 }
             }
-        } else if sid >= 2 && ty & 0xe0 != 0 {
+        } else if !first && sid >= 2 && ty & 0xe0 != 0 {
             let attr = self.t.skill(sid).map_or(-1, |s| crate::rules::skill::skill_attribute(s.ty));
             if attr != -1 && cnt >= 0 && dmg == 0 && check_char_attribute(&self.scene.chars[t], 0) == attr {
                 self.chat_line(me, Chat::AttributeGuard(attr));
@@ -900,33 +919,31 @@ impl Ctx<'_> {
         let max = i32::from(self.scene.chars[t].max_hp);
         let third = max / 3;
         let pct = (max / 100).max(1);
+        let small = dmg < pct && max >= 31;
         let at = if third < dmg {
-            if self.chat_draw() & 1 == 0 {
-                return;
-            }
             ATTACK_FATAL_HIT
-        } else if dmg < pct && max >= 31 {
-            let mask = if ty & 0xc0 != 0 { 3 } else { 1 };
-            let r = self.chat_draw() & mask;
-            if (mask == 3 && r != 0) || (mask == 1 && r == 0) {
-                return;
-            }
+        } else if small {
             ATTACK_SMALL_HIT
         } else {
-            if self.chat_draw() & 1 == 0 {
-                return;
-            }
             ATTACK_HIT
         };
-        let v = self.chat_draw() % 3;
-        let line = self.chat_row(me, at, Some(v));
-        self.chat_say(me, line, None, None, None);
+        // A small hit on a boss is worth a line a quarter of the time, any
+        // other half.
+        let said = if third >= dmg && small && ty & 0xc0 != 0 {
+            self.chat_draw() & 3 == 0
+        } else {
+            first || self.chat_draw() & 1 != 0
+        };
+        if said {
+            self.chat_say_any(me, at);
+        }
     }
 
     /// `ChatMessageDamage(dmg)` (0x005901d0): a member hurt by a foe, every
     /// third time (`dmgMsgCnt`) worth a line; then, with the HP as the
     /// affect found it (`hp`, not yet lowered), the "heal me" request
-    /// filed below a third of the maximum or withdrawn.
+    /// filed below a third of the maximum or withdrawn. Japan's Vol. 1 says
+    /// a line every third time, and has no request.
     fn chat_damage(&mut self, me: usize, dmg: i32, hp: i16) {
         use va::*;
         let cnt = {
@@ -939,6 +956,7 @@ impl Ctx<'_> {
         };
         let body = self.chat_body(me);
         let max = i32::from(self.scene.chars[body].max_hp);
+        let first = self.first();
         if self.chat_gate(me) && cnt == 0 {
             let third = max / 3;
             let pct = (max / 100).max(1);
@@ -946,18 +964,19 @@ impl Ctx<'_> {
                 Some(FATAL_DAMAGED)
             } else if dmg < pct && max >= 31 {
                 Some(SMALL_DAMAGED)
-            } else if dmg >= 10 {
+            } else if first || dmg >= 10 {
                 Some(DAMAGED)
             } else {
                 None
             };
             if let Some(at) = at
-                && self.chat_draw() & 1 != 0
+                && (first || self.chat_draw() & 1 != 0)
             {
-                let v = self.chat_draw() % 3;
-                let line = self.chat_row(me, at, Some(v));
-                self.chat_say(me, line, None, None, None);
+                self.chat_say_any(me, at);
             }
+        }
+        if first {
+            return;
         }
         let hp = i32::from(hp);
         if hp - dmg < max / 3 && self.check_skill_mask(me) & 4 == 0 {
@@ -998,9 +1017,16 @@ impl Ctx<'_> {
     /// compares her weapon with a member's (`BetterWeapon`,
     /// `WorseWeaponMessages`), Natsume (id 11) half the time notes a
     /// member two levels above her (`FellowIsHighLevel`), each turning to
-    /// that member; else a variant of its own neutral lines.
+    /// that member; else a variant of its own neutral lines. In Japan's
+    /// Vol. 1 the last alone.
     fn chat_neutral(&mut self, me: usize) {
         use va::*;
+        if self.first() {
+            if self.game.in_battle == 0 {
+                self.chat_chance_variant(me, true, NEUTRAL);
+            }
+            return;
+        }
         if self.game.in_battle != 0 || self.crew.ais.get(&me).is_none_or(|a| a.manual_sw) || !self.chat_gate(me) {
             return;
         }
@@ -1069,12 +1095,13 @@ impl Ctx<'_> {
     /// the arrival's count (`arrivalChatCnt`) run down, its line said when
     /// it reaches 0 out of a fight: `ChatMessageEnteredTown` in the Root
     /// Town, `ChatMessageEnteredField` in a field, or a dungeon of field
-    /// type 4 outside a story dungeon, come straight from the town
-    /// (`areaPrev` 0). Nothing once the party is wiped out.
+    /// type 4 outside a story dungeon (not in Japan's Vol. 1), come straight
+    /// from the town (`areaPrev` 0). Nothing once the party is wiped out.
     pub fn chat_sender(&mut self, me: usize) -> Option<Vec<u8>> {
         if self.party.annihilated(self.scene) {
             return None;
         }
+        let first = self.first();
         let a = self.crew.ais.get_mut(&me)?;
         let opened = if a.chat_request {
             a.chat_request = false;
@@ -1091,6 +1118,7 @@ impl Ctx<'_> {
             let field = match g.area {
                 0 => Some(Chat::EnteredTown),
                 1 => (g.area_prev == 0).then_some(Chat::EnteredField),
+                2 if first => None,
                 2 => (g.field_type == 4 && g.field == 0 && g.area_prev == 0).then_some(Chat::EnteredField),
                 _ => None,
             };
@@ -1142,23 +1170,27 @@ mod tests {
     #[test]
     fn modify_runs_past_the_game_buffer() {
         let line = [b"x".repeat(75), b"#a#b".to_vec()].concat();
-        let out = modify(&line, b"Kite", None, Some(b"Thunder!!!"), Some(b"Darkness!!"), b" ");
+        let out = modify(1, &line, b"Kite", None, Some(b"Thunder!!!"), Some(b"Darkness!!"), b" ");
         assert_eq!(out.len(), 85);
         assert!(out.ends_with(b"Thunder!!!"));
     }
 
     #[test]
     fn modify_fills_the_codes() {
-        let m = |l: &[u8], a1: Option<&[u8]>, a2: Option<&[u8]>| modify(l, b"Kite", a1, a2, None, b" ");
+        let m = |l: &[u8], a1: Option<&[u8]>, a2: Option<&[u8]>| modify(1, l, b"Kite", a1, a2, None, b" ");
         assert_eq!(m(b"#0, #1!", None, None), b"Kite, Kite!");
         assert_eq!(m(b"#1 hit #a#b.", Some(b"Orca"), Some(b"Fire")), b"Orca hit Fire .");
         // A name is copied whole past the 79th byte; nothing after it.
         let long = [b'x'; 78];
         let mut line = long.to_vec();
         line.extend_from_slice(b"#0 more");
-        let out = modify(&line, b"Kite", None, None, None, b" ");
+        let out = modify(1, &line, b"Kite", None, None, None, b" ");
         assert_eq!(out.len(), 82);
         assert!(out.ends_with(b"Kite"));
+        // Two bytes at a time a line ends on a whole character.
+        let wide = [b'x'; 90];
+        assert_eq!(modify(1, &wide, b"Kite", None, None, None, b" ").len(), 79);
+        assert_eq!(modify(2, &wide, b"Kite", None, None, None, b" ").len(), 80);
         // Any other code: the game never ends; the port stops there.
         assert_eq!(m(b"Hey #@ there", None, None), b"Hey ");
     }

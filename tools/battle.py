@@ -170,6 +170,13 @@ OLDER_NAMES = {
     "CalcBattleDamage__6ccCharFP6ccCharP12ccSkillParamfi": "CalcBattleDamage__6ccCharFP6ccCharP12ccSkillParami",
     "NewGame__10ccSaveDataFi": "NewGame__10ccSaveDataFv",
     "ChatMessageAttack__4ccAIFP6ccCharii": "ChatMessageAttack__4ccAIFP6ccChari",
+    "AffectMessages__4ccAIFiP6ccChari": "AffectMessages__4ccAIFiP6ccChar",
+    "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParamRsi": "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParam",
+    "ccSkillDamage__FP6ccCharPfiP12ccSkillParami": "ccSkillDamage__FP6ccCharPfiP12ccSkillParam",
+    "ccSkillDamage2__FP6ccCharP6ccCharPfiP12ccSkillParamRsi":
+        "ccSkillDamage2__FP6ccCharP6ccCharPfiP12ccSkillParam",
+    "ccSkillModifyCondition__FP6ccCharP6ccChariii": "ccSkillModifyCondition__FP6ccCharP6ccCharii",
+    "ccSkillModifyCondition__FP6ccCharPfiiii": "ccSkillModifyCondition__FP6ccCharPfiii",
 }
 
 

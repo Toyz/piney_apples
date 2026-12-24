@@ -13,19 +13,22 @@ use std::collections::BTreeMap;
 
 use piney_data::field::ee;
 use piney_data::save::SaveData;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::chara::{Char, cdiv, cmod};
 use crate::geom;
 use crate::param::cond;
 use crate::party::chat::Remark;
 use crate::rand::Rng;
-use crate::rules::damage::{fptosi, skill_damage_value};
+use crate::rules::damage::{estimate, fptosi};
 use crate::rules::exp::Party;
 use crate::rules::skill::target_condition_by_skill;
 use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::World;
+
+mod first;
+pub(crate) use first::Attacker;
 
 /// 0.8f: the eye height, as a fraction of the character's height, a line
 /// of sight is checked from and to.
@@ -99,6 +102,21 @@ impl Default for AiEntry {
 }
 
 impl AiEntry {
+    /// The front message has been read.
+    fn drop_front(&mut self) {
+        self.msg_num -= 1;
+        if self.msg_top == self.msg_tail {
+            self.msg_tail += 1;
+            if self.msg_tail >= self.msg_max {
+                self.msg_tail = 0;
+            }
+        }
+        self.msg_top += 1;
+        if self.msg_top >= self.msg_max {
+            self.msg_top = 0;
+        }
+    }
+
     /// `ccAISysMsgReceiveTop` (gcmn 0x0058c980): a priority message goes in
     /// front of the others; a full queue loses its newest to make room.
     /// Returns whether the queue grew.
@@ -140,7 +158,8 @@ impl AiEntry {
 }
 
 /// `ccAISystem` (`ccAISys`, 0x334 bytes): the messages waiting to be
-/// delivered, the last sixteen delivered, and the five AIs entered.
+/// delivered, the last ones delivered (sixteen of each; fifty in Japan's
+/// Vol. 1, [`AiSystem::of`]), and the five AIs entered.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AiSystem {
     /// Frames since the bus started (the thread counts one a frame).
@@ -148,29 +167,44 @@ pub struct AiSystem {
     pub entry_num: i16,
     pub history_top: i16,
     pub next_id: i16,
-    pub msg_buff: [SysMsg; 16],
-    pub msg_history: [SysMsg; 16],
+    pub msg_buff: Vec<SysMsg>,
+    pub msg_history: Vec<SysMsg>,
     /// `entry[i]` / `entryAI[i]`: the AI (by its body's scene index)
     /// whose `sysMsg` is entered in slot `i`.
     pub entry: [Option<usize>; 5],
 }
 
 impl Default for AiSystem {
-    /// `ccAISystem::ccAISystem` (gcmn 0x0058bee0).
     fn default() -> Self {
+        AiSystem::with_room(16)
+    }
+}
+
+impl AiSystem {
+    /// `ccAISystem::ccAISystem` (gcmn 0x0058bee0) of the volume.
+    pub fn of(volume: Volume) -> Self {
+        AiSystem::with_room(if volume.revision() == Revision::InfJp { 50 } else { 16 })
+    }
+
+    fn with_room(n: usize) -> Self {
         AiSystem {
             time: 0,
             entry_num: 0,
             history_top: 0,
             next_id: 0,
-            msg_buff: [SysMsg::default(); 16],
-            msg_history: [SysMsg::default(); 16],
+            msg_buff: vec![SysMsg::default(); n],
+            msg_history: vec![SysMsg::default(); n],
             entry: [None; 5],
         }
     }
-}
 
-impl AiSystem {
+    /// `ccAISysMsgSearchDelay(n)` (Japan's Vol. 1, gcmn 0x00536e90): a
+    /// message named `n` waits. A free slot is one named -1 there, so -1,
+    /// which any need of a character without an AI comes to, is found too.
+    pub fn search_delay(&self, n: i32) -> bool {
+        self.msg_buff.iter().any(|m| if m.state == 0 { n == -1 } else { m.name == n })
+    }
+
     /// The first message waiting in `msgBuff` whose name matches.
     fn pending(&self, f: impl Fn(&SysMsg) -> bool) -> bool {
         self.msg_buff.iter().any(|m| m.state != 0 && f(m))
@@ -198,7 +232,7 @@ impl AiSystem {
     }
 
     /// `ccAISystem::SearchHistoryMessage(n, t)` (gcmn 0x0058c470): a
-    /// delivered message named `n` among the last sixteen; with `t` other
+    /// delivered message named `n` among those kept; with `t` other
     /// than -1, only those delivered at `time - t` or later, newest first
     /// (the walk stops at the first older one).
     pub fn search_history(&self, n: i32, t: i32) -> Option<usize> {
@@ -206,9 +240,22 @@ impl AiSystem {
     }
 
     /// `ccAISystem::SearchHistoryMessageP(n, p, t, ptr)` (gcmn 0x0058c560):
-    /// the same, matching `param` too, and `pointer` unless `ptr` is null.
+    /// the same, matching `param` too, and `pointer` unless `ptr` is null
+    /// (Japan's Vol. 1 matches a null as well: [`AiSystem::search_history_about`]).
     pub fn search_history_p(&self, n: i32, p: i32, t: i32, ptr: Option<usize>) -> Option<usize> {
         self.search_history_by(t, |m| m.name == n && m.param == p && (ptr.is_none() || m.pointer == ptr))
+    }
+
+    /// `SearchHistoryMessageP` in Japan's Vol. 1 (gcmn 0x005366a0).
+    pub fn search_history_about(&self, n: i32, p: i32, t: i32, ptr: Option<usize>) -> Option<usize> {
+        self.search_history_by(t, |m| m.name == n && m.param == p && m.pointer == ptr)
+    }
+
+    /// A message `n` with `p` about `ptr` waits, or went out within `t`
+    /// frames.
+    fn about(&self, n: i32, p: i32, t: i32, ptr: Option<usize>) -> bool {
+        self.search_history_about(n, p, t, ptr).is_some()
+            || self.pending(|m| m.name == n && m.param == p && m.pointer == ptr)
     }
 
     /// Mutation's search of gcmn 0x005b4cc0: a message of kind `kind` (the
@@ -239,60 +286,32 @@ impl AiSystem {
 
     fn search_history_by(&self, t: i32, f: impl Fn(&SysMsg) -> bool) -> Option<usize> {
         if t == -1 {
-            return (0..16).find(|&i| f(&self.msg_history[i]));
+            return self.msg_history.iter().position(f);
         }
+        self.newest(t).find(|&i| f(&self.msg_history[i]))
+    }
+
+    /// The slots of the messages delivered within `t` frames, newest first
+    /// (the walk stops at the first older one).
+    fn newest(&self, t: i32) -> impl Iterator<Item = usize> + '_ {
         let since = self.time.wrapping_sub(t as u32);
-        let mut i = self.history_top as i32 - 1;
-        if i < 0 {
-            i = 15;
-        }
-        for _ in 0..16 {
-            let m = &self.msg_history[i as usize];
-            if m.delivery_time < since {
-                break;
-            }
-            if f(m) {
-                return Some(i as usize);
-            }
-            i -= 1;
-            if i < 0 {
-                i = 15;
-            }
-        }
-        None
+        let n = self.msg_history.len();
+        let top = self.history_top as usize;
+        (1..=n).map(move |k| (top + n - k) % n).take_while(move |&i| self.msg_history[i].delivery_time >= since)
     }
 
     /// `ccAISystem::CalcEstimateDamage(p, t)` (gcmn 0x0058c6a0): the damage
     /// the party has announced (0x10008 messages) against `p` in the last
-    /// `t` frames (all sixteen for -1).
+    /// `t` frames (all it keeps for -1).
     pub fn calc_estimate_damage(&self, p: usize, t: i32) -> i32 {
-        let hit = |m: &SysMsg| m.name == 0x10008 && m.pointer == Some(p);
-        let mut v = 0i32;
+        let announced = |v: i32, m: &SysMsg| {
+            if m.name == 0x10008 && m.pointer == Some(p) { v.wrapping_add(m.param) } else { v }
+        };
         if t == -1 {
-            for m in self.msg_history.iter().filter(|m| hit(m)) {
-                v = v.wrapping_add(m.param);
-            }
-            return v;
+            self.msg_history.iter().fold(0, announced)
+        } else {
+            self.newest(t).map(|i| &self.msg_history[i]).fold(0, announced)
         }
-        let since = self.time.wrapping_sub(t as u32);
-        let mut i = self.history_top as i32 - 1;
-        if i < 0 {
-            i = 15;
-        }
-        for _ in 0..16 {
-            let m = &self.msg_history[i as usize];
-            if m.delivery_time < since {
-                break;
-            }
-            if hit(m) {
-                v = v.wrapping_add(m.param);
-            }
-            i -= 1;
-            if i < 0 {
-                i = 15;
-            }
-        }
-        v
     }
 
     /// `ccAISystem::DeleteDelayMessage(n, s, r)` (gcmn 0x0058c7b0): drop the
@@ -336,6 +355,11 @@ pub struct Crew {
 }
 
 impl Crew {
+    /// An empty crew on the volume's bus.
+    pub fn of(volume: Volume) -> Self {
+        Crew { sys: AiSystem::of(volume), ..Crew::default() }
+    }
+
     /// The characters whose AI is in manual mode (`manualSW`), as
     /// `ccSpcChar::CheckControlMode` reads it.
     pub fn manual_chars(&self) -> Vec<usize> {
@@ -470,10 +494,7 @@ impl Crew {
         if taken {
             let h = self.sys.history_top as usize;
             self.sys.msg_history[h] = *m;
-            self.sys.history_top += 1;
-            if self.sys.history_top >= 16 {
-                self.sys.history_top = 0;
-            }
+            self.sys.history_top = ((h + 1) % self.sys.msg_history.len()) as i16;
         }
         i32::from(taken)
     }
@@ -482,7 +503,7 @@ impl Crew {
     /// every waiting message due now is sent.
     pub fn tick(&mut self) {
         self.sys.time = self.sys.time.wrapping_add(1);
-        for i in 0..16 {
+        for i in 0..self.sys.msg_buff.len() {
             if self.sys.msg_buff[i].state != 0 && self.send_message(i) == 1 {
                 self.sys.msg_buff[i].name = -1;
                 self.sys.msg_buff[i].state = 0;
@@ -650,10 +671,24 @@ impl Ai {
     /// flag clear, the strategy the party's (`partyStrategy`), `count` and
     /// the message counters from the RNG (`rand() >> 3`, then `(rand() >>
     /// 3) & 7` and its complement), `arrivalChatCnt` as the area sets it
-    /// (150, or -1).
-    pub fn new(body: usize, spc_id: usize, party_strategy: i16, arrival_chat_cnt: i16, rng: &mut dyn Rng) -> Ai {
+    /// (150, or -1). Japan's Vol. 1 counts its messages from the whole low
+    /// byte of the second draw.
+    pub fn new(
+        volume: Volume,
+        body: usize,
+        spc_id: usize,
+        party_strategy: i16,
+        arrival_chat_cnt: i16,
+        rng: &mut dyn Rng,
+    ) -> Ai {
         let count = rng.rand() >> 3;
-        let atk = ((rng.rand() >> 3) & 7) as i8;
+        let draw = rng.rand();
+        let (atk_msg_cnt, dmg_msg_cnt) = if volume.revision() == Revision::InfJp {
+            (draw as i8, !(draw as i8))
+        } else {
+            let atk = ((draw >> 3) & 7) as i8;
+            (atk, !atk & 7)
+        };
         Ai {
             manual_sw: false,
             follow_sw: false,
@@ -692,8 +727,8 @@ impl Ai {
             act_time: 0,
             act_step: 0,
             act_cnt: 0,
-            atk_msg_cnt: atk,
-            dmg_msg_cnt: !atk & 7,
+            atk_msg_cnt,
+            dmg_msg_cnt,
             act_dummy: 0,
             act_skill: 1,
             hit_recent: 0,
@@ -1304,9 +1339,11 @@ pub fn skill_check_type(t: &Tables, sid: i32) -> i32 {
 /// 7), 1 below 5 with no skill, 3 and 6-7 also during actions 15 and 16
 /// (6-7 up to action 8), 2 anything but actions 7-9 and 15-16, 4 actions
 /// 5 and 6 only, 5 action 0 only. From Mutation on 0 also holds during a
-/// normal attack (skill 0 or 1) whatever its status.
+/// normal attack (skill 0 or 1) whatever its status. Japan's Vol. 1 (gcmn
+/// 0x005422c0) looks at the action alone and has no kinds 6 and 7.
 pub fn check_action(ch: &Char, act_num: i16, n: i32, volume: Volume) -> bool {
-    let (id, st, a) = (ch.skill_id, ch.skill_status, act_num);
+    let a = act_num;
+    let (id, st) = if volume.first() { (0, 0) } else { (ch.skill_id, ch.skill_status) };
     match n {
         // From Mutation on a skill's status matters only past the normal
         // attack.
@@ -1317,7 +1354,7 @@ pub fn check_action(ch: &Char, act_num: i16, n: i32, volume: Volume) -> bool {
         3 => id < 2 && (a == 15 || a == 16 || (st == 0 && a < 7)),
         4 => id < 2 && st == 0 && (a == 6 || a == 5),
         5 => a == 0,
-        6 | 7 => id < 2 && (a == 15 || a == 16 || (st == 0 && a < 9)),
+        6 | 7 if !volume.first() => id < 2 && (a == 15 || a == 16 || (st == 0 && a < 9)),
         _ => false,
     }
 }
@@ -1376,6 +1413,12 @@ fn ee_div(a: i32, b: i32) -> i32 {
 // The decisions
 
 impl Ctx<'_> {
+    /// Japan's Vol. 1, the first AI of the four
+    /// (docs/engine/japanese-vol1.md, "The party's AI").
+    pub(crate) fn first(&self) -> bool {
+        self.t.volume.revision() == Revision::InfJp
+    }
+
     fn ai(&self, me: usize) -> &Ai {
         &self.crew.ais[&me]
     }
@@ -1415,10 +1458,9 @@ impl Ctx<'_> {
     }
 
     /// `ccSkillDamageValue(cp, tp, sid)` (gcmn 0x00594e90) between two
-    /// characters of the scene ([`skill_damage_value`]).
+    /// characters of the scene ([`estimate`]).
     fn value(&self, cp: usize, tp: usize, sid: i32) -> i32 {
-        let (a, b) = (self.scene.listed(cp), self.scene.listed(tp));
-        skill_damage_value(self.t, &self.scene.view(cp), &self.scene.view(tp), sid, a, b, &Default::default()).dmg
+        estimate(self.t, self.scene, cp, Some(tp), sid)
     }
 
     fn act_num(&self, ch: usize) -> i16 {
@@ -1452,7 +1494,7 @@ impl Ctx<'_> {
         self.rt.call_ctx(c, p)
     }
 
-    fn chat(&mut self, me: usize, msg: Chat) {
+    pub(crate) fn chat(&mut self, me: usize, msg: Chat) {
         self.call(Call::Chat { me, msg });
     }
 
@@ -1502,6 +1544,7 @@ impl Ctx<'_> {
     /// `ccAI::CheckHealHpSkill` (gcmn 0x00587cd0): the most HP one of the
     /// member's affordable healing skills restores (150 for Repth 150 and
     /// 153, 400 for 151 and 154, 9999 for 152 and 155), 0 with none.
+    /// Japan's Vol. 1 answers 1 for any.
     pub fn check_heal_hp_skill(&self, me: usize) -> i32 {
         let mut best = 0;
         for s in self.skill_list(self.body_id(me)) {
@@ -1510,6 +1553,7 @@ impl Ctx<'_> {
                 continue;
             }
             let v = match s - 150 {
+                _ if self.first() => 1,
                 0 | 3 => 150,
                 1 | 4 => 400,
                 _ => 9999,
@@ -1689,7 +1733,8 @@ impl Ctx<'_> {
                 5 => sk == 179,
                 6 => p.is_some_and(|p| p.ty & 0x10000 != 0),
                 7 => p.is_some_and(|p| p.ty & 0x20000 != 0),
-                8 => p.is_some_and(|p| p.atk > 0 && p.target_type & 0xe0 != 0),
+                // Not a kind Japan's Vol. 1 knows.
+                8 => !self.first() && p.is_some_and(|p| p.atk > 0 && p.target_type & 0xe0 != 0),
                 _ => false,
             };
             if hit {
@@ -1742,7 +1787,8 @@ impl Ctx<'_> {
     /// for a loss of `hp`: the first whose band it falls in (Repth items
     /// 150/153 under 151, 151/154 151-400, 295 401-800, 152/155 and the
     /// category-10 recovery items 21 and 22 above 800), else the last
-    /// healing item seen; -1 with none.
+    /// healing item seen; -1 with none. Japan's Vol. 1 bands them by the
+    /// upper end alone (300, 1000, any) and counts neither 295 nor 21 and 22.
     pub fn search_item_list_by_heal(&self, me: usize, hp: i32) -> i32 {
         let mut last = -1;
         for (id, cat, n) in self.item_list(self.body_id(me)) {
@@ -1753,6 +1799,10 @@ impl Ctx<'_> {
             let sk = self.item_skill(code);
             if self.t.skill(sk).map_or(0, |p| p.ty) & 0x40000 != 0 {
                 let fits = match sk {
+                    150 | 153 if self.first() => hp < 301,
+                    151 | 154 if self.first() => hp < 1001,
+                    152 | 155 if self.first() => true,
+                    _ if self.first() => continue,
                     150 | 153 => hp < 151,
                     151 | 154 => (151..401).contains(&hp),
                     152 | 155 => hp >= 801,
@@ -1763,7 +1813,7 @@ impl Ctx<'_> {
                     return code;
                 }
                 last = code;
-            } else if cat == 10 && (id == 21 || id == 22) {
+            } else if !self.first() && cat == 10 && (id == 21 || id == 22) {
                 if hp >= 801 {
                     return code;
                 }
@@ -1802,19 +1852,22 @@ impl Ctx<'_> {
     /// the member's character id.
     ///
     /// From Mutation on the second argument is a rate (float bits, `f12`)
-    /// and the line `maxHP * rate / 100` whatever else holds.
+    /// and the line `maxHP * rate / 100` whatever else holds. Japan's
+    /// Vol. 1 asks after the dead too, and calls a battle anything but
+    /// `inBattle` 0.
     pub fn check_need_healing(&self, me: usize, tp: Option<usize>, flag: i32) -> bool {
         let a = self.ai(me);
         let tp = tp.unwrap_or(a.body);
         let t = &self.scene.chars[tp];
-        if !up(t) {
+        if !up(t) && !self.first() {
             return false;
         }
         if self.t.volume.later() {
             let line = ee::div(ee::mul(ee::from_int(i32::from(t.max_hp)), flag as u32), F_100);
             return i32::from(t.hp) < crate::rules::damage::fptosi(line);
         }
-        let line = if flag != 0 || self.game.in_battle != 1 || (a.strategy == 3 && a.body == tp) {
+        let peace = if self.first() { self.game.in_battle == 0 } else { self.game.in_battle != 1 };
+        let line = if flag != 0 || peace || (a.strategy == 3 && a.body == tp) {
             i32::from(t.max_hp)
         } else {
             // The row of the member's character id, not the AI's param.
@@ -1832,11 +1885,12 @@ impl Ctx<'_> {
     /// 163-165, poison 156, slow 158, paralysis 157), -2 at Rip Synk's
     /// (lowered magic 166-168, curse 162, sleep 160, confusion 161, charm
     /// 159), -3 at both; the last found in that order wins. Any other `n`
-    /// (156-174) asks after that one condition.
+    /// (156-174) asks after that one condition. Japan's Vol. 1 looks at the
+    /// dead too, and with -3 puts the ailments in another order.
     pub fn check_condition_minus(&self, me: usize, p: Option<usize>, n: i32) -> i32 {
         let p = p.unwrap_or(self.ai(me).body);
         let ch = &self.scene.chars[p];
-        if !up(ch) {
+        if !up(ch) && !self.first() {
             return 0;
         }
         let tyb = ch.ty();
@@ -1888,11 +1942,19 @@ impl Ctx<'_> {
                 test(low(4), 166);
                 test(low(5), 167);
                 test(low(6), 168);
-                test(slow, 158);
-                test(c[cond::CURSE] != 0, 162);
-                test(c[cond::PARALYSIS] != 0, 157);
-                test(c[cond::SLEEP] != 0, 160);
-                test(c[cond::POISON] != 0, 156);
+                if self.first() {
+                    test(c[cond::CURSE] != 0, 162);
+                    test(c[cond::POISON] != 0, 156);
+                    test(slow, 158);
+                    test(c[cond::PARALYSIS] != 0, 157);
+                    test(c[cond::SLEEP] != 0, 160);
+                } else {
+                    test(slow, 158);
+                    test(c[cond::CURSE] != 0, 162);
+                    test(c[cond::PARALYSIS] != 0, 157);
+                    test(c[cond::SLEEP] != 0, 160);
+                    test(c[cond::POISON] != 0, 156);
+                }
                 test(c[cond::CONFUSION] != 0, 161);
                 test(c[cond::CHARM] != 0, 159);
             }
@@ -1913,13 +1975,14 @@ impl Ctx<'_> {
 
     /// `ccAI::CheckBossEntry(n)` (gcmn 0x00595940): the first foe on the
     /// list that makes a boss fight: a boss, or (for `n` 0) an enemy of
-    /// type 0x40 with no entry behind it (`entRoot` 0).
+    /// type 0x40 with no entry behind it (`entRoot` 0). Japan's Vol. 1 (no
+    /// argument) takes any of either.
     pub fn check_boss_entry(&self, n: i32) -> Option<usize> {
         let mask = if n != 0 { 0x80 } else { 0xc0 };
         self.scene.ene_list.iter().copied().find(|&c| {
             let ch = &self.scene.chars[c];
             let tyb = ch.ty();
-            tyb & mask != 0 && (tyb & 0x80 != 0 || ch.ent_root == 0)
+            tyb & mask != 0 && (tyb & 0x80 != 0 || self.first() || ch.ent_root == 0)
         })
     }
 
@@ -1975,10 +2038,8 @@ impl Ctx<'_> {
         let (a, b) = (tid | a << 16, tid | b << 16);
         let s = &self.crew.sys;
         let item_window = if later { 20 } else { 180 };
-        s.search_history(a, 90).is_some()
-            || s.pending(|m| m.name == a)
-            || s.search_history(b, item_window).is_some()
-            || s.pending(|m| m.name == b)
+        let waits = |n: i32| if self.first() { s.search_delay(n) } else { s.pending(|m| m.name == n) };
+        s.search_history(a, 90).is_some() || waits(a) || s.search_history(b, item_window).is_some() || waits(b)
     }
 
     /// `ccAI::SysMsgFromMeToMe(kind, tp, delay, param, pp)` (gcmn
@@ -2005,6 +2066,9 @@ impl Ctx<'_> {
     /// item that casts it (left in `checkSkillOtherSPCFlag`, -1 for the
     /// skill).
     pub fn check_skill_other_spc(&mut self, me: usize, sid: i32) -> Option<usize> {
+        if self.first() {
+            return self.check_skill_other_first(me, sid);
+        }
         self.crew.check_skill_other_flag = -1;
         if self.party.num < 3 {
             return None;
@@ -2053,6 +2117,9 @@ impl Ctx<'_> {
     /// than `hp`, or with a healing item for it (in
     /// `checkHealSkillOtherSPCFlag`).
     pub fn check_heal_skill_other_spc(&mut self, me: usize, hp: i32) -> Option<usize> {
+        if self.first() {
+            return self.check_heal_skill_other_first(me);
+        }
         self.crew.check_heal_skill_other_flag = -1;
         if self.party.num < 3 {
             return None;
@@ -2178,7 +2245,9 @@ impl Ctx<'_> {
         if tt & 6 != 0 {
             for c in self.scene.pc_list.clone() {
                 let ch = &self.scene.chars[c];
-                if tt & ch.ty() == 0 || c == body || ch.cond[cond::DEAD] >= 2 || party_flag(ch) == 0 {
+                // Japan's Vol. 1 looks at everyone listed, in the party or not.
+                let ours = self.first() || party_flag(ch) != 0;
+                if tt & ch.ty() == 0 || c == body || ch.cond[cond::DEAD] >= 2 || !ours {
                     continue;
                 }
                 if !self.in_sight(body, c) {
@@ -2378,10 +2447,7 @@ impl Ctx<'_> {
         }
         let Some(tgt) = self.search_unused(me, sid, ene) else { return 0 };
         let (name, param, t) = if kind == 1 { (0x60000, sid, 90) } else { (0x70000, item, 180) };
-        let s = &self.crew.sys;
-        if s.search_history_p(name, param, t, Some(tgt)).is_some()
-            || s.pending(|m| m.name == name && m.param == param && m.pointer == Some(tgt))
-        {
+        if self.crew.sys.about(name, param, t, Some(tgt)) {
             return 0;
         }
         let id = self.crew.sys_msg_id(body) as u16;
@@ -2409,10 +2475,7 @@ impl Ctx<'_> {
             if check != 0 {
                 return 1;
             }
-            let s = &self.crew.sys;
-            if s.search_history_p(name, param, window, Some(t)).is_some()
-                || s.pending(|m| m.name == name && m.param == param && m.pointer == Some(t))
-            {
+            if self.crew.sys.about(name, param, window, Some(t)) {
                 next += 1;
                 tgt = self.crew.unused_at(next);
                 continue;
@@ -2476,7 +2539,9 @@ impl Ctx<'_> {
             if id == -1 {
                 return;
             }
-            self.crew.send(SysMsg::new(n | 0xc0000, id as u16, id as u16), 0);
+            // Japan's Vol. 1 names the mode alone.
+            let name = if self.first() { n } else { n | 0xc0000 };
+            self.crew.send(SysMsg::new(name, id as u16, id as u16), 0);
         }
         let a = self.ai_mut(me);
         a.mode_old = a.mode;
@@ -2503,7 +2568,7 @@ impl Ctx<'_> {
 
     /// Giving up on the target: a command in hand is dropped (a strategy-5
     /// order reset to itself), `targetFlag` and the target cleared, and
-    /// the body's `targetChar` if it may act.
+    /// the body's `targetChar` if it may act ([`Ctx::let_go`]).
     fn give_up(&mut self, me: usize, strategy_reset: bool) {
         let body = self.ai(me).body;
         if self.ai(me).chat_cmd != -1 {
@@ -2515,7 +2580,17 @@ impl Ctx<'_> {
         let a = self.ai_mut(me);
         a.target_flag = 0;
         a.target = None;
-        self.drop_target_char(body);
+        self.let_go(body);
+    }
+
+    /// The body's `targetChar` is cleared: by Japan's Vol. 1 at once, by the
+    /// others if the body may act.
+    pub(super) fn let_go(&mut self, body: usize) {
+        if self.first() {
+            self.crew.spc.entry(body).or_default().target_char = None;
+        } else {
+            self.drop_target_char(body);
+        }
     }
 
     /// `ccAI::UseSkill(sid, target)` (gcmn 0x00589140): the member uses a
@@ -2569,19 +2644,24 @@ impl Ctx<'_> {
     /// the member faces `tp` (`targetChar`), measures the distance
     /// (`distTg`) and starts the skill if it has the SP and `tp` is within
     /// the skill's `triggerRange`. Returns 1 started, -1 short of SP or
-    /// range, 0 unable.
+    /// range, 0 unable. In Japan's Vol. 1 (gcmn 0x003fe6e0) being able
+    /// (`CheckAction(3)`) is all, and the distance is not kept.
     pub fn fellow_use_skill(&mut self, body: usize, sid: i32, tp: usize) -> i32 {
         let c = &self.scene.chars[body].cond;
-        if c[cond::SLEEP] != 0 || c[cond::PARALYSIS] != 0 || c[cond::CHARM] != 0 || c[cond::CONFUSION] != 0 {
+        let swayed = c[cond::SLEEP] != 0 || c[cond::PARALYSIS] != 0 || c[cond::CHARM] != 0 || c[cond::CONFUSION] != 0;
+        if swayed && !self.first() {
             return 0;
         }
-        if !self.can_act(body, 6) {
+        if !self.can_act(body, if self.first() { 3 } else { 6 }) {
             return 0;
         }
         let d = distance_to_target(self.t.volume, self.scene, body, Some(tp));
+        let first = self.first();
         let s = self.crew.spc.entry(body).or_default();
         s.target_char = Some(tp);
-        s.dist_tg = d;
+        if !first {
+            s.dist_tg = d;
+        }
         if !self.cost_ok(body, sid) {
             return -1;
         }
@@ -2596,16 +2676,18 @@ impl Ctx<'_> {
     /// uses an item it carries (categories 10-15) on a listed target not down
     /// past 1 (or down, for a Rip Maen item) and a command 99 is done. Returns
     /// 1 for categories 11, 12 and 10 other than ids 18-22, 0 otherwise;
-    /// failing, the command is dropped and the target let go.
+    /// failing, the command is dropped and the target let go. In Japan's
+    /// Vol. 1 no condition stops it, and only a command 99 returns 1.
     pub fn use_item(&mut self, me: usize, code: i32, target: Option<usize>) -> i32 {
         let body = self.ai(me).body;
         let later = self.t.volume.later();
         let c = self.scene.chars[body].cond;
-        let mut calm = c[cond::SLEEP] == 0
-            && (later || c[cond::HOLD] == 0)
-            && c[cond::PARALYSIS] == 0
-            && c[cond::CHARM] == 0
-            && c[cond::CONFUSION] == 0;
+        let mut calm = self.first()
+            || c[cond::SLEEP] == 0
+                && (later || c[cond::HOLD] == 0)
+                && c[cond::PARALYSIS] == 0
+                && c[cond::CHARM] == 0
+                && c[cond::CONFUSION] == 0;
         if later && calm {
             // From Mutation on the member must be free to act, and held it
             // may still use one unless a boss is in.
@@ -2634,6 +2716,8 @@ impl Ctx<'_> {
                 }
                 if self.ai(me).chat_cmd == 99 {
                     self.ai_mut(me).drop_chat_cmd();
+                } else if self.first() {
+                    return 0;
                 }
                 return match cat {
                     13..=15 => 0,
@@ -2648,6 +2732,21 @@ impl Ctx<'_> {
 }
 
 impl Ctx<'_> {
+    /// The SP a member may spend on one skill, saving `saving` percent of its
+    /// maximum: all it has above that, a quarter of the reserve below it, none
+    /// below that quarter.
+    fn sp_limit(&self, body: usize, saving: i32) -> Option<i32> {
+        let ch = &self.scene.chars[body];
+        let sp = i32::from(ch.sp);
+        let keep = i32::from(ch.max_sp).wrapping_mul(saving);
+        if sp >= cdiv(keep, 100) {
+            Some(sp)
+        } else {
+            let quarter = cdiv(keep, 400);
+            (sp >= quarter).then_some(quarter)
+        }
+    }
+
     /// `ccAI::SelectAttackSkill(tp)` (gcmn 0x005941f0): the skill or item to
     /// open on `tp` with, by [`crate::rules::damage::skill_damage_value`]: the four
     /// best candidates within the SP it may spend, `mercy` holding back
@@ -2655,7 +2754,15 @@ impl Ctx<'_> {
     /// another rank. Returns 1 for a skill, 2 for an item (the id or code in
     /// `SelectAttackSkillResult`), -1 for none. The rules, and Mutation's, are
     /// in docs/engine/battle.md ("The decisions").
+    ///
+    /// Japan's Vol. 1 is [`Ctx::select_attack_skill_first`], here in the same
+    /// terms.
     pub fn select_attack_skill(&mut self, me: usize, tp: usize) -> i32 {
+        if self.first() {
+            let sid = self.select_attack_skill_first(me, tp);
+            self.crew.select_attack_skill_result = sid.unwrap_or(-1);
+            return if sid.is_some() { 1 } else { -1 };
+        }
         self.crew.select_attack_skill_result = -1;
         let body = self.ai(me).body;
         if self.scene.chars[tp].ty() == 0 {
@@ -2705,21 +2812,12 @@ impl Ctx<'_> {
         let mask = a.skill_mask;
         let prm = param_of(self.t, a);
         let job = self.scene.chars[body].spc().map_or(0, |p| p.job);
-        let sp = i32::from(self.scene.chars[body].sp);
         let normal = self.value(body, tp, 1);
         if hp < normal.wrapping_mul(3) && prm.mercy != 0 && !first_time && job != 5 {
             return -1;
         }
-        let max_sp = i32::from(self.scene.chars[body].max_sp);
-        let saving = i32::from(prm.saving_sp);
-        let keep = max_sp.wrapping_mul(saving);
-        let limit = if sp < cdiv(keep, 100) {
-            if sp < cdiv(keep, 400) { None } else { Some(cdiv(keep, 400)) }
-        } else {
-            Some(sp)
-        };
         let mercy = prm.mercy != 0;
-        if let Some(limit) = limit {
+        if let Some(limit) = self.sp_limit(body, i32::from(prm.saving_sp)) {
             for (kind, allowed) in [(1, mask & 2 != 0), (0, job != 5 && mask & 1 != 0)] {
                 if !allowed {
                     continue;
@@ -3534,6 +3632,9 @@ impl Ctx<'_> {
     /// heal command (16) is done. Mutation's changes are in
     /// docs/engine/battle.md ("The decisions").
     pub fn chat_command_heal_plz(&mut self, me: usize) -> i32 {
+        if self.first() {
+            return self.chat_command_heal_plz_first(me);
+        }
         if self.ai(me).skill_mask & 4 == 0 {
             return 0;
         }
@@ -3581,8 +3682,9 @@ impl Ctx<'_> {
     /// `ccAI::AttackTarget(tp)` (gcmn 0x00586630): attack `tp`. A target of
     /// the member's own side is let go; a party member in a field with no boss
     /// fight more than 3500 from Kite turns back to him (0x10013 to itself in
-    /// 40 frames). Otherwise it closes in and attacks: Kite through
-    /// `ccPlayer::Attack`, a member of type 4 through [`Ctx::fellow_attack`].
+    /// 40 frames; Japan's Vol. 1 sends nothing). Otherwise it closes in and
+    /// attacks: Kite through `ccPlayer::Attack`, a member of type 4 through
+    /// [`Ctx::fellow_attack`].
     pub fn attack_target(&mut self, me: usize, tp: usize) {
         let body = self.ai(me).body;
         let c = &self.scene.chars[body].cond;
@@ -3608,14 +3710,12 @@ impl Ctx<'_> {
             }
             if self.check_boss_entry(0).is_none() && self.game.area == 1 && !ee::le(self.ai(me).dist_pl, 0x455a_c000) {
                 self.ai_mut(me).go_back_flag = true;
-                let id = self.ai(me).sys_msg.id as u16;
-                self.crew.sys.delete_delay(0x10013, id, id);
-                self.crew.send(SysMsg::new(0x10013, id, id).carrying(-1, Some(body)), 40);
+                self.wait_for_me(me);
                 let a = self.ai_mut(me);
                 a.follow_sw = true;
                 a.target_flag = 0;
                 a.target = None;
-                self.drop_target_char(body);
+                self.let_go(body);
                 return;
             }
         }
@@ -3637,12 +3737,13 @@ impl Ctx<'_> {
             self.call(Call::FollowTarget { me: body, target: Some(tp) });
         } else {
             self.call(Call::FollowBeacon { me: body });
-            let d = distance_to_target(self.t.volume, self.scene, body, Some(tp));
-            if ee::le(d, 0x4316_0000) {
-                self.ai_mut(me).navi_finish = 1;
-            } else if cmod(self.ai(me).count, 90) == 0 {
+            // Japan's Vol. 1 follows its route to the end.
+            if !self.first() {
+                let d = distance_to_target(self.t.volume, self.scene, body, Some(tp));
                 let pos = self.scene.chars[tp].pos;
-                if self.call(Call::GoalBeacon { me: body, pos }) != 0 {
+                if ee::le(d, F_150)
+                    || (cmod(self.ai(me).count, 90) == 0 && self.call(Call::GoalBeacon { me: body, pos }) != 0)
+                {
                     self.ai_mut(me).navi_finish = 1;
                 }
             }
@@ -3663,6 +3764,9 @@ impl Ctx<'_> {
     /// [`Ctx::use_item`], each announcing its estimate (0x10008). Returns 1
     /// done, -1 out of range, 0 unable.
     pub fn fellow_attack(&mut self, body: usize, tp: usize, _n: i32) -> i32 {
+        if self.first() {
+            return self.attack_first(body, tp, Attacker::Member);
+        }
         let mut s0 = 1;
         let mut item = false;
         if self.scene.chars[body].skill_id >= 2 {
@@ -3757,10 +3861,10 @@ impl Ctx<'_> {
         let id = self.crew.sys_msg_id(body) as u16;
         if item {
             let sk = self.item_skill(s0);
-            let v = target.map_or(0, |t| self.value(body, t, sk));
+            let v = estimate(self.t, self.scene, body, target, sk);
             self.crew.send(SysMsg::new(0x10008, id, id).carrying(v, target), 0);
         } else if s0 != 1 {
-            let v = target.map_or(0, |t| self.value(body, t, s0));
+            let v = estimate(self.t, self.scene, body, target, s0);
             self.crew.send(SysMsg::new(0x10008, id, id).carrying(v, target), 0);
         }
         1
@@ -3795,10 +3899,12 @@ impl Ctx<'_> {
     /// only answers that it cannot (`ChatMessageConditionMinus`); otherwise the
     /// command sets the strategy and `skillMask` at once (the table is in
     /// docs/engine/battle.md, "The decisions") and is noted for
-    /// [`Ctx::chat_command`]. From Mutation on see [`Ctx::request_chat_cmd_later`].
+    /// [`Ctx::chat_command`]. From Mutation on see
+    /// [`Ctx::request_chat_cmd_later`]; Japan's Vol. 1 takes the command in
+    /// any condition.
     pub fn request_chat_cmd(&mut self, me: usize, cmd: i32, tp: Option<usize>, sid: i32) {
         let body = self.ai(me).body;
-        if self.troubled(body) {
+        if self.troubled(body) && !self.first() {
             self.chat(me, Chat::ConditionMinus);
             return;
         }
@@ -3945,8 +4051,18 @@ impl Ctx<'_> {
     /// dropped and `chatCmdFlag` becomes -1 (0 with `current`).
     ///
     /// From Mutation on the standing strategy that heals is a hold (6),
-    /// which goes back to 3.
+    /// which goes back to 3. In Japan's Vol. 1 a refusal allows nothing
+    /// whatever the strategy, and one with `current` leaves the mask alone.
     fn refuse(&mut self, me: usize, current: bool) -> i32 {
+        if self.first() {
+            let a = self.ai_mut(me);
+            if !current {
+                a.skill_mask = 0;
+            }
+            a.chat_cmd = -1;
+            a.chat_cmd_flag = if current { 0 } else { -1 };
+            return 0;
+        }
         let heals = if current {
             self.ai(me).strategy == 3
         } else if self.t.volume.later() {
@@ -4026,7 +4142,10 @@ impl Ctx<'_> {
                 }
                 let ok = match new {
                     13 => self.check_skill_list2(me, 0, 224) != 0,
-                    14 => self.check_skill_list2(me, 1, 224) != 0 || self.search_item_list_by_magic_attack(me),
+                    14 => {
+                        self.check_skill_list2(me, 1, 224) != 0
+                            || (!self.first() && self.search_item_list_by_magic_attack(me))
+                    }
                     _ => true,
                 };
                 if !ok
@@ -4092,7 +4211,7 @@ impl Ctx<'_> {
                     self.chat(me, Chat::NoOcarinaDeny);
                     return self.refuse(me, false);
                 }
-                if self.can_act(body, 0) && self.scene.chars[body].skill_id == 0 {
+                if self.first() || (self.can_act(body, 0) && self.scene.chars[body].skill_id == 0) {
                     return 1;
                 }
                 self.chat(me, Chat::EquipNot(1));
@@ -4129,7 +4248,8 @@ impl Ctx<'_> {
                 } else if self.troubled(body) {
                     self.chat(me, Chat::ConditionMinus);
                 } else {
-                    self.ai_mut(me).first_time = true;
+                    // Japan's Vol. 1 does not start over on a command repeated.
+                    self.ai_mut(me).first_time |= !self.first();
                     go = true;
                 }
                 if !go {
@@ -4184,7 +4304,8 @@ impl Ctx<'_> {
                     let a = self.ai(me);
                     let ch = &self.scene.chars[body];
                     let tc = self.crew.spc.get(&body).and_then(|s| s.target_char);
-                    let running = ch.skill_id == a.chat_cmd_skill && tc == a.target_ccmd;
+                    // Japan's Vol. 1 does not ask on whom.
+                    let running = ch.skill_id == a.chat_cmd_skill && (self.first() || tc == a.target_ccmd);
                     !running && ch.cond[cond::CONFUSION] == 0 && ch.cond[cond::CHARM] == 0
                 }
                 11 => {
@@ -4206,7 +4327,7 @@ impl Ctx<'_> {
         }
         let sbc = self.game.spc_battle_condition;
         if sbc == 3 {
-            if self.ai(me).strategy == 3 {
+            if self.ai(me).strategy == 3 && !self.first() {
                 let a = self.ai_mut(me);
                 a.skill_mask = 0;
                 a.self_flag = false;
@@ -4224,7 +4345,7 @@ impl Ctx<'_> {
             if a.chat_cmd != 16 && a.chat_cmd != 18 {
                 a.drop_chat_cmd();
             }
-        } else if sbc == 1 && self.ai(me).strategy == 3 {
+        } else if sbc == 1 && self.ai(me).strategy == 3 && !self.first() {
             let a = self.ai_mut(me);
             a.skill_mask = 4;
             a.self_flag = true;
@@ -4250,13 +4371,13 @@ impl Ctx<'_> {
     }
 
     /// Take `target` as the member's target (`targetFlag` 1) and face it if
-    /// able.
+    /// able (always in Japan's Vol. 1).
     fn take_target(&mut self, me: usize, t: Option<usize>) {
         let body = self.ai(me).body;
         let a = self.ai_mut(me);
         a.target_flag = 1;
         a.target = t;
-        if self.can_act(body, 0) {
+        if self.first() || self.can_act(body, 0) {
             self.crew.spc.entry(body).or_default().target_char = t;
         }
     }
@@ -4335,7 +4456,7 @@ impl Ctx<'_> {
                     s.move_flag = false;
                     s.run_flag = false;
                 }
-                if !(mode == 1 || mode == 2 || mode == self.mode_no(5)) {
+                if !(self.first() || mode == 1 || mode == 2 || mode == self.mode_no(5)) {
                     self.change_mode(me, 1, 0);
                 }
                 0
@@ -4393,7 +4514,7 @@ impl Ctx<'_> {
                 a.navi_finish = 1;
                 a.target_flag = 0;
                 a.target = None;
-                self.drop_target_char(body);
+                self.let_go(body);
                 self.ai_mut(me).drop_chat_cmd();
                 self.change_mode(me, 1, 0);
                 1
@@ -4414,17 +4535,20 @@ impl Ctx<'_> {
                 0
             }
             19 => {
+                // Japan's Vol. 1 keeps no `ocarinaUseFlag`, and asks after
+                // neither an event's lock nor a menu.
+                let first = self.first();
                 let s = &self.crew.sys;
-                if self.crew.ocarina_use_flag != 0
-                    || self.game.event_lock == 1
+                if (!first && (self.crew.ocarina_use_flag != 0 || self.game.event_lock == 1))
                     || s.search_history(7, 90).is_some()
                     || s.pending(|m| m.name == 7)
                 {
                     self.ai_mut(me).drop_chat_cmd();
-                    return 1;
+                    return i32::from(!first);
                 }
                 self.stop_attack_for_command(body);
-                if self.game.menu_type != -1 || self.scene.chars[body].skill_id != 0 || !self.can_act(body, 0) {
+                let able = first || (self.game.menu_type == -1 && self.can_act(body, 0));
+                if self.scene.chars[body].skill_id != 0 || !able {
                     return 1;
                 }
                 self.call(Call::UseItemRequest { me: body, target: body, item: cmd::OCARINA_ITEM, flag: 0 });
@@ -4445,7 +4569,9 @@ impl Ctx<'_> {
                 let id = self.crew.sys_msg_id(body) as u16;
                 self.crew.send(SysMsg::new(6, id, 0xffff), 1);
                 self.crew.send(SysMsg::new(7, id, 0xffff), 50);
-                self.crew.ocarina_use_flag = i32::from(self.scene.chars[body].id());
+                if !first {
+                    self.crew.ocarina_use_flag = i32::from(self.scene.chars[body].id());
+                }
                 self.ai_mut(me).drop_chat_cmd();
                 0
             }
@@ -4458,7 +4584,8 @@ impl Ctx<'_> {
     /// action or every 55th (90th) count, able and idle, plans the first entry
     /// of its character's priority list some foe (member) still lacks. A
     /// debuff planned returns 1 at once. From Mutation on see
-    /// [`Ctx::chat_command_plz_later`].
+    /// [`Ctx::chat_command_plz_later`]. Japan's Vol. 1
+    /// ([`Ctx::plz_first`]) asks after nothing already due.
     fn chat_command_plz(&mut self, me: usize, buff: bool) -> i32 {
         if self.t.volume.later() {
             return self.chat_command_plz_later(me, buff);
@@ -4481,7 +4608,7 @@ impl Ctx<'_> {
         {
             return 0;
         }
-        if self.scene.chars[body].skill_id >= 2 || self.check_schedule(me) != 0 {
+        if self.scene.chars[body].skill_id >= 2 || (!self.first() && self.check_schedule(me) != 0) {
             return 0;
         }
         let have = if buff {
@@ -4492,8 +4619,11 @@ impl Ctx<'_> {
         if !have {
             return 0;
         }
+        if self.first() {
+            return self.plz_first(me, buff);
+        }
         let mut done = false;
-        for sid in self.plz_tries(me, buff) {
+        for (sid, _) in self.plz_tries(me, buff) {
             let r =
                 if buff { self.buff_for_unused_fellow(me, sid, 0) } else { self.debuff_for_unused_enemy(me, sid, 0) };
             if r != 0 {
@@ -4559,7 +4689,7 @@ impl Ctx<'_> {
         if !have {
             return 0;
         }
-        for sid in self.plz_tries(me, buff) {
+        for (sid, _) in self.plz_tries(me, buff) {
             let r =
                 if buff { self.buff_for_unused_fellow(me, sid, 0) } else { self.debuff_for_unused_enemy(me, sid, 0) };
             if r != 0 {
@@ -4599,7 +4729,8 @@ impl Ctx<'_> {
     /// The skills [`Ctx::chat_command_plz`] tries, in order: the rows of
     /// the character's priority list, a skill id as it is, -1 the six
     /// stat skills, -2 the field's element skill and then the other five.
-    fn plz_tries(&self, me: usize, buff: bool) -> Vec<i32> {
+    /// Each with whether it is that field element's.
+    fn plz_tries(&self, me: usize, buff: bool) -> Vec<(i32, bool)> {
         let id = self.body_id(me) as usize;
         let t = self.t;
         let row: Vec<i16> = if buff {
@@ -4618,13 +4749,13 @@ impl Ctx<'_> {
         for v in row {
             let v = i32::from(v);
             if v >= 0 {
-                out.push(v);
+                out.push((v, false));
             } else if v == -1 {
-                out.extend(ability.iter().map(|&s| i32::from(s)));
+                out.extend(ability.iter().map(|&s| (i32::from(s), false)));
             } else if v == -2 {
                 let f = self.game.field_attr;
-                out.push(i32::from(attribute.get(f as usize).copied().unwrap_or(0)));
-                out.extend((0..6).filter(|&i| i != f).map(|i| i32::from(attribute[i as usize])));
+                out.push((i32::from(attribute.get(f as usize).copied().unwrap_or(0)), true));
+                out.extend((0..6).filter(|&i| i != f).map(|i| (i32::from(attribute[i as usize]), false)));
             }
         }
         out
@@ -4643,7 +4774,7 @@ impl Ctx<'_> {
         if !have {
             return 0;
         }
-        for sid in self.plz_tries(me, buff) {
+        for (sid, _) in self.plz_tries(me, buff) {
             let r =
                 if buff { self.buff_for_unused_fellow(me, sid, 2) } else { self.debuff_for_unused_enemy(me, sid, 2) };
             if r != 0 {
@@ -4718,7 +4849,12 @@ impl Ctx<'_> {
         } else {
             self.read_sys_msg(me);
         }
-        self.level_check(me);
+        // Japan's Vol. 1 has no `levelCheck`, no action for a member being
+        // revived (5) and no town that is a field.
+        let first = self.first();
+        if !first {
+            self.level_check(me);
+        }
         if party_flag(&self.scene.chars[body]) == 1 {
             self.chat_command(me);
         } else {
@@ -4730,7 +4866,7 @@ impl Ctx<'_> {
                 self.change_mode(me, 1, 0);
             }
             true
-        } else if (dead == 4 || dead == 5) && self.crew.spc.get(&body).is_some_and(|s| s.ghost) {
+        } else if (dead == 4 || (dead == 5 && !first)) && self.crew.spc.get(&body).is_some_and(|s| s.ghost) {
             if self.ai(me).mode != self.mode_no(6) {
                 self.change_mode(me, self.mode_no(6), 0);
             }
@@ -4746,7 +4882,7 @@ impl Ctx<'_> {
                 match self.game.area {
                     2 => self.act_in_dungeon(me),
                     1 => self.act_in_field(me),
-                    0 if self.game.field_24 == 13 => self.act_in_field(me),
+                    0 if self.game.field_24 == 13 && !first => self.act_in_field(me),
                     0 => self.call(Call::ActInTown { me: body }),
                     _ => 0,
                 }
@@ -4794,6 +4930,9 @@ impl Ctx<'_> {
     /// too (`of`). Returns the last use's result, 0 without one. The kinds are
     /// in docs/engine/battle.md ("The decisions").
     pub fn read_sys_msg(&mut self, me: usize) -> i32 {
+        if self.first() {
+            return self.read_sys_msg_first(me);
+        }
         let body = self.ai(me).body;
         let mut of = false;
         let mut result = 0;
@@ -4875,18 +5014,7 @@ impl Ctx<'_> {
                 }
                 _ => {}
             }
-            let e = &mut self.ai_mut(me).sys_msg;
-            e.msg_num -= 1;
-            if e.msg_top == e.msg_tail {
-                e.msg_tail += 1;
-                if e.msg_tail >= e.msg_max {
-                    e.msg_tail = 0;
-                }
-            }
-            e.msg_top += 1;
-            if e.msg_top >= e.msg_max {
-                e.msg_top = 0;
-            }
+            self.ai_mut(me).sys_msg.drop_front();
         }
         result
     }
@@ -5279,6 +5407,9 @@ impl Ctx<'_> {
     /// Returns 1 when the mode changed. The rules, and Mutation's, are in
     /// docs/engine/battle.md ("The decisions").
     pub fn reconnoiter(&mut self, me: usize) -> i32 {
+        if self.first() {
+            return self.reconnoiter_first(me);
+        }
         let body = self.ai(me).body;
         let mut ret = 0;
         let bc = &self.scene.chars[body].cond;
@@ -5420,13 +5551,13 @@ impl Ctx<'_> {
     }
 
     /// The dungeon's test (only while not following): beyond 280 from Kite,
-    /// out of sight or with a route to him.
+    /// out of sight or with a route to him (Japan's Vol. 1: with a route).
     fn eye_line(&mut self, me: usize) {
         if self.ai(me).follow_sw || ee::lt(self.kite_dist(me), F_280) {
             return;
         }
         let Some(k) = self.party.members[0] else { return };
-        if ee::cmp(self.check_eye_line_to_target(me, k), 0) == std::cmp::Ordering::Equal {
+        if !self.first() && ee::cmp(self.check_eye_line_to_target(me, k), 0) == std::cmp::Ordering::Equal {
             self.ai_mut(me).follow_sw = true;
             return;
         }
@@ -5439,7 +5570,7 @@ impl Ctx<'_> {
 
     /// The dungeon's way after Kite: straight once the navigation has
     /// arrived, else along the route, arriving within 150 or (every 90th
-    /// count) when the route's goal is where he stands.
+    /// count, not in Japan's Vol. 1) when the route's goal is where he stands.
     fn follow_kite_dungeon(&mut self, me: usize) {
         let body = self.ai(me).body;
         if self.ai(me).navi_finish != 0 {
@@ -5449,7 +5580,8 @@ impl Ctx<'_> {
         self.call(Call::FollowBeacon { me: body });
         if ee::le(self.kite_dist(me), F_150) {
             self.ai_mut(me).navi_finish = 1;
-        } else if cmod(self.ai(me).count, 90) == 0
+        } else if !self.first()
+            && cmod(self.ai(me).count, 90) == 0
             && let Some(k) = self.party.members[0]
         {
             let pos = self.scene.chars[k].pos;
@@ -5489,27 +5621,38 @@ impl Ctx<'_> {
         }
     }
 
+    /// Tell itself in 40 frames that it is on its way back (0x10013), for the
+    /// remark; Japan's Vol. 1 has none.
+    fn wait_for_me(&mut self, me: usize) {
+        if self.first() {
+            return;
+        }
+        let a = self.ai(me);
+        let (id, body) = (a.sys_msg.id as u16, a.body);
+        self.crew.sys.delete_delay(0x10013, id, id);
+        self.crew.send(SysMsg::new(0x10013, id, id).carrying(-1, Some(body)), 40);
+    }
+
     /// The field's turn back to Kite from beyond 3500 (no boss fight).
+    /// Japan's Vol. 1 sets it again while the member is already turned.
     fn go_back_check(&mut self, me: usize) {
         let a = self.ai(me);
-        if a.go_back_flag || self.check_boss_entry(0).is_some() || self.game.area != 1 || ee::le(a.dist_pl, F_3500) {
+        let turned = a.go_back_flag && !self.first();
+        if turned || self.check_boss_entry(0).is_some() || self.game.area != 1 || ee::le(a.dist_pl, F_3500) {
             return;
         }
         let a = self.ai_mut(me);
         a.follow_sw = true;
         a.go_back_flag = true;
-        let id = a.sys_msg.id as u16;
-        let body = a.body;
-        self.crew.sys.delete_delay(0x10013, id, id);
-        self.crew.send(SysMsg::new(0x10013, id, id).carrying(-1, Some(body)), 40);
+        self.wait_for_me(me);
     }
 
     /// The walking talk out of battle: with no foe within 3000, while Kite
     /// and the member walk, on the member's own beat (`walkRunCnt` = its
     /// slot x 45 + 80) the member queues 0x10014 to itself in 0, 11, 22 or
-    /// 33 frames.
+    /// 33 frames. Not in Japan's Vol. 1.
     fn walk_talk(&mut self, me: usize) {
-        if self.count_target_in_area(me, 224, F_3000) != 0 {
+        if self.first() || self.count_target_in_area(me, 224, F_3000) != 0 {
             return;
         }
         let body = self.ai(me).body;
@@ -5562,9 +5705,12 @@ impl Ctx<'_> {
         {
             return 0;
         }
+        // Japan's Vol. 1 makes nothing of a charmed or confused member here,
+        // has no foe too far to attack and halts no one who drops a target.
+        let first = self.first();
         let swayed = |ctx: &Self| {
             let c = &ctx.scene.chars[body].cond;
-            c[cond::CHARM] != 0 || c[cond::CONFUSION] != 0
+            !first && (c[cond::CHARM] != 0 || c[cond::CONFUSION] != 0)
         };
         let in_battle = self.game.in_battle;
         let mode = self.ai(me).mode;
@@ -5584,7 +5730,7 @@ impl Ctx<'_> {
                 }
                 self.ai_mut(me).atk_target_cnt = 0;
                 if party_flag(&self.scene.chars[body]) != 1 {
-                    if self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
+                    if !first && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
                         self.halt(body);
                     }
                     return 0;
@@ -5731,6 +5877,7 @@ impl Ctx<'_> {
                             Some(t) => {
                                 let a = self.ai(me);
                                 let go = dungeon
+                                    || first
                                     || self.scene.chars[t].ty() & 0xc0 != 0
                                     || a.strategy == 1
                                     || a.strategy == 4
@@ -5750,7 +5897,7 @@ impl Ctx<'_> {
                         self.ai_mut(me).atk_target_cnt = 0;
                         self.aim(me, None);
                         // From Mutation on in a dungeon too.
-                        if (!dungeon || later) && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
+                        if (!dungeon || later) && !first && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
                             self.halt(body);
                         }
                         if self.ai(me).strategy == 4 {
@@ -5785,10 +5932,14 @@ impl Ctx<'_> {
                     self.change_mode(me, 1, 0);
                     return 0;
                 }
+                if first && self.ai(me).strategy == 5 {
+                    self.change_mode(me, 3, 0);
+                    return 0;
+                }
                 let t = self.ai(me).target;
                 let sid = i32::from(self.ai(me).chat_cmd_skill);
                 // From Mutation on the field checks too.
-                if (dungeon || later) && (sid == 0 || !t.is_some_and(|t| self.scene.listed(t))) {
+                if ((dungeon && !first) || later) && (sid == 0 || !t.is_some_and(|t| self.scene.listed(t))) {
                     self.change_mode(me, 3, 0);
                     return 0;
                 }
@@ -5805,7 +5956,7 @@ impl Ctx<'_> {
                             let id = self.ai(me).sys_msg.id as u16;
                             let t = self.ai(me).target;
                             let sid = i32::from(self.ai(me).chat_cmd_skill);
-                            let dmg = t.map_or(0, |t| self.value(body, t, sid));
+                            let dmg = estimate(self.t, self.scene, body, t, sid);
                             self.crew.send(SysMsg::new(0x10008, id, id).carrying(dmg, t), 0);
                         }
                         return 0;
@@ -5814,7 +5965,7 @@ impl Ctx<'_> {
                         return 0;
                     }
                     self.ai_mut(me).navi_finish = 1;
-                    if self.can_act(body, 0) {
+                    if first || self.can_act(body, 0) {
                         self.aim(me, None);
                     }
                     self.ai_mut(me).drop_chat_cmd();
@@ -5830,7 +5981,7 @@ impl Ctx<'_> {
                     self.ai_mut(me).navi_finish = 1;
                     return 0;
                 }
-                if cmod(self.ai(me).count, 90) != 0 {
+                if first || cmod(self.ai(me).count, 90) != 0 {
                     return 0;
                 }
                 let pos = t.map_or([0; 4], |t| self.scene.chars[t].pos);
@@ -5868,9 +6019,7 @@ impl Ctx<'_> {
                     self.reconnoiter(me);
                     return 0;
                 }
-                if self.can_act(body, 0) {
-                    self.crew.spc.entry(body).or_default().target_char = None;
-                }
+                self.let_go(body);
                 let a = self.ai_mut(me);
                 a.target = None;
                 a.target_flag = 0;
@@ -5902,7 +6051,7 @@ mod tests {
 
     fn ai(body: usize) -> Ai {
         let mut r = || 0;
-        Ai::new(body, 0, 0, 150, &mut r)
+        Ai::new(Volume::Inf, body, 0, 0, 150, &mut r)
     }
 
     fn crew_of(keys: &[usize]) -> Crew {

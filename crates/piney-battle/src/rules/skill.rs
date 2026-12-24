@@ -396,15 +396,24 @@ fn cond_skill(sid: i32) -> Option<(Effect, i16, i16, i32, i16)> {
 /// Frames: poison and curse 5400; paralysis and sleep 900 on a foe, 450
 /// on the party; charm and confusion 600 / 300; slow (x0.5) 1800 / 900;
 /// haste (x1.75) 9000; regeneration 5400; debuffs 1800 / 900; buffs 9000.
+/// Japan's Vol. 1 (gcmn 0x005234d0) has one length for both, a foe's for a
+/// stat or slowness and between the two for the rest, and does not look for
+/// the dead.
 pub fn modify_condition(t: &Tables, tp: &mut Char, sid: i32, ev: &mut Events) {
-    if tp.dead() {
+    let first = t.volume.first();
+    if tp.dead() && !first {
         return;
     }
     let Some((eff, dur_foe, dur_pc, num, kind)) = cond_skill(sid) else { return };
-    let dur = if tp.ty() & ty::FOE != 0 { dur_foe } else { dur_pc };
+    let dur = match eff {
+        Effect::Once(cond::PARALYSIS | cond::SLEEP) if first => 600,
+        Effect::Once(_) if first => 300,
+        _ if first || tp.ty() & ty::FOE != 0 => dur_foe,
+        _ => dur_pc,
+    };
     match eff {
         Effect::Once(f) if tp.cond[f] != 0 => {
-            ev.push(Event::affect(Who::Target, Who::Me, 3, -1, sid as i16, 0));
+            ev.push(Event::affect(Who::Target, Who::Me, 3, -1, t.told(sid), 0));
             return;
         }
         Effect::Cond(f) | Effect::Once(f) => tp.cond[f] = dur,
@@ -426,7 +435,7 @@ pub fn modify_condition(t: &Tables, tp: &mut Char, sid: i32, ev: &mut Events) {
         }
     }
     tp.condition_num = num;
-    ev.push(Event::affect(Who::Target, Who::Me, kind, 0, sid as i16, 0));
+    ev.push(Event::affect(Who::Target, Who::Me, kind, 0, t.told(sid), 0));
 }
 
 /// One target of `ccSkillModifyCondition`: the success roll unless forced
@@ -472,7 +481,8 @@ pub struct Modify {
 /// `ccSkillModifyCondition(creator, target, sid, stype, force)` (gcmn
 /// 0x005756f0): a condition or buff skill on its target, or (area) every
 /// living character of the target's side near the target (every foe type
-/// from Outbreak on, [`side_types`]). Returns the number affected.
+/// from Outbreak on, [`side_types`]). Returns the number affected. Japan's
+/// Vol. 1 (gcmn 0x00522ed0) gives up on a target off the lists or down.
 pub fn skill_modify_condition(
     t: &Tables,
     scene: &mut Scene,
@@ -482,6 +492,9 @@ pub fn skill_modify_condition(
     out: &mut ModifyEvents,
 ) -> i32 {
     let Some(range) = t.skill(m.sid).map(|s| s.target_range) else { return 0 };
+    if t.volume.first() && (!scene.listed(target) || scene.chars[target].dead()) {
+        return 0;
+    }
     if ee::le(range, 0) {
         return i32::from(modify_one(t, scene, m, target, rng, out));
     }
@@ -520,6 +533,13 @@ pub fn skill_modify_condition_at(
         }
     }
     n
+}
+
+/// The SP of a buff, heal or cure, paid as it takes effect: down to 0, in
+/// Japan's Vol. 1 below it.
+pub(crate) fn pay_sp(t: &Tables, ch: &mut Char, sid: i32) {
+    let left = i32::from(ch.sp) - t.skill(sid).map_or(0, |s| s.cost);
+    ch.sp = if left >= 0 || t.volume.first() { left as i16 } else { 0 };
 }
 
 /// Rip Teyn (178, the Antidote), Rip Synk (179, the Restorative) and Rip
@@ -561,7 +581,7 @@ pub fn recovery_system(
     cure: &Cure,
     ev: &mut Events,
 ) -> CureResult {
-    match cure_target(tp, cure, ev) {
+    match cure_target(t, tp, cure, ev) {
         None => CureResult { end: false },
         Some(first) => cure_creator(t, creator, cure.sid, cure.stype, first),
     }
@@ -569,8 +589,8 @@ pub fn recovery_system(
 
 /// [`recovery_system`]'s work on the target: `None` when it does nothing
 /// this frame, else whether the first frame's cure ran (and the caster then
-/// pays).
-pub(crate) fn cure_target(tp: &mut Char, cure: &Cure, ev: &mut Events) -> Option<bool> {
+/// pays). Japan's Vol. 1 tells the target it was cured even of nothing.
+pub(crate) fn cure_target(t: &Tables, tp: &mut Char, cure: &Cure, ev: &mut Events) -> Option<bool> {
     let Cure { sid, count, annihilated, listed, .. } = *cure;
     if !listed || (tp.dead() && sid != RESURRECT) {
         return None;
@@ -619,14 +639,14 @@ pub(crate) fn cure_target(tp: &mut Char, cure: &Cure, ev: &mut Events) -> Option
             RESTORATIVE => ev.push(Event::Sanity(Who::Target)),
             _ => {}
         }
-        if (sid == ANTIDOTE || sid == RESTORATIVE) && n > 0 {
-            ev.push(Event::affect(Who::Target, Who::Me, 16, 0, sid as i16, 0));
+        if (sid == ANTIDOTE || sid == RESTORATIVE) && (n > 0 || t.volume.first()) {
+            ev.push(Event::affect(Who::Target, Who::Me, 16, 0, t.told(sid), 0));
         }
         if sid == RESURRECT && !annihilated {
             tp.hp = tp.max_hp;
             tp.sp = 0;
             ev.push(Event::Resurrect(Who::Target));
-            ev.push(Event::affect(Who::Target, Who::Me, 20, 0, sid as i16, 0));
+            ev.push(Event::affect(Who::Target, Who::Me, 20, 0, t.told(sid), 0));
         }
         return Some(true);
     }
@@ -644,9 +664,7 @@ pub(crate) fn cure_creator(t: &Tables, creator: Option<&mut Char>, sid: i32, sty
         && c.ty() & 5 != 0
         && stype == 0
     {
-        let cost = t.skill(sid).map_or(0, |s| s.cost);
-        let v = i32::from(c.sp) - cost;
-        c.sp = if v >= 0 { v as i16 } else { 0 };
+        pay_sp(t, c, sid);
     }
     if let Some(c) = creator
         && (stype == 0 || stype == 2)
@@ -776,7 +794,9 @@ impl SkillCall {
 /// An own skill (sid 2 up, not a buff, heal or cure) pays its SP here; the
 /// caster's `skillID`, `skillStatus` (1, or 9 for stype 2) and target are set,
 /// and an attack against the opposed element is an attribute critical half
-/// the time (`(rand() >> 3) % 100 < 50`).
+/// the time (`(rand() >> 3) % 100 < 50`). Japan's Vol. 1 (gcmn 0x00520900)
+/// has no such critical, and shows the start on the target of a buff or
+/// debuff alone, where the others show an attack's.
 pub fn request(
     t: &Tables,
     scene: &mut Scene,
@@ -808,10 +828,11 @@ pub fn request(
     }
     let sk = sk.unwrap_or_default();
     let not_cure = !(ANTIDOTE..=RESURRECT).contains(&sid);
-    if scene.listed(tp)
+    let first = t.volume.first();
+    if (scene.listed(tp) || first)
         && cp != tp
         && sid != 1
-        && sk.ty & (bits::BUFF | bits::DEBUFF) == 0
+        && (sk.ty & (bits::BUFF | bits::DEBUFF) != 0) == first
         && not_cure
         && (stype == 0 || stype == 2)
     {
@@ -827,7 +848,8 @@ pub fn request(
         out.words = sid >= 6;
     }
     out.hold = !(sid < 6 || sk.ty & (bits::BUFF | bits::DEBUFF | bits::HEAL) != 0);
-    if sid != 1
+    if !first
+        && sid != 1
         && sk.ty & (bits::BUFF | bits::DEBUFF | bits::HEAL) == 0
         && (stype == 0 || stype == 2)
         && scene.chars[cp].ty() & 5 != 0

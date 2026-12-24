@@ -79,6 +79,8 @@ TOWN = 0x01520000           # the landmark table naviMapPtr points at (256 entri
 F_ONE = 0x3F800000
 F_M1 = 0xBF800000
 NAVI = 0xF0                 # ccAI.navi
+# What Japan's Vol. 1 does without.
+MISSING = {"FollowTargetTown", "CheckGoalBeaconPos", "CheckBeaconPos2D", "MessageIndex"} if PA.FIRST else set()
 
 
 def fl(x):
@@ -114,7 +116,7 @@ def nested_call(m, addr, args):
     return r
 
 
-class NaviGame:
+class NaviGame(PA.AiMemory):
     """The game side: test_battle_rs's GameBattle and GameScene plus the
     navigation's memory and stubs."""
 
@@ -180,6 +182,7 @@ class NaviGame:
             rec("RouteSearchByMap", vec(start), vec(goal))
             r = self.routes.pop(0) if self.routes else (0, 0, 0, 0, 0, bytes(48))
             ret, name, step, dist, dirc, rt = r
+            self.route_ret = ret
             mm.mem[navi + 0x2E:navi + 0x5E] = bytes(rt)
             self.g.put(navi + 0x18, "<hhhh", name, 0, step, 1)
             mm.store(navi + 0x20, 4, dist)
@@ -278,7 +281,7 @@ class NaviGame:
             "resignParty__Fi": lambda mm, a, *_: rec("resignParty", s32(a)),
             "disbandSpc__Fi": lambda mm, a, *_: rec("disbandSpc", s32(a)),
             "HitEnable__9ccCharHitFv": lambda mm, a, *_: rec("HitEnable", self.name(a - 0x1A0)),
-            "ChatMessage__4ccAIFPcPcPcPc": chat,
+            "ChatMessage__4ccAIF" + "Pc" * (2 if PA.FIRST else 4): chat,
             "ChatMessageReencounter__4ccAIFv": lambda mm, a, *_: rec("ChatMessageReencounter", body(a)),
             "ccHitCheckLM__FPfPfUi": line,
             "ccHitCheckLM2__FPfPfUi": line2,
@@ -294,6 +297,9 @@ class NaviGame:
             "GetFieldType__9WORLD_MANFv": lambda mm, *_: self.field_type & 0xFFFFFFFF,
             "GetFieldAttrb__9WORLD_MANFv": lambda mm, *_: self.field_attr & 0xFFFFFFFF,
         }
+        if PA.FIRST:
+            use = hooks.pop("ccUseItemRequest__FP6ccCharP6ccCharii")
+            hooks["ccUseItemRequest__FP6ccCharP6ccChari"] = lambda mm, a, b, c, *_: use(mm, a, b, c, 0)
         for n, f in hooks.items():
             m.hooks[sym(n)] = f
         # every other chat line of the AI's, as the party AI's harness
@@ -301,7 +307,7 @@ class NaviGame:
         for sy in g.prog.functions():
             n = sy.name
             if not n.startswith("ChatMessage") or not n.endswith(("Fv", "Fi", "FP6ccChar", "FP6ccChari",
-                                                                  "FP6ccCharii", "FPc")):
+                                                                  "FP6ccCharii", "FPc")) or "__4ccAIF" not in n:
                 continue
             if n.startswith(("ChatMessage__", "ChatMessageModify__", "ChatMessageSender__",
                              "ChatMessageReencounter__")):
@@ -428,73 +434,11 @@ class NaviGame:
         return out
 
     def put_ai(self, key, ai, nv):
-        a = AIS + 0x400 * key
-        m, g = self.m, self.g
-        m.mem[a:a + 0x260] = bytes(0x260)
-        for (n, off, f), v in zip(PA.AI_LAYOUT, ai):
-            if f == "P":
-                m.store(a + off, 4, PA.SPC_AI_PARAM + 0x24 * v)
-            elif f == "C":
-                m.store(a + off, 4, self.va(v) if v >= 0 else 0)
-            elif f == "E":
-                e = a + off
-                g.put(e, "<hhhhh", *v[:5])
-                for i, msg in enumerate(v[5]):
-                    self.put_msg(e + 0xC + 0x18 * i, msg)
-            elif f == "<4I":
-                g.put(a + off, f, *v)
-            else:
-                g.put(a + off, f, v)
-        self.put_navi(a, nv)
+        super().put_ai(key, ai)
+        self.put_navi(AIS + 0x400 * key, nv)
 
     def read_ai(self, key):
-        a = AIS + 0x400 * key
-        m, g = self.m, self.g
-        out = []
-        for n, off, f in PA.AI_LAYOUT:
-            if f == "P":
-                out.append((m.load(a + off, 4) - PA.SPC_AI_PARAM) // 0x24)
-            elif f == "C":
-                out.append(self.index(m.load(a + off, 4)))
-            elif f == "E":
-                e = a + off
-                out += list(g.get(e, "<hhhhh"))
-                out += [self.read_msg(e + 0xC + 0x18 * i) for i in range(10)]
-            elif f == "<4I":
-                out += list(g.get(a + off, f))
-            else:
-                out.append(g.get(a + off, f)[0])
-        return out + self.read_navi(a)
-
-    def put_msg(self, a, msg):
-        name, param, ptr, state, sender, receiver, prio, dt = msg
-        self.g.put(a, "<iiIhHHHI", name, param, self.va(ptr) if ptr >= 0 else 0, state, sender, receiver, prio, dt)
-
-    def read_msg(self, a):
-        name, param, ptr, state, sender, receiver, prio, dt = self.g.get(a, "<iiIhHHHI")
-        return [name, param, self.index(ptr), state, sender, receiver, prio, dt]
-
-    def put_sys(self, s):
-        g = self.g
-        g.put(AISYS, "<Ihhh", s["time"], s["entry_num"], s["history_top"], s["next_id"])
-        for i, msg in enumerate(s["buff"]):
-            self.put_msg(AISYS + 0xC + 0x18 * i, msg)
-        for i, msg in enumerate(s["hist"]):
-            self.put_msg(AISYS + 0x18C + 0x18 * i, msg)
-        for i, k in enumerate(s["entry"]):
-            self.m.store(AISYS + 0x30C + 4 * i, 4, AIS + 0x400 * k + 0x160 if k >= 0 else 0)
-            self.m.store(AISYS + 0x320 + 4 * i, 4, AIS + 0x400 * k if k >= 0 else 0)
-
-    def read_sys(self):
-        g = self.g
-        time, en, ht, nid = g.get(AISYS, "<Ihhh")
-        buff = [self.read_msg(AISYS + 0xC + 0x18 * i) for i in range(16)]
-        hist = [self.read_msg(AISYS + 0x18C + 0x18 * i) for i in range(16)]
-        entry = []
-        for i in range(5):
-            v = self.m.load(AISYS + 0x30C + 4 * i, 4)
-            entry.append((v - 0x160 - AIS) // 0x400 if v else -1)
-        return [time, en, ht, nid, buff, hist, entry]
+        return super().read_ai(key) + self.read_navi(AIS + 0x400 * key)
 
     def flags_word(self, ch):
         return ((ch.spc_flags & ~(0x80 | 7 << 14)) | (0x80 if ch.no_death else 0)
@@ -503,6 +447,8 @@ class NaviGame:
     def put_world(self, w):
         c, g, m = self.c, self.g, self.m
         c.reset()
+        if PA.FIRST:
+            PA.first_world([ai for ai, _ in w["ais"].values()], w["sys"])
         self.heap = HEAP
         self.sizes = {}
         self.chunk_at = CHUNKS
@@ -522,7 +468,7 @@ class NaviGame:
             m.store(va + 0x1B4, 4, ch.radius)
             m.store(va + 0x1A0, 4, getattr(ch, "hit_sw", 0))
             m.store(va + 0x400 + 0xD4, 4, ch.velocity)      # personality->velocity
-            m.store(va + 0x128, 4, AIS + 0x400 * i if i in w["ais"] else 0)
+            m.store(va + PA.spc(0x128), 4, AIS + 0x400 * i if i in w["ais"] else 0)
             vt = PA.VT_PLAYER if ch.type & 1 else PA.VT_FELLOW if ch.type & 4 else PA.VT_SPC
             m.store(va + 0x1F4, 4, vt)
         p = w["party"]
@@ -711,7 +657,7 @@ class NaviGame:
         if op == "MoveP2P":
             self.vec_in(V1, vec(1))
             self.vec_in(V2, vec(5))
-            call("MoveP2P__4ccAIFPfPfi", ai, V1, V2, args[9])
+            call("MoveP2P__4ccAIFPfPf" + ("" if PA.FIRST else "i"), ai, V1, V2, args[9])
             return {"ret": m.f[0] & 0xFFFFFFFF}
         if op == "SetTargetPosDirc":
             self.vec_in(V1, vec(1))
@@ -729,7 +675,7 @@ class NaviGame:
             call("ManualMode__4ccAIFv", ai)
             return {"ret": 0}
         if op == "SetRemoteCmd":
-            call("SetRemoteCmd__4ccAIFi", ai, args[1])
+            call("SetRemoteCmd__4ccAIFi", ai, PA.own_cmd(args[1]))
             return {"ret": 0}
         if op == "SetGoalPos":
             self.vec_in(V1, vec(1))
@@ -743,12 +689,12 @@ class NaviGame:
             self.vec_in(V1, vec(1))
             self.vec_in(V2, vec(5))
             fn = "TownNavigator__4ccAIFPfPfi" if op == "TownNavigator" else "TownNavigatorPoint__4ccAIFPfPfi"
-            r = s32(call(fn, ai, V1, V2, args[9]))
+            r = self.navigated(s32(call(fn, ai, V1, V2, args[9])))
             return {"ret": r, "vec": list(g.get(V1, "<4I"))}
         if op == "TownNavigatorPos":
             self.vec_in(V1, vec(1))
             self.vec_in(V2, vec(5))
-            return {"ret": s32(call("TownNavigatorPos__4ccAIFPfPf", ai, V1, V2))}
+            return {"ret": self.navigated(s32(call("TownNavigatorPos__4ccAIFPfPf", ai, V1, V2)))}
         if op == "MessageIndex":
             return {"ret": s32(call("MessageIndex__4ccAIFv", ai))}
         if op == "ActInTown":
@@ -797,6 +743,14 @@ class NaviGame:
                 return {"ret": s32(call("ManualControl__4ccAIFv", ai))}
             return {"ret": s32(call("ActInTown__4ccAIFv", ai))}
         raise ValueError(op)
+
+    def navigated(self, r):
+        """A TownNavigator's answer: the route search's, which nothing reads;
+        Japan's Vol. 1 answers 1.0f whatever that was."""
+        if not PA.FIRST:
+            return r
+        assert r == F_ONE
+        return self.route_ret
 
     def run(self, w, plan, path, sys_last=False):
         """The operations `plan(i, answers)` gives, one after another until
@@ -1109,10 +1063,10 @@ class NaviChecks(T.Checks):
             ch.ai = 0
         member.ai = 1
         entry = [1, -1, -1, -1, -1]
-        sys_ = {"time": time, "entry_num": 1, "history_top": rnd.randrange(0, 16), "next_id": aid + 1,
+        sys_ = {"time": time, "entry_num": 1, "history_top": rnd.randrange(0, PA.MESSAGES), "next_id": aid + 1,
                 "buff": [PA.rnd_msg(rnd, [aid], keys, time, True) if rnd.random() < 0.2 else
-                         [-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(16)],
-                "hist": [PA.rnd_msg(rnd, [aid], keys, time, False) for _ in range(16)], "entry": entry}
+                         [-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(PA.MESSAGES)],
+                "hist": [PA.rnd_msg(rnd, [aid], keys, time, False) for _ in range(PA.MESSAGES)], "entry": entry}
         game = {"in_battle": 0, "area": area, "field": 0, "field_type": 0, "field_attr": 0, "menu_type": -1,
                 "event_lock": 0, "spc_battle_condition": 0, "party_strategy": 0, "player": 0, "field_24": 0,
                 "pg_ride_flag": 0}
@@ -1384,8 +1338,7 @@ def check_path_pieces(nc, rnd):
             if len(tbl) // 4 > 54:
                 return None
             return ("SetBeacon", [1] + list(tbl))
-        if i == 4:
-            n = out[3]["ret"]
+        if i == 4 and "CheckGoalBeaconPos" not in MISSING:
             return ("CheckGoalBeaconPos", [1] + rnd_cell_pos(rnd, *(g if rnd.random() < 0.5 else s)))
         return None
     return nc.finish(w, plan, True, "PathPieces")
@@ -1420,8 +1373,10 @@ def check_beacon_pos(nc, rnd):
         nv.update(nc.rnd_navi(rnd, 2, n_beacons=rnd.randrange(1, 55)))
     n = len(nv["beacon"] or [])
     ops = []
+    kinds = [k for k in ("CheckBeaconPos", "CheckBeaconPos2D", "GetDestination", "CheckGoalBeaconPos")
+             if k not in MISSING]
     for _ in range(rnd.randrange(1, 8)):
-        k = rnd.choice(("CheckBeaconPos", "CheckBeaconPos2D", "GetDestination", "CheckGoalBeaconPos"))
+        k = rnd.choice(kinds)
         if k in ("CheckBeaconPos", "CheckBeaconPos2D"):
             # route[54] on is the beacon table's pointer (not modelled)
             ops.append((k, [1, rnd.randrange(-1, min(max(n, 1) + 2, 54)) if n else rnd.randrange(0, 48)]))
@@ -1588,6 +1543,11 @@ def check_follow_beacon(nc, rnd):
     return nc.finish(w, static([("FollowBeacon", [1])]), False, "FollowBeacon")
 
 
+def a_command(v):
+    """Remote command `v`, or running where the disc has none to walk."""
+    return 1 if PA.FIRST and v == 2 else v
+
+
 def check_manual_control(nc, rnd):
     """ManualControl on every remote command, after ManualMode,
     SetRemoteCmd and SetGoalPos as the events set it up."""
@@ -1627,7 +1587,7 @@ def check_manual_control(nc, rnd):
         if k < 0.3:
             ops.append(("ManualMode", [1]))
         elif k < 0.6:
-            ops.append(("SetRemoteCmd", [1, rnd.choice((0, 1, 2, 3, 4, 5, 6, 7, 5))]))
+            ops.append(("SetRemoteCmd", [1, a_command(rnd.choice((0, 1, 2, 3, 4, 5, 6, 7, 5)))]))
         else:
             t = rnd.choice((0, 1, 2)) if area != 1 else rnd.choice((0, 2))
             ops.append(("SetGoalPos", [1] + near(rnd, me.pos, rnd.choice((30, 500))) + [t]))
@@ -1661,7 +1621,7 @@ def check_town_navigator(nc, rnd):
             ops.append(("TownNavigatorPoint", [1] + goal + start + [rnd.choice((1, 30, 71, 72, 73, 0, -1))]))
         elif k < 0.85:
             ops.append(("TownNavigatorPos", [1] + start + goal))
-        else:
+        elif "MessageIndex" not in MISSING:
             ops.append(("MessageIndex", [1]))
     return nc.finish(w, static(ops), False, "TownNavigator")
 
@@ -1690,9 +1650,11 @@ def check_set_navi_map(nc, rnd):
     """ccSetNaviMap on a town's own table: its landmarks moved to their
     DMY_marker dummies."""
     w = nc.world(rnd, 0)
-    t = rnd.randrange(0, 5)
     g = nc.game
     m = g.m
+    # -1 ends the towns' counts: five, on Japan's Vol. 1 four.
+    towns = next(t for t in range(8) if s16(m.load(g.sym("naviMarkTable") + 2 * t, 2)) < 0)
+    t = rnd.randrange(0, towns)
     base = s32(m.load(g.sym("naviMapTownTable") + 4 * t, 4))
     num = s16(m.load(g.sym("naviMarkTable") + 2 * t, 2))
     marks = []
@@ -1746,6 +1708,8 @@ def town_world(nc, rnd):
         me.skill_id, me.skill_status = 0, 0
     me.spc_flags = (me.spc_flags & ~(1 << 12)) | (1 << 12 if rnd.random() < 0.3 else 0)
     kite.spc_flags = (kite.spc_flags & ~0x10) | (0x10 if half() else 0)        # Kite's stopFlag
+    if PA.FIRST:
+        w["party"]["members"][0] = 0                          # read through at once, so there he is
     w["registry"] = rnd.choice((5, 5, 3))
     nv["name"] = rnd.choice((0, 1, 2, 3, 4, 5, 6))
     if rnd.random() < 0.7:
@@ -1934,7 +1898,7 @@ def check_follow_beacon_run(nc, rnd):
 def check_perform(nc, rnd):
     """The runtime's building block (ai_move::perform) on each call it
     takes."""
-    which = rnd.randrange(5)
+    which = rnd.choice([k for k in range(5) if k != 2 or "CheckGoalBeaconPos" not in MISSING])
     if which in (0, 2):
         w = beacon_world(nc, rnd, 2)
         win = (w["ais"][1][1]["map_x"], w["ais"][1][1]["map_y"], w["ais"][1][1]["map_s"], 15)
@@ -2101,7 +2065,7 @@ def check_manual_control_full(nc, rnd):
         if k < 0.04:
             return ("ManualMode", [1])
         if k < 0.1:
-            return ("SetRemoteCmd", [1, prng.choice((0, 1, 2, 3, 4, 5, 6, 7))])
+            return ("SetRemoteCmd", [1, a_command(prng.choice((0, 1, 2, 3, 4, 5, 6, 7)))])
         if k < 0.14:
             goal = prng.choice(pts) if prng.random() < 0.5 else near(prng, current_pos(nc, 1), 1500)
             return ("SetGoalPos", [1] + list(goal) + [prng.choice((0, 1, 1))])
@@ -2171,7 +2135,7 @@ def check_brains_dungeon(nc, rnd):
     ai_set(ai, mode=1, target=-1, targetCCmd=-1, chatCmd=-1, chatCmdNew=-1, detourCnt=0,
            levelOld=me.level, count=rnd.randrange(0, 1000))
     ai[PA.AI_AT["entry"]][2] = 0                          # no messages waiting
-    w["sys"]["buff"] = [[-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(16)]
+    w["sys"]["buff"] = [[-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(PA.MESSAGES)]
     w["lists"] = {me.id: ([0] * 20, [(0, 0, 0)] * 40), kite.id: ([0] * 20, [(0, 0, 0)] * 40)}
 
     def spot():
@@ -2318,7 +2282,7 @@ def bulk(n, only=None):
     checks = NaviChecks()
     total = 0
     for k, name in enumerate(CHECKS_FN):
-        if only and name not in only:
+        if name in MISSING or only and name not in only:
             continue
         bad, first, req = run(checks, name, n, 23000 + 37 * k)
         total += bad
@@ -2332,7 +2296,8 @@ def bulk(n, only=None):
 def _test(names, seed):
     def test(self):
         for k, name in enumerate(names):
-            self.check(name, seed + 37 * k)
+            if name not in MISSING:
+                self.check(name, seed + 37 * k)
     return test
 
 

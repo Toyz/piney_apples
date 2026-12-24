@@ -81,7 +81,8 @@ pub struct ExpGain {
 }
 
 /// `ccExpDistributor(level)` (gcmn 0x00571290), once per kill: the
-/// infection falls by `count % 3 + 2` (not below 0), then each of the 18
+/// infection falls by `count % 3 + 2` (1 less in Japan's Vol. 1, gcmn
+/// 0x0051f450; not below 0), then each of the 18
 /// characters (21 from Mutation on) gains [`exp_for_kill`]: a party member (from its `ccChar`'s
 /// record) unless dead or level 99, one out of the party (from the save)
 /// only when flagged in both `partyMemberFlag` and `partyMemberExp`. The
@@ -95,7 +96,8 @@ pub fn exp_distributor(
     level: i16,
     count: u32,
 ) -> Vec<ExpGain> {
-    let e = save.i16(SAVE_EROSION).wrapping_sub((count % 3 + 2) as i16);
+    let least = if t.volume.first() { 1 } else { 2 };
+    let e = save.i16(SAVE_EROSION).wrapping_sub((count % 3 + least) as i16);
     save.set_i16(SAVE_EROSION, if e < 0 { 0 } else { e });
     let mut out = Vec::new();
     for i in 0..t.chars.len() as i32 {

@@ -26,7 +26,7 @@ use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
 
-use crate::party_ai::{ai_json, msg_json, opt, read_ai, read_msg, show};
+use crate::party_ai::{ai_json, msg_json, on_disc, opt, read_ai, read_msg, show};
 use piney_probe::{Command, Counted, Error, HexBytes};
 
 use crate::{Names, Rec, Record, Toks, calls, list, read_char, read_env, state, v4};
@@ -86,7 +86,7 @@ fn spc_json(s: &Spc, c: &Char) -> String {
         u8::from(s.ghost),
         u8::from(s.stop_flag),
         s.stop_cnt,
-        s.walk_run_cnt
+        crate::walk_run_cnt(&s)
     )
 }
 
@@ -178,6 +178,10 @@ impl Runtime for Script {
         ret
     }
 
+    fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
+        on_disc(self, call, p)
+    }
+
     fn w2p(&mut self, pos: [u32; 4]) -> [u32; 4] {
         pos
     }
@@ -214,6 +218,10 @@ impl Runtime for Following<'_> {
             }
             other => self.world.call(other, scene, crew, rng),
         }
+    }
+
+    fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
+        on_disc(self, call, p)
     }
 
     fn w2p(&mut self, pos: V4) -> V4 {
@@ -396,6 +404,9 @@ impl Runtime for ScriptWorld {
     fn call(&mut self, c: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         self.rt.call(c, scene, crew, rng)
     }
+    fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
+        on_disc(self, call, p)
+    }
     fn w2p(&mut self, pos: V4) -> V4 {
         Runtime::w2p(&mut self.rt, pos)
     }
@@ -434,7 +445,7 @@ struct Nav {
 fn read_case(t: &mut Toks) -> Result<Case, Error> {
     let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
-    let mut crew = Crew::default();
+    let mut crew = Crew::of(crate::probe_volume());
     for i in 0..n {
         let mut c = read_char(t)?;
         c.pos = v4(t)?;
@@ -793,7 +804,7 @@ fn fellow_json(c: &Char, s: &Spc) -> String {
         c.spc_char.cnt.into(),
         s.cycle.into(),
         s.consecutive_cnt.into(),
-        s.walk_run_cnt.into(),
+        crate::walk_run_cnt(s).into(),
     ];
     v.extend(s.dirc.iter().map(|&x| i64::from(x)));
     v.extend([s.hit_attribute, s.transparency, s.set_transparency].map(i64::from));
@@ -1002,7 +1013,7 @@ impl Case {
             list(self.scene.ene_list.iter()),
             list(self.scene.obj_list.iter()),
             list([
-                i64::from(self.crew.select_attack_skill_result),
+                i64::from(if crate::first() { 0 } else { self.crew.select_attack_skill_result }),
                 i64::from(self.crew.check_skill_other_flag),
                 i64::from(self.crew.check_heal_skill_other_flag),
                 i64::from(self.crew.ocarina_use_flag),

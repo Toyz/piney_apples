@@ -186,9 +186,11 @@ def inf_of(here, overlay="gcmn"):
         return here
     c = carry()
     for section in (SECTIONS.get(overlay, 1), 0):
-        for inf, size, at in c.get(section, []):
-            if at <= here < at + max(size, 1):
-                return inf + (here - at)
+        # the last to start: a global shorter here than in Infection seems to run into the next
+        held = [(at, inf) for inf, size, at in c.get(section, []) if at <= here < at + max(size, 1)]
+        if held:
+            at, inf = max(held)
+            return inf + (here - at)
     return here
 
 

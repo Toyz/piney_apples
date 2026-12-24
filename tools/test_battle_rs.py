@@ -153,8 +153,11 @@ class GameScene:
         m = gb.m
         sym = gb.sym
 
+        self.copied = {}                                # where a copied vector came from
+
         def copy(mm, a, b_, *_):
             mm.mem[a:a + 16] = mm.mem[b_:b_ + 16]
+            self.copied[a] = b_
             return 0
 
         def sub(mm, d, a, b_, *_):
@@ -185,9 +188,22 @@ class GameScene:
         m.hooks[sym("sceVu0InnerProduct")] = inner
         m.hooks[sym("ccTransPosW2P__FPfPf")] = copy
         m.hooks[sym("effSkillStart__FP6ccChariii")] = lambda mm, a, b_, c, d: rec("effSkillStart", a, b_, c, d)
+        self.fly_owner = 0
+
+        def fly_num(mm, kind, value, pos, *_):
+            # Japan's Vol. 1 gives the number a place, not a character: his
+            # own, or a copy of it.
+            if kind != 19:                              # 19: a kill's exp
+                pos = self.copied.get(pos, pos)
+                own = SCN <= pos < SCN + 0x8000
+                rec("ccEntryFlyFontNew", kind, value, pos & ~0xFFF if own else self.fly_owner)
+            return 0
+
         if gb.has("ccEntryFlyFontNew__FiiPfP6ccCharff"):
             m.hooks[sym("ccEntryFlyFontNew__FiiPfP6ccCharff")] = \
                 lambda mm, a, b_, c, d: rec("ccEntryFlyFontNew", a, b_, d)
+        else:
+            m.hooks[sym("ccEntryFlyFontNum__FiiPfffi")] = fly_num
         m.hooks[sym("ccWordsPlay__FiP6ccChar")] = lambda mm, a, b_, *_: rec("ccWordsPlay", a, b_)
         m.hooks[sym("__nw__FUi")] = new
 
@@ -295,6 +311,8 @@ class Checks:
         tgt.cond[0] = rnd.choice((0,) * 20 + (1,))
         sk = tb.rnd_skill(data, rnd)
         mag = rnd.choice((0x3F800000, 0x3F800000, 0x40000000, 0x3F000000, fbits(rnd.uniform(0, 3))))
+        if tb.FIRST:            # no scale there
+            mag = 0x3F800000
         h = rnd.choice((-1, -1, -1, -5, 0, rnd.randrange(1, 130)))
         env = tb.rnd_env(b, rnd)
         if protect:
@@ -332,7 +350,7 @@ class Checks:
         tgt.cond[0] = rnd.choice((0,) * 20 + (1,))
         sk = tb.rnd_skill(data, rnd)
         sid = rnd.randrange(0, len(data.skills))
-        ac = rnd.choice((0, 0, 1, 1, -1))
+        ac = 0 if tb.FIRST else rnd.choice((0, 0, 1, 1, -1))
         env = tb.rnd_env(b, rnd)
         state = rnd.getrandbits(64)
         game = self.game.skill_damage(att, tgt, sk, sid, ac, env, state)
@@ -608,14 +626,14 @@ class Checks:
         which = rnd.choice(("skilldmg", "skilldmgat", "skilldmg2"))
         pos = rnd_pos(rnd)
         ttype = rnd.choice((0x6, 0x7, 0x60, 0x20, 0x80, 0xE0, 0x1, 0))
-        ac = rnd.choice((0, 0, 1, -1))
+        ac = 0 if tb.FIRST else rnd.choice((0, 0, 1, -1))
         va = self.scene.va
         g.put(0x01032100, "<h", ac)
         g.m.mem[0x01032200:0x01032210] = struct.pack("<4I", *pos)
         if which == "skilldmg":
             out = self.run_scene(chars, pcs, enes, "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParamRsi",
                                  (va(me), va(tgt), skva, 0x01032100, sid))
-            out["ac"] = g.shorts(0x01032100, 1)[0]
+            out["ac"] = 0 if tb.FIRST else g.shorts(0x01032100, 1)[0]
             req = (f"{self.ser_scene(chars, pcs, enes)} skilldmg {me} {tgt} {ser_skill(sk)} {sid} {ac} "
                    f"{ser_env(env)} {state}")
         elif which == "skilldmgat":
@@ -627,7 +645,7 @@ class Checks:
             g.m.mem[0x01032300:0x01032310] = struct.pack("<iii", sid, 0, 0) + bytes(4)
             out = self.run_scene(chars, pcs, enes, "ccSkillDamage2__FP6ccCharP6ccCharPfiP12ccSkillParamRsi",
                                  (va(me), va(tgt), 0x01032200, ttype, skva, 0x01032100, sid))
-            out["ac"] = g.shorts(0x01032100, 1)[0]
+            out["ac"] = 0 if tb.FIRST else g.shorts(0x01032100, 1)[0]
             req = (f"{self.ser_scene(chars, pcs, enes)} skilldmg2 {me} {tgt} {' '.join(map(str, pos))} "
                    f"{ttype} {ser_skill(sk)} {sid} {ac} {ser_env(env)} {state}")
         return req, out, which
@@ -691,7 +709,7 @@ class Checks:
 
     def modify(self, rnd):
         chars, pcs, enes = self.rnd_scene(rnd)
-        g = self.game
+        g, tb = self.game, self.tb
         for c in chars:
             c.real[14] = rnd.choice((0, rnd.randrange(0, 1100)))
             c.real[15] = rnd.choice((0, rnd.randrange(0, 1100)))
@@ -700,7 +718,7 @@ class Checks:
         me = rnd.randrange(len(chars))
         tgt = rnd.randrange(len(chars))
         stype = rnd.choice((0, 1, 2, 1))
-        force = rnd.choice((0, 0, 0, 1))
+        force = 0 if tb.FIRST else rnd.choice((0, 0, 0, 1))
         state = rnd.getrandbits(64)
         g.set_rand(state)
         va = self.scene.va
@@ -708,12 +726,12 @@ class Checks:
         g.m.mem[0x01032200:0x01032210] = struct.pack("<4I", *pos)
         if rnd.random() < 0.5:
             out = self.run_scene(chars, pcs, enes, "ccSkillModifyCondition__FP6ccCharP6ccChariii",
-                                 (va(me), va(tgt), sid, stype, force))
+                                 (va(me), va(tgt), sid, stype, force)[:4 if tb.FIRST else 5])
             req = f"{self.ser_scene(chars, pcs, enes)} modify {me} {tgt} {sid} {stype} {force} {state}"
         else:
             ttype = rnd.choice((0x6, 0x7, 0x60, 0x20, 0x80, 0xE0, 0))
             out = self.run_scene(chars, pcs, enes, "ccSkillModifyCondition__FP6ccCharPfiiii",
-                                 (va(me), 0x01032200, ttype, sid, stype, force))
+                                 (va(me), 0x01032200, ttype, sid, stype, force)[:5 if tb.FIRST else 6])
             req = (f"{self.ser_scene(chars, pcs, enes)} modifyat {me} {' '.join(map(str, pos))} {ttype} {sid} "
                    f"{stype} {force} {state}")
         g.restore(self.data.skills[sid]["va"], 0x38)
@@ -799,7 +817,8 @@ def affect_hooks(checks):
         "HitEnable__9ccCharHitFv": lambda mm, a, *_: rec("HitEnable", owner(a)),
         "ChatMessageDamage__4ccAIFi": lambda mm, a, b_, *_: rec("ChatMessageDamage", a, b_),
         "ChatMessageResurrectPlz__4ccAIFv": lambda mm, a, *_: rec("ChatMessageResurrectPlz", a),
-        "AffectMessages__4ccAIFiP6ccChari": lambda mm, a, b_, c, d: rec("AffectMessages", a, b_, c, d),
+        "AffectMessages__4ccAIFiP6ccChari":
+            lambda mm, a, b_, c, d: rec("AffectMessages", a, b_, c, 0 if checks.tb.FIRST else d),
         "Greeting__4ccAIFP6ccChari": lambda mm, a, b_, c, *_: rec("Greeting", a, b_, c),
         "ccAISysMsgSendP__FisUsUsUsUsiPv":
             lambda mm, a, b_, c, d: rec("ccAISysMsgSendP", a, b.s16(b_), c, d, mm.r[11]),
@@ -815,7 +834,8 @@ def affect_hooks(checks):
         return 0
     hooks["ClearConditionEffect__6ccCharFv"] = clear_effect
     for name, fn in hooks.items():
-        m.hooks[sym(name)] = fn
+        if g.has(name):
+            m.hooks[sym(name)] = fn
     if volume.NAME != "infection":      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
         m.hooks[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
     checks.entry_affect_hook = m.hooks.get(sym("EntryAffect__6ccCharFP6ccCharssss"))
@@ -847,7 +867,8 @@ def check_affect(checks, rnd):
             c.exp = rnd.choice((0, 500, 999, 1000, 1500))
         else:
             # affectEnemy is ccEnemy's: bosses have their own Affect
-            c.affect_func = 0 if c.type & 0x80 else rnd.choice((1, 1, 1, 0))
+            # (and an enemy of Japan's Vol. 1 takes it in its own frame)
+            c.affect_func = 0 if c.type & 0x80 or tb.FIRST else rnd.choice((1, 1, 1, 0))
             c.spc_flags = rnd.getrandbits(8) & ~0x80
             c.enemy_flags = rnd.choice((0, 0x40, rnd.getrandbits(9)))
         c.affect_type = rnd.choice((0, 0, 0, 13, 1))
@@ -865,6 +886,9 @@ def check_affect(checks, rnd):
         chars[on].row["Exdefense"] = rnd.choice((1, 2, 3))
         kind = 1
         p[1] = rnd.choice((1, rnd.randrange(0, 304), rnd.randrange(6, 150), rnd.randrange(150, 200)))
+    checks.scene.fly_owner = checks.scene.va(on)
+    if tb.FIRST:
+        p[1] = 0                # nobody there tells which skill it was
     running = rnd.choice((0, 1, 1, 2))
     menu = rnd.choice((1, 1, 0))
     ids = [rnd.choice((-1, rnd.randrange(0, 18), chars[on].id)) for _ in range(3)]

@@ -7,8 +7,9 @@
 //! A follow function only turns the body and sets `moveFlag` and `runFlag`.
 //! The rules are in docs/engine/battle.md ("Following").
 
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
+use crate::chara::Body;
 use crate::geom::{
     self, F, MINUS_ONE, ONE, V4, add, atan2f, cosf, deg2rad, from_int, le, lt, mul, normalize, rad2deg, sinf, sub,
     vadd, vscale, vsub,
@@ -151,6 +152,16 @@ impl Runtime for Follow<'_> {
 }
 
 impl Follow<'_> {
+    /// Japan's Vol. 1 (docs/engine/japanese-vol1.md, "The party's AI").
+    fn first(&self) -> bool {
+        self.t.volume.revision() == Revision::InfJp
+    }
+
+    /// Kite, while he is on the lists; Japan's Vol. 1 does not look there.
+    fn leader(&self, scene: &Scene) -> Option<usize> {
+        self.party.members[0].filter(|&p| self.first() || scene.listed(p))
+    }
+
     /// `ccNavi::PathFindingInDungeon(from, to)` (gcmn 0x005148e0) of the
     /// member's navigation, through the world's runtime.
     fn path(&mut self, me: usize, from: V4, to: V4, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
@@ -172,11 +183,11 @@ impl Follow<'_> {
     /// 200 in front of him turned by `fpAngleOffset[slot]` (main 0x003782a0).
     /// In a dungeon a wall in the way asks the navigation for a route; in a
     /// field `CheckFrontObstacleF` starts a detour. It arrives within 70 of the
-    /// point or `fpOkRange` (120) of Kite and sets off beyond 280, running
-    /// beyond 350. The rules are in docs/engine/battle.md ("Following").
+    /// point or `fpOkRange` (120) of Kite (Japan's Vol. 1 the point alone) and
+    /// sets off beyond 280, running beyond 350. The rules are in
+    /// docs/engine/battle.md ("Following").
     pub fn follow_player(&mut self, body: usize, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) {
-        let pl = self.party.members[0];
-        let Some(pl) = pl.filter(|&p| scene.listed(p)) else {
+        let Some(pl) = self.leader(scene) else {
             self.lost_player(body, crew);
             return;
         };
@@ -212,10 +223,16 @@ impl Follow<'_> {
             }
             2 if self.check_front_obstacle(body, dir[2], scene, crew) => {
                 let (a, b) = (scene.chars[body].pos, scene.chars[pl].pos);
-                if self.path(body, a, b, scene, crew, rng) > 0 {
+                let found = self.path(body, a, b, scene, crew, rng);
+                if found > 0 || (self.first() && found != 0) {
                     return;
                 }
                 if spc(crew, body).move_flag {
+                    // Vol. 1's member stops with Kite's heading.
+                    if self.first() {
+                        dir[2] = spc(crew, pl).dirc[2];
+                        spc(crew, body).dirc = dir;
+                    }
                     halt(crew, body);
                 }
                 return;
@@ -227,7 +244,7 @@ impl Follow<'_> {
             (s.move_flag, s.run_flag, s.dirc)
         };
         if spc(crew, body).move_flag {
-            if lt(dist, F_70) || lt(crew.ais[&key].dist_pl, self.mt.ok_range) {
+            if lt(dist, F_70) || (!self.first() && lt(crew.ais[&key].dist_pl, self.mt.ok_range)) {
                 ai(crew, key).go_back_flag = false;
                 if pl_move && !pl_run && !le(dist, F_20) {
                     spc(crew, body).run_flag = false;
@@ -269,9 +286,10 @@ impl Follow<'_> {
     /// `aiOpenDirc` at once (the body's heading is set here) and start a
     /// detour of 30 frames, 60 when only the widest ways are open (2); a
     /// detour running is renewed to 60 on a 2. A clear way (0) cuts a
-    /// detour of 6 or more to 5.
+    /// detour of 6 or more to 5, on Japan's Vol. 1 any to 0.
     fn detour(&mut self, body: usize, key: usize, goal: V4, dir: &mut V4, scene: &mut Scene, crew: &mut Crew) {
         let r = self.check_front_obstacle_f(body, goal, scene, crew);
+        let first = self.first();
         let a = ai(crew, key);
         if r > 0 {
             if a.detour_cnt <= 0 {
@@ -285,6 +303,8 @@ impl Follow<'_> {
             } else if r == 2 {
                 a.detour_cnt = 60;
             }
+        } else if r == 0 && first {
+            a.detour_cnt = 0;
         } else if r == 0 && a.detour_cnt >= 6 {
             a.detour_cnt = 5;
         }
@@ -296,8 +316,7 @@ impl Follow<'_> {
     /// goal); none: stop. Walking beyond 260 it arrives (`goBackFlag` 0, it
     /// turns about and stops); standing within 150 it starts walking if able.
     pub fn leave_player(&mut self, body: usize, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) {
-        let pl = self.party.members[0];
-        let Some(pl) = pl.filter(|&p| scene.listed(p)) else {
+        let Some(pl) = self.leader(scene) else {
             self.lost_player(body, crew);
             return;
         };
@@ -342,7 +361,8 @@ impl Follow<'_> {
     /// less both widths, truncated; the member turns to it beyond `noTurnRange`
     /// (from Mutation on at any distance). A dungeon's wall asks for a route, a
     /// field's obstacle a detour; then it runs or stops by `stopRange`,
-    /// `attackRange` and, wary (mode 2), Kite's `territory`.
+    /// `attackRange` and, wary (mode 2), Kite's `territory`. On Japan's Vol. 1
+    /// a member already walking is not made to run.
     pub fn follow_target(
         &mut self,
         body: usize,
@@ -395,6 +415,7 @@ impl Follow<'_> {
             spc(crew, body).dirc = dir;
         }
         let kite = self.party.members[0];
+        let first = self.first();
         if crew.ais[&key].mode == 2 {
             if spc(crew, body).move_flag {
                 if lt(dist, pr.stop_range) {
@@ -402,7 +423,7 @@ impl Follow<'_> {
                     return;
                 }
                 if lt(distance_to_target(self.t.volume, scene, body, kite), pr.territory) {
-                    spc(crew, body).run_flag = true;
+                    spc(crew, body).run_flag |= !first;
                 } else {
                     halt(crew, body);
                 }
@@ -422,7 +443,7 @@ impl Follow<'_> {
             if lt(dist, pr.stop_range) {
                 halt(crew, body);
             } else {
-                spc(crew, body).run_flag = true;
+                spc(crew, body).run_flag |= !first;
             }
         } else if can_act(scene, crew, body, 1, self.t.volume) && !le(dist, pr.attack_range) {
             let s = spc(crew, body);
@@ -432,13 +453,14 @@ impl Follow<'_> {
     }
 
     /// `ccAI::FollowTargetDirc(target)` (gcmn 0x00582ad0): face a target on
-    /// the lists and not dying (`dead` 1). `dircTg` is the heading to its
+    /// the lists and not dying (`dead` 1; Japan's Vol. 1 does not look).
+    /// `dircTg` is the heading to its
     /// `posP`, `distTg` the ground distance less the target's width,
     /// truncated; the member turns to it when able (`CheckAction(2)`)
     /// beyond `noTurnRange`.
     pub fn follow_target_dirc(&mut self, body: usize, target: Option<usize>, scene: &mut Scene, crew: &mut Crew) {
         let Some(tg) = target.filter(|&t| scene.listed(t)) else { return };
-        if scene.chars[tg].cond[crate::param::cond::DEAD] == 1 {
+        if scene.chars[tg].cond[crate::param::cond::DEAD] == 1 && !self.first() {
             return;
         }
         let key = ai_key(crew, body);
@@ -466,13 +488,20 @@ impl Follow<'_> {
     /// [`FACING`]: the way the body faces): the line from its feet raised
     /// 99 to `bodyHit.radius + 1.1 speed` along the heading
     /// (`ccHitCheckLM`, mask 1). From Mutation on (gcmn 0x005b15d0) the
-    /// reach is `1.5 bodyHit.radius`, whatever the speed.
+    /// reach is `1.5 bodyHit.radius`, whatever the speed; on Japan's Vol. 1
+    /// it is the body's width and stride, the line raised `bodyHit.height`.
     pub fn check_front_obstacle(&mut self, body: usize, d: F, scene: &Scene, crew: &mut Crew) -> bool {
         let mut a = scene.chars[body].pos;
         let s = spc(crew, body);
         let h = if geom::eq(FACING, d) { s.dirc[2] } else { d };
-        a[2] = add(a[2], F_99);
-        let r = if !self.t.volume.later() {
+        a[2] = add(a[2], if self.first() { s.body_hit.height } else { F_99 });
+        let r = if self.first() {
+            let velocity = match &scene.chars[body].body {
+                Body::Spc(p) => p.velocity,
+                _ => 0,
+            };
+            add(scene.chars[body].base().width, velocity)
+        } else if !self.t.volume.later() {
             add(s.body_hit.radius, mul(F_1_1, s.speed))
         } else {
             mul(F_1_5, s.body_hit.radius)

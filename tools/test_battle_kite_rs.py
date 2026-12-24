@@ -96,6 +96,8 @@ CAM = 0x01081000        # activeCamPtr's CAMERA: +0x5c type, +0x60 resetFlag, +0
 WM = 0x01082000         # WORLD_MAN: +0x168 warpFlag, +0x420 the bounds
 OBJ = 0x01083000        # objHandL / objHandR stand-ins
 OUTV = 0x01084000       # a scratch vector for the frame functions
+BONE = 0x01084100       # "OBJ_t0 head", the bone Japan's Vol. 1 has his eyes at
+HEAD = [0x43210000, 0xC2B70000, 0x42F28000, 0x3F800000]    # where it is posed (the probe's HEAD)
 # ccAI::CheckFrontObstacle and CheckFrontObstacleF: their ccHitCheckLM is the
 # world's line; the decisions' (CheckEyeLineToTarget, the searches) stays theirs
 FRONT = (inf_va(0x00589E90), inf_va(0x0058AE50))
@@ -203,9 +205,9 @@ class KiteGame:
             "CheckControlMode__9ccSpcCharFv", "SetTargetDist__8ccPlayerFv", "SetTargetDirc__8ccPlayerFv",
             "ReadSysMsg2__4ccAIFv", "ccPlayerCheckNote__FP9ccAnmNote", "W2MPos__8ccPlayerFPfPf",
             "W2PPos__8ccPlayerFPfPf", "P2WPos__8ccPlayerFPfPf", "ccTransPosW2M__FPfPf", "ccTransPosW2P__FPfPf",
-            "ccTransPosP2W__FPfPf", "ccTransPosFW2LW__FPfPf")}
+            "ccTransPosP2W__FPfPf", "ccTransPosFW2LW__FPfPf") if self.g.has(n)}
         brains = sym("Brains__4ccAIFv")
-        self.brains = (brains, brains + 764)
+        self.brains = (brains, brains + (716 if PA.FIRST else 764))
         m.store(sym("activeCamPtr"), 4, CAM)
         m.store(sym("worldman"), 4, WM)
         self.cam_id = sym("camID")
@@ -327,6 +329,12 @@ class KiteGame:
             mm.store(ang + 8, 4, self.pop("eye", 0))
             return 0
 
+        def bone(mm, *_):
+            """OBJ_t0 head, posed: no parent, its local matrix at HEAD."""
+            mm.mem[BONE:BONE + 0x90] = bytes(0x90)
+            put_vec(mm, BONE + 0x70, HEAD)
+            return BONE
+
         def draw(mm, this, *_):
             rec("Draw", self.name(this), mm.load(this + 0x8C, 4))
             d, t = self.pop("draw", (1, F_ONE))
@@ -365,6 +373,7 @@ class KiteGame:
             "GetTransCenter__9WORLD_MANFPf": trans_center,
             "AddCenter__9WORLD_MANFff": lambda mm, *_: rec("AddCenter", mm.f[12], mm.f[13]),
             "Enter__9WORLD_MANFPf": lambda mm, wm, p, *_: rec("Enter", vec(mm, p)),
+            "GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult": bone,
             "cameraGetRot__FPfi": rot,
             "cameraSetEyeLevel__FPfPf": eye,
             "cameraSetManual__FPf": lambda mm, p, *_: rec("cameraSetManual", vec(mm, p)),
@@ -392,7 +401,7 @@ class KiteGame:
             "SetPanelBure__10ccMenuCtrlFis": lambda mm, a, b, c, *_: rec("SetPanelBure", s32(b), s16(c)),
             "ccSkillCheck__FP6ccChar": skill_check,
             "AffectMessages__4ccAIFiP6ccChari": lambda mm, a, b, c, d: rec("AffectMessages", self.ai_body(a), s32(b),
-                                                                           self.name(c), s32(d)),
+                                                                           self.name(c), 0 if PA.FIRST else s32(d)),
             "Greeting__4ccAIFP6ccChari": lambda mm, a, b, c, *_: rec("Greeting", self.ai_body(a), self.name(b),
                                                                      s32(c)),
             "effAfterDrain__FP6ccChari": lambda mm, a, b, *_: rec("effAfterDrain", self.name(a), s32(b)),
@@ -402,7 +411,8 @@ class KiteGame:
             "ClearConditionEffect__6ccCharFv": clear_effect,
         }
         for n, f in hooks.items():
-            m.hooks[sym(n)] = f
+            if self.g.has(n):
+                m.hooks[sym(n)] = f
         if volume.NAME != "infection":      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
             m.hooks[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b, *_: rec("NoteHit", self.ai_body(a),
                                                                                          s32(b))
@@ -417,6 +427,7 @@ class KiteGame:
         self.script = {key: list(v) if isinstance(v, list) else v for key, v in script.items()}
         me = w["me"]
         va = ai.va(me)
+        self.scene.fly_owner = va
         ch = w["chars"][me]
         word = k["flags"] | (0x80 if ch.no_death else 0) | ((ch.party_flag & 7) << 14)
         m.store(va + 0xE0, 4, word)
@@ -438,8 +449,8 @@ class KiteGame:
         m.mem[ANM:ANM + 0x100] = bytes(0x100)
         g.put(ANM + 0x9C, "<H", k["frame_spd"])
         m.store(ANM + 0xAC, 4, 1)
-        m.store(va + 0x12C, 4, OBJ)
-        m.store(va + 0x130, 4, OBJ + 0x100)
+        m.store(va + volume.member("ccSpcChar", 0x12C), 4, OBJ)
+        m.store(va + volume.member("ccSpcChar", 0x130), 4, OBJ + 0x100)
         m.mem[va + 0x1A0:va + 0x1F0] = bytes(0x50)
         m.store(va + 0x1A0, 4, k["hit_sw"])
         m.store(va + 0x1B4, 4, k["hit_radius"])
@@ -458,7 +469,7 @@ class KiteGame:
         m.store(pad + 0x2B4, 4, k["dirc_l"])
         m.store(self.cmnd_target, 4, 1 if k["cmnd_target"] else 0)
         m.mem[WM:WM + 0x500] = bytes(0x500)
-        m.store(WM + 0x168, 4, k["warp"])
+        m.store(WM + volume.member("WORLD_MAN", 0x168), 4, k["warp"])
         for i, v in enumerate(k["bounds"]):
             m.store(WM + 0x420 + 4 * i, 4, v)
         m.store(self.dne, 4, k["dne"])
@@ -518,7 +529,7 @@ class KiteGame:
         k += vec(m, va + 0x40) + vec(m, va + 0x50) + vec(m, va + 0x60)
         k += [m.load(va + 0x104, 4), m.load(va + 0x108, 4), m.load(va + 0x10C, 4)]
         k += vec(m, va + 0x290)
-        k += [g.get(va + 0x11C, "<i")[0], g.get(va + 0xFC, "<h")[0], g.get(va + 0x124, "<i")[0]]
+        k += [g.get(va + 0x11C, "<i")[0], g.get(va + 0xFC, "<h")[0], 0 if PA.FIRST else g.get(va + 0x124, "<i")[0]]
         k += [m.load(va + 0x1A0, 4), m.load(va + 0x80, 4), m.load(va + 0x88, 4), m.load(va + 0x8C, 4)]
         k += [m.load(va + 0x200, 1) & 7] + list(g.get(va + 0x204, "<ii")) + [g.get(va + 0x238, "<i")[0]]
         k += [m.load(va + 0x23C, 4)]
@@ -788,7 +799,8 @@ class KiteChecks:
                 ch.affect_func = 2 if i in w["ais"] and i != me else 0
                 ch.fellow_flags = rnd.choice((0, 0, 1, 2, 3))
             elif ch.type & 0xE0:
-                ch.affect_func = 0 if ch.type & 0x80 else 1
+                # (an enemy of Japan's Vol. 1 takes what hit it in its own frame)
+                ch.affect_func = 0 if ch.type & 0x80 or PA.FIRST else 1
                 ch.enemy_flags = rnd.choice((0, 0, 0x40, rnd.getrandbits(9) & ~4))
                 ch.affect_type = rnd.choice((0, 0, 0, 1, 13))
             else:
@@ -1102,8 +1114,8 @@ def make_checks(kc):
 
     def small(rnd):
         which = rnd.choice(("AttackCancel", "BreakSomething", "DamageActuate", "ResultOfConditions",
-                            "ccPlayerMenuCheck", "CheckControlMode", "SetTargetDist", "SetTargetDirc",
-                            "ReadSysMsg2"))
+                            "ccPlayerMenuCheck", "SetTargetDist", "SetTargetDirc", "ReadSysMsg2")
+                           + (() if PA.FIRST else ("CheckControlMode",)))
         mangled = {"AttackCancel": "AttackCancel__8ccPlayerFv",
                    "BreakSomething": "BreakSomething__8ccPlayerFP6ccChar",
                    "DamageActuate": "DamageActuate__8ccPlayerFi",

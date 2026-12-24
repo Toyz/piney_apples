@@ -27,7 +27,7 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_data::save::SaveData;
 
-use crate::party_ai::{msg_json, opt, read_msg, show};
+use crate::party_ai::{msg_json, on_disc, opt, read_msg, show};
 use piney_probe::{Command, Counted, Error, HexBytes};
 
 use crate::{Rec, Record, Toks, list, read_char, v4};
@@ -250,6 +250,9 @@ impl Runtime for Script {
     fn call(&mut self, c: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         Rt.call(c, scene, crew, rng)
     }
+    fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
+        on_disc(self, call, p)
+    }
     fn w2p(&mut self, pos: [u32; 4]) -> [u32; 4] {
         Runtime::w2p(&mut Rt, pos)
     }
@@ -388,7 +391,7 @@ impl Record for Setup {
 fn read_world(t: &mut Toks) -> Result<Setup, Error> {
     let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
-    let mut crew = Crew::default();
+    let mut crew = Crew::of(crate::probe_volume());
     for i in 0..n {
         let mut c = read_char(t)?;
         let dirc = v4(t)?;
@@ -674,7 +677,7 @@ fn run_op(w: &mut Setup, tables: &Tables, op: Op, a: &[i64]) -> String {
                 )
             };
             ai.navi_finish = finish;
-            format!("\"ret\":{r}")
+            format!("\"ret\":{}", r.code(tables.volume))
         }
         Op::Heuristic => {
             let n = w.crew.ais[&key].navi.clone();

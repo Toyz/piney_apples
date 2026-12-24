@@ -508,7 +508,7 @@ fn main() {
                 let id = hack_out_id(volume, a, p, ft, d, f, g);
                 let file = id.and_then(|i| ccs_name(volume, i)).map_or("null".to_string(), |s| format!("\"{s}\""));
                 let id = id.map_or("null".to_string(), |i| i.to_string());
-                println!("{{\"id\": {id}, \"file\": {file}, \"chat\": {}}}", arrival_chat(a, p, ft, d, g));
+                println!("{{\"id\": {id}, \"file\": {file}, \"chat\": {}}}", arrival_chat(volume, a, p, ft, d, g));
             }
             // GateHackingOut frame by frame on a scripted ghoCam
             // (gate_probe below).

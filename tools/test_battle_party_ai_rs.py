@@ -39,11 +39,18 @@ import test_battle_rs as T                     # noqa: E402
 from test_battle_rs import fbits               # noqa: E402
 
 AIS = 0x01060000        # the ccAI of scene character i at AIS + 0x400 * i
+TEXT = volume.ai_at(0x24)  # ccAI.chatText
+NAMES = 0x01073800      # "N<index>" for each character, 16 bytes apart
 AISYS = 0x01070000      # the ccAISystem
 ENTS = 0x01071000       # g_entCtrl's stand-in: +16 count, +20 first; linked at +0x1c4
 SPC_AI_PARAM = inf_va(0x00653CA0)
 VT_FELLOW, VT_PLAYER, VT_SPC = inf_va(0x00375C30), inf_va(0x00377A50), inf_va(0x00377A60)
 F_M1 = 0xBF800000
+FIRST = volume.DISC == "infection-jp"   # Japan's Vol. 1, the first AI of the four
+# ccAISystem: fifty messages of each kind there, sixteen after
+MESSAGES = 50 if FIRST else 16
+BUFF, HIST = 0xC, 0xC + 0x18 * MESSAGES
+ENTRY = HIST + 0x18 * MESSAGES
 KINDS = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 
 # ccAI members in the order the probe reads them: (name, offset, format);
@@ -65,6 +72,8 @@ AI_LAYOUT = [
     ("posOld", 0xD0, "<4I"), ("gPos", 0xE0, "<4I"), ("naviFinish", 0x10A, "<h"), ("entry", 0x160, "E"),
 ]
 AI_LAYOUT = [(n, volume.ai_at(off), f) for n, off, f in AI_LAYOUT]    # Infection's offsets, on the volume
+if FIRST:                           # no levelOld: "-", kept as the world has it
+    AI_LAYOUT = [(n, off, "-" if n == "levelOld" else f) for n, off, f in AI_LAYOUT]
 if volume.NAME != "infection":      # Mutation's new fields: the biggest recent hit, the biggest hit, the
     AI_LAYOUT += [("hitRecent", 0x9A, "<h"), ("hitMax", 0x9C, "<h"),   # attack command's target
                   ("cmdAttackTarget", 0x24, "C")]
@@ -80,9 +89,149 @@ def fl(x):
     return fbits(x)
 
 
+def spc(inf_off):
+    """The ccSpcChar field Infection keeps at `inf_off`, on this disc."""
+    return volume.member("ccSpcChar", inf_off)
+
+
+# ccAI's bit fields as the port and every later disc have them (chatRequest
+# bit 16, skillMask bits 24-31); Japan's Vol. 1 keeps a skillMask of five bits
+# at bit 16 and chatRequest at bit 21.
+
+def own_flags(v):
+    if not FIRST:
+        return v
+    return v & 0xFFFF | (v >> 24 & 0x1F) << 16 | (v >> 16 & 1) << 21
+
+
+def port_flags(v):
+    if not FIRST:
+        return v
+    return v & 0xFFFF | (v >> 21 & 1) << 16 | (v >> 22) << 17 | (v >> 16 & 0x1F) << 24
+
+
+def own_cmd(v):
+    """The disc's own number for remote command `v`: Japan's Vol. 1 has no
+    command to walk (America's 2)."""
+    return v - 1 if FIRST and v > 1 else v
+
+
+def port_cmd(v):
+    return v + 1 if FIRST and v > 1 else v
+
+
+def first_world(ais, sys_):
+    """The AIs and the bus as Japan's Vol. 1 can hold them: a mask of five
+    bits, no command to walk, and a message waiting while it has a name (its
+    `state` is never read)."""
+    for a in ais:
+        a[0] &= 0x1F01FFFF
+        if a[AI_AT["remoteCmd"]] == 2:
+            a[AI_AT["remoteCmd"]] = 1
+    for msg in sys_["buff"] + sys_["hist"] + [m for a in ais for m in a[AI_AT["entry"]][5]]:
+        msg[3] = int(msg[0] != -1)
+
+
+# The members a disc words its own way: to its memory, from it.
+OWN = {"flags": (own_flags, port_flags), "remoteCmd": (own_cmd, port_cmd)}
+
+
+class AiMemory:
+    """The AIs and the message bus in the game's memory, the disc's layout
+    as the port reports it; over a harness's GameBattle `g`, its machine `m`
+    and the scene's `va`."""
+
+    kept = {}       # what the disc's ccAI has no field for, as the world put it
+
+    def put_msg(self, a, msg):
+        name, param, ptr, state, sender, receiver, prio, dt = msg
+        if FIRST:
+            state = -state
+        self.g.put(a, "<iiIhHHHI", name, param, self.va(ptr) if ptr >= 0 else 0, state, sender, receiver, prio, dt)
+
+    def read_msg(self, a):
+        name, param, ptr, state, sender, receiver, prio, dt = self.g.get(a, "<iiIhHHHI")
+        if FIRST:
+            state = int(name != -1)
+        return [name, param, self.index(ptr), state, sender, receiver, prio, dt]
+
+    def index(self, v):
+        if v == 0:
+            return -1
+        if T.SCN <= v < T.SCN + 0x8000 and (v - T.SCN) % 0x1000 == 0:
+            return (v - T.SCN) // 0x1000
+        return -1000 - v
+
+    def put_ai(self, key, ai):
+        a = AIS + 0x400 * key
+        self.m.mem[a:a + 0x260] = bytes(0x260)
+        for (n, off, f), v in zip(AI_LAYOUT, ai):
+            if f == "P":
+                self.m.store(a + off, 4, SPC_AI_PARAM + 0x24 * v)
+            elif f == "C":
+                self.m.store(a + off, 4, self.va(v) if v >= 0 else 0)
+            elif f == "-":
+                self.kept[key, n] = v
+            elif n in OWN:
+                self.g.put(a + off, f, OWN[n][0](v))
+            elif f == "E":
+                e = a + off
+                self.g.put(e, "<hhhhh", *v[:5])
+                for i, msg in enumerate(v[5]):
+                    self.put_msg(e + 0xC + 0x18 * i, msg)
+            elif f == "<4I":
+                self.g.put(a + off, f, *v)
+            else:
+                self.g.put(a + off, f, v)
+
+    def read_ai(self, key):
+        a = AIS + 0x400 * key
+        out = []
+        for n, off, f in AI_LAYOUT:
+            if f == "P":
+                out.append((self.m.load(a + off, 4) - SPC_AI_PARAM) // 0x24)
+            elif f == "C":
+                out.append(self.index(self.m.load(a + off, 4)))
+            elif f == "-":
+                out.append(self.kept[key, n])
+            elif n in OWN:
+                out.append(OWN[n][1](self.g.get(a + off, f)[0]))
+            elif f == "E":
+                e = a + off
+                out += list(self.g.get(e, "<hhhhh"))
+                out += [self.read_msg(e + 0xC + 0x18 * i) for i in range(10)]
+            elif f == "<4I":
+                out += list(self.g.get(a + off, f))
+            else:
+                out.append(self.g.get(a + off, f)[0])
+        return out
+
+    def put_sys(self, s):
+        g = self.g
+        g.put(AISYS, "<Ihhh", s["time"], s["entry_num"], s["history_top"], s["next_id"])
+        for i, msg in enumerate(s["buff"]):
+            self.put_msg(AISYS + BUFF + 0x18 * i, msg)
+        for i, msg in enumerate(s["hist"]):
+            self.put_msg(AISYS + HIST + 0x18 * i, msg)
+        for i, k in enumerate(s["entry"]):
+            self.m.store(AISYS + ENTRY + 4 * i, 4, AIS + 0x400 * k + 0x160 if k >= 0 else 0)
+            self.m.store(AISYS + ENTRY + 0x14 + 4 * i, 4, AIS + 0x400 * k if k >= 0 else 0)
+
+    def read_sys(self):
+        g = self.g
+        time, en, ht, nid = g.get(AISYS, "<Ihhh")
+        buff = [self.read_msg(AISYS + BUFF + 0x18 * i) for i in range(MESSAGES)]
+        hist = [self.read_msg(AISYS + HIST + 0x18 * i) for i in range(MESSAGES)]
+        entry = []
+        for i in range(5):
+            v = self.m.load(AISYS + ENTRY + 4 * i, 4)
+            entry.append((v - 0x160 - AIS) // 0x400 if v else -1)
+        return [time, en, ht, nid, buff, hist, entry]
+
+
 # the world ---------------------------------------------------------------------------
 
-class AiGame:
+class AiGame(AiMemory):
     """The game side: GameBattle and GameScene (tools/test_battle_rs.py)
     plus the AI's objects and stubs."""
 
@@ -96,10 +245,12 @@ class AiGame:
         self.p_sys = self.sym("ccAISys")
         self.p_ent = self.sym("g_entCtrl")
         self.p_party = self.sym("ccPartyManager")
-        self.g_sel = self.sym("SelectAttackSkillResult")
+        # Vol. 1's SelectAttackSkill returns the skill, and an Ocarina is nobody's
+        self.g_sel = None if FIRST else self.sym("SelectAttackSkillResult")
         self.g_other = self.sym("checkSkillOtherSPCFlag")
         self.g_heal = self.sym("checkHealSkillOtherSPCFlag")
-        self.g_ocarina = self.sym("ocarinaUseFlag")
+        self.g_ocarina = None if FIRST else self.sym("ocarinaUseFlag")
+        self.flag_fmt = "<h" if FIRST else "<i"
         self.g_sbc = self.sym("spcBattleCondition")
         self.g_pstrat = self.sym("partyStrategy")
         self.p_player = self.sym("plw") + 0x20
@@ -174,6 +325,10 @@ class AiGame:
             "DEG2RAD__Fs": lambda mm, a, *_: rec("FaceTalk", self.cur, s16(a)),
             "ccSetDirc__FPffi": lambda mm, *_: 0,
         }
+        if FIRST:
+            del hooks["CheckGoalBeaconPos__4ccAIFPf"]
+            use = hooks.pop("ccUseItemRequest__FP6ccCharP6ccCharii")
+            hooks["ccUseItemRequest__FP6ccCharP6ccChari"] = lambda mm, a, b, c, *_: use(mm, a, b, c, 0)
         for n, f in hooks.items():
             m.hooks[self.sym(n)] = f
         # the party manager is laid out for real: checkPartyMenberNum runs
@@ -182,7 +337,7 @@ class AiGame:
         for s in self.g.prog.functions():
             n = s.name
             if not n.startswith("ChatMessage") or not n.endswith(("Fv", "Fi", "FP6ccChar", "FP6ccChari",
-                                                                  "FP6ccCharii", "FPc")):
+                                                                  "FP6ccCharii", "FPc")) or "__4ccAIF" not in n:
                 continue
             if n.startswith(("ChatMessage__", "ChatMessageModify__", "ChatMessageSender__")):
                 continue
@@ -201,83 +356,11 @@ class AiGame:
             m.hooks[va_] = (lambda short, item: lambda mm, ai, a, *_:
                             rec(short, body(ai), *([s32(a)] if item else [])))(short, item)
 
-    # memory ---------------------------------------------------------------------------
-    def put_msg(self, a, msg):
-        name, param, ptr, state, sender, receiver, prio, dt = msg
-        self.g.put(a, "<iiIhHHHI", name, param, self.va(ptr) if ptr >= 0 else 0, state, sender, receiver, prio, dt)
-
-    def read_msg(self, a):
-        name, param, ptr, state, sender, receiver, prio, dt = self.g.get(a, "<iiIhHHHI")
-        return [name, param, self.index(ptr), state, sender, receiver, prio, dt]
-
-    def index(self, v):
-        if v == 0:
-            return -1
-        if T.SCN <= v < T.SCN + 0x8000 and (v - T.SCN) % 0x1000 == 0:
-            return (v - T.SCN) // 0x1000
-        return -1000 - v
-
-    def put_ai(self, key, ai):
-        a = AIS + 0x400 * key
-        self.m.mem[a:a + 0x260] = bytes(0x260)
-        for (n, off, f), v in zip(AI_LAYOUT, ai):
-            if f == "P":
-                self.m.store(a + off, 4, SPC_AI_PARAM + 0x24 * v)
-            elif f == "C":
-                self.m.store(a + off, 4, self.va(v) if v >= 0 else 0)
-            elif f == "E":
-                e = a + off
-                self.g.put(e, "<hhhhh", *v[:5])
-                for i, msg in enumerate(v[5]):
-                    self.put_msg(e + 0xC + 0x18 * i, msg)
-            elif f == "<4I":
-                self.g.put(a + off, f, *v)
-            else:
-                self.g.put(a + off, f, v)
-
-    def read_ai(self, key):
-        a = AIS + 0x400 * key
-        out = []
-        for n, off, f in AI_LAYOUT:
-            if f == "P":
-                out.append((self.m.load(a + off, 4) - SPC_AI_PARAM) // 0x24)
-            elif f == "C":
-                out.append(self.index(self.m.load(a + off, 4)))
-            elif f == "E":
-                e = a + off
-                out += list(self.g.get(e, "<hhhhh"))
-                out += [self.read_msg(e + 0xC + 0x18 * i) for i in range(10)]
-            elif f == "<4I":
-                out += list(self.g.get(a + off, f))
-            else:
-                out.append(self.g.get(a + off, f)[0])
-        return out
-
-    def put_sys(self, s):
-        g = self.g
-        g.put(AISYS, "<Ihhh", s["time"], s["entry_num"], s["history_top"], s["next_id"])
-        for i, msg in enumerate(s["buff"]):
-            self.put_msg(AISYS + 0xC + 0x18 * i, msg)
-        for i, msg in enumerate(s["hist"]):
-            self.put_msg(AISYS + 0x18C + 0x18 * i, msg)
-        for i, k in enumerate(s["entry"]):
-            self.m.store(AISYS + 0x30C + 4 * i, 4, AIS + 0x400 * k + 0x160 if k >= 0 else 0)
-            self.m.store(AISYS + 0x320 + 4 * i, 4, AIS + 0x400 * k if k >= 0 else 0)
-
-    def read_sys(self):
-        g = self.g
-        time, en, ht, nid = g.get(AISYS, "<Ihhh")
-        buff = [self.read_msg(AISYS + 0xC + 0x18 * i) for i in range(16)]
-        hist = [self.read_msg(AISYS + 0x18C + 0x18 * i) for i in range(16)]
-        entry = []
-        for i in range(5):
-            v = self.m.load(AISYS + 0x30C + 4 * i, 4)
-            entry.append((v - 0x160 - AIS) // 0x400 if v else -1)
-        return [time, en, ht, nid, buff, hist, entry]
-
     def put_world(self, w):
         c, g, m = self.c, self.g, self.m
         chars = w["chars"]
+        if FIRST:
+            first_world(w["ais"].values(), w["sys"])
         c.scene.put(chars, w["pcs"], w["enes"])
         unused = volume.unused_list()
         if unused is not None:                  # Mutation's candidate list, as the port's Crew starts it
@@ -287,7 +370,7 @@ class AiGame:
             base = m.load(va, 4)
             g.put(va + 0x40, "<4I", *ch.pos)
             m.store(base + 0x18, 4, ch.height)
-            m.store(va + 0x128, 4, AIS + 0x400 * i if i in w["ais"] else 0)
+            m.store(va + spc(0x128), 4, AIS + 0x400 * i if i in w["ais"] else 0)
             s = ch.spc
             g.put(va + 0xEE, "<h", s["act_num"])
             m.store(va + 0x78, 4, self.va(s["target_char"]) if s["target_char"] >= 0 else 0)
@@ -299,11 +382,14 @@ class AiGame:
             m.store(va + 0xE0, 1, (m.load(va + 0xE0, 1) & ~0x70) | (0x20 if s["run_flag"] else 0)
                     | (0x40 if s["ghost"] else 0) | (0x10 if s["stop_flag"] else 0))
             g.put(va + 0xFC, "<h", s["stop_cnt"])
-            g.put(va + 0x124, "<i", s["walk_run_cnt"])
+            if not FIRST:                       # no walkRunCnt
+                g.put(va + 0x124, "<i", s["walk_run_cnt"])
             vt = VT_PLAYER if ch.type & 1 else VT_FELLOW if ch.type & 4 else VT_SPC
             m.store(va + 0x1F4, 4, vt)
             if ch.type & 7:
                 g.put_spc(ch, g.spc[ch.id])        # ccGetCharParam's copy
+            m.mem[NAMES + 16 * i:NAMES + 16 * (i + 1)] = (b"N%d" % i).ljust(16, b"\0")
+            m.store(base, 4, NAMES + 16 * i)
         ents = w["ents"]
         m.store(ENTS + 16, 4, len(ents))
         m.store(ENTS + 20, 4, self.va(ents[0]) if ents else 0)
@@ -331,18 +417,25 @@ class AiGame:
             for j, (i, cat, n) in enumerate(items):
                 g.put(TB.SAVE + 0x30 + 160 * id_ + 4 * j, "<hbb", i, cat, n)
         for k, ai in w["ais"].items():
+            m.mem[AIS + 0x400 * k + TEXT:AIS + 0x400 * k + TEXT + 0x50] = bytes(0x50)
             self.put_ai(k, ai)
         self.put_sys(w["sys"])
         sel, oth, heal, oca = w["globals"]
-        g.put(self.g_sel, "<i", sel)
-        g.put(self.g_other, "<i", oth)
-        g.put(self.g_heal, "<i", heal)
-        g.put(self.g_ocarina, "<i", oca)
+        if not FIRST:
+            g.put(self.g_sel, "<i", sel)
+            g.put(self.g_ocarina, "<i", oca)
+        g.put(self.g_other, self.flag_fmt, oth)
+        g.put(self.g_heal, self.flag_fmt, heal)
         g.set_rand(w["rand"])
         self.hit = list(w["hit"])
         self.goal = list(w["goal"])
         self.calls = []
         g.calls = []
+
+    def texts(self, w):
+        """The line each AI keeps for the next ChatMessageSender."""
+        ats = {k: AIS + 0x400 * k + TEXT for k in w["ais"]}
+        return {str(k): list(bytes(self.m.mem[at:at + 0x50]).split(b"\0")[0]) for k, at in ats.items()}
 
     def read_world(self, w, ret):
         g, m = self.g, self.m
@@ -353,7 +446,8 @@ class AiGame:
                            (m.load(va + 0xE0, 1) >> 3) & 1, m.load(va + 0x10C, 4), g.get(va + 0x11C, "<i")[0],
                            m.load(va + 0x20C, 4), g.get(va + 0xE8, "<i")[0], (m.load(va + 0xE0, 1) >> 5) & 1,
                            (m.load(va + 0xE0, 1) >> 6) & 1, (m.load(va + 0xE0, 1) >> 4) & 1,
-                           g.get(va + 0xFC, "<h")[0], g.get(va + 0x124, "<i")[0]]
+                           g.get(va + 0xFC, "<h")[0],
+                           0 if FIRST else g.get(va + 0x124, "<i")[0]]
         items = {}
         for id_ in w["lists"]:
             v = []
@@ -363,8 +457,9 @@ class AiGame:
         return {"ret": ret, "rand": g.rand_now(), "calls": self.calls,
                 "ais": {str(k): self.read_ai(k) for k in w["ais"]}, "sys": self.read_sys(), "spc": spc,
                 "items": items,
-                "globals": [g.get(self.g_sel, "<i")[0], g.get(self.g_other, "<i")[0], g.get(self.g_heal, "<i")[0],
-                            g.get(self.g_ocarina, "<i")[0]]}
+                "globals": [0 if FIRST else g.get(self.g_sel, "<i")[0], g.get(self.g_other, self.flag_fmt)[0],
+                            g.get(self.g_heal, self.flag_fmt)[0],
+                            w["globals"][3] if FIRST else g.get(self.g_ocarina, "<i")[0]]}
 
     def run(self, w, fn, args, flt=None):
         self.put_world(w)
@@ -472,6 +567,8 @@ class Pools:
         self.heals = by.get(3, [])
         tbl = [(inf_va(0x00623720), 24), (inf_va(0x00623900), 72), (inf_va(0x00623EA0), 34), (inf_va(0x00624150), 3), (inf_va(0x00624190), 22),
                (inf_va(0x00624350), 291)]
+        if FIRST:                   # fewer rows of some
+            tbl = [data.rows[f"item{c}"] for c in range(6)]
         self.items = []             # (id, cat, skill)
         for k, (va, n) in enumerate(tbl):
             for i in range(n):
@@ -601,7 +698,8 @@ class PartyChecks:
         ents = [i for i in enes if rnd.random() > 0.1]
         party = {"members": members + [-1] * (3 - len(members)),
                  "ids": [chars[i].id for i in members] + [-1] * (3 - len(members)), "num": len(members)}
-        if rnd.random() < 0.05 and nparty == 3:
+        # a hole in a party of three, which Vol. 1 never looks out for
+        if rnd.random() < 0.05 and nparty == 3 and not FIRST:
             party["members"][rnd.randrange(1, 3)] = -1
         game = {"in_battle": rnd.choice((1, 1, 0)), "area": rnd.choice((1, 1, 2, 0)), "field": rnd.choice((0, 1)),
                 "field_type": rnd.choice((4, 4, 0, 1)), "field_attr": rnd.randrange(0, 6),
@@ -640,13 +738,13 @@ class PartyChecks:
             ais[k] = self.rnd_ai(rnd, k, chars, ais[k][0], ids_, allkeys, time)
         for i, ch in enumerate(chars):
             ch.ai = int(i in ais)
-        sys_ = {"time": time, "entry_num": sum(1 for e in entry if e >= 0), "history_top": rnd.randrange(0, 16),
+        sys_ = {"time": time, "entry_num": sum(1 for e in entry if e >= 0), "history_top": rnd.randrange(0, MESSAGES),
                 "next_id": next_id + 2 * len(keys),
                 "buff": [rnd_msg(rnd, ids_, allkeys, time, True) if rnd.random() < 0.3 else
-                         [-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(16)],
-                "hist": [rnd_msg(rnd, ids_, allkeys, time, False) for _ in range(16)], "entry": entry}
+                         [-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(MESSAGES)],
+                "hist": [rnd_msg(rnd, ids_, allkeys, time, False) for _ in range(MESSAGES)], "entry": entry}
         if rnd.random() < 0.1:              # a full buffer
-            sys_["buff"] = [rnd_msg(rnd, ids_, allkeys, time, True) for _ in range(16)]
+            sys_["buff"] = [rnd_msg(rnd, ids_, allkeys, time, True) for _ in range(MESSAGES)]
         return {"chars": chars, "pcs": pcs, "enes": enes, "ents": ents, "party": party, "game": game,
                 "lists": lists, "ais": ais, "sys": sys_,
                 "globals": [rnd.randrange(-1, 50), rnd.randrange(-1, 5), rnd.randrange(-1, 5),
@@ -696,10 +794,12 @@ class PartyChecks:
             tweak(rnd, w, me)
         w["me"] = me
         args, gargs, flt = argf(rnd, w, me)
-        va = AIS + 0x400 * me
+        # Vol. 1's checks of the others are plain functions of the member's character
+        va = self.ai.va(me) if FIRST and "__4ccAIF" not in mangled else AIS + 0x400 * me
         ret = self.ai.run(w, mangled, (va,) + tuple(a & 0xFFFFFFFF for a in gargs), flt)
         ret = (0 if void else self.ai.index(ret) if ptr else self.ai.m.f[0] if fret else s32(ret))
         out = self.ai.read_world(w, ret)
+        out["texts"] = self.ai.texts(w)
         self.c.scene.restore()
         return request(fn, [me] + args, w, self.b), out, fn
 
@@ -765,7 +865,7 @@ def make_checks(pc):
             if k >= 0 and k != me:
                 sk, items = w["lists"][w["chars"][k].id]
                 pool += [x for x in sk if x >= 0]
-                pool += [it[2] for it in pools.items if (it[0], it[1]) in {(i, c) for i, c, _ in items}]
+                pool += [it[2] for it in pools.items if it[2] >= 0 and (it[0], it[1]) in {(i, c) for i, c, _ in items}]
         s_ = rnd.choice(pool) if pool and rnd.random() < 0.8 else rnd.choice(anysid(rnd))
         return [s_], [s_ & 0xFFFFFFFF], None
 
@@ -807,7 +907,7 @@ def make_checks(pc):
         return [t], [cva(ai, t)], None
 
     def boss_arg(rnd, w, me):
-        n = rnd.choice((0, 1))
+        n = 0 if FIRST else rnd.choice((0, 1))
         return [n], [n], None
 
     def solution(rnd, w, me):
@@ -894,6 +994,7 @@ def make_checks(pc):
         s = rnd.choice((rnd.randrange(150, 200), rnd.randrange(0, 304)))
         return [t, s], [cva(ai, t), s], None
 
+    own = (lambda here, name: here) if FIRST else (lambda here, name: name)
     buffs = lambda rnd: pools.buffs + [175, 176, 177]  # noqa: E731
     debuffs = lambda rnd: pools.debuffs + list(range(156, 175))  # noqa: E731
     return [
@@ -919,15 +1020,19 @@ def make_checks(pc):
         ("CheckNeedHealing", simple("CheckNeedHealing", "CheckNeedHealing__4ccAIFP6ccChari", tp_flag, hurt=0.6)),
         ("CheckConditionMinus", simple("CheckConditionMinus", "CheckConditionMinus__4ccAIFP6ccChari", tp_n,
                                        conds=0.8)),
-        ("CheckBossEntry", simple("CheckBossEntry", "CheckBossEntry__4ccAIFi", boss_arg)),
+        ("CheckBossEntry", simple("CheckBossEntry", own("CheckBossEntry__4ccAIFv", "CheckBossEntry__4ccAIFi"),
+                                  boss_arg)),
         ("CheckHealingSchedule", simple("CheckHealingSchedule", "CheckHealingSchedule__4ccAIFv", no_args)),
         ("CheckSchedule", simple("CheckSchedule", "CheckSchedule__4ccAIFv", no_args)),
         ("CheckSolution", simple("CheckSolution", "CheckSolution__4ccAIFiP6ccChar", solution)),
         ("SysMsgFromMeToMe", simple("SysMsgFromMeToMe", "SysMsgFromMeToMe__4ccAIFiP6ccChariiP6ccChar", from_me)),
-        ("CheckSkillOtherSPC", simple("CheckSkillOtherSPC", "CheckSkillOtherSPC__4ccAIFi", others_sid,
+        ("CheckSkillOtherSPC", simple("CheckSkillOtherSPC", own("checkSkillOtherSPC__FP6ccChari",
+                                                               "CheckSkillOtherSPC__4ccAIFi"), others_sid,
                                       nparty=3, tweak=lambda r, w, m: (calm(r, w, w["party"]["members"]),
                                                                        open_up(r, w, 0x1F)))),
-        ("CheckHealSkillOtherSPC", simple("CheckHealSkillOtherSPC", "CheckHealSkillOtherSPC__4ccAIFi", hp_arg,
+        ("CheckHealSkillOtherSPC", simple("CheckHealSkillOtherSPC",
+                                          own("checkHealSkillOtherSPC__FP6ccChar",
+                                              "CheckHealSkillOtherSPC__4ccAIFi"), hp_arg,
                                           nparty=3, tweak=lambda r, w, m: (calm(r, w, w["party"]["members"]),
                                                                            open_up(r, w, 4)))),
         ("SearchTarget", simple("SearchTarget", "SearchTarget__4ccAIFii", search)),
@@ -1004,6 +1109,7 @@ def fellow_checks(pc):
         args, gargs = argf(rnd, w, me)
         ret = ai.run(w, fellow_fn(ai, mangled), (ai.va(me),) + tuple(a & 0xFFFFFFFF for a in gargs))
         out = ai.read_world(w, s32(ret))
+        out["texts"] = ai.texts(w)
         pc.c.scene.restore()
         return request(fn, [me] + args, w, pc.b), out, fn
 
@@ -1036,12 +1142,13 @@ def sys_checks(pc):
         pre = (AISYS,) if this_sys else ()
         ret = ai.run(w, mangled, pre + tuple(a & 0xFFFFFFFF for a in gargs))
         if fn.startswith("SearchHistory"):
-            ret = (ret - AISYS - 0x18C) // 0x18 if ret else -1
+            ret = (ret - AISYS - HIST) // 0x18 if ret else -1
         elif fn == "ccAISysMsgWithdrawal":
             ret = 0
         else:
             ret = s32(ret)
         out = ai.read_world(w, ret)
+        out["texts"] = ai.texts(w)
         pc.c.scene.restore()
         return request(fn, [0] + args, w, pc.b), out, fn
 
@@ -1079,6 +1186,8 @@ def sys_checks(pc):
 
     def send(rnd, w):
         n = some_name(rnd, w)
+        if FIRST and n == -1:       # its mark of a free slot
+            n = 0x10008
         s_ = rnd.choice(ids(w))
         r = rnd.choice(ids(w))
         pr = rnd.choice((0, 0, 1))
@@ -1088,10 +1197,10 @@ def sys_checks(pc):
         return [n, s_, r, pr, d, p, ptr], [n, 0, s_, r, pr, d, p, ai.va(ptr) if ptr >= 0 else 0]
 
     def send_msg(rnd, w):
-        i = rnd.randrange(16)
+        i = rnd.randrange(MESSAGES)
         if rnd.random() < 0.5:
             w["sys"]["buff"][i][7] = w["sys"]["time"]
-        return [i], [AISYS + 0xC + 0x18 * i]
+        return [i], [AISYS + BUFF + 0x18 * i]
 
     def entry(rnd, w):
         k = rnd.choice(list(w["ais"]))
@@ -1355,13 +1464,22 @@ CHECK_NAMES = [
 ]
 LATER_NAMES = [] if volume.NAME == "infection" else ["ItemFirst", "CurePoisonCurseSPC"]
 CHECK_NAMES += LATER_NAMES
-PARTY_AI = {name: _check(name) for name in CHECK_NAMES}
+# What Japan's Vol. 1 does without: its healing is one function
+# (ChatCommandHealPlz) and nobody plans ahead or shares out the work.
+MISSING = {
+    "DeleteDelayMessage", "SearchItemListByMagicAttack", "CheckHealingSchedule", "CheckSchedule", "CheckSolution",
+    "SysMsgFromMeToMe", "CountTargetInArea", "levelCheck", "CureSPC", "CureOtherSPC",
+    "CureOnlyCharmConfusionOtherSPC", "CureOnlyParalysisSleepOtherSPC", "CurePoisonSPC", "HealSPC", "ResurrectSPC",
+    "HealPlzNormalMode", "HealPlzBattleMode", "CheckEyeLineToTarget",
+} if FIRST else set()
+PARTY_AI = {name: _check(name) for name in CHECK_NAMES if name not in MISSING}
 
 
 def _test(names, seed):
     def test(self):
         for k, name in enumerate(names):
-            self.check(name, seed + k)
+            if name not in MISSING:
+                self.check(name, seed + k)
     return test
 
 
@@ -1381,4 +1499,4 @@ class PartyAiAgainstGame(T.Against):
 
 
 if __name__ == "__main__":
-    T.main(CHECK_NAMES, 9200, PARTY_AI, Party)
+    T.main(list(PARTY_AI), 9200, PARTY_AI, Party)

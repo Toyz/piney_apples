@@ -7,11 +7,13 @@
 //! runtime. It borrows the world once and is both the runtime and the world
 //! a member's frame is handed: the queries go straight through to it.
 
+use piney_data::volume::Volume;
+
 use crate::geom::V4;
 use crate::party::ai::{Call, Crew, Game, Parts, Runtime};
 use crate::party::fellow::{FellowWorld, MotionTables};
 use crate::party::follow::{Follow, FollowState};
-use crate::party::navi::{Navi, NaviWorld, PathMap, TownMap};
+use crate::party::navi::{Navi, NaviWorld, PathMap, TownMap, Way};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
 use crate::scene::Scene;
@@ -46,6 +48,7 @@ pub struct Movement<'a, W> {
 /// The follow calls' world ([`Follow::world`]): `PathFinding` performed on
 /// the member's navigation, every other call and query `W`'s.
 struct PathRuntime<'a, W> {
+    volume: Volume,
     area: i32,
     path: &'a mut PathMap,
     world: &'a mut W,
@@ -61,8 +64,8 @@ fn path_finding(
     w: &mut dyn NaviWorld,
     from: V4,
     to: V4,
-) -> i32 {
-    let Some(a) = crew.ais.get_mut(&me) else { return 0 };
+) -> Way {
+    let Some(a) = crew.ais.get_mut(&me) else { return Way::None };
     let mut finish = a.navi_finish;
     let r = a.navi.path_finding(&mut finish, area, path, w, from, to);
     a.navi_finish = finish;
@@ -73,7 +76,7 @@ impl<W: NaviWorld + Runtime> Runtime for PathRuntime<'_, W> {
     fn call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
         match call {
             Call::PathFinding { me, from, to } => {
-                path_finding(crew, me, self.area, self.path, &mut *self.world, from, to)
+                path_finding(crew, me, self.area, self.path, &mut *self.world, from, to).code(self.volume)
             }
             other => self.world.call(other, scene, crew, rng),
         }
@@ -158,7 +161,12 @@ fn hit_enable(world: &mut impl World, crew: &mut Crew, ch: usize) {
 
 impl<W: NaviWorld + Runtime> Movement<'_, W> {
     fn follow_call(&mut self, call: Call, scene: &mut Scene, crew: &mut Crew, rng: &mut dyn Rng) -> i32 {
-        let mut pr = PathRuntime { area: self.game.area, path: &mut self.keep.path, world: &mut *self.world };
+        let mut pr = PathRuntime {
+            volume: self.t.volume,
+            area: self.game.area,
+            path: &mut self.keep.path,
+            world: &mut *self.world,
+        };
         let mut f = Follow {
             t: self.t,
             mt: self.mt,
@@ -180,6 +188,7 @@ impl<W: NaviWorld + Runtime> Runtime for Movement<'_, W> {
             | Call::FollowTargetDirc { .. } => self.follow_call(call, scene, crew, rng),
             Call::PathFinding { me, from, to } => {
                 path_finding(crew, me, self.game.area, &mut self.keep.path, &mut *self.world, from, to)
+                    .code(self.t.volume)
             }
             Call::HitEnable { ch } => {
                 hit_enable(&mut *self.world, crew, ch);

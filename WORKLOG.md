@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-725 entries: audio 57, battle 190, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 155, save 33, script 74, test 312, tooling 89, ui 151, video 20, volumes 136, world 218. 218 entries still have open questions - [listed below](#still-open).
+726 entries: audio 57, battle 191, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 155, save 33, script 74, test 313, tooling 89, ui 151, video 20, volumes 137, world 218. 219 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -737,9 +737,11 @@ The [reference](docs/README.md) says what is true now.
 | 723 | [One bag, sorted by the disc's own table](worklog/0723-one-bag-sorted-by-the-disc-s-own-table.md) | 2026-12-23 | battle, script, ui, volumes |
 | 724 | [Japanese Vol. 1's event scripts by its own rules](worklog/0724-japanese-vol-1-s-event-scripts-by-its-own-rules.md) | 2026-12-23 | script, volumes, test |
 | 725 | [Kite and the town's other players on Japanese Vol. 1](worklog/0725-kite-and-the-town-s-other-players-on-japanese-vol-1.md) | 2026-12-23 | world, battle, volumes, test |
+| 726 | [The party of Japanese Vol. 1 thinks and fights by its own rules](worklog/0726-the-party-of-japanese-vol-1-thinks-and-fights-by-its-own.md) | 2026-12-23 | battle, volumes, test |
 
 ## Still open
 
+- [726. The party of Japanese Vol. 1 thinks and fights by its own rules](worklog/0726-the-party-of-japanese-vol-1-thinks-and-fights-by-its-own.md) - the enemies of Vol.
 - [725. Kite and the town's other players on Japanese Vol. 1](worklog/0725-kite-and-the-town-s-other-players-on-japanese-vol-1.md) - how the party's AI behaves on Vol.
 - [724. Japanese Vol. 1's event scripts by its own rules](worklog/0724-japanese-vol-1-s-event-scripts-by-its-own-rules.md) (2 questions) - How Kite's own walk, collision and camera differ on Vol.
 - [722. Japanese Vol. 1 boots into its first town](worklog/0722-japanese-vol-1-boots-into-its-first-town.md) (3 questions) - the 27 instructions of Vol.

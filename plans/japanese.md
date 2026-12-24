@@ -134,9 +134,13 @@ it is now.
   ([Kite's movement](../docs/engine/japanese-vol1.md#kites-movement)).
 - **rtownnpc.cpp and the towns' routes** are done
   ([the town's player characters](../docs/engine/japanese-vol1.md#the-towns-player-characters)).
-- **The party's AI** (`ccAI`) is next: some 80 of its functions act differently,
-  and it lacks some 50 of America's. Until then `test_battle_kite_rs.py` and
-  `test_battle_fellow_rs.py` cannot run on Vol. 1.
+- **The party's AI** is done
+  ([the party's AI](../docs/engine/japanese-vol1.md#the-partys-ai)).
+- **A fight** is done: skills, damage, conditions, a member's and Kite's frame
+  ([a fight](../docs/engine/japanese-vol1.md#a-fight)).
+- **The enemies** are next in it. One of Vol. 1 is hit in two steps:
+  `ccEnemyInfluence` only marks it, and `affectEnemy` runs in its own frame. The
+  harnesses above give the foes of Vol. 1 no affect of their own until then.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects.** America's particle textures 59 to 66 are new, so every id from
   67 on is 8 lower in Vol. 1. The tables have its own; the ids written in the

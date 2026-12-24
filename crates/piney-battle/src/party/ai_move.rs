@@ -213,7 +213,7 @@ impl Ctx<'_> {
         } else if self.able(body, 1) && starts {
             let s = self.spc_at(body);
             s.move_flag = true;
-            s.run_flag = run != 0;
+            s.run_flag = first || run != 0;
         }
         self.spc_at(body).dirc = tmp;
         r
@@ -244,7 +244,7 @@ impl Ctx<'_> {
         let mut finish = a.navi_finish;
         let r = a.navi.path_finding(&mut finish, area, nav.path, world(&mut *self.rt), from, to);
         a.navi_finish = finish;
-        r
+        r.code(self.t.volume)
     }
 
     /// `ccNavi::GetDestination(p)` (gcmn 0x00514770) of the member's
@@ -361,7 +361,9 @@ impl Ctx<'_> {
     /// (2 run) to `gPos` straight or along the town route, 3 and 4 transfer in
     /// and out, 5 leave the party, 6 hide, 7 show. "Done" clears `remoteCmd`
     /// and `remoteFlag`; the others leave `remoteFlag` 1. Returns 0. The table
-    /// is in docs/engine/battle.md ("Remote control").
+    /// is in docs/engine/battle.md ("Remote control"). Japan's Vol. 1 has no
+    /// command to walk and numbers those from 3 on one lower; the port keeps
+    /// America's numbers.
     pub fn manual_control(&mut self, nav: &mut Nav, me: usize) -> i32 {
         let body = self.body_of(me);
         let dirc = self.spc_ref(body).dirc;
@@ -534,10 +536,11 @@ impl Ctx<'_> {
     /// `ccAI::MessageIndex()` (gcmn 0x0058dc40): the body's character id,
     /// another row for id 1 while `saveData` +0x220d is set: 18, on
     /// Quarantine 21 (QUA gcmn 0x004a5ec8; its tables grew to 22 rows).
+    /// Japan's Vol. 1 has the id alone.
     pub fn message_index(&self, me: usize) -> i32 {
         let id = i32::from(self.scene.chars[self.body_of(me)].base().id);
         let other = if self.t.volume == Volume::Qua { 21 } else { 18 };
-        if id == 1 && self.save.u8(0x220d) != 0 { other } else { id }
+        if id == 1 && !self.first() && self.save.u8(0x220d) != 0 { other } else { id }
     }
 
     fn line(&mut self, me: usize, table: TownLine) {
@@ -589,10 +592,11 @@ impl Ctx<'_> {
     ///
     /// From Mutation on the member also stops, and going to Kite
     /// (`drop_cmd`, `actType` 3) it drops the command when he is gone.
+    /// Japan's Vol. 1 looks at Kite alone.
     fn leader_near(&mut self, me: usize, leader: Option<usize>, drop_cmd: bool) -> bool {
         let body = self.body_of(me);
         let listed = leader.is_some_and(|l| self.scene.listed(l));
-        if !listed || party_flag(self.scene.chars[body].party_flag) != 1 {
+        if !listed || (!self.first() && party_flag(self.scene.chars[body].party_flag) != 1) {
             let a = self.ai_at(me);
             a.navi_finish = 1;
             a.act_type = 0;
@@ -628,24 +632,27 @@ impl Ctx<'_> {
     /// town by `actType` (rest, the shops, a landmark at random, following
     /// Kite). A walk ends within twice the stride of its landmark; stuck for
     /// 200 frames (`noMoveCnt`) it looks for the nearest landmark. Returns 0.
-    /// The `actType` table is in docs/engine/battle.md ("The town walk").
+    /// The `actType` table is in docs/engine/battle.md ("The town walk"), Japan's
+    /// Vol. 1's in docs/engine/japanese-vol1.md ("The party's AI").
     pub fn act_in_town(&mut self, nav: &mut Nav, me: usize) -> i32 {
         let body = self.body_of(me);
         let mp = self.scene.chars[body].pos;
         let mut tp: V4 = [0; 4];
         let leader = self.party.members[0];
         let act = self.spc_ref(body).act_num;
-        let moving_act = matches!(act, 12..=14);
+        let first = self.first();
+        // Between two places; Vol. 1 lets an arriving member (13) act.
+        let moving_act = matches!(act, 12 | 14) || (act == 13 && !first);
         // A recalled member comes back to the party.
         let flags = self.scene.chars[body].spc_char.flags;
         if flags & RECALL != 0 && party_flag(self.scene.chars[body].party_flag) < 0 && !moving_act {
             self.scene.chars[body].spc_char.flags &= !RECALL;
             self.scene.chars[body].party_flag = 1;
-            self.set_act(me, 3);
+            self.set_act(me, if first { 0 } else { 3 });
             self.ai_at(me).navi_finish = 1;
         }
         // A member leaving the party.
-        if party_flag(self.scene.chars[body].party_flag) == -1 && !moving_act {
+        if party_flag(self.scene.chars[body].party_flag) == -1 && (first || !moving_act) {
             self.scene.chars[body].party_flag = 6;
             self.ai_at(me).act_time = 0;
             self.set_act(me, 2);
@@ -669,17 +676,21 @@ impl Ctx<'_> {
                         let a = self.ai_at(me);
                         a.navi_finish = 1;
                         a.act_type = 0;
-                        self.change_mode(me, 1, 0);
+                        if !first {
+                            self.change_mode(me, 1, 0);
+                        }
                     }
                     let a = self.ai_at(me);
                     a.chat_cmd = -1;
                     a.chat_cmd_flag = 0;
                 }
-                9 if !matches!(self.ai_ref(me).act_type, 3 | 94 | 97) => {
+                9 if !matches!(self.ai_ref(me).act_type, 3 | 97) && (first || self.ai_ref(me).act_type != 94) => {
                     let a = self.ai_at(me);
                     a.navi_finish = 1;
                     a.act_type = 3;
-                    self.change_mode(me, 1, 0);
+                    if !first {
+                        self.change_mode(me, 1, 0);
+                    }
                 }
                 _ => {}
             }
@@ -703,7 +714,11 @@ impl Ctx<'_> {
         }
         match self.inf_mode(self.ai_ref(me).mode) {
             5 => {
-                self.keep_away(me, body, leader);
+                if first {
+                    self.keep_away_first(me, body, leader);
+                } else {
+                    self.keep_away(me, body, leader);
+                }
                 return 0;
             }
             1 => {}
@@ -751,6 +766,7 @@ impl Ctx<'_> {
                     a.navi_finish = 1;
                 }
             }
+            3 if first => self.go_to_leader_first(nav, me, body, leader, mp),
             3 => self.go_to_leader(nav, me, body, leader, mp, &mut tp),
             4 | 12 => {
                 let n = i32::from(self.ai_ref(me).act_dummy);
@@ -807,7 +823,7 @@ impl Ctx<'_> {
                 }
             }
             20 => self.walk(nav, me, body, mp, &mut tp),
-            94 => {
+            94 if !first => {
                 if self.leader_near(me, leader, false)
                     && let Some(l) = leader
                 {
@@ -832,8 +848,18 @@ impl Ctx<'_> {
             }
             95 => {
                 self.stand(body);
-                self.ai_at(me).act_time = 100;
+                let t = if first { draw(self, 4, 45, 100) } else { 100 };
+                self.ai_at(me).act_time = t;
                 self.set_act(me, 96);
+            }
+            // Vol. 1 waits for nobody: it throws one draw away.
+            96 if first => {
+                if self.count_down(me) {
+                    self.rng.rand();
+                    let t = draw(self, 10, 30, 300);
+                    self.ai_at(me).act_time = t;
+                    self.set_act(me, 99);
+                }
             }
             96 => self.wait_for_leader(me, body),
             97 => {
@@ -863,7 +889,7 @@ impl Ctx<'_> {
                 }
             }
             // After 97 at once, else once the timer has run out.
-            101 if self.ai_ref(me).act_type_old == 97 || self.count_down(me) => {
+            101 if !first && (self.ai_ref(me).act_type_old == 97 || self.count_down(me)) => {
                 let a = self.ai_at(me);
                 a.act_time = 0;
                 a.act_type = a.act_type_old;
@@ -875,14 +901,13 @@ impl Ctx<'_> {
         let a = self.ai_at(me);
         a.act_cnt = a.act_cnt.wrapping_add(1);
         let now = self.scene.chars[body].pos;
-        if self.spc_ref(body).move_flag {
-            let old = self.ai_ref(me).pos_old;
-            if navi::cell_delta(now[0], old[0]) == 0
-                && navi::cell_delta(now[1], old[1]) == 0
-                && self.ai_ref(me).no_move_cnt < 32767
-            {
-                self.ai_at(me).no_move_cnt += 1;
-            }
+        let old = self.ai_ref(me).pos_old;
+        let still = navi::cell_delta(now[0], old[0]) == 0 && navi::cell_delta(now[1], old[1]) == 0;
+        let stuck = self.spc_ref(body).move_flag && self.ai_ref(me).no_move_cnt < 32767;
+        // Vol. 1 counts the frames it stands too.
+        if still && (first || stuck) {
+            let a = self.ai_at(me);
+            a.no_move_cnt = a.no_move_cnt.wrapping_add(1);
         }
         self.ai_at(me).pos_old = now;
         0
@@ -961,32 +986,83 @@ impl Ctx<'_> {
         }
     }
 
-    /// The walk along the town's route (`actType` 5-10 and 20).
+    /// `actType` 3 on Japan's Vol. 1: the route first, Kite looked for only
+    /// then. Within 200 of him the member follows (97), having still taken
+    /// its step and, at a landmark, its count of them.
+    fn go_to_leader_first(&mut self, nav: &mut Nav, me: usize, body: usize, leader: Option<usize>, mp: V4) {
+        let kite = leader.map(|l| self.scene.chars[l].pos);
+        if let Some(kite) = kite.filter(|_| self.ai_ref(me).navi_finish != 0) {
+            self.town_navigator_pos(me, mp, kite);
+        }
+        if !self.leader_near(me, leader, true) {
+            return;
+        }
+        let Some((l, kite)) = leader.zip(kite) else { return };
+        let mut tp = kite;
+        self.destination(nav, me, &mut tp);
+        let r = self.move_p2p(me, mp, tp, 1);
+        let near = geom::le(self.ai_ref(me).dist_pl, F_200);
+        if near {
+            self.route_over(me);
+            self.set_target_pos_dirc(me, kite);
+            if self.spc_ref(l).stop_flag {
+                self.stand(body);
+            }
+            let t = draw(self, 15, 30, 100);
+            self.ai_at(me).act_time = t;
+            self.set_act(me, 97);
+            self.ai_at(me).follow_sw = true;
+            if self.ai_ref(me).invite_flag {
+                self.rt_call(Call::Chat { me: body, msg: Chat::Reencounter });
+                self.ai_at(me).invite_flag = false;
+            }
+        }
+        if geom::lt(r, F_150) && self.next_landmark(me) {
+            self.route_over(me);
+            if !near {
+                self.town_navigator_pos(me, mp, kite);
+            }
+        }
+        if self.ai_ref(me).no_move_cnt >= 201 {
+            self.ai_at(me).no_move_cnt = 0;
+            self.town_navigator_pos(me, mp, kite);
+        }
+    }
+
+    /// The route's next landmark, unless the navigation has finished.
+    /// Whether it is past the last.
+    fn next_landmark(&mut self, me: usize) -> bool {
+        let a = self.ai_at(me);
+        if a.navi_finish == 0 {
+            a.navi.landmark = a.navi.landmark.wrapping_add(1);
+        }
+        a.navi.landmark >= a.navi.step
+    }
+
+    /// `finishFlag` 1 and `lastMarker` the goal's name.
+    fn route_over(&mut self, me: usize) {
+        let a = self.ai_at(me);
+        a.navi_finish = 1;
+        a.last_marker = a.navi.name;
+    }
+
+    /// The walk along the town's route (`actType` 5-10 and 20). It arrives
+    /// within twice the stride, on Japan's Vol. 1 within 50.
     fn walk(&mut self, nav: &mut Nav, me: usize, body: usize, mp: V4, tp: &mut V4) {
         self.destination(nav, me, tp);
         let r = self.move_p2p(me, mp, *tp, 1);
-        if geom::lt(r, geom::mul(F_TWO, self.velocity(body))) {
-            if self.ai_ref(me).navi_finish == 0 {
-                {
-                    let n = &mut self.ai_at(me).navi;
-                    n.landmark = n.landmark.wrapping_add(1);
-                }
+        let reach = if self.first() { F_50 } else { geom::mul(F_TWO, self.velocity(body)) };
+        if geom::lt(r, reach) && self.next_landmark(me) {
+            self.route_over(me);
+            let name = self.ai_ref(me).last_marker;
+            if name != 0 {
+                let p = world(&mut *self.rt).navi_point(name);
+                self.set_target_pos_dirc(me, p);
             }
-            let n = &self.ai_ref(me).navi;
-            if n.landmark >= n.step {
-                let a = self.ai_at(me);
-                a.navi_finish = 1;
-                a.last_marker = a.navi.name;
-                let name = a.navi.name;
-                if name != 0 {
-                    let p = world(&mut *self.rt).navi_point(name);
-                    self.set_target_pos_dirc(me, p);
-                }
-                self.stand(body);
-                let t = draw(self, 15, 30, 100);
-                self.ai_at(me).act_time = t;
-                self.set_act(me, 11);
-            }
+            self.stand(body);
+            let t = draw(self, 15, 30, 100);
+            self.ai_at(me).act_time = t;
+            self.set_act(me, 11);
         }
         if self.ai_ref(me).no_move_cnt >= 201 {
             let a = self.ai_at(me);
@@ -1066,6 +1142,35 @@ impl Ctx<'_> {
             if self.able(body, 0) {
                 self.spc_at(body).target_char = None;
             }
+            let a = self.ai_at(me);
+            a.target = None;
+            a.target_flag = 0;
+            self.change_mode(me, 1, 0);
+        }
+    }
+
+    /// Mode 5 on Japan's Vol. 1: at 170 the member turns about first and
+    /// steps away no more; from there to 260 it looks for a target
+    /// ([`Ctx::reconnoiter`]), beyond that it walks the town again.
+    fn keep_away_first(&mut self, me: usize, body: usize, leader: Option<usize>) {
+        let dt = distance_to_target(self.t.volume, self.scene, body, leader);
+        if !self.ai_ref(me).follow_sw {
+            if geom::lt(dt, F_150) {
+                self.ai_at(me).follow_sw = true;
+            }
+        } else if !geom::lt(dt, F_170) && self.able(body, 2) {
+            let s = self.spc_at(body);
+            let deg = geom::rad2deg(s.dirc[2]);
+            s.dirc[2] = geom::deg2rad((i32::from(deg) + 0x8000) as i16);
+            s.move_flag = false;
+            self.ai_at(me).follow_sw = false;
+        }
+        if self.ai_ref(me).follow_sw {
+            self.rt_call(Call::LeavePlayer { me: body });
+        } else if geom::le(dt, F_260) {
+            self.reconnoiter(me);
+        } else {
+            self.spc_at(body).target_char = None;
             let a = self.ai_at(me);
             a.target = None;
             a.target_flag = 0;

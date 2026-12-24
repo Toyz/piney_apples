@@ -141,13 +141,15 @@ def nested_call(m, addr, args):
 
 # the fellow's state ---------------------------------------------------------------------
 
+# walkRunCnt, which Japan's Vol. 1 does without (its probe answers 0)
+WALK = None if P.FIRST else 0x124
 # (name, offset, struct format) in the order the probe reads them
 FEL_LAYOUT = [
     ("flags", 0xE0, "<I"), ("arms", 0xE4, "<i"), ("act", 0xEE, "<h"), ("act_old", 0xF0, "<h"),
     ("atk_anm", 0xF2, "<h"), ("anm_flag", 0xF4, "<h"), ("act_cnt", 0xF8, "<h"), ("react", 0xFA, "<h"),
     ("stop_cnt", 0xFC, "<h"), ("attack", 0xFE, "<h"), ("lag", 0x100, "<h"), ("speed", 0x104, "<I"),
     ("rate", 0x108, "<I"), ("now_speed", 0x10C, "<I"), ("cloak", 0x110, "<I"), ("cnt", 0x114, "<i"),
-    ("cycle", 0x11C, "<i"), ("consec", 0x120, "<i"), ("walk", 0x124, "<i"),
+    ("cycle", 0x11C, "<i"), ("consec", 0x120, "<i"), ("walk", WALK, "<i"),
     ("dirc", 0x60, "<4I"), ("hit_attr", 0x80, "<I"), ("trans", 0x88, "<I"), ("set_trans", 0x8C, "<I"),
     ("hsw", 0x1A0, "<i"), ("hmask", 0x1A4, "<I"), ("hmask2", 0x1A8, "<I"), ("htype", 0x1AC, "<I"),
     ("hradius", 0x1B4, "<I"), ("hheight", 0x1B8, "<I"), ("hpos", 0x1C0, "<4I"), ("hoff", 0x1D0, "<4I"),
@@ -390,7 +392,7 @@ class FellowGame:
             return 0
 
         def chat_attack(mm, a, b, c, d):
-            g.calls.append(("ChatMessageAttack", g.name(a), g.name(b), s32(c), s32(d)))
+            g.calls.append(("ChatMessageAttack", g.name(a), g.name(b), s32(c), 0 if P.FIRST else s32(d)))
             return 0
 
         entry_va = sym("EntryAffect__6ccCharFP6ccCharssss")
@@ -401,6 +403,7 @@ class FellowGame:
             # Influence, ccEnemyInfluence)
             p1, p2 = mm.r[8], mm.r[9]
             g.calls.append(("EntryAffect", g.name(this), g.name(ch), s16(t), s16(p0), s16(p1), s16(p2)))
+            self.pc.c.scene.fly_owner = this
             h = mm.hooks.pop(entry_va)
             # Kite's Influence is only ever Kite's: the player global is he
             player = sym("plw") + 0x20
@@ -455,7 +458,8 @@ class FellowGame:
             "ccSkillCheck__FP6ccChar": lambda mm, *_: self.running & 0xFFFFFFFF,
             "ChatMessageDamage__4ccAIFi": lambda mm, a, b, *_: rec("ChatMessageDamage", a, b),
             "ChatMessageResurrectPlz__4ccAIFv": lambda mm, a, *_: rec("ChatMessageResurrectPlz", a),
-            "AffectMessages__4ccAIFiP6ccChari": lambda mm, a, b, c, d: rec("AffectMessages", a, b, c, d),
+            "AffectMessages__4ccAIFiP6ccChari":
+                lambda mm, a, b, c, d: rec("AffectMessages", a, b, c, 0 if P.FIRST else d),
             "Greeting__4ccAIFP6ccChari": lambda mm, a, b, c, *_: rec("Greeting", a, b, c),
             "effAfterDrain__FP6ccChari": lambda mm, a, b, *_: rec("effAfterDrain", a, b),
             "selectTarget__7ccEnemyFv": lambda mm, a, *_: rec("selectTarget", a),
@@ -466,7 +470,8 @@ class FellowGame:
         self.funcs = {1: sym("ccEnemyInfluence__FP6ccChar"), 2: sym("Influence__8ccFellowFv"),
                       3: sym("Influence__FP6ccChar")}
         for n, f in hooks.items():
-            m.hooks[sym(n)] = f
+            if g.has(n):
+                m.hooks[sym(n)] = f
         if volume.NAME != "infection":      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
             m.hooks[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b, *_: rec("NoteHit", a, b)
         self.me = 0
@@ -534,7 +539,8 @@ class FellowGame:
             "Get2DMapInfo__9WORLD_MANFPi": self.map_info,
             "Get2DMapPtr__9WORLD_MANFv": self.map_ptr,
         }
-        native = ("PathFindingInDungeon__6ccNaviFPfPf", "FollowBeacon__4ccAIFv", "CheckGoalBeaconPos__4ccAIFPf")
+        native = [n for n in ("PathFindingInDungeon__6ccNaviFPfPf", "FollowBeacon__4ccAIFv",
+                              "CheckGoalBeaconPos__4ccAIFPf") if g.has(n)]
         self.saved = {n: m.hooks.get(sym(n)) for n in list(own) + list(native)}
         for n in native:
             m.hooks.pop(sym(n), None)
@@ -638,6 +644,8 @@ class FellowGame:
         va = self.va(i)
         for n, off, f in FEL_LAYOUT:
             v = fel[n]
+            if off is None:
+                continue
             if f == "M":
                 m.store(va + off, 4, FELLOW_ANIM_TBL + 0x60 * (v - 1) if v > 0 else 0)
             elif f == "C":
@@ -657,7 +665,9 @@ class FellowGame:
         va = self.va(i)
         out = []
         for n, off, f in FEL_LAYOUT:
-            if f == "M":
+            if off is None:
+                out.append(0)
+            elif f == "M":
                 p = m.load(va + off, 4)
                 out.append((p - FELLOW_ANIM_TBL) // 0x60 + 1 if p else 0)
             elif f == "C":
@@ -701,7 +711,7 @@ class FellowGame:
         self.g.put_env(env)
         self.g.env = env
         self.m.store(self.p_gho, 4, c["gho"])
-        self.m.store(WORLDMAN + 0x168, 4, c["warp"])
+        self.m.store(WORLDMAN + volume.member("WORLD_MAN", 0x168), 4, c["warp"])
         self.m.store(self.p_open, 4, c["open"])
         self.off = list(c["off"])
         self.q = {k: list(v) for k, v in c["q"].items()}
@@ -748,9 +758,9 @@ class FellowGame:
         waiting message sent (ccAISystem::SendMessage, natively)."""
         m = self.m
         m.store(P.AISYS, 4, (m.load(P.AISYS, 4) + 1) & 0xFFFFFFFF)
-        for i in range(16):
-            a = P.AISYS + 0xC + 0x18 * i
-            if s16(m.load(a + 0xC, 2)) != 0:
+        for i in range(P.MESSAGES):
+            a = P.AISYS + P.BUFF + 0x18 * i
+            if s32(m.load(a, 4)) != -1 if P.FIRST else s16(m.load(a + 0xC, 2)) != 0:
                 r = m.call(self.sym("SendMessage__10ccAISystemFP10ccAISysMsg"), (P.AISYS, a))
                 if s32(r) == 1:
                     m.store(a, 4, 0xFFFFFFFF)
@@ -762,7 +772,7 @@ class FellowGame:
 def ser_fel(fel, as_list=False):
     out = []
     for n, off, f in FEL_LAYOUT:
-        v = fel[n]
+        v = 0 if off is None else fel[n]
         if f == "<4I":
             out += [x & 0xFFFFFFFF for x in v]
         elif f == "<B":
@@ -902,7 +912,8 @@ def affects(rnd, chars, plain=False):
         elif ch.type & 6:
             ch.affect_func = 2
         else:
-            ch.affect_func = 0 if ch.type & 0x80 else 1
+            # (an enemy of Japan's Vol. 1 takes what hit it in its own frame)
+            ch.affect_func = 0 if ch.type & 0x80 or P.FIRST else 1
         ch.affect_type = 0 if plain else rnd.choice((0, 0, 0, 1, 13))
         ch.affect_mask = 0 if plain or rnd.random() < 0.85 else 1 << rnd.randrange(0, 21)
         if not ch.type & 7:
@@ -1545,8 +1556,8 @@ def run_checks(fc):
             ch.ai = 0
         chars[1].ai = 1
         sys_ = {"time": time, "entry_num": 1, "history_top": 0, "next_id": 1,
-                "buff": [[-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(16)],
-                "hist": [[-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(16)], "entry": entry}
+                "buff": [[-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(P.MESSAGES)],
+                "hist": [[-1, 0, -1, 0, 0xFFFF, 0xFFFF, 0, 0] for _ in range(P.MESSAGES)], "entry": entry}
         return {"chars": chars, "pcs": pcs, "enes": enes, "ents": list(enes), "party": party, "game": game,
                 "lists": lists, "ais": ais, "sys": sys_, "globals": [-1, -1, -1, 0], "rand": rnd.getrandbits(64),
                 "hit": [rnd.choice((F_M1, F_M1, F_M1, 0)) for _ in range(400)],

@@ -42,9 +42,7 @@ import test_battle as TB                          # noqa: E402
 import test_battle_party_ai_rs as P               # noqa: E402
 import test_battle_rs as T                        # noqa: E402
 
-NAMES = 0x01074000        # "N<index>" for each character, 16 bytes apart
 SKILLS = 0x01075000       # the enemies' fake skill parameters
-TEXT = volume.ai_at(0x24)  # ccAI.chatText
 TOWN_LINES = (inf_va(0x006531B0), inf_va(0x00653020), inf_va(0x00653110), inf_va(0x00653390), inf_va(0x00653070), inf_va(0x006530C0), inf_va(0x00653160))
 
 
@@ -120,9 +118,6 @@ class Chat(P.Party):
         ai.put_world(w)
         for i, ch in enumerate(chars):
             va = ai.va(i)
-            name = NAMES + 16 * i
-            m.mem[name:name + 16] = (b"N%d" % i).ljust(16, b"\0")
-            m.store(m.load(va, 4), 4, name)          # base->name
             n = 0
             if not ch.type & 7:
                 k = rnd.randrange(0, 7)
@@ -138,7 +133,7 @@ class Chat(P.Party):
             tricks.append(n)
         # the text the AI kept from an earlier line (the sender opens it)
         text = rnd.choice((b"", b"", b"Earlier #0 line", b"x"))
-        base = P.AIS + 0x400 * me + volume.ai_at(0x24)
+        base = P.AIS + 0x400 * me + P.TEXT
         m.mem[base:base + 0x50] = text.ljust(0x50, b"\0")
         g.put(TB.SAVE + 0x220D, "<b", save220d)
         g.put(TB.GAME + 0x18, "<i", area_prev)
@@ -148,8 +143,7 @@ class Chat(P.Party):
         va = P.AIS + 0x400 * me
         ret = m.call(ai.sym(mangled), [va] + [a & 0xFFFFFFFF for a in gargs], limit=2_000_000)
         out = ai.read_world(w, P.s32(ret) if fn == "ChatMessageAttackTarget" else 0)
-        out["texts"] = {str(k): list(bytes(m.mem[P.AIS + 0x400 * k + TEXT:P.AIS + 0x400 * k + TEXT + 0x50])
-                                     .split(b"\0")[0]) for k in w["ais"]}
+        out["texts"] = ai.texts(w)
         out["dircs"] = [m.load(ai.va(i) + 0x68, 4) for i in range(len(chars))]
         out["opened"] = self.opened[-1][1] if self.opened else None
         self.scene.restore()
@@ -188,7 +182,7 @@ def make_table(c):
 
     def name_arg(rnd, w, me):
         t = rnd.randrange(len(w["chars"]))
-        return [t], [NAMES + 16 * t]
+        return [t], [P.NAMES + 16 * t]
 
     def attack(rnd, w, me):
         foes = [i for i, ch in enumerate(w["chars"]) if not ch.type & 7]
@@ -215,7 +209,7 @@ def make_table(c):
 
     def line(rnd, w, me):
         tbl = rnd.choice(TOWN_LINES)
-        i = rnd.randrange(0, 19)
+        i = rnd.randrange(0, 18 if P.FIRST else 19)
         ptr = ai.m.load(tbl + 4 * i, 4)
         return [volume.inf_of(tbl), i], [ptr, 0, 0, 0]
 
@@ -253,10 +247,12 @@ def make_table(c):
                                     char_arg),
         "ChatMessageDeadOtherFellow": ("ChatMessageDeadOtherFellow", "ChatMessageDeadOtherFellow__4ccAIFPc",
                                        name_arg),
-        "ChatMessageAttack": ("ChatMessageAttack", "ChatMessageAttack__4ccAIFP6ccCharii", attack),
-        "AffectMessages": ("AffectMessages", "AffectMessages__4ccAIFiP6ccChari", affect),
+        # Vol. 1's take one argument fewer (two for the line itself)
+        "ChatMessageAttack": ("ChatMessageAttack", "ChatMessageAttack__4ccAIFP6ccChar" + ("i" if P.FIRST else "ii"),
+                              attack),
+        "AffectMessages": ("AffectMessages", "AffectMessages__4ccAIFiP6ccChar" + ("" if P.FIRST else "i"), affect),
         "Greeting": ("Greeting", "Greeting__4ccAIFP6ccChari", greeting),
-        "ChatMessage": ("ChatMessage", "ChatMessage__4ccAIFPcPcPcPc", line),
+        "ChatMessage": ("ChatMessage", "ChatMessage__4ccAIF" + "Pc" * (2 if P.FIRST else 4), line),
         "ChatMessageSender": ("ChatMessageSender", "ChatMessageSender__4ccAIFv", sender),
     })
     return table
@@ -295,6 +291,11 @@ def _names():
                "ChatMessageAttack", "AffectMessages", "Greeting", "ChatMessage", "ChatMessageSender"])
 
 
+# What nobody says in Japan's Vol. 1 yet.
+MISSING = {"ChatMessage" + n for n in (
+    "LevelDown", "LevelUp", "GratsLevelUp", "GhostCondition", "QuitPucciguso", "OpenTrapBox", "OpenTreasureBox",
+    "WaitPlz", "WalkingTalk", "HealPlz", "EquipOK", "EquipNOT", "AttributeCritical", "ConditionModify",
+    "AttributeGuard", "AttributeFollow", "PresentOtherFellow", "AttackTarget", "DeadOtherFellow")} if P.FIRST else set()
 CHECK_NAMES = _names()
 TABLE = {name: _entry(name) for name in CHECK_NAMES}
 
@@ -302,7 +303,8 @@ TABLE = {name: _entry(name) for name in CHECK_NAMES}
 def _test(names, seed):
     def test(self):
         for k, name in enumerate(names):
-            self.check(name, seed + k)
+            if name not in MISSING:
+                self.check(name, seed + k)
     return test
 
 
@@ -317,4 +319,4 @@ class ChatAgainstGame(T.Against):
 
 
 if __name__ == "__main__":
-    T.main(CHECK_NAMES, 9500, TABLE, ChatChecks)
+    T.main([n for n in CHECK_NAMES if n not in MISSING], 9500, TABLE, ChatChecks)

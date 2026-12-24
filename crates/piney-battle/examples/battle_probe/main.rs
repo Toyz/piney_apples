@@ -386,6 +386,7 @@ pub(crate) fn calls(ev: &[Event], n: &Names) -> String {
             Event::AttributeCriticalParticle(w) => format!("[\"ccParticleAttributeCritical\",{}]", n.who(w)),
             Event::ChatAttributeCritical(_) => format!("[\"ChatMessageAttributeCritical\",{}]", n.ai()),
             Event::ChatAttack { on, dmg, sid, .. } => {
+                let sid = if first() { 0 } else { sid };
                 format!("[\"ChatMessageAttack\",{},{},{},{}]", n.ai(), n.who(on), dmg, sid)
             }
             Event::HealSkill { on, sid } => format!("[\"effHealSkill\",{},{}]", n.who(on), sid),
@@ -406,7 +407,8 @@ pub(crate) fn calls(ev: &[Event], n: &Names) -> String {
                 format!("[\"NoteHit\",{},{}]", if ai { n.ai() } else { "0".into() }, value)
             }
             Event::AffectMessages { kind, by, n: k, .. } => {
-                format!("[\"AffectMessages\",{},{},{},{}]", n.ai(), kind, n.who(by), k)
+                // Japan's Vol. 1 passes no number on.
+                format!("[\"AffectMessages\",{},{},{},{}]", n.ai(), kind, n.who(by), if first() { 0 } else { k })
             }
             Event::Greeting { by, n: k, .. } => format!("[\"Greeting\",{},{},{}]", n.ai(), n.who(by), k),
             Event::SysMsgDown { on, id } => format!("[\"ccAISysMsgSendP\",65548,-1,{},65535,{}]", id as u16, n.who(on)),
@@ -432,6 +434,16 @@ static VOLUME: std::sync::OnceLock<piney_data::volume::Volume> = std::sync::Once
 
 pub(crate) fn probe_volume() -> piney_data::volume::Volume {
     VOLUME.get().copied().unwrap_or_default()
+}
+
+/// Japan's Vol. 1, whose party AI is the first of the four.
+pub(crate) fn first() -> bool {
+    probe_volume().revision() == piney_data::volume::Revision::InfJp
+}
+
+/// `ccSpcChar::walkRunCnt`; 0 on Japan's Vol. 1, which does without it.
+pub(crate) fn walk_run_cnt(s: &piney_battle::party::ai::Spc) -> i32 {
+    if first() { 0 } else { s.walk_run_cnt }
 }
 
 /// The requests `tools/test_battle_rs.py` sends, then every other module's.
@@ -760,7 +772,7 @@ fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>,
         Req::Damage { att: Rec(att), tgt: Rec(mut tgt), sk: Rec(sk), mag, h, env: Rec(env), seed, listed } => {
             let mut rng = Rand(seed);
             let mut ev = Vec::new();
-            let sw = damage::Swing::new(&sk, mag, Roll::from_h(h), listed);
+            let sw = damage::Swing::new(&sk, mag, Roll::from_h(probe_volume(), h), listed);
             let r = damage::calc_battle_damage(tables, &att, &mut tgt, sw, &mut rng, &env, &mut ev);
             let n = Names { me: "att", target: "t", chars: vec![], ai: att.has_ai };
             format!("{{\"ret\":{},\"rand\":{},\"calls\":{},\"tgt\":{}}}", r.dmg, rng.0, calls(&ev, &n), state(&tgt))

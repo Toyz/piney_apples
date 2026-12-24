@@ -751,7 +751,7 @@ impl World {
         use crate::combat::gate_out;
         let s = &self.carry.scene;
         let no_field = self.carry.world_man.no_field();
-        let chat = gate_out::arrival_chat(s.area, s.area_prev, no_field, s.dungeon, self.carry.gt_hack);
+        let chat = gate_out::arrival_chat(self.volume, s.area, s.area_prev, no_field, s.dungeon, self.carry.gt_hack);
         let id =
             gate_out::hack_out_id(self.volume, s.area, s.area_prev, no_field, s.dungeon, s.field, self.carry.gt_hack)
                 .unwrap_or(-1);

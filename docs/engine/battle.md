@@ -1005,6 +1005,8 @@ target, the message queue (`ReadSysMsg`, 0x0058aeb0), `levelCheck`
 (0x00587440), the player's command (`ChatCommand`), then by area
 `ActInField` (0x0057cd00), `ActInDungeon` (0x0057e0c0) or `ActInTown`, and
 the chat. A member down acts only as a ghost (`dead` 4 or 5, mode 6).
+Japanese Vol. 1's is older and [decides
+differently](japanese-vol1.md#the-partys-ai).
 
 **Messages.** Members coordinate through `ccAISystem` (`ccAISys`, main
 0x00378ca0) rather than directly: one that decides to heal, cure, revive,

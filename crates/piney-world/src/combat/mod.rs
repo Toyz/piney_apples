@@ -746,11 +746,12 @@ pub struct KiteBody {
 impl Combat {
     /// An area's fights, before the party is built.
     pub fn new(data: piney_data::keyed::Keyed<BattleData>) -> Combat {
+        let crew = Crew::of(data.t.volume);
         Combat {
             data,
             scene: Scene::default(),
             foes: Vec::new(),
-            crew: Crew::default(),
+            crew,
             party: Party::default(),
             keep: Keep::default(),
             town_nav: None,
@@ -1034,7 +1035,7 @@ impl Combat {
         }
         r.write(&mut self.scene, &mut self.crew);
         let chat = if area == 0 { 150 } else { self.entrance.chat };
-        let mut ai = BAi::new(who, 0, party_strategy as i16, chat, &mut g.rand);
+        let mut ai = BAi::new(self.data.t.volume, who, 0, party_strategy as i16, chat, &mut g.rand);
         ai.level_old = self.scene.chars[who].level();
         self.crew.ais.insert(who, ai);
         let mut r = spc::SpcRec::read(&self.scene, &self.crew, who, self.kite, true);
@@ -1154,7 +1155,7 @@ impl Combat {
         }
         r.write(&mut self.scene, &mut self.crew);
         let chat = if area == 0 { 150 } else { self.entrance.chat };
-        let mut ai = BAi::new(who, id as usize, party_strategy as i16, chat, &mut g.rand);
+        let mut ai = BAi::new(self.data.t.volume, who, id as usize, party_strategy as i16, chat, &mut g.rand);
         ai.level_old = self.scene.chars[who].level();
         self.crew.ais.insert(who, ai);
         let mut r = spc::SpcRec::read(&self.scene, &self.crew, who, self.kite, true);

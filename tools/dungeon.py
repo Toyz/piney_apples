@@ -137,8 +137,8 @@ class Data:
         for i, w in enumerate(words):
             if w >> 26 == 0x0B and w & 0xFFFF == 10:
                 jumps.append(next(addrs[j] for j in range(i + 1, i + 8) if j in addrs))
-        if len(jumps) != 4:
-            raise ValueError(f"MakeFloor: {len(jumps)} room-table jump tables, expected 4")
+        if len(jumps) not in (3, 4):            # Japan's Vol. 1 has no second set
+            raise ValueError(f"MakeFloor: {len(jumps)} room-table jump tables, expected 3 or 4")
         names, table_va = [], {}
         by_va = {}
         for n, jt in enumerate(jumps):
@@ -174,8 +174,9 @@ class Data:
 
     def room_table(self, size, dtype, second):
         """The table MakeFloor passes for a room of this size: the large
-        rooms' second set unless volume 1 on server 0 or 1."""
-        return self.jump[size if size < 2 else 3 if second else 2][dtype]
+        rooms' second set, where the disc has one, unless volume 1 on
+        server 0 or 1."""
+        return self.jump[size if size < 2 else -1 if second else 2][dtype]
 
     def _symroom(self):
         """MakeRoom copies its symroom[10] initialiser (40 bytes: lq, lq,
@@ -241,7 +242,8 @@ class Data:
         takes the "E" type like EVENTAREA_INFO.flag 3 ("alt"). Mutation on
         read bit 62 of the u64 at saveData+0x5ec8 before the story areas'
         cases and, when set, give a story area a random area's type, with
-        the six fixed areas on their plain types ("plain").
+        the six fixed areas on their plain types ("plain"). Japan's Vol. 1
+        reads none ("none").
         Returns (rule, offset, bit)."""
         _va, words, addrs = self._code("SetDungeonTypeFromField__9WORLD_MANFv")
         save = self.p.symbol_named("saveData").value
@@ -259,6 +261,8 @@ class Data:
                 for w2, w3 in zip(words[i + 1:i + 6], words[i + 2:i + 7]):
                     if w2 >> 26 == 0x0F and w3 & 0xFFE0003F == 0x0000003C:    # lui; dsll32
                         return ("plain", imm, 48 + (w2 & 0xFFFF).bit_length() - 1)
+        if not base:
+            return ("none", None, None)
         raise ValueError("SetDungeonTypeFromField: no save flag")
 
     def dungeon_type(self, field_type, event=0, event_flag=0, save_flag=False):
@@ -920,7 +924,7 @@ def main():
         return 0
     if args.cmd == "types":
         rule, offset, bit = data.type_rule
-        flag = f"saveData+{offset:#x}" + (f" bit {bit}" if bit is not None else "")
+        flag = "no save flag" if offset is None else f"saveData+{offset:#x}" + (f" bit {bit}" if bit is not None else "")
         print(f"fieldType  dungeonType[0, 1]: random area  story area  story area with flag 3  "
               f"story area with {flag} ({rule})")
         for ft in range(11):

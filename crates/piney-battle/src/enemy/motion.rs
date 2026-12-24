@@ -3247,7 +3247,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             }
         }
         let ch = &mut self.ai.scene.chars[me];
-        if ch.cond[cond::POISON] != 0 && self.env.menu_type == -1 {
+        if ch.cond[cond::POISON] != 0 && chara::poison_runs(self.ai.t.volume, self.env) {
             ch.cond[cond::POISON] = ch.cond[cond::POISON].wrapping_sub(1);
             if tick(ch.cond[cond::POISON], 90) && !(ch.is_pc() && ch.no_death) {
                 let v = at_least_1(i32::from(ch.max_hp) / 100);

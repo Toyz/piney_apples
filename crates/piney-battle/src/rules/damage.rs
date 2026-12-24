@@ -63,15 +63,16 @@ pub enum Roll {
     Sure,
     /// `h > 0`: this roll, with side effects.
     Given(i32),
-    /// This roll without side effects and without the RNG (for tables of
-    /// outcomes; not a game call).
+    /// This roll without side effects and without the RNG: every `h` from 0
+    /// up in Japan's Vol. 1, and for tables of outcomes.
     Quiet(i32),
 }
 
 impl Roll {
-    pub fn from_h(h: i32) -> Roll {
+    pub fn from_h(volume: Volume, h: i32) -> Roll {
         match h {
             h if h < 0 => Roll::Draw,
+            h if volume.first() => Roll::Quiet(h),
             0 => Roll::Sure,
             h => Roll::Given(h),
         }
@@ -157,7 +158,8 @@ impl<'s> Swing<'s> {
 /// `tgt` with the swing. Emits the calls the game makes with `att` as
 /// [`Who::Me`] and `tgt` as [`Who::Target`], and updates `tgt`'s protect
 /// gauge. The roll and the formula are in docs/engine/battle.md ("Hit and
-/// damage").
+/// damage"). Japan's Vol. 1 (gcmn 0x0051c380) lets no falling character
+/// (`dead` 1) hit, and knows neither `mag` nor Exdefense.
 pub fn calc_battle_damage(
     t: &Tables,
     att: &Char,
@@ -169,8 +171,7 @@ pub fn calc_battle_damage(
 ) -> Damage {
     let Swing { sk, mag, roll, listed, self_hit } = sw;
     let mut r = Damage { dmg: -1, ..Damage::default() };
-    let ad = att.cond[cond::DEAD];
-    if !listed || !(ad == 0 || ad == 1) || tgt.cond[cond::DEAD] != 0 {
+    if !listed || !can_strike(t.volume, att) || tgt.cond[cond::DEAD] != 0 {
         return r;
     }
     let (mut hit, live) = match roll {
@@ -201,7 +202,7 @@ pub fn calc_battle_damage(
         (std::array::from_fn(|i| re[i]), std::array::from_fn(|i| re[8 + i]))
     };
     let mut adef = 0i32;
-    if tt & ty::PC != 0 {
+    if tt & ty::PC != 0 || (tt & ty::FOE != 0 && t.volume.first()) {
     } else if tt & ty::FOE != 0 {
         let Some(f) = tgt.foe_state() else { return r };
         let base = f.row.elm;
@@ -297,7 +298,7 @@ pub fn calc_battle_damage(
                 r.pp = protect(t, tgt, sw, &gauge, ev);
             }
             if stype & bits::PHYSICAL != 0 && live && sk.cost == 0 && pf == 0 {
-                dmg = battle_effects(att, tgt, dmg, self_hit, rng, ev);
+                dmg = battle_effects(t.volume, att, tgt, dmg, self_hit, rng, ev);
             }
         }
     }
@@ -396,18 +397,26 @@ fn protect(t: &Tables, tgt: &mut Char, sw: Swing, gauge: &ProtectIn, ev: &mut Ev
 /// The attacker's equipment effects on a live physical hit by a skill that
 /// costs no SP (the normal attack), each `rand() % 100 <= value`:
 /// critical doubles; dying raises the damage to 3/4 of the target's HP
-/// (not on a boss); drainHP and drainSP take half the damage as HP or SP.
+/// (not on a boss, but in Japan's Vol. 1); drainHP and drainSP take half the
+/// damage as HP or SP.
 /// Last, a target with the invincible condition ignores the hit, with the
 /// *attacker's* invincible value as the chance (the game's own mix-up).
-fn battle_effects(att: &Char, tgt: &Char, mut dmg: i32, self_hit: bool, rng: &mut dyn Rng, ev: &mut Events) -> i32 {
+fn battle_effects(
+    volume: Volume,
+    att: &Char,
+    tgt: &Char,
+    mut dmg: i32,
+    self_hit: bool,
+    rng: &mut dyn Rng,
+    ev: &mut Events,
+) -> i32 {
     let c = &att.cond;
     if c[cond::CRITICAL] != 0 && rng.rand() % 100 <= i32::from(c[cond::CRITICAL]) {
         dmg = dmg.wrapping_add(dmg);
         ev.push(Event::Critical(Who::Target));
     }
     if c[cond::DYING] != 0
-        && tgt.ty() & ty::BOSS == 0
-        && tgt.ent_root != 0
+        && (volume.first() || (tgt.ty() & ty::BOSS == 0 && tgt.ent_root != 0))
         && rng.rand() % 100 <= i32::from(c[cond::DYING])
     {
         let v = cdiv(i32::from(tgt.hp).wrapping_mul(3), 4);
@@ -488,14 +497,23 @@ pub fn calc_damage_in(cx: &mut BattleCx, me: usize, target: usize, sk: &SkillPar
     r
 }
 
+/// Whether a character's own state lets it hit: `dead` 0 or, falling, 1
+/// (not in Japan's Vol. 1).
+pub(crate) fn can_strike(volume: Volume, ch: &Char) -> bool {
+    let dead = ch.cond[cond::DEAD];
+    dead == 0 || (dead == 1 && !volume.first())
+}
+
 /// Whether `ccSkillDamage(attacker, target, ..)` goes on past its first
-/// test: both on the lists, the attacker's `dead` 0 or 1. Infection also
+/// test: both on the lists and [`can_strike`]. Infection also
 /// gives up on a downed target here (0x00573ef8); from Mutation on only a
 /// single-target skill does, later (MUT gcmn 0x00599988, OUT 0x00595fe8,
 /// QUA 0x00488928), so an area one still takes in those around it.
 pub(crate) fn skill_damage_starts(volume: Volume, scene: &Scene, me: usize, target: usize) -> bool {
-    let ad = scene.chars[me].cond[cond::DEAD];
-    scene.listed(me) && (ad == 0 || ad == 1) && scene.listed(target) && (volume.later() || !scene.chars[target].dead())
+    scene.listed(me)
+        && can_strike(volume, &scene.chars[me])
+        && scene.listed(target)
+        && (volume.later() || !scene.chars[target].dead())
 }
 
 /// A skill's damage calls: the attacker, the skill's row and its id.
@@ -507,10 +525,10 @@ pub struct Attack<'s> {
 }
 
 impl Attack<'_> {
-    /// Whether the attacker can still strike: on the lists, `dead` 0 or 1.
-    fn standing(&self, scene: &Scene) -> bool {
-        let ad = scene.chars[self.me].cond[cond::DEAD];
-        scene.listed(self.me) && (ad == 0 || ad == 1)
+    /// Whether the attacker can still strike: on the lists and
+    /// [`can_strike`].
+    fn standing(&self, volume: Volume, scene: &Scene) -> bool {
+        scene.listed(self.me) && can_strike(volume, &scene.chars[self.me])
     }
 
     /// The attribute critical on the aimed `target` (`ac_flag` 1): a sure
@@ -527,17 +545,23 @@ impl Attack<'_> {
     }
 
     /// `CalcBattleDamage` on `c` and its `EntryAffect(1, dmg, sid)`; the
-    /// damage.
+    /// damage. Japan's Vol. 1 scales what the formula gave, so a splash that
+    /// misses (-1) hits for 0.
     fn land(&self, cx: &mut BattleCx, c: usize, mag: u32, h: Roll) -> i16 {
+        let (mag, after) = if cx.t.volume.first() { (ONE, mag) } else { (mag, ONE) };
         let dmg = calc_damage_in(cx, self.me, c, self.sk, mag, h).dmg as i16;
-        cx.ev.push(Event::affect(Who::Char(c), Who::Char(self.me), 1, dmg, self.sid as i16, 0));
+        let dmg = scale(i32::from(dmg), after) as i16;
+        cx.ev.push(Event::affect(Who::Char(c), Who::Char(self.me), 1, dmg, cx.t.told(self.sid), 0));
         dmg
     }
 
-    /// A party AI's hit on the aimed foe, reported to its AI.
-    fn chat(&self, scene: &Scene, c: usize, target: usize, dmg: i16, ev: &mut Events) {
+    /// A party AI's hit on the aimed foe, reported to its AI (not in
+    /// Japan's Vol. 1).
+    fn chat(&self, cx: &mut BattleCx, c: usize, target: usize, dmg: i16) {
+        let (scene, ev) = (&*cx.scene, &mut *cx.ev);
         let a = &scene.chars[self.me];
         if c == target
+            && !cx.t.volume.first()
             && a.ty() & 6 != 0
             && a.id() != 0
             && a.party_flag != 0
@@ -588,7 +612,7 @@ pub fn skill_damage(cx: &mut BattleCx, at: Attack, target: usize, ac_flag: &mut 
         }
         at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
         let dmg = at.land(cx, target, at.mag(target, target, *ac_flag), h);
-        at.chat(cx.scene, target, target, dmg, cx.ev);
+        at.chat(cx, target, target, dmg);
         return 1;
     }
     let centred = sk.ty & bits::CENTRED_ON_USER != 0;
@@ -613,7 +637,7 @@ pub fn skill_damage(cx: &mut BattleCx, at: Attack, target: usize, ac_flag: &mut 
             at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
         }
         let dmg = at.land(cx, c, at.mag(c, target, *ac_flag), h);
-        at.chat(cx.scene, c, target, dmg, cx.ev);
+        at.chat(cx, c, target, dmg);
         n += 1;
     }
     n
@@ -627,7 +651,7 @@ pub fn skill_damage(cx: &mut BattleCx, at: Attack, target: usize, ac_flag: &mut 
 /// Nothing for a single-target skill. Returns the number hit.
 pub fn skill_damage_at(cx: &mut BattleCx, at: Attack, pos: [u32; 4], ttype: i32) -> i32 {
     let sk = at.sk;
-    if !at.standing(cx.scene) || ee::le(sk.target_range, 0) {
+    if !at.standing(cx.t.volume, cx.scene) || ee::le(sk.target_range, 0) {
         return 0;
     }
     let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { cx.scene.chars[at.me].pos_p } else { pos };
@@ -654,7 +678,7 @@ pub fn skill_damage_at(cx: &mut BattleCx, at: Attack, pos: [u32; 4], ttype: i32)
 /// they land: [`skill_damage`] with the area around `pos` (or the
 /// attacker) over characters of type `ttype`; the aimed `target` gets the
 /// attribute critical if it is listed. A single-target call hits `target`
-/// if it is listed. Returns the number hit.
+/// if it is listed, in Japan's Vol. 1 nobody. Returns the number hit.
 pub fn skill_damage2(
     cx: &mut BattleCx,
     at: Attack,
@@ -664,17 +688,17 @@ pub fn skill_damage2(
     ac_flag: &mut i16,
 ) -> i32 {
     let sk = at.sk;
-    if !at.standing(cx.scene) {
+    if !at.standing(cx.t.volume, cx.scene) {
         return 0;
     }
     let mut h = Roll::Draw;
     if ee::le(sk.target_range, 0) {
-        if !cx.scene.listed(target) {
+        if !cx.scene.listed(target) || cx.t.volume.first() {
             return 0;
         }
         at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
         let dmg = at.land(cx, target, at.mag(target, target, *ac_flag), h);
-        at.chat(cx.scene, target, target, dmg, cx.ev);
+        at.chat(cx, target, target, dmg);
         return 1;
     }
     let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { cx.scene.chars[at.me].pos_p } else { pos };
@@ -693,7 +717,7 @@ pub fn skill_damage2(
             at.crit(cx.scene, target, ac_flag, &mut h, cx.ev);
         }
         let dmg = at.land(cx, c, at.mag(c, target, *ac_flag), h);
-        at.chat(cx.scene, c, target, dmg, cx.ev);
+        at.chat(cx, c, target, dmg);
         n += 1;
     }
     n
@@ -767,7 +791,8 @@ pub struct DamageValue {
 /// (an attribute critical), times the hits the AI counts for the art or
 /// spell. 0 for a target off the command lists (`tp_listed`,
 /// `ccCheckTarget(tp)`) or down; -1 times the hits when the caster is off
-/// them (`cp_listed`: `CalcBattleDamage` checks both).
+/// them (`cp_listed`: `CalcBattleDamage` checks both). Japan's Vol. 1 (gcmn
+/// 0x0053b390) has -1 times the hits for either, and no attribute critical.
 pub fn skill_damage_value(
     t: &Tables,
     cp: &Char,
@@ -778,12 +803,13 @@ pub fn skill_damage_value(
     env: &Env,
 ) -> DamageValue {
     let mut out = DamageValue::default();
-    if !tp_listed || tp.dead() {
+    let first = t.volume.first();
+    if !first && (!tp_listed || tp.dead()) {
         return out;
     }
     let Some(sk) = t.skill(sid) else { return out };
     let mut mag = ONE;
-    if cp.ty() & 5 != 0 && tp.ty() & ty::FOE != 0 {
+    if !first && cp.ty() & 5 != 0 && tp.ty() & ty::FOE != 0 {
         let a = skill_attribute(sk.ty);
         if a != -1 {
             if a == check_char_attribute(tp, 1) {
@@ -797,24 +823,38 @@ pub fn skill_damage_value(
     let mut tp2 = tp.clone();
     let mut none = || 0;
     let mut ev = Events::new();
-    let sw = Swing::new(sk, mag, Roll::Sure, cp_listed);
-    let mut dmg = calc_battle_damage(t, cp, &mut tp2, sw, &mut none, env, &mut ev).dmg;
-    let s = sk.ty;
-    if s & bits::PHYSICAL != 0 {
-        let job = cp.spc().map(|p| i32::from(p.job)).unwrap_or(0);
-        if (0..6).contains(&job) {
-            for &(bit, n) in ART_HITS[job as usize] {
-                if s & bit != 0 {
-                    dmg = dmg.wrapping_mul(n);
-                    break;
-                }
-            }
-        }
-    } else if s & bits::MAGIC != 0 {
-        dmg = dmg.wrapping_mul(spell_hits(sid));
-    }
-    out.dmg = dmg;
+    let sw = Swing::new(sk, mag, Roll::Sure, cp_listed && tp_listed);
+    let dmg = calc_battle_damage(t, cp, &mut tp2, sw, &mut none, env, &mut ev).dmg;
+    out.dmg = dmg.wrapping_mul(counted_hits(cp, sk, sid));
     out
+}
+
+/// The hits `ccSkillDamageValue` counts for skill `sid` of `cp`.
+fn counted_hits(cp: &Char, sk: &SkillParam, sid: i32) -> i32 {
+    if sk.ty & bits::PHYSICAL != 0 {
+        let job = cp.spc().map_or(0, |p| p.job as usize);
+        let arts = ART_HITS.get(job).copied().unwrap_or_default();
+        arts.iter().find(|(bit, _)| sk.ty & bit != 0).map_or(1, |&(_, n)| n)
+    } else if sk.ty & bits::MAGIC != 0 {
+        spell_hits(sid)
+    } else {
+        1
+    }
+}
+
+/// [`skill_damage_value`]'s damage between two characters of `scene`. With
+/// no target it is 0, and on Japan's Vol. 1 -1 times the hits, as for any
+/// target off the command lists.
+pub fn estimate(t: &Tables, scene: &Scene, me: usize, target: Option<usize>, sid: i32) -> i32 {
+    let cp = scene.view(me);
+    match target {
+        Some(tp) => {
+            let (a, b) = (scene.listed(me), scene.listed(tp));
+            skill_damage_value(t, &cp, &scene.view(tp), sid, a, b, &Env::default()).dmg
+        }
+        None if t.volume.first() => t.skill(sid).map_or(0, |sk| -counted_hits(&cp, sk, sid)),
+        None => 0,
+    }
 }
 
 #[cfg(test)]

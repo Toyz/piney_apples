@@ -224,16 +224,18 @@ pub fn affect_enemy(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events) -
 
 /// The conditions a Data Drain leaves on a party member (affect 13):
 /// poison and curse 5400 frames, paralysis and sleep 450, charm and
-/// confusion 300, slow (x0.5) 900; HP and SP cut to half their maxima.
-fn drained(ch: &mut Char, hp: &mut i16, sp: &mut i16) {
+/// confusion 300, slow (x0.5) 900 (in Japan's Vol. 1 600 and 9000); HP and
+/// SP cut to half their maxima.
+fn drained(volume: Volume, ch: &mut Char, hp: &mut i16, sp: &mut i16) {
+    let (still, slow) = if volume.first() { (600, 9000) } else { (450, 900) };
     let c = &mut ch.cond;
     c[cond::POISON] = 5400;
-    c[cond::PARALYSIS] = 450;
+    c[cond::PARALYSIS] = still;
     ch.condition_num = 1;
-    c[cond::SLEEP] = 450;
+    c[cond::SLEEP] = still;
     c[cond::CONFUSION] = 300;
     c[cond::CHARM] = 300;
-    c[cond::SPEED] = 900;
+    c[cond::SPEED] = slow;
     c.speed_value = 0x3f00_0000;
     c[cond::CURSE] = 5400;
     let h = ch.max_hp / 2;
@@ -307,7 +309,9 @@ pub fn player_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, rng: &mut
 /// loses HP even when down, Kite does not), the hurt act, death at HP 0 unless
 /// a level up waits or `noDeathFlag` (act 9, `dead` 2, the "down" message),
 /// gains, revival (`dead` 5) and a Data Drain's spread of conditions with HP
-/// and SP halved. The rules are in docs/engine/battle.md ("Affects").
+/// and SP halved. The rules are in docs/engine/battle.md ("Affects"). Japan's
+/// Vol. 1 (gcmn 0x0053eba0, 0x003fc530) shakes no panel and tells the party
+/// nothing of a member down or up.
 fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rng: &mut dyn Rng, ev: &mut Events) {
     let me = Who::Char(on);
     let by = scene.chars[on].affect.person;
@@ -323,6 +327,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
     let mut hp = ch.hp;
     let mut sp = ch.sp;
     let fellow = who_is == Kind::Fellow;
+    let first = ctx.volume.first();
     let other_id = |ch: &Char| by_info.is_some_and(|(_, id, _)| id != ch.id());
     match kind {
         // (A party member always has its AI; the game writes through
@@ -335,6 +340,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
             }
             ev.push(Event::HitMark { on: me, by: by_w });
             let later = ctx.volume.later();
+            let shaken = ch.party_flag != 0 && ctx.menu && !first;
             if fellow {
                 hp = hp.wrapping_sub(p0).max(0);
                 if later {
@@ -343,7 +349,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 if ch.dead() {
                     return store(ch, hp, sp);
                 }
-                if ch.party_flag != 0 && ctx.menu {
+                if shaken {
                     ev.push(Event::PanelBure { slot, n: 10 });
                 }
                 if kind == 1 && ch.spc_char.fellow_flags & 2 == 0 {
@@ -352,7 +358,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 }
             } else {
                 ev.push(Event::DamageActuate { value: i32::from(p0), act: ch.spc_char.act_num });
-                if ch.party_flag != 0 && ch.spc_char.act_num != 14 && ctx.menu {
+                if shaken && ch.spc_char.act_num != 14 {
                     ev.push(Event::PanelBure { slot: 0, n: 10 });
                 }
                 if ch.dead() {
@@ -404,7 +410,9 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 if fellow {
                     ev.push(Event::ChatResurrectPlz(me));
                 }
-                ev.push(Event::SysMsgDown { on: me, id: sys_msg_id(ch) });
+                if !first {
+                    ev.push(Event::SysMsgDown { on: me, id: sys_msg_id(ch) });
+                }
             }
         }
         2 | 4 => {
@@ -444,7 +452,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
             ev.push(Event::AfterDrain(me));
             ev.push(Event::DrainCtrl { from: by_w, to: me, kind: 0, a: 5, b: 3 });
             ev.push(Event::DrainCtrl { from: by_w, to: me, kind: 1, a: 5, b: 3 });
-            drained(ch, &mut hp, &mut sp);
+            drained(ctx.volume, ch, &mut hp, &mut sp);
             // From Mutation on (MUT ccFellow::Influence 0x0043010c) the
             // member remarks on it, as on kinds 16-18.
             if fellow && ctx.volume.later() && by_info.is_some_and(|(_, _, listed)| listed) && other_id(ch) {
@@ -475,7 +483,9 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                     if by_info.is_some_and(|(_, _, listed)| listed) && other_id(ch) {
                         ev.push(Event::AffectMessages { on: me, kind: 20, by: by_w, n: 0, hp: ch.hp });
                     }
-                    ev.push(Event::SysMsgUp { on: me, id: sys_msg_id(ch) });
+                    if !first {
+                        ev.push(Event::SysMsgUp { on: me, id: sys_msg_id(ch) });
+                    }
                 }
             }
         }

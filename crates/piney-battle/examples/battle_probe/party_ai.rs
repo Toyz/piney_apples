@@ -5,11 +5,12 @@
 //! (the `read_char` format and its motion fields), the lists, the party, the
 //! game globals, the save's lists, the AIs, the bus, the AI globals, the RNG
 //! and the scripts of `ccHitCheckLM` and `CheckGoalBeaconPos`. The answer is
-//! everything the call can change (a chat also each AI's text and the balloon).
+//! everything the call can change (a chat also the headings and the balloon).
 
 use piney_data::cc::MINUS_ONE;
 use std::collections::VecDeque;
 
+use crate::first;
 use piney_battle::party::ai::SysMsg;
 use piney_battle::party::ai::*;
 use piney_battle::rand::{Rand, Rng};
@@ -41,6 +42,15 @@ impl Script {
             Some(i) => format!("\"{}\"", self.names[i]),
             None => "0".into(),
         }
+    }
+}
+
+/// `call` as the disc makes it. Japan's Vol. 1 has the attack line inline
+/// where America's has a call to record, so there it is said.
+pub(crate) fn on_disc(rt: &mut dyn Runtime, call: Call, p: Parts<'_>) -> i32 {
+    match call {
+        Call::Chat { me, msg: msg @ Chat::AttackTarget(_) } if first() => p.ctx(rt).chat_line(me, msg),
+        _ => rt.call(call, p.scene, p.crew, p.rng),
     }
 }
 
@@ -108,6 +118,10 @@ impl Runtime for Script {
         ret
     }
 
+    fn call_ctx(&mut self, call: Call, p: Parts<'_>) -> i32 {
+        on_disc(self, call, p)
+    }
+
     fn w2p(&mut self, pos: [u32; 4]) -> [u32; 4] {
         pos
     }
@@ -162,7 +176,7 @@ pub(crate) fn msg_json(m: &SysMsg) -> String {
 
 pub(crate) fn read_ai(t: &mut Toks, key: usize) -> Result<Ai, Error> {
     let mut rng = || 0;
-    let mut a = Ai::new(key, 0, 0, 0, &mut rng);
+    let mut a = Ai::new(crate::probe_volume(), key, 0, 0, 0, &mut rng);
     a.set_flags(t.arg::<u32>()?);
     a.strategy_cmd = t.arg::<i16>()?;
     a.strategy = t.arg::<i16>()?;
@@ -337,7 +351,7 @@ fn spc_json(s: &Spc) -> String {
         u8::from(s.ghost),
         u8::from(s.stop_flag),
         s.stop_cnt,
-        s.walk_run_cnt
+        crate::walk_run_cnt(s)
     )
 }
 
@@ -363,7 +377,7 @@ impl Record for World {
 fn read_world(t: &mut Toks) -> Result<World, Error> {
     let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
-    let mut crew = Crew::default();
+    let mut crew = Crew::of(crate::probe_volume());
     for i in 0..n {
         let mut c = read_char(t)?;
         c.pos = t.arg()?;
@@ -459,7 +473,7 @@ fn read_world(t: &mut Toks) -> Result<World, Error> {
     let hit = t.arg::<Counted<u32>>()?.0.into();
     let goal = t.arg::<Counted<i32>>()?.0.into();
     let names = (0..n).map(|i| format!("c{i}")).collect();
-    let script = Script { names, hit, goal, calls: vec![], tricks: Vec::new(), chat_names: false };
+    let script = Script { names, hit, goal, calls: vec![], tricks: Vec::new(), chat_names: first() };
     Ok(World { scene, ents, party, game, save, ids, crew, rng, script })
 }
 
@@ -476,6 +490,15 @@ impl World {
             rng: &mut self.rng,
             rt: &mut self.script,
         }
+    }
+
+    /// The text each AI keeps for the next `ChatMessageSender`.
+    fn texts(&self) -> String {
+        let texts = self.crew.ais.iter().map(|(k, x)| {
+            let text = list(x.chat_text.iter().map(|&b| i64::from(b)));
+            format!("\"{k}\":{text}")
+        });
+        format!("\"texts\":{{{}}}", texts.collect::<Vec<_>>().join(","))
     }
 
     fn answer(&self, ret: i64) -> String {
@@ -498,7 +521,7 @@ impl World {
             })
             .collect();
         format!(
-            "{{\"ret\":{},\"rand\":{},\"calls\":[{}],\"ais\":{{{}}},\"sys\":{},\"spc\":{{{}}},\"items\":{{{}}},\"globals\":{}}}",
+            "{{\"ret\":{},\"rand\":{},\"calls\":[{}],\"ais\":{{{}}},\"sys\":{},\"spc\":{{{}}},\"items\":{{{}}},{},\"globals\":{}}}",
             ret,
             self.rng.0,
             self.script.calls.join(","),
@@ -506,8 +529,10 @@ impl World {
             sys_json(&self.crew.sys),
             spc.join(","),
             items.join(","),
+            self.texts(),
             list([
-                self.crew.select_attack_skill_result,
+                // Japan's Vol. 1 returns the skill instead.
+                if first() { 0 } else { self.crew.select_attack_skill_result },
                 self.crew.check_skill_other_flag,
                 self.crew.check_heal_skill_other_flag,
                 self.crew.ocarina_use_flag
@@ -626,15 +651,9 @@ fn chat(tables: &Tables, f: ChatFn, args: &[i64], state: ChatState, mut w: World
     };
     let mut out = w.answer(ret);
     out.pop();
-    let texts: Vec<String> = w
-        .crew
-        .ais
-        .iter()
-        .map(|(k, x)| format!("\"{k}\":{}", list(x.chat_text.iter().map(|&b| i64::from(b)))))
-        .collect();
     let dircs = list((0..w.scene.chars.len()).map(|i| w.crew.spc.get(&i).map_or(0, |s| s.dirc[2])));
     let opened = opened.map_or("null".to_string(), |v| list(v.iter().map(|&b| i64::from(b))));
-    out.push_str(&format!(",\"texts\":{{{}}},\"dircs\":{dircs},\"opened\":{opened}}}", texts.join(",")));
+    out.push_str(&format!(",\"dircs\":{dircs},\"opened\":{opened}}}"));
     out
 }
 
@@ -810,7 +829,8 @@ fn pai(tb: &Tables, f: Func, args: &[i64], mut w: World) -> String {
         match f {
             Func::SearchHistoryMessage => Some(show(c.sys.search_history(a(1) as i32, a(2) as i32))),
             Func::SearchHistoryMessageP => {
-                Some(show(c.sys.search_history_p(a(1) as i32, a(2) as i32, a(3) as i32, o(a(4)))))
+                let search = if crate::first() { AiSystem::search_history_about } else { AiSystem::search_history_p };
+                Some(show(search(&c.sys, a(1) as i32, a(2) as i32, a(3) as i32, o(a(4)))))
             }
             Func::CalcEstimateDamage => Some(c.sys.calc_estimate_damage(a(1) as usize, a(2) as i32).into()),
             Func::DeleteDelayMessage => Some(c.sys.delete_delay(a(1) as i32, a(2) as u16, a(3) as u16).into()),
@@ -890,7 +910,10 @@ fn pai(tb: &Tables, f: Func, args: &[i64], mut w: World) -> String {
             Func::StopNormalAttack => c.stop_normal_attack(me).into(),
             Func::UseSkill => c.use_skill(me, a(1) as i32, o(a(2))).into(),
             Func::UseItem => c.use_item(me, a(1) as i32, o(a(2))).into(),
-            Func::SelectAttackSkill => c.select_attack_skill(me, a(1) as usize).into(),
+            Func::SelectAttackSkill => match c.select_attack_skill(me, a(1) as usize) {
+                1 if first() => c.crew.select_attack_skill_result.into(),
+                r => r.into(),
+            },
             Func::CureSPC => c.cure_spc(me, a(1) as usize, a(2) as i32).into(),
             Func::CureOtherSPC => c.cure_other_spc(me, a(1) as i32).into(),
             Func::CureOnlyCharmConfusionOtherSPC => {

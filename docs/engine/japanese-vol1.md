@@ -2,8 +2,8 @@
 title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
-covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl
-worklog: 722, 724, 725
+covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue
+worklog: 722, 724, 725, 726
 ---
 
 # How Japanese Vol. 1 differs
@@ -11,7 +11,7 @@ worklog: 722, 724, 725
 The rules of Kansen Kakudai (`SLPS_251.21`) from power-on to the first town
 that are not American Infection's. Everything not named here was compared and
 is the same, for the desktop, the event scripts, Kite's movement and camera,
-and the players who walk about a town; the rest of the field's rules are not read yet
+the players who walk about a town and the party's AI; the rest of the field's rules are not read yet
 ([the plan](../../plans/japanese.md)). Addresses are INFJ's. The disc, its
 program's age and its tables are in [the Japanese discs](../disc/japanese.md).
 
@@ -280,6 +280,136 @@ The players who walk about a town (`ccRtownPC`,
   hides one (`npc_act 6`) leaves the body where it is, to be walked into.
 - The landmark of the Chaos Gate, 44, is one in every town.
 
+## The party's AI
+
+`ccAI` and `ccAISystem` are the first of the four: some 80 functions act
+differently from [Infection's](battle.md#party-ai) and some 50 of America's do
+not exist. All of this is Vol. 1 alone.
+
+**What a member does not do.** It has one routine for healing
+(`ChatCommandHealPlz`, 0x0052fa50) in place of America's twelve functions. It
+keeps no schedule of what the others are about to do, so two may see to the
+same need. It does not notice its own level going up, does not talk as it
+walks, and does not say that it is on its way back. A route to Kite in a
+dungeon is walked to its end, in sight of him or not.
+
+**Healing.** One need a frame, the first of these that it can see to: the dead,
+itself, the member with the least HP (of two alike the later slot), its own
+ailment, the others' in slot order. A skill is used 30 frames later, an item
+60. Out of battle, half the time, it asks a third member who has the skill or
+the item instead; the message then names, for an ailment, **the member who
+asked and not the one who is ill**. Healing items are banded by the upper end
+alone: one for 300 is taken for any need up to it.
+
+**Attacking.** `SelectAttackSkill` (0x0053add0) keeps one candidate, the most
+damage for its cost, where America's keeps four and draws. The skill is chosen
+on the first turn and every 180 frames of `cycle`. No item is thrown. Being
+able to act is asked once. There is no foe too far away to go after, and a
+charmed or confused member gets no special turn. A member's normal attack
+starts within its `armsRange` (300), Kite's, when the AI plays him, within
+`attackRange` (160): `ccPlayer::Attack` (0x005404b0) is a member's but for that
+and for the first turn.
+
+**Choosing a target** (`Reconnoiter`, 0x005393f0). The member goes for any
+target within its `territory`. One farther off it watches (mode 2) only when it
+has no type at all, which no foe is: it goes for that too.
+
+**Commands of the CHAT menu** are taken in any condition, asleep or paralysed
+too. A command given twice does not begin again. A refusal allows no skills
+whatever the strategy. The ocarina command does not ask whether an event or a
+menu is up, and there is no `ocarinaUseFlag`, so more than one member may play.
+
+**Messages.** The bus holds 50 waiting and 50 delivered (America 16 and 16). A
+place is free while its name is -1; `state` is never read. A need of a
+character without an AI has the name -1 as well, finds a free place, and so
+counts as seen to: nobody heals him. Of the broadcasts a member answers 1 and
+4 alone.
+
+**In a town** (`ActInTown`):
+
+- Going to Kite (`actType` 3) it plans the route first and looks for him after.
+  Arriving, it still takes its step.
+- It does not wait at a place for another (`actType` 94 and 101): 96 throws one
+  draw away and goes on to 99.
+- It arrives at a landmark within 50, not within twice its stride.
+- Keeping its distance (mode 5), at 170 it turns about and steps away no more;
+  from there to 260 it looks for a target.
+- The frames it stands count towards being stuck.
+- A member called back into the party goes to Kite at once (`actType` 3, not
+  95).
+
+**In a dungeon** `PathFindingInDungeon` (0x004c9b20) answers 0 for a goal cell
+nothing leads into, where America's answers -1; since any answer but 0 sends
+the member straight after Kite, Vol. 1's stays where it is. Four of the towns
+have landmarks (`naviMarkTable` 72, 75, 69, 122), not five.
+
+**Following** (`FollowPlayer`, 0x0052d000): the point behind Kite is all it
+arrives at, not the 120 around him; one already walking is not made to run; it
+stops with Kite's heading. What is ahead is looked for over its own width and
+stride, not 1.5 times its body's radius. A body that sets off from standing on
+a route (`MoveP2P`, 0x0052e510) always runs.
+
+**An event's commands.** `SetRemoteCmd` has none to walk, America's 2, and
+those from 3 on are one lower. The port keeps America's numbers.
+
+**What they say** (`ChatMessage*`):
+
+- One line a character for a big, a middling and a small hit, for a target
+  and for being hit, where America has three.
+- A hit is always worth a line but for a small one on a boss; being hit, every
+  third time.
+- No lines for a level gained, a present to another, a fallen member's
+  equipment, an elemental hit or guard, a target that changes conditions, or a
+  dungeon entered from a town.
+- `ChatMessageModify` (0x005316d0) copies two bytes at a time, so a long line is
+  cut at 80 bytes and never through a character.
+
+## A fight
+
+`ccChar`'s and `ccSkill`'s rules, against [Infection's](battle.md). All of this
+is Vol. 1 alone.
+
+**A hit** (`CalcBattleDamage`, 0x0051c380):
+
+- A character that is falling (`dead` 1) hits nobody.
+- `h` from 0 up is the roll itself, and then no critical, protect or drain is
+  drawn; 0 is a miss. America's 0 is a sure hit.
+- There is no Exdefense, so no immunity and no shield shown for one:
+  `ccEnemyParamData` has `itemRate` in its place.
+- The dying strike works on a boss and on a foe without an entry.
+
+**A skill's damage** (`ccSkillDamage`, 0x00521bb0). There are no elemental
+criticals: nothing is drawn for one, shown or said. What a splash takes off a
+bystander is halved after the formula and not in it, so one that misses (-1)
+hits for 0. An estimate (`ccSkillDamageValue`, 0x0053b390) with no target is -1
+for each hit, America's 0; a member announces it so. `ccSkillDamage2` (0x00522170) with a range of 0 hits nobody. The
+target is not told which skill it was: the id in its affect is always 0.
+
+**Conditions** (`_ccSkillModifyCondition`, 0x005234d0) last as long on the party
+as on a foe, in frames:
+
+| condition | Vol. 1 | America, a foe | America, the party |
+| --- | ---: | ---: | ---: |
+| paralysis, sleep | 600 | 900 | 450 |
+| charm, confusion | 300 | 600 | 300 |
+| slow, a debuff | 1800 | 1800 | 900 |
+
+A Data Drain leaves paralysis or sleep for 600 and slowness for 9000 (America
+450 and 900). Poison and curse go on while a menu is open. The effect of a
+condition is drawn in the eye view too.
+
+**Curing and paying.** The Antidote and the Restorative tell their target it was
+cured even when nothing was wrong. The SP of a buff, heal or cure may take the
+caster below 0. A skill changes no condition of a target that is down or off
+the command lists.
+
+**A skill starting** (`_ccSkillRequest`, 0x00520900) shows on the target of a
+buff or debuff, where America shows it on the target of an attack.
+
+**Being hit.** Kite's panel does not shake, and nobody hears over the bus that a
+member went down or got up. Each kill takes 1 to 3 off Kite's infection
+(`count % 3 + 1`), America's 2 to 4.
+
 ## The loading card
 
 `ccLoadDisp` (0x00193e80 - 0x001955d4) centres its lines by 20 pixels a
@@ -333,7 +463,10 @@ entry), `test_toppage_rs.py` (the top page and the board),
 `test_event_vm.py`, `test_desktop_announce_rs.py`, `test_battle_event_rs.py`,
 `test_evchar_rs.py`, `test_piros_rs.py` (the event scripts),
 `test_world_rs.py` (Kite, the camera, targets, merchants, the town's players),
-`test_evcam_rs.py` (the event cameras) and
+`test_evcam_rs.py` (the event cameras), `test_battle_party_ai_rs.py`,
+`test_battle_chat_rs.py`, `test_battle_navi_rs.py` (the party's AI),
+`test_battle_rs.py`, `test_battle_flow_rs.py`, `test_battle_fellow_rs.py`,
+`test_battle_kite_rs.py` (a fight) and
 `test_loaddisp_rs.py` (the loading card). They run with
 `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
@@ -342,5 +475,5 @@ mails, LOG IN and Orca's first talk.
 
 ## Unknown
 
-- The field's rules: the party's AI, menus, battle, items, dungeons, effects.
+- The field's rules: menus, battle, items, dungeons, effects.
 - What the Parody Mode scenes show.

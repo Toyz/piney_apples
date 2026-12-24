@@ -568,7 +568,7 @@ pub fn calc_real(t: &Tables, ch: &mut Char, flag: i32, env: &Env, ev: &mut Event
         ch.max_hp = p.max_hp;
         ch.max_sp = p.max_sp;
         if flag == 0 {
-            condition_time_count(ch, env, ev);
+            condition_time_count(t.volume, ch, env, ev);
         }
         condition_battle_effect(t, ch);
         if let Body::Spc(p) = &mut ch.body {
@@ -585,7 +585,7 @@ pub fn calc_real(t: &Tables, ch: &mut Char, flag: i32, env: &Env, ev: &mut Event
             ch.max_sp = row.max_sp;
         }
         if flag == 0 {
-            condition_time_count(ch, env, ev);
+            condition_time_count(t.volume, ch, env, ev);
         }
         condition_battle_effect(t, ch);
         let Body::Foe(f) = &mut ch.body else { return };
@@ -616,7 +616,7 @@ pub fn calc_real(t: &Tables, ch: &mut Char, flag: i32, env: &Env, ev: &mut Event
     } else {
         return;
     }
-    if flag <= 0 && env.area != 0 {
+    if (flag == 0 || (flag < 0 && !t.volume.first())) && env.area != 0 {
         ev.push(Event::DispCondition(Who::Me));
     }
 }
@@ -644,10 +644,11 @@ pub enum CondFx {
 /// confusion, charm, speed, the stat changes, regain, poison, curse), and
 /// what becomes of its effect. `ep` is the live effect's own number, `shown`
 /// is `ccSpcConditionEffectSW()` for a party character, and `eye` the eye
-/// view, in which Kite shows none. The order is in docs/engine/battle.md
-/// ("Which condition shows").
+/// view, in which Kite shows none (Japan's Vol. 1 does not ask). The order
+/// is in docs/engine/battle.md ("Which condition shows").
 pub fn disp_condition_effect(ch: &mut Char, ep: Option<i32>, shown: bool, eye: bool, volume: Volume) -> CondFx {
     let later = volume.later();
+    let eye = eye && !volume.first();
     let dead = ch.cond[cond::DEAD];
     if dead != 0 && dead != 1 {
         if ep.is_some() || later {
@@ -765,12 +766,18 @@ pub fn condition_battle_effect(t: &Tables, ch: &mut Char) {
 /// are never timed.
 const TIMED: [usize; 12] = [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13];
 
+/// Whether poison runs this frame: not while a menu is open, but in Japan's
+/// Vol. 1 (gcmn 0x0051a8f0) always.
+pub(crate) fn poison_runs(volume: Volume, env: &Env) -> bool {
+    env.menu_type == -1 || volume.first()
+}
+
 /// `ccChar::ConditionTimeCount` (gcmn 0x0056bfd0), once a frame from
 /// `CalcReal(0)`: buffs and debuffs expire; sleep, confusion, charm,
 /// paralysis and speed count down; regeneration, poison and curse tick
 /// through `EntryAffect` (9 HP, 3 poison, 10 SP, 4 curse); SP comes back
 /// naturally once a second unless cursed.
-pub fn condition_time_count(ch: &mut Char, env: &Env, ev: &mut Events) {
+pub fn condition_time_count(volume: Volume, ch: &mut Char, env: &Env, ev: &mut Events) {
     if let Some((temp, time)) = ch.temp_time_mut() {
         for i in TIMED {
             let t = time[i];
@@ -811,7 +818,7 @@ pub fn condition_time_count(ch: &mut Char, env: &Env, ev: &mut Events) {
         }
     }
     let c = &mut ch.cond;
-    if c[cond::POISON] != 0 && env.menu_type == -1 {
+    if c[cond::POISON] != 0 && poison_runs(volume, env) {
         c[cond::POISON] = c[cond::POISON].wrapping_sub(1);
         if cmod(i32::from(c[cond::POISON]), 90) == 0 && !(is_pc && ch.no_death) {
             ev.push(Event::affect(Who::Me, Who::Me, 3, at_least_1(i32::from(ch.max_hp) / 100), 0, 0));

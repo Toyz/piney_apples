@@ -14,7 +14,7 @@ use piney_data::vu0::ONE;
 use crate::chara::Char;
 use crate::event::{Event, Events, Who};
 use crate::geom;
-use crate::param::{cond, ty};
+use crate::param::ty;
 use crate::rand::Rng;
 use crate::rules::BattleCx;
 use crate::rules::damage::{self, Attack, Roll};
@@ -207,14 +207,13 @@ impl SkillRun {
         if self.status != 0 {
             return self.status;
         }
-        if let Some(c) = self.creator {
-            let d = cx.scene.chars[c].cond[cond::DEAD];
-            if !cx.scene.listed(c) || !(d == 0 || d == 1) {
-                if self.id == 1 {
-                    clear_skill(&mut cx.scene.chars[c]);
-                }
-                self.creator = None;
+        if let Some(c) = self.creator
+            && (!cx.scene.listed(c) || !damage::can_strike(t.volume, &cx.scene.chars[c]))
+        {
+            if self.id == 1 {
+                clear_skill(&mut cx.scene.chars[c]);
             }
+            self.creator = None;
         }
         if let Some(c) = self.creator
             && cx.scene.listed(c)
@@ -329,6 +328,8 @@ impl SkillRun {
             Some(tg) if scene.listed(tg) => {
                 skill::hold(t.volume, scene, creator, tg, sk, &mut e);
             }
+            // Japan's Vol. 1 holds nobody without a target.
+            None if t.volume.first() => {}
             _ => {
                 skill::hold_at(t.volume, scene, creator, (f.w2p)(self.target_pos), self.target_type, sk, &mut e);
             }
@@ -399,8 +400,10 @@ impl SkillRun {
         let (scene, ev) = (&mut *cx.scene, &mut *cx.ev);
         let target_ok =
             self.target.is_some_and(|tg| scene.listed(tg) && (!scene.chars[tg].dead() || self.id == skill::RESURRECT));
-        let creator_ok =
-            self.stype == stype::ITEM || self.creator.is_some_and(|c| scene.listed(c) && !scene.chars[c].dead());
+        // Japan's Vol. 1 does not ask after the caster.
+        let creator_ok = t.volume.first()
+            || self.stype == stype::ITEM
+            || self.creator.is_some_and(|c| scene.listed(c) && !scene.chars[c].dead());
         if target_ok && self.count == 0 && creator_ok {
             let creator = self.creator.unwrap_or(NOBODY);
             let tg = self.target.unwrap_or(NOBODY);
@@ -416,9 +419,7 @@ impl SkillRun {
                 && scene.chars[c].ty() & 5 != 0
                 && self.ty & (bits::BUFF | bits::HEAL) != 0
             {
-                let cost = t.skill(self.id).map_or(0, |s| s.cost);
-                let v = i32::from(scene.chars[c].sp) - cost;
-                scene.chars[c].sp = if v < 0 { 0 } else { v as i16 };
+                skill::pay_sp(t, &mut scene.chars[c], self.id);
             }
         }
         match self.creator {
@@ -456,9 +457,7 @@ impl SkillRun {
             && self.casting()
         {
             if self.stype == stype::SKILL {
-                let cost = t.skill(self.id).map_or(0, |s| s.cost);
-                let v = i32::from(scene.chars[c].sp) - cost;
-                scene.chars[c].sp = if v < 0 { 0 } else { v as i16 };
+                skill::pay_sp(t, &mut scene.chars[c], self.id);
             }
             clear_skill(&mut scene.chars[c]);
         }
@@ -488,7 +487,7 @@ impl SkillRun {
             // caster's on the same character.
             Some(c) => {
                 let ch = &mut chars[c];
-                match skill::cure_target(ch, &cure, &mut e) {
+                match skill::cure_target(t, ch, &cure, &mut e) {
                     None => skill::CureResult { end: false },
                     Some(pay) => skill::cure_creator(t, Some(ch), cure.sid, cure.stype, pay),
                 }
@@ -642,7 +641,7 @@ impl Skills {
         run.pos = scene.chars[cp].pos;
         run.height = scene.chars[cp].base().height;
         if let Some(tg) = tp
-            && scene.listed(tg)
+            && (scene.listed(tg) || t.volume.first())
         {
             run.target_pos = scene.chars[tg].pos;
             run.target_type = scene.chars[tg].ty();
@@ -731,7 +730,8 @@ pub fn spc_distance_to_target(volume: Volume, scene: &Scene, me: usize, tt: usiz
 /// (listed, alive, HP left). The distance on the ground between their
 /// `pos`, less the target's width, truncated, is kept in `ccPlayer` +0x238
 /// (`last_dist`); within 450 it is `CalcBattleDamage(target, skillID, 1.0,
-/// -1)` and `EntryAffect(1, dmg, skillID)`, farther a miss (-1).
+/// -1)` and `EntryAffect(1, dmg, skillID)`, farther a miss (-1). In Japan's
+/// Vol. 1 (gcmn 0x00540240) an art's blow is a normal attack's too.
 pub fn player_attack_note(cx: &mut BattleCx, me: usize, last_dist: &mut i32) {
     let Some(tg) = cx.scene.chars[me].target_char else { return };
     if !cx.scene.listed(tg) || cx.scene.chars[tg].dead() || cx.scene.chars[tg].hp == 0 {
@@ -743,10 +743,11 @@ pub fn player_attack_note(cx: &mut BattleCx, me: usize, last_dist: &mut i32) {
     *last_dist = damage::fptosi(ee::sub(d, b.base().width));
     let sid = cx.scene.chars[me].skill_id;
     if ee::le(ee::from_int(*last_dist), 0x43e1_0000) {
-        let dmg = hit_with(cx, me, tg, i32::from(sid));
-        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, sid, 0));
+        let blow = if cx.t.volume.first() { 1 } else { i32::from(sid) };
+        let dmg = hit_with(cx, me, tg, blow);
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, cx.t.told(sid.into()), 0));
     } else {
-        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, sid, 0));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, cx.t.told(sid.into()), 0));
     }
 }
 
@@ -772,11 +773,11 @@ pub fn fellow_attack_note(cx: &mut BattleCx, me: usize, arms_range: u32, dist_tg
     let sid = cx.scene.chars[me].skill_id;
     if ee::le(d, arms_range) {
         let dmg = hit_with(cx, me, tg, i32::from(sid));
-        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, sid, 0));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, cx.t.told(sid.into()), 0));
         if cx.scene.chars[me].has_ai && cx.scene.chars[tg].ty() & ty::FOE != 0 {
             cx.ev.push(Event::ChatAttack { ai: Who::Char(me), on: Who::Char(tg), dmg, sid: i32::from(sid) });
         }
     } else {
-        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, sid, 0));
+        cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, -1, cx.t.told(sid.into()), 0));
     }
 }

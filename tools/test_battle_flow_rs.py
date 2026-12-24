@@ -28,6 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_battle_rs as T  # noqa: E402
 import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 
+FIRST = volume.DISC == "infection-jp"   # Japan's Vol. 1
+
 SKO = 0x01033000        # the ccSkill under test
 ANM = 0x01034000        # a stand-in ccAnm
 NOTE = 0x01034400
@@ -64,7 +66,8 @@ def rnd_run(checks, rnd, chars):
         "count": rnd.choice((0, 0, 1, 74, 75, 76, 449, 450, rnd.randrange(0, 600))),
         "type": rnd.choice((checks.data.skills[sid]["type"],) * 3 + (rnd.getrandbits(19),)),
         "target_type": rnd.choice((6, 7, 0x20, 0x60, 0x80, 0)), "param": rnd.choice((0, 800, rnd.randrange(-5, 3000))),
-        "pos": T.rnd_pos(rnd), "target_pos": T.rnd_pos(rnd), "ac": rnd.choice((0, 0, 1, -1)),
+        "pos": T.rnd_pos(rnd), "target_pos": T.rnd_pos(rnd),
+        "ac": 0 if FIRST else rnd.choice((0, 0, 1, -1)),         # no attribute critical there
         "creator": rnd.choice(tuple(range(n)) + (-1,)), "target": rnd.choice(tuple(range(n)) + (-1,)),
         "anm": rnd.choice((0, 0, 1)),
     }
@@ -89,7 +92,7 @@ def put_run(checks, r):
     m.store(SKO, 4, r["id"])
     m.store(SKO + 8, 4, checks.data.skills[r["id"]]["va"])
     m.store(SKO + 12, 1, (r["stype"] & 15) | (r["status"] & 3) << 4 | r["modify"] << 6 | r["report"] << 7)
-    m.store(SKO + 13, 1, r["hold"] | r["force"] << 1)
+    m.store(SKO + 13, 1, r["hold"] | r["force"] << 1)       # (no `force` in Japan's Vol. 1)
     m.store(SKO + 0x10, 4, r["level"])
     g.put(SKO + 0x14, "<h", r["count"])
     m.store(SKO + 0x24, 4, r["type"])
@@ -260,7 +263,7 @@ def check_attack_note(checks, rnd):
     else:
         AIV = 0x01031000
         prm = 0x01031800
-        m.store(a + 0x128, 4, AIV)
+        m.store(a + volume.member("ccSpcChar", 0x128), 4, AIV)
         m.store(AIV + 0x14, 4, prm)
         m.store(prm + 0xC, 4, arms)
         m.store(AIV + 0xA8, 4, dist_tg)
@@ -418,6 +421,8 @@ class SkillFlowAgainstGame(T.Against):
 
     def test_rewards(self):
         self.check("level_absent", 7005)
+        if FIRST:
+            self.skipTest("no ccMenuCtrl::AreaItem on this disc")
         self.check("area_item", 7006)
 
 

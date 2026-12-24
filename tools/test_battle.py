@@ -50,6 +50,10 @@ SAVE2 = 0x01040000                          # the second save block (Mutation on
 DC_EP, DC_NEW = 0x01050000, 0x01050100      # condition effects: the old, the new
 
 
+# Japan's Vol. 1, whose functions tell nobody which skill hit.
+FIRST = volume.DISC == "infection-jp"
+
+
 class GameBattle:
     """The battle functions of gcmn.prg in the interpreter."""
 
@@ -126,8 +130,11 @@ class GameBattle:
             "effResurrect__FP6ccChar": lambda m, a, *_: rec("effResurrect", a),
             "checkPartyAnnihilation__Fv": lambda m, *_: self.annihilated,
             "ChatMessageAttack__4ccAIFP6ccCharii":
-                lambda m, a, b, c, d: rec("ChatMessageAttack", a, b, c, d),
+                lambda m, a, b, c, d: rec("ChatMessageAttack", a, b, c, 0 if FIRST else d),
         }
+        if FIRST:                               # its own two of ccEntryFlyFontNewExp
+            for name in ("ccEntryFlyFontNum__FiiPfffi", "ccEntryFlyFont__FiPcPfffi"):
+                hooks[name] = lambda m, *_: 0
         for name, fn in hooks.items():
             if self.has(name):
                 m.hooks[self.sym(name)] = fn
@@ -237,7 +244,7 @@ class GameBattle:
         m.store(va + 0x140, 4, ch.ent_root)     # entParam.entRoot; weaponPos[0] on a ccSpcChar
         # ccSpcChar.partyFlag and .ai (on an enemy these bytes are other fields)
         m.store(va + 0xE0, 4, m.load(va + 0xE0, 4) | (getattr(ch, "party_flag", 0) & 7) << 14)
-        m.store(va + 0x128, 4, AI if getattr(ch, "ai", 0) else 0)
+        m.store(va + volume.member("ccSpcChar", 0x128), 4, AI if getattr(ch, "ai", 0) else 0)
 
     def put_spc(self, pc, pva):
         self.put(pva + 8, "<i", pc.type)
@@ -285,7 +292,7 @@ class GameBattle:
     def put_env(self, env):
         self.env = env
         self.m.store(SAVE + 0x6771, 1, env.plcol)
-        self.put(MENU + 0xFE, "<h", env.menu_flag)
+        self.put(MENU + volume.member("ccMenuCtrl", 0xFE), "<h", env.menu_flag)
         self.m.store(GAME + 0x14, 4, env.area)
         self.m.store(GAME + 0x58, 4, env.in_battle)
         self.m.store(SYS + 0x358, 4, env.count)
@@ -346,8 +353,8 @@ class GameBattle:
         m.store(self.cmnd_obj, 4, 0)
         self.set_rand(state)
         self.put(SCRATCH + 0x100, "<h", ac_flag)
-        ret = m.call(self.sym("ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParamRsi"),
-                     (ATT, TGT, SKILL, SCRATCH + 0x100, sid))
+        args = (ATT, TGT, SKILL) if FIRST else (ATT, TGT, SKILL, SCRATCH + 0x100, sid)
+        ret = m.call(self.sym("ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParamRsi"), args)
         out = {"ret": self.b.s32(ret), "ac": self.shorts(SCRATCH + 0x100, 1)[0],
                "rand": self.rand_now(), "calls": self.calls,
                "tgt": self.read_char(TGT, TGT_P, tgt.type & self.b.PC_TYPES)}
@@ -411,8 +418,9 @@ class GameBattle:
         m.store(ATT + 0xBC, 4, TGT)
         m.store(TGT + 0xBC, 4, 0)
         ret = m.call(self.sym("ccSkillDamageValue__FP6ccCharP6ccChari"), (ATT, TGT, sid))
-        out = (self.b.s32(ret), m.load(self.sym("SkillDamageValueAttributeCritical"), 4),
-               m.load(self.sym("SkillDamageValueAttributeGuard"), 4))
+        out = (self.b.s32(ret),) + tuple(
+            m.load(self.sym(f"SkillDamageValueAttribute{k}"), 4) if not FIRST else 0
+            for k in ("Critical", "Guard"))
         for f in rows:
             self.restore(f.row["va"], 0x68)
         return out
@@ -923,6 +931,7 @@ CHECKS = ("damage", "protect", "skill_damage", "skill_damage_value", "recovery",
           "level", "modify_condition", "condition_success", "exp", "erosion", "exdefense")
 
 
+@unittest.skipIf(FIRST, "battle.py is the later volumes' rules; test_battle_rs.py runs Vol. 1 of Japan's")
 @unittest.skipUnless(os.path.exists(ELF), "game executable not present")
 class TestBattle(unittest.TestCase):
     @classmethod

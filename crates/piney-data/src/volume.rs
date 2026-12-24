@@ -263,6 +263,12 @@ impl Volume {
         self.revision() >= Revision::QuaJp
     }
 
+    /// Japanese Infection, the oldest program of the eight: much of what
+    /// America's Infection rewrote is in its first form there alone.
+    pub fn first(self) -> bool {
+        self.revision() == Revision::InfJp
+    }
+
     /// The disc of the same region with this game.
     pub const fn sibling(self, game: Game) -> Volume {
         self.region().volume(game)

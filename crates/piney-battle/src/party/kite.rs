@@ -21,7 +21,7 @@ use crate::party::motion::{Keep, Movement};
 use crate::party::navi::NaviWorld;
 use crate::rand::Rng;
 use crate::rules::BattleCx;
-use crate::rules::damage::fptosi;
+use crate::rules::damage::{estimate, fptosi};
 use crate::rules::exp::Party;
 use crate::rules::flow;
 use crate::rules::skill;
@@ -430,7 +430,7 @@ pub fn from_spc(scene: &mut Scene, crew: &Crew, me: usize) {
 impl Cx<'_> {
     /// Japan's Vol. 1, the first cut of his code.
     fn first(&self) -> bool {
-        self.t.volume.revision() == Revision::InfJp
+        self.t.volume.first()
     }
 
     /// Japan's Vols. 1 and 2, before America's Vol. 1.
@@ -493,30 +493,13 @@ impl Cx<'_> {
         self.crew.sys_msg_id(me) as u16
     }
 
-    /// `ccSkillDamageValue(this, tp, sid)` (gcmn 0x00594e90); 0 for no
-    /// target (it is not on the lists).
-    fn value(&self, me: usize, tp: Option<usize>, sid: i32) -> i32 {
-        let Some(tp) = tp else { return 0 };
-        let (a, b) = (self.scene.listed(me), self.scene.listed(tp));
-        crate::rules::damage::skill_damage_value(
-            self.t,
-            &self.scene.view(me),
-            &self.scene.view(tp),
-            sid,
-            a,
-            b,
-            &Env::default(),
-        )
-        .dmg
-    }
-
     /// The damage a started skill will do, announced to the party:
     /// `ccAISysMsgSendP(0x10008, -1, id, id, 0, 0, value, target)`.
     fn announce(&mut self, me: usize, sid: i32) {
         let tp = self.scene.chars[me].target_char;
         let a = self.msg_id(me);
         let b = self.msg_id(me);
-        let v = self.value(me, tp, sid);
+        let v = estimate(self.t, self.scene, me, tp, sid);
         self.crew.send(SysMsg::new(0x10008, a, b).carrying(v, tp), 0);
     }
 
@@ -1666,7 +1649,7 @@ pub fn condition_time_count(cx: &mut Cx, me: usize) {
         }
     }
     let c = &mut cx.scene.chars[me];
-    if c.cond[cond::POISON] != 0 && env.menu_type == -1 {
+    if c.cond[cond::POISON] != 0 && crate::chara::poison_runs(cx.t.volume, &env) {
         c.cond.v[cond::POISON] = c.cond[cond::POISON].wrapping_sub(1);
         if cmod(i32::from(c.cond[cond::POISON]), 90) == 0 && !(is_pc && c.no_death) {
             let v = at_least_1(i32::from(c.max_hp) / 100);
@@ -1965,8 +1948,14 @@ fn motion(cx: &mut Cx, me: usize) {
 /// `firstTime`: every 180th `cycle` he may choose an art or spell, then the
 /// normal attack starts within `armsRange`, a skill within its `triggerRange`.
 /// Returns 1 done, -1 out of range, 0 unable (the rules: docs/engine/battle.md).
+/// In Japan's Vol. 1 (gcmn 0x005404b0) it is a member's.
 pub fn attack(ctx: &mut ai::Ctx, me: usize, tp: usize, _n: i32) -> i32 {
     from_spc(ctx.scene, ctx.crew, me);
+    if ctx.t.volume.first() {
+        let r = ctx.attack_first(me, tp, ai::Attacker::Kite);
+        from_spc(ctx.scene, ctx.crew, me);
+        return r;
+    }
     let r = attack_body(ctx, me, tp);
     to_spc(ctx.scene, ctx.crew, me);
     r
@@ -2063,11 +2052,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
         let target = ctx.scene.chars[me].target_char;
         let id = ctx.crew.sys_msg_id(me) as u16;
         let sid = if item { ctx.t.item(s0).map_or(0, |p| p.skill_id) } else { s0 };
-        let v = target.map_or(0, |t| {
-            let (a, b) = (ctx.scene.listed(me), ctx.scene.listed(t));
-            let (cp, tc) = (ctx.scene.view(me), ctx.scene.view(t));
-            crate::rules::damage::skill_damage_value(ctx.t, &cp, &tc, sid, a, b, &Env::default()).dmg
-        });
+        let v = estimate(ctx.t, ctx.scene, me, target, sid);
         ctx.crew.send(SysMsg::new(0x10008, id, id).carrying(v, target), 0);
     }
     1
