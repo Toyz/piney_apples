@@ -107,6 +107,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eemu
 import image  # noqa: E402
+from volume import member  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 
 # ccVoiceRequest's field voice groups: (group, voice file, table).
 FIELD_VOICE = (
@@ -592,7 +593,7 @@ class VoiceEe(Ee):
                 m.store(CBASE + 0x08, 4, ty)
                 m.store(CBASE + 0x0C, 2, c & 0xFFFF)
                 m.store(self.sym("eventMng"), 4, EVMNG)
-                m.store(EVMNG + 0x78C, 4, ev)
+                m.store(EVMNG + member("ccEvent", 0x78C), 4, ev)
                 self.call("ccWordsPlay__FiP6ccChar", sid & 0xFFFFFFFF, CHAR)
             elif word == "skill":
                 self.call("skillVoicePlay__Fv")

@@ -64,7 +64,7 @@ impl MapSystem for Steam {
                     v: [vx, vy, vz, ONE],
                     s: ee::from_int(s),
                     life: st.life,
-                    t: 109,
+                    t: if env.volume.first() { 101 } else { 109 },
                     fade_in: 512,
                     fade_out: 32,
                 }));

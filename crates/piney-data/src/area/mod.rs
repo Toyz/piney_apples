@@ -9,7 +9,7 @@
 
 use crate::dungeon;
 use crate::store::{Load, Store, Table};
-use crate::volume::{Game, Volume};
+use crate::volume::{Game, Region, Volume};
 
 /// `sizeof(WORDPARAM)`.
 pub const WORDPARAM_SIZE: u32 = 0x30;
@@ -460,9 +460,10 @@ pub fn sim_generate_code(t: &AreaTables, a: i32, b: i32, c: i32, server: i32, fl
                 }
             }
         }
-        // Infection's cases for areas 71 and 47, written inline; from
-        // Mutation on the lookups' substitutes carry them.
-        if t.substitutes.is_empty() {
+        // American Infection's cases for areas 71 and 47, written inline;
+        // from Mutation on the lookups' substitutes carry them, and the
+        // Japanese Vol. 1 has neither.
+        if t.substitutes.is_empty() && t.volume.region() == Region::America {
             if event == 71 && flag71 {
                 base.enemy_ofs = 119;
                 base.item_ofs = 119;

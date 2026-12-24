@@ -62,7 +62,7 @@ def build():
 
 def ask(requests, *args):
     """The example's answers, one parsed JSON value per request."""
-    p = subprocess.run([EXAMPLE, str(volume.number()), *args], input="\n".join(requests) + "\n",
+    p = subprocess.run([EXAMPLE, str(volume.port_id()), *args], input="\n".join(requests) + "\n",
                        capture_output=True, text=True, check=True)
     out = [json.loads(line) for line in p.stdout.splitlines()]
     if len(out) != len(requests):
@@ -258,7 +258,7 @@ class TestFieldRust(unittest.TestCase):
             objects += len(py["objects"])
             covers += len(py["covers"])
         self.assertEqual(bad, [], f"{len(bad)} of {len(cases)} differ")
-        self.assertGreaterEqual(len(cases), 100)
+        self.assertGreaterEqual(len(cases), 98 if volume.JAPAN else 100)
         types = {int(req.split()[2]) for _e, req, _fl in cases}
         print(f"\n{len(cases)} story areas, 0 mismatches: field types {sorted(types)}, {objects} objects, "
               f"{covers} cover tiles", file=sys.stderr)

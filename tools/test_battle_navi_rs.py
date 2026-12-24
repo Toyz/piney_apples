@@ -483,7 +483,7 @@ class NaviGame(PA.AiMemory):
         g.put(TB.GAME + 0x24, "<i", gm["field_24"])
         self.field_type, self.field_attr = gm["field_type"], gm["field_attr"]
         g.env.menu_type = gm["menu_type"]
-        g.put(EVENT_MNG + 0x78C, "<i", gm["event_lock"])
+        g.put(EVENT_MNG + volume.member("ccEvent", 0x78C), "<i", gm["event_lock"])
         g.put(self.p_sbc, "<h", gm["spc_battle_condition"])
         g.put(self.p_pstrat, "<i", gm["party_strategy"])
         m.store(self.p_player, 4, self.va(gm["player"]) if gm["player"] >= 0 else 0)

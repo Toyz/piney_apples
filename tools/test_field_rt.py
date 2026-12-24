@@ -281,6 +281,8 @@ class FieldGame(tw.Field):
     def town_forward(self, mm, anm, spd):
         f = self.anims[self.cur].forward(self.time, spd & 0xFFFFFFFF)
         self.time = f.time
+        if f.pose_at is not None:
+            self.posed = (self.cur, f.pose_at)
         return int(f.ended)
 
     # --- the area's globals ---------------------------------------------------

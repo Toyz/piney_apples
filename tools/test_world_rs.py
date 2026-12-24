@@ -262,8 +262,9 @@ class Field:
     def head_hooks(self):
         """The bone of his head, which CameraPosCalc finds and composes with
         _SetLWMatrix: where the probe has it in the pose the last frame left
-        under the root last set (its chain is the game's, bit for bit:
-        test_weapon), asked for in the eye view only."""
+        under his place and heading, from which Main has just set the root
+        (its chain is the game's, bit for bit: test_weapon), asked for in the
+        eye view only."""
         from eemu import _cstr
         m, sym = self.m, self.sym
         tbl = sym("playerAnimTbl")
@@ -275,20 +276,15 @@ class Field:
         def find(mm, clump, name, *a):
             return HEAD if _cstr(mm, name) == b"OBJ_t0 head" else 0
 
-        def root(mm, coord, pos, dirc, *a):
-            if coord == ANM:
-                self.root = self.rvec(pos, 3) + self.rvec(dirc, 3)
-            return 0
-
         def place(mm, coord, *a):
             if coord == HEAD and mm.load(TCAM + 0x5C, 4) == 1:
                 name, time = self.posed
-                self.probe.stdin.write("weapon " + hexs(acts.index(name), time, *self.root) + "\n")
+                root = self.rvec(PLAYER + 0x40, 3) + self.rvec(PLAYER + 0x60, 3)
+                self.probe.stdin.write("weapon " + hexs(acts.index(name), time, *root) + "\n")
                 self.probe.stdin.flush()
                 self.vec(HEAD, json.loads(self.probe.stdout.readline())["head"])
             return 0
         m.hooks[sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult")] = find
-        m.hooks[sym("SetMatrix_PosRotZYX__7ccCoordFPfPf")] = root
         m.hooks[sym("_SetLWMatrix__7ccCoordFv")] = place
 
     def __del__(self):
@@ -351,7 +347,7 @@ class Field:
         self.rand = Rand(seed)
         self.events = []
         self.cur, self.time = "ANM_ctu1nut2", 0
-        self.posed, self.root = (self.cur, 0), [pos[0], pos[1], pos[2], 0, 0, dircz]
+        self.posed = (self.cur, 0)
         # The port's fresh save, made by the game's own boot (Init's buttons
         # and options), then the scenario's camera mode and scheme.
         m.mem[SAVE:SAVE + 0x8530] = test_save_init_rs.fresh_save(ELF)

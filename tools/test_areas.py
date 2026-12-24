@@ -24,6 +24,9 @@ OTHERS = [os.path.join(ROOT, "work", v, "disc", e) for v, e in
           (("mutation", "SLUS_205.62"), ("outbreak", "SLUS_205.63"),
            ("quarantine", "SLUS_205.64"))]
 
+# Bursting Passed Over Aqua Field, by the words' IDs.
+FIRST_AREA = 0, 13, 26
+
 WM, WP, GAME, SAVE = 0x01800000, 0x01801000, 0x01802000, 0x01810000
 
 
@@ -90,14 +93,16 @@ class TestAreas(unittest.TestCase):
         cls.data = areas.Data(ELF)
 
     def test_first_area(self):
-        r = self.areas.generate(self.data, "Bursting", "Passed Over", "Aqua Field", 0)
+        r = self.areas.generate(self.data, *FIRST_AREA, 0)
         self.assertEqual(r["code"], 13026)
         self.assertEqual(r["event"], 14)
 
     def test_counts(self):
-        # One more event from Mutation on.
-        self.assertEqual(len(self.data.words), 305)
-        self.assertEqual(len(self.data.events), 126 if volume.NAME == "infection" else 127)
+        # One more event from Mutation on; the Japanese Vol. 1 is without
+        # six words and the areas 118 to 125.
+        first = volume.DISC == "infection-jp"
+        self.assertEqual(len(self.data.words), 299 if first else 305)
+        self.assertEqual(len(self.data.events), 118 if first else 126 if volume.NAME == "infection" else 127)
 
     def test_areas_match_game(self):
         check_volume(self, self.eemu, self.areas, self.prog, self.data, 60)
@@ -114,11 +119,12 @@ class TestAreas(unittest.TestCase):
                 self.assertEqual(m.call(fn, (WM,)), self.areas.FIELD_ATTRIB[ft][w], (ft, w))
 
     def test_first_area_enemies(self):
-        r = self.areas.generate(self.data, "Bursting", "Passed Over", "Aqua Field", 0)
+        r = self.areas.generate(self.data, *FIRST_AREA, 0)
         e = self.areas.enemies(self.data, r, 0)
         self.assertEqual((e["listType"], e["rank"]), (6, 0))
         # Each disc's own enemy list table orders them.
-        want = (["Goblin", "Mad Grass", "Disco Knife"] if volume.NAME in ("infection", "mutation")
+        want = (["マッドグラス", "パラパラナイフ", "ゴブリン"] if volume.JAPAN
+                else ["Goblin", "Mad Grass", "Disco Knife"] if volume.NAME in ("infection", "mutation")
                 else ["Mad Grass", "Disco Knife", "Goblin"])
         self.assertEqual([n for _, n in e["enemies"]], want)
 

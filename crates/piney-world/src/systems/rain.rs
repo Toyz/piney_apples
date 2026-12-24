@@ -151,9 +151,13 @@ impl Thunder {
 
 /// The thunder's sound: 236 on Infection, 235 from Mutation on, whose
 /// `DrawRain` passes one less (MUT gcmn 0x005d43d4, OUT 0x005d1c90, QUA
-/// 0x004c46f0).
+/// 0x004c46f0); 41 on the Japanese Vol. 1, which lacks that row.
 fn thunder_se(volume: piney_data::volume::Volume) -> i32 {
-    if volume.later() { 235 } else { 236 }
+    match volume {
+        v if v.first() => 41,
+        v if v.later() => 235,
+        _ => 236,
+    }
 }
 
 impl MapSystem for Thunder {

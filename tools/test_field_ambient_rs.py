@@ -137,8 +137,9 @@ class Game:
         m.hooks[sym("SetRenderState__5ccEffF20CC_RENDER_STATE_TYPEi")] = nop
         m.hooks[sym("SetActiveLayer__9WORLD_MANFi")] = self.set_layer
         m.hooks[sym("effSmoke__FPfPffiiUsUs")] = self.eff_smoke
-        m.hooks[sym("ccSeOn__Fi")] = lambda mm, a0, *a: self.ops.append(["se", a0]) or 0
-        m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, a0, a1, *a: self.ops.append(["se3d", a0, self.vec(a1)]) or 0
+        se = volume.engine_se
+        m.hooks[sym("ccSeOn__Fi")] = lambda mm, a0, *a: self.ops.append(["se", se(a0)]) or 0
+        m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, a0, a1, *a: self.ops.append(["se3d", se(a0), self.vec(a1)]) or 0
         m.hooks[sym("tobjSeLoopStart__FPf")] = self.tobj_se_start
         m.hooks[sym("tobjSeLoop__FPff")] = lambda mm, a0, *a: self.ops.append(
             ["seloop", self.vec(a0, 3), mm.f[12]]) or 0
@@ -159,7 +160,9 @@ class Game:
                      "Duplicate__7ccModelFUi", "SetSmallMESH__5FIELDFiiP7ccModel",
                      "CalcQuadVertexNormal__5FIELDFv", "CalcVertexColor__5FIELDFPfP14ccDistantLight",
                      "GetAmbient__9ccDrawEnvFPf", "HitEnable__8FOBJECT2Fv", "SetPosition__6FCOVERFiiiP5FIELDP8ccStreamPcf",
-                     "DrawMiniMap__5WORLDFv", "MakePacket__16ccBufferSamplingFP7ccLayer", "LockBlt__13ccBltGrpChunkFv",
+                     "DrawMiniMap__5WORLDFv", "LockBlt__13ccBltGrpChunkFv",
+                     "MakePacketBufferSampling__7ccLayerFP16ccBufferSampling" if volume.JAPAN else
+                     "MakePacket__16ccBufferSamplingFP7ccLayer",
                      "UnlockBlt__13ccBltGrpChunkFv", "MakePacketLoadData__13ccBltGrpChunkFP7ccLayer",
                      "DrawObject__5WORLDFv", "DrawMesh__5WORLDFv", "Draw__8FOBJECT2Fv",
                      "MakePacketDrawBuffTrans__7ccLayerFP10ccTexChunk",
@@ -265,7 +268,9 @@ class Game:
                  m.load(w + 0x53B8, 4): "lake2"}
         known.pop(0, None)
         if t:
-            known.update({m.load(t + 0x40, 4): "tobj", m.load(t + 0x44, 4): "runner0", m.load(t + 0x48, 4): "runner1"})
+            known[m.load(t + volume.member("TOBJ", 0x40), 4)] = "tobj"
+            if not volume.JAPAN:    # Vol. 1 there has no sleigh
+                known.update({m.load(t + 0x44, 4): "runner0", m.load(t + 0x48, 4): "runner1"})
         what = known.get(a)
         if what is None:
             return 0
@@ -512,7 +517,7 @@ class Probe:
         env = dict(os.environ)
         subprocess.run(["cargo", "build", "--release", "-q", "-p", "piney-world", "--example", "ambient_probe"],
                        cwd=ROOT, check=True, env=env)
-        self.p = subprocess.Popen([EXAMPLE, volume.ISO, str(volume.number())], stdin=subprocess.PIPE,
+        self.p = subprocess.Popen([EXAMPLE, volume.ISO, str(volume.port_id())], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, text=True)
 
     def ask(self, line):
@@ -671,13 +676,15 @@ class AmbientAgainstGame(unittest.TestCase):
         server: Init, Generate and 1,000 frames of a walk; and every kind
         of picture among them."""
         self.assertEqual(sweep(1000, 1), 0)
-        # The thunder: sound 236 on Infection, 235 from Mutation on.
-        thunder = "se:236" if volume.NAME == "infection" else "se:235"
+        # The thunder: sound 236 on Infection, 235 from Mutation on, 41 on
+        # the Japanese Vol. 1.
+        thunder = "se:41" if volume.JAPAN else "se:236" if volume.NAME == "infection" else "se:235"
         for k in ("flash:", thunder, "se3d:43", "seloop:", "smoke:", "mask:", "model:bird", "model:haze", "model:tobj",
                   "model:lake0", "model:lake1", "model:lake2", "lakeuv:", "bg:", "bgv:", "bgu:",
-                  "model:runner0", "eff:EFF_sfp8thu1", "eff:EFF_sflenz_1", "eff:EFF_sfzdigi1", "eff:EFF_sfzfir1",
-                  "eff:EFF_sfpfir_2", "eff:EFF_sfa8fir1", "eff:EFF_sfg8sno1", "eff:EFF_sfh8sno1"):
+                  "eff:EFF_sfp8thu1", "eff:EFF_sflenz_1", "eff:EFF_sfzdigi1", "eff:EFF_sfzfir1", "eff:EFF_sfpfir_2",
+                  "eff:EFF_sfa8fir1", "eff:EFF_sfg8sno1", "eff:EFF_sfh8sno1"):
             self.assertIn(k, SEEN)
+        self.assertEqual("model:runner0" in SEEN, not volume.JAPAN)
 
 
 def main():

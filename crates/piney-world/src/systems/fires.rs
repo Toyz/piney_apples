@@ -65,7 +65,8 @@ impl MapSystem for Fires {
             }
             let mut v = ee::apply(&m, [ONE, 0, 0, ONE]);
             v[2] = ee::add(v[2], 0x4020_0000);
-            let s = Smoke { pos, v, s: ONE, life: 8, t: 208, fade_in: 512, fade_out: 32 };
+            let t = if cx.core.hits.volume.first() { 200 } else { 208 };
+            let s = Smoke { pos, v, s: ONE, life: 8, t, fade_in: 512, fade_out: 32 };
             cx.events.push(MapEvent::Smoke(s));
         }
     }

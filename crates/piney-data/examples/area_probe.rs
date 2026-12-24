@@ -11,7 +11,7 @@ use std::io::{BufRead, Write};
 use piney_data::area::{self, AreaCode, AreaTables, EvArea};
 use piney_data::iso::Iso;
 use piney_data::store::Table;
-use piney_data::volume::Volume;
+use piney_data::volume::Game;
 use piney_probe::{Command, Rest};
 
 fn code_json(t: &AreaTables, r: &AreaCode, crisis: bool) -> String {
@@ -54,7 +54,7 @@ fn code_json(t: &AreaTables, r: &AreaCode, crisis: bool) -> String {
 /// The test's requests, numbers in decimal.
 #[derive(Command)]
 enum Req {
-    /// SimGenerateCode with flag 71 as given, on the volume `volume`;
+    /// SimGenerateCode with flag 71 as given, `volumeNum` being `volume`;
     /// `crisis` the crisis byte for the dungeon types.
     Gen {
         a: i32,
@@ -63,7 +63,7 @@ enum Req {
         server: i32,
         flag71: bool,
         crisis: bool,
-        volume: u32,
+        volume: i32,
     },
     Protect {
         event: i32,
@@ -105,7 +105,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let json = match Req::parse(&line?)? {
             Req::Gen { a, b, c, server, flag71, crisis, volume } => {
                 let mut t = tables.clone();
-                t.volume = Volume::from_id(volume).ok_or("volume: 1-8")?;
+                t.volume = t.volume.sibling(Game::from_number(volume).ok_or("volume: 1-4")?);
                 match area::sim_generate_code(&t, a, b, c, server, flag71) {
                     Some(r) => code_json(&t, &r, crisis),
                     None => "null".to_string(),

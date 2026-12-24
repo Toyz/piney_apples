@@ -47,6 +47,8 @@ OTHERS = [os.path.join(ROOT, "work", v, "disc", e) for v, e in
 W, FLD, WM, WP, GAME, SAVE, SYS, CC3D = (0x01000000, 0x01010000, 0x01200000, 0x01201000,
                                          0x01202000, 0x01300000, 0x01310000, 0x01320000)
 HEAP, HEAP_END = 0x01400000, 0x01c00000
+# Bursting Passed Over Aqua Field, by the words' IDs.
+FIRST_AREA = 0, 13, 26
 # Scratch structures the render tests build: a FIELD_MESH and FCOVER, a
 # model with its mmat and vertex, normal and colour arrays, a ccObj, a light
 # and an ambient vector.
@@ -482,7 +484,7 @@ class TestField(unittest.TestCase):
             self.check(rnd.getrandbits(32), ft, rnd.randrange(4), rnd.randrange(3), rnd.randrange(3))
 
     def test_first_story_area(self):
-        area, fl = self.field.from_words(self.data, "Bursting", "Passed Over", "Aqua Field")
+        area, fl = self.field.from_words(self.data, *FIRST_AREA)
         self.assertEqual(area["fieldSeed"], 1420855)
         self.assertEqual(fl.init_draws, 0)
 
@@ -499,7 +501,7 @@ class TestField(unittest.TestCase):
 
     def render_field(self):
         """The first story area: a lake, hidden chips, hills."""
-        _area, fl = self.field.from_words(self.data, "Bursting", "Passed Over", "Aqua Field")
+        _area, fl = self.field.from_words(self.data, *FIRST_AREA)
         return fl.generate()
 
     def test_heights_match_game(self):

@@ -205,7 +205,7 @@ impl World {
         // GO(0): hackFlag 2 for every area, 3 when the save's crisis byte is
         // set, before it branches to the town (the menu's noise reads it,
         // event-vm.md's phase 4). ccGetStartPositions: StartPos.
-        carry.world_man.hack = if crisis { 3 } else { 2 };
+        carry.world_man.hack = if crate::area::crisis_hacks(volume, crisis) { 3 } else { 2 };
         carry.gcmn.start_pos = carry::StartPos { lead: pos, rot, members: starts };
         let scheme = Scheme::new(i32::from(carry.state.save.u8(offset::CAM_TYPE) as i8));
         let mode = carry.state.save.u8(offset::CAMERA_MODE) as i8;

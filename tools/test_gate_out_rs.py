@@ -34,7 +34,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
+from volume import member, va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 import test_world_rs as tw  # noqa: E402
 
 M32 = 0xFFFFFFFF
@@ -49,6 +49,8 @@ SPC_MANAGER = inf_va(0x00730340)
 GAME, WM, PL, W1, W2, MK, PARENT, HEAP = (0x01800000, 0x01801000, 0x01802000, 0x01803000, 0x01803100, 0x01803200,
                                           0x01803800, 0x01810000)
 ANM = 0x01804000
+# ccPlayer's blades: OBJ_t0 l hand and OBJ_t0 r hand.
+HANDS = tuple(member("ccSpcChar", off) for off in (0x12C, 0x130))
 
 
 def f2b(x):
@@ -169,8 +171,8 @@ class Game:
         m.store(GHO_ARMS, 4, st["arms"])
         m.store(W1 + 0xA2, 1, 3 if st["disp"] else 0)
         m.store(W2 + 0xA2, 1, 3 if st["disp"] else 0)
-        m.store(PL + 0x12C, 4, W1)
-        m.store(PL + 0x130, 4, W2)
+        m.store(PL + HANDS[0], 4, W1)
+        m.store(PL + HANDS[1], 4, W2)
         m.store(GHO_FLAG, 4, int(st["flag"]))
         m.store(PL + 0x200, 1, int(st["camflag"]))
         m.store(PL + 0xE0, 4, st["flags"])

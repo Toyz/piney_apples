@@ -106,7 +106,7 @@ def build():
 
 
 def ask(lines):
-    p = subprocess.run([EXAMPLE, str(volume.number())], input="\n".join(lines) + "\n", capture_output=True, text=True, cwd=ROOT)
+    p = subprocess.run([EXAMPLE, str(volume.port_id())], input="\n".join(lines) + "\n", capture_output=True, text=True, cwd=ROOT)
     out = p.stdout.splitlines()
     if p.returncode:
         raise RuntimeError(f"se3d_probe failed on request {len(out)}: {lines[len(out)]}\n{p.stderr[-2000:]}")

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-740 entries: audio 57, battle 199, build 77, content 8, decomp 48, disc 10, engine 79, format 20, iop 3, render 159, save 33, script 74, test 319, tooling 90, ui 156, video 20, volumes 149, world 221. 220 entries still have open questions - [listed below](#still-open).
+741 entries: audio 57, battle 199, build 77, content 8, decomp 48, disc 10, engine 79, format 20, iop 3, render 159, save 33, script 74, test 320, tooling 90, ui 156, video 20, volumes 150, world 222. 220 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -752,6 +752,7 @@ The [reference](docs/README.md) says what is true now.
 | 738 | [The doors that lead elsewhere in story areas 52 and 88](worklog/0738-the-doors-that-lead-elsewhere-in-story-areas-52-and-88.md) | 2026-12-24 | world, engine, test |
 | 739 | [The dungeons of Japan's Vol. 1](worklog/0739-the-dungeons-of-japan-s-vol-1.md) | 2026-12-24 | world, volumes, test |
 | 740 | [The maps of Japan's Vol. 1](worklog/0740-the-maps-of-japan-s-vol-1.md) | 2026-12-24 | world, ui, volumes, test |
+| 741 | [The fields of Japan's Vol. 1](worklog/0741-the-fields-of-japan-s-vol-1.md) | 2026-12-24 | world, volumes, test |
 
 ## Still open
 

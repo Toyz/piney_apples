@@ -191,6 +191,26 @@ const fn arena(fields: &'static [i32], file: &'static str) -> StoryMapDef {
 }
 
 pub static ARENA_1: StoryMapDef = arena(&[1], STAGES[1]);
+
+/// Skeith's arena on the Japanese Vol. 1 (gcmn 0x003e8670, `Draw`
+/// 0x003ea060): its clouds stand still, and the reflection model is made
+/// and never drawn, so Skeith's magic has no layer to switch.
+pub static ARENA_FIRST: StoryMapDef = StoryMapDef {
+    first: true,
+    blocks: &[BlockDef {
+        systems: &[SystemDef::Models(&MODELS), SystemDef::Sky(&SKY), SystemDef::Bobbing(&())],
+        order: &[
+            Step::Run(Kind::Sky, Hook::Draw),
+            Step::Run(Kind::Models, Hook::Pass(DrawPass::Obj)),
+            Step::Run(Kind::Models, Hook::Pass(DrawPass::Floor)),
+            Step::Run(Kind::Firefly2, Hook::Draw),
+            Step::Run(Kind::Bobbing, Hook::Draw),
+        ],
+        ..STAGE
+    }],
+    systems: &[SystemDef::Firefly2(&FIREFLIES_DEF)],
+    ..arena(&[1], STAGES[1])
+};
 pub static ARENA_2: StoryMapDef = arena(&[2], STAGES[2]);
 pub static ARENA_3: StoryMapDef = arena(&[3], STAGES[3]);
 pub static ARENA_4: StoryMapDef = arena(&[4], STAGES[4]);

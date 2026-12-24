@@ -3,7 +3,8 @@
 //! (`ANM_sft1s1a` of `t1`), Θ's balloon (`sft2bas1a`, its cloth
 //! scrolling), Λ's whale (`se3_5wh1a`), Σ's (`sft4s1a`, standing), Ω's
 //! sleigh (`sft5sle0` and two runners, `ANM_sft5run0`). Its cloth scrolls
-//! are `Move`'s statics, which outlive every field.
+//! are `Move`'s statics, which outlive every field. The Japanese Vol. 1
+//! (0x00572b20) has the first three alone, so Σ and Ω roll for none.
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
@@ -11,6 +12,7 @@ use std::borrow::Cow;
 use piney_data::Result;
 use piney_data::ccs::ObjId;
 use piney_data::names;
+use piney_data::volume::Volume;
 use piney_desktop::ClothStatics;
 use piney_desktop::assets::SceneFile;
 
@@ -167,7 +169,8 @@ impl Traveller {
 
 /// One of the frame's draws: TOBJ's animation (0) or a runner's (1, 2), its
 /// matrix, transparency and shadow (`ccShadowModel::Draw`'s length, three
-/// times its height, and transparency, `(256 alpha + 1) / 2`).
+/// times its height, twice on the Japanese Vol. 1, and transparency,
+/// `(256 alpha + 1) / 2`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TobjDraw {
     pub play: usize,
@@ -202,12 +205,13 @@ struct Made {
 }
 
 impl Tobj {
-    /// `Generate`'s roll on servers 0-4, `TOBJ::Init` (Δ's airship and
+    /// `Generate`'s roll on the servers with one, `TOBJ::Init` (Δ's airship and
     /// Λ's whale start their hum, `tobjSeLoopStart`), and its file.
     pub fn new(_: &'static (), cx: &mut BuildCx) -> Result<Tobj> {
         let server = cx.field.expect("a field's TOBJ").server;
         let mut tobj = None;
-        if (0..=4).contains(&server) && cx.rng.below(100) >= 86 {
+        let last = if cx.volume.first() { 2 } else { 4 };
+        if (0..=last).contains(&server) && cx.rng.below(100) >= 86 {
             tobj = Some(Traveller::new(server as u32, &mut *cx.rng));
             if matches!(server, 0 | 2) {
                 cx.made.push(MapEvent::SeLoopStart);
@@ -247,7 +251,7 @@ impl Tobj {
     /// matrix at its place; `tobjSeLoop` while its transparency is not 0
     /// (Ω's sleigh calls too, but nothing started a hum for it); Ω's
     /// runners where its animation puts their dummies.
-    fn draw_tobj(&mut self, out: &mut Vec<MapEvent>) {
+    fn draw_tobj(&mut self, volume: Volume, out: &mut Vec<MapEvent>) {
         self.drawn.clear();
         let Some(t) = &mut self.tobj else { return };
         if t.sleep != 0 {
@@ -279,7 +283,8 @@ impl Tobj {
         if t.far {
             return;
         }
-        let shadow = (ee::mul(0x4040_0000, t.pos[2]), ((ee::to_int(ee::mul(0x4380_0000, t.alpha)) + 1) >> 1) as u8);
+        let length = if volume.first() { 0x4000_0000 } else { 0x4040_0000 };
+        let shadow = (ee::mul(length, t.pos[2]), ((ee::to_int(ee::mul(0x4380_0000, t.alpha)) + 1) >> 1) as u8);
         let (rot, server) = (t.rot, t.server);
         self.drawn.push(TobjDraw { play: 0, matrix: m, alpha: shown, shadow });
         if server == 4 {
@@ -304,7 +309,7 @@ impl MapSystem for Tobj {
             self.shown = cloth.shown;
         }
         let mut out = Vec::new();
-        self.draw_tobj(&mut out);
+        self.draw_tobj(cx.core.hits.volume, &mut out);
         cx.events.extend(out);
         let awake = self.tobj.as_ref().is_some_and(|t| t.sleep == 0);
         if let Some(Made { file, plays, .. }) = &mut self.made

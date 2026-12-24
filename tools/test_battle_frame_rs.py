@@ -33,6 +33,7 @@ import test_anim  # noqa: E402
 
 eemu.Machine = test_anim.machine_class()
 
+import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 import test_battle_rs as rs  # noqa: E402
 from test_battle import GAME, SAVE  # noqa: E402
 
@@ -76,7 +77,7 @@ class Frame:
         area, in_battle, puppet, op, num = f
         m.store(GAME + 0x14, 4, area)
         m.store(GAME + 0x58, 4, in_battle)
-        m.store(EVT + 0x78C, 4, puppet)
+        m.store(EVT + volume.member("ccEvent", 0x78C), 4, puppet)
         m.store(SAVE + OPERATION, 1, op & 0xFF)
         m.store(self.party + 0x18, 4, num)
 

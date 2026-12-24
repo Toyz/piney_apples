@@ -538,6 +538,13 @@ pub fn dungeon_flag(tables: &piney_data::area::AreaTables, save: &SaveData) -> b
     tables.dungeon_rule().save_flag_of(save)
 }
 
+/// Whether the crisis (`saveData.crisis`) corrupts every field and dungeon
+/// of `volume` (`GO` then sets `hackFlag` 3 whatever the area). The Japanese
+/// Vol. 1 reads the byte for its towns alone.
+pub fn crisis_hacks(volume: Volume, crisis: bool) -> bool {
+    crisis && !volume.first()
+}
+
 impl WorldMan {
     /// `WORLD_MAN` as `SimGenerateCode` leaves it for `code`
     /// (`piney_data::area`), and what `GO` reads of the story area it makes.
@@ -551,6 +558,7 @@ impl WorldMan {
     ) -> WorldMan {
         let info = tables.event_area_info(code.event, code.flag71).filter(|_| code.event != 0);
         let dt = code.dungeon_type(tables, dungeon_flag);
+        let crisis = crisis_hacks(tables.volume, crisis);
         let random_hack = if crisis { 3 } else { 2 };
         WorldMan {
             field_seed: code.field_seed,
@@ -626,6 +634,7 @@ impl WorldMan {
         crisis: bool,
     ) -> WorldMan {
         let info = tables.event_area_info(n, flag71).filter(|_| n != 0);
+        let crisis = crisis_hacks(tables.volume, crisis);
         WorldMan {
             event: n,
             protect: tables.is_protect_area(n, flag71),

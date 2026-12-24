@@ -359,6 +359,12 @@ def number():
     return struct.unpack("<i", p.read(p.symbol_named("volumeNum").value, 4))[0]
 
 
+def port_id():
+    """The number the port's probes name this disc by
+    (piney_data::volume::Volume::id)."""
+    return number() + 4 * JAPAN
+
+
 def own_result(r):
     """This disc's own number for `ccSaveSys.result` `r` of the engine's
     (America's): Japan's `saveSysMsg` words once what America words for each

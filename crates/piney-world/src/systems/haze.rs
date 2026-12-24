@@ -2,7 +2,9 @@
 //! `sfzair1`, its `OBJ_sfzair00` drawn through the picture under it
 //! (`waterUVModifi`), on refLayer ahead of the player along the camera's
 //! heading, scaled 1.3 wide, at transparency 0.7. While the tasks sleep it
-//! stands as it was, its sampling brought up to the camera.
+//! stands as it was, its sampling brought up to the camera. On the Japanese
+//! Vol. 1 it is not widened, and turns by the field's camera whichever is
+//! active.
 
 use piney_data::keyed::Keyed;
 use std::borrow::Cow;
@@ -85,7 +87,8 @@ impl Haze {
         off = ee::vadd(off, pos);
         off[3] = ONE;
         let off = env.p2w(env.w2p(off));
-        piney_data::vu0::pos_rot_xyz_scale(off, rot, [0x3fa6_6666, ONE, ONE, 0])
+        let wide = if env.volume.first() { ONE } else { 0x3fa6_6666 };
+        piney_data::vu0::pos_rot_xyz_scale(off, rot, [wide, ONE, ONE, 0])
     }
 }
 
@@ -95,7 +98,9 @@ impl MapSystem for Haze {
     fn step(&mut self, hook: Hook, cx: &mut StepCx, _: &mut Others) {
         match hook {
             Hook::Draw => {
-                self.matrix = self.stand(&Env::of(cx.core, cx.view), cx.view.draw_turn());
+                let env = Env::of(cx.core, cx.view);
+                let turn = if env.volume.first() { env.cam_rot() } else { cx.view.draw_turn() };
+                self.matrix = self.stand(&env, turn);
                 if let Some((file, play, _)) = &mut self.made {
                     play.forward(file);
                 }

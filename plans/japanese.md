@@ -143,7 +143,10 @@ it is now.
 - **The menus** are done
   ([the field's menus](../docs/engine/japanese-vol1.md#the-fields-menus)), and
   so are [the dungeons](../docs/engine/japanese-vol1.md#dungeons) and
-  [the maps](../docs/engine/japanese-vol1.md#the-maps). The fields are next.
+  [the maps](../docs/engine/japanese-vol1.md#the-maps).
+- **The fields** are done, with Skeith's arena
+  ([fields](../docs/engine/japanese-vol1.md#fields)). Grunties and riding are
+  next.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
   ([effects](../docs/engine/japanese-vol1.md#effects)).

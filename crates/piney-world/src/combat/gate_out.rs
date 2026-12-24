@@ -21,7 +21,8 @@ use crate::ee::{self, F, ONE, V4};
 /// `ccAddRequestFileListSpc`'s `gateHackingOutID` by `game.field` (gcmn
 /// 0x005a11dc-0x005a1400), and `GateHackOutCcsName[id]` (0x006540c0):
 /// the camera file `x<name>` and its animation `ANM_str<name>0`. From
-/// Mutation on (MUT gcmn 0x005cc4fc) [`LATER_GATE_OUT`] follows, ids 19-26.
+/// Mutation on (MUT gcmn 0x005cc4fc) [`LATER_GATE_OUT`] follows, ids 19-26;
+/// Japan's Vol. 1 ends after id 12 ([`FIRST_ROWS`]).
 pub const GATE_OUT: [(i32, &str); 19] = [
     (19, "7404cam"),
     (22, "7407cam"),
@@ -56,15 +57,21 @@ pub const LATER_GATE_OUT: [(i32, &str); 8] = [
     (108, "7484cam"),
 ];
 
+/// How many of [`GATE_OUT`]'s rows Japan's Vol. 1 has (its gcmn 0x00544960).
+const FIRST_ROWS: usize = 13;
+
 /// The volume's rows, by `gateHackingOutID`.
 fn rows(volume: Volume) -> impl Iterator<Item = &'static (i32, &'static str)> {
-    let later: &[(i32, &str)] = if volume.later() { &LATER_GATE_OUT } else { &[] };
-    GATE_OUT.iter().chain(later)
+    let own = if volume.first() { FIRST_ROWS } else { GATE_OUT.len() };
+    let later = if volume.later() { LATER_GATE_OUT.len() } else { 0 };
+    GATE_OUT[..own].iter().chain(&LATER_GATE_OUT[..later])
 }
 
-/// `gateHackingOutID` for `field`: its row's index, -1 for none.
+/// `gateHackingOutID` for `field`: its row's index; an area without a row
+/// has none (-1), on Japan's Vol. 1 the first row's.
 pub fn gate_hacking_out_id(volume: Volume, field: i32) -> i32 {
-    rows(volume).position(|&(f, _)| f == field).map_or(-1, |i| i as i32)
+    let none = if volume.first() { 0 } else { -1 };
+    rows(volume).position(|&(f, _)| f == field).map_or(none, |i| i as i32)
 }
 
 /// `ccGateHackOutCcsName()`'s name for `gateHackingOutID`.
@@ -84,13 +91,14 @@ pub fn keeps_gt_hack(area: i32, area_prev: i32, dungeon_type: i32) -> bool {
 /// Where the hacked arrival's checks look (`ccPlayer::ccPlayer`,
 /// `ccAddRequestFileListSpc`, `ccFellow::Initialize`): `game.area` 1, or
 /// with no field (`WORLD_MAN`'s field type 4) `game.dungeon` (+0x28) 0.
-fn arrival_place(area: i32, no_field: bool, dungeon: i32) -> bool {
-    area == 1 || (no_field && dungeon == 0)
+/// Japan's Vol. 1 looks at the first alone.
+fn arrival_place(volume: Volume, area: i32, no_field: bool, dungeon: i32) -> bool {
+    area == 1 || (no_field && dungeon == 0 && !volume.first())
 }
 
 /// `ccAddRequestFileListSpc` (gcmn 0x005a10e0)'s gate-hack part: from a
 /// town into [`arrival_place`] with `gtHackFlag`, `gateHackingOutID` by
-/// `game.field` ([`gate_hacking_out_id`], -1 for an area without one) and
+/// `game.field` ([`gate_hacking_out_id`]) and
 /// the camera file `x<name>.ccs` on the file list. None when it does not
 /// look (the ID then keeps whatever it was).
 pub fn hack_out_id(
@@ -102,7 +110,8 @@ pub fn hack_out_id(
     field: i32,
     gt_hack: bool,
 ) -> Option<i32> {
-    (arrival_place(area, no_field, dungeon) && area_prev == 0 && gt_hack).then(|| gate_hacking_out_id(volume, field))
+    let looks = arrival_place(volume, area, no_field, dungeon) && area_prev == 0 && gt_hack;
+    looks.then(|| gate_hacking_out_id(volume, field))
 }
 
 /// `ccAI::ccAI`'s `arrivalChatCnt` (+0x80, gcmn 0x0057c8f4): 150 in a

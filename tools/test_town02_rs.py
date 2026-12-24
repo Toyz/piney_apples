@@ -49,6 +49,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 import test_world_rs as tw  # noqa: E402
@@ -313,7 +314,7 @@ class TownGame(tw.Pieces):
         self.vec(TCAM + 0x20, list(rot))
         self.vec(TCAM + 0x40, list(rot2))
         m.store(TCAM + 0x5C, 4, kind)
-        m.store(EV + 0x78C, 4, puppet)
+        m.store(EV + volume.member("ccEvent", 0x78C), 4, puppet)
 
     def draw(self, player):
         """One ROOTTOWN02::Draw: its pieces as the probe's `draw` lists them,

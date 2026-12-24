@@ -198,7 +198,7 @@ class Game:
 
 def port(sc):
     lines = ["f %d %d %d %d" % tuple(f) for f in sc["frames"]]
-    p = subprocess.run([PROBE, str(volume.number())], input="\n".join(lines) + "\n", capture_output=True, text=True,
+    p = subprocess.run([PROBE, str(volume.port_id())], input="\n".join(lines) + "\n", capture_output=True, text=True,
                        check=True, cwd=ROOT)
     return [json.loads(x) for x in p.stdout.splitlines()]
 

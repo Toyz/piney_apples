@@ -282,7 +282,8 @@ fn main() {
                 }
                 let models = a.systems().get::<StaticModels>();
                 let bob = list(models.into_iter().flat_map(|m| m.iter()).skip(6).take(3).map(|m| list(m.pos)));
-                let v = ee::vftoi12(a.systems().get::<Scrolls>().unwrap().before[0]);
+                // 0 where the clouds stand still (the Japanese Vol. 1).
+                let v = a.systems().get::<Scrolls>().map_or(0, |s| ee::vftoi12(s.before[0]));
                 println!("{{\"pieces\": {}, \"bob\": {bob}, \"v\": {v}, \"seed\": {}}}", list(out), arena_rng.seed);
             }
             Req::Arenaswitch => {

@@ -35,7 +35,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from volume import ELF, ISO, NAME as VOLUME, ROOT, va as inf_va  # noqa: E402  # PINEY_VOLUME's disc
+from volume import ELF, ISO, JAPAN, NAME as VOLUME, ROOT, va as inf_va  # noqa: E402  # PINEY_VOLUME's disc
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
                        "area_probe")
 
@@ -176,7 +176,7 @@ class Game:
         return None if va == 0 else self.rd(va + 4)
 
     def word_id(self, text):
-        raw = text.encode("latin-1") + b"\0"
+        raw = text.encode("shift_jis" if JAPAN else "latin-1") + b"\0"
         self.m.mem[STR:STR + len(raw)] = raw
         return s32(self.m.call(self.sym("GetWordParamID__9WORLD_MANFPc"), (WM, STR)))
 
@@ -240,8 +240,10 @@ class TestAreaRs(unittest.TestCase):
                 cases.append((a, b, c, s, False, False, None))
             cases.append((a, b, c, server, False, True, None))
             if code in (47, 71):
-                cases += [(a, b, c, server, True, False, None), (a, b, c, server, True, False, 3),
-                          (a, b, c, server, False, False, 4), (a, b, c, server, True, True, 4)]
+                cases.append((a, b, c, server, True, False, None))
+                if not JAPAN:  # whose generator does not read volumeNum
+                    cases += [(a, b, c, server, True, False, 3), (a, b, c, server, False, False, 4),
+                              (a, b, c, server, True, True, 4)]
         rnd = random.Random(11)
         slots = [[w for w in self.data.words if w.slot == s] for s in range(3)]
         for _ in range(400):

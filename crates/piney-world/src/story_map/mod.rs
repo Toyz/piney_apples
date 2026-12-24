@@ -264,6 +264,8 @@ pub struct StoryMapDef {
     pub fields: &'static [i32],
     /// The games that have it, on every disc of theirs.
     pub games: &'static [Game],
+    /// The Japanese Vol. 1's own form of the map, for that disc alone.
+    pub first: bool,
     /// The stream (+0x1a4); empty for none (the ending's).
     pub file: piney_data::keyed::Name,
     /// Infection's (of the disc's region) for the classes that read them
@@ -299,6 +301,7 @@ pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea,
     fields: &[],
     games: &Game::ALL,
+    first: false,
     file: "",
     tables: None,
     stage: None,
@@ -313,8 +316,9 @@ pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     boss_at_start: false,
 };
 
-/// `GO(1)`'s maps in the order its switch tries them.
-pub static MAPS: [&StoryMapDef; 20] = [
+/// `GO(1)`'s maps in the order its switch tries them, then the Japanese
+/// Vol. 1's own forms.
+pub static MAPS: [&StoryMapDef; 21] = [
     &boss_arena::ARENA_1,
     &boss_arena::ARENA_2,
     &boss_arena::ARENA_3,
@@ -335,12 +339,17 @@ pub static MAPS: [&StoryMapDef; 20] = [
     &sky::MIRROR,
     &sky::MIRROR_ARENA,
     &sky::WHALE,
+    &boss_arena::ARENA_FIRST,
 ];
 
 impl StoryMapDef {
     /// The map `GO(1)` makes for `field` on `volume`, if any.
     pub fn of(field: i32, volume: Volume) -> Option<&'static StoryMapDef> {
-        MAPS.iter().copied().find(|d| d.fields.contains(&field) && d.games.contains(&volume.game()))
+        let find = |first| {
+            let mut maps = MAPS.iter().copied().filter(|d| d.first == first && d.games.contains(&volume.game()));
+            maps.find(|d| d.fields.contains(&field))
+        };
+        volume.first().then(|| find(true)).flatten().or_else(|| find(false))
     }
 }
 
