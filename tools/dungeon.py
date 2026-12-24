@@ -33,7 +33,8 @@ The generator (gcmn.prg, dungeon.cpp), in call order:
   FOOT::FOOT (next)       0x005b6ce0  a room behind an exit, 1-3 new exits
   FOOT::Move              0x005b7330  does the room behind exit k fit? mark the door
   FOOT::CheckDirection    0x005b78c0  which doors meet a neighbour's door
-  ChooseRoomSize          0x005b6790  small/medium/large, 20/50/30 (vol. 1, servers 0-1)
+  ChooseRoomSize          0x005b6790  small/medium/large, 20/50/30 (vol. 1, servers 0-1;
+                                      on Japan's Vol. 1 inline, for every server)
   DUNGEON::MakeRoom       0x005ba1d0  model (by exits), Gott statue room, minimap
   DUNGEON::SetAllGim      0x005bb340  dummy objects -> gimmick slots (item boxes 80%)
   DUNGEON::CheckEntryItemBox 0x005cf800
@@ -95,6 +96,10 @@ class Data:
         self.areas = areas.Data(elf_path)
         p = self.p = Program(elf_path, "gcmn")
         self.jump, self.table_va = self._room_tables()
+        # Japan's Vol. 1 sizes and picks every room as America's does on the
+        # first two servers of volume 1: it has no ChooseRoomSize and no second
+        # set of large rooms.
+        self.one_way = len(self.jump) == 3
         self.tables = {}
         for name, (va, count) in self.table_va.items():
             rows = []
@@ -174,9 +179,13 @@ class Data:
 
     def room_table(self, size, dtype, second):
         """The table MakeFloor passes for a room of this size: the large
-        rooms' second set, where the disc has one, unless volume 1 on
-        server 0 or 1."""
-        return self.jump[size if size < 2 else -1 if second else 2][dtype]
+        rooms' second set unless `early`."""
+        return self.jump[size if size < 2 else 3 if second else 2][dtype]
+
+    def early(self, volume, server):
+        """Whether rooms are sized and picked as on the first two servers of
+        volume 1."""
+        return self.one_way or (volume == 1 and server in (0, 1))
 
     def _symroom(self):
         """MakeRoom copies its symroom[10] initialiser (40 bytes: lq, lq,
@@ -341,7 +350,8 @@ def dungeon_type(field_type, event=0, event_flag=0, save_flag=False, rule="alt")
     the save flag the function reads, and rule what it does (Data.type_rule):
     "alt" (Infection, saveData+0x6772): a story area takes the E type, as
     with flag 3; "plain" (Mutation on, saveData+0x5ec8 bit 62): a story area
-    takes a random area's type, and the six fixed areas their plain type."""
+    takes a random area's type, and the six fixed areas their plain type;
+    "none" (Japan's Vol. 1): there is neither a save flag nor area 120."""
     types = [0, 0]
     if event == 0 or (rule == "plain" and save_flag):
         if event in PLAIN_FIXED_TYPES:
@@ -351,7 +361,7 @@ def dungeon_type(field_type, event=0, event_flag=0, save_flag=False, rule="alt")
         if field_type == 4:
             types[1] = 2
         return types
-    if event in FIXED_TYPES:
+    if event in FIXED_TYPES and (rule, event) != ("none", 120):
         types[0] = FIXED_TYPES[event]
         return types
     if event == -1:
@@ -425,7 +435,7 @@ class Generator:
 
     def choose_room_size(self):
         r = self.rand(100)
-        if self.volume == 1 and self.server in (0, 1):
+        if self.data.early(self.volume, self.server):
             return 0 if r < 20 else 2 if r < 50 else 1
         return 0 if r < 20 else 2 if r < 40 else 1
 
@@ -453,7 +463,7 @@ class Generator:
         f.x = f.y = 40
         self.rand(1000)                 # drawn and dropped
         f.size = self.choose_room_size()
-        if not (self.volume == 1 or self.server < 2) and f.size == 2:
+        if not (self.data.one_way or self.volume == 1 or self.server < 2) and f.size == 2:
             if self.rand(100) >= 31:
                 f.size = 1
         door, size = SIZES[f.size]
@@ -629,7 +639,7 @@ class Generator:
 
     def make_room(self, fl, i, f):
         """DUNGEON::MakeRoom(int, FOOT *, ROOM_INFO *, int)."""
-        second = not (self.volume == 1 and self.server in (0, 1))
+        second = not self.data.early(self.volume, self.server)
         table_name = self.data.room_table(f.size, self.type, second)
         table = self.data.tables[table_name]
         direc = self.check_direction(fl, f)

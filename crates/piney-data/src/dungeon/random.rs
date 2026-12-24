@@ -77,7 +77,7 @@ const CENTRE: i32 = 40;
 /// A dead end becomes the down stairs on `fieldrand(100)` at or above this.
 const DOWN_STAIRS_FROM: u32 = 91;
 /// `ChooseRoomSize`: `fieldrand(100)` below 20 small, below this large
-/// (volume 1 on servers 0-1: 50; otherwise 40), else medium.
+/// (50 where [`Gen::early`], otherwise 40), else medium.
 const SMALL_BELOW: u32 = 20;
 const LARGE_BELOW_EARLY: u32 = 50;
 const LARGE_BELOW: u32 = 40;
@@ -288,10 +288,16 @@ impl<D: DummySource> Gen<'_, D> {
         level as u64 + 1 == self.level_max as u64
     }
 
+    /// Whether rooms are sized and picked as on the first two servers of
+    /// volume 1, the only way Japan's Vol. 1 knows.
+    fn early(&self) -> bool {
+        self.tables.volume.first() || (self.p.volume == 1 && self.p.server <= 1)
+    }
+
     /// `ChooseRoomSize` (0x005b6790).
     fn choose_room_size(&mut self) -> RoomSize {
         let r = self.rng.below(100);
-        let large_below = if self.p.volume == 1 && self.p.server <= 1 { LARGE_BELOW_EARLY } else { LARGE_BELOW };
+        let large_below = if self.early() { LARGE_BELOW_EARLY } else { LARGE_BELOW };
         if r < SMALL_BELOW {
             RoomSize::Small
         } else if r < large_below {
@@ -306,7 +312,7 @@ impl<D: DummySource> Gen<'_, D> {
     fn first_foot(&mut self, map: &mut RealMap) -> Foot {
         self.rng.below(1000); // drawn and dropped
         let mut size = self.choose_room_size();
-        if !(self.p.volume == 1 || self.p.server < 2)
+        if !(self.tables.volume.first() || self.p.volume == 1 || self.p.server < 2)
             && size == RoomSize::Large
             && self.rng.below(100) >= LARGE_START_MEDIUM_FROM
         {
@@ -440,8 +446,7 @@ impl<D: DummySource> Gen<'_, D> {
 
     /// `DUNGEON::MakeRoom(int, FOOT *, ROOM_INFO *, int)` (0x005ba1d0).
     fn make_room(&mut self, floor: &mut Floor, i: usize, f: &Foot) {
-        let second = !(self.p.volume == 1 && self.p.server <= 1);
-        let table = self.tables.room_table(f.size, self.p.dtype, second);
+        let table = self.tables.room_table(f.size, self.p.dtype, !self.early());
         let mut direc = check_direction(&mut floor.map, f);
         if i == floor.up {
             direc |= UP;

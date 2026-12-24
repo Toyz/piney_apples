@@ -53,7 +53,7 @@ def build():
 
 def ask(requests, *args):
     """The example's answers, one parsed JSON value per request."""
-    p = subprocess.run([EXAMPLE, DATA_BIN, str(volume.number()), *args], input="\n".join(requests) + "\n",
+    p = subprocess.run([EXAMPLE, DATA_BIN, volume.DISC, *args], input="\n".join(requests) + "\n",
                        capture_output=True, text=True, check=True)
     out = [json.loads(line) for line in p.stdout.splitlines()]
     if len(out) != len(requests):
@@ -240,17 +240,20 @@ class TestDungeonRust(unittest.TestCase):
         for (ev, idx), rust in zip(keys, got):
             self.assertIsNone(first_difference(rust, py_story(self.data, ev, idx)), (ev, idx))
         # The DUNGEON constructor's search bound: 88 on Infection, 90 from
-        # Mutation on (MUT 0x005e31e0, OUT 0x005e1950, QUA 0x004d43b0).
-        self.assertEqual(len(keys), 88 if volume.number() == 1 else 90)
+        # Mutation on (MUT 0x005e31e0, OUT 0x005e1950, QUA 0x004d43b0), 82 on
+        # Japan's Vol. 1.
+        self.assertEqual(len(keys), 82 if volume.DISC == "infection-jp" else 88 if volume.number() == 1 else 90)
 
     def test_dungeon_types_match_python(self):
         dungeon = dungeon_mod()
         plain = ",".join(f"{e}={t}" for e, t in dungeon.PLAIN_FIXED_TYPES.items())
         # "own" is the volume's rule (Data.type_rule, read from its
         # SetDungeonTypeFromField: "alt" on Infection, "plain" from Mutation
-        # on); "plain" is Mutation's rule on this volume's tables.
+        # on, "none" on Japan's Vol. 1); "plain" is Mutation's rule on this
+        # volume's tables, which there lack area 120.
         own = self.data.type_rule[0]
-        queries = [(rule, ft, ev, flag, save) for rule in ("own", "plain") for ft in range(13)
+        rules = ("own",) if own == "none" else ("own", "plain")
+        queries = [(rule, ft, ev, flag, save) for rule in rules for ft in range(13)
                    for ev in EVENTS for flag in (0, 3) for save in (0, 1)]
         got = ask([f"type {' '.join(str(v) for v in q)}" for q in queries], "--plain-fixed", plain)
         for (rule, ft, ev, flag, save), rust in zip(queries, got):

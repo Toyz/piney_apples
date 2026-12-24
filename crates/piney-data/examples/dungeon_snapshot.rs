@@ -1,7 +1,7 @@
 //! Prints what `piney_data::dungeon` makes, one JSON line per request, for
 //! `tools/test_dungeon_rs.py` to compare with `tools/dungeon.py`
 //! (`dungeon_snapshot DATA.BIN VOLUME [--plain-fixed EV=T,...] < requests`,
-//! VOLUME the disc's `volumeNum`, whose tables it reads). The requests are
+//! VOLUME the disc's directory, whose tables it reads). The requests are
 //! `random`, `story`, `type`, `dummies`, `fog` and `texclut`, with the
 //! arguments the test sends; `type plain` asks a copy of the volume's rule
 //! with Mutation's save-flag rule and the `--plain-fixed` areas.
@@ -49,7 +49,7 @@ struct Random {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let (Some(path), Some(volume)) = (args.get(1), args.get(2).and_then(|n| Volume::from_id(n.parse().ok()?))) else {
+    let (Some(path), Some(volume)) = (args.get(1), args.get(2).and_then(|n| Volume::from_dir(n))) else {
         eprintln!("usage: dungeon_snapshot DATA.BIN VOLUME [--plain-fixed EV=T,...] < requests");
         std::process::exit(2);
     };

@@ -321,6 +321,8 @@ def check_types(test, data, path, events, flag71s=(False,)):
     for ev in events:
         rec = next((i for i in range(len(data.areas.events)) if m.load(info + 0x54 * i, 4) == ev),
                    None)
+        if rec is None and ev > 0:              # 120, on Japan's Vol. 1
+            continue
         for flag71 in flag71s:
             m.store(SAVE + 0x5bc0, 8, 1 << 62 if flag71 else 0)
             seen = data.areas.event_info(ev, data.areas.volume, flag71)
@@ -329,10 +331,10 @@ def check_types(test, data, path, events, flag71s=(False,)):
                 for save in (0, 1):
                     if rec is not None:
                         m.store(info + 0x54 * rec + 0x24, 4, flag)
-                    if bit is None:
-                        m.store(SAVE + offset, 1, save)
-                    else:
+                    if bit is not None:
                         m.store(SAVE + offset, 8, save << bit)
+                    elif offset is not None:
+                        m.store(SAVE + offset, 1, save)
                     for ft in range(12):
                         m.mem[WM:WM + 0x4e0] = bytes(0x4e0)
                         m.store(WM + 0x120, 4, ev)
@@ -371,7 +373,7 @@ class TestDungeon(unittest.TestCase):
 
     def test_edited_maps_match_game(self):
         """MakeRealMap over every EditDungeon entry against dungeon.Edited."""
-        check_edited(self, self.dungeon, self.data, self.game, range(88))
+        check_edited(self, self.dungeon, self.data, self.game, range(self.data.edit_count))
 
     def test_dungeon_types_match_game(self):
         """dungeon.dungeon_type against WORLD_MAN::SetDungeonTypeFromField."""
@@ -398,17 +400,19 @@ class TestDungeon(unittest.TestCase):
         symbols say: every room table's address and length, symroom,
         EditDungeon's 88 entries, ten floors, the byte at saveData+0x6772;
         from Mutation on 90 entries, area 125's 15 floors, the flag at
-        +0x5ec8."""
+        +0x5ec8; on Japan's Vol. 1 no second set, 82 entries, no flag."""
         p = self.data.p
         for name, (va, rows) in self.data.table_va.items():
             sym = p.symbol_named(name)
             self.assertEqual((va, rows), (sym.value, sym.size // 16), name)
-        self.assertEqual(len(self.data.table_va), 31)
-        self.assertEqual(self.data.symroom_va, inf_va(0x00696550))
+        first = volume.DISC == "infection-jp"
+        self.assertEqual(len(self.data.table_va), 27 if first else 31)
+        if not first:           # a local there, found by the code alone
+            self.assertEqual(self.data.symroom_va, inf_va(0x00696550))
         if volume.NAME == "infection":
             self.assertEqual(self.data.edit_count, p.symbol_named("EditDungeon").size // 24)
             self.assertEqual(self.data.edit_floors, (10, {}))
-            self.assertEqual(self.data.type_rule, ("alt", 0x6772, None))
+            self.assertEqual(self.data.type_rule, ("none", None, None) if first else ("alt", 0x6772, None))
         else:
             # As TestOtherVolumes reads each later disc's code.
             self.assertEqual((self.data.edit_count, self.data.edit_floors, self.data.type_rule),

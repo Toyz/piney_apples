@@ -1121,8 +1121,9 @@ impl DungeonArea {
     /// stairs led on: `position = startpos[1][0]` (arriving at those
     /// stairs), `ClearRoom`, `SetRoom(0, lastRoom)`, then `fieldrand`'s
     /// seed as it was before the room and `randcnt` 0 (MUT main 0x001b5d40,
-    /// 0x001b5d9c). (It also sets `dungeonback`; the room's doors are built
-    /// open, where the game asks `ccCheckActiveObject`.)
+    /// 0x001b5d9c); Japan's first disc leaves both as the room left them.
+    /// (It also sets `dungeonback`; the room's doors are built open, where
+    /// the game asks `ccCheckActiveObject`.)
     pub fn come_back(&mut self, last_room: i32, rng: &mut dungeon::Rng) {
         let Ok(b) = usize::try_from(last_room) else { return };
         self.level = 0;
@@ -1131,7 +1132,9 @@ impl DungeonArea {
         }
         let seed = rng.seed;
         self.set_room(0, b, rng);
-        *rng = dungeon::Rng::new(seed);
+        if !self.tables.volume.first() {
+            *rng = dungeon::Rng::new(seed);
+        }
     }
 
     /// Where the party's leader arrives (`WORLD_MAN.position` after `GO`,
@@ -1443,6 +1446,8 @@ impl DungeonArea {
         // SetAnmObject, a lake's fireflies.
         for &step in self.def.room {
             match step {
+                // Japan's first disc has no tree and leaves (area 101).
+                RoomStep::Run(_, RoomPart::Leaves) if self.tables.volume.first() => {}
                 RoomStep::Run(kind, part) if part == RoomPart::Leaves || self.room.is_some() => {
                     self.room_part(Some(kind), part, Some(&slot), f, event_room, rng);
                 }
@@ -2002,7 +2007,8 @@ impl DungeonArea {
                 let pos = self.slot(level, next).map_or([0, 0], |s| s.pos);
                 match arrival {
                     special::Arrival::Leave => {
-                        if self.event == 66 {
+                        // Japan's first disc leaves the door open.
+                        if self.event == 66 && !self.tables.volume.first() {
                             ban_area(save, [66, scene.dungeon, lv, nx]);
                         }
                         return -255;

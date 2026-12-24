@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-738 entries: audio 57, battle 199, build 77, content 8, decomp 48, disc 10, engine 79, format 20, iop 3, render 159, save 33, script 74, test 317, tooling 90, ui 155, video 20, volumes 147, world 219. 220 entries still have open questions - [listed below](#still-open).
+739 entries: audio 57, battle 199, build 77, content 8, decomp 48, disc 10, engine 79, format 20, iop 3, render 159, save 33, script 74, test 318, tooling 90, ui 155, video 20, volumes 148, world 220. 220 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -750,6 +750,7 @@ The [reference](docs/README.md) says what is true now.
 | 736 | [The shops, the talk and the trade of Japanese Vol. 1](worklog/0736-the-shops-the-talk-and-the-trade-of-japanese-vol-1.md) | 2026-12-24 | ui, volumes, tooling |
 | 737 | [The Ryu Books' titles and the enemy tag at the screen's edge](worklog/0737-the-ryu-books-titles-and-the-enemy-tag-at-the-screen-s-edge.md) | 2026-12-24 | ui, volumes, test |
 | 738 | [The doors that lead elsewhere in story areas 52 and 88](worklog/0738-the-doors-that-lead-elsewhere-in-story-areas-52-and-88.md) | 2026-12-24 | world, engine, test |
+| 739 | [The dungeons of Japan's Vol. 1](worklog/0739-the-dungeons-of-japan-s-vol-1.md) | 2026-12-24 | world, volumes, test |
 
 ## Still open
 

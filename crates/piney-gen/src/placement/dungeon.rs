@@ -71,7 +71,8 @@ const R_V0: u32 = 2;
 const R_S0: u32 = 16;
 
 /// Story areas with a dungeon type of their own, and the same on the
-/// random path (tools/dungeon.py's FIXED_TYPES, PLAIN_FIXED_TYPES).
+/// random path (tools/dungeon.py's FIXED_TYPES, PLAIN_FIXED_TYPES). Japan's
+/// Vol. 1, the one without a save flag, has no area 120, the first.
 const FIXED_TYPES: [(i32, u8); 6] = [(120, 3), (66, 5), (91, 7), (16, 7), (18, 4), (21, 6)];
 const PLAIN_FIXED_TYPES: [(i32, u8); 6] = [(120, 3), (66, 1), (91, 3), (16, 3), (18, 0), (21, 2)];
 
@@ -692,7 +693,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         random,
         story,
         story_e,
-        fixed: &FIXED_TYPES,
+        fixed: if matches!(save_flag, SaveFlag::None) { &FIXED_TYPES[1..] } else { &FIXED_TYPES },
         plain_fixed: if plain { &PLAIN_FIXED_TYPES } else { &[] },
         save_flag,
     };

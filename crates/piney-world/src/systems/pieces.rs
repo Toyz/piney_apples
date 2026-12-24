@@ -244,7 +244,12 @@ impl MapSystem for Pieces {
             layer: draw::OBJ_LAYER,
             rows: Cow::Owned(rows),
             fog: cx.fog,
-            clut_swaps: &self.rooms.clut_swaps,
+            // Japan's first disc has no `ChangeClut` for the anm's models,
+            // whose materials no room's model shares.
+            clut_swaps: match List::of(n) {
+                (List::Anm, _) if self.rooms.key().volume.first() => &[],
+                _ => &self.rooms.clut_swaps,
+            },
             edit: None,
         })
     }

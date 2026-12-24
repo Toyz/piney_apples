@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739
 ---
 
 # How Japanese Vol. 1 differs
@@ -12,8 +12,8 @@ The rules of Kansen Kakudai (`SLPS_251.21`) from power-on to the first town
 that are not American Infection's. Everything not named here was compared and
 is the same, for the desktop, the event scripts, Kite's movement and camera,
 the players who walk about a town, the party's AI, a fight, its boss, the
-effects and the menus; the dungeons' rules are not read yet
-([the plan](../../plans/japanese.md)). Addresses are INFJ's. The disc, its
+effects, the menus and the dungeons. What is left is in
+[the plan](../../plans/japanese.md). Addresses are INFJ's. The disc, its
 program's age and its tables are in [the Japanese discs](../disc/japanese.md).
 
 A rule holds for one of three groups, and the port asks for it that way:
@@ -489,6 +489,41 @@ portal's, America's as the event's; neither leaves a box.
   and a boss warning that is not placed uses up no number of the event's.
 - In a field, `SetFood` puts one food at a spot, America's up to three.
 
+## Dungeons
+
+`DUNGEON` (gcmn 0x0055acc0 on, 0xd38c0 bytes) has no leaves, no tree and no
+second group for its objects' textures; `WORLD_MAN` has no `dungeonback`.
+
+**How a random one is made** ([the rules](dungeon.md)):
+
+- There is no `ChooseRoomSize`. A room is small with `fieldrand(100)` below 20,
+  large below 50, else medium, on every server. America's Vol. 1 does so on
+  servers 0 and 1 alone.
+- The dungeon's first room is never made medium by a draw of its own.
+- `MakeFloor` has 27 room tables, America's 31: the second set of large rooms is
+  not there.
+- Story flag 3 alone makes the later types (`E`); no word of the save is read.
+
+There are 82 story dungeons, America has 88, and the save has no crisis that
+`GO` asks about.
+
+**On the way through:**
+
+- Going back up from a lake's second dungeon (`GO(2)`) leaves `fieldrand` as the
+  room left it. America puts its seed back and starts its count again.
+- The last door of area 66 stays open once passed. America bans it.
+- Area 47's way out leads to field 9, as on Mutation; America's Vol. 1 to 10.
+- A warp door does not turn the camera behind Kite.
+
+**What is seen:**
+
+- The hanging and moving pieces of types 0 to 3 (`ANM_sd1ag0_a`, `sd2ag0_a`,
+  `sd3ag0_a`, `sd5ag0_a`) keep their first colours where the rest of the dungeon
+  changes its palettes. `SetAnmObject` has no `ChangeClut`, and no other model
+  has their materials. Type 1's list (58 names, America's 62) does not even have
+  the four palettes of its pieces, `CLT_sd200o15` to `sd200o18`.
+- Area 101's room has no tree and no falling leaves.
+
 ## A fight
 
 `ccChar`'s and `ccSkill`'s rules, against [Infection's](battle.md). All of this
@@ -911,7 +946,8 @@ spells), `test_battle_boss_rs.py`, `test_bosscam_rs.py`,
 `test_fieldui_rs.py`, `test_fieldui_personal_rs.py`,
 `test_fieldui_option_rs.py`, `test_fieldui_shop_rs.py`,
 `test_fieldui_talk_rs.py`, `test_fieldui_trade_rs.py`, `test_chat_msg_rs.py`,
-`test_battle_items_rs.py`, `test_battle_drain_rs.py` (the menus) and
+`test_battle_items_rs.py`, `test_battle_drain_rs.py` (the menus),
+`test_dungeon.py`, `test_dungeon_rs.py`, `test_dungeon_rt.py` (the dungeons) and
 `test_loaddisp_rs.py` (the loading card). They run with
 `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
@@ -920,5 +956,4 @@ mails, LOG IN and Orca's first talk.
 
 ## Unknown
 
-- The rules of the dungeons.
 - What the Parody Mode scenes show.
