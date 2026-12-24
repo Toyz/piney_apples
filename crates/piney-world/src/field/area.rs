@@ -219,8 +219,13 @@ fn fade(d: F, near: F, far: F, len: F) -> F {
 
 impl FieldArea {
     /// [`FieldArea::with_world`] on server 0, not hacked.
-    pub fn new(archive: &Arc<Archive>, params: field::Params, field_rand: &mut Rng) -> Result<FieldArea> {
-        FieldArea::with_world(archive, Volume::Inf, params, 2, 0, None, field_rand)
+    pub fn new(
+        archive: &Arc<Archive>,
+        volume: Volume,
+        params: field::Params,
+        field_rand: &mut Rng,
+    ) -> Result<FieldArea> {
+        FieldArea::with_world(archive, volume, params, 2, 0, None, field_rand)
     }
 
     /// `WORLD::WORLD`, `Init` and `Generate` for `params` (a story area's
@@ -1151,7 +1156,7 @@ mod tests {
             skip_init: false,
         };
         let mut rng = Rng::POWER_ON;
-        FieldArea::new(archive, params, &mut rng).unwrap()
+        FieldArea::new(archive, Volume::Inf, params, &mut rng).unwrap()
     }
 
     /// Issue #38: each field object owns its `ccModelHit`s (`ccObj::Init`

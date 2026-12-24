@@ -141,8 +141,9 @@ it is now.
 - **Skeith**, the only boss of Vol. 1, is done with his camera and his effects
   ([Skeith](../docs/engine/japanese-vol1.md#skeith)).
 - **The menus** are done
-  ([the field's menus](../docs/engine/japanese-vol1.md#the-fields-menus)). The
-  dungeons are next.
+  ([the field's menus](../docs/engine/japanese-vol1.md#the-fields-menus)), and
+  so are [the dungeons](../docs/engine/japanese-vol1.md#dungeons) and
+  [the maps](../docs/engine/japanese-vol1.md#the-maps). The fields are next.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
   ([effects](../docs/engine/japanese-vol1.md#effects)).

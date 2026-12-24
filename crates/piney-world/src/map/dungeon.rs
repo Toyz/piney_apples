@@ -33,6 +33,34 @@ pub const MAP3: u8 = 3;
 pub const KANJI: u8 = 4;
 /// `alpharate$8241`: 0.7.
 pub const ALPHA_RATE: F = 0x3f33_3333;
+
+/// Where `DrawMap` puts the map on the disc, and in what order.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Layout {
+    /// The map layer's top (`mapView`).
+    top: f32,
+    /// The backdrop's alpha.
+    back_alpha: i32,
+    /// The floor's label.
+    label: (F, F),
+    /// The stairs' marks lie under the portals' and gimmicks', not over.
+    stairs_first: bool,
+    /// `MakeMiniMap` clears the square of a ray that meets no ground, a
+    /// neighbour's too.
+    clears: bool,
+}
+
+impl Layout {
+    fn of(volume: Volume) -> Layout {
+        if volume.first() {
+            Layout { top: 48.0, back_alpha: 64, label: (k(378.0), k(32.0)), stairs_first: true, clears: true }
+        } else {
+            let back_alpha = ee::to_int(ee::mul(k(64.0), ALPHA_RATE));
+            Layout { top: 28.0, back_alpha, label: (k(350.0), k(34.0)), stairs_first: false, clears: false }
+        }
+    }
+}
+
 /// No room (`UpRoom`, `DownRoom`, a room index).
 pub const NO_ROOM: usize = 15;
 /// `smallmap`'s used side.
@@ -100,6 +128,7 @@ pub struct DungeonMap {
     /// A lake (`DUNGEON.type` 8 or 9): its map shows the lake's own
     /// sprites.
     pub lake: bool,
+    layout: Layout,
     pub floors: Vec<Floor>,
     /// `smallmap[10][200][200]` (the game's rows are 256 wide).
     pub small: Vec<u8>,
@@ -188,7 +217,8 @@ impl DungeonMap {
         let back = TexRef::Ccs { file: file.stem.clone(), texture: t1.object, clut: t1.clut };
         let arrow = WindowTexture::read_named(archive, "xallow0", names::TEX_XALLOW0)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
-        let view = LayerView::frame(340.0, 28.0, 160.0, 160.0, 1.0, 1.0);
+        let layout = Layout::of(volume);
+        let view = LayerView::frame(340.0, layout.top, 160.0, 160.0, 1.0, 1.0);
         let places = vec![
             Place { layer: MAP_LAYER, view, tex: back.clone(), tex_h: 1 << t1.th },
             Place { layer: MAP_LAYER, view, tex: back, tex_h: 1 << t1.th },
@@ -205,6 +235,7 @@ impl DungeonMap {
         Ok(DungeonMap {
             spr: [Spr::mask(MAP, 2, 0), Spr::mask(MAP1, 50, 5), Spr::mask(MAP2, 2, 0), Spr::mask(MAP3, 50, 5)],
             lake,
+            layout,
             floors,
             small: vec![0; count * SIDE * SIDE],
             map_hide: 0,
@@ -277,16 +308,17 @@ impl DungeonMap {
             for _ in 0..n {
                 let sx = ee::to_int(ee::div(ee::sub(from[0], k(150.0)), k(300.0)));
                 let sy = ee::to_int(ee::div(ee::sub(from[1], k(165.0)), k(300.0)));
-                if sx < 200
-                    && sy < 200
-                    && let Some((cp, _)) = hits.line(from, to, 0xffff_ffff, 0)
-                {
-                    to = cp;
-                    if sx >= 0 && sy >= 0 {
-                        let at = (f * SIDE + sx as usize) * SIDE + sy as usize;
-                        if self.small[at] == 0 {
-                            self.small[at] = square_of(hits.nearest.att);
-                        }
+                if sx < 200 && sy < 200 {
+                    let hit = hits.line(from, to, 0xffff_ffff, 0);
+                    let square =
+                        (sx >= 0 && sy >= 0).then(|| &mut self.small[(f * SIDE + sx as usize) * SIDE + sy as usize]);
+                    if let Some((cp, _)) = hit {
+                        to = cp;
+                    }
+                    match (hit, square) {
+                        (Some(_), Some(s)) if *s == 0 => *s = square_of(hits.nearest.att),
+                        (None, Some(s)) if self.layout.clears => *s = 0,
+                        _ => {}
                     }
                 }
                 from[0] = ee::add(from[0], k(300.0));
@@ -356,35 +388,36 @@ impl DungeonMap {
         });
         let up = (floor.up != NO_ROOM && seen(fi, floor.up as i32)).then_some(floor.start[0]);
         let down = (floor.down != NO_ROOM && seen(fi, floor.down as i32)).then_some(floor.start[1]);
-        let special = self.lake;
+        let (special, layout) = (self.lake, self.layout);
         let [map, map1, map2, map3] = &mut self.spr;
-        // The magic portals.
-        map1.rot = 0;
-        map1.cx = 0;
-        map1.cy = 0;
-        map1.cell(3824, 16, 4, 4, k(4.0), k(4.0));
-        for (sx, sy) in circles {
-            map1.dx = ee::from_int(sx - s1);
-            map1.dy = ee::from_int(sy - s5);
-            map1.set_alpha(128);
-            map1.make_packet(0, 1);
-        }
-        // The gimmicks: a type 17 or 38-44 only while its param[2] is set.
-        map1.rot = 0;
-        map1.cx = 0;
-        map1.cy = 0;
-        map1.cell(3888, 16, 4, 4, k(4.0), k(4.0));
-        for (e, (sx, sy)) in gims {
-            map1.dx = ee::from_int(sx - s1);
-            map1.dy = ee::from_int(sy - s5);
-            map1.set_alpha(128);
-            if (e.id == 17 || (38..45).contains(&e.id)) && e.param2 == 0 {
-                continue;
+        let entities = |map1: &mut Spr| {
+            // The magic portals.
+            map1.rot = 0;
+            map1.cx = 0;
+            map1.cy = 0;
+            map1.cell(3824, 16, 4, 4, k(4.0), k(4.0));
+            for &(sx, sy) in &circles {
+                map1.dx = ee::from_int(sx - s1);
+                map1.dy = ee::from_int(sy - s5);
+                map1.set_alpha(128);
+                map1.make_packet(0, 1);
             }
-            map1.make_packet(0, 1);
-        }
-        // The stairs.
-        let stairs = |s: &mut Spr, at: V4, wu: i32, wv: i32, su: i32, cx: F| {
+            // The gimmicks: a type 17 or 38-44 only while its param[2] is set.
+            map1.rot = 0;
+            map1.cx = 0;
+            map1.cy = 0;
+            map1.cell(3888, 16, 4, 4, k(4.0), k(4.0));
+            for &(e, (sx, sy)) in &gims {
+                map1.dx = ee::from_int(sx - s1);
+                map1.dy = ee::from_int(sy - s5);
+                map1.set_alpha(128);
+                if (e.id == 17 || (38..45).contains(&e.id)) && e.param2 == 0 {
+                    continue;
+                }
+                map1.make_packet(0, 1);
+            }
+        };
+        let mark = |s: &mut Spr, at: V4, wu: i32, wv: i32, su: i32, cx: F| {
             let x = 200 - ee::to_int(ee::div(at[0], k(300.0)));
             let y = ee::to_int(ee::div(at[1], k(300.0)));
             s.cell(wu, wv, su, 10, ee::from_int(su), k(10.0));
@@ -395,15 +428,25 @@ impl DungeonMap {
             s.cy = k(-5.0);
             s.set_alpha(pulse);
         };
-        if let Some(at) = up {
-            stairs(map1, at, 3728, 720, 14, k(-6.0));
-            if !special {
+        // The stairs.
+        let stairs = |map1: &mut Spr| {
+            if let Some(at) = up {
+                mark(map1, at, 3728, 720, 14, k(-6.0));
+                if !special {
+                    map1.make_packet(0, 1);
+                }
+            }
+            if let Some(at) = down {
+                mark(map1, at, 3600, 304, 29, k(-15.0));
                 map1.make_packet(0, 1);
             }
-        }
-        if let Some(at) = down {
-            stairs(map1, at, 3600, 304, 29, k(-15.0));
-            map1.make_packet(0, 1);
+        };
+        if layout.stairs_first {
+            stairs(map1);
+            entities(map1);
+        } else {
+            entities(map1);
+            stairs(map1);
         }
         if special && let Some((x, y)) = fountain {
             map1.rot = 0;
@@ -431,7 +474,7 @@ impl DungeonMap {
         map.cell(0, 0, 224, 224, k(448.0), k(448.0));
         map.dx = mx;
         map.dy = my;
-        map.set_alpha(ee::to_int(ee::mul(k(64.0), ALPHA_RATE)));
+        map.set_alpha(layout.back_alpha);
         map.make_packet(0, 1);
         map2.cell(0, 0, 224, 224, k(448.0), k(448.0));
         map2.dx = mx;
@@ -446,8 +489,8 @@ impl DungeonMap {
             d.outs.push(Out::Text(Text {
                 spr: KANJI,
                 text: self.labels.get(f).cloned().unwrap_or_default(),
-                dx: k(350.0),
-                dy: k(34.0),
+                dx: layout.label.0,
+                dy: layout.label.1,
                 rgba: colour(LABEL_COLOUR, 128),
                 transp: inp.alpha,
             }));

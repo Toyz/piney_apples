@@ -22,7 +22,7 @@ use piney_desktop::event::message::WindowTexture;
 use piney_render::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};
-use super::{LABEL_COLOUR, MAP_LAYER, colour, pulse};
+use super::{FONT_LAYER, LABEL_COLOUR, MAP_LAYER, colour, pulse};
 use crate::ee::{self, F, V4, k};
 
 /// The sprites' ids.
@@ -121,6 +121,10 @@ pub struct FieldMap {
     pub pixels: Vec<u8>,
     pub clut: Keyed<Colours>,
     places: Vec<Place>,
+    /// Japan's first disc: the map 20 lower and at its full alpha, a
+    /// portal's mark in the whole map 2 wide, the label on the screen's own
+    /// layer and drawn last.
+    first: bool,
 }
 
 /// `Generate`'s texel for a height: `(char) fptoui(h * 0.124) + 128`.
@@ -195,7 +199,8 @@ impl FieldMap {
         let clut = Colours::keyed(file.file_key(), t.clut, &cluts);
         let arrow = WindowTexture::read_named(archive, "xallow0", names::TEX_XALLOW0)
             .ok_or_else(|| piney_data::Error::NotFound("xallow0::TEX_xallow0".into()))?;
-        let view = LayerView::frame(340.0, 28.0, 160.0, 160.0, 1.0, 1.0);
+        let first = volume.first();
+        let view = LayerView::frame(340.0, if first { 48.0 } else { 28.0 }, 160.0, 160.0, 1.0, 1.0);
         let places = vec![
             // The minimap's texture is the frame's upload, set at render.
             Place { layer: MAP_LAYER, view, tex: TexRef::Upload(0), tex_h: 256 },
@@ -216,6 +221,7 @@ impl FieldMap {
             pixels,
             clut,
             places,
+            first,
         })
     }
 
@@ -231,21 +237,21 @@ impl FieldMap {
         if inp.mode == 2 {
             return Vec::new();
         }
-        let mut out = Vec::new();
         for s in &mut self.spr {
             s.transp = inp.alpha;
         }
         // The kanji: its colour ccSpriteColorTable[7], its alpha word as
         // the constructor left it (128).
         let text = self.labels[if inp.mode == 1 { 0 } else { 1 }].clone();
-        out.push(Out::Text(Text {
+        let (dx, dy) = if self.first { (344.0, 52.0) } else { (10.0, 6.0) };
+        let label = Out::Text(Text {
             spr: KANJI,
             text,
-            dx: k(10.0),
-            dy: k(6.0),
+            dx: k(dx),
+            dy: k(dy),
             rgba: colour(LABEL_COLOUR, 128),
             transp: inp.alpha,
-        }));
+        });
         let pulse = pulse(r);
         let px = ee::to_int(ee::div(inp.pos[0], k(300.0)));
         let py = ee::to_int(ee::div(inp.pos[1], k(300.0)));
@@ -265,7 +271,7 @@ impl FieldMap {
             ypos[0] = 240;
         }
         let (subx, suby) = (s0 << 1, (py - 80) << 1);
-        let g = Grid { mode: inp.mode, subx, suby, xpos, ypos, pos: inp.pos };
+        let g = Grid { mode: inp.mode, subx, suby, xpos, ypos, pos: inp.pos, first: self.first };
         self.heights(&g);
         if inp.mode == 0 {
             self.key_objects(&g);
@@ -298,15 +304,14 @@ impl FieldMap {
         minimap.cy = 0;
         minimap.set_alpha(112);
         minimap.make_packet(0, 1);
-        out.extend(arrow.send().into_iter().map(Out::Send));
-        out.extend(minimap.send().into_iter().map(Out::Send));
-        out
+        let sends = [arrow.send(), minimap.send()].into_iter().flatten().map(Out::Send);
+        if self.first { sends.chain([label]).collect() } else { [label].into_iter().chain(sends).collect() }
     }
 
     /// `DrawHeightOnMiniMap` (0x005a3170).
     fn heights(&mut self, g: &Grid) {
         let s = &mut self.spr[0];
-        let a = ee::to_int(ee::mul(k(112.0), ALPHA_RATE));
+        let a = g.alpha(112.0);
         if g.mode == 1 {
             let x = ee::to_int(ee::div(g.pos[0], k(300.0)));
             let y = 80 - ee::to_int(ee::div(g.pos[1], k(300.0)));
@@ -338,7 +343,7 @@ impl FieldMap {
     /// `DrawSubObjectOnMiniMap`'s shared body.
     fn icon(s: &mut Spr, g: &Grid, o: &Obj, icon: &Icon) {
         s.cell(icon.x << 4, icon.y << 4, icon.w, icon.h, ee::from_int(icon.w), ee::from_int(icon.h));
-        s.set_alpha(ee::to_int(ee::mul(k(64.0), ALPHA_RATE)));
+        s.set_alpha(g.alpha(64.0));
         let (xb, yb) = g.at(o.mx, o.my);
         s.dx = ee::from_int(xb - g.subx - icon.ofsx);
         s.dy = ee::from_int(yb - g.suby - icon.ofsy);
@@ -404,7 +409,8 @@ impl FieldMap {
         if g.mode == 1 {
             bx = ee::to_int(ee::div(g.pos[0], k(300.0))) - 80;
             by = 80 - ee::to_int(ee::div(g.pos[1], k(300.0)));
-            s.cell(1408, 128, 4, 4, k(4.0), k(4.0));
+            let w = if g.first { 2 } else { 4 };
+            s.cell(1408, 128, w, w, ee::from_int(w), ee::from_int(w));
         }
         let alpha = |c: &mut Circle| {
             if c.fading {
@@ -462,7 +468,10 @@ impl FieldMap {
                 s.dy = ee::from_int(sy - 9 + oy);
                 s.cx = 0;
                 s.cy = 0;
-                s.set_alpha(128);
+                // Japan's first disc leaves the heights' alpha on.
+                if !g.first {
+                    s.set_alpha(128);
+                }
                 s.make_packet(0, 1);
                 arrow(s);
                 s.dx = ee::from_int(sx - 6 + ox);
@@ -518,7 +527,8 @@ impl FieldMap {
             Some(p)
         };
         let view = self.places[0].view;
-        super::render(outs, &place, &|_| Some((MAP_LAYER, view)), fonts, ctx);
+        let text = if self.first { (FONT_LAYER, LayerView::default_layer()) } else { (MAP_LAYER, view) };
+        super::render(outs, &place, &|_| Some(text), fonts, ctx);
     }
 }
 
@@ -532,9 +542,16 @@ struct Grid {
     xpos: [i32; 2],
     ypos: [i32; 2],
     pos: V4,
+    first: bool,
 }
 
 impl Grid {
+    /// The heights' and the objects' alpha `a`, dimmed by `alpharate` but on
+    /// Japan's first disc.
+    fn alpha(&self, a: f32) -> i32 {
+        ee::to_int(if self.first { k(a) } else { ee::mul(k(a), ALPHA_RATE) })
+    }
+
     /// A height cell's place on the default map (4 px a cell, x mirrored),
     /// before `subx`, `suby`.
     fn at(&self, mx: i32, my: i32) -> (i32, i32) {

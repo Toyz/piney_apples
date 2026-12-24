@@ -177,6 +177,8 @@ pub struct TownMap {
     pub maph: i32,
     pub stepw: F,
     pub steph: F,
+    /// The map view's top on the screen: 36, on Japan's first disc 48.
+    view_top: F,
     places: Vec<Place>,
 }
 
@@ -213,7 +215,8 @@ impl TownMap {
         };
         let map = tex(stem, tex_name)?;
         let arrow = tex("xallow0", names::TEX_XALLOW0)?;
-        let view = LayerView::frame(340.0, 36.0, 160.0, 160.0, 1.0, 1.0);
+        let view_top = if volume.first() { 48.0 } else { 36.0 };
+        let view = LayerView::frame(340.0, view_top, 160.0, 160.0, 1.0, 1.0);
         let arrow_view = if arrow_layer == MAP_LAYER { view } else { LayerView::default_layer() };
         let mut places = vec![
             Place { layer: map_layer, view, tex: map.tex.clone(), tex_h: map.tex_h },
@@ -237,6 +240,7 @@ impl TownMap {
             maph: 256,
             stepw,
             steph,
+            view_top: k(view_top),
             places,
         })
     }
@@ -270,6 +274,7 @@ impl TownMap {
         }
         let def = self.def;
         let own = self.later && def.race;
+        let view_top = self.view_top;
         // Carmina Gade's map lies (16, 46) texels into its texture, for the
         // player and the racers; Fort Ouph's 16 down, for the player.
         let (ox, oy) = def.racer_offset;
@@ -358,7 +363,7 @@ impl TownMap {
         match (def.arrow, own) {
             (ArrowPlace::ScreenOffOwnLayers, false) => {
                 arrow.dx = ee::add(k(68.0), ee::add(k(340.0), x));
-                arrow.dy = ee::sub(ee::add(k(116.0), y), k(14.0));
+                arrow.dy = ee::sub(ee::add(ee::add(k(80.0), view_top), y), k(14.0));
             }
             (ArrowPlace::Map, _) => {
                 arrow.dx = ee::add(k(68.0), x);
@@ -370,7 +375,7 @@ impl TownMap {
             }
         }
         let ax = ee::to_int(ee::add(base_x, ee::add(k(340.0), x)));
-        let ay = ee::to_int(ee::sub(ee::add(ee::add(base_y, k(36.0)), y), k(14.0)));
+        let ay = ee::to_int(ee::sub(ee::add(ee::add(base_y, view_top), y), k(14.0)));
         arrow.rot = dirc[2];
         arrow.cx = k(-8.0);
         arrow.cy = k(-10.0);
@@ -402,7 +407,7 @@ impl TownMap {
                         }
                     }
                 }
-                let fy = ee::sub(ee::sub(ee::sub(ee::add(k(36.0), ee::from_int(row.y)), fcy), faddy), k(59.0));
+                let fy = ee::sub(ee::sub(ee::sub(ee::add(view_top, ee::from_int(row.y)), fcy), faddy), k(59.0));
                 let fx = ee::add(k(340.0), ee::from_int(row.x));
                 // A sign right of the middle hangs its balloon to the
                 // left; one left of it (or on it) mirrors the balloon.

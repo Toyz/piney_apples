@@ -331,7 +331,20 @@ def port_vertices(outs):
 
 
 def game_vertices(sent):
-    return [((sid, sub), [[[[sx32(v) for v in c] for c in cs], rgba] for cs, rgba in pk]) for (sid, sub), pk in sent]
+    """The packets MakePacketStr wrote, per send. Japan's Vol. 1 writes one
+    off the screen as well, which the others leave out: dropped here."""
+    return [((sid, sub), [[cs, rgba] for cs, rgba in (([[sx32(v) for v in c] for c in cs], rgba) for cs, rgba in pk)
+                          if not (FIRST and off_screen(cs))]) for (sid, sub), pk in sent]
+
+
+def off_screen(cs):
+    """MakePacketStr's test of a packet's corners (INF main 0x0015b910):
+    a SPRITE wholly beside the screen, a strip with no corner on it."""
+    x0, x1, y0, y1 = 0x7000, 0x9000, 0x7200, 0x8E00
+    if len(cs) == 2:
+        (ax, ay, *_), (bx, by, *_) = cs
+        return ax > x1 or bx < x0 or ay > y1 or by < y0
+    return not any(x0 <= x <= x1 and y0 <= y <= y1 for x, y, *_ in cs)
 
 
 
@@ -348,6 +361,8 @@ def strip(outs):
 
 # --- the town ---------------------------------------------------------------------
 LATER = volume.NAME != "infection"
+# Japan's Vol. 1, the first program made.
+FIRST = volume.DISC == "infection-jp"
 # ROOTTOWN's mapw (maph, stepw, steph after it): 4 bytes on from Mutation.
 MAPW = 0x80 if LATER else 0x7C
 # The towns' steps (stepw, steph).
@@ -358,6 +373,26 @@ STEPS = {0: (0x3FC66666, 0x3FCCCCCD), 1: (0x3FA3D70A, 0x3FA5E354), 2: (0x3F828F5
 def words(start, end):
     p = volume.program(ELF)
     return [(a, struct.unpack("<I", p.read(a, 4))[0]) for a in range(start, end, 4)]
+
+
+def view_top(function):
+    """The top of the map layer's view, ccView::SetFrame(340, top, 160, 160,
+    80, 80, 1, 1), as `function` hands it over: the one other float loaded
+    before its first call of it."""
+    code = words(*volume.span(function))
+    call = 0x0C000000 | volume.program(ELF).symbol_named("SetFrame__6ccViewFffffffff").value >> 2
+    at = next(i for i, (_, w) in enumerate(code) if w == call)
+    floats = {bf((w & 0xFFFF) << 16) for _, w in code[max(at - 24, 0):at + 2] if w >> 26 == 0x0F}
+    (top,) = {f for f in floats if 1 < f < 1000} - {340, 160, 80}
+    return int(top)
+
+
+def pulse_of(function):
+    """The arrow's pulse of a map's drawing: the static ccRotate turns
+    (addiu $a0, $gp, ..)."""
+    p = volume.program(ELF)
+    at = next(w for _, w in words(*volume.span(function)) if w >> 16 == 0x2784)
+    return (p.gp + ((at & 0xFFFF) ^ 0x8000) - 0x8000) & M32
 
 
 def race_globals():
@@ -396,7 +431,7 @@ class Town(Game):
         """The constructor's map part: layers, masks and the class's
         numbers, made anew for each visit (RT0nICONPOS is left alone)."""
         m, town = self.m, self.town
-        frame = (340, 36, 160, 160, 80, 80, 1, 1)
+        frame = (340, view_top("__ct__10ROOTTOWN0%dFv" % (town + 1)), 160, 160, 80, 80, 1, 1)
         self.map_layer = self.layer(50, frame)
         self.font_layer = self.layer(240)
         own = LATER and town
@@ -414,10 +449,7 @@ class Town(Game):
         m.store(self.rt + MAPW + 12, 4, STEPS[town][1])
         self.icons_at = self.sym("RT0%dICONPOS" % (town + 1))
         self.draw = "DrawMap__10ROOTTOWN0%dFv" % (town + 1)
-        # The arrow's pulse and its first-time flag: the static ccRotate
-        # turns (addiu $a0, $gp, ..).
-        pulse = next(w for _, w in words(*volume.span(self.draw)) if w >> 16 == 0x2784)
-        self.pulse = (self.prog.gp + ((pulse & 0xFFFF) ^ 0x8000) - 0x8000) & M32
+        self.pulse = pulse_of(self.draw)
         if LATER:
             self.race_state, self.racers = race_globals()
             self.racer_at = [self.malloc(m, 0x200) for _ in range(3)]
@@ -596,7 +628,7 @@ class World(Game):
         super().__init__(**kw)
         m = self.m
         self.hooks()
-        self.map_layer = self.layer(50, (340, 28, 160, 160, 80, 80, 1, 1))
+        self.map_layer = self.layer(50, (340, view_top("Init__5WORLDFv"), 160, 160, 80, 80, 1, 1))
         self.w = self.malloc(m, 0x61E0)
         w = self.w
         m.store(w + 0x10, 4, info["type"])
@@ -660,7 +692,7 @@ class World(Game):
         m.store(self.w + 0x6170, 4, flag)
         self.set_player(pos, dircz)
         self.entities(circles, fountain)
-        keep = [(self.sym("r$3072"), 16)] + [(e + 0xEC, 4) for e in self.ents]
+        keep = [(pulse_of("DrawMiniMap__5WORLDFv"), 16)] + [(e + 0xEC, 4) for e in self.ents]
         outs, sent = self.run_twice(lambda: self.call("DrawMiniMap__5WORLDFv", self.w), keep)
         return outs, sent, [m.load(e + 0xEC, 4) for e in self.ents]
 
@@ -793,7 +825,8 @@ class DungeonMap(Game):
         m.store(self.sym("eventMng"), 4, DEV)
         m.mem[DEV:DEV + 0x800] = bytes(0x800)
         self.hooks()
-        self.map_layer = self.layer(50, (340, 28, 160, 160, 80, 80, 1, 1))
+        top = view_top("__ct__7DUNGEONFi")
+        self.map_layer = self.layer(50, (340, top, 160, 160, 80, 80, 1, 1))
         self.font_layer = self.layer(240)
         self.masks = [self.mask(0, 2, 0, self.map_layer), self.mask(1, 50, 5, self.map_layer),
                       self.mask(2, 2, 0, self.map_layer), self.mask(3, 50, 5, self.map_layer, 4)]
@@ -803,10 +836,7 @@ class DungeonMap(Game):
         m.store(k + 0xA8, 4, self.font_layer)
         self.masks.append(k)
         self.kanji_id = {k: 4}
-        # The arrow's pulse (r$8238 in Infection): the static ccRotate turns
-        # (addiu $a0, $gp, ..).
-        pulse = next(w for _, w in words(*volume.span("DrawMap__7DUNGEONFv")) if w >> 16 == 0x2784)
-        self.pulse = (self.prog.gp + ((pulse & 0xFFFF) ^ 0x8000) - 0x8000) & M32
+        self.pulse = pulse_of("DrawMap__7DUNGEONFv")
         # From here the dungeon's own allocator serves SetRoom.
         self.own_new = False
         for name in ("ccMalloc__FUi", "__nw__FUi", "ccMemalign__FUiUi", "__nwa__FUi"):
@@ -849,8 +879,8 @@ class DungeonMap(Game):
         m.store(WM + 0x130, 4, mode)
         m.store(WM + 0x160, 4, special)
         m.store(WM + 0x148, 4, alpha)
-        m.store(DEV + 0x78C, 4, hold)
-        m.store(MENU + 0x10, 2, 0)
+        m.store(DEV + volume.member("ccEvent", 0x78C), 4, hold)
+        m.store(dr().MAP_STATUS, 2, 0)
         self.set_player(pos, dircz)
         if not hasattr(self, "pool"):
             self.pool = [self.malloc(m, 0x1D0) for _ in range(16)]
@@ -871,7 +901,7 @@ class DungeonMap(Game):
         m.store(ENT + 0x28, 4, len(gims))
         keep = [(self.pulse, 16), (DG + 0x42C, 4)]
         outs, sent = self.run_twice(lambda: self.call("DrawMap__7DUNGEONFv", DG), keep)
-        return outs, sent, m.load(MENU + 0x10, 2)
+        return outs, sent, m.load(dr().MAP_STATUS, 2)
 
 
 def dr():

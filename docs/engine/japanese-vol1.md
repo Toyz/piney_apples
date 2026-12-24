@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740
 ---
 
 # How Japanese Vol. 1 differs
@@ -12,7 +12,7 @@ The rules of Kansen Kakudai (`SLPS_251.21`) from power-on to the first town
 that are not American Infection's. Everything not named here was compared and
 is the same, for the desktop, the event scripts, Kite's movement and camera,
 the players who walk about a town, the party's AI, a fight, its boss, the
-effects, the menus and the dungeons. What is left is in
+effects, the menus, the dungeons and the maps. What is left is in
 [the plan](../../plans/japanese.md). Addresses are INFJ's. The disc, its
 program's age and its tables are in [the Japanese discs](../disc/japanese.md).
 
@@ -524,6 +524,28 @@ There are 82 story dungeons, America has 88, and the save has no crisis that
   the four palettes of its pieces, `CLT_sd200o15` to `sd200o18`.
 - Area 101's room has no tree and no falling leaves.
 
+## The maps
+
+[The map](map.md) is drawn by the same rules but for its place and its fade:
+
+| | INFJ | INF |
+| --- | --- | --- |
+| a town's view | (340, 48) | (340, 36) |
+| a field's, a dungeon's view | (340, 48) | (340, 28) |
+| the dungeon's floor label | (378, 32) | (350, 34) |
+| the field's label | (344, 52) of the screen, on the font layer, drawn last | (10, 6) of the view, drawn first |
+| the field's heights and objects | alpha 112 and 64 | 0.7 of them |
+| the dungeon's backdrop | alpha 64 | 0.7 of it |
+| a portal on the whole field map | 2 x 2 | 4 x 4 |
+
+- On the whole field map the dungeon's sign has the heights' alpha, 112; America
+  sets it to 128.
+- A dungeon's stairs are drawn before the portals and gimmicks, so under them.
+- `MakeMiniMap` clears a square whose ray meets no ground. A room entered next
+  to another can so rub out the edge of it.
+- `ccSprite::MakePacketStr` writes a cell that is off the screen as well. The
+  screen's edge hides it, so the picture is the same.
+
 ## A fight
 
 `ccChar`'s and `ccSkill`'s rules, against [Infection's](battle.md). All of this
@@ -947,7 +969,8 @@ spells), `test_battle_boss_rs.py`, `test_bosscam_rs.py`,
 `test_fieldui_option_rs.py`, `test_fieldui_shop_rs.py`,
 `test_fieldui_talk_rs.py`, `test_fieldui_trade_rs.py`, `test_chat_msg_rs.py`,
 `test_battle_items_rs.py`, `test_battle_drain_rs.py` (the menus),
-`test_dungeon.py`, `test_dungeon_rs.py`, `test_dungeon_rt.py` (the dungeons) and
+`test_dungeon.py`, `test_dungeon_rs.py`, `test_dungeon_rt.py` (the dungeons),
+`test_map_rs.py` (the maps) and
 `test_loaddisp_rs.py` (the loading card). They run with
 `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
