@@ -91,7 +91,13 @@ impl Launcher {
     }
 
     /// A segment for target `t`, clicked as the pad chooses it.
-    pub(in crate::app) fn db_segment(&self, t: Target, label: impl Into<SharedString>, chosen: bool, cx: &mut Context<Self>) -> Segment {
+    pub(in crate::app) fn db_segment(
+        &self,
+        t: Target,
+        label: impl Into<SharedString>,
+        chosen: bool,
+        cx: &mut Context<Self>,
+    ) -> Segment {
         let on: OnClick =
             Box::new(cx.listener(move |this, _: &ClickEvent, window, cx| this.activate(t, false, window, cx)));
         Segment {

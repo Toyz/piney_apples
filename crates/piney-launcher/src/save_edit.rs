@@ -771,7 +771,11 @@ mod tests {
             let bag_at = Stock::Bag(0).place().0;
             type Change = Box<dyn Fn(&mut Edit)>;
             let cases: Vec<(&str, Change, Vec<Range<usize>>)> = vec![
-                ("name", Box::new(move |e| e.set_name(v.region().pick("Kiteru", "カイトル")).unwrap()), vec![span(offset::PL_NAME, NAME_FIELD)]),
+                (
+                    "name",
+                    Box::new(move |e| e.set_name(v.region().pick("Kiteru", "カイトル")).unwrap()),
+                    vec![span(offset::PL_NAME, NAME_FIELD)],
+                ),
                 ("play time", Box::new(|e| _ = e.set(Field::PlayTime, 3600)), vec![span(offset::PLAY_TIME, 4)]),
                 ("gold", Box::new(|e| _ = e.set(Field::Gold(0), 12345)), vec![spc(0)]),
                 ("level", Box::new(|e| _ = e.set(Field::Level(0), 30)), vec![spc(0)]),

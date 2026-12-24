@@ -40,8 +40,8 @@ use crate::save::{SaveState, offset};
 use crate::{FRAME_RATE, Request, Se};
 use kanji_list::KanjiList;
 use piney_data::tables::kanji;
-pub use region::{GAME_MAX, Letters};
 use region::{Block, Layout, Name, Shown};
+pub use region::{GAME_MAX, Letters};
 
 /// `ccLayer::Init(131, NULL)`: the entry's layer, framed as the default.
 pub const LAYER: i16 = 131;

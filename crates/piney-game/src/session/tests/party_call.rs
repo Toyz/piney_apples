@@ -116,8 +116,11 @@ fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, 
 fn kite_calls_the_party_in_town() {
     for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
         let Some(mut s) = mac_anu_with_black_rose(disc) else { continue };
-        let lines =
-            s.env.volume.region().pick(["Everyone gather!", "Let's scatter!"], ["みんな集まれ！", "分かれて行動しよう！"]);
+        let lines = s
+            .env
+            .volume
+            .region()
+            .pick(["Everyone gather!", "Let's scatter!"], ["みんな集まれ！", "分かれて行動しよう！"]);
         for (row, line) in (0..).zip(lines) {
             let line = String::from_utf8_lossy(&piney_data::tables::sjis::encode(line)).into_owned();
             let call = party_call(&mut s, row, |_, _, _| {});

@@ -55,7 +55,9 @@ impl Verdict {
                 format!("This is {}, the {} {american} ({boot}), which is not supported yet.", v.name(), v.region())
             }
             Verdict::OtherRegion { boot } => {
-                format!("This is a .hack disc of another region ({boot}); only North American discs and Japan's first volume work for now.")
+                format!(
+                    "This is a .hack disc of another region ({boot}); only North American discs and Japan's first volume work for now."
+                )
             }
             Verdict::NotHack => "This is not a .hack disc.".to_string(),
             Verdict::Damaged(_) => "The image looks damaged or incomplete.".to_string(),
