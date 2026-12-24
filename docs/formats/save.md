@@ -3,7 +3,7 @@ title: The memory card save
 status: solid
 volumes: all
 covers: INF SLUS_202.67:0x00306be0 mcDirName, 0x00306d40 mcFname, 0x00306c00 iconBinTbl, 0x001661d0 ccMcard::DataWrite, 0x001664b0 ccMcard::SaveSys, 0x00171c20 ccSaveSys::MainProccess, 0x001716e0 ccSaveSys::CheckRightInfo, 0x00174320 ccSaveData::ccSaveData, 0x001743d0 ccSaveData::Init, 0x0033eb90 timeIdolRankDefStr, 0x00180ed0 ccSound::ccSound, 0x00167940 ccThMother; INF DATA/ICON.BIN; MUT SLUS_205.62:0x00171b50 LoadInfoPrevReq, 0x00171c00 LoadDataPrevReq, 0x001767e0 ConvGame, 0x001cac50 ccStartEventConvert, 0x0017af20 the save extension, 0x00175740 ccSaveData::Init, 0x00176270 ccSaveData::NewGame, 0x00177be0 ccSaveData::InitTradeItem, 0x0017a010 the trade count setter, 0x0017a9d0 GetItemList, 0x0017aa20 GetSpcTradeList, 0x0017aba0 GetSkillList, 0x0017ac30 the talkNum setter, 0x0017aca0 the partyTime setter, 0x0017adf0 the spcPresent setter, 0x0017aec0 GetSpcParam, 0x0017b050 the extension tail clear; INF SLUS_202.67:0x00178030 ccSaveData::CheckEventEntry, 0x001780d0 ClearEventEntry; INF gcmn.prg:0x00430200 ccEntryCtrl::deleteEventEntry, 0x0040ffb0 BOOK::GetBookItem, 0x0040ddd0 BOOK::GetBook01Item, 0x005a1930 ccSpcSetOperation, 0x0053af2c ccMenuCtrl::PartyInMenu's call check; MUT SLUS_205.62:0x0017a860 the Flag Race's ranking; MUT gcmn.prg:0x0058ca90 the Rankings page
-worklog: 16, 24, 246, 338, 615, 642, 643
+worklog: 16, 24, 246, 338, 615, 642, 643, 743
 ---
 
 # The memory card save
@@ -250,7 +250,10 @@ keeps its bytes. The game builds its one save in `ccThMother`
 (`0x00167940`): `new ccSaveData`, whose constructor (`0x00174320`) zeroes
 the 0x8530 bytes and calls `Init(0)`, then, after `ccGame::Init`,
 `Init(1)`. Title, New Game, Load and the desktop all start from that save.
-`flag` 0 also writes the options; 1 leaves them. In the game's order:
+`flag` 0 also writes the options; 1 leaves them. A soft reset runs `Init(1)`
+on the save as the player left it (0x00167bf8; the port's
+`SaveData::soft_reset`), so the options last until the power is off. In the
+game's order:
 
 ```
 +0x0018  plRealName[0] = 0

@@ -90,6 +90,15 @@ impl SaveData {
         s
     }
 
+    /// `ccThMother`'s `Init(1)` at a soft reset, on the record as the player
+    /// left it: the options stay. Japan's Vol. 1 writes them anew all but the
+    /// sound levels, which it reads back from the sound task.
+    pub fn soft_reset(&mut self, text: &InitText) {
+        let level = |at| i32::from(self.i16(at));
+        let snd = SoundLevels { main: level(MAIN_VOL), bgm: level(BGM_VOL), se: level(SE_VOL), output: level(OUTPUT) };
+        self.init(1, &snd, text);
+    }
+
     /// `ccSaveData::Init(flag)` (0x001743d0; MUT 0x00175740, the same in OUT and
     /// QUA), in the game's order, for `text.volume`. `snd` is read only when
     /// `flag` is 0. The later volumes' five differences (the accessors for 21
@@ -322,6 +331,22 @@ mod tests {
         assert_eq!((s.i32(FOUNTAIN_RECORD + 4 * 26), s.i32(FOUNTAIN_RECORD + 4 * 27)), (0, -1));
         assert_eq!(s.i32(GROWTH + GROWTH_SIZE * 4 + 0x14), -1);
         assert_eq!(s.u8(TIME_IDOL_RANK) as i8, -1);
+    }
+
+    #[test]
+    fn a_soft_reset_keeps_the_options() {
+        let played = |volume| {
+            let text = InitText { volume, ..text() };
+            let mut s = SaveData::boot(&text);
+            s.set_i16(SCREEN_X, -12);
+            s.set_i16(BGM_VOL, 80);
+            s.set_u8(VIBRATION, 0);
+            s.set_i32(PLAY_TIME, 9);
+            s.soft_reset(&text);
+            (s.i16(SCREEN_X), s.i16(BGM_VOL), s.u8(VIBRATION), s.i32(PLAY_TIME))
+        };
+        assert_eq!(played(Volume::Inf), (-12, 80, 0, 0));
+        assert_eq!(played(Volume::InfJp), (0, 80, 1, 0));
     }
 
     #[test]

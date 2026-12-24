@@ -31,7 +31,7 @@ impl Session {
         let mut session = Session::bare(iso, archive, scripts, card, name_entry);
         session.logos_played = played;
         session.settings_path = settings;
-        session.stage = session.boot_title(true)?;
+        session.stage = session.boot_title(None)?;
         session.title_sound();
         if let Stage::Title(t) = &session.stage {
             session.events.push(crate::mode::display_offset(&t.state.save));

@@ -143,6 +143,7 @@ class Probe:
 NAME_FIELDS = [0x43000000, 0x41200000, 0x43800000, 0x41A00000, 256, 20, 0, 1]
 
 
+@unittest.skipIf(volume.JAPAN and volume.number() == 1, "Japan's Vol. 1 has no cinema")
 @unittest.skipUnless(os.path.exists(ELF) and shutil.which("cargo"), "needs the extracted disc and cargo")
 class CinemaAgainstGame(unittest.TestCase):
     @classmethod

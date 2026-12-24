@@ -976,8 +976,12 @@ fn title_screen_resets() {
         (190, Buttons::UP),
         (210, Buttons::CROSS),
     ]);
+    s.save_mut().unwrap().set_i16(offset::SCREEN_X, -12);
     run(&mut s, &mut pad, 0..300, &presses);
-    assert!(title(&s).is_some_and(|t| t.movie.is_none()), "{}", Mode::title(&s));
+    let t = title(&s).unwrap_or_else(|| panic!("{}", Mode::title(&s)));
+    assert!(t.movie.is_none());
+    // `Init(1)` leaves the options as the player had them.
+    assert_eq!((t.demo.save().i16(offset::SCREEN_X), t.demo.save().i32(offset::PLAY_TIME)), (-12, 0));
 }
 
 /// The story player on the desktop, a press every twelfth frame: the

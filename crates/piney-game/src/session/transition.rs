@@ -267,7 +267,7 @@ impl Session {
                 // The soft reset is the mother task's (no new boot): the
                 // C library's rand() runs on, and what else memory holds.
                 self.carry.soft_reset();
-                let mut stage = self.boot_title(false)?;
+                let mut stage = self.boot_title(held.as_ref().map(|h| &h.state))?;
                 self.title_sound();
                 if let Stage::Title(t) = &mut stage {
                     if let Some(h) = &held {

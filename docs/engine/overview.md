@@ -3,7 +3,7 @@ title: How the game is put together
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x0015a780 main, 0x00167940 ccThMother, 0x001671e0 ccGame::ChangeRequest, 0x001680e0 ccThLoadOverlay, 0x0010a5f0 ccSystem::Ctrl, 0x001099e0 VSyncCallBack, 0x0015a5c0 ccThControl, 0x00159e10 ccTscb::Breath, 0x00102d40 ccPad::Read, 0x00102a50 ccPad::Ctrl, 0x00102bf0 ccPad::SetActuater, 0x0010a740 ccSystem::Ctrl (the motors), 0x0010a900 ccSystem::Init, 0x0010ad20 ccSystem::SetScreenMode, 0x0010ad40 ccSystem::SetScreenModeMain, 0x0010ab30 ccSystem::SetDisplayOffset, 0x0010ac40 ccSystem::SwapDoubleBuffer, 0x0010de50 sceGsSetDefDispEnv
-worklog: 15, 18, 40, 331, 339, 340, 552
+worklog: 15, 18, 40, 331, 339, 340, 552, 743
 ---
 
 # How the game is put together
@@ -191,7 +191,7 @@ From Mutation on the save menus read `status` too ([desktop](desktop.md)).
 
 ### The pause
 
-`ccThMother` (main, INF 0x00167d28 to 0x00168018; MUT 0x00167ea8, OUT
+Japan's Vol. 1 has none. On the other discs `ccThMother` (main, INF 0x00167d28 to 0x00168018; MUT 0x00167ea8, OUT
 0x00167130, QUA 0x00166fc0, the same code) runs first in every frame
 (priority 2). It pauses the game while `ccSys+0x26c` (`pad[0].status`)
 reads 0 in a playing mode (`eventMng+0x0c`, `enablePhase`, at least 4: the

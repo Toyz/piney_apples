@@ -18,8 +18,9 @@ four elements, and whether the tasks and the event task run (a task runs
 in a frame when its sleep count was 0 at the last frame's end and still is
 after the mother's pass).
 
-PINEY_VOLUME picks the disc. Skipped when it is not extracted or cargo is
-missing.
+PINEY_VOLUME picks the disc. Japan's Vol. 1 has no pause: its loop is run
+the same way and nothing may stop. Skipped when the disc is not extracted
+or cargo is missing.
 """
 
 import json
@@ -40,6 +41,7 @@ except ImportError:
     import eemu  # noqa: E402
 
 ELF = volume.ELF
+FIRST = volume.JAPAN and volume.number() == 1
 TARGET = os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target"))
 PROBE = os.path.join(TARGET, "release", "examples", "pause_probe")
 Stop = eemu.Stop
@@ -48,6 +50,9 @@ GAME, FADE, LAYER, VIEW, EVMNG, SYS = 0x01000000, 0x01001000, 0x01002000, 0x0100
 FONTSYS, FONTDEF, WORK, TRAMP = 0x01020000, 0x01021000, 0x01100000, 0x01200000
 TSCBS = 0x01030000          # head, mother, a task, the event task: 0x100 apart
 START = 0x800
+# ccGame's layer and fade; its pauseFlag, which Japan's Vol. 1 lacks.
+LAYER_AT, FADE_AT = volume.member("ccGame", 0x80), volume.member("ccGame", 0x84)
+PAUSE_AT = None if FIRST else volume.member("ccGame", 0x7C)
 
 
 def u32(v):
@@ -79,7 +84,8 @@ class Game:
         hi = lo + self.p.symbol_named("ccThMother__FPv").size
         words = [self.p.u32(a) for a in range(lo, hi, 4)]
         frame = 0x10000 - (words[0] & 0xFFFF)
-        own = next((w >> 11) & 31 for w in words[:12] if w & 0xFFE007FF == 0x0080002D)
+        # `move s, a0`: a daddu, on Japan's Vol. 1 a paddub.
+        own = next((w >> 11) & 31 for w in words[:12] if w & 0xFFFF07FF in (0x0080002D, 0x70800628))
         ev_fn, start_fn = self.sym("ccThEvent__FP6ccTscb"), self.sym("ccStartThread__FPFPv_vii")
         jal = 0x0C000000 | (start_fn >> 2)
         ev = None
@@ -99,8 +105,8 @@ class Game:
         m, sym = self.m, self.sym
         for a in (GAME, FADE, LAYER, VIEW, EVMNG, SYS, FONTSYS, FONTDEF, TSCBS):
             m.mem[a:a + 0x1000] = bytes(0x1000)
-        m.store(GAME + 0x80, 4, LAYER)
-        m.store(GAME + 0x84, 4, FADE)
+        m.store(GAME + LAYER_AT, 4, LAYER)
+        m.store(GAME + FADE_AT, 4, FADE)
         m.store(FADE + 0x94, 4, LAYER)
         m.store(LAYER + 0x2C, 4, VIEW)
         m.store(SYS + 0x186, 1, sc["still"])
@@ -150,7 +156,8 @@ class Game:
         playing, flag, plugged, push = self.sc["frames"][self.f]
         m = self.m
         m.store(EVMNG + 0x0C, 4, 4 if playing else 2)
-        m.store(GAME + 0x7C, 4, flag)
+        if PAUSE_AT is not None:
+            m.store(GAME + PAUSE_AT, 4, flag)
         m.store(SYS + 0x26C, 4, 6 if plugged else 0)
         m.store(SYS + 0x2D0, 4, push)
 
@@ -182,7 +189,9 @@ class Game:
         # A trampoline: the two task registers and the frame, then into the
         # loop (call() starts every register afresh).
         code = []
-        for r, v in ((own, self.mother_t), (ev, self.event_t)):
+        # Japan's Vol. 1 keeps no event task: it never stops it.
+        assert (ev is None) == FIRST
+        for r, v in ((own, self.mother_t), (ev, self.event_t))[:1 if FIRST else 2]:
             code += [0x3C000000 | r << 16 | v >> 16, 0x34000000 | r << 21 | r << 16 | v & 0xFFFF]
         code += [0x27BD0000 | (-size & 0xFFFF), 0x08000000 | (head >> 2) & 0x03FFFFFF, 0]
         for k, w in enumerate(code):
