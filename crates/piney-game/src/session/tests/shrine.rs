@@ -6,7 +6,7 @@
 //! block 16, whose `area_ban 23 0 2 2` bans the shrine before `scene`
 //! takes the party back to Dun Loireag.
 
-use piney_data::dungeon::{NO_ROOM, RealMap};
+use piney_data::dungeon::NO_ROOM;
 use piney_world::area::SceneTarget;
 use piney_world::area::{Scene, kind};
 use piney_world::dungeon::DungeonArea;
@@ -42,33 +42,30 @@ fn in_area_23() -> Option<Session> {
     })
 }
 
-/// The next room from `here` on the way to `to` on the floor `map` lays
-/// out: the first step of a breadth-first walk over its door cells.
-fn next_room(map: &RealMap, here: usize, to: usize) -> Option<usize> {
-    let mut edges: Vec<(usize, usize)> = Vec::new();
-    for c in map.cells() {
-        if c.door != 0 && c.here != NO_ROOM && c.next != NO_ROOM {
-            let e = (usize::from(c.here), usize::from(c.next));
-            if !edges.contains(&e) {
-                edges.push(e);
-            }
+/// The room beside `here` whose door is the next on the way to `to` on
+/// `d`'s floor: the first step of a breadth-first walk over its door cells,
+/// each leading where [`DungeonArea::warp_from`] says (areas 52 and 88) or
+/// into the room beside.
+fn next_room(d: &DungeonArea, here: usize, to: usize) -> Option<usize> {
+    let mut doors: Vec<(usize, usize)> = Vec::new();
+    for c in d.floors.get(d.level)?.map.cells() {
+        let door = (usize::from(c.here), usize::from(c.next));
+        if c.door != 0 && c.here != NO_ROOM && c.next != NO_ROOM && !doors.contains(&door) {
+            doors.push(door);
         }
     }
-    let mut from: Vec<Option<usize>> = vec![None; 16];
+    // Each room reached, by the first door taken from `here`.
+    let mut first: Vec<Option<usize>> = vec![None; 16];
     let mut queue = std::collections::VecDeque::from([here]);
-    from[here] = Some(here);
     while let Some(r) = queue.pop_front() {
-        if r == to {
-            let mut step = r;
-            while from[step] != Some(here) {
-                step = from[step]?;
-            }
-            return Some(step);
+        if r == to && r != here {
+            return first[r];
         }
-        for &(a, b) in &edges {
-            if a == r && from[b].is_none() {
-                from[b] = Some(r);
-                queue.push_back(b);
+        for &(_, beside) in doors.iter().filter(|door| door.0 == r) {
+            let into = d.warp_from(d.level, r, beside).map_or(beside, |(_, room)| room);
+            if into != here && first[into].is_none() {
+                first[into] = first[r].or(Some(beside));
+                queue.push_back(into);
             }
         }
     }
@@ -86,7 +83,7 @@ fn leg_to(d: &DungeonArea, here: usize, goal: (usize, usize)) -> Option<Leg> {
     if d.level < goal.0 && here == to {
         return Some(Leg::Stairs);
     }
-    next_room(&fl.map, here, to).map(Leg::Door)
+    next_room(d, here, to).map(Leg::Door)
 }
 
 /// A point of room `room` (a cell's centre) Kite at `p` can walk straight

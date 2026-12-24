@@ -2075,7 +2075,7 @@ impl DungeonArea {
     /// point, the east and west sides by each other's flag. The point's w is
     /// `SetEventData`'s unwritten stack word, a pointer (OUT 0x00e1d9f0), so
     /// 0 to the EE's floats; area 52's is set 0.
-    fn warp_from(&self, floor: usize, here: usize, next: usize) -> Option<(V4, usize)> {
+    pub fn warp_from(&self, floor: usize, here: usize, next: usize) -> Option<(V4, usize)> {
         let edit = self.edit?;
         let row = edit.rooms.iter().find(|r| (r.floor, r.index) == (floor as i32, here as i32))?;
         let [n, s, e, w] = row.side_flags;

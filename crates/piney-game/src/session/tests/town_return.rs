@@ -494,6 +494,8 @@ fn the_town_restocks_from_the_rand_the_field_left() {
 /// and presses the action button. Her menu (`SpcMenu`, 21) sends
 /// `EntryAffect` 14 (`ccAI::Greeting`: talkFlag, gDeg); she stops where it
 /// found her and turns to face Kite, and stays stopped through Talk (47).
+/// A member just called greets Kite and follows him (worklog 742), so the
+/// party comes back to the town first: there each goes his own way.
 #[test]
 fn mistral_spoken_to_while_running_stands_facing_kite() {
     let Some((iso, archive)) = disc() else { return };
@@ -501,6 +503,9 @@ fn mistral_spoken_to_while_running_stands_facing_kite() {
     hold(&mut s, 128, 128, 900, |s| in_town(s).is_some());
     invite(&mut s, BLACKROSE);
     invite(&mut s, MISTRAL);
+    s.console("town 0");
+    hold(&mut s, 128, 128, 900, |s| in_town(s).is_none());
+    hold(&mut s, 128, 128, 900, |s| in_town(s).is_some());
     // Her place, heading, act and flags, the heading from her to Kite, the menu.
     let mistral = |s: &Session| {
         let Stage::Area(w) = &s.stage else { panic!("left the town: {}", Mode::title(s)) };
