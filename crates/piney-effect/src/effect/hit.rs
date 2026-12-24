@@ -122,8 +122,9 @@ impl Hits {
 }
 
 /// `ccParticleAdrs(i)` (main 0x001c2a00): `particleCcsAdrs[i]`, the chunk
-/// `particleCcsAnmTbl[i]` names.
+/// `particleCcsAnmTbl[i]` names, `i` as America numbers it.
 pub fn particle_adrs(cx: &Cx, i: usize) -> Option<ObjRef> {
+    let i = usize::try_from(cx.assets.texture(i as i32)).ok()?;
     let (file, chunk) = cx.hits.particle_ccs.get(i)?;
     cx.assets.find(file, chunk)
 }
@@ -198,14 +199,17 @@ pub fn eff_hit_photon(ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4, rot: V4) -> O
 }
 
 /// Effect 131's case of `Main`'s first switch (main 0x001c5ce4).
-pub fn ring_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
+pub fn ring_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
+    // How far y grows, 0.4 to 2: the streams of Vol. 1 of Japan hold it as a
+    // constant, one bit above what the EE makes of the subtraction.
+    let tall = if ctrl.stream && cx.first() { 0x3fcc_cccd } else { ee::sub(0x4000_0000, 0x3ecc_cccd) };
     let e = &mut ctrl.effects[i];
     let life = ee::from_int(i32::from(e.life_time));
     let cnt = ee::from_int(i32::from(e.cnt));
     let xz = ee::add(HALF, ee::mul(cnt, ee::div(ee::sub(0x4020_0000, HALF), life)));
     e.scale[0] = xz;
     e.scale[2] = xz;
-    e.scale[1] = ee::add(0x3ecc_cccd, ee::mul(cnt, ee::div(ee::sub(0x4000_0000, 0x3ecc_cccd), life)));
+    e.scale[1] = ee::add(0x3ecc_cccd, ee::mul(cnt, ee::div(tall, life)));
     let life = i32::from(e.life_time);
     e.fade_out(8, life);
     Next::Draw
@@ -223,7 +227,8 @@ pub fn photon_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         return;
     }
     for _ in 0..5 {
-        let Some(k) = particle::cc_particle_setup(cx, PHOTON_TEX, pos, 12, 0, None) else { continue };
+        let tex = cx.assets.texture(PHOTON_TEX);
+        let Some(k) = particle::cc_particle_setup(cx, tex, pos, 12, 0, None) else { continue };
         let r = cx.host.rand() >> 3;
         let tilt = ee::deg2rad((r & 0x7c0) as i16);
         let v = [ee::sinf(tilt), ee::mul(0xbf80_0000, ee::cosf(tilt)), 0, 0];
@@ -261,7 +266,8 @@ pub fn photon_post_str(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         return;
     }
     for _ in 0..5 {
-        let Some(k) = particle::cc_particle_setup(cx, PHOTON_TEX, pos, 12, 0, None) else { continue };
+        let tex = cx.assets.texture(PHOTON_TEX);
+        let Some(k) = particle::cc_particle_setup(cx, tex, pos, 12, 0, None) else { continue };
         let r = cx.host.rand() >> 3;
         let tilt = ee::deg2rad((r & 0x7c0) as i16);
         let v = [ee::sinf(tilt), ee::mul(0xbf80_0000, ee::cosf(tilt)), 0, 0];
@@ -421,7 +427,8 @@ pub(crate) enum Lift {
 pub fn particle_critical(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef) -> Option<usize> {
     let i = particle_word(ctrl, cx, ch, &CRITICAL_GENERATORS, WORD_CRITICAL);
     let pos = cx.host.char_pos(ch);
-    if camera_shake_range(cx, pos) {
+    // Vol. 1 of Japan shakes it wherever the blow falls.
+    if cx.first() || camera_shake_range(cx, pos) {
         cx.events.push(Event::CameraShake([0, 2, 2, 0]));
     }
     i
@@ -442,7 +449,9 @@ pub fn particle_no_damage(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef) -> Op
 /// The three's common body: each generator on ch's pos (syncPosType 0,
 /// `ccParticleCtrlAddGenerator`), then `ccNewEffect(id)`: offset ch's pos
 /// with z + height / 2 (a point, which the case draws from), 50 frames,
-/// bouncing at 10, depth test off, on `effSBL`.
+/// bouncing at 10, depth test off, on `effSBL`. On Vol. 1 of Japan the word
+/// stands over the head (20, NO DAMAGE 100 above it) for 80 frames, among
+/// the field's own effects.
 pub(crate) fn particle_word(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
@@ -464,12 +473,19 @@ pub(crate) fn particle_word(
     }
     let i = ctrl.new_effect(cx, id)?;
     let mut p = cx.host.char_pos(ch);
-    p[2] = ee::add(p[2], ee::mul(HALF, h));
     let e = &mut ctrl.effects[i];
-    e.offset = p;
-    e.life_time = 50;
     e.velocity = 0x4120_0000;
     e.temp[0] = 0;
+    if cx.first() {
+        let over = if id == WORD_NO_DAMAGE { 0x42c8_0000 } else { 0x41a0_0000 };
+        p[2] = ee::add(p[2], ee::add(over, h));
+        e.offset = p;
+        e.life_time = 80;
+        return Some(i);
+    }
+    p[2] = ee::add(p[2], ee::mul(HALF, h));
+    e.offset = p;
+    e.life_time = 50;
     if let Obj::Eff(eff) = &mut e.obj {
         eff.test &= !(1 << 16);
     }
@@ -480,12 +496,10 @@ pub(crate) fn particle_word(
 /// Effects 150-154's case of `Main`'s first switch (main 0x001c5d90):
 /// 169's, from the offset (a point) itself.
 pub fn word_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
-    let cam = cx.host.camera().cam_pos;
-    let dist = cx.hits.panel_cam_dist;
     let e = &mut ctrl.effects[i];
     if appear(e) {
         let base = e.offset;
-        bounce(e, base, cam, dist);
+        bounce(e, in_view(cx, base));
     }
     Next::Draw
 }
@@ -520,11 +534,18 @@ pub(crate) fn appear_after(e: &mut crate::effect::Effect, delay: i16, scale: F) 
     true
 }
 
-/// The words' place and bounce: `base` pulled to `dist` from the eye, z
-/// less `velocity` sin(temp), temp on by 72 degrees a frame, the bounce 0.7
-/// as high each time the angle's sign turns, still under 0.5.
-pub(crate) fn bounce(e: &mut crate::effect::Effect, base: V4, cam: V4, dist: F) {
-    e.pos = trans_pos_w2czw(base, cam, dist);
+/// Where a word that stands at `p` is drawn: pulled to `panel_cam_dist` from
+/// the eye (`ccTransPosW2CZW`), one size on the screen; at `p` itself on
+/// Vol. 1 of Japan.
+pub(crate) fn in_view(cx: &Cx, p: V4) -> V4 {
+    if cx.first() { p } else { trans_pos_w2czw(p, cx.host.camera().cam_pos, cx.hits.panel_cam_dist) }
+}
+
+/// The words' place and bounce: at `base` ([`in_view`]), z less `velocity`
+/// sin(temp), temp on by 72 degrees a frame, the bounce 0.7 as high each time
+/// the angle's sign turns, still under 0.5.
+pub(crate) fn bounce(e: &mut crate::effect::Effect, base: V4) {
+    e.pos = base;
     let old = e.temp[0] as u16 as i16;
     e.temp[0] = e.temp[0].wrapping_add(0x10000 / 5);
     let new = e.temp[0] as u16 as i16;
@@ -565,8 +586,6 @@ pub fn trans_pos_w2czw(pos: V4, eye: V4, dist: F) -> V4 {
 /// frame, the bounce 0.7 as high each time the angle's sign turns, still
 /// under 0.5.
 pub fn critical_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
-    let cam = cx.host.camera().cam_pos;
-    let dist = cx.hits.panel_cam_dist;
     let target = ctrl.effects[i].target.filter(|&t| cx.host.check_target(t));
     let tpos = target.map(|t| cx.host.char_pos(t));
     let e = &mut ctrl.effects[i];
@@ -576,7 +595,7 @@ pub fn critical_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
         }
         let mut base = ee::vadd(e.pos_t, e.offset);
         base[3] = ONE;
-        bounce(e, base, cam, dist);
+        bounce(e, in_view(cx, base));
     }
     Next::Draw
 }

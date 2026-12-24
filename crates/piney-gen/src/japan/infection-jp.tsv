@@ -991,9 +991,9 @@ gcmn	006a1ed0	-	78	0	DangerItemBoxList	not in the volume
 gcmn	006a29a0	-	14	0	SukaItemBoxList	not in the volume
 gcmn	006ac540	0062f6b8	1	1	@6828	used by __ct__16ccExplodeElementFi
 gcmn	006aea50	00631390	93	93	puccigusoAnimTbl	name
-gcmn	006dfec8	-	a	0	ffstrLEVELDOWN	not in the volume
-gcmn	006dfed8	-	4	0	ffstrMISS	not in the volume
-gcmn	006dfee0	-	3	0	ffstrEXP	not in the volume
+gcmn	006dfec8	0065c558	a	b	ffstrLEVELDOWN	by hand: plain letters, no glyph codes
+gcmn	006dfed8	0065c548	4	5	ffstrMISS	by hand: plain letters, no glyph codes
+gcmn	006dfee0	0065c550	3	4	ffstrEXP	by hand: plain letters, no glyph codes
 gcmn	006e0140	-	11	0	@1096	by hand: GtNewMenuDisp writes no title
 gcmn	006e01d0	-	14	0	panelFlashTbl	not in the volume
 gcmn	006e0658	0065c6a8	9	9	@11701	used by ControllerMenu__10ccMenuCtrlFv

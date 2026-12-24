@@ -151,12 +151,12 @@ fn start(name: &str, fx: &mut Effects, host: &mut Shot) -> bool {
         "warp" => fx.warp_transfer(host, KITE).is_some(),
         "hit" => {
             fx.hit_mark(host, FOE, KITE);
-            fx.fly_font(Some(FOE), 2, 37);
+            fx.fly_font(host, Some(FOE), 2, 37);
             true
         }
         "critical" => {
             fx.hit_mark(host, FOE, KITE);
-            fx.fly_font(Some(FOE), 2, 1234);
+            fx.fly_font(host, Some(FOE), 2, 1234);
             fx.critical(host, FOE).is_some()
         }
         "dying" => fx.dying(host, FOE).is_some(),

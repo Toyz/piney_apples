@@ -342,7 +342,7 @@ mod tests {
             pow10: [0, 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000],
         };
         let mut d = DamUprStr::default();
-        let mut font = Font::fly();
+        let mut font = Font::fly(piney_data::volume::Volume::Inf);
         d.entry_new(&s, 2, 57, Some(7), &mut font);
         d.entry_new(&s, 2, 1234, Some(7), &mut font);
         d.entry_miss(&s, Some(8), &mut font);

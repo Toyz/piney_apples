@@ -98,22 +98,28 @@ fn bounce(e: &mut crate::effect::Effect, still: i16, xy: F, z: F) {
 
 /// The second-chain case 0x001c7dd0.
 pub fn debris_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
-    bounce_post(ctrl, cx, i, 0x3f4c_cccd, 0xbf00_0000);
+    // Vol. 1 of Japan's all look on the same frame of the four.
+    let turn = if cx.first() { 3 } else { ctrl.effects[i].sn & 3 };
+    land_and_bounce(ctrl, cx, i, Some(turn), (0x3f4c_cccd, 0xbf00_0000));
 }
 
-/// The ice rocks 15-18's case of the second chain (main 0x001c839c): the
-/// landing and bounce, 0.75 a bounce (the same code as 42-45's 0x001c9b44).
-pub fn ice_rock_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
-    bounce_post(ctrl, cx, i, 0x3f40_0000, 0xbf40_0000);
+/// The ice rocks' (15-18, main 0x001c839c), the upheavals' (42-49,
+/// 0x001c9b44 and 0x001ca0a8) and the summons' fragments' (66-78,
+/// 0x001ca6e8) landing and bounce, 0.75 a bounce: each looks for the land on
+/// its own frame of four, on Vol. 1 of Japan on every one.
+pub fn fragment_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
+    let turn = (!cx.first()).then_some(ctrl.effects[i].sn & 3);
+    land_and_bounce(ctrl, cx, i, turn, (0x3f40_0000, 0xbf40_0000));
 }
 
-/// The landing and bouncing second-chain cases (0x001c7dd0 with 0.8 and
-/// -0.5, 0x001c9b44 and 0x001ca0a8 with 0.75 and -0.75).
-pub fn bounce_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize, xy: F, zd: F) {
+/// The landing and bouncing second-chain cases: a piece falling faster than
+/// 3 asks for the land under it on frame `turn` of each four (None: on
+/// every frame) and bounces, its speed scaled by `(xy, zd)`.
+fn land_and_bounce(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize, turn: Option<u32>, (xy, zd): (F, F)) {
     const TIME: i32 = 10;
     let e = &mut ctrl.effects[i];
     let still = e.life_time.wrapping_sub(TIME as i16);
-    if ee::lt(e.speed[2], 0xc040_0000) && (e.cnt & 3) as u32 == e.sn & 3 {
+    if ee::lt(e.speed[2], 0xc040_0000) && turn.is_none_or(|t| (e.cnt & 3) as u32 == t) {
         let z = cx.host.land_hit_check2(e.pos, ee::sub(e.speed[2], 0x41a0_0000), 0x2000_0000);
         if e.flags & 1 != 0 || !ee::eq(z, NO_HIT) {
             e.pos[2] = z;
@@ -159,7 +165,7 @@ pub fn eff_smoke_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: 
         e.rot_speed[0] = ((rn >> 4) & 0xf000) as u16;
         e.rot_speed[2] = ((rn >> 8) & 0xf000) as u16;
         // ccClump::SetFogSw(1) (0x001cdc88).
-        e.fog_sw = true;
+        e.fog_sw = cx.fogged();
         let (g1, g2) = if x == 0 { (189, -1) } else { (85, 86) };
         for row in [g1, g2] {
             if row <= 0 {
@@ -195,7 +201,7 @@ pub fn eff_ice_rock(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Bu
         e.rot_speed[0] = ((rn >> 4) & 0xf00) as u16;
         e.rot_speed[2] = ((rn >> 8) & 0xf00) as u16;
         // ccClump::SetFogSw(1) (0x001cecf0).
-        e.fog_sw = true;
+        e.fog_sw = cx.fogged();
     }
     last
 }
@@ -309,7 +315,7 @@ fn radiate(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, atr:
             f.clut = swap;
         }
         // Water and soil: ccClump::SetFogSw(1) (0x001d50b0, 0x001d5500).
-        e.fog_sw = matches!(atr & 0xfc, crate::spell::attr::WATER | crate::spell::attr::SOIL);
+        e.fog_sw = cx.fogged() && matches!(atr & 0xfc, crate::spell::attr::WATER | crate::spell::attr::SOIL);
     }
     last
 }
@@ -348,14 +354,14 @@ fn smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n }: Burst, s: F, 
             let a = ee::deg2rad(((cx.host.rand() >> 3) & 0xf100) as i16);
             if let Obj::Eff(eff) = &mut ctrl.effects[k].obj {
                 eff.rotate = a;
-                eff.prim = (eff.prim & !0x20) | 0x20;
+                eff.prim = (eff.prim & !0x20) | (u16::from(cx.fogged()) << 5);
             }
         } else {
             e.rot_speed[0] = ((rn >> 4) & 0xf000) as u16;
             e.rot_speed[2] = ((rn >> 8) & 0xf000) as u16;
         }
         // The ice: ccClump::SetFogSw(1) (0x001d6684).
-        ctrl.effects[k].fog_sw = kind.fog;
+        ctrl.effects[k].fog_sw = kind.fog && cx.fogged();
         if let Some(t) = kind.tex {
             pfx::start(cx, SMOKE_ROW, |g| {
                 g.sync_pos_type = false;
@@ -400,7 +406,7 @@ pub fn eff_smoke_smoke(ctrl: &mut EffectCtrl, cx: &mut Cx, burst: Burst, s: F) -
 /// The ids `ccEffect::Main` sends here and what it runs for them
 /// ([`KindDef`]).
 pub const KINDS: &[KindDef] = &[
-    KindDef::post(|id| matches!(id, ICE_ROCK_FIRST..=ICE_ROCK_LAST), ice_rock_post),
+    KindDef::post(|id| matches!(id, ICE_ROCK_FIRST..=ICE_ROCK_LAST), fragment_post),
     KindDef::post(|id| matches!(id, 155..=163), radiate2_post),
     KindDef::pre(has_motion, debris_pre),
     KindDef::post(has_bounce, debris_post),

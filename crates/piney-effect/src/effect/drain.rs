@@ -160,7 +160,10 @@ pub fn eff_drain(ctrl: &mut EffectCtrl, cx: &mut Cx, ap: CharRef, bp: CharRef, k
             eff.clut = clut;
             eff.scale_y = SCALE;
             eff.scale_x = SCALE;
-            e.tex_anm_pat = (sn % u32::from(eff.pat_num)) as u16;
+            // Vol. 1 of Japan starts every orb at its first picture.
+            if !cx.first() {
+                e.tex_anm_pat = (sn % u32::from(eff.pat_num)) as u16;
+            }
         }
         let mut g = cx.particles.generator(cx.assets, ORB_GENERATOR + kind as usize);
         g.sync_sw = Some(IntRef::EffectTemp(i, 1));

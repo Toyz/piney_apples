@@ -492,15 +492,15 @@ impl EffectCtrl {
         let cam = cx.host.camera();
         let kind = cx.assets.kind(self.effects[i].id);
         let e = &mut self.effects[i];
-        let layer = e.layer.unwrap_or(EFFECT_LAYER);
+        // Japan's Vol. 1 draws every effect on the effect layer.
+        let layer = e.layer.filter(|_| !cx.first()).unwrap_or(EFFECT_LAYER);
+        let anm = matches!(e.obj, Obj::Anm { .. });
+        // ... and turns every animation z, y, x.
+        let zyx = e.zyx_flag || anm && cx.first();
         let matrix = |pos: V4, e: &Effect| {
-            if e.zyx_flag {
-                vu0::pos_rot_zyx_scale(pos, e.rot, e.scale)
-            } else {
-                vu0::pos_rot_xyz_scale(pos, e.rot, e.scale)
-            }
+            if zyx { vu0::pos_rot_zyx_scale(pos, e.rot, e.scale) } else { vu0::pos_rot_xyz_scale(pos, e.rot, e.scale) }
         };
-        if !e.pause_sw && matches!(e.obj, Obj::Anm { .. }) {
+        if !e.pause_sw && anm {
             e.pos = space::fw2lw(e.pos, player, bounds);
             let m = matrix(e.pos, e);
             let mut ended = false;

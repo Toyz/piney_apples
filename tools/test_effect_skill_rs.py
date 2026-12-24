@@ -77,6 +77,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_effect_rs as base  # noqa: E402
 import test_effect_spell_rs as spell  # noqa: E402
 from test_effect_rs import EFFWORK, ELF, ISO, ONE, fb, hexs  # noqa: E402
+from volume import own_texture  # noqa: E402
 
 SKILL_TBL = spell.SKILL_TBL
 EFFECT_STARTERS = {
@@ -206,6 +207,8 @@ class SkillFxMachine(spell.SpellMachine):
             call = a
         elif name == "statue":
             call = [vec(*a[:3]), ch(a[3]) + EFFSW]
+        elif name == "removetrap":
+            call = [vec(*a[:3])] + [own_texture(t) if t < 0x100 else t for t in a[3:]]
         elif name in POS_FIRST:
             call = [vec(*a[:3])] + a[3:]
         elif name == "skillstartp":
@@ -359,6 +362,12 @@ def jitter(run, rng, moving):
         new_camera(run, rng)
 
 
+def texture(rng):
+    """A texture every disc has."""
+    n = rng.randrange(0, 245)
+    return 0 if spell.FIRST and (59 <= n < 67 or n >= 239) else n
+
+
 def random_pos(run, rng):
     px, py, pz = run.player
     return [fb(px + rng.uniform(-900, 900)), fb(py + rng.uniform(-900, 900)), fb(pz + rng.uniform(-50, 150))]
@@ -393,7 +402,7 @@ def random_spec(run, rng, group):
             return ["cure", "sanity", "resurrect"][k - 2], [c], None
         if k == 5:
             return "openbox", random_pos(run, rng), None
-        ta, tb = rng.choice([(-1, -1), (103, 121), (rng.randrange(0, 245), rng.randrange(0, 245)), (-1, 77)])
+        ta, tb = rng.choice([(-1, -1), (103, 121), (texture(rng), texture(rng)), (-1, 77)])
         return "removetrap", random_pos(run, rng) + [ta & 0xFFFFFFFF, tb & 0xFFFFFFFF], None
     if group == "ability":
         num = rng.choice([rng.randrange(0, 19), rng.randrange(20, 35), rng.randrange(0, 40)])
@@ -688,6 +697,7 @@ class SkillEffectsAgainstGame(unittest.TestCase):
     def test_ability(self):
         self.check("ability", 20)
 
+    @unittest.skipIf(spell.FIRST, "Japan's Vol. 1 has no resistant shield")
     def test_resistant_shield(self):
         self.check("shield", 30)
 

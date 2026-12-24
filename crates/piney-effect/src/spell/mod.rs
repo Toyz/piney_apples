@@ -14,9 +14,11 @@ pub mod summoned;
 pub mod summons;
 pub mod upheaval;
 
+use piney_battle::rules::flow::SpellSystem as System;
 use piney_data::volume::Volume;
 
 use crate::ee::{self, F, V4};
+use crate::effect::tornado::Round;
 use crate::effect::{EffectCtrl, check_camera_deg};
 use crate::{CharRef, Cx, Effects, Event, Host, effect::thunder, effect::tornado, element, element::drawelm};
 
@@ -28,32 +30,6 @@ pub mod attr {
     pub const WIND: i32 = 0x20;
     pub const THUNDER: i32 = 0x40;
     pub const DARK: i32 = 0x80;
-}
-
-/// Which system `ccSkill::Main` runs for an attack spell (its jump table at
-/// gcmn 0x006e1210 on id - 150).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum System {
-    Fall,
-    Tornado,
-    Convergence,
-    Upheaval,
-    Summons,
-}
-
-impl System {
-    /// The table's entry for a skill id, None for a spell with no system.
-    pub fn of(sid: i32) -> Option<System> {
-        use System::*;
-        Some(match sid {
-            193..=196 | 225..=228 | 257..=260 | 273..=276 => Fall,
-            197..=200 | 209..=212 | 229..=232 | 241..=244 | 261..=264 => Tornado,
-            213..=216 | 233..=236 | 245..=248 | 265..=268 | 277..=280 => Convergence,
-            201..=204 | 217..=220 | 249..=252 | 281..=284 => Upheaval,
-            205..=208 | 221..=224 | 237..=240 | 253..=256 | 269..=272 | 285..=294 => Summons,
-            _ => return None,
-        })
-    }
 }
 
 /// A spell's `ccSkill` (gcmn skill.cpp, 0xb0 bytes; 0xc0 from Mutation on,
@@ -293,8 +269,9 @@ impl SpellData {
     }
 
     /// `ccParticleAdrs(n)` (main 0x001c2a00): `particleCcsAdrs[n]`, the
-    /// object `particleCcsAnmTbl[n]` names.
+    /// object `particleCcsAnmTbl[n]` names, `n` as America numbers it.
     pub fn particle_adrs(&self, assets: &crate::files::Assets, n: usize) -> Option<crate::files::ObjRef> {
+        let n = usize::try_from(assets.texture(n as i32)).ok()?;
         let (ccs, name) = self.particle_ccs_anm.get(n)?;
         assets.find(ccs, name)
     }
@@ -410,7 +387,7 @@ impl Effects {
     /// false when `key` is not an attack spell with a system.
     pub fn spell_system(&mut self, host: &mut dyn Host, key: u32) -> bool {
         let Some(k) = self.spells.index(key) else { return false };
-        let Some(sys) = System::of(self.spells.runs[k].id) else { return false };
+        let Some(sys) = System::of(self.assets.volume, self.spells.runs[k].id) else { return false };
         let (ctrl, mut cx) = self.split(host);
         match sys {
             System::Tornado => tornado_system(ctrl, &mut cx, k),
@@ -474,7 +451,9 @@ fn damage_at(cx: &mut Cx, s: &Spell, pos: V4) {
 /// the shake at 40 (`BLUR`), the end after 75. From level 3 the tornado
 /// element runs it, and the skill ends once the element is deleted. From
 /// Mutation on (MUT gcmn 0x0059ccf0) it aims at [`Spell::aim`] and lets the
-/// caster go at the end instead of at 30.
+/// caster go at the end instead of at 30. On Vol. 1 of Japan (gcmn
+/// 0x00524950) the smoke and the rings turn round the target itself, a spell
+/// whose target is gone by then ends, and a falling target is still hit.
 fn tornado_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const BLUR: i16 = 40;
     const LAST: i16 = 75;
@@ -507,6 +486,8 @@ fn tornado_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     let s = cx.spells.runs[k].clone();
     let inf = !cx.assets.volume.later();
     let aim = s.aim(cx.assets.volume);
+    let listed = s.target.filter(|&t| cx.host.check_target(t));
+    let round = if cx.first() { listed.map(Round::Char) } else { Some(Round::Spot(aim)) };
     if let Some(e) = s.elm
         && s.level >= 3
     {
@@ -523,19 +504,27 @@ fn tornado_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         return;
     }
     match s.count {
-        20 => {
-            tornado::eff_skill_tornade_smoke(cx, aim, ee::VF0, attr, s.level);
-        }
+        20 => match round {
+            Some(round) => tornado::eff_skill_tornade_smoke(cx, round, None, attr),
+            None => {
+                cx.spells.runs[k].end();
+                s.release(cx);
+            }
+        },
         30 => {
-            let se = cx.spells.data.tornado_se[(s.level - 1).clamp(0, 3) as usize];
-            cx.raise(Event::Sound3d { se, pos: aim });
-            tornado::eff_skill_tornade_rings_pos(ctrl, cx, aim, attr, s.level);
+            if let Some(round) = round {
+                let se = cx.spells.data.tornado_se[(s.level - 1).clamp(0, 3) as usize];
+                cx.raise(Event::Sound3d { se, pos: aim });
+                tornado::eff_skill_tornade_rings(ctrl, cx, round, attr, s.level);
+            } else {
+                cx.spells.runs[k].end();
+            }
             if inf && s.creator.is_some() {
                 s.release(cx);
             }
         }
-        35 | 40 | 45 | 50 | 55 | 60 | 65 | 70 | 75 => match s.target {
-            Some(t) if cx.host.check_target(t) && cx.host.char_dead(t) == 0 => damage(cx, &s),
+        35 | 40 | 45 | 50 | 55 | 60 | 65 | 70 | 75 => match listed {
+            Some(t) if cx.first() || cx.host.char_dead(t) == 0 => damage(cx, &s),
             _ => damage_at(cx, &s, aim),
         },
         _ => {}
@@ -563,13 +552,13 @@ mod tests {
 
     #[test]
     fn every_attack_spell_has_its_system() {
-        let count = |s: System| (150..304).filter(|&id| System::of(id) == Some(s)).count();
-        assert_eq!(
-            [System::Fall, System::Tornado, System::Convergence, System::Upheaval, System::Summons].map(count),
-            [16, 20, 20, 16, 30]
-        );
-        assert_eq!(System::of(192), None);
-        assert_eq!(System::of(295), None);
+        use System::*;
+        for (volume, summons) in [(Volume::Inf, 30), (Volume::InfJp, 28)] {
+            let count = |s: System| (150..304).filter(|&id| System::of(volume, id) == Some(s)).count();
+            assert_eq!([Fall, Tornado, Convergence, Upheaval, Summons].map(count), [16, 20, 20, 16, summons]);
+            assert_eq!(System::of(volume, 192), None);
+            assert_eq!(System::of(volume, 295), None);
+        }
     }
 
     /// Casts `sid` from character 1 on character 2 and runs it as
@@ -634,7 +623,7 @@ mod tests {
     #[test]
     fn no_generator_outlives_its_spell() {
         let left: Vec<(i32, usize)> = (150..304)
-            .filter(|&sid| System::of(sid).is_some())
+            .filter(|&sid| System::of(Volume::Inf, sid).is_some())
             .filter_map(|sid| cast_and_after(sid, 300).map(|(_, _, left)| (sid, left)))
             .filter(|&(_, left)| left != 0)
             .collect();

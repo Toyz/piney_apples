@@ -82,7 +82,8 @@ fn piece_aim(ctrl: &EffectCtrl, cx: &Cx, i: usize, t: CharRef) -> V4 {
 /// gcmn 0x0059d930) count 20 keeps the target's position in `t_pos_req`,
 /// which the sounds and the shake then aim at ([`Spell::aim`](crate::spell::Spell::aim)), and the
 /// caster is let go at count 93 or at the end, whichever is first, instead
-/// of at count 40.
+/// of at count 40. Vol. 1 of Japan's (gcmn 0x00525440) burst shakes the
+/// camera from any distance.
 pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const RELEASE: i16 = 93;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
@@ -194,7 +195,7 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
                 _ => None,
             };
             crate::spell::damage(cx, &s);
-            if check_camera_shake_range(cx, aim) {
+            if cx.first() || check_camera_shake_range(cx, aim) {
                 noise(cx, 10);
                 camera_shake(cx, 0, 2, 10, 0);
             }
@@ -221,14 +222,14 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
 }
 
 /// `effSkillChargeObject(tp, type, level)` (main 0x001d5da0): the
-/// controller -18 on `tp`, life 200, its level (4 bits), the counters
-/// clear. Its `posT` is the target's feet; from Mutation on (MUT main
-/// 0x001eb708) its middle, which the pieces fly to.
+/// controller -18 on `tp`, life 200 (300 on Vol. 1 of Japan, 0x001cb8f0),
+/// its level (4 bits), the counters clear. Its `posT` is the target's feet;
+/// from Mutation on (MUT main 0x001eb708) its middle, which the pieces fly to.
 pub fn eff_skill_charge_object(ctrl: &mut EffectCtrl, cx: &mut Cx, tp: CharRef, ty: i32, level: i32) -> Option<usize> {
     let i = ctrl.new_effect(cx, CHARGE)?;
     let pos = if cx.assets.volume.later() { middle(cx, tp) } else { cx.host.char_pos(tp) };
     let e = &mut ctrl.effects[i];
-    e.life_time = 200;
+    e.life_time = if cx.first() { 300 } else { 200 };
     e.target = Some(tp);
     e.pos_t = pos;
     e.param = ty;
@@ -268,7 +269,8 @@ pub fn charge_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         ctrl.effects[i].end_flag = true;
     }
     let e = &mut ctrl.effects[i];
-    if i32::from(e.age) >= i32::from(e.life_time) - 2 {
+    // Vol. 1 of Japan's does not give up on pieces that never come in.
+    if !cx.first() && i32::from(e.age) >= i32::from(e.life_time) - 2 {
         e.temp[0] = 99;
     }
 }
@@ -331,7 +333,7 @@ pub fn eff_skill_charge_obj(
         ctrl.effects[i].rot = [0, 0, ee::deg2rad(a.wrapping_add(16384)), 0];
     }
     // Dark, wind, water: ccClump::SetFogSw(1) (0x001d6358).
-    ctrl.effects[i].fog_sw = matches!(ty & 0xfc, attr::DARK | attr::WIND | attr::WATER);
+    ctrl.effects[i].fog_sw = cx.fogged() && matches!(ty & 0xfc, attr::DARK | attr::WIND | attr::WATER);
     let pos = cx.host.char_pos(tp);
     let eff_iv = cx.spells.data.convergence.eff_iv;
     let e = &mut ctrl.effects[i];
@@ -394,7 +396,7 @@ pub fn piece_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
 /// The pieces' case of the second chain (main 0x001cafdc): moving, the
 /// piece counts itself in (the controller's temp[0] + 1) and ends when it
 /// is within |velocity| of where it flies ([`piece_aim`]), when the target
-/// is gone, or a frame before its life ends.
+/// is gone, or, but on Vol. 1 of Japan, a frame before its life ends.
 pub fn piece_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
     if ctrl.effects[i].flags == 0 {
         return;
@@ -418,7 +420,7 @@ pub fn piece_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         _ => arrive(ctrl),
     }
     let e = &ctrl.effects[i];
-    if e.end_flag {
+    if e.end_flag || cx.first() {
         return;
     }
     if i32::from(e.age) >= i32::from(e.life_time) - 1 {

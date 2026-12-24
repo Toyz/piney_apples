@@ -130,7 +130,24 @@ impl Disc for Assets {
     }
 }
 
+/// The textures (`particleCcsAnmTbl` rows) the first Japanese volume's table
+/// has not got yet: every later one is this many lower there.
+const LATER_TEXTURES: std::ops::Range<i32> = 59..67;
+
+/// America's number of a texture that `volume`'s own code or tables call
+/// `own`: the numbers this crate uses.
+pub fn texture_named(volume: Volume, own: i16) -> i16 {
+    if volume.first() && i32::from(own) >= LATER_TEXTURES.start { own + LATER_TEXTURES.len() as i16 } else { own }
+}
+
 impl Assets {
+    /// The row of the disc's `particleCcsAnmTbl` that holds America's
+    /// texture `n` (the numbers the code uses; the generators' and the
+    /// particles' own rows hold the disc's).
+    pub fn texture(&self, n: i32) -> i32 {
+        if self.volume.first() && n >= LATER_TEXTURES.end { n - LATER_TEXTURES.len() as i32 } else { n }
+    }
+
     /// The volume's effect files and tables, held by key.
     pub fn read(archive: &Archive, volume: Volume) -> Result<Keyed<Assets>> {
         let key = AssetsKey { volume, added: Vec::new() };

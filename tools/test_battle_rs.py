@@ -194,6 +194,7 @@ class GameScene:
             # Japan's Vol. 1 gives the number a place, not a character: his
             # own, or a copy of it.
             if kind != 19:                              # 19: a kill's exp
+                assert (mm.f[12], mm.f[13]) == (0x3FB33333, 0x3FC00000), "the size of a blow's number"
                 pos = self.copied.get(pos, pos)
                 own = SCN <= pos < SCN + 0x8000
                 rec("ccEntryFlyFontNew", kind, value, pos & ~0xFFF if own else self.fly_owner)

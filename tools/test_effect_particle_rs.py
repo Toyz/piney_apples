@@ -53,6 +53,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 from test_effect_rs import (EFFWORK, ELF, ISO, ONE, PROFILE, ROOT, SCRATCH, TARGET, EffectMachine, build,  # noqa: E402
@@ -62,8 +63,10 @@ from test_effect_spell_rs import Genrand  # noqa: E402
 EXAMPLE = os.path.join(TARGET, PROFILE, "examples", "particle_probe")
 PARTICLE_SYSTEM = inf_va(0x00378AA0)
 PARTICLES = inf_va(0x00388060)
-GEN_TBL, GEN_ROWS = inf_va(0x003402F0), 244
-EFF_SBL = inf_va(0x00378AD8)
+# Japan's Vol. 1 lacks America's last five generators and six force fields.
+FIRST = volume.DISC == "infection-jp"
+GEN_TBL, GEN_ROWS, FF_ROWS = inf_va(0x003402F0), 239 if FIRST else 244, 142 if FIRST else 148
+EFF_SBL = volume.va_here(0x00378AD8)     # not on Japan's Vol. 1
 # effect.cpp's static generators (ccpgSmoke, ccpgPawSmoke, hitPhotonDummyG,
 # hitPhotonDummyStrG) and force fields (ccpfSmoke1-4).
 STATIC_GENS = (inf_va(0x003FEFD0), inf_va(0x003FF0E0), inf_va(0x003FF1F0), inf_va(0x003FF300))
@@ -71,6 +74,8 @@ STATIC_FFS = (inf_va(0x003FEF00), inf_va(0x003FEF30), inf_va(0x003FEF60), inf_va
 SERIALS = (inf_va(0x00378AA8), inf_va(0x00378AAC))
 P2NUM = inf_va(0x00378AB4)
 NONE = 0xFFFFFFFF
+# Every disc's own numbers here: Japan's Vol. 1 has 231.
+LAST_TEXTURE = 230 if FIRST else 243
 # Scratch memory for the starters' arguments.
 ARGS = SCRATCH + 0x8000
 
@@ -81,7 +86,7 @@ def s32(x):
 
 
 def ask(lines):
-    p = subprocess.run([EXAMPLE, ISO], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True,
+    p = subprocess.run([EXAMPLE, ISO], input="\n".join(lines) + "\n", stdout=subprocess.PIPE, text=True, check=True,
                        cwd=ROOT)
     return [json.loads(line) for line in p.stdout.splitlines()]
 
@@ -101,7 +106,8 @@ class ParticleMachine(EffectMachine):
         m.hooks[sym("effAbilityDown__FP6ccChari")] = lambda mm, *a: self.ability
         m.hooks[sym("Draw__5ccEffFUs")] = self.eff_draw2
         self.cluts, self.pat_chunk = {}, {}
-        self.layer_pri[m.load(EFF_SBL, 4)] = 60
+        if EFF_SBL:
+            self.layer_pri[m.load(EFF_SBL, 4)] = 60
         # effect.cpp's static constructors (the game runs them at boot,
         # before ccEffectCtrl's constructor wires the force fields in).
         keep = [(a, m.load(a, 4)) for a in STATIC_FFS]
@@ -617,7 +623,8 @@ class ParticlesAgainstGame(unittest.TestCase):
                 if rng.random() < 0.2:
                     r("gset layer %x" % (rng.choice([10, 30, 60, -10]) & NONE))
                 if rng.random() < 0.15:
-                    r("gset tex %x" % rng.choice([0, 3, 12, 31, 45, 101, 105, 184, 191, 200, 235, 243]))
+                    r("gset tex %x" % rng.choice([0, 3, 12, 31, 45, 101, 105, 184, 191, 200,
+                                                       LAST_TEXTURE - 8, LAST_TEXTURE]))
                 if rng.random() < 0.3:
                     r("gset kill 1")
                 r("gstart")
@@ -654,7 +661,7 @@ class ParticlesAgainstGame(unittest.TestCase):
                     r("patchgen %x dtype %x" % (row, rng.choice([5, 5, 6, 3])))
                 if rng.random() < 0.2:
                     r("patchgen %x rtype %x" % (row, rng.choice([6, 7])))
-            for ff in rng.sample(range(148), 12):
+            for ff in rng.sample(range(FF_ROWS), 12):
                 r("patchff %x force %x" % (ff, rng.choice([4, 5, 13, 17, 3, 14, 16])))
                 if rng.random() < 0.2:
                     r("patchff %x field %x" % (ff, rng.choice([3, 4, 9])))

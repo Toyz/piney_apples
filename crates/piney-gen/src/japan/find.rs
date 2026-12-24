@@ -17,6 +17,7 @@ use crate::elf::{STT_FUNC, Symbol};
 use crate::program::Program;
 use crate::volume::{self, Volume};
 
+const PLAIN_LETTERS: &str = "plain letters, no glyph codes";
 const ONE_STORY: &str = "one table, whether or not the member's story has begun";
 
 /// Addresses decided by reading the two programs, where the functions that
@@ -37,6 +38,9 @@ const BY_HAND: &[(Volume, &str, u32, Option<u32>, &str)] = &[
     (Volume::InfJp, "gcmn", 0x0063_8800, Some(0x005C_8460), ONE_STORY),
     (Volume::InfJp, "gcmn", 0x0063_8890, Some(0x005C_8460), ONE_STORY),
     (Volume::InfJp, "gcmn", 0x006E_0140, None, "GtNewMenuDisp writes no title"),
+    (Volume::InfJp, "gcmn", 0x006D_FEC8, Some(0x0065_C558), PLAIN_LETTERS),
+    (Volume::InfJp, "gcmn", 0x006D_FED8, Some(0x0065_C548), PLAIN_LETTERS),
+    (Volume::InfJp, "gcmn", 0x006D_FEE0, Some(0x0065_C550), PLAIN_LETTERS),
     (Volume::InfJp, "main", 0x0037_2C70, None, "ccFacePanel::Draw writes its numbers, no dashes"),
     (Volume::InfJp, "desktop", 0x0042_C6B0, Some(0x0040_D230), "MenuBlock, a table of the file's own there"),
     (Volume::InfJp, "desktop", 0x0042_C6C0, Some(0x0040_D280), "the 22 names CheckName refuses"),

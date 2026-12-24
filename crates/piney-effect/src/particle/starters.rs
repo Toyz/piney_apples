@@ -70,6 +70,7 @@ pub fn cc_particle_explode(cx: &mut Cx, pos: V4, speed: V4, scale: F, kind: i32)
         3..=7 => kind + 202,
         _ => return None,
     };
+    let t = cx.assets.texture(t);
     let s = cc_particle_setup(cx, t, pos, -1, 0, None)?;
     let p = &mut cx.particles.slots[s];
     p.velocity = speed;

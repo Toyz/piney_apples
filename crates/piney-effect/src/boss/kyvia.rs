@@ -249,7 +249,7 @@ impl Meteorite {
 /// `ccBossEffThunderbolt` in a manager slot: its strokes' segments of
 /// particle's `CMP_x012`, on `CLT_x012c1` for a bolt of mode 1 (Kyvia's)
 /// and its own palette again for the rest.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Bolt {
     pub rules_slot: i32,
     clump: Option<ObjRef>,
@@ -291,6 +291,35 @@ impl Bolt {
         alive
     }
 
+    /// A `Draw` of a spell's bolt (Vol. 1 of Japan's), whose data asks for
+    /// no smoke and no burst: its strokes alone.
+    pub fn strike(&mut self, cx: &mut Cx) {
+        let Some(mut b) = self.own.take() else { return };
+        b.stroke(&mut cx.cc());
+        self.segments(cx, &b);
+        self.own = Some(b);
+    }
+
+    /// A bolt that runs itself, over since its last `Draw`.
+    pub fn over(&self) -> bool {
+        self.own.as_ref().is_none_or(|b| b.end_flg != 0)
+    }
+
+    /// Its own strokes, for the probe.
+    pub fn strokes(&self) -> Option<&Strokes> {
+        self.own.as_deref()
+    }
+
+    /// Each segment of `b`'s strokes.
+    fn segments(&self, cx: &mut Cx, b: &Strokes) {
+        let clut = self.cluts.map(|(own, c1)| (own, if b.mode == 1 { c1 } else { own }));
+        if let Some(obj) = self.clump {
+            for &matrix in &b.segments {
+                cx.draws.push(DrawRec::Clump { obj, matrix, alpha: ONE, layer: EFFECT_LAYER, clut, fog: true });
+            }
+        }
+    }
+
     /// The pictures of the `Draw` that left `b`: on its first, for a bolt
     /// with its smoke, `MissileSmokeGenerator` row 8 at its place (its life
     /// the bolt's time and its radius the range and 100, at least 350, as
@@ -315,12 +344,7 @@ impl Bolt {
                 cx.particles.start(g);
             }
         }
-        let clut = self.cluts.map(|(own, c1)| (own, if b.mode == 1 { c1 } else { own }));
-        if let Some(obj) = self.clump {
-            for &matrix in &b.segments {
-                cx.draws.push(DrawRec::Clump { obj, matrix, alpha: ONE, layer: EFFECT_LAYER, clut, fog: true });
-            }
-        }
+        self.segments(cx, b);
         if b.end_flg != 0 && b.flg2 != 0 {
             let ff = [ff_row(va::BURST_SMOKE_FF, 15), 0, 0, 0];
             if let Some(mut g) = t.generator(cx, gen_row(va::BURST_SMOKE, 10), ff) {

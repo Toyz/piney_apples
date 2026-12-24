@@ -768,7 +768,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         }
         Show::Exp(g) if g.in_party => {
             if let Some(&(_, m)) = members.iter().find(|m| m.0 == g.id) {
-                fx.fly_font_exp(Some(cref(m)), 19, g.exp);
+                fx.fly_font_exp(h, Some(cref(m)), 19, g.exp);
             }
         }
         // An item's recovery (ccUseItemRequest): effHeal(ch, n).
@@ -782,13 +782,13 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
                 fx.heal(h, cref(c), 1);
             }
             DrainStart::Miss(c) => {
-                fx.fly_font_miss(Some(cref(c)));
+                fx.fly_font_miss(h, Some(cref(c)));
             }
             DrainStart::Effect(c) => {
                 fx.skill_start_effect(h, cref(c), 0, 1);
             }
             DrainStart::Exp { who, value } => {
-                fx.fly_font_exp(Some(cref(who)), 23, value);
+                fx.fly_font_exp(h, Some(cref(who)), 23, value);
             }
             DrainStart::AfterDrain(c) => {
                 fx.after_drain(h, cref(c), 0);
@@ -796,7 +796,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         },
         // Step 11's frame 30: LEVEL DOWN over Kite.
         Show::DrainLevelDown(k) => {
-            fx.fly_font_level_down(Some(cref(*k)), 23);
+            fx.fly_font_level_down(h, Some(cref(*k)), 23);
         }
         // The boss's ccBossEff*Create (those the effects have).
         Show::Boss(_, piney_battle::boss::Out::Effect { id, kind, pos, dirc }) => {
@@ -857,7 +857,9 @@ fn cast_start(fx: &mut Effects, h: &mut BattleHost, o: &piney_world::world::cast
                     let (ctrl, mut cx) = fx.split(h);
                     piney_effect::effect::skillstart::eff_skill_exec_force_ring(ctrl, &mut cx, me, 4, 1);
                     piney_effect::effect::skillstart::eff_skill_exec_force_ring2(ctrl, &mut cx, me, 4, 1);
-                    piney_effect::effect::tornado::eff_skill_tornade_rings_pos(ctrl, &mut cx, pos, 4, 3);
+                    // Vol. 1 of Japan's follow him; he stands still.
+                    let round = piney_effect::effect::tornado::Round::Spot(pos);
+                    piney_effect::effect::tornado::eff_skill_tornade_rings(ctrl, &mut cx, round, 4, 3);
                 }
                 NpcEvent::Dog(DogEvent::Smoke { pos, v }) => {
                     fx.smoke(h, Puff::dust(pos, v, 0x4040_0000, 10, 1));
@@ -963,7 +965,7 @@ fn event(fx: &mut Effects, h: &mut BattleHost, me: Option<usize>, e: &Rule) {
             }
         }
         Rule::FlyFont { on, kind, value } => {
-            fx.fly_font(r(on), kind, value);
+            fx.fly_font(h, r(on), kind, value);
         }
         Rule::Protect { on, broken, kind } => {
             if let Some(c) = r(on) {

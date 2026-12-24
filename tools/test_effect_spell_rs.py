@@ -79,10 +79,14 @@ PARTICLE_CCS_ADRS = inf_va(0x003E4680)
 # ccParticleAdrs(n) answers CLUT_TAG + 0x10 n.
 CLUT_TAG = 0x0E000000
 CCMENU = inf_va(0x00378C88)
-EFF_SBL = inf_va(0x00378AD8)
+EFF_SBL = volume.va_here(0x00378AD8)     # not on Japan's Vol. 1
 PARTICLE_CCS_ANM_TBL = inf_va(0x003739E0)
-FF_TBL, FF_TBL_SIZE = inf_va(0x00343850), 4736
 GAME = base.GAME
+# Japan's Vol. 1: its own classes, no ccSkill that counts its hits in the
+# damage calls, fewer textures (eight missing at 59, six at the end).
+FIRST = volume.DISC == "infection-jp"
+TEXTURES = 231 if FIRST else 245
+FF_TBL, FF_TBL_SIZE = inf_va(0x00343850), 32 * (142 if FIRST else 148)
 
 
 def fu(b):
@@ -95,11 +99,12 @@ _FIELDS = {}
 
 def dwarf():
     """Infection's DWARF: the later volumes have none, and their effect
-    elements keep Infection's layout (only ccSkill grew)."""
+    elements keep Infection's layout (only ccSkill grew). Japan's Vol. 1
+    has its own."""
     global _DWARF
     if _DWARF is None:
         import dwarf1
-        _DWARF = dwarf1.Dwarf(volume.INF_ELF)
+        _DWARF = dwarf1.Dwarf(ELF if FIRST else volume.INF_ELF)
     return _DWARF
 
 
@@ -274,42 +279,31 @@ class SpellMachine(base.EffectMachine):
         self.fogs = []
         self.dup = {}                    # duplicated clump -> source
         self.started, self.killed = [], set()   # every generator started, those ParticleKill was called on
-        for n in range(245):
+        for n in range(TEXTURES):
             m.store(PARTICLE_CCS_ADRS + 4 * n, 4, CLUT_TAG + 0x10 * n)
-        # ccMenu with its ccNoiz at +0xe8.
+        # ccMenu with its ccNoiz.
         menu = self.malloc(m, 0x200)
         noiz = self.malloc(m, 0x40)
-        m.store(menu + 0xE8, 4, noiz)
+        m.store(menu + (0xD0 if FIRST else 0xE8), 4, noiz)
         m.store(CCMENU, 4, menu)
         self.noiz = noiz
         # effSBL: the layer ccEffectCtrl made (its Init hooked out), priority 60.
-        self.layer_pri[m.load(EFF_SBL, 4)] = 60
+        if EFF_SBL:
+            self.layer_pri[m.load(EFF_SBL, 4)] = 60
         rec = self.record
         hooks = {
             "ccCheckTarget__FP6ccChar": lambda mm, ch, *a: int(self.listed.get(self.char_of.get(ch), False)),
             "ccCheckObjectSize__FP6ccChar": lambda mm, ch, *a: self.size.get(self.char_of.get(ch), 0),
-            # a0-a3 are the hook's arguments, t0-t2 (r8-r10) the rest.
-            "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParamRsi":
-                lambda mm, a, t, sk, ac: rec(["damage", self.who(a), self.who(t), self.skey(ac - 0x54),
-                                              mm.r[8] & 0xFFFFFFFF]),
-            "ccSkillDamage__FP6ccCharPfiP12ccSkillParami":
-                lambda mm, a, pos, tt, sk: rec(["damage_at", self.who(a), self.rvec(pos), tt,
-                                                mm.r[8] & 0xFFFFFFFF]),
-            "ccSkillDamage2__FP6ccCharP6ccCharPfiP12ccSkillParamRsi":
-                lambda mm, a, t, pos, tt: rec(["damage2", self.who(a), self.who(t), self.rvec(pos), tt,
-                                               self.skey((mm.r[9] & 0xFFFFFFFF) - 0x54), mm.r[10] & 0xFFFFFFFF]),
             "ccSkillHold__FP6ccCharP6ccChari": lambda mm, *a: 0,
             "ccSkillHold__FP6ccCharPfii": lambda mm, *a: 0,
-            "ccSeOn3DNote__FiPfc": lambda mm, se, pos, note, *a: rec(["se3dnote", se, self.rvec(pos), note]),
+            "ccSeOn3DNote__FiPfc":
+                lambda mm, se, pos, note, *a: rec(["se3dnote", volume.engine_se(se), self.rvec(pos), note]),
             "cameraShake__Fiiii": lambda mm, p, c, t, d, *a: rec(["shake", p, c, t, d]),
             "SetNoizBs__6ccNoizFi": lambda mm, nz, bs, *a: rec(["noise", bs]),
             "Duplicate__7ccClumpFUi": self.duplicate,
             "ChangeClut__7ccClumpFP11ccClutChunkP11ccClutChunk": self.change_clut,
             "Draw__5ccEffFPfUs": self.eff_draw_at,
             "ChangeClut__5ccEffFP11ccClutChunkP11ccClutChunk": self.eff_change_clut,
-            "ccSkillDamage2__FP6ccCharP6ccCharPfiRsi":
-                lambda mm, a, t, pos, tt: rec(["damage2", self.who(a), self.who(t), self.rvec(pos), tt,
-                                               self.skey((mm.r[8] & 0xFFFFFFFF) - 0x54), mm.r[9] & 0xFFFFFFFF]),
             "ccHitCheckLM2__FPfPfUi": self.hit_check_lm2,
             "GetSubstAdrsF__5ccAnmFPCcb": self.subst_adrs,
             "Duplicate__5ccObjFUi": lambda mm, *a: 0,
@@ -327,6 +321,32 @@ class SpellMachine(base.EffectMachine):
             "SetShadowSw__5ccAnmFi": lambda mm, *a: 0,
             "ccLandHitCheck__FPfUi": self.land_hit_check,
         }
+
+        def sid(param):
+            return ((param & 0xFFFFFFFF) - SKILL_TBL) // 0x38
+        # a0-a3 are the hook's arguments, t0-t2 (r8-r10) the rest.
+        hooks |= {
+            "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParam":
+                lambda mm, a, t, sk, *r: rec(["damage", self.who(a), self.who(t), None, sid(sk)]),
+            "ccSkillDamage__FP6ccCharPfiP12ccSkillParam":
+                lambda mm, a, pos, tt, sk: rec(["damage_at", self.who(a), self.rvec(pos), tt, sid(sk)]),
+            "ccSkillDamage2__FP6ccCharP6ccCharPfiP12ccSkillParam":
+                lambda mm, a, t, pos, tt: rec(["damage2", self.who(a), self.who(t), self.rvec(pos), tt, None,
+                                               sid(mm.r[8])]),
+        } if FIRST else {
+            "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParamRsi":
+                lambda mm, a, t, sk, ac: rec(["damage", self.who(a), self.who(t), self.skey(ac - 0x54),
+                                              mm.r[8] & 0xFFFFFFFF]),
+            "ccSkillDamage__FP6ccCharPfiP12ccSkillParami":
+                lambda mm, a, pos, tt, sk: rec(["damage_at", self.who(a), self.rvec(pos), tt,
+                                                mm.r[8] & 0xFFFFFFFF]),
+            "ccSkillDamage2__FP6ccCharP6ccCharPfiP12ccSkillParamRsi":
+                lambda mm, a, t, pos, tt: rec(["damage2", self.who(a), self.who(t), self.rvec(pos), tt,
+                                               self.skey((mm.r[9] & 0xFFFFFFFF) - 0x54), mm.r[10] & 0xFFFFFFFF]),
+            "ccSkillDamage2__FP6ccCharP6ccCharPfiRsi":
+                lambda mm, a, t, pos, tt: rec(["damage2", self.who(a), self.who(t), self.rvec(pos), tt,
+                                               self.skey((mm.r[8] & 0xFFFFFFFF) - 0x54), mm.r[9] & 0xFFFFFFFF]),
+        }
         for name, fn in hooks.items():
             m.hooks[sym(name)] = fn
         # Locals the game reads before it writes them (the stack's leftovers,
@@ -338,9 +358,12 @@ class SpellMachine(base.EffectMachine):
         for pc, early, later in ((0x004FCF00, 160, 112),   # ccTreeUpheavalElement::Draw's throw
                                  (0x004EE724, 64, 80),     # ccIceUpheavalMngrElement::Delete's
                                  (0x004F7040, 192, 256)):  # ccGoblinSummonsElement's rings
+            if FIRST:
+                continue
             lo = later if late else early
             m.hooks[inf_va(pc)] = self.zeroing(inf_va(pc), lo, lo + 16)
-        m.hooks[inf_va(0x004F80DC)] = self.goblin_status
+        if not FIRST:
+            m.hooks[inf_va(0x004F80DC)] = self.goblin_status
 
     @staticmethod
     def goblin_status(mm, *a):
@@ -438,7 +461,7 @@ class SpellMachine(base.EffectMachine):
         it is `old`. The test's ccEffs have no texture chunk, so the CLUT
         they start with is named from the file: their texture's."""
         cur = m.load(eff + 0x3C, 4)
-        if CLUT_TAG <= cur < CLUT_TAG + 0x10 * 245:
+        if CLUT_TAG <= cur < CLUT_TAG + 0x10 * TEXTURES:
             name = self.clut_n(cur)
         else:
             if not hasattr(self, "_tex_clut"):
@@ -460,7 +483,7 @@ class SpellMachine(base.EffectMachine):
         a chunk GetChunkAdrsF served."""
         if a == 0:
             return None
-        if CLUT_TAG <= a < CLUT_TAG + 0x10 * 245:
+        if CLUT_TAG <= a < CLUT_TAG + 0x10 * TEXTURES:
             n = (a - CLUT_TAG) // 0x10
             return self.prog.cstr(self.m.load(PARTICLE_CCS_ANM_TBL + 8 * n + 4, 4)).decode()
         return self.names.get(a, ["?", a])
@@ -557,7 +580,10 @@ class SpellMachine(base.EffectMachine):
             eff = m.load(a + 0x8C, 4)
             c = m.load(eff + 0x3C, 4)
             d["obj"] = d["obj"] + [m.load(eff + 0x62, 2),
-                                   self.clut_n(c) if CLUT_TAG <= c < CLUT_TAG + 0x10 * 245 else None]
+                                   self.clut_n(c) if CLUT_TAG <= c < CLUT_TAG + 0x10 * TEXTURES else None]
+        if d["id"] == -6:
+            # The removed trap's second texture.
+            d["param"] = volume.engine_texture(d["param"])
         if d["id"] == 168:
             # The drill's two ccAnm.
             d["temp"] = [(["anm"] + self.anm.get(p, ["?", p])) if p else None for p in d["temp"][:2]] + d["temp"][2:]
@@ -678,6 +704,11 @@ class SpellMachine(base.EffectMachine):
 
     def effects2(self):
         m = self.m
+
+        def bolt(e):
+            # Japan's Vol. 1 draws the bosses' bolt, which is no element: its
+            # strokes are among the draws.
+            return None if e == 0 else ["ccBossEffThunderbolt"] if FIRST else self.element(e)
         out = []
         for i in range(100):
             a = EFFWORK2 + 0x14 * i
@@ -686,7 +717,7 @@ class SpellMachine(base.EffectMachine):
                             "status": m.load(a + 4, 2, True), "life": m.load(a + 6, 2, True),
                             "age": m.load(a + 8, 2, True), "cnt": m.load(a + 10, 2, True),
                             "target": self.who(m.load(a + 12, 4)),
-                            "eff": self.element(m.load(a + 16, 4)) if m.load(a + 16, 4) else None})
+                            "eff": bolt(m.load(a + 16, 4))})
         return out
 
     def element_name(self, e):
@@ -787,7 +818,7 @@ class SpellMachine(base.EffectMachine):
         from test_effect_rs import eff_index
         m = self.m
         c = m.load(a + 0x3C, 4)
-        clut = None if c == 0 else (self.clut_n(c) if CLUT_TAG <= c < CLUT_TAG + 0x10 * 245
+        clut = None if c == 0 else (self.clut_n(c) if CLUT_TAG <= c < CLUT_TAG + 0x10 * TEXTURES
                                     else self.names.get(c, ["?", c]))
         return [eff_index(self, a), self.rvec(a + 0x10), m.load(a + 0x20, 4), m.load(a + 0x24, 4),
                 m.load(a + 0x28, 4), m.load(a + 0x2C, 4), m.load(a + 0x34, 4), m.load(a + 0x62, 2), clut]
@@ -1008,6 +1039,10 @@ SPELLS = {
     "upheaval": _levels([200, 216, 248, 280], [1, 2, 3, 4]),
     "summons": _levels([204, 220, 236, 252, 268, 284], [1, 2, 3, 4]) + [289, 290, 291, 292, 293, 294],
 }
+if FIRST:
+    # The elements of levels 3 and 4 are not ported yet; 289 and 290 are no
+    # attack spells there.
+    SPELLS = {k: [i for i in ids if i < 293 and (i > 288 or (i - ids[0]) % 4 < 2)] for k, ids in SPELLS.items()}
 
 
 def run_cases(sids, n, seed, frames=400, verbose=False):

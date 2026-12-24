@@ -49,7 +49,7 @@ fn make(cx: &mut Cx, row: usize, tex: i16, ff: [Option<usize>; 2], cp: CharRef, 
         cx.particles.generator(cx.assets, row)
     };
     if tex != -1 {
-        g.p_tex_mod = tex;
+        g.p_tex_mod = cx.assets.texture(i32::from(tex)) as i16;
     }
     g.offset = [0, 0, z, 0];
     g.sync_pos_type = false;

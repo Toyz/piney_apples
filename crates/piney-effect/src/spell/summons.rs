@@ -72,16 +72,23 @@ fn damage2(cx: &mut Cx, s: &Spell) {
 
 /// `ccSkill::SummonsSystem` (gcmn 0x00579000). From Mutation on (MUT gcmn
 /// 0x0059ea10) it aims at [`Spell::aim`] and lets the caster go at count 60
-/// (100 from level 3 and for 289 and 290) instead of at the end.
+/// (100 from level 3 and for 289 and 290) instead of at the end. On Vol. 1 of
+/// Japan (gcmn 0x005263d0) the ring comes at 45, the damage at 85 and the end
+/// at 95; from level 3 the caster is let go with the ring and the damage falls
+/// with the element's end; there is no 289 nor 290.
 pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
     let s = cx.spells.runs[k].clone();
     let inf = !cx.assets.volume.later();
     let aim = s.aim(cx.assets.volume);
-    let (hit, end) = match s.id {
-        289 => (150, 190),
-        290 => (115, 125),
-        _ => (52, 62),
+    let first = cx.first();
+    // 289's drills and 290's lock-on.
+    let special = matches!(s.id, 289 | 290);
+    let (ring, hit, end) = match s.id {
+        _ if first => (45, 85, 95),
+        289 => (30, 150, 190),
+        290 => (30, 115, 125),
+        _ => (30, 52, 62),
     };
     // Mutation's count to let the caster go at (none on Infection).
     let release = match s.id {
@@ -107,17 +114,17 @@ pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
             attr::WIND => r.id - 252,
             attr::THUNDER => r.id - 268,
             attr::DARK => r.id - 284,
-            _ if r.id >= 291 => r.id - 290,
+            _ if first || r.id >= 291 => r.id - 290,
             _ => 1,
         };
-    } else if s.count == 30 {
+    } else if s.count == ring {
         cx.raise(Event::Sound3d { se: 62, pos: aim });
-        let mut ty = 0;
-        if s.id == 289 {
-            ty = 1;
-        }
-        if s.id == 290 {
-            ty = 2;
+        let ty = match s.id {
+            289 if special => 1,
+            290 if special => 2,
+            _ => 0,
+        };
+        if ty == 2 {
             let mut p = aim;
             if let Some(t) = s.target
                 && cx.host.check_target(t)
@@ -128,7 +135,7 @@ pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         }
         eff_summons_ring(ctrl, cx, s.c_pos, attr, s.level, ty);
         eff_summons_element(ctrl, cx, s.c_pos, s.c_height, s.c_dirc[2], attr, ty);
-        if s.id == 289 {
+        if ty == 1 {
             let n = if listed(cx, s.target) {
                 match cx.host.object_size(s.target.unwrap_or(0)) {
                     1 => 2,
@@ -142,12 +149,15 @@ pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
             eff_tc_drill_missile(ctrl, cx, &mut cp, aim, n);
             cx.spells.runs[k].c_pos = cp;
         }
-        if s.level >= 3 && s.id != 289 && s.id != 290 {
+        if s.level >= 3 && !special {
             cx.spells.runs[k].elm = summoned::summons_element_generate(cx, k, attr, s.level);
+            if first {
+                s.release(cx);
+            }
         }
     }
     let s = cx.spells.runs[k].clone();
-    if s.id == 289 || s.id == 290 {
+    if special {
         if s.count == hit {
             damage2(cx, &s);
         }
@@ -181,7 +191,9 @@ pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
             && cx.spells.elements.get(e).is_some_and(|e| e.deleted())
         {
             cx.spells.runs[k].hold = false;
-            if inf {
+            if first {
+                damage2(cx, &s);
+            } else if inf {
                 release_listed(cx, &s);
             }
             cx.spells.runs[k].status = 1;
@@ -206,7 +218,9 @@ pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         let r = &mut cx.spells.runs[k];
         r.hold = false;
         r.status = 1;
-        if inf {
+        if first {
+            s.release(cx);
+        } else if inf {
             release_listed(cx, &s);
         }
     }
@@ -219,9 +233,10 @@ fn clump_clut(cx: &Cx, new: usize, old: usize) -> Option<(u32, u32)> {
     d.particle_adrs(cx.assets, old).zip(d.particle_adrs(cx.assets, new)).map(|(f, t)| (f.object, t.object))
 }
 
-/// `effSummonsRing(p, atr, level, type)` (main 0x001d1aa0): the ring 56,
-/// life 40, re-coloured by element (161 made 167 soil, 162 fire, 164 wind,
-/// 163 thunder, 165 dark, 166 none), with generator 150-156 at `p`.
+/// `effSummonsRing(p, atr, level, type)` (main 0x001d1aa0): the ring 56, life
+/// 40 (80 on Vol. 1 of Japan), re-coloured by element (161 made 167 soil, 162
+/// fire, 164 wind, 163 thunder, 165 dark, 166 none), with generator 150-156 at
+/// `p`.
 pub fn eff_summons_ring(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, atr: i32, level: i32, ty: i32) -> Option<usize> {
     let i = ctrl.new_effect(cx, RING)?;
     let (row, clut) = match atr {
@@ -235,7 +250,7 @@ pub fn eff_summons_ring(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, atr: i32, lev
     };
     let swap = if clut != 0 { clump_clut(cx, clut, 161) } else { None };
     let e = &mut ctrl.effects[i];
-    e.life_time = 40;
+    e.life_time = if cx.first() { 80 } else { 40 };
     e.param = atr;
     e.level = (((level & 0xf) << 4) as i8) >> 4;
     e.pos = p;
@@ -248,7 +263,7 @@ pub fn eff_summons_ring(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, atr: i32, lev
 }
 
 /// The ring 56's case of the first switch (main 0x001c468c).
-pub fn ring_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
+pub fn ring_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
     let e = &mut ctrl.effects[i];
     e.scale[1] = 0x4026_6666;
     e.scale[0] = 0x4026_6666;
@@ -256,28 +271,32 @@ pub fn ring_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
     e.scale[2] = ee::add(0x3f00_0000, ee::mul(ee::from_int(i32::from(e.cnt)), d));
     e.rot[2] = ee::deg2rad(ee::rad2deg(e.rot[2]).wrapping_add(819));
     let life = i32::from(e.life_time);
-    e.fade_in_out(3, 5, life);
+    let (fade_in, fade_out) = if cx.first() { (5, 8) } else { (3, 5) };
+    e.fade_in_out(fade_in, fade_out, life);
     Next::Draw
 }
 
-/// The ring 56's case of the second chain (main 0x001ca650).
+/// The ring 56's case of the second chain (main 0x001ca650): the waves, and
+/// the pieces ten frames later, `2 level + 6` of them (`8 level` on Vol. 1 of
+/// Japan, 0x001c7ed0).
 pub fn ring_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
     let e = &ctrl.effects[i];
     let (pos, param, level, flags, cnt) = (e.pos, e.param, i32::from(e.level), e.flags, e.cnt);
-    if cnt == 12 {
+    let (waves, pieces) = if cx.first() { (40, level * 8) } else { (12, level * 2 + 6) };
+    if cnt == waves {
         eff_summons_shock_wave(ctrl, cx, pos, param, level);
     }
-    if flags == 0 && cnt == 22 {
+    if flags == 0 && cnt == waves + 10 {
         let mut r = VF0;
         r[0] = ee::deg2rad(-16384);
-        eff_smmons_fragment(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: level * 2 + 6 }, param);
+        eff_smmons_fragment(ctrl, cx, Burst { p: pos, r, v: 0x4220_0000, n: pieces }, param);
     }
 }
 
 /// `effSummonsElement(p, height, dirc, atr, type)` (main 0x001d1d30): the
 /// creature (soil 57, water 58, fire 59, wind 60, thunder 61, dark 62; no
-/// element 63, or 164 for type 1, 165 for type 2), life 65, from half the
-/// caster's height to 50 above that, facing `dirc`.
+/// element 63, or 164 for type 1, 165 for type 2), life 65 (100 on Vol. 1 of
+/// Japan), from half the caster's height to 50 above that, facing `dirc`.
 pub fn eff_summons_element(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
@@ -302,7 +321,7 @@ pub fn eff_summons_element(
     };
     let i = ctrl.new_effect(cx, id)?;
     let e = &mut ctrl.effects[i];
-    e.life_time = 65;
+    e.life_time = if cx.first() { 100 } else { 65 };
     e.pos = p;
     let h = ee::mul(0x3f00_0000, height);
     // z and w are the stack's leftovers in the game; nothing reads them.
@@ -312,17 +331,23 @@ pub fn eff_summons_element(
 }
 
 /// The creatures' case of the first switch (main 0x001c4738): turning in
-/// over the first 20 frames, rising over the first 10; FadeInOut(10, 15).
-pub fn creature_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
+/// over the first 20 frames, rising over the first 10; FadeInOut(10, 15). On
+/// Vol. 1 of Japan 30, 15 and FadeInOut(15, 15).
+pub fn creature_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
+    let (turn, rise) = if cx.first() { (30, 15) } else { (20, 10) };
     let e = &mut ctrl.effects[i];
     let cnt = i32::from(e.cnt);
-    let a = if cnt < 20 { (i32::from(e.rot_speed[2]) + ((20 - cnt) << 15) / 20) as i16 } else { e.rot_speed[2] as i16 };
+    let a = if cnt < turn {
+        (i32::from(e.rot_speed[2]) + ((turn - cnt) << 15) / turn) as i16
+    } else {
+        e.rot_speed[2] as i16
+    };
     e.rot[2] = ee::deg2rad(a);
     let life = i32::from(e.life_time);
-    e.fade_in_out(10, 15, life);
+    e.fade_in_out(rise, 15, life);
     let cnt = i32::from(e.cnt);
-    e.pos[2] = if cnt < 10 {
-        ee::add(e.offset[0], ee::div(ee::mul(e.offset[1], ee::from_int(cnt)), ee::from_int(10)))
+    e.pos[2] = if cnt < rise {
+        ee::add(e.offset[0], ee::div(ee::mul(e.offset[1], ee::from_int(cnt)), ee::from_int(rise)))
     } else {
         ee::add(e.offset[0], e.offset[1])
     };
@@ -330,9 +355,10 @@ pub fn creature_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
 }
 
 /// `effSummonsShockWave(p, atr, level)` (main 0x001d1f10): three waves 64
-/// (life 20, `param` their number, 217 made 223 soil, 218 fire, 220 wind,
-/// 219 thunder, 221 dark, 222 none) and one 65 (life 40, 210 made 216 soil,
-/// 211 fire, 213 wind, 212 thunder, 214 dark, 215 none). The last.
+/// (life 20, 40 on Vol. 1 of Japan at 0x001c7b50, `param` their number, 217
+/// made 223 soil, 218 fire, 220 wind, 219 thunder, 221 dark, 222 none) and one
+/// 65 (life 40, 210 made 216 soil, 211 fire, 213 wind, 212 thunder, 214 dark,
+/// 215 none). The last.
 pub fn eff_summons_shock_wave(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, atr: i32, level: i32) -> Option<usize> {
     let pick = |base: usize| -> usize {
         match atr {
@@ -350,7 +376,7 @@ pub fn eff_summons_shock_wave(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, atr: i3
         let clut = pick(217);
         let swap = if clut != 0 { clump_clut(cx, clut, 217) } else { None };
         let e = &mut ctrl.effects[i];
-        e.life_time = 20;
+        e.life_time = if cx.first() { 40 } else { 20 };
         e.param = n;
         e.level = (((level & 0xf) << 4) as i8) >> 4;
         e.pos = p;
@@ -483,15 +509,9 @@ pub fn eff_smmons_fragment(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, 
             }
         }
         // Water and soil: ccClump::SetFogSw(1) (0x001d2728).
-        ctrl.effects[k].fog_sw = matches!(atr & 0xfc, attr::WATER | attr::SOIL);
+        ctrl.effects[k].fog_sw = cx.fogged() && matches!(atr & 0xfc, attr::WATER | attr::SOIL);
     }
     last
-}
-
-/// The fragments 66-78's case of the second chain (main 0x001ca6e8): the
-/// rocks' landing and bounce, 0.75 a bounce.
-pub fn fragment_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
-    debris::bounce_post(ctrl, cx, i, 0x3f40_0000, 0xbf40_0000);
 }
 
 /// `effSBLockon(p)` (main 0x001d8190): the controller -26, life 80.
@@ -1046,7 +1066,7 @@ pub const KINDS: &[KindDef] = &[
     KindDef::pre(|id| id == STACK_RANGE_RING, range_ring_pre),
     KindDef::pre(|id| id == DRILL, drill_pre),
     KindDef::post(|id| id == RING, ring_post),
-    KindDef::post(|id| matches!(id, FRAGMENT_FIRST..=FRAGMENT_LAST), fragment_post),
+    KindDef::post(|id| matches!(id, FRAGMENT_FIRST..=FRAGMENT_LAST), debris::fragment_post),
     KindDef::post(|id| id == LOCKON, lockon_post),
     KindDef::post(|id| id == DRILL, drill_post),
 ];

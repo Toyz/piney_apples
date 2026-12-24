@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-727 entries: audio 57, battle 192, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 156, save 33, script 74, test 313, tooling 89, ui 151, video 20, volumes 137, world 218. 219 entries still have open questions - [listed below](#still-open).
+728 entries: audio 57, battle 193, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 157, save 33, script 74, test 313, tooling 89, ui 151, video 20, volumes 138, world 218. 220 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -739,9 +739,11 @@ The [reference](docs/README.md) says what is true now.
 | 725 | [Kite and the town's other players on Japanese Vol. 1](worklog/0725-kite-and-the-town-s-other-players-on-japanese-vol-1.md) | 2026-12-23 | world, battle, volumes, test |
 | 726 | [The party of Japanese Vol. 1 thinks and fights by its own rules](worklog/0726-the-party-of-japanese-vol-1-thinks-and-fights-by-its-own.md) | 2026-12-23 | battle, volumes, test |
 | 727 | [Particles of the biggest spells that never stop](worklog/0727-particles-of-the-biggest-spells-that-never-stop.md) | 2026-12-23 | battle, render |
+| 728 | [The effects and first spells of Japanese Vol. 1, by its own rules](worklog/0728-the-effects-and-first-spells-of-japanese-vol-1-by-its-own.md) | 2026-12-24 | render, battle, volumes |
 
 ## Still open
 
+- [728. The effects and first spells of Japanese Vol. 1, by its own rules](worklog/0728-the-effects-and-first-spells-of-japanese-vol-1-by-its-own.md) (3 questions) - the elements of the spells of levels 3 and 4 on Vol.
 - [726. The party of Japanese Vol. 1 thinks and fights by its own rules](worklog/0726-the-party-of-japanese-vol-1-thinks-and-fights-by-its-own.md) - the enemies of Vol.
 - [725. Kite and the town's other players on Japanese Vol. 1](worklog/0725-kite-and-the-town-s-other-players-on-japanese-vol-1.md) - how the party's AI behaves on Vol.
 - [724. Japanese Vol. 1's event scripts by its own rules](worklog/0724-japanese-vol-1-s-event-scripts-by-its-own-rules.md) (2 questions) - How Kite's own walk, collision and camera differ on Vol.

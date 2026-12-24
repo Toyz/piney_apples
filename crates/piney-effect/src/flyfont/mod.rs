@@ -110,6 +110,9 @@ pub struct Font {
     /// The texture's height in texels (`1 << TEX0.TH`): 256 for
     /// `TEX_xasc00`.
     pub tex_h: i32,
+    /// Whether a quad wholly off the screen is dropped: Vol. 1 of Japan
+    /// queues it, and it takes its packet.
+    pub culls: bool,
     /// The glyphs queued since the last send.
     pub queue: Vec<Quad>,
 }
@@ -117,7 +120,7 @@ pub struct Font {
 impl Font {
     /// `flyFont` as `ccMenuCtrl` makes it: `new ccSprite` (grey 128, alpha
     /// 128, transp 1, wi 1), `SetPrim(160, 0)` (ctrl 1), `CopyTex(fontTex)`.
-    pub fn fly() -> Font {
+    pub fn fly(volume: Volume) -> Font {
         Font {
             ctrl: 1,
             transp: ONE,
@@ -136,6 +139,7 @@ impl Font {
             packet_num: 0,
             packet_max: PACKET_MAX,
             tex_h: 256,
+            culls: !volume.first(),
             queue: Vec::new(),
         }
     }
@@ -174,7 +178,7 @@ impl Font {
     /// `ccSprite::MakePacketStr(str, 0)` (main 0x0015aed0) through the
     /// layer's view: a glyph a byte from 0x21 to 0x7f (cell `c - 0x20` of
     /// the grid), the shadow first with ctrl 0x10; any other byte only
-    /// moves on; a quad wholly off the screen is dropped; nothing past
+    /// moves on; a quad wholly off the screen is dropped (`culls`); nothing past
     /// `packetMax`. dx moves on by sx a byte.
     pub fn make_packet_str(&mut self, s: &[u8], view: &LayerView) {
         let (mut x, mut y) = apply(view, ee::add(self.dx, self.cx), ee::add(self.dy, self.cy));
@@ -213,7 +217,8 @@ impl Font {
                     }
                     main
                 };
-                if x > CULL_X1 || x + w < XYOFFSET_X || y > CULL_Y1 || y + h < XYOFFSET_Y {
+                let off = x > CULL_X1 || x + w < XYOFFSET_X || y > CULL_Y1 || y + h < XYOFFSET_Y;
+                if off && self.culls {
                     continue;
                 }
                 let mut u0 = (cell % wi) * su16 + self.wu;
@@ -401,16 +406,30 @@ impl FlyFonts {
     /// the first free entry (none: nothing); `num` -1 draws "MISS"
     /// (`ffMissStr`, `num` left as it was).
     pub fn entry_num(&mut self, s: &Strings, fly: FlyNum) -> Option<usize> {
-        let FlyNum { color, num, pos, sx, sy, ofs_x } = fly;
+        if fly.num == -1 {
+            return self.entry_text(&s.miss, fly);
+        }
+        let i = self.start(fly)?;
+        let e = &mut self.entries[i];
+        e.num = fly.num;
+        e.text.clear();
+        Some(i)
+    }
+
+    /// `ccEntryFlyFont(color, text, pos, sx, sy, ofsX)` (Vol. 1 of Japan's
+    /// gcmn 0x004cf3d0): `text` in place of the number.
+    pub fn entry_text(&mut self, text: &[u8], fly: FlyNum) -> Option<usize> {
+        let i = self.start(fly)?;
+        self.entries[i].text = text.iter().copied().take(15).collect();
+        Some(i)
+    }
+
+    /// The first free entry set off over the point, its line still to come.
+    fn start(&mut self, fly: FlyNum) -> Option<usize> {
+        let FlyNum { color, pos, sx, sy, ofs_x, .. } = fly;
         let (i, e) = self.entries.iter_mut().enumerate().find(|(_, e)| e.timer == 0)?;
         e.timer = LIFE;
         e.color = color;
-        if num == -1 {
-            e.text = s.miss.iter().copied().take(15).collect();
-        } else {
-            e.num = num;
-            e.text.clear();
-        }
         e.pos = pos;
         e.pos[2] = ee::add(e.pos[2], RISE);
         e.sx = sx;
@@ -510,7 +529,7 @@ mod tests {
         let v = piney_desktop::event::message::menu_view();
         assert_eq!((v.sx, v.sy, v.ox, v.oy), (16.0, 16.0, 28672.5, 29184.5));
         // '5' in type 2 at (100, 50), 10 x 12: cell 21 of 12 a row.
-        let mut f = Font::fly();
+        let mut f = Font::fly(Volume::Inf);
         f.set_type(2);
         f.dx = ee::k(100.0);
         f.dy = ee::k(50.0);
@@ -538,7 +557,7 @@ mod tests {
         let s =
             Strings { miss: b"MISS".to_vec(), ff_miss: vec![], ff_exp: vec![], ff_level_down: vec![], pow10: [0; 9] };
         ff.entry_num(&s, FlyNum { color: 2, num: 57, pos: [0, ONE, 0, ONE], sx: ONE, sy: ONE, ofs_x: 0 }).unwrap();
-        let mut font = Font::fly();
+        let mut font = Font::fly(Volume::Inf);
         ff.ctrl(false, &mut font, &m, &view);
         let q = font.take();
         assert_eq!(q.len(), 4);

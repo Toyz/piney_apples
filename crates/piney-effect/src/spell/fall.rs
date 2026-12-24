@@ -10,7 +10,7 @@ use piney_data::vu0;
 
 use crate::ee::{self, F, ONE, PI, V4, VF0};
 use crate::effect::debris;
-use crate::effect::thunder::{self, ThunderBolt, ThunderData};
+use crate::effect::thunder::{self, Lightning, ThunderData};
 use crate::effect::{Burst, EffectCtrl, KindDef, Next, ONE_VECTOR};
 use crate::element::drawelm::{self, DrawElm};
 use crate::element::{Base, Element};
@@ -65,7 +65,7 @@ impl FallTables {
             level_tbl: first(t.fall_level),
             delay: first(t.fall_delay),
             et: [[e[0], e[1], e[2]], [e[3], e[4], e[5]], [e[6], e[7], e[8]], [e[9], e[10], e[11]]],
-            skill_thunder_eff: ThunderData::of(&t.thunder_eff),
+            skill_thunder_eff: ThunderData::of(volume, &t.thunder_eff),
             elements: first(t.fall_elements),
             dark_scale: bits(t.fall_dark_scale),
             hits: first(t.fall_hits),
@@ -89,7 +89,8 @@ fn rem(a: i32, b: i32) -> i32 {
 /// `ccSkill::FallSystem` (gcmn 0x00577a30). From Mutation on (MUT gcmn
 /// 0x0059d1e0) it aims at [`Spell::aim`] and lets the caster go at count
 /// 120 or at the end, whichever is first, instead of at count 0 (still
-/// then when the target is gone).
+/// then when the target is gone). On Vol. 1 of Japan (gcmn 0x00524e90) a
+/// meteor hurts nobody once the target is gone.
 pub fn fall_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const START: i16 = 20;
     const RELEASE: i16 = 120;
@@ -182,6 +183,9 @@ pub fn fall_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         s.eff_ptr[i] = None;
         s.temp_cnt -= 1;
         let s = s.clone();
+        if cx.first() && !s.target.is_some_and(|t| cx.host.check_target(t)) {
+            continue;
+        }
         cx.raise(Event::SkillDamage2 {
             spell: s.key,
             attacker: s.creator,
@@ -212,7 +216,8 @@ fn delay(cx: &Cx, level: i32) -> i16 {
     cx.spells.data.fall.delay.get((level - 1) as usize).copied().unwrap_or(0)
 }
 
-/// A meteor: `FallSystem`'s throw at count 20 (and on).
+/// A meteor: `FallSystem`'s throw at count 20 (and on). Vol. 1 of Japan
+/// spreads them over a big target as over a small one, and has no ceiling.
 fn throw(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize, t: CharRef, attr: i32) {
     let s: Spell = cx.spells.runs[k].clone();
     let aim = s.aim(cx.assets.volume);
@@ -220,7 +225,7 @@ fn throw(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize, t: CharRef, attr: i32) {
     let zz = p[2];
     let rn = cx.host.rand() >> 3;
     let mut r = cx.host.char_width(t);
-    if ee::lt(r, 0x4348_0000) {
+    if cx.first() || ee::lt(r, 0x4348_0000) {
         r = ee::mul(r, 0x3fcc_cccd);
     }
     r = ee::sub(r, ee::div(ee::mul(ee::mul(0x3f4c_cccd, r), ee::from_int(rn % 101)), 0x42c8_0000));
@@ -233,7 +238,7 @@ fn throw(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize, t: CharRef, attr: i32) {
     p[3] = ONE;
     let top = ee::add(p[2], ee::add(0x43fa_0000, ee::add(zz, cx.host.char_height(t))));
     p[2] = top;
-    if !ee::lt(top, 0x4461_0000) {
+    if !cx.first() && !ee::lt(top, 0x4461_0000) {
         let (area, dungeon, field_type) = cx.host.area();
         if (field_type == 4 && dungeon == 0) || area == 2 {
             p[2] = 0x445e_8000;
@@ -279,7 +284,7 @@ pub fn eff_meteo_fire_ball2(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, t: CharRe
             e.rot = r;
             e.scale = ee::vscale(ONE_VECTOR, 0x4080_0000);
             // ccClump::SetFogSw(1) (0x001cd710).
-            e.fog_sw = true;
+            e.fog_sw = cx.fogged();
         }
         _ => {
             let rn = cx.host.rand() >> 3;
@@ -288,7 +293,7 @@ pub fn eff_meteo_fire_ball2(ctrl: &mut EffectCtrl, cx: &mut Cx, p: V4, t: CharRe
             r[2] = ee::deg2rad(((rn << 8) & 0xf000) as i16);
             ctrl.effects[i].rot = r;
             // Soil: ccClump::SetFogSw(1) (0x001cd7a4).
-            ctrl.effects[i].fog_sw = p3 == 0;
+            ctrl.effects[i].fog_sw = p3 == 0 && cx.fogged();
         }
     }
     let e = &mut ctrl.effects[i];
@@ -422,9 +427,9 @@ pub fn thunder_meteor_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
     let (pos, param) = (ctrl.effects[i].pos, ctrl.effects[i].param);
     let k = thunder::new_effect2(&mut cx.spells.effect2, 0);
     let dat = cx.spells.data.fall.skill_thunder_eff;
-    let bolt = ThunderBolt::new(cx, pos, 1, ONE, 1, Some(dat));
+    let bolt = Lightning::new(cx, pos, 1, 1, dat);
     if let Some(k) = k {
-        cx.spells.effect2[k].bolt = Some(Box::new(bolt));
+        cx.spells.effect2[k].bolt = Some(bolt);
     }
     cx.raise(Event::Sound3d { se: 41, pos });
     eff_skill_break_se(cx, pos, param);

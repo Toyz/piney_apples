@@ -11,11 +11,14 @@ use piney_data::names;
 use piney_data::volume::Volume;
 use piney_data::vu0;
 
+use crate::boss::kyvia::Bolt;
 use crate::ee::{self, F, ONE, V4, VF0};
+use crate::effect::tornado::{self, Round};
 use crate::effect::{EFFECT_LAYER, EffectCtrl, KindDef};
 use crate::element::Base;
 use crate::files::ObjRef;
-use crate::{Cx, Event, space};
+use crate::{Cx, Event};
+use piney_battle::boss::kyvia::thunder::BoltData;
 
 /// The thunder's controller.
 pub const THUNDER_POS: i16 = -17;
@@ -36,12 +39,15 @@ pub struct ThunderData {
 }
 
 impl ThunderData {
-    pub fn of(d: &piney_data::tables::types::EffThunderData) -> ThunderData {
+    /// A row of the volume's. Vol. 1 of Japan's hold their scales as whole
+    /// numbers.
+    pub fn of(volume: Volume, d: &piney_data::tables::types::EffThunderData) -> ThunderData {
+        let scale = |v: f32| if volume.first() { ee::from_int(v.to_bits() as i32) } else { v.to_bits() };
         ThunderData {
             default_angle: d.default_angle.to_bits(),
             rand_angle: d.rand_angle.to_bits(),
-            default_scale: d.default_scale.to_bits(),
-            rand_scale: d.rand_scale.to_bits(),
+            default_scale: scale(d.default_scale),
+            rand_scale: scale(d.rand_scale),
             mode: d.mode,
             eff_sw: d.eff_sw,
             rnd_point: d.rnd_point.map(f32::to_bits),
@@ -65,7 +71,7 @@ impl ThunderTables {
     pub fn read(volume: Volume) -> ThunderTables {
         let t = piney_data::tables::effect::of(volume);
         ThunderTables {
-            skill_thunder_eff2: ThunderData::of(&t.thunder_eff2),
+            skill_thunder_eff2: ThunderData::of(volume, &t.thunder_eff2),
             tbl: std::array::from_fn(|i| t.thunder_offsets[i] as u32),
             lists: t.thunder_times.iter().flat_map(|p| [p.time, p.param]).collect(),
         }
@@ -287,7 +293,54 @@ pub struct Effect2 {
     /// +0x0c `targetPtr`.
     pub target: Option<crate::CharRef>,
     /// +0x10 `effPtr`: ids 0 and 1 hold a bolt.
-    pub bolt: Option<Box<ThunderBolt>>,
+    pub bolt: Option<Lightning>,
+}
+
+/// The bolt a [`Effect2`] draws.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Lightning {
+    /// `ccThunderBoltElement`.
+    Element(Box<ThunderBolt>),
+    /// `ccBossEffThunderbolt`, the bosses' own bolt: Vol. 1 of Japan has no
+    /// other.
+    Boss(Box<Bolt>),
+}
+
+impl Lightning {
+    /// `new` of the program's class, `num` strokes within `range` of `pos`
+    /// for one frame.
+    pub fn new(cx: &mut Cx, pos: V4, range: i16, num: i32, dat: ThunderData) -> Lightning {
+        if !cx.first() {
+            let range = ee::from_int(i32::from(range));
+            return Lightning::Element(Box::new(ThunderBolt::new(cx, pos, 1, range, num, Some(dat))));
+        }
+        let dat = BoltData {
+            default_angle: dat.default_angle,
+            rand_angle: dat.rand_angle,
+            default_scale: fptosi(dat.default_scale),
+            rand_scale: fptosi(dat.rand_scale),
+            mode: dat.mode,
+            eff_sw: dat.eff_sw,
+            rnd_point: dat.rnd_point,
+            off_set: dat.off_set,
+        };
+        Lightning::Boss(Box::new(Bolt::alone(cx, pos, (1, i32::from(range), num as i16), &dat, VF0)))
+    }
+
+    /// Its `EndFlg`: over since its last frame.
+    fn ended(&self) -> bool {
+        match self {
+            Lightning::Element(b) => b.end_flg != 0,
+            Lightning::Boss(b) => b.over(),
+        }
+    }
+
+    fn draw(&mut self, cx: &mut Cx) {
+        match self {
+            Lightning::Element(b) => b.draw(cx, EFFECT_LAYER),
+            Lightning::Boss(b) => b.strike(cx),
+        }
+    }
 }
 
 /// `ccEffect2::InitEffect(id)` (main 0x001cc240) on the first free slot.
@@ -310,12 +363,12 @@ pub fn effect2_main(cx: &mut Cx) {
             e.bolt = None;
         } else {
             if e.id == 0 || e.id == 1 {
-                let ended = e.bolt.as_ref().is_some_and(|b| b.end_flg != 0);
+                let ended = e.bolt.as_ref().is_some_and(Lightning::ended);
                 if ended {
                     e.end_flag = true;
                     e.bolt = None;
                 } else if let Some(b) = e.bolt.as_mut() {
-                    b.draw(cx, EFFECT_LAYER);
+                    b.draw(cx);
                 }
             }
             e.cnt = e.cnt.wrapping_add(1);
@@ -332,11 +385,13 @@ pub fn effect2_main(cx: &mut Cx) {
 }
 
 /// `effSkillTornadeThunderPos(pos, n)` (main 0x001d5b20; with an offset
-/// 0x001d5c50).
-pub fn eff_skill_tornade_thunder_pos(
+/// 0x001d5c50); Vol. 1 of Japan's `effSkillTornadeThunder(tp, n)` (main
+/// 0x001cb630; with an offset 0x001cb780) sounds only while `tp` is on the
+/// lists.
+pub fn eff_skill_tornade_thunder(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    pos: V4,
+    round: Round,
     offset: Option<V4>,
     n: i32,
 ) -> Option<usize> {
@@ -344,43 +399,36 @@ pub fn eff_skill_tornade_thunder_pos(
     let e = &mut ctrl.effects[i];
     e.life_time = 30;
     e.level = ((n << 28) >> 28) as i8;
-    e.pos_t = pos;
-    let r = cx.host.rand();
-    ctrl.effects[i].param = (n - 1) * 4 + r % 4;
-    if let Some(o) = offset {
-        ctrl.effects[i].offset = o;
+    tornado::controller(e, cx, round, offset);
+    e.param = (n - 1) * 4 + cx.host.rand() % 4;
+    if tornado::turning(e, cx).is_some() {
+        let pos = e.pos_t;
+        cx.raise(Event::Sound3d { se: 68, pos });
     }
-    cx.raise(Event::Sound3d { se: 68, pos });
     Some(i)
 }
 
 /// Effect -17's case of the second chain (main 0x001cae60).
 pub fn thunder_pos_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
-    let (param, flags, cnt, pos_t, offset) = {
-        let e = &ctrl.effects[i];
-        (e.param, e.flags, e.cnt, e.pos_t, e.offset)
-    };
+    let e = &mut ctrl.effects[i];
     let t = &cx.spells.data.thunder;
-    if i32::from(cnt) != t.at(param, flags * 2) {
+    if i32::from(e.cnt) != t.at(e.param, e.flags * 2) {
         return;
     }
-    let mut n = t.at(param, flags * 2 + 1);
-    let player = cx.host.player_pos();
-    let bounds = cx.host.bounds();
-    let mut p = ee::vadd(space::w2p(pos_t, player, bounds), offset);
-    p[3] = ONE;
-    let p = space::p2w(p, player, bounds);
+    let mut n = t.at(e.param, e.flags * 2 + 1);
+    e.flags += 1;
+    let Some(round) = tornado::turning(e, cx) else { return };
+    let p = round.beside(cx, e.offset);
     let dat = cx.spells.data.thunder.skill_thunder_eff2;
     while n != 0 {
         let k = new_effect2(&mut cx.spells.effect2, 1);
         let num = (cx.cc_rand() & 7).abs() + 1;
-        let bolt = ThunderBolt::new(cx, p, 1, 0x437a_0000, num, Some(dat));
+        let bolt = Lightning::new(cx, p, 250, num, dat);
         if let Some(k) = k {
-            cx.spells.effect2[k].bolt = Some(Box::new(bolt));
+            cx.spells.effect2[k].bolt = Some(bolt);
         }
         n -= 1;
     }
-    ctrl.effects[i].flags = flags + 1;
 }
 
 /// The ids `ccEffect::Main` sends here and what it runs for them

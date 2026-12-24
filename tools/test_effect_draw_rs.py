@@ -49,6 +49,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 from test_effect_rs import (DATA, EFFECT_CCS_TBL, ELF, ISO, ONE, PROFILE, ROOT,  # noqa: E402
@@ -672,7 +673,8 @@ class ModelsAgainstGame(unittest.TestCase):
                 break
             stems.append(name[:-4].lower())
         rows = []
-        for i in range(173):
+        first = volume.DISC == "infection-jp"
+        for i in range(164 if first else 173):
             f, o, t = struct.unpack("<III", prog.read(inf_va(0x0033F240) + 12 * i, 12))
             if f:
                 rows.append((prog.cstr(f).decode().lower().replace(".ccs", ""), prog.cstr(o).decode(), t))
@@ -680,7 +682,8 @@ class ModelsAgainstGame(unittest.TestCase):
         members = {mm.name.lower(): mm for mm in gzarc.members(data)}
         # effectTbl's animations, and the resistant shield's (gcmn
         # ccResistantShieldElement: particle's ANM_x069 and ANM_x070).
-        anms = sorted({(f, o) for f, o, t in rows if t == 1} | {("particle", "ANM_x069"), ("particle", "ANM_x070")})
+        shields = set() if first else {("particle", "ANM_x069"), ("particle", "ANM_x070")}
+        anms = sorted({(f, o) for f, o, t in rows if t == 1} | shields)
         # The magic portal's file (gimmickTbl[15]'s XMAGCIR.CCS, which the
         # port draws the effects' way after the effect files): its circle,
         # its idle loop and its opening, through to the opening's end,
@@ -689,17 +692,24 @@ class ModelsAgainstGame(unittest.TestCase):
         portal = [("xmagcir", "ANM_xmagcir1"), ("xmagcir", "ANM_xmagcir2")]
         anms += portal
         clumps = []
+
+        def obj_name(c, obj):
+            return c.objects[obj][0]
         for stem in stems:
             c = ccs.Ccs(gzarc.inflate(data, members[stem + ".cmp"]))
             kind = {}
             for off, t, _n, _e in c.chunks():
                 if t is not None and t & 0xFFFF in (0x0100, 0x0A00, 0x0D00, 0x0E00):
                     kind.setdefault(struct.unpack_from("<I", c.data, off + 8)[0], t & 0xFFFF)
+            names = [obj_name(c, struct.unpack_from("<I", c.data, off + 8)[0])
+                     for off, t, _n, _e in c.chunks() if t is not None and t & 0xFFFF == 0x0900]
             for off, t, _n, _e in c.chunks():
                 if t is not None and t & 0xFFFF == 0x0900:
                     obj, n = struct.unpack_from("<II", c.data, off + 8)
                     nodes = struct.unpack_from("<%dI" % n, c.data, off + 16)
-                    if all(kind.get(x) == 0x0100 for x in nodes):
+                    # Japan's Vol. 1's X703.CCS names three of them CMP_trall,
+                    # and nothing draws one: by name it is the first, bare.
+                    if all(kind.get(x) == 0x0100 for x in nodes) and names.count(obj_name(c, obj)) == 1:
                         clumps.append((stem, c.objects[obj][0]))
         named = {(f, o) for f, o, t in rows if t == 0}
         self.assertTrue(named <= set(clumps), named - set(clumps))

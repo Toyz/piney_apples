@@ -439,6 +439,18 @@ impl piney_data::rand::Rng for CcRand<'_> {
 }
 
 impl Cx<'_> {
+    /// Vol. 1 of Japan's program, whose effects are the first of the
+    /// eight's: its own numbers and orders throughout this crate.
+    pub fn first(&self) -> bool {
+        self.assets.volume.first()
+    }
+
+    /// The fog bit `ccClump::SetFogSw(1)` gives a piece: Vol. 1 of Japan
+    /// never calls it, so its pieces stay clear of the fog.
+    pub fn fogged(&self) -> bool {
+        !self.first()
+    }
+
     /// `ccRandF(x)` ([`ee::rand_f`]) on the host's `ccRand`: between `-x`
     /// and `x`.
     pub fn rand_f(&mut self, x: F) -> F {
@@ -478,7 +490,7 @@ impl Effects {
             hits: hit::Hits::read(volume),
             fly: flyfont::FlyFonts::default(),
             dam: damupr::DamUprStr::default(),
-            font: flyfont::Font::fly(),
+            font: flyfont::Font::fly(volume),
             strings: flyfont::Strings::read(volume),
             spells: spell::Spells::read(volume),
             boss: boss::BossEffects::default(),
@@ -1197,23 +1209,46 @@ impl Effects {
     /// `ccEntryFlyFontNew(kind, value, pos, ch, sx, sy)` (gcmn 0x0051afc0;
     /// `Event::FlyFont { on: ch, kind, value }`): a number (-1: MISS)
     /// stacked over `ch`.
-    pub fn fly_font(&mut self, ch: Option<CharRef>, kind: i32, value: i32) -> usize {
-        self.dam.entry_new(&self.strings, kind, value, ch, &mut self.font)
+    pub fn fly_font(&mut self, host: &dyn Host, ch: Option<CharRef>, kind: i32, value: i32) {
+        if self.assets.volume.first() {
+            if let Some(fly) = lone(host, ch, kind, value, BLOW) {
+                self.fly.entry_num(&self.strings, fly);
+            }
+            return;
+        }
+        self.dam.entry_new(&self.strings, kind, value, ch, &mut self.font);
     }
 
     /// `ccEntryFlyFontNewExp(kind, value, pos, ch)` (gcmn 0x0051aea0).
-    pub fn fly_font_exp(&mut self, ch: Option<CharRef>, kind: i32, value: i32) -> usize {
-        self.dam.entry_exp(&self.strings, kind, value, ch, &mut self.font)
+    pub fn fly_font_exp(&mut self, host: &dyn Host, ch: Option<CharRef>, kind: i32, value: i32) {
+        if self.assets.volume.first() {
+            // Lost to a Data Drain (23), a minus stands before it.
+            if let Some(fly) = lone(host, ch, kind, value, Rise { ofs_x: if kind == 23 { -30 } else { -20 }, ..EXP }) {
+                self.fly.entry_num(&self.strings, fly);
+                self.fly.entry_text(&self.strings.ff_exp, FlyNum { ofs_x: EXP.ofs_x, ..fly });
+            }
+            return;
+        }
+        self.dam.entry_exp(&self.strings, kind, value, ch, &mut self.font);
     }
 
     /// `ccEntryFlyFontNewLevelDown(kind, pos, ch)` (gcmn 0x0051af20).
-    pub fn fly_font_level_down(&mut self, ch: Option<CharRef>, kind: i32) -> usize {
-        self.dam.entry_level_down(&self.strings, kind, ch, &mut self.font)
+    pub fn fly_font_level_down(&mut self, host: &dyn Host, ch: Option<CharRef>, kind: i32) {
+        if self.assets.volume.first() {
+            if let Some(fly) = lone(host, ch, kind, 0, Rise { ofs_x: -40, ..EXP }) {
+                self.fly.entry_text(&self.strings.ff_level_down, fly);
+            }
+            return;
+        }
+        self.dam.entry_level_down(&self.strings, kind, ch, &mut self.font);
     }
 
     /// `ccEntryFlyFontNewMiss(pos, ch)` (gcmn 0x0051af70).
-    pub fn fly_font_miss(&mut self, ch: Option<CharRef>) -> usize {
-        self.dam.entry_miss(&self.strings, ch, &mut self.font)
+    pub fn fly_font_miss(&mut self, host: &dyn Host, ch: Option<CharRef>) {
+        if self.assets.volume.first() {
+            return self.fly_font(host, ch, 2, -1);
+        }
+        self.dam.entry_miss(&self.strings, ch, &mut self.font);
     }
 
     /// `ccEntryFlyFontNum(color, num, pos, sx, sy, ofsX)` (gcmn 0x0051a900):
@@ -1239,6 +1274,25 @@ impl Effects {
             }
         }
     }
+}
+
+/// The size of a lone number and how far across it starts.
+#[derive(Clone, Copy)]
+struct Rise {
+    sx: ee::F,
+    sy: ee::F,
+    ofs_x: i32,
+}
+
+/// Vol. 1 of Japan's for a blow (1.4 by 1.5), and for "EXP".
+const BLOW: Rise = Rise { sx: 0x3fb3_3333, sy: 0x3fc0_0000, ofs_x: -20 };
+const EXP: Rise = Rise { sx: 0x3f99_999a, sy: 0x3fb3_3333, ofs_x: 30 };
+
+/// A number over where `ch` stands now, as Vol. 1 of Japan starts each:
+/// alone, never stacked on the last nor following him.
+fn lone(host: &dyn Host, ch: Option<CharRef>, color: i32, num: i32, rise: Rise) -> Option<FlyNum> {
+    let Rise { sx, sy, ofs_x } = rise;
+    Some(FlyNum { color, num, pos: host.char_pos(ch?), sx, sy, ofs_x })
 }
 
 #[cfg(test)]

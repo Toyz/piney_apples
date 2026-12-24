@@ -105,7 +105,8 @@ pub fn eff_physical_skill_hit_shock_wave(ctrl: &mut EffectCtrl, cx: &mut Cx, p: 
     if radiate {
         debris::eff_radiate_something(ctrl, cx, burst(8), atr);
     }
-    if check_camera_shake_range(cx, p) {
+    // Vol. 1 of Japan shakes the camera wherever the wave is.
+    if cx.first() || check_camera_shake_range(cx, p) {
         camera_shake(cx, 0, 2, 10, 0);
     }
     cx.raise(Event::Sound3d { se: SE_SHOCK, pos: p });

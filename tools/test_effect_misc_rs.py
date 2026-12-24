@@ -43,6 +43,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 from test_effect_rs import (EFFWORK, ELF, ISO, ONE, PARTICLE_GENERATOR_TBL, PLAYER, ROOT, EffectMachine,  # noqa: E402
@@ -51,8 +52,9 @@ from test_effect_rs import (EFFWORK, ELF, ISO, ONE, PARTICLE_GENERATOR_TBL, PLAY
 TARGET = os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target"))
 PROFILE = os.environ.get("PINEY_PROFILE", "debug")
 EXAMPLE = os.path.join(TARGET, PROFILE, "examples", "misc_probe")
-EFFSBL, PARTICLE_CCS_ADRS, GAME, SAVEDATA, ENTCTRL, MTI = (inf_va(0x00378AD8), inf_va(0x003E4680), 0x01020000, inf_va(0x003789D8),
-                                                         inf_va(0x00378BA8), inf_va(0x00377FD0))
+EFFSBL = volume.va_here(0x00378AD8)     # not on Japan's Vol. 1
+PARTICLE_CCS_ADRS, GAME, SAVEDATA, ENTCTRL, MTI = (inf_va(0x003E4680), 0x01020000, inf_va(0x003789D8),
+                                                   inf_va(0x00378BA8), inf_va(0x00377FD0))
 STUB = 0x010F0000
 
 
@@ -80,8 +82,11 @@ class MiscMachine(EffectMachine):
         m.hooks[sym("ccCheckTarget__FP6ccChar")] = self.check_target
         m.hooks[sym("ccCheckObjectSize__FP6ccChar")] = lambda mm, ch, *a: self.sizes.get(self.char_of.get(ch), 0)
         m.hooks[sym("ccParticleCtrlAddGenerator__FP19ccParticleGenerator")] = self.start_generator
-        self.layer_pri[m.load(EFFSBL, 4)] = 60
-        for i, name in ((104, "CLT_x000c3"), (118, "CLT_x002")):
+        if EFFSBL:
+            self.layer_pri[m.load(EFFSBL, 4)] = 60
+        # Japan's Vol. 1 has eight textures less before these two.
+        less = 8 if volume.DISC == "infection-jp" else 0
+        for i, name in ((104 - less, "CLT_x000c3"), (118 - less, "CLT_x002")):
             m.store(PARTICLE_CCS_ADRS + 4 * i, 4, self.chunk_named(name))
 
     def check_target(self, m, ch, *a):
@@ -564,7 +569,8 @@ class CircleMachine(MiscMachine):
         m.hooks[sym("entryCircleObject__11ccEntryCtrlFP10ccEntryObj")] = lambda mm, *a: self.out.append(["entry"]) or 0
         m.hooks[sym("ccStartThread__FPFPv_vii")] = lambda mm, *a: self.out.append(["thread"]) or 0
         m.hooks[sym("GetFieldType__9WORLD_MANFv")] = lambda mm, *a: 4
-        m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, n, pos, *a: self.out.append(["se3d", n, self.rvec(pos)]) or 0
+        m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, n, pos, *a: self.out.append(
+            ["se3d", volume.engine_se(n), self.rvec(pos)]) or 0
         self.save = self.malloc(m, 0x8000)
         m.store(SAVEDATA, 4, self.save)
         self.ent_ctrl = self.malloc(m, 0x100)
@@ -607,22 +613,28 @@ class CircleMachine(MiscMachine):
                 "partFlag": part_flag, "partTop": m.load(o + 0x1E4, 4, True), "pos": self.rvec(o + 0x40),
                 "posP": self.rvec(o + 0x50), "dirc": self.rvec(o + 0x60), "time": self.anm[anm][1], "parts": parts}
 
+    def save_words(self):
+        return [self.m.load(self.save + a, 4) for a in range(0, 0x8000, 4)]
+
     def cframe(self, freeze, disp, pl_dist, set_t, listed, ent_root):
         m, o = self.m, self.obj
         bits = m.load(o + 0xE0, 1) & ~0x14
         m.store(o + 0xE0, 1, bits | (4 if freeze else 0) | (16 if disp else 0))
         m.store(o + 0xE4, 4, pl_dist)
         m.store(o + 0x8C, 4, set_t)
-        m.store(o + 0x140, 4, ent_root)
+        m.store(o + 0x140, 4, volume.own_root(ent_root))
         self.player_listed = bool(listed)
         self.draws, self.out = [], []
+        last = m.load(o + 0x1D8, 4) >= 65 and m.load(o + 0x1D4, 4) == 4
+        counts = self.save_words() if last else None
         r = self.call("main__13ccMagicCircleFv", o) & 0xFF
         events = []
         for e in self.out:
             if e[0] == "thread":
                 continue
             events.append(e)
-        if r and ent_root:
+        # The save's count of opened portals, the only words main writes there.
+        if r and counts != self.save_words():
             events.append(["opened"])
         return {"state": self.state(), "draws": self.draws, "events": events, "delete": r,
                 "mti": m.load(MTI, 4)}

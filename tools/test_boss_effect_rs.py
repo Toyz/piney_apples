@@ -65,6 +65,7 @@ from test_effect_rs import ELF, ISO, ONE, TARGET, EffectMachine, fb, hexs  # noq
 
 PROFILE = os.environ.get("PINEY_PROFILE", "debug")
 EXAMPLE = os.path.join(TARGET, PROFILE, "examples", "boss_probe")
+FIRST = volume.DISC == "infection-jp"
 MGR = 0x01A00000                # _g_bossEffManager (0x1038 bytes)
 SCFADE = 0x01A02000             # a stand-in ccScFade
 MGR_P, SCFADE_P = inf_va(0x00378BBC), inf_va(0x00378968)
@@ -183,7 +184,7 @@ class BossFx(EffectMachine):
         m.hooks[sym("GetSubstAdrsF__5ccAnmFPCcb")] = subst
         m.hooks[sym("Duplicate__5ccObjFUi")] = lambda mm, *a: 0
         self.meteor_vt = sym("__vt__25ccBossEffMeteoriteMissile")
-        self.ball_vt = sym("__vt__20ccBossEffMagicalBall")
+        self.ball_vt = -1 if FIRST else sym("__vt__20ccBossEffMagicalBall")
         self.hell_vt = sym("__vt__18HellSpecialExpress") if volume.NAME == "quarantine" else -1
         self.hell_obj = None
         self.missile_vts = {sym("__vt__19ccBossEffIceMissile"), sym("__vt__25ccBossEffLightningMissile"),
@@ -992,14 +993,17 @@ class BossEffectsAgainstGame(unittest.TestCase):
         obj = em.malloc(m, 0x740)
         em.call("__ct__9ccLatticeFii", obj, cols, ty)
 
+        # Japan's Vol. 1 has no cFlag (+0x72c): head and tail stand there.
+        ends = 0x72C if FIRST else 0x72E
+
         def state():
             rows = []
             for r in range(16):
                 rows.append(em.rvec(obj + 0x20 + 0x70 * r, 4 * cols))
-            return {"head": m.load(obj + 0x72E, 2, True), "tail": m.load(obj + 0x730, 2, True),
+            return {"head": m.load(obj + ends, 2, True), "tail": m.load(obj + ends + 2, 2, True),
                     "life": [m.load(obj + 0x86 + 0x70 * r, 2, True) for r in range(16)], "rows": rows,
                     "made": m.load(obj + 0x728, 2, True), "full": m.load(obj + 0x72A, 2, True),
-                    "first": m.load(obj + 0, 2, True), "clear": m.load(obj + 0x72C, 2, True),
+                    "first": m.load(obj + 0, 2, True), "clear": 0 if FIRST else m.load(obj + 0x72C, 2, True),
                     "ty": m.load(obj + 4, 4, True)}
 
         rnd = random.Random(seed)
@@ -1008,7 +1012,7 @@ class BossEffectsAgainstGame(unittest.TestCase):
         cross, frames, strips = False, 0, 0
         while frames < 600:
             cross = not cross
-            if arms and rnd.random() < 0.3:
+            if arms and rnd.random() < 0.3 and not FIRST:
                 m.store(obj + 0x72C, 2, 1)
                 lines.append("lclear")
                 want.append({"state": state()})
@@ -1018,7 +1022,7 @@ class BossEffectsAgainstGame(unittest.TestCase):
                 lines.append("ltype %x" % t)
                 want.append({"state": state()})
             for _ in range(rnd.randint(1, 40) if cross else rnd.randint(1, 25)):
-                if arms:
+                if arms and not FIRST:
                     em.call("ClearCnt__9ccLatticeFv", obj)
                     lines.append("lcnt")
                     want.append({"state": state()})

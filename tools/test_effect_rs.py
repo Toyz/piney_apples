@@ -190,7 +190,7 @@ class EffectMachine:
         m.hooks[sym("SetTransparency__7ccClumpFf")] = self.clump_transparency
         m.hooks[sym("Draw__5ccEffFUs")] = self.eff_draw
         m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, n, pos, *a: self.events.append(
-            ["se3d", n, self.rvec(pos)]) or 0
+            ["se3d", volume.engine_se(n), self.rvec(pos)]) or 0
         m.hooks[sym("startParticleGenerator__FP19ccParticleGenerator")] = self.start_generator
         effc = self.malloc(m, 0x2C0)
         self.call("__ct__12ccEffectCtrlFi", effc, 0)
@@ -555,7 +555,9 @@ class CoreAgainstGame(unittest.TestCase):
     (ANM_x071), and id 1 patched to each sprite kind (2-5) over PARTICLE's
     EFF_ objects."""
 
-    POOL = (1, 8, 12, 13, 14, 22, 23, 24, 170)
+    # Japan's Vol. 1 has neither id 170 nor type 5 (its table ends at 163).
+    POOL = (1, 8, 12, 13, 14, 22, 23, 24) + (() if volume.DISC == "infection-jp" else (170,))
+    KINDS = 3 if volume.DISC == "infection-jp" else 4
 
     @classmethod
     def setUpClass(cls):
@@ -688,7 +690,7 @@ class CoreAgainstGame(unittest.TestCase):
         draws = 0
         for seed in range(100, 124):
             obj = rng.choice(names)
-            kind = 2 + seed % 4
+            kind = 2 + seed % self.KINDS
             draws += self.run_case(seed, (obj, kind), frames=50)["draws"]
         print("sprites: 24 cases, 1200 frames, %d draws" % draws, file=sys.stderr)
         self.assertGreater(draws, 1000)

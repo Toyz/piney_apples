@@ -46,6 +46,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 from test_effect_rs import ELF, EFFWORK, ISO, ONE, PROFILE, TARGET, ask, build, compare, fb, hexs  # noqa: E402
@@ -55,12 +56,19 @@ EXAMPLE = os.path.join(TARGET, PROFILE, "examples", "hit_probe")
 
 # gp globals and fixed objects (INF main, gcmn.prg).
 FONT_G, FONT_TEX, SYSLAYER_VIEW = inf_va(0x00378954), inf_va(0x00378960), inf_va(0x00379B3C)
-ROOT, FLY_CTRL, GUARD = inf_va(0x00378C80), inf_va(0x0072EBD0), inf_va(0x003FEEB0)
+FLY_CTRL = inf_va(0x0072EBD0)
+# ccDamUprStr's root and the attribute guards' list: not on Japan's Vol. 1,
+# which stacks no numbers and has no effect for a guard or an attribute's
+# critical.
+ROOT, GUARD = volume.va_here(0x00378C80), volume.va_here(0x003FEEB0)
+FIRST = volume.DISC == "infection-jp"
 PARTICLE_GENERATOR_TBL = inf_va(0x003402F0)
 CAMID, ACTIVE_CAM = inf_va(0x0037897C), inf_va(0x0037896C)
 # hitPhotonDummyG's serial number (effect.cpp's third static generator) and
 # the photon's texture id.
-HIT_PHOTON_SN, PHOTON_TEX = 2, 102
+HIT_PHOTON_SN, PHOTON_TEX = 2, 94 if FIRST else 102
+# The layer the words over a blow are drawn on.
+WORDS = 20 if FIRST else 60
 # Scratch for the harness's own objects.
 VIEW3D, FONT, FLAYER, FVIEW, PKT = 0x01E00000, 0x01E01000, 0x01E02000, 0x01E03000, 0x01E10000
 # The menu layer's view (SetFrame(0, 0, 512, 384, 256, 192, 1, 6/7)):
@@ -120,10 +128,11 @@ class HitMachine(ParticleMachine):
         m.hooks[sym("ccCheckObjectSize__FP6ccChar")] = \
             lambda mm, ch, *a: self.size.get(self.char_of.get(ch), 0) & 0xFFFFFFFF
         m.hooks[sym("checkPartyMenberNum__Fi")] = lambda mm, cid, *a: self.slot_of.get(s16(cid & 0xFFFF), -1) & 0xFFFFFFFF
-        m.hooks[sym("ccConditionIconNum__FP6ccChar")] = \
-            lambda mm, ch, *a: self.icons.get(self.char_of.get(ch), 0) & 0xFFFFFFFF
-        m.hooks[sym("CheckCharAttribute__6ccCharFi")] = \
-            lambda mm, ch, *a: self.attr.get(self.char_of.get(ch), -1) & 0xFFFFFFFF
+        if not FIRST:
+            m.hooks[sym("ccConditionIconNum__FP6ccChar")] = \
+                lambda mm, ch, *a: self.icons.get(self.char_of.get(ch), 0) & 0xFFFFFFFF
+            m.hooks[sym("CheckCharAttribute__6ccCharFi")] = \
+                lambda mm, ch, *a: self.attr.get(self.char_of.get(ch), -1) & 0xFFFFFFFF
         m.hooks[sym("cameraShake__Fiiii")] = \
             lambda mm, a, b, c, d: self.events.append(["shake", s32(a), s32(b), s32(c), s32(d)]) or 0
         self.draw_eff = sym("Draw__5ccEffFUs")
@@ -131,8 +140,9 @@ class HitMachine(ParticleMachine):
         m.store(SYSLAYER_VIEW, 4, VIEW3D)
         m.store(CAMID, 2, 0)
         # ccDamUprStr's list, empty; the fly fonts, free.
-        m.store(ROOT, 4, ROOT)
-        m.store(ROOT + 4, 4, ROOT)
+        if ROOT:
+            m.store(ROOT, 4, ROOT)
+            m.store(ROOT + 4, 4, ROOT)
         self.call("ccInitFlyFont__Fv")
         # flyFont: a ccFont of 160 packets on a layer with the menu's view.
         self.call("__ct__8ccSpriteFv", FONT)
@@ -204,7 +214,7 @@ class HitMachine(ParticleMachine):
         out = {"events": self.events, "gens": self.gen_list(), "parts": self.part_list(),
                "ctrl": [m.load(self.pc + 12, 2, True), m.load(self.pc + 14, 2, True), m.load(self.pc + 20, 4),
                         m.load(SERIALS[0], 4), m.load(SERIALS[1], 4), m.load(P2NUM, 2)],
-               "guard": [self.who(m.load(GUARD + 4 * k, 4)) for k in range(20)], "font": self.font()}
+               "guard": [self.who(m.load(GUARD + 4 * k, 4)) if GUARD else -1 for k in range(20)], "font": self.font()}
         self.events = []
         return out
 
@@ -238,6 +248,8 @@ class HitMachine(ParticleMachine):
     def dam_state(self):
         m = self.m
         nodes = []
+        if not ROOT:
+            return nodes
         n = m.load(ROOT + 4, 4)
         while n != ROOT:
             u = n + 0xC
@@ -270,7 +282,7 @@ class HitMachine(ParticleMachine):
     def fly(self, pause, over):
         """ccMenuCtrl::Disp's numbers (gcmn 0x0052170c-0x00521754)."""
         self.call("ccCtrlFlyFont__Fi", int(pause))
-        if not pause:
+        if not pause and ROOT:
             self.call("CtrlAll__11ccDamUprStrFv")
             if not over:
                 self.call("DrawAll__11ccDamUprStrFv")
@@ -359,6 +371,8 @@ class Script:
                  + hexs(fb(sx), fb(sy)) + " %x" % (ofs & 0xFFFFFFFF), ans)
 
     def fly_entry(self, kind, what, value=0, cid=None):
+        if FIRST:
+            return self.lone_entry(kind, what, value, cid)
         pa = self.hm.malloc(self.hm.m, 16)
         ch = self.ch(cid)
         name = {"new": "ccEntryFlyFontNew__FiiPfP6ccCharff", "exp": "ccEntryFlyFontNewExp__FiiPfP6ccChar",
@@ -380,7 +394,39 @@ class Script:
         # The node's index in the list (the functions but New return void).
         idx = next((k for k, n in enumerate(dam) if n[0] == (cid if cid is not None else -1)), -1)
         del node
-        ans = {"node": idx, "dam": dam}
+        ans = {"node": idx, "dam": dam, "fly": self.hm.fly_state()}
+        ans.update(self.hm.extras())
+        self.put(line, ans)
+
+    def lone_entry(self, kind, what, value, cid):
+        """What Vol. 1 of Japan's rules call for the same: a number or a
+        word of its own over where he stands (Influence, affectEnemy,
+        ccExpDistributor, DataDrainMenu)."""
+        def word(text, ofs, size):
+            a = self.hm.malloc(self.hm.m, 16)
+            self.hm.m.mem[a:a + len(text) + 1] = text + b"\0"
+            self.hm.call("ccEntryFlyFont__FiPcPfffi", kind, a, pos, ofs & 0xFFFFFFFF, fargs=size)
+
+        def number(ofs, size):
+            self.hm.call("ccEntryFlyFontNum__FiiPfffi", kind, value & 0xFFFFFFFF, pos, ofs & 0xFFFFFFFF, fargs=size)
+
+        blow, exp = (fb(1.4), fb(1.5)), (fb(1.2), fb(1.4))
+        c = (cid if cid is not None else -1) & 0xFFFFFFFF
+        line = {"new": "flynew %x %x %x" % (kind, value & 0xFFFFFFFF, c), "level": "flylevel %x %x" % (kind, c),
+                "exp": "flyexp %x %x %x" % (kind, value & 0xFFFFFFFF, c), "miss": "flymiss %x" % c}[what]
+        if cid is not None:
+            pos = self.ch(cid) + 0x40
+            if what == "new":
+                number(-20, blow)
+            elif what == "exp":
+                number(-30 if kind == 23 else -20, exp)
+                word(b"EXP", 30, exp)
+            elif what == "level":
+                word(b"LEVEL DOWN", -40, exp)
+            else:
+                kind = 2
+                word(b"MISS", -20, blow)
+        ans = {"node": -1, "dam": [], "fly": self.hm.fly_state()}
         ans.update(self.hm.extras())
         self.put(line, ans)
 
@@ -502,11 +548,11 @@ class ProtectAgainstGame(unittest.TestCase):
         for step in range(14):
             c, att = rng.randrange(1, 6), rng.randrange(1, 6)
             r = rng.random()
-            if r < 0.2:
+            if r < 0.2 and not FIRST:
                 sc.critical(c)
             elif r < 0.4:
                 sc.critical(c, rng.choice(["crit", "dying", "nodamage"]))
-            elif r < 0.7:
+            elif r < 0.7 or FIRST:
                 kind = rng.choice([-1, 0, 1, 2])
                 if kind == -1 and sc.hm.size[c] not in (1, 3, 4):
                     kind = 0
@@ -521,11 +567,11 @@ class ProtectAgainstGame(unittest.TestCase):
         while live_slots(sc.hm) and frames < 600:
             sc.frame()
             frames += 1
-        sc.guard(1, 2) if sc.hm.size[1] in (1, 3, 4) else None
+        sc.guard(1, 2) if sc.hm.size[1] in (1, 3, 4) and not FIRST else None
         sc.frame()
         want = sc.check("protect seed %d" % seed)
         anms = sum(1 for _, w in want for d in w.get("draws", []) if d[0] == "anm")
-        words = sum(1 for _, w in want for d in w.get("draws", []) if d[0] == "eff" and d[-1] == 60)
+        words = sum(1 for _, w in want for d in w.get("draws", []) if d[0] == "eff" and d[-1] == WORDS)
         sounds = sum(len(w.get("events", [])) for _, w in want)
         return frames + 1, anms, words, sounds
 

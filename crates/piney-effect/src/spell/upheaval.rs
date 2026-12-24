@@ -18,7 +18,7 @@ use crate::files::ObjRef;
 use crate::particle::{FfParam, GenParam, GenRef};
 use crate::spell::fall::damage2_of;
 use crate::spell::{attr, camera_shake, check_camera_shake_range, first, noise, strings};
-use crate::{Cx, Event, effect::debris, effect::thunder, effect::tornado, element::ring, space, spell::pfx};
+use crate::{Cx, Event, VecRef, effect::debris, effect::thunder, effect::tornado, element::ring, space, spell::pfx};
 
 /// The pillars.
 pub const PILLAR_FIRST: i16 = 29;
@@ -78,7 +78,8 @@ impl UpheavalTables {
 
 /// `ccSkill::UpheavalSystem` (gcmn 0x005787c0). From Mutation on (MUT gcmn
 /// 0x0059e170) it aims at [`Spell::aim`](crate::spell::Spell::aim) and lets the caster go at count
-/// 93 or at the end, whichever is first, instead of at `TIME1`.
+/// 93 or at the end, whichever is first, instead of at `TIME1`. Vol. 1 of
+/// Japan's is at gcmn 0x00525b60.
 pub fn upheaval_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const RELEASE: i16 = 93;
     const START: i16 = 20;
@@ -178,6 +179,8 @@ pub fn upheaval_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
 }
 
 /// Pillar `n` (1-16) round `at` (the spell's [`crate::spell::Spell::aim`]).
+/// On Vol. 1 of Japan a generator (147 for soil and wind, 148 water, 149
+/// dark) follows each, 200 above it.
 fn pillar(ctrl: &mut EffectCtrl, cx: &mut Cx, at: V4, attr: i32, n: i32) {
     let id = match attr {
         attr::SOIL => 29 + (n % 4) as i16,
@@ -205,7 +208,19 @@ fn pillar(ctrl: &mut EffectCtrl, cx: &mut Cx, at: V4, attr: i32, n: i32) {
     e.offset = p;
     e.rot = [0, 0, ee::deg2rad(turn), 0];
     // ccClump::SetFogSw(1) (gcmn 0x00578e0c).
-    e.fog_sw = true;
+    e.fog_sw = cx.fogged();
+    if cx.first() {
+        let row = match attr {
+            attr::WATER => 148,
+            attr::DARK => 149,
+            _ => 147,
+        };
+        pfx::start(cx, row, |g| {
+            g.sync_pos_type = false;
+            g.sync_pos = Some(VecRef::EffectPos(i));
+            g.offset = [0, 0, 0x4348_0000, 0];
+        });
+    }
 }
 
 /// The pillars' case of the first switch (main 0x001c4468).
@@ -331,12 +346,12 @@ pub fn eff_upheaval_fragment(
         if kind == 0 || kind == 1 {
             e.scale = ee::vscale(ONE_VECTOR, 0x3e99_999a);
             // ccClump::SetFogSw(1) (0x001d16b0).
-            e.fog_sw = true;
+            e.fog_sw = cx.fogged();
         }
         if kind == 2
             && let Obj::Eff(f) = &mut e.obj
         {
-            f.prim = (f.prim & !0x20) | 0x20;
+            f.prim = (f.prim & !0x20) | (u16::from(cx.fogged()) << 5);
         }
     }
     last
@@ -377,12 +392,6 @@ pub fn eff_upheaval_flash(ctrl: &mut EffectCtrl, cx: &mut Cx, Burst { p, r, v, n
         e.rot_speed[2] = ((rn >> 8) & 0x3c0) as u16;
     }
     last
-}
-
-/// The fragments 42-49's cases of the second chain (main 0x001c9b44 and
-/// 0x001ca0a8): the rocks' landing and bounce (`debris`), 0.75 a bounce.
-pub fn fragment_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
-    debris::bounce_post(ctrl, cx, i, 0x3f40_0000, 0xbf40_0000);
 }
 
 /// 50-55's case of the second chain (main 0x001ca60c): FadeOut(5,
@@ -1350,6 +1359,6 @@ impl UpheavalPart {
 /// ([`KindDef`]).
 pub const KINDS: &[KindDef] = &[
     KindDef::pre(|id| matches!(id, PILLAR_FIRST..=PILLAR_LAST), pillar_pre),
-    KindDef::post(|id| matches!(id, FRAGMENT_FIRST..=FRAGMENT_BOUNCING), fragment_post),
+    KindDef::post(|id| matches!(id, FRAGMENT_FIRST..=FRAGMENT_BOUNCING), debris::fragment_post),
     KindDef::post(|id| matches!(id, 50..=FLASH_LAST), flash_post),
 ];

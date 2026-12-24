@@ -82,7 +82,7 @@ impl SummonedTables {
             circle_clut: strings(t.summoned_circle_clut),
             needles: strings(t.summoned_needles),
             energy_clut: strings(t.summoned_energy_clut),
-            dark_star_tex: t.summoned_dark_star_tex as i16,
+            dark_star_tex: crate::files::texture_named(volume, t.summoned_dark_star_tex as i16),
             conv_gen: GenParam::other(g, t.element_generators_va, 4),
             conv_ff: FfParam::row(f, t.element_ffs_va, 12),
             dark_star_gen: GenParam::other(g, t.element_generators_va, 5),

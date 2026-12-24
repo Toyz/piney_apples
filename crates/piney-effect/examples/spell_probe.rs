@@ -16,7 +16,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_effect::draw::{Camera, DrawRec};
 use piney_effect::eff::Eff;
-use piney_effect::effect::thunder::{Effect2, ThunderBolt, ThunderData};
+use piney_effect::effect::thunder::{Effect2, Lightning, ThunderBolt, ThunderData};
 use piney_effect::effect::{Burst, Effect, Obj};
 use piney_effect::element::ElmPtr;
 use piney_effect::element::drawelm::{AnmObj, DrawElm, DrawKind};
@@ -307,7 +307,9 @@ fn draw(fx: &Effects, d: &DrawRec) -> String {
     }
 }
 
-fn event(e: &Event) -> Option<String> {
+/// `first`: Vol. 1 of Japan's damage calls do not say which spell counts.
+fn event(e: &Event, first: bool) -> Option<String> {
+    let of = |spell: &u32| if first { "null".to_owned() } else { spell.to_string() };
     Some(match e {
         Event::Sound3d { se, pos } => format!("[\"se3d\", {se}, {}]", list(pos)),
         Event::Sound { se } => format!("[\"se\", {se}]"),
@@ -316,13 +318,14 @@ fn event(e: &Event) -> Option<String> {
         Event::Noise { bs } => format!("[\"noise\", {bs}]"),
         Event::SoundNote { se, note } => format!("[\"senote\", {se}, {note}]"),
         Event::SkillDamage { spell, attacker, target, sid } => {
-            format!("[\"damage\", {}, {}, {spell}, {sid}]", who(*attacker), who(*target))
+            format!("[\"damage\", {}, {}, {}, {sid}]", who(*attacker), who(*target), of(spell))
         }
         Event::SkillDamageAt { attacker, pos, ttype, sid } => {
             format!("[\"damage_at\", {}, {}, {ttype}, {sid}]", who(*attacker), list(pos))
         }
         Event::SkillDamage2 { spell, attacker, target, pos, ttype, sid } => {
-            format!("[\"damage2\", {}, {}, {}, {ttype}, {spell}, {sid}]", who(*attacker), who(*target), list(pos))
+            let (a, t, pos, spell) = (who(*attacker), who(*target), list(pos), of(spell));
+            format!("[\"damage2\", {a}, {t}, {pos}, {ttype}, {spell}, {sid}]")
         }
         Event::SkillRelease { .. } => return None,
         Event::Flash { time, color, rect } => format!("[\"flash\", {time}, {color}, {}]", list(rect)),
@@ -847,7 +850,12 @@ fn effect2(fx: &Effects, i: usize, e: &Effect2) -> String {
         e.age,
         e.cnt,
         who(e.target),
-        e.bolt.as_ref().map_or("null".into(), |b| bolt(fx, b))
+        match &e.bolt {
+            None => "null".into(),
+            Some(Lightning::Element(b)) => bolt(fx, b),
+            // The bosses' own check compares its strokes.
+            Some(Lightning::Boss(_)) => "[\"ccBossEffThunderbolt\"]".into(),
+        }
     )
 }
 
@@ -994,7 +1002,11 @@ fn skill_main(fx: &mut Effects, host: &mut Probe, key: u32) -> i8 {
     let count = s.count;
     *fx.spells.get_mut(key).unwrap() = s;
     if fx.spells.get(key).unwrap().skill_type & 2 != 0 {
-        fx.spell_system(host, key);
+        if !fx.spell_system(host, key) {
+            let s = fx.spells.get_mut(key).unwrap();
+            s.status = 1;
+            release(s, host);
+        }
     } else if fx.spells.get(key).unwrap().id != 0 {
         fx.spells.get_mut(key).unwrap().status = 1;
     }
@@ -1348,7 +1360,8 @@ fn main() {
             }
             Req::Start(start) => {
                 let ret = start.run(&mut fx, &mut host);
-                let events: Vec<String> = fx.take_events().iter().filter_map(event).collect();
+                let first = fx.assets.volume.first();
+                let events: Vec<String> = fx.take_events().iter().filter_map(|e| event(e, first)).collect();
                 let gens = started(&mut fx, &mut host);
                 println!(
                     "{{\"ret\": {}, \"events\": [{}], \"gens\": [{}], \"rand\": {}, \"genrand\": {}}}",
@@ -1392,7 +1405,7 @@ fn frame(fx: &mut Effects, host: &mut Probe) {
         fx.ctrl.effects.iter().enumerate().filter(|(_, e)| e.status != 0).map(|(i, e)| slot(fx, i, e)).collect();
     let draws: Vec<String> = fx.draws().iter().map(|d| draw(fx, d)).collect();
     let fogs: Vec<String> = fx.draws().iter().filter_map(|d| fog(fx, d)).collect();
-    let events: Vec<String> = events.iter().filter_map(event).collect();
+    let events: Vec<String> = events.iter().filter_map(|e| event(e, fx.assets.volume.first())).collect();
     let gens = started(fx, host);
     let held: Vec<String> = host
         .started

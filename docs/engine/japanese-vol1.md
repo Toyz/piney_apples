@@ -2,8 +2,8 @@
 title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
-covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue
-worklog: 722, 724, 725, 726
+covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem
+worklog: 722, 724, 725, 726, 728
 ---
 
 # How Japanese Vol. 1 differs
@@ -11,7 +11,8 @@ worklog: 722, 724, 725, 726
 The rules of Kansen Kakudai (`SLPS_251.21`) from power-on to the first town
 that are not American Infection's. Everything not named here was compared and
 is the same, for the desktop, the event scripts, Kite's movement and camera,
-the players who walk about a town and the party's AI; the rest of the field's rules are not read yet
+the players who walk about a town, the party's AI, a fight and the effects; the
+rest of the field's rules are not read yet
 ([the plan](../../plans/japanese.md)). Addresses are INFJ's. The disc, its
 program's age and its tables are in [the Japanese discs](../disc/japanese.md).
 
@@ -410,6 +411,66 @@ buff or debuff, where America shows it on the target of an attack.
 member went down or got up. Each kill takes 1 to 3 off Kite's infection
 (`count % 3 + 1`), America's 2 to 4.
 
+## Effects
+
+`ccEffectCtrl` and the spells, against [Infection's](effects.md). All of this is
+Vol. 1 alone.
+
+**Tables.** `effectTbl` has 164 kinds of effect, America 173: the last nine
+are not there, the word of an elemental critical, the guard's and the pieces of
+the spells 289 and 290. There are 239 rows of
+generators (244), 142 of force fields (148) and 231 of textures (245). The
+textures America numbers 59 to 66 are not there, so from 67 on a number is 8
+lower on the disc. The port uses America's numbers and turns them to the disc's
+at the table; the numbers in the generators' and particles' own rows are the
+disc's already.
+
+**Drawing.** Every effect is on the one effect layer, the words too, so
+something nearer can cover them. No piece asks for fog. A piece that is an
+animation always turns in the order z, y, x. A row of glyphs keeps the ones off
+the screen, where America leaves them out of the packet.
+
+**Numbers.** Each rises alone, over where the character stood
+(`ccEntryFlyFontNum`); none stack and none follow anybody:
+
+| number | size | from |
+| --- | --- | ---: |
+| a blow, a heal, poison, MISS | 1.4 by 1.5 | -20 |
+| experience, "EXP" after it | 1.2 by 1.4 | -20, +30 |
+| experience lost to a Data Drain | the same | -30, +30 |
+| LEVEL DOWN | 1.2 by 1.4 | -40 |
+
+CRITICAL, NO DAMAGE and the dying blow's word stand 20 over the head (NO DAMAGE
+100) for 80 frames, at their own size in the field: America pulls them close to
+the eye and shows them for 50. LEVEL UP grows to 2.5, not 3. There are no words
+for an elemental critical or a guard, no resistant shield, and no number beside
+the icon of a condition.
+
+**Blows.** A critical, a physical skill's wave and the convergence's burst shake
+the camera from any distance. Pieces of rock and ice look for the ground under
+them on every frame, America's on one of four.
+
+**A Data Drain.** Every orb starts at its first picture.
+
+**The portal** (`ccMagicCircle::main`, 0x0042d690): farther than 7000 it is
+not drawn, even while it opens.
+
+**The spells of levels 1 and 2:**
+
+| spell | Vol. 1 | America |
+| --- | --- | --- |
+| tornado | the smoke, rings, pieces and thunder follow the target; it ends if the target has gone by count 20 or 30, and still hits one that is falling | stays where the target stood, and spares one that is falling |
+| fall | a meteor hurts nobody once the target has gone; meteors spread over a big target as over a small one, without a ceiling | hurts where it lands |
+| convergence | the pieces have 300 frames and are waited for | 200, then it bursts without them |
+| upheaval | a generator of particles on each pillar (147 to 149) | none |
+| summons | the ring at count 45, the damage at 85, the end at 95 | 30, 52, 62 |
+
+A summons' ring lives 80 frames (40) and its creature 100 (65). The waves come 40
+frames after the ring (12) and live 40 (20); the pieces come 10 after the waves,
+8 for each level (6 and 2 for each level). The bolt of the thunder spells is the
+bosses' own, `ccBossEffThunderbolt`. `ccSkill::Main` has no system for the
+spells 289 and 290 and ends them at once.
+
 ## The loading card
 
 `ccLoadDisp` (0x00193e80 - 0x001955d4) centres its lines by 20 pixels a
@@ -466,8 +527,11 @@ entry), `test_toppage_rs.py` (the top page and the board),
 `test_evcam_rs.py` (the event cameras), `test_battle_party_ai_rs.py`,
 `test_battle_chat_rs.py`, `test_battle_navi_rs.py` (the party's AI),
 `test_battle_rs.py`, `test_battle_flow_rs.py`, `test_battle_fellow_rs.py`,
-`test_battle_kite_rs.py` (a fight) and
-`test_loaddisp_rs.py` (the loading card). They run with
+`test_battle_kite_rs.py` (a fight), `test_effect_rs.py`,
+`test_effect_draw_rs.py`, `test_effect_hit_rs.py`, `test_effect_str_rs.py`,
+`test_effect_skill_rs.py`, `test_effect_particle_rs.py`,
+`test_effect_misc_rs.py`, `test_effect_spell_rs.py` (effects, and the spells of
+levels 1 and 2) and `test_loaddisp_rs.py` (the loading card). They run with
 `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
 A new game played off screen reaches Mac Anu: the opening, the names, the
@@ -475,5 +539,7 @@ mails, LOG IN and Orca's first talk.
 
 ## Unknown
 
-- The field's rules: menus, battle, items, dungeons, effects.
+- The field's rules: menus, items, dungeons.
+- The spells of levels 3 and 4, whose elements (gcmn effect2.cpp) differ and are
+  not ported.
 - What the Parody Mode scenes show.

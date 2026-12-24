@@ -9,7 +9,7 @@
 use piney_data::volume::Volume;
 
 use crate::ee::{self, F, ONE, V4, VF0};
-use crate::effect::{EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
+use crate::effect::{Effect, EffectCtrl, KindDef, Next, ONE_VECTOR, Obj};
 use crate::element::{Base, Element};
 use crate::particle::FfParam;
 use crate::spell::{attr, camera_shake, check_camera_shake_range, first, noise};
@@ -94,8 +94,47 @@ pub fn eff_magic_attack_sign(cx: &mut Cx, tp: CharRef, atr: i32) -> bool {
     true
 }
 
-/// `effSkillTornadeSmoke(tpos, offset, atr, level)` (main 0x001d48b0).
-pub fn eff_skill_tornade_smoke(cx: &mut Cx, tpos: V4, offset: V4, atr: i32, _level: i32) {
+/// What a tornado turns round: a place, or on Vol. 1 of Japan the
+/// character itself, whose every step its rings, smoke and thunder follow.
+#[derive(Clone, Copy, Debug)]
+pub enum Round {
+    Spot(V4),
+    Char(CharRef),
+}
+
+impl Round {
+    /// Its middle now.
+    fn middle(self, cx: &Cx) -> V4 {
+        match self {
+            Round::Spot(p) => p,
+            Round::Char(c) => cx.host.char_pos(c),
+        }
+    }
+
+    /// The place `offset` from it in the player's frame, back in the
+    /// field's.
+    pub(crate) fn beside(self, cx: &Cx, offset: V4) -> V4 {
+        let (player, bounds) = (cx.host.player_pos(), cx.host.bounds());
+        let p = match self {
+            Round::Spot(p) => space::w2p(p, player, bounds),
+            Round::Char(c) => cx.host.char_pos_p(c),
+        };
+        space::p2w(ee::vadd(p, offset), player, bounds)
+    }
+
+    /// Whether there is still something to turn round: a place always is.
+    fn stands(self, cx: &Cx) -> bool {
+        match self {
+            Round::Spot(_) => true,
+            Round::Char(c) => cx.host.check_target(c),
+        }
+    }
+}
+
+/// `effSkillTornadeSmoke(tpos, offset, atr, level)` (main 0x001d48b0); on
+/// Vol. 1 of Japan `(tp, atr, level)` (main 0x001ca3a0) and `(tp, offset,
+/// atr, level)` (0x001ca4e0).
+pub fn eff_skill_tornade_smoke(cx: &mut Cx, round: Round, offset: Option<V4>, atr: i32) {
     let c = match atr & 0xfc {
         attr::THUNDER => 11,
         attr::WIND => 112,
@@ -104,10 +143,10 @@ pub fn eff_skill_tornade_smoke(cx: &mut Cx, tpos: V4, offset: V4, atr: i32, _lev
         attr::SOIL => 114,
         _ => 1,
     };
-    let player = cx.host.player_pos();
-    let bounds = cx.host.bounds();
-    let tp = space::w2p(tpos, player, bounds);
-    let mut p = space::p2w(ee::vadd(tp, offset), player, bounds);
+    let mut p = match (round, offset) {
+        (Round::Char(_), None) => round.middle(cx),
+        _ => round.beside(cx, offset.unwrap_or(VF0)),
+    };
     p[2] = ee::add(p[2], 0x4220_0000);
     pfx::start(cx, SMOKE_ROW, |g| {
         g.pos = p;
@@ -130,7 +169,7 @@ fn ring(
     ctrl: &mut EffectCtrl,
     cx: &Cx,
     Ring { id, flags, clut }: Ring,
-    tpos: V4,
+    round: Round,
     offset: Option<V4>,
     level: i32,
 ) -> Option<usize> {
@@ -141,14 +180,16 @@ fn ring(
     if id != RING_A {
         e.flags = flags;
     }
-    e.temp[0] = 1;
+    match round {
+        Round::Spot(p) => {
+            e.temp[0] = 1;
+            e.pos = p;
+            e.pos_t = p;
+        }
+        Round::Char(c) => e.pos_ptr = Some(VecRef::CharPos(c)),
+    }
     if let Some(o) = offset {
-        e.pos = tpos;
-        e.pos_t = tpos;
         e.offset = o;
-    } else {
-        e.pos_t = tpos;
-        e.pos = tpos;
     }
     if clut.0 != 0 {
         // Duplicate(0x3800), ChangeClut(ccParticleAdrs(new),
@@ -162,34 +203,40 @@ fn ring(
     Some(i)
 }
 
-/// `effSkillTornadeRingsPos(tpos, atr, level)` (main 0x001d3d80): the last
-/// ring made.
-pub fn eff_skill_tornade_rings_pos(
+/// `effSkillTornadeRingsPos(tpos, atr, level)` (main 0x001d3d80), Vol. 1 of
+/// Japan's `effSkillTornadeRings(tp, atr, level)` (main 0x001c9870): the
+/// last ring made.
+pub fn eff_skill_tornade_rings(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    tpos: V4,
+    round: Round,
     atr: i32,
     level: i32,
 ) -> Option<usize> {
-    rings_pos(ctrl, cx, tpos, None, atr, level)
+    rings(ctrl, cx, round, None, atr, level)
 }
 
 /// `effSkillTornadeRingsPos(tpos, offset, atr, level)` (main 0x001d4350),
 /// the tornado element's: the rings at `ccTransPosFW2LW(tpos)` moved by
 /// `offset`, no tornado generator, the thunder or objects with the offset.
-pub fn eff_skill_tornade_rings_pos_offset(
+/// Vol. 1 of Japan's (`effSkillTornadeRings(tp, offset, atr, level)`) keeps
+/// the generator, beside the character.
+pub fn eff_skill_tornade_rings_offset(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    tpos: V4,
+    round: Round,
     offset: V4,
     atr: i32,
     level: i32,
 ) -> Option<usize> {
-    let p = space::fw2lw(tpos, cx.host.player_pos(), cx.host.bounds());
-    rings_pos(ctrl, cx, p, Some(offset), atr, level)
+    let round = match round {
+        Round::Spot(p) => Round::Spot(space::fw2lw(p, cx.host.player_pos(), cx.host.bounds())),
+        Round::Char(_) => round,
+    };
+    rings(ctrl, cx, round, Some(offset), atr, level)
 }
 
-fn rings_pos(ctrl: &mut EffectCtrl, cx: &mut Cx, tpos: V4, offset: Option<V4>, atr: i32, level: i32) -> Option<usize> {
+fn rings(ctrl: &mut EffectCtrl, cx: &mut Cx, round: Round, offset: Option<V4>, atr: i32, level: i32) -> Option<usize> {
     // The CLUTs (particleCcsAdrs indices) of rings 89, 90, 91 and the
     // tornado generator's pTexMod, by element.
     let (c89, c90, c91, tex) = match atr & 0xfc {
@@ -201,24 +248,29 @@ fn rings_pos(ctrl: &mut EffectCtrl, cx: &mut Cx, tpos: V4, offset: Option<V4>, a
         // Registers the callers never leave unset.
         _ => (0, 0, 0, 0),
     };
-    let mut last = ring(ctrl, cx, Ring { id: RING_A, flags: 0, clut: (c89, 175) }, tpos, offset, level);
+    let mut last = ring(ctrl, cx, Ring { id: RING_A, flags: 0, clut: (c89, 175) }, round, offset, level);
     for i in 0..2 {
-        last = ring(ctrl, cx, Ring { id: RING_B, flags: i, clut: (c90, 217) }, tpos, offset, level);
+        last = ring(ctrl, cx, Ring { id: RING_B, flags: i, clut: (c90, 217) }, round, offset, level);
     }
     for i in 0..4 {
-        last = ring(ctrl, cx, Ring { id: RING_C, flags: i, clut: (c91, 210) }, tpos, offset, level);
+        last = ring(ctrl, cx, Ring { id: RING_C, flags: i, clut: (c91, 210) }, round, offset, level);
     }
     if level >= 2 {
-        if offset.is_none() {
+        let dust = match (round, offset) {
+            (_, None) => Some(round.middle(cx)),
+            (Round::Char(_), Some(o)) => Some(round.beside(cx, o)),
+            (Round::Spot(_), Some(_)) => None,
+        };
+        if let Some(pos) = dust {
             let f = cx.spells.data.rings.smoke_ff[(level - 1).clamp(0, 3) as usize];
             let ff = [Some(f[0]), Some(f[1]), Some(f[2]), None];
             pfx::start_ff(cx, (level + 191) as usize, ff, |g| {
-                g.pos = tpos;
+                g.pos = pos;
                 g.p_tex_mod = tex;
             });
         }
         if atr & 0x40 != 0 {
-            thunder::eff_skill_tornade_thunder_pos(ctrl, cx, tpos, offset, level);
+            thunder::eff_skill_tornade_thunder(ctrl, cx, round, offset, level);
             return last;
         }
         let t = &cx.spells.data.rings;
@@ -229,7 +281,7 @@ fn rings_pos(ctrl: &mut EffectCtrl, cx: &mut Cx, tpos: V4, offset: Option<V4>, a
             ee::mul(0x3f40_0000, t.pff1_18[l]),
             t.g_radius[l],
         ];
-        eff_skill_tornade_object_pos(ctrl, cx, tpos, offset, p, atr, level);
+        eff_skill_tornade_object(ctrl, cx, round, offset, p, atr, level);
     }
     last
 }
@@ -285,12 +337,13 @@ pub const OBJ_FIRST: i16 = 92;
 pub const OBJ_LAST: i16 = 101;
 
 /// `effSkillTornadeObjectPos(tpos, v, atr, level)` (main 0x001d5560; with
-/// an offset 0x001d5680): the controller -16, life 30, `speed` the
-/// tornado's (the objects' turn and rise, in w their spread).
-pub fn eff_skill_tornade_object_pos(
+/// an offset 0x001d5680; Vol. 1 of Japan's of a character 0x001cb0c0 and
+/// 0x001cb1e0): the controller -16, life 30, `speed` the tornado's (the
+/// objects' turn and rise, in w their spread).
+pub fn eff_skill_tornade_object(
     ctrl: &mut EffectCtrl,
     cx: &Cx,
-    tpos: V4,
+    round: Round,
     offset: Option<V4>,
     v: V4,
     atr: i32,
@@ -302,11 +355,26 @@ pub fn eff_skill_tornade_object_pos(
     e.level = ((level << 28) >> 28) as i8;
     e.param = atr;
     e.speed = v;
-    e.pos_t = tpos;
+    controller(e, cx, round, offset);
+    Some(i)
+}
+
+/// What a tornado's controllers (-16, -17) keep of what it turns round.
+pub(crate) fn controller(e: &mut Effect, cx: &Cx, round: Round, offset: Option<V4>) {
+    e.pos_t = round.middle(cx);
+    if let Round::Char(c) = round {
+        e.target = Some(c);
+    }
     if let Some(o) = offset {
         e.offset = o;
     }
-    Some(i)
+}
+
+/// What the controller `e` turns its pieces round now; None once that
+/// character is off the lists.
+pub(crate) fn turning(e: &Effect, cx: &Cx) -> Option<Round> {
+    let round = e.target.map_or(Round::Spot(e.pos_t), Round::Char);
+    round.stands(cx).then_some(round)
 }
 
 /// Effect -16's case of the second chain (main 0x001cacf8): `velocity` on
@@ -326,19 +394,21 @@ pub fn object_pos_post(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) {
         e.velocity = ee::add(e.velocity, ee::div(k, ee::from_int(i32::from(e.life_time))));
     }
     let mut n = thunder::fptosi(e.velocity).wrapping_sub(before);
-    let (pos_t, offset, speed, param) = (e.pos_t, e.offset, e.speed, e.param);
+    let (offset, speed, param) = (e.offset, e.speed, e.param);
+    let Some(round) = turning(e, cx) else { return };
     while n != 0 {
-        eff_skill_tornade_obj_pos(ctrl, cx, pos_t, offset, speed, param);
+        eff_skill_tornade_obj(ctrl, cx, round, offset, speed, param);
         n = n.wrapping_sub(1);
     }
 }
 
-/// `effSkillTornadeObjPos(tpos, offset, v, atr)` (main 0x001d57b0): one
-/// flying object, life 35, turning out from the tornado.
-pub fn eff_skill_tornade_obj_pos(
+/// `effSkillTornadeObjPos(tpos, offset, v, atr)` (main 0x001d57b0), Vol. 1
+/// of Japan's `effSkillTornadeObj(tp, offset, v, atr)` (main 0x001cb310):
+/// one flying object, life 35, turning out from the tornado.
+pub fn eff_skill_tornade_obj(
     ctrl: &mut EffectCtrl,
     cx: &mut Cx,
-    tpos: V4,
+    round: Round,
     offset: V4,
     v: V4,
     atr: i32,
@@ -360,7 +430,10 @@ pub fn eff_skill_tornade_obj_pos(
     let e = &mut ctrl.effects[i];
     e.life_time = 35;
     e.speed = v;
-    e.pos_t = tpos;
+    match round {
+        Round::Spot(p) => e.pos_t = p,
+        Round::Char(c) => e.pos_ptr = Some(VecRef::CharPos(c)),
+    }
     e.velocity = ee::mul(TENTH, ee::mul(v[3], ee::from_int((rn & 0xff0) % 7 + 1)));
     e.rot_speed[2] = (rn & 0xf000) as u16;
     e.scale = ee::vscale(ONE_VECTOR, s);
@@ -375,7 +448,7 @@ pub fn eff_skill_tornade_obj_pos(
         e.rot_speed[1] = ((rn >> 8) & 0xf000) as u16;
     }
     // Water and soil: ccClump::SetFogSw(1) (0x001d5ac4).
-    ctrl.effects[i].fog_sw = matches!(a, attr::WATER | attr::SOIL);
+    ctrl.effects[i].fog_sw = cx.fogged() && matches!(a, attr::WATER | attr::SOIL);
     ctrl.effects[i].offset = offset;
     Some(i)
 }
@@ -399,7 +472,9 @@ pub fn obj_pre(ctrl: &mut EffectCtrl, _cx: &mut Cx, i: usize) -> Next {
     e.offset[0] = ee::mul(e.velocity, ee::cosf(a));
     e.offset[1] = ee::mul(e.velocity, ee::sinf(a));
     e.offset[2] = ee::add(e.offset[2], e.speed[2]);
-    e.pos = ee::vadd(e.pos_t, e.offset);
+    // Round a character, `pos` is already the frame's own of it.
+    let round = if e.pos_ptr.is_some() { e.pos } else { e.pos_t };
+    e.pos = ee::vadd(round, e.offset);
     e.rot[2] = ee::neg(a);
     let life = i32::from(e.life_time);
     e.fade_in_out(5, 10, life);
@@ -512,12 +587,12 @@ impl TornadeElement {
         let index = start_1[..n].iter().position(|&c| c == count);
         let smoke = if l4 { index == Some(3) } else { index.is_some() };
         if let (true, Some(i)) = (smoke, index) {
-            let (atr, level) = if l4 {
-                (skill.as_ref().map_or(0, |s| data_type(cx, s)) & 0xfc, 3)
+            let atr = if l4 {
+                skill.as_ref().map_or(0, |s| data_type(cx, s)) & 0xfc
             } else {
-                (i32::from(self.skill_type) & 0xfc, self.base.level)
+                i32::from(self.skill_type) & 0xfc
             };
-            eff_skill_tornade_smoke(cx, t_pos, self.offsets[i], atr, level);
+            eff_skill_tornade_smoke(cx, Round::Spot(t_pos), Some(self.offsets[i]), atr);
             let p = ee::vadd(t_pos, self.offsets[(self.index & 3) as usize]);
             ring::eff_summon_ring_element(cx, p, self.base.anim.dirc, 195);
         }
@@ -536,7 +611,7 @@ impl TornadeElement {
             cx.raise(Event::Sound3d { se: snd, pos: p });
             let atr = skill.as_ref().map_or(0, |s| data_type(cx, s)) & 0xfc;
             self.index = self.index.wrapping_add(1);
-            eff_skill_tornade_rings_pos_offset(ctrl, cx, t_pos, off, atr, level);
+            eff_skill_tornade_rings_offset(ctrl, cx, Round::Spot(t_pos), off, atr, level);
         }
         if count >= tc1 && count <= tc9 && (count - tc1) % 5 == 0 {
             if live && let Some(s) = &skill {

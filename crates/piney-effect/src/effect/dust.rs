@@ -161,7 +161,7 @@ pub fn eff_paw_smoke(cx: &mut Cx, feet: [V4; 2], dirc_z: F, speed: F) -> bool {
     if NO_DUST.contains(&a) {
         return false;
     }
-    let t = if DARK.contains(&a) { 4 } else { 133 };
+    let t = if DARK.contains(&a) { 4 } else { cx.assets.texture(133) };
     let k = cx.host.rand() % 5;
     let y = ee::mul(0x3dcc_cccd, ee::mul(ee::mul(0x3d19_999a, ee::mul(0xbf80_0000, speed)), ee::from_int(10 - k)));
     let v = ee::apply(&m, [0, y, 0, ONE]);

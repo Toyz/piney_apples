@@ -631,7 +631,7 @@ fn main() {
                 fx.hits.guard = Default::default();
                 fx.fly = Default::default();
                 fx.dam = Default::default();
-                fx.font = Font::fly();
+                fx.font = Font::fly(fx.assets.volume);
                 fx.take_events();
                 host = Probe::new(u64::from(seed));
                 println!("{{}}");
@@ -721,14 +721,25 @@ fn main() {
                 );
             }
             r @ (Req::Flynew { .. } | Req::Flyexp { .. } | Req::Flylevel { .. } | Req::Flymiss { .. }) => {
-                let i = match r {
-                    Req::Flynew { kind, value, ch } => fx.fly_font(opt(ch), kind, value),
-                    Req::Flyexp { kind, value, ch } => fx.fly_font_exp(opt(ch), kind, value),
-                    Req::Flylevel { kind, ch } => fx.fly_font_level_down(opt(ch), kind),
-                    Req::Flymiss { ch } => fx.fly_font_miss(opt(ch)),
-                    _ => unreachable!("one of the four"),
+                let (Req::Flynew { ch, .. } | Req::Flyexp { ch, .. } | Req::Flylevel { ch, .. } | Req::Flymiss { ch }) =
+                    r
+                else {
+                    unreachable!("one of the four")
                 };
-                println!("{{\"node\": {}, \"dam\": {}, {}}}", i, dam(&fx.dam), extras(&mut fx));
+                let on = opt(ch);
+                match r {
+                    Req::Flynew { kind, value, .. } => fx.fly_font(&host, on, kind, value),
+                    Req::Flyexp { kind, value, .. } => fx.fly_font_exp(&host, on, kind, value),
+                    Req::Flylevel { kind, .. } => fx.fly_font_level_down(&host, on, kind),
+                    _ => fx.fly_font_miss(&host, on),
+                }
+                let i = fx.dam.nodes.iter().position(|n| n.ch == on).map_or(-1, |i| i as i64);
+                println!(
+                    "{{\"node\": {i}, \"dam\": {}, \"fly\": {}, {}}}",
+                    dam(&fx.dam),
+                    fly(&fx.fly),
+                    extras(&mut fx)
+                );
             }
             Req::Frame => {
                 fx.step(&mut host);

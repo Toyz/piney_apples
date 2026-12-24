@@ -384,6 +384,29 @@ def engine_se(own):
     return next(n for n in range(own, own + 32) if n not in MISSING_SE and own_se(n) == own)
 
 
+def own_texture(n):
+    """This disc's own row of `particleCcsAnmTbl` for the engine's texture
+    `n`: Japan's Vol. 1 has not got 59-66 yet."""
+    return n - 8 if DISC == "infection-jp" and n >= 67 else n
+
+
+def engine_texture(own):
+    """The engine's number for this disc's own texture `own` (-1: none)."""
+    return own + 8 if DISC == "infection-jp" and own >= 59 else own
+
+
+def own_root(n):
+    """This disc's own `ccEntryParam.entRoot` for the engine's `n`, who
+    placed an object: America's 0 (an event), 1 (a corpse) and 2 (a portal)
+    are 2, 0 and 1 on Japan's Vol. 1."""
+    return (n + 2) % 3 if DISC == "infection-jp" and 0 <= n <= 2 else n
+
+
+def engine_root(own):
+    """The engine's number for this disc's own `entRoot` `own`."""
+    return (own + 1) % 3 if DISC == "infection-jp" and 0 <= own <= 2 else own
+
+
 def own_op(code):
     """This disc's own code for event instruction `code` as Infection numbers
     it: Japan's Vol. 1 lacks seven of them

@@ -340,6 +340,7 @@ impl MagicCircle {
                 let old = self.act_cnt;
                 self.act_cnt += 1;
                 if old >= 65 {
+                    // Not a portal an event placed.
                     if input.ent_root != 0 {
                         out.events.push(CircleEvent::Opened);
                     }
@@ -355,7 +356,8 @@ impl MagicCircle {
                 part_main(p, host, player, bounds);
             }
         }
-        if self.act == 0 && !ee::lt(input.pl_dist, DRAW_DIST) {
+        // From afar an opening portal goes on drawing, but on Vol. 1 of Japan.
+        if (self.act == 0 || assets.volume.first()) && !ee::lt(input.pl_dist, DRAW_DIST) {
             return out;
         }
         self.anm_flag = self.play.forward(file);

@@ -146,18 +146,22 @@ pub enum SpellSystem {
     Summons,
 }
 
-/// The system `ccSkill::Main` runs for a spell (its jump table at gcmn
-/// 0x006e1210, by skill id).
-pub fn spell_system(sid: i32) -> Option<SpellSystem> {
-    use SpellSystem::*;
-    Some(match sid {
-        193..=196 | 225..=228 | 257..=260 | 273..=276 => Fall,
-        197..=200 | 209..=212 | 229..=232 | 241..=244 | 261..=264 => Tornado,
-        213..=216 | 233..=236 | 245..=248 | 265..=268 | 277..=280 => Convergence,
-        201..=204 | 217..=220 | 249..=252 | 281..=284 => Upheaval,
-        205..=208 | 221..=224 | 237..=240 | 253..=256 | 269..=272 | 285..=294 => Summons,
-        _ => return None,
-    })
+impl SpellSystem {
+    /// The system `ccSkill::Main` runs for a spell (its jump table at gcmn
+    /// 0x006e1210, by skill id), None for one with no system. Vol. 1 of
+    /// Japan's (0x0065d250) has none for 289 and 290.
+    pub fn of(volume: Volume, sid: i32) -> Option<SpellSystem> {
+        use SpellSystem::*;
+        Some(match sid {
+            193..=196 | 225..=228 | 257..=260 | 273..=276 => Fall,
+            197..=200 | 209..=212 | 229..=232 | 241..=244 | 261..=264 => Tornado,
+            213..=216 | 233..=236 | 245..=248 | 265..=268 | 277..=280 => Convergence,
+            201..=204 | 217..=220 | 249..=252 | 281..=284 => Upheaval,
+            289 | 290 if volume.first() => return None,
+            205..=208 | 221..=224 | 237..=240 | 253..=256 | 269..=272 | 285..=294 => Summons,
+            _ => return None,
+        })
+    }
 }
 
 /// What a frame of `ccSkill::Main` asked of the runtime besides the
@@ -296,7 +300,7 @@ impl SkillRun {
             match self.id {
                 150..=155 | 295 => self.healing_system(t, cx.scene, cx.ev, out),
                 178..=180 => self.recovery_system(t, cx.scene, f, cx.ev),
-                id => match spell_system(id) {
+                id => match SpellSystem::of(t.volume, id) {
                     Some(s) => out.spell = Some(s),
                     None => {
                         if let Some(c) = self.creator
