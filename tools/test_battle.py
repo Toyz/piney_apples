@@ -1042,6 +1042,8 @@ class TestOtherVolumes(unittest.TestCase):
 
     def test_volumes(self):
         import battle
+        if volume.JAPAN:
+            self.skipTest("the American discs' own run")
         present = [p for p in OTHERS if os.path.exists(p) and os.path.exists(p + ".syms")]
         if not present:
             self.skipTest("no other volume extracted with a .syms sidecar")

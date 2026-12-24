@@ -772,7 +772,7 @@ class GruntyAgainstGame(unittest.TestCase):
                   "dropped"):
             self.assertIn(k, seen, k)
         # The steps of a grown one running off are silent on Japan's Vol. 1.
-        self.assertEqual("se3d" in seen, volume.DISC != "infection-jp")
+        self.assertEqual("se3d" in seen, not volume.FIRST)
 
 
 if __name__ == "__main__":

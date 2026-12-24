@@ -647,14 +647,14 @@ def w_anim(vu):
     with patched(test_anim, "machine_class", lambda: vu):
         g = test_anim.GameAnim()
     rng = random.Random(5)
-    for fname, anm in (("xp_flag.cmp", "ANM_xpflnut0"), ("xdl_load.cmp", "ANM_xdl_lod0"),
+    for fname, anm in (test_anim.MORPHING, ("xdl_load.cmp", "ANM_xdl_lod0"),
                        ("eldl.cmp", "ANM_eldlmag0")):
         c = test_anim.member(fname)
         _, off, a = test_anim.find(c, anm)
         bad = test_anim.check_controllers(g, c, off, a, rng, times=2, max_tracks=3)
         assert bad == [], bad
-    c = test_anim.member("xp_flag.cmp")
-    scene, off, a = test_anim.find(c, "ANM_xpflnut0")
+    c = test_anim.member(test_anim.MORPHING[0])
+    scene, off, a = test_anim.find(c, test_anim.MORPHING[1])
     assert test_anim.check_playback(g, c, scene, off, a, 700, 6) == []
     rng = random.Random(9)
     base = [tuple(rng.randint(-32768, 32767) for _ in range(3)) for _ in range(12)]
@@ -1354,7 +1354,7 @@ def bench():
         t = time.time()
         rng = random.Random(5)
         out = []
-        for fname, anm in (("xp_flag.cmp", "ANM_xpflnut0"), ("eldl.cmp", "ANM_eldlmag0")):
+        for fname, anm in (test_anim.MORPHING, ("eldl.cmp", "ANM_eldlmag0")):
             c = test_anim.member(fname)
             scene, off, a = test_anim.find(c, anm)
             out.append(test_anim.check_controllers(g, c, off, a, rng, times=3, max_tracks=4))

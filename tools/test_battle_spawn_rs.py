@@ -3621,7 +3621,8 @@ class SpawnAgainstGame(rs.Against):
 
     def test_objects(self):
         self.check("routine", 20000)
-        self.check("check", 20001)
+        if "check" in SPAWN:
+            self.check("check", 20001)
         self.check("entry", 20002)
         self.check("race", 20003)
         self.check("circle_object", 20004)

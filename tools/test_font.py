@@ -151,6 +151,7 @@ def check_volume(test, font, fonts, game, texts, disp_texts):
             test.assertEqual(gdx, k.dx, (where, s, kt, c))
 
 
+@unittest.skipIf(volume.JAPAN, "font.py knows America's letters; test_desktop_rs.py's test_kanji_japan has Japan's")
 @unittest.skipUnless(os.path.exists(ELF), "game executable not present")
 class TestFont(unittest.TestCase):
     @classmethod
@@ -298,6 +299,7 @@ class TestFont(unittest.TestCase):
         self.assertEqual(F.news_count(d), d.symbol_named("HtmlTbl").size // 0x1c)
 
 
+@unittest.skipIf(volume.JAPAN, "the American discs' own run")
 class TestOtherVolumes(unittest.TestCase):
     """Mutation, Outbreak and Quarantine, each against its own text code
     (through the names piney-gen syms carries, and the addresses font.py

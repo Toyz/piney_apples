@@ -31,6 +31,8 @@ DISC = os.environ.get("PINEY_VOLUME", "infection")
 if DISC not in EXECUTABLES:
     raise SystemExit("PINEY_VOLUME=%s: want one of %s" % (DISC, ", ".join(EXECUTABLES)))
 JAPAN = DISC.endswith("-jp")
+# Japan's Vol. 1, the first of the eight discs made.
+FIRST = DISC == "infection-jp"
 NAME = DISC.removesuffix("-jp")
 AMERICAN_INFECTION = DISC == "infection"
 

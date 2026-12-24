@@ -21,8 +21,15 @@ CHARACTERS = ["Kite", "Mia", "Orca", "Marlo", "Sanjuro", "Nuke Usagimaru", "Balm
               "Wiseman", "Elk", "Natsume", "Rachel", "Gardenia", "Terajima Ryoko", "BlackRose", "Mistral",
               "Helba"]
 LATER = CHARACTERS + ["Tsukasa", "Subaru", "Sora"]
+JAPANS = ["カイト", "ミア", "オルカ", "マーロー", "砂嵐三十郎", "ニューク兎丸", "バルムンク", "月長石", "ぴろし",
+          "ワイズマン", "エルク", "なつめ", "レイチェル", "ガルデニア", "寺島良子", "ブラックローズ", "ミストラル",
+          "ヘルバ"]
 CHARS = {"infection": (CHARACTERS, "1"), "mutation": (LATER, "30"), "outbreak": (LATER, "50"),
-         "quarantine": (LATER, "70")}
+         "quarantine": (LATER, "70"), "infection-jp": (JAPANS, "1")}
+# itemTblE's rows, its first and last name; enemyTbl's first three names.
+ITEMS = (287, "ウィルスコアＡ", "セグメント３") if volume.JAPAN else (291, "Virus Core A", "M:Long Arm")
+ENEMIES = (["ラジン", "ソードマンもどき", "グラディエーター"] if volume.JAPAN
+           else ["Razine", "Swordmanoid", "Gladiator"])
 
 
 def dump(name, overlay, limit=None):
@@ -40,11 +47,10 @@ def dump(name, overlay, limit=None):
 class TestTables(unittest.TestCase):
     def test_items(self):
         rows = dump("itemTblE", "gcmn")
-        self.assertEqual(len(rows), 291)
-        self.assertEqual((rows[0]["name"], rows[-1]["name"]), ("Virus Core A", "M:Long Arm"))
+        self.assertEqual((len(rows), rows[0]["name"], rows[-1]["name"]), ITEMS)
 
     def test_characters(self):
-        names, level = CHARS[volume.NAME]
+        names, level = CHARS[volume.DISC]
         # A later volume's count is the one NewGame's loop states
         # (volume.WALKERS), the manifest's (piney-gen).
         rows = dump("charTbl", "demo")
@@ -54,8 +60,7 @@ class TestTables(unittest.TestCase):
 
     def test_enemies(self):
         rows = dump("enemyTbl", "gcmn", limit=3)
-        self.assertEqual([r["param.base.name"] for r in rows],
-                         ["Razine", "Swordmanoid", "Gladiator"])
+        self.assertEqual([r["param.base.name"] for r in rows], ENEMIES)
 
 
 if __name__ == "__main__":

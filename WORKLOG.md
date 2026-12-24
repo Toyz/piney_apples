@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-744 entries: audio 57, battle 200, build 77, content 8, decomp 48, disc 10, engine 80, format 20, iop 3, render 159, save 34, script 74, test 323, tooling 90, ui 157, video 20, volumes 153, world 224. 220 entries still have open questions - [listed below](#still-open).
+745 entries: audio 57, battle 200, build 77, content 8, decomp 48, disc 10, engine 80, format 20, iop 3, render 159, save 34, script 74, test 324, tooling 91, ui 157, video 20, volumes 154, world 224. 221 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -756,9 +756,11 @@ The [reference](docs/README.md) says what is true now.
 | 742 | [The game over holds the party, and a member called by address greets Kite](worklog/0742-the-game-over-holds-the-party-and-a-member-called-by.md) | 2026-12-24 | battle, ui, world, volumes, test |
 | 743 | [A soft reset keeps the options](worklog/0743-a-soft-reset-keeps-the-options.md) | 2026-12-24 | save, engine, volumes, test |
 | 744 | [The Grunties of Japan's Vol. 1, in town and ridden](worklog/0744-the-grunties-of-japan-s-vol-1-in-town-and-ridden.md) | 2026-12-24 | world, volumes, test |
+| 745 | [The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) | 2026-12-24 | tooling, test, volumes |
 
 ## Still open
 
+- [745. The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) - the staff roll's layout on Vol.
 - [730. How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) - how they are made on Vol.
 - [728. The effects and first spells of Japanese Vol. 1, by its own rules](worklog/0728-the-effects-and-first-spells-of-japanese-vol-1-by-its-own.md) (3 questions) - the elements of the spells of levels 3 and 4 on Vol.
 - [726. The party of Japanese Vol. 1 thinks and fights by its own rules](worklog/0726-the-party-of-japanese-vol-1-thinks-and-fights-by-its-own.md) - the enemies of Vol.

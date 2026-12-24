@@ -383,6 +383,9 @@ class Dwarf:
     def _index(self):
         self.cus = [d for d in self.root.children if d.tag == TAG_compile_unit]
         self.overlay_dies = [d for d in self.root.children if d.tag == TAG_MW_overlay]
+        # Every overlay loads at the one address, right after the main program.
+        self.overlay_base = min((o.attrs[AT_low_pc] for o in self.overlay_dies
+                                 if AT_low_pc in o.attrs), default=1 << 32)
         self.overlay_of_cu = {}
         self.overlay_names = [MAIN]
         for o in self.overlay_dies:
@@ -390,6 +393,13 @@ class Dwarf:
             self.overlay_names.append(name)
             for ref in o.all(AT_member):
                 self.overlay_of_cu[ref] = name
+            # The Japanese Vol. 1 lists an overlay's files by name instead:
+            # no name is in two overlays, and a header's inline function that
+            # landed in the main program (two did) stays there.
+            files = set(o.all(AT_name))
+            self.overlay_of_cu.update(
+                (cu.off, name) for cu in self.cus
+                if cu.name in files and cu.attrs.get(AT_low_pc, self.overlay_base) >= self.overlay_base)
         # Source files: every CU with the same name in the same overlay.
         self.units = collections.OrderedDict()
         for cu in self.cus:
@@ -1045,7 +1055,7 @@ class Dwarf:
             if i == 4:
                 out.append(f"+0x04 this-adjust 0x{w:x}")
                 continue
-            if w < 0x400800:
+            if w < self.overlay_base:
                 cands, where = idx.get((MAIN, w), []), ""
             else:
                 ov = next((ov for ov in home if (ov, w) in idx), None)
@@ -1086,7 +1096,7 @@ class Dwarf:
                 loc = d.attrs.get(AT_location)
                 ops = loc_ops(loc) if loc else []
                 addr = ops[0][1] if ops and ops[0][0] == 3 else None
-                home = MAIN if addr is not None and 0 < addr < 0x400800 else ov
+                home = MAIN if addr is not None and 0 < addr < self.overlay_base else ov
                 if overlay and home != overlay:
                     continue
                 key = (self.qualname(d), addr, home,

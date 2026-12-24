@@ -11,7 +11,6 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
-from volume import va as inf_va  # noqa: E402
 ROOT = os.path.dirname(HERE)
 ELF = volume.ELF
 OTHERS = {v: os.path.join(ROOT, "work", v, "disc", e) for v, e in
@@ -23,6 +22,9 @@ SAVE_SIZE = 0x8530
 INF_CHARS = ("Kite", "Mia", "Orca", "Marlo", "Sanjuro", "Nuke Usagimaru", "Balmung",
              "Moonstone", "Piros", "Wiseman", "Elk", "Natsume", "Rachel", "Gardenia",
              "Terajima Ryoko", "BlackRose", "Mistral", "Helba")
+JAPAN_CHARS = ("カイト", "ミア", "オルカ", "マーロー", "砂嵐三十郎", "ニューク兎丸", "バルムンク", "月長石", "ぴろし",
+               "ワイズマン", "エルク", "なつめ", "レイチェル", "ガルデニア", "寺島良子", "ブラックローズ", "ミストラル",
+               "ヘルバ")
 
 
 # Per disc: the scripts, the Execute / CheckOpen / SetCurrentOpen tables
@@ -42,6 +44,10 @@ EXPECT = {
     "quarantine": (206, [(0x0025CFF0, 170), (0x0025CD90, 41), (0x0025CD60, 12)], 0x001BBAC8,
                    (2139, 14764, 2249, 2227, 0, 147, 2099, 1740),
                    (("VOICE_E/EVVOL4_E.BIN", 194560, 332832), "VOICE/EVVOL4.BIN")),
+    # One language, and older instructions (evscript.older_ops).
+    "infection-jp": (176, [(0x0033C550, 157), (0x0033C320, 39), (0x0033C2F0, 12)], 0x001A18B4,
+                     (1766, 10892, 1798, 1635, 0, 134, 1762, 1040),
+                     (("VOICE/EVVOL1.BIN", 249856, 521216), "VOICE/EVVOL1.BIN")),
 }
 FIRST = 100 * (volume.number() - 1) + 1
 
@@ -55,7 +61,7 @@ class TestEvScript(unittest.TestCase):
         cls.ev = evscript.Events(ELF)
 
     def test_event_numbers(self):
-        n = EXPECT[volume.NAME][0]
+        n = EXPECT[volume.DISC][0]
         self.assertEqual(len(self.ev.events), n)
         self.assertEqual(len(set(v[0] for v in self.ev.events.values())), n)
         self.assertEqual(self.ev.events[FIRST][0], "eventTblM%d01" % volume.number())
@@ -96,17 +102,19 @@ class TestEvScript(unittest.TestCase):
                         self.assertEqual(self.ev.message_count(va), (sym.size - off) // 12, va)
 
     def test_switches(self):
-        n, tables, default, _survey, _voice = EXPECT[volume.NAME]
+        n, tables, default, _survey, _voice = EXPECT[volume.DISC]
         self.assertEqual([(t.switch.table, t.switch.count) for t in self.ev.tables], tables)
         self.assertEqual(self.ev.execute.default, default)      # the loop head
-        self.assertFalse(self.ev.execute.has(134))
+        # Infection's 134 is a hole; the Japanese Vol. 1 has an instruction
+        # there, and at every number to 156.
+        self.assertEqual(self.ev.execute.has(134), volume.FIRST)
         # From Mutation on opcode 99 takes an operand and 168 is a case.
         later = volume.NAME != "infection"
-        self.assertEqual(self.ev.ops.args(99), int(later))
+        self.assertEqual(self.ev.ops.args(99), 1 if volume.FIRST else int(later))
         self.assertEqual(self.ev.ops.args(168), 0 if later else None)
 
     def test_survey(self):
-        n, _tables, _default, (blocks, insns, conds, currents, unknown, kinds, msgs, waits), _ = EXPECT[volume.NAME]
+        n, _tables, _default, (blocks, insns, conds, currents, unknown, kinds, msgs, waits), _ = EXPECT[volume.DISC]
         r = self.E.survey(self.ev)
         self.assertEqual((r["scripts"], r["clean"], r["bad"]), (n, n, []))
         self.assertEqual((r["blocks"], r["insns"]), (blocks, insns))
@@ -118,7 +126,7 @@ class TestEvScript(unittest.TestCase):
         self.assertEqual(r["ops"][("op", 5)], waits)      # wait
 
     def test_first_story_event(self):
-        if volume.NAME != "infection":
+        if volume.DISC != "infection":
             # The header of each disc's first main event.
             text = self.E.disassemble(self.ev, self.E.script_name(FIRST)).splitlines()
             self.assertRegex(text[0], r"# eventTblM%d01 @ 0x[0-9a-f]{8}, \d+ bytes: event %d " % (
@@ -148,7 +156,7 @@ class TestEvScript(unittest.TestCase):
 
     def test_voice(self):
         # What the game's ccEvVoiceRequest / evVoicePlay hand to sewordCmd.
-        english, japanese = EXPECT[volume.NAME][4]
+        english, japanese = EXPECT[volume.DISC][4]
         self.assertEqual(self.ev.voice(FIRST, 1), english)
         self.assertEqual(self.ev.voice(FIRST, 1, english=False)[0], japanese)
         self.assertIsNone(self.ev.voice(FIRST, 1, parody=True))    # Parody Mode mutes main events
@@ -174,14 +182,16 @@ class TestEvScript(unittest.TestCase):
 
         def run(code, *args):
             g.m.mem[SAVE:SAVE + SAVE_SIZE] = pristine
-            va = g.load([4, code, *args, 0])
+            va = g.load([4, volume.own_op(code), *args, 0])
             g.call(self.ev.execute.fn, va, grp=7, ev=3, lv=1)
             after = g.m.mem[SAVE:SAVE + SAVE_SIZE]
             return {hex(i): after[i] for i in range(SAVE_SIZE) if after[i] != pristine[i]}
 
         self.assertEqual(run(1, 3), {"0x5517": 0x80})                 # eventFlag[3] bit 63
-        self.assertEqual(run(79, 3), {"0x2220": 8, "0x222c": 8})      # partyMemberFlag, Exp
-        self.assertEqual(run(84), {"0x2227": 0x80})                   # partyMemberCall bit 31
+        # partyMemberFlag and Exp; the Japanese Vol. 1 lets the member be
+        # called too, and locks the calls only in play.
+        self.assertEqual(run(79, 3), {"0x2220": 8, "0x222c": 8, **({"0x2224": 8} if volume.FIRST else {})})
+        self.assertEqual(run(84), {} if volume.FIRST else {"0x2227": 0x80})    # partyMemberCall bit 31
         self.assertEqual(run(96, 3, 2), {"0x7730": 2})                # spcParam[3].base.gold
         self.assertEqual(run(125, 3), {"0x2234": 8})                  # townMoveFlag
         self.assertEqual(run(138, 3, 2), {"0x64fb": 2})               # eventStatus[3] = 2
@@ -201,16 +211,18 @@ class TestEvScript(unittest.TestCase):
         self.assertEqual([cond(10, 5, n, c) for n in (6, 7, 8) for c in (0, 1, 2)],
                          [0, 1, 0, 1, 1, 1, 0, 0, 1])
         self.assertEqual([cond(11, 5, 7, 9), cond(11, 5, 8, 9)], [1, 0])
-        self.assertEqual([cond(39, 1, 0), cond(39, 2, 1), cond(39, 2, 2)], [1, 0, 1])
+        if not volume.FIRST:    # it has 38 conditions
+            self.assertEqual([cond(39, 1, 0), cond(39, 2, 1), cond(39, 2, 2)], [1, 0, 1])
 
     def test_character_names(self):
         from image import Program
         demo = Program(ELF, "demo")
         tbl = demo.symbol_named("charTbl")
         # 21 characters from Mutation on (NewGame's count, volume.WALKERS).
-        chars = INF_CHARS + (() if volume.NAME == "infection" else ("Tsukasa", "Subaru", "Sora"))
+        chars = JAPAN_CHARS if volume.JAPAN else INF_CHARS
+        chars += () if volume.NAME == "infection" else ("Tsukasa", "Subaru", "Sora")
         rows = volume.loop_rows(demo, "NewGame__10ccSaveDataFi", "charTbl")
-        names = [demo.cstr(demo.u32(tbl.value + 92 * i)).decode() for i in range(rows)]
+        names = [demo.cstr(demo.u32(tbl.value + 92 * i)).decode("shift_jis") for i in range(rows)]
         self.assertEqual(tuple(names), chars)
         self.assertEqual(self.ev.chars, chars)
 

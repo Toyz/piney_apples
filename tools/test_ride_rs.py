@@ -1087,7 +1087,7 @@ class RideAgainstGame(unittest.TestCase):
             self.assertEqual(m.load(menu + volume.menu_at(0xFE), 2), 1)
         else:
             # Japan's Vol. 1 leaves its body in the collision through the fade.
-            want = [] if volume.JAPAN and not LATER else [["ccDeleteCmnd", OBJ], ["HitDisable", "pcgs"]]
+            want = [] if volume.FIRST else [["ccDeleteCmnd", OBJ], ["HitDisable", "pcgs"]]
             want += [["EntryFade", 10, 0, 0x80000000, 0, 0, fb(512.0), fb(384.0)]]
             for used, party, dead, cid, ch in members:
                 if used and party == 1 and not dead:

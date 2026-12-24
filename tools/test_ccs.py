@@ -44,20 +44,25 @@ SURVEY = {
     "mutation": (1031, {0x0300: 4333, 0x0800: 194}, 17453, 4333),
     "outbreak": (1072, {0x0300: 4389, 0x0800: 194}, 17613, 4389),
     "quarantine": (1072, {0x0300: 4390, 0x0800: 194}, 17613, 4390),
+    "infection-jp": (951, {0x0300: 4085, 0x0800: 167}, 15753, 4085),
 }
 MMATS = {
     "infection": ({"rigid": 16407, "shadow": 3129, "bone": 2994, "skin": 185}, 5417645, 2819008),
     "mutation": ({"rigid": 16400, "shadow": 3201, "bone": 3070, "skin": 189}, 5428057, 2823591),
     "outbreak": ({"rigid": 16555, "shadow": 3202, "bone": 3070, "skin": 189}, 5450567, 2837353),
     "quarantine": ({"rigid": 16555, "shadow": 3202, "bone": 3070, "skin": 189}, 5450567, 2837345),
+    "infection-jp": ({"rigid": 16088, "shadow": 2827, "bone": 2618, "skin": 165}, 5307407, 2748546),
 }
 WEIGHT_SUMS = {
     "infection": {192: 15, 198: 2, 206: 3, 212: 17, 255: 73680, 256: 105541},
     "mutation": {192: 15, 198: 2, 206: 3, 212: 17, 255: 75706, 256: 108625},
+    "infection-jp": {192: 15, 198: 2, 206: 3, 212: 17, 255: 65179, 256: 94099},
 }
 WEIGHT_SUMS["outbreak"] = WEIGHT_SUMS["quarantine"] = WEIGHT_SUMS["mutation"]
 # Each stream archive: members, frames and how the files close.
 STREAMS = {
+    "infection-jp": {"STRCMN": (57, 6472, {"end": 56, "end, reset scene": 1}),
+                     "STR1": (40, 38609, {"end": 40}), "STR1P": (39, 38288, {"end": 39})},
     "infection": {"STRCMN": (93, 8494, {"end": 92, "end, reset scene": 1}),
                   "STRCMNE": (93, 8494, {"end": 92, "end, reset scene": 1}),
                   "STR1": (40, 38569, {"end": 40}), "STR1E": (40, 38569, {"end": 40})},
@@ -77,6 +82,10 @@ STREAMS = {
 }
 KIND = {"rigid": 0, "bone": 1, "skin": 2, "shadow": 3}
 NONE = 0xFFFFFFFF
+
+
+# The scenes every volume and Vol. 1 have: Japan's archives have one name.
+COMMON, FIRSTS = ("STRCMN", "STR1") if volume.JAPAN else ("STRCMNE", "STR1E")
 
 
 def stream(name):
@@ -126,7 +135,7 @@ def mmat_words(model, mm):
 @unittest.skipUnless(os.path.exists(DATA), "needs the volume's DATA.BIN")
 class DataBinTest(unittest.TestCase):
     def test_survey(self):
-        members, disagree, models, textures = SURVEY[volume.NAME]
+        members, disagree, models, textures = SURVEY[volume.DISC]
         s = ccs.survey(DATA)
         self.assertEqual((s.members, s.clean), (members, members))
         self.assertEqual(dict(s.lost), {})
@@ -170,10 +179,10 @@ class DataBinTest(unittest.TestCase):
                 q += len(words)
         if rust is not None:
             self.assertEqual(q, len(rust))
-        want_kinds, want_verts, want_tris = MMATS[volume.NAME]
+        want_kinds, want_verts, want_tris = MMATS[volume.DISC]
         self.assertEqual(dict(kinds), want_kinds)
         self.assertEqual((verts, tris), (want_verts, want_tris))
-        self.assertEqual(dict(sums), WEIGHT_SUMS[volume.NAME])
+        self.assertEqual(dict(sums), WEIGHT_SUMS[volume.DISC])
 
     def test_weapon(self):
         c = ccs.Ccs(ccs.load(DATA + "::cw1hst00"))
@@ -449,7 +458,7 @@ class BodyPacketTest(unittest.TestCase):
                     self.assertEqual(rust.get((mem.name, model.offset, k)), (kind, flat), where)
                     counts[kind] += 1
         print("\n%d bone and %d skin mmats: every word the port's" % (counts["bone"], counts["skin"]))
-        bone, skin = MMATS[volume.NAME][0]["bone"], MMATS[volume.NAME][0]["skin"]
+        bone, skin = MMATS[volume.DISC][0]["bone"], MMATS[volume.DISC][0]["skin"]
         self.assertEqual((counts["bone"], counts["skin"]), (bone, skin))
         self.assertEqual(len(rust), bone + skin)
 
@@ -457,7 +466,7 @@ class BodyPacketTest(unittest.TestCase):
 @unittest.skipUnless(os.path.exists(ISO), "needs the volume's disc image")
 class StreamTest(unittest.TestCase):
     def test_survey(self):
-        for name, (members, frames, closes) in STREAMS[volume.NAME].items():
+        for name, (members, frames, closes) in STREAMS[volume.DISC].items():
             s = ccs.survey(stream(name))
             self.assertEqual((s.members, s.clean), (members, members), name)
             self.assertEqual(dict(s.lost), {}, name)
@@ -468,7 +477,7 @@ class StreamTest(unittest.TestCase):
             self.assertEqual(set(s.disagree) - {0x0300, 0x0800}, set(), name)
 
     def test_frame_section(self):
-        c = stream_member("STRCMNE", "str6100")
+        c = stream_member(COMMON, "str6100")
         tops = [(c.data[off + 8:off + 12]) for off, t, n, end in c.chunks()
                 if t & 0xFFFF == 0xFF01]
         frames = [int.from_bytes(b, "little") for b in tops]
@@ -477,9 +486,9 @@ class StreamTest(unittest.TestCase):
 
     def test_cutscene_pose(self):
         # Models come from strNNNNe.tmp, frames from strNNNN.tmp.
-        c = stream_member("STR1E", "str0130e")
+        c = stream_member(FIRSTS, "str0130e")
         scene = ccsmodel.Scene(c)
-        frames = ccsmodel.Scene(stream_member("STR1E", "str0130"))
+        frames = ccsmodel.Scene(stream_member(FIRSTS, "str0130"))
         (kite,) = [m for m in ccsmodel.models(c) if scene.name(m.obj) == "MDL_ckitbod1h"]
         locals_ = scene.frame_locals(0, frames)
         nodes = scene.clump_of(scene.model_owner[kite.obj])

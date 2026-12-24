@@ -556,8 +556,9 @@ class Microcode:
         prog = Program(self.elf.path)
         out = []
         for r in prog.relocs:
-            if r.type == 5 and r.symbol.value == 0 and r.symbol.shndx == 0 \
-                    and r.symbol.name.startswith("mc"):
+            # A label of the microcode has no address here (the Japanese Vol. 1
+            # still names the section it came from).
+            if r.type == 5 and r.symbol.value == 0 and r.symbol.name.startswith("mc"):
                 out.append((r.offset, r.symbol.name, r.addr))
         return out
 

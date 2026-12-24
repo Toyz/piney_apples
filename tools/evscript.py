@@ -12,7 +12,7 @@ and ccEvent::Execute run.
                                                          game's own code, run in tools/eemu.py
 
 Works on all four volumes (the stripped ones through the names piney-gen
-syms carries).
+syms carries) and on the Japanese Vol. 1, by its own instruction numbers.
 Nothing is taken from Infection's addresses: the three switches are found in
 the code of Execute, CheckOpen and SetCurrentOpen (`sltiu $at, rX, COUNT`, the
 default branch, the lui/addiu of the jump table), every case's operand count
@@ -396,6 +396,25 @@ VARIANTS = {
 }
 # 134's jump table entry is the loop head itself: a two-byte no-op.
 NOP = 134
+
+# The Japanese Vol. 1's Execute has 157 entries: Infection's codes to 163
+# without these seven, the rest moved down. Two of them do something else
+# and one has an operand less.
+OLDER_COUNT = 157
+LATER_CODES = (46, 47, 82, 99, 109, 129, 152)
+OLDER_VARIANTS = {
+    12: ("entry_mc", "ccEvEntryMc", "type marker param", "play", OPS[12][-1]),
+    134: ("clear_conditions", "", "", "play", "the party's conditions cleared"),
+    151: ("restore_conditions", "", "", "play", "the party's conditions restored, with their tints"),
+}
+
+
+def older_ops():
+    """OPS as the Japanese Vol. 1 numbers them."""
+    rows = {**OPS, **OLDER_VARIANTS}
+    kept = [code for code in sorted(rows) if code <= 163 and code not in LATER_CODES]
+    return {code - sum(m < code for m in LATER_CODES): rows[code] for code in kept}
+
 
 # CheckOpen conditions: tag -> (name, operand struct, fields, test). comp 0 is
 # ==, 1 is >=, 2 is <= (the game's value against the operand).
@@ -813,7 +832,9 @@ class Events:
                  for c in range(1, self.checkopen.count) if self.checkopen.has(c)}
         # Every SetCurrentOpen tag in range is a setting, the default ones empty.
         currents = {t: g.measure_current(t) // 2 for t in range(self.setcurrent.count)}
-        return (Table("Execute", "op", self.execute, OPS, ops, VARIANTS),
+        older = self.execute.count == OLDER_COUNT
+        return (Table("Execute", "op", self.execute, older_ops() if older else OPS, ops,
+                      {} if older else VARIANTS),
                 Table("CheckOpen", "cond", self.checkopen, CONDS, conds),
                 Table("SetCurrentOpen", "tag", self.setcurrent, CURRENTS, currents))
 
@@ -861,7 +882,7 @@ class Events:
             ptr = d.u32(base + CHAR_RECORD * i)
             if not ptr or not d.mapped(ptr):
                 break
-            names.append(d.cstr(ptr).decode("latin-1"))
+            names.append(d.cstr(ptr).decode("shift_jis", "replace"))
         return tuple(names)
 
     # messages ------------------------------------------------------------

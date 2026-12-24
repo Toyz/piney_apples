@@ -3,7 +3,7 @@ title: The Japanese discs
 status: partial
 volumes: all
 covers: SLPS_251.21, SLPS_251.43, SLPS_251.58, SLPS_252.02, their DATA/GCMN.PRG and DATA/DATA.BIN; the eight programs' order
-worklog: 719, 720, 721, 722
+worklog: 719, 720, 721, 722, 745
 ---
 
 # The Japanese discs
@@ -98,6 +98,13 @@ that. Bosses 4 to 8 and Kyvia keep other state altogether (`m_actPattern`,
 `m_patCount`, `m_bHighDrive` where the American ones have `m_patMode` and
 `m_skillID`). Vol. 1's story ends at Skeith, the first of them, so these look
 like earlier drafts the disc carries.
+
+The two programs write their debug information differently. An overlay's
+record (`MW_overlay`) lists its compile units by reference in America
+(attribute 0x0142) and its source files by name on Vol. 1 (0x0038), so
+`tools/dwarf1.py` puts a unit in an overlay by its file and its address. The
+overlays load at 0x003e1780 there (America 0x00400800). The labels of the VU1
+programs, undefined in America's symbol table, keep their section's number.
 
 ## Vol. 1 and 2's compiler
 

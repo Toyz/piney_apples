@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for tools/dwarf1.py against the retail .hack//Infection ELF.
-Skipped when work/infection/disc/SLUS_202.67 is absent.
+"""Tests for tools/dwarf1.py against the retail .hack//Infection ELF, and
+the overlays of the Japanese Vol. 1's. Skipped when they are absent.
 Run: python3 tools/test_dwarf1.py"""
 
 import os
@@ -9,8 +9,22 @@ import unittest
 from demangle import cdecl
 import dwarf1
 
-ELF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "work",
-                   "infection", "disc", "SLUS_202.67")
+WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "work")
+ELF = os.path.join(WORK, "infection", "disc", "SLUS_202.67")
+JAPAN = os.path.join(WORK, "infection-jp", "disc", "SLPS_251.21")
+
+
+@unittest.skipUnless(os.path.exists(JAPAN), "needs work/infection-jp/disc/SLPS_251.21")
+class JapanTest(unittest.TestCase):
+    def test_overlays(self):
+        dw = dwarf1.Dwarf(JAPAN)
+        self.assertEqual(dw.problems, [])
+        self.assertEqual((len(dw.cus), len(dw.overlay_of_cu)), (4398, 3059))
+        # Its overlays name their files, which places every piece of code.
+        for cu in dw.cus:
+            lo = cu.attrs.get(dwarf1.AT_low_pc)
+            if lo is not None:
+                self.assertEqual(lo >= dw.overlay_base, dw.overlay(cu) != "main", hex(cu.off))
 
 
 @unittest.skipUnless(os.path.exists(ELF), "needs work/infection/disc/SLUS_202.67")

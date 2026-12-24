@@ -239,7 +239,7 @@ class Image(unittest.TestCase):
         self.assertEqual(p.read(ov.base, 4), b"MWo3")
         self.assertEqual(p.read(s.value, 8), ov.data[s.value - ov.base:s.value - ov.base + 8])
         if volume.NAME == "infection":
-            self.assertEqual(s.value, 0x0042ed70)
+            self.assertEqual(s.value, 0x0040e630 if volume.JAPAN else 0x0042ed70)
             # sll $v1, $a0, 3 opens it
             self.assertEqual(p.u32(s.value), 0x000418c0)
         self.assertIsNone(Program(ELF).symbol_named("ccRegisterEnemyList__Fiii"))
@@ -247,18 +247,19 @@ class Image(unittest.TestCase):
             Program(ELF).read(s.value, 4)
 
     def test_relocs(self):
-        """Infection's relocations resolve to the symbols' addresses; the
+        """Vol. 1's relocations resolve to the symbols' addresses; the
         later executables are stripped of them."""
         from image import Program
         p = Program(ELF, "toppage")
         if volume.NAME != "infection":
             self.assertEqual((p.relocs, Program(ELF).relocs), ([], []))
             return
-        hi, = p.relocs_at(0x00400888)
-        lo, = p.relocs_at(0x0040088c)
+        first, pad = (0x003e1808, 0x0010266c) if volume.JAPAN else (0x00400888, 0x00102740)
+        hi, = p.relocs_at(first)
+        lo, = p.relocs_at(first + 4)
         self.assertEqual((hi.type, lo.type), (5, 6))
         self.assertEqual(lo.addr, p.symbol_named("toppageFileList").value)
-        call, = Program(ELF).relocs_at(0x00102740)
+        call, = Program(ELF).relocs_at(pad)
         self.assertEqual(call.symbol.name, "scePadInfoMode")
 
 

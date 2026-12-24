@@ -109,11 +109,13 @@ class FObjAgainstGame(unittest.TestCase):
             for line in p.stdout:
                 self.check(line.split())
         self.assertEqual(p.returncode, 0)
-        self.assertEqual(set(self.data), DATA_FILES)
+        # The Japanese Vol. 1 has no elgx.cmp.
+        files = DATA_FILES - {"elgx.cmp"} if volume.FIRST else DATA_FILES
+        self.assertEqual(set(self.data), files)
         self.assertEqual(set(self.held), {"anm", "bits", "entry"})
         records = sum(self.data.values()) + sum(n for _, n in self.files)
-        print(f"{volume.NAME}: {records} records ({self.runs} run in the game, the streams' each once) in "
-              f"{len(DATA_FILES)} DATA.BIN files and {len(self.files)} stream files "
+        print(f"{volume.DISC}: {records} records ({self.runs} run in the game, the streams' each once) in "
+              f"{len(files)} DATA.BIN files and {len(self.files)} stream files "
               f"({len({n for n, _ in self.files})} names), {self.parts} on parts; held {self.held}")
 
     def check(self, f):

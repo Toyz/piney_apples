@@ -563,6 +563,7 @@ class CharDraw:
 
     SYS, SCR, CH, BASE, ANM, ENV, GAME, CAM, WM = (0x01000000, 0x01010000, 0x01100000, 0x01100400, 0x01100800,
                                                    0x01100C00, 0x01101000, 0x01101400, 0x01101800)
+    EVENTS = 0x01101C00
     ACTIVE_CAM, GAME_P, DRAWENV, WORLDMAN, CCSYS, EFFECT_SW = (inf_va(0x0037896C), inf_va(0x003789CC), inf_va(0x003788C4), inf_va(0x00378A7C),
                                                                inf_va(0x003788E0), inf_va(0x00378CE4))
 
@@ -639,17 +640,23 @@ class CharDraw:
             m.store(self.CAM + 4 * k, 4, c["cam"][k])
         m.store(self.CAM + 12, 4, ONE)
         m.store(self.CAM + 0x5A, 2, c["deg1"] & 0xFFFF)
-        m.store(self.EFFECT_SW, 1, c["sw"])
+        if volume.FIRST:
+            # There a running event (`eventMng` +4) hides the condition's tint.
+            m.store(self.sym("eventMng"), 4, self.EVENTS)
+            m.store(self.EVENTS + 4, 4, 1 - c["sw"])
+        else:
+            m.store(self.EFFECT_SW, 1, c["sw"])
         self.player, self.eye = c["player"], c["eye"]
         self.ev = []
-        drawn = m.call(self.sym("Draw__6ccCharFv"), (self.CH,), limit=5_000_000)
+        shown = m.call(self.sym("Draw__6ccCharFv"), (self.CH,), limit=5_000_000)
         s16 = lambda v: v - 0x10000 if v & 0x8000 else v    # noqa: E731
         blends = [e for e in self.ev if e[0] == "blend"]
         draws = [e for e in self.ev if e[0] == "draw"]
         out = {
             "blend": [blends[-1][1], blends[-1][2]] if blends else [0, 0],
             "transparency": m.load(self.CH + 0x88, 4),
-            "drawn": int(bool(drawn)),
+            # Japan's Vol. 1 does not say whether it drew.
+            "drawn": int(bool(draws if volume.FIRST else shown)),
             "shaded": int(("sleep",) in self.ev),
             "affect": [s16(m.load(self.CH + 0xA8, 2)), s16(m.load(self.CH + 0xAA, 2)), m.load(self.CH + 0xAC, 4),
                        s16(m.load(self.CH + 0xB4, 2)), s16(m.load(self.CH + 0xB6, 2)), m.load(self.CH + 0xB8, 4)],
