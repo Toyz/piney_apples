@@ -4,6 +4,7 @@
 //! `enemyTbl` row.
 
 use piney_data::tables::types as gt;
+use piney_data::volume::Volume;
 
 use piney_battle::enemy;
 
@@ -195,15 +196,16 @@ fn protect(gauge: i16, physical: i16, magic: i16) -> Option<Protect> {
 }
 
 impl Enemy {
-    /// Row `row` of `enemyTbl`, with `race_num` the races' counts.
-    pub(crate) fn of_enemy(row: usize, e: &gt::EnemyTable, race_num: &[i32]) -> Enemy {
+    /// Row `row` of volume `v`'s `enemyTbl`, with `race_num` the races'
+    /// counts.
+    pub(crate) fn of_enemy(v: Volume, row: usize, e: &gt::EnemyTable, race_num: &[i32]) -> Enemy {
         let p = &e.param;
         let s = &e.skill;
         let attacks =
             [s.atc0.name, s.atc1.name, s.ski0.name, s.ski1.name].into_iter().map(Text::of).filter(|t| !t.is_empty());
         let middle_boss = p.base.kind == piney_battle::param::ty::MIDDLE_BOSS;
         let id = row as i32;
-        let becomes = enemy::ai::drain_id_of(race_num, if middle_boss { p.base.gold } else { -1 }, id);
+        let becomes = enemy::ai::drain_id_of(v, race_num, if middle_boss { p.base.gold } else { -1 }, id);
         Enemy {
             index: row as u16,
             row: row as u16,

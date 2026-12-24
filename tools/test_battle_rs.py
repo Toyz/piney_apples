@@ -195,9 +195,8 @@ class GameScene:
             # own, or a copy of it.
             if kind != 19:                              # 19: a kill's exp
                 assert (mm.f[12], mm.f[13]) == (0x3FB33333, 0x3FC00000), "the size of a blow's number"
-                pos = self.copied.get(pos, pos)
-                own = SCN <= pos < SCN + 0x8000
-                rec("ccEntryFlyFontNew", kind, value, pos & ~0xFFF if own else self.fly_owner)
+                at = [p for p in (pos, self.copied.get(pos, 0)) if SCN <= p < SCN + 0x8000]
+                rec("ccEntryFlyFontNew", kind, value, at[0] & ~0xFFF if at else self.fly_owner)
             return 0
 
         if gb.has("ccEntryFlyFontNew__FiiPfP6ccCharff"):

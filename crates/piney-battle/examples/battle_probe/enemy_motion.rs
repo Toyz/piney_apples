@@ -420,6 +420,9 @@ impl MotionWorld for &SWorld {
             Call::WeaponNote { note, .. } => format!("[\"weaponNote\",{},{},{}]", n, note.event, note.param),
             Call::WeaponCtrl(_) => format!("[\"weaponCtrl\",{n}]"),
             Call::DustCtrl { flag, .. } => format!("[\"dustCtrl\",{n},{flag}]"),
+            Call::GenerateDust(at) => {
+                format!("[\"dustOf\",{},{},{}]", n, at.n, at.info.map_or(0, crate::spawn::info_va))
+            }
             Call::DrawSecond { matrix, alpha } => {
                 format!("[\"drawSecond\",{},{},{}]", n, flat(matrix.iter().flatten()), alpha)
             }

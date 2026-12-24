@@ -516,6 +516,14 @@ pub(crate) fn skill_damage_starts(volume: Volume, scene: &Scene, me: usize, targ
         && (volume.later() || !scene.chars[target].dead())
 }
 
+/// What `me`'s skill `sk` does to `c` at `mag`. Japan's Vol. 1 scales what
+/// the formula gave, so a splash that misses (-1) hits for 0.
+pub(crate) fn blow(cx: &mut BattleCx, me: usize, c: usize, sk: &SkillParam, mag: u32, h: Roll) -> i16 {
+    let (mag, after) = if cx.t.volume.first() { (ONE, mag) } else { (mag, ONE) };
+    let dmg = calc_damage_in(cx, me, c, sk, mag, h).dmg as i16;
+    scale(i32::from(dmg), after) as i16
+}
+
 /// A skill's damage calls: the attacker, the skill's row and its id.
 #[derive(Clone, Copy)]
 pub struct Attack<'s> {
@@ -545,12 +553,9 @@ impl Attack<'_> {
     }
 
     /// `CalcBattleDamage` on `c` and its `EntryAffect(1, dmg, sid)`; the
-    /// damage. Japan's Vol. 1 scales what the formula gave, so a splash that
-    /// misses (-1) hits for 0.
+    /// damage.
     fn land(&self, cx: &mut BattleCx, c: usize, mag: u32, h: Roll) -> i16 {
-        let (mag, after) = if cx.t.volume.first() { (ONE, mag) } else { (mag, ONE) };
-        let dmg = calc_damage_in(cx, self.me, c, self.sk, mag, h).dmg as i16;
-        let dmg = scale(i32::from(dmg), after) as i16;
+        let dmg = blow(cx, self.me, c, self.sk, mag, h);
         cx.ev.push(Event::affect(Who::Char(c), Who::Char(self.me), 1, dmg, cx.t.told(self.sid), 0));
         dmg
     }

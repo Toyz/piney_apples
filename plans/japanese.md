@@ -138,9 +138,10 @@ it is now.
   ([the party's AI](../docs/engine/japanese-vol1.md#the-partys-ai)).
 - **A fight** is done: skills, damage, conditions, a member's and Kite's frame
   ([a fight](../docs/engine/japanese-vol1.md#a-fight)).
-- **The enemies** are next in it. One of Vol. 1 is hit in two steps:
-  `ccEnemyInfluence` only marks it, and `affectEnemy` runs in its own frame. The
-  harnesses above give the foes of Vol. 1 no affect of their own until then.
+- **The enemies' AI and movement** are done
+  ([the enemies' AI](../docs/engine/japanese-vol1.md#the-enemies-ai)). How they
+  are made (the constructors, the weapon trails, the breath, the entry control)
+  is next in it.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
   ([effects](../docs/engine/japanese-vol1.md#effects)). The bosses' effects are

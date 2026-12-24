@@ -21,6 +21,8 @@ use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::CharHit;
 
+mod first;
+
 const F_HALF: u32 = 0x3f00_0000;
 const F_TENTH: u32 = 0x3dcc_cccd;
 const F_099: u32 = 0x3f7d_70a4;
@@ -437,7 +439,7 @@ pub enum Out {
 pub struct DrainSpawn {
     pub ent: EntryParam,
     /// The new form's `drainCnt`: 60 frames if its row starts a race
-    /// group, else 30.
+    /// group, else 30; 0, no grace, on Japan's Vol. 1.
     pub drain_cnt: i16,
 }
 
@@ -511,12 +513,18 @@ impl<'a> Ai<'a> {
 
     /// `ccEnemyG::thinkGold` (gcmn 0x00447b20): a gold goblin's think.
     pub fn think_gold(&mut self, me: usize) {
-        self.with(me, think_gold)
+        self.with(me, |cx, e| if cx.first() { first::think_gold(cx, e) } else { think_gold(cx, e) })
     }
 
     /// `ccEnemy::interruptThink` (0x004353f0).
     pub fn interrupt_think(&mut self, me: usize) {
         self.with(me, interrupt_think)
+    }
+
+    /// The affect that landed on an enemy of Japan's Vol. 1 since its last
+    /// frame, taken; whether it was a Data Drain.
+    pub fn take_affect(&mut self, me: usize) -> bool {
+        self.with(me, first::take_affect)
     }
 
     /// `ccEnemy::main` after `action()`: `condition.hold = 0`.
@@ -684,14 +692,14 @@ pub fn middle_boss(t: &Tables, id: i32) -> i32 {
 
 /// `ccGetDrainId(id)` (gcmn 0x0042e3c0): the row a drained enemy becomes:
 /// a middle boss's base form, else the first row of its race group, and
-/// rows 203-206 become 203.
+/// rows 203-206 become 203 (not on Japan's Vol. 1).
 pub fn drain_id(t: &Tables, id: i32) -> i32 {
-    drain_id_of(&t.race_num, middle_boss(t, id), id)
+    drain_id_of(t.volume, &t.race_num, middle_boss(t, id), id)
 }
 
 /// [`drain_id`] on `ccRaceTable`'s counts, with `middle` what
 /// [`middle_boss`] gives for the row (-1 for any but a middle boss).
-pub fn drain_id_of(race_num: &[i32], middle: i32, id: i32) -> i32 {
+pub fn drain_id_of(volume: Volume, race_num: &[i32], middle: i32, id: i32) -> i32 {
     if middle >= 0 {
         return middle;
     }
@@ -705,7 +713,7 @@ pub fn drain_id_of(race_num: &[i32], middle: i32, id: i32) -> i32 {
         }
     }
     let first: i32 = race_num[..race].iter().sum();
-    if (203..=206).contains(&id) { 203 } else { first }
+    if (203..=206).contains(&id) && !volume.first() { 203 } else { first }
 }
 
 /// Which of the six skill slots have an animation: `ccEntry.anm` of the
@@ -726,7 +734,8 @@ pub fn clear_skill_list(e: &mut Enemy) {
 /// `ccEnemy::initSkillList` (0x00435cf0): the usable slots, in slot order:
 /// `atc0`, `atc1`, `ski0`, `ski1` when their row's type is not -1, the
 /// spells `mag0`, `mag1` when their id is not 0; each only if the
-/// animation table has that slot (`anm`). Then [`set_skill_rate`].
+/// animation table has that slot (`anm`). Then [`set_skill_rate`]. Japan's
+/// Vol. 1 (`makeSkillList`) notes the slot alone, and has no shares.
 pub fn init_skill_list(t: &Tables, e: &mut Enemy, anm: [bool; 6]) {
     e.skill_num = 0;
     let r = row(t, e);
@@ -742,12 +751,16 @@ pub fn init_skill_list(t: &Tables, e: &mut Enemy, anm: [bool; 6]) {
         if has_anm && ok {
             let s = &mut e.skill_list[e.skill_num as usize];
             s.atk_id = i as i8;
-            s.ski_id = sid as i16;
-            s.ski_param = Some(sp);
+            if !t.volume.first() {
+                s.ski_id = sid as i16;
+                s.ski_param = Some(sp);
+            }
             e.skill_num += 1;
         }
     }
-    set_skill_rate(e);
+    if !t.volume.first() {
+        set_skill_rate(e);
+    }
 }
 
 /// `ccEnemy::setSkillRate` (0x00435ef0): each slot's share, `1/n` weighted
@@ -894,6 +907,11 @@ pub fn check_skill_range(scene: &Scene, volume: Volume, me: usize, c: usize, ran
 }
 
 impl Cx<'_, '_> {
+    /// Japan's Vol. 1, whose own rules are in [`first`].
+    fn first(&self) -> bool {
+        self.t.volume.first()
+    }
+
     fn ch(&self) -> &Char {
         &self.scene.chars[self.me]
     }
@@ -945,7 +963,8 @@ fn check_crisis_rate(cx: &Cx, e: &mut Enemy) {
 /// frame, the heading and distance home, and the target's: kept while it
 /// is on the lists and alive (a revival spell's target may be dying);
 /// itself when charmed or confused, at distance 0 with its heading
-/// scattered every few frames by its size.
+/// scattered every few frames by its size (not on Japan's Vol. 1, where it
+/// keeps the one it has).
 fn check_enemy(cx: &mut Cx, e: &mut Enemy) {
     let me = cx.me;
     let f = cx.world.frame;
@@ -968,6 +987,11 @@ fn check_enemy(cx: &mut Cx, e: &mut Enemy) {
         clear_target(e);
         return;
     };
+    if t == me && cx.first() {
+        e.target_dirc = e.dirc[2];
+        e.target_dist = 0;
+        return;
+    }
     if t == me {
         if e.act_cnt & 4 == 0 {
             let spread = match object_size(cx.t, &e.ent) {
@@ -988,19 +1012,24 @@ fn check_enemy(cx: &mut Cx, e: &mut Enemy) {
     e.target_dirc = get_dirc(pp, tc.pos_p);
     e.target_dist = get_dist(cx.t.volume, pp, tc.pos_p);
     e.target_dist = ee::sub(e.target_dist, ee::add(width(&cx.scene.chars[me]), width(tc)));
-    check_crisis_rate(cx, e);
+    if !cx.first() {
+        check_crisis_rate(cx, e);
+    }
 }
 
 /// `ccEnemy::routineEnemy` (0x00433990): `CalcReal(0)` (the frame's
 /// condition timers), the life rate, the top speed (`maxSpd * hitSpd *
 /// speedValue`), the attack delay counting down (twice as fast in a
-/// puppet show) and the flinch count (not while flinching).
+/// puppet show) and the flinch count (not while flinching). Japan's Vol. 1
+/// has it in `main`, without the life rate and the flinch count.
 fn routine_enemy(cx: &mut Cx, e: &mut Enemy, env: &Env) {
     let mut ev = Vec::new();
     chara::calc_real(cx.t, &mut cx.scene.chars[cx.me], 0, env, &mut ev);
     cx.out.extend(ev.into_iter().map(Out::Rule));
     let ch = cx.ch();
-    e.life_rate = ee::div(ee::from_int(i32::from(ch.hp)), ee::from_int(i32::from(ch.max_hp)));
+    if !cx.first() {
+        e.life_rate = ee::div(ee::from_int(i32::from(ch.hp)), ee::from_int(i32::from(ch.max_hp)));
+    }
     e.max_spd = ee::mul(ch.cond.speed_value, ee::mul(think(cx.t, e).max_spd, e.hit_spd));
     if e.atk_dellay > 0 {
         e.atk_dellay -= 1;
@@ -1026,6 +1055,9 @@ fn set_interval(cx: &Cx, e: &mut Enemy) {
 /// ready; in a puppet show it becomes an attack or a wait. An attack (6)
 /// needs one ready, else it waits within `atkRangeB` and chases beyond.
 fn set_act(cx: &mut Cx, e: &mut Enemy, a: i16) {
+    if cx.first() {
+        return first::set_act(cx, e, a);
+    }
     let old = e.act_num;
     e.act_num = match a {
         act::CLOSE => {
@@ -1061,6 +1093,9 @@ fn set_act(cx: &mut Cx, e: &mut Enemy, a: i16) {
 /// with the lowest tolerance (spirit + body, 2000 for one who cannot die).
 /// None for the table's own attacks (sid -1).
 fn select_skill_target(cx: &mut Cx, e: &Enemy, sid: i32, sk: &SkillParam) -> Option<usize> {
+    if cx.first() {
+        return first::select_skill_target(cx, sk);
+    }
     if sid == -1 {
         return None;
     }
@@ -1124,12 +1159,13 @@ fn check_skill_list(cx: &mut Cx, e: &mut Enemy) -> i32 {
     for i in 0..e.skill_num.clamp(0, 6) as usize {
         let s = e.skill_list[i];
         match s.atk_id {
+            // Japan's Vol. 1 fills a slot only here: the row's own.
             0 | 1 | 4 | 5 => {
                 sid = -1;
-                sp = s.ski_param;
+                sp = if cx.first() { Some(SkillRef::Row(s.atk_id as u8)) } else { s.ski_param };
             }
             2 | 3 => {
-                sid = i32::from(s.ski_id);
+                sid = if cx.first() { row(cx.t, e).mag[s.atk_id as usize - 2] } else { i32::from(s.ski_id) };
                 sp = Some(SkillRef::Table(sid));
             }
             _ => {}
@@ -1177,6 +1213,20 @@ fn take_skill(e: &mut Enemy, i: usize) {
     e.atk_num = i16::from(s.atk_id);
 }
 
+/// The first slot, if it is usable, on the current target: what a charmed
+/// or confused enemy does.
+fn take_first_slot(e: &mut Enemy) -> bool {
+    let s = e.skill_list[0];
+    if s.atk_flag {
+        e.skill_id = -1;
+        e.skill_param = s.ski_param;
+        e.skill_target = e.target;
+        e.anm_num = i16::from(s.atk_id);
+        e.atk_num = i16::from(s.atk_id);
+    }
+    s.atk_flag
+}
+
 /// `ccEnemy::selectAttack` (0x00436940): the attack to use, into
 /// `skill_id`, `skill_param`, `skill_target` and `atk_num` (= `anm_num`).
 /// None while paralysed or asleep. Charmed or confused, the first slot if
@@ -1184,6 +1234,9 @@ fn take_skill(e: &mut Enemy, i: usize) {
 /// first, else one of the usable slots at random by their shares
 /// (`0.5 + ccRandF(0.5)` against the running sum).
 fn select_attack(cx: &mut Cx, e: &mut Enemy) -> bool {
+    if cx.first() {
+        return first::select_attack(cx, e);
+    }
     let c = &cx.ch().cond;
     if c[cond::PARALYSIS] != 0 || c[cond::SLEEP] != 0 {
         return false;
@@ -1191,16 +1244,7 @@ fn select_attack(cx: &mut Cx, e: &mut Enemy) -> bool {
     let n = check_skill_list(cx, e);
     let c = &cx.ch().cond;
     if c[cond::CHARM] != 0 || c[cond::CONFUSION] != 0 {
-        let s = e.skill_list[0];
-        if !s.atk_flag {
-            return false;
-        }
-        e.skill_id = -1;
-        e.skill_param = s.ski_param;
-        e.skill_target = e.target;
-        e.anm_num = i16::from(s.atk_id);
-        e.atk_num = i16::from(s.atk_id);
-        return true;
+        return take_first_slot(e);
     }
     if n == 0 {
         return false;
@@ -1241,16 +1285,21 @@ fn select_attack(cx: &mut Cx, e: &mut Enemy) -> bool {
 /// first six of the party in `viewRange`, type 0 the nearest, 1 the lowest
 /// HP, 2 the lowest level, failing that the nearest player. Other types
 /// compare an uninitialised register, taken as 0 here (the value in every
-/// call `main` makes). The rules are in docs/engine/battle.md ("Enemy AI").
+/// call `main` makes). Japan's Vol. 1 gives up only on a player alone and
+/// down, finds type 0 by [`search_near_person`], and does not spare a guest
+/// who cannot die. The rules are in docs/engine/battle.md ("Enemy AI").
 fn select_target_by(cx: &mut Cx, e: &mut Enemy, lttype: i32) -> bool {
     let me = cx.me;
     let pcs = cx.scene.pc_list.clone();
     let alive = pcs.iter().filter(|&&c| cx.scene.chars[c].cond[cond::DEAD] == 0).count();
     let n = pcs.len().min(6);
-    if (alive == 0 || n == 0) && e.act_num == act::WAIT {
-        e.target_flag = false;
-        e.mdirc[2] = e.dirc[2];
-        e.target_dirc = e.dirc[2];
+    if cx.first() {
+        if n == 1 && alive == 0 {
+            clear_target(e);
+            return false;
+        }
+    } else if (alive == 0 || n == 0) && e.act_num == act::WAIT {
+        clear_target(e);
         clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
         if !cx.world.ride {
             e.act_cnt = 1;
@@ -1281,7 +1330,7 @@ fn select_target_by(cx: &mut Cx, e: &mut Enemy, lttype: i32) -> bool {
             let pc = &cx.scene.chars[p];
             let d = get_dist(cx.t.volume, mp, pc.pos);
             if pc.cond[cond::DEAD] == 0 && ee::lt(d, view) {
-                let d = if pc.no_death && n != 1 { 0 } else { d };
+                let d = if pc.no_death && n != 1 && !cx.first() { 0 } else { d };
                 (d, pc.hp, pc.level())
             } else {
                 (0, pc.hp, 0)
@@ -1289,7 +1338,9 @@ fn select_target_by(cx: &mut Cx, e: &mut Enemy, lttype: i32) -> bool {
         })
         .collect();
     let mut idx = None;
-    if lttype == 0 {
+    if lttype == 0 && cx.first() {
+        // search_near_person's, below
+    } else if lttype == 0 {
         let mut best = view;
         for (i, &(d, _, _)) in rows.iter().enumerate() {
             if !is_zero(d) && ee::lt(d, best) {
@@ -1434,7 +1485,16 @@ fn entry_drain_enemy(cx: &Cx, e: &mut Enemy) -> DrainSpawn {
     ent.ty = 0;
     ent.id = did;
     e.fade_flag = 0;
-    DrainSpawn { ent, drain_cnt: if cx.t.check_drain_enemy(did) { 60 } else { 30 } }
+    DrainSpawn { ent, drain_cnt: drain_grace(cx.t, did) }
+}
+
+/// The frames a drained form of row `id` stands before it may act.
+pub(crate) fn drain_grace(t: &Tables, id: i32) -> i16 {
+    match id {
+        _ if t.volume.first() => 0,
+        id if t.check_drain_enemy(id) => 60,
+        _ => 30,
+    }
 }
 
 /// What `entryDrainEnemy` does to the new form once `entryObject` has
@@ -1442,8 +1502,10 @@ fn entry_drain_enemy(cx: &Cx, e: &mut Enemy) -> DrainSpawn {
 /// frames, during which `begin_frame` holds it and then revives it
 /// (`effAfterDrain(obj, -1)` is the runtime's).
 pub fn after_drain_spawn(e: &mut Enemy, ch: &mut Char, spawn: &DrainSpawn) {
-    ch.cond[cond::DEAD] = 1;
-    e.drain_cnt = spawn.drain_cnt;
+    if spawn.drain_cnt != 0 {
+        ch.cond[cond::DEAD] = 1;
+        e.drain_cnt = spawn.drain_cnt;
+    }
 }
 
 /// The start of `ccEnemy::main` (0x00432cd0): a drained form's grace
@@ -1452,7 +1514,8 @@ pub fn after_drain_spawn(e: &mut Enemy, ch: &mut Char, spawn: &DrainSpawn) {
 /// cleared and, unless off the lists or dying, drops its target and waits,
 /// stopped; else `routineEnemy`, `checkEnemy`, and a Data Drain taken last
 /// frame ends it: the book's record, conditions cleared, off the lists, the
-/// drained form spawned (no experience).
+/// drained form spawned (no experience). On Japan's Vol. 1 what landed is
+/// taken here ([`first::take_affect`]), and a drained form has no grace.
 fn begin_frame(cx: &mut Cx, e: &mut Enemy, env: &Env) -> Begin {
     let me = cx.me;
     if e.drain_cnt != 0 {
@@ -1479,13 +1542,16 @@ fn begin_frame(cx: &mut Cx, e: &mut Enemy, env: &Env) -> Begin {
         clear_target(e);
         set_act(cx, e, act::WAIT);
         e.speed = 0;
-        e.anm_num = 6;
-        e.anm_num_old = 0;
+        if !cx.first() {
+            e.anm_num = 6;
+            e.anm_num_old = 0;
+        }
         return Begin::Frozen { ret: 0 };
     }
     routine_enemy(cx, e, env);
     check_enemy(cx, e);
-    if cx.ch().enemy_drained() {
+    let drained = if cx.first() { first::take_affect(cx, e) } else { cx.ch().enemy_drained() };
+    if drained {
         cx.out.push(Out::KillRecord { ene_id: e.ene_id });
         clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
         delete_cmnd(cx, e, true);
@@ -1723,6 +1789,9 @@ fn think_gold(cx: &mut Cx, e: &mut Enemy) {
 /// attack delay, the 240-frame limits). The acts are in
 /// docs/engine/battle.md ("Enemy AI").
 fn default_think(cx: &mut Cx, e: &mut Enemy) {
+    if cx.first() {
+        return first::default_think(cx, e);
+    }
     let me = cx.me;
     let tp = think(cx.t, e);
     if !is_zero(tp.atk_range_a) && e.act_cnt & 3 == 1 && e.act_num != act::ATTACK {
@@ -1916,6 +1985,9 @@ fn default_think(cx: &mut Cx, e: &mut Enemy) {
 /// the experience ([`Out::Exp`]) and the book's record, `dead` 3 30 frames
 /// later. The rules are in docs/engine/battle.md ("Enemy AI").
 fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
+    if cx.first() {
+        return first::interrupt_think(cx, e);
+    }
     let me = cx.me;
     let tp = think(cx.t, e);
     if e.target_flag && e.act_num != act::ATTACK && !ee::le(e.target_dist, tp.view_range) {
@@ -1994,6 +2066,12 @@ fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
     if cx.ch().hp <= 0 && e.act_num < act::DYING {
         set_act(cx, e, act::DYING);
     }
+    die(cx, e);
+}
+
+/// The end of `interruptThink`: an enemy dying or dead, by its count.
+fn die(cx: &mut Cx, e: &mut Enemy) {
+    let me = cx.me;
     if e.act_num == act::DEAD {
         if e.act_cnt >= 31 {
             cx.scene.chars[me].cond[cond::DEAD] = 3;
@@ -2023,7 +2101,8 @@ fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
 /// the row's stats (`SetBaseParam`), a first attack delay of 32-95 frames, a
 /// middle boss's gauge (`virusFlag`, on the enemy and on the character's
 /// `ccEnemy` flag word), the skill list ([`init_skill_list`]),
-/// the dust colour (given) and `ene_rand` (`ccRand`). `pos_p` is the spawn
+/// the dust colour (given) and `ene_rand` (`ccRand`; the flag and the draw
+/// not on Japan's Vol. 1). `pos_p` is the spawn
 /// point in the player's frame. The models, animations and body hit are the
 /// runtime's.
 pub fn init_enemy(
@@ -2057,14 +2136,16 @@ pub fn init_enemy(
         e.fade_flag = 0;
         // initEnemyCCS (0x004331f8): virusFlag, the bit affectEnemy reads
         // off the character (a tenth of each hit, never below half).
-        if row.param.max_pp != -1 {
+        if row.param.max_pp != -1 && !t.volume.first() {
             e.virus_flag = true;
             ch.spc_char.enemy_flags |= crate::chara::enemy_flag::VIRUS;
         }
     }
     init_skill_list(t, &mut e, anm);
     e.ene_smoke = dust;
-    e.ene_rand = cc.rand() as i16;
+    if !t.volume.first() {
+        e.ene_rand = cc.rand() as i16;
+    }
     (ch, e)
 }
 

@@ -155,7 +155,7 @@ impl Codex {
             .enemies
             .iter()
             .enumerate()
-            .map(|(i, e)| enemies::Enemy::of_enemy(i, e, &race_num))
+            .map(|(i, e)| enemies::Enemy::of_enemy(v, i, e, &race_num))
             .chain(b.bosses.iter().enumerate().map(|(i, x)| enemies::Enemy::of_boss(b.enemies.len() + i, i, x)))
             .collect();
         let story = story::Story::of(v, events);

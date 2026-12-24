@@ -74,7 +74,7 @@ eemu.Machine = test_anim.machine_class()
 
 import test_battle_enemy_ai_rs as eai  # noqa: E402
 import test_battle_rs as rs  # noqa: E402
-from test_battle_enemy_ai_rs import ENEMY_TBL, ROW, rangle, rfloat, rvec, s16, s32  # noqa: E402
+from test_battle_enemy_ai_rs import ENEMY_TBL, FIRST, ROW, rangle, rfloat, rvec, s16, s32  # noqa: E402
 from test_battle_rs import F_ONE, fbits, ser_env  # noqa: E402
 
 MINUS_ONE = 0xBF800000
@@ -82,19 +82,25 @@ MINUS_ONE = 0xBF800000
 KINDS = {0: "E1", 1: "E2", 2: "E3", 3: "E4", 4: "A", 5: "B", 6: "C", 7: "D", 8: "E", 9: "F", 10: "G", 11: "H",
          12: "I", 13: "K", 14: "L", 15: "P", 16: "S", 17: "T", 18: "U", 19: "V", 20: "W", 21: "Z"}
 # each race's vtable: 0x00376110 on, 0x20 apart by ccEntryRaceTbl index
-VTABLES = {k: inf_va(0x00376110) + 0x20 * r for r, k in KINDS.items()}
+VTABLES = {k: (0x00357160 if FIRST else inf_va(0x00376110)) + 0x20 * r for r, k in KINDS.items()}
+# action(), exclusive() and note() in them (America has freeze() before)
+ACTION, EXCLUSIVE, NOTE = (0x10, 0x14, 0x18) if FIRST else (0x14, 0x18, 0x1C)
 # the kinds the random picks draw from (G the most: its rules are the most)
 PICK = ("G", "G", "P", "K", "V", "B", "E1", "E2", "C", "F", "H", "I", "U", "E3", "E4", "A", "D", "E", "S", "T", "W",
         "Z", "L", "L")
 FOOT_OBJ_TBL = inf_va(0x005E0640)   # ccEnemyE's feet (30-byte names)
 # the first field and dungeon's rows (ccGame.field 14)
 AREA_ROWS = {"G": (130, 151), "P": (219,), "K": (185, 189), "V": (268,), "B": (67,)}
-# wc and dc (weapon and dust controllers) in the race's object
-CTRL_OFS = {"G": (0x374, 0x378), "C": (0x348, 0x34C)}
+# wc and dc (weapon and dust controllers; no dc on Japan's Vol. 1) in the
+# race's object, and what a goblin or a crab has before them
+CTRL_OFS = {"G": (0x364, None), "C": (0x368, None)} if FIRST else {"G": (0x374, 0x378), "C": (0x348, 0x34C)}
+CTRL = (0x360, None) if FIRST else (0x340, 0x344)
+OWN = 0x360 if FIRST else 0x340
+BREATHS = 0x364 if FIRST else 0x348
 # rows whose exclusive() does more than the controllers: ccEnemyH types 3-4,
 # ccEnemyC type 3, ccEnemyF type 2
 RACE_EXCL = (174, 175, 176, 86, 87, 120, 121, 97, 98, 99, 113, 114, 197, 199, 207, 210)
-BR_OFS = 0xD20          # ccEnemyH's two breaths (+0x348, +0x34c) point here
+BR_OFS = 0xD20          # ccEnemyH's two breaths (BREATHS) point here
 ENT = 0x01034400        # a ccEntry for the constructors, its ccEntryParam at +0x100
 CTOR = 0x01240000       # where the constructors' objects are allocated
 CHUNK = 0x01037000      # what GetChunkAdrsF hands out
@@ -118,8 +124,8 @@ class Motion(eai.Harness):
         self.kinds = {}
         for eid in range(303):
             r = self.race(eid)
-            # ccEnemyL's type 3 (203-206) is not ported
-            if r and r[0] in KINDS and not 203 <= eid <= 206:
+            # America's ccEnemyL type 3 (203-206) is not ported
+            if r and r[0] in KINDS and (FIRST or not 203 <= eid <= 206):
                 self.kinds[eid] = KINDS[r[0]]
         self.rows = {k: [e for e, kk in self.kinds.items() if kk == k] for k in VTABLES}
         self.templates = {}
@@ -149,7 +155,7 @@ class Motion(eai.Harness):
             "HitEnable__9ccCharHitFv": lambda mm, a, *_: rec("HitEnable", a - 0x1A0),
             "ChatMessageDamage__4ccAIFi": lambda mm, a, b_, *_: rec("ChatMessageDamage", a, b_),
             "ChatMessageResurrectPlz__4ccAIFv": lambda mm, a, *_: rec("ChatMessageResurrectPlz", a),
-            "AffectMessages__4ccAIFiP6ccChari": lambda mm, a, b_, c, d: rec("AffectMessages", a, b_, c, d),
+            "AffectMessages__4ccAIFiP6ccChari": lambda mm, a, b_, c, d: rec("AffectMessages", a, b_, c, 0 if FIRST else d),
             "Greeting__4ccAIFP6ccChari": lambda mm, a, b_, c, *_: rec("Greeting", a, b_, c),
             "ccAISysMsgSendP__FisUsUsUsUsiPv":
                 lambda mm, a, b_, c, d: rec("ccAISysMsgSendP", a, b.s16(b_), c, d, mm.r[11]),
@@ -196,9 +202,16 @@ class Motion(eai.Harness):
         def mat(mm, a):
             return [mm.load(a + 4 * k, 4) for k in range(16)]
 
+        copied = self.c.scene.copied
+
+        def place(out, inp):
+            """Whose place a number is given (test_battle_rs.py's fly_num)."""
+            copied[out] = copied.get(inp, inp)
+
         def w2p(mm, out, inp, *_):
             v = vec(mm, inp)
             r = [eemu.f_sub(v[0], self.ox), eemu.f_sub(v[1], self.oy), v[2], v[3]]
+            place(out, inp)
             for k in range(4):
                 mm.store(out + 4 * k, 4, r[k])
             if MOVE_LO <= (mm.r[31] & 0xFFFFFFFF) < MOVE_HI:
@@ -208,6 +221,7 @@ class Motion(eai.Harness):
         def p2w(mm, out, inp, *_):
             v = vec(mm, inp)
             r = [eemu.f_add(v[0], self.ox), eemu.f_add(v[1], self.oy), v[2], v[3]]
+            place(out, inp)
             for k in range(4):
                 mm.store(out + 4 * k, 4, r[k])
             if MOVE_LO <= (mm.r[31] & 0xFFFFFFFF) < MOVE_HI:
@@ -291,13 +305,18 @@ class Motion(eai.Harness):
 
         def breath_slot(br):
             va = br - BR_OFS
-            return (va, 0) if self.m.load(va + 0x348, 4) == br else (va - 0x10, 1)
+            return (va, 0) if self.m.load(va + BREATHS, 4) == br else (va - 0x10, 1)
 
         def dust(mm, p, kind, a2, a3):
             g.calls.append(("dust",) + tuple(vec(mm, p)) + (kind, mm.f[12] & 0xFFFFFFFF, a2, s32(s16(a3))))
             return 0
 
-        return {
+        def generate(mm, n, info, obj, *_):
+            g.calls.append(("dustOf", g.name(obj), n, info))
+            return 0
+
+        own = {"ccEnemyGenerateDust__FiP15ccEnemyDustInfoP10ccEntryObj": generate} if FIRST else {}
+        return own | {
             "ccTransPosW2P__FPfPf": w2p,
             "ccTransPosP2W__FPfPf": p2w,
             "ccLandHitCheck__FPfUi": land,
@@ -321,7 +340,7 @@ class Motion(eai.Harness):
             "SetActiveLayer__9WORLD_MANFi": lambda mm, *_: 0,
             "Draw__5ccAnmFv": anm_draw,
             "Draw__6ccCharFv": char_draw,
-            "ccSeOn3D__FiPf": lambda mm, i, p, *_: g.calls.append(("se3d", s32(i)) + tuple(vec(mm, p))) or 0,
+            "ccSeOn3D__FiPf": lambda mm, i, p, *_: g.calls.append(("se3d", volume.engine_se(s32(i))) + tuple(vec(mm, p))) or 0,
             "ccTransPosFW2LW__FPfPf": lambda mm, o, i, *_: (mm.mem.__setitem__(slice(o, o + 16),
                                                                                bytes(mm.mem[i:i + 16])), 0)[1],
             "ccEnemyEffDust__FPfifii": dust,
@@ -330,8 +349,9 @@ class Motion(eai.Harness):
                                          if FOOT_OBJ_TBL <= name < FOOT_OBJ_TBL + 120 else None, 0)[1],
             "ctrlBreath__13ccEnemyBreathFv":
                 lambda mm, br, *_: g.calls.append(("breathCtrl", g.name(breath_slot(br)[0]), breath_slot(br)[1])) or 0,
-            "setBreath__13ccEnemyBreathFP14ccEnemyBrParamP10ccEntryObj":
-                lambda mm, br, prm, obj, *_: g.calls.append(("breathSet", g.name(obj), breath_slot(br)[1], prm)) or 0,
+            "setBreath__13ccEnemyBreathFP14ccEnemyBrParam" + ("" if FIRST else "P10ccEntryObj"):
+                lambda mm, br, prm, *_: g.calls.append(("breathSet", g.name(breath_slot(br)[0]), breath_slot(br)[1],
+                                                        prm)) or 0,
         }
 
     # the constructors -----------------------------------------------------------------
@@ -363,6 +383,8 @@ class Motion(eai.Harness):
         func = m.load(eai.RACE_TBL + 12 * self.race(eid)[0], 4)
         saved = {}
         for n, h in list(self.base_hooks.items()) + list(hooks.items()):
+            if not g.has(n):
+                continue
             a = g.sym(n)
             saved.setdefault(a, m.hooks.get(a))
             m.hooks[a] = h
@@ -375,11 +397,11 @@ class Motion(eai.Harness):
                 else:
                     m.hooks[a] = h
         e = self.read_enemy(obj, eid)
-        wo, do = CTRL_OFS.get(kind, (0x340, 0x344))
+        wo, do = CTRL_OFS.get(kind, CTRL)
         t = {"e": e, "kind": kind, "hit": self.read_hit(obj), "anm_tbl": m.load(obj + 0x1B0, 4),
-             "set_t": m.load(obj + 0x8C, 4), "wc": int(m.load(obj + wo, 4) != 0), "dc": int(m.load(obj + do, 4) != 0),
-             "gold": m.load(obj + 0x340, 1) & 1 if kind == "G" else 0,
-             "br": int(kind in ("H", "L") and m.load(obj + 0x348, 4) != 0)}
+             "set_t": m.load(obj + 0x8C, 4), "wc": int(m.load(obj + wo, 4) != 0), "dc": int(do is not None and m.load(obj + do, 4) != 0),
+             "gold": m.load(obj + OWN, 1) & 1 if kind == "G" else 0,
+             "br": int(kind in ("H", "L") and m.load(obj + BREATHS, 4) != 0)}
         self.templates[eid] = t
         return t
 
@@ -421,16 +443,17 @@ class Motion(eai.Harness):
             m.store(va + 0x1BC, 4, 0)
         if not kind:
             return
-        wo, do = CTRL_OFS.get(kind, (0x340, 0x344))
+        wo, do = CTRL_OFS.get(kind, CTRL)
         if kind == "G":
-            m.store(va + 0x340, 2, mx["gold"])
+            m.store(va + OWN, 2, mx["gold"])
         if kind == "C":
-            m.store(va + 0x340, 4, 0)
+            m.store(va + OWN, 4, 0)
         if kind in ("H", "L"):
-            m.store(va + 0x348, 4, va + BR_OFS if mx["br"] else 0)
-            m.store(va + 0x34C, 4, va + BR_OFS + 0x10 if kind == "H" else 0)
+            m.store(va + BREATHS, 4, va + BR_OFS if mx["br"] else 0)
+            m.store(va + BREATHS + 4, 4, va + BR_OFS + 0x10 if kind == "H" else 0)
         m.store(va + wo, 4, va + WC_OFS if mx["wc"] else 0)
-        m.store(va + do, 4, va + DC_OFS if mx["dc"] else 0)
+        if do is not None:
+            m.store(va + do, 4, va + DC_OFS if mx["dc"] else 0)
 
     def anm_row(self, anm):
         """anmTbl as the port keeps it: the first enemyTbl row whose
@@ -499,7 +522,9 @@ class Motion(eai.Harness):
             # ccEnemy1's escape reads an unset register past eneType 5,
             # ccEnemyA's past 4; their constructors never go there
             top = {"E1": 5, "A": 4}.get(self.kinds[eid], 6)
-            types = (0, 1, 2, 4) if self.kinds[eid] == "L" else tuple(range(top + 1))
+            types = tuple(range(top + 1))
+            if self.kinds[eid] == "L":
+                types = (0, 1, 2, 3) if FIRST else (0, 1, 2, 4)
             e["shorts"][0] = rnd.choice(types + (te["shorts"][0],))
         e["dirc"] = [rnd.choice((0, rangle(rnd))), rnd.choice((0, rangle(rnd))), rangle(rnd), F_ONE]
         if rnd.random() < 0.3:
@@ -512,9 +537,10 @@ class Motion(eai.Harness):
             hit[5] = rfloat(rnd, 0, 400)
         hit[6:10] = rvec(rnd, 1000)
         mx = {"hit": hit, "anm_tbl": t["anm_tbl"], "set_t": rnd.choice((t["set_t"], F_ONE, rfloat(rnd, 0, 1))),
-              "wc": t["wc"] if rnd.random() < 0.8 else rnd.choice((0, 1)),
-              "dc": t["dc"] if rnd.random() < 0.8 else rnd.choice((0, 1)), "gold": 0,
-              "br": t["br"] if t["kind"] != "H" else 1,
+              "wc": t["wc"] if FIRST and t["kind"] == "Z" or rnd.random() < 0.8 else rnd.choice((0, 1)),
+              "dc": t["dc"] if FIRST or rnd.random() < 0.8 else rnd.choice((0, 1)), "gold": 0,
+              # Japan's Vol. 1 never asks a wyrm or a dragon whether it has one
+              "br": 1 if t["kind"] == "H" or FIRST and t["kind"] == "L" else t["br"],
               "frame": [rnd.randrange(0, 0x10000), rnd.randrange(0, 0x10000)]}
         return mx
 
@@ -535,8 +561,8 @@ class Motion(eai.Harness):
         foe_rows = list(rows)
         for _ in range(rnd.choice((0, 0, 1, 2))):
             f = tb.rnd_foe(b, data, rnd, "enemy")
-            # ccEnemyL's type 3 (203-206) is not ported
-            if f.row["index"] not in used and not 203 <= f.row["index"] <= 206:
+            # America's ccEnemyL type 3 (203-206) is not ported
+            if f.row["index"] not in used and (FIRST or not 203 <= f.row["index"] <= 206):
                 used.add(f.row["index"])
                 foe_rows.append(f.row["index"])
         for eid in foe_rows:
@@ -612,6 +638,9 @@ class Motion(eai.Harness):
         chars, foes, pcs, enes, me, mxs = self.rnd_scene_m(rnd, rows, npc=npc)
         if tweak:
             tweak(chars, foes, pcs, enes, me, mxs)
+        for ff in foes:
+            if ff:
+                eai.own_state(ff)
         f = foes[me]
         eid = f["ids"][0]
         self.cur = eid
@@ -685,7 +714,7 @@ class Motion(eai.Harness):
         player = rnd.choice((pcs[0] if pcs else -1, -1, rnd.randrange(len(chars))))
         if pcs and rnd.random() < 0.7:
             player = pcs[0]
-        m.store(eai.EVT + 0x78C, 4, puppet)
+        m.store(eai.EVT + eai.PUPPET, 4, puppet)
         m.store(g.sym("pgRideFlag"), 4, ride)
         m.store(g.sym("ccPartyManager"), 4, self.ptr(player))
         state = rnd.getrandbits(64)
@@ -766,11 +795,11 @@ class Motion(eai.Harness):
         f12.. first."""
         m, sym = self.m, self.g.sym
         hooks = dict(self.base_hooks)
-        del hooks["ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParami"]
+        del hooks["ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParam" + ("" if FIRST else "i")]
         hooks.update(self.hooks)
         hooks.update(self.affect_stubs)
         saved = {}
-        by_va = {sym(n): h for n, h in hooks.items()}
+        by_va = {sym(n): h for n, h in hooks.items() if self.g.has(n)}
         if volume.NAME != "infection":      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
             rec = self.g.record
             by_va[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
@@ -907,7 +936,7 @@ def check_act(checks, rnd):
 
 def check_escape(checks, rnd):
     h = harness(checks)
-    kind = rnd.choice(("escape", "escape", "escapeby", "escapex"))
+    kind = "escape" if FIRST else rnd.choice(("escape", "escape", "escapeby", "escapex"))
 
     def tweak(chars, foes, pcs, enes, me, mxs):
         f = foes[me]
@@ -1029,6 +1058,8 @@ def check_action(checks, rnd):
             f["f5"][1] = rnd.choice((fbits(150.0), fbits(250.0), 0))
         if rnd.random() < 0.3:
             f["ids"][0] = f["ids"][0]
+        if FIRST and h.kinds.get(f["ids"][0]) == "G" and rnd.random() < 0.4:
+            mxs[me]["gold"] = 1
         if h.kinds.get(f["ids"][0]) == "T" and rnd.random() < 0.6:
             f["anm"][1] = rnd.choice((6, 7, 11, 12))
             f["anm"][3] = rnd.choice((0, 1))
@@ -1039,7 +1070,7 @@ def check_action(checks, rnd):
 
     def op(me):
         eid = h.cur
-        h.run(race_fn(h, eid, 0x14), (h.ptr(me),))
+        h.run(race_fn(h, eid, ACTION), (h.ptr(me),))
         return 0, f"action {me}"
     if rows and rows[0] not in h.kinds:
         rows = None
@@ -1048,6 +1079,8 @@ def check_action(checks, rnd):
 
 
 def check_moveex(checks, rnd):
+    if FIRST:               # one plan there, run through action()
+        return check_action(checks, rnd)
     h = harness(checks)
     which = rnd.choice(("moveeg", "moveegg", "moveeb"))
     kinds = ("B",) if which == "moveeb" else ("G",)
@@ -1071,7 +1104,7 @@ def check_moveex(checks, rnd):
 
 def check_excl(checks, rnd):
     h = harness(checks)
-    which = rnd.choice(("excl", "excl", "rnote", "rnote", "freeze"))
+    which = rnd.choice(("excl", "excl", "rnote", "rnote") + (() if FIRST else ("freeze",)))
     kinds = ("G",) if which == "freeze" else None
     note = [rnd.choice(NOTE_EVENTS), rnd.randrange(0, 5)]
 
@@ -1102,14 +1135,14 @@ def check_excl(checks, rnd):
         eid, va = h.cur, h.ptr(me)
         m = h.m
         if which == "excl":
-            h.run(race_fn(h, eid, 0x18), (va,))
+            h.run(race_fn(h, eid, EXCLUSIVE), (va,))
             return 0, f"excl {me}"
         if which == "rnote":
             a = va + NOTES_OFS
             m.mem[a:a + 0x18] = bytes(0x18)
             m.store(a + 4, 4, note[0])
             m.store(a + 8, 4, note[1])
-            h.run(race_fn(h, eid, 0x1C), (va, a))
+            h.run(race_fn(h, eid, NOTE), (va, a))
             return 0, f"rnote {me} {note[0]} {note[1]}"
         # ccEntryCmnd appends after the list's last: keep the Last pointers
         g = h.g
@@ -1161,6 +1194,8 @@ def check_main(checks, rnd, frames=None, edge=False):
                 f["shorts"][5] = 0
             if rnd.random() < 0.2:
                 f["bpos"] = rvec(rnd, 20000)   # far from home: it goes back
+            if FIRST and h.kinds.get(f["ids"][0]) == "G" and rnd.random() < 0.4:
+                mxs[i]["gold"] = 1
             chars[i].cond[0] = 0
             chars[i].HP = max(chars[i].HP, 1)
 
@@ -1200,6 +1235,8 @@ def check_main(checks, rnd, frames=None, edge=False):
                     continue
                 va = h.ptr(i)
                 kind = 1 if edge and rnd.random() < 0.8 else rnd.choice((0, 1, 1, 1, 2, 2, 3, 4))
+                if FIRST and kind == 3:     # no drainFlag: a drain is an affect there
+                    kind = 1
                 if kind == 0:
                     a, b_ = rnd.choice((0, 1, 5, -3, rnd.randrange(1, 200))), 0
                     g.put(va + 0x70, "<h", a)

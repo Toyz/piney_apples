@@ -24,7 +24,8 @@ impl Combat {
         let any = self.shows[from..].iter().any(|s| {
             matches!(
                 s,
-                Show::Enemy(_, Call::DustCtrl { .. } | Call::FootDust { .. }) | Show::Entry(entry::Out::Dust { .. })
+                Show::Enemy(_, Call::DustCtrl { .. } | Call::GenerateDust(_) | Call::FootDust { .. })
+                    | Show::Entry(entry::Out::Dust { .. })
             )
         });
         if !any {
@@ -40,6 +41,12 @@ impl Combat {
                 }
                 Show::Enemy(who, Call::DustCtrl { flag, at }) => {
                     let rings = self.dust_ctrl(*who, *flag, at);
+                    self.dust_rings += rings.len() as u64;
+                    rings
+                }
+                Show::Enemy(_, Call::GenerateDust(at)) => {
+                    let rows = at.info.map(|info| blocks::dusts(self.data.volume, info, at.n)).unwrap_or_default();
+                    let rings = shows(generate(&rows, at), at);
                     self.dust_rings += rings.len() as u64;
                     rings
                 }
@@ -78,20 +85,25 @@ impl Combat {
         }
         let rows = at.info.map(|info| blocks::dusts(self.data.volume, info, at.n)).unwrap_or_default();
         let Some(last) = self.dust.get_mut(&who) else { return Vec::new() };
-        ctrl(&rows, last, flag, at)
-            .into_iter()
-            .map(|r| Show::DustRing {
-                pos: at.pos,
-                dirc: at.dirc,
-                ofs: r.ofs,
-                s: r.s,
-                r: r.r,
-                n: r.n,
-                life: r.life,
-                tex: i32::from(at.smoke),
-            })
-            .collect()
+        shows(ctrl(&rows, last, flag, at), at)
     }
+}
+
+/// The rings raised at the enemy's feet.
+fn shows(rings: Vec<Ring>, at: &DustAt) -> Vec<Show> {
+    rings
+        .into_iter()
+        .map(|r| Show::DustRing {
+            pos: at.pos,
+            dirc: at.dirc,
+            ofs: r.ofs,
+            s: r.s,
+            r: r.r,
+            n: r.n,
+            life: r.life,
+            tex: i32::from(at.smoke),
+        })
+        .collect()
 }
 
 /// A ring `ccEnemyDustCtrl::ctrl` raises: its row's `ofs`, `s`, `r`, `n`
@@ -104,6 +116,20 @@ pub struct Ring {
     pub r: u32,
     pub n: i32,
     pub life: i32,
+}
+
+impl Ring {
+    /// Row `row`'s ring.
+    fn of(row: usize, r: &[u8; 32]) -> Ring {
+        Ring {
+            row,
+            ofs: [r.read_le::<u32>(16), r.read_le::<u32>(20), r.read_le::<u32>(24), r.read_le::<u32>(28)],
+            s: r.read_le::<u32>(8),
+            r: r.read_le::<u32>(12),
+            n: i32::from(r[1]),
+            life: i32::from(r[2]),
+        }
+    }
 }
 
 /// `ccEnemyDustCtrl::ctrl(obj, flag)` over the controller's rows and its
@@ -131,14 +157,23 @@ pub fn ctrl(rows: &[[u8; 32]], last: &mut [i16], flag: i32, at: &DustAt) -> Vec<
             }
             *last = k;
         }
-        out.push(Ring {
-            row: i,
-            ofs: [r.read_le::<u32>(16), r.read_le::<u32>(20), r.read_le::<u32>(24), r.read_le::<u32>(28)],
-            s: r.read_le::<u32>(8),
-            r: r.read_le::<u32>(12),
-            n: i32::from(r[1]),
-            life: i32::from(r[2]),
-        });
+        out.push(Ring::of(i, r));
     }
     out
+}
+
+/// `ccEnemyGenerateDust(n, info, obj)` of Japan's Vol. 1 (gcmn 0x00418940):
+/// the rings of the rows of the clip playing, every `row[3]` frames from the
+/// row's first frame to its last. The R5900 leaves the dividend when it
+/// divides by 0, so a row of no period raises its ring on its first frame.
+pub fn generate(rows: &[[u8; 32]], at: &DustAt) -> Vec<Ring> {
+    let frame = i32::from(at.frame_num as u16);
+    let raised = |r: &[u8; 32]| {
+        let (first, last) = (i32::from(r.read_le::<i16>(4)), i32::from(r.read_le::<i16>(6)));
+        let past = frame - first;
+        (first..=last).contains(&frame)
+            && past.checked_rem(i32::from(r[3])).unwrap_or(past) == 0
+            && at.anm_num == i16::from(r[0])
+    };
+    rows.iter().enumerate().filter(|(_, r)| raised(r)).map(|(i, r)| Ring::of(i, r)).collect()
 }

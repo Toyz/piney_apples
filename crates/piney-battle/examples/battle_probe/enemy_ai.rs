@@ -281,7 +281,7 @@ fn ent_json(e: &EntryParam) -> String {
 /// `skillTbl` id).
 pub(crate) fn read_enemy(t: &mut Toks) -> Result<(Enemy, OnChar), Error> {
     let mut e = Enemy { dirc: v4(t)?, ..Enemy::default() };
-    let mut on = OnChar { ty: t.arg::<i16>()?, p0: t.arg::<i16>()?, ..OnChar::default() };
+    let mut on = OnChar { ty: t.arg::<i16>()?, p0: t.arg::<i16>()?, by: idx(t.arg::<i64>()?), ..OnChar::default() };
     let f = t.arg::<i64>()?;
     e.obj_flag = f & 1 != 0;
     e.init_flag = f & 2 != 0;
@@ -359,25 +359,34 @@ pub(crate) fn read_enemy(t: &mut Toks) -> Result<(Enemy, OnChar), Error> {
 }
 
 /// The words of `ccEnemy` the port keeps on the enemy's character only:
-/// `affectType`, `affectParam[0]`, `affectFlag` (`spc_flag::AFFECT`) and
-/// `drainFlag` (`enemy_flag::DRAIN`).
+/// `affectType`, `affectParam[0]`, `affectPerson` (sent, where the caller
+/// knows it), `affectFlag` (`spc_flag::AFFECT`) and `drainFlag`
+/// (`enemy_flag::DRAIN`).
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct OnChar {
     ty: i16,
     p0: i16,
+    by: Option<usize>,
     flag: bool,
     drain: bool,
 }
 
 impl OnChar {
     fn of(c: &Char) -> OnChar {
-        OnChar { ty: c.affect.ty, p0: c.affect.param[0], flag: c.enemy_affected(), drain: c.enemy_drained() }
+        OnChar {
+            ty: c.affect.ty,
+            p0: c.affect.param[0],
+            by: c.affect.person,
+            flag: c.enemy_affected(),
+            drain: c.enemy_drained(),
+        }
     }
 
     /// Onto the enemy's character, read before or after it.
     pub(crate) fn put(self, c: &mut Char) {
         c.affect.ty = self.ty;
         c.affect.param[0] = self.p0;
+        c.affect.person = self.by.or(c.affect.person);
         c.spc_char.flags = (c.spc_char.flags & !spc_flag::AFFECT) | if self.flag { spc_flag::AFFECT } else { 0 };
         let d = c.spc_char.enemy_flags & !enemy_flag::DRAIN;
         c.spc_char.enemy_flags = d | if self.drain { enemy_flag::DRAIN } else { 0 };

@@ -50,6 +50,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 import test_battle_rs as rs  # noqa: E402
@@ -59,7 +60,8 @@ ENEMY_TBL, ROW = inf_va(0x005F1E70), 0x1C0
 SKILL_TBL, SKILL_ROW = inf_va(0x0061F4A0), 0x38
 RACE_TBL = inf_va(0x005F1D60)
 MT, MTI = inf_va(0x003FF400), inf_va(0x00377FD0)
-EVT = 0x01033000        # the ccEvent eventMng points at (puppetShow at +0x78c)
+EVT = 0x01033000        # the ccEvent eventMng points at, its puppetShow there
+PUPPET = 0x76C if volume.DISC == "infection-jp" else 0x78C
 WM = 0x01033800         # worldman (A, B, C at +0x14c)
 VT = 0x01033C00         # a ccEnemy vtable for main
 ANM = 0x01034000        # an animation name table, 30 bytes a slot
@@ -68,6 +70,20 @@ OBJ = 0x01035000        # the ccEnemy initEnemy fills
 NEWOBJ = 0x01036000     # what entryObject hands entryDrainEnemy
 SAVE = 0x01010000
 KILL_COUNT, KILL_AREA = 0x68B7, 0x69F0
+FIRST = volume.DISC == "infection-jp"   # Japan's Vol. 1
+# Where its ccEnemy keeps what America's has at an offset. It lacks some
+# (LACKS: drainCnt, damageCnt, crisisRate, lifeRate): those stay as the
+# constructor leaves them on both sides.
+MOVED = {0x250: 0x254, 0x252: 0x256, 0x254: 0x258, 0x256: 0x25A, 0x258: 0x250, 0x25A: 0x2B0, 0x25C: 0x2B2,
+         0x25E: 0x2B4, 0x260: 0x2B6, 0x262: 0x2B8, 0x268: 0x25C, 0x26C: 0x260, 0x270: 0x264, 0x278: 0x280,
+         0x27C: 0x284, 0x280: 0x270, 0x290: 0x2A0, 0x2A0: 0x288, 0x2A4: 0x28C, 0x2A8: 0x290, 0x2AC: 0x294,
+         0x2B0: 0x298, 0x2B4: 0x2BC, 0x2B8: 0x2C0, 0x2BC: 0x2C4, 0x2BE: 0x2C6, 0x2C0: 0x2C8, 0x2C2: 0x2CA,
+         0x2C8: 0x2CC, 0x2CC: 0x2D0, 0x2D0: 0x2D4, 0x2D4: 0x350} if FIRST else {}
+LACKS = {0x264: 0, 0x266: 0, 0x274: 0, 0x2C4: 0x3F800000} if FIRST else {}
+# the flag word's bits: America's, and their places there (no drainFlag nor
+# virusFlag, moveFlag one bit)
+FLAG_BITS = {0: 1, 1: 2, 3: 3, 5: 4, 7: 5, 8: 6} if FIRST else {k: k for k in range(9)}
+VT_FNS = ("main", *(() if FIRST else ("freeze",)), "think", "action", "exclusive", "note")
 # a skill slot's ccSkillParam within the row: atc0, atc1, ski0, ski1
 SLOT_OFS = {0: 0xD8, 1: 0x110, 4: 0x150, 5: 0x188}
 SPELLS = (0, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 165, 169, 172, 175, 176,
@@ -96,6 +112,32 @@ def sgenrand(seed):
     return out
 
 
+def at(o):
+    """A ccEnemy member's own offset, by America's."""
+    return MOVED.get(o, o)
+
+
+def flag_word(fl):
+    """America's flag word as the disc packs it."""
+    return sum((fl >> k & 1) << own for k, own in FLAG_BITS.items())
+
+
+def flags_of(word):
+    return sum((word >> own & 1) << k for k, own in FLAG_BITS.items())
+
+
+def own_state(e):
+    """An enemy's state without what the disc's ccEnemy lacks."""
+    if FIRST:
+        e["flags"] = flags_of(flag_word(e["flags"]))
+        e["shorts"][9] = e["shorts"][10] = 0
+        e["f5"][2] = 0
+        e["life"] = F_ONE
+        for s in e["list"]:
+            s[3] = 0
+    return e
+
+
 def rfloat(rnd, lo, hi):
     return fbits(rnd.uniform(lo, hi))
 
@@ -110,14 +152,14 @@ def rvec(rnd, span, z=200.0):
 
 def default_enemy():
     """The state the constructors leave (ccChar, ccEntryObj, ccEnemy)."""
-    return {"dirc": [0, 0, 0, 0], "affect": [0, 0], "eflags": 0x10, "fade": [1, 30], "ent": [0] * 22,
+    return {"dirc": [0, 0, 0, 0], "affect": [0, 0], "by": -1, "eflags": 0x10, "fade": [1, 30], "ent": [0] * 22,
             "ids": [0, 0, 0], "flags": 0, "shorts": [0] * 11, "target": -1, "f5": [0] * 5, "bpos": [0] * 4,
             "mdirc": [0] * 4, "move": [0, 0, 0, F_ONE, 0, 0, 0], "anm": [0, 0, 0, 0], "life": F_ONE,
             "skill": [0, -1, -1, 0], "list": [[0, -1, -1, 0, -1, -1] for _ in range(6)]}
 
 
 def ser_enemy(e):
-    v = (e["dirc"] + e["affect"] + [e["eflags"]] + e["fade"] + e["ent"] + e["ids"] + [e["flags"]] + e["shorts"]
+    v = (e["dirc"] + e["affect"] + [e.get("by", -1), e["eflags"]] + e["fade"] + e["ent"] + e["ids"] + [e["flags"]] + e["shorts"]
          + [e["target"]] + e["f5"] + e["bpos"] + e["mdirc"] + e["move"] + e["anm"] + [e["life"]] + e["skill"])
     for s in e["list"]:
         v += s
@@ -140,9 +182,8 @@ class Harness:
         m.store(sym("eventMng"), 4, EVT)
         m.store(sym("worldman"), 4, WM)
         m.store(sym("cmndTarget"), 4, 0)
-        for k, n in enumerate(("main__7ccEnemyFv", "freeze__7ccEnemyFv", "think__7ccEnemyFv",
-                               "action__7ccEnemyFv", "exclusive__7ccEnemyFv", "note__7ccEnemyFP9ccAnmNote")):
-            m.store(VT + 8 + 4 * k, 4, sym(n))
+        for k, n in enumerate(VT_FNS):
+            m.store(VT + 8 + 4 * k, 4, sym(n + "__7ccEnemyF" + ("P9ccAnmNote" if n == "note" else "v")))
         rec = g.record
         b = self.b
 
@@ -168,12 +209,14 @@ class Harness:
             "ccExpDistributor__Fs": lambda mm, a, *_: rec("ccExpDistributor", b.s16(a)),
             "effSkillStart__FP6ccCharP12ccSkillParamii":
                 lambda mm, a, s, x, y: rec("effSkillStart", a, self.skcode(s), x, y),
-            "_ccSkillRequest__FP6ccCharP6ccCharii": lambda mm, a, t, sid, st: rec("request", a, t, sid, st),
-            "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParami":
-                lambda mm, a, t, s, sid: rec("ccSkillDamage", a, t, self.skcode(s), sid),
+            ("" if FIRST else "_") + "ccSkillRequest__FP6ccCharP6ccChari" + ("" if FIRST else "i"):
+                lambda mm, a, t, sid, st: rec("request", a, t, sid, 0 if FIRST else st),
+            "ccSkillDamage__FP6ccCharP6ccCharP12ccSkillParam" + ("" if FIRST else "i"):
+                lambda mm, a, t, s, sid: rec("ccSkillDamage", a, t, self.skcode(s), 0 if FIRST else sid),
             "entryEnemyObject__11ccEntryCtrlFP10ccEntryObj": lambda mm, c, o, *_: rec("entryEnemyObject", o),
             "entryObject__11ccEntryCtrlFP12ccEntryParami": new_obj,
             "effAfterDrain__FP6ccChari": lambda mm, o, k, *_: rec("effAfterDrain", o, k),
+            "ccHitMarkDisp__FP6ccCharP6ccChar": lambda mm, a, by, *_: rec("ccHitMarkDisp", a, by),
             "ccChangeCmndTarget__FP6ccChar": lambda mm, a, *_: rec("ccChangeCmndTarget", a),
             "deleteConditionEffect__FP17ccConditionEffect": lambda mm, a, *_: rec("deleteConditionEffect", a),
         }
@@ -276,55 +319,65 @@ class Harness:
         g, m = self.g, self.m
         eid = e["ids"][0]
         row = ENEMY_TBL + ROW * eid
+
+        def put(o, fmt, *v):
+            size = struct.calcsize("<" + fmt[0])
+            for k, x in enumerate(v):
+                if o + size * k not in LACKS:
+                    g.put(va + at(o + size * k), "<" + fmt[min(k, len(fmt) - 1)], x)
         m.mem[va + 0xE0:va + 0xE4] = bytes(4)
-        g.put(va + 0x60, "<4I", *e["dirc"])
-        g.put(va + 0x9C, "<hh", *e["affect"])
+        put(0x60, "I", *e["dirc"])
+        put(0x9C, "h", *e["affect"])
+        m.store(va + 0x98, 4, self.ptr(e["by"]))
         m.store(va + 0xE0, 1, e["eflags"])
-        g.put(va + 0xF0, "<hh", *e["fade"])
+        put(0xF0, "h", *e["fade"])
         g.put(va + 0x100, "<8I14i", *e["ent"])
         m.store(va + 0x1CC, 4, VT)
-        m.store(va + 0x234, 4, base)
-        m.store(va + 0x238, 4, va + 8)
-        m.store(va + 0x23C, 4, row + 0xB0)
-        m.store(va + 0x240, 4, row + 0xD8)
+        g.put(va + 0x234, "<4I", base, va + 8, row + 0xB0, row + 0xD8)
         g.put(va + 0x244, "<3i", *e["ids"])
-        g.put(va + 0x250, "<H", e["flags"])
-        g.put(va + 0x252, "<11h", *e["shorts"])
-        m.store(va + 0x268, 4, self.ptr(e["target"]))
-        g.put(va + 0x26C, "<5I", *e["f5"])
-        g.put(va + 0x280, "<4I", *e["bpos"])
-        g.put(va + 0x290, "<4I", *e["mdirc"])
-        mv = e["move"]
-        g.put(va + 0x2A0, "<IIiIIII", *mv)
-        g.put(va + 0x2BC, "<hhHh", *e["anm"])
-        m.store(va + 0x2C4, 4, e["life"])
+        put(0x250, "H", flag_word(e["flags"]))
+        put(0x252, "h", *e["shorts"])
+        put(0x268, "I", self.ptr(e["target"]))
+        put(0x26C, "I", *e["f5"])
+        g.put(va + at(0x280), "<4I", *e["bpos"])
+        g.put(va + at(0x290), "<4I", *e["mdirc"])
+        put(0x2A0, "IIiIIII", *e["move"])
+        put(0x2BC, "hhHh", *e["anm"])
+        put(0x2C4, "I", e["life"])
         sid, code, tgt, num = e["skill"]
-        g.put(va + 0x2C8, "<iIIi", sid, self.skptr(code, eid), self.ptr(tgt), num)
+        put(0x2C8, "iIIi", sid, self.skptr(code, eid), self.ptr(tgt), num)
         for k, (fl, atk, ski, pct, sc, st) in enumerate(e["list"]):
-            b = va + 0x2D8 + 16 * k
-            g.put(b, "<bbhIII", fl, atk, ski, pct, self.skptr(sc, eid), self.ptr(st))
+            if FIRST:
+                g.put(va + 0x2D8 + 20 * k, "<iiiII", fl, atk, ski, self.skptr(sc, eid), self.ptr(st))
+            else:
+                g.put(va + 0x2D8 + 16 * k, "<bbhIII", fl, atk, ski, pct, self.skptr(sc, eid), self.ptr(st))
 
     def read_enemy(self, va, eid):
         m = self.m
 
         def L(o, n=4, signed=False):
-            return m.load(va + o, n, signed)
+            return LACKS[o] if o in LACKS else m.load(va + at(o), n, signed)
 
         def sh(o):
             return L(o, 2, True)
 
         lst = []
         for k in range(6):
-            b = 0x2D8 + 16 * k
-            lst.append([L(b, 1) & 0xF, L(b + 1, 1, True), sh(b + 2), L(b + 4), self.skcode(L(b + 8), eid),
-                        self.index(L(b + 12))])
+            if FIRST:
+                b = va + 0x2D8 + 20 * k
+                fl, atk, ski, sc, st = self.g.get(b, "<iiiII")
+                pct = 0
+            else:
+                b = va + 0x2D8 + 16 * k
+                fl, atk, ski, pct, sc, st = self.g.get(b, "<bbhIII")
+            lst.append([fl & 0xF, atk, ski, pct, self.skcode(sc, eid), self.index(st)])
         return {"dirc": [L(0x60 + 4 * k) for k in range(4)], "affect": [sh(0x9C), sh(0x9E)],
                 "eflags": L(0xE0, 1), "fade": [sh(0xF0), sh(0xF2)],
                 "ent": [L(0x100 + 4 * k) for k in range(8)] + [L(0x120 + 4 * k, 4, True) for k in range(14)],
-                "ids": [L(0x244, 4, True), L(0x248, 4, True), L(0x24C, 4, True)], "flags": L(0x250, 2) & 0x1FF,
+                "ids": [m.load(va + 0x244 + 4 * k, 4, True) for k in range(3)], "flags": flags_of(L(0x250, 2)),
                 "shorts": [sh(0x252 + 2 * k) for k in range(11)], "target": self.index(L(0x268)),
-                "f5": [L(0x26C + 4 * k) for k in range(5)], "bpos": [L(0x280 + 4 * k) for k in range(4)],
-                "mdirc": [L(0x290 + 4 * k) for k in range(4)],
+                "f5": [L(0x26C + 4 * k) for k in range(5)], "bpos": [m.load(va + at(0x280) + 4 * k, 4) for k in range(4)],
+                "mdirc": [m.load(va + at(0x290) + 4 * k, 4) for k in range(4)],
                 "move": [L(0x2A0), L(0x2A4), L(0x2A8, 4, True), L(0x2AC), L(0x2B0), L(0x2B4), L(0x2B8)],
                 "anm": [sh(0x2BC), sh(0x2BE), L(0x2C0, 2), sh(0x2C2)], "life": L(0x2C4),
                 "skill": [L(0x2C8, 4, True), self.skcode(L(0x2CC), eid), self.index(L(0x2D0)), L(0x2D4, 4, True)],
@@ -471,7 +524,8 @@ class Harness:
         sc = rnd.choice((1000, 1001, 1004, 1005, rnd.choice(SPELLS[1:])))
         e["skill"] = [rnd.choice((0, -1, 180, sc if 0 <= sc < 1000 else 0, rnd.randrange(0, 304))), sc,
                       rnd.choice((-1, rnd.randrange(n), me)), num]
-        return e
+        e["by"] = rnd.randrange(n)
+        return own_state(e)
 
     def rnd_scene(self, rnd, far=False):
         """Party members and enemies (distinct rows), the first enemy
@@ -579,6 +633,8 @@ class Harness:
         chars, foes, pcs, enes, me = self.rnd_scene(rnd, far)
         if tweak:
             tweak(chars, foes, pcs, enes, me)
+            for x in filter(None, foes):
+                own_state(x)
         f = foes[me]
         eid = f["ids"][0]
         self.cur = eid
@@ -601,7 +657,7 @@ class Harness:
         player = rnd.choice((pcs[0] if pcs else -1, -1, rnd.randrange(len(chars)))) if pcs or chars else -1
         if pcs and rnd.random() < 0.7:
             player = pcs[0]
-        m.store(EVT + 0x78C, 4, puppet)
+        m.store(EVT + PUPPET, 4, puppet)
         m.store(g.sym("pgRideFlag"), 4, ride)
         m.store(g.sym("ccPartyManager"), 4, self.ptr(player))
         state = rnd.getrandbits(64)
@@ -637,8 +693,8 @@ class Harness:
             "start": ("startSkill__7ccEnemyFv", (), None),
             "affect": ("affectSkill__7ccEnemyFv", (), None),
             "clearcond": ("clearConditionEnemy__7ccEnemyFv", (), None),
-            "skilltarget": ("selectSkillTarget__7ccEnemyFiP12ccSkillParam",
-                            (args[0], SKILL_TBL + SKILL_ROW * args[0]) if args else (), None),
+            "skilltarget": ("selectSkillTarget__7ccEnemyF" + ("" if FIRST else "i") + "P12ccSkillParam",
+                            (args[0], SKILL_TBL + SKILL_ROW * args[0])[int(FIRST):] if args else (), None),
         }[op]
         ret = self.call(fn, (va,) + cargs, extra)
         if op in ("attack",):
@@ -727,7 +783,7 @@ def check_enemy_(checks, rnd):
         if rnd.random() < 0.3:
             f["shorts"][4] = 6
             f["skill"][2] = rnd.choice((-1, me, rnd.randrange(len(chars))))
-    return h.escene(rnd, rnd.choice(("check", "check", "crisis")), tweak=tweak)
+    return h.escene(rnd, rnd.choice(("check", "check", "check" if FIRST else "crisis")), tweak=tweak)
 
 
 def check_set_act(checks, rnd):
@@ -797,9 +853,9 @@ def check_init_skills(checks, rnd):
     m.store(OBJ + 0x240, 4, ENEMY_TBL + ROW * eid + 0xD8)
     m.store(OBJ + 0x244, 4, eid)
     for k in range(6):
-        m.store(OBJ + 0x2D8 + 16 * k, 4, rnd.getrandbits(32))
+        m.store(OBJ + 0x2D8 + (20 if FIRST else 16) * k, 4, rnd.getrandbits(32))
     h.call("clearSkillList__7ccEnemyFv", (OBJ,))
-    h.call("initSkillList__7ccEnemyFv", (OBJ,))
+    h.call(("make" if FIRST else "init") + "SkillList__7ccEnemyFv", (OBJ,))
     e = h.read_enemy(OBJ, eid)
     out = {"num": e["skill"][3], "list": e["list"]}
     h.restore_row(eid)
@@ -891,6 +947,8 @@ ENEMY_AI = {
     "genrand": check_genrand,
     "drain_race": check_drain_race,
 }
+if FIRST:                               # part of main there: "begin"
+    del ENEMY_AI["routine"]
 
 
 @unittest.skipUnless(rs.READY, "needs the extracted disc and cargo")
@@ -901,7 +959,8 @@ class EnemyAiAgainstGame(rs.Against):
         self.check("think", 9100)
         self.check("interrupt", 9101)
         self.check("begin", 9102)
-        self.check("routine", 9103)
+        if not FIRST:
+            self.check("routine", 9103)
 
     def test_acts(self):
         self.check("check_enemy", 9104)

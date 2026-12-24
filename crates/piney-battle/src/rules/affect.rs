@@ -133,10 +133,12 @@ pub fn apply(t: &Tables, scene: &mut Scene, ctx: &AffectCtx, events: Events, rng
 }
 
 /// `ccEnemyInfluence` (gcmn 0x00432840): `affectFlag` set, then
-/// [`affect_enemy`]; a Data Drain (13) marks the enemy drained.
+/// [`affect_enemy`]; a Data Drain (13) marks the enemy drained. Japan's
+/// Vol. 1 (0x00411e90) sets the flag alone: the enemy's next frame takes
+/// what landed, the last of several.
 pub fn enemy_influence(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events) {
     scene.chars[on].spc_char.flags |= spc_flag::AFFECT;
-    if affect_enemy(t, scene, on, ev) {
+    if !t.volume.first() && affect_enemy(t, scene, on, ev) {
         scene.chars[on].spc_char.enemy_flags |= crate::chara::enemy_flag::DRAIN;
     }
 }
@@ -146,12 +148,20 @@ pub fn enemy_influence(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events
 /// losses stop at the limits, revival restores a downed enemy, and hit or
 /// missed the enemy picks its target again. Returns true for a Data Drain
 /// (13), which changes nothing here (docs/engine/battle.md, "Affects").
+/// Japan's Vol. 1 has the two SP affects the wrong way round: a curse
+/// feeds its enemies and a regeneration drains them.
 pub fn affect_enemy(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events) -> bool {
     let me = Who::Char(on);
     let by = scene.chars[on].affect.person;
+    let first = t.volume.first();
     let (kind, p0) = {
         let a = &scene.chars[on].affect;
-        (a.ty, a.param[0])
+        let kind = match a.ty {
+            4 if first => 10,
+            10 if first => 4,
+            k => k,
+        };
+        (kind, a.param[0])
     };
     let by_char = by.map(|i| scene.view(i).into_owned());
     let ch = &mut scene.chars[on];
@@ -185,7 +195,12 @@ pub fn affect_enemy(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events) -
                 {
                     d = 0;
                 }
-                if ch.spc_char.enemy_flags & crate::chara::enemy_flag::VIRUS != 0 {
+                let guarded = if first {
+                    ch.ty() == crate::param::ty::MIDDLE_BOSS
+                } else {
+                    ch.spc_char.enemy_flags & crate::chara::enemy_flag::VIRUS != 0
+                };
+                if guarded {
                     hp = hp.wrapping_sub(d / 10);
                     let half = max_hp / 2;
                     if hp < half {
@@ -206,6 +221,7 @@ pub fn affect_enemy(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events) -
     ch.hp = hp;
     ch.sp = sp;
     if kind == 1
+        && !first
         && let Some(f) = ch.foe_state()
     {
         let ex = i32::from(f.row.exdefense);

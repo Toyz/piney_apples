@@ -365,6 +365,9 @@ impl MotionWorld for ScriptWorld {
             Call::WeaponNote { note, .. } => format!("[\"weaponNote\",{},{},{}]", me, note.event, note.param),
             Call::WeaponCtrl(_) => format!("[\"weaponCtrl\",{me}]"),
             Call::DustCtrl { flag, .. } => format!("[\"dustCtrl\",{me},{flag}]"),
+            Call::GenerateDust(at) => {
+                format!("[\"dustOf\",{me},{},{}]", at.n, at.info.map_or(0, info_va))
+            }
             Call::DrawSecond { matrix, alpha } => {
                 let m = list(matrix.iter().flatten());
                 format!("[\"drawSecond\",{},{},{}]", me, &m[1..m.len() - 1], alpha)

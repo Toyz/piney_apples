@@ -28,6 +28,8 @@ use crate::scene::Scene;
 use crate::tables::Tables;
 use crate::world::{AnmSlot, Note, World};
 
+mod first;
+
 const K_0_005: F = 0x3ba3_d70a;
 const K_0_01: F = 0x3c23_d70a;
 const K_0_02: F = 0x3ca3_d70a;
@@ -145,6 +147,10 @@ pub enum Call {
     /// `exclusive()`, 1 on notes 1 and 2; its dust rings draw `ccRand()`
     /// and `rand()`. `at` is what it reads of the enemy then.
     DustCtrl { flag: i32, at: DustAt },
+    /// `ccEnemyGenerateDust(at.n, at.info, this)` of Japan's Vol. 1 (gcmn
+    /// 0x00418940), whose foes have no controller: the dust rings of the
+    /// rows whose frame this is, from `exclusive()` and on notes 1 and 2.
+    GenerateDust(DustAt),
     /// A middle boss's second model (`anm2`, `ccEnemy` +0x1bc) drawn:
     /// its matrix and alpha set, `WORLD_MAN::SetActiveLayer(5)`,
     /// `ccAnm::Draw()` (main), `SetActiveLayer(0)`.
@@ -528,6 +534,24 @@ fn six_tenths(e: &Enemy) -> F {
     mul(K_0_6, e.max_spd)
 }
 
+/// A floating foe's height: about `at` by `swing` with `radCnt` (584 a frame,
+/// 291 and no bob in the attacks it stays up for, `attacks`), sinking to 0 by
+/// `sink` as it dies.
+fn bob(e: &mut Enemy, (at, swing): (F, F), sink: F, attacks: bool) {
+    match e.act_num {
+        act::DYING | act::DEAD => set_dist(&mut e.zoffs, 0, sink),
+        act::ATTACK => {
+            if attacks {
+                e.rad_cnt = deg2rad(rad2deg(e.rad_cnt).wrapping_add(291));
+            }
+        }
+        _ => {
+            e.rad_cnt = deg2rad(rad2deg(e.rad_cnt).wrapping_add(584));
+            e.zoffs = add(at, mul(swing, sinf(e.rad_cnt)));
+        }
+    }
+}
+
 // The frame's context ------------------------------------------------------------
 
 /// The motion code at work: the enemies' rules (the scene, every enemy's
@@ -550,6 +574,11 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     fn en(&self, me: usize) -> &Enemy {
         self.ai.foes[me].as_ref().expect("an enemy's state")
+    }
+
+    /// Japan's Vol. 1.
+    fn first(&self) -> bool {
+        self.ai.t.volume.first()
     }
 
     /// A call to the world, with the scene and generators at hand.
@@ -684,11 +713,11 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     fn hit(&mut self, me: usize, c: usize, sk: &SkillParam, mag: F) {
         let mut ev = Events::new();
         let mut cx = BattleCx { t: self.ai.t, scene: self.ai.scene, rng: self.ai.rand, env: self.env, ev: &mut ev };
-        let r = damage::calc_damage_in(&mut cx, me, c, sk, mag, Roll::Draw);
+        let dmg = damage::blow(&mut cx, me, c, sk, mag, Roll::Draw);
         for x in ev {
             self.event(me, x);
         }
-        self.entry_affect(me, c, Some(me), 1, [r.dmg as i16, 0, 0]);
+        self.entry_affect(me, c, Some(me), 1, [dmg, 0, 0]);
     }
 
     fn cc(&mut self) -> i32 {
@@ -710,6 +739,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// tails, else 2 or 1 by the second's), the reduction by size (4: 1.0,
     /// 3: 0.8, else 0.4).
     pub fn act_escape(&mut self, me: usize) {
+        if self.first() {
+            self.run_away(me);
+            return;
+        }
         if self.en(me).race_id == 0 {
             self.act_escape_x(me);
             return;
@@ -918,6 +951,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// tosses a `ccRand` coin into `optFlag1`. The rules are in
     /// docs/engine/battle.md ("moveEnemy").
     pub fn move_enemy(&mut self, me: usize) {
+        if self.first() {
+            self.step(me);
+            return;
+        }
         let (width, height) = {
             let b = self.ai.scene.chars[me].base();
             (b.width, b.height)
@@ -1062,6 +1099,28 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.w.anim_set(me, AnmSlot::Second, &String::from_utf8_lossy(&boss_clip(&name)));
             }
         }
+        let (step, second) = if self.first() {
+            self.clip_steps(me)
+        } else {
+            let step = self.clip_step(me);
+            (step, step)
+        };
+        let frame = self.w.anim_frame(me, AnmSlot::Main);
+        self.e(me).frame_num = frame;
+        let ended = self.w.anim_forward(me, AnmSlot::Main, step);
+        self.e(me).anm_flag = ended;
+        for n in self.w.anim_notes(me, AnmSlot::Main) {
+            self.check_note(me, n);
+        }
+        let e = self.e(me);
+        e.anm_num_old = e.anm_num;
+        if e.ccs2_flag {
+            self.w.anim_forward(me, AnmSlot::Second, second);
+        }
+    }
+
+    /// `animEnemy`'s frame speed.
+    fn clip_step(&mut self, me: usize) -> u16 {
         let mut step: u32 = 256;
         let spd = self.think(me).anm_spd;
         if !eq(ONE, spd) {
@@ -1090,22 +1149,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 }
             }
         }
-        if step < 64 {
-            step = 64;
-        }
-        let step = step as u16;
-        let frame = self.w.anim_frame(me, AnmSlot::Main);
-        self.e(me).frame_num = frame;
-        let ended = self.w.anim_forward(me, AnmSlot::Main, step);
-        self.e(me).anm_flag = ended;
-        for n in self.w.anim_notes(me, AnmSlot::Main) {
-            self.check_note(me, n);
-        }
-        let e = self.e(me);
-        e.anm_num_old = e.anm_num;
-        if e.ccs2_flag {
-            self.w.anim_forward(me, AnmSlot::Second, step);
-        }
+        step.max(64) as u16
     }
 
     /// `ccEnemyCheckNote(note)` (0x004328b0), each note of the enemy's
@@ -1164,6 +1208,9 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         if wc {
             let at = self.weapon_at(me);
             self.call(me, Call::WeaponNote { note: n, at });
+        }
+        if self.first() && matches!(n.event, 1 | 2) {
+            self.raise_dust(me, kind, true);
         }
         if kind.note_dust() && (n.event == 1 || n.event == 2) && dc {
             let at = self.dust_at(me);
@@ -1226,6 +1273,11 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// [`Motion::action_s`], [`Motion::action_t`], [`Motion::action_w`] and
     /// `ccEnemyZ` as [`Motion::action_b`]; nothing for `ccEnemyL`.
     pub fn action(&mut self, me: usize) {
+        if self.first() {
+            self.act(me);
+            self.flush(me);
+            return;
+        }
         match Kind::of_row(self.ai.t, self.en(me).ene_id) {
             Kind::G => self.action_g(me),
             Kind::P => self.action_p(me),
@@ -2319,21 +2371,15 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             }
             _ => {}
         }
+        self.bob_eu(me);
+    }
+
+    /// Row 245 floats at 80, by 30.
+    fn bob_eu(&mut self, me: usize) {
         let e = self.e(me);
-        if e.ene_id != 245 {
-            return;
-        }
-        match e.act_num {
-            8 | 9 => set_dist(&mut e.zoffs, 0, K_0_08),
-            6 => {
-                if e.atk_num == 0 || e.atk_num == 1 {
-                    e.rad_cnt = deg2rad(rad2deg(e.rad_cnt).wrapping_add(291));
-                }
-            }
-            _ => {
-                e.rad_cnt = deg2rad(rad2deg(e.rad_cnt).wrapping_add(584));
-                e.zoffs = add(K_80, mul(K_30, piney_data::libm::sinf(e.rad_cnt)));
-            }
+        if e.ene_id == 245 {
+            let attacks = matches!(e.atk_num, 0 | 1);
+            bob(e, (K_80, K_30), K_0_08, attacks);
         }
     }
 
@@ -2653,6 +2699,27 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         }
     }
 
+    /// A box's waiting clip: a mimic closes its lid first (12) after a walk.
+    fn box_wait(&mut self, me: usize) {
+        let e = self.e(me);
+        match e.ene_type {
+            0 => {
+                if e.act_cnt == 0 {
+                    e.anm_num = 6;
+                }
+            }
+            1 => {
+                if e.act_cnt == 0 {
+                    e.anm_num = if e.anm_num_old == 7 { 12 } else { 6 };
+                }
+                if e.anm_num_old == 12 && e.anm_flag != 0 {
+                    e.anm_num = 6;
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// A flinch that plays clip 8 and counts its first frame again
     /// (`ccEnemyT`, `ccEnemyW`).
     fn flinch_8(&mut self, me: usize) {
@@ -2677,17 +2744,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         let ty = self.en(me).ene_type;
         match self.en(me).act_num {
             0 => {
-                let e = self.e(me);
-                if ty == 0 && e.act_cnt == 0 {
-                    e.anm_num = 6;
-                } else if ty == 1 {
-                    if e.act_cnt == 0 {
-                        e.anm_num = if e.anm_num_old == 7 { 12 } else { 6 };
-                    }
-                    if e.anm_num_old == 12 && e.anm_flag != 0 {
-                        e.anm_num = 6;
-                    }
-                }
+                self.box_wait(me);
                 self.face_or_stop(me, K_0_3);
             }
             2 => {
@@ -2802,22 +2859,17 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             8 => self.dying(me),
             _ => {}
         }
-        let e = self.e(me);
-        if e.ene_type == 0 || e.ene_type == 1 {
-            match e.act_num {
-                8 | 9 => set_dist(&mut e.zoffs, 0, K_0_1),
-                6 => {
-                    if e.atk_num == 0 {
-                        e.rad_cnt = deg2rad(rad2deg(e.rad_cnt).wrapping_add(291));
-                    }
-                }
-                _ => {
-                    e.rad_cnt = deg2rad(rad2deg(e.rad_cnt).wrapping_add(584));
-                    e.zoffs = add(K_100, mul(K_60, piney_data::libm::sinf(e.rad_cnt)));
-                }
-            }
-        }
+        self.bob_w(me);
         self.walk_flag(me);
+    }
+
+    /// The first two types of ghost float at 100, by 60.
+    fn bob_w(&mut self, me: usize) {
+        let e = self.e(me);
+        if matches!(e.ene_type, 0 | 1) {
+            let attacks = e.atk_num == 0;
+            bob(e, (K_100, K_60), K_0_1, attacks);
+        }
     }
 
     /// `ccEnemyD::exclusive()` (0x004446a0) after the controllers: a type
@@ -3001,7 +3053,12 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             let at = self.dust_at(me);
             self.call(me, Call::DustCtrl { flag: 0, at });
         }
+        if self.first() {
+            self.raise_dust(me, kind, false);
+        }
         match kind {
+            Kind::H | Kind::L if self.first() => self.excl_breath(me, kind),
+            Kind::D | Kind::F if self.first() => {}
             Kind::F => self.excl_f(me),
             Kind::C => self.excl_c(me),
             Kind::H => self.excl_h(me),
@@ -3114,8 +3171,11 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         };
         let think_max = self.think(me).max_spd;
         let puppet = self.ai.world.puppet_show;
+        let first = self.ai.t.volume.first();
         let e = self.e(me);
-        e.life_rate = div(from_int(i32::from(hp)), from_int(i32::from(max_hp)));
+        if !first {
+            e.life_rate = div(from_int(i32::from(hp)), from_int(i32::from(max_hp)));
+        }
         e.max_spd = mul(speed_value, mul(think_max, e.hit_spd));
         if e.atk_dellay > 0 {
             e.atk_dellay -= 1;
@@ -3280,7 +3340,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     /// The start of `ccEnemy::main()` (0x00432cd0), up to `think()`: as
     /// [`Ai::begin_frame`], with the race's `freeze()` ([`freeze_g`] for a
-    /// goblin) and the affects of `routineEnemy`'s timers (`CalcReal(0)`:
+    /// goblin, but on Japan's Vol. 1) and the affects of `routineEnemy`'s timers (`CalcReal(0)`:
     /// poison, curse, regeneration) applied inside it, before `checkEnemy`. A
     /// Data Drain taken last frame ends it (the book's record, conditions
     /// cleared, off the lists, the drained form spawned).
@@ -3301,7 +3361,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             self.call(me, Call::Rule(Out::Remove));
             return Begin::Removed;
         }
-        let frozen = if Kind::of_row(self.ai.t, self.en(me).ene_id) == Kind::G {
+        let frozen = if !self.first() && Kind::of_row(self.ai.t, self.en(me).ene_id) == Kind::G {
             let mut e = self.ai.foes[me].take().expect("an enemy's state");
             let f = freeze_g(self.ai.scene, me, &mut e);
             self.ai.foes[me] = Some(e);
@@ -3319,16 +3379,26 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             ai::clear_target(self.e(me));
             self.ai.set_act(me, act::WAIT);
             self.flush(me);
+            let first = self.ai.t.volume.first();
             let e = self.e(me);
             e.speed = 0;
-            e.anm_num = 6;
-            e.anm_num_old = 0;
+            if !first {
+                e.anm_num = 6;
+                e.anm_num_old = 0;
+            }
             return Begin::Frozen { ret: 0 };
         }
         self.routine(me);
         self.ai.check_enemy(me);
         self.flush(me);
-        if !self.ai.scene.chars[me].enemy_drained() {
+        let drained = if self.ai.t.volume.first() {
+            let drained = self.ai.take_affect(me);
+            self.flush(me);
+            drained
+        } else {
+            self.ai.scene.chars[me].enemy_drained()
+        };
+        if !drained {
             return Begin::Continue;
         }
         let ene_id = self.en(me).ene_id;
@@ -3350,7 +3420,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         ent.ty = 0;
         ent.id = did;
         e.fade_flag = 0;
-        let drain_cnt = if self.ai.t.check_drain_enemy(did) { 60 } else { 30 };
+        let drain_cnt = ai::drain_grace(self.ai.t, did);
         self.call(me, Call::Rule(Out::DrainSpawn(DrainSpawn { ent, drain_cnt })));
         Begin::Drained
     }
@@ -3374,8 +3444,13 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         self.flush(me);
         self.ai.interrupt_think(me);
         self.flush(me);
-        self.action(me);
-        self.ai.end_action(me);
+        if self.first() {
+            self.ai.end_action(me);
+            self.action(me);
+        } else {
+            self.action(me);
+            self.ai.end_action(me);
+        }
         self.move_enemy(me);
         self.anim_enemy(me);
         if self.en(me).disp_sw {

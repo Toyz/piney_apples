@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem
-worklog: 722, 724, 725, 726, 728, 729
+worklog: 722, 724, 725, 726, 728, 729, 730
 ---
 
 # How Japanese Vol. 1 differs
@@ -365,6 +365,85 @@ those from 3 on are one lower. The port keeps America's numbers.
 - `ChatMessageModify` (0x005316d0) copies two bytes at a time, so a long line is
   cut at 80 bytes and never through a character.
 
+## The enemies' AI
+
+`ccEnemy` and its 22 races (gcmn enemy.cpp and enemy1.cpp - enemyZ.cpp,
+0x00411eb0 - 0x0042af00), against [Infection's](battle.md). All of this is
+Vol. 1 alone; America's Vol. 1 rewrote most of it.
+
+**A frame** (`ccEnemy::main`): the start, `think`, `interruptThink`, `action`,
+the step, the animation, the draw, `exclusive`. A hold is taken off before the
+race's `action`, America's after it. A gold goblin freezes like the others.
+
+**An affect** only leaves a mark; the foe takes the last one at the start of its
+own next frame. Without the resistant shield. A middle boss loses a tenth of a
+blow and never falls below half. The two affects of SP are the wrong way round
+for a foe: a curse (4) gives it SP and a regeneration (10) takes it. Kite's are
+right.
+
+**Deciding** (`defaultThink`, 0x00413770). There is no backing off, no crisis, no
+count of flinches and no rate of its life:
+
+| act | Vol. 1 |
+| --- | --- |
+| waits | beyond `atkRangeC` it chases, within `atkRangeA` it runs away, else attacks once `atkDellay` is 0 |
+| runs away | until the target is beyond `atkRangeB`, then attacks |
+| chases | until the target is within `atkRangeB`; from frame 301 one frame in eight it attacks anyway |
+| goes home | until within `territory`; from frame 301 it gives up by a coin every 32 frames |
+| attacks | until the clip ends or for 301 frames (240) |
+
+Every `setAct` starts the count again, even of the act it is in. An attack with
+no skill ready is a wait. A blow makes any foe that is not attacking flinch,
+whatever its level, and so does a miss.
+
+**Choosing** (`selectAttack`, 0x00414fb0). A heal or a revival first, else
+`ccRand() % n` of the `n` skills that are ready. The remainder keeps the sign, so
+half the draws are below 0 and choose nothing, but those that divide. The shares
+America gives each skill are not there. A buff or a debuff goes to anyone in
+range by the lowest draw, whether they have it or not; a heal to the foe with the
+least left, under half. A target is given up only when the one listed member is
+down. A guest that cannot die is not spared.
+
+**Stepping** (`moveEnemy`, 0x00412ff0). Up to six tries against the other bodies.
+Each hit pushes the foe off, turns it the way it was pushed, slows it by 0.001 of
+its radius and shrinks its body by a tenth. The last push counts twice in the
+player's frame. It does not test the walls at all; America's asks for a line
+past them on every step.
+
+**Running away** (`actEscape`, 0x00415970) is straight from the target at 1.0 to
+1.4 of `maxSpd`, turning by -0.075 to 0.325 of the way a frame: now and then it
+turns a little towards it. America's slides, circles or
+runs by how pressed the foe is.
+
+**Steering.** Every race follows one plan and has only rates of its own: how fast
+it turns, how fast its speed changes, and how much a turn still to make slows it.
+America gave most races their own code. The rates are the `Gait`s of
+`crates/piney-battle/src/enemy/motion/first.rs`. What stands out:
+
+- A wanderer keeps a scatter of a quarter turn (golems and dragons an eighth, a
+  ghost a half) every 16 frames.
+- The first row of eight races runs into its attack: at 40 from beyond 200 for 32
+  frames (the bats at 30 for 48, the menhirs from 250 for 24, race P for 16 from
+  any distance, the undead at 1.5 `maxSpd` from beyond `atkRangeA`).
+- The first two ghosts rush in attack 0 at 1.2 `maxSpd`.
+- A box of any type stops running away after 49 frames; America's only the mimic.
+- A scorpion makes no sound as it slides off.
+
+**Gold goblins** (`thinkEGGold`, 0x00423500; `moveEGGold`, 0x00423a60) are the
+rows 131 to 138, 140 to 143, 147 to 150 and 154 to 157. They have no hoard and no
+tricks. Only type 4 ever attacks; the others run as soon as the target is within
+`atkRangeC`. They run twice a frame, once by 0.6 and once by 0.8, faster and
+straighter the nearer the target is, and on odd frames look for another target by
+a coin.
+
+**Dust.** There is no controller. `ccEnemyGenerateDust` (0x00418940) raises a ring
+for every row of the clip that is playing, each time its period comes round
+between its first frame and its last.
+
+**Dogs, wyrms and dragons.** A dog breathes from both heads at once, in attack 4;
+America's takes turns. The dragons rise in attack 4. The breaths do not ask
+whether the foe can be seen.
+
 ## A fight
 
 `ccChar`'s and `ccSkill`'s rules, against [Infection's](battle.md). All of this
@@ -560,7 +639,8 @@ entry), `test_toppage_rs.py` (the top page and the board),
 `test_evcam_rs.py` (the event cameras), `test_battle_party_ai_rs.py`,
 `test_battle_chat_rs.py`, `test_battle_navi_rs.py` (the party's AI),
 `test_battle_rs.py`, `test_battle_flow_rs.py`, `test_battle_fellow_rs.py`,
-`test_battle_kite_rs.py` (a fight), `test_effect_rs.py`,
+`test_battle_kite_rs.py` (a fight), `test_battle_enemy_ai_rs.py`,
+`test_battle_enemy_motion_rs.py` (the enemies), `test_effect_rs.py`,
 `test_effect_draw_rs.py`, `test_effect_hit_rs.py`, `test_effect_str_rs.py`,
 `test_effect_skill_rs.py`, `test_effect_particle_rs.py`,
 `test_effect_misc_rs.py`, `test_effect_spell_rs.py` (effects and the attack
