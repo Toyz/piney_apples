@@ -436,10 +436,10 @@ fn glyph_rows(s: &mut Spr, width: i32, wi: i32) {
     s.set_grid(Grid::cells((width, 16), (0, 0), wi));
 }
 
-/// `ccKanji::SetClm(c, u, v, wi)` for a kt 2 / 3 kanji (12 x 20 glyph
-/// cells, the large font).
+/// `ccKanji::SetClm(c, u, v, wi)` for the large font (kt 2 and 3, 1 in
+/// Japan): glyphs 12 x 20 texels, 20 x 20 on Japan's discs.
 pub fn set_clm_large(s: &mut Spr, c: i32, u: i32, v: i32, wi: i32) {
-    let (w, h) = (12, 20);
+    let (w, h) = (s.volume.region().pick(12, 20), 20);
     s.sx = (c * w) as f32;
     s.su = c * w;
     s.sy = h as f32;

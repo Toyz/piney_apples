@@ -2,8 +2,8 @@
 title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
-covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734
+covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735
 ---
 
 # How Japanese Vol. 1 differs
@@ -673,6 +673,38 @@ the enemies keep their conditions.
 - The loss of 1000 experience takes a level whatever Kite has, and at level 1
   gives him the 1000.
 
+### CHAT
+
+- There are no orders about equipment. In a town the page is one window of two
+  orders, without members or tabs.
+- A member's own orders are four in a battle and one outside it: "use a skill".
+- The nearest 16 of anything are looked at for a target, later the nearest 16
+  enemies.
+- An area skill ordered so does not mark its other targets.
+- The lesson of the skills lists the Sprite Ocarina's order too, and casts
+  skill 154, which later is 155.
+
+### The Chaos Gate
+
+The address is in large letters, and its words stay as solid as the windows as
+the steps change. The enemies' level is looked up every frame. The list of the
+places visited keeps no story area.
+
+**The gate hack** wakes the scene before its last flash, so the picture breaks
+up as it moves, and stops it again once the screen is black. Its buttons are
+in the large font, with circle for "Execute" and cross for "Cancel".
+
+### The Ryu Books
+
+Numbers are in full width with their unit after them, in the text's own font.
+Book VII says the springs in one line less.
+
+`PadControl08` (0x003f36c0) reads Book VIII's pages differently. It asks its
+menu without a wait, and then once more what is open by then. So cancel can
+close the food page while that is still opening, which leaves its window one
+cell wide of its place, and a press that closes a page can also move the menu
+beneath it.
+
 ## Effects
 
 `ccEffectCtrl` and the spells, against [Infection's](effects.md). All of this is
@@ -841,5 +873,5 @@ mails, LOG IN and Orca's first talk.
 
 ## Unknown
 
-- The field's rules: the gate, CHAT, the shops, dungeons.
+- The field's rules: the shops, talking, dungeons.
 - What the Parody Mode scenes show.

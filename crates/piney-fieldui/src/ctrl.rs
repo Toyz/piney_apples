@@ -451,6 +451,8 @@ pub struct MenuCtrl {
     /// The setting kanji's `kt` (+0xd4) as each last `Extract`ed: 3 the
     /// large fixed font (the Flag Race's stars), else 0.
     pub setting_kt: [i32; 8],
+    /// `menuKanji`'s, the same.
+    pub menu_kt: i32,
     /// The face texture each `menuFace` holds (`menuFaceCcsList` row, -1
     /// none).
     pub face_tex: [i32; 4],
@@ -608,6 +610,7 @@ impl MenuCtrl {
             name_pr_text: Vec::new(),
             setting_text: vec![Vec::new(); 8],
             setting_kt: [0; 8],
+            menu_kt: 0,
             face_tex: [-1; 4],
             cursor: Cursor::default(),
             cursor_pr: Cursor::default(),

@@ -28,6 +28,18 @@ pub struct Book {
     pub stream_cluts: &'static [&'static str],
     /// `ccThBook`'s stream for the first book's cover (the book's is this + the book): 112 on Infection, 118 from Mutation on.
     pub cover_stream: i32,
+    /// `bookCountOverMsg0`: a reward's count of times is past. Alike on every volume.
+    pub over_times: &'static str,
+    /// `bookCountOverMsg1`: of hours. Alike on every volume.
+    pub over_hours: &'static str,
+    /// `bookCountOverMsg2`: of people. Alike on every volume.
+    pub over_people: &'static str,
+    /// `bookCountOverMsg3`: of foes. Alike on every volume.
+    pub over_foes: &'static str,
+    /// `bookCountOverMsg4`: of GP. Alike on every volume.
+    pub over_gp: &'static str,
+    /// `bookCountOverMsg5`: of things. Alike on every volume.
+    pub over_things: &'static str,
     /// `bookTitle1` Alike on every volume.
     pub title1: &'static str,
     /// `bookAreaMsg` Alike on every volume.

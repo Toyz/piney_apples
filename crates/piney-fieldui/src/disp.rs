@@ -50,6 +50,7 @@ fn send(m: &mut MenuCtrl, obj: Obj) {
     if matches!(obj, Obj::MenuKanji | Obj::MenuKanjiPr | Obj::NameKanji | Obj::NameKanjiPr | Obj::Setting(_)) {
         let kt = match obj {
             Obj::Setting(k) => m.setting_kt.get(k as usize).copied().unwrap_or(0),
+            Obj::MenuKanji => m.menu_kt,
             _ => 0,
         };
         m.draws.push(Draw::Kanji { obj, text, packets, kt });
@@ -158,6 +159,7 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     // Each Extract leaves its kanji's kt at 0 again (the Flag Race's page
     // sets 3 for its stars).
     m.setting_kt = [0; 8];
+    m.menu_kt = 0;
     let menu_idx = m.list_at(m.menu);
     let game = x.world.game;
     // The battle band's clock.

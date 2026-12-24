@@ -5210,6 +5210,17 @@ const BOOK_TEXTS: &[(&str, u32, &str)] = &[
     ("movie_notice", 0x0037_8160, "`bookMovieNotice`"),
 ];
 
+/// What a reward's window says after its count on a Japanese volume, by what
+/// was counted; America's messages hold their own ends.
+const BOOK_OVER: [(&str, &str, &str); 6] = [
+    ("over_times", "bookCountOverMsg0", "`bookCountOverMsg0`: a reward's count of times is past."),
+    ("over_hours", "bookCountOverMsg1", "`bookCountOverMsg1`: of hours."),
+    ("over_people", "bookCountOverMsg2", "`bookCountOverMsg2`: of people."),
+    ("over_foes", "bookCountOverMsg3", "`bookCountOverMsg3`: of foes."),
+    ("over_gp", "bookCountOverMsg4", "`bookCountOverMsg4`: of GP."),
+    ("over_things", "bookCountOverMsg5", "`bookCountOverMsg5`: of things."),
+];
+
 /// The Ryu Books' messages (gcmn `ccMsgData`: `emode`, then `str[4]` at
 /// +8; `str[1..3]` are the window's lines).
 const BOOK_MSGS: &[(&str, u32, &str)] = &[
@@ -5355,6 +5366,9 @@ fn book(cx: &Gen) -> Group {
             "`ccThBook`'s stream for the first book's cover (the book's is this + the book): 112 on Infection, 118 from Mutation on.",
         ),
     ];
+    for (name, own, doc) in BOOK_OVER {
+        v.push(japan_only(name, own, ptr(cstr()), GCMN, doc));
+    }
     for &(name, inf, doc) in BOOK_TEXTS {
         v.push(e(name, inf, ptr(cstr()), GCMN, doc));
     }

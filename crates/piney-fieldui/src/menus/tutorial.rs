@@ -306,7 +306,8 @@ pub fn personal_menu_ts(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.req.push(Request::TargetFix(true));
             x.change_target(None);
             m.menu_status = 0;
-            m.reverse_head = 254;
+            // All rows but the first, of eight or of Vol. 1 of Japan's seven.
+            m.reverse_head = if m.volume.first() { 126 } else { 254 };
             open(m, x, 3, 34);
             m.proccess += 1;
         }
@@ -445,6 +446,8 @@ pub fn target_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// heal) goes on: the member's order, and the menu shuts.
 pub fn chat_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.list_at(m.menu);
+    // Vol. 1 of Japan lists the Sprite Ocarina's order here too.
+    let orders = if m.volume.first() { 8 } else { 7 };
     match m.proccess {
         0 => {
             open(m, x, 3, 45);
@@ -466,8 +469,8 @@ pub fn chat_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 l.page = 0;
                 l.page_num = 3;
                 l.x = 12;
-                l.y = 7;
-                l.my = 7;
+                l.y = orders;
+                l.my = orders;
                 m.exception_disp = 2;
                 m.reverse_head = 4093;
                 change(m, x, 3, 46);
@@ -493,7 +496,7 @@ pub fn chat_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             match l.page {
                 0 => {
                     m.reverse_head = 4093;
-                    l.my = 7;
+                    l.my = orders;
                 }
                 1 | 2 => {
                     m.reverse_head = 4095;
@@ -554,7 +557,8 @@ pub fn chat_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// ChatMenuT's frames after its breath: the flips back (when it woke the
 /// tasks), `Disp; Breath` until `n` is 0, then the order: member 1 to
-/// cast skill 155 on the player (`RequestChatCmd(5)`).
+/// cast skill 155 (154 on Vol. 1 of Japan) on the player
+/// (`RequestChatCmd(5)`).
 pub fn chat_tail(m: &mut MenuCtrl, woke: bool, n: u8, x: &mut Ctx) -> Option<Cont> {
     if woke {
         m.still = 0;
@@ -565,7 +569,8 @@ pub fn chat_tail(m: &mut MenuCtrl, woke: bool, n: u8, x: &mut Ctx) -> Option<Con
         return Some(Cont { woke: false, cursors: false, after: After::ChatT(n - 1) });
     }
     if let (Some(c), Some(p)) = (&x.world.party[1], &x.world.party[0]) {
-        x.req.push(Request::ChatOrder { member: c.handle, cmd: 5, target: p.handle, skill: 155 });
+        let skill = if m.volume.first() { 154 } else { 155 };
+        x.req.push(Request::ChatOrder { member: c.handle, cmd: 5, target: p.handle, skill });
     }
     m.wait_count = 0;
     m.proccess = 21;

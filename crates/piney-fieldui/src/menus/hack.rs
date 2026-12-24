@@ -20,10 +20,10 @@ use piney_desktop::eef::{add, div, from_int, mul, sub};
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BUZZ};
 use crate::menus::check_operate;
-use crate::menus::gate::{AREA_COUNT, PROTECT_AREA};
+use crate::menus::gate::{AREA_COUNT, GateAfter, PROTECT_AREA, wake_breath};
 use crate::menus::personal::{check_fade, delete_fade};
 use crate::menus::system::extract_menu;
-use crate::spr::{Grid, Obj, Spr, font_type, make_num, set_clm};
+use crate::spr::{Grid, Obj, Spr, font_type, make_num, set_clm, set_clm_large};
 use crate::window::set_type;
 
 /// `flGtHackMenu`'s file.
@@ -568,6 +568,12 @@ pub fn gt_hack_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 x.se(SE_BUZZ);
                 m.temp[4] += 1;
             }
+            if m.temp[4] >= 4 && m.volume.first() {
+                // Vol. 1 of Japan wakes the scene first, for its last look
+                // to break up, and puts it to sleep again when black.
+                m.bg_status = 3;
+                return wake_breath(m, x, GateAfter::Proccess(2));
+            }
             if m.temp[4] >= 4 {
                 m.bg_status = 3;
                 m.proccess += 1;
@@ -612,8 +618,12 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
             }
             m.note(|| "[\"close_chat\"]".into());
             noise(m, x, 0);
-            m.still = 0;
-            x.req.push(Request::Still(false));
+            if m.volume.first() {
+                x.req.push(Request::SleepAll);
+            } else {
+                m.still = 0;
+                x.req.push(Request::Still(false));
+            }
             x.req.push(Request::WorldHidden(true));
             wait(Resume::Black(1))
         }
@@ -758,45 +768,60 @@ fn hacked(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     x.req.push(Request::DeleteNoPartyMember);
     x.req.push(Request::GateHacked);
-    x.req.push(Request::GateHackSound(2));
+    let first = m.volume.first();
+    if !first {
+        x.req.push(Request::GateHackSound(2));
+    }
     let v = (i32::from(x.save.save.i16(AREA_COUNT)) + 1).min(10000);
     x.save.save.set_i16(AREA_COUNT, v as i16);
     x.req.push(Request::GoToArea([m.temp[0], m.temp[1], m.temp[2]]));
+    if first {
+        x.req.push(Request::GateHackSound(2));
+    }
 }
 
 /// `GtHackMenuDisp`: the button bar under the screen, "Rotate",
-/// "Add/Subtract", "Execute", "Cancel" beside the pad's marks.
+/// "Add/Subtract", "Execute", "Cancel" beside the pad's marks. On Vol. 1 of
+/// Japan in the large font, circle for "Execute" and cross for "Cancel".
 pub fn gt_hack_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let a = m.alpha;
+    let first = m.volume.first();
     extract_menu(m, x.texts.hack.bar.clone());
+    if first {
+        m.menu_kt = 1;
+        set_clm_large(&mut m.kanji, 6, 0, 0, 1);
+    } else {
+        set_clm(&mut m.kanji, 12, 1);
+    }
+    let (bar, dy) = if first { ([66.0, 194.0, 304.0, 416.0], 400.0) } else { ([68.0, 180.0, 314.0, 418.0], 402.0) };
     let k = &mut m.kanji;
-    set_clm(k, 12, 1);
     k.set_colour(COL_TEXT);
     k.set_alpha(a);
-    for (i, dx) in [68.0, 180.0, 314.0, 418.0].into_iter().enumerate() {
+    for (i, dx) in bar.into_iter().enumerate() {
         k.dx = dx;
-        k.dy = 402.0;
+        k.dy = dy;
         k.make_packet(i as i32);
     }
     let w = &mut m.win;
     set_type(w, 2);
     // The D-pad twice: its left and right lit by "Rotate", its up and down
     // by "Add/Subtract".
+    let pad = if first { 160.0 } else { 144.0 };
     w.set_colour(COL_SHORT);
     w.set_alpha(a);
-    for (dx, dy, c) in [(32.0, 404.0, 20), (50.0, 404.0, 22), (153.0, 395.0, 21), (153.0, 413.0, 23)] {
+    for (dx, dy, c) in [(32.0, 404.0, 20), (50.0, 404.0, 22), (pad + 9.0, 395.0, 21), (pad + 9.0, 413.0, 23)] {
         w.dx = dx;
         w.dy = dy;
         w.make_packet(c);
     }
     w.set_colour(COL_TEXT);
     for (dx, dy, c) in [
-        (144.0, 404.0, 20),
-        (162.0, 404.0, 22),
+        (pad, 404.0, 20),
+        (pad + 18.0, 404.0, 22),
         (41.0, 395.0, 21),
         (41.0, 413.0, 23),
-        (296.0, 402.0, 19),
-        (400.0, 402.0, 16),
+        (if first { 288.0 } else { 296.0 }, 402.0, x.texts.volume.region().pick(19, 16)),
+        (400.0, 402.0, x.texts.volume.region().pick(16, 19)),
     ] {
         w.dx = dx;
         w.dy = dy;

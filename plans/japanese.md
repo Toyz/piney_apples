@@ -144,7 +144,7 @@ it is now.
   ([enemies and objects](../docs/engine/japanese-vol1.md#how-enemies-and-objects-are-made)).
 - **Skeith**, the only boss of Vol. 1, is done with his camera and his effects
   ([Skeith](../docs/engine/japanese-vol1.md#skeith)).
-- **The menus** are begun: the HUD, a battle's, PERSONAL's and the Spring
+- **The menus** are begun: all but the options, the shops and talking
   ([the field's menus](../docs/engine/japanese-vol1.md#the-fields-menus)).
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done

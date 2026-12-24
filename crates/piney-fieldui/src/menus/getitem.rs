@@ -675,7 +675,10 @@ pub fn item_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
             m.trap_num = -1;
-            if let Some(t) = open_target(m, x) {
+            // Japan's Vol. 1 does not ask whether it was trapped.
+            if let Some(t) = open_target(m, x)
+                && !x.texts.volume.first()
+            {
                 m.trap_num = t.trap;
             }
         }

@@ -266,9 +266,43 @@ pub(super) fn wide_digits(ascii: &[u8]) -> Vec<u8> {
     ascii.iter().flat_map(|&d| if d == b' ' { [0x81, 0x40] } else { [0x82, d - b'0' + 0x4f] }).collect()
 }
 
+/// Digits, spaces and `-+:/` in full width, `*#>%` with `marks`; any other
+/// byte as it is (no second byte of a character is one of these).
+pub(super) fn full_width(text: &[u8], marks: bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(2 * text.len());
+    for &c in text {
+        let sign = match c {
+            b'0'..=b'9' | b' ' => {
+                out.extend(wide_digits(&[c]));
+                continue;
+            }
+            b'-' => 0x7c,
+            b'+' => 0x7b,
+            b':' => 0x46,
+            b'/' => 0x5e,
+            b'*' if marks => 0x96,
+            b'#' if marks => 0x94,
+            b'>' if marks => 0x84,
+            b'%' if marks => 0x93,
+            _ => {
+                out.push(c);
+                continue;
+            }
+        };
+        out.extend([0x81, sign]);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numbers_go_full_width_and_text_stays() {
+        assert_eq!(full_width(b"1 2:\x89\xf1#", false), b"\x82\x50\x81\x40\x82\x51\x81\x46\x89\xf1#");
+        assert_eq!(full_width(b"*#>%", true), b"\x81\x96\x81\x94\x81\x84\x81\x93");
+    }
 
     fn sheets() -> Option<Sheets> {
         piney_data::store::has_tables(Volume::InfJp).then(|| Sheets::of(Volume::InfJp))

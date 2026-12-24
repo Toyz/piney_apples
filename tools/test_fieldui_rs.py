@@ -748,7 +748,7 @@ class Game:
             self.rows[c.id] = row
         # personality->ai (+296): manualSW set.
         ai = self.alloc(0x260)
-        m.store(a + 296, 4, ai)
+        m.store(a + volume.member("ccSpcChar", 296), 4, ai)
         m.store(ai, 1, 1)
         self.ais[ai] = c.handle
         # spcParam[id].base.name, which the panels measure.

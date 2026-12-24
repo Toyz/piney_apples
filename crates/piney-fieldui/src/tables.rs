@@ -21,6 +21,8 @@ pub const MENU_FACES: usize = 19;
 /// spaces, "."; and the item windows': "#G", "#W!", "#W.", "#W?".
 pub const GT_HASH_B: &[u8] = b"#B";
 pub const GT_SPACE: &[u8] = b" ";
+/// Between an address's words on Japan's discs: a full-width space.
+pub const GT_SPACE_WIDE: &[u8] = &[0x81, 0x40];
 pub const GT_SPACES16: &[u8] = b"                ";
 pub const GT_DOT: &[u8] = b".";
 pub const GI_GREEN: &[u8] = b"#G";
@@ -457,7 +459,7 @@ impl Texts {
                 lines: three(r.msg.str.unwrap_or_default()),
             }),
             gt_hash_b: GT_HASH_B.to_vec(),
-            gt_space: GT_SPACE.to_vec(),
+            gt_space: volume.region().pick(GT_SPACE, GT_SPACE_WIDE).to_vec(),
             gt_word: GT_WORD.to_vec(),
             gt_spaces16: GT_SPACES16.to_vec(),
             gt_status: GT_STATUS.to_vec(),

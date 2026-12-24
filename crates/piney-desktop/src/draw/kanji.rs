@@ -410,6 +410,17 @@ pub fn colon(v: Volume) -> &'static [u8] {
     }
 }
 
+/// `text` with its digits, spaces and the signs `-+:/` in full width, as the
+/// Japanese menus write numbers (`hankaku2zenkaku`, INFJ gcmn 0x003ec980).
+pub fn full_width(text: &[u8]) -> Vec<u8> {
+    japan::full_width(text, false)
+}
+
+/// [`full_width`] with `*#>%` too (`hankaku2zenkaku2`, 0x003ecdd0).
+pub fn full_width_marks(text: &[u8]) -> Vec<u8> {
+    japan::full_width(text, true)
+}
+
 /// A save's play time from its sixtieths of a second, "HHH:MM:SS" as the save
 /// screens write it, the hours' leading zeros as spaces; in full width with a
 /// full-width colon on a Japanese disc.

@@ -4,7 +4,9 @@
 //! CHAT's Members page opens 71 on the `chatMember`th member; the order
 //! goes out as `RequestChatCmd(member, chatAction, target, chatSkill)` with
 //! the player's line in the balloon. The rows, warnings and candidates are
-//! in docs/engine/field-ui.md (a member's orders).
+//! in docs/engine/field-ui.md (a member's orders). Vol. 1 of Japan has
+//! four rows in a battle and one outside, its lines put the name first and
+//! an area skill's other targets are not marked.
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
@@ -13,6 +15,7 @@ use crate::menus::chat::shut;
 use crate::menus::skill::set_skill_list_fit;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::world::CharInfo;
+use piney_data::volume::Region;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The `chatMember`th filled slot of 1 and 2 and its index (0 or 1); not
@@ -42,7 +45,7 @@ fn warn(m: &mut MenuCtrl, x: &mut Ctx) {
         return;
     }
     let w = m.wait_count;
-    if w == 0 {
+    if w == 0 || x.texts.volume.first() {
         let d = x.texts.dead_info.clone();
         m.open_info(x, [Some(&d), None, None, None]);
     } else {
@@ -90,7 +93,9 @@ fn open_list(m: &mut MenuCtrl, menu: i16) {
 /// 71's rows by where the party is: `chatMenuStr` pieces.
 fn rows(x: &Ctx) -> &'static [usize] {
     let g = &x.world.game;
-    if g.area == 0 {
+    if x.texts.volume.first() {
+        if g.in_battle != 0 { &[14, 15, 12, 13] } else { &[13] }
+    } else if g.area == 0 {
         &[18]
     } else if g.in_battle != 0 {
         &[13, 18, 1, 12, 14, 15]
@@ -102,6 +107,10 @@ fn rows(x: &Ctx) -> &'static [usize] {
 /// 71's order under the cursor (`chatAction`), `None` past the rows.
 fn action(x: &Ctx, sel: i16) -> Option<i16> {
     let g = &x.world.game;
+    if x.texts.volume.first() {
+        let kept = &[3, 4, 11, 5];
+        return if g.in_battle == 0 { Some(5) } else { kept.get(sel.max(0) as usize).copied() };
+    }
     if g.area == 0 {
         return Some(20);
     }
@@ -129,7 +138,11 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[i].y = n;
             let dead = c.condition[0] != 0;
             let g = x.world.game;
-            if g.area == 0 {
+            if x.texts.volume.first() {
+                if dead {
+                    m.reverse_head |= if g.in_battle != 0 { 0xc } else { 1 };
+                }
+            } else if g.area == 0 {
                 if c.check_change_equip() != 0 {
                     m.reverse_head |= 1;
                 }
@@ -215,7 +228,15 @@ fn order(m: &mut MenuCtrl, x: &mut Ctx, member: Option<&CharInfo>, slot: i32) ->
             _ => refuse(m, 2),
         }
     };
-    let refused = if g.area == 0 {
+    let refused = if x.texts.volume.first() {
+        let target = if g.in_battle != 0 { matches!(sel, 2 | 3) } else { sel == 0 };
+        if target && dead {
+            // `waitCount` stays; the warning is the same one whatever it is.
+            let w = m.wait_count;
+            return refuse(m, w);
+        }
+        None
+    } else if g.area == 0 {
         if sel == 0 { equip(m) } else { None }
     } else if g.in_battle != 0 {
         match sel {
@@ -262,6 +283,7 @@ fn order(m: &mut MenuCtrl, x: &mut Ctx, member: Option<&CharInfo>, slot: i32) ->
             }
             line.extend_from_slice(&piece(&x.texts.chat_action, 0));
             let k = match cmd {
+                _ if x.texts.volume.first() => sel.max(0) as usize + 7,
                 16 => 9,
                 3 => 7,
                 _ => 8,
@@ -289,7 +311,9 @@ fn member_by_count(m: &MenuCtrl, x: &Ctx) -> Option<CharInfo> {
 pub fn help1(m: &mut MenuCtrl, x: &mut Ctx) {
     let sel = m.list().select;
     let g = x.world.game;
-    let k: i32 = if g.area == 0 {
+    let k: i32 = if x.texts.volume.first() {
+        if g.in_battle != 0 { i32::from(sel) + 10 } else { 13 }
+    } else if g.area == 0 {
         17
     } else if g.in_battle != 0 {
         match sel {
@@ -321,6 +345,7 @@ fn disp_help(m: &mut MenuCtrl, x: &mut Ctx, k: i32) {
 /// `ChatMenu2` (menu 72).
 pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
+    let first = x.texts.volume.first();
     let (member, _) = member_of(m, x);
     match m.proccess {
         0 => {
@@ -328,12 +353,13 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.back_to_list();
                 return Flow::Done;
             };
+            m.menu_status = if first { 1 } else { m.menu_status };
             let pc = c.id.max(0) as usize;
             let known = (0..items::SKILL_SLOTS).filter(|&k| items::save_skill(x.save, pc, k) >= 0).count();
             if known == 0 {
                 let w = x.texts.chat_warn[0].clone();
                 m.open_info(x, [Some(&w[0]), None, None, None]);
-                m.proccess = 11;
+                m.proccess = if first { 10 } else { 11 };
                 return Flow::Done;
             }
             m.exception_disp = 1;
@@ -413,7 +439,11 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let w = m.wait_count;
             m.wait_count += 1;
             if w >= 7 {
-                m.back_to_list();
+                if first {
+                    m.proccess = 0;
+                } else {
+                    m.back_to_list();
+                }
             }
             Flow::Done
         }
@@ -438,7 +468,10 @@ fn candidates(m: &MenuCtrl, x: &Ctx) -> Vec<CharInfo> {
         }
         return out;
     }
-    for c in &w.sorted {
+    // Vol. 1 of Japan looks at the nearest 16 of anything, the later
+    // programs at the nearest 16 enemies.
+    let near = if x.texts.volume.first() { 16 } else { usize::MAX };
+    for c in w.sorted.iter().take(near) {
         if piney_desktop::eef::le(c.cmnd_dist, 2200.0) && c.is(0xe0) && c.condition[0] == 0 && c.in_view {
             out.push(c.clone());
             if out.len() >= 16 {
@@ -478,6 +511,33 @@ fn sub_targets(m: &mut MenuCtrl, x: &Ctx) {
             }
         }
     }
+}
+
+/// The player's line after the member's name and its comma: `None` for an
+/// order that names nobody. Kite goes unnamed as a skill's target, the
+/// member is "yourself"; Japanese names the target first, English the verb.
+fn spoken(m: &MenuCtrl, x: &Ctx, member: Option<&CharInfo>, target: Option<&CharInfo>) -> Option<Vec<u8>> {
+    let t = &x.texts;
+    let act = |k: usize| piece(&t.chat_action, k);
+    let japan = t.volume.region() == Region::Japan;
+    let name = target.map(|c| c.name.clone()).unwrap_or_default();
+    let is = |c: Option<&CharInfo>| target.zip(c).is_some_and(|(t, c)| t.handle == c.handle);
+    let line = match m.chat_mem[1] {
+        11 if japan => [name, act(1)].concat(),
+        11 => [act(1), name, act(10)].concat(),
+        5 => {
+            let skill = t.items.skill(i32::from(m.chat_mem[2])).map(|p| p.name.clone()).unwrap_or_default();
+            let on = if is(member) { act(2) } else { name };
+            match (is(x.world.party[0].as_ref()), japan) {
+                (true, true) => [skill, act(4)].concat(),
+                (false, true) => [on, act(3), skill, act(4)].concat(),
+                (true, false) => [act(4), skill, act(10)].concat(),
+                (false, false) => [act(4), skill, act(3), on, act(10)].concat(),
+            }
+        }
+        _ => return None,
+    };
+    Some(line)
 }
 
 /// `ChatMenu3` (menu 73).
@@ -530,7 +590,9 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     m.select_scr(0, 0, 0, x);
     let sel = m.lists[i].select.max(0) as usize;
     x.change_target(cands.get(sel));
-    sub_targets(m, x);
+    if !x.texts.volume.first() {
+        sub_targets(m, x);
+    }
     let (cancel, ok) = keys(x);
     if cancel {
         x.change_target(None);
@@ -552,34 +614,9 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             line.extend_from_slice(&c.name);
         }
         line.extend_from_slice(&piece(&t.chat_action, 0));
-        let tname = target.as_ref().map(|c| c.name.clone()).unwrap_or_default();
-        match m.chat_mem[1] {
-            11 => {
-                line.extend_from_slice(&piece(&t.chat_action, 1));
-                line.extend_from_slice(&tname);
-                line.extend_from_slice(&piece(&t.chat_action, 10));
-                crate::chat_msg::open_player(m, x, line);
-            }
-            5 => {
-                let skill = t.items.skill(i32::from(m.chat_mem[2])).map(|p| p.name.clone()).unwrap_or_default();
-                let player = x.world.party[0].as_ref().map(|c| c.handle);
-                let th = target.as_ref().map(|c| c.handle);
-                line.extend_from_slice(&piece(&t.chat_action, 4));
-                line.extend_from_slice(&skill);
-                if th.is_some() && th == player {
-                    line.extend_from_slice(&piece(&t.chat_action, 10));
-                } else {
-                    line.extend_from_slice(&piece(&t.chat_action, 3));
-                    if th.is_some() && th == member.as_ref().map(|c| c.handle) {
-                        line.extend_from_slice(&piece(&t.chat_action, 2));
-                    } else {
-                        line.extend_from_slice(&tname);
-                    }
-                    line.extend_from_slice(&piece(&t.chat_action, 10));
-                }
-                crate::chat_msg::open_player(m, x, line);
-            }
-            _ => {}
+        if let Some(rest) = spoken(m, x, member.as_ref(), target.as_ref()) {
+            line.extend_from_slice(&rest);
+            crate::chat_msg::open_player(m, x, line);
         }
         x.change_target(None);
         return shut(m, x);
