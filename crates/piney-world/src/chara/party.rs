@@ -334,17 +334,18 @@ impl Spcs {
 
     /// `inviteSpc(id)` (gcmn 0x005a08e0) for a registered character: its
     /// registry `partyFlag` 1, and the character's: leaving (-2) turns
-    /// `recallFlag` on, left (-1) comes back (`recallFlag` off, 1), outside
-    /// (0) joins (1). False when it is not registered (the town builds
-    /// one at the Chaos Gate first: `World::invite_new`) or not built.
-    fn invite(&mut self, id: i32, chars: &mut dyn SpcChars) -> bool {
+    /// `recallFlag` on, left (-1) comes back (`recallFlag` off but on
+    /// Japan's Vol. 1, 1), outside (0) joins (1). False when it is not
+    /// registered (the town builds one at the Chaos Gate first:
+    /// `World::invite_new`) or not built.
+    fn invite(&mut self, volume: Volume, id: i32, chars: &mut dyn SpcChars) -> bool {
         let Some(i) = self.find(id) else { return false };
         self.registry[i].party_flag = 1;
         let Some(c) = chars.spc(self.registry[i].id) else { return false };
         match *c.party_flag {
             -2 => *c.recall = true,
             -1 => {
-                *c.recall = false;
+                *c.recall &= volume.first();
                 *c.party_flag = 1;
             }
             0 => *c.party_flag = 1,
@@ -355,12 +356,12 @@ impl Spcs {
 
     /// `ccParty::AddMember(id)` (0x0059ce80): into the first empty slot
     /// through `inviteSpc`; the slot, or -1 (no slot, or no character).
-    pub fn add_member(&mut self, id: i32, chars: &mut dyn SpcChars) -> i32 {
+    pub fn add_member(&mut self, volume: Volume, id: i32, chars: &mut dyn SpcChars) -> i32 {
         for s in 0..SLOTS {
             if self.member_id[s] != -1 {
                 continue;
             }
-            if !self.invite(id, chars) {
+            if !self.invite(volume, id, chars) {
                 self.member_char[s] = None;
                 return -1;
             }
@@ -442,8 +443,8 @@ impl Spcs {
     /// `party_add pc` (`ccEvent::Execute` case 77, main 0x001af270, level
     /// 2): `ccParty::AddMember(pc)` (the menu face `SetMenuFace` is the
     /// field UI's).
-    pub fn party_add(&mut self, pc: i32, chars: &mut dyn SpcChars) -> i32 {
-        self.add_member(pc, chars)
+    pub fn party_add(&mut self, volume: Volume, pc: i32, chars: &mut dyn SpcChars) -> i32 {
+        self.add_member(volume, pc, chars)
     }
 
     /// `party_remove pc` (case 78, 0x001af2c8): a character's slot, all
@@ -746,7 +747,9 @@ impl crate::town::cast::TownCast {
     /// the gate's +0x40 and +0x60) moved 150 along the gate's heading plus
     /// `inviteOffsetTbl[slot]`, facing half a turn from the gate. The
     /// angle goes through `fptosi` as radians before `sinf` and `cosf`, so
-    /// only whole radians are used; x gains 150 sin, y loses 150 cos.
+    /// only whole radians are used; x gains 150 sin, y loses 150 cos. His AI
+    /// is a called one's (`inviteFlag`, `actType` 95, on Japan's Vol. 1 3,
+    /// no arrival line): he walks up to Kite and greets him there.
     pub(crate) fn invite_new(&mut self, world: &mut crate::world::World, code: i32) -> bool {
         use crate::ee::{deg2rad, from_int, rad2deg, to_int};
         let i = world.carry.gcmn.spcs.entry_spc(code);
@@ -765,6 +768,13 @@ impl crate::town::cast::TownCast {
             *c.pos = pos;
             c.set_dirc_z(facing as u16);
         });
+        let first = world.volume().first();
+        let who = world.combat.members.iter().find(|m| m.0 == id).map(|m| m.1);
+        if let Some(ai) = who.and_then(|w| world.combat.crew.ais.get_mut(&w)) {
+            ai.invite_flag = true;
+            ai.act_type = if first { 3 } else { 95 };
+            ai.arrival_chat_cnt = -1;
+        }
         true
     }
 }

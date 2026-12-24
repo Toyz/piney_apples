@@ -492,7 +492,7 @@ fn main() {
                         }
                         true
                     }
-                    Req::Add(code) => spcs.party_add(code.into(), chars) >= 0,
+                    Req::Add(code) => spcs.party_add(volume, code.into(), chars) >= 0,
                     Req::Talk { code, on, deg } => match chars.spc(i32::from(code)).and_then(|c| c.ai) {
                         Some(ai) => {
                             ai.talk_flag = on;

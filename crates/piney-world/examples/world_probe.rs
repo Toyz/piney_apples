@@ -488,7 +488,7 @@ fn main() {
             }
             // The party manager and the registry, then the calls on
             // chara/party.rs's `Spcs`.
-            Req::Party(q) => println!("{}", party_probe(&q)),
+            Req::Party(q) => println!("{}", party_probe(volume, &q)),
             // `gcmnload LOGIN`: gcmn's bss as a load of GCMN.PRG leaves it
             // (the carry's `GcmnBss::loaded`), then with log in's
             // `Initialise` and `InitParty` when LOGIN is 1.
@@ -1366,7 +1366,7 @@ fn gcmn_load_probe(log_in: bool) -> String {
 
 /// The `party` request ([`piney_world::chara::party::Spcs`] against `ccParty` and
 /// `ccSPC`).
-fn party_probe(q: &Party) -> String {
+fn party_probe(volume: piney_data::volume::Volume, q: &Party) -> String {
     use piney_world::chara::party::{Registry, SpcChars, Spcs};
     use piney_world::combat::spc::SpcRec;
     let mut s = Spcs::new_game();
@@ -1422,7 +1422,7 @@ fn party_probe(q: &Party) -> String {
     let mut ret = Vec::new();
     for &(op, arg) in &q.calls.0 {
         match op {
-            1 => ret.push(s.add_member(arg, &mut chars)),
+            1 => ret.push(s.add_member(volume, arg, &mut chars)),
             2 => {
                 s.del_member(arg, &mut chars);
                 ret.push(0);

@@ -184,11 +184,11 @@ pub struct World {
     /// starts: `entry_mc`, `entry`, and the event positions.
     pub(crate) event_entries: (Vec<[i16; 4]>, Vec<[i16; 4]>, Vec<piney_battle::enemy::entry::EvPos>),
     /// `compulsionGameOver` (main 0x00378c74): a game over forced from
-    /// outside the battle. Nothing the port runs sets it yet.
+    /// outside the battle (a Data Drain gone wrong, a key item lost).
     pub compulsion_game_over: bool,
-    /// `ccThGameCtrl` left its loop for the game over this frame (taken by
-    /// the runtime, which runs `ccThGameOver`).
-    pub(crate) game_over_signal: bool,
+    /// `ccThGameCtrl`'s step of the game over this frame (taken by the
+    /// runtime, which runs `ccThGameOver`).
+    pub(crate) game_over_step: Option<talk::OverStep>,
     /// `ccMenuCtrl::CheckMenuType()` as the field's menus showed it.
     pub(crate) menu_type: i32,
     /// `scFadeDef`'s elements as the frame starts ([`World::set_fades`]).
@@ -360,7 +360,7 @@ impl World {
             combat,
             event_entries: Default::default(),
             compulsion_game_over: false,
-            game_over_signal: false,
+            game_over_step: None,
             menu_type: -1,
             fades: Default::default(),
             count: 0,
@@ -631,7 +631,7 @@ impl World {
             combat,
             event_entries: Default::default(),
             compulsion_game_over: false,
-            game_over_signal: false,
+            game_over_step: None,
             menu_type: -1,
             fades: Default::default(),
             count: 0,
@@ -1120,9 +1120,9 @@ impl World {
         self.carry.scene
     }
 
-    /// Whether `ccThGameCtrl` signalled the game over this frame.
-    pub fn take_game_over(&mut self) -> bool {
-        std::mem::take(&mut self.game_over_signal)
+    /// `ccThGameCtrl`'s step of the game over this frame.
+    pub fn take_game_over(&mut self) -> Option<talk::OverStep> {
+        self.game_over_step.take()
     }
 
     /// `ccRand` and newlib's `rand`, for tasks the runtime runs itself.
@@ -1638,6 +1638,30 @@ impl World {
         self.targeting.map_test
     }
 
+    /// The map modes a scene starts with: the save's, on Japan's Vol. 1
+    /// `WORLD_MAN`'s own.
+    pub fn map_modes(&self) -> crate::map::MapModes {
+        if self.volume.first() {
+            self.carry.world_man.map_modes
+        } else {
+            crate::map::MapModes::from_save(&self.carry.state)
+        }
+    }
+
+    /// `ccThGameCtrl`'s map button ([`crate::map::button`]), the stepped
+    /// mode kept where the next scene finds it ([`World::map_modes`]).
+    pub fn map_button(&mut self, modes: &mut crate::map::MapModes, push: u32) {
+        let area = self.carry.scene.area;
+        if !crate::map::button(self.volume, &mut self.carry.state, modes, area, push) {
+            return;
+        }
+        if self.volume.first() {
+            self.carry.world_man.map_modes = *modes;
+        } else {
+            modes.store(area, &mut self.carry.state);
+        }
+    }
+
     /// `ccThGameCtrl` (33, gcmn 0x00517800), one task for every area: the
     /// command target over the command lists (the party, the enemies, the
     /// objects, then the cast's own: `ccSortCmnd`, `ccSelectTarget`) and
@@ -1790,12 +1814,12 @@ impl World {
                     _ => talk::TalkRequest::Menu { menu: a.menu, who: a.who },
                 });
             }
-            // The game over (field-walk.md): the task's first step here,
-            // the rest the runtime's (piney-game's event/gameover.rs).
-            Some(talk::Ctrl::GameOver) => {
+            // The game over (field-walk.md): the party and the enemies
+            // here, the rest the runtime's (piney-game's mode/gameover.rs).
+            Some(talk::Ctrl::GameOver(step)) => {
                 self.compulsion_game_over = true;
-                self.game_over_signal = true;
-                self.set_pause(true);
+                self.game_over_step = Some(step);
+                self.game_over_party(step);
             }
         }
         self.pl_attack_set |= out.pl_attack && !m.pl_attack;
@@ -3818,6 +3842,30 @@ impl World {
         self.combat.store_records(&mut self.carry.state.save);
     }
 
+    /// A step of `ccThGameCtrl`'s game over on the characters built
+    /// ([`talk::OverStep::holds`]): under manual control at remote command 0
+    /// and off the command lists; with the first hold, but on Japan's Vol. 1,
+    /// `ccClearConditionAllEnemy`.
+    fn game_over_party(&mut self, step: talk::OverStep) {
+        let volume = self.volume;
+        let members = self.combat.members.clone();
+        let annihilated = self.combat.annihilated();
+        self.with_party(|_, chars, hits| {
+            for &(id, _) in &members {
+                let Some(mut c) = chars.spc(id) else { continue };
+                let Some(manual) = step.holds(volume, *c.listed, *c.dead) else { continue };
+                if manual {
+                    c.manual_mode_ai(1, annihilated, hits);
+                    c.set_remote_cmd(0);
+                }
+                *c.listed = false;
+            }
+        });
+        if step == talk::OverStep::Hold {
+            self.combat.clear_condition_all_enemy();
+        }
+    }
+
     /// `menu_ban` (true) / `menu_clear` (false): the party's part.
     pub fn menu_ban_party(&mut self, on: bool) {
         self.condition_fx = !on;
@@ -3937,7 +3985,8 @@ impl World {
         {
             return -1;
         }
-        self.with_party(|spcs, chars, _| spcs.party_add(pc, chars))
+        let volume = self.volume;
+        self.with_party(|spcs, chars, _| spcs.party_add(volume, pc, chars))
     }
 
     /// `pc_mode pc param` (case 65): a registered character's `bootParam`,

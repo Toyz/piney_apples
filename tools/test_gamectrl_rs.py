@@ -38,8 +38,9 @@ or after the members as ccPlayer::AnimCtrl re-enters him).
                 plAttack, the skill check before and after the normal
                 attack's request, the events' menu_clear, the loading
                 display, gate hacking, inBattleDist changes (battle_ready),
-                delayed recoveries and the game over (its frame and the
-                next, where it drops the target). Compared after every
+                delayed recoveries and the game over (its first six
+                frames: CloseMenu's breath, who is held and taken off the
+                lists, where it drops the target). Compared after every
                 frame: cmndTarget, cmndTargetPrev, cmndTargetPriNum,
                 cmndTargetFix, plAttack, Kite's pauseSW, inBattle,
                 inBattleCnt, the menu asked for (openReqNum and mode, by
@@ -50,8 +51,8 @@ What runs in Python in place of the game: ccEvent::CheckOperate (a mask),
 ccSkillCheck and ccSkillRequest (the plan's skill value, and the value the
 request leaves), checkCameraType, WORLD_MAN::GetDungeonType, ccMenuCtrl
 (its fields), ccEntryRecoveryReq's slot write, the lists' links; the game
-over runs its first two frames (its menus, message, chat, sound and task
-stubbed, ccSpcManager's registry empty) and stops.
+over runs its first six frames (the message, chat, sound and task, and what
+holds a character, recorded) and stops.
 
     python3 tools/test_gamectrl_rs.py
 
@@ -70,7 +71,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
-from volume import va as inf_va  # noqa: E402
+from volume import engine_menu, own_menu, va as inf_va  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
@@ -84,7 +85,9 @@ CCSYS, SAVEDATA, GAME_P, WORLDMAN, EVENTMNG, MENU_P, LD = (inf_va(0x003788E0), i
 CMND_PC_ROOT, CMND_PC_LAST, CMND_ENE_ROOT, CMND_ENE_LAST = inf_va(0x00378C48), inf_va(0x00378C4C), inf_va(0x00378C50), inf_va(0x00378C54)
 CMND_OBJ_ROOT, CMND_OBJ_LAST, CMND_SORT_ROOT = inf_va(0x00378C58), inf_va(0x00378C5C), inf_va(0x00378C60)
 CMND_TARGET, CMND_PREV, CMND_FIX, CMND_PRI = inf_va(0x00378C64), inf_va(0x00378C68), inf_va(0x00378C6C), inf_va(0x00378C70)
-COMPULSION, MENU_CLR_WAIT, GHO_FLAG = inf_va(0x00378C74), inf_va(0x00378C78), inf_va(0x00378CC0)
+COMPULSION, GHO_FLAG = inf_va(0x00378C74), inf_va(0x00378CC0)
+# None on Japan's Vol. 1, whose task has no such wait.
+MENU_CLR_WAIT = volume.va_here(0x00378C78)
 PLW, PARTY_MANAGER, RECOVERY_REQ = inf_va(0x00730300), inf_va(0x00730310), inf_va(0x0072EB10)
 # Scratch memory for the interpreter.
 SYS, SCRATCH, SAVE, GAME, WM, EV, MENU, LDS, AI, TSCB = (0x01000000, 0x01010000, 0x01020000, 0x01030000,
@@ -95,6 +98,15 @@ GAME_OVER_TSCB, SPC_REGISTRY = 0x01037800, inf_va(0x0073035C)
 # The buttons the harness assigns (saveData+0x8404 ..): action, personal,
 # chat, option, map.
 BUTTONS = (0x0001, 0x0002, 0x0004, 0x0008, 0x0010)
+
+
+def menu_own(n):
+    """America's openReqNum (its 0x1000 kept) as this disc numbers it."""
+    return n if n < 0 else n & 0x1000 | own_menu(n & 0xFFF)
+
+
+def menu_engine(own):
+    return own if own < 0 else own & 0x1000 | engine_menu(own & 0xFFF)
 
 
 def fb(x):
@@ -279,8 +291,12 @@ class Units:
         ChangeArea, ChangeScene, their sound, event, font, layer and
         thread calls stubbed."""
         g, m = self.g, self.g.m
-        for name in ("gameInterrupt__7ccSoundFv", "ccDisableThEvent__Fv", "fontOffFlip__Fv",
-                     "OffFlipExcept__7ccLayerFv", "ccSleepNoSleepThread__Fii"):
+        # Japan's Vol. 1 clears the sound's flag in place.
+        japan = ("ccSleepNoSleepThread__Fi",)
+        america = ("ccSleepNoSleepThread__Fii", "gameInterrupt__7ccSoundFv")
+        m.store(inf_va(0x00378A08), 4, SCRATCH)
+        for name in ("ccDisableThEvent__Fv", "fontOffFlip__Fv", "OffFlipExcept__7ccLayerFv",
+                     *(japan if volume.JAPAN else america)):
             m.hooks[g.sym(name)] = lambda mm, *a: 0
         m.store(SAVEDATA, 4, SAVE)
         m.mem[GAME:GAME + 0x88] = bytes(0x88)
@@ -501,8 +517,9 @@ class CtrlRun:
         self.attacks, self.heals = [], []
         self.breaths = 0
         self.skill = self.after = 0
-        # the game over: 1 begun this frame, 2 in its loop
+        # the game over: frames since it began, and what this one did
         self.over = 0
+        self.held, self.calls = [], []
 
     @staticmethod
     def near_pos(rng, lo, hi):
@@ -631,7 +648,7 @@ class CtrlRun:
             self.gt_left -= 1
         elif rng.random() < 0.005:
             self.gt_left = rng.randrange(1, 8)
-        self.menu_clear = int(rng.random() < 0.015)
+        self.menu_clear = int(MENU_CLR_WAIT is not None and rng.random() < 0.015)
         self.compul = int(rng.random() < (0.004 if self.deadly else 0.0015))
         if rng.random() < 0.01:
             self.dist = rng.choice([fb(-1.0), fb(-2.0), 0, fb(500.0), fb(2200.0), fb(3000.0)])
@@ -649,7 +666,7 @@ class CtrlRun:
         rng, m = self.rng, self.m
         if self.opened_req:
             self.opened_req = False
-            req = m.load(MENU + 0x14, 2, True)
+            req = menu_engine(m.load(MENU + volume.menu_at(0x14), 2, True))
             if rng.random() < 0.7:
                 self.menu_open = [req, rng.randrange(1, 7)]
         menu = menu_next = -1
@@ -665,10 +682,13 @@ class CtrlRun:
         open_req = -1
         if rng.random() < 0.03:
             open_req = rng.choice([74, 0x104A, 75])
-        m.store(MENU + 6, 2, menu)
-        m.store(MENU + 8, 2, menu_next)
-        m.store(MENU + 0x14, 2, open_req)
-        m.store(MENU + 0xF8, 2, 0)
+        m.store(MENU + volume.menu_at(6), 2, menu_own(menu))
+        m.store(MENU + volume.menu_at(8), 2, menu_own(menu_next))
+        m.store(MENU + volume.menu_at(0x14), 2, menu_own(open_req))
+        # panelStatus and mapStatus, which only the game over writes here
+        m.store(MENU + volume.menu_at(0xC), 2, 0)
+        m.store(MENU + volume.menu_at(0x10), 2, 0)
+        m.store(MENU + volume.menu_at(0xF8), 2, 0)
         return menu, menu_next, open_req
 
     def set_inputs(self, k):
@@ -700,9 +720,9 @@ class CtrlRun:
         m.store(SYS + 0x2D0, 4, sum(b for bit, b in zip((1, 2, 4, 8), BUTTONS) if self.push & bit))
         m.store(SYS + 0x2B0, 1, self.pow_l)
         g.eye = self.eye
-        m.store(MENU + 0xF4, 2, self.pl_attack)
-        m.store(MENU + 0xFE, 2, self.forbid)
-        m.store(MENU + 0x100, 2, self.fce)
+        m.store(MENU + volume.menu_at(0xF4), 2, self.pl_attack)
+        m.store(MENU + volume.menu_at(0xFE), 2, self.forbid)
+        m.store(MENU + volume.menu_at(0x100), 2, self.fce)
         m.store(GAME + 0x14, 4, self.area)
         m.store(GAME + 0x24, 4, self.field)
         m.store(GAME + 0x60, 4, self.dist)
@@ -755,32 +775,52 @@ class CtrlRun:
 
     def read_out(self):
         m = self.m
-        first = m.load(MENU + 0xF8, 2)
-        req = [m.load(MENU + 0x14, 2, True), m.load(MENU + 0x16, 2, True)] if first == 1 else []
+        first = m.load(MENU + volume.menu_at(0xF8), 2)
+        req = [menu_engine(m.load(MENU + volume.menu_at(0x14), 2, True)),
+               m.load(MENU + volume.menu_at(0x16), 2, True)] if first == 1 else []
         self.opened_req = first == 1
         sorted_, a = [], m.load(CMND_SORT_ROOT, 4)
         while a:
             sorted_.append(self.idx(a))
             a = m.load(a + 0xC0, 4)
-        self.pl_attack = m.load(MENU + 0xF4, 2)
+        self.pl_attack = m.load(MENU + volume.menu_at(0xF4), 2)
         self.pause = m.load(self.g.ptr(0) + 0xE0, 1) & 1
         out = {"target": self.idx(m.load(CMND_TARGET, 4)), "prev": self.idx(m.load(CMND_PREV, 4)),
                "pri": m.load(CMND_PRI, 4, True), "fix": m.load(CMND_FIX, 4), "pl_attack": self.pl_attack,
                "pause": self.pause, "in_battle": m.load(GAME + 0x58, 4, True),
                "cnt": m.load(GAME + 0x5C, 4, True), "req": req, "attack": self.attacks, "heals": self.heals,
-               "over": int(self.over == 1), "sorted": sorted_}
+               "over": self.over_out(), "sorted": sorted_}
         for k in self.attacks:
             if self.after:
                 self.skill_run = self.rng.randrange(2, 16)
         self.attacks, self.heals = [], []
         return out
 
+    def over_out(self):
+        """This frame's step of the game over by what it called, whether
+        it forbade the menus and sent their panels and the map away, and
+        the characters taken off the lists (1: under manual control)."""
+        m = self.m
+        forbids = [m.load(MENU + volume.menu_at(o), 2, True) for o in (0xC, 0x10)] == [3, 3]
+        if forbids:
+            assert m.load(MENU + volume.menu_at(0xFE), 2) == 1
+        if not self.over and not forbids:
+            return []
+        self.over += 1
+        step = ("Close" if self.over == 1 else "Hold" if "message" in self.calls else
+                "Start" if "sound" in self.calls else "Wait")
+        assert ("enemies" in self.calls) == (step == "Hold"), self.calls
+        assert ("chat" in self.calls) == (step == "Start"), self.calls
+        held, self.held, self.calls = self.held, [], []
+        return [step, int(forbids), held]
+
     def run(self):
         g, m, sym = self.g, self.m, self.g.sym
         g.clear(len(self.chars))
         for i, c in enumerate(self.chars):
             g.put_char(i, c.flags, c.id, c.width, (fb(c.pos[0]), fb(c.pos[1]), self.z))
-        m.store(g.ptr(0) + 0x128, 4, AI)
+        for k in self.party:
+            m.store(g.ptr(k) + volume.member("ccSpcChar", 0x128), 4, AI)
         m.store(PLW, 4, g.ptr(0))
         m.store(PARTY_MANAGER, 4, g.ptr(0))
         m.store(SAVEDATA, 4, SAVE)
@@ -792,10 +832,13 @@ class CtrlRun:
         m.store(EVENTMNG, 4, EV)
         m.store(LD, 4, LDS)
         m.mem[GAME:GAME + 0x88] = bytes(0x88)
-        m.store(MENU_CLR_WAIT, 4, 0)
+        if MENU_CLR_WAIT is not None:
+            m.store(MENU_CLR_WAIT, 4, 0)
         m.store(GHO_FLAG, 4, 0)
-        # ccSpcManager's registry, which the game over walks: empty
+        # ccSpcManager's registry, which the game over walks: the party
         m.mem[SPC_REGISTRY:SPC_REGISTRY + 0x2C * 5] = bytes(0x2C * 5)
+        for i, k in enumerate(self.party):
+            m.store(SPC_REGISTRY + 0x2C * i, 4, g.ptr(k))
 
         def breath(mm, tscb, n, *_):
             self.breaths += 1
@@ -803,18 +846,29 @@ class CtrlRun:
                 return 0
             if self.breaths >= 3:
                 self.outs.append(self.read_out())
-            if self.over == 2:
+            if self.over == 6:
                 raise Done("over")
-            if self.over == 1:
-                self.over = 2
             k = self.breaths - 2
             if k >= self.n:
                 raise Done("done")
             self.set_inputs(k)
             return 0
 
-        def over(mm, *_):
-            self.over = 1
+        def called(what):
+            return lambda mm, *a: self.calls.append(what) or 0
+
+        def manual(mm, this, ev, *_):
+            assert ev == 1
+            self.held.append([self.idx(this), 1])
+            return 0
+
+        def delete(mm, ch, *_):
+            k = self.idx(ch)
+            if [k, 1] not in self.held:
+                self.held.append([k, 0])
+            if self.chars[k].listed:
+                self.chars[k].listed = False
+                self.lists[0].remove(k)
             return 0
 
         def request(mm, ch, t, sid, *_):
@@ -837,14 +891,20 @@ class CtrlRun:
             "ccSkillCheck__FP6ccChar": lambda mm, *a: self.skill,
             "ccSkillRequest__FP6ccCharP6ccChari": request,
             "EntryAffect__6ccCharFP6ccCharssss": affect,
-            "CloseMenu__10ccMenuCtrlFv": over,
-            # the rest of the game over's first two frames
-            "Close__9ccMessageFv": lambda mm, *a: 0,
-            "ccClearConditionAllEnemy__Fv": lambda mm, *a: 0,
-            "CloseChat__9ccChatMsgFv": lambda mm, *a: 0,
-            "ccSndGameOver__Fv": lambda mm, *a: 0,
+            # the game over's, CloseMenu's own among them
+            "Disp__10ccMenuCtrlFv": lambda mm, *a: 0,
+            "ccBreathThread__Fi": lambda mm, n, *_: breath(mm, 0, n),
+            "Close__9ccMessageFv": called("message"),
+            "ManualModeAI__9ccSpcCharFi": manual,
+            "SetRemoteCmd__4ccAIFi": lambda mm, ai, cmd, *a: 0,
+            "ccDeleteCmnd__FP6ccChar": delete,
+            "ccClearConditionAllEnemy__Fv": called("enemies"),
+            "CloseChat__9ccChatMsgFv": called("chat"),
+            "ccSndGameOver__Fv": called("sound"),
             "ccStartThread__FPFPv_vii": lambda mm, *a: GAME_OVER_TSCB,
         }
+        if volume.JAPAN:
+            del hooks["ccClearConditionAllEnemy__Fv"]
         saved = {}
         for name, h in hooks.items():
             a = sym(name)
@@ -899,7 +959,8 @@ class GameCtrlAgainstGame(unittest.TestCase):
             start = [rng.randrange(-1, 8) for _ in range(14)] + [rng.randrange(0, 5000) for _ in range(4)]
             ops = []
             for _ in range(rng.randrange(1, 6)):
-                kind = rng.choice("RRAASI" if k % 7 else "RA")
+                # Japan's Vol. 1 has no ccGame::Init of its own.
+                kind = rng.choice("RRAAS" if volume.JAPAN and k % 7 else "RRAASI" if k % 7 else "RA")
                 if kind == "I":
                     ops.append(("I",))
                 elif kind == "R":
@@ -1017,7 +1078,7 @@ class GameCtrlAgainstGame(unittest.TestCase):
                 for k, w in zip(("menu_clear", "ghoFlag", "loading", "skill running", "at a gate",
                                  "manual control", "Kite off the lists"), x["waits"]):
                     seen[k] += bool(w)
-                if want["over"]:
+                if want["over"] and want["over"][0] == "Close":
                     seen["game over"] += 1
                     seen["compulsion" if x["compul"] else "annihilated"] += 1
                 if want != port:
@@ -1034,8 +1095,11 @@ class GameCtrlAgainstGame(unittest.TestCase):
         self.assertEqual(bad, 0)
         for k in ("attack", "cleared by the tail", "enemy target", "in battle"):
             self.assertGreater(seen[k], 1000, k)
+        # Japan's Vol. 1 has no menu_clear wait, and leaves plAttack alone
+        # while Kite is held or down.
+        never = ("menu_clear", "cleared held", "cleared down") if volume.JAPAN else ()
         for k, v in seen.items():
-            self.assertGreater(v, 0, k)
+            self.assertEqual(v, 0, k) if k in never else self.assertGreater(v, 0, k)
 
     def test_game_over(self):
         """Short runs where the party falls: the game over's frame."""
@@ -1051,8 +1115,10 @@ class GameCtrlAgainstGame(unittest.TestCase):
         total, bad, seen = self.check_runs(random.Random(66), 600, [150, 300], "busy")
         print("conditions: 600 runs, %d frames, %d runs differ; %s" % (total, bad, seen))
         self.assertEqual(bad, 0)
-        for k in ("cleared held", "cleared down", "cleared by the tail"):
-            self.assertGreater(seen[k], 1000, k)
+        self.assertGreater(seen["cleared by the tail"], 1000)
+        for k in ("cleared held", "cleared down"):
+            # Japan's Vol. 1 leaves plAttack alone then.
+            self.assertEqual(seen[k], 0, k) if volume.JAPAN else self.assertGreater(seen[k], 1000, k)
 
 
 if __name__ == "__main__":

@@ -301,9 +301,10 @@ fn a_warp_waits_for_the_disc_under_the_loading_display() {
 }
 
 /// The game over in area 14's field, forced as a lost key item forces it
-/// (`compulsionGameOver`): the next frame `ccThGameCtrl` signals it,
-/// then `ccSndGameOver`, `ccThGameOver`'s noise and the television
-/// switching off (sound 90), the field's tasks gone, the GAME OVER clip,
+/// (`compulsionGameOver`): the next frame `ccThGameCtrl` closes the menu,
+/// the one after it holds Kite and takes him off the lists, then
+/// `ccSndGameOver`, `ccThGameOver`'s noise and the television switching off
+/// (sound 90), the field's tasks gone, the GAME OVER clip,
 /// and the soft reset to the title, which keeps main's memory: the title
 /// holds `lastRnd` and `ccRand` as the field's last frame left them.
 #[test]
@@ -331,7 +332,14 @@ fn a_game_over_ends_at_the_title() {
             }
         }
         match &s.stage {
-            Stage::Area(a) => main = Some(a.world().state().main.clone()),
+            Stage::Area(a) => {
+                main = Some(a.world().state().main.clone());
+                let kite = a.world().combat().member_rec(0).unwrap();
+                let held = kite.ai.as_ref().is_some_and(|ai| ai.manual_sw);
+                assert_eq!((held, kite.listed), (f > 0, f == 0), "frame {f}");
+                let c = &a.ui().ctrl;
+                assert!(c.forbid == 1 && matches!(c.panel_status, 0 | 3) && matches!(c.map_status, 0 | 3), "frame {f}");
+            }
             Stage::Title(t) => {
                 let main = main.as_ref().expect("the field's memory");
                 assert_ne!(main.gens.rand_s, 0, "ccInitRand moved lastRnd on");
@@ -345,6 +353,8 @@ fn a_game_over_ends_at_the_title() {
     eprintln!("game over: sound {sound:?}, the TV off {tv:?}, the title {title_at:?}");
     let (sound, tv, title) =
         (sound.expect("no ccSndGameOver"), tv.expect("no sound 90"), title_at.expect("never at the title"));
+    // CloseMenu breathes a frame inside the task (INF gcmn 0x00517944).
+    assert_eq!(sound, 2);
     // ccThGameOver waits 180 frames, then the noise's phases 1 and 2
     // (51 and 41 frames) before the TV squeezes to its line (9 frames).
     assert!(tv > sound + 180 + 92, "{sound} {tv}");

@@ -332,6 +332,9 @@ pub struct FieldUi {
     setup_on: bool,
     /// `ccThDfComp`, while it runs.
     df_comp: Option<dfcomp::DfComp>,
+    /// `ccThGameCtrl` closed the menu this frame
+    /// ([`FieldUi::close_menu_from_ctrl`]).
+    ctrl_disp: bool,
 }
 
 impl FieldUi {
@@ -370,6 +373,7 @@ impl FieldUi {
             setup,
             setup_on: false,
             df_comp: None,
+            ctrl_disp: false,
         }
     }
 
@@ -469,7 +473,12 @@ impl FieldUi {
             target: world.target.clone(),
             target_prev: world.target_prev.clone(),
         };
-        self.draws = self.ctrl.frame(&mut x);
+        self.draws = Vec::new();
+        if std::mem::take(&mut self.ctrl_disp) {
+            disp::disp(&mut self.ctrl, &mut x);
+            self.draws = std::mem::take(&mut self.ctrl.draws);
+        }
+        self.draws.extend(self.ctrl.frame(&mut x));
         // ccThBook (35) after ccThMenu (34): its sends behind the menu's.
         if let Some(mut b) = self.ctrl.book.take() {
             let draws = b.frame(&mut self.ctrl, &mut x);
@@ -527,6 +536,15 @@ impl FieldUi {
     /// `ccChatMsg::CloseChat()`: every balloon down.
     pub fn close_chat(&mut self) {
         self.ctrl.chat.close();
+    }
+
+    /// `ccMenuCtrl::CloseMenu()` as `ccThGameCtrl` calls it for the game
+    /// over, the menus not still: the window and the background closing, and
+    /// this frame's `Disp` once more, ahead of the menu task's.
+    pub fn close_menu_from_ctrl(&mut self) {
+        let c = &mut self.ctrl;
+        (c.menu_next, c.menu_status, c.bg_status) = (-1, 3, 3);
+        self.ctrl_disp = true;
     }
 
     /// `ccSpcShoutOperationName()` (gcmn 0x005a17e0): the leader (`who`)

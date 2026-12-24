@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742
 ---
 
 # How Japanese Vol. 1 differs
@@ -520,6 +520,31 @@ is built and never drawn.
 are 13 cameras, America's Vol. 1 has 19. An area without one takes the first,
 America's none. Only a field is looked at, not a dungeon entered straight from a town.
 
+## The field's control
+
+`ccThGameCtrl` ([the walk](field-walk.md)) chooses targets, opens the menus and
+asks for the attack as America's does, but:
+
+- **PERSONAL's second form** opens on fields 1 to 12 alone.
+- `inBattleDist` has no special values, so a script cannot hold a fight on.
+- `menu_clear` holds the task for no frames: there is no `menuClrWait`.
+- `plAttack` stays set while Kite is held or down.
+- The members' levels are not looked at, so none is announced.
+
+**The game over** takes one frame less to start:
+
+1. The menus are forbidden and their panels and the map go away. In the same
+   frame everyone registered is put under manual control, the fallen too, and
+   taken off the lists. The game is not paused, no menu or message is closed,
+   and no foe loses a condition.
+2. The next frame the chat closes, the music fades and `ccThGameOver` starts.
+   After that nobody is looked at again.
+
+**The map button's choice** (`WORLD_MAN` holds it) lasts until the game is left.
+America writes it into the save.
+
+**The party.** A member who left and is invited again keeps `recallFlag`.
+
 ## Dungeons
 
 `DUNGEON` (gcmn 0x0055acc0 on, 0xd38c0 bytes) has no leaves, no tree and no
@@ -1002,7 +1027,7 @@ spells), `test_battle_boss_rs.py`, `test_bosscam_rs.py`,
 `test_battle_items_rs.py`, `test_battle_drain_rs.py` (the menus),
 `test_areas.py`, `test_area_rs.py`, `test_field.py`, `test_field_rs.py`,
 `test_field_rt.py`, `test_field_ambient_rs.py`, `test_gate_out_rs.py` (the
-fields),
+fields), `test_gamectrl_rs.py`, `test_party_rs.py` (the field's control),
 `test_dungeon.py`, `test_dungeon_rs.py`, `test_dungeon_rt.py` (the dungeons),
 `test_map_rs.py` (the maps) and
 `test_loaddisp_rs.py` (the loading card). They run with

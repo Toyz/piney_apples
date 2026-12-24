@@ -5,7 +5,8 @@ test_anim.machine_class picks).
 
   - ccParty::AddMember (gcmn 0x0059ce80) and inviteSpc (0x005a08e0) for a
     registered character, or for an unregistered one when the registry is
-    full (inviteSpc's build at the Chaos Gate is not ported);
+    full (inviteSpc's build at the Chaos Gate needs his file; world.rs's
+    tests call members by address);
   - ccParty::DelMember (0x0059cf60) and disbandSpc (0x005a0f50);
   - expulsionSpc (0x005a1070) with ccParty::CheckMemberID.
 

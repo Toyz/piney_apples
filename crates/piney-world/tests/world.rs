@@ -463,6 +463,37 @@ fn a_member_spoken_to_stands_facing_kite() {
     assert!(!talking(&world));
 }
 
+/// A member called by his address comes in at the Chaos Gate with a called
+/// one's AI (`inviteSpc`: `inviteFlag`, no arrival line): he walks up to
+/// Kite and greets him there, once.
+#[test]
+fn a_member_called_walks_up_and_greets_kite() {
+    let Some((mut iso, archive)) = disc() else { return };
+    let save = new_game(&mut iso);
+    let mut world = World::log_in(&mut iso, archive, save).unwrap();
+    let mut pad = Pad::default();
+    for _ in 0..(FADE_FRAMES + HOLD_FRAMES + 10) {
+        step(&mut world, &mut pad, Raw::default());
+    }
+    assert_eq!(world.party_add(2), 1);
+    let ai = |w: &World| w.combat().member_rec(2).unwrap().ai.unwrap();
+    assert!(ai(&world).invite_flag);
+    assert_eq!(ai(&world).arrival_chat_cnt, -1);
+    let apart = |w: &World| {
+        let (o, k) = (w.combat().member_rec(2).unwrap().pos, w.kite().pos());
+        let d = |i: usize| f32::from_bits(o[i]) - f32::from_bits(k[i]);
+        d(0).hypot(d(1))
+    };
+    let start = apart(&world);
+    let greeted = (0..2000).find(|_| {
+        step(&mut world, &mut pad, Raw::default());
+        !ai(&world).invite_flag
+    });
+    eprintln!("greeted after {greeted:?} frames, {start} apart at first, {} then", apart(&world));
+    assert!(greeted.is_some_and(|f| f > 60), "{greeted:?}");
+    assert!(apart(&world) < 300.0 && start > 300.0);
+}
+
 /// A timed buff Kite brought from a field times out in a town: his
 /// stand-in's `CalcReal(dead)` each frame (`ccPlayer::Main`, gcmn
 /// 0x005983c8) counts `ccSpcParam.time` down, the buff's `temp` cleared at

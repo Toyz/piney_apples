@@ -3,7 +3,7 @@ title: Leaving the town - Kite in a field and its dungeon
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x00168960 ccSetupGameCtrl (areas 1 and 2), 0x00165530 loadCheck, 0x0019ad70 ccLoadDispInit, 0x0019c290 ccLoadDispTh, 0x0019ba50 ccLoadDisp::allDisp, 0x0019f8e0 WORLD_MAN::GO, 0x001a1190 WORLD_MAN::SetCharPosition, 0x0019eea0 WORLD_MAN::SetGenerateCode, 0x0019dda0 WORLD_MAN::Enter, 0x0019e410 WORLD_MAN::GoField, 0x001a0ef0 WORLD_MAN::SetCenter, 0x001a0fd0 WORLD_MAN::AddCenter, 0x001a20b0 WORLD_MAN::SetActiveLayer, 0x001a4430 ccThFieldDisp, 0x0013b5c0 ccObj::Init, 0x0013a440 ccModel::Init, 0x00153760 ccModelHit::HitEnable, 0x001537e0 ccModelHit::HitDisable, 0x0013cf50 ccClump::HitEnable, 0x0013d0b0 ccClump::HitDisable, 0x0013d150 ccClump::SetHitMatrix, 0x00151e60 ccAnm::HitEnable, 0x001520f0 ccAnm::SetHitMatrix, 0x00153930 _ccHitCheckLM, 0x00153a30 prepareHitLine, 0x00153be0 prepareHitSphere, 0x00153e80 checkHitResultAttlibute, 0x00167380 ccGame::ChangeScene, 0x001674a0 ccGame::ChangeArea, 0x001671e0 ccGame::ChangeRequest, 0x0015a200 ccSleepNoSleepThread, 0x0015a010 ccDeleteAllThread, 0x001b5230 ccStartThEvent, 0x001ab9b4 teach_camera1-3 (ccEvent::Execute), 0x001676a0 ccGame::SetInBattle, 0x0019c430 ccLoadDispCheck, 0x001b77c0 ccClearGtHack, 0x001b7840 ccSetGtHack, 0x001b7850 ccCheckGtHack, 0x00378a98 gtHackFlag, 0x00378cc0 ghoFlag, 0x00162870 cameraParamChange; INF gcmn.prg:0x005a97b0 WORLD::Draw, 0x005a8320 WORLD::DrawObject, 0x005a8570 WORLD::DrawMesh, 0x005a7ef0 WORLD::DrawBG, 0x005aa2b0 WORLD::SetCenter, 0x005aa3d0 WORLD::AddCenter, 0x005aa520 WORLD::GetHeight, 0x005b0e90 FOBJECT::Draw, 0x005b13f0 FOBJECT2::Draw, 0x005b1700 FOBJECT2::HitEnable, 0x005b0aa0 FIELD_MESH::RelocateMesh, 0x00571e00 ccLandHitCheck, 0x00597910 ccPlayer::ccPlayer, 0x00598310 ccPlayer::Main, 0x0059b3c0 ccPlayer::MapLoopAdjustPos, 0x0059b470 ccPlayer::W2MPos, 0x0059b5a0 ccPlayer::W2PPos, 0x0059b710 ccPlayer::P2WPos, 0x0059b940 ccTransPosW2P, 0x0059b980 ccTransPosP2W, 0x0059b9c0 ccTransPosFW2LW, 0x0059ff50 ccGetStartPositions, 0x0056b1c0 ccChar::Draw, 0x0053c8e0 ccMenuCtrl::GateoutMenu, 0x0051a000 ccCheckInAreaCmnd, 0x0059cd60 ccCheckGtHackAnm, 0x0051a750 ccInitRecoveryReq, 0x0051a790 ccEntryRecoveryReq, 0x0051a7f0 ccCtrlRecoveryReq, 0x0072eb10 recoveryReq, 0x00572700 ccSkillRequest, 0x00516a80 ccThGameOver, 0x00516a20 ccAddRequestFileListGameOver, 0x00516d30 ccGameOverNoise::Main, 0x00516d90 ccGameOverNoise::NOISE, 0x005170c0 ccGameOverNoise::TV, 0x00517150 ccGameOverNoise::Noise, 0x005171d0 ccGameOverNoise::Noise2, 0x00517240 ccGameOverNoise::Noise3, 0x005172c0 ccGameOverNoise::Noise4, 0x00517330 ccGameOverNoise::StretchTV_Y, 0x005174d0 ccGameOverNoise::StretchTV_X, 0x005175b0 ccGameOverNoise::StretchTV_Init, 0x005175d0 ccGameOverNoise::InitData, 0x0056a7c0 ccOpenGameOverMenu, SLUS_202.67:0x00180580 ccSndGameOver, 0x0059a0c8 ccPlayer::AnimCtrl, 0x0059ce80 ccParty::AddMember, 0x0059cf60 ccParty::DelMember, 0x0059cfe0 ccParty::CheckMemberID, 0x005a08e0 inviteSpc, 0x005a0f50 disbandSpc, 0x005a1070 expulsionSpc, 0x0059bc00 ccPlayer::GateHackingOut, 0x005a10e0 ccAddRequestFileListSpc, 0x005a1490 ccGateHackOutCcsName, 0x006540c0 GateHackOutCcsName, 0x0041ae80 ccFellow::Initialize (the hacked arrival), 0x0057c5f0 ccAI::ccAI (arrivalChatCnt)
-worklog: 72, 74, 75, 80, 87, 98, 103, 106, 108, 110, 130, 138, 158, 164, 177, 180, 186, 191, 218, 250, 260, 366, 376, 483, 495, 497, 559, 585, 589, 605, 667, 724
+worklog: 72, 74, 75, 80, 87, 98, 103, 106, 108, 110, 130, 138, 158, 164, 177, 180, 186, 191, 218, 250, 260, 366, 376, 483, 495, 497, 559, 585, 589, 605, 667, 724, 742
 ---
 
 # Leaving the town - Kite in a field and its dungeon
@@ -720,19 +720,20 @@ When the party is wiped out, or `compulsionGameOver` is set, the task
 leaves its loop (0x0051791c):
 
 1. The same frame: `compulsionGameOver` = 1, `game.pauseFlag` (+0x7c) =
-   1, `ccMenu.forbid` = 1 and +0x0c, +0x10 = 3; `CloseMenu` and
-   `ccMessage::Close`. For each of `ccSpcManager`'s five registry
-   characters, one standing or reviving (`dead` 0 or 5) is put under
+   1, `ccMenu.forbid` = 1 and +0x0c, +0x10 = 3; `CloseMenu`, which
+   breathes once.
+2. The next frame: `ccMessage::Close`. For each of `ccSpcManager`'s five
+   registry characters, one standing or reviving (`dead` 0 or 5) is put under
    manual control (`ManualModeAI(1)`, `SetRemoteCmd(ai, 0)`), and every one
    is taken off the lists (`ccDeleteCmnd`). Then
    `ccClearConditionAllEnemy`.
-2. The next frame: `CloseChat`, `ccChangeCmndTarget(0)`, `ccSndGameOver`;
+3. The frame after: `CloseChat`, `ccChangeCmndTarget(0)`, `ccSndGameOver`;
    `ccThGameOver` (0x00516a80) is started at priority 33 and `game.status`
    becomes 6.
-3. Each frame after that, until `ccThGameOver`'s +0x14 turns positive:
-   the registry characters still listed are dealt with as in step 1, and
+4. Each frame after that, until `ccThGameOver`'s +0x14 turns positive:
+   the registry characters still listed are dealt with as in step 2, and
    the menu's fields are set again.
-4. Then `ccGame::InitScene` and `ccDeleteAllThread` (the task keeps itself
+5. Then `ccGame::InitScene` and `ccDeleteAllThread` (the task keeps itself
    by setting its +0x10 bit 0 around the call). `ccSys` +0x18 = 0, and the
    64-bit words at +0xce0 and +0xdd0 become 0x3f800000_80000000.
    `Breath(2)`, `ccAddRequestFileListGameOver`, `ccThGameOver`'s +0x14 =
@@ -749,7 +750,7 @@ fades out over 20 steps.
 
 1. `Breath` 180 times, then once more before the noise's first frame.
 2. `ccGameOverNoise::Main` once a frame until it answers 0, then +0x14 =
-   1. `ccThGameCtrl` tears the field down the next frame (step 4 above).
+   1. `ccThGameCtrl` tears the field down the next frame (step 5 above).
 3. It waits for +0x14 = 2, the file list's files (`GameOverFileList`:
    "over"), and 40 more `Breath`s.
 4. `ccLayer::Init(129, 0)`, the "over" file's `ANM_xdggame0` (GAME OVER,
@@ -842,6 +843,7 @@ Targeting::frame      the loop body: leader and candidates, talk::Input, talk::B
                       -> Out { step: Ctrl, pl_attack, pause }
 Ctrl                  Action (a menu on the target), Open (a button's menu),
                       Attack (the normal attack was requested), GameOver
+                      (OverStep: Close, Hold, Start, Wait, a frame each)
 Host                  ccEvent::CheckOperate, ccSkillCheck(plw), ccSkillRequest(plw, t, 1)
                       (called where the game calls it, so the tail sees the request),
                       ccCtrlRecoveryReq
@@ -870,27 +872,29 @@ of the four volumes:
 | `SetInBattle` | random `inBattle`, `inBattleCnt` and values | 2,000 |
 | `ccCheckInAreaCmnd` and `ccCheckTargetTypeId` | random crowds (party, enemies, objects, some down or falling), with Kite listed or not, at the head of the party's list or further down; the centre the leader, a listed character or an unlisted point; every type bit; modes 0, 1, 2, 3, 6; negative, -2, 0 and ordinary distances. 516 inside, 789 found | 3,000 |
 | `ccSortCmnd`, `ccCheckTargetRange`, `ccSelectTarget` | in and out of a fight; fields 1-12 and others; conditions on candidates and the player; members at a gate; crowds of 10-19 (the arrays' overlap). 941 with a target | 3,000 |
-| `ccThGameCtrl`, frame by frame | 500 runs of a fight: enemies closing in, falling and leaving the lists; the party following; conditions coming and going; the buttons; menus opening and closing (a small model of `ccThMenu`); the skill check before and after the request; `menu_clear`, loading, gate hacking, `inBattleDist` changes; Kite leaving the lists and coming back first or last; delayed recoveries | 104,132 frames |
-| the same | 600 runs with Kite's conditions and `plAttack` changing often | 102,897 frames |
-| the same | 1,500 short runs where the party falls: the game over's frame and the next | 61,523 frames |
+| `ccThGameCtrl`, frame by frame | 500 runs of a fight: enemies closing in, falling and leaving the lists; the party following; conditions coming and going; the buttons; menus opening and closing (a small model of `ccThMenu`); the skill check before and after the request; `menu_clear`, loading, gate hacking, `inBattleDist` changes; Kite leaving the lists and coming back first or last; delayed recoveries | 103,676 frames |
+| the same | 600 runs with Kite's conditions and `plAttack` changing often | 102,236 frames |
+| the same | 1,500 short runs where the party falls: the game over's first six frames | 67,670 frames |
 
 Across the three `ccThGameCtrl` runs, the paths taken:
 
-- 3,788 normal attacks asked for (757 of them cleared in the same frame,
+- 3,545 normal attacks asked for (697 of them cleared in the same frame,
   the request not taken);
-- 4,397 attack flags cleared by the tail, 6,647 while held, 1,577 while
+- 4,379 attack flags cleared by the tail, 6,256 while held, 1,585 while
   down;
-- 1,575 game overs (991 of the party, 584 forced);
-- 274 menus on a target and 6,525 from the other buttons;
-- 11,756 delayed recoveries landing;
-- frames waiting on `menu_clear` 4,061, `ghoFlag` 5,325, loading 5,342, a
-  skill 31,140, Kite at a gate 12,409; under manual control 8,112; with
-  Kite off the lists 9,565.
+- 1,536 game overs (991 of the party, 545 forced);
+- 280 menus on a target and 6,600 from the other buttons;
+- 11,826 delayed recoveries landing;
+- frames waiting on `menu_clear` 4,170, `ghoFlag` 5,139, loading 5,419, a
+  skill 31,555, Kite at a gate 12,660; under manual control 8,557; with
+  Kite off the lists 14,886.
 
 Each frame compares `cmndTarget`, `cmndTargetPrev`, `cmndTargetPriNum`,
 `cmndTargetFix`, `plAttack`, pauseSW, `inBattle`, `inBattleCnt`, the menu
 asked for (`openReqNum` and `mode`, by `firstTime`), each `ccSkillRequest`,
-each recovery's `EntryAffect`, the `cmndSortRoot` chain and the game over.
+each recovery's `EntryAffect`, the `cmndSortRoot` chain, and over the game
+over's frames `forbid`, whom each step puts under manual control and takes off
+the lists, and `ccClearConditionAllEnemy`.
 `ccEvent::CheckOperate`, `ccSkillCheck` and `ccSkillRequest` answer from
 the harness's plan, so the checks cover the task's control flow around
 them, not piney-battle's skill list.
@@ -899,8 +903,6 @@ Unknown or left out:
 
 - The map button (select, operation 13) is [the map's](map.md); `frame`
   leaves it out.
-- The game over: the port does not put the party under manual control
-  (`ManualModeAI`, `SetRemoteCmd`) or run `ccClearConditionAllEnemy`.
 - A stale target is read through the flags it had when chosen. The game
   reads the character's memory as it is then: the same while the character
   exists, unknown once it has been freed.

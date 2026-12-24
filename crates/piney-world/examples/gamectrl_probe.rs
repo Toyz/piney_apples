@@ -518,6 +518,19 @@ fn ctrl_frame(volume: Volume, task: &mut Task, f: Frame) {
         Some(Ctrl::Action(x)) => vec![i64::from(x.menu), i64::from(talk::action_mode(x.menu, area))],
         _ => vec![],
     };
+    // The game over's step, whether it forbids the menus, and the party's
+    // characters it takes off the lists.
+    let over = match out.step {
+        Some(Ctrl::GameOver(step)) => {
+            let held = slots.iter().flatten().filter_map(|&(idx, _, dead)| {
+                let listed = if idx == 0 { kite.listed } else { cands.iter().any(|c| code(c.who) == idx) };
+                step.holds(volume, listed, dead).map(|manual| format!("[{idx}, {}]", u8::from(manual)))
+            });
+            let held: Vec<String> = held.collect();
+            format!("[\"{step:?}\", {}, [{}]]", u8::from(step.forbids(volume)), held.join(", "))
+        }
+        _ => "[]".to_string(),
+    };
     let heals: Vec<String> = host.heals.iter().map(|(c, n)| format!("[{c}, {n}]")).collect();
     let t = &task.t;
     println!(
@@ -535,7 +548,7 @@ fn ctrl_frame(volume: Volume, task: &mut Task, f: Frame) {
         list(&req),
         list(&host.attacks),
         heals.join(", "),
-        u8::from(out.step == Some(Ctrl::GameOver)),
+        over,
         list(&t.sorted.iter().map(|&(c, _, _)| i64::from(code(c))).collect::<Vec<_>>()),
     );
 }

@@ -529,6 +529,11 @@ pub struct WorldMan {
     /// next ordinary door clears it, `Init`, and from Mutation on the Sprite
     /// Ocarina: stairs leave it, so an arrival after them is quick too.
     pub warp_flag: bool,
+    /// +0x128 `townMapMode`, `fieldMapMode`, `dungeonMapMode` on Japan's
+    /// Vol. 1, whose save does not hold them: `Init` alone clears them.
+    /// The others' `ccThGameCtrl` reads the save's each scene.
+    #[serde(default)]
+    pub map_modes: crate::map::MapModes,
 }
 
 /// The save flag the volume's `SetDungeonTypeFromField` reads: the crisis
@@ -588,24 +593,27 @@ impl WorldMan {
             last_room: 0,
             entry_flag: [false; 3],
             warp_flag: false,
+            map_modes: Default::default(),
         }
     }
 
     /// `self` with what `before` held that the words do not write
-    /// (`eventStartPos`, `lastRoom`, `entryFlag`, `warpFlag`): a new area's
-    /// words rewrite the code, not the rest of `WORLD_MAN`.
+    /// (`eventStartPos`, `lastRoom`, `entryFlag`, `warpFlag`, the map
+    /// modes): a new area's words rewrite the code, not the rest of
+    /// `WORLD_MAN`.
     pub fn keeping_own(self, before: &WorldMan) -> WorldMan {
         WorldMan {
             event_start: before.event_start,
             last_room: before.last_room,
             entry_flag: before.entry_flag,
             warp_flag: before.warp_flag,
+            map_modes: before.map_modes,
             ..self
         }
     }
 
     /// `WORLD_MAN::Init` (INF main 0x0019ccb0, MUT 0x001b1720), log in's,
-    /// on `self`: `warpFlag` 0, `hackFlag` (+0xf0) 2 whatever the crisis, then the
+    /// on `self`: `warpFlag` and the map modes 0, `hackFlag` (+0xf0) 2 whatever the crisis, then the
     /// random area `code` ([`piney_data::area::world_man_init`]) by
     /// `SimGenerateCode` and `SetDungeonTypeFromField`; then
     /// `eventAreaNumber` = `game.field` (0x0019ce68), -1 as log in's
@@ -619,7 +627,8 @@ impl WorldMan {
         dungeon_flag: bool,
     ) -> WorldMan {
         let made = WorldMan::from_code(code, tables, crisis, dungeon_flag);
-        WorldMan { hack: 2, event: -1, warp_flag: false, ..made.keeping_own(&self) }
+        let map_modes = Default::default();
+        WorldMan { hack: 2, event: -1, warp_flag: false, map_modes, ..made.keeping_own(&self) }
     }
 
     /// Instruction 118 `area n` for `n` 1-13 (`ccEvAreaCodeAdd`):

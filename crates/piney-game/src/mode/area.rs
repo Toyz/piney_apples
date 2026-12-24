@@ -319,7 +319,7 @@ impl AreaMode {
             Ok(fx) => world.set_fx(Box::new(fx)),
             Err(e) => tracing::warn!("the area's effects: {e}"),
         }
-        let map_st = piney_world::map::MapState::new(world.state());
+        let map_st = piney_world::map::MapState::new(world.map_modes());
         let fonts = piney_desktop::assets::read_fonts(volume, archive).ok();
         let setup = if vm.is_some() { Setup::Before } else { Setup::Off };
         world.set_loading(vm.is_some());
@@ -1481,6 +1481,35 @@ impl AreaMode {
         }
     }
 
+    /// A step of `ccThGameCtrl`'s game over on the menus, the chat and the
+    /// message window; the last starts `ccThGameOver`.
+    fn game_over_step(&mut self, step: piney_world::event::talk::OverStep) {
+        use piney_world::event::talk::OverStep;
+        let volume = self.world.volume();
+        if step.forbids(volume) {
+            let c = &mut self.ui.ctrl;
+            (c.forbid, c.panel_status, c.map_status) = (1, 3, 3);
+        }
+        match step {
+            OverStep::Close if volume.first() => {}
+            OverStep::Close => {
+                // pauseFlag 1 (INF gcmn 0x0051792c, MUT 0x0053598c, OUT
+                // 0x00530c2c, QUA 0x0042353c), until ccGame::Init.
+                self.st.pause_write = Some(true);
+                self.ui.close_menu_from_ctrl();
+            }
+            OverStep::Hold => {
+                self.ui.ctrl.first_time = 0;
+                self.ui.message_close();
+            }
+            OverStep::Start => {
+                self.ui.close_chat();
+                self.game_over = Some(crate::mode::gameover::GameOverTask::new(self.stream.data.clone()));
+            }
+            OverStep::Wait => {}
+        }
+    }
+
     fn menu_request(&mut self, r: piney_fieldui::Request) {
         use piney_fieldui::Request as R;
         match r {
@@ -1883,19 +1912,10 @@ impl Mode for AreaMode {
         // where its test came, past the game over, ghoFlag and menuClrWait.
         self.world.step_game_ctrl(pad);
         if self.world.map_test() && !self.asleep && self.setup != Setup::Left {
-            let (volume, area) = (self.world.volume(), self.world.scene().area);
-            self.map_st.button(volume, self.world.state_mut(), area, pad.push.bits());
+            self.world.map_button(&mut self.map_st.modes, pad.push.bits());
         }
-        // ccThGameCtrl's first step of the game over: CloseMenu,
-        // ccMessage::Close, ccMenu.forbid (the party's AI and the enemies'
-        // conditions are not ported).
-        if self.world.take_game_over() {
-            // pauseFlag 1 (INF gcmn 0x0051792c, MUT 0x0053598c, OUT
-            // 0x00530c2c, QUA 0x0042353c), until ccGame::Init.
-            self.st.pause_write = Some(true);
-            self.ui.message_close();
-            self.ui.ctrl.forbid = 1;
-            self.game_over = Some(crate::mode::gameover::GameOverTask::new(self.stream.data.clone()));
+        if let Some(step) = self.world.take_game_over() {
+            self.game_over_step(step);
         }
         for t in self.world.take_talk() {
             self.talk(t);

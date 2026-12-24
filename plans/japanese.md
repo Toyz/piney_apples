@@ -101,6 +101,8 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 4. **Vol. 1's rules**, file by file from the list below, each with a harness
    that runs the Japanese program beside the port.
 5. **Its story end to end**, saves and Parody Mode's voices and streams.
+   Four settings (`voice`, `message_window`, `field_camera`, `map_mode`) have no
+   byte in its save and must leave it alone.
 6. Volumes 2, 3 and 4 the same way; the carry-over between them.
 
 Nothing of it ships before step 5: until then a Japanese disc is refused as

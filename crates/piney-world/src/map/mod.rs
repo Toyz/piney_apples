@@ -63,6 +63,13 @@ impl MapModes {
         }
     }
 
+    /// Stores the mode of area `area` at `saveData.mapMode[area]`.
+    pub fn store(&self, area: i32, save: &mut SaveState) {
+        if (kind::TOWN..=kind::DUNGEON).contains(&area) {
+            save.save.set_u8(MAP_MODE + area as usize, self.of(area) as u8);
+        }
+    }
+
     /// The mode of area `area`.
     pub fn of(&self, area: i32) -> i32 {
         match area {
@@ -77,8 +84,8 @@ impl MapModes {
 /// `ccThGameCtrl`'s map button (gcmn 0x00517d84): `push` the pad's pushed
 /// buttons. With the button pushed and operation 13 allowed
 /// (`SaveState::check_operate`, which also records the operation tried),
-/// the area's mode (`WORLD_MAN.flag`, here `game.area`) steps and is stored at
-/// `saveData.mapMode[game.area]`. True when the mode changed.
+/// the area's mode (`WORLD_MAN.flag`, here `game.area`) steps. True when it
+/// did ([`crate::World::map_button`] keeps it).
 pub fn button(volume: Volume, save: &mut SaveState, modes: &mut MapModes, area: i32, push: u32) -> bool {
     let b = save.save.i16(ASSIGN_PAD_MAP) as u16;
     // A save with no assignment takes Init's (select), as the town's other
@@ -88,9 +95,6 @@ pub fn button(volume: Volume, save: &mut SaveState, modes: &mut MapModes, area: 
         return false;
     }
     modes.change(area);
-    if (kind::TOWN..=kind::DUNGEON).contains(&area) {
-        save.save.set_u8(MAP_MODE + area as usize, modes.of(area) as u8);
-    }
     true
 }
 
@@ -159,21 +163,16 @@ pub struct MapState {
 }
 
 impl MapState {
-    /// `ccThGameCtrl`'s set-up: the modes from the save; the alpha 0 until
-    /// the field UI sets it.
-    pub fn new(save: &SaveState) -> MapState {
-        MapState { modes: MapModes::from_save(save), alpha: 0, last: Vec::new(), hud_scale: 1.0 }
+    /// `ccThGameCtrl`'s set-up with `modes` ([`crate::World::map_modes`]);
+    /// the alpha 0 until the field UI sets it.
+    pub fn new(modes: MapModes) -> MapState {
+        MapState { modes, alpha: 0, last: Vec::new(), hud_scale: 1.0 }
     }
 
     /// `WORLD_MAN::SetMapAlpha(a)` (main 0x001a3b70), the field UI's
     /// `Request::MapAlpha`.
     pub fn set_alpha(&mut self, a: f32) {
         self.alpha = a.to_bits();
-    }
-
-    /// The map button ([`button`]).
-    pub fn button(&mut self, volume: Volume, save: &mut SaveState, area: i32, push: u32) -> bool {
-        button(volume, save, &mut self.modes, area, push)
     }
 }
 
@@ -339,7 +338,7 @@ mod tests {
         town.setup_map(&archive, volume, &scene).unwrap();
         let mut draw = |k: f32| {
             let mut save = SaveState::fresh();
-            let mut st = MapState::new(&save);
+            let mut st = MapState::new(MapModes::from_save(&save));
             st.set_alpha(1.0);
             st.hud_scale = k;
             let mut ctx = Ctx::new(piney_desktop::draw::view::View::default());
