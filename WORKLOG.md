@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-732 entries: audio 57, battle 197, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 158, save 33, script 74, test 315, tooling 89, ui 151, video 20, volumes 142, world 218. 221 entries still have open questions - [listed below](#still-open).
+733 entries: audio 57, battle 198, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 159, save 33, script 74, test 315, tooling 89, ui 151, video 20, volumes 143, world 218. 220 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -451,7 +451,7 @@ The [reference](docs/README.md) says what is true now.
 | 437 | [Gorre's brothers are drawn: each brother's ccBoss::Main draws the clump its clip poses, its trail and its own wave, none of which the port had drawn since Gorre was ported](worklog/0437-gorre-s-brothers-are-drawn-each-brother-s-ccboss-main-draws.md) | 2026-10-23 | battle, render, test, tooling |
 | 438 | [The endings hold the desktop's music in the frame their pass settles: a frame's events go out in the game's order, the event task's pass before the desktop's load, so Outbreak's sound 10 holds the theme under its ending and roll](worklog/0438-the-endings-hold-the-desktop-s-music-in-the-frame-their.md) | 2026-10-23 | audio, ui, test |
 | 439 | [Quarantine's ccBoss08 keeps its first form's m_exit from town 4's room: on the story's way the manager lands where town 4's scene freed its objects and buffers, the party and the title wait choose 0 or a pixel word, and straight into the field it reads RAM no game code writes](worklog/0439-quarantine-s-ccboss08-keeps-its-first-form-s-m-exit-from.md) | 2026-10-24 | engine, tooling, battle, test |
-| 440 | [Gorre's brothers look as the game draws them: x51's own faces, backs and orbs, never shaded, lit by the arena's green distant light, the close-ups being streams 71 and 72 and the flat teal the trail's own colour](worklog/0440-gorre-s-brothers-look-as-the-game-draws-them-x51-s-own.md) | 2026-10-24 | render, battle, test |
+| 440 | [Gorre's brothers look as the game draws them: x51's own faces, backs and orbs, never shaded, lit by the arena's green distant light, the close-ups being streams 71 and 72 and the flat teal the trail's own colour](worklog/0440-gorre-s-brothers-look-as-the-game-draws-them-x51-s-own.md) - *corrected by [733](worklog/0733-a-boss-s-after-images-are-light-in-its-own-colour.md)* | 2026-10-24 | render, battle, test |
 | 441 | [Quarantine's story surveyed: fourteen starts, nine events done, the rest stopped by town 5, two missing bosses, a short run and an ending's area](worklog/0441-quarantine-s-story-surveyed-fourteen-starts-nine-events.md) | 2026-10-24 | script, test, volumes |
 | 442 | [Quarantine's town 5 is town06: a sixth Root Town no symbol names, reached by the gate's town 4 while event 301 holds eventStatus[51], and event 301 now ends](worklog/0442-quarantine-s-town-5-is-town06-a-sixth-root-town-no-symbol.md) | 2026-10-24 | world, volumes, script, test |
 | 443 | [Macha (ccBoss06) ported from Quarantine's code: its patterns read their operands from its own table, its lasers fly to the land and its light ball's shock bursts, and event 307 ends in the arena](worklog/0443-macha-ccboss06-ported-from-quarantine-s-code-its-patterns.md) | 2026-10-24 | battle, render, volumes, test |
@@ -744,6 +744,7 @@ The [reference](docs/README.md) says what is true now.
 | 730 | [How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) | 2026-12-24 | battle, volumes |
 | 731 | [How the foes and objects of Japanese Vol. 1 are made](worklog/0731-how-the-foes-and-objects-of-japanese-vol-1-are-made.md) | 2026-12-24 | battle, volumes, test |
 | 732 | [Skeith of Japanese Vol. 1 and his camera](worklog/0732-skeith-of-japanese-vol-1-and-his-camera.md) | 2026-12-24 | battle, volumes, test |
+| 733 | [A boss's after-images are light in its own colour](worklog/0733-a-boss-s-after-images-are-light-in-its-own-colour.md) | 2026-12-24 | battle, render, volumes |
 
 ## Still open
 
@@ -797,7 +798,6 @@ The [reference](docs/README.md) says what is true now.
 - [620. The quit prompt holds the game's sound: the mixer stands the engine still, the prompt's own sounds on an SPU2 of their own](worklog/0620-the-quit-prompt-holds-the-game-s-sound-the-mixer-stands-the.md) - The prompt has not been heard through a real output device here.
 - [619. piney-apples as an AppImage, driven by a pad: data beside the AppImage, Play through $APPIMAGE, the flat Library, the save folder](worklog/0619-piney-apples-as-an-appimage-driven-by-a-pad-data-beside-the.md) - Nothing here has run on a Steam Deck.
 - [618. piney-apples: the launcher, the builder and the game in one portable program](worklog/0618-piney-apples-the-launcher-the-builder-and-the-game-in-one.md) - whether the Windows build runs.
-- [617. F_Obj records as DecodeF_Obj sets them and the engine's glam matrices as the game's setters](worklog/0617-f-obj-records-as-decodef-obj-sets-them-and-the-engine-s.md) (2 questions) - What scaleTime, ss and es hold in each boss's m_eai.
 - [616. The accuracy work to the clean-up's standard](worklog/0616-the-accuracy-work-to-the-clean-up-s-standard.md) (2 questions) - Whether fobj_matrix differs from the game anywhere.
 - [615. Each disc's own new game and CONVERT on the desktop](worklog/0615-each-disc-s-own-new-game-and-convert-on-the-desktop.md) (2 questions) - No cleared Mutation or Outbreak save exists, so Outbreak's and Quarantine's CONVERT run on the user's Infection save...
 - [614. The shadow volumes to the word and the pixel](worklog/0614-the-shadow-volumes-to-the-word-and-the-pixel.md) (4 questions) - The bits of _SetLWMatrix's stack qword (a ccCoord's heap address, the drawing thread's $a0 upper half), which the port...

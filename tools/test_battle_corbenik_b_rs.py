@@ -87,7 +87,6 @@ class Game(cb.Game):
              lambda mm, f, a, b_, c, *_: out.append(["flash3", s32(a), s32(b_), -1, c & 0xFFFFFFFF]) or 0)
         self.hook_notes((("effRadiateSomething__FPfPffii", "radiate"), ("effRadiateSomething2__FPfPffii", "radiate2"),
                          ("effSmoke__FPfPffiiUsUs", "smoke")))
-        self.hook_after_image_kind()
         hook("ccEntryFlyFontNum__FiiPfffi", lambda mm, k, n, *_: out.append(["flyfont", s32(k), s32(n)]) or 0)
         for name, kind in (("ccBossEffWaveShockCreate__FPfPff", WAVE), ("ccBossEffAutoSamonRingCreate__FPfPfPfi", RING)):
             hook(name, self.stand_in(kind, lambda mm, a, kind=kind: eff_life(kind)))

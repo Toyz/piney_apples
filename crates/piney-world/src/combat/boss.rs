@@ -150,6 +150,8 @@ pub struct AfterImage {
     pub image: Image,
     /// +0x1e0: the params as the draws leave them.
     pub p: boss::AfterImageParams,
+    /// `Init`'s `SetBlendType` on its own `ccAnm` (`alphaBlendTbl`'s row).
+    pub blend: u8,
     /// +0x1d0: the scale (`ss`, or 1 when `scaleTime` is not above 0).
     pub scale: V4,
     /// +0x230: drawn; cleared once the transparency reaches 0 or 1.
@@ -206,34 +208,14 @@ pub enum Picture {
     },
 }
 
-/// What every boss's `Out::AfterImage` is drawn with: white at 100, 20
-/// frames, transparency 1 by -0.05, no scale. Not each boss's own `m_eai`:
-/// Skeith's, Magus's and Fidchell's are colour -1 (no blend), Innis's
-/// 0x00187500 at 30 (0.5 by -0.02, 80 frames); see worklog 617.
-const BOSS_EAI: boss::AfterImageParams = boss::AfterImageParams {
-    color: 0x00ff_ffff,
-    color_alpha: 0x42c8_0000,
-    color_spd: 0,
-    max_frame: 0x41a0_0000,
-    transparency: ONE,
-    trans_spd: 0xbd4c_cccd,
-    ss: [0, 0, 0, ONE],
-    es: [0, 0, 0, ONE],
-    scale_time: 0,
-};
-
 impl AfterImage {
-    /// `EntryAfterImage(&m_eai)`: the boss's pose, white.
-    pub fn boss(clip: String, time: u32, pos: V4, dirc: V4) -> AfterImage {
-        AfterImage { image: Image::Boss, ..AfterImage::anm(clip, time, pos, dirc, &BOSS_EAI) }
-    }
-
     /// `EntryAfterImageAnm(anm, pos, dirc, p)` of a clip of the boss's
     /// file at `time`: `Init` copies `p` and starts the scale at `ss`, or
     /// at 1 when `scaleTime` is not above 0.
     pub fn anm(clip: String, time: u32, pos: V4, dirc: V4, p: &boss::AfterImageParams) -> AfterImage {
         let scale = if ee::le(p.scale_time, 0) { [ONE, ONE, ONE, p.ss[3]] } else { p.ss };
-        AfterImage { clip, time, pos, dirc, image: Image::Anm, p: *p, scale, live: true }
+        let blend = boss::AfterImageParams::ADDED;
+        AfterImage { clip, time, pos, dirc, image: Image::Anm, p: *p, blend, scale, live: true }
     }
 
     /// `EntryAfterImage` on a part's own `ccAnm` in `p` (a leaf's blink),
@@ -242,14 +224,13 @@ impl AfterImage {
         AfterImage { image: Image::Look(k), ..AfterImage::anm(clip, time, pos, dirc, p) }
     }
 
-    /// `EntryAfterImage(&t)`: the boss's pose in `t`'s params (Macha's
-    /// white ones: no blend, transparency 1 by -1/30).
-    pub fn boss_with(clip: String, time: u32, pos: V4, dirc: V4, p: &boss::AfterImageParams) -> AfterImage {
-        AfterImage { image: Image::Boss, ..AfterImage::anm(clip, time, pos, dirc, p) }
+    /// `EntryAfterImage(&t)`: the boss's pose in `t`'s params under `blend`.
+    pub fn boss(clip: String, time: u32, pos: V4, dirc: V4, p: &boss::AfterImageParams, blend: u8) -> AfterImage {
+        AfterImage { image: Image::Boss, blend, ..AfterImage::anm(clip, time, pos, dirc, p) }
     }
 
     /// `SetFogBlend(colorAlpha, color)`; rate 0 (none) for colour -1.
-    pub fn blend(&self) -> crate::chara::foe::FogBlend {
+    pub fn fog(&self) -> crate::chara::foe::FogBlend {
         let rate = if self.p.color == u32::MAX { 0 } else { self.p.color_alpha };
         crate::chara::foe::FogBlend { rate, colour: self.p.color }
     }
@@ -817,7 +798,9 @@ impl Combat {
             let node = |name: &str| actor.and_then(|a| node_world(&a.ch.body, &a.ch.play, a.ch.pos, a.ch.dirc, name));
             for o in &out {
                 match o {
-                    Out::AfterImage => r.afterimages.push(AfterImage::boss(clip.clone(), time, at.pos, dirc)),
+                    Out::AfterImage { params, blend } => {
+                        r.afterimages.push(AfterImage::boss(clip.clone(), time, at.pos, dirc, params, *blend));
+                    }
                     // A part's after-image: its anm at `frameNow`
                     // (`_AnimateFrame`; at frame 0 `Init` steps it once).
                     &Out::AfterImagePart { who, frame, ref params } => {
@@ -836,9 +819,6 @@ impl Combat {
                         r.afterimages.push(AfterImage::part(image, clip, a.posed, p, pb.base.dirc, params));
                     }
                     Out::DrawWave => r.waves.push((wave_time, at.pos, dirc, WavePlace::Zyx)),
-                    Out::AfterImageWith(p) => {
-                        r.afterimages.push(AfterImage::boss_with(clip.clone(), time, at.pos, dirc, p));
-                    }
                     Out::Light(p) => r.light = *p,
                     Out::Wave { time, pos, dirc, place, .. } => r.waves.push((*time, *pos, *dirc, *place)),
                     &Out::Fog { who, blend } if who == me => {

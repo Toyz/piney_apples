@@ -126,7 +126,8 @@ class Game(bb.BossGame):
         self.hook_flash()
         self.hook_flash3()
         hook("ccSeOnNote__Fic", lambda mm, se, n, *_: out.append(["senote", s32(se), n & 0xFF]) or 0)
-        self.hook_notes((("EntryAfterImageAnm__6ccBossFP5ccAnmPfPfP17ENTRYAFTERIMAGE_T", "afterimage_anm"),))
+        hook("EntryAfterImageAnm__6ccBossFP5ccAnmPfPfP17ENTRYAFTERIMAGE_T",
+             lambda mm, *a: out.append(["afterimage_anm", *bb.image_words(mm, mm.r[8] & 0xFFFFFFFF)]) or 0)
         # The arena's layer and the skill's cinema (unnamed in Quarantine).
         h[volume.callee("OnThinkMagic__8ccBoss07Fv", 0)] = lambda mm, *a: out.append(["switch_layer"]) or 0
         h[volume.callee("OnThinkMagic__8ccBoss07Fv", 1)] = \

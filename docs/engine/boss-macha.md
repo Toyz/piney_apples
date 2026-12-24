@@ -3,7 +3,7 @@ title: Bosses - Macha
 status: partial
 volumes: QUA, INF
 covers: QUA gcmn.prg:0x003a3460-0x003a81e0 (boss06.cpp), 0x003a3640 ccBoss06::ccBoss06, 0x003a3b00 SetPatternMode, 0x003a3bb0 ExecPatternIndex, 0x003a4270 Main, 0x003a4310 Think, 0x003a44a0 Affect, 0x003a4980 OnThinkNeutral, 0x003a4ae0 OnThinkDamage, 0x003a4be0 OnThinkChase, 0x003a4e90 OnThinkDashCenter, 0x003a50a0 OnThinkSkill, 0x003a55e0 OnThinkEscape, 0x003a58a0 OnThinkTransfer, 0x003a5b60 OnThinkBackDash, 0x003a5f10 OnThinkLightBall, 0x003a6ad0 OnThinkWave, 0x003a6d70 OnThinkCharm, 0x003a72f0 OnThinkEyeLaser, 0x003a7500 OnThinkDead, 0x003a75d0 OnThinkDrain, 0x003a7810 OnThinkEpitaphWave, 0x003a7aa0 OnThinkDataDrainAtk, 0x003a7d30 OnThinkMagic, 0x003741b0-0x003746b0 ccBossEffLaserShot, 0x00374440 ccBossEffLaserShot::Draw, 0x003746c0-0x00374b8c ccBossEffLightBallShock, 0x003748a0 ccBossEffLightBallShock::Draw, 0x0037d250 ccBossEffLaserShotCreate, 0x0037d320 ccBossEffLightBallShockCreate, 0x00360d30 ccBoss::ExecPattern, 0x00361e30 ccBoss::ChangeNextPattern, 0x005ec270 BOSS06AnmTbl, 0x005ec2e0 boss06NormalActTbl, 0x005ec330 boss06ExpertActTbl, 0x005ec390 boss6EpitaphActTbl, 0x005ec3f0 @1198, 0x005ec410 @1913
-worklog: 443, 444
+worklog: 443, 444, 733
 ---
 
 # Bosses - Macha
@@ -40,8 +40,9 @@ m_orgBlurParamFunc (the blur callback Transfer gives back)
 `ChangeAction(0)`; `ccEntryCmnd`. `InitCenterPos` at the arena's
 `DMY_center01`, after-images (32), boss effects (32), the stage effect,
 `InitBossCamera(250, 1000)`. The blur is enabled under
-`ccBoss03BlurParamCB`. `SetBlendTypeAfterImage(0)` writes +0x292f8, which
-nothing reads. `SetPatternMode(0)`.
+`ccBoss03BlurParamCB`. `SetBlendTypeAfterImage(0)`: her after-images are
+drawn plain, not as added light ([After-images](boss.md#after-images)).
+`SetPatternMode(0)`.
 
 ## The patterns
 

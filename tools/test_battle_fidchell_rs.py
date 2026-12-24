@@ -112,7 +112,6 @@ class Game(bb.BossGame):
         self.hook_push()
         self.hook_flash()
         hook("ccSeOnNote__Fic", lambda mm, se, n, *_: out.append(["senote", s32(se), n & 0xFF]) or 0)
-        hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", lambda mm, *a: out.append(["afterimage"]) or 0)
         # The skill's cinema and the arena's layer (unnamed in Outbreak).
         h[volume.callee("OnThinkSkill__8ccBoss04Fv", 0)] = \
             lambda mm, a, sid, *_: out.append(["cinema_skill", s32(sid)]) or 0

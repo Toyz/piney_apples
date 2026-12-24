@@ -62,12 +62,14 @@ pub struct BodyLook<'a> {
     /// (`GateHackingOut`'s `ghoCamArmsT`; 0 hides them, their `dispSW`
     /// 0); none, the character's.
     pub arms: Option<f32>,
+    /// `ccAnm::SetBlendType` on the clip it is drawn by; none, the body's.
+    pub blend: Option<u8>,
 }
 
 impl<'a> BodyLook<'a> {
     /// At `alpha` under `lights`, nothing else changed.
     pub fn new(alpha: f32, lights: &'a TownLights) -> Self {
-        BodyLook { alpha, lights, shaded: false, clut_swaps: &[], fog: Fogging::None, arms: None }
+        BodyLook { alpha, lights, shaded: false, clut_swaps: &[], fog: Fogging::None, arms: None, blend: None }
     }
 }
 
@@ -279,7 +281,8 @@ impl Body {
     /// an attached one in place of its node's own), in the index's order,
     /// as `look` has it ([`BodyLook`]).
     pub fn draw(&self, t: &mut Target, play: &Play, root: Mat4, look: &BodyLook) {
-        let BodyLook { alpha, lights, shaded, clut_swaps, fog, arms } = *look;
+        let BodyLook { alpha, lights, shaded, clut_swaps, fog, arms, blend } = *look;
+        let blend = blend.or(self.blend);
         let arms = arms.unwrap_or(alpha);
         let mut nodes = self.nodes.clone();
         nodes.extend(self.model_clumps.iter().flat_map(|(_, n)| n.iter().copied()));
@@ -340,7 +343,7 @@ impl Body {
             };
             // ChangeTex is the body's clump's: attached models keep theirs.
             let swaps: &[(u32, u32)] = if k.is_some() { &[] } else { &self.tex_swaps };
-            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend: self.blend, ..Default::default() });
+            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend, ..Default::default() });
         }
         // The shadow models: the instances', and each attached model's own
         // object's, at the node it rides.

@@ -241,7 +241,7 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     // The blur on (m_exit 0) under ccBoss03BlurParamCB.
     cx.out(Out::Blur(Set::Enable));
     cx.out(Out::Blur(Set::Func(BlurFunc::Boss03)));
-    // SetBlendTypeAfterImage(0): +0x292f8, which nothing reads.
+    // SetBlendTypeAfterImage(0): her own images are not added light.
     let mut boss = Boss::build(&crate::boss::defs::MACHA, b);
     let Boss { base: b, systems, .. } = &mut boss;
     let (x, _) = systems.split::<Macha>().expect("Macha's def has it");
@@ -483,9 +483,9 @@ fn on_chase(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     let c = b.act_count;
     b.act_count += 1;
     if c & 3 == 0 {
-        // SetBlendTypeAfterImage(1), EntryAfterImage(0), (0); its SE 224 at
-        // c == 1 cannot come.
-        cx.out(Out::AfterImage);
+        // SetBlendTypeAfterImage(1) for this one, then 0 again; its SE 224
+        // at c == 1 cannot come.
+        cx.after_image(AfterImageParams::ENTRY);
     }
     match b.act_proccess {
         0 => {
@@ -536,7 +536,7 @@ fn on_dash_center(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
         }
         1 => {
             if b.act_count & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.out(Out::AfterImage { params: AfterImageParams::ENTRY, blend: 0 });
                 if b.act_count == 3 {
                     let pos = cx.pos();
                     cx.out(Out::Se3dNote { se: 57, pos, note: 55 });
@@ -798,7 +798,7 @@ fn on_light_ball(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     let me = cx.me;
     let f = b.anm.frame();
     if f < 41 && f & 3 == 0 {
-        cx.out(Out::AfterImageWith(WHITE_IMAGE));
+        cx.out(Out::AfterImage { params: WHITE_IMAGE, blend: 0 });
     }
     match b.act_proccess {
         0 => {
@@ -1031,7 +1031,7 @@ fn on_charm(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     let me = cx.me;
     let f = b.anm.frame();
     if f & 7 == 0 {
-        cx.out(Out::AfterImageWith(WHITE_IMAGE));
+        cx.out(Out::AfterImage { params: WHITE_IMAGE, blend: 0 });
     }
     match b.act_proccess {
         0 => {

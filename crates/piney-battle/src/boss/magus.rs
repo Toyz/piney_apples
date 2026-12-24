@@ -26,7 +26,7 @@ use super::kyvia::fabs;
 use super::systems::wave::Wave;
 use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{
-    BaseActs, Boss, BossBase, Cx, EffKind, Fade, Fx, LoopOp, Out, Output, PassMode, Patterns, VF0,
+    AfterImageParams, BaseActs, Boss, BossBase, Cx, EffKind, Fade, Fx, LoopOp, Out, Output, PassMode, Patterns, VF0,
     base_exec_pattern_index, word,
 };
 use crate::boss::Part;
@@ -1021,7 +1021,7 @@ fn on_chase(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
         }
         1 => {
             if c & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::PLAIN);
                 if c == 6 {
                     cx.se3d(57);
                 }
@@ -1358,7 +1358,7 @@ fn on_dash(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
                 cx.se3d(229);
             }
             if b.act_count & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::PLAIN);
                 if b.act_count == 6 {
                     cx.se3d(57);
                 }
@@ -1486,7 +1486,7 @@ fn on_to_centre(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             let c = b.act_count;
             b.act_count += 1;
             if c & 3 == 0 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::ENTRY);
             }
             let from = super::w2p(cx, x.act_pos);
             if !ee::le(super::dist(cx, from, cx.scene.chars[me].pos_p), 0x44bb_8000) {

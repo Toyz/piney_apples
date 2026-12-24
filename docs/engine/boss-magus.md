@@ -142,7 +142,8 @@ drop reserved by the gauge (as the neutral), act 0.
 `3000 + center.x - 500` and `|y|` under `3000 + center.y - 500`.
 
 Act 8 (0x004a2ec0) takes Magus off the targets and its body hit, heads for
-the centre at 100 a frame with an after-image every fourth frame, until
+the centre at 100 a frame with an after-image every fourth frame (in the
+manager's own params, not `m_eai`), until
 1500 from where it began; then back on, stuck cleared, act 0 (12 once
 drained). Its speed is left at 100 until the next neutral.
 

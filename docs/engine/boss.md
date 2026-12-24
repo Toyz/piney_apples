@@ -2,8 +2,8 @@
 title: Bosses - ccBoss and Skeith
 status: partial
 volumes: INF
-covers: INF gcmn.prg:0x0045b2a0 ccBossEntryStart, 0x0047b340 ccThBoss01, 0x0045bcf0 ccBoss::ccBoss, 0x0047b410 ccBoss01::ccBoss01, 0x0045c270 ccBoss::Main, 0x0047bd50 ccBoss01::Main, 0x0045c600 ccBoss::Move, 0x0045c730 ccBoss::Affect, 0x0047bdf0 ccBoss01::Affect, 0x0045f090 bossAffectFunc, 0x0045d310 ccBoss::ChangeAction, 0x0045d210 ccBoss::ChangeNextPattern, 0x0045cad0 ccBoss::ExecPatternIndex, 0x0047c500 ccBoss01::ExecPatternIndex, 0x0047c1e0 ccBoss01::Think, 0x0047bf80 ccBoss01::Action, 0x0047ca50 OnThinkNeutral, 0x0047cba0 OnThinkDamage, 0x0047cc20 OnThinkEpitaphNeutral, 0x0047cdc0 OnThinkEpitaphWave, 0x0047d000 OnThinkChase, 0x0047d2f0 OnThinkEscape, 0x0047dac0 OnThinkReturn, 0x0047dbd0 OnThinkWander, 0x0047ddf0 OnThinkDash, 0x0047e030 OnCrossAtk, 0x0047e1a0 OnWaveAtk, 0x0047e410 OnDataDrainAtk, 0x0047e6a0 OnMagicAtk, 0x0047c390 ccBoss01::DrawCross, 0x0045e070 ccBoss::SelectTarget, 0x0045ec60 ccBoss::CalcTargetInfo, 0x0045df40 ccBoss::EraseCmndTarget, 0x0045dfc0 ccBoss::EntryCmndTarget, 0x0045ee90 ccBoss::BeginDeadEffect, 0x0045f0e0 _ccBossSkillDamage (char), 0x0045f470 _ccBossSkillDamage (pos), 0x00461750 ccBossEffManager::Draw, 0x00461a60 ccBossEffManager::IsEnabledEffect, 0x00478820 ccBossEffWaveShockCreate, 0x0046b3f0 ccBossEffWaveShock::Draw, 0x00478b10 ccBossEffMagicSquareCreate, 0x004793d0 ccBossEffLightCreate, 0x004797e0 ccBossEffForceGeneratorCreate, 0x0046dd90 ccBossEffBrightMagicSquare::ccBossEffBrightMagicSquare, 0x0046e320 ccBossEffBrightMagicSquare::Draw, 0x00479900 ccBossEffAutoSamonRingCreate, 0x0046ed70 ccBossEffAutoSamonRing::Draw, 0x00462660 ccEffSamonRing::Draw, 0x00479240 ccBossEffIceBreakCreate, 0x0046cc10 ccBossEffIceBreak::Draw, 0x004795d0 ccBossEffDeadCreate, 0x0046a440 ccBossEffDead::Draw, 0x00466a30 ccBossEffLight::ccBossEffLight, 0x00466df0 ccBossEffLight::Draw, 0x0046c950 ccBossEffIceBreak::ccBossEffIceBreak, 0x00462430 ccEffSamonRing::ccEffSamonRing, 0x00461bd0 ccEffSamonRing::SetModel, 0x00462750 ccEffSamonRing::BurstScale, 0x00462780 ccEffSamonRing::BurstTransparency, 0x00462790 ccEffSamonRing::SetPosRot, 0x00579ad0 ccLattice::ccLattice, 0x00579b70 ccLattice::Init, 0x00579c50 ccLattice::ClearCnt, 0x00579cb0 ccLattice::MakePacket, 0x0057a0e0 ccLattice::SendPacket, 0x0057a300 ccLattice::SetPos, 0x0057a3a0 ccLattice::NextVertex, 0x0057a470 ccLattice::Disp, 0x006519b0 latticeAttributeColorTable, 0x005eb430 boss01NormalActTbl, 0x005eb490 boss01SuperActTbl, 0x005eb530 boss01EpitaphActTbl, 0x005eb5b0 Boss01AnmTbl, 0x00696ce0 BossSkillTbl; INF SLUS_202.67:0x00519920 ccCheckTarget, 0x00519630 ccEntryCmnd, 0x0056cb50 ccChar::ClearCondition, 0x0059d080 checkPartyAnnihilation, 0x00106850 ccBufferReverce::ccBufferReverce, 0x00106890 ccBufferReverce::MakePacket, 0x00160240 ccScFade::EntryFlash; INF gcmn.prg:0x004618b0 ccBossEffManager::OnCinemaMode, 0x00461940 ccBossEffManager::OffCinemaMode, 0x0046a7e0 ccBossEffCinemaFade::ccBossEffCinemaFade, 0x0046a8c0 SetupSkillName, 0x0046a9b0 CinemaOn, 0x0046aa70 CinemaOff, 0x0046aa80 Init, 0x0046ac20 Clear, 0x0046ad10 ccBossEffCinemaFade::Draw, 0x005eb040 _g_cinemaSkillName, 0x006aa950 Draw's mode table; INF gcmn.prg:0x00461200 ccBossBlur::Main, 0x004614b0 ccBossEffManager::ccBossEffManager, 0x004610e0 ccBoss03BlurParamCB, 0x00461410 ccThBossEffect; INF SLUS_202.67:0x001006c0 _ccMalloc, 0x00100500 ccHeapFree::SearchFree, 0x001005a0 ccHeapFree::AddTbl, 0x00100960 _ccFree, 0x00100370 ccHeap::InitFirst, 0x00100008 _start; OUT gcmn.prg:0x00472b90 ccBoss03BlurParamCB, 0x004a3afc ccBoss04::ccBoss04
-worklog: 109, 112, 117, 370, 436, 439, 548, 553, 554, 555, 556, 617
+covers: INF gcmn.prg:0x0045b2a0 ccBossEntryStart, 0x0047b340 ccThBoss01, 0x0045bcf0 ccBoss::ccBoss, 0x0047b410 ccBoss01::ccBoss01, 0x0045c270 ccBoss::Main, 0x0047bd50 ccBoss01::Main, 0x0045db60 ccBoss::InitAfterImage, 0x0045ddc0 ccBoss::SetBlendTypeAfterImage, 0x0045c600 ccBoss::Move, 0x0045c730 ccBoss::Affect, 0x0047bdf0 ccBoss01::Affect, 0x0045f090 bossAffectFunc, 0x0045d310 ccBoss::ChangeAction, 0x0045d210 ccBoss::ChangeNextPattern, 0x0045cad0 ccBoss::ExecPatternIndex, 0x0047c500 ccBoss01::ExecPatternIndex, 0x0047c1e0 ccBoss01::Think, 0x0047bf80 ccBoss01::Action, 0x0047ca50 OnThinkNeutral, 0x0047cba0 OnThinkDamage, 0x0047cc20 OnThinkEpitaphNeutral, 0x0047cdc0 OnThinkEpitaphWave, 0x0047d000 OnThinkChase, 0x0047d2f0 OnThinkEscape, 0x0047dac0 OnThinkReturn, 0x0047dbd0 OnThinkWander, 0x0047ddf0 OnThinkDash, 0x0047e030 OnCrossAtk, 0x0047e1a0 OnWaveAtk, 0x0047e410 OnDataDrainAtk, 0x0047e6a0 OnMagicAtk, 0x0047c390 ccBoss01::DrawCross, 0x0045e070 ccBoss::SelectTarget, 0x0045ec60 ccBoss::CalcTargetInfo, 0x0045df40 ccBoss::EraseCmndTarget, 0x0045dfc0 ccBoss::EntryCmndTarget, 0x0045ee90 ccBoss::BeginDeadEffect, 0x0045f0e0 _ccBossSkillDamage (char), 0x0045f470 _ccBossSkillDamage (pos), 0x00461750 ccBossEffManager::Draw, 0x00461a60 ccBossEffManager::IsEnabledEffect, 0x00478820 ccBossEffWaveShockCreate, 0x0046b3f0 ccBossEffWaveShock::Draw, 0x00478b10 ccBossEffMagicSquareCreate, 0x004793d0 ccBossEffLightCreate, 0x004797e0 ccBossEffForceGeneratorCreate, 0x0046dd90 ccBossEffBrightMagicSquare::ccBossEffBrightMagicSquare, 0x0046e320 ccBossEffBrightMagicSquare::Draw, 0x00479900 ccBossEffAutoSamonRingCreate, 0x0046ed70 ccBossEffAutoSamonRing::Draw, 0x00462660 ccEffSamonRing::Draw, 0x00479240 ccBossEffIceBreakCreate, 0x0046cc10 ccBossEffIceBreak::Draw, 0x004795d0 ccBossEffDeadCreate, 0x0046a440 ccBossEffDead::Draw, 0x00466a30 ccBossEffLight::ccBossEffLight, 0x00466df0 ccBossEffLight::Draw, 0x0046c950 ccBossEffIceBreak::ccBossEffIceBreak, 0x00462430 ccEffSamonRing::ccEffSamonRing, 0x00461bd0 ccEffSamonRing::SetModel, 0x00462750 ccEffSamonRing::BurstScale, 0x00462780 ccEffSamonRing::BurstTransparency, 0x00462790 ccEffSamonRing::SetPosRot, 0x00579ad0 ccLattice::ccLattice, 0x00579b70 ccLattice::Init, 0x00579c50 ccLattice::ClearCnt, 0x00579cb0 ccLattice::MakePacket, 0x0057a0e0 ccLattice::SendPacket, 0x0057a300 ccLattice::SetPos, 0x0057a3a0 ccLattice::NextVertex, 0x0057a470 ccLattice::Disp, 0x006519b0 latticeAttributeColorTable, 0x005eb430 boss01NormalActTbl, 0x005eb490 boss01SuperActTbl, 0x005eb530 boss01EpitaphActTbl, 0x005eb5b0 Boss01AnmTbl, 0x00696ce0 BossSkillTbl; INF SLUS_202.67:0x00519920 ccCheckTarget, 0x00519630 ccEntryCmnd, 0x0056cb50 ccChar::ClearCondition, 0x0059d080 checkPartyAnnihilation, 0x00106850 ccBufferReverce::ccBufferReverce, 0x00106890 ccBufferReverce::MakePacket, 0x00160240 ccScFade::EntryFlash; INF gcmn.prg:0x004618b0 ccBossEffManager::OnCinemaMode, 0x00461940 ccBossEffManager::OffCinemaMode, 0x0046a7e0 ccBossEffCinemaFade::ccBossEffCinemaFade, 0x0046a8c0 SetupSkillName, 0x0046a9b0 CinemaOn, 0x0046aa70 CinemaOff, 0x0046aa80 Init, 0x0046ac20 Clear, 0x0046ad10 ccBossEffCinemaFade::Draw, 0x005eb040 _g_cinemaSkillName, 0x006aa950 Draw's mode table; INF gcmn.prg:0x00461200 ccBossBlur::Main, 0x004614b0 ccBossEffManager::ccBossEffManager, 0x004610e0 ccBoss03BlurParamCB, 0x00461410 ccThBossEffect; INF SLUS_202.67:0x001006c0 _ccMalloc, 0x00100500 ccHeapFree::SearchFree, 0x001005a0 ccHeapFree::AddTbl, 0x00100960 _ccFree, 0x00100370 ccHeap::InitFirst, 0x00100008 _start; OUT gcmn.prg:0x00472b90 ccBoss03BlurParamCB, 0x004a3afc ccBoss04::ccBoss04
+worklog: 109, 112, 117, 370, 436, 439, 548, 553, 554, 555, 556, 617, 733
 ---
 
 # Bosses - ccBoss and Skeith
@@ -491,6 +491,39 @@ inverted. TEST 0x1001 fails every pixel's alpha test into the frame
 buffer only; no depth test. The port draws it (`reverse_packet`) at
 priority 1 while the rules report `Out::Reverse`.
 
+## After-images
+
+`EntryAfterImage(&t)` (OUT gcmn 0x0046ef20) and `EntryAfterImageAnm(anm,
+pos, dirc, &t)` copy the pose and an `ENTRYAFTERIMAGE_T` into the boss's
+`ccBossAfterImageManager` (+0x2d0). Every constructor of the type writes
+all of it, inline: colour -1 and the rest 0, `ss` and `es` (0, 0, 0, 1).
+So `scaleTime` is 0, no scale, wherever the boss does not set it. A null
+`t` gives the manager's own.
+
+| boss | colour | `colorAlpha` | `maxFrame` | transparency, a draw |
+| --- | --- | --- | --- | --- |
+| Skeith, Magus, Fidchell | none (-1) | 100 | 20 | 1, -0.05 |
+| Innis | 0x00187500 | 30 | 80 | 0.5, -0.02 |
+| Gorre's brothers, spinning | none | 50 | 30 | 0.5, -1/60 |
+| null: Magus to the centre (act 8), Gorre's dash, Macha's chase and dash, Tarvos, Corbenik's second form | 0x00505000 | 100 | 40 | 1, -1/80 |
+| Macha's ball and charm | none | 0 | 0 | 1, -1/30 |
+| Corbenik's second form, `EAI_RD` | 0x00505000 | 100 | 20 | 1, -0.05 |
+| Corbenik's killer eye, its press | none | 0 | 0 | 0, 0: never seen |
+
+The parts' (Kyvia's, Magus's leaves, Corbenik's seeds) are on their
+pages. Colour -1 leaves the fog blend off.
+
+The blend is the manager's (+0x292f8, `SetBlendTypeAfterImage`):
+`ccBossAfterImageEx::Init` hands it to the image's own `ccAnm`
+(`ccAnm::SetBlendType`, INF 0x00152be0, which sets each object's model to
+`alphaBlendTbl[t]` and, for t other than 0, leaves its Z unwritten). The
+boss's body keeps its own. `InitAfterImage` (INF gcmn 0x0045db60) sets 1
+on every boss, so an after-image is light added to the picture. Two others
+call it: Macha, 0 in her constructor and 1 only round her chase's images
+(QUA 0x003a4c10, 0x003a4c30), and Corbenik's third form, 1 again. Until
+worklog 733 the port drew the body's in white at 100 and every one as a
+plain copy.
+
 ## The camera: `ccBossCam`
 
 `InitBossCamera(z, y)` (0x0045e750) news a `ccBossCam` (0x140 bytes) with
@@ -774,7 +807,8 @@ frame count. Skeith's `ccAnm`s use it with the lengths of `x11`'s and
      transparency by `transSpd` (dead at 0 or 1, drawn that once more), and
      the scale by `(es - ss) / scaleTime` (VU0 vectors, a lane held at
      `es`'s once larger in size), then draws at
-     `SetMatrix_PosRotZYXScale(pos, dirc, scale)`. The wave's `ccAnm` is
+     `SetMatrix_PosRotZYXScale(pos, dirc, scale)`, in each boss's own
+     params and blend ([After-images](#after-images)). The wave's `ccAnm` is
      placed by its owner's setter: `SetMatrix_PosRotZYX` for the base and
      most bosses, `SetMatrix_PosRotXYZ` for Kyvia's core,
      `SetMatrix_PosRotZYXScale` at twice the size for Macha's own wave, the

@@ -116,13 +116,13 @@ class Game(bb.BossGame):
         # A brother's trail and wave: which brother, the anm's frameNow, its
         # place and turn (`EntryAfterImageAnm(+0xd4, p, +0x40, +0x60)`,
         # `anmw.SetMatrix_PosRotZYX(+0x40, +0x60)` then `DrawParts`).
-        def shown(key, who, anm):
+        def shown(key, who, anm, *words):
             k = next((j for j in range(2) if br_of(m, j) == who), -1)
             pos = [m.load(who + 0x40 + 4 * j, 4) for j in range(3)]
-            out.append([key, k, s32(m.load(anm + 0x98, 4))] + pos + [m.load(who + 0x68, 4)])
+            out.append([key, k, s32(m.load(anm + 0x98, 4))] + pos + [m.load(who + 0x68, 4), *words])
             return 0
         hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T",
-             lambda mm, who, *a: shown("afterimage", who, mm.load(who + 0xD4, 4)))
+             lambda mm, who, t, *a: shown("afterimage", who, mm.load(who + 0xD4, 4), *bb.image_words(mm, t)))
         hook("DrawParts__6ccBossFP5ccAnmi", lambda mm, who, anm, *a: shown("drawparts", who, anm))
         # SwitchLayer is unnamed in Outbreak's build (0x00417db0, cited in
         # docs/engine/boss-fidchell.md's covers): OnThinkKerse calls it as

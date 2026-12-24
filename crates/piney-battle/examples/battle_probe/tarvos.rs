@@ -299,7 +299,6 @@ fn mout(o: &Out) -> Option<String> {
             Pic::Shield { magic } => format!("[\"shield\",{magic}]"),
         },
         Out::Noise(n) => format!("[\"noise\",{n}]"),
-        Out::AfterImageWith(p) => format!("[\"afterimage\",{},{}]", p.color, p.trans_spd),
         Out::BlurSinRot(_) => return None,
         Out::CinemaSkill(sid) => format!("[\"cinema_skill\",{sid}]"),
         // Tarvos's own effects run natively in the harness: seen in the slots.

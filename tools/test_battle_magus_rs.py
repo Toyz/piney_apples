@@ -158,10 +158,10 @@ class Game(bb.BossGame):
         hook("ccSeOnNote__Fic", lambda mm, se, n, *_: out.append(["senote", s32(se), n & 0xFF]) or 0)
         hook("ccSeOn3DLoop__FiPf", lambda mm, se, *_: out.append(["seloop", s32(se)]) or 5)
         hook("ccSeOffLoop__Fii", lambda mm, se, *_: out.append(["seoff", s32(se)]) or 0)
-        self.hook_notes((("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", "afterimage"),
-                         ("ccEnemyEffDust__FPfif", "dust")))
+        self.hook_notes((("ccEnemyEffDust__FPfif", "dust"),))
         hook("EntryAfterImageAnm__6ccBossFP5ccAnmPfPfP17ENTRYAFTERIMAGE_T",
-             lambda mm, a0, a1, *a: out.append(["afterimage_leaf", s32(mm.load(a1 + 0x98, 4))]) or 0)
+             lambda mm, a0, a1, *a: out.append(["afterimage_leaf", s32(mm.load(a1 + 0x98, 4)),
+                                                *bb.image_words(mm, mm.r[8] & 0xFFFFFFFF)]) or 0)
         hook("effSmokeRock__FPfPffiii", lambda mm, p, r, *a: out.append(["shock_burst", mm.load(r + 8, 4)]) or 0)
 
         def hit_lm(mm, *_):

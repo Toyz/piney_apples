@@ -27,7 +27,7 @@ use piney_battle::tables::Tables;
 
 use crate::Toks;
 use crate::boss::CamSet;
-use crate::boss::{eff_num, out_json, with_blur};
+use crate::boss::{eff_num, image_words, out_json, with_blur};
 use crate::probe::{self, BossProbe, Clips, Fighters, Menu, Point, Start, load_clips};
 use piney_probe::{Arg, Counted, Error};
 
@@ -515,7 +515,9 @@ impl Kept {
                 Pic::Shocks { .. } => return None,
             },
             Out::Count { n, .. } => format!("[\"count\",{n}]"),
-            Out::AfterImagePart { frame, .. } => format!("[\"afterimage_leaf\",{frame}]"),
+            Out::AfterImagePart { frame, params, .. } => {
+                format!("[\"afterimage_leaf\",{frame},{}]", image_words(params))
+            }
             Out::Skill(_, s) => format!("[\"skill\",{},{}]", s.sid, u8::from(s.stype == 2)),
             Out::FlashFade { t_in, t_out, hold: None, colour } => format!("[\"flash2\",{t_in},{t_out},{colour}]"),
             Out::FlashFade { t_in, t_out, hold: Some(h), colour } => {

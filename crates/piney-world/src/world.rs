@@ -3381,7 +3381,7 @@ impl World {
         let lights = &self.area.core().lights;
         // A ccAnm of the boss's file (Kyvia's arm): every object its clip
         // poses, lit, in the blend or else the draw environment's fog.
-        let anm_draw = |ctx: &mut Ctx, layer, clip: &str, time, root, alpha, fog: Option<piney_render::Fog>| {
+        let anm_draw = |ctx: &mut Ctx, layer, clip: &str, time, root, alpha, fog: Option<piney_render::Fog>, blend| {
             let file = &run.look.body.file;
             let Some(mut p) = crate::chara::pose::Play::new(file, clip) else { return };
             (p.time, p.posed) = (time, time);
@@ -3393,17 +3393,18 @@ impl World {
             };
             let fm = &**file;
             let mut t = draw::Target { layers: &mut ctx.layers, layer, to_screen };
-            let a = AnimDraw { alpha, lights: Some(&lit), fog, ..AnimDraw::new(fm, &p, root) };
+            let a = AnimDraw { alpha, lights: Some(&lit), fog, blend, ..AnimDraw::new(fm, &p, root) };
             crate::town::anim_draw(&mut t, &a);
         };
         for a in &run.afterimages {
             // ccBossAfterImageEx::Draw's SetMatrix_PosRotZYXScale.
             let root = piney_data::vu0::to_mat4(&piney_data::vu0::pos_rot_zyx_scale(a.pos, a.dirc, a.scale));
-            let fog = a.blend().fog();
+            let fog = a.fog().fog();
+            let blend = Some(a.blend);
             let alpha = f32::from_bits(a.p.transparency);
             let body = match a.image {
                 combat::boss::Image::Anm => {
-                    anm_draw(ctx, draw::EFF_LAYER, &a.clip, a.time, root, alpha, fog);
+                    anm_draw(ctx, draw::EFF_LAYER, &a.clip, a.time, root, alpha, fog, blend);
                     continue;
                 }
                 combat::boss::Image::Look(k) => run.look.images.get(k),
@@ -3417,7 +3418,7 @@ impl World {
             }
             let fog = fog.map_or(draw::Fogging::None, draw::Fogging::Const);
             let mut t = draw::Target { layers: &mut ctx.layers, layer: draw::EFF_LAYER, to_screen };
-            body.draw(&mut t, &p, root, &BodyLook { fog, ..BodyLook::new(alpha, lights) });
+            body.draw(&mut t, &p, root, &BodyLook { fog, blend, ..BodyLook::new(alpha, lights) });
         }
         // The boss's pictures: the shard clumps it drew, the objects and
         // clips it asked ([`Out::Picture`]), its parts' clips drawn again.
@@ -3446,7 +3447,7 @@ impl World {
                     draw::model(&mut t, &d, &draw::ModelOpts { fog, blend, ..Default::default() });
                 }
                 Picture::Anm { eff: false, layer, clip, time, root, alpha, .. } => {
-                    anm_draw(ctx, *layer, clip, *time, *root, *alpha, None);
+                    anm_draw(ctx, *layer, clip, *time, *root, *alpha, None, None);
                 }
                 Picture::Anm { eff: true, layer, clip, time, root, alpha, blend } => {
                     let Some(mut p) = crate::chara::pose::Play::new(&run.look.eff, clip) else { continue };

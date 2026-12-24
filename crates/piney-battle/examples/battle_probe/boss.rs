@@ -12,7 +12,7 @@ use piney_battle::boss::systems::wave::Wave;
 use piney_battle::rules::affect::{self, AffectCtx};
 use std::cell::RefCell;
 
-use piney_battle::boss::{Boss, BossBase, BossEnv, Cams, Cx, EffKind, FxCall, Out, Tbl};
+use piney_battle::boss::{AfterImageParams, Boss, BossBase, BossEnv, Cams, Cx, EffKind, FxCall, Out, Tbl};
 use piney_battle::camera::{Cam, CamId, CamList, Scheme, Shake};
 use piney_battle::chara::{AffectFunc, Env};
 use piney_battle::enemy::ai::{Genrand, IDENTITY, World};
@@ -226,6 +226,14 @@ fn run(tables: &Tables, clips: &Clips, case: Fight) -> String {
         lines.push(with_cams(&line, &cams, &boss.base));
     }
     format!("[{}]", lines.join(","))
+}
+
+/// An `ENTRYAFTERIMAGE_T` up to `ss`, then its `scaleTime`
+/// (tools/test_battle_boss_rs.py `image_words`).
+pub(crate) fn image_words(p: &AfterImageParams) -> String {
+    [p.color, p.color_alpha, p.color_spd, p.max_frame, p.transparency, p.trans_spd, p.scale_time]
+        .map(|w| w.to_string())
+        .join(",")
 }
 
 /// The effect manager's blur as a harness keeps it: made with the heap's
@@ -546,7 +554,7 @@ pub(crate) fn out_json(o: &Out) -> Option<String> {
         Out::HitMark { .. } => "[\"hitmark\"]".into(),
         Out::FlyFont { kind, n } => format!("[\"flyfont\",{kind},{n}]"),
         Out::ClearSpcCondition => "[\"clear_spc\"]".into(),
-        Out::AfterImage => "[\"afterimage\"]".into(),
+        Out::AfterImage { params, blend } => format!("[\"afterimage\",{},{blend}]", image_words(params)),
         Out::Shield { magic, .. } => format!("[\"shield\",{magic}]"),
         Out::Fx(FxCall::Innis { which, .. }) => match which {
             Gen::InisField(r) => format!("[\"particles\",\"InisField\",{r}]"),

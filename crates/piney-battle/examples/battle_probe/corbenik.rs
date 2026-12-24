@@ -26,7 +26,7 @@ use piney_battle::tables::Tables;
 
 use crate::Toks;
 use crate::boss::CamSet;
-use crate::boss::{eff_num, out_json, with_blur};
+use crate::boss::{eff_num, image_words, out_json, with_blur};
 use crate::probe::{self, BossProbe, Clips, Fighters, Menu, Start, load_clips};
 use piney_probe::{Counted, Error};
 
@@ -337,11 +337,10 @@ pub(crate) fn mout(o: &Out) -> Option<String> {
         Out::StageClump(on) => format!("[\"clump\",{}]", u8::from(*on)),
         // Drawn: the runtime's.
         Out::Picture(_) | Out::Fog { .. } => return None,
-        Out::AfterImageAnm { .. } => "[\"afterimage_anm\"]".into(),
+        Out::AfterImageAnm { params, .. } => format!("[\"afterimage_anm\",{}]", image_words(params)),
         Out::EntryFade { t, from, to } => format!("[\"fade\",{t},{from},{to}]"),
         Out::CinemaSkill(sid) => format!("[\"cinema_skill\",{sid}]"),
         Out::SeNote { se, note } => format!("[\"senote\",{se},{note}]"),
-        Out::AfterImageWith(p) => format!("[\"afterimage\",{},{}]", p.color, p.trans_spd),
         Out::FlashFade { t_in, t_out, hold, colour } => {
             format!("[\"flash3\",{t_in},{t_out},{},{colour}]", hold.unwrap_or(-1))
         }

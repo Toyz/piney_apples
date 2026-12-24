@@ -117,7 +117,6 @@ class Game(bb.BossGame):
             return 0
         hook("DrawPartsClump__6ccBossFP7ccClump", shard)
         self.hook_flash()
-        self.hook_notes((("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", "afterimage"),))
         hook("effResistantShield__FP6ccCharii", lambda mm, ch, magic, *a: out.append(["shield", s32(magic)]) or 0)
 
         def land(mm, *_):

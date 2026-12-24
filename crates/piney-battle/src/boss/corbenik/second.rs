@@ -825,7 +825,7 @@ fn on_body_press(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
                 b.act_proccess += 1;
             }
             if c & 1 != 0 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::ENTRY);
                 if c == 1 {
                     cx.out(Out::Se3dNote { se: 57, pos: cx.pos(), note: 55 });
                 }
@@ -1178,7 +1178,7 @@ fn on_return(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
         1 => {
             let c = b.act_count;
             if c & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::ENTRY);
                 if c == 3 {
                     let pos = cx.pos();
                     cx.out(Out::Se3dNote { se: 57, pos, note: 55 });
@@ -1336,7 +1336,7 @@ fn on_random_drive(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
             x.rd.after += 1;
             if a == 2 {
                 x.rd.after = 0;
-                cx.out(Out::AfterImageWith(EAI_RD));
+                cx.after_image(EAI_RD);
             }
         }
         2 => {
@@ -1432,7 +1432,7 @@ fn on_root_drain(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
                 b.act_proccess += 1;
             }
             if c & 1 == 0 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::ENTRY);
                 if c == 0 {
                     cx.out(Out::Se3dNote { se: 57, pos: cx.pos(), note: 55 });
                 }

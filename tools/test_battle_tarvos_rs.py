@@ -138,7 +138,6 @@ class Game(bb.BossGame):
         self.hook_plane()
         self.hook_flash()
         hook("ccSeOnNote__Fic", lambda mm, se, n, *_: out.append(["senote", s32(se), n & 0xFF]) or 0)
-        self.hook_after_image_kind()
         # The arena's layer and the skill's cinema (unnamed in Quarantine).
         h[volume.callee("OnThinkMagic__8ccBoss07Fv", 0)] = lambda mm, *a: out.append(["switch_layer"]) or 0
         h[volume.callee("OnThinkMagic__8ccBoss07Fv", 1)] = \

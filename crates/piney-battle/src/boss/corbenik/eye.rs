@@ -876,7 +876,7 @@ fn on_body_press(b: &mut BossBase, x: &mut Killer, v: &KillerView, cx: &mut Cx) 
         5 => {
             hold(cx);
             if c & 1 != 0 {
-                cx.out(Out::AfterImageWith(x.eai));
+                cx.after_image(x.eai);
             }
             let s = w2p(cx, x.press_start);
             let pp = cx.scene.chars[me].pos_p;

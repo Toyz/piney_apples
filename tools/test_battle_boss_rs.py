@@ -465,8 +465,18 @@ NOP = lambda mm, *a: 0  # noqa: E731
 THIS = lambda mm, a, *_: a  # noqa: E731
 # Left out in every boss's harness: drawing, the layers, the coords.
 NOPS = ("DrawAfterImages__6ccBossFv", "DrawStageEffect__6ccBossFv", "Draw__5ccAnmFv", "Draw__6ccBossFv",
-        "InitAfterImage__6ccBossFP5ccAnmi", "Init__7ccClumpFP12ccClumpChunk", "Init__7ccLayerFsP6ccView",
-        "SetFrame__6ccViewFffffffff", "SetMatrix_PosRotZYX__7ccCoordFPfPf", "__dl__FPv", "__dt__7ccLayerFv")
+        "Init__7ccClumpFP12ccClumpChunk", "Init__7ccLayerFsP6ccView", "SetFrame__6ccViewFffffffff",
+        "SetMatrix_PosRotZYX__7ccCoordFPfPf", "__dl__FPv", "__dt__7ccLayerFv")
+# EntryAfterImageAnm's own ENTRYAFTERIMAGE_T for a null one, in the words
+# `hook_after_images` notes (0x0045b460 on Infection).
+ENTRY_IMAGE = [0x00505000, 0x42C80000, 0, 0x42200000, 0x3F800000, 0xBC4CCCCD, 0]
+
+
+def image_words(m, t):
+    """An ENTRYAFTERIMAGE_T at `t` up to `ss`, then its `scaleTime`."""
+    return [m.load(t + o, 4) for o in (0, 4, 8, 12, 16, 20, 0x40)] if t else ENTRY_IMAGE
+
+
 # The spells' dust and bursts Fidchell, Macha and Tarvos note.
 SPELL_NOTES = (("effSmoke__FPfPffiiUsUs", "smoke"), ("effSmokeRock__FPfPffiii", "smokerock"),
                ("ccParticleExplode__FPfPffi", "explode"), ("effRadiateSomething2__FPfPffii", "radiate"),
@@ -610,6 +620,7 @@ class BossGame:
         copy = lambda mm, o, i, *_: mm.mem.__setitem__(slice(o, o + 16), mm.mem[i:i + 16]) or 0  # noqa: E731
         hook("ccTransPosW2P__FPfPf", copy)
         hook("ccTransPosP2W__FPfPf", copy)
+        self.hook_after_images()
         self.boss_hooks()
 
     def boss_hooks(self):
@@ -708,10 +719,19 @@ class BossGame:
         for name, key in pairs:
             self.hook(name, lambda mm, *a, key=key: self.out.append([key]) or 0)
 
-    def hook_after_image_kind(self):
-        """EntryAfterImage noted with its table's first word and +0x14."""
+    def hook_after_images(self):
+        """EntryAfterImage noted with its ENTRYAFTERIMAGE_T (up to `ss`, and
+        `scaleTime`) and the blend its manager has at the time (+0x29028),
+        which InitAfterImage leaves at 1."""
+        blend = at(0x2D0) + (0x28028 if FIRST else 0x29028)
+
+        def init(mm, a, *_):
+            mm.store(a + blend, 4, 1)
+            return 0
+        self.hook("InitAfterImage__6ccBossFP5ccAnmi", init)
+
         def after_image(mm, a, t, *_):
-            self.out.append(["afterimage", mm.load(t, 4), mm.load(t + 0x14, 4)] if t else ["afterimage"])
+            self.out.append(["afterimage", *image_words(mm, t), mm.load(a + blend, 4)])
             return 0
         self.hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", after_image)
 
@@ -1115,7 +1135,6 @@ class Game(BossGame):
             return 0
         hook("DeleteFade__8ccScFadeFi", delete_fade)
         self.hook_flash()
-        hook("EntryAfterImage__6ccBossFP17ENTRYAFTERIMAGE_T", lambda mm, *a: out.append(["afterimage"]) or 0)
         # Unnamed in Outbreak's build (0x00417db0, as test_battle_gorre_rs.py
         # finds it): OnMagicAtk's only unnamed callee. Not on Japan's Vol. 1.
         named = volume.program(volume.ELF).symbol_named("SwitchLayer__11EVENTAREAB0Fv")

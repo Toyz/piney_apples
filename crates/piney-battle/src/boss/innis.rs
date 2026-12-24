@@ -17,7 +17,9 @@ use piney_data::tables::combat;
 use super::blur::Set;
 use super::systems::wave::Wave;
 use super::systems::{BossSystem, Hook, Others, Systems};
-use super::{Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Figure, Fx, FxCall, Out, Output, PassMode, VF0, word};
+use super::{
+    AfterImageParams, Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Figure, Fx, FxCall, Out, Output, PassMode, VF0, word,
+};
 use crate::camera::CamId;
 use crate::chara::AffectFunc;
 use crate::param::cond;
@@ -952,10 +954,21 @@ fn entry_flg(x: &mut Innis) {
     }
 }
 
+/// Her `m_eai` (the constructor, 0x004948c0): a dark green, half
+/// transparent, by -1/50.
+const IMAGE: AfterImageParams = AfterImageParams {
+    color: 0x0018_7500,
+    color_alpha: 0x41f0_0000,
+    max_frame: 0x42a0_0000,
+    transparency: 0x3f00_0000,
+    trans_spd: 0xbca3_d70a,
+    ..AfterImageParams::PLAIN
+};
+
 /// `EntryAfterImage(&t)` when `AFcou` is `at`.
 fn after_image(x: &Innis, at: i32, cx: &mut Cx) {
     if x.af_cou == at {
-        cx.out(Out::AfterImage);
+        cx.after_image(IMAGE);
     }
 }
 

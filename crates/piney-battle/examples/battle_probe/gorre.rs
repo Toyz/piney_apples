@@ -22,7 +22,7 @@ use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 
-use crate::boss::{eff_num, out_json, with_blur};
+use crate::boss::{eff_num, image_words, out_json, with_blur};
 use crate::probe::{self, BossProbe, Clips, Fighters, Menu, Start, load_clips};
 use piney_probe::{Counted, Error};
 
@@ -287,9 +287,11 @@ fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
 fn out_of(o: &Out, brothers: &[usize; 2]) -> Option<String> {
     let k = |who: &usize| brothers.iter().position(|b| b == who).map_or(-1, |k| k as i32);
     match o {
-        // A brother's trail and wave: which, the anm's frame, place, turn.
-        Out::AfterImageAnm { who, frame, pos, dirc, .. } => {
-            Some(format!("[\"afterimage\",{},{frame},{},{}]", k(who), v3(pos), dirc[2]))
+        // A brother's trail and wave: which, the anm's frame, place, turn;
+        // the trail's params.
+        Out::AfterImageAnm { who, frame, pos, dirc, params, .. } => {
+            let words = image_words(params);
+            Some(format!("[\"afterimage\",{},{frame},{},{},{words}]", k(who), v3(pos), dirc[2]))
         }
         Out::Wave { who, time, pos, dirc, .. } => {
             Some(format!("[\"drawparts\",{},{},{},{}]", k(who), time >> 8, v3(pos), dirc[2]))

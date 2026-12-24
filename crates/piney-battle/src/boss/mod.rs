@@ -118,6 +118,26 @@ pub struct AfterImageParams {
 }
 
 impl AfterImageParams {
+    /// The blend `ccBoss::InitAfterImage` leaves for the images
+    /// (`SetBlendTypeAfterImage(1)`, +0x292f8): added light, no depth
+    /// written. Macha alone turns it off, but for her chase.
+    pub const ADDED: u8 = 1;
+
+    /// The `m_eai` of Skeith, Magus and Fidchell: no colour, transparency 1
+    /// by -1/20, no scale (`ENTRYAFTERIMAGE_T`'s own constructor clears
+    /// `ss`, `es` and `scaleTime`).
+    pub const PLAIN: AfterImageParams = AfterImageParams {
+        color: u32::MAX,
+        color_alpha: 0x42c8_0000,
+        color_spd: 0,
+        max_frame: 0x41a0_0000,
+        transparency: 0x3f80_0000,
+        trans_spd: 0xbd4c_cccd,
+        ss: [0, 0, 0, 0x3f80_0000],
+        es: [0, 0, 0, 0x3f80_0000],
+        scale_time: 0,
+    };
+
     /// `ccBossAfterImageManager::EntryAfterImageAnm`'s own, for a null
     /// param (OUT gcmn 0x0046c7b8): colour 0x00505000 at 100, transparency
     /// 1 by -1/80, `maxFrame` 40, `ss` and `es` (0, 0, 0, 1), no scale.
@@ -589,8 +609,13 @@ impl WavePlace {
 /// What the rules ask of the rest of the game, in order.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Out {
-    /// `EntryAfterImage(&m_eai)`: an after-image of the boss's pose.
-    AfterImage,
+    /// `EntryAfterImage(&t)`: an after-image of the boss's pose in the
+    /// params its code passes ([`AfterImageParams::ENTRY`] for null), under
+    /// the manager's blend ([`AfterImageParams::ADDED`]).
+    AfterImage {
+        params: AfterImageParams,
+        blend: u8,
+    },
     /// `m_anmw.SetMatrix_PosRotZYX(pos, dirc)` and `DrawParts(m_anmw, 0)`:
     /// the wave (`xeffect`'s `ANM_xx11wave`, posed as [`Output::wave`])
     /// drawn at the boss this frame, on objLayer.
@@ -803,9 +828,6 @@ pub enum Out {
     /// `ccMenu` +0x238 `dummyTarget` (Quarantine's): the target whose HP
     /// the gauge shows.
     DummyTarget(Option<usize>),
-    /// `EntryAfterImage(&t)`: an after-image of the boss's pose in its own
-    /// params (Macha's white ones).
-    AfterImageWith(AfterImageParams),
     /// A `ccOmniLight` in the characters' group while Some (Macha's light
     /// ball's).
     Light(Option<crate::gimmick::prim::OmniLight>),
@@ -1156,6 +1178,11 @@ pub struct FadeView {
 }
 
 impl<'a> Cx<'a> {
+    /// `EntryAfterImage(&params)` under the blend every boss starts with.
+    pub fn after_image(&mut self, params: AfterImageParams) {
+        self.out(Out::AfterImage { params, blend: AfterImageParams::ADDED });
+    }
+
     fn out(&mut self, o: impl Into<Out>) {
         let o = o.into();
         if matches!(o, Out::Se3d { .. } | Out::Se3dNote { .. } | Out::SeLoop { op: LoopOp::On(_), .. }) {

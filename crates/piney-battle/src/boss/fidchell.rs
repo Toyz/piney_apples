@@ -23,7 +23,7 @@ use super::blur::{BlurFunc, Set};
 use super::systems::wave::Wave;
 use super::systems::{BossSystem, Hook, Others};
 use super::{
-    Anm, BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0,
+    AfterImageParams, Anm, BaseActs, Boss, BossBase, Cx, EffKind, Fx as BossFx, Out, PassMode, Patterns, Tbl, VF0,
     base_exec_pattern_index, word,
 };
 use crate::param::cond;
@@ -1178,7 +1178,7 @@ fn on_chase(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
                 return;
             }
             if c & 3 == 0 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::PLAIN);
                 if c == 0 {
                     cx.out(Out::Se { se: 229 });
                 }
@@ -1239,7 +1239,7 @@ fn on_dash_center(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
         }
         1 => {
             if b.act_count & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::PLAIN);
                 if b.act_count == 3 {
                     let pos = cx.pos();
                     cx.out(Out::Se3dNote { se: 57, pos, note: 55 });

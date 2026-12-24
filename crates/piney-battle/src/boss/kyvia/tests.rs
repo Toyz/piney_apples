@@ -358,7 +358,7 @@ fn a_dashing_gomora_leaves_its_own_after_images() {
     let mut seen = 0;
     for _ in 0..3000 {
         let out = f.frame();
-        assert!(!out.contains(&Out::AfterImage), "an after-image of the body");
+        assert!(!out.iter().any(|o| matches!(o, Out::AfterImage { .. })), "an after-image of the body");
         for o in &out {
             // Its frame is the harness's to compare (tools/test_battle_kyvia_rs.py).
             if let &Out::AfterImagePart { who, params, .. } = o {

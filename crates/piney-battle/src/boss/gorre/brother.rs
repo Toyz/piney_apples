@@ -12,7 +12,7 @@ use piney_data::names;
 
 use super::super::kyvia::{self};
 use super::super::systems::{BossSystem, Hook, Others};
-use super::super::{ANM_WAVE, Anm, Boss, BossBase, Cx, EffKind, F, ONE, Out, PI, VF0};
+use super::super::{ANM_WAVE, AfterImageParams, Anm, Boss, BossBase, Cx, EffKind, F, ONE, Out, PI, VF0};
 use super::{Brothers, G, Gorre, Kerse};
 use crate::boss::{Part, Parts};
 use crate::param::cond;
@@ -319,6 +319,16 @@ fn on_wave(gb: &mut BossBase, gx: &mut G<'_>, k: usize, kind: Wave, cx: &mut Cx)
     }
 }
 
+/// A brother's own `m_eai` (+0x29480), its spin's trail: no colour, half
+/// transparent, by -1/60.
+const TRAIL: AfterImageParams = AfterImageParams {
+    color_alpha: 0x4248_0000,
+    max_frame: 0x41f0_0000,
+    transparency: 0x3f00_0000,
+    trans_spd: 0xbc88_8888,
+    ..AfterImageParams::PLAIN
+};
+
 /// The Wave's spin: `m_fRad` on 5 degrees, `m_posB` its start turned by
 /// it (wrapped into -pi..pi); past pi, the strike's clip.
 fn spin(b: &mut BossBase, x: &mut Brother, kind: Wave, cx: &mut Cx) {
@@ -327,7 +337,7 @@ fn spin(b: &mut BossBase, x: &mut Brother, kind: Wave, cx: &mut Cx) {
     match kind {
         Wave::Plain => {
             if c & 3 == 0 {
-                super::brother_image(b, cx.me, cx);
+                super::brother_image(b, cx.me, TRAIL, cx);
                 if b.act_count == 1 {
                     cx.se3d(229);
                 }
@@ -336,7 +346,7 @@ fn spin(b: &mut BossBase, x: &mut Brother, kind: Wave, cx: &mut Cx) {
         Wave::Epitaph => {
             if c == 5 {
                 b.act_count = 0;
-                super::brother_image(b, cx.me, cx);
+                super::brother_image(b, cx.me, TRAIL, cx);
             }
         }
     }

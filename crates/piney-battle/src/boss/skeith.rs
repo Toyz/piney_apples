@@ -340,7 +340,7 @@ fn on_chase(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
         }
         1 => {
             if c & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::PLAIN);
                 if c == 3 {
                     cx.se3d(57);
                 }
@@ -390,7 +390,7 @@ fn on_dash(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
     match b.act_proccess {
         1 => {
             if b.act_count & 3 == 3 {
-                cx.out(Out::AfterImage);
+                cx.after_image(AfterImageParams::PLAIN);
                 if b.act_count == 3 {
                     cx.se3d(57);
                 }

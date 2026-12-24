@@ -69,11 +69,10 @@ pub mod act {
     pub const MAGIC: i16 = 22;
 }
 
-/// `EntryAfterImage(0)` on the brother `who` as it stands.
-fn brother_image(b: &BossBase, who: usize, cx: &mut Cx) {
+/// `EntryAfterImage(&params)` on the brother `who` as it stands.
+fn brother_image(b: &BossBase, who: usize, params: super::AfterImageParams, cx: &mut Cx) {
     let clip = b.anm.clip.clone().unwrap_or_default();
     let pos = cx.scene.chars[who].pos;
-    let params = super::AfterImageParams::ENTRY;
     cx.out(Out::AfterImageAnm { who, clip, frame: b.anm.frame(), pos, dirc: b.dirc, params });
 }
 
@@ -684,7 +683,7 @@ fn on_dash_center(b: &mut BossBase, x: &mut G<'_>, cx: &mut Cx) {
             // `m_brotherM`'s, then `m_brotherP`'s (0x004ac414, 0x004ac42c).
             if b.act_count & 3 == 3 {
                 for p in x.brothers.iter().rev() {
-                    brother_image(&p.b.base, p.me, cx);
+                    brother_image(&p.b.base, p.me, super::AfterImageParams::ENTRY, cx);
                 }
                 if b.act_count == 3 {
                     cx.se3d(57);

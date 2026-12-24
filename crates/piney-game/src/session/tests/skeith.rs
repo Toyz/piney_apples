@@ -1709,3 +1709,51 @@ fn magus_drained_through_the_menus() {
     assert!(epitaph, "the drain did not bring the Epitaph");
     assert!(renewed, "the drain's 21 did not give Magus its 4500 HP");
 }
+
+/// Skeith's dash (act 7) leaves his pose behind every fourth frame, each
+/// image in his own `m_eai` (no colour, 0.05 less a draw) and as light
+/// added to the picture (`SetBlendTypeAfterImage(1)`), which leaves the
+/// depth alone. `PINEY_SHOTS` names a directory for its pictures.
+#[test]
+fn skeiths_after_images_are_added_light() {
+    let Some(mut s) = arena() else { return };
+    let dir = std::env::var("PINEY_SHOTS").ok();
+    let mut shots = dir.as_deref().map(Shots::new);
+    let (mut most, mut faded) = (0, 1.0f32);
+    run_forcing(&mut s, 200, Some((60, 7)), None, |s, i, frame| {
+        let Stage::Area(a) = &s.stage else { return };
+        if a.in_town() {
+            return;
+        }
+        let Some(run) = a.world().combat().boss.as_ref() else { return };
+        // One faded out is kept a frame, not drawn.
+        let images = run.afterimages.iter().filter(|a| f32::from_bits(a.p.transparency) > 0.01).count();
+        let file = &run.look.body.file.stem;
+        let added = frame
+            .cmds
+            .iter()
+            .filter(|c| match c {
+                piney_render::Cmd::Model(m) if m.file == *file && m.state.blend == Some(piney_render::Blend::ADD) => {
+                    assert!(matches!(
+                        m.state.alpha_test,
+                        piney_render::AlphaTest::On { method: piney_render::Compare::Never, .. }
+                    ));
+                    assert!(m.fog.is_none(), "frame {i}: an image in a colour");
+                    true
+                }
+                _ => false,
+            })
+            .count();
+        assert!(added >= images, "frame {i}: {images} images, {added} models added");
+        for a in &run.afterimages {
+            assert_eq!(a.p.color, u32::MAX);
+            faded = faded.min(f32::from_bits(a.p.transparency));
+        }
+        most = most.max(images);
+        if let (Some(g), Some(dir)) = (&mut shots, &dir) {
+            g.frame(s, frame, (images > 1 && i % 4 == 0).then(|| format!("{dir}/skeith-{i:03}.png")));
+        }
+    });
+    assert!(most > 1, "no trail behind the dash");
+    assert!(faded < 0.2, "the images never fade: {faded}");
+}

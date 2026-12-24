@@ -114,7 +114,7 @@ the first time, starts the four `InisFieldGenerator` rows 2, 3, 0, 1 at
 
 | word | does |
 | --- | --- |
-| 1 | `Pattern01`: run at the target (an eighth of the gap), until within 500; an after-image at `AFtiming` |
+| 1 | `Pattern01`: run at the target (an eighth of the gap), until within 500; an after-image at `AFtiming`, dark green ([After-images](boss.md#after-images)) |
 | 2 | `Pattern06`: dash (150 for 20 frames, then 100 inside 900), until within 500 |
 | 3 | `Pattern02`: off at pi/3 either side of the camera's heading, 900 farther |
 | 4, 5, 6 | `Pattern03`: wait 200, 100, 20 frames, back on the targets |
