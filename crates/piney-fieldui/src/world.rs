@@ -112,8 +112,8 @@ pub struct CharInfo {
     /// height), 0)`, half the height on Japan's Vol. 1; `None` when it fails.
     pub tag: Option<(i32, i32)>,
     /// The life bar's point: `ccCalcTagPosChar(c, p, (0, 0, 160), 1)`'s
-    /// result (1 on screen, 0 off it) and `ccCalcTagPos(pos, p, (0, 0, 0.9
-    /// height))`'s point.
+    /// result (1 on screen, 2 off it, 0 behind the camera) and, on screen,
+    /// `ccCalcTagPos(pos, p, (0, 0, 0.9 height))`'s point, else its own.
     pub bar_res: i32,
     pub bar: (i32, i32),
     /// Where Japan's Vol. 1 puts a character's marks.

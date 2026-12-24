@@ -4,7 +4,7 @@
 use piney_battle::rand::Rand;
 use piney_data::volume::Volume;
 use piney_desktop::SaveState;
-use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::draw::kanji::{Fonts, Kt};
 use piney_desktop::draw::noiz::Noiz;
 use piney_desktop::event::message::{MsgDraw, MsgWindow};
 use piney_input::Pad;
@@ -93,8 +93,8 @@ pub enum Draw {
     /// `ccMsg->Disp()`: the message window's cells and texts.
     Msg(Vec<MsgDraw>),
     /// `ccKanji::Disp(str, count, 1, 1)` on a menu kanji: text drawn at
-    /// once (`count` glyphs, -1 all; `kt` 2 the large font).
-    Text { obj: Obj, text: Vec<u8>, dx: f32, dy: f32, rgba: [u8; 4], count: i32, kt: i32 },
+    /// once (`count` glyphs, -1 all; `kt` the kanji's font).
+    Text { obj: Obj, text: Vec<u8>, dx: f32, dy: f32, rgba: [u8; 4], count: i32, kt: Kt },
     /// `menuFade->SendPacket()`: an element of the menu's screen fader
     /// over the whole frame, `c0` to `c1` at `cnt` of `tcnt`.
     Fade { c0: u32, c1: u32, cnt: i16, tcnt: i16 },

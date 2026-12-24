@@ -1892,7 +1892,8 @@ What the field UI reads of this: `World::command_sorted` (the
 `spcParam` offset) and `World::tag_pos`: `ccCalcTagPosChar` (gcmn
 0x0051a500) - `ccCalcTagPos` (0x0051a640) puts the character's position
 plus an offset (0.45 of its height for the target cursor, 0.9 for the
-life bar) through `sceVu0RotTransPers(world_screen)` and, with the depth
+life bar, 160 for "ENEMY" at the edge) through
+`sceVu0RotTransPers(world_screen)` and, with the depth
 in (0, 0x0fffffff), gives `fptosi(x - 28672) / 16`, `(y - 29184) / 16` in
 the frame buffer's pixels; mode 0 answers 1 inside (-127..640, -31..480),
 else 0, other modes 1 inside (-19..532, -15..464), else 2. While a menu

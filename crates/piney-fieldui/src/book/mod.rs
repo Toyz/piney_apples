@@ -244,8 +244,8 @@ impl Env {
 
     /// The font its numbers are in: `ccKanji`'s kt 1, 0 as the text on Japan's
     /// Vol. 1.
-    fn number_kt(&self) -> i32 {
-        i32::from(!self.first)
+    fn number_kt(&self) -> Kt {
+        if self.first { Kt::SmallProportional } else { Kt::SmallFixed }
     }
 
     /// `ascii`, a number as `sprintf` wrote it, as the disc shows it: on
@@ -368,13 +368,13 @@ impl Book {
     }
 
     /// `ccKanji::Disp(k, text, -1, 1, 1)` where `k` stands.
-    fn text_of(k: &Spr, draws: &mut Vec<Draw>, text: Vec<u8>, kt: i32) {
+    fn text_of(k: &Spr, draws: &mut Vec<Draw>, text: Vec<u8>, kt: Kt) {
         let rgba = [k.rgb[0], k.rgb[1], k.rgb[2], k.alpha as u8];
         draws.push(Draw::Text { obj: k.obj, text, dx: k.dx, dy: k.dy, rgba, count: -1, kt });
     }
 
     /// `ccKanji::Disp(msg[i], text, -1, 1, 1)`.
-    fn text(&self, draws: &mut Vec<Draw>, i: usize, text: Vec<u8>, kt: i32) {
+    fn text(&self, draws: &mut Vec<Draw>, i: usize, text: Vec<u8>, kt: Kt) {
         Book::text_of(&self.msg[i], draws, text, kt);
     }
 

@@ -136,9 +136,8 @@ pub struct HudGeometry {
     /// `ccCalcTagPosChar(c, p, (0, 0, z), 0)`: the target cursor's point,
     /// when it passes ([`World::cursor_height`] of the height up).
     pub tag: Option<(i32, i32)>,
-    /// The life bar: `ccCalcTagPosChar(c, p, (0, 0, 160), 1)`'s answer and
-    /// `ccCalcTagPos(pos, p, (0, 0, 0.9 height))`'s point. Japan's Vol. 1
-    /// asks at the feet and keeps that point.
+    /// The life bar ([`crate::chara::char::life_bar_pos`]): 1 on screen, 2
+    /// off it, 0 behind the camera; and its point.
     pub bar_res: i32,
     pub bar: (i32, i32),
     /// Japan's Vol. 1: the points 120 and 200 up on the screen, the protect
@@ -2186,13 +2185,12 @@ impl World {
         let h = c.base().height;
         let ws = &self.camera.world_screen;
         let first = self.volume.first();
-        let point = |z: F, mode| crate::chara::char::calc_tag_pos(ws, pos, [0, 0, z, 0], mode);
-        let on_screen = |z| point(z, 0).filter(|t| t.2 != 0).map(|t| (t.0, t.1));
+        let on_screen = |z: F| {
+            let t = crate::chara::char::calc_tag_pos(ws, pos, [0, 0, z, 0], 0)?;
+            (t.2 != 0).then_some((t.0, t.1))
+        };
         let tag = on_screen(ee::mul(h, self.cursor_height()));
-        let asked = point(if first { 0 } else { 0x4320_0000 }, 1);
-        let bar_res = asked.map_or(0, |t| t.2);
-        let bar = if first { asked } else { point(ee::mul(h, 0x3f66_6666), 1) };
-        let bar = bar.map_or((0, 0), |t| (t.0, t.1));
+        let (bar_res, bar) = crate::chara::char::life_bar_pos(ws, pos, h, first);
         let marks = if first { [0x42f0_0000, 0x4348_0000].map(on_screen) } else { [None; 2] };
         let d = piney_battle::geom::get_dirc(player, c.pos);
         let r = ee::sub(d, self.camera.list.active().rot[2]);

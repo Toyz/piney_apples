@@ -14,6 +14,7 @@ use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{Obj, slot_rows};
+use piney_desktop::draw::kanji::Kt;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// Whether the Sprite Ocarina's order shows: in a dungeon, not floors 8 or
@@ -306,7 +307,7 @@ fn row_text(m: &mut MenuCtrl, s: usize, text: Vec<u8>, colour: usize) {
     k.dy = piney_desktop::eef::from_int(s as i32 * 20 + 112);
     let rgba = [k.rgb[0], k.rgb[1], k.rgb[2], m.kanji_alpha as u8];
     let (dx, dy) = (k.dx, k.dy);
-    m.draws.push(Draw::Text { obj: Obj::Setting(s as u8), text, dx, dy, rgba, count: -1, kt: 0 });
+    m.draws.push(Draw::Text { obj: Obj::Setting(s as u8), text, dx, dy, rgba, count: -1, kt: Kt::SmallProportional });
     m.setting_send[s] = false;
 }
 

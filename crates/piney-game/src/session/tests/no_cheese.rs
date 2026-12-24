@@ -519,7 +519,8 @@ fn look(drive: &mut Drive, s: &mut Session, t: &Targets, back: &mut Back) {
 }
 
 /// The prints' fixture of `disc` with the mode off: made by main
-/// (3102667f) before the mode existed.
+/// (3102667f) before the mode existed, and again when the "ENEMY" tag
+/// moved (worklog 737), the one thing that differed.
 pub(super) fn fixture(disc: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/no_cheese_off_{disc}.txt"))
 }

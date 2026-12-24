@@ -1023,15 +1023,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 }
                                 pk.extend(packets.iter().map(packet));
                             }
-                            Draw::Text { text, dx, dy, rgba, count, .. } => mt.push(format!(
-                                "[null,{},{count},{},{},[{},{},{},{}]]",
+                            Draw::Text { text, dx, dy, rgba, count, kt, .. } => mt.push(format!(
+                                "[null,{},{count},{},{},[{},{},{},{}],{}]",
                                 jstr(text),
                                 f(*dx),
                                 f(*dy),
                                 rgba[0],
                                 rgba[1],
                                 rgba[2],
-                                rgba[3]
+                                rgba[3],
+                                *kt as i32
                             )),
                             Draw::Fade { c0, c1, cnt, tcnt } => ev.push(format!("[\"fade\",{c0},{c1},{cnt},{tcnt}]")),
                             // The gate hack's animations are in the trace.
@@ -1048,7 +1049,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         )),
                                         MsgDraw::Text { line, text, kt, count, dx, dy, rgba, centred } => {
                                             mt.push(format!(
-                                                "[{line},{},{count},{},{},[{},{},{},{}]]",
+                                                "[{line},{},{count},{},{},[{},{},{},{}],{}]",
                                                 jstr(text),
                                                 f(piney_desktop::event::message::text_dx(
                                                     *dx,
@@ -1062,7 +1063,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                                 rgba[0],
                                                 rgba[1],
                                                 rgba[2],
-                                                rgba[3]
+                                                rgba[3],
+                                                *kt as i32
                                             ))
                                         }
                                         MsgDraw::Send => {}

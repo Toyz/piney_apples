@@ -6,7 +6,7 @@ use piney_data::save::SaveData;
 use piney_data::tables::book::{Book as Tables, BookMsg, Bookitem};
 use piney_data::tables::sjis::encode;
 
-use piney_desktop::draw::kanji::{full_width, full_width_marks};
+use piney_desktop::draw::kanji::{Kt, full_width, full_width_marks};
 
 use super::{Book, Env, PAD_DOWN, PAD_UP, SE_MOVE, SE_REWARD, Step, itoa_ns, save, width};
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
@@ -178,7 +178,8 @@ fn pad_rows(b: &mut Book, x: &mut Ctx, last: i32) {
 }
 
 /// The page's title, centred over its window (`strlen / 2` glyphs 20
-/// wide), 10 below the window's top, in colour 7.
+/// wide), 10 below the window's top, in colour 7 and the large font
+/// (`BOOK`'s `ccInitKanji(32, 2)`, 1 in Japan).
 fn title(b: &mut Book, m: &MenuCtrl, text: &str, draws: &mut Vec<Draw>) {
     let (y, w, _) = Book::ofs(m, b.ty);
     let raw = encode(text);
@@ -188,7 +189,7 @@ fn title(b: &mut Book, m: &MenuCtrl, text: &str, draws: &mut Vec<Draw>) {
     b.title.dx = piney_desktop::eef::from_int(x);
     b.title.dy = piney_desktop::eef::from_int(y + 10);
     b.title.set_colour(super::COL_TEXT);
-    Book::text_of(&b.title, draws, raw, 0);
+    Book::text_of(&b.title, draws, raw, Kt::LargeProportional);
 }
 
 /// The time `playTime` (frames) makes: hours, minutes, seconds, with a
@@ -263,7 +264,7 @@ fn disp01(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         b.cur_y = y0;
     }
     b.over_colour(1);
-    b.text(draws, 1, encode(t.area_msg), 0);
+    b.text(draws, 1, encode(t.area_msg), Kt::SmallProportional);
     let area_w = width(x, &encode(t.area_msg));
     // Where the two counts stand.
     let (areas_x, time_x) =
@@ -288,7 +289,7 @@ fn disp01(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     b.check_value[1] = b.check_book_limit(env, 1, value);
     b.at(3, x0, y0 + 20);
     b.over_colour(3);
-    b.text(draws, 3, encode(t.time_msg), 0);
+    b.text(draws, 3, encode(t.time_msg), Kt::SmallProportional);
     let long = env.number(&format!("{h:3}:{mi:02}:{s:02}"), "");
     let short = env.number(&format!("{h}:{mi:02}:{s:02}"), "");
     b.at(4, x0 + time_x, y0 + 20);
@@ -340,7 +341,7 @@ fn counter_row(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &m
     let (label, num) = (1 + 2 * k as usize, 2 + 2 * k as usize);
     b.at(label, x0, y);
     b.over_colour(label);
-    b.text(draws, label, encode(row.label), 0);
+    b.text(draws, label, encode(row.label), Kt::SmallProportional);
     b.at(num, row.num_x, y);
     if row.number_colour {
         b.over_colour(num);
@@ -423,7 +424,7 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             let count = format!("{:03}:                      {:2}", j + 1, e.kill_cnt);
             ([b"      ", &e.name[..]].concat(), 0, count.into_bytes())
         };
-        b.text(draws, name, row, 0);
+        b.text(draws, name, row, Kt::SmallProportional);
         let k = (i + pages) as usize;
         b.at(k, x0 + count_x, yy);
         b.msg[k].set_colour(colour);
@@ -499,20 +500,20 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     let e = b.enemy_data.get(now as usize).cloned().unwrap_or_default();
     let tables = piney_data::tables::battle::of(x.texts.volume);
     let row = usize::try_from(now).ok().and_then(|i| tables.enemies.get(i));
-    let mut put = |b: &mut Book, k: usize, at: (i32, i32), text: Vec<u8>, kt: i32| {
+    let mut put = |b: &mut Book, k: usize, at: (i32, i32), text: Vec<u8>, kt: Kt| {
         b.at(k, at.0, at.1);
         b.msg[k].set_colour(super::COL_TEXT);
         b.text(draws, k, text, kt);
     };
     let mut name = encode(t.enemy_name);
     name.extend_from_slice(&e.name);
-    put(b, 1, (x0 + 42, y0), name, 0);
-    put(b, 2, (x0, y0 + 40), encode(t.enemy_data), 0);
-    put(b, 3, (x0, y0 + 60), encode(t.enemy_level), 0);
+    put(b, 1, (x0 + 42, y0), name, Kt::SmallProportional);
+    put(b, 2, (x0, y0 + 40), encode(t.enemy_data), Kt::SmallProportional);
+    put(b, 3, (x0, y0 + 60), encode(t.enemy_level), Kt::SmallProportional);
     let level = row.map_or(0, |r| i32::from(r.param.base.level));
     let wide = |text: Vec<u8>| if env.first { full_width_marks(&text) } else { text };
-    put(b, 4, (x0 + 56, y0 + 60), wide(itoa(level)), 0);
-    put(b, 5, (x0, y0 + 80), encode(t.enemy_hp), 0);
+    put(b, 4, (x0 + 56, y0 + 60), wide(itoa(level)), Kt::SmallProportional);
+    put(b, 5, (x0, y0 + 80), encode(t.enemy_hp), Kt::SmallProportional);
     let hp = row.map_or(0, |r| i32::from(r.param.max_hp));
     let hp_text = if hp < 10000 {
         itoa(hp)
@@ -522,11 +523,11 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
         let d = |k: i32| cheat.get(k as usize).copied().unwrap_or(b' ');
         vec![d(n / 1000), d(n % 1000 / 100), d(n % 100 / 10), d(n % 10)]
     };
-    put(b, 6, (x0 + 56, y0 + 80), wide(hp_text), 0);
-    put(b, 7, (x0, y0 + 100), encode(t.enemy_sp), 0);
+    put(b, 6, (x0 + 56, y0 + 80), wide(hp_text), Kt::SmallProportional);
+    put(b, 7, (x0, y0 + 100), encode(t.enemy_sp), Kt::SmallProportional);
     let sp = row.map_or(0, |r| i32::from(r.param.max_sp));
-    put(b, 8, (x0 + 56, y0 + 100), wide(itoa(sp)), 0);
-    put(b, 9, (x0, y0 + 140), encode(t.enemy_skill), 0);
+    put(b, 8, (x0 + 56, y0 + 100), wide(itoa(sp)), Kt::SmallProportional);
+    put(b, 9, (x0, y0 + 140), encode(t.enemy_skill), Kt::SmallProportional);
     let skill = |id: i32| x.texts.items.skill(id).map(|s| s.name.clone()).unwrap_or_default();
     let (mag0, mag1) = row.map_or((0, 0), |r| (r.skill.mag0, r.skill.mag1));
     // Mutation on: bosses 203-206 (`base.id`) show "Unknown" there.
@@ -538,24 +539,24 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     } else {
         encode(t.nothing)
     };
-    put(b, 10, (x0, y0 + 160), first, 0);
+    put(b, 10, (x0, y0 + 160), first, Kt::SmallProportional);
     if mag1 != 0 {
-        put(b, 11, (x0, y0 + 180), skill(mag1), 0);
+        put(b, 11, (x0, y0 + 180), skill(mag1), Kt::SmallProportional);
     } else {
         b.at(11, x0, y0 + 180);
         b.msg[11].set_colour(super::COL_TEXT);
     }
     let (xi, yi) = (left + 28 + 126, y + 50);
-    put(b, 12, (xi, yi + 40), encode(t.enemy_item), 0);
+    put(b, 12, (xi, yi + 40), encode(t.enemy_item), Kt::SmallProportional);
     let items = row.map_or([0; 3], |r| r.param.item);
     for (k, &item) in items.iter().enumerate() {
         let at = (xi, yi + 60 + 20 * k as i32);
         let slot = 13 + k;
         if item != 0 {
             let text = x.texts.items.item_name(item >> 16, item & 0xffff);
-            put(b, slot, at, text, 0);
+            put(b, slot, at, text, Kt::SmallProportional);
         } else if k == 0 {
-            put(b, slot, at, encode(t.nothing), 0);
+            put(b, slot, at, encode(t.nothing), Kt::SmallProportional);
         } else {
             b.at(slot, at.0, at.1);
             b.msg[slot].set_colour(super::COL_TEXT);
@@ -577,7 +578,7 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     };
     b.at(16, left + 35, y + 250);
     b.msg[16].set_colour(super::COL_OVER);
-    b.text(draws, 16, encode(weak), 0);
+    b.text(draws, 16, encode(weak), Kt::SmallProportional);
     // enemyKillArea[now]: the server and the area's three words.
     let save = &x.save.save;
     let at = save::KILL_AREA + 8 * now.max(0) as usize;
@@ -652,7 +653,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                 let yy = y0 + 20 * k as i32;
                 b.at(k, x0, yy);
                 b.msg[k].set_colour(super::COL_TEXT);
-                b.text(draws, k, encode(label), 0);
+                b.text(draws, k, encode(label), Kt::SmallProportional);
                 if b.sel == k as i32 {
                     b.cur_x = x0;
                     b.cur_y = yy;
@@ -676,7 +677,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                 let i = 20 + k;
                 b.at(i, at.0, at.1);
                 b.msg[i].set_colour(super::COL_TEXT);
-                b.text(draws, i, encode(label), 0);
+                b.text(draws, i, encode(label), Kt::SmallProportional);
             }
             let all = (0..9).all(|i| save.i16(GRUNTY + 2 * i) != 0);
             // Mutation on: all nine met is `countOver`, the names in its
@@ -695,7 +696,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                 b.msg[i].set_colour(if cnt == 0 { 16 } else { name_colour });
                 let name =
                     if cnt != 0 { x.texts.npc_names.get(145 + i).cloned().unwrap_or_default() } else { hidden.clone() };
-                b.text(draws, i, name, 0);
+                b.text(draws, i, name, Kt::SmallProportional);
                 b.at(10 + i, num_x, yy);
                 b.msg[10 + i].set_colour(if cnt == 0 { 16 } else { count_colour });
                 b.text(draws, 10 + i, env.number(&format!("{cnt:5}"), t.cnt0), env.number_kt());
@@ -739,7 +740,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                 let k = s as usize;
                 b.at(k, x0, yy);
                 b.msg[k].set_colour(colour);
-                b.text(draws, k, if cnt == 0 { hidden.clone() } else { gim_name(j) }, 0);
+                b.text(draws, k, if cnt == 0 { hidden.clone() } else { gim_name(j) }, Kt::SmallProportional);
                 let n = (s + pages) as usize;
                 b.at(n, x0 + 154, yy);
                 b.msg[n].set_colour(colour);
@@ -751,12 +752,12 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             b.over_colour(33);
             if env.first {
                 let sum = env.number(&format!("{total:6}"), t.puchi_num);
-                b.text(draws, 33, [encode(t.puchi_food_total), sum].concat(), 0);
+                b.text(draws, 33, [encode(t.puchi_food_total), sum].concat(), Kt::SmallProportional);
             } else {
-                b.text(draws, 33, encode(t.puchi_food_total), 0);
+                b.text(draws, 33, encode(t.puchi_food_total), Kt::SmallProportional);
                 b.at(34, x0 + 146, y0);
                 b.over_colour(34);
-                b.text(draws, 34, format!("{total:6}").into_bytes(), 0);
+                b.text(draws, 34, format!("{total:6}").into_bytes(), Kt::SmallProportional);
             }
             if b.sel == 0 {
                 b.cur_x = x0;
@@ -849,7 +850,7 @@ fn disp05(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         let name = i as usize;
         b.at(name, x0, yy);
         b.msg[name].set_colour(colour);
-        b.text(draws, name, c.name.clone(), 0);
+        b.text(draws, name, c.name.clone(), Kt::SmallProportional);
         let k = (i + pages) as usize;
         b.at(k, x0 + if env.first { 168 } else { 154 }, yy);
         b.msg[k].set_colour(colour);
@@ -867,12 +868,12 @@ fn disp05(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     b.over_colour(0);
     if env.first {
         let total = env.number(&format!(" {money:9}"), t.gp);
-        b.text(draws, 0, [encode(t.present_total), total].concat(), 0);
+        b.text(draws, 0, [encode(t.present_total), total].concat(), Kt::SmallProportional);
     } else {
         b.over_colour(1);
-        b.text(draws, 0, encode(t.present_total), 0);
+        b.text(draws, 0, encode(t.present_total), Kt::SmallProportional);
         b.at(1, x0 + 138, y0);
-        b.text(draws, 1, amount(env, &format!("{money:9}"), t.gp), 1);
+        b.text(draws, 1, amount(env, &format!("{money:9}"), t.gp), Kt::SmallFixed);
     }
     // America ends its lines with a full stop.
     let stop: &[u8] = if env.first { b"" } else { b"." };
@@ -945,7 +946,7 @@ fn disp07(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     let (x0, y0) = (Book::left(w) + 28, y + 50);
     b.at(7, x0, y0);
     b.msg[7].set_colour(super::COL_TEXT);
-    b.text(draws, 7, encode(t.fountain), 0);
+    b.text(draws, 7, encode(t.fountain), Kt::SmallProportional);
     let save = &x.save.save;
     let counts = [0x7470, 0x7472, 0x7444].map(|a| i32::from(save.i16(a)));
     let encount = (t.encount_msg, t.encount_msg2);
@@ -1000,7 +1001,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             let count = format!("{:02}:                       {:2}", idx + 1, c.trade_num);
             ([b"     ", &c.name[..]].concat(), 0, count.into_bytes())
         };
-        b.text(draws, s, row, 0);
+        b.text(draws, s, row, Kt::SmallProportional);
         let k = s + pages;
         b.at(k, x0 + count_x, yy);
         b.msg[k].set_colour(super::COL_TEXT);
@@ -1022,7 +1023,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     let (l0, n0, l1, n1) = (pages * 2, pages * 2 + 1, pages * 2 + 2, pages * 2 + 3);
     b.at(l0, x0, yy);
     b.over_colour(l0);
-    b.text(draws, l0, encode(t.char_list), 0);
+    b.text(draws, l0, encode(t.char_list), Kt::SmallProportional);
     let (friends_x, trades_x) = if env.first {
         (cells(t.char_list) + 42, cells(t.trade_total) + 14)
     } else {
@@ -1060,7 +1061,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     }
     b.at(l1, x0, yy + 20);
     b.over_colour(l1);
-    b.text(draws, l1, encode(t.trade_total), 0);
+    b.text(draws, l1, encode(t.trade_total), Kt::SmallProportional);
     b.at(n1, x0 + trades_x, yy + 20);
     b.over_colour(n1);
     b.text(draws, n1, env.number(&format!("{trades:4}"), t.cnt0), env.number_kt());
@@ -1100,11 +1101,11 @@ fn disp03_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     let c = b.char_data.get(b.now as usize).cloned().unwrap_or_default();
     b.at(1, x0, y0);
     b.msg[1].set_colour(super::COL_TEXT);
-    b.text(draws, 1, c.name.clone(), 0);
+    b.text(draws, 1, c.name.clone(), Kt::SmallProportional);
     if c.is_online > 0 {
         b.at(2, x0 + if env.first { 126 } else { 196 }, y0);
         b.msg[2].set_colour(2);
-        b.text(draws, 2, encode(t.on_line), 0);
+        b.text(draws, 2, encode(t.on_line), Kt::SmallProportional);
     }
     let (_, w, _) = Book::ofs(m, b.ty);
     let width = (w + 2) * 14;
@@ -1113,7 +1114,7 @@ fn disp03_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     let hx = (512 - width) / 2 + (((width - glyphs * 14) as u32) >> 1) as i32;
     b.at(3, hx, y0 + 20);
     b.msg[3].set_colour(17);
-    b.text(draws, 3, head, 0);
+    b.text(draws, 3, head, Kt::SmallProportional);
     let mut y = y0 + 40;
     let x2 = Book::left(w) + 28;
     for k in 0..8usize {
@@ -1122,7 +1123,7 @@ fn disp03_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
             b.msg[row].set_colour(super::COL_TEXT);
             if item.0 != -1 {
                 let name = x.texts.items.item_name(i32::from(item.1), i32::from(item.0));
-                b.text(draws, row, name, 0);
+                b.text(draws, row, name, Kt::SmallProportional);
             }
         }
         y += 20;

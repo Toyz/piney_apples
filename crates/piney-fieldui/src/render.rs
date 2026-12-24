@@ -264,11 +264,7 @@ pub fn draw(
             }
             Draw::Text { text, dx, dy, rgba, count, kt, .. } => {
                 let mut k = Kanji::init(3, 24);
-                match *kt {
-                    1 => k.kt = Kt::SmallFixed,
-                    2 => k.kt = Kt::LargeProportional,
-                    _ => {}
-                }
+                k.kt = *kt;
                 k.colour = *rgba;
                 k.dx = *dx;
                 k.dy = *dy;

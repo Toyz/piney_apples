@@ -1147,7 +1147,10 @@ class Game:
             b = bytes(mm.mem[s:s + 200]).split(b"\0")[0]
             rgba = [mm.load(obj + 0x68 + 4 * k, 4) & 0xFF for k in range(4)]
             c = c - (1 << 32) if c & 0x80000000 else c
-            self.ev("mt", obj, b, c, mm.load(obj + 0x40, 4), mm.load(obj + 0x44, 4), rgba)
+            # Its font: on Japan's discs only small or large (kt 0 and 1),
+            # the port's 0 and 2.
+            kt = mm.load(obj + 0xD4, 2) << volume.JAPAN
+            self.ev("mt", obj, b, c, mm.load(obj + 0x40, 4), mm.load(obj + 0x44, 4), rgba, kt)
             return 0
         hook("Disp__7ccKanjiFPciff", kdisp)
 
@@ -1523,7 +1526,7 @@ class Game:
                 o["kanji"].append([names.get(e[1], hex(e[1])), e[2].hex() or "="])
             elif k == "mt":
                 line = lines.get(e[1])
-                o["mt"].append([line, e[2].hex() or "=", e[3], e[4], e[5], e[6]])
+                o["mt"].append([line, e[2].hex() or "=", e[3], e[4], e[5], e[6], e[7]])
             elif k == "end":
                 o["st"], o["msg"] = e[1], e[2]
             else:

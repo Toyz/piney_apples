@@ -18,6 +18,7 @@ use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::spr::{Grid, Obj, font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
 use crate::words::{UNSET, Word, field_attr};
+use piney_desktop::draw::kanji::Kt;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The save's gate lists (`ccSaveData`).
@@ -980,7 +981,7 @@ fn word_text(x: &Ctx, id: i32) -> Option<Vec<u8>> {
 }
 
 /// `ccKanji::Disp(settingKanji[s], text, count)`: drawn at once.
-fn setting_text(m: &mut MenuCtrl, s: usize, text: Vec<u8>, count: i32, kt: i32, pos: (f32, f32), alpha: i32) {
+fn setting_text(m: &mut MenuCtrl, s: usize, text: Vec<u8>, count: i32, kt: Kt, pos: (f32, f32), alpha: i32) {
     let k = &mut m.setting[s];
     k.set_colour(7);
     k.set_alpha(alpha);
@@ -1222,11 +1223,9 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         frame_box(m, s2, fp + 27, 96.0, 16.0, 112.0, blink);
     }
     let server_sym = t.server_str.get(server(x) as usize).cloned().unwrap_or_default();
-    // The large font is kt 2 in America, 1 in Japan.
-    let large = t.volume.region().pick(2, 1);
     let s3 = fp + if first { 40 } else { 44 };
-    setting_text(m, 3, server_sym, 1, large, (64.0, from_int(s3)), alpha);
-    let (word_kt, word_dy) = if first { (large, 0) } else { (0, 2) };
+    setting_text(m, 3, server_sym, 1, Kt::LargeProportional, (64.0, from_int(s3)), alpha);
+    let (word_kt, word_dy) = if first { (Kt::LargeProportional, 0) } else { (Kt::SmallProportional, 2) };
     let mut s2 = 64;
     let cur = m.gt_word;
     let temps = temp3(m);
@@ -1345,7 +1344,7 @@ fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<(Vec<u8>, bool)>, text_x: 
                 fr,
             );
         }
-        setting_text(m, s2 as usize, text, -1, 0, (text_x, from_int(fp)), alpha);
+        setting_text(m, s2 as usize, text, -1, Kt::SmallProportional, (text_x, from_int(fp)), alpha);
         if marked {
             set_type(&mut m.win, 1);
             m.win.set_colour(7);

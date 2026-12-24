@@ -150,7 +150,7 @@ impl ChatMsg {
                 dy: y as f32,
                 rgba,
                 count: -1,
-                kt: 0,
+                kt: Kt::SmallProportional,
             });
         }
         let packets = self.window.take();
