@@ -1008,8 +1008,8 @@ def base_mnemonic(w):
 EEMU_OPS = set("""sll srl sra sllv srlv srav jr jalr movz movn sync mfhi mthi mflo mtlo mult multu div divu
 add addu sub subu and or xor nor slt sltu dsllv dsrlv dsrav dadd daddu dsub dsubu dsll dsrl dsra dsll32
 dsrl32 dsra32 bltz bgez bltzl bgezl bltzal bgezal j jal beq bne blez bgtz beql bnel blezl bgtzl addi addiu
-slti sltiu andi ori xori lui daddi daddiu mult1 multu1 div1 divu1 mfhi1 mthi1 mflo1 mtlo1 mfc1 cfc1 mtc1
-ctc1 paddub bc1f bc1t bc1fl bc1tl add.s sub.s mul.s div.s sqrt.s abs.s mov.s neg.s rsqrt.s adda.s suba.s mula.s
+slti sltiu andi ori xori lui daddi daddiu madd maddu madd1 maddu1 mult1 multu1 div1 divu1 mfhi1 mthi1 mflo1
+mtlo1 mfc1 cfc1 mtc1 ctc1 paddub bc1f bc1t bc1fl bc1tl add.s sub.s mul.s div.s sqrt.s abs.s mov.s neg.s rsqrt.s adda.s suba.s mula.s
 madd.s msub.s madda.s msuba.s cvt.w.s max.s min.s c.f.s c.eq.s c.lt.s c.le.s cvt.s.w lb lbu lh lhu lw lwu
 ld lq sb sh sw sd sq lwc1 swc1 cache pref""".split())
 VU_OPS = set("""lqc2 sqc2 ldl ldr qmfc2.ni qmfc2.i qmtc2.ni qmtc2.i vmulq vaddq vmaddq vsubq vmsubq vadd vmadd

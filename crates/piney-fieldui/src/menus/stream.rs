@@ -49,7 +49,9 @@ pub fn stream_menu(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
     m.stream_menu = StreamState { fade: -1, done: false };
     let f = m.stream_flag;
     if f & 0x100 == 0 {
-        let (t, col) = if f & 0x200 != 0 { (1, 0x80ff_ffff) } else { (12, 0x8000_0000) };
+        // The white flash of flag 0x200 is not on Japan's Vol. 1.
+        let white = f & 0x200 != 0 && !x.texts.volume.first();
+        let (t, col) = if white { (1, 0x80ff_ffff) } else { (12, 0x8000_0000) };
         m.stream_menu.fade = m.menu_fade.entry_fade(t, 0, col);
         return breathe(m, x, Resume::Fade);
     }
@@ -83,14 +85,17 @@ fn run(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
         }
         Resume::Black(1) => wait(Resume::Black(0)),
         Resume::Black(_) => {
+            if x.texts.volume.first() {
+                fade_gone(m);
+            }
             x.req.push(Request::StreamMenu(i32::from(m.stream_num)));
             m.stream_menu.done = false;
             wait(Resume::Start(1))
         }
         Resume::Start(1) => wait(Resume::Start(0)),
         Resume::Start(_) => {
-            if m.stream_menu.fade >= 0 {
-                delete_fade(m, m.stream_menu.fade);
+            if !x.texts.volume.first() {
+                fade_gone(m);
             }
             wait(Resume::Party(1))
         }
@@ -105,6 +110,14 @@ fn run(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
     }
 }
 
+/// The fade in deleted: once the stream runs, on Japan's Vol. 1 just
+/// before it starts.
+fn fade_gone(m: &mut MenuCtrl) {
+    if m.stream_menu.fade >= 0 {
+        delete_fade(m, m.stream_menu.fade);
+    }
+}
+
 /// The stream's end: the world back, the tasks woken, the menu closed.
 fn ended(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
     if !m.stream_menu.done {
@@ -114,8 +127,9 @@ fn ended(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
     x.req.push(Request::WakeAll);
     m.menu_next = -1;
     m.menu = -1;
-    m.menu_status = 3;
-    m.bg_status = 3;
+    let status = if x.texts.volume.first() { 0 } else { 3 };
+    m.menu_status = status;
+    m.bg_status = status;
     m.panel_status = 1;
     m.panel_alpha = -24;
     x.req.push(Request::TargetFix(false));

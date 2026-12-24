@@ -10,12 +10,13 @@
 use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
 use piney_data::tables::fieldui;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_desktop::eef::from_int;
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
+use crate::menus::about_some;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::menus::{breeder, equip, merchant};
 use crate::spr::{make_num, slot_rows};
@@ -23,22 +24,24 @@ use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::SelectBox;
 use crate::window::disp_square_w2;
 
-/// gcmn's literals: " #G", "#W.", "#W, ", "#W,".
+/// gcmn's literals: " #G", "#W.", "#W, ", "#W,", and Japan's "#W".
 pub const STR_GREEN: &[u8] = b" #G";
 pub const STR_END: &[u8] = b"#W.";
 pub const STR_COMMA_SPACE: &[u8] = b"#W, ";
 pub const STR_COMMA: &[u8] = b"#W,";
+const STR_WHITE: &[u8] = b"#W";
 /// `saveData.talkNum[id]` (+0x220c), a signed byte: from Mutation on
 /// read through the getter (MUT main 0x0017abf0), 18-20 in the extension.
 pub fn talk_num(x: &Ctx, id: i32) -> i8 {
     usize::try_from(id).map_or(0, |id| x.save.save.u8(by_id::talk_num(id)) as i8)
 }
 
-/// The texts: `tpcTalkStr`'s two pieces, `tradeMenuHelp[6]`'s three lines,
+/// The texts: `tpcTalkStr`'s pieces (two, in Japan three),
+/// `tradeMenuHelp[6]`'s three lines,
 /// the colour literals, and `ccCheckVoiceGrp`'s groups by id - 141.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
-    pub tpc_talk: [Vec<u8>; 2],
+    pub tpc_talk: [Vec<u8>; 3],
     pub trade_none: [Vec<u8>; 3],
     pub green: Vec<u8>,
     pub end: Vec<u8>,
@@ -54,7 +57,7 @@ impl Texts {
         let f = piney_data::tables::fieldui::of(volume);
         let none = f.trade_help[6];
         Texts {
-            tpc_talk: [piece(f.tpc_talk, 0), piece(f.tpc_talk, 1)],
+            tpc_talk: std::array::from_fn(|k| piece(f.tpc_talk, k)),
             trade_none: [piece(none, 0), piece(none, 1), piece(none, 2)],
             green: STR_GREEN.to_vec(),
             end: STR_END.to_vec(),
@@ -94,6 +97,7 @@ impl MenuTail for Tail {
 
 /// `TalkMenu`.
 pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
+    let first = x.texts.volume.first();
     match m.proccess {
         0 => {
             if x.target.is_none() {
@@ -120,6 +124,11 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else if base.types & 8 != 0 {
                 if (66..80).contains(&id) {
                     trading_pc(m, x, &base);
+                } else if first {
+                    // One table of lines by the story, `talkNum`'s of it.
+                    let n = i32::from(talk_num(x, 0));
+                    let tbl = tt.word(base.msg.wrapping_add((4 * (n + 1)) as u32));
+                    talk::open_record(m, x, tbl.wrapping_add((12 * tn) as u32), &base.name, -1, -1);
                 } else {
                     let mut a0 = 1;
                     if m.talk.talk_loop_cnt < 3 {
@@ -159,7 +168,7 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Flow::Done
         }
         1 => {
-            if x.target.is_none() {
+            if x.target.is_none() && !first {
                 return talk::close(m, x, Then::Nothing);
             }
             if m.msg_check(x) {
@@ -178,10 +187,11 @@ fn talkers(v: Volume) -> u32 {
 }
 
 /// A trading PC's offer (0x0054df48 - 0x0054e3c0): the next of its three
-/// trades still open, in words; `tradeMenuHelp[6]` when none is.
+/// trades still open, in words; `tradeMenuHelp[6]` when none is. On Japan's
+/// Vol. 1 `PcMenu` chose the trade, and talking again tells the same one.
 fn trading_pc(m: &mut MenuCtrl, x: &mut Ctx, base: &talk::Base) {
     let id = i32::from(base.id);
-    if m.talk.talk_trade_flag == 0 {
+    if m.talk.talk_trade_flag == 0 && !x.texts.volume.first() {
         let mut v = i32::from(m.talk.talk_num);
         m.talk.talk_num = -1;
         for _ in 0..3 {
@@ -208,6 +218,17 @@ fn trading_pc(m: &mut MenuCtrl, x: &mut Ctx, base: &talk::Base) {
     let entry = |k: u32| rec.map_or((0, 0, 0), |r| (r[k as usize].id, r[k as usize].category, r[k as usize].num));
     let offers = (1..4).filter(|&k| entry(k).1 >= 0).count();
     let items = &x.texts.items;
+    if x.texts.volume.region() == Region::Japan {
+        let some = |k: usize| {
+            let r = rec.map_or((0, 0, 0), |r| (r[k].id, r[k].category, r[k].num));
+            let name = items.item_name(i32::from(r.1), i32::from(r.0));
+            let count = piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(r.2), 16, 0);
+            ([&x.texts.gi_green[..], &name, STR_WHITE].concat(), count)
+        };
+        let lines = wanted_first(&t.tpc_talk, offers, some);
+        talk::open_data(m, x, 0, &base.name, [&lines[0], &lines[1], &lines[2]]);
+        return;
+    }
     let piece = |k: u32| {
         let (iid, cat, num) = entry(k);
         let mut s = piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(num), 16, 0);
@@ -232,6 +253,27 @@ fn trading_pc(m: &mut MenuCtrl, x: &mut Ctx, base: &talk::Base) {
         lines[n].extend_from_slice(&t.end);
     }
     talk::open_data(m, x, 0, &base.name, [&lines[0], &lines[1], &lines[2]]);
+}
+
+/// The offer in Japanese, what the PC wants first: "<name><n> and .. if
+/// there is, for <name><n>". The second wanted item's count opens a line.
+/// `some(k)` is entry k's name and count, `said` `tpcTalkStr`'s pieces.
+fn wanted_first(said: &[Vec<u8>; 3], wants: usize, some: impl Fn(usize) -> (Vec<u8>, Vec<u8>)) -> [Vec<u8>; 3] {
+    let [and, if_there, trade] = said;
+    let mut lines: [Vec<u8>; 3] = Default::default();
+    let mut n = 0;
+    for k in 1..=wants.max(1) {
+        let (name, count) = some(k);
+        lines[n].extend(name);
+        if k == 2 {
+            n += 1;
+        }
+        lines[n].extend(count);
+        lines[n].extend_from_slice(if k >= wants { if_there } else { and });
+    }
+    let (name, count) = some(0);
+    lines[n + 1] = [&name[..], &count, trade].concat();
+    lines
 }
 
 /// `EntryAffect(cmndTarget, plw, n)`.
@@ -351,6 +393,8 @@ pub fn spc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// Infection's worth bands for the thanks (`PresentMenu` 0x00554a68: 100,
 /// 5000, 10000, 20000); the later volumes' are `fieldui::gift_bands`.
 const INF_BANDS: [i32; 4] = [100, 5000, 10_000, 20_000];
+/// Japan's Vol. 1's (gcmn 0x00504078).
+const FIRST_BANDS: [i32; 4] = [100, 5000, 10_000, 200_000];
 /// The friendship each band of thanks adds.
 const BAND_FRIENDSHIP: [i32; 5] = [1, 10, 20, 50, 100];
 /// What a wanted gift is worth from Mutation on.
@@ -798,11 +842,8 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         3 if m.menu_status == 0 => {
             let it = bag_item(m, x, m.lists[i].select);
-            let mut s = present_help(x, 1)[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
-            s.extend_from_slice(&x.texts.talk.talk.green);
-            s.extend(x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
-            s.extend_from_slice(&x.texts.talk.talk.end);
+            let item = (i32::from(it.cat), i32::from(it.id));
+            let s = about_some(x, &present_help(x, 1), i32::from(m.wait_count), item, &x.texts.talk.talk.end);
             open_info(m, x, &s);
             m.exception_disp = 0;
             m.menu_status = 1;
@@ -874,6 +915,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let base = talk::prev_base(m, x).unwrap_or_default();
             let sid = i32::from(base.id);
             let (worth, bands) = match GiftOrder::of(x.texts.volume) {
+                GiftOrder::GiveThenThank if x.texts.volume.first() => (inf_worth(x, sid, cat, id), FIRST_BANDS),
                 GiftOrder::GiveThenThank => (inf_worth(x, sid, cat, id), INF_BANDS),
                 GiftOrder::ThankThenGive => weighed_worth(x, sid, cat, id),
             };
@@ -1013,10 +1055,14 @@ fn add_spc_present(x: &mut Ctx, sid: i32, v: i32) {
 }
 
 /// Infection's worth of a gift (proccess 6, 0x00554920): its price at the
-/// member's rate in tenths; Mia's Aromatic Grass (14/10) 50000.
+/// member's rate in tenths; Mia's Aromatic Grass (14/10) 50000. On Japan's
+/// Vol. 1 the members have no rates: the price alone.
 fn inf_worth(x: &Ctx, sid: i32, cat: i32, id: i32) -> i32 {
     if bitem::gift_wanted(x.texts.volume, sid, cat, id) {
         return WANTED;
+    }
+    if x.texts.volume.first() {
+        return price_of(x, cat, id);
     }
     price_of(x, cat, id).wrapping_mul(gift_rate(x, sid, cat, id)) / 10
 }
@@ -1078,16 +1124,26 @@ fn gave(m: &mut MenuCtrl, x: &mut Ctx, ret: i32, cat: i32, id: i32, n: i32) {
     what_was_done(m, x);
 }
 
-/// proccess 8's line: "<name> received / equipped / used #G<item>#W."
-/// (`presentMenuHelp[3 + trapNum]`), sound 92 for a book read.
+/// "<name> received / equipped / used #G<item>#W." (`presentMenuHelp[k]`);
+/// in Japanese two lines, the item and the verb on the second.
+pub(crate) fn tell_done(m: &mut MenuCtrl, x: &Ctx, who: &[u8], k: u32, code: i32) {
+    let [did, end, _] = present_help(x, k);
+    let name = x.texts.items.item_name(code >> 16, code & 0xffff);
+    let green = &x.texts.gi_green;
+    match x.texts.volume.region() {
+        Region::America => open_info(m, x, &[who, &did, green, &name, &x.texts.talk.talk.end].concat()),
+        Region::Japan => {
+            let what = [&green[..], &name, &end].concat();
+            m.open_info(x, [Some(&[who, &did].concat()), Some(&what), None, None]);
+        }
+    }
+}
+
+/// proccess 8's line, by `AddSpcItem`'s answer in `trapNum`; sound 92 for
+/// a book read.
 fn what_was_done(m: &mut MenuCtrl, x: &mut Ctx) {
-    let mut s = talk::prev_base(m, x).unwrap_or_default().name;
-    let k = (3 + m.trap_num).clamp(0, 5) as u32;
-    s.extend_from_slice(&present_help(x, k)[0]);
-    s.extend_from_slice(&x.texts.gi_green);
-    s.extend(x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff));
-    s.extend_from_slice(&x.texts.talk.talk.end);
-    open_info(m, x, &s);
+    let who = talk::prev_base(m, x).unwrap_or_default().name;
+    tell_done(m, x, &who, (3 + m.trap_num).clamp(0, 5) as u32, m.item_num);
     if m.trap_num == 2 {
         x.se(92);
     }
@@ -1125,7 +1181,9 @@ fn present_tail(m: &mut MenuCtrl, t: PresentTail, x: &mut Ctx) -> Option<Cont> {
             if let Some(p) = x.target_prev.as_ref() {
                 let h = p.handle;
                 talk::affect(x, h, 0);
-                talk::req(x, TalkReq::PresentOther(h));
+                if !x.texts.volume.first() {
+                    talk::req(x, TalkReq::PresentOther(h));
+                }
             }
             talk::then(talk::close(m, x, Then::Nothing))
         }

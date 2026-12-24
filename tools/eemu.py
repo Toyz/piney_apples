@@ -423,6 +423,16 @@ class Machine:
                 # paddub, which an older CodeWarrior copies a register with
                 a, b = ((R[r] & M128).to_bytes(16, "little") for r in (rs, rt))
                 self.set(rd, int.from_bytes(bytes(min(x + y, 255) for x, y in zip(a, b)), "little"), 128)
+            elif fn in (0x00, 0x01, 0x20, 0x21):  # madd, maddu and pipeline 1's
+                v = a32(rs) * a32(rt) if not fn & 1 else u32(rs) * u32(rt)
+                hi, lo = (self.hi1, self.lo1) if fn & 0x20 else (self.hi, self.lo)
+                v += (hi & 0xFFFFFFFF) << 32 | lo & 0xFFFFFFFF
+                lo, hi = sx(v, 32) & M64, sx(v >> 32, 32) & M64
+                if fn & 0x20:
+                    self.lo1, self.hi1 = lo, hi
+                else:
+                    self.lo, self.hi = lo, hi
+                self.set(rd, lo)
             elif fn in (0x18, 0x19):
                 v = a32(rs) * a32(rt) if fn == 0x18 else u32(rs) * u32(rt)
                 self.lo1 = sx(v, 32) & M64

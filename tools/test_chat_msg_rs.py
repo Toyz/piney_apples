@@ -54,6 +54,13 @@ LINES = [b"One!", b"Two words", b"A third sample.", b"The fourth sample, some wo
          b"The fifth sample line! It runs a bit past the others.",
          b"The sixth sample line... the longest one here, long enough to wrap!",
          b"OK", b"Sample eight.", b"Eight.", b"Ten!"]
+if volume.JAPAN:                    # two bytes a letter there, 35 letters at most
+    LINES = [t.encode("shift_jis") for t in (
+        "はい", "ひとつめ", "みっつめの見本。", "よっつめの見本、すこし長い。", "いつつめの見本！まえのものより長くなる。",
+        "むっつめの見本…ここではいちばん長い、ふきだしのはしまでとどく一行。", "え", "やっつめの見本。", "ここのつ。", "とお！")]
+# `cn` counts letters on Japan's discs, each 14 across; the port keeps it
+# in pixels.
+CELL = 14 if volume.JAPAN else 1
 
 
 def f32(b):
@@ -147,7 +154,7 @@ class Game:
         self.rec = []
         m.call(self.sym("Disp__9ccChatMsgFi"), (self.chat, int(still)))
         c = self.chat
-        slots = [[m.load(c + 0x130 + 2 * i, 2, True), m.load(c + 0x138 + 2 * i, 2, True)] +
+        slots = [[m.load(c + 0x130 + 2 * i, 2, True), CELL * m.load(c + 0x138 + 2 * i, 2, True)] +
                  [m.load(c + 0x160 + 16 * i + 4 * k, 4, True) for k in range(3)] for i in range(4)]
         return {"slots": slots, "cells": [r for k, r in self.rec if k == "cell"],
                 "texts": [r for k, r in self.rec if k == "text"]}
@@ -155,7 +162,7 @@ class Game:
 
 class Probe:
     def __init__(self):
-        self.p = subprocess.Popen([EXAMPLE, str(volume.number())], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
+        self.p = subprocess.Popen([EXAMPLE, volume.DISC], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=ROOT)
 
     def ask(self, line):
         self.p.stdin.write(line + "\n")
@@ -227,11 +234,11 @@ class ChatMsgAgainstGame(unittest.TestCase):
             up = 0
             for f in range(140):
                 if f == 0:
-                    g.open(player, b"Everyone gather!")
-                    p.ask("open %x %s" % (player, b"Everyone gather!".hex()))
+                    g.open(player, LINES[3])
+                    p.ask("open %x %s" % (player, LINES[3].hex()))
                 if f == 3:
-                    g.open(3, b"I got it Kite!")
-                    p.ask("open 3 %s" % b"I got it Kite!".hex())
+                    g.open(3, LINES[1])
+                    p.ask("open 3 %s" % LINES[1].hex())
                 still = f == 0
                 want = g.disp(still, player, where)
                 got = p.ask("disp %x %x %s" % (int(still), player, args))

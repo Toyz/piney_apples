@@ -205,6 +205,18 @@ pub(crate) fn about(x: &Ctx, text: &[u8], name: &[u8], tail: &[u8]) -> Vec<u8> {
     }
 }
 
+/// The same about `n` of an item: "Give 3 <name>.", `help`'s first piece
+/// before the count. In Japanese the name comes first and the count stands
+/// between `help`'s first two pieces.
+pub(crate) fn about_some(x: &Ctx, help: &[Vec<u8>; 3], n: i32, (cat, id): (i32, i32), tail: &[u8]) -> Vec<u8> {
+    let count = piney_desktop::draw::kanji::dec2sjis(x.texts.volume, n, 16, 0);
+    let name = x.texts.items.item_name(cat, id);
+    match x.texts.volume.region() {
+        Region::America => [&help[0][..], &count, &x.texts.talk.talk.green, &name, tail].concat(),
+        Region::Japan => [&x.texts.gi_green[..], &name, &help[0], &count, &help[1]].concat(),
+    }
+}
+
 /// The handler of the menu open.
 pub fn handler(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let t = m.check_menu_type();

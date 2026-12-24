@@ -283,8 +283,9 @@ class TalkGame(shop.TalkGame):
         # Twister); the port's menu has rand() only, so both give the
         # scenario's values in turn.
         h[sym("ccRand__Fv")] = h[sym("rand")]
-        h[sym("ccSpcMessagePresentOtherFellow__FP6ccChar")] = \
-            lambda mm, c, *a: self.ev("present_other", self.handle(c)) or 0
+        other = "ccSpcMessagePresentOtherFellow__FP6ccChar"
+        if base.P.symbol_named(other):  # none on Japan's Vol. 1
+            h[sym(other)] = lambda mm, c, *a: self.ev("present_other", self.handle(c)) or 0
 
     def start_frame(self):
         super().start_frame()
@@ -320,8 +321,9 @@ class TalkGame(shop.TalkGame):
         if st is None:
             return st, ms
         m, c = self.m, self.menu()
-        st = st + [m.load(c + 0x28, 2, True), m.load(c + 0x26, 2, True)]
-        fade = m.load(c + 0xB8, 4)
+        at = base.at
+        st = st + [m.load(c + at(0x28), 2, True), m.load(c + at(0x26), 2, True)]
+        fade = m.load(c + at(0xB8), 4)
         for k in range(4):
             e = fade + 4 + 0x24 * k
             st += [m.load(e, 2, True), m.load(e + 2, 2, True), m.load(e + 4, 2, True)]
@@ -350,9 +352,9 @@ class NpcPages(Case):
     """NpcMenu (23): the administrators."""
 
     def test_admin(self):
-        # Rows 29 and 158 (sysopeMsg): the line, OK through it (emode 1
-        # records chain), shut.
-        for row in (29, 158):
+        # Rows 29 and 158 (sysopeMsg; Japan's Vol. 1 ends before it): the
+        # line, OK through it (emode 1 records chain), shut.
+        for row in (29,) if base.FIRST else (29, 158):
             sc = Scenario(140)
             self.kite(sc)
             sc.talk(Npc(0x200, row), 10, 23)
@@ -622,11 +624,12 @@ class GiftPages(Case):
             self.compare(sc, f"gift equip {what}")
 
     def test_gift_sets(self):
-        # The Cats set (68, 67, 66, 67 and weapon 8) and a Goblin set
-        # broken.
-        sc = self.gift(4, 220, bag=[(6, 68, 1)], job=2, eq=(0, 67, 66, 67, 8, 0))
-        self.give(sc, 60, 4, 0)
-        self.compare(sc, "gift cats set")
+        # The Cats set (68, 67, 66, 67 and weapon 8; none on Japan's Vol. 1)
+        # and a Goblin set broken.
+        if not base.FIRST:
+            sc = self.gift(4, 220, bag=[(6, 68, 1)], job=2, eq=(0, 67, 66, 67, 8, 0))
+            self.give(sc, 60, 4, 0)
+            self.compare(sc, "gift cats set")
         sc = self.gift(4, 220, bag=[(7, 21, 1)], job=2, eq=(60, 60, 60, 60, 0, 0), skills=(158, 291, 5, 9, 162))
         self.give(sc, 60, 4, 0)
         self.compare(sc, "gift goblin set broken")

@@ -121,12 +121,8 @@ it is now.
 
 ## What step 4 begins with
 
-- **`ccMenuWindow`.** The field's menus (`piney-fieldui`, `window.rs`) and the
-  name entry draw the same window pieces twice. One module in `piney-desktop`
-  should serve both, by region: `DispTarget` moves 14 pixels a character,
-  `DispScrollBar` has no 0.5, and the tags' frames are others.
-- **The menus' words** are slots of 9 characters, and the field's cursors and
-  lists still use America's 16.
+- **`ccMenuWindow`** goes by region in the field's menus (`piney-fieldui`,
+  `window.rs`). The name entry still draws its few pieces of it itself.
 - **evmng.cpp** is done: the 27 of 156 instructions that act differently, the
   notices, the movie captions and the loading card
   ([Event scripts](../docs/engine/japanese-vol1.md#event-scripts)).
@@ -144,8 +140,9 @@ it is now.
   ([enemies and objects](../docs/engine/japanese-vol1.md#how-enemies-and-objects-are-made)).
 - **Skeith**, the only boss of Vol. 1, is done with his camera and his effects
   ([Skeith](../docs/engine/japanese-vol1.md#skeith)).
-- **The menus** are begun: all but the options, the shops and talking
-  ([the field's menus](../docs/engine/japanese-vol1.md#the-fields-menus)).
+- **The menus** are done
+  ([the field's menus](../docs/engine/japanese-vol1.md#the-fields-menus)). The
+  dungeons are next.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
   ([effects](../docs/engine/japanese-vol1.md#effects)).

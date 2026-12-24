@@ -117,7 +117,9 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     f21 = add(f21, 6.0);
     f20 = add(f20, 16.0);
     let f22 = add(16.0, f21);
-    for (k, (button, label)) in [(17, 0), (18, 1), (16, 3), (19, 2)].into_iter().enumerate() {
+    // Japan's Vol. 1 lists the last two labels the other way round.
+    let (cross, square) = if x.texts.volume.first() { (2, 3) } else { (3, 2) };
+    for (k, (button, label)) in [(17, 0), (18, 1), (16, cross), (19, square)].into_iter().enumerate() {
         if k > 0 {
             f20 = add(f20, 20.0);
         }

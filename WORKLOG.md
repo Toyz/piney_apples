@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-735 entries: audio 57, battle 199, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 159, save 33, script 74, test 315, tooling 89, ui 153, video 20, volumes 145, world 218. 220 entries still have open questions - [listed below](#still-open).
+736 entries: audio 57, battle 199, build 77, content 8, decomp 48, disc 10, engine 78, format 20, iop 3, render 159, save 33, script 74, test 315, tooling 90, ui 154, video 20, volumes 146, world 218. 220 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -747,6 +747,7 @@ The [reference](docs/README.md) says what is true now.
 | 733 | [A boss's after-images are light in its own colour](worklog/0733-a-boss-s-after-images-are-light-in-its-own-colour.md) | 2026-12-24 | battle, render, volumes |
 | 734 | [The HUD, the battle's menus and PERSONAL of Japanese Vol. 1](worklog/0734-the-hud-the-battle-s-menus-and-personal-of-japanese-vol-1.md) | 2026-12-24 | ui, battle, volumes |
 | 735 | [CHAT, the gate and the Ryu Books of Japanese Vol. 1](worklog/0735-chat-the-gate-and-the-ryu-books-of-japanese-vol-1.md) | 2026-12-24 | ui, volumes |
+| 736 | [The shops, the talk and the trade of Japanese Vol. 1](worklog/0736-the-shops-the-talk-and-the-trade-of-japanese-vol-1.md) | 2026-12-24 | ui, volumes, tooling |
 
 ## Still open
 

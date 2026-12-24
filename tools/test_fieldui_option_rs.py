@@ -39,6 +39,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_fieldui_rs as base  # noqa: E402
+import volume  # noqa: E402
 from test_fieldui_rs import CANCEL, DOWN, LEFT, OK, RIGHT, UP, Scenario, sym  # noqa: E402
 
 ACTUATER_SW = sym("actuaterSw__5ccPad")
@@ -92,7 +93,7 @@ class OptionGame(base.Game):
 
         def set_tex(mm, this, f, t, n, *a):
             c = self.menu()
-            if c and this == mm.load(c + 0xE4, 4):
+            if c and this == mm.load(c + volume.menu_at(0xE4), 4):
                 self.ev("set_tex", "mask", self.cstr(f), self.cstr(t))
             return 0
         hook("SetTex__8ccSpriteFPcPci", set_tex)

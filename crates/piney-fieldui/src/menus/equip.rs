@@ -202,7 +202,8 @@ pub fn del_skill(list: &mut [i16; 20], skill: i16) {
 /// piece's skills no other piece worn carries dropped (each the first place
 /// it is in), the piece put on (-1: none changed), its skills added; the
 /// sets' skills: all four armour pieces 60, 61, 62 or 63 give 291-294; head
-/// 68, body 67, arm 66, leg 67 and weapon 8 give 289.
+/// 68, body 67, arm 66, leg 67 and weapon 8 give 289 (Japan's Vol. 1 has
+/// neither those pieces nor that skill).
 pub fn change_equipment(raw: &EquipRaw, eq: &mut [i16; 6], skills: &mut [i16; 20], cat: i32, id: i32, job: i16) {
     let mut id = id;
     if id != -1 {

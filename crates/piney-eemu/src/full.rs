@@ -81,6 +81,26 @@ impl Cpu {
         Some(Flow::Next)
     }
 
+    /// `madd`, `maddu` and pipeline 1's (`one`): a product added to HI:LO;
+    /// the new LO, which `rd` gets too.
+    pub(crate) fn multiply_add(&mut self, signed: bool, one: bool, a: u128, b: u128) -> u128 {
+        let (hi, lo) = if one { (self.hi1, self.lo1) } else { (self.hi, self.lo) };
+        let acc = u64::from(hi as u32) << 32 | u64::from(lo as u32);
+        let p = if signed {
+            (i64::from(a as u32 as i32) * i64::from(b as u32 as i32)) as u64
+        } else {
+            u64::from(a as u32) * u64::from(b as u32)
+        };
+        let s = acc.wrapping_add(p);
+        let (l, h) = (sx32(s as u32), sx32((s >> 32) as u32));
+        if one {
+            (self.lo1, self.hi1) = (l, h);
+        } else {
+            (self.lo, self.hi) = (l, h);
+        }
+        l
+    }
+
     /// One MMI-opcode instruction (0x1c), every function.
     pub(crate) fn mmi_full(&mut self, pc: u64, w: u32) -> Result<Flow, Fault> {
         let (rs, rt, rd, sa) =
@@ -88,25 +108,7 @@ impl Cpu {
         let (a, b) = (self.r[rs], self.r[rt]);
         let bad = Err(Fault::Bad { pc, w });
         let v: u128 = match w & 63 {
-            0x00 | 0x01 | 0x20 | 0x21 => {
-                // madd, maddu, madd1, maddu1
-                let one = w & 0x20 != 0;
-                let (hi, lo) = if one { (self.hi1, self.lo1) } else { (self.hi, self.lo) };
-                let acc = ((hi as u64 as u128) << 32 | (lo as u32 as u128)) as u64;
-                let p = if w & 1 == 0 {
-                    (i64::from(a as u32 as i32) * i64::from(b as u32 as i32)) as u64
-                } else {
-                    u64::from(a as u32) * u64::from(b as u32)
-                };
-                let s = acc.wrapping_add(p);
-                let (l, h) = (sx32(s as u32), sx32((s >> 32) as u32));
-                if one {
-                    (self.lo1, self.hi1) = (l, h);
-                } else {
-                    (self.lo, self.hi) = (l, h);
-                }
-                l
-            }
+            0x00 | 0x01 | 0x20 | 0x21 => self.multiply_add(w & 1 == 0, w & 0x20 != 0, a, b),
             0x04 => {
                 // plzcw: leading bits equal to the sign, less one, per word
                 let f = |x: u32| {

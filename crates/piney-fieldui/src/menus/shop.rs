@@ -13,10 +13,13 @@ use piney_desktop::eef::from_int;
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
+use crate::menus::about_some;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
+use piney_data::volume::Region;
+use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 pub const STOCK: usize = 24;
@@ -181,6 +184,21 @@ fn check(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
     r
 }
 
+/// Buy's and Sell's question: how many of what, and for how much. In
+/// Japanese the sum has a line of its own.
+fn ask_sum(m: &mut MenuCtrl, x: &Ctx, help: &[Vec<u8>; 3], item: (i32, i32), sum: i32) {
+    let mut s = about_some(x, help, i32::from(m.wait_count), item, &help[1]);
+    let mut sum = dec2sjis(x.texts.volume, sum, 16, 0);
+    sum.extend_from_slice(&help[2]);
+    match x.texts.volume.region() {
+        Region::America => {
+            s.extend(sum);
+            open_info(m, x, [Some(&s), None, None]);
+        }
+        Region::Japan => open_info(m, x, [Some(&s), Some(&sum), None]),
+    }
+}
+
 /// The OK / Cancel dialog a page's question turns its list into (disp 11,
 /// 6 cells, 2 rows, the cursor kept in `index`).
 fn dialog(m: &mut MenuCtrl, x: &Ctx) {
@@ -289,15 +307,8 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let code = at(m.lists[i].select);
             let (cat, id) = split(code);
             let h = x.texts.talk.shop.buy_help[1].clone();
-            let mut s = h[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
-            s.extend_from_slice(&x.texts.talk.talk.green);
-            s.extend(x.texts.items.item_name(cat, id));
-            s.extend_from_slice(&h[1]);
             let cost = price(x, cat, id).wrapping_mul(i32::from(m.wait_count)).min(GOLD_MAX);
-            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, cost, 16, 0));
-            s.extend_from_slice(&h[2]);
-            open_info(m, x, [Some(&s), None, None]);
+            ask_sum(m, x, &h, (cat, id), cost);
             m.exception_disp = 0;
             m.menu_status = 1;
             dialog(m, x);
@@ -418,8 +429,15 @@ fn held(list: impl Iterator<Item = Item>) -> i32 {
     list.filter(|it| it.cat >= 0 && it.id >= 0 && it.num > 0).count() as i32
 }
 
-/// The counts at the page's top: carried of 40, stored of 99.
+/// The counts at the page's top: carried of 40, stored of 99 (none on
+/// Japan's Vol. 1).
 fn counts(m: &mut MenuCtrl, x: &Ctx) {
+    if x.texts.volume.first() {
+        return;
+    }
+    font_type(&mut m.font, 1);
+    m.font.set_colour(7);
+    m.font.set_alpha(m.alpha);
     let slash = x.texts.slash.clone();
     let carried = held((0..items::ITEMS).map(|k| items::save_item(x.save, 0, k)));
     m.font.dx = 87.0;
@@ -435,6 +453,12 @@ fn counts(m: &mut MenuCtrl, x: &Ctx) {
     make_num(&mut m.font, 2, 99);
 }
 
+/// How far above its row an item's icon stands: at the row itself on
+/// Japan's Vol. 1.
+pub(crate) fn icon_up(x: &Ctx) -> i32 {
+    if x.texts.volume.first() { 0 } else { 2 }
+}
+
 /// `BuyMenuDisp`.
 pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let i = m.cur();
@@ -442,9 +466,6 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let prev = m.list_at(l.prev);
     let shop_type = m.lists[prev].index;
     let a = m.alpha;
-    font_type(&mut m.font, 1);
-    m.font.set_colour(7);
-    m.font.set_alpha(a);
     counts(m, x);
     let stock = stock(m, x);
     let at = |k: i32| stock.get(k.max(0) as usize).copied().unwrap_or(-1);
@@ -526,7 +547,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.font.make_str(&gp);
         m.item_icon.set_alpha(a);
         m.item_icon.dx = 51.0;
-        m.item_icon.dy = from_int(r * 20 + 110);
+        m.item_icon.dy = from_int(r * 20 + 112 - icon_up(x));
         let icon = x.texts.items.item_icon(cat);
         m.item_icon.make_packet(icon);
         m.setting[0].set_alpha(a);
@@ -652,15 +673,8 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             let h = x.texts.talk.shop.sell_help[1].clone();
-            let mut s = h[0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
-            s.extend_from_slice(&x.texts.talk.talk.green);
-            s.extend(x.texts.items.item_name(cat, id));
-            s.extend_from_slice(&h[1]);
             let pay = (i32::from(m.wait_count).wrapping_mul(price(x, cat, id) / 2)).min(GOLD_MAX);
-            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, pay, 16, 0));
-            s.extend_from_slice(&h[2]);
-            open_info(m, x, [Some(&s), None, None]);
+            ask_sum(m, x, &h, (cat, id), pay);
             m.exception_disp = 0;
             m.menu_status = 1;
             let l = &mut m.lists[i];
@@ -779,11 +793,29 @@ fn other_slot(x: &Ctx, h: Haven) -> i32 {
     }
 }
 
+/// The rows the other side cannot take, greyed (`reverseHead`).
+fn grey_full(m: &mut MenuCtrl, x: &Ctx, h: Haven, list: &[Item]) {
+    let l = &m.lists[m.cur()];
+    let (dy, y) = (l.dy, l.y);
+    m.reverse_head = 0;
+    for row in dy..y + dy {
+        let e = list.get(row.max(0) as usize).copied().unwrap_or(Item::NONE);
+        if e.cat < 0 || e.id < 0 || e.num <= 0 {
+            continue;
+        }
+        let n = other_num(x, h, i32::from(e.cat), i32::from(e.id));
+        let full = if n > 0 { n >= 99 } else { other_slot(x, h) < 0 };
+        if full {
+            m.reverse_head |= 1u32.wrapping_shl((row - dy) as u32);
+        }
+    }
+}
+
 /// `ItemDepositMenu` and `ItemDrawMenu`: an item moved between the bag
 /// and Elf's Haven's storage (99 of a kind at most on either side), the
 /// same code with the two sides swapped. The rows the other side cannot
-/// take are greyed (`reverseHead`); the move adds first, then deletes. The
-/// steps are in docs/engine/field-ui.md (Elf's Haven).
+/// take are greyed, but on Japan's Vol. 1; the move adds first, then
+/// deletes. The steps are in docs/engine/field-ui.md (Elf's Haven).
 fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
     let i = m.cur();
     let help = match h {
@@ -815,18 +847,8 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             }
             let list = haven_list(m, x, h, true);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            m.reverse_head = 0;
-            let (dy, y) = (m.lists[i].dy, m.lists[i].y);
-            for s2 in dy..y + dy {
-                let e = list.get(s2.max(0) as usize).copied().unwrap_or(Item::NONE);
-                if e.cat < 0 || e.id < 0 || e.num <= 0 {
-                    continue;
-                }
-                let n = other_num(x, h, i32::from(e.cat), i32::from(e.id));
-                let full = if n > 0 { n >= 99 } else { other_slot(x, h) < 0 };
-                if full {
-                    m.reverse_head |= 1u32.wrapping_shl((s2 - dy) as u32);
-                }
+            if !x.texts.volume.first() {
+                grey_full(m, x, h, &list);
             }
             if x.pad.push.bits() & 0x10 != 0 && (0..10).contains(&it.cat) {
                 x.se(SE_OK);
@@ -888,11 +910,8 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         3 if m.menu_status == 0 => {
             let list = haven_list(m, x, h, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            let mut s = help[1][0].clone();
-            s.extend(piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0));
-            s.extend_from_slice(&x.texts.talk.talk.green);
-            s.extend(x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
-            s.extend_from_slice(&x.texts.talk.talk.end);
+            let item = (i32::from(it.cat), i32::from(it.id));
+            let s = about_some(x, &help[1], i32::from(m.wait_count), item, &x.texts.talk.talk.end);
             open_info(m, x, [Some(&s), None, None]);
             m.exception_disp = 0;
             m.menu_status = 1;
@@ -907,7 +926,9 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
             m.init_cursors();
-            m.reverse_head = 0;
+            if !x.texts.volume.first() {
+                m.reverse_head = 0;
+            }
             m.proccess += 1;
         }
         4 => {
@@ -956,10 +977,10 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         10 if m.menu_status == 0 => {
             let k = i32::from(m.wait_count).clamp(0, help.len() as i32 - 1) as usize;
             let l = help[k].clone();
-            match h {
-                Haven::Store => open_info(m, x, [Some(&l[0]), Some(&l[1]), None]),
-                Haven::Withdraw => open_info(m, x, [Some(&l[0]), Some(&l[1]), Some(&l[2])]),
-            }
+            // Store Items shows two lines alone, Japan's Vol. 1 the third
+            // of "99 of it there" too.
+            let two = h == Haven::Store && (!x.texts.volume.first() || k == 2);
+            open_info(m, x, [Some(&l[0]), Some(&l[1]), (!two).then_some(&l[2][..])]);
             m.proccess += 1;
         }
         11 => {
@@ -1099,9 +1120,6 @@ pub fn item_deposit_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let i = m.cur();
     let a = m.alpha;
-    font_type(&mut m.font, 1);
-    m.font.set_colour(7);
-    m.font.set_alpha(a);
     counts(m, x);
     let c = if m.exception_disp == 1 { 7 } else { 0 };
     for s in [&mut m.win, &mut m.kanji, &mut m.setting[0], &mut m.item_icon, &mut m.font] {
@@ -1147,7 +1165,7 @@ pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.item_icon.set_alpha(ka);
             m.font.set_alpha(ka);
             m.item_icon.dx = 51.0;
-            m.item_icon.dy = from_int(y - 2);
+            m.item_icon.dy = from_int(y - icon_up(x));
             let icon = x.texts.items.item_icon(i32::from(it.cat));
             m.item_icon.make_packet(icon);
             m.setting[kanji].dx = 67.0;

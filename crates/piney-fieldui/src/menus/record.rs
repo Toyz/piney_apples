@@ -135,7 +135,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.menu_status = 1;
                 let l = &mut m.lists[i];
                 l.disp = 4;
-                l.x = 11;
+                l.x = slots_wide(x);
                 l.y = 2;
                 sys(m).slot_select_req();
                 m.cursor.init(true);
@@ -326,6 +326,11 @@ fn common(m: &mut MenuCtrl, x: &mut Ctx) {
     }
 }
 
+/// The card slots' window, in cells.
+fn slots_wide(x: &Ctx) -> i16 {
+    if x.texts.volume.first() { 9 } else { 11 }
+}
+
 /// `RecordMenuDisp`: the card slots (exceptionDisp 1) or the twelve files
 /// with each record's name, level and play time (2).
 pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
@@ -353,7 +358,7 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                         SelectBox {
                             x: 39.0,
                             y: from_int(s0 * 20 + 112),
-                            w: 11,
+                            w: i32::from(slots_wide(x)),
                             sn: i32::from(l.index),
                             alpha: a,
                             df: 3,
@@ -362,9 +367,12 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                     );
                 }
                 m.kanji.dx = 53.0;
-                m.kanji.dy = from_int(s0 * 20 + 112);
-                m.kanji.make_packet(4);
-                m.kanji.dx = 149.0;
+                // "Slot" and its number: one text on Japan's Vol. 1.
+                if !x.texts.volume.first() {
+                    m.kanji.dy = from_int(s0 * 20 + 112);
+                    m.kanji.make_packet(4);
+                    m.kanji.dx = 149.0;
+                }
                 m.kanji.dy = from_int(s0 * 20 + 112);
                 m.kanji.make_packet(s0);
             }

@@ -311,7 +311,7 @@ pub struct FieldUi {
     pub fe_tbl: &'static [&'static [i16]],
     /// `f_limitTbl`: how many count, by server (+ 10 from level 4, + 5 for category 2). Alike on every volume.
     pub f_limit: &'static [i16],
-    /// `tpcTalkStr`: the trading PCs' offer's two pieces. Alike on every volume.
+    /// `tpcTalkStr`: the pieces of a trading PC's offer, two and in Japan three. Alike on every volume.
     pub tpc_talk: &'static [&'static str],
     /// `tradeMenuHelp`
     pub trade_help: &'static [&'static [&'static str]],

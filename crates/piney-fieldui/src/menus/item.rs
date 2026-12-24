@@ -395,7 +395,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         let y = (row + (kanji as i32) * 8) * 20 + 112;
         m.item_icon.dx = 51.0;
-        m.item_icon.dy = from_int(if x.texts.volume.first() { y } else { y - 2 });
+        m.item_icon.dy = from_int(y - crate::menus::shop::icon_up(x));
         let icon = x.texts.items.item_icon(i32::from(it.cat));
         m.item_icon.make_packet(icon);
         m.setting[kanji].dx = 67.0;

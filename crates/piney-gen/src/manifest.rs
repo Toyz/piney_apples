@@ -1932,7 +1932,12 @@ fn fieldui(cx: &Gen) -> Group {
                 "`f_limitTbl`: how many count, by server (+ 10 from level 4, + 5 for category 2).",
             ),
             // The talk pages' (trading, shops, the breeder).
-            e("tpc_talk", 0x0037_7E84, text_lines(2), GCMN, "`tpcTalkStr`: the trading PCs' offer's two pieces."),
+            derived(
+                "tpc_talk",
+                custom(Rc::new(offer_lines), text_lines(3)),
+                GCMN,
+                "`tpcTalkStr`: the pieces of a trading PC's offer, two and in Japan three.",
+            ),
             e("trade_help", 0x0033_EC40, array(text_lines(3), 7), GCMN, "`tradeMenuHelp`"),
             e("present_help", 0x0033_EC60, array(text_lines(3), 6), GCMN, "`presentMenuHelp`"),
             e("trade_menu_str", 0x0037_7E38, ptr(cstr()), GCMN, "`tradeMenuStr`"),
@@ -4145,6 +4150,11 @@ fn rtpc_anms(c: &Ctx) -> Read {
         out.push(array(opt(cstr()), clips).read(c, tbl)?);
     }
     Ok(Value::List(out))
+}
+
+/// `tpcTalkStr`'s pieces.
+fn offer_lines(c: &Ctx) -> Read {
+    text_lines(c.volume.region().pick(2, 3)).read(c, find(c, 0x0037_7E84, None)?)
 }
 
 /// The walking PCs' lines at `inf`: `n` lists of `each`. Japan's Vol. 1 has

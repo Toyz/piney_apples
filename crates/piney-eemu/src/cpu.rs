@@ -912,6 +912,10 @@ impl Cpu {
                 match w & 63 {
                     0x28 if sa == 0x18 && rd != 0 => self.r[rd] = paddub(self.r[rs], self.r[rt]),
                     0x28 if sa == 0x18 => {}
+                    f @ (0x00 | 0x01 | 0x20 | 0x21) => {
+                        let lo = self.multiply_add(f & 1 == 0, f & 0x20 != 0, self.r[rs], self.r[rt]);
+                        self.set(rd, lo as u64);
+                    }
                     f @ (0x18 | 0x19) => {
                         (self.lo1, self.hi1) = self.multiply(f == 0x18, rs, rt);
                         self.set(rd, self.lo1 as u64);

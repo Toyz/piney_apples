@@ -9,32 +9,24 @@
 
 use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
+use piney_data::volume::Region;
 use piney_desktop::eef::{add, from_int, sub};
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, Item};
+use crate::menus::about;
 use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests};
-use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after};
+use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after, tell_done};
 use crate::spr::{Grid, Spr, font_type, make_num, set_clm, slot_rows};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
 
-/// `tradeMenuHelp[7]` (main 0x0033ec40): the pages' help, questions and
-/// refusals, up to three lines each.
-pub const TRADE_MENU_HELPS: u32 = 7;
-/// `presentMenuHelp[6]` (main 0x0033ec60): [4] " equipped ", [5] " used ".
-pub const PRESENT_MENU_HELPS: u32 = 6;
-/// `tradeMenuStr` (main .sdata 0x00377e38): the gauge's eight glyphs and
-/// "Approve", 16 glyphs a row.
-/// `getItemMenuStr` (main .sdata 0x00377e0c): its first line, "You now
-/// have ".
-/// gcmn's literals `@13687` "#G", `@13688` "#W!", `@7962` "#W.".
-pub const STR_GREEN: &[u8] = b"#G";
-pub const STR_BANG: &[u8] = b"#W!";
-pub const STR_DOT: &[u8] = b"#W.";
+/// `presentMenuHelp`'s lines of a member's use of what it got.
+const EQUIPPED: u32 = 4;
+const USED: u32 = 5;
 /// The save's lists: `spcTradeList[17][16]` (+0xe3c), `npcTradeList[48][16]`
 /// (+0x127c), 64 bytes a row.
 pub const SPC_TRADE_LIST: i64 = 0x0e3c;
@@ -48,15 +40,13 @@ pub const SE_BOOK: i32 = 92;
 /// The pages' texts, read from the executable once.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Texts {
-    /// `tradeMenuHelp[k]`'s three lines (`ccKanjiStrSeparate` 0-2).
+    /// `tradeMenuHelp[7]`: the pages' help, questions and refusals, three
+    /// lines each (`ccKanjiStrSeparate` 0-2).
     pub help: Vec<[Vec<u8>; 3]>,
-    /// `presentMenuHelp[k]`'s first line.
-    pub present: Vec<Vec<u8>>,
+    /// `tradeMenuStr`: the gauge's glyphs, then "Approve".
     pub menu_str: Vec<u8>,
+    /// `getItemMenuStr`'s first line, "You now have ".
     pub get_item: Vec<u8>,
-    pub green: Vec<u8>,
-    pub bang: Vec<u8>,
-    pub dot: Vec<u8>,
 }
 
 impl Texts {
@@ -67,12 +57,8 @@ impl Texts {
         let f = piney_data::tables::fieldui::of(volume);
         Texts {
             help: f.trade_help.iter().map(|l| [piece(l, 0), piece(l, 1), piece(l, 2)]).collect(),
-            present: f.present_help.iter().map(|l| piece(l, 0)).collect(),
             menu_str: encode(f.trade_menu_str),
             get_item: piece(f.get_item_str, 0),
-            green: STR_GREEN.to_vec(),
-            bang: STR_BANG.to_vec(),
-            dot: STR_DOT.to_vec(),
         }
     }
 }
@@ -90,9 +76,9 @@ pub enum Tail {
 /// Where TradeSubMenu goes on after an `AddSpcItem` that breathed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpcThen {
-    /// `proccess 15`'s item `k`.
+    /// `proccess 15`'s item `k` (12's on Japan's Vol. 1).
     Equip(usize),
-    /// `proccess 19`'s loop, after item `k`.
+    /// `proccess 19`'s loop (14's), after item `k`.
     Rest(usize),
 }
 
@@ -479,6 +465,12 @@ fn back(m: &mut MenuCtrl, sub: bool) {
     m.back_to_prev(prev);
 }
 
+/// The pages' step with no `cmndTargetPrev`: out; Japan's Vol. 1 names a
+/// step `TradeMenu` does not have, and stays.
+fn no_trader(x: &Ctx) -> i16 {
+    if x.texts.volume.first() { 10 } else { 100 }
+}
+
 /// `TradeMenu` (gcmn 0x0054e720, menu 48).
 pub fn trade_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
@@ -486,12 +478,14 @@ pub fn trade_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let t = trader(m, x);
     let (slots, nt) = t.as_ref().map_or(([-1; 16], 0), |t| offer_slots(x, t));
     if t.is_none() {
-        m.proccess = 100;
+        m.proccess = no_trader(x);
     }
     let t = t.unwrap_or_default();
     match m.proccess {
         0 => {
-            m.talk.talk_trade_flag = 1;
+            if !x.texts.volume.first() {
+                m.talk.talk_trade_flag = 1;
+            }
             m.lists[i].disp = 4;
             if nb == 0 {
                 m.proccess = 20;
@@ -572,7 +566,10 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
         m.menu_status = 3;
         m.lists[i].index = 0;
         m.change_menu_to(49);
-        return Flow::Done;
+        // Japan's Vol. 1 still shows the item's help on this frame.
+        if !x.texts.volume.first() {
+            return Flow::Done;
+        }
     }
     item_help(m, x, it);
     Flow::Done
@@ -585,7 +582,7 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let t = trader(m, x);
     let (slots, _) = t.as_ref().map_or(([-1; 16], 0), |t| offer_slots(x, t));
     if t.is_none() {
-        m.proccess = 100;
+        m.proccess = no_trader(x);
     }
     let t = t.unwrap_or_default();
     match m.proccess {
@@ -593,7 +590,8 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[i].disp = 4;
             if m.lists[i].index == 0 {
                 let h = help(x, 1);
-                open_info(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
+                let third = (!x.texts.volume.first()).then_some(&h[2][..]);
+                open_info(m, x, [Some(&h[0]), Some(&h[1]), third]);
             }
             m.lists[i].my = 0;
             m.lists[i].y = 0;
@@ -664,6 +662,7 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 return talk::close(m, x, Then::Nothing);
             }
         }
+        10..=14 if x.texts.volume.first() => return hand_over_first(m, x, &t),
         8 | 12 | 17 => {
             let w = m.wait_count;
             m.wait_count += 1;
@@ -717,6 +716,25 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
         m.change_menu_to(64);
         return Flow::Done;
     }
+    if x.texts.volume.first() {
+        let key = x.pushed_key();
+        if key == x.save.cancel() {
+            m.init_cursors();
+            if !take_back(m, it.code()) {
+                m.proccess = 100;
+            }
+        } else if key == x.save.ok() {
+            m.init_cursors();
+            if balanced(m, x, t, slots) {
+                m.menu_status = 3;
+                m.proccess += 1;
+                return Flow::Done;
+            }
+            offer_more(m, it);
+        }
+        item_help(m, x, it);
+        return Flow::Done;
+    }
     // The keys from the pad's repeat, OK over cancel.
     let (rep, cancel, ok) = (x.pad.repeat.bits(), x.save.cancel(), x.save.ok());
     let mut key = 0;
@@ -727,33 +745,16 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
         key = ok;
     }
     if key == cancel {
-        let code = it.code();
-        let (d, n) = (&mut m.talk.drain_item, &mut m.talk.temp);
-        let mut took = false;
-        if let Some(k) = (1..4).find(|&k| d[k] == code) {
-            took = true;
-            n[k] -= 1;
-            if n[k] <= 0 {
-                d[k] = -1;
-                n[k] = 0;
-            }
-        } else if push & cancel != 0 {
-            took = true;
+        let took = take_back(m, it.code());
+        if !took && push & cancel != 0 {
             m.proccess = 100;
         }
-        if took {
+        if took || push & cancel != 0 {
             m.init_cursors();
             x.se(SE_BACK);
         }
     } else if key == ok {
-        let (d, n) = (m.talk.drain_item, m.talk.temp);
-        let balanced = if t.trading() {
-            wants_met(x, t, slot_at(slots, n[4]), &d, &n).0 >= 3
-        } else {
-            let (want, o) = values(x, t, &d, &n);
-            o[2].wrapping_add(o[0].wrapping_add(o[1])) >= want
-        };
-        if balanced {
+        if balanced(m, x, t, slots) {
             if push & ok != 0 {
                 m.init_cursors();
                 x.se(SE_OK);
@@ -761,34 +762,54 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
                 m.proccess += 1;
                 return Flow::Done;
             }
-        } else {
-            offer_more(m, x, it);
+        } else if offer_more(m, it) {
+            m.init_cursors();
+            x.se(SE_OK);
         }
     }
     item_help(m, x, it);
     Flow::Done
 }
 
-/// One more of the bag's item in the offer (0x0055020c - 0x0055036c): its
-/// stack while below the count carried, else the first free of three.
-fn offer_more(m: &mut MenuCtrl, x: &mut Ctx, it: Item) {
+/// Whether what is offered is enough for the trader.
+fn balanced(m: &MenuCtrl, x: &Ctx, t: &Trader, slots: &[i16; 16]) -> bool {
+    let (d, n) = (&m.talk.drain_item, &m.talk.temp);
+    if t.trading() {
+        return wants_met(x, t, slot_at(slots, n[4]), d, n).0 >= 3;
+    }
+    let (want, o) = values(x, t, d, n);
+    o[2].wrapping_add(o[0].wrapping_add(o[1])) >= want
+}
+
+/// One fewer of an item offered, if it is.
+fn take_back(m: &mut MenuCtrl, code: i32) -> bool {
+    let (d, n) = (&mut m.talk.drain_item, &mut m.talk.temp);
+    let Some(k) = (1..4).find(|&k| d[k] == code) else { return false };
+    n[k] -= 1;
+    if n[k] <= 0 {
+        d[k] = -1;
+        n[k] = 0;
+    }
+    true
+}
+
+/// One more of the bag's item in the offer (0x0055020c - 0x0055036c), if
+/// it goes: its stack while below the count carried, else the first free
+/// of three.
+fn offer_more(m: &mut MenuCtrl, it: Item) -> bool {
     let code = it.code();
     let (d, n) = (&mut m.talk.drain_item, &mut m.talk.temp);
     let (d1, d2, d3) = (d[1], d[2], d[3]);
-    let mut more = false;
     if let Some(k) = [d1, d2, d3].iter().position(|&c| c == code).map(|k| k + 1) {
-        if n[k] < i32::from(it.num) {
-            n[k] += 1;
-            more = true;
-        }
+        let more = n[k] < i32::from(it.num);
+        n[k] += i32::from(more);
+        more
     } else if let Some(k) = [d1, d2, d3].iter().position(|&c| c == -1).map(|k| k + 1) {
         d[k] = code;
         n[k] = 1;
-        more = true;
-    }
-    if more {
-        m.init_cursors();
-        x.se(SE_OK);
+        true
+    } else {
+        false
     }
 }
 
@@ -839,11 +860,8 @@ fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
         }
     }
     // "You now have #G<item>#W!"
-    let tt = &x.texts.talk.trade;
-    let mut s = tt.get_item.clone();
-    s.extend_from_slice(&tt.green);
-    s.extend(x.texts.items.item_name(d[0] >> 16, d[0] & 0xffff));
-    s.extend_from_slice(&tt.bang);
+    let name = x.texts.items.item_name(d[0] >> 16, d[0] & 0xffff);
+    let s = about(x, &x.texts.talk.trade.get_item, &name, &x.texts.gi_bang);
     open_info(m, x, [Some(&s), None, None]);
     m.proccess += 1;
 }
@@ -860,43 +878,63 @@ fn del_trade_list(x: &mut Ctx, at: i64) {
     s.set_u8(a + 3, 0);
 }
 
-/// "<name><piece>#G<item>#W." (a member's use of what it got).
-fn spc_line(x: &Ctx, t: &Trader, piece: usize, code: i32) -> Vec<u8> {
-    let tt = &x.texts.talk.trade;
-    let mut s = t.name.clone();
-    s.extend(tt.present.get(piece).cloned().unwrap_or_default());
-    s.extend_from_slice(&tt.green);
-    s.extend(x.texts.items.item_name(code >> 16, code & 0xffff));
-    s.extend_from_slice(&tt.dot);
-    s
-}
-
 /// Item `k` of what was offered, for the member.
 fn offered(m: &MenuCtrl, t: &Trader, k: usize) -> SpcItem {
     let c = m.talk.drain_item[k];
     SpcItem { member: t.handle, sid: t.id, cat: c >> 16, id: c & 0xffff, num: m.talk.temp[k] }
 }
 
-/// `proccess 10` (0x00550b2c): the first book offered, read by the member.
+/// The first book offered, read by the member; false when there is none.
+fn read_book(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) -> bool {
+    let d = &m.talk.drain_item;
+    let Some(k) = (1..4).find(|&k| d[k] >= 0 && d[k] >> 16 == 12) else { return false };
+    let c = d[k];
+    // Books go no further than their use (no breath).
+    let item = offered(m, t, k);
+    let _ = add_spc_item(m, x, item, true);
+    tell_done(m, x, &t.name, USED, c);
+    x.se(SE_BOOK);
+    m.talk.drain_item[k] = -1;
+    true
+}
+
+/// `proccess 10` (0x00550b2c): the books, one at a time.
 fn books(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) {
-    for k in 1..4 {
-        let c = m.talk.drain_item[k];
-        if c < 0 || c >> 16 != 12 {
-            continue;
+    m.proccess = if read_book(m, x, t) { 11 } else { 15 };
+}
+
+/// What a member does with its goods on Japan's Vol. 1 (INFJ gcmn
+/// 0x005002d8 - 0x00500780), without the other discs' waits: a book read
+/// (10), the dearest piece of equipment tried on until one does not suit
+/// it (12), the rest into its bag (14). The step after a book skips back
+/// to the equipment, so a second book goes to the rest, which reads it
+/// without a word.
+fn hand_over_first(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) -> Flow {
+    match m.proccess {
+        10 => m.proccess = if read_book(m, x, t) { 13 } else { 12 },
+        12 => {
+            let d = m.talk.drain_item;
+            let mut dearest = (0, None);
+            for k in (1..4).filter(|&k| d[k] >= 0 && (0..10).contains(&(d[k] >> 16))) {
+                let price = item_price(x, d[k] >> 16, d[k] & 0xffff);
+                if dearest.0 < price {
+                    dearest = (price, Some(k));
+                }
+            }
+            match dearest.1 {
+                Some(k) => return try_on(m, x, t, k),
+                None => m.proccess = 14,
+            }
         }
-        // Books go no further than their use (no breath).
-        let item = offered(m, t, k);
-        let _ = add_spc_item(m, x, item, true);
-        let s = spc_line(x, t, 5, c);
-        open_info(m, x, [Some(&s), None, None]);
-        x.se(SE_BOOK);
-        m.talk.drain_item[k] = -1;
-        m.proccess += 1;
-        break;
+        14 => return rest(m, x, t, 1),
+        _ => {
+            if check(m, x) != 0 {
+                m.msg.close();
+                m.proccess -= 1;
+            }
+        }
     }
-    if m.proccess == 10 {
-        m.proccess = 15;
-    }
+    Flow::Done
 }
 
 /// `proccess 15` (0x00550cf4): the first piece of equipment with a price
@@ -911,6 +949,11 @@ fn equipment(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) -> Flow {
         m.proccess = 19;
         return Flow::Done;
     };
+    try_on(m, x, t, k)
+}
+
+/// Offered piece `k` handed to the member, who may wear it.
+fn try_on(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, k: usize) -> Flow {
     let item = offered(m, t, k);
     match add_spc_item(m, x, item, true) {
         Added::Done(r) => {
@@ -921,20 +964,19 @@ fn equipment(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader) -> Flow {
     }
 }
 
-/// After `proccess 15`'s AddSpcItem: "<name> equipped ..." when it did.
+/// After that `AddSpcItem`: "<name> equipped ..." when it did; when not,
+/// the next piece, on Japan's Vol. 1 the rest.
 fn equipped(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, k: usize, r: i32) {
-    let c = m.talk.drain_item[k];
+    let c = std::mem::replace(&mut m.talk.drain_item[k], -1);
     if r == 1 {
-        let s = spc_line(x, t, 4, c);
-        open_info(m, x, [Some(&s), None, None]);
-        m.talk.drain_item[k] = -1;
+        tell_done(m, x, &t.name, EQUIPPED, c);
         m.proccess += 1;
-    } else {
-        m.talk.drain_item[k] = -1;
+    } else if x.texts.volume.first() {
+        m.proccess += 2;
     }
 }
 
-/// `proccess 19` (0x00550f1c) from offered item `from`: the rest into the
+/// `proccess 19` (0x00550f1c; 14) from offered item `from`: the rest into the
 /// member's bag, the target free, the member released, the menu shut.
 fn rest(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, from: usize) -> Flow {
     for k in from..4 {
@@ -953,6 +995,23 @@ fn rest(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, from: usize) -> Flow {
         talk::affect(x, h, 0);
     }
     talk::close(m, x, Then::Nothing)
+}
+
+/// The balance's gauge: `tradeMenuStr`'s first glyphs, `step` of them of
+/// `wide` pixels for each quarter from `x`; in Japanese four stars.
+struct Gauge {
+    x: i32,
+    step: i32,
+    wide: i32,
+}
+
+impl Gauge {
+    fn of(x: &Ctx) -> Gauge {
+        match x.texts.volume.region() {
+            Region::America => Gauge { x: 225, step: 2, wide: 8 },
+            Region::Japan => Gauge { x: 228, step: 1, wide: 14 },
+        }
+    }
 }
 
 /// The gauge's glyphs of `tradeMenuStr`'s first row: `n` of them in
@@ -1002,6 +1061,8 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     slot_rows(&mut m.setting[0]);
     m.setting[0].set_colour(7);
     m.setting[0].set_alpha(a);
+    let japan = x.texts.volume.region() == Region::Japan;
+    let name_y = if japan { 29.0 } else { 30.0 };
     // The trader's side.
     m.win.set_colour(7);
     m.win.set_alpha(a);
@@ -1009,7 +1070,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dy = 24.0;
     disp_target(&mut m.win, piney_desktop::draw::kanji::str_len(x.texts.volume, &t.name, &names), 0);
     m.setting[0].dx = 65.0;
-    m.setting[0].dy = 30.0;
+    m.setting[0].dy = name_y;
     m.setting[0].make_packet(2);
     set_type(&mut m.win, 1);
     m.win.dx = 24.0;
@@ -1037,7 +1098,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dy = 24.0;
     disp_target(&mut m.win, piney_desktop::draw::kanji::str_len(x.texts.volume, &kite, &names), 0);
     m.setting[0].dx = 347.0;
-    m.setting[0].dy = 30.0;
+    m.setting[0].dy = name_y;
     m.setting[0].make_packet(3);
     set_type(&mut m.win, 1);
     m.win.dx = 306.0;
@@ -1095,22 +1156,24 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dx = 214.0;
     m.win.dy = 56.0;
     disp_square(&mut m.win, 4, 2, None);
-    m.setting[0].dx = 228.0;
+    m.setting[0].dx = if japan { 242.0 } else { 228.0 };
     m.setting[0].dy = 72.0;
     m.setting[0].make_packet(1);
+    let g = Gauge::of(x);
+    let left = from_int(g.x);
     let s0 = &mut m.setting[0];
     match bal {
-        4 => gauge(s0, 8, 6, 225.0, a),
+        4 => gauge(s0, 4 * g.step, 6, left, a),
         1..=3 => {
-            let lit = 2 * bal;
-            gauge(s0, lit, 6, 225.0, a);
-            gauge(s0, 8 - lit, 0, from_int(225 + 8 * lit), a);
+            let lit = g.step * bal;
+            gauge(s0, lit, 6, left, a);
+            gauge(s0, 4 * g.step - lit, 0, from_int(g.x + g.wide * lit), a);
             slot_rows(s0);
         }
         0 => {
             s0.set_colour(0);
             s0.set_alpha(a);
-            s0.dx = 225.0;
+            s0.dx = left;
             s0.dy = 92.0;
             s0.make_packet(0);
         }
@@ -1126,6 +1189,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     slot_rows(&mut m.setting[1]);
     m.item_icon.set_grid(Grid::ITEM_ICONS);
+    let up = from_int(crate::menus::shop::icon_up(x));
     let fr = x.frame_rate;
     let mut buf = Vec::new();
     let mut row = 0i32;
@@ -1148,7 +1212,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.setting[1].make_packet(row);
             m.item_icon.set_alpha(a);
             m.item_icon.dx = 36.0;
-            m.item_icon.dy = sub(y, 2.0);
+            m.item_icon.dy = sub(y, up);
             m.item_icon.make_packet(items.item_icon(cat));
             m.font.set_alpha(a);
             m.font.dx = 174.0;
@@ -1189,7 +1253,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.setting[2].make_packet(row);
             m.item_icon.set_alpha(a);
             m.item_icon.dx = 290.0;
-            m.item_icon.dy = sub(y, 2.0);
+            m.item_icon.dy = sub(y, up);
             m.item_icon.make_packet(items.item_icon(cat));
             m.font.set_alpha(a);
             m.font.dx = 428.0;

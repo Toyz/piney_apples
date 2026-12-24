@@ -253,7 +253,7 @@ class TalkGame(base.Game):
         super().start_frame()
         c = self.menu()
         if c and self.frame in self.sc.modes:
-            self.m.store(c + 0x16, 2, self.sc.modes[self.frame])
+            self.m.store(c + base.at(0x16), 2, self.sc.modes[self.frame])
         if self.sys and self.m.load(self.sys + 0x2B4, 4):
             self.in_task = True
             try:
@@ -266,15 +266,29 @@ class TalkGame(base.Game):
         if st is None:
             return st, ms
         m, c = self.m, self.menu()
-        g = lambda o: m.load(c + o, 2, True)  # noqa: E731
+        # A member Japan's Vol. 1 lacks is 0.
+        g = lambda o: 0 if base.at(o) is None else m.load(c + base.at(o), 2, True)  # noqa: E731
+        dummy = 0 if base.at(0x234) is None else self.handle(m.load(c + base.at(0x234), 4))
         menu = g(6)
         lst = inf_va(0x0072EFE0) + 32 * max(0, min(menu, volume.last_menu_list()))
         L = lambda o: m.load(lst + o, 2, True)  # noqa: E731
-        st = st + [g(0xF6), g(0xFA), g(0xFC), self.handle(m.load(c + volume.menu_at(0x234), 4)), L(0x10), L(0xC), L(0xE), L(0x14),
+        st = st + [g(0xF6), g(0xFA), g(0xFC), dummy, L(0x10), L(0xC), L(0xE), L(0x14),
                    L(0x16), L(0x1C), L(0x1E), L(0x18), L(0x1A), L(0x12)]
         st += [m.load(c + volume.menu_at(0x18C) + 4 * k, 4, True) for k in range(8)]
         st += [m.mem[base.SAVE + off:base.SAVE + off + n].hex() for off, n in self.sc.watches]
         return st, ms
+
+
+SX = 42                  # the open list's `sx` in TalkGame.state()
+
+
+def own_state(st):
+    """The port's state as this disc numbers it: the record page's `sx`
+    keeps the low half of `ccSaveSys.result`."""
+    if not st or st[0] != 53:
+        return st
+    r = volume.own_result(st[SX] & 0xFFFF)
+    return [*st[:SX], r - 0x10000 if r & 0x8000 else r, *st[SX + 1:]]
 
 
 class TalkCase(unittest.TestCase):
@@ -299,7 +313,7 @@ class TalkCase(unittest.TestCase):
             a, b = g.get(f), p.get(f)
             self.assertIsNotNone(a, f"{what}: no game frame {f}")
             self.assertIsNotNone(b, f"{what}: no port frame {f}")
-            self.assertEqual(a["st"], b["st"], f"{what} frame {f}: state")
+            self.assertEqual(a["st"], own_state(b["st"]), f"{what} frame {f}: state")
             self.assertEqual(a["msg"], b["msg"], f"{what} frame {f}: message state")
             key = lambda e: json.dumps(e)  # noqa: E731
             ga = sorted((e for e in a["ev"] if e[0] != "map_alpha"), key=key)
