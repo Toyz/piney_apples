@@ -351,11 +351,15 @@ impl KiteWorld for Script {
         angle[2] = self.eye.pop_front().unwrap_or(0);
     }
 
-    fn camera_set_manual(&mut self, pos_view: V4) {
+    fn camera_set_manual(&mut self, pos_view: V4, _wiped: bool) {
         self.rec(format!("[\"cameraSetManual\",{}]", floats(&pos_view)));
     }
 
-    fn camera_set(&mut self) {
+    fn head(&mut self, _me: usize) -> Option<V4> {
+        None
+    }
+
+    fn camera_set(&mut self, _pos: V4) {
         self.rec("[\"cameraSet\"]".into());
     }
 
@@ -1053,7 +1057,10 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
                 kite::result_of_conditions(&w.scene.chars[me], &mut w.p);
                 0
             }
-            Func::MenuCheck => i64::from(kite::menu_check(&w.party, &w.scene, me, args[0] as i32)),
+            Func::MenuCheck => i64::from({
+                let camera = w.script.camera_type();
+                kite::menu_check(tb.volume, &w.party, &w.scene, me, args[0] as i32, camera)
+            }),
             Func::CheckControlMode => i64::from(kite::check_control_mode(&w.crew, me)),
             Func::SetTargetDist => {
                 kite::set_target_dist(tb.volume, &mut w.scene, me, &mut w.p);

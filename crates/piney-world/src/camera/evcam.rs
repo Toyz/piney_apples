@@ -453,6 +453,11 @@ impl EventCam {
             Task::None => return,
             Task::Started => {
                 cam.list.change(CamId::Event);
+                // Japan's first two (INFJ main 0x001ac9d0) also set the
+                // player's camera resetting (`camResetFlag`).
+                if super::early(cam.list.volume()) {
+                    cam.resetting = true;
+                }
                 self.task = Task::Running;
             }
             Task::Running => {}

@@ -146,6 +146,12 @@ impl Actor {
         body.under(&self.ch.play, self.ch.root()).node_bits(node)
     }
 
+    /// Where the bone of its head (`OBJ_t0 head`) is as it stands posed now.
+    pub fn head_now(&self) -> Option<V4> {
+        let body = &self.ch.body;
+        body.under(&self.ch.play, self.ch.root()).place(body.node("OBJ_t0 head")?)
+    }
+
     /// The pose this frame draws, kept as the hand the next frame's tasks
     /// read (`ccObj::_SetLWMatrix` in `ccChar::Draw`).
     pub fn keep_hand(&mut self) {

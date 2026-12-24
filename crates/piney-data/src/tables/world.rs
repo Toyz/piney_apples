@@ -49,9 +49,9 @@ pub struct World {
     pub rtpc_anms: &'static [&'static [Option<&'static str>]],
     /// `rtpcChatTbl`: what a PC says passing Kite. Alike on every volume.
     pub rtpc_chat: &'static [Option<&'static str>],
-    /// `rtpcChatMesShop`: what a PC says leaving a shop, by shop.
+    /// `rtpcChatMesShop`: what a PC says leaving a shop, by shop; on Japan's Vol. 1 `rtpcChatTbl2`, one list for them all.
     pub rtpc_chat_shop: &'static [&'static [Option<&'static str>]],
-    /// `rtpcChatMes`: a chat group's conversations.
+    /// `rtpcChatMes`: a chat group's conversations; Japan's Vol. 1 has one, `rtpc1ChatTbl`.
     pub rtpc_chat_mes: &'static [&'static [Option<&'static str>]],
     /// `markPosTbl` -> `markerTbl[town]`: a PC's start, first target, chat group and place in it.
     pub mark_pos: &'static [[[i8; 4]; 5]],

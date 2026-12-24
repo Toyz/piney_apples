@@ -19,6 +19,7 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 
+use crate::chara::char::CharFade;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, OBJ_LAYER};
@@ -241,19 +242,11 @@ impl Gate {
             let (file, root) = (self.file.clone(), self.root);
             self.body.forward(&file, &root);
             self.ring_at_body = self.ring.light;
-            // ccChar::Draw: +0x90 is 1, so `hide` starts set only in the
-            // eye view (which skips the near-camera fade).
-            let mut hide = eye;
-            let fade = camera_transparency(
-                volume,
-                self.pos,
-                player,
-                cam,
-                deg1,
-                FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN },
-                &mut hide,
-            );
-            let c = crate::chara::char::CharFade::new(self.cloak, fade, hide);
+            // ccChar::Draw: +0x90 is 1, so only the eye view draws it whole.
+            let b = FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN };
+            let c = CharFade::by_camera(volume, self.cloak, eye, |hide| {
+                camera_transparency(volume, self.pos, player, cam, deg1, b, hide)
+            });
             self.transparency = c.transparency;
             f.drawn = c.drawn;
             if self.state != 0 {

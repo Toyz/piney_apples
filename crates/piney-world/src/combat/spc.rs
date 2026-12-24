@@ -6,9 +6,12 @@
 //! character's `bodyHit` ([`CharHit`]) under [`body_id`] in [`Hits::chars`].
 
 use piney_battle::chara::spc_flag;
+use piney_battle::event::{Event, Events, Who};
 use piney_battle::party::ai::{Ai as BAi, Crew};
+use piney_battle::rules::affect::condition_adjustment;
 use piney_battle::scene::Scene;
 use piney_battle::world::CharHit;
+use piney_data::volume::{Revision, Volume};
 
 use crate::chara::ai::{Ai, SpcRef};
 use crate::chara::party::SpcChars;
@@ -30,7 +33,7 @@ pub fn body_id(who: usize, kite: Option<usize>) -> u32 {
 }
 
 /// A `ccCharHit` as the collision list keeps it.
-pub fn to_body(who: usize, kite: Option<usize>, h: &CharHit, manual: bool) -> hit::Body {
+pub fn to_body(who: usize, kite: Option<usize>, h: &CharHit) -> hit::Body {
     hit::Body {
         pos: h.pos,
         radius: h.radius,
@@ -42,7 +45,6 @@ pub fn to_body(who: usize, kite: Option<usize>, h: &CharHit, manual: bool) -> hi
         kind: h.kind,
         attribute: h.attribute,
         id: body_id(who, kite),
-        manual,
     }
 }
 
@@ -167,7 +169,6 @@ impl SpcRec {
         let s = crew.spc.get(&who).copied().unwrap_or_default();
         let ai = crew.ais.get(&who).map(ai_of);
         let f = c.spc_char.flags;
-        let manual = ai.as_ref().is_some_and(|a| a.manual_sw);
         SpcRec {
             who,
             pos: c.pos,
@@ -193,7 +194,7 @@ impl SpcRec {
             act_cnt: s.act_cnt,
             transfer_lag: s.transfer_lag,
             cloak: c.spc_char.cloak,
-            hit: to_body(who, kite, &s.body_hit, manual),
+            hit: to_body(who, kite, &s.body_hit),
             listed: scene.listed(who),
             ai,
         }
@@ -330,6 +331,21 @@ impl SpcChars for BattleChars {
     fn pos(&self, id: i32) -> Option<V4> {
         self.recs.iter().find(|(i, _)| *i == id).map(|(_, r)| r.pos)
     }
+}
+
+/// `ccSpcChar::ConditionAdjustment()` as `TransferOut` starts with it for a
+/// character shown (from America's Vol. 1 on): one down leaves a ghost, one
+/// being revived leaves alive. The body's switch is `TransferOut`'s own,
+/// which takes it off either way; the effects to clear are returned.
+pub fn adjust_leaving(volume: Volume, scene: &mut Scene, who: usize) -> Option<Event> {
+    let c = &mut scene.chars[who];
+    let shown = c.spc_char.flags & flag::DISP != 0 && c.spc_char.cloak != 0;
+    if !shown || volume.revision() < Revision::Inf {
+        return None;
+    }
+    let mut ev = Events::new();
+    condition_adjustment(volume, c, Who::Char(who), &mut ev);
+    ev.into_iter().find(|e| matches!(e, Event::ClearConditionEffect(_)))
 }
 
 /// `hits`' copy of a body made current after a record changed it.

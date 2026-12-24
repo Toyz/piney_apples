@@ -7,12 +7,14 @@
 //! the EE's arithmetic ([`crate::ee`]); `tools/test_world_rs.py` runs the
 //! game's own functions beside it (docs/engine/field-game.md).
 
+use piney_battle::world::CharHit;
 use piney_data::keyed::{Disc, Keyed, Source};
 use piney_data::le::Le;
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
+use crate::combat::spc::to_body;
 use crate::ee::{
     self, F, MINUS_ONE, ONE, V4, add, atan2f, cross, div, dot, le, lt, mul, normalize, sqrtf_on, sub, vadd, vscale,
     vsub,
@@ -844,12 +846,6 @@ pub struct Body {
     /// Which character it is: the key of its copy in [`Hits::chars`]
     /// (the port's; [`PLAYER_ID`] for Kite).
     pub id: u32,
-    /// `ccSpcChar::CheckControlMode()` of its owner (the AI's `manualSW`):
-    /// `HitCheck` then masks it with -8, out of no character of kinds 1, 2
-    /// or 4. A new game's Kite has it clear (`ccSPC::Initialise` leaves his
-    /// registry's boot status 0, and only a boot status with bit 4 calls
-    /// `ccAI::ManualMode`).
-    pub manual: bool,
 }
 
 impl Default for Body {
@@ -866,7 +862,6 @@ impl Default for Body {
             kind: 7,
             attribute: 0,
             id: PLAYER_ID,
-            manual: false,
         }
     }
 }
@@ -942,80 +937,31 @@ impl Hits {
         }
         r
     }
+}
 
-    /// `ccSpcChar::HitCheck(movePos)` in a town: the move from `pos`
-    /// pushed out of the walls and the characters around where it lands,
-    /// or stopped dead when a wall lies between; returns the result bits (1:
-    /// a walking PC, kind 2, was touched; 2: barely moving after a push)
-    /// and the move. (Its `HitDisable` for act 14 or a dead character is
-    /// not reached in a town.)
-    pub fn hit_check(
-        &mut self,
-        body: &mut Body,
-        pos: V4,
-        move_pos: V4,
-        width: F,
-        now_speed: F,
-        run: bool,
-    ) -> (i32, V4) {
-        let mut result = 0;
-        let saved_mask = body.mask;
-        if body.manual {
-            body.mask = 0xffff_fff8;
-        }
-        let mut hp1 = move_pos;
-        for k in 0..3 {
-            hp1[k] = add(hp1[k], pos[k]);
-        }
-        hp1[3] = ONE;
-        hp1[2] = self.land(hp1, LAND_MASK);
-        body.pos = hp1;
-        body.radius = add(width, now_speed);
-        let h = body.height;
-        let mut mv = move_pos;
-        let raised = |mut p: V4| {
-            p[2] = add(p[2], h);
-            p
-        };
-        if self.collision_detection(body) != 0 {
-            if self.char_type & 2 != 0 {
-                result |= 1;
-            }
-            hp1 = vadd(move_pos, body.offset);
-            for k in 0..3 {
-                hp1[k] = add(hp1[k], pos[k]);
-            }
-            hp1[3] = ONE;
-            hp1[2] = self.land(hp1, LAND_MASK);
-            body.pos = hp1;
-            if self.collision_detection(body) != 0 {
-                if self.char_type & 2 != 0 {
-                    result |= 1;
-                }
-                let mut hp2 = vadd(hp1, body.offset);
-                hp2[2] = self.land(hp2, LAND_MASK);
-                hp2[3] = ONE;
-                hp1 = vscale(vadd(hp1, hp2), 0x3f00_0000);
-                hp1[3] = ONE;
-                hp1[2] = self.land(hp1, LAND_MASK);
-            }
-            mv = if self.line(raised(pos), raised(hp1), WALL_MASK, 1).is_some() { ee::VF0 } else { vsub(hp1, pos) };
-            let mut bp = raised(vadd(pos, mv));
-            bp[3] = ONE;
-            if self.line(raised(pos), bp, WALL_MASK, 1).is_some() {
-                mv = ee::VF0;
-            }
-            let spd = if run { 0x4100_0000 } else { ONE };
-            let nspd = ee::neg(spd);
-            if lt(mv[0], spd) && !le(mv[0], nspd) && lt(mv[1], spd) && !le(mv[1], nspd) {
-                result |= 2;
-            }
-        } else if self.line(raised(pos), raised(hp1), WALL_MASK, 1).is_some() {
-            mv = ee::VF0;
-        }
-        body.mask = saved_mask;
-        self.sync(body);
-        (result, mv)
+/// The list and the polygons alone, with Kite the one who moves: what
+/// `HitCheck` asks when no battle runs around it (the probes').
+impl piney_battle::party::collide::Bodies for Hits {
+    fn land(&mut self, pos: V4, mask: u32) -> F {
+        Hits::land(self, pos, mask)
+    }
+    fn line(&mut self, from: V4, to: V4, mask: u32, kind: i32) -> F {
+        Hits::line(self, from, to, mask, kind).map_or(ee::MINUS_ONE, |(_, d)| d)
+    }
+    fn collide(&mut self, who: usize, hit: &mut CharHit) -> i32 {
+        let mut b = to_body(who, Some(who), hit);
+        let r = self.collision_detection(&mut b);
+        hit.offset = b.offset;
+        hit.attribute = b.attribute;
+        r
+    }
+    fn hit_char_type(&mut self) -> u32 {
+        self.char_type
+    }
+    fn hit_switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
+        let mut b = to_body(who, Some(who), hit);
+        self.set_hit_sw(&mut b, on);
+        hit.sw = b.sw;
     }
 }
 

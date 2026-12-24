@@ -15,9 +15,9 @@ use crate::ee::{
 };
 use piney_input::pressure;
 
-use piney_battle::camera::button::{L1, L2, R1, R2};
+use piney_battle::camera::button::{CROSS, L1, L2, R1, R2};
 pub use piney_battle::camera::{Cam, CamId, CamList, CamPad, Scheme, Shake, ShockForce, kind, shake_range};
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::vu0::{UNIT, rot_matrix_x, rot_matrix_y, rot_matrix_z};
 
 /// The field drawers' turn of the camera (the lens flare, rain, haze,
@@ -219,7 +219,8 @@ impl Camera {
     /// `same_floor` ([`crate::area::Scene::same_floor`]; the `camDReset`
     /// flags, which nothing writes, 0): then `kept`'s. `rot`'s y and w,
     /// `resetDirc` and `memDircZ` stay as `kept` has them. On `volume`'s
-    /// disc (its square root).
+    /// disc (its square root): Japan's first two keep no `cameraMode`, and
+    /// its Vol. 1 no angles either.
     pub fn set_up(
         volume: Volume,
         kept: &CameraStatics,
@@ -229,6 +230,8 @@ impl Camera {
         camera_mode: i8,
         scheme: Scheme,
     ) -> Self {
+        let same_floor = same_floor && volume.revision() != Revision::InfJp;
+        let camera_mode = if early(volume) { 0 } else { camera_mode };
         let old = &kept.tcam;
         let mut view = start_pos;
         view[2] = add(view[2], INIT_VIEW_Z);
@@ -341,6 +344,8 @@ impl Camera {
     /// menu, no puppet show), the reset button starts turning the camera behind
     /// the player (not with camera 2 or 3 active), and the reset turns `tcam` a
     /// step. With the party wiped out the eye view goes back to following.
+    /// On Japan's first two cross also leaves the eye view, and the save
+    /// keeps no mode.
     pub fn main(&mut self, pad: &CamPad, player_dirc_z: F, menu_idle: bool, annihilated: bool, camera_mode: &mut i8) {
         let n = self.list.id();
         if annihilated {
@@ -351,7 +356,9 @@ impl Camera {
                 return;
             }
         }
-        if pad.push & L2 != 0
+        let early = early(self.list.volume());
+        let leaves = early && pad.push & CROSS != 0 && self.list.active().kind == kind::EYE;
+        if (pad.push & L2 != 0 || leaves)
             && menu_idle
             && n == CamId::Field
             && !self.puppet_show
@@ -365,7 +372,7 @@ impl Camera {
             } else if t == kind::EYE {
                 c.kind = kind::FOLLOW;
             }
-            if t == kind::FOLLOW || t == kind::EYE {
+            if !early && (t == kind::FOLLOW || t == kind::EYE) {
                 *camera_mode = c.kind as i8;
             }
             c.reset_flag = false;
@@ -434,12 +441,14 @@ impl Camera {
     /// camera, as `cameraSetManual` calls it: this frame's zoom and turn from
     /// the pad, then the camera placed behind `target` (the player's head,
     /// 140 above his feet) and pulled in front of whatever lies between
-    /// (`area` 0 is a town, where it is also pushed out of walls).
-    pub fn pos_calc(&mut self, target: V4, pad: &CamPad, area: i32, hits: &mut dyn CameraHits) {
+    /// (`area` 0 is a town, where it is also pushed out of walls, but on
+    /// Japan's Vol. 1). The pad does nothing once the party is `wiped` out.
+    pub fn pos_calc(&mut self, target: V4, pad: &CamPad, area: i32, wiped: bool, hits: &mut dyn CameraHits) {
         let (scheme, volume) = (self.scheme, self.list.volume());
+        let first = volume.revision() == Revision::InfJp;
         let dist_mod = if self.resetting { 0 } else { self.scheme.dist_mod(pad) };
         let c = self.list.cam_mut(CamId::Field);
-        if !self.resetting {
+        if !self.resetting && !wiped {
             c.dist = add(c.dist, dist_mod);
             if lt(c.dist, DIST_MIN) {
                 c.dist = DIST_MIN;
@@ -511,12 +520,13 @@ impl Camera {
         if let Some((cp, d)) = hits.line(target, p) {
             let a = ee::normalize(vsub(cp, target));
             let mut s = sub(d, k(10.0));
-            if lt(s, 0x3dcc_cccd) {
+            if !first && lt(s, 0x3dcc_cccd) {
                 s = 0x3dcc_cccd;
             }
             p = vadd(target, vscale(a, s));
         }
         if area == 0
+            && !first
             && let Some(off) = hits.sphere(p)
         {
             p = vadd(p, off);
@@ -529,9 +539,9 @@ impl Camera {
     /// `cameraSetManual(target)` (0x00161820), `CameraPosSet`'s call for a
     /// camera that is not the eye view: [`Camera::pos_calc`] on `tcam`, but
     /// only while camera 1 is active and follows.
-    pub fn set_manual(&mut self, target: V4, pad: &CamPad, area: i32, hits: &mut dyn CameraHits) {
+    pub fn set_manual(&mut self, target: V4, pad: &CamPad, area: i32, wiped: bool, hits: &mut dyn CameraHits) {
         if self.list.id() == CamId::Field && self.list.active().kind == kind::FOLLOW {
-            self.pos_calc(target, pad, area, hits);
+            self.pos_calc(target, pad, area, wiped, hits);
         }
     }
 
@@ -583,6 +593,10 @@ impl Camera {
         if self.list.id() != CamId::Field {
             return;
         }
+        if early(self.list.volume()) {
+            self.eye_beside(pos, *rot, pad);
+            return;
+        }
         if !self.puppet_show {
             self.eye_turn(rot, pad);
         }
@@ -599,6 +613,41 @@ impl Camera {
         v = crate::ee::ahead(v, h, f21);
         c.pos = pos;
         c.view = v;
+    }
+
+    /// `cameraSetEyeLevel` on Japan's first two (INFJ 0x0015fe80): the pad
+    /// turns `tcam.rot2`, how far he looks aside of the player's `angle`,
+    /// by whichever stick leans further (L1/R1 for a type A scheme when
+    /// neither does); the angles the camera follows by stay as they were.
+    fn eye_beside(&mut self, pos: V4, angle: V4, pad: &CamPad) {
+        let turned = |k2: F, trig: fn(F) -> F| {
+            let lean = |(pow, dirc): (u8, F), k2: F| mul(from_int(i32::from(pow)), mul(k2, trig(dirc)));
+            let (r, l) = ((pad.pow_r, pad.dirc_r), (pad.pow_l, pad.dirc_l));
+            let further = if ee::f(lean(r, ONE)).abs() >= ee::f(lean(l, ONE)).abs() { r } else { l };
+            to_int(lean(further, k2)) as i16
+        };
+        let mut aside = turned(k(1.5), sinf);
+        if self.scheme.ctrl_type != 0 && aside == 0 {
+            // (short) dptoli(1.5 (v - 10) - 384.0) in doubles: exact here.
+            let press = |v: u8| (v >= 11).then(|| (1.5 * f64::from(i32::from(v) - 10) - 384.0) as i16);
+            if let Some(a) = press(pad.pow[pressure::R1]) {
+                aside = a;
+            }
+            if let Some(a) = press(pad.pow[pressure::L1]) {
+                aside = -a;
+            }
+        }
+        let up = turned(if self.scheme.rev_ud { k(-1.5) } else { k(1.5) }, cosf);
+        let c = self.list.cam_mut(CamId::Field);
+        let dz = rad2deg(c.rot2[2]).wrapping_add(aside);
+        let dx = within_eye_pitch(rad2deg(c.rot2[0]).wrapping_sub(up));
+        c.rot2 = [deg2rad(dx), 0, deg2rad(dz), c.rot2[3]];
+        let [pitch, heading] = [0, 2].map(|i| deg2rad(rad2deg(angle[i]).wrapping_add(rad2deg(c.rot2[i]))));
+        c.rot3 = [pitch, 0, heading, 0];
+        let mut view = pos;
+        view[2] = add(view[2], mul(k(1000.0), sinf(pitch)));
+        c.pos = pos;
+        c.view = crate::ee::ahead(view, mul(k(1000.0), cosf(pitch)), heading);
     }
 
     /// `cameraSetEyeLevel`'s turn (0x00162060-0x001622e4): the heading by
@@ -629,12 +678,7 @@ impl Camera {
         }
         dz = dz.wrapping_add(a);
         dx = dx.wrapping_add(to_int(mul(from_int(i32::from(pad.pow_r)), mul(ONE, cosf(pad.dirc_r)))) as i16);
-        if (7937..32767).contains(&dx) {
-            dx = 7936;
-        }
-        if (-32766..-7936).contains(&dx) {
-            dx = -7936;
-        }
+        dx = within_eye_pitch(dx);
         rot[2] = deg2rad(dz);
         rot[0] = deg2rad(dx);
         rot[1] = 0;
@@ -661,6 +705,23 @@ impl Camera {
         let v = fw2lw(view);
         self.world_view = cam_matrix(p, v);
         self.world_screen = piney_data::vu0::mul_matrix(&VIEW_SCREEN, &self.world_view);
+    }
+}
+
+/// Japan's first two volumes, whose camera is the first cut of the code.
+fn early(volume: Volume) -> bool {
+    volume.revision() < Revision::Inf
+}
+
+/// `cameraSetEyeLevel`'s limit of the pitch, +-7936 (but for the two
+/// ends its comparisons let through).
+fn within_eye_pitch(dx: i16) -> i16 {
+    if (7937..i16::MAX).contains(&dx) {
+        7936
+    } else if (-32766..-7936).contains(&dx) {
+        -7936
+    } else {
+        dx
     }
 }
 
@@ -755,7 +816,7 @@ mod tests {
         let frame = |c: &mut Camera, pad: CamPad| {
             let mut mode = 3;
             c.main(&pad, sd[2], true, false, &mut mode);
-            c.pos_calc(head, &pad, 0, &mut NoHits);
+            c.pos_calc(head, &pad, 0, false, &mut NoHits);
             c.set(sp);
         };
         frame(&mut c, CamPad::default());

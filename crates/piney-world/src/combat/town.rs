@@ -17,7 +17,7 @@ impl Combat {
         if let Some(s) = self.crew.spc.get_mut(&w)
             && s.body_hit.sw
         {
-            let mut b = super::spc::to_body(w, self.kite, &s.body_hit, false);
+            let mut b = super::spc::to_body(w, self.kite, &s.body_hit);
             hits.hit_disable(&mut b);
             s.body_hit.sw = false;
         }

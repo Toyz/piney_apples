@@ -58,6 +58,7 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit};
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
+use piney_data::volume::Revision;
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::body::Body;
@@ -147,6 +148,9 @@ pub struct Tasks<'a> {
     /// `spcConditionEffectFlag` (0x00378ce4): the condition tints pulse,
     /// off while an event's `menu_ban` holds.
     pub effect_sw: bool,
+    /// `ccChar::Draw` shows the condition's tint: `effect_sw`, but on
+    /// Japan's Vol. 1 while no event runs.
+    pub tint: bool,
     /// The registry and the party (`ccSpcManager`, `ccPartyManager`, the
     /// game's globals): a member's remote command 5 leaves it here as in a
     /// town. None where no party is kept (the fights' harnesses).
@@ -528,6 +532,8 @@ pub struct Combat {
     /// `ccSpcConditionEffectSW()` and the eye view, as the frame found them
     /// (`DispConditionEffect` reads both).
     cond_fx_shown: bool,
+    /// [`Tasks::tint`] as the frame found it.
+    tint: bool,
     eye_view: bool,
     /// How the party comes into the area, for the characters built next.
     pub entrance: Entrance,
@@ -780,6 +786,7 @@ impl Combat {
             trails: Vec::new(),
             cond_fx: std::collections::HashMap::new(),
             cond_fx_shown: true,
+            tint: true,
             eye_view: false,
             entrance: Entrance::default(),
             boss: None,
@@ -876,29 +883,50 @@ impl Combat {
             if restore && let Some(st) = usize::try_from(id).ok().and_then(|i| store.get(i)) {
                 st.restore(ch);
             }
-            affect::condition_adjustment(ch, piney_battle::event::Who::Char(who), &mut ev);
+            affect::condition_adjustment(self.data.t.volume, ch, piney_battle::event::Who::Char(who), &mut ev);
         }
         for e in ev {
             self.consequence(x.gens, e, x.hits, bounds, x.puppet_show);
         }
     }
 
+    /// The condition part of `TransferOut` on party character `code`
+    /// ([`spc::adjust_leaving`]).
+    pub fn adjust_leaving(&mut self, code: i32) {
+        let volume = self.data.t.volume;
+        let who = self.members.iter().find(|&&(id, _)| id == code).map(|&(_, who)| who);
+        if let Some(e) = who.and_then(|who| spc::adjust_leaving(volume, &mut self.scene, who)) {
+            self.shows.push(Show::Rule(e));
+        }
+    }
+
     /// `ccRestoreSpcCondition(ch)` as `ccPlayer::ccPlayer` (gcmn 0x00597a08)
     /// and `ccFellow::Initialize` (0x0041af2c) call it right after
     /// `SetBaseParam`, for a character in the party (`partyFlag` 1); then
-    /// one with no HP stands as a ghost: SP 0, `dead` 4, `ghostFlag`, cloak
-    /// 0.5.
+    /// one down or with no HP stands as a ghost (SP 0, `dead` 4,
+    /// `ghostFlag`, cloak 0.5) and one being revived is alive. Japan's Vol. 1
+    /// looks at `dead` alone, and leaves one who already was a ghost
+    /// (`dead` 4) to fade to it once more.
     fn restore_condition(&self, id: i32, ch: &mut BChar) {
         if ch.party_flag != 1 {
             return;
         }
         let Some(st) = self.restore.as_ref().zip(usize::try_from(id).ok()).and_then(|(r, i)| r.get(i)) else { return };
         st.restore(ch);
-        if ch.hp == 0 {
+        let first = self.data.t.volume.revision() == Revision::InfJp;
+        if ch.hp == 0 && !first {
             ch.sp = 0;
             ch.cond.v[cond::DEAD] = 4;
-            ch.spc_char.flags |= spc_flag::GHOST;
-            ch.spc_char.cloak = 0x3f00_0000;
+        }
+        match ch.cond[cond::DEAD] {
+            5 => ch.cond.v[cond::DEAD] = 0,
+            4 if first => {}
+            2..=4 => {
+                ch.cond.v[cond::DEAD] = 4;
+                ch.spc_char.flags |= spc_flag::GHOST;
+                ch.spc_char.cloak = 0x3f00_0000;
+            }
+            _ => {}
         }
     }
 
@@ -920,7 +948,8 @@ impl Combat {
     /// `ccPlayer::ccPlayer(0)` and `ccSPC::Reboot`'s AI for Kite: his
     /// record (`saveData.spcParam[0]`), at `pos` facing `rot`, arriving
     /// (act 13, `transferLag` 1) from a town or standing (act 2, the body
-    /// in the collision) in or back from a dungeon; `SetBootStatus(boot)`
+    /// in the collision) in or back from a dungeon (on Japan's Vol. 1 the
+    /// body is in it from the start, of kind 4); `SetBootStatus(boot)`
     /// before the AI exists, `restraintSW` unless standing, then the AI in
     /// mode 1, manual when `boot` has bit 2. `body` is his model.
     pub fn add_kite(
@@ -962,10 +991,17 @@ impl Combat {
         let listed = boot & 4 == 0;
         let who = self.scene.add(ch, if listed { 0 } else { 3 });
         let dirc = [0, 0, rot, 0];
-        let mut hit =
-            CharHit { pos, radius: width, height: PLAYER_BODY_HEIGHT, kind: 7, mask2: WALL_MASK, ..CharHit::default() };
-        if !arriving || hacked {
-            let mut b = spc::to_body(who, Some(who), &hit, false);
+        let first = self.data.t.volume.revision() == Revision::InfJp;
+        let mut hit = CharHit {
+            pos,
+            radius: width,
+            height: PLAYER_BODY_HEIGHT,
+            kind: if first { 4 } else { 7 },
+            mask2: WALL_MASK,
+            ..CharHit::default()
+        };
+        if (!arriving || hacked || first) && self.scene.chars[who].cond[cond::DEAD] == 0 {
+            let mut b = spc::to_body(who, Some(who), &hit);
             hits.hit_enable(&mut b);
             hit.sw = true;
         }
@@ -1092,20 +1128,21 @@ impl Combat {
             d[3] = ONE;
             s.disk_offset = d;
         }
+        let first = self.data.t.volume.revision() == Revision::InfJp;
         s.body_hit = CharHit {
             pos,
             radius: width,
             height: ee::div(height, 0x4000_0000),
-            kind: MEMBER_BODY_KIND,
+            kind: if first { 2 } else { MEMBER_BODY_KIND },
             mask2: WALL_MASK,
             ..CharHit::default()
         };
         // Standing (hacked or not): the body on the collision list at once
-        // unless dead.
-        if !transfer && self.scene.chars[who].cond[cond::DEAD] == 0 {
+        // unless dead. On Japan's Vol. 1 its first HitCheck puts it there.
+        if !transfer && !first && self.scene.chars[who].cond[cond::DEAD] == 0 {
             let s = self.crew.spc.entry(who).or_default();
             let mut h = s.body_hit;
-            let mut b = spc::to_body(who, self.kite, &h, false);
+            let mut b = spc::to_body(who, self.kite, &h);
             hits.hit_enable(&mut b);
             h.sw = true;
             self.crew.spc.entry(who).or_default().body_hit = h;
@@ -1223,7 +1260,6 @@ impl Combat {
             annihilated: false,
             shows: &mut self.shows,
             enter: false,
-            view: kite_pos,
             retarget: Vec::new(),
             kite_act: 0,
             traps: Vec::new(),
@@ -1235,7 +1271,7 @@ impl Combat {
             item_uses: &mut self.member_items,
             party: self.party,
             parody: self.parody,
-            effect_sw: x.effect_sw,
+            tint: x.tint,
         };
         // The entry control's context over the stage, made again around
         // each NPC entry, whose class takes the character list itself.
@@ -1504,7 +1540,6 @@ impl Combat {
             annihilated,
             shows: &mut self.shows,
             enter: false,
-            view: kite_pos,
             retarget: Vec::new(),
             kite_act: 0,
             traps: Vec::new(),
@@ -1516,7 +1551,7 @@ impl Combat {
             item_uses: &mut self.member_items,
             party: self.party,
             parody: self.parody,
-            effect_sw: x.effect_sw,
+            tint: x.tint,
         };
         let mut cx = entry::Cx {
             t: &d.t,
@@ -1639,6 +1674,7 @@ impl Combat {
         // The listener as the battle's tasks start (after cameraMain, 40).
         self.shows.push(Show::Ear(x.camera.list.ear()));
         self.cond_fx_shown = x.effect_sw;
+        self.tint = x.tint;
         // Only Kite's DispConditionEffect reads the type (a party character
         // of base id 0: checkCameraType() at gcmn 0x0056f9f0), from his
         // CalcReal at 49, before his frame's camera writes: the active
@@ -1717,7 +1753,6 @@ impl Combat {
             annihilated,
             shows: &mut self.shows,
             enter: false,
-            view: [kite_pos[0], kite_pos[1], ee::add(kite_pos[2], 0x430c_0000), ONE],
             retarget: Vec::new(),
             kite_act: self.scene.chars[kite_i].spc_char.act_num,
             traps: Vec::new(),
@@ -1729,7 +1764,7 @@ impl Combat {
             item_uses: &mut self.member_items,
             party: self.party,
             parody: self.parody,
-            effect_sw: x.effect_sw,
+            tint: x.tint,
         };
         // SetPathFindingMap: the room's window of the 2D map into buf.
         if x.path_map {
@@ -2262,7 +2297,7 @@ impl Combat {
                 let mut blend = if dead == 1 && erased {
                     crate::chara::foe::FogBlend::default()
                 } else {
-                    crate::chara::foe::char_blend(dead, ch.condition_num, x.effect_sw, &mut ch.affect)
+                    crate::chara::foe::char_blend(dead, ch.condition_num, x.tint, &mut ch.affect)
                 };
                 if blend.rate == 0
                     && let Some(f) = self.boss.as_ref().filter(|r| r.me == who).and_then(|r| r.fog)
@@ -2764,7 +2799,6 @@ impl Combat {
             annihilated,
             shows: &mut self.shows,
             enter: false,
-            view: player,
             retarget: Vec::new(),
             kite_act: 0,
             traps: Vec::new(),
@@ -2776,7 +2810,7 @@ impl Combat {
             item_uses: &mut self.member_items,
             party: self.party,
             parody: self.parody,
-            effect_sw: self.cond_fx_shown,
+            tint: self.tint,
         };
         let EvPlaces { positions, town_marker, npc_pos } = places;
         let mut out = Vec::new();
@@ -2846,7 +2880,6 @@ impl Combat {
             annihilated,
             shows: &mut self.shows,
             enter: false,
-            view: player,
             retarget: Vec::new(),
             kite_act: 0,
             traps: Vec::new(),
@@ -2858,7 +2891,7 @@ impl Combat {
             item_uses: &mut self.member_items,
             party: self.party,
             parody: self.parody,
-            effect_sw: self.cond_fx_shown,
+            tint: self.tint,
         };
         let mut ctx = party::ai::Ctx {
             t,
@@ -3111,7 +3144,7 @@ impl RuleParts<'_> {
             Event::HitEnable(Who::Char(c)) | Event::HitDisable(Who::Char(c)) => {
                 let on = matches!(e, Event::HitEnable(_));
                 let s = self.crew.spc.entry(c).or_default();
-                let mut b = spc::to_body(c, self.kite, &s.body_hit, false);
+                let mut b = spc::to_body(c, self.kite, &s.body_hit);
                 self.hits.set_hit_sw(&mut b, on);
                 s.body_hit.sw = b.sw;
             }

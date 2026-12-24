@@ -14,6 +14,7 @@ use crate::rules::exp::Party;
 use crate::rules::skill::check_type_of;
 use crate::scene::Scene;
 use crate::tables::Tables;
+use piney_data::volume::{Revision, Volume};
 use piney_data::vu0::ONE;
 
 /// What an affect needs from outside the characters.
@@ -502,13 +503,15 @@ pub fn sp_regene_speed(ch: &Char) -> bool {
 /// (`ccMenuCtrl::FountainMenu3`): a character down (`dead` 2, 3 or 4)
 /// becomes a ghost (`dead` 4): HP and SP 0, conditions cleared, see-
 /// through (`cloak` 0.5), and a down act (9, 10) turns into getting up
-/// (2); one revived (`dead` 5) stands up alive with full HP and no SP.
-pub fn condition_adjustment(ch: &mut Char, me: Who, ev: &mut Events) {
+/// (2); one revived (`dead` 5) stands up alive with full HP and no SP. On
+/// Japan's first two a ghost is left alone and the revived gets full SP.
+pub fn condition_adjustment(volume: Volume, ch: &mut Char, me: Who, ev: &mut Events) {
+    let early = volume.revision() < Revision::Inf;
     let f = &mut ch.spc_char.flags;
     match ch.cond[cond::DEAD] {
         5 => {
             ch.hp = ch.max_hp;
-            ch.sp = 0;
+            ch.sp = if early { ch.max_sp } else { 0 };
             ch.spc_char.hit_enabled = true;
             ev.push(Event::HitEnable(me));
             ch.cond[cond::DEAD] = 0;
@@ -520,6 +523,7 @@ pub fn condition_adjustment(ch: &mut Char, me: Who, ev: &mut Events) {
                 ch.spc_char.act_num_old = -1;
             }
         }
+        4 if early => {}
         2..=4 => {
             ch.hp = 0;
             ch.sp = 0;

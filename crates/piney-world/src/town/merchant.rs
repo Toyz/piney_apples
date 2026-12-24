@@ -12,7 +12,7 @@ use std::sync::Arc;
 use piney_battle::geom::{get_dirc, set_dirc};
 use piney_data::archive::Archive;
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
@@ -490,14 +490,13 @@ impl Merchant {
         let d2 = ee::add(ee::add(ee::mul(p[0], p[0]), ee::mul(p[1], p[1])), ee::mul(p[2], p[2]));
         let dist = ee::dsqrt_on(hits.volume, d2);
         let in_view = check_camera_deg(self.core.ch.pos, VIEW_DEG, cams.active(), player);
-        // Infection's acts and collides for every one; from Mutation on
-        // (MUT gcmn 0x00521134) only the Administrator, the quiz man, the
-        // Grunt Shops and the Event NPC do.
+        // Infection's (and Japan's Vol. 2's) acts and collides for every
+        // one; from Mutation on (MUT gcmn 0x00521134), and on Japan's Vol. 1
+        // (gcmn 0x004bbaa0), only the Administrator, the quiz man, the Grunt
+        // Shops and the Event NPC do.
+        let every = !hits.volume.later() && hits.volume.revision() != Revision::InfJp;
         let event_npc = hits.volume.later() && EVENT_NPC.contains(&self.core.code());
-        let acts = SYSOPE.contains(&self.core.code())
-            || !hits.volume.later()
-            || INFLUENCED.contains(&self.core.code())
-            || event_npc;
+        let acts = every || event_npc || INFLUENCED.contains(&self.core.code());
         let gone = if SYSOPE.contains(&self.core.code()) {
             self.sysope_act()
         } else if event_npc {

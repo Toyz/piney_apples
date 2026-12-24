@@ -8,6 +8,8 @@
 use std::io::BufRead;
 use std::sync::Arc;
 
+use piney_battle::party::collide::Mover;
+use piney_battle::world::CharHit;
 use piney_data::archive::Archive;
 use piney_data::field;
 use piney_data::iso::Iso;
@@ -19,7 +21,7 @@ use piney_world::hit;
 mod kite_run;
 #[path = "common/pad.rs"]
 mod pad;
-use kite_run::{Begin, KiteRun};
+use kite_run::{Begin, KiteRun, kite_body, standing};
 use pad::Pad;
 use piney_probe::Command;
 
@@ -157,9 +159,10 @@ fn main() {
             Req::Hitcheck { pos: [x, y, z], mv: [mx, my], mask, on } => {
                 let f = area.as_mut().unwrap();
                 let pos: V4 = [x, y, z, ee::ONE];
-                let mv: V4 = [mx, my, 0, ee::ONE];
-                let mut body = hit::Body { pos, radius: 0x4234_0000, ..hit::Body::default() };
-                let (r, out) = f.core.hits.hit_check(&mut body, pos, mv, 0x4234_0000, mask, on);
+                let mut out: V4 = [mx, my, 0, ee::ONE];
+                let mut body = CharHit { pos, radius: 0x4234_0000, ..kite_body() };
+                let kite = Mover { now_speed: mask, run: on, ..standing(pos) };
+                let r = kite.check(&mut f.core.hits, volume, &mut body, &mut out);
                 println!("{{\"r\": {r}, \"move\": {}}}", list(out));
             }
             Req::Step([x, y, z]) => {

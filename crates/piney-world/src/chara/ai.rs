@@ -303,13 +303,14 @@ impl SpcRef<'_> {
 
     /// `ccSpcChar::TransferOut` (0x0059ea80): leaving through the gate
     /// effect. Shown (`dispSW`) and not faded out: `ConditionAdjustment`
-    /// (0x0059ec70: nothing for the living; its handling of the dead is not
-    /// ported), act 12 - keeping the animation when it stood in act 2 or 4 -
-    /// `anmFlag` and `actCnt` 0, not moving, the body off the list. Off the
-    /// command list unless in manual mode.
+    /// ([`crate::combat::spc::adjust_leaving`], the caller's), act 12 -
+    /// keeping the animation when it stood in act 2 or 4, a ghost only on
+    /// Japan's first two - `anmFlag` and `actCnt` 0, not moving, the body
+    /// off the list. Off the command list unless in manual mode.
     pub fn transfer_out(&mut self, hits: &mut Hits) {
         if *self.disp && !ee::eq(*self.cloak, 0) {
-            *self.act_old = if *self.dead == 4 || !matches!(*self.act, 2 | 4) { -1 } else { 12 };
+            let ghost = *self.dead == 4 && hits.volume.revision() >= Revision::Inf;
+            *self.act_old = if ghost || !matches!(*self.act, 2 | 4) { -1 } else { 12 };
             *self.act = 12;
             *self.anm_flag = 0;
             *self.act_cnt = 0;

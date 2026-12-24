@@ -190,7 +190,7 @@ fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circ
                 &foe::DrawState {
                     dead: r.dead,
                     condition_num: r.condition_num,
-                    effect_sw: r.effect_sw,
+                    tint: r.effect_sw,
                     pos: [x, y, z, ONE],
                     width: r.width,
                     height: r.height,

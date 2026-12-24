@@ -14,6 +14,7 @@ use glam::Mat4;
 use piney_data::archive::Archive;
 use piney_data::light::{Kind, Light, SHADE};
 use piney_data::names;
+use piney_data::vu0::M4;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::model_lights;
@@ -133,11 +134,10 @@ impl Kite {
         Play { anim, time: posed, posed, frame_spd: 256, hidden: Vec::new() }
     }
 
-    /// His feet (`OBJ_t0 l foot`, `OBJ_t0 r foot`) in the world in act
-    /// `act` at time `posed`: where `ccEffPawSmoke` puts a running step's
-    /// dust.
-    pub fn feet(&self, act: i16, posed: u32, pos: V4, dirc: V4) -> Option<[V4; 2]> {
-        self.body.feet_at(&self.at(act, posed), root(pos, dirc))
+    /// The world matrix of the clump's node `name` in act `act` at time
+    /// `posed`, by float bits.
+    pub fn node(&self, name: &str, act: i16, posed: u32, pos: V4, dirc: V4) -> Option<M4> {
+        self.body.under(&self.at(act, posed), root(pos, dirc)).node_bits(self.body.node(name)?)
     }
 
     /// Each weapon model and the matrix [`Kite::draw`] draws it at: its

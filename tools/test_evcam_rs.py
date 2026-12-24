@@ -58,6 +58,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402  # Infection's addresses on PINEY_VOLUME's disc
 
 import test_world_rs as tw  # noqa: E402
@@ -67,8 +68,8 @@ EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "ta
                        "evcam_probe")
 
 EV, SAVE, PLAYER, SCRATCH = tw.EV, tw.SAVE, tw.PLAYER, tw.SCRATCH
-CAM = EV + 0x440
-PUPPET, NORMAL, CAMTSCB = EV + 0x78C, EV + 0x7B4, EV + 0x7B8
+CAM = EV + volume.member("ccEvent", 0x440)
+PUPPET, NORMAL, CAMTSCB = (EV + volume.member("ccEvent", o) for o in (0x78C, 0x7B4, 0x7B8))
 CAMID, TCAM, BCAM, ECAM = inf_va(0x0037897C), inf_va(0x00383CE0), inf_va(0x00383D50), inf_va(0x00383DC0)
 SPCMGR, PARTY = inf_va(0x00730340), inf_va(0x00730310)
 START = (0, fb(5600.0), fb(600.0))
@@ -268,7 +269,7 @@ class Game(tw.Field):
     # --- the event ---------------------------------------------------------------------------------
     def execute(self, op, args):
         m = self.m
-        shorts = [op] + [s16(a) for a in args] + [0]
+        shorts = [volume.own_op(op)] + [s16(a) for a in args] + [0]
         raw = struct.pack(f"<{len(shorts)}h", *shorts)
         m.mem[self.code:self.code + len(raw)] = raw
         m.store(self.eotp, 4, self.code)
@@ -355,6 +356,8 @@ class Run:
     def check(self, got, what, with_player=True):
         self.log.append(what)
         want = self.g.cam_state()
+        if tw.EARLY:                              # which keep no cameraMode
+            del want["mode"]
         if with_player:
             st = self.g.state()
             for k in PLAYER_KEYS:

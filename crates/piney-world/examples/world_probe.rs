@@ -10,6 +10,7 @@ use piney_world::camera::CamId;
 use std::io::BufRead;
 use std::sync::Arc;
 
+use piney_battle::party::collide::{Bodies, Mover};
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::assets::SceneFile;
@@ -22,7 +23,7 @@ use piney_world::{Rand, ee};
 
 #[path = "common/kite_run.rs"]
 mod kite_run;
-use kite_run::{Begin, KiteRun};
+use kite_run::{Begin, KiteRun, kite_body, standing};
 #[path = "common/pad.rs"]
 mod pad;
 use pad::{Pad, pad};
@@ -56,8 +57,8 @@ enum Req {
     },
     Land([u32; 3]),
     Pad(Option<Pad>),
-    /// `weapon ANIM TIME X Y Z DX DY DZ`: the weapons' matrices, for
-    /// test_weapon.
+    /// `weapon ANIM TIME X Y Z DX DY DZ`: the weapons' matrices and the
+    /// head bone's.
     Weapon {
         anim: i16,
         time: u32,
@@ -366,7 +367,13 @@ fn main() {
                     .iter()
                     .map(|(_, w)| list(&w.to_cols_array().map(f32::to_bits)))
                     .collect();
-                println!("{{\"hands\": [{}], \"worlds\": [{}]}}", hands.join(", "), mats.join(", "));
+                let head = k.node("OBJ_t0 head", anim, time, pos, dirc).unwrap();
+                println!(
+                    "{{\"hands\": [{}], \"worlds\": [{}], \"head\": {}}}",
+                    hands.join(", "),
+                    mats.join(", "),
+                    mat(&head)
+                );
             }
             Req::Props(q) => props_command(q, &archive, volume, &mut props),
             Req::Merch(q) => merchant_command(q, &archive, &iso_path, &mut merchants),
@@ -1230,11 +1237,13 @@ fn pcs_command(req: PcReq, archive: &Arc<Archive>, iso: &mut Iso, pcs: &mut Pcs)
                 };
                 hits.hit_enable(&mut b);
             }
-            let mut body = hit::Body { manual: q.manual, ..hit::Body::default() };
-            hits.hit_enable(&mut body);
+            let mut body = kite_body();
+            Bodies::hit_switch(&mut hits, 0, &mut body, true);
             let [x, y, z] = q.pos;
             let [mx, my] = q.mv;
-            let (r, mv) = hits.hit_check(&mut body, [x, y, z, ee::ONE], [mx, my, 0, ee::ONE], q.a, q.b, q.c);
+            let mut mv = [mx, my, 0, ee::ONE];
+            let kite = Mover { width: q.a, now_speed: q.b, run: q.c, manual: q.manual, ..standing([x, y, z, ee::ONE]) };
+            let r = kite.check(&mut hits, volume, &mut body, &mut mv);
             println!(
                 "{{\"r\": {r}, \"move\": {}, \"hitpos\": {}, \"offset\": {}, \"chartype\": {}}}",
                 list(&mv),

@@ -208,6 +208,8 @@ pub struct World {
     /// turn it off, `menu_clear`, the spring's release and
     /// `condition_fx_on` on again.
     pub(crate) condition_fx: bool,
+    /// `eventMng.status`: an event's instruction list is running.
+    event_running: bool,
     /// `ccThGameCtrl` set `ccMenu.plAttack` (the action button's attack)
     /// since the menus last looked.
     pub(crate) pl_attack_set: bool,
@@ -363,6 +365,7 @@ impl World {
             fx: Box::new(combat::NoFx),
             ambient_calls: Vec::new(),
             condition_fx: true,
+            event_running: false,
             pl_attack_set: false,
             event_targets: Vec::new(),
             char_names,
@@ -633,6 +636,7 @@ impl World {
             fx: Box::new(combat::NoFx),
             ambient_calls: Vec::new(),
             condition_fx: true,
+            event_running: false,
             pl_attack_set: false,
             event_targets: Vec::new(),
             char_names,
@@ -1832,6 +1836,12 @@ impl World {
         self.event_targets = targets.iter().copied().filter(|(t, _)| *t >= 0).collect();
     }
 
+    /// `eventMng.status`: whether an event's instruction list is running,
+    /// which hides the condition tints on Japan's Vol. 1.
+    pub fn set_event_running(&mut self, on: bool) {
+        self.event_running = on;
+    }
+
     /// The command target (`cmndTarget`) as a scene index.
     pub fn command_target(&self) -> Option<usize> {
         self.scene_index(self.targeting.target?)
@@ -3000,7 +3010,7 @@ impl World {
     fn restores_conditions(&self) -> bool {
         let scene = &self.carry.scene;
         let es39 = self.carry.state.save.u8(offset::EVENT_STATUS + 39) as i8;
-        crate::chara::party::restores_condition(scene.area, scene.area_prev, scene.field, es39)
+        crate::chara::party::restores_condition(self.volume, scene.area, scene.area_prev, scene.field, es39)
     }
 
     /// Who stands here ([`cast::Cast`]; tests see its type through
@@ -3225,6 +3235,11 @@ impl World {
             cmnd_target: self.targeting.target.is_some(),
             count: self.count,
             effect_sw: self.condition_fx,
+            tint: if self.volume.revision() == piney_data::volume::Revision::InfJp {
+                !self.event_running
+            } else {
+                self.condition_fx
+            },
         }
     }
 
@@ -3946,6 +3961,7 @@ impl World {
     /// the body off the collision, off the command list unless manual.
     /// False when there is no such character here.
     pub fn transfer_out(&mut self, code: i32) -> bool {
+        self.combat.adjust_leaving(code);
         self.with_party(|_, chars, hits| match chars.spc(code) {
             Some(mut c) => {
                 c.transfer_out(hits);
@@ -4285,6 +4301,7 @@ struct TaskInfo {
     cmnd_target: bool,
     count: u32,
     effect_sw: bool,
+    tint: bool,
 }
 
 /// What a frame of the battle's tasks reads of the area: its collision,
@@ -4322,6 +4339,7 @@ fn tasks<'a>(
         map2d_info,
         path_map: false,
         effect_sw: i.effect_sw,
+        tint: i.tint,
         spcs: None,
         blur,
         spc,

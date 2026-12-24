@@ -9,6 +9,7 @@
 use glam::Mat4;
 use piney_data::cc::FadeBox;
 use piney_data::names;
+use piney_data::volume::{Revision, Volume};
 use piney_desktop::draw::layers::Layers;
 
 use crate::chara::body::{Body, BodyLook, root};
@@ -95,15 +96,7 @@ pub fn p2w(pp: V4, player: V4) -> V4 {
 /// (`INF SLUS_202.67:0x001da8b0`) for anyone at `pos`, the player at
 /// `player` and the camera at `cam` with pitch `deg1`: both points through
 /// `ccTransPosW2P`, then the one port ([`piney_battle::geom::camera_transparency`]).
-pub fn camera_transparency(
-    volume: piney_data::volume::Volume,
-    pos: V4,
-    player: V4,
-    cam: V4,
-    deg1: i16,
-    b: FadeBox,
-    hide: &mut bool,
-) -> F {
+pub fn camera_transparency(volume: Volume, pos: V4, player: V4, cam: V4, deg1: i16, b: FadeBox, hide: &mut bool) -> F {
     piney_battle::geom::camera_transparency(volume, w2p(pos, player), w2p(cam, player), deg1, b, hide)
 }
 
@@ -121,6 +114,19 @@ pub struct CharFade {
 }
 
 impl CharFade {
+    /// The fade of a character at `set_transparency`: `whole` (its
+    /// `transDist` (+0x90) off, or the eye view) starts `hide` set for
+    /// `ccGetCameraTransparency` (`fade`), which then skips the near fade.
+    /// Japan's Vol. 1 (gcmn 0x00519cbc) does not ask it then: drawn as it is.
+    pub fn by_camera(volume: Volume, set_transparency: F, whole: bool, fade: impl FnOnce(&mut bool) -> F) -> CharFade {
+        if whole && volume.revision() == Revision::InfJp {
+            return CharFade::new(set_transparency, ONE, false);
+        }
+        let mut hide = whole;
+        let fade = fade(&mut hide);
+        CharFade::new(set_transparency, fade, hide)
+    }
+
     /// The fade of a character at `set_transparency` whose camera
     /// transparency came out `fade`, `hide` as it left it.
     pub fn new(set_transparency: F, fade: F, hide: bool) -> CharFade {
@@ -284,17 +290,11 @@ impl Char {
     /// `transparency`; whether it is drawn.
     pub fn fade(&mut self, cams: &crate::camera::CamList, player: V4) -> bool {
         let cam = cams.active();
-        let mut hide = !self.trans_dist || cam.kind == crate::camera::kind::EYE;
-        let t = camera_transparency(
-            cams.volume(),
-            self.pos,
-            player,
-            cam.pos,
-            cam.deg[1],
-            FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN },
-            &mut hide,
-        );
-        let f = CharFade::new(self.set_transparency, t, hide);
+        let whole = !self.trans_dist || cam.kind == crate::camera::kind::EYE;
+        let b = FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN };
+        let f = CharFade::by_camera(cams.volume(), self.set_transparency, whole, |hide| {
+            camera_transparency(cams.volume(), self.pos, player, cam.pos, cam.deg[1], b, hide)
+        });
         self.transparency = f.transparency;
         self.shadow_t = f.shadow;
         self.drawn = f.drawn;

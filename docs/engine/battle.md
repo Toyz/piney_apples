@@ -403,7 +403,9 @@ blow, a skill's run, a menu. `interruptThink` takes the flag (below).
 character leaves an area (`ccSpcChar::TransferOut`), is set up in one
 (`ccSPC::Wakeup`) or at a fountain (`ccMenuCtrl::FountainMenu3`): a character
 down (`dead` 2-4) becomes a ghost (`dead` 4: HP and SP 0, half transparent);
-one revived (`dead` 5) stands up with full HP and no SP.
+one revived (`dead` 5) stands up with full HP and no SP. So one who leaves a
+floor while he falls arrives as a ghost, and one who leaves it while he gets up
+arrives alive.
 
 ## The normal attack
 
@@ -1861,8 +1863,8 @@ it goes halfway between. A wall (`ccHitCheckLM2`, mask 0x40000001) between the
 feet raised by the body's height and where it lands, or where the move takes
 it, cancels the move. Returns 1 when a party member's body (kind 2) was
 touched, plus 2 when a push left less than 1 (8 running) of move on each
-axis. The town version in `piney-world` (`hit.rs`) is the same without the
-field's distance test and the list exit.
+axis. The port has it once, for Kite and the members, in a town and in a
+field (`piney-battle`, `party/collide.rs`, `Mover::check`).
 
 **Acts** (`ccFellow::Action`): the clip of act `n` is `motionTbl[n]`
 (+0x240, the member's `fellowAnimTbl`, gcmn 0x005d4050, one per

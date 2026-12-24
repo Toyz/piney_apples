@@ -5,7 +5,9 @@
 
 #![allow(dead_code)]
 
+use piney_battle::party::collide::Mover;
 use piney_battle::party::kite::Out;
+use piney_battle::world::CharHit;
 use piney_data::rand::Gens;
 use piney_data::save::{SaveData, offset};
 use piney_world::Rand;
@@ -16,7 +18,7 @@ use piney_world::chara::party::Spcs;
 use piney_world::combat::spc::SpcRec;
 use piney_world::combat::{BattleData, Combat, KiteBody, MemberSpawn, NoFx, Show, Tasks};
 use piney_world::ee::V4;
-use piney_world::hit::Hits;
+use piney_world::hit::{self, Hits};
 
 /// `X Y Z DIRCZ SCHEME MODE SEED`: where Kite starts, arriving.
 #[derive(piney_probe::Arg)]
@@ -169,6 +171,7 @@ impl KiteRun {
             map2d_info: [0; 3],
             path_map: false,
             effect_sw: true,
+            tint: true,
             spcs: Some(&mut self.spcs),
             blur: &mut self.blur,
             spc: &mut self.spc,
@@ -282,4 +285,14 @@ pub fn body(archive: &std::sync::Arc<piney_data::archive::Archive>) -> piney_dat
 pub fn data(iso: &mut piney_data::iso::Iso) -> piney_data::keyed::Keyed<BattleData> {
     let volume = iso.volume().unwrap();
     piney_data::keyed::Keyed::made_by(volume, |_| BattleData::read(iso)).unwrap()
+}
+
+/// Kite's `ccCharHit` as his constructor leaves it, not yet on the list.
+pub fn kite_body() -> CharHit {
+    CharHit { kind: 7, mask2: hit::WALL_MASK, height: 0x42be_0000, ..CharHit::default() }
+}
+
+/// Kite standing at `pos`, alive and on the pad, for `HitCheck` alone.
+pub fn standing(pos: V4) -> Mover {
+    Mover { who: 0, pos, width: 0x4234_0000, now_speed: 0, run: false, away: false, dead: 0, manual: false }
 }

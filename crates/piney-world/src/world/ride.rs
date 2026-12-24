@@ -170,7 +170,7 @@ impl World {
         let hits = &mut self.area.core_mut().hits;
         if let Some(o) = self.combat.ride.obj.as_deref_mut() {
             o.listed = false;
-            let mut b = spc::to_body(BODY_WHO, None, &o.ride.hit, false);
+            let mut b = spc::to_body(BODY_WHO, None, &o.ride.hit);
             hits.hit_disable(&mut b);
             o.ride.hit.sw = b.sw;
         }
@@ -259,7 +259,7 @@ impl World {
         let hits = &mut self.area.core_mut().hits;
         let r = &mut self.combat.ride;
         if let Some(o) = r.obj.take() {
-            let mut b = spc::to_body(BODY_WHO, None, &o.ride.hit, false);
+            let mut b = spc::to_body(BODY_WHO, None, &o.ride.hit);
             hits.hit_disable(&mut b);
         }
         r.pending = None;

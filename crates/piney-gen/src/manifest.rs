@@ -4147,6 +4147,17 @@ fn rtpc_anms(c: &Ctx) -> Read {
     Ok(Value::List(out))
 }
 
+/// The walking PCs' lines at `inf`: `n` lists of `each`. Japan's Vol. 1 has
+/// a single list there, `own`, of `lines`.
+fn rtpc_lines(inf: u32, [n, each]: [usize; 2], own: &'static str, lines: usize) -> CustomFn {
+    let own = named(own, array(opt(cstr()), lines));
+    let lists = array(ptr(array(opt(cstr()), each)), n);
+    Rc::new(move |c| match c.volume.revision() {
+        Revision::InfJp => Ok(Value::List(vec![own(c)?])),
+        _ => lists.read(c, find(c, inf, GCMN)?),
+    })
+}
+
 /// Names up to the table's null.
 fn names_until_null() -> Layout {
     array_until(opt(cstr()), Rc::new(|r| *r == Value::None))
@@ -4318,19 +4329,17 @@ fn world(cx: &Gen) -> Group {
                 "`rtpcAnmTbl`: by `ccsType`, the clips standing, walking and running (`ctw2`, row 15, four more).",
             ),
             e("rtpc_chat", 0x005E_DF80, array(opt(cstr()), 4), GCMN, "`rtpcChatTbl`: what a PC says passing Kite."),
-            e(
+            derived(
                 "rtpc_chat_shop",
-                0x005E_E0F0,
-                array(ptr(array(opt(cstr()), 4)), 6),
+                custom(rtpc_lines(0x005E_E0F0, [6, 4], "rtpcChatTbl2", 24), array(array(opt(cstr()), 0), 0)),
                 GCMN,
-                "`rtpcChatMesShop`: what a PC says leaving a shop, by shop.",
+                "`rtpcChatMesShop`: what a PC says leaving a shop, by shop; on Japan's Vol. 1 `rtpcChatTbl2`, one list for them all.",
             ),
-            e(
+            derived(
                 "rtpc_chat_mes",
-                0x005E_E110,
-                array(ptr(array(opt(cstr()), 13)), 4),
+                custom(rtpc_lines(0x005E_E110, [4, 13], "rtpc1ChatTbl", 13), array(array(opt(cstr()), 0), 0)),
                 GCMN,
-                "`rtpcChatMes`: a chat group's conversations.",
+                "`rtpcChatMes`: a chat group's conversations; Japan's Vol. 1 has one, `rtpc1ChatTbl`.",
             ),
             e(
                 "mark_pos",

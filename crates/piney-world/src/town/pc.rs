@@ -13,7 +13,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::names;
 use piney_data::tables::world;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
@@ -80,10 +80,12 @@ pub struct Tables {
     pub anm_tbls: Vec<Vec<String>>,
     /// `rtpcChatTbl[4]`: what a PC says passing Kite.
     pub chat: [&'static str; 4],
-    /// `rtpcChatMesShop[6][4]`: leaving a shop, by shop.
-    pub chat_shop: [[piney_data::keyed::Name; 4]; 6],
-    /// `rtpcChatMes[4][13]`: a chat group's conversations.
-    pub chat_mes: [[piney_data::keyed::Name; 13]; 4],
+    /// `rtpcChatMesShop[6][4]`: leaving a shop, by shop. Japan's Vol. 1
+    /// has one list of 24 for them all (`rtpcChatTbl2`).
+    pub chat_shop: Vec<Vec<piney_data::keyed::Name>>,
+    /// `rtpcChatMes[4][13]`: a chat group's conversations; Japan's Vol. 1
+    /// has one (`rtpc1ChatTbl`).
+    pub chat_mes: Vec<Vec<piney_data::keyed::Name>>,
     /// `markPosTbl[16]` -> `markerTbl[5 towns][4]`: start, first target,
     /// chat group, place in it.
     pub mark_pos: [[[i8; 4]; 5]; 16],
@@ -91,6 +93,9 @@ pub struct Tables {
     pub merchan_num: [[i8; 5]; 5],
     /// Mutation's class and on (MUT gcmn 0x00522040), not Infection's.
     pub later: bool,
+    /// Japan's Vol. 1's class, the first cut of it (INFJ gcmn 0x004bc490;
+    /// docs/engine/japanese-vol1.md, "The town's player characters").
+    pub first: bool,
 }
 
 impl piney_data::keyed::OfVolume for Tables {
@@ -104,7 +109,9 @@ impl Tables {
         let w = world::of(volume);
         let names = |t: &[Option<&str>]| t.iter().map(|s| s.unwrap_or_default().to_owned()).collect::<Vec<_>>();
         let text = |t: &[Option<&'static str>], k: usize| t.get(k).copied().flatten().unwrap_or_default();
-        let rows = |t: &'static [&'static [Option<&'static str>]], s: usize| t.get(s).copied().unwrap_or_default();
+        let lines = |t: &[&[Option<&'static str>]]| {
+            t.iter().map(|l| l.iter().map(|s| s.unwrap_or_default()).collect()).collect()
+        };
         Tables {
             ccs_names: names(w.rtpc_ccs_names),
             weapon_names: names(w.rtpc_weapon_names),
@@ -115,12 +122,21 @@ impl Tables {
             walk_extra_rows: w.walk_extra_rows.iter().map(|&r| r as i16).collect(),
             anm_tbls: w.rtpc_anms.iter().map(|r| names(r)).collect(),
             chat: std::array::from_fn(|k| text(w.rtpc_chat, k)),
-            chat_shop: std::array::from_fn(|s| std::array::from_fn(|k| text(rows(w.rtpc_chat_shop, s), k))),
-            chat_mes: std::array::from_fn(|s| std::array::from_fn(|k| text(rows(w.rtpc_chat_mes, s), k))),
+            chat_shop: lines(w.rtpc_chat_shop),
+            chat_mes: lines(w.rtpc_chat_mes),
             mark_pos: std::array::from_fn(|m| w.mark_pos.get(m).copied().unwrap_or_default()),
             merchan_num: w.merchan_num,
             later: volume.later(),
+            first: volume.revision() == Revision::InfJp,
         }
+    }
+
+    /// What a PC leaving shop `shop` says, by the draw `rand`. Japan's
+    /// Vol. 1 masks the draw with 0x13, so of its 24 lines only 0 to 3 and
+    /// 16 to 19 are ever said.
+    fn shop_line(&self, shop: i16, rand: u32) -> piney_data::keyed::Name {
+        let (list, k) = if self.first { (Some(0), rand & 0x13) } else { (usize::try_from(shop).ok(), rand & 3) };
+        list.and_then(|l| self.chat_shop.get(l)?.get(k as usize)).copied().unwrap_or_default()
     }
 
     /// The weapons `ccRtownPC::ccRtownPC` hangs on a PC of `npcTbl` row
@@ -321,6 +337,34 @@ impl TownPcs {
             placed: 0,
             race_hold: false,
         })
+    }
+
+    /// A frame of chat group `group`'s talk: every 120 frames the next of
+    /// its 13 lines, and after the last a pause as long before the first
+    /// again. True as the pause ends. On Japan's Vol. 1 every 121 frames,
+    /// round and round.
+    fn talk_on(&mut self, group: usize) -> bool {
+        const LINES: i32 = 13;
+        let Some(cnt) = self.chat_cnt.get_mut(group) else { return false };
+        *cnt += 1;
+        if self.tables.first {
+            if *cnt >= 121 {
+                self.chat_num = (self.chat_num + 1) % LINES;
+                *cnt = 0;
+            }
+            return false;
+        }
+        if *cnt >= 241 {
+            *cnt = 0;
+            return true;
+        }
+        if *cnt == 120 {
+            self.chat_num = (self.chat_num + 1) % LINES;
+            if self.chat_num != 0 {
+                *cnt = 0;
+            }
+        }
+        false
     }
 
     fn landmark(&self, num: i8, into: &mut V4) {
@@ -559,7 +603,8 @@ impl RtownPc {
             pos,
             radius: 0x420c_0000, // 35
             height: 0x42f0_0000, // 120
-            mask2: WALL_MASK,
+            // On Japan's Vol. 1 every polygon, and it stays so.
+            mask2: if t.tables.first { u32::MAX } else { WALL_MASK },
             kind: pc_kind(hits.volume),
             id: BODY_ID + t.placed,
             ..hit::Body::default()
@@ -632,7 +677,7 @@ impl RtownPc {
                 if let Some(c) = t.chat_cnt.get_mut(pc.chat_gp.0 as usize) {
                     *c = 0;
                 }
-                if pc.chat_gp.1 == 0 {
+                if pc.chat_gp.1 == 0 && !t.tables.first {
                     t.chat_mes = (cc.rand() & 3) as usize;
                     t.talk_flag = false;
                 }
@@ -698,7 +743,7 @@ impl RtownPc {
             return;
         }
         if !self.search {
-            self.collide(ctx);
+            self.collide(ctx, t.tables.first);
         }
         if check_camera_deg(self.core.ch.pos, 12288, ctx.cams.active(), ctx.player) {
             // _AnimateForward, then NoteProcess through rtpcCheckNote.
@@ -718,10 +763,12 @@ impl RtownPc {
         }
     }
 
-    /// `main`'s `CollisionDetection` (its walls only near Kite), and in its
-    /// own mode the push.
-    fn collide(&mut self, ctx: &mut NpcCtx) {
-        self.core.ch.hit.mask2 = if lt(self.core.entry.pl_dist, NEAR_KITE) { WALL_MASK } else { 1 };
+    /// `main`'s `CollisionDetection` (its walls only near Kite, but on
+    /// Japan's Vol. 1), and in its own mode the push.
+    fn collide(&mut self, ctx: &mut NpcCtx, first: bool) {
+        if !first {
+            self.core.ch.hit.mask2 = if lt(self.core.entry.pl_dist, NEAR_KITE) { WALL_MASK } else { 1 };
+        }
         self.core.touch.collide(&mut self.core.ch, ctx.hits, self.think_mode == 0);
     }
 
@@ -849,28 +896,13 @@ impl RtownPc {
                     }
                     1 => {
                         if lt(self.core.entry.pl_dist, SHOW) {
-                            let to = get_dirc0(self.core.ch.pos, self.next_pos);
-                            self.core.ch.dirc[2] = set_dirc(self.core.ch.dirc[2], to, 64);
+                            if !t.tables.first {
+                                let to = get_dirc0(self.core.ch.pos, self.next_pos);
+                                self.core.ch.dirc[2] = set_dirc(self.core.ch.dirc[2], to, 64);
+                            }
                             let (id, num) = self.chat_gp;
-                            if num == 0 {
-                                let g = id as usize;
-                                let c = t.chat_cnt.get(g).copied().unwrap_or(0) + 1;
-                                if let Some(x) = t.chat_cnt.get_mut(g) {
-                                    *x = c;
-                                }
-                                if c >= 241 {
-                                    if let Some(x) = t.chat_cnt.get_mut(g) {
-                                        *x = 0;
-                                    }
-                                    self.core.acts.cnt = 0;
-                                } else if c == 120 {
-                                    t.chat_num += 1;
-                                    if t.chat_num >= 13 {
-                                        t.chat_num = 0;
-                                    } else if let Some(x) = t.chat_cnt.get_mut(g) {
-                                        *x = 0;
-                                    }
-                                }
+                            if num == 0 && t.talk_on(id as usize) {
+                                self.core.acts.cnt = 0;
                             }
                             if t.chat_num % 3 == i32::from(num) {
                                 if self.core.acts.cnt == 0 {
@@ -1089,8 +1121,7 @@ impl RtownPc {
                 if c >= 31 {
                     self.core.acts.process = 0;
                     self.core.acts.num = 3;
-                    let r = (ctx.cc.rand() & 3) as usize;
-                    let text = t.tables.chat_shop.get(self.shop_num as usize).map_or("", |s| s[r]);
+                    let text = t.tables.shop_line(self.shop_num, ctx.cc.rand() as u32);
                     self.events.push(PcEvent::Chat(text));
                 }
             }
@@ -1215,7 +1246,8 @@ impl RtownPc {
                     self.core.acts.num = 4;
                     self.core.acts.process = 0;
                     self.pos_cnt = 0;
-                    if self.target_num == GATE_LANDMARK && t.town == 0 {
+                    // Japan's Vol. 1 does not ask for Mac Anu.
+                    if self.target_num == GATE_LANDMARK && (t.town == 0 || t.tables.first) {
                         self.core.acts.num = 7;
                     }
                 }
@@ -1231,6 +1263,15 @@ impl RtownPc {
                 self.return_route(t, ctx.hits);
                 self.pos_cnt = 0;
                 self.change_route_flag = 1;
+                // On Japan's Vol. 1 one turned back four times over gives
+                // up: gone where it stands, still counted as shown.
+                if t.tables.first {
+                    if self.change_route_cnt >= 4 {
+                        self.core.entry.delete_cmnd_list();
+                        self.core.acts.num = 1;
+                    }
+                    self.change_route_cnt += 1;
+                }
             } else {
                 self.pos_cnt = 0;
                 self.change_route_cnt = 0;
@@ -1244,7 +1285,8 @@ impl RtownPc {
     }
 
     /// `ccRtownPC::whatShop` (0x00508e50): at a merchant's landmark, the
-    /// heading to its dummy and the shop.
+    /// heading to its dummy and the shop (which Japan's Vol. 1 does not
+    /// note).
     fn what_shop(&mut self, t: &TownPcs) -> bool {
         let row = t.tables.merchan_num.get(t.town as usize).copied().unwrap_or([-1; 5]);
         let k = row.iter().position(|&m| m == self.target_num);
@@ -1252,7 +1294,9 @@ impl RtownPc {
         let Some(k) = k else { return false };
         let dummy = t.merchants[k].unwrap_or([0, 0, 0, ONE]);
         self.merchan_deg = get_dirc0(self.core.ch.pos, dummy);
-        self.shop_num = k as i16;
+        if !t.tables.first {
+            self.shop_num = k as i16;
+        }
         true
     }
 
@@ -1279,7 +1323,8 @@ impl RtownPc {
         self.destination(t);
     }
 
-    /// `ccRtownPC::returnRoute` (0x005090c0): back toward where it came from.
+    /// `ccRtownPC::returnRoute` (0x005090c0): back toward where it came
+    /// from, by way of the nearest landmark only on Japan's Vol. 1.
     fn return_route(&mut self, t: &TownPcs, hits: &mut Hits) {
         self.navi.finish = 1;
         let mut goal = [0; 4];
@@ -1289,7 +1334,9 @@ impl RtownPc {
         self.target_num_old = self.target_num;
         self.core.ch.pos[3] = ONE;
         self.route_search(t, goal, hits);
-        self.navi.landmark += 1;
+        if !t.tables.first {
+            self.navi.landmark += 1;
+        }
         self.destination(t);
     }
 
@@ -1380,17 +1427,23 @@ impl RtownPc {
                 }
                 _ => {}
             },
+            // Hidden and shown: on Japan's Vol. 1 its body stays where it
+            // is, seen or not.
             6 => {
                 if self.ev_act_process == 0 {
-                    ctx.hits.hit_disable(&mut self.core.ch.hit);
-                    self.set_anm(0);
+                    if !t.tables.first {
+                        ctx.hits.hit_disable(&mut self.core.ch.hit);
+                        self.set_anm(0);
+                    }
                     self.transrate = 0;
                 }
             }
             7 => {
                 self.transrate = ONE;
                 self.ev_act_num = 2;
-                ctx.hits.hit_enable(&mut self.core.ch.hit);
+                if !t.tables.first {
+                    ctx.hits.hit_enable(&mut self.core.ch.hit);
+                }
             }
             // -3, row 139's drain (MUT gcmn 0x00525264): shown whole on
             // anmTbl[5], then anmTbl[6] with the drain's sounds and
@@ -1440,8 +1493,10 @@ impl RtownPc {
     /// `rTownNPCInfluence(pc)` (0x005091c0), the PC's `affectFunc`, for the
     /// menu's command: 14 (`PcMenu` opening) and 15 (`TalkMenu`) turn it to
     /// face Kite (act 2; 14 also holds a chat group's talk), 0 (the menu
-    /// closing) sends it back to walking or to its group.
+    /// closing) sends it back to walking or to its group. On Japan's Vol. 1
+    /// the others of a group talk on.
     pub fn influence(&mut self, cmd: i16, t: &mut TownPcs) {
+        let first = t.tables.first;
         match cmd {
             0 => {
                 if self.think_type == 0 {
@@ -1450,13 +1505,17 @@ impl RtownPc {
                 } else {
                     self.core.acts.num = 5;
                     self.core.acts.process = 1;
-                    t.talk_flag = false;
+                    if first {
+                        self.core.acts.cnt = 0;
+                    } else {
+                        t.talk_flag = false;
+                    }
                 }
             }
             14 => {
                 self.core.acts.num = 2;
                 self.core.acts.process = 0;
-                if self.think_type != 0 {
+                if self.think_type != 0 && !first {
                     t.talk_flag = true;
                 }
             }

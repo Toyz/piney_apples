@@ -9,7 +9,7 @@
 use crate::chara::ai::{self, PartyLeave, SpcRef};
 use crate::ee::V4;
 use crate::hit::Hits;
-use piney_data::volume::Revision;
+use piney_data::volume::{Revision, Volume};
 
 /// `ccSPC::registry`'s length.
 pub const REGISTRY: usize = 5;
@@ -114,9 +114,9 @@ impl StoredCondition {
 /// `area_prev` (+0x18), of field `field` (+0x24), with `eventStatus[39]`
 /// (`saveData` +0x651f): not in a town (area 0: the party arrives whole),
 /// not when no area came before (-1: logged in), and not in field 13 while
-/// `eventStatus[39]` is 1.
-pub fn restores_condition(area: i32, area_prev: i32, field: i32, event_status_39: i8) -> bool {
-    if area == 1 && field == 13 && event_status_39 == 1 {
+/// `eventStatus[39]` is 1 (which Japan's Vol. 1 does not ask).
+pub fn restores_condition(volume: Volume, area: i32, area_prev: i32, field: i32, event_status_39: i8) -> bool {
+    if area == 1 && field == 13 && event_status_39 == 1 && volume.revision() != Revision::InfJp {
         return false;
     }
     area != 0 && area_prev != -1

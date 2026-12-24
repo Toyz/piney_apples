@@ -382,7 +382,8 @@ field camera, camera id 1. Type 3 follows him, type 1 is the eye view.
   the way back to 970, until all three arrive. With the party wiped out
   (`checkPartyAnnihilation`) camera 1 in the eye view goes back to
   following and the buttons are read that frame; any other camera skips
-  them and only the reset's turn runs (0x00160cd0).
+  them and only the reset's turn runs (0x00160cd0). `cameraPosCalc` reads
+  no stick or button then either, so the camera keeps its angle and distance.
 - **`cameraPosCalc`** (0x00161870), from `CameraPosSet`, after he moved:
   the zoom (`checkCameraDistModValue`), clamped to 280-1950; the turn and
   pitch by scheme; the pitch at least `896 (1 - (1950 - dist) / 1670)` and

@@ -32,6 +32,7 @@ const SORT_REACH: F = 0x453b_8000;
 /// `ccCheckTargetRange`'s constants.
 const NEAR: F = 0x4270_0000; // 60
 const REACH: F = 0x4396_0000; // 300
+const REACH_FIRST: F = 0x437a_0000; // 250, Japan's Vol. 1
 const REACH_EYE: F = 0x43fa_0000; // 500
 const BATTLE_REACH_OBJ: F = 0x4316_0000; // 150
 const BATTLE_REACH_EYE: F = 0x43c8_0000; // 400
@@ -267,17 +268,20 @@ pub fn sort(leader: &Leader, cands: &mut [Cmnd]) -> Vec<usize> {
 }
 
 /// `ccCheckTargetRange(t)`: 0 out of reach, 1 in reach, 2 in the wider
-/// battle reach. `in_battle` is `game.inBattle != 0`.
+/// battle reach. `in_battle` is `game.inBattle != 0`. Japan's Vol. 1 (gcmn
+/// 0x004cdef0) reaches 250, has no reach of its own for the eye view and
+/// does not pass over type bit 0x8000 in a fight.
 pub fn check_range(leader: &Leader, c: &Cmnd, eye: bool, in_battle: bool) -> u8 {
     let widths = |r: F| ee::add(ee::add(r, leader.width), c.width);
     // The angle off his heading, from +y (pi/2 ahead), wrapped into
     // (-pi, pi].
     let off = || pi_limit(ee::add(HALF_PI, ee::sub(c.dirc, leader.dirc[2])));
     let within = |a: F, cone: F| ee::le(a, cone) && !ee::lt(a, ee::neg(cone));
-    if !eye {
-        let mut reach = REACH;
+    let first = leader.volume.revision() == Revision::InfJp;
+    if !eye || first {
+        let mut reach = if first { REACH_FIRST } else { REACH };
         if in_battle {
-            if c.flags & 0x8000 != 0 {
+            if c.flags & 0x8000 != 0 && !first {
                 return 0;
             }
             reach = if c.flags & 0x0784_00ef == 0 { NEAR } else { BATTLE_REACH_OBJ };
@@ -344,9 +348,9 @@ impl Arrays {
 /// candidates, `pri` the running `cmndTargetPriNum` (mode 2 steps it). None
 /// while the leader is off the lists, down or held. Anyone down is passed
 /// over, and the party and walking PCs in a fight, on fields 1-12, while held
-/// and at a gate. The rest go into two stack arrays of 8 that lie one after
-/// the other (see [`Arrays`]), so a ninth in the first array runs into the
-/// second's first.
+/// and at a gate (not at a gate on Japan's Vol. 1). The rest go into two stack
+/// arrays of 8 that lie one after the other (see [`Arrays`]), so a ninth in
+/// the first array runs into the second's first.
 pub fn select_target(
     leader: &Leader,
     kite: &LeaderState,
@@ -368,6 +372,7 @@ pub fn select_target(
         }
         slots[at] = Some(i);
     };
+    let at_gates = leader.volume.revision() > Revision::InfJp;
     let (mut near, mut wide) = (0usize, 0usize);
     for &i in sorted {
         let c = &cands[i];
@@ -382,7 +387,7 @@ pub fn select_target(
             && (scope.in_battle
                 || (1..13).contains(&scope.field)
                 || c.cond.held()
-                || (c.flags & 4 != 0 && matches!(c.act, 12..=14)))
+                || (at_gates && c.flags & 4 != 0 && matches!(c.act, 12..=14)))
         {
             continue;
         }
@@ -830,7 +835,10 @@ impl Targeting {
         }
         self.map_test = true;
         // ccPlayerMenuCheck: the party is standing (above), the skill, the
-        // act; then ccLoadDispCheck.
+        // act, on Japan's first two the eye view; then ccLoadDispCheck.
+        if input.eye && leader.volume.revision() < Revision::Inf {
+            return out;
+        }
         if host.skill_check() >= 2 || matches!(b.kite.act, 12 | 13) || b.load_disp {
             return out;
         }

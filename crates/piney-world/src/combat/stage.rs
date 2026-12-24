@@ -12,6 +12,8 @@ use std::cell::RefCell;
 use piney_battle::enemy::entry;
 use piney_battle::event::Event;
 use piney_battle::geom::{self, F as BF, M4, MINUS_ONE};
+use piney_battle::param::cond;
+use piney_battle::party::collide::Mover;
 use piney_battle::party::fellow::{self, FellowWorld};
 use piney_battle::party::kite::{self, KiteWorld, MapBounds};
 use piney_battle::party::navi::{Navi, NaviWorld};
@@ -189,9 +191,6 @@ pub struct Stage<'a> {
     pub shows: &'a mut Vec<Show>,
     /// `WORLD_MAN::Enter(pos)` was asked (a dungeon's entrance, its doors).
     pub enter: bool,
-    /// `posView` as Kite's `CameraPosSet` last gave it: `cameraSet`'s
-    /// player.
-    pub view: V4,
     /// Enemies a hit asked to pick their target again
     /// (`ccEnemy::selectTarget`), in order.
     pub retarget: Vec<usize>,
@@ -229,9 +228,8 @@ pub struct Stage<'a> {
     /// `ccPartyManager` and `saveData.parodyFlag`, as an item use reads them.
     pub party: piney_battle::rules::exp::Party,
     pub parody: bool,
-    /// `ccSpcConditionEffectSW()` as the frame found it (`ccChar::Draw`'s
-    /// blend reads it).
-    pub effect_sw: bool,
+    /// `ccChar::Draw` shows the condition's tint ([`super::Tasks::tint`]).
+    pub tint: bool,
 }
 
 /// What a Root Town gives the party's navigation: its landmarks with their
@@ -391,100 +389,15 @@ impl Stage<'_> {
     /// fade: 7000 over 600 outside a town): its transparency and whether it
     /// is drawn (under 0.05 not, unless the camera's nearness faded it).
     pub fn char_draw(&self, pos: V4, width: F, height: F, set_transparency: F, trans_dist: bool) -> CharFade {
-        let eye = self.camera.list.active().kind == crate::camera::kind::EYE;
-        let mut hide = !trans_dist || eye;
+        let whole = !trans_dist || self.camera.list.active().kind == crate::camera::kind::EYE;
         let (far, len) = if self.area == 0 { (0x457a_0000, 0x43c8_0000) } else { (0x45da_c000, 0x4416_0000) };
-        let fade = self.transparency(pos, width, height, far, len, &mut hide);
-        CharFade::new(set_transparency, fade, hide)
+        CharFade::by_camera(self.camera.list.volume(), set_transparency, whole, |hide| {
+            self.transparency(pos, width, height, far, len, hide)
+        })
     }
 
-    fn body(&self, who: usize, h: &CharHit, manual: bool) -> hit::Body {
-        spc::to_body(who, self.kite, h, manual)
-    }
-
-    /// `ccSpcChar::HitCheck(movePos)` (gcmn 0x0059ee20) on Kite, as
-    /// `fellow::Frame::hit_check` does it for a member.
-    fn kite_hit_check(
-        &mut self,
-        me: usize,
-        ch: &BChar,
-        hit: &mut CharHit,
-        now_speed: BF,
-        manual: bool,
-        move_pos: &mut V4,
-    ) -> i32 {
-        const LAND: u32 = 0x2000_0001;
-        const WALL: u32 = 0x4000_0001;
-        let mut res = 0;
-        let mv = *move_pos;
-        let pos = ch.pos;
-        let land = |s: &mut Self, mut v: V4| {
-            v[2] = s.hits.land(v, LAND);
-            v
-        };
-        let mut hp1 = mv;
-        for k in 0..3 {
-            hp1[k] = ee::add(hp1[k], pos[k]);
-        }
-        hp1[3] = ONE;
-        hp1 = land(self, hp1);
-        hit.pos = hp1;
-        hit.radius = ee::add(ch.base().width, now_speed);
-        if ch.spc_char.act_num == 14 || ch.cond[piney_battle::param::cond::DEAD] == 4 {
-            self.hit_switch(me, hit, false);
-        }
-        let saved = hit.mask;
-        if manual {
-            hit.mask = 0xffff_fff8;
-        }
-        let height = hit.height;
-        let raised = |mut v: V4| {
-            v[2] = ee::add(v[2], height);
-            v
-        };
-        let clear = |d: BF| d == MINUS_ONE;
-        if self.collide(me, hit) != 0 {
-            if self.hits.char_type & 2 != 0 {
-                res |= 1;
-            }
-            hp1 = ee::vadd(mv, hit.offset);
-            for k in 0..3 {
-                hp1[k] = ee::add(hp1[k], pos[k]);
-            }
-            hp1[3] = ONE;
-            hp1 = land(self, hp1);
-            hit.pos = hp1;
-            if self.collide(me, hit) != 0 {
-                if self.hits.char_type & 2 != 0 {
-                    res |= 1;
-                }
-                let mut hp2 = ee::vadd(hp1, hit.offset);
-                hp2 = land(self, hp2);
-                hp2[3] = ONE;
-                hp1 = ee::vscale(ee::vadd(hp1, hp2), 0x3f00_0000);
-                hp1[3] = ONE;
-                hp1 = land(self, hp1);
-            }
-            let mut m = if !clear(self.line(raised(pos), raised(hp1), WALL, 1)) { ee::VF0 } else { ee::vsub(hp1, pos) };
-            let mut b = raised(ee::vadd(pos, m));
-            b[3] = ONE;
-            if !clear(self.line(raised(pos), b, WALL, 1)) {
-                m = ee::VF0;
-            }
-            *move_pos = m;
-            let run = ch.spc_char.flags & spc::flag::RUN != 0;
-            let spd = if run { 0x4100_0000 } else { ONE };
-            let n = ee::neg(spd);
-            if ee::lt(m[0], spd) && !ee::le(m[0], n) && ee::lt(m[1], spd) && !ee::le(m[1], n) {
-                res |= 2;
-            }
-        } else if !clear(self.line(raised(pos), raised(hp1), WALL, 1)) {
-            *move_pos = ee::VF0;
-        }
-        if manual {
-            hit.mask = saved;
-        }
-        res
+    fn body(&self, who: usize, h: &CharHit) -> hit::Body {
+        spc::to_body(who, self.kite, h)
     }
 
     /// A party character's record through `f`, written back.
@@ -519,7 +432,7 @@ impl World for Stage<'_> {
         }
     }
     fn collide(&mut self, who: usize, hit: &mut CharHit) -> i32 {
-        let mut b = self.body(who, hit, false);
+        let mut b = self.body(who, hit);
         let r = self.hits.collision_detection(&mut b);
         hit.offset = b.offset;
         hit.attribute = b.attribute;
@@ -529,12 +442,12 @@ impl World for Stage<'_> {
         self.hits.char_type
     }
     fn hit_switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
-        let mut b = self.body(who, hit, false);
+        let mut b = self.body(who, hit);
         self.hits.set_hit_sw(&mut b, on);
         hit.sw = b.sw;
     }
     fn hit_sync(&mut self, who: usize, hit: &CharHit) {
-        let b = self.body(who, hit, false);
+        let b = self.body(who, hit);
         self.hits.sync(&b);
     }
     fn camera_deg(&mut self, pos: V4, deg: i16) -> bool {
@@ -662,7 +575,7 @@ impl enemy::motion::MotionWorld for Stage<'_> {
                     let ch = &mut at.scene.chars[who];
                     a.ch.pos = ch.pos;
                     if matches!(a.look, super::cast::Look::Enemy(_)) {
-                        let f = crate::chara::foe::char_draw(ch, set_transparency, true, self.effect_sw, 0, &fcam);
+                        let f = crate::chara::foe::char_draw(ch, set_transparency, true, self.tint, 0, &fcam);
                         a.how = Some(f);
                     }
                 }
@@ -721,6 +634,9 @@ impl Runtime for Stage<'_> {
                 0
             }
             Call::TransferOut { ch } => {
+                if let Some(e) = spc::adjust_leaving(self.t.volume, scene, ch) {
+                    self.shows.push(Show::Rule(e));
+                }
                 self.with_rec(scene, crew, ch, |r, hits| r.spc_ref().transfer_out(hits));
                 0
             }
@@ -845,21 +761,21 @@ impl KiteWorld for Stage<'_> {
         self.camera.list.active_mut().reset_flag = false;
     }
     fn camera_set_eye_level(&mut self, pos_eye: V4, angle: &mut V4) {
-        self.view = pos_eye;
         let pad = self.pad;
         self.camera.eye_level(pos_eye, angle, &pad);
     }
-    fn camera_set_manual(&mut self, pos_view: V4) {
-        self.view = pos_view;
+    fn camera_set_manual(&mut self, pos_view: V4, wiped: bool) {
         let pad = self.pad;
         let area = self.area;
-        self.camera.set_manual(pos_view, &pad, area, self.hits);
+        self.camera.set_manual(pos_view, &pad, area, wiped, self.hits);
     }
-    fn camera_set(&mut self) {
-        let p = [self.view[0], self.view[1], 0, ONE];
+    fn head(&mut self, me: usize) -> Option<V4> {
+        self.cast.get(me)?.head_now()
+    }
+    fn camera_set(&mut self, pos: V4) {
         match self.hits.bounds {
-            Some(b) => self.camera.set_wrapped(p, b),
-            None => self.camera.set(p),
+            Some(b) => self.camera.set_wrapped(pos, b),
+            None => self.camera.set(pos),
         }
         // ccPlayer::CameraPosSet's end: Kite's notes after it hear this.
         self.shows.push(Show::Ear(self.camera.list.ear()));
@@ -873,7 +789,17 @@ impl KiteWorld for Stage<'_> {
         manual: bool,
         move_pos: &mut V4,
     ) -> i32 {
-        self.kite_hit_check(me, ch, hit, now_speed, manual, move_pos)
+        let mover = Mover {
+            who: me,
+            pos: ch.pos,
+            width: ch.base().width,
+            now_speed,
+            run: ch.spc_char.flags & spc::flag::RUN != 0,
+            away: ch.spc_char.act_num == kite::act::HELD,
+            dead: ch.cond[cond::DEAD],
+            manual,
+        };
+        mover.check(self, self.t.volume, hit, move_pos)
     }
     fn hit_result(&mut self) -> Option<u32> {
         (self.hits.num != 0).then_some(self.hits.nearest.att)

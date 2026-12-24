@@ -434,6 +434,7 @@ fn main() {
                         map2d_info: [0; 3],
                         path_map: false,
                         effect_sw: true,
+                        tint: true,
                         spcs: Some(&mut r.spcs),
                         blur: &mut r.blur,
                         spc: &mut r.spc,

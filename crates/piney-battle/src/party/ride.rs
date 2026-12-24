@@ -474,8 +474,8 @@ pub trait RideWorld {
     fn camera_set_eye_level(&mut self, pos_eye: V4, angle: &mut V4);
     /// `cameraSetManual(posView)`.
     fn camera_set_manual(&mut self, pos_view: V4);
-    /// `cameraSet()`.
-    fn camera_set(&mut self);
+    /// `cameraSet()`, `pos` the `plw->pos` it reads.
+    fn camera_set(&mut self, pos: V4);
     /// `ccGetCameraTransparency(pos, width, height, far, len, &hide)`
     /// (main 0x001da880): the fade and whether the camera's nearness hid
     /// it.
@@ -1319,7 +1319,7 @@ pub fn camera_pos_set(r: &mut Ride, w: &mut dyn RideWorld) {
         w.camera_set_manual(v);
         r.flags &= !flag::LOST_HEAD;
     }
-    w.camera_set();
+    w.camera_set(r.pos);
 }
 
 /// `ccPucciguso::DrawPG()` (gcmn 0x00512c80), the Grunty's `ccChar::Draw`:

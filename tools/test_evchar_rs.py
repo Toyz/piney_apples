@@ -57,7 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 from volume import va as inf_va  # noqa: E402
 
-from test_world_rs import (ANM, EV, ISO, ONE, PLAYER, ROOT, SAVE, SCRATCH, STARTPOS, TCAM, VIEW, AI,  # noqa: E402
+from test_world_rs import (ANM, EV, ISO, ONE, PLAYER, ROOT, SAVE, SCRATCH, STARTPOS, TCAM, VIEW, AI, HEAD,  # noqa: E402
                            Field, fb, script_pads)
 
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
@@ -163,9 +163,10 @@ class EvChar(Field):
             mm.store(a + 0xAC, 4, 0)
             return a
         m.hooks[sym("__ct__5ccAnmFv")] = anm_ct
-        m.hooks[sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult")] = lambda mm, *a: self.malloc(mm, 0x100)
+        m.hooks[sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult")] = self.ev_node
         m.hooks[sym("ccEntryCmnd__FP6ccChar")] = lambda mm, ch, *a: self.listed.__setitem__(ch, 1) or 0
         m.hooks[sym("ccDeleteCmnd__FP6ccChar")] = lambda mm, ch, *a: self.listed.__setitem__(ch, 0) or 0
+        m.hooks[sym("ccCheckTarget__FP6ccChar")] = lambda mm, ch, *a: self.listed.get(ch, 0)
         for name in ("ccAISysMsgSend__FisUsUsUsUs", "ccAISysMsgSendP__FisUsUsUsUsiPv",
                      "OpenChat__9ccChatMsgFP6ccCharPc"):
             m.hooks[sym(name)] = lambda mm, *a, n=name: self.sent.append(n) or 0
@@ -175,6 +176,10 @@ class EvChar(Field):
         # A leaver's delete: its animation, clump, weapons and lattices are Python's.
         for name in ("__dt__5ccAnmFv", "__dt__7ccClumpFv", "__dt__7ccModelFv", "__dt__9ccLatticeFv"):
             m.hooks[sym(name)] = nop
+
+    def ev_node(self, mm, clump, name, *a):
+        from eemu import _cstr
+        return HEAD if _cstr(mm, name) == b"OBJ_t0 head" else self.malloc(mm, 0x100)
 
     def ev_chunk(self, mm, stream, name, *a):
         from eemu import _cstr
@@ -198,6 +203,8 @@ class EvChar(Field):
         if anm == ANM:
             f = self.anims[self.cur].forward(self.time, spd & 0xFFFFFFFF)
             self.time = f.time
+            if f.pose_at is not None:
+                self.posed = (self.cur, f.pose_at)
         else:
             st = self.anm[anm]
             f = self.fel_anims[st[0]].forward(st[1], spd & 0xFFFF)
@@ -225,10 +232,11 @@ class EvChar(Field):
         set-up leaves it, a new game's registry and party."""
         m = self.m
         self.listed, self.anm, self.sent, self.fellows, self.gone = {}, {}, [], [], set()
-        self.start(pos, dircz, scheme, mode, seed)
-        # An empty character list and command lists.
+        # An empty character list and command lists (Japan's Vol. 1 puts Kite
+        # on the first as it builds him).
         for a in (inf_va(0x00378908), HITTOP, inf_va(0x00378910)):
             m.store(a, 4, 0)
+        self.start(pos, dircz, scheme, mode, seed)
         p = PLAYER
         # ccSPC::Initialise and ccParty::InitParty (ccSetupNewGame), then the event's bootParam.
         m.mem[SPCMNG:SPCMNG + 0xE0] = bytes(0xE0)
@@ -417,12 +425,7 @@ class EvChar(Field):
         return {"kite": k, "fellows": fellows, "party": party, "chars": chars}
 
 
-# What is not ported yet of Japan's Vol. 1 (plans/japanese.md, player.cpp and
-# the camera): Kite's own walk, collision, camera and near fade. The event
-# instructions, his act machine under them and the party are compared.
 JP1 = volume.DISC == "infection-jp"
-PENDING = (".kite.hitsw", ".chars", ".kite.frame_spd", ".kite.time", ".kite.cam_", ".kite.world_screen",
-           ".kite.transparency", ".fellows[0].move") if JP1 else ()
 
 
 def own_remote(cmd):
@@ -524,7 +527,7 @@ class EvCharAgainstGame(unittest.TestCase):
                         seen.add("orca turned to gDeg")
                 seen.add(("chars", tuple(want["chars"])))
                 self.count["frames"] += 1
-                dd = [p for p in diff(want, got) if not p.startswith(PENDING)]
+                dd = diff(want, got)
                 if dd:
                     bad += 1
                     if first is None:
@@ -591,7 +594,7 @@ class EvCharAgainstGame(unittest.TestCase):
             plan = {1: [("add", 2)], 5: [("act", pc & 0xFFFF, act)], 90: [("act", pc & 0xFFFF, act)],
                     150: [("act", pc & 0xFFFF, 7)], 200: [("act", pc & 0xFFFF, 3)],
                     230: [("act", pc & 0xFFFF, 6)], 236: [("act", pc & 0xFFFF, 3)]}
-            if act in (0, 1) and (pc in (2, -1) or JP1):        # Kite back to the pad
+            if act in (0, 1) and pc in (2, -1):        # Kite back to the pad
                 continue
             pads = script_pads("random", 330, rng) if act in (0, 1) and pc == 0 else None
             self.run_plan("act %d %d boot %d" % (pc, act, boot), (START, 0, 0, 3), boot, plan, 330, pads=pads,

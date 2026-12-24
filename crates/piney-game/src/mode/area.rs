@@ -692,6 +692,7 @@ impl AreaMode {
         s.operate = vm.operate();
         s.operate_set = vm.operate_set();
         self.world.set_event_targets(&vm.mng.targets);
+        self.world.set_event_running(vm.executing());
         self.events.append(&mut self.st.events);
         // The scripts' `scene`: the task asleep inside the instruction.
         if let Some(c) = self.st.change.clone() {

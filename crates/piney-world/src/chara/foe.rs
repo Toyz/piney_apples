@@ -31,6 +31,7 @@ use piney_desktop::draw::layers::Layers;
 use piney_render::Fog;
 
 use crate::chara::body::Body;
+use crate::chara::char::CharFade;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, Draw, EFF_LAYER, Target};
@@ -585,11 +586,12 @@ pub struct CharDraw {
 /// alive (0, 1) the affect's flash while its rate lasts (its rate moving by
 /// its count, the flash over at 0), else the condition's tint pulsing
 /// between 0 and 60 (+12 up, -2 down) when condition effects are on
-/// (`ccSpcConditionEffectSW`, main 0x00378ce4); dead 4 (60, 0xc0c060), 5
+/// (`tint`: `ccSpcConditionEffectSW`, main 0x00378ce4; on Japan's Vol. 1
+/// while no event runs, `eventMng.status` 0, gcmn 0x00519b9c); dead 4 (60, 0xc0c060), 5
 /// none (the flash cleared), and 2, 3 and the rest (60, black). The
 /// affect's `affectColorFix` (+0xa6) is 0 for every enemy (only
 /// `ccRestoreSpcCondition` sets it) and is not modelled.
-pub fn char_blend(dead: i16, condition_num: i32, effect_sw: bool, a: &mut AffectState) -> FogBlend {
+pub fn char_blend(dead: i16, condition_num: i32, tint: bool, a: &mut AffectState) -> FogBlend {
     match dead {
         0 | 1 => {
             if a.color_rate != 0 {
@@ -601,7 +603,7 @@ pub fn char_blend(dead: i16, condition_num: i32, effect_sw: bool, a: &mut Affect
                 return FogBlend { rate: ee::from_int(i32::from(a.color_rate)), colour: a.color };
             }
             a.cond_color = 0;
-            if condition_num != -1 && effect_sw && (condition_num as u32) < 7 {
+            if condition_num != -1 && tint && (condition_num as u32) < 7 {
                 a.cond_color = CONDITION_COLOURS[condition_num as usize];
             }
             if a.cond_color == 0 {
@@ -633,7 +635,7 @@ pub struct DrawState {
     pub dead: i16,
     pub condition_num: i32,
     /// `effectSW`: the condition effects are shown.
-    pub effect_sw: bool,
+    pub tint: bool,
     pub pos: V4,
     pub width: F,
     pub height: F,
@@ -650,19 +652,18 @@ pub struct DrawState {
 /// when `trans_dist` (+0x90) is off or in the eye view) times
 /// `set_transparency`, the shadow's alpha, and whether it draws.
 pub fn char_draw_parts(p: &DrawState, a: &mut AffectState, camera: &Camera) -> CharDraw {
-    let DrawState { dead, condition_num, effect_sw, pos, width, height, set_transparency, trans_dist, hit_attribute } =
-        *p;
-    let blend = char_blend(dead, condition_num, effect_sw, a);
-    let mut hide = !trans_dist || camera.eye;
+    let DrawState { dead, condition_num, tint, pos, width, height, set_transparency, trans_dist, hit_attribute } = *p;
+    let blend = char_blend(dead, condition_num, tint, a);
     let (far, fade) = camera.fade();
-    let t = camera.transparency(pos, width, height, far, fade, &mut hide);
-    let f = crate::chara::char::CharFade::new(set_transparency, t, hide);
+    let f = CharFade::by_camera(camera.volume, set_transparency, !trans_dist || camera.eye, |hide| {
+        camera.transparency(pos, width, height, far, fade, hide)
+    });
     let (transparency, drawn) = (f.transparency, f.drawn);
     let shadow_alpha = ((ee::to_int(ee::mul(0x4380_0000, f.shadow)).wrapping_add(1)) >> 1) as u8;
     CharDraw {
         blend,
         transparency,
-        hide,
+        hide: f.hide,
         shadow_alpha,
         shadow_length: if drawn { ee::add(height, ee::mul(0x4000_0000, height)) } else { 0 },
         drawn,
@@ -676,14 +677,14 @@ pub fn char_draw(
     ch: &mut Fighter,
     set_transparency: F,
     trans_dist: bool,
-    effect_sw: bool,
+    tint: bool,
     hit_attribute: u32,
     camera: &Camera,
 ) -> CharDraw {
     let p = DrawState {
         dead: ch.cond[cond::DEAD],
         condition_num: ch.condition_num,
-        effect_sw,
+        tint,
         pos: ch.pos,
         width: ch.base().width,
         height: ch.base().height,

@@ -7,7 +7,7 @@
 //! kept; the drivers (the field camera, the event camera, a boss's camera,
 //! the menus) write through it (docs/engine/field-game.md, "The camera").
 
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use piney_input::{Pad, pressure};
 
@@ -31,6 +31,7 @@ pub mod button {
     pub const R2: u32 = 0x2;
     pub const L1: u32 = 0x4;
     pub const R1: u32 = 0x8;
+    pub const CROSS: u32 = 0x40;
 }
 
 /// The control scheme (`setCameraCtrlType` 0x001611a0): A-1, A-2, B-1, B-2.
@@ -393,17 +394,22 @@ impl Shake {
     /// `cameraSet`'s shake for camera 1: with `a = atan2(d.x, -d.y)` (in
     /// double) of `d = view - pos` across the ground, `o = 0.5 (Rz(a)
     /// vibrateMatrix) vibrateOffset`; the eye moves by `o`, the target by
-    /// `o` and then again by `o` times `min(|view - pos| / 280, 1)`.
+    /// `o` and then again by `o` times `min(|view - pos| / 280, 1)` (the
+    /// whole of `o` on Japan's Vol. 1).
     pub fn apply(&self, volume: Volume, pos: V4, view: V4) -> (V4, V4) {
         let mut d = vsub(view, pos);
         d[2] = 0;
         let ang = (f64::from(f32::from_bits(d[0])).atan2(f64::from(f32::from_bits(mul(MINUS_ONE, d[1]))))) as f32;
         let m = mul_matrix(&rot_matrix_z(&UNIT, ang.to_bits()), &self.matrix);
         let o = vscale(apply(&m, [0, 0, self.offset_z, 0]), 0x3f00_0000);
-        let dv = vsub(view, pos);
-        let len = piney_data::libm::sqrtf_on(volume, dot(dv, dv));
-        let s = if lt(len, 0x438c_0000) { div(len, 0x438c_0000) } else { ONE };
-        (vadd(pos, o), vadd(vadd(view, o), vscale(o, s)))
+        let again = if volume.revision() == Revision::InfJp {
+            o
+        } else {
+            let dv = vsub(view, pos);
+            let len = piney_data::libm::sqrtf_on(volume, dot(dv, dv));
+            vscale(o, if lt(len, 0x438c_0000) { div(len, 0x438c_0000) } else { ONE })
+        };
+        (vadd(pos, o), vadd(vadd(view, o), again))
     }
 
     /// `cameraShockAbsorber()` (main 0x001629b0), at the end of each `cameraMain`:

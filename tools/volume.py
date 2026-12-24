@@ -367,19 +367,19 @@ def own_result(r):
     return r - sum(second <= n for second in (6, 20, 22, 27, 33, 37))
 
 
+# The sound rows Japan's Vol. 1 lacks (piney_data::sound::number).
+MISSING_SE = (70, *range(99, 104), 196, 197, 213, 214, 232, 233, 234, 236) if DISC == "infection-jp" else ()
+
+
 def own_se(n):
     """This disc's own row of `seData` for the engine's sound `n` (the later
-    discs' numbers): Japan's Vol. 1 lacks fourteen rows
-    (piney_data::sound::number)."""
-    if DISC != "infection-jp":
-        return n
-    missing = (70, *range(99, 104), 196, 197, 213, 214, 232, 233, 234, 236)
-    return n - sum(m < n for m in missing)
+    discs' numbers)."""
+    return n - sum(m < n for m in MISSING_SE)
 
 
 def engine_se(own):
     """The engine's number for this disc's own sound row `own`."""
-    return next((n for n in range(own, own + 32) if own_se(n) == own), own)
+    return next(n for n in range(own, own + 32) if n not in MISSING_SE and own_se(n) == own)
 
 
 def own_op(code):

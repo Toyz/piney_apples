@@ -213,14 +213,14 @@ impl RideWorld for RideStage<'_, '_, '_> {
         World::line(self.stage, from, to, mask, 1)
     }
     fn collide(&mut self, hit: &mut CharHit) -> i32 {
-        let mut b = spc::to_body(BODY_WHO, None, hit, false);
+        let mut b = spc::to_body(BODY_WHO, None, hit);
         let r = self.stage.hits.collision_detection(&mut b);
         hit.offset = b.offset;
         hit.attribute = b.attribute;
         r
     }
     fn hit_switch(&mut self, hit: &mut CharHit, on: bool) {
-        let mut b = spc::to_body(BODY_WHO, None, hit, false);
+        let mut b = spc::to_body(BODY_WHO, None, hit);
         self.stage.hits.set_hit_sw(&mut b, on);
         hit.sw = b.sw;
     }
@@ -243,10 +243,11 @@ impl RideWorld for RideStage<'_, '_, '_> {
         KiteWorld::camera_set_eye_level(self.stage, pos_eye, angle)
     }
     fn camera_set_manual(&mut self, pos_view: V4) {
-        KiteWorld::camera_set_manual(self.stage, pos_view)
+        let wiped = self.stage.annihilated;
+        KiteWorld::camera_set_manual(self.stage, pos_view, wiped)
     }
-    fn camera_set(&mut self) {
-        KiteWorld::camera_set(self.stage)
+    fn camera_set(&mut self, pos: V4) {
+        KiteWorld::camera_set(self.stage, pos)
     }
     fn camera_transparency(&mut self, pos: V4, width: F, height: F, far: F, len: F) -> (F, bool) {
         let mut hide = false;
@@ -426,7 +427,7 @@ pub fn exit_town(
 ) {
     stage.camera.type_lock = true;
     if let Some(o) = r.obj.take() {
-        let mut b = spc::to_body(BODY_WHO, None, &o.ride.hit, false);
+        let mut b = spc::to_body(BODY_WHO, None, &o.ride.hit);
         stage.hits.hit_disable(&mut b);
     }
     let mut chars = {

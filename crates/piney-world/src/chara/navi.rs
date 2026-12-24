@@ -7,6 +7,7 @@
 //! the tables' layout is in docs/engine/field-game.md.
 
 use piney_data::Result;
+use piney_data::volume::Revision;
 use piney_desktop::assets::SceneFile;
 
 use crate::ee::{self, F, MINUS_ONE, ONE, V4, add, dot, vsub};
@@ -411,7 +412,10 @@ impl Navi {
     /// landmark nearest `start` to the one nearest `goal`; `landmark` 1.
     /// Returns what the game returns (false when both are the same landmark
     /// and nothing stands between them, `ccHitCheckLM2` from 150 above).
+    /// Japan's Vol. 1 looks from 75 above, goes by the landmark only when
+    /// something does stand between, and always returns true.
     pub fn route_search(&mut self, map: &NaviMap, start: V4, goal: V4, hits: &mut Hits) -> bool {
+        let first = map.volume.revision() == Revision::InfJp;
         let mut ret = true;
         let s0 = map.search_near(start);
         let s1 = map.search_near(goal);
@@ -421,14 +425,18 @@ impl Navi {
         let mut rt: Vec<u8> = Vec::with_capacity(48);
         if s0 == s1 {
             let (mut a, mut b) = (start, goal);
-            a[2] = add(a[2], 0x4316_0000);
-            b[2] = add(b[2], 0x4316_0000);
+            let up = if first { 0x4296_0000 } else { 0x4316_0000 };
+            a[2] = add(a[2], up);
+            b[2] = add(b[2], up);
             let d = hits.line(a, b, 1, 1).map_or(MINUS_ONE, |(_, d)| d);
             to_first[0] = d;
-            rt.extend([START, s0 as u8, END]);
-            if ee::eq(MINUS_ONE, d) {
-                ret = false;
+            let clear = ee::eq(MINUS_ONE, d);
+            if first && clear {
+                rt.extend([START, END]);
+            } else {
+                rt.extend([START, s0 as u8, END]);
             }
+            ret = first || !clear;
         } else {
             let links = map.mark(s0).link;
             let direct = links.iter().take_while(|&&l| l != -1).any(|&l| i32::from(l) == s1);

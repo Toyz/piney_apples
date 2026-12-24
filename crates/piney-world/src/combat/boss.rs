@@ -641,7 +641,7 @@ impl Combat {
         // ccBoss::Move: SetHitSW(bodyHitSW), then the body at the new place
         // pushed out of the others (CollisionDetection).
         let kite = self.kite;
-        let mut body = super::spc::to_body(me, kite, &hit, false);
+        let mut body = super::spc::to_body(me, kite, &hit);
         hits.set_hit_sw(&mut body, b.base.body_hit_sw != 0);
         let mut field = FieldView { hits: &mut *hits, hit, kite, actors: &self.cast.actors, spc: &self.crew.spc };
         // ccCheckParticleGenerator on a generator the rules keep.
@@ -733,7 +733,7 @@ impl Combat {
         let beaten = b.foe().filter(|_| dead);
         // The body's copy in the list where the boss stands now.
         let at = CharHit { pos: self.scene.chars[me].pos, sw: b.base.body_hit_sw != 0 && !exited, ..hit };
-        let mut body = super::spc::to_body(me, kite, &at, false);
+        let mut body = super::spc::to_body(me, kite, &at);
         hits.set_hit_sw(&mut body, at.sw);
         hits.sync(&body);
         // The boss's sword trail after its Main: a new row at the dummies
@@ -1127,24 +1127,24 @@ struct FieldView<'h, 'c> {
 
 impl boss::Field for FieldView<'_, '_> {
     fn switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
-        let mut body = super::spc::to_body(who, self.kite, hit, false);
+        let mut body = super::spc::to_body(who, self.kite, hit);
         self.hits.set_hit_sw(&mut body, on);
         hit.sw = body.sw;
     }
 
     fn collide(&mut self, who: usize, hit: &mut CharHit) -> bool {
-        let mut body = super::spc::to_body(who, self.kite, hit, false);
+        let mut body = super::spc::to_body(who, self.kite, hit);
         let touched = self.hits.collision_detection(&mut body) != 0;
         hit.offset = body.offset;
         touched
     }
 
     fn sync(&mut self, who: usize, hit: &CharHit) {
-        self.hits.sync(&super::spc::to_body(who, self.kite, hit, false));
+        self.hits.sync(&super::spc::to_body(who, self.kite, hit));
     }
 
     fn push(&mut self, who: usize, pos: V4) -> Option<V4> {
-        let mut body = super::spc::to_body(who, self.kite, &CharHit { pos, sw: true, ..self.hit }, false);
+        let mut body = super::spc::to_body(who, self.kite, &CharHit { pos, sw: true, ..self.hit });
         self.hits.sync(&body);
         let off = (self.hits.collision_detection(&mut body) != 0).then_some(body.offset)?;
         // After a push the hit stands where the boss was put (the push's

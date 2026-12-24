@@ -63,18 +63,23 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_save_init_rs  # noqa: E402
-from volume import DATA, ELF, ISO, ROOT, NAME as VOLUME, member, va as inf_va, va_here  # noqa: E402  # PINEY_VOLUME's disc; addresses are Infection's
+from volume import DATA, DISC, ELF, ISO, JAPAN, ROOT, NAME as VOLUME, engine_se, member, va as inf_va, va_here  # noqa: E402  # PINEY_VOLUME's disc; addresses are Infection's
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
                        "world_probe")
 
 ONE = 0x3F800000
 # Mutation's classes and on, not Infection's.
 LATER = VOLUME != "infection"
+# Japan's Vol. 1, and with it its Vol. 2: the code before America's Vol. 1.
+TEXT = "cp932" if DISC.endswith("-jp") else "utf-8"
+FIRST, EARLY = DISC == "infection-jp", DISC in ("infection-jp", "mutation-jp")
 # gp globals and fixed objects (INF SLUS_202.67 + gcmn.prg; va() carries them
 # to PINEY_VOLUME's).
 CCSYS, SAVEDATA, GAME_P, WORLDMAN, EVENTMNG, MENU_P = (inf_va(0x003788E0), inf_va(0x003789D8), inf_va(0x003789CC), inf_va(0x00378A7C),
                                                      inf_va(0x00378A94), inf_va(0x00378C88))
 DRAWENV_ACTIVE, CMNDTARGET, DNEFLAG = inf_va(0x003788C4), inf_va(0x00378C64), inf_va(0x00378CD8)
+# The ccCharHit list.
+HIT_LIST = [inf_va(a) for a in (0x00378908, 0x0037890C, 0x00378910)]
 PLW_PW, STARTPOS, SYSLAYER, TCAM = inf_va(0x00730300), inf_va(0x00730420), inf_va(0x00379B10), inf_va(0x00383CE0)
 CAMRESET, MEMDIRCZ = inf_va(0x00378974), inf_va(0x00378970)
 # Scratch memory for the interpreter.
@@ -82,6 +87,7 @@ SYS, SCRATCH, SAVE, GAME, WM, RT, EV, MENU = (0x01000000, 0x01010000, 0x01020000
                                               0x01032000, 0x01033000, 0x01034000)
 DRAWENV, VIEW, PLAYER, AI, ANM, STREAM, IDX = (0x01035000, 0x01036000, 0x01037000, 0x01038000, 0x01039000,
                                                0x0103A000, 0x01040000)
+HEAD = SCRATCH + 0xA000                    # the ccObj of the head's bone
 ARGS, CHUNKS, HEAP, HEAP_END = 0x0104F000, 0x01050000, 0x01100000, 0x01F00000
 
 PAD = SYS + 0x268
@@ -180,8 +186,8 @@ class Field:
             m.store(WM + off, 4, fb(v))
         m.store(EVENTMNG, 4, EV)
         m.store(MENU_P, 4, MENU)
-        m.store(MENU + 6, 2, 0xFFFF)
-        m.store(MENU + 8, 2, 0xFFFF)
+        m.store(MENU + member("ccMenuCtrl", 6), 2, 0xFFFF)
+        m.store(MENU + member("ccMenuCtrl", 8), 2, 0xFFFF)
         m.store(DRAWENV_ACTIVE, 4, DRAWENV)
         m.store(CMNDTARGET, 4, 0)
         m.store(PLW_PW, 4, PLAYER)
@@ -244,10 +250,50 @@ class Field:
         def forward(mm, anm, spd, *a):
             f = self.anims[self.cur].forward(self.time, spd & 0xFFFFFFFF)
             self.time = f.time
+            if f.pose_at is not None:
+                self.posed = (self.cur, f.pose_at)
             return int(f.ended)
         m.hooks[sym("GetChunkAdrsF__8ccStreamFPCci")] = chunk
         m.hooks[sym("SetAnm__5ccAnmFP10ccAnmChunkUi")] = set_anm
         m.hooks[sym("_AnimateForward__5ccAnmFUi")] = forward
+        if EARLY:
+            self.head_hooks()
+
+    def head_hooks(self):
+        """The bone of his head, which CameraPosCalc finds and composes with
+        _SetLWMatrix: where the probe has it in the pose the last frame left
+        under the root last set (its chain is the game's, bit for bit:
+        test_weapon), asked for in the eye view only."""
+        from eemu import _cstr
+        m, sym = self.m, self.sym
+        tbl = sym("playerAnimTbl")
+        acts = [bytes(m.mem[tbl + 21 * i:tbl + 21 * (i + 1)]).split(b"\0")[0].decode() for i in range(26)]
+        self.probe = subprocess.Popen([EXAMPLE, ISO], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                      cwd=ROOT)
+        m.store(HEAD + 0x80, 4, 1)                  # it has a parent
+
+        def find(mm, clump, name, *a):
+            return HEAD if _cstr(mm, name) == b"OBJ_t0 head" else 0
+
+        def root(mm, coord, pos, dirc, *a):
+            if coord == ANM:
+                self.root = self.rvec(pos, 3) + self.rvec(dirc, 3)
+            return 0
+
+        def place(mm, coord, *a):
+            if coord == HEAD and mm.load(TCAM + 0x5C, 4) == 1:
+                name, time = self.posed
+                self.probe.stdin.write("weapon " + hexs(acts.index(name), time, *self.root) + "\n")
+                self.probe.stdin.flush()
+                self.vec(HEAD, json.loads(self.probe.stdout.readline())["head"])
+            return 0
+        m.hooks[sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult")] = find
+        m.hooks[sym("SetMatrix_PosRotZYX__7ccCoordFPfPf")] = root
+        m.hooks[sym("_SetLWMatrix__7ccCoordFv")] = place
+
+    def __del__(self):
+        if probe := getattr(self, "probe", None):
+            probe.communicate()
 
     # --- the collision mesh -------------------------------------------------
     def decode_hit(self):
@@ -305,10 +351,12 @@ class Field:
         self.rand = Rand(seed)
         self.events = []
         self.cur, self.time = "ANM_ctu1nut2", 0
+        self.posed, self.root = (self.cur, 0), [pos[0], pos[1], pos[2], 0, 0, dircz]
         # The port's fresh save, made by the game's own boot (Init's buttons
         # and options), then the scenario's camera mode and scheme.
         m.mem[SAVE:SAVE + 0x8530] = test_save_init_rs.fresh_save(ELF)
-        m.store(SAVE + 0x8431, 1, mode)
+        if not EARLY:                             # which keep no cameraMode
+            m.store(SAVE + 0x8431, 1, mode)
         m.store(SAVE + 0x8429, 1, scheme)
         spc = SAVE + 0x7488
         m.store(spc + 8, 4, 7)
@@ -381,9 +429,9 @@ class Field:
         self.vec(p + 0x1C0, [pos[0], pos[1], pos[2], ONE])
         m.store(p + 0x1B4, 4, fb(45.0))
         m.store(p + 0x1B8, 4, fb(95.0))
-        m.store(p + 0x1AC, 4, 7)
+        m.store(p + 0x1AC, 4, 4 if FIRST else 7)
         m.store(p + 0x1A8, 4, 0x40000001)
-        self.call("HitDisable__9ccCharHitFv", p + 0x1A0)
+        self.call(("HitEnable" if FIRST else "HitDisable") + "__9ccCharHitFv", p + 0x1A0)
         self.names = {}
         chunk = self.m.hooks[self.sym("GetChunkAdrsF__8ccStreamFPCci")]
         # SetAnm(playerAnimTbl[13]) as the constructor calls it.
@@ -405,7 +453,8 @@ class Field:
             m.store(GAME + off, 4, v & 0xFFFFFFFF)
         self.vec(STARTPOS + 0x20, [pos[0], pos[1], pos[2], ONE])
         self.vec(STARTPOS + 0x30, [0, 0, dircz, 0])
-        m.store(SAVE + 0x8431, 1, mode & 0xFF)
+        if not EARLY:
+            m.store(SAVE + 0x8431, 1, mode & 0xFF)
         # The camDReset flags: data 0, which nothing writes.
         # Quarantine's cameraInit tests the same floor alone (no camDReset flags).
         flags = [self.prog.symbol_named(n) for n in ("camDResetZ", "camDResetX", "camDResetD")]
@@ -436,7 +485,7 @@ class Field:
         m, p, t = self.m, PLAYER, TCAM
         b = m.load(p + 0xE0, 1)
         h = lambda a: m.load(a, 2, True)          # noqa: E731
-        return {
+        out = {
             "pos": self.rvec(p + 0x40), "dirc": self.rvec(p + 0x60), "move": self.rvec(p + 0x290),
             "now_speed": m.load(p + 0x10C, 4), "speed_rate": m.load(p + 0x108, 4),
             "move_flag": b >> 3 & 1, "run_flag": b >> 5 & 1, "stop_flag": b >> 4 & 1, "restraint": b >> 2 & 1,
@@ -454,6 +503,11 @@ class Field:
             "resetting": h(CAMRESET), "mem_dirc_z": h(MEMDIRCZ), "mode": m.load(SAVE + 0x8431, 1, True),
             "world_view": self.rvec(m.load(t + 0x50, 4) + 0x10, 16), "world_screen": self.rvec(VIEW + 0xD0, 16),
         }
+        # What the first discs do not keep: ccSpcChar::walkRunCnt, saveData.cameraMode.
+        for key, gone in (("walk_run_cnt", FIRST), ("mode", EARLY)):
+            if gone:
+                del out[key]
+        return out
 
 
 def stick(x, y):
@@ -492,7 +546,7 @@ def script_pads(kind, n, rng):
                 lx, ly = rng.randrange(256), rng.randrange(256)
             if rng.random() < 0.2:
                 rx, ry = rng.randrange(256), rng.randrange(256)
-            direct = rng.choice([0, 0, 0, 0, 1, 2, 4, 8, 0x1000, 0x4000, 4 | 8])
+            direct = rng.choice([0, 0, 0, 0, 1, 2, 4, 8, 0x40, 0x1000, 0x4000, 4 | 8])
         elif kind == "buttons":
             if i >= 80:
                 lx, ly = (128, 0) if (i // 40) % 2 == 0 else (255, 200)
@@ -650,6 +704,7 @@ class WorldAgainstGame(unittest.TestCase):
                         print(town, "land", [hex(v) for v in p], want, g)
             self.assertEqual(bad, 0, town)
 
+    @unittest.skipIf(FIRST, "no ccModelHitCheckQZ yet")
     def test_sphere(self):
         """ccModelHitCheckQZ(off, pos, 25, mask, 0) beside hit.rs's sphere at
         points about Mac Anu's walls, its masks 1 (Infection's camera) and 4
@@ -704,7 +759,7 @@ class WorldAgainstGame(unittest.TestCase):
         rng = random.Random(11)
         s = self.run_frames(f, "town01", start, 0, 0, 3, 1, script_pads("walk", 320, rng), "walk")
         # Arriving clears the trails; standing and walking lay them.
-        self.assertEqual(s["arms"], {"clear", "effect"})
+        self.assertEqual(s["arms"], {"none" if FIRST else "clear", "effect"})
         self.assertIn(5, s["acts"])
         self.assertIn(6, s["acts"])
         self.assertGreater(s["moved"], 100)
@@ -942,7 +997,8 @@ class KiteWeapons:
         # ccPlayer::ccPlayer: 0x00598028 and 0x00598050, then EquipWeapon.
         spc, param, stream = g.malloc(m, 0x200), g.malloc(m, 0x100), g.malloc(m, 0x40)
         text = g.malloc(m, 32)
-        for field, hand in ((300, "OBJ_t0 l hand"), (304, "OBJ_t0 r hand")):
+        left, right = member("ccSpcChar", 300), member("ccSpcChar", 304)
+        for field, hand in ((left, "OBJ_t0 l hand"), (right, "OBJ_t0 r hand")):
             m.mem[text:text + 32] = hand.encode().ljust(32, b"\0")
             m.store(spc + field, 4, m.call(self.sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult"),
                                            (clump, text, 0, 0)))
@@ -955,7 +1011,7 @@ class KiteWeapons:
         self.chunks.clear()
         m.call(self.sym("EquipWeapon__9ccSpcCharFv"), (spc,))
         armed = {}
-        for field in (304, 300):
+        for field in (right, left):
             obj = m.load(spc + field, 4)
             model = m.load(obj + 148, 4)
             armed[self.node_name.get(obj)] = (self.model_chunk.get(model), m.load(obj + 162, 1))
@@ -970,14 +1026,15 @@ class KiteWeapons:
         """One frame: _AnimateForward(speed), the anm placed at pos, dirc,
         and ccAnm::Draw's ccObj::Draw of each node in the animation's order.
         Returns (the time posed at or None, [(model chunk name, matrix bits,
-        transparency bits)] as ccModel::Draw got them)."""
+        transparency bits)] as ccModel::Draw got them, the head bone's
+        matrix)."""
         g, m = self.g, self.m
         got_time, got_end = g.forward(self.speed)
         f = self.a.forward(self.time, self.speed)
         self.time = f.time
         assert (got_time, got_end) == (f.time, int(f.ended)), (got_time, got_end, f)
         if f.pose_at is None:
-            return None, []
+            return None, [], None
         self.g.m.mem[self.pv:self.pv + 32] = struct.pack("<8I", *(list(pos[:3]) + [ONE] + list(dirc[:3]) + [0]))
         m.call(self.sym("SetMatrix_PosRotZYX__7ccCoordFPfPf"), (self.ta.ANM, self.pv, self.pv + 16))
         self.drawn = []
@@ -989,7 +1046,10 @@ class KiteWeapons:
             m.store(co + 140, 1, m.load(co + 140, 1) & ~1)
             m.f[12] = alpha
             m.call(self.sym("Draw__5ccObjFf"), (co,), limit=5_000_000)
-        return f.pose_at, [(self.model_chunk[mdl], mat, tp) for mdl, obj, mat, tp in self.drawn]
+        head = next(co for co, name in self.node_name.items() if name == "OBJ_t0 head")
+        m.call(self.sym("_SetLWMatrix__7ccCoordFv"), (head,))
+        return (f.pose_at, [(self.model_chunk[mdl], mat, tp) for mdl, obj, mat, tp in self.drawn],
+                [m.load(head + 4 * i, 4) for i in range(16)])
 
 
 def f32(bits):
@@ -1032,13 +1092,14 @@ class WeaponAgainstGame(unittest.TestCase):
             self.assertEqual(dummies, ["DMY_xdummy_w0%d" % k for k in (1, 2, 3, 4)])
             pos, dirc = places[i % len(places)]
             for _ in range(steps):
-                posed, drawn = w.frame(pos, dirc)
+                posed, drawn, head = w.frame(pos, dirc)
                 if posed is not None:
-                    frames.append((act, posed, pos, dirc, drawn))
-        got = ask(["weapon " + hexs(act, posed, *pos, *dirc) for act, posed, pos, dirc, _ in frames])
+                    frames.append((act, posed, pos, dirc, drawn, head))
+        got = ask(["weapon " + hexs(act, posed, *pos, *dirc) for act, posed, pos, dirc, _, _ in frames])
         self.assertGreater(len(frames), 150)
         bad = 0
-        for (act, posed, pos, dirc, drawn), g in zip(frames, got):
+        for (act, posed, pos, dirc, drawn, head), g in zip(frames, got):
+            self.assertEqual(g["head"], head, (act, posed))
             self.assertEqual(g["hands"], [["OBJ_t0 r hand", "MDL_cwdhsw02r"], ["OBJ_t0 l hand", "MDL_cwdhsw02l"]])
             self.assertEqual([d[0] for d in drawn], ["MDL_cwdhsw02r", "MDL_cwdhsw02l"])
             self.assertEqual(len(g["worlds"]), 2)
@@ -1378,7 +1439,7 @@ class GateRun(Pieces):
             # Outbreak and Quarantine name no AwakeDistantLight: left to run.
             if self.prog.symbol_named(name) is not None:
                 m.hooks[sym(name)] = nop
-        m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, n, *a: self.events.append(("se", n)) or 0
+        m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, n, *a: self.events.append(("se", engine_se(n))) or 0
         for off, v in ((0x420, -24000.0), (0x424, -24000.0), (0x428, 24000.0), (0x42C, 24000.0)):
             m.store(WM + off, 4, fb(v))
         m.store(PLW_PW, 4, PLAYER)
@@ -1838,7 +1899,7 @@ class MerchantRun(Pieces):
     def start(self):
         """As world_probe's `merchstart` lists them."""
         m = self.m
-        return [{"id": m.load(o + 0x1F0, 4), "name": self.prog.cstr(m.load(m.load(o, 4), 4)).decode(),
+        return [{"id": m.load(o + 0x1F0, 4), "name": self.prog.cstr(m.load(m.load(o, 4), 4)).decode(TEXT),
                  "pos": self.rvec(o + 0x40), "pos_p": self.rvec(o + 0x50), "dirc": self.rvec(o + 0x60),
                  "default_dirc": self.rvec(o + 0x1E0), "anim": self.anm[m.load(o + 0xD4, 4)][0],
                  "hit_sw": m.load(o + 0x160, 4)} for o in self.objs]
@@ -2030,9 +2091,10 @@ class MerchantsAgainstGame(unittest.TestCase):
                 seen["affect"] += w["affect"]
                 seen[w["anim"]] += 1
             self.assertEqual(want, port, "frame %d %s" % (i, f))
-        # From Mutation on Mac Anu's shops neither act nor collide (main
-        # runs breederAct and CollisionDetection for the breeders alone).
-        acting = ("touching", "ANM_ctr1act2") if VOLUME == "infection" else ()
+        # On Japan's Vol. 1 and from Mutation on Mac Anu's shops neither act
+        # nor collide (main runs breederAct and CollisionDetection for the
+        # breeders alone).
+        acting = ("touching", "ANM_ctr1act2") if VOLUME == "infection" and not FIRST else ()
         for k in ("stepped", "drawn", "hidden", "in view, far", "faded", "listed", "off the list", "frozen",
                   "disp off", "act 1", "act 2", "turning", "fading", "affect") + acting:
             self.assertGreater(seen[k], 0, (k, seen))
@@ -2259,8 +2321,11 @@ class TownPcsRun(Field):
 
         def hand(mm, clump, name, *a):
             from eemu import _cstr
+            node = _cstr(mm, name).decode()
+            if node == "OBJ_t0 head":
+                return HEAD
             obj = self.malloc(mm, 0x40)
-            self.obj_hand[obj] = (clump, _cstr(mm, name).decode())
+            self.obj_hand[obj] = (clump, node)
             return obj
         m.hooks[sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult")] = hand
         m.hooks[sym("GetCCSAdrs__8ccStreamFPCc")] = lambda mm, name, *a: self.malloc(mm, 0x40)
@@ -2280,7 +2345,8 @@ class TownPcsRun(Field):
         # their addresses).
         from eemu import _cstr
         m.hooks[sym("OpenChat__9ccChatMsgFP6ccCharPc")] = (
-            lambda mm, chat, ch, text, *a: self.events.append(("chat", ch, _cstr(mm, text).decode("latin-1"))) or 0)
+            lambda mm, chat, ch, text, *a: self.events.append(("chat", ch, _cstr(mm, text).decode(
+                "cp932" if JAPAN else "latin-1"))) or 0)
 
         def transfer(mm, ch, *a):
             self.events.append("transfer" if ch == PLAYER else ("transfer", ch))
@@ -2432,12 +2498,14 @@ class TownPcsRun(Field):
         ccRegisterRandomNpc, ccSetNaviMap, and ccThEntryCtrl's ccEntryRandomNpc."""
         m = self.m
         # An empty ccCharHit list (initHitCheck1's first half; the town's ccModelHit stays).
-        for a in (inf_va(0x00378908), inf_va(0x0037890C), inf_va(0x00378910)):
+        for a in HIT_LIST:
             m.store(a, 4, 0)
         # rtownnpc.cpp's globals as a fresh boot leaves them (they outlive a visit to the town).
-        for a in (RTPC_CHATNUM, RTPC_CHATMESRAND, RTPC_CHATCNT, RTPC_CHATCNT + 4, RTPC_CHATCNT + 8):
+        for a in (RTPC_CHATNUM, RTPC_CHATCNT, RTPC_CHATCNT + 4, RTPC_CHATCNT + 8):
             m.store(a, 4, 0)
-        m.store(RTPC_TALKFLAG, 1, 0)
+        if not FIRST:
+            m.store(RTPC_CHATMESRAND, 4, 0)
+            m.store(RTPC_TALKFLAG, 1, 0)
         self.start(pos, dircz, scheme, mode, seed)
         if manual:
             m.store(AI, 1, 1)                     # manualSW
@@ -2481,11 +2549,13 @@ class TownPcsRun(Field):
         m = self.m
         h = lambda a: m.load(a, 2, True)            # noqa: E731
         b = lambda a: m.load(a, 1, True)            # noqa: E731
-        rand_tbl = m.load(RTPC_CHATMESRAND, 4)
-        tbls = [m.load(RTPC_CHATMES + 4 * k, 4) for k in range(4)]
+        # One conversation on Japan's Vol. 1, and nothing holds it.
+        rand_tbl = 0 if FIRST else m.load(RTPC_CHATMESRAND, 4)
+        tbls = [] if FIRST else [m.load(RTPC_CHATMES + 4 * k, 4) for k in range(4)]
         town = {"shown": m.load(EV + 0x18, 4, True), "chatnum": m.load(RTPC_CHATNUM, 4, True),
                 "chatcnt": [m.load(RTPC_CHATCNT + 4 * k, 4) for k in range(3)],
-                "chatmes": tbls.index(rand_tbl) if rand_tbl in tbls else 0, "talk": m.load(RTPC_TALKFLAG, 1),
+                "chatmes": tbls.index(rand_tbl) if rand_tbl in tbls else 0,
+                "talk": 0 if FIRST else m.load(RTPC_TALKFLAG, 1),
                 "mti": m.load(MTI, 4)}
         pcs = []
         for o in self.pcs:
@@ -2504,9 +2574,11 @@ class TownPcsRun(Field):
                     assert not crystal or ("se3d", o, 167, 40) in mine, mine
                     events.append(["vanish", int(crystal)])
                 elif e[0] == "afterdrain":
-                    # Then effVirusCrystal and effRemoveTrap(pos, 103, 121) at its place.
+                    # Then effVirusCrystal and effRemoveTrap(pos, 103, 121) at its place (Vol. 1's
+                    # effects of those are numbered 8 lower).
                     at = tuple(self.rvec(o + 0x40)[:2])
-                    assert ("crystalv", at) in self.events and ("removetrap", at, 103, 121) in self.events
+                    trap = ("removetrap", at, 95, 113) if FIRST else ("removetrap", at, 103, 121)
+                    assert ("crystalv", at) in self.events and trap in self.events
                     events.append(["drained"])
             pcs.append({
                 "row": h(m.load(o, 4) + 0xC), "pos": self.rvec(o + 0x40), "posp": self.rvec(o + 0x50),
@@ -2522,7 +2594,7 @@ class TownPcsRun(Field):
                 "disp": flags >> 4 & 1, "freeze": flags >> 2 & 1, "listed": self.listed.get(o, 0),
                 "drawn": int(("pcdraw", anm) in self.events), "anim": self.anm[anm][0], "time": self.anm[anm][1],
                 "hitsw": m.load(o + 0x160, 4), "hitpos": self.rvec(o + 0x180), "offset": self.rvec(o + 0x190),
-                "mask2": m.load(o + 0x168, 4), "shop": h(o + 0x2BA), "mdeg": m.load(o + 0x298, 4),
+                "mask2": m.load(o + 0x168, 4), "shop": -1 if FIRST else h(o + 0x2BA), "mdeg": m.load(o + 0x298, 4),
                 "crflag": m.load(o + 0x2D1 + L4, 1), "events": events})
             if LATER:
                 pcs[-1].update({"search": m.load(o + 0x2D6, 1), "stage": h(o + 0x2BE), "glimmer": h(o + 0x2BC),
@@ -2534,7 +2606,7 @@ class TownPcsRun(Field):
         """ccSpcChar::HitCheck(movePos) for Kite (width, nowSpeed, runFlag, his AI's manualSW) at pos
         with bodies [(pos, radius, kind)] in the character list before his: as pchit prints it."""
         m = self.m
-        for a in (inf_va(0x00378908), inf_va(0x0037890C), inf_va(0x00378910)):
+        for a in HIT_LIST:
             m.store(a, 4, 0)
         for bp, br, kind in bodies:
             ch = self.malloc(m, 0x50)
@@ -2621,7 +2693,7 @@ class TownPcsRun(Field):
         m = self.m
         m.mem[GAME:GAME + 0x88] = bytes(0x88)
         m.store(GAME + 0x20, 4, town)
-        for a in (inf_va(0x00378908), inf_va(0x0037890C), inf_va(0x00378910)):
+        for a in HIT_LIST:
             m.store(a, 4, 0)
         ec = self.malloc(m, 0x40)
         m.store(ENTCTRL_P, 4, ec)
@@ -2823,7 +2895,8 @@ class TownPcsAgainstGame(unittest.TestCase):
                 stats["chat"] += sum(e[0] == "chat" for e in pc["events"])
                 stats["transfer"] += sum(e[0] == "transfer" for e in pc["events"])
                 stats["turned back"] += pc["crflag"] != 0
-                stats["at a shop"] += pc["act"] == 4 and pc["shop"] >= 0
+                stats["at a shop"] += pc["act"] == 4 and (pc["proc"] > 0 if FIRST else pc["shop"] >= 0)
+                stats["gave up"] += pc["act"] == 1 and pc["crflag"] != 0
                 stats["pushed by kite"] += pc["hitflag"] != 0 and f32(pc["pldist"]) < 160
                 stats["held back by the ten"] += pc["act"] == 0 and town["shown"] >= 10
                 stats["searching"] += pc.get("search", 0) != 0
@@ -2844,7 +2917,7 @@ class TownPcsAgainstGame(unittest.TestCase):
                 self.assertEqual({"town": want[0], "pcs": want[1]}, port, "%s add before frame %d" % (label, frame))
                 continue
             k, town, pcs = want
-            kw = {key: k[key] for key in port["kite"]}
+            kw = {key: k.get(key, port["kite"][key] if EARLY else None) for key in port["kite"]}
             if kw != port["kite"]:
                 diff = [key for key in kw if kw[key] != port["kite"][key]]
                 self.fail("%s frame %d kite %s\n game %s\n port %s" % (
@@ -2988,14 +3061,15 @@ class TownPcsAgainstGame(unittest.TestCase):
 
         def block(i, kite, pcs):
             # Stand in a walking PC's way, 150 ahead of it toward its landmark, then push into it;
-            # from frame 200 hold the walker nearest the plaza still for 150 frames (it turns back).
+            # from frame 200 hold the walker nearest the plaza still for 150 frames (it turns back; on
+            # Japan's Vol. 1 for 400, until it gives up).
             if i < 74:
                 return 0, 0
             if i == 200:
                 j = min((j for j, pc in enumerate(pcs) if pc["act"] == 3),
                         key=lambda j: math.dist([0, 5600], [f32(v) for v in pcs[j]["pos"][:2]]))
                 held.update(slot=j, pos=pcs[j]["pos"])
-            acts = [("pos", held["slot"], *held["pos"])] if held and i < 350 else []
+            acts = [("pos", held["slot"], *held["pos"])] if held and i < (600 if FIRST else 350) else []
             walking = [pc for pc in pcs if pc["act"] == 3]
             if not walking:
                 return 0, 0, acts
@@ -3012,6 +3086,7 @@ class TownPcsAgainstGame(unittest.TestCase):
             seen.update(self.later_pcs(g))
         print("TownPcsAgainstGame", dict(seen))
         later = ("searching", "gone for the race", "vanished", "crystal", "search", "act 8", "act 9") if LATER else ()
+        later += ("gave up",) if FIRST else ()
         for k in ("act 0", "act 1", "act 2", "act 3", "act 4", "act 5", "drawn", "pushed", "chat", "transfer",
                   "kite touched a pc", "pushed by kite", "turned back", "at a shop", "infl", "add", "ev") + later:
             self.assertGreater(seen[k], 0, k)

@@ -130,10 +130,13 @@ it is now.
 - **evmng.cpp** is done: the 27 of 156 instructions that act differently, the
   notices, the movie captions and the loading card
   ([Event scripts](../docs/engine/japanese-vol1.md#event-scripts)).
-- **player.cpp and the camera** are next. Kite's own walk, what he collides
-  with, his hit switch during an arrival, the near fade, and the camera, whose
-  eye sits on his head bone. `test_evchar_rs.py` names the fields it leaves
-  out until then (`PENDING`).
+- **player.cpp and the camera** are done
+  ([Kite's movement](../docs/engine/japanese-vol1.md#kites-movement)).
+- **rtownnpc.cpp and the towns' routes** are done
+  ([the town's player characters](../docs/engine/japanese-vol1.md#the-towns-player-characters)).
+- **The party's AI** (`ccAI`) is next: some 80 of its functions act differently,
+  and it lacks some 50 of America's. Until then `test_battle_kite_rs.py` and
+  `test_battle_fellow_rs.py` cannot run on Vol. 1.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects.** America's particle textures 59 to 66 are new, so every id from
   67 on is 8 lower in Vol. 1. The tables have its own; the ids written in the
@@ -148,6 +151,20 @@ For step 5: Parody Mode's scenes and voices (`STR1P.BIN`, `EVVOL1P.BIN`), and
 the staff roll, whose letters are scrambled with `ccGetRandomSJIS`. For step
 6: Vol. 2's mailer has a reply window between Vol. 1's and the later one, and
 each volume's own numbers for its scenes.
+
+Vol. 2's camera and party are between the two as well. Seen while Vol. 1's
+were read, not ported:
+
+- `cameraSetEyeLevel` tests the buttons, not only their pressure: L1 and R1
+  give -384 - 1.5 (v - 10) and 384 + 1.5 (v - 10), and 500 either way at
+  pressure 0. It has no reversed up and down.
+- The button that leaves the eye view is the save's cancel (+0x8410).
+- `ccRestoreSpcCondition` looks at field 13 as America's does, but in any area.
+- `HitCheck` asks `CheckEventArea` in every area, not only in a field.
+- Kite's matrix is set after his acts, so the eye uses the head's place of the
+  frame before.
+- `ccCheckTargetRange` is Vol. 1's, with America's test for the gate.
+- `ManualModeAI` has a test of its own.
 
 ## Vol. 1's list
 

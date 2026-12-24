@@ -8,7 +8,7 @@
 //! ported code. The acts and the frame are in docs/engine/battle.md ("Kite").
 
 use piney_data::save::SaveData;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::chara::{Char, Env, spc_flag};
 use crate::event::{Event, Events, Who};
@@ -327,10 +327,13 @@ pub trait KiteWorld: World + Runtime {
     /// from his eyes; turns `angle`.
     fn camera_set_eye_level(&mut self, pos_eye: V4, angle: &mut V4);
     /// `cameraSetManual(posView)` (main 0x00161820): the following camera
-    /// on his head.
-    fn camera_set_manual(&mut self, pos_view: V4);
+    /// on his head; `wiped` is the `checkPartyAnnihilation()` it asks.
+    fn camera_set_manual(&mut self, pos_view: V4, wiped: bool);
+    /// Where his head's bone (`OBJ_t0 head`) is as he stands posed: the
+    /// eyes of Japan's first two volumes.
+    fn head(&mut self, me: usize) -> Option<V4>;
     /// `cameraSet()` (main 0x00161260): the view matrix.
-    fn camera_set(&mut self);
+    fn camera_set(&mut self, pos: V4);
     /// `ccSpcChar::HitCheck(movePos)` (gcmn 0x0059ee20) on Kite (`ch`, his
     /// body `hit`, `nowSpeed`, his AI's `manualSW`): the move pushed out of
     /// the other bodies and slid along the walls. Returns the touch bits
@@ -425,6 +428,16 @@ pub fn from_spc(scene: &mut Scene, crew: &Crew, me: usize) {
 }
 
 impl Cx<'_> {
+    /// Japan's Vol. 1, the first cut of his code.
+    fn first(&self) -> bool {
+        self.t.volume.revision() == Revision::InfJp
+    }
+
+    /// Japan's Vols. 1 and 2, before America's Vol. 1.
+    fn early(&self) -> bool {
+        self.t.volume.revision() < Revision::Inf
+    }
+
     fn ch(&mut self, me: usize) -> &mut Char {
         &mut self.scene.chars[me]
     }
@@ -684,11 +697,14 @@ impl<W: KiteWorld + NaviWorld> KiteWorld for Host<'_, W> {
     fn camera_set_eye_level(&mut self, pos_eye: V4, angle: &mut V4) {
         self.world.camera_set_eye_level(pos_eye, angle)
     }
-    fn camera_set_manual(&mut self, pos_view: V4) {
-        self.world.camera_set_manual(pos_view)
+    fn camera_set_manual(&mut self, pos_view: V4, wiped: bool) {
+        self.world.camera_set_manual(pos_view, wiped)
     }
-    fn camera_set(&mut self) {
-        self.world.camera_set()
+    fn head(&mut self, me: usize) -> Option<V4> {
+        self.world.head(me)
+    }
+    fn camera_set(&mut self, pos: V4) {
+        self.world.camera_set(pos)
     }
     fn hit_check(
         &mut self,
@@ -745,7 +761,7 @@ pub fn set_target_dist(volume: Volume, scene: &mut Scene, me: usize, p: &mut Pla
 
 /// `ccPlayer::SetTargetDirc()` (gcmn 0x0059aa90): the heading to
 /// `targetChar` (`dircTg`, `atan2f(dx, -dy)`), which he turns to unless
-/// the camera is the eye view; his AI in manual mode takes it too
+/// the camera is the eye view (always, on Japan's first two); his AI in manual mode takes it too
 /// (`ccAI::SetDircZ` 0x00581500). A target down is dropped; none, or
 /// himself, changes nothing.
 pub fn set_target_dirc(cx: &mut Cx, me: usize) {
@@ -761,7 +777,7 @@ pub fn set_target_dirc(cx: &mut Cx, me: usize) {
     let m = cx.scene.chars[me].pos;
     let dy = sub(t[1], m[1]);
     cx.p.dirc_tg = geom::atan2f(sub(t[0], m[0]), mul(geom::MINUS_ONE, dy));
-    if cx.w.camera_type() != 1 {
+    if cx.early() || cx.w.camera_type() != 1 {
         let d = cx.p.dirc_tg;
         cx.spc(me).dirc[2] = d;
     }
@@ -794,6 +810,14 @@ fn start_arms_effect(cx: &mut Cx, me: usize, sid: i32) {
     }
 }
 
+/// `ccSpcChar::ClearArmsEffect()` (gcmn 0x0059e3b0), which Japan's Vol. 1
+/// does not have yet.
+fn clear_arms_effect(cx: &mut Cx) {
+    if !cx.first() {
+        cx.out(Out::ClearArmsEffect);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // AnimCtrl
 
@@ -801,8 +825,10 @@ fn start_arms_effect(cx: &mut Cx, me: usize, sid: i32) {
 /// after the camera: the act from the skill, the stick and the conditions
 /// (the combo, the fidget, the ghost's and the revival's fades, the jump
 /// table at 0x006f07e0 when a clip ends), then the act's clip and its notes.
-/// The acts are in docs/engine/battle.md ("Kite").
+/// The acts are in docs/engine/battle.md ("Kite"), Japan's Vol. 1's rules in
+/// docs/engine/japanese-vol1.md.
 pub fn anim_ctrl(cx: &mut Cx, me: usize) {
+    let first = cx.first();
     set_target_dist(cx.t.volume, cx.scene, me, cx.p);
     let ch = &cx.scene.chars[me];
     if ch.skill_id == 1
@@ -821,12 +847,15 @@ pub fn anim_ctrl(cx: &mut Cx, me: usize) {
         }
     }
     if cx.flags(me) & PAUSE != 0 && matches!(cx.act(me), act::WALK | act::RUN) {
-        let a = if cx.game.area == 0 { act::IDLE } else { act::IDLE_FIELD };
+        let a = if cx.game.area == 0 && !first { act::IDLE } else { act::IDLE_FIELD };
         cx.set_act(me, a);
         cx.clear(me, RESTRAINT);
         cx.ch(me).spc_char.attack = 0;
         cx.set(me, STOP);
-        cx.clear(me, MOVE | RUN | TRAJECTORY);
+        cx.clear(me, MOVE | TRAJECTORY);
+        if !first {
+            cx.clear(me, RUN);
+        }
     }
     skill_state(cx, me);
     let c = &cx.scene.chars[me];
@@ -884,11 +913,13 @@ pub fn anim_ctrl(cx: &mut Cx, me: usize) {
         let name = cx.kt.anim(a).to_string();
         cx.w.anim_set(me, AnmSlot::Main, &name);
     }
-    // The walk and run clips play faster with the lean.
+    // The walk and run clips play faster with the lean (and on every disc
+    // but Japan's Vol. 1 faster again, 1.375 and 1.1 times).
     let speed_rate = cx.spc(me).speed_rate;
     let speed_value = cx.scene.chars[me].cond.speed_value;
     let spd = |k: F| geom::fptoui(mul(0x4380_0000, mul(mul(k, speed_rate), speed_value))) as u16;
     cx.p.frame_spd = match a {
+        act::RUN | act::WALK if first => spd(ONE),
         act::RUN => spd(0x3fb0_0000),
         act::WALK => spd(0x3f8c_cccd),
         _ => 256,
@@ -929,7 +960,7 @@ fn skill_state(cx: &mut Cx, me: usize) {
     let ss = cx.scene.chars[me].skill_status;
     if ss & 1 != 0 {
         let sid = cx.scene.chars[me].skill_id;
-        let aimed = sid == 180 || cx.scene.chars[me].target_char.is_some_and(|t| cx.scene.listed(t));
+        let aimed = cx.first() || sid == 180 || cx.scene.chars[me].target_char.is_some_and(|t| cx.scene.listed(t));
         if !aimed {
             cx.skill_request(me, None, 0);
             cx.ch(me).spc_char.attack = 0;
@@ -989,7 +1020,7 @@ fn skill_state(cx: &mut Cx, me: usize) {
             return;
         }
         let ct = skill::check_type_of(cx.t, i32::from(cx.scene.chars[me].skill_id));
-        if ct != 0 && ct != 1 {
+        if ct != 0 && ct != 1 && !cx.first() {
             return;
         }
         let sid = i32::from(cx.scene.chars[me].skill_id);
@@ -1075,7 +1106,8 @@ fn anim_ended(cx: &mut Cx, me: usize) {
             if !cx.manual(me) {
                 entry_cmnd(cx.scene, me);
             }
-            if cx.cond(me, cond::DEAD) == 0 {
+            // On Japan's Vol. 1 it has been on since he was made.
+            if cx.cond(me, cond::DEAD) == 0 && !cx.first() {
                 hit_switch(cx, me, true);
             }
         }
@@ -1140,7 +1172,7 @@ fn down_and_up(cx: &mut Cx, me: usize) {
                         cx.clear(me, RESTRAINT);
                         cx.ch(me).spc_char.cnt = 0;
                         cx.set(me, GHOST);
-                        cx.out(Out::ClearArmsEffect);
+                        clear_arms_effect(cx);
                         0x3f00_0000
                     }
                 } else {
@@ -1184,7 +1216,7 @@ fn down_and_up(cx: &mut Cx, me: usize) {
             cx.ch(me).spc_char.cnt = 0;
             cx.clear(me, GHOST);
             cx.ch(me).cond.v[cond::DEAD] = 0;
-            cx.out(Out::ClearArmsEffect);
+            clear_arms_effect(cx);
             ONE
         };
         cx.ch(me).spc_char.cloak = cloak;
@@ -1215,8 +1247,8 @@ fn start_stop(cx: &mut Cx, me: usize) {
 
 /// Act 13, arriving: nothing drawn until frame 50 (20 by warp), the
 /// arrival's effect at 30 (0), a fade in to 70 (40), then the act ends;
-/// a ghost at half. From Mutation on a warp's fade runs to 50 and the act
-/// ends after 60.
+/// a ghost at half (not on Japan's first two). From Mutation on a warp's
+/// fade runs to 50 and the act ends after 60.
 fn arrive(cx: &mut Cx, me: usize) {
     let warp = cx.input.warp;
     let later = cx.t.volume.later();
@@ -1226,7 +1258,7 @@ fn arrive(cx: &mut Cx, me: usize) {
         _ => (30, 50, 70, 70),
     };
     let n = cx.spc(me).act_cnt;
-    let ghost = cx.flags(me) & GHOST != 0;
+    let ghost = cx.flags(me) & GHOST != 0 && !cx.early();
     let mut cloak = 0;
     if n == eff {
         cx.out(if warp { Out::WarpTransfer } else { Out::Transfer });
@@ -1246,13 +1278,15 @@ fn arrive(cx: &mut Cx, me: usize) {
 }
 
 /// Act 12, leaving through a gate: the effect and his body off the
-/// collision at frame 1, a fade out from 22 to 41, the act ends at 141.
+/// collision (where it stays on Japan's Vol. 1) at frame 1, a fade out from 22 to 41, the act ends at 141.
 fn gate_out(cx: &mut Cx, me: usize) {
     let n = cx.spc(me).act_cnt;
     let mut cloak = 0;
     if n == 1 {
         cx.out(Out::Transfer);
-        hit_switch(cx, me, false);
+        if !cx.first() {
+            hit_switch(cx, me, false);
+        }
     } else if n >= 141 {
         cx.ch(me).anm_flag = 1;
     } else if n >= 22 {
@@ -1335,7 +1369,8 @@ const K5: F = 0x40a0_0000;
 /// stick; held, asleep or paralysed he does not move (returns 0). `ctrlType`
 /// 0 walks or runs against the camera's heading, 1 steers (the stick's x
 /// turns him, its y drives him), other types back along the stick. He faces
-/// the move's heading unless the camera is the eye view. The formulas are in
+/// the move's heading unless the camera is the eye view (where Japan's first
+/// two do not call this). The formulas are in
 /// docs/engine/field-game.md ("ControlMove") and docs/engine/battle.md.
 pub fn control_move(cx: &mut Cx, me: usize) -> i32 {
     let r = control_move_body(cx, me);
@@ -1461,7 +1496,7 @@ fn control_move_body(cx: &mut Cx, me: usize) -> i32 {
             pos[1] = sub(pos[1], dy);
         }
     }
-    if cx.w.camera_type() != 1 && !geom::eq(power, 0) {
+    if (cx.early() || cx.w.camera_type() != 1) && !geom::eq(power, 0) {
         cx.spc(me).dirc[2] = geom::deg2rad(s0);
     }
     1
@@ -1501,7 +1536,8 @@ pub fn map_loop_adjust_pos(cx: &mut Cx, me: usize) {
 
 /// `ccPlayer::CameraPosCalc()` (gcmn 0x0059ba20): the camera's target and
 /// his eyes 140 above his feet, the eye view's heading his. Nothing while
-/// `cameraFlag` keeps the camera off him.
+/// `cameraFlag` keeps the camera off him. On Japan's first two the eyes are
+/// 5 above the bone of his head, posed as the last frame left him.
 fn camera_pos_calc(cx: &mut Cx, me: usize) {
     if cx.p.camera_flag {
         return;
@@ -1510,19 +1546,28 @@ fn camera_pos_calc(cx: &mut Cx, me: usize) {
     let head = [pos[0], pos[1], add(pos[2], K140), ONE];
     cx.p.pos_view = head;
     cx.p.pos_eye = head;
+    if cx.early()
+        && let Some(bone) = cx.w.head(me)
+    {
+        cx.p.pos_eye = [bone[0], bone[1], add(bone[2], K5), ONE];
+    }
     cx.p.angle[2] = cx.spc(me).dirc[2];
 }
 
 /// `ccPlayer::CameraPosSet()` (gcmn 0x0059bac0): the eye view from his
 /// eyes (his heading follows its turn and `lostHeadFlag` hides him while
 /// the field camera is active), else the camera on his head; then the
-/// view (`cameraSet`).
+/// view (`cameraSet`). On Japan's first two the view turns by itself, his
+/// heading staying, and stops him.
 fn camera_pos_set(cx: &mut Cx, me: usize) {
     if !cx.p.camera_flag {
         if cx.w.camera_type() == 1 {
             let eye = cx.p.pos_eye;
             cx.w.camera_set_eye_level(eye, &mut cx.p.angle);
-            if cx.w.camera_id() == crate::camera::CamId::Field {
+            if cx.early() {
+                cx.set(me, flag::LOST_HEAD);
+                cx.clear(me, MOVE);
+            } else if cx.w.camera_id() == crate::camera::CamId::Field {
                 cx.set(me, flag::LOST_HEAD);
                 let z = cx.p.angle[2];
                 cx.spc(me).dirc[2] = z;
@@ -1531,11 +1576,13 @@ fn camera_pos_set(cx: &mut Cx, me: usize) {
             }
         } else {
             let v = cx.p.pos_view;
-            cx.w.camera_set_manual(v);
+            let wiped = cx.party.annihilated(cx.scene);
+            cx.w.camera_set_manual(v, wiped);
             cx.clear(me, flag::LOST_HEAD);
         }
     }
-    cx.w.camera_set();
+    let pos = cx.scene.chars[me].pos;
+    cx.w.camera_set(pos);
 }
 
 /// The stats a buff or debuff times out on (`ConditionTimeCount`): pEva,
@@ -1699,8 +1746,10 @@ pub fn read_sys_msg2(crew: &mut Crew, me: usize, battle_won: bool) {
 /// AI on the bus, `CalcReal`, the down count, `ControlMove` or, in manual
 /// mode, charmed or confused, `ccAI::Brains`; `HitCheck`, `CollisionTest`,
 /// `MapLoopAdjustPos`, the camera, `AnimCtrl`, the matrix and the draw.
-/// The order is in docs/engine/battle.md ("Kite").
+/// The order is in docs/engine/battle.md ("Kite"), Japan's Vol. 1's in
+/// docs/engine/japanese-vol1.md.
 pub fn main(cx: &mut Cx, me: usize) {
+    let first = cx.first();
     if cx.crew.ais.get(&me).is_some_and(|a| a.sys_msg.id == -1) {
         cx.crew.add_entry(me);
         let id = cx.crew.sys_msg_id(me);
@@ -1718,10 +1767,13 @@ pub fn main(cx: &mut Cx, me: usize) {
     let dead = i32::from(cx.cond(me, cond::DEAD));
     calc_real(cx, me, dead);
     result_of_conditions(&cx.scene.chars[me], cx.p);
+    if first {
+        lie_down(cx, me);
+    }
     if crate::chara::check_level_up(cx.t, &mut cx.scene.chars[me]) != 0 && cx.act(me) != act::HELD {
         cx.out(Out::LevelUp);
     }
-    if cx.crew.ais.contains_key(&me) {
+    if cx.crew.ais.contains_key(&me) && !first {
         to_spc(cx.scene, cx.crew, me);
         cx.ai().level_check(me);
         from_spc(cx.scene, cx.crew, me);
@@ -1733,12 +1785,15 @@ pub fn main(cx: &mut Cx, me: usize) {
         let s = cx.crew.spc.entry(me).or_default();
         cx.w.gate_hacking_out(me, &mut cx.scene.chars[me], cx.p, s);
     }
+    if first {
+        set_matrix(cx, me);
+    }
     camera_pos_calc(cx, me);
     camera_pos_set(cx, me);
     anim_ctrl(cx, me);
-    let c = &cx.scene.chars[me];
-    let (pos, dirc) = (c.pos, cx.crew.spc.get(&me).map_or(VF0, |s| s.dirc));
-    cx.out(Out::Matrix { pos, dirc });
+    if !first {
+        set_matrix(cx, me);
+    }
     let c = &cx.scene.chars[me];
     let (attack, pause) = (i32::from(c.spc_char.attack), c.spc_char.flags & PAUSE != 0);
     cx.out(Out::PlayerWork { attack, pause });
@@ -1753,16 +1808,16 @@ pub fn main(cx: &mut Cx, me: usize) {
         let pos = cx.scene.chars[me].pos;
         let s = cx.crew.spc.entry(me).or_default();
         let st = s.set_transparency;
-        if cx.w.draw(me, pos, st, &mut s.transparency) {
-            let d = cx.cond(me, cond::DEAD);
-            let alive = d == 0 || (cx.flags(me) & GHOST != 0 && d == 4);
-            if alive && !matches!(cx.act(me), 12 | 13 | 14 | 24) {
-                cx.out(Out::ArmsEffect);
-            } else {
-                cx.out(Out::ClearArmsEffect);
-            }
+        let drawn = cx.w.draw(me, pos, st, &mut s.transparency);
+        let there = match cx.cond(me, cond::DEAD) {
+            0 => true,
+            4 => first || cx.flags(me) & GHOST != 0,
+            _ => false,
+        };
+        if (drawn || cx.early()) && there && !matches!(cx.act(me), 12 | 13 | 14 | 24) {
+            cx.out(Out::ArmsEffect);
         } else {
-            cx.out(Out::ClearArmsEffect);
+            clear_arms_effect(cx);
         }
     }
     if !cx.manual(me) && cx.w.trans_mode() {
@@ -1780,6 +1835,33 @@ pub fn main(cx: &mut Cx, me: usize) {
     to_spc(cx.scene, cx.crew, me);
 }
 
+/// `anm->SetMatrix_PosRotZYX`: his model's root where he stands.
+fn set_matrix(cx: &mut Cx, me: usize) {
+    let pos = cx.scene.chars[me].pos;
+    let dirc = cx.crew.spc.get(&me).map_or(VF0, |s| s.dirc);
+    cx.out(Out::Matrix { pos, dirc });
+}
+
+/// Downed (`dead` 2), he falls for `cnt` frames, then lies there (`dead` 3).
+fn lie_down(cx: &mut Cx, me: usize) {
+    if cx.cond(me, cond::DEAD) != 2 {
+        return;
+    }
+    let c = cx.ch(me);
+    let old = c.spc_char.cnt;
+    c.spc_char.cnt = old.wrapping_sub(1);
+    if old < 0 {
+        c.spc_char.cnt = 0;
+        c.anm_flag = 1;
+        c.spc_char.act_num = act::LYING;
+        c.spc_char.act_num_old = act::LYING;
+        c.cond.v[cond::DEAD] = 3;
+        let pos = c.pos;
+        cx.out(Out::OpenBox { pos });
+        cx.out(Out::OpenBox { pos });
+    }
+}
+
 /// `Main` from the moving floor to `MapLoopAdjustPos`: what moves him.
 fn motion(cx: &mut Cx, me: usize) {
     if !cx.manual(me) && cx.w.trans_mode() {
@@ -1794,22 +1876,11 @@ fn motion(cx: &mut Cx, me: usize) {
         ch.pos_p = pp;
         ch.pos = w;
     }
-    if cx.cond(me, cond::DEAD) == 2 {
-        let c = cx.ch(me);
-        let old = c.spc_char.cnt;
-        c.spc_char.cnt = old.wrapping_sub(1);
-        if old < 0 {
-            c.spc_char.cnt = 0;
-            c.anm_flag = 1;
-            c.spc_char.act_num = act::LYING;
-            c.spc_char.act_num_old = act::LYING;
-            c.cond.v[cond::DEAD] = 3;
-            let pos = c.pos;
-            cx.out(Out::OpenBox { pos });
-            cx.out(Out::OpenBox { pos });
-        }
+    if !cx.first() {
+        lie_down(cx, me);
     }
-    if cx.party.annihilated(cx.scene) {
+    let wiped = cx.party.annihilated(cx.scene);
+    if wiped && !cx.early() {
         cx.clear(me, MOVE | RUN);
     } else if cx.manual(me) || cx.cond(me, cond::CHARM) != 0 || cx.cond(me, cond::CONFUSION) != 0 {
         to_spc(cx.scene, cx.crew, me);
@@ -1842,10 +1913,14 @@ fn motion(cx: &mut Cx, me: usize) {
         s.move_pos[1] = mul(neg(v), geom::cosf(heading));
     } else {
         let d = cx.cond(me, cond::DEAD);
-        if cx.p.prog_ctrl_flag == 0 && matches!(d, 0 | 4 | 5) {
+        // Japan's first two hold him still in the eye view.
+        let stands = cx.early() && (wiped || cx.w.camera_type() == 1);
+        if cx.p.prog_ctrl_flag == 0 && matches!(d, 0 | 4 | 5) && !stands {
             control_move(cx, me);
         }
-        if let Some(a) = cx.crew.ais.get_mut(&me) {
+        if !cx.first()
+            && let Some(a) = cx.crew.ais.get_mut(&me)
+        {
             a.target_flag = 0;
         }
         let won = cx.t.volume.later() && cx.game.spc_battle_condition == 5;
@@ -2068,9 +2143,11 @@ fn actuate(kt: &KiteTables, a: i16, dmg: i32) -> Option<Out> {
 /// `ccPlayerMenuCheck()` (gcmn 0x0059cd70), before `ccThGameCtrl` opens a
 /// menu: the party not wiped out, Kite's running skill interruptible or
 /// none (`ccSkillCheck(plw) < 2`: `skill_check`, [`flow::Skills::check`]),
-/// and neither leaving nor arriving (acts 12, 13).
-pub fn menu_check(party: &Party, scene: &Scene, me: usize, skill_check: i32) -> bool {
-    if party.annihilated(scene) || skill_check >= 2 {
+/// and neither leaving nor arriving (acts 12, 13), nor on Japan's first two
+/// in the eye view (`camera_type` 1).
+pub fn menu_check(volume: Volume, party: &Party, scene: &Scene, me: usize, skill_check: i32, camera_type: i32) -> bool {
+    let looks = volume.revision() < Revision::Inf && camera_type == 1;
+    if party.annihilated(scene) || skill_check >= 2 || looks {
         return false;
     }
     !matches!(scene.chars[me].spc_char.act_num, 12 | 13)

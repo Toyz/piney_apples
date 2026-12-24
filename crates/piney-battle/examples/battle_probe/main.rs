@@ -1214,7 +1214,7 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
         Op::Condadj { act_num_old } => {
             s.chars[me].spc_char.act_num_old = act_num_old;
             let mut e = Vec::new();
-            affect::condition_adjustment(&mut s.chars[me], Who::Char(me), &mut e);
+            affect::condition_adjustment(tables.volume, &mut s.chars[me], Who::Char(me), &mut e);
             ev = e;
             let sc = &s.chars[me].spc_char;
             extra = format!(
