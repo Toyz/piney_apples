@@ -489,7 +489,7 @@ impl Codex {
         if !e.effects.is_empty() {
             out.push(Section::lines(
                 "Added effects",
-                e.effects.iter().map(|&(f, v)| vec![text(effect_rule(f, v))]).collect(),
+                e.effects.iter().map(|&(f, v)| vec![text(self.effect_rule(f, v))]).collect(),
             ));
         }
         if let Some(b) = e.behaviour {
@@ -752,9 +752,13 @@ impl Codex {
             lines.push(and_links(wants));
         }
         match GiftRule::of(self.volume) {
-            GiftRule::Price if !lines.is_empty() => lines.push(vec![text(format!(
-                "Worth {GIFT_WANTED} to them, the most thanks; any other gift is worth its price at their rate for its kind"
-            ))]),
+            GiftRule::Price if !lines.is_empty() => {
+                // Japan's Vol. 1 has no rates by kind.
+                let rate = if self.volume.first() { "" } else { " at their rate for its kind" };
+                lines.push(vec![text(format!(
+                    "Worth {GIFT_WANTED} to them, the most thanks; any other gift is worth its price{rate}"
+                ))]);
+            }
             GiftRule::Price => {}
             GiftRule::Weighed if crate::sources::blank_gift_row(f, usize::from(id)) => {
                 // A blank entry is category 0, id 0: item code 0.
@@ -799,7 +803,8 @@ impl Codex {
 
     /// The Exdefense guards: no damage (so no protect either) from a kind
     /// of attack while the defence against it is not lowered below the
-    /// row's. From Mutation on, bit 0x100 turns them off.
+    /// row's. From Mutation on, bit 0x100 turns them off; Japan's Vol. 1
+    /// has none.
     fn guard_lines(&self, e: &crate::enemies::Enemy) -> Vec<Vec<Piece>> {
         if e.guards.is_empty() {
             return Vec::new();
@@ -816,6 +821,25 @@ impl Codex {
                 ))]
             })
             .collect()
+    }
+
+    /// An added effect of a foe's attacks, as `battle_effects` rolls it on a
+    /// physical hit by an attack that costs no SP.
+    fn effect_rule(&self, f: items::Effect, v: i16) -> String {
+        use items::Effect;
+        let c = chance(v);
+        match f {
+            Effect::Critical => format!("Critical hit {v}: a {c} chance its hit does double damage"),
+            Effect::Death => {
+                let spared = if self.volume.first() { "" } else { " (never a boss's)" };
+                format!("Death {v}: a {c} chance its hit takes at least three quarters of the target's HP{spared}")
+            }
+            Effect::DrainHp => format!("Life drain {v}: a {c} chance it takes half the damage as HP"),
+            Effect::DrainSp => format!("Skill drain {v}: a {c} chance it takes half the damage from the target's SP"),
+            Effect::NoDamage => format!(
+                "No damage {v}: a hit on it does nothing at a chance of the attacker's own No damage plus 1 in 100 (the game reads the attacker's value); its own {v} is the chance its hit does nothing to a target that has No damage"
+            ),
+        }
     }
 
     /// A town PC's trades: where it stands, what it offers and for what,
@@ -1016,7 +1040,7 @@ impl Codex {
             parts: vec![Part::Table(Table { caption: "Where each enemy appears".into(), columns, rows })],
         };
         let mut treasure = Vec::new();
-        for list in AreaList::ALL {
+        for &list in AreaList::of(self.volume) {
             let places: Vec<(Place, &Vec<ItemId>)> =
                 a.items.iter().filter(|(l, _, _)| *l == list).map(|(_, p, ids)| (*p, ids)).collect();
             let mut ids: Vec<ItemId> = places.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
@@ -1068,24 +1092,6 @@ pub(crate) fn or(names: &[String]) -> String {
 /// A chance read as `rand() % 100 <= value`: value + 1 in 100.
 fn chance(v: i16) -> String {
     format!("{} in 100", (i32::from(v) + 1).clamp(0, 100))
-}
-
-/// An added effect of a foe's attacks, as `battle_effects` rolls it on a
-/// physical hit by an attack that costs no SP.
-fn effect_rule(f: items::Effect, v: i16) -> String {
-    use items::Effect;
-    let c = chance(v);
-    match f {
-        Effect::Critical => format!("Critical hit {v}: a {c} chance its hit does double damage"),
-        Effect::Death => {
-            format!("Death {v}: a {c} chance its hit takes at least three quarters of the target's HP (never a boss's)")
-        }
-        Effect::DrainHp => format!("Life drain {v}: a {c} chance it takes half the damage as HP"),
-        Effect::DrainSp => format!("Skill drain {v}: a {c} chance it takes half the damage from the target's SP"),
-        Effect::NoDamage => format!(
-            "No damage {v}: a hit on it does nothing at a chance of the attacker's own No damage plus 1 in 100 (the game reads the attacker's value); its own {v} is the chance its hit does nothing to a target that has No damage"
-        ),
-    }
 }
 
 /// How a foe moves and fights, in the world's units and frames.

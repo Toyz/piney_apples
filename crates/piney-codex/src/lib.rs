@@ -386,10 +386,12 @@ fn open_servers(story: &story::Story) -> Vec<Server> {
 }
 
 /// The volumes whose tables the tools' copy holds (`work/data`), for the
-/// tests: none on a machine without the discs.
+/// tests: none on a machine without the discs, those the port does not play
+/// yet with `PINEY_UNFINISHED`.
 #[cfg(test)]
 pub(crate) fn test_volumes() -> Vec<Volume> {
-    Volume::PLAYED.into_iter().filter(|&v| piney_data::store::work_tables(v).join("battle.bin").is_file()).collect()
+    let there = |v: Volume| piney_data::store::work_tables(v).join("battle.bin").is_file();
+    Volume::ALL.into_iter().filter(|&v| v.taken() && there(v)).collect()
 }
 
 #[cfg(test)]
@@ -444,7 +446,8 @@ mod tests {
         for v in test_volumes() {
             let c = Codex::of(v);
             let k = &c.keywords;
-            assert!(k.words.len() > 300, "{v:?}");
+            // Japan's Vol. 1 lacks six.
+            assert!(k.words.len() > if v.first() { 294 } else { 300 }, "{v:?}");
             let mut fields = 0;
             let mut story_maps = 0;
             for s in k.stories.iter().filter(|s| s.server.is_some() && s.words.is_some()) {
@@ -546,10 +549,11 @@ mod tests {
                 check(&a, &format!("story {}", s.code));
                 deep += usize::from(a.floors > 5);
             }
-            assert!(deep >= 2, "{v:?}: {deep} story dungeons past floor 5");
             assert_eq!(k.story_area(108).map(|a| a.floors), Some(10), "{v:?}");
-            let want_125 = if v.later() { 15 } else { 10 };
-            assert_eq!(k.story_area(125).map(|a| a.floors), Some(want_125), "{v:?}");
+            // Japan's Vol. 1 ends its story areas at 117.
+            let want_125 = (!v.first()).then_some(if v.later() { 15 } else { 10 });
+            assert_eq!(k.story_area(125).map(|a| a.floors), want_125, "{v:?}");
+            assert_eq!(deep, 1 + usize::from(want_125.is_some()), "{v:?}: story dungeons past floor 5");
             // A sample of generated addresses on every server.
             let ids = |slot| k.words.iter().filter(move |w| w.slot == slot).map(|w| w.id);
             let (mut made, mut lakes) = (0, 0);
@@ -593,7 +597,9 @@ mod tests {
                 assert!(sections.iter().any(|s| s.title == "Protect"), "{v:?} {row}");
             }
             assert!(c.enemies.iter().any(|e| e.protect.is_some_and(|p| p.physical != p.magic)));
-            assert!(c.enemies.iter().any(|e| !e.guards.is_empty() && !e.effects.is_empty()));
+            // Japan's Vol. 1 has `itemRate` in Exdefense's place.
+            let guarded = c.enemies.iter().any(|e| !e.guards.is_empty() && !e.effects.is_empty());
+            assert_eq!(guarded, !v.first(), "{v:?}");
             assert!(c.enemies.iter().filter(|e| e.middle_boss).all(|e| e.gold == 0 && e.drained.is_some()));
             assert!(c.enemies.iter().any(|e| e.drained_form));
         }
@@ -701,8 +707,10 @@ mod tests {
         for v in test_volumes() {
             let c = Codex::of(v);
             assert_eq!(c.servers(), want(v), "{v:?}");
-            assert_eq!(c.server_label(Delta), "Δ Mac Anu");
-            assert_eq!(c.server_label(Omega), "Ω Lia Fail");
+            let (delta, omega) =
+                v.region().pick(("Δ Mac Anu", "Ω Lia Fail"), ("Δ(デルタ) マク・アヌ", "Ω(オメガ) リア・ファイル"));
+            assert_eq!(c.server_label(Delta), delta);
+            assert_eq!(c.server_label(Omega), omega);
             for i in &c.items {
                 for s in c.sources(i.id) {
                     match s {
@@ -829,17 +837,16 @@ mod tests {
     fn names_have_no_escapes_left() {
         for v in test_volumes() {
             let c = Codex::of(v);
-            let names = c
-                .enemies
-                .iter()
-                .map(|e| e.name.plain())
-                .chain(c.items.iter().map(|i| i.name.plain()))
-                .chain(c.skills.iter().map(|s| s.name.plain()));
-            for n in names {
+            let others = c.items.iter().map(|i| i.name.plain()).chain(c.skills.iter().map(|s| s.name.plain()));
+            // Japan's names of the foes a Data Drain cures hold signs of
+            // their own, `#` and `%` among them.
+            let foes = c.enemies.iter().map(|e| (e.name.plain(), v.first() && e.drained.is_some()));
+            for (n, signs) in foes.chain(others.map(|n| (n, false))) {
                 assert!(!n.chars().any(|ch| ch.is_control() || ('\u{f0000}'..).contains(&ch)), "{v:?} {n:?}");
-                assert!(!n.contains('#') && !n.contains('%'), "{v:?} {n:?}");
+                assert!(signs || !n.contains(['#', '%']), "{v:?} {n:?}");
             }
-            assert!(c.enemies.iter().any(|e| e.name.plain() == "Maga*umk\\ro"), "{v:?}");
+            let corrupted = v.region().pick("Maga*umk\\ro", "マガ#ム@ロ");
+            assert!(c.enemies.iter().any(|e| e.name.plain() == corrupted), "{v:?}");
         }
     }
 

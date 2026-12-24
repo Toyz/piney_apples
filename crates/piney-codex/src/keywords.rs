@@ -7,7 +7,7 @@
 //! itself (`piney_data::field::generate`) for a map.
 
 use piney_battle::enemy::entry::{self, EnemyLists};
-use piney_battle::rules::exp::{self, AreaInfo};
+use piney_battle::rules::exp::AreaInfo;
 use piney_data::area::{self, AreaCode, AreaTables, UNSET, WordAttrs};
 use piney_data::field;
 use piney_data::volume::Volume;
@@ -471,28 +471,11 @@ impl Keywords {
             _ => by_level + a.item_ofs,
         };
         let f = piney_data::tables::fieldui::of(self.volume);
-        let lists = [
-            f.item_box_list,
-            f.danger_item_box_list,
-            f.suka_item_box_list,
-            f.area_item_list,
-            f.idol_item_list,
-            f.idol_sub_item_list,
-        ];
         let mut items = Vec::new();
-        for (list, table) in AreaList::ALL.into_iter().zip(lists) {
+        for &list in AreaList::of(self.volume) {
             for &p in &places {
                 let at = AreaInfo { server: s, field_attr: attr, floor: p.floor(), base };
-                let mut got: Vec<ItemId> = (0..5)
-                    .map(|roll| {
-                        let (_, row, n) = exp::area_entry(list.kind(), &at, roll);
-                        exp::list_entry(table, row, n)
-                    })
-                    .filter_map(ItemId::of_code)
-                    .collect();
-                got.sort();
-                got.dedup();
-                items.push((list, p, got));
+                items.push((list, p, list.draws(self.volume, f, &at, story.is_some())));
             }
         }
         let story_map = story.is_some() && info.is_some_and(|e| e.model != 0);

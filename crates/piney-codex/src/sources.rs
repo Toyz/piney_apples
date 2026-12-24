@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use piney_battle::rules::exp::{self, AreaInfo};
 use piney_data::tables::types as gt;
 use piney_data::tables::{battle::Battle, fieldui::FieldUi, newgame::NewGame};
 use piney_data::volume::Volume;
@@ -37,7 +38,8 @@ impl Shop {
 /// by server and the field's element or by server alone: a treasure box's
 /// (`ItemBoxMenu`; the trapped list for a trapped box or one in eight), a
 /// set-off trap box's (`TrapBoxMenu`), an item object's (`ItemObjMenu`), a
-/// Gott statue's first item and its other two (`ItemIdolMenu`).
+/// Gott statue's first item and its other two (`ItemIdolMenu`). Japan's
+/// Vol. 1 has two: whatever is opened ([`AreaList::Opened`]) and a statue's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AreaList {
     Box,
@@ -46,11 +48,46 @@ pub enum AreaList {
     Area,
     Idol,
     IdolSub,
+    Opened,
 }
 
 impl AreaList {
-    pub const ALL: [AreaList; 6] =
-        [AreaList::Box, AreaList::DangerBox, AreaList::SukaBox, AreaList::Area, AreaList::Idol, AreaList::IdolSub];
+    /// The lists a volume's areas have.
+    pub fn of(volume: Volume) -> &'static [AreaList] {
+        use AreaList::*;
+        if volume.first() { &[Opened, Idol] } else { &[Box, DangerBox, SukaBox, Area, Idol, IdolSub] }
+    }
+
+    /// Its rows in the disc's data.
+    pub(crate) fn rows(self, f: &FieldUi) -> &'static [&'static [i32]] {
+        match self {
+            AreaList::Box => f.item_box_list,
+            AreaList::DangerBox => f.danger_item_box_list,
+            AreaList::SukaBox => f.suka_item_box_list,
+            AreaList::Area | AreaList::Opened => f.area_item_list,
+            AreaList::Idol => f.idol_item_list,
+            AreaList::IdolSub => f.idol_sub_item_list,
+        }
+    }
+
+    /// What it can give in an area: the entries a draw can fall on.
+    pub(crate) fn draws(self, volume: Volume, f: &FieldUi, at: &AreaInfo, story: bool) -> Vec<ItemId> {
+        let mut got: Vec<ItemId> = (0..5)
+            .map(|roll| {
+                let (row, n) = if volume.first() {
+                    exp::first_area_entry(self == AreaList::Idol, story, at, roll)
+                } else {
+                    let (_, row, n) = exp::area_entry(self.kind(), at, roll);
+                    (row, n)
+                };
+                exp::list_entry(self.rows(f), row, n)
+            })
+            .filter_map(ItemId::of_code)
+            .collect();
+        got.sort();
+        got.dedup();
+        got
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -60,6 +97,7 @@ impl AreaList {
             AreaList::Area => "item on the ground",
             AreaList::Idol => "Gott statue",
             AreaList::IdolSub => "Gott statue's second and third",
+            AreaList::Opened => "treasure box or breakable",
         }
     }
 
@@ -68,9 +106,15 @@ impl AreaList {
         self as i32
     }
 
-    /// Whether the list is by server and element (else by server alone).
-    pub fn by_element(self) -> bool {
-        !matches!(self, AreaList::SukaBox | AreaList::IdolSub)
+    /// Its rows a server: an element's fields each, or one for them all.
+    /// The seventh of [`AreaList::Opened`] is the story areas', which are
+    /// listed by their places.
+    fn a_server(self) -> usize {
+        match self {
+            AreaList::SukaBox | AreaList::IdolSub => 1,
+            AreaList::Opened => 7,
+            _ => 6,
+        }
     }
 }
 
@@ -186,7 +230,7 @@ impl Index {
     pub(crate) fn build(volume: Volume, b: &Battle, f: &FieldUi, n: &NewGame, pcs: &HashMap<u16, Text>) -> Index {
         let mut ix = Index::default();
         ix.shops(volume, f);
-        ix.area_lists(f);
+        ix.area_lists(volume, f);
         for (k, &code) in f.time_idol_item.iter().enumerate() {
             ix.source(ItemId::of_code(code), Source::TimeIdol { place: k as u8 + 1 });
         }
@@ -424,21 +468,14 @@ impl Index {
         }
     }
 
-    /// The areas' lists: index `server * 6 + element`, or `server`.
-    fn area_lists(&mut self, f: &FieldUi) {
-        let lists = [
-            f.item_box_list,
-            f.danger_item_box_list,
-            f.suka_item_box_list,
-            f.area_item_list,
-            f.idol_item_list,
-            f.idol_sub_item_list,
-        ];
-        for (list, table) in AreaList::ALL.into_iter().zip(lists) {
-            for (i, codes) in table.iter().enumerate() {
-                let (server, element) = match list.by_element() {
-                    true => (i / 6, Some((i % 6) as u8)),
-                    false => (i, None),
+    /// The areas' lists, by server and most by element.
+    fn area_lists(&mut self, volume: Volume, f: &FieldUi) {
+        for &list in AreaList::of(volume) {
+            for (i, codes) in list.rows(f).iter().enumerate() {
+                let (server, element) = match list.a_server() {
+                    1 => (i, None),
+                    n if i % n < 6 => (i / n, Some((i % n) as u8)),
+                    _ => continue,
                 };
                 let Some(server) = Server::from_index(server as i32) else { continue };
                 let mut at: HashMap<i32, (u8, u8)> = HashMap::new();

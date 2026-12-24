@@ -5,6 +5,7 @@
 //! in the Data Drain (67) when 29 came from it, else shut. The steps are in
 //! docs/engine/field-ui.md (an item got, the tutorials).
 
+use piney_battle::rules::exp::{AreaInfo, first_area_entry, list_entry};
 use piney_data::save::bag;
 
 use crate::Request;
@@ -540,25 +541,21 @@ pub fn area_item(m: &mut MenuCtrl, x: &mut Ctx, n: i32, kind: i32) -> i32 {
     list.get(k.max(0) as usize).copied().unwrap_or(-1)
 }
 
-/// Japan's Vol. 1 draws in each menu: whatever is opened from the one
-/// `areaItemList` (seven lists a server, the last the story areas'), an
-/// `idol` from its own. A story area's item level names the entry itself;
-/// elsewhere the frame counter picks one of five, and past a list's 130
-/// come two empty words and the next list.
+/// Japan's Vol. 1 draws in each menu ([`first_area_entry`]), by the frame
+/// counter: whatever is opened from the one `areaItemList`, an `idol` from
+/// its own.
 fn first_area_item(x: &Ctx, idol: bool) -> i32 {
-    const STRIDE: usize = 132;
     let w = &x.world;
     let story = w.game.field != 0;
-    let (lists, a_server) = if idol { (&x.texts.area_items.idol, 6) } else { (&x.texts.area_items.area, 7) };
-    let row = if story && !idol { 6 } else { w.field_attr.clamp(0, 5) };
-    let row = (w.game.server.clamp(0, 4) * a_server + row) as usize;
-    let k = if story {
+    let base = if story {
         x.texts.words.event(w.event_area).map_or(0, |e| e.item)
     } else {
-        (w.area_word.0 - 1) * 25 + 10 + w.area_word.1 + w.game.floor + 1 + (x.count as i32) % 5
+        (w.area_word.0 - 1) * 25 + 10 + w.area_word.1
     };
-    let k = k.max(0) as usize;
-    lists.get(row + k / STRIDE).and_then(|l| l.get(k % STRIDE)).copied().unwrap_or(0)
+    let area = AreaInfo { server: w.game.server, field_attr: w.field_attr, floor: w.game.floor, base };
+    let (row, n) = first_area_entry(idol, story, &area, x.count as i32 % 5);
+    let lists = if idol { &x.texts.area_items.idol } else { &x.texts.area_items.area };
+    list_entry(lists, row, n)
 }
 
 /// `ItemBoxMenuT` (menus 84 and 85): the tutorial's treasure box.

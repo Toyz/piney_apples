@@ -246,6 +246,19 @@ pub fn area_entry(kind: i32, area: &AreaInfo, roll: i32) -> (AreaList, i32, i32)
     (list, row, (area.base + area.floor + 1 + roll).min(129))
 }
 
+/// The same on Japan's Vol. 1, whose menus draw for themselves: the row and
+/// the entry of `areaItemList` (seven rows a server, the last the story
+/// areas') for whatever is opened, or of `idolItemList` for an `idol`. A
+/// `story` area's item level names the entry itself; elsewhere `roll` picks
+/// one of five. Past a row's 130 come two empty words and the next row.
+pub fn first_area_entry(idol: bool, story: bool, area: &AreaInfo, roll: i32) -> (i32, i32) {
+    const STRIDE: i32 = 132;
+    let a_server = if idol { 6 } else { 7 };
+    let row = if story && !idol { 6 } else { area.field_attr.clamp(0, 5) };
+    let n = if story { area.base } else { area.base + area.floor + 1 + roll }.max(0);
+    (area.server.clamp(0, 4) * a_server + row + n / STRIDE, n % STRIDE)
+}
+
 /// Entry `n` of row `row` of an area list, 0 outside it.
 pub fn list_entry<R: AsRef<[i32]>>(rows: &[R], row: i32, n: i32) -> i32 {
     let at = |i: i32| usize::try_from(i).ok();

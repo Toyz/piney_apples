@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08, 0x004c42c0 setDog, 0x004c32b0 ccPGuso::evoActAdult, 0x004c5a40 ccThPucciguso, 0x004c5d60 ccPuccigusoExit, 0x004c6b60 ccPucciguso::ControlMove, 0x00543cb0 ccSPC::Wakeup
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744, 745, 746, 747
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744, 745, 746, 747, 748
 ---
 
 # How Japanese Vol. 1 differs
@@ -318,6 +318,14 @@ charmed or confused member gets no special turn. A member's normal attack
 starts within its `armsRange` (300), Kite's, when the AI plays him, within
 `attackRange` (160): `ccPlayer::Attack` (0x005404b0) is a member's but for that
 and for the first turn.
+
+**A combo cut by sleep or paralysis** never ends by itself. `ccFellow::Action`
+(0x003fccf0) leaves the combo alone while either lasts, and the swing's clip
+runs out meanwhile. Awake again, the member is at the first or second blow
+(`attack` 1 or 2) without its act (15), and nothing goes on from there: they
+stand, still attacking by `skillID` 1, until a blow lands on them or they have
+to walk. America's version (0x0041c670) has one more line there, below act 7
+the combo goes to `attack` 3, which reads like the repair.
 
 **Choosing a target** (`Reconnoiter`, 0x005393f0). The member goes for any
 target within its `territory`. One farther off it watches (mode 2) only when it
@@ -874,9 +882,11 @@ stream of the menus always fades from black.
 - **A walking player** has one table of lines, by the story, and wants
   something first: "<name> 2, if there is one, for <name>". Its trade is drawn
   once, at the greeting. Asked again it tells the same one until Kite leaves.
-- **A gift** is worth its price: the members have no tastes. The thanks go up at
-  100, 5000, 10000 and 200000 GP. The others say nothing about it. There is no
-  set of cat's armour and no skill 289.
+- **A gift** is worth its price: the members have no rates by kind of item. Only
+  Mia's Aromatic Grass (item 14/10) is worth 50,000 to her, as in America
+  (`PresentMenu`, 0x00503fdc). The thanks go up at 100, 5000, 10000 and
+  200000 GP. The others say nothing about it. There is no set of cat's armour
+  and no skill 289.
 - **A breeder** has one table of "About" lines.
 - **`npcTbl`** has 158 rows.
 
@@ -1169,8 +1179,9 @@ music around the streams). The streams' tables and the gate's scene, the
 story's and Parody Mode's: `test_stream_rs.py`; the staff roll:
 `test_staffroll_rs.py`. They run with `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
-A new game played off screen reaches Mac Anu: the opening, the names, the
-mails, LOG IN and Orca's first talk.
+The story plays off screen from the first mail to the staff roll:
+`japans_vol_1_whole_story` (piney-game, one of the ignored tests) has the
+autopilot end all 31 events, in 310,200 frames.
 `japans_first_grunty_stands_in_the_eye_view` (piney-game) blows the flute in a
 field, looks from Kite's eyes and gets off.
 `parody_modes_scenes_are_the_storys_spoken_anew` (piney-stream) plays scenes 2

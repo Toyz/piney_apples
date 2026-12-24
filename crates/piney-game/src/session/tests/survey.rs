@@ -763,7 +763,17 @@ impl StoryPilot {
         }
     }
 
+    /// The pad for this frame. The pilot thinks in America's buttons; on a
+    /// Japanese disc circle decides and cross cancels.
     pub(super) fn next(&mut self, s: &Session, f: u64) -> Raw {
+        let raw = self.american(s, f);
+        match s.env.volume.region() {
+            piney_data::volume::Region::America => raw,
+            piney_data::volume::Region::Japan => Raw { buttons: ok_and_cancel_changed(raw.buttons), ..raw },
+        }
+    }
+
+    fn american(&mut self, s: &Session, f: u64) -> Raw {
         if matches!(s.stage, Stage::Area(ref t) if !t.in_town()) {
             self.detour_since = None;
         }
@@ -1585,7 +1595,12 @@ impl StoryPilot {
                 (3, Action::Chat { row, .. }) => press(go_to(row)),
                 (3, Action::Designate { .. }) if m.list().page != 2 => press(Buttons::RIGHT),
                 (3, Action::Designate { slot, .. }) => press(go_to(slot as i16 - 1)),
-                (71, _) => press(go_to(0)),
+                // "Use a skill": first, but under the three orders of a
+                // fight on Japan's Vol. 1.
+                (71, _) => {
+                    let below = w.volume().first() && w.combat().battle.in_battle != 0;
+                    press(go_to(if below { 3 } else { 0 }))
+                }
                 (72, Action::Designate { page, .. }) if m.list().page != page => {
                     press(if m.list().page < page { Buttons::RIGHT } else { Buttons::LEFT })
                 }
@@ -2706,6 +2721,12 @@ pub(super) fn path_wide(
     out
 }
 
+/// Cross for circle and circle for cross.
+fn ok_and_cancel_changed(b: Buttons) -> Buttons {
+    let pair = Buttons::CROSS | Buttons::CIRCLE;
+    if b.contains(pair) || !b.intersects(pair) { b } else { Buttons(b.bits() ^ pair.bits()) }
+}
+
 #[test]
 #[ignore]
 fn story_survey() {
@@ -2713,6 +2734,17 @@ fn story_survey() {
     match only {
         Some(n) => survey("infection", n..=n),
         None => survey("infection", 1..=31),
+    }
+}
+
+/// The same on Japan's Vol. 1.
+#[test]
+#[ignore]
+fn japans_story_survey() {
+    let only = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
+    match only {
+        Some(n) => survey("infection-jp", n..=n),
+        None => survey("infection-jp", 1..=31),
     }
 }
 
@@ -2931,6 +2963,13 @@ pub(super) fn event_flag(s: &mut Session, n: i32) -> Option<u64> {
 #[ignore]
 fn infection_whole_story() {
     whole_story("infection");
+}
+
+/// Japan's Vol. 1, as [`infection_whole_story`].
+#[test]
+#[ignore]
+fn japans_vol_1_whole_story() {
+    whole_story("infection-jp");
 }
 
 /// Mutation from a new game to its ending under the autopilot, the party

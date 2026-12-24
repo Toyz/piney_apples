@@ -3,7 +3,7 @@ title: piney-codex, the player's reference
 status: partial
 volumes: all
 covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text, spring, story), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::rules::item::stock_end, piney_battle::rules::item::npc_trade_row, piney_battle::rules::item::gift_wanted, piney_battle::rules::item::trade_rate_slot, piney_battle::rules::exp::area_entry, piney_battle::rules::restock::town_pick_limit, piney_battle::rules::spring, piney_battle::boss::fight_rows, piney_event::official::read_events, piney_data::store::disc, piney_data::store::work_image
-worklog: 624, 625, 626, 627, 628, 640, 718
+worklog: 624, 625, 626, 627, 628, 640, 718, 748
 ---
 
 # piney-codex, the player's reference
@@ -79,6 +79,7 @@ only in its own job's category. A shop pays half the price, toward zero
 | --- | --- | --- |
 | a town's item, weapon or magic shop | `itemShopItemList`, `equipShopItemList`, `magicShopItemList`, by server | stock up to the first code of 0 or below on Infection, below 0 from Mutation (`piney_battle::rules::item::stock_end`); server n is town n (`@1489`) |
 | an area list | `ItemBoxList`, `DangerItemBoxList`, `areaItemList`, `idolItemList` by `server * 6 + element`; `SukaItemBoxList`, `idolSubItemList` by server | the positions (0-129) the item fills; `AreaItem` takes the area's item level plus the floor plus `rand() % 5` |
+| an area list of Japan's Vol. 1 | `areaItemList` by `server * 7 + element` for whatever is opened, its seventh row the story areas'; `idolItemList` by `server * 6 + element` | a story area's item level names the entry itself; elsewhere as above (`piney_battle::rules::exp::first_area_entry`, which the menus use too) |
 | a time attack idol | `timeIdolItem` | by place |
 | a new game | `playerDefaultItemList`, `playerDefaultImportantItemList` (Kite), `spcDefaultItemList` rows 1-17 | entries with a count above 0 |
 | a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::rules::item::npc_trade_row(volume, id)` (from Mutation on the six NPCs 181, 180, 182, 183, 121, 120 rows 48-53, MUT main 0x0017aa60), for the ids of `npcTbl` from 30 that are not trading PCs |
@@ -95,7 +96,7 @@ only in its own job's category. A shop pays half the price, toward zero
 | use | table |
 | --- | --- |
 | a trading PC's trade, as one of the items it wants | `tpcTradeList` |
-| a member's wanted gift | `piney_battle::rules::item::gift_wanted`: Infection's one written in its code (member 1, item 14 10); from Mutation on the wanted gifts, members 1-20 (MUT main 0x0035f850), worth 50000 unless it is equipment the member carries or wears (`weighed_worth`) |
+| a member's wanted gift | `piney_battle::rules::item::gift_wanted`: Infection's one written in its code (member 1, item 14 10), the same in Japan's Vol. 1; from Mutation on the wanted gifts, members 1-20 (MUT main 0x0035f850), worth 50000 unless it is equipment the member carries or wears (`weighed_worth`) |
 | a Grunty's food: its six stats | `foodTbl`, key items 26 on |
 
 ## The kinds of field
