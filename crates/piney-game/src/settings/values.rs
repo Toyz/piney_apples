@@ -5,6 +5,8 @@
 use super::table::{Kind, Other, Setting, Show, VOLUME_MAX, VOLUME_STEP, Value, Width};
 use piney_controls::PadButton;
 use piney_controls::keyboard::Keycap;
+use piney_data::save::SaveData;
+use piney_data::volume::Volume;
 use piney_input::Buttons;
 
 /// A float stepped by a fraction, put back on a round number.
@@ -242,9 +244,10 @@ impl Setting {
         }
     }
 
-    /// The value `save`'s option block holds for this setting, if it is one.
-    pub fn of_save(&self, save: &piney_data::save::SaveData) -> Option<Value> {
-        let f = self.save?;
+    /// The value the option block of `volume`'s `save` holds for this
+    /// setting, if it is one.
+    pub fn of_save(&self, save: &SaveData, volume: Volume) -> Option<Value> {
+        let f = self.save?.on(volume)?;
         let raw = match f.width {
             Width::Short => save.i16(f.at),
             Width::Byte => i16::from(save.u8(f.at) as i8),
@@ -252,10 +255,10 @@ impl Setting {
         Some(self.fit(Value::Int(i32::from(raw))))
     }
 
-    /// `v` into `save`'s option block, if this setting is one of it; a
-    /// switch as the game's 1 or 0.
-    pub fn into_save(&self, v: Value, save: &mut piney_data::save::SaveData) {
-        let Some(f) = self.save else { return };
+    /// `v` into the option block of `volume`'s `save`, if this setting is one
+    /// of it; a switch as the game's 1 or 0.
+    pub fn into_save(&self, v: Value, save: &mut SaveData, volume: Volume) {
+        let Some(f) = self.save.and_then(|f| f.on(volume)) else { return };
         let raw = v.as_int();
         match f.width {
             Width::Short => save.set_i16(f.at, raw as i16),

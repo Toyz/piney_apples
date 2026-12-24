@@ -324,7 +324,7 @@ fn all_sound_off_stops_the_music() {
     audio.game_start();
     audio.bgm_ctrl(BgmWorld { scene_replaced: true, ..Default::default() });
     sane("Aqua Field", &stats(&run(&audio, 2.0)));
-    audio.game_interrupt();
+    audio.game_interrupt(true);
     audio.all_sound_off();
     let pcm = run(&audio, 2.0);
     audio.with_engine(|e| assert!(e.seq.iter().all(|s| !s.playing()), "a sequencer still plays"));
@@ -350,7 +350,7 @@ fn town_to_town_music() {
     audio.game_start();
     audio.bgm_ctrl(BgmWorld { town: 0, ..Default::default() });
     sane("Mac Anu", &stats(&run(&audio, 2.0)));
-    audio.game_interrupt();
+    audio.game_interrupt(true);
     run(&audio, 10.0 / 60.0);
     audio.all_sound_off();
     run(&audio, 4.0 / 60.0);

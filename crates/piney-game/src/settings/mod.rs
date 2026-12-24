@@ -16,6 +16,7 @@ mod values;
 use std::path::{Path, PathBuf};
 
 use piney_data::save::SaveData;
+use piney_data::volume::Volume;
 
 use piney_controls::keyboard::Keycap;
 
@@ -229,27 +230,28 @@ impl Settings {
         self
     }
 
-    /// The options a save holds: each of its option block's settings given.
-    pub fn of(save: &SaveData) -> Settings {
+    /// The options `volume`'s `save` holds: each of its option block's
+    /// settings given.
+    pub fn of(save: &SaveData, volume: Volume) -> Settings {
         let mut s = Settings::default();
         for setting in &TABLE {
-            s.given[setting.key as usize] = setting.of_save(save);
+            s.given[setting.key as usize] = setting.of_save(save, volume);
         }
         s
     }
 
-    /// The given options of the save's block into `save`.
-    pub fn apply(&self, save: &mut SaveData) {
+    /// The given options of the save's block into `volume`'s `save`.
+    pub fn apply(&self, save: &mut SaveData, volume: Volume) {
         for setting in TABLE.iter().filter(|s| s.save.is_some()) {
             if let Some(v) = self.given[setting.key as usize] {
-                setting.into_save(v, save);
+                setting.into_save(v, save, volume);
             }
         }
     }
 
-    /// The save's option block's settings, for [`Settings::store`].
-    pub fn save_keys() -> impl Iterator<Item = Key> {
-        TABLE.iter().filter(|s| s.save.is_some()).map(|s| s.key)
+    /// The settings `volume`'s save keeps, for [`Settings::store`].
+    pub fn save_keys(volume: Volume) -> impl Iterator<Item = Key> {
+        TABLE.iter().filter(move |s| s.save.is_some_and(|f| f.on(volume).is_some())).map(|s| s.key)
     }
 
     /// The main volume (`mainVol`).

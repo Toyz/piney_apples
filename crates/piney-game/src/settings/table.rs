@@ -5,6 +5,7 @@
 //! renderer's, say) is a row here, and a [`Section`] if it wants its own.
 
 use piney_data::save::offset;
+use piney_data::volume::{Region, Volume as DiscVolume};
 
 use piney_controls::PadButton;
 use piney_controls::keyboard::{Bindings, Keycap, Named};
@@ -294,6 +295,16 @@ impl Kind {
 pub struct SaveField {
     pub at: usize,
     pub width: Width,
+}
+
+impl SaveField {
+    /// The field, where `volume`'s save has it. Japan's Vol. 1 ends its
+    /// options before `voice`: no voice, map, movie text or camera of its
+    /// own. (Its later volumes gain the map and the camera at other places:
+    /// plans/japanese.md, step 5.)
+    pub fn on(self, volume: DiscVolume) -> Option<SaveField> {
+        (volume.region() == Region::America || self.at < offset::VOICE).then_some(self)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

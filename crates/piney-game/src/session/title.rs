@@ -28,7 +28,7 @@ impl Session {
         }
         // The options kept across the parts, over the new save's.
         if let Some(s) = self.settings_path.as_deref().and_then(crate::settings::Settings::load) {
-            s.apply(&mut state.save);
+            s.apply(&mut state.save, self.env.volume);
         }
         // ccThMother's ccStartEvent writes the save with or without the
         // event task kept (`--no-events`).

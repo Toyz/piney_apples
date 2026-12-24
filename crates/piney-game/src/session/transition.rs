@@ -172,7 +172,7 @@ impl Session {
     pub(super) fn change_request(&mut self, c: impl Into<Change>) {
         let to = match c.into() {
             Change::Mode(num) => {
-                self.events.push(Event::GameInterrupt);
+                self.events.push(Event::GameInterrupt { replaced: self.scene().changed() });
                 if matches!(self.stage, Stage::Title(_)) && num == request::DESKTOP {
                     self.loading = Some((num, LOAD_FRAMES));
                 } else if let Err(e) = self.change_mode(num) {
@@ -203,7 +203,7 @@ impl Session {
         };
         self.pending = Some(to);
         self.leaving = Some(0);
-        self.events.push(Event::GameInterrupt);
+        self.events.push(Event::GameInterrupt { replaced });
         if replaced {
             self.events.push(Event::SoundFadeOut);
         }

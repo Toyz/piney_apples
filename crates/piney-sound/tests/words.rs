@@ -1,10 +1,10 @@
-//! The skill words against the game: `words_fixture_{inf,mut,out,qua}.txt`
+//! The skill words against the game: `words_fixture_{inf,mut,out,qua,inf_jp}.txt`
 //! (`python3 tools/sound_ee.py words-fixture ELF`) is what `ccWordsPlay`
 //! and `skillVoicePlay` send to SEWORDS.IRX for every `charTbl` character
-//! and skill id in both languages, each followed by one of Kite's words.
+//! and skill id in both languages (Japan's discs have one), each followed by one of Kite's words.
 //! The driver must send the same, and hold its queue where the game's does.
 
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_sound::driver::{Command, Driver};
 
 /// The IOP's name for a file as a path on the disc.
@@ -56,7 +56,8 @@ fn check(volume: Volume, fixture: &str) {
         }
         n += 1;
     }
-    assert!(n > 10_000, "{volume:?}: {n} words");
+    let languages = if volume.region() == Region::Japan { 1 } else { 2 };
+    assert!(n > 5_000 * languages, "{volume:?}: {n} words");
 }
 
 #[test]
@@ -95,4 +96,13 @@ fn quarantines_words_are_the_games() {
         return;
     }
     check(Volume::Qua, include_str!("words_fixture_qua.txt"));
+}
+
+#[test]
+fn japans_vol_1_words_are_the_games() {
+    if !piney_data::store::has_tables(Volume::InfJp) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    check(Volume::InfJp, include_str!("words_fixture_inf_jp.txt"));
 }

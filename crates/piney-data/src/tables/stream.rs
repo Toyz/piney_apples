@@ -44,6 +44,8 @@ pub struct Stream {
     pub lists: &'static [Option<&'static [Streamdata]>],
     /// `streamTblE`: the same with English voices (`saveData.voice`).
     pub lists_e: &'static [Option<&'static [Streamdata]>],
+    /// `streamTblp`: Parody Mode's scenes; on the Japanese discs only. Alike on every volume.
+    pub lists_parody: &'static [Option<&'static [Streamdata]>],
     /// `strSndTbl`: per stream its BGM table (`strbgm`), up to and with its end record (`bgm1` below 0, `param` 5).
     pub bgm: &'static [SndStrTbl],
     /// `str7000TblPre`: the Chaos Gate movie's setup file.

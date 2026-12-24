@@ -266,8 +266,9 @@ pub enum SqContext {
     Field { field_type: u8, bg: u8, piros: bool },
     /// 4: a dungeon (0x00182324, 0x00182a40): `sqDataDungeon`,
     /// `sqVolTblDungeon` and `dungeonPlayType`, row
-    /// `WORLD_MAN::GetDungeonType()` (`dungeonType[game.dungeon]`).
-    Dungeon { dungeon_type: u8 },
+    /// `WORLD_MAN::GetDungeonType()` (`dungeonType[game.dungeon]`). On
+    /// Japan's Vol. 1 `piros` picks his field row here too.
+    Dungeon { dungeon_type: u8, piros: bool },
     /// 5: an event bank (0x00182494, 0x00182a8c): `sqDataEvent`,
     /// `sqVolTblEvent` and `eventPlayType`, row `game.field` (+0x24, the
     /// story area); `area_prev` is `game.areaPrev` (+0x18), 2 (from a
@@ -316,7 +317,12 @@ impl SqContext {
                 p.play_type = c.play.get(index).copied().unwrap_or(-1);
                 (c, index)
             }
-            SqContext::Dungeon { dungeon_type } => {
+            // Japan's Vol. 1 alone asks for Piros in a dungeon (INFJ main
+            // 0x0017df4c, 0x0017e698).
+            SqContext::Dungeon { piros: true, .. } if volume.revision() == Revision::InfJp => {
+                return SqContext::Field { field_type: 0, bg: 0, piros: true }.pick(tables, volume);
+            }
+            SqContext::Dungeon { dungeon_type, .. } => {
                 p.battle_bank = true;
                 let c = &tables.dungeon;
                 p.play_type = c.play.get(usize::from(dungeon_type)).copied().unwrap_or(-1);
@@ -428,7 +434,7 @@ pub fn setup_context(a: &AreaMusic) -> Option<SqContext> {
         } else {
             SqContext::Field { field_type: a.field_type, bg: a.bg, piros: a.piros }
         }),
-        2 if a.scene_replaced => Some(SqContext::Dungeon { dungeon_type: a.dungeon_type }),
+        2 if a.scene_replaced => Some(SqContext::Dungeon { dungeon_type: a.dungeon_type, piros: a.piros }),
         2 if a.special_room >= 0 => Some(event),
         _ => None,
     }
@@ -473,7 +479,9 @@ pub struct BgmPlan {
 /// [`Pick::play_type`], `hold` `ccSnd +0x138`. The cases by context (town
 /// 0x0017b064, field and event bank 0x0017b444, dungeon only when the scene
 /// changed, desktop 0x0017b7d4, the rest sequence 0 or nothing) are in
-/// docs/engine/sound.md ("ccSndBgmCtrl").
+/// docs/engine/sound.md ("ccSndBgmCtrl"). Japan's Vols. 1 and 2 have the
+/// crisis layer in town 1 alone, and Vol. 1 holds only the desktop's start
+/// (INFJ main 0x00177ac0): elsewhere the flag waits for the next desktop.
 pub fn bgm_plan(volume: Volume, context: i32, play_type: i8, hold: bool, w: &BgmWorld) -> BgmPlan {
     let started = |play| BgmPlan { play, held: false, started: true };
     let held = BgmPlan { play: &[], held: true, started: true };
@@ -483,16 +491,20 @@ pub fn bgm_plan(volume: Volume, context: i32, play_type: i8, hold: bool, w: &Bgm
         2 => &[2],
         _ => &[],
     };
+    let older = volume.revision() < Revision::Inf;
+    let holds = volume.revision() != Revision::InfJp;
     match context {
         1 if hold => held,
         1 => started(if desktop_second(volume, w.dt_bgm) { &[1] } else { &[0] }),
         2 => started(match w.town {
+            1 => &[2, 0],
+            _ if older => &[0],
             0 | 2 if w.crisis => &[2, 0],
-            1 | 3 => &[2, 0],
+            3 => &[2, 0],
             _ => &[0],
         }),
         4 if !w.scene_replaced => BgmPlan { play: &[], held: false, started: false },
-        3..=5 if hold => held,
+        3..=5 if hold && holds => held,
         3..=5 => started(by_type(play_type)),
         6 | 7 => started(&[]),
         _ => started(&[0]),
@@ -661,10 +673,7 @@ impl Driver {
     /// `sdCommand`.
     pub fn set_volumes(&mut self, main: i32, se: i32, bgm: i32, out: &mut Vec<Command>) {
         let _ = out;
-        if main != self.main_vol {
-            self.main_vol = main;
-            self.change_main = true;
-        }
+        self.set_main_volume(main);
         let se = se.clamp(0, 256);
         let bgm = bgm.clamp(0, 256);
         if se != self.se_vol {
@@ -757,10 +766,12 @@ impl Driver {
     /// a field or dungeon with area 15's bank (`+0x105` 2) only port 2, or
     /// ports 1 and 2 inside the church (`+0x10c` 1); in a town other than
     /// Mac Anu (`+0x105` 3) ports 1 and 3, or 2 and 3 while the breeder's
-    /// tune plays (`+0x108`).
+    /// tune plays (`+0x108`). Japan's Vols. 1 and 2 (INFJ main 0x00176340)
+    /// always write all three.
     fn change_option(&mut self, out: &mut Vec<Command>) {
         if self.change_bgm {
             let ports: &[usize] = match (self.in_world, self.game_area, self.scene_mode) {
+                _ if self.volume.revision() < Revision::Inf => &[1, 2, 3],
                 (true, 1 | 2, 2) if self.church_block == 1 => &[1, 2],
                 (true, 1 | 2, 2) => &[2],
                 (true, 0, 3) if self.scene_bgm => &[2, 3],
@@ -896,8 +907,19 @@ impl Driver {
     /// its `ccBreathThread(1)` calls let the sound task run: the bank; a
     /// frame; all sound off and the sequences; a frame; the SE port; a
     /// frame; the music ports.
+    ///
+    /// A row with a category and no bank is Japan's Vol. 1's 47, whose -1
+    /// (8 in America) makes the game read the words before `sqDataEvent`: a
+    /// bank and sequences of no size, so the jukebox falls silent.
     fn load(&mut self, tables: &Tables, w: &WaveData, fades: bool, out: &mut Vec<Command>) {
-        let Some((row, vol)) = tables.wave(w) else { return };
+        let Some((row, vol)) = tables.wave(w) else {
+            if w.category != 0 {
+                out.push(Command::AllSoundOff);
+                self.sq_num = 0;
+                self.music_loaded(w.no);
+            }
+            return;
+        };
         // `sdRemote` 4 before the load and 5 once it is in (0x00183620,
         // 0x00183880), for the next `sdCommand`.
         self.sd_reverb = true;
@@ -926,11 +948,15 @@ impl Driver {
         for i in 1..4 {
             self.port_vol_set(i, self.port_vol[i], out);
         }
+        self.music_loaded(w.no);
+    }
+
+    /// The end of `ccSndChangeData`'s load (0x00183c34): the loop slots free,
+    /// the battle music and `bgmStopFlag` off, and `+0xf0` 1 - the desktop's
+    /// case of `ccSndBgmCtrl`, whatever `ccSndSQLoad` loaded last.
+    fn music_loaded(&mut self, no: i32) {
         self.sq_status = [-1; 3];
-        self.wave = w.no;
-        // 0x00183c34: the loop slots free, the battle music and
-        // `bgmStopFlag` off, and `+0xf0` 1 - the desktop's case of
-        // `ccSndBgmCtrl`, whatever `ccSndSQLoad` loaded last.
+        self.wave = no;
         self.loop_id = [-1; 8];
         self.battle_music = false;
         self.bgm_stop = false;
@@ -1092,9 +1118,12 @@ impl Driver {
     }
 
     /// `ccSetMainVol(v)` (0x001794b0): core 1's master volume, `(v << 14) -
-    /// v >> 8`, sent on the next frame.
+    /// v >> 8`, sent on the next frame. Japan's Vols. 1 and 2 (INFJ main
+    /// 0x001761c0) compare the option they hold with the volume it would
+    /// make: the same option is sent again, and 1 after 63 is not taken.
     pub fn set_main_volume(&mut self, v: i32) {
-        if v != self.main_vol {
+        let same = if self.volume.revision() < Revision::Inf { i32::from(master_volume(v)) } else { v };
+        if same != self.main_vol {
             self.main_vol = v;
             self.change_main = true;
         }
@@ -1115,17 +1144,24 @@ impl Driver {
     }
 
     /// `ccSound::gameInterrupt()` (0x001811f0), from `ccGame::ChangeRequest`:
-    /// the game has not started until the next mode says so.
-    pub fn game_interrupt(&mut self) {
-        self.game_start = false;
+    /// the game has not started until the next mode says so. With area 15's
+    /// bank ([`Driver::scene_mode`] 2) it goes on unless the scene is
+    /// `replaced` (`ccGame::CheckSceneReplace()`), so the church's music runs
+    /// through the way in and out. Japan's Vols. 1 and 2 always stop (INFJ
+    /// `ccSndGameOver`, main 0x0017c130).
+    pub fn game_interrupt(&mut self, replaced: bool) {
+        if replaced || self.scene_mode != 2 || self.volume.revision() < Revision::Inf {
+            self.game_start = false;
+        }
         self.in_world = false;
     }
 
     /// `ccSndGameOver()` (0x00180580): `gameInterrupt`, then every loaded
     /// sequence faded out over 20 frames and stopped (`ccSqFade(i, 0, 20,
-    /// 3)`, written inline).
-    pub fn game_over(&mut self) {
-        self.game_interrupt();
+    /// 3)`, written inline). `replaced` as [`Driver::game_interrupt`]'s, of
+    /// the scene Kite fell in.
+    pub fn game_over(&mut self, replaced: bool) {
+        self.game_interrupt(replaced);
         for sq in 0..self.sq_num {
             self.sq_fade(sq, 0, 20, 3);
         }
@@ -1165,13 +1201,16 @@ impl Driver {
     /// [`crate::Audio::pg_bgm`]'s): with `n` 0 and play type 0 or 1,
     /// sequence 0 started at volume 0 (`ccSqPlayVol(0, 0)`) and faded in to
     /// its table volume over 10 frames (`ccSqFade(0, 256, 10, 1)`, written
-    /// inline); then the battle music's flag (+0x60) cleared.
+    /// inline); then the battle music's flag (+0x60) cleared, which Japan's
+    /// Vol. 1 does not do (INFJ main 0x0017bf10).
     pub fn pg_bgm_end(&mut self, n: i32, out: &mut Vec<Command>) {
         if n == 0 && matches!(self.play_type, 0 | 1) {
             crate::stream::sq_play_vol(self, 0, 0, out);
             self.sq_fade(0, 256, 10, 1);
         }
-        self.battle_music = false;
+        if self.volume.revision() != Revision::InfJp {
+            self.battle_music = false;
+        }
     }
 
     /// `ccSndGateHack(n)` (main 0x00180780), from `GtHackMenu`: 0 as the
@@ -1483,7 +1522,7 @@ mod tests {
         assert_eq!(setup_context(&story), Some(SqContext::Event { field: 66, area_prev: 1 }));
         assert_eq!(setup_context(&AreaMusic { scene_replaced: false, ..field }), None);
         let dungeon = AreaMusic { area: 2, dungeon_type: 3, ..field };
-        assert_eq!(setup_context(&dungeon), Some(SqContext::Dungeon { dungeon_type: 3 }));
+        assert_eq!(setup_context(&dungeon), Some(SqContext::Dungeon { dungeon_type: 3, piros: false }));
         // The same dungeon: nothing, unless the room is special.
         let same = AreaMusic { scene_replaced: false, field: 14, area_prev: 2, ..dungeon };
         assert_eq!(setup_context(&same), None);

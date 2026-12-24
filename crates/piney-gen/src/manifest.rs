@@ -3196,6 +3196,12 @@ fn stream_lists(cx: &Gen) -> Layout {
     array_by(opt(array_until(stream_data(cx), Rc::new(|r| r.list()[0] == Value::None))), streams())
 }
 
+/// The Japanese discs' `streamTblp`: as many lists as their `streamTbl`.
+fn parody_lists(cx: &Gen) -> Layout {
+    let rows = |c: &Ctx| Ok(own_size(c, 0x0030_EF90, MAIN)?.map_or(0, |size| size as usize / 4));
+    array_by(opt(array_until(stream_data(cx), Rc::new(|r| r.list()[0] == Value::None))), Rc::new(rows))
+}
+
 /// A gate-hack table: per row its setup file and its scene.
 ///
 /// The table at `inf` holds `n` on American Infection and those after it;
@@ -3706,6 +3712,7 @@ fn stream(cx: &Gen) -> Group {
                 .absent(Volume::Out, Value::List(Vec::new()))
                 .absent(Volume::Qua, Value::List(Vec::new())),
             e("lists_e", 0x0031_02F0, stream_lists(cx), MAIN, "`streamTblE`: the same with English voices (`saveData.voice`)."),
+            japan_only("lists_parody", "streamTblp", parody_lists(cx), MAIN, "`streamTblp`: Parody Mode's scenes; on the Japanese discs only."),
             e("bgm", 0x0030_B950, array_by(ty(cx, "ccSndStrTbl", vec![("strse", omit()), ("strbgm", opt(array_through(ty(cx, "CCSND_STR_BGM", vec![]), Rc::new(|r| r.list()[0].int() < 0 && r.list()[5].int() == 5))))]), streams()), MAIN, "`strSndTbl`: per stream its BGM table (`strbgm`), up to and with its end record (`bgm1` below 0, `param` 5)."),
             // The Japanese-voice gate-hack tables: none on Outbreak and
             // Quarantine, whose gate hack reads the E ones.

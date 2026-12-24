@@ -1276,7 +1276,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
             (Event::TobjSeLoopStart, Some(a)) => a.tobj_se_loop_start(),
             (Event::SeLoopOn { keeper, n, pos, ear }, Some(a)) => a.kept_loop_on(*keeper, *n, ear.as_ref(), pos),
             (Event::SeLoopOff { keeper, n, forget }, Some(a)) => a.kept_loop_off(*keeper, *n, *forget),
-            (Event::SoundGameOver, Some(a)) => a.game_over(),
+            (Event::SoundGameOver { replaced }, Some(a)) => a.game_over(*replaced),
             (Event::TobjSeLoop { pos, rate, ear }, Some(a)) => a.tobj_se_loop(ear, pos, *rate),
             (Event::DesktopBgm(n), Some(a)) => a.desktop_bgm(*n),
             (Event::Bgm(n), Some(a)) => a.bgm(*n),
@@ -1320,7 +1320,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
             (Event::PortVolume { port, volume }, Some(a)) => a.port_volume(*port, *volume),
             (Event::HoldBgm, Some(a)) => a.hold_bgm(),
             (Event::AllSoundOff, Some(a)) => a.all_sound_off(),
-            (Event::GameInterrupt, Some(a)) => a.game_interrupt(),
+            (Event::GameInterrupt { replaced }, Some(a)) => a.game_interrupt(*replaced),
             (Event::MovieAudioStop, Some(a)) => a.movie_stream_stop(),
             // Nothing to hear without an output.
             (
@@ -1340,7 +1340,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
                 | Event::GateHackSound(_)
                 | Event::Se3d { .. }
                 | Event::TobjSeLoopStart
-                | Event::SoundGameOver
+                | Event::SoundGameOver { .. }
                 | Event::TobjSeLoop { .. }
                 | Event::SqPlay(_)
                 | Event::SqStop(_)
@@ -1349,7 +1349,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
                 | Event::PortVolume { .. }
                 | Event::HoldBgm
                 | Event::AllSoundOff
-                | Event::GameInterrupt
+                | Event::GameInterrupt { .. }
                 | Event::MovieAudio(_)
                 | Event::StreamPcm(_)
                 | Event::StreamMusic { .. }
@@ -1540,7 +1540,7 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
             let mut disc = crate::open_disc(&o.iso).map_err(|e| format!("{}: {e}", o.iso.display()))?;
             let text = piney_desktop::InitText::from_disc(&mut disc).map_err(|e| format!("ccSaveData::Init: {e}"))?;
             let mut state = piney_desktop::SaveState::fresh_with(&text);
-            state.voice = o.session.voice;
+            state.voice = crate::mode::voice_given(text.volume, o.session.voice);
             // Until the event scripts run: mail delivered as `NewMail` does.
             for &m in &o.mail {
                 state.save.new_mail(m);

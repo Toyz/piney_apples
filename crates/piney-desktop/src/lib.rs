@@ -289,7 +289,8 @@ impl Desktop {
         let b = self.save.save.bytes();
         let name = |at: usize| -> Vec<u8> { b[at..at + 24].iter().take_while(|&&c| c != 0).copied().collect() };
         let names = (name(piney_data::save::offset::PL_NAME), name(piney_data::save::offset::PL_REAL_NAME));
-        let ctrl = staffroll::StaffRoll::new(tables, self.count, &mut self.save.main.gens.rand, names);
+        let letters = staffroll::Letters::of(self.assets.volume.region());
+        let ctrl = staffroll::StaffRoll::new(tables, letters, self.count, &mut self.save.main.gens.rand, names);
         self.staff_roll = Some(StaffRollTask { ctrl, wait: 3, picture: None });
         self.requests.push(Request::BgmStream(1));
         Ok(())

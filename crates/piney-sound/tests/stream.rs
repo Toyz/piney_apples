@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use piney_data::iso::Iso;
 use piney_data::sound::SndData;
+use piney_data::volume::Volume;
 use piney_sound::driver::{BgmWorld, Command, Driver, SqContext};
 use piney_sound::stream::{StrBgm, StreamCue, StreamGame, stream_bgm, stream_ctrl};
 use piney_stream::table::{self, BgmCursor};
@@ -91,7 +92,7 @@ impl World {
             1 => SqContext::Desktop,
             2 => SqContext::Town { town: self.town as u8, crisis: false },
             3 => SqContext::Field { field_type: self.field_type as u8, bg: self.bg as u8, piros: false },
-            4 => SqContext::Dungeon { dungeon_type: self.dtype[self.dungeon as usize] as u8 },
+            4 => SqContext::Dungeon { dungeon_type: self.dtype[self.dungeon as usize] as u8, piros: false },
             5 => SqContext::Event { field: self.field as u16, area_prev: self.area_prev },
             7 => SqContext::Title,
             _ => panic!("load {n}"),
@@ -122,20 +123,22 @@ fn the_music_around_the_streams_is_the_games() {
     check(&path, include_str!("stream_fixture.txt"));
 }
 
-/// Mutation's, Outbreak's and Quarantine's own `ccSndStreamCtrl` (each
-/// volume's switch, `PINEY_VOLUME=... python3 tools/test_stream_rs.py
+/// Mutation's, Outbreak's, Quarantine's and Japan's Vol. 1's own
+/// `ccSndStreamCtrl` (each volume's switch, `PINEY_VOLUME=... python3 tools/test_stream_rs.py
 /// music`), on the same steps.
 #[test]
-fn the_later_volumes_music_around_the_streams() {
+fn the_other_discs_music_around_the_streams() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work");
-    for (disc, fixture) in [
-        ("mutation/mutation.iso", include_str!("stream_fixture_mut.txt")),
-        ("outbreak/outbreak.iso", include_str!("stream_fixture_out.txt")),
-        ("quarantine/quarantine.iso", include_str!("stream_fixture_qua.txt")),
+    for (volume, fixture) in [
+        (Volume::Mut, include_str!("stream_fixture_mut.txt")),
+        (Volume::Out, include_str!("stream_fixture_out.txt")),
+        (Volume::Qua, include_str!("stream_fixture_qua.txt")),
+        (Volume::InfJp, include_str!("stream_fixture_inf_jp.txt")),
     ] {
-        let path = root.join(disc);
-        if !path.exists() {
-            eprintln!("skipped: no {disc}");
+        let disc = volume.dir();
+        let path = root.join(format!("{disc}/{disc}.iso"));
+        if !volume.taken() || !path.exists() {
+            eprintln!("skipped: no {disc}, or a build that does not take it");
             continue;
         }
         check(&path, fixture);
@@ -152,6 +155,7 @@ fn check(path: &std::path::Path, fixture: &str) {
         let (head, want) = line.split_once(" | ").unwrap_or((line.trim_end_matches(" |"), ""));
         let want: Vec<String> = want.split("; ").filter(|s| !s.is_empty()).map(String::from).collect();
         let mut d = Driver::new();
+        d.volume = volume;
         let mut out = Vec::new();
         let mut world = World::default();
         let mut cursor = BgmCursor::default();

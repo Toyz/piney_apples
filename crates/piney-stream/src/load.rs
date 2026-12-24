@@ -15,7 +15,7 @@ use piney_data::archive::{Archive, MemberAt, SECTOR, gzip_name, renamed};
 use piney_data::iso::Iso;
 use piney_data::{Error, Result};
 
-use crate::table::{Def, Entry};
+use crate::table::{Def, Entry, Version};
 
 /// One file of a stream, as read.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -80,9 +80,11 @@ pub fn read_in(iso: &mut Iso, path: &str, def: &Def, e: &Entry) -> Result<Member
     let raw = iso.read_at(&arc, offset, e.size.max(0) as usize)?;
     let name = gzip_name(&raw).ok_or_else(|| Error::Format(format!("{path}+0x{offset:x}: no gzip member")))?;
     let want = format!("{}.tmp", e.name);
-    // Outbreak's and Quarantine's archives name every member `tmp.ccs`; the
-    // member then goes by the table's name, as the others' do.
-    if name.eq_ignore_ascii_case(GENERIC_FNAME) {
+    // Outbreak's and Quarantine's archives name every member `tmp.ccs`, and
+    // Parody Mode's end most names in a `p` its table leaves out; the member
+    // then goes by the table's name, as the others' do.
+    let parody = def.version == Version::Parody && name.eq_ignore_ascii_case(&format!("{}p.tmp", e.name));
+    if parody || name.eq_ignore_ascii_case(GENERIC_FNAME) {
         let raw = renamed(&raw, &want)
             .ok_or_else(|| Error::Format(format!("{path}+0x{offset:x}: cannot rename {name} to {want}")))?;
         return Ok(Member { entry: e.clone(), path: path.to_string(), offset, raw, fname: want });

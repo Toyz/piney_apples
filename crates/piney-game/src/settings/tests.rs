@@ -1,4 +1,5 @@
 use piney_data::save::{SaveData, offset};
+use piney_data::volume::Volume;
 
 use super::table::{Flag, Other};
 use super::*;
@@ -80,11 +81,11 @@ fn every_rows_control_matches_its_type() {
 /// The save's options default to what a new save holds.
 #[test]
 fn the_save_options_default_to_a_new_saves() {
-    let fresh = Settings::of(&piney_desktop::SaveState::fresh().save);
-    for k in Settings::save_keys() {
+    let fresh = Settings::of(&piney_desktop::SaveState::fresh().save, Volume::Inf);
+    for k in Settings::save_keys(Volume::Inf) {
         assert_eq!(fresh.get(k), k.setting().default, "{}", k.setting().name);
     }
-    assert_eq!(Settings::save_keys().count(), 13);
+    assert_eq!(Settings::save_keys(Volume::Inf).count(), 13);
 }
 
 /// Every setting given a value of its own, written and read back the same.
@@ -140,7 +141,7 @@ disc_speed = 2.5 # a slow drive
 ";
     let s = Settings::read(old);
     let mut save = SaveData::new();
-    s.apply(&mut save);
+    s.apply(&mut save, Volume::Inf);
     assert_eq!(
         [offset::MAIN_VOL, offset::SE_VOL, offset::BGM_VOL, offset::OUTPUT, offset::SCREEN_X, offset::SCREEN_Y]
             .map(|at| save.i16(at)),
@@ -170,9 +171,9 @@ disc_speed = 2.5 # a slow drive
     let path = dir.join("settings.toml");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(&path, old).unwrap();
-    let mut now = Settings::of(&save);
+    let mut now = Settings::of(&save, Volume::Inf);
     now.set(Key::MainVolume, Value::Int(104));
-    now.store(&path, Settings::save_keys()).unwrap();
+    now.store(&path, Settings::save_keys(Volume::Inf)).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("disc_speed = 2.5 # a slow drive"), "{text}");
     assert!(text.contains("main_volume = 104") && text.contains("vibration = 0"), "{text}");
@@ -358,14 +359,14 @@ fn options_through_the_file() {
     a.set_u8(offset::STR_WIN_MODE, 1);
     let dir = scratch("settings-test");
     let path = dir.join("settings.toml");
-    Settings::of(&a).store(&path, Settings::save_keys()).unwrap();
+    Settings::of(&a, Volume::Inf).store(&path, Settings::save_keys(Volume::Inf)).unwrap();
     let mut port = Settings::load(&path).unwrap();
     port.set(Key::DiscSpeed, Value::Float(3.0));
     port.store(&path, [Key::DiscSpeed]).unwrap();
     let got = Settings::load(&path).unwrap();
     let mut b = SaveData::new();
-    got.apply(&mut b);
-    assert_eq!(Settings::of(&b), Settings::of(&a));
+    got.apply(&mut b, Volume::Inf);
+    assert_eq!(Settings::of(&b, Volume::Inf), Settings::of(&a, Volume::Inf));
     assert_eq!(b.i16(offset::SCREEN_X), -3);
     assert_eq!(got.disc_speed(), Some(3.0));
     let _ = std::fs::remove_dir_all(dir);
@@ -431,4 +432,33 @@ fn the_minimap_takes_a_share_of_the_hud() {
     s.set(Key::MinimapScale, Value::Float(0.5));
     assert_eq!(s.display().hud(), crate::mode::Hud { scale: 0.8, minimap: 0.5 });
     assert_eq!(Key::MinimapScale.setting().section, Section::Display);
+}
+
+/// Japan's Vol. 1 has no byte for the voice, the towns' map, the movies' text
+/// or the field's camera: its save's bytes there stay as they are, and the
+/// file keeps those four lines for the discs that have them.
+#[test]
+fn japans_vol_1_leaves_the_four_options_it_has_not() {
+    const MISSING: [Key; 4] = [Key::Voice, Key::MovieText, Key::FieldCamera, Key::TownMap];
+    let lines = "main_volume = 200\nvoice = 1\nmessage_window = 1\nfield_camera = 1\nmap_mode = 1\n";
+    let mut save = SaveData::new();
+    Settings::read(lines).apply(&mut save, Volume::InfJp);
+    assert_eq!(save.i16(offset::MAIN_VOL), 200);
+    assert_eq!(
+        [offset::VOICE, offset::STR_WIN_MODE, offset::CAMERA_MODE, offset::MAP_MODE].map(|at| save.u8(at)),
+        [0; 4]
+    );
+    let mut now = Settings::of(&save, Volume::InfJp);
+    assert!(MISSING.iter().all(|&k| !now.is_given(k)));
+    assert_eq!(Settings::save_keys(Volume::InfJp).count(), 13 - MISSING.len());
+    let dir = scratch("settings-japan");
+    let path = dir.join("settings.toml");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&path, lines).unwrap();
+    now.set(Key::MainVolume, Value::Int(104));
+    now.store(&path, Settings::save_keys(Volume::InfJp)).unwrap();
+    let back = Settings::load(&path).unwrap();
+    assert_eq!(back.main_volume(), 104);
+    assert!(MISSING.iter().all(|&k| back.get(k).as_int() == 1), "the file's other lines are kept");
+    let _ = std::fs::remove_dir_all(dir);
 }

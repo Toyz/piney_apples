@@ -13,7 +13,7 @@ use std::cmp::Ordering;
 use piney_data::field::ee::{add, cmp, div, from_int, lt, mul, sub, to_int};
 use piney_data::libm::{atan2f, sinf, sqrtf_on};
 use piney_data::sound::SeTbl;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 
 use crate::setbl;
 
@@ -96,10 +96,13 @@ pub fn calc_vel(volume: Volume, se: &SeTbl, cam: Option<&Listener>, pos: &V4) ->
 /// offsets, each through [`rad2deg`]), in 16-bit units; pan `(int)(63 - 63
 /// sin(cdeg))`, 0 to the left, 126 to the right. (63, 0) with no camera,
 /// and in the eye view (type 1) when the point's angle is exactly 0.
-pub fn calc_pan(cam: Option<&Listener>, pos: &V4) -> (i32, u16) {
-    let Some(c) = cam else { return (63, 0) };
+/// Japan's Vols. 1 and 2 (INFJ main 0x00176fa0) have pan 99 with no camera,
+/// and no eye view's case.
+pub fn calc_pan(volume: Volume, cam: Option<&Listener>, pos: &V4) -> (i32, u16) {
+    let older = volume.revision() < Revision::Inf;
+    let Some(c) = cam else { return (if older { 99 } else { 63 }, 0) };
     let deg = atan2f(sub(pos[1], c.pos[1]), sub(pos[0], c.pos[0]));
-    if cmp(0, deg) == Ordering::Equal && c.kind == 1 {
+    if !older && cmp(0, deg) == Ordering::Equal && c.kind == 1 {
         return (63, 0);
     }
     let deg2 = rad2deg(deg);
@@ -156,7 +159,7 @@ pub fn se_on_3d(volume: Volume, se: &SeTbl, cam: Option<&Listener>, pos: &V4, no
     if vel < 0 {
         return Vec::new();
     }
-    let (pan, cdeg) = calc_pan(cam, pos);
+    let (pan, cdeg) = calc_pan(volume, cam, pos);
     messages(se, pan, cdeg, note.unwrap_or(se.note) as u8, 0, vel)
 }
 
@@ -180,7 +183,7 @@ pub fn se_on_3d_loop(
     if vel == -1 {
         return (-1, Vec::new());
     }
-    let (pan, cdeg) = calc_pan(cam, pos);
+    let (pan, cdeg) = calc_pan(volume, cam, pos);
     let Some(id) = loop_id.iter().position(|&x| x == -1) else { return (-1, Vec::new()) };
     loop_id[id] = id as i8;
     (id as i32, messages(se, pan, cdeg, se.note as u8, id as u8, vel))
@@ -240,7 +243,7 @@ pub fn tobj_se_loop(volume: Volume, se: &SeTbl, cam: &Listener, pos: &V4, rate: 
     }
     let vol = fptosi(div(mul(from_int(i32::from(se.velocity)), div(per, F_10)), F_100)).clamp(0, 127);
     let vol = fptosi(mul(from_int(vol), rate));
-    let (pan, cdeg) = calc_pan(Some(cam), pos);
+    let (pan, cdeg) = calc_pan(volume, Some(cam), pos);
     let (ch, note, id) = (se.ch as u8, se.note as u8, id as u8);
     let mut m = vec![0xfd, 1, ch, note, id, pan as u8, 0];
     if behind(cdeg) {
@@ -386,7 +389,7 @@ mod tests {
     fn no_camera_is_full_and_centred() {
         let s = se(96, 256);
         assert_eq!(calc_vel(Volume::Inf, &s, None, &[0; 4]), 127);
-        assert_eq!(calc_pan(None, &[0; 4]), (63, 0));
+        assert_eq!(calc_pan(Volume::Inf, None, &[0; 4]), (63, 0));
         assert_eq!(
             se_on_3d(Volume::Inf, &s, None, &[0; 4], None),
             [0xc2, 5, 0xf9, 1, 2, 63, 0, 0xfd, 0x10, 2, 60, 0, 96, 0]
@@ -410,12 +413,12 @@ mod tests {
         let cam = Listener { pos: [0, 0, 0, 0], view: [k(100.0), 0, 0, 0], kind: 0 };
         // Ahead: the centre; a quarter turn to the left (counter-clockwise):
         // hard left; to the right: hard right; behind flags the bend.
-        assert_eq!(calc_pan(Some(&cam), &[k(50.0), 0, 0, 0]), (63, 0));
-        let left = calc_pan(Some(&cam), &[k(0.001), k(50.0), 0, 0]);
+        assert_eq!(calc_pan(Volume::Inf, Some(&cam), &[k(50.0), 0, 0, 0]), (63, 0));
+        let left = calc_pan(Volume::Inf, Some(&cam), &[k(0.001), k(50.0), 0, 0]);
         assert!(left.0 <= 1, "{left:?}");
-        let right = calc_pan(Some(&cam), &[k(0.001), k(-50.0), 0, 0]);
+        let right = calc_pan(Volume::Inf, Some(&cam), &[k(0.001), k(-50.0), 0, 0]);
         assert!(right.0 >= 125, "{right:?}");
-        let back = calc_pan(Some(&cam), &[k(-50.0), k(-1.0), 0, 0]);
+        let back = calc_pan(Volume::Inf, Some(&cam), &[k(-50.0), k(-1.0), 0, 0]);
         assert!(behind(back.1), "{back:?}");
         let m = se_on_3d(Volume::Inf, &se(96, 256), Some(&cam), &[k(-50.0), k(-1.0), 0, 0], None);
         assert_eq!(&m[7..12], &[0xf9, 2, 2, 120, 63]);

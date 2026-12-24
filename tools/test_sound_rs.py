@@ -35,8 +35,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 SNDDATA = os.path.join(os.path.dirname(volume.DATA), "SNDDATA.BIN")
 ISO = volume.ISO
-# Infection's sound_fixture.txt, a later volume's sound_fixture_mut.txt and so on.
-SUFFIX = {"infection": "", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}[volume.NAME]
+# Infection's sound_fixture.txt, another disc's sound_fixture_mut.txt and so on.
+SUFFIX = {"infection": "", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua",
+          "infection-jp": "_inf_jp"}[volume.DISC]
+LANGS = ("jp",) if volume.JAPAN else ("jp", "en")
 FIXTURE = os.path.join(ROOT, "crates", "piney-data", "tests", f"sound_fixture{SUFFIX}.txt")
 
 FNV_OFFSET = 0xCBF29CE484222325
@@ -138,7 +140,7 @@ def voice_lines(prog, img):
     print("# evrow SECTION KIND LANG EVENT MSG OFS SIZE   (every row; -1 is no line)")
     print("# voice PATH OFS SIZE SAMPLES FNV    (FNV-1a 64 of the 16-bit samples)")
     lines = []
-    files = {"jp": prog.strings("evVoiceFile"), "en": prog.strings("evVoiceFileE")}
+    files = {{"J": "jp", "E": "en"}[lang]: prog.strings("evVoiceFile" + sfx) for lang, sfx in prog.languages}
     sizes = {}
     for section, kind, lang, _start, events in sound.event_tables(prog):
         file = 6 + 3 * section + sound.EV_KINDS.index(kind)
@@ -200,7 +202,7 @@ class RustTest(unittest.TestCase):
                         self.assertEqual((off, arr.size), (0, 8 * len(rows)), (sym.name, i))
         own = {(kind, lang) for section, kind, lang, _, events in tables
                if section == volume.number() - 1 and any(events)}
-        self.assertTrue({("main", "jp"), ("main", "en"), ("side", "jp"), ("side", "en")} <= own, own)
+        self.assertTrue({(kind, lang) for kind in ("main", "side") for lang in LANGS} <= own, own)
 
     def test_script_messages_voice_the_rows(self):
         """Every message every event script can open, in both languages and
@@ -220,7 +222,7 @@ class RustTest(unittest.TestCase):
             for parody in (False, True):
                 kind = "side" if event % 100 >= 50 else "parody" if parody else "main"
                 for k in range(len(ev.messages(event, parody))):
-                    for english in (False, True):
+                    for english in (False, True)[:len(LANGS)]:
                         r = rows.get((kind, "en" if english else "jp", event))
                         self.assertFalse(r is not None and k >= len(r), (event, k, english, parody))
                         game = ev.voice(event, k, english, parody)

@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08, 0x004c42c0 setDog, 0x004c32b0 ccPGuso::evoActAdult, 0x004c5a40 ccThPucciguso, 0x004c5d60 ccPuccigusoExit, 0x004c6b60 ccPucciguso::ControlMove, 0x00543cb0 ccSPC::Wakeup
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744, 745
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744, 745, 746, 747
 ---
 
 # How Japanese Vol. 1 differs
@@ -89,6 +89,9 @@ and 28 for START.
 only pointers and names, where America's also resets the speeds and the
 default words. The rest of the record is laid out as Infection's
 ([the save](../formats/save.md)).
+
+The port leaves those four options alone on Vol. 1: it takes none of them from
+a save or the settings file and writes none.
 
 ## The memory card
 
@@ -1012,10 +1015,26 @@ to 46; from 52 on Vol. 1 has its own:
 | `str8100`, `str8200`, `str8300` | Data Drain, small to large | 94 - 96 | 109 - 111 | 115 - 117 |
 | `str8801` - `str8808` | the covers of Ryu's books | 97 - 104 | 112 - 119 | 118 - 125 |
 
-`streamTblp` (0x002fefd0) is a second table of 106, for Parody Mode, in the
-place America's has the English one. Its scenes are in `STRCMN.BIN` and
-`STR1P.BIN`; `STR1P.BIN` is on no American disc. The town in crisis has no
-gate scene.
+The town in crisis has no gate scene.
+
+**Parody Mode's scenes.** `streamTblp` (0x002fefd0) is a second table of 106, in
+the place America's has the English one, and `ccStreamInit` (0x00192310) takes it
+while `parodyFlag` is set. No American disc has one. 84 of its headers are the
+story's, and 42 and 46 are `strdummy`. `STR1P.BIN` has scenes 2 to 16 of its
+own, and copies of the story's 0, 1, 17, 18 and 20. Most of its members' names
+end in a `p` that the table leaves out (`str0110p.tmp` for `str0110`); the game
+looks at neither.
+
+They are the story's scenes with other words, frame for frame as long:
+
+- Every actor, mouth, light and material moves as in the story.
+- The voices are recorded anew, and the captions (`evStrMsgTblp`) come at their
+  own frames. Scene 10 keeps the story's sound; its one caption is reworded.
+- In `str0110` (4) the camera stands 2 units aside, the cut to Aura's face comes
+  at frame 1033 for 1001, and the book is held another way for 290 frames.
+- In `str0150` (7) the cuts are the same and the camera sways less than a degree
+  otherwise, but looks 4.5 degrees higher at Kite's face (frames 752 to 762).
+  No other scene's camera differs.
 
 `ccSndStreamCtrl` (0x00179a30) changes the music for fewer scenes than
 Infection's: it hands over to the area's second arrangement for 8 and 56, and
@@ -1025,12 +1044,84 @@ has no case for `str1280` and none that switches to battle music
 `DataDrainMenu` (gcmn 0x004e3b50) knows three targets by number, 0 to 2
 (scenes 18, 37 and 44), and plays the large one for any other.
 
+## The staff roll
+
+`ccThStaffRollCtrl` is America's ([the staff roll](desktop.md#the-staff-roll))
+but for its letters, which are two bytes wide:
+
+- A line has 26 letters of 20 dots, America's 44 of 12, and begins at x -256,
+  America's -262.
+- The letters a line is scrambled with come from `ccGetRandomSJIS`
+  (desktop.prg 0x003f2910), on `rand` where America draws on `ccRand`: a
+  kanji, a katakana, a hiragana, or a wide small letter, capital or digit, each
+  as often.
+- A settled letter gives way to a random one where the credit has a space. The
+  test for the space's first byte compares a signed byte with 0x81 and never
+  holds, so every letter whose second byte is 0x40 gives way too.
+
+It runs for 7,262 frames, America's for 7,231.
+
 ## Sound effects
 
 `seData` (0x002f8320) has 223 rows, the later ones 237. It lacks the rows
 America numbers 70, 99 to 103, 196, 197, 213, 214, 232 to 234 and 236; the
 rest are in the same order. The port uses the later numbers everywhere and
 turns them to the disc's own at the table.
+
+With no camera set `calcPan` (0x00176fa0) answers 99, far right, where America
+answers the middle; and it has no case for the eye view, so there a sound pans
+as it does behind Kite.
+
+## Music
+
+`SNDDATA.BIN` has 74 banks and 142 sequences, America's 79 and 150. The driver
+is America's but for these, which Vol. 2 of Japan shares unless Vol. 1 is
+named:
+
+- **The towns.** `ccSndBgmCtrl` (0x00177ac0) starts sequences 0 and 2 in
+  Dun Loireag only; every other town starts sequence 0. No town adds a sequence
+  for the crisis.
+- **`sound 10`.** On Vol. 1 only the desktop's case takes the hold: in a field, a
+  dungeon or an event area the music starts all the same, and the hold waits
+  for the next desktop.
+- **Piros.** On Vol. 1 `ccSndSQLoad` (0x0017ddf0) tests for him in a dungeon too,
+  so his theme plays there as in a field.
+- **OPTION.** `ccSndChangeOption` (0x00176340) sets ports 1 to 3 wherever Kite
+  is; it does not spare the church's or the breeder's port.
+- **The main volume.** `ccSetMainVol` (0x001761c0) compares the option it holds
+  (0 to 256) with the hardware volume the new one makes, where America compares
+  option with option. Setting the same option sends it again, and 1 after 63 is
+  not taken.
+- **The jukebox's row 47** (`Wave[47]`, titled as the 48th piece, the Ryu Books'
+  168th reward) has a `bgNum` of -1 on Vol. 1, America's 8. `ccSndChangeData`
+  reads the words before `sqDataEvent`: a bank and two sequences of no size, so
+  the jukebox falls silent.
+- **Dungeons.** `sqDataDungeon` has ten kinds, America's eleven.
+- **Leaving an area.** `ChangeRequest` and `ccSndGameOver` (0x0017c130) always
+  clear `gameStart`. America spares it in area 15 while the scene stays, so the
+  church's music runs on through its door.
+- **The church** (`bgmChurch` 0x00178c60). Going in, sequence 1 comes in over 10
+  frames where America sets it at once, and the volume outside is compared
+  before BGM's volume scales it.
+- **After the Grunty Flute.** `ccPgBgmEnd` (0x0017bf10) leaves the battle's
+  switch set on Vol. 1.
+- **`BGM.BIN`.** The same file. `wavPlay` (0x0017aca0) sends 0x7fff whatever
+  BGM's volume is. Vol. 1's SEWORDS.IRX is an older build with larger packets,
+  so the staff roll's track ends 17,481 samples early, America's 329
+  ([voice lines](../formats/voice.md#streamed-music-voicebgmbin)).
+
+## Voices
+
+One language: `ccEvVoiceRequest` (0x0017add0), `skillVoicePlay` (0x0017a9b0) and
+the field's groups have one table each. `ccVoiceRequest` has no groups -9 to
+-12 (four Grunties) and -40 (Fidchell).
+
+- `VOICE/PGUSO.BIN` ends in 46 lines of the Aqua and Milk Grunties, which no
+  code of the disc plays.
+- `VOICE/EVVOL1P.BIN`, Parody Mode's, has two lines no row names: one where
+  event 1's messages 1 and 2 are silent, and the story's own line 58 of event 3,
+  past the end of the parody table.
+- An event's stop also clears `ccSnd` +0x136.
 
 ## Checks
 
@@ -1070,14 +1161,21 @@ fields), `test_gamectrl_rs.py`, `test_party_rs.py` (the field's control),
 `test_listener_rs.py`, `test_merchcam_rs.py`, `test_foe_rs.py`,
 `test_battle.py` and `test_loaddisp_rs.py` (the loading card). The disc and
 the tools that read it: `test_tables_rt.py`, `test_evscript.py`, `test_ccs.py`,
-`test_vu_rt.py`, `test_mips_rt.py`, `test_dwarf1.py`, `test_eemu_rs.py`. They
-run with `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
+`test_vu_rt.py`, `test_mips_rt.py`, `test_dwarf1.py`, `test_eemu_rs.py`,
+`test_sound_rt.py`, `test_sound_rs.py`. The sound: `test_sound3d_rs.py`, and
+piney-sound's own tests against `tools/sound_ee.py`, `tools/iopemu.py` and
+`tools/test_stream_rs.py music` (the driver, the voices, the skill words, the
+music around the streams). The streams' tables and the gate's scene, the
+story's and Parody Mode's: `test_stream_rs.py`; the staff roll:
+`test_staffroll_rs.py`. They run with `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
 
 A new game played off screen reaches Mac Anu: the opening, the names, the
 mails, LOG IN and Orca's first talk.
 `japans_first_grunty_stands_in_the_eye_view` (piney-game) blows the flute in a
 field, looks from Kite's eyes and gets off.
+`parody_modes_scenes_are_the_storys_spoken_anew` (piney-stream) plays scenes 2
+to 16 both ways.
 
 ## Unknown
 
-- What the Parody Mode scenes show.
+Nothing.

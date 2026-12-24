@@ -469,7 +469,7 @@ impl Session {
 impl Session {
     /// The run's options ([`SessionOptions`]) for this session.
     pub fn with_options(mut self, options: SessionOptions) -> Self {
-        self.options = options;
+        self.options = SessionOptions { voice: crate::mode::voice_given(self.env.volume, options.voice), ..options };
         self
     }
 
@@ -570,7 +570,7 @@ impl Session {
                             // The options kept across the parts win over
                             // the loaded save's.
                             if let Some(s) = self.settings.filter(|_| self.settings_path.is_some()) {
-                                s.apply(t.demo.save_mut());
+                                s.apply(t.demo.save_mut(), self.env.volume);
                             }
                             let save = t.demo.save();
                             self.events.push(Event::Volumes {

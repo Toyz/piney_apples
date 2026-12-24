@@ -3,7 +3,7 @@ title: Voice, streamed music and cutscene PCM
 status: partial
 volumes: INF
 covers: INF VOICE/*.BIN, INF VOICE_E/*.BIN, INF VOICE/BGM.BIN, INF STREAM/*.BIN Pcm chunks; INF SLUS_202.67:0x0017e810 ccEvVoiceRequest, 0x0017ec30 ccMesVoicePlay, 0x0017eca0 evVoicePlay, 0x0017ee40 ccEvVoiceStop, 0x00183d00 sewordCmd, 0x0033cff0 evVoiceDataVol1M, 0x0033d0c0 evVoiceDataVol1S, 0x0033e670 evVoiceDataVol1ME, 0x0033e740 evVoiceDataVol1SE, 0x0017e6e0 wavPlay; INF MODULES/SEWORDS.IRX:0x0290 bgmFunc, 0x2c74 wordPlay, 0x15e0 BgmPreLoad, 0x1b20 BgmStart, 0x1fb4 _BgmPlay, 0x0af0 _BgmRaw2SpuMono, 0x29dc loopEnd, 0x33e8 bgmPlay; INF SLUS_202.67:0x0017e350 skillVoicePlay, 0x0014ddb0 ccStream::Decode_Pcm; IOPRP243.IMG CDVDMAN:0x1414 cdrom read, 0x1378 its stream read, 0x62d8 the blocking stream copy, 0x65b0 the stream dispatcher; IOPRP243.IMG IOMAN:0x053c read
-worklog: 14, 245, 335, 614
+worklog: 14, 245, 335, 614, 746
 ---
 
 # Voice, streamed music and cutscene PCM
@@ -115,7 +115,9 @@ all but 16 of the 1,152 event lines: the median peak of the cut part is
 16 to 32 KiB would play its first two packets twice (the preload leaves
 the raw buffer as it was); none is that short.
 
-**A line under 16 KiB.** After the preload `size - pos` is negative, so
+### A line under 16 KiB
+
+After the preload `size - pos` is negative, so
 at the first interrupt `_BgmPlay` takes the last-packet branch and asks
 `read(fd, raw half, size - 16384)`, rounded to a sector: -16,384 for a
 line of size 0. By the code (not run on a console), that read never ends:
@@ -174,6 +176,16 @@ gives each track's byte range; `wavPlay` (`0x0017e6e0`) sends it with command
 
 The last 732 bytes of the file are 0xff. All other music is sequenced, in
 [the sound banks](snddata.md).
+
+`bgmPlay` streams a track as `wordPlay` streams a line, in stereo: a buffer of
+0x4a000 bytes, packets of 0x12800. A track that does not loop stops as its last
+packet would start, so of `siz` bytes `(ceil(siz / 0x12800) - 1) * 0x12800` are
+heard: the staff roll loses its last 329 samples, and from Mutation on tracks 2,
+3, 4 and 6 lose 15,401, 5,632, 14,336 and 17,664 (the three American modules, run
+in `tools/iopemu.py`, agree). Japan's Vol. 1 has the same file as Infection and an
+older module, with a buffer of 0x4b000 and packets of 0x12c00: 17,481 samples of
+the staff roll lost, all but silent (peak 114). The port cuts them there
+(`piney_data::sound::bgm_heard`).
 
 ## Cutscene audio: CCSF Pcm chunks
 

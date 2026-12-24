@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use piney_data::iso::Iso;
 use piney_data::keyed::KeyedSync;
 use piney_data::pcm::Pcm;
-use piney_data::sound::{self, BankKey, BgmPcm, SndData, Tables, voice};
+use piney_data::sound::{BankKey, BgmPcm, SndData, Tables, voice};
+use piney_data::volume::Revision;
 
 use crate::driver::{self, Command, Driver, SqContext, VoiceCmd};
 use crate::engine::{Engine, Input, Samples, Stream};
@@ -380,13 +381,14 @@ impl<B: AudioBackend> Audio<B> {
     /// `ccSound::gameInterrupt()` from `ccGame::ChangeRequest`: until the
     /// next mode starts the game (the desktop does, through
     /// [`Audio::desktop_bgm`]), fades run as the title's do.
-    pub fn game_interrupt(&self) {
-        self.engine().driver.game_interrupt();
+    /// `replaced`: `ccGame::CheckSceneReplace()` ([`driver::Driver::game_interrupt`]).
+    pub fn game_interrupt(&self, replaced: bool) {
+        self.engine().driver.game_interrupt(replaced);
     }
 
     /// `ccSndGameOver()`: the music faded out over 20 frames.
-    pub fn game_over(&self) {
-        self.engine().driver.game_over();
+    pub fn game_over(&self, replaced: bool) {
+        self.engine().driver.game_over(replaced);
     }
 
     /// `ccSndBgmCtrl()`: start the loaded bank's music as the game does once
@@ -500,14 +502,16 @@ impl<B: AudioBackend> Audio<B> {
 
     /// `wavPlay` (0x0017e6e0): a `VOICE/BGM.BIN` track (0 the loop played
     /// in the Grunty race, 1 the staff roll) into the sound-data input, at
-    /// `0x7fff * bgmVol >> 8`.
+    /// `0x7fff * bgmVol >> 8`; at 0x7fff whatever BGM's volume on Japan's
+    /// Vols. 1 and 2 (INFJ main 0x0017aca0).
     pub fn bgm_stream(&self, track: usize) -> Result<()> {
         let looped = self.tables.bgm.get(track).is_some_and(|t| t.loops());
         let path = self.iso.as_ref().ok_or_else(|| Error::NotFound("the disc image".into()))?;
-        let read = |&t: &usize| sound::read_bgm_track(&mut Iso::open(path)?, self.tables, t).map(BgmPcm);
+        let volume = self.snd.volume();
+        let read = |&t: &usize| BgmPcm::read(&mut Iso::open(path)?, volume, t);
         let pcm = Samples::Track(KeyedSync::made_by(track, read)?);
         let mut e = self.engine();
-        let vol = ((0x7fff * e.driver.bgm_vol) >> 8) as u16;
+        let vol = if volume.revision() < Revision::Inf { 0x7fff } else { ((0x7fff * e.driver.bgm_vol) >> 8) as u16 };
         e.spu.set_input_volume(vol, vol);
         // SEWORDS's bgmPlay would refuse while a line streams; nothing that
         // plays BGM.BIN is ported yet, so the track takes the channel.

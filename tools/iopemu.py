@@ -55,10 +55,10 @@ import types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eemu  # noqa: E402
 import irx  # noqa: E402
+import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 
 M32 = 0xFFFFFFFF
-MODULES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                       "work", "infection", "disc", "MODULES")
+MODULES = os.path.join(os.path.dirname(volume.ELF), "MODULES")
 TICK_US = 4167          # SNDBASE: sceHSyn_Init / sceMidi_Init / its hard timer
 HEAP = 0x01000000       # where the contexts and banks go
 
@@ -103,6 +103,7 @@ class Iop(eemu.Machine):
     def __init__(self):
         self.p = types.SimpleNamespace(gp=0)
         self.mem = bytearray(eemu.RAM)
+        self.ram = eemu.RAM
         self.hooks = {}
         self.r = [0] * 32
         self.f = [0] * 32
@@ -784,6 +785,8 @@ def voice_lines(elf):
     for table, fi, lang in (("evVoiceDataVol1M", 6, 0), ("evVoiceDataVol1S", 7, 0),
                             ("evVoiceDataVol1ME", 6, 1), ("evVoiceDataVol1SE", 7, 1)):
         s = p.symbol_named(table)
+        if s is None:           # a Japanese disc has no English side
+            continue
         for i in range(50):
             x = p.u32(s.value + 4 * i)
             if not x:

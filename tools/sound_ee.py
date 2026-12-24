@@ -49,7 +49,9 @@ Scenarios, one fixture line each:
                          `set NAME V` a field of the world ccSndSQLoad and
                          ccSndBgmCtrl read (see WORLD), `bgm`
                          ccSndBgmCtrl, `hold` ccSndEvRequest(10, 0, 0, 0)
-                         (the event instruction `sound 10`), `desktop NO`
+                         (the event instruction `sound 10`), `request`
+                         ccGame::ChangeRequest(6, 0), which stops the
+                         music's fades (ccSound::gameInterrupt), `desktop NO`
                          as the `desktop` scenario (dtBgm NO), `battle B`
                          game.inBattle, `ride R` pgRideFlag, `pginit`
                          ccPgBgmInit, `pgend N` ccPgBgmEnd(N), `breeder X
@@ -107,7 +109,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eemu
 import image  # noqa: E402
-from volume import member  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
+from volume import JAPAN, NAME, member  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 
 # ccVoiceRequest's field voice groups: (group, voice file, table).
 FIELD_VOICE = (
@@ -328,6 +330,10 @@ class Ee:
                     self.m.store(base + ofs, size, v & ((1 << (8 * size)) - 1))
             elif word == "bgm":
                 self.call("ccSndBgmCtrl__Fv")
+            elif word == "request":
+                # A mode asked for (6: InitScene is not run), its slots empty.
+                self.m.mem[GAME + 4:GAME + 0x14] = bytes(0x10)
+                self.call("ChangeRequest__6ccGameFii", GAME, 6, 0)
             elif word == "hold":
                 self.call("ccSndEvRequest__Fiiii", 10, 0, 0, 0)
             elif word == "desktop":
@@ -380,6 +386,9 @@ def fixture(elf):
     n_se = se.size // 8
     wave = ee.p.symbol_named("Wave")
     n_wave = wave.size // 24 - 1
+    # Infection's 123 event rows, or the fewer of an older disc.
+    n_event = min(123, ee.p.symbol_named("sqDataEvent").size // 24, ee.p.symbol_named("eventPlayType").size)
+    n_dungeon = min(11, ee.p.symbol_named("sqDataDungeon").size // 24)
     print("# tools/sound_ee.py fixture: the game's EE sound code run in tools/eemu.py; what it sends.")
     print("# SCENARIO ARGS | OUTPUT; OUTPUT; ...")
 
@@ -418,7 +427,7 @@ def fixture(elf):
         ee.frames = True
         ee.call("ccSndChangeData__FP8WaveDatai", ee.wave(b), a)
         emit(f"jukebox {a} {b}")
-    for steps in SEQ_SCENARIOS + area_scenarios():
+    for steps in SEQ_SCENARIOS + area_scenarios(n_event, n_dungeon):
         ee.reset()
         ee.frames = True
         ee.seq(steps)
@@ -449,9 +458,10 @@ SEQ_SCENARIOS = [
 FIELD_WEATHERS = [4, 4, 4, 4, 4, 6, 6, 8, 8, 8, 8]
 
 
-def area_scenarios():
+def area_scenarios(n_event, n_dungeon):
     """ccSetupGameCtrl's loads and ccSndBgmCtrl for every row the areas can
-    pick, and the battle music switching both ways."""
+    pick, and the battle music switching both ways. Japan's Vol. 1 has ten
+    kinds of dungeon, the others eleven."""
     out = []
     start = ["start 1", "bgm", "frames 1"]
     for ft in range(11):
@@ -460,12 +470,16 @@ def area_scenarios():
     for ft in (0, 5, 10):
         out.append(["set area 1", "set areaPrev 0", f"set fieldtype {ft}", "set bg 1", "set piros 1", "load 3"]
                    + start)
-    for dt in range(11):
+    for dt in range(n_dungeon):
         out.append(["set area 2", "set areaPrev 1", "set dungeon 1", f"set dtype1 {dt}", "load 4"] + start)
+    # Piros in the party: his music, in Japan's Vol. 1 alone.
+    for dt in (0, 5, n_dungeon - 1):
+        out.append(["set area 2", "set areaPrev 1", "set dungeon 1", f"set dtype1 {dt}", "set piros 1", "load 4"]
+                   + start)
     # The same dungeon again: CheckSceneReplace is false, nothing starts.
     out.append(["set area 2", "set areaPrev 2", "set dungeon 1", "set dungeonPrev 1", "set dtype1 3", "load 4"]
                + start)
-    for field in range(123):
+    for field in range(n_event):
         for prev in (1, 2):
             out.append([f"set area {prev}", f"set areaPrev {prev}", f"set field {field}", "load 5"] + start)
     for town in range(5):
@@ -476,6 +490,8 @@ def area_scenarios():
     out.append(["set area 1", "set fieldtype 10", "set bg 0", "hold", "load 3", "start 1", "bgm", "frames 1",
                 "bgm", "frames 1"])
     out.append(["hold", "set area 2", "set areaPrev 2", "load 4", "start 1", "bgm", "bgm", "frames 1"])
+    out.append(["hold", "set area 1", "set areaPrev 1", "set field 66", "load 5", "start 1", "bgm", "bgm",
+                "frames 1"])
     # The desktop's ccSndChangeData sets +0xf0 to 1 whatever loaded last:
     # its ccSndBgmCtrl takes the hold (the endings' `sound 10`), and the
     # staff roll's ccSndBgmCtrl afterwards starts the theme.
@@ -531,6 +547,13 @@ def scene_scenarios():
     walk = ["camera 0 0", "scene", "frames 2", "camera 0 3000", "scene", "frames 2", "block 1", "scene", "frames 32",
             "block 0", "scene", "frames 32"]
     out.append(church + walk)
+    # Through its door: the scene stays (areaPrev 1) or not (0), and the
+    # mode asked for stops the music's fades, or does not.
+    for prev in (0, 1):
+        out.append(church + walk[:3] + [f"set areaPrev {prev}", "request", "scene", "frames 4", "start 1", "bgm",
+                                        "camera 0 3000", "scene", "frames 4"])
+    out.append(["set area 1", "set areaPrev 1", "set fieldtype 2", "set bg 2", "load 3", "start 1", "bgm",
+                "frames 2", "request", "frames 2", "start 1", "bgm", "frames 2"])
     # The ranch's tune on, then area 15: its load clears it, so the church
     # starts its music.
     out.append(["set town 1"] + town + loireag + near + church + walk)
@@ -562,7 +585,8 @@ class VoiceEe(Ee):
 
     def run(self, lang, parody, steps):
         self.reset()
-        self.m.store(SAVE + VOICE_FLAG, 1, lang)
+        if not JAPAN:     # one language, no flag
+            self.m.store(SAVE + VOICE_FLAG, 1, lang)
         self.m.store(SAVE + PARODY_FLAG, 1, parody)
         for step in steps:
             word, *args = step.split()
@@ -619,13 +643,22 @@ def voice_rows(p):
     not NULL."""
     out = {}
     for table, base, lang in (("evVoiceDataVol1M", 0, 0), ("evVoiceDataVol1S", 50, 0),
-                              ("evVoiceDataVol1ME", 0, 1), ("evVoiceDataVol1SE", 50, 1)):
+                              ("evVoiceDataVol1ME", 0, 1), ("evVoiceDataVol1SE", 50, 1))[:2 if JAPAN else 4]:
         s = p.symbol_named(table)
         for i in range(50):
             x = p.u32(s.value + 4 * i)
             if x:
                 out[(base + i, lang)] = p.symbol_named(p.name_at(x)).size // 8
     return out
+
+
+def spoken(scenarios):
+    """The scenarios the disc has: Japan's have no English lines, so each
+    is run once, in Japanese."""
+    if not JAPAN:
+        return scenarios
+    own = [(0, parody, tuple(steps)) for _, parody, steps in scenarios if not any(s.startswith("lang") for s in steps)]
+    return list(dict.fromkeys(own))
 
 
 def voice_fixture(elf):
@@ -674,7 +707,7 @@ def voice_fixture(elf):
         (1, 0, ["voice 1 1", "pginit", "play"]),
         (0, 0, ["voice 2 3", "voice 1 1", "pginit", "play"]),
     ]
-    for lang, parody, steps in scenarios:
+    for lang, parody, steps in spoken(scenarios):
         ee.run(lang, parody, steps)
         print(f"{lang} {parody} {'+'.join(steps)} | " + "; ".join(ee.log))
     # ccVoiceRequest's groups (events below -1), whose tables are in
@@ -683,7 +716,9 @@ def voice_fixture(elf):
     # voices in one frame.
     fe = VoiceEe(elf, "gcmn")
     field = []
-    for g, _, name in FIELD_VOICE:
+    # Japan's Vol. 1 has no aquaTbl to woodTbl nor fidhellVoiceTbl.
+    tables = [(g, name) for g, _, name in FIELD_VOICE if fe.p.symbol_named(name) or not JAPAN]
+    for g, name in tables:
         n = fe.p.symbol_named(name).size // 8
         for lang in (0, 1):
             for k in range(n):
@@ -696,7 +731,7 @@ def voice_fixture(elf):
         (1, 0, ["voice 1 1", "voice -30 1", "play"]),
         (0, 0, ["voice -2 0", "stop", "play"]),
     ]
-    for lang, parody, steps in field:
+    for lang, parody, steps in spoken(field):
         fe.run(lang, parody, steps)
         print(f"{lang} {parody} {'+'.join(steps)} | " + "; ".join(fe.log))
     # ccWordsPlay and skillVoicePlay: every skill of every character in
@@ -723,7 +758,7 @@ def voice_fixture(elf):
         (1, 0, [w(2, 40), "skill", "skill"]),
         (1, 0, [w(0, 0), "skill", w(0, 10), "skill"]),
     ]
-    for lang, parody, steps in words:
+    for lang, parody, steps in spoken(words):
         fe.run(lang, parody, steps)
         print(f"{lang} {parody} {'+'.join(steps)} | " + "; ".join(fe.log))
     return 0
@@ -739,7 +774,7 @@ def words_fixture(elf):
     Infection, 21 from Mutation on) and every skill id, in both languages,
     each followed by one of Kite's words: whether the queue held shows."""
     fe = VoiceEe(elf, "gcmn")
-    chars = 18 if os.path.basename(elf) == "SLUS_202.67" else 21
+    chars = 18 if NAME == "infection" else 21
     print("# tools/sound_ee.py words-fixture: ccWordsPlay(sid, ch) and skillVoicePlay run in "
           "tools/eemu.py with GCMN.PRG, then Kite's skill 10; what reaches sewordCmd.")
     print("# `file LANG CHAR NAME`: the name a character's lines go out with;")
@@ -747,7 +782,7 @@ def words_fixture(elf):
     print("# `LANG CHAR SID BIT held`: nothing sent, and Kite's next word neither: the queue held.")
     bits = {sid: fe.skill_bit(sid) for sid in range(304)}
     kite = f"words 0 7 10 0 {bits[10]}"
-    for lang in (0, 1):
+    for lang in (0,) if JAPAN else (0, 1):
         for c in range(chars):
             named = False
             for sid in range(6, 304):
@@ -777,9 +812,9 @@ def hold_fixture(elfs):
     print("# VOLUME STEP+STEP... | OUTPUT; ...")
     for elf in elfs:
         name = {"SLUS_202.67": "inf", "SLUS_205.62": "mut", "SLUS_205.63": "out",
-                "SLUS_205.64": "qua"}[os.path.basename(elf)]
+                "SLUS_205.64": "qua", "SLPS_251.21": "inf-jp"}[os.path.basename(elf)]
         ee = VoiceEe(elf)
-        for steps in HOLD_SCENARIOS + (HOLD_TOWN if name != "inf" else ()):
+        for steps in HOLD_SCENARIOS + (HOLD_TOWN if not name.startswith("inf") else ()):
             ee.run(1, 0, steps.split("+"))
             print(f"{name} {steps} | " + "; ".join(ee.log))
     return 0

@@ -326,7 +326,7 @@ fn a_game_over_ends_at_the_title() {
         s.step(&pad);
         for e in s.take_events() {
             match e {
-                Event::SoundGameOver => sound = sound.or(Some(f)),
+                Event::SoundGameOver { .. } => sound = sound.or(Some(f)),
                 Event::Se(90) => tv = tv.or(Some(f)),
                 _ => {}
             }

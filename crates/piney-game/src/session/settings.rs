@@ -14,6 +14,7 @@ impl Session {
     pub(super) fn keep_settings(&mut self) {
         use crate::settings::Settings;
         let Some(path) = self.settings_path.clone() else { return };
+        let volume = self.env.volume;
         let stage = match &self.stage {
             Stage::Title(_) => 0,
             Stage::Desktop(_) => 1,
@@ -29,11 +30,11 @@ impl Session {
             _ => self.save_mut(),
         };
         let Some(save) = save else { return };
-        let now = Settings::of(save);
+        let now = Settings::of(save, volume);
         match kept {
-            Some(k) if fresh && k != now => k.apply(save),
+            Some(k) if fresh && k != now => k.apply(save, volume),
             Some(k) if k != now => {
-                if let Err(e) = now.store(&path, Settings::save_keys()) {
+                if let Err(e) = now.store(&path, Settings::save_keys(volume)) {
                     tracing::warn!("{}: {e}", path.display());
                 }
                 self.settings = Some(now);

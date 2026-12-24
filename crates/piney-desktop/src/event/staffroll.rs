@@ -4,12 +4,14 @@
 //! each), on layer 200 with BGM.BIN track 1. Each page of `g_srDataGrp`
 //! (0x0042c500) runs `_Random`, `_Fix`, `_End` or `_BGOnly` by `status`
 //! (+0x1390). The pages, scene file and timings are the volume's
-//! (`piney_data::tables::staffroll`). [`StaffRoll`] records each frame's draws
-//! ([`Draw`]); [`StaffRoll::render`] turns them into primitives.
+//! (`piney_data::tables::staffroll`), the letters of a line its region's
+//! ([`Letters`]). [`StaffRoll`] records each frame's draws ([`Draw`]);
+//! [`StaffRoll::render`] turns them into primitives.
 
 use piney_data::rand::{Genrand, Rand, Rng};
 use piney_data::tables::kanji;
 use piney_data::tables::sjis::encode;
+use piney_data::volume::Region;
 
 use crate::eef::{add, div, from_int, le, lt, mul, sub};
 
@@ -23,8 +25,119 @@ const SHADOW_COLOUR: usize = 15;
 pub const LAYER: i16 = 200;
 /// Lines on a page.
 pub const LINES: usize = 19;
-/// Characters on a line.
-pub const CHARS: usize = 44;
+
+/// How a disc's roll sets a line. Offsets and addresses in this file are
+/// America's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Letters {
+    /// America: 44 letters of a byte, 12 dots each.
+    Latin,
+    /// Japan: 26 letters of two bytes, 20 dots each (INFJ desktop.prg
+    /// 0x003f2d60).
+    Kanji,
+}
+
+impl Letters {
+    pub fn of(region: Region) -> Letters {
+        match region {
+            Region::America => Letters::Latin,
+            Region::Japan => Letters::Kanji,
+        }
+    }
+
+    /// Letters on a line.
+    pub fn count(self) -> usize {
+        match self {
+            Letters::Latin => 44,
+            Letters::Kanji => 26,
+        }
+    }
+
+    /// Bytes to a letter.
+    fn size(self) -> usize {
+        match self {
+            Letters::Latin => 1,
+            Letters::Kanji => 2,
+        }
+    }
+
+    /// Bytes on a line, without the 0 that ends it.
+    fn bytes(self) -> usize {
+        self.count() * self.size()
+    }
+
+    /// Dots to a letter.
+    fn pitch(self) -> i32 {
+        match self {
+            Letters::Latin => 12,
+            Letters::Kanji => 20,
+        }
+    }
+
+    /// The columns credits are placed in: all but a line's last two.
+    fn columns(self) -> i32 {
+        self.count() as i32 - 2
+    }
+
+    /// Where a line begins, from the picture's middle.
+    fn left(self) -> i32 {
+        match self {
+            Letters::Latin => -262,
+            Letters::Kanji => -256,
+        }
+    }
+
+    fn space(self) -> &'static [u8] {
+        match self {
+            Letters::Latin => b" ",
+            Letters::Kanji => &[0x81, 0x40],
+        }
+    }
+
+    /// Whether `Draw` takes a random letter over the credit's own `c`: where
+    /// the credits leave a space. Japan's reads its bytes signed, so its test
+    /// for the space's first (0x81) never holds, and every letter whose
+    /// second is 0x40 loses its place, not the space alone.
+    fn is_open(self, c: &[u8]) -> bool {
+        match self {
+            Letters::Latin => matches!(c[0], 0 | b' '),
+            Letters::Kanji => c[0] == 0 || matches!(c[1], 0 | 0x40),
+        }
+    }
+
+    /// A line of random letters: `_Random`'s own from `ccRand` in America,
+    /// `ccGetRandomSJIS` (INFJ desktop.prg 0x003f2910) from `rand` in Japan.
+    fn random(self, rand: &mut Rand, cc: &mut Genrand) -> Vec<u8> {
+        match self {
+            Letters::Latin => {
+                let letter = |_| match (cc.rand().wrapping_abs() % 94 + 33) as u8 {
+                    b'#' => b'$',
+                    b'%' => b'&',
+                    c => c,
+                };
+                (0..self.count()).map(letter).collect()
+            }
+            Letters::Kanji => (0..self.count()).flat_map(|_| random_sjis(rand)).collect(),
+        }
+    }
+}
+
+/// One of `ccGetRandomSJIS`'s letters: a kanji, a katakana, a hiragana, or a
+/// wide small letter, capital or digit, each kind as often.
+fn random_sjis(rand: &mut Rand) -> [u8; 2] {
+    let mut up_to = |n: i32| (rand.rand() % n).unsigned_abs() as u8;
+    match up_to(6) {
+        1 => [0x83, 0x40 + up_to(87)],
+        2 => [0x82, 0x9f + up_to(82)],
+        3 => [0x82, 0x81 + up_to(26)],
+        4 => [0x82, 0x60 + up_to(26)],
+        5 => [0x82, 0x4f + up_to(10)],
+        _ => match 0x88 + up_to(11) {
+            0x88 => [0x88, 0x9f + up_to(96)],
+            first => [first, 0x40 + up_to(191)],
+        },
+    }
+}
 
 /// A credit as a line builds it: its column (+0x00, -1 centred, -2 against
 /// the right) and its text (+0x08, with `#0` / `#1` for the save's names).
@@ -75,33 +188,29 @@ pub fn code_to_name(src: &[u8], n: usize, name0: &[u8], name1: &[u8]) -> Vec<u8>
 /// A credit on a line: `SetLink`'s node (528 bytes).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Node {
-    /// +0x1d8: the column times 12.
+    /// +0x1d8: the column in dots.
     pub x: i32,
     /// +0x1dc: the line's y.
     pub y: i32,
-    /// +0x1e0: the name as placed (45 bytes, 0-padded).
-    #[serde(with = "piney_data::keyed::array")]
-    pub text: [u8; 45],
+    /// +0x1e0: the name as placed (a line's bytes and one, 0-padded).
+    pub text: Vec<u8>,
     /// The credit's `code`, for `Except`'s `strlen`.
     pub code_len: usize,
 }
 
-/// `ccThStaffRollLine`.
+/// `ccThStaffRollLine`. Its texts are a line's bytes and one, 0-padded.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Line {
+    pub letters: Letters,
     /// +0x0c: what `Draw` shows.
-    #[serde(with = "piney_data::keyed::array")]
-    pub buf: [u8; 45],
-    /// +0x39: the credits composed into 44 columns.
-    #[serde(with = "piney_data::keyed::array")]
-    pub text: [u8; 45],
-    /// +0x66: the characters settled (from `text`, or a random one frozen).
-    #[serde(with = "piney_data::keyed::array")]
-    pub fixed: [u8; 45],
-    /// +0x93: which of the 44 have settled; the 45th byte is +0xbf's first,
-    /// which `StopChar` writes when every one had settled already.
-    #[serde(with = "piney_data::keyed::array")]
-    pub stopped: [u8; 45],
+    pub buf: Vec<u8>,
+    /// +0x39: the credits composed into the line's columns.
+    pub text: Vec<u8>,
+    /// +0x66: the letters settled (from `text`, or a random one frozen).
+    pub fixed: Vec<u8>,
+    /// +0x93: which letters have settled; one more is the next member's
+    /// first byte, which `StopChar` writes when all had settled already.
+    pub stopped: Vec<u8>,
     /// +0xec.
     pub index: i32,
     /// +0xf0, +0xf4: the text's and the picture's alpha as last set.
@@ -114,76 +223,83 @@ pub struct Line {
     pub nodes: Vec<Node>,
 }
 
+/// `s` up to its first 0.
+fn until_nul(s: &[u8]) -> &[u8] {
+    s.split(|&b| b == 0).next().unwrap_or_default()
+}
+
 impl Line {
-    fn new(index: i32) -> Line {
-        Line {
-            buf: [0; 45],
-            text: [0; 45],
-            fixed: [0; 45],
-            stopped: [0; 45],
+    fn new(letters: Letters, index: i32) -> Line {
+        let mut l = Line {
+            letters,
+            buf: Vec::new(),
+            text: Vec::new(),
+            fixed: Vec::new(),
+            stopped: Vec::new(),
             index,
-            alpha: 1.0f32.to_bits(),
+            alpha: 0,
             bg: 0,
-            x: -262,
+            x: letters.left(),
             y: index * 20 - 192,
             nodes: Vec::new(),
-        }
+        };
+        l.init();
+        l
     }
 
     /// `Init` (0x00413b10).
     fn init(&mut self) {
+        let blank = vec![0; self.letters.bytes() + 1];
         self.alpha = 1.0f32.to_bits();
         self.nodes.clear();
-        self.buf = [0; 45];
-        self.text = [0; 45];
-        self.fixed = [0; 45];
-        self.stopped = [0; 45];
+        self.buf = blank.clone();
+        self.text = blank.clone();
+        self.fixed = blank;
+        self.stopped = vec![0; self.letters.count() + 1];
     }
 
     fn all_stopped(&self) -> bool {
-        self.stopped[..CHARS].iter().all(|&b| b != 0)
+        self.stopped[..self.letters.count()].iter().all(|&b| b != 0)
     }
 
     /// `StopChar(n)` (0x00413d50).
     fn stop_char(&mut self, n: i32, rand: &mut Rand) {
+        let count = self.letters.count();
         for _ in 0..n.max(0) {
-            let mut k = None;
-            for _ in 0..CHARS {
-                let r = (rand.rand() % CHARS as i32).unsigned_abs() as usize;
-                if self.stopped[r] != 1 {
-                    k = Some(r);
-                    break;
-                }
-            }
-            let k = k.unwrap_or_else(|| self.stopped[..CHARS].iter().position(|&b| b == 0).unwrap_or(CHARS));
+            let drawn = (0..count)
+                .map(|_| (rand.rand() % count as i32).unsigned_abs() as usize)
+                .find(|&k| self.stopped[k] != 1);
+            let k = drawn.or_else(|| self.stopped[..count].iter().position(|&b| b == 0)).unwrap_or(count);
             self.stopped[k] = 1;
         }
     }
 
     /// `Build` (0x00413e50).
     fn build(&mut self, credits: &[Credit], names: (&[u8], &[u8])) {
-        self.text = [0; 45];
+        self.text.fill(0);
         if self.nodes.is_empty() {
             return;
         }
+        let (size, columns) = (self.letters.size(), self.letters.columns());
         for (node, c) in self.nodes.iter_mut().zip(credits) {
-            let mut name = code_to_name(&c.code, CHARS, names.0, names.1);
-            name.truncate(CHARS);
-            node.text = [0; 45];
-            let len = name.iter().position(|&b| b == 0).unwrap_or(name.len()) as i32;
+            let name = code_to_name(&c.code, self.letters.bytes(), names.0, names.1);
+            let len = (until_nul(&name).len() / size) as i32;
+            node.text = vec![0; self.letters.bytes() + 1];
             let col = match c.col {
-                -1 => (41 - len) / 2,
-                -2 => 42 - len,
+                -1 => (columns - 1 - len) / 2,
+                -2 => columns - len,
                 v if v <= 0 => 1,
                 v => v,
             };
-            if col < 42 {
-                let n = if col + len >= 43 { 42 - col } else { len };
-                // A centred name over 41 characters starts before the line (the
-                // game writes before the buffer); those bytes are dropped.
-                for i in 0..n.max(0) {
+            if col < columns {
+                let n = if col + len > columns { columns - col } else { len };
+                // A centred name longer than the columns starts before the
+                // line (the game writes before the buffer); those bytes are
+                // dropped.
+                for i in 0..n.max(0) * size as i32 {
                     let b = name.get(i as usize).copied().unwrap_or(0);
-                    if let Some(t) = usize::try_from(col + i).ok().and_then(|k| self.text.get_mut(k)) {
+                    let at = usize::try_from(col * size as i32 + i).ok();
+                    if let Some(t) = at.and_then(|k| self.text.get_mut(k)) {
                         *t = b;
                     }
                     if let Some(t) = node.text.get_mut(i as usize) {
@@ -191,31 +307,44 @@ impl Line {
                     }
                 }
             }
-            node.x = col * 12;
+            node.x = col * self.letters.pitch();
             node.y = self.y;
         }
-        self.text[CHARS] = 0;
-        self.fixed = self.text;
+        self.text[self.letters.bytes()] = 0;
+        self.fixed.clone_from(&self.text);
     }
 
-    /// `Except` (0x00414100).
+    /// `Except` (0x00414100): spaces over the credits' letters. It compares
+    /// a credit's dots with the line's columns, so it acts on the first few
+    /// columns' credits only.
     fn except(&mut self) {
+        let (size, space) = (self.letters.size(), self.letters.space());
         for node in &self.nodes {
-            let v = node.x;
-            if v <= 0 || v >= 42 {
+            if node.x <= 0 || node.x >= self.letters.columns() {
                 continue;
             }
-            // v * 0x2aaaaaab >> 32 is v / 6, and the sra by 1 after it halves
-            // that: the column.
-            let s = v / 12;
-            let len = node.code_len as i32;
-            let n = if s + len >= 45 { 44 - s } else { len };
-            for i in s..s + n {
-                let i = i as usize;
-                if i < 45 && self.text[i] != b' ' {
-                    self.buf[i] = b' ';
+            let from = (node.x / self.letters.pitch()) as usize * size;
+            let to = (from + node.code_len).min(self.letters.bytes());
+            for i in (from..to).step_by(size) {
+                if self.text[i..i + size] != *space {
+                    self.buf[i..i + size].copy_from_slice(space);
                 }
             }
+        }
+    }
+
+    /// `Draw(src)`'s first half: the random letters of `src`, the settled
+    /// ones kept.
+    fn settle(&mut self, src: &[u8]) {
+        self.buf[..src.len()].copy_from_slice(src);
+        let size = self.letters.size();
+        let letters =
+            self.buf.chunks_exact_mut(size).zip(self.fixed.chunks_exact_mut(size)).zip(src.chunks_exact(size));
+        for (((shown, fixed), drawn), _) in letters.zip(&self.stopped).filter(|(_, s)| **s != 0) {
+            if self.letters.is_open(fixed) {
+                fixed.copy_from_slice(drawn);
+            }
+            shown.copy_from_slice(fixed);
         }
     }
 }
@@ -245,6 +374,7 @@ pub enum Draw {
 pub struct StaffRoll {
     #[serde(with = "piney_data::keyed::fixed")]
     pub tables: &'static Tables,
+    pub letters: Letters,
     pub lines: Vec<Line>,
     /// +0x1390, +0x1394, +0x1398, +0x139c.
     pub status: i32,
@@ -279,13 +409,20 @@ fn f(v: u32) -> f32 {
 impl StaffRoll {
     /// `ccThStaffRollCtrl()` (0x004126d0): `srand(seed)` of the game's one
     /// `rand()`, `seed` `ccSys+0x358`.
-    pub fn new(tables: &'static Tables, seed: u32, rand: &mut Rand, names: (Vec<u8>, Vec<u8>)) -> StaffRoll {
+    pub fn new(
+        tables: &'static Tables,
+        letters: Letters,
+        seed: u32,
+        rand: &mut Rand,
+        names: (Vec<u8>, Vec<u8>),
+    ) -> StaffRoll {
         *rand = Rand::new(u64::from(seed));
         let pages = tables.pages.len() as i32;
         let t = tables.rnd_fadein;
         let mut s = StaffRoll {
             tables,
-            lines: (0..LINES as i32).map(Line::new).collect(),
+            letters,
+            lines: (0..LINES as i32).map(|i| Line::new(letters, i)).collect(),
             status: 0,
             count: 0,
             last: 0,
@@ -306,8 +443,9 @@ impl StaffRoll {
         s.change_status(3);
         s.change_page(0);
         s.done = false;
-        s.stop_n = if t != 0 { (44 / t).max(1) } else { 1 };
-        s.stop_every = t / 44;
+        let count = letters.count() as i32;
+        s.stop_n = if t != 0 { (count / t).max(1) } else { 1 };
+        s.stop_every = t / count;
         s
     }
 
@@ -360,7 +498,7 @@ impl StaffRoll {
             };
             let Some(line) = usize::try_from(i).ok().filter(|&i| i < LINES) else { continue };
             let code = encode(c.str.unwrap_or_default());
-            self.lines[line].nodes.push(Node { x: 0, y: 0, text: [0; 45], code_len: code.len() });
+            self.lines[line].nodes.push(Node { x: 0, y: 0, text: Vec::new(), code_len: code.len() });
             per_line[line].push(Credit { col: c.x, code });
         }
         let names = (self.names.0.clone(), self.names.1.clone());
@@ -385,24 +523,9 @@ impl StaffRoll {
         }
     }
 
-    fn draw_line(&mut self, i: usize, src: Option<&[u8; 45]>) {
-        let l = &mut self.lines[i];
-        if let Some(src) = src {
-            l.buf = *src;
-            for (k, &r) in src.iter().enumerate().take(CHARS) {
-                if l.stopped[k] == 0 {
-                    continue;
-                }
-                let c = l.fixed[k];
-                if c != 0 && c != b' ' {
-                    l.buf[k] = c;
-                } else {
-                    l.fixed[k] = r;
-                    l.buf[k] = r;
-                }
-            }
-        }
-        let text = l.buf[..l.buf.iter().position(|&b| b == 0).unwrap_or(45)].to_vec();
+    fn draw_line(&mut self, i: usize) {
+        let l = &self.lines[i];
+        let text = until_nul(&l.buf).to_vec();
         self.draws.push(Draw::Text {
             line: i,
             node: None,
@@ -417,11 +540,11 @@ impl StaffRoll {
     fn draw_fix(&mut self, i: usize) {
         let l = &self.lines[i];
         for (k, n) in l.nodes.iter().enumerate() {
-            let text = n.text[..n.text.iter().position(|&b| b == 0).unwrap_or(45)].to_vec();
+            let text = until_nul(&n.text).to_vec();
             self.draws.push(Draw::Text {
                 line: i,
                 node: Some((k, false)),
-                x: from_int(n.x - 262).to_bits(),
+                x: from_int(n.x + l.x).to_bits(),
                 y: from_int(n.y).to_bits(),
                 alpha: l.alpha,
                 text,
@@ -434,11 +557,11 @@ impl StaffRoll {
         let l = &self.lines[i];
         let a = mul(0.5, f(l.bg)).to_bits();
         for (k, n) in l.nodes.iter().enumerate() {
-            let text = n.text[..n.text.iter().position(|&b| b == 0).unwrap_or(45)].to_vec();
+            let text = until_nul(&n.text).to_vec();
             self.draws.push(Draw::Text {
                 line: i,
                 node: Some((k, true)),
-                x: from_int(n.x - 261).to_bits(),
+                x: from_int(n.x + l.x + 1).to_bits(),
                 y: from_int(n.y + 1).to_bits(),
                 alpha: a,
                 text,
@@ -486,19 +609,10 @@ impl StaffRoll {
         self.alpha = a.to_bits();
         self.draws.push(Draw::Frame { sx: self.sx, sy: self.sy });
         for i in 0..LINES {
-            let mut buf = [0u8; 45];
-            for b in buf.iter_mut().take(CHARS) {
-                let mut c = (cc.rand().wrapping_abs() % 94 + 33) as u8;
-                if c == b'#' {
-                    c = b'$';
-                }
-                if c == b'%' {
-                    c = b'&';
-                }
-                *b = c;
-            }
+            let src = self.letters.random(rand, cc);
             self.lines[i].alpha = self.alpha;
-            self.draw_line(i, Some(&buf));
+            self.lines[i].settle(&src);
+            self.draw_line(i);
         }
         let mut all = true;
         if self.stop_every == self.count - self.last {
@@ -512,7 +626,7 @@ impl StaffRoll {
         } else if self.tables.rnd_fadein < self.count + self.stop_every {
             for l in &mut self.lines {
                 if !l.all_stopped() {
-                    l.stop_char(CHARS as i32, rand);
+                    l.stop_char(l.letters.count() as i32, rand);
                 }
             }
             all = true;
@@ -534,7 +648,7 @@ impl StaffRoll {
             self.lines[i].alpha = 1.0f32.to_bits();
             self.draw_fix(i);
             self.lines[i].alpha = a.to_bits();
-            self.draw_line(i, None);
+            self.draw_line(i);
         }
         for i in 0..LINES {
             self.lines[i].bg = b.to_bits();

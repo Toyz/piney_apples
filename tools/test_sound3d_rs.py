@@ -73,7 +73,7 @@ POS = 0x01820000            # the point
 CH = 0x01830000             # a ccChar: base +0, pos +0x40, hitAttribute +0x80
 BP = 0x01831000             # its ccCharBaseParam: id +0xc
 LOOP_ID = SND + 0x65
-PORT_VOLUME = volume.NAME[:3].upper()   # the build's name of the disc (tools/portdata.py)
+PORT_VOLUME = volume.NAME[:3].upper() + ("J" if volume.JAPAN else "")   # the build's name of the disc (tools/portdata.py)
 DEFAULT_N = 1500
 
 
@@ -83,6 +83,14 @@ def n_se():
     (piney-gen measures the table's extent in the disc's data)."""
     import portdata
     return len(portdata.sound(PORT_VOLUME)["se"])
+
+
+@functools.lru_cache(maxsize=None)
+def sounds():
+    """The engine's numbers of the disc's sounds: Japan's Vol. 1 lacks 14
+    (volume.MISSING_SE) and numbers its own without them."""
+    return [n for n in range(n_se()) if n not in volume.MISSING_SE]
+
 
 # The grounds seHitAttr (0x0017a7f0) gives a row, as hitAttribute & 0x00f0f0f0.
 GROUNDS = (0x008080F0, 0x00B06010, 0x00C0D000, 0x00304050, 0x00405060, 0x20F0, 0x0090B0C0, 0x2040, 0x3060,
@@ -257,12 +265,13 @@ def cases(check, n, seed=1):
     """(probe request, game call) pairs for one check."""
     rng = random.Random(f"{check}-{seed}")
     tb = Setbl() if check in ("spc", "enemy", "inu") else None
-    n_s = n_se()
+    ses = sounds()
+    n_s = len(ses)
     out = []
     for i in range(n):
         cam = rnd_cam(rng)
         pos = rnd_pos(rng, cam)
-        se = i % n_s if i < 2 * n_s else rng.randrange(n_s)
+        se = ses[i % n_s if i < 2 * n_s else rng.randrange(n_s)]
         c, p = cam_str(cam), pos_str(pos)
         if check == "vel":
             out.append((f"vel {se} {c} {p}", ("vel", cam, pos, se)))
@@ -318,24 +327,24 @@ def game_answer(g, call):
         return g.bytes_sent()
     if kind == "off":
         _, se, lid = call
-        g.run("ccSeOffLoop__Fii", se, lid)
+        g.run("ccSeOffLoop__Fii", volume.own_se(se), lid)
         return f"{g.bytes_sent()} {g.loop_ids()}"
     _, cam, pos = call[:3]
     g.camera(cam)
     g.point(POS, pos)
     if kind == "vel":
-        return str(s32(g.run("calcVel__FPfP5SETBL", POS, g.se_data + 8 * call[3])))
+        return str(s32(g.run("calcVel__FPfP5SETBL", POS, g.se_data + 8 * volume.own_se(call[3]))))
     if kind == "pan":
         r = s32(g.run("calcPan__FPf", POS))
         return f"{r >> 16} {r & 0xFFFF}"
     if kind == "on":
-        g.run("ccSeOn3D__FiPf", call[3], POS)
+        g.run("ccSeOn3D__FiPf", volume.own_se(call[3]), POS)
         return g.bytes_sent()
     if kind == "note":
-        g.run("ccSeOn3DNote__FiPfc", call[3], POS, call[4])
+        g.run("ccSeOn3DNote__FiPfc", volume.own_se(call[3]), POS, call[4])
         return g.bytes_sent()
     if kind == "loop":
-        r = s32(g.run("ccSeOn3DLoop__FiPf", call[3], POS))
+        r = s32(g.run("ccSeOn3DLoop__FiPf", volume.own_se(call[3]), POS))
         return f"{r} {g.bytes_sent()} {g.loop_ids()}"
     g.point(CH + 0x40, pos)
     if kind == "spc":
@@ -390,12 +399,12 @@ def run_loops(g, n, seed=1):
                     taken.remove((se, lid))
                 call, req = ("off", se, lid), f"off {se} {lid}"
             elif rng.random() < 0.1:
-                se, lid = rng.randrange(n_se()), rng.randrange(8)
+                se, lid = rng.choice(sounds()), rng.randrange(8)
                 call, req = ("off", se, lid), f"off {se} {lid}"
             else:
                 cam = rnd_cam(rng)
                 pos = rnd_pos(rng, cam)
-                se = rng.randrange(n_se())
+                se = rng.choice(sounds())
                 call, req = ("loop", cam, pos, se), f"loop {se} {cam_str(cam)} {pos_str(pos)}"
             want = game_answer(g, call)
             if call[0] == "loop" and int(want.split()[0]) >= 0:
@@ -421,7 +430,7 @@ def run_tobj(g, n, seed=1):
             cam = rnd_cam(rng) or (0, 0, 0, fbits(1.0), 0, 0, 0)
             pos = rnd_pos(rng, cam)
             if r < 0.2:
-                se = rng.randrange(n_se())
+                se = rng.choice(sounds())
                 call, req = ("loop", cam, pos, se), f"loop {se} {cam_str(cam)} {pos_str(pos)}"
             elif r < 0.35:
                 call, req = ("tstart",), "tstart"

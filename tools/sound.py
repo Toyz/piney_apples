@@ -86,14 +86,19 @@ class Program:
     """An executable with gcmn loaded (the voice tables) and desktop on the
     side (the jukebox titles). A later volume's carries Infection's names
     with Infection's sizes, so its tables are sized by its own layout
-    against Infection's (`rows`), as piney-gen's placement::sound does."""
+    against Infection's (`rows`), as piney-gen's placement::sound does.
+    Japan's Vol. 1 has names and sizes of its own, and no English voices."""
 
     def __init__(self, elf):
         import volume
         self.elf = elf
         self.gcmn = image.Program(elf, "gcmn")
-        later = pathlib.Path(elf).resolve() != pathlib.Path(volume.INF_ELF).resolve()
+        named = {pathlib.Path(volume.paths(d)[0]).resolve() for d in ("infection", "infection-jp")}
+        later = pathlib.Path(elf).resolve() not in named
         self.ref = image.Program(volume.INF_ELF, "gcmn") if later else None
+        # The voice tables' languages, each with its names' suffix.
+        english = self.gcmn.symbol_named("evVoiceFileE") is not None
+        self.languages = (("J", ""), ("E", "E")) if english else (("J", ""),)
 
     def sym(self, name):
         s = self.gcmn.symbol_named(name)
@@ -298,7 +303,8 @@ def field_tables(prog):
     field voices as the volume's own code picks them (FIELD_REQUESTS). A
     case's store follows its Japanese then English base; from Mutation on a
     case may store three times, its Japanese table, Mia's (MIA_FILE,
-    English: the rows its alternative reaches) and its English table."""
+    English: the rows its alternative reaches) and its English table. On
+    Japan's Vol. 1 it stores once, its one table."""
     out = []
     voice_file = prog.sym("voiceFile").value
     for fn in FIELD_REQUESTS:
@@ -308,7 +314,7 @@ def field_tables(prog):
                 out += [(file, "J", *bases[0]), (file, "E", *bases[1])]
                 continue
             assert len(bases) == 1, (fn, file, bases)
-            lang = "E" if file == MIA_FILE or singles[file] else "J"
+            lang = "E" if len(prog.languages) > 1 and (file == MIA_FILE or singles[file]) else "J"
             assert (bases[0][1] is not None) == (file == MIA_FILE), (fn, file, bases)
             singles[file] += 1
             out.append((file, lang, *bases[0]))
@@ -353,13 +359,13 @@ def load_voices(prog):
     (event_messages)."""
     spc = {lang: [(prog.gcmn.cstr(n).decode("latin-1") if n else None, t)
                   for (n,), (t,) in zip(prog.words("spcVoiceData" + sfx), prog.words("voiceData" + sfx))]
-           for lang, sfx in (("J", ""), ("E", "E"))}
+           for lang, sfx in prog.languages}
     field = field_tables(prog)
     events = event_tables(prog)
     arrays = {prog.gcmn.u32(t + 4 * k) for *_, t, ev in events for k, rows in enumerate(ev) if rows}
     starts = sorted({t for v in spc.values() for _, t in v if t} | {va for _, _, va, _ in field} |
                     {t for *_, t, _ in events} | arrays)
-    paths = {lang: prog.strings("evVoiceFile" + sfx) for lang, sfx in (("J", ""), ("E", "E"))}
+    paths = {lang: prog.strings("evVoiceFile" + sfx) for lang, sfx in prog.languages}
     files = {}
 
     def add(path, lang, va, rows=None):

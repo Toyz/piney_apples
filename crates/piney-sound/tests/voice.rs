@@ -5,20 +5,17 @@
 //! (`python3 tools/iopemu.py voice-fixture ELF ISO`: SEWORDS.IRX itself
 //! streaming lines, the samples heard; skipped without the image, PINEY_ISO).
 //! `voice_hold_fixture.txt` (`python3 tools/sound_ee.py hold-fixture ELF...`,
-//! the four executables): the voice stops under the Flag Race's hold.
+//! the executables): the voice stops under the Flag Race's hold. The first
+//! two of Japan's Vol. 1 are `voice_ee_fixture_inf_jp.txt` and
+//! `voice_fixture_inf_jp.txt`.
 
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
-use piney_data::sound::{self, Tables, voice};
+use piney_data::sound::{self, voice};
 use piney_data::volume::Volume;
 use piney_sound::driver::{Command, Driver};
 use piney_sound::seword::{self, Word};
-
-/// Infection's sound tables.
-fn inf() -> &'static Tables {
-    sound::tables_of(Volume::Inf)
-}
 
 /// The IOP's name for a file as a path on the disc, as piney-gen writes
 /// the tables: `cdrom0:\VOICE_E\EVVOL1_E.BIN` is `VOICE_E/EVVOL1_E.BIN`.
@@ -32,6 +29,12 @@ fn iso_path() -> Option<PathBuf> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection/infection.iso"));
     p.exists().then_some(p)
+}
+
+/// Japan's Vol. 1's image, for a build that takes it (PINEY_UNFINISHED).
+fn japan_iso() -> Option<PathBuf> {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection-jp/infection-jp.iso");
+    (Volume::InfJp.taken() && p.exists()).then_some(p)
 }
 
 fn fnv(data: &[u8]) -> u64 {
@@ -51,7 +54,8 @@ fn words(cmds: &[Command]) -> Vec<String> {
 /// `ccEvVoiceStop`, `ccPgBgmInit` and `ccAllSoundOff` with `ccSnd +0x13a`
 /// set and clear, then `evVoicePlay`, on each disc: from Mutation on the
 /// race's hold keeps channel 0 (its result music) from the stops; the town
-/// path of `ccPgBgmInit` (the race's start) sets it. Infection's ignore it.
+/// path of `ccPgBgmInit` (the race's start) sets it. Infection's ignore it,
+/// here and in Japan.
 #[test]
 fn the_race_holds_channel_0_as_the_game_does() {
     if !Volume::PLAYED.into_iter().all(piney_data::store::has_tables) {
@@ -63,11 +67,16 @@ fn the_race_holds_channel_0_as_the_game_does() {
         let (head, want) = line.split_once(" |").unwrap();
         let want: Vec<&str> = want.trim().split("; ").filter(|s| !s.is_empty()).collect();
         let (vol, steps) = head.split_once(' ').unwrap();
+        if vol == "inf-jp" && !piney_data::store::has_tables(Volume::InfJp) {
+            continue;
+        }
         let volume = match vol {
             "inf" => Volume::Inf,
             "mut" => Volume::Mut,
             "out" => Volume::Out,
-            _ => Volume::Qua,
+            "qua" => Volume::Qua,
+            "inf-jp" => Volume::InfJp,
+            _ => panic!("{vol}"),
         };
         let mut d = Driver::new();
         d.volume = volume;
@@ -92,7 +101,23 @@ fn the_race_holds_channel_0_as_the_game_does() {
         assert_eq!(words(&out), want, "{head}");
         n += 1;
     }
-    assert_eq!(n, 10 + 3 * 13);
+    let japan = usize::from(piney_data::store::has_tables(Volume::InfJp));
+    assert_eq!(n, 10 + 3 * 13 + 10 * japan);
+}
+
+/// The scenarios of a `voice_ee_fixture`, counted by kind.
+#[derive(Debug, Default, PartialEq)]
+struct Asked {
+    /// One row of an event's table, asked for alone.
+    rows: usize,
+    /// Events of the other volumes.
+    elsewhere: usize,
+    /// The slots, the stops and `ccPgBgmInit`.
+    other: usize,
+    /// `ccVoiceRequest`'s groups.
+    field: usize,
+    /// `ccWordsPlay` and `skillVoicePlay`.
+    spoken: usize,
 }
 
 #[test]
@@ -101,10 +126,37 @@ fn the_driver_asks_what_the_game_asks() {
         eprintln!("skipped: no tables");
         return;
     }
-    let mut iso = iso_path().map(|p| Iso::open(p).unwrap());
-    let (mut rows, mut elsewhere, mut other, mut field) = (0, 0, 0, 0);
-    let mut spoken = 0;
-    for line in include_str!("voice_ee_fixture.txt").lines().filter(|l| !l.starts_with('#')) {
+    // The tables' 1,292 rows (1,152 lines, 140 of -1) with Parody Mode off
+    // and on, 10 events without a table in each language and event 1 once
+    // more; 19 events outside 0-99 in each language; 15 slot cases and 3 of
+    // `ccPgBgmInit`'s; ccVoiceRequest's groups: the 20 tables' 554 rows in
+    // both languages, with and without Parody Mode (2,216), 7 groups with no
+    // case, and 3 frames mixing a group with an event or a stop; and
+    // ccWordsPlay and skillVoicePlay: each character's 304 ids in English
+    // and every seventh in Japanese (a row outside its character's table
+    // sends what lies beside it), and 10 gate and queue cases.
+    let want =
+        Asked { rows: 2 * 1292 + 20 + 1, elsewhere: 38, other: 18, field: 2216 + 7 + 3, spoken: 18 * (304 + 44) + 10 };
+    assert_eq!(asked(Volume::Inf, include_str!("voice_ee_fixture.txt"), iso_path()), want);
+}
+
+/// Japan's Vol. 1: one language, the tables' 646 rows and the 15 groups'
+/// 447 with Parody Mode off and on, no groups -9 to -12 nor -40.
+#[test]
+fn the_driver_asks_what_japans_vol_1_asks() {
+    if !piney_data::store::has_tables(Volume::InfJp) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let want = Asked { rows: 2 * 646 + 10, elsewhere: 19, other: 16, field: 2 * 447 + 7 + 3, spoken: 18 * 304 + 10 };
+    assert_eq!(asked(Volume::InfJp, include_str!("voice_ee_fixture_inf_jp.txt"), japan_iso()), want);
+}
+
+/// Every scenario of `fixture` against a driver with the volume's tables.
+fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
+    let mut iso = iso.map(|p| Iso::open(p).unwrap());
+    let mut asked = Asked::default();
+    for line in fixture.lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" | ").unwrap_or((line.trim_end_matches(" |"), ""));
         // The fixture names files as the IOP opens them.
         let want: Vec<String> = want
@@ -118,6 +170,8 @@ fn the_driver_asks_what_the_game_asks() {
         let mut f = head.splitn(3, ' ');
         let (lang, parody, steps) = (f.next().unwrap(), f.next().unwrap(), f.next().unwrap());
         let mut d = Driver::new();
+        d.volume = volume;
+        d.set_voice(piney_data::tables::voice::of(volume));
         d.voice_english = lang == "1";
         d.parody = parody == "1";
         let mut out = Vec::new();
@@ -132,7 +186,7 @@ fn the_driver_asks_what_the_game_asks() {
                 }
                 "stop" => d.voice_stop(),
                 "pginit" => d.pg_bgm_init(),
-                "play" => d.frame(inf(), &mut out),
+                "play" => d.frame(sound::tables_of(volume), &mut out),
                 "lang" => d.voice_english = w[1] == "1",
                 "parody" => d.parody = w[1] == "1",
                 "words" => {
@@ -147,13 +201,13 @@ fn the_driver_asks_what_the_game_asks() {
         let got = words(&out);
         if steps.contains("words") || steps == "skill" {
             assert_eq!(got, want, "{head}");
-            spoken += 1;
+            asked.spoken += 1;
             continue;
         }
         if events.iter().any(|&e| e < -1) {
             // ccVoiceRequest's groups (gcmn.prg's tables).
             assert_eq!(got, want, "{head}");
-            field += 1;
+            asked.field += 1;
             continue;
         }
         if events.len() == 1 && !(0..100).contains(&events[0]) {
@@ -168,28 +222,17 @@ fn the_driver_asks_what_the_game_asks() {
                     assert!(iso.find(name).is_err(), "{head}: {name} is on the disc");
                 }
             }
-            elsewhere += 1;
+            asked.elsewhere += 1;
             continue;
         }
         assert_eq!(got, want, "{head}");
         if events.len() == 1 && steps.split('+').count() == 2 {
-            rows += 1;
+            asked.rows += 1;
         } else {
-            other += 1;
+            asked.other += 1;
         }
     }
-    // The tables' 1,292 rows (1,152 lines, 140 of -1) with Parody Mode off
-    // and on, 10 events without a table in each language and event 1 once
-    // more; 19 events outside 0-99 in each language; 15 slot cases and 3 of
-    // `ccPgBgmInit`'s; and
-    // ccVoiceRequest's groups: the 20 tables' 554 rows in both languages,
-    // with and without Parody Mode (2,216), 7 groups with no case, and 3
-    // frames mixing a group with an event or a stop.
-    assert_eq!((rows, elsewhere, other, field), (2 * 1292 + 20 + 1, 38, 18, 2216 + 7 + 3));
-    // ccWordsPlay and skillVoicePlay: each character's 304 ids in English
-    // and every seventh in Japanese (a row outside its character's table
-    // sends what lies beside it), and 10 gate and queue cases.
-    assert_eq!(spoken, 18 * (304 + 44) + 10);
+    asked
 }
 
 /// A word whose row falls outside its character's table (Orca naming one
@@ -225,9 +268,27 @@ fn the_stream_is_what_seword_plays() {
         eprintln!("skipped: no disc image");
         return;
     };
+    assert_eq!(streamed(&path, include_str!("voice_fixture.txt"), "6fff 6fff 0 0"), 115);
+}
+
+/// Japan's Vol. 1 has an older SEWORDS.IRX, which sets each volume twice
+/// and plays the same samples.
+#[test]
+fn the_stream_is_what_japans_seword_plays() {
+    let Some(path) = japan_iso() else {
+        eprintln!("skipped: no infection-jp disc image");
+        return;
+    };
+    let n = streamed(&path, include_str!("voice_fixture_inf_jp.txt"), "6fff 6fff 6fff 6fff 0 0");
+    assert_eq!(n, 65);
+}
+
+/// Every line of `fixture` streamed from the disc, each with the volume
+/// writes `volumes`; the number of lines.
+fn streamed(path: &std::path::Path, fixture: &str, volumes: &str) -> usize {
     let mut iso = Iso::open(path).unwrap();
     let mut n = 0;
-    for line in include_str!("voice_fixture.txt").lines().filter(|l| !l.starts_with('#')) {
+    for line in fixture.lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" | ").unwrap();
         let f: Vec<&str> = head.split_whitespace().collect();
         let (file, ofs, size) = (f[1], f[2].parse::<u64>().unwrap(), f[3].parse::<i32>().unwrap());
@@ -240,11 +301,11 @@ fn the_stream_is_what_seword_plays() {
             assert_eq!(l, r, "{head}");
             heard.extend(l.to_le_bytes());
         }
-        let got = format!("{} {:016x} 6fff 6fff 0 0", heard.len() / 2, fnv(&heard));
+        let got = format!("{} {:016x} {volumes}", heard.len() / 2, fnv(&heard));
         assert_eq!(got, want, "{head}");
         n += 1;
     }
-    assert_eq!(n, 115);
+    n
 }
 
 #[test]

@@ -63,7 +63,7 @@ at a file already in memory, and the threads, CD and GS calls hooked:
     per step the draws Disp makes (cells, lines, the send), hashed.
 
   - the gate hack's stream: ccStreamLoadPlay::RequestStrPlayGH
-    (0x0019a0e0) on stream 107 for every town, the fields str7000Out
+    (0x0019a0e0) on stream 107 (GATE) for every town, the fields str7000Out
     lists and others, crisis or not, both languages: the ccsTbl it builds
     from str7000Tbl* and the files it reads whole first.
 
@@ -101,7 +101,8 @@ ELF = volume.ELF
 ISO = volume.ISO
 FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "stream_fixture.txt")
 EFFECT_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "str0001_fixture.txt")
-GATE_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "gate_hack_fixture.txt")
+GATE_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests",
+                            "gate_hack_fixture_inf_jp.txt" if volume.FIRST else "gate_hack_fixture.txt")
 
 M32 = 0xFFFFFFFF
 SYS, SCRATCH, PAD_SYS = 0x00F00000, 0x00F10000, 0x00F80000
@@ -125,12 +126,21 @@ SCENES = [(0, ["title1_st1"], None), (106, ["str6100"], None), (2, ["str0001e", 
 # The SCENES files that are DATA.BIN's, not the stream's.
 RESIDENT = ("str8000e", "str8001e", "str8800e")
 # The streams the volume's tables number: 134 on Infection, 140 from
-# Mutation on (six new before str6100; docs/engine/stream.md).
-STREAMS = 134 if volume.NAME == "infection" else 140
-# Another volume's table lookup alone (`tables`): stream_tables_mut.txt,
-# _out, _qua; Infection's is in stream_fixture.txt.
+# Mutation on (six new before str6100; docs/engine/stream.md), 106 on
+# Japan's Vol. 1.
+STREAMS = 106 if volume.FIRST else 134 if volume.NAME == "infection" else 140
+# The gate hack's stream and the first Ryu Book's cover.
+GATE, COVER = (92, 97) if volume.FIRST else (107, 112) if volume.NAME == "infection" else (113, 118)
+# The disc's stream tables (piney-stream's table::Version): the Japanese
+# voices' (0), and the English ones' (1, saveData.voice) or on a Japanese
+# disc Parody Mode's (2, parodyFlag).
+VERSIONS = (0, 2) if volume.JAPAN else (0, 1)
+# The disc's tag in a fixture's name: mut, out, qua; inf_jp.
+TAG = volume.CARRY_FILES.get(volume.NAME, "inf").rstrip("_") + ("_jp" if volume.JAPAN else "")
+# Another disc's table lookup alone (`tables`): stream_tables_mut.txt,
+# _out, _qua, _inf_jp; Infection's is in stream_fixture.txt.
 TABLES_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests",
-                              f"stream_tables_{volume.CARRY_FILES.get(volume.NAME, 'inf').rstrip('_')}.txt")
+                              f"stream_tables_{TAG}.txt")
 
 
 def fnv(data, h=0xCBF29CE484222325):
@@ -264,6 +274,11 @@ class Game:
         return struct.unpack_from("<f", self.m.mem, a)[0]
 
 
+def set_version(m, version):
+    m.store(SAVE + 0x842b, 1, version == 2)
+    m.store(SAVE + 0x842c, 1, version == 1)
+
+
 # The table lookup -------------------------------------------------------------
 
 def tables(g):
@@ -288,8 +303,8 @@ def tables(g):
     m.store(g.sym("ccCd"), 4, g.malloc(m, 0x200))
     m.store(g.sym("ccSnd"), 4, g.malloc(m, 0x200))
     mark = g.heap
-    for english in (0, 1):
-        m.store(SAVE + 0x842c, 1, english)
+    for version in VERSIONS:
+        set_version(m, version)
         for num in range(STREAMS):
             del loads[:]
             g.heap = mark
@@ -305,7 +320,7 @@ def tables(g):
                 gz, ofs, size = struct.unpack_from("<Iii", m.mem, t + 12)
                 scenes.append(f"{g.cstr(m.load(t, 4))}:{typ}:{flag}:{gz}:{ofs}:{size}")
             pre = [g.cstr(m.load(a, 4)) for a in loads]
-            out.append(f"table {num} {english} {hname} {hofs} {hsize} {htype} {hflag} {hgz} "
+            out.append(f"table {num} {version} {hname} {hofs} {hsize} {htype} {hflag} {hgz} "
                        f"scenes {' '.join(scenes) or '-'} preload {' '.join(pre) or '-'}")
     for name in list(hooks) + ["ccBreathThread__Fi"]:
         del m.hooks[g.sym(name)]
@@ -348,20 +363,20 @@ def gate_hack(g):
     m.store(g.sym("ccSnd"), 4, g.malloc(m, 0x200))
     mark = g.heap
     rec = lambda a: f"{g.cstr(m.load(a, 4))}:{':'.join(map(str, struct.unpack_from('<hhIii', m.mem, a + 8)))}"  # noqa: E731
-    for english in (0, 1):
-        m.store(SAVE + 0x842c, 1, english)
+    for version in VERSIONS:
+        set_version(m, version)
         for crisis in (0, 1):
             m.store(SAVE + 0x6772, 1, crisis)
             for town in range(-1, 5):
                 for field in GATE_FIELDS:
                     del loads[:]
                     g.heap = mark
-                    slp = g.call("ccStreamInit__Fi", (107,))
+                    slp = g.call("ccStreamInit__Fi", (GATE,))
                     g.call("RequestStrPlayGH__16ccStreamLoadPlayFii", (slp, town & M32, field & M32))
                     n = struct.unpack_from("<h", m.mem, slp + 0x1c0)[0]
                     scenes = [rec(slp + 0x40 + 24 * i) for i in range(n)]
                     pre = [g.cstr(m.load(a, 4)) for a in loads]
-                    out.append(f"gate {english} {crisis} {town} {field} "
+                    out.append(f"gate {version} {crisis} {town} {field} "
                                f"scenes {' '.join(scenes)} preload {' '.join(pre)}")
     for name in list(hooks) + ["ccBreathThread__Fi"]:
         del m.hooks[g.sym(name)]
@@ -1542,10 +1557,9 @@ def subtitles(full=None):
 # The music around the streams: ccSndStreamCtrl and ccSndStreamBGM ---------------
 
 # Infection's is stream_fixture.txt; another volume's (PINEY_VOLUME) has its
-# tag: stream_fixture_mut.txt, _out, _qua.
+# tag: stream_fixture_mut.txt, _out, _qua, _inf_jp.
 MUSIC_FIXTURE = os.path.join(ROOT, "crates", "piney-sound", "tests",
-                             "stream_fixture.txt" if volume.NAME == "infection"
-                             else f"stream_fixture_{volume.CARRY_FILES[volume.NAME].rstrip('_')}.txt")
+                             "stream_fixture.txt" if volume.AMERICAN_INFECTION else f"stream_fixture_{TAG}.txt")
 STR_SND_TBL = inf_va(0x0030B950)
 
 
@@ -1581,8 +1595,9 @@ def music_scenarios(p):
     for loops in ([], [(2, 2)], [(0, 5), (3, 3)]):
         out.append(town + [f"loop {i} {v}" for i, v in loops] + ["strinit 13", ctrl(13, 0), ctrl(13, 1),
                                                                    "frames 1", ctrl(13, 1)])
-    # 58's table: sequence 1 out over 120 frames.
-    out.append(church + ["strinit 58", ctrl(58, 0), "strnote 4", "frames 125", "strnote 4", ctrl(58, 1)])
+    # 58's table (56's on Japan's Vol. 1): sequence 1 out over 120 frames.
+    long = 56 if volume.FIRST else 58
+    out.append(church + [f"strinit {long}", ctrl(long, 0), "strnote 4", "frames 125", "strnote 4", ctrl(long, 1)])
     # Every stream, before and after, over banks of one, two and three
     # sequences, playing (bgm) or not; the stream viewer (status 7); the
     # Audio screen's movie.
@@ -1593,15 +1608,13 @@ def music_scenarios(p):
             for n in range(STREAMS):
                 pre = bank + (start if playing else ["start 1", "frames 1"])
                 out.append(pre + [f"strinit {n}", ctrl(n, 0), "frames 32", ctrl(n, 1), "frames 32"])
-    # The Chaos Gate's own stream and the first Ryu Book's cover: 107 and
-    # 112 on Infection, 113 and 118 from Mutation on.
-    gate, cover = (107, 112) if volume.NAME == "infection" else (113, 118)
-    for n in (3, 8, 12, 25, 56, gate, cover):
+    # The Chaos Gate's own stream and the first Ryu Book's cover.
+    for n in (3, 8, 12, 25, 56, GATE, COVER):
         out.append(church + ["status 7", ctrl(n, 0), ctrl(n, 1), "frames 31"])
         out.append(church + ["movie 1", "strinit 8", ctrl(n, 0), "strnote 4", "strnote 4", ctrl(n, 1), "frames 31"])
     for field in (16, 15):
         out.append(["set area 1", "set areaPrev 1", f"set field {field}", "load 5", "start 1", "frames 1",
-                    ctrl(gate, 0), ctrl(gate, 1), "frames 1"])
+                    ctrl(GATE, 0), ctrl(GATE, 1), "frames 1"])
     # Records of every command, the cursor on them one at a time.
     for rec in ((0, -1, -1, 0, 0), (1, -1, -1, 0, 0), (1, -1, 50, 64, 0), (0, -1, -1, 200, 1), (0, 1, -1, 0xffff, 1),
                 (1, 0, -1, 128, 1), (0, -1, 1, 0, 2), (1, -1, 20, 128, 2), (2, -1, 8, 256, 2), (0, -1, 12, 64, 3),
@@ -1816,7 +1829,7 @@ def lights_fixture():
 def tables_fixture():
     """`tables` on a later volume (PINEY_VOLUME): ccStreamInit and
     RequestStrPlay for each of its streams, both voices."""
-    if volume.NAME == "infection":
+    if volume.AMERICAN_INFECTION:
         raise SystemExit("Infection's tables are in stream_fixture.txt (`fixture`)")
     lines = ["# tools/test_stream_rs.py tables: the game's ccStreamInit and RequestStrPlay run in eemu.",
              "# table NUM ENGLISH HEADER ofs size type flag gzip scenes NAME:type:flag:gzip:ofs:size... preload NAME..."]

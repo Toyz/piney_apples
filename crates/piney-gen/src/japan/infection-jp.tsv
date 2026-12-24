@@ -1019,6 +1019,7 @@ desktop	-	0040d770	0	284	KanjiList	its own name
 desktop	-	0040da00	0	23ec	KanjiCodeBlock	its own name
 desktop	-	0040d210	0	14	ModeBlock	its own name
 desktop	-	003598b0	0	4	STR_WARNING	its own name
+main	-	002fefd0	0	1a8	streamTblp	its own name
 gcmn	-	003592a8	0	4	bookCountOverMsg0	its own name
 gcmn	-	003592ac	0	4	bookCountOverMsg1	its own name
 gcmn	-	003592b0	0	4	bookCountOverMsg2	its own name

@@ -49,3 +49,13 @@ qua area 1+hold 1+pginit+play |
 qua area 0+pginit+stop+play | 
 qua area 0+pginit+hold 0+stop+play | seword 120
 qua area 0+pginit+off+play | 
+inf-jp stop+play | seword 120
+inf-jp hold 1+stop+play | seword 120
+inf-jp stop+hold 1+play | seword 120
+inf-jp hold 1+stop+hold 0+play | seword 120
+inf-jp hold 1+stop+hold 0+stop+play | seword 120; seword 120
+inf-jp hold 1+stop+stop+play | seword 120; seword 120
+inf-jp hold 1+off+play | seword 120
+inf-jp off+play | seword 120
+inf-jp area 1+pginit+play | seword 120
+inf-jp area 1+hold 1+pginit+play | seword 120

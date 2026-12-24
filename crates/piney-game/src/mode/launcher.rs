@@ -745,7 +745,7 @@ mod tests {
                         | Event::PortVolume { .. }
                         | Event::AllSoundOff
                         | Event::SqLoad(_)
-                        | Event::GameInterrupt
+                        | Event::GameInterrupt { .. }
                         | Event::GameStart
                 ) {
                     eprintln!("frame {f}: {e:?}");

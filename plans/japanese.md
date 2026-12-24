@@ -100,9 +100,11 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
    in Japanese text ([what differs](../docs/engine/japanese-vol1.md)).
 4. **Vol. 1's rules**, file by file from the list below, each with a harness
    that runs the Japanese program beside the port.
-5. **Its story end to end**, saves and Parody Mode's voices and streams.
-   Four settings (`voice`, `message_window`, `field_camera`, `map_mode`) have no
-   byte in its save and must leave it alone.
+5. **Its story end to end**, and saves. Done: the staff roll, Parody Mode's
+   voices and scenes, and the four settings (`voice`, `message_window`,
+   `field_camera`, `map_mode`) that have no byte in its save. In Vol. 2 `mapMode` is at +0x842c
+   and the rest are missing; Vol. 3 has `cameraMode` too, at +0x842f, and the
+   Flag Race's records (`pgRaceResultTown`) at +0x8430.
 6. Volumes 2, 3 and 4 the same way; the carry-over between them.
 
 Nothing of it ships before step 5: until then a Japanese disc is refused as
@@ -152,15 +154,12 @@ it is now.
 - **Clearing conditions** (field 13 of a character) goes by revision.
 - **Effects** and the attack spells are done
   ([effects](../docs/engine/japanese-vol1.md#effects)).
-- **Sounds** the engine names that Vol. 1 has no row for: 70, 99 to 103, 196,
-  197, 213, 214, 232 to 234, 236.
-- **The gate hack** (`RequestStrPlayGH`) and the wait for a scene's end are
-  other code; the town in crisis has no scene.
+- **The sound** is done: the driver, the voices, the streamed music and the
+  gate hack's stream, which has no scene of the crisis
+  ([music](../docs/engine/japanese-vol1.md#music)).
 
-For step 5: Parody Mode's scenes and voices (`STR1P.BIN`, `EVVOL1P.BIN`), and
-the staff roll, whose letters are scrambled with `ccGetRandomSJIS`. For step
-6: Vol. 2's mailer has a reply window between Vol. 1's and the later one, and
-each volume's own numbers for its scenes.
+For step 6: Vol. 2's mailer has a reply window between Vol. 1's and the later
+one, and each volume its own numbers for its scenes.
 
 Vol. 2's camera and party are between the two as well. Seen while Vol. 1's
 were read, not ported:

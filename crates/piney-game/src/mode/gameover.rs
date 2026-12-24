@@ -66,6 +66,9 @@ pub struct GameOverTask {
     over: Option<Anm>,
     #[serde(with = "piney_data::keyed::archive_opt")]
     archive: Option<Arc<Archive>>,
+    /// `ccGame::CheckSceneReplace()` for the scene Kite fell in, which
+    /// `ccSndGameOver` reads.
+    replaced: bool,
 }
 
 /// What a frame of the game over asks of the area.
@@ -78,8 +81,16 @@ pub struct Step {
 }
 
 impl GameOverTask {
-    pub fn new(archive: Option<Arc<Archive>>) -> GameOverTask {
-        GameOverTask { phase: Phase::Start, noise: None, fade: ScFade::default(), black: false, over: None, archive }
+    pub fn new(archive: Option<Arc<Archive>>, replaced: bool) -> GameOverTask {
+        GameOverTask {
+            phase: Phase::Start,
+            noise: None,
+            fade: ScFade::default(),
+            black: false,
+            over: None,
+            archive,
+            replaced,
+        }
     }
 
     /// Whether the field's tasks are still there.
@@ -101,7 +112,7 @@ impl GameOverTask {
             // ccThGameCtrl's step: ccSndGameOver, ccThGameOver started (its
             // ccGameOverNoise made, drawing the bands from rand).
             Phase::Start => {
-                events.push(Event::SoundGameOver);
+                events.push(Event::SoundGameOver { replaced: self.replaced });
                 self.noise = Some(GameOverNoise::new(rand));
                 self.phase = Phase::Wait(1);
             }

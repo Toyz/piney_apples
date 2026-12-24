@@ -60,7 +60,8 @@ pub const PCM_BLOCK_SAMPLES: usize = 256;
 /// file choice read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Options {
-    /// `saveData.voice` (+0x842c): `streamTblE` and the `E` archives.
+    /// `saveData.voice` (+0x842c): `streamTblE` and the `E` archives
+    /// ([`table::Version`]).
     pub english: bool,
     /// `saveData.assignPADcancel` (+0x8410): circle by default.
     pub cancel: Buttons,
@@ -72,8 +73,14 @@ pub struct Options {
     /// no banner while `game` is missing or its status is 2 or 7).
     pub skill_names: Option<SkillNames>,
     /// `saveData.parodyFlag` (+0x842b): Parody Mode's lines in the opening's
-    /// text (`Func_str0710`).
+    /// text (`Func_str0710`), and on a Japanese disc its own scenes.
     pub parody: bool,
+}
+
+impl Options {
+    fn version(&self, volume: piney_data::volume::Volume) -> table::Version {
+        table::Version::of(volume, self.english, self.parody)
+    }
 }
 
 impl Default for Options {
@@ -316,7 +323,7 @@ impl Stream {
         resident: Vec<StreamFile>,
     ) -> Result<Stream> {
         let volume = iso.volume()?;
-        let def = Def::read(volume, num, opts.english)?;
+        let def = Def::read(volume, num, opts.version(volume))?;
         let files = def.files(0);
         Stream::from_files(iso, volume, def, files, opts, rand, Source { resident, path: None })
     }
@@ -334,7 +341,7 @@ impl Stream {
     ) -> Result<Stream> {
         let volume = iso.volume()?;
         let header = table::Entry { name: "loose".into(), ofs: 0, size: 0, kind: 0, flag: 0, gzip: 0 };
-        let def = Def { num: LOOSE_NUM, english: opts.english, header, entries };
+        let def = Def { num: LOOSE_NUM, version: opts.version(volume), header, entries };
         let files = def.files(0);
         Stream::from_files(iso, volume, def, files, opts, rand, Source { resident: Vec::new(), path: Some(path) })
     }
@@ -353,7 +360,7 @@ impl Stream {
         rand: &mut Rand,
     ) -> Result<Stream> {
         let volume = iso.volume()?;
-        let def = Def::read(volume, piney_data::streams::gate(volume), opts.english)?;
+        let def = Def::read(volume, piney_data::streams::gate(volume), opts.version(volume))?;
         let files = table::gate_hack_files(volume, &def, town, field, crisis)?;
         Stream::from_files(iso, volume, def, files, opts, rand, Source::default())
     }

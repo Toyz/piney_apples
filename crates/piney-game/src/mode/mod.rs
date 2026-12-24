@@ -29,6 +29,12 @@ pub fn voice_english(save: &piney_data::save::SaveData, voice: Option<bool>) -> 
     voice.unwrap_or(save.u8(piney_data::save::offset::VOICE) != 0)
 }
 
+/// `--voice` where `volume`'s disc has a choice of voices: the Japanese ones
+/// have the Japanese alone.
+pub fn voice_given(volume: piney_data::volume::Volume, voice: Option<bool>) -> Option<bool> {
+    voice.filter(|_| volume.region() == piney_data::volume::Region::America)
+}
+
 /// `SetDisplayOffset(screenX, screenY)` with a save's own (+0x841a,
 /// +0x841c), as `ccSaveData::NewGame` and `LoadGame` call it.
 pub fn display_offset(save: &piney_data::save::SaveData) -> Event {
@@ -103,8 +109,11 @@ pub enum Event {
         n: usize,
         forget: bool,
     },
-    /// `ccSndGameOver()`: the game over's fade of the music.
-    SoundGameOver,
+    /// `ccSndGameOver()`: the game over's fade of the music. `replaced` as
+    /// in [`Event::GameInterrupt`].
+    SoundGameOver {
+        replaced: bool,
+    },
     /// `tobjSeLoopStart`: a field's TOBJ hum started, silent.
     TobjSeLoopStart,
     /// `tobjSeLoop(pos, rate)`: the hum's pan and volume, heard from the
@@ -219,8 +228,11 @@ pub enum Event {
     HoldBgm,
     /// `ccAllSoundOff`, first in each mode's setup.
     AllSoundOff,
-    /// `ccSound::gameInterrupt`, at `ccGame::ChangeRequest`.
-    GameInterrupt,
+    /// `ccSound::gameInterrupt`, at `ccGame::ChangeRequest`; `replaced`
+    /// is the `ccGame::CheckSceneReplace()` it asks in area 15.
+    GameInterrupt {
+        replaced: bool,
+    },
     /// `audioDecStart`: a PSS movie's sound, interleaved 48 kHz stereo.
     MovieAudio(piney_data::pcm::Pcm),
     /// `audioDecReset`: the movie's sound stopped (also a stream's).

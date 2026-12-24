@@ -9,7 +9,7 @@
 
 use piney_data::tables::stream;
 use piney_data::tables::types::Streamdata;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use piney_data::{Error, Result};
 
 /// Entries in each of the volume's tables: 106 on Japanese Vol. 1, 134 on
@@ -38,20 +38,45 @@ pub const TYPE_LAST: i16 = -1;
 pub const TYPE_ON_MEMORY: i16 = -2;
 
 /// The `ccCd` file records the header's `type` indexes (`ccCdInit`
-/// 0x00159620: +0x54 + 36 type, then the English ones): the common
-/// streams, each volume's own (streams 0-20 and 1-4's, 21-49, 50-74,
-/// 75-111), and from Mutation on the shared `STRSUB` as type 5 (126-133).
-/// The later volumes' `ccCdInit`s store each name at its type's record
-/// (Mutation's `STRSUB` at +0x108, Outbreak's `STRSUBE` at +0x204). A disc
-/// has the archives up to its own volume's.
-pub const ARCHIVES: [(&str, &str); 6] = [
-    ("STREAM/STRCMN.BIN", "STREAM/STRCMNE.BIN"),
-    ("STREAM/STR1.BIN", "STREAM/STR1E.BIN"),
-    ("STREAM/STR2.BIN", "STREAM/STR2E.BIN"),
-    ("STREAM/STR3.BIN", "STREAM/STR3E.BIN"),
-    ("STREAM/STR4.BIN", "STREAM/STR4E.BIN"),
-    ("STREAM/STRSUB.BIN", "STREAM/STRSUBE.BIN"),
+/// 0x00159620: +0x54 + 36 type, then the English ones), each as [`Version`]
+/// picks: the common streams, each volume's own (streams 0-20 and 1-4's,
+/// 21-49, 50-74, 75-111), and from Mutation on the shared `STRSUB` as type 5
+/// (126-133). A disc has the archives up to its own volume's. The Japanese
+/// ones have no `E` archive but, in its place, the parody scenes of their own
+/// volume (INFJ 0x00157f70: `STR1P.BIN`).
+const ARCHIVES: [[&str; 3]; 6] = [
+    ["STREAM/STRCMN.BIN", "STREAM/STRCMNE.BIN", "STREAM/STRCMN.BIN"],
+    ["STREAM/STR1.BIN", "STREAM/STR1E.BIN", "STREAM/STR1P.BIN"],
+    ["STREAM/STR2.BIN", "STREAM/STR2E.BIN", "STREAM/STR2P.BIN"],
+    ["STREAM/STR3.BIN", "STREAM/STR3E.BIN", "STREAM/STR3P.BIN"],
+    ["STREAM/STR4.BIN", "STREAM/STR4E.BIN", "STREAM/STR4P.BIN"],
+    ["STREAM/STRSUB.BIN", "STREAM/STRSUBE.BIN", "STREAM/STRSUB.BIN"],
 ];
+
+/// Which of a disc's stream tables is read, and with it which archives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Version {
+    /// `streamTbl`.
+    #[default]
+    Japanese,
+    /// `streamTblE`, on the American discs.
+    English,
+    /// `streamTblp`, on the Japanese discs.
+    Parody,
+}
+
+impl Version {
+    /// `ccStreamInit`'s pick (INF main 0x00198ee0, INFJ 0x00192310) by
+    /// `saveData.voice` and `parodyFlag`. American Parody Mode takes no
+    /// table and uses what its register held; here it keeps the story's.
+    pub fn of(volume: Volume, english: bool, parody: bool) -> Version {
+        match volume.region() {
+            Region::Japan if parody => Version::Parody,
+            Region::America if english => Version::English,
+            _ => Version::Japanese,
+        }
+    }
+}
 
 /// Whether `strSndTbl[num]` (INF main 0x0030b950: per stream `{strse,
 /// strbgm}`) has a BGM table; a note's event 4 calls `ccSndStreamBGM` only
@@ -144,11 +169,11 @@ impl Entry {
     }
 }
 
-/// `streamTbl[num]` (or `streamTblE[num]`) read whole.
+/// `streamTbl[num]` (or its [`Version`]'s) read whole.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Def {
     pub num: usize,
-    pub english: bool,
+    pub version: Version,
     /// Record 0.
     pub header: Entry,
     /// The files, in table order.
@@ -168,7 +193,7 @@ pub struct Files {
 }
 
 impl Def {
-    pub fn read(volume: Volume, num: usize, english: bool) -> Result<Def> {
+    pub fn read(volume: Volume, num: usize, version: Version) -> Result<Def> {
         if num >= count(volume) {
             return Err(Error::NotFound(format!("stream {num}")));
         }
@@ -176,18 +201,22 @@ impl Def {
         // A disc with only `streamTblE` and the `E` archives (Outbreak on,
         // where the voice picks a PCM track instead) reads them whatever
         // the voice.
-        let english = english || t.lists.is_empty();
-        let lists = if english { t.lists_e } else { t.lists };
+        let version = if t.lists.is_empty() { Version::English } else { version };
+        let lists = match version {
+            Version::Japanese => t.lists,
+            Version::English => t.lists_e,
+            Version::Parody => t.lists_parody,
+        };
         let list = lists.get(num).copied().flatten().unwrap_or_default();
         let mut rows = list.iter().map(Entry::of);
         let header = rows.next().flatten().ok_or_else(|| Error::Format(format!("stream {num} has no header")))?;
-        Ok(Def { num, english, header, entries: rows.map_while(|e| e).collect() })
+        Ok(Def { num, version, header, entries: rows.map_while(|e| e).collect() })
     }
 
     /// The archive on the disc, when this disc has it.
     pub fn archive(&self) -> Option<&'static str> {
-        let (jp, en) = ARCHIVES.get(usize::try_from(self.header.kind).ok()?)?;
-        Some(if self.english { en } else { jp })
+        let files = ARCHIVES.get(usize::try_from(self.header.kind).ok()?)?;
+        Some(files[self.version as usize])
     }
 
     /// Where a file starts in the archive: `ReadThread` (0x00198330) adds
@@ -247,12 +276,17 @@ pub fn gate_hack_arrival(volume: Volume, field: i32) -> u32 {
 /// read whole from `str7000TblPre`, the town's row (`TownC` in the crisis),
 /// the arrival's row and stream 107's records, then the scenes of the town
 /// row, stream 107 and the arrival row. The tables and their `E` versions are
-/// in docs/engine/stream.md ("The gate hack's movie").
+/// in docs/engine/stream.md ("The gate hack's movie"). Japan's Vol. 1 has no
+/// table of the crisis: its towns leave by the one they have.
 pub fn gate_hack_files(volume: Volume, def: &Def, town: i32, field: i32, crisis: bool) -> Result<Files> {
     let t = stream::of(volume);
-    let english = def.english || t.gate_pre.is_empty();
+    let english = def.version == Version::English || t.gate_pre.is_empty();
     let pick = |e: &'static [[Streamdata; 2]], j: &'static [[Streamdata; 2]]| if english { e } else { j };
-    let towns = if crisis { pick(t.gate_town_crisis_e, t.gate_town_crisis) } else { pick(t.gate_town_e, t.gate_town) };
+    let towns = pick(t.gate_town_e, t.gate_town);
+    let towns = match pick(t.gate_town_crisis_e, t.gate_town_crisis) {
+        changed if crisis && !changed.is_empty() => changed,
+        _ => towns,
+    };
     let afters = pick(t.gate_after_e, t.gate_after);
     let row = |rows: &[[Streamdata; 2]], n: u32, k: usize| -> Result<Entry> {
         rows.get(n as usize)
@@ -302,7 +336,7 @@ mod tests {
     fn preloads_come_out_of_the_scene_list() {
         let d = Def {
             num: 107,
-            english: false,
+            version: Version::Japanese,
             header: e("str7000", 0, 0),
             entries: vec![e("str7200", 1, 64), e("str7300", -2, 193)],
         };
@@ -311,7 +345,7 @@ mod tests {
         assert_eq!(f.scenes, vec![e("str7200", 1, 64), e("str7300", -2, 193)]);
         let d = Def {
             num: 2,
-            english: false,
+            version: Version::Japanese,
             header: e("str0001", 1, 0),
             entries: vec![e("str0001e", 0, 16), e("str0001", -1, 64)],
         };
@@ -324,7 +358,7 @@ mod tests {
     fn alternatives_pick_one() {
         let d = Def {
             num: 0,
-            english: false,
+            version: Version::Japanese,
             header: e("x", 0, 0),
             entries: vec![e("a", 1, 2), e("b", 1, 4), e("c", 1, 4), e("d", -1, 0)],
         };
@@ -334,7 +368,7 @@ mod tests {
 
     #[test]
     fn offsets_round_to_sectors() {
-        let mut d = Def { num: 2, english: false, header: e("str0001", 1, 0), entries: vec![] };
+        let mut d = Def { num: 2, version: Version::Japanese, header: e("str0001", 1, 0), entries: vec![] };
         d.header.ofs = 188_416;
         let mut f = e("str0001", -1, 64);
         f.ofs = 845_824;

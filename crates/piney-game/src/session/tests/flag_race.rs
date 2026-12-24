@@ -745,8 +745,9 @@ fn mutations_race_music_lasts_the_results() {
             let done = log[k1 - 1].race.is_some_and(|r| r.1);
             assert!(log[k1].stop && done, "rank {want}: not the race's end: {:?}", log[k1]);
         } else {
-            // Track 6 plays out (or the race's end stops it).
-            let len = bgm[6].size as u64 / 4;
+            // Track 6 plays out, but for the packet its end loses (or the
+            // race's end stops it).
+            let len = piney_data::sound::bgm_heard(Volume::Mut, bgm[6].size as usize) as u64 / 4;
             assert!(heard >= len || log[k1].stop, "rank {want}: track 6 cut after {heard} of {len} samples");
         }
     }

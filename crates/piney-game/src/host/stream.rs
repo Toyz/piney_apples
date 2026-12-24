@@ -437,7 +437,7 @@ pub(crate) mod tests {
             let mut disc = crate::open_disc(&iso).unwrap();
             let data = Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap();
             let mut on_disc = |n: usize| {
-                let def = piney_stream::table::Def::read(v, n, false).unwrap();
+                let def = piney_stream::table::Def::read(v, n, Default::default()).unwrap();
                 def.archive().is_some_and(|a| disc.find(a).is_ok())
             };
             let movies = piney_desktop::content::streams(v).into_iter().map(|m| m.str_num as usize);
@@ -452,7 +452,7 @@ pub(crate) mod tests {
                 .chain(covers.map(|n| (FileList::Town, n)))
                 .collect();
             for &(list, num) in &cases {
-                let def = piney_stream::table::Def::read(v, num, false).unwrap();
+                let def = piney_stream::table::Def::read(v, num, Default::default()).unwrap();
                 if list == FileList::Town {
                     let book = num - first + 1;
                     assert_eq!(def.header.name.trim_end_matches('E'), format!("str880{book}"), "{v:?} book {book}");

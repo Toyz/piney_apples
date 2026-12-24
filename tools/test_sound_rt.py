@@ -25,7 +25,9 @@ DISC = os.path.dirname(ELF)
 SNDDATA = os.path.join(DISC, "DATA", "SNDDATA.BIN")
 HAVE_ELF = all(os.path.exists(p) for p in (ELF, SNDDATA)) and os.path.exists(os.path.join(DISC, "DATA", "GCMN.PRG"))
 
-# Per volume: the banks' header tables (vags, samples, sets, programs) and
+# Per disc: the banks, their sequences and the jukebox's titles among them.
+BANKS = {"infection-jp": (74, 142, 50)}.get(volume.DISC, (79, 150, 51))
+# Per disc: the banks' header tables (vags, samples, sets, programs) and
 # the VAGs by (loop byte, end flags, one-shot tail), as each SNDDATA.BIN has
 # them; the voice files the code names (how many on the disc, those
 # absent); the BGM tracks, the file's length and what
@@ -40,14 +42,17 @@ SND = {
                  {(0, 1, True): 704, (1, 3, None): 314}),
     "quarantine": ({"vags": 1011, "samples": 1400, "sets": 1396, "programs": 934},
                    {(0, 1, True): 699, (1, 3, None): 312}),
+    "infection-jp": ({"vags": 949, "samples": 1324, "sets": 1320, "programs": 875},
+                     {(0, 1, True): 666, (1, 3, None): 283}),
 }
 VOICES = {
     "infection": (54, {"VOICE/BOSSTALK.BIN", "VOICE_E/BOSSTALK.BIN", "VOICE/EVVOL2S.BIN"}),
     "mutation": (57, {"VOICE/BOSSTALK.BIN", "VOICE_E/BOSSTALK.BIN"}),
     "outbreak": (64, {"VOICE2_E/SPC18_E.BIN", "VOICE2_E/SPC19_E.BIN", "VOICE2_E/SPC20_E.BIN"}),
     "quarantine": (66, {"VOICE/BOSSTALK.BIN", "VOICE_E/BSTALK_E.BIN", "VOICE_E/MIAE.BIN"}),
+    "infection-jp": (28, set()),
 }
-PADDED = ("VOICE/INU.BIN", "VOICE_E/FOOD_E.BIN", "VOICE/PGUSO.BIN")
+PADDED = ("VOICE/INU.BIN", "VOICE/FOOD.BIN" if volume.JAPAN else "VOICE_E/FOOD_E.BIN", "VOICE/PGUSO.BIN")
 LATER_BGM = [(0, 0, 16941056, 2), (1, 16941056, 46073124, 0), (2, 63014912, 36812964, 0),
              (3, 99829760, 856064, 0), (4, 100685824, 1118208, 0), (5, 101804032, 7022592, 2),
              (6, 108826624, 1207296, 0)]
@@ -57,7 +62,9 @@ BGM = {
     "outbreak": (LATER_BGM + [(7, 110034944, 17889280, 2)], 127924224, set()),
     "quarantine": (LATER_BGM + [(7, 110034944, 17889280, 2)], 127924224, set()),
 }
-PCM_LANGS = {"infection": (None,), "mutation": (None,), "outbreak": (0, 1), "quarantine": (0, 1)}
+BGM["infection-jp"] = BGM["infection"]
+PCM_LANGS = {"infection": (None,), "mutation": (None,), "outbreak": (0, 1), "quarantine": (0, 1),
+             "infection-jp": (None,)}
 # The lines the code can reach, on the disc, and the lines on the disc no
 # reachable row names (path, first byte, end of its data): a row of -1 where
 # a line stands (MUT event 101 msg 2, OUT 204 msg 2, both languages); a row
@@ -72,7 +79,13 @@ LINES = {
                         ("VOICE/EVVOL3S.BIN", 0x3F83800, 0x3FF4260)}),
     "quarantine": (9421, {("VOICE/EVVOL3S.BIN", 0x3F83800, 0x3FF4260), ("VOICE/EVVOL4S.BIN", 0x1371000, 0x139C1FF),
                           ("VOICE_E/EVVOL4_E.BIN", 0x5421000, 0x54501BE)}),
+    # Parody Mode's: one where event 1's rows 1 and 2 are -1, and event 3's
+    # line 58 (the same as the story's), past the last row of its table.
+    "infection-jp": (4508, {("VOICE/EVVOL1P.BIN", 0x3D000, 0x13A565), ("VOICE/EVVOL1P.BIN", 0x3400000, 0x348AC1D)}),
 }
+# Bytes past a file's last reached line: Japan's Vol. 1 has 46 lines of the
+# Aqua and Milk Grunties (America's groups -9 and -10), and no code for them.
+TAILS = {"infection-jp": {"VOICE/PGUSO.BIN": 14156288}}.get(volume.DISC, {})
 
 
 def frame(shift, filt, flags, nibbles):
@@ -166,7 +179,7 @@ class SndDataTest(unittest.TestCase):
         cls.banks = sound.load_banks(cls.prog, cls.snd)
 
     def test_banks_tile_the_file(self):
-        self.assertEqual(len(self.banks), 79)
+        self.assertEqual(len(self.banks), BANKS[0])
         end = 0
         for b in self.banks:
             self.assertEqual(b.offset, end, b.name)     # every bank starts where the last ended
@@ -196,7 +209,7 @@ class SndDataTest(unittest.TestCase):
             c["bad"] += sum((p.split_offset, p.split_size) != (0x24, 0x14) for p in hd.programs)
             offs = [v.offset for v in hd.vags]
             c["bad"] += offs != sorted(set(offs))
-        self.assertEqual(dict(c), dict(SND[volume.NAME][0], bad=0))
+        self.assertEqual(dict(c), dict(SND[volume.DISC][0], bad=0))
 
     def test_vagi_loop_flag_matches_the_adpcm(self):
         # Scan flag bytes only (decoding them all takes seconds): the Vagi loop
@@ -215,7 +228,7 @@ class SndDataTest(unittest.TestCase):
                 end_flags = body[p + 1]
                 rest = body[p + 16:e]
                 kinds[(v.loop, end_flags, rest == tail if rest else None)] += 1
-        self.assertEqual(dict(kinds), SND[volume.NAME][1])
+        self.assertEqual(dict(kinds), SND[volume.DISC][1])
 
     def test_decode_one_bank(self):
         b = self.banks[1]      # sqDataTitle[0]
@@ -237,12 +250,13 @@ class SndDataTest(unittest.TestCase):
                 sq = scei.Sq(self.snd[off:off + size])
                 self.assertEqual(sq.size, size)
                 n += 1
-        self.assertEqual(n, 150)
+        self.assertEqual(n, BANKS[1])
 
     def test_jukebox_titles(self):
         titles = [t for b in self.banks for t in b.titles]
-        self.assertEqual(len(titles), 51)
-        self.assertIn("BGM 06 (Piros' Theme)", self.banks[35].titles)
+        self.assertEqual(len(titles), BANKS[2])
+        if not volume.JAPAN:
+            self.assertIn("BGM 06 (Piros' Theme)", self.banks[35].titles)
 
 
 @unittest.skipUnless(HAVE_ELF and os.path.exists(ISO), "needs the volume's executable and image")
@@ -258,7 +272,7 @@ class DiscAudioTest(unittest.TestCase):
     def test_voice_files_named(self):
         """The files the code names, on the disc and not."""
         absent = {path for path in self.files if self.sound.find(self.img, path) is None}
-        self.assertEqual((len(self.files) - len(absent), absent), VOICES[volume.NAME])
+        self.assertEqual((len(self.files) - len(absent), absent), VOICES[volume.DISC])
 
     def test_voice_tables_cover_the_files(self):
         """The lines the code reaches tile each file on the disc: sector
@@ -287,9 +301,13 @@ class DiscAudioTest(unittest.TestCase):
                     self.assertEqual(data[0] % 2048, 0, path)
                     unread.add((path, data[0], data[-1] + 1))
                 end = o + s
-            self.assertLess(e.size - end, 2048)
-        self.assertEqual((on_disc, unread), LINES[volume.NAME])
-        if volume.NAME == "infection":
+            self.assertLess(e.size - end - TAILS.get(path, 0), 2048)
+        self.assertEqual((on_disc, unread), LINES[volume.DISC])
+        if volume.JAPAN:
+            self.assertEqual(per_file["VOICE/SPC00.BIN"], 172)
+            self.assertEqual(per_file["VOICE/PGUSO.BIN"], 199)
+            self.assertEqual(per_file["VOICE/EVVOL1.BIN"], 489)
+        elif volume.NAME == "infection":
             self.assertEqual(per_file["VOICE_E/SPC00_E.BIN"], 172)
             self.assertEqual(per_file["VOICE/PGUSO.BIN"], 294)
             self.assertEqual(per_file["VOICE_E/EVVOL1_E.BIN"], 489)
@@ -308,7 +326,7 @@ class DiscAudioTest(unittest.TestCase):
 
     def test_bgm(self):
         tracks = self.sound.load_bgm(self.prog)
-        want, size, pad = BGM[volume.NAME]
+        want, size, pad = BGM[volume.DISC]
         self.assertEqual(tracks, want)
         raw = self.sound.read_file(self.img, "VOICE/BGM.BIN")
         self.assertEqual(len(raw), size)
@@ -317,11 +335,11 @@ class DiscAudioTest(unittest.TestCase):
     def test_stream_pcm(self):
         import ccs
         import gzarc
-        data = self.sound.read_file(self.img, "STREAM/STRCMNE.BIN")
+        data = self.sound.read_file(self.img, "STREAM/STRCMN.BIN" if volume.JAPAN else "STREAM/STRCMNE.BIN")
         # Outbreak's and Quarantine's archives call every member tmp.ccs.
         raw = next(r for r in (gzarc.inflate(data, m) for m in gzarc.members(data))
                    if ccs.Ccs(r).name == "str7100")
-        for lang in PCM_LANGS[volume.NAME]:
+        for lang in PCM_LANGS[volume.DISC]:
             head, blocks, frames = self.sound.stream_pcm(raw, lang)
             want = {"id": 0, "type": 0, "bits": 16, "track": 1, "blocks": 64, "words": 256}
             self.assertEqual(head, want if lang is None else dict(want, lang=lang))

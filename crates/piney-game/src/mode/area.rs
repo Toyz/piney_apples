@@ -1504,7 +1504,8 @@ impl AreaMode {
             }
             OverStep::Start => {
                 self.ui.close_chat();
-                self.game_over = Some(crate::mode::gameover::GameOverTask::new(self.stream.data.clone()));
+                let replaced = self.world.scene().changed();
+                self.game_over = Some(crate::mode::gameover::GameOverTask::new(self.stream.data.clone(), replaced));
             }
             OverStep::Wait => {}
         }

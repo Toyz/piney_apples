@@ -9,6 +9,7 @@
 use piney_data::cc::get_dist;
 use piney_data::field::ee::{div, from_int, lt, mul, sub};
 use piney_data::sound::Tables;
+use piney_data::volume::Revision;
 
 use crate::driver::{Command, Driver, WATER_TOWN};
 use crate::se3d::{self, V4};
@@ -124,9 +125,12 @@ fn water_test(d: &mut Driver, tables: &Tables, s: &SceneInput, out: &mut Vec<Com
 /// stopping; leaving it, `bgmChange`, sequence 0 on, sequence 1 fading out.
 /// Outside, port 1's volume is the camera's ground distance from y 3500
 /// (x and z zeroed): `max(3500 - d, 0) / 35 * 2.56`, under `bgmVol`, sent
-/// when it changes.
+/// when it changes. Japan's Vols. 1 and 2 (INFJ main 0x00178c60) fade the way
+/// in over 10 frames, and compare the volume before `bgmVol` is applied with
+/// the one sent, so below full they send it every frame.
 fn bgm_church(d: &mut Driver, s: &SceneInput, out: &mut Vec<Command>) {
     let block = s.block;
+    let older = d.volume.revision() < Revision::Inf;
     if !d.scene_bgm {
         sq_play_vol(d, 0, 0, out);
         d.scene_bgm = true;
@@ -140,7 +144,7 @@ fn bgm_church(d: &mut Driver, s: &SceneInput, out: &mut Vec<Command>) {
             out.push(Command::PortVolume(2, v));
             out.push(Command::BgmChange);
             d.sq_status[1] = 1;
-            d.sq_fade(0, 0, 30, 3);
+            d.sq_fade(0, 0, if older { 10 } else { 30 }, 3);
         } else {
             out.push(Command::BgmChange);
             d.sq_status[0] = 1;
@@ -154,9 +158,9 @@ fn bgm_church(d: &mut Driver, s: &SceneInput, out: &mut Vec<Command>) {
         if lt(f, F_0) {
             f = F_0;
         }
-        let v = (to_int(mul(F_2_56, div(f, F_35))) as u32 & 0xffff) as i32;
-        let v = ((v * d.bgm_vol) >> 8) as u16;
-        if d.port_vol[1] != v {
+        let full = to_int(mul(F_2_56, div(f, F_35))) as u16;
+        let v = ((i32::from(full) * d.bgm_vol) >> 8) as u16;
+        if d.port_vol[1] != if older { full } else { v } {
             d.port_vol[1] = v;
             out.push(Command::PortVolume(1, v));
         }

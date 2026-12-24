@@ -406,7 +406,7 @@ fn hear(a: &crate::sound::Audio, events: Vec<Event>) {
                 a.bgm_ctrl(w);
             }
             Event::GameStart => a.game_start(),
-            Event::GameInterrupt => a.game_interrupt(),
+            Event::GameInterrupt { replaced } => a.game_interrupt(replaced),
             Event::AllSoundOff => a.all_sound_off(),
             Event::SceneSound(sc) => a.scene_sound(&sc),
             Event::GameArea(n) => a.set_game_area(n),

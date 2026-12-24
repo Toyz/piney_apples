@@ -5,13 +5,13 @@
 //! every area's bank with `ccSndBgmCtrl`, `sound 10`'s hold, the battle
 //! switch both ways and the scene sounds (the breeder's tune, the church).
 //! The driver must send the same; `driver_fixture_mut.txt`, `_out` and `_qua`
-//! are each later volume's own. Needs the disc images only for the banks'
+//! are each later volume's own, `_inf_jp` Japan's Vol. 1's. Needs the disc images only for the banks'
 //! sequence offsets; skipped without them.
 
 use std::path::{Path, PathBuf};
 
 use piney_data::iso::Iso;
-use piney_data::sound::{SndData, tables_of};
+use piney_data::sound::{SndData, number, tables_of};
 use piney_data::volume::Volume;
 use piney_sound::driver::{BgmWorld, Command, Driver, SqContext};
 use piney_sound::scene::{SceneInput, scene_sound};
@@ -125,7 +125,7 @@ impl World {
             1 => SqContext::Desktop,
             2 => SqContext::Town { town: self.town as u8, crisis: self.crisis != 0 },
             3 => SqContext::Field { field_type: self.field_type as u8, bg: self.bg as u8, piros: self.piros },
-            4 => SqContext::Dungeon { dungeon_type: self.dtype[self.dungeon as usize] as u8 },
+            4 => SqContext::Dungeon { dungeon_type: self.dtype[self.dungeon as usize] as u8, piros: self.piros },
             5 => SqContext::Event { field: self.field as u16, area_prev: self.area_prev },
             7 => SqContext::Title,
             _ => panic!("load {n}"),
@@ -155,7 +155,7 @@ fn the_driver_sends_what_the_game_sends() {
         eprintln!("skipped: no disc image");
         return;
     };
-    assert_eq!(check(include_str!("driver_fixture.txt"), &path, Volume::Inf), [237, 30, 51, 6, 10, 376]);
+    assert_eq!(check(include_str!("driver_fixture.txt"), &path, Volume::Inf), [237, 30, 51, 6, 10, 383]);
 }
 
 /// The later volumes' own code (`driver_fixture_mut.txt`, `_out`, `_qua`,
@@ -175,8 +175,22 @@ fn the_driver_sends_what_the_later_volumes_send() {
             eprintln!("skipped: no {disc} disc image");
             continue;
         }
-        assert_eq!(check(fixture, &path, volume), [237, 30, 51, 6, 10, 376], "{disc}");
+        assert_eq!(check(fixture, &path, volume), [237, 30, 51, 6, 10, 383], "{disc}");
     }
+}
+
+/// Japan's Vol. 1's own code on its disc: fewer sound effects and event
+/// areas; the contested area's music in the first town alone; Piros brings
+/// his into the dungeons.
+#[test]
+fn the_driver_sends_what_japans_vol_1_sends() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection-jp/infection-jp.iso");
+    if !Volume::InfJp.taken() || !path.exists() {
+        eprintln!("skipped: no infection-jp disc image, or a build that does not take it");
+        return;
+    }
+    let counts = check(include_str!("driver_fixture_inf_jp.txt"), &path, Volume::InfJp);
+    assert_eq!(counts, [223, 30, 51, 6, 10, 374]);
 }
 
 /// A driver for `volume`'s disc.
@@ -191,6 +205,8 @@ fn driver(volume: Volume) -> Driver {
 fn check(fixture: &str, path: &Path, volume: Volume) -> [usize; 6] {
     let t = tables_of(volume);
     let snd = SndData::read(&mut Iso::open(path).unwrap()).unwrap();
+    // The fixture's sound effects are the disc's own numbers.
+    let se = |own: i32| &t.se[number::from_own(volume, own) as usize];
     let mut counts = [0; 6];
     for line in fixture.lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" | ").unwrap_or((line.trim_end_matches(" |"), ""));
@@ -200,11 +216,11 @@ fn check(fixture: &str, path: &Path, volume: Volume) -> [usize; 6] {
         let kind = head.split_whitespace().next().unwrap();
         match kind {
             "se" => {
-                out.push(Command::Msg(driver(volume).se_on(&t.se[a[0] as usize])));
+                out.push(Command::Msg(driver(volume).se_on(se(a[0]))));
                 counts[0] += 1;
             }
             "note" => {
-                out.push(Command::Msg(driver(volume).se_note(&t.se[a[0] as usize], a[1] as i8)));
+                out.push(Command::Msg(driver(volume).se_note(se(a[0]), a[1] as i8)));
                 counts[1] += 1;
             }
             "desktop" => {
@@ -242,6 +258,8 @@ fn check(fixture: &str, path: &Path, volume: Volume) -> [usize; 6] {
                             d.bgm_ctrl(&world.bgm(), &mut out);
                         }
                         "hold" => d.hold_bgm(),
+                        // ccGame::ChangeRequest's gameInterrupt.
+                        "request" => d.game_interrupt(world.bgm().scene_replaced),
                         "desktop" => {
                             world.set("dtBgm", n[0]);
                             d.desktop(t, t.wave[n[0] as usize], &mut out);
@@ -274,7 +292,28 @@ fn check(fixture: &str, path: &Path, volume: Volume) -> [usize; 6] {
             }
             other => panic!("scenario {other}"),
         }
-        assert_eq!(words(&snd, &out), want, "{head}");
+        let sent = words(&snd, &out);
+        if volume == Volume::InfJp && matches!(kind, "desktop" | "jukebox") && a.contains(&NO_BANK) {
+            assert_eq!(without_no_bank(&sent, &a), without_no_bank(&want, &a), "{head}");
+            continue;
+        }
+        assert_eq!(sent, want, "{head}");
     }
     counts
+}
+
+/// The jukebox row Japan's Vol. 1 left without its bank.
+const NO_BANK: i32 = 47;
+
+/// What was sent for the jukebox's `rows` but for [`NO_BANK`]'s part: the
+/// game loads a bank of no size for it (`load 960; .. seq 0 0; seq 1 0`) and
+/// starts, fades and stops its empty sequence; the port has none to send.
+fn without_no_bank(sent: &[String], rows: &[i32]) -> Vec<String> {
+    let load = sent.iter().position(|w| w.starts_with("load")).unwrap_or(sent.len());
+    let (before, after) = sent.split_at(load);
+    let part = |row: Option<&i32>, words: &[String]| if row == Some(&NO_BANK) { vec![] } else { words.to_vec() };
+    match rows {
+        [old, new] => [part(Some(old), before), part(Some(new), after)].concat(),
+        _ => part(rows.first(), after),
+    }
 }

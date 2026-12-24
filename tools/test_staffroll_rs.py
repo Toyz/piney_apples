@@ -45,7 +45,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 # Infection's fixture, and one for each later disc with a roll: Quarantine's
 # desktop.prg has none (its ending's roll is the field's `ending_kanji`).
-SUFFIX = {"infection": "", "mutation": "_mut", "outbreak": "_out"}.get(volume.NAME)
+SUFFIX = {"infection": "", "infection-jp": "_inf_jp", "mutation": "_mut", "outbreak": "_out"}.get(volume.DISC)
 FIXTURE = SUFFIX is not None and os.path.join(ROOT, "crates", "piney-desktop", "tests",
                                               f"staffroll_fixture{SUFFIX}.txt")
 
@@ -54,7 +54,18 @@ VOLUME, MTI = inf_va(0x0034BBF8), inf_va(0x00377FD0)
 SYSOBJ, SAVE, HEAP = 0x01800000, 0x01810000, 0x01900000
 SEED = 12345
 NAME0, NAME1 = b"Kite", b"Tester"
-LINES, LINE = 19, 260
+LINES = 19
+# ccThStaffRollLine: its size, where the credits' list is, and the sprite of a
+# credit's shadow; its bytes from +0x0c up to its number and its two alphas; the
+# controller's words, scales and stop counts.
+if volume.JAPAN:
+    LINE, NODES, SHADOW = 276, 0x110, 0xE8
+    TEXTS_END, ALPHAS = 0xFC, 0x100
+    STATUS, SCALES_AT, STOPS, CTRL = 0x14C8, 0x1504, 0x1514, 0x1540
+else:
+    LINE, NODES, SHADOW = 260, 0x100, 0xF0
+    TEXTS_END, ALPHAS = 0xEC, 0xF0
+    STATUS, SCALES_AT, STOPS, CTRL = 0x1390, 0x13CC, 0x13DC, 0x1400
 MAX_FRAMES = 20000
 
 
@@ -156,11 +167,11 @@ class Roll:
             line = self.ctrl + LINE * i
             if ld(line, 4) == spr:
                 return f"L{i}"
-            node, k = ld(line + 0x100, 4), 0
+            node, k = ld(line + NODES, 4), 0
             while node:
                 if spr == node + 8:
                     return f"N{i}.{k}"
-                if spr == node + 0xF0:
+                if spr == node + SHADOW:
                     return f"S{i}.{k}"
                 node, k = ld(node + 4, 4), k + 1
         return "?"
@@ -168,13 +179,13 @@ class Roll:
     def state(self):
         ld = self.m.load
         c = self.ctrl
-        words = [s32(ld(c + 0x1390 + 4 * k, 4)) for k in range(7)]
-        floats = [f"{ld(c + o, 4):08x}" for o in (0x13CC, 0x13D0, 0x13D4, 0x13D8)]
-        tail = [s32(ld(c + 0x13DC, 4)), s32(ld(c + 0x13E0, 4))]
+        words = [s32(ld(c + STATUS + 4 * k, 4)) for k in range(7)]
+        floats = [f"{ld(c + o, 4):08x}" for o in range(SCALES_AT, SCALES_AT + 16, 4)]
+        tail = [s32(ld(c + STOPS, 4)), s32(ld(c + STOPS + 4, 4))]
         h = 0x811C9DC5
         for i in range(LINES):
             line = c + LINE * i
-            b = bytes(self.m.mem[line + 0x0C:line + 0xEC]) + bytes(self.m.mem[line + 0xF0:line + 0xF8])
+            b = bytes(self.m.mem[line + 0x0C:line + TEXTS_END]) + bytes(self.m.mem[line + ALPHAS:line + ALPHAS + 8])
             for ch in b:
                 h = ((h ^ ch) * 0x01000193) & 0xFFFFFFFF
         return " ".join(map(str, words)) + " " + " ".join(floats) + " " + " ".join(map(str, tail)) + f" {h}"
@@ -184,8 +195,8 @@ class Roll:
         instead."""
         out = []
         self.ctrl = self.heap
-        self.heap += 0x1400
-        self.m.mem[self.ctrl:self.ctrl + 0x1400] = bytes(0x1400)
+        self.heap += CTRL
+        self.m.mem[self.ctrl:self.ctrl + CTRL] = bytes(CTRL)
         self.draws = []
         self.m.call(self.sym("__ct__17ccThStaffRollCtrlFv"), [self.ctrl])
         out.append(f"new | {self.state()} | {draws(self.draws)}")
@@ -197,7 +208,7 @@ class Roll:
             out.append(f"{f} | {self.state()} | {draws(self.draws)}")
             if detail == str(f):
                 return [self.state()] + self.draws
-            if self.m.load(self.ctrl + 0x13A8, 4):
+            if self.m.load(self.ctrl + STATUS + 24, 4):
                 break
         return out
 

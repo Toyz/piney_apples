@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-745 entries: audio 57, battle 200, build 77, content 8, decomp 48, disc 10, engine 80, format 20, iop 3, render 159, save 34, script 74, test 324, tooling 91, ui 157, video 20, volumes 154, world 224. 221 entries still have open questions - [listed below](#still-open).
+747 entries: audio 58, battle 200, build 77, content 8, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 35, script 75, test 326, tooling 92, ui 157, video 21, volumes 156, world 224. 221 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -757,6 +757,8 @@ The [reference](docs/README.md) says what is true now.
 | 743 | [A soft reset keeps the options](worklog/0743-a-soft-reset-keeps-the-options.md) | 2026-12-24 | save, engine, volumes, test |
 | 744 | [The Grunties of Japan's Vol. 1, in town and ridden](worklog/0744-the-grunties-of-japan-s-vol-1-in-town-and-ridden.md) | 2026-12-24 | world, volumes, test |
 | 745 | [The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) | 2026-12-24 | tooling, test, volumes |
+| 746 | [The sound of Japan's Vol. 1, and the church's music through its door](worklog/0746-the-sound-of-japan-s-vol-1-and-the-church-s-music-through.md) | 2026-12-24 | audio, iop, volumes, test, tooling |
+| 747 | [Parody Mode's cutscenes, Japan's staff roll and four options its save has not](worklog/0747-parody-mode-s-cutscenes-japan-s-staff-roll-and-four-options.md) | 2026-12-24 | video, script, save, volumes, test |
 
 ## Still open
 

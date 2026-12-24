@@ -146,15 +146,18 @@ fn streams(iso: &mut Iso) -> Result<(), Box<dyn std::error::Error>> {
     let volume = iso.volume()?;
     let mut defs = Vec::new();
     for num in 0..table::count(volume) {
-        for english in [false, true] {
-            if let Ok(def) = table::Def::read(volume, num, english) {
+        for version in [table::Version::Japanese, table::Version::English] {
+            if let Ok(def) = table::Def::read(volume, num, version) {
                 defs.push((None, def));
             }
         }
     }
     if let Ok(raw) = iso.read_path(LOOSE) {
         let header = table::Entry { name: "loose".into(), ofs: 0, size: 0, kind: 0, flag: 0, gzip: 0 };
-        defs.push((Some(LOOSE), table::Def { num: 0, english: false, header, entries: load::scan(&raw)? }));
+        defs.push((
+            Some(LOOSE),
+            table::Def { num: 0, version: table::Version::Japanese, header, entries: load::scan(&raw)? },
+        ));
     }
     let (mut seen, mut records) = (HashSet::new(), HashSet::new());
     for (path, def) in defs {

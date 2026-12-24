@@ -1,5 +1,5 @@
 //! `sound` against `tools/sound.py`, `tools/scei.py` and `tools/adpcm.py`.
-//! The fixtures (`sound_fixture.txt` and `_mut`, `_out`, `_qua`, written by
+//! The fixtures (`sound_fixture.txt` and `_mut`, `_out`, `_qua`, `_inf_jp`, by
 //! `PINEY_VOLUME=... python3 tools/test_sound_rs.py fixture`) hold only
 //! numbers and hashes; the banks come from each disc. Every bank's place and
 //! parsed header, every VAG's decoded samples and loop, every `.sq`'s
@@ -169,11 +169,12 @@ fn hd_values(hd: &Hd) -> Vec<i64> {
 /// Each volume's fixture, its disc's directory under `work/`, and how many
 /// banks, VAGs, `.sq`s, BGM tracks, event voice rows and sampled lines it
 /// lists.
-const FIXTURES: [(Volume, &str, &str, [usize; 6]); 4] = [
+const FIXTURES: [(Volume, &str, &str, [usize; 6]); 5] = [
     (Volume::Inf, "infection", include_str!("sound_fixture.txt"), [79, 1013, 150, 2, 1483, 43]),
     (Volume::Mut, "mutation", include_str!("sound_fixture_mut.txt"), [79, 1018, 150, 8, 1204, 44]),
     (Volume::Out, "outbreak", include_str!("sound_fixture_out.txt"), [79, 1018, 150, 8, 1740, 59]),
     (Volume::Qua, "quarantine", include_str!("sound_fixture_qua.txt"), [79, 1011, 150, 8, 1984, 66]),
+    (Volume::InfJp, "infection-jp", include_str!("sound_fixture_inf_jp.txt"), [74, 949, 142, 2, 1192, 39]),
 ];
 
 fn disc(volume: Volume, dir: &str) -> Option<PathBuf> {
@@ -181,7 +182,7 @@ fn disc(volume: Volume, dir: &str) -> Option<PathBuf> {
         Volume::Inf => return iso_path(),
         _ => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../work/{dir}/{dir}.iso")),
     };
-    p.exists().then_some(p)
+    (volume.taken() && p.exists()).then_some(p)
 }
 
 fn fixture(text: &str) -> Vec<Vec<String>> {
@@ -351,16 +352,22 @@ fn tables_hang_together() {
     let _ = sound::PCM_RATE;
 }
 
-/// The later volumes' tables (`piney-gen`'s `placement::sound`, each volume's own
+/// The other discs' tables (`piney-gen`'s `placement::sound`, each volume's own
 /// executable) place their disc's `SNDDATA.BIN`: every bank's header,
 /// sequences and samples load, every `BGM.BIN` track lies in the file and
 /// every jukebox row names a bank.
 #[test]
-fn later_volumes_tables_place_their_discs() {
+fn the_other_discs_tables_place_their_discs() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work");
-    for (dir, volume) in [("mutation", Volume::Mut), ("outbreak", Volume::Out), ("quarantine", Volume::Qua)] {
+    let others = [
+        ("mutation", Volume::Mut),
+        ("outbreak", Volume::Out),
+        ("quarantine", Volume::Qua),
+        ("infection-jp", Volume::InfJp),
+    ];
+    for (dir, volume) in others {
         let path = root.join(dir).join(format!("{dir}.iso"));
-        if !path.exists() {
+        if !volume.taken() || !path.exists() {
             eprintln!("skipped {dir}: no disc image");
             continue;
         }
@@ -378,10 +385,39 @@ fn later_volumes_tables_place_their_discs() {
             assert!((track.ofs + track.size) as usize <= bgm_len, "{dir}: BGM.BIN track {i} runs past the file");
         }
         for w in t.wave {
-            if w.category != 0 {
+            // Japan's Vol. 1 left row 47 without its bank (America: 8).
+            if (volume, w.no) == (Volume::InfJp, 47) {
+                assert!(t.wave(w).is_none());
+            } else if w.category != 0 {
                 assert!(t.wave(w).is_some(), "{dir}: jukebox row {} names no bank", w.no);
             }
         }
         eprintln!("{dir}: {} banks, {} BGM tracks", snd.banks().len(), t.bgm.len());
+    }
+}
+
+/// The music streamed from `BGM.BIN` as it is heard: a track that loops
+/// whole, one that does not cut where SEWORDS.IRX stops (`bgmPlay` run in
+/// tools/iopemu.py on each disc's module): the staff roll, track 1, is 329
+/// samples short in America and 17,481 on Japan's Vol. 1.
+#[test]
+fn a_track_that_ends_loses_its_last_packet() {
+    use sound::BgmPcm;
+    let later: &[usize] = &[0, 329, 15_401, 5_632, 14_336, 0, 17_664, 0];
+    for (volume, dir, short) in [
+        (Volume::Inf, "infection", &[0, 329][..]),
+        (Volume::InfJp, "infection-jp", &[0, 17_481]),
+        (Volume::Mut, "mutation", later),
+        (Volume::Out, "outbreak", later),
+        (Volume::Qua, "quarantine", later),
+    ] {
+        let Some(path) = disc(volume, dir) else {
+            eprintln!("skipped {dir}: no disc image");
+            continue;
+        };
+        let mut iso = Iso::open(path).unwrap();
+        let tracks = sound::tables_of(volume).bgm.iter().enumerate();
+        let lost = tracks.map(|(i, t)| t.size as usize / 4 - BgmPcm::read(&mut iso, volume, i).unwrap().0.len() / 2);
+        assert_eq!(lost.collect::<Vec<_>>(), short, "{dir}");
     }
 }

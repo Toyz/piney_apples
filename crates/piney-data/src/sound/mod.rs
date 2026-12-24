@@ -19,7 +19,7 @@ pub use sq::Sq;
 use crate::iso::Iso;
 use crate::le::Le;
 use crate::store::{Load, Store, Table};
-use crate::volume::Volume;
+use crate::volume::{Revision, Volume};
 use crate::{Result, format_err};
 
 /// The volume's sound tables (the build's `PINEY/TABLES/sound.bin`, read
@@ -333,15 +333,36 @@ pub fn read_bgm_track(iso: &mut Iso, tables: &Tables, track: usize) -> Result<Ve
     bgm_pcm(&raw, &local)
 }
 
-/// A `BGM.BIN` track's samples, keyed by the track: built again from the
-/// disc on a save state's load.
+/// The bytes SEWORDS.IRX's `bgmPlay` is heard to stream of a track of
+/// `size` that does not loop: it stops as the last packet would start
+/// (docs/formats/voice.md). A packet is a quarter of its 0x4a000-byte
+/// buffer, 0x4b000 in Japan's Vol. 1's older module.
+pub fn bgm_heard(volume: Volume, size: usize) -> usize {
+    let packet = if volume.revision() == Revision::InfJp { 0x1_2c00 } else { 0x1_2800 };
+    size.div_ceil(packet).saturating_sub(1) * packet
+}
+
+/// A `BGM.BIN` track's samples as they are heard, keyed by the track: built
+/// again from the disc on a save state's load.
 pub struct BgmPcm(pub Vec<i16>);
+
+impl BgmPcm {
+    /// The track, to its end if it loops, else [`bgm_heard`] of it.
+    pub fn read(iso: &mut Iso, volume: Volume, track: usize) -> Result<BgmPcm> {
+        let tables = tables_of(volume);
+        let mut pcm = read_bgm_track(iso, tables, track)?;
+        if !tables.bgm[track].loops() {
+            pcm.truncate(bgm_heard(volume, size_of_val(&pcm[..])) / size_of::<i16>());
+        }
+        Ok(BgmPcm(pcm))
+    }
+}
 
 impl crate::keyed::Disc for BgmPcm {
     type Key = usize;
 
     fn build(track: &usize, from: &crate::keyed::Source<'_>) -> Result<BgmPcm> {
-        read_bgm_track(&mut from.open_disc()?, tables_of(from.volume), *track).map(BgmPcm)
+        BgmPcm::read(&mut from.open_disc()?, from.volume, *track)
     }
 }
 

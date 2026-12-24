@@ -5,13 +5,14 @@
 //! desktop has no roll.
 
 use piney_data::rand::{Genrand, Rand};
-use piney_data::volume::Volume;
-use piney_desktop::event::staffroll::{Draw, LINES, StaffRoll};
+use piney_data::volume::{Region, Volume};
+use piney_desktop::event::staffroll::{Draw, Letters, StaffRoll};
 
 /// Each volume's fixture (`PINEY_VOLUME=... python3
 /// tools/test_staffroll_rs.py fixture`) and its scene file.
-const FIXTURES: [(Volume, &str, &str); 3] = [
+const FIXTURES: [(Volume, &str, &str); 4] = [
     (Volume::Inf, "stfroll1", include_str!("staffroll_fixture.txt")),
+    (Volume::InfJp, "stfroll1", include_str!("staffroll_fixture_inf_jp.txt")),
     (Volume::Mut, "stfroll2", include_str!("staffroll_fixture_mut.txt")),
     (Volume::Out, "stfroll3", include_str!("staffroll_fixture_out.txt")),
 ];
@@ -25,19 +26,23 @@ fn fnv(b: &[u8]) -> u32 {
 }
 
 /// The harness's state: the controller's words, its floats' bits, the stop
-/// counts, and the lines' bytes +0x0c-+0xec with +0xf0 and +0xf4.
+/// counts, and the lines' bytes +0x0c-+0xec with +0xf0 and +0xf4 (to +0xfc,
+/// with +0x100 and +0x104, in Japan's, whose texts are longer).
 fn state(s: &StaffRoll) -> String {
     let mut bytes = Vec::new();
-    for l in &s.lines {
-        bytes.extend_from_slice(&l.buf);
-        bytes.extend_from_slice(&l.text);
-        bytes.extend_from_slice(&l.fixed);
-        bytes.extend_from_slice(&l.stopped);
-        bytes.extend_from_slice(&[0u8; 44]);
+    let members = match s.letters {
+        Letters::Latin => 0xe0,
+        Letters::Kanji => 0xf0,
+    };
+    for (i, l) in s.lines.iter().enumerate() {
+        for part in [&l.buf, &l.text, &l.fixed, &l.stopped] {
+            bytes.extend_from_slice(part);
+        }
+        // The rest of `strFix`, never written, up to the line's number.
+        bytes.resize(i * (members + 8) + members, 0);
         bytes.extend_from_slice(&l.alpha.to_le_bytes());
         bytes.extend_from_slice(&l.bg.to_le_bytes());
     }
-    assert_eq!(bytes.len(), LINES * (0xe0 + 8));
     format!(
         "{} {} {} {} {} {} {} {:08x} {:08x} {:08x} {:08x} {} {} {}",
         s.status,
@@ -85,15 +90,19 @@ fn draws(s: &StaffRoll) -> (Vec<String>, String) {
 #[test]
 fn the_staff_roll_is_the_games() {
     // The staff roll is in the parts' tables: none without them (CI).
-    if !FIXTURES.iter().all(|&(v, ..)| piney_data::store::has_tables(v)) {
+    if !FIXTURES.iter().filter(|f| f.0.region() == Region::America).all(|&(v, ..)| piney_data::store::has_tables(v)) {
         return;
     }
     for (volume, ccs, fixture) in FIXTURES {
+        if !volume.taken() || !piney_data::store::has_tables(volume) {
+            eprintln!("skipped {volume:?}: no tables, or a build that does not take it");
+            continue;
+        }
         let tables = piney_data::tables::staffroll::of(volume);
         assert_eq!(tables.ccs, ccs);
         let names = (b"Kite".to_vec(), b"Tester".to_vec());
         let (mut rand, mut cc) = (Rand::default(), Genrand::seeded(0x1100));
-        let mut s = StaffRoll::new(tables, 12345, &mut rand, names);
+        let mut s = StaffRoll::new(tables, Letters::of(volume.region()), 12345, &mut rand, names);
         let mut want = fixture.lines().filter(|l| !l.starts_with('#') && !l.starts_with("view "));
         let check = |s: &StaffRoll, label: &str, line: &str| {
             let (all, summary) = draws(s);
@@ -135,5 +144,5 @@ fn the_staff_roll_view_is_the_games() {
         assert_eq!(v.apply(x, y), want, "{line}");
         n += 1;
     }
-    assert_eq!(n, 3 * 36);
+    assert_eq!(n, FIXTURES.len() * 36);
 }
