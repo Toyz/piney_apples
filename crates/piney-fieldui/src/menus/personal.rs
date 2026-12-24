@@ -190,7 +190,8 @@ impl PersTexts {
             logout_info: encode(f.logout_info),
             status_help: f.status_help.iter().map(|l| three(l)).collect(),
             beff_help: f.status_beff.iter().map(|l| three(l)).collect(),
-            beff_name: f.status_beff.iter().map(|l| piece(l, 3)).collect(),
+            // The short name follows the help's lines: three, or Japan's two.
+            beff_name: f.status_beff.iter().map(|l| piece(l, volume.region().pick(3, 2))).collect(),
             equip_raw: crate::menus::equip::EquipRaw::of(volume, &battle),
             battle,
             equip_change: f.equip_change.iter().map(|l| encode(l)).collect(),

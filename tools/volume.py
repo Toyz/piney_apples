@@ -472,8 +472,24 @@ def remarks():
 
 def last_menu_list():
     """`menuList`'s last row: 88 on Infection, 92 from Mutation on (its
-    `InitMenuList` loop, 93 rows)."""
-    return 88 if NAME == "infection" else 92
+    `InitMenuList` loop, 93 rows), 85 on Japan's Vol. 1."""
+    return 85 if DISC == "infection-jp" else 88 if NAME == "infection" else 92
+
+
+def own_menu(n):
+    """This disc's own number for the engine's menu `n`, America's: Japan's
+    Vol. 1 has neither Voiceover (19), Movie Text (20) nor Area Information
+    (87), and says 85 for no menu (88)."""
+    if DISC != "infection-jp" or n <= 18:
+        return n
+    return 85 if n == 88 else n - 2
+
+
+def engine_menu(own):
+    """The engine's number for this disc's own menu `own`."""
+    if DISC != "infection-jp" or own <= 18:
+        return own
+    return 88 if own == 85 else own + 2
 
 
 def menu_at(inf_off):
@@ -482,6 +498,8 @@ def menu_at(inf_off):
     and protectChar and all after it 4 on. From Outbreak on a word after
     dummyTarget moves itemNum and trapNum 8 on (DataDrainMenu, OUT gcmn
     0x0054ca44: itemNum at +0x240)."""
+    if DISC == "infection-jp":
+        return member("ccMenuCtrl", inf_off)
     if NAME == "infection" or inf_off < 0x12C:
         return inf_off
     if inf_off >= 0x238 and NAME in ("outbreak", "quarantine"):

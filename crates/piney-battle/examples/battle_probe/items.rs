@@ -5,7 +5,7 @@
 //! `useitem` (`ccUseItemRequest`), `give` (`AddSpcItem` with books), `aiuse`
 //! (`ccAI::UseItem` past its checks) and `inv` (the item lists). A SCENE is
 //! `N CHAR... NPC i... NENE i...`; an ENV is `PLAYER PARTY[3] PAUSE PLWPAUSE
-//! DNE PARODY CTRLMODE SYSMSGID` (-1 for none). Characters are `c0`, `c1`, ...
+//! DNE PARODY CTRLMODE SYSMSGID RUNNING GRUNTIES[3]` (-1 for none). Characters are `c0`, `c1`, ...
 
 use std::sync::OnceLock;
 
@@ -17,6 +17,7 @@ use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
 use piney_data::save::{KEY_ITEMS, STORAGE_SLOTS, SaveData, offset};
+use piney_data::volume::Volume;
 
 use piney_probe::{Arg, Command, Counted, Error, HexBytes, Radix, Words};
 
@@ -107,7 +108,7 @@ pub(crate) enum InvOp {
 
 pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
     match req {
-        Req::Useful { c, id } => item::item_useful(c, id).to_string(),
+        Req::Useful { c, id } => item::item_useful(tables.volume, c, id).to_string(),
         Req::Skilluseful { scene: Rec(scene), party: PartyArg(party), sorted, sid, drain_off } => {
             let sorted: Vec<SortEntry> =
                 sorted.0.into_iter().map(|(ch, dist, in_view)| SortEntry { ch, dist, in_view }).collect();
@@ -126,7 +127,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
                 code,
                 pn,
             );
-            walk(&scene, &env, cp, tp, &steps, &rng, "")
+            walk(tables.volume, (&scene, &env), (cp, tp), &steps, &rng, "")
         }
         Req::Aiuse { scene: Rec(mut scene), env: Rec(mut env), ch, tp, code, list, seed } => {
             let at = piney_data::save::by_id::item_list(scene.chars[ch].id() as usize);
@@ -141,7 +142,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
                 code,
             );
             let extra = format!(",\"list\":\"{}\"", hex_out(&save, at, 160));
-            walk(&scene, &env, ch, tp, &steps, &rng, &extra)
+            walk(tables.volume, (&scene, &env), (ch, tp), &steps, &rng, &extra)
         }
         Req::Give { scene: Rec(mut scene), env: Rec(mut env), ch, id, num, seed } => {
             let mut rng = Rand(seed);
@@ -152,7 +153,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
                 num,
             );
             // AddSpcItem answers 2 for books.
-            walk(&scene, &env, ch, ch, &steps, &rng, ",\"ret\":2")
+            walk(tables.volume, (&scene, &env), (ch, ch), &steps, &rng, ",\"ret\":2")
         }
         Req::Inv { op, ch, cat, id, num, list, pl, imp } => inventory(op, (ch, cat, id, num), [list, pl, imp]),
     }
@@ -266,9 +267,15 @@ fn item_skill(
     )
 }
 
-fn info(i: Info) -> String {
+fn info(i: Info, volume: Volume) -> String {
     let sep = |s: &str, n: i32| format!("<{s}:{n}>");
     match i {
+        Info::StatusUp { stat, amount } if volume.first() => format!(
+            "[\"OpenInfo\",\"{}#{}{}\",0,0,0,-1,-1]",
+            sep("statusUpStr", stat),
+            amount.abs(),
+            sep("statusUpStr", i32::from(amount < 0))
+        ),
         Info::StatusUp { stat, amount } => format!(
             "[\"OpenInfo\",\"{}{}#{}.\",0,0,0,-1,-1]",
             sep("statusUpStr", stat),
@@ -278,6 +285,14 @@ fn info(i: Info) -> String {
         Info::TrapDischarge => "[\"OpenInfo\",\"trapDischargeStr\",0,0,0,-1,-1]".into(),
         Info::ShowMap => "[\"OpenInfo\",\"showMapInfo\",0,0,0,-1,-1]".into(),
         Info::EpitaphUnknown => format!("[\"OpenInfo\",\"{}\",0,0,0,-1,-1]", sep("epitaphStr0X", 0)),
+        Info::InstallWarn if volume.first() => {
+            format!("[\"OpenInfo\",\"{}\",\"{}\",0,0,-1,-1]", sep("installWarnStr", 0), sep("installWarnStr", 1))
+        }
+        Info::NoGrunty => format!(
+            "[\"OpenInfo\",\"{}\",\"{}\",0,0,-1,-1]",
+            sep("puccigusoCallWarnStr", 0),
+            sep("puccigusoCallWarnStr", 1)
+        ),
         Info::InstallWarn => format!(
             "[\"OpenInfo\",\"{}\",\"{}\",\"{}\",0,-1,-1]",
             sep("installWarnStr", 0),
@@ -289,6 +304,7 @@ fn info(i: Info) -> String {
 
 /// What the probe tracks while it turns steps into the harness's records.
 struct Walk {
+    volume: Volume,
     cp: usize,
     tp: usize,
     player: Option<usize>,
@@ -347,7 +363,7 @@ impl Walk {
             Step::EffHeal(w) => self.push(format!("[\"effHeal\",{},1]", who(*w, cp, tp))),
             Step::CloseMenuDisp => self.push("[\"CloseMenuDisp\"]".into()),
             Step::Frames(n) => self.frames(*n),
-            Step::OpenInfo(i) => self.push(info(*i)),
+            Step::OpenInfo(i) => self.push(info(*i, self.volume)),
             Step::PanelStatus(v) => self.panel = *v,
             Step::BgStatus(v) => self.bg = *v,
             Step::WaitMessage => self.push("[\"WaitMessage\"]".into()),
@@ -406,8 +422,8 @@ impl Walk {
     }
 }
 
-/// `PLAYER PARTY[3] PAUSE PLWPAUSE DNE PARODY CTRLMODE SYSMSGID RUNNING`
-/// (-1 for none).
+/// `PLAYER PARTY[3] PAUSE PLWPAUSE DNE PARODY CTRLMODE SYSMSGID RUNNING
+/// GRUNTIES[3]` (-1 for none).
 impl Record for ItemEnv {
     fn read(t: &mut Toks) -> Result<ItemEnv, Error> {
         Ok(ItemEnv {
@@ -420,16 +436,25 @@ impl Record for ItemEnv {
             control_mode: t.arg()?,
             sys_msg_id: t.arg()?,
             running_attack: t.arg()?,
+            grunties: t.arg::<[i32; 3]>()?.map(|n| Some(n).filter(|&n| n >= 0)),
         })
     }
 }
 
 /// The calls an item's use made, walked from its steps, and every
 /// character's state after.
-fn walk(scene: &Scene, env: &ItemEnv, cp: usize, tp: usize, steps: &[Step], rng: &Rand, extra: &str) -> String {
+fn walk(
+    volume: Volume,
+    (scene, env): (&Scene, &ItemEnv),
+    (cp, tp): (usize, usize),
+    steps: &[Step],
+    rng: &Rand,
+    extra: &str,
+) -> String {
     // The walk starts from the state before the call: every temporary
     // write in the steps is put back by the end, so the final state serves.
     let mut w = Walk {
+        volume,
         cp,
         tp,
         player: env.player,

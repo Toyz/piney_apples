@@ -615,17 +615,19 @@ pub fn menu_ban(spcs: &mut Spcs, spc_mode: &mut [bool; SLOTS], chars: &mut dyn S
 /// one but Kite unseen (`cloak`, +0x110, 0). Its release (0x005498bc,
 /// after the conditions are back): each on the list, `skillID` and
 /// `skillStatus` 0, manual control off, the others seen again (`cloak` 1)
-/// unless down.
+/// unless down. Japan's Vol. 1 leaves everyone in sight.
 pub fn fountain_party(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, on: bool) {
     let annihilated = spcs.annihilated(chars);
+    let hides = !hits.volume.first();
     for (s, &member) in spcs.member_char.iter().enumerate().take(SLOTS) {
         let Some(id) = member else { continue };
         let Some(mut c) = chars.spc(id) else { continue };
+        let hidden = hides && s != 0;
         if on {
             c.manual_mode_ai(1, annihilated, hits);
             c.set_remote_cmd(0);
             *c.listed = false;
-            if s != 0 {
+            if hidden {
                 *c.cloak = 0;
             }
         } else {
@@ -633,7 +635,7 @@ pub fn fountain_party(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits
             *c.skill_id = 0;
             *c.skill_status = 0;
             set_manual_off(&mut c);
-            if s != 0 && *c.dead == 0 {
+            if hidden && *c.dead == 0 {
                 *c.cloak = crate::ee::ONE;
             }
         }

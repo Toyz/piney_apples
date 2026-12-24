@@ -410,8 +410,8 @@ impl EnemyLook {
 /// middle boss's second model), animated forward and drawn at (0, -900, 130)
 /// turned half about z, on the stream's layer and draw environment. `state`
 /// (+0x18) is `DataDrainMenu`'s: 0 nothing drawn; 1 from the stream's frame
-/// 30; 3 from 229. The race's base form it builds for a state 2 no caller
-/// sets is not ported (docs/engine/battle.md).
+/// 30, on Japan's Vol. 1 from its first; 3 from 229. The race's base form it
+/// builds for a state 2 no caller sets is not ported (docs/engine/battle.md).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DrainEnemy {
     look: EnemyLook,
@@ -429,11 +429,11 @@ pub const DRAIN_ENEMY_OFF: u32 = 229;
 
 impl DrainEnemy {
     /// The task's start: its animation slot 6 at frame 0.
-    pub fn new(look: EnemyLook) -> DrainEnemy {
+    pub fn new(look: EnemyLook, volume: Volume) -> DrainEnemy {
         let clip = look.clip(6).to_string();
         let play = look.play(&clip);
         let second = look.play_second(&clip);
-        DrainEnemy { look, play, second, state: 0 }
+        DrainEnemy { look, play, second, state: i32::from(volume.first()) }
     }
 
     /// The menu task's switch on the stream's frame (`ccGetStreamFrame`,

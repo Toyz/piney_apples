@@ -14,7 +14,7 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK};
 use crate::menus::flag_race::wallpaper;
 use crate::menus::system::{extract_menu, item_rows};
-use crate::spr::{Grid, font_type, set_clm};
+use crate::spr::{Grid, font_type, slot_rows};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -644,7 +644,7 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     disp_button(&mut m.win, 6, x.count, x.frame_rate);
     (m.win.cx, m.win.cy) = (0.0, 0.0);
     if ka > 0 {
-        set_clm(&mut m.kanji, 16, 0, 0, 1);
+        slot_rows(&mut m.kanji);
         (m.kanji.dx, m.kanji.dy) = (from_int((i32::from(l.page) + 2) * 14 + 39), 84.0);
         m.kanji.make_packet(0);
         let tags = fieldui::of(x.texts.volume).item_list_tags;
@@ -663,8 +663,8 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if ka <= 0 {
         return;
     }
-    set_clm(&mut m.setting[0], 16, 0, 0, 1);
-    set_clm(&mut m.setting[1], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[0]);
+    slot_rows(&mut m.setting[1]);
     let cat = page_cat(x, l.index, l.page);
     let ids = Shelf::of(cat).map_or(0, |s| s.ids);
     let items = &x.texts.items;

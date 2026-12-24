@@ -16,10 +16,11 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items;
 use crate::menus::personal::check;
 use crate::menus::status::{
-    SPC_EQUIPMENT, SPC_JOB, SPC_PARAM, SPC_SIZE, beff_disp, param_disp, skill_disp, skill_list, spc_i16, spc_real,
+    SPC_EQUIPMENT, SPC_JOB, SPC_PARAM, SPC_SIZE, beff_disp, grid_cell, icon_rise, page_drop, page_help, param_disp,
+    skill_disp, skill_list, spc_i16, spc_real,
 };
 use crate::menus::system::extract_menu;
-use crate::spr::{Grid, font_type, set_clm};
+use crate::spr::{Grid, font_type, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_scroll_bar, disp_square, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
 use piney_desktop::eef::from_int;
@@ -390,6 +391,7 @@ fn cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
     let i = m.cur();
     let r = x.pad.repeat.bits();
     let (right, left, up, down) = (r & 0x2000 != 0, r & 0x8000 != 0, r & 0x1000 != 0, r & 0x4000 != 0);
+    let first = x.texts.volume.first();
     let mut moved = 0;
     let mut se = false;
     let l = &mut m.lists[i];
@@ -509,7 +511,11 @@ fn cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
                     if l.sy < 11 {
                         if l.sx < 2 {
                             if l.my > 0 {
-                                (l.index, l.select) = (1, l.my - 1);
+                                l.index = 1;
+                                // Japan's Vol. 1 goes back to the row it left.
+                                if !first {
+                                    l.select = l.my - 1;
+                                }
                             } else {
                                 (l.index, l.select) = (0, -1);
                             }
@@ -587,7 +593,12 @@ pub fn equipment_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 moved += 1;
             }
             if m.lists[i].page != old {
+                let dy = m.lists[i].dy;
                 to_top(&mut m.lists[i]);
+                if x.texts.volume.first() {
+                    // Japan's Vol. 1 leaves the list scrolled as it was.
+                    m.lists[i].dy = dy;
+                }
                 p = page(x, id, m.lists[i].page);
                 let l = &mut m.lists[i];
                 l.my = p.list.len() as i16;
@@ -622,7 +633,9 @@ pub fn equipment_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                         let l = &mut m.lists[i];
                         l.index = 0;
                         l.select = -1;
-                        l.dy = 0;
+                        if !x.texts.volume.first() {
+                            l.dy = 0;
+                        }
                         p.worn = equipment_num(x, id, p.cat);
                         moved += 1;
                         m.proccess += 1;
@@ -734,10 +747,7 @@ fn help(m: &mut MenuCtrl, x: &Ctx, id: i32, cat: i32, item: i32) {
     } else if l.index < 2 {
         text = t.status_help.get(60 + l.index.max(0) as usize).cloned().unwrap_or_default();
     }
-    let names = x.save.names();
-    let third = if grid { Some(&text[2][..]) } else { None };
-    m.msg.change(0x100, None, [Some(&text[0]), Some(&text[1]), third], &names);
-    m.msg.set_pos(39.0, 334.0);
+    page_help(m, x, &text, grid);
 }
 
 /// The member's character (`ccSpcManager`'s by `CheckSpc`).
@@ -753,11 +763,15 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let p = page(x, id, l.page);
     let a = m.alpha;
     let fr = x.frame_rate;
+    let first = x.texts.volume.first();
+    let low = page_drop(x);
+    let rise = icon_rise(x);
+    let name_x = if first { 64.0 } else { 66.0 };
     m.win.set_colour(7);
     m.win.set_alpha(a);
     for (dx, dy, f) in [(39.0, 16.0, 0), (214.0, 32.0, 1), (46.0, 260.0, 2), (46.0, 68.0, 3), (228.0, 182.0, 4)] {
         m.win.dx = dx;
-        m.win.dy = dy;
+        m.win.dy = dy + low;
         match f {
             0 => disp_square(&mut m.win, 29, 16, None),
             1 => disp_line_v(&mut m.win, 10),
@@ -775,38 +789,44 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let k6 = &mut m.setting[6];
     k6.set_colour(17);
     k6.set_alpha(a);
-    set_clm(k6, 16, 0, 0, 1);
-    for (n, dx, dy) in [(0, 50.0, 30.0), (1, 116.0, 30.0), (2, 50.0, 86.0), (3, 116.0, 86.0)] {
-        k6.dx = dx;
-        k6.dy = dy;
+    slot_rows(k6);
+    for (n, dy) in [(0, 30.0), (2, 86.0)] {
+        (k6.dx, k6.dy) = (50.0, dy + low);
         k6.make_packet(n);
+        // Japan's Vol. 1 leaves the second half where the first ends.
+        if !first {
+            k6.dx = 116.0;
+        }
+        k6.make_packet(n + 1);
     }
     k6.set_colour(7);
     k6.set_alpha(a);
     push_slot(x.texts.volume, &mut buf, &name(p.worn));
     if l.index == 0 {
-        m.cursor.disp(&mut m.win, SelectBox { x: 40.0, y: 50.0, w: 10, sn: 0, alpha: a, df: 3 }, fr);
+        m.cursor.disp(&mut m.win, SelectBox { x: 40.0, y: 50.0 + low, w: 10, sn: 0, alpha: a, df: 3 }, fr);
     }
     let k6 = &mut m.setting[6];
-    k6.dx = 66.0;
-    k6.dy = 50.0;
+    k6.dx = name_x;
+    k6.dy = 50.0 + low;
     k6.make_packet(4);
     let ic = &mut m.item_icon;
     ic.set_grid(Grid::ITEM_ICONS);
     ic.dx = 50.0;
-    ic.dy = 48.0;
+    ic.dy = 50.0 + low + rise;
     ic.make_packet(x.texts.items.item_icon(p.cat));
     m.setting_text[6] = buf;
     if l.y < l.my {
         set_type(&mut m.win, 1);
         m.win.dx = 50.0;
-        m.win.dy = 90.0;
+        m.win.dy = 90.0 + low;
         disp_scroll_bar(&mut m.win, 10, i32::from(l.y), i32::from(l.dy), i32::from(l.my));
     }
-    // The candidates.
+    // The candidates; the cursor's number tells the three parts apart, on
+    // Japan's Vol. 1 hardly.
+    let part = if first { 1 } else { 100 };
     m.kanji.set_colour(7);
     m.kanji.set_alpha(a);
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     m.kanji.set_alpha(a);
     let mut buf = Vec::new();
     let mut n = 0i32;
@@ -815,20 +835,20 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         push_slot(x.texts.volume, &mut buf, &name(item));
-        let y = n * 19;
+        let y = from_int(n * 19 + 106) + low;
         if l.index == 1 && n == i32::from(l.select) - i32::from(l.dy) {
             m.cursor.disp(
                 &mut m.win,
-                SelectBox { x: 40.0, y: from_int(y + 106), w: 10, sn: i32::from(l.select) + 100, alpha: a, df: 3 },
+                SelectBox { x: 40.0, y, w: 10, sn: i32::from(l.select) + part, alpha: a, df: 3 },
                 fr,
             );
         }
-        m.kanji.dx = 66.0;
-        m.kanji.dy = from_int(y + 106);
+        m.kanji.dx = name_x;
+        m.kanji.dy = y;
         m.kanji.make_packet(n);
         m.item_icon.set_alpha(a);
         m.item_icon.dx = 50.0;
-        m.item_icon.dy = from_int(y + 104);
+        m.item_icon.dy = y + rise;
         m.item_icon.make_packet(x.texts.items.item_icon(p.cat));
         n += 1;
         if n >= i32::from(l.y) {
@@ -844,29 +864,18 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.font.set_alpha(a);
     m.font.shadow = true;
     set_type(&mut m.win, 1);
-    skill_disp(m, x, 220.0, 30.0, &pv.skills);
+    skill_disp(m, x, 220.0, 30.0 + low, &pv.skills);
     let had: [i16; 5] = member(x, id).map_or([0; 5], |c| std::array::from_fn(|k| c.condition[2 + k]));
-    beff_disp(m, x, 220.0, 196.0, Some(&had), Some(&pv.cond));
+    beff_disp(m, x, 220.0, 196.0 + low, Some(&had), Some(&pv.cond));
     let real = spc_real(x, id);
-    param_disp(m, x, 40.0, 270.0, &pv.elm, &real);
+    param_disp(m, x, 40.0, 270.0 + low, &pv.elm, &real);
     if l.index == 2 {
         let (sx, sy) = (i32::from(l.sx), i32::from(l.sy));
-        let (cx, cy, w) = if sx > 0 && sy < 8 {
-            ((sx - 1) * 126 + 221, sy * 17 + 47, 7)
-        } else if sx > 0 && sy < 11 {
-            ((sx - 1) * 126 + 221, (sy - 8) * 17 + 213, 7)
-        } else if sy >= 11 {
-            if sx >= 2 {
-                ((sx - 2) * 90 + 292, (sy - 11) * 17 + 287, 4)
-            } else {
-                (sx * 126 + 40, (sy - 11) * 17 + 287, 6)
-            }
-        } else {
-            (220, 196, 40)
-        };
+        let (cx, cy, w) = grid_cell(x, sx, sy).unwrap_or((220, 196 + low as i32, 40));
+        let part = if first { 0 } else { 200 };
         m.cursor.disp(
             &mut m.win,
-            SelectBox { x: from_int(cx), y: from_int(cy), w, sn: sy + 200 + sx * 10, alpha: a, df: 3 },
+            SelectBox { x: from_int(cx), y: from_int(cy), w, sn: sy + part + sx * 10, alpha: a, df: 3 },
             fr,
         );
     }

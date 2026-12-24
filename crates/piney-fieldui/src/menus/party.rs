@@ -9,7 +9,7 @@ use crate::ctrl::{Ctx, MenuCtrl};
 use crate::disp::member_name;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{disp_square, set_type};
 use crate::world::CharInfo;
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -122,7 +122,7 @@ pub fn level_disp(m: &mut MenuCtrl, x: &mut Ctx, px: f32, py: f32, id: i32, fram
     push_slot(x.texts.volume, &mut buf, &class);
     m.setting_text[0] = buf;
     let k = &mut m.setting[0];
-    set_clm(k, 16, 0, 0, 1);
+    slot_rows(k);
     k.set_colour(7);
     k.set_alpha(m.kanji_alpha);
     if frame {
@@ -181,7 +181,7 @@ pub fn level_disp(m: &mut MenuCtrl, x: &mut Ctx, px: f32, py: f32, id: i32, fram
     k.dx = x0;
     k.dy = y0;
     k.make_packet(3);
-    k.dx = add(56.0, x0);
+    k.dx = if x.texts.volume.first() { nx } else { add(56.0, x0) };
     k.dy = y0;
     k.make_packet(4);
 }

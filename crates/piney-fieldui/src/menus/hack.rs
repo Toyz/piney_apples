@@ -195,7 +195,7 @@ impl HackMenu {
         let comp = anm("comp", scene, names::ANM_XDHCOMP0, m);
         // hackMask: SetPrim(4, 0), SetTex(xdhhack, TEX_xdhroma1) on the mask
         // layer, cells 56 x 48 (drawn 56 x 50), four a row.
-        let mut mask = Spr::new(Obj::HackMask, 64);
+        let mut mask = Spr::new(m.volume, Obj::HackMask, 64);
         mask.set_grid(Grid::cells((56, 48), (0, 0), 4).drawn(56.0, 50.0));
         HackMenu {
             crystal: false,
@@ -216,7 +216,7 @@ impl HackMenu {
             protect,
             objs,
             mask,
-            font: Spr::new(Obj::SysFont, 256),
+            font: Spr::new(m.volume, Obj::SysFont, 256),
         }
     }
 
@@ -770,7 +770,7 @@ pub fn gt_hack_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let a = m.alpha;
     extract_menu(m, x.texts.hack.bar.clone());
     let k = &mut m.kanji;
-    set_clm(k, 12, 0, 0, 1);
+    set_clm(k, 12, 1);
     k.set_colour(COL_TEXT);
     k.set_alpha(a);
     for (i, dx) in [68.0, 180.0, 314.0, 418.0].into_iter().enumerate() {

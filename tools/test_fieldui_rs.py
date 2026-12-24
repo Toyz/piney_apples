@@ -75,7 +75,9 @@ SYS, SCRATCH, SAVE, GAME, WM, EV, PLAYER = (0x01000000, 0x01010000, 0x01020000, 
 STRS, HEAP, HEAP_END = 0x01040000, 0x01100000, 0x01E00000
 PAD = SYS + 0x268
 
-OK, CANCEL, TRIANGLE, SQUARE, START = 0x40, 0x20, 0x10, 0x80, 0x800
+# Cross answers and circle goes back; the other way round in Japan.
+OK, CANCEL = (0x20, 0x40) if volume.DISC.endswith("-jp") else (0x40, 0x20)
+TRIANGLE, SQUARE, START = 0x10, 0x80, 0x800
 UP, RIGHT, DOWN, LEFT = 0x1000, 0x2000, 0x4000, 0x8000
 R1_, L1_ = 0x8, 0x4
 # The handlers of the menus the port does not have (it closes them at once).
@@ -105,10 +107,52 @@ DISP_NOIZ = disp_noiz()
 # The Ryu Books' code (BOOK, ccThBook): its EntryFlash calls on menuFade.
 BOOK_CODE = (volume.span("CheckBookLimit__4BOOKFii")[0], volume.span("ccThBook__FPv")[1])
 OWN_CALLS = (GT_HACK, DRAIN, DISP_NOIZ, BOOK_CODE)
+FIRST = volume.DISC == "infection-jp"                # Japan's Vol. 1
+
+
+def at(o):
+    """ccMenuCtrl's member at America's offset `o`; None where Japan's
+    Vol. 1 has it not."""
+    try:
+        return volume.menu_at(o)
+    except KeyError:
+        return None
+
+
+def game_at(o):
+    """ccGame's the same way: neither areaLevel nor pauseFlag there."""
+    try:
+        return volume.member("ccGame", o)
+    except KeyError:
+        return None
+
+
+def event_at(o):
+    """ccEvent's the same way."""
+    return volume.member("ccEvent", o)
+
+
+def menu_no(v):
+    """A menu number the game keeps as the engine numbers it, the request's
+    flag (0x1000) left on."""
+    return v if v < 0 else v & 0x1000 | volume.engine_menu(v & 0xFFF)
+
+
+def menu_own(v):
+    """The other way."""
+    return v if v < 0 else v & 0x1000 | volume.own_menu(v & 0xFFF)
 
 
 def own_call(ra):
     return any(a <= ra < b for a, b in OWN_CALLS)
+# What Japan's Vol. 1 has not got: the damage numbers' own list, the
+# party's word on a box, the report of new equipment ...
+ABSENT = {"CtrlAll__11ccDamUprStrFv", "DrawAll__11ccDamUprStrFv", "ResetAll__11ccDamUprStrFv",
+          "ChangeEquipReport__9ccSpcCharFi", "CheckCharAttribute__6ccCharFi", "ccClearConditionAllEnemy__Fv",
+          "ccEntryFlyFontNewExp__FiiPfP6ccChar", "ccEntryFlyFontNewLevelDown__FiPfP6ccChar",
+          "ccEntryFlyFontNewMiss__FPfP6ccChar", "ccSpcMessageOpenTreasureBox__Fv"} if FIRST else set()
+# ccUseItemRequest(user, target, item code), and America's one more.
+USE_ITEM = "ccUseItemRequest__FP6ccCharP6ccChari" + ("" if FIRST else "i")
 # xdhhack's animations: frames, looping (tools/anim.py list).
 HACK_ANMS = {"ANM_xdhcamer": (2, False), "ANM_xdhback0": (56, False), "ANM_xdhback1": (301, True),
              "ANM_xdhcrys0": (56, False), "ANM_xdhfram0": (56, False), "ANM_xdhfram1": (56, False),
@@ -119,7 +163,7 @@ HACK_LABELS = {"ANM_xdhcamer": "cam", "ANM_xdhback0": "back", "ANM_xdhcrys0": "c
 HACK_CRYSTAL = (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1, 2, 3, 4)
 # ccSaveData::Init's button assignment (act, personal menu, chat, option,
 # map, ok, cancel) at +0x8404.
-ASSIGN = (0x40, 0x10, 0x80, 0x800, 0x100, 0x40, 0x20)
+ASSIGN = (OK, 0x10, 0x80, 0x800, 0x100, OK, CANCEL)
 
 P = Program(ELF, "gcmn")
 
@@ -167,9 +211,16 @@ def char_tbl_names():
     """charTbl's names (demo.prg; `ccSpcParamData` rows of 0x5c): 18
     characters, 21 from Mutation on."""
     p = volume.program(ELF, "demo")
-    at = 0x0040DC80 if volume.NAME == "infection" else volume.carried(0x0040DC80, "demo")
+    at = 0x0040DC80 if volume.DISC == "infection" else volume.carried(0x0040DC80, "demo")
     n = 18 if volume.NAME == "infection" else 21
     return [p.cstr(p.u32(at + 0x5C * i)) for i in range(n)]
+
+
+def own_name(cid, name):
+    """The member `cid`'s name on this disc for the English one the
+    scenarios give it; any other name as it is."""
+    member = FIRST and name in (b"Mia", b"Orca", b"Marlo", b"BlackRose")
+    return char_tbl_names()[cid] if member else name
 
 
 def spc_param(i):
@@ -185,7 +236,7 @@ class Char:
                  exdef=None, boost=None):
         self.handle, self.types, self.id = handle, types, cid
         self.hp, self.sp, self.mhp, self.msp = hp, sp, mhp, msp
-        self.name, self.cond, self.tag = name, list(cond) + [0] * (16 - len(cond)), tag
+        self.name, self.cond, self.tag = own_name(cid, name), list(cond) + [0] * (16 - len(cond)), tag
         self.width, self.view, self.pos, self.chat = width, view, pos, chat
         self.item = item
         # A box's (param[2] at +0x150, skillID at +0x7c).
@@ -222,6 +273,12 @@ class Enemy:
     def __init__(self, char, dist, res, bar=(0, 0), dirc=0.0, pp=0, dead=0):
         self.c, self.dist, self.res, self.bar, self.dirc, self.pp, self.dead = char, dist, res, bar, dirc, pp, dead
         self.arrow = (0, 0)
+        # Japan's Vol. 1's points for the marks, by their height over it.
+        on = res == 1
+        self.marks = {120.0: (bar[0] + 3, bar[1] + 5) if on else None, 200.0: (bar[0] - 4, bar[1] + 9) if on else None}
+
+    def marks_line(self):
+        return f"marks {self.c.handle} " + " ".join("%d %d" % (p or (-9999, 0)) for p in self.marks.values())
 
     def line(self):
         c = self.c
@@ -274,6 +331,7 @@ class Scenario:
         self.restarts = set()     # frames whose ccThMenu is the set-up's new one (ccSetupGameCtrl)
         self.ctor_fields = False  # every member the constructor sets, in the state
         self.unplugged = False    # no controller in port 1 (ccSys.pad[0].status 0)
+        self.eye = False          # the eye view's camera (checkCameraType() 1; Japan's Vol. 1)
 
     def spc_saves(self):
         """spcParam[id]'s level, exp, money, HP, SP and class as save writes."""
@@ -292,6 +350,9 @@ class Scenario:
             out.append(self.target.target_line())
         for e in self.sorted:
             out.append(e.line())
+            out.append(e.marks_line())
+        if self.eye:
+            out.append("eye")
         for f, g in sorted(self.gamefs.items()):
             out.append("gamef %d %d %d %d" % ((f,) + g))
         out.append("game %d %d %d %d" % self.game)
@@ -496,7 +557,7 @@ class Game:
                 if i:
                     m.store(SAVE + spc_param(i), 4, self.put(name))
         for i, spc in sc.spc.items():
-            m.store(SAVE + spc_param(i), 4, self.put(spc[0]))
+            m.store(SAVE + spc_param(i), 4, self.put(own_name(i, spc[0])))
         self.threads = []
         # ccInitRegisterEnemy's range, which Mutation's ccAnalyzeEnemyList
         # reads (the keyword screen's level).
@@ -507,25 +568,26 @@ class Game:
         m.store(GAME + 0x14, 4, area)
         m.store(GAME + 0x58, 4, inb)
         m.store(GAME + 0x5C, 4, inbc)
-        m.store(GAME + 0x80, 4, self.alloc(0x40))
+        m.store(GAME + game_at(0x80), 4, self.alloc(0x40))
         m.store(GAME + 0x1C, 4, sc.server[0])
         m.store(GAME + 0x20, 4, sc.server[1])
-        m.store(GAME + 0x78, 4, sc.server[2])
+        if game_at(0x78) is not None:
+            m.store(GAME + 0x78, 4, sc.server[2])
         for k, v in enumerate(sc.game_cnt or ()):
             m.store(GAME + 0x64 + 4 * k, 4, v)
         self.dungeon_type = dtype
         m.store(WORLDMAN, 4, WM)
         m.store(EVENTMNG, 4, EV)
         m.store(EV + 0x08, 4, 0xFFFFFFFF)                 # bossEntry
-        m.store(EV + 0x770, 8, sc.operate)
-        m.store(EV + 0x778, 2, 0xFFFF)
+        m.store(EV + event_at(0x770), 8, sc.operate)
+        m.store(EV + event_at(0x778), 2, 0xFFFF)
         # ccEvent.areaCode[16] (free: -1, -1) and areaCodeSet[3].
         for k in range(16):
             code, mode = sc.area_codes.get(k, (-1, -1))
-            m.store(EV + 0x180 + 4 * k, 2, code & 0xFFFF)
-            m.store(EV + 0x182 + 4 * k, 2, mode & 0xFFFF)
+            m.store(EV + event_at(0x180) + 4 * k, 2, code & 0xFFFF)
+            m.store(EV + event_at(0x182) + 4 * k, 2, mode & 0xFFFF)
         for k in range(3):
-            m.store(EV + 0x77A + 2 * k, 2, 0xFFFF)
+            m.store(EV + event_at(0x77A) + 2 * k, 2, 0xFFFF)
         # WORLD_MAN's merged WORDPARAM (+0x158); bgnum (+0xc).
         wp = self.alloc(0x30)
         m.store(WM + 0x158, 4, wp)
@@ -606,6 +668,7 @@ class Game:
                 prev = a
         cam = self.alloc(0x70)
         m.store(inf_va(0x0037896C), 4, cam)                        # activeCamPtr, rot.z 0
+        m.store(cam + 0x5C, 4, int(sc.eye))
         for e in sc.sorted:
             if e.res == 0:
                 e.arrow = self.arrow(e.dirc)
@@ -703,7 +766,8 @@ class Game:
         h = m.hooks
 
         def hook(name, fn):
-            h[sym(name)] = fn
+            if name not in ABSENT:
+                h[sym(name)] = fn
 
         nop = lambda mm, *a: 0  # noqa: E731
         hook("__nw__FUi", lambda mm, n, *a: self.alloc(n))
@@ -756,7 +820,7 @@ class Game:
             # (menuFade, +0xb8): each drawing element logged, then counted
             # on as the function does (the drawing itself is not compared).
             c = self.menu()
-            if not c or this != mm.load(c + 0xB8, 4):
+            if not c or this != mm.load(c + at(0xB8), 4):
                 return 0
             for k in range(4):
                 e = this + 4 + 36 * k
@@ -793,7 +857,7 @@ class Game:
         hook("rand", rand)
         hook("Breath__6ccTscbFi", lambda mm, tscb, n, *a: self.breath(n))
         hook("ccBreathThread__Fi", lambda mm, n, *a: self.breath(n))
-        hook("ccSeOn__Fi", lambda mm, n, *a: self.ev("se", n) or 0)
+        hook("ccSeOn__Fi", lambda mm, n, *a: self.ev("se", volume.engine_se(n)) or 0)
         hook("ccSleepAllThread__Fv", lambda mm, *a: self.ev("sleep") or 0)
         hook("ccWakeAllThread__Fv", lambda mm, *a: self.ev("wake") or 0)
         hook("fontOffFlip__Fv", lambda mm, *a: self.ev("still", 1) or 0)
@@ -814,7 +878,7 @@ class Game:
         hook("ccSpcMessageOpenTreasureBox__Fv", lambda mm, *a: self.ev("spc_msg_box") or 0)
         hook("BreakSomething__8ccPlayerFP6ccChar", lambda mm, *a: self.ev("break_something") or 0)
         hook("AttackCancel__8ccPlayerFv", lambda mm, *a: self.ev("attack_cancel") or 0)
-        hook("ccUseItemRequest__FP6ccCharP6ccCharii",
+        hook(USE_ITEM,
              lambda mm, u, t, code, *a: self.ev("use_item", self.handle(t), code) or 0)
         def affect(mm, c, who, kind, *a):
             kind = kind & 0xFFFF
@@ -975,10 +1039,15 @@ class Game:
                 mm.store(pos + 4, 4, e.bar[1])
                 return e.res
             ch = self.chars.get(c)
-            if ch is None or ch.tag is None:
+            up = f_to_py(mm.load(off + 8, 4))
+            if FIRST and up in (120.0, 200.0):
+                p = self.enemies[c].marks[up] if c in self.enemies else None
+            else:
+                p = ch and ch.tag
+            if p is None:
                 return 0
-            mm.store(pos, 4, ch.tag[0])
-            mm.store(pos + 4, 4, ch.tag[1])
+            mm.store(pos, 4, p[0])
+            mm.store(pos + 4, 4, p[1])
             return 1
         hook("ccCalcTagPosChar__FP6ccCharRA4_iPfi", tag_pos_char)
 
@@ -1044,7 +1113,7 @@ class Game:
             if code != 0xFF:
                 r = rec(this, code, None)
                 c = self.menu()
-                if c and this == mm.load(c + 0xDC, 4):
+                if c and this == mm.load(c + at(0xDC), 4):
                     # menuDrain is Gouraud: its four corners.
                     r = r + ([[mm.load(this + 0x68 + 16 * v + 4 * k, 4) & 0xFF for k in range(4)] for v in range(4)],)
                 self.ev("pk", this, r)
@@ -1199,16 +1268,16 @@ class Game:
         c = self.menu()
         if not c:
             return None, None
-        g = lambda o: m.load(c + o, 2, True)  # noqa: E731
-        w = lambda o: m.load(c + o, 4, True)  # noqa: E731
+        g = lambda o: m.load(c + at(o), 2, True)  # noqa: E731
+        w = lambda o: m.load(c + at(o), 4, True)  # noqa: E731
+        gm = lambda o: 0 if game_at(o) is None else m.load(GAME + game_at(o), 4, True)  # noqa: E731
         menu = g(6)
         lst = inf_va(0x0072EFE0) + 32 * max(0, min(menu, volume.last_menu_list()))
-        st = [g(6), g(8), g(0xA), g(0x1A), w(0x34), w(0x38), g(0xC), w(0x40), g(0xE), w(0x44), g(0x10), w(0x48),
-              w(0x3C), w(0x4C), g(0x20), g(0x18), g(0x14), g(0x1C), g(0x12A), m.load(lst + 0xA, 2, True),
-              w(0xEC), m.load(CMNDTARGETFIX, 4, True), w(volume.menu_at(0x238)), m.mem[SAVE + 0x30:SAVE + 0xD0].hex(),
-              m.load(EV + 0x77A, 2, True), m.load(EV + 0x77C, 2, True), m.load(EV + 0x77E, 2, True),
-              m.load(GAME + 0x78, 4, True), w(volume.menu_at(0x23C)), m.load(SAVE + 0x7440, 2, True),
-              m.load(GAME + 0x7C, 4, True)]
+        st = [menu_no(menu), menu_no(g(8)), g(0xA), g(0x1A), w(0x34), w(0x38), g(0xC), w(0x40), g(0xE), w(0x44), g(0x10), w(0x48),
+              w(0x3C), w(0x4C), g(0x20), g(0x18), menu_no(g(0x14)), g(0x1C), g(0x12A), m.load(lst + 0xA, 2, True),
+              w(0xEC), m.load(CMNDTARGETFIX, 4, True), w(0x238), m.mem[SAVE + 0x30:SAVE + 0xD0].hex(),
+              *(m.load(EV + event_at(0x77A) + 2 * k, 2, True) for k in range(3)),
+              gm(0x78), w(0x23C), m.load(SAVE + 0x7440, 2, True), gm(0x7C)]
         st += [m.mem[SAVE + off:SAVE + off + n].hex() for off, n in self.sc.watch]
         if self.sc.ctor_fields:
             st += self.ctor_members(c)
@@ -1227,17 +1296,17 @@ class Game:
         +0x104), the protect marks, subTarget and dummyTarget, and from
         Mutation on the grown Grunties counted; a pointer as 0 or 1."""
         m = self.m
-        g = lambda o: m.load(c + o, 2, True)  # noqa: E731
-        p = lambda o: int(m.load(c + o, 4) != 0)  # noqa: E731
-        out = [m.load(c + o, 1) for o in range(6)]
+        # A member Japan's Vol. 1 lacks is 0.
+        g = lambda o: 0 if at(o) is None else m.load(c + at(o), 2, True)  # noqa: E731
+        p = lambda o: 0 if at(o) is None else int(m.load(c + at(o), 4) != 0)  # noqa: E731
+        out = [0 if at(o) is None else m.load(c + at(o), 1) for o in range(6)]
         out += [g(o) for o in (0x12, 0x16, 0x1E, 0x22, 0x24, 0x26, 0x28, 0x2A, 0x2C)]
-        out += [m.load(c + 0x50, 4, True), p(0x54)]
+        out += [m.load(c + at(0x50), 4, True), p(0x54)]
         out += [g(o) for o in range(0xF4, 0x106, 2)]
-        at = volume.menu_at
-        out += [g(at(0x12C + 2 * i)) for i in range(12)] + [g(at(0x144 + 2 * i)) for i in range(12)]
-        out += [p(at(0x15C + 4 * i)) for i in range(12)] + [p(at(0x1F4 + 4 * i)) for i in range(16)]
+        out += [g(0x12C + 2 * i) for i in range(12)] + [g(0x144 + 2 * i) for i in range(12)]
+        out += [p(0x15C + 4 * i) for i in range(12)] + [p(0x1F4 + 4 * i) for i in range(16)]
         # From Mutation on, +0x12c: the town's pens with a grown Grunty.
-        return out + [p(at(0x234)), 0 if volume.NAME == "infection" else g(0x12C)]
+        return out + [p(0x234), 0 if volume.NAME == "infection" else m.load(c + 0x12C, 2, True)]
 
     def run_threads(self):
         for t, fn in self.threads:
@@ -1318,25 +1387,25 @@ class Game:
         # The event task's calls, before the menu task in the frame.
         if f in sc.bans:
             if sc.bans[f]:
-                m.store(c + 0xFE, 2, 1)
-                m.store(c + 0x102, 2, 1)
-                m.store(c + 0xC, 2, 0)
-                m.store(c + 0x10, 2, 0)
+                m.store(c + at(0xFE), 2, 1)
+                m.store(c + at(0x102), 2, 1)
+                m.store(c + at(0xC), 2, 0)
+                m.store(c + at(0x10), 2, 0)
             else:
-                m.store(c + 0xFE, 2, 0)
-                m.store(c + 0x102, 2, 0)
-                m.store(c + 0xC, 2, 1)
-                m.store(c + 0x10, 2, 1)
+                m.store(c + at(0xFE), 2, 0)
+                m.store(c + at(0x102), 2, 0)
+                m.store(c + at(0xC), 2, 1)
+                m.store(c + at(0x10), 2, 1)
         if f in sc.noises:
-            m.store(c + 0x104, 2, sc.noises[f] & 0xFFFF)
+            m.store(c + at(0x104), 2, sc.noises[f] & 0xFFFF)
         if f in sc.opens:
-            m.store(c + 0x14, 2, sc.opens[f])
+            m.store(c + at(0x14), 2, menu_own(sc.opens[f]))
         if f in sc.firsts:
-            m.store(c + 0xF8, 2, 1)
+            m.store(c + at(0xF8), 2, 1)
         if f in sc.modes:
-            m.store(c + 0x16, 2, sc.modes[f])
+            m.store(c + at(0x16), 2, sc.modes[f])
         if f in sc.attacks:
-            m.store(c + 0xF4, 2, sc.attacks[f])
+            m.store(c + at(0xF4), 2, sc.attacks[f])
         msg = m.load(CCMSG, 4)
         if f in sc.msgs:
             emode, name, ls = sc.msgs[f]
@@ -1367,7 +1436,7 @@ class Game:
         t = self.book_tcb = self.alloc(0x60)
         m.store(t + 0x14, 4, page)
         m.store(t + 0x18, 4, 1)
-        m.store(self.menu() + 0xE, 2, 3)
+        m.store(self.menu() + at(0xE), 2, 3)
         self.call(sym("Disp__10ccMenuCtrlFv"), [self.menu()])
         h = m.hooks
         h[sym("GetChunkAdrsF__8ccStreamFPCci")] = lambda mm, *a: self.alloc(0x40)
@@ -1382,7 +1451,7 @@ class Game:
         """Sprite addresses to the probe's names, from the constructed ccMenuCtrl."""
         m = self.m
         c = self.menu()
-        L = lambda o: m.load(c + o, 4)  # noqa: E731
+        L = lambda o: m.load(c + at(o), 4)  # noqa: E731
         n = {L(0x5C): "win", L(0x60): "winPr", L(0x64): "winA", L(0x68): "eneLife", L(0x6C): "target",
              L(0x70): "kanji", L(0x74): "kanjiPr", L(0x78): "name", L(0x7C): "namePr", L(0xB0): "font",
              L(0xB4): "fly", L(0xCC): "icon", L(0xD0): "itemIcon", L(0xD4): "conIcon", L(0xD8): "bg",
@@ -1477,6 +1546,10 @@ def norm_port(frames):
     out = {}
     for j in frames:
         o = {"st": j["st"], "msg": j["msg"], "ev": [list(e) for e in j["ev"]]}
+        # What `Game.state` reads from members Japan's Vol. 1 lacks.
+        for i, off in ((27, 0x78), (30, 0x7C)):
+            if game_at(off) is None:
+                o["st"][i] = 0
         o["pk"] = [[p[0], p[1], p[2] if p[2] is not None else None] + p[3:] for p in j["pk"]]
         o["kanji"] = [[k[0], k[1] or "="] for k in j["kanji"]]
         o["mc"] = j["mc"]
@@ -1675,6 +1748,27 @@ class FieldUiAgainstGame(unittest.TestCase):
                              exdef=(ex, lowered))
             sc.game = game
             self.compare(sc, f"tolerance {types:#x} {ex:#x} {lowered:#x} area {game[0]}")
+
+    @unittest.skipUnless(FIRST, "Japan's Vol. 1 alone")
+    def test_eye_view(self):
+        # The eye view: neither map, panels, target nor life bars.
+        sc = Scenario(60)
+        self.party(sc, 2)
+        sc.target = Char(0x200, 0x20, 5, 40, 0, 80, 0, b"Goblin", tag=(250, 200))
+        sc.sorted = [Enemy(sc.target, 500.0, 1, (200, 150))]
+        sc.game = (1, 1, 0, 0)
+        sc.eye = True
+        self.compare(sc, "eye view")
+
+    @unittest.skipUnless(FIRST, "Japan's Vol. 1 alone")
+    def test_boss_tolerance(self):
+        # Innis' and Cubia's cores' immunities, by their rows.
+        for types, row in ((0x80, 0), (0x80, 1), (0x80, 20), (0x80, 21), (0x80, 26), (0x80, 27), (0x20, 21)):
+            sc = Scenario(70)
+            self.party(sc, 1)
+            sc.target = Char(0x200, types, row, 1210, 0, 2400, 0, b"Core", tag=(250, 200))
+            sc.game = (1, 2, 0, 0)
+            self.compare(sc, f"boss tolerance {types:#x} {row}")
 
     def test_attack_cursor(self):
         # plAttack on an enemy target: the attack cursor (0x2912 cell),

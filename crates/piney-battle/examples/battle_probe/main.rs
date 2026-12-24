@@ -1175,7 +1175,7 @@ fn scene_request(tables: &Tables, mut s: Scene, Acting { me, op }: SceneOp) -> S
             rng = Rand(seed);
             // The fade's noise draws once before the drain.
             let _ = rand::Rng::rand(&mut rng);
-            drain::drain_start(&s, me, target, &mut ev);
+            drain::drain_start(tables, &s, me, target, &mut ev);
             let d = drain::drain(tables, &s, &mut save, me, target, sid, &mut rng);
             let side = drain::side_effect_happens(&save, &mut rng);
             extra = format!(

@@ -102,14 +102,16 @@ class Game(base.Game):
         hook("rand", lambda mm, *a: sc.rand)
         hook("checkPartyAnnihilation__Fv", lambda mm, *a: sc.wiped)
 
-        def use_item(mm, u, t, code, arg, *a):
+        def use_item(mm, u, t, code, arg=0, *a):
+            # Japan's Vol. 1 passes no argument.
+            arg = 0 if base.FIRST else arg
             code = code - (1 << 32) if code & 0x80000000 else code
             if arg:
                 self.ev("use_item_arg", self.handle(t), code, arg - (1 << 32) if arg & 0x80000000 else arg)
             else:
                 self.ev("use_item", self.handle(t), code)
             return 0
-        hook("ccUseItemRequest__FP6ccCharP6ccCharii", use_item)
+        hook(base.USE_ITEM, use_item)
         hook("DeleteNoPartyMember__5ccSPCFv", lambda mm, *a: self.ev("delete_no_party") or 0)
         hook("ChangeArea__6ccGameFii", lambda mm, g, a, n, *x: self.ev("change_area", a, n) or 0)
         hook("ChangeRequest__6ccGameFii", lambda mm, g, a, n, *x: self.ev("change_mode", a, n) or 0)

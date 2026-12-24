@@ -174,10 +174,8 @@ pub fn party_in_menu_t(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.reverse_head = 2;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            let [a, b] = x.texts.party_in_info[0].clone();
-            let mut info = a;
-            info.extend_from_slice(&crate::disp::member_name(x, i32::from(m.face_num)));
-            info.extend_from_slice(&b);
+            let name = crate::disp::member_name(x, i32::from(m.face_num));
+            let info = crate::menus::party_menus::naming(x, &x.texts.party_in_info[0], &name);
             m.open_info(x, [Some(&info), None, None, None]);
             m.init_cursors();
             m.proccess += 1;

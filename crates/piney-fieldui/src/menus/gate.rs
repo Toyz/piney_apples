@@ -14,7 +14,7 @@ use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::EVENT_STATUS;
 use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
-use crate::spr::{Grid, Obj, font_type, make_num, set_clm};
+use crate::spr::{Grid, Obj, font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
 use crate::words::{UNSET, Word, field_attr};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -1035,7 +1035,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         } else {
             disp_square(&mut m.win, 8, 8, Some(&t.gt_word));
         }
-        set_clm(&mut m.kanji, 16, 0, 0, 1);
+        slot_rows(&mut m.kanji);
         let mut buf = Vec::new();
         let (mut n, mut row) = (0i32, 0i32);
         for id in part_words(x, i32::from(l.index)) {
@@ -1077,7 +1077,7 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         buf.extend_from_slice(&piece(attr + 4));
         push_slot(x.texts.volume, &mut buf, &t.gt_area_info);
-        set_clm(&mut m.kanji, 16, 0, 0, 1);
+        slot_rows(&mut m.kanji);
         extract_menu(m, buf);
         let s3 = fp + 112;
         m.win.dx = 39.0;
@@ -1160,13 +1160,13 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         push_slot(x.texts.volume, &mut buf, &t.gt_new_str1.get(k).cloned().unwrap_or_default());
     }
     m.setting_text[4] = buf;
-    set_clm(&mut m.setting[4], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[4]);
     let mut buf = Vec::new();
     for k in 8..12 {
         push_slot(x.texts.volume, &mut buf, &t.gt_new_str1.get(k).cloned().unwrap_or_default());
     }
     m.setting_text[5] = buf;
-    set_clm(&mut m.setting[5], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[5]);
     m.setting[4].set_colour(7);
     m.setting[4].set_alpha(alpha);
     for r in 0..8 {

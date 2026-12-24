@@ -2930,19 +2930,20 @@ impl Combat {
         out
     }
 
-    /// `ccUseItemRequest(cp, tp, code, 0)`'s rules (`piney_battle::rules::item`):
-    /// the steps of the use, the scene already changed by it.
+    /// Kite's `ccUseItemRequest(cp, tp, code, arg)` by its rules
+    /// (`piney_battle::rules::item`): the steps of the use, the scene already
+    /// changed by it. `grunties` are the grown ones in the server's pens.
     pub fn use_item(
         &mut self,
         g: &mut piney_data::rand::Gens,
-        cp: usize,
-        tp: usize,
-        code: i32,
+        (cp, tp): (usize, usize),
+        (code, arg): (i32, i32),
         parody: bool,
-        arg: i32,
+        grunties: [Option<i32>; 3],
     ) -> Vec<piney_battle::rules::item::Step> {
         let t = &self.data.t;
-        let mut env = item_env(self.kite, self.party, parody, &self.crew, &self.skills.borrow(), cp);
+        let env = item_env(self.kite, self.party, parody, &self.crew, &self.skills.borrow(), cp);
+        let mut env = piney_battle::rules::item::ItemEnv { grunties, ..env };
         let mut cx = ItemCx { t, scene: &mut self.scene, env: &mut env, rng: &mut g.rand };
         piney_battle::rules::item::use_item_request(&mut cx, cp, tp, code, arg)
     }

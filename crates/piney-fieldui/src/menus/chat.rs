@@ -11,7 +11,7 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, push_msg_requests};
-use crate::spr::{Obj, set_clm};
+use crate::spr::{Obj, slot_rows};
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// Whether the Sprite Ocarina's order shows: in a dungeon, not floors 8 or
@@ -309,7 +309,7 @@ fn member_row(m: &mut MenuCtrl, x: &Ctx, s: usize, name: &[u8]) {
     let k = &mut m.setting[s];
     k.set_colour(c);
     k.set_alpha(m.kanji_alpha);
-    set_clm(k, 16, 0, 0, 1);
+    slot_rows(k);
     k.dx = 53.0;
     k.dy = piney_desktop::eef::from_int(s as i32 * 20 + 112);
     k.make_packet(0);

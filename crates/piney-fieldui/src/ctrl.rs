@@ -2,6 +2,7 @@
 //! the state, opening and closing menus, and the list cursor.
 
 use piney_battle::rand::Rand;
+use piney_data::volume::Volume;
 use piney_desktop::SaveState;
 use piney_desktop::draw::kanji::Fonts;
 use piney_desktop::draw::noiz::Noiz;
@@ -280,6 +281,8 @@ pub struct MenuGlobals {
 /// `ccMenuCtrl`.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct MenuCtrl {
+    /// The disc's.
+    pub volume: Volume,
     pub boot: Boot,
     /// +0x00 `panelBure[3]`: a party panel's shake, frames left.
     pub panel_bure: [u8; 3],
@@ -321,7 +324,8 @@ pub struct MenuCtrl {
     /// +0x2c `faceNum`.
     pub face_num: i16,
     /// +0x34 `alpha`, +0x38 `kanjiAlpha`, +0x3c `targetAlpha`, +0x40
-    /// `panelAlpha` (-48 after the constructor), +0x44 `bgAlpha`, +0x48
+    /// `panelAlpha` (-48 after the constructor, 0 on Japan's Vol. 1),
+    /// +0x44 `bgAlpha`, +0x48
     /// `mapAlpha`, +0x4c `cursolAlpha`, +0x50 `drainAlpha`.
     pub alpha: i32,
     pub kanji_alpha: i32,
@@ -487,7 +491,8 @@ impl MenuCtrl {
     /// from it first, `game` the game's generator
     /// ([`crate::FieldUi::menu_task_started`]).
     pub fn with_rand(texts: &Texts, mut rng: MenuRand, game: &mut Rand) -> MenuCtrl {
-        let spr = |o, n| Spr::new(o, n);
+        let volume = texts.volume;
+        let spr = |o, n| Spr::new(volume, o, n);
         let mut con_icon = spr(Obj::ConIcon, 84);
         let mut item_icon = spr(Obj::ItemIcon, 40);
         let mut bg = spr(Obj::MenuBg, 8);
@@ -509,6 +514,7 @@ impl MenuCtrl {
         }
         let noiz = Noiz::new(&mut || rng.rand(game));
         MenuCtrl {
+            volume,
             boot: Boot::WaitParty,
             panel_bure: [0; 3],
             panel_flash: [0; 3],
@@ -535,7 +541,7 @@ impl MenuCtrl {
             alpha: 0,
             kanji_alpha: 0,
             target_alpha: 0,
-            panel_alpha: -48,
+            panel_alpha: if volume.first() { 0 } else { -48 },
             bg_alpha: 0,
             map_alpha: 0,
             cursol_alpha: 0,
@@ -572,7 +578,7 @@ impl MenuCtrl {
             stream_num: 0,
             stream_menu: crate::menus::stream::StreamState::default(),
             book: None,
-            book_ofs: piney_data::tables::book::of(texts.volume).ofs.to_vec(),
+            book_ofs: piney_data::tables::book::of(volume).ofs.to_vec(),
             dummy_target: None,
             lists: texts.lists.clone(),
             talk: crate::talk::TalkState::default(),
@@ -605,10 +611,10 @@ impl MenuCtrl {
             face_tex: [-1; 4],
             cursor: Cursor::default(),
             cursor_pr: Cursor::default(),
-            msg: MsgWindow::of(texts.volume),
+            msg: MsgWindow::of(volume),
             cont: None,
             draws: Vec::new(),
-            chat: crate::chat_msg::ChatMsg::new(),
+            chat: crate::chat_msg::ChatMsg::new(volume),
             option: Default::default(),
             use_instead: None,
             #[cfg(feature = "trace")]
@@ -1021,9 +1027,10 @@ impl MenuCtrl {
     /// `Select(pn, lim, af)` (0x00526170): up / down through the rows
     /// (sound 17), left / right (and L1 / R1) through `pn` pages; `lim`
     /// bit 2 stops at the ends instead of wrapping, bit 1 the pages. With
-    /// `af` a move makes the help fade in again. Returns 1 for a row, 2 for
-    /// a page.
+    /// `af` a move makes the help fade in again (never on Japan's Vol. 1).
+    /// Returns 1 for a row, 2 for a page.
     pub fn select(&mut self, pn: i32, lim: i32, af: bool, x: &mut Ctx) -> i32 {
+        let af = af && !self.volume.first();
         let repeat = x.pad.repeat.bits();
         let mut r = 0;
         let m = self.list_at(self.menu);
@@ -1146,7 +1153,8 @@ impl MenuCtrl {
                 l.dy = (a0 - (i32::from(l.y) - 1)) as i16;
             }
         }
-        if old_sel != self.lists[m].select {
+        let af = !self.volume.first();
+        if af && old_sel != self.lists[m].select {
             self.msg.set_kanji_alpha(-32);
         }
         if pn < 2 {
@@ -1169,7 +1177,7 @@ impl MenuCtrl {
                 l.page = if lim & 1 != 0 { (pn - 1) as i16 } else { 0 };
             }
         }
-        if old_page != self.lists[m].page {
+        if af && old_page != self.lists[m].page {
             self.msg.set_kanji_alpha(-32);
         }
         r

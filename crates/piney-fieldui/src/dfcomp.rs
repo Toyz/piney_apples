@@ -7,6 +7,7 @@
 //! frames' alpha, slide and scale are in docs/engine/field-ui.md (all
 //! portals open).
 
+use piney_data::volume::Volume;
 use piney_desktop::eef;
 
 use crate::spr::{Grid, Obj, Packet, Spr};
@@ -30,14 +31,23 @@ pub struct DfComp {
 impl DfComp {
     /// `new ccDfComp` + `Clear` + `Init`: `area` is `game+0x14` (1 a
     /// field, 2 a dungeon), with the field type and `game.dungeon`.
-    pub fn new(area: i32, field_type: i32, dungeon: i32) -> DfComp {
+    pub fn new(volume: Volume, area: i32, field_type: i32, dungeon: i32) -> DfComp {
         let (row, x) = match area {
             1 => (33, 0),
             2 if field_type == 4 && dungeon == 0 => (33, 0),
             2 => (0, 5),
             _ => (0, 0),
         };
-        DfComp { count: 90, total: 90, alpha: 0, scale: 2.0, spread: 0.0, row, x, spr: Spr::new(Obj::DfComp, 20) }
+        DfComp {
+            count: 90,
+            total: 90,
+            alpha: 0,
+            scale: 2.0,
+            spread: 0.0,
+            row,
+            x,
+            spr: Spr::new(volume, Obj::DfComp, 20),
+        }
     }
 
     /// `ccDfComp::Main`: false once it is done. The frame's packets are in
@@ -114,7 +124,7 @@ mod tests {
             eprintln!("skipped: no tables");
             return;
         }
-        let mut d = DfComp::new(1, 7, -1);
+        let mut d = DfComp::new(Volume::Inf, 1, 7, -1);
         let mut drawn = Vec::new();
         let mut frames = 0;
         while d.main() {
@@ -140,7 +150,7 @@ mod tests {
         assert_eq!(drawn[20].4, 256.0);
         assert!(drawn[84].4 > 256.0 && drawn[84].3 < 110.0);
         // A dungeon: row 0, the top half 5 to the right.
-        let mut d = DfComp::new(2, 7, 0);
+        let mut d = DfComp::new(Volume::Inf, 2, 7, 0);
         for _ in 0..20 {
             d.main();
             d.take();

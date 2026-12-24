@@ -133,13 +133,17 @@ pub enum Request {
 /// What the HUD projects of a battle character ([`World::hud_geometry`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct HudGeometry {
-    /// `ccCalcTagPosChar(c, p, (0, 0, 0.45 height), 0)`: the target
-    /// cursor's point, when it passes.
+    /// `ccCalcTagPosChar(c, p, (0, 0, z), 0)`: the target cursor's point,
+    /// when it passes ([`World::cursor_height`] of the height up).
     pub tag: Option<(i32, i32)>,
-    /// `ccCalcTagPosChar(c, p, (0, 0, 160), 1)`'s answer and
-    /// `ccCalcTagPos(pos, p, (0, 0, 0.9 height))`'s point: the life bar.
+    /// The life bar: `ccCalcTagPosChar(c, p, (0, 0, 160), 1)`'s answer and
+    /// `ccCalcTagPos(pos, p, (0, 0, 0.9 height))`'s point. Japan's Vol. 1
+    /// asks at the feet and keeps that point.
     pub bar_res: i32,
     pub bar: (i32, i32),
+    /// Japan's Vol. 1: the points 120 and 200 up on the screen, the protect
+    /// break's mark's and `SetProtect`'s.
+    pub marks: [Option<(i32, i32)>; 2],
     /// The off-screen arrow: `(256 - 384 sin d, 256 - 384 cos d)`, `d` the
     /// heading from Kite less the camera's.
     pub arrow: (i32, i32),
@@ -1948,7 +1952,7 @@ impl World {
         let c = &self.combat;
         let row = c.foes.get(target)?.as_ref()?.ent.id;
         let look = c.cast.looks.enemy(row)?.clone();
-        Some(crate::chara::foe::DrainEnemy::new(look))
+        Some(crate::chara::foe::DrainEnemy::new(look, self.volume))
     }
 
     /// `StreamMenu`'s `ccThStrParty`: the party members in the slots
@@ -1986,7 +1990,8 @@ impl World {
     pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
         let Some(k) = self.combat.kite else { return Vec::new() };
         let parody = self.carry.state.save.u8(0x842b) != 0;
-        self.combat.use_item(&mut self.carry.state.main.gens, k, target, code, parody, arg)
+        let grunties = self.pg_adult();
+        self.combat.use_item(&mut self.carry.state.main.gens, (k, target), (code, arg), parody, grunties)
     }
 
     /// The members' item uses since the last call (their AI's
@@ -2180,12 +2185,15 @@ impl World {
         let pos = piney_battle::party::kite::fw2lw(&bounds, player, c.pos);
         let h = c.base().height;
         let ws = &self.camera.world_screen;
-        let tag = crate::chara::char::calc_tag_pos(ws, pos, [0, 0, ee::mul(h, 0x3ee6_6666), 0], 0)
-            .filter(|t| t.2 != 0)
-            .map(|t| (t.0, t.1));
-        let bar_res = crate::chara::char::calc_tag_pos(ws, pos, [0, 0, 0x4320_0000, 0], 1).map_or(0, |t| t.2);
-        let bar = crate::chara::char::calc_tag_pos(ws, pos, [0, 0, ee::mul(h, 0x3f66_6666), 0], 1)
-            .map_or((0, 0), |t| (t.0, t.1));
+        let first = self.volume.first();
+        let point = |z: F, mode| crate::chara::char::calc_tag_pos(ws, pos, [0, 0, z, 0], mode);
+        let on_screen = |z| point(z, 0).filter(|t| t.2 != 0).map(|t| (t.0, t.1));
+        let tag = on_screen(ee::mul(h, self.cursor_height()));
+        let asked = point(if first { 0 } else { 0x4320_0000 }, 1);
+        let bar_res = asked.map_or(0, |t| t.2);
+        let bar = if first { asked } else { point(ee::mul(h, 0x3f66_6666), 1) };
+        let bar = bar.map_or((0, 0), |t| (t.0, t.1));
+        let marks = if first { [0x42f0_0000, 0x4348_0000].map(on_screen) } else { [None; 2] };
         let d = piney_battle::geom::get_dirc(player, c.pos);
         let r = ee::sub(d, self.camera.list.active().rot[2]);
         let arrow = (
@@ -2201,7 +2209,18 @@ impl World {
         let in_view = dd > 0 && i32::from(dd) < 2 * 0x1400;
         let me = self.combat.char_id(who);
         let dist = self.targeting.sorted.iter().find(|t| t.0 == me).map_or(0, |t| t.1);
-        Some(HudGeometry { tag, bar_res, bar, arrow, in_view, dist })
+        Some(HudGeometry { tag, bar_res, bar, marks, arrow, in_view, dist })
+    }
+
+    /// How far up its height the target cursor points at a character: 0.45,
+    /// half on Japan's Vol. 1.
+    pub fn cursor_height(&self) -> F {
+        if self.volume.first() { 0x3f00_0000 } else { 0x3ee6_6666 }
+    }
+
+    /// `checkCameraType()` 1: the eye view.
+    pub fn eye_view(&self) -> bool {
+        self.camera.list.kind() == crate::camera::kind::EYE
     }
 
     /// The entry control's lists as the map reads them
@@ -3854,7 +3873,8 @@ impl World {
 
     /// `FountainMenu3`'s party hold (true, gcmn 0x00548d74:
     /// `ccStoreSpcCondition`, each member's `ClearCondition`, the members
-    /// held and the others unseen, `ccClearConditionAllEnemy`) and release
+    /// held and the others unseen, `ccClearConditionAllEnemy`, which
+    /// Japan's Vol. 1 does not call) and release
     /// (false, 0x005498bc: each member's condition back and adjusted, then
     /// the members free again) ([`crate::chara::party::fountain_party`]).
     pub fn fountain_party(&mut self, on: bool) {
@@ -3863,7 +3883,9 @@ impl World {
             self.store_conditions();
             self.combat.menu_ban_conditions();
             self.combat.store_records(&mut self.carry.state.save);
-            self.combat.clear_condition_all_enemy();
+            if !self.volume.first() {
+                self.combat.clear_condition_all_enemy();
+            }
         } else {
             let store = self.carry.gcmn.spcs.store;
             let info = self.task_info();

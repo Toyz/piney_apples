@@ -169,7 +169,7 @@ impl Codex {
         index.foods(&keywords);
         Codex {
             volume: v,
-            items: items::all(b),
+            items: items::all(v, b),
             skills: b.skills.iter().enumerate().map(|(i, s)| Skill::of(i, s)).collect(),
             enemies: foes,
             members: n.chars.iter().enumerate().map(|(i, ch)| members::Member::of(i, ch, b.level_up.get(i))).collect(),

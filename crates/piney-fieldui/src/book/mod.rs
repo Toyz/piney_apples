@@ -243,14 +243,15 @@ impl Book {
     /// `BOOK::BOOK(t)` (0x0040c7b0): the sprites, `SetCharInfo`, the enemy
     /// list, and the list pages of books III, IV and V.
     pub fn new(ty: i32, x: &Ctx, env: &Env) -> Book {
+        let volume = x.texts.volume;
         let mut b = Book {
             ty,
-            bg: Spr::new(Obj::BookBg, 1),
-            win: Spr::new(Obj::BookWin, 256),
+            bg: Spr::new(volume, Obj::BookBg, 1),
+            win: Spr::new(volume, Obj::BookWin, 256),
             win_cursor: Cursor::default(),
-            button: Spr::new(Obj::BookButton, 256),
-            title: Spr::new(Obj::BookTitle, 32),
-            msg: (0..MSG_ROWS).map(|i| Spr::new(Obj::BookMsg(i as u8), 16)).collect(),
+            button: Spr::new(volume, Obj::BookButton, 256),
+            title: Spr::new(volume, Obj::BookTitle, 32),
+            msg: (0..MSG_ROWS).map(|i| Spr::new(volume, Obj::BookMsg(i as u8), 16)).collect(),
             sel: 0,
             char_data: set_char_info(x, env),
             enemy_data: Vec::new(),

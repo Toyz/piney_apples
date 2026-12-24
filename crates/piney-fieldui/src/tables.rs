@@ -12,6 +12,9 @@ use piney_event::ir::Message;
 
 /// `menuList[89]`.
 pub const LISTS: usize = 89;
+/// The menus Japan's Vol. 1 lacks, and so numbers the rest without:
+/// Voiceover, Movie Text and Area Information.
+const LACKED: [usize; 3] = [19, 20, 87];
 /// `menuFaceCcsList`'s rows: row 18 is Kite before the bracelet.
 pub const MENU_FACES: usize = 19;
 /// gcmn's literals the Chaos Gate pages draw with: "#B", " ", sixteen
@@ -113,7 +116,7 @@ pub struct Texts {
     /// `targetMenuWarn`, `targetMenuDrainWarn` (two lines).
     pub target_info: [Vec<u8>; 2],
     pub target_warn: Vec<u8>,
-    pub target_drain_warn: [Vec<u8>; 2],
+    pub target_drain_warn: [Vec<u8>; 3],
     /// `dialogDefault`: the OK / Cancel rows.
     pub dialog_default: Vec<u8>,
     /// `virusCol` (gcmn 0x00651570): the bracelet gauge's two colour pairs
@@ -285,6 +288,24 @@ fn list(e: &FieldMenuElement) -> MenuList {
     l
 }
 
+/// `menuList` by America's menu numbers, which the port goes by: Japan's
+/// Vol. 1's 86 lists put where America's 89 have them, their items too.
+fn lists(volume: Volume) -> Vec<MenuList> {
+    let own = fieldui::of(volume).elements.iter().map(list);
+    if !volume.first() {
+        return own.collect();
+    }
+    let numbers: Vec<i16> = (0..LISTS).filter(|n| !LACKED.contains(n)).map(|n| n as i16).collect();
+    let mut all = vec![MenuList::default(); LISTS];
+    for (mut l, &n) in own.zip(&numbers) {
+        for item in l.items.iter_mut().filter(|i| **i >= 0) {
+            *item = numbers[*item as usize];
+        }
+        all[n as usize] = l;
+    }
+    all
+}
+
 /// Where a [`Texts`] came from.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum TextsKey {
@@ -353,7 +374,7 @@ impl Texts {
         Ok(Texts {
             key: TextsKey::Given(volume),
             volume,
-            lists: t.elements.iter().map(list).collect(),
+            lists: lists(volume),
             personal_help: t.personal_help.iter().map(|l| three(l)).collect(),
             option_help: t.option_help.iter().map(|l| three(l)).collect(),
             help: t.help.iter().map(|&h| text(h)).collect(),
@@ -403,7 +424,7 @@ impl Texts {
             item_help: t.item_help.iter().map(|l| two(l)).collect(),
             target_info: two(t.target_info),
             target_warn: encode(t.target_warn),
-            target_drain_warn: two(t.target_drain_warn),
+            target_drain_warn: three(t.target_drain_warn),
             dialog_default: piney_desktop::draw::kanji::slots::slots(volume, dialog),
             virus_col: t.virus_col.to_vec(),
             chat_tags: all(t.chat_tags),

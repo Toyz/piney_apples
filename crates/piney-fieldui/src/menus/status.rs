@@ -14,7 +14,7 @@ use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::key;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
-use crate::spr::{Grid, font_type, make_signed_num, set_clm};
+use crate::spr::{Grid, font_type, make_signed_num, set_clm, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_square, disp_target, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::Volume;
@@ -209,6 +209,20 @@ fn status_cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
 
 /// The help of a Status row: `statusMenuHelp[sx * 15 + sy]`, a skill's own
 /// help, an added effect's (`statusBeffStr`) among those the character has.
+/// `ccMsg` under the page: `text`'s two lines, and the third where the row
+/// has one. Japan's Vol. 1 writes two lines always, lower down.
+pub(crate) fn page_help(m: &mut MenuCtrl, x: &Ctx, text: &[Vec<u8>; 3], third: bool) {
+    let [first, second, last] = text;
+    if x.texts.volume.first() {
+        m.change_info(x, [Some(first), Some(second), None, None]);
+        m.msg.set_pos(39.0, 444.0);
+    } else {
+        let last = third.then_some(&last[..]);
+        m.msg.change(0x100, None, [Some(first), Some(second), last], &x.save.names());
+        m.msg.set_pos(39.0, 334.0);
+    }
+}
+
 fn status_help(m: &mut MenuCtrl, x: &Ctx, c: &CharInfo) {
     let l = m.lists[m.cur()].clone();
     let (sx, sy) = (i32::from(l.sx), i32::from(l.sy));
@@ -247,10 +261,31 @@ fn status_help(m: &mut MenuCtrl, x: &Ctx, c: &CharInfo) {
             }
         }
     }
-    let names = x.save.names();
-    let third = if sx > 0 && sy < 11 { Some(&help[2][..]) } else { None };
-    m.msg.change(0x100, None, [Some(&help[0]), Some(&help[1]), third], &names);
-    m.msg.set_pos(39.0, 334.0);
+    page_help(m, x, &help, sx > 0 && sy < 11);
+}
+
+/// How much lower Japan's Vol. 1 draws STATUS and EQUIP than the others.
+pub(crate) fn page_drop(x: &Ctx) -> f32 {
+    if x.texts.volume.first() { 6.0 } else { 0.0 }
+}
+
+/// Where an item's icon stands against its name: two up, level with it on
+/// Japan's Vol. 1.
+pub(crate) fn icon_rise(x: &Ctx) -> f32 {
+    if x.texts.volume.first() { 0.0 } else { -2.0 }
+}
+
+/// The cursor's place and width over a skill, an added effect or a number
+/// of STATUS and EQUIP (`sx`, `sy` as `menuList` has them).
+pub(crate) fn grid_cell(x: &Ctx, sx: i32, sy: i32) -> Option<(i32, i32, i32)> {
+    let low = page_drop(x) as i32;
+    match (sx, sy) {
+        (1.., ..8) => Some(((sx - 1) * 126 + 221, sy * 17 + 47 + low, 7)),
+        (1.., ..11) => Some(((sx - 1) * 126 + 221, (sy - 8) * 17 + 213 + low, 7)),
+        (2.., _) => Some(((sx - 2) * 90 + 292, (sy - 11) * 17 + 287 + low, 4)),
+        (_, 11..) => Some((sx * 126 + 40, (sy - 11) * 17 + 287 + low, 6)),
+        _ => None,
+    }
 }
 
 /// `StatusMenu` (menu 8).
@@ -321,7 +356,9 @@ pub fn status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     } else if push & 0x80 != 0 {
         x.se(SE_OK);
         m.temp[0] = i32::from(l.page);
-        m.msg.close();
+        if !x.texts.volume.first() {
+            m.msg.close();
+        }
         m.change_menu_to(31);
         return Flow::Done;
     }
@@ -333,6 +370,7 @@ pub fn status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// `StatusMenuDisp`.
 pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
+    let low = page_drop(x);
     let (slot, c) = status_member(m, x);
     let l = m.lists[m.cur()].clone();
     let id = i32::from(c.id);
@@ -341,7 +379,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     for (dx, dy, f) in [(39.0, 16.0, 0), (214.0, 32.0, 1), (46.0, 260.0, 2), (46.0, 150.0, 3), (228.0, 182.0, 4)] {
         m.win.dx = dx;
-        m.win.dy = dy;
+        m.win.dy = dy + low;
         match f {
             0 => disp_square(&mut m.win, 29, 16, None),
             1 => disp_line_v(&mut m.win, 10),
@@ -352,7 +390,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     m.item_icon.set_colour(7);
     m.item_icon.set_alpha(a);
-    face_panel(m, x, &c, FacePanel { x: 39.0, y: 0.0, a, cnum: slot, fcol: 0x8080_8080, fcol2: 0 });
+    face_panel(m, x, &c, FacePanel { x: 39.0, y: low, a, cnum: slot, fcol: 0x8080_8080, fcol2: 0 });
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
     m.font.set_alpha(a);
@@ -360,7 +398,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     set_type(&mut m.win, 1);
     m.win.set_colour(7);
     m.win.set_alpha(a);
-    crate::menus::party::level_disp(m, x, 40.0, 80.0, id, false);
+    crate::menus::party::level_disp(m, x, 40.0, 80.0 + low, id, false);
     // The equipment: its label and the five pieces' names.
     let t = &x.texts;
     let mut buf = Vec::new();
@@ -383,17 +421,17 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     m.setting_text[6] = buf;
     let k6 = &mut m.setting[6];
-    set_clm(k6, 16, 0, 0, 1);
+    slot_rows(k6);
     k6.set_colour(17);
     k6.set_alpha(a);
     k6.dx = 50.0;
-    k6.dy = 162.0;
+    k6.dy = 162.0 + low;
     k6.make_packet(0);
     k6.set_colour(7);
     k6.set_alpha(a);
     for k in 0..5 {
         k6.dx = 66.0;
-        k6.dy = from_int(k * 17 + 180);
+        k6.dy = from_int(k * 17 + 180) + low;
         k6.make_packet(k + 1);
     }
     let ic = &mut m.item_icon;
@@ -406,18 +444,19 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         5 => 1,
         _ => 0,
     };
-    for (code, dy) in [(weapon_icon, 178.0), (9, 195.0), (12, 212.0), (11, 229.0), (13, 246.0)] {
+    let icon_drop = low + icon_rise(x);
+    for (code, dy) in [(weapon_icon, 180.0), (9, 197.0), (12, 214.0), (11, 231.0), (13, 248.0)] {
         ic.dx = 50.0;
-        ic.dy = dy;
+        ic.dy = dy + icon_drop;
         ic.make_packet(code);
     }
     // Skills, added effects, parameters.
     let skills: Vec<(i16, usize)> = skill_list(x, id).iter().map(|&s| (s, 7)).collect();
-    skill_disp(m, x, 220.0, 30.0, &skills);
+    skill_disp(m, x, 220.0, 30.0 + low, &skills);
     let beff: [i16; 5] = std::array::from_fn(|k| c.condition[2 + k]);
-    beff_disp(m, x, 220.0, 196.0, Some(&beff), None);
+    beff_disp(m, x, 220.0, 196.0 + low, Some(&beff), None);
     let real = spc_real(x, id);
-    param_disp(m, x, 40.0, 270.0, &real, &real);
+    param_disp(m, x, 40.0, 270.0 + low, &real, &real);
     m.win.dx = 256.0;
     m.win.dy = 16.0;
     disp_button(&mut m.win, 2, x.count, x.frame_rate);
@@ -425,7 +464,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let k7 = &mut m.setting[7];
     k7.set_colour(7);
     k7.set_alpha(m.kanji_alpha);
-    set_clm(k7, 16, 0, 0, 1);
+    slot_rows(k7);
     k7.dx = 270.0;
     k7.dy = 8.0;
     k7.make_packet(0);
@@ -441,17 +480,9 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     let (sx, sy) = (i32::from(l.sx), i32::from(l.sy));
     if sx == 0 && sy < 5 {
-        (cx, cy, cw) = (40, sy * 17 + 179, 10);
-    } else if sx > 0 && sy < 8 {
-        (cx, cy, cw) = ((sx - 1) * 126 + 221, sy * 17 + 47, 7);
-    } else if sx > 0 && sy < 11 {
-        (cx, cy, cw) = ((sx - 1) * 126 + 221, (sy - 8) * 17 + 213, 7);
-    } else if sy >= 11 {
-        if sx >= 2 {
-            (cx, cy, cw) = ((sx - 2) * 90 + 292, (sy - 11) * 17 + 287, 4);
-        } else {
-            (cx, cy, cw) = (sx * 126 + 40, (sy - 11) * 17 + 287, 6);
-        }
+        (cx, cy, cw) = (40, sy * 17 + 179 + low as i32, 10);
+    } else if let Some(at) = grid_cell(x, sx, sy) {
+        (cx, cy, cw) = at;
     }
     let fr = x.frame_rate;
     m.cursor.disp(
@@ -491,35 +522,46 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
     let f20 = add(18.0, py);
     m.setting_text[1] = x.texts.status_menu.get(1).cloned().unwrap_or_default();
     let ka = m.kanji_alpha;
+    let first = x.texts.volume.first();
     let k = &mut m.setting[1];
     k.set_colour(17);
     k.set_alpha(ka);
-    set_clm(k, 16, 0, 0, 1);
-    k.dx = f24;
-    k.dy = py;
-    k.make_packet(0);
-    let f22 = add(80.0, add(46.0, f24));
-    k.dx = f22;
-    k.dy = py;
-    k.make_packet(1);
-    k.dx = add(84.0, add(46.0, f22));
-    k.dy = py;
-    k.make_packet(6);
+    slot_rows(k);
+    // One title on Japan's Vol. 1, three on the others.
+    let second = add(80.0, add(46.0, f24));
+    let titles = if first { vec![(2, f24)] } else { vec![(0, f24), (1, second), (6, add(84.0, add(46.0, second)))] };
+    for (piece, dx) in titles {
+        k.dx = dx;
+        k.dy = py;
+        k.make_packet(piece);
+    }
     k.set_colour(7);
     k.set_alpha(ka);
+    if first {
+        set_clm(k, 2, 4);
+    }
     let rows = |r: usize| match r {
         0 => f20,
         1 => add(17.0, f20),
         2 => add(34.0, f20),
         _ => add(51.0, f20),
     };
-    let labels = |m: &mut MenuCtrl, x0: f32| {
+    // Physical or magical (`half`): the four names, and where the numbers
+    // begin. Japan's Vol. 1 writes which half it is before them.
+    let labels = |m: &mut MenuCtrl, x0: f32, half: i32| {
         let k = &mut m.setting[1];
-        for s in 0..4 {
-            k.dx = sub(x0, 1.0);
-            k.dy = add(f20, mul(17.0, from_int(s)));
-            k.make_packet(s + 2);
+        if first {
+            k.dx = x0;
+            k.dy = f20;
+            k.make_packet(half);
         }
+        let (x0, piece, wide) = if first { (add(x0, 28.0), 4, 20.0) } else { (x0, 2, 48.0) };
+        for s in 0..4 {
+            k.dx = if first { x0 } else { sub(x0, 1.0) };
+            k.dy = add(f20, mul(17.0, from_int(s)));
+            k.make_packet(s + piece);
+        }
+        add(x0, wide)
     };
     let num = |m: &mut MenuCtrl, x0: f32, r: usize, v: i16, c: i16| {
         let f = &mut m.font;
@@ -528,19 +570,20 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
         f.dy = rows(r);
         make_signed_num(f, 3, i64::from(tenth(x.texts.volume, v)));
     };
-    labels(m, f24);
-    f24 = add(f24, 48.0);
+    // From the first numbers to the second labels, from those to the icons,
+    // from an icon to its number, from the first icons to the second.
+    let [to_labels, to_icons, to_number, to_second] =
+        if first { [80.0, 84.0, 10.0, 80.0] } else { [78.0, 82.0, 8.0, 84.0] };
+    f24 = labels(m, f24, 0);
     m.font.set_alpha(m.alpha);
     for r in 0..4 {
         num(m, f24, r, now[r], was[r]);
     }
-    f24 = add(f24, 78.0);
-    labels(m, f24);
-    f24 = add(f24, 48.0);
+    f24 = labels(m, add(f24, to_labels), 1);
     for r in 0..4 {
         num(m, f24, r, now[4 + r], was[4 + r]);
     }
-    f24 = add(f24, 82.0);
+    f24 = add(f24, to_icons);
     let ic = &mut m.item_icon;
     ic.set_grid(Grid::ATTR_ICONS);
     for r in 0..4 {
@@ -548,18 +591,18 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
         ic.dy = rows(r);
         ic.make_packet(r as i32);
     }
-    f24 = add(f24, 8.0);
+    f24 = add(f24, to_number);
     for r in 0..4 {
         num(m, f24, r, now[8 + r], was[8 + r]);
     }
-    f24 = add(f24, 84.0);
+    f24 = add(f24, to_second);
     let ic = &mut m.item_icon;
     for r in 0..4 {
         ic.dx = f24;
         ic.dy = rows(r);
         ic.make_packet(4 + r as i32);
     }
-    f24 = add(f24, 8.0);
+    f24 = add(f24, to_number);
     for r in 0..4 {
         num(m, f24, r, now[12 + r], was[12 + r]);
     }
@@ -574,13 +617,13 @@ pub fn skill_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, list: &[(i16, usi
     let k = &mut m.setting[2];
     k.set_colour(17);
     k.set_alpha(ka);
-    set_clm(k, 16, 0, 0, 1);
+    slot_rows(k);
     k.dx = f21;
     k.dy = py;
     k.make_packet(0);
     let f20 = add(py, 18.0);
-    set_clm(&mut m.setting[3], 16, 0, 0, 1);
-    set_clm(&mut m.setting[4], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[3]);
+    slot_rows(&mut m.setting[4]);
     let mut buf = Vec::new();
     let (mut row, mut kanji) = (0i32, 3usize);
     for &(s, colour) in list.iter().take(20) {
@@ -620,12 +663,12 @@ pub fn beff_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, cono: Option<&[i16
     let k = &mut m.setting[5];
     k.set_colour(17);
     k.set_alpha(ka);
-    set_clm(k, 16, 0, 0, 1);
+    slot_rows(k);
     k.dx = f21;
     k.dy = py;
     k.make_packet(0);
     let f20 = add(py, 18.0);
-    set_clm(k, 16, 0, 0, 1);
+    slot_rows(k);
     let old = |i: usize| cono.map_or(0, |c| c[i]);
     let mut n = 0i32;
     for i in 0..5 {
@@ -738,17 +781,19 @@ pub fn item_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     crate::menus::item::item_menu_disp(m, x);
     let (slot, c) = items_member(m, x).unwrap_or((2, CharInfo::default()));
     let a = m.alpha;
+    // Japan's Vol. 1 has no counts above the page to clear.
+    let y = if x.texts.volume.first() { 48.0 } else { 28.0 };
     m.win.set_colour(7);
     m.win.set_alpha(a);
     m.win.dx = 87.0;
-    m.win.dy = 28.0;
+    m.win.dy = y;
     let n = piney_desktop::draw::kanji::str_len(x.texts.volume, &c.name, &x.save.names());
     disp_target(&mut m.win, n, 0);
     let k = &mut m.name;
     k.set_colour(7);
     k.set_alpha(a);
     k.dx = 112.0;
-    k.dy = 33.0;
+    k.dy = y + 5.0;
     k.make_packet(slot as i32 + 2);
 }
 
@@ -949,7 +994,7 @@ pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
         }
     }
-    let third = if sx > 0 && sy < 6 { Some(&help[2][..]) } else { None };
+    let third = (sx > 0 && sy < 6 && !x.texts.volume.first()).then_some(&help[2][..]);
     m.msg.change(0x100, None, [Some(&help[0]), Some(&help[1]), third], &names);
     Flow::Done
 }
@@ -985,7 +1030,7 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     push_slot(x.texts.volume, &mut buf, &ep.name);
     m.setting_text[6] = buf;
     let k6 = &mut m.setting[6];
-    set_clm(k6, 16, 0, 0, 1);
+    slot_rows(k6);
     k6.set_colour(17);
     k6.set_alpha(a);
     k6.dx = 50.0;
@@ -999,7 +1044,7 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let ic = &mut m.item_icon;
     ic.set_grid(Grid::ITEM_ICONS);
     ic.dx = 50.0;
-    ic.dy = 88.0;
+    ic.dy = if x.texts.volume.first() { 90.0 } else { 88.0 };
     ic.make_packet(x.texts.items.item_icon(m.item_num >> 16));
     let mut skills = vec![(-1i16, 7usize); 20];
     for (k, s) in skills.iter_mut().take(3).enumerate() {

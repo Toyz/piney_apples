@@ -7,6 +7,7 @@
 //! a cell code, a width in cells after codes 6, 1, 7, 21, 102 and 112, and
 //! 0 followed by a count to skip cells; -1 ends a row.
 
+use piney_desktop::draw::cursor::bar_fade;
 use piney_desktop::eef::{add, div, from_int, mul, sub};
 
 use crate::spr::Grid;
@@ -261,7 +262,8 @@ pub fn disp_square_sb(s: &mut Spr, w: i32, h: i32, dy: i32, my: i32, title: Opti
 }
 
 /// `DispScrollBar(w, h, n, m)` (0x001b94d0): the trough and the thumb
-/// (`n` of `m` rows scrolled, `h` shown) at the frame's right.
+/// (`n` of `m` rows scrolled, `h` shown) at the frame's right. The thumb's
+/// middle is half a unit longer than its place, but on Japan's Vol. 1.
 pub fn disp_scroll_bar(s: &mut Spr, w: i32, h: i32, n: i32, m: i32) {
     let x = add(s.dx, from_int((w + 1) * s.su));
     let y = s.dy;
@@ -277,6 +279,7 @@ pub fn disp_scroll_bar(s: &mut Spr, w: i32, h: i32, n: i32, m: i32) {
         s.dy = dy;
         s.make_packet(code);
     };
+    let over = if s.volume.first() { 0.0 } else { 0.5 };
     let top = add(8.0, y);
     cell(s, 3, 12.0, top);
     let mid = add(20.0, y);
@@ -285,14 +288,14 @@ pub fn disp_scroll_bar(s: &mut Spr, w: i32, h: i32, n: i32, m: i32) {
     cell(s, 5, 12.0, bottom);
     if h >= m {
         cell(s, 0, 12.0, top);
-        cell(s, 1, add(0.5, len), mid);
+        cell(s, 1, add(over, len), mid);
         cell(s, 2, 12.0, bottom);
     } else {
         let y2 = add(y, div(mul(from_int(n), len), from_int(m)));
         let thumb = div(mul(from_int(h), len), from_int(m));
         cell(s, 0, 12.0, add(8.0, y2));
         let y3 = add(20.0, y2);
-        cell(s, 1, add(0.5, thumb), y3);
+        cell(s, 1, add(over, thumb), y3);
         cell(s, 2, 12.0, add(y3, thumb));
     }
 }
@@ -388,8 +391,12 @@ pub fn disp_button(s: &mut Spr, bn: i32, count: u32, frame_rate: u32) {
 }
 
 /// `DispTarget(sn, df)` (0x001ba660): the target name's frame at (dx, dy),
-/// `sn` glyphs; df 1 the party panel's frame.
+/// `sn` glyphs; df 1 the party panel's frame. The name's middle is a
+/// letter's 8 units a glyph, a character's 14 on Japan's discs, less or
+/// more a margin of the region's.
 pub fn disp_target(s: &mut Spr, sn: i32, df: i32) {
+    let region = s.volume.region();
+    let middle = |margin: f32| add(mul(region.pick(8.0, 14.0), from_int(sn - 1)), margin);
     if df == 0 {
         (s.wu, s.wv, s.wi, s.su, s.sv) = (0, 1536, 6, 16, 24);
         s.sx = 16.0;
@@ -400,7 +407,7 @@ pub fn disp_target(s: &mut Spr, sn: i32, df: i32) {
             s.sx = 16.0;
             s.sy = 24.0;
             s.make_packet(3);
-            let w = sub(mul(8.0, from_int(sn - 1)), 10.0);
+            let w = middle(region.pick(-10.0, 0.0));
             if w > 0.0 {
                 s.sx = w;
                 s.sy = 24.0;
@@ -436,7 +443,7 @@ pub fn disp_target(s: &mut Spr, sn: i32, df: i32) {
     s.dy = y;
     let mut rest = 100.0;
     if sn != 0 {
-        let w = sub(mul(8.0, from_int(sn - 1)), 4.0);
+        let w = middle(region.pick(-4.0, 4.0));
         if w > 0.0 {
             s.sx = w;
             s.sy = 24.0;
@@ -562,12 +569,7 @@ impl Cursor {
                     self.a[k] += st as i16;
                 }
             } else {
-                let mut st = i32::from(self.a[k]) / 8;
-                st /= 3 - rate;
-                if st < 4 {
-                    st = 4;
-                }
-                self.a[k] -= st as i16;
+                self.a[k] -= bar_fade(s.volume, self.a[k], frame_rate);
                 if self.a[k] < 8 {
                     self.a[k] = 0;
                     continue;

@@ -1687,7 +1687,7 @@ fn fieldui(cx: &Gen) -> Group {
             e("item_help", 0x0033_E8E0, array(text_lines(2), 10), GCMN, "`itemMenuHelp`"),
             e("target_info", 0x0037_7DD0, text_lines(2), GCMN, "`targetMenuInfo`"),
             e("target_warn", 0x0037_7DD4, ptr(cstr()), GCMN, "`targetMenuWarn`"),
-            e("target_drain_warn", 0x0037_7DD8, text_lines(2), GCMN, "`targetMenuDrainWarn`"),
+            e("target_drain_warn", 0x0037_7DD8, text_lines(3), GCMN, "`targetMenuDrainWarn`"),
             e(
                 "virus_col",
                 0x0065_1570,

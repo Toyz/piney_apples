@@ -17,6 +17,7 @@ use crate::elf::{STT_FUNC, Symbol};
 use crate::program::Program;
 use crate::volume::{self, Volume};
 
+const NOT_THERE: &str = "not in the volume";
 const PLAIN_LETTERS: &str = "plain letters, no glyph codes";
 const ONE_STORY: &str = "one table, whether or not the member's story has begun";
 
@@ -320,7 +321,7 @@ impl Pair {
             self.same_type(s, mine)?;
             (mine.value, mine.size, "name".to_string())
         } else {
-            return Ok(Found { va: None, inf_size, size: 0, name, how: "not in the volume".into() });
+            return Ok(Found { va: None, inf_size, size: 0, name, how: NOT_THERE.into() });
         };
         if off != 0 && size != s.size {
             return Err(format!("inside a table of another size (0x{:x}, 0x{size:x})", s.size));
@@ -356,7 +357,13 @@ pub fn list(cx: &Gen, v: Volume) -> Result<String, String> {
         } else {
             pair
         };
-        match pair.find(v, overlay, inf) {
+        let mut found = pair.find(v, overlay, inf);
+        // A table of the main program may be an overlay's own in the volume.
+        if overlay.is_none() && matches!(&found, Ok(f) if f.va.is_none() && f.how == NOT_THERE) {
+            let moved = pairs.values().map(|p| p.find(v, overlay, inf)).find(|f| matches!(f, Ok(f) if f.va.is_some()));
+            found = moved.unwrap_or(found);
+        }
+        match found {
             Ok(f) => {
                 let va = f.va.map_or("-".to_string(), |va| format!("{va:08x}"));
                 writeln!(out, "{sec}\t{inf:08x}\t{va}\t{:x}\t{:x}\t{}\t{}", f.inf_size, f.size, f.name, f.how).unwrap();

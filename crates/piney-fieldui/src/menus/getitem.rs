@@ -45,13 +45,10 @@ fn name_of(x: &Ctx, code: i32) -> Vec<u8> {
     x.texts.items.item_name(code >> 16, code & 0xffff)
 }
 
-/// `getItemMenuStr` line `k`, then "#G", the item's name and `tail`.
+/// `getItemMenuStr` line `k` about the item, `tail` its mark.
 fn line(x: &Ctx, k: usize, code: i32, tail: &[u8]) -> Vec<u8> {
-    let mut s = x.texts.get_item_str.get(k).cloned().unwrap_or_default();
-    s.extend_from_slice(&x.texts.gi_green);
-    s.extend_from_slice(&name_of(x, code));
-    s.extend_from_slice(tail);
-    s
+    let text = x.texts.get_item_str.get(k).map_or(&[][..], Vec::as_slice);
+    crate::menus::about(x, text, &name_of(x, code), tail)
 }
 
 fn info(m: &mut MenuCtrl, x: &Ctx, a: &[u8], b: Option<&[u8]>, open: bool) {
@@ -101,6 +98,8 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, from_box: bool) -> Flow {
 pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
     let code = m.item_num;
+    // The frames a line stands before the button takes it away.
+    let (got, told) = if x.texts.volume.first() { (16, 11) } else { (6, 6) };
     match m.proccess {
         0 => {
             m.lists[i].disp = 4;
@@ -116,7 +115,8 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.wait_count = 0;
             m.proccess += 1;
         }
-        1 | 11 | 13 | 23 => wait(m, 6),
+        1 => wait(m, got),
+        11 | 13 | 23 => wait(m, told),
         2 => {
             if check(m, x) {
                 m.wait_count = 0;
@@ -280,7 +280,7 @@ fn replace_leave(m: &mut MenuCtrl, x: &mut Ctx, swap: bool) -> Flow {
         m.change_menu_to(67);
         if swap {
             swap_items(m, x);
-        } else {
+        } else if !x.texts.volume.first() {
             m.proccess += 1;
         }
         return Flow::Done;
@@ -314,17 +314,21 @@ pub fn replace_after(m: &mut MenuCtrl, t: ReplaceTail, x: &mut Ctx) {
             if panels {
                 m.panel_status = 3;
             }
-            m.proccess += 1;
+            if !x.texts.volume.first() {
+                m.proccess += 1;
+            }
         }
     }
 }
 
 /// `ReplaceItemMenu` (menu 30): the bag is full; `trapNum` is the new
-/// item.
+/// item. Japan's Vol. 1 asks nothing: OK on an item swaps it, cancel
+/// leaves the new one ([`swap_unasked`]).
 pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
     let new = m.trap_num;
     match m.proccess {
+        2.. if x.texts.volume.first() => return swap_unasked(m, x),
         0 => {
             m.exception_disp = 1;
             let l = &mut m.lists[i];
@@ -461,6 +465,44 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     Flow::Done
 }
 
+/// `ReplaceItemMenu` of Japan's Vol. 1 once the button was pressed: from 2
+/// the swap, told in two lines as the list closes, from 10 the new item
+/// given up.
+fn swap_unasked(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
+    let new = m.trap_num;
+    match m.proccess {
+        2 => {
+            if m.menu_status == 0 {
+                m.proccess += 1;
+            }
+        }
+        3 => {
+            let old = item_at(m, x).code();
+            let (a, b) = (line(x, 5, old, b""), line(x, 0, new, b""));
+            info(m, x, &a, Some(&b), true);
+            m.wait_count = 0;
+            m.proccess += 1;
+        }
+        10 => {
+            let t = line(x, 4, new, b"");
+            info(m, x, &t, None, false);
+            m.wait_count = 0;
+            m.proccess += 1;
+        }
+        4 | 11 => wait(m, 11),
+        5 | 12 => {
+            let picked = m.proccess == 5;
+            if !check(m, x) {
+                return Flow::Done;
+            }
+            m.msg.close();
+            return replace_leave(m, x, picked);
+        }
+        _ => {}
+    }
+    Flow::Done
+}
+
 /// `AreaItem(n, kind)`: `n` when it is an item, else a draw from the
 /// area's list of `kind` (0 the boxes, 1 the dangerous boxes, 2 the
 /// Grunty's, 4 the idols, 5 their second list, else the area's items):
@@ -469,6 +511,9 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 pub fn area_item(m: &mut MenuCtrl, x: &mut Ctx, n: i32, kind: i32) -> i32 {
     if n >= 0 {
         return n;
+    }
+    if x.texts.volume.first() {
+        return first_area_item(x, kind == 4);
     }
     let w = &x.world;
     let server = w.game.server.clamp(0, 4) as usize;
@@ -493,6 +538,27 @@ pub fn area_item(m: &mut MenuCtrl, x: &mut Ctx, n: i32, kind: i32) -> i32 {
         k = 129;
     }
     list.get(k.max(0) as usize).copied().unwrap_or(-1)
+}
+
+/// Japan's Vol. 1 draws in each menu: whatever is opened from the one
+/// `areaItemList` (seven lists a server, the last the story areas'), an
+/// `idol` from its own. A story area's item level names the entry itself;
+/// elsewhere the frame counter picks one of five, and past a list's 130
+/// come two empty words and the next list.
+fn first_area_item(x: &Ctx, idol: bool) -> i32 {
+    const STRIDE: usize = 132;
+    let w = &x.world;
+    let story = w.game.field != 0;
+    let (lists, a_server) = if idol { (&x.texts.area_items.idol, 6) } else { (&x.texts.area_items.area, 7) };
+    let row = if story && !idol { 6 } else { w.field_attr.clamp(0, 5) };
+    let row = (w.game.server.clamp(0, 4) * a_server + row) as usize;
+    let k = if story {
+        x.texts.words.event(w.event_area).map_or(0, |e| e.item)
+    } else {
+        (w.area_word.0 - 1) * 25 + 10 + w.area_word.1 + w.game.floor + 1 + (x.count as i32) % 5
+    };
+    let k = k.max(0) as usize;
+    lists.get(row + k / STRIDE).and_then(|l| l.get(k % STRIDE)).copied().unwrap_or(0)
 }
 
 /// `ItemBoxMenuT` (menus 84 and 85): the tutorial's treasure box.
@@ -620,10 +686,14 @@ pub fn item_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         2 => {
             let n = m.item_num;
-            let kind = if m.trap_num >= 0 || m.rng.rand(&mut x.save.main.gens.rand) & 7 == 0 { 1 } else { 0 };
-            m.item_num = area_item(m, x, n, kind);
+            // Japan's Vol. 1 has one list, and the party says nothing.
+            let first = x.texts.volume.first();
+            let danger = !first && (m.trap_num >= 0 || m.rng.rand(&mut x.save.main.gens.rand) & 7 == 0);
+            m.item_num = area_item(m, x, n, i32::from(danger));
             count_box(x, ITEM_BOX_COUNT);
-            x.req.push(Request::SpcMessageOpenTreasureBox);
+            if !first {
+                x.req.push(Request::SpcMessageOpenTreasureBox);
+            }
             m.change_menu_to(29);
         }
         _ => {}
@@ -638,6 +708,10 @@ pub fn item_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// (`SukaItemBoxList`) unless the box holds an item, `itemBoxCount` up,
 /// into 29.
 pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
+    let first = x.texts.volume.first();
+    // Without a trap it has a line for: the draw; the button first, though
+    // nothing asks for it, on Japan's Vol. 1.
+    let unarmed = if first { 4 } else { 6 };
     match m.proccess {
         0 => {
             m.trap_num = -1;
@@ -647,7 +721,7 @@ pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         1 => {
             if wait_then_sleep(m, x) {
-                m.proccess = if m.trap_num == -1 { 6 } else { m.proccess + 1 };
+                m.proccess = if m.trap_num == -1 { unarmed } else { m.proccess + 1 };
             }
         }
         2 => {
@@ -656,7 +730,7 @@ pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 156 => 2,
                 1 => 1,
                 _ => {
-                    m.proccess = 6;
+                    m.proccess = unarmed;
                     return Flow::Done;
                 }
             };
@@ -666,7 +740,15 @@ pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.wait_count = 0;
             m.proccess += 1;
         }
-        3 => wait(m, 9),
+        3 => wait(m, if first { 11 } else { 9 }),
+        // Japan's Vol. 1: the bare button, and into the draw at once.
+        4 if first => {
+            if x.pushed_ok() {
+                x.se(SE_OK);
+                m.msg.close();
+                m.proccess += 1;
+            }
+        }
         4 => {
             if check(m, x) {
                 m.msg.close();
@@ -674,8 +756,8 @@ pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.proccess += 1;
             }
         }
-        5 => wait(m, 7),
-        6 => {
+        5 if !first => wait(m, 7),
+        5 | 6 => {
             let n = m.item_num;
             m.item_num = area_item(m, x, n, 2);
             count_box(x, ITEM_BOX_COUNT);
@@ -702,6 +784,13 @@ pub fn item_idol_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         2 => {
             count_box(x, IDOL_COUNT);
+            if x.texts.volume.first() {
+                // Japan's Vol. 1: one item, straight into 29.
+                let n = m.item_num;
+                m.item_num = area_item(m, x, n, 4);
+                m.change_menu_to(29);
+                return Flow::Done;
+            }
             x.req.push(Request::SpcMessageOpenTreasureBox);
             m.drain_num = 3;
             let n = m.item_num;

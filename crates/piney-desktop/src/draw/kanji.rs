@@ -402,6 +402,14 @@ pub fn dec2sjis(v: Volume, n: i32, width: i32, mode: i32) -> Vec<u8> {
     }
 }
 
+/// The colon of a time as `v`'s disc writes it: full width in Japanese.
+pub fn colon(v: Volume) -> &'static [u8] {
+    match v.region() {
+        Region::America => b":",
+        Region::Japan => &[0x81, 0x46],
+    }
+}
+
 /// A save's play time from its sixtieths of a second, "HHH:MM:SS" as the save
 /// screens write it, the hours' leading zeros as spaces; in full width with a
 /// full-width colon on a Japanese disc.
@@ -410,10 +418,7 @@ pub fn play_time(v: Volume, sixtieths: i32) -> Vec<u8> {
     let rest = sixtieths.wrapping_sub(hour.wrapping_mul(216_000));
     let minute = rest / 3600;
     let second = rest.wrapping_sub(minute.wrapping_mul(3600)) / 60;
-    let colon: &[u8] = match v.region() {
-        Region::America => b":",
-        Region::Japan => &[0x81, 0x46],
-    };
+    let colon = colon(v);
     [&dec2sjis(v, hour, 3, 1), colon, &dec2sjis(v, minute, 2, 2), colon, &dec2sjis(v, second, 2, 2)].concat()
 }
 

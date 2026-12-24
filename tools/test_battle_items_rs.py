@@ -55,7 +55,10 @@ SAVE_SIZE = 0x8530
 ITEM_LIST, PL_LIST, IMP_LIST = 0x30, 0xB70, 0xCFC
 ORDER = [(10, 24), (13, 3), (11, 72), (12, 34), (14, 22), (0, 82), (1, 77), (2, 97), (3, 75), (4, 74),
          (5, 76), (6, 69), (7, 68), (8, 67), (9, 68)]
-ROWS = {10: 24, 11: 72, 12: 34, 13: 3, 14: 22, 15: 291}
+FIRST = volume.DISC == "infection-jp"
+ROWS = {10: 23 if FIRST else 24, 11: 72, 12: 34, 13: 3, 14: 22, 15: 291}
+USE_ITEM = "ccUseItemRequest__FP6ccCharP6ccChari" + ("" if FIRST else "i")
+PLAYER_AI = 0x01031400      # Kite's ccAI, whose fields Japan's Vol. 1 reads inline
 IMPORTANT = (42, 43, 44, 45, 46, 47, 48, 49, 60, 61, 68, 69, 273, 274, 275, 276, 277, 278, 279, 280, 287, 288, 289,
              290)
 FIELD_FRAME = ("CtrlAll", "ChatDisp", "Trans", "Breath")
@@ -91,7 +94,9 @@ def note_table(path, item):
 def note_tables():
     """{the volume's note table: Infection's} for items 287-289 by the code
     that shows them: Outbreak's carry pairs 288's and 289's the other way
-    round (piney-gen's `item_pages`)."""
+    round (piney-gen's `item_pages`). Japan's Vol. 1 has none of them."""
+    if FIRST:
+        return {}
     return {note_table(volume.ELF, i): note_table(volume.INF_ELF, i) for i in (287, 288, 289)}
 
 
@@ -197,7 +202,7 @@ def rnd_code(rnd):
     """An item code: every category's rows, the special ones often."""
     cat = rnd.choice((10, 10, 10, 11, 11, 12, 12, 13, 13, 14, 15, 15, 15))
     if cat == 10:
-        i = rnd.choice((18, 19, 20, 21, 22, 23, rnd.randrange(24)))
+        i = rnd.choice((18, 19, 20, 21, 22, ROWS[10] - 1, rnd.randrange(ROWS[10])))
     elif cat == 11:
         i = rnd.randrange(72)
     elif cat == 12:
@@ -246,7 +251,8 @@ class ItemRuntime:
         m = g.m
         sym = g.sym
         self.names_str = {}
-        for nm in ("statusUpStr", "trapDischargeStr", "showMapInfo", "installWarnStr", "epitaphStr0X"):
+        for nm in ("statusUpStr", "trapDischargeStr", "showMapInfo", "installWarnStr", "epitaphStr0X",
+                   "puccigusoCallWarnStr"):
             self.names_str[m.load(sym(nm), 4)] = nm
         self.plw = sym("plw")
         self.party_mgr = sym("ccPartyManager")
@@ -336,14 +342,14 @@ class ItemRuntime:
             "CloseMenuDisp__10ccMenuCtrlFv": lambda mm, *_: rec("CloseMenuDisp"),
             "Disp__10ccMenuCtrlFv": lambda mm, *_: rec("Disp"),
             "ccBreathThread__Fi": breath,
-            "ccSeOn__Fi": lambda mm, a, *_: rec("ccSeOn", s32(a)),
+            "ccSeOn__Fi": lambda mm, a, *_: rec("ccSeOn", volume.engine_se(s32(a))),
             "ccSeOnNote__Fic": lambda mm, a, b, *_: rec("ccSeOnNote", s32(a), b & 0xFF),
             "ccKanjiStrSeparate__FPci": sep,
             "dec2sjis__FiPcii": dec2sjis,
             "OpenInfo__9ccMessageFPcPcPcPcii": open_info,
             "Check__9ccMessageFi": queue("Check", 1),
             "Close__9ccMessageFv": lambda mm, *_: rec("Close"),
-            "CloseInstant__9ccMessageFv": lambda mm, *_: rec("CloseInstant"),
+            "CloseInsta%s__9ccMessageFv" % ("tnt" if FIRST else "nt"): lambda mm, *_: rec("CloseInstant"),
             "ccChangeCmndTarget__FP6ccChar": lambda mm, a, *_: rec("ccChangeCmndTarget", s32(a)),
             "effRemoveTrap__FPfii": lambda mm, p, a, b, *_: rec(
                 "effRemoveTrap", *[mm.load(p + 4 * i, 4) for i in range(4)], s32(a), s32(b)),
@@ -357,7 +363,8 @@ class ItemRuntime:
             "CheckSysMsgID__9ccSpcCharFv": lambda mm, *_: self.sysid,
             "ccAISysMsgSend__FisUsUsUsUs": lambda mm, a, b, c, d: rec(
                 "ccAISysMsgSend", s32(a), s16(b), c & 0xFFFF, d & 0xFFFF, mm.r[8] & 0xFFFF, mm.r[9] & 0xFFFF),
-            "ChangeMenu__10ccMenuCtrlFi": lambda mm, a, b, *_: rec("ChangeMenu", s32(b)),
+            "ChangeMenu__10ccMenuCtrlFi": lambda mm, a, b, *_: rec("ChangeMenu", volume.engine_menu(s32(b))),
+            "ccPgAdultCheck__Fii": lambda mm, _server, k, *_: self.grunties[k] & 0xFFFFFFFF,
             "ShowMap__9WORLD_MANFv": queue("ShowMap", 1),
             "CtrlAll__11ccDamUprStrFv": lambda mm, *_: rec("CtrlAll"),
             "Disp__9ccChatMsgFi": lambda mm, a, b, *_: rec("ChatDisp", s32(b)),
@@ -371,7 +378,11 @@ class ItemRuntime:
             "ccDeleteThread__FP6ccTscb": lambda mm, a, *_: rec("ccDeleteThread", s32(mm.load(a + 0x14, 4))),
             "ccCheckCameraDeg__FPfs": camera,
         }
-        self.item_hooks = {sym(k): v for k, v in self.item_hooks.items()}
+        # Japan's Vol. 1 asks Kite's ccAI itself, stops no event task and
+        # clears no condition, and has one item skill request of the three.
+        absent = ("ccDisableThEvent__Fv", "CheckControlMode__9ccSpcCharFv",
+                  "CheckSysMsgID__9ccSpcCharFv", "ccClearConditionAllEnemy__Fv", "CtrlAll__11ccDamUprStrFv") if FIRST else ()
+        self.item_hooks = {sym(k): v for k, v in self.item_hooks.items() if k not in absent}
         # Mutation's remarks after an AI's use (unnamed in its code)
         for va_, (short, item) in volume.remarks().items():
             self.item_hooks[va_] = (lambda short: lambda mm, ai, a, *_: rec(short, s32(a)))(short)
@@ -467,11 +478,13 @@ class ItemRuntime:
         party = [rnd.choice(pcs_all + [-1]) for _ in range(3)]
         return {"player": player, "party": party, "pause": rnd.choice((0, 1)), "plw": rnd.choice((0, 1)),
                 "dne": rnd.choice((0, 0, 1, rnd.randrange(-5, 5))), "parody": rnd.choice((0, 1)),
-                "ctrl": rnd.choice((0, 0, 1, 2)), "sysid": rnd.randrange(0x10000), "running": rnd.choice((0, 1))}
+                "ctrl": rnd.choice((0, 0, 1, 1 if FIRST else 2)), "sysid": rnd.randrange(0x10000),
+                "running": rnd.choice((0, 1)),
+                "grunties": [rnd.choice((-1, -1, rnd.randrange(12))) for _ in range(3)]}
 
     def ser_env(self, env):
         return " ".join(str(v) for v in [env["player"]] + env["party"] + [
-            env["pause"], env["plw"], env["dne"], env["parody"], env["ctrl"], env["sysid"], env["running"]])
+            env["pause"], env["plw"], env["dne"], env["parody"], env["ctrl"], env["sysid"], env["running"]] + env["grunties"])
 
     def put_env(self, rnd, env):
         g = self.game
@@ -487,9 +500,13 @@ class ItemRuntime:
         m.store(self.game_over, 4, 0)
         m.store(self.pg_ride, 4, 0)
         m.store(SAVE + 0x842B, 1, env["parody"])
-        m.store(MENU + 0xC, 2, 0)
-        m.store(MENU + 0xE, 2, 0)
-        self.ctrl, self.sysid = env["ctrl"], env["sysid"]
+        m.store(MENU + volume.menu_at(0xC), 2, 0)
+        m.store(MENU + volume.menu_at(0xE), 2, 0)
+        self.ctrl, self.sysid, self.grunties = env["ctrl"], env["sysid"], env["grunties"]
+        if FIRST:
+            m.store(pl + 0x124, 4, PLAYER_AI)
+            m.store(PLAYER_AI, 1, env["ctrl"])
+            m.store(PLAYER_AI + 0x160, 2, env["sysid"])
         self.rnd = rnd
         self.book_left = None
         self.ride_left = 0
@@ -523,7 +540,7 @@ class ItemRuntime:
         m = g.m
         return {"calls": normalize(g.calls), "chars": self.read_chars(chars), "skill": self.read_skill(),
                 "rand": g.rand_now(), "env": [m.load(self.plw, 1) & 1, s32(m.load(self.dne, 4))],
-                "menu": [s16(m.load(MENU + 0xC, 2)), s16(m.load(MENU + 0xE, 2))]}
+                "menu": [s16(m.load(MENU + volume.menu_at(n), 2)) for n in (0xC, 0xE)]}
 
 
 def runtime(checks):
@@ -596,7 +613,7 @@ def item_skill(checks, rnd):
     m = g.m
     chars, pcs, enes = it.rnd_scene(rnd)
     cp, tp = rnd.randrange(len(chars)), rnd.randrange(len(chars))
-    kind = rnd.choice((0, 1, 2))
+    kind = 0 if FIRST else rnd.choice((0, 1, 2))
     sid = rnd.choice((rnd.randrange(150, 304), rnd.randrange(150, 193), 295, -1, 0, 1, rnd.randrange(304)))
     param = rnd.choice((800, rnd.randrange(-5, 2000)))
     flag = rnd.choice((0, 0, 1, 2, -1))
@@ -645,7 +662,7 @@ def use_item(checks, rnd):
     for k in range(4):
         m.store(va(tp) + 0x40 + 4 * k, 4, pos[k])
     g.set_rand(state)
-    it.hooked(lambda: m.call(g.sym("ccUseItemRequest__FP6ccCharP6ccCharii"),
+    it.hooked(lambda: m.call(g.sym(USE_ITEM),
                                (va(cp), va(tp), code & 0xFFFFFFFF, pn & 0xFFFFFFFF)))
     out = it.finish(chars, env)
     it.scene.restore()
@@ -702,7 +719,7 @@ def ai_use(checks, rnd):
     while code < 0:
         code = rnd_code(rnd)
     if rnd.random() < 0.5:
-        code = rnd.choice((10 << 16 | rnd.randrange(24), 11 << 16 | rnd.randrange(72), 10 << 16 | 5))
+        code = rnd.choice((10 << 16 | rnd.randrange(ROWS[10]), 11 << 16 | rnd.randrange(72), 10 << 16 | 5))
     cat, i = code >> 16, code & 0xFFFF
     if chars[tp].cond[0] >= 2 and code != (10 << 16 | 5):
         chars[tp].cond[0] = rnd.choice((0, 1))

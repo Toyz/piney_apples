@@ -16,7 +16,7 @@ use piney_desktop::eef::from_int;
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_OK};
 use crate::menus::system::extract_menu;
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{font_type, make_num, slot_rows};
 use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_square, set_type};
 use piney_desktop::draw::kanji::slots::{push_slot, slot_bytes, slots};
@@ -334,7 +334,7 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let a = m.alpha;
     let rs = x.texts.talk.record.record_str.clone();
     extract_menu(m, rs);
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     m.kanji.set_colour(7);
     m.kanji.set_alpha(a);
     let fr = x.frame_rate;
@@ -396,7 +396,7 @@ fn files(m: &mut MenuCtrl, x: &mut Ctx, l: &crate::tables::MenuList) {
         let s5 = s0 & 7;
         if s5 == 0 {
             buf.clear();
-            set_clm(&mut m.setting[s6], 16, 0, 0, 1);
+            slot_rows(&mut m.setting[s6]);
         }
         if i32::from(l.page) == s0 {
             m.cursor.disp(

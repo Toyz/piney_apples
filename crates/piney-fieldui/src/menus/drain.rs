@@ -376,8 +376,14 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
         Resume::Black(1) => wait(Resume::Black(0)),
         Resume::Black(_) => {
             delete_fade(m, m.data_drain.fade);
-            // A boss takes EntryAffect(21) from Kite before the movie.
-            if let Some(t) = x.target.as_ref().filter(|t| t.is(0x80)) {
+            if x.texts.volume.first() {
+                // Japan's Vol. 1: the cancel button held skips the movie,
+                // and a boss is not asked.
+                if x.pad.direct.bits() & x.save.cancel() != 0 {
+                    return rules(m, x);
+                }
+            } else if let Some(t) = x.target.as_ref().filter(|t| t.is(0x80)) {
+                // A boss takes EntryAffect(21) from Kite before the movie.
                 x.req.push(Request::Affect { target: t.handle, kind: 21 });
             }
             match movie(x) {
@@ -416,7 +422,8 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
                 if side.id != 29 {
                     let line = t.warn((side.id + 2).clamp(0, 33) as usize);
                     open_info(m, x, &title, Some(&line));
-                } else if side.lost >= 0 {
+                } else if side.lost >= i32::from(x.texts.volume.first()) {
+                    // Japan's Vol. 1 takes item code 0 for nothing lost.
                     let mut line = x.texts.items.item_name(side.lost >> 16, side.lost & 0xffff);
                     line.extend_from_slice(&t.warn(31));
                     open_info(m, x, &title, Some(&line));

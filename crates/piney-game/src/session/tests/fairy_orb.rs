@@ -353,7 +353,7 @@ fn read_the_book_of_law(s: &mut Session, ready: impl Fn(&Session) -> bool) -> (b
         let now = ready(s);
         if now && !given {
             let save = save_mut(s).expect("a town or an area");
-            for id in 0..piney_fieldui::menus::keyitem::IMP_ITEMS {
+            for id in 0..piney_fieldui::menus::keyitem::key_items(piney_data::volume::Volume::Inf) {
                 save.set_u8(offset::IMP_ITEM_LIST + id, u8::from(id == 60));
             }
             given = true;
@@ -511,7 +511,7 @@ pub(super) fn read_ryu_book(
         let now = ready(s);
         if now && !given {
             let save = save_mut(s).expect("a town or an area");
-            for id in 0..piney_fieldui::menus::keyitem::IMP_ITEMS {
+            for id in 0..piney_fieldui::menus::keyitem::key_items(piney_data::volume::Volume::Inf) {
                 save.set_u8(offset::IMP_ITEM_LIST + id, u8::from(id == 273 + book));
             }
             // The books' page (3) is there only with the bracelet.

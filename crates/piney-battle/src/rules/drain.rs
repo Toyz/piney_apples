@@ -147,9 +147,10 @@ pub fn check_object_size(t: &Tables, ty: i32, id: i32) -> i32 {
     row.esize
 }
 
-/// Before the movie: a boss target takes `EntryAffect(21)` from Kite.
-pub fn drain_start(scene: &Scene, kite: usize, target: usize, ev: &mut Events) {
-    if scene.chars[target].ty() & ty::BOSS != 0 {
+/// Before the movie: a boss target takes `EntryAffect(21)` from Kite (not
+/// on Japan's Vol. 1, whose menu asks nothing of it).
+pub fn drain_start(t: &Tables, scene: &Scene, kite: usize, target: usize, ev: &mut Events) {
+    if !t.volume.first() && scene.chars[target].ty() & ty::BOSS != 0 {
         ev.push(Event::affect(Who::Char(target), Who::Char(kite), 21, 0, 0, 0));
     }
 }
@@ -211,7 +212,8 @@ impl SideEffect {
     }
 }
 
-/// Kite's stat each of effects 1-6 lowers, by 20 for 900 frames.
+/// Kite's stat each of effects 1-6 lowers, by 20 for 900 frames (1800 on
+/// Japan's Vol. 1).
 const KITE_STATS: [usize; 6] = [elm::P_ATK, elm::P_DEF, elm::P_HIT, elm::M_ATK, elm::M_DEF, elm::M_HIT];
 
 /// The conditions of effects 7-13 (Kite) and 14-20 (every member): the
@@ -226,8 +228,14 @@ const CONDS: [(usize, i16, bool, i32); 7] = [
     (cond::CURSE, 5400, false, 6),
 ];
 
-fn condition_on(scene: &mut Scene, c: usize, k: usize, roll: i32, out: &mut SideEffect) {
-    let (i, frames, body, num) = CONDS[k];
+/// The frames Japan's Vol. 1 gives three of them.
+const FIRST_FRAMES: [(usize, i16); 3] = [(cond::PARALYSIS, 600), (cond::SPEED, 1800), (cond::SLEEP, 600)];
+
+fn condition_on(t: &Tables, scene: &mut Scene, c: usize, k: usize, roll: i32, out: &mut SideEffect) {
+    let (i, mut frames, body, num) = CONDS[k];
+    if t.volume.first() {
+        frames = FIRST_FRAMES.iter().find(|f| f.0 == i).map_or(frames, |f| f.1);
+    }
     let tol = i32::from(scene.real(c)[if body { elm::BODY } else { elm::SPIRIT }]);
     let ch = &mut scene.chars[c];
     if roll < tol {
@@ -279,15 +287,15 @@ pub fn side_effect(
             let ch = &mut scene.chars[kite];
             if let Some((temp, time)) = ch.temp_time_mut() {
                 temp[s] = -20;
-                time[s] = 900;
+                time[s] = if t.volume.first() { 1800 } else { 900 };
             }
             ch.condition_num = 6 + id;
             out.starts.push(SideStart::Effect(kite));
         }
-        7..=13 if kite_up => condition_on(scene, kite, (id - 7) as usize, roll, &mut out),
+        7..=13 if kite_up => condition_on(t, scene, kite, (id - 7) as usize, roll, &mut out),
         14..=20 => {
             for &c in &members {
-                condition_on(scene, c, (id - 14) as usize, roll, &mut out);
+                condition_on(t, scene, c, (id - 14) as usize, roll, &mut out);
             }
         }
         21 | 22 => {
@@ -305,8 +313,11 @@ pub fn side_effect(
             let loss = 200 * (id - 22);
             if let Some(p) = scene.chars[kite].spc_mut() {
                 let mut v = i32::from(p.base.exp) - loss;
-                if v < 0 {
-                    if p.base.level >= 2 {
+                // Japan's Vol. 1 gives level 1 the 1000 too, though it has no
+                // level to lose, and takes a level for 1000 whatever the exp.
+                let first = t.volume.first();
+                if v < 0 || (first && loss == 1000) {
+                    if p.base.level >= 2 || first {
                         v += 1000;
                         out.level_down = true;
                     } else {

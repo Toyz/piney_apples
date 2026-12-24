@@ -195,6 +195,14 @@ enum Req {
         exdefense: i16,
         lowered: i16,
     },
+    /// Where Japan's Vol. 1 marks a foe: the protect break's, SetProtect's.
+    Marks {
+        handle: u32,
+        broken: Tag,
+        protect: Tag,
+    },
+    /// The camera is the eye view's.
+    Eye,
     /// A member's timed boosts (personality.temp's abilities and elements).
     Boost {
         handle: u32,
@@ -603,6 +611,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Req::Bgnum(bg) => world.game.bgnum = bg,
             Req::Trap { handle, param, skill } => traps_of.push((handle, param, skill)),
             Req::Exdef { handle, exdefense, lowered } => exdefs_of.push((handle, exdefense, lowered)),
+            Req::Marks { handle, broken, protect } => {
+                for c in world.sorted.iter_mut().filter(|c| c.handle == handle) {
+                    c.marks = piney_fieldui::world::Marks { broken: broken.0, protect: protect.0 };
+                }
+            }
+            Req::Eye => world.eye_view = true,
             Req::Boost { handle, ability, elements } => {
                 for c in world.party.iter_mut().flatten().filter(|c| c.handle == handle) {
                     c.ability = ability;
@@ -1412,7 +1426,7 @@ mod sim_card {
     use std::collections::BTreeMap;
     use std::rc::Rc;
 
-    use piney_data::volume::{Game, Volume};
+    use piney_data::volume::Volume;
     use piney_desktop::card::savesys::INDEX_SIZE;
     use piney_desktop::card::{self, MakeDirFault, MemoryCard, PortState};
 

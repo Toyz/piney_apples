@@ -42,14 +42,16 @@ pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.change_target(None);
             m.bg_status = 1;
             let g = x.world.game;
+            // Gate Out follows Area Information, which Japan's Vol. 1 lacks.
+            let gate_out = if x.texts.volume.first() { 0x40 } else { 0x80 };
             match m.menu {
                 1 => {
                     if g.in_battle != 0 || !check_operate(x, 14, 1) {
-                        m.reverse_head |= 128;
+                        m.reverse_head |= gate_out;
                     }
                 }
                 2 if (g.dungeon_type == 8 || g.dungeon_type == 9) && (g.in_battle != 0 || !check_operate(x, 14, 1)) => {
-                    m.reverse_head |= 128;
+                    m.reverse_head |= gate_out;
                 }
                 _ => {}
             }
@@ -179,6 +181,12 @@ pub fn help(m: &mut MenuCtrl, x: &mut Ctx) {
             a1 = a1.clamp(0, 7);
             x.texts.option_help.get(a1 as usize)
         }
+        // The lists without Area Information: row 6 is Gate Out.
+        1 if x.texts.volume.first() => {
+            let line = if a1 >= 6 { 7 } else { a1 };
+            x.texts.personal_help.get(line as usize)
+        }
+        2 if x.texts.volume.first() => x.texts.personal_help.get(a1 as usize),
         0 => {
             if a1 >= 7 {
                 a1 = 8;

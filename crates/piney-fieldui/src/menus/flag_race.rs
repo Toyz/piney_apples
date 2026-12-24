@@ -607,7 +607,7 @@ fn grunty_page(m: &mut MenuCtrl, x: &mut Ctx) {
     let names = &mut m.setting[0];
     names.set_colour(7);
     names.set_alpha(a);
-    crate::spr::set_clm(names, 16, 0, 0, 1);
+    crate::spr::slot_rows(names);
     for (k, (dx, dy)) in [(28, 180), (28, 200), (28, 220), (150, 160), (204, 160), (300, 160)].into_iter().enumerate() {
         (names.dx, names.dy) = ((left + dx) as f32, dy as f32);
         names.make_packet(k as i32);

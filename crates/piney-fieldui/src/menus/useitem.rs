@@ -10,6 +10,7 @@
 use std::collections::VecDeque;
 
 use piney_battle::rules::item::{Info, Step};
+use piney_data::volume::Region;
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl};
@@ -24,9 +25,10 @@ pub enum Resume {
     AtOnce,
     /// ItemMenu's Sprite Ocarina (proccess 12): nothing more that frame.
     Ocarina,
-    /// ImportantItemMenu's Grunty Flute (proccess 20, 0x00530370): the menu
-    /// shuts as [`crate::menus::personal::close`] does.
-    Flute,
+    /// ImportantItemMenu's Grunty Flute (proccess 20, 0x00530370), and any
+    /// of its items on Japan's Vol. 1: the menu shuts as
+    /// [`crate::menus::personal::close`] does.
+    Shut,
     /// ImportantItemMenu's other items (proccess 2): its proccess 12, the
     /// seven frames before the list answers again.
     KeyItem,
@@ -137,8 +139,12 @@ fn breathe_bare() -> Option<Cont> {
     Some(Cont { woke: false, cursors: false, after: After::Item })
 }
 
-/// `ccChatMsg::Disp(0)`, then the breath (`WaitParty`, `WaitRide`).
+/// `ccChatMsg::Disp(0)`, then the breath (`WaitParty`, `WaitRide`); the
+/// breath alone on Japan's Vol. 1.
 fn breathe_chat(m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
+    if x.texts.volume.first() {
+        return breathe_bare();
+    }
     let player = x.world.party[0].as_ref().map(|c| c.handle);
     m.chat.disp(false, &x.world.chat_at, player, &mut m.draws);
     breathe_bare()
@@ -340,16 +346,24 @@ fn open_info(m: &mut MenuCtrl, x: &mut Ctx, info: Info) {
         Info::ShowMap => m.open_info(x, [Some(&t.show_map), None, None, None]),
         Info::StatusUp { stat, amount } => {
             let piece = |k: i32| t.status_up.get(k.max(0) as usize).cloned().unwrap_or_default();
-            let mut line = piece(stat);
-            line.extend_from_slice(&piece(if amount < 0 { 1 } else { 0 }));
-            line.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(x.texts.volume, amount.abs(), 16, 0));
-            line.extend_from_slice(&t.status_up_stop);
+            let way = piece(if amount < 0 { 1 } else { 0 });
+            let digits = piney_desktop::draw::kanji::dec2sjis(x.texts.volume, amount.abs(), 16, 0);
+            // Japan's says the amount before the way, with no stop.
+            let line = match x.texts.volume.region() {
+                Region::America => [piece(stat), way, digits, t.status_up_stop.clone()].concat(),
+                Region::Japan => [piece(stat), digits, way].concat(),
+            };
             m.open_info(x, [Some(&line), None, None, None]);
         }
         Info::EpitaphUnknown => m.open_info(x, [Some(&t.epitaph_unknown), None, None, None]),
         Info::InstallWarn => {
             let w = &t.install_warn;
-            m.open_info(x, [Some(&w[0]), Some(&w[1]), Some(&w[2]), None]);
+            let third = (!x.texts.volume.first()).then_some(&w[2][..]);
+            m.open_info(x, [Some(&w[0]), Some(&w[1]), third, None]);
+        }
+        Info::NoGrunty => {
+            let w = x.texts.pers.grunty_warn.clone();
+            m.open_info(x, [Some(&w[0]), Some(&w[1]), None, None]);
         }
     }
 }
@@ -369,7 +383,7 @@ fn resume_after(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Option<Cont> {
             Flow::Breathed(Cont::close(woke))
         }
         Resume::Ocarina => Flow::Done,
-        Resume::Flute => crate::menus::personal::close(m, x),
+        Resume::Shut => crate::menus::personal::close(m, x),
         Resume::KeyItem => {
             m.wait_count = 0;
             m.proccess = 12;

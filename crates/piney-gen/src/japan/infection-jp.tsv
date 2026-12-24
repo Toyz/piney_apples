@@ -15,7 +15,7 @@ main	002fd4f0	002ed770	23c	1e4	effectCCSTbl	name
 main	00306be0	002f6330	10	10	mcDirName	name
 main	00306dc0	002f6510	20	20	@1489	used by ChangeScene__6ccGameFiiiiii
 main	00306f70	002f6690	9c	84	dtMenuElementData	name
-main	00307010	-	28	0	f_limitTbl	not in the volume
+main	00307010	005e0440	28	28	f_limitTbl	name
 main	00307140	002f6810	3c	3c	addItemCategoryTbl	name
 main	00307180	002f6850	14	14	@3218	used by AddFriendship__10ccSaveDataFii
 main	003071a0	002f6870	40	40	@3478	used by, other bytes, AddLvErosion__10ccSaveDataFif

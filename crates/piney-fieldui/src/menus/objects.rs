@@ -11,6 +11,8 @@ use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_OK};
 use crate::menus::getitem::{area_item, sleep_others};
 use crate::menus::system::push_msg_requests;
+use piney_data::volume::{Region, Volume};
+use piney_desktop::draw::kanji::{colon, dec2sjis};
 
 /// `saveData.breakCount` (+0x7442): the objects broken.
 pub const BREAK_COUNT: usize = 0x7442;
@@ -24,8 +26,6 @@ pub const FOOD_COUNT: usize = 0x7446;
 /// time as "hh:mm:ss", 20 bytes).
 pub const TIME_IDOL_BEST: usize = 0x6774;
 pub const TIME_IDOL_RANKS: usize = 0x6775;
-/// gcmn's ":".
-pub const COLON: &[u8] = b":";
 
 /// The objects' texts.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -37,7 +37,6 @@ pub struct ObjTexts {
     pub time_help: Vec<[Vec<u8>; 2]>,
     /// `timeIdolMenuStr`'s pieces: 0-4 the places, 5-9 their titles.
     pub time_str: Vec<Vec<u8>>,
-    pub colon: Vec<u8>,
     pub time_items: [i32; 5],
 }
 
@@ -50,7 +49,6 @@ impl ObjTexts {
             get_skill: piney_data::tables::sjis::encode(f.get_skill),
             time_help: f.time_idol_help.iter().map(|l| [piece(l, 0), piece(l, 1)]).collect(),
             time_str: f.time_idol_str.iter().map(|l| piney_data::tables::sjis::encode(l)).collect(),
-            colon: COLON.to_vec(),
             time_items: f.time_idol_item.try_into().unwrap_or_default(),
         }
     }
@@ -86,6 +84,19 @@ fn checked(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
     let r = m.msg.check(x.pad.push.bits(), x.pad.repeat.bits(), ok, &mut req);
     push_msg_requests(x, req);
     r != 0
+}
+
+/// The symbol's line taken away: by the message's Check, by the bare button
+/// on Japan's Vol. 1.
+fn told(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
+    if !x.texts.volume.first() {
+        return checked(m, x);
+    }
+    let ok = x.pushed_ok();
+    if ok {
+        x.se(SE_OK);
+    }
+    ok
 }
 
 /// Proccesses 0-3 of 34 and 35: the target fixed; 4 frames; its item
@@ -140,7 +151,9 @@ pub fn item_obj_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if m.proccess < 4 {
         if break_open(m, x, false) {
             count_up(x, BREAK_COUNT);
-            if m.rng.rand(&mut x.save.main.gens.rand) % 3 == 0 {
+            // One in three holds something; one in six on Japan's Vol. 1.
+            let one_in = if x.texts.volume.first() { 6 } else { 3 };
+            if m.rng.rand(&mut x.save.main.gens.rand) % one_in == 0 {
                 m.wait_count = 0;
                 m.proccess += 1;
             } else {
@@ -150,7 +163,7 @@ pub fn item_obj_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         return Flow::Done;
     }
-    if m.proccess == 4 && waited(m, 16) {
+    if m.proccess == 4 && waited(m, if x.texts.volume.first() { 26 } else { 16 }) {
         if m.still == 0 {
             sleep_others(m, x);
         }
@@ -244,9 +257,11 @@ pub fn symbol_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         2 => {
             let t = x.texts;
-            let mut line = t.objects.get_skill.clone();
-            line.extend_from_slice(&t.items.skill(m.trap_num).map(|p| p.name.clone()).unwrap_or_default());
-            line.extend_from_slice(&t.gi_bang);
+            let skill = t.items.skill(m.trap_num).map_or(&[][..], |p| &p.name);
+            let line = match t.volume.region() {
+                Region::America => [&t.objects.get_skill, skill, &t.gi_bang].concat(),
+                Region::Japan => [skill, &t.objects.get_skill].concat(),
+            };
             m.open_info(x, [Some(&line), None, None, None]);
             m.wait_count = 0;
             m.proccess += 1;
@@ -256,7 +271,7 @@ pub fn symbol_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.proccess += 1;
             }
         }
-        4 if checked(m, x) => {
+        4 if told(m, x) => {
             count_up(x, SYMBOL_COUNT);
             m.msg.close();
             return m.close_menu(x);
@@ -333,41 +348,39 @@ pub fn food_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 /// A time's "hh:mm:ss" from sixtieths (`dec2sjis(n, buf, 2, 2)` each: two
-/// digits, zero-padded; the hours at most 99).
-pub fn time_text(t: i32, colon: &[u8]) -> Vec<u8> {
-    let two = |n: i32| -> [u8; 2] {
-        let n = n.rem_euclid(100);
-        [b'0' + (n / 10) as u8, b'0' + (n % 10) as u8]
-    };
+/// digits, zero-padded, full width in Japanese; the hours at most 99).
+pub fn time_text(v: Volume, t: i32) -> Vec<u8> {
+    let two = |n: i32| dec2sjis(v, n, 2, 2);
     let h = (t / 216_000).min(99);
     let min = (t % 216_000) / 3600;
     let s = (t % 3600) / 60;
-    let mut out = two(h).to_vec();
-    out.extend_from_slice(colon);
-    out.extend_from_slice(&two(min));
-    out.extend_from_slice(colon);
-    out.extend_from_slice(&two(s));
-    out
+    [&two(h), colon(v), &two(min), colon(v), &two(s)].concat()
 }
 
-/// `sjis2dec(s)` (main 0x0015fa30): two ASCII digits, else -1.
+/// `sjis2dec(s)` (main 0x0015fa30): two digits, ASCII or, in Japanese, full
+/// width (82 4F is 0); else -1.
 fn two_digits(b: &[u8]) -> i32 {
-    match (b.first(), b.get(1)) {
-        (Some(&a), Some(&c)) if a.is_ascii_digit() && c.is_ascii_digit() => {
-            i32::from(a - b'0') * 10 + i32::from(c - b'0')
-        }
-        _ => -1,
-    }
+    let digit = |c: u8, zero: u8| Some(i32::from(c.checked_sub(zero)?)).filter(|d| *d < 10);
+    let pair = match *b {
+        [0x82, a, 0x82, c, ..] => digit(a, 0x4f).zip(digit(c, 0x4f)),
+        [a, c, ..] => digit(a, b'0').zip(digit(c, b'0')),
+        _ => None,
+    };
+    pair.map_or(-1, |(a, c)| 10 * a + c)
 }
 
 /// `ccSaveData::CheckTimeIdolRankIn(t)` (main 0x001789a0): the first rank
-/// whose time (hh at +0, mm at +3, ss at +6) is longer than `t`, -1 none.
-pub fn check_time_idol_rank_in(save: &crate::SaveState, t: i32) -> i32 {
+/// whose time (hh, mm and ss, a colon apart) is longer than `t`, -1 none.
+pub fn check_time_idol_rank_in(v: Volume, save: &crate::SaveState, t: i32) -> i32 {
     let b = save.save.bytes();
+    let letter = match v.region() {
+        Region::America => 1,
+        Region::Japan => 2,
+    };
     for k in 0..5 {
         let at = TIME_IDOL_RANKS + 40 * k + 20;
-        let s = &b[at..at + 8];
-        let total = two_digits(&s[0..]) * 216_000 + two_digits(&s[3..]) * 3600 + two_digits(&s[6..]) * 60;
+        let part = |i: usize| two_digits(&b[at + 3 * letter * i..][..2 * letter]);
+        let total = part(0) * 216_000 + part(1) * 3600 + part(2) * 60;
         if t < total {
             return k as i32;
         }
@@ -448,12 +461,13 @@ pub fn time_idol_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 fn time_idol_result(m: &mut MenuCtrl, x: &mut Ctx) {
     let t = x.world.game.game_cnt[2];
     let ot = &x.texts.objects;
-    let time = time_text(t, &ot.colon);
+    let v = x.texts.volume;
+    let time = time_text(v, t);
     let mut best = i32::from(x.save.save.u8(TIME_IDOL_BEST) as i8);
     if best < 0 {
         best = 5;
     }
-    let rank = check_time_idol_rank_in(x.save, t);
+    let rank = check_time_idol_rank_in(v, x.save, t);
     let name = get_str(x.save, 0);
     let kind = if rank < 0 {
         m.drain_num = 1;
@@ -479,12 +493,13 @@ fn time_idol_result(m: &mut MenuCtrl, x: &mut Ctx) {
     let mut l0 = ot.time_help[3][0].clone();
     l0.extend_from_slice(&time);
     let (l1, l2) = if kind == 2 {
-        let h = &ot.time_help[2];
-        let mut l1 = h[0].clone();
-        l1.extend_from_slice(&piece(&ot.time_str, rank));
-        l1.extend_from_slice(&h[1]);
-        // The second line: the piece's copy is overwritten by the title.
-        (l1, piece(&ot.time_str, rank + 5))
+        let [first, second] = &ot.time_help[2];
+        let (place, title) = (piece(&ot.time_str, rank), piece(&ot.time_str, rank + 5));
+        match v.region() {
+            // The title is copied over the second line's piece, not after it.
+            Region::America => ([&first[..], &place, second].concat(), title),
+            Region::Japan => ([place, first.clone()].concat(), [title, second.clone()].concat()),
+        }
     } else {
         let h = &ot.time_help[kind];
         (h[0].clone(), h[1].clone())
@@ -499,10 +514,10 @@ mod tests {
 
     #[test]
     fn times_read_as_the_game_writes_them() {
-        assert_eq!(time_text(0, b":"), b"00:00:00");
-        assert_eq!(time_text(132 * 60, b":"), b"00:02:12");
-        assert_eq!(time_text(3 * 216_000 + 4 * 3600 + 5 * 60 + 59, b":"), b"03:04:05");
-        assert_eq!(time_text(120 * 216_000, b":")[..2], *b"99");
+        assert_eq!(time_text(Volume::Inf, 0), b"00:00:00");
+        assert_eq!(time_text(Volume::Inf, 132 * 60), b"00:02:12");
+        assert_eq!(time_text(Volume::Inf, 3 * 216_000 + 4 * 3600 + 5 * 60 + 59), b"03:04:05");
+        assert_eq!(time_text(Volume::Inf, 120 * 216_000)[..2], *b"99");
         assert_eq!(two_digits(b"07"), 7);
         assert_eq!(two_digits(b"\0\0"), -1);
     }
@@ -516,8 +531,8 @@ mod tests {
         }
         s.save.set_u8(TIME_IDOL_BEST, 0xff);
         // 90 seconds: second place (the first is 1:00).
-        assert_eq!(check_time_idol_rank_in(&s, 90 * 60), 1);
-        assert_eq!(check_time_idol_rank_in(&s, 10 * 60 * 60), -1);
+        assert_eq!(check_time_idol_rank_in(Volume::Inf, &s, 90 * 60), 1);
+        assert_eq!(check_time_idol_rank_in(Volume::Inf, &s, 10 * 60 * 60), -1);
         set_time_idol_rank(&mut s, 1, b"Kite", b"00:01:30");
         assert_eq!(s.save.u8(TIME_IDOL_BEST), 1);
         let name = |k: usize| get_str(&s, TIME_IDOL_RANKS + 40 * k);

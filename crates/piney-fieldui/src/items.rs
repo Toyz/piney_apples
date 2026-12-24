@@ -278,29 +278,6 @@ pub fn fit_list(l: &mut crate::tables::MenuList, count: i16) {
     }
 }
 
-/// `ccCheckItemUseful(cat, id)` (0x0057a6d0): 0 no use in the field, 1 a
-/// target to choose, 2 used at once.
-pub fn check_item_useful(cat: i32, id: i32) -> i32 {
-    match cat {
-        10 | 11 => 1,
-        12 => 2,
-        13 => {
-            if id == 0 {
-                1
-            } else {
-                2
-            }
-        }
-        15 if (273..=280).contains(&id)
-            || (287..=290).contains(&id)
-            || [42, 43, 44, 45, 46, 47, 48, 49, 60, 61, 68, 69].contains(&id) =>
-        {
-            2
-        }
-        _ => 0,
-    }
-}
-
 /// Whether a Data Drain skill (2-5) cannot take `c`: an enemy or boss
 /// whose protect is not broken.
 pub fn drain_blocked(skill: i32, c: &CharInfo) -> bool {
@@ -370,11 +347,6 @@ mod tests {
     #[test]
     fn item_codes() {
         assert_eq!(Item { id: 3, cat: 10, num: 1 }.code(), 0xa0003);
-        assert_eq!(check_item_useful(10, 0), 1);
-        assert_eq!(check_item_useful(13, 1), 2);
-        assert_eq!(check_item_useful(15, 44), 2);
-        assert_eq!(check_item_useful(15, 50), 0);
-        assert_eq!(check_item_useful(14, 0), 0);
     }
 
     #[test]

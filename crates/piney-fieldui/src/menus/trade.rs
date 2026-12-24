@@ -17,7 +17,7 @@ use crate::items::{self, Item};
 use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after};
-use crate::spr::{Grid, Spr, font_type, make_num, set_clm};
+use crate::spr::{Grid, Spr, font_type, make_num, set_clm, slot_rows};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -958,7 +958,7 @@ fn rest(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, from: usize) -> Flow {
 /// The gauge's glyphs of `tradeMenuStr`'s first row: `n` of them in
 /// colour `c` from `dx` (SetClm(n)).
 fn gauge(s: &mut Spr, n: i32, c: usize, dx: f32, a: i32) {
-    set_clm(s, n, 0, 0, 1);
+    set_clm(s, n, 1);
     s.set_colour(c);
     s.set_alpha(a);
     s.dx = dx;
@@ -999,7 +999,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
     }
     m.setting_text[0] = buf;
-    set_clm(&mut m.setting[0], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[0]);
     m.setting[0].set_colour(7);
     m.setting[0].set_alpha(a);
     // The trader's side.
@@ -1105,7 +1105,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let lit = 2 * bal;
             gauge(s0, lit, 6, 225.0, a);
             gauge(s0, 8 - lit, 0, from_int(225 + 8 * lit), a);
-            set_clm(s0, 16, 0, 0, 1);
+            slot_rows(s0);
         }
         0 => {
             s0.set_colour(0);
@@ -1124,7 +1124,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.font.shadow = true;
     m.win.set_colour(7);
     m.win.set_alpha(a);
-    set_clm(&mut m.setting[1], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[1]);
     m.item_icon.set_grid(Grid::ITEM_ICONS);
     let fr = x.frame_rate;
     let mut buf = Vec::new();
@@ -1167,7 +1167,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
     }
     m.setting_text[1] = buf;
-    set_clm(&mut m.setting[2], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[2]);
     let mut buf = Vec::new();
     let mut row = 0i32;
     for s2 in 0..nb {

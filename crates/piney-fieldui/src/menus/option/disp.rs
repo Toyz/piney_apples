@@ -9,7 +9,7 @@ use piney_desktop::eef::{add, from_int, sub};
 
 use crate::ctrl::{Ctx, MenuCtrl};
 use crate::menus::option::{CAM_TYPE, OUTPUT, extract_setting, on_off_marks};
-use crate::spr::{Spr, font_type, make_signed_num, set_clm};
+use crate::spr::{Spr, font_type, make_signed_num, slot_rows};
 use crate::window::{SelectBox, disp_square, set_type};
 
 fn list_index(m: &MenuCtrl) -> usize {
@@ -74,7 +74,7 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dy = 56.0;
     let title = if l.title.is_empty() { None } else { Some(&l.title[..]) };
     disp_square(&mut m.win, i32::from(l.x), i32::from(l.y), title);
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     let f20 = add(56.0, 16.0);
     for r in 0..i32::from(l.y) {
         let y = add(f20, from_int(20 * r));
@@ -110,7 +110,7 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(alpha);
     extract_setting(m, 0, &o.ctrl_btn);
     let s0 = &mut m.setting[0];
-    set_clm(s0, 16, 0, 0, 1);
+    slot_rows(s0);
     s0.set_colour(7);
     s0.set_alpha(alpha);
     set_type(&mut m.win, 2);
@@ -163,7 +163,7 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(alpha);
     extract_setting(m, 1, &o.ctrl_mov);
     let s1 = &mut m.setting[1];
-    set_clm(s1, 16, 0, 0, 1);
+    slot_rows(s1);
     s1.set_colour(7);
     s1.set_alpha(alpha);
     set_type(&mut m.win, 3);
@@ -177,7 +177,7 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     // The right stick.
     extract_setting(m, 2, &o.ctrl_cam);
     let s2 = &mut m.setting[2];
-    set_clm(s2, 16, 0, 0, 1);
+    slot_rows(s2);
     s2.set_colour(7);
     s2.set_alpha(alpha);
     (f21, f20) = (347.0, 300.0);
@@ -290,7 +290,7 @@ pub fn on_off_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.dx = 200.0;
     m.win.dy = 248.0;
     disp_square(&mut m.win, i32::from(l.x), i32::from(l.y), None);
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     let alpha = m.alpha;
     for r in 0..i32::from(l.y) {
         let y = from_int(20 * r + 264);
@@ -390,7 +390,7 @@ pub fn sound_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let f20 = add(f20, 14.0);
     let rows = x.texts.option.sound.clone();
     crate::menus::system::extract_menu(m, rows);
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     m.kanji.set_colour(7);
     m.kanji.set_alpha(alpha);
     f21 = add(f21, 20.0);

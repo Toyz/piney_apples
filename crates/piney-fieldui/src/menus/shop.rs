@@ -14,7 +14,7 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::system::{extract_menu, push_msg_requests};
-use crate::spr::{Grid, font_type, make_num, set_clm};
+use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -481,7 +481,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.win.dy = 96.0;
         disp_scroll_bar(&mut m.win, i32::from(l.x), i32::from(l.y), i32::from(l.dy), i32::from(l.my));
     }
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     m.kanji.dx = 71.0;
     m.kanji.dy = 84.0;
     m.kanji.make_packet(0);
@@ -507,7 +507,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     font_type(&mut m.font, 1);
     m.font.shadow = true;
     m.item_icon.set_grid(Grid::ITEM_ICONS);
-    set_clm(&mut m.setting[0], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[0]);
     let gp = x.texts.gp.clone();
     for r in 0..i32::from(l.y) {
         let code = at(i32::from(l.dy) + r);
@@ -1044,7 +1044,7 @@ fn haven_counts(m: &mut MenuCtrl, x: &Ctx, rows: [(i32, i32); 3]) {
     m.win_pr.set_colour(7);
     m.win_pr.set_alpha(a);
     m.kanji_pr_text = x.texts.talk.shop.shop_str.clone();
-    set_clm(&mut m.kanji_pr, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji_pr);
     m.kanji_pr.set_colour(7);
     m.kanji_pr.set_alpha(a);
     m.win_pr.dx = from_int(s2);
@@ -1120,8 +1120,8 @@ pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     crate::menus::skill::tab_frame(m, x, &tag, true);
     let list = pl_item_list(x, i32::from(page));
     if m.kanji_alpha > 0 {
-        set_clm(&mut m.setting[0], 16, 0, 0, 1);
-        set_clm(&mut m.setting[1], 16, 0, 0, 1);
+        slot_rows(&mut m.setting[0]);
+        slot_rows(&mut m.setting[1]);
         font_type(&mut m.font, 1);
         let dy = i32::from(m.lists[i].dy);
         let mut buf = Vec::new();
@@ -1187,7 +1187,7 @@ fn money(m: &mut MenuCtrl, x: &Ctx) {
     m.win.dy = 282.0;
     disp_square_w2(&mut m.win, 3, 7, 1, None);
     m.kanji_pr_text = x.texts.talk.shop.shop_str.clone();
-    set_clm(&mut m.kanji_pr, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji_pr);
     m.kanji_pr.set_colour(7);
     m.kanji_pr.set_alpha(a);
     m.kanji_pr.dx = 51.0;

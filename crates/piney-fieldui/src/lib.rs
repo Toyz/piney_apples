@@ -39,7 +39,7 @@ use piney_input::Pad;
 use piney_render::Frame;
 
 pub use ctrl::{MenuCtrl, MenuGlobals};
-pub use world::{CharInfo, Game, World};
+pub use world::{CharInfo, Game, Marks, World};
 
 use crate::menus::talk::SpcItem;
 use crate::render::Textures;
@@ -497,7 +497,7 @@ impl FieldUi {
     /// opened; `area` is `game+0x14` (1 a field, 2 a dungeon), with the
     /// field type and `game.dungeon` ([`dfcomp`]).
     pub fn df_comp(&mut self, area: i32, field_type: i32, dungeon: i32) {
-        self.df_comp = Some(dfcomp::DfComp::new(area, field_type, dungeon));
+        self.df_comp = Some(dfcomp::DfComp::new(self.texts.volume, area, field_type, dungeon));
     }
 
     /// Whether `ccThDfComp` runs.

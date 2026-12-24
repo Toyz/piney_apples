@@ -16,7 +16,7 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE};
 use crate::menus::personal;
 use crate::menus::system::{extract_menu, push_msg_requests};
-use crate::spr::{Spr, font_type, make_num, set_clm};
+use crate::spr::{Spr, font_type, make_num, slot_rows};
 use crate::talk::{self, Base, MenuTail, TalkReq, Then};
 use crate::window::{SelectBox, disp_line_h, disp_square, disp_square_sb, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -380,7 +380,7 @@ pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let h = &mut m.setting[0];
     h.set_colour(7);
     h.set_alpha(a);
-    set_clm(h, 16, 0, 0, 1);
+    slot_rows(h);
     for (k, y) in [112.0, 160.0, 224.0, 288.0].into_iter().enumerate() {
         (h.dx, h.dy) = (95.0, y);
         h.make_packet(k as i32);
@@ -407,7 +407,7 @@ pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let k = &mut m.setting[r + 1];
         k.set_colour(7);
         k.set_alpha(a);
-        set_clm(k, 16, 0, 0, 1);
+        slot_rows(k);
         let time = race_time(i32::from(time));
         rank_row(k, &mut m.font, y, time);
         // Menu 88's result (`exceptionDisp` 2): the race's new rank drawn
@@ -811,7 +811,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.font.set_colour(c);
     m.win.set_alpha(a);
     m.kanji.set_alpha(a);
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     m.font.set_alpha(a);
     font_type(&mut m.font, 1);
     m.win.dx = 39.0;
@@ -863,7 +863,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let s0 = &mut m.setting[0];
     s0.set_colour(7);
     s0.set_alpha(a);
-    set_clm(s0, 16, 0, 0, 1);
+    slot_rows(s0);
     m.setting_text[0] = x.texts.talk.breeder.status_rows.clone();
     for k in 0..6 {
         let s0 = &mut m.setting[0];
@@ -925,7 +925,7 @@ mod tests {
     use crate::spr::Obj;
 
     fn text(n: i32, v: i32) -> Vec<u8> {
-        let mut s = Spr::new(Obj::MenuFont, 4);
+        let mut s = Spr::new(piney_data::volume::Volume::Inf, Obj::MenuFont, 4);
         make_signed_num(&mut s, n, v);
         s.queue[0].text.clone().unwrap_or_default()
     }

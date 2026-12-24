@@ -41,6 +41,7 @@ pub mod tutorial;
 pub mod useitem;
 
 use piney_data::operate;
+use piney_data::volume::Region;
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl};
@@ -193,6 +194,16 @@ static BY_ID: std::sync::LazyLock<[Option<&'static MenuDef>; MENU_COUNT]> = std:
     }
     by
 });
+
+/// A sentence that shows `name` in green: `text`, the name and `tail` (its
+/// mark); in Japanese the name comes first and `text` ends the sentence.
+pub(crate) fn about(x: &Ctx, text: &[u8], name: &[u8], tail: &[u8]) -> Vec<u8> {
+    let green = &x.texts.gi_green[..];
+    match x.texts.volume.region() {
+        Region::America => [text, green, name, tail].concat(),
+        Region::Japan => [green, name, text].concat(),
+    }
+}
 
 /// The handler of the menu open.
 pub fn handler(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {

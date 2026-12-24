@@ -188,6 +188,7 @@ fn char_info(w: &World, who: usize, names: &dyn Fn(i32) -> Vec<u8>) -> Option<pi
         tag: g.tag,
         bar_res: g.bar_res,
         bar: g.bar,
+        marks: piney_fieldui::Marks { broken: g.marks[0], protect: g.marks[1] },
         pp: c.scene.param(who).map_or(0, |p| p.pp_count),
         arrow: g.arrow,
         width: f(base.width),
@@ -206,8 +207,8 @@ fn handle_index(w: &World, h: u32) -> Option<usize> {
 
 /// One of the cast's own characters (a town's NPC, its Chaos Gate) as the
 /// HUD's target window reads it: its name, base type flags, id and height,
-/// the cursor over it (`ccCalcTagPosChar` at 0.45 of its height, mode 0:
-/// 1 on screen) and its `cmndDist`.
+/// the cursor over it (`ccCalcTagPosChar` at [`World::cursor_height`], mode
+/// 0: 1 on screen) and its `cmndDist`.
 fn cast_info(w: &World, id: CharId) -> Option<piney_fieldui::CharInfo> {
     let c = w.char_info(id)?;
     Some(piney_fieldui::CharInfo {
@@ -218,7 +219,7 @@ fn cast_info(w: &World, id: CharId) -> Option<piney_fieldui::CharInfo> {
         height: f32::from_bits(c.height),
         attribute: -1,
         in_view: true,
-        tag: w.tag_pos(id, 0x3ee6_6666, 0).filter(|t| t.2 != 0).map(|t| (t.0, t.1)),
+        tag: w.tag_pos(id, w.cursor_height(), 0).filter(|t| t.2 != 0).map(|t| (t.0, t.1)),
         cmnd_dist: w.command_sorted().iter().find(|s| s.0 == id).map_or(0.0, |s| f32::from_bits(s.1)),
         ..Default::default()
     })
@@ -883,6 +884,8 @@ impl AreaMode {
             // pgRideFlag as the menu task sees it, ccPuccigusoStart's fades,
             // ccPgAdultCheck(game.server, k).
             pg_ride: self.ride.seen,
+            // Japan's Vol. 1 alone clears its HUD in the eye view.
+            eye_view: self.world.volume().first() && self.world.eye_view(),
             pg_starting: self.ride.start.is_some(),
             map_showing: self.map_showing,
             pg_adult: self.world.pg_adult(),
@@ -935,9 +938,6 @@ impl AreaMode {
         }
     }
 
-    /// What the boss asked of the screen, the map and the menus this
-    /// frame: `scFadeDef->EntryFlash`, `EVENTAREAB0::SwitchLayer`, the
-    /// menus' lock and the cursor.
     /// The boss's counts ([`piney_battle::boss::Out::Count`]; a leaf's
     /// `ccBoss03Leaf::OnThinkCountDown`, MUT gcmn 0x004a6384): where
     /// `ccCalcTagPos` puts the place 100 up, the global font, type 1,
@@ -946,7 +946,7 @@ impl AreaMode {
     fn boss_counts(&mut self, shows: &[piney_world::combat::Show], ctx: &mut Ctx) {
         use piney_battle::boss::{Out, Spot};
         use piney_fieldui::spr::{Obj, Spr, font_type, make_signed_num};
-        let mut font = Spr::new(Obj::SysFont, 256);
+        let mut font = Spr::new(self.world.volume(), Obj::SysFont, 256);
         for s in shows {
             // A count over a character (a leaf's, `OnThinkCountDown`) or a
             // place (a seed's, `ccBoss08Seed::OnThinkCountDown`, QUA gcmn
@@ -973,6 +973,9 @@ impl AreaMode {
         }
     }
 
+    /// What the boss asked of the screen, the map and the menus this
+    /// frame: `scFadeDef->EntryFlash`, `EVENTAREAB0::SwitchLayer`, the
+    /// menus' lock and the cursor.
     fn boss_calls(&mut self, shows: &[piney_world::combat::Show]) {
         use piney_battle::boss::Out;
         use piney_world::combat::Show;

@@ -7,6 +7,8 @@
 //! afterwards by [`crate::render`].
 
 use piney_data::tables::kanji;
+use piney_data::volume::Volume;
+use piney_desktop::draw::kanji::slots;
 
 /// Which of `ccMenuCtrl`'s sprites (and the globals it draws with).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -173,6 +175,8 @@ pub struct Packet {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Spr {
     pub obj: Obj,
+    /// The disc whose code draws it.
+    pub volume: Volume,
     /// `ctrl`'s 0x20 bit (FacePanelDisp sets and clears it).
     pub flip: bool,
     /// `ctrl`'s 0x40 bit (the Controller page's arrows).
@@ -207,9 +211,10 @@ pub struct Spr {
 impl Spr {
     /// `new ccSprite` + `SetPrim(m, t)`: colour 128 grey, alpha 128,
     /// nothing queued.
-    pub fn new(obj: Obj, packet_max: usize) -> Self {
+    pub fn new(volume: Volume, obj: Obj, packet_max: usize) -> Self {
         Spr {
             obj,
+            volume,
             flip: false,
             flip_v: false,
             dx: 0.0,
@@ -415,17 +420,20 @@ pub fn make_signed_num(s: &mut Spr, n: i32, v: i64) {
     s.make_str(&text);
 }
 
-/// `ccKanji::SetClm(c, u, v, wi)` (0x0015edb0) for a kt 0 / 1 kanji
-/// (8 x 16 glyph cells): a row of `c` glyphs.
-pub fn set_clm(s: &mut Spr, c: i32, u: i32, v: i32, wi: i32) {
-    let (w, h) = (8, 16);
-    s.sx = (c * w) as f32;
-    s.su = c * w;
-    s.sy = h as f32;
-    s.sv = h;
-    s.wu = (u * w) << 4;
-    s.wv = (v * h) << 4;
-    s.wi = wi;
+/// `ccKanji::SetClm(slot, 0, 0, 1)` (0x0015edb0) for a kt 0 / 1 kanji: a
+/// slot of the menus' texts to a row ([`slots`]).
+pub fn slot_rows(s: &mut Spr) {
+    glyph_rows(s, slots::row_width(s.volume), 1);
+}
+
+/// `SetClm(n, 0, 0, wi)`: cells of `n` glyphs, `wi` to a row, a glyph 8 x 16
+/// texels, 14 x 16 on Japan's discs.
+pub fn set_clm(s: &mut Spr, n: i32, wi: i32) {
+    glyph_rows(s, n * s.volume.region().pick(8, 14), wi);
+}
+
+fn glyph_rows(s: &mut Spr, width: i32, wi: i32) {
+    s.set_grid(Grid::cells((width, 16), (0, 0), wi));
 }
 
 /// `ccKanji::SetClm(c, u, v, wi)` for a kt 2 / 3 kanji (12 x 20 glyph
@@ -465,7 +473,7 @@ mod tests {
 
     #[test]
     fn packets_advance() {
-        let mut s = Spr::new(Obj::MenuWindow, 4);
+        let mut s = Spr::new(Volume::Inf, Obj::MenuWindow, 4);
         s.sx = 14.0;
         s.make_packet(3);
         s.make_packet(4);

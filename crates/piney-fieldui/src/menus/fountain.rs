@@ -12,11 +12,12 @@ use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::Item;
 use crate::menus::getitem::sleep_others;
 use crate::menus::system::{extract_menu, push_msg_requests};
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{font_type, make_num, slot_rows};
 use crate::talk::{self, TalkReq};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target};
 use piney_data::le::Le;
 use piney_data::save::bag;
+use piney_data::volume::Region;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The two strings `FountainMenu3` builds its lines with (gcmn @13687,
@@ -98,9 +99,11 @@ fn checked(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
 }
 
 /// `OpenInfo(help[k]'s pieces, 0, grp, msg)`: the voice asked when `voice`.
+/// Japan's Vol. 1 writes two lines, the others three.
 fn info(m: &mut MenuCtrl, x: &mut Ctx, k: usize, voice: bool, change: bool) {
     let h = x.texts.fountain.help.get(k).cloned().unwrap_or_default();
-    let lines = [Some(h[0].as_slice()), Some(h[1].as_slice()), Some(h[2].as_slice()), None];
+    let third = (!x.texts.volume.first()).then_some(&h[2][..]);
+    let lines = [Some(&h[0][..]), Some(&h[1][..]), third, None];
     if change {
         m.change_info(x, lines);
     } else {
@@ -331,9 +334,11 @@ fn menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let rows = x.texts.dialog_default.clone();
             extract_menu(m, rows);
             let f = &x.texts.fountain;
-            let mut s = f.help[2][0].clone();
-            s.extend_from_slice(&x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff));
-            s.extend_from_slice(&f.question);
+            let item = x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff);
+            let s = match x.texts.volume.region() {
+                Region::America => [&f.help[2][0][..], &item, &f.question].concat(),
+                Region::Japan => [&item, &f.help[2][0][..]].concat(),
+            };
             line(m, x, &s);
             m.proccess += 1;
         }
@@ -582,9 +587,12 @@ fn info_change(m: &mut MenuCtrl, x: &mut Ctx, k: usize) {
 fn hold(m: &mut MenuCtrl, x: &mut Ctx) {
     talk::req(x, TalkReq::FountainParty(true));
     let f = &x.texts.fountain;
-    let mut s = f.thrown_head.clone();
-    s.extend_from_slice(&x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff));
-    s.extend_from_slice(&f.help[3][0]);
+    let item = x.texts.items.item_name(m.item_num >> 16, m.item_num & 0xffff);
+    let head = match x.texts.volume.region() {
+        Region::America => &f.thrown_head[..],
+        Region::Japan => b"",
+    };
+    let s = [head, &item, &f.help[3][0]].concat();
     line(m, x, &s);
     m.proccess += 1;
 }
@@ -650,7 +658,7 @@ pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
     } else {
         disp_square(&mut m.win, 11, i32::from(l.y), title);
     }
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     m.kanji.set_colour(7);
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
@@ -706,7 +714,7 @@ pub fn fountain_menu_disp3(m: &mut MenuCtrl, x: &mut Ctx) {
     push_slot(x.texts.volume, &mut buf, &name);
     m.setting_text[0] = buf;
     let k = &mut m.setting[0];
-    set_clm(k, 16, 0, 0, 1);
+    slot_rows(k);
     k.set_colour(7);
     k.set_alpha(a);
     k.dx = 60.0;

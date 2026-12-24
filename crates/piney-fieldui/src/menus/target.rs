@@ -7,6 +7,7 @@
 //! closes. The rules are in docs/engine/field-ui.md (TARGET).
 
 use piney_data::save::bag;
+use piney_data::volume::Region;
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, UseTail};
@@ -217,7 +218,9 @@ pub fn target_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         m.lists[i].disp = 4;
         if is_drain(u.skill) {
             let w = &texts.target_drain_warn;
-            m.msg.open_info([Some(&w[0]), Some(&w[1]), None, None], &msg_names);
+            // Japan's has a third line.
+            let third = Some(&w[2][..]).filter(|l| !l.is_empty());
+            m.msg.open_info([Some(&w[0]), Some(&w[1]), third, None], &msg_names);
         } else {
             m.msg.open_info([Some(&texts.target_warn), None, None, None], &msg_names);
         }
@@ -236,15 +239,26 @@ pub fn target_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         let sel = m.lists[i].select.max(0) as usize;
         x.change_target(cands.get(sel));
         sub_targets(m, &u, x);
-        // The help line: "Select target you wish to use <name>."
+        // The help: "Select target you wish to use" over "<name>."; one line
+        // in Japanese, the name first.
         let what_name = match prev {
             5 => u.item.map(|it| texts.items.item_name(i32::from(it.cat), i32::from(it.id))),
             4 => u.param.as_ref().map(|p| p.name.clone()),
             _ => None,
         };
         if let Some(mut line) = what_name {
-            line.extend_from_slice(&texts.target_info[1]);
-            m.msg.disp_msg(0x100, None, [Some(&texts.target_info[0]), Some(&line), None], &msg_names);
+            let [a, b] = &texts.target_info;
+            let lines = match texts.volume.region() {
+                Region::America => {
+                    line.extend_from_slice(b);
+                    [Some(&a[..]), Some(&line[..]), None]
+                }
+                Region::Japan => {
+                    line.extend_from_slice(a);
+                    [Some(&line[..]), None, None]
+                }
+            };
+            m.msg.disp_msg(0x100, None, lines, &msg_names);
         }
         if x.pushed_cancel() {
             x.se(SE_BACK);
@@ -324,6 +338,10 @@ pub fn use_tail(m: &mut MenuCtrl, t: UseTail, x: &mut Ctx) -> Option<Cont> {
         UseTail::Woken => {
             m.still = 0;
             x.req.push(Request::Still(false));
+            // Japan's Vol. 1 looks at the skill in the same frame.
+            if x.texts.volume.first() {
+                return use_tail(m, UseTail::Wait, x);
+            }
             crate::disp::disp(m, x);
             next(UseTail::Wait)
         }

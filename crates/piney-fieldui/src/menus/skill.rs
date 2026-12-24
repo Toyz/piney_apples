@@ -11,7 +11,7 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, PLCOL, SKILL_SLOTS};
 use crate::menus::check_operate;
 use crate::menus::system::push_msg_requests;
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::{Game, Volume};
@@ -86,29 +86,39 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 return Flow::Done;
             }
             if ok && sel >= 0 {
-                let refuse = |m: &mut MenuCtrl, wc: i16| {
-                    m.menu_status = 3;
-                    m.drain_status = 3;
-                    m.wait_count = wc;
-                    m.proccess += 1;
-                };
-                if x.world.game.area == 0 {
-                    refuse(m, 0);
-                    return Flow::Done;
-                }
+                let first = x.texts.volume.first();
                 let cost = x.texts.items.skill(i32::from(sel)).map_or(0, |p| p.cost);
                 let sp = x.world.player().map_or(0, |p| p.sp);
-                if i32::from(sp) < cost {
-                    refuse(m, 1);
+                let refused = if x.world.game.area == 0 {
+                    Some(0)
+                } else if i32::from(sp) < cost {
+                    Some(1)
+                } else if !(2..=5).contains(&sel) {
+                    None
+                } else if first {
+                    // Japan's Vol. 1 knows no promise, and shuts the menu
+                    // without a word.
+                    if !check_operate(x, 17, 0) {
+                        m.drain_status = 3;
+                        return m.close_menu(x);
+                    }
+                    None
+                } else {
+                    let held = !check_operate(x, 17, 0) || x.save.save.u8(items::EVENT_STATUS + 40) != 0;
+                    held.then(|| drain_blocked_help(x.texts.volume))
+                };
+                let Some(why) = refused else {
+                    m.change_menu_to(65);
+                    return Flow::Done;
+                };
+                m.menu_status = 3;
+                m.drain_status = 3;
+                m.wait_count = why;
+                m.proccess += 1;
+                // Japan's Vol. 1 still writes the skill's line this frame.
+                if !first {
                     return Flow::Done;
                 }
-                if (2..=5).contains(&sel) && (!check_operate(x, 17, 0) || x.save.save.u8(items::EVENT_STATUS + 40) != 0)
-                {
-                    refuse(m, drain_blocked_help(x.texts.volume));
-                    return Flow::Done;
-                }
-                m.change_menu_to(65);
-                return Flow::Done;
             }
             let names = x.save.names();
             match x.texts.items.skill(i32::from(sel)).filter(|_| sel >= 0) {
@@ -198,7 +208,7 @@ pub fn tab_frame(m: &mut MenuCtrl, x: &Ctx, tag: &[u8], item_page: bool) {
     m.win.cx = 0.0;
     m.win.cy = 0.0;
     if m.kanji_alpha > 0 {
-        set_clm(&mut m.kanji, 16, 0, 0, 1);
+        slot_rows(&mut m.kanji);
         m.kanji.dx = from_int((i32::from(l.page) + 2) * 14 + 39);
         m.kanji.dy = 84.0;
         m.kanji.make_packet(0);
@@ -241,8 +251,8 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.kanji_alpha <= 0 {
         return;
     }
-    set_clm(&mut m.setting[0], 16, 0, 0, 1);
-    set_clm(&mut m.setting[1], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[0]);
+    slot_rows(&mut m.setting[1]);
     font_type(&mut m.font, 1);
     let dy = i32::from(m.lists[i].dy);
     let sp = who.as_ref().map_or(0, |c| c.sp);

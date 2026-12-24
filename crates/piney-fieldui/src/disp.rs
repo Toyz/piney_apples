@@ -12,7 +12,7 @@ use piney_desktop::eef::{add, div, from_int, mul, sub, to_int};
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
-use crate::spr::{Anchor, Grid, Obj, Spr, font_type, make_num, set_clm};
+use crate::spr::{Anchor, Grid, Obj, Spr, font_type, make_num, slot_rows};
 use crate::window::{
     self, SelectBox, disp_button, disp_square, disp_square_sb, disp_square_tag, disp_target, set_type,
 };
@@ -154,6 +154,7 @@ fn fade(status: &mut i16, alpha: &mut i32, step_in: i32, top: i32) {
 
 /// `ccMenuCtrl::Disp`.
 pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
+    let first = m.volume.first();
     // Each Extract leaves its kanji's kt at 0 again (the Flag Race's page
     // sets 3 for its stars).
     m.setting_kt = [0; 8];
@@ -243,10 +244,11 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     // The minimap.
     fade(&mut m.map_status, &mut m.map_alpha, 15, 128);
-    x.req.push(Request::MapAlpha(div(from_int(m.map_alpha), 128.0)));
+    let map_alpha = if x.world.eye_view { 0 } else { m.map_alpha };
+    x.req.push(Request::MapAlpha(div(from_int(map_alpha), 128.0)));
     // The bracelet's gauge.
     fade(&mut m.drain_status, &mut m.drain_alpha, 15, 128);
-    if x.save.save.bytes()[0x64f8 + 40] != 0 {
+    if !first && x.save.save.bytes()[0x64f8 + 40] != 0 {
         m.drain_alpha = 0;
     }
     if m.drain_alpha != 0 {
@@ -339,7 +341,8 @@ pub fn noiz(m: &mut MenuCtrl, x: &mut Ctx, n: Noise) {
 
 /// `Disp`'s `interNoiz` (INF 0x00522220 - 0x005223e4; MUT 0x005403c8 -
 /// 0x005406fc, the same on Outbreak and Quarantine), before `ccNoiz::Draw`:
-/// 2 is one `SetNoiz(12, 12, 12)` burst; Infection's 3 in town 4 and, from
+/// 2 is one `SetNoiz(12, 12, 12)` burst; Infection's 3 in town 4 (any level
+/// there on Japan's Vol. 1) and, from
 /// Mutation on, the event levels 3 - 5 make their own noise; otherwise, on
 /// a Grunty or with no menu, ban or event, a one-in-four chance every 64th
 /// frame, and in a menu but Data Drain's (66) and the gate hack's (62) the
@@ -357,7 +360,7 @@ fn inter_noiz(m: &mut MenuCtrl, x: &mut Ctx) {
     let g = x.world.game;
     let count = x.count;
     if !x.texts.volume.later() {
-        if level == 3 && g.area == 0 && g.town == 4 {
+        if (level == 3 || m.volume.first()) && g.area == 0 && g.town == 4 {
             if count & 0xf == 0 {
                 let a = m.rng.rand(&mut x.save.main.gens.rand) % 10 + 4;
                 let c = m.rng.rand(&mut x.save.main.gens.rand) % 10 + 4;
@@ -410,7 +413,7 @@ fn inter_noiz(m: &mut MenuCtrl, x: &mut Ctx) {
             let n = m.rng.rand(&mut x.save.main.gens.rand) % 9 + 4;
             noiz(m, x, Noise::Set(n, n, n));
         }
-    } else if m.menu != 66 && m.menu != 62 {
+    } else if m.menu != 66 && (m.menu != 62 || m.volume.first()) {
         noiz(m, x, Noise::Set(0, 0, 0));
     }
 }
@@ -452,11 +455,13 @@ fn drain_gauge(m: &mut MenuCtrl, x: &mut Ctx) {
         if v >= 13 {
             v = 24 - v;
         }
-        d.sx = 112.0;
+        // "WARNING" in America's letters, wider than Japan's Vol. 1's.
+        let w = if m.volume.first() { 80 } else { 112 };
+        d.sx = from_int(w);
         d.sy = 32.0;
-        d.su = 112;
+        d.su = w;
         d.sv = 32;
-        d.cx = -56.0;
+        d.cx = from_int(-w / 2);
         d.cy = -16.0;
         let f = add(1.0, div(from_int(v), 40.0));
         d.sx = mul(d.sx, f);
@@ -563,7 +568,7 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
             m.win.set_alpha(m.alpha);
             m.win.cx = 0.0;
             m.win.cy = 0.0;
-            set_clm(&mut m.kanji, 16, 0, 0, 1);
+            slot_rows(&mut m.kanji);
             m.kanji.set_colour(7);
             m.kanji.set_alpha(m.kanji_alpha);
             m.kanji.dx = from_int((i32::from(l.page) + 2) * 14 + 39);
@@ -585,7 +590,7 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
             );
         }
         11 => {
-            let wx = 256 - 7 * (i32::from(l.x) + 2);
+            let wx = if m.volume.first() { 200 } else { 256 - 7 * (i32::from(l.x) + 2) };
             m.win.dx = from_int(wx);
             m.win.dy = 248.0;
             disp_square(&mut m.win, i32::from(l.x), i32::from(l.y), None);
@@ -596,7 +601,7 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
     if l.disp == 4 || l.disp == 9 {
         return;
     }
-    set_clm(&mut m.kanji, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji);
     let mut sel = i32::from(l.select);
     if l.disp != 11 && l.y < l.my {
         sel -= i32::from(l.dy);
@@ -651,9 +656,9 @@ fn targets(v: piney_data::volume::Volume) -> u32 {
 }
 
 /// nameKanji's text: the target's name, its action, the party's names,
-/// then the town's face name or a foe's immunity ("Fire Tol."), then "You
-/// have new mail." (0x0051e78c - 0x0051eca0), extracted into nameKanji
-/// and nameKanjiPr every frame.
+/// then the town's face name or a foe's immunity ("Fire Tol.";
+/// [`CharInfo::tolerance`]), then "You have new mail." (0x0051e78c -
+/// 0x0051eca0), extracted into nameKanji and nameKanjiPr every frame.
 fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
     let mut buf = Vec::new();
     match target {
@@ -686,7 +691,8 @@ fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         let n = member_name(x, i32::from(m.face_num));
         push_slot(x.texts.volume, &mut buf, &n);
     } else {
-        let piece = target.and_then(CharInfo::tolerance).and_then(|(k, _)| x.texts.kyvia_status.get(k));
+        let tolerance = target.and_then(|t| if m.volume.first() { t.boss_tolerance() } else { t.tolerance() });
+        let piece = tolerance.and_then(|(k, _)| x.texts.kyvia_status.get(k));
         push_slot(x.texts.volume, &mut buf, piece.map_or(&b""[..], |p| p));
     }
     buf.extend_from_slice(&x.texts.new_mail);
@@ -696,17 +702,22 @@ fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
     }
     m.name_text = buf.clone();
     m.name_pr_text = buf;
-    set_clm(&mut m.name, 16, 0, 0, 1);
-    set_clm(&mut m.name_pr, 16, 0, 0, 1);
+    slot_rows(&mut m.name);
+    slot_rows(&mut m.name_pr);
 }
 
 /// The target cursor and targetAlpha (0x0051ecbc - 0x0051f610); every
-/// path ends with subTarget cleared.
+/// path ends with subTarget cleared, but on Japan's Vol. 1, which clears
+/// only the ones it goes over. There the eye view has no cursor, and the
+/// frame's edge holds it, not 16 inside.
 fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
-    let Some(t) = target.filter(|_| m.target_forbid == 0) else {
+    let first = m.volume.first();
+    let Some(t) = target.filter(|_| m.target_forbid == 0 && !x.world.eye_view) else {
         m.target_alpha = 0;
         m.cursol_target = 0;
-        m.sub_target = [0; 16];
+        if !first {
+            m.sub_target = [0; 16];
+        }
         return;
     };
     let is_cmnd = x.target.as_ref().is_some_and(|c| c.handle == t.handle)
@@ -717,7 +728,9 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
             m.target_alpha = 0;
         }
         m.cursol_target = 0;
-        m.sub_target = [0; 16];
+        if !first {
+            m.sub_target = [0; 16];
+        }
         return;
     }
     if t.is(targets(x.texts.volume)) && m.cursol_off == 0 {
@@ -756,8 +769,8 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         f20 = if m.cursol_init != 0 && ca < 8 { mul(sub(9.0, f20), 10.0) } else { add(div(sub(32.0, f20), 3.0), 8.0) };
         f20 = div(f20, 16.0);
         if let Some((mut px, mut py)) = t.tag {
-            px = px.clamp(16, 496);
-            py = py.clamp(16, 440);
+            (px, py) =
+                if first { (px.clamp(0, 512), py.clamp(0, 448)) } else { (px.clamp(16, 496), py.clamp(16, 440)) };
             let c = &mut m.target;
             c.set_grid(Grid::cells((14, 16), (1584, 2048), 4));
             c.cx = 0.0;
@@ -807,8 +820,8 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         }
         // An area skill's other targets (subTarget, filled each frame by
         // TargetMenu or ChatMenu3): the diamond's cell square, smaller,
-        // at each one's tag point (0.45 of its height), x held to 0..512
-        // and y to 16..448 (0x0051f3d8 - 0x0051f588).
+        // at each one's tag point, x held to 0..512 and y to 16..448, from 0
+        // on Japan's Vol. 1 (0x0051f3d8 - 0x0051f588).
         let c = &mut m.target;
         c.set_grid(Grid::cells((24, 24), (2464, 2048), 1).drawn(20.0, 20.0));
         c.cx = -10.0;
@@ -823,21 +836,27 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         for h in m.sub_target.into_iter().filter(|&h| h != 0) {
             let Some((px, py)) = chains().find(|c| c.handle == h).and_then(|c| c.tag) else { continue };
             c.dx = from_int(px.clamp(0, 512));
-            c.dy = from_int(py.clamp(16, 448));
+            c.dy = from_int(py.clamp(if first { 0 } else { 16 }, 448));
             c.make_packet(0);
         }
+        m.sub_target = [0; 16];
     }
     m.target_alpha += 24;
     if m.target_alpha >= 129 {
         m.target_alpha = 128;
     }
-    m.sub_target = [0; 16];
+    if !first {
+        m.sub_target = [0; 16];
+    }
 }
 
 /// The target's window: its frame and name, the action button, its HP
-/// and SP, condition icons (0x0051f614 - 0x0052063c).
+/// and SP, condition icons (0x0051f614 - 0x0052063c). Japan's Vol. 1 sets
+/// its texts one or two units higher.
 fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     let ta = m.target_alpha;
+    let first = m.volume.first();
+    let (name_y, rise) = if first { (101.0, 2.0) } else { (102.0, 0.0) };
     m.win.set_colour(7);
     m.win.set_alpha(ta);
     m.win.dx = 35.0;
@@ -848,7 +867,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     m.name.set_colour(7);
     m.name.set_alpha(ta);
     m.name.dx = 60.0;
-    m.name.dy = 102.0;
+    m.name.dy = name_y;
     m.name.make_packet(0);
     if m.check_menu_type() == -1 && m.pl_attack == 0 && x.world.player_skill == 0 && !x.world.player_attacking {
         if t.is(6) {
@@ -858,6 +877,7 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
         } else {
             (m.win.dx, m.win.dy, m.name.dx, m.name.dy) = (47.0, 132.0, 59.0, 126.0);
         }
+        m.name.dy = sub(m.name.dy, rise);
         let act = x.assign(0);
         let b = if act & 0x10 != 0 {
             1
@@ -924,7 +944,8 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
         make_num(&mut m.font, n, i32::from(t.max_sp));
     } else if t.is(0xe0) && t.attribute >= 0 {
         let c = &mut m.item_icon;
-        c.set_grid(Grid::cells((18, 20), (896, 0x1500), 4));
+        // Vol. 1 of Japan draws the menus' own small icons, a quarter larger.
+        c.set_grid(if first { Grid::ATTR_ICONS.drawn(17.5, 20.0) } else { Grid::cells((18, 20), (896, 0x1500), 4) });
         c.set_colour(7);
         c.set_alpha(ta);
         c.dx = 37.0;
@@ -933,14 +954,16 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     }
     m.win.set_colour(7);
     crate::panel::condition_icons(m, t, 39.0, 63.0, ta);
-    if x.world.game.area != 0 && t.is(0xe0) && t.exdefense != 0 {
+    let tolerant = if first { t.is(0x80) && t.boss_tolerance().is_some() } else { t.is(0xe0) && t.exdefense != 0 };
+    if x.world.game.area != 0 && tolerant {
         tolerance(m, t, ta);
     }
 }
 
 /// A foe's immunity right of its HP (0x005202e4 - 0x0052063c): nameKanji's
 /// sixth line in colour 23, pulsing with the cursor, and struck through
-/// (a bar the text's width) once the defence is lowered.
+/// (a bar the text's width) once the defence is lowered; never on Japan's
+/// Vol. 1.
 fn tolerance(m: &mut MenuCtrl, t: &CharInfo, ta: i32) {
     let c = m.cursol_alpha;
     let pulse = match c {
@@ -951,8 +974,11 @@ fn tolerance(m: &mut MenuCtrl, t: &CharInfo, ta: i32) {
     m.name.set_colour(23);
     m.name.set_alpha(pulse.min(ta));
     m.name.dx = 145.0;
-    m.name.dy = 122.0;
+    m.name.dy = if m.volume.first() { 120.0 } else { 122.0 };
     m.name.make_packet(5);
+    if m.volume.first() {
+        return;
+    }
     let Some((k, true)) = t.tolerance() else { return };
     // The pieces' widths: "Physical Tol." 88 ... "Darkness Tol." 94.
     const WIDTH: [f32; 8] = [88.0, 68.0, 72.0, 72.0, 60.0, 64.0, 86.0, 94.0];
@@ -996,7 +1022,8 @@ fn bars(s: &mut Spr, now: i32, max: i32, y: f32, rgb: [u8; 3], a: i32) {
     }
 }
 
-/// The party panels (0x00520640 - 0x00520ad0).
+/// The party panels (0x00520640 - 0x00520ad0), none of them in the eye
+/// view of Japan's Vol. 1.
 fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
     match m.panel_status {
         0 => m.panel_alpha = 0,
@@ -1024,7 +1051,7 @@ fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
         m.panel_bure[i] = m.panel_bure[i].saturating_sub(1);
         m.panel_flash[i] = m.panel_flash[i].saturating_sub(1);
     }
-    if m.panel_alpha <= 0 {
+    if m.panel_alpha <= 0 || x.world.eye_view {
         return;
     }
     let pa = m.panel_alpha;
@@ -1080,7 +1107,9 @@ fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
 const PARTY_ICONS_Y: i32 = 320;
 
 /// The enemies' life bars over them, or "ENEMY" and an arrow at the
-/// screen's edge (0x00520ae4 - 0x00521440).
+/// screen's edge (0x00520ae4 - 0x00521440). Japan's Vol. 1 has none in the
+/// eye view, holds a bar's height alone, and to 336, and puts a protect
+/// break's mark by a point of its own.
 fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
     let fly = &mut m.fly;
     font_type(fly, 2);
@@ -1090,14 +1119,16 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
         v = 30 - v;
     }
     fly.set_alpha((v * 80) / 15 + 80);
-    if m.target_forbid != 0 {
+    if m.target_forbid != 0 || x.world.eye_view {
         return;
     }
+    let first = m.volume.first();
     let list: Vec<CharInfo> =
         x.world.sorted.iter().filter(|c| c.is(0xe0) && c.condition[0] == 0).take(12).cloned().collect();
     for c in list.iter().rev() {
         if c.bar_res == 1 {
-            let (px, py) = (c.bar.0.clamp(26, 486), c.bar.1.clamp(90, 436));
+            let (px, py) =
+                if first { (c.bar.0, c.bar.1.clamp(0, 336)) } else { (c.bar.0.clamp(26, 486), c.bar.1.clamp(90, 436)) };
             let d = c.cmnd_dist;
             let s4 = if d < 400.0 {
                 128
@@ -1126,14 +1157,14 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
                 e.set_alpha(a);
                 e.make_packet(0);
             }
-            if c.pp != 0 && c.pp < 240 {
-                let py2 = c.bar.1.clamp(94, 436);
+            let mark = if first { c.marks.broken } else { Some((c.bar.0, c.bar.1.clamp(94, 436))) };
+            if let Some((mx, my)) = mark.filter(|_| c.pp != 0 && c.pp < 240) {
                 let p = &mut m.protect_spr;
                 p.set_grid(Grid::cells((128, 40), (0, 3072), 1).drawn(96.0, 32.0));
                 p.set_colour(7);
                 p.set_alpha(s4);
-                p.dx = from_int(c.bar.0 - 48);
-                p.dy = from_int(py2 + 8);
+                p.dx = from_int(mx - 48);
+                p.dy = from_int(my + 8);
                 p.make_packet(0);
             }
             continue;
@@ -1157,8 +1188,13 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 /// The protect marks over characters `SetProtect` named (0x00521448 -
-/// 0x0052170c).
+/// 0x0052170c). While the events forbid menus Japan's Vol. 1 leaves their
+/// clocks too.
 fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
+    let first = m.volume.first();
+    if first && m.forbid != 0 {
+        return;
+    }
     for k in 0..12 {
         if m.protect_cnt[k] == 0 {
             continue;
@@ -1173,9 +1209,12 @@ fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
             m.protect_cnt[k] = 0;
             continue;
         };
-        if c.bar_res != 1 {
-            continue;
-        }
+        let at = if first {
+            c.marks.protect.map(|(px, py)| (px, py + 48))
+        } else {
+            (c.bar_res == 1).then(|| (c.bar.0, c.bar.1.clamp(94, 436) + 8))
+        };
+        let Some((px, py)) = at else { continue };
         let d = c.cmnd_dist;
         let a = if d < 400.0 {
             128
@@ -1184,15 +1223,66 @@ fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
         } else {
             to_int(mul(112.0, div(sub(2200.0, d), 1800.0))) + 16
         };
-        let py = c.bar.1.clamp(94, 436);
         let p = &mut m.protect_spr;
         p.set_grid(Grid::cells((128, 40), (2048, 0), 1));
         p.set_alpha(a);
-        p.dx = from_int(c.bar.0 - 64);
-        p.dy = from_int(py + 8);
+        p.dx = from_int(px - 64);
+        p.dy = from_int(py);
         p.make_packet(i32::from(m.protect[k]));
     }
 }
+
+/// A piece of a battle banner: its cells, where they are held, and how much
+/// larger they are drawn.
+struct BannerPiece {
+    grid: Grid,
+    centre: (f32, f32),
+    scale: (f32, f32),
+}
+
+impl BannerPiece {
+    const fn new(grid: Grid, centre: (f32, f32), scale: (f32, f32)) -> Self {
+        BannerPiece { grid, centre, scale }
+    }
+
+    fn set(&self, e: &mut Spr) {
+        e.set_grid(self.grid);
+        (e.cx, e.cy) = self.centre;
+        e.sx = mul(e.sx, self.scale.0);
+        e.sy = mul(e.sy, self.scale.1);
+        e.cx = mul(e.cx, self.scale.0);
+        e.cy = mul(e.cy, self.scale.1);
+    }
+}
+
+/// The region's banners: what waits along the top while a fight is on, and
+/// the pieces that announce it, each with whether it slides right (the rest
+/// left), its height, and whether the fight's kind picks its cell.
+struct Banners {
+    band: BannerPiece,
+    pieces: &'static [(BannerPiece, bool, f32, bool)],
+}
+
+/// America's one line in capitals.
+static BANNERS: Banners = Banners {
+    band: BannerPiece::new(Grid::cells((192, 32), (0, 2560), 1), (-92.0, -16.0), (1.0, 1.0)),
+    pieces: &[
+        (BannerPiece::new(Grid::cells((144, 32), (0, 2560), 1), (-92.0, -8.0), (1.8, 2.0)), false, 176.0, false),
+        (BannerPiece::new(Grid::cells((48, 32), (2304, 2560), 2), (52.0, -8.0), (1.8, 2.0)), false, 176.0, true),
+    ],
+};
+
+/// Japan's Vol. 1's: a line in capitals going left over one of its own
+/// characters going right.
+static FIRST_BANNERS: Banners = Banners {
+    band: BannerPiece::new(Grid::cells((80, 16), (2688, 2560), 1), (-40.0, -8.0), (2.0, 2.0)),
+    pieces: &[
+        (BannerPiece::new(Grid::cells((80, 16), (2688, 2560), 1), (-56.0, -8.0), (2.0, 2.0)), false, 176.0, false),
+        (BannerPiece::new(Grid::cells((32, 16), (2688, 2816), 2), (24.0, -8.0), (2.0, 2.0)), false, 176.0, true),
+        (BannerPiece::new(Grid::cells((56, 32), (0, 2560), 1), (-56.0, -16.0), (2.0, 2.0)), true, 240.0, false),
+        (BannerPiece::new(Grid::cells((56, 32), (896, 2560), 2), (0.0, -16.0), (2.0, 2.0)), true, 240.0, true),
+    ],
+};
 
 /// The battle banner as a fight starts, and the band while one waits
 /// (0x00521754 - 0x00521dc0).
@@ -1201,6 +1291,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
     if g.in_battle == 0 || m.forbid != 0 || x.world.event_status != 0 || x.world.boss_entry >= 0 {
         return;
     }
+    let banners = if m.volume.first() { &FIRST_BANNERS } else { &BANNERS };
     let c = g.in_battle_cnt;
     if c == 0 {
         if g.in_battle != 1 {
@@ -1209,9 +1300,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
         let e = &mut m.ene_life;
         e.set_colour(2);
         e.set_alpha(blink);
-        e.set_grid(Grid::cells((192, 32), (0, 2560), 1));
-        e.cx = -92.0;
-        e.cy = -16.0;
+        banners.band.set(e);
         let bc = from_int(i32::from(m.battle_cnt));
         for base in [128.0, 384.0, 640.0] {
             e.dx = sub(base, div(mul(256.0, bc), 48.0));
@@ -1252,27 +1341,12 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
         code = 1;
     }
     e.set_alpha(s4);
-    e.set_grid(Grid::cells((144, 32), (0, 2560), 1));
-    e.cx = -92.0;
-    e.cy = -8.0;
-    e.sx = mul(e.sx, 1.8);
-    e.sy = mul(e.sy, 2.0);
-    e.cx = mul(e.cx, 1.8);
-    e.cy = mul(e.cy, 2.0);
-    let x0 = sub(256.0, f1);
-    e.dx = x0;
-    e.dy = 176.0;
-    e.make_packet(0);
-    e.set_grid(Grid::cells((48, 32), (2304, 2560), 2));
-    e.cx = 52.0;
-    e.cy = -8.0;
-    e.sx = mul(e.sx, 1.8);
-    e.sy = mul(e.sy, 2.0);
-    e.cx = mul(e.cx, 1.8);
-    e.cy = mul(e.cy, 2.0);
-    e.dx = x0;
-    e.dy = 176.0;
-    e.make_packet(code);
+    for (piece, right, y, by_kind) in banners.pieces {
+        piece.set(e);
+        e.dx = if *right { add(256.0, f1) } else { sub(256.0, f1) };
+        e.dy = *y;
+        e.make_packet(if *by_kind { code } else { 0 });
+    }
     e.set_colour(7);
     e.cx = 0.0;
     e.cy = 0.0;
@@ -1319,8 +1393,11 @@ fn new_mail(m: &mut MenuCtrl, x: &mut Ctx) {
     m.name.dx = 44.0;
     m.name.dy = 16.0;
     m.name.make_packet(6);
-    m.name.dx = 164.0;
-    m.name.dy = 16.0;
+    // Vol. 1 of Japan leaves the second slot where the first ends.
+    if !m.volume.first() {
+        m.name.dx = 164.0;
+        m.name.dy = 16.0;
+    }
     m.name.make_packet(7);
 }
 

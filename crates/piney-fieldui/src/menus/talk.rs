@@ -18,7 +18,7 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::menus::{breeder, equip, merchant};
-use crate::spr::{make_num, set_clm};
+use crate::spr::{make_num, slot_rows};
 use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::SelectBox;
 use crate::window::disp_square_w2;
@@ -1175,7 +1175,7 @@ pub fn present_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let fr = x.frame_rate;
     m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: from_int(s1), y: from_int(s0), w: 8, sn: 0, alpha: a, df: 6 }, fr);
     m.kanji_pr_text = x.texts.talk.shop.shop_str.clone();
-    set_clm(&mut m.kanji_pr, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji_pr);
     m.kanji_pr.set_colour(7);
     m.kanji_pr.set_alpha(a);
     m.kanji_pr.dx = from_int(s1 + 14);

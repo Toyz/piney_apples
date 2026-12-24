@@ -9,29 +9,35 @@
 
 use piney_desktop::eef::from_int;
 
+use piney_battle::rules::item::{grunty_called, item_useful};
 use piney_data::save::bag;
+use piney_data::volume::{Region, Volume};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, open_info2, pers};
 use crate::menus::system::extract_menu;
-use crate::spr::{font_type, make_num, set_clm};
+use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
 
-/// `saveData.impItemList` (+0xcfc): how many of each key item.
-pub const IMP_ITEMS: usize = 291;
+/// `saveData.impItemList` (+0xcfc): how many of each key item, 287 kinds on
+/// Japan's Vol. 1.
+pub fn key_items(volume: Volume) -> usize {
+    if volume.first() { 287 } else { 291 }
+}
 /// The Grunty Flute and the Ryu Books.
 pub const GRUNTY_FLUTE: i16 = 49;
 pub const RYU_BOOKS: std::ops::Range<i16> = 273..281;
 
 /// `SetImportantItemList(page, list, 0)` (0x005274f0): the key items held
-/// on a page, `{id, 15, count}` each; the rest of the 291 empty.
-pub fn important_list(save: &piney_desktop::SaveState, page: i32) -> Vec<Item> {
-    let mut out = vec![Item::NONE; IMP_ITEMS];
+/// on a page, `{id, 15, count}` each; the rest of the list empty.
+pub fn important_list(volume: Volume, save: &piney_desktop::SaveState, page: i32) -> Vec<Item> {
+    let kinds = key_items(volume);
+    let mut out = vec![Item::NONE; kinds];
     let mut n = 0;
-    for id in 0..IMP_ITEMS {
+    for id in 0..kinds {
         let count = save.save.u8(items::IMP_ITEM_LIST + id) as i8;
         if count <= 0 {
             continue;
@@ -54,7 +60,7 @@ pub fn important_list(save: &piney_desktop::SaveState, page: i32) -> Vec<Item> {
 /// `SetImportantItemList(page, list, 1)`: the list and its count fitted.
 fn important_list_fit(m: &mut MenuCtrl, x: &Ctx) -> Vec<Item> {
     let i = m.cur();
-    let list = important_list(x.save, i32::from(m.lists[i].page));
+    let list = important_list(x.texts.volume, x.save, i32::from(m.lists[i].page));
     let n = list.iter().filter(|it| it.cat >= 0).count() as i16;
     items::fit_list(&mut m.lists[i], n);
     list
@@ -127,7 +133,7 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 Some(true) if it.cat >= 0 => {
                     let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-                    let useful = items::check_item_useful(cat, id);
+                    let useful = item_useful(x.texts.volume, cat, id);
                     let g = x.world.game;
                     if useful == 0 {
                         m.menu_status = 3;
@@ -140,11 +146,15 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                         refuse(m, 1);
                     } else if useful == 2 {
                         m.menu_status = 3;
+                        let first = x.texts.volume.first();
                         if cat == 15 && it.id == GRUNTY_FLUTE {
-                            if g.area == 1 && (g.field == 13 || g.field == 67) {
+                            if g.area == 1 && !first && (g.field == 13 || g.field == 67) {
                                 refuse(m, 4);
                             } else if g.in_battle != 0 {
                                 refuse(m, 5);
+                            } else if g.area == 1 && first {
+                                // ccUseItemRequest picks the Grunty.
+                                m.proccess += 1;
                             } else if g.area == 1 {
                                 m.proccess = 20;
                             } else if g.area == 2 && (g.dungeon_type == 8 || g.dungeon_type == 9) {
@@ -174,6 +184,11 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = important_list_fit(m, x);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let me = x.world.player().map_or(0, |p| p.handle);
+            if x.texts.volume.first() {
+                // Any key item used shuts the menu.
+                crate::menus::useitem::call(m, x, me, it.code(), crate::menus::useitem::Resume::Shut);
+                return Flow::Done;
+            }
             if it.cat == 15 && it.id == GRUNTY_FLUTE {
                 x.req.push(Request::UseItem { target: me, code: it.code() });
                 return personal::close(m, x);
@@ -203,26 +218,18 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if m.menu_status != 0 {
                 return Flow::Done;
             }
-            let mut slot = m.rng.rand(&mut x.save.main.gens.rand).rem_euclid(3) as usize;
-            let mut found = -1;
-            for _ in 0..3 {
-                if let Some(n) = x.world.pg_adult[slot].filter(|&n| n >= 0) {
-                    found = n;
-                    break;
-                }
-                slot = (slot + 1) % 3;
-            }
-            if found < 0 {
+            let roll = m.rng.rand(&mut x.save.main.gens.rand);
+            let Some(found) = grunty_called(&x.world.pg_adult, roll) else {
                 let w = x.texts.pers.grunty_warn.clone();
                 open_info2(m, x, &w);
                 m.wait_count = 0;
                 m.proccess += 1;
                 return Flow::Done;
-            }
+            };
             // ccUseItemRequest(plw, plw, 0xf0031, n): the ride, then the
             // menu shuts.
             let me = x.world.player().map_or(0, |p| p.handle);
-            crate::menus::useitem::call_arg(m, x, me, 0xf_0031, found, crate::menus::useitem::Resume::Flute);
+            crate::menus::useitem::call_arg(m, x, me, 0xf_0031, found, crate::menus::useitem::Resume::Shut);
             return Flow::Done;
         }
         21 | 11 => {
@@ -338,7 +345,7 @@ fn grunty_call(m: &mut MenuCtrl, x: &mut Ctx, i: usize) -> Flow {
     let found = x.world.pg_adult.iter().flatten().nth(at).copied().unwrap_or(-1);
     m.lists[i].select = m.temp[0] as i16;
     let me = x.world.player().map_or(0, |p| p.handle);
-    crate::menus::useitem::call_arg(m, x, me, 0xf_0031, found, crate::menus::useitem::Resume::Flute);
+    crate::menus::useitem::call_arg(m, x, me, 0xf_0031, found, crate::menus::useitem::Resume::Shut);
     Flow::Done
 }
 
@@ -370,7 +377,7 @@ pub fn book_fade(m: &mut MenuCtrl, id: i32, x: &mut Ctx) -> Option<crate::ctrl::
 /// Whether ImportantItemMenuDisp greys a key item.
 fn key_item_greyed(x: &Ctx, it: Item) -> bool {
     let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-    let useful = items::check_item_useful(cat, id);
+    let useful = item_useful(x.texts.volume, cat, id);
     let g = x.world.game;
     if useful == 0 {
         return true;
@@ -383,7 +390,9 @@ fn key_item_greyed(x: &Ctx, it: Item) -> bool {
     }
     let mut grey = false;
     if cat == 15 && it.id == GRUNTY_FLUTE {
-        grey = g.in_battle != 0 || g.area != 1 || g.field == 13 || g.field == 67;
+        // Japan's Vol. 1 bars it from no field.
+        let barred = !x.texts.volume.first() && (g.field == 13 || g.field == 67);
+        grey = g.in_battle != 0 || g.area != 1 || barred;
     }
     if cat == 15 && RYU_BOOKS.contains(&it.id) && g.area != 0 {
         grey = true;
@@ -416,7 +425,7 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.cx = 0.0;
     m.win.cy = 0.0;
     if m.kanji_alpha > 0 {
-        set_clm(&mut m.kanji, 16, 0, 0, 1);
+        slot_rows(&mut m.kanji);
         m.kanji.set_colour(7);
         m.kanji.set_alpha(m.kanji_alpha);
         m.kanji.dx = from_int((i32::from(l.page) + 2) * 14 + 39);
@@ -439,12 +448,12 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         },
         fr,
     );
-    let list = important_list(x.save, i32::from(l.page));
+    let list = important_list(x.texts.volume, x.save, i32::from(l.page));
     if m.kanji_alpha <= 0 {
         return;
     }
-    set_clm(&mut m.setting[0], 16, 0, 0, 1);
-    set_clm(&mut m.setting[1], 16, 0, 0, 1);
+    slot_rows(&mut m.setting[0]);
+    slot_rows(&mut m.setting[1]);
     font_type(&mut m.font, 1);
     let dy = i32::from(l.dy);
     let mut buf = Vec::new();
@@ -455,7 +464,13 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
         push_slot(x.texts.volume, &mut buf, &name);
-        let c = if key_item_greyed(x, it) { 0 } else { 7 };
+        let grey = key_item_greyed(x, it);
+        if x.texts.volume.first() {
+            // A bit a place in the list, as on ITEM.
+            let bit = 1u32.wrapping_shl(k as u32);
+            m.reverse_head = if grey { m.reverse_head | bit } else { m.reverse_head & !bit };
+        }
+        let c = if grey { 0 } else { 7 };
         m.setting[kanji].set_colour(c);
         m.font.set_colour(c);
         m.setting[kanji].set_alpha(m.kanji_alpha);
@@ -612,16 +627,13 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let list = throw_list(m, x, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            let mut text = x.texts.item_help.get(7).map(|h| h[0].clone()).unwrap_or_default();
-            text.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(
-                x.texts.volume,
-                i32::from(m.wait_count),
-                16,
-                0,
-            ));
-            text.extend_from_slice(b" #G");
-            text.extend_from_slice(&x.texts.items.item_name(i32::from(it.cat), i32::from(it.id)));
-            text.extend_from_slice(b"#W.");
+            let h = x.texts.item_help.get(7).cloned().unwrap_or_default();
+            let count = piney_desktop::draw::kanji::dec2sjis(x.texts.volume, i32::from(m.wait_count), 16, 0);
+            let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
+            let text = match x.texts.volume.region() {
+                Region::America => [&h[0], &count[..], b" #G", &name, b"#W."].concat(),
+                Region::Japan => [b"#G", &name[..], &h[0], &count, &h[1]].concat(),
+            };
             m.open_info(x, [Some(&text), None, None, None]);
             m.exception_disp = 0;
             m.menu_status = 1;
@@ -714,7 +726,7 @@ pub fn throw_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let fr = x.frame_rate;
     m.cursor_pr.disp(&mut m.win_pr, SelectBox { x: from_int(wx), y: from_int(wy), w: 8, sn: 0, alpha: a, df: 6 }, fr);
     m.kanji_pr_text = x.texts.pers.shop_str.clone();
-    set_clm(&mut m.kanji_pr, 16, 0, 0, 1);
+    slot_rows(&mut m.kanji_pr);
     m.kanji_pr.set_colour(7);
     m.kanji_pr.set_alpha(a);
     m.kanji_pr.dx = from_int(wx + 14);

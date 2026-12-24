@@ -44,6 +44,16 @@ pub struct Game {
     pub bgnum: i32,
 }
 
+/// The points Japan's Vol. 1 puts its marks by, `None` off the screen
+/// (`ccCalcTagPosChar(c, p, (0, 0, z), 0)`); America's go by the life bar's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Marks {
+    /// The protect break's, `z` 120.
+    pub broken: Option<(i32, i32)>,
+    /// `SetProtect`'s, `z` 200.
+    pub protect: Option<(i32, i32)>,
+}
+
 /// A character as the HUD reads it (`ccChar` and its `ccCharBaseParam`).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CharInfo {
@@ -99,13 +109,15 @@ pub struct CharInfo {
     /// `real` under the table's): those immunities are broken.
     pub exdefense_lowered: i16,
     /// The target cursor's point: `ccCalcTagPosChar(c, p, (0, 0, 0.45
-    /// height), 0)`, `None` when it fails.
+    /// height), 0)`, half the height on Japan's Vol. 1; `None` when it fails.
     pub tag: Option<(i32, i32)>,
     /// The life bar's point: `ccCalcTagPosChar(c, p, (0, 0, 160), 1)`'s
     /// result (1 on screen, 0 off it) and `ccCalcTagPos(pos, p, (0, 0, 0.9
     /// height))`'s point.
     pub bar_res: i32,
     pub bar: (i32, i32),
+    /// Where Japan's Vol. 1 puts a character's marks.
+    pub marks: Marks,
     /// `personality +98` of an enemy or boss: the protect break's count
     /// (a mark shows while it is between 1 and 239).
     pub pp: i16,
@@ -143,6 +155,17 @@ impl CharInfo {
         }
         let k = (0..8).find(|&k| self.exdefense & (1 << k) != 0)?;
         Some((k, self.exdefense_lowered & (1 << k) != 0))
+    }
+
+    /// The same on Japan's Vol. 1 (`Disp`, INFJ gcmn 0x004d2090 on), which
+    /// has no immunities in its tables but goes by the bosses' rows: Cubia's
+    /// cores hold against either kind in turn, Innis against magic.
+    pub fn boss_tolerance(&self) -> Option<(usize, bool)> {
+        match self.id {
+            20 | 22 | 24 | 26 => Some((0, false)),
+            1 | 21 | 23 | 25 | 27 => Some((1, false)),
+            _ => None,
+        }
     }
 
     /// `ccSpcChar::CheckChangeEquip()` (gcmn 0x0059f3c0): why the member
@@ -203,6 +226,9 @@ pub struct World {
     pub boss_entry: i32,
     /// `pgRideFlag`: riding a Grunty.
     pub pg_ride: bool,
+    /// Vol. 1 of Japan: the camera is the eye view's (`checkCameraType()` 1),
+    /// where the HUD shows neither map, target, panels nor life bars.
+    pub eye_view: bool,
     /// `ccPuccigusoStart` has not returned yet (its fades run).
     pub pg_starting: bool,
     /// A Fairy's Orb's `WORLD_MAN::ShowMap` has not reported done yet

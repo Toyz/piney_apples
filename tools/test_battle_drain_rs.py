@@ -29,6 +29,8 @@ LAYER = 0x01038400
 GLAYER = 0x01038500
 STREAM = 0x01038600
 THREADS = 0x01039000
+# Japan's Vol. 1 starts its numbers without the character.
+FIRST = volume.DISC == "infection-jp"
 
 
 def drain_hooks(checks):
@@ -55,7 +57,35 @@ def drain_hooks(checks):
             mm.store(a + 0x14, 4, 0xFFFFFFFF)
         return 0
 
+    def text(mm, color, s, pos, ofs, *_):
+        """ccEntryFlyFont: a MISS, EXP beside its number, or LEVEL DOWN."""
+        s = mm.cstr(s) if hasattr(mm, "cstr") else bytes(mm.mem[s:s + 16]).split(b"\0")[0]
+        kind = {b"MISS": (2, -20), b"EXP": (23, 30), b"LEVEL DOWN": (23, -40)}[s]
+        assert (color, checks.b.s32(ofs)) == kind, (s, color, ofs)
+        if s == b"MISS":
+            rec("miss", over(mm, pos))
+        return 0
+
+    def over(mm, pos):
+        """The character standing at the point a number rises from."""
+        at = mm.mem[pos:pos + 12]
+        return next(va for va in map(checks.scene.va, range(checks.count)) if mm.mem[va + 0x40:va + 0x4C] == at)
+
+    def number(mm, color, value, pos, ofs, *_):
+        assert checks.b.s32(ofs) == -30, ofs
+        rec("exp", color, checks.b.s32(value), over(mm, pos))
+        return 0
+
+    fonts = {
+        "ccEntryFlyFont__FiPcPfffi": text,
+        "ccEntryFlyFontNum__FiiPfffi": number,
+    } if FIRST else {
+        "ccEntryFlyFontNewMiss__FPfP6ccChar": lambda mm, a, b_, *_: rec("miss", b_),
+        "ccEntryFlyFontNewExp__FiiPfP6ccChar": lambda mm, a, b_, c, d: rec("exp", a, checks.b.s32(b_), d),
+        "ccEntryFlyFontNewLevelDown__FiPfP6ccChar": lambda mm, a, b_, c, *_: rec("leveldown", a, c),
+    }
     hooks = {
+        **fonts,
         "EntryFade__8ccScFadeFiiiffff": lambda mm, *_: 1,
         "CheckFade__8ccScFadeFi": lambda mm, *_: 0,
         "DeleteFade__8ccScFadeFi": nop,
@@ -81,9 +111,6 @@ def drain_hooks(checks):
         "ccSeOn__Fi": nop,
         "effHeal__FP6ccChari": lambda mm, a, b_, *_: rec("effHeal", a, b_),
         "effSkillStartEffect__FP6ccCharii": lambda mm, a, b_, c, *_: rec("effSkillStartEffect", a, b_, c),
-        "ccEntryFlyFontNewMiss__FPfP6ccChar": lambda mm, a, b_, *_: rec("miss", b_),
-        "ccEntryFlyFontNewExp__FiiPfP6ccChar": lambda mm, a, b_, c, d: rec("exp", a, checks.b.s32(b_), d),
-        "ccEntryFlyFontNewLevelDown__FiPfP6ccChar": lambda mm, a, b_, c, *_: rec("leveldown", a, c),
         "ccDeleteCmnd__FP6ccChar": lambda mm, a, *_: rec("ccDeleteCmnd", a),
         "ccGetItemName__Fii": lambda mm, *_: 0x01038700,
         "AddItem__10ccSaveDataFiiii": lambda mm, a, b_, c, d: rec("AddItem", b_, c, d, mm.r[8]),
@@ -99,13 +126,14 @@ def put_menu(checks, step):
     g = checks.game
     m = g.m
     m.mem[MENU:MENU + 0x300] = bytes(0x300)
-    g.put(MENU + 6, "<h", 0)
-    g.put(MENU + 0x1A, "<hh", step, 0)
-    m.store(MENU + 0xB8, 4, FADE)
-    m.store(MENU + 0xE8, 4, NOIZ)
+    at = volume.menu_at
+    g.put(MENU + at(6), "<h", 0)
+    g.put(MENU + at(0x1A), "<hh", step, 0)
+    m.store(MENU + at(0xB8), 4, FADE)
+    m.store(MENU + at(0xE8), 4, NOIZ)
     m.store(NOIZ + 0x10, 4, NOIZ + 0x80)
-    m.store(MENU + 0x58, 4, LAYER)
-    m.store(checks.tb.GAME + 0x80, 4, GLAYER)
+    m.store(MENU + at(0x58), 4, LAYER)
+    m.store(checks.tb.GAME + volume.member("ccGame", 0x80), 4, GLAYER)
     m.mem[STREAM:STREAM + 0x200] = bytes(0x200)
     g.put(STREAM + 0x17E, "<H", 8)
     checks.threads = []
@@ -138,6 +166,7 @@ def check_drain(checks, rnd):
     state = rnd.getrandbits(64)
     put_menu(checks, 0)
     checks.scene.put(chars, pcs, enes)
+    checks.count = len(chars)
     va = checks.scene.va
     m.store(checks.cmnd_target, 4, va(target))
     m.store(checks.plw + 0x20, 4, va(kite))
@@ -152,7 +181,7 @@ def check_drain(checks, rnd):
            "erosion": g.shorts(checks.tb.SAVE + 0x676E, 1)[0],
            "drops": [checks.b.s32(m.load(MENU + volume.menu_at(0x1AC) + 4 * k, 4)) for k in range(17)],
            "count": m.load(MENU + volume.menu_at(0x1F0), 4), "remove": int(any(c[0] == "ccDeleteCmnd" for c in g.calls)),
-           "side": int(g.shorts(MENU + 0x1A, 1)[0] == 10)}
+           "side": int(g.shorts(MENU + volume.menu_at(0x1A), 1)[0] == 10)}
     checks.scene.restore()
     g.restore(checks.data.skills[sid]["va"], 0x38)
     req = f"{checks.ser_scene(chars, pcs, enes)} drain {kite} {target} {sid} {erosion} {state}"
@@ -197,6 +226,10 @@ def check_side_effect(checks, rnd):
     chars[kite].level = rnd.choice((1, 1, 2, 30))
     members = [kite] + [rnd.choice(pcs_idx + [-1]) for _ in range(2)]
     members = [x if x not in members[:k] else -1 for k, x in enumerate(members)]
+    # A number rises from a point, on Japan's Vol. 1 without its character:
+    # nobody shares one.
+    for i, c in enumerate(chars):
+        c.pos = [T.fbits(8.0 * i), 0, 0, T.F_ONE]
     for c in chars:
         c.real[14] = rnd.choice((0, rnd.randrange(0, 1100)))
         c.real[15] = rnd.choice((0, rnd.randrange(0, 1100)))
@@ -211,6 +244,7 @@ def check_side_effect(checks, rnd):
     state = rnd.getrandbits(64)
     put_menu(checks, 10)
     checks.scene.put(chars, pcs, enes)
+    checks.count = len(chars)
     va = checks.scene.va
     m.store(checks.plw + 0x20, 4, va(kite))
     for k in range(3):
