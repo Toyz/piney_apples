@@ -64,8 +64,9 @@ impl World {
     /// (`moveFlag` and `runFlag` 0, `stopFlag` 1), off its command list and
     /// asleep; each in the party (`partyFlag` 1) with its body out of the
     /// collision (`HitDisable`) and its condition effect cleared
-    /// (`ClearConditionEffect`).
+    /// (`ClearConditionEffect`). Japan's Vol. 1 sleeps them as they are.
     pub fn ride_sleep_party(&mut self) {
+        let first = self.volume.first();
         let party: Vec<i32> = self.with_party(|spcs, chars, hits| {
             let mut party = Vec::new();
             for r in spcs.registry.iter().take(ride::SLOTS) {
@@ -73,9 +74,11 @@ impl World {
                     continue;
                 }
                 let Some(c) = chars.spc(r.id) else { continue };
-                *c.move_flag = false;
-                *c.stop_flag = true;
-                *c.run_flag = false;
+                if !first {
+                    *c.move_flag = false;
+                    *c.stop_flag = true;
+                    *c.run_flag = false;
+                }
                 *c.listed = false;
             }
             for r in spcs.registry.iter().take(ride::SLOTS) {
@@ -162,11 +165,15 @@ impl World {
     /// `ccPuccigusoExit`'s first slice in a field (gcmn 0x00510c18): the
     /// camera's type locked, `ccDeleteCmnd(pcgs)` (on Infection on no list;
     /// from Mutation on its constructor's `ccEntryCmnd`) and the ride's body
-    /// out of the collision. `Main` goes on through the fade.
+    /// out of the collision (on Japan's Vol. 1 not before it is deleted).
+    /// `Main` goes on through the fade.
     pub fn ride_exit_begin(&mut self) {
         // From Mutation on ccThPucciguso lets the words be heard again.
         self.voices_off = false;
         self.camera.type_lock = true;
+        if self.volume.first() {
+            return;
+        }
         let hits = &mut self.area.core_mut().hits;
         if let Some(o) = self.combat.ride.obj.as_deref_mut() {
             o.listed = false;
@@ -180,9 +187,12 @@ impl World {
     /// not down back in the collision, each but Kite put 150 out from him at
     /// `puccigusoAngleTbl`'s angle ([`ride::exit_place`]); then `ccSpcWakeup`
     /// (gcmn 0x005a02e0): each with no skill, act 0, standing and free, its
-    /// condition adjusted, on its command list and awake; and the party's AI
-    /// told (`ChatMessageQuitPucciguso`). `Main` stops.
+    /// condition adjusted, its weapon's trails begun again, on its command
+    /// list and awake; and the party's AI told
+    /// (`ChatMessageQuitPucciguso`). `Main` stops. Japan's Vol. 1 (gcmn
+    /// 0x00543cb0) ends the skill and the trails alone, and tells no one.
     pub fn ride_exit_wake(&mut self) {
+        let first = self.volume.first();
         let Some(k) = self.combat.kite else { return };
         let Some(tables) = self.combat.ride.obj.as_ref().map(|o| o.tables.clone()) else { return };
         let pos = self.combat.scene.chars[k].pos;
@@ -215,12 +225,14 @@ impl World {
                 }
                 *c.skill_id = 0;
                 *c.skill_status = 0;
-                *c.act = 0;
-                *c.act_old = -1;
-                *c.restraint = false;
-                *c.move_flag = false;
-                *c.stop_flag = true;
-                *c.run_flag = false;
+                if !first {
+                    *c.act = 0;
+                    *c.act_old = -1;
+                    *c.restraint = false;
+                    *c.move_flag = false;
+                    *c.stop_flag = true;
+                    *c.run_flag = false;
+                }
                 *c.listed = true;
                 woken.push(r.id);
             }
@@ -228,9 +240,20 @@ impl World {
         });
         for id in woken {
             let Some(w) = self.combat.who(id) else { continue };
-            let ch = &mut self.combat.scene.chars[w];
-            ch.spc_char.arms_effect_sw = 0;
-            ch.spc_char.flags &= !(spc_flag::TRAJECTORY | spc_flag::PAUSE);
+            if !first {
+                let ch = &mut self.combat.scene.chars[w];
+                ch.spc_char.arms_effect_sw = 0;
+                ch.spc_char.flags &= !(spc_flag::TRAJECTORY | spc_flag::PAUSE);
+            }
+            if let Some(arms) = self.combat.cast.get_mut(w).and_then(|a| a.weapon.as_deref_mut()) {
+                arms.restart();
+            }
+        }
+        let r = &mut self.combat.ride;
+        r.asleep = false;
+        r.main_on = false;
+        if first {
+            return;
         }
         // ConditionAdjustment on each, its events carried out.
         let store = self.carry.gcmn.spcs.store;
@@ -246,9 +269,6 @@ impl World {
         self.combat.menu_clear_conditions(&mut x, false, &store);
         let id = self.combat.crew.sys_msg_id(k);
         self.combat.crew.send(SysMsg::new(0x1000e, id as u16, 0xffff).carrying(-1, None), 15);
-        let r = &mut self.combat.ride;
-        r.asleep = false;
-        r.main_on = false;
     }
 
     /// `ccPuccigusoExit`'s end: the object deleted (`~ccPucciguso`,

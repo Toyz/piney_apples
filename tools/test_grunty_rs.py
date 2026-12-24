@@ -70,10 +70,10 @@ NOTE_LIST = 0x0104E000      # the notes for inuCheckNote, 0-terminated
 NOTES = 0x0104E100          # their ccAnmNote records
 FILL = 0x0104EF00           # the hook NoteProcess's stand-in calls first
 INU_CHECK_NOTE = inf_va(0x0050FEC0)
-if volume.NAME != "infection":
-    # From Mutation on the dogs have an inuCheckNote of their own (on
-    # inuPtr); the Grunties' (on pgPtr) is the function after
-    # dogActionAdult (MUT gcmn 0x0052cb80).
+if volume.DISC != "infection":
+    # The dogs have an inuCheckNote of their own (on inuPtr); the Grunties'
+    # (on pgPtr) is the function after dogActionAdult (MUT gcmn 0x0052cb80,
+    # Japan's Vol. 1 0x004c5080), which no other disc has a name for.
     _adult = volume.program(volume.ELF).symbol_named("dogActionAdult__FP6ccChar")
     INU_CHECK_NOTE = (_adult.value + _adult.size + 15) & ~15
 FILES = ["cdogboda", "cdogbodb", "cdogbod0"] + ["cdogbod%d" % k for k in range(2, 10)]
@@ -258,7 +258,7 @@ class GruntyGame:
         m.hooks[sym("ccSeOn3D__FiPf")] = lambda mm, n, pos, *a: ev(["se3d", n, self.rvec(pos), self.ear()]) or 0
 
         def smoke(mm, pos, v, a2, a3, *rest):
-            ev(["smoke", self.rvec(pos), self.rvec(v), mm.f[12], a2, a3])
+            ev(["smoke", self.rvec(pos), self.rvec(v), mm.f[12], a2, volume.engine_texture(a3)])
             return 0
         m.hooks[sym("effSmoke__FPfPffiiUsUs")] = smoke
         # The effects read the character's place and its base's height.
@@ -769,8 +769,10 @@ class GruntyAgainstGame(unittest.TestCase):
                 seen |= self.run_scenario(s)
         for k in ("act0", "act1", "act2", "act3", "act4", "act6", "act7", "act9", "note", "smoke", "evolve",
                   "grow", "voice", "voicestop", "chat", "chatclose", "camera", "campos", "camview", "player",
-                  "se3d", "dropped"):
+                  "dropped"):
             self.assertIn(k, seen, k)
+        # The steps of a grown one running off are silent on Japan's Vol. 1.
+        self.assertEqual("se3d" in seen, volume.DISC != "infection-jp")
 
 
 if __name__ == "__main__":

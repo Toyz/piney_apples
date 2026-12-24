@@ -2,8 +2,8 @@
 title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
-covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743
+covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08, 0x004c42c0 setDog, 0x004c32b0 ccPGuso::evoActAdult, 0x004c5a40 ccThPucciguso, 0x004c5d60 ccPuccigusoExit, 0x004c6b60 ccPucciguso::ControlMove, 0x00543cb0 ccSPC::Wakeup
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744
 ---
 
 # How Japanese Vol. 1 differs
@@ -547,6 +547,36 @@ America writes it into the save.
 
 **The party.** A member who left and is invited again keeps `recallFlag`.
 
+## Grunties
+
+`tools/test_grunty_rs.py` and `tools/test_ride_rs.py` compare them.
+
+**In town.** The towns grow the first five kinds only.
+
+- A grown Grunty is set down with no turn. America gives it the turn of its
+  place in the town's file.
+- The kinds from the sixth on have no lines and no cry.
+- The steps of a grown one that runs off are silent.
+- `ccEntryEventMng` (0x001adbf0) would set the dogs' routine going in town 2
+  too, and no walking players in town 3. This volume has neither town.
+
+**Riding.**
+
+- **Getting off** works from the first frame, not from the 32nd. It takes Cross,
+  whatever the save's cancel button is, and only while the camera follows Kite.
+- **In the eye view** the Grunty stands and keeps its heading. The eye is 5 above
+  the bone of Kite's head (`OBJ_t0 head`), as he was last drawn: he is not
+  drawn in that view, under any camera. America's eye is 250 above the
+  ground, and with the field's camera the heading follows it.
+- `ControlMove` writes the heading every frame, so it is always a whole number
+  of the 65536ths of a turn.
+- `ccSpcSleep` leaves the characters' walking and standing flags alone.
+- `ccPuccigusoExit` (0x004c5d60) leaves the Grunty's body in the collision until
+  it is deleted, after the picture is back.
+- `ccSPC::Wakeup` (0x00543cb0) ends the skill and starts the weapon's trails
+  again. The act, the restraint, the flags and the conditions stay, and no
+  member remarks on the ride.
+
 ## Dungeons
 
 `DUNGEON` (gcmn 0x0055acc0 on, 0xd38c0 bytes) has no leaves, no tree and no
@@ -1030,6 +1060,7 @@ spells), `test_battle_boss_rs.py`, `test_bosscam_rs.py`,
 `test_areas.py`, `test_area_rs.py`, `test_field.py`, `test_field_rs.py`,
 `test_field_rt.py`, `test_field_ambient_rs.py`, `test_gate_out_rs.py` (the
 fields), `test_gamectrl_rs.py`, `test_party_rs.py` (the field's control),
+`test_grunty_rs.py`, `test_ride_rs.py` (the Grunties),
 `test_dungeon.py`, `test_dungeon_rs.py`, `test_dungeon_rt.py` (the dungeons),
 `test_map_rs.py` (the maps) and
 `test_loaddisp_rs.py` (the loading card). They run with
@@ -1037,6 +1068,8 @@ fields), `test_gamectrl_rs.py`, `test_party_rs.py` (the field's control),
 
 A new game played off screen reaches Mac Anu: the opening, the names, the
 mails, LOG IN and Orca's first talk.
+`japans_first_grunty_stands_in_the_eye_view` (piney-game) blows the flute in a
+field, looks from Kite's eyes and gets off.
 
 ## Unknown
 

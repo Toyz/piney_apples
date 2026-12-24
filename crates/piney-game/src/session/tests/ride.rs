@@ -183,13 +183,15 @@ fn blow_flute(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) -> u32 {
         } else {
             let a = area(s);
             let c = &a.ui().ctrl;
+            // Cross, on Japan's discs Circle.
+            let ok = Buttons(u32::from(a.world().state().save.assign_pad_ok()));
             match (a.ui().menu_type(), c.proccess) {
                 (-1, _) => Buttons::TRIANGLE,
                 (1, 1) if c.list().select < 2 => Buttons::DOWN,
-                (1, 1) => Buttons::CROSS,
-                (6, 1) => Buttons::CROSS,
+                (1, 1) => ok,
+                (6, 1) => ok,
                 // From Mutation the flute lists the Grunties: the first.
-                (6, 30) => Buttons::CROSS,
+                (6, 30) => ok,
                 _ => Buttons::NONE,
             }
         };
@@ -317,6 +319,46 @@ fn the_grunty_flute_rides_and_dismounts() {
     }
     assert!(dist(here, l.kite_pos) > 50.0, "Kite does not walk after the ride");
     let _ = MapKind::Field;
+}
+
+/// Japan's Vol. 1: the Grunty stands while Kite looks about from its back,
+/// Cross leaves the eye view first and dismounts next, whichever button
+/// cancels, and the Grunty's body stays in the collision through the fade.
+#[test]
+fn japans_first_grunty_stands_in_the_eye_view() {
+    if crate::testing::check_disc(Volume::InfJp).is_none() {
+        return;
+    }
+    let Some((mut s, _)) = new_game_in_field("infection-jp") else { return };
+    let (mut pad, mut events) = (Pad::default(), Vec::new());
+    ride_up(&mut s, &mut pad, &mut events);
+    let mut step = |s: &mut Session, b: Buttons, ly: u8, n: u32| {
+        for _ in 0..n {
+            pad.read(&raw(b, ly));
+            s.step(&pad);
+            events.extend(s.take_events());
+        }
+        look(s)
+    };
+    let eye = |s: &Session| area(s).world().eye_view();
+    let body_on = |s: &Session| area(s).world().combat().ride.obj.as_ref().unwrap().ride.hit.sw;
+    step(&mut s, Buttons::NONE, 0, 40);
+    step(&mut s, Buttons::NONE, 128, 60);
+    step(&mut s, Buttons::L2, 128, 1);
+    let l = step(&mut s, Buttons::NONE, 0, 30);
+    assert!(eye(&s), "L2 looks from Kite's eyes");
+    let there = l.ride_pos;
+    assert_eq!(step(&mut s, Buttons::NONE, 0, 30).ride_pos, there, "it stands");
+    step(&mut s, Buttons::CROSS, 128, 1);
+    let l = step(&mut s, Buttons::NONE, 128, 20);
+    assert!(l.main_on && !eye(&s), "Cross only leaves the eye view: {l:?}");
+    let l = step(&mut s, Buttons::CIRCLE, 128, 20);
+    assert!(l.main_on, "Circle is nothing here: {l:?}");
+    step(&mut s, Buttons::CROSS, 128, 1);
+    step(&mut s, Buttons::NONE, 128, 5);
+    assert!(body_on(&s), "in the collision until it is deleted");
+    let l = step(&mut s, Buttons::NONE, 128, 40);
+    assert!(!l.riding && !l.obj && l.kite_drawn, "{l:?}");
 }
 
 /// Pictures of the ride: the Grunty come, standing with Kite on it, running

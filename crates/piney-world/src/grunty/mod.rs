@@ -582,6 +582,9 @@ pub struct Pen<'a> {
     pub town: i32,
 }
 
+/// `ccEntryParam`'s heading as `setDog` clears it.
+const NO_TURN: V4 = [0, 0, 0, ONE];
+
 /// `ccSetChibiGuso`'s `setDog(n)` (gcmn 0x0050ef10) and
 /// `ccPGuso::ccPGuso`: row `id` in `town`, its place from the town's
 /// dummies; `num` its number on the character list.
@@ -589,10 +592,10 @@ pub fn set_dog(pen: &mut Pen, hits: &mut hit::Hits, id: i32, num: u32) -> Result
     let Pen { archive, tables, town_file, town, .. } = *pen;
     // setDog: the young one at its route's first dummy, no turn; a grown
     // one at DMY_cdog0 (145), cdog1 (even rows) or cdog2, with the dummy's
-    // rotation.
+    // rotation (Japan's Vol. 1 gives it no turn either).
     let (pos, rot, spot) = if id >= ROW_YOUNG {
         match dummy(town_file, route(town)[0]) {
-            Some((p, _)) => (p, [0, 0, 0, ONE], None),
+            Some((p, _)) => (p, NO_TURN, None),
             None => return Ok(None),
         }
     } else {
@@ -604,6 +607,7 @@ pub fn set_dog(pen: &mut Pen, hits: &mut hit::Hits, id: i32, num: u32) -> Result
             2
         };
         match dummy(town_file, ADULT_SPOTS[k]) {
+            Some((p, _)) if tables.key().first() => (p, NO_TURN, Some(ADULT_SPOTS[k])),
             Some((p, r)) => (p, r, Some(ADULT_SPOTS[k])),
             None => return Ok(None),
         }
@@ -1236,6 +1240,14 @@ impl Grunty {
         }
     }
 
+    /// `kind` when its lines and cries are written into the code: all nine
+    /// grown kinds, on Japan's Vol. 1 the first five (its towns grow no
+    /// others).
+    fn grown_kind(&self, kind: i32) -> Option<usize> {
+        let kinds = if self.tables.key().first() { 5 } else { 9 };
+        usize::try_from(kind).ok().filter(|&k| k < kinds)
+    }
+
     /// `dogAction2` (gcmn 0x0050f720), a grown one's: 15 a line from its
     /// row's four (`ccRand() & 3`), 14 line 7; the rest nothing.
     pub fn dog_action2(&mut self, cmd: i16, mt: &mut Genrand) {
@@ -1243,8 +1255,10 @@ impl Grunty {
         self.core.affect_type = cmd;
         match cmd {
             15 => {
-                let k = self.inu_id - ROW_ADULT;
-                self.msg_num = if (0..9).contains(&k) { ADULT_LINES[k as usize][(mt.rand() & 3) as usize] } else { 7 };
+                self.msg_num = match self.grown_kind(self.inu_id - ROW_ADULT) {
+                    Some(k) => ADULT_LINES[k][(mt.rand() & 3) as usize],
+                    None => 7,
+                };
             }
             14 => {
                 self.msg_num = 7;
@@ -1268,8 +1282,10 @@ impl Grunty {
             15 if self.core.acts.num != 8 => {
                 self.core.acts.num = 2;
                 self.core.acts.process = 0;
-                let k = self.local_id;
-                self.msg_num = if (0..9).contains(&k) { GROWN_LINES[k as usize][(mt.rand() & 3) as usize] } else { 7 };
+                self.msg_num = match self.grown_kind(self.local_id) {
+                    Some(k) => GROWN_LINES[k][(mt.rand() & 3) as usize],
+                    None => 7,
+                };
             }
             14 if self.core.acts.num != 8 => {
                 self.core.acts.num = 0;
@@ -1351,7 +1367,10 @@ impl Grunty {
         let y = mul(TENTH, mul(mul(0x3d99_999a, mul(0xbf80_0000, speed)), from_int(10 - r)));
         let v = ee::apply(&m, [0, y, 0, ONE]);
         self.events.push(GruntyEvent::Smoke { pos, v, scale: 0x4040_0000, life: 10, kind: 1 });
-        self.events.push(GruntyEvent::Se3d { n: 53, pos: self.core.ch.pos });
+        // Silent on Japan's Vol. 1.
+        if !self.tables.key().first() {
+            self.events.push(GruntyEvent::Se3d { n: 53, pos: self.core.ch.pos });
+        }
     }
 
     /// `ccPGuso::pgDead` (gcmn 0x0050e990): a puff as a grown one that ran
@@ -1719,7 +1738,8 @@ impl Grunty {
     /// one walks the young one's route with `dogActionAdult`.
     fn evo_adult(&mut self, ctx: &mut NpcCtx) {
         let local = self.local_id.clamp(0, 8) as usize;
-        let voice = |n: i32| GruntyEvent::Voice { grp: ROW_ADULT + local as i32, n };
+        let kind = self.grown_kind(self.local_id);
+        let cry = |of: &[i32; 9]| kind.map(|k| GruntyEvent::Voice { grp: ROW_ADULT + k as i32, n: of[k] });
         match self.evonum {
             0 => {
                 if self.grow.level < 2 {
@@ -1741,9 +1761,7 @@ impl Grunty {
                         self.change_anm(4, 2);
                     }
                     self.evonum += 1;
-                    if self.local_id < 9 && self.local_id >= 0 {
-                        self.events.push(voice(VOICE_GROW[local]));
-                    }
+                    self.events.extend(cry(&VOICE_GROW));
                 }
                 if self.evocnt == 20 {
                     self.events.push(GruntyEvent::Grow { pos: self.core.ch.pos, height: self.core.ch.height });
@@ -1788,7 +1806,7 @@ impl Grunty {
                     self.msg_num = 0;
                     if self.exist != 0 {
                         self.evonum += 1;
-                        self.next_pos = if self.town == 3 {
+                        self.next_pos = if self.town == 3 && !self.tables.key().first() {
                             [0x4553_d4a4, 0xc602_86ae, 0x4495_d052, self.next_pos[3]]
                         } else {
                             [0xc481_8d71, 0xc605_110a, 0x4495_d052, self.next_pos[3]]
@@ -1807,9 +1825,7 @@ impl Grunty {
                 self.evocnt += 1;
                 if self.evocnt == 60 {
                     self.change_anm(1, self.grow.level);
-                    if (0..9).contains(&self.local_id) {
-                        self.events.push(voice(VOICE_TURN[local]));
-                    }
+                    self.events.extend(cry(&VOICE_TURN));
                 }
                 if self.evocnt >= 151 {
                     self.evonum += 1;
@@ -1834,8 +1850,8 @@ impl Grunty {
                         }
                     }
                 }
-                if self.evocnt == 50 && (0..9).contains(&self.local_id) {
-                    self.events.push(voice(VOICE_RUN[local]));
+                if self.evocnt == 50 {
+                    self.events.extend(cry(&VOICE_RUN));
                 }
                 let c = self.evocnt;
                 self.evocnt += 1;

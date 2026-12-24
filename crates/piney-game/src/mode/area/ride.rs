@@ -7,7 +7,8 @@
 //! ([`AreaMode::ride_task_slot`]); a way into a dungeon ends a ride as
 //! `ccThPuccigusoDelete` does. The steps are in docs/engine/grunty-ride.md.
 
-use piney_input::Pad;
+use piney_data::volume::Volume;
+use piney_input::{Buttons, Pad};
 use piney_sound::PgBgm;
 
 use super::AreaMode;
@@ -48,8 +49,11 @@ pub enum Task {
 const CLEAR: u32 = 0;
 const BLACK: u32 = 0x8000_0000;
 /// `ccThPucciguso`'s frames of `Main` before the dismount is looked for:
-/// its first loop's 30 and the second's first.
-const FIRST_MAINS: u32 = 31;
+/// its first loop's 30 and the second's first. Japan's Vol. 1 has the second
+/// loop alone.
+fn first_mains(volume: Volume) -> u32 {
+    if volume.first() { 1 } else { 31 }
+}
 
 impl AreaMode {
     /// `ccScFade::CheckFade(i)` (main 0x001604d0) on `scFadeDef`: the
@@ -106,15 +110,26 @@ impl AreaMode {
         }
     }
 
-    /// `ccThPucciguso`'s slot, before the field's tasks: the dismount (the
-    /// cancel button, `saveData.assignPadCancel`, pushed after the first
-    /// frames while riding) into `ccPuccigusoExit`, and its fades. The
-    /// ride's `Main` itself runs in the field's tasks while it is on.
+    /// Whether the pad asks to dismount: the cancel button
+    /// (`saveData.assignPadCancel`). On Japan's Vol. 1 it is Cross, whatever
+    /// the buttons are set to, and only under the field's own camera
+    /// (`checkCameraType()` 3): Cross also leaves the eye view.
+    fn ride_cancelled(&self, pad: &Pad) -> bool {
+        if self.world.volume().first() {
+            self.world.camera().list.kind() == piney_world::camera::kind::FOLLOW && pad.push.contains(Buttons::CROSS)
+        } else {
+            pad.push.bits() & u32::from(self.world.state().save.assign_pad_cancel()) != 0
+        }
+    }
+
+    /// `ccThPucciguso`'s slot, before the field's tasks: the dismount, looked
+    /// for after the first frames while riding, into `ccPuccigusoExit`, and
+    /// its fades. The ride's `Main` itself runs in the field's tasks while it
+    /// is on.
     pub(super) fn ride_task_slot(&mut self, pad: &Pad) {
         match self.ride.task {
             Some(Task::Riding(n)) => {
-                let cancel = u32::from(self.world.state().save.assign_pad_cancel());
-                if n >= FIRST_MAINS && pad.push.bits() & cancel != 0 && self.world.pg_ride() {
+                if n >= first_mains(self.world.volume()) && self.ride_cancelled(pad) && self.world.pg_ride() {
                     let g = self.world.pg_globals();
                     if g.pg_din != 0 || self.world.scene().area != 1 {
                         self.ride_leave();

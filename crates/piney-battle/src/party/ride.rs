@@ -492,6 +492,10 @@ pub trait RideWorld {
     /// `_SetLWMatrix()` (or the local matrix of a root), and the matrix's
     /// translation: where the leg is.
     fn leg(&mut self, name: &str) -> V4;
+    /// Japan's Vol. 1: where the bone of Kite's head (`OBJ_t0 head`) was as
+    /// his clump was last drawn. The ride reads it without
+    /// `_SetLWMatrix()`, so it stays there while he is not drawn.
+    fn head(&mut self) -> V4;
     /// `ccChar::Draw()` (gcmn 0x0056b1c0) on Kite's riding clump at `pos`
     /// with `setTransparency` `set_transparency`: the `transparency` it
     /// leaves.
@@ -589,7 +593,12 @@ pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals,
     }
     r.flags = (r.flags & !flag::PAUSE) | u8::from(input.pause);
     r.move_pos = VF0;
-    control_move(t, r, w, input, rng);
+    // Japan's Vol. 1: it stands while Kite looks about from its back.
+    if t.volume.first() && w.camera_type() == 1 {
+        r.move_ease = VF0;
+    } else {
+        control_move(t, r, w, input, rng);
+    }
     let mut hp = moved(r.move_pos, r.pos);
     hp[2] = w.land(hp, LAND);
     r.hit.pos = hp;
@@ -638,8 +647,8 @@ pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals,
     w.out(Out::Matrix { anm: RideAnm::Kite, pos: r.pos, rot: r.rot });
     w.out(Out::Matrix { anm: RideAnm::Pg, pos: r.pos, rot: r.rot });
     w.out(Out::Player { pos: r.pos, rot: r.rot, pause: r.flags & flag::PAUSE != 0 });
-    camera_pos_calc(r);
-    camera_pos_set(r, w);
+    camera_pos_calc(t, r, w);
+    camera_pos_set(t, r, w);
     anim_ctrl(r, w, t, input, rng);
     let tr = if r.flags & flag::LOST_HEAD != 0 { 0 } else { r.set_transparency };
     r.transparency = tr;
@@ -724,8 +733,8 @@ fn main_later(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Global
     w.out(Out::Matrix { anm: RideAnm::Kite, pos: r.pos, rot: r.rot });
     w.out(Out::Matrix { anm: RideAnm::Pg, pos: r.pos, rot: r.rot });
     w.out(Out::Player { pos: r.pos, rot: r.rot, pause: r.flags & flag::PAUSE != 0 });
-    camera_pos_calc(r);
-    camera_pos_set(r, w);
+    camera_pos_calc(t, r, w);
+    camera_pos_set(t, r, w);
     anim_ctrl(r, w, t, input, rng);
     let tr = if r.flags & flag::LOST_HEAD != 0 { 0 } else { r.set_transparency };
     r.transparency = tr;
@@ -833,7 +842,8 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
         r.move_pos[0] = r.move_ease[0];
         r.move_pos[1] = r.move_ease[1];
     }
-    if w.camera_type() != 1 && !geom::eq(power, 0) {
+    // Japan's Vol. 1 puts the heading through the degrees every frame.
+    if volume.first() || w.camera_type() != 1 && !geom::eq(power, 0) {
         r.rot[2] = geom::deg2rad(s0);
     }
     1
@@ -1293,22 +1303,27 @@ pub fn map_loop_adjust_pos(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g
 }
 
 /// `ccPucciguso::CameraPosCalc()` (gcmn 0x005124b0): the camera's target
-/// 190 above, the eyes 250 above, the eye view's heading the ride's.
-pub fn camera_pos_calc(r: &mut Ride) {
+/// 190 above, the eyes 250 above (Japan's Vol. 1: 5 above Kite's head), the
+/// eye view's heading the ride's.
+pub fn camera_pos_calc(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld) {
     r.pos_view = [r.pos[0], r.pos[1], add(r.pos[2], K190), ONE];
-    r.pos_eye = [r.pos[0], r.pos[1], add(r.pos[2], K250), ONE];
+    let (from, up) = if t.volume.first() { (w.head(), K5) } else { (r.pos, K250) };
+    r.pos_eye = [from[0], from[1], add(from[2], up), ONE];
     r.angle[2] = r.rot[2];
 }
 
 /// `ccPucciguso::CameraPosSet()` (gcmn 0x00512540): by the camera's type,
 /// the eye view from the eyes (with the field's camera the heading
 /// follows its turn and Kite is not drawn: `LOST_HEAD`), else the camera
-/// on the target; then `cameraSet`.
-pub fn camera_pos_set(r: &mut Ride, w: &mut dyn RideWorld) {
+/// on the target; then `cameraSet`. On Japan's Vol. 1 he is not drawn under
+/// any camera, the Grunty keeps its heading and stands.
+pub fn camera_pos_set(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld) {
     if w.camera_type() == 1 {
         let eye = r.pos_eye;
         w.camera_set_eye_level(eye, &mut r.angle);
-        if w.camera_id() == crate::camera::CamId::Field {
+        if t.volume.first() {
+            r.flags = (r.flags | flag::LOST_HEAD) & !flag::MOVE;
+        } else if w.camera_id() == crate::camera::CamId::Field {
             r.flags |= flag::LOST_HEAD;
             r.rot[2] = r.angle[2];
         } else {

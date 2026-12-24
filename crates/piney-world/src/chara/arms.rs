@@ -101,6 +101,18 @@ impl Arms {
         }
     }
 
+    /// `ccSPC::Wakeup`'s end for each character: with a dummy set, the
+    /// trails' rows counted from none again.
+    pub fn restart(&mut self) {
+        if self.dummies.iter().all(Option::is_none) {
+            return;
+        }
+        for l in self.used().into_iter().flatten() {
+            l.made = 0;
+            l.full = false;
+        }
+    }
+
     /// `_SetArmsEffectColor(t)`: the trails' colour type.
     pub fn set_color(&mut self, t: i32) {
         for l in self.used().into_iter().flatten() {

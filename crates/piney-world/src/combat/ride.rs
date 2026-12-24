@@ -86,6 +86,11 @@ pub struct RideObj {
     /// constructor to `ccDeleteCmnd` at the dismount): a balloon over the
     /// ride shows while it is.
     pub listed: bool,
+    /// Where the bone of Kite's head was as his clump was last drawn
+    /// (`OBJ_t0 head`'s world matrix, a fresh clump's at the origin):
+    /// Japan's Vol. 1 hangs the eye camera there.
+    #[serde(default)]
+    pub head: V4,
 }
 
 /// What the field search reads (from Mutation on, MUT gcmn 0x0052f790):
@@ -157,11 +162,12 @@ impl RideObj {
                 player: None,
                 seek: &seek,
                 listed: false,
+                head: ORIGIN,
             };
             let r = Ride::new(kind, plw_pos, plw_rot, &tables, &mut w, rand);
             (r, w.listed)
         };
-        Some(RideObj { ride: r, tables, kite, pg, notes, listed })
+        Some(RideObj { ride: r, tables, kite, pg, notes, listed, head: ORIGIN })
     }
 }
 
@@ -176,6 +182,14 @@ impl Riding {
     }
 }
 
+/// A new `ccCoord`'s place.
+const ORIGIN: V4 = [0, 0, 0, ONE];
+
+/// Where the bone `name` of `ch` is as it stands posed.
+fn bone(ch: &Char, name: &str) -> V4 {
+    ch.body.node(name).and_then(|n| ch.body.under(&ch.play, ch.root()).place(n)).unwrap_or(ORIGIN)
+}
+
 /// The frame's world as the ride sees it.
 pub struct RideStage<'s, 'a, 'b> {
     pub stage: &'s mut Stage<'a>,
@@ -188,6 +202,8 @@ pub struct RideStage<'s, 'a, 'b> {
     /// list (`ccEntryCmnd`).
     pub seek: &'b SeekView,
     pub listed: bool,
+    /// [`RideObj::head`].
+    pub head: V4,
 }
 
 impl RideStage<'_, '_, '_> {
@@ -271,9 +287,10 @@ impl RideWorld for RideStage<'_, '_, '_> {
         self.notes.clone()
     }
     fn leg(&mut self, name: &str) -> V4 {
-        let pg = &*self.pg;
-        let Some(n) = pg.body.node(name) else { return [0, 0, 0, ONE] };
-        pg.body.under(&pg.play, pg.root()).place(n).unwrap_or([0, 0, 0, ONE])
+        bone(self.pg, name)
+    }
+    fn head(&mut self) -> V4 {
+        self.head
     }
     fn draw(&mut self, pos: V4, set_transparency: F) -> F {
         let f = self.stage.char_draw(pos, ride::SIZE, ride::SIZE, set_transparency, true);
@@ -394,12 +411,16 @@ pub fn frame(
         push: pad.push,
         pow_r: pad.pow_r,
     };
-    let RideObj { ride: rd, tables, kite: kc, pg, notes, listed } = o;
-    let mut w = RideStage { stage, kite: kc, pg, notes, player: None, seek, listed: *listed };
+    let RideObj { ride: rd, tables, kite: kc, pg, notes, listed, head } = o;
+    let mut w = RideStage { stage, kite: kc, pg, notes, player: None, seek, listed: *listed, head: *head };
     ride::main(rd, &mut w, &input, g, tables, rand);
     *mains += 1;
     *listed = w.listed;
-    if let Some((pos, rot, pause)) = w.player {
+    let player = w.player;
+    if kc.drawn {
+        *head = bone(kc, piney_data::names::OBJ_T0_HEAD);
+    }
+    if let Some((pos, rot, pause)) = player {
         let ch = &mut scene.chars[kite];
         ch.pos = pos;
         if pause {
@@ -455,6 +476,9 @@ pub fn exit_town(
         piney_battle::party::fellow::sync_in(scene, crew, w);
     }
     scene.chars[kite].spc_char.flags &= !spc_flag::PAUSE;
+    if let Some(arms) = stage.cast.get_mut(kite).and_then(|a| a.weapon.as_deref_mut()) {
+        arms.restart();
+    }
     *r = Riding::default();
     stage.camera.type_lock = false;
 }

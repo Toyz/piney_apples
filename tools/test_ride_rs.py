@@ -334,10 +334,12 @@ class RideGame:
             self.put_vec(c + 0x50, [0, ONE, 0, 0])
             self.put_vec(c + 0x60, [0, 0, ONE, 0])
             self.put_vec(c + 0x70, [p[0], p[1], p[2], ONE])
+            # The head's place as last drawn: Japan's Vol. 1 reads it so.
+            self.put_vec(c + 0x30, [p[0], p[1], p[2], ONE])
             return c
 
         def smoke(mm, pos, v, life, t, *_):
-            rec(["effSmoke", self.vec(pos), self.vec(v), mm.f[12], s32(life), s32(t), mm.r[8] & 0xFFFF,
+            rec(["effSmoke", self.vec(pos), self.vec(v), mm.f[12], s32(life), volume.engine_texture(s32(t)), mm.r[8] & 0xFFFF,
                  mm.r[9] & 0xFFFF])
             return 0
 
@@ -1052,8 +1054,8 @@ class RideAgainstGame(unittest.TestCase):
         for a, f in hooks.items():
             m.hooks[a] = f
         menu = m.load(sym("ccMenu"), 4)
-        m.store(menu + 0xFE, 2, 1)
-        m.store(menu + 0xC, 2, 3)
+        m.store(menu + volume.menu_at(0xFE), 2, 1)
+        m.store(menu + volume.menu_at(0xC), 2, 3)
         din = rnd.choice([0, 0, 0, 1])
         area = rnd.choice([1, 1, 1, 0, 2])
         m.store(game.glob["pgDIN"], 4, din)
@@ -1081,11 +1083,12 @@ class RideAgainstGame(unittest.TestCase):
             if used and party == 1 and not dead:
                 want.append(["HitEnable", ch])
             want += [["ccSpcWakeup", 1]] + tail
-            self.assertEqual(m.load(menu + 0xC, 2), 3)
-            self.assertEqual(m.load(menu + 0xFE, 2), 1)
+            self.assertEqual(m.load(menu + volume.menu_at(0xC), 2), 3)
+            self.assertEqual(m.load(menu + volume.menu_at(0xFE), 2), 1)
         else:
-            want = [["ccDeleteCmnd", OBJ], ["HitDisable", "pcgs"],
-                    ["EntryFade", 10, 0, 0x80000000, 0, 0, fb(512.0), fb(384.0)]]
+            # Japan's Vol. 1 leaves its body in the collision through the fade.
+            want = [] if volume.JAPAN and not LATER else [["ccDeleteCmnd", OBJ], ["HitDisable", "pcgs"]]
+            want += [["EntryFade", 10, 0, 0x80000000, 0, 0, fb(512.0), fb(384.0)]]
             for used, party, dead, cid, ch in members:
                 if used and party == 1 and not dead:
                     want.append(["HitEnable", ch])
@@ -1096,8 +1099,8 @@ class RideAgainstGame(unittest.TestCase):
                     continue
                 self.assertEqual(game.vec(ch + 0x60), rot, i)
                 self.assertEqual(game.vec(ch + 0x40), self.probe.ask(["place"] + pos + rot + [i]), i)
-            self.assertEqual(m.load(menu + 0xC, 2), 1)
-            self.assertEqual(m.load(menu + 0xFE, 2), 0)
+            self.assertEqual(m.load(menu + volume.menu_at(0xC), 2), 1)
+            self.assertEqual(m.load(menu + volume.menu_at(0xFE), 2), 0)
         self.assertEqual(log, want)
         for n in ("pgRideFlag", "pgR", "pcgs"):
             self.assertEqual(m.load(game.glob[n], 4), 0, n)
@@ -1148,8 +1151,8 @@ class RideAgainstGame(unittest.TestCase):
             for a, f in hooks.items():
                 m.hooks[a] = f
             menu = m.load(sym("ccMenu"), 4)
-            m.store(menu + 0xFE, 2, 0)
-            m.store(menu + 0xC, 2, 1)
+            m.store(menu + volume.menu_at(0xFE), 2, 0)
+            m.store(menu + volume.menu_at(0xC), 2, 1)
             area = rnd.choice([1, 1, 1, 0, 2])
             pg_r = rnd.choice([0, 0, 0, 1])
             kind = rnd.randrange(9)
@@ -1194,7 +1197,7 @@ class RideAgainstGame(unittest.TestCase):
             if LATER:
                 self.assertEqual(m.load(tcb + 0x18, 4), int(town))
             self.assertEqual([m.load(game.glob[n], 4) for n in ("pgRideFlag", "pgR", "pgDIN")], [1, 1, 0])
-            self.assertEqual([m.load(menu + 0xFE, 2), m.load(menu + 0xC, 2)], [1, 3])
+            self.assertEqual([m.load(menu + volume.menu_at(0xFE), 2), m.load(menu + volume.menu_at(0xC), 2)], [1, 3])
 
 
 def bulk(n):

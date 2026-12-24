@@ -181,6 +181,9 @@ impl RideWorld for Script {
         self.calls.push(format!("[\"GetObjAdrsF\",\"{name}\"]"));
         self.leg.pop_front().unwrap_or([0; 4])
     }
+    fn head(&mut self) -> V4 {
+        self.leg(piney_data::names::OBJ_T0_HEAD)
+    }
     fn draw(&mut self, _pos: V4, set_transparency: u32) -> u32 {
         self.calls.push(format!("[\"Draw\",{set_transparency}]"));
         self.draw.pop_front().unwrap_or(0x3f80_0000)
