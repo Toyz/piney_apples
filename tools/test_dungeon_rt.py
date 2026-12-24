@@ -68,6 +68,7 @@ never builds (test_area_67_dungeon_is_never_built proves it from the code).
 Skipped when the disc is not extracted or cargo is missing.
 """
 
+import functools
 import json
 import os
 import random
@@ -78,6 +79,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dungeon  # noqa: E402
 import volume  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 from volume import va as inf_va  # noqa: E402
 
@@ -112,6 +114,10 @@ DG_SIZE = 0xD3910
 # (Infection's +0xd3588) on sit 0xd2c30 lower. The harness keeps the blocks
 # at ARRAYS, below the heap.
 LATER = volume.NAME != "infection"
+# Japan's Vol. 1, the first program made: 82 story dungeons, no second dungeon
+# flag (`dungeonback`), no leaves.
+FIRST = volume.DISC == "infection-jp"
+STORY_DUNGEONS = 82 if FIRST else 90 if LATER else 88
 ARRAYS = HEAP0
 HEAP_START = HEAP0 + 0x140000 if LATER else HEAP0
 # name: (Infection's offset, the later pointer's offset, a later block's
@@ -125,16 +131,21 @@ BLOCKS = {"realmap": (0x430, 0x434, 0x4B00), "room": (0x2F230, None, 60), "rotat
 MOVED = {0xD3538: 0x8B8, 0xD3560: 0x8F4, 0x3351C: 0x934, 0x33520: 0x938, 0x33530: 0x948, 0x2F230: 0x438}
 
 
+@functools.lru_cache(maxsize=None)
 def D(off):
     """DUNGEON's field at Infection's offset `off`, on this volume."""
     if not LATER:
-        return DG + off
+        return DG + volume.member("DUNGEON", off)
     if off in MOVED:
         return DG + MOVED[off]
     if off >= 0xD3588:
         return DG + off - 0xD2C30
     return DG + off
 PLW = inf_va(0x00730300)
+# ccMenuCtrl's map status, and the function statics of DrawBG's scroll.
+MAP_STATUS = MENU + volume.menu_at(0x10)
+AREA_BAN = SAVE + volume.member("ccSaveData", 0x6548)
+BG_V, BG_INIT = ("v$8623", "init$8624") if FIRST else ("v$8917", "init$8918")
 
 # The story areas whose dungeons GotoNextRoom has branches of its own for.
 SPECIAL_EVENTS = {16, 23, 25, 27, 46, 47, 48, 66, 71, 73, 77, 91, 101, 108}
@@ -142,9 +153,13 @@ SPECIAL_EVENTS = {16, 23, 25, 27, 46, 47, 48, 66, 71, 73, 77, 91, 101, 108}
 # and the areas whose bans CheckAreaBan reads where it is not their own.
 SPECIAL_DUNGEONS = ((23, 0), (25, 0), (16, 0), (27, 0), (91, 0), (46, 0), (47, 0), (48, 1), (66, 0), (67, 0),
                     (71, 0), (73, 0), (77, 0), (101, 0), (108, 0))
+# The event instruction `scene` (Japan's Vol. 1 lacks four before it).
+SCENE = 96 if FIRST else 100
 # GotoNextRoom's areas whose branch takes any row of type 16 or more.
 LEAVE_AREAS = (108, 73, 47, 66, 46, 27)
 SPECIAL_BANS = {16: 108, 91: 108}
+# The story dungeons whose doors warp (ROOMDATA's side flags).
+WARP_DUNGEONS = ((52, 0), (88, 0))
 
 
 def fb(x):
@@ -388,7 +403,7 @@ class Game:
         ed = 0
         if info["event"]:
             base = self.sym("EditDungeon")
-            for k in range(90 if LATER else 88):
+            for k in range(STORY_DUNGEONS):
                 if m.load(base + 24 * k, 4) == info["event"] and m.load(base + 24 * k + 4, 4) == code:
                     ed = base + 24 * k
             rows, cnt = m.load(ed + 8, 4), m.load(ed + 12, 4)
@@ -410,7 +425,7 @@ class Game:
             m.store(GAME + off, 4, v)
         m.mem[SAVE:SAVE + 0x8530] = bytes(0x8530)
         # A new game's area bans: every entry -1.
-        m.mem[SAVE + 0x6548:SAVE + 0x6548 + 128] = b"\xff" * 128
+        m.mem[AREA_BAN:AREA_BAN + 128] = b"\xff" * 128
         m.mem[MISC:MISC + 0x1000] = bytes(0x1000)
         m.mem[PLAYER:PLAYER + 0x300] = bytes(0x300)
         # GO(2): seed = dungeonSeed[d], randcnt 0, then Generate.
@@ -418,6 +433,16 @@ class Game:
         m.store(self.sym("randcnt"), 4, 0)
         self.fogs = []
         self.call("Generate__7DUNGEONFv", DG)
+        # ccSetupGameCtrl's SetEventData, for WORLD_MAN.warpPoint alone.
+        hooked = {self.sym(n): m.hooks.get(self.sym(n)) for n in ("SetEventPoint__7ccEventFiii",
+                                                                  "SetEventPos__7ccEventFiiifPf")}
+        m.hooks.update({at: lambda mm, *a: 0 for at in hooked})
+        self.call("SetEventData__9WORLD_MANFv", WM)
+        for at, was in hooked.items():
+            if was is None:
+                del m.hooks[at]
+            else:
+                m.hooks[at] = was
         self.call("GetStartPosition__7DUNGEONFPf", DG, WM + 0x20)
         self.hit_names()
 
@@ -612,9 +637,10 @@ class Game:
 
     def leaves(self):
         """Type 32's LEAF[20] (+0xd38c0): timer, spin, turns about z and x,
-        centre, place, step; None without them."""
+        centre, place, step; None without them. Japan's Vol. 1 has no such
+        fields."""
         m = self.m
-        if not m.load(D(0xD38BC), 4):
+        if FIRST or not m.load(D(0xD38BC), 4):
             return None
         out = []
         for k in range(20):
@@ -684,12 +710,12 @@ class Game:
     def floors(self):
         """Each floor as the probe reports it: the model animIdx names, or
         for the Gott statue room (symFlag or lakeFlag, symFloor, symBlock) the one
-        SetRoom's statue path plays (its table @4950, 0x00696aa0)."""
+        SetRoom's statue path plays (its table @4950, INF 0x00696aa0)."""
         m = self.m
         out = []
         # symFlag, or the lakes' lakeFlag (+0x44), picks the statue room.
         sym = (m.load(DG + 0x34, 4), m.load(DG + 0x38, 4)) if 1 in (m.load(DG + 0x30, 4), m.load(DG + 0x44, 4)) else None
-        statue = self.cstr(m.load(inf_va(0x00696AA0) + 4 * m.load(DG + 0x10, 4), 4))
+        statue = self.cstr(m.load(statue_table() + 4 * m.load(DG + 0x10, 4), 4))
         for f in range(self.floor_count()):
             rooms = []
             for i in range(15):
@@ -851,13 +877,13 @@ class Game:
         m = self.m
         m.store(DG + 0x4C, 4, 0)
         m.store(DG + 0x42C, 4, 0)
-        m.store(MENU + 0x10, 2, 0)
+        m.store(MAP_STATUS, 2, 0)
         for k, v in enumerate((0xDEADBEEF,) * 4):
             m.store(WM + 0x20 + 4 * k, 4, v)
         self.set_room(f, i)
         self.call("RoomSelect__7DUNGEONFPfii", DG, WM + 0x20, f, i)
         return {"position": self.rvec(WM + 0x20), "level": m.load(DG + 0x4, 4), "enter": m.load(DG + 0x4C, 4),
-                "hide": m.load(DG + 0x42C, 4), "menu": m.load(MENU + 0x10, 2)}
+                "hide": m.load(DG + 0x42C, 4), "menu": m.load(MAP_STATUS, 2)}
 
     def enter(self, x, y, z, level, floor, block):
         """WORLD_MAN::Enter (main 0x0019dda0) in area 2 from (x, y, z): the
@@ -882,7 +908,14 @@ class Game:
             m.store(ARGS + 4 * k, 4, v)
         ret = self.call("GotoNextRoom__7DUNGEONFPfPf", DG, WM + 0x20, ARGS)
         ret = ret - (1 << 32) if ret & 0x80000000 else ret
-        return ret, self.rvec(WM + 0x20)
+        # A warp point's w is a word SetEventData leaves off its stack: a
+        # denormal, 0 to the EE.
+        *at, w = self.rvec(WM + 0x20)
+        return ret, at + [w if w & 0x7F800000 else 0]
+
+    def warped(self):
+        """WORLD_MAN.warpFlag."""
+        return self.m.load(WM + volume.member("WORLD_MAN", 0x168), 4)
 
     def event_light(self):
         """The event room's light (DUNGEON+0x370) as CheckRange takes it:
@@ -918,7 +951,8 @@ class Game:
         for off, v in ((0x28, 0), (0x40, 1), (0x30, last)):
             m.store(GAME + off, 4, v)
         m.store(WM + 0x100, 4, last)
-        m.store(WM + 0x164, 4, 0)
+        if not FIRST:
+            m.store(WM + 0x164, 4, 0)
         for k in range(4):
             m.store(WM + 0x20 + 4 * k, 4, 0xDEADBEEF)
         go, stop = go_back_span()
@@ -936,20 +970,39 @@ class Game:
         finally:
             del m.hooks[stop]
         rng = [m.load(self.sym("seed"), 4), m.load(self.sym("randcnt"), 4)]
-        return self.rvec(WM + 0x20), m.load(WM + 0x164, 4), rng
+        return self.rvec(WM + 0x20), None if FIRST else m.load(WM + 0x164, 4), rng
+
+
+@functools.lru_cache(maxsize=None)
+def statue_table():
+    """SetRoom's table of the statue room's Anime chunk by dungeon type: the
+    one address in its code whose first word points at an `ANM_` name."""
+    d = dungeon.Data(ELF)
+    names = {a for a in d._code("SetRoom__7DUNGEONFii")[2].values()
+             if d.p.symbol_at(a) and points_at(d.p, a, b"ANM_sd")}
+    (at,) = names
+    return at
+
+
+def points_at(p, at, prefix):
+    try:
+        return p.cstr(p.u32(at)).startswith(prefix)
+    except (IndexError, KeyError, ValueError):
+        return False
 
 
 def go_back_span():
     """GO(2)'s way back in the volume's code: from the worldman load before
-    its `fieldType == 4` test (lw $v1, 16($v0)) to past its `dungeonback =
-    1` (sw $v0, 0x164($s1)), WORLD_MAN in $s1 (INF main 0x001a0cac to
+    its `fieldType == 4` test (lw $v0, worldman; lw $v1, 16($v0)) to where
+    that test's branch skips to, WORLD_MAN in $s1 (INF main 0x001a0cac to
     0x001a0d60)."""
     start, end = volume.span("GO__9WORLD_MANFi", None)
     p = volume.program(ELF, None)
-    code = [(a, struct.unpack("<I", p.read(a, 4))[0]) for a in range(start, end, 4)]
-    k = [i for i, (_, w) in enumerate(code) if w == 0xAE220164][-1]
-    j = max(i for i in range(1, k) if code[i][1] == 0x8C430010 and code[i - 1][1] >> 16 == 0x8F82)
-    return code[j - 1][0], code[k][0] + 4
+    code = [struct.unpack("<I", p.read(a, 4))[0] for a in range(start, end, 4)]
+    (j,) = [i for i in range(1, len(code)) if code[i] == 0x8C430010 and code[i - 1] >> 16 == 0x8F82]
+    branch = j + 2
+    assert code[branch] >> 26 == 5, "bne"
+    return start + 4 * (j - 1), start + 4 * (branch + 1 + (code[branch] & 0xFFFF))
 
 
 def cases():
@@ -981,7 +1034,7 @@ def walk_cases():
     rng = random.Random(6)
     out = [((2898712818, 1158677336, 1446943725), 4, 0, 3, 7, 2, 0, 0, 0),
            ((1249418419, 1660063002, 287017642), 4, 0, 3, 7, 2, 0, 0, 1)]
-    for field, code in SPECIAL_DUNGEONS:
+    for field, code in (*SPECIAL_DUNGEONS, *WARP_DUNGEONS):
         out.append(((rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(32)), 1, 0, 3, 7, 2, field, code, 0))
     return out
 
@@ -1171,7 +1224,9 @@ class DungeonAgainstGame(unittest.TestCase):
                         ret, pos = g.goto(px, py, pz, f, f, i)
                         self.assertEqual((mine["ret"], mine["position"]), (ret, pos), where)
                         self.same_hits(mine["hits"], g.hit_list(), where + ": the room built")
-                        self.count("GotoNextRoom " + ("door" if d else "stairs"))
+                        if d:
+                            self.assertEqual(mine["warp"], g.warped(), where + ": warpFlag")
+                        self.count("GotoNextRoom " + ("warp" if d and g.warped() else "door" if d else "stairs"))
                         # DUNGEON::Draw after it, at the old spot (the new
                         # room not reached yet), at the new one, and at
                         # random points of the floor.
@@ -1246,8 +1301,8 @@ class DungeonAgainstGame(unittest.TestCase):
             self.assertEqual((g.m.load(WM + 0x100, 4), g.m.load(WM + 0x58, 4)), (down, 0), what + ": lastRoom")
             mine = p.ask(f"back {down}")
             pos, back, field_rand = g.go_back(down)
-            self.assertEqual((mine["position"], back), (pos, 1), what + ": GO(2) back up")
-            self.assertEqual(mine["rng"], field_rand, what + ": fieldrand's seed put back round the room")
+            self.assertEqual((mine["position"], back), (pos, None if FIRST else 1), what + ": GO(2) back up")
+            self.assertEqual(mine["rng"], field_rand, what + ": fieldrand's seed (put back round the room)")
             self.assertEqual(pos, g.floors()[0]["start"][1], what + ": at startpos[1][0]")
             self.same_hits(mine["hits"], g.hit_list(), what + ": the room built back up")
             self.count("lake ways back up")
@@ -1296,11 +1351,11 @@ class DungeonAgainstGame(unittest.TestCase):
             g.make(info, seeds, 4, weather, 3, 7, field, 0, server, hack=hack)
             for f, (mine, game) in enumerate(zip(info["floors"], g.floors())):
                 self.assertEqual(mine["start"], game["start"], f"{what} floor {f} startpos")
-            # DrawBG's scroll (v$8917) as the lake's first DrawBG finds it.
-            g.m.store(g.sym("v$8917"), 4, 0)
+            # DrawBG's scroll as the lake's first DrawBG finds it.
+            g.m.store(g.sym(BG_V), 4, 0)
             # Outbreak's and Quarantine's code keeps no first-time flag.
-            if g.prog.symbol_named("init$8918"):
-                g.m.store(g.sym("init$8918"), 1, 1)
+            if g.prog.symbol_named(BG_INIT):
+                g.m.store(g.sym(BG_INIT), 1, 1)
             self.same_hits(info["hits"], g.hit_list(), what + ": SetRoom(0, 0)")
             self.same_dress(info["dress"], g.dress(), what + ": SetRoom(0, 0)")
             if dtype == 8:
@@ -1504,7 +1559,7 @@ class DungeonAgainstGame(unittest.TestCase):
                         if any(h[0] == "CMP_o_block_m0_" for h in mine["hits"]):
                             self.count("rooms built with the ban block")
                         if field == 66:
-                            game_bans = [g.m.load(SAVE + 0x6548 + k, 1) for k in range(128)]
+                            game_bans = [g.m.load(AREA_BAN + k, 1) for k in range(128)]
                             self.assertEqual(p.ask("bans")["bans"], game_bans, where + ": the bans")
                         if ret == s:
                             self.count("event rooms entered")
@@ -1554,7 +1609,7 @@ class DungeonAgainstGame(unittest.TestCase):
         self.assertEqual(g.call("ccCheckEventAreaNum__Fiii", *ids), 66, "67's words")
         ev = evscript.Events(ELF)
         scenes = [i.args for n in ev.names for b in ev.script(n).blocks for i in b.ops
-                  if i.kind == "op" and ev.ops.row(i.code)[0] == "scene"]
+                  if i.kind == "op" and i.code == SCENE]
         self.assertGreater(len(scenes), 20)
         self.assertEqual([a for a in scenes if a[0] == 2], [], "a scene into a dungeon")
         self.count("event scripts' scenes, none into a dungeon", len(scenes))
@@ -1563,7 +1618,8 @@ class DungeonAgainstGame(unittest.TestCase):
         """Type 32's tree and leaves (area 101's event room): SetRoom's
         twenty LEAFs (timer, spin and place from fieldrand, the tilt from
         ccRandF on a seeded ccRand), then 400 frames of DrawEff: each leaf's
-        Move and Draw, its model's matrix, fieldrand after each frame."""
+        Move and Draw, its model's matrix, fieldrand after each frame.
+        Japan's Vol. 1 makes none of them, and draws nothing for them."""
         p = self.probe
         rng = random.Random(59)
         for field, code in ((101, 0),):
@@ -1583,12 +1639,15 @@ class DungeonAgainstGame(unittest.TestCase):
                 g.put_cc(cc)
                 g.set_room(f, i)
                 game = g.leaves()
-                self.assertIsNotNone(game, what + ": the leaves")
                 strip = lambda ls: [x[:4] + [x[4][:3]] + x[5:] for x in ls]  # noqa: E731
-                self.assertEqual(strip(mine["leaves"]), game, what + ": the leaves made")
+                if not FIRST:
+                    self.assertIsNotNone(game, what + ": the leaves")
+                self.assertEqual(strip(mine["leaves"] or []), game or [], what + ": the leaves made")
                 self.assertEqual(mine["rng"], [g.m.load(g.sym("seed"), 4), g.m.load(g.sym("randcnt"), 4)],
                                  what + ": fieldrand")
                 self.count("leaf rooms set")
+                if FIRST:
+                    continue
                 for k, (a, b) in enumerate(zip(p.ask("leafeff 400")["frames"], g.leaf_eff(400))):
                     a = dict(a, leaves=strip(a["leaves"]))
                     self.assertEqual(a, b, f"{what}: DrawEff frame {k}")
@@ -1771,7 +1830,7 @@ class EventDataAgainstGame(unittest.TestCase):
         m.hooks[g.sym("SetEventPos__7ccEventFiiifPf")] = lambda mm, ev, f, b, n: calls.append(
             ("pos", [f, b, n, mm.f[12] & M32] + g.rvec(mm.r[8], 3))) or 0
         base = g.sym("EditDungeon")
-        events = sorted({m.load(base + 24 * k, 4) for k in range(90 if LATER else 88)})
+        events = sorted({m.load(base + 24 * k, 4) for k in range(STORY_DUNGEONS)})
         cases = [(e, 2) for e in events] + [(e, 1) for e in events[:10]] + [(0, 2), (1, 2), (200, 2), (-5, 2)]
         counts = {"areas": 0, "points": 0, "positions": 0, "warps": 0}
         for event, area in cases:
@@ -1806,17 +1865,18 @@ class EventDataAgainstGame(unittest.TestCase):
         del m.hooks[g.sym("SetEventPoint__7ccEventFiii")]
         del m.hooks[g.sym("SetEventPos__7ccEventFiiifPf")]
         ev = MISC
+        pt, ps = ev + volume.member("ccEvent", 0x3C0), ev + volume.member("ccEvent", 0x1C0)
         for case in range(300):
             pts = [rng.choice((-1, -1, rng.randrange(0, 30))) for _ in range(16)]
             qs = [rng.choice((-1, -1, rng.randrange(0, 30))) for _ in range(16)]
             m.mem[ev:ev + 0x800] = bytes(0x800)
             for k in range(16):
-                m.store(ev + 0x3C0 + 8 * k, 2, 0xFFFF)
-                m.store(ev + 0x3C2 + 8 * k, 2, 0xFFFF)
-                m.store(ev + 0x3C4 + 8 * k, 4, pts[k] & M32)
-                m.store(ev + 0x1C0 + 32 * k, 2, 0xFFFF)
-                m.store(ev + 0x1C2 + 32 * k, 2, 0xFFFF)
-                m.store(ev + 0x1C4 + 32 * k, 4, qs[k] & M32)
+                m.store(pt + 8 * k, 2, 0xFFFF)
+                m.store(pt + 0x2 + 8 * k, 2, 0xFFFF)
+                m.store(pt + 0x4 + 8 * k, 4, pts[k] & M32)
+                m.store(ps + 32 * k, 2, 0xFFFF)
+                m.store(ps + 0x2 + 32 * k, 2, 0xFFFF)
+                m.store(ps + 0x4 + 32 * k, 4, qs[k] & M32)
             ops = []
             for _ in range(rng.randrange(1, 20)):
                 f_, b_, n_ = rng.randrange(-2, 12), rng.randrange(-2, 20), rng.randrange(-1, 40)
@@ -1833,11 +1893,11 @@ class EventDataAgainstGame(unittest.TestCase):
             mine = p.ask("slots " + " ".join(map(str, pts + qs)) + " " + " ".join(ops))
             s16 = lambda v: v - (1 << 16) if v & 0x8000 else v  # noqa: E731
             s32 = lambda v: v - (1 << 32) if v & 0x80000000 else v  # noqa: E731
-            want_p = [[s16(m.load(ev + 0x3C0 + 8 * k, 2)), s16(m.load(ev + 0x3C2 + 8 * k, 2)),
-                       s32(m.load(ev + 0x3C4 + 8 * k, 4))] for k in range(16)]
-            want_q = [[s16(m.load(ev + 0x1C0 + 32 * k, 2)), s16(m.load(ev + 0x1C2 + 32 * k, 2)),
-                       s32(m.load(ev + 0x1C4 + 32 * k, 4))] + g.rvec(ev + 0x1C8 + 32 * k, 1)
-                      + g.rvec(ev + 0x1D0 + 32 * k, 4) for k in range(16)]
+            want_p = [[s16(m.load(pt + 8 * k, 2)), s16(m.load(pt + 0x2 + 8 * k, 2)),
+                       s32(m.load(pt + 0x4 + 8 * k, 4))] for k in range(16)]
+            want_q = [[s16(m.load(ps + 32 * k, 2)), s16(m.load(ps + 0x2 + 32 * k, 2)),
+                       s32(m.load(ps + 0x4 + 32 * k, 4))] + g.rvec(ps + 0x8 + 32 * k, 1)
+                      + g.rvec(ps + 0x10 + 32 * k, 4) for k in range(16)]
             self.assertEqual(mine["points"], want_p, f"slots case {case}: points")
             self.assertEqual(mine["positions"], want_q, f"slots case {case}: positions")
             counts["slot cases"] = counts.get("slot cases", 0) + 1

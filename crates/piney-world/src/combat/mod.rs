@@ -584,37 +584,43 @@ pub struct Entrance {
     /// The gate-hacked arrival: Kite in act 24 (`ghoFlag`), the members
     /// hidden for 65 frames standing, no transfer in.
     pub hacked: bool,
-    /// Whether the party members come in through the gate (act 13, the
-    /// transfer's effect and sound) or stand where they are put (act 2).
-    pub member_transfer: bool,
+    /// How Kite and the members come in.
+    pub arrival: Arrival,
 }
 
 impl Default for Entrance {
     fn default() -> Self {
-        Entrance { chat: -1, hacked: false, member_transfer: true }
+        Entrance { chat: -1, hacked: false, arrival: Arrival::Gate }
     }
 }
 
-impl Entrance {
-    /// `ccFellow::Initialize`'s (gcmn 0x0041ae80) choice for a member: in a
-    /// town, or in a field (or an event area of no dungeon) come to from a
-    /// town (`areaPrev` 0), through the gate (act 13) after a lag of
-    /// `(rand() % 4) * 5` frames; in a dungeon only with `WORLD_MAN.warpFlag`
-    /// (+0x168; the dungeons' warps are not ported, so never), without the
-    /// lag; otherwise standing (act 2), the body on the collision list:
-    /// into a dungeon, from room to room, back to a field.
-    /// With no field (field type 4) the first dungeon goes by a field's
-    /// rule.
-    pub fn member_transfer(area: i32, area_prev: i32, no_field: bool, dungeon: i32, warp_flag: bool) -> bool {
-        let field_rule = area_prev == 0;
-        if no_field && dungeon == 0 {
-            return field_rule;
-        }
-        match area {
-            0 => true,
-            1 => field_rule,
-            2 => warp_flag,
-            _ => false,
+/// How the party's characters come into an area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Arrival {
+    /// Through the gate: act 13 after a lag (`transferLag`: Kite's 1, a
+    /// member's `(rand() % 4) * 5` frames).
+    Gate,
+    /// By a dungeon door's warp: act 13 with no lag, sooner drawn.
+    Warp,
+    /// Standing where they are put (act 2), the body on the collision list.
+    Stand,
+}
+
+impl Arrival {
+    /// `ccPlayer::ccPlayer`'s (gcmn 0x00597d84) and `ccFellow::Initialize`'s
+    /// (0x0041ae80) choice from `game`'s area and `WORLD_MAN.warpFlag`: the
+    /// gate in a town, or in a field (with no field its first dungeon) come
+    /// to from a town; into a dungeon and from room to room standing, but
+    /// for a warp.
+    pub fn of(scene: &crate::area::Scene, no_field: bool, warp_flag: bool) -> Arrival {
+        use crate::area::kind::{DUNGEON, FIELD, TOWN};
+        let as_field = scene.area == FIELD || no_field && scene.dungeon == 0;
+        match scene.area {
+            _ if as_field && scene.area_prev == TOWN => Arrival::Gate,
+            _ if as_field => Arrival::Stand,
+            TOWN => Arrival::Gate,
+            DUNGEON if warp_flag => Arrival::Warp,
+            _ => Arrival::Stand,
         }
     }
 }
@@ -958,7 +964,6 @@ impl Combat {
         g: &mut piney_data::rand::Gens,
         save: &SaveData,
         spawn: &MemberSpawn,
-        arriving: bool,
         kite_body: KiteBody,
         hits: &mut Hits,
     ) -> usize {
@@ -979,6 +984,8 @@ impl Combat {
         self.restore_condition(0, &mut ch);
         // A gate-hacked arrival (ccPlayer::ccPlayer with ccCheckGtHack):
         // ghoFlag, act 24, the body on the list at once.
+        let arrival = self.entrance.arrival;
+        let arriving = arrival != Arrival::Stand;
         let hacked = arriving && self.entrance.hacked;
         let act = if hacked {
             kite::act::HACK
@@ -1011,7 +1018,7 @@ impl Combat {
         s.dirc = dirc;
         s.speed = velocity;
         s.speed_rate = ONE;
-        s.transfer_lag = i16::from(arriving && !hacked);
+        s.transfer_lag = i16::from(arrival == Arrival::Gate && !hacked);
         s.transparency = ONE;
         s.set_transparency = ONE;
         s.body_hit = hit;
@@ -1092,7 +1099,8 @@ impl Combat {
         // hidden, dispWait 65, standing, the body on the list; no
         // transferLag draw.
         let hacked = self.entrance.hacked;
-        let transfer = !hacked && self.entrance.member_transfer;
+        let arrival = if hacked { Arrival::Stand } else { self.entrance.arrival };
+        let transfer = arrival != Arrival::Stand;
         let act = if transfer { fellow::act::TRANSFER_IN } else { fellow::act::EASE };
         if hacked {
             ch.spc_char.flags &= !bit::DISP;
@@ -1104,9 +1112,7 @@ impl Combat {
         let listed = boot & 4 == 0 && !hacked;
         let who = self.scene.add(ch, if listed { 0 } else { 3 });
         let dirc = [0, 0, rot, 0];
-        // The transfer's lag is drawn in a town and in a field, not for a
-        // dungeon's warp.
-        let lag = if transfer && area != crate::area::kind::DUNGEON { ((g.rand.rand() % 4) * 5) as i16 } else { 0 };
+        let lag = if arrival == Arrival::Gate { ((g.rand.rand() % 4) * 5) as i16 } else { 0 };
         let s = self.crew.spc.entry(who).or_default();
         s.dirc = dirc;
         s.speed = velocity;
@@ -1779,7 +1785,7 @@ impl Combat {
             let input = kite::Input {
                 pad: kite::Pad { pow_l: x.pad.pow_l, dirc_l: x.pad.dirc_l },
                 cmnd_target: x.cmnd_target,
-                warp: false,
+                warp: x.wm.warp_flag,
                 dne: false,
                 bounds,
                 menu: true,
@@ -1881,7 +1887,7 @@ impl Combat {
                 (0..self.scene.chars.len()).map(|c| s.check(t, &self.scene, c, act)).collect::<Vec<i32>>()
             };
             let chk = |c: usize| checks.get(c).copied().unwrap_or(0);
-            let field = fellow::Field { gho_flag: stage.cast.gate.flag(), warp_flag: false };
+            let field = fellow::Field { gho_flag: stage.cast.gate.flag(), warp_flag: x.wm.warp_flag };
             let out = {
                 let mut movement = Movement {
                     t,

@@ -16,7 +16,7 @@ use piney_world::camera::{CamPad, Camera, Scheme};
 use piney_world::chara::body::Body;
 use piney_world::chara::party::Spcs;
 use piney_world::combat::spc::SpcRec;
-use piney_world::combat::{BattleData, Combat, KiteBody, MemberSpawn, NoFx, Show, Tasks};
+use piney_world::combat::{Arrival, BattleData, Combat, KiteBody, MemberSpawn, NoFx, Show, Tasks};
 use piney_world::ee::V4;
 use piney_world::hit::{self, Hits};
 
@@ -103,7 +103,8 @@ impl KiteRun {
             party_strategy: 0,
             area: s.area,
         };
-        combat.add_kite(&mut gens, &save, &spawn, s.arriving, KiteBody { body: body.clone(), swaps: Vec::new() }, hits);
+        combat.entrance.arrival = if s.arriving { Arrival::Gate } else { Arrival::Stand };
+        combat.add_kite(&mut gens, &save, &spawn, KiteBody { body: body.clone(), swaps: Vec::new() }, hits);
         gens.rand = Rand(u64::from(s.seed));
         let mut spcs = Spcs::new_game();
         spcs.set_party();

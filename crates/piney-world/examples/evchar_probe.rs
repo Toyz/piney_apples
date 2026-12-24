@@ -305,7 +305,6 @@ fn main() {
                     &mut gens,
                     &save,
                     &spawn,
-                    true,
                     KiteBody { body: kite.clone(), swaps: Vec::new() },
                     &mut hits,
                 );

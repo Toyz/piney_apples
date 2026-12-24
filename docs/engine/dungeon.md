@@ -3,7 +3,7 @@ title: Dungeon generation
 status: partial
 volumes: all
 covers: INF gcmn.prg:0x00597d84 ccPlayer::ccPlayer (the lake's arrival), 0x005c1440 DUNGEON::SetClutList, 0x005c17b0 DUNGEON::ChangeClut; INF SLUS_202.67:0x0013aad0 ccModel::ChangeClut, 0x00152d00 ccAnm::ChangeClut; INF gcmn.prg:0x005c12a0 DUNGEON::Generate, 0x005c0110 MakeFloor, 0x005b6840 FOOT::FOOT, 0x005b7330 FOOT::Move, 0x005b78c0 FOOT::CheckDirection, 0x005ba1d0 DUNGEON::MakeRoom, 0x005bb340 SetAllGim, 0x005be020 MakeRealMap, 0x005bcbb0 DUNGEON::MakeRoom(ROOMDATA *), 0x005b7c00 DUNGEON::DUNGEON, 0x005c1ca0 SetRoom, 0x005c3a50 ClearRoom, 0x005c1980 DeleteRoom, 0x005c7c30 SetDoor, 0x005cd3d0 MoveDoor, 0x005c9e10 GotoNextRoom, 0x005ce930 DUNGEON::Draw, 0x005cf030 DUNGEON::GetHeight, 0x005cf040 GetStartPosition, 0x005c4560 SetLight, 0x0042e010 ccCheckActiveObject, 0x00571da0 initHitCheck, 0x005c8820 DUNGEON::OpenDoor, 0x005c8f50 CloseDoor, 0x005c8800 CloseDoor2, 0x005cf080 GetRoom2DPos, 0x005b6720 GetEditDungeonPtr; INF SLUS_202.67:0x001382f0 ccCoord::SetMatrix_PosRotZYX, 0x00110a30 sceVu0RotMatrixZ, 0x00139330 ccDirectLight::CheckRange, 0x001392d0 ccDirectLight::Init, 0x001389b0 ccCreateLight, 0x00105820 ccDrawEnv::SetFog, 0x0019f4b0 WORLD_MAN::SetDungeonTexClut, 0x0019cf50 SetDungeonTypeFromField, 0x0019c460 fieldrand, 0x0019f8e0 WORLD_MAN::GO, 0x0019dda0 WORLD_MAN::Enter, 0x001a1190 WORLD_MAN::SetCharPosition, 0x001a10c0 WORLD_MAN::GetHeight, 0x001a4070 WORLD_MAN::SetPrevRoom, 0x00151f30 ccAnm::HitEnable, 0x001520f0 ccAnm::SetHitMatrix, 0x00153760 ccModelHit::HitEnable, 0x001107b0 sceVu0InversMatrix, 0x0014cb80 ccStream::Decode_ExtObj, 0x001b3620 ccEvent::SetEventPoint, 0x001b3590 ccEvent::SetEventPos, 0x001a22b0 WORLD_MAN::Get2DMapPtr, 0x001b218c open_door, 0x001b21cc close_door, 0x0019dca0 WORLD_MAN::RoomSelect, 0x001b0948 room, 0x001b097c room_point; INF gcmn.prg:0x005c95c0 DUNGEON::RoomSelect, 0x005b61e0 DUNGEON::GetBanRoom; INF SLUS_202.67:0x0013cff0 ccClump::HitEnable, 0x0013d240 ccClump::SetHitMatrix, 0x001d9dd0 ccGetDist, 0x00178400 ccSaveData::CheckAreaBan; INF gcmn.prg:0x005c3f30 DUNGEON::SetWater, 0x005c70c0 SetObject, 0x005c6e80 EntryObject, 0x005c3ad0 SetAnmObject, 0x005ce1c0 DrawWater, 0x005cdee0 DrawEff, 0x005ce3d0 DUNGEON::DrawBG, 0x00503cf0 SNOW::SNOW(ccStream *, float *), 0x00503e80 SNOW::Move, 0x005042f0 SNOW::Draw, 0x00502e20 calcPos3; INF SLUS_202.67:0x00151ce0 ccAnm::GetSubstAdrs, 0x00101ad0 ccMatchIndex, 0x00101e20 ccSubstSearchResult::SetTbl, 0x00138b60 ccSetColor, 0x00139060 ccLightGrp::AddGrp, 0x0013ba20 ccEff::Init, 0x0014bce0 ccStream::Decode_Model, 0x0013b5c0 ccObj::Init; MUT SLUS_205.62:0x001b6f70 WORLD_MAN::EntryGimmick
-worklog: 19, 25, 30, 34, 114, 147, 156, 161, 181, 220, 343, 362, 379, 391, 482, 483, 486, 492, 496, 497, 550, 557, 570, 612, 647
+worklog: 19, 25, 30, 34, 114, 147, 156, 161, 181, 220, 343, 362, 379, 391, 482, 483, 486, 492, 496, 497, 550, 557, 570, 612, 647, 738
 ---
 
 # Dungeon generation
@@ -388,11 +388,28 @@ isEventArea 108, 73, 47, 66, 46, 27, 91, 16, 101, 77, 71, 48, 25, 23:
     their own branches (Event rooms, below)
 warpFlag = 0; a story row whose side names this next and has a side flag:
     nxt = warpPoint[flag - 1] (+0x170, 32 bytes), next = its room byte (+0x10)
-    (the east and west sides read each other's flag); warpFlag = 1
+    (the east and west sides read each other's flag); warpFlag = 1 (Warps)
 else nxt = now, then by d: south y + 1125, w pi; north y - 1125, w 0;
     east x + 1125, w pi/2; west x - 1125, w -pi/2
 SetRoom(level, next); roomEnterFlag = 1; return next
 ```
+
+**Warps.** Two story dungeons have doors that lead elsewhere, the same on
+every disc: area 52 (Lambda, Pulsating Worst Core) in rooms 1, 4, 5, 10 and
+13 of its first floor, and area 88 (Sigma, Soaring Sky Madness Compass) in
+rooms 2, 5, 6 and 7 of the first floor and 2, 5 and 8 of the second. The
+party comes out in the middle of the point's room, facing 0:
+
+- The point's w is a word `SetEventData` never writes, off its stack: a heap
+  pointer (OUT 0x00e1d9f0 in area 88, read with `ee_run`), which the EE's
+  floats take as 0. For area 52 `GotoNextRoom` stores 0 itself.
+- While `warpFlag` is 1, `ccPlayer::ccPlayer` and `ccFellow::Initialize`
+  start everyone in act 13 with no lag, and the act runs sooner
+  ([the battle](battle.md)). The constructor also turns the camera behind
+  Kite (`cameraSoftResetParam`, gcmn 0x00597f58).
+- Only the next ordinary door, `WORLD_MAN::Init` and, from Mutation on, the
+  Sprite Ocarina clear the flag. After a warp and then the stairs, the
+  arrival on the next floor or in the next town is a warp's too.
 
 **`WORLD_MAN::RoomSelect(floor, block)`** (main 0x0019dca0) is how the
 events' `room` and `room_point` move the party. It runs these steps in
@@ -1165,6 +1182,11 @@ a field, and four without, `$f20` random: 102 cases, 204
 points; and the real `SetEventPoint` and `SetEventPos` on 300 random slot
 states. 0 mismatches.
 
+`test_dungeons` walks through every door of areas 52 and 88 as well, after
+`SetEventData` filled the points: 62 warps on Infection, each with its room,
+place, `warpFlag` and hit list. `piney-game`'s
+`a_door_of_area_52_warps_the_party` goes through one with the party.
+
 `test_room_select` runs `ClearRoom`, `SetRoom` and `DUNGEON::RoomSelect`
 over the same dungeons, eight rooms of each and room 0 of floor 0: 208
 rooms, 202 of them placing the party in front of a way in and 6 at the
@@ -1351,7 +1373,6 @@ scene's menu](field-ui.md#a-new-scenes-menu)), Kite's idle count every
 - Whether a room's dummies can make more than 32 room lights (the case of
   several runs past `roomlight[32]` into `door[]`); none of the rooms
   checked comes near.
-- The warps (`warpPoint`, filled by `WORLD_MAN::EntryGimmick`).
 
 - Why the interpreter's `DecodeSetup` reads a bad pointer (0x7c7c7b84)
   when `sd9` is decoded a second time after `sd4` (`test_lake_night` runs

@@ -655,13 +655,15 @@ fn main() {
                 a.level = m.level;
                 scene.floor = m.floor;
                 scene.block = m.block;
-                let r = a.goto_next_room(now, &scene, &mut save, &mut rng);
+                let r = a.goto_next_room(now, &scene, &|_, _| true, &mut save, &mut held, &mut rng);
                 let at = a.room_at.map_or("null".to_string(), |(f, i)| format!("[{f}, {i}]"));
                 println!(
-                    "{{\"ret\": {r}, \"position\": {}, \"room_at\": {at}, \"special\": {}, \"enter\": {},                      \"hits\": {}}}",
+                    "{{\"ret\": {r}, \"position\": {}, \"room_at\": {at}, \"special\": {}, \"enter\": {}, \
+                     \"warp\": {}, \"hits\": {}}}",
                     list(&a.position),
                     a.special_room,
                     u8::from(a.room_enter),
+                    u8::from(held.warp_flag),
                     hit_list(a)
                 );
             }

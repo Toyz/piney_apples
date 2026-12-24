@@ -549,7 +549,7 @@ fn main() {
     }
     // EE_PRINT=name,0xaddr,...: each call of these printed with its vblank,
     // its first four arguments and the active ccLayer (its priority); a
-    // `name@k` also the four words argument k points at.
+    // `name@k` also the four words argument k (0-7) points at.
     if let Ok(list) = std::env::var("EE_PRINT") {
         let active = sym("active__7ccLayer").unwrap();
         for w in list.split(',').filter(|w| !w.is_empty()) {
@@ -566,7 +566,8 @@ fn main() {
                 let lay = sys.r32(active);
                 let pri = if lay != 0 { sys.r32(lay + 4) as i16 } else { 0 };
                 let words = peek.map_or(String::new(), |k| {
-                    let w: Vec<String> = (0..4).map(|i| format!("{:#010x}", sys.r32(a[k] + 4 * i))).collect();
+                    let at = sys.cpu.r[4 + k] as u32;
+                    let w: Vec<String> = (0..4).map(|i| format!("{:#010x}", sys.r32(at + 4 * i))).collect();
                     format!(" [{}]", w.join(" "))
                 });
                 eprintln!(

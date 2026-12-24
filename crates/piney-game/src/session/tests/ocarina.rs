@@ -17,7 +17,7 @@ fn still() -> Raw {
 }
 
 /// The dungeon, once its scene has played `n` frames.
-fn dungeon_at(s: &Session, n: u32) -> Option<&DungeonArea> {
+pub(super) fn dungeon_at(s: &Session, n: u32) -> Option<&DungeonArea> {
     let Stage::Area(a) = &s.stage else { return None };
     if a.in_town() {
         return None;
@@ -32,7 +32,7 @@ fn dungeon_at(s: &Session, n: u32) -> Option<&DungeonArea> {
 
 /// Frames with the pad still until `done`, at most `frames`: whether it
 /// came.
-fn wait(s: &mut Session, frames: u32, done: impl Fn(&Session) -> bool) -> bool {
+pub(super) fn wait(s: &mut Session, frames: u32, done: impl Fn(&Session) -> bool) -> bool {
     let mut pad = Pad::default();
     for _ in 0..frames {
         pad.read(&still());
@@ -45,9 +45,14 @@ fn wait(s: &mut Session, frames: u32, done: impl Fn(&Session) -> bool) -> bool {
     false
 }
 
-/// Kite put on floor 0's stairs of `room` and `WORLD_MAN::Enter` asked,
-/// as the stairs' ground (attribute 0x80000) asks it.
+/// Kite put on floor 0's stairs of `room` ([`go_through`]).
 fn take_stairs(s: &mut Session, room: usize) {
+    go_through(s, room, piney_data::dungeon::NO_ROOM);
+}
+
+/// Kite put on a cell of floor 0's `room` that leads to `next`, and
+/// `WORLD_MAN::Enter` asked, as its ground (attribute 0x80000) asks it.
+pub(super) fn go_through(s: &mut Session, room: usize, next: u8) {
     let Stage::Area(a) = &mut s.stage else { panic!("not in an area") };
     if a.in_town() {
         panic!("not in an area")
@@ -57,9 +62,9 @@ fn take_stairs(s: &mut Session, room: usize) {
     let cell = (0..6400usize)
         .find(|&i| {
             let c = fl.map.cells()[i];
-            usize::from(c.here) == room && c.next == piney_data::dungeon::NO_ROOM
+            usize::from(c.here) == room && c.next == next
         })
-        .expect("the stairs' cell");
+        .expect("the way's cell");
     let at = |k: usize| ((k as f32 * 750.0 + 375.0) / 10.0) as i16;
     a.world_mut().pc_command(piney_event::host::PcCommand::Put { pc: 0, x: at(cell / 80), y: at(cell % 80), z: 0 });
     a.world_mut().combat_mut().enter = true;

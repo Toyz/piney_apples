@@ -30,7 +30,7 @@ use crate::carry::Carry;
 use crate::chara::body::{Body, BodyLook, TRALL};
 use crate::chara::kite::Kite as KiteModel;
 use crate::combat::cast::load_looks;
-use crate::combat::{self, BattleData, Combat, KiteBody, Look, MemberSpawn, OutsideCx, Show};
+use crate::combat::{self, Arrival, BattleData, Combat, KiteBody, Look, MemberSpawn, OutsideCx, Show};
 use crate::dungeon::DungeonArea;
 use crate::ee::{self, F, ONE, V4};
 use crate::event::talk;
@@ -767,8 +767,8 @@ impl World {
             a.file = SceneFile::read(&self.archive, &format!("x{name}")).ok();
             hacked = true;
         }
-        let member_transfer = combat::Entrance::member_transfer(s.area, s.area_prev, no_field, s.dungeon, false);
-        combat::Entrance { chat, hacked, member_transfer }
+        let arrival = Arrival::of(s, no_field, self.carry.world_man.warp_flag);
+        combat::Entrance { chat, hacked, arrival }
     }
 
     /// `rebootSpcManager` (`ccSPC::Reboot`, gcmn 0x005a00d0) at the end of the
@@ -791,18 +791,6 @@ impl World {
         };
         let (_slot0, r0) = boot(&self.carry.gcmn.spcs, 0)
             .unwrap_or((0, crate::chara::party::Registry { id: 0, party_flag: 1, boot_param: 0 }));
-        // ccPlayer::ccPlayer (gcmn 0x00597d84): a lake area's first dungeon
-        // (field type 4, which has no field) is its field, so Kite arrives
-        // there from a town as on a field (act 13, the gate-in).
-        let lake_entry =
-            self.carry.scene.area == kind::DUNGEON && self.carry.world_man.no_field() && self.carry.scene.dungeon == 0;
-        let arriving = if lake_entry {
-            self.carry.scene.area_prev == kind::TOWN
-        } else {
-            !(self.carry.scene.area_prev == kind::DUNGEON
-                || self.carry.scene.area == kind::DUNGEON
-                || (self.carry.scene.area == kind::FIELD && self.carry.scene.area_prev == kind::FIELD))
-        };
         let area = self.carry.scene.area;
         self.combat.entrance = self.entrance();
         // For the constructors below.
@@ -822,7 +810,12 @@ impl World {
             party_strategy: self.carry.spc.party_strategy,
             area,
         };
-        self.combat.add_kite(&mut self.carry.state.main.gens, save, &spawn, arriving, KiteBody { body, swaps }, hits);
+        self.combat.add_kite(&mut self.carry.state.main.gens, save, &spawn, KiteBody { body, swaps }, hits);
+        // ccPlayer::ccPlayer turns the camera behind him after a warp
+        // (0x00597f58), but not on Japan's first disc.
+        if self.combat.entrance.arrival == Arrival::Warp && !self.volume.first() {
+            self.camera.soft_reset(rot);
+        }
         for (slot, &id) in self.carry.gcmn.spcs.member_id.clone().iter().enumerate().skip(1) {
             if id <= 0 {
                 continue;
@@ -2063,9 +2056,7 @@ impl World {
                 }
             }
             Step::VoicesOff => self.voices_off = true,
-            // The port's arrivals never take the warp's shorter fade
-            // (`ActInput::warp`), so the flag is 0 already.
-            Step::WarpFlagOff => {}
+            Step::WarpFlagOff => self.carry.world_man.warp_flag = false,
             _ => return false,
         }
         true
