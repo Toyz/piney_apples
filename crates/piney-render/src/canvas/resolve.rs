@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use piney_data::model::Model;
 
-use super::pixel::{Carried, Params, PipeKey, additive, fog_word};
+use super::pixel::{Carried, Params, PipeKey, fog_word};
 use super::textures::{TexKey, Textures, sampler_index};
 use crate::assets::File;
 use crate::{
-    AlphaFail, AlphaTest, Assets, Cmd, Compare, Filter, Fog, Frame, Gpu, Looks, MmatDraw, ModelDraw, Prim, Scissor,
-    ShadowPass, TexRef, Wrap,
+    AlphaFail, AlphaTest, Assets, Cmd, Compare, Drawn, Filter, Fog, Frame, Gpu, Looks, MmatDraw, ModelDraw, Prim,
+    Scissor, ShadowPass, TexRef, Wrap,
 };
 
 /// One step of drawing a frame, `D` being a draw.
@@ -223,11 +223,9 @@ impl Resolver<'_> {
         let (bits, region) = texture.map_or((0, 0), |t| region(&t.tex, t.filter, t.wrap));
         params.0 |= bits;
         // PRIM.FGE: the one F the primitive's vertices carry.
-        let fog = p.state.fog.map(|f| match p.state.blend {
-            // Not the GS's: a glow that fades in the fog.
-            Some(b) if self.looks.glows_fade && additive(b) => Fog { colour: [0; 3], ..f },
-            _ => f,
-        });
+        // Not the GS's: the colour a rule may give in FOGCOL's place.
+        let given = self.looks.fog[Drawn::of(p.state.blend) as usize];
+        let fog = p.state.fog.map(|f| Fog { colour: given.unwrap_or(f.colour), ..f });
         if fog.is_some() {
             params.0 |= Params::FOG;
         }

@@ -18,6 +18,7 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, open_info2, pers};
 use crate::menus::system::extract_menu;
+use crate::names::Names;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -456,6 +457,7 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     slot_rows(&mut m.setting[1]);
     font_type(&mut m.font, 1);
     let dy = i32::from(l.dy);
+    let names = Names::listed(x, m.menu);
     let mut buf = Vec::new();
     let (mut row, mut kanji) = (0i32, 0usize);
     for (k, &it) in list.iter().enumerate() {
@@ -471,8 +473,8 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.reverse_head = if grey { m.reverse_head | bit } else { m.reverse_head & !bit };
         }
         let c = if grey { 0 } else { 7 };
-        m.setting[kanji].set_colour(c);
-        m.font.set_colour(c);
+        let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), c);
+        (m.setting[kanji].rgb, m.font.rgb) = (rgb, rgb);
         m.setting[kanji].set_alpha(m.kanji_alpha);
         m.font.set_alpha(m.kanji_alpha);
         let y = (row + (kanji as i32) * 8) * 20 + 112;

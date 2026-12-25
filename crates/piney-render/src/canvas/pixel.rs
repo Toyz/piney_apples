@@ -74,11 +74,6 @@ pub struct Carried {
     pub region: u32,
 }
 
-/// Whether `b` adds the source onto the frame buffer: `(Cs - 0) * C + Cd`.
-pub fn additive(b: Blend) -> bool {
-    b.a == BlendColour::Source && b.b == BlendColour::Zero && b.d == BlendColour::Dest
-}
-
 /// The fog word of `VOut.fog`.
 pub fn fog_word(fog: Option<Fog>) -> u32 {
     fog.map_or(0, |f| {

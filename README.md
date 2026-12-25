@@ -553,6 +553,10 @@ them and build on them. You do not have to patch a binary.
 - **Glows fade in fog** (the Rules page; off by default). On the PS2 a
   far-off glow, such as one of Net Slum's lamps, shows as a pale square in
   the fog; with the rule on it fades into the fog instead.
+- **Upgrade hints** (the Rules page; off by default). In the menus,
+  equipment better than what a party member wears is green, and on the
+  status page a worn piece is orange when the bag holds a better one. The
+  higher level is better, and at one level the dearer.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and

@@ -1008,9 +1008,9 @@ mod tests {
     }
 
     /// A fogged additive sprite's black (a glow's border, GH 107): the GS
-    /// adds FOGCOL's share; with [`piney_render::Looks::glows_fade`], nothing.
+    /// adds FOGCOL's share; with black for the fog of what is added, nothing.
     #[test]
-    fn a_fogged_glow_adds_the_fog_unless_glows_fade() {
+    fn a_fogged_glow_adds_the_fog_it_is_given() {
         let Some(mut gs) = gs() else { return };
         let glow = DrawState {
             fog: Some(piney_render::Fog { f: 0x40, colour: [0, 0, 200] }),
@@ -1024,15 +1024,20 @@ mod tests {
             state: glow,
             verts: vec![v(0.0, 0.0), v(512.0, 448.0)],
         }));
-        let mut at = |glows_fade| {
-            gs.set_looks(piney_render::Looks { glows_fade });
+        let mut at = |drawn: piney_render::Drawn, colour| {
+            let mut looks = piney_render::Looks::default();
+            looks.fog[drawn as usize] = colour;
+            gs.set_looks(looks);
             gs.render(&frame);
             let img = gs.read_back();
             pixel(&img, gs.target_size().0, 100, 100)
         };
-        let fogged = at(false);
+        use piney_render::Drawn::{Added, Mixed};
+        let fogged = at(Added, None);
         assert!(fogged[0] == 0 && fogged[2] > 100, "{fogged:?}");
-        assert_eq!(at(true)[..3], [0, 0, 0]);
+        assert_eq!(at(Added, Some([0; 3]))[..3], [0, 0, 0]);
+        assert!(at(Added, Some([200, 0, 0]))[0] > 100);
+        assert_eq!(at(Mixed, Some([0; 3])), fogged, "another way of drawing");
     }
 
     #[test]

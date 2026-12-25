@@ -5,7 +5,7 @@
 //! colour and is added too; the rule makes their fog colour black. Off,
 //! the frames are the GS's own.
 
-use crate::action::{Action, Look};
+use crate::action::{Action, Drawn, Look};
 use crate::book::State;
 use crate::hook::{Hook, HookKind};
 use crate::{Cx, Manifest, Rule};
@@ -22,6 +22,9 @@ pub static MANIFEST: Manifest = Manifest {
     settings: &[],
 };
 
+/// What is added fades into black, which adds nothing.
+const FADE: Look = Look::Fog { drawn: Drawn::Added, colour: [0; 3] };
+
 pub struct GlowsFade;
 
 impl Rule for GlowsFade {
@@ -31,7 +34,7 @@ impl Rule for GlowsFade {
 
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, _state: &mut State) -> Vec<Action> {
         match hook {
-            Hook::Draw(_) if cx.on => vec![Action::Look(Look::GlowsFade)],
+            Hook::Draw(_) if cx.on => vec![Action::Look(FADE)],
             _ => Vec::new(),
         }
     }
@@ -53,6 +56,6 @@ mod tests {
         let mut c = Config::default();
         c.apply_line("rule glows_fade on").unwrap();
         book.configure(&c);
-        assert_eq!(book.hook(Volume::Qua, &draw, &mut save), vec![Action::Look(Look::GlowsFade)]);
+        assert_eq!(book.hook(Volume::Qua, &draw, &mut save), vec![Action::Look(FADE)]);
     }
 }

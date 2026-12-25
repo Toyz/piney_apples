@@ -11,7 +11,9 @@ use piney_desktop::eef::{add, from_int, mul, sub};
 
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
+use crate::menus::equip;
 use crate::menus::personal::key;
+use crate::names::Names;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
 use crate::spr::{Grid, font_type, make_signed_num, set_clm, slot_rows};
@@ -400,7 +402,7 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     crate::menus::party::level_disp(m, x, 40.0, 80.0 + low, id, false);
     // The equipment: its label and the five pieces' names.
-    let t = &x.texts;
+    let t = x.texts;
     let mut buf = Vec::new();
     push_slot(x.texts.volume, &mut buf, t.status_menu.get(4).map_or(&[][..], |v| &v[..]));
     let eq = |k: usize| i32::from(spc_i16(x, id, SPC_EQUIPMENT + 2 * k));
@@ -427,27 +429,12 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     k6.dx = 50.0;
     k6.dy = 162.0 + low;
     k6.make_packet(0);
-    // Not the game's (`upgrade_indicator`): a piece names the down-colour
-    // (23) when the player's carried items hold an upgrade for its slot -
-    // "there is better", the worn piece the worse of the comparison - and
-    // the up-colour (20) when it is the best owned, the equipment page's
-    // colours read the same way round (green the better, red the worse).
-    let upgrades = if x.upgrade_indicator { crate::menus::equip::upgrades_carried(x, id) } else { 0 };
-    let (wcat, _) = crate::menus::equip::job_weapon(job);
+    k6.set_colour(7);
+    k6.set_alpha(a);
+    let names = Names::of_member(x, m.menu, id, true);
     for k in 0..5 {
-        let cat = if k == 0 { wcat } else { k + 5 };
-        // A slot empty and without a carried upgrade keeps the plain
-        // colour: there is nothing worn to be the best owned.
-        k6.set_colour(if !x.upgrade_indicator {
-            7
-        } else if upgrades >> cat & 1 != 0 {
-            23
-        } else if crate::menus::equip::equipment_num(x, id, cat) >= 0 {
-            20
-        } else {
-            7
-        });
-        k6.set_alpha(a);
+        let cat = if k == 0 { equip::job_weapon(job).0 } else { k + 5 };
+        k6.rgb = names.colour(x, (cat, equip::equipment_num(x, id, cat)), 7);
         k6.dx = 66.0;
         k6.dy = from_int(k * 17 + 180) + low;
         k6.make_packet(k + 1);

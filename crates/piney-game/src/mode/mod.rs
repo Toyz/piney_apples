@@ -323,10 +323,6 @@ pub trait Mode {
     /// corner (`piney_fieldui::FieldUi::hud_scale`).
     fn set_hud(&mut self, _hud: Hud) {}
 
-    /// Not the game's: equipment a step above the party's own in the
-    /// comparison colours in the menus (`piney_fieldui::FieldUi::upgrade_indicator`).
-    fn set_upgrade_indicator(&mut self, _on: bool) {}
-
     /// Not the game's: the rules' switches and settings
     /// (docs/port/rules.md), handed to the game every frame.
     fn set_rules(&mut self, _config: &piney_rules::Config) {}

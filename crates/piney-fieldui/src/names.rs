@@ -1,0 +1,138 @@
+//! Not the game's: the colours of the items' names in the menus' lists, which
+//! the rules may give (piney-rules' `ItemNamed` hook, docs/port/rules.md).
+
+use piney_data::tables::kanji;
+use piney_rules::hook::{Item, ItemNamed, Wearer};
+use piney_rules::{Action, Hook, HookKind};
+
+use crate::ctrl::Ctx;
+use crate::items::{self, ITEMS};
+use crate::menus::equip::{equipment_num, job_weapon};
+use crate::menus::status::{SPC_JOB, spc_i16};
+
+/// `ccSpriteColorTable`'s greys, in which a list writes what is of no use
+/// there.
+const GREYS: [usize; 2] = [0, 8];
+
+/// What a list tells the rules with each name.
+pub struct Names {
+    menu: i32,
+    member: Option<i32>,
+    worn: bool,
+    wearers: Vec<Wearer>,
+    bag: Vec<Item>,
+}
+
+impl Names {
+    /// Of a list of items in menu `menu`.
+    pub fn listed(x: &Ctx, menu: i16) -> Names {
+        Names::new(x, menu, None, false)
+    }
+
+    /// Of the equipment on member `id`'s page: what they wear, or could.
+    pub fn of_member(x: &Ctx, menu: i16, id: i32, worn: bool) -> Names {
+        Names::new(x, menu, Some(id), worn)
+    }
+
+    /// Empty when no rule listens, which is then not asked.
+    fn new(x: &Ctx, menu: i16, member: Option<i32>, worn: bool) -> Names {
+        let (mut wearers, mut bag) = (Vec::new(), Vec::new());
+        if x.save.rules.listening(HookKind::ItemNamed) {
+            let party = x.world.party.iter().flatten().map(|c| i32::from(c.id));
+            wearers =
+                member.map_or_else(|| party.collect(), |id| vec![id]).into_iter().map(|id| wearer(x, id)).collect();
+            let kite = x.world.player().map_or(0, |c| c.id.max(0) as usize).min(17);
+            let carried = (0..ITEMS).map(|k| items::save_item(x.save, kite, k)).filter(|it| it.cat >= 0);
+            bag = carried.map(|it| item(x, i32::from(it.cat), i32::from(it.id))).collect();
+        }
+        Names { menu: menu.into(), member, worn, wearers, bag }
+    }
+
+    /// The colour to write `(cat, id)` in: a rule's, or the list's own,
+    /// which is row `own` of `ccSpriteColorTable`.
+    pub fn colour(&self, x: &mut Ctx, (cat, id): (i32, i32), own: usize) -> [u8; 3] {
+        let [r, g, b, _] = kanji::shared().sprite_color_table[own];
+        if id < 0 || !x.save.rules.listening(HookKind::ItemNamed) {
+            return [r, g, b];
+        }
+        let greyed = GREYS.contains(&own);
+        let named = ItemNamed {
+            menu: self.menu,
+            item: item(x, cat, id),
+            greyed,
+            member: self.member,
+            worn: self.worn,
+            wearers: self.wearers.clone(),
+            bag: self.bag.clone(),
+        };
+        let mut colour = [r, g, b];
+        for a in x.save.rules.hook(x.texts.volume, &Hook::ItemNamed(named), &mut x.save.save) {
+            match a {
+                Action::Colour(rgb) => colour = if greyed { dimmed(rgb, r) } else { rgb },
+                a => tracing::warn!("{a:?} is not taken at ItemNamed"),
+            }
+        }
+        colour
+    }
+}
+
+/// `rgb` no brighter than the grey of `grey`, in its own hue: a name in it
+/// still looks out of use beside the grey ones.
+fn dimmed(rgb: [u8; 3], grey: u8) -> [u8; 3] {
+    let [r, g, b] = rgb.map(u32::from);
+    let light = (299 * r + 587 * g + 114 * b) / 1000;
+    let grey = u32::from(grey);
+    if light <= grey { rgb } else { rgb.map(|c| (u32::from(c) * grey / light) as u8) }
+}
+
+fn item(x: &Ctx, cat: i32, id: i32) -> Item {
+    let row = x.texts.items.item(cat, id);
+    let equipment = (0..=9).contains(&cat);
+    Item {
+        cat,
+        id,
+        level: row.filter(|_| equipment).and_then(|r| piney_battle::param::named_level(&r.comment[0])).unwrap_or(0),
+        weight: if equipment { i32::from(x.texts.pers.equip_raw.level(cat, id)) } else { 0 },
+        price: row.map_or(0, |r| r.price),
+    }
+}
+
+fn wearer(x: &Ctx, id: i32) -> Wearer {
+    let (weapon, weight) = job_weapon(i32::from(spc_i16(x, id, SPC_JOB)));
+    let worn = [weapon, 6, 7, 8, 9].map(|cat| (cat, equipment_num(x, id, cat)));
+    let worn = worn.into_iter().filter(|&(_, n)| n >= 0).map(|(cat, n)| item(x, cat, n)).collect();
+    Wearer { member: id, weapon, weight: i32::from(weight), worn }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The menus' green over their grey keeps its hue at the grey's
+    /// brightness; what is darker already stays.
+    #[test]
+    fn a_colour_over_grey_is_as_dark_as_the_grey() {
+        assert_eq!(dimmed([72, 128, 72], 72), [49, 88, 49]);
+        assert_eq!(dimmed([128, 128, 128], 72), [72, 72, 72]);
+        assert_eq!(dimmed([8, 8, 96], 72), [8, 8, 96]);
+    }
+
+    /// Every piece of equipment on every disc names a level, and a dearer
+    /// one of its kind never a lower.
+    #[test]
+    fn every_piece_of_equipment_names_its_level() {
+        use piney_data::volume::Volume;
+        for volume in Volume::PLAYED.into_iter().filter(|&v| piney_data::store::has_tables(v)) {
+            let tables = piney_battle::Tables::of(volume);
+            for (cat, rows) in tables.weapons.iter().chain(&tables.armor).enumerate() {
+                let mut by_price: Vec<_> = rows.iter().collect();
+                by_price.sort_by_key(|e| e.price);
+                let level = |e: &&piney_battle::param::EquipParam| {
+                    piney_battle::param::named_level(&e.str[0]).unwrap_or_else(|| panic!("{volume}: {e:?}"))
+                };
+                let levels: Vec<i32> = by_price.iter().map(level).collect();
+                assert!(levels[0] >= 1 && levels.is_sorted(), "{volume}, category {cat}: {levels:?}");
+            }
+        }
+    }
+}

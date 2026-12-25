@@ -35,16 +35,33 @@ pub enum Action {
     /// [`crate::hook::Draw`]: the frames drawn so, until the port asks
     /// again.
     Look(Look),
+    /// [`crate::hook::ItemNamed`]: the name, its icon and its count drawn in
+    /// this colour (r, g, b, 128 full as on the PS2), as dark as the grey it
+    /// takes the place of where the page greys the item. Of two rules' the
+    /// later rule's holds.
+    Colour([u8; 3]),
 }
 
 /// A change to how the port draws a frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Look {
-    /// A fogged additive primitive (a glow) fades into black far off,
-    /// rather than adding the fog's colour (which shows its black border
-    /// as a pale square: GH 107, Net Slum's lamps).
-    GlowsFade,
+    /// What is `drawn` so fades far off into `colour` (r, g, b, 255 full),
+    /// not into the fog's own.
+    Fog { drawn: Drawn, colour: [u8; 3] },
+}
+
+/// How a primitive goes onto the picture (the GS's ALPHA).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Drawn {
+    /// Over it, hiding it.
+    Opaque,
+    /// Mixed with it.
+    Mixed,
+    /// Added to it: a glow, a flame.
+    Added,
+    /// Taken from it: a shadow.
+    Subtracted,
 }
 
 /// A breakable dummy's object.

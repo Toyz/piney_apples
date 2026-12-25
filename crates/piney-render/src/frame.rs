@@ -30,13 +30,37 @@ pub struct Frame {
     pub field_mode: bool,
 }
 
+/// How a primitive goes onto the frame buffer, by its blend.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Drawn {
+    Opaque,
+    /// Any blend that is neither of the two below.
+    Mixed,
+    /// `Cs * C + Cd`.
+    Added,
+    /// `Cd - Cs * C`.
+    Subtracted,
+}
+
+impl Drawn {
+    pub fn of(blend: Option<Blend>) -> Drawn {
+        use BlendColour::{Dest, Source, Zero};
+        match blend.map(|b| (b.a, b.b, b.d)) {
+            None => Drawn::Opaque,
+            Some((Source, Zero, Dest)) => Drawn::Added,
+            Some((Zero, Source, Dest)) => Drawn::Subtracted,
+            Some(_) => Drawn::Mixed,
+        }
+    }
+}
+
 /// Not the game's: the rules' changes to how the GS draws
 /// (docs/port/rules.md, the `Draw` hook). The default is the GS's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Looks {
-    /// A fogged additive primitive (a glow) fades into black far off
-    /// rather than adding FOGCOL (GH 107, Net Slum's lamps).
-    pub glows_fade: bool,
+    /// The fog colour of what is drawn in each way ([`Drawn`]) in place of
+    /// FOGCOL.
+    pub fog: [Option<[u8; 3]>; 4],
 }
 
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.

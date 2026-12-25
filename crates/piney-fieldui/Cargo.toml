@@ -10,6 +10,8 @@ publish.workspace = true
 serde.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
+piney-rules.workspace = true
+tracing.workspace = true
 piney-battle = { path = "../piney-battle" }
 piney-render.workspace = true
 glam.workspace = true

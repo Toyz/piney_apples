@@ -20,6 +20,7 @@ use crate::menus::status::{
     skill_disp, skill_list, spc_i16, spc_real,
 };
 use crate::menus::system::extract_menu;
+use crate::names::Names;
 use crate::spr::{Grid, font_type, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_scroll_bar, disp_square, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -347,74 +348,6 @@ pub fn calc_real(t: &piney_battle::Tables, save: &mut crate::SaveState, c: &mut 
 /// `ccSaveData::GetEquipmentNum(id, category)`.
 pub fn equipment_num(x: &Ctx, id: i32, cat: i32) -> i32 {
     slot(cat).map_or(-1, |s| i32::from(spc_i16(x, id, SPC_EQUIPMENT + 2 * s)))
-}
-
-/// Not the game's: whether equipment `(cat, item)` is an upgrade for
-/// member `id` - the job may wear the category at its weight class (the
-/// weapon's its own category alone, the armour anyone's, each up to the
-/// job's class), and the piece tiers the higher of the two, anything above
-/// none worn. The `upgrade_indicator` setting's comparison, the game's own
-/// power ordering (the party's AI calls a weapon better when it is dearer):
-/// equipment has no item level in its data - the rows' `level` (+0x38) is
-/// the armour's weight class 1-3 (unused, 0, on weapons), so within a
-/// class and across them the price is the ordering there is. The prices
-/// quantize it coarsely, though - six blades cost the one 12900 while
-/// their attack runs 240 to 270 - and the rows rise inside a band, so a
-/// tie breaks for the later row. Whether the piece is worth the swap is
-/// the player's to read.
-pub fn upgrade_for(x: &Ctx, id: i32, cat: i32, item: i32) -> bool {
-    if item < 0 {
-        return false;
-    }
-    let raw = &x.texts.pers.equip_raw;
-    let job = i32::from(spc_i16(x, id, SPC_JOB));
-    let (wcat, max) = job_weapon(job);
-    let wearable = match cat {
-        0..=5 => cat == wcat,
-        6..=9 => true,
-        _ => false,
-    };
-    if !wearable {
-        return false;
-    }
-    if i32::from(raw.level(cat, item)) > i32::from(max) {
-        return false;
-    }
-    let worn = equipment_num(x, id, cat);
-    if worn < 0 {
-        return true;
-    }
-    tier_cmp(raw, cat, item, worn).is_gt()
-}
-
-/// Not the game's: the tier ordering's comparison of two pieces in the
-/// one category - the dearer the higher, a price tie the later row: a
-/// band's rows are the progression's order inside it, the stats rising
-/// where the price stands still.
-fn tier_cmp(raw: &EquipRaw, cat: i32, a: i32, b: i32) -> std::cmp::Ordering {
-    (raw.price(cat, a), a).cmp(&(raw.price(cat, b), b))
-}
-
-/// Not the game's: whether `(cat, item)` is a tier upgrade for anyone in
-/// the party, the player included.
-pub fn upgrade_for_party(x: &Ctx, cat: i32, item: i32) -> bool {
-    x.world.party.iter().flatten().any(|c| upgrade_for(x, i32::from(c.id), cat, item))
-        || x.world.player().is_some_and(|p| upgrade_for(x, i32::from(p.id), cat, item))
-}
-
-/// Not the game's: the categories the player's own carried items hold a
-/// tier upgrade for member `id` in, as a bitmask (bit 0-5 the weapon
-/// categories, 6-9 head, body, arm, leg).
-pub fn upgrades_carried(x: &Ctx, id: i32) -> u32 {
-    let pc = x.world.player().map_or(0, |c| c.id.max(0) as usize).min(17);
-    let mut bits = 0;
-    for k in 0..items::ITEMS {
-        let it = items::save_item(x.save, pc, k);
-        if it.cat >= 0 && upgrade_for(x, id, i32::from(it.cat), i32::from(it.id)) {
-            bits |= 1u32 << i32::from(it.cat);
-        }
-    }
-    bits
 }
 
 /// The page's category, the piece worn and the candidates.
@@ -897,12 +830,14 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.kanji.set_alpha(a);
     slot_rows(&mut m.kanji);
     m.kanji.set_alpha(a);
+    let names = Names::of_member(x, m.menu, id, false);
     let mut buf = Vec::new();
     let mut n = 0i32;
     for (k, &item) in p.list.iter().enumerate() {
         if (k as i32) < i32::from(l.dy) {
             continue;
         }
+        m.kanji.rgb = names.colour(x, (p.cat, item), 7);
         push_slot(x.texts.volume, &mut buf, &name(item));
         let y = from_int(n * 19 + 106) + low;
         if l.index == 1 && n == i32::from(l.select) - i32::from(l.dy) {
@@ -911,23 +846,6 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 SelectBox { x: 40.0, y, w: 10, sn: i32::from(l.select) + part, alpha: a, df: 3 },
                 fr,
             );
-        }
-        // Not the game's (`upgrade_indicator`): the candidate in the
-        // parameters' own comparison colours (`ccGetParamColor` below the
-        // list) - 20 when the tier above the worn piece, 23 when below,
-        // anything a 20 above none worn.
-        if x.upgrade_indicator {
-            let raw = &x.texts.pers.equip_raw;
-            let colour = if p.worn < 0 {
-                20
-            } else {
-                match tier_cmp(raw, p.cat, item, p.worn) {
-                    std::cmp::Ordering::Greater => 20,
-                    std::cmp::Ordering::Less => 23,
-                    std::cmp::Ordering::Equal => 7,
-                }
-            };
-            m.kanji.set_colour(colour);
         }
         m.kanji.dx = name_x;
         m.kanji.dy = y;

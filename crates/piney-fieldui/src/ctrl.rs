@@ -211,9 +211,6 @@ pub struct Ctx<'a> {
     /// `ccSys.count`.
     pub count: u32,
     pub frame_rate: u32,
-    /// Not the game's: the `upgrade_indicator` setting's switch for this
-    /// frame (`FieldUi::upgrade_indicator`).
-    pub upgrade_indicator: bool,
     /// `cmndTarget` and `cmndTargetPrev` as this frame leaves them: the
     /// world's at the start, then what the menus' `ccChangeCmndTarget`
     /// calls make of them (each also a [`Request`] for the runtime).

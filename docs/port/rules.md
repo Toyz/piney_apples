@@ -2,19 +2,19 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage), piney_rules::action (Action, Breakable, Order, Look), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade), Area::rules_operate (the Operate hook), Session::ask_looks (the Draw hook), piney_render::Looks, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658
+covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Wearer), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints), Area::rules_operate (the Operate hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Four
+actions, and the port keeps its state for it. `crates/piney-rules`. Five
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
-**Fortune Wire at hand** (issue #86, off by default) and **Glows fade in
-fog** (issue #107, off by default). A rule
+**Fortune Wire at hand** (issue #86, off by default), **Glows fade in
+fog** (issue #107, off by default) and **Upgrade hints** (off by default). A rule
 is written in Rust today; the interface is shaped so that a WASM module
 or a script can stand behind it later: views and state in, state and
 actions out, nothing shared.
@@ -82,6 +82,7 @@ plain data (serde, no references into the game).
 | `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
 | `Draw` | the session's first frame of each stage (title, desktop, top page, The World), and the first frame after the rules change (`Session::ask_looks`) | the stage | `Look` |
 | `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; else its base type flags) and the menu (`openReqNum`) | `UseItem` |
+| `ItemNamed` | a list of the field's menus draws an item's name, each frame (`piney_fieldui::names::Names`): Items, Key Items, Discard, the full bag, a member's items, Status, Equipment, Buy, Sell, Elf's Haven, Trade, the Spring of Myst, Item List | the menu's number; the item (category, row, level, weight, price); whether the list greys it; `member`, on a page of one member's equipment, and `worn`, a piece that member has on; the `wearers`, that member or the party, each with the weapon and the weight the job may wear and what is worn; Kite's `bag` | `Colour` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
@@ -101,7 +102,8 @@ lands.
 | `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
 | `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
 | `UseItem { cat, id }` | `Operate` | the item used on the target in place of the menu, as Items then Target use it (`del_item`, `ccUseItemRequest`, the menu closing as an item used at once closes it); only when the bag holds one and the Target menu would list this target for it (`menus::target::candidates`), else the menu opens as ever. The menu opened is the one asked for; its handler gives way on its first frame (`MenuCtrl::use_instead`) |
-| `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_render::Frame::looks`, which the GS reads). `GlowsFade`: a fogged additive primitive takes black as its fog colour, so a glow fades out far off instead of adding the fog's colour over its black border (the pale square of GH 107). With no `Look`, the GS's own drawing |
+| `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_render::Looks`, which the GS reads). `Fog { drawn, colour }`: what goes onto the picture in that way (`Opaque`, `Mixed`, `Added`, `Subtracted`, by its blend) fades into `colour` and not into the scene's fog. With no `Look`, the GS's own drawing |
+| `Colour([r, g, b])` | `ItemNamed` | the name, its icon and its count in that colour, 128 full. Where the list greys the item the colour is brought down to the grey's brightness, so it still looks out of use |
 
 The mail actions are carried out by the book itself at every hook; the
 others go back to the hook's point, and a point that takes none says in
@@ -202,6 +204,21 @@ holds (`Legacy::unclaimed`), and Old Worlds claims 511.
 - **The pad log** gets a `rule ID on|off` line (and one per setting) at
   power-on and at each change; the session takes the line as the console
   does, so `--replay` switches the rules as the run had them.
+
+## Adding a hook
+
+A hook is for every rule that may want the moment, not for the one it is added
+with:
+
+1. Name it for what happens in the game (`ItemNamed`), never for a rule.
+2. Fire it wherever that happens, not only where the first rule needs it.
+3. The view is the facts a player could know there. Nothing in it is worked out for
+   a rule: whether a piece is an upgrade is the rule's to say.
+4. The action is a plain effect with its values in it: a colour, an item used, an
+   object removed. An action that only switches on something the engine then works
+   out is a setting.
+5. What holds for any rule is the port's: a colour over a greyed name is dimmed, a
+   random draw is still made.
 
 ## Writing a rule
 

@@ -24,6 +24,7 @@ pub enum HookKind {
     MailReplied,
     Operate,
     Draw,
+    ItemNamed,
 }
 
 /// A hook and its view.
@@ -41,6 +42,7 @@ pub enum Hook {
     MailReplied(MailReplied),
     Operate(Operate),
     Draw(Draw),
+    ItemNamed(ItemNamed),
 }
 
 impl Hook {
@@ -57,6 +59,7 @@ impl Hook {
             Hook::MailReplied(_) => HookKind::MailReplied,
             Hook::Operate(_) => HookKind::Operate,
             Hook::Draw(_) => HookKind::Draw,
+            Hook::ItemNamed(_) => HookKind::ItemNamed,
         }
     }
 }
@@ -342,4 +345,60 @@ pub enum Stage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draw {
     pub stage: Stage,
+}
+
+/// An item, with what the game's tables have of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    /// 0 to 5 the jobs' weapons, 6 to 9 head, body, hands and legs; past
+    /// those no equipment.
+    pub cat: i32,
+    pub id: i32,
+    /// Equipment's level, which its description names ("Lv. 7"); else 0.
+    pub level: i32,
+    /// Armor's weight (`ccEquipParam.level`), 1 to 3; else 0.
+    pub weight: i32,
+    pub price: i32,
+}
+
+/// Someone an item can be for: what their job may wear, and what they do.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wearer {
+    /// By `spcTbl` code (0 Kite).
+    pub member: i32,
+    /// The job's weapon category and the heaviest armor it bears.
+    pub weapon: i32,
+    pub weight: i32,
+    pub worn: Vec<Item>,
+}
+
+impl Wearer {
+    pub fn may_wear(&self, item: &Item) -> bool {
+        (item.cat == self.weapon || (6..=9).contains(&item.cat)) && item.weight <= self.weight
+    }
+
+    /// What is worn where an item of category `cat` goes.
+    pub fn worn_in(&self, cat: i32) -> Option<&Item> {
+        self.worn.iter().find(|w| w.cat == cat)
+    }
+}
+
+/// A list of the field's menus is about to draw an item's name, as it does
+/// every frame. Action: [`crate::Action::Colour`]; with none, the game's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemNamed {
+    /// The menu, by the game's number (docs/engine/field-ui.md, "Every menu
+    /// number"): 5 Items, 8 Status, 52 Buy, 63 Equipment ...
+    pub menu: i32,
+    pub item: Item,
+    /// Drawn grey: of no use there.
+    pub greyed: bool,
+    /// The member the page is of, on a page of one member's equipment.
+    pub member: Option<i32>,
+    /// The piece is one that member wears.
+    pub worn: bool,
+    /// That member, or the party.
+    pub wearers: Vec<Wearer>,
+    /// What Kite carries.
+    pub bag: Vec<Item>,
 }

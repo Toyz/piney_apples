@@ -14,6 +14,7 @@ use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK};
 use crate::menus::flag_race::wallpaper;
 use crate::menus::system::{extract_menu, item_rows};
+use crate::names::Names;
 use crate::spr::{Grid, font_type, slot_rows};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
@@ -667,7 +668,9 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     slot_rows(&mut m.setting[1]);
     let cat = page_cat(x, l.index, l.page);
     let ids = Shelf::of(cat).map_or(0, |s| s.ids);
-    let items = &x.texts.items;
+    let texts = x.texts;
+    let items = &texts.items;
+    let names = Names::listed(x, m.menu);
     let mut buf = Vec::new();
     let (mut row, mut kanji, mut seen) = (0i32, 0usize, 0i32);
     for id in (0..ids).filter(|&id| !left_out(cat, id)) {
@@ -678,8 +681,8 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let (ic, iid) = item_of(cat, id);
         push_slot(x.texts.volume, &mut buf, &items.item_name(ic, iid));
         let c = if x.save.save.registered(cat, id) { 7 } else { 0 };
-        m.setting[kanji].set_colour(c);
-        m.item_icon.set_colour(c);
+        let rgb = names.colour(x, (ic, iid), c);
+        (m.setting[kanji].rgb, m.item_icon.rgb) = (rgb, rgb);
         m.setting[kanji].set_alpha(ka);
         m.item_icon.set_alpha(ka);
         let y = from_int((row + 8 * kanji as i32) * 20 + 112);

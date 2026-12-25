@@ -4,7 +4,7 @@
 use super::*;
 use piney_desktop::SaveState;
 use piney_rules::hook::{Draw, Stage as DrawStage};
-use piney_rules::{Action, Hook, HookKind, Look};
+use piney_rules::{Action, Drawn, Hook, HookKind, Look};
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -86,7 +86,15 @@ impl Session {
             let hook = Hook::Draw(Draw { stage });
             for a in state.rules.hook(self.env.volume, &hook, &mut state.save) {
                 match a {
-                    Action::Look(Look::GlowsFade) => looks.glows_fade = true,
+                    Action::Look(Look::Fog { drawn, colour }) => {
+                        let drawn = match drawn {
+                            Drawn::Opaque => piney_render::Drawn::Opaque,
+                            Drawn::Mixed => piney_render::Drawn::Mixed,
+                            Drawn::Added => piney_render::Drawn::Added,
+                            Drawn::Subtracted => piney_render::Drawn::Subtracted,
+                        };
+                        looks.fog[drawn as usize] = Some(colour);
+                    }
                     a => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }
             }

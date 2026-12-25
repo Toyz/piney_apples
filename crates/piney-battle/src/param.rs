@@ -372,6 +372,16 @@ pub struct EquipParam {
 
 pub const EQUIP_PARAM_SIZE: u32 = 0x48;
 
+/// The level equipment's description names, its first number: "Lv. 7: Weapon
+/// for Twin Blade.", in full-width digits on the Japanese discs. The game only
+/// prints it; no field of the row has it ([`EquipParam::level`] is the weight).
+pub fn named_level(description: &[u8]) -> Option<i32> {
+    let text = piney_data::tables::sjis::decode(description);
+    let digit = |c: char| c.to_digit(10).or_else(|| (c as u32).checked_sub('０' as u32).filter(|&d| d < 10));
+    let number = text.chars().skip_while(|&c| digit(c).is_none()).map_while(digit);
+    number.map(|d| d as i32).reduce(|n, d| 10 * n + d)
+}
+
 impl EquipParam {
     pub fn of(e: &gt::EquipmentParam) -> EquipParam {
         let f = &e.beff;

@@ -16,6 +16,7 @@ use crate::items::{self, ITEMS, Item};
 use crate::menus::check_operate;
 use crate::menus::skill::tab_frame;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::names::Names;
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::window::set_type;
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -313,20 +314,7 @@ fn row_colour(m: &mut MenuCtrl, x: &mut Ctx, it: Item, s: usize, row: i32) -> Op
             let bit = 1u32.wrapping_shl(s as u32);
             m.reverse_head = if grey { m.reverse_head | bit } else { m.reverse_head & !bit };
         }
-        // Not the game's (`upgrade_indicator`): equipment a step above what
-        // a party member wears in its slot names in the up-colour (20), the
-        // one colour for "better" everywhere.
-        let upgrade = !grey
-            && x.upgrade_indicator
-            && (0..=9).contains(&i32::from(it.cat))
-            && crate::menus::equip::upgrade_for_party(x, i32::from(it.cat), i32::from(it.id));
-        return Some(if grey {
-            0
-        } else if upgrade {
-            20
-        } else {
-            7
-        });
+        return Some(if grey { 0 } else { 7 });
     }
     if x.texts.volume.early() {
         return None;
@@ -392,6 +380,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     slot_rows(&mut m.setting[1]);
     font_type(&mut m.font, 1);
     let dy = i32::from(m.lists[i].dy);
+    let names = Names::listed(x, m.menu);
     let mut buf = Vec::new();
     let (mut row, mut kanji) = (0i32, 0usize);
     for (s6, &it) in list.iter().enumerate() {
@@ -400,11 +389,15 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
         push_slot(x.texts.volume, &mut buf, &name);
-        if let Some(c) = row_colour(m, x, it, s6, s6 as i32 - dy) {
+        let own = row_colour(m, x, it, s6, s6 as i32 - dy);
+        if own.is_some() {
             for s in [&mut m.setting[kanji], &mut m.item_icon, &mut m.font] {
-                s.set_colour(c);
                 s.set_alpha(m.kanji_alpha);
             }
+        }
+        let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), own.unwrap_or(c));
+        for s in [&mut m.setting[kanji], &mut m.item_icon, &mut m.font] {
+            s.rgb = rgb;
         }
         let y = (row + (kanji as i32) * 8) * 20 + 112;
         m.item_icon.dx = 51.0;

@@ -12,6 +12,7 @@ use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::Item;
 use crate::menus::getitem::sleep_others;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::names::Names;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::talk::{self, TalkReq};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target};
@@ -665,6 +666,7 @@ pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
     let mut rows = Vec::new();
     let mut shown: i16 = 0;
     let fr = x.frame_rate;
+    let names = Names::listed(x, m.menu);
     for (s, it) in throwables(x).into_iter().enumerate() {
         if (s as i16) < l.dy {
             continue;
@@ -678,6 +680,8 @@ pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
                 fr,
             );
         }
+        let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), 7);
+        (m.kanji.rgb, m.font.rgb) = (rgb, rgb);
         m.font.set_alpha(a);
         m.font.dx = 161.0;
         m.font.dy = f32::from(shown * 20 + 114);
