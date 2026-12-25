@@ -1165,6 +1165,27 @@ impl AreaMode {
     /// `menu` on `who` (docs/port/rules.md); an item a rule asks to use
     /// instead goes to the menu task, which uses it only when the bag
     /// holds one and the item is for that target.
+    /// The field's map being drawn, asked of the rules (piney-rules'
+    /// `MapDrawn` hook, docs/port/rules.md): the magic portals it leaves
+    /// out, which a rule's `Reveal` draws anyway.
+    fn rules_map_drawn(&mut self, scene: &piney_world::area::Scene, ents: &mut piney_world::map::Entries) {
+        use piney_rules::hook::MapDrawn;
+        use piney_rules::{Action, Hook, HookKind};
+        if scene.field == 0 || ents.circles.is_empty() || !self.world.state().rules.listening(HookKind::MapDrawn) {
+            return;
+        }
+        let portals = ents.circles.iter().map(|c| [c.mx, c.my]).collect();
+        let volume = self.world.volume();
+        let state = self.world.state_mut();
+        let actions = state.rules.hook(volume, &Hook::MapDrawn(MapDrawn { portals }), &mut state.save);
+        for a in actions {
+            match a {
+                Action::Reveal => ents.reveal = true,
+                a => tracing::warn!("{a:?} is not taken at MapDrawn"),
+            }
+        }
+    }
+
     fn rules_operate(&mut self, menu: u16, who: CharId) {
         use piney_rules::hook::{ObjectKind, Operate, Target, Trap};
         use piney_rules::{Action, Hook, HookKind};
@@ -2085,6 +2106,7 @@ impl Mode for AreaMode {
             let (pos, dirc) = (self.world.kite().pos(), self.world.kite().dirc());
             let scene = self.world.scene();
             let mut ents = self.world.map_entries();
+            self.rules_map_drawn(&scene, &mut ents);
             // ccThFieldDisp sleeps from the frame a door or the stairs ask
             // for the change (ccSleepNoSleepThread in ChangeRequest), and
             // with every task (the gate hack's screen).
