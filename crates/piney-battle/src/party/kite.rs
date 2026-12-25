@@ -1906,7 +1906,7 @@ fn motion(cx: &mut Cx, me: usize) {
         {
             a.target_flag = 0;
         }
-        let won = cx.t.volume.later() && cx.game.spc_battle_condition == 5;
+        let won = cx.t.volume.after_inf() && cx.game.spc_battle_condition == 5;
         read_sys_msg2(cx.crew, me, won);
     }
     if cx.p.prog_ctrl_flag == 0 {

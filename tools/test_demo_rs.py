@@ -95,7 +95,7 @@ UP, DOWN = 0x1000, 0x4000
 ONE = 0x3f800000
 
 # sizeof ccKanji.
-KANJI = 224 if volume.JAPAN else 232
+KANJI = 224 if volume.EARLY else 232
 
 
 def dc(off):

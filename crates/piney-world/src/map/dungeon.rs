@@ -54,7 +54,7 @@ impl Layout {
     fn of(volume: Volume) -> Layout {
         let label = match volume.revision() {
             Revision::InfJp => (k(378.0), k(32.0)),
-            Revision::MutJp => (k(378.0), k(12.0)),
+            _ if volume.japan() => (k(378.0), k(12.0)),
             _ => (k(350.0), k(34.0)),
         };
         if volume.first() {

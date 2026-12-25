@@ -152,7 +152,8 @@ impl Core {
 pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, lv: i16) -> Part<Core> {
     let mut b = plain_boss();
     let mut x = Core::init();
-    if cx.early() {
+    // Until America's Mutation the core is out half a minute longer.
+    if !cx.volume().later() {
         x.dmg_time = 5400;
     }
     x.master = master;
@@ -587,8 +588,9 @@ fn check_count_gomora(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) 
     if c.x.gomora_hold == 2 && c.x.gomora_meter != 0 && get_gomora_state(gs, 1) {
         c.x.gomora_meter = 0;
         c.x.gomora_count = 0;
-        // `CheckCountGomoraEX` (QUA gcmn 0x003eb490): 1200.
-        c.x.now_dmg_time += if c.x.ex != 0 || cx.early() { 1200 } else { 1800 };
+        // `CheckCountGomoraEX` (QUA gcmn 0x003eb490): 1200, as it was for
+        // both until America's Mutation.
+        c.x.now_dmg_time += if c.x.ex != 0 || !cx.volume().later() { 1200 } else { 1800 };
         for g in gs.iter_mut() {
             gomora::next_g_list(g, cx);
         }

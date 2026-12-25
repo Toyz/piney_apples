@@ -799,7 +799,7 @@ impl Vm {
             Op::TargetForbid { num } => host.target_forbid(num != 0),
             Op::TransOff { ty, code } => host.trans(ty, code, false),
             Op::TransOn { ty, code } => host.trans(ty, code, true),
-            Op::GruntyMail {} => host.grunty_mail(),
+            Op::GruntyMail {} => host.save().deliver_race_mail(),
             Op::EndingKanji {} => return self.ending_kanji(host, run),
 
             // Bookkeeping instructions that do nothing more when playing.

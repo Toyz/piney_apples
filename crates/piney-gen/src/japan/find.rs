@@ -22,6 +22,7 @@ const PLAIN_LETTERS: &str = "plain letters, no glyph codes";
 const MENU_BLOCK: &str = "MenuBlock, a table of the file's own there";
 const REFUSED: &str = "the 22 names CheckName refuses";
 const KITE: &str = "Kite's own name, filled up to eight characters";
+const CHOSEN_EARLIER: &str = "OnThinkMagic picks its spell before the cinema bars";
 const ONE_STORY: &str = "one table, whether or not the member's story has begun";
 
 /// The volumes older than American Infection.
@@ -58,6 +59,11 @@ const BY_HAND: &[ByHand] = &[
     (&[Volume::MutJp], "desktop", 0x0042_C6C0, Some(0x0042_98E0), REFUSED),
     (&[Volume::InfJp], "desktop", 0x0046_10C8, Some(0x0044_48D0), KITE),
     (&[Volume::MutJp], "desktop", 0x0046_10C8, Some(0x0046_2070), KITE),
+    (&[Volume::OutJp], "desktop", 0x0042_C6B0, Some(0x0044_7D80), MENU_BLOCK),
+    (&[Volume::OutJp], "desktop", 0x0042_C6C0, Some(0x0044_7DD0), REFUSED),
+    (&[Volume::OutJp], "desktop", 0x0046_10C8, Some(0x0048_1300), KITE),
+    (&[Volume::OutJp], "main", 0x0037_81E0, Some(0x0039_2AE8), CHOSEN_EARLIER),
+    (&[Volume::OutJp], "gcmn", 0x005E_C410, Some(0x0061_5BB0), CHOSEN_EARLIER),
 ];
 
 /// A place as the list writes it.
@@ -264,7 +270,7 @@ impl Pair {
     fn by_pointer(&self, s: &Symbol) -> Option<Spot> {
         self.inf.relocs().iter().filter(|r| r.kind == 2 && r.addr == Some(s.value)).find_map(|r| {
             let (t, off) = self.inf.symbol_at(r.offset, 0).filter(|(t, _)| t.kind != STT_FUNC && !literal(&t.name))?;
-            let mine = self.named(t)?;
+            let mine = self.named(t).ok()??;
             (off < mine.size).then_some(())?;
             let va = self.own.u32(mine.value + off).ok().filter(|&w| self.own.mapped(w) && w != 0)?;
             let size = self.own.symbol_at(va, 0).filter(|x| x.1 == 0).map_or(0, |x| x.0.size);
@@ -275,23 +281,31 @@ impl Pair {
 
     /// The volume's symbol of Infection's `s`. Statics of several files may
     /// share a name; both programs link the files in one order, so the
-    /// second is the second as long as there are as many.
-    fn named(&self, s: &Symbol) -> Option<&Symbol> {
+    /// second is the second as long as there are as many. With more or
+    /// fewer of them it is the only one of the size, or not plain.
+    fn named(&self, s: &Symbol) -> Result<Option<&Symbol>, String> {
         let all = |p: &Program| -> BTreeSet<u32> {
             p.symbols.iter().filter(|t| t.name == s.name && t.value != 0).map(|t| t.value).collect()
         };
         let (ours, theirs) = (all(&self.inf), all(&self.own));
         if !theirs.is_empty() {
-            let at = ours.iter().position(|&va| va == s.value).filter(|_| ours.len() == theirs.len())?;
-            let va = *theirs.iter().nth(at)?;
-            return self.own.symbols.iter().find(|t| t.value == va && t.name == s.name);
+            let named = |va: u32| self.own.symbols.iter().find(|t| t.value == va && t.name == s.name);
+            if ours.len() == theirs.len() {
+                let at = ours.iter().position(|&va| va == s.value);
+                return Ok(at.and_then(|at| theirs.iter().nth(at)).and_then(|&va| named(va)));
+            }
+            let mut fit = theirs.iter().filter_map(|&va| named(va)).filter(|t| t.size == s.size);
+            return match (fit.next(), fit.next()) {
+                (Some(one), None) => Ok(Some(one)),
+                _ => Err(format!("{} tables of the name here, {} in Infection", theirs.len(), ours.len())),
+            };
         }
         let mut like = self.own.symbols.iter().filter(|t| match (own_static(&s.name), method(&s.name)) {
             (Some(base), _) => own_static(&t.name) == Some(base),
             (None, Some(of)) => t.kind == STT_FUNC && method(&t.name) == Some(of),
             (None, None) => false,
         });
-        like.next().filter(|t| like.all(|u| t.value == u.value))
+        Ok(like.next().filter(|t| like.all(|u| t.value == u.value)))
     }
 
     /// Whether two tables of one name hold the same type, by the DWARF of
@@ -329,7 +343,7 @@ impl Pair {
                 }
                 None => return Err(format!("a literal only {users:?} use")),
             }
-        } else if let Some(mine) = self.named(s) {
+        } else if let Some(mine) = self.named(s)? {
             self.same_type(s, mine)?;
             (mine.value, mine.size, "name".to_string())
         } else {

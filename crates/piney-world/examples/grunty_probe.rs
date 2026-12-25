@@ -119,10 +119,10 @@ fn state(g: &Grunty, save: &piney_data::save::SaveData) -> String {
         g.stuck.cnt,
         list(g.next_pos),
         list(g.stuck.old),
-        // From Mutation on a grown one's +0x2c4 names its dummy.
-        match (g.later, g.home_dummy) {
-            (true, Some(d)) => format!("\"{d}\""),
-            _ => g.mark.to_string(),
+        // From Japan's Vol. 3 on a grown one's +0x2c4 names its dummy.
+        match g.home_dummy {
+            Some(d) => format!("\"{d}\""),
+            None => g.mark.to_string(),
         },
         list(g.scale),
         g.growth_num,

@@ -802,9 +802,9 @@ class Motion(eai.Harness):
         hooks.update(self.affect_stubs)
         saved = {}
         by_va = {sym(n): h for n, h in hooks.items() if self.g.has(n)}
-        if volume.LATER:      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
+        if volume.AFTER_INF:  # the AI's record of the hit
             rec = self.g.record
-            by_va[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
+            by_va[volume.note_hit()] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
         for a, h in by_va.items():
             saved[a] = m.hooks.get(a)
             m.hooks[a] = h

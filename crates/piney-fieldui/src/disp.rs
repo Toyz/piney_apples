@@ -457,8 +457,8 @@ fn drain_gauge(m: &mut MenuCtrl, x: &mut Ctx) {
         if v >= 13 {
             v = 24 - v;
         }
-        // "WARNING" in America's letters, wider than Japan's Vols. 1 and 2's.
-        let w = if m.volume.early() { 80 } else { 112 };
+        // "WARNING" in America's letters, wider than the Japanese.
+        let w = if m.volume.japan() { 80 } else { 112 };
         d.sx = from_int(w);
         d.sy = 32.0;
         d.su = w;
@@ -861,7 +861,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
 fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     let ta = m.target_alpha;
     let first = m.volume.first();
-    let (name_y, rise) = if m.volume.early() { (101.0, 2.0) } else { (102.0, 0.0) };
+    let (name_y, rise) = if m.volume.japan() { (101.0, 2.0) } else { (102.0, 0.0) };
     m.win.set_colour(7);
     m.win.set_alpha(ta);
     m.win.dx = 35.0;
@@ -979,20 +979,24 @@ fn tolerance(m: &mut MenuCtrl, t: &CharInfo, ta: i32) {
     m.name.set_colour(23);
     m.name.set_alpha(pulse.min(ta));
     m.name.dx = 145.0;
-    m.name.dy = if m.volume.early() { 120.0 } else { 122.0 };
+    m.name.dy = if m.volume.japan() { 120.0 } else { 122.0 };
     m.name.make_packet(5);
     if m.volume.early() {
         return;
     }
     let Some((k, true)) = t.tolerance() else { return };
-    // The pieces' widths: "Physical Tol." 88 ... "Darkness Tol." 94.
+    // The pieces' widths: "Physical Tol." 88 ... "Darkness Tol." 94; in
+    // Japanese the two defences 58, the six elements 72.
     const WIDTH: [f32; 8] = [88.0, 68.0, 72.0, 72.0, 60.0, 64.0, 86.0, 94.0];
+    const KANJI_WIDTH: [f32; 8] = [58.0, 58.0, 72.0, 72.0, 72.0, 72.0, 72.0, 72.0];
+    let y = m.name.dy;
+    let width = m.volume.region().pick(WIDTH, KANJI_WIDTH);
     let s = &mut m.item_icon;
-    s.set_grid(Grid::cells((72, 16), (0, 0x1800), 1).drawn(WIDTH[k], 16.0));
+    s.set_grid(Grid::cells((72, 16), (0, 0x1800), 1).drawn(width[k], 16.0));
     s.set_colour(7);
     s.set_alpha(ta);
     s.dx = 145.0;
-    s.dy = 122.0;
+    s.dy = y;
     s.make_packet(0);
 }
 
@@ -1275,7 +1279,7 @@ static BANNERS: Banners = Banners {
     ],
 };
 
-/// Japan's Vols. 1 and 2's: a line in capitals going left over one of its own
+/// The Japanese discs': a line in capitals going left over one of its own
 /// characters going right.
 static FIRST_BANNERS: Banners = Banners {
     band: BannerPiece::new(Grid::cells((80, 16), (2688, 2560), 1), (-40.0, -8.0), (2.0, 2.0)),
@@ -1294,7 +1298,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
     if g.in_battle == 0 || m.forbid != 0 || x.world.event_status != 0 || x.world.boss_entry >= 0 {
         return;
     }
-    let banners = if m.volume.early() { &FIRST_BANNERS } else { &BANNERS };
+    let banners = if m.volume.japan() { &FIRST_BANNERS } else { &BANNERS };
     let c = g.in_battle_cnt;
     if c == 0 {
         if g.in_battle != 1 {
@@ -1396,8 +1400,8 @@ fn new_mail(m: &mut MenuCtrl, x: &mut Ctx) {
     m.name.dx = 44.0;
     m.name.dy = 16.0;
     m.name.make_packet(6);
-    // Japan's Vols. 1 and 2 leave the second slot where the first ends.
-    if !m.volume.early() {
+    // The Japanese discs leave the second slot where the first ends.
+    if !m.volume.japan() {
         m.name.dx = 164.0;
         m.name.dy = 16.0;
     }

@@ -454,10 +454,10 @@ fn counts(m: &mut MenuCtrl, x: &Ctx) {
     make_num(&mut m.font, 2, 99);
 }
 
-/// How far above its row an item's icon stands: at the row itself on
-/// Japan's Vols. 1 and 2.
+/// How far above its row an item's icon stands: at the row itself in
+/// Japanese.
 pub(crate) fn icon_up(x: &Ctx) -> i32 {
-    if x.texts.volume.early() { 0 } else { 2 }
+    if x.texts.volume.japan() { 0 } else { 2 }
 }
 
 /// `BuyMenuDisp`.
@@ -978,9 +978,9 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         10 if m.menu_status == 0 => {
             let k = i32::from(m.wait_count).clamp(0, help.len() as i32 - 1) as usize;
             let l = help[k].clone();
-            // Store Items shows two lines alone, Japan's Vols. 1 and 2 the
+            // Store Items shows two lines alone, the Japanese discs the
             // third of "99 of it there" too.
-            let two = h == Haven::Store && (!x.texts.volume.early() || k == 2);
+            let two = h == Haven::Store && (!x.texts.volume.japan() || k == 2);
             open_info(m, x, [Some(&l[0]), Some(&l[1]), (!two).then_some(&l[2][..])]);
             m.proccess += 1;
         }

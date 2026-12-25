@@ -18,7 +18,7 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::about_some;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
-use crate::menus::{breeder, equip, merchant};
+use crate::menus::{equip, merchant};
 use crate::spr::{make_num, slot_rows};
 use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::SelectBox;
@@ -147,10 +147,10 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 // From Mutation on (MUT gcmn 0x0056d244) a breeder whose
                 // town has three grown Grunties and mail 324 at 3 or more
                 // talks of the race.
-                let race = x.texts.volume.later()
+                let race = x.texts.volume.after_inf()
                     && base.types & 0x0800_0000 != 0
                     && m.pg_adult_num >= 3
-                    && x.save.save.mail(breeder::RACE_MAIL) as i8 >= 3;
+                    && x.save.save.mail(piney_data::save::RACE_MAIL) as i8 >= 3;
                 let rec = if race {
                     piney_data::tables::race::of(x.texts.volume).talk_va
                 } else {
@@ -413,7 +413,7 @@ enum GiftOrder {
 
 impl GiftOrder {
     fn of(volume: Volume) -> GiftOrder {
-        if volume.later() { GiftOrder::ThankThenGive } else { GiftOrder::GiveThenThank }
+        if volume.after_inf() { GiftOrder::ThankThenGive } else { GiftOrder::GiveThenThank }
     }
 }
 

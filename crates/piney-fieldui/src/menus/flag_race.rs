@@ -5,6 +5,7 @@
 //! on the Rankings page, the breeder's word, the wallpapers and the prize
 //! through `GetItemMenu`. The steps are in docs/engine/flag-race.md.
 
+use piney_data::save::offset::race_prize;
 use piney_data::tables::{fieldui, race, sjis::encode, world};
 use piney_desktop::draw::kanji::dec2sjis;
 
@@ -13,7 +14,7 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::menus::breeder::{self, MENU_FLAG_RACE};
 use crate::menus::shop::{GOLD, GOLD_MAX};
 use crate::menus::system::extract_menu;
-use crate::spr::set_clm_large;
+use crate::spr::{Grid, set_clm_large};
 use crate::talk;
 use crate::window::{SelectBox, disp_square, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -22,8 +23,6 @@ use piney_desktop::draw::kanji::slots::push_slot;
 pub const COST: i32 = 100;
 /// `GetItemMenu`, where the prize goes.
 const MENU_GET_ITEM: i16 = 29;
-/// `saveData +0x8462`: the prizes each town's ranks have given.
-const PRIZES: usize = 0x8462;
 /// `ccSeOn(74)`: a desktop item's sound.
 const SE_DESKTOP: i32 = 74;
 
@@ -97,10 +96,9 @@ fn breeder_name(m: &MenuCtrl, x: &Ctx) -> Vec<u8> {
     talk::prev_base(m, x).map(|b| b.name).unwrap_or_default()
 }
 
-/// The prize count of the town's rank `rank` (1-3; `+0x845e + 3 server +
-/// rank`).
+/// The prize count of the town's rank `rank` (1-3).
 fn prize_at(x: &Ctx, rank: i8) -> usize {
-    (PRIZES as i32 - 4 + 3 * x.world.game.server + i32::from(rank)) as usize
+    race_prize(x.texts.volume, x.world.game.server, rank as usize - 1)
 }
 
 fn prizes(x: &Ctx, rank: i8) -> i8 {
@@ -246,7 +244,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         // The town's three Grunties ([`flag_race_menu_disp`]).
         10 => {
             let l = &mut m.lists[i];
-            l.x = 24;
+            l.x = x.texts.volume.region().pick(24, 20);
             l.y = 3;
             l.my = l.y;
             if l.select < 0 {
@@ -304,7 +302,8 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.msg.close();
                 m.init_cursors();
                 m.menu_status = 3;
-                if let Some(t) = x.target_prev.as_ref() {
+                // Japan's Vol. 3 leaves the breeder as they stand.
+                if let Some(t) = x.target_prev.as_ref().filter(|_| !x.texts.volume.japan()) {
                     let h = t.handle;
                     talk::affect(x, h, 0);
                 }
@@ -530,8 +529,7 @@ pub fn flag_race_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         53 => {
             m.wait_count = 0;
             for s in 1..5 {
-                let at = (PRIZES as i32 - 3 + 3 * s) as usize;
-                if x.save.save.u8(at) as i8 > 0 {
+                if x.save.save.u8(race_prize(x.texts.volume, s, 0)) as i8 > 0 {
                     m.wait_count += 1;
                 }
             }
@@ -585,7 +583,8 @@ fn race_row0() -> i32 {
 /// The Flag Race's page (MUT gcmn 0x0058c310): with `exceptionDisp` 1
 /// the window of the town's three Grunties, each with its three stars
 /// under Speed, Acceleration and Turning, and the cursor; with 2 the
-/// Rankings page with the new rank blinking.
+/// Rankings page with the new rank blinking. Japan's Vol. 3 writes each
+/// worth as one mark of four and has its own columns (OUTJ gcmn 0x0058e340).
 pub fn flag_race_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     match m.exception_disp {
         2 => breeder::rankings_menu_disp(m, x),
@@ -608,21 +607,39 @@ fn grunty_page(m: &mut MenuCtrl, x: &mut Ctx) {
     names.set_colour(7);
     names.set_alpha(a);
     crate::spr::slot_rows(names);
-    for (k, (dx, dy)) in [(28, 180), (28, 200), (28, 220), (150, 160), (204, 160), (300, 160)].into_iter().enumerate() {
+    let japan = x.texts.volume.japan();
+    let heads = if japan { [161, 203, 245] } else { [150, 204, 300] };
+    let cells = [(28, 180), (28, 200), (28, 220)].into_iter().chain(heads.map(|dx| (dx, 160)));
+    for (k, (dx, dy)) in cells.enumerate() {
         (names.dx, names.dy) = ((left + dx) as f32, dy as f32);
         names.make_packet(k as i32);
     }
-    let stars = &mut m.setting[1];
-    stars.set_colour(7);
-    stars.set_alpha(a);
-    set_clm_large(stars, 2, 0, 0, 8);
     let rows = fieldui::of(x.texts.volume).race_grunties;
-    let server = x.world.game.server;
+    let rows = usize::try_from(x.world.game.server - 1).ok().and_then(|s| rows.get(s));
     let mut text = Vec::new();
-    if let Some(rows) = usize::try_from(server - 1).ok().and_then(|s| rows.get(s)) {
-        for (k, g) in rows.iter().enumerate() {
-            let name = usize::try_from(g.row).ok().and_then(|n| x.texts.npc_names.get(n)).cloned().unwrap_or_default();
-            push_slot(x.texts.volume, &mut text, &name);
+    for g in rows.into_iter().flatten() {
+        let name = usize::try_from(g.row).ok().and_then(|n| x.texts.npc_names.get(n)).cloned().unwrap_or_default();
+        push_slot(x.texts.volume, &mut text, &name);
+    }
+    let rs = fieldui::of(x.texts.volume).race_str;
+    text.extend(encode(rs.specs.first().copied().unwrap_or("")));
+    m.setting_text[0] = text;
+    if japan {
+        // The marks end the line of the heads: the seventh row's four.
+        let marks = &mut m.setting[0];
+        marks.set_grid(Grid::cells((14, 16), (0, 6 * 16 * 16), 4));
+        for (k, g) in rows.into_iter().flatten().enumerate() {
+            for (v, dx) in [(g.speed, 168), (g.accel, 210), (g.turn, 252)] {
+                (marks.dx, marks.dy) = ((left + dx) as f32, (20 * k + 180) as f32);
+                marks.make_packet(i32::from(v));
+            }
+        }
+    } else {
+        let stars = &mut m.setting[1];
+        stars.set_colour(7);
+        stars.set_alpha(a);
+        set_clm_large(stars, 2, 0, 0, 8);
+        for (k, g) in rows.into_iter().flatten().enumerate() {
             // Each column's x by its stars, the second's and third's test
             // for none reading the first's (the game's).
             let at = |v: i16, first: i16| {
@@ -640,12 +657,9 @@ fn grunty_page(m: &mut MenuCtrl, x: &mut Ctx) {
                 stars.make_packet(i32::from(v));
             }
         }
+        m.setting_text[1] = encode(rs.stars.first().copied().unwrap_or(""));
+        m.setting_kt[1] = 3;
     }
-    let rs = fieldui::of(x.texts.volume).race_str;
-    text.extend(encode(rs.specs.first().copied().unwrap_or("")));
-    m.setting_text[0] = text;
-    m.setting_text[1] = encode(rs.stars.first().copied().unwrap_or(""));
-    m.setting_kt[1] = 3;
     let cy = (20 * i32::from(sel) + 180) as f32;
     m.cursor.disp(
         &mut m.win,

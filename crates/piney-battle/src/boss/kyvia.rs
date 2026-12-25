@@ -17,6 +17,7 @@ use crate::geom::{self, M4, ONE, PI, V4, get_dirc, pi_limit, rand_f};
 use piney_data::field::ee;
 use piney_data::names;
 use piney_data::tables::combat;
+use piney_data::volume::Volume;
 
 use self::core::Core;
 use self::gomora::Gomora;
@@ -354,6 +355,10 @@ pub struct Kyvia {
     /// The third fight's +0x293f4: frames of the last stage's third
     /// attack turn (the player held at 30).
     pub pat_count: i32,
+    /// Whether the last stage's meteors wait for the menu: the third
+    /// fight's, and the second's on Japan's Vol. 3 (`ExMegidCou`, OUTJ gcmn
+    /// 0x004e0da8), which America's Outbreak dropped.
+    pub waits: bool,
     pub l_offset: V4,
     pub l_point: [V4; 6],
     pub l_char: [V4; 3],
@@ -711,9 +716,14 @@ pub fn new(cx: &mut Cx, fight: Fight) -> Boss {
     };
     x.hp_proccess = 0;
     x.thunder = fight.later().then(thunder::Thunder::default);
+    x.waits = fight == Fight::Third || fight == Fight::Second && cx.volume() == Volume::OutJp;
     x.fourth = (fight == Fight::Fourth).then(|| Box::new(fourth::Fourth::new()));
     x.quake_vector = [0x4120_0000, 0x4120_0000, 0x4120_0000, 0];
-    let def = if cx.early() { &crate::boss::defs::KYVIA_EARLY } else { fight.def() };
+    let def = match fight {
+        _ if cx.early() => &crate::boss::defs::KYVIA_EARLY,
+        Fight::Second if cx.volume().japan() => &crate::boss::defs::KYVIA_SECOND_JAPAN,
+        _ => fight.def(),
+    };
     let mut boss = Boss::build(def, b);
     let (own, mut o) = boss.systems.split::<Kyvia>().expect("Kyvia's def has its own");
     *own = x;
@@ -861,7 +871,7 @@ fn switch_action_pattern(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut
     if c.x.k_atk_flg != 2 {
         return;
     }
-    if x.fight == Fight::Third && t.disc.lv == t.disc.max_lv && x.atk_pat_mode == 3 {
+    if x.waits && t.disc.lv == t.disc.max_lv && x.atk_pat_mode == 3 {
         // The last stage's meteors wait for the menu, the player held
         // from its 30th frame (the core's flag kept).
         let n = x.pat_count;
@@ -887,7 +897,10 @@ fn switch_action_pattern(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut
         (Fight::Second, 2) if first_stage => Some((46, act::THUNDER, 3, Some(thunder::Kind::Strike))),
         (Fight::Second, 2) => Some((37, act::LIGHT, 3, None)),
         (Fight::Second, 3) if first_stage => Some((46, act::THUNDER, 1, Some(thunder::Kind::Wide))),
-        (Fight::Second, 3) => Some((38, act::MEGID, 4, None)),
+        (Fight::Second, 3) => {
+            x.pat_count = 0;
+            Some((38, act::MEGID, 4, None))
+        }
         (Fight::Second, 4) => Some((46, act::THUNDER, 2, Some(thunder::Kind::Storm))),
         (Fight::Third, mode) => third_pattern(x, (lv, core_me), cx, mode),
         _ => None,

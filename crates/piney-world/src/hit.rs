@@ -970,7 +970,7 @@ impl crate::camera::CameraHits for Hits {
         Hits::line(self, sp, ep, CAMERA_MASK, 0)
     }
 
-    /// The mask is 1 on Infection and 4 from Mutation on (`cameraPosCalc`'s
+    /// The mask is 1 up to Japan's Vol. 3 and 4 after it (`cameraPosCalc`'s
     /// `li $a2`: INF main 0x00161f8c, MUT 0x0016209c, OUT 0x001610b0, QUA
     /// 0x00160f40).
     fn sphere(&mut self, pos: V4) -> Option<V4> {

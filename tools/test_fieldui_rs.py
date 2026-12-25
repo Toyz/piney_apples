@@ -1314,8 +1314,8 @@ class Game:
         out += [g(o) for o in range(0xF4, 0x106, 2)]
         out += [g(0x12C + 2 * i) for i in range(12)] + [g(0x144 + 2 * i) for i in range(12)]
         out += [p(0x15C + 4 * i) for i in range(12)] + [p(0x1F4 + 4 * i) for i in range(16)]
-        # From Mutation on, +0x12c: the town's pens with a grown Grunty.
-        return out + [p(0x234), m.load(c + 0x12C, 2, True) if volume.LATER else 0]
+        # From Japan's Vol. 3 on, +0x12c: the town's pens with a grown Grunty.
+        return out + [p(0x234), m.load(c + 0x12C, 2, True) if volume.AFTER_INF else 0]
 
     def run_threads(self):
         for t, fn in self.threads:

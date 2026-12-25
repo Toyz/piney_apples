@@ -90,13 +90,14 @@ fn rem(a: i32, b: i32) -> i32 {
 /// `ccSkill::FallSystem` (gcmn 0x00577a30). From Mutation on (MUT gcmn
 /// 0x0059d1e0) it aims at [`Spell::aim`] and lets the caster go at count
 /// 120 or at the end, whichever is first, instead of at count 0 (still
-/// then when the target is gone). On Vol. 1 of Japan (gcmn 0x00524e90) a
+/// then when the target is gone), and Japan's Vol. 3 lets go like that too.
+/// On Vol. 1 of Japan (gcmn 0x00524e90) a
 /// meteor hurts nobody once the target is gone.
 pub fn fall_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const START: i16 = 20;
     const RELEASE: i16 = 120;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
-    let inf = !cx.assets.volume.later();
+    let inf = !cx.assets.volume.after_inf();
     // From Mutation on: the caster let go early, before count 120.
     let early = |cx: &mut Cx, s: &Spell| {
         if !inf && s.count < RELEASE {

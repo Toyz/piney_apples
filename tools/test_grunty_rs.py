@@ -500,7 +500,7 @@ class GruntyGame:
         m.store(at, 4, r)
 
     def race_step(self):
-        if not volume.LATER:
+        if not volume.AFTER_INF:
             return None
         r = self.m.load(self.race_global(), 4)
         return self.m.load(r + 0x98, 2, True) if r else None
@@ -563,8 +563,8 @@ class GruntyGame:
         town = m.load(GAME + 0x20, 4)
         grow = [h(0x2D0 + 2 * k) for k in range(10)] + [w(0x2E4)]
         mark = (u(0x2C4) - self.route) // 4
-        # From Mutation on a grown one's +0x2c4 points at its dummy's name.
-        if volume.LATER and self.route == 0 and u(0x2C4):
+        # From Japan's Vol. 3 on a grown one's +0x2c4 points at its dummy's name.
+        if volume.AFTER_INF and self.route == 0 and u(0x2C4):
             mark = self.cstr(m.load(u(0x2C4), 4))
         return {
             "id": w(0x270), "local": w(0x274),
@@ -658,8 +658,8 @@ def scenarios():
         Scenario("grown 147", 147, [4, 30, 0, 0, 0, 0, 0, 1, 1, 1, 9], frames=150,
                  affects={20: (14, 0, 0), 40: (15, 0, 0)}),
     ]
-    if volume.LATER:
-        # The Flag Race (from Mutation on): the one raced looked at, gone
+    if volume.AFTER_INF:
+        # The Flag Race (from Japan's Vol. 3 on): the one raced looked at, gone
         # from the lists, its clips, walking off to its goal (kind 0's by
         # the server), gone, back home; another kind's race leaves it be.
         for row, kind in ((145, 0), (146, 1), (147, 2)):

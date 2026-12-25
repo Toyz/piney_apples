@@ -491,7 +491,7 @@ class TownAgainstGame(unittest.TestCase):
             for p, (layer, mat) in zip(want["pieces"], extra):
                 seen[p[0]] = seen.get(p[0], 0) + 1
                 expect = {"water": 20 if p[0] == "water" and p[1] != 0 else 0, "obj": 0, "copy": 0, "sky": -100,
-                          "sun": -90, "cloudsky": 5 if volume.LATER else 20, "model": 0, "flare": 20,
+                          "sun": -90, "cloudsky": 5 if volume.AFTER_INF else 20, "model": 0, "flare": 20,
                           "cloud": 20}  # the port's layers (dun_loireag::layer; cloud_sky by volume)
                 if p[0] == "crisis":
                     self.assertEqual(layer, (-80, -70, -60)[p[1]], p)

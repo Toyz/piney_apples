@@ -573,7 +573,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.menu_status = 1;
             m.exception_disp = 4;
             // From Mutation on the words fade in again (MUT gcmn 0x0057e0f8).
-            if x.texts.words.volume.later() {
+            if x.texts.words.volume.after_inf() {
                 fade_words(m);
             }
             m.lists[i].y = 2;
@@ -591,7 +591,7 @@ pub fn new_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else if x.pushed_ok() {
                 x.se(SE_OK);
                 // As on cancel, from Mutation on (MUT gcmn 0x0057e1ec).
-                if x.texts.words.volume.later() {
+                if x.texts.words.volume.after_inf() {
                     fade_words(m);
                 }
                 m.init_cursors();
@@ -658,7 +658,7 @@ fn list_open(m: &mut MenuCtrl, x: &Ctx, n: usize, cursors: bool) {
             }
         }
         1 => {
-            let wide = match (m.volume.early(), m.menu) {
+            let wide = match (m.volume.japan(), m.menu) {
                 (false, _) => 23,
                 (true, 59) => 17,
                 (true, _) => 16,
@@ -1031,18 +1031,19 @@ fn frame_box(m: &mut MenuCtrl, x0: i32, y0: i32, mid: f32, tall: f32, right: f32
     w.make_packet(7);
 }
 
-/// `GtNewMenuDisp` (gcmn 0x0055f430): the keyword screen. On Japan's
-/// Vols. 1 and 2 the words stay as solid as the windows, the address is in large
-/// letters and the enemies' level is looked up every frame.
+/// `GtNewMenuDisp` (gcmn 0x0055f430): the keyword screen. In
+/// Japanese the address is in large letters; on Japan's Vols. 1 and 2 the
+/// words stay as solid as the windows, on Vol. 1 the enemies' level is
+/// looked up every frame.
 pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let i = m.cur();
-    let early = m.volume.early();
+    let japan = m.volume.japan();
     // Area Information's row, and the enemies' level kept once looked up.
     let info = !m.volume.first();
-    let fp = if m.menu == 79 && !early { 16 } else { 32 };
+    let fp = if m.menu == 79 && !japan { 16 } else { 32 };
     let t = x.texts;
     let alpha = m.alpha;
-    let ka = if early { alpha } else { m.kanji_alpha };
+    let ka = if m.volume.early() { alpha } else { m.kanji_alpha };
     m.win.set_colour(7);
     m.win.set_alpha(alpha);
     m.win.dx = 39.0;
@@ -1173,8 +1174,8 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         ic.set_grid(Grid::ATTR_ICONS);
         ic.set_colour(7);
         ic.set_alpha(ka);
-        ic.dx = if early { 95.0 } else { 92.0 };
-        ic.dy = from_int(s3 + if early { 96 } else { 94 });
+        ic.dx = if japan { 95.0 } else { 92.0 };
+        ic.dy = from_int(s3 + if japan { 96 } else { 94 });
         ic.make_packet(attr);
     }
     // The attributes' names and the parts' boxes.
@@ -1226,9 +1227,9 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         frame_box(m, s2, fp + 27, 96.0, 16.0, 112.0, blink);
     }
     let server_sym = t.server_str.get(server(x) as usize).cloned().unwrap_or_default();
-    let s3 = fp + if early { 40 } else { 44 };
+    let s3 = fp + if japan { 40 } else { 44 };
     setting_text(m, 3, server_sym, 1, Kt::LargeProportional, (64.0, from_int(s3)), alpha);
-    let (word_kt, word_dy) = if early { (Kt::LargeProportional, 0) } else { (Kt::SmallProportional, 2) };
+    let (word_kt, word_dy) = if japan { (Kt::LargeProportional, 0) } else { (Kt::SmallProportional, 2) };
     let mut s2 = 64;
     let cur = m.gt_word;
     let temps = temp3(m);
@@ -1367,7 +1368,7 @@ pub fn list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let t = x.texts;
     let sym = t.server_str.get(server(x) as usize).cloned().unwrap_or_default();
     let mark = GATE_LIST_MARK + 20 * server(x) as usize;
-    let spaced = !t.volume.early();
+    let spaced = !t.volume.japan();
     let rows: Vec<(Vec<u8>, bool)> = order_list(x)
         .into_iter()
         .map(|code| {
@@ -1400,7 +1401,7 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         .map(|v| {
             let mut s = sym.clone();
             for id in [v / 1_000_000, (v % 1_000_000) / 1000, v % 1000] {
-                if !t.volume.early() {
+                if !t.volume.japan() {
                     s.extend_from_slice(&t.gt_space);
                 }
                 if let Some(w) = t.words.word(id) {
@@ -1441,12 +1442,12 @@ fn object_of(x: &Ctx, types: u32, id: i16) -> Option<crate::world::CharInfo> {
 }
 
 /// A tutorial record's text as `ChangeInfo(sep 0, sep 1, sep 2, 0)` (or
-/// `OpenInfo`) at (39, 444), with its voice (event 2); two lines on
-/// Japan's Vols. 1 and 2.
+/// `OpenInfo`) at (39, 444), with its voice (event 2); two lines in
+/// Japanese.
 fn tutorial_info(m: &mut MenuCtrl, x: &mut Ctx, n: usize, open: bool) {
     let r = crate::menus::tutorial::record(x, 2, n).unwrap_or_default();
     let l: Vec<Vec<u8>> = (0..3).map(|k| r.lines.get(k).map(|t| t.as_bytes().to_vec()).unwrap_or_default()).collect();
-    let third = (!m.volume.early()).then_some(&l[2][..]);
+    let third = (!m.volume.japan()).then_some(&l[2][..]);
     let lines = [Some(&l[0][..]), Some(&l[1][..]), third, None];
     if open {
         m.open_info(x, lines);

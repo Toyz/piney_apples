@@ -1984,6 +1984,7 @@ impl Mode for AreaMode {
         {
             let mut unseen = Ctx::new(View::default());
             let wctx = if self.world_hidden { &mut unseen } else { &mut ctx };
+            self.world.set_menu_open(self.ui.menu_type() != -1);
             let mut fader = MenuFader(&mut self.ui.ctrl.menu_fade);
             self.world.step_into_with(pad, wctx, &mut fader);
         }

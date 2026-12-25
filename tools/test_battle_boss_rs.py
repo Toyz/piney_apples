@@ -101,9 +101,9 @@ def engine_se(se):
 
 def menu_word(m, o):
     """A word of the menus' control; the stream menu asked for (+0x14) is
-    number 72 on Japan's first two, America's 74."""
+    number 72 on Japan's first three, America's 74."""
     v = s16(m.load(MENU + volume.member("ccMenuCtrl", o), 2))
-    return v + 2 if EARLY and o == 0x14 and v == 0x1048 else v
+    return v + 2 if volume.JAPAN and o == 0x14 and v == 0x1048 else v
 
 
 # ccBossEffManager: its blur, the slots (no cinema before them on Japan's
@@ -120,8 +120,8 @@ EFF_VT = 4 if EARLY else 12
 BLUR_STUBS = ("__ct__16ccDrawPacketCtrlFv", "Init__7ccLayerFsP6ccView", "__ct__16ccBufferSamplingFv",
               *(() if EARLY else ("__ct__19ccBossEffCinemaFadeFP13CinemaDataSet",)))
 # The blur callback's statics (blurRad, init), as the compiler numbered them.
-BLUR_STATICS = {"infection-jp": ("blurRad$898", "init$899"), "mutation-jp": ("blurRad$907", "init$908")}.get(
-    volume.DISC, ("blurRad$1067", "init$1068"))
+BLUR_STATICS = {"infection-jp": ("blurRad$898", "init$899"), "mutation-jp": ("blurRad$907", "init$908"),
+                "outbreak-jp": ("blurRad$1179", "init$1180")}.get(volume.DISC, ("blurRad$1067", "init$1068"))
 
 
 def blur_case(rnd):
@@ -195,10 +195,10 @@ CAMERA_CALLS = ("changeCamera__Fi", "cameraGetPos__FPfi", "cameraGetView__FPfi",
                 "InitBossCamera__6ccBossFff", "SetMode__9ccBossCamFifPfP6ccChar",
                 "SetFreeCamPosView__9ccBossCamFPfPf", "QuakeCam__9ccBossCamFPf", "CamMain__9ccBossCamFv",
                 *(() if EARLY else ("SetRotXLimit__9ccBossCamFf",)), "CheckMoveCamera__9ccBossCamFv")
-# From Mutation on a float at +0xdc of the ccBossCam (0x150 bytes) moves
+# From Japan's Vol. 3 on a float at +0xdc of the ccBossCam (0x150 bytes) moves
 # Xrot to the count 4 further, and from +0xf0 0x10 further
 # (tools/test_bosscam_rs.py).
-LATER = volume.LATER
+LATER = volume.AFTER_INF
 
 
 def cam_off(o):
@@ -1412,8 +1412,8 @@ class Against(unittest.TestCase):
             exits += any(f[7] == 1 for f in g) and state[7] == 0
         self.assertGreater(exits, 5)
 
-    @unittest.skipIf(EARLY and not FIRST, "Skeith fights in Vol. 1 alone; Japan's Vol. 2 keeps "
-                     "a version of him between Vol. 1's and America's that nothing starts")
+    @unittest.skipIf(volume.JAPAN and not FIRST, "Skeith fights in Vol. 1 alone; Japan's Vols. 2 and 3 "
+                     "keep versions of him between Vol. 1's and America's that nothing starts")
     def test_cases(self):
         for seed in range(6):
             rnd = random.Random(7000 + seed)

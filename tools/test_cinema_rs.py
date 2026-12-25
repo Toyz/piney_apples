@@ -125,7 +125,7 @@ class Game:
 
 class Probe:
     def __init__(self):
-        number = list(volume.EXECUTABLES).index(volume.NAME) + 1
+        number = list(volume.EXECUTABLES).index(volume.DISC) + 1
         self.p = subprocess.Popen([EXAMPLE, str(number)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                                   cwd=ROOT)
 

@@ -12,6 +12,7 @@ use crate::geom::{
 use piney_data::field::ee;
 use piney_data::libm;
 use piney_data::names;
+use piney_data::sound::number;
 use piney_data::tables::combat;
 
 use super::blur::Set;
@@ -1480,7 +1481,7 @@ fn skill_attack(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
             let tp = b.target_pos;
             cx.out(Out::Se3d { se: 225, pos: tp });
             cx.out(Out::Se3d { se: 225, pos: tp });
-            cx.out(Out::Se3d { se: if cx.early() { 235 } else { 257 }, pos: tp });
+            cx.out(Out::Se3d { se: number::steam(cx.volume()), pos: tp });
         }
         1 => {
             b.lock_player(cx, false);

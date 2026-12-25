@@ -1824,6 +1824,8 @@ pub enum EntryFunc {
     GimIdol,
     /// `ccEntryGimPgFlag`
     GimPgFlag,
+    /// `ccEntryGimPgflag__FP7ccEntry`
+    GimPgflag,
     /// `ccEntryGimSymbol__FP7ccEntry`
     GimSymbol,
     /// `ccEntryRtownMerchant__FP7ccEntry`

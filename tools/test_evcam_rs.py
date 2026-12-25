@@ -321,7 +321,7 @@ class Game(tw.Field):
             "cam_id": s16(m.load(CAMID, 2)), "normal": s32(m.load(NORMAL, 4)), "puppet": int(m.load(PUPPET, 4) != 0),
             "tcam": cam(TCAM), "ecam": cam(ECAM), "bcam": cam(BCAM),
             "resetting": s16(m.load(tw.CAMRESET, 2)), "mem_dirc_z": s16(m.load(tw.MEMDIRCZ, 2)),
-            "mode": m.load(SAVE + 0x8431, 1, True),
+            "mode": m.load(SAVE + volume.SAVE_CAMERA_MODE, 1, True),
         }
 
 

@@ -395,7 +395,7 @@ impl Follow<'_> {
             a.dist_tg = dist;
         }
         // From Mutation on it turns whatever the distance.
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         if can_act(scene, crew, body, 2, self.t.volume) && (later || !le(dist, pr.no_turn_range)) {
             dir[2] = h;
         }
@@ -507,7 +507,7 @@ impl Follow<'_> {
                 _ => 0,
             };
             add(scene.chars[body].base().width, velocity)
-        } else if self.t.volume.later() || self.early() {
+        } else if self.t.volume.after_inf() || self.early() {
             mul(F_1_5, s.body_hit.radius)
         } else {
             add(s.body_hit.radius, mul(F_1_1, s.speed))

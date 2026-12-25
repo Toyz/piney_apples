@@ -107,7 +107,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Req::Split(t) => list(race::split(t)),
             Req::Enter { server, time, row, recs } => {
                 let mut save = SaveData::new();
-                let at = race::RACE_RECORDS + 12 * (server - 1) as usize;
+                let at = piney_data::save::offset::race_record(volume, server, 0);
                 for (k, rec) in recs.into_iter().enumerate() {
                     save.set_i16(at + 2 * k, rec);
                 }
@@ -115,7 +115,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .race_ranks
                     .get((server - 1) as usize)
                     .map_or([(0, 0); 3], |r| r.map(|x| (x.time, x.row)));
-                let rank = race::enter_time(&mut save, &ranks, server, time, row);
+                let rank = race::enter_time(&mut save, volume, &ranks, server, time, row);
                 format!("{{\"rank\":{rank},\"recs\":{}}}", list((0..6).map(|k| save.i16(at + 2 * k))))
             }
             Req::Hud(h) => {

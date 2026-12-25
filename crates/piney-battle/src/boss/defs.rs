@@ -631,15 +631,15 @@ pub static KYVIA: BossDef = BossDef {
     ..BASE_BOSS
 };
 
-/// Cubia on Japan's Vol. 2 (MUTJ gcmn 0x00496410): `ccBoss::Main`'s order,
-/// the party locked before the stop is counted.
+/// Cubia on Japan's Vols. 2 and 3 (MUTJ gcmn 0x00496410, OUTJ
+/// 0x004e08a0): the party locked before the stop is counted.
 pub static KYVIA_EARLY: BossDef = BossDef {
     order: &[
         Step::Run(Kind::SlaveCore, Hook::Lend),
         Step::Run(Kind::Gomoras, Hook::Lend),
         Step::Live(&[
             Step::Prologue,
-            Step::LockParty,
+            Step::Run(Kind::Kyvia, Hook::Lock),
             Step::TickStop,
             Step::Run(Kind::Disc, Hook::Think),
             Step::Run(Kind::Kyvia, Hook::Think),
@@ -665,6 +665,8 @@ pub static KYVIA_SECOND: BossDef = BossDef {
     make: |cx, _| kyvia::new(cx, kyvia::Fight::Second),
     ..KYVIA
 };
+
+pub static KYVIA_SECOND_JAPAN: BossDef = BossDef { order: KYVIA_EARLY.order, ..KYVIA_SECOND };
 
 pub static KYVIA_THIRD: BossDef = BossDef {
     code: Some(14),
@@ -784,8 +786,8 @@ pub static BOSSES: [&BossDef; 12] = [
 ];
 
 /// Every def: the codes', Skeith's on Japan's Vol. 1, Innis's and Cubia's
-/// on its Vol. 2, Corbenik's later forms and the parts.
-pub static ALL: [&BossDef; 26] = [
+/// on its Vols. 2 and 3, Corbenik's later forms and the parts.
+pub static ALL: [&BossDef; 27] = [
     &BASE_BOSS,
     &SKEITH,
     &SKEITH_FIRST,
@@ -802,6 +804,7 @@ pub static ALL: [&BossDef; 26] = [
     &KYVIA,
     &KYVIA_EARLY,
     &KYVIA_SECOND,
+    &KYVIA_SECOND_JAPAN,
     &KYVIA_THIRD,
     &KYVIA_FOURTH,
     &LEAF,

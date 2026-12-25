@@ -12,11 +12,6 @@ use crate::Result;
 use crate::iso::Iso;
 use crate::volume::{Region, Volume};
 
-/// The later volumes' blocks Init clears (save.md, "Unknown": what reads
-/// them is not known).
-const LATER_BLOCK: usize = 0x8432;
-const LATER_BYTES: usize = 0x8462;
-
 /// `ORIGINAL_WALL_1` (`int`, 0x00378710, read as its low byte): a new
 /// save's wallpaper, `WallTbl[49]`.
 pub const ORIGINAL_WALL_1: i8 = 49;
@@ -103,10 +98,11 @@ impl SaveData {
     /// QUA), in the game's order, for `text.volume`. `snd` is read only when
     /// `flag` is 0. The later volumes' five differences (the accessors for 21
     /// characters, the `talkNum`, trade count, `partyTime` and `spcPresent`
-    /// setters, the blocks at +0x8432 and +0x8462) are keyed on `later`
-    /// (`docs/formats/save.md`, The extension). Japan's Vols. 1 and 2 take no
-    /// flag: they write the options each time, those they have ([`option`]);
-    /// in Vol. 1 no member can be called yet.
+    /// setters, the item registry) are keyed on `later`
+    /// (`docs/formats/save.md`, The extension); the Flag Race's records come
+    /// with Japan's Vol. 3. Japan's first two take no flag: they write the
+    /// options each time, those they have ([`option`]); in Vol. 1 no member
+    /// can be called yet.
     pub fn init(&mut self, flag: i32, snd: &SoundLevels, text: &InitText) {
         let later = text.volume.later();
         let japan = text.volume.region() == Region::Japan;
@@ -127,7 +123,7 @@ impl SaveData {
             self.set_i16(ASSIGN_PAD_ACTION + 2 * k, b);
         }
         self.set_u8(NEW_GAME_FLAG, 0);
-        if flag == 0 || japan {
+        if flag == 0 || text.volume.early() {
             self.set_u8(CAM_TYPE, 0);
             self.set_u8(VIBRATION, 1);
             if !japan {
@@ -228,16 +224,15 @@ impl SaveData {
         if let Some(at) = option(text.volume, CAMERA_MODE) {
             self.set_u8(at, 3);
         }
-        if later {
-            // Four rows of three: two shorts at +0x8432 (12 bytes a row),
-            // a byte at +0x8462 (3 a row).
-            for r in 0..4 {
-                for k in 0..3 {
-                    self.set_i16(LATER_BLOCK + 12 * r + 4 * k, 0);
-                    self.set_i16(LATER_BLOCK + 12 * r + 4 * k + 2, 0);
-                    self.set_u8(LATER_BYTES + 3 * r + k, 0);
-                }
+        if text.volume.after_inf() {
+            for (server, k) in (1..5).flat_map(|s| (0..3).map(move |k| (s, k))) {
+                let at = race_record(text.volume, server, k);
+                self.set_i16(at, 0);
+                self.set_i16(at + 2, 0);
+                self.set_u8(race_prize(text.volume, server, k), 0);
             }
+        }
+        if later {
             self.fill(ext::ITEM_REGISTRY, 0x100, 0);
         }
     }

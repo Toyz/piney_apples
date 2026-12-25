@@ -31,9 +31,9 @@ use piney_event::host::NpcCommand;
 /// `ccLandHitCheck`'s mask for entries: floors with bit 1 (every floor of
 /// Mac Anu has it).
 pub const ENTRY_LAND_MASK: u32 = 0x2000_0002;
-/// The kind of a walking PC's body (`bodyHit.type`): 2 on Infection, 8
-/// from Mutation on (MUT gcmn 0x00522150), so Kite's `HitCheck` no longer
-/// counts them as kind 2.
+/// The kind of a walking PC's body (`bodyHit.type`): 2 up to Japan's
+/// Vol. 3 and 8 after it (MUT gcmn 0x00522150), so Kite's `HitCheck` no
+/// longer counts them as kind 2.
 pub fn pc_kind(volume: Volume) -> u32 {
     if volume.later() { 8 } else { 2 }
 }
@@ -75,6 +75,8 @@ pub struct Tables {
     /// From Mutation on, the rows `ccRegisterRandomNpc` draws past the
     /// fifty walking PCs (MUT main 0x0032ef10).
     pub walk_extra_rows: Vec<i16>,
+    /// How many fewer PCs walk on each server.
+    fewer: &'static [i32],
     /// `rtpcAnmTbl[49]`: by `ccsType`, standing, walking, running (and for
     /// `ctw2` four more).
     pub anm_tbls: Vec<Vec<String>>,
@@ -126,7 +128,13 @@ impl Tables {
             chat_mes: lines(w.rtpc_chat_mes),
             mark_pos: std::array::from_fn(|m| w.mark_pos.get(m).copied().unwrap_or_default()),
             merchan_num: w.merchan_num,
-            later: volume.later(),
+            // Japan's Vol. 3 has no case for the fifth server.
+            fewer: match volume.revision() {
+                _ if volume.later() => &FEWER,
+                Revision::OutJp => &FEWER[..4],
+                _ => &[],
+            },
+            later: volume.after_inf(),
             first: volume.revision() == Revision::InfJp,
         }
     }
@@ -173,9 +181,9 @@ impl Tables {
 }
 
 /// What `ccRegisterRandomNpc` draws from in a town: Infection's fifty
-/// walking PCs, or from Mutation on (MUT main 0x001ccdf0) those and the
-/// rows past them, each open once its event is done, and fewer PCs on
-/// the later servers.
+/// walking PCs, on Japan's Vol. 3 (OUTJ main 0x001d8590) fewer of them on
+/// the later servers, and from Mutation on (MUT main 0x001ccdf0) also the
+/// rows past them, each open once its event is done.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pool {
     /// The rows past the fifty, each with whether it may be drawn.
@@ -185,8 +193,7 @@ pub struct Pool {
 }
 
 pub use piney_data::world::EXTRA_WALKER_EVENTS as EXTRA_EVENTS;
-/// From Mutation on, how many fewer PCs each server has (MUT main
-/// 0x001cce4c).
+/// How many fewer PCs each server has (MUT main 0x001cce4c).
 const FEWER: [i32; 5] = [0, 2, 6, 2, 10];
 
 impl Pool {
@@ -197,11 +204,8 @@ impl Pool {
 
     /// The pool with `done` telling which events are done.
     pub fn with(tables: &Tables, server: i32, done: impl Fn(usize) -> bool) -> Pool {
-        if !tables.later {
-            return Pool::default();
-        }
         let extra = tables.walk_extra_rows.iter().zip(EXTRA_EVENTS).map(|(&r, n)| (r, done(n))).collect();
-        let fewer = usize::try_from(server).ok().and_then(|k| FEWER.get(k)).copied().unwrap_or(0);
+        let fewer = usize::try_from(server).ok().and_then(|k| tables.fewer.get(k)).copied().unwrap_or(0);
         Pool { extra, fewer }
     }
 }

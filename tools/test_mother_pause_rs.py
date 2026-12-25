@@ -51,7 +51,7 @@ TSCBS = 0x01030000          # head, mother, a task, the event task: 0x100 apart
 START = 0x800
 # ccGame's layer and fade; its pauseFlag, which Japan's Vols. 1 and 2 lack.
 LAYER_AT, FADE_AT = volume.member("ccGame", 0x80), volume.member("ccGame", 0x84)
-PAUSE_AT = None if volume.EARLY else volume.member("ccGame", 0x7C)
+PAUSE_AT = None if volume.JAPAN else volume.member("ccGame", 0x7C)
 
 
 def u32(v):
@@ -90,7 +90,8 @@ class Game:
         ev = None
         for i, w in enumerate(words):
             if w == jal and any(x & 0xFFFF == ev_fn & 0xFFFF and x >> 16 == 0x2484 for x in words[i - 4:i]):
-                ev = next((x >> 11) & 31 for x in words[i + 1:i + 4] if x & 0xFFFF07FF == 0x0040002D)
+                # Japan's first three volumes let the task go.
+                ev = next(((x >> 11) & 31 for x in words[i + 1:i + 4] if x & 0xFFFF07FF == 0x0040002D), None)
                 break
         head = None
         for i in range(len(words) - 1, 0, -1):
@@ -189,8 +190,8 @@ class Game:
         # loop (call() starts every register afresh).
         code = []
         # Japan's Vols. 1 and 2 keep no event task: they never stop it.
-        assert (ev is None) == volume.EARLY
-        for r, v in ((own, self.mother_t), (ev, self.event_t))[:1 if volume.EARLY else 2]:
+        assert (ev is None) == volume.JAPAN
+        for r, v in ((own, self.mother_t), (ev, self.event_t))[:1 if volume.JAPAN else 2]:
             code += [0x3C000000 | r << 16 | v >> 16, 0x34000000 | r << 21 | r << 16 | v & 0xFFFF]
         code += [0x27BD0000 | (-size & 0xFFFF), 0x08000000 | (head >> 2) & 0x03FFFFFF, 0]
         for k, w in enumerate(code):

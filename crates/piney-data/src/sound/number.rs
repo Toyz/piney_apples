@@ -35,6 +35,17 @@ pub fn to_own(v: Volume, n: i32) -> Option<i32> {
     (!LATER_ROWS.contains(&n)).then(|| n - LATER_ROWS.iter().filter(|&&row| row < n).count() as i32)
 }
 
+/// The steam's (program 30 at note 58: Carmina Gadelica's airship, Innis's
+/// field), the last row or nearly on every disc: Japan's Vol. 3 has six new
+/// ones before it, America's Mutation on 22.
+pub fn steam(v: Volume) -> i32 {
+    match v.revision() {
+        Revision::OutJp => 241,
+        _ if v.later() => 257,
+        _ => 235,
+    }
+}
+
 /// `v`'s own `seData` at the engine's numbers.
 pub fn at_engine_numbers(v: Volume, own: Vec<SeTbl>) -> Vec<SeTbl> {
     let mut rows = own;

@@ -336,10 +336,10 @@ fn on_off(menu: i16) -> OnOff {
 
 /// Whether a page's information shows both lines: Infection's Data Drain
 /// page (INF gcmn 0x0054080c); the rest show the first, and so does Data
-/// Drain's from Mutation (MUT 0x0055f390, OUT 0x0055aad0) and on Japan's
-/// Vols. 1 and 2.
+/// Drain's from Mutation (MUT 0x0055f390, OUT 0x0055aad0) and on the
+/// Japanese discs.
 fn two_lines(menu: i16, v: Volume) -> bool {
-    menu == 18 && !v.later() && !v.early()
+    menu == 18 && v == Volume::Inf
 }
 
 /// Whether the save's value stands for row 0 ("on") and for row 1 ("off").

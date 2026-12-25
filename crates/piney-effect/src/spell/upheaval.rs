@@ -78,8 +78,8 @@ impl UpheavalTables {
 
 /// `ccSkill::UpheavalSystem` (gcmn 0x005787c0). From Mutation on (MUT gcmn
 /// 0x0059e170) it aims at [`Spell::aim`](crate::spell::Spell::aim) and lets the caster go at count
-/// 93 or at the end, whichever is first, instead of at `TIME1`. Vol. 1 of
-/// Japan's is at gcmn 0x00525b60.
+/// 93 or at the end, whichever is first, instead of at `TIME1`; Japan's
+/// Vol. 3 lets go like that too. Vol. 1 of Japan's is at gcmn 0x00525b60.
 pub fn upheaval_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const RELEASE: i16 = 93;
     const START: i16 = 20;
@@ -90,7 +90,7 @@ pub fn upheaval_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const INTERVAL: i16 = 2;
     const END: i16 = 4 + INTERVAL + 30;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
-    let inf = !cx.assets.volume.later();
+    let inf = !cx.assets.volume.after_inf();
     let s = cx.spells.runs[k].clone();
     if s.count == 0 {
         match s.target {

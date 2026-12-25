@@ -167,13 +167,15 @@ impl Logic {
                     req.push(Request::Se(SE_DIALOG_MOVE));
                 }
                 if every || to.is_none() {
-                    self.decide(k, req, SE_DIALOG_OK, SE_DIALOG_CANCEL);
+                    self.decide(k, req, SE_DIALOG_OK, SE_DIALOG_CANCEL, Self::answered);
                 }
             }
             // InfoMoveCur (0x003f58a0).
-            5 if self.rep.step(k, k.ok) => {
-                self.sw = 1;
-                req.push(Request::Se(SE_DIALOG_OK));
+            5 => {
+                if self.answered(k, k.ok) {
+                    self.sw = 1;
+                    req.push(Request::Se(SE_DIALOG_OK));
+                }
             }
             _ => {}
         }
@@ -182,12 +184,31 @@ impl Logic {
         }
     }
 
-    /// The decide and cancel buttons. True when one was pressed.
-    fn decide(&mut self, k: &Keys, req: &mut Vec<Request>, ok: Se, cancel: Se) -> bool {
-        if self.rep.step(k, k.ok) {
+    /// A button's own repeat.
+    fn repeats(&mut self, k: &Keys, button: u32) -> bool {
+        self.rep.step(k, button)
+    }
+
+    /// An answer to a dialog: held buttons repeat on Vols. 1 and 2, and from
+    /// Vol. 3 on (OUTJ desktop.prg 0x0042fc30) only a push counts.
+    fn answered(&mut self, k: &Keys, button: u32) -> bool {
+        if self.volume.early() { self.repeats(k, button) } else { k.push & button != 0 }
+    }
+
+    /// The decide and cancel buttons, as `hit` reads them. True when one was
+    /// pressed.
+    fn decide(
+        &mut self,
+        k: &Keys,
+        req: &mut Vec<Request>,
+        ok: Se,
+        cancel: Se,
+        hit: fn(&mut Self, &Keys, u32) -> bool,
+    ) -> bool {
+        if hit(self, k, k.ok) {
             self.sw = 1;
             req.push(Request::Se(ok));
-        } else if self.rep.step(k, k.cancel) {
+        } else if hit(self, k, k.cancel) {
             self.sw = -1;
             req.push(Request::Se(cancel));
         } else {
@@ -220,7 +241,7 @@ impl Logic {
         ];
         let every = self.volume.first();
         let moved = WAYS.iter().find(|(b, ..)| self.rep.step(k, b.bits()));
-        let decided = !every && moved.is_none() && self.decide(k, req, SE_OK, SE_BACK);
+        let decided = !every && moved.is_none() && self.decide(k, req, SE_OK, SE_BACK, Self::repeats);
         if let Some((.., (dx, dy))) = moved {
             self.x += dx;
             self.y += dy;
@@ -231,7 +252,7 @@ impl Logic {
             req.push(Request::Se(SE_MOVE));
         }
         if every {
-            self.decide(k, req, SE_OK, SE_BACK);
+            self.decide(k, req, SE_OK, SE_BACK, Self::repeats);
         }
         if !self.kanji.open && (self.y > self.max.1 || self.y < self.min.1) {
             self.onto_menu();
@@ -267,7 +288,7 @@ impl Logic {
             self.err = 0;
         }
         if every || !pressed {
-            self.decide(k, req, SE_OK, SE_BACK);
+            self.decide(k, req, SE_OK, SE_BACK, Self::repeats);
         }
     }
 

@@ -37,13 +37,13 @@ pub struct World {
     pub rtpc_weapon_names: &'static [Option<&'static str>],
     /// `tvpcWeaponName`: the weapons of `npcTbl` rows 159 on, the table `ccRtownPC::ccRtownPC` reads for them.
     pub tvpc_weapon_names: &'static [Option<&'static str>],
-    /// From Mutation on, the sign PCs' weapons: `npcTbl` rows 180 on (MUT gcmn 0x0061c280).
+    /// From America's Mutation on, the sign PCs' weapons: `npcTbl` rows 180 on (MUT gcmn 0x0061c280).
     pub sign_weapon_names: &'static [Option<&'static str>],
-    /// From Mutation on, the SEARCH PCs' `markPos` by row - 159 and stage (`eventStatus[row - 117]`): a start landmark, the first target, then, from stage 5, the dummy (MUT gcmn 0x0061c890).
+    /// From Japan's Vol. 3 on, the SEARCH PCs' `markPos` by row - 159 and stage (`eventStatus[row - 117]`): a start landmark, the first target, then, from stage 5, the dummy (MUT gcmn 0x0061c890).
     pub search_marks: &'static [Option<&'static [[i8; 4]]>],
-    /// From Mutation on, the dummies a SEARCH PC stands at from stage 5, by its `markPos[0]` (MUT gcmn 0x0061c8c0).
+    /// From Japan's Vol. 3 on, the dummies a SEARCH PC stands at from stage 5, by its `markPos[0]` (MUT gcmn 0x0061c8c0).
     pub search_dummies: &'static [Option<&'static str>],
-    /// From Mutation on, the rows `ccRegisterRandomNpc` draws past the fifty walking PCs, from index 50 (MUT main 0x0032ef10).
+    /// From America's Mutation on, the rows `ccRegisterRandomNpc` draws past the fifty walking PCs, from index 50 (MUT main 0x0032ef10).
     pub walk_extra_rows: &'static [i32],
     /// `rtpcAnmTbl`: by `ccsType`, the clips standing, walking and running (`ctw2`, row 15, four more).
     pub rtpc_anms: &'static [&'static [Option<&'static str>]],

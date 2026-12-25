@@ -183,8 +183,9 @@ As American Infection's but:
   280 ahead. There is no reversed up and down. The cancel button leaves it,
   whatever button that is set to (`cameraMain`, 0x00160810).
 - **Riding.** The cancel button gets Kite off, whatever button that is set to,
-  after the first 30 frames and only from the field's camera. The Grunty stands
-  while he looks about from its back. Its body blocks until it is gone, and
+  after the first 30 frames and only from the field's camera. The Grunty would
+  stand while he looks about from its back, but
+  [L2 does nothing there](japanese-vol1.md). Its body blocks until it is gone, and
   the AI alone is told of its waking (0x00570c20).
 - **The Spring** leaves the party in sight and takes no condition off a foe.
 - **In and out of a town** (`ccSetupGameCtrl`, 0x001686b0). Each new scene in a

@@ -129,10 +129,10 @@ class TestAreas(unittest.TestCase):
         self.assertEqual([n for _, n in e["enemies"]], want)
 
     def test_substitutes(self):
-        # volumeNum; from Mutation on ccGetEventAreaInfo has substitute
+        # volumeNum; from Japan's Vol. 3 on ccGetEventAreaInfo has substitute
         # records for events 47 and 71.
         self.assertEqual(self.data.volume, volume.number())
-        self.assertEqual(sorted(self.data.substitutes), [47, 71] if volume.LATER else [])
+        self.assertEqual(sorted(self.data.substitutes), [47, 71] if volume.AFTER_INF else [])
 
 
 class TestOtherVolumes(unittest.TestCase):

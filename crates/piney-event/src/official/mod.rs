@@ -287,7 +287,7 @@ pub fn op_kind(d: Dialect, code: i16) -> Option<OpKind> {
     }
     match (code, d) {
         (SECOND_CODES_END.., Dialect::MutationJp) => None,
-        (99, Dialect::MutationJp | Dialect::Infection) => Some(OpKind::Noise3),
+        (99, Dialect::MutationJp | Dialect::Infection | Dialect::OutbreakJp) => Some(OpKind::Noise3),
         (99, _) => Some(OpKind::Noise),
         (168, Dialect::Infection) => None,
         (168, _) => Some(OpKind::GruntyMail),
@@ -304,9 +304,10 @@ pub fn op_code(d: Dialect, k: OpKind) -> Option<i16> {
         return to_older(code).filter(|&c| op_kind(d, c) == Some(k));
     }
     let first = matches!(d, Dialect::MutationJp | Dialect::Infection);
+    let plain = first || d == Dialect::OutbreakJp;
     match k {
-        OpKind::Noise3 => first.then_some(99),
-        OpKind::Noise => (!first).then_some(99),
+        OpKind::Noise3 => plain.then_some(99),
+        OpKind::Noise => (!plain).then_some(99),
         OpKind::GruntyMail => (!first).then_some(168),
         OpKind::EndingKanji => matches!(d, Dialect::Outbreak | Dialect::Quarantine).then_some(169),
         _ => OPS.iter().find(|(_, x)| *x == k).map(|&(c, _)| c as i16).filter(|&c| op_kind(d, c) == Some(k)),

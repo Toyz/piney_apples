@@ -360,7 +360,8 @@ def strip(outs):
 
 
 # --- the town ---------------------------------------------------------------------
-LATER = volume.LATER
+# Japan's Vol. 3 has the later town maps and the flag race.
+LATER = volume.AFTER_INF
 # Japan's Vol. 1, the first program made.
 FIRST = volume.DISC == "infection-jp"
 # ROOTTOWN's mapw (maph, stepw, steph after it): 4 bytes on from Mutation.
@@ -401,6 +402,9 @@ def race_globals():
     one Dun Loireag's calls), the race's state that function reads after
     `game` (gp-relative), and the racers' table DrawMap reads after asking
     (lui/addiu)."""
+    if volume.JAPAN:
+        # Japan's Vol. 3 names them.
+        return tuple(volume.program(ELF).symbol_named(n).value for n in ("pgRace", "pgflag"))
     ask = volume.callee("DrawMap__10ROOTTOWN02Fv", 0)
     gp = volume.program(ELF).gp
     loads = [w for _, w in words(ask, ask + 0x40) if w >> 26 == 0x23 and (w >> 21) & 31 == 28]

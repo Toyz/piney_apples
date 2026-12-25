@@ -1,7 +1,8 @@
 """crates/piney-world's Carmina Gade (piney_world::town::carmina_gadelica, Mutation's
-ROOTTOWN03 with its AIRSHIP) against Mutation's own code run in
-tools/eemu.py (the Rust eemu_rs.so when present). It runs on Mutation
-whatever PINEY_VOLUME says: Carmina Gade is Mutation's.
+ROOTTOWN03 with its AIRSHIP) against Mutation's own code, or PINEY_VOLUME's,
+run in tools/eemu.py (the Rust eemu_rs.so when present). A Vol. 1 never goes
+there and America's Outbreak and Quarantine carry no names for its statics:
+Mutation's runs for them.
 
 The carmina_gadelica_probe example builds the town and answers the requests below;
 the game's side is ROOTTOWN03 built by its own constructor in the
@@ -40,10 +41,12 @@ import subprocess
 import sys
 import unittest
 
-os.environ["PINEY_VOLUME"] = "mutation"
+if os.environ.get("PINEY_VOLUME") not in ("mutation-jp", "outbreak-jp"):
+    os.environ["PINEY_VOLUME"] = "mutation"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_world_rs as tw  # noqa: E402
 from test_world_rs import ONE, WM, fb, hexs  # noqa: E402
+import volume  # noqa: E402
 from volume import va as inf_va  # noqa: E402
 
 ROOT = tw.ROOT
@@ -57,10 +60,14 @@ LAYERS = [(0x494 + 4 * k, p) for k, p in enumerate((-100, -90, -80, -70, -60, -5
     (0x4BC, 0), (0x4C0, -10), (0x4C4, -20), (0x4C8, 20), (0x4CC, 10), (0x4D0, 30)]
 # The area generator's seed and count.
 SEED, RANDCNT = inf_va(0x00377D20), inf_va(0x00378A80)
-# ROOTTOWN03's vtable and the airship's fields (+0x04 leg, +0x0c turn, +0x10
+# The airship's fields (+0x04 leg, +0x0c turn, +0x10
 # wait, +0x20 place, +0x30 heading, +0x40 way, +0x90 from, +0xa0 to, +0xb0 t,
 # +0xb8 puff, +0xbc its ccAnm).
-RT03_VTABLE = 0x00388F60
+U, U_INIT, V = {"mutation-jp": ("u$1887", "init$1888", "v$1470"),
+                "outbreak-jp": ("u$2028", "init$2029", "v$1538")}.get(volume.DISC, ("u$1875", "init$1876", "v$1474"))
+# In ROOTTOWN03: the crisis clumps, the models, the water and the clumps
+# behind; Japan's Vol. 2 has Infection's town, without the race's layers.
+CBG, MODELS, WATER, BG = (0x70, 0xA0, 0x1B0, 0x1BC) if volume.EARLY else (0x74, 0xA4, 0x1BC, 0x1C8)
 
 
 def f32(bits):
@@ -168,18 +175,17 @@ class TownGame(tw.Pieces):
         m.store(tw.SAVE + 0x6772, 1, int(crisis))
         m.store(SEED, 4, seed)
         m.store(RANDCNT, 4, 0)
-        for name, n in (("u$1875", 4), ("init$1876", 1), ("v$1474", 8)):
+        for name, n in ((U, 4), (U_INIT, 1), (V, 8)):
             m.mem[sym(name):sym(name) + n] = bytes(n)
         self.obj = self.malloc(m, 0x200)
         self.log.clear()
         self.call("__ct__10ROOTTOWN03Fv", self.obj)
         o = self.obj
-        assert m.load(o + 0x1B0, 4) == RT03_VTABLE
-        self.water = [m.load(o + 0x1BC + 4 * k, 4) for k in range(3)]
-        self.model_row = {m.load(m.load(o + 0xA4 + 4 * k, 4) + 4, 4): k for k in range(34)}
-        self.sm_row = {m.load(o + 0xA4 + 4 * k, 4): k for k in range(34)}
-        clumps = {0x1C8 + 4 * k: ["back", k] for k in range(4)}
-        clumps.update({0x74 + 4 * k: ["crisis", k] for k in range(3)})
+        self.water = [m.load(o + WATER + 4 * k, 4) for k in range(3)]
+        self.model_row = {m.load(m.load(o + MODELS + 4 * k, 4) + 4, 4): k for k in range(34)}
+        self.sm_row = {m.load(o + MODELS + 4 * k, 4): k for k in range(34)}
+        clumps = {BG + 4 * k: ["back", k] for k in range(4)}
+        clumps.update({CBG + 4 * k: ["crisis", k] for k in range(3)})
         self.clumps = {m.load(o + off, 4): v for off, v in clumps.items() if m.load(o + off, 4)}
         self.ship = m.load(sym("town03Ship"), 4)
         self.ship_anm = m.load(self.ship + 0xBC, 4)
@@ -196,7 +202,7 @@ class TownGame(tw.Pieces):
         m, o = self.m, self.obj
         models = []
         for k in range(34):
-            sm = m.load(o + 0xA4 + 4 * k, 4)
+            sm = m.load(o + MODELS + 4 * k, 4)
             models.append([k, m.load(sm, 4), self.names[m.load(sm + 4, 4)], self.rvec(sm + 0x10, 3)])
         fog = [e[1] for e in self.log if e[0] == "fog"]
         return {"models": models, "fog": fog[-1], "clear": m.load(tw.SYS + 0x18, 4) & 0xFFFFFF,
@@ -244,10 +250,10 @@ class TownGame(tw.Pieces):
         bg = m.load(self.mats["MAT_sr3dat1_2"] + 20, 2) if "MAT_sr3dat1_2" in self.mats else 0
         if "MAT_sr3dat1_3" in self.mats:
             assert m.load(self.mats["MAT_sr3dat1_3"] + 20, 2) == bg == m.load(self.mats["MAT_sr3dat1_3"] + 22, 2)
-        v = self.sym("v$1474")
+        v = self.sym(V)
         want = {"pieces": pieces, "ship": self.ship_state(), "root": root, "events": events,
                 "seed": m.load(SEED, 4), "scroll": [m.load(v, 4), m.load(v + 4, 4)], "bg": bg,
-                "u": m.load(self.sym("u$1875"), 4)}
+                "u": m.load(self.sym(U), 4)}
         return want, extra
 
 
@@ -265,7 +271,7 @@ def eyes(rng, n):
 
 
 @unittest.skipUnless(os.path.exists(ELF) and os.path.exists(ISO) and shutil.which("cargo"),
-                     "needs Mutation's extracted disc and cargo")
+                     "needs the extracted disc and cargo")
 class TownAgainstGame(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

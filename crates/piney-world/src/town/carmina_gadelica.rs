@@ -10,6 +10,7 @@
 use piney_data::classes::TownGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::names;
+use piney_data::sound::number;
 use piney_data::statics::DrawPass;
 use piney_data::vu0;
 use piney_data::{Error, Result};
@@ -203,8 +204,6 @@ pub mod ship {
     pub const WAIT_V: [F; 2] = [0x3f80_0000, 0xc100_0000];
     pub const PUFF_TEX: i32 = 109;
     pub const PUFF_FADE: (i16, i16) = (512, 32);
-    /// `ccSeOn3D(257, pos)` with each pair of puffs while it waits.
-    pub const SE: i32 = 257;
 }
 
 /// The `AIRSHIP` (0xd0 bytes).
@@ -278,8 +277,9 @@ impl Airship {
     }
 
     /// `AIRSHIP::Move`: the ccAnm set and stepped, then the turn, the wait
-    /// or the leg; the puffs and sounds it makes go to `events`.
-    pub fn move_(&mut self, file: &SceneFile, rng: &mut Rng, events: &mut Vec<MapEvent>) {
+    /// or the leg; the puffs and sounds it makes (`se` with each pair while
+    /// it waits) go to `events`.
+    pub fn move_(&mut self, file: &SceneFile, se: i32, rng: &mut Rng, events: &mut Vec<MapEvent>) {
         self.root = self.set_root();
         self.play.forward(file);
         self.pos[2] = 0;
@@ -300,7 +300,7 @@ impl Airship {
             self.wait -= 1;
             if self.puff == 0 {
                 self.puffs(ship::WAIT_V, rng, events);
-                events.push(MapEvent::Se3d { n: ship::SE, pos: self.pos });
+                events.push(MapEvent::Se3d { n: se, pos: self.pos });
                 self.puff = rng.below(8) as i32 + 6;
             } else {
                 self.puff -= 1;
@@ -351,7 +351,8 @@ impl MapSystem for Airship {
         if hook != Hook::Draw {
             return;
         }
-        self.move_(&cx.core.file, cx.carried.field_rand, cx.events);
+        let se = number::steam(cx.core.hits.volume);
+        self.move_(&cx.core.file, se, cx.carried.field_rand, cx.events);
         cx.put(Kind::Airship, Piece::Anim(0));
     }
 

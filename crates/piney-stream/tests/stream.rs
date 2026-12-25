@@ -89,8 +89,8 @@ fn tables_and_file_lists_match_the_game() {
 /// `_qua`: `PINEY_VOLUME=... python3 tools/test_stream_rs.py tables`):
 /// six new ones before `str6100`, so the covers are 118-125 and the
 /// shared `STRSUB` ones run to 138, which events 359 and 360 play. Japan's
-/// Vol. 1 (`_inf_jp`) has 106 and its Vol. 2 (`_mut_jp`) Infection's 134,
-/// and as many for Parody Mode.
+/// Vol. 1 (`_inf_jp`) has 106, its Vol. 2 (`_mut_jp`) Infection's 134 and
+/// its Vol. 3 (`_out_jp`) the 140, and as many for Parody Mode.
 #[test]
 fn the_other_discs_tables_match_the_game() {
     let fixtures = [
@@ -99,6 +99,7 @@ fn the_other_discs_tables_match_the_game() {
         (Volume::Qua, "quarantine", include_str!("stream_tables_qua.txt"), 140),
         (Volume::InfJp, "infection-jp", include_str!("stream_tables_inf_jp.txt"), 106),
         (Volume::MutJp, "mutation-jp", include_str!("stream_tables_mut_jp.txt"), 134),
+        (Volume::OutJp, "outbreak-jp", include_str!("stream_tables_out_jp.txt"), 140),
     ];
     for (volume, name, text, count) in fixtures {
         let iso = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../work/{name}/{name}.iso"));
@@ -129,12 +130,14 @@ fn gate_hack_stream_matches_request_str_play_gh() {
     assert_eq!(gate_hacks(Iso::open(p).unwrap().volume().unwrap(), include_str!("gate_hack_fixture.txt")), 768);
 }
 
-/// Japan's Vol. 1's: stream 92, for Parody Mode too; and Vol. 2's, 107.
+/// Japan's Vol. 1's: stream 92, for Parody Mode too; Vol. 2's, 107, and
+/// Vol. 3's, 113.
 #[test]
 fn japans_gate_hack_matches_request_str_play_gh() {
     for (volume, fixture) in [
         (Volume::InfJp, include_str!("gate_hack_fixture_inf_jp.txt")),
         (Volume::MutJp, include_str!("gate_hack_fixture_mut_jp.txt")),
+        (Volume::OutJp, include_str!("gate_hack_fixture_out_jp.txt")),
     ] {
         if !piney_data::store::has_tables(volume) {
             eprintln!("skipped: no tables");

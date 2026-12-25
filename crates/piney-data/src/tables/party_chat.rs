@@ -88,15 +88,15 @@ pub struct PartyChat {
     /// Alike on every volume.
     pub fellow_is_high_level: &'static [Option<&'static str>],
     pub walking_talk: &'static [Option<&'static str>],
-    /// From Mutation on, `ChatMessageAttack`'s line for a foe immune to physical attacks.
+    /// From Japan's Vol. 3 on, `ChatMessageAttack`'s line for a foe immune to physical attacks.
     pub physical_tolerance: &'static [Option<&'static str>],
     /// The same for magic.
     pub magic_tolerance: &'static [Option<&'static str>],
-    /// From Mutation on, `ccAI::UseItem`'s line as a member uses an item (`#a` its name).
+    /// From Japan's Vol. 3 on, `ccAI::UseItem`'s line as a member uses an item (`#a` its name).
     pub use_item: &'static [Option<&'static str>],
     /// The same when it was the member's last.
     pub use_last_item: &'static [Option<&'static str>],
-    /// From Mutation on, `ChatCommandBuffPlz`'s line from a member with no other buff to cast.
+    /// From Japan's Vol. 3 on, `ChatCommandBuffPlz`'s line from a member with no other buff to cast.
     pub only_buff: &'static [Option<&'static str>],
     /// The same for `ChatCommandDeBuffPlz` and debuffs.
     pub only_debuff: &'static [Option<&'static str>],

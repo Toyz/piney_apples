@@ -513,7 +513,7 @@ pub(crate) fn skill_damage_starts(volume: Volume, scene: &Scene, me: usize, targ
     scene.listed(me)
         && can_strike(volume, &scene.chars[me])
         && scene.listed(target)
-        && (volume.later() || !scene.chars[target].dead())
+        && (volume.after_inf() || !scene.chars[target].dead())
 }
 
 /// What `me`'s skill `sk` does to `c` at `mag`. Japan's Vol. 1 scales what

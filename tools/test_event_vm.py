@@ -68,7 +68,7 @@ import test_save_init_rs  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 FIXTURE = os.path.join(ROOT, "crates", "piney-event", "tests", "vm_fixture{}.txt")
-FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp"}
+FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp"}
 
 M32 = 0xFFFFFFFF
 M64 = (1 << 64) - 1
@@ -1017,7 +1017,7 @@ def cleared_card(elf):
     return written_card(prev, g.slot())
 
 
-JAPANESE = ("infection-jp", "mutation-jp")
+JAPANESE = ("infection-jp", "mutation-jp", "outbreak-jp")
 
 
 def write_cleared(out):
@@ -1170,6 +1170,10 @@ OPENINGS = {
     # once news 19 is read releases it and sets eventStatus[0] to 1.
     "outbreak": Opening(201, ((3, "operate", 0), (40, "operate", 1), (45, "news", 19), (130, "operate", 0)),
                150, (48, 323), ((0, 0), (1, 1), (0, 1)), 0x5, False, ((0, 1),)),
+    # OUTJ eventTblM301 (0x00344f00), event 201: Outbreak's, with two more
+    # board posts and grunty_mail.
+    "outbreak-jp": Opening(201, ((3, "operate", 0), (40, "operate", 1), (45, "news", 19), (130, "operate", 0)),
+                           150, (48, 323), ((0, 0), (1, 1), (0, 1)), 0x5, False, ((0, 1),)),
     # QUA eventTblM401 (0x002306d0), event 301: block 1 at phase 0 mails 74
     # (+0x4c), 75 (+0x50), 372 (+0x54) and add_operate 1 except 1 (+0x148);
     # block 2 (+0x156) answers a held operation; block 3 (+0x16e) on mail
@@ -1184,7 +1188,8 @@ PLAY_SEEDS = (200, 201, 202)
 
 
 def write_fixture(out):
-    g = GameEvents()
+    # grunty_mail calls gcmn's ccPgAdultCheck.
+    g = GameEvents(overlay="gcmn") if volume.AFTER_INF else GameEvents()
     w = out.write
     w("# tools/test_event_vm.py fixture: the game's own event code in tools/eemu.py.\n")
     w("# Numbers only: offsets and bytes (hex), seeds, event numbers, frames.\n")
@@ -1414,7 +1419,7 @@ class EventVmTest(unittest.TestCase):
 OPENING_FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", "opening_fixture{}.txt")
 CONVERT_FIXTURE = os.path.join(ROOT, "work", "analysis", "openings", "convert_{}.txt")
 SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua",
-          "mutation-jp": "_mut_jp"}
+          "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp"}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "cleared":

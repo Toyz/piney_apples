@@ -84,18 +84,18 @@ def _disc_path(name):
 
 class Program:
     """An executable with gcmn loaded (the voice tables) and desktop on the
-    side (the jukebox titles). A later volume's carries Infection's names
+    side (the jukebox titles). A stripped volume's carries Infection's names
     with Infection's sizes, so its tables are sized by its own layout
     against Infection's (`rows`), as piney-gen's placement::sound does.
-    Japan's Vol. 1 has names and sizes of its own, and no English voices."""
+    Japan's first three have names and sizes of their own, and no English
+    voices."""
 
     def __init__(self, elf):
         import volume
         self.elf = elf
         self.gcmn = image.Program(elf, "gcmn")
-        named = {pathlib.Path(volume.paths(d)[0]).resolve() for d in ("infection", "infection-jp")}
-        later = pathlib.Path(elf).resolve() not in named
-        self.ref = image.Program(volume.INF_ELF, "gcmn") if later else None
+        carried = pathlib.Path(str(elf) + ".syms").exists()
+        self.ref = image.Program(volume.INF_ELF, "gcmn") if carried else None
         # The voice tables' languages, each with its names' suffix.
         english = self.gcmn.symbol_named("evVoiceFileE") is not None
         self.languages = (("J", ""), ("E", "E")) if english else (("J", ""),)
@@ -323,10 +323,14 @@ def field_tables(prog):
 
 def voice_rows(prog, va, starts):
     """A voice table's rows (index, ofs, siz) that are lines: from `va`
-    to the next table's start (`starts`, sorted), ending early at a row
-    that is neither a line (2048-aligned, a size) nor -1, -1."""
+    to the next table's start (`starts`, sorted) or the end of its symbol,
+    ending early at a row that is neither a line (2048-aligned, a size) nor
+    -1, -1."""
     i = bisect.bisect_right(starts, va)
     end = starts[i] if i < len(starts) else va + 8 * 512
+    own = prog.gcmn.symbol_at(va) if prog.ref is None else None
+    if own and own[1] == 0 and own[0].size:
+        end = min(end, va + own[0].size)
     rows = []
     for k in range((end - va) // 8):
         o, s = struct.unpack("<ii", prog.gcmn.read(va + 8 * k, 8))

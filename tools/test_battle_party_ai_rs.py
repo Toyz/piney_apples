@@ -74,7 +74,7 @@ AI_LAYOUT = [
 AI_LAYOUT = [(n, volume.ai_at(off), f) for n, off, f in AI_LAYOUT]    # Infection's offsets, on the volume
 if FIRST:                           # no levelOld: "-", kept as the world has it
     AI_LAYOUT = [(n, off, "-" if n == "levelOld" else f) for n, off, f in AI_LAYOUT]
-if volume.LATER:      # Mutation's new fields: the biggest recent hit, the biggest hit, the
+if volume.AFTER_INF:  # Mutation's new fields: the biggest recent hit, the biggest hit, the
     AI_LAYOUT += [("hitRecent", 0x9A, "<h"), ("hitMax", 0x9C, "<h"),   # attack command's target
                   ("cmdAttackTarget", 0x24, "C")]
 # ccSpcChar / ccFellow fields: actNum targetChar moveFlag nowSpeed cycle distTg SpcListNum
@@ -776,7 +776,7 @@ class PartyChecks:
                 rnd.choice((f(), fl(3500.0), fl(1750.0))), f(), rnd.choice((f(), fl(rnd.uniform(0, 300)))), f(),
                 r(0, 10), r(0, 10), r(0, 10), rnd.choice((ch.level, ch.level - 1, ch.level + 1, r(0, 100))),
                 f(), f(), f(), f(), [f() for _ in range(4)], [f() for _ in range(4)], rnd.choice((0, 1)), entry] + (
-                    [] if not volume.LATER else
+                    [] if not volume.AFTER_INF else
                     [rnd.choice((0, 0, r(0, 300), r(0, 3000))), rnd.choice((0, r(0, 300), r(0, 3000))),
                      rnd.choice([-1] + keys)])
 
@@ -839,7 +839,7 @@ def make_checks(pc):
     def item_first_arg(rnd, w, me):
         """From Mutation on the cures' and ResurrectSPC's argument: the item
         before the skill."""
-        v = rnd.choice((0, 0, 1)) if volume.LATER else 0
+        v = rnd.choice((0, 0, 1)) if volume.AFTER_INF else 0
         return [v], [v], None
 
     def sid_arg(pool):
@@ -853,7 +853,7 @@ def make_checks(pc):
         report, 2 report with the SP alone)."""
         def f(rnd, w, me):
             s = rnd.choice(pool(rnd))
-            chk = rnd.choice((0, 0, 1, 2)) if volume.LATER else 0
+            chk = rnd.choice((0, 0, 1, 2)) if volume.AFTER_INF else 0
             return [s, chk], [s, chk], None
         return f
 
@@ -887,7 +887,7 @@ def make_checks(pc):
     def rate_or_flag(rnd):
         """CheckNeedHealing's and CheckHealParty's argument: Infection's flag
         (a2), from Mutation on a rate in f12: (for the probe, for a2, f12)."""
-        if not volume.LATER:
+        if not volume.AFTER_INF:
             f = rnd.choice((0, 0, 1))
             return f, f, None
         r = fl(rnd.choice((100.0, 100.0, 50.0, 30.0, 75.0, rnd.uniform(0, 120))))
@@ -965,7 +965,7 @@ def make_checks(pc):
         t = rnd.choice([-1, -1] + w["party"]["members"][:w["party"]["num"]] + [me])
         r = rnd.choice((fl(100.0), 0x420554FE, fl(75.0), fl(rnd.uniform(0, 120))))
         # from Mutation on a third argument: the item before the skill
-        first = rnd.choice((0, 0, 1)) if volume.LATER else 0
+        first = rnd.choice((0, 0, 1)) if volume.AFTER_INF else 0
         return [t, r, first], [cva(ai, t), first], r
 
     def fuse(rnd, w, me):
@@ -1075,11 +1075,13 @@ def make_checks(pc):
         ("ChatCommandHealPlz", simple("ChatCommandHealPlz", "ChatCommandHealPlz__4ccAIFv", no_args, hurt=0.6,
                                       conds=0.6, tweak=lambda r, w, m: (calm(r, w, [m], 0.8), open_up(r, w, 4)))),
         ("AttackTarget", simple("AttackTarget", "AttackTarget__4ccAIFP6ccChar", target_arg, no_free=True)),
-    ] + ([] if not volume.LATER else [
+    ] + ([] if not volume.AFTER_INF else [
         # functions later volumes add, found by their callers
-        ("ItemFirst", simple("ItemFirst", volume.callee("HealPlzNormalMode__4ccAIFv", 0), no_args, hurt=0.6,
-                             conds=0.5)),
-        ("CurePoisonCurseSPC", simple("CurePoisonCurseSPC", volume.callee("HealPlzNormalMode__4ccAIFv", 1),
+        ("ItemFirst", simple("ItemFirst", volume.callee("HealPlzNormalMode__4ccAIFv", 0,
+                                                        name="EmergencyCheck__4ccAIFv"),
+                             no_args, hurt=0.6, conds=0.5)),
+        ("CurePoisonCurseSPC", simple("CurePoisonCurseSPC", volume.callee("HealPlzNormalMode__4ccAIFv", 1,
+                                                                          name="CurePoisonSanityCurseSPC__4ccAIFi"),
                                       item_first_arg, conds=0.8)),
     ])
 
@@ -1463,7 +1465,7 @@ CHECK_NAMES = [
     "ChatCommandBuffPlz", "ReadSysMsg", "CheckEyeLineToTarget", "Reconnoiter", "ActInField", "ActInDungeon",
     "Brains",
 ]
-LATER_NAMES = ["ItemFirst", "CurePoisonCurseSPC"] if volume.LATER else []
+LATER_NAMES = ["ItemFirst", "CurePoisonCurseSPC"] if volume.AFTER_INF else []
 CHECK_NAMES += LATER_NAMES
 # What Japan's Vol. 1 does without: its healing is one function
 # (ChatCommandHealPlz) and nobody plans ahead or shares out the work.

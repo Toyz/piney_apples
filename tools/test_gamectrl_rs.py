@@ -296,7 +296,7 @@ class Units:
         america = ("ccSleepNoSleepThread__Fii", "gameInterrupt__7ccSoundFv")
         m.store(inf_va(0x00378A08), 4, SCRATCH)
         for name in ("ccDisableThEvent__Fv", "fontOffFlip__Fv", "OffFlipExcept__7ccLayerFv",
-                     *(japan if volume.JAPAN else america)):
+                     *(japan if volume.EARLY else america)):
             m.hooks[g.sym(name)] = lambda mm, *a: 0
         m.store(SAVEDATA, 4, SAVE)
         m.mem[GAME:GAME + 0x88] = bytes(0x88)
@@ -903,7 +903,7 @@ class CtrlRun:
             "ccSndGameOver__Fv": called("sound"),
             "ccStartThread__FPFPv_vii": lambda mm, *a: GAME_OVER_TSCB,
         }
-        if volume.JAPAN:
+        if volume.EARLY:
             del hooks["ccClearConditionAllEnemy__Fv"]
         saved = {}
         for name, h in hooks.items():
@@ -959,7 +959,7 @@ class GameCtrlAgainstGame(unittest.TestCase):
             start = [rng.randrange(-1, 8) for _ in range(14)] + [rng.randrange(0, 5000) for _ in range(4)]
             ops = []
             for _ in range(rng.randrange(1, 6)):
-                # Japan's Vol. 1 has no ccGame::Init of its own.
+                # Japan's discs have no ccGame::Init of its own.
                 kind = rng.choice("RRAAS" if volume.JAPAN and k % 7 else "RRAASI" if k % 7 else "RA")
                 if kind == "I":
                     ops.append(("I",))
@@ -1118,7 +1118,7 @@ class GameCtrlAgainstGame(unittest.TestCase):
         self.assertGreater(seen["cleared by the tail"], 1000)
         for k in ("cleared held", "cleared down"):
             # Japan's Vol. 1 leaves plAttack alone then.
-            self.assertEqual(seen[k], 0, k) if volume.JAPAN else self.assertGreater(seen[k], 1000, k)
+            self.assertEqual(seen[k], 0, k) if volume.EARLY else self.assertGreater(seen[k], 1000, k)
 
 
 if __name__ == "__main__":

@@ -225,6 +225,8 @@ pub mod offset {
     /// `int foodNum` at +0x14.
     pub const GROWTH: usize = 0x2194;
     pub const GROWTH_SIZE: usize = 0x18;
+    /// In a server's, `short type[3]`: the grown Grunty in each pen, or 0.
+    pub const GROWTH_TYPE: usize = 0xe;
     pub const GATE_RECORD: usize = 0x50ac;
     pub const FOUNTAIN_RECORD: usize = 0x65dc;
     pub const FOUNTAIN_NUM: usize = 0x676c;
@@ -251,22 +253,43 @@ pub mod offset {
     pub const INU_COUNT: usize = 0x7474;
     pub const DRAIN_DEMO: usize = 0x8427;
     pub const MAP_MODE: usize = 0x842d;
+    /// `pgRaceResultTown[4][3]`: each town's three ranks in the Flag Race
+    /// (time and Grunty, a short each), from Japan's Vol. 3 on.
+    pub const RACE_RECORDS: usize = 0x8432;
+    /// `pgRacePrize[4][3]`: the prizes each rank has given.
+    pub const RACE_PRIZES: usize = 0x8462;
 
-    /// Where `volume`'s save keeps the option at America's `at`: Japan's has
-    /// no `voice` and no `strWinMode`, `mapMode` from Vol. 2 on and
-    /// `cameraMode` from Vol. 3 on.
+    /// Where `volume`'s save keeps what America's has at `at`, from `voice`
+    /// on: Japan's has no `voice` and no `strWinMode`, `mapMode` from Vol. 2
+    /// on and `cameraMode` and the races from Vol. 3 on.
     pub fn option(volume: Volume, at: usize) -> Option<usize> {
         match (volume.region(), at) {
             (Region::Japan, VOICE | STR_WIN_MODE) => None,
             (Region::Japan, MAP_MODE) => (!volume.first()).then_some(0x842c),
             (Region::Japan, CAMERA_MODE) => (!volume.early()).then_some(0x842f),
+            (Region::Japan, RACE_RECORDS..) => (!volume.early()).then_some(at - 2),
+            (Region::America, RACE_RECORDS..) => volume.later().then_some(at),
             _ => Some(at),
         }
+    }
+
+    /// `volume`'s town `server` (1-4) and rank `k` (0-2) in the Flag Race: the
+    /// time, a short, and the Grunty's `npcTbl` row after it.
+    pub fn race_record(volume: Volume, server: i32, k: usize) -> usize {
+        option(volume, RACE_RECORDS).unwrap_or(RACE_RECORDS) + 12 * (server - 1) as usize + 4 * k
+    }
+
+    /// How often `volume`'s town `server` gave rank `k`'s prize.
+    pub fn race_prize(volume: Volume, server: i32, k: usize) -> usize {
+        option(volume, RACE_PRIZES).unwrap_or(RACE_PRIZES) + 3 * (server - 1) as usize + k
     }
 }
 
 /// Array lengths.
 pub const MAIL_SLOTS: usize = 512;
+/// From Japan's Vol. 3 and America's Mutation on, the mail that tells of the
+/// Flag Race ([`SaveData::deliver_race_mail`]); read, the breeders offer it.
+pub const RACE_MAIL: usize = 324;
 pub const WEBNEWS_SLOTS: usize = 128;
 pub const BBS_THREADS: usize = 128;
 pub const BBS_MESSAGES: usize = 48;
@@ -577,6 +600,18 @@ impl SaveData {
     /// seen) and `n` goes in the first empty (negative) order slot.
     pub fn new_mail(&mut self, n: usize) {
         self.deliver_mail(n, 1);
+    }
+
+    /// The event instruction `grunty_mail` (MUT main 0x001c77a8), in M201's
+    /// set-up: the Flag Race's mail, unless it ever came, once some town 1-4
+    /// has a grown Grunty in each of its three pens (`ccPgAdultCheck`).
+    pub fn deliver_race_mail(&mut self) {
+        let grown = |server: usize, pen: usize| {
+            self.i16(offset::GROWTH + offset::GROWTH_SIZE * server + offset::GROWTH_TYPE + 2 * pen) != 0
+        };
+        if self.mail(RACE_MAIL) == 0 && (1..=4).any(|town| (0..3).all(|pen| grown(town, pen))) {
+            self.new_mail(RACE_MAIL);
+        }
     }
 
     /// `ccSaveData::ReadNewMail(n)` (0x00178b80): the same, delivered

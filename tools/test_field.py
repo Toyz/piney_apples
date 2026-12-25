@@ -489,10 +489,10 @@ class TestField(unittest.TestCase):
         self.assertEqual(fl.init_draws, 0)
 
     def test_newlib_sqrt(self):
-        # ccGetDist calls newlib's sqrtf on Infection and Mutation and has
-        # the FPU's sqrt.s inline from Outbreak on (OUT 0x001e6ec0).
+        # ccGetDist calls newlib's sqrtf before America's Outbreak and has
+        # the FPU's sqrt.s inline from it on (OUT 0x001e6ec0).
         import eemu
-        want = self.field.sqrtf if volume.NAME in ("infection", "mutation") else eemu.f_sqrt
+        want = self.field.sqrtf if volume.DISC not in ("outbreak", "quarantine") else eemu.f_sqrt
         self.assertIs(self.data.sqrt, want)
 
     # render -------------------------------------------------------------------

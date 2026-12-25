@@ -17,7 +17,7 @@ use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
 use piney_data::iso::Iso;
 use piney_data::save::{KEY_ITEMS, STORAGE_SLOTS, SaveData, offset};
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 
 use piney_probe::{Arg, Command, Counted, Error, HexBytes, Radix, Words};
 
@@ -270,7 +270,7 @@ fn item_skill(
 fn info(i: Info, volume: Volume) -> String {
     let sep = |s: &str, n: i32| format!("<{s}:{n}>");
     match i {
-        Info::StatusUp { stat, amount } if volume.early() => format!(
+        Info::StatusUp { stat, amount } if volume.region() == Region::Japan => format!(
             "[\"OpenInfo\",\"{}#{}{}\",0,0,0,-1,-1]",
             sep("statusUpStr", stat),
             amount.abs(),
@@ -285,7 +285,7 @@ fn info(i: Info, volume: Volume) -> String {
         Info::TrapDischarge => "[\"OpenInfo\",\"trapDischargeStr\",0,0,0,-1,-1]".into(),
         Info::ShowMap => "[\"OpenInfo\",\"showMapInfo\",0,0,0,-1,-1]".into(),
         Info::EpitaphUnknown => format!("[\"OpenInfo\",\"{}\",0,0,0,-1,-1]", sep("epitaphStr0X", 0)),
-        Info::InstallWarn if volume.early() => {
+        Info::InstallWarn if volume.japan() => {
             format!("[\"OpenInfo\",\"{}\",\"{}\",0,0,-1,-1]", sep("installWarnStr", 0), sep("installWarnStr", 1))
         }
         Info::NoGrunty => format!(

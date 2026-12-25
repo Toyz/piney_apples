@@ -484,7 +484,7 @@ fn tornado_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         }
     }
     let s = cx.spells.runs[k].clone();
-    let inf = !cx.assets.volume.later();
+    let inf = !cx.assets.volume.after_inf();
     let aim = s.aim(cx.assets.volume);
     let listed = s.target.filter(|&t| cx.host.check_target(t));
     let round = if cx.first() { listed.map(Round::Char) } else { Some(Round::Spot(aim)) };

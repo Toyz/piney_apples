@@ -361,7 +361,7 @@ pub fn difficulty(volume: Volume, d: &DifficultyIn) -> Option<(i32, i32, i32)> {
     } else {
         (d.field_attr, by_level)
     };
-    let one_floor = volume.later() && matches!(d.dungeon_type, 8 | 9);
+    let one_floor = volume.after_inf() && matches!(d.dungeon_type, 8 | 9);
     if d.area == 2 && !one_floor {
         rank += (d.floor + 1).max(0);
     }
@@ -1098,8 +1098,9 @@ impl McPart {
     /// its first frame its life, a scale of 5 and a random turn (three
     /// `ccRand`s, then a `ccRandF` for kinds 1, 2 and 4), later its motion by
     /// kind (docs/engine/effects.md, "The magic portal"); then `fade`, `cnt` up
-    /// and the pattern round `patNum`. From Mutation on `ccTransPosFW2LW`
-    /// leaves the position as it is without a player (`frame` false).
+    /// and the pattern round `patNum`. From Japan's Vol. 3 on (OUTJ gcmn
+    /// 0x005c4550) `ccTransPosFW2LW` leaves the position as it is without a
+    /// player (`frame` false).
     pub fn main(&mut self, world: &mut dyn World, cc: &mut dyn Rng, frame: bool) {
         if frame {
             let p = world.w2p(self.eff.pos);
@@ -2084,7 +2085,7 @@ impl EntryCtrl {
             _ => {}
         }
         mc.create_part(cx.scene.chars[who].pos);
-        let frame = !cx.t.volume.later() || cx.game.player.is_some();
+        let frame = !cx.t.volume.after_inf() || cx.game.player.is_some();
         for p in mc.parts.iter_mut() {
             if p.status != 0 {
                 p.main(cx.world, cx.cc, frame);
@@ -2519,12 +2520,14 @@ pub fn story_circle_w(volume: Volume, reg: &Register, item_box_w: F) -> F {
         return 0;
     }
     // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150, Japan's
-    // Vol. 1 0x00359300, Vol. 2 0x00375298: `{13, the CCS name buffer}`).
+    // Vol. 1 0x00359300, Vol. 2 0x00375298, Vol. 3 0x00392ab8: `{13, the CCS
+    // name buffer}`).
     match volume {
         Volume::Inf => 0x006a_7b78,
         Volume::Mut => 0x006d_d8c0,
         Volume::InfJp => 0x0062_b280,
         Volume::MutJp => 0x0066_90c8,
+        Volume::OutJp => 0x006c_c988,
         _ => 0,
     }
 }

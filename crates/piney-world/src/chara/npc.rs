@@ -25,6 +25,13 @@ pub const TYPE_SYSOPE: u32 = 0x10;
 /// fixed views.
 pub const TYPE_BREEDER: u32 = 0x0800_0000;
 
+/// The kind of a townsperson's, dog's or Grunty's body (`bodyHit.type`): 2,
+/// as the walking PCs', and 16 from America's Mutation on (`ccRtownMerchant`,
+/// MUT gcmn 0x00520d50; `ccDog`, `ccPGuso`).
+pub fn body_kind(volume: Volume) -> u32 {
+    if volume.later() { 16 } else { 2 }
+}
+
 /// One `npcTbl` row.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NpcRow {

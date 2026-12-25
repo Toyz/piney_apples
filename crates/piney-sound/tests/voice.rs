@@ -165,12 +165,28 @@ fn the_driver_asks_what_japans_vol_2_asks() {
     assert_eq!(asked(Volume::MutJp, include_str!("voice_ee_fixture_mut_jp.txt"), None), want);
 }
 
+/// Japan's Vol. 3: Vols. 1 and 2's side events beside its own two tables,
+/// 866 rows; `ccPgBgmInit` stops the voice in a field alone.
+#[test]
+fn the_driver_asks_what_japans_vol_3_asks() {
+    if !piney_data::store::has_tables(Volume::OutJp) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let want = Asked { rows: 2 * 866 + 7, elsewhere: 17, other: 16, field: 2 * 554 + 7 + 3, spoken: 18 * 304 + 10 };
+    assert_eq!(asked(Volume::OutJp, include_str!("voice_ee_fixture_out_jp.txt"), None), want);
+}
+
 /// Every scenario of `fixture` against a driver with the volume's tables.
 fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
     let mut iso = iso.map(|p| Iso::open(p).unwrap());
     let mut asked = Asked::default();
     // The events whose lines the disc carries.
-    let own = if volume == Volume::MutJp { 50..200 } else { 0..100 };
+    let own = |e: &i32| match volume {
+        Volume::MutJp => (50..200).contains(e),
+        Volume::OutJp => (50..100).contains(e) || (150..300).contains(e),
+        _ => (0..100).contains(e),
+    };
     for line in fixture.lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" | ").unwrap_or((line.trim_end_matches(" |"), ""));
         // The fixture names files as the IOP opens them.
@@ -201,6 +217,8 @@ fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
                 }
                 "stop" => d.voice_stop(),
                 "pginit" => d.pg_bgm_init(),
+                // Where the call is made, which the port's caller knows.
+                "area" => {}
                 "play" => d.frame(sound::tables_of(volume), &mut out),
                 "lang" => d.voice_english = w[1] == "1",
                 "parody" => d.parody = w[1] == "1",
@@ -225,7 +243,7 @@ fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
             asked.field += 1;
             continue;
         }
-        if events.len() == 1 && !own.contains(&events[0]) {
+        if events.len() == 1 && !own(&events[0]) {
             // Another volume's: a request for a file this disc does not have,
             // which SEWORDS cannot open. The port sends what the game sends,
             // or nothing where the game reads past a placeholder table (the

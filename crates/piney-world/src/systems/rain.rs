@@ -155,7 +155,7 @@ impl Thunder {
 fn thunder_se(volume: piney_data::volume::Volume) -> i32 {
     match volume {
         v if v.first() => 41,
-        v if v.later() => 235,
+        v if v.after_inf() => 235,
         _ => 236,
     }
 }

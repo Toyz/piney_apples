@@ -853,7 +853,7 @@ fn kyvia_json(b: &Boss, kept: &Kept) -> String {
     if let Some(t) = &x.thunder {
         v.extend([t.kind as i32, t.time, i32::from(t.num), t.range, t.stage_id].map(|n| n.to_string()));
     }
-    if x.fight == Fight::Third {
+    if x.waits {
         v.push(x.pat_count.to_string());
     }
     if let (Some(f), Some(p)) = (&x.fourth, b.systems.get::<Places>()) {

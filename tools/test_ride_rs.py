@@ -116,10 +116,10 @@ RIDE = [("pos", 0x40, "v"), ("pos_p", 0x50, "v"), ("rot", 0x60, "v"), ("hit_attr
         ("cycle", 0x104, "w"), ("pos_view", 0x110, "v"), ("pos_eye", 0x130, "v"), ("angle", 0x140, "v"),
         ("move_pos", 0x150, "v"), ("move_ease", 0x160, "v"), ("hit_sw", 0x170, "w"), ("hit_radius", 0x184, "w"),
         ("hit_height", 0x188, "w"), ("hit_pos", 0x190, "v"), ("hit_offset", 0x1A0, "v")]
-# From Mutation on the object is 0x250 bytes: past the flags the members
+# From Japan's Vol. 3 on the object is 0x250 bytes: past the flags the members
 # move 0x50 on, the eyes and the moves 0x60, the body 0x80 (MUT gcmn
 # 0x0052dd10, the constructor; 0x00530360 CameraPosSet).
-LATER = volume.LATER
+LATER = volume.AFTER_INF
 if LATER:
     _move = {"act": 0x132, "act_old": 0x134, "anm_end": 0x136, "idle": 0x138, "speed": 0x13C, "speed_rate": 0x140,
              "now_speed": 0x144, "set_t": 0x148, "kind": 0x150, "cycle": 0x154, "pos_view": 0x170,
@@ -140,9 +140,13 @@ RACE = BASE + 0x8000        # the Flag Race's object (Mutation on)
 
 def race_ptr(g):
     """The Flag Race's object pointer (MUT 0x0038bd44): the $gp word
-    ControlMove loads that has no name (the race's handling)."""
+    ControlMove loads that has no name (the race's handling), `pgRace` on
+    Japan's Vol. 3."""
     import mips  # noqa: F401
     m, sym = g.m, g.sym
+    own = volume.program(ELF).symbol_named("pgRace")
+    if own is not None:
+        return own.value
     lo, hi = volume.span("ControlMove__11ccPuccigusoFv")
     gp = volume.program(ELF).gp
     named = {sym(n) for n in ("game", "ccSys", "activeCamPtr", "camID")}
@@ -172,7 +176,7 @@ def seek_fns():
 
 
 def hexs(b):
-    return bytes(b).hex()
+    return port_hex(bytes(b))
 
 
 def fb(x):
@@ -186,6 +190,17 @@ def s32(v):
 
 def cstr_bytes(m, a):
     return bytes(m.mem[a:a + 0x60]).split(b"\0")[0]
+
+
+def port_hex(b):
+    """The game's text as the port holds it: a Japanese disc's in UTF-8."""
+    return (b.decode("cp932").encode() if volume.JAPAN else b).hex()
+
+
+def game_text(h):
+    """`port_hex` back."""
+    b = bytes.fromhex(h)
+    return b.decode().encode("cp932") if volume.JAPAN else b
 
 
 def cstr(m, a):
@@ -518,12 +533,12 @@ class RideGame:
             if h is None:
                 return 0
             a = texts[0]
-            b = bytes.fromhex(h)
+            b = game_text(h)
             m.mem[a:a + len(b) + 1] = b + b"\0"
             texts[0] = (a + len(b) + 16) & ~15
             return a
         m.store(OBJ + SEEK_NAME, 4, text(r["seek_name"]))
-        b = bytes.fromhex(r["chat"]) if r["chat"] else b""
+        b = game_text(r["chat"] or "")
         m.mem[OBJ + CHAT_TEXT:OBJ + CHAT_TEXT + 0x51] = bytes(0x51)
         m.mem[OBJ + CHAT_TEXT:OBJ + CHAT_TEXT + len(b)] = b
         sys_ = 0x01022000
@@ -553,7 +568,7 @@ class RideGame:
         self.put_vec(KITE + 0x40, sw["player"])
         m.store(self.glob["ccChat"], 4, CHAT)
         m.store(KITE_CHAR, 4, KITE_CHAR + 0x40)
-        m.store(KITE_CHAR + 0x40, 4, text(b"Kite".hex()))
+        m.store(KITE_CHAR + 0x40, 4, text(KITE_NAME.hex()))
 
     def read_seek(self):
         """The balloon's line to its NUL and the name, hex."""
@@ -562,7 +577,7 @@ class RideGame:
             return None
         name = m.load(OBJ + SEEK_NAME, 4)
         chat = bytes(m.mem[OBJ + CHAT_TEXT:OBJ + CHAT_TEXT + 0x51]).split(b"\0")[0]
-        return {"chat": chat.hex(), "name": cstr_bytes(m, name).hex() if name else None}
+        return {"chat": port_hex(chat), "name": port_hex(cstr_bytes(m, name)) if name else None}
 
     def read(self):
         m = self.m
@@ -724,6 +739,10 @@ def rnd_case(rnd, frames=1):
 
 
 SEEK_NAMES = [None, b"Golden Egg".hex(), b"Piney Apple".hex(), b"Magic Portal".hex(), b"Treasure".hex()]
+KITE_NAME = b"Kite"
+if volume.JAPAN:                    # its line's copy steps two bytes: every name there is of two-byte letters
+    SEEK_NAMES = [None] + [s.encode().hex() for s in ("黄金の卵", "ナッパパイン", "魔法陣", "宝箱")]
+    KITE_NAME = "カイト".encode()
 
 
 def rnd_seek(rnd, c):
@@ -994,6 +1013,8 @@ class RideAgainstGame(unittest.TestCase):
         sym = self.game.sym
         if not LATER:
             return sym("ccSpcSleep__Fv"), sym("ccSpcWakeup__Fv")
+        if volume.JAPAN:
+            return sym("ccSpcSleep__Fi"), sym("ccSpcWakeup__Fi")
         sleep = sym("ccSpcWakeup__Fv")
         return sleep, sleep + 0x30
 

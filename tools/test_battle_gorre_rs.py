@@ -133,7 +133,7 @@ class Game(bb.BossGame):
         for fn, idxs in (("OnThinkKerse__8ccBoss05Fv", (0, 1)), ("OnThinkSkill__8ccBoss05Fv", (0, 2)),
                          ("OnThinkMagic__8ccBoss05Fv", (0, 2))):
             for i in idxs:
-                h[volume.callee(fn, i)] = switch_layer
+                h[volume.callee(fn, i, name="SwitchLayer__11EVENTAREAB0Fv")] = switch_layer
         self.nops(("ccEvVoiceRequest__Fii", "ccEvVoiceStop__Fv"))
         # A brother's shield against the kind it resists: noted with its
         # kind, no element (its shape: test_effect_skill_rs's brothershield).
@@ -336,8 +336,7 @@ def game_state(game, n):
     gorre["eff"] = game.effects()
     gorre["party"] = party
     gorre["out"] = list(game.out)
-    gorre["menu"] = [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                     s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2))]
+    gorre["menu"] = [bb.menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2)]
     gorre["listed"] = [listed(game, a) for a in (BOSS, br_of(m, 0), br_of(m, 1))]
     gorre["blur"] = bb.blur_state(game, MGR)
     gorre["rand"] = game.g.rand_now()

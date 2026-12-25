@@ -227,7 +227,7 @@ impl FieldMap {
             first,
             label_at: match volume.revision() {
                 Revision::InfJp => (344.0, 52.0),
-                Revision::MutJp => (4.0, 4.0),
+                _ if volume.japan() => (4.0, 4.0),
                 _ => (10.0, 6.0),
             },
         })

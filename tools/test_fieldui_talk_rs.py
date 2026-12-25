@@ -579,7 +579,7 @@ class GiftPages(Case):
         self.give(sc, 60, 3, 1)
         self.compare(sc, "gift mia hers")
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: Gift weighs against what the member has")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: Gift weighs against what the member has")
     def test_gift_wanted(self):
         # Mia wants weapon 1/66 and Aromatic Grass (14/10): each is worth
         # 50000, the top thanks. Equipment she carries or wears is weighed
@@ -765,10 +765,10 @@ class BreederPages(Case):
             sc.saves.append((GROWTH[0] + 24 * server + 0xE + 2 * k, 2, 1))
         sc.saves.append((0x2264 + 324, 1, mail))
         for rank, time, row in records:
-            at = 0x8432 + 12 * (server - 1) + 4 * rank
+            at = base.volume.SAVE_RACE + 12 * (server - 1) + 4 * rank
             sc.saves += [(at, 2, time), (at + 2, 2, row)]
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
     def test_breeder_race(self):
         # Talk, Flag Race and Rankings once the town's three pens hold grown
         # Grunties and mail 324 is read (4 and up); else the About rows.
@@ -778,7 +778,7 @@ class BreederPages(Case):
             sc.pads.update({30: (0, DOWN), 38: (0, DOWN), 46: (0, DOWN), 60: (0, UP), 70: (CANCEL, 0)})
             self.compare(sc, f"breeder race pens {pens} mail {mail}")
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
     def test_breeder_race_talk(self):
         # Talk: once the town's three pens hold grown Grunties and mail 324
         # is at 3 or more, the race's line (TalkMenu, MUT gcmn 0x0056d2a8);
@@ -792,7 +792,7 @@ class BreederPages(Case):
             sc.pads[145] = (CANCEL, 0)
             self.compare(sc, f"breeder race talk pens {pens} mail {mail}")
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
     def test_rankings(self):
         # Rankings (89): the town's three, the save's times where the player
         # holds a rank; cancel or OK back to the breeder's list.
@@ -812,13 +812,14 @@ class BreederPages(Case):
         self.race_save(sc, server, records=records)
         sc.saves.append((shop.GOLD[0], 4, gold))
         for srv, rank, n in prizes:
-            sc.saves.append((0x8462 + 3 * (srv - 1) + rank - 1, 1, n))
+            sc.saves.append((base.volume.SAVE_RACE_PRIZES + 3 * (srv - 1) + rank - 1, 1, n))
         sc.saves.append((0x2238, 4, walls))
-        sc.watches = [shop.GOLD, (0x8432, 48), (0x8462, 12), (0x2238, 12)]
+        sc.watches = [shop.GOLD, (base.volume.SAVE_RACE, 48), (base.volume.SAVE_RACE_PRIZES, 12),
+                      (0x2238, 12)]
         sc.pads.update({25: (0, DOWN), 40: (OK, 0)})
         return sc
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
     def test_flag_race_declined(self):
         # The greeting, "It costs 100GP": No, or Yes without the money;
         # the breeder's word, back to the list, cancel.
@@ -845,7 +846,7 @@ class BreederPages(Case):
         sc.pads.update({180: (OK, 0), 200: (OK, 0)})
         sc.races[1] = (0, 0, 0, 0)
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
     def test_flag_race_paused(self):
         # The race runs: paused and continued; paused, Quit, No (the pause
         # again on Quit), Quit, Yes: the timer stopped, the state over; the
@@ -861,7 +862,7 @@ class BreederPages(Case):
                 sc.pads[f] = (OK, 0)
             self.compare(sc, f"flag race paused row {row}")
 
-    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
     def test_flag_race_results(self):
         # The result: the time, the Rankings page with the new rank
         # blinking (1-3), the breeder's word; a town's first win's

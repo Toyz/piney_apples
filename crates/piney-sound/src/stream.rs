@@ -84,7 +84,7 @@ pub struct StreamCue {
 /// docs/engine/sound.md ("Streams").
 pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, out: &mut Vec<Command>) {
     let StreamCue { num, size, after, game } = cue;
-    let later = volume.later();
+    let later = volume.after_inf();
     let outbreak = volume.revision() >= Revision::Out;
     // Japan's Vol. 1 numbers its scenes from 52 on for itself; of the ones
     // its switch names there, 56 is America's 58 (`str1310`).
@@ -103,7 +103,8 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
             // 0x0017c1f0).
             (_, 121..=124) if volume.revision() == Revision::MutJp => hand_over(d, out),
             (_, 57) | (true, 132) => d.sq_fade(1, 0, FADE, 3),
-            (true, 87 | 134) => d.sq_fade(0, 0, FADE, 3),
+            // (Japan's Vol. 3 has neither, OUTJ main 0x0017c070.)
+            (true, 87 | 134) if volume.later() => d.sq_fade(0, 0, FADE, 3),
             (true, 126 | 131) => {
                 let sq = if outbreak && d.battle_music { 1 } else { 0 };
                 d.sq_fade(sq, 0, FADE, 3);
@@ -131,8 +132,10 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
                 }
             }
         }
-        (_, 3 | 25 | 26) | (true, 134) => fade_in(d, 0, out),
-        (true, 87 | 131) => fade_in(d, 1, out),
+        (_, 3 | 25 | 26) => fade_in(d, 0, out),
+        (true, 134) if volume.later() => fade_in(d, 0, out),
+        (true, 87) if volume.later() => fade_in(d, 1, out),
+        (true, 131) => fade_in(d, 1, out),
         (true, 133) => {
             d.battle_bank = true;
             d.sq_stop(1, out);

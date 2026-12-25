@@ -72,14 +72,14 @@ fn damage2(cx: &mut Cx, s: &Spell) {
 
 /// `ccSkill::SummonsSystem` (gcmn 0x00579000). From Mutation on (MUT gcmn
 /// 0x0059ea10) it aims at [`Spell::aim`] and lets the caster go at count 60
-/// (100 from level 3 and for 289 and 290) instead of at the end. On Vol. 1 of
-/// Japan (gcmn 0x005263d0) the ring comes at 45, the damage at 85 and the end
-/// at 95; from level 3 the caster is let go with the ring and the damage falls
-/// with the element's end; there is no 289 nor 290.
+/// (100 from level 3 and for 289 and 290) instead of at the end, as Japan's
+/// Vol. 3 does. On Vol. 1 of Japan (gcmn 0x005263d0) the ring comes at 45, the
+/// damage at 85 and the end at 95; from level 3 the caster is let go with the
+/// ring and the damage falls with the element's end; there is no 289 nor 290.
 pub fn summons_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
     let s = cx.spells.runs[k].clone();
-    let inf = !cx.assets.volume.later();
+    let inf = !cx.assets.volume.after_inf();
     let aim = s.aim(cx.assets.volume);
     let first = cx.first();
     // 289's drills and 290's lock-on.
@@ -762,7 +762,7 @@ pub fn eff_tc_drill_missile(ctrl: &mut EffectCtrl, cx: &mut Cx, cp: &mut V4, tp:
         p[2] = ee::add(p[2], 0xc2c1_0000);
         let at = *p;
         let e = &mut ctrl.effects[s];
-        if !inf {
+        if cx.assets.volume.after_inf() {
             e.life_time = 600;
         }
         e.pos = at;
@@ -945,9 +945,9 @@ pub fn drill_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
             if let Some(d) = cx.spells.drills.get_mut(&i) {
                 d.anm = [None, None];
             }
-            // From Mutation on it ends here too (MUT main 0x001dcae8); on
-            // Infection it runs out its life.
-            if cx.assets.volume.later() {
+            // From Japan's Vol. 3 on it ends here too (MUT main
+            // 0x001dcae8); on Infection it runs out its life.
+            if cx.assets.volume.after_inf() {
                 ctrl.effects[i].end_flag = true;
             }
             return Next::End;

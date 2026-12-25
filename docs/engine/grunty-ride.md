@@ -85,7 +85,9 @@ registered character (`ccSpcManager` +0x1c + 44 i, id not -1) standing
 nothing of Kite or the party is drawn while he rides.
 `puccigusoCharTbl` (0x005ee840) is `cdogbod0` and `cdogbod2`-`cdogbod9`
 (kind 0-8); `ccPgBgmInit` is below. `camTypeLock` keeps `cameraMain` from
-switching the camera's type on L2.
+switching the camera's type on L2, and so does an open menu
+(`CheckMenuType`), which the flute's is until the ride is over. America's
+Mutation on let L2 through while `pgRideFlag` is set (MUT main 0x00160e38).
 
 ## The object
 

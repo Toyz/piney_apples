@@ -765,10 +765,10 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let p = page(x, id, l.page);
     let a = m.alpha;
     let fr = x.frame_rate;
-    let early = x.texts.volume.early();
+    let japan = x.texts.volume.japan();
     let low = page_drop(x);
     let rise = icon_rise(x);
-    let name_x = if early { 64.0 } else { 66.0 };
+    let name_x = if japan { 64.0 } else { 66.0 };
     m.win.set_colour(7);
     m.win.set_alpha(a);
     for (dx, dy, f) in [(39.0, 16.0, 0), (214.0, 32.0, 1), (46.0, 260.0, 2), (46.0, 68.0, 3), (228.0, 182.0, 4)] {
@@ -795,8 +795,8 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     for (n, dy) in [(0, 30.0), (2, 86.0)] {
         (k6.dx, k6.dy) = (50.0, dy + low);
         k6.make_packet(n);
-        // Japan's Vols. 1 and 2 leave the second half where the first ends.
-        if !early {
+        // The Japanese discs leave the second half where the first ends.
+        if !japan {
             k6.dx = 116.0;
         }
         k6.make_packet(n + 1);
@@ -824,8 +824,8 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         disp_scroll_bar(&mut m.win, 10, i32::from(l.y), i32::from(l.dy), i32::from(l.my));
     }
     // The candidates; the cursor's number tells the three parts apart, on
-    // Japan's Vols. 1 and 2 hardly.
-    let part = if early { 1 } else { 100 };
+    // the Japanese discs hardly.
+    let part = if japan { 1 } else { 100 };
     m.kanji.set_colour(7);
     m.kanji.set_alpha(a);
     slot_rows(&mut m.kanji);
@@ -876,7 +876,7 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if l.index == 2 {
         let (sx, sy) = (i32::from(l.sx), i32::from(l.sy));
         let (cx, cy, w) = grid_cell(x, sx, sy).unwrap_or((220, 196 + low as i32, 40));
-        let part = if early { 0 } else { 200 };
+        let part = if japan { 0 } else { 200 };
         m.cursor.disp(
             &mut m.win,
             SelectBox { x: from_int(cx), y: from_int(cy), w, sn: sy + part + sx * 10, alpha: a, df: 3 },

@@ -123,9 +123,9 @@ fn the_music_around_the_streams_is_the_games() {
     check(&path, include_str!("stream_fixture.txt"));
 }
 
-/// Mutation's, Outbreak's, Quarantine's and Japan's Vols. 1 and 2's own
-/// `ccSndStreamCtrl` (each volume's switch, `PINEY_VOLUME=... python3 tools/test_stream_rs.py
-/// music`), on the same steps.
+/// Mutation's, Outbreak's, Quarantine's and Japan's Vols. 1 to 3's own
+/// `ccSndStreamCtrl` (each volume's switch, `PINEY_VOLUME=... python3
+/// tools/test_stream_rs.py music`), on the same steps.
 #[test]
 fn the_other_discs_music_around_the_streams() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work");
@@ -135,6 +135,7 @@ fn the_other_discs_music_around_the_streams() {
         (Volume::Qua, include_str!("stream_fixture_qua.txt")),
         (Volume::InfJp, include_str!("stream_fixture_inf_jp.txt")),
         (Volume::MutJp, include_str!("stream_fixture_mut_jp.txt")),
+        (Volume::OutJp, include_str!("stream_fixture_out_jp.txt")),
     ] {
         let disc = volume.dir();
         let path = root.join(format!("{disc}/{disc}.iso"));

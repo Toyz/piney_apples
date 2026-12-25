@@ -704,7 +704,7 @@ impl MenuCtrl {
         server: Option<i32>,
     ) {
         self.pg_adult_num = match server {
-            Some(s) if volume.later() => {
+            Some(s) if volume.after_inf() => {
                 (0..3).filter(|&k| piney_battle::party::ride::adult_check(save, s, k) >= 0).count() as i16
             }
             _ => 0,
@@ -1030,10 +1030,10 @@ impl MenuCtrl {
     /// `Select(pn, lim, af)` (0x00526170): up / down through the rows
     /// (sound 17), left / right (and L1 / R1) through `pn` pages; `lim`
     /// bit 2 stops at the ends instead of wrapping, bit 1 the pages. With
-    /// `af` a move makes the help fade in again (never on Japan's Vols. 1 and 2).
+    /// `af` a move makes the help fade in again (never on the Japanese discs).
     /// Returns 1 for a row, 2 for a page.
     pub fn select(&mut self, pn: i32, lim: i32, af: bool, x: &mut Ctx) -> i32 {
-        let af = af && !self.volume.early();
+        let af = af && !self.volume.japan();
         let repeat = x.pad.repeat.bits();
         let mut r = 0;
         let m = self.list_at(self.menu);
@@ -1156,7 +1156,7 @@ impl MenuCtrl {
                 l.dy = (a0 - (i32::from(l.y) - 1)) as i16;
             }
         }
-        let af = !self.volume.early();
+        let af = !self.volume.japan();
         if af && old_sel != self.lists[m].select {
             self.msg.set_kanji_alpha(-32);
         }

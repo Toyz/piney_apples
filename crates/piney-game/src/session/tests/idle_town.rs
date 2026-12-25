@@ -9,8 +9,6 @@ use super::*;
 
 /// Carmina Gadelica, `game.town` 2.
 const TOWN: u8 = 2;
-/// The mail that tells of the Flag Race.
-const RACE_MAIL: usize = 324;
 /// ITEM COMPLETE's status: the Event NPC stands.
 const ITEM_COMPLETE: usize = offset::EVENT_STATUS + 52;
 
@@ -31,7 +29,7 @@ fn in_carmina_gadelica(disc: &str) -> Option<Session> {
         state.save.set_i16(growth + 0xe + 2 * k, 1);
     }
     state.save.set_i16(growth, 4);
-    state.save.set_mail(RACE_MAIL, 2);
+    state.save.set_mail(piney_data::save::RACE_MAIL, 2);
     state.save.set_u8(ITEM_COMPLETE, 1);
     state.save.set_u8(offset::LAST_TOWN, TOWN);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);

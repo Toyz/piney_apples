@@ -601,7 +601,7 @@ impl Ctx<'_> {
             let a = self.ai_at(me);
             a.navi_finish = 1;
             a.act_type = 0;
-            if self.t.volume.later() {
+            if self.t.volume.after_inf() {
                 self.stand(body);
                 if drop_cmd && !listed {
                     let a = self.ai_at(me);
@@ -1078,7 +1078,7 @@ impl Ctx<'_> {
     /// From Mutation on, Kite rides the Grunty (`pgRideFlag`): the member
     /// neither greets him nor goes to him.
     fn riding(&self) -> bool {
-        self.t.volume.later() && self.game.pg_ride_flag != 0
+        self.t.volume.after_inf() && self.game.pg_ride_flag != 0
     }
 
     /// `actType` 96: waiting for Kite (while transferring in, `actNum` 13,

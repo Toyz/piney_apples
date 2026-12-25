@@ -825,10 +825,6 @@ pub trait Host {
     fn play_pass_done(&mut self) {
         unported("play_pass_done");
     }
-    /// Mutation's `grunty_mail`.
-    fn grunty_mail(&mut self) {
-        unported("grunty_mail");
-    }
     /// Quarantine's `ending_kanji`, once its staff roll is over (the
     /// roll itself is [`Wait::EndingKanji`]).
     fn ending_kanji(&mut self) {}

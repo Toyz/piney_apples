@@ -4,6 +4,7 @@
 //! grown Grunty (the menu's constructor counts them, MUT gcmn 0x0053a394)
 //! and mail 324, which tells of the race, has been read.
 
+use piney_data::save::offset;
 use piney_input::{Buttons, Raw};
 use piney_world::world::CharId;
 
@@ -11,8 +12,7 @@ use super::*;
 
 /// The breeders' type bit (`npcTbl` 10, 16, 22 and 28).
 const BREEDER: u32 = 0x0800_0000;
-/// The mail that tells of the race; `BreederMenu` and Rankings.
-const RACE_MAIL: usize = 324;
+/// `BreederMenu` and Rankings.
 const BREEDER_MENU: i16 = 27;
 const RANKINGS: i32 = 89;
 /// Dun Loireag (town 1, server 1).
@@ -60,7 +60,7 @@ fn dun_loireag(pens: usize, mail: u8) -> Option<Session> {
     if pens == 3 {
         state.save.set_i16(0x2194 + 24 * usize::from(TOWN), 4);
     }
-    state.save.set_mail(RACE_MAIL, mail);
+    state.save.set_mail(piney_data::save::RACE_MAIL, mail);
     state.save.set_u8(offset::LAST_TOWN, TOWN);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
     Some(Session::in_world(iso, archive, None, state, None, scene, None).unwrap())
@@ -190,8 +190,8 @@ fn mutations_rankings_show_the_towns_racers() {
         let Some(mut s) = dun_loireag(3, 4) else { return };
         if let (Stage::Area(w), Some((time, row))) = (&mut s.stage, own) {
             let save = &mut w.world_mut().state_mut().save;
-            save.set_i16(piney_world::grunty::race::RACE_RECORDS, time);
-            save.set_i16(piney_world::grunty::race::RACE_RECORDS + 2, row);
+            save.set_i16(offset::RACE_RECORDS, time);
+            save.set_i16(offset::RACE_RECORDS + 2, row);
         }
         speak_to_breeder(&mut s).expect("the breeder's list did not open");
         to_rankings(&mut s);
@@ -440,8 +440,8 @@ fn mutations_flag_race_won() {
         save.set_i32(GOLD, 1000);
         // Dun Loireag's three ranks: 5:00, 5:00, 5:00 by Grunty 146.
         for k in 0..3 {
-            save.set_i16(piney_world::grunty::race::RACE_RECORDS + 4 * k, 9000);
-            save.set_i16(piney_world::grunty::race::RACE_RECORDS + 4 * k + 2, 146);
+            save.set_i16(offset::RACE_RECORDS + 4 * k, 9000);
+            save.set_i16(offset::RACE_RECORDS + 4 * k + 2, 146);
         }
     }
     speak_to_breeder(&mut s).expect("the breeder's list did not open");
@@ -471,8 +471,8 @@ fn mutations_flag_race_won() {
             unreachable!()
         }
         let save = &w.world().state().save;
-        assert_eq!(save.i16(piney_world::grunty::race::RACE_RECORDS), time, "the time first in the save");
-        assert_eq!(save.i16(piney_world::grunty::race::RACE_RECORDS + 4), 9000, "the old first moved down");
+        assert_eq!(save.i16(offset::RACE_RECORDS), time, "the time first in the save");
+        assert_eq!(save.i16(offset::RACE_RECORDS + 4), 9000, "the old first moved down");
     }
     // The time's word, then the Rankings page.
     assert!(until(&mut s, 300, Buttons::CROSS, 15, |s| status(s).0 == (FLAG_RACE, 32)), "no ranks: {:?}", status(&s));
@@ -496,7 +496,7 @@ fn mutations_flag_race_won() {
     let wp = i32::from(t.wallpapers[1]) - 1;
     let bits = save.i32(piney_data::save::offset::DT_WALLPAPER_LIST + 4 * (wp / 32) as usize) as u32;
     assert_ne!(bits & (1 << (wp % 32)), 0, "Dun Loireag's wallpaper");
-    assert_eq!(save.u8(piney_world::grunty::race::RACE_PRIZES), 1, "the first rank's prize given once");
+    assert_eq!(save.u8(offset::RACE_PRIZES), 1, "the first rank's prize given once");
 }
 
 /// A new save's race: Kite's time against Dun Loireag's racers (Balmung
@@ -530,7 +530,7 @@ fn mutations_flag_race_against_the_towns_racers() {
     println!("the ride took {took} frames; the time {} against {racers:?}: rank {}", r.time, r.rank);
     assert_eq!(r.rank, want, "the rank of {} against {racers:?}", r.time);
     let save = &w.world().state().save;
-    let records: Vec<i16> = (0..3).map(|k| save.i16(piney_world::grunty::race::RACE_RECORDS + 4 * k)).collect();
+    let records: Vec<i16> = (0..3).map(|k| save.i16(offset::RACE_RECORDS + 4 * k)).collect();
     match want {
         1..=3 => assert_eq!(records[want as usize - 1], r.time, "the time in the save: {records:?}"),
         _ => assert_eq!(records, [0; 3], "no rank, nothing written"),
@@ -707,8 +707,8 @@ fn mutations_race_music_lasts_the_results() {
             };
             let save = &mut w.world_mut().state_mut().save;
             for (k, r) in records.into_iter().enumerate() {
-                save.set_i16(piney_world::grunty::race::RACE_RECORDS + 4 * k, r);
-                save.set_i16(piney_world::grunty::race::RACE_RECORDS + 4 * k + 2, 146);
+                save.set_i16(offset::RACE_RECORDS + 4 * k, r);
+                save.set_i16(offset::RACE_RECORDS + 4 * k + 2, 146);
             }
         }
         let from = e.log.len();

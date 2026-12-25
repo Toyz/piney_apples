@@ -357,7 +357,7 @@ class SpellMachine(base.EffectMachine):
         # the probe's port takes them as. At the move just after the
         # prologue (ra saved): the locals cleared, the move done, then on.
         # OUT's and QUA's recompiled frames keep them elsewhere.
-        late = volume.NAME in ("outbreak", "quarantine")
+        late = volume.DISC in ("outbreak", "quarantine")
         for pc, lo in ((0x004A3DD4, 256),       # ccConvergenceElement::Main's rings
                        (0x004A62B0, 48)) if FIRST else (              # ccIceUpheavalMngrElement::Delete's
                        (0x004D2984, 112), (0x004C4320, 48), (0x004CCB0C, 240)) if volume.EARLY else (

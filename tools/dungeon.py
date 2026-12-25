@@ -251,8 +251,9 @@ class Data:
         takes the "E" type like EVENTAREA_INFO.flag 3 ("alt"). Mutation on
         read bit 62 of the u64 at saveData+0x5ec8 before the story areas'
         cases and, when set, give a story area a random area's type, with
-        the six fixed areas on their plain types ("plain"). Japan's Vol. 1
-        reads none ("none").
+        the six fixed areas on their plain types ("plain"). Japan's Vols. 1
+        and 3 read none, the first without area 120 ("none"), the third
+        with it ("flag").
         Returns (rule, offset, bit)."""
         _va, words, addrs = self._code("SetDungeonTypeFromField__9WORLD_MANFv")
         save = self.p.symbol_named("saveData").value
@@ -271,7 +272,8 @@ class Data:
                     if w2 >> 26 == 0x0F and w3 & 0xFFE0003F == 0x0000003C:    # lui; dsll32
                         return ("plain", imm, 48 + (w2 & 0xFFFF).bit_length() - 1)
         if not base:
-            return ("none", None, None)
+            known = any(w >> 26 == 9 and not (w >> 21) & 31 and w & 0xFFFF == 120 for w in words)
+            return ("flag" if known else "none", None, None)
         raise ValueError("SetDungeonTypeFromField: no save flag")
 
     def dungeon_type(self, field_type, event=0, event_flag=0, save_flag=False):
@@ -351,7 +353,8 @@ def dungeon_type(field_type, event=0, event_flag=0, save_flag=False, rule="alt")
     "alt" (Infection, saveData+0x6772): a story area takes the E type, as
     with flag 3; "plain" (Mutation on, saveData+0x5ec8 bit 62): a story area
     takes a random area's type, and the six fixed areas their plain type;
-    "none" (Japan's Vol. 1): there is neither a save flag nor area 120."""
+    "flag" (Japan's Vol. 3): there is no save flag; "none" (its Vol. 1): nor
+    area 120."""
     types = [0, 0]
     if event == 0 or (rule == "plain" and save_flag):
         if event in PLAIN_FIXED_TYPES:

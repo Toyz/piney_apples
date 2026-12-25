@@ -55,26 +55,28 @@ impl Spr {
 
     /// `DispScrollBar(w, h, n, m)` (INFJ main 0x001b1050): the trough and
     /// the thumb at the frame's right, `h` of `m` rows shown from row `n`.
-    pub fn scroll_bar(&mut self, w: i32, h: i32, n: i32, m: i32, view: &LayerView) {
+    /// From Vol. 3 on the thumb's middle is `over`, half a unit, longer
+    /// than its place (OUTJ main 0x001da750).
+    pub fn scroll_bar(&mut self, w: i32, [h, n, m]: [i32; 3], over: f32, view: &LayerView) {
         let (x, y) = (add(self.s.dx, from_int((w + 1) * self.s.su)), self.s.dy);
         self.grid(grid::SCROLL);
         let len = from_int((20 * (h - 1)).max(0));
         // Two caps and what is between them.
-        let mut bar = |first: u8, y: f32, len: f32| {
+        let mut bar = |first: u8, y: f32, len: f32, over: f32| {
             let mut y = add(8.0, y);
-            for (code, h) in (first..).zip([12.0, len, 12.0]) {
+            for (code, h, over) in [(first, 12.0, 0.0), (first + 1, len, over), (first + 2, 12.0, 0.0)] {
                 self.at(x, y);
-                self.size(8.0, h);
+                self.size(8.0, add(over, h));
                 self.pkt(code, view);
                 y = add(y, h);
             }
         };
-        bar(3, y, len);
+        bar(3, y, len, 0.0);
         if h < m {
             let part = |n| div(mul(from_int(n), len), from_int(m));
-            bar(0, add(y, part(n)), part(h));
+            bar(0, add(y, part(n)), part(h), over);
         } else {
-            bar(0, y, len);
+            bar(0, y, len, over);
         }
     }
 

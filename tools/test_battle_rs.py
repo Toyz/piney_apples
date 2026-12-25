@@ -836,8 +836,8 @@ def affect_hooks(checks):
     for name, fn in hooks.items():
         if g.has(name):
             m.hooks[sym(name)] = fn
-    if volume.LATER:      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
-        m.hooks[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
+    if volume.AFTER_INF:  # the AI's record of the hit
+        m.hooks[volume.note_hit()] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
     checks.entry_affect_hook = m.hooks.get(sym("EntryAffect__6ccCharFP6ccCharssss"))
     checks.affect_funcs = {1: sym("ccEnemyInfluence__FP6ccChar"), 2: sym("Influence__8ccFellowFv"),
                            3: sym("Influence__FP6ccChar")}

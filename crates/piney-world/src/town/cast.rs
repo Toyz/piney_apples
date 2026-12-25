@@ -342,7 +342,7 @@ impl TownCast {
     ) -> bool {
         let row = usize::try_from(code).ok().and_then(|r| npc::NpcRow::of(world.volume, r).ok());
         let Some(class) = row.and_then(|row| row.event_class(ty, world.volume)) else { return false };
-        let search = world.volume.later() && ty == 3 && param == -1;
+        let search = world.volume.after_inf() && ty == 3 && param == -1;
         let e = EventEntry { class, code, marker, search };
         if !self.placed {
             self.event_npcs.push(e);
@@ -358,7 +358,7 @@ impl TownCast {
     /// through `setDog` and `ccPGuso::ccPGuso` onto the list (the record of
     /// a grown one with a kind free starts over in the save).
     fn place_grunties(&mut self, world: &mut crate::world::World, no: i32) -> piney_data::Result<()> {
-        let last = if world.volume.later() { 4 } else { 3 };
+        let last = if world.volume.after_inf() { 4 } else { 3 };
         if !(1..=last).contains(&no) {
             return Ok(());
         }
@@ -390,7 +390,7 @@ impl TownCast {
         // From Mutation on, a grown Grunty in each pen: the race's flags
         // (MUT gcmn 0x0052bf1c).
         let g = grunty::Growth::read(&world.carry.state.save, no);
-        if world.volume.later() && g.level == 4 && g.ty.iter().all(|&t| t != 0) {
+        if world.volume.after_inf() && g.level == 4 && g.ty.iter().all(|&t| t != 0) {
             for n in 0..3 {
                 if let Some(f) = race::Flag::new(&world.archive, world.volume, &world.area.core().file, no, n)? {
                     self.flags.push(f);

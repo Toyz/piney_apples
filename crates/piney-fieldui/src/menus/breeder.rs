@@ -8,6 +8,7 @@
 //! steps are in docs/engine/field-ui.md.
 
 use piney_battle::rules::item as bitem;
+use piney_data::save::offset::race_record;
 use piney_data::tables::fieldui;
 use piney_data::volume::Volume;
 use piney_desktop::eef::from_int;
@@ -34,15 +35,8 @@ pub const PG_GIFT: i32 = 49;
 /// level, size, smell, crooked, cruel, iq, pure ...
 pub const SAVE_GROWTH: usize = 0x2194;
 
-/// From Mutation on, `mailList[324]`: the mail that tells of the Flag Race
-/// (`grunty_mail` delivers it). Read (4 and up), the breeders offer it.
-pub const RACE_MAIL: usize = 324;
 /// gcmn's literal ":" (`@14442`), between a time's numbers.
 pub const COLON: &[u8] = b":";
-/// `saveData +0x8432` from Mutation on: each town's three ranks (servers
-/// 1-4, 12 bytes a town), the player's time in frames and Grunty's row,
-/// time 0 where a racer of `race_ranks` stands.
-pub const RACE_RECORDS: usize = 0x8432;
 /// The Flag Race's list (88) and Rankings (89).
 pub const MENU_FLAG_RACE: i16 = 88;
 pub const MENU_RANKINGS: i16 = 89;
@@ -73,7 +67,7 @@ impl Texts {
         Texts {
             breeder_rows: [piece(rows, 0), piece(rows, 1), piece(rows, 2)],
             race_rows: [piece(rows, 3), piece(rows, 4)],
-            race: (volume.later()).then(|| RaceTexts::of(f)),
+            race: (volume.after_inf()).then(|| RaceTexts::of(f, volume)),
             status_rows: piney_data::tables::sjis::encode(f.breeding_str),
             no_food: piece(help[0], 0),
             help: [piece(help[1], 0), piece(help[1], 1), piece(help[1], 2)],
@@ -89,16 +83,19 @@ pub struct RaceTexts {
     /// The Rankings page's header: "Rankings", "1st Place" ... in columns
     /// of 16.
     pub rankings: Vec<u8>,
+    /// Japan's third piece of a rank: the units its time stands between.
+    pub units: Option<Vec<u8>>,
     /// Each town's three racers before the player's (servers 1-4): name,
     /// time in frames, Grunty's `npcTbl` row.
     pub ranks: Vec<[(Vec<u8>, i16, i16); 3]>,
 }
 
 impl RaceTexts {
-    fn of(f: &piney_data::tables::fieldui::FieldUi) -> RaceTexts {
+    fn of(f: &piney_data::tables::fieldui::FieldUi, volume: Volume) -> RaceTexts {
         use crate::tables::piece;
         RaceTexts {
             rankings: piece(f.race_str.rankings, 0),
+            units: volume.japan().then(|| piece(f.race_str.colon, 0)),
             ranks: f
                 .race_ranks
                 .iter()
@@ -227,7 +224,7 @@ pub fn breeder_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 push_slot(x.texts.volume, &mut buf, r);
             }
             // From Mutation on the list's rows are set: Talk and two or three.
-            if x.texts.volume.later() {
+            if x.texts.volume.after_inf() {
                 m.lists[i].y = 1 + rows.len() as i16;
             }
             extract_menu(m, buf);
@@ -332,7 +329,7 @@ fn breeder_keys(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// From Mutation on (MUT gcmn 0x005625fc): a grown Grunty in each of the
 /// town's three pens when the menu was made, and the race's mail read.
 fn race_offered(m: &MenuCtrl, x: &Ctx) -> bool {
-    x.texts.volume.later() && m.pg_adult_num >= 3 && x.save.save.mail(RACE_MAIL) as i8 >= 3
+    x.texts.volume.after_inf() && m.pg_adult_num >= 3 && x.save.save.mail(piney_data::save::RACE_MAIL) as i8 >= 3
 }
 
 /// `Rankings` (MUT gcmn 0x0058c930, menu 89): the town's three best times
@@ -365,7 +362,8 @@ pub fn rankings_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// the header's four columns, then each rank's racer and Grunty (the
 /// save's time where the player holds the rank, else the town's next
 /// racer of `race_ranks`) and its time as minutes:seconds:hundredths in
-/// the global `font`, which `Disp` makes the menu's own.
+/// the global `font`, which `Disp` makes the menu's own. Japan's Vol. 3
+/// (OUTJ gcmn 0x0058e970) writes the time with units in the rank's text.
 pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let Some(race) = x.texts.talk.breeder.race.clone() else { return };
     let a = m.alpha;
@@ -393,7 +391,7 @@ pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let mut racer = racers.into_iter().flatten();
     let mut y = 176;
     for r in 0..3 {
-        let at = RACE_RECORDS + 12 * (server - 1) as usize + 4 * r;
+        let at = race_record(x.texts.volume, server, r);
         let own = (x.save.save.i16(at), x.save.save.i16(at + 2));
         let (name, row, time) = match own {
             (0, _) => match racer.next() {
@@ -406,6 +404,9 @@ pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         push_slot(x.texts.volume, &mut buf, &name);
         let npc = usize::try_from(row).ok().and_then(|n| x.texts.npc_names.get(n)).cloned().unwrap_or_default();
         push_slot(x.texts.volume, &mut buf, &npc);
+        if let Some(units) = &race.units {
+            push_slot(x.texts.volume, &mut buf, units);
+        }
         m.setting_text[r + 1] = buf;
         let k = &mut m.setting[r + 1];
         k.set_colour(7);
@@ -437,18 +438,25 @@ pub fn rankings_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 /// A rank's two rows of name and Grunty (`set` at x 123) and its time in
-/// the font: two digits each, ":" between (x 291 on).
+/// the font: two digits each, ":" between (x 291 on), or Japan's units in
+/// the text's own third cell.
 fn rank_row(set: &mut Spr, font: &mut Spr, y: i32, time: [i32; 3]) {
     for (k, dy) in [0, 16].into_iter().enumerate() {
         (set.dx, set.dy) = (123.0, from_int(y + dy));
         set.make_packet(k as i32);
     }
     let y = from_int(y);
+    let japan = set.volume.japan();
+    if japan {
+        (set.dx, set.dy) = (305.0, y);
+        set.make_packet(2);
+    }
+    let (left, step) = if japan { (279.0, 42.0) } else { (291.0, 32.0) };
     for (k, v) in time.into_iter().enumerate() {
-        let x = 291.0 + 32.0 * k as f32;
+        let x = left + step * k as f32;
         (font.dx, font.dy) = (x, y);
         make_num(font, 2, v + 100);
-        if k < 2 {
+        if k < 2 && !japan {
             (font.dx, font.dy) = (x + 24.0, y);
             font.make_str(COLON);
         }

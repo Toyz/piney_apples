@@ -239,7 +239,8 @@ class Image(unittest.TestCase):
         self.assertEqual(p.read(ov.base, 4), b"MWo3")
         self.assertEqual(p.read(s.value, 8), ov.data[s.value - ov.base:s.value - ov.base + 8])
         if not volume.LATER:
-            own = {"infection-jp": 0x0040e630, "mutation-jp": 0x0042bac0}.get(volume.DISC, 0x0042ed70)
+            own = {"infection-jp": 0x0040e630, "mutation-jp": 0x0042bac0,
+                   "outbreak-jp": 0x0044e7b0}.get(volume.DISC, 0x0042ed70)
             self.assertEqual(s.value, own)
             # sll $v1, $a0, 3 opens it
             self.assertEqual(p.u32(s.value), 0x000418c0)
@@ -255,7 +256,8 @@ class Image(unittest.TestCase):
         if volume.LATER:
             self.assertEqual((p.relocs, Program(ELF).relocs), ([], []))
             return
-        own = {"infection-jp": (0x003e1808, 0x0010266c), "mutation-jp": (0x003fd908, 0x00102694)}
+        own = {"infection-jp": (0x003e1808, 0x0010266c), "mutation-jp": (0x003fd908, 0x00102694),
+               "outbreak-jp": (0x0041b188, 0x00102740)}
         first, pad = own.get(volume.DISC, (0x00400888, 0x00102740))
         hi, = p.relocs_at(first)
         lo, = p.relocs_at(first + 4)

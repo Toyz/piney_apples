@@ -276,6 +276,12 @@ impl Volume {
         self.revision() >= Revision::QuaJp
     }
 
+    /// A program made after America's Infection: Japan's Vol. 3 on. What
+    /// American Mutation added there and the third Japanese one has already.
+    pub fn after_inf(self) -> bool {
+        self.revision() > Revision::Inf
+    }
+
     /// Japanese Infection, the oldest program of the eight: much of what
     /// America's Infection rewrote is in its first form there alone.
     pub fn first(self) -> bool {
@@ -286,6 +292,11 @@ impl Volume {
     /// Infection: where that one changed a rule, both have the older one.
     pub fn early(self) -> bool {
         self.revision() < Revision::Inf
+    }
+
+    /// Sold in Japan: how its texts are put together and its pages laid out.
+    pub fn japan(self) -> bool {
+        self.region() == Region::Japan
     }
 
     /// The disc of the same region with this game.

@@ -355,11 +355,11 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 return store(ch, hp, sp);
             }
             ev.push(Event::HitMark { on: me, by: by_w });
-            let later = ctx.volume.later();
+            let noted = ctx.volume.after_inf();
             let shaken = ch.party_flag != 0 && ctx.menu && !first;
             if fellow {
                 hp = hp.wrapping_sub(p0).max(0);
-                if later {
+                if noted {
                     ev.push(Event::NoteHit { on: me, value: i32::from(p0), ai: ch.has_ai });
                 }
                 if ch.dead() {
@@ -381,7 +381,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                     return store(ch, hp, sp);
                 }
                 hp = hp.wrapping_sub(p0).max(0);
-                if later {
+                if noted {
                     ev.push(Event::NoteHit { on: me, value: i32::from(p0), ai: ch.has_ai });
                 }
             }

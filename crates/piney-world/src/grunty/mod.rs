@@ -26,7 +26,7 @@ use piney_desktop::assets::SceneFile;
 use crate::camera::{CamId, CamList};
 use crate::chara::body::{Body, BodyLook, TRALL};
 use crate::chara::char::{Char, p2w, w2p};
-use crate::chara::npc::{Core, NpcRow, Stuck};
+use crate::chara::npc::{self, Core, NpcRow, Stuck};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4, add, from_int, get_dist3d, le, lt, mul, sinf, sub};
 use crate::hit;
@@ -655,7 +655,7 @@ impl Grunty {
             radius: RADIUS,
             height: HEIGHT,
             mask2: u32::MAX,
-            kind: if hits.volume.later() { 16 } else { 2 },
+            kind: npc::body_kind(hits.volume),
             id: BODY_ID + num,
             ..hit::Body::default()
         };
@@ -1883,29 +1883,27 @@ impl Grunty {
     /// `ccPGuso::adultMain` (gcmn 0x0050bba0), act 9: a grown one at its
     /// pen: pushed out of others, its notes, its anm stepped, drawn.
     fn adult_main(&mut self, ctx: &mut NpcCtx) {
-        let later = ctx.hits.volume.later();
-        if later {
-            match ctx.race.as_mut() {
-                Some(race) if race.kind == self.inu_id - ROW_ADULT => {
-                    if !self.race_step(race, ctx.hits, ctx.cams) {
-                        return;
+        let later = self.later;
+        match ctx.race.as_mut() {
+            Some(race) if race.kind == self.inu_id - ROW_ADULT => {
+                if !self.race_step(race, ctx.hits, ctx.cams) {
+                    return;
+                }
+            }
+            // MUT gcmn 0x00528750: the menu's turns (dogAction2).
+            None if later => match self.core.acts.process {
+                1 => self.core.ch.dirc[2] = set_dirc(self.core.ch.dirc[2], self.core.entry.pl_dirc, 64),
+                2 => {
+                    let from = ee::rad2deg(self.core.ch.dirc[2]);
+                    let chg = get_dirc_chg(from, ee::rad2deg(self.home.1[2]), 128);
+                    self.core.ch.dirc[2] = ee::deg2rad((i32::from(from) + chg) as i16);
+                    if chg == 0 {
+                        self.core.acts.process = 0;
                     }
                 }
-                Some(_) => {}
-                // MUT gcmn 0x00528750: the menu's turns (dogAction2).
-                None => match self.core.acts.process {
-                    1 => self.core.ch.dirc[2] = set_dirc(self.core.ch.dirc[2], self.core.entry.pl_dirc, 64),
-                    2 => {
-                        let from = ee::rad2deg(self.core.ch.dirc[2]);
-                        let chg = get_dirc_chg(from, ee::rad2deg(self.home.1[2]), 128);
-                        self.core.ch.dirc[2] = ee::deg2rad((i32::from(from) + chg) as i16);
-                        if chg == 0 {
-                            self.core.acts.process = 0;
-                        }
-                    }
-                    _ => {}
-                },
-            }
+                _ => {}
+            },
+            _ => {}
         }
         self.core.ch.hit.pos = self.core.ch.pos;
         if ctx.hits.collision_detection(&mut self.core.ch.hit) != 0 {

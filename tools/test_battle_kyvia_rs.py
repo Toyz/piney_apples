@@ -579,6 +579,9 @@ KYVIA2 = ([(0x29710, "u"), (0x29728, "h"), (0x29380, "h"), (0x2972A, "u"), (0x29
              (0x29610, "v")] + [(0x295F0 + 4 * k, "p") for k in range(4)] + [(0x29600, "p")]
           + [(0x29510, "p")] + [(0x29514 + 4 * k, "p") for k in range(3)] + [(0x29520 + 4 * k, "p") for k in range(3)]
           + [(0x29538, "i"), (0x2953C, "i"), (0x295C0, "h"), (0x295C4, "i"), (0x29734, "i")])
+# Japan's Vol. 3 has ExMegidCou before AtkPatMode, the last stage's count.
+if volume.DISC == "outbreak-jp":
+    KYVIA2 = [(0x293F4 if o == 0x293F0 else o, k) for o, k in KYVIA2] + [(0x293F0, "i")]
 # ccBossKyvia03's (Quarantine's: the second's, with ThunderGp before MaxHP
 # moving MaxHP, SwitchHp, HpProccess and DmgAnmFlg 4 on), then the member
 # DWARF leaves out at +0x293f4, the last stage's count.
@@ -613,7 +616,7 @@ FIGHTS = {
         "row": 15, "fields": KYVIA4, "anmw": 0x2935C},
 }
 # Where ThunderType falls in each fight's fields (a vector is three).
-THUNDER_AT = {f: sum(3 if k == "v" else 1 for _, k in KYVIA2[:-5]) for f in (2, 3, 4)}
+THUNDER_AT = {f: sum(3 if k == "v" else 1 for _, k in KYVIA2[:KYVIA2.index((0x29538, "i"))]) for f in (2, 3, 4)}
 # kyviaCore's: Myattribute, NO, endFlg, CoreState, tempState, DeadFlg,
 # DeadCount, kAtkFlg, kDmgFlg, KyviaLV, ConeVoiceCou, NowGomoraNum,
 # GomoraCount, GsCount, Gomorahold, GomoraMeter, GomoraLock, time,

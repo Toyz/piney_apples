@@ -982,23 +982,25 @@ class TestBattle(unittest.TestCase):
     KITE = {"infection": (1, [35, 54, 43, 73, 24, 54, 36, 66], 55, (8, 16)),
             "mutation": (30, [250, 210, 560, 550, 150, 210, 220, 340], 96, (506, 844)),
             "outbreak": (50, [440, 320, 670, 760, 280, 390, 420, 700], 96, (1857, 2616)),
+            "outbreak-jp": (50, [450, 370, 700, 830, 260, 410, 420, 730], 96, (2024, 2736)),
             "quarantine": (70, [570, 470, 950, 999, 390, 480, 560, 880], 96, (4346, 4390))}
 
     def test_kite_hits_goblin(self):
         """Kite with his starting level and equipment against a Goblin."""
         b = self.b
-        level, real, hits, span = self.KITE[volume.NAME]
-        kite = b.make_pc(self.data, "Kite")
+        level, real, hits, span = self.KITE.get(volume.DISC) or self.KITE[volume.NAME]
+        kite = b.make_pc(self.data, 0)
         self.assertEqual((kite.level, kite.real[:8]), (level, real))
-        goblin = b.Foe(self.data.find(self.data.enemies, "Goblin", "enemy"), "enemy")
-        sk = self.data.skill("ATTACK")
+        # Rows 130 and 1 on every disc, whatever the language calls them.
+        goblin = b.Foe(self.data.find(self.data.enemies, 130, "enemy"), "enemy")
+        sk = self.data.skill(1)
         dmg = [b.calc_battle_damage(kite, goblin, sk, roll=r).dmg for r in range(101)]
         self.assertEqual(sum(d >= 0 for d in dmg), hits)
         self.assertEqual((min(d for d in dmg if d >= 0), max(dmg)), span)
 
     def test_level_table(self):
         b = self.b
-        pc = b.make_pc(self.data, "Kite", level=10)
+        pc = b.make_pc(self.data, 0, level=10)
         self.assertEqual((pc.level, pc.maxHP, pc.maxSP), (10, 225, 40))
         self.assertEqual(pc.elm[:4], [60, 50, 150, 150])
         self.assertEqual(b.exp_for_kill(self.data, 5, 5), 60)

@@ -84,7 +84,7 @@ pub fn write(cx: &Gen, l: &Layout, value: &Value, out: &mut Vec<u8>) -> Result<(
             }
         },
         Layout::Addr => out.extend_from_slice(&(value.int() as u32).to_le_bytes()),
-        Layout::Ptr(inner) => write(cx, inner, value, out)?,
+        Layout::Ptr(inner) | Layout::PtrOrEmpty(inner) => write(cx, inner, value, out)?,
         Layout::Opt(inner) => match value {
             Value::None => out.push(0),
             v => {

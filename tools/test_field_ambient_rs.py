@@ -676,9 +676,9 @@ class AmbientAgainstGame(unittest.TestCase):
         server: Init, Generate and 1,000 frames of a walk; and every kind
         of picture among them."""
         self.assertEqual(sweep(1000, 1), 0)
-        # The thunder: sound 236 on Infection, 235 from Mutation on, 41 on
-        # the Japanese Vol. 1.
-        thunder = "se:41" if volume.FIRST else "se:235" if volume.LATER else "se:236"
+        # The thunder: sound 236 on Infection, 235 from Japan's Vol. 3 on,
+        # 41 on its Vol. 1.
+        thunder = "se:41" if volume.FIRST else "se:235" if volume.AFTER_INF else "se:236"
         for k in ("flash:", thunder, "se3d:43", "seloop:", "smoke:", "mask:", "model:bird", "model:haze", "model:tobj",
                   "model:lake0", "model:lake1", "model:lake2", "lakeuv:", "bg:", "bgv:", "bgu:",
                   "eff:EFF_sfp8thu1", "eff:EFF_sflenz_1", "eff:EFF_sfzdigi1", "eff:EFF_sfzfir1", "eff:EFF_sfpfir_2",

@@ -52,6 +52,10 @@ EXPECT = {
     "mutation-jp": (187, [(0x0035BBF0, 165), (0x0035B980, 41), (0x0035B950, 12)], 0x001B54B4,
                     (1903, 12980, 1999, 1862, 0, 142, 1966, 1477),
                     (("VOICE/EVVOL2.BIN", 1296384, 211968), "VOICE/EVVOL2.BIN")),
+    # One language; the first with grunty_mail (168).
+    "outbreak-jp": (196, [(0x00377850, 169), (0x003775E0, 41), (0x003775B0, 12)], 0x001C9B70,
+                    (2033, 14216, 2142, 2164, 0, 146, 2073, 1697),
+                    (("VOICE/EVVOL3.BIN", 135168, 791584), "VOICE/EVVOL3.BIN")),
 }
 FIRST = 100 * (volume.number() - 1) + 1
 
@@ -112,10 +116,10 @@ class TestEvScript(unittest.TestCase):
         # Infection's 134 is a hole; the Japanese Vol. 1 has an instruction
         # there, and at every number to 156.
         self.assertEqual(self.ev.execute.has(134), volume.FIRST)
-        # From Mutation on opcode 99 takes an operand and 168 is a case.
-        later = volume.LATER
-        self.assertEqual(self.ev.ops.args(99), 1 if volume.FIRST else int(later))
-        self.assertEqual(self.ev.ops.args(168), 0 if later else None)
+        # From Mutation on opcode 99 takes an operand, and from Japan's
+        # Vol. 3 on 168 is a case.
+        self.assertEqual(self.ev.ops.args(99), int(volume.FIRST or volume.LATER))
+        self.assertEqual(self.ev.ops.args(168), 0 if volume.AFTER_INF else None)
 
     def test_survey(self):
         n, _tables, _default, (blocks, insns, conds, currents, unknown, kinds, msgs, waits), _ = EXPECT[volume.DISC]
@@ -163,8 +167,9 @@ class TestEvScript(unittest.TestCase):
         english, japanese = EXPECT[volume.DISC][4]
         self.assertEqual(self.ev.voice(FIRST, 1), english)
         self.assertEqual(self.ev.voice(FIRST, 1, english=False)[0], japanese)
-        # Parody Mode mutes main events; Japan's Vol. 2 has this line's anew.
-        parody = ("VOICE/EVVOL2P.BIN", 647168, 502720) if volume.DISC == "mutation-jp" else None
+        # Parody Mode mutes main events; Japan's Vols. 2 and 3 have this line's anew.
+        parody = {"mutation-jp": ("VOICE/EVVOL2P.BIN", 647168, 502720),
+                  "outbreak-jp": ("VOICE/EVVOL3P.BIN", 135168, 294592)}.get(volume.DISC)
         self.assertEqual(self.ev.voice(FIRST, 1, parody=True), parody)
 
     def test_against_game_code(self):

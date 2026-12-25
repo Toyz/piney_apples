@@ -1102,9 +1102,9 @@ fn pcs_json(
     format!("\"town\": {t}, \"pcs\": [{}]", p.join(", "))
 }
 
-/// From Mutation on, a PC's fields of the later class.
+/// From Japan's Vol. 3 on, a PC's fields of the later class.
 fn later(pc: &piney_world::town::pc::RtownPc) -> String {
-    if !pc.volume.later() {
+    if !pc.volume.after_inf() {
         return String::new();
     }
     format!(

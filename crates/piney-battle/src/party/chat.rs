@@ -884,7 +884,7 @@ impl Ctx<'_> {
         let Some(t) = tp else { return };
         let ty = self.scene.chars[t].ty();
         let first = self.first();
-        if self.t.volume.later() {
+        if self.t.volume.after_inf() {
             // From Mutation on a blocked hit tells which Exdefense held.
             if dmg == 0 {
                 let held = crate::rules::damage::exdefense_held(self.t, self.scene, t, sid);

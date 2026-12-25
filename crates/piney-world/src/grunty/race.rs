@@ -14,7 +14,7 @@ use glam::Mat4;
 use piney_battle::party::ride::RaceRide;
 use piney_data::archive::Archive;
 use piney_data::cc::FadeBox;
-use piney_data::save::SaveData;
+use piney_data::save::{SaveData, offset::race_record};
 use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
@@ -34,10 +34,6 @@ pub const FLAG_GIMMICK: usize = 45;
 pub const ROW_KIND0: i32 = 145;
 /// The timer stops at 18000 frames (ten minutes).
 pub const TIME_LIMIT: i16 = 18000;
-/// `saveData +0x8432`: each town's three ranks (servers 1-4).
-pub const RACE_RECORDS: usize = 0x8432;
-/// `saveData +0x8462`: the prizes each rank has given, 3 a town.
-pub const RACE_PRIZES: usize = 0x8462;
 
 /// The fades' colours: clear, then black.
 const CLEAR: u32 = 0;
@@ -116,8 +112,15 @@ impl RaceHost for NoFades {
 /// first rank whose time (the town's next racer's, `ranks`, where the
 /// save holds 0) it beats takes it, the lower ones moving down; that rank
 /// (1-3) back. Otherwise 4 within 30 frames of the third, else 0.
-pub fn enter_time(save: &mut SaveData, ranks: &[(i16, i16); 3], server: i32, time: i16, row: i16) -> i8 {
-    let at = RACE_RECORDS + 12 * (server - 1) as usize;
+pub fn enter_time(
+    save: &mut SaveData,
+    volume: Volume,
+    ranks: &[(i16, i16); 3],
+    server: i32,
+    time: i16,
+    row: i16,
+) -> i8 {
+    let at = race_record(volume, server, 0);
     let mut racer = ranks.iter();
     let mut last = 0i16;
     for k in 0..3 {
@@ -162,7 +165,8 @@ pub enum FlagState {
     Out,
     /// Taken: its map mark fading over 16 frames.
     Taken,
-    /// Gone: neither drawn nor marked (the state it is made in).
+    /// Gone: neither drawn nor marked (America makes it so; Japan's Vol. 3
+    /// makes it `Taken`, seen fading as the town comes up).
     Hidden,
 }
 
@@ -235,7 +239,7 @@ impl Flag {
             transparency: ONE,
             set_transparency: ONE,
             height: base.height.to_bits(),
-            state: FlagState::Hidden,
+            state: if volume.japan() { FlagState::Taken } else { FlagState::Hidden },
             cnt: 0,
             alpha: ONE,
             taken: false,
@@ -748,7 +752,7 @@ impl crate::town::cast::TownCast {
     /// 0x005ff820(kind) from menu 88: in a town with no race, the task
     /// started (it runs from the next frame's slot).
     pub fn race_start(&mut self, world: &mut crate::world::World, kind: i32) -> bool {
-        if self.race.is_some() || !world.volume.later() {
+        if self.race.is_some() || !world.volume.after_inf() {
             return false;
         }
         let files = match RaceFiles::read(&world.archive) {
@@ -1133,7 +1137,7 @@ impl crate::town::cast::TownCast {
             .get((r.server - 1) as usize)
             .map_or([(0, 0); 3], |rs| rs.map(|x| (x.time, x.row)));
         let row = (r.kind + ROW_KIND0) as i16;
-        r.rank = enter_time(&mut world.carry.state.save, &ranks, r.server, r.time, row);
+        r.rank = enter_time(&mut world.carry.state.save, world.volume, &ranks, r.server, r.time, row);
         match r.rank {
             1..=3 => {
                 let k = r.rank as usize;
@@ -1264,14 +1268,17 @@ mod tests {
         let mut save = SaveData::new();
         let ranks = [(2000, 150), (2500, 151), (3000, 152)];
         // Under the town's first racer: rank 1, the save's row filled.
-        assert_eq!(enter_time(&mut save, &ranks, 1, 1900, 146), 1);
-        assert_eq!((save.i16(RACE_RECORDS), save.i16(RACE_RECORDS + 2)), (1900, 146));
+        assert_eq!(enter_time(&mut save, Volume::Mut, &ranks, 1, 1900, 146), 1);
+        assert_eq!(
+            (save.i16(race_record(Volume::Mut, 1, 0)), save.i16(race_record(Volume::Mut, 1, 0) + 2)),
+            (1900, 146)
+        );
         // The racers after keep their places by the save's zeros: 2100
         // beats the first racer (2000 is the next unheld), not 1900.
-        assert_eq!(enter_time(&mut save, &ranks, 1, 2100, 147), 3);
-        assert_eq!(save.i16(RACE_RECORDS + 8), 2100);
+        assert_eq!(enter_time(&mut save, Volume::Mut, &ranks, 1, 2100, 147), 3);
+        assert_eq!(save.i16(race_record(Volume::Mut, 1, 2)), 2100);
         // Not within the three, near the third, and far behind.
-        assert_eq!(enter_time(&mut save, &ranks, 1, 2110, 147), 4);
-        assert_eq!(enter_time(&mut save, &ranks, 1, 9000, 147), 0);
+        assert_eq!(enter_time(&mut save, Volume::Mut, &ranks, 1, 2110, 147), 4);
+        assert_eq!(enter_time(&mut save, Volume::Mut, &ranks, 1, 9000, 147), 0);
     }
 }

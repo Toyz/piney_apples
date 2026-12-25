@@ -1139,7 +1139,9 @@ impl Combat {
         s.body_hit = CharHit {
             pos,
             radius: width,
-            height: ee::div(height, 0x4000_0000),
+            // Half its height; from America's Mutation on (gcmn 0x0042ec38)
+            // a 1.66th.
+            height: ee::div(height, if self.data.t.volume.later() { 0x3fd4_7ae1 } else { 0x4000_0000 }),
             kind: if first { 2 } else { MEMBER_BODY_KIND },
             mask2: WALL_MASK,
             ..CharHit::default()
@@ -1830,7 +1832,7 @@ impl Combat {
             push: x.pad.push,
             pow_r: x.pad.pow_r,
         };
-        let seek = if self.ride.main_on && self.data.volume.later() {
+        let seek = if self.ride.main_on && self.data.volume.after_inf() {
             ride::SeekView::of(&self.ctrl, &self.scene, x.wm.event, x.dungeon, x.save.name().to_vec())
         } else {
             ride::SeekView::default()

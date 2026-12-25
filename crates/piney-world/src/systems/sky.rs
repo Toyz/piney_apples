@@ -33,7 +33,7 @@ impl SkyLayer {
     fn of(self, volume: Volume) -> i16 {
         match self {
             SkyLayer::On(p) => p,
-            SkyLayer::CloudSky if !volume.later() => crate::draw::EFF_LAYER,
+            SkyLayer::CloudSky if !volume.after_inf() => crate::draw::EFF_LAYER,
             SkyLayer::CloudSky => 5,
         }
     }

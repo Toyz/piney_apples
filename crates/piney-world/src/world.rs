@@ -171,6 +171,8 @@ pub struct World {
     pub(crate) targeting: talk::Targeting,
     pub(crate) talks: Vec<talk::TalkRequest>,
     pub(crate) menu_view: talk::MenuView,
+    /// `CheckMenuType() != -1` once this frame's menu task has run.
+    pub(crate) menu_open: bool,
     pub(crate) asleep: bool,
     /// The light group before the last awake frame's tasks ran (its
     /// party's draws, and what its other draws saw of the lights the later
@@ -355,6 +357,7 @@ impl World {
             targeting: talk::Targeting::default(),
             talks: Vec::new(),
             menu_view: talk::MenuView::default(),
+            menu_open: false,
             asleep: false,
             lights_before: None,
             archive,
@@ -626,6 +629,7 @@ impl World {
             targeting: talk::Targeting::default(),
             talks: Vec::new(),
             menu_view: talk::MenuView::default(),
+            menu_open: false,
             asleep: false,
             lights_before: None,
             archive,
@@ -1231,6 +1235,11 @@ impl World {
 
     pub fn set_menu_view(&mut self, view: talk::MenuView) {
         self.menu_view = view;
+    }
+
+    /// Whether a menu is open as the camera's task asks, after the menus'.
+    pub fn set_menu_open(&mut self, open: bool) {
+        self.menu_open = open;
     }
 
     pub fn targeting(&self) -> &talk::Targeting {
@@ -2702,7 +2711,10 @@ impl World {
             let heading = self.kite().dirc()[2];
             let wiped = self.combat.annihilated();
             let cancel = self.carry.state.save.assign_pad_cancel();
-            self.camera.main(&cpad, cancel, heading, true, wiped, &mut mode);
+            // An open menu keeps L2 from the camera, but in the saddle from
+            // America's Mutation on (`pgRideFlag`, MUT main 0x00160e38).
+            let idle = !self.menu_open || self.volume.later() && self.pg_ride();
+            self.camera.main(&cpad, cancel, heading, idle, wiped, &mut mode);
             self.carry.state.save.set_u8(offset::CAMERA_MODE, mode as u8);
             // A leaver's task wakes to its exit (set by an earlier frame's
             // ccFellow::Main) and ends before its Main would run.

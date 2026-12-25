@@ -374,7 +374,8 @@ field camera, camera id 1. Type 3 follows him, type 1 is the eye view.
   `resetFlag` it zeroes. tcam and `memDircZ` are main's bss, so what it
   keeps outlives the scene (the port: `CameraStatics` in the carry,
   `Camera::set_up`; test_world_rs `test_camera_init`).
-- **`cameraMain`** (0x00160cc0), before he moves: L2 (push, no menu) swaps
+- **`cameraMain`** (0x00160cc0), before he moves: L2 (push, no menu open, or
+  from America's Mutation on riding) swaps
   type 3 and 1 and stores it in `saveData.cameraMode`; the reset button (R2
   for type A, L1 for B) remembers his heading and, while it runs, turns
   `deg[0]` a quarter of the way there each frame (at least 128/65536, at

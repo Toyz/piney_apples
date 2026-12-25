@@ -102,10 +102,10 @@ pub struct BossCam {
     pub trans_target: i32,
     pub trans_started: bool,
     pub trans_saved: F,
-    /// Mutation's +0xdc: the eye raised by this times `1 - t` (the zoom's
+    /// `MaxZRenge` (+0xdc): the eye raised by this times `1 - t` (the zoom's
     /// share), the constructor's 0 (only Quarantine's `ccBoss08_c` sets it).
     pub lift: F,
-    /// From Mutation on `CamMain` adds the lift and sets `CamPos.w` 1.
+    /// From Japan's Vol. 3 on `CamMain` adds the lift and sets `CamPos.w` 1.
     pub later: bool,
     /// Japan's Vol. 1: the heading is camera 2's own as it stands, it is
     /// not taken outright on the first frame, and no pitch goes by the zoom.
@@ -160,7 +160,7 @@ impl BossCam {
             trans_started: false,
             trans_saved: 0,
             lift: 0,
-            later: cams.volume().later(),
+            later: cams.volume().after_inf(),
             first,
             ahead: if early { NEAR_AHEAD } else { AHEAD },
         }

@@ -97,6 +97,15 @@ class Code:
 
     def __init__(self, prog):
         self.p = prog
+        if volume.JAPAN:
+            # Japan's Vol. 3 names them.
+            va = lambda n: prog.symbol_named(n).value  # noqa: E731
+            race = "__8ccPgRaceFv"
+            self.countdown, self.finish, self.hud = va("pgCountDown" + race), va("pgGoal" + race), va("timeDisp" + race)
+            self.before, self.rank = va("pgDispCamFront__FPfPfff"), va("checkRanking" + race)
+            self.enter, self.split = va("SetPgRaceResult__10ccSaveDataFiss"), va("timeCalc__8ccPgRaceFs")
+            self.flag_main, self.race_ptr = va("main__8ccPgflagFv"), va("pgRace")
+            return
         name = self.string(b"PG_RACE\0")
         thread = self.start_of(self.pair(name, 2))
         main = self.unnamed(thread)[1]
@@ -231,7 +240,7 @@ def rnd_time(rnd):
 
 @unittest.skipUnless(os.path.exists(ELF) and os.path.exists(ISO) and shutil.which("cargo"),
                      "needs the extracted disc and cargo")
-@unittest.skipIf(not volume.LATER, "Mutation on: the Flag Race")
+@unittest.skipIf(not volume.AFTER_INF, "Japan's Vol. 3 on: the Flag Race")
 class RaceAgainstGame(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -266,7 +275,7 @@ class RaceAgainstGame(unittest.TestCase):
                 t = rnd.choice([0, 0, rnd.randrange(1, 4000), rnd.randrange(1, 18001)])
                 recs += [t, rnd.randrange(145, 154) if t else 0]
             time, row = rnd.randrange(1, 4000), rnd.randrange(145, 154)
-            at = save + 0x8432 + 12 * (server - 1)
+            at = save + volume.SAVE_RACE + 12 * (server - 1)
             for k, v in enumerate(recs):
                 m.store(at + 2 * k, 2, v & 0xFFFF)
             rank = s32(g.run(g.code.enter, [save, server, time, row], {}))
@@ -503,7 +512,7 @@ def _count_heights():
             return
 
 
-if os.path.exists(ELF) and volume.LATER:
+if os.path.exists(ELF) and volume.AFTER_INF:
     _count_heights()
 
 

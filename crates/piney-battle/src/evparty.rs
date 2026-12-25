@@ -644,7 +644,7 @@ pub struct HoldReach<'a> {
 /// menus, the camera, the party and the entry control); in the frame the task
 /// started it only sets itself up. Types 5 and 6 hold each listed enemy of
 /// base type bit `1 << type` and id `code` (`EntryAffect(0, 5, 0, 0, 0)`), and
-/// for `code` 130 turn it to Kite at once (not on Japan's Vols. 1 and 2);
+/// for `code` 130 turn it to Kite at once (not on Japan's Vols. 1 to 3);
 /// type 7 holds the boss `code` names.
 /// `kite` is `plw.pw` (the game reads through it without a check).
 pub fn hold_frame(
@@ -671,7 +671,7 @@ pub fn hold_frame(
                 if scene.chars[c].ty() & bit != 0 && i32::from(scene.chars[c].id()) == task.code {
                     affect::entry_affect(t, scene, ctx, c, affect::Affect { by: None, kind: 5, p: [0; 3] }, rng, ev);
                     if task.code == 130
-                        && ctx.volume.revision() >= Revision::Inf
+                        && !ctx.volume.japan()
                         && let Some(k) = kite
                     {
                         let d = geom::get_dirc(scene.chars[c].pos, scene.chars[k].pos);

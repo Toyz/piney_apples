@@ -1352,7 +1352,7 @@ pub fn check_action(ch: &Char, act_num: i16, n: i32, volume: Volume) -> bool {
     match n {
         // From Mutation on a skill's status matters only past the normal
         // attack.
-        0 if volume.later() => (id < 2 || st == 0) && a < 7,
+        0 if volume.after_inf() => (id < 2 || st == 0) && a < 7,
         0 => st == 0 && a < 7,
         1 => id < 2 && st == 0 && a < 5,
         2 => !matches!(a, 7..=9 | 15 | 16),
@@ -1874,7 +1874,7 @@ impl Ctx<'_> {
         if !up(t) && !self.first() {
             return false;
         }
-        if self.t.volume.later() {
+        if self.t.volume.after_inf() {
             let line = ee::div(ee::mul(ee::from_int(i32::from(t.max_hp)), flag as u32), F_100);
             return i32::from(t.hp) < crate::rules::damage::fptosi(line);
         }
@@ -2032,13 +2032,14 @@ impl Ctx<'_> {
     /// seeing to `tp` for this need: a message of the skill or item form of
     /// the kind (2/8 heal, 3/9 and 4/10 cure, 5/11 revive) naming `tp`
     /// waits, or was delivered within 90 frames (skill form) or 180 (item
-    /// form). From Mutation on the item form's window is 20 frames, and a
-    /// revive is looked for in any form ([`AiSystem::search_revive`]).
+    /// form). From Japan's Vol. 3 on the item form's window is 20 frames,
+    /// and from Mutation on a revive is looked for in any form
+    /// ([`AiSystem::search_revive`]).
     pub fn check_solution(&self, kind: i32, tp: Option<usize>) -> bool {
         let tid = tp.map_or(0, |c| i32::from(self.crew.sys_msg_id(c)));
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let (a, b) = match (kind as u32 & 0xffff_0000) >> 16 {
-            0xb | 0x5 if later => {
+            0xb | 0x5 if self.t.volume.later() => {
                 return self.crew.sys.search_revive(tid as u16, 0xffff, 90, |c| self.item_skill(c));
             }
             0xb | 0x5 => (0x5, 0xb),
@@ -2222,7 +2223,7 @@ impl Ctx<'_> {
         // target, and only one on its own side (not itself); a foe of his
         // is left for the search.
         let bc = self.scene.chars[body].cond;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let swayed = bc[cond::CHARM] != 0 || bc[cond::CONFUSION] != 0;
         let t = kite.filter(|&c| {
             let same = self.scene.chars[c].ty() & self.scene.chars[body].ty() != 0;
@@ -2246,7 +2247,7 @@ impl Ctx<'_> {
         let body = self.ai(me).body;
         let caution = param_of(self.t, self.ai(me)).caution_range;
         let tt = self.swayed(body, tt);
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let bc = self.scene.chars[body].cond;
         // From Mutation on a charmed or confused member looks as far as it
         // likes on the party's side.
@@ -2382,7 +2383,7 @@ impl Ctx<'_> {
     fn search_unused(&mut self, me: usize, sid: i32, ene: bool) -> Option<usize> {
         let body = self.ai(me).body;
         let caution = param_of(self.t, self.ai(me)).caution_range;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         if later {
             self.crew.set_unused(0, None);
             self.crew.set_unused(if ene { 32 } else { 5 }, None);
@@ -2436,10 +2437,10 @@ impl Ctx<'_> {
     /// slot). Mutation's `check` rules are in docs/engine/battle.md.
     fn plan_for_unused(&mut self, me: usize, sid: i32, ene: bool, check: i32) -> i32 {
         let body = self.ai(me).body;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let mut kind = 0;
         if self.check_skill_list(me, sid) {
-            let sp_only = later
+            let sp_only = self.t.volume.later()
                 && check == 2
                 && self.t.skill(sid).is_some_and(|k| i32::from(self.scene.chars[body].max_sp) >= k.cost);
             if sp_only || self.cost_ok(body, sid) {
@@ -2467,9 +2468,10 @@ impl Ctx<'_> {
     }
 
     /// Mutation's [`Ctx::plan_for_unused`] past the choice of form (`kind`
-    /// 1 the skill, 2 the item `item`, 0 neither).
+    /// 1 the skill, 2 the item `item`, 0 neither). Japan's Vol. 3 does not
+    /// hold back a skill on all because it was just used.
     fn plan_later(&mut self, me: usize, sid: i32, ene: bool, check: i32, kind: i32, item: i32) -> i32 {
-        if self.t.skill(sid).is_some_and(|k| k.ty & 0x6000 != 0) {
+        if self.t.volume.later() && self.t.skill(sid).is_some_and(|k| k.ty & 0x6000 != 0) {
             let s = &self.crew.sys;
             if s.search_kind_param(0x60000, sid, 90) || (item != -1 && s.search_kind_param(0x70000, item, 90)) {
                 return 0;
@@ -2613,7 +2615,7 @@ impl Ctx<'_> {
     /// started, -1 not able to act (or out of range or SP), 0 otherwise.
     pub fn use_skill(&mut self, me: usize, sid: i32, target: Option<usize>) -> i32 {
         let body = self.ai(me).body;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let c = self.scene.chars[body].cond;
         // From Mutation on a member asleep, paralysed, charmed or confused
         // cannot, nor one held with a boss in; and it must be free to act
@@ -2693,7 +2695,7 @@ impl Ctx<'_> {
     /// Vol. 1 no condition stops it, and only a command 99 returns 1.
     pub fn use_item(&mut self, me: usize, code: i32, target: Option<usize>) -> i32 {
         let body = self.ai(me).body;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let c = self.scene.chars[body].cond;
         let mut calm = self.first()
             || c[cond::SLEEP] == 0
@@ -2795,7 +2797,7 @@ impl Ctx<'_> {
         let mut sid = [-1i32; 4];
         let mut item = [-1i32; 4];
         let mut pick = -1;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         // From Mutation on the chance of a lesser rank grows as the target's
         // level falls below the member's: 22% at the same level, 5 points a
         // level, 42% and 2% at the ends.
@@ -2857,7 +2859,7 @@ impl Ctx<'_> {
                         }
                         // From Mutation on of two that do nothing the cheaper
                         // stays.
-                        if later && dmg[k] == 0 && d == 0 && cost[k] < c {
+                        if self.t.volume.later() && dmg[k] == 0 && d == 0 && cost[k] < c {
                             continue;
                         }
                         if (kind == 0 || job != 5) && mercy && hp < dmg[k] && hp < d && !first_time {
@@ -3235,7 +3237,7 @@ impl Ctx<'_> {
     /// `item_first` tries the item first (docs/engine/battle.md, "The
     /// decisions").
     pub fn heal_spc(&mut self, me: usize, tp: Option<usize>, rate: u32, item_first: i32) -> i32 {
-        if self.t.volume.later() {
+        if self.t.volume.after_inf() {
             return self.heal_spc_later(me, tp, rate, item_first);
         }
         let body = self.ai(me).body;
@@ -3481,7 +3483,7 @@ impl Ctx<'_> {
         if self.ai(me).self_flag {
             return 0;
         }
-        if self.t.volume.later() {
+        if self.t.volume.after_inf() {
             return self.resurrect_spc_later(me, item_first);
         }
         let body = self.ai(me).body;
@@ -3540,7 +3542,7 @@ impl Ctx<'_> {
     /// before skills ([`Ctx::item_first`]), and the poison cure also cures
     /// curse ([`Ctx::cure_poison_curse_spc`]).
     pub fn heal_plz_normal_mode(&mut self, me: usize) -> i32 {
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let first = i32::from(later && self.item_first(me) == 1);
         if self.cure_only_charm_confusion_other_spc(me, first) != 0
             || self.resurrect_spc(me, first) != 0
@@ -3572,7 +3574,7 @@ impl Ctx<'_> {
     /// From Mutation on (with [`Ctx::item_first`]'s answer) paralysis and
     /// sleep are cured before the heal.
     pub fn heal_plz_battle_mode(&mut self, me: usize) -> i32 {
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         let first = i32::from(later && self.item_first(me) == 1);
         if self.resurrect_spc(me, first) != 0 || self.cure_only_charm_confusion_other_spc(me, first) != 0 {
             return 1;
@@ -3653,7 +3655,7 @@ impl Ctx<'_> {
         if self.ai(me).skill_mask & 4 == 0 {
             return 0;
         }
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         if later && !self.ai(me).first_time && self.ai(me).count % 10 != 0 {
             return 0;
         }
@@ -3717,7 +3719,7 @@ impl Ctx<'_> {
             }
             return;
         }
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         // From Mutation on a charmed or confused member does not turn back.
         if party_flag(&self.scene.chars[body]) == 1 && !(later && (confused || charmed)) {
             if self.ai(me).go_back_flag {
@@ -3934,7 +3936,7 @@ impl Ctx<'_> {
             self.chat(me, Chat::ConditionMinus);
             return;
         }
-        if self.t.volume.later() {
+        if self.t.volume.after_inf() {
             return self.request_chat_cmd_later(me, cmd, tp, sid);
         }
         let reset_cmd = |ctx: &mut Self| {
@@ -3995,8 +3997,11 @@ impl Ctx<'_> {
     /// Infection's table with a standing hold (`strategyCMD` 6), which most
     /// commands turn into 3; 0 and 13 keep a standing 1 or 4 and otherwise
     /// clear it; 14 makes a standing 3 (or 0 or 2 with strategy 3) into 6.
+    /// Japan's Vol. 3 (0x005a87a0) has 0 and 13 clear a standing 0, 2, 3 or 6
+    /// and keep the rest, and 14 look at the standing strategy alone.
     fn request_chat_cmd_later(&mut self, me: usize, cmd: i32, tp: Option<usize>, sid: i32) {
         let body = self.ai(me).body;
+        let all = self.t.volume.later();
         let unhold = |ctx: &mut Self| {
             if ctx.ai(me).strategy_cmd == 6 {
                 ctx.change_strategy_cmd(me, 3);
@@ -4020,7 +4025,11 @@ impl Ctx<'_> {
             }
             0 | 13 => {
                 let sc = self.ai(me).strategy_cmd;
-                if sc == 1 || sc == 4 {
+                if !all {
+                    if matches!(sc, 0 | 2 | 3 | 6) {
+                        self.change_strategy_cmd(me, 0);
+                    }
+                } else if sc == 1 || sc == 4 {
                     self.change_strategy(me, sc);
                 } else {
                     self.change_strategy_cmd(me, 0);
@@ -4028,7 +4037,8 @@ impl Ctx<'_> {
                 self.ai_mut(me).skill_mask = if cmd == 0 { 3 } else { 1 };
             }
             14 => {
-                let (sc, st) = (self.ai(me).strategy_cmd, self.ai(me).strategy);
+                let sc = self.ai(me).strategy_cmd;
+                let st = if all { self.ai(me).strategy } else { sc };
                 if matches!(sc, 0 | 2) {
                     self.change_strategy_cmd(me, if st == 3 { 6 } else { 0 });
                 } else if sc == 3 || st == 3 {
@@ -4068,7 +4078,7 @@ impl Ctx<'_> {
     /// Infection, from Mutation on the copy taken at the command's start.
     fn attack_cmd_target(&self, me: usize) -> Option<usize> {
         let a = self.ai(me);
-        if self.t.volume.later() { a.cmd_attack_target } else { a.target_ccmd }
+        if self.t.volume.after_inf() { a.cmd_attack_target } else { a.target_ccmd }
     }
 
     /// A command refused: the member goes back to its standing strategy
@@ -4091,7 +4101,7 @@ impl Ctx<'_> {
         }
         let heals = if current {
             self.ai(me).strategy == 3
-        } else if self.t.volume.later() {
+        } else if self.t.volume.after_inf() {
             let hold = self.ai(me).strategy_cmd == 6;
             if hold {
                 self.change_strategy_cmd(me, 3);
@@ -4137,7 +4147,8 @@ impl Ctx<'_> {
             return self.refuse(me, false);
         }
         let new = self.ai(me).chat_cmd_new;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
+        let all = self.t.volume.later();
         match new {
             5 => {
                 let sid = i32::from(self.ai(me).chat_cmd_skill);
@@ -4178,7 +4189,7 @@ impl Ctx<'_> {
                     || (self.ai(me).chat_cmd_new == 0
                         && self.check_skill_list2(me, 0, 224) == 0
                         && self.check_skill_list2(me, 1, 224) == 0
-                        && !(later && self.search_item_list_by_magic_attack(me)))
+                        && !(all && self.search_item_list_by_magic_attack(me)))
                 {
                     self.chat(me, Chat::CanNot);
                     return self.refuse(me, false);
@@ -4186,7 +4197,7 @@ impl Ctx<'_> {
                 self.accept(me)
             }
             16 => match self.check_heal_party(me, self.heal_party_arg()) {
-                -2 if later && self.game.in_battle == 1 => self.accept(me),
+                -2 if all && self.game.in_battle == 1 => self.accept(me),
                 -2 => {
                     self.chat(me, Chat::Accept);
                     self.refuse(me, true)
@@ -4267,19 +4278,23 @@ impl Ctx<'_> {
             self.ai_mut(me).go_back_flag = false;
             let mut go = false;
             if !self.t.volume.later() && self.ai(me).chat_cmd == self.ai(me).chat_cmd_new {
-                if self.scene.chars[body].cond[cond::DEAD] != 0 {
+                let dead = self.scene.chars[body].cond[cond::DEAD] != 0;
+                let able = !dead && !self.troubled(body);
+                if dead {
                     if (self.rng.rand() >> 3) & 3 == 0 {
                         self.chat(me, Chat::Ghost);
                     }
-                } else if self.troubled(body) {
+                } else if !able {
                     self.chat(me, Chat::ConditionMinus);
                 } else {
                     // Japan's Vols. 1 and 2 do not start over on a command
                     // repeated.
                     self.ai_mut(me).first_time |= !self.early();
-                    go = true;
+                    // Japan's Vol. 3 checks a repeated buff or debuff
+                    // command again.
+                    go = !(self.t.volume.after_inf() && matches!(self.ai(me).chat_cmd_new, 17 | 18));
                 }
-                if !go {
+                if !able {
                     let a = self.ai_mut(me);
                     a.chat_cmd = -1;
                     a.chat_cmd_flag = -1;
@@ -4437,7 +4452,7 @@ impl Ctx<'_> {
             return 0;
         }
         let mode = self.ai(me).mode;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         match self.ai(me).chat_cmd {
             11 => {
                 let t = self.attack_cmd_target(me);
@@ -4617,7 +4632,7 @@ impl Ctx<'_> {
     /// planning the skill of the field's own element leaves the first turn
     /// on.
     fn chat_command_plz(&mut self, me: usize, buff: bool) -> i32 {
-        if self.t.volume.later() {
+        if self.t.volume.after_inf() {
             return self.chat_command_plz_later(me, buff);
         }
         let (bit, every) = if buff { (16, 90) } else { (8, 55) };
@@ -4736,7 +4751,9 @@ impl Ctx<'_> {
             }
             return 0;
         }
-        if self.plz_check(me, buff) != -1 || (buff && self.plz_planned(me, 2, Some(37))) {
+        // Japan's Vol. 3 does not look whether anyone still needs one.
+        let all = self.t.volume.later();
+        if all && (self.plz_check(me, buff) != -1 || (buff && self.plz_planned(me, 2, Some(37)))) {
             return 0;
         }
         let c = if buff { 18 } else { 17 };
@@ -5003,7 +5020,7 @@ impl Ctx<'_> {
                     }
                 }
                 1 if !oca && low < 23 => self.read_broadcast(me, &m, low, of),
-                2..=0xb if !oca && self.t.volume.later() => result = self.read_use_later(me, &m, kind, low, result),
+                2..=0xb if !oca && self.t.volume.after_inf() => result = self.read_use_later(me, &m, kind, low, result),
                 2..=5 if !oca => {
                     let tp = self.crew.entry_char(low);
                     let sid = match kind {
@@ -5059,7 +5076,8 @@ impl Ctx<'_> {
     /// Mutation's skill and item uses in [`Ctx::read_sys_msg`] (kinds 2-0xb,
     /// gcmn 0x005b25f0): skipped unless the patient needs it (down for a
     /// revive; else alive, hurt for a heal, or with the condition 178 or 179
-    /// cures). Returns the new result, `result` when skipped.
+    /// cures), which Japan's Vol. 3 (0x005b1fb0) does not ask. Returns the new
+    /// result, `result` when skipped.
     fn read_use_later(&mut self, me: usize, m: &SysMsg, kind: i32, low: i32, result: i32) -> i32 {
         let tp = if kind == 6 || kind == 7 { m.pointer } else { self.crew.entry_char(low) };
         // A missing patient reads as all zeros, as the game's null does.
@@ -5087,7 +5105,7 @@ impl Ctx<'_> {
                 && !(casts == Some(178) && self.check_condition_minus(me, tp, -1) == 0)
                 && !(casts == Some(179) && self.check_condition_minus(me, tp, -2) == 0)
         };
-        if !needed {
+        if !needed && self.t.volume.later() {
             return result;
         }
         let own = i32::from(self.ai(me).sys_msg.id) == low;
@@ -5298,7 +5316,7 @@ fn item_heal(sid: i32) -> i32 {
 
 /// Infection's mode number `m` as the volume numbers it ([`MODE_HOLD`]).
 pub fn mode_of(volume: Volume, m: i32) -> i32 {
-    if volume.later() && m >= 4 { m + 1 } else { m }
+    if volume.after_inf() && m >= 4 { m + 1 } else { m }
 }
 
 impl Ctx<'_> {
@@ -5315,13 +5333,13 @@ impl Ctx<'_> {
     /// When the heal, cure and revive notes fall due: in 30 frames; from
     /// Mutation on in 30 on the member's first turn (`firstTime`), else in 1.
     pub(crate) fn plan_delay(&self, me: usize) -> u16 {
-        if !self.t.volume.later() || self.ai(me).first_time { 30 } else { 1 }
+        if !self.t.volume.after_inf() || self.ai(me).first_time { 30 } else { 1 }
     }
 
     /// `CheckHealParty`'s argument from its callers: flag 1, from Mutation
     /// on the rate 100.0.
     pub(crate) fn heal_party_arg(&self) -> i32 {
-        if self.t.volume.later() { F_100 as i32 } else { 1 }
+        if self.t.volume.after_inf() { F_100 as i32 } else { 1 }
     }
 
     /// The volume's number for Infection's mode `m` ([`mode_of`]).
@@ -5332,29 +5350,31 @@ impl Ctx<'_> {
     /// The member's mode as Infection numbers it (Mutation's
     /// [`MODE_HOLD`] is not one of them).
     pub(crate) fn inf_mode(&self, m: i32) -> i32 {
-        if self.t.volume.later() && m > MODE_HOLD { m - 1 } else { m }
+        if self.t.volume.after_inf() && m > MODE_HOLD { m - 1 } else { m }
     }
 
     /// A charmed or confused member in modes 1 and 2 stops following:
-    /// halted if it was following Kite; from Mutation on halted if moving,
-    /// and no longer heading back.
+    /// halted if it was following Kite (from Mutation on if moving), and
+    /// from Japan's Vol. 3 on no longer heading back.
     fn swayed_stop(&mut self, me: usize, body: usize) {
-        if !self.t.volume.later() {
-            if self.ai(me).follow_sw {
-                self.halt(body);
-            }
-            return;
-        }
-        if self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
+        let stops = if self.t.volume.later() {
+            self.crew.spc.get(&body).is_some_and(|s| s.move_flag)
+        } else {
+            self.ai(me).follow_sw
+        };
+        if stops {
             self.halt(body);
         }
-        self.ai_mut(me).go_back_flag = false;
+        if self.t.volume.after_inf() {
+            self.ai_mut(me).go_back_flag = false;
+        }
     }
 
     /// Mutation's mode 4 ([`MODE_HOLD`]; `ActInField` 0x005a3810,
     /// `ActInDungeon` 0x005a5104): a member holding its place (strategy 6)
     /// stays and fights what comes, attacking its target while it is up and
-    /// otherwise halting; with none it looks around. Always returns 0.
+    /// otherwise halting; with none it looks around (and in Japan's Vol. 3
+    /// walks on). Always returns 0.
     fn hold(&mut self, me: usize, dungeon: bool) -> i32 {
         let body = self.ai(me).body;
         let c = self.scene.chars[body].cond;
@@ -5369,6 +5389,7 @@ impl Ctx<'_> {
             }
         }
         let moving = |ctx: &Self| ctx.crew.spc.get(&body).is_some_and(|s| s.move_flag);
+        let all = self.t.volume.later();
         if self.ai(me).target_flag != 0 {
             let own = self.ai(me).target == Some(body);
             let drop = own || {
@@ -5406,7 +5427,7 @@ impl Ctx<'_> {
             if self.reconnoiter(me) != 0 {
                 return 0;
             }
-            if moving(self) {
+            if all && moving(self) {
                 self.halt(body);
             }
         }
@@ -5451,7 +5472,7 @@ impl Ctx<'_> {
         let mut ret = 0;
         let bc = &self.scene.chars[body].cond;
         let swayed = bc[cond::CHARM] != 0 || bc[cond::CONFUSION] != 0;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
         // From Mutation on a charmed or confused member looks for a foe
         // whatever else holds it back.
         let tgt = if party_flag(&self.scene.chars[body]) != 1 || (later && swayed) {
@@ -5504,7 +5525,7 @@ impl Ctx<'_> {
         let Some(tgt) = tgt else {
             let mode = self.ai(me).mode;
             // From Mutation on a member holding its place stays too.
-            let held = self.t.volume.later() && mode == MODE_HOLD;
+            let held = self.t.volume.after_inf() && mode == MODE_HOLD;
             if mode == 1 || mode == self.mode_no(5) || held || !self.can_act(body, 0) {
                 return ret;
             }
@@ -5729,7 +5750,8 @@ impl Ctx<'_> {
     /// in docs/engine/battle.md, "The decisions"). Always returns 0.
     fn act_in(&mut self, me: usize, dungeon: bool) -> i32 {
         let body = self.ai(me).body;
-        let later = self.t.volume.later();
+        let later = self.t.volume.after_inf();
+        let all = self.t.volume.later();
         self.chat_command_execute(me);
         let c = self.scene.chars[body].cond;
         if c[cond::SLEEP] != 0 || c[cond::PARALYSIS] != 0 {
@@ -5909,7 +5931,9 @@ impl Ctx<'_> {
                 if self.ai(me).target_flag != 0 {
                     // From Mutation on a member aiming at itself lets go.
                     let own = later && self.ai(me).target == Some(body);
-                    if !own && !dungeon && self.ai(me).atk_target_cnt == 0 {
+                    // Japan's Vol. 3 alone looks around in a dungeon too.
+                    let look = !dungeon || (later && !all);
+                    if !own && look && self.ai(me).atk_target_cnt == 0 {
                         self.reconnoiter(me);
                     }
                     let t = self.ai(me).target.filter(|&t| self.scene.listed(t));
@@ -5938,7 +5962,7 @@ impl Ctx<'_> {
                         self.ai_mut(me).atk_target_cnt = 0;
                         self.aim(me, None);
                         // From Mutation on in a dungeon too.
-                        if (!dungeon || later) && !early && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
+                        if (!dungeon || all) && !early && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
                             self.halt(body);
                         }
                         if self.ai(me).strategy == 4 {
@@ -5953,7 +5977,7 @@ impl Ctx<'_> {
                     if self.reconnoiter(me) != 0 {
                         return 0;
                     }
-                    if later && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
+                    if all && self.crew.spc.get(&body).is_some_and(|s| s.move_flag) {
                         self.halt(body);
                     }
                 }
@@ -5964,7 +5988,7 @@ impl Ctx<'_> {
             4 => {
                 // From Mutation on, in a field, a charmed or confused member
                 // drops the command and fights.
-                if later && !dungeon && swayed(self) {
+                if all && !dungeon && swayed(self) {
                     self.ai_mut(me).drop_chat_cmd();
                     self.change_mode(me, 3, 0);
                     return 0;
@@ -5980,7 +6004,7 @@ impl Ctx<'_> {
                 let t = self.ai(me).target;
                 let sid = i32::from(self.ai(me).chat_cmd_skill);
                 // From Mutation on the field checks too.
-                if ((dungeon && !first) || later) && (sid == 0 || !t.is_some_and(|t| self.scene.listed(t))) {
+                if ((dungeon && !first) || all) && (sid == 0 || !t.is_some_and(|t| self.scene.listed(t))) {
                     self.change_mode(me, 3, 0);
                     return 0;
                 }
@@ -6035,7 +6059,7 @@ impl Ctx<'_> {
                 if swayed(self) {
                     // From Mutation on, in a field, the call is dropped and
                     // the member fights.
-                    if later && !dungeon {
+                    if all && !dungeon {
                         self.ai_mut(me).drop_chat_cmd();
                         self.change_mode(me, 3, 0);
                     }

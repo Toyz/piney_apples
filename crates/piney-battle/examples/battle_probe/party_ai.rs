@@ -233,7 +233,7 @@ pub(crate) fn read_ai(t: &mut Toks, key: usize) -> Result<Ai, Error> {
     for m in e.msg.iter_mut() {
         *m = read_msg(t)?;
     }
-    if crate::probe_volume().later() {
+    if crate::probe_volume().after_inf() {
         a.hit_recent = t.arg::<i16>()?;
         a.hit_max = t.arg::<i16>()?;
         a.cmd_attack_target = opt(t)?;
@@ -318,7 +318,7 @@ pub(crate) fn ai_fields(a: &Ai) -> Vec<String> {
 
 /// Mutation's new ccAI fields, after the entry.
 fn later_ai(a: &Ai) -> Vec<String> {
-    if !crate::probe_volume().later() {
+    if !crate::probe_volume().after_inf() {
         return Vec::new();
     }
     vec![a.hit_recent.to_string(), a.hit_max.to_string(), show(a.cmd_attack_target).to_string()]

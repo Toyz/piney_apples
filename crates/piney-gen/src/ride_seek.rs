@@ -1,11 +1,11 @@
-//! The riding Grunty's search in a field (Mutation on), found through its
+//! The riding Grunty's search in a field (Japan's Vol. 3 on), found through its
 //! code: the constructor's first two tables past `pcgsTbl` are the search
 //! type by kind and the range by type; from `ControlMove` to
 //! `PadLeverPower` the code builds four line tables, in the order the found,
 //! nothing, cancel and near lines are first used. None on Infection.
 
 use crate::race::{code, named, tables};
-use crate::volume::Ctx;
+use crate::volume::{Ctx, Revision, Volume};
 
 /// The search's table addresses (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -22,13 +22,24 @@ pub struct SeekAddrs {
     pub near: u32,
 }
 
-/// The search's tables on the volume (Mutation on).
+/// The search's tables on the volume (Japan's Vol. 3 on). Japan's Vol. 3 names
+/// all six; the later programs are stripped, and give them by their use.
 pub fn addrs(c: &Ctx) -> Result<SeekAddrs, String> {
-    if !c.volume.later() {
-        return Err("Infection's ride has no search".into());
+    if c.volume.revision() < Revision::OutJp {
+        return Err(format!("{}'s ride has no search", c.volume));
+    }
+    let named_va = |n: &str| c.p.symbol_named(n).map(|s| s.value).ok_or_else(|| format!("no {n}"));
+    if c.volume == Volume::OutJp {
+        return Ok(SeekAddrs {
+            types: named_va("targetTbl")?,
+            ranges: named_va("goalRangeTbl")?,
+            found: named_va("pgAutoTravelingStartMessages")?,
+            none: named_va("pgAutoTravelingNotFoundMessages")?,
+            cancel: named_va("pgAutoTravelingExitMessages")?,
+            near: named_va("pgAutoTravelingArrivalMessages")?,
+        });
     }
     let (lo, code) = code(c)?;
-    let named_va = |n: &str| c.p.symbol_named(n).map(|s| s.value).ok_or_else(|| format!("no {n}"));
     let unnamed = |v: Vec<u32>| v.into_iter().filter(|&a| !matches!(c.p.symbol_at(a, 0), Some((_, 0)))).collect();
     let ct: Vec<u32> = unnamed(tables(c, lo, named(c, lo, &code, "__ct__11ccPuccigusoFi")?));
     let (from, to) = (named_va("ControlMove__11ccPuccigusoFv")?, named_va("PadLeverPower__11ccPuccigusoFf")?);

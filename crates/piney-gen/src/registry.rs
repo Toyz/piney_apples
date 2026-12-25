@@ -1,4 +1,4 @@
-//! The Event NPC's Item List (menu 91, Mutation on), its tables found
+//! The Event NPC's Item List (menu 91, America's Mutation on), its tables found
 //! through its code: the handler `ccThMenu`'s jump table gives for 91, and
 //! its data addresses in the order the code first builds them (the
 //! completion's record, then the groups' page counts and categories).
@@ -19,10 +19,11 @@ pub struct RegistryAddrs {
     pub cats: u32,
 }
 
-/// Item List's table addresses on the volume (Mutation on).
+/// Item List's table addresses on the volume (America's
+/// Mutation on).
 pub fn addrs(c: &Ctx) -> Result<RegistryAddrs, String> {
     if !c.volume.later() {
-        return Err("Infection has no Item List".into());
+        return Err(format!("{} has no Item List", c.volume));
     }
     let (lo, code) = code(c)?;
     let f = body(lo, &code, menu_handler(c, lo, &code, 91)?);

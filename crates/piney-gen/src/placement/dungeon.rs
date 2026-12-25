@@ -72,7 +72,7 @@ const R_S0: u32 = 16;
 
 /// Story areas with a dungeon type of their own, and the same on the
 /// random path (tools/dungeon.py's FIXED_TYPES, PLAIN_FIXED_TYPES). Japan's
-/// Vol. 1, the one without a save flag, has no area 120, the first.
+/// Vol. 1 has no area 120.
 const FIXED_TYPES: [(i32, u8); 6] = [(120, 3), (66, 5), (91, 7), (16, 7), (18, 4), (21, 6)];
 const PLAIN_FIXED_TYPES: [(i32, u8); 6] = [(120, 3), (66, 1), (91, 3), (16, 3), (18, 0), (21, 2)];
 
@@ -344,7 +344,8 @@ fn edit_floors(p: &Program) -> Result<(u32, BTreeMap<i32, u32>), String> {
 /// byte at saveData+0x6772 inside the story areas' cases and takes the "E"
 /// type like EVENTAREA_INFO.flag 3 (`None` bit). Mutation on read bit 62 of
 /// the u64 at saveData+0x5ec8 before the story areas' cases and, when set,
-/// give a story area a random area's type. Japanese Vol. 1 reads no save.
+/// give a story area a random area's type. Japan's Vols. 1 and 3 read no
+/// save.
 fn save_flag(p: &Program) -> Result<SaveFlag, String> {
     let c = Code::new(p, "SetDungeonTypeFromField__9WORLD_MANFv")?;
     let save = sym(p, "saveData")?;
@@ -369,6 +370,12 @@ fn save_flag(p: &Program) -> Result<SaveFlag, String> {
         }
     }
     if base.is_empty() { Ok(SaveFlag::None) } else { Err("SetDungeonTypeFromField: no save flag".into()) }
+}
+
+/// Whether WORLD_MAN::SetDungeonTypeFromField compares with story area `n`.
+fn knows_area(p: &Program, n: i32) -> Result<bool, String> {
+    let c = Code::new(p, "SetDungeonTypeFromField__9WORLD_MANFv")?;
+    Ok(c.words.iter().any(|&w| matches!(fields(w), (0x09, 0, _, imm) if imm == n as u32)))
 }
 
 /// tools/dungeon.py's model of WORLD_MAN::SetDungeonTypeFromField:
@@ -693,7 +700,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         random,
         story,
         story_e,
-        fixed: if matches!(save_flag, SaveFlag::None) { &FIXED_TYPES[1..] } else { &FIXED_TYPES },
+        fixed: if knows_area(p, FIXED_TYPES[0].0)? { &FIXED_TYPES } else { &FIXED_TYPES[1..] },
         plain_fixed: if plain { &PLAIN_FIXED_TYPES } else { &[] },
         save_flag,
     };

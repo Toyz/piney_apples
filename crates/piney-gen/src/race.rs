@@ -1,4 +1,5 @@
-//! The Flag Race's tables (Mutation on), found through its code: the race's
+//! The Flag Race's tables (Japan's Vol. 3 on, which names them; the later
+//! programs are stripped), found through the code: the race's
 //! task is the function that names it `PG_RACE`; from it the calls lead to
 //! the object's functions, and each function's data addresses (its
 //! `lui`/`addiu` pairs into the overlay's data, strings aside) are its
@@ -6,7 +7,7 @@
 
 use piney_data::le::Le;
 
-use crate::volume::Ctx;
+use crate::volume::{Ctx, Revision, Volume};
 
 /// Every table address the race reads (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -191,13 +192,10 @@ fn find(c: &Ctx) -> Result<RaceAddrs, String> {
     let ft = tables(c, lo, fb);
     let rt = tables(c, lo, rb);
     let ht = tables(c, lo, body(lo, &code, hud));
-    // The flags: ccSetChibiGuso's one unnamed call makes them; their
-    // palettes' table holds "CLT_xpflag01c1" second.
+    // The flags: ccSetChibiGuso's one unnamed call makes them.
     let chibi = named(c, lo, &code, "ccSetChibiGuso__Fv")?;
     let entry = nth(c, chibi, 0, "flags")?;
     let et = tables(c, lo, body(lo, &code, entry));
-    let clut_name = find_text(c, b"CLT_xpflag01c1").ok_or("no CLT_xpflag01c1")?;
-    let flag_cluts = find_word(c, clut_name).ok_or("no table holds CLT_xpflag01c1")? - 4;
     let at = tables(c, lo, named(c, lo, &code, "adultMain__7ccPGusoFv")?);
     // Flag Race's menu: its data tables (main's texts and gcmn's records).
     let menu = body(lo, &code, menu_handler(c, lo, &code, 88)?);
@@ -209,7 +207,7 @@ fn find(c: &Ctx) -> Result<RaceAddrs, String> {
     let talk_rec = (mail..(mail + 24).min(talk.len())).find_map(|i| pair(talk, i)).ok_or("menu 47 builds no record")?;
     Ok(RaceAddrs {
         flag_markers: pick(&et, 0, "flags")?,
-        flag_cluts,
+        flag_cluts: flag_cluts(c)?,
         // adultMain's first table is its jump table.
         walk_kind: pick(&at, 1, "adultMain")?,
         walk_server: pick(&at, 2, "adultMain")?,
@@ -265,10 +263,54 @@ fn find_word(c: &Ctx, v: u32) -> Option<u32> {
     (0..d.len() / 4).find(|&k| d.read_le::<u32>(4 * k) == v).map(|k| o.base + (lo + 4 * k) as u32)
 }
 
-/// The race's table addresses on the volume (Mutation on).
+/// Japan's Vol. 3's, by their names there; its two tables called
+/// `markPosTbl` and the unnamed palettes by the code.
+fn by_name(c: &Ctx) -> Result<RaceAddrs, String> {
+    let at = |n: &str| c.p.symbol_named(n).map(|s| s.value).ok_or_else(|| format!("no {n}"));
+    let (lo, code) = code(c)?;
+    let markers = tables(c, lo, named(c, lo, &code, "ccSetPgFlag__Fi")?);
+    Ok(RaceAddrs {
+        kite_pos: at("playerStartPos")?,
+        kite_rot: at("playerDeg")?,
+        ride_kind: at("pgSpecTbl")?,
+        ride_server: at("pgKizokuSpecTbl")?,
+        intro_pos_kind: at("pgAdultCamPos")?,
+        intro_view_kind: at("pgAdultCamView")?,
+        intro_pos_server: at("pgKizokuCamPos")?,
+        intro_view_server: at("pgKizokuCamView")?,
+        count_height: at("cdz")?,
+        end_pos: at("playerEndPos")?,
+        ride_end_pos: at("playerGoalPos")?,
+        ride_end_rot: at("playerGoalDir")?,
+        finish_cam_pos: at("camPosGoalDef")?,
+        finish_cam_view: at("camViewGoalDef")?,
+        cup_height: at("goalz")?,
+        cup_anms: at("cupAnmTbl")?,
+        place_anms: at("txtAnmTbl")?,
+        timer_cells: at("timeDispPos")?,
+        flag_markers: *markers.first().ok_or("ccSetPgFlag builds no table")?,
+        flag_cluts: flag_cluts(c)?,
+        walk_kind: at("pgAdultNextPos")?,
+        walk_server: at("pgKizokuNextPos")?,
+        greet: at("breedRaceMsg1")?,
+        results: at("breedRaceRankMsg")?,
+        prizes: at("pgRacePrizeTbl")?,
+        prizes_gone: at("pgRacePrizeTbl2")?,
+        wallpapers: at("pgRaceWallPaperTbl")?,
+        talk: at("breedRaceMsg0")?,
+    })
+}
+
+/// The flags' palettes: the table that holds "CLT_xpflag01c1" second.
+fn flag_cluts(c: &Ctx) -> Result<u32, String> {
+    let name = find_text(c, b"CLT_xpflag01c1").ok_or("no CLT_xpflag01c1")?;
+    Ok(find_word(c, name).ok_or("no table holds CLT_xpflag01c1")? - 4)
+}
+
+/// The race's table addresses on the volume (Japan's Vol. 3 on).
 pub fn addrs(c: &Ctx) -> Result<RaceAddrs, String> {
-    if !c.volume.later() {
-        return Err("Infection has no Flag Race".into());
+    if c.volume.revision() < Revision::OutJp {
+        return Err(format!("{} has no Flag Race", c.volume));
     }
-    c.cx.race_addrs.get(c.volume, || find(c))
+    c.cx.race_addrs.get(c.volume, || if c.volume == Volume::OutJp { by_name(c) } else { find(c) })
 }

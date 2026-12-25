@@ -34,7 +34,7 @@ pub struct EquipBefore {
 pub struct Battle {
     /// `skillTbl`: `ccGetSkillParam(i)`.
     pub skills: &'static [SkillParam],
-    /// `BossSkillTbl`: 79 from Mutation on.
+    /// `BossSkillTbl`: 79 from Mutation on (72 on Japan's Vol. 3, its own size).
     pub boss_skills: &'static [SkillParam],
     /// `enemyTbl`
     pub enemies: &'static [EnemyTable],

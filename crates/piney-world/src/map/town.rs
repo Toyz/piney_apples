@@ -191,7 +191,7 @@ impl TownMap {
         def: &'static MinimapDef,
         stem: &str,
     ) -> piney_data::Result<TownMap> {
-        let later = volume.later();
+        let later = volume.after_inf();
         let (signs, tex_name, (stepw, steph)) = (def.signs.name(), def.tex, def.step);
         // Infection's Dun Loireag puts its arrow on the font layer; a later
         // volume's puts its map and racers on layers of the class's own, as

@@ -234,7 +234,7 @@ pub enum SaveFlag {
     /// Mutation on: bit `bit` of the u64 at `saveData+offset` sends a story
     /// area down the random-area path, the fixed areas taking `plain_fixed`.
     RandomPath { offset: u32, bit: u32 },
-    /// Japanese Vol. 1 reads none.
+    /// Japan's Vols. 1 to 3 read none.
     None,
 }
 

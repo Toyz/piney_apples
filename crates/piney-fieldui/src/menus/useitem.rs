@@ -358,7 +358,7 @@ fn open_info(m: &mut MenuCtrl, x: &mut Ctx, info: Info) {
         Info::EpitaphUnknown => m.open_info(x, [Some(&t.epitaph_unknown), None, None, None]),
         Info::InstallWarn => {
             let w = &t.install_warn;
-            let third = (!x.texts.volume.early()).then_some(&w[2][..]);
+            let third = (!x.texts.volume.japan()).then_some(&w[2][..]);
             m.open_info(x, [Some(&w[0]), Some(&w[1]), third, None]);
         }
         Info::NoGrunty => {

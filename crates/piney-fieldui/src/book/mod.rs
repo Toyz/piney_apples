@@ -202,8 +202,10 @@ pub struct Env {
     /// Mutation's book.cpp, which the later volumes keep: three more
     /// members and six more NPCs on book III, list buttons further right.
     pub later: bool,
-    /// Japan's Vols. 1 and 2 ([`Volume::early`]): their own layouts, and
-    /// every number in full width with its unit after it.
+    /// A Japanese disc: its own layouts, and every number in full width
+    /// with its unit after it.
+    pub japan: bool,
+    /// Japan's Vols. 1 and 2 ([`Volume::early`]): the help at once.
     pub early: bool,
 }
 
@@ -222,6 +224,7 @@ impl Env {
             world: piney_data::tables::world::of(v),
             volume: v,
             later: v.later(),
+            japan: v.japan(),
             early: v.early(),
         }
     }
@@ -242,22 +245,22 @@ impl Env {
         self.volume.revision() >= Revision::Out
     }
 
-    /// The font its numbers are in: `ccKanji`'s kt 1, 0 as the text on Japan's
-    /// Vols. 1 and 2.
+    /// The font its numbers are in: `ccKanji`'s kt 1, 0 as the text in
+    /// Japanese.
     fn number_kt(&self) -> Kt {
-        if self.early { Kt::SmallProportional } else { Kt::SmallFixed }
+        if self.japan { Kt::SmallProportional } else { Kt::SmallFixed }
     }
 
-    /// `ascii`, a number as `sprintf` wrote it, as the disc shows it: on
-    /// Japan's Vols. 1 and 2 in full width with its `unit`.
+    /// `ascii`, a number as `sprintf` wrote it, as the disc shows it: in
+    /// Japanese in full width with its `unit`.
     fn number(&self, ascii: &str, unit: &str) -> Vec<u8> {
-        if self.early { [full_width(ascii.as_bytes()), encode(unit)].concat() } else { ascii.as_bytes().to_vec() }
+        if self.japan { [full_width(ascii.as_bytes()), encode(unit)].concat() } else { ascii.as_bytes().to_vec() }
     }
 
     /// `n` and `unit` (`"%d%s"`) in a line of text.
     fn count(&self, n: i32, unit: &str) -> Vec<u8> {
         let digits = n.to_string().into_bytes();
-        [if self.early { full_width(&digits) } else { digits }, encode(unit)].concat()
+        [if self.japan { full_width(&digits) } else { digits }, encode(unit)].concat()
     }
 
     /// Where a list page puts its button: x 61, 71 from Mutation on.
@@ -422,7 +425,7 @@ impl Book {
         };
         let shown = self.sel + self.scroll.all_index;
         // The cursor's cells and a list's scroll bar, by disc.
-        let by = |america, japan| if env.early { japan } else { america };
+        let by = |america, japan| if env.japan { japan } else { america };
         match self.ty {
             0 => cursor(self, 16, self.sel),
             1 => cursor(self, by(19, 23), self.sel),

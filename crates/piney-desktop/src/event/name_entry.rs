@@ -1425,7 +1425,7 @@ impl NameEntry {
         let on = |v| eef::to_int(eef::add(eef::from_int(v), 20.0));
         self.logic.disp_cur = (if self.logic.kanji.open { x } else { on(x) }, on(y));
         let t = self.logic.trans;
-        if t != 0 || region::japan(self.logic.volume) {
+        if t != 0 || self.logic.volume.early() {
             let (x, y) = self.logic.disp_cur;
             self.select_cursor(eef::from_int(x), eef::from_int(y), 1, 1, t, 1);
             self.windows.send(ctx);
@@ -1703,7 +1703,8 @@ impl NameEntry {
                     w.tab_square(27, 7, i32::from(l.now_mode), i32::from(MODES), 4, &view);
                     if l.kanji.open {
                         w.at(fi(lx - 14), fi(ly - 14));
-                        w.scroll_bar(27, 7, l.kanji.top, self.texts.kanji.lines(), &view);
+                        let over = if l.volume.early() { 0.0 } else { 0.5 };
+                        w.scroll_bar(27, [7, l.kanji.top, self.texts.kanji.lines()], over, &view);
                     }
                 } else {
                     w.square(27, 7, &view);

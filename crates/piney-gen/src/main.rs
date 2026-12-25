@@ -86,10 +86,15 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                 current &= render::write_or_check(&text, &out.join(file), check)?;
                 Ok(())
             };
-            for g in groups.iter() {
-                if only.as_deref().is_some_and(|o| o != g.name) {
-                    continue;
-                }
+            // Every group read before a file is written: one run names each
+            // fault.
+            let wanted = || groups.iter().filter(|g| only.as_deref().is_none_or(|o| o == g.name));
+            let faults: Vec<String> =
+                wanted().flat_map(|g| volume::READ.map(|v| cx.extract(g, v).err())).flatten().collect();
+            if !faults.is_empty() {
+                return Err(faults.join("\n"));
+            }
+            for g in wanted() {
                 put(formatted(render::render(cx, g))?, &format!("{}.rs", g.name))?;
                 // The group's values: the tools' and checks' copy.
                 for v in volume::READ {

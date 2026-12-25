@@ -1932,7 +1932,8 @@ impl DungeonArea {
     /// ([`special::event_branch`]): a banned room rebuilds the room left and
     /// answers -100; areas 108, 73, 47, 66, 46 and 27 answer -255 (a way out).
     /// Areas 52 and 88 have doors that lead elsewhere
-    /// ([`DungeonArea::warp_from`]). `clear(f, i)` is the entry control's
+    /// ([`DungeonArea::warp_from`]), 88 until event 260 is done (Infection,
+    /// which has no such area, does not ask). `clear(f, i)` is the entry control's
     /// `ccCheckActiveObject(f, i)` for the room it builds (its doors shut when
     /// an enemy or magic circle belongs to it); `save` holds the area bans.
     pub fn goto_next_room(
@@ -2035,7 +2036,8 @@ impl DungeonArea {
             }
         }
         wm.warp_flag = false;
-        if let Some((at, to)) = self.warp_from(level, here, next) {
+        let straight = self.event_area == 88 && save.event_flag(260) & piney_data::save::EVENT_DONE != 0;
+        if !straight && let Some((at, to)) = self.warp_from(level, here, next) {
             wm.warp_flag = true;
             self.position = at;
             self.set_room_with(level, to, clear(level as i32, to as i32), rng);

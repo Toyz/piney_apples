@@ -512,8 +512,9 @@ fn sext16(w: u32) -> i128 {
 /// reads it: the function at Infection's `caller` calls, as its `nth`
 /// callee without a name (from 0, in the order of the calls), a function
 /// Infection lacks, whose first `lui`/`addiu` pair builds the table's
-/// address.
-fn callee_table(caller: u32, nth: usize, layout: Layout) -> CustomFn {
+/// address. `own` is the callee's name where the program has it (Japan's
+/// Vol. 3).
+fn callee_table(caller: u32, nth: usize, own: &'static str, layout: Layout) -> CustomFn {
     Rc::new(move |c| {
         let f = find(c, caller, None)?;
         let size = match c.p.symbol_at(f, 0) {
@@ -530,7 +531,10 @@ fn callee_table(caller: u32, nth: usize, layout: Layout) -> CustomFn {
                 }
             }
         }
-        let t = *unnamed.get(nth).ok_or_else(|| format!("0x{f:08x} makes {} unnamed calls", unnamed.len()))?;
+        let t = match c.p.symbol_named(own) {
+            Some(s) => s.value,
+            None => *unnamed.get(nth).ok_or_else(|| format!("0x{f:08x} makes {} unnamed calls", unnamed.len()))?,
+        };
         for k in 0..64 {
             let (w, x) = (c.p.u32(t + 4 * k)?, c.p.u32(t + 4 * k + 4)?);
             if w == 0x03e0_0008 {
@@ -550,30 +554,14 @@ fn callee_table(caller: u32, nth: usize, layout: Layout) -> CustomFn {
 /// `game.field` 0-31 and every skill below 512; the rows it answers (none
 /// where the row lacks a file or texture). None where `CinemaOn` is
 /// followed by a named function (`CinemaOff`: Infection, Mutation).
+/// Japan's Vol. 3 has the lookup by its name, `ccGetCinemaSkillName2`.
 fn cinema_skill_rows(c: &Ctx) -> Read {
     use piney_eemu::cpu::Features;
     const GAME: u32 = 0x0100_0000;
-    let on = find(c, 0x0046_A9B0, None)?;
-    let size = match c.p.symbol_at(on, 0) {
-        Some((s, 0)) => s.size,
-        _ => return Err(format!("no function starts at 0x{on:08x}")),
-    };
-    let next = (on + size + 15) & !15;
-    if matches!(c.p.symbol_at(next, 0), Some((_, 0))) {
+    let named = c.p.symbol_named("ccGetCinemaSkillName2__Fi").map(|s| s.value);
+    let Some(f) = named.map_or_else(|| cinema_skill_lookup(c), |f| Ok(Some(f)))? else {
         return Ok(Value::List(Vec::new()));
-    }
-    let mut look = None;
-    for k in 0..64 {
-        let w = c.p.u32(next + 4 * k)?;
-        if w >> 26 == 3 {
-            look = Some((w & 0x03ff_ffff) << 2);
-            break;
-        }
-        if w == 0x03e0_0008 {
-            break;
-        }
-    }
-    let f = look.ok_or_else(|| format!("0x{next:08x} calls nothing"))?;
+    };
     // `game`: the first `lw $vN, off($gp)`.
     let gp = c.p.gp.ok_or("no $gp")?;
     let mut game = None;
@@ -606,6 +594,30 @@ fn cinema_skill_rows(c: &Ctx) -> Read {
         }
     }
     Ok(Value::List(out))
+}
+
+/// The lookup the function after `CinemaOn` calls first, if that one has no
+/// name.
+fn cinema_skill_lookup(c: &Ctx) -> Result<Option<u32>, String> {
+    let on = find(c, 0x0046_A9B0, None)?;
+    let size = match c.p.symbol_at(on, 0) {
+        Some((s, 0)) => s.size,
+        _ => return Err(format!("no function starts at 0x{on:08x}")),
+    };
+    let next = (on + size + 15) & !15;
+    if matches!(c.p.symbol_at(next, 0), Some((_, 0))) {
+        return Ok(None);
+    }
+    for k in 0..64 {
+        let w = c.p.u32(next + 4 * k)?;
+        if w >> 26 == 3 {
+            return Ok(Some((w & 0x03ff_ffff) << 2));
+        }
+        if w == 0x03e0_0008 {
+            break;
+        }
+    }
+    Err(format!("0x{next:08x} calls nothing"))
 }
 
 /// The pages `ccUseItemRequest` (gcmn 0x0057aa80) shows for important
@@ -648,9 +660,9 @@ fn by_char(k: usize) -> Layout {
     array_by(opt(cstr()), Rc::new(move |c: &Ctx| Ok(k * if c.volume == Volume::Qua { 22 } else { 19 })))
 }
 
-fn remark(name: &'static str, caller: u32, nth: usize, doc: &'static str) -> Entry {
+fn remark(name: &'static str, caller: u32, nth: usize, own: &'static str, doc: &'static str) -> Entry {
     let rows = || by_char(1);
-    derived(name, custom(callee_table(caller, nth, rows()), rows()), GCMN, doc)
+    derived(name, custom(callee_table(caller, nth, own, rows()), rows()), GCMN, doc)
         .absent(Volume::Inf, Value::List(Vec::new()))
 }
 
@@ -1339,10 +1351,9 @@ fn stfroll_line() -> Layout {
 
 fn stfroll(cx: &Gen) -> Group {
     let none = || Value::List(Vec::new());
-    let qua_only = |e: Entry| e.absent(Volume::Inf, none()).absent(Volume::Mut, none()).absent(Volume::Out, none());
-    let qua_only_va = |e: Entry| {
-        e.absent(Volume::Inf, Value::Int(0)).absent(Volume::Mut, Value::Int(0)).absent(Volume::Out, Value::Int(0))
-    };
+    let others = [Volume::Inf, Volume::Mut, Volume::Out, Volume::OutJp];
+    let qua_only = |e: Entry| others.into_iter().fold(e, |e, v| e.absent(v, none()));
+    let qua_only_va = |e: Entry| others.into_iter().fold(e, |e, v| e.absent(v, Value::Int(0)));
     let lines = || array_through(stfroll_line(), Rc::new(|r: &Value| r.list()[2] == Value::None));
     group(
         "stfroll",
@@ -1610,7 +1621,8 @@ fn game() -> Group {
             "`ccThMother`'s pause with no controller: \"P A U S E\" and the START line.",
         )
         .absent(Volume::InfJp, Value::List(Vec::new()))
-        .absent(Volume::MutJp, Value::List(Vec::new())),
+        .absent(Volume::MutJp, Value::List(Vec::new()))
+        .absent(Volume::OutJp, Value::List(Vec::new())),
     ])
 }
 
@@ -1639,7 +1651,8 @@ fn fieldui(cx: &Gen) -> Group {
             // Then Item List's (menu 91): its messages and its pages' titles.
             derived("item_list_str", item_list_str(), GCMN, "Item List's messages (MUT main 0x00353d70).")
                 .after("help", 64)
-                .absent(Volume::Inf, Value::List(vec![Value::List(Vec::new()); 4])),
+                .absent(Volume::Inf, Value::List(vec![Value::List(Vec::new()); 4]))
+                .absent(Volume::OutJp, Value::List(vec![Value::List(Vec::new()); 4])),
             derived(
                 "item_list_tags",
                 array(text_lines(6), 4),
@@ -1647,7 +1660,8 @@ fn fieldui(cx: &Gen) -> Group {
                 "Item List's page titles by group, a piece a page (MUT main 0x00353d80).",
             )
             .after("help", 80)
-            .absent(Volume::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new()))
+            .absent(Volume::OutJp, Value::List(Vec::new())),
             e("dead_info", 0x0037_7E6C, ptr(cstr()), GCMN, "`deadInfo`"),
             e("new_mail", 0x0037_7E8C, ptr(cstr()), GCMN, "`newMailStr`"),
             e("kyvia_status", 0x0037_7E90, text_lines(8), GCMN, "`kyviaStatusStr`: eight pieces."),
@@ -1966,11 +1980,13 @@ fn fieldui(cx: &Gen) -> Group {
                 "breeder_str",
                 0x0037_7E24,
                 custom(
-                    Rc::new(|c| text_lines(if c.volume.later() { 5 } else { 3 }).read(c, find(c, 0x0037_7E24, GCMN)?)),
+                    Rc::new(|c| {
+                        text_lines(if c.volume.after_inf() { 5 } else { 3 }).read(c, find(c, 0x0037_7E24, GCMN)?)
+                    }),
                     text_lines(5),
                 ),
                 GCMN,
-                "`breederMenuStr`: the breeder's rows (from Mutation on also Flag Race and Rankings).",
+                "`breederMenuStr`: the breeder's rows (from Japan's Vol. 3 on also Flag Race and Rankings).",
             ),
             // From Mutation on, the Flag Race's tables (MUT gcmn 0x005ff9f0,
             // 0x005ffa20: by `game.server - 1`); none on Infection.
@@ -2102,7 +2118,7 @@ fn battle(cx: &Gen) -> Group {
                 0x0069_6CE0,
                 array_by(skill(cx), later(61, 79)),
                 GCMN,
-                "`BossSkillTbl`: 79 from Mutation on.",
+                "`BossSkillTbl`: 79 from Mutation on (72 on Japan's Vol. 3, its own size).",
             ),
             e("enemies", 0x005F_1E70, array(ty(cx, "ccEnemyTable", enemy_over()), 303), GCMN, "`enemyTbl`"),
             e(
@@ -3184,12 +3200,12 @@ fn stream_data(cx: &Gen) -> Layout {
     ty(cx, "STREAMDATA", vec![])
 }
 
-/// The streams each volume numbers: 134 on Infection, 140 from Mutation on
-/// (six inserted before `str6100`, which moves from 106 to 112, and the
-/// shared `STRSUB` ones from 126 to 138). `streamTbl`, `streamTblE` and
+/// The streams each volume numbers: 134 on Infection, 140 from Japan's
+/// Vol. 3 on (six inserted before `str6100`, which moves from 106 to 112,
+/// and the shared `STRSUB` ones from 126 to 138). `streamTbl`, `streamTblE` and
 /// `strSndTbl` have as many rows; the code indexes them unchecked.
 fn streams() -> CountFn {
-    later(134, 140)
+    Rc::new(|c| Ok(if c.volume.after_inf() { 140 } else { 134 }))
 }
 
 /// `streamTbl[]` (or `streamTblE`): each stream's list, its header and
@@ -3300,7 +3316,7 @@ fn event_obj_row(c: &Ctx, at: u32) -> Read {
 /// mapped: Infection's 22 rows run into other data).
 fn demo_func(c: &Ctx, scene: &[u8]) -> Result<Option<Vec<u32>>, String> {
     let t = find(c, 0x0034_F420, None)?;
-    for k in 0..64 {
+    for k in 0..128 {
         let name = c.p.u32(t + 8 * k)?;
         if name == 0 || !c.p.mapped(name) {
             return Ok(None);
@@ -3413,7 +3429,8 @@ fn race() -> Group {
     )
 }
 
-/// The Flag Race's texts after `helpStr`, as its menus split them.
+/// The Flag Race's texts after `helpStr`, as its menus split them. Japan's
+/// marks for a Grunty's worth end the line of its specs.
 fn race_str() -> Layout {
     let names = [
         ("cost", 2),
@@ -3423,13 +3440,13 @@ fn race_str() -> Layout {
         ("start", 1),
         ("paused", 1),
         ("quit", 1),
-        ("record", 3),
+        ("record", 4),
         ("rankings", 1),
         ("colon", 1),
         ("specs", 1),
-        ("stars", 1),
     ];
-    let fields = names.iter().enumerate().map(|(k, &(n, l))| (n, 4 * k as u32, text_lines(l))).collect();
+    let mut fields: Vec<_> = names.iter().enumerate().map(|(k, &(n, l))| (n, 4 * k as u32, text_lines(l))).collect();
+    fields.push(("stars", 44, Layout::PtrOrEmpty(Box::new(lines(1)))));
     strukt("RaceStr", 48, fields, "The Flag Race's texts: each its pieces (`ccKanjiStrSeparate`).")
 }
 
@@ -3464,12 +3481,12 @@ fn registry() -> Group {
     group(
         "registry",
         "Registry",
-        "The Event NPC's Item List (menu 91; Mutation on; found through its code).",
+        "The Event NPC's Item List (menu 91; America's Mutation on; found through its code).",
         entries
             .into_iter()
             .map(|(n, l, d)| {
-                derived(n, l, GCMN, d)
-                    .absent(Volume::Inf, if n.ends_with("_va") { Value::Int(0) } else { Value::List(Vec::new()) })
+                let none = if n.ends_with("_va") { Value::Int(0) } else { Value::List(Vec::new()) };
+                derived(n, l, GCMN, d).absent(Volume::Inf, none.clone()).absent(Volume::OutJp, none)
             })
             .collect(),
     )
@@ -3577,9 +3594,9 @@ fn opening_events(c: &Ctx) -> Read {
 /// The opening's texts: after each `lb $v0, -0x7bd5($at)` in
 /// `Func_str0710` (`saveData.parodyFlag`), the two strings it builds in
 /// $a1, the normal one then Parody Mode's; cue 700's, then cue 710's. By
-/// their names on Japan's Vol. 2, whose code is laid out otherwise.
+/// their names on Japan's Vols. 2 and 3, whose code is laid out otherwise.
 fn opening_text(c: &Ctx) -> Read {
-    if c.volume == Volume::MutJp {
+    if matches!(c.volume, Volume::MutJp | Volume::OutJp) {
         let names = ["str0710mes00", "str0710mes00p", "str0710mes01", "str0710mes01p"];
         return names.into_iter().map(|n| named(n, cstr())(c)).collect::<Result<_, _>>().map(Value::List);
     }
@@ -4322,14 +4339,15 @@ fn world(cx: &Gen) -> Group {
                 "sign_weapon_names",
                 custom(Rc::new(sign_weapon_names), array(opt(cstr()), 0)),
                 GCMN,
-                "From Mutation on, the sign PCs' weapons: `npcTbl` rows 180 on (MUT gcmn 0x0061c280).",
+                "From America's Mutation on, the sign PCs' weapons: `npcTbl` rows 180 on (MUT gcmn 0x0061c280).",
             )
-            .absent(Volume::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new()))
+            .absent(Volume::OutJp, Value::List(Vec::new())),
             derived(
                 "search_marks",
                 custom(Rc::new(search_marks), array(opt(array(fixed(I8, 4), 0)), 0)),
                 GCMN,
-                "From Mutation on, the SEARCH PCs' `markPos` by row - 159 and stage (`eventStatus[row - 117]`): a start landmark, the first target, then, from stage 5, the dummy (MUT gcmn 0x0061c890).",
+                "From Japan's Vol. 3 on, the SEARCH PCs' `markPos` by row - 159 and stage (`eventStatus[row - 117]`): a start landmark, the first target, then, from stage 5, the dummy (MUT gcmn 0x0061c890).",
             )
             .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
@@ -4342,16 +4360,17 @@ fn world(cx: &Gen) -> Group {
                     names_until_null(),
                 ),
                 GCMN,
-                "From Mutation on, the dummies a SEARCH PC stands at from stage 5, by its `markPos[0]` (MUT gcmn 0x0061c8c0).",
+                "From Japan's Vol. 3 on, the dummies a SEARCH PC stands at from stage 5, by its `markPos[0]` (MUT gcmn 0x0061c8c0).",
             )
             .absent(Volume::Inf, Value::List(Vec::new())),
             derived(
                 "walk_extra_rows",
                 custom(Rc::new(walk_extra_rows), array(I32, 0)),
                 MAIN,
-                "From Mutation on, the rows `ccRegisterRandomNpc` draws past the fifty walking PCs, from index 50 (MUT main 0x0032ef10).",
+                "From America's Mutation on, the rows `ccRegisterRandomNpc` draws past the fifty walking PCs, from index 50 (MUT main 0x0032ef10).",
             )
-            .absent(Volume::Inf, Value::List(Vec::new())),
+            .absent(Volume::Inf, Value::List(Vec::new()))
+            .absent(Volume::OutJp, Value::List(Vec::new())),
             derived(
                 "rtpc_anms",
                 custom(Rc::new(rtpc_anms), array(array(opt(cstr()), 0), 0)),
@@ -5069,7 +5088,8 @@ fn voice(cx: &Gen) -> Group {
                 "`evVoiceFileE`: the same in `VOICE_E`; from Mutation on one more, `MIAE.BIN` (20).",
             )
             .absent(Volume::InfJp, Value::List(Vec::new()))
-            .absent(Volume::MutJp, Value::List(Vec::new())),
+            .absent(Volume::MutJp, Value::List(Vec::new()))
+            .absent(Volume::OutJp, Value::List(Vec::new())),
             derived(
                 "events",
                 custom(
@@ -5618,23 +5638,38 @@ fn party_chat() -> Group {
                 "physical_tolerance",
                 0x0059_0790,
                 1,
-                "From Mutation on, `ChatMessageAttack`'s line for a foe immune to physical attacks.",
+                "ChatMessagePhysicGuard__4ccAIFv",
+                "From Japan's Vol. 3 on, `ChatMessageAttack`'s line for a foe immune to physical attacks.",
             ),
-            remark("magic_tolerance", 0x0059_0790, 2, "The same for magic."),
+            remark("magic_tolerance", 0x0059_0790, 2, "ChatMessageMagicGuard__4ccAIFv", "The same for magic."),
             remark(
                 "use_item",
                 0x0058_9410,
                 2,
-                "From Mutation on, `ccAI::UseItem`'s line as a member uses an item (`#a` its name).",
+                "ChatMessageUseItem__4ccAIFi",
+                "From Japan's Vol. 3 on, `ccAI::UseItem`'s line as a member uses an item (`#a` its name).",
             ),
-            remark("use_last_item", 0x0058_9410, 1, "The same when it was the member's last."),
+            remark(
+                "use_last_item",
+                0x0058_9410,
+                1,
+                "ChatMessageUseLastItem__4ccAIFi",
+                "The same when it was the member's last.",
+            ),
             remark(
                 "only_buff",
                 0x0058_5C70,
                 2,
-                "From Mutation on, `ChatCommandBuffPlz`'s line from a member with no other buff to cast.",
+                "ChatMessageOutOfBuff__4ccAIFv",
+                "From Japan's Vol. 3 on, `ChatCommandBuffPlz`'s line from a member with no other buff to cast.",
             ),
-            remark("only_debuff", 0x0058_57C0, 1, "The same for `ChatCommandDeBuffPlz` and debuffs."),
+            remark(
+                "only_debuff",
+                0x0058_57C0,
+                1,
+                "ChatMessageOutOfDebuff__4ccAIFv",
+                "The same for `ChatCommandDeBuffPlz` and debuffs.",
+            ),
             e("attribute_str", 0x0065_4030, array(ptr(cstr()), 8), GCMN, "`attributeStrTbl`: the elements' names."),
             e("attribute_str2", 0x0065_4050, array(ptr(cstr()), 8), GCMN, "`attributeStrTbl2`"),
         ],

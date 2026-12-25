@@ -15,6 +15,7 @@ fn walk_layouts<'a>(l: &'a Layout, out: &mut Vec<&'a Layout>) {
         Layout::Fixed { inner, .. }
         | Layout::CountedPtr { inner, .. }
         | Layout::Ptr(inner)
+        | Layout::PtrOrEmpty(inner)
         | Layout::Opt(inner)
         | Layout::Array { inner, .. }
         | Layout::Keyed { inner, .. } => walk_layouts(inner, out),
@@ -99,7 +100,10 @@ fn write_field(expr: &str, at: &At, l: &Layout, depth: usize) -> Vec<String> {
 fn plain(l: &Layout) -> bool {
     match l {
         Layout::Num(_) | Layout::Bits { .. } | Layout::Float | Layout::Func(_) | Layout::Addr | Layout::Omit => true,
-        Layout::Fixed { inner, empty: None, .. } | Layout::Opt(inner) | Layout::Ptr(inner) => plain(inner),
+        Layout::Fixed { inner, empty: None, .. }
+        | Layout::Opt(inner)
+        | Layout::Ptr(inner)
+        | Layout::PtrOrEmpty(inner) => plain(inner),
         Layout::Keyed { inner, .. } => plain(inner),
         Layout::Custom { layout, .. } => plain(layout),
         Layout::Struct(s) => s.fields.iter().all(|f| plain(&f.2)),
@@ -112,7 +116,7 @@ fn plain(l: &Layout) -> bool {
 fn long_array(l: &Layout) -> bool {
     match l {
         Layout::Fixed { n, empty: None, .. } => *n > 32,
-        Layout::Keyed { inner, .. } | Layout::Ptr(inner) => long_array(inner),
+        Layout::Keyed { inner, .. } | Layout::Ptr(inner) | Layout::PtrOrEmpty(inner) => long_array(inner),
         Layout::Custom { layout, .. } => long_array(layout),
         _ => false,
     }
@@ -176,6 +180,7 @@ pub fn structs_of(g: &Group) -> Vec<Rc<StructDef>> {
             Layout::Fixed { inner, .. }
             | Layout::CountedPtr { inner, .. }
             | Layout::Ptr(inner)
+            | Layout::PtrOrEmpty(inner)
             | Layout::Opt(inner)
             | Layout::Array { inner, .. }
             | Layout::Keyed { inner, .. } => walk(inner, out, g),

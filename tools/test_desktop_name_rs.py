@@ -56,7 +56,7 @@ UP, RIGHT, DOWN, LEFT, START = 0x1000, 0x2000, 0x4000, 0x8000, 0x800
 CTOR, MAIN, SINIT, DRAW_WINDOW = inf_va(0x00419520), inf_va(0x00414310), inf_va(0x00469e60), inf_va(0x00415ed0)
 # The class as Infection has it, at this disc's own offsets.
 AT = functools.partial(volume.member, "NameEntry_Control")
-KANJI, KANJI_TYPE = (0xE0, volume.member("ccKanji", 0xd4)) if volume.JAPAN else (0xE8, 0xD4)
+KANJI, KANJI_TYPE = (0xE0, volume.member("ccKanji", 0xd4)) if volume.EARLY else (0xE8, 0xD4)
 KANJI_FLG = AT(0x204) if volume.JAPAN else None
 # spcParam[0]: the name pointer LoadGame sets, maxHP, maxSP.
 SPC_NAME, SPC_HP, SPC_SP = 0x7488, 0x74ac, 0x74ae

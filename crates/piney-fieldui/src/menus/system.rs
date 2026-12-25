@@ -178,7 +178,7 @@ pub fn help(m: &mut MenuCtrl, x: &mut Ctx) {
     let mut a1 = i32::from(m.list().select);
     let lines = match m.menu {
         12 => {
-            // Six rows on Japan's Vols. 1 and 2, eight on the others.
+            // Six rows in Japanese, eight in English.
             a1 = a1.clamp(0, x.texts.option_help.len() as i32 - 1);
             x.texts.option_help.get(a1 as usize)
         }

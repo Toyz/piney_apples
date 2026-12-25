@@ -647,7 +647,7 @@ pub enum CondFx {
 /// view, in which Kite shows none (Japan's Vols. 1 and 2 do not ask). The order
 /// is in docs/engine/battle.md ("Which condition shows").
 pub fn disp_condition_effect(ch: &mut Char, ep: Option<i32>, shown: bool, eye: bool, volume: Volume) -> CondFx {
-    let later = volume.later();
+    let later = volume.after_inf();
     let eye = eye && !volume.early();
     let dead = ch.cond[cond::DEAD];
     if dead != 0 && dead != 1 {

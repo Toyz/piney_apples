@@ -21,11 +21,12 @@ fn image(volume: &str) -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-const VOLUMES: [(&str, Dialect, usize); 6] = [
+const VOLUMES: [(&str, Dialect, usize); 7] = [
     ("infection-jp", Dialect::InfectionJp, 176),
     ("mutation-jp", Dialect::MutationJp, 187),
     ("infection", Dialect::Infection, 192),
     ("mutation", Dialect::Mutation, 196),
+    ("outbreak-jp", Dialect::OutbreakJp, 196),
     ("outbreak", Dialect::Outbreak, 199),
     ("quarantine", Dialect::Quarantine, 206),
 ];

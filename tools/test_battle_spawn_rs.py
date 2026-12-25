@@ -2778,8 +2778,8 @@ def enter_motion(h):
         a = h.sym(n)
         saved.setdefault(a, m.hooks.get(a))
         m.hooks[a] = f
-    if volume.LATER:      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
-        a, rec = volume.callee("Influence__FP6ccChar", 0), h.g.record
+    if volume.AFTER_INF:  # the AI's record of the hit
+        a, rec = volume.note_hit(), h.g.record
         saved.setdefault(a, m.hooks.get(a))
         m.hooks[a] = lambda mm, ai, v, *_: rec("NoteHit", ai, v)
     for n in ("main__7ccEnemyFv", "EntryAffect__6ccCharFP6ccCharssss"):

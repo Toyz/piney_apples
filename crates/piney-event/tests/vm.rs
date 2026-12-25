@@ -26,10 +26,11 @@ struct Disc {
     text: OnceLock<InitText>,
 }
 
-static DISCS: [Disc; 3] = [
+static DISCS: [Disc; 4] = [
     Disc::new(Volume::Inf, "infection/infection.iso", include_str!("vm_fixture.txt")),
     Disc::new(Volume::InfJp, "infection-jp/infection-jp.iso", include_str!("vm_fixture_jp.txt")),
     Disc::new(Volume::MutJp, "mutation-jp/mutation-jp.iso", include_str!("vm_fixture_mut_jp.txt")),
+    Disc::new(Volume::OutJp, "outbreak-jp/outbreak-jp.iso", include_str!("vm_fixture_out_jp.txt")),
 ];
 
 impl Disc {

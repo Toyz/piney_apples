@@ -321,11 +321,12 @@ fn the_grunty_flute_rides_and_dismounts() {
     let _ = MapKind::Field;
 }
 
-/// Japan's Vol. 1: the Grunty stands while Kite looks about from its back,
-/// Cross leaves the eye view first and dismounts next, whichever button
-/// cancels, and the Grunty's body stays in the collision through the fade.
+/// Japan's Vol. 1: the flute's menu waits open through the ride
+/// (`ccUseItemRequest`, INFJ gcmn 0x005289d0), so L2 is dead in the saddle;
+/// Cross gets off whichever button cancels, and the Grunty's body stays in
+/// the collision through the fade.
 #[test]
-fn japans_first_grunty_stands_in_the_eye_view() {
+fn japans_first_grunty_lets_go_by_cross_alone() {
     if crate::testing::check_disc(Volume::InfJp).is_none() {
         return;
     }
@@ -344,14 +345,11 @@ fn japans_first_grunty_stands_in_the_eye_view() {
     let body_on = |s: &Session| area(s).world().combat().ride.obj.as_ref().unwrap().ride.hit.sw;
     step(&mut s, Buttons::NONE, 0, 40);
     step(&mut s, Buttons::NONE, 128, 60);
-    step(&mut s, Buttons::L2, 128, 1);
+    let there = step(&mut s, Buttons::L2, 128, 1).ride_pos;
     let l = step(&mut s, Buttons::NONE, 0, 30);
-    assert!(eye(&s), "L2 looks from Kite's eyes");
-    let there = l.ride_pos;
-    assert_eq!(step(&mut s, Buttons::NONE, 0, 30).ride_pos, there, "it stands");
-    step(&mut s, Buttons::CROSS, 128, 1);
-    let l = step(&mut s, Buttons::NONE, 128, 20);
-    assert!(l.main_on && !eye(&s), "Cross only leaves the eye view: {l:?}");
+    assert!(l.menu != -1 && !eye(&s), "L2 changes nothing: {l:?}");
+    assert!(dist(l.ride_pos, there) > 50.0, "it runs on");
+    step(&mut s, Buttons::NONE, 128, 20);
     let l = step(&mut s, Buttons::CIRCLE, 128, 20);
     assert!(l.main_on, "Circle is nothing here: {l:?}");
     step(&mut s, Buttons::CROSS, 128, 1);
@@ -359,6 +357,32 @@ fn japans_first_grunty_stands_in_the_eye_view() {
     assert!(body_on(&s), "in the collision until it is deleted");
     let l = step(&mut s, Buttons::NONE, 128, 40);
     assert!(!l.riding && !l.obj && l.kite_drawn, "{l:?}");
+}
+
+/// L2 with a menu open (`cameraMain` asks `CheckMenuType`): the view stays,
+/// and it changes once the menu is shut.
+#[test]
+fn an_open_menu_keeps_l2_from_the_camera() {
+    let Some((mut s, _)) = in_field() else { return };
+    let mut pad = Pad::default();
+    let mut step = |s: &mut Session, b: Buttons, n: u32| {
+        for k in 0..n {
+            pad.read(&raw(if k == 0 { b } else { Buttons::NONE }, 128));
+            s.step(&pad);
+            s.take_events();
+        }
+        (look(s).menu, area(s).world().eye_view())
+    };
+    let (menu, eye) = step(&mut s, Buttons::NONE, 90);
+    assert_eq!((menu, eye), (-1, false));
+    for button in [Buttons::TRIANGLE, Buttons::SQUARE] {
+        let (menu, _) = step(&mut s, button, 20);
+        assert_ne!(menu, -1, "{button:?} opens a menu");
+        assert_eq!(step(&mut s, Buttons::L2, 5), (menu, false), "{button:?}");
+        let (menu, eye) = step(&mut s, Buttons::CIRCLE, 40);
+        assert_eq!((menu, eye), (-1, false), "{button:?}: shut");
+    }
+    assert!(step(&mut s, Buttons::L2, 5).1, "L2 with no menu");
 }
 
 /// Pictures of the ride: the Grunty come, standing with Kite on it, running
@@ -454,6 +478,12 @@ fn mutations_grunty_never_searches_a_field() {
         let (seek, lead, _, balloon) = seek_look(&s);
         assert!(!seek && lead == 0 && balloon.is_none(), "frame {f}: {seek} {lead} {balloon:?}");
     }
+    // `cameraMain` lets L2 through in the saddle here, menu or not (MUT
+    // main 0x00160e38).
+    assert_ne!(look(&s).menu, -1);
+    pad.read(&raw(Buttons::L2, 128));
+    s.step(&pad);
+    assert!(area(&s).world().eye_view());
 }
 
 /// From Outbreak on Triangle starts the search (OUT gcmn 0x00529834): a

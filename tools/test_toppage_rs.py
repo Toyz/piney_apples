@@ -629,7 +629,7 @@ class TopPageAgainstGame(unittest.TestCase):
 
     def test_parody_locks_and_menu(self):
         # A parody save with a post in every thread: Log in locked by the
-        # events (operation 25, which Japan's Vol. 1 does not ask, so there
+        # events (operation 25, which Japan's Vols. 1 and 2 do not ask, so there
         # 6, the one asked first, which operateSet takes), the
         # thread list scrolled past its 18 rows, OK and cancel pushed while
         # the system menu is open (CheckMenuType 0, then 12), Log out; a
@@ -647,10 +647,10 @@ class TopPageAgainstGame(unittest.TestCase):
             for want in ("threads scrolled", ("mode", 3, 7), ("reading", 1)):
                 self.assertIn(want, s)
             self.assertNotIn(("mode", 5, 8), s)
-            # Japan's Vol. 1 keeps the last command asked, Log out.
-            self.assertEqual(port[-1]["state"]["opset"], 8 if volume.JAPAN else 6)
+            # Japan's Vols. 1 and 2 keep the last command asked, Log out.
+            self.assertEqual(port[-1]["state"]["opset"], 8 if volume.EARLY else 6)
 
-        self.run_scenario("parody", saves=saves, operate=1 << (6 if volume.JAPAN else 25), keys=(4, 1), raws=raws,
+        self.run_scenario("parody", saves=saves, operate=1 << (6 if volume.EARLY else 25), keys=(4, 1), raws=raws,
                           menu={265: 0, 290: 12}, expect=expect)
 
     # random --------------------------------------------------------------------

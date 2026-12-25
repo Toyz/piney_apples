@@ -1430,7 +1430,7 @@ impl Driver {
 
     /// `ccSnd +0x13a` as the voice stops read it; Infection's never do.
     fn race_holds_channel(&self) -> bool {
-        self.race_music && self.volume.later()
+        self.race_music && self.volume.after_inf()
     }
 
     /// `ccMesVoicePlay` / `ccEvVoiceStop`: flag the slots and take the first

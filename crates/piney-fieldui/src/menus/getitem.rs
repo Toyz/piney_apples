@@ -400,8 +400,12 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     restore(m);
                 }
                 let it = item_at(m, x);
-                let (k1, k2, tail) =
-                    if m.proccess == 2 { (11, 12, &x.texts.gi_question) } else { (5, 9, &x.texts.gi_bang) };
+                let region = x.texts.volume.region();
+                let ((k1, k2), tail) = if m.proccess == 2 {
+                    (region.pick((11, 12), (5, 10)), &x.texts.gi_question)
+                } else {
+                    (region.pick((5, 9), (5, 0)), &x.texts.gi_bang)
+                };
                 let tail = tail.clone();
                 let a = line(x, k1, it.code(), b"");
                 let b = line(x, k2, new, &tail);
@@ -447,7 +451,8 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         10 => {
             if m.menu_status == 0 {
-                let t = line(x, 10, new, &x.texts.gi_question.clone());
+                let ask = x.texts.volume.region().pick(10, 9);
+                let t = line(x, ask, new, &x.texts.gi_question.clone());
                 question(m, x, &t, None);
             }
         }

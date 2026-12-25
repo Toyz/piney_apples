@@ -16,7 +16,7 @@ use piney_desktop::assets::SceneFile;
 
 use crate::chara::body::{Body, TRALL};
 use crate::chara::char::{Char, w2p};
-use crate::chara::npc::{Core, NpcRow, Stuck};
+use crate::chara::npc::{self, Core, NpcRow, Stuck};
 use crate::ee::{self, F, ONE, V4, from_int, get_dist3d, lt, mul};
 use crate::hit::{self, WALL_MASK};
 use crate::systems::npcs::NpcCtx;
@@ -68,10 +68,9 @@ pub const ROUTES: [&[&str]; COUNT] = [
 /// The dogs' bodies in the character list: [`BODY_ID`] plus the dog's
 /// number (the port's keys).
 pub const BODY_ID: u32 = 0x200;
-/// `bodyHit`: radius 65, height 120, kind 2.
+/// `bodyHit`: radius 65, height 120.
 const RADIUS: F = 0x4282_0000;
 const HEIGHT: F = 0x42f0_0000;
-const KIND: u32 = 2;
 /// Walls only nearer Kite than 300.
 const NEAR_KITE: F = 0x4396_0000;
 /// At the target within 80.
@@ -146,7 +145,7 @@ impl Dog {
             radius: RADIUS,
             height: HEIGHT,
             mask2: WALL_MASK,
-            kind: KIND,
+            kind: npc::body_kind(hits.volume),
             id: BODY_ID + num as u32,
             ..hit::Body::default()
         };

@@ -200,6 +200,9 @@ pub enum Layout {
     Addr,
     Lines(usize),
     Ptr(Box<Layout>),
+    /// A pointer that is null where the disc has nothing to point at, which
+    /// reads as the empty value.
+    PtrOrEmpty(Box<Layout>),
     Opt(Box<Layout>),
     Array {
         inner: Box<Layout>,
@@ -247,7 +250,7 @@ impl Layout {
         Some(match self {
             Layout::Num(n) | Layout::Bits { num: n, .. } => n.size(),
             Layout::Float | Layout::Omit | Layout::LinesCounted(_) | Layout::CountedPtr { .. } | Layout::Func(_) => 4,
-            Layout::Addr | Layout::Ptr(_) | Layout::Opt(_) => 4,
+            Layout::Addr | Layout::Ptr(_) | Layout::PtrOrEmpty(_) | Layout::Opt(_) => 4,
             Layout::Fixed { inner, n, .. } => inner.size()? * *n as u32,
             Layout::FixedText(n) => *n,
             Layout::Bytes { n: Count::N(n), .. } => *n as u32,
@@ -269,7 +272,7 @@ impl Layout {
                 let kept = s.fields.iter().filter(|f| !matches!(f.2, Layout::Omit));
                 Value::List(kept.map(|(_, _, l)| l.empty()).collect())
             }
-            Layout::Ptr(inner) => inner.empty(),
+            Layout::Ptr(inner) | Layout::PtrOrEmpty(inner) => inner.empty(),
             Layout::Custom { layout, .. } => layout.empty(),
             Layout::Omit => panic!("an omitted member is not read"),
             Layout::Fixed { .. }
@@ -305,7 +308,7 @@ impl Layout {
             Layout::Omit => panic!("an omitted member has no type"),
             Layout::CountedPtr { inner, .. } => format!("Option<&'static [{}]>", inner.rust()),
             Layout::Addr => "u32".into(),
-            Layout::Ptr(inner) => inner.rust(),
+            Layout::Ptr(inner) | Layout::PtrOrEmpty(inner) => inner.rust(),
             Layout::Opt(inner) => format!("Option<{}>", inner.rust()),
             Layout::Array { inner, .. } => format!("&'static [{}]", inner.rust()),
             Layout::Struct(s) => s.name.clone(),
@@ -436,7 +439,8 @@ impl Layout {
                 }
                 Value::List(out)
             }
-            Layout::Ptr(inner) => {
+            Layout::PtrOrEmpty(inner) if ctx.p.u32(va)? == 0 => inner.empty(),
+            Layout::Ptr(inner) | Layout::PtrOrEmpty(inner) => {
                 let w = ctx.p.u32(va)?;
                 if w == 0 {
                     return Err(format!("0x{va:08x}: a NULL pointer where there must be one"));

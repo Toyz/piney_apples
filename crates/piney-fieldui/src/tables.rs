@@ -12,12 +12,12 @@ use piney_event::ir::Message;
 
 /// `menuList[89]`.
 pub const LISTS: usize = 89;
-/// The menus Japan's Vols. 1 and 2 lack, and so number the rest without:
+/// The menus Japan's first volumes lack, and so number the rest without:
 /// Voiceover and Movie Text; Area Information on Vol. 1 too.
 fn lacked(volume: Volume) -> &'static [usize] {
     match volume.revision() {
         Revision::InfJp => &[19, 20, 87],
-        Revision::MutJp => &[19, 20],
+        Revision::MutJp | Revision::OutJp => &[19, 20],
         _ => &[],
     }
 }
@@ -297,16 +297,17 @@ fn list(e: &FieldMenuElement) -> MenuList {
 }
 
 /// `menuList` by America's menu numbers, which the port goes by: the 86
-/// lists of Japan's Vol. 1 and the 87 of its Vol. 2 put where America's 89
-/// have them, their items too.
+/// lists of Japan's Vol. 1, the 87 of its Vol. 2 and the 89 of its Vol. 3
+/// put where America's have them, their items too.
 fn lists(volume: Volume) -> Vec<MenuList> {
     let own = fieldui::of(volume).elements.iter().map(list);
     let lacked = lacked(volume);
     if lacked.is_empty() {
         return own.collect();
     }
-    let numbers: Vec<i16> = (0..LISTS).filter(|n| !lacked.contains(n)).map(|n| n as i16).collect();
-    let mut all = vec![MenuList::default(); LISTS];
+    let count = own.len() + lacked.len();
+    let numbers: Vec<i16> = (0..count).filter(|n| !lacked.contains(n)).map(|n| n as i16).collect();
+    let mut all = vec![MenuList::default(); count];
     for (mut l, &n) in own.zip(&numbers) {
         for item in l.items.iter_mut().filter(|i| **i >= 0) {
             *item = numbers[*item as usize];

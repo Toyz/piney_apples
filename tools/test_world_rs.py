@@ -63,13 +63,14 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_save_init_rs  # noqa: E402
-from volume import DATA, DISC, ELF, ISO, JAPAN, ROOT, NAME as VOLUME, engine_se, member, va as inf_va, va_here  # noqa: E402  # PINEY_VOLUME's disc; addresses are Infection's
+from volume import (AFTER_INF, DATA, DISC, ELF, ISO, JAPAN, LATER as MUTATION_ON, ROOT, SAVE_CAMERA_MODE,  # noqa: E402
+                    NAME as VOLUME, engine_se, member, va as inf_va, va_here)  # PINEY_VOLUME's disc; addresses are Infection's
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
                        "world_probe")
 
 ONE = 0x3F800000
-# America's Mutation's classes and on, not Infection's.
-LATER = VOLUME != "infection" and DISC != "mutation-jp"
+# The classes from Japan's Vol. 3 on, not Infection's.
+LATER = AFTER_INF
 # Japan's Vol. 1, and with it its Vol. 2: the code before America's Vol. 1.
 TEXT = "cp932" if DISC.endswith("-jp") else "utf-8"
 FIRST, EARLY = DISC == "infection-jp", DISC in ("infection-jp", "mutation-jp")
@@ -358,7 +359,7 @@ class Field:
         # and options), then the scenario's camera mode and scheme.
         m.mem[SAVE:SAVE + 0x8530] = test_save_init_rs.fresh_save(ELF)
         if not EARLY:                             # which keep no cameraMode
-            m.store(SAVE + 0x8431, 1, mode)
+            m.store(SAVE + SAVE_CAMERA_MODE, 1, mode)
         m.store(SAVE + 0x8429, 1, scheme)
         spc = SAVE + 0x7488
         m.store(spc + 8, 4, 7)
@@ -456,7 +457,7 @@ class Field:
         self.vec(STARTPOS + 0x20, [pos[0], pos[1], pos[2], ONE])
         self.vec(STARTPOS + 0x30, [0, 0, dircz, 0])
         if not EARLY:
-            m.store(SAVE + 0x8431, 1, mode & 0xFF)
+            m.store(SAVE + SAVE_CAMERA_MODE, 1, mode & 0xFF)
         # The camDReset flags: data 0, which nothing writes.
         # Quarantine's cameraInit tests the same floor alone (no camDReset flags).
         flags = [self.prog.symbol_named(n) for n in ("camDResetZ", "camDResetX", "camDResetD")]
@@ -502,7 +503,7 @@ class Field:
             "cam_rot2": self.rvec(t + 48), "cam_rot3": self.rvec(t + 64), "cam_dist": m.load(t + 0x54, 4),
             "cam_deg": [h(t + 0x58), h(t + 0x5A)], "cam_type": m.load(t + 0x5C, 4, True),
             "cam_reset_flag": m.load(t + 0x60, 4), "cam_reset_dirc": m.load(t + 0x64, 4),
-            "resetting": h(CAMRESET), "mem_dirc_z": h(MEMDIRCZ), "mode": m.load(SAVE + 0x8431, 1, True),
+            "resetting": h(CAMRESET), "mem_dirc_z": h(MEMDIRCZ), "mode": m.load(SAVE + SAVE_CAMERA_MODE, 1, True),
             "world_view": self.rvec(m.load(t + 0x50, 4) + 0x10, 16), "world_screen": self.rvec(VIEW + 0xD0, 16),
         }
         # What the first discs do not keep: ccSpcChar::walkRunCnt, saveData.cameraMode.
@@ -2169,7 +2170,7 @@ class MerchantsAgainstGame(unittest.TestCase):
                                   eye, kite_hit, ops)
                 self.assertEqual(want, port, "town %d frame %d" % (town, i))
 
-    @unittest.skipUnless(LATER, "Mutation on: the Event NPC")
+    @unittest.skipUnless(MUTATION_ON, "America's Mutation on: the Event NPC")
     def test_event_npc(self):
         """From Mutation on, with eventStatus[52] set (event 317 ITEM COMPLETE), ccSetMerchant(0)
         makes the Event NPC (row 175 + town) after the town's merchants: at DMY_marker_ev04, or
@@ -2888,8 +2889,8 @@ class TownPcsAgainstGame(unittest.TestCase):
             k = g.kite_state()
             kinds.append("pad")
             wants.append((k, town, pcs))
-            # The PCs' bodies are kind 2 on Infection, 8 from Mutation on.
-            stats["kite touched a pc"] += k["kitechar"] & (8 if LATER else 2) != 0
+            # The PCs' bodies are kind 2 on Infection, 8 from America's Mutation on.
+            stats["kite touched a pc"] += k["kitechar"] & (8 if MUTATION_ON else 2) != 0
             for pc in pcs:
                 stats["act %d" % pc["act"]] += 1
                 stats["drawn"] += pc["drawn"]

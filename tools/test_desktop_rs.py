@@ -998,12 +998,14 @@ class DesktopAgainstGame(unittest.TestCase):
 
 
 class JapaneseText(font.Game):
-    """`font.Game` on Japan's `ccKanji`: one texture at +0xd8, its paper the
-    palette's clear colour, and `kt` only the size."""
+    """`font.Game` on Japan's `ccKanji`: one texture at +0xd8 (America's two
+    from Vol. 3 on), its paper the palette's clear colour, and `kt` only the
+    size."""
 
     def _kanji(self, kt, th, *args, **kwargs):
         super()._kanji(kt, th, *args, **kwargs)
-        self.m.store(self.OBJ + 0xd8, 4, self.TEXA)
+        if volume.EARLY:
+            self.m.store(self.OBJ + 0xd8, 4, self.TEXA)
         self.m.mem[self.TEXA:self.TEXA + font.TEX_W * th] = b"\x11" * (font.TEX_W * th)
         self.m.f[12] = self.m.f[13] = 0x3f800000      # Disp's scale
 

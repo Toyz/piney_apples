@@ -472,8 +472,8 @@ class FellowGame:
         for n, f in hooks.items():
             if g.has(n):
                 m.hooks[sym(n)] = f
-        if volume.LATER:      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
-            m.hooks[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b, *_: rec("NoteHit", a, b)
+        if volume.AFTER_INF:  # the AI's record of the hit
+            m.hooks[volume.note_hit()] = lambda mm, a, b, *_: rec("NoteHit", a, b)
         self.me = 0
 
     # a navigation run's world -----------------------------------------------------------

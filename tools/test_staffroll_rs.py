@@ -46,7 +46,7 @@ ELF = volume.ELF
 # Infection's fixture, and one for each later disc with a roll: Quarantine's
 # desktop.prg has none (its ending's roll is the field's `ending_kanji`).
 SUFFIX = {"infection": "", "infection-jp": "_inf_jp", "mutation": "_mut", "mutation-jp": "_mut_jp",
-          "outbreak": "_out"}.get(volume.DISC)
+          "outbreak": "_out", "outbreak-jp": "_out_jp"}.get(volume.DISC)
 FIXTURE = SUFFIX is not None and os.path.join(ROOT, "crates", "piney-desktop", "tests",
                                               f"staffroll_fixture{SUFFIX}.txt")
 
@@ -60,7 +60,7 @@ LINES = 19
 # credit's shadow; its bytes from +0x0c up to its number and its two alphas; the
 # controller's words, scales and stop counts.
 if volume.JAPAN:
-    LINE, NODES, SHADOW = 276, 0x110, 0xE8
+    LINE, NODES, SHADOW = 276, 0x110, 0xE8 if volume.EARLY else 0xF0  # after a ccKanji
     TEXTS_END, ALPHAS = 0xFC, 0x100
     STATUS, SCALES_AT, STOPS, CTRL = 0x14C8, 0x1504, 0x1514, 0x1540
 else:

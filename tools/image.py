@@ -101,9 +101,22 @@ def load_symbol_file(path, index):
     return out
 
 
-# What a Japanese program calls a function that takes no argument there.
+# What a Japanese program calls a function whose arguments differ there:
+# Vols. 1 and 2 give the save's none, Vol. 3 has Mutation's to come.
 JAPANESE_NAMES = {"Init__10ccSaveDataFi": "Init__10ccSaveDataFv",
-                  "NewGame__10ccSaveDataFi": "NewGame__10ccSaveDataFv"}
+                  "NewGame__10ccSaveDataFi": "NewGame__10ccSaveDataFv",
+                  "BuffForUnusedFellow__4ccAIFi": "BuffForUnusedFellow__4ccAIFii",
+                  "CheckHealParty__4ccAIFi": "CheckHealParty__4ccAIFf",
+                  "CheckNeedHealing__4ccAIFP6ccChari": "CheckNeedHealingByRate__4ccAIFP6ccCharf",
+                  "CureOnlyCharmConfusionOtherSPC__4ccAIFv": "CureOnlyCharmConfusionOtherSPC__4ccAIFi",
+                  "CureOnlyParalysisSleepOtherSPC__4ccAIFv": "CureOnlyParalysisSleepOtherSPC__4ccAIFi",
+                  "DebuffForUnusedEnemy__4ccAIFi": "DebuffForUnusedEnemy__4ccAIFii",
+                  "HealSPC__4ccAIFP6ccCharf": "HealSPC__4ccAIFP6ccCharfi",
+                  "ResurrectSPC__4ccAIFv": "ResurrectSPC__4ccAIFi",
+                  "Wakeup__5ccSPCFv": "Wakeup__5ccSPCFi",
+                  "ccSpcSleep__Fv": "ccSpcSleep__Fi",
+                  "ccSpcWakeup__Fv": "ccSpcWakeup__Fi",
+                  "effSkillChargeObj__FP6ccCharfiPii": "effSkillChargeObj__FP6ccCharPffiPii"}
 
 
 class Program:

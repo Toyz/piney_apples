@@ -55,7 +55,7 @@ SLOT_SIZE = volume.SLOT_SIZE
 VOL = volume.number()
 # SaveData_control's fields by Infection's offsets, and a ccKanji's size.
 AT = functools.partial(volume.member, "SaveData_control")
-KANJI = 0xE0 if volume.JAPAN else 0xE8
+KANJI = 0xE0 if volume.EARLY else 0xE8
 
 
 def f_bits(m, a):

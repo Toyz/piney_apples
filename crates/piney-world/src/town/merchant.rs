@@ -20,7 +20,7 @@ use piney_desktop::draw::layers::Layers;
 use crate::camera::CamList;
 use crate::chara::body::{Body, TRALL};
 use crate::chara::char::{Char, check_camera_deg, w2p};
-use crate::chara::npc::{Core, NpcRow};
+use crate::chara::npc::{self, Core, NpcRow};
 use crate::ee::{self, F, ONE, V4};
 use crate::hit::{self, Hits};
 use crate::systems::npcs::{NpcCast, NpcCtx};
@@ -35,12 +35,6 @@ pub const VIEW_DEG: i16 = 12288;
 pub const BODY_RADIUS: F = 0x420c_0000;
 pub const BODY_HEIGHT: F = 0x42f0_0000;
 pub const BODY_MASK: u32 = 0xffff_ffff;
-
-/// The merchant's body's type: 2 on Infection, 16 from Mutation on (MUT
-/// gcmn 0x00520d50).
-pub fn body_kind(volume: Volume) -> u32 {
-    if volume.later() { 16 } else { 2 }
-}
 
 /// From Mutation on, the "Event NPC" (`ITEMCOMPLETE`), row 175 + town,
 /// which `ccSetMerchant(0)` makes while `saveData.eventStatus[52]`
@@ -227,7 +221,7 @@ impl Merchant {
             height: BODY_HEIGHT,
             mask: BODY_MASK,
             mask2: BODY_MASK,
-            kind: body_kind(hits.volume),
+            kind: npc::body_kind(hits.volume),
             id: BODY_ID + id as u32,
             ..hit::Body::default()
         };

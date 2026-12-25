@@ -103,7 +103,8 @@ FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "stream_fixture.
 EFFECT_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "str0001_fixture.txt")
 GATE_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests",
                             {"infection-jp": "gate_hack_fixture_inf_jp.txt",
-                             "mutation-jp": "gate_hack_fixture_mut_jp.txt"}.get(volume.DISC, "gate_hack_fixture.txt"))
+                             "mutation-jp": "gate_hack_fixture_mut_jp.txt",
+                             "outbreak-jp": "gate_hack_fixture_out_jp.txt"}.get(volume.DISC, "gate_hack_fixture.txt"))
 
 M32 = 0xFFFFFFFF
 SYS, SCRATCH, PAD_SYS = 0x00F00000, 0x00F10000, 0x00F80000
@@ -129,9 +130,9 @@ RESIDENT = ("str8000e", "str8001e", "str8800e")
 # The streams the volume's tables number: 134 on Infection, 140 from
 # Mutation on (six new before str6100; docs/engine/stream.md), 106 on
 # Japan's Vol. 1.
-STREAMS = 106 if volume.FIRST else 140 if volume.LATER else 134
+STREAMS = 106 if volume.FIRST else 140 if volume.AFTER_INF else 134
 # The gate hack's stream and the first Ryu Book's cover.
-GATE, COVER = (92, 97) if volume.FIRST else (113, 118) if volume.LATER else (107, 112)
+GATE, COVER = (92, 97) if volume.FIRST else (113, 118) if volume.AFTER_INF else (107, 112)
 # The disc's stream tables (piney-stream's table::Version): the Japanese
 # voices' (0), and the English ones' (1, saveData.voice) or on a Japanese
 # disc Parody Mode's (2, parodyFlag).

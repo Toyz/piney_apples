@@ -578,6 +578,9 @@ America writes it into the save.
 
 - **Getting off** works from the first frame, not from the 32nd. It takes Cross,
   whatever the save's cancel button is, and only while the camera follows Kite.
+- **L2** does nothing in the saddle: the flute's menu waits open until the ride
+  is over (`ccUseItemRequest`, 0x005289d0) and `cameraMain` wants none. So the
+  next rule has no button that reaches it.
 - **In the eye view** the Grunty stands and keeps its heading. The eye is 5 above
   the bone of Kite's head (`OBJ_t0 head`), as he was last drawn: he is not
   drawn in that view, under any camera. America's eye is 250 above the
@@ -1194,8 +1197,8 @@ story's and Parody Mode's: `test_stream_rs.py`; the staff roll:
 The story plays off screen from the first mail to the staff roll:
 `japans_vol_1_whole_story` (piney-game, one of the ignored tests) has the
 autopilot end all 31 events, in 310,200 frames.
-`japans_first_grunty_stands_in_the_eye_view` (piney-game) blows the flute in a
-field, looks from Kite's eyes and gets off.
+`japans_first_grunty_lets_go_by_cross_alone` (piney-game) blows the flute in a
+field, rides, tries L2 and Circle, and gets off.
 `parody_modes_scenes_are_the_storys_spoken_anew` (piney-stream) plays scenes 2
 to 16 both ways.
 

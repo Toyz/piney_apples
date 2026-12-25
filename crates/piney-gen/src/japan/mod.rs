@@ -47,6 +47,7 @@ fn text(v: Volume) -> Option<&'static str> {
     match v {
         Volume::InfJp => Some(include_str!("infection-jp.tsv")),
         Volume::MutJp => Some(include_str!("mutation-jp.tsv")),
+        Volume::OutJp => Some(include_str!("outbreak-jp.tsv")),
         _ => None,
     }
 }
@@ -204,7 +205,7 @@ mod tests {
     }
 
     /// The discs with a list.
-    const LISTED: [Volume; 2] = [Volume::InfJp, Volume::MutJp];
+    const LISTED: [Volume; 3] = [Volume::InfJp, Volume::MutJp, Volume::OutJp];
 
     #[test]
     fn the_list_names_each_place_once() {

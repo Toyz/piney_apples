@@ -8,7 +8,7 @@
 //! [`Out`]. docs/engine/grunty-ride.md has the whole.
 
 use piney_data::names;
-use piney_data::volume::{Revision, Volume};
+use piney_data::volume::Volume;
 
 use crate::geom::{self, F, MINUS_ONE, ONE, PI, V4, VF0, add, cosf, div, from_int, le, lt, mul, neg, sinf, sub};
 use crate::party::kite::{self, MapBounds, Pad};
@@ -239,7 +239,7 @@ impl RideTables {
         let owned = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
         let mut angles = [0; SLOTS];
         angles.copy_from_slice(&t.ride_angles[..SLOTS]);
-        let seek = (volume.later()).then(|| SeekTables {
+        let seek = (volume.after_inf()).then(|| SeekTables {
             types: t.ride_seek_types.to_vec(),
             ranges: t.ride_seek_ranges.iter().map(|v| v.to_bits()).collect(),
             lines: [t.ride_seek_found, t.ride_seek_none, t.ride_seek_cancel, t.ride_seek_near].map(<[_]>::to_vec),
@@ -360,6 +360,8 @@ pub struct Ride {
     pub frame_spd: [u16; 2],
     /// The volume's code is Mutation's or later (a town's rules in area 0).
     pub later: bool,
+    /// The ground's way in works in a town too (until Mutation).
+    pub town_way_in: bool,
     /// From Mutation on, the field search, and +0xe1 the balloon's line
     /// ([`flag::CHAT`] while it waits).
     pub seek: Seek,
@@ -555,12 +557,13 @@ impl Ride {
                 kind: BODY_KIND,
                 radius: K100,
                 // From Mutation on 25 over the radius (MUT gcmn 0x0052e030).
-                height: if t.volume.later() { K125 } else { K100 },
+                height: if t.volume.after_inf() { K125 } else { K100 },
                 pos: plw_pos,
                 ..CharHit::default()
             },
             frame_spd: [256, 256],
-            later: t.volume.later(),
+            later: t.volume.after_inf(),
+            town_way_in: !t.volume.later(),
             // From Mutation on (MUT gcmn 0x0052de50): nothing found, 10
             // frames' hold, the kind's range.
             seek: Seek {
@@ -588,7 +591,7 @@ impl Ride {
 /// draws (Kite's clump, then the Grunty's, [`draw_pg`]). The order is in
 /// docs/engine/grunty-ride.md ("A frame: Main").
 pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals, t: &RideTables, rng: &mut dyn Rng) {
-    if t.volume.later() {
+    if t.volume.after_inf() {
         return main_later(r, w, input, g, t, rng);
     }
     r.flags = (r.flags & !flag::PAUSE) | u8::from(input.pause);
@@ -773,7 +776,7 @@ pub fn pad_lever_power(power: F) -> F {
 /// heading unless in the eye view (docs/engine/grunty-ride.md, "The stick").
 pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input, rng: &mut dyn Rng) -> i32 {
     let volume = t.volume;
-    if volume.later() {
+    if volume.after_inf() {
         return control_move_later(t, r, w, input, rng);
     }
     let mut s0 = (i32::from(geom::rad2deg(add(PI, r.rot[2]))) - 32768) as i16;
@@ -858,12 +861,12 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
 /// leaning, the move eases back by `ease_off` (a field's 1/8). The heading
 /// follows the stick but in the eye view. In a field the search
 /// ([`flag::SEEK`]) sniffs again after 40 frames standing, and Triangle
-/// calls it off; from Outbreak on Triangle also starts it.
+/// calls it off, and but for America's Mutation also starts it.
 fn control_move_later(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input, rng: &mut dyn Rng) -> i32 {
     let volume = t.volume;
     let field = input.area == 1;
     let triangle = input.push & TRIANGLE != 0;
-    if volume.revision() >= Revision::Out && field && r.flags & flag::SEEK == 0 && triangle {
+    if volume != Volume::Mut && field && r.flags & flag::SEEK == 0 && triangle {
         // OUT gcmn 0x00529834: the start (Mutation has none).
         if seek(t, r, w, input) != 0 {
             r.flags |= flag::SEEK;
@@ -1281,7 +1284,7 @@ pub fn collision_test(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mu
     r.pos[2] = z;
     r.pos_p[2] = z;
     // From Mutation on not in a town (MUT gcmn 0x00530190).
-    if !(r.later && input.area == 0)
+    if (r.town_way_in || input.area != 0)
         && !input.dne
         && let Some(attr) = w.hit_result()
         && attr & 0x80000 != 0

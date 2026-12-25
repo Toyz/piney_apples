@@ -72,24 +72,25 @@ fn middle(cx: &Cx, ch: CharRef) -> V4 {
     p
 }
 
-/// Where a piece flies: the target's middle on Infection; from Mutation
-/// on its own `posT`, the target's feet when it was made (MUT main
+/// Where a piece flies: the target's middle on Infection; from Japan's
+/// Vol. 3 on its own `posT`, the target's feet when it was made (MUT main
 /// 0x001db248 and 0x001e08f8).
 fn piece_aim(ctrl: &EffectCtrl, cx: &Cx, i: usize, t: CharRef) -> V4 {
-    if cx.assets.volume.later() { ctrl.effects[i].pos_t } else { middle(cx, t) }
+    if cx.assets.volume.after_inf() { ctrl.effects[i].pos_t } else { middle(cx, t) }
 }
 
 /// `ccSkill::ConvergenceSystem` (gcmn 0x00578060). From Mutation on (MUT
 /// gcmn 0x0059d930) count 20 keeps the target's position in `t_pos_req`,
 /// which the sounds and the shake then aim at ([`Spell::aim`](crate::spell::Spell::aim)), and the
 /// caster is let go at count 93 or at the end, whichever is first, instead
-/// of at count 40. Vol. 1 of Japan's (gcmn 0x00525440) burst shakes the
+/// of at count 40. Japan's Vol. 3 lets go like that too, and keeps no
+/// position of its own. Vol. 1 of Japan's (gcmn 0x00525440) burst shakes the
 /// camera from any distance.
 pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
     const RELEASE: i16 = 93;
     let attr = cx.spells.runs[k].attr(&cx.spells.data);
     let s = cx.spells.runs[k].clone();
-    let inf = !cx.assets.volume.later();
+    let inf = !cx.assets.volume.after_inf();
     let aim = s.aim(cx.assets.volume);
     let listed = |cx: &Cx| s.target.is_some_and(|t| cx.host.check_target(t));
     match s.count {
@@ -117,10 +118,10 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
                 && cx.host.check_target(t)
             {
                 let tpos = cx.host.char_pos(t);
-                if inf {
-                    cx.spells.runs[k].t_pos = tpos;
-                } else {
+                if cx.assets.volume.later() {
                     cx.spells.runs[k].t_pos_req = tpos;
+                } else {
+                    cx.spells.runs[k].t_pos = tpos;
                 }
                 if s.level >= 3 {
                     cx.spells.runs[k].elm = convergence_element_generate(cx, k, attr, s.level);
@@ -228,7 +229,7 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
 /// from Mutation on (MUT main 0x001eb708) its middle, which the pieces fly to.
 pub fn eff_skill_charge_object(ctrl: &mut EffectCtrl, cx: &mut Cx, tp: CharRef, ty: i32, level: i32) -> Option<usize> {
     let i = ctrl.new_effect(cx, CHARGE)?;
-    let pos = if cx.assets.volume.later() { middle(cx, tp) } else { cx.host.char_pos(tp) };
+    let pos = if cx.assets.volume.after_inf() { middle(cx, tp) } else { cx.host.char_pos(tp) };
     let e = &mut ctrl.effects[i];
     e.life_time = if cx.first() { 300 } else { 200 };
     e.target = Some(tp);
@@ -313,7 +314,7 @@ pub fn eff_skill_charge_obj(
         _ => return None,
     };
     let i = ctrl.new_effect(cx, id)?;
-    let c = if cx.assets.volume.later() { at } else { middle(cx, tp) };
+    let c = if cx.assets.volume.after_inf() { at } else { middle(cx, tp) };
     let f = ee::sub(ee::add(f, ee::from_int((rn & 0xff0) % 20)), 0x4120_0000);
     let tilt = ee::deg2rad((rn % 24576 - 9216) as i16);
     let r = ee::mul(f, ee::cosf(tilt));

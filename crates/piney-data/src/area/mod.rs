@@ -15,10 +15,6 @@ use crate::volume::{Game, Volume};
 pub const WORDPARAM_SIZE: u32 = 0x30;
 /// `sizeof(EVENTAREA_INFO)`.
 pub const EVENTAREA_INFO_SIZE: u32 = 0x54;
-/// The row count `WORLD_MAN::IsProtectArea`, `GetEventAreaInfo` and
-/// `GetWordParamFromEvCode` search in Infection, a constant in their code
-/// ([`AreaTables::search`]: 127 from Mutation on).
-pub const EVENT_AREA_SEARCH: usize = 126;
 /// A `WORDPARAM` or `EVENTAREA_INFO` field that says nothing (`dungeonSize`
 /// uses 0).
 pub const UNSET: i32 = 255;
@@ -186,13 +182,14 @@ impl AreaTables {
     }
 
     /// The rows `GetEventAreaInfo`, `IsProtectArea` and
-    /// `GetWordParamFromEvCode` search, a constant in their code: 126 in
-    /// Infection, 127 from Mutation on (whose 127th row is area 126).
+    /// `GetWordParamFromEvCode` search, a constant in their code and every
+    /// row there is: 126 through Japan's Vol. 3, 127 from Mutation on
+    /// (whose 127th row is area 126).
     pub fn search(&self) -> usize {
-        if self.substitutes.is_empty() { EVENT_AREA_SEARCH } else { 127 }
+        self.events.len()
     }
 
-    /// From Mutation on, the record the lookups return in place of the
+    /// From Japan's Vol. 3 on, the record the lookups return in place of the
     /// table's (MUT `GetEventAreaInfo(n)` 0x001b1fe0 and the others): area
     /// 71's while `flag71` ([`flag71`]), area 47's from volume 3 on
     /// (`volumeNum`).
@@ -674,8 +671,8 @@ mod tests {
         assert_eq!(t.volume.number(), elf.i32(VOLUME_NUM).unwrap());
     }
 
-    /// Each volume's tables carry its own `volumeNum`; from Mutation on
-    /// areas 71 and 47 have substitutes. Japan's Vol. 1 has six keywords
+    /// Each volume's tables carry its own `volumeNum`; from Japan's Vol. 3
+    /// on areas 71 and 47 have substitutes. Japan's Vol. 1 has six keywords
     /// fewer.
     #[test]
     fn the_four_volumes() {
@@ -688,7 +685,7 @@ mod tests {
             assert_eq!(t.volume, v);
             assert_eq!(t.words.len(), if v.first() { 299 } else { 305 });
             let subs: Vec<i32> = t.substitutes.iter().map(|e| e.code).collect();
-            assert_eq!(subs, if v.later() { vec![71, 47] } else { vec![] });
+            assert_eq!(subs, if v.after_inf() { vec![71, 47] } else { vec![] });
         }
         // Quarantine renames one keyword, slot b's 100.
         assert_eq!(AreaTables::of(Volume::Out).word(1, 100).unwrap().text, "Vengeful");

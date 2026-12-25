@@ -11,7 +11,8 @@ pub use piney_data::volume::{Game, Region, Revision, Volume};
 
 /// The volumes the generator reads: the ones the port plays, and the
 /// Japanese ones whose tables are found.
-pub const READ: [Volume; 6] = [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp];
+pub const READ: [Volume; 7] =
+    [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp, Volume::OutJp];
 
 /// Whether the volume's own program names its functions and tables and
 /// declares its types: American Infection's does and the first three

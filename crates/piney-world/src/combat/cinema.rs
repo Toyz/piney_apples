@@ -33,12 +33,17 @@ const SLIDE: u32 = 0x3fc0_0000;
 const BAR_COLOUR: u32 = 0x8000_0000;
 /// Whether `CinemaOn(n)` reads row `n` of `_g_cinemaSkillName` (INF gcmn
 /// 0x005eb040, 72 rows of file, texture, row): 0 to 60 on Infection (INF
-/// gcmn 0x0046a9c8, `slti 61`), 0 to 78 from Mutation on (MUT 0x00480648,
+/// gcmn 0x0046a9c8, `slti 61`), 0 to 71 on Japan's Vol. 3 (OUTJ
+/// 0x0048a608), 0 to 78 from Mutation on (MUT 0x00480648,
 /// OUT 0x0047bfd8, QUA 0x0036e8e8, `slti 79`). Rows 72-78 name a texture
 /// only in fields 9-12, and no `OnCinemaMode` call passes them (70 the
 /// largest, `ccBoss02::SkillAttack`).
 pub fn takes(volume: Volume, n: i32) -> bool {
-    let end = if volume.later() { 79 } else { 61 };
+    let end = match volume {
+        v if v.later() => 79,
+        v if v.after_inf() => 72,
+        _ => 61,
+    };
     (0..end).contains(&n)
 }
 

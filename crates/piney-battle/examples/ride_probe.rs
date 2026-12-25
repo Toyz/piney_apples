@@ -20,6 +20,7 @@ use piney_battle::party::ride::{
 use piney_battle::rand::Rand;
 use piney_battle::world::{CharHit, Note};
 use piney_data::iso::Iso;
+use piney_data::volume::Volume;
 use piney_probe::{Arg, Command, Error, Radix, Words};
 
 struct Toks<'w, 'a>(&'w mut Words<'a>);
@@ -42,12 +43,17 @@ impl Toks<'_, '_> {
     }
 }
 
-/// Whether the disc is Mutation or later: the requests carry more fields
-/// from there on. Set once, from the ISO, before the first line.
-static LATER: OnceLock<bool> = OnceLock::new();
+/// The disc's volume. Set once, from the ISO, before the first line.
+static VOLUME: OnceLock<Volume> = OnceLock::new();
 
+fn volume() -> Volume {
+    *VOLUME.get().expect("the volume read")
+}
+
+/// Whether the disc is Japan's Vol. 3 or later: the requests carry more fields
+/// from there on.
 fn later() -> bool {
-    *LATER.get().expect("the volume read")
+    volume().after_inf()
 }
 
 fn list<T: std::fmt::Display>(v: impl IntoIterator<Item = T>) -> String {
@@ -201,7 +207,7 @@ impl RideWorld for Script {
         piney_battle::party::kite::w2p_pos(&self.bounds, self.player, pos).0
     }
     fn kite_name(&mut self) -> Vec<u8> {
-        b"Kite".to_vec()
+        if VOLUME.get().is_some_and(|v| v.japan()) { "カイト".into() } else { b"Kite".to_vec() }
     }
     fn out(&mut self, o: Out) {
         let s = match o {
@@ -310,6 +316,7 @@ fn read_ride(t: &mut Toks, later: bool) -> Result<Ride, Error> {
         },
         frame_spd,
         later,
+        town_way_in: !volume().later(),
         seek,
         chat,
     })
@@ -555,7 +562,7 @@ fn frame_json(r: &Ride, g: &Globals, rand: &Rand, s: &mut Script, ret: Option<i3
 fn frames_json(tables: &RideTables, frames: i64, step: &Step, run: Run) -> String {
     let Run { mut r, input, mut g, rand, mut s } = run;
     let mut rand = Rand(rand);
-    let later = tables.volume.later();
+    let later = tables.volume.after_inf();
     let mut each = Vec::new();
     for _ in 0..frames {
         let mut ret = None;
@@ -583,7 +590,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "work/infection/infection.iso".into());
     let mut iso = Iso::open(&path)?;
     let tables = RideTables::of(iso.volume()?);
-    LATER.set(tables.volume.later()).expect("set once");
+    VOLUME.set(tables.volume).expect("set once");
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {

@@ -591,7 +591,7 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[i].disp = 4;
             if m.lists[i].index == 0 {
                 let h = help(x, 1);
-                let third = (!x.texts.volume.early()).then_some(&h[2][..]);
+                let third = (!x.texts.volume.japan()).then_some(&h[2][..]);
                 open_info(m, x, [Some(&h[0]), Some(&h[1]), third]);
             }
             m.lists[i].my = 0;

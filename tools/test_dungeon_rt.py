@@ -146,7 +146,7 @@ PLW = inf_va(0x00730300)
 MAP_STATUS = MENU + volume.menu_at(0x10)
 AREA_BAN = SAVE + volume.member("ccSaveData", 0x6548)
 BG_V, BG_INIT = (("v$8623", "init$8624") if FIRST else ("v$8799", "init$8800") if volume.EARLY
-                 else ("v$8917", "init$8918"))
+                 else ("v$8957", "init$8958") if volume.JAPAN else ("v$8917", "init$8918"))
 
 # The story areas whose dungeons GotoNextRoom has branches of its own for.
 SPECIAL_EVENTS = {16, 23, 25, 27, 46, 47, 48, 66, 71, 73, 77, 91, 101, 108}

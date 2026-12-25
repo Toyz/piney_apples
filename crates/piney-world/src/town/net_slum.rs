@@ -5,7 +5,9 @@
 //! the omni points that wait, then flicker through patterns from `fieldrand`
 //! (docs/engine/root-towns.md). Its loading card and its server say Lia Fail,
 //! the town it takes the place of (`lia_fail.rs`). Far off, a glow shows as a
-//! square: its border is opaque black, fogged, then added.
+//! square: its border is opaque black, fogged, then added. Japan's Vol. 3
+//! was first to open the town, and its class has no glows, though the file
+//! holds them (OUTJ gcmn: no `EFF_se1_1ef1` in the constructor or `Draw`).
 
 use piney_data::classes::TownGameClass;
 use piney_data::names;
@@ -130,6 +132,8 @@ pub static NET_SLUM: TownDef = TownDef {
 /// One omni point's glow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Glow {
+    /// Its omni point (w 1).
+    pub pos: V4,
     /// +0x330: the pattern it draws while it waits.
     pub frame: u16,
     /// +0x37c: the frames it waits before it flickers.
@@ -138,12 +142,11 @@ pub struct Glow {
     pub flicker: i32,
 }
 
-/// Net Slum's own: the omni points (w 1), their glows and the glow's
-/// `patNum`.
+/// Net Slum's own: its glows, none before America's Mutation, and the
+/// glow's `patNum`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Glows {
-    pub points: [V4; GLOWS],
-    pub glows: [Glow; GLOWS],
+    pub glows: Vec<Glow>,
     pat_num: u16,
 }
 
@@ -154,24 +157,20 @@ impl Glows {
         let file = &**cx.file;
         let pat_num = cloud::eff_pat_num(&file.ccs, GLOW).ok_or_else(|| Error::NotFound(format!("{FILE}: {GLOW}")))?;
         let pat_num = pat_num.max(1);
+        let count = if cx.volume.later() { GLOWS } else { 0 };
         let rng = &mut *cx.rng;
-        let glows = std::array::from_fn(|_| {
+        let glows = (1..=count).map(|k| {
+            let name = format!("DMY_omnpoint{k:02}");
+            let point = file.ccs.find_object(&name).and_then(|o| file.scene.dummies.get(&o));
+            let pos = point
+                .map(|d| [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ONE])
+                .ok_or(Error::NotFound(name))?;
             let frame = rng.below(u32::from(pat_num)) as u16;
             let wait = rng.below(100) as i32 + 30;
             let flicker = rng.below(15) as i32 + 1;
-            Glow { frame, wait, flicker }
+            Ok(Glow { pos, frame, wait, flicker })
         });
-        let mut points = [[0, 0, 0, ONE]; GLOWS];
-        for (k, p) in points.iter_mut().enumerate() {
-            let name = format!("DMY_omnpoint{:02}", k + 1);
-            *p = file
-                .ccs
-                .find_object(&name)
-                .and_then(|o| file.scene.dummies.get(&o))
-                .map(|d| [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), ONE])
-                .ok_or(Error::NotFound(name))?;
-        }
-        Ok(Glows { points, glows, pat_num })
+        Ok(Glows { glows: glows.collect::<Result<_>>()?, pat_num })
     }
 }
 
@@ -183,7 +182,7 @@ impl MapSystem for Glows {
             return;
         }
         let rng = &mut *cx.carried.field_rand;
-        let mut shown = Vec::with_capacity(GLOWS);
+        let mut shown = Vec::with_capacity(self.glows.len());
         for (k, g) in self.glows.iter_mut().enumerate() {
             if g.wait == 0 {
                 shown.push((k, rng.below(u32::from(self.pat_num)) as u16));
@@ -202,7 +201,7 @@ impl MapSystem for Glows {
             }
         }
         for (k, pattern) in shown {
-            cx.put(Kind::Glows, Piece::Sprite { k, pattern, pos: self.points[k] });
+            cx.put(Kind::Glows, Piece::Sprite { k, pattern, pos: self.glows[k].pos });
         }
     }
 
