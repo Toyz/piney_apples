@@ -282,6 +282,12 @@ impl Volume {
         self.revision() == Revision::InfJp
     }
 
+    /// Japan's first two volumes, the programs older than America's
+    /// Infection: where that one changed a rule, both have the older one.
+    pub fn early(self) -> bool {
+        self.revision() < Revision::Inf
+    }
+
     /// The disc of the same region with this game.
     pub const fn sibling(self, game: Game) -> Volume {
         self.region().volume(game)

@@ -709,6 +709,7 @@ with nothing outside the standard library:
 | `tools/mips.py` | R5900 instruction decoder: base MIPS, EE extensions, MMI, FPU, VU0 macro mode |
 | `tools/image.py` | the program image: main plus one overlay, symbols and relocations; a stripped volume's `.syms` sidecar |
 | `tools/disasm.py` | disassemble a function or range, exact xrefs from the relocations |
+| `tools/fold.py` | functions folded into statements with their members' names, and two discs' versions of them compared |
 | `tools/fdtbl.py` | the DATA.BIN index compiled into the executable; `check` verifies it against the archive |
 | `tools/gzarc.py` | list, cat and extract the sector-aligned gzip archives (`DATA.BIN`, `STREAM/*.BIN`) |
 | `tools/ccs.py` | CCSF scene files: header, name table, objects, chunk walk |

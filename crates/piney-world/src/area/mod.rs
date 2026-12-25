@@ -46,11 +46,10 @@ impl AreaCore {
     /// The part of a constructor every Root Town and the story maps on its
     /// shape share: the scene file `stem`, the light animation's lights at
     /// frame 1 in the class's table's order with the fog `SetFog` gives,
-    /// and the file's collision on `volume` (`tables`' square root until
-    /// the caller sets the disc's).
+    /// and the file's collision on `volume` (the disc's square root).
     pub fn read(
         archive: &Arc<Archive>,
-        tables: Volume,
+        volume: Volume,
         stem: &str,
         light_anim: &str,
         lights: &[(i32, &str)],
@@ -58,8 +57,8 @@ impl AreaCore {
     ) -> Result<AreaCore> {
         let file = SceneFile::read(archive, stem)?;
         let anim = file.anim(light_anim).ok_or_else(|| Error::NotFound(light_anim.into()))?;
-        let lights = TownLights { fog: Some(fog), ..crate::town::read_lights(&file, anim, lights, tables)? };
-        let hits = Hits::new(tables, HitModel::read(tables, &file)?);
+        let lights = TownLights { fog: Some(fog), ..crate::town::read_lights(&file, anim, lights, volume)? };
+        let hits = Hits::new(volume, HitModel::read(volume, &file)?);
         Ok(AreaCore { file, hits, lights, start: [0; 4], written: Vec::new() })
     }
 }
@@ -315,9 +314,14 @@ impl Scene {
     /// 0x00168cb0-0x00168f74, the same in MUT and OUT): only a new scene;
     /// a town its trade lists, and the members' kit when the area left was
     /// not a town; a field or dungeon the trade lists when a town was left.
-    pub fn restock(&self) -> Restock {
+    /// Japan's Vols. 1 and 2 (INFJ main 0x00166c5c, MUTJ 0x00168a2c) do both
+    /// each time, Vol. 1 not on the way into a dungeon.
+    pub fn restock(&self, volume: Volume) -> Restock {
         match self.area {
             _ if !self.changed() => Restock::Nothing,
+            kind::TOWN if volume.early() => Restock::KitAndTrades,
+            kind::DUNGEON if volume.first() => Restock::Nothing,
+            kind::FIELD | kind::DUNGEON if volume.early() && self.area_prev == kind::TOWN => Restock::KitAndTrades,
             kind::TOWN if self.area_prev != kind::TOWN => Restock::KitAndTrades,
             kind::TOWN => Restock::Trades,
             kind::FIELD | kind::DUNGEON if self.area_prev == kind::TOWN => Restock::Trades,
@@ -648,25 +652,46 @@ mod tests {
         let mut save = SaveData::default();
         let mut s = Scene::first_log_in(Volume::Inf, &mut save);
         assert_eq!((s.area, s.area_prev), (kind::TOWN, -1));
-        assert_eq!(s.restock(), Restock::KitAndTrades);
+        assert_eq!(s.restock(Volume::Inf), Restock::KitAndTrades);
         s.change_area(kind::FIELD, 14, &mut save);
-        assert_eq!(s.restock(), Restock::Trades);
+        assert_eq!(s.restock(Volume::Inf), Restock::Trades);
         s.change_area(kind::DUNGEON, 14, &mut save);
-        assert_eq!(s.restock(), Restock::Nothing);
+        assert_eq!(s.restock(Volume::Inf), Restock::Nothing);
         s.change_scene(SceneTarget { area: 2, town: -2, field: -2, dungeon: -2, floor: 1, block: 0 }, &mut save);
-        assert_eq!(s.restock(), Restock::Nothing);
+        assert_eq!(s.restock(Volume::Inf), Restock::Nothing);
         s.change_area(kind::TOWN, 0, &mut save);
-        assert_eq!(s.restock(), Restock::KitAndTrades);
+        assert_eq!(s.restock(Volume::Inf), Restock::KitAndTrades);
         s.change_area(kind::TOWN, 1, &mut save);
-        assert_eq!(s.restock(), Restock::Trades);
+        assert_eq!(s.restock(Volume::Inf), Restock::Trades);
         s.change_area(kind::DUNGEON, 3, &mut save);
-        assert_eq!(s.restock(), Restock::Trades);
+        assert_eq!(s.restock(Volume::Inf), Restock::Trades);
         // Log out (ChangeRequest(4)) and in again from the dungeon.
         s.game_cnt = [5, 6, 7, 8];
         s.change_request(4);
         s.log_in(&mut save);
-        assert_eq!((s.area_prev, s.restock()), (-1, Restock::KitAndTrades));
+        assert_eq!((s.area_prev, s.restock(Volume::Inf)), (-1, Restock::KitAndTrades));
         assert_eq!(s.game_cnt, [0, 0, 0, 8], "InitScene keeps the clocks; [3] runs on");
+    }
+
+    /// Japan's Vols. 1 and 2 restock the kit with the trade lists on every
+    /// way in and out of a town; Vol. 1 nothing on the way into a dungeon.
+    #[test]
+    fn japan_restocks_both() {
+        for v in [Volume::InfJp, Volume::MutJp] {
+            let mut save = SaveData::default();
+            let mut s = Scene::first_log_in(v, &mut save);
+            assert_eq!(s.restock(v), Restock::KitAndTrades);
+            s.change_area(kind::TOWN, 1, &mut save);
+            assert_eq!(s.restock(v), Restock::KitAndTrades);
+            s.change_area(kind::FIELD, 14, &mut save);
+            assert_eq!(s.restock(v), Restock::KitAndTrades);
+            s.change_area(kind::DUNGEON, 14, &mut save);
+            assert_eq!(s.restock(v), Restock::Nothing);
+            s.change_area(kind::TOWN, 0, &mut save);
+            s.change_area(kind::DUNGEON, 3, &mut save);
+            let kit = if v.first() { Restock::Nothing } else { Restock::KitAndTrades };
+            assert_eq!(s.restock(v), kit);
+        }
     }
 
     /// `gameCnt`: [2] runs from the town's gate through the field and

@@ -32,7 +32,7 @@ const SORT_REACH: F = 0x453b_8000;
 /// `ccCheckTargetRange`'s constants.
 const NEAR: F = 0x4270_0000; // 60
 const REACH: F = 0x4396_0000; // 300
-const REACH_FIRST: F = 0x437a_0000; // 250, Japan's Vol. 1
+const REACH_EARLY: F = 0x437a_0000; // 250, Japan's first two
 const REACH_EYE: F = 0x43fa_0000; // 500
 const BATTLE_REACH_OBJ: F = 0x4316_0000; // 150
 const BATTLE_REACH_EYE: F = 0x43c8_0000; // 400
@@ -268,20 +268,20 @@ pub fn sort(leader: &Leader, cands: &mut [Cmnd]) -> Vec<usize> {
 }
 
 /// `ccCheckTargetRange(t)`: 0 out of reach, 1 in reach, 2 in the wider
-/// battle reach. `in_battle` is `game.inBattle != 0`. Japan's Vol. 1 (gcmn
-/// 0x004cdef0) reaches 250, has no reach of its own for the eye view and
-/// does not pass over type bit 0x8000 in a fight.
+/// battle reach. `in_battle` is `game.inBattle != 0`. Japan's first two
+/// (INFJ gcmn 0x004cdef0, MUTJ 0x004ee7b0) reach 250, have no reach of their
+/// own for the eye view and do not pass over type bit 0x8000 in a fight.
 pub fn check_range(leader: &Leader, c: &Cmnd, eye: bool, in_battle: bool) -> u8 {
     let widths = |r: F| ee::add(ee::add(r, leader.width), c.width);
     // The angle off his heading, from +y (pi/2 ahead), wrapped into
     // (-pi, pi].
     let off = || pi_limit(ee::add(HALF_PI, ee::sub(c.dirc, leader.dirc[2])));
     let within = |a: F, cone: F| ee::le(a, cone) && !ee::lt(a, ee::neg(cone));
-    let first = leader.volume.revision() == Revision::InfJp;
-    if !eye || first {
-        let mut reach = if first { REACH_FIRST } else { REACH };
+    let early = leader.volume.early();
+    if !eye || early {
+        let mut reach = if early { REACH_EARLY } else { REACH };
         if in_battle {
-            if c.flags & 0x8000 != 0 && !first {
+            if c.flags & 0x8000 != 0 && !early {
                 return 0;
             }
             reach = if c.flags & 0x0784_00ef == 0 { NEAR } else { BATTLE_REACH_OBJ };
@@ -737,7 +737,7 @@ pub enum Ctrl {
 pub enum OverStep {
     /// `compulsionGameOver` set, `game.pauseFlag`, the menus forbidden,
     /// their panels and the map going, and `CloseMenu`, which breathes.
-    /// Japan's Vol. 1 neither pauses nor closes the menu, and holds the
+    /// Japan's first two neither pause nor close the menu, and hold the
     /// party in this frame.
     Close,
     /// `ccMessage::Close`, the party held, `ccClearConditionAllEnemy`.
@@ -752,7 +752,7 @@ impl OverStep {
     /// The step of the frame after.
     fn next(self, volume: Volume) -> OverStep {
         match self {
-            OverStep::Close if volume.first() => OverStep::Start,
+            OverStep::Close if volume.early() => OverStep::Start,
             OverStep::Close => OverStep::Hold,
             OverStep::Hold => OverStep::Start,
             OverStep::Start | OverStep::Wait => OverStep::Wait,
@@ -762,16 +762,16 @@ impl OverStep {
     /// Whether the step takes the registered character `listed` on a command
     /// list, its `dead` as given, off it (`ccDeleteCmnd`), and with it
     /// whether it is put under manual control (`ManualModeAI(1)`,
-    /// `SetRemoteCmd(0)`): one standing or reviving, on Japan's Vol. 1 each.
+    /// `SetRemoteCmd(0)`): one standing or reviving, on Japan's first two each.
     /// Everyone goes at first, then whoever is back on a list.
     pub fn holds(self, volume: Volume, listed: bool, dead: i16) -> Option<bool> {
-        let first = volume.first();
+        let early = volume.early();
         let taken = match self {
-            OverStep::Close => first,
+            OverStep::Close => early,
             OverStep::Hold => true,
-            OverStep::Start | OverStep::Wait => listed && !first,
+            OverStep::Start | OverStep::Wait => listed && !early,
         };
-        taken.then_some(first || matches!(dead, 0 | 5))
+        taken.then_some(early || matches!(dead, 0 | 5))
     }
 
     /// Whether the step forbids the menus and sends their panels and the map
@@ -780,7 +780,7 @@ impl OverStep {
         match self {
             OverStep::Close => true,
             OverStep::Hold => false,
-            OverStep::Start | OverStep::Wait => !volume.first(),
+            OverStep::Start | OverStep::Wait => !volume.early(),
         }
     }
 }
@@ -952,18 +952,18 @@ impl Targeting {
         if input.option && host.check_operate(12) {
             return open(self, out, 12);
         }
-        // Japan's Vol. 1 leaves plAttack to the frame's end, which a held or
-        // fallen Kite does not reach.
-        let first = leader.volume.first();
+        // Japan's first two leave plAttack to the frame's end, which a held
+        // or fallen Kite does not reach.
+        let early = leader.volume.early();
         if b.kite.cond.held() {
-            return if first { out } else { self.clear_attack(out) };
+            return if early { out } else { self.clear_attack(out) };
         }
         if input.personal && host.check_operate(11) {
             let menu = personal_menu(leader.volume, input, host);
             return open(self, out, menu);
         }
         if b.kite.cond.dead != 0 {
-            return if first { out } else { self.clear_attack(out) };
+            return if early { out } else { self.clear_attack(out) };
         }
         if input.action && host.check_operate(9) {
             let Some(t) = self.target else {
@@ -1468,6 +1468,7 @@ mod tests {
         use OverStep::*;
         assert_eq!(steps(Volume::Inf), [Close, Hold, Start, Wait, Wait]);
         assert_eq!(steps(Volume::InfJp), [Close, Start, Wait, Wait, Wait]);
+        assert_eq!(steps(Volume::MutJp), steps(Volume::InfJp));
         assert_eq!(Hold.holds(Volume::Inf, false, 4), Some(false));
         assert_eq!(Wait.holds(Volume::Qua, true, 0), Some(true));
         assert_eq!(Wait.holds(Volume::Qua, false, 0), None);

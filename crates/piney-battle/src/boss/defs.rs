@@ -258,6 +258,28 @@ pub static INNIS: BossDef = BossDef {
     ..BASE_BOSS
 };
 
+/// Innis of Japan's Vol. 2 (MUTJ gcmn 0x0046eca0): the party locked before
+/// it moves, as in `ccBoss::Main`.
+pub static INNIS_EARLY: BossDef = BossDef {
+    order: &[
+        Step::Run(Kind::Missiles, Hook::Pass),
+        Step::Live(&[
+            Step::Prologue,
+            Step::TickStop,
+            Step::Run(Kind::Innis, Hook::Think),
+            Step::Run(Kind::Innis, Hook::Action),
+            Step::Run(Kind::Innis, Hook::Lock),
+            Step::Run(Kind::Innis, Hook::Move),
+            Step::CamMain,
+            Step::Run(Kind::Innis, Hook::PreDraw),
+            Step::Draw,
+            Step::Run(Kind::Images, Hook::Action),
+            Step::ClearHold,
+        ]),
+    ],
+    ..INNIS
+};
+
 /// Magus (`ccBoss03`, `x31`): its body and its leaves' model; it turns
 /// camera 3 itself. Its wave, leaves, laser, needles and its own;
 /// `ccThBoss03`'s frame (MUT gcmn 0x0049f580): what it reads of the body,
@@ -609,6 +631,30 @@ pub static KYVIA: BossDef = BossDef {
     ..BASE_BOSS
 };
 
+/// Cubia on Japan's Vol. 2 (MUTJ gcmn 0x00496410): `ccBoss::Main`'s order,
+/// the party locked before the stop is counted.
+pub static KYVIA_EARLY: BossDef = BossDef {
+    order: &[
+        Step::Run(Kind::SlaveCore, Hook::Lend),
+        Step::Run(Kind::Gomoras, Hook::Lend),
+        Step::Live(&[
+            Step::Prologue,
+            Step::LockParty,
+            Step::TickStop,
+            Step::Run(Kind::Disc, Hook::Think),
+            Step::Run(Kind::Kyvia, Hook::Think),
+            Step::Run(Kind::Kyvia, Hook::Action),
+            Step::Move,
+            Step::CamMain,
+            Step::ForwardAndDraw,
+            Step::Run(Kind::SlaveCore, Hook::Action),
+        ]),
+        Step::Run(Kind::Gomoras, Hook::Return),
+        Step::Run(Kind::SlaveCore, Hook::Return),
+    ],
+    ..KYVIA
+};
+
 pub static KYVIA_SECOND: BossDef = BossDef {
     code: Some(13),
     row: Some(kyvia::CODE_SECOND as usize),
@@ -737,13 +783,14 @@ pub static BOSSES: [&BossDef; 12] = [
     &KYVIA_FOURTH,
 ];
 
-/// Every def: the codes', Skeith's on Japan's Vol. 1, Corbenik's later
-/// forms and the parts.
-pub static ALL: [&BossDef; 24] = [
+/// Every def: the codes', Skeith's on Japan's Vol. 1, Innis's and Cubia's
+/// on its Vol. 2, Corbenik's later forms and the parts.
+pub static ALL: [&BossDef; 26] = [
     &BASE_BOSS,
     &SKEITH,
     &SKEITH_FIRST,
     &INNIS,
+    &INNIS_EARLY,
     &MAGUS,
     &FIDCHELL,
     &GORRE,
@@ -753,6 +800,7 @@ pub static ALL: [&BossDef; 24] = [
     &CORBENIK_SECOND,
     &CORBENIK_THIRD,
     &KYVIA,
+    &KYVIA_EARLY,
     &KYVIA_SECOND,
     &KYVIA_THIRD,
     &KYVIA_FOURTH,

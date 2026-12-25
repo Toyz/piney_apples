@@ -287,14 +287,19 @@ fn check(iso: &Path, want: &Opening, what: &str) {
 #[test]
 fn openings_match_the_game() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    for (volume, suffix) in
-        [(Volume::InfJp, "_jp"), (Volume::Inf, ""), (Volume::Mut, "_mut"), (Volume::Out, "_out"), (Volume::Qua, "_qua")]
-    {
+    for (volume, suffix) in [
+        (Volume::InfJp, "_jp"),
+        (Volume::MutJp, "_mut_jp"),
+        (Volume::Inf, ""),
+        (Volume::Mut, "_mut"),
+        (Volume::Out, "_out"),
+        (Volume::Qua, "_qua"),
+    ] {
         let Some(iso) = check_disc(volume) else { continue };
         let new = std::fs::read_to_string(root.join(format!("tests/opening_fixture{suffix}.txt"))).unwrap();
         check(&iso, &parse(&new), &format!("{volume} New Game"));
         // Infection's title has no CONVERT.
-        if !volume.later() {
+        if volume.number() == 1 {
             continue;
         }
         let convert = root.join(format!("../../work/analysis/openings/convert_{}.txt", volume.dir()));

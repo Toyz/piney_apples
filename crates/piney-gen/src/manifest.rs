@@ -17,7 +17,7 @@ use crate::locate::{find, locate};
 use crate::program::moved;
 use crate::sinit;
 use crate::talk;
-use crate::volume::{self, Ctx, Region, Revision, Volume};
+use crate::volume::{self, Ctx, Game, Region, Revision, Volume};
 
 /// A field of a group. `inf` is Infection's address; or `after` is
 /// (another entry's name, bytes past it): what follows that entry in the
@@ -1609,7 +1609,8 @@ fn game() -> Group {
             MAIN,
             "`ccThMother`'s pause with no controller: \"P A U S E\" and the START line.",
         )
-        .absent(Volume::InfJp, Value::List(Vec::new())),
+        .absent(Volume::InfJp, Value::List(Vec::new()))
+        .absent(Volume::MutJp, Value::List(Vec::new())),
     ])
 }
 
@@ -3098,7 +3099,8 @@ fn combat(cx: &Gen) -> Group {
                 GCMN,
                 "The cinema's names by `game.field` and skill (`OnCinemaMode` with a skill, from Outbreak on); none before.",
             )
-            .absent(Volume::InfJp, Value::List(Vec::new())),
+            .absent(Volume::InfJp, Value::List(Vec::new()))
+            .absent(Volume::MutJp, Value::List(Vec::new())),
             // The enemies' weapon trails, dust and breath (enemy1.cpp - enemyZ.cpp).
             derived(
                 "weapon_infos",
@@ -3574,8 +3576,13 @@ fn opening_events(c: &Ctx) -> Read {
 
 /// The opening's texts: after each `lb $v0, -0x7bd5($at)` in
 /// `Func_str0710` (`saveData.parodyFlag`), the two strings it builds in
-/// $a1, the normal one then Parody Mode's; cue 700's, then cue 710's.
+/// $a1, the normal one then Parody Mode's; cue 700's, then cue 710's. By
+/// their names on Japan's Vol. 2, whose code is laid out otherwise.
 fn opening_text(c: &Ctx) -> Read {
+    if c.volume == Volume::MutJp {
+        let names = ["str0710mes00", "str0710mes00p", "str0710mes01", "str0710mes01p"];
+        return names.into_iter().map(|n| named(n, cstr())(c)).collect::<Result<_, _>>().map(Value::List);
+    }
     let Some(code) = demo_func(c, b"str0710")? else { return Ok(Value::List(vec![Value::None; 4])) };
     let mut out = Vec::new();
     for (i, &w) in code.iter().enumerate() {
@@ -3617,7 +3624,7 @@ fn part_param_1070() -> Layout {
 /// `Ctrl` (the class's vtable slot 3). Mutation's only: Outbreak's
 /// `Func_str1070` is other code, not read yet.
 fn str1070_blocks(c: &Ctx) -> Result<Option<(Vec<u32>, u32)>, String> {
-    if c.volume != Volume::Mut {
+    if c.volume.game() != Game::Mutation {
         return Ok(None);
     }
     let Some(code) = demo_func(c, b"str1070")? else { return Ok(None) };
@@ -3679,11 +3686,17 @@ fn part_models_1070(c: &Ctx) -> Read {
 /// name pointers): the first address it builds after its effect file's.
 fn part_chunks_1070(c: &Ctx) -> Read {
     let none = || Ok(Value::List(vec![Value::None; 6]));
-    if c.volume != Volume::Mut {
+    if c.volume.game() != Game::Mutation {
         return none();
     }
     let Some(code) = demo_func(c, b"str1070")? else { return none() };
-    let at = code.iter().position(|&w| w == 0x0c05_0eb4).ok_or("Func_str1070 reads no effect file")?;
+    // The last use of the effect file's name, whichever register takes it.
+    let effect = |w: &[u32]| {
+        let built = w[0] >> 26 == 0x0f && w[1] >> 26 == 0x09 && (w[1] >> 21) & 31 == (w[0] >> 16) & 31;
+        let at = (w[0] << 16).wrapping_add(sext16(w[1]) as u32);
+        built && c.p.read(at, 9).is_ok_and(|name| name == b"str1070e\0")
+    };
+    let at = code.windows(2).rposition(effect).ok_or("Func_str1070 reads no effect file")?;
     let table = (at..code.len()).find_map(|i| lui_addiu(&code, i, Some(2))).ok_or("Func_str1070 names no chunks")?;
     fixed(ptr(cstr()), 6).read(c, table)
 }
@@ -5055,7 +5068,8 @@ fn voice(cx: &Gen) -> Group {
                 MAIN,
                 "`evVoiceFileE`: the same in `VOICE_E`; from Mutation on one more, `MIAE.BIN` (20).",
             )
-            .absent(Volume::InfJp, Value::List(Vec::new())),
+            .absent(Volume::InfJp, Value::List(Vec::new()))
+            .absent(Volume::MutJp, Value::List(Vec::new())),
             derived(
                 "events",
                 custom(

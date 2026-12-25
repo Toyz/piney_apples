@@ -35,7 +35,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from volume import ELF, ISO, JAPAN, NAME as VOLUME, ROOT, va as inf_va  # noqa: E402  # PINEY_VOLUME's disc
+from volume import EARLY, ELF, ISO, JAPAN, NAME as VOLUME, ROOT, va as inf_va  # noqa: E402  # PINEY_VOLUME's disc
 EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "examples",
                        "area_probe")
 
@@ -241,7 +241,8 @@ class TestAreaRs(unittest.TestCase):
             cases.append((a, b, c, server, False, True, None))
             if code in (47, 71):
                 cases.append((a, b, c, server, True, False, None))
-                if not JAPAN:  # whose generator does not read volumeNum
+                # Japan's Vol. 1 does not read volumeNum, and Vol. 2's is 2.
+                if not EARLY:
                     cases += [(a, b, c, server, True, False, 3), (a, b, c, server, False, False, 4),
                               (a, b, c, server, True, True, 4)]
         rnd = random.Random(11)

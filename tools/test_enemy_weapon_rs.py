@@ -73,13 +73,19 @@ HEAP, HEAP_END = 0x01C00000, 0x01E00000
 def race_tables():
     """Every (weapon table, rows) the race constructors name
     (crates/piney-battle/src/enemy/races.rs; Japan's Vol. 1 has its own in
-    races/first.rs but for the first two races)."""
+    races/first.rs but for the first two races, Vol. 2 lacks some and has
+    others in races/second.rs)."""
     src = os.path.join(ROOT, "crates", "piney-battle", "src", "enemy", "races")
     with open(src + ".rs", encoding="utf-8") as f:
         out = re.findall(r'"(\w+WpInfo)",\s*(\d+)', f.read())
     if FIRST:
         with open(os.path.join(src, "first.rs"), encoding="utf-8") as f:
             out = [t for t in out if t[0][:2] in ("e1", "e2")] + re.findall(r'"(\w+WpInfo)",\s*(\d+)', f.read())
+    elif volume.EARLY:
+        with open(os.path.join(src, "second.rs"), encoding="utf-8") as f:
+            own = re.findall(r'"(\w+WpInfo)",\s*(\d+)', f.read())
+        gcmn = volume.program(volume.ELF)
+        out = [t for t in out if t[0] not in dict(own) and gcmn.symbol_named(t[0])] + own
     return [(name, int(n)) for name, n in dict.fromkeys(out)]
 
 

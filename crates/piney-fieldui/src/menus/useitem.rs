@@ -140,9 +140,9 @@ fn breathe_bare() -> Option<Cont> {
 }
 
 /// `ccChatMsg::Disp(0)`, then the breath (`WaitParty`, `WaitRide`); the
-/// breath alone on Japan's Vol. 1.
+/// breath alone on Japan's Vols. 1 and 2.
 fn breathe_chat(m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
-    if x.texts.volume.first() {
+    if x.texts.volume.early() {
         return breathe_bare();
     }
     let player = x.world.party[0].as_ref().map(|c| c.handle);
@@ -358,7 +358,7 @@ fn open_info(m: &mut MenuCtrl, x: &mut Ctx, info: Info) {
         Info::EpitaphUnknown => m.open_info(x, [Some(&t.epitaph_unknown), None, None, None]),
         Info::InstallWarn => {
             let w = &t.install_warn;
-            let third = (!x.texts.volume.first()).then_some(&w[2][..]);
+            let third = (!x.texts.volume.early()).then_some(&w[2][..]);
             m.open_info(x, [Some(&w[0]), Some(&w[1]), third, None]);
         }
         Info::NoGrunty => {

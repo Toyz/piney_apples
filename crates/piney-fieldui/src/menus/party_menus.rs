@@ -338,7 +338,7 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.wait_count += 1;
             if w >= 41 {
                 let t = x.texts.pers.party.warn.get(4).cloned().unwrap_or_default();
-                let third = (!x.texts.volume.first()).then_some(&t[2][..]);
+                let third = (!x.texts.volume.early()).then_some(&t[2][..]);
                 m.change_info(x, [Some(&t[0]), Some(&t[1]), third, None]);
                 m.proccess += 1;
             }

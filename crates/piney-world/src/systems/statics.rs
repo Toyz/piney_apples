@@ -96,7 +96,7 @@ impl StaticModels {
     /// as the file has it).
     pub fn new(def: &'static ModelsDef, cx: &mut BuildCx) -> Result<StaticModels> {
         let file = cx.file;
-        let table = statics::of(cx.tables).0.iter().find(|t| t.name == def.table);
+        let table = statics::of(cx.volume).0.iter().find(|t| t.name == def.table);
         let table = table.ok_or_else(|| Error::NotFound(def.table.into()))?;
         let (c, sc) = (&file.ccs, &file.scene);
         let model = |(row, r): (usize, &statics::StaticModel)| {
@@ -311,7 +311,7 @@ impl StaticObjects {
     /// `def`'s objects in the file, from the tables' table.
     pub fn new(def: &'static ObjectsDef, cx: &mut BuildCx) -> Result<StaticObjects> {
         let file = cx.file;
-        let table: Option<&ObjTable> = statics::of(cx.tables).1.iter().find(|t| t.name == def.table);
+        let table: Option<&ObjTable> = statics::of(cx.volume).1.iter().find(|t| t.name == def.table);
         let table = table.ok_or_else(|| Error::NotFound(def.table.into()))?;
         let (c, sc) = (&file.ccs, &file.scene);
         let mut objects = Vec::new();

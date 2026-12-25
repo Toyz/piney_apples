@@ -128,9 +128,10 @@ class HitMachine(ParticleMachine):
         m.hooks[sym("ccCheckObjectSize__FP6ccChar")] = \
             lambda mm, ch, *a: self.size.get(self.char_of.get(ch), 0) & 0xFFFFFFFF
         m.hooks[sym("checkPartyMenberNum__Fi")] = lambda mm, cid, *a: self.slot_of.get(s16(cid & 0xFFFF), -1) & 0xFFFFFFFF
-        if not FIRST:
+        if not volume.EARLY:
             m.hooks[sym("ccConditionIconNum__FP6ccChar")] = \
                 lambda mm, ch, *a: self.icons.get(self.char_of.get(ch), 0) & 0xFFFFFFFF
+        if not FIRST:
             m.hooks[sym("CheckCharAttribute__6ccCharFi")] = \
                 lambda mm, ch, *a: self.attr.get(self.char_of.get(ch), -1) & 0xFFFFFFFF
         m.hooks[sym("cameraShake__Fiiii")] = \

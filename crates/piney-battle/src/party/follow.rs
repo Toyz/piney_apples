@@ -7,7 +7,7 @@
 //! A follow function only turns the body and sets `moveFlag` and `runFlag`.
 //! The rules are in docs/engine/battle.md ("Following").
 
-use piney_data::volume::{Revision, Volume};
+use piney_data::volume::Volume;
 
 use crate::chara::Body;
 use crate::geom::{
@@ -154,12 +154,18 @@ impl Runtime for Follow<'_> {
 impl Follow<'_> {
     /// Japan's Vol. 1 (docs/engine/japanese-vol1.md, "The party's AI").
     fn first(&self) -> bool {
-        self.t.volume.revision() == Revision::InfJp
+        self.t.volume.first()
     }
 
-    /// Kite, while he is on the lists; Japan's Vol. 1 does not look there.
+    /// Japan's Vols. 1 and 2.
+    fn early(&self) -> bool {
+        self.t.volume.early()
+    }
+
+    /// Kite, while he is on the lists; Japan's Vols. 1 and 2 do not look
+    /// there.
     fn leader(&self, scene: &Scene) -> Option<usize> {
-        self.party.members[0].filter(|&p| self.first() || scene.listed(p))
+        self.party.members[0].filter(|&p| self.early() || scene.listed(p))
     }
 
     /// `ccNavi::PathFindingInDungeon(from, to)` (gcmn 0x005148e0) of the
@@ -224,12 +230,12 @@ impl Follow<'_> {
             2 if self.check_front_obstacle(body, dir[2], scene, crew) => {
                 let (a, b) = (scene.chars[body].pos, scene.chars[pl].pos);
                 let found = self.path(body, a, b, scene, crew, rng);
-                if found > 0 || (self.first() && found != 0) {
+                if found > 0 || (self.early() && found != 0) {
                     return;
                 }
                 if spc(crew, body).move_flag {
-                    // Vol. 1's member stops with Kite's heading.
-                    if self.first() {
+                    // Japan's Vols. 1 and 2: with Kite's heading.
+                    if self.early() {
                         dir[2] = spc(crew, pl).dirc[2];
                         spc(crew, body).dirc = dir;
                     }
@@ -453,14 +459,13 @@ impl Follow<'_> {
     }
 
     /// `ccAI::FollowTargetDirc(target)` (gcmn 0x00582ad0): face a target on
-    /// the lists and not dying (`dead` 1; Japan's Vol. 1 does not look).
-    /// `dircTg` is the heading to its
-    /// `posP`, `distTg` the ground distance less the target's width,
-    /// truncated; the member turns to it when able (`CheckAction(2)`)
-    /// beyond `noTurnRange`.
+    /// the lists and not dying (`dead` 1; Japan's Vols. 1 and 2 do
+    /// not look). `dircTg` is the heading to its `posP`, `distTg` the ground
+    /// distance less the target's width, truncated; the member turns to it
+    /// when able (`CheckAction(2)`) beyond `noTurnRange`.
     pub fn follow_target_dirc(&mut self, body: usize, target: Option<usize>, scene: &mut Scene, crew: &mut Crew) {
         let Some(tg) = target.filter(|&t| scene.listed(t)) else { return };
-        if scene.chars[tg].cond[crate::param::cond::DEAD] == 1 && !self.first() {
+        if scene.chars[tg].cond[crate::param::cond::DEAD] == 1 && !self.early() {
             return;
         }
         let key = ai_key(crew, body);
@@ -487,9 +492,10 @@ impl Follow<'_> {
     /// stands within the body's reach along heading `d` (-999.0,
     /// [`FACING`]: the way the body faces): the line from its feet raised
     /// 99 to `bodyHit.radius + 1.1 speed` along the heading
-    /// (`ccHitCheckLM`, mask 1). From Mutation on (gcmn 0x005b15d0) the
-    /// reach is `1.5 bodyHit.radius`, whatever the speed; on Japan's Vol. 1
-    /// it is the body's width and stride, the line raised `bodyHit.height`.
+    /// (`ccHitCheckLM`, mask 1). From Mutation on (gcmn 0x005b15d0), and on
+    /// Japan's Vol. 2 (0x0055af50), the reach is `1.5 bodyHit.radius`,
+    /// whatever the speed; on Japan's Vol. 1 it is the body's width and
+    /// stride, the line raised `bodyHit.height`.
     pub fn check_front_obstacle(&mut self, body: usize, d: F, scene: &Scene, crew: &mut Crew) -> bool {
         let mut a = scene.chars[body].pos;
         let s = spc(crew, body);
@@ -501,10 +507,10 @@ impl Follow<'_> {
                 _ => 0,
             };
             add(scene.chars[body].base().width, velocity)
-        } else if !self.t.volume.later() {
-            add(s.body_hit.radius, mul(F_1_1, s.speed))
-        } else {
+        } else if self.t.volume.later() || self.early() {
             mul(F_1_5, s.body_hit.radius)
+        } else {
+            add(s.body_hit.radius, mul(F_1_1, s.speed))
         };
         let mut v = [mul(r, sinf(h)), mul(mul(MINUS_ONE, r), cosf(h)), 0, 0];
         v = vadd(v, a);

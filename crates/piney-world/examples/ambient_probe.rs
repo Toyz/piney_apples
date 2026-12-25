@@ -272,7 +272,6 @@ fn init_count(archive: &Arc<Archive>, volume: Volume, f: &FieldArea, seed: u32, 
     let fcx = FieldCx { def: f.def, weather, server: 0, field: Some(f), centre };
     let mut cx = BuildCx {
         archive,
-        tables: volume,
         volume,
         file: &f.bg,
         stem: "",

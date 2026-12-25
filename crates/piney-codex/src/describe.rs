@@ -753,8 +753,8 @@ impl Codex {
         }
         match GiftRule::of(self.volume) {
             GiftRule::Price if !lines.is_empty() => {
-                // Japan's Vol. 1 has no rates by kind.
-                let rate = if self.volume.first() { "" } else { " at their rate for its kind" };
+                // Japan's Vols. 1 and 2 have no rates by kind.
+                let rate = if self.volume.early() { "" } else { " at their rate for its kind" };
                 lines.push(vec![text(format!(
                     "Worth {GIFT_WANTED} to them, the most thanks; any other gift is worth its price{rate}"
                 ))]);

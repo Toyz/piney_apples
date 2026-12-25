@@ -46,6 +46,7 @@ pub(crate) type Places = Rc<HashMap<(&'static str, Key), Place>>;
 fn text(v: Volume) -> Option<&'static str> {
     match v {
         Volume::InfJp => Some(include_str!("infection-jp.tsv")),
+        Volume::MutJp => Some(include_str!("mutation-jp.tsv")),
         _ => None,
     }
 }
@@ -202,12 +203,17 @@ mod tests {
         out
     }
 
+    /// The discs with a list.
+    const LISTED: [Volume; 2] = [Volume::InfJp, Volume::MutJp];
+
     #[test]
     fn the_list_names_each_place_once() {
-        let lines = || text(Volume::InfJp).unwrap().lines().filter(|l| !l.starts_with('#'));
-        let places: HashMap<_, _> = lines().map(|l| row(l).unwrap()).collect();
-        assert_eq!(places.len(), lines().count());
-        assert!(places.values().all(|p| p.va.is_some() || p.size == 0), "a size without a place");
+        for v in LISTED {
+            let lines = || text(v).unwrap().lines().filter(|l| !l.starts_with('#'));
+            let places: HashMap<_, _> = lines().map(|l| row(l).unwrap()).collect();
+            assert_eq!(places.len(), lines().count(), "{v}");
+            assert!(places.values().all(|p| p.va.is_some() || p.size == 0), "{v}: a size without a place");
+        }
     }
 
     #[test]
@@ -226,22 +232,29 @@ mod tests {
     /// `piney-gen places --check`, where both discs are extracted.
     #[test]
     fn the_list_is_what_the_finder_finds() {
-        if ![Volume::Inf, Volume::InfJp].into_iter().all(|v| crate::volume::elf_path(v).exists()) {
-            eprintln!("skipped: Infection's two programs are not in work/");
-            return;
+        for v in LISTED {
+            if ![Volume::Inf, v].into_iter().all(|v| crate::volume::elf_path(v).exists()) {
+                eprintln!("skipped: Infection's or {v}'s program is not in work/");
+                continue;
+            }
+            assert!(list(&Gen::new(), v).unwrap() == text(v).unwrap(), "run piney-gen places --volume {}", v.tag());
         }
-        assert!(list(&Gen::new(), Volume::InfJp).unwrap() == text(Volume::InfJp).unwrap(), "run piney-gen places");
     }
 
     /// A Japanese build has its own disc alone, whose types stand in for
     /// American Infection's: the same tables come out.
     #[test]
     fn a_japanese_disc_needs_no_other() {
-        let v = Volume::InfJp;
-        let Some(image) = image(v).filter(|_| crate::volume::elf_path(Volume::Inf).exists()) else {
-            eprintln!("skipped: no {v} image, or no Infection to compare with");
-            return;
-        };
+        for v in LISTED {
+            let Some(image) = image(v).filter(|_| crate::volume::elf_path(Volume::Inf).exists()) else {
+                eprintln!("skipped: no {v} image, or no Infection to compare with");
+                continue;
+            };
+            same_alone(v, image);
+        }
+    }
+
+    fn same_alone(v: Volume, image: PathBuf) {
         let mut alone = Gen::new();
         alone.use_disc(v, image);
         let own = tables(&alone, v);
@@ -254,7 +267,7 @@ mod tests {
             false
         });
         for ((name, own), (_, beside)) in own.iter().zip(&tables(&Gen::new(), v)) {
-            assert!(own == beside, "{name} differs with American Infection's types");
+            assert!(own == beside, "{v}: {name} differs with American Infection's types");
         }
     }
 }

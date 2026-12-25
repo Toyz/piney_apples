@@ -201,6 +201,8 @@ pub trait WeaponWorld: RadWorld {
 pub struct Weapon {
     /// By the rules of Japan's Vol. 1.
     pub first: bool,
+    /// Japan's Vols. 1 and 2: a skill's flash moves only as a cell is made.
+    pub early: bool,
     /// +0x00 bit 0 the node is the animation's (`EXT_`), bit 1 a flash
     /// asked for, bit 2 the flash follows the node (a skill's).
     pub ext: bool,
@@ -234,6 +236,7 @@ impl Weapon {
         let n = if info.life < 2 { 1 } else { i32::from(info.life) * (i32::from(info.between as i16) + 1) };
         let mut w = Weapon {
             first: volume.first(),
+            early: volume.early(),
             ext: is_ext_name(&info.node),
             on: false,
             skill: false,
@@ -440,7 +443,7 @@ impl Weapon {
             r.rad_flag = true;
             self.on = false;
         }
-        if self.first && self.skill {
+        if self.early && self.skill {
             self.rad.pos = p;
         }
     }
@@ -615,7 +618,7 @@ impl Weapon {
     /// node's edges; while it shines its frame (`ccEnemyWeaponRad::ctrl`),
     /// `create` and `disp`.
     fn ctrl_radiate(&mut self, weapon: usize, w: &mut dyn WeaponWorld, out: &mut Vec<WeaponOut>) {
-        if self.skill && !self.first {
+        if self.skill && !self.early {
             let m = self.node(w);
             let pos: [V4; 4] = std::array::from_fn(|i| apply(&m, self.info.pts[i]));
             self.rad.pos = self.rad_point(&pos);

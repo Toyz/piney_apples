@@ -840,7 +840,7 @@ mod tests {
             let others = c.items.iter().map(|i| i.name.plain()).chain(c.skills.iter().map(|s| s.name.plain()));
             // Japan's names of the foes a Data Drain cures hold signs of
             // their own, `#` and `%` among them.
-            let foes = c.enemies.iter().map(|e| (e.name.plain(), v.first() && e.drained.is_some()));
+            let foes = c.enemies.iter().map(|e| (e.name.plain(), v.region().pick(false, e.drained.is_some())));
             for (n, signs) in foes.chain(others.map(|n| (n, false))) {
                 assert!(!n.chars().any(|ch| ch.is_control() || ('\u{f0000}'..).contains(&ch)), "{v:?} {n:?}");
                 assert!(signs || !n.contains(['#', '%']), "{v:?} {n:?}");

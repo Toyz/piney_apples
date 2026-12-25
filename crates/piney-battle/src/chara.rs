@@ -644,11 +644,11 @@ pub enum CondFx {
 /// confusion, charm, speed, the stat changes, regain, poison, curse), and
 /// what becomes of its effect. `ep` is the live effect's own number, `shown`
 /// is `ccSpcConditionEffectSW()` for a party character, and `eye` the eye
-/// view, in which Kite shows none (Japan's Vol. 1 does not ask). The order
+/// view, in which Kite shows none (Japan's Vols. 1 and 2 do not ask). The order
 /// is in docs/engine/battle.md ("Which condition shows").
 pub fn disp_condition_effect(ch: &mut Char, ep: Option<i32>, shown: bool, eye: bool, volume: Volume) -> CondFx {
     let later = volume.later();
-    let eye = eye && !volume.first();
+    let eye = eye && !volume.early();
     let dead = ch.cond[cond::DEAD];
     if dead != 0 && dead != 1 {
         if ep.is_some() || later {
@@ -767,9 +767,9 @@ pub fn condition_battle_effect(t: &Tables, ch: &mut Char) {
 const TIMED: [usize; 12] = [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13];
 
 /// Whether poison runs this frame: not while a menu is open, but in Japan's
-/// Vol. 1 (gcmn 0x0051a8f0) always.
+/// Vols. 1 (gcmn 0x0051a8f0) and 2 always.
 pub(crate) fn poison_runs(volume: Volume, env: &Env) -> bool {
-    env.menu_type == -1 || volume.first()
+    env.menu_type == -1 || volume.early()
 }
 
 /// `ccChar::ConditionTimeCount` (gcmn 0x0056bfd0), once a frame from

@@ -1137,10 +1137,15 @@ mod tests {
     /// and every save byte it changed.
     #[test]
     fn announcements_match_the_game() {
-        use piney_data::volume::Volume::{Inf, InfJp, Mut, Out, Qua};
-        for (volume, suffix, cases) in
-            [(InfJp, "_jp", 135), (Inf, "", 159), (Mut, "_mut", 160), (Out, "_out", 160), (Qua, "_qua", 160)]
-        {
+        use piney_data::volume::Volume::{Inf, InfJp, Mut, MutJp, Out, Qua};
+        for (volume, suffix, cases) in [
+            (InfJp, "_jp", 135),
+            (MutJp, "_mut_jp", 143),
+            (Inf, "", 159),
+            (Mut, "_mut", 160),
+            (Out, "_out", 160),
+            (Qua, "_qua", 160),
+        ] {
             announcements_of(volume, suffix, cases);
         }
     }

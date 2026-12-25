@@ -44,7 +44,7 @@ pub struct Game {
     pub bgnum: i32,
 }
 
-/// The points Japan's Vol. 1 puts its marks by, `None` off the screen
+/// The points Japan's Vols. 1 and 2 put their marks by, `None` off the screen
 /// (`ccCalcTagPosChar(c, p, (0, 0, z), 0)`); America's go by the life bar's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Marks {
@@ -116,7 +116,7 @@ pub struct CharInfo {
     /// `ccCalcTagPos(pos, p, (0, 0, 0.9 height))`'s point, else its own.
     pub bar_res: i32,
     pub bar: (i32, i32),
-    /// Where Japan's Vol. 1 puts a character's marks.
+    /// Where Japan's Vols. 1 and 2 put a character's marks.
     pub marks: Marks,
     /// `personality +98` of an enemy or boss: the protect break's count
     /// (a mark shows while it is between 1 and 239).
@@ -226,8 +226,8 @@ pub struct World {
     pub boss_entry: i32,
     /// `pgRideFlag`: riding a Grunty.
     pub pg_ride: bool,
-    /// Vol. 1 of Japan: the camera is the eye view's (`checkCameraType()` 1),
-    /// where the HUD shows neither map, target, panels nor life bars.
+    /// Japan's Vols. 1 and 2: the camera is the eye view's
+    /// (`checkCameraType()` 1), where the HUD shows neither map, target, panels nor life bars.
     pub eye_view: bool,
     /// `ccPuccigusoStart` has not returned yet (its fades run).
     pub pg_starting: bool,

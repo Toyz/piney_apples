@@ -7,14 +7,20 @@ use piney_data::archive::Archive;
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::fieldui::{self, FieldMenuElement};
 use piney_data::tables::sjis::encode;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_event::ir::Message;
 
 /// `menuList[89]`.
 pub const LISTS: usize = 89;
-/// The menus Japan's Vol. 1 lacks, and so numbers the rest without:
-/// Voiceover, Movie Text and Area Information.
-const LACKED: [usize; 3] = [19, 20, 87];
+/// The menus Japan's Vols. 1 and 2 lack, and so number the rest without:
+/// Voiceover and Movie Text; Area Information on Vol. 1 too.
+fn lacked(volume: Volume) -> &'static [usize] {
+    match volume.revision() {
+        Revision::InfJp => &[19, 20, 87],
+        Revision::MutJp => &[19, 20],
+        _ => &[],
+    }
+}
 /// `menuFaceCcsList`'s rows: row 18 is Kite before the bracelet.
 pub const MENU_FACES: usize = 19;
 /// gcmn's literals the Chaos Gate pages draw with: "#B", " ", sixteen
@@ -290,14 +296,16 @@ fn list(e: &FieldMenuElement) -> MenuList {
     l
 }
 
-/// `menuList` by America's menu numbers, which the port goes by: Japan's
-/// Vol. 1's 86 lists put where America's 89 have them, their items too.
+/// `menuList` by America's menu numbers, which the port goes by: the 86
+/// lists of Japan's Vol. 1 and the 87 of its Vol. 2 put where America's 89
+/// have them, their items too.
 fn lists(volume: Volume) -> Vec<MenuList> {
     let own = fieldui::of(volume).elements.iter().map(list);
-    if !volume.first() {
+    let lacked = lacked(volume);
+    if lacked.is_empty() {
         return own.collect();
     }
-    let numbers: Vec<i16> = (0..LISTS).filter(|n| !LACKED.contains(n)).map(|n| n as i16).collect();
+    let numbers: Vec<i16> = (0..LISTS).filter(|n| !lacked.contains(n)).map(|n| n as i16).collect();
     let mut all = vec![MenuList::default(); LISTS];
     for (mut l, &n) in own.zip(&numbers) {
         for item in l.items.iter_mut().filter(|i| **i >= 0) {

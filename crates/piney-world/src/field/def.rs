@@ -6,6 +6,7 @@
 //! (docs/engine/field.md, "Field types").
 
 use piney_data::classes::GameClass;
+use piney_data::volume::Revision;
 
 use crate::ee::F;
 use crate::story_map::layer;
@@ -116,6 +117,7 @@ const fn scrolls(wrap: Wrap, stepped: bool) -> ScrollsDef {
             MatScroll { mat: Mat::Aurora, u: Some(0), v: None, shown: Shown::After },
         ],
         turns: Some(Turns { step: TURN_STEP, max: TURN_MAX, stepped }),
+        since: Revision::InfJp,
     }
 }
 

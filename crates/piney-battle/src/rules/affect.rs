@@ -134,11 +134,11 @@ pub fn apply(t: &Tables, scene: &mut Scene, ctx: &AffectCtx, events: Events, rng
 
 /// `ccEnemyInfluence` (gcmn 0x00432840): `affectFlag` set, then
 /// [`affect_enemy`]; a Data Drain (13) marks the enemy drained. Japan's
-/// Vol. 1 (0x00411e90) sets the flag alone: the enemy's next frame takes
-/// what landed, the last of several.
+/// Vols. 1 and 2 (0x00411e90, 0x0042f530) set the flag alone: the enemy's
+/// next frame takes what landed, the last of several.
 pub fn enemy_influence(t: &Tables, scene: &mut Scene, on: usize, ev: &mut Events) {
     scene.chars[on].spc_char.flags |= spc_flag::AFFECT;
-    if !t.volume.first() && affect_enemy(t, scene, on, ev) {
+    if !t.volume.early() && affect_enemy(t, scene, on, ev) {
         scene.chars[on].spc_char.enemy_flags |= crate::chara::enemy_flag::DRAIN;
     }
 }

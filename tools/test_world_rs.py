@@ -68,8 +68,8 @@ EXAMPLE = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "ta
                        "world_probe")
 
 ONE = 0x3F800000
-# Mutation's classes and on, not Infection's.
-LATER = VOLUME != "infection"
+# America's Mutation's classes and on, not Infection's.
+LATER = VOLUME != "infection" and DISC != "mutation-jp"
 # Japan's Vol. 1, and with it its Vol. 2: the code before America's Vol. 1.
 TEXT = "cp932" if DISC.endswith("-jp") else "utf-8"
 FIRST, EARLY = DISC == "infection-jp", DISC in ("infection-jp", "mutation-jp")
@@ -262,9 +262,9 @@ class Field:
     def head_hooks(self):
         """The bone of his head, which CameraPosCalc finds and composes with
         _SetLWMatrix: where the probe has it in the pose the last frame left
-        under his place and heading, from which Main has just set the root
-        (its chain is the game's, bit for bit: test_weapon), asked for in the
-        eye view only."""
+        under the root as Main last set it, before the camera on Vol. 1 and
+        after it on Vol. 2 (its chain is the game's, bit for bit:
+        test_weapon), asked for in the eye view only."""
         from eemu import _cstr
         m, sym = self.m, self.sym
         tbl = sym("playerAnimTbl")
@@ -273,19 +273,25 @@ class Field:
                                       cwd=ROOT)
         m.store(HEAD + 0x80, 4, 1)                  # it has a parent
 
+        def set_root(mm, coord, pos, rot, *a):
+            if coord == mm.load(PLAYER + 0xD4, 4):
+                self.root = self.rvec(pos, 3) + self.rvec(rot, 3)
+            return 0
+
         def find(mm, clump, name, *a):
             return HEAD if _cstr(mm, name) == b"OBJ_t0 head" else 0
 
         def place(mm, coord, *a):
             if coord == HEAD and mm.load(TCAM + 0x5C, 4) == 1:
                 name, time = self.posed
-                root = self.rvec(PLAYER + 0x40, 3) + self.rvec(PLAYER + 0x60, 3)
+                root = self.root or self.rvec(PLAYER + 0x40, 3) + self.rvec(PLAYER + 0x60, 3)
                 self.probe.stdin.write("weapon " + hexs(acts.index(name), time, *root) + "\n")
                 self.probe.stdin.flush()
                 self.vec(HEAD, json.loads(self.probe.stdout.readline())["head"])
             return 0
         m.hooks[sym("GetObjAdrsF__7ccClumpFPCciP19ccSubstSearchResult")] = find
         m.hooks[sym("_SetLWMatrix__7ccCoordFv")] = place
+        m.hooks[sym("SetMatrix_PosRotZYX__7ccCoordFPfPf")] = set_root
 
     def __del__(self):
         if probe := getattr(self, "probe", None):
@@ -347,7 +353,7 @@ class Field:
         self.rand = Rand(seed)
         self.events = []
         self.cur, self.time = "ANM_ctu1nut2", 0
-        self.posed = (self.cur, 0)
+        self.posed, self.root = (self.cur, 0), None
         # The port's fresh save, made by the game's own boot (Init's buttons
         # and options), then the scenario's camera mode and scheme.
         m.mem[SAVE:SAVE + 0x8530] = test_save_init_rs.fresh_save(ELF)
@@ -1120,7 +1126,7 @@ class WeaponAgainstGame(unittest.TestCase):
 # further (MUT gcmn 0x004378c0 Draw, 0x00436000 DrawBG, 0x00436270
 # DrawObj, 0x00436ab0 DrawMap read them so; its +0x10-+0x18 are where they
 # were), its vtable at +0x1b0.
-RT_SHIFT = 0 if VOLUME == "infection" else 4
+RT_SHIFT = 4 if LATER else 0
 
 
 def rt_off(off):

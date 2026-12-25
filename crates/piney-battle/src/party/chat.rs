@@ -466,7 +466,7 @@ impl Ctx<'_> {
         let leader_ch = member(self.party, 0);
         let leader = self.chat_name(leader_ch).unwrap_or_default();
         let none = self.t.chat.none.clone();
-        let width = if self.first() { 2 } else { 1 };
+        let width = self.t.volume.region().pick(1, 2);
         let text = modify(width, &line, &leader, a1, a2, a3, &none);
         if let Some(a) = self.crew.ais.get_mut(&me) {
             a.chat_text = text;

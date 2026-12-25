@@ -593,8 +593,9 @@ pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals,
     }
     r.flags = (r.flags & !flag::PAUSE) | u8::from(input.pause);
     r.move_pos = VF0;
-    // Japan's Vol. 1: it stands while Kite looks about from its back.
-    if t.volume.first() && w.camera_type() == 1 {
+    // Japan's Vols. 1 and 2: it stands while Kite looks about from its
+    // back.
+    if t.volume.early() && w.camera_type() == 1 {
         r.move_ease = VF0;
     } else {
         control_move(t, r, w, input, rng);
@@ -842,8 +843,9 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
         r.move_pos[0] = r.move_ease[0];
         r.move_pos[1] = r.move_ease[1];
     }
-    // Japan's Vol. 1 puts the heading through the degrees every frame.
-    if volume.first() || w.camera_type() != 1 && !geom::eq(power, 0) {
+    // Japan's Vols. 1 and 2 put the heading through the degrees every
+    // frame.
+    if volume.early() || w.camera_type() != 1 && !geom::eq(power, 0) {
         r.rot[2] = geom::deg2rad(s0);
     }
     1
@@ -1303,11 +1305,11 @@ pub fn map_loop_adjust_pos(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g
 }
 
 /// `ccPucciguso::CameraPosCalc()` (gcmn 0x005124b0): the camera's target
-/// 190 above, the eyes 250 above (Japan's Vol. 1: 5 above Kite's head), the
-/// eye view's heading the ride's.
+/// 190 above, the eyes 250 above (Japan's Vols. 1 and 2: 5 above Kite's
+/// head), the eye view's heading the ride's.
 pub fn camera_pos_calc(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld) {
     r.pos_view = [r.pos[0], r.pos[1], add(r.pos[2], K190), ONE];
-    let (from, up) = if t.volume.first() { (w.head(), K5) } else { (r.pos, K250) };
+    let (from, up) = if t.volume.early() { (w.head(), K5) } else { (r.pos, K250) };
     r.pos_eye = [from[0], from[1], add(from[2], up), ONE];
     r.angle[2] = r.rot[2];
 }
@@ -1315,13 +1317,13 @@ pub fn camera_pos_calc(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld) {
 /// `ccPucciguso::CameraPosSet()` (gcmn 0x00512540): by the camera's type,
 /// the eye view from the eyes (with the field's camera the heading
 /// follows its turn and Kite is not drawn: `LOST_HEAD`), else the camera
-/// on the target; then `cameraSet`. On Japan's Vol. 1 he is not drawn under
-/// any camera, the Grunty keeps its heading and stands.
+/// on the target; then `cameraSet`. On Japan's Vols. 1 and 2 he is not
+/// drawn under any camera, the Grunty keeps its heading and stands.
 pub fn camera_pos_set(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld) {
     if w.camera_type() == 1 {
         let eye = r.pos_eye;
         w.camera_set_eye_level(eye, &mut r.angle);
-        if t.volume.first() {
+        if t.volume.early() {
             r.flags = (r.flags | flag::LOST_HEAD) & !flag::MOVE;
         } else if w.camera_id() == crate::camera::CamId::Field {
             r.flags |= flag::LOST_HEAD;

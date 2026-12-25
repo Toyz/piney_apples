@@ -310,7 +310,8 @@ started, so the tools are written here, under `tools/`, in Python with no
 dependencies outside the standard library. The ones an entry is likely to cite:
 `tools/iso.py` (the DVD image), `tools/elf.py` (the EE executable: sections,
 symbols, relocations, reads by VA), `tools/disasm.py` (disassembly with exact
-xrefs; `--overlay` maps a .PRG), `tools/mips.py` (the R5900 decoder),
+xrefs; `--overlay` maps a .PRG), `tools/fold.py` (functions folded into
+statements, two discs' versions compared), `tools/mips.py` (the R5900 decoder),
 `tools/image.py` (main plus one overlay), `tools/fdtbl.py` (the DATA.BIN
 index), `tools/gzarc.py` (`DATA.BIN` and `STREAM/*.BIN`),
 `tools/ccs.py` (CCSF scene files), `tools/ccstex.py` (textures to PNG), `tools/ccsmodel.py`

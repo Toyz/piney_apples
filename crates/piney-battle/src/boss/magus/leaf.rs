@@ -11,7 +11,6 @@ use piney_data::names;
 use super::{Gen, Held, LEAF_ROW, LEAVES, Leaves, Magus, Pic, Place};
 use crate::boss::GenOp;
 use crate::boss::Part;
-use crate::boss::blur::Set;
 use crate::boss::kyvia::{as_me, new_char, plain_boss, set_base_param};
 use crate::boss::systems::{BossSystem, Hook, Others, Systems};
 use crate::boss::{Anm, BossBase, Cx, EffKind, Out, Output};
@@ -462,18 +461,17 @@ fn on_fire(ls: &mut Leaves, k: usize, mb: &mut BossBase, mx: &mut Magus, cx: &mu
     if ls.parts.iter().any(|p| p.x.drop != 0 && p.b.base.exit == 0) {
         return;
     }
-    mx.explosion = 0;
     let mme = ls.parts[k].x.master;
-    as_me(cx, mme, |cx| super::begin_fall(mb, mx, cx));
-    cx.out(Out::Blur(Set::Abgr(super::BLUR)));
+    as_me(cx, mme, |cx| super::end_fire(mb, mx, cx));
 }
 
 /// `OnThinkCountDown` (0x004a5ec0): the blink quickening to the burst.
 /// At 0, the burst readied, and Magus rises unless it waves, is held or
 /// already rises (then all burst at its next neutral). The count waits
-/// while Magus is stuck or the party is down; the marker is drawn after.
+/// while Magus is stuck or the party is down (Japan's Vol. 2 does not look
+/// at the party); the marker is drawn after.
 fn on_count_down(ls: &mut Leaves, k: usize, mb: &mut BossBase, mx: &mut Magus, cx: &mut Cx) {
-    if mx.stuck != 0 || cx.annihilated() || cx.game_over {
+    if mx.stuck != 0 || !cx.early() && (cx.annihilated() || cx.game_over) {
         return;
     }
     count_down(ls, k, mb, mx, cx);

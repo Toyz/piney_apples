@@ -111,12 +111,16 @@ impl AreaMode {
     }
 
     /// Whether the pad asks to dismount: the cancel button
-    /// (`saveData.assignPadCancel`). On Japan's Vol. 1 it is Cross, whatever
-    /// the buttons are set to, and only under the field's own camera
-    /// (`checkCameraType()` 3): Cross also leaves the eye view.
+    /// (`saveData.assignPadCancel`), on Japan's Vol. 1 Cross whatever the
+    /// buttons are set to. There and on its Vol. 2 only under the field's own
+    /// camera (`checkCameraType()` 3): Cross also leaves the eye view.
     fn ride_cancelled(&self, pad: &Pad) -> bool {
-        if self.world.volume().first() {
-            self.world.camera().list.kind() == piney_world::camera::kind::FOLLOW && pad.push.contains(Buttons::CROSS)
+        let volume = self.world.volume();
+        if volume.early() && self.world.camera().list.kind() != piney_world::camera::kind::FOLLOW {
+            return false;
+        }
+        if volume.first() {
+            pad.push.contains(Buttons::CROSS)
         } else {
             pad.push.bits() & u32::from(self.world.state().save.assign_pad_cancel()) != 0
         }

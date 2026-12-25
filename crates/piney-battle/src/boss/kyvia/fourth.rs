@@ -575,7 +575,7 @@ fn switch_action_pattern(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut
         }
     };
     if let Some((cinema, n, kind)) = pick {
-        cx.out(Out::Cinema(Some(cinema)));
+        cx.cinema(cinema);
         b.change_action(cx, n, 0, true);
         if let Some(k) = kind
             && let Some(th) = x.thunder.as_mut()
@@ -668,7 +668,7 @@ fn kyvia_switch_action_pattern(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx
             return;
         }
     };
-    cx.out(Out::Cinema(Some(cinema)));
+    cx.cinema(cinema);
     b.change_action(cx, n, 0, true);
     if let Some(c) = t.core.as_mut() {
         c.x.k_atk_flg = 0;
@@ -1162,9 +1162,9 @@ pub(super) fn dead(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
     match b.act_proccess {
         0 => {
             b.lock_player(cx, false);
-            cx.out(Out::Cinema(Some(71)));
+            cx.cinema(71);
             cx.out(Out::DummyTarget(Some(me)));
-            cx.out(Out::CursorOff(true));
+            cx.cursor(true);
             let core_hp = t.core.as_ref().map_or(0, |c| cx.scene.chars[c.me].hp);
             cx.scene.chars[me].hp = core_hp;
             x.dead_gp = false;
@@ -1235,8 +1235,8 @@ pub(super) fn dead(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
             b.exit = 1;
             b.unlock_player(cx);
             cx.out(Out::DummyTarget(None));
-            cx.out(Out::CursorOff(false));
-            cx.out(Out::Cinema(None));
+            cx.cursor(false);
+            cx.cinema_off();
         }
         _ => {}
     }

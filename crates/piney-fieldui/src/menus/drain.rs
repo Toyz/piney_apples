@@ -422,8 +422,8 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
                 if side.id != 29 {
                     let line = t.warn((side.id + 2).clamp(0, 33) as usize);
                     open_info(m, x, &title, Some(&line));
-                } else if side.lost >= i32::from(x.texts.volume.first()) {
-                    // Japan's Vol. 1 takes item code 0 for nothing lost.
+                } else if side.lost >= i32::from(x.texts.volume.early()) {
+                    // Japan's Vols. 1 and 2 take item code 0 for nothing lost.
                     let mut line = x.texts.items.item_name(side.lost >> 16, side.lost & 0xffff);
                     line.extend_from_slice(&t.warn(31));
                     open_info(m, x, &title, Some(&line));

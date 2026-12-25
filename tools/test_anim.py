@@ -797,8 +797,8 @@ def morph_cases(c, scene, a, limit=3):
 
 HAVE = os.path.exists(ELF) and (os.path.exists(DATA) or os.path.exists(ISO))
 # A loop with morphing: the flag in the towns' squares, or Aura where the
-# disc has no such flag (the Japanese Vol. 1).
-MORPHING = ("aur1body.cmp", "ANM_caurnut1") if volume.FIRST else ("xp_flag.cmp", "ANM_xpflnut0")
+# disc has no such flag (Japan's Vols. 1 and 2).
+MORPHING = ("aur1body.cmp", "ANM_caurnut1") if volume.EARLY else ("xp_flag.cmp", "ANM_xpflnut0")
 CONTROLLER_CASES = [
     ("town01.cmp", "ANM_sr1fla1_a"),        # a town's flags
     ("town01.cmp", "ANM_sr1shi1_a"),        # its ship

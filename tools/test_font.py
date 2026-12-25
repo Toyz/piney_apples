@@ -287,7 +287,7 @@ class TestFont(unittest.TestCase):
         each disc's own code)."""
         F, f = self.F, self.fonts
         self.assertEqual(f.strlen_counted, STRLEN_COUNTED[volume.number()])
-        if volume.NAME != "infection":
+        if volume.LATER:
             self.skipTest("only Infection's executable names every object")
         sym = lambda p, n: p.symbol_named(n).value      # noqa: E731
         for n in ("ef8x16", "ef12x20", "englishFontOfsS", "englishFontOfsL", "ccSpriteColorTable"):

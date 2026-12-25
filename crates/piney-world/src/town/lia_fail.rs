@@ -56,7 +56,7 @@ static SKY_CLUMPS: SkyDef = SkyDef {
     ],
 };
 
-/// `ROOTTOWN06` (`town06`, no crisis variant, Quarantine's tables): its
+/// `ROOTTOWN06` (`town06`, no crisis variant): its
 /// `Draw` is `DrawBG`, then `SetActiveLayer(1)`, `DrawObj2` (type 3),
 /// `DrawObj` (type 2), `DrawFloor` (type 1), `DrawMap` (nothing) and the
 /// type-0 rows. `SetCharPosition` has no case for it.
@@ -66,7 +66,6 @@ pub static LIA_FAIL: TownDef = TownDef {
     name: "Lia Fail",
     games: &[Game::Quarantine],
     file: "town06",
-    tables: Game::Quarantine,
     light_anim: LIGHT_ANIM,
     lights: &LIGHTS,
     fog: FOG,

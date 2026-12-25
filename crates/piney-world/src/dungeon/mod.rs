@@ -1021,7 +1021,6 @@ impl DungeonArea {
             world_man.field().ok_or_else(|| Error::NotFound(format!("field type {}", world_man.field_type)))?;
         let mut cx = BuildCx {
             archive,
-            tables: volume,
             volume,
             file: &rooms.file,
             stem: rooms.name,
@@ -1121,7 +1120,7 @@ impl DungeonArea {
     /// stairs led on: `position = startpos[1][0]` (arriving at those
     /// stairs), `ClearRoom`, `SetRoom(0, lastRoom)`, then `fieldrand`'s
     /// seed as it was before the room and `randcnt` 0 (MUT main 0x001b5d40,
-    /// 0x001b5d9c); Japan's first disc leaves both as the room left them.
+    /// 0x001b5d9c); Japan's first two discs leave both as the room left them.
     /// (It also sets `dungeonback`; the room's doors are built open, where
     /// the game asks `ccCheckActiveObject`.)
     pub fn come_back(&mut self, last_room: i32, rng: &mut dungeon::Rng) {
@@ -1132,7 +1131,7 @@ impl DungeonArea {
         }
         let seed = rng.seed;
         self.set_room(0, b, rng);
-        if !self.tables.volume.first() {
+        if !self.tables.volume.early() {
             *rng = dungeon::Rng::new(seed);
         }
     }

@@ -6,6 +6,7 @@
 
 use piney_data::field::ee;
 use piney_data::save::SaveData;
+use piney_data::volume::Volume;
 
 use crate::chara::cdiv;
 use crate::param::{SpcParam, cond};
@@ -229,22 +230,30 @@ pub fn area_item(t: &Tables, item: i32, kind: i32, area: &AreaInfo, rng: &mut dy
     if item >= 0 {
         return item;
     }
-    let (list, row, n) = area_entry(kind, area, rng.rand() % 5);
+    let (list, row, n) = area_entry(t.volume, kind, area, rng.rand() % 5);
     list_entry(&t.area_items[list as usize], row, n)
 }
 
 /// What `AreaItem` reads for a `roll` of `rand() % 5`: the list, its row
 /// (`server * 6 + field attribute`, or `server` for the set-off trap box
 /// and the statue's second and third), and the entry `base + floor + 1 +
-/// roll`, held at 129.
-pub fn area_entry(kind: i32, area: &AreaInfo, roll: i32) -> (AreaList, i32, i32) {
+/// roll`, held at 129. Japan's Vol. 2 holds nothing: past a row's 130 come
+/// two empty words and the next row.
+pub fn area_entry(volume: Volume, kind: i32, area: &AreaInfo, roll: i32) -> (AreaList, i32, i32) {
     let list = AreaList::from_kind(kind);
     let row = match list {
         AreaList::SukaBox | AreaList::IdolSub => area.server,
         _ => area.server * 6 + area.field_attr,
     };
-    (list, row, (area.base + area.floor + 1 + roll).min(129))
+    let n = area.base + area.floor + 1 + roll;
+    if volume.early() {
+        return (list, row + n.max(0) / ROW_STRIDE, n.max(0) % ROW_STRIDE);
+    }
+    (list, row, n.min(129))
 }
+
+/// The words from one row of an area list to the next.
+const ROW_STRIDE: i32 = 132;
 
 /// The same on Japan's Vol. 1, whose menus draw for themselves: the row and
 /// the entry of `areaItemList` (seven rows a server, the last the story
@@ -252,11 +261,10 @@ pub fn area_entry(kind: i32, area: &AreaInfo, roll: i32) -> (AreaList, i32, i32)
 /// `story` area's item level names the entry itself; elsewhere `roll` picks
 /// one of five. Past a row's 130 come two empty words and the next row.
 pub fn first_area_entry(idol: bool, story: bool, area: &AreaInfo, roll: i32) -> (i32, i32) {
-    const STRIDE: i32 = 132;
     let a_server = if idol { 6 } else { 7 };
     let row = if story && !idol { 6 } else { area.field_attr.clamp(0, 5) };
     let n = if story { area.base } else { area.base + area.floor + 1 + roll }.max(0);
-    (area.server.clamp(0, 4) * a_server + row + n / STRIDE, n % STRIDE)
+    (area.server.clamp(0, 4) * a_server + row + n / ROW_STRIDE, n % ROW_STRIDE)
 }
 
 /// Entry `n` of row `row` of an area list, 0 outside it.

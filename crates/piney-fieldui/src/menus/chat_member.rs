@@ -4,9 +4,10 @@
 //! CHAT's Members page opens 71 on the `chatMember`th member; the order
 //! goes out as `RequestChatCmd(member, chatAction, target, chatSkill)` with
 //! the player's line in the balloon. The rows, warnings and candidates are
-//! in docs/engine/field-ui.md (a member's orders). Vol. 1 of Japan has
-//! four rows in a battle and one outside, its lines put the name first and
-//! an area skill's other targets are not marked.
+//! in docs/engine/field-ui.md (a member's orders). Japan's Vol. 1
+//! has four rows in a battle and one outside, its Vol. 2 five and two; the
+//! lines of both put the name first and an area skill's other targets are
+//! not marked.
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
@@ -15,7 +16,7 @@ use crate::menus::chat::shut;
 use crate::menus::skill::set_skill_list_fit;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::world::CharInfo;
-use piney_data::volume::Region;
+use piney_data::volume::{Region, Revision};
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The `chatMember`th filled slot of 1 and 2 and its index (0 or 1); not
@@ -90,32 +91,40 @@ fn open_list(m: &mut MenuCtrl, menu: i16) {
     m.change_menu_to(menu);
 }
 
-/// 71's rows by where the party is: `chatMenuStr` pieces.
-fn rows(x: &Ctx) -> &'static [usize] {
+/// A row of 71: its `chatMenuStr` piece, its `chatAction`, its
+/// `chatMenuHelp`, and whether a member without HP is refused it.
+struct Order {
+    label: usize,
+    action: i16,
+    help: i32,
+    living: bool,
+}
+
+const SKILL: Order = Order { label: 13, action: 5, help: 13, living: true };
+const EQUIPMENT: Order = Order { label: 18, action: 20, help: 17, living: false };
+const FIRST_AID: Order = Order { label: 1, action: 16, help: 18, living: true };
+const TARGET: Order = Order { label: 12, action: 11, help: 12, living: true };
+const ASSEMBLE: Order = Order { label: 14, action: 3, help: 10, living: false };
+const STANDBY: Order = Order { label: 15, action: 4, help: 11, living: false };
+
+/// 71's rows in a town, in the field and in a fight.
+fn orders(x: &Ctx) -> &'static [Order] {
     let g = &x.world.game;
-    if x.texts.volume.first() {
-        if g.in_battle != 0 { &[14, 15, 12, 13] } else { &[13] }
-    } else if g.area == 0 {
-        &[18]
-    } else if g.in_battle != 0 {
-        &[13, 18, 1, 12, 14, 15]
-    } else {
-        &[13, 18, 1]
+    let fight = g.in_battle != 0;
+    match x.texts.volume.revision() {
+        Revision::InfJp if fight => &[ASSEMBLE, STANDBY, TARGET, SKILL],
+        Revision::InfJp => &[SKILL],
+        _ if g.area == 0 => &[EQUIPMENT],
+        Revision::MutJp if fight => &[SKILL, EQUIPMENT, TARGET, ASSEMBLE, STANDBY],
+        Revision::MutJp => &[SKILL, EQUIPMENT],
+        _ if fight => &[SKILL, EQUIPMENT, FIRST_AID, TARGET, ASSEMBLE, STANDBY],
+        _ => &[SKILL, EQUIPMENT, FIRST_AID],
     }
 }
 
-/// 71's order under the cursor (`chatAction`), `None` past the rows.
-fn action(x: &Ctx, sel: i16) -> Option<i16> {
-    let g = &x.world.game;
-    if x.texts.volume.first() {
-        let kept = &[3, 4, 11, 5];
-        return if g.in_battle == 0 { Some(5) } else { kept.get(sel.max(0) as usize).copied() };
-    }
-    if g.area == 0 {
-        return Some(20);
-    }
-    let table: &[i16] = if g.in_battle != 0 { &[5, 20, 16, 11, 3, 4] } else { &[5, 20, 16] };
-    usize::try_from(sel).ok().and_then(|s| table.get(s).copied())
+/// The row under the cursor.
+fn order_at(x: &Ctx, sel: i16) -> Option<&'static Order> {
+    orders(x).get(usize::try_from(sel).ok()?)
 }
 
 /// `ChatMenu1` (menu 71).
@@ -131,29 +140,15 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[i].disp = 7;
             m.menu_status = 1;
             let mut buf = Vec::new();
-            for &k in rows(x) {
-                push_slot(x.texts.volume, &mut buf, &piece(&x.texts.chat_str, k));
-            }
-            let n = rows(x).len() as i16;
-            m.lists[i].y = n;
             let dead = c.condition[0] != 0;
-            let g = x.world.game;
-            if x.texts.volume.first() {
-                if dead {
-                    m.reverse_head |= if g.in_battle != 0 { 0xc } else { 1 };
-                }
-            } else if g.area == 0 {
-                if c.check_change_equip() != 0 {
-                    m.reverse_head |= 1;
-                }
-            } else {
-                if dead {
-                    m.reverse_head |= if g.in_battle != 0 { 0xd } else { 5 };
-                }
-                if c.check_change_equip() != 0 {
-                    m.reverse_head |= 2;
+            for (k, o) in orders(x).iter().enumerate() {
+                push_slot(x.texts.volume, &mut buf, &piece(&x.texts.chat_str, o.label));
+                let changing = o.action == EQUIPMENT.action && c.check_change_equip() != 0;
+                if o.living && dead || changing {
+                    m.reverse_head |= 1 << k;
                 }
             }
+            m.lists[i].y = orders(x).len() as i16;
             extract_menu(m, buf);
             let l = &mut m.lists[i];
             if l.select >= l.y {
@@ -208,54 +203,33 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 fn order(m: &mut MenuCtrl, x: &mut Ctx, member: Option<&CharInfo>, slot: i32) -> Option<Flow> {
     let i = m.cur();
     let sel = m.lists[i].select;
-    let g = x.world.game;
-    let dead = member.is_some_and(|c| c.condition[0] != 0);
+    let order = order_at(x, sel);
     let refuse = |m: &mut MenuCtrl, w: i16| {
         m.menu_status = 3;
         m.wait_count = w;
         m.proccess = 10;
         Some(Flow::Done)
     };
-    // Change Equipment: CheckChangeEquip, kept in chatEquipStatus[slot].
-    let equip = |m: &mut MenuCtrl| -> Option<Flow> {
+    if order.is_some_and(|o| o.living) && member.is_some_and(|c| c.condition[0] != 0) {
+        // Japan's Vol. 1 leaves `waitCount`: its warning is the same one
+        // whatever it is.
+        let w = if x.texts.volume.first() { m.wait_count } else { 0 };
+        return refuse(m, w);
+    }
+    if order.is_some_and(|o| o.action == EQUIPMENT.action) {
+        // CheckChangeEquip, kept in chatEquipStatus[slot].
         let r = member.map_or(0, CharInfo::check_change_equip);
         if slot >= 0 {
             m.chat_mem[4 + slot as usize] = r;
         }
         match r {
-            7 => refuse(m, 1),
-            0 => None,
-            _ => refuse(m, 2),
+            7 => return refuse(m, 1),
+            0 => {}
+            _ => return refuse(m, 2),
         }
-    };
-    let refused = if x.texts.volume.first() {
-        let target = if g.in_battle != 0 { matches!(sel, 2 | 3) } else { sel == 0 };
-        if target && dead {
-            // `waitCount` stays; the warning is the same one whatever it is.
-            let w = m.wait_count;
-            return refuse(m, w);
-        }
-        None
-    } else if g.area == 0 {
-        if sel == 0 { equip(m) } else { None }
-    } else if g.in_battle != 0 {
-        match sel {
-            0 | 2 | 3 if dead => refuse(m, 0),
-            1 => equip(m),
-            _ => None,
-        }
-    } else {
-        match sel {
-            0 | 2 if dead => refuse(m, 0),
-            1 => equip(m),
-            _ => None,
-        }
-    };
-    if refused.is_some() {
-        return refused;
     }
-    if let Some(a) = action(x, sel) {
-        m.chat_mem[1] = a;
+    if let Some(o) = order {
+        m.chat_mem[1] = o.action;
     }
     m.chat_mem[2] = -1;
     match m.chat_mem[1] {
@@ -283,7 +257,6 @@ fn order(m: &mut MenuCtrl, x: &mut Ctx, member: Option<&CharInfo>, slot: i32) ->
             }
             line.extend_from_slice(&piece(&x.texts.chat_action, 0));
             let k = match cmd {
-                _ if x.texts.volume.first() => sel.max(0) as usize + 7,
                 16 => 9,
                 3 => 7,
                 _ => 8,
@@ -309,29 +282,7 @@ fn member_by_count(m: &MenuCtrl, x: &Ctx) -> Option<CharInfo> {
 
 /// 71's help: the row's `chatMenuHelp` (DispMsg).
 pub fn help1(m: &mut MenuCtrl, x: &mut Ctx) {
-    let sel = m.list().select;
-    let g = x.world.game;
-    let k: i32 = if x.texts.volume.first() {
-        if g.in_battle != 0 { i32::from(sel) + 10 } else { 13 }
-    } else if g.area == 0 {
-        17
-    } else if g.in_battle != 0 {
-        match sel {
-            0 => 13,
-            1 => 17,
-            2 => 18,
-            3 => 12,
-            4 => 10,
-            5 => 11,
-            s => 27 + i32::from(s),
-        }
-    } else {
-        match sel {
-            0 => 13,
-            2 => 18,
-            _ => 17,
-        }
-    };
+    let k = order_at(x, m.list().select).map_or(EQUIPMENT.help, |o| o.help);
     disp_help(m, x, k);
 }
 
@@ -468,9 +419,9 @@ fn candidates(m: &MenuCtrl, x: &Ctx) -> Vec<CharInfo> {
         }
         return out;
     }
-    // Vol. 1 of Japan looks at the nearest 16 of anything, the later
+    // Japan's Vols. 1 and 2 look at the nearest 16 of anything, the later
     // programs at the nearest 16 enemies.
-    let near = if x.texts.volume.first() { 16 } else { usize::MAX };
+    let near = if x.texts.volume.early() { 16 } else { usize::MAX };
     for c in w.sorted.iter().take(near) {
         if piney_desktop::eef::le(c.cmnd_dist, 2200.0) && c.is(0xe0) && c.condition[0] == 0 && c.in_view {
             out.push(c.clone());
@@ -590,7 +541,7 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     m.select_scr(0, 0, 0, x);
     let sel = m.lists[i].select.max(0) as usize;
     x.change_target(cands.get(sel));
-    if !x.texts.volume.first() {
+    if !x.texts.volume.early() {
         sub_targets(m, x);
     }
     let (cancel, ok) = keys(x);

@@ -263,6 +263,9 @@ const OLDER_OPS: [(i16, OpKind); 2] = [(134, OpKind::ClearConditions), (151, OpK
 /// The last of Infection's codes Japanese Vol. 1 has: `BattleReady`.
 const LAST_OLDER_CODE: i16 = 163;
 
+/// The first of Infection's codes Japanese Vol. 2 lacks.
+const SECOND_CODES_END: i16 = 165;
+
 /// Japanese Vol. 1's `code` as Infection numbers it.
 fn from_older(code: i16) -> Option<i16> {
     let same = LATER_CODES.into_iter().fold(code, |c, later| if c >= later { c + 1 } else { c });
@@ -283,7 +286,8 @@ pub fn op_kind(d: Dialect, code: i16) -> Option<OpKind> {
         return own.or_else(|| op_kind(Dialect::Infection, code));
     }
     match (code, d) {
-        (99, Dialect::Infection) => Some(OpKind::Noise3),
+        (SECOND_CODES_END.., Dialect::MutationJp) => None,
+        (99, Dialect::MutationJp | Dialect::Infection) => Some(OpKind::Noise3),
         (99, _) => Some(OpKind::Noise),
         (168, Dialect::Infection) => None,
         (168, _) => Some(OpKind::GruntyMail),
@@ -299,12 +303,13 @@ pub fn op_code(d: Dialect, k: OpKind) -> Option<i16> {
         let code = older.or_else(|| op_code(Dialect::Infection, k))?;
         return to_older(code).filter(|&c| op_kind(d, c) == Some(k));
     }
+    let first = matches!(d, Dialect::MutationJp | Dialect::Infection);
     match k {
-        OpKind::Noise3 => (d == Dialect::Infection).then_some(99),
-        OpKind::Noise => (d != Dialect::Infection).then_some(99),
-        OpKind::GruntyMail => (d != Dialect::Infection).then_some(168),
+        OpKind::Noise3 => first.then_some(99),
+        OpKind::Noise => (!first).then_some(99),
+        OpKind::GruntyMail => (!first).then_some(168),
         OpKind::EndingKanji => matches!(d, Dialect::Outbreak | Dialect::Quarantine).then_some(169),
-        _ => OPS.iter().find(|(_, x)| *x == k).map(|&(c, _)| c as i16),
+        _ => OPS.iter().find(|(_, x)| *x == k).map(|&(c, _)| c as i16).filter(|&c| op_kind(d, c) == Some(k)),
     }
 }
 
@@ -727,6 +732,15 @@ pub fn events_of(v: piney_data::volume::Volume) -> Result<Arc<[Event]>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Japanese Vol. 2's 164 codes are Infection's; it lacks 165 to 167.
+    #[test]
+    fn the_second_volumes_codes_stop_early() {
+        for code in 0..=170 {
+            let want = op_kind(Dialect::Infection, code).filter(|_| code < 165);
+            assert_eq!(op_kind(Dialect::MutationJp, code), want, "{code}");
+        }
+    }
 
     #[test]
     fn code_tables_cover_every_kind() {

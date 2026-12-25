@@ -181,7 +181,7 @@ pub fn level_disp(m: &mut MenuCtrl, x: &mut Ctx, px: f32, py: f32, id: i32, fram
     k.dx = x0;
     k.dy = y0;
     k.make_packet(3);
-    k.dx = if x.texts.volume.first() { nx } else { add(56.0, x0) };
+    k.dx = if x.texts.volume.early() { nx } else { add(56.0, x0) };
     k.dy = y0;
     k.make_packet(4);
 }

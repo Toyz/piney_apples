@@ -35,20 +35,26 @@ const ADC: u32 = 0x8000;
 const DRAWN: u32 = 0x7f80;
 
 /// What a draw's VU1 work leaves for the next draw's: the colour register
-/// the last fan was given (which the next fan's tag kick sends), and the w
+/// the last fan was given (which the next fan's tag kick sends), the w
 /// words of VU1 0x1ed-0x211, which an open edge's second face reads (at
-/// `0x211 - face`). VU1's other programs, which run between a frame's
-/// shadow passes, are not followed.
+/// `0x211 - face`), and the two registers the direction loop's pipeline
+/// stores there. VU1's other programs, which run between a frame's shadow
+/// passes, are not followed.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vu1Carry {
     last_colour: Option<u64>,
     #[serde(with = "piney_data::keyed::array")]
     below: [u32; DIRECTIONS - BELOW],
+    /// `vf18`'s x and y. A draw with no silhouette leaves what
+    /// `mc_DrawShadow2` read past its last triangle, which is not followed.
+    vf18: [F; 2],
+    /// The MAC flag's x sign: whether the last sum's x was negative.
+    negative: bool,
 }
 
 impl Default for Vu1Carry {
     fn default() -> Self {
-        Vu1Carry { last_colour: None, below: [0; DIRECTIONS - BELOW] }
+        Vu1Carry { last_colour: None, below: [0; DIRECTIONS - BELOW], vf18: [0; 2], negative: false }
     }
 }
 
@@ -175,6 +181,7 @@ impl Run<'_> {
                 None => (DIRECTIONS - 1).wrapping_sub(usize::from(edge.face_a)),
             };
             if first == self.flag(second) {
+                self.carry.negative = false;
                 continue;
             }
             let (a, b) = match first {
@@ -182,7 +189,10 @@ impl Run<'_> {
                 _ => (vertex(mesh, edge.v0), vertex(mesh, edge.v1)),
             };
             let e = self.s.stretch;
-            let (clip, p, blend, out) = self.transform([a, b, moved(a, e), moved(b, e)]);
+            let far = moved(a, e);
+            let (clip, p, blend, out) = self.transform([a, b, far, moved(b, e)]);
+            self.carry.vf18 = [far[0], far[1]];
+            self.carry.negative = sign(ee::sub(self.s.guard[1][0], p[3][0]));
             if out {
                 // Queued as a polygon: a, b, b + e, a + e.
                 queue.push(vec![clip[0], clip[1], clip[3], clip[2]]);
@@ -264,6 +274,10 @@ impl Run<'_> {
             .map(|(k, &v)| xyz2(project(v), 0x8001u32.wrapping_sub(k as u32) & 0xffff))
             .collect();
         self.store(PONG, verts.iter().map(|v| v.w));
+        if let (Some(v), Some(sent)) = (poly.last(), verts.last()) {
+            self.carry.vf18 = [sent.xyz[0], sent.xyz[1]];
+            self.carry.negative = sign(project(*v)[0]);
+        }
         self.fan_sent = true;
         self.kicks.push(Kick::Fan { blend, verts });
     }
@@ -275,7 +289,8 @@ impl Run<'_> {
     /// one out, `d.lane / (bound.w dv.lane - dv.w bound.lane)` of the way.
     fn cut(&mut self, poly: &[V4], from: usize, to: usize, bound: V4, lane: usize) -> Vec<V4> {
         self.store(from + poly.len(), [poly[0][3]]);
-        let gap = |v: V4| plus0([0, 1, 2, 3].map(|k| ee::sub(ee::mul(bound[k], v[3]), ee::mul(v[k], bound[3]))));
+        let raw = |v: V4| [0, 1, 2, 3].map(|k| ee::sub(ee::mul(bound[k], v[3]), ee::mul(v[k], bound[3])));
+        let gap = |v: V4| plus0(raw(v));
         let mut out = Vec::new();
         // The first vertex as loaded, the rest as `ADDx` copies.
         let mut a = poly[0];
@@ -293,6 +308,11 @@ impl Run<'_> {
             }
             a = plus0(b);
         }
+        if let (true, Some(&last)) = (out.is_empty(), poly.last()) {
+            let [x, y, ..] = raw(last);
+            self.carry.vf18 = [x, y];
+            self.carry.negative = sign(a[0]);
+        }
         self.store(to, out.iter().map(|v| v[3]));
         out
     }
@@ -304,14 +324,17 @@ impl Run<'_> {
 pub fn kicks(mesh: &ShadowMesh, s: &Setup, carry: &mut Vu1Carry) -> Vec<Kick> {
     // mc_DrawShadow1: the fan's tags kept, then each direction's flag. The
     // loop's software pipeline stores three flags below the directions
-    // first: 0x211's is the test on the fan's tag taken as floats; 0x20f's
-    // and 0x210's, the MAC flag and vf18 the last program left, are not
-    // followed (no model's open edge reads them).
+    // first: the MAC flag the last program left, the sign of its vf18's x
+    // and y together, and the test on the fan's tag taken as floats. Two
+    // knives' open edges read them (Japan's Vol. 2, `cwdhkn08`, `cw1hsw10`).
     let flags = mesh.normals.iter().map(|&n| lit(s.light, direction(n))).collect();
     let mut run = Run { s, m: Rows::of(&s.m), flags, carry, fan_sent: false, kicks: Vec::new() };
     run.store(FAN_TAGS[0], [FAN_TAG[3], FAN_TAG[3]]);
     run.store(FAN_VERTEX_TAG, [0]);
-    run.store(DIRECTIONS - 1, [lit(s.light, [FAN_TAG[0], FAN_TAG[1], FAN_TAG[2]])]);
+    let flag = |negative| if negative { 0x80 } else { 0 };
+    let [x, y] = run.carry.vf18;
+    let left = [flag(run.carry.negative), flag(sign(ee::add(x, y)))];
+    run.store(DIRECTIONS - 3, left.into_iter().chain([lit(s.light, [FAN_TAG[0], FAN_TAG[1], FAN_TAG[2]])]));
     for batch in mesh.tris.chunks(BATCH) {
         run.triangles(mesh, batch);
     }

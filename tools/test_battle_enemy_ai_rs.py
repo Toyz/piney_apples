@@ -80,10 +80,11 @@ MOVED = {0x250: 0x254, 0x252: 0x256, 0x254: 0x258, 0x256: 0x25A, 0x258: 0x250, 0
          0x2B0: 0x298, 0x2B4: 0x2BC, 0x2B8: 0x2C0, 0x2BC: 0x2C4, 0x2BE: 0x2C6, 0x2C0: 0x2C8, 0x2C2: 0x2CA,
          0x2C8: 0x2CC, 0x2CC: 0x2D0, 0x2D0: 0x2D4, 0x2D4: 0x350} if FIRST else {}
 LACKS = {0x264: 0, 0x266: 0, 0x274: 0, 0x2C4: 0x3F800000} if FIRST else {}
-# the flag word's bits: America's, and their places there (no drainFlag nor
-# virusFlag, moveFlag one bit)
-FLAG_BITS = {0: 1, 1: 2, 3: 3, 5: 4, 7: 5, 8: 6} if FIRST else {k: k for k in range(9)}
-VT_FNS = ("main", *(() if FIRST else ("freeze",)), "think", "action", "exclusive", "note")
+# the flag word's bits: America's, and their places there (Vol. 1 no drainFlag
+# nor virusFlag, moveFlag one bit; Vol. 2 no drainFlag)
+FLAG_BITS = ({0: 1, 1: 2, 3: 3, 5: 4, 7: 5, 8: 6} if FIRST else
+             {k: k - (k > 2) for k in range(9) if k != 2} if volume.EARLY else {k: k for k in range(9)})
+VT_FNS = ("main", *(() if volume.EARLY else ("freeze",)), "think", "action", "exclusive", "note")
 # a skill slot's ccSkillParam within the row: atc0, atc1, ski0, ski1
 SLOT_OFS = {0: 0xD8, 1: 0x110, 4: 0x150, 5: 0x188}
 SPELLS = (0, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 165, 169, 172, 175, 176,
@@ -128,8 +129,8 @@ def flags_of(word):
 
 def own_state(e):
     """An enemy's state without what the disc's ccEnemy lacks."""
+    e["flags"] = flags_of(flag_word(e["flags"]))
     if FIRST:
-        e["flags"] = flags_of(flag_word(e["flags"]))
         e["shorts"][9] = e["shorts"][10] = 0
         e["f5"][2] = 0
         e["life"] = F_ONE
@@ -947,7 +948,7 @@ ENEMY_AI = {
     "genrand": check_genrand,
     "drain_race": check_drain_race,
 }
-if FIRST:                               # part of main there: "begin"
+if volume.EARLY:                        # part of main there: "begin"
     del ENEMY_AI["routine"]
 
 
@@ -959,7 +960,7 @@ class EnemyAiAgainstGame(rs.Against):
         self.check("think", 9100)
         self.check("interrupt", 9101)
         self.check("begin", 9102)
-        if not FIRST:
+        if not volume.EARLY:
             self.check("routine", 9103)
 
     def test_acts(self):

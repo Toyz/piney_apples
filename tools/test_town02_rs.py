@@ -67,11 +67,11 @@ from volume import NAME as VOLUME  # noqa: E402
 
 
 def rt_off(off):
-    """A ROOTTOWN02 member's offset on the disc. From Mutation on ROOTTOWN's
+    """A ROOTTOWN02 member's offset on the disc. From America's Mutation on ROOTTOWN's
     members from +0x70 to the vtable (+0x1ac) are 4 further, and
     ROOTTOWN02's own after it 12 (MUT gcmn `DrawBG` 0x00439110 and `Draw`
     0x0043ab30 read them there)."""
-    if VOLUME == "infection" or off < 0x70:
+    if VOLUME == "infection" or volume.EARLY or off < 0x70:
         return off
     return off + (4 if off <= 0x1AC else 12)
 
@@ -491,7 +491,7 @@ class TownAgainstGame(unittest.TestCase):
             for p, (layer, mat) in zip(want["pieces"], extra):
                 seen[p[0]] = seen.get(p[0], 0) + 1
                 expect = {"water": 20 if p[0] == "water" and p[1] != 0 else 0, "obj": 0, "copy": 0, "sky": -100,
-                          "sun": -90, "cloudsky": 20 if VOLUME == "infection" else 5, "model": 0, "flare": 20,
+                          "sun": -90, "cloudsky": 5 if volume.LATER else 20, "model": 0, "flare": 20,
                           "cloud": 20}  # the port's layers (dun_loireag::layer; cloud_sky by volume)
                 if p[0] == "crisis":
                     self.assertEqual(layer, (-80, -70, -60)[p[1]], p)

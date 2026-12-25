@@ -559,8 +559,6 @@ pub fn shorten<'s>(
 /// `ccRand`.
 pub struct BuildCx<'a> {
     pub archive: &'a Arc<Archive>,
-    /// Whose tables the statics read, and the disc's own.
-    pub tables: Volume,
     pub volume: Volume,
     pub file: &'a Keyed<SceneFile>,
     /// The def's file by name, for a sprite of it.

@@ -342,7 +342,8 @@ pub fn new(cx: &mut Cx, kite_pos: V4, kite_dirc: V4, center: V4) -> Boss {
     x.vec_center = [center[0], center[1], center[2], ONE];
     x.vec_center_p = super::w2p(cx, x.vec_center);
     crate::party::fellow::entry_cmnd(cx.scene, me);
-    let mut boss = Boss::build(&crate::boss::defs::INNIS, b);
+    let def = if cx.early() { &crate::boss::defs::INNIS_EARLY } else { &crate::boss::defs::INNIS };
+    let mut boss = Boss::build(def, b);
     let (own, mut o) = boss.systems.split::<Innis>().expect("Innis's def has its own");
     *own = x;
     o.take::<Wave>().expect("Innis's def has its wave").anm = wave;
@@ -676,7 +677,7 @@ fn magic_damage(b: &mut BossBase, x: &mut Innis, mode: i32, cx: &mut Cx) -> bool
         b.quake_vec(cx, [q[0], q[1], q[2]]);
     }
     if x.eny_int == 60 {
-        cx.out(Out::Cinema(None));
+        cx.cinema_off();
         b.change_action(cx, act::NEUTRAL, 1, true);
         b.unlock_player(cx);
         b.cam_mode(cx, 6);
@@ -843,7 +844,7 @@ fn reset_data(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
     if b.lock_player == 0 && b.erase_target != 0 {
         b.body_hit_sw = 1;
         b.entry_cmnd_target(cx);
-        cx.out(Out::CursorOff(false));
+        cx.cursor(false);
         x.entry_flg = 0;
     }
     x.action_flg = 0;
@@ -1169,7 +1170,7 @@ fn pattern03(b: &mut BossBase, x: &mut Innis, time: i32, cx: &mut Cx) {
     if b.erase_target != 0 {
         b.body_hit_sw = 1;
         b.entry_cmnd_target(cx);
-        cx.out(Out::CursorOff(false));
+        cx.cursor(false);
         x.entry_flg = 0;
     }
     if time < x.cou {
@@ -1212,7 +1213,13 @@ fn pattern06(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
 /// `ccBoss02::Pattern07` (0x004981d0): once round the target, a
 /// thirty-sixth of a turn a frame, either way.
 fn pattern07(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
-    let step = ee::div(PI, 0x4190_0000);
+    // The first discs' compiler had already worked the sums out, and rounded.
+    let (step, round) = if cx.early() {
+        (0x3e32_b8c3, 0x40c3_7a15)
+    } else {
+        let step = ee::div(PI, 0x4190_0000);
+        (step, ee::sub(TWO_PI, step))
+    };
     let me = cx.me;
     if x.eny_flg != 0 {
         b.move_spd = 0;
@@ -1230,7 +1237,7 @@ fn pattern07(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
     x.rot = if x.eny_int == 1 { ee::add(x.rot, step) } else { ee::sub(x.rot, step) };
     x.sub_rot = ee::add(x.sub_rot, step);
     x.rot = pi_limit(x.rot);
-    if ee::lt(ee::sub(TWO_PI, step), x.sub_rot) {
+    if ee::lt(round, x.sub_rot) {
         reset_data(b, x, cx);
     }
     let d = geom::vsub(x.rot_vec, x.sub_vec);
@@ -1297,12 +1304,12 @@ fn pattern10(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
             if x.ex_spin_back_flg == 0 {
                 b.body_hit_sw = 1;
                 b.entry_cmnd_target(cx);
-                cx.out(Out::CursorOff(false));
+                cx.cursor(false);
                 x.cou = 0;
             } else {
                 x.cou = 40;
                 b.erase_cmnd_target(cx);
-                cx.out(Out::CursorOff(true));
+                cx.cursor(true);
             }
         }
         1 => {
@@ -1338,7 +1345,7 @@ fn pattern10(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
                 x.cou = 30;
                 b.body_hit_sw = 1;
                 b.entry_cmnd_target(cx);
-                cx.out(Out::CursorOff(false));
+                cx.cursor(false);
             }
         }
         4 => {
@@ -1440,20 +1447,20 @@ fn skill_attack(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
         b.unlock_player(cx);
         reset_data(b, x, cx);
         b.entry_cmnd_target(cx);
-        cx.out(Out::CursorOff(false));
+        cx.cursor(false);
         return;
     }
     let c = x.cou;
     x.cou += 1;
     if c == 90 {
-        cx.out(Out::Cinema(None));
+        cx.cinema_off();
         cx.out(Out::Blur(Set::Abgr(x.default_argb)));
         b.cam_mode(cx, 6);
         b.with_cam(|c| c.xrot = 0);
         b.unlock_player(cx);
         reset_data(b, x, cx);
         b.entry_cmnd_target(cx);
-        cx.out(Out::CursorOff(false));
+        cx.cursor(false);
         return;
     }
     match x.cou {
@@ -1473,11 +1480,11 @@ fn skill_attack(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
             let tp = b.target_pos;
             cx.out(Out::Se3d { se: 225, pos: tp });
             cx.out(Out::Se3d { se: 225, pos: tp });
-            cx.out(Out::Se3d { se: 257, pos: tp });
+            cx.out(Out::Se3d { se: if cx.early() { 235 } else { 257 }, pos: tp });
         }
         1 => {
             b.lock_player(cx, false);
-            cx.out(Out::Cinema(Some(70)));
+            cx.cinema(70);
             x.zoom_vec = VF0;
             x.zoom_view = VF0;
             x.cam_pos = cx.cams_ref().cam(CamId::Battle).pos;
@@ -1493,7 +1500,7 @@ fn skill_attack(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
             let eye = geom::vadd(geom::apply(&x.cam_mat, x.zoom_vec), b.target_pos);
             b.cam_pos_view(eye, view);
             b.erase_cmnd_target(cx);
-            cx.out(Out::CursorOff(true));
+            cx.cursor(true);
             x.no += 1;
             let atb = match x.epitaph_flg {
                 1 => word(combat::of(cx.volume()).innis_epitaph, x.no),
@@ -1517,7 +1524,7 @@ fn enemy_attack(b: &mut BossBase, _x: &mut Innis, cx: &mut Cx) {
     if pp >= max {
         let _ = cx.cc.rand();
     }
-    cx.out(Out::Cinema(Some(8)));
+    cx.cinema(8);
     b.change_action(cx, act::IMAGES, 3, true);
 }
 
@@ -1555,9 +1562,9 @@ fn magic_square(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
         2 if x.eny_flg == 0 => {
             cx.out(Out::Blur(Set::Abgr(x.default_argb)));
             b.erase_cmnd_target(cx);
-            cx.out(Out::CursorOff(true));
+            cx.cursor(true);
             x.eny_int = rand_mod(cx, 3).abs();
-            cx.out(Out::Cinema(Some(5 + x.eny_int)));
+            cx.cinema(5 + x.eny_int);
             let id = b.effects.create(EffKind::MagicSquare { n: x.eny_int });
             cx.out(Out::Effect { id, kind: EffKind::MagicSquare { n: x.eny_int }, pos, dirc: b.dirc });
             let sid = b.begin_stage_effect(cx, 0x6400_0000, [15, 15, 32277]);
@@ -1672,7 +1679,7 @@ fn all_attack(b: &mut BossBase, x: &mut Innis, wave: &mut Anm, cx: &mut Cx) {
                 x.quake_vector = [0x40a0_0000, 0x40a0_0000, 0x40a0_0000, x.quake_vector[3]];
                 b.body_hit_sw = 1;
                 b.entry_cmnd_target(cx);
-                cx.out(Out::CursorOff(false));
+                cx.cursor(false);
                 if x.epitaph_flg == 0 {
                     b.change_action(cx, act::NEUTRAL, 0, true);
                 }
@@ -1990,8 +1997,10 @@ fn images(b: &mut BossBase, x: &mut Innis, ims: &mut Images, cx: &mut Cx) {
     match b.act_proccess {
         0 => {
             b.lock_player(cx, false);
-            cx.out(Out::MenuForbid { on: true, chat_except: false });
-            x.forbid_now = Some(1);
+            if !cx.early() {
+                cx.out(Out::MenuForbid { on: true, chat_except: false });
+                x.forbid_now = Some(1);
+            }
             let stream = 39 + x.monster_id.clamp(0, 2);
             if (0..3).contains(&x.monster_id) {
                 cx.out(Out::StreamMenu { stream, mask: 0 });
@@ -2055,7 +2064,7 @@ fn images(b: &mut BossBase, x: &mut Innis, ims: &mut Images, cx: &mut Cx) {
         x.monster_id = 0;
     }
     b.change_action(cx, act::NEUTRAL, 1, true);
-    cx.out(Out::Cinema(None));
+    cx.cinema_off();
 }
 
 impl Images {

@@ -1,6 +1,6 @@
 """The disc a harness runs the game's code from: PINEY_VOLUME names it
-(infection, mutation, outbreak, quarantine or infection-jp; infection by
-default).
+(infection, mutation, outbreak, quarantine, infection-jp or mutation-jp;
+infection by default).
 
     ELF, ISO, DATA   the volume's executable, disc image and DATA.BIN
     va(inf_addr)     Infection's address of a global carried to the volume:
@@ -11,8 +11,10 @@ default).
     member(cls, off) where the disc keeps the member Infection keeps at
                      `off` of class `cls` (Japan's debug types; the later
                      American discs are stripped and lay these out alike)
-    NAME, JAPAN      the game, and whether the disc is the Japanese one: its
-                     engine is Infection's but where JAPAN says
+    NAME, JAPAN      the game, and whether the disc is the Japanese one
+    LATER            whether its engine is American Mutation's or a later
+                     one; the Japanese volumes' first ones are Infection's
+                     but where JAPAN and FIRST say
 
 A harness written against Infection keeps its addresses as Infection's and
 passes each through va(), so that it runs on any volume whose code has the
@@ -26,15 +28,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXECUTABLES = {"infection": "SLUS_202.67", "mutation": "SLUS_205.62", "outbreak": "SLUS_205.63",
-               "quarantine": "SLUS_205.64", "infection-jp": "SLPS_251.21"}
+               "quarantine": "SLUS_205.64", "infection-jp": "SLPS_251.21", "mutation-jp": "SLPS_251.43"}
 DISC = os.environ.get("PINEY_VOLUME", "infection")
 if DISC not in EXECUTABLES:
     raise SystemExit("PINEY_VOLUME=%s: want one of %s" % (DISC, ", ".join(EXECUTABLES)))
 JAPAN = DISC.endswith("-jp")
 # Japan's Vol. 1, the first of the eight discs made.
 FIRST = DISC == "infection-jp"
+# Japan's Vols. 1 and 2, made before America's Vol. 1 (Volume::early).
+EARLY = DISC in ("infection-jp", "mutation-jp")
 NAME = DISC.removesuffix("-jp")
 AMERICAN_INFECTION = DISC == "infection"
+# The engine of American Mutation or a later disc (Volume::later).
+LATER = NAME != "infection" and not JAPAN
 
 
 def paths(name):
@@ -267,12 +273,12 @@ def member(cls, off):
 
 # ccSkill: from Mutation on a vector at +0x70 (where the target stood when
 # the skill was asked for) moves the creator and all after it 0x10 on.
-SKILL_SIZE = 0xB0 if NAME == "infection" else 0xC0
+SKILL_SIZE = 0xC0 if LATER else 0xB0
 
 
 def skill_at(inf_off):
     """ccSkill's field at Infection's offset `inf_off`, in this volume."""
-    return inf_off if NAME == "infection" or inf_off < 0x70 else inf_off + 0x10
+    return inf_off if not LATER or inf_off < 0x70 else inf_off + 0x10
 
 
 def ai_at(inf_off):
@@ -280,7 +286,7 @@ def ai_at(inf_off):
     Mutation on an int at +0x24 (the attack command's target) moves
     chatText to actSkill 4 on, and two shorts after actSkill (+0x9a,
     +0x9c) move lastMarker to noTurnRange 8 on; posOld on stays."""
-    if NAME == "infection" or inf_off < 0x24 or inf_off >= 0xD0:
+    if not LATER or inf_off < 0x24 or inf_off >= 0xD0:
         return inf_off
     return inf_off + (4 if inf_off < 0x96 else 8)
 
@@ -438,7 +444,7 @@ def card_dir():
 
 
 # A slot file on the card: ccSaveData, and from Mutation on its extension.
-SLOT_SIZE = 0x8530 if NAME == "infection" else 0x8530 + 0x854
+SLOT_SIZE = 0x8530 + 0x854 if LATER else 0x8530
 
 
 def mail_at(inf_off):
@@ -447,7 +453,7 @@ def mail_at(inf_off):
     what follows move 12 bytes on. Japan's discs state their own."""
     if JAPAN:
         return member("MailList_control", inf_off)
-    return inf_off if NAME == "infection" or inf_off < 0x7C else inf_off + 0xC
+    return inf_off if not LATER or inf_off < 0x7C else inf_off + 0xC
 
 
 def item_list_at(save, ext, cid):
@@ -473,31 +479,32 @@ REMARKS = (("ChatMessagePhysicalTolerance", "ChatMessageAttack__4ccAIFP6ccCharii
 def remarks():
     """{address: (our name, takes the item's code)} of the remark
     functions; none on Infection."""
-    if NAME == "infection":
+    if not LATER:
         return {}
     return {callee(c, n): (name, item) for name, c, n, item in REMARKS}
 
 
 def last_menu_list():
     """`menuList`'s last row: 88 on Infection, 92 from Mutation on (its
-    `InitMenuList` loop, 93 rows), 85 on Japan's Vol. 1."""
-    return 85 if DISC == "infection-jp" else 88 if NAME == "infection" else 92
+    `InitMenuList` loop, 93 rows), 85 on Japan's Vol. 1 and 86 on its
+    Vol. 2."""
+    return {"infection-jp": 85, "mutation-jp": 86}.get(DISC, 92 if LATER else 88)
 
 
 def own_menu(n):
     """This disc's own number for the engine's menu `n`, America's: Japan's
-    Vol. 1 has neither Voiceover (19), Movie Text (20) nor Area Information
-    (87), and says 85 for no menu (88)."""
-    if DISC != "infection-jp" or n <= 18:
+    first two volumes have neither Voiceover (19) nor Movie Text (20), and
+    Vol. 1 no Area Information (87) either: it says 85 for no menu (88)."""
+    if not JAPAN or n <= 18:
         return n
-    return 85 if n == 88 else n - 2
+    return 85 if FIRST and n == 88 else n - 2
 
 
 def engine_menu(own):
     """The engine's number for this disc's own menu `own`."""
-    if DISC != "infection-jp" or own <= 18:
+    if not JAPAN or own <= 18:
         return own
-    return 88 if own == 85 else own + 2
+    return 88 if FIRST and own == 85 else own + 2
 
 
 def menu_at(inf_off):
@@ -506,9 +513,9 @@ def menu_at(inf_off):
     and protectChar and all after it 4 on. From Outbreak on a word after
     dummyTarget moves itemNum and trapNum 8 on (DataDrainMenu, OUT gcmn
     0x0054ca44: itemNum at +0x240)."""
-    if DISC == "infection-jp":
+    if JAPAN:
         return member("ccMenuCtrl", inf_off)
-    if NAME == "infection" or inf_off < 0x12C:
+    if not LATER or inf_off < 0x12C:
         return inf_off
     if inf_off >= 0x238 and NAME in ("outbreak", "quarantine"):
         return inf_off + 8
@@ -520,7 +527,7 @@ def unused_list():
     words): the address the first `sw $zero` of SearchBuffUnusedFellow
     writes; None on Infection."""
     import struct
-    if NAME == "infection":
+    if not LATER:
         return None
     p = program(ELF)
     start, end = span("SearchBuffUnusedFellow__4ccAIFi")

@@ -103,8 +103,8 @@ class Game(base.Game):
         hook("checkPartyAnnihilation__Fv", lambda mm, *a: sc.wiped)
 
         def use_item(mm, u, t, code, arg=0, *a):
-            # Japan's Vol. 1 passes no argument.
-            arg = 0 if base.FIRST else arg
+            # Japan's Vols. 1 and 2 pass no argument.
+            arg = 0 if base.volume.EARLY else arg
             code = code - (1 << 32) if code & 0x80000000 else code
             if arg:
                 self.ev("use_item_arg", self.handle(t), code, arg - (1 << 32) if arg & 0x80000000 else arg)

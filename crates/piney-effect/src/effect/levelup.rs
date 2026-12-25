@@ -3,7 +3,7 @@
 //! `ccChar::CheckLevelUp` (0x0056d430) raises the level. Effect 2 (`EFF_x035`,
 //! the words LEVEL UP) on the layer `effSBL` (60) with no depth test, hidden
 //! until count 50 and then bouncing as the words do; its generators at counts
-//! 0, 15, 25 and 40, the sound at 50. On Vol. 1 of Japan the words are a
+//! 0, 15, 25 and 40, the sound at 50. On Japan's first two the words are a
 //! little smaller and drawn among the field's effects. The cases are in
 //! docs/engine/effects.md ("Level up").
 
@@ -35,7 +35,7 @@ pub fn eff_level_up(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef) -> Option<u
     e.velocity = VELOCITY;
     e.temp[0] = 0;
     e.temp[1] = ee::add(0x41a0_0000, h);
-    if cx.first() {
+    if cx.early() {
         return Some(i);
     }
     // ccEff::SetRenderState(0, 0): no depth test.
@@ -47,11 +47,11 @@ pub fn eff_level_up(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef) -> Option<u
 }
 
 /// Effect 2's case of the first switch (main 0x001c60cc): the words'
-/// appearance (hidden until 50, then scale 3, Vol. 1 of Japan's 2.5) and
+/// appearance (hidden until 50, then scale 3, 2.5 on Japan's first two) and
 /// bounce, at posT raised by temp[1], posT following ch while it is on the
 /// lists.
 pub fn pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
-    let scale = if cx.first() { 0x4020_0000 } else { 0x4040_0000 };
+    let scale = if cx.early() { 0x4020_0000 } else { 0x4040_0000 };
     let now = ctrl.effects[i].target.filter(|&t| cx.host.check_target(t)).map(|t| cx.host.char_pos(t));
     let e = &mut ctrl.effects[i];
     if hit::appear_after(e, 50, scale) {
@@ -60,7 +60,7 @@ pub fn pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
         }
         let mut p = e.pos_t;
         p[2] = ee::add(p[2], e.temp[1]);
-        hit::bounce(e, hit::in_view(cx, p));
+        hit::bounce(e, if cx.early() { p } else { hit::in_view(cx, p) });
     }
     Next::Draw
 }

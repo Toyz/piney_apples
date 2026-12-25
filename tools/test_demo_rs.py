@@ -105,11 +105,11 @@ def dc(off):
 
 
 def copied(save):
-    """A loaded save's bytes (hex) but those its copy leaves: Japan's Vol. 1
-    copies each character member by member, not the two bytes of padding at
-    ccSpcParam +0x12."""
+    """A loaded save's bytes (hex) but those its copy leaves: Japan's Vols.
+    1 and 2 copy each character member by member, not the two bytes of
+    padding at ccSpcParam +0x12."""
     b = bytearray.fromhex(save)
-    if volume.DISC == "infection-jp":
+    if volume.EARLY:
         for i in range(18):
             b[0x7488 + 0xdc * i + 0x12:0x7488 + 0xdc * i + 0x14] = bytes(2)
     return bytes(b)
@@ -826,7 +826,7 @@ class DemoAgainstGame(unittest.TestCase):
             # Only the bytes NewGame wrote: up to and with each NUL.
             out = []
             # 18 characters on Infection, 21 from Mutation on.
-            chars = 18 if volume.NAME == "infection" else 21
+            chars = 21 if volume.LATER else 18
             for base, n, size_, cap, before in ((spc, chars - 1, 24, 20, before_spc),
                                                  (ccs, chars, 32, 32, before_ccs)):
                 lst = []
@@ -849,7 +849,7 @@ class DemoAgainstGame(unittest.TestCase):
         for m, sws in runs:
             for sw in sws:
                 before = bytes(m.mem[SAVE:SAVE + size])
-                chars = 18 if volume.NAME == "infection" else 21
+                chars = 21 if volume.LATER else 18
                 m.mem[spc:spc + (chars - 1) * 24] = bytes((chars - 1) * 24)
                 m.mem[ccs:ccs + chars * 32] = bytes(chars * 32)
                 m.call(new_game, [SAVE, sw])
@@ -1254,7 +1254,7 @@ class DemoAgainstGame(unittest.TestCase):
                 f.write(bytes(336))
         return root
 
-    @unittest.skipIf(volume.NAME == "infection", "CONVERT is the later volumes' (PINEY_VOLUME)")
+    @unittest.skipIf(not volume.LATER, "CONVERT is the later volumes' (PINEY_VOLUME)")
     def test_data_load_prev(self):
         """Issue #55: CONVERT's list and load (NextDataLoad_Control::
         Main_Control, Data_Control with m_PrevFlg, ccSaveSys's

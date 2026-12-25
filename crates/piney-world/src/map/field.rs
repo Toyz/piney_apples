@@ -14,6 +14,7 @@ use piney_data::field::{Field, Kind};
 use piney_data::keyed::Keyed;
 use piney_data::names;
 use piney_data::tables::world::Fieldmapicon;
+use piney_data::volume::{Revision, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::Fonts;
@@ -125,6 +126,8 @@ pub struct FieldMap {
     /// portal's mark in the whole map 2 wide, the label on the screen's own
     /// layer and drawn last.
     first: bool,
+    /// The label's place on its layer.
+    label_at: (f32, f32),
 }
 
 /// `Generate`'s texel for a height: `(char) fptoui(h * 0.124) + 128`.
@@ -149,7 +152,7 @@ impl FieldMap {
     /// field file, `fieldccs2` hacked).
     pub fn new(
         archive: &Arc<Archive>,
-        volume: piney_data::volume::Volume,
+        volume: Volume,
         field: &Field,
         file: &SceneFile,
     ) -> piney_data::Result<FieldMap> {
@@ -222,6 +225,11 @@ impl FieldMap {
             clut,
             places,
             first,
+            label_at: match volume.revision() {
+                Revision::InfJp => (344.0, 52.0),
+                Revision::MutJp => (4.0, 4.0),
+                _ => (10.0, 6.0),
+            },
         })
     }
 
@@ -243,7 +251,7 @@ impl FieldMap {
         // The kanji: its colour ccSpriteColorTable[7], its alpha word as
         // the constructor left it (128).
         let text = self.labels[if inp.mode == 1 { 0 } else { 1 }].clone();
-        let (dx, dy) = if self.first { (344.0, 52.0) } else { (10.0, 6.0) };
+        let (dx, dy) = self.label_at;
         let label = Out::Text(Text {
             spr: KANJI,
             text,

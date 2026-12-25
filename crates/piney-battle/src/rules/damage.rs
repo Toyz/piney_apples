@@ -416,7 +416,7 @@ fn battle_effects(
         ev.push(Event::Critical(Who::Target));
     }
     if c[cond::DYING] != 0
-        && (volume.first() || (tgt.ty() & ty::BOSS == 0 && tgt.ent_root != 0))
+        && (volume.first() || (tgt.ty() & ty::BOSS == 0 && (volume.early() || tgt.ent_root != 0)))
         && rng.rand() % 100 <= i32::from(c[cond::DYING])
     {
         let v = cdiv(i32::from(tgt.hp).wrapping_mul(3), 4);

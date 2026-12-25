@@ -150,9 +150,10 @@ def own_call(ra):
 ABSENT = {"CtrlAll__11ccDamUprStrFv", "DrawAll__11ccDamUprStrFv", "ResetAll__11ccDamUprStrFv",
           "ChangeEquipReport__9ccSpcCharFi", "CheckCharAttribute__6ccCharFi", "ccClearConditionAllEnemy__Fv",
           "ccEntryFlyFontNewExp__FiiPfP6ccChar", "ccEntryFlyFontNewLevelDown__FiPfP6ccChar",
-          "ccEntryFlyFontNewMiss__FPfP6ccChar", "ccSpcMessageOpenTreasureBox__Fv"} if FIRST else set()
+          "ccEntryFlyFontNewMiss__FPfP6ccChar", "ccSpcMessageOpenTreasureBox__Fv"} if FIRST \
+    else {"ccClearConditionAllEnemy__Fv"} if volume.EARLY else set()
 # ccUseItemRequest(user, target, item code), and America's one more.
-USE_ITEM = "ccUseItemRequest__FP6ccCharP6ccChari" + ("" if FIRST else "i")
+USE_ITEM = "ccUseItemRequest__FP6ccCharP6ccChari" + ("" if volume.EARLY else "i")
 # xdhhack's animations: frames, looping (tools/anim.py list).
 HACK_ANMS = {"ANM_xdhcamer": (2, False), "ANM_xdhback0": (56, False), "ANM_xdhback1": (301, True),
              "ANM_xdhcrys0": (56, False), "ANM_xdhfram0": (56, False), "ANM_xdhfram1": (56, False),
@@ -212,14 +213,14 @@ def char_tbl_names():
     characters, 21 from Mutation on."""
     p = volume.program(ELF, "demo")
     at = 0x0040DC80 if volume.DISC == "infection" else volume.carried(0x0040DC80, "demo")
-    n = 18 if volume.NAME == "infection" else 21
+    n = 21 if volume.LATER else 18
     return [p.cstr(p.u32(at + 0x5C * i)) for i in range(n)]
 
 
 def own_name(cid, name):
     """The member `cid`'s name on this disc for the English one the
     scenarios give it; any other name as it is."""
-    member = FIRST and name in (b"Mia", b"Orca", b"Marlo", b"BlackRose")
+    member = volume.JAPAN and name in (b"Mia", b"Orca", b"Marlo", b"BlackRose")
     return char_tbl_names()[cid] if member else name
 
 
@@ -275,7 +276,10 @@ class Enemy:
         self.arrow = (0, 0)
         # Japan's Vol. 1's points for the marks, by their height over it.
         on = res == 1
+        # Vol. 2 hangs both at 0.9 of its height.
         self.marks = {120.0: (bar[0] + 3, bar[1] + 5) if on else None, 200.0: (bar[0] - 4, bar[1] + 9) if on else None}
+        if not FIRST:
+            self.marks[120.0] = self.marks[200.0]
 
     def marks_line(self):
         return f"marks {self.c.handle} " + " ".join("%d %d" % (p or (-9999, 0)) for p in self.marks.values())
@@ -1042,6 +1046,8 @@ class Game:
             up = f_to_py(mm.load(off + 8, 4))
             if FIRST and up in (120.0, 200.0):
                 p = self.enemies[c].marks[up] if c in self.enemies else None
+            elif volume.EARLY and up > 0.6 * f_to_py(mm.load(mm.load(c, 4) + 0x18, 4)):
+                p = self.enemies[c].marks[200.0] if c in self.enemies else None
             else:
                 p = ch and ch.tag
             if p is None:
@@ -1309,7 +1315,7 @@ class Game:
         out += [g(0x12C + 2 * i) for i in range(12)] + [g(0x144 + 2 * i) for i in range(12)]
         out += [p(0x15C + 4 * i) for i in range(12)] + [p(0x1F4 + 4 * i) for i in range(16)]
         # From Mutation on, +0x12c: the town's pens with a grown Grunty.
-        return out + [p(0x234), 0 if volume.NAME == "infection" else m.load(c + 0x12C, 2, True)]
+        return out + [p(0x234), m.load(c + 0x12C, 2, True) if volume.LATER else 0]
 
     def run_threads(self):
         for t, fn in self.threads:
@@ -1623,7 +1629,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         128th frame by rand() & 1, 4 every 16th, 5 every 32nd with the
         camera's shake and sound 258 every 8th."""
         cases = [(2, 0, 0), (1, 0, 0), (1, 0, 5), (3, 4, 7), (3, 1, 4)]
-        if volume.NAME != "infection":
+        if volume.LATER:
             cases += [(3, 0, 0), (3, 0, 5), (4, 0, 0), (5, 0, 0), (5, 0, 3)]
         for level, town, rng in cases:
             sc = Scenario(260)
@@ -1944,7 +1950,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         sc.frames = 261
         self.compare(sc, "book 3")
 
-    @unittest.skipIf(volume.NAME == "infection", "Mutation on: members 18-20 and the six NPCs")
+    @unittest.skipIf(not volume.LATER, "Mutation on: members 18-20 and the six NPCs")
     def test_book_3_later(self):
         # Book III from Mutation on (SetCharInfo's 76 rows): Subaru (19)
         # in the party with trades and two trade items, NPCs 181 (met) and
@@ -2007,7 +2013,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         # three members and six NPCs), every enemy slain; Quarantine marks
         # them as its counters' stop. The rows walked, the list entered.
         trades = [(0x686A + k, 1, 5) for k in range(77)] + [(0x2220, 4, 0x1FFFFE)]
-        if volume.NAME != "infection":
+        if volume.LATER:
             trades += [(EXT + 0x748 + k, 1, 5) for k in range(9)]
         for page, saves in ((2, trades), (3, [(0x68B7 + k, 1, 2) for k in range(303)])):
             with self.subTest(book=page + 1):
@@ -2023,7 +2029,7 @@ class FieldUiAgainstGame(unittest.TestCase):
                 sc.frames = 120
                 self.compare(sc, f"book {page + 1} all")
 
-    @unittest.skipIf(volume.NAME == "infection", "Mutation on: bosses 203-206")
+    @unittest.skipIf(not volume.LATER, "Mutation on: bosses 203-206")
     def test_book_4_later(self):
         # Book IV from Mutation on: boss 204 slain (base.id 203-206 show
         # "Unknown" for their first skill) and enemy 0; onto the list, to
@@ -2040,7 +2046,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         sc.frames = 200
         self.compare(sc, "book 4 later")
 
-    @unittest.skipIf(volume.NAME == "infection", "Mutation on: book VIII's changes")
+    @unittest.skipIf(not volume.LATER, "Mutation on: book VIII's changes")
     def test_book_8_later(self):
         # Book VIII from Mutation on: all nine Grunties met (row 0's
         # reward closes the help window first, the names in colour 18),
@@ -2058,7 +2064,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         sc.frames = 400
         self.compare(sc, "book 8 later")
 
-    @unittest.skipIf(volume.NAME == "infection", "Mutation on: members 18-20")
+    @unittest.skipIf(not volume.LATER, "Mutation on: members 18-20")
     def test_book_5_later(self):
         # Book V from Mutation on: twenty members, Subaru (19) and Sora
         # (20) met with gold given, their time and friendliness in the
@@ -2606,7 +2612,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         """From Mutation on, with the bracelet off (eventStatus[40]), a
         story area on the gate's refusal list: the Word List's Warp turns to
         Kite's line, then the gate shuts."""
-        if volume.NAME == "infection":
+        if not volume.LATER:
             self.skipTest("Mutation on")
         sc = Scenario(200)
         self.gate(sc, order=(16, 19, 15))

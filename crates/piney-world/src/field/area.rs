@@ -439,7 +439,6 @@ impl FieldArea {
             let fcx = FieldCx { def, weather, server, field: Some(&area), centre: centre.unwrap_or(start) };
             let mut cx = BuildCx {
                 archive,
-                tables: volume,
                 volume,
                 file: &area.bg,
                 stem: "",

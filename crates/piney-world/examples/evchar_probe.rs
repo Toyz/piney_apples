@@ -409,7 +409,7 @@ fn main() {
                     r.combat.set_party(r.spcs.party());
                 }
                 let heading = r.combat.kite_ref().map_or(0, |k| k.spc.dirc[2]);
-                r.camera.main(&pad, heading, !r.banned, false, &mut r.mode);
+                r.camera.main(&pad, piney_battle::camera::button::CROSS as u16, heading, !r.banned, false, &mut r.mode);
                 {
                     let exe = r.hits.volume;
                     let mut x = Tasks {

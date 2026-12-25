@@ -99,6 +99,9 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
             (_, 25 | 26) => d.sq_fade(0, 0, FADE, 1),
             (_, 56) if first => hand_over(d, out),
             (_, 57 | 58) if first => {}
+            // Its Vol. 2 names four more than America's Vol. 1 (MUTJ main
+            // 0x0017c1f0).
+            (_, 121..=124) if volume.revision() == Revision::MutJp => hand_over(d, out),
             (_, 57) | (true, 132) => d.sq_fade(1, 0, FADE, 3),
             (true, 87 | 134) => d.sq_fade(0, 0, FADE, 3),
             (true, 126 | 131) => {

@@ -5,8 +5,9 @@
 //! in the Data Drain (67) when 29 came from it, else shut. The steps are in
 //! docs/engine/field-ui.md (an item got, the tutorials).
 
-use piney_battle::rules::exp::{AreaInfo, first_area_entry, list_entry};
+use piney_battle::rules::exp::{AreaInfo, AreaList, area_entry, first_area_entry, list_entry};
 use piney_data::save::bag;
+use piney_data::volume::Revision;
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, SE_OPEN};
@@ -100,7 +101,11 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
     let code = m.item_num;
     // The frames a line stands before the button takes it away.
-    let (got, told) = if x.texts.volume.first() { (16, 11) } else { (6, 6) };
+    let (got, told) = match x.texts.volume.revision() {
+        Revision::InfJp => (16, 11),
+        Revision::MutJp => (11, 11),
+        _ => (6, 6),
+    };
     match m.proccess {
         0 => {
             m.lists[i].disp = 4;
@@ -281,7 +286,7 @@ fn replace_leave(m: &mut MenuCtrl, x: &mut Ctx, swap: bool) -> Flow {
         m.change_menu_to(67);
         if swap {
             swap_items(m, x);
-        } else if !x.texts.volume.first() {
+        } else if !x.texts.volume.early() {
             m.proccess += 1;
         }
         return Flow::Done;
@@ -315,7 +320,7 @@ pub fn replace_after(m: &mut MenuCtrl, t: ReplaceTail, x: &mut Ctx) {
             if panels {
                 m.panel_status = 3;
             }
-            if !x.texts.volume.first() {
+            if !x.texts.volume.early() {
                 m.proccess += 1;
             }
         }
@@ -323,13 +328,13 @@ pub fn replace_after(m: &mut MenuCtrl, t: ReplaceTail, x: &mut Ctx) {
 }
 
 /// `ReplaceItemMenu` (menu 30): the bag is full; `trapNum` is the new
-/// item. Japan's Vol. 1 asks nothing: OK on an item swaps it, cancel
+/// item. Japan's Vols. 1 and 2 ask nothing: OK on an item swaps it, cancel
 /// leaves the new one ([`swap_unasked`]).
 pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
     let new = m.trap_num;
     match m.proccess {
-        2.. if x.texts.volume.first() => return swap_unasked(m, x),
+        2.. if x.texts.volume.early() => return swap_unasked(m, x),
         0 => {
             m.exception_disp = 1;
             let l = &mut m.lists[i];
@@ -466,8 +471,8 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     Flow::Done
 }
 
-/// `ReplaceItemMenu` of Japan's Vol. 1 once the button was pressed: from 2
-/// the swap, told in two lines as the list closes, from 10 the new item
+/// `ReplaceItemMenu` of Japan's Vols. 1 and 2 once the button was pressed:
+/// from 2 the swap, told in two lines as the list closes, from 10 the new item
 /// given up.
 fn swap_unasked(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let new = m.trap_num;
@@ -516,44 +521,39 @@ pub fn area_item(m: &mut MenuCtrl, x: &mut Ctx, n: i32, kind: i32) -> i32 {
     if x.texts.volume.first() {
         return first_area_item(x, kind == 4);
     }
-    let w = &x.world;
-    let server = w.game.server.clamp(0, 4) as usize;
-    let attr = w.field_attr.clamp(0, 5) as usize;
+    let area = area_info(x);
+    let roll = m.rng.rand(&mut x.save.main.gens.rand) % 5;
+    let (list, row, k) = area_entry(x.texts.volume, kind, &area, roll);
     let t = &x.texts.area_items;
-    let list = match kind {
-        0 => &t.box_list[server * 6 + attr],
-        1 => &t.danger[server * 6 + attr],
-        2 => &t.suka[server],
-        4 => &t.idol[server * 6 + attr],
-        5 => &t.idol_sub[server],
-        _ => &t.area[server * 6 + attr],
+    let rows = match list {
+        AreaList::Box => &t.box_list,
+        AreaList::DangerBox => &t.danger,
+        AreaList::SukaBox => &t.suka,
+        AreaList::Area => &t.area,
+        AreaList::Idol => &t.idol,
+        AreaList::IdolSub => &t.idol_sub,
     };
-    let mut k = if w.game.field != 0 {
+    list_entry(rows, row, k)
+}
+
+/// Where a draw is made: the story area's item level in a story field, else
+/// the words' area level and item offset.
+fn area_info(x: &Ctx) -> AreaInfo {
+    let w = &x.world;
+    let base = if w.game.field != 0 {
         x.texts.words.event(w.event_area).map_or(0, |e| e.item)
     } else {
         (w.area_word.0 - 1) * 25 + 10 + w.area_word.1
     };
-    k += w.game.floor + 1;
-    k += m.rng.rand(&mut x.save.main.gens.rand) % 5;
-    if k >= 130 {
-        k = 129;
-    }
-    list.get(k.max(0) as usize).copied().unwrap_or(-1)
+    AreaInfo { server: w.game.server.clamp(0, 4), field_attr: w.field_attr.clamp(0, 5), floor: w.game.floor, base }
 }
 
 /// Japan's Vol. 1 draws in each menu ([`first_area_entry`]), by the frame
 /// counter: whatever is opened from the one `areaItemList`, an `idol` from
 /// its own.
 fn first_area_item(x: &Ctx, idol: bool) -> i32 {
-    let w = &x.world;
-    let story = w.game.field != 0;
-    let base = if story {
-        x.texts.words.event(w.event_area).map_or(0, |e| e.item)
-    } else {
-        (w.area_word.0 - 1) * 25 + 10 + w.area_word.1
-    };
-    let area = AreaInfo { server: w.game.server, field_attr: w.field_attr, floor: w.game.floor, base };
-    let (row, n) = first_area_entry(idol, story, &area, x.count as i32 % 5);
+    let story = x.world.game.field != 0;
+    let (row, n) = first_area_entry(idol, story, &area_info(x), x.count as i32 % 5);
     let lists = if idol { &x.texts.area_items.idol } else { &x.texts.area_items.area };
     list_entry(lists, row, n)
 }
@@ -686,8 +686,10 @@ pub fn item_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         2 => {
             let n = m.item_num;
-            // Japan's Vol. 1 has one list, and the party says nothing.
+            // Japan's Vol. 1 has one list, and the party says nothing. Its
+            // Vol. 2 throws a box's own item away in field 31.
             let first = x.texts.volume.first();
+            let n = if x.texts.volume.revision() == Revision::MutJp && x.world.game.field == 31 { -1 } else { n };
             let danger = !first && (m.trap_num >= 0 || m.rng.rand(&mut x.save.main.gens.rand) & 7 == 0);
             m.item_num = area_item(m, x, n, i32::from(danger));
             count_box(x, ITEM_BOX_COUNT);

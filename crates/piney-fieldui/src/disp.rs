@@ -155,7 +155,7 @@ fn fade(status: &mut i16, alpha: &mut i32, step_in: i32, top: i32) {
 
 /// `ccMenuCtrl::Disp`.
 pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let first = m.volume.first();
+    let early = m.volume.early();
     // Each Extract leaves its kanji's kt at 0 again (the Flag Race's page
     // sets 3 for its stars).
     m.setting_kt = [0; 8];
@@ -250,7 +250,7 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     x.req.push(Request::MapAlpha(div(from_int(map_alpha), 128.0)));
     // The bracelet's gauge.
     fade(&mut m.drain_status, &mut m.drain_alpha, 15, 128);
-    if !first && x.save.save.bytes()[0x64f8 + 40] != 0 {
+    if !early && x.save.save.bytes()[0x64f8 + 40] != 0 {
         m.drain_alpha = 0;
     }
     if m.drain_alpha != 0 {
@@ -457,8 +457,8 @@ fn drain_gauge(m: &mut MenuCtrl, x: &mut Ctx) {
         if v >= 13 {
             v = 24 - v;
         }
-        // "WARNING" in America's letters, wider than Japan's Vol. 1's.
-        let w = if m.volume.first() { 80 } else { 112 };
+        // "WARNING" in America's letters, wider than Japan's Vols. 1 and 2's.
+        let w = if m.volume.early() { 80 } else { 112 };
         d.sx = from_int(w);
         d.sy = 32.0;
         d.su = w;
@@ -592,7 +592,7 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
             );
         }
         11 => {
-            let wx = if m.volume.first() { 200 } else { 256 - 7 * (i32::from(l.x) + 2) };
+            let wx = if m.volume.early() { 200 } else { 256 - 7 * (i32::from(l.x) + 2) };
             m.win.dx = from_int(wx);
             m.win.dy = 248.0;
             disp_square(&mut m.win, i32::from(l.x), i32::from(l.y), None);
@@ -694,7 +694,10 @@ fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         push_slot(x.texts.volume, &mut buf, &n);
     } else {
         let tolerance = target.and_then(|t| if m.volume.first() { t.boss_tolerance() } else { t.tolerance() });
-        let piece = tolerance.and_then(|(k, _)| x.texts.kyvia_status.get(k));
+        // Japan's Vol. 2 names it no more once lowered; America's strike it out.
+        let piece = tolerance
+            .filter(|&(_, lowered)| !(lowered && m.volume.early()))
+            .and_then(|(k, _)| x.texts.kyvia_status.get(k));
         push_slot(x.texts.volume, &mut buf, piece.map_or(&b""[..], |p| p));
     }
     buf.extend_from_slice(&x.texts.new_mail);
@@ -709,15 +712,15 @@ fn name_texts(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
 }
 
 /// The target cursor and targetAlpha (0x0051ecbc - 0x0051f610); every
-/// path ends with subTarget cleared, but on Japan's Vol. 1, which clears
-/// only the ones it goes over. There the eye view has no cursor, and the
-/// frame's edge holds it, not 16 inside.
+/// path ends with subTarget cleared, but on Japan's Vols. 1 and 2, which
+/// clear only the ones they go over. There the eye view has no cursor; the
+/// frame's edge holds it on Vol. 1, not 16 inside.
 fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
-    let first = m.volume.first();
+    let (first, early) = (m.volume.first(), m.volume.early());
     let Some(t) = target.filter(|_| m.target_forbid == 0 && !x.world.eye_view) else {
         m.target_alpha = 0;
         m.cursol_target = 0;
-        if !first {
+        if !early {
             m.sub_target = [0; 16];
         }
         return;
@@ -730,7 +733,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
             m.target_alpha = 0;
         }
         m.cursol_target = 0;
-        if !first {
+        if !early {
             m.sub_target = [0; 16];
         }
         return;
@@ -847,18 +850,18 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
     if m.target_alpha >= 129 {
         m.target_alpha = 128;
     }
-    if !first {
+    if !early {
         m.sub_target = [0; 16];
     }
 }
 
 /// The target's window: its frame and name, the action button, its HP
-/// and SP, condition icons (0x0051f614 - 0x0052063c). Japan's Vol. 1 sets
-/// its texts one or two units higher.
+/// and SP, condition icons (0x0051f614 - 0x0052063c). Japan's Vols. 1
+/// and 2 set their texts one or two units higher.
 fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
     let ta = m.target_alpha;
     let first = m.volume.first();
-    let (name_y, rise) = if first { (101.0, 2.0) } else { (102.0, 0.0) };
+    let (name_y, rise) = if m.volume.early() { (101.0, 2.0) } else { (102.0, 0.0) };
     m.win.set_colour(7);
     m.win.set_alpha(ta);
     m.win.dx = 35.0;
@@ -964,8 +967,8 @@ fn target_window(m: &mut MenuCtrl, x: &mut Ctx, t: &CharInfo) {
 
 /// A foe's immunity right of its HP (0x005202e4 - 0x0052063c): nameKanji's
 /// sixth line in colour 23, pulsing with the cursor, and struck through
-/// (a bar the text's width) once the defence is lowered; never on Japan's
-/// Vol. 1.
+/// (a bar the text's width) once the defence is lowered; on Japan's
+/// Vol. 1 never lowered, on its Vol. 2 gone then.
 fn tolerance(m: &mut MenuCtrl, t: &CharInfo, ta: i32) {
     let c = m.cursol_alpha;
     let pulse = match c {
@@ -976,9 +979,9 @@ fn tolerance(m: &mut MenuCtrl, t: &CharInfo, ta: i32) {
     m.name.set_colour(23);
     m.name.set_alpha(pulse.min(ta));
     m.name.dx = 145.0;
-    m.name.dy = if m.volume.first() { 120.0 } else { 122.0 };
+    m.name.dy = if m.volume.early() { 120.0 } else { 122.0 };
     m.name.make_packet(5);
-    if m.volume.first() {
+    if m.volume.early() {
         return;
     }
     let Some((k, true)) = t.tolerance() else { return };
@@ -1025,7 +1028,7 @@ fn bars(s: &mut Spr, now: i32, max: i32, y: f32, rgb: [u8; 3], a: i32) {
 }
 
 /// The party panels (0x00520640 - 0x00520ad0), none of them in the eye
-/// view of Japan's Vol. 1.
+/// view of Japan's Vols. 1 and 2.
 fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
     match m.panel_status {
         0 => m.panel_alpha = 0,
@@ -1109,9 +1112,9 @@ fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
 const PARTY_ICONS_Y: i32 = 320;
 
 /// The enemies' life bars over them, or "ENEMY" and an arrow at the
-/// screen's edge (0x00520ae4 - 0x00521440). Japan's Vol. 1 has none in the
-/// eye view, holds a bar's height alone, and to 336, and puts a protect
-/// break's mark by a point of its own.
+/// screen's edge (0x00520ae4 - 0x00521440). Japan's Vols. 1 and 2 have
+/// none in the eye view and put a protect break's mark by a point of its
+/// own; Vol. 1 holds a bar's height alone, and to 336.
 fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
     let fly = &mut m.fly;
     font_type(fly, 2);
@@ -1159,7 +1162,8 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
                 e.set_alpha(a);
                 e.make_packet(0);
             }
-            let mark = if first { c.marks.broken } else { Some((c.bar.0, c.bar.1.clamp(94, 436))) };
+            let held = |(px, py): (i32, i32)| (px, if first { py } else { py.clamp(94, 436) });
+            let mark = if m.volume.early() { c.marks.broken } else { Some(c.bar) }.map(held);
             if let Some((mx, my)) = mark.filter(|_| c.pp != 0 && c.pp < 240) {
                 let p = &mut m.protect_spr;
                 p.set_grid(Grid::cells((128, 40), (0, 3072), 1).drawn(96.0, 32.0));
@@ -1190,11 +1194,11 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
 }
 
 /// The protect marks over characters `SetProtect` named (0x00521448 -
-/// 0x0052170c). While the events forbid menus Japan's Vol. 1 leaves their
-/// clocks too.
+/// 0x0052170c). While the events forbid menus Japan's Vols. 1 and 2
+/// leave their clocks too.
 fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
-    let first = m.volume.first();
-    if first && m.forbid != 0 {
+    let early = m.volume.early();
+    if early && m.forbid != 0 {
         return;
     }
     for k in 0..12 {
@@ -1211,12 +1215,9 @@ fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
             m.protect_cnt[k] = 0;
             continue;
         };
-        let at = if first {
-            c.marks.protect.map(|(px, py)| (px, py + 48))
-        } else {
-            (c.bar_res == 1).then(|| (c.bar.0, c.bar.1.clamp(94, 436) + 8))
-        };
+        let at = if early { c.marks.protect } else { (c.bar_res == 1).then_some(c.bar) };
         let Some((px, py)) = at else { continue };
+        let py = if m.volume.first() { py + 48 } else { py.clamp(94, 436) + 8 };
         let d = c.cmnd_dist;
         let a = if d < 400.0 {
             128
@@ -1274,7 +1275,7 @@ static BANNERS: Banners = Banners {
     ],
 };
 
-/// Japan's Vol. 1's: a line in capitals going left over one of its own
+/// Japan's Vols. 1 and 2's: a line in capitals going left over one of its own
 /// characters going right.
 static FIRST_BANNERS: Banners = Banners {
     band: BannerPiece::new(Grid::cells((80, 16), (2688, 2560), 1), (-40.0, -8.0), (2.0, 2.0)),
@@ -1293,7 +1294,7 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
     if g.in_battle == 0 || m.forbid != 0 || x.world.event_status != 0 || x.world.boss_entry >= 0 {
         return;
     }
-    let banners = if m.volume.first() { &FIRST_BANNERS } else { &BANNERS };
+    let banners = if m.volume.early() { &FIRST_BANNERS } else { &BANNERS };
     let c = g.in_battle_cnt;
     if c == 0 {
         if g.in_battle != 1 {
@@ -1395,8 +1396,8 @@ fn new_mail(m: &mut MenuCtrl, x: &mut Ctx) {
     m.name.dx = 44.0;
     m.name.dy = 16.0;
     m.name.make_packet(6);
-    // Vol. 1 of Japan leaves the second slot where the first ends.
-    if !m.volume.first() {
+    // Japan's Vols. 1 and 2 leave the second slot where the first ends.
+    if !m.volume.early() {
         m.name.dx = 164.0;
         m.name.dy = 16.0;
     }

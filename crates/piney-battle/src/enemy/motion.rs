@@ -29,6 +29,7 @@ use crate::tables::Tables;
 use crate::world::{AnmSlot, Note, World};
 
 mod first;
+mod second;
 
 const K_0_005: F = 0x3ba3_d70a;
 const K_0_01: F = 0x3c23_d70a;
@@ -78,6 +79,7 @@ const K_M300: F = 0xc396_0000;
 /// 3pi/4 (0x4016cbe4): the most a Death Head's escape turns aside.
 const K_3PI_4: F = 0x4016_cbe4;
 const K_0_004: F = 0x3b83_126f;
+const K_0_002: F = 0x3b03_126f;
 const K_1_2: F = 0x3f99_999a;
 const K_60: F = 0x4270_0000;
 const K_M50: F = 0xc248_0000;
@@ -581,6 +583,13 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         self.ai.t.volume.first()
     }
 
+    /// Japan's Vol. 2, or Vol. 1 where the two share the code (its foes
+    /// move by America's plan with plainer rates:
+    /// docs/engine/japanese-vol2.md, "The foes").
+    fn early(&self) -> bool {
+        self.ai.t.volume.early()
+    }
+
     /// A call to the world, with the scene and generators at hand.
     fn call(&mut self, me: usize, c: Call) {
         let ai = &mut *self.ai;
@@ -737,7 +746,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// first frame, toss two coins (`optFlag0`, `optFlag1`: which way) and
     /// back off by them ([`Motion::act_escape_by`]: 0 on the first coin's
     /// tails, else 2 or 1 by the second's), the reduction by size (4: 1.0,
-    /// 3: 0.8, else 0.4).
+    /// 3: 0.8, else 0.4; Japan's Vol. 2 0.8, 0.5, 0.3).
     pub fn act_escape(&mut self, me: usize) {
         if self.first() {
             self.run_away(me);
@@ -747,10 +756,12 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             self.act_escape_x(me);
             return;
         }
-        let red = match self.size(me) {
-            4 => ONE,
-            3 => K_0_8,
-            _ => K_0_4,
+        let red = match (self.size(me), self.early()) {
+            (4, false) => ONE,
+            (3, false) | (4, true) => K_0_8,
+            (3, true) => K_0_5,
+            (_, false) => K_0_4,
+            (_, true) => K_0_3,
         };
         if self.en(me).act_cnt == 0 {
             let a = self.cc() & 1 != 0;
@@ -799,14 +810,14 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     /// `ccEnemy::actEscape(escType, escReduce)` (0x00437610): back off from
     /// the target. A close range under 100 counts as pressed (`crisisRate`
-    /// 0.8); the first row of a race uses [`Motion::act_escape_x`]; held,
+    /// 0.8; not on Japan's Vol. 2); the first row of a race uses [`Motion::act_escape_x`]; held,
     /// the reduction is divided by 1.5. The speed aims at `maxSpd (1 +
     /// (10 crisis)^2 / 100)` on the `Motion::escape_heading`: type 2
     /// slides facing on (turning to the heading), 1 walks the heading
     /// facing the target, else walks and faces the heading; the rates scale
     /// with the reduction.
     pub fn act_escape_by(&mut self, me: usize, ty: i32, red: F) {
-        if lt(self.think(me).atk_range_a, K_100) {
+        if lt(self.think(me).atk_range_a, K_100) && !self.early() {
             self.e(me).crisis_rate = K_0_8;
         }
         if self.en(me).race_id == 0 {
@@ -853,7 +864,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     }
 
     /// `ccEnemy::actEscapeX()` (0x00437960): after 60 frames of backing off,
-    /// attack if an attack is ready (turning to the target) or stop; until
+    /// attack if an attack is ready (turning to the target, but on Japan's
+    /// Vol. 2) or stop; until
     /// then run on the `Motion::escape_heading` at `maxSpd (1 + (1.1 +
     /// ccRandF(0.2)) (10 crisis)^2 / 100)`.
     pub fn act_escape_x(&mut self, me: usize) {
@@ -863,9 +875,11 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             if ok {
                 self.ai.set_act(me, act::ATTACK);
                 self.flush(me);
-                let e = self.e(me);
-                let td = e.target_dirc;
-                act_move(e, Steer { md: (td, K_0_3), dd: (td, K_0_3), spd: (0, K_0_3), reduce: 0 });
+                if !self.early() {
+                    let e = self.e(me);
+                    let td = e.target_dirc;
+                    act_move(e, Steer { md: (td, K_0_3), dd: (td, K_0_3), spd: (0, K_0_3), reduce: 0 });
+                }
             } else {
                 self.ai.set_act(me, act::STOP);
                 self.flush(me);
@@ -953,6 +967,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     pub fn move_enemy(&mut self, me: usize) {
         if self.first() {
             self.step(me);
+            return;
+        }
+        if self.early() {
+            self.step_by_walls(me);
             return;
         }
         let (width, height) = {
@@ -1209,7 +1227,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             let at = self.weapon_at(me);
             self.call(me, Call::WeaponNote { note: n, at });
         }
-        if self.first() && matches!(n.event, 1 | 2) {
+        if self.early() && matches!(n.event, 1 | 2) {
             self.raise_dust(me, kind, true);
         }
         if kind.note_dust() && (n.event == 1 || n.event == 2) && dc {
@@ -1395,12 +1413,14 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     }
 
     /// `ccEnemyG::moveGold()` (gcmn 0x00448520), a gold goblin's movement by
-    /// act (`goldParam[2]`, `[3]` in hundredths): fleeing through
-    /// `actEscapeGold` at a speed its hoard and the target's nearness set. The
+    /// act (`goldParam[2]`, `[3]` in hundredths; Japan's Vol. 2 only the
+    /// last): fleeing through `actEscapeGold` at a speed its hoard and the
+    /// target's nearness set, on Vol. 2 every hoard of 2 and up alike. The
     /// table is in docs/engine/battle.md ("The gold goblins").
     pub fn move_gold(&mut self, me: usize) {
         let hundredths = |v: i16| div(from_int(i32::from(v)), K_100);
         let act = self.en(me).act_num;
+        let (run, hoards) = if self.early() { (3, 9) } else { (2, 3) };
         match act {
             0 | 5 => {
                 let e = self.e(me);
@@ -1415,14 +1435,14 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             1 => {
                 let hold = self.ai.scene.chars[me].cond[cond::HOLD] != 0;
                 if !hold {
-                    let z = hundredths(self.en(me).gold.param[2]);
+                    let z = hundredths(self.en(me).gold.param[run]);
                     self.act_escape_gold(me, z);
                     return;
                 }
                 let mut zoom = hundredths(self.en(me).gold.param[3]);
                 let base = K_2_5;
                 let base = match self.en(me).gold.volume {
-                    3 | 4 => {
+                    v if v >= hoards => {
                         let e = self.en(me);
                         let d = div(e.target_dist, K_500);
                         let cnt = from_int(e.gold.esc_cnt);
@@ -1467,7 +1487,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 act_move(e, Steer { md: (b, K_0_05), dd: (m, K_0_2), spd: (s, a), reduce: ONE });
             }
             6 => {
-                let mut z = hundredths(self.en(me).gold.param[2]);
+                let mut z = hundredths(self.en(me).gold.param[run]);
                 if !le(z, K_1_6) {
                     z = K_1_6;
                 }
@@ -1482,7 +1502,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                     return;
                 }
                 match self.en(me).gold.volume {
-                    3 | 4 => {
+                    v if v >= hoards => {
                         let mut z = hundredths(self.en(me).gold.param[3]);
                         if !le(z, K_3) {
                             z = K_3;
@@ -1542,20 +1562,26 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         if self.ai.scene.chars[me].cond[cond::HOLD] != 0 {
             rot = mul(rot, K_0_25);
         }
+        let early = self.early();
         let e = self.e(me);
         if e.act_cnt & 3 == 1 {
             e.gold.rotate = rot;
         }
-        let q = || div(mul(mul(mul(K_10, c), K_2), mul(mul(K_10, c), K_2)), K_400);
+        let q = |k: F, over: F| div(mul(mul(mul(K_10, c), k), mul(mul(K_10, c), k)), over);
         let m = e.max_spd;
-        if e.gold.volume == 1 {
-            let f = if lt(zoom, 0) { sub(K_1_1, c) } else { c };
-            e.gold.speed = add(m, mul(zoom, mul(m, f)));
-            e.gold.accel = div(c, K_10);
-        } else {
-            e.gold.speed = add(m, mul(zoom, mul(m, q())));
-            e.gold.accel = q();
-        }
+        let share = match (e.gold.param[2], e.gold.volume) {
+            // Japan's Vol. 2 has the curve's power there, 0 for none.
+            (0, _) if early => None,
+            (k, _) if early => {
+                let k = from_int(i32::from(k));
+                Some(q(k, mul(mul(K_100, k), k)))
+            }
+            (_, 1) => None,
+            _ => Some(q(K_2, K_400)),
+        };
+        let share = share.unwrap_or(if lt(zoom, 0) { sub(K_1_1, c) } else { c });
+        e.gold.speed = add(m, mul(zoom, mul(m, share)));
+        e.gold.accel = if e.gold.volume == 1 { div(c, K_10) } else { q(K_2, K_400) };
         let (d, r, md, s, a) = (e.gold.dirc, e.gold.rotate, e.mdirc[2], e.gold.speed, e.gold.accel);
         act_move(e, Steer { md: (d, r), dd: (md, K_0_2), spd: (s, a), reduce: ONE });
     }
@@ -1564,7 +1590,9 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// [`Motion::move_eg`] with their own rates; closing in backs off on one
     /// coin (type 6: 1 or 0 at 0.7; 5: 2 or 0 at 0.8); a walk that has to
     /// turn more than pi/4 turns its facing after it (`0.1 d / 0.45 pi`).
+    /// On Japan's Vol. 2 both wander as the eyes do and back off as any foe.
     pub fn move_egg(&mut self, me: usize) {
+        let early = self.early();
         let e = self.e(me);
         let tf = e.target_flag;
         match e.act_num {
@@ -1578,7 +1606,9 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             2 => {
                 self.wander_heading(me);
                 let e = self.e(me);
-                if e.ene_type == 6 {
+                if early {
+                    follow(e, Head::Target, K_0_004, six_tenths, K_0_2, ONE);
+                } else if e.ene_type == 6 {
                     follow(e, Head::Target, K_0_01, half, K_0_03, K_0_6);
                 } else {
                     follow(e, Head::Target, K_0_02, half, K_0_03, K_0_8);
@@ -1589,6 +1619,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                     follow(e, Head::Target, K_0_0625, full, K_0_3, ONE);
                 }
             }
+            1 if early => self.act_escape(me),
             1 => {
                 if e.act_cnt == 0 {
                     let c = self.cc() & 1 != 0;
@@ -1620,7 +1651,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             _ => {}
         }
         let e = self.e(me);
-        if e.move_flag == 1 {
+        if e.move_flag == 1 && !early {
             let d = fabs_d(pi_limit(sub(e.mdirc[2], e.dirc[2])));
             if !le(d, K_PI_4) {
                 let r = mul(K_0_1, div(d, K_0_45PI));
@@ -1635,6 +1666,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// return goes home, stop turns to the target, the attack turns to it
     /// (row 218 lunges at 40 for 16 frames), a flinch and dying stop.
     pub fn action_p(&mut self, me: usize) {
+        let early = self.early();
         match self.en(me).act_num {
             0 => {
                 self.clip_on_start(me, 6);
@@ -1652,6 +1684,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.wander_heading(me);
                 let e = self.e(me);
                 match e.ene_type {
+                    _ if early => follow(e, Head::Target, K_0_1, half, K_0_06, ONE),
                     2 => follow(e, Head::Target, K_0_005, half, K_0_03, ONE),
                     0 | 1 | 3 => follow(e, Head::Target, K_0_05, half, K_0_05, ONE),
                     _ => {}
@@ -1731,6 +1764,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// own wander; row 184's attack snaps its walk and facing to the target
     /// at the start and lunges at 40 for 32 frames while beyond 200.
     pub fn action_k(&mut self, me: usize) {
+        let early = self.early();
         match self.en(me).act_num {
             0 => {
                 self.clip_on_start(me, 6);
@@ -1748,8 +1782,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.wander_heading(me);
                 let e = self.e(me);
                 match e.ene_type {
-                    3 => follow(e, Head::Target, K_0_01, half, K_0_06, ONE),
-                    0..=2 => follow(e, Head::Target, K_0_1, half, K_0_06, ONE),
+                    3 if !early => follow(e, Head::Target, K_0_01, half, K_0_06, ONE),
+                    0..=3 => follow(e, Head::Target, K_0_1, half, K_0_06, ONE),
                     _ => {}
                 }
             }
@@ -1795,6 +1829,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// own rates; row 267's attack lunges at 40 for 32 frames while beyond
     /// 200.
     pub fn action_v(&mut self, me: usize) {
+        let early = self.early();
         match self.en(me).act_num {
             0 => {
                 self.clip_on_start(me, 6);
@@ -1812,6 +1847,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.wander_heading(me);
                 let e = self.e(me);
                 match e.ene_type {
+                    _ if early => follow(e, Head::Target, K_0_01, six_tenths, K_0_06, ONE),
                     3 => follow(e, Head::Target, K_0_005, half, K_0_03, K_0_8),
                     4 | 1 => follow(e, Head::Target, K_0_02, half, K_0_06, K_1_5),
                     2 => follow(e, Head::Target, K_0_005, half, K_0_06, K_2),
@@ -1925,6 +1961,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// 2 and 3 in their clips 2 and 3; walking with more than pi/4 to turn
     /// slows and turns the facing after the walk.
     pub fn action_1(&mut self, me: usize) {
+        let early = self.early();
         {
             let e = self.e(me);
             if e.anm_num == 7 && e.ene_type != 0 {
@@ -1939,8 +1976,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             2 => {
                 self.clip_on_start(me, 7);
                 self.wander_heading(me);
-                let e = self.e(me);
-                follow(e, Head::Target, K_0_05, half, K_0_06, ONE);
+                let turn = if early { K_0_1 } else { K_0_05 };
+                follow(self.e(me), Head::Target, turn, half, K_0_06, ONE);
             }
             3 => {
                 self.clip_on_start(me, 7);
@@ -1992,13 +2029,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 e.move_flag = 2;
             }
         }
-        if e.move_flag == 1 {
-            let d = fabs_d(pi_limit(sub(e.mdirc[2], e.dirc[2])));
-            if !le(d, K_PI_4) {
-                let r = mul(K_0_1, div(d, K_0_45PI));
-                set_dist(&mut e.speed, 0, r);
-                set_rad(&mut e.dirc[2], e.mdirc[2], r);
-            }
+        if !early {
+            Self::walk_turn(e);
         }
     }
 
@@ -2018,15 +2050,22 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     /// Walking with more than pi/4 still to turn: slow down and turn the
     /// facing after the walk, both by `0.1 d / 0.45 pi` (`ccEnemy1` and
-    /// `ccEnemy2` after their acts).
+    /// `ccEnemy2` after their acts, but on Japan's Vol. 2).
     fn walk_turn(e: &mut Enemy) {
         if e.move_flag == 1 {
-            let d = fabs_d(pi_limit(sub(e.mdirc[2], e.dirc[2])));
-            if !le(d, K_PI_4) {
-                let r = mul(K_0_1, div(d, K_0_45PI));
-                set_dist(&mut e.speed, 0, r);
-                set_rad(&mut e.dirc[2], e.mdirc[2], r);
-            }
+            Self::turn_after(e, |share| (mul(K_0_1, share), mul(K_0_1, share)));
+        }
+    }
+
+    /// Past pi/4 between the walk and the facing, the speed slows and the
+    /// facing turns at the rates `by` gives for the angle's share of 0.45
+    /// pi.
+    fn turn_after(e: &mut Enemy, by: impl Fn(F) -> (F, F)) {
+        let d = fabs_d(pi_limit(sub(e.mdirc[2], e.dirc[2])));
+        if !le(d, K_PI_4) {
+            let (slow, turn) = by(div(d, K_0_45PI));
+            set_dist(&mut e.speed, 0, slow);
+            set_rad(&mut e.dirc[2], e.mdirc[2], turn);
         }
     }
 
@@ -2037,8 +2076,9 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         self.clips_b(me);
         self.move_e2(me);
         self.walk_flag(me);
+        let early = self.early();
         let e = self.e(me);
-        if matches!(e.ene_type, 0 | 1 | 3) {
+        if matches!(e.ene_type, 0 | 1 | 3) && !early {
             Self::walk_turn(e);
         }
     }
@@ -2046,9 +2086,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// `ccEnemy2::moveE2()` (0x0043fed0): [`Motion::move_eb`] but for
     /// closing in: type 2 backs off as any enemy ([`Motion::act_escape`]);
     /// types 0, 1 and 3 toss a coin (`optFlag0`) on the act's first frame
-    /// and back off by it, sliding (2) or straight (0), reduction 0.8.
+    /// and back off by it, sliding (2) or straight (0), reduction 0.8. On
+    /// Japan's Vol. 2 it is `moveEB` throughout.
     pub fn move_e2(&mut self, me: usize) {
-        if self.en(me).act_num != 1 {
+        if self.en(me).act_num != 1 || self.early() {
             self.move_eb(me);
             return;
         }
@@ -2082,7 +2123,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     /// `ccEnemyC::moveECS()` (0x00443330), a scorpion: it walks the way it
     /// faces and turns to its heading (`actSlide`). Closing in it clatters
-    /// (sound 179) and slides off (escape 2, reduction 1.8); a stop spins it
+    /// (sound 179) and slides off (escape 2, reduction 1.8; Japan's Vol. 2
+    /// silently, 1.5); a stop spins it
     /// (+0x340) until it slows under 5 and waits. The spin is in
     /// docs/engine/battle.md ("The scorpion's spin").
     pub fn move_ecs(&mut self, me: usize) {
@@ -2108,6 +2150,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                     act_slide(e, td, K_0_09, s, K_0_28, ONE);
                 }
             }
+            1 if self.early() => self.act_escape_by(me, 2, K_1_5),
             1 => {
                 if self.en(me).act_cnt == 0 {
                     let pos = self.ai.scene.chars[me].pos;
@@ -2306,11 +2349,17 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             e.target_dirc = (((e.target_dirc as i32) >> r) << r) as u32;
         }
         let tf = self.en(me).target_flag;
+        let early = self.early();
         match self.en(me).act_num {
+            1 if early => self.act_escape(me),
             0 | 3 | 4 | 5 | 7 | 8 => self.move_eb_by(me, ONE),
             2 => {
                 self.wander_heading(me);
                 let e = self.e(me);
+                if early {
+                    follow(e, Head::Target, K_0_01, half, K_0_06, ONE);
+                    return self.bob_eu(me);
+                }
                 match e.ene_type {
                     0 | 1 => follow(e, Head::Target, K_0_05, half, K_0_03, ONE),
                     2 | 3 => follow(e, Head::Target, K_0_02, half, K_0_03, K_0_8),
@@ -2384,7 +2433,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     }
 
     /// `moveFlag` 1 while walking (clip 7), 2 in clips 2 and 3
-    /// (`ccEnemy3`, `ccEnemy4`).
+    /// (`ccEnemy3`, `ccEnemy4`, but on Japan's Vol. 2).
     fn walk_flag_23(e: &mut Enemy) {
         e.move_flag = match e.anm_num {
             7 => 1,
@@ -2399,7 +2448,11 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     pub fn action_3(&mut self, me: usize) {
         self.clips_b(me);
         self.move_eb(me);
-        Self::walk_flag_23(self.e(me));
+        if self.early() {
+            self.walk_flag(me);
+        } else {
+            Self::walk_flag_23(self.e(me));
+        }
     }
 
     /// `ccEnemy4::action()` (0x00440ea0): the clips as
@@ -2408,6 +2461,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     pub fn action_4(&mut self, me: usize) {
         self.clips_b(me);
         self.move_e4(me);
+        if self.early() {
+            self.walk_flag(me);
+            return;
+        }
         let e = self.e(me);
         Self::walk_flag_23(e);
         Self::walk_turn(e);
@@ -2415,7 +2472,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     /// `ccEnemy4::moveE4()` (0x00441190): [`Motion::move_eb`] but closing
     /// in, where a coin (`optFlag0`) on the act's first frame picks sliding
-    /// (2) or straight (0) away, reduction 0.8.
+    /// (2) or straight (0) away, reduction 0.8; Japan's Vol. 2 slows and
+    /// turns such a walk here, by half.
     pub fn move_e4(&mut self, me: usize) {
         if self.en(me).act_num != 1 {
             self.move_eb(me);
@@ -2427,13 +2485,16 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         }
         let ty = if self.en(me).opt_flag0 { 2 } else { 0 };
         self.act_escape_by(me, ty, K_0_8);
+        if self.early() {
+            Self::turn_after(self.e(me), |share| (mul(K_0_5, share), K_0_5));
+        }
     }
 
     /// `ccEnemyA::action()` (0x00441a70): as [`Motion::action_p`] with its
     /// own rates; a wanderer's heading scatters by pi/4; closing in goes by
     /// type: 0 `actEscape()`, 1 and 2 slide or run by the first coin
     /// (reduction 0.8, 0.6), 3 slide or face the target (0.8), 4 face the
-    /// target (1.0).
+    /// target (1.0); all `actEscape()` on Japan's Vol. 2.
     pub fn action_a(&mut self, me: usize) {
         match self.en(me).act_num {
             0 => {
@@ -2447,6 +2508,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 }
                 let o = self.en(me).opt_flag0;
                 match self.en(me).ene_type {
+                    _ if self.early() => self.act_escape(me),
                     0 => self.act_escape(me),
                     1 => self.act_escape_by(me, if o { 2 } else { 0 }, K_0_8),
                     2 => self.act_escape_by(me, if o { 2 } else { 0 }, K_0_6),
@@ -2503,8 +2565,9 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// [`Motion::action_b`], `moveED` for types but 2 and 4 (as `moveEB`,
     /// chasing with reduction 1; the Bat's attack [`Motion::bat_attack`])
     /// or `moveEDD` ([`Motion::move_edd`]) for types 2 and 4; `moveFlag` 1
-    /// walking, 2 for type 0 in clip 0.
+    /// walking, 2 for type 0 in clip 0 (not on Japan's Vol. 2).
     pub fn action_d(&mut self, me: usize) {
+        let early = self.early();
         self.clips_b(me);
         match self.en(me).ene_type {
             2 | 4 => self.move_edd(me),
@@ -2523,7 +2586,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         let e = self.e(me);
         e.move_flag = if e.anm_num == 7 {
             1
-        } else if e.ene_type == 0 && e.anm_num == 0 {
+        } else if e.ene_type == 0 && e.anm_num == 0 && !early {
             2
         } else {
             0
@@ -2533,7 +2596,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// `ccEnemyD::moveEDD()` (0x00444360), the eyes (types 2 and 4): wait
     /// .08/0/.3/0, wander .004/.6 max/.2/1, chase .0625/max/.3/1, home
     /// .04/.6 max/.3/1, stop and attack .125/0/.3/0; closing in a coin on the
-    /// first frame picks `actEscape(1 or 2, 0.8)`.
+    /// first frame picks `actEscape(1 or 2, 0.8)` (Japan's Vol. 2 the plain
+    /// `actEscape()`).
     pub fn move_edd(&mut self, me: usize) {
         let tf = self.en(me).target_flag;
         match self.en(me).act_num {
@@ -2548,6 +2612,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                     follow(self.e(me), Head::Target, K_0_0625, full, K_0_3, ONE);
                 }
             }
+            1 if self.early() => self.act_escape(me),
             1 => {
                 if self.en(me).act_cnt == 0 {
                     let c = self.cc() & 1 != 0;
@@ -2580,6 +2645,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// 1 and 3 `actEscape()`, type 2 a coin for `actEscape(2 or 1, 0.5)`;
     /// type 0 (Moai) lunges as [`Motion::action_f`]'s Minnow.
     pub fn action_e(&mut self, me: usize) {
+        let early = self.early();
         match self.en(me).act_num {
             0 => {
                 self.clip_on_start(me, 6);
@@ -2602,6 +2668,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.wander_heading(me);
                 let e = self.e(me);
                 match e.ene_type {
+                    _ if early => follow(e, Head::Target, K_0_01, six_tenths, K_0_06, ONE),
                     0 => follow(e, Head::Target, K_0_05, half, K_0_03, ONE),
                     1 => follow(e, Head::Target, K_0_02, half, K_0_03, ONE),
                     2 | 3 => follow(e, Head::Target, K_0_005, half, K_0_03, K_0_5),
@@ -2653,8 +2720,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         match self.en(me).act_num {
             2 => {
                 self.wander_heading(me);
+                let early = self.early();
                 let e = self.e(me);
                 match e.ene_type {
+                    _ if early => follow(e, Head::Target, K_0_01, half, K_0_06, ONE),
                     0 | 1 => follow(e, Head::Target, K_0_05, half, K_0_06, ONE),
                     3 => follow(e, Head::Target, K_0_03, half, K_0_03, K_1_2),
                     2 => follow(e, Head::Target, K_0_02, half, K_0_02, K_1_5),
@@ -2782,8 +2851,13 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             }
             6 => {
                 self.attack_count(me);
+                let early = self.early();
                 let e = self.e(me);
                 if e.target_flag {
+                    // The empty chest leans in before it turns.
+                    if early && e.ene_id == 239 {
+                        follow_at(e, K_0_2, K_30, K_0_3);
+                    }
                     follow(e, Head::Target, K_0_125, stand, K_0_3, 0);
                 }
             }
@@ -2810,7 +2884,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             2 => {
                 self.clip_on_start(me, 7);
                 self.wander_by(me, PI);
-                follow(self.e(me), Head::Target, K_0_004, half, K_0_06, ONE);
+                let turn = if self.early() { K_0_002 } else { K_0_004 };
+                follow(self.e(me), Head::Target, turn, half, K_0_06, ONE);
             }
             3 => {
                 let e = self.e(me);
@@ -2890,13 +2965,13 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// `ccEnemyL::action()` (0x0044bae0): the clips as
     /// [`Motion::action_b`], then `moveEL` ([`Motion::move_el`]) for types
     /// 0 and 1 (and any but 2-4), `moveEL2` ([`Motion::move_el2`]) for 2
-    /// and 4; type 3's `moveELG` is not ported. `moveFlag` 1 while
-    /// walking.
+    /// and 4; type 3's `moveELG` is not ported, and is `moveEL` on Japan's
+    /// Vol. 2. `moveFlag` 1 while walking.
     pub fn action_l(&mut self, me: usize) {
         self.clips_b(me);
         match self.en(me).ene_type {
             2 | 4 => self.move_el2(me),
-            3 => {}
+            3 if !self.early() => {}
             _ => self.move_el(me),
         }
         self.walk_flag(me);
@@ -2913,10 +2988,15 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             0 | 5 => self.face_or_stop(me, K_0_3),
             2 => {
                 self.wander_heading(me);
+                let early = self.early();
                 let e = self.e(me);
-                follow(e, Head::Target, K_0_02, half, K_0_03, ONE);
-                let m = e.mdirc[2];
-                set_rad(&mut e.dirc[2], m, K_0_05);
+                if early {
+                    follow(e, Head::Target, K_0_002, six_tenths, K_0_06, ONE);
+                } else {
+                    follow(e, Head::Target, K_0_02, half, K_0_03, ONE);
+                    let m = e.mdirc[2];
+                    set_rad(&mut e.dirc[2], m, K_0_05);
+                }
             }
             3 => {
                 if tf {
@@ -3053,12 +3133,13 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             let at = self.dust_at(me);
             self.call(me, Call::DustCtrl { flag: 0, at });
         }
-        if self.first() {
+        if self.early() {
             self.raise_dust(me, kind, false);
         }
         match kind {
             Kind::H | Kind::L if self.first() => self.excl_breath(me, kind),
-            Kind::D | Kind::F if self.first() => {}
+            Kind::F if self.first() => {}
+            Kind::D if self.early() => {}
             Kind::F => self.excl_f(me),
             Kind::C => self.excl_c(me),
             Kind::H => self.excl_h(me),
@@ -3340,7 +3421,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
 
     /// The start of `ccEnemy::main()` (0x00432cd0), up to `think()`: as
     /// [`Ai::begin_frame`], with the race's `freeze()` ([`freeze_g`] for a
-    /// goblin, but on Japan's Vol. 1) and the affects of `routineEnemy`'s timers (`CalcReal(0)`:
+    /// goblin, but on Japan's Vols. 1 and 2) and the affects of `routineEnemy`'s timers (`CalcReal(0)`:
     /// poison, curse, regeneration) applied inside it, before `checkEnemy`. A
     /// Data Drain taken last frame ends it (the book's record, conditions
     /// cleared, off the lists, the drained form spawned).
@@ -3361,7 +3442,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             self.call(me, Call::Rule(Out::Remove));
             return Begin::Removed;
         }
-        let frozen = if !self.first() && Kind::of_row(self.ai.t, self.en(me).ene_id) == Kind::G {
+        let frozen = if !self.early() && Kind::of_row(self.ai.t, self.en(me).ene_id) == Kind::G {
             let mut e = self.ai.foes[me].take().expect("an enemy's state");
             let f = freeze_g(self.ai.scene, me, &mut e);
             self.ai.foes[me] = Some(e);
@@ -3379,10 +3460,10 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             ai::clear_target(self.e(me));
             self.ai.set_act(me, act::WAIT);
             self.flush(me);
-            let first = self.ai.t.volume.first();
+            let early = self.early();
             let e = self.e(me);
             e.speed = 0;
-            if !first {
+            if !early {
                 e.anm_num = 6;
                 e.anm_num_old = 0;
             }
@@ -3391,7 +3472,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         self.routine(me);
         self.ai.check_enemy(me);
         self.flush(me);
-        let drained = if self.ai.t.volume.first() {
+        let drained = if self.early() {
             let drained = self.ai.take_affect(me);
             self.flush(me);
             drained

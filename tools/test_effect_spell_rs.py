@@ -86,6 +86,8 @@ GAME = base.GAME
 # Japan's Vol. 1: its own classes, no ccSkill that counts its hits in the
 # damage calls, fewer textures (eight missing at 59, six at the end).
 FIRST = volume.DISC == "infection-jp"
+# ccGoblinSummonsElement::_EntryElement's read of an element's status.
+GOBLIN_STATUS = 0x004AF9AC if FIRST else 0x004CDB98 if volume.EARLY else inf_va(0x004F80DC)
 TEXTURES = 231 if FIRST else 245
 FF_TBL, FF_TBL_SIZE = inf_va(0x00343850), 32 * (142 if FIRST else 148)
 
@@ -358,11 +360,12 @@ class SpellMachine(base.EffectMachine):
         late = volume.NAME in ("outbreak", "quarantine")
         for pc, lo in ((0x004A3DD4, 256),       # ccConvergenceElement::Main's rings
                        (0x004A62B0, 48)) if FIRST else (              # ccIceUpheavalMngrElement::Delete's
+                       (0x004D2984, 112), (0x004C4320, 48), (0x004CCB0C, 240)) if volume.EARLY else (
                        (inf_va(0x004FCF00), 112 if late else 160),    # ccTreeUpheavalElement::Draw's throw
                        (inf_va(0x004EE724), 80 if late else 64),      # ccIceUpheavalMngrElement::Delete's
                        (inf_va(0x004F7040), 256 if late else 192)):   # ccGoblinSummonsElement's rings
             m.hooks[pc] = self.zeroing(pc, lo, lo + 16)
-        m.hooks[0x004AF9AC if FIRST else inf_va(0x004F80DC)] = self.goblin_status
+        m.hooks[GOBLIN_STATUS] = self.goblin_status
 
     @staticmethod
     def goblin_status(mm, *a):
@@ -370,11 +373,11 @@ class SpellMachine(base.EffectMachine):
         element's status (lw v1, 544(v1)); after its first find it counts
         from that element and reads past the table's end, into whatever the
         heap holds there. Such a read answers busy, as the port takes it."""
-        at, size, back = (0x5B0, 640, 0x004AF9B0) if FIRST else (0x5C0, 688, inf_va(0x004F80E0))
+        at, size = (0x5B0, 640) if FIRST else (0x5C0, 688)
         e = mm.r[3] & 0xFFFFFFFF
         table = mm.load((mm.r[19] & 0xFFFFFFFF) + at, 4)
         mm.r[3] = mm.load(e + 544, 4, True) if e < table + 8 * size else 1
-        mm.r[31] = back
+        mm.r[31] = GOBLIN_STATUS + 4
         return mm.r[2] & 0xFFFFFFFF
 
     @staticmethod
@@ -630,7 +633,7 @@ class SpellMachine(base.EffectMachine):
             m.store(sk + 0x50, 4, m.load(m.load(cp, 4) + 0x18, 4))
         if tp and self.listed.get(target):
             self.vec(sk + 0x60, self.rvec(tp + 0x40))
-            if volume.NAME != "infection":
+            if volume.LATER:
                 # +0x70 too from Mutation on (MUT gcmn 0x005981d4).
                 self.vec(sk + 0x70, self.rvec(tp + 0x40))
             m.store(sk + 0x28, 4, m.load(m.load(tp, 4) + 8, 4))
@@ -660,7 +663,7 @@ class SpellMachine(base.EffectMachine):
                 "creator": self.who(m.load(sk + at(0x70), 4)), "target": self.who(m.load(sk + at(0x74), 4)),
                 "effPtr": [slot(m.load(sk + at(0x84) + 4 * i, 4)) for i in range(8)],
                 "effElm": -1 if elm == 0 else self.element_slot(elm, "gone")}
-        if volume.NAME != "infection":
+        if volume.LATER:
             # The target's place at the request (+0x70, from Mutation on).
             d["tPosReq"] = self.rvec(sk + 0x70)
         return d

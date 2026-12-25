@@ -200,9 +200,9 @@ pub fn eff_hit_photon(ctrl: &mut EffectCtrl, cx: &mut Cx, pos: V4, rot: V4) -> O
 
 /// Effect 131's case of `Main`'s first switch (main 0x001c5ce4).
 pub fn ring_pre(ctrl: &mut EffectCtrl, cx: &mut Cx, i: usize) -> Next {
-    // How far y grows, 0.4 to 2: the streams of Vol. 1 of Japan hold it as a
-    // constant, one bit above what the EE makes of the subtraction.
-    let tall = if ctrl.stream && cx.first() { 0x3fcc_cccd } else { ee::sub(0x4000_0000, 0x3ecc_cccd) };
+    // How far y grows, 0.4 to 2: the streams of Japan's Vols. 1 and 2 hold it
+    // as a constant, one bit above what the EE makes of the subtraction.
+    let tall = if ctrl.stream && cx.early() { 0x3fcc_cccd } else { ee::sub(0x4000_0000, 0x3ecc_cccd) };
     let e = &mut ctrl.effects[i];
     let life = ee::from_int(i32::from(e.life_time));
     let cnt = ee::from_int(i32::from(e.cnt));

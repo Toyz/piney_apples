@@ -638,6 +638,9 @@ fn row<'t>(t: &'t Tables, e: &Enemy) -> &'t EnemyTable {
 /// of a row has that row's volume).
 fn think(t: &Tables, e: &Enemy) -> ThinkParam {
     let mut p = row(t, e).think;
+    if t.volume.early() {
+        return p;
+    }
     if e.gold.volume == 3 || e.gold.volume == 4 {
         p.area = GOLD_RANGE;
         p.territory = GOLD_RANGE;
@@ -908,6 +911,10 @@ pub fn check_skill_range(scene: &Scene, volume: Volume, me: usize, c: usize, ran
 
 impl Cx<'_, '_> {
     /// Japan's Vol. 1, whose own rules are in [`first`].
+    fn early(&self) -> bool {
+        self.t.volume.early()
+    }
+
     fn first(&self) -> bool {
         self.t.volume.first()
     }
@@ -1162,10 +1169,10 @@ fn check_skill_list(cx: &mut Cx, e: &mut Enemy) -> i32 {
             // Japan's Vol. 1 fills a slot only here: the row's own.
             0 | 1 | 4 | 5 => {
                 sid = -1;
-                sp = if cx.first() { Some(SkillRef::Row(s.atk_id as u8)) } else { s.ski_param };
+                sp = if cx.early() { Some(SkillRef::Row(s.atk_id as u8)) } else { s.ski_param };
             }
             2 | 3 => {
-                sid = if cx.first() { row(cx.t, e).mag[s.atk_id as usize - 2] } else { i32::from(s.ski_id) };
+                sid = if cx.early() { row(cx.t, e).mag[s.atk_id as usize - 2] } else { i32::from(s.ski_id) };
                 sp = Some(SkillRef::Table(sid));
             }
             _ => {}
@@ -1300,7 +1307,9 @@ fn select_target_by(cx: &mut Cx, e: &mut Enemy, lttype: i32) -> bool {
         }
     } else if (alive == 0 || n == 0) && e.act_num == act::WAIT {
         clear_target(e);
-        clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
+        if !cx.early() {
+            clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
+        }
         if !cx.world.ride {
             e.act_cnt = 1;
         }
@@ -1542,7 +1551,7 @@ fn begin_frame(cx: &mut Cx, e: &mut Enemy, env: &Env) -> Begin {
         clear_target(e);
         set_act(cx, e, act::WAIT);
         e.speed = 0;
-        if !cx.first() {
+        if !cx.early() {
             e.anm_num = 6;
             e.anm_num_old = 0;
         }
@@ -1550,7 +1559,7 @@ fn begin_frame(cx: &mut Cx, e: &mut Enemy, env: &Env) -> Begin {
     }
     routine_enemy(cx, e, env);
     check_enemy(cx, e);
-    let drained = if cx.first() { first::take_affect(cx, e) } else { cx.ch().enemy_drained() };
+    let drained = if cx.early() { first::take_affect(cx, e) } else { cx.ch().enemy_drained() };
     if drained {
         cx.out.push(Out::KillRecord { ene_id: e.ene_id });
         clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
@@ -1648,7 +1657,7 @@ fn think_gold(cx: &mut Cx, e: &mut Enemy) {
             if matches!(cx.ch().affect.ty, 1 | 3) {
                 e.gold.dis_hold = 1;
             }
-        } else if e.gold.volume >= 3 {
+        } else if e.gold.volume >= 3 && !cx.early() {
             if hold != 0 {
                 if !e.gold.pre_hold {
                     if e.gold.esc_cnt == 0 {
@@ -1867,6 +1876,11 @@ fn default_think(cx: &mut Cx, e: &mut Enemy) {
                 }
             }
             if e.act_cnt >= 241 || (e.act_cnt >= 91 && e.hit_cnt >= 91) {
+                // Japan's Vol. 2 forgets the blocked steps even when the
+                // attack is refused.
+                if cx.early() {
+                    e.hit_cnt = 0;
+                }
                 set_act(cx, e, act::ATTACK);
                 if e.act_num == act::ATTACK {
                     e.hit_cnt = 0;
@@ -2063,10 +2077,21 @@ fn interrupt_think(cx: &mut Cx, e: &mut Enemy) {
             _ => {}
         }
     }
-    if cx.ch().hp <= 0 && e.act_num < act::DYING {
-        set_act(cx, e, act::DYING);
+    // Japan's Vol. 2 asks after `die`, so what a foe dying of poison does on
+    // its first frame waits for one that never comes.
+    let early = cx.early();
+    let fallen = |cx: &mut Cx, e: &mut Enemy| {
+        if cx.ch().hp <= 0 && e.act_num < act::DYING {
+            set_act(cx, e, act::DYING);
+        }
+    };
+    if !early {
+        fallen(cx, e);
     }
     die(cx, e);
+    if early {
+        fallen(cx, e);
+    }
 }
 
 /// The end of `interruptThink`: an enemy dying or dead, by its count.

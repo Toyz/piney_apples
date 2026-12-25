@@ -1,8 +1,8 @@
 //! `sound` against `tools/sound.py`, `tools/scei.py` and `tools/adpcm.py`.
-//! The fixtures (`sound_fixture.txt` and `_mut`, `_out`, `_qua`, `_inf_jp`, by
-//! `PINEY_VOLUME=... python3 tools/test_sound_rs.py fixture`) hold only
-//! numbers and hashes; the banks come from each disc. Every bank's place and
-//! parsed header, every VAG's decoded samples and loop, every `.sq`'s
+//! The fixtures (`sound_fixture.txt` and `_mut`, `_out`, `_qua`, `_inf_jp`,
+//! `_mut_jp`, by `PINEY_VOLUME=... python3 tools/test_sound_rs.py fixture`)
+//! hold only numbers and hashes; the banks come from each disc. Every bank's
+//! place and parsed header, every VAG's decoded samples and loop, every `.sq`'s
 //! chunks, the `BGM.BIN` tracks, every row of the event voice tables and a
 //! sample of their lines must match exactly. A volume whose disc image is
 //! not extracted is skipped; PINEY_ISO points at Infection's elsewhere.
@@ -169,12 +169,13 @@ fn hd_values(hd: &Hd) -> Vec<i64> {
 /// Each volume's fixture, its disc's directory under `work/`, and how many
 /// banks, VAGs, `.sq`s, BGM tracks, event voice rows and sampled lines it
 /// lists.
-const FIXTURES: [(Volume, &str, &str, [usize; 6]); 5] = [
+const FIXTURES: [(Volume, &str, &str, [usize; 6]); 6] = [
     (Volume::Inf, "infection", include_str!("sound_fixture.txt"), [79, 1013, 150, 2, 1483, 43]),
     (Volume::Mut, "mutation", include_str!("sound_fixture_mut.txt"), [79, 1018, 150, 8, 1204, 44]),
     (Volume::Out, "outbreak", include_str!("sound_fixture_out.txt"), [79, 1018, 150, 8, 1740, 59]),
     (Volume::Qua, "quarantine", include_str!("sound_fixture_qua.txt"), [79, 1011, 150, 8, 1984, 66]),
     (Volume::InfJp, "infection-jp", include_str!("sound_fixture_inf_jp.txt"), [74, 949, 142, 2, 1192, 39]),
+    (Volume::MutJp, "mutation-jp", include_str!("sound_fixture_mut_jp.txt"), [79, 1013, 149, 2, 913, 31]),
 ];
 
 fn disc(volume: Volume, dir: &str) -> Option<PathBuf> {
@@ -364,6 +365,7 @@ fn the_other_discs_tables_place_their_discs() {
         ("outbreak", Volume::Out),
         ("quarantine", Volume::Qua),
         ("infection-jp", Volume::InfJp),
+        ("mutation-jp", Volume::MutJp),
     ];
     for (dir, volume) in others {
         let path = root.join(dir).join(format!("{dir}.iso"));
@@ -407,6 +409,7 @@ fn a_track_that_ends_loses_its_last_packet() {
     for (volume, dir, short) in [
         (Volume::Inf, "infection", &[0, 329][..]),
         (Volume::InfJp, "infection-jp", &[0, 17_481]),
+        (Volume::MutJp, "mutation-jp", &[0, 329]),
         (Volume::Mut, "mutation", later),
         (Volume::Out, "outbreak", later),
         (Volume::Qua, "quarantine", later),

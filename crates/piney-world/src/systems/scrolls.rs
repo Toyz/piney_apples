@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 
 use piney_data::Result;
+use piney_data::volume::Revision;
 #[cfg(doc)]
 use piney_desktop::ExeStatics;
 use piney_desktop::assets::SceneFile;
@@ -153,6 +154,8 @@ pub struct ScrollsDef {
     pub first: Option<First>,
     pub mats: &'static [MatScroll],
     pub turns: Option<Turns>,
+    /// The first program that scrolls the map at all.
+    pub since: Revision,
 }
 
 impl Turns {
@@ -191,14 +194,14 @@ impl ScrollsDef {
     /// to 0.
     pub const fn statics(steps: &'static [F], k: ExeScroll, mats: &'static [MatScroll]) -> ScrollsDef {
         let home = Some(Home::Exe(k));
-        ScrollsDef { steps, wrap: Wrap::Past, home, first: None, mats, turns: None }
+        ScrollsDef { steps, wrap: Wrap::Past, home, first: None, mats, turns: None, since: Revision::InfJp }
     }
 
     /// A story map's `EA_moveTex` table `t`, gcmn's: each `MOVETEX`'s
     /// (u_step, v_step) in `steps`.
     pub const fn move_tex(steps: &'static [F], t: MoveTexTable, mats: &'static [MatScroll]) -> ScrollsDef {
         let home = Some(Home::MoveTex(t));
-        ScrollsDef { steps, wrap: Wrap::Past, home, first: None, mats, turns: None }
+        ScrollsDef { steps, wrap: Wrap::Past, home, first: None, mats, turns: None, since: Revision::InfJp }
     }
 }
 
@@ -212,14 +215,18 @@ pub struct Scrolls {
     pub v: Vec<F>,
     /// The lanes as the last step found them.
     pub before: Vec<F>,
-    /// Each material's names as the file has them.
+    /// Each material's names as the file has them; none where nothing
+    /// scrolls.
     mats: Vec<Vec<String>>,
 }
 
 impl Scrolls {
     pub fn new(def: &'static ScrollsDef, cx: &mut BuildCx) -> Result<Scrolls> {
         let v = vec![0; def.steps.len()];
-        let mats = def.mats.iter().map(|m| mat_names(m.mat, cx)).collect();
+        let mats = match cx.volume.revision() >= def.since {
+            true => def.mats.iter().map(|m| mat_names(m.mat, cx)).collect(),
+            false => Vec::new(),
+        };
         Ok(Scrolls { def, before: v.clone(), v, mats })
     }
 
@@ -262,6 +269,9 @@ impl MapSystem for Scrolls {
             return;
         }
         let def = self.def;
+        if cx.core.hits.volume.revision() < def.since {
+            return;
+        }
         match def.home {
             Some(Home::Exe(k)) => {
                 let s = cx.carried.statics.scroll_mut(k);

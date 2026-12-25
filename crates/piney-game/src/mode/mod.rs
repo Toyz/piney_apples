@@ -29,10 +29,10 @@ pub fn voice_english(save: &piney_data::save::SaveData, voice: Option<bool>) -> 
     voice.unwrap_or(save.u8(piney_data::save::offset::VOICE) != 0)
 }
 
-/// `--voice` where `volume`'s disc has a choice of voices: the Japanese ones
-/// have the Japanese alone.
+/// `--voice` where `volume`'s disc has a choice of voices; the Japanese ones
+/// have the Japanese alone, and no `voice` in the save.
 pub fn voice_given(volume: piney_data::volume::Volume, voice: Option<bool>) -> Option<bool> {
-    voice.filter(|_| volume.region() == piney_data::volume::Region::America)
+    volume.region().pick(voice, Some(false))
 }
 
 /// `SetDisplayOffset(screenX, screenY)` with a save's own (+0x841a,

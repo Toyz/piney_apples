@@ -360,7 +360,7 @@ def strip(outs):
 
 
 # --- the town ---------------------------------------------------------------------
-LATER = volume.NAME != "infection"
+LATER = volume.LATER
 # Japan's Vol. 1, the first program made.
 FIRST = volume.DISC == "infection-jp"
 # ROOTTOWN's mapw (maph, stepw, steph after it): 4 bytes on from Mutation.

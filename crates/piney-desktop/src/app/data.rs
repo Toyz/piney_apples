@@ -431,17 +431,12 @@ impl Data {
             let py = to_int(add(first, add(LAYSIZE[1], from_int(pitch * self.slot))));
             self.time_alpha_cur_draw(x, px, py, false);
         }
-        // America's moves the cursor or decides; Japan's decides, then moves.
-        match region {
-            Region::America => {
-                if !self.slot_move(x, k) {
-                    self.slot_decide(x, k);
-                }
-            }
-            Region::Japan => {
-                self.slot_decide(x, k);
-                self.slot_move(x, k);
-            }
+        // Japan's Vol. 1 decides, then moves; the others do one or the other.
+        if self.save_sys.volume.first() {
+            self.slot_decide(x, k);
+            self.slot_move(x, k);
+        } else if !self.slot_move(x, k) {
+            self.slot_decide(x, k);
         }
         if self.slot < 0 {
             self.slot = 1;

@@ -15,6 +15,7 @@ use crate::geom::{self, F, V4};
 use crate::world::{AnmSlot, CharHit, World};
 
 mod first;
+mod second;
 
 /// `ccEnemyG`'s members (+0x340 on, 0x40 bytes): the gold goblins'
 /// hoarding and escape (`checkGold`, `thinkGold`, `moveGold`).
@@ -679,13 +680,8 @@ pub fn init_enemy(cx: &mut Cx, ent: &EntryParam, who: usize) -> (Char, Enemy) {
     (ch, e)
 }
 
-/// `ccEnemyG::checkGold()` (gcmn 0x00447200), from the constructor of a
-/// gold goblin: its hoard (`goldVolume` 1-4 by row), its kind
-/// (`goldType`: type 1 rows alternate 1 and 2, types 2-4 give 3-5), and
-/// `goldParam` by both, the larger hoards drawing `ccRandS`. Volumes 3
-/// and 4 widen the row's `area`, `territory` and `viewRange` to 50000 in
-/// the table ([`Out::GoldRanges`]).
-pub fn check_gold(cx: &mut Cx, e: &mut Enemy, who: usize) {
+/// A gold goblin's hoard and kind by its row and type.
+fn hoard(e: &mut Enemy) {
     const VOLUME: [i16; 27] = [1, 1, 2, 2, 3, 3, 4, 4, 0, 1, 2, 3, 4, 0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 1, 2, 3, 4];
     let idx = e.ene_id - 131;
     if let Some(&v) = usize::try_from(idx).ok().and_then(|i| VOLUME.get(i))
@@ -704,6 +700,16 @@ pub fn check_gold(cx: &mut Cx, e: &mut Enemy, who: usize) {
         4 => e.gold.ty = 5,
         _ => {}
     }
+}
+
+/// `ccEnemyG::checkGold()` (gcmn 0x00447200), from the constructor of a
+/// gold goblin: its hoard (`goldVolume` 1-4 by row), its kind
+/// (`goldType`: type 1 rows alternate 1 and 2, types 2-4 give 3-5), and
+/// `goldParam` by both, the larger hoards drawing `ccRandS`. Volumes 3
+/// and 4 widen the row's `area`, `territory` and `viewRange` to 50000 in
+/// the table ([`Out::GoldRanges`]).
+pub fn check_gold(cx: &mut Cx, e: &mut Enemy, who: usize) {
+    hoard(e);
     if e.gold.volume == 4 || e.gold.volume == 3 {
         cx.out.push(Out::GoldRanges { ene_id: e.ene_id });
     }
@@ -743,7 +749,8 @@ pub fn check_gold(cx: &mut Cx, e: &mut Enemy, who: usize) {
 pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option<(Char, Enemy)> {
     let r = ctor_of(race)?;
     let first = cx.t.volume.first();
-    if race == 14 && (203..=206).contains(&ent.id) && !first {
+    let early = cx.t.volume.early();
+    if race == 14 && (203..=206).contains(&ent.id) && !early {
         return None;
     }
     let (ch, mut e) = init_enemy(cx, ent, who);
@@ -764,14 +771,20 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
     }
     let k = id - r.first;
     let row = usize::try_from(k).ok().and_then(|i| r.rows.get(i)).copied();
-    let row = if first { row.map(|row| first::row(race, id, row)) } else { row };
+    let row = match row {
+        Some(row) if first => Some(first::row(race, id, row)),
+        Some(row) if early => Some(second::row(race, row)),
+        row => row,
+    };
     if let Some((ty, _, _)) = row {
         e.ene_type = ty;
         if race == 10 && G_GOLD[k as usize] {
             e.gold.flag = true;
         }
     }
-    if e.gold.flag && !first {
+    if e.gold.flag && early && !first {
+        second::check_gold(cx, &mut e);
+    } else if e.gold.flag && !first {
         check_gold(cx, &mut e, who);
     }
     let ty = e.ene_type;
@@ -794,7 +807,8 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
     }
     if race == 14 {
         // ccEnemyL: types 2 and 4 (3 on Japan's Vol. 1) breathe; then four
-        // ccRandS for America's type 3's colours (drawn for every type)
+        // ccRandS for America's type 3's colours (drawn for every type;
+        // not on Japan's Vol. 2)
         let k = match ty {
             2 => Some(id - 197),
             3 if first => Some(id - 197),
@@ -806,7 +820,7 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
             cx.out.push(Out::Breath { who, slot: 0, info: InfoRef::new("elBrInfo", k as usize) });
             e.breath = true;
         }
-        if !first {
+        if !early {
             for v in e.l_rand.iter_mut() {
                 *v = rand_s(cx.rnds);
             }

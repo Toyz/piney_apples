@@ -885,7 +885,7 @@ impl AreaMode {
             // ccPgAdultCheck(game.server, k).
             pg_ride: self.ride.seen,
             // Japan's Vol. 1 alone clears its HUD in the eye view.
-            eye_view: self.world.volume().first() && self.world.eye_view(),
+            eye_view: self.world.volume().early() && self.world.eye_view(),
             pg_starting: self.ride.start.is_some(),
             map_showing: self.map_showing,
             pg_adult: self.world.pg_adult(),
@@ -1491,7 +1491,7 @@ impl AreaMode {
             (c.forbid, c.panel_status, c.map_status) = (1, 3, 3);
         }
         match step {
-            OverStep::Close if volume.first() => {}
+            OverStep::Close if volume.early() => {}
             OverStep::Close => {
                 // pauseFlag 1 (INF gcmn 0x0051792c, MUT 0x0053598c, OUT
                 // 0x00530c2c, QUA 0x0042353c), until ccGame::Init.

@@ -27,9 +27,8 @@ pub const MAP_LAYER: i16 = 50;
 /// `fontLayer` (`fontInit`: `ccLayer::Init(240, 0)`).
 pub const FONT_LAYER: i16 = 240;
 
-/// `saveData.assignPADmap` and `saveData.mapMode[3]`.
+/// `saveData.assignPADmap`.
 pub const ASSIGN_PAD_MAP: usize = 0x840c;
-pub const MAP_MODE: usize = 0x842d;
 /// `ccSaveData::Init`'s map button: select.
 pub const DEFAULT_MAP_BUTTON: u16 = 0x100;
 /// The operation `ccThGameCtrl` asks `ccEvent::CheckOperate` about.
@@ -46,9 +45,9 @@ pub struct MapModes {
 
 impl MapModes {
     /// `ccThGameCtrl`'s set-up (gcmn 0x00517854): the three from
-    /// `saveData.mapMode[]`, signed bytes.
-    pub fn from_save(save: &SaveState) -> MapModes {
-        let b = |k: usize| i32::from(save.save.u8(MAP_MODE + k) as i8);
+    /// `saveData.mapMode[]` (at `at`, [`piney_data::save::offset::option`]), signed bytes.
+    pub fn from_save(save: &SaveState, at: usize) -> MapModes {
+        let b = |k: usize| i32::from(save.save.u8(at + k) as i8);
         MapModes { town: b(0), field: b(1), dungeon: b(2) }
     }
 
@@ -63,10 +62,11 @@ impl MapModes {
         }
     }
 
-    /// Stores the mode of area `area` at `saveData.mapMode[area]`.
-    pub fn store(&self, area: i32, save: &mut SaveState) {
+    /// Stores the mode of area `area` at `saveData.mapMode[area]`, the array
+    /// at `at`.
+    pub fn store(&self, area: i32, save: &mut SaveState, at: usize) {
         if (kind::TOWN..=kind::DUNGEON).contains(&area) {
-            save.save.set_u8(MAP_MODE + area as usize, self.of(area) as u8);
+            save.save.set_u8(at + area as usize, self.of(area) as u8);
         }
     }
 
@@ -338,7 +338,7 @@ mod tests {
         town.setup_map(&archive, volume, &scene).unwrap();
         let mut draw = |k: f32| {
             let mut save = SaveState::fresh();
-            let mut st = MapState::new(MapModes::from_save(&save));
+            let mut st = MapState::new(MapModes::default());
             st.set_alpha(1.0);
             st.hud_scale = k;
             let mut ctx = Ctx::new(piney_desktop::draw::view::View::default());

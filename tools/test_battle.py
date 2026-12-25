@@ -159,7 +159,7 @@ class GameBattle:
             raise KeyError(f"{name} is in neither {volume.NAME} nor Infection")
         # A main global by main's row: Outbreak's gcmn rows put some of
         # menumsg.cpp's strings (showMapInfo, trapDischargeStr) elsewhere.
-        here = volume.carried(inf.value, "main") if inf.value < 0x400000 and volume.NAME != "infection" else None
+        here = volume.carried(inf.value, "main") if inf.value < 0x400000 and volume.LATER else None
         return here if here is not None else inf_va(inf.value)
 
     def globals_read(self, name):
@@ -931,7 +931,7 @@ CHECKS = ("damage", "protect", "skill_damage", "skill_damage_value", "recovery",
           "level", "modify_condition", "condition_success", "exp", "erosion", "exdefense")
 
 
-@unittest.skipIf(FIRST, "battle.py is the later volumes' rules; test_battle_rs.py runs Vol. 1 of Japan's")
+@unittest.skipIf(volume.EARLY, "battle.py is the later volumes' rules; test_battle_rs.py runs Japan's first two")
 @unittest.skipUnless(os.path.exists(ELF), "game executable not present")
 class TestBattle(unittest.TestCase):
     @classmethod
@@ -1013,7 +1013,7 @@ class TestBattle(unittest.TestCase):
         from image import Program
         d = self.data
         self.assertEqual(d.erosion_va, inf_va(0x003071A0))
-        if volume.NAME != "infection":
+        if volume.LATER:
             self.assertEqual((d.exdef_cancel, len(d.chars)), (256, 21))
             return
         self.assertIsNone(d.exdef_cancel)

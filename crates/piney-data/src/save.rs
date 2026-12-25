@@ -141,6 +141,8 @@ pub mod by_id {
 
 /// Member offsets (`ccSaveData`, from the DWARF).
 pub mod offset {
+    use crate::volume::{Region, Volume};
+
     pub const PL_NAME: usize = 0x0000;
     pub const PL_REAL_NAME: usize = 0x0018;
     pub const TOWN_MOVE_FLAG: usize = 0x2234;
@@ -248,6 +250,18 @@ pub mod offset {
     pub const INU_COUNT: usize = 0x7474;
     pub const DRAIN_DEMO: usize = 0x8427;
     pub const MAP_MODE: usize = 0x842d;
+
+    /// Where `volume`'s save keeps the option at America's `at`: Japan's has
+    /// no `voice` and no `strWinMode`, `mapMode` from Vol. 2 on and
+    /// `cameraMode` from Vol. 3 on.
+    pub fn option(volume: Volume, at: usize) -> Option<usize> {
+        match (volume.region(), at) {
+            (Region::Japan, VOICE | STR_WIN_MODE) => None,
+            (Region::Japan, MAP_MODE) => (!volume.first()).then_some(0x842c),
+            (Region::Japan, CAMERA_MODE) => (!volume.early()).then_some(0x842f),
+            _ => Some(at),
+        }
+    }
 }
 
 /// Array lengths.

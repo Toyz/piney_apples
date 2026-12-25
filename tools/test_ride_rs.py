@@ -119,7 +119,7 @@ RIDE = [("pos", 0x40, "v"), ("pos_p", 0x50, "v"), ("rot", 0x60, "v"), ("hit_attr
 # From Mutation on the object is 0x250 bytes: past the flags the members
 # move 0x50 on, the eyes and the moves 0x60, the body 0x80 (MUT gcmn
 # 0x0052dd10, the constructor; 0x00530360 CameraPosSet).
-LATER = volume.NAME != "infection"
+LATER = volume.LATER
 if LATER:
     _move = {"act": 0x132, "act_old": 0x134, "anm_end": 0x136, "idle": 0x138, "speed": 0x13C, "speed_rate": 0x140,
              "now_speed": 0x144, "set_t": 0x148, "kind": 0x150, "cycle": 0x154, "pos_view": 0x170,
@@ -1086,8 +1086,9 @@ class RideAgainstGame(unittest.TestCase):
             self.assertEqual(m.load(menu + volume.menu_at(0xC), 2), 3)
             self.assertEqual(m.load(menu + volume.menu_at(0xFE), 2), 1)
         else:
-            # Japan's Vol. 1 leaves its body in the collision through the fade.
-            want = [] if volume.FIRST else [["ccDeleteCmnd", OBJ], ["HitDisable", "pcgs"]]
+            # Japan's Vols. 1 and 2 leave its body in the collision through the
+            # fade.
+            want = [] if volume.EARLY else [["ccDeleteCmnd", OBJ], ["HitDisable", "pcgs"]]
             want += [["EntryFade", 10, 0, 0x80000000, 0, 0, fb(512.0), fb(384.0)]]
             for used, party, dead, cid, ch in members:
                 if used and party == 1 and not dead:

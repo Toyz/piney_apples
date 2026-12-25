@@ -10,7 +10,6 @@ use crate::enemy::blocks;
 use crate::param::ThinkParam;
 
 const K_0_001: F = 0x3a83_126f;
-const K_0_002: F = 0x3b03_126f;
 
 /// `actFollow`'s rates: the turn's, the speed's, and the reduction that
 /// slows a walk with a turn still to make.
@@ -291,7 +290,7 @@ fn gait(kind: Kind, e: &Enemy) -> Option<&'static Gait> {
 
 /// The dust `exclusive()` raises every frame (`note` false) and `note()` on
 /// notes 1 and 2: how many `ccEnemyDustInfo` rows from which.
-fn dust(kind: Kind, ty: i16, note: bool) -> Option<(InfoRef, i32)> {
+pub(super) fn dust(kind: Kind, ty: i16, note: bool) -> Option<(InfoRef, i32)> {
     let (table, row, n) = match (kind, ty, note) {
         (Kind::E1, 3, false) => ("e1k1DustInfo", 0, 1),
         (Kind::E1, 4, false) => ("e1z1DustInfo", 0, 1),
@@ -593,15 +592,6 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             act::DAMAGE => set_dist(&mut e.speed, 0, K_0_5),
             act::DYING if g.brakes => set_dist(&mut e.speed, 0, K_0_5),
             _ => {}
-        }
-    }
-
-    /// The dust of the race's `exclusive()` or `note()`:
-    /// `ccEnemyGenerateDust(n, info, this)` (0x00418940).
-    pub(super) fn raise_dust(&mut self, me: usize, kind: Kind, note: bool) {
-        if let Some((info, n)) = dust(kind, self.en(me).ene_type, note) {
-            let at = DustAt { info: Some(info), n, ..self.dust_at(me) };
-            self.call(me, Call::GenerateDust(at));
         }
     }
 

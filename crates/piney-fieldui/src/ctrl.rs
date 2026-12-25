@@ -543,7 +543,7 @@ impl MenuCtrl {
             alpha: 0,
             kanji_alpha: 0,
             target_alpha: 0,
-            panel_alpha: if volume.first() { 0 } else { -48 },
+            panel_alpha: if volume.early() { 0 } else { -48 },
             bg_alpha: 0,
             map_alpha: 0,
             cursol_alpha: 0,
@@ -1030,10 +1030,10 @@ impl MenuCtrl {
     /// `Select(pn, lim, af)` (0x00526170): up / down through the rows
     /// (sound 17), left / right (and L1 / R1) through `pn` pages; `lim`
     /// bit 2 stops at the ends instead of wrapping, bit 1 the pages. With
-    /// `af` a move makes the help fade in again (never on Japan's Vol. 1).
+    /// `af` a move makes the help fade in again (never on Japan's Vols. 1 and 2).
     /// Returns 1 for a row, 2 for a page.
     pub fn select(&mut self, pn: i32, lim: i32, af: bool, x: &mut Ctx) -> i32 {
-        let af = af && !self.volume.first();
+        let af = af && !self.volume.early();
         let repeat = x.pad.repeat.bits();
         let mut r = 0;
         let m = self.list_at(self.menu);
@@ -1156,7 +1156,7 @@ impl MenuCtrl {
                 l.dy = (a0 - (i32::from(l.y) - 1)) as i16;
             }
         }
-        let af = !self.volume.first();
+        let af = !self.volume.early();
         if af && old_sel != self.lists[m].select {
             self.msg.set_kanji_alpha(-32);
         }

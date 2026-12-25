@@ -165,13 +165,13 @@ impl World {
     /// `ccPuccigusoExit`'s first slice in a field (gcmn 0x00510c18): the
     /// camera's type locked, `ccDeleteCmnd(pcgs)` (on Infection on no list;
     /// from Mutation on its constructor's `ccEntryCmnd`) and the ride's body
-    /// out of the collision (on Japan's Vol. 1 not before it is deleted).
+    /// out of the collision (on Japan's first two not before it is deleted).
     /// `Main` goes on through the fade.
     pub fn ride_exit_begin(&mut self) {
         // From Mutation on ccThPucciguso lets the words be heard again.
         self.voices_off = false;
         self.camera.type_lock = true;
-        if self.volume.first() {
+        if self.volume.early() {
             return;
         }
         let hits = &mut self.area.core_mut().hits;
@@ -190,7 +190,8 @@ impl World {
     /// condition adjusted, its weapon's trails begun again, on its command
     /// list and awake; and the party's AI told
     /// (`ChatMessageQuitPucciguso`). `Main` stops. Japan's Vol. 1 (gcmn
-    /// 0x00543cb0) ends the skill and the trails alone, and tells no one.
+    /// 0x00543cb0) ends the skill and the trails alone, and tells no one;
+    /// its Vol. 2 (0x00570c20) adjusts no condition.
     pub fn ride_exit_wake(&mut self) {
         let first = self.volume.first();
         let Some(k) = self.combat.kite else { return };
@@ -255,18 +256,20 @@ impl World {
         if first {
             return;
         }
-        // ConditionAdjustment on each, its events carried out.
-        let store = self.carry.gcmn.spcs.store;
-        let info = self.task_info();
-        let mut x = tasks(
-            &mut *self.area,
-            &mut self.camera,
-            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            (&mut self.carry.blur, &mut self.carry.spc),
-            CamPad::default(),
-            &info,
-        );
-        self.combat.menu_clear_conditions(&mut x, false, &store);
+        if !self.volume.early() {
+            // ConditionAdjustment on each, its events carried out.
+            let store = self.carry.gcmn.spcs.store;
+            let info = self.task_info();
+            let mut x = tasks(
+                &mut *self.area,
+                &mut self.camera,
+                (&mut self.carry.state.save, &mut self.carry.state.main.gens),
+                (&mut self.carry.blur, &mut self.carry.spc),
+                CamPad::default(),
+                &info,
+            );
+            self.combat.menu_clear_conditions(&mut x, false, &store);
+        }
         let id = self.combat.crew.sys_msg_id(k);
         self.combat.crew.send(SysMsg::new(0x1000e, id as u16, 0xffff).carrying(-1, None), 15);
     }

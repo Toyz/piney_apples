@@ -302,7 +302,7 @@ impl Session {
             load_disp: None,
             at_load: false,
             load_started: false,
-            options: SessionOptions::default(),
+            options: SessionOptions { voice: crate::mode::voice_given(volume, None), ..Default::default() },
             hold: 0,
             god: false,
             codex: None,

@@ -24,28 +24,27 @@ const CLEAR: u8 = 0x11;
 /// `■` in JIS, for a code outside the sheet.
 const OUTSIDE: i64 = 0x2223;
 
-/// The characters `ccGetExtendedCode` (INFJ main 0x0015bc40) sends to the
-/// second sheet: `%0` to `%4`, and from `%Q` (0x51) on.
+/// The characters `ccGetExtendedCode` (INFJ main 0x0015bc40, MUTJ
+/// 0x0015d710) sends to the second sheet: `%0` to `%4`, and from `%Q` (0x51)
+/// on. The last three, Subaru's 昴 among them, came with Vol. 2; Vol. 1's
+/// `extendedFont` ends before them.
 const GREEK: [u16; 5] = [0x83a2, 0x83a9, 0x83b0, 0x83b6, 0x83a6];
-const MORE_KANJI: [u16; 89] = [
+const MORE_KANJI: [u16; 92] = [
     0xe4a9, 0xe748, 0xe5e1, 0x994e, 0xe6d1, 0xe17a, 0x9db9, 0xe0f8, 0x9a67, 0x9fad, 0xea69, 0x9aba, 0xe8a6, 0xe183,
     0xe3c4, 0xe387, 0x99ef, 0x9a4c, 0xe1fb, 0xe08a, 0x99e1, 0xe080, 0x9c66, 0x9c72, 0xe5eb, 0xe359, 0xe477, 0xe590,
     0xe592, 0xe58e, 0xe59e, 0xe595, 0x9e86, 0xe9eb, 0x9e4f, 0x9aee, 0xe34a, 0xe581, 0x9a6a, 0x9980, 0xe7eb, 0xe666,
     0xe0a3, 0xea61, 0x998b, 0xe6f8, 0xe757, 0xe485, 0x99ea, 0xe944, 0x9d9e, 0x9d7c, 0x9a6b, 0xe587, 0xe3a9, 0xe0c9,
     0xe0d3, 0xe978, 0xe753, 0xe74f, 0x9b5a, 0x9fe9, 0xe6d2, 0x9968, 0x9d43, 0xe249, 0x9e77, 0x9c41, 0xe056, 0xe282,
     0xe8b9, 0x9ef2, 0x9c70, 0x9c6a, 0x98eb, 0xe1d5, 0x9bb3, 0x99f4, 0x9a4b, 0x9f4e, 0x9ff9, 0x9b9b, 0x9c63, 0xe774,
-    0xe36b, 0xe3e8, 0x9faf, 0xe472, 0x9d66,
+    0xe36b, 0xe3e8, 0x9faf, 0xe472, 0x9d66, 0x9de3, 0x9cd4, 0xe1c1,
 ];
 
 /// `ccGetExtendedCode`: a character of the second sheet as its `%x`
 /// escape, any other unchanged.
-fn extended_code(code: u16) -> u16 {
-    let at = |list: &[u16]| list.iter().position(|&c| c == code).map(|i| i as u16);
-    match (at(&GREEK), at(&MORE_KANJI)) {
-        (Some(i), _) => 0x2530 + i,
-        (_, Some(i)) => 0x2551 + i,
-        _ => code,
-    }
+fn extended_code(extended: &[Extended], code: u16) -> u16 {
+    let escapes = (0x2530..).zip(&GREEK).chain((0x2551..).zip(&MORE_KANJI));
+    let has_row = |escape: u16| sheet_row(escape as u8).is_some_and(|row| row < extended.len());
+    escapes.into_iter().find(|&(e, &c)| c == code && has_row(e)).map_or(code, |(e, _)| e)
 }
 
 /// Whether a byte is a character of its own, which the sheets have not:
@@ -69,7 +68,7 @@ fn escape_row(x: u8) -> Option<usize> {
 fn sheet_row(x: u8) -> Option<usize> {
     match x {
         b'0'..=b'9' => Some(usize::from(x - b'0')),
-        b'A'..=0xaa => Some(usize::from(x - b'A') + 10),
+        b'A'.. => Some(usize::from(x - b'A') + 10),
         _ => None,
     }
 }
@@ -189,7 +188,7 @@ impl Sheets {
         let s = pad(strn);
         let mut i = 0;
         while s[i] != 0 {
-            let [hi, lo] = extended_code(u16::from_be_bytes([s[i], s[i + 1]])).to_be_bytes();
+            let [hi, lo] = extended_code(self.extended, u16::from_be_bytes([s[i], s[i + 1]])).to_be_bytes();
             i += 2;
             match hi {
                 b'#' => {}
@@ -323,6 +322,17 @@ mod tests {
         let n = Names { name: b"\x83J\x83C\x83g".to_vec(), real: b"\x82\xa0".to_vec() };
         assert_eq!(expand(b"#0#1", &n), b"\x83J\x83C\x83g\x82\xa0");
         assert_eq!(expand(b"A#R\x82\xa0%A", &n), b"\x81\xa0#R\x82\xa0%A");
+    }
+
+    #[test]
+    fn a_later_disc_has_more_kanji() {
+        let row = Extended { cells: 1, glyphs: [0; 5] };
+        let (first, second) = ([row; 115], [row; 118]);
+        for (code, on_first, on_second) in
+            [(0x83a2, 0x2530, 0x2530), (0x9d66, 0x25a9, 0x25a9), (0x9de3, 0x9de3, 0x25aa), (0xe1c1, 0xe1c1, 0x25ac)]
+        {
+            assert_eq!((extended_code(&first, code), extended_code(&second, code)), (on_first, on_second));
+        }
     }
 
     #[test]

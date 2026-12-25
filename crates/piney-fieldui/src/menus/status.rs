@@ -210,10 +210,10 @@ fn status_cursor(m: &mut MenuCtrl, x: &mut Ctx) -> i32 {
 /// The help of a Status row: `statusMenuHelp[sx * 15 + sy]`, a skill's own
 /// help, an added effect's (`statusBeffStr`) among those the character has.
 /// `ccMsg` under the page: `text`'s two lines, and the third where the row
-/// has one. Japan's Vol. 1 writes two lines always, lower down.
+/// has one. Japan's Vols. 1 and 2 write two lines always, lower down.
 pub(crate) fn page_help(m: &mut MenuCtrl, x: &Ctx, text: &[Vec<u8>; 3], third: bool) {
     let [first, second, last] = text;
-    if x.texts.volume.first() {
+    if x.texts.volume.early() {
         m.change_info(x, [Some(first), Some(second), None, None]);
         m.msg.set_pos(39.0, 444.0);
     } else {
@@ -264,15 +264,15 @@ fn status_help(m: &mut MenuCtrl, x: &Ctx, c: &CharInfo) {
     page_help(m, x, &help, sx > 0 && sy < 11);
 }
 
-/// How much lower Japan's Vol. 1 draws STATUS and EQUIP than the others.
+/// How much lower Japan's Vols. 1 and 2 draw STATUS and EQUIP.
 pub(crate) fn page_drop(x: &Ctx) -> f32 {
-    if x.texts.volume.first() { 6.0 } else { 0.0 }
+    if x.texts.volume.early() { 6.0 } else { 0.0 }
 }
 
 /// Where an item's icon stands against its name: two up, level with it on
-/// Japan's Vol. 1.
+/// Japan's Vols. 1 and 2.
 pub(crate) fn icon_rise(x: &Ctx) -> f32 {
-    if x.texts.volume.first() { 0.0 } else { -2.0 }
+    if x.texts.volume.early() { 0.0 } else { -2.0 }
 }
 
 /// The cursor's place and width over a skill, an added effect or a number
@@ -356,7 +356,7 @@ pub fn status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     } else if push & 0x80 != 0 {
         x.se(SE_OK);
         m.temp[0] = i32::from(l.page);
-        if !x.texts.volume.first() {
+        if !x.texts.volume.early() {
             m.msg.close();
         }
         m.change_menu_to(31);
@@ -522,14 +522,14 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
     let f20 = add(18.0, py);
     m.setting_text[1] = x.texts.status_menu.get(1).cloned().unwrap_or_default();
     let ka = m.kanji_alpha;
-    let first = x.texts.volume.first();
+    let early = x.texts.volume.early();
     let k = &mut m.setting[1];
     k.set_colour(17);
     k.set_alpha(ka);
     slot_rows(k);
-    // One title on Japan's Vol. 1, three on the others.
+    // One title on Japan's Vols. 1 and 2, three on the others.
     let second = add(80.0, add(46.0, f24));
-    let titles = if first { vec![(2, f24)] } else { vec![(0, f24), (1, second), (6, add(84.0, add(46.0, second)))] };
+    let titles = if early { vec![(2, f24)] } else { vec![(0, f24), (1, second), (6, add(84.0, add(46.0, second)))] };
     for (piece, dx) in titles {
         k.dx = dx;
         k.dy = py;
@@ -537,7 +537,7 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
     }
     k.set_colour(7);
     k.set_alpha(ka);
-    if first {
+    if early {
         set_clm(k, 2, 4);
     }
     let rows = |r: usize| match r {
@@ -547,17 +547,17 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
         _ => add(51.0, f20),
     };
     // Physical or magical (`half`): the four names, and where the numbers
-    // begin. Japan's Vol. 1 writes which half it is before them.
+    // begin. Japan's Vols. 1 and 2 write which half it is before them.
     let labels = |m: &mut MenuCtrl, x0: f32, half: i32| {
         let k = &mut m.setting[1];
-        if first {
+        if early {
             k.dx = x0;
             k.dy = f20;
             k.make_packet(half);
         }
-        let (x0, piece, wide) = if first { (add(x0, 28.0), 4, 20.0) } else { (x0, 2, 48.0) };
+        let (x0, piece, wide) = if early { (add(x0, 28.0), 4, 20.0) } else { (x0, 2, 48.0) };
         for s in 0..4 {
-            k.dx = if first { x0 } else { sub(x0, 1.0) };
+            k.dx = if early { x0 } else { sub(x0, 1.0) };
             k.dy = add(f20, mul(17.0, from_int(s)));
             k.make_packet(s + piece);
         }
@@ -573,7 +573,7 @@ pub fn param_disp(m: &mut MenuCtrl, x: &Ctx, px: f32, py: f32, now: &[i16; 16], 
     // From the first numbers to the second labels, from those to the icons,
     // from an icon to its number, from the first icons to the second.
     let [to_labels, to_icons, to_number, to_second] =
-        if first { [80.0, 84.0, 10.0, 80.0] } else { [78.0, 82.0, 8.0, 84.0] };
+        if early { [80.0, 84.0, 10.0, 80.0] } else { [78.0, 82.0, 8.0, 84.0] };
     f24 = labels(m, f24, 0);
     m.font.set_alpha(m.alpha);
     for r in 0..4 {
@@ -781,8 +781,8 @@ pub fn item_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     crate::menus::item::item_menu_disp(m, x);
     let (slot, c) = items_member(m, x).unwrap_or((2, CharInfo::default()));
     let a = m.alpha;
-    // Japan's Vol. 1 has no counts above the page to clear.
-    let y = if x.texts.volume.first() { 48.0 } else { 28.0 };
+    // Japan's Vols. 1 and 2 have no counts above the page to clear.
+    let y = if x.texts.volume.early() { 48.0 } else { 28.0 };
     m.win.set_colour(7);
     m.win.set_alpha(a);
     m.win.dx = 87.0;
@@ -994,7 +994,7 @@ pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
         }
     }
-    let third = (sx > 0 && sy < 6 && !x.texts.volume.first()).then_some(&help[2][..]);
+    let third = (sx > 0 && sy < 6 && !x.texts.volume.early()).then_some(&help[2][..]);
     m.msg.change(0x100, None, [Some(&help[0]), Some(&help[1]), third], &names);
     Flow::Done
 }
@@ -1044,7 +1044,7 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let ic = &mut m.item_icon;
     ic.set_grid(Grid::ITEM_ICONS);
     ic.dx = 50.0;
-    ic.dy = if x.texts.volume.first() { 90.0 } else { 88.0 };
+    ic.dy = if x.texts.volume.early() { 90.0 } else { 88.0 };
     ic.make_packet(x.texts.items.item_icon(m.item_num >> 16));
     let mut skills = vec![(-1i16, 7usize); 20];
     for (k, s) in skills.iter_mut().take(3).enumerate() {

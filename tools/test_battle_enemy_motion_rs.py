@@ -83,20 +83,22 @@ KINDS = {0: "E1", 1: "E2", 2: "E3", 3: "E4", 4: "A", 5: "B", 6: "C", 7: "D", 8: 
          12: "I", 13: "K", 14: "L", 15: "P", 16: "S", 17: "T", 18: "U", 19: "V", 20: "W", 21: "Z"}
 # each race's vtable: 0x00376110 on, 0x20 apart by ccEntryRaceTbl index
 VTABLES = {k: (0x00357160 if FIRST else inf_va(0x00376110)) + 0x20 * r for r, k in KINDS.items()}
+EARLY = volume.EARLY
 # action(), exclusive() and note() in them (America has freeze() before)
-ACTION, EXCLUSIVE, NOTE = (0x10, 0x14, 0x18) if FIRST else (0x14, 0x18, 0x1C)
+ACTION, EXCLUSIVE, NOTE = (0x10, 0x14, 0x18) if EARLY else (0x14, 0x18, 0x1C)
 # the kinds the random picks draw from (G the most: its rules are the most)
 PICK = ("G", "G", "P", "K", "V", "B", "E1", "E2", "C", "F", "H", "I", "U", "E3", "E4", "A", "D", "E", "S", "T", "W",
         "Z", "L", "L")
 FOOT_OBJ_TBL = inf_va(0x005E0640)   # ccEnemyE's feet (30-byte names)
 # the first field and dungeon's rows (ccGame.field 14)
 AREA_ROWS = {"G": (130, 151), "P": (219,), "K": (185, 189), "V": (268,), "B": (67,)}
-# wc and dc (weapon and dust controllers; no dc on Japan's Vol. 1) in the
-# race's object, and what a goblin or a crab has before them
-CTRL_OFS = {"G": (0x364, None), "C": (0x368, None)} if FIRST else {"G": (0x374, 0x378), "C": (0x348, 0x34C)}
-CTRL = (0x360, None) if FIRST else (0x340, 0x344)
+# wc and dc (weapon and dust controllers; no dc on Japan's Vols. 1 and 2) in
+# the race's object, and what a goblin or a crab has before them
+CTRL_OFS = ({"G": (0x364, None), "C": (0x368, None)} if FIRST else
+            {"G": (0x360, None), "C": (0x348, None)} if EARLY else {"G": (0x374, 0x378), "C": (0x348, 0x34C)})
+CTRL = (0x360, None) if FIRST else (0x340, None) if EARLY else (0x340, 0x344)
 OWN = 0x360 if FIRST else 0x340
-BREATHS = 0x364 if FIRST else 0x348
+BREATHS = 0x364 if FIRST else 0x344 if EARLY else 0x348
 # rows whose exclusive() does more than the controllers: ccEnemyH types 3-4,
 # ccEnemyC type 3, ccEnemyF type 2
 RACE_EXCL = (174, 175, 176, 86, 87, 120, 121, 97, 98, 99, 113, 114, 197, 199, 207, 210)
@@ -125,7 +127,7 @@ class Motion(eai.Harness):
         for eid in range(303):
             r = self.race(eid)
             # America's ccEnemyL type 3 (203-206) is not ported
-            if r and r[0] in KINDS and (FIRST or not 203 <= eid <= 206):
+            if r and r[0] in KINDS and (EARLY or not 203 <= eid <= 206):
                 self.kinds[eid] = KINDS[r[0]]
         self.rows = {k: [e for e, kk in self.kinds.items() if kk == k] for k in VTABLES}
         self.templates = {}
@@ -315,7 +317,7 @@ class Motion(eai.Harness):
             g.calls.append(("dustOf", g.name(obj), n, info))
             return 0
 
-        own = {"ccEnemyGenerateDust__FiP15ccEnemyDustInfoP10ccEntryObj": generate} if FIRST else {}
+        own = {"ccEnemyGenerateDust__FiP15ccEnemyDustInfoP10ccEntryObj": generate} if EARLY else {}
         return own | {
             "ccTransPosW2P__FPfPf": w2p,
             "ccTransPosP2W__FPfPf": p2w,
@@ -524,7 +526,7 @@ class Motion(eai.Harness):
             top = {"E1": 5, "A": 4}.get(self.kinds[eid], 6)
             types = tuple(range(top + 1))
             if self.kinds[eid] == "L":
-                types = (0, 1, 2, 3) if FIRST else (0, 1, 2, 4)
+                types = (0, 1, 2, 3) if FIRST else (0, 1, 2, 3, 4) if EARLY else (0, 1, 2, 4)
             e["shorts"][0] = rnd.choice(types + (te["shorts"][0],))
         e["dirc"] = [rnd.choice((0, rangle(rnd))), rnd.choice((0, rangle(rnd))), rangle(rnd), F_ONE]
         if rnd.random() < 0.3:
@@ -537,8 +539,8 @@ class Motion(eai.Harness):
             hit[5] = rfloat(rnd, 0, 400)
         hit[6:10] = rvec(rnd, 1000)
         mx = {"hit": hit, "anm_tbl": t["anm_tbl"], "set_t": rnd.choice((t["set_t"], F_ONE, rfloat(rnd, 0, 1))),
-              "wc": t["wc"] if FIRST and t["kind"] == "Z" or rnd.random() < 0.8 else rnd.choice((0, 1)),
-              "dc": t["dc"] if FIRST or rnd.random() < 0.8 else rnd.choice((0, 1)), "gold": 0,
+              "wc": t["wc"] if EARLY and t["kind"] == "Z" or rnd.random() < 0.8 else rnd.choice((0, 1)),
+              "dc": t["dc"] if EARLY or rnd.random() < 0.8 else rnd.choice((0, 1)), "gold": 0,
               # Japan's Vol. 1 never asks a wyrm or a dragon whether it has one
               "br": 1 if t["kind"] == "H" or FIRST and t["kind"] == "L" else t["br"],
               "frame": [rnd.randrange(0, 0x10000), rnd.randrange(0, 0x10000)]}
@@ -562,7 +564,7 @@ class Motion(eai.Harness):
         for _ in range(rnd.choice((0, 0, 1, 2))):
             f = tb.rnd_foe(b, data, rnd, "enemy")
             # America's ccEnemyL type 3 (203-206) is not ported
-            if f.row["index"] not in used and (FIRST or not 203 <= f.row["index"] <= 206):
+            if f.row["index"] not in used and (EARLY or not 203 <= f.row["index"] <= 206):
                 used.add(f.row["index"])
                 foe_rows.append(f.row["index"])
         for eid in foe_rows:
@@ -800,7 +802,7 @@ class Motion(eai.Harness):
         hooks.update(self.affect_stubs)
         saved = {}
         by_va = {sym(n): h for n, h in hooks.items() if self.g.has(n)}
-        if volume.NAME != "infection":      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
+        if volume.LATER:      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
             rec = self.g.record
             by_va[volume.callee("Influence__FP6ccChar", 0)] = lambda mm, a, b_, *_: rec("NoteHit", a, b_)
         for a, h in by_va.items():
@@ -1104,7 +1106,7 @@ def check_moveex(checks, rnd):
 
 def check_excl(checks, rnd):
     h = harness(checks)
-    which = rnd.choice(("excl", "excl", "rnote", "rnote") + (() if FIRST else ("freeze",)))
+    which = rnd.choice(("excl", "excl", "rnote", "rnote") + (() if EARLY else ("freeze",)))
     kinds = ("G",) if which == "freeze" else None
     note = [rnd.choice(NOTE_EVENTS), rnd.randrange(0, 5)]
 
@@ -1235,7 +1237,7 @@ def check_main(checks, rnd, frames=None, edge=False):
                     continue
                 va = h.ptr(i)
                 kind = 1 if edge and rnd.random() < 0.8 else rnd.choice((0, 1, 1, 1, 2, 2, 3, 4))
-                if FIRST and kind == 3:     # no drainFlag: a drain is an affect there
+                if EARLY and kind == 3:     # no drainFlag: a drain is an affect there
                     kind = 1
                 if kind == 0:
                     a, b_ = rnd.choice((0, 1, 5, -3, rnd.randrange(1, 200))), 0

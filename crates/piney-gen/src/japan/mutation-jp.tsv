@@ -1,0 +1,1028 @@
+# MUTJ: where it keeps what the manifest names by American Infection's address
+# (piney-gen places). section, Infection's address, the volume's, their sizes, name, how
+main	00167940	00167910	6f0	468	ccThMother__FPv	name
+main	0017e810	0017d7e0	414	3c8	ccEvVoiceRequest__Fii	name
+main	0017eeb0	0017dde0	1138	cd8	ccVoiceRequest__Fii	name
+main	0017fff0	0017eac0	ec	ec	ccCheckVoiceGrp__Fi	name
+main	001800e0	0017ebb0	e8	b0	ccVoicePgFood__Fi	name
+main	001bf0f0	001cb2a0	7e0	7e4	Setup__10ccParticleFP19ccParticleGeneratoriii	name
+main	002f2180	-	0	0	ef12x20	not in the volume
+main	002f5600	-	0	0	ef8x16	not in the volume
+main	002fb430	00301ff0	c0	c0	ccSpriteColorTable	name
+main	002fb4f0	-	100	0	englishFontOfsL	not in the volume
+main	002fb5f0	-	100	0	englishFontOfsS	not in the volume
+main	002fd4f0	00304360	23c	23c	effectCCSTbl	name
+main	00306be0	0030d8d0	10	10	mcDirName	name
+main	00306dc0	0030dab0	20	20	@1489	used by ChangeScene__6ccGameFiiiiii
+main	00306f70	0030dc40	9c	84	dtMenuElementData	name
+main	00307010	0065b670	28	28	f_limitTbl	name
+main	00307140	0030ddc0	3c	3c	addItemCategoryTbl	name
+main	00307180	0030de00	14	14	@3218	used by AddFriendship__10ccSaveDataFii
+main	003071a0	0030de20	40	40	@3478	used by AddLvErosion__10ccSaveDataFif
+main	003071e0	0030de60	48	48	voiceData	name
+main	00307230	0030deb0	4c	4c	spcVoiceData	name
+main	00307280	-	48	0	voiceDataE	not in the volume
+main	003072d0	-	4c	0	spcVoiceDataE	not in the volume
+main	00307330	0030df10	50	50	evVoiceFile	name
+main	00307380	-	50	0	evVoiceFileE	not in the volume
+main	0030b950	003124c0	430	430	strSndTbl	name
+main	0030e1a0	00314f00	28	28	str7000TblPre	name
+main	0030e1d0	00314f30	dc	dc	str7000TblTown	name
+main	0030e2b0	00315010	dc	dc	str7000TblTownC	name
+main	0030e390	003150f0	44c	44c	str7000TblAfter	name
+main	0030ef90	00315c80	218	218	streamTbl	name
+main	0030f1b0	00315ea0	70	70	str7000Out	name
+main	0030f2b0	-	28	0	str7000TblPreE	not in the volume
+main	0030f2e0	-	dc	0	str7000TblTownE	not in the volume
+main	0030f3c0	-	dc	0	str7000TblTownCE	not in the volume
+main	0030f4a0	-	44c	0	str7000TblAfterE	not in the volume
+main	003102f0	-	218	0	streamTblE	not in the volume
+main	003112f0	003194a0	218	218	evStrMsgTbl	name
+main	00311510	003196c0	218	218	evStrMsgTblp	name
+main	00311730	003198e0	3c	3c	townNameTbl	name
+main	00311770	00319920	14	14	serverNameTbl	name
+main	00317da0	0031ff50	84	84	markerEvTbl	name
+main	0033e810	00343220	28	28	personalMenuHelp	name
+main	0033e840	00343250	20	18	optionMenuHelp	name
+main	0033e860	00343270	10	10	ctrlMenuHelp	name
+main	0033e870	00343280	4c	48	chatMenuHelp	name
+main	0033e8c0	003432c8	c	c	chatMenuWarn	name
+main	0033e8d0	003432d8	c	c	skillMenuHelp	name
+main	0033e8e0	003432f0	28	28	itemMenuHelp	name
+main	0033e910	00343320	b0	b0	dataDrainEvolutionStr	name
+main	0033e9c0	003433d0	14	14	statusBeffStr	name
+main	0033e9e0	003433f0	18	18	statusMenuStr	name
+main	0033ea00	00343410	12c	12c	statusMenuHelp	name
+main	0033eb30	00343540	14	14	equipChangeStr	name
+main	0033eb48	00343558	c	c	partyMenuHelp	name
+main	0033eb60	00343570	14	14	partyMenuWarn	name
+main	0033eb80	00343590	10	10	timeIdolMenuHelp	name
+main	0033eb90	003435a0	28	28	timeIdolRankDefStr	name
+main	0033ebc0	003435d0	74	74	fountainMenuHelp	name
+main	0033ec40	00343650	1c	1c	tradeMenuHelp	name
+main	0033ec60	00343670	18	18	presentMenuHelp	name
+main	0033ec80	00343690	14	14	buyMenuHelp	name
+main	0033eca0	003436b0	10	10	itemDepositMenuHelp	name
+main	0033ecb0	003436c0	10	10	itemDrawMenuHelp	name
+main	0033ecc0	003436d0	10	10	clearFlagStr	name
+main	0033ecd0	003436e0	14	14	gateMenuHelp	name
+main	0033ece8	003436f8	c	c	gtNewInfo	name
+main	0033ed00	00343710	30	30	gtNewStr1	name
+main	0033ed30	00343740	14	14	gtTownMenuHelp	name
+main	0033ed50	00343760	10	10	helpStr	name
+main	0033ed60	00343770	214	214	gateWordListMsg	name
+main	0033ef90	003439a0	2a0	2a0	Polyhedron82Table	name
+main	0033f240	00343c50	81c	81c	effectTbl	name
+main	0033fa60	00344470	30	30	effectTbl2	name
+main	0033fa90	003444a0	30	30	effectStrTbl	name
+main	0033fac0	003444d0	20	20	ccpffpSmoke1	name
+main	0033fae0	003444f0	20	20	ccpffpSmoke2	name
+main	0033fb00	00344510	20	20	ccpffpSmoke3	name
+main	0033fb20	00344530	20	20	ccpffpSmoke4	name
+main	0033fb40	00344550	80	80	skillTornadeSmokePFF1	name
+main	0033fbc0	003445d0	80	80	skillTornadeSmokePFF2	name
+main	0033fc40	00344650	80	80	skillTornadeSmokePFF3	name
+main	0033fcc0	003446d0	40	40	skillThunderEff	name
+main	0033fd00	00344710	40	40	skillThunderEff2	name
+main	0033fd40	00344750	10	10	tt10Tbl	name
+main	0033fdb0	003447c0	40	40	tornadeThunderTbl	name
+main	0033fdf0	00344800	1c	1c	tableAbilityUpS1	name
+main	0033fe70	00344880	1c	1c	tableAbilityDownS1	name
+main	0033fed0	003448e0	20	20	hitPhotonDummyF1	name
+main	0033fef0	00344900	20	20	hitPhotonDummyF2	name
+main	0033ff10	00344920	c	c	@1810	used by Main__8ccEffectFv
+main	0033ff50	00344960	10	10	@1860	used by Main__8ccEffectFv
+main	0033ff90	003449a0	20	20	@1868	used by Main__8ccEffectFv
+main	00340030	00344a40	40	40	@1881	used by Main__8ccEffectFv
+main	00340170	00344b80	c	c	@2357	used by Main__8ccEffectFv
+main	00340180	00344b90	c	c	@2358	used by Main__8ccEffectFv
+main	00340190	00344ba0	c	c	@2359	used by Main__8ccEffectFv
+main	003401a0	00344bb0	c	c	@2360	used by Main__8ccEffectFv
+main	003401c0	00344bd0	10	10	@2594	used by Main__8ccEffectFv
+main	003401d0	00344be0	18	18	@3610	used by effMeteoFireBall2__FPfP6ccChari
+main	00340220	00344c30	ca	ca	particleTbl	name
+main	003402f0	00344d00	3560	3560	particleGeneratorTbl	name
+main	00343850	00348260	1280	1280	particleForceFieldTbl	name
+main	00344ad0	003494e0	620	620	particleEffectTbl	name
+main	003457f0	00349b00	1dc	1dc	spcTradeRateTbl	name
+main	003459d0	00349ce0	540	540	npcTradeRateTbl	name
+main	00345f10	0034a220	880	880	spcDefTradeList	name
+main	00346790	0034aaa0	1800	1800	npcDefTradeList	name
+main	00347f90	0034c2a0	480	480	tpcTradeList	name
+main	00348580	0034c880	48	48	alphaBlendTbl	name
+main	0034c080	00350380	4	4	@2394	used by ScreenMenuDisp__8ccDtMenuFv
+main	0034c088	00350388	4	4	@2395	used by ScreenMenuDisp__8ccDtMenuFv
+main	0034c090	00350390	2	2	@3200	used by SaveMenuDisp__8ccDtMenuFv
+main	0034c098	00350398	3	3	@3201	used by SaveMenuDisp__8ccDtMenuFv
+main	0034c0a0	003503a0	a	a	@3202	used by SaveMenuDisp__8ccDtMenuFv
+main	0034d250	003515c0	40	40	@3679	used by, other bytes, ccGetItemIcon__Fii
+main	0034e3d0	003522a0	70	70	hitRot0240	name
+main	0034e450	00352320	10	10	hitRot0250	name
+main	0034e490	00352360	10	10	rockScaleTbl	name
+main	0034eb60	00352a30	680	680	eventObjTbl_0580	name
+main	0034f1f0	003530c0	60	60	eventObjTbl_0581	name
+main	0034f310	003531e0	10	10	hitRot0301	name
+main	0034f320	003531f0	30	30	hitRot0120a	name
+main	0034f420	003536e0	b8	1a8	StreamDemoFuncTbl	name
+main	00353f98	00359cc0	7	9	@1296	used by, other size, serverSetup__10ccLoadDispFv
+main	00355888	0035b3f8	c	c	errorData	name
+main	00372c60	0036fe70	d	d	@2095	used by, other bytes, __ct__11ccFacePanelFP7ccLayer
+main	00372c70	0036fe80	8	8	@2275	used by Draw__11ccFacePanelFffi
+main	003739e0	00370bf0	7a8	7a8	particleCcsAnmTbl	name
+main	00377d70	00374e80	8	8	resetMenuInfo	name
+main	00377d74	00374e84	0	0	resetMenuInfo+0x4	name
+main	00377d78	00374e88	8	8	vibrationMenuInfo	name
+main	00377d80	00374e90	8	8	datadrainDemoMenuInfo	name
+main	00377d88	-	8	0	voiceMenuInfo	not in the volume
+main	00377d90	-	8	0	strwinMenuInfo	not in the volume
+main	00377d98	00374e98	4	4	ctrlMenuStr	name
+main	00377d9c	00374e9c	4	4	soundMenuStr	name
+main	00377da0	00374ea0	4	4	ctrlMenuStrBtn	name
+main	00377da4	00374ea4	4	4	ctrlMenuStrCam	name
+main	00377da8	00374ea8	4	4	ctrlMenuStrMov	name
+main	00377dac	00374eac	4	4	dialogDefault	name
+main	00377db0	00374eb0	4	4	dialogOnOff	name
+main	00377db4	-	4	0	dialogVoice	not in the volume
+main	00377db8	00374eb4	4	4	chatMenuStr	name
+main	00377dbc	00374eb8	4	4	chatMenuTag	name
+main	00377dc0	00374ebc	4	4	chatActionStr	name
+main	00377dc4	00374ec0	4	4	skillMenuTag	name
+main	00377dc8	00374ec4	4	4	itemMenuTag	name
+main	00377dcc	00374ec8	4	4	impItemMenuTag	name
+main	00377dd0	00374ecc	4	4	targetMenuInfo	name
+main	00377dd4	00374ed0	4	4	targetMenuWarn	name
+main	00377dd8	00374ed4	4	4	targetMenuDrainWarn	name
+main	00377ddc	00374ed8	4	4	dataDrainWarn	name
+main	00377de0	00374edc	4	4	statusClassStr	name
+main	00377de8	00374ee0	8	8	equipMenuWarn	name
+main	00377df0	00374ee8	8	8	partyInMenuInfo	name
+main	00377df8	00374ef0	8	8	partyOutMenuInfo	name
+main	00377e00	00374ef8	4	4	gateoutMenuInfo	name
+main	00377e04	00374efc	4	4	logoutMenuInfo	name
+main	00377e08	00374f00	4	4	inBattleMenuWarn	name
+main	00377e0c	00374f04	4	4	getItemMenuStr	name
+main	00377e10	00374f08	4	4	getTrapMenuStr	name
+main	00377e14	00374f0c	4	4	getSkillMenuStr	name
+main	00377e18	00374f10	4	4	timeIdolMenuStr	name
+main	00377e1c	00374f14	4	4	fountainMenuStr	name
+main	00377e20	00374f18	4	4	fountainNameStr	name
+main	00377e24	00374f1c	4	4	breederMenuStr	name
+main	00377e28	00374f20	4	4	breedingMenuStr	name
+main	00377e30	00374f28	8	8	breedingMenuHelp	name
+main	00377e38	00374f30	4	4	tradeMenuStr	name
+main	00377e3c	00374f34	4	4	shopStr	name
+main	00377e40	00374f38	8	8	sellMenuHelp	name
+main	00377e48	00374f40	4	4	recordMenuStr	name
+main	00377e4c	00374f44	4	4	gtHackInfo	name
+main	00377e50	00374f48	4	4	gtMenuInfo	name
+main	00377e54	00374f4c	4	4	gtNewStr0	name
+main	00377e58	00374f50	4	4	gtTownMenuStr	name
+main	00377e5c	00374f54	4	4	serverStr	name
+main	00377e60	00374f58	4	4	gtHackStr	name
+main	00377e64	00374f5c	4	4	gtTownMenuWarn	name
+main	00377e68	00374f60	4	4	gtListMenuWarn	name
+main	00377e6c	00374f64	4	4	deadInfo	name
+main	00377e70	00374f68	4	4	showMapInfo	name
+main	00377e74	00374f6c	4	4	statusUpStr	name
+main	00377e78	00374f70	4	4	trapDischargeStr	name
+main	00377e7c	00374f74	4	4	puccigusoCallWarnStr	name
+main	00377e80	00374f78	4	4	installWarnStr	name
+main	00377e84	00374f7c	4	4	tpcTalkStr	name
+main	00377e88	00374f80	4	4	cheatHpStr	name
+main	00377e8c	00374f84	4	4	newMailStr	name
+main	00377e90	00374f88	4	4	kyviaStatusStr	name
+main	00377e94	00374f8c	4	4	epitaphStr0X	name
+main	00377ee8	00374ff0	4	4	effSR	name
+main	00377eec	00374ff4	4	4	panelCamDist	name
+main	00377ef0	00374ff8	8	8	@1828	used by Main__8ccEffectFv
+main	00377f10	00375018	4	4	@1832	used by Main__8ccEffectFv
+main	00377f18	00375020	8	8	@1836	used by Main__8ccEffectFv
+main	00377f40	00375048	4	4	@1841	used by Main__8ccEffectFv
+main	00377f48	00375050	8	8	@1843	used by Main__8ccEffectFv
+main	00377f58	00375060	8	8	@1846	used by Main__8ccEffectFv
+main	00377f68	00375070	8	8	@1849	used by Main__8ccEffectFv
+main	00377f88	00375090	8	8	@1855	used by Main__8ccEffectFv
+main	00377f98	003750a0	8	8	@1857	used by Main__8ccEffectFv
+main	00377fa8	003750b0	4	4	@1873	used by Main__8ccEffectFv
+main	00377fb0	003750b8	8	8	@1886	used by Main__8ccEffectFv
+main	00377fb8	003750c0	4	4	effIV	name
+main	00378028	00375100	4	4	bookTitle1	name
+main	0037802c	00375104	4	4	bookAreaMsg	name
+main	00378030	00375108	4	4	bookTimeMsg	name
+main	00378034	0037510c	4	4	bookCnt3	name
+main	00378038	00375110	4	4	bookTitle2	name
+main	0037803c	00375114	4	4	bookMagicCircleMsg	name
+main	00378040	00375118	4	4	bookMagicCircleAllOpenMsg	name
+main	00378044	0037511c	4	4	bookMagicCircleAllOpenMsg2	name
+main	00378048	00375120	4	4	bookTitle3	name
+main	0037804c	00375124	4	4	bookCharList	name
+main	00378050	00375128	4	4	bookTradeTotal	name
+main	00378054	0037512c	4	4	bookCharMsg0	name
+main	00378058	00375130	4	4	bookCharMsg1	name
+main	0037805c	00375134	4	4	bookTradeMsg0	name
+main	00378060	00375138	4	4	bookTradeMsg1	name
+main	00378064	0037513c	4	4	bookTradeMsg2	name
+main	00378068	00375140	4	4	bookTradeMsg3	name
+main	0037806c	00375144	4	4	bookOnLine	name
+main	00378070	00375148	4	4	bookTradeItem	name
+main	00378074	0037514c	4	4	bookCharMsg2	name
+main	00378078	00375150	4	4	bookBackMsg	name
+main	0037807c	00375154	4	4	bookTitle4	name
+main	00378080	00375158	4	4	bookEnemyList	name
+main	00378084	0037515c	4	4	bookEnemyListMsg0	name
+main	00378088	00375160	4	4	bookEnemyListMsg1	name
+main	0037808c	-	4	0	bookEnemyListMsg2	not in the volume
+main	00378090	00375164	4	4	bookEnemySlainMsg0	name
+main	00378094	00375168	4	4	bookEnemySlainMsg1	name
+main	00378098	0037516c	4	4	bookEnemyName	name
+main	0037809c	00375170	4	4	bookEnemyData	name
+main	003780a0	00375174	4	4	bookEnemyLevel	name
+main	003780a4	00375178	4	4	bookEnemyHP	name
+main	003780a8	0037517c	4	4	bookEnemySP	name
+main	003780ac	00375180	4	4	bookEnemySKILL	name
+main	003780b0	00375184	4	4	bookEnemyItem	name
+main	003780b4	00375188	4	4	bookNothing	name
+main	003780b8	0037518c	4	4	bookEnemyWeak0	name
+main	003780bc	00375190	4	4	bookEnemyWeak1	name
+main	003780c0	00375194	4	4	bookEnemyWeak2	name
+main	003780c4	00375198	4	4	bookEnemyEncountMsg0	name
+main	003780c8	0037519c	4	4	bookTitle5	name
+main	003780cc	003751a0	4	4	bookPresentTotal	name
+main	003780d0	003751a4	4	4	bookPresentTotal2	name
+main	003780d4	003751a8	4	4	bookPresent2	name
+main	003780d8	003751ac	4	4	bookPlayTime	name
+main	003780dc	003751b0	4	4	bookTime	name
+main	003780e0	003751b4	4	4	bookFriendly	name
+main	003780e4	003751b8	4	4	bookFriendly1	name
+main	003780e8	003751bc	4	4	bookGP	name
+main	003780ec	003751c0	4	4	bookTitle6	name
+main	003780f0	003751c4	4	4	bookBoxOpen	name
+main	003780f4	003751c8	4	4	bookBreakCnt	name
+main	003780f8	003751cc	4	4	bookIdolCnt	name
+main	003780fc	003751d0	4	4	bookTitle7	name
+main	00378100	003751d4	4	4	bookFountain	name
+main	00378104	003751d8	4	4	bookMush	name
+main	00378108	003751dc	4	4	bookGranpa	name
+main	0037810c	003751e0	4	4	bookSymbl	name
+main	00378110	003751e4	4	4	bookEncountMsg	name
+main	00378114	003751e8	4	4	bookEncountMsg2	name
+main	00378118	003751ec	4	4	bookTitle8	name
+main	0037811c	003751f0	4	4	bookPuchiList	name
+main	00378120	003751f4	4	4	bookPuchiFoodList	name
+main	00378124	003751f8	4	4	bookPuchiName	name
+main	00378128	003751fc	4	4	bookPuchiCnt	name
+main	0037812c	00375200	4	4	puchiFoodTotal	name
+main	00378130	00375204	4	4	bookPuchiNum	name
+main	00378134	00375208	4	4	puchiFoodTotal2	name
+main	00378138	0037520c	4	4	bookPuchiFood	name
+main	0037813c	00375210	4	4	bookPuchiFoodNum	name
+main	00378140	00375214	4	4	bookCnt0	name
+main	00378144	00375218	4	4	bookCnt1	name
+main	00378148	0037521c	4	4	bookCnt2	name
+main	0037814c	00375220	4	4	hiddenName	name
+main	00378150	00375224	4	4	bookItemAddMsg	name
+main	00378160	00375234	4	4	bookMovieNotice	name
+main	003781e0	-	8	0	@1568	not in the volume, nor is OnThinkMagic__8ccBoss07Fv
+main	003781e8	003752d0	4	4	boss08DmgBarriar	name
+main	003781f8	003752e0	8	8	@2704	used by _Level3__24ccIceUpheavalMngrElementFv
+main	00378228	00375310	5	5	ffMissStr	name
+main	00378258	00375340	8	8	townChatAct	name
+main	00378260	00375348	8	8	FallSystemLevelTbl	name
+main	00378268	00375350	8	8	fsDelay	name
+main	00378270	00375358	8	8	epitaphStr00	name
+main	00378278	00375360	8	8	epitaphStr00p	name
+main	00378280	00375368	4	4	epitaphStr01	name
+main	00378284	0037536c	4	4	epitaphStr01p	name
+main	00378288	00375370	8	8	epitaphStr03	name
+main	00378290	00375378	8	8	epitaphStr03p	name
+main	00378298	00375380	8	8	epitaphStrM3	name
+main	003782a0	00375388	8	8	fpAngleOffset	name
+main	003782a8	00375390	4	4	fpOkRange	name
+main	003782ac	00375394	4	4	CFOFP	name
+main	003782b0	00375398	4	4	tsp	name
+main	003782b8	003753a0	6	6	DamActuTbl	name
+main	003782f8	003753e0	8	8	mapmsg	name
+main	003783ec	003754d4	4	4	STR_YES	name
+main	003783f0	003754d8	4	4	STR_NO	name
+main	003783f4	003754dc	4	4	STR_LV	name
+main	003783f8	003754e0	4	4	STR_ALLTIME	name
+main	003783fc	003754e4	4	4	STR_NODETA	name
+main	00378400	-	4	0	STR_MEMORYCARD	not in the volume
+main	00378404	003754e8	4	4	STR_SLOT1	name
+main	00378408	003754ec	4	4	STR_SLOT2	name
+main	0037840c	003754f0	4	4	STR_DATA	name
+main	00378410	003754f4	4	4	STR_CLEAR	name
+main	00378414	003754f8	4	4	STR_PARODY	name
+main	00378418	003754fc	4	4	STR_NOFLG_DETA	name
+main	00378574	00375658	4	4	STR_STR_MODE	name
+main	00378578	0037565c	4	4	STR_SND_MODE	name
+main	0037857c	00375660	4	4	STR_STR_LOCK	name
+main	003785b8	0037569c	4	4	STR_YES	name
+main	003785bc	003756a0	4	4	STR_NO	name
+main	003785c0	003756a4	4	4	STR_NORES	name
+main	003785c4	003756a8	4	4	STR_SEND_COMP	name
+main	003785c8	003756ac	4	4	STR_SEL_REMAIL	name
+main	003785cc	003756b0	4	4	STR_SEND_MAIL	name
+main	003785d0	003756b4	4	4	STR_NEWMAIL	name
+main	003785d4	003756b8	4	4	STR_MAIL	name
+main	00378758	00375834	4	4	SR_RND_FADEIN_TIME	name
+main	0037875c	00375838	4	4	SR_RND_FADEOUT_TIME	name
+main	00378760	0037583c	4	4	SR_BG_FIX_TIME	name
+main	00378764	00375840	4	4	SR_BG_FADEIN_TIME	name
+main	00378768	00375844	4	4	SR_BG_FADEOUT_TIME	name
+main	0037876c	00375848	4	4	SR_ONLYBG_FADEIN_TIME	name
+main	00378770	0037584c	4	4	SR_ONLYBG_FADEOUT_TIME	name
+main	00378774	00375850	4	4	SR_ONLYBG_FIX_TIME	name
+main	00378778	00375854	4	4	STR_YES_J	name
+main	0037877c	00375858	4	4	STR_NO_J	name
+main	00378784	00375860	4	4	STR_NAME	name
+main	00378790	0037586c	4	4	STR_NAME_RESET	name
+main	0037879c	00375878	4	4	STR_ENTER2	name
+main	003787a0	0037587c	4	4	STR_ALLNAME_RESET	name
+main	003787a4	00375880	4	4	STR_ERR_NAME	name
+main	003787a8	00375884	4	4	STR_AFFIRMATION2	name
+main	003787ac	00375888	4	4	STR_ENTRY_NAME	name
+main	003787b0	0037588c	4	4	STR_ENTRY_GAME_NAME	name
+main	003787b4	00375890	4	4	STR_INFO_MSG_0	name
+main	003789e4	00375a64	4	4	voiceFile	name
+main	00387600	00384680	240	240	ccsNameList	name
+main	00387840	003848c0	198	198	spcNameList	name
+demo	0040dc80	0040aa00	678	678	charTbl	name
+demo	0040eba8	0040bad8	3	3	@1114	used by Slot_Select__12Data_ControlFv
+demo	0040ebd8	0040bb08	5	9	@1612	used by, other size, SetLoadPar__12Data_ControlFP14ccSaveDataInfoi
+desktop	00418db0	00415ed0	15c	18c	CheckName__17NameEntry_ControlFPA20_ci	name
+desktop	0041b640	00418a40	438	438	Stream	name
+desktop	0041bbc0	00418f90	c	c	@1961	used by AddStrList__13Audio_controlFv
+desktop	0041c120	004194f0	7a8	7a8	HtmlTbl	name
+desktop	0041dfd0	0041b3a0	5bb0	5bb0	MailTbl	name
+desktop	00425280	00422650	5bb0	5bb0	MailTblp	name
+desktop	0042b1b0	00428580	4f8	4f8	WallTbl	name
+desktop	0042b6f0	00428ac0	4e0	4e0	Wave	name
+desktop	0042bbf0	00428fc0	10	10	@1066	used by, other bytes, ccThStaffRoll__FPv
+desktop	0042c500	00429710	15c	150	g_srDataGrp	name
+desktop	0042c660	00429860	c	c	NameInfoBlock	name
+desktop	0042c6b0	00429890	10	10	MenuBlockE$1831	by hand: MenuBlock, a table of the file's own there
+desktop	0042c6c0	004298e0	54	58	@2319	by hand: the 22 names CheckName refuses
+desktop	0042c760	00429980	e	fc	HiraBlock	name
+desktop	0042c7e0	00429b80	fc	d2	EigoBlock	name
+desktop	004610c8	00462070	5	11	@1389	by hand: Kite's own name, filled up to eight characters
+gcmn	0041a990	00417ca0	3d0	3c0	ccThBook__FPv	name
+gcmn	0046a9b0	-	bc	0	CinemaOn__19ccBossEffCinemaFadeFi	not in the volume
+gcmn	004b2610	-	a4	0	SetPatternMode__10ccBoss08_cFi	not in the volume
+gcmn	004e3570	004b1cd0	254	258	GomoraInit__11kyviaGomoraFi	name
+gcmn	004e5d20	004b4360	c4	c4	ListStepUp__11kyviaGomoraFi	name
+gcmn	0052f980	005039a0	c4c	788	ImportantItemMenu__10ccMenuCtrlFv	name
+gcmn	0055df10	0052f7d0	13fc	13ac	GtNewMenu__10ccMenuCtrlFv	name
+gcmn	0057aa80	0054c160	195c	19d0	ccUseItemRequest__FP6ccCharP6ccCharii	name
+gcmn	005857c0	00556c50	4a4	42c	ChatCommandDeBuffPlz__4ccAIFv	name
+gcmn	00585c70	00557080	4b4	43c	ChatCommandBuffPlz__4ccAIFv	name
+gcmn	00589410	0055a500	324	300	UseItem__4ccAIFiP6ccChar	name
+gcmn	00590790	00561740	4fc	4fc	ChatMessageAttack__4ccAIFP6ccCharii	name
+gcmn	005d1800	005a1d80	288	288	LevelUpParamTbl	name
+gcmn	005d2870	005a2df0	18	18	book01CountLimit	name
+gcmn	005d2890	005a2e10	24	24	book02CountLimit	name
+gcmn	005d28c0	005a2e40	18	18	book03CountLimit	name
+gcmn	005d28d8	005a2e58	c	c	book04CountLimit	name
+gcmn	005d28e8	005a2e68	c	c	book05CountLimit	name
+gcmn	005d2900	005a2e80	24	24	book06CountLimit	name
+gcmn	005d2930	005a2eb0	24	24	book07CountLimit	name
+gcmn	005d2958	005a2ed8	c	c	book08CountLimit	name
+gcmn	005d2970	005a2ef0	14	14	bookServer	name
+gcmn	005d2988	005a2f08	c	c	countStopMsg	name
+gcmn	005d29a0	005a2f20	18	18	BookCounterStopHelpMsg	name
+gcmn	005d29c0	005a2f40	18	18	BookHelp10	name
+gcmn	005d29e0	005a2f60	18	18	BookHelp11	name
+gcmn	005d2a00	005a2f80	18	18	BookHelp20	name
+gcmn	005d2a20	005a2fa0	18	18	BookHelp21	name
+gcmn	005d2a40	005a2fc0	18	18	BookHelp22	name
+gcmn	005d2a60	005a2fe0	18	18	BookHelp50	name
+gcmn	005d2a80	005a3000	18	18	BookHelp60	name
+gcmn	005d2aa0	005a3020	18	18	BookHelp61	name
+gcmn	005d2ac0	005a3040	18	18	BookHelp62	name
+gcmn	005d2ae0	005a3060	18	18	BookHelp70	name
+gcmn	005d2b00	005a3080	18	18	BookHelp71	name
+gcmn	005d2b20	005a30a0	18	18	BookHelp72	name
+gcmn	005d2b40	005a30c0	18	18	BookHelp80	name
+gcmn	005d2b60	005a30e0	18	18	BookHelp81	name
+gcmn	005d2b80	005a3100	18	18	BookHelp82	name
+gcmn	005d2ba0	005a3120	18	18	BookItemMsg1	name
+gcmn	005d2bc0	005a3140	18	18	BookItemMsg10	name
+gcmn	005d2be0	005a3160	18	18	BookItemMsg11	name
+gcmn	005d2c00	005a3180	18	18	BookItemMsg2	name
+gcmn	005d2c20	005a31a0	18	18	BookItemMsg20	name
+gcmn	005d2c40	005a31c0	18	18	BookItemMsg21	name
+gcmn	005d2c60	005a31e0	18	18	BookItemMsg22	name
+gcmn	005d2c80	005a3200	18	18	BookItemMsg3	name
+gcmn	005d2ca0	005a3220	18	18	BookItemMsg30	name
+gcmn	005d2cc0	005a3240	18	18	BookItemMsg31	name
+gcmn	005d2ce0	005a3260	18	18	BookItemMsg30_comp	name
+gcmn	005d2d00	005a3280	18	18	BookItemMsg31_comp	name
+gcmn	005d2d20	005a32a0	18	18	BookItemMsg4	name
+gcmn	005d2d40	005a32c0	18	18	BookItemMsg40	name
+gcmn	005d2d60	005a32e0	18	18	BookItemMsg40_comp	name
+gcmn	005d2d80	005a3300	18	18	BookItemMsg5	name
+gcmn	005d2da0	005a3320	18	18	BookItemMsg50	name
+gcmn	005d2dc0	005a3340	18	18	BookItemMsg6	name
+gcmn	005d2de0	005a3360	18	18	BookItemMsg60	name
+gcmn	005d2e00	005a3380	18	18	BookItemMsg61	name
+gcmn	005d2e20	005a33a0	18	18	BookItemMsg62	name
+gcmn	005d2e40	005a33c0	18	18	BookItemMsg7	name
+gcmn	005d2e60	005a33e0	18	18	BookItemMsg70	name
+gcmn	005d2e80	005a3400	18	18	BookItemMsg71	name
+gcmn	005d2ea0	005a3420	18	18	BookItemMsg72	name
+gcmn	005d2ec0	005a3440	18	18	BookItemMsg8	name
+gcmn	005d2ee0	005a3460	18	18	BookItemMsg80	name
+gcmn	005d2f00	005a3480	18	18	BookItemMsg81	name
+gcmn	005d2f20	005a34a0	18	18	BookItemMsg81_comp	name
+gcmn	005d2f40	005a34c0	5e8	5d8	bookItemList	name
+gcmn	005d3530	005a3aa0	60	60	BookOfs	name
+gcmn	005d3590	005a3b00	108	108	Book10Item	name
+gcmn	005d36a0	005a3c10	90	90	Book11Item	name
+gcmn	005d3730	005a3ca0	fc	fc	Book20Item	name
+gcmn	005d3830	005a3da0	6c	6c	Book21Item	name
+gcmn	005d38a0	005a3e10	6c	6c	Book22Item	name
+gcmn	005d3910	005a3e80	54	54	Book30Item	name
+gcmn	005d3970	005a3ee0	18	18	Book32Item	name
+gcmn	005d3990	005a3f00	90	90	Book31Item	name
+gcmn	005d3a20	005a3f90	18	18	Book33Item	name
+gcmn	005d3a40	005a3fb0	60	60	Book40Item	name
+gcmn	005d3aa0	005a4010	18	18	Book41Item	name
+gcmn	005d3ac0	005a4030	78	78	Book50Item	name
+gcmn	005d3b40	005a40b0	c0	c0	Book60Item	name
+gcmn	005d3c00	005a4170	c0	c0	Book61Item	name
+gcmn	005d3cc0	005a4230	78	78	Book62Item	name
+gcmn	005d3d40	005a42b0	84	84	Book70Item	name
+gcmn	005d3dd0	005a4340	84	84	Book71Item	name
+gcmn	005d3e60	005a43d0	c0	c0	Book72Item	name
+gcmn	005d3f20	005a4490	18	18	Book80Item	name
+gcmn	005d3f40	005a44b0	84	84	Book81Item	name
+gcmn	005d3fd0	005a4540	18	18	Book82Item	name
+gcmn	005d3ff0	005a4560	18	18	BookHelp30	name
+gcmn	005d4010	005a4580	18	18	BookHelp40	name
+gcmn	005d4030	005a45a0	20	20	@5345	used by, other bytes, ccThBook__FPv
+gcmn	005d4050	005a45c0	58	58	fellowAnimTbl	name
+gcmn	005d4ad0	005a5040	d8	d8	RT01ICONPOS	name
+gcmn	005d4e90	005a5400	d8	d8	RT02ICONPOS	name
+gcmn	005d52c0	005a5830	d8	d8	RT03ICONPOS	name
+gcmn	005d5570	005a5ae0	d8	d8	RT04ICONPOS	name
+gcmn	005d57c0	005a5d30	d8	d8	RT05ICONPOS	name
+gcmn	005da200	005aa770	118	118	ccEnemyListInfo	name
+gcmn	005dada0	005ab310	60	60	e1x1WpInfo	name
+gcmn	005dae00	005ab370	60	60	e1f1WpInfo	name
+gcmn	005dae60	005ab3d0	c0	c0	e1faWpInfo	name
+gcmn	005daf20	005ab490	c0	c0	e1s1WpInfo	name
+gcmn	005dafe0	005ab550	60	60	e1k1WpInfo	name
+gcmn	005db040	005ab5b0	c0	c0	e1kaWpInfo	name
+gcmn	005db100	005ab670	c0	c0	e1z1WpInfo	name
+gcmn	005db1c0	005ab730	c0	c0	e1h1WpInfo	name
+gcmn	005db280	005ab7f0	20	20	e1k1DustInfo	name
+gcmn	005db2a0	005ab810	20	20	e1z1DustInfo	name
+gcmn	005db2c0	005ab830	a0	a0	e1h1DustInfo	name
+gcmn	005db8a0	005abe10	60	60	e2x1WpInfo	name
+gcmn	005db900	005abe70	c0	c0	e2k1WpInfo	name
+gcmn	005db9c0	005abf30	120	120	e2p1WpInfo	name
+gcmn	005dbae0	005ac050	60	60	e2v1WpInfo	name
+gcmn	005dbf30	005ac4a0	c0	c0	e3x1WpInfo	name
+gcmn	005dbff0	005ac560	60	60	e3s1WpInfo	name
+gcmn	005dc050	005ac5c0	c0	c0	e3m1WpInfo	name
+gcmn	005dc500	005aca70	c0	c0	e4x1WpInfo	name
+gcmn	005dc5c0	005acb30	60	60	e4m1WpInfo	name
+gcmn	005dc620	005acb90	60	60	e4w1WpInfo	name
+gcmn	005dcfb0	005ad520	c0	c0	eax1WpInfo	name
+gcmn	005dd070	005ad5e0	c0	c0	eag1WpInfo	name
+gcmn	005dd130	005ad6a0	c0	c0	eagaWpInfo	name
+gcmn	005dd1f0	005ad760	c0	c0	eagbWpInfo	name
+gcmn	005dd2b0	005ad820	c0	c0	eac1WpInfo	name
+gcmn	005dd370	005ad8e0	c0	c0	ea11WpInfo	name
+gcmn	005dd430	005ad9a0	240	1e0	eak1WpInfo	name
+gcmn	005dd670	005adb80	60	60	eag1DustInfo	name
+gcmn	005dd6d0	005adbe0	80	80	eac1DustInfo	name
+gcmn	005dd750	005adc60	20	20	ea11DustInfo	name
+gcmn	005dd770	005adc80	80	80	eak1DustInfo	name
+gcmn	005ddd30	005ae0f0	60	60	ebx1WpInfo	name
+gcmn	005ddd90	005ae150	c0	c0	ebl1WpInfo	name
+gcmn	005dde50	005ae210	1e0	1e0	ebq1WpInfo	name
+gcmn	005de030	-	240	0	ebk1WpInfo	not in the volume
+gcmn	005de270	005ae3f0	60	60	ebl1DustInfo	name
+gcmn	005de2d0	005ae450	60	60	ebq1DustInfo	name
+gcmn	005de330	-	60	0	ebk1DustInfo	not in the volume
+gcmn	005de8d0	005ae9f0	60	60	ecx1WpInfo	name
+gcmn	005de930	005aea50	c0	c0	ecc1WpInfo	name
+gcmn	005de9f0	005aeb10	c0	c0	ecm1WpInfo	name
+gcmn	005deab0	005aebd0	c0	c0	ecs1WpInfo	name
+gcmn	005deb70	005aec90	20	20	ecc1DustInfo	name
+gcmn	005deb90	005aecb0	80	80	ecs1DustInfo	name
+gcmn	005df2e0	005af400	60	60	edx1WpInfo	name
+gcmn	005df340	005af460	c0	c0	edi1WpInfo	name
+gcmn	005df400	005af520	180	c0	edd1WpInfo	name
+gcmn	005df580	005af5e0	120	120	edv1WpInfo	name
+gcmn	005df6a0	-	240	0	ede1WpInfo	not in the volume
+gcmn	005df8e0	005af700	40	40	edi1DustInfo	name
+gcmn	005df920	005af740	60	60	edd1DustInfo	name
+gcmn	005df980	005af7a0	20	20	edv1DustInfo	name
+gcmn	005df9a0	005af7c0	c0	c0	ede1DustInfo	name
+gcmn	005dffa0	005afdc0	60	60	eex1WpInfo	name
+gcmn	005e0000	005afe20	1e0	1e0	eer1WpInfo	name
+gcmn	005e01e0	005b0000	120	120	eee1WpInfo	name
+gcmn	005e0300	005b0120	180	180	eet1WpInfo	name
+gcmn	005e0480	005b02a0	40	40	eer1DustInfo	name
+gcmn	005e04c0	005b02e0	180	180	eet1DustInfo	name
+gcmn	005e0640	005b0460	78	78	footObjTbl	name
+gcmn	005e0d50	005b0b70	60	60	efx1WpInfo	name
+gcmn	005e0db0	005b0bd0	120	120	eff1WpInfo	name
+gcmn	005e0ed0	005b0cf0	60	60	efm1WpInfo	name
+gcmn	005e0f30	005b0d50	60	60	efs1WpInfo	name
+gcmn	005e0f90	-	1e0	0	efe1WpInfo	not in the volume
+gcmn	005e1170	005b0db0	20	20	efm1DustInfo	name
+gcmn	005e1190	005b0dd0	20	20	efs1DustInfo	name
+gcmn	005e11b0	005b0df0	60	60	efe1DustInfo	name
+gcmn	005e1bf0	005b1830	c0	c0	egx1WpInfo	name
+gcmn	005e1cb0	005b18f0	60	60	egn1WpInfo	name
+gcmn	005e1d10	005b1950	60	60	egf1WpInfo	name
+gcmn	005e1d70	005b19b0	60	60	egk1WpInfo	name
+gcmn	005e1dd0	005b1a10	60	60	egm1WpInfo	name
+gcmn	005e1e30	005b1a70	60	60	ego1WpInfo	name
+gcmn	005e1e90	005b1ad0	120	120	egg1WpInfo	name
+gcmn	005e1fb0	005b1bf0	20	20	egn1DustInfo	name
+gcmn	005e1fd0	005b1c10	60	60	ego1DustInfo	name
+gcmn	005e2030	005b1c70	a0	a0	egg1DustInfo	name
+gcmn	005e2760	005b23a0	40	40	ehkBrParam	name
+gcmn	005e27a0	005b23e0	38	38	ehkBreathInfo	name
+gcmn	005e27e0	005b2420	60	60	ehx1WpInfo	name
+gcmn	005e2840	005b2480	180	180	ehs1WpInfo	name
+gcmn	005e29c0	005b2600	120	120	ehh1WpInfo	name
+gcmn	005e2ae0	005b2720	120	120	ehk1WpInfo	name
+gcmn	005e2c00	005b2840	20	20	ehh1DustInfo	name
+gcmn	005e2c20	005b2860	20	20	ehk1DustInfo	name
+gcmn	005e2ee0	005b2b20	60	60	eix1WpInfo	name
+gcmn	005e2f40	005b2b80	60	60	eii1WpInfo	name
+gcmn	005e2fa0	005b2be0	60	60	eii1DustInfo	name
+gcmn	005e3540	005b3180	60	60	ekx1WpInfo	name
+gcmn	005e35a0	005b31e0	120	120	ekd1WpInfo	name
+gcmn	005e36c0	005b3300	60	60	eks1WpInfo	name
+gcmn	005e3720	005b3360	c0	c0	eka1WpInfo	name
+gcmn	005e37e0	005b3420	60	60	eka1DustInfo	name
+gcmn	005e4aa0	005b42f0	60	60	elx1WpInfo	name
+gcmn	005e4b00	005b4350	180	180	ell1WpInfo	name
+gcmn	005e4c80	005b44d0	1e0	1e0	elw1WpInfo	name
+gcmn	005e4e60	005b46b0	120	120	eldfWpInfo	name
+gcmn	005e4f80	005b47d0	120	120	eldaWpInfo	name
+gcmn	005e50a0	005b48f0	120	120	eldwWpInfo	name
+gcmn	005e51c0	005b4a10	120	120	eldeWpInfo	name
+gcmn	005e52e0	005b4b30	120	120	eldlWpInfo	name
+gcmn	005e5400	005b4c50	120	120	elddWpInfo	name
+gcmn	005e5520	005b4d70	120	120	eldzWpInfo	name
+gcmn	005e5640	-	60	0	elgxWpInfo	not in the volume
+gcmn	005e56a0	-	c0	0	elg1WpInfo	not in the volume
+gcmn	005e5760	-	180	0	elgaWpInfo	not in the volume
+gcmn	005e58e0	005b5130	60	60	elw1DustInfo	name
+gcmn	005e5940	005b5190	e0	e0	eld1DustInfo	name
+gcmn	005e5a20	005b4e90	c0	c0	elBrParam	name
+gcmn	005e5ae0	005b4f50	1dc	1dc	elBrInfo	name
+gcmn	005e6200	005b57b0	60	60	epx1WpInfo	name
+gcmn	005e6260	005b5810	60	60	epg1WpInfo	name
+gcmn	005e62c0	005b5870	c0	c0	epw1WpInfo	name
+gcmn	005e6380	005b5930	c0	c0	epm1WpInfo	name
+gcmn	005e6440	005b59f0	20	20	epw1DustInfo	name
+gcmn	005e6460	005b5a10	20	20	epm1DustInfo	name
+gcmn	005e69c0	005b5e20	60	60	esx1WpInfo	name
+gcmn	005e6a20	005b5e80	120	120	esf1WpInfo	name
+gcmn	005e6b40	005b5fa0	120	120	ess1WpInfo	name
+gcmn	005e6c60	-	180	0	est1WpInfo	not in the volume
+gcmn	005e6de0	005b60c0	60	40	ess1DustInfo	name
+gcmn	005e6e40	-	a0	0	est1DustInfo	not in the volume
+gcmn	005e71f0	005b6410	60	60	etx1WpInfo	name
+gcmn	005e7250	005b6470	c0	c0	etn1WpInfo	name
+gcmn	005e7310	005b6530	20	20	etn1DustInfo	name
+gcmn	005e7db0	005b6fd0	60	60	eux1WpInfo	name
+gcmn	005e7e10	005b7030	60	60	eus1WpInfo	name
+gcmn	005e7e70	005b7090	60	60	euz1WpInfo	name
+gcmn	005e7ed0	005b70f0	120	120	eud1WpInfo	name
+gcmn	005e7ff0	005b7210	120	120	eug1WpInfo	name
+gcmn	005e8110	005b7330	180	180	eugaWpInfo	name
+gcmn	005e8290	005b74b0	240	240	eugzWpInfo	name
+gcmn	005e84d0	005b76f0	180	180	euc1WpInfo	name
+gcmn	005e8650	005b7870	20	20	eus1DustInfo	name
+gcmn	005e8670	005b7890	40	40	euz1DustInfo	name
+gcmn	005e86b0	005b78d0	40	40	eud1DustInfo	name
+gcmn	005e86f0	005b7910	60	60	eug1DustInfo	name
+gcmn	005e8750	005b7970	e0	e0	eugzDustInfo	name
+gcmn	005e8830	005b7a50	60	60	euc1DustInfo	name
+gcmn	005e91c0	005b83e0	60	60	evx1WpInfo	name
+gcmn	005e9220	005b8440	120	120	evm1WpInfo	name
+gcmn	005e9340	005b8560	180	180	evb1WpInfo	name
+gcmn	005e94c0	005b86e0	180	180	evbaWpInfo	name
+gcmn	005e9640	005b8860	180	180	evbbWpInfo	name
+gcmn	005e97c0	005b89e0	120	120	evr1WpInfo	name
+gcmn	005e98e0	005b8b00	1e0	1e0	evg1WpInfo	name
+gcmn	005e9ac0	005b8ce0	a0	40	evm1DustInfo	name
+gcmn	005e9b60	005b8d20	80	80	evr1DustInfo	name
+gcmn	005e9be0	005b8da0	60	60	evg1DustInfo	name
+gcmn	005ea180	005b9340	60	60	ewx1WpInfo	name
+gcmn	005ea1e0	005b93a0	60	60	eww1WpInfo	name
+gcmn	005ea240	005b9400	c0	c0	ewp1WpInfo	name
+gcmn	005ea300	005b94c0	c0	c0	ewi1WpInfo	name
+gcmn	005ea3c0	005b9580	20	20	ewp1DustInfo	name
+gcmn	005ea3e0	005b95a0	40	40	ewi1DustInfo	name
+gcmn	005ea960	-	60	0	ezx1WpInfo	not in the volume
+gcmn	005ea9c0	-	1e0	0	eza1WpInfo	not in the volume
+gcmn	005eaba0	-	180	0	ezb1WpInfo	not in the volume
+gcmn	005ead20	-	180	0	ezc1WpInfo	not in the volume
+gcmn	005eaea0	-	20	0	ezx1DustInfo	not in the volume
+gcmn	005eaec0	-	20	0	eza1DustInfo	not in the volume
+gcmn	005eaee0	-	60	0	ezc1DustInfo	not in the volume
+gcmn	005eb040	-	360	0	_g_cinemaSkillName	not in the volume
+gcmn	005eb598	005b9de8	c	c	@1035	used by, other bytes, Action__8ccBoss01Fv
+gcmn	005eb5b0	005b9e00	58	58	Boss01AnmTbl	name
+gcmn	005eb608	005b9e58	c	c	@1378	used by ExecPatternIndex__8ccBoss01FPii
+gcmn	005eb620	005b9e70	3c	3c	boss02AnmTbl	name
+gcmn	005eb660	005b9eb0	258	258	Pattern	name
+gcmn	005eb8c0	005ba110	d4	d4	EPITAPH_Pattern	name
+gcmn	005eb998	005ba1e8	e	e	Skill_VARIOUS_INIS	name
+gcmn	005eb9b0	005ba200	18	18	Skill_DOWNER_INIS	name
+gcmn	005eb9d0	005ba220	3c	3c	Mon1	name
+gcmn	005eba90	005ba2e0	c	c	@2702	used by EnemyBurst__13ccBoss02SlaveFv
+gcmn	005ebaa0	005ba2f0	78	70	boss03EpitaphActTbl	name
+gcmn	005ebb20	005ba360	80	88	Boss03AnmTbl	name
+gcmn	005ebba0	005ba3e8	c	c	@1538	used by ExecPatternIndex__8ccBoss03FPii
+gcmn	005ebbb0	005ba3f8	c	c	@2301	used by OnThinkLeafDrop__8ccBoss03Fv
+gcmn	005ebbc0	005ba410	60	60	Boss03SlaveAnmTbl	name
+gcmn	005ebc20	-	d0	0	boss04NormalActTbl	not in the volume
+gcmn	005ebcf0	-	c8	0	boss04SuperActTbl	not in the volume
+gcmn	005ebdc0	-	7c	0	boss04EpitaphActTbl	not in the volume
+gcmn	005ebe40	-	10	0	@1038	by hand: OnThinkPrediction only calls one of four attacks
+gcmn	005ebe50	-	10	0	@1039	by hand: OnThinkPrediction says nothing
+gcmn	005ebe60	005ba470	68	60	boss0xAnmTbl	name
+gcmn	005ebec8	-	c	0	@1272	not in the volume, nor is ExecPatternIndex__8ccBoss04FPii
+gcmn	005ebee0	-	10	0	@1441	by hand: OnThinkPrediction lays no skill
+gcmn	005ebef0	-	c	0	@2048	not in the volume, nor is OnThinkSkill__8ccBoss04Fv
+gcmn	005ebf00	-	10	0	@2081	not in the volume, nor is OnThinkMagic__8ccBoss04Fv
+gcmn	005ebf10	005ba4d0	64	50	Boss05AnmTbl	name
+gcmn	005ebf80	-	64	0	boss05SlaveAnmTbl1	not in the volume
+gcmn	005ebff0	-	64	0	boss05SlaveAnmTbl2	not in the volume
+gcmn	005ec060	-	9c	0	boss05NormalActTbl	not in the volume
+gcmn	005ec100	-	bc	0	boss05SuperActTbl	not in the volume
+gcmn	005ec1c0	-	68	0	boss05EpitaphActTbl	not in the volume
+gcmn	005ec240	-	10	0	@1672	not in the volume, nor is OnThinkMagic__8ccBoss05Fv
+gcmn	005ec250	-	10	0	@1777	not in the volume, nor is OnThinkSkill__8ccBoss05Fv
+gcmn	005ec260	-	10	0	@2074	by hand: ccBoss05::SendMessage casts no spell
+gcmn	005ec270	005ba570	64	48	BOSS06AnmTbl	name
+gcmn	005ec2e0	-	48	0	boss06NormalActTbl	not in the volume
+gcmn	005ec330	-	54	0	boss06ExpertActTbl	not in the volume
+gcmn	005ec390	-	48	0	boss6EpitaphActTbl	not in the volume
+gcmn	005ec3f0	-	c	0	@1198	not in the volume, nor is ExecPatternIndex__8ccBoss06FPii
+gcmn	005ec410	-	10	0	@1913	not in the volume, nor is OnThinkMagic__8ccBoss06Fv
+gcmn	005ec420	005ba5c0	70	54	boss0xAnmTbl	name
+gcmn	005ec490	-	80	0	boss07NormalActTbl	not in the volume
+gcmn	005ec510	-	8c	0	boss07SuperActTbl	not in the volume
+gcmn	005ec5a0	-	58	0	boss07EpitaphActTbl	not in the volume
+gcmn	005ec5f8	-	c	0	@1178	not in the volume, nor is ExecPatternIndex__8ccBoss07FPii
+gcmn	005ec618	-	c	0	@1517	not in the volume, nor is OnThinkSkill__8ccBoss07Fv
+gcmn	005ec630	005ba630	58	4c	boss08AnmTbl	name
+gcmn	005ec690	-	4c	0	boss08SeedAnmTbl	not in the volume
+gcmn	005ec6e0	-	3c	0	boss08ActNormalTbl	not in the volume
+gcmn	005ec730	-	54	0	boss08BNormalActTbl	not in the volume
+gcmn	005ec790	-	48	0	boss08BSuperActTbl	not in the volume
+gcmn	005ec7e0	005ba680	60	54	boss08bAnmTbl	name
+gcmn	005ec840	-	4c	0	boss08RootAnmTblA	not in the volume
+gcmn	005ec890	-	4c	0	boss08RootAnmTblB	not in the volume
+gcmn	005ec8f0	005ba6e0	5c	3c	boss08cAnmTbl	name
+gcmn	005ec950	-	50	0	boss08KillerEyeAnmTbl	not in the volume
+gcmn	005ec9a0	-	b0	0	boss08CNormalActTbl	not in the volume
+gcmn	005eca50	-	c	0	@1714	not in the volume, nor is OnThinkSlaveAttack__10ccBoss08_cFv
+gcmn	005eca60	005ba720	3c	3c	boss08EyeAnmTbl	name
+gcmn	005ecac0	-	c	0	@2016	not in the volume, nor is SetupRefrectLaserPos__10ccBoss08_cFv
+gcmn	005ecad0	-	10	0	@2017	not in the volume, nor is SetupRefrectLaserPos__10ccBoss08_cFv
+gcmn	005ecae0	-	10	0	boss08KillerEyeActTbl	not in the volume
+gcmn	005ecaf0	-	10	0	boss08DownnerEyeActTbl	not in the volume
+gcmn	005ecb00	-	10	0	boss08RipsEyeActTbl	not in the volume
+gcmn	005ecb10	-	34	0	@2388	not in the volume, nor is ExecPatternIndex__17ccBoss08KillerEyeFPii
+gcmn	005ecb48	-	c	0	@2391	not in the volume, nor is ExecPatternIndex__17ccBoss08KillerEyeFPii
+gcmn	005ecb58	-	c	0	@2448	not in the volume, nor is OnThinkGenerate__17ccBoss08KillerEyeFv
+gcmn	005ecb70	005ba760	3c	3c	Kyvia01AnmTbl	name
+gcmn	005ecbb0	005ba7a0	3c	3c	Kyvia02AnmTbl	name
+gcmn	005ecbf0	005ba7e0	58	3c	Kyvia03AnmTbl	name
+gcmn	005ecc48	-	e	0	Skill_KYVIA_VARIOUS	not in the volume
+gcmn	005ecc60	005ba820	60	3c	Kyvia04AnmTbl	name
+gcmn	005eccc0	-	60	0	Kyvia04AnmTbl_EX	not in the volume
+gcmn	005ecd20	005ba8b0	48	48	kyviaCoreAnmTbl	name
+gcmn	005eced0	005baa30	c	c	AllGomoraList_2	name
+gcmn	005ecee0	005baa40	14	10	AllGomoraList_4	name
+gcmn	005ecef8	005baa50	e	e	Skill_VARIOUS	name
+gcmn	005ecf10	005baa60	18	18	Skill_DOWNER	name
+gcmn	005ecf30	005baa80	3c	3c	kyviaGomoraAnmTbl	name
+gcmn	005ecf70	005bab50	2d8	2d8	effElementGeneratorTbl	name
+gcmn	005ed250	005bae30	2c0	2c0	effElementFFTbl	name
+gcmn	005ed510	005bb0f0	10	10	@1326	used by __ct__13ccFallElementFP7ccSkillii
+gcmn	005ed520	005bb100	10	10	@1343	used by __ct__13ccFallElementFP7ccSkillii
+gcmn	005ed540	005bb120	10	10	@1506	used by Main__13ccFallElementFv
+gcmn	005ed550	005bb130	10	10	@1566	used by __ct__20ccThunderFallElementFP7ccSkilli
+gcmn	005ed560	005bb140	10	10	@1665	used by Main__20ccThunderFallElementFv
+gcmn	005ed570	005bb150	10	10	@1732	used by __ct__20ccConvergenceElementFP7ccSkillii
+gcmn	005ed580	005bb160	20	20	@2498	used by _Entry__25ccDarkUpheavalMngrElementFi
+gcmn	005ed5a0	005bb180	10	10	@2703	used by _Level3__24ccIceUpheavalMngrElementFv
+gcmn	005ed5b0	005bb190	20	20	@3197	used by _EntryLevel4__25ccTreeUpheavalMngrElementFi
+gcmn	005ed5d0	005bb1b0	20	20	@3472	used by _Entry__25ccSoilUpheavalMngrElementFi
+gcmn	005ed5f0	005bb1d0	10	10	@3524	used by __ct__19ccFireSummonElementFP7ccSkilli
+gcmn	005ed600	005bb1e0	10	10	@3643	used by __ct__21ccWaterSummonsElementFP7ccSkilli
+gcmn	005ed620	005bb200	10	10	@3928	used by _Init__23ccThunderSummonsElementFv
+gcmn	005ed630	005bb210	c	c	@4191	used by CalcSplinePoint__20ccDarkSummonsElementFPQ220ccDarkSummonsElement6BALL_T
+gcmn	005ed640	005bb220	10	10	@4381	used by __ct__20ccSoilSummonsElementFP7ccSkilli
+gcmn	005ed650	005bb230	10	10	@4522	used by __ct__20ccTreeSummonsElementFP7ccSkilli
+gcmn	005ed660	005bb240	10	10	@4839	used by __ct__22ccGoblinSummonsElementFP7ccSkilli
+gcmn	005ed670	005bb250	1c	1c	@5114	used by, other bytes, __ct__20ccMagicCircleElementFi
+gcmn	005ed690	005bb270	c	c	@5409	used by __ct__17ccDarkBallElementFv
+gcmn	005ed6a0	005bb280	10	10	@5604	used by, other bytes, __ct__15ccNeedleElementFv
+gcmn	005ed6b0	005bb290	10	10	@5749	used by, other bytes, __ct__13ccRockElementFv
+gcmn	005ed6c0	005bb2a0	24	24	@5984	used by, other bytes, __ct__12ccIceElementFi
+gcmn	005ed6f0	005bb2d0	10	10	@6412	used by, other bytes, __ct__21ccSoilUpheavalElementFi
+gcmn	005ed700	005bb2e0	10	10	@6522	used by, other bytes, __ct__21ccTreeUpheavalElementFi
+gcmn	005ed710	005bb2f0	10	10	@6628	used by, other bytes, __ct__16ccBlantchElementFv
+gcmn	005ed720	005bb300	10	10	@6762	used by, other bytes, __ct__16ccExplodeElementFi
+gcmn	005ed730	005bb310	10	10	@6767	used by, other bytes, __ct__16ccExplodeElementFi
+gcmn	005ed740	005bb320	1c	1c	@6880	used by, other bytes, __ct__19ccEnergyGrowElementFPfPfPfPfi
+gcmn	005ed760	005bb340	10	10	@7533	used by _Level3__16ccTornadeElementFv
+gcmn	005ed770	005bb350	10	10	@7534	used by _Level3__16ccTornadeElementFv
+gcmn	005ed780	005bb360	10	10	@7559	used by _Level3__16ccTornadeElementFv
+gcmn	005ed790	005bb370	10	10	@7602	used by _Level4__16ccTornadeElementFv
+gcmn	005ed7a0	005bb380	10	10	@7603	used by _Level4__16ccTornadeElementFv
+gcmn	005ed7b0	005bb390	10	10	@7633	used by _Level4__16ccTornadeElementFv
+gcmn	005ed7c0	005bb3a0	18	18	@7852	used by effExplode3__FPfPffi
+gcmn	005ed880	005bb460	40	40	breederCamPos	name
+gcmn	005ed8c0	005bb4a0	40	40	breederCamView	name
+gcmn	005ed900	005bb4e0	c4	c0	rtpcCcsName	name
+gcmn	005ed9d0	005bb5a0	188	188	rtpcWeaponName	name
+gcmn	005edeb0	005bba70	c4	c0	rtpcAnmTbl	name
+gcmn	005edf80	005bbb30	10	10	rtpcChatTbl	name
+gcmn	005ee0f0	005bbca0	18	18	rtpcChatMesShop	name
+gcmn	005ee110	005bbcc0	10	10	rtpcChatMes	name
+gcmn	005ee120	005bbcd0	40	40	markPosTbl	name
+gcmn	005ee160	005bbd10	19	19	merchanNum	name
+gcmn	005ee450	005bc000	c0	c0	foodTbl	name
+gcmn	005ee550	005bc100	40	40	camPosDef	name
+gcmn	005ee590	005bc140	40	40	camViewDef	name
+gcmn	005ee5d0	005bc180	40	40	inuPos	name
+gcmn	005ee610	005bc1c0	40	40	playerPos	name
+gcmn	005ee650	005bc200	40	40	pgChatTbl	name
+gcmn	005ee840	005bc3f0	24	24	puccigusoCharTbl	name
+gcmn	005ee870	005bc420	93	93	puccigusoAnimTblPG	name
+gcmn	005ee908	005bc4b8	a	a	puccigusoAngleTbl	name
+gcmn	005ee9b0	005bc560	38	38	g_thunderGenerator	name
+gcmn	005ee9f0	005bc5a0	40	40	g_thunderForceField	name
+gcmn	005eea30	005bc5e0	38	38	g_eruptionGenerator	name
+gcmn	005eea70	005bc620	40	40	g_eruptionForceField	name
+gcmn	005eeab0	005bc660	118	118	InisFieldGenerator	name
+gcmn	005eebd0	005bc780	80	80	InisFieldForceField	name
+gcmn	005eec50	005bc800	38	38	TornadoGenerator	name
+gcmn	005eec90	005bc840	60	60	TornadoForceField	name
+gcmn	005eecf0	005bc8a0	118	118	BurstGenerator	name
+gcmn	005eee10	005bc9c0	c0	c0	BurstForceField	name
+gcmn	005eeed0	005bca80	a8	a8	BossDeadGenerator	name
+gcmn	005eef80	005bcb30	e0	e0	BossDeadForceField	name
+gcmn	005ef060	005bcc10	690	2a0	MissileSmokeGenerator	name
+gcmn	005ef6f0	005bceb0	300	1a0	MissileSmokeForceField	name
+gcmn	005ef9f0	005bd050	310	310	BurstSmokeGenerator	name
+gcmn	005efd00	005bd360	260	260	BurstSmokeForceField	name
+gcmn	005eff60	005bd5c0	1c0	1c0	MagicSquareGenerator	name
+gcmn	005f0120	005bd780	1a0	1a0	MagicSquareForceField	name
+gcmn	005f02c0	005bd920	38	38	g_IceSmokeGenerator	name
+gcmn	005f0300	005bd960	60	60	g_IceSmokeForceField	name
+gcmn	005f0360	005bd9c0	118	e0	g_energyChargeGenerator	name
+gcmn	005f0480	005bdaa0	100	100	g_energyChargeForceField	name
+gcmn	005f0580	005bdba0	38	38	g_energyOutGenerator	name
+gcmn	005f05c0	005bdbe0	60	60	g_energyOutForceField	name
+gcmn	005f0620	005bdd30	188	188	GomoraGenerator	name
+gcmn	005f07b0	005bdec0	160	160	GomoraGeneratorForceField	name
+gcmn	005f0910	005be020	1c0	1c0	GomoraAuraGenerator	name
+gcmn	005f0ad0	005be1e0	60	60	GomoraAuraGeneratorForceField	name
+gcmn	005f0b30	005be240	1f8	1f8	CoreGenerator	name
+gcmn	005f0d30	005be440	80	80	CoreGeneratorForceField	name
+gcmn	005f0db0	005be4c0	620	1c0	KyviaGenerator	name
+gcmn	005f13d0	005be680	70	70	KyviaDmgGenerator	name
+gcmn	005f1440	005be6f0	a0	80	KyviaDmgGeneratorForceField	name
+gcmn	005f14e0	005be770	3a0	1a0	KyviaGeneratorForceField	name
+gcmn	005f1880	005be990	38	38	g_leafMarkerGen	name
+gcmn	005f18c0	005be9d0	60	60	g_leafMarkerFF	name
+gcmn	005f1920	005bea30	38	38	g_leafDeadGen	name
+gcmn	005f1960	005bea70	40	40	g_leafDeadFF	name
+gcmn	005f19a0	-	38	0	g_transEffGen	not in the volume
+gcmn	005f19e0	-	20	0	g_transEffFF	not in the volume
+gcmn	005f1a00	-	70	0	g_phantomGen	not in the volume
+gcmn	005f1a70	-	20	0	g_phantomFF	not in the volume
+gcmn	005f1a90	-	38	0	g_seedShotSmokeGen	not in the volume
+gcmn	005f1ad0	-	40	0	g_seedShotSmokeFF	not in the volume
+gcmn	005f1b10	-	a8	0	g_rootDrainGen	not in the volume
+gcmn	005f1bc0	-	e0	0	g_rootDrainFF	not in the volume
+gcmn	005f1ca0	-	38	0	g_transformGen	not in the volume
+gcmn	005f1ce0	-	20	0	g_transformFF	not in the volume
+gcmn	005f1d00	-	38	0	g_generateEyeGen	not in the volume
+gcmn	005f1d40	-	20	0	g_generateEyeFF	not in the volume
+gcmn	005f1d60	005beab0	108	108	ccEntryRaceTbl	name
+gcmn	005f1e70	005bebc0	21240	21240	enemyTbl	name
+gcmn	006130b0	005dfe00	13e8	1110	bossTbl	name
+gcmn	00619408	005e5e78	c	c	naviMarkTable	name
+gcmn	00619420	005e5e90	18	18	naviMapTownTable	name
+gcmn	00619440	005e5eb0	18	18	naviMainLinesOfTownTable	name
+gcmn	00619460	005e5ed0	4c90	4c90	npcTbl	name
+gcmn	0061e0f0	005eab60	13b0	13b0	gimmickTbl	name
+gcmn	0061f4a0	005ebf10	4280	4280	skillTbl	name
+gcmn	00623720	005f0190	1e0	1e0	itemTblR	name
+gcmn	00623900	005f0370	5a0	5a0	itemTblD	name
+gcmn	00623ea0	005f0910	2a8	2a8	itemTblU	name
+gcmn	00624150	005f0bc0	3c	3c	itemTblX	name
+gcmn	00624190	005f0c00	1b8	1b8	itemTblT	name
+gcmn	00624350	005f0dc0	16bc	16bc	itemTblE	name
+gcmn	00631c90	005f87a0	c	c	breedTeachMsgTbl	name
+gcmn	00631ca0	005f87b0	c	c	breedTeachMsgTbl2	name
+gcmn	00637e30	005fabc0	48	48	spcMsgTbl	name
+gcmn	00637f90	005fad20	48	48	spcMsgPartyIn10	name
+gcmn	00637ff0	005fad80	48	48	spcMsgPartyIn11	name
+gcmn	00638150	005faee0	48	48	spcMsgPartyIn20	name
+gcmn	006381b0	005faf40	48	48	spcMsgPartyIn21	name
+gcmn	00638310	005fb0a0	48	48	spcMsgPartyOut10	name
+gcmn	00638370	005fb100	48	48	spcMsgPartyOut11	name
+gcmn	00638800	005fb590	48	48	spcMsgPresent10	name
+gcmn	00638890	005fb620	48	48	spcMsgPresent11	name
+gcmn	00638dc0	005fbb50	18	18	pgEvoMsg	name
+gcmn	00639548	005fc2d8	c	c	kiteSelfTalk	name
+gcmn	0063a8d0	005fd660	1368	1368	equipmentHeadTbl	name
+gcmn	0063bc40	005fe9d0	1320	1320	equipmentBodyTbl	name
+gcmn	0063cf60	005ffcf0	12d8	12d8	equipmentArmTbl	name
+gcmn	0063e240	00600fd0	1320	1320	equipmentLegTbl	name
+gcmn	0063f560	006022f0	1710	16c8	equipmentWeapon1Tbl	name
+gcmn	00640c70	006039c0	15a8	1518	equipmentWeapon2Tbl	name
+gcmn	00642220	00604ee0	1b48	1ab8	equipmentWeapon3Tbl	name
+gcmn	00643d70	006069a0	1518	1488	equipmentWeapon4Tbl	name
+gcmn	00645290	00607e30	14d0	1440	equipmentWeapon5Tbl	name
+gcmn	00646760	00609270	1560	14d0	equipmentWeapon6Tbl	name
+gcmn	00647d80	0060a800	2d0	2d0	spcDefaultItemList	name
+gcmn	00648230	0060acb0	14	14	itemShopItemList	name
+gcmn	00648430	0060aeb0	14	14	equipShopItemList	name
+gcmn	00648650	0060b0d0	14	14	magicShopItemList	name
+gcmn	0064c450	0060eed0	78	78	ItemBoxList	name
+gcmn	006502b0	00612d30	78	78	idolItemList	name
+gcmn	00650d80	00613800	14	14	idolSubItemList	name
+gcmn	00650db0	00613830	24	24	@2495	used by Int2StrFF__FPcii
+gcmn	00651000	00613a80	42c	414	menuElementData	name
+gcmn	00651430	00613ea0	140	140	dataDrainErosionTbl	name
+gcmn	00651570	00613fe0	120	120	virusCol	name
+gcmn	00651690	00614100	14	14	@4694	used by SetItemList__10ccMenuCtrlFiiP10ccItemListi
+gcmn	006516b0	00614120	14	14	@4839	used by SetPlItemList__10ccMenuCtrlFiP10ccItemListi
+gcmn	006516d0	00614140	30	30	btInChatAct	name
+gcmn	00651700	00614170	14	14	timeIdolItem	name
+gcmn	00651718	00614188	c	c	@20704	used by ccGetGtNewColor__Fiiiiiii
+gcmn	006517f0	00614260	98	98	menuFaceCcsList	name
+gcmn	006518f0	00614360	2a	2a	expCalcTbl	name
+gcmn	00651920	00614390	10	10	@3161	used by TornadoSystem__7ccSkillFv
+gcmn	00651930	006143a0	10	10	@3328	used by ConvergenceSystem__7ccSkillFv
+gcmn	00651940	006143b0	10	10	@3329	used by ConvergenceSystem__7ccSkillFv
+gcmn	00651950	006143c0	10	10	@3330	used by ConvergenceSystem__7ccSkillFv
+gcmn	00651960	006143d0	20	20	@3501	used by UpheavalSystem__7ccSkillFv
+gcmn	00651a30	006144a0	c	c	epitaphStr02	name
+gcmn	00651a40	006144b0	c	c	epitaphStr02p	name
+gcmn	00651a50	006144c0	c	c	epitaphStr04	name
+gcmn	00651a60	006144d0	c	c	epitaphStr04p	name
+gcmn	00651a70	006144e0	c	c	epitaphStr10	name
+gcmn	00651a80	006144f0	c	c	epitaphStr10p	name
+gcmn	00651a90	00614500	10	10	epitaphStr11	name
+gcmn	00651aa0	00614510	10	10	epitaphStr11p	name
+gcmn	00651ab0	00614520	c	c	epitaphStrM0	name
+gcmn	00651ae0	00614550	4c	4c	chatCmdStandbyAcceptMessages	name
+gcmn	00651b30	006145a0	e4	e4	chatCmdAcceptMessages	name
+gcmn	00651c20	00614690	e4	e4	chatCmdUseAllAttackSkillAcceptMessages	name
+gcmn	00651d10	00614780	4c	4c	chatCmdUsePhysicalSkillAcceptMessages	name
+gcmn	00651d60	006147d0	4c	4c	chatCmdUseMagicSkillAcceptMessages	name
+gcmn	00651db0	00614820	4c	4c	chatCmdNotUseSkillAcceptMessages	name
+gcmn	00651e00	00614870	4c	4c	chatCmdBuffAcceptMessages	name
+gcmn	00651e50	006148c0	4c	4c	chatCmdDebuffAcceptMessages	name
+gcmn	00651ea0	00614910	4c	4c	chatCmdHealStartMessages	name
+gcmn	00651ef0	00614960	4c	4c	chatCmdCureStartMessages	name
+gcmn	00651f40	006149b0	4c	4c	chatCmdResurrectStartMessages	name
+gcmn	00651f90	00614a00	4c	4c	shortOfSpMessages	name
+gcmn	00651fe0	00614a50	4c	4c	chatCmdNothingDenyMessages	name
+gcmn	00652030	00614aa0	4c	4c	chatCmdNoBattleModeDenyMessages	name
+gcmn	00652080	00614af0	4c	4c	chatCmdGhostDenyMessages	name
+gcmn	006520d0	00614b40	4c	4c	conditionRedMessages	name
+gcmn	00652120	00614b90	4c	4c	thxHealMessages	name
+gcmn	00652170	00614be0	4c	4c	thxResurrectMessages	name
+gcmn	006521c0	00614c30	4c	4c	thxBuffMessages	name
+gcmn	00652210	00614c80	4c	4c	chatCmdUseOcarinaMessages	name
+gcmn	00652260	00614cd0	4c	4c	chatCmdNoOcarinaDenyMessages	name
+gcmn	006522b0	00614d20	4c	4c	chatCmdDisableOcarinaDenyMessages	name
+gcmn	00652300	00614d70	e4	e4	enteredFieldMessages	name
+gcmn	006523f0	00614e60	e4	e4	victoryMessages	name
+gcmn	006524e0	00614f50	e4	e4	neutralMessages	name
+gcmn	006525d0	00615040	4c	4c	healPlzMessages	name
+gcmn	00652620	00615090	4c	4c	treatmentPlzMessages	name
+gcmn	00652670	006150e0	4c	4c	resurrectPlzMessages	name
+gcmn	006526c0	00615130	e4	e4	bullMessages	name
+gcmn	006527b0	00615220	e4	e4	dashForEnemyMessages	name
+gcmn	006528a0	00615310	e4	e4	timidMessages	name
+gcmn	00652990	00615400	e4	e4	smallDamagedMessages	name
+gcmn	00652a80	006154f0	e4	e4	damagedMessages	name
+gcmn	00652b70	006155e0	e4	e4	fatalDamagedMessages	name
+gcmn	00652c60	006156d0	e4	e4	attackSmallHitMessages	name
+gcmn	00652d50	006157c0	e4	e4	attackHitMessages	name
+gcmn	00652e40	006158b0	e4	e4	attackFatalHitMessages	name
+gcmn	00652f30	006159a0	e4	e4	reencounterMessages	name
+gcmn	00653020	00615a90	4c	4c	gotoWeaponShopMessages	name
+gcmn	00653070	00615ae0	4c	4c	gotoGoodsShopMessages	name
+gcmn	006530c0	00615b30	4c	4c	gotoFairyShopMessages	name
+gcmn	00653110	00615b80	4c	4c	gotoMagicShopMessages	name
+gcmn	00653160	00615bd0	4c	4c	gotoEtcMessages	name
+gcmn	006531b0	00615c20	4c	4c	byebyeMessages	name
+gcmn	00653200	00615c70	4c	4c	arriveDeltaMessages	name
+gcmn	00653250	00615cc0	4c	4c	arriveLambdaMessages	name
+gcmn	006532a0	00615d10	4c	4c	arriveSigmaMessages	name
+gcmn	006532f0	00615d60	4c	4c	arriveOmegaMessages	name
+gcmn	00653340	00615db0	4c	4c	arriveThetaMessages	name
+gcmn	00653390	00615e00	4c	4c	gotoRecordShopMessages	name
+gcmn	006533e0	00615e50	4c	4c	changeEquipOkMessages	name
+gcmn	00653430	00615ea0	4c	4c	changeEquipNotSkillMessages	name
+gcmn	00653480	00615ef0	4c	4c	changeEquipNotEtcMessages	name
+gcmn	006534d0	00615f40	4c	4c	attributeFollowMessages	name
+gcmn	00653520	00615f90	4c	4c	attributeGuardMessages	name
+gcmn	00653570	00615fe0	4c	4c	attributeCriticalMessages	name
+gcmn	006535c0	00616030	4c	4c	chatCmdHealPlzAcceptMessages	name
+gcmn	00653610	00616080	4c	4c	chatCmdSkillAcceptMessages	name
+gcmn	00653660	006160d0	4c	4c	chatCmdAssignAcceptMessages	name
+gcmn	006536b0	00616120	4c	4c	poisonCurseMessages	name
+gcmn	00653700	00616170	4c	4c	paralysisSleepMessages	name
+gcmn	00653750	006161c0	4c	4c	charmConfusionMessages	name
+gcmn	006537a0	00616210	4c	4c	waitPlzMessages	name
+gcmn	006537f0	00616260	4c	4c	ghostConditionMessages	name
+gcmn	00653840	006162b0	4c	4c	levelDownMessages	name
+gcmn	00653890	00616300	4c	4c	levelUpMessages	name
+gcmn	006538e0	00616350	4c	4c	presentOtherFellowMessages	name
+gcmn	00653930	006163a0	4c	4c	deadOtherFellowMessages	name
+gcmn	00653980	006163f0	4c	4c	openTrapBoxMessages	name
+gcmn	006539d0	00616440	4c	4c	quitPuccigusoMessages	name
+gcmn	00653a20	00616490	4c	4c	gratsLevelUpMessages	name
+gcmn	00653a70	006164e0	4c	4c	conditionModifyEnemyMessages	name
+gcmn	00653ac0	00616530	4c	4c	openTreasureBoxMessages	name
+gcmn	00653b10	00616580	4c	4c	aLotOfEnemyMessages	name
+gcmn	00653b60	006165d0	c	c	betterWeaponMessages	name
+gcmn	00653b70	006165e0	c	c	worseWeaponMessages	name
+gcmn	00653b80	006165f0	c	c	fellowIsHighLevelMessages	name
+gcmn	00653b90	00616600	e4	e4	walkingTalkMessages	name
+gcmn	00653c80	006166f0	20	20	naviPointNameTable	name
+gcmn	00653ca0	00616710	288	288	spcAIParam	name
+gcmn	00653f30	006169a0	36	36	spcDebuffPriorityType	name
+gcmn	00653f70	006169e0	1e	1e	spcBuffPriorityType	name
+gcmn	00653f90	00616a00	24	24	debuffTableIndex	name
+gcmn	00653fc0	00616a30	24	24	buffTableIndex	name
+gcmn	00653fe8	00616a58	c	c	debuffSkillAbilityTable	name
+gcmn	00653ff8	00616a68	c	c	debuffSkillAttributeTable	name
+gcmn	00654008	00616a78	c	c	buffSkillAbilityTable	name
+gcmn	00654018	00616a88	c	c	buffSkillAttributeTable	name
+gcmn	00654030	00616aa0	20	20	attributeStrTbl	name
+gcmn	00654050	00616ac0	20	20	attributeStrTbl2	name
+gcmn	006571f0	00619c60	2c	2c	fieldminimap	name
+gcmn	006584b0	0061af20	18	18	FP_DUNGEON	name
+gcmn	00658680	0061b0f0	2c	2c	KeyIconTBL	name
+gcmn	006586b0	0061b120	2c	2c	SubIconTBL	name
+gcmn	006586e0	0061b150	2c	2c	BaseIconTBL	name
+gcmn	00658710	0061b180	2c	2c	TreeIconTBL	name
+gcmn	00695550	00657fc0	28	28	levelstr	name
+gcmn	00696ce0	00659750	d58	850	BossSkillTbl	name
+gcmn	0069a260	0065b640	28	28	feTbl	name
+gcmn	0069e070	0065f480	78	78	areaItemList	name
+gcmn	006a1ed0	006632e0	78	78	DangerItemBoxList	name
+gcmn	006a29a0	00663db0	14	14	SukaItemBoxList	name
+gcmn	006ac540	0066d5e8	1	1	@6828	used by __ct__16ccExplodeElementFi
+gcmn	006aea50	0066fb90	93	93	puccigusoAnimTbl	name
+gcmn	006dfec8	0069bc28	a	a	ffstrLEVELDOWN	name
+gcmn	006dfed8	0069bc38	4	4	ffstrMISS	name
+gcmn	006dfee0	0069bc40	3	3	ffstrEXP	name
+gcmn	006e0140	0069beb8	11	b	@1096	used by, other size, GtNewMenuDisp__10ccMenuCtrlFv
+gcmn	006e01d0	0069bf40	14	14	panelFlashTbl	name
+gcmn	006e0658	0069c378	9	9	@11701	used by ControllerMenu__10ccMenuCtrlFv
+gcmn	006e0668	0069c388	d	d	@11702	used by ControllerMenu__10ccMenuCtrlFv
+gcmn	006f0560	006ad130	222	222	playerAnimTbl	name
+toppage	00404990	00401910	10	10	@1088	used by, other bytes, _ChangeMode__15ccThToppageCtrlFi
+toppage	00406450	004033d0	2f4	2f4	bbsThreadTbl	name
+toppage	00408200	00405180	2f4	2f4	bbsThreadTblP	name
+toppage	00408618	00405598	d	d	@1476	used by DrawWritingMsgPage__11ccThBBSCtrlFv
+toppage	00408630	004055b0	1f	1f	@1793	used by DrawMessagePage__11ccThBBSCtrlFv
+toppage	00408650	004055d0	9	b	@2039	used by, other size, Init__11ccBBSMsgObjFP14ccBBSThreadObjiP12ccBBSMsgListi
+toppage	00408660	004055e0	9	9	@2065	used by, other bytes, _SetupTimeIdolMessage__11ccBBSMsgObjFv
+toppage	00408670	004055f0	9	b	@2066	used by, other size, _SetupTimeIdolMessage__11ccBBSMsgObjFv
+main	-	001ea600	0	0	kf14x16	its own name
+main	-	00248700	0	0	kf20x20	its own name
+main	-	002f9000	0	0	kfa14x16	its own name
+main	-	002f0680	0	0	kfa20x20	its own name
+main	-	003020b0	0	588	extendedFont	its own name
+desktop	-	00429a80	0	fc	KanaBlock	its own name
+desktop	-	00429c60	0	d2	KigouBlock	its own name
+desktop	-	00429d40	0	8c	KanjiBlock	its own name
+desktop	-	00429dd0	0	284	KanjiList	its own name
+desktop	-	0042a060	0	23ec	KanjiCodeBlock	its own name
+desktop	-	00429870	0	14	ModeBlock	its own name
+desktop	-	0037585c	0	4	STR_WARNING	its own name
+main	-	00318070	0	218	streamTblp	its own name
+gcmn	-	00375238	0	4	bookCountOverMsg0	its own name
+gcmn	-	0037523c	0	4	bookCountOverMsg1	its own name
+gcmn	-	00375240	0	4	bookCountOverMsg2	its own name
+gcmn	-	00375244	0	4	bookCountOverMsg3	its own name
+gcmn	-	00375248	0	4	bookCountOverMsg4	its own name
+gcmn	-	0037524c	0	4	bookCountOverMsg5	its own name

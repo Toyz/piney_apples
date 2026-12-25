@@ -309,6 +309,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         for (volume, suffix) in [
             (Volume::InfJp, "_jp"),
+            (Volume::MutJp, "_mut_jp"),
             (Volume::Inf, ""),
             (Volume::Mut, "_mut"),
             (Volume::Out, "_mut"),

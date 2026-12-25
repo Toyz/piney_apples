@@ -90,8 +90,9 @@ On all four volumes, without symbols (`official::locate`):
 - `Execute` and `CheckOpen` are the only loops shaped `lw a,0(p); addiu
   b,a,2; sw b,0(p); lh c,0(a); beqz c; sltiu at,c,N`. N is 41 for
   CheckOpen and 168 (INF), 169 (MUT) or 170 (OUT, QUA) for Execute; OUT's
-  entry 169 is the loop head, QUA's is a case. The jump table is the
-  `lui`/`addiu` pair after the bound.
+  entry 169 is the loop head, QUA's is a case. On Japan's discs Execute has
+  157 (INFJ) and 165 (MUTJ). The jump table is the `lui`/`addiu` pair after
+  the bound.
 - `eventTbl` is the table built right after the divide by 50 (`lui 0x51eb`)
   in the functions that call CheckOpen (`eventSub`, `ccEventFlagSet`).
 - `evMsgTblp` and `evMsgTbl` are the first two addresses Execute's message

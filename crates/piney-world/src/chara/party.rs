@@ -114,12 +114,15 @@ impl StoredCondition {
 /// `area_prev` (+0x18), of field `field` (+0x24), with `eventStatus[39]`
 /// (`saveData` +0x651f): not in a town (area 0: the party arrives whole),
 /// not when no area came before (-1: logged in), and not in field 13 while
-/// `eventStatus[39]` is 1 (which Japan's Vol. 1 does not ask).
+/// `eventStatus[39]` is 1 (Japan's Vol. 1 does not ask for the field, its
+/// Vol. 2 not for the status: gcmn 0x0053e640).
 pub fn restores_condition(volume: Volume, area: i32, area_prev: i32, field: i32, event_status_39: i8) -> bool {
-    if area == 1 && field == 13 && event_status_39 == 1 && volume.revision() != Revision::InfJp {
-        return false;
-    }
-    area != 0 && area_prev != -1
+    let whole = match volume.revision() {
+        Revision::InfJp => false,
+        Revision::MutJp => true,
+        _ => event_status_39 == 1,
+    };
+    area != 0 && area_prev != -1 && !(area == 1 && field == 13 && whole)
 }
 
 /// The characters the registry names, lent by id (`registry[i].charPtr`).
@@ -616,10 +619,10 @@ pub fn menu_ban(spcs: &mut Spcs, spc_mode: &mut [bool; SLOTS], chars: &mut dyn S
 /// one but Kite unseen (`cloak`, +0x110, 0). Its release (0x005498bc,
 /// after the conditions are back): each on the list, `skillID` and
 /// `skillStatus` 0, manual control off, the others seen again (`cloak` 1)
-/// unless down. Japan's Vol. 1 leaves everyone in sight.
+/// unless down. Japan's first two leave everyone in sight.
 pub fn fountain_party(spcs: &mut Spcs, chars: &mut dyn SpcChars, hits: &mut Hits, on: bool) {
     let annihilated = spcs.annihilated(chars);
-    let hides = !hits.volume.first();
+    let hides = !hits.volume.early();
     for (s, &member) in spcs.member_char.iter().enumerate().take(SLOTS) {
         let Some(id) = member else { continue };
         let Some(mut c) = chars.spc(id) else { continue };

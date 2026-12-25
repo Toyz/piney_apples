@@ -96,15 +96,17 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 } else if !(2..=5).contains(&sel) {
                     None
                 } else if first {
-                    // Japan's Vol. 1 knows no promise, and shuts the menu
-                    // without a word.
+                    // Japan's Vols. 1 and 2 know no promise; Vol. 1 shuts the
+                    // menu without a word.
                     if !check_operate(x, 17, 0) {
                         m.drain_status = 3;
                         return m.close_menu(x);
                     }
                     None
                 } else {
-                    let held = !check_operate(x, 17, 0) || x.save.save.u8(items::EVENT_STATUS + 40) != 0;
+                    // The promise counts from America's Infection on.
+                    let promised = !x.texts.volume.early() && x.save.save.u8(items::EVENT_STATUS + 40) != 0;
+                    let held = !check_operate(x, 17, 0) || promised;
                     held.then(|| drain_blocked_help(x.texts.volume))
                 };
                 let Some(why) = refused else {

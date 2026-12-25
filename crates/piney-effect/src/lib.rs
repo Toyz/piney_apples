@@ -445,6 +445,11 @@ impl Cx<'_> {
         self.assets.volume.first()
     }
 
+    /// Japan's first two, where its Vol. 2 has not come to America's yet.
+    pub fn early(&self) -> bool {
+        self.assets.volume.early()
+    }
+
     /// The fog bit `ccClump::SetFogSw(1)` gives a piece: Vol. 1 of Japan
     /// never calls it, so its pieces stay clear of the fog.
     pub fn fogged(&self) -> bool {
@@ -1268,7 +1273,7 @@ impl Effects {
         let view = piney_desktop::event::message::menu_view();
         self.fly.ctrl(pause, &mut self.font, &ws, &view);
         if !pause {
-            self.dam.ctrl_all(host, &ws);
+            self.dam.ctrl_all(host, &ws, self.assets.volume);
             if !game_over {
                 self.dam.draw_all(&mut self.font, &view);
             }

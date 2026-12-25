@@ -56,8 +56,9 @@ ITEM_LIST, PL_LIST, IMP_LIST = 0x30, 0xB70, 0xCFC
 ORDER = [(10, 24), (13, 3), (11, 72), (12, 34), (14, 22), (0, 82), (1, 77), (2, 97), (3, 75), (4, 74),
          (5, 76), (6, 69), (7, 68), (8, 67), (9, 68)]
 FIRST = volume.DISC == "infection-jp"
+EARLY = volume.EARLY
 ROWS = {10: 23 if FIRST else 24, 11: 72, 12: 34, 13: 3, 14: 22, 15: 291}
-USE_ITEM = "ccUseItemRequest__FP6ccCharP6ccChari" + ("" if FIRST else "i")
+USE_ITEM = "ccUseItemRequest__FP6ccCharP6ccChari" + ("" if EARLY else "i")
 PLAYER_AI = 0x01031400      # Kite's ccAI, whose fields Japan's Vol. 1 reads inline
 IMPORTANT = (42, 43, 44, 45, 46, 47, 48, 49, 60, 61, 68, 69, 273, 274, 275, 276, 277, 278, 279, 280, 287, 288, 289,
              290)
@@ -78,7 +79,7 @@ def note_table(path, item):
     """The first table `ccUseItemRequest` builds (`lui`/`addiu`) where its
     `li item; beq` for important item `item` goes, in executable `path`."""
     prog = volume.program(path)
-    f = prog.symbol_named("ccUseItemRequest__FP6ccCharP6ccCharii")
+    f = prog.symbol_named(USE_ITEM) or prog.symbol_named("ccUseItemRequest__FP6ccCharP6ccCharii")
     ws = struct.unpack("<%dI" % (f.size // 4), prog.read(f.value, f.size))
     for k in range(len(ws) - 1):
         w, x = ws[k], ws[k + 1]
@@ -349,7 +350,7 @@ class ItemRuntime:
             "OpenInfo__9ccMessageFPcPcPcPcii": open_info,
             "Check__9ccMessageFi": queue("Check", 1),
             "Close__9ccMessageFv": lambda mm, *_: rec("Close"),
-            "CloseInsta%s__9ccMessageFv" % ("tnt" if FIRST else "nt"): lambda mm, *_: rec("CloseInstant"),
+            "CloseInsta%s__9ccMessageFv" % ("tnt" if EARLY else "nt"): lambda mm, *_: rec("CloseInstant"),
             "ccChangeCmndTarget__FP6ccChar": lambda mm, a, *_: rec("ccChangeCmndTarget", s32(a)),
             "effRemoveTrap__FPfii": lambda mm, p, a, b, *_: rec(
                 "effRemoveTrap", *[mm.load(p + 4 * i, 4) for i in range(4)], s32(a), s32(b)),
@@ -378,10 +379,11 @@ class ItemRuntime:
             "ccDeleteThread__FP6ccTscb": lambda mm, a, *_: rec("ccDeleteThread", s32(mm.load(a + 0x14, 4))),
             "ccCheckCameraDeg__FPfs": camera,
         }
-        # Japan's Vol. 1 asks Kite's ccAI itself, stops no event task and
-        # clears no condition, and has one item skill request of the three.
-        absent = ("ccDisableThEvent__Fv", "CheckControlMode__9ccSpcCharFv",
-                  "CheckSysMsgID__9ccSpcCharFv", "ccClearConditionAllEnemy__Fv", "CtrlAll__11ccDamUprStrFv") if FIRST else ()
+        # Japan's first two stop no event task and clear no condition; Vol. 1
+        # asks Kite's ccAI itself and has one item skill request of the three.
+        absent = ("ccDisableThEvent__Fv", "ccClearConditionAllEnemy__Fv") if EARLY else ()
+        if FIRST:
+            absent += ("CheckControlMode__9ccSpcCharFv", "CheckSysMsgID__9ccSpcCharFv", "CtrlAll__11ccDamUprStrFv")
         self.item_hooks = {sym(k): v for k, v in self.item_hooks.items() if k not in absent}
         # Mutation's remarks after an AI's use (unnamed in its code)
         for va_, (short, item) in volume.remarks().items():

@@ -44,7 +44,7 @@ answers the same way.
 
     python3 tools/test_event_vm.py                 the unit tests
     python3 tools/test_event_vm.py fixture         write crates/piney-event/tests/vm_fixture.txt
-                                                   (vm_fixture_jp.txt for Japanese Vol. 1)
+                                                   (vm_fixture_jp.txt for Japanese Vol. 1, _mut_jp for Vol. 2)
     python3 tools/test_event_vm.py openings        write PINEY_VOLUME's opening_fixture*.txt
                                                    (and work/analysis/openings/convert_*.txt)
 
@@ -53,8 +53,10 @@ frame counts. No script, message or label text goes in it.
 """
 
 import os
+import pickle
 import random
 import struct
+import subprocess
 import sys
 import unittest
 
@@ -66,7 +68,7 @@ import test_save_init_rs  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 FIXTURE = os.path.join(ROOT, "crates", "piney-event", "tests", "vm_fixture{}.txt")
-FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp"}
+FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp"}
 
 M32 = 0xFFFFFFFF
 M64 = (1 << 64) - 1
@@ -721,7 +723,7 @@ class GameEvents:
         m = self.m
         for name in self.SUB_STUBS:
             self.hook(name, lambda mm, *a: 0)
-        if volume.DISC != "infection-jp":
+        if not volume.EARLY:
             self.hook("ccGetDircPL__FPf", lambda mm, *a: 0)
         self.hook("ShowMap__9WORLD_MANFv", lambda mm, *a: 1)
         # The rooms are the runtime's, but RoomSelect and GoPrevRoom end in
@@ -991,7 +993,15 @@ def cleared_card(elf):
     Mutation or Outbreak save exists, so each earlier disc carries it on:
     its boot and CONVERT of the card before, then its story brought forward
     as the next disc's boot does, ccStartEvent(volumeNum + 1, 0) (MUT
-    0x001ca9d0: the main story replayed, clearFlag up to volumeNum)."""
+    0x001ca9d0: the main story replayed, clearFlag up to volumeNum).
+    Japan's discs do the same from a new game on Vol. 1, each in a process of
+    its own, since this module's layouts are PINEY_VOLUME's."""
+    if volume.JAPAN:
+        prev = JAPANESE[JAPANESE.index(volume.DISC) - 1]
+        card = subprocess.run([sys.executable, __file__, "cleared"], env=dict(os.environ, PINEY_VOLUME=prev),
+                              check=True, capture_output=True).stdout
+        import save
+        return save.Card(pickle.loads(card)), 0
     elfs = [volume.paths(n)[0] for n in volume.EXECUTABLES]
     prev = elfs[elfs.index(elf) - 1]
     if prev == volume.INF_ELF:
@@ -1005,6 +1015,22 @@ def cleared_card(elf):
     g.title_convert(card)
     g.m.call(g.sym("ccStartEvent__Fii"), (g.volume + 1, 0), limit=200_000_000)
     return written_card(prev, g.slot())
+
+
+JAPANESE = ("infection-jp", "mutation-jp")
+
+
+def write_cleared(out):
+    """This Japanese disc's cleared save on a card (cleared_card)."""
+    g = GameEvents(overlay="gcmn")
+    g.hook_play()
+    g.boot()
+    if volume.FIRST:
+        g.title_new_game()
+    else:
+        g.title_convert(cleared_card(ELF)[0])
+    g.m.call(g.sym("ccStartEvent__Fii"), (g.volume + 1, 0), limit=200_000_000)
+    out.write(pickle.dumps(written_card(ELF, g.slot())[0].files))
 
 
 def opening_run(kind, elf=ELF):
@@ -1121,6 +1147,11 @@ class Opening:
 OPENINGS = {
     # INFJ eventTblM101, event 1: Infection's without mail 320.
     "infection-jp": Opening(1, DESKTOP_ACTIONS, 90, (4, 5), ((3, 0), (1, 1), (3, 1)), 0x5, True),
+    # MUTJ eventTblM201 (0x003270d0), event 101: Mutation's, with mail 320
+    # (+0x70) and the board's news of the version for mail 374 and no
+    # grunty_mail.
+    "mutation-jp": Opening(101, ((3, "operate", 3), (40, "operate", 1), (45, "read", 320), (46, "read", 25),
+                                 (60, "operate", 0)), 90, (320, 25), ((3, 1), (1, 1), (0, 1)), 0x1, False),
     # INF eventTblM101 (0x00317ec0), event 1: block 0 at phase 0 mails 4, 5
     # and 320 (+0x42..+0x4a) and add_operate 1 except 1 (+0x36); block 1
     # (+0xae, repeatable) answers a held operation; block 2 (+0xc6) once
@@ -1365,7 +1396,7 @@ class EventVmTest(unittest.TestCase):
         plays in the setup's pass and answers the player."""
         self.check_opening("new")
 
-    @unittest.skipUnless(os.path.exists(CLEARED_INFECTION), "no cleared Infection save (work/savecards)")
+    @unittest.skipUnless(volume.JAPAN or os.path.exists(CLEARED_INFECTION), "no cleared Infection save (work/savecards)")
     def test_convert_desktop(self):
         """CONVERT on a later disc: the previous volume's cleared save
         (cleared_card) loaded and converted, then the same opening. On
@@ -1375,25 +1406,28 @@ class EventVmTest(unittest.TestCase):
         if self.g.volume == 1:
             self.skipTest("Infection has no CONVERT (its title never asks for proccess 4, 7 and 9)")
         new, flags = self.check_opening("convert")
-        if self.g.volume == 2:
+        if volume.DISC == "mutation":
             self.assertEqual(new, [374, 324, 25, 30])
             self.assertEqual(flags, 1 << 10 | 1)
 
 
 OPENING_FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", "opening_fixture{}.txt")
 CONVERT_FIXTURE = os.path.join(ROOT, "work", "analysis", "openings", "convert_{}.txt")
-SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}
+SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua",
+          "mutation-jp": "_mut_jp"}
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "cleared":
+        sys.exit(write_cleared(sys.stdout.buffer))
     if len(sys.argv) > 1 and sys.argv[1] == "fixture":
         with open(FIXTURE.format(FIXTURE_DISCS[volume.DISC]), "w") as f:
             sys.exit(write_fixture(f))
     if len(sys.argv) > 1 and sys.argv[1] == "openings":
         with open(OPENING_FIXTURE.format(SUFFIX[volume.DISC]), "w") as f:
             write_opening(f, "new")
-        if volume.NAME != "infection" and os.path.exists(CLEARED_INFECTION):
+        if volume.NAME != "infection" and (volume.JAPAN or os.path.exists(CLEARED_INFECTION)):
             os.makedirs(os.path.dirname(CONVERT_FIXTURE), exist_ok=True)
-            with open(CONVERT_FIXTURE.format(volume.NAME), "w") as f:
+            with open(CONVERT_FIXTURE.format(volume.DISC), "w") as f:
                 write_opening(f, "convert")
         sys.exit(0)
     unittest.main()

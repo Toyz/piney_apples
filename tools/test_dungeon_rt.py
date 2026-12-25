@@ -113,7 +113,7 @@ DG_SIZE = 0xD3910
 # floor count (+0x430: 10, area 125's 15), and the fields from object[10]
 # (Infection's +0xd3588) on sit 0xd2c30 lower. The harness keeps the blocks
 # at ARRAYS, below the heap.
-LATER = volume.NAME != "infection"
+LATER = volume.LATER
 # Japan's Vol. 1, the first program made: 82 story dungeons, no second dungeon
 # flag (`dungeonback`), no leaves.
 FIRST = volume.DISC == "infection-jp"
@@ -145,7 +145,8 @@ PLW = inf_va(0x00730300)
 # ccMenuCtrl's map status, and the function statics of DrawBG's scroll.
 MAP_STATUS = MENU + volume.menu_at(0x10)
 AREA_BAN = SAVE + volume.member("ccSaveData", 0x6548)
-BG_V, BG_INIT = ("v$8623", "init$8624") if FIRST else ("v$8917", "init$8918")
+BG_V, BG_INIT = (("v$8623", "init$8624") if FIRST else ("v$8799", "init$8800") if volume.EARLY
+                 else ("v$8917", "init$8918"))
 
 # The story areas whose dungeons GotoNextRoom has branches of its own for.
 SPECIAL_EVENTS = {16, 23, 25, 27, 46, 47, 48, 66, 71, 73, 77, 91, 101, 108}
@@ -227,7 +228,7 @@ class Game:
         m.store(self.sym("ccMenu"), 4, MENU)
         m.store(self.sym("g_entCtrl"), 4, ENT)
         m.store(PLW, 4, PLAYER)
-        m.store(self.sym("volumeNum"), 4, volume.number() if LATER else 1)
+        m.store(self.sym("volumeNum"), 4, volume.number())
         self.stem = None
         self.base = HEAP0
         self.names = {}
@@ -951,7 +952,7 @@ class Game:
         for off, v in ((0x28, 0), (0x40, 1), (0x30, last)):
             m.store(GAME + off, 4, v)
         m.store(WM + 0x100, 4, last)
-        if not FIRST:
+        if not volume.EARLY:
             m.store(WM + 0x164, 4, 0)
         for k in range(4):
             m.store(WM + 0x20 + 4 * k, 4, 0xDEADBEEF)
@@ -970,7 +971,7 @@ class Game:
         finally:
             del m.hooks[stop]
         rng = [m.load(self.sym("seed"), 4), m.load(self.sym("randcnt"), 4)]
-        return self.rvec(WM + 0x20), None if FIRST else m.load(WM + 0x164, 4), rng
+        return self.rvec(WM + 0x20), None if volume.EARLY else m.load(WM + 0x164, 4), rng
 
 
 @functools.lru_cache(maxsize=None)
@@ -1301,7 +1302,7 @@ class DungeonAgainstGame(unittest.TestCase):
             self.assertEqual((g.m.load(WM + 0x100, 4), g.m.load(WM + 0x58, 4)), (down, 0), what + ": lastRoom")
             mine = p.ask(f"back {down}")
             pos, back, field_rand = g.go_back(down)
-            self.assertEqual((mine["position"], back), (pos, None if FIRST else 1), what + ": GO(2) back up")
+            self.assertEqual((mine["position"], back), (pos, None if volume.EARLY else 1), what + ": GO(2) back up")
             self.assertEqual(mine["rng"], field_rand, what + ": fieldrand's seed (put back round the room)")
             self.assertEqual(pos, g.floors()[0]["start"][1], what + ": at startpos[1][0]")
             self.same_hits(mine["hits"], g.hit_list(), what + ": the room built back up")

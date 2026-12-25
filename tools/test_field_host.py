@@ -226,7 +226,7 @@ class FieldHostAgainstGame(unittest.TestCase):
             got = open(t.name).read()
         with open(FIXTURE) as f:
             want = f.read()
-        if volume.NAME == "infection":
+        if not volume.LATER:
             self.assertEqual(want, got)
             return
         # From Mutation on ChangeScene stores the town as the server (MUT

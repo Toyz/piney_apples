@@ -216,6 +216,8 @@ pub enum Held {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Magus {
     pub eff_dead: Option<i32>,
+    /// `m_animateDead`: his going, on Japan's Vol. 2.
+    pub animate_dead: Fade,
     pub animate_chase: Fade,
     pub act_cnt: i32,
     pub is_neutral_anm: i32,
@@ -260,6 +262,7 @@ impl Default for Magus {
     fn default() -> Magus {
         Magus {
             eff_dead: None,
+            animate_dead: Fade { transparency: ONE, ..Fade::default() },
             animate_chase: Fade { transparency: ONE, ..Fade::default() },
             act_cnt: 0,
             is_neutral_anm: 0,
@@ -1240,7 +1243,8 @@ fn on_needle(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     }
 }
 
-/// `OnThinkDie` (0x004a2200): the dead effect, then exit once it ends.
+/// `OnThinkDie` (0x004a2200): the dead effect, then exit once it ends. On
+/// Japan's Vol. 2 he fades out over 30 frames before he goes.
 fn on_die(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     match b.act_proccess {
         0 => {
@@ -1249,12 +1253,24 @@ fn on_die(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             b.move_spd = 0;
             b.move_vector = VF0;
             x.eff_dead = Some(b.begin_dead_effect(cx, 0x451c_4000, 0x451c_4000));
+            if cx.early() {
+                x.animate_dead.set(ONE, 0, 0x41f0_0000);
+            }
             b.act_proccess += 1;
         }
         1 if x.eff_dead.is_some() && !b.effects.enabled(x.eff_dead) => {
             x.eff_dead = None;
             b.act_proccess += 1;
-            b.exit = 1;
+            if !cx.early() {
+                b.exit = 1;
+            }
+        }
+        2 if cx.early() => {
+            b.transparency = x.animate_dead.transparency;
+            b.set_transparency = x.animate_dead.transparency;
+            if x.animate_dead.animate() {
+                b.exit = 1;
+            }
         }
         _ => {}
     }
@@ -1693,7 +1709,7 @@ fn on_laser(b: &mut BossBase, x: &mut Magus, l: &mut Laser, cx: &mut Cx) {
                 b.lock_player(cx, true);
                 b.erase_cmnd_target(cx);
                 cx.cursor(true);
-                cx.out(Out::Cinema(Some(9)));
+                cx.cinema(9);
                 cx.cams().change(CamId::Event);
                 x.cam_id = 3;
                 b.move_vector = VF0;
@@ -1757,7 +1773,7 @@ fn on_laser(b: &mut BossBase, x: &mut Magus, l: &mut Laser, cx: &mut Cx) {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             change_action(b, x, cx, act::NEUTRAL, 3, true);
-            cx.out(Out::Cinema(None));
+            cx.cinema_off();
             b.act_proccess += 1;
         }
         _ => {}
@@ -1784,7 +1800,8 @@ fn setup_laser_shock(l: &mut Laser) {
 
 /// `OnThinkRise` (0x004a3fd0): the leaves about to burst lift Magus to
 /// 5000; the flash, boss skill 10 at 300/7 a leaf, one leaf burst every 5
-/// frames.
+/// frames. On Japan's Vol. 2 the skill waits for the last burst
+/// ([`end_fire`]) and counts each leaf as it goes.
 fn on_rise(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
     let me = cx.me;
     match b.act_proccess {
@@ -1801,7 +1818,7 @@ fn on_rise(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
                 b.lock_player(cx, true);
                 b.erase_cmnd_target(cx);
                 cx.cursor(true);
-                cx.out(Out::Cinema(Some(10)));
+                cx.cinema(10);
                 cx.out(Out::SeNote { se: 61, note: 36 });
             }
             b.move_vector[2] = 0x437a_0000;
@@ -1829,17 +1846,16 @@ fn on_rise(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
                 cx.out(Out::FlashFade { t_in: 60, t_out: 60, hold: None, colour: 0x80e0_ffff });
                 // The count's loop never steps its leaf: leaf 0, twelve
                 // times over.
-                if let Some(p) = ls.parts.first() {
-                    for _ in 0..LEAVES {
-                        if p.b.base.exit == 0 && p.x.drop != 0 && p.x.explode == 0 {
-                            x.explode_leaf_num += 1;
-                        }
+                if !cx.early() {
+                    if let Some(p) = ls.parts.first()
+                        && p.b.base.exit == 0
+                        && p.x.drop != 0
+                        && p.x.explode == 0
+                    {
+                        x.explode_leaf_num += LEAVES as i32;
                     }
+                    burst_damage(b, x, cx);
                 }
-                let mut sk: SkillParam = BossBase::skill(cx, 10);
-                sk.atk = (300 * x.explode_leaf_num / 7) as i16;
-                let tp = b.target_pos;
-                b.skill_damage_with(cx, tp, &sk);
                 b.act_proccess += 1;
             }
             if b.act_count == 5 {
@@ -1848,12 +1864,35 @@ fn on_rise(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
                     let p = &ls.parts[k];
                     if p.b.base.exit == 0 && p.x.drop != 0 && p.x.explode == 0 {
                         leaf::order(ls, k, 26, b, x, cx);
+                        if cx.early() {
+                            x.explode_leaf_num += 1;
+                        }
                         break;
                     }
                 }
             }
         }
     }
+}
+
+/// Boss skill 10 at 300/7 a burst leaf, on the target.
+fn burst_damage(b: &mut BossBase, x: &Magus, cx: &mut Cx) {
+    let mut sk: SkillParam = BossBase::skill(cx, 10);
+    sk.atk = (300 * x.explode_leaf_num / 7) as i16;
+    let tp = b.target_pos;
+    b.skill_damage_with(cx, tp, &sk);
+}
+
+/// The last burst leaf gone: Magus comes down (act 28) and his blur back;
+/// on Japan's Vol. 2 the bursts' damage lands now (`OnFireEnd`, MUTJ gcmn
+/// 0x00479620).
+pub(crate) fn end_fire(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
+    x.explosion = 0;
+    change_action(b, x, cx, act::FALL, 3, true);
+    if cx.early() {
+        burst_damage(b, x, cx);
+    }
+    cx.out(Out::Blur(Set::Abgr(BLUR)));
 }
 
 /// `OnThinkFall` (0x004a4460): down at 50 to the height it rose from, 30
@@ -1885,7 +1924,7 @@ fn on_fall(b: &mut BossBase, x: &mut Magus, ls: &mut Leaves, cx: &mut Cx) {
             b.entry_cmnd_target(cx);
             cx.cursor(false);
             cx.scene.chars[me].pos[2] = 0;
-            cx.out(Out::Cinema(None));
+            cx.cinema_off();
             if ls.dropped() == LEAVES {
                 for p in &mut ls.parts {
                     p.x.drop = 0;
@@ -1918,11 +1957,6 @@ pub(crate) fn on_exit_leaf(b: &mut BossBase, x: &mut Magus, ls: &Leaves, cx: &mu
 /// countdown.
 pub(crate) fn begin_rise(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
     change_action(b, x, cx, act::RISE, 3, true);
-}
-
-/// The last burst's `ChangeAction(28, 3, 4)` on the body.
-pub(crate) fn begin_fall(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
-    change_action(b, x, cx, act::FALL, 3, true);
 }
 
 // --- CalcCamera -------------------------------------------------------------------------------

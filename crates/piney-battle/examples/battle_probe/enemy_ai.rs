@@ -304,6 +304,7 @@ pub(crate) fn read_enemy(t: &mut Toks) -> Result<(Enemy, OnChar), Error> {
     e.move_flag = ((f >> 3) & 3) as u8;
     e.mad_flag = f & 0x20 != 0;
     e.virus_flag = f & 0x40 != 0;
+    on.virus = e.virus_flag;
     e.opt_flag0 = f & 0x80 != 0;
     e.opt_flag1 = f & 0x100 != 0;
     e.ene_type = t.arg::<i16>()?;
@@ -360,8 +361,8 @@ pub(crate) fn read_enemy(t: &mut Toks) -> Result<(Enemy, OnChar), Error> {
 
 /// The words of `ccEnemy` the port keeps on the enemy's character only:
 /// `affectType`, `affectParam[0]`, `affectPerson` (sent, where the caller
-/// knows it), `affectFlag` (`spc_flag::AFFECT`) and `drainFlag`
-/// (`enemy_flag::DRAIN`).
+/// knows it), `affectFlag` (`spc_flag::AFFECT`), and the copies of
+/// `drainFlag` and `virusFlag` in `enemy_flag`.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct OnChar {
     ty: i16,
@@ -369,6 +370,7 @@ pub(crate) struct OnChar {
     by: Option<usize>,
     flag: bool,
     drain: bool,
+    virus: bool,
 }
 
 impl OnChar {
@@ -379,6 +381,7 @@ impl OnChar {
             by: c.affect.person,
             flag: c.enemy_affected(),
             drain: c.enemy_drained(),
+            virus: c.spc_char.enemy_flags & enemy_flag::VIRUS != 0,
         }
     }
 
@@ -388,8 +391,9 @@ impl OnChar {
         c.affect.param[0] = self.p0;
         c.affect.person = self.by.or(c.affect.person);
         c.spc_char.flags = (c.spc_char.flags & !spc_flag::AFFECT) | if self.flag { spc_flag::AFFECT } else { 0 };
-        let d = c.spc_char.enemy_flags & !enemy_flag::DRAIN;
-        c.spc_char.enemy_flags = d | if self.drain { enemy_flag::DRAIN } else { 0 };
+        let d = c.spc_char.enemy_flags & !(enemy_flag::DRAIN | enemy_flag::VIRUS);
+        c.spc_char.enemy_flags =
+            d | if self.drain { enemy_flag::DRAIN } else { 0 } | if self.virus { enemy_flag::VIRUS } else { 0 };
     }
 }
 

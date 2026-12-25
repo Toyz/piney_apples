@@ -146,13 +146,13 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                         refuse(m, 1);
                     } else if useful == 2 {
                         m.menu_status = 3;
-                        let first = x.texts.volume.first();
+                        let (first, early) = (x.texts.volume.first(), x.texts.volume.early());
                         if cat == 15 && it.id == GRUNTY_FLUTE {
                             if g.area == 1 && !first && (g.field == 13 || g.field == 67) {
                                 refuse(m, 4);
                             } else if g.in_battle != 0 {
                                 refuse(m, 5);
-                            } else if g.area == 1 && first {
+                            } else if g.area == 1 && early {
                                 // ccUseItemRequest picks the Grunty.
                                 m.proccess += 1;
                             } else if g.area == 1 {
@@ -184,7 +184,7 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = important_list_fit(m, x);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let me = x.world.player().map_or(0, |p| p.handle);
-            if x.texts.volume.first() {
+            if x.texts.volume.early() {
                 // Any key item used shuts the menu.
                 crate::menus::useitem::call(m, x, me, it.code(), crate::menus::useitem::Resume::Shut);
                 return Flow::Done;
@@ -465,7 +465,7 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let name = x.texts.items.item_name(i32::from(it.cat), i32::from(it.id));
         push_slot(x.texts.volume, &mut buf, &name);
         let grey = key_item_greyed(x, it);
-        if x.texts.volume.first() {
+        if x.texts.volume.early() {
             // A bit a place in the list, as on ITEM.
             let bit = 1u32.wrapping_shl(k as u32);
             m.reverse_head = if grey { m.reverse_head | bit } else { m.reverse_head & !bit };

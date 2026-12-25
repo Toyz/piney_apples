@@ -1948,7 +1948,8 @@ fn motion(cx: &mut Cx, me: usize) {
 /// `firstTime`: every 180th `cycle` he may choose an art or spell, then the
 /// normal attack starts within `armsRange`, a skill within its `triggerRange`.
 /// Returns 1 done, -1 out of range, 0 unable (the rules: docs/engine/battle.md).
-/// In Japan's Vol. 1 (gcmn 0x005404b0) it is a member's.
+/// In Japan's Vol. 1 (gcmn 0x005404b0) it is a member's; Vol. 2 (0x0056cfa0)
+/// asks once, first, whether he is able.
 pub fn attack(ctx: &mut ai::Ctx, me: usize, tp: usize, _n: i32) -> i32 {
     from_spc(ctx.scene, ctx.crew, me);
     if ctx.t.volume.first() {
@@ -1969,6 +1970,10 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
         let c = &ctx.scene.chars[me];
         ai::check_action(c, c.spc_char.act_num, n, ctx.t.volume)
     };
+    let early = ctx.t.volume.early();
+    if early && !can(ctx, 3) {
+        return 0;
+    }
     let mut s0 = 1;
     let mut item = false;
     let cycle = ctx.crew.spc.get(&me).map_or(0, |s| s.cycle);
@@ -1976,7 +1981,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
     if crate::chara::cmod(cycle, 180) == 0
         && c[cond::CONFUSION] == 0
         && c[cond::CHARM] == 0
-        && (can(ctx, 6) || can(ctx, 7))
+        && (early || can(ctx, 6) || can(ctx, 7))
         && ctx.check_skill_mask(me) & 3 != 0
     {
         let r = ctx.select_attack_skill(me, tp);
@@ -1992,7 +1997,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
     let dead1 = ctx.scene.chars[tp].cond[cond::DEAD] == 1;
     let range = |t: &Tables, sid: i32| t.skill(sid).is_some_and(|k| skill::range_check(k, dist));
     if s0 == 1 {
-        if !can(ctx, 3) {
+        if !early && !can(ctx, 3) {
             return 0;
         }
         if ctx.scene.chars[me].skill_id == 1 {
@@ -2019,7 +2024,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
         let target = ctx.scene.chars[me].target_char;
         request(ctx, me, target, s0);
     } else if item {
-        if !can(ctx, 7) {
+        if !early && !can(ctx, 7) {
             return 0;
         }
         let sk = ctx.t.item(s0).map_or(0, |p| p.skill_id);
@@ -2033,7 +2038,7 @@ fn attack_body(ctx: &mut ai::Ctx, me: usize, tp: usize) -> i32 {
         ctx.use_item(me, s0, Some(tp));
         from_spc(ctx.scene, ctx.crew, me);
     } else {
-        if !can(ctx, 6) {
+        if !early && !can(ctx, 6) {
             return 0;
         }
         if !range(ctx.t, s0) {

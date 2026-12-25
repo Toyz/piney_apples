@@ -430,9 +430,9 @@ fn held(list: impl Iterator<Item = Item>) -> i32 {
 }
 
 /// The counts at the page's top: carried of 40, stored of 99 (none on
-/// Japan's Vol. 1).
+/// Japan's Vols. 1 and 2).
 fn counts(m: &mut MenuCtrl, x: &Ctx) {
-    if x.texts.volume.first() {
+    if x.texts.volume.early() {
         return;
     }
     font_type(&mut m.font, 1);
@@ -454,9 +454,9 @@ fn counts(m: &mut MenuCtrl, x: &Ctx) {
 }
 
 /// How far above its row an item's icon stands: at the row itself on
-/// Japan's Vol. 1.
+/// Japan's Vols. 1 and 2.
 pub(crate) fn icon_up(x: &Ctx) -> i32 {
-    if x.texts.volume.first() { 0 } else { 2 }
+    if x.texts.volume.early() { 0 } else { 2 }
 }
 
 /// `BuyMenuDisp`.
@@ -814,7 +814,7 @@ fn grey_full(m: &mut MenuCtrl, x: &Ctx, h: Haven, list: &[Item]) {
 /// `ItemDepositMenu` and `ItemDrawMenu`: an item moved between the bag
 /// and Elf's Haven's storage (99 of a kind at most on either side), the
 /// same code with the two sides swapped. The rows the other side cannot
-/// take are greyed, but on Japan's Vol. 1; the move adds first, then
+/// take are greyed, but on Japan's Vols. 1 and 2; the move adds first, then
 /// deletes. The steps are in docs/engine/field-ui.md (Elf's Haven).
 fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
     let i = m.cur();
@@ -847,7 +847,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             }
             let list = haven_list(m, x, h, true);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            if !x.texts.volume.first() {
+            if !x.texts.volume.early() {
                 grey_full(m, x, h, &list);
             }
             if x.pad.push.bits() & 0x10 != 0 && (0..10).contains(&it.cat) {
@@ -926,7 +926,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
             m.init_cursors();
-            if !x.texts.volume.first() {
+            if !x.texts.volume.early() {
                 m.reverse_head = 0;
             }
             m.proccess += 1;
@@ -977,9 +977,9 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         10 if m.menu_status == 0 => {
             let k = i32::from(m.wait_count).clamp(0, help.len() as i32 - 1) as usize;
             let l = help[k].clone();
-            // Store Items shows two lines alone, Japan's Vol. 1 the third
-            // of "99 of it there" too.
-            let two = h == Haven::Store && (!x.texts.volume.first() || k == 2);
+            // Store Items shows two lines alone, Japan's Vols. 1 and 2 the
+            // third of "99 of it there" too.
+            let two = h == Haven::Store && (!x.texts.volume.early() || k == 2);
             open_info(m, x, [Some(&l[0]), Some(&l[1]), (!two).then_some(&l[2][..])]);
             m.proccess += 1;
         }

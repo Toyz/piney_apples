@@ -66,10 +66,11 @@ from test_effect_rs import ELF, ISO, ONE, TARGET, EffectMachine, fb, hexs  # noq
 PROFILE = os.environ.get("PINEY_PROFILE", "debug")
 EXAMPLE = os.path.join(TARGET, PROFILE, "examples", "boss_probe")
 FIRST = volume.DISC == "infection-jp"
+EARLY = volume.EARLY
 MGR = 0x01A00000                # _g_bossEffManager (0x1038 bytes)
 # Its slots (on Japan's Vol. 1 no cinema stands before them), and where an
 # effect keeps its vtable (there two words of its base are missing).
-SLOTS, EFF_VT = (MGR + 48, 4) if FIRST else (MGR + 52, 12)
+SLOTS, EFF_VT = (MGR + 48, 4) if EARLY else (MGR + 52, 12)
 SCFADE = 0x01A02000             # a stand-in ccScFade
 MGR_P, SCFADE_P = inf_va(0x00378BBC), inf_va(0x00378968)
 LIGHT_VT = inf_va(0x00376700)           # ccBossEffLight's vtable
@@ -187,7 +188,7 @@ class BossFx(EffectMachine):
         m.hooks[sym("GetSubstAdrsF__5ccAnmFPCcb")] = subst
         m.hooks[sym("Duplicate__5ccObjFUi")] = lambda mm, *a: 0
         self.meteor_vt = sym("__vt__25ccBossEffMeteoriteMissile")
-        self.ball_vt = -1 if FIRST else sym("__vt__20ccBossEffMagicalBall")
+        self.ball_vt = -1 if EARLY else sym("__vt__20ccBossEffMagicalBall")
         self.hell_vt = sym("__vt__18HellSpecialExpress") if volume.NAME == "quarantine" else -1
         self.hell_obj = None
         self.missile_vts = {sym("__vt__19ccBossEffIceMissile"), sym("__vt__25ccBossEffLightningMissile"),
@@ -920,7 +921,7 @@ class BossEffectsAgainstGame(unittest.TestCase):
                 counts[case[0]] = counts.get(case[0], 0) + len(frames)
         print("\nframes " + " ".join("%s %d" % kv for kv in sorted(counts.items())), file=sys.stderr)
 
-    @unittest.skipIf(FIRST, "nothing makes it on Japan's Vol. 1")
+    @unittest.skipIf(EARLY, "nothing makes it on Japan's first two")
     def test_gorre_flash(self):
         """Gorre's Kerse's FinalPhotonFlash: the sprite shrinking onto the
         target (its scale, colour, palette and depth test), its sounds, the

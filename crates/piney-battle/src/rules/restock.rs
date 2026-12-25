@@ -3,7 +3,8 @@
 //! when a town is reached from a field or dungeon, and `SetTradeItemTown`
 //! (INF main 0x001767a0), the trade lists. Mutation and Outbreak run the
 //! same code over their longer tables (21 members, 20 trading members and
-//! 54 NPCs, the last ones in the save's extension).
+//! 54 NPCs, the last ones in the save's extension). Japan's Vol. 1 (INFJ
+//! main 0x001739f0) restocks the lists and offers no pick of the town's.
 
 use piney_data::save::{SaveData, by_id, offset};
 use piney_data::tables::types::ItemList;
@@ -59,12 +60,14 @@ fn put(save: &mut SaveData, at: usize, e: ItemList) {
     save.set_u8(at + 3, e.num as u8);
 }
 
-/// What `SetSpcItemTown` never sells: the Health Drink to Resurrect and
-/// Mage's Soul to Recovery Drink (category 10, rows 0-5 and 18-23), the
-/// Sprite Ocarina (13/1), and member 1's Aromatic Grass (14/10).
-fn kept_for_good(member: i32, e: ItemList) -> bool {
+/// What `SetSpcItemTown` never sells: the Health Drink to Resurrect
+/// (category 10, rows 0-5) and member 1's Aromatic Grass (14/10); after
+/// Japan's Vol. 2 also Mage's Soul to Recovery Drink (rows 18-23) and the
+/// Sprite Ocarina (13/1).
+fn kept_for_good(volume: Volume, member: i32, e: ItemList) -> bool {
     match (e.category, e.id) {
-        (10, 0..6 | 18..24) | (13, 1) => true,
+        (10, 0..6) => true,
+        (10, 18..24) | (13, 1) => !volume.early(),
         (14, 10) => member == 1,
         _ => false,
     }
@@ -90,13 +93,13 @@ pub fn set_spc_item_town(save: &mut SaveData, volume: Volume) {
         let carried = slots().filter(|&at| entry(save, at).category >= 0).count();
         for _ in KEPT..carried {
             // The cheapest of what may be sold (the last of equal prices).
-            let pick = slots().map(|at| entry(save, at)).filter(|&e| e.category >= 0 && !kept_for_good(m, e)).fold(
-                None,
-                |best: Option<(i32, ItemList)>, e| {
+            let pick = slots()
+                .map(|at| entry(save, at))
+                .filter(|&e| e.category >= 0 && !kept_for_good(volume, m, e))
+                .fold(None, |best: Option<(i32, ItemList)>, e| {
                     let price = item_price(volume, i32::from(e.category), i32::from(e.id));
                     if price <= best.map_or(GOLD_MAX, |(p, _)| p) { Some((price, e)) } else { best }
-                },
-            );
+                });
             let Some((price, e)) = pick else { break };
             let got = save.i32(gold).wrapping_add(i32::from(e.num).wrapping_mul(price) / 2);
             save.set_i32(gold, got.min(GOLD_MAX));
@@ -120,6 +123,7 @@ pub fn set_spc_item_town(save: &mut SaveData, volume: Volume) {
 /// slot, for the members (16 slots) and the NPCs (15); then each NPC, on
 /// an odd `rand()`, offers in its last slot a piece of category
 /// `rand() % 10` near Kite's own ([`town_pick`]) unless its list has it.
+/// Japan's Vol. 1 has the 16th trade too and no pick.
 /// `server` is the scene's (`ccGame` +0x1c); `rand` is newlib's.
 pub fn set_trade_item_town(save: &mut SaveData, volume: Volume, server: i32, rand: &mut impl FnMut() -> i32) {
     let t = newgame::of(volume);
@@ -128,6 +132,10 @@ pub fn set_trade_item_town(save: &mut SaveData, volume: Volume, server: i32, ran
     }
     for (k, trades) in t.npc_trade.iter().enumerate() {
         let list = by_id::npc_trade_list(k);
+        if volume.first() {
+            restore(save, list, trades.iter().take(NPC_TRADES + 1));
+            continue;
+        }
         restore(save, list, trades.iter().take(NPC_TRADES));
         if rand() & 1 == 0 {
             continue;
@@ -175,8 +183,12 @@ fn town_pick(save: &SaveData, volume: Volume, server: i32, cat: i32, rand: &mut 
 
 /// `f_limitTbl[10 + server]` (`[15 + server]` for category 2): Kite's
 /// piece is looked for among the first this many rows of its ladder, and
-/// the pick is held at this row, so rows 0 to it can be given.
+/// the pick is held at this row, so rows 0 to it can be given. Japan's
+/// Vol. 1 picks nothing.
 pub fn town_pick_limit(volume: Volume, server: i32, cat: i32) -> i32 {
+    if volume.first() {
+        return 0;
+    }
     let slot = crate::rules::spring::limit_slot(server, true, cat);
     let limits = fieldui::of(volume).f_limit;
     usize::try_from(slot).ok().and_then(|k| limits.get(k)).map_or(0, |&n| i32::from(n))

@@ -13,7 +13,7 @@ use piney_gen::context::Gen;
 use piney_gen::volume::{self, Region, Volume};
 use piney_gen::{carry, dwarf, japan, render, syms};
 
-const USAGE: &str = "usage: piney-gen gen [--group G] [--check] | show GROUP [--volume INF|MUT|OUT|QUA|INFJ] [--full] | carry|syms [--volume MUT|OUT|QUA] [--check] | places --volume INFJ [--check]";
+const USAGE: &str = "usage: piney-gen gen [--group G] [--check] | show GROUP [--volume INF|MUT|OUT|QUA|INFJ|MUTJ] [--full] | carry|syms [--volume MUT|OUT|QUA] [--check] | places --volume INFJ|MUTJ [--check]";
 
 /// The command; a fault in the discs or the manifest is said, and the run
 /// ends with status 2.

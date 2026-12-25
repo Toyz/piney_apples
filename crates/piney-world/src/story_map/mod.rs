@@ -252,9 +252,8 @@ pub struct StageByte {
 }
 
 /// What a story map is: its class, the fields and games `GO(1)` makes it
-/// for, its file, whose statics tables it reads, the stage its class's
-/// names are written for, its clear colour, how the party stands, its
-/// doors (from block 0, or -1 the constructor's, and from any other), its
+/// for, its file, the stage its class's names are written for, its clear
+/// colour, how the party stands, its doors (from block 0, or -1 the constructor's, and from any other), its
 /// blocks, the constructor's own start after the first block, its systems
 /// beside the blocks', and what of it outlives the scene. One `static` a
 /// map, so a def is its address.
@@ -268,9 +267,6 @@ pub struct StoryMapDef {
     pub first: bool,
     /// The stream (+0x1a4); empty for none (the ending's).
     pub file: piney_data::keyed::Name,
-    /// Infection's (of the disc's region) for the classes that read them
-    /// on every disc, None the disc's own.
-    pub tables: Option<Game>,
     pub stage: Option<piney_data::keyed::Name>,
     /// `ccSys.bgColor` as the class leaves it.
     pub clear: [u8; 3],
@@ -295,7 +291,7 @@ impl PartialEq for StoryMapDef {
 
 impl Eq for StoryMapDef {}
 
-/// What `EVENTAREA` gives every map: every disc, the disc's tables, black,
+/// What `EVENTAREA` gives every map: every disc, black,
 /// the others behind the leader, doors that do nothing, one empty block.
 pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea,
@@ -303,7 +299,6 @@ pub const BASE_STORY_MAP: StoryMapDef = StoryMapDef {
     games: &Game::ALL,
     first: false,
     file: "",
-    tables: None,
     stage: None,
     clear: [0; 3],
     spread: Spread::About(StartSpread::BEHIND),
@@ -452,7 +447,6 @@ impl StoryArea {
         };
         let mut cx = BuildCx {
             archive: env.archive,
-            tables: def.tables.map_or(env.volume, |g| env.volume.sibling(g)),
             volume: env.volume,
             file: &file,
             stem: def.file,
@@ -493,7 +487,6 @@ impl StoryArea {
         let archive = self.archive.clone();
         let mut cx = BuildCx {
             archive: &archive,
-            tables: self.def.tables.map_or(volume, |g| volume.sibling(g)),
             volume,
             file: &file,
             stem: self.def.file,

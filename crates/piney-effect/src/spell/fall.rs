@@ -218,7 +218,8 @@ fn delay(cx: &Cx, level: i32) -> i16 {
 }
 
 /// A meteor: `FallSystem`'s throw at count 20 (and on). Vol. 1 of Japan
-/// spreads them over a big target as over a small one, and has no ceiling.
+/// spreads them over a big target as over a small one; neither it nor its
+/// Vol. 2 has the ceiling.
 fn throw(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize, t: CharRef, attr: i32) {
     let s: Spell = cx.spells.runs[k].clone();
     let aim = s.aim(cx.assets.volume);
@@ -239,7 +240,7 @@ fn throw(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize, t: CharRef, attr: i32) {
     p[3] = ONE;
     let top = ee::add(p[2], ee::add(0x43fa_0000, ee::add(zz, cx.host.char_height(t))));
     p[2] = top;
-    if !cx.first() && !ee::lt(top, 0x4461_0000) {
+    if !cx.early() && !ee::lt(top, 0x4461_0000) {
         let (area, dungeon, field_type) = cx.host.area();
         if (field_type == 4 && dungeon == 0) || area == 2 {
             p[2] = 0x445e_8000;

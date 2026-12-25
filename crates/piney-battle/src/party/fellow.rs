@@ -607,9 +607,10 @@ impl Frame<'_> {
 
     /// `ccFellow::Main()` (gcmn 0x0041b5f0): the member's frame (see the
     /// module's table). Japan's Vol. 1 (gcmn 0x003fbe40) looks at a member
-    /// falling, called back or leaving before it places him.
+    /// falling, called back or leaving before it places him; neither it nor
+    /// Vol. 2 (0x004188b0) clears the weapon's effect.
     pub fn main(&mut self, me: usize) {
-        let first = self.first();
+        let (first, early) = (self.first(), self.t.volume.early());
         sync_in(self.scene, self.crew, me);
         let w = ((self.scene.chars[me].spc_char.flags >> flag::WEAPON_SHIFT) as i32) << 30 >> 30;
         if w == -1 {
@@ -675,11 +676,11 @@ impl Frame<'_> {
             let dead = self.scene.chars[me].cond[cond::DEAD];
             let s = self.sp(me);
             let arms =
-                (drawn || first) && (dead == 0 || ((s.ghost || first) && dead == 4)) && !matches!(s.act_num, 12..=14);
+                (drawn || early) && (dead == 0 || ((s.ghost || first) && dead == 4)) && !matches!(s.act_num, 12..=14);
             if arms {
                 self.out.push(Out::ArmsEffect);
-            } else if !first {
-                self.out.push(Out::ClearArmsEffect);
+            } else {
+                self.clear_arms();
             }
         }
         let s = self.spc(me);
@@ -867,7 +868,8 @@ impl Frame<'_> {
     /// Whether the member is too far from Kite for its move to be checked:
     /// over 7000 in a field that is no event area. Japan's Vol. 1 measures
     /// between the two bodies in every scene, and takes a Kite who is on
-    /// no command list for far.
+    /// no command list for far; its Vol. 2 (gcmn 0x0056f700) asks in every
+    /// scene too.
     fn far(&mut self, me: usize) -> bool {
         let volume = self.t.volume;
         let c = &self.scene.chars[me];
@@ -882,7 +884,7 @@ impl Frame<'_> {
                 let k = &self.scene.chars[k];
                 sub(flat(crate::geom::vsub(k.pos_p, pos)), add(k.base().width, width))
             })
-        } else if self.game.area == 1 && !self.world.event_area() {
+        } else if (self.game.area == 1 || volume.early()) && !self.world.event_area() {
             flat(pos)
         } else {
             return false;
@@ -982,8 +984,8 @@ impl Frame<'_> {
 
     /// Action's first part: the normal attack against what it should not
     /// hit, a requested skill started, the combo run, a skill's end. Japan's
-    /// Vol. 1 starts a skill whatever has become of its target, and tells
-    /// the party of a swing's damage alone.
+    /// Vol. 1 starts a skill whatever has become of its target, Vol. 2 at one
+    /// already down, and Vol. 1 tells the party of a swing's damage alone.
     fn skill_state(&mut self, me: usize) {
         let c = &self.scene.chars[me];
         if c.skill_id == 1
@@ -1006,7 +1008,7 @@ impl Frame<'_> {
         let st = self.scene.chars[me].skill_status;
         if st & 1 != 0 {
             let sid = self.scene.chars[me].skill_id;
-            if sid != 180 && !self.first() && !self.target_up(me) {
+            if sid != 180 && !self.first() && !self.aimed(me) {
                 self.cancel(me);
                 self.scene.chars[me].spc_char.attack = 0;
                 return;
@@ -1085,7 +1087,7 @@ impl Frame<'_> {
                         self.face_target(me);
                         self.spc(me).move_flag = false;
                         self.announce(me, 1);
-                    } else if a < 7 && !self.first() {
+                    } else if a < 7 && !self.t.volume.early() {
                         self.scene.chars[me].spc_char.attack = 3;
                     }
                 }
@@ -1121,11 +1123,16 @@ impl Frame<'_> {
         c.spc_char.attack = 0;
     }
 
-    /// A combo's next swing needs the target up (there, for Japan's Vol. 1)
-    /// and in reach; otherwise the attack is called off (`attack` 0).
-    fn combo_reach(&mut self, me: usize) -> bool {
+    /// The target is up, or, for Japan's Vols. 1 and 2, there at all.
+    fn aimed(&self, me: usize) -> bool {
         let there = self.sp(me).target_char.is_some_and(|t| self.scene.listed(t));
-        if !(there && self.first() || self.target_up(me)) || !self.in_arms(me) {
+        there && self.t.volume.early() || self.target_up(me)
+    }
+
+    /// A combo's next swing needs the target ([`Fellow::aimed`]) in reach;
+    /// otherwise the attack is called off (`attack` 0).
+    fn combo_reach(&mut self, me: usize) -> bool {
+        if !self.aimed(me) || !self.in_arms(me) {
             self.cancel(me);
             self.scene.chars[me].spc_char.attack = 0;
             return false;
@@ -1354,10 +1361,11 @@ impl Frame<'_> {
     /// The transfer acts' fades: out (12: the effect and off the collision
     /// at frame 1, faded by frame 41, done at 141), in (13: the effect at
     /// frame 30, or 0 for a warp; faded in over 50-70, 20-40 for a warp). A
-    /// ghost fades from and to half, in Japan's Vol. 1 as the living do.
+    /// ghost fades from and to half, in Japan's Vols. 1 and 2 as the living
+    /// do.
     fn transfer(&mut self, me: usize) {
         let a = self.sp(me).act_num;
-        let ghost = self.sp(me).ghost && !self.first();
+        let ghost = self.sp(me).ghost && !self.t.volume.early();
         let n = self.sp(me).act_cnt;
         if a == act::TRANSFER_IN {
             let warp = self.field.warp_flag;

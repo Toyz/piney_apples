@@ -47,6 +47,7 @@ use piney_battle::rules::damage::{self, Attack, Roll};
 use piney_battle::rules::drain;
 use piney_battle::rules::exp;
 use piney_battle::rules::flow::{self, SkillRun};
+use piney_battle::rules::restock;
 use piney_battle::rules::skill;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
@@ -568,6 +569,14 @@ enum Req {
         base: i32,
         seed: u64,
     },
+    /// Reaching a town on a save of these words: the party's kit, else the
+    /// trade lists.
+    Restock {
+        kit: bool,
+        server: i32,
+        save: Counted<(usize, u32)>,
+        seed: u64,
+    },
     /// A scene's characters, then a rule run on it: see [`SceneOp`].
     Scene {
         scene: Rec<Scene>,
@@ -972,6 +981,23 @@ fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>,
             let mut rng = Rand(seed);
             let v = exp::area_item(tables, item, kind, &area, &mut rng);
             format!("{{\"ret\":{},\"rand\":{}}}", v, rng.0)
+        }
+        Req::Restock { kit, server, save: Counted(words), seed } => {
+            let mut save = SaveData::new();
+            for (at, w) in words {
+                save.record_mut()[at..at + 4].copy_from_slice(&w.to_le_bytes());
+            }
+            let before = save.clone();
+            let mut rng = Rand(seed);
+            if kit {
+                restock::set_spc_item_town(&mut save, tables.volume);
+            } else {
+                restock::set_trade_item_town(&mut save, tables.volume, server, &mut || rng.rand());
+            }
+            let bytes = before.record().iter().zip(save.record()).enumerate();
+            let changed: Vec<String> =
+                bytes.filter(|(_, (a, b))| a != b).map(|(at, (_, b))| format!("[{at},{b}]")).collect();
+            format!("{{\"changed\":[{}],\"rand\":{}}}", changed.join(","), rng.0)
         }
         Req::Scene { scene: Rec(s), op } => scene_request(tables, s, op),
         Req::EnemyAi(r) => enemy_ai::handle(r, tables),

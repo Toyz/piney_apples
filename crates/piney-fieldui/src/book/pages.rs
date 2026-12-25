@@ -225,9 +225,9 @@ fn help(m: &mut MenuCtrl, x: &Ctx, b: &Book, msg: &BookMsg, k: usize, text: Vec<
 }
 
 /// `countStopMsg[volumeNum - 1]` in `BookCounterStopHelpMsg`'s third
-/// string, while `wait` is 0; Japan's Vol. 1 in its second, at once.
+/// string, while `wait` is 0; Japan's Vols. 1 and 2 in its second, at once.
 fn counter_stop(m: &mut MenuCtrl, x: &Ctx, b: &Book, env: &Env) {
-    if b.wait != 0 && !env.first {
+    if b.wait != 0 && !env.early {
         return;
     }
     let text = usize::try_from(env.volume.number() - 1)
@@ -235,10 +235,10 @@ fn counter_stop(m: &mut MenuCtrl, x: &Ctx, b: &Book, env: &Env) {
         .and_then(|k| env.t.count_stop.get(k).copied().flatten())
         .map(encode)
         .unwrap_or_default();
-    help(m, x, b, &env.t.counter_stop_help, if env.first { 2 } else { 3 }, text);
+    help(m, x, b, &env.t.counter_stop_help, if env.early { 2 } else { 3 }, text);
 }
 
-/// How wide Japan's Vol. 1 takes `text` to be: `strlen / 2` glyphs of 14.
+/// How wide Japan's Vols. 1 and 2 take `text` to be: `strlen / 2` glyphs of 14.
 fn cells(text: &str) -> i32 {
     (encode(text).len() / 2) as i32 * 14
 }
@@ -268,7 +268,7 @@ fn disp01(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     let area_w = width(x, &encode(t.area_msg));
     // Where the two counts stand.
     let (areas_x, time_x) =
-        if env.first { (cells(t.area_msg) + 14, cells(t.time_msg) + 14) } else { (area_w + 14, area_w - 18) };
+        if env.early { (cells(t.area_msg) + 14, cells(t.time_msg) + 14) } else { (area_w + 14, area_w - 18) };
     b.at(2, x0 + areas_x, y0);
     b.over_colour(2);
     b.text(draws, 2, env.number(&format!("{areas:5}"), t.cnt0), env.number_kt());
@@ -298,7 +298,7 @@ fn disp01(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     if b.help_disp != 0 && b.sel == 1 {
         if b.count_over == 0 {
             let cnt3 = encode(t.cnt3);
-            let line = if env.first { [short, cnt3].concat() } else { [&cnt3[..], &short, b"."].concat() };
+            let line = if env.early { [short, cnt3].concat() } else { [&cnt3[..], &short, b"."].concat() };
             help(m, x, b, &t.help11, 2, line);
         } else {
             counter_stop(m, x, b, env);
@@ -369,7 +369,7 @@ fn disp02(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     title(b, m, t.title2, draws);
     let (y, w, _) = Book::ofs(m, b.ty);
     let (x0, y0) = (Book::left(w) + 28, y + 50);
-    let num_x = if env.first {
+    let num_x = if env.early {
         x0 + cells(t.magic_circle_all_open_msg)
     } else {
         x0 + width(x, &encode(t.magic_circle_all_open_msg2)) + 28
@@ -415,9 +415,9 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             b.cur_x = x0;
             b.cur_y = yy;
         }
-        // Japan's Vol. 1 writes the number with the name and the count apart,
+        // Japan's Vols. 1 and 2 write the number with the name and the count apart,
         // America the number and the count over the name.
-        let (row, count_x, count) = if env.first {
+        let (row, count_x, count) = if env.early {
             let row = [format!("{:03}:", j + 1).as_bytes(), &e.name].concat();
             (full_width(&row), 182, env.number(&format!("{:2}", e.kill_cnt), t.cnt0))
         } else {
@@ -439,7 +439,7 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     b.check_value[1] = if all { 999_999_999 } else { 0 };
     b.at(0, x0, y0);
     b.over_colour(0);
-    let gap = if env.first { "" } else { "       " };
+    let gap = if env.early { "" } else { "       " };
     let of = env.number(&format!("{gap}{slain:4}/{}", super::ENEMIES), "");
     b.text(draws, 0, [encode(t.enemy_list), of].concat(), env.number_kt());
     if b.sel == 0 {
@@ -449,7 +449,7 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     if b.help_disp != 0 && b.sel == 0 {
         if b.count_over == 0 {
             let l1 = counted(env, t.enemy_list_msg0, slain, t.enemy_list_msg1);
-            let l2 = (!env.first).then(|| encode(t.enemy_list_msg2));
+            let l2 = (!env.early).then(|| encode(t.enemy_list_msg2));
             if b.msg_disp_flag == 0 {
                 help40(m, x, env, LIST_MODE, &[Some(l1), l2, None]);
             }
@@ -461,7 +461,7 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         let e = b.enemy_data.get(b.now as usize).cloned().unwrap_or_default();
         let slain = itoa_ns(e.kill_cnt);
         let (before, after, ok) = (encode(t.enemy_slain_msg0), encode(t.enemy_slain_msg1), encode(t.char_msg2));
-        let lines = if env.first {
+        let lines = if env.early {
             [Some([e.name, before].concat()), Some([full_width(&slain), after].concat()), Some(ok)]
         } else {
             [Some([&before[..], &e.name, b" ", &slain, &after].concat()), Some(ok), None]
@@ -476,7 +476,7 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
 
 /// A list row's button, under its help: what opens the row's sub-window.
 fn open_button(b: &mut Book, x: &Ctx, env: &Env) {
-    let (y, face) = if env.first { (416.0, 0) } else { (396.0, 3) };
+    let (y, face) = if env.early { (416.0, 0) } else { (396.0, 3) };
     b.button.dx = env.list_button_x();
     b.button.dy = y;
     crate::window::disp_button(&mut b.button, face, x.count, x.frame_rate);
@@ -485,7 +485,7 @@ fn open_button(b: &mut Book, x: &Ctx, env: &Env) {
 /// The button that goes back to a book's list, at `at`.
 fn back_button(b: &mut Book, x: &Ctx, env: &Env, at: (f32, f32)) {
     (b.button.dx, b.button.dy) = at;
-    crate::window::disp_button(&mut b.button, if env.first { 3 } else { 0 }, x.count, x.frame_rate);
+    crate::window::disp_button(&mut b.button, if env.early { 3 } else { 0 }, x.count, x.frame_rate);
 }
 
 /// Disp04 with its sub-window open: the enemy `now` from `enemyTbl`
@@ -511,7 +511,7 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     put(b, 2, (x0, y0 + 40), encode(t.enemy_data), Kt::SmallProportional);
     put(b, 3, (x0, y0 + 60), encode(t.enemy_level), Kt::SmallProportional);
     let level = row.map_or(0, |r| i32::from(r.param.base.level));
-    let wide = |text: Vec<u8>| if env.first { full_width_marks(&text) } else { text };
+    let wide = |text: Vec<u8>| if env.early { full_width_marks(&text) } else { text };
     put(b, 4, (x0 + 56, y0 + 60), wide(itoa(level)), Kt::SmallProportional);
     put(b, 5, (x0, y0 + 80), encode(t.enemy_hp), Kt::SmallProportional);
     let hp = row.map_or(0, |r| i32::from(r.param.max_hp));
@@ -588,7 +588,7 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
         &usize::try_from(server).ok().and_then(|k| t.server.get(k).copied().flatten()).map(encode).unwrap_or_default(),
     );
     for k in 0..3 {
-        if !env.first {
+        if !env.early {
             l2.push(b' ');
         }
         let id = i32::from(save.i16(at + 2 + 2 * k));
@@ -599,13 +599,13 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     let mut back = if env.later { b" ".to_vec() } else { Vec::new() };
     back.extend_from_slice(&encode(t.back_msg));
     let (mut l1, mut l2) = (encode(t.enemy_encount_msg0), l2);
-    if env.first {
+    if env.early {
         // "Last met at" follows the place.
         std::mem::swap(&mut l1, &mut l2);
     }
     help40(m, x, env, SUB_MODE, &[Some(l1), Some(l2), Some(back)]);
     // Mutation on moves it left to 55, as the list's moved right.
-    let button_x = match (env.first, env.later) {
+    let button_x = match (env.early, env.later) {
         (true, _) => 61.0,
         (_, true) => 55.0,
         _ => 71.0,
@@ -659,7 +659,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                     b.cur_y = yy;
                     b.button.dx = env.list_button_x();
                     b.button.dy = 394.0;
-                    crate::window::disp_button(&mut b.button, if env.first { 0 } else { 3 }, x.count, x.frame_rate);
+                    crate::window::disp_button(&mut b.button, if env.early { 0 } else { 3 }, x.count, x.frame_rate);
                     let lines = [help.str[1].map(encode), Some(encode(t.char_msg2)), help.str[3].map(encode)];
                     disp_help(m, x, help, &lines);
                 }
@@ -668,7 +668,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         1 => {
             // The headings' x, their second column's and the counts'.
             let (head_x, cnt_x, num_x) =
-                if env.first { (x0 - 14, x0 + 140, x0 + 126) } else { (x0, x0 + 126, x0 + 182) };
+                if env.early { (x0 - 14, x0 + 140, x0 + 126) } else { (x0, x0 + 126, x0 + 182) };
             for (k, (label, at)) in
                 [(t.puchi_list, (head_x, y0)), (t.puchi_name, (head_x, y0 + 20)), (t.puchi_cnt, (cnt_x, y0 + 20))]
                     .into_iter()
@@ -750,7 +750,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             b.check_value[0] = b.check_book_limit(env, 0, total);
             b.at(33, x0, y0);
             b.over_colour(33);
-            if env.first {
+            if env.early {
                 let sum = env.number(&format!("{total:6}"), t.puchi_num);
                 b.text(draws, 33, [encode(t.puchi_food_total), sum].concat(), Kt::SmallProportional);
             } else {
@@ -764,14 +764,14 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                 b.cur_y = y0;
             }
             if b.help_disp != 0 {
-                let button = (env.list_button_x(), if env.first { 416.0 } else { 396.0 });
+                let button = (env.list_button_x(), if env.early { 416.0 } else { 396.0 });
                 let back = Some(encode(t.back_msg));
                 if b.sel == 0 {
                     if b.count_over == 0 {
                         let (sum, what) = (env.count(total, t.puchi_num), encode(t.puchi_food_total2));
                         let sum = [sum, encode(t.cnt2)].concat();
                         back_button(b, x, env, button);
-                        let lines = if env.first {
+                        let lines = if env.early {
                             [Some(what), Some(sum), back]
                         } else {
                             [Some([sum, what].concat()), back, None]
@@ -788,7 +788,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
                     // `bookPuchiFood` alone.
                     let name = [gim_name(b.now), encode(t.puchi_food)].concat();
                     back_button(b, x, env, button);
-                    let lines = if env.first {
+                    let lines = if env.early {
                         [Some(name), Some(env.count(food(b.now), t.puchi_food_num)), back]
                     } else {
                         [Some(name), back, None]
@@ -802,7 +802,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             b.check_value[1] = if all { 999_999_999 } else { 0 };
             b.win.dx = piney_desktop::eef::from_int(left + 34);
             b.win.dy = piney_desktop::eef::from_int(y + 70);
-            crate::window::disp_line_h(&mut b.win, if env.first { 14 } else { 11 });
+            crate::window::disp_line_h(&mut b.win, if env.early { 14 } else { 11 });
         }
         _ => {}
     }
@@ -810,7 +810,7 @@ fn disp08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
 
 /// A list row's amount with its unit, which America writes in ASCII digits.
 fn amount(env: &Env, ascii: &str, unit: &str) -> Vec<u8> {
-    if env.first { env.number(ascii, unit) } else { [ascii.as_bytes(), &encode(unit)].concat() }
+    if env.early { env.number(ascii, unit) } else { [ascii.as_bytes(), &encode(unit)].concat() }
 }
 
 /// `msg`'s `DispMsg` with its three lines as given (the game patched
@@ -852,7 +852,7 @@ fn disp05(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         b.msg[name].set_colour(colour);
         b.text(draws, name, c.name.clone(), Kt::SmallProportional);
         let k = (i + pages) as usize;
-        b.at(k, x0 + if env.first { 168 } else { 154 }, yy);
+        b.at(k, x0 + if env.early { 168 } else { 154 }, yy);
         b.msg[k].set_colour(colour);
         b.text(draws, k, amount(env, &format!("{:7}", c.present), t.gp), env.number_kt());
         yy += 20;
@@ -866,7 +866,7 @@ fn disp05(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     b.check_value[0] = b.check_book_limit(env, 0, money);
     b.at(0, x0, y0);
     b.over_colour(0);
-    if env.first {
+    if env.early {
         let total = env.number(&format!(" {money:9}"), t.gp);
         b.text(draws, 0, [encode(t.present_total), total].concat(), Kt::SmallProportional);
     } else {
@@ -876,12 +876,12 @@ fn disp05(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         b.text(draws, 1, amount(env, &format!("{money:9}"), t.gp), Kt::SmallFixed);
     }
     // America ends its lines with a full stop.
-    let stop: &[u8] = if env.first { b"" } else { b"." };
+    let stop: &[u8] = if env.early { b"" } else { b"." };
     if b.help_disp != 0 && b.sel == 0 {
         if b.count_over == 0 {
             // BookHelp50's strings after these are left NULL.
             let (what, sum) = (encode(t.present_total2), env.count(money, t.gp));
-            let lines = if env.first {
+            let lines = if env.early {
                 [Some(what), Some([sum, encode(t.cnt2)].concat()), None]
             } else {
                 [Some([&what[..], &sum, stop].concat()), None, None]
@@ -906,7 +906,7 @@ fn disp05(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     }
     b.win.dx = piney_desktop::eef::from_int(left + 34);
     b.win.dy = piney_desktop::eef::from_int(y + 70);
-    crate::window::disp_line_h(&mut b.win, if env.first { 18 } else { 13 });
+    crate::window::disp_line_h(&mut b.win, if env.early { 18 } else { 13 });
 }
 
 /// `BookHelp50` with its three lines written, then `DispMsg`.
@@ -950,8 +950,8 @@ fn disp07(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     let save = &x.save.save;
     let counts = [0x7470, 0x7472, 0x7444].map(|a| i32::from(save.i16(a)));
     let encount = (t.encount_msg, t.encount_msg2);
-    // Japan's Vol. 1 says the springs' encounters in one line less.
-    let (num_x, met) = if env.first { (x0 + 168, 2) } else { (x0 + 182, 3) };
+    // Japan's Vols. 1 and 2 say the springs' encounters in one line less.
+    let (num_x, met) = if env.early { (x0 + 168, 2) } else { (x0 + 182, 3) };
     let rows = [
         (t.mush, &t.help70, met, y0 + 20, encount),
         (t.granpa, &t.help71, met, y0 + 40, encount),
@@ -994,7 +994,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             b.cur_y = yy;
         }
         // As book IV's rows.
-        let (row, count_x, count) = if env.first {
+        let (row, count_x, count) = if env.early {
             let row = [format!("{:02}:", idx + 1).as_bytes(), &c.name].concat();
             (full_width(&row), 168, env.number(&format!("{:2}", c.trade_num), t.cnt0))
         } else {
@@ -1024,7 +1024,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     b.at(l0, x0, yy);
     b.over_colour(l0);
     b.text(draws, l0, encode(t.char_list), Kt::SmallProportional);
-    let (friends_x, trades_x) = if env.first {
+    let (friends_x, trades_x) = if env.early {
         (cells(t.char_list) + 42, cells(t.trade_total) + 14)
     } else {
         let total_w = width(x, &encode(t.trade_total));
@@ -1079,7 +1079,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     if b.help_disp != 0 && b.sel == 2 {
         let n = itoa_ns(now.trade_num);
         let (msg2, msg3, ok) = (encode(t.trade_msg2), encode(t.trade_msg3), encode(t.char_msg2));
-        let lines = if env.first {
+        let lines = if env.early {
             [Some([now.name, msg2].concat()), Some([full_width(&n), msg3].concat()), Some(ok)]
         } else {
             [Some([&msg2[..], &n, &msg3, &now.name, b"."].concat()), Some(ok), None]
@@ -1091,7 +1091,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     }
     b.win.dx = piney_desktop::eef::from_int(left + 34);
     b.win.dy = piney_desktop::eef::from_int(y + 90);
-    crate::window::disp_line_h(&mut b.win, if env.first { 12 } else { 13 });
+    crate::window::disp_line_h(&mut b.win, if env.early { 12 } else { 13 });
 }
 
 /// Disp03 with its sub-window open: the character, "Online" while it is,
@@ -1103,7 +1103,7 @@ fn disp03_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     b.msg[1].set_colour(super::COL_TEXT);
     b.text(draws, 1, c.name.clone(), Kt::SmallProportional);
     if c.is_online > 0 {
-        b.at(2, x0 + if env.first { 126 } else { 196 }, y0);
+        b.at(2, x0 + if env.early { 126 } else { 196 }, y0);
         b.msg[2].set_colour(2);
         b.text(draws, 2, encode(t.on_line), Kt::SmallProportional);
     }
@@ -1201,8 +1201,8 @@ fn pad_control03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env) {
     let width = (b.ty * 3 + 1) as usize;
     if b.is_sub_win_open != 0 {
         if push & cancel != 0 {
-            // Japan's Vol. 1 is a cell wider while the items show.
-            m.book_ofs[width] = if env.first { m.book_ofs[width] - 1 } else { 19 };
+            // Japan's Vols. 1 and 2 are a cell wider while the items show.
+            m.book_ofs[width] = if env.early { m.book_ofs[width] - 1 } else { 19 };
             x.se(super::SE_BACK);
             b.cancel_flag = 1;
             b.is_sub_win_open = 0;
@@ -1239,7 +1239,7 @@ fn pad_control03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env) {
         return;
     }
     if push & x.save.ok() != 0 {
-        m.book_ofs[width] = if env.first { m.book_ofs[width] + 1 } else { 19 };
+        m.book_ofs[width] = if env.early { m.book_ofs[width] + 1 } else { 19 };
         x.se(super::SE_OPEN);
         b.is_sub_win_open = 1;
         b.key_wait = 0;
@@ -1343,10 +1343,11 @@ fn back08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, sel: i32) {
 /// with `keyWait`) and its list of the sixteen foods given (bounds 16;
 /// none above sets `keyWait` too); cancel back to the menu's food row.
 fn pad_control08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env) {
-    if env.first {
+    if env.volume.first() {
         pad_control08_first(b, m, x);
         return;
     }
+    let (grunties, foods) = if env.early { ((40, 16, 13), (30, 19, 12)) } else { ((40, 17, 13), (40, 17, 12)) };
     let push = x.pad.push.bits();
     let cancel = push & x.save.cancel() != 0;
     match b.is_sub_win_open {
@@ -1369,14 +1370,14 @@ fn pad_control08(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env) {
             }
             if b.sel == 0 {
                 x.se(super::SE_OPEN);
-                set_ofs(b, m, (40, 17, 13));
+                set_ofs(b, m, grunties);
                 b.is_sub_win_open = 1;
             } else {
                 b.sel = 0;
                 b.win_cursor.init(false);
                 b.scroll = FOOD_PAGE;
                 x.se(super::SE_OPEN);
-                set_ofs(b, m, (40, 17, 12));
+                set_ofs(b, m, foods);
                 b.is_sub_win_open = 2;
             }
             b.wait = 15;
@@ -1612,9 +1613,9 @@ fn flash() -> Vec<Step> {
 }
 
 /// `OpenInfo(head + number + tail, "", 0, 0)`: a reward's first window. On
-/// Japan's Vol. 1 the count stands in the second line, `over` after it.
+/// Japan's Vols. 1 and 2 the count stands in the second line, `over` after it.
 fn count_info(env: &Env, msg: &BookMsg, number: &[u8], over: &str) -> Step {
-    if env.first {
+    if env.early {
         let count = [full_width(number), encode(over)].concat();
         return Step::Info([msg.str[1].map(encode), Some(count), msg.str[3].map(encode)]);
     }
@@ -1643,12 +1644,12 @@ pub fn row_steps(b: &Book, env: &Env, save: &SaveData, row: Bookitem, sel: i32, 
     // Its strings as they stand.
     let as_is = |m: &BookMsg| Step::Info([1, 2, 3].map(|k| m.str[k].map(encode)));
     let comp = |m: &BookMsg| {
-        if env.first { as_is(m) } else { Step::Info([Some(line(m, 1)), Some(Vec::new()), None]) }
+        if env.early { as_is(m) } else { Step::Info([Some(line(m, 1)), Some(Vec::new()), None]) }
     };
     let count = |m: &BookMsg, over: &str| count_info(env, m, &n, over);
     // A count line with the message's third string as the window's second.
     let count3 = |m: &BookMsg, over: &str| match count(m, over) {
-        Step::Info([l, _, _]) if !env.first => Step::Info([l, Some(line(m, 3)), None]),
+        Step::Info([l, _, _]) if !env.early => Step::Info([l, Some(line(m, 3)), None]),
         step => step,
     };
     let mut out = flash();

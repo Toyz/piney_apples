@@ -328,7 +328,7 @@ fn common(m: &mut MenuCtrl, x: &mut Ctx) {
 
 /// The card slots' window, in cells.
 fn slots_wide(x: &Ctx) -> i16 {
-    if x.texts.volume.first() { 9 } else { 11 }
+    if x.texts.volume.early() { 9 } else { 11 }
 }
 
 /// `RecordMenuDisp`: the card slots (exceptionDisp 1) or the twelve files
@@ -367,8 +367,8 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                     );
                 }
                 m.kanji.dx = 53.0;
-                // "Slot" and its number: one text on Japan's Vol. 1.
-                if !x.texts.volume.first() {
+                // "Slot" and its number: one text on Japan's Vols. 1 and 2.
+                if !x.texts.volume.early() {
                     m.kanji.dy = from_int(s0 * 20 + 112);
                     m.kanji.make_packet(4);
                     m.kanji.dx = 149.0;

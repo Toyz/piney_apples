@@ -270,7 +270,7 @@ fn item_skill(
 fn info(i: Info, volume: Volume) -> String {
     let sep = |s: &str, n: i32| format!("<{s}:{n}>");
     match i {
-        Info::StatusUp { stat, amount } if volume.first() => format!(
+        Info::StatusUp { stat, amount } if volume.early() => format!(
             "[\"OpenInfo\",\"{}#{}{}\",0,0,0,-1,-1]",
             sep("statusUpStr", stat),
             amount.abs(),
@@ -285,7 +285,7 @@ fn info(i: Info, volume: Volume) -> String {
         Info::TrapDischarge => "[\"OpenInfo\",\"trapDischargeStr\",0,0,0,-1,-1]".into(),
         Info::ShowMap => "[\"OpenInfo\",\"showMapInfo\",0,0,0,-1,-1]".into(),
         Info::EpitaphUnknown => format!("[\"OpenInfo\",\"{}\",0,0,0,-1,-1]", sep("epitaphStr0X", 0)),
-        Info::InstallWarn if volume.first() => {
+        Info::InstallWarn if volume.early() => {
             format!("[\"OpenInfo\",\"{}\",\"{}\",0,0,-1,-1]", sep("installWarnStr", 0), sep("installWarnStr", 1))
         }
         Info::NoGrunty => format!(

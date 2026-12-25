@@ -479,12 +479,12 @@ impl Mailer {
         }
     }
 
-    /// `MoveLine(pos, line)` (0x0040cc10): a body's scroll. Japan's first
-    /// two volumes sound at its ends too.
+    /// `MoveLine(pos, line)` (0x0040cc10): a body's scroll. Japan's Vol. 1
+    /// sounds at its ends too.
     fn move_body(&mut self, x: &mut MailCtx, k: Keys, which: Scroll, line: i32) {
         self.gate(k);
         let mut pos = self.scroll(which);
-        let always = self.volume.revision() < Revision::Inf;
+        let always = self.first();
         if self.rep.step(&k, Buttons::UP.bits()) {
             if pos > 0 || always {
                 x.req.push(Request::Se(Se(6)));

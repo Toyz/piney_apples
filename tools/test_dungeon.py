@@ -40,14 +40,14 @@ ARRAYS = 0x01800000         # the arrays the later volumes' DUNGEON allocates
 # DUNGEON at that offset; "pointer" ones are allocated by the constructor,
 # (offset of the pointer, bytes per floor); "startpos" is the (up/down,
 # floor) stride of float startpos[..][..][4].
-LAYOUTS = {
-    # Infection: the DWARF of dungeon.cpp (docs/engine/dungeon.md).
-    1: {"size": 0xD3910, "floors": None,
-        "inline": {"realmap": 0x430, "room": 0x2F230, "rotate": 0x2F488, "pos": 0x2F6E0,
-                   "animidx": 0x30040, "startpos": 0x30590, "minimap": 0x306D0,
-                   "roomdata": 0x30894, "uproom": 0xD3538, "downroom": 0xD3560},
-        "pointer": {}, "startpos": (0xA0, 16)},
-}
+# Infection and Japan's Vols. 1 and 2: the DWARF of dungeon.cpp
+# (docs/engine/dungeon.md).
+INLINE = {
+    "size": 0xD3910, "floors": None,
+    "inline": {"realmap": 0x430, "room": 0x2F230, "rotate": 0x2F488, "pos": 0x2F6E0,
+               "animidx": 0x30040, "startpos": 0x30590, "minimap": 0x306D0,
+               "roomdata": 0x30894, "uproom": 0xD3538, "downroom": 0xD3560},
+    "pointer": {}, "startpos": (0xA0, 16)}
 # Mutation, Outbreak and Quarantine: read from each one's code, the same in
 # all three (MUT/OUT/QUA addresses).
 LATER = {
@@ -73,7 +73,6 @@ LATER = {
     # startpos[floors][2][4]: MakeRoom's `sll 5` per floor, +16 for the down stairs.
     "startpos": (16, 32),
 }
-LAYOUTS.update({2: LATER, 3: LATER, 4: LATER})
 
 
 class GameDungeon:
@@ -84,7 +83,8 @@ class GameDungeon:
         self.eemu = eemu
         self.data = data
         self.prog = data.p
-        self.layout = LAYOUTS[data.areas.volume]
+        # The discs whose DUNGEON has floors past ten allocate them.
+        self.layout = LATER if data.edit_floors[1] else INLINE
         self.m = eemu.Machine(self.prog)
         sym = self.prog.symbol_named
         self.sym = lambda n: sym(n).value        # noqa: E731
@@ -400,7 +400,8 @@ class TestDungeon(unittest.TestCase):
         symbols say: every room table's address and length, symroom,
         EditDungeon's 88 entries, ten floors, the byte at saveData+0x6772;
         from Mutation on 90 entries, area 125's 15 floors, the flag at
-        +0x5ec8; on Japan's Vol. 1 no second set, 82 entries, no flag."""
+        +0x5ec8; on Japan's Vol. 1 no second set, 82 entries, no flag; its
+        Vol. 2 as Infection."""
         p = self.data.p
         for name, (va, rows) in self.data.table_va.items():
             sym = p.symbol_named(name)
@@ -408,8 +409,8 @@ class TestDungeon(unittest.TestCase):
         first = volume.DISC == "infection-jp"
         self.assertEqual(len(self.data.table_va), 27 if first else 31)
         if not first:           # a local there, found by the code alone
-            self.assertEqual(self.data.symroom_va, inf_va(0x00696550))
-        if volume.NAME == "infection":
+            self.assertEqual(self.data.symroom_va, 0x00658FC0 if volume.EARLY else inf_va(0x00696550))
+        if not volume.LATER:
             self.assertEqual(self.data.edit_count, p.symbol_named("EditDungeon").size // 24)
             self.assertEqual(self.data.edit_floors, (10, {}))
             self.assertEqual(self.data.type_rule, ("none", None, None) if first else ("alt", 0x6772, None))

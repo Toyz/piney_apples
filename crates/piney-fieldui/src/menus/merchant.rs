@@ -194,7 +194,7 @@ pub fn pc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                         m.talk.talk_trade_flag = 0;
                         x.texts.talk.word(base.msg)
                     } else if talks(x.texts.volume, id) {
-                        m.talk.talk_num = if x.texts.volume.first() {
+                        m.talk.talk_num = if x.texts.volume.early() {
                             0
                         } else {
                             (m.rng.rand(&mut x.save.main.gens.rand) % 3) as i16
@@ -214,8 +214,8 @@ pub fn pc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     add_trade_count(x, base.types, id);
                 }
             }
-            // Japan's Vol. 1 chooses the trade the first time alone.
-            if (66..80).contains(&id) && (first || !x.texts.volume.first()) {
+            // Japan's Vols. 1 and 2 choose the trade the first time alone.
+            if (66..80).contains(&id) && (first || !x.texts.volume.early()) {
                 trading_line(m, x, &base, first);
                 m.lists[i].y = 2;
             }

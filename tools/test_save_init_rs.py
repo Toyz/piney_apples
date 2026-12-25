@@ -186,8 +186,13 @@ def game_new_game(parody):
         m.store(SAVE + 0x842B, 1, 1)
     m.call(p.symbol_named("NewGame__10ccSaveDataFi").value, [SAVE, 0])
     save = bytes(m.mem[SAVE:SAVE + SIZE])
+    # Kite's own level, which Japan's Vol. 2 keeps for InitSpcParam.
+    backup = p.symbol_named("levelBackup")
+    level = m.load(backup.value, 4) if backup else 0
     p, m = machine("gcmn")
     m.mem[SAVE:SAVE + SIZE] = save
+    if backup:
+        m.store(backup.value, 4, level)
     m.call(p.symbol_named("InitSpcParam__10ccSaveDataFv").value, [SAVE])
     m.store(SAVE + 0x6770, 1, 1)
     m.call(p.symbol_named("SetSpcBaseMsg__10ccSaveDataFv").value, [SAVE])
@@ -252,7 +257,7 @@ class InitAgainstGame(unittest.TestCase):
         self.assertEqual([m.load(SND + 4 * i, 4) for i in range(4)], list(BOOT_LEVELS))
         return boot_save()
 
-    @unittest.skipUnless(volume.NAME == "infection", "InitLaterVolumes runs the later discs' Init")
+    @unittest.skipUnless(not volume.LATER, "InitLaterVolumes runs the later discs' Init")
     def test_init(self):
         rng = random.Random(1)
         bases = [bytes(SIZE), bytes([0xFF]) * SIZE] + [bytes(rng.randrange(256) for _ in range(SIZE))

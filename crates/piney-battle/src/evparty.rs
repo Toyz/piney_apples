@@ -239,20 +239,26 @@ impl EvParty<'_> {
     /// off, `bodyHit` into the world (`HitEnable`) - and one in acts 9-11
     /// stands (act 2, old act -1); then `ccAI::ManualMode` when it has an
     /// AI: `manualSW`, `gDeg` its heading (`RAD2DEG`), `gRotSp` 64,
-    /// `remoteCmd` 0.
+    /// `remoteCmd` 0. Japan's Vol. 2 brings one already under manual control
+    /// and away (act 14) back without showing him yet.
     pub fn manual_mode_ai(&mut self, ch: usize, ev: i32) {
         if ev == 1 && !self.roster.party.annihilated(self.scene) {
             if self.scene.chars[ch].cond[cond::DEAD] != 0 {
                 let c = &mut self.scene.chars[ch];
                 c.cond[cond::DEAD] = 0;
-                c.spc_char.cloak = ONE;
                 c.spc_char.flags &= !spc_flag::GHOST;
+                let away = self.volume == Volume::MutJp
+                    && c.spc_char.act_num == 14
+                    && self.crew.ais.get(&ch).is_some_and(|a| a.manual_sw);
                 let s = self.crew.spc.entry(ch).or_default();
                 s.ghost = false;
-                let mut hit = s.body_hit;
-                self.world.hit_switch(ch, &mut hit, true);
-                self.crew.spc.entry(ch).or_default().body_hit = hit;
-                self.scene.chars[ch].spc_char.hit_enabled = hit.sw;
+                if !away {
+                    self.scene.chars[ch].spc_char.cloak = ONE;
+                    let mut hit = s.body_hit;
+                    self.world.hit_switch(ch, &mut hit, true);
+                    s.body_hit = hit;
+                    self.scene.chars[ch].spc_char.hit_enabled = hit.sw;
+                }
             }
             let act = self.scene.chars[ch].spc_char.act_num;
             if matches!(act, 9..=11) {

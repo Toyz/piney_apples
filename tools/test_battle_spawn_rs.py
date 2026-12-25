@@ -133,16 +133,18 @@ RACE_VTS = {inf_va(0x00376110) + 0x20 * i: k for i, k in enumerate(
     ("1", "2", "3", "4", "A", "B", "C", "D", "E", "F", "G", "H", "I", "K", "L", "P", "S", "T", "U", "V", "W",
      "Z"))}
 FIRST = EA.FIRST        # Japan's Vol. 1
+EARLY = volume.EARLY    # and its Vol. 2
 # the races races.rs constructs: all (but America's ccEnemyL type 3, rows
 # 203-206)
 BUILT = tuple(range(22))
-ELG = () if FIRST else range(203, 207)
+ELG = () if EARLY else range(203, 207)
 # where a race keeps its wc and dc (ccEnemyWeaponCtrl*, ccEnemyDustCtrl*)
-CTRL_AT = {"G": (0x364, None), "C": (0x368, None)} if FIRST else {"G": (0x374, 0x378), "C": (0x348, 0x34C)}
-CTRL_OF = (0x360, None) if FIRST else (0x340, 0x344)
+CTRL_AT = ({"G": (0x364, None), "C": (0x368, None)} if FIRST else
+           {"G": (0x360, None), "C": (0x348, None)} if EARLY else {"G": (0x374, 0x378), "C": (0x348, 0x34C)})
+CTRL_OF = (0x360, None) if FIRST else (0x340, None) if EARLY else (0x340, 0x344)
 # a race's first own member (ccEnemyG's gold, ccEnemyC's spin), and where
 # ccEnemyH and ccEnemyL keep a breath
-OWN_AT, BREATH_AT = (0x360, 0x364) if FIRST else (0x340, 0x348)
+OWN_AT, BREATH_AT = (0x360, 0x364) if FIRST else (0x340, 0x344 if EARLY else 0x348)
 SMOKE_AT = EA.at(0x256)
 ENEMY_INFLUENCE = inf_va(0x00432840)
 CIRCLE_FUNC = inf_va(0x00455820)            # ccEntryGimCircle
@@ -178,8 +180,9 @@ COUNTERS = (0x6864, 0x6866, 0x6868)
 PATNUM = 6
 PARTS = 128
 # ccEnemyG, the other races, ccEnemyL, the circle (on Japan's Vol. 1 every
-# race but the menhirs, the menhirs, the circle)
-OBJ_SIZES = {0x370, 0x360, 0x39F0} if FIRST else {0x380, 0x350, 0x3B0, 0x39F0}
+# race but the menhirs, the menhirs, the circle; on Vol. 2 ccEnemyG, the
+# others, the ones without a trail, the circle)
+OBJ_SIZES = {0x370, 0x360, 0x39F0} if FIRST else {0x370, 0x350, 0x340, 0x39F0} if EARLY else {0x380, 0x350, 0x3B0, 0x39F0}
 GIM_SIZE = 0x1F0                    # ccGimBox, ccGimIdol
 FOOD_SIZE = 0x240                   # ccGimFood
 ETC_SIZE = 0x270                    # ccGimEtc
@@ -1186,14 +1189,16 @@ class Harness:
         elif race == "G":
             fl = m.load(va + 0x340, 2)
             v += [fl & 0xF] + self.get(va + 0x342, "<hhh") + self.get(va + 0x348, "<4h")
-            v += self.get(va + 0x350, "<4I") + self.get(va + 0x360, "<4I") + [s32(m.load(va + 0x370, 4))]
+            v += self.get(va + 0x350, "<4I")
+            # no goldEscPos and goldEscCnt on Japan's Vol. 2
+            v += [0, 0, 0, F_ONE, 0] if EARLY else self.get(va + 0x360, "<4I") + [s32(m.load(va + 0x370, 4))]
         else:
             v += [0] * 17
         # ccEnemyC's spin, ccEnemyH's and L's breaths made, America's
         # ccEnemyL's four ccRandS (+0x390)
         v += [m.load(va + OWN_AT, 4) if race == "C" else 0,
               int(race in ("H", "L") and m.load(va + BREATH_AT, 4) != 0)]
-        v += list(self.get(va + 0x390, "<4h")) if race == "L" and not FIRST else [0] * 4
+        v += list(self.get(va + 0x390, "<4h")) if race == "L" and not EARLY else [0] * 4
         return v
 
     # the scene -----------------------------------------------------------------------
@@ -2122,14 +2127,14 @@ def check_dungeon_mc(checks, rnd):
         m.store(DUNG + 0x14, 4, story)
         m.store(DUNG + 0x3C, 4, counter)
         m.store(DUNG + 0x424, 4, GIMPOS)
-        if volume.NAME != "infection":       # ten floors (put_dungeon)
+        if volume.LATER:       # ten floors (put_dungeon)
             m.store(DUNG + 0x430, 4, 10)
         for k, s in enumerate(slots):
             a = GIMPOS + 0x30 * k
             h.put(a, "<4I", *s[:4])
             h.put(a + 0x20, "<bbb", *s[4:7])
         if edit is not None:
-            m.store(DUNG + (0x3351C if volume.NAME == "infection" else 0x934), 4, EDIT)
+            m.store(DUNG + (0x934 if volume.LATER else 0x3351C), 4, EDIT)
             m.store(EDIT + 0x10, 4, EDIT_ROWS)
             m.store(EDIT + 0x14, 4, len(edit))
             for k, r in enumerate(edit):
@@ -2704,10 +2709,12 @@ def motion_hooks(h):
             rec("ccEntryFlyFontNew", kind, value, next((va for va in H.addrs for p in at if va <= p < va + 0x360), 0))
         return 0
 
-    # the first disc has no dust controller: the races call the generator
+    # Japan's first two discs have no dust controller: the races call the
+    # generator
     own = {"ccEnemyGenerateDust__FiP15ccEnemyDustInfoP10ccEntryObj":
-           lambda mm, n, info, obj, *_: H.wcalls.append(["dustOf", g.name(obj), n, info]) or 0,
-           "ccEntryFlyFontNum__FiiPfffi": fly_num} if FIRST else {}
+           lambda mm, n, info, obj, *_: H.wcalls.append(["dustOf", g.name(obj), n, info]) or 0} if EARLY else {}
+    if FIRST:
+        own["ccEntryFlyFontNum__FiiPfffi"] = fly_num
     return own | {
         "ccLandHitCheck__FPfUi": land, "checkHitResultAttlibute__Fv": attr,
         "ccCheckCameraDeg__FPfs": camdeg, "ccGetCameraTransparency__FPfffff": camtr,
@@ -2771,7 +2778,7 @@ def enter_motion(h):
         a = h.sym(n)
         saved.setdefault(a, m.hooks.get(a))
         m.hooks[a] = f
-    if volume.NAME != "infection":      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
+    if volume.LATER:      # the AI's record of the hit (unnamed; Mutation 0x5c1a60)
         a, rec = volume.callee("Influence__FP6ccChar", 0), h.g.record
         saved.setdefault(a, m.hooks.get(a))
         m.hooks[a] = lambda mm, ai, v, *_: rec("NoteHit", ai, v)
@@ -2993,7 +3000,7 @@ def check_frame_enemies(checks, rnd):
                 va = h.addrs[i]
                 eid = s32(m.load(va + 0x244, 4))
                 kind = 0 if kill_at[i] == f else rnd.choice((0, 1, 1, 3) + ((2, 2, 2, 1) if eid in GOLD else ()))
-                if kind == 3 and (FIRST or eid in DRAINED):     # no drainFlag there
+                if kind == 3 and (EARLY or eid in DRAINED):     # no drainFlag there
                     kind = 0
                 a = b_ = 0
                 if kind == 0:
@@ -3325,7 +3332,7 @@ def put_dungeon(h, d):
     # From Mutation on DUNGEON allocates its floors: their number at +0x430
     # (75 gimPos slots each), rotate through a pointer at +0x7cc and edit
     # at +0x934.
-    later = volume.NAME != "infection"
+    later = volume.LATER
     rotate = ROTATE if later else DUNG + 0x2F488
     if later:
         m.store(DUNG + 0x430, 4, 10)

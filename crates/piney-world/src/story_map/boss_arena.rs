@@ -14,7 +14,7 @@ use glam::Mat4;
 use piney_data::classes::StoryMapGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Game;
+use piney_data::volume::{Game, Revision};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
@@ -84,7 +84,7 @@ pub const BG_COLOR: [u8; 3] = [0x1e, 0x1e, 0x1e];
 /// `SetFog(1500, 12000, 0, 70, 0x1e1e1e)`.
 pub const FOG: FogParams = FogParams { near: 1500.0, far: 12000.0, near_rate: 0.0, far_rate: 70.0, colour: [0x1e; 3] };
 
-/// `modelArray`: `EA_MODELTABLEB0` of Infection's tables, its `se1_5`
+/// `modelArray`: `EA_MODELTABLEB0`, its `se1_5`
 /// names the stage's (the constructor writes the field's two digits over
 /// characters 6 and 8: `MDL_se1_5fl0`); `DrawObj` on objLayer, `DrawFloor`
 /// on floorLayer, no fog.
@@ -112,6 +112,7 @@ static SCROLLS: ScrollsDef = ScrollsDef {
     first: None,
     mats: &[MatScroll::v(names::MAT_SE1_5CLO1, 0).before()],
     turns: None,
+    since: Revision::InfJp,
 };
 
 /// `eventareaB0Light`: the distant light, then the 19 omni lights, those
@@ -171,15 +172,13 @@ const STAGE: BlockDef = BlockDef {
 /// What every stage keeps across `NextStage`: the scroll, the fireflies.
 const ARENA_SYSTEMS: &[SystemDef] = &[SystemDef::Scrolls(&SCROLLS), SystemDef::Firefly2(&FIREFLIES_DEF)];
 
-/// `EVENTAREAB0` for field `n`: Infection's tables, its stage's file, the
-/// boss centred on `DMY_center01`; `fieldrand` (the fireflies, the
-/// bobbing) the game's one stream, which `GO(1)` does not seed.
+/// `EVENTAREAB0` for field `n`: its stage's file, the boss centred on
+/// `DMY_center01`; `fieldrand` (the fireflies, the bobbing) the game's one stream, which `GO(1)` does not seed.
 const fn arena(fields: &'static [i32], file: &'static str) -> StoryMapDef {
     StoryMapDef {
         class: StoryMapGameClass::Eventareab0,
         fields,
         file,
-        tables: Some(Game::Infection),
         stage: Some(NAMES),
         clear: BG_COLOR,
         blocks: &[STAGE],
@@ -193,8 +192,8 @@ const fn arena(fields: &'static [i32], file: &'static str) -> StoryMapDef {
 pub static ARENA_1: StoryMapDef = arena(&[1], STAGES[1]);
 
 /// Skeith's arena on the Japanese Vol. 1 (gcmn 0x003e8670, `Draw`
-/// 0x003ea060): its clouds stand still, and the reflection model is made
-/// and never drawn, so Skeith's magic has no layer to switch.
+/// 0x003ea060): its clouds stand still, and the reflection model is one of
+/// the objects, so Skeith's magic has no layer to switch.
 pub static ARENA_FIRST: StoryMapDef = StoryMapDef {
     first: true,
     blocks: &[BlockDef {

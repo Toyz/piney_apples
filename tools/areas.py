@@ -84,7 +84,7 @@ class Data:
         base = p.symbol_named("eventAreaInfo").value
         self.events = [self.event_at(base + 0x54 * i) for i in range(num)]
         self.volume = p.u32(p.symbol_named("volumeNum").value)
-        self.japan = os.path.basename(elf_path).startswith("SLPS")
+        self.first = os.path.basename(elf_path) == "SLPS_251.21"  # Japan's Vol. 1
         self.substitutes = self.find_substitutes()
 
     def event_at(self, va):
@@ -275,11 +275,11 @@ def generate(data, a, b, c, server=0, volume=None, flag71=False):
                          ("item", "itemOfs"), ("type", "fieldType"), ("bgnum", "weather")):
             if info[src] != UNSET:
                 setattr(base, dst, info[src])
-        if not data.substitutes and not data.japan:
+        if not data.substitutes and not data.first:
             # Infection: the same two cases, inline. Its event 47 values
             # (78, 122) differ from the later substitute's (42, 122), but
-            # only apply from volume 3, which Infection never is. The
-            # Japanese Vol. 1 has neither case.
+            # only apply from volume 3, which Infection never is. Japan's
+            # Vol. 1 has neither case, its Vol. 2 both.
             if event["code"] == 71 and flag71:
                 base.enemyOfs = base.itemOfs = 119
             if event["code"] == 47 and volume >= 3:

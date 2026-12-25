@@ -97,7 +97,7 @@ impl MenuTail for Tail {
 
 /// `TalkMenu`.
 pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let first = x.texts.volume.first();
+    let volume = x.texts.volume;
     match m.proccess {
         0 => {
             if x.target.is_none() {
@@ -124,7 +124,7 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             } else if base.types & 8 != 0 {
                 if (66..80).contains(&id) {
                     trading_pc(m, x, &base);
-                } else if first {
+                } else if volume.early() {
                     // One table of lines by the story, `talkNum`'s of it.
                     let n = i32::from(talk_num(x, 0));
                     let tbl = tt.word(base.msg.wrapping_add((4 * (n + 1)) as u32));
@@ -168,7 +168,7 @@ pub fn talk_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Flow::Done
         }
         1 => {
-            if x.target.is_none() && !first {
+            if x.target.is_none() && !volume.first() {
                 return talk::close(m, x, Then::Nothing);
             }
             if m.msg_check(x) {
@@ -188,10 +188,10 @@ fn talkers(v: Volume) -> u32 {
 
 /// A trading PC's offer (0x0054df48 - 0x0054e3c0): the next of its three
 /// trades still open, in words; `tradeMenuHelp[6]` when none is. On Japan's
-/// Vol. 1 `PcMenu` chose the trade, and talking again tells the same one.
+/// Vols. 1 and 2 `PcMenu` chose the trade, and talking again tells the same one.
 fn trading_pc(m: &mut MenuCtrl, x: &mut Ctx, base: &talk::Base) {
     let id = i32::from(base.id);
-    if m.talk.talk_trade_flag == 0 && !x.texts.volume.first() {
+    if m.talk.talk_trade_flag == 0 && !x.texts.volume.early() {
         let mut v = i32::from(m.talk.talk_num);
         m.talk.talk_num = -1;
         for _ in 0..3 {
@@ -393,7 +393,7 @@ pub fn spc_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 /// Infection's worth bands for the thanks (`PresentMenu` 0x00554a68: 100,
 /// 5000, 10000, 20000); the later volumes' are `fieldui::gift_bands`.
 const INF_BANDS: [i32; 4] = [100, 5000, 10_000, 20_000];
-/// Japan's Vol. 1's (gcmn 0x00504078).
+/// Japan's Vols. 1 and 2's (INFJ gcmn 0x00504078).
 const FIRST_BANDS: [i32; 4] = [100, 5000, 10_000, 200_000];
 /// The friendship each band of thanks adds.
 const BAND_FRIENDSHIP: [i32; 5] = [1, 10, 20, 50, 100];
@@ -915,7 +915,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let base = talk::prev_base(m, x).unwrap_or_default();
             let sid = i32::from(base.id);
             let (worth, bands) = match GiftOrder::of(x.texts.volume) {
-                GiftOrder::GiveThenThank if x.texts.volume.first() => (inf_worth(x, sid, cat, id), FIRST_BANDS),
+                GiftOrder::GiveThenThank if x.texts.volume.early() => (inf_worth(x, sid, cat, id), FIRST_BANDS),
                 GiftOrder::GiveThenThank => (inf_worth(x, sid, cat, id), INF_BANDS),
                 GiftOrder::ThankThenGive => weighed_worth(x, sid, cat, id),
             };
@@ -1056,12 +1056,12 @@ fn add_spc_present(x: &mut Ctx, sid: i32, v: i32) {
 
 /// Infection's worth of a gift (proccess 6, 0x00554920): its price at the
 /// member's rate in tenths; Mia's Aromatic Grass (14/10) 50000. On Japan's
-/// Vol. 1 the members have no rates: the price alone.
+/// Vols. 1 and 2 the members have no rates: the price alone.
 fn inf_worth(x: &Ctx, sid: i32, cat: i32, id: i32) -> i32 {
     if bitem::gift_wanted(x.texts.volume, sid, cat, id) {
         return WANTED;
     }
-    if x.texts.volume.first() {
+    if x.texts.volume.early() {
         return price_of(x, cat, id);
     }
     price_of(x, cat, id).wrapping_mul(gift_rate(x, sid, cat, id)) / 10

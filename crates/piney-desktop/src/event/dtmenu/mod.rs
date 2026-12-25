@@ -40,8 +40,8 @@ pub const SE_MOVE: Se = Se(17);
 pub const SE_OK: Se = Se(18);
 pub const SE_BACK: Se = Se(19);
 /// Decide and back on the title screen (`ccGame.status == 1`): the
-/// title's own sounds. Japan's title has its own for the cursor too.
-pub const SE_TITLE_MOVE_JAPAN: Se = Se(6);
+/// title's own sounds. Japan's Vol. 1 has its own for the cursor too.
+pub const SE_TITLE_MOVE_FIRST: Se = Se(6);
 pub const SE_TITLE_OK: Se = Se(4);
 pub const SE_TITLE_BACK: Se = Se(7);
 /// The chosen row's colour on the title screen, where no select cursor is
@@ -744,9 +744,9 @@ impl DtMenu {
 
     /// `Select(0, 0)` (0x0016a900): up and down (repeat bits) move the
     /// current list's cursor over its `y` rows, wrapping, with sound 17
-    /// (6 on Japan's title).
+    /// (6 on the title of Japan's Vol. 1).
     fn select(&mut self, x: &mut MenuCtx) {
-        let moved = if self.title { self.volume.region().pick(SE_MOVE, SE_TITLE_MOVE_JAPAN) } else { SE_MOVE };
+        let moved = if self.title && self.volume.first() { SE_TITLE_MOVE_FIRST } else { SE_MOVE };
         let Some(l) = self.lists.get_mut(self.menu as usize) else { return };
         let n = l.count;
         if n <= 0 {

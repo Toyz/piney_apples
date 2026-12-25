@@ -48,6 +48,10 @@ EXPECT = {
     "infection-jp": (176, [(0x0033C550, 157), (0x0033C320, 39), (0x0033C2F0, 12)], 0x001A18B4,
                      (1766, 10892, 1798, 1635, 0, 134, 1762, 1040),
                      (("VOICE/EVVOL1.BIN", 249856, 521216), "VOICE/EVVOL1.BIN")),
+    # One language; America's Infection's instructions but its last three.
+    "mutation-jp": (187, [(0x0035BBF0, 165), (0x0035B980, 41), (0x0035B950, 12)], 0x001B54B4,
+                    (1903, 12980, 1999, 1862, 0, 142, 1966, 1477),
+                    (("VOICE/EVVOL2.BIN", 1296384, 211968), "VOICE/EVVOL2.BIN")),
 }
 FIRST = 100 * (volume.number() - 1) + 1
 
@@ -66,7 +70,7 @@ class TestEvScript(unittest.TestCase):
         self.assertEqual(len(set(v[0] for v in self.ev.events.values())), n)
         self.assertEqual(self.ev.events[FIRST][0], "eventTblM%d01" % volume.number())
         self.assertEqual(self.ev.events[406][0], "eventTblML006")
-        if volume.NAME == "infection":
+        if not volume.LATER:
             self.assertEqual(self.ev.events[1], ("eventTblM101", "MG0001 OPENING"))
 
     def test_names_and_extents_match_symbols(self):
@@ -79,16 +83,16 @@ class TestEvScript(unittest.TestCase):
         unnamed = 0
         for name, (va, shorts) in self.ev.bounds.items():
             at = p.symbol_at(va)
-            if at is None and volume.NAME != "infection":
+            if at is None and volume.LATER:
                 unnamed += 1
                 continue
             sym, off = at
-            got = (sym.name, off, sym.size) if volume.NAME == "infection" else (sym.name, off)
+            got = (sym.name, off) if volume.LATER else (sym.name, off, sym.size)
             self.assertEqual(got, (name, 0, 2 * shorts)[:len(got)])
-        self.assertEqual(unnamed, {"infection": 0, "mutation": 19, "outbreak": 40, "quarantine": 56}[volume.NAME])
+        self.assertEqual(unnamed, {"mutation": 19, "outbreak": 40, "quarantine": 56}.get(volume.DISC, 0))
 
     def test_message_counts_match_symbols(self):
-        if volume.NAME != "infection":
+        if volume.LATER:
             self.skipTest("only Infection's executable names the message arrays")
         p = self.ev.p
         for table in ("evMsgTbl", "evMsgTblp"):
@@ -109,7 +113,7 @@ class TestEvScript(unittest.TestCase):
         # there, and at every number to 156.
         self.assertEqual(self.ev.execute.has(134), volume.FIRST)
         # From Mutation on opcode 99 takes an operand and 168 is a case.
-        later = volume.NAME != "infection"
+        later = volume.LATER
         self.assertEqual(self.ev.ops.args(99), 1 if volume.FIRST else int(later))
         self.assertEqual(self.ev.ops.args(168), 0 if later else None)
 
@@ -159,7 +163,9 @@ class TestEvScript(unittest.TestCase):
         english, japanese = EXPECT[volume.DISC][4]
         self.assertEqual(self.ev.voice(FIRST, 1), english)
         self.assertEqual(self.ev.voice(FIRST, 1, english=False)[0], japanese)
-        self.assertIsNone(self.ev.voice(FIRST, 1, parody=True))    # Parody Mode mutes main events
+        # Parody Mode mutes main events; Japan's Vol. 2 has this line's anew.
+        parody = ("VOICE/EVVOL2P.BIN", 647168, 502720) if volume.DISC == "mutation-jp" else None
+        self.assertEqual(self.ev.voice(FIRST, 1, parody=True), parody)
 
     def test_against_game_code(self):
         # Every case's operand count is documented, and every script's block
@@ -189,9 +195,9 @@ class TestEvScript(unittest.TestCase):
 
         self.assertEqual(run(1, 3), {"0x5517": 0x80})                 # eventFlag[3] bit 63
         # partyMemberFlag and Exp; the Japanese Vol. 1 lets the member be
-        # called too, and locks the calls only in play.
+        # called too, and it and Vol. 2 lock the calls only in play.
         self.assertEqual(run(79, 3), {"0x2220": 8, "0x222c": 8, **({"0x2224": 8} if volume.FIRST else {})})
-        self.assertEqual(run(84), {} if volume.FIRST else {"0x2227": 0x80})    # partyMemberCall bit 31
+        self.assertEqual(run(84), {} if volume.EARLY else {"0x2227": 0x80})    # partyMemberCall bit 31
         self.assertEqual(run(96, 3, 2), {"0x7730": 2})                # spcParam[3].base.gold
         self.assertEqual(run(125, 3), {"0x2234": 8})                  # townMoveFlag
         self.assertEqual(run(138, 3, 2), {"0x64fb": 2})               # eventStatus[3] = 2
@@ -220,7 +226,7 @@ class TestEvScript(unittest.TestCase):
         tbl = demo.symbol_named("charTbl")
         # 21 characters from Mutation on (NewGame's count, volume.WALKERS).
         chars = JAPAN_CHARS if volume.JAPAN else INF_CHARS
-        chars += () if volume.NAME == "infection" else ("Tsukasa", "Subaru", "Sora")
+        chars += ("Tsukasa", "Subaru", "Sora") if volume.LATER else ()
         rows = volume.loop_rows(demo, "NewGame__10ccSaveDataFi", "charTbl")
         names = [demo.cstr(demo.u32(tbl.value + 92 * i)).decode("shift_jis") for i in range(rows)]
         self.assertEqual(tuple(names), chars)

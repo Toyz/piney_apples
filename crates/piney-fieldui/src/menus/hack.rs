@@ -768,32 +768,32 @@ fn hacked(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     x.req.push(Request::DeleteNoPartyMember);
     x.req.push(Request::GateHacked);
-    let first = m.volume.first();
-    if !first {
+    let early = m.volume.early();
+    if !early {
         x.req.push(Request::GateHackSound(2));
     }
     let v = (i32::from(x.save.save.i16(AREA_COUNT)) + 1).min(10000);
     x.save.save.set_i16(AREA_COUNT, v as i16);
     x.req.push(Request::GoToArea([m.temp[0], m.temp[1], m.temp[2]]));
-    if first {
+    if early {
         x.req.push(Request::GateHackSound(2));
     }
 }
 
 /// `GtHackMenuDisp`: the button bar under the screen, "Rotate",
-/// "Add/Subtract", "Execute", "Cancel" beside the pad's marks. On Vol. 1 of
-/// Japan in the large font, circle for "Execute" and cross for "Cancel".
+/// "Add/Subtract", "Execute", "Cancel" beside the pad's marks. On Japan's
+/// Vols. 1 and 2 in the large font, circle for "Execute" and cross for "Cancel".
 pub fn gt_hack_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let a = m.alpha;
-    let first = m.volume.first();
+    let early = m.volume.early();
     extract_menu(m, x.texts.hack.bar.clone());
-    if first {
+    if early {
         m.menu_kt = 1;
         set_clm_large(&mut m.kanji, 6, 0, 0, 1);
     } else {
         set_clm(&mut m.kanji, 12, 1);
     }
-    let (bar, dy) = if first { ([66.0, 194.0, 304.0, 416.0], 400.0) } else { ([68.0, 180.0, 314.0, 418.0], 402.0) };
+    let (bar, dy) = if early { ([66.0, 194.0, 304.0, 416.0], 400.0) } else { ([68.0, 180.0, 314.0, 418.0], 402.0) };
     let k = &mut m.kanji;
     k.set_colour(COL_TEXT);
     k.set_alpha(a);
@@ -806,7 +806,7 @@ pub fn gt_hack_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     set_type(w, 2);
     // The D-pad twice: its left and right lit by "Rotate", its up and down
     // by "Add/Subtract".
-    let pad = if first { 160.0 } else { 144.0 };
+    let pad = if early { 160.0 } else { 144.0 };
     w.set_colour(COL_SHORT);
     w.set_alpha(a);
     for (dx, dy, c) in [(32.0, 404.0, 20), (50.0, 404.0, 22), (pad + 9.0, 395.0, 21), (pad + 9.0, 413.0, 23)] {
@@ -820,7 +820,7 @@ pub fn gt_hack_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         (pad + 18.0, 404.0, 22),
         (41.0, 395.0, 21),
         (41.0, 413.0, 23),
-        (if first { 288.0 } else { 296.0 }, 402.0, x.texts.volume.region().pick(19, 16)),
+        (if early { 288.0 } else { 296.0 }, 402.0, x.texts.volume.region().pick(19, 16)),
         (400.0, 402.0, x.texts.volume.region().pick(16, 19)),
     ] {
         w.dx = dx;

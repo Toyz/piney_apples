@@ -1097,7 +1097,7 @@ class GameCtrlAgainstGame(unittest.TestCase):
             self.assertGreater(seen[k], 1000, k)
         # Japan's Vol. 1 has no menu_clear wait, and leaves plAttack alone
         # while Kite is held or down.
-        never = ("menu_clear", "cleared held", "cleared down") if volume.JAPAN else ()
+        never = ("menu_clear",) * volume.FIRST + ("cleared held", "cleared down") * volume.EARLY
         for k, v in seen.items():
             self.assertEqual(v, 0, k) if k in never else self.assertGreater(v, 0, k)
 

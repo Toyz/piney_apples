@@ -73,8 +73,8 @@ WM = 0x013B0000                 # worldman and its event area's stream
 SLAVES = 0x01400000             # operator new[]: the twelve ccBoss03Leaf
 PLW, PARTY = inf_va(0x007302E0), inf_va(0x00730310)
 MENU = 0x01020000               # test_battle's ccMenu
-BOSS_SIZE = 0x52A70
-LEAF_SIZE = 0x29810
+BOSS_SIZE = bb.size_of("ccBoss03", 0x52A70)
+LEAF_SIZE = bb.size_of("ccBoss03Leaf", 0x29810)
 
 # The stand-in effects' kinds (battle_probe's eff_num) and lives.
 WAVE, DEAD, NEEDLE, RING = 0, 5, 11, 12
@@ -196,9 +196,9 @@ class Game(bb.BossGame):
             for k in range(12):
                 lf = leaf_of(mm, k)
                 for j in range(2):
-                    if mm.load(lf + 0x294A0 + 4 * j, 4) == g:
+                    if mm.load(lf + bb.own("ccBoss03Leaf", 0x294A0) + 4 * j, 4) == g:
                         return ["marker", k, j]
-                if mm.load(lf + 0x29650, 4) == g:
+                if mm.load(lf + bb.own("ccBoss03Leaf", 0x29650), 4) == g:
                     return ["charge", k]
             return None
 
@@ -212,7 +212,7 @@ class Game(bb.BossGame):
             sync = mm.load(a + 0x18, 4)
             place = ["at"] + [mm.load(a + 0x60 + 4 * k, 4) for k in range(3)]
             if sync:
-                ks = [k for k in range(12) if leaf_of(mm, k) + 0x29420 == sync]
+                ks = [k for k in range(12) if leaf_of(mm, k) + bb.own("ccBoss03Leaf", 0x29420) == sync]
                 place = ["marker", ks[0]] if ks else ["?", sync]
             flags = mm.load(a + 4, 1)
             out.append(["particles", name, (param - base) // 0x38, [(f - ffb) // 0x20 for f in ffs if f],
@@ -309,7 +309,7 @@ def rnd_case(c, rnd):
 
 
 def leaf_of(m, k):
-    return m.load(BOSS + 0x290, 4) + LEAF_SIZE * k
+    return m.load(BOSS + bb.at(0x290), 4) + LEAF_SIZE * k
 
 
 def run_game(game, case):
@@ -338,12 +338,12 @@ def run_game(game, case):
     def leaf_hit(who, p0):
         # A leaf on the list, alive and shown.
         lf = leaf_of(m, who)
-        if listed(game, lf) and s16(m.load(lf + 8, 2)) == 0 and m.load(lf + 0x1D4, 1) == 0:
+        if listed(game, lf) and s16(m.load(lf + 8, 2)) == 0 and m.load(lf + bb.at(0x1D4), 1) == 0:
             bb.hit(game, lf, p0)
 
     def grow_now(who, p0):
-        m.store(BOSS + 0x526F4, 4, 0)
-        m.store(BOSS + 0x526F8, 4, 1)
+        m.store(BOSS + bb.own("ccBoss03", 0x526F4), 4, 0)
+        m.store(BOSS + bb.own("ccBoss03", 0x526F8), 4, 1)
     acts = {0: lambda who, p0: bb.hit(game, BOSS, p0), 1: lambda who, p0: bb.set_gauge(game, BOSS, p0),
             2: lambda who, p0: bb.affect(game, BOSS, 13), 3: lambda who, p0: bb.affect(game, BOSS, 21),
             4: lambda who, p0: bb.set_restore(game, BOSS, p0), 5: leaf_hit,
@@ -399,7 +399,8 @@ def fields(m, base, spec):
 # m_blurRad, m_blurScale, m_bNoLeaf, m_camCount, m_vecPrevLaser,
 # m_vecPrevDirc; ccBoss's actPos and actDirc, m_animateChase's fade,
 # stopTime, stopCounter, patIndex, patNum.
-MAGUS = ([(0x526C0, "i"), (0x526D0, "i"), (0x526D4, "i"), (0x526D8, "f"), (0x526DC, "i"), (0x526E0, "i"),
+MAGUS = bb.owned("ccBoss03", [
+          (0x526C0, "i"), (0x526D0, "i"), (0x526D4, "i"), (0x526D8, "f"), (0x526DC, "i"), (0x526E0, "i"),
           (0x526E4, "i"), (0x526E8, "i"), (0x526EC, "i"), (0x526F0, "i"), (0x526F4, "i"), (0x526F8, "i"),
           (0x526FC, "i"), (0x52700, "i"), (0x52704, "i"), (0x5270C, "i"), (0x52710, "i"), (0x52714, "i"),
           (0x5271C, "n"), (0x52720, "i"), (0x52724, "i"), (0x52728, "i"), (0x5272C, "i"), (0x52730, "f"),
@@ -411,7 +412,8 @@ MAGUS = ([(0x526C0, "i"), (0x526D0, "i"), (0x526D4, "i"), (0x526D8, "f"), (0x526
 # m_bExplode, m_fShockScale, m_transparency, m_transSpd, m_exitAlpha, the
 # marker's m_forbid, m_bInitAtOnce and fade, the burst's two DRAWSTATUS,
 # m_charge.
-LEAF = ([(0x2B8, "i"), (0x296B0, "i"), (0x296B4, "i"), (0x296B8, "i"), (0x296BC, "f"), (0x296C0, "f"),
+LEAF = bb.owned("ccBoss03Leaf", [
+         (0x2B8, "i"), (0x296B0, "i"), (0x296B4, "i"), (0x296B8, "i"), (0x296BC, "f"), (0x296C0, "f"),
          (0x296C4, "f"), (0x296C8, "f"), (0x296CC, "f"), (0x296D0, "v"), (0x297E0, "i"), (0x297E4, "i"),
          (0x297E8, "i"), (0x297EC, "i"), (0x297F0, "i"), (0x297F4, "i"), (0x297F8, "f"), (0x297FC, "f"),
          (0x29800, "f"), (0x29804, "f"), (0x29370 + 0x138, "i"), (0x29370 + 0x13C, "i"),
@@ -422,7 +424,7 @@ LEAF = ([(0x2B8, "i"), (0x296B0, "i"), (0x296B4, "i"), (0x296B8, "i"), (0x296BC,
 
 def leaf_state(game, a):
     m = game.m
-    ld = lambda o, s=4, sg=False: m.load(a + o, s, sg)  # noqa: E731
+    ld = lambda o, s=4, sg=False: m.load(a + bb.at(o), s, sg)  # noqa: E731
     clip = game.anms.get(ld(0xD4), [None, 0])
     return ([ld(0x1D4, 1, True), ld(0x1D5, 1, True), ld(0x1A2, 2, True), ld(0x1A4, 2, True), ld(0x1A6, 2, True)]
             + f32s(m, a + 0x40, 3) + f32s(m, a + 0x60, 3)
@@ -433,9 +435,9 @@ def leaf_state(game, a):
 def game_state(game, n):
     m = game.m
     a = BOSS
-    ld = lambda o, s=4, sg=False: m.load(a + o, s, sg)  # noqa: E731
+    ld = lambda o, s=4, sg=False: m.load(a + bb.at(o), s, sg)  # noqa: E731
     anm = ld(0xD4)
-    wave = ld(0x29358)
+    wave = m.load(a + bb.own("ccBoss03", 0x29358), 4)
     clip = game.anms.get(anm, [None, 0])
     wclip = game.anms.get(wave, [None, 0])
     tgt = ld(0x78)
@@ -445,12 +447,12 @@ def game_state(game, n):
         party.append([s16(m.load(va + 0x70, 2)), s16(m.load(va + 10, 2)), s16(m.load(va + 8, 2))])
     shocks = []
     for k in range(12):
-        s = a + 0x52740 + 0x40 * k
+        s = a + bb.own("ccBoss03", 0x52740) + 0x40 * k
         shocks.append([m.load(s + 0x30, 4, True), m.load(s + 0x34, 4), m.load(s + 0x38, 4, True),
                        m.load(s + 0x3C, 4, True)])
     return {
         "act": [ld(0x1A2, 2, True), ld(0x1A4, 2, True), ld(0x1A6, 2, True)],
-        "move": [ld(0x188), ld(0x18C)] + f32s(m, a + 0x190, 3),
+        "move": [ld(0x188), ld(0x18C)] + f32s(m, a + bb.at(0x190), 3),
         "tgt": [(tgt - SCN) // 0x1000 if tgt else -1, ld(0x180), ld(0x184)],
         "pos": f32s(m, a + 0x40, 3),
         "posp": f32s(m, a + 0x50, 3),
@@ -469,8 +471,7 @@ def game_state(game, n):
         "eff": game.effects(),
         "party": party,
         "out": list(game.out),
-        "menu": [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                 s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2))],
+        "menu": [bb.menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2)],
         "blur": bb.blur_state(game, MGR),
         "rand": game.g.rand_now(),
         "cc": s32(m.load(eai.MTI, 4)),
@@ -514,7 +515,8 @@ def native_life(game, kind):
     charges; none is here, as Innis's harness measures them)."""
     name, ptrs, floats, ints = CREATES[kind]
     return bb.native_life(game, name, ptrs, floats, ints,
-                          bb.NATIVE_VECS[:2] + (("q", (0.5, 1.0, 0.0, 40.0)),), fade=False)
+                          bb.NATIVE_VECS[:2] + (("q", (0.5, 1.0, 0.0, 40.0)),), fade=False,
+                          each=bb.end_generator if bb.EARLY and kind == DEAD else bb.NOP)
 
 
 class Against(unittest.TestCase):

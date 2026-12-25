@@ -1094,8 +1094,9 @@ fn symbol_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
         return false;
     }
     let Class::Symbol(sym) = &mut o.class else { return false };
-    // Japan's Vol. 1 leaves a symbol as it was when its place comes back.
-    if o.init_flag && !cx.t.volume.first() {
+    // Japan's Vols. 1 and 2 leave a symbol as it was when its place comes
+    // back.
+    if o.init_flag && !cx.t.volume.early() {
         if sym.act != 0 {
             sym.fires.iter_mut().for_each(|f| f.state = 0);
             sym.act = 2;

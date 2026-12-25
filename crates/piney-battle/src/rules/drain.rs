@@ -313,11 +313,12 @@ pub fn side_effect(
             let loss = 200 * (id - 22);
             if let Some(p) = scene.chars[kite].spc_mut() {
                 let mut v = i32::from(p.base.exp) - loss;
-                // Japan's Vol. 1 gives level 1 the 1000 too, though it has no
-                // level to lose, and takes a level for 1000 whatever the exp.
-                let first = t.volume.first();
-                if v < 0 || (first && loss == 1000) {
-                    if p.base.level >= 2 || first {
+                // Japan's Vols. 1 and 2 give level 1 the 1000 too, though it
+                // has no level to lose, and take a level for 1000 whatever
+                // the exp.
+                let early = t.volume.early();
+                if v < 0 || (early && loss == 1000) {
+                    if p.base.level >= 2 || early {
                         v += 1000;
                         out.level_down = true;
                     } else {

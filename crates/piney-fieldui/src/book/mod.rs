@@ -202,9 +202,9 @@ pub struct Env {
     /// Mutation's book.cpp, which the later volumes keep: three more
     /// members and six more NPCs on book III, list buttons further right.
     pub later: bool,
-    /// Vol. 1 of Japan ([`Volume::first`]): its own layouts, and every number
-    /// in full width with its unit after it.
-    pub first: bool,
+    /// Japan's Vols. 1 and 2 ([`Volume::early`]): their own layouts, and
+    /// every number in full width with its unit after it.
+    pub early: bool,
 }
 
 /// Book III's other people (`npcTbl` 30-65) and players (66-79).
@@ -222,7 +222,7 @@ impl Env {
             world: piney_data::tables::world::of(v),
             volume: v,
             later: v.later(),
-            first: v.first(),
+            early: v.early(),
         }
     }
 
@@ -243,21 +243,21 @@ impl Env {
     }
 
     /// The font its numbers are in: `ccKanji`'s kt 1, 0 as the text on Japan's
-    /// Vol. 1.
+    /// Vols. 1 and 2.
     fn number_kt(&self) -> Kt {
-        if self.first { Kt::SmallProportional } else { Kt::SmallFixed }
+        if self.early { Kt::SmallProportional } else { Kt::SmallFixed }
     }
 
     /// `ascii`, a number as `sprintf` wrote it, as the disc shows it: on
-    /// Japan's Vol. 1 in full width with its `unit`.
+    /// Japan's Vols. 1 and 2 in full width with its `unit`.
     fn number(&self, ascii: &str, unit: &str) -> Vec<u8> {
-        if self.first { [full_width(ascii.as_bytes()), encode(unit)].concat() } else { ascii.as_bytes().to_vec() }
+        if self.early { [full_width(ascii.as_bytes()), encode(unit)].concat() } else { ascii.as_bytes().to_vec() }
     }
 
     /// `n` and `unit` (`"%d%s"`) in a line of text.
     fn count(&self, n: i32, unit: &str) -> Vec<u8> {
         let digits = n.to_string().into_bytes();
-        [if self.first { full_width(&digits) } else { digits }, encode(unit)].concat()
+        [if self.early { full_width(&digits) } else { digits }, encode(unit)].concat()
     }
 
     /// Where a list page puts its button: x 61, 71 from Mutation on.
@@ -422,7 +422,7 @@ impl Book {
         };
         let shown = self.sel + self.scroll.all_index;
         // The cursor's cells and a list's scroll bar, by disc.
-        let by = |america, japan| if env.first { japan } else { america };
+        let by = |america, japan| if env.early { japan } else { america };
         match self.ty {
             0 => cursor(self, 16, self.sel),
             1 => cursor(self, by(19, 23), self.sel),
@@ -468,7 +468,7 @@ impl Book {
     /// which its page has closed by then).
     fn pad_control(&mut self, m: &mut MenuCtrl, x: &mut Ctx, env: &Env) {
         pages::pad_control(self, m, x, env);
-        if (env.first || self.is_sub_win_open == 0)
+        if (env.volume.first() || self.is_sub_win_open == 0)
             && self.cancel_flag == 0
             && self.wait == 0
             && x.pad.push.bits() & x.save.cancel() != 0
@@ -662,7 +662,7 @@ fn set_char_info(x: &Ctx, env: &Env) -> Vec<CharInfo> {
     let items = |base: usize| {
         let mut it = [(-1i16, -1i8, -1i8); 16];
         // Japan's Vol. 1 copies the list as it is, gaps and all.
-        if env.first {
+        if env.volume.first() {
             return std::array::from_fn(|j| {
                 let a = base + 4 * j;
                 (save.i16(a), save.u8(a + 2) as i8, save.u8(a + 3) as i8)
@@ -729,7 +729,7 @@ fn set_char_info(x: &Ctx, env: &Env) -> Vec<CharInfo> {
     for (k, id) in PLAYERS.enumerate() {
         let mut c = person(id);
         c.item = [(-1, -1, -1); 16];
-        if env.first {
+        if env.volume.first() {
             // All of `tpcTradeList`'s row, what it asks for too.
             let row = piney_data::tables::newgame::of(env.volume).tpc_trade.get(k);
             for (to, i) in c.item.iter_mut().zip(row.into_iter().flatten().flatten()) {

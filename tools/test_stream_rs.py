@@ -102,7 +102,8 @@ ISO = volume.ISO
 FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "stream_fixture.txt")
 EFFECT_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "str0001_fixture.txt")
 GATE_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests",
-                            "gate_hack_fixture_inf_jp.txt" if volume.FIRST else "gate_hack_fixture.txt")
+                            {"infection-jp": "gate_hack_fixture_inf_jp.txt",
+                             "mutation-jp": "gate_hack_fixture_mut_jp.txt"}.get(volume.DISC, "gate_hack_fixture.txt"))
 
 M32 = 0xFFFFFFFF
 SYS, SCRATCH, PAD_SYS = 0x00F00000, 0x00F10000, 0x00F80000
@@ -128,17 +129,17 @@ RESIDENT = ("str8000e", "str8001e", "str8800e")
 # The streams the volume's tables number: 134 on Infection, 140 from
 # Mutation on (six new before str6100; docs/engine/stream.md), 106 on
 # Japan's Vol. 1.
-STREAMS = 106 if volume.FIRST else 134 if volume.NAME == "infection" else 140
+STREAMS = 106 if volume.FIRST else 140 if volume.LATER else 134
 # The gate hack's stream and the first Ryu Book's cover.
-GATE, COVER = (92, 97) if volume.FIRST else (107, 112) if volume.NAME == "infection" else (113, 118)
+GATE, COVER = (92, 97) if volume.FIRST else (113, 118) if volume.LATER else (107, 112)
 # The disc's stream tables (piney-stream's table::Version): the Japanese
 # voices' (0), and the English ones' (1, saveData.voice) or on a Japanese
 # disc Parody Mode's (2, parodyFlag).
 VERSIONS = (0, 2) if volume.JAPAN else (0, 1)
-# The disc's tag in a fixture's name: mut, out, qua; inf_jp.
+# The disc's tag in a fixture's name: mut, out, qua; inf_jp, mut_jp.
 TAG = volume.CARRY_FILES.get(volume.NAME, "inf").rstrip("_") + ("_jp" if volume.JAPAN else "")
 # Another disc's table lookup alone (`tables`): stream_tables_mut.txt,
-# _out, _qua, _inf_jp; Infection's is in stream_fixture.txt.
+# _out, _qua, _inf_jp, _mut_jp; Infection's is in stream_fixture.txt.
 TABLES_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests",
                               f"stream_tables_{TAG}.txt")
 
@@ -1557,7 +1558,7 @@ def subtitles(full=None):
 # The music around the streams: ccSndStreamCtrl and ccSndStreamBGM ---------------
 
 # Infection's is stream_fixture.txt; another volume's (PINEY_VOLUME) has its
-# tag: stream_fixture_mut.txt, _out, _qua, _inf_jp.
+# tag: stream_fixture_mut.txt, _out, _qua, _inf_jp, _mut_jp.
 MUSIC_FIXTURE = os.path.join(ROOT, "crates", "piney-sound", "tests",
                              "stream_fixture.txt" if volume.AMERICAN_INFECTION else f"stream_fixture_{TAG}.txt")
 STR_SND_TBL = inf_va(0x0030B950)

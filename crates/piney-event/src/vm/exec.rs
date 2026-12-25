@@ -1013,7 +1013,7 @@ impl Vm {
                     let place = self.place(host);
                     run.v = place as i32;
                     let asked = place == Place::Desktop
-                        && self.lib.volume.revision() != Revision::InfJp
+                        && self.lib.volume.revision() >= Revision::Inf
                         && host.desktop_menu().request >= 0;
                     if asked || !self.can_open(host, place, TALK_MENU) {
                         return Step::Yield;

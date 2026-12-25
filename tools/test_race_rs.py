@@ -231,7 +231,7 @@ def rnd_time(rnd):
 
 @unittest.skipUnless(os.path.exists(ELF) and os.path.exists(ISO) and shutil.which("cargo"),
                      "needs the extracted disc and cargo")
-@unittest.skipIf(volume.NAME == "infection", "Mutation on: the Flag Race")
+@unittest.skipIf(not volume.LATER, "Mutation on: the Flag Race")
 class RaceAgainstGame(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -503,7 +503,7 @@ def _count_heights():
             return
 
 
-if os.path.exists(ELF) and volume.NAME != "infection":
+if os.path.exists(ELF) and volume.LATER:
     _count_heights()
 
 

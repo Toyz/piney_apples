@@ -648,15 +648,19 @@ fn lone_slots(src: &Path) -> Result<Vec<SlotFile>, CardError> {
 }
 
 /// The volume a lone slot file is of: the first volume's size (0x8530) is
-/// Infection's, or Japan's Vol. 1's when the player's name is in Shift-JIS
-/// (its name entry has full-width letters alone, America's has none); the
-/// later volumes' (0x8d84, also an Infection slot as a PCSX2 export can hold
-/// it) is `hint`'s, the disc being played.
+/// Infection's, or when the player's name is in Shift-JIS (Japan's name entry
+/// has full-width letters alone, America's has none) Japan's Vol. 1's, or its
+/// Vol. 2's if that is `hint`, the disc being played; the later volumes'
+/// (0x8d84, also an Infection slot as a PCSX2 export can hold it) is `hint`'s.
 fn slot_volume(bytes: &[u8], hint: Option<Volume>) -> Result<Volume, CardError> {
     match bytes.len() {
         n if n == piney_data::save::SIZE => {
             let wide = bytes[piney_data::save::offset::PL_NAME] >= 0x80;
-            Ok(if wide { Volume::InfJp } else { Volume::Inf })
+            Ok(match hint {
+                _ if !wide => Volume::Inf,
+                Some(Volume::MutJp) => Volume::MutJp,
+                _ => Volume::InfJp,
+            })
         }
         n if n == piney_data::save::FULL => hint.ok_or(CardError::WhichPart),
         n => Err(CardError::Size(n)),

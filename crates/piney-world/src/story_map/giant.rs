@@ -9,7 +9,6 @@
 use piney_data::classes::StoryMapGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Game;
 use piney_desktop::MoveTexTable;
 
 use crate::story_map::{
@@ -105,9 +104,8 @@ const BLOCK_1: &[Step] =
 static TO_DOOR: Start = Start::marker(names::DMY_MARKER02);
 static FROM_GATE: Start = Start::marker(names::DMY_MARKER01);
 
-/// `EVENTAREA07`: Infection's tables on every volume, `fieldrand` (the
-/// clouds and the bob) the game's one stream. `ChangeBlock` (gcmn
-/// 0x00405c80): block 0 starts at its door from a dungeon, else at the
+/// `EVENTAREA07`: `fieldrand` (the clouds and the bob) the game's one
+/// stream. `ChangeBlock` (gcmn 0x00405c80): block 0 starts at its door from a dungeon, else at the
 /// gate; block 1 at `DMY_marker03`, which is in neither of Infection's
 /// files (the start stays). `Enter` (main 0x0019dda0): from block 0 (or
 /// -1) the dungeon, else back to block 0. The others stand as main
@@ -116,7 +114,6 @@ pub static GIANT: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea07,
     fields: &[AREA],
     file: FILE,
-    tables: Some(Game::Infection),
     clear: BG_COLOR,
     spread: Spread::About(StartSpread::AHEAD),
     doors: [Door::Dungeon, Door::Block(0)],

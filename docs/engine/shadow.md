@@ -3,7 +3,7 @@ title: The shadow volumes
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x00140920 DecodeShadowModel, 0x001400e0 SetShadowNormal2, 0x001403c0 SetShadowWork2, 0x001412b0 ccShadowModel::Draw, 0x0013f220 ccObj::Draw, 0x00138380 ccCoord::_SetLWMatrix, 0x0013eab0 ccModel::Draw (its check), 0x0014badc Decode_Mmat01 (the box's extremes), 0x0013b5d8 ccObj::Init, 0x00141960 ccShadowPacket::SetShadowGSReg, 0x00141c80 TransFrameBuffer, 0x00142060 FillTexBuffer, 0x00142360 ccShadowPacket::TransShadowTex, 0x00142820 ccShadowPacket::FillShadowBuff, 0x00142b20 ccShadowPacket::SetShadowPacket, 0x00142e70 ccShadowPacket::SetShadowPacketAll, 0x00142ec0 ccShadowPacket::GetPacketList, 0x00142ff0 ccShadowPacket::AddPacket, 0x001430a0 ccShadowPacket::ccShadowPacket(short, ccView *), 0x00143150 ccShadowPacket::ccShadowPacket(ccShadowChunk *, ccView *), 0x001432f0 ccShadowPacket::SetBuffer, 0x0014c3e0 ccStream::Decode_Shadow, 0x0014e830 ccStream::DecodeF_Shadow, 0x00148400 ccStreamDrawLayerList::Draw, 0x001054d0 ccDrawEnv::Reset, 0x0013e9e0 _ccCheckBoundingBoxEx, 0x001388c0 ccBbox_SetBox, 0x00108260 ccLayer::Init (the view's bounds), 0x001a0d60 WORLD_MAN::GO (the packets), 0x001a21a0 WORLD_MAN::SetLightDirection, 0x00139240 ccDistantLight::GetDirc, 0x0013d760 ccClump::SetShadowSw, 0x001529e0 ccAnm::SetShadowSw, 0x002fb130 zureTbl, VU1 0x5d2-0x758 mc_DrawShadow1, mc_DrawShadow2, mc_DrawShadow3, mc_DrawShadowClip, mc_ScissorShadowPolyXY, mc_ScissorShadowPoly, VU0 0x000 mc0_CheckBoundingBoxShadow; INF gcmn.prg:0x005d0cf0 TOBJ::Draw (its packet)
-worklog: 160, 613, 614
+worklog: 160, 613, 614, 750
 ---
 
 # The shadow volumes
@@ -225,10 +225,18 @@ a multiply-add rounding its product first; `piney_data::vu1`):
   from 0x204 as a TRIFAN.
 
 An open edge's second face is read from VU1 memory below the directions,
-`0x211 - face`. The four in `DATA.BIN` are `e4w1`'s, faces 8 and 10: 0x207
-holds the fan tag's w (0: unlit) and 0x209 what the last clipped polygon
-left there (a fan's second vertex, w 0x8000, which matches no flag; or a
-scissor pass's float w when the polygon was cut away whole).
+`0x211 - face`. The four in America's `DATA.BIN`s are `e4w1`'s, faces 8 and
+10 (8 and 14 in Japan's): 0x207 holds the fan tag's w (0: unlit) and 0x209
+what the last clipped polygon left there (a fan's second vertex, w 0x8000,
+which matches no flag; or a scissor pass's float w when the polygon was cut
+away whole). Japan's Vol. 2 has two weapons more, `cw1hsw10` and `cwdhkn08`,
+whose faces 0 to 2 read the direction loop's own three flags at 0x211 to
+0x20f. In the shadow pass the program before is the last model's:
+`mc_DrawShadow3` leaves `vf18` the last drawn edge's `a + e` and the MAC flag
+the sign of `bound.x - x` of its fourth vertex (none after an edge it
+skips); the clip path leaves the last fan vertex as sent and the sign of its
+divided x, or, when the scissor cut the polygon away, the last vertex's gap
+and the sign of the first's x.
 
 ## vf21 before the check
 
@@ -429,8 +437,8 @@ Anu and checks the pass and the CPU GS's darkened ground. `stream_shot
   of its last bit, so the check's result differs only on a corner within
   one step of a bound; none of the 65,566 in `ee_run` does.
 - VU1 0x209 before a pass, which `e4w1`'s open edge on face 8 reads (and
-  0x20f, 0x210: the MAC flag and `vf18` the last program left, read by no
-  model). The shadow pass runs no other program, so it is what the
+  0x20f, 0x210: the MAC flag and `vf18` the last program left, read by two
+  weapons of Japan's Vol. 2 when they come first in a pass). The shadow pass runs no other program, so it is what the
   frame's model batches left: a rigid batch in buffer A (TOPS 0xec) of 21
   vertices or more writes vertex 20's XYZ2 there, w its ADC word
   (`mc_DrawTri*` output from TOPS + 0xc9, four qwords a vertex); a bone

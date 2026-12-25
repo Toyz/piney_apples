@@ -18,7 +18,7 @@ four elements, and whether the tasks and the event task run (a task runs
 in a frame when its sleep count was 0 at the last frame's end and still is
 after the mother's pass).
 
-PINEY_VOLUME picks the disc. Japan's Vol. 1 has no pause: its loop is run
+PINEY_VOLUME picks the disc. Japan's Vols. 1 and 2 have no pause: its loop is run
 the same way and nothing may stop. Skipped when the disc is not extracted
 or cargo is missing.
 """
@@ -41,7 +41,6 @@ except ImportError:
     import eemu  # noqa: E402
 
 ELF = volume.ELF
-FIRST = volume.JAPAN and volume.number() == 1
 TARGET = os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target"))
 PROBE = os.path.join(TARGET, "release", "examples", "pause_probe")
 Stop = eemu.Stop
@@ -50,9 +49,9 @@ GAME, FADE, LAYER, VIEW, EVMNG, SYS = 0x01000000, 0x01001000, 0x01002000, 0x0100
 FONTSYS, FONTDEF, WORK, TRAMP = 0x01020000, 0x01021000, 0x01100000, 0x01200000
 TSCBS = 0x01030000          # head, mother, a task, the event task: 0x100 apart
 START = 0x800
-# ccGame's layer and fade; its pauseFlag, which Japan's Vol. 1 lacks.
+# ccGame's layer and fade; its pauseFlag, which Japan's Vols. 1 and 2 lack.
 LAYER_AT, FADE_AT = volume.member("ccGame", 0x80), volume.member("ccGame", 0x84)
-PAUSE_AT = None if FIRST else volume.member("ccGame", 0x7C)
+PAUSE_AT = None if volume.EARLY else volume.member("ccGame", 0x7C)
 
 
 def u32(v):
@@ -84,7 +83,7 @@ class Game:
         hi = lo + self.p.symbol_named("ccThMother__FPv").size
         words = [self.p.u32(a) for a in range(lo, hi, 4)]
         frame = 0x10000 - (words[0] & 0xFFFF)
-        # `move s, a0`: a daddu, on Japan's Vol. 1 a paddub.
+        # `move s, a0`: a daddu, on Japan's Vols. 1 and 2 a paddub.
         own = next((w >> 11) & 31 for w in words[:12] if w & 0xFFFF07FF in (0x0080002D, 0x70800628))
         ev_fn, start_fn = self.sym("ccThEvent__FP6ccTscb"), self.sym("ccStartThread__FPFPv_vii")
         jal = 0x0C000000 | (start_fn >> 2)
@@ -189,9 +188,9 @@ class Game:
         # A trampoline: the two task registers and the frame, then into the
         # loop (call() starts every register afresh).
         code = []
-        # Japan's Vol. 1 keeps no event task: it never stops it.
-        assert (ev is None) == FIRST
-        for r, v in ((own, self.mother_t), (ev, self.event_t))[:1 if FIRST else 2]:
+        # Japan's Vols. 1 and 2 keep no event task: they never stop it.
+        assert (ev is None) == volume.EARLY
+        for r, v in ((own, self.mother_t), (ev, self.event_t))[:1 if volume.EARLY else 2]:
             code += [0x3C000000 | r << 16 | v >> 16, 0x34000000 | r << 21 | r << 16 | v & 0xFFFF]
         code += [0x27BD0000 | (-size & 0xFFFF), 0x08000000 | (head >> 2) & 0x03FFFFFF, 0]
         for k, w in enumerate(code):

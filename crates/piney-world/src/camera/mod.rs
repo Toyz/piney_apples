@@ -344,9 +344,18 @@ impl Camera {
     /// menu, no puppet show), the reset button starts turning the camera behind
     /// the player (not with camera 2 or 3 active), and the reset turns `tcam` a
     /// step. With the party wiped out the eye view goes back to following.
-    /// On Japan's first two cross also leaves the eye view, and the save
-    /// keeps no mode.
-    pub fn main(&mut self, pad: &CamPad, player_dirc_z: F, menu_idle: bool, annihilated: bool, camera_mode: &mut i8) {
+    /// On Japan's first two a button leaves the eye view too, cross on its
+    /// Vol. 1 and the save's `cancel` on its Vol. 2, and the save keeps no
+    /// mode.
+    pub fn main(
+        &mut self,
+        pad: &CamPad,
+        cancel: u16,
+        player_dirc_z: F,
+        menu_idle: bool,
+        annihilated: bool,
+        camera_mode: &mut i8,
+    ) {
         let n = self.list.id();
         if annihilated {
             if n == CamId::Field && self.list.active().kind == kind::EYE {
@@ -357,7 +366,12 @@ impl Camera {
             }
         }
         let early = early(self.list.volume());
-        let leaves = early && pad.push & CROSS != 0 && self.list.active().kind == kind::EYE;
+        let out = match self.list.volume().revision() {
+            Revision::InfJp => CROSS,
+            Revision::MutJp => u32::from(cancel),
+            _ => 0,
+        };
+        let leaves = pad.push & out != 0 && self.list.active().kind == kind::EYE;
         if (pad.push & L2 != 0 || leaves)
             && menu_idle
             && n == CamId::Field
@@ -619,6 +633,8 @@ impl Camera {
     /// turns `tcam.rot2`, how far he looks aside of the player's `angle`,
     /// by whichever stick leans further (L1/R1 for a type A scheme when
     /// neither does); the angles the camera follows by stay as they were.
+    /// Its Vol. 1 has the two buttons' lightest touch turn the wrong way, up
+    /// and down reversed at will, and a point farther off to look at.
     fn eye_beside(&mut self, pos: V4, angle: V4, pad: &CamPad) {
         let turned = |k2: F, trig: fn(F) -> F| {
             let lean = |(pow, dirc): (u8, F), k2: F| mul(from_int(i32::from(pow)), mul(k2, trig(dirc)));
@@ -626,8 +642,11 @@ impl Camera {
             let further = if ee::f(lean(r, ONE)).abs() >= ee::f(lean(l, ONE)).abs() { r } else { l };
             to_int(lean(further, k2)) as i16
         };
+        let first = self.list.volume().first();
         let mut aside = turned(k(1.5), sinf);
-        if self.scheme.ctrl_type != 0 && aside == 0 {
+        if self.scheme.ctrl_type != 0 && aside == 0 && !first {
+            aside = by_shoulders(pad);
+        } else if self.scheme.ctrl_type != 0 && aside == 0 {
             // (short) dptoli(1.5 (v - 10) - 384.0) in doubles: exact here.
             let press = |v: u8| (v >= 11).then(|| (1.5 * f64::from(i32::from(v) - 10) - 384.0) as i16);
             if let Some(a) = press(pad.pow[pressure::R1]) {
@@ -637,17 +656,18 @@ impl Camera {
                 aside = -a;
             }
         }
-        let up = turned(if self.scheme.rev_ud { k(-1.5) } else { k(1.5) }, cosf);
+        let up = turned(if self.scheme.rev_ud && first { k(-1.5) } else { k(1.5) }, cosf);
         let c = self.list.cam_mut(CamId::Field);
         let dz = rad2deg(c.rot2[2]).wrapping_add(aside);
         let dx = within_eye_pitch(rad2deg(c.rot2[0]).wrapping_sub(up));
         c.rot2 = [deg2rad(dx), 0, deg2rad(dz), c.rot2[3]];
         let [pitch, heading] = [0, 2].map(|i| deg2rad(rad2deg(angle[i]).wrapping_add(rad2deg(c.rot2[i]))));
         c.rot3 = [pitch, 0, heading, 0];
+        let dist = if first { k(1000.0) } else { DIST_MIN };
         let mut view = pos;
-        view[2] = add(view[2], mul(k(1000.0), sinf(pitch)));
+        view[2] = add(view[2], mul(dist, sinf(pitch)));
         c.pos = pos;
-        c.view = crate::ee::ahead(view, mul(k(1000.0), cosf(pitch)), heading);
+        c.view = crate::ee::ahead(view, mul(dist, cosf(pitch)), heading);
     }
 
     /// `cameraSetEyeLevel`'s turn (0x00162060-0x001622e4): the heading by
@@ -658,23 +678,7 @@ impl Camera {
         let mut dx = rad2deg(rot[0]);
         let mut a = to_int(mul(from_int(i32::from(pad.pow_r)), mul(0x4020_0000, sinf(pad.dirc_r)))) as i16;
         if a == 0 {
-            // (short) dptoli(-384.0 - 1.5 (v - 10)) in doubles: exact here.
-            if pad.direct & R1 != 0 {
-                let v = pad.pow[pressure::R1];
-                if v >= 11 {
-                    a = (-384.0 - 1.5 * f64::from(i32::from(v) - 10)) as i16;
-                } else if v == 0 {
-                    a = -500;
-                }
-            }
-            if pad.direct & L1 != 0 {
-                let v = pad.pow[pressure::L1];
-                if v >= 11 {
-                    a = (384.0 + 1.5 * f64::from(i32::from(v) - 10)) as i16;
-                } else if v == 0 {
-                    a = 500;
-                }
-            }
+            a = by_shoulders(pad);
         }
         dz = dz.wrapping_add(a);
         dx = dx.wrapping_add(to_int(mul(from_int(i32::from(pad.pow_r)), mul(ONE, cosf(pad.dirc_r)))) as i16);
@@ -706,6 +710,19 @@ impl Camera {
         self.world_view = cam_matrix(p, v);
         self.world_screen = piney_data::vu0::mul_matrix(&VIEW_SCREEN, &self.world_view);
     }
+}
+
+/// How far L1 and R1 turn the eye view, L1 before R1: 384 + 1.5 (v - 10) by
+/// the pressure (`dptoli` in doubles, exact here), 500 for a button that
+/// tells none, nothing for a touch.
+fn by_shoulders(pad: &CamPad) -> i16 {
+    let turn = |button: u32, at: usize| match pad.pow[at] {
+        _ if pad.direct & button == 0 => None,
+        0 => Some(500),
+        v @ 11.. => Some((384.0 + 1.5 * f64::from(i32::from(v) - 10)) as i16),
+        _ => None,
+    };
+    turn(L1, pressure::L1).or_else(|| turn(R1, pressure::R1).map(|a| -a)).unwrap_or(0)
 }
 
 /// Japan's first two volumes, whose camera is the first cut of the code.
@@ -787,16 +804,16 @@ mod tests {
         let mut c = Camera::new(piney_data::volume::Volume::Inf, sp, sd, 1, Scheme::new(0));
         assert_eq!(c.list.active().kind, kind::EYE);
         let mut mode = 1;
-        c.main(&CamPad::default(), sd[2], true, true, &mut mode);
+        c.main(&CamPad::default(), 0, sd[2], true, true, &mut mode);
         assert_eq!(c.list.active().kind, kind::FOLLOW);
         let l2 = CamPad { push: L2, ..CamPad::default() };
-        c.main(&l2, sd[2], true, true, &mut mode);
+        c.main(&l2, 0, sd[2], true, true, &mut mode);
         assert_eq!(c.list.active().kind, kind::FOLLOW, "L2 is not read");
         let reset = CamPad { push: L1, ..CamPad::default() };
-        c.main(&reset, sd[2], true, true, &mut mode);
+        c.main(&reset, 0, sd[2], true, true, &mut mode);
         assert!(!c.resetting, "the reset button is not read");
         // Standing again, L2 works.
-        c.main(&l2, sd[2], true, false, &mut mode);
+        c.main(&l2, 0, sd[2], true, false, &mut mode);
         assert_eq!(c.list.active().kind, kind::EYE);
     }
 
@@ -815,7 +832,7 @@ mod tests {
         let head = [sp[0], sp[1], add(sp[2], k(140.0)), ONE];
         let frame = |c: &mut Camera, pad: CamPad| {
             let mut mode = 3;
-            c.main(&pad, sd[2], true, false, &mut mode);
+            c.main(&pad, 0, sd[2], true, false, &mut mode);
             c.pos_calc(head, &pad, 0, false, &mut NoHits);
             c.set(sp);
         };

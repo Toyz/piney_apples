@@ -462,3 +462,16 @@ fn japans_vol_1_leaves_the_four_options_it_has_not() {
     assert!(MISSING.iter().all(|&k| back.get(k).as_int() == 1), "the file's other lines are kept");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Japan's Vol. 2 keeps the towns' map where America's discs keep the voice,
+/// and Vol. 3 the field's camera after it.
+#[test]
+fn japans_later_volumes_keep_two_options_at_their_own_places() {
+    let kept = |volume| {
+        let mut save = SaveData::new();
+        Settings::read("voice = 1\nmessage_window = 1\nfield_camera = 1\nmap_mode = 1\n").apply(&mut save, volume);
+        save.bytes()[0x842c..0x8432].to_vec()
+    };
+    assert_eq!(kept(Volume::MutJp), [1, 0, 0, 0, 0, 0]);
+    assert_eq!(kept(Volume::OutJp), [1, 0, 0, 1, 0, 0]);
+}

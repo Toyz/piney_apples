@@ -10,10 +10,11 @@ use piney_desktop::event::staffroll::{Draw, Letters, StaffRoll};
 
 /// Each volume's fixture (`PINEY_VOLUME=... python3
 /// tools/test_staffroll_rs.py fixture`) and its scene file.
-const FIXTURES: [(Volume, &str, &str); 4] = [
+const FIXTURES: [(Volume, &str, &str); 5] = [
     (Volume::Inf, "stfroll1", include_str!("staffroll_fixture.txt")),
     (Volume::InfJp, "stfroll1", include_str!("staffroll_fixture_inf_jp.txt")),
     (Volume::Mut, "stfroll2", include_str!("staffroll_fixture_mut.txt")),
+    (Volume::MutJp, "stfroll2", include_str!("staffroll_fixture_mut_jp.txt")),
     (Volume::Out, "stfroll3", include_str!("staffroll_fixture_out.txt")),
 ];
 

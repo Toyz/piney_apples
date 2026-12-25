@@ -1,8 +1,9 @@
 //! The interpreter against the game's own event code, run in `tools/eemu.py`
-//! by `tools/test_event_vm.py`, which writes `vm_fixture.txt` for Infection
-//! and `vm_fixture_jp.txt` for Japanese Vol. 1 (numbers only). The scripts
-//! come from the disc images at run time; a disc that is not extracted is
-//! skipped (set `PINEY_ISO` for an Infection image elsewhere).
+//! by `tools/test_event_vm.py`, which writes `vm_fixture.txt` for Infection,
+//! `vm_fixture_jp.txt` for Japan's Vol. 1 and `vm_fixture_mut_jp.txt` for
+//! its Vol. 2 (numbers only). The scripts come from the disc images at run
+//! time; a disc that is not extracted is skipped (set `PINEY_ISO` for an
+//! Infection image elsewhere).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -25,9 +26,10 @@ struct Disc {
     text: OnceLock<InitText>,
 }
 
-static DISCS: [Disc; 2] = [
+static DISCS: [Disc; 3] = [
     Disc::new(Volume::Inf, "infection/infection.iso", include_str!("vm_fixture.txt")),
     Disc::new(Volume::InfJp, "infection-jp/infection-jp.iso", include_str!("vm_fixture_jp.txt")),
+    Disc::new(Volume::MutJp, "mutation-jp/mutation-jp.iso", include_str!("vm_fixture_mut_jp.txt")),
 ];
 
 impl Disc {
@@ -749,21 +751,28 @@ fn every_condition_matches_the_game() {
 use piney_event::host::{Announce, DesktopMenu, MessageCall, MessageKind, Overlay};
 
 /// Logs the calls the Python side hooks, with the frame they happen in.
-struct DesktopHost {
+struct DesktopHost<'a> {
     save: SaveData,
+    areas: &'a HashMap<i16, StoryArea>,
     frame: u64,
     calls: Vec<String>,
 }
 
-impl DesktopHost {
+impl DesktopHost<'_> {
     fn log(&mut self, s: &str) {
         self.calls.push(format!("{} {s}", self.frame));
     }
 }
 
-impl Host for DesktopHost {
+impl Host for DesktopHost<'_> {
     fn save(&mut self) -> &mut SaveData {
         &mut self.save
+    }
+    fn story_area(&self, area: i16) -> Option<StoryArea> {
+        self.areas.get(&area).copied()
+    }
+    fn party(&self) -> Party {
+        Party { ids: [0; 3], num: 0 }
     }
     fn game(&self) -> Game {
         Game { status: 2, ..Game::default() }
@@ -819,10 +828,10 @@ fn a_new_game_reaches_the_desktop_as_in_the_game() {
         let lib = d.library();
         let f = d.fixture();
         assert!(!f.desktop_phases.is_empty());
-        let mut host = DesktopHost { save: d.boot_save(), frame: 1, calls: Vec::new() };
+        let mut host = DesktopHost { save: d.boot_save(), areas: &f.areas, frame: 1, calls: Vec::new() };
         let mut vm = Vm::new(lib);
-        // ccThMother: ccStartEvent(1, 0). ccSetupDesktop: ccStartThEvent, ccEnableThEvent(0).
-        vm.start_event(1, 0, &mut host);
+        // ccThMother: ccStartEvent(volumeNum, 0). ccSetupDesktop: ccStartThEvent, ccEnableThEvent(0).
+        vm.start_event(d.volume.number(), 0, &mut host);
         vm.start_thread(&mut host);
         vm.enable(0);
         // tools/test_event_vm.py DESKTOP_ACTIONS: after the Nth frame of play.

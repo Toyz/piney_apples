@@ -9,9 +9,9 @@ worklog: 719, 720, 721, 722, 745, 749
 # The Japanese discs
 
 The four games as they came out in Japan, and how their programs stand to the
-American ones. The port knows these discs by name and does not play them yet
-([the plan](../../plans/japanese.md)); how far Vol. 1's rules are read is on
-[its own page](../engine/japanese-vol1.md).
+American ones. The port plays Vol. 1 and knows the others by name ([the
+plan](../../plans/japanese.md)). What differs in the rules is on a page for each:
+[Vol. 1](../engine/japanese-vol1.md), [Vol. 2](../engine/japanese-vol2.md).
 
 | | Vol. 1 | Vol. 2 | Vol. 3 | Vol. 4 |
 | --- | --- | --- | --- | --- |

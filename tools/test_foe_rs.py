@@ -655,8 +655,8 @@ class CharDraw:
         out = {
             "blend": [blends[-1][1], blends[-1][2]] if blends else [0, 0],
             "transparency": m.load(self.CH + 0x88, 4),
-            # Japan's Vol. 1 does not say whether it drew.
-            "drawn": int(bool(draws if volume.FIRST else shown)),
+            # Japan's first two do not say whether they drew.
+            "drawn": int(bool(draws if volume.EARLY else shown)),
             "shaded": int(("sleep",) in self.ev),
             "affect": [s16(m.load(self.CH + 0xA8, 2)), s16(m.load(self.CH + 0xAA, 2)), m.load(self.CH + 0xAC, 4),
                        s16(m.load(self.CH + 0xB4, 2)), s16(m.load(self.CH + 0xB6, 2)), m.load(self.CH + 0xB8, 4)],

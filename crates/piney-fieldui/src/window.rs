@@ -263,7 +263,7 @@ pub fn disp_square_sb(s: &mut Spr, w: i32, h: i32, dy: i32, my: i32, title: Opti
 
 /// `DispScrollBar(w, h, n, m)` (0x001b94d0): the trough and the thumb
 /// (`n` of `m` rows scrolled, `h` shown) at the frame's right. The thumb's
-/// middle is half a unit longer than its place, but on Japan's Vol. 1.
+/// middle is half a unit longer than its place, but on Japan's Vols. 1 and 2.
 pub fn disp_scroll_bar(s: &mut Spr, w: i32, h: i32, n: i32, m: i32) {
     let x = add(s.dx, from_int((w + 1) * s.su));
     let y = s.dy;
@@ -279,7 +279,7 @@ pub fn disp_scroll_bar(s: &mut Spr, w: i32, h: i32, n: i32, m: i32) {
         s.dy = dy;
         s.make_packet(code);
     };
-    let over = if s.volume.first() { 0.0 } else { 0.5 };
+    let over = if s.volume.early() { 0.0 } else { 0.5 };
     let top = add(8.0, y);
     cell(s, 3, 12.0, top);
     let mid = add(20.0, y);

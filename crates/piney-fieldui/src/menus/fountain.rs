@@ -99,10 +99,10 @@ fn checked(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
 }
 
 /// `OpenInfo(help[k]'s pieces, 0, grp, msg)`: the voice asked when `voice`.
-/// Japan's Vol. 1 writes two lines, the others three.
+/// Japan's Vols. 1 and 2 write two lines, the others three.
 fn info(m: &mut MenuCtrl, x: &mut Ctx, k: usize, voice: bool, change: bool) {
     let h = x.texts.fountain.help.get(k).cloned().unwrap_or_default();
-    let third = (!x.texts.volume.first()).then_some(&h[2][..]);
+    let third = (!x.texts.volume.early()).then_some(&h[2][..]);
     let lines = [Some(&h[0][..]), Some(&h[1][..]), third, None];
     if change {
         m.change_info(x, lines);

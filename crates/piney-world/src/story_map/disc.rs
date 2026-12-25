@@ -14,6 +14,7 @@ use piney_data::classes::StoryMapGameClass;
 use piney_data::dungeon::Rng;
 use piney_data::names;
 use piney_data::statics::DrawPass;
+use piney_data::volume::Revision;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
@@ -65,6 +66,7 @@ static SCROLLS: ScrollsDef = ScrollsDef {
     first: Some(First { value: ONE }),
     mats: &[MatScroll::v(names::MAT_SE1_6CLO1, 0)],
     turns: None,
+    since: Revision::QuaJp,
 };
 
 /// `rockname` (MUT 0x00600af0): a rock's clump, one by `fieldrand(6)`.
@@ -240,7 +242,8 @@ pub fn set_float_rock_param(
 
 /// `EVENTAREAB8`'s own: the disc (`anmArray[0]`) and the path it runs,
 /// `discCnt` (+0x1c4), `move` (+0x1c8, 0 once it stopped), `discPos`
-/// (+0xc90) and `discPrevPos` (+0xca0).
+/// (+0xc90) and `discPrevPos` (+0xca0; for the programs that step it once
+/// the path's own point, which their `CheckDiscMove` reads itself).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Disc {
     #[serde(with = "piney_data::keyed::fixed")]
@@ -291,6 +294,12 @@ impl Disc {
         p.under(&self.file, Mat4::IDENTITY, &[d]).place(d).unwrap_or([0, 0, 0, ONE])
     }
 
+    /// The path's point with the marker's place: where the disc goes (w 1).
+    fn disc_place(&self) -> V4 {
+        let (t, p) = (self.path_point(), self.disc_pos);
+        [ee::add(t[0], p[0]), ee::add(t[1], p[1]), ee::add(t[2], p[2]), ONE]
+    }
+
     /// `ccAnm::SetHitMatrix` of the disc (`anmArray[0]`): each Hit chunk
     /// under an object the animation poses takes that object's world
     /// matrix under the object's root, and its inverse.
@@ -339,28 +348,30 @@ impl MapSystem for Disc {
     /// where the path was last frame (`STATICOBJECT::SetPos`, its hits
     /// after it), that place becomes the party's centre
     /// (`SetTransCenter`), and the path's point now (w 1) is kept for the
-    /// next.
+    /// next. The programs up to America's Infection (MUTJ gcmn 0x00408430)
+    /// step it once, from where the path stood, and keep nothing.
     fn step(&mut self, hook: Hook, cx: &mut StepCx, others: &mut Others) {
         if hook != Hook::Draw {
             return;
         }
+        let once = cx.core.hits.volume.revision() <= Revision::Inf;
+        let at = once.then(|| self.disc_place());
         self.disc_step();
         if self.def.path.is_none() {
             return;
         }
-        self.disc_step();
-        let t = self.path_point();
-        let p = self.disc_pos;
-        let pos = [ee::add(t[0], p[0]), ee::add(t[1], p[1]), ee::add(t[2], p[2]), ONE];
-        let prev = self.disc_prev;
+        if !once {
+            self.disc_step();
+        }
+        let at = at.unwrap_or(self.disc_prev);
         let Some(objects) = others.get_mut::<StaticObjects>() else { return };
         if let Some(o) = objects.get_mut(0) {
-            o.pos = prev;
-            o.root = piney_data::vu0::pos_rot_zyx(prev, [0; 4]);
+            o.pos = at;
+            o.root = piney_data::vu0::pos_rot_zyx(at, [0; 4]);
         }
         cx.core.hits.models = self.disc_hits(objects);
-        cx.core.hits.trans = Some(prev);
-        self.disc_prev = pos;
+        cx.core.hits.trans = Some(at);
+        self.disc_prev = if once { self.path_point() } else { self.disc_place() };
     }
 
     /// The start: the path's dummy (its world translation, w 1) plus the
@@ -371,8 +382,8 @@ impl MapSystem for Disc {
         if self.def.path.is_none() {
             return;
         }
-        let (t, p) = (self.path_point(), self.disc_pos);
-        cx.core.start = [ee::add(t[0], p[0]), ee::add(t[1], p[1]), ee::add(t[2], p[2]), 0x4000_0000];
+        let [x, y, z, _] = self.disc_place();
+        cx.core.start = [x, y, z, 0x4000_0000];
         if let Some(objects) = others.get::<StaticObjects>() {
             cx.core.hits.models = self.disc_hits(objects);
         }

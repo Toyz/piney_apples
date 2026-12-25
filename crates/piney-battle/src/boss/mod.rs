@@ -27,6 +27,7 @@ pub mod tarvos;
 use piney_data::cc::FadeBox;
 use piney_data::field::ee;
 use piney_data::names;
+use piney_data::volume::Volume;
 
 use crate::rules::affect::{self, AffectCtx};
 use std::cell::{Ref, RefCell, RefMut};
@@ -1156,6 +1157,7 @@ impl Cams {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DiscView {
     pub moving: bool,
+    /// On Japan's Vol. 2 the path's own point now, from the marker.
     pub prev_pos: V4,
     pub marker: V4,
     /// The effect manager's blur colour (`ccBossBlur` +0x1c) as the boss's
@@ -1271,23 +1273,28 @@ impl<'a> Cx<'a> {
         self.volume().first()
     }
 
-    /// `ccMenu`'s cursor off (or back on); Japan's Vol. 1 leaves it.
+    /// Japan's Vols. 1 and 2.
+    fn early(&self) -> bool {
+        self.volume().early()
+    }
+
+    /// `ccMenu`'s cursor off (or back on); Japan's first two leave it.
     fn cursor(&mut self, on: bool) {
-        if !self.first() {
+        if !self.early() {
             self.out(Out::CursorOff(on));
         }
     }
 
-    /// The cinema's bars on over skill `n`'s name, and off. Japan's Vol. 1
-    /// has no cinema.
+    /// The cinema's bars on over skill `n`'s name, and off. Japan's first
+    /// two have no cinema.
     fn cinema(&mut self, n: i32) {
-        if !self.first() {
+        if !self.early() {
             self.out(Out::Cinema(Some(n)));
         }
     }
 
     fn cinema_off(&mut self) {
-        if !self.first() {
+        if !self.early() {
             self.out(Out::Cinema(None));
         }
     }
@@ -1816,8 +1823,16 @@ impl BossBase {
 
     // --- the damage ---------------------------------------------------------------------------
 
+    /// The `bossSkillTbl` row of America's number `i`: Japan's Vol. 2 keeps
+    /// Cubia's six in rows of its own.
     fn skill(cx: &Cx, i: usize) -> SkillParam {
-        cx.t.boss_skills.get(i).cloned().unwrap_or_default()
+        let row = match i {
+            32..=35 if cx.volume() == Volume::MutJp => i - 11,
+            39 if cx.volume() == Volume::MutJp => 30,
+            54 if cx.volume() == Volume::MutJp => 37,
+            _ => i,
+        };
+        cx.t.boss_skills.get(row).cloned().unwrap_or_default()
     }
 
     /// `ccBossSkillDamage(this, target | pos, i)` (0x0045f8b0,

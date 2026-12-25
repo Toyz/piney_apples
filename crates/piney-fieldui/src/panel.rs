@@ -42,7 +42,7 @@ pub fn face_panel(m: &mut MenuCtrl, x: &mut Ctx, c: &CharInfo, panel: FacePanel)
     m.name_pr.set_colour(7);
     m.name_pr.set_alpha(a);
     m.name_pr.dx = add(50.0, px);
-    m.name_pr.dy = add(if m.volume.first() { 5.0 } else { 6.0 }, py);
+    m.name_pr.dy = add(if m.volume.early() { 5.0 } else { 6.0 }, py);
     m.name_pr.make_packet(cnum as i32 + 2);
     let w = &mut m.win_pr;
     w.dx = px;

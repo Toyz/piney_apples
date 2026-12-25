@@ -45,6 +45,7 @@ SURVEY = {
     "outbreak": (1072, {0x0300: 4389, 0x0800: 194}, 17613, 4389),
     "quarantine": (1072, {0x0300: 4390, 0x0800: 194}, 17613, 4390),
     "infection-jp": (951, {0x0300: 4085, 0x0800: 167}, 15753, 4085),
+    "mutation-jp": (1010, {0x0300: 4206, 0x0800: 189}, 17005, 4206),
 }
 MMATS = {
     "infection": ({"rigid": 16407, "shadow": 3129, "bone": 2994, "skin": 185}, 5417645, 2819008),
@@ -52,17 +53,22 @@ MMATS = {
     "outbreak": ({"rigid": 16555, "shadow": 3202, "bone": 3070, "skin": 189}, 5450567, 2837353),
     "quarantine": ({"rigid": 16555, "shadow": 3202, "bone": 3070, "skin": 189}, 5450567, 2837345),
     "infection-jp": ({"rigid": 16088, "shadow": 2827, "bone": 2618, "skin": 165}, 5307407, 2748546),
+    "mutation-jp": ({"rigid": 16219, "shadow": 3170, "bone": 2957, "skin": 184}, 5378142, 2795887),
 }
 WEIGHT_SUMS = {
     "infection": {192: 15, 198: 2, 206: 3, 212: 17, 255: 73680, 256: 105541},
     "mutation": {192: 15, 198: 2, 206: 3, 212: 17, 255: 75706, 256: 108625},
     "infection-jp": {192: 15, 198: 2, 206: 3, 212: 17, 255: 65179, 256: 94099},
+    "mutation-jp": {192: 15, 198: 2, 206: 3, 212: 17, 255: 73708, 256: 104478},
 }
 WEIGHT_SUMS["outbreak"] = WEIGHT_SUMS["quarantine"] = WEIGHT_SUMS["mutation"]
 # Each stream archive: members, frames and how the files close.
 STREAMS = {
     "infection-jp": {"STRCMN": (57, 6472, {"end": 56, "end, reset scene": 1}),
                      "STR1": (40, 38609, {"end": 40}), "STR1P": (39, 38288, {"end": 39})},
+    "mutation-jp": {"STRCMN": (93, 8494, {"end": 92, "end, reset scene": 1}), "STR1": (40, 38609, {"end": 40}),
+                    "STR2": (56, 46560, {"end": 56}), "STR2P": (55, 46359, {"end": 55}),
+                    "STRSUB": (17, 8773, {"end": 17})},
     "infection": {"STRCMN": (93, 8494, {"end": 92, "end, reset scene": 1}),
                   "STRCMNE": (93, 8494, {"end": 92, "end, reset scene": 1}),
                   "STR1": (40, 38569, {"end": 40}), "STR1E": (40, 38569, {"end": 40})},

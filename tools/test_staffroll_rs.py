@@ -45,7 +45,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 # Infection's fixture, and one for each later disc with a roll: Quarantine's
 # desktop.prg has none (its ending's roll is the field's `ending_kanji`).
-SUFFIX = {"infection": "", "infection-jp": "_inf_jp", "mutation": "_mut", "outbreak": "_out"}.get(volume.DISC)
+SUFFIX = {"infection": "", "infection-jp": "_inf_jp", "mutation": "_mut", "mutation-jp": "_mut_jp",
+          "outbreak": "_out"}.get(volume.DISC)
 FIXTURE = SUFFIX is not None and os.path.join(ROOT, "crates", "piney-desktop", "tests",
                                               f"staffroll_fixture{SUFFIX}.txt")
 

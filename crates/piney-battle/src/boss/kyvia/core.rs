@@ -152,6 +152,9 @@ impl Core {
 pub(crate) fn new(cx: &mut Cx, me: usize, master: usize, lv: i16) -> Part<Core> {
     let mut b = plain_boss();
     let mut x = Core::init();
+    if cx.early() {
+        x.dmg_time = 5400;
+    }
     x.master = master;
     x.slave_id = 0;
     b.draw_sw = 0;
@@ -555,7 +558,8 @@ fn check_count_atk_time(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx
 
 /// `CheckCountGomora` (MUT gcmn 0x004fbba0): after 60 frames a gomora every
 /// 30 until five are out; once all are gone again, the next lists and 1800
-/// frames more on the core's time.
+/// frames more on the core's time (1200 on Japan's Vol. 2, whose core starts
+/// with 5400 for America's 3000).
 fn check_count_gomora(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) {
     if c.x.core_state == 4 || ee::lt(c.x.alpha, ONE) {
         return;
@@ -584,7 +588,7 @@ fn check_count_gomora(c: &mut Part<Core>, gs: &mut [Part<Gomora>], cx: &mut Cx) 
         c.x.gomora_meter = 0;
         c.x.gomora_count = 0;
         // `CheckCountGomoraEX` (QUA gcmn 0x003eb490): 1200.
-        c.x.now_dmg_time += if c.x.ex != 0 { 1200 } else { 1800 };
+        c.x.now_dmg_time += if c.x.ex != 0 || cx.early() { 1200 } else { 1800 };
         for g in gs.iter_mut() {
             gomora::next_g_list(g, cx);
         }

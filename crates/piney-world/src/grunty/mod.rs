@@ -1806,7 +1806,7 @@ impl Grunty {
                     self.msg_num = 0;
                     if self.exist != 0 {
                         self.evonum += 1;
-                        self.next_pos = if self.town == 3 && !self.tables.key().first() {
+                        self.next_pos = if self.town == 3 && !self.tables.key().early() {
                             [0x4553_d4a4, 0xc602_86ae, 0x4495_d052, self.next_pos[3]]
                         } else {
                             [0xc481_8d71, 0xc605_110a, 0x4495_d052, self.next_pos[3]]

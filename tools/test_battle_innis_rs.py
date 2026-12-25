@@ -70,8 +70,8 @@ WM = 0x013B0000                 # worldman and its event area's stream
 SLAVES = 0x01400000             # operator new[]: the three ccBoss02Slave
 PLW, PARTY = inf_va(0x007302E0), inf_va(0x00730310)
 MENU = 0x01020000               # test_battle's ccMenu
-BOSS_SIZE = 0x295C0
-SLAVE_SIZE = 0x29410
+BOSS_SIZE = bb.size_of("ccBoss02", 0x295C0)
+SLAVE_SIZE = bb.size_of("ccBoss02Slave", 0x29410)
 
 
 def eff_life(kind, n=0):
@@ -257,50 +257,52 @@ def fields(m, base, spec):
 # pDist, cou, AFcou, NO, SubNO, MirrorPros, MonsterID, Alpha, BackStepDist,
 # ExSpinBackFlg, EscapeActCou, DmgCount, CamDist, ZoomVec, ZoomView, CamPos,
 # CamView, SkillID, QuakeVector, CamRot.z, RotVec, SubVec, Rot, SubRot.
-INNIS = [(0x20, "i"), (0x24, "u"), (0x25, "u"), (0x28, "i"), (0x2C, "f"), (0x30, "i"), (0x34, "i"),
+INNIS = bb.owned("ccBoss02", [
+         (0x20, "i"), (0x24, "u"), (0x25, "u"), (0x28, "i"), (0x2C, "f"), (0x30, "i"), (0x34, "i"),
          (0x38, "i"), (0x3C, "f"), (0x98, "i"), (0x9C, "i"), (0xA0, "i"), (0xA4, "i"), (0xA8, "u"),
          (0xAC, "i"), (0xB0, "i"), (0xB4, "i"), (0xB8, "i"), (0xBC, "i"), (0xC0, "f"), (0xC4, "f"),
          (0xC8, "f"), (0xCC, "f"), (0xD4, "f"), (0xD8, "f"), (0xDC, "u"), (0xE0, "f"), (0xEC, "i"),
          (0xF4, "i"), (0xFC, "i"), (0x100, "i"), (0x104, "i"), (0x108, "i"), (0x110, "f"), (0x114, "i"),
          (0x118, "u"), (0x11C, "i"), (0x120, "i"), (0x138, "f"), (0x140, "v"), (0x150, "v"), (0x160, "v"),
          (0x170, "v"), (0x1C0, "i"), (0x1D0, "v"), (0x208, "f"), (0x210, "v"), (0x220, "v"), (0x230, "f"),
-         (0x234, "f")]
+         (0x234, "f")], base=0x29350)
 # A ccBoss02Slave's: exit, drawSW, actNum, actProccess, actCount, pos, dirc,
 # moveVector, targetDist, samonID, Dist, Dirc, Transparency, EnyFlg, Pos,
 # spin, TargetPOS, StartCount, flg, EndFlg, orderNum, QuakeTime.
-SLAVE = [(0x1D4, "b"), (0x1D5, "b"), (0x1A2, "h"), (0x1A4, "h"), (0x1A6, "h"), (0x40, "v"), (0x60, "v"),
+SLAVE = bb.owned("ccBoss02Slave", [
+         (0x1D4, "b"), (0x1D5, "b"), (0x1A2, "h"), (0x1A4, "h"), (0x1A6, "h"), (0x40, "v"), (0x60, "v"),
          (0x190, "v"), (0x180, "f"), (0x29354, "i"), (0x29358, "f"), (0x2935C, "f"), (0x29360, "f"),
          (0x29364, "u"), (0x29370, "v"), (0x293B0, "v"), (0x293C0, "v"), (0x293D0, "i"), (0x293D8, "i"),
-         (0x293DC, "u"), (0x2B8, "i"), (0x29400, "i"), (0x88, "f"), (0x8C, "f")]
+         (0x293DC, "u"), (0x2B8, "i"), (0x29400, "i"), (0x88, "f"), (0x8C, "f")])
 # Its BreakMirror's: f, SetPointFlg, the first shard's VX, VZ, X, Z.
 MIRROR = [(0x110, "b"), (0x111, "u"), (0x3F8, "f"), (0x4E8, "f"), (0x5D8, "f"), (0x6C8, "f")]
 
 def game_state(game, n):
     m = game.m
     a = BOSS
-    ld = lambda o, s=4, sg=False: m.load(a + o, s, sg)  # noqa: E731
+    ld = lambda o, s=4, sg=False: m.load(a + bb.at(o), s, sg)  # noqa: E731
     anm = m.load(a + 0xD4, 4)
-    wave = m.load(a + 0x29350, 4)
+    wave = m.load(a + bb.own("ccBoss02", 0x29350), 4)
     clip = game.anms.get(anm, [None, 0])
     wclip = game.anms.get(wave, [None, 0])
     tgt = m.load(a + 0x78, 4)
-    tpos = m.load(a + 0x295B0, 4)
+    tpos = m.load(a + bb.own("ccBoss02", 0x295B0), 4)
     party = []
     for k in range(n):
         va = SCN + 0x1000 * k
         party.append([s16(m.load(va + 0x70, 2)), s16(m.load(va + 10, 2)), s16(m.load(va + 8, 2))])
     slaves = []
-    base = m.load(a + 656, 4)
+    base = m.load(a + bb.at(0x290), 4)
     for k in range(3):
         s = base + SLAVE_SIZE * k
         sanm = game.anms.get(m.load(s + 0xD4, 4), [None, 0])
-        mirror = m.load(s + 0x293E0, 4)
+        mirror = m.load(s + bb.own("ccBoss02Slave", 0x293E0), 4)
         slaves.append(fields(m, s, SLAVE) + [sanm[0] or "", sanm[1] >> 8] + fields(m, mirror, MIRROR))
     return {
         "act": [ld(0x1A2, 2, True), ld(0x1A4, 2, True), ld(0x1A6, 2, True)],
-        "move": [ld(0x188), ld(0x18C)] + f32s(m, a + 0x190, 3),
+        "move": [ld(0x188), ld(0x18C)] + f32s(m, a + bb.at(0x190), 3),
         "tgt": [(tgt - SCN) // 0x1000 if tgt else -1, ld(0x180), ld(0x184),
-                -1 if tpos == a + 0x29360 else (tpos - 0x40 - SCN) // 0x1000],
+                -1 if tpos == a + bb.own("ccBoss02", 0x29360) else (tpos - 0x40 - SCN) // 0x1000],
         "pos": f32s(m, a + 0x40, 3),
         "posp": f32s(m, a + 0x50, 3),
         "dirc": f32s(m, a + 0x60, 3),
@@ -311,7 +313,7 @@ def game_state(game, n):
                   s32(ld(0x2BC)), s32(ld(0x29334)), s32(ld(0x29338)), ld(0x1A0, 2, True)],
         "tr": [ld(0x88), ld(0x8C)],
         "anm": [clip[0] or "", clip[1] >> 8, wclip[0] or "", wclip[1] >> 8],
-        "innis": fields(m, a + 0x29350, INNIS),
+        "innis": fields(m, a, INNIS),
         "cams": bb.cams_state(game),
         "bcam": bb.bosscam_state(game, BOSS),
         "slaves": slaves,
@@ -319,8 +321,7 @@ def game_state(game, n):
         "eff": game.effects(),
         "party": party,
         "out": list(game.out),
-        "menu": [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                 s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2))],
+        "menu": [bb.menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2)],
         "blur": bb.blur_state(game, MGR),
         "rand": game.g.rand_now(),
         "cc": s32(m.load(eai.MTI, 4)),
@@ -355,7 +356,8 @@ CREATES = {
 
 def native_life(game, key):
     name, ptrs, floats, ints = CREATES[key]
-    return bb.native_life(game, name, ptrs, floats, ints, bb.NATIVE_VECS[:2], fade=False)
+    return bb.native_life(game, name, ptrs, floats, ints, bb.NATIVE_VECS[:2], fade=False,
+                          each=bb.end_generator if bb.EARLY and key[0] == 5 else bb.NOP)
 
 
 class Against(unittest.TestCase):

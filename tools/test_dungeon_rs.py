@@ -242,7 +242,7 @@ class TestDungeonRust(unittest.TestCase):
         # The DUNGEON constructor's search bound: 88 on Infection, 90 from
         # Mutation on (MUT 0x005e31e0, OUT 0x005e1950, QUA 0x004d43b0), 82 on
         # Japan's Vol. 1.
-        self.assertEqual(len(keys), 82 if volume.DISC == "infection-jp" else 88 if volume.number() == 1 else 90)
+        self.assertEqual(len(keys), 82 if volume.FIRST else 90 if volume.LATER else 88)
 
     def test_dungeon_types_match_python(self):
         dungeon = dungeon_mod()

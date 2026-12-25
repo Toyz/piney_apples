@@ -77,7 +77,7 @@ impl AreaList {
                 let (row, n) = if volume.first() {
                     exp::first_area_entry(self == AreaList::Idol, story, at, roll)
                 } else {
-                    let (_, row, n) = exp::area_entry(self.kind(), at, roll);
+                    let (_, row, n) = exp::area_entry(volume, self.kind(), at, roll);
                     (row, n)
                 };
                 exp::list_entry(self.rows(f), row, n)

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-749 entries: audio 58, battle 200, build 78, content 9, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 36, script 75, test 327, tooling 92, ui 157, video 21, volumes 158, world 224. 221 entries still have open questions - [listed below](#still-open).
+750 entries: audio 58, battle 201, build 78, content 9, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 36, script 75, test 327, tooling 93, ui 157, video 21, volumes 159, world 225. 222 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -761,9 +761,11 @@ The [reference](docs/README.md) says what is true now.
 | 747 | [Parody Mode's cutscenes, Japan's staff roll and four options its save has not](worklog/0747-parody-mode-s-cutscenes-japan-s-staff-roll-and-four-options.md) | 2026-12-24 | video, script, save, volumes, test |
 | 748 | [Japan's Vol. 1 from its first mail to its staff roll](worklog/0748-japan-s-vol-1-from-its-first-mail-to-its-staff-roll.md) | 2026-12-24 | volumes, test, content |
 | 749 | [Japan's Vol. 1 in the launcher, a build for each region](worklog/0749-japan-s-vol-1-in-the-launcher-a-build-for-each-region.md) | 2026-12-24 | volumes, build, save |
+| 750 | [Japan's Vol. 2: its tables and rules, held against its own code](worklog/0750-japan-s-vol-2-its-tables-and-rules-held-against-its-own-code.md) | 2026-12-24 | volumes, battle, world, tooling |
 
 ## Still open
 
+- [750. Japan's Vol. 2: its tables and rules, held against its own code](worklog/0750-japan-s-vol-2-its-tables-and-rules-held-against-its-own-code.md) (2 questions) - whether the disc's story plays to its end: its events, its bosses in their places and its staff roll have not been run
 - [745. The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) - the staff roll's layout on Vol.
 - [730. How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) - how they are made on Vol.
 - [728. The effects and first spells of Japanese Vol. 1, by its own rules](worklog/0728-the-effects-and-first-spells-of-japanese-vol-1-by-its-own.md) (3 questions) - the elements of the spells of levels 3 and 4 on Vol.

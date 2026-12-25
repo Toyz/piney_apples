@@ -60,17 +60,38 @@ PLW, PARTY = inf_va(0x007302E0), inf_va(0x00730310)
 MENU = 0x01020000               # test_battle's ccMenu
 BOSS_SIZE = 0x296B0
 FIRST = volume.DISC == "infection-jp"   # Japan's Vol. 1
+EARLY = volume.EARLY                    # Japan's Vols. 1 and 2
 
 
 def at(o):
     """A member's own offset, by America's: ccChar's, ccBoss's (0x29350
-    bytes there) or ccBoss01's. None where Japan's Vol. 1 lacks it."""
-    if not FIRST or o < 0x170:
+    bytes there) or ccBoss01's. None where Japan's first two lack it."""
+    if not EARLY or o < 0x170:
         return o
     try:
         return volume.member("ccBoss" if o < 0x29350 else "ccBoss01", o)
     except KeyError:
         return None
+
+
+def own(cls, o):
+    """A member's own offset in a later boss's class, by America's: ccBoss
+    is 0x10 shorter on Japan's Vol. 2 and most classes stand as much
+    lower; Cubia's core and gomoras lack members too (Vol. 1 has no
+    Cubia, and what is asked of it there goes unused)."""
+    if not EARLY or o < 0x29350:
+        return at(o)
+    return volume.member(cls, o) if cls.startswith("kyvia") and not FIRST else o - 0x10
+
+
+def owned(cls, spec, base=0):
+    """A list of (offset from base, kind) at the class's own offsets."""
+    return [(own(cls, base + o), kind) for o, kind in spec]
+
+
+def size_of(cls, size):
+    """The class's size: America's, or the Japanese disc's own."""
+    return volume.classes(volume.ELF)[cls][0] if EARLY else size
 
 
 def engine_se(se):
@@ -80,15 +101,15 @@ def engine_se(se):
 
 def menu_word(m, o):
     """A word of the menus' control; the stream menu asked for (+0x14) is
-    number 72 on Japan's Vol. 1, America's 74."""
+    number 72 on Japan's first two, America's 74."""
     v = s16(m.load(MENU + volume.member("ccMenuCtrl", o), 2))
-    return v + 2 if FIRST and o == 0x14 and v == 0x1048 else v
+    return v + 2 if EARLY and o == 0x14 and v == 0x1048 else v
 
 
 # ccBossEffManager: its blur, the slots (no cinema before them on Japan's
-# Vol. 1), its size; and where an effect keeps its vtable.
-BLUR, SLOTS, MGR_SIZE = (0, 0x30, 0x1034) if FIRST else (4, 0x34, 0x1038)
-EFF_VT = 4 if FIRST else 12
+# first two), its size; and where an effect keeps its vtable.
+BLUR, SLOTS, MGR_SIZE = (0, 0x30, 0x1034) if EARLY else (4, 0x34, 0x1038)
+EFF_VT = 4 if EARLY else 12
 
 
 # The effect manager's blur (ccBossBlur at the manager's +4; docs/engine/
@@ -97,9 +118,10 @@ EFF_VT = 4 if FIRST else 12
 # callbacks' statics set, ccBossBlur::Main run at the end of the manager's
 # pass with SetReflex recorded. Each boss harness uses these.
 BLUR_STUBS = ("__ct__16ccDrawPacketCtrlFv", "Init__7ccLayerFsP6ccView", "__ct__16ccBufferSamplingFv",
-              *(() if FIRST else ("__ct__19ccBossEffCinemaFadeFP13CinemaDataSet",)))
+              *(() if EARLY else ("__ct__19ccBossEffCinemaFadeFP13CinemaDataSet",)))
 # The blur callback's statics (blurRad, init), as the compiler numbered them.
-BLUR_STATICS = ("blurRad$898", "init$899") if FIRST else ("blurRad$1067", "init$1068")
+BLUR_STATICS = {"infection-jp": ("blurRad$898", "init$899"), "mutation-jp": ("blurRad$907", "init$908")}.get(
+    volume.DISC, ("blurRad$1067", "init$1068"))
 
 
 def blur_case(rnd):
@@ -172,25 +194,26 @@ CAMERA_CALLS = ("changeCamera__Fi", "cameraGetPos__FPfi", "cameraGetView__FPfi",
                 "checkCameraID__Fv", "checkCameraType__Fv", "cameraShake__Fiiii", "checkCameraShakeRange__FPf",
                 "InitBossCamera__6ccBossFff", "SetMode__9ccBossCamFifPfP6ccChar",
                 "SetFreeCamPosView__9ccBossCamFPfPf", "QuakeCam__9ccBossCamFPf", "CamMain__9ccBossCamFv",
-                *(() if FIRST else ("SetRotXLimit__9ccBossCamFf",)), "CheckMoveCamera__9ccBossCamFv")
+                *(() if EARLY else ("SetRotXLimit__9ccBossCamFf",)), "CheckMoveCamera__9ccBossCamFv")
 # From Mutation on a float at +0xdc of the ccBossCam (0x150 bytes) moves
 # Xrot to the count 4 further, and from +0xf0 0x10 further
 # (tools/test_bosscam_rs.py).
-LATER = volume.NAME != "infection"
+LATER = volume.LATER
 
 
 def cam_off(o):
     """A ccBossCam member's (Infection's offset) offset on this volume."""
-    if FIRST:
+    if EARLY:
         return volume.member("ccBossCam", o)
     if not LATER or o < 0xDC:
         return o
     return o + 4 if o < 0xF0 else o + 0x10
 
 
-# What Japan's Vol. 1's ccBossCam lacks, as the port leaves it there:
-# InitLock, ZrotCont, ZrotControlFlg, BasisRot and LimitRot.
-NO_CAM = {1: 0, 0x100: 0, 0x129: 0, 0x104: 0, 0x108: F_ONE}
+# What the ccBossCam of Japan's Vol. 1 lacks (InitLock, ZrotCont and
+# ZrotControlFlg; BasisRot and LimitRot, as its Vol. 2's does), as the port
+# leaves it there.
+NO_CAM = {**({1: 0, 0x100: 0, 0x129: 0} if FIRST else {}), **({0x104: 0, 0x108: F_ONE} if EARLY else {})}
 
 
 def cam_case(rnd, draw):
@@ -295,7 +318,7 @@ def bosscam_state(game, boss):
         return [m.load(c + o + 4 * k, 4) for k in range(3)]
 
     def ld(o, n=4, signed=False):
-        if FIRST and o in NO_CAM:
+        if o in NO_CAM:
             return NO_CAM[o]
         return m.load(c + cam_off(o), n, signed)
     return [int(m.load(boss + 0x150, 4) != 0), m.load(c, 1), ld(1, 1), ld(2, 1),
@@ -586,7 +609,7 @@ class BossGame:
             mm.store(a + at(0x29344), 4, self.STAGE)
             mm.store(a + at(0x29348), 1, 1)
             if not FIRST:
-                mm.store(a + 0x2934C, 4, 0)
+                mm.store(a + at(0x2934C), 4, 0)
             mm.store(a + at(0x2933C), 1, 1)
             return 0
         hook("InitStageEffect__6ccBossFv", stage_init)
@@ -609,9 +632,10 @@ class BossGame:
         hook("ccSeOn3D__FiPf", lambda mm, se, p, *_: out.append(["se3d", engine_se(se)]) or 0)
         hook("ccSeOn__Fi", lambda mm, se, *_: out.append(["se", engine_se(se)]) or 0)
         hook("ccSeOn3DNote__FiPfc", lambda mm, se, p, n, *_: out.append(["se3dnote", engine_se(se), n & 0xFF]) or 0)
-        if not FIRST:
+        if not EARLY:
             hook("OnCinemaMode__16ccBossEffManagerFi", lambda mm, a, n, *_: out.append(["cinema", s32(n)]) or 0)
             hook("OffCinemaMode__16ccBossEffManagerFv", lambda mm, *a: out.append(["cinema", -99]) or 0)
+        if not FIRST:
             hook("ccClearSpcCondition__Fv", lambda mm, *a: out.append(["clear_spc"]) or 0)
         hook("ccEntryFlyFontNum__FiiPfffi" if FIRST else "ccEntryFlyFontNew__FiiPfP6ccCharff",
              lambda mm, k, n, *_: out.append(["flyfont", s32(k), s32(n)]) or 0)
@@ -1136,9 +1160,9 @@ class Game(BossGame):
         hook("DeleteFade__8ccScFadeFi", delete_fade)
         self.hook_flash()
         # Unnamed in Outbreak's build (0x00417db0, as test_battle_gorre_rs.py
-        # finds it): OnMagicAtk's only unnamed callee. Not on Japan's Vol. 1.
+        # finds it): OnMagicAtk's only unnamed callee. Not on Japan's first two.
         named = volume.program(volume.ELF).symbol_named("SwitchLayer__11EVENTAREAB0Fv")
-        if not FIRST:
+        if not EARLY:
             layer = named.value if named else volume.callee("OnMagicAtk__8ccBoss01Fv", 0)
             m.hooks[layer] = lambda mm, *a: out.append(["switch_layer"]) or 0
 
@@ -1338,7 +1362,7 @@ def skeith_life(game, kind):
     (0, 1/3, 10)."""
     name, ptrs, floats, ints = CREATES[kind]
     vecs = NATIVE_VECS[:2] + (("q", (0.0, 1.0 / 3, 10.0, 0.0)),)
-    each = end_generator if FIRST and kind == 5 else NOP
+    each = end_generator if EARLY and kind == 5 else NOP
     return native_life(game, name, ptrs, floats, ints, vecs, fade=False, each=each)
 
 
@@ -1388,6 +1412,8 @@ class Against(unittest.TestCase):
             exits += any(f[7] == 1 for f in g) and state[7] == 0
         self.assertGreater(exits, 5)
 
+    @unittest.skipIf(EARLY and not FIRST, "Skeith fights in Vol. 1 alone; Japan's Vol. 2 keeps "
+                     "a version of him between Vol. 1's and America's that nothing starts")
     def test_cases(self):
         for seed in range(6):
             rnd = random.Random(7000 + seed)

@@ -149,7 +149,7 @@ impl KiteRun {
     /// One frame: `cameraMain`, then the battle's tasks.
     pub fn frame(&mut self, pad: CamPad, hits: &mut Hits) {
         let heading = self.dirc()[2];
-        self.camera.main(&pad, heading, true, false, &mut self.mode);
+        self.camera.main(&pad, piney_battle::camera::button::CROSS as u16, heading, true, false, &mut self.mode);
         self.combat.shows.clear();
         self.combat.enter = false;
         let mut scene = Scene::init(hits.volume);

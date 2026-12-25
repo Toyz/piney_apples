@@ -26,7 +26,7 @@ SNDDATA = os.path.join(DISC, "DATA", "SNDDATA.BIN")
 HAVE_ELF = all(os.path.exists(p) for p in (ELF, SNDDATA)) and os.path.exists(os.path.join(DISC, "DATA", "GCMN.PRG"))
 
 # Per disc: the banks, their sequences and the jukebox's titles among them.
-BANKS = {"infection-jp": (74, 142, 50)}.get(volume.DISC, (79, 150, 51))
+BANKS = {"infection-jp": (74, 142, 50), "mutation-jp": (79, 149, 51)}.get(volume.DISC, (79, 150, 51))
 # Per disc: the banks' header tables (vags, samples, sets, programs) and
 # the VAGs by (loop byte, end flags, one-shot tail), as each SNDDATA.BIN has
 # them; the voice files the code names (how many on the disc, those
@@ -45,12 +45,14 @@ SND = {
     "infection-jp": ({"vags": 949, "samples": 1324, "sets": 1320, "programs": 875},
                      {(0, 1, True): 666, (1, 3, None): 283}),
 }
+SND["mutation-jp"] = SND["infection"]
 VOICES = {
     "infection": (54, {"VOICE/BOSSTALK.BIN", "VOICE_E/BOSSTALK.BIN", "VOICE/EVVOL2S.BIN"}),
     "mutation": (57, {"VOICE/BOSSTALK.BIN", "VOICE_E/BOSSTALK.BIN"}),
     "outbreak": (64, {"VOICE2_E/SPC18_E.BIN", "VOICE2_E/SPC19_E.BIN", "VOICE2_E/SPC20_E.BIN"}),
     "quarantine": (66, {"VOICE/BOSSTALK.BIN", "VOICE_E/BSTALK_E.BIN", "VOICE_E/MIAE.BIN"}),
     "infection-jp": (28, set()),
+    "mutation-jp": (29, {"VOICE/BOSSTALK.BIN"}),
 }
 PADDED = ("VOICE/INU.BIN", "VOICE/FOOD.BIN" if volume.JAPAN else "VOICE_E/FOOD_E.BIN", "VOICE/PGUSO.BIN")
 LATER_BGM = [(0, 0, 16941056, 2), (1, 16941056, 46073124, 0), (2, 63014912, 36812964, 0),
@@ -62,9 +64,9 @@ BGM = {
     "outbreak": (LATER_BGM + [(7, 110034944, 17889280, 2)], 127924224, set()),
     "quarantine": (LATER_BGM + [(7, 110034944, 17889280, 2)], 127924224, set()),
 }
-BGM["infection-jp"] = BGM["infection"]
+BGM["infection-jp"] = BGM["mutation-jp"] = BGM["infection"]
 PCM_LANGS = {"infection": (None,), "mutation": (None,), "outbreak": (0, 1), "quarantine": (0, 1),
-             "infection-jp": (None,)}
+             "infection-jp": (None,), "mutation-jp": (None,)}
 # The lines the code can reach, on the disc, and the lines on the disc no
 # reachable row names (path, first byte, end of its data): a row of -1 where
 # a line stands (MUT event 101 msg 2, OUT 204 msg 2, both languages); a row
@@ -82,6 +84,7 @@ LINES = {
     # Parody Mode's: one where event 1's rows 1 and 2 are -1, and event 3's
     # line 58 (the same as the story's), past the last row of its table.
     "infection-jp": (4508, {("VOICE/EVVOL1P.BIN", 0x3D000, 0x13A565), ("VOICE/EVVOL1P.BIN", 0x3400000, 0x348AC1D)}),
+    "mutation-jp": (4394, {("VOICE/EVVOL2.BIN", 0x170800, 0x177F80)}),
 }
 # Bytes past a file's last reached line: Japan's Vol. 1 has 46 lines of the
 # Aqua and Milk Grunties (America's groups -9 and -10), and no code for them.
@@ -305,9 +308,9 @@ class DiscAudioTest(unittest.TestCase):
         self.assertEqual((on_disc, unread), LINES[volume.DISC])
         if volume.JAPAN:
             self.assertEqual(per_file["VOICE/SPC00.BIN"], 172)
-            self.assertEqual(per_file["VOICE/PGUSO.BIN"], 199)
-            self.assertEqual(per_file["VOICE/EVVOL1.BIN"], 489)
-        elif volume.NAME == "infection":
+            self.assertEqual(per_file["VOICE/PGUSO.BIN"], 199 if volume.FIRST else 294)
+            self.assertEqual(per_file["VOICE/EVVOL%d.BIN" % volume.number()], 489 if volume.FIRST else 294)
+        elif not volume.LATER:
             self.assertEqual(per_file["VOICE_E/SPC00_E.BIN"], 172)
             self.assertEqual(per_file["VOICE/PGUSO.BIN"], 294)
             self.assertEqual(per_file["VOICE_E/EVVOL1_E.BIN"], 489)

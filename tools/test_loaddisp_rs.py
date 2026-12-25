@@ -7,7 +7,7 @@ Hooked: ccKanji::Disp (its text, place and colour recorded), GetTownType and
 GetWordParamPtr (the case's town and words), the constructors' heap. Numbers only: each line's
 length, FNV-1a hash, x and y as float bits, and colour. They go to
 crates/piney-game/tests/loaddisp_fixture.txt (_mut from Mutation on, _jp
-on Japan's Vol. 1), which loaddisp.rs's test holds the port to.
+and _mut_jp on Japan's Vols. 1 and 2), which loaddisp.rs's test holds the port to.
 
     python3 tools/test_loaddisp_rs.py            check the fixture is the game's
     python3 tools/test_loaddisp_rs.py fixture    write it
@@ -25,7 +25,7 @@ from volume import va  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 # One word is spelled another way from Mutation on.
-SUFFIX = {"infection": "", "infection-jp": "_jp"}.get(volume.DISC, "_mut")
+SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp"}.get(volume.DISC, "_mut")
 FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", f"loaddisp_fixture{SUFFIX}.txt")
 
 GAME_P, WORLDMAN_P = va(0x003789CC), va(0x00378A7C)

@@ -109,7 +109,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eemu
 import image  # noqa: E402
-from volume import JAPAN, NAME, member  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
+from volume import EARLY, JAPAN, NAME, member, number  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 
 # ccVoiceRequest's field voice groups: (group, voice file, table).
 FIELD_VOICE = (
@@ -638,18 +638,33 @@ class VoiceEe(Ee):
         return self.m.load(p + 0x2C, 4) & 1
 
 
+# The disc's tables of event voices: name, first event and language. Japan's
+# Vol. 2 keeps Vol. 1's side events beside its own.
+TABLES = (("evVoiceDataVol1M", 0, 0), ("evVoiceDataVol1S", 50, 0),
+          ("evVoiceDataVol1ME", 0, 1), ("evVoiceDataVol1SE", 50, 1))[:2 if JAPAN else 4]
+if JAPAN and number() == 2:
+    TABLES = (("evVoiceDataVol1S", 50, 0), ("evVoiceDataVol2M", 100, 0), ("evVoiceDataVol2S", 150, 0))
+
+
 def voice_rows(p):
-    """{(event, lang): rows} for the events whose volume 1 table entry is
-    not NULL."""
+    """{(event, lang): rows} for the events whose entry in the disc's own
+    tables is not NULL."""
     out = {}
-    for table, base, lang in (("evVoiceDataVol1M", 0, 0), ("evVoiceDataVol1S", 50, 0),
-                              ("evVoiceDataVol1ME", 0, 1), ("evVoiceDataVol1SE", 50, 1))[:2 if JAPAN else 4]:
+    for table, base, lang in TABLES:
         s = p.symbol_named(table)
         for i in range(50):
             x = p.u32(s.value + 4 * i)
             if x:
                 out[(base + i, lang)] = p.symbol_named(p.name_at(x)).size // 8
     return out
+
+
+def own_event(step):
+    """A slot scenario's step with an event the disc has lines for."""
+    word, *args = step.split()
+    if word != "voice" or TABLES[0][1] == 0:
+        return step
+    return " ".join((word, {"1": "101", "2": "103", "3": "104", "59": "159"}[args[0]], args[1]))
 
 
 def spoken(scenarios):
@@ -684,7 +699,7 @@ def voice_fixture(elf):
     # The slots and the shared request. (A request for an event with no
     # table sets the shared request to NULL, so one made earlier in the
     # frame would send whatever is at address 0; left out.)
-    scenarios += [
+    scenarios += [(lang, parody, [own_event(step) for step in steps]) for lang, parody, steps in (
         (1, 0, ["play"]),
         (1, 0, ["stop", "play"]),
         (1, 0, ["stop", "play", "play"]),
@@ -706,7 +721,7 @@ def voice_fixture(elf):
         (1, 0, ["pginit", "play"]),
         (1, 0, ["voice 1 1", "pginit", "play"]),
         (0, 0, ["voice 2 3", "voice 1 1", "pginit", "play"]),
-    ]
+    )]
     for lang, parody, steps in spoken(scenarios):
         ee.run(lang, parody, steps)
         print(f"{lang} {parody} {'+'.join(steps)} | " + "; ".join(ee.log))
@@ -771,10 +786,11 @@ HOLD_SCENARIOS = (
 )
 def words_fixture(elf):
     """ccWordsPlay and skillVoicePlay for every charTbl character (18 on
-    Infection, 21 from Mutation on) and every skill id, in both languages,
+    Infection and Japan's Vol. 2, 21 from America's Mutation on) and every
+    skill id, in both languages,
     each followed by one of Kite's words: whether the queue held shows."""
     fe = VoiceEe(elf, "gcmn")
-    chars = 18 if NAME == "infection" else 21
+    chars = 18 if NAME == "infection" or EARLY else 21
     print("# tools/sound_ee.py words-fixture: ccWordsPlay(sid, ch) and skillVoicePlay run in "
           "tools/eemu.py with GCMN.PRG, then Kite's skill 10; what reaches sewordCmd.")
     print("# `file LANG CHAR NAME`: the name a character's lines go out with;")

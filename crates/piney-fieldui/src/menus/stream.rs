@@ -49,8 +49,8 @@ pub fn stream_menu(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
     m.stream_menu = StreamState { fade: -1, done: false };
     let f = m.stream_flag;
     if f & 0x100 == 0 {
-        // The white flash of flag 0x200 is not on Japan's Vol. 1.
-        let white = f & 0x200 != 0 && !x.texts.volume.first();
+        // The white flash of flag 0x200 is not on Japan's Vols. 1 and 2.
+        let white = f & 0x200 != 0 && !x.texts.volume.early();
         let (t, col) = if white { (1, 0x80ff_ffff) } else { (12, 0x8000_0000) };
         m.stream_menu.fade = m.menu_fade.entry_fade(t, 0, col);
         return breathe(m, x, Resume::Fade);
@@ -85,7 +85,7 @@ fn run(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
         }
         Resume::Black(1) => wait(Resume::Black(0)),
         Resume::Black(_) => {
-            if x.texts.volume.first() {
+            if x.texts.volume.early() {
                 fade_gone(m);
             }
             x.req.push(Request::StreamMenu(i32::from(m.stream_num)));
@@ -94,7 +94,7 @@ fn run(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
         }
         Resume::Start(1) => wait(Resume::Start(0)),
         Resume::Start(_) => {
-            if !x.texts.volume.first() {
+            if !x.texts.volume.early() {
                 fade_gone(m);
             }
             wait(Resume::Party(1))

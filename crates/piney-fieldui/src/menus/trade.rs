@@ -465,10 +465,10 @@ fn back(m: &mut MenuCtrl, sub: bool) {
     m.back_to_prev(prev);
 }
 
-/// The pages' step with no `cmndTargetPrev`: out; Japan's Vol. 1 names a
-/// step `TradeMenu` does not have, and stays.
+/// The pages' step with no `cmndTargetPrev`: out; Japan's Vols. 1 and 2
+/// name a step `TradeMenu` does not have, and stay.
 fn no_trader(x: &Ctx) -> i16 {
-    if x.texts.volume.first() { 10 } else { 100 }
+    if x.texts.volume.early() { 10 } else { 100 }
 }
 
 /// `TradeMenu` (gcmn 0x0054e720, menu 48).
@@ -483,7 +483,7 @@ pub fn trade_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let t = t.unwrap_or_default();
     match m.proccess {
         0 => {
-            if !x.texts.volume.first() {
+            if !x.texts.volume.early() {
                 m.talk.talk_trade_flag = 1;
             }
             m.lists[i].disp = 4;
@@ -566,8 +566,8 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
         m.menu_status = 3;
         m.lists[i].index = 0;
         m.change_menu_to(49);
-        // Japan's Vol. 1 still shows the item's help on this frame.
-        if !x.texts.volume.first() {
+        // Japan's Vols. 1 and 2 still show the item's help on this frame.
+        if !x.texts.volume.early() {
             return Flow::Done;
         }
     }
@@ -590,7 +590,7 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.lists[i].disp = 4;
             if m.lists[i].index == 0 {
                 let h = help(x, 1);
-                let third = (!x.texts.volume.first()).then_some(&h[2][..]);
+                let third = (!x.texts.volume.early()).then_some(&h[2][..]);
                 open_info(m, x, [Some(&h[0]), Some(&h[1]), third]);
             }
             m.lists[i].my = 0;
@@ -716,7 +716,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
         m.change_menu_to(64);
         return Flow::Done;
     }
-    if x.texts.volume.first() {
+    if x.texts.volume.early() {
         let key = x.pushed_key();
         if key == x.save.cancel() {
             m.init_cursors();

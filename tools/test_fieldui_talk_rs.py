@@ -579,7 +579,7 @@ class GiftPages(Case):
         self.give(sc, 60, 3, 1)
         self.compare(sc, "gift mia hers")
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: Gift weighs against what the member has")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: Gift weighs against what the member has")
     def test_gift_wanted(self):
         # Mia wants weapon 1/66 and Aromatic Grass (14/10): each is worth
         # 50000, the top thanks. Equipment she carries or wears is weighed
@@ -590,7 +590,7 @@ class GiftPages(Case):
             self.give(sc, 60, page, 0)
             self.compare(sc, f"gift wanted {what}")
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: members 18-20 in the save's extension")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: members 18-20 in the save's extension")
     def test_gift_later_members(self):
         # Tsukasa, Subaru and Sora: records, bags, skills and spcPresent in
         # the extension. Their wants are all item 0/0, a weapon.
@@ -768,7 +768,7 @@ class BreederPages(Case):
             at = 0x8432 + 12 * (server - 1) + 4 * rank
             sc.saves += [(at, 2, time), (at + 2, 2, row)]
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
     def test_breeder_race(self):
         # Talk, Flag Race and Rankings once the town's three pens hold grown
         # Grunties and mail 324 is read (4 and up); else the About rows.
@@ -778,7 +778,7 @@ class BreederPages(Case):
             sc.pads.update({30: (0, DOWN), 38: (0, DOWN), 46: (0, DOWN), 60: (0, UP), 70: (CANCEL, 0)})
             self.compare(sc, f"breeder race pens {pens} mail {mail}")
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
     def test_breeder_race_talk(self):
         # Talk: once the town's three pens hold grown Grunties and mail 324
         # is at 3 or more, the race's line (TalkMenu, MUT gcmn 0x0056d2a8);
@@ -792,7 +792,7 @@ class BreederPages(Case):
             sc.pads[145] = (CANCEL, 0)
             self.compare(sc, f"breeder race talk pens {pens} mail {mail}")
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
     def test_rankings(self):
         # Rankings (89): the town's three, the save's times where the player
         # holds a rank; cancel or OK back to the breeder's list.
@@ -818,7 +818,7 @@ class BreederPages(Case):
         sc.pads.update({25: (0, DOWN), 40: (OK, 0)})
         return sc
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
     def test_flag_race_declined(self):
         # The greeting, "It costs 100GP": No, or Yes without the money;
         # the breeder's word, back to the list, cancel.
@@ -845,7 +845,7 @@ class BreederPages(Case):
         sc.pads.update({180: (OK, 0), 200: (OK, 0)})
         sc.races[1] = (0, 0, 0, 0)
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
     def test_flag_race_paused(self):
         # The race runs: paused and continued; paused, Quit, No (the pause
         # again on Quit), Quit, Yes: the timer stopped, the state over; the
@@ -861,7 +861,7 @@ class BreederPages(Case):
                 sc.pads[f] = (OK, 0)
             self.compare(sc, f"flag race paused row {row}")
 
-    @unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Flag Race")
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: the Flag Race")
     def test_flag_race_results(self):
         # The result: the time, the Rankings page with the new rank
         # blinking (1-3), the breeder's word; a town's first win's
@@ -1163,7 +1163,7 @@ SHELVES = {0: (0, 60), 1: (1, 60), 2: (2, 80), 3: (3, 62), 4: (4, 60), 5: (5, 60
 
 @unittest.skipUnless(os.path.exists(base.ELF) and os.path.exists(base.ISO) and shutil.which("cargo"),
                      "needs the extracted disc and cargo")
-@unittest.skipIf(base.volume.NAME == "infection", "Mutation on: the Event NPC")
+@unittest.skipIf(not base.volume.LATER, "Mutation on: the Event NPC")
 class EventNpcPages(Case):
     """The Event NPC (npcTbl 175 + town, flags 0x10000000): its list (90)
     and Item List (91), which registers what Kite holds, wears and keeps

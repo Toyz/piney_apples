@@ -25,8 +25,8 @@ const QUARTER_PI: F = 0x3f49_0fdb;
 const MINUS_QUARTER_PI: F = 0xbf49_0fdb;
 /// `(0, -1000, 0)`: the point looked at, ahead of the eye before it turns.
 const AHEAD: V4 = [0, 0xc47a_0000, 0, ONE];
-/// Japan's Vol. 1 looks one unit ahead.
-const FIRST_AHEAD: V4 = [0, 0xbf80_0000, 0, ONE];
+/// Japan's first two look one unit ahead.
+const NEAR_AHEAD: V4 = [0, 0xbf80_0000, 0, ONE];
 /// A reset's step (a quarter of what is left) and where it snaps.
 const FOUR: F = 0x4080_0000;
 const EIGHT: F = 0x4100_0000;
@@ -110,6 +110,8 @@ pub struct BossCam {
     /// Japan's Vol. 1: the heading is camera 2's own as it stands, it is
     /// not taken outright on the first frame, and no pitch goes by the zoom.
     pub first: bool,
+    /// The point looked at, from the eye ([`AHEAD`]).
+    pub ahead: V4,
 }
 
 impl BossCam {
@@ -117,9 +119,9 @@ impl BossCam {
     /// `player` (`tempChar.pos`), `MoveTransfer` = `transfer`, camera 2 made
     /// active and of the following kind. `view` is the boss's place.
     pub fn new(cams: &mut CamList, scheme: Scheme, transfer: V4, player: V4) -> Self {
-        let first = cams.volume().first();
+        let (first, early) = (cams.volume().first(), cams.volume().early());
         cams.change(CamId::Battle);
-        if !first {
+        if !early {
             cams.active_mut().kind = kind::FOLLOW;
         }
         // CamPos gets Rz(CamRot.z) transfer added, then is copied over
@@ -160,6 +162,7 @@ impl BossCam {
             lift: 0,
             later: cams.volume().later(),
             first,
+            ahead: if early { NEAR_AHEAD } else { AHEAD },
         }
     }
 
@@ -254,7 +257,7 @@ impl BossCam {
                 self.pos = vadd(self.pos, apply(&m, self.move_transfer));
                 let tilted = matches!(self.reset, 0..=4) && !geom::eq(self.xrot, 0);
                 let m = if tilted { rot_matrix_z(&rot_matrix_x(&UNIT, self.xrot), self.rot[2]) } else { m };
-                self.view = vadd(self.pos, apply(&m, FIRST_AHEAD));
+                self.view = vadd(self.pos, apply(&m, self.ahead));
             } else if matches!(self.reset, 0..=4) {
                 let mut t = 0;
                 let left = sub(add(self.transfer[1], self.max_range), self.move_transfer[1]);
@@ -276,11 +279,11 @@ impl BossCam {
                     self.pos[3] = ONE;
                 }
                 let m: M4 = rot_matrix_z(&rot_matrix_z(&rot_matrix_x(&UNIT, x), self.rot[2]), z);
-                self.view = vadd(self.pos, apply(&m, AHEAD));
+                self.view = vadd(self.pos, apply(&m, self.ahead));
             } else {
                 let m = rot_matrix_z(&UNIT, self.rot[2]);
                 self.pos = vadd(self.pos, apply(&m, self.move_transfer));
-                self.view = vadd(self.pos, apply(&m, AHEAD));
+                self.view = vadd(self.pos, apply(&m, self.ahead));
             }
         }
         let c = cams.cam_mut(CamId::Battle);

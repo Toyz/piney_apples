@@ -143,22 +143,32 @@ impl Logic {
         self.min = (0, 0);
     }
 
-    /// `MoveCur` (INFJ desktop.prg 0x003f4c70) past its locks.
+    /// `MoveCur` (INFJ desktop.prg 0x003f4c70) past its locks. Vol. 1 looks
+    /// at every button in a frame and moves while a page turns; from Vol. 2
+    /// on (MUTJ 0x00410f40) one button acts, and none before the page is in.
     pub(super) fn move_cur_japan(&mut self, t: &Texts, k: &Keys, req: &mut Vec<Request>) {
+        let every = self.volume.first();
+        if self.tlans != 0 && !every {
+            return;
+        }
         let mut way = None;
         match self.cur_act {
             0 => way = self.grid_move(k, req),
             1..=3 => self.item_move(k, req),
             // DiaMoveCur (0x003f57a0).
             4 => {
-                if self.rep.step(k, Buttons::UP.bits()) {
-                    self.dialog = 1;
-                    req.push(Request::Se(SE_DIALOG_MOVE));
-                } else if self.rep.step(k, Buttons::DOWN.bits()) {
-                    self.dialog = 0;
+                let to = if self.rep.step(k, Buttons::UP.bits()) {
+                    Some(1)
+                } else {
+                    self.rep.step(k, Buttons::DOWN.bits()).then_some(0)
+                };
+                if let Some(to) = to {
+                    self.dialog = to;
                     req.push(Request::Se(SE_DIALOG_MOVE));
                 }
-                self.decide(k, req, SE_DIALOG_OK, SE_DIALOG_CANCEL);
+                if every || to.is_none() {
+                    self.decide(k, req, SE_DIALOG_OK, SE_DIALOG_CANCEL);
+                }
             }
             // InfoMoveCur (0x003f58a0).
             5 if self.rep.step(k, k.ok) => {
@@ -172,15 +182,18 @@ impl Logic {
         }
     }
 
-    /// The decide and cancel buttons, looked at whatever else was pressed.
-    fn decide(&mut self, k: &Keys, req: &mut Vec<Request>, ok: Se, cancel: Se) {
+    /// The decide and cancel buttons. True when one was pressed.
+    fn decide(&mut self, k: &Keys, req: &mut Vec<Request>, ok: Se, cancel: Se) -> bool {
         if self.rep.step(k, k.ok) {
             self.sw = 1;
             req.push(Request::Se(ok));
         } else if self.rep.step(k, k.cancel) {
             self.sw = -1;
             req.push(Request::Se(cancel));
+        } else {
+            return false;
         }
+        true
     }
 
     /// L1 and R1: another grid, all round. True when one was pressed.
@@ -205,17 +218,21 @@ impl Logic {
             (Buttons::LEFT, Way::Left, (-1, 0)),
             (Buttons::RIGHT, Way::Right, (1, 0)),
         ];
+        let every = self.volume.first();
         let moved = WAYS.iter().find(|(b, ..)| self.rep.step(k, b.bits()));
+        let decided = !every && moved.is_none() && self.decide(k, req, SE_OK, SE_BACK);
         if let Some((.., (dx, dy))) = moved {
             self.x += dx;
             self.y += dy;
             req.push(Request::Se(SE_MOVE));
-        } else if !self.kanji.open && !self.turn_mode(k, req) && self.rep.step(k, Buttons::START.bits()) {
+        } else if !decided && !self.kanji.open && !self.turn_mode(k, req) && self.rep.step(k, Buttons::START.bits()) {
             self.y = self.max.1;
             self.cur_act = 3;
             req.push(Request::Se(SE_MOVE));
         }
-        self.decide(k, req, SE_OK, SE_BACK);
+        if every {
+            self.decide(k, req, SE_OK, SE_BACK);
+        }
         if !self.kanji.open && (self.y > self.max.1 || self.y < self.min.1) {
             self.onto_menu();
         }
@@ -244,10 +261,14 @@ impl Logic {
         if pressed {
             req.push(Request::Se(SE_MOVE));
         }
-        if self.turn_mode(k, req) || pressed {
+        let every = self.volume.first();
+        if (every || !pressed) && self.turn_mode(k, req) || pressed {
+            pressed = true;
             self.err = 0;
         }
-        self.decide(k, req, SE_OK, SE_BACK);
+        if every || !pressed {
+            self.decide(k, req, SE_OK, SE_BACK);
+        }
     }
 
     /// `EXMoveCur` (INFJ desktop.prg 0x003f55a0): the list's cursor on past

@@ -14,6 +14,8 @@ and runner):
   condition_adjustment  ccSpcChar::ConditionAdjustment (0x0059ec70)
   level_absent          ccSpcCheckLevelUp (0x005a1630)
   area_item             ccMenuCtrl::AreaItem (0x00544c00)
+  town_kit, town_trades ccSaveData::SetSpcItemTown, SetTradeItemTown
+                        (main 0x00176260, 0x001767a0)
 
     python3 tools/test_battle_flow_rs.py            the unit tests
     python3 tools/test_battle_flow_rs.py bulk N     N cases of every check
@@ -370,8 +372,8 @@ def check_area_item(checks, rnd):
     attr = rnd.randrange(0, 6)
     floor = rnd.randrange(0, 10)
     field = rnd.choice((0, 1))
-    ev_level = rnd.randrange(0, 60)
-    level = rnd.randrange(1, 5)
+    ev_level = rnd.randrange(0, 125)
+    level = rnd.randrange(1, 6)
     off = rnd.randrange(0, 20)
     base = ev_level if field else 25 * (level - 1) + 10 + off
     state = rnd.getrandbits(64)
@@ -395,9 +397,68 @@ def check_area_item(checks, rnd):
     return req, {"ret": ret, "rand": g.rand_now()}, "area_item"
 
 
+SAVE_SIZE, EXT_SIZE = 0x8530, 0x854
+
+
+def save_words(checks):
+    """The game's save as [(offset, word)] of what is not 0, the extension
+    (Mutation on) after ccSaveData as the slot file has it."""
+    tb = checks.tb
+    mem = checks.game.m.mem
+    b = bytes(mem[tb.SAVE:tb.SAVE + SAVE_SIZE]) + bytes(mem[tb.SAVE2:tb.SAVE2 + EXT_SIZE])
+    return b, [(4 * k, w) for k, w in enumerate(struct.unpack("<%dI" % (len(b) // 4), b)) if w]
+
+
+def rnd_town_save(checks, rnd):
+    """Every member's list, gold and address at random, Kite in pieces of the
+    ladders the town picks from, and the NPCs' lists partly traded away."""
+    g = checks.game
+    m = g.m
+    save, ext = checks.tb.SAVE, checks.tb.SAVE2
+    m.mem[save:save + SAVE_SIZE] = bytes(SAVE_SIZE)
+    m.mem[ext:ext + EXT_SIZE] = bytes(EXT_SIZE)
+    m.store(save + 0x2220, 4, rnd.getrandbits(32))
+    m.store(save + 0x2224, 4, rnd.getrandbits(32) | rnd.choice((0, 0x1FFFFE)))
+    trades = g.sym("npcDefTradeList")
+    pool = [struct.unpack("<hb", bytes(m.mem[a:a + 3])) for a in range(trades, trades + 48 * 128, 8)]
+    pool = [(i, c) for i, c in pool if c >= 0] + [(k, 10) for k in range(23 if FIRST else 24)] + [(1, 13), (10, 14), (0, 14)]
+    for i, spc in enumerate(g.spc):
+        g.put(spc + 0x14, "<i", rnd.choice((0, 500, 40_000, 9_999_000, rnd.randrange(10_000_000))))
+        at = save + 0x30 + 160 * i if i < 18 else ext + 160 * (i - 18)
+        carried = rnd.choice((0, 5, 20, 21, 30, 40))
+        for k in range(40):
+            e = rnd.choice(pool) + (rnd.randrange(1, 12),) if rnd.randrange(40) < carried else (-1, -1, 0)
+            g.put(at + 4 * k, "<hbb", *e)
+    ladders = [g.sym("feTbl" + n) for n in "HAGB1"]
+    g.put(g.spc[0] + 0xC8, "<5h", *(g.shorts(t + 2 * rnd.randrange(59), 1)[0] for t in ladders))
+    for base, n in ((save + 0xE3C, 17), (save + 0x127C, 48)) + (((ext + 0x1E0, 3), (ext + 0x2A0, 6)) if len(g.spc) > 18
+                                                                  else ()):
+        for k in range(16 * n):
+            i, c = rnd.choice(pool)
+            g.put(base + 4 * k, "<hbb", *((i, c, 1) if rnd.random() < 0.7 else (-1, -1, 0)))
+
+
+def check_town(checks, rnd, kit):
+    """Reaching a town: what the members sell and buy, or the trade lists."""
+    g = checks.game
+    server, state = rnd.randrange(0, 5), rnd.getrandbits(64)
+    g.m.store(checks.tb.GAME + 0x1C, 4, server)
+    rnd_town_save(checks, rnd)
+    before, words = save_words(checks)
+    g.set_rand(state)
+    name = "SetSpcItemTown__10ccSaveDataFv" if kit else "SetTradeItemTown__10ccSaveDataFv"
+    g.m.call(g.sym(name), (checks.tb.SAVE,), limit=50_000_000)
+    after, _ = save_words(checks)
+    got = {"changed": [[k, b] for k, (a, b) in enumerate(zip(before, after)) if a != b], "rand": g.rand_now()}
+    req = f"restock {int(kit)} {server} {len(words)} " + " ".join(f"{a} {w}" for a, w in words) + f" {state}"
+    return req, got, "town_kit" if kit else "town_trades"
+
+
 FLOW = {"skill_main": check_skill_main, "note_affect": check_note_affect, "skill_check": check_skill_check,
         "attack_note": check_attack_note, "condition_adjustment": check_condition_adjustment,
-        "level_absent": check_level_absent, "area_item": check_area_item}
+        "level_absent": check_level_absent, "area_item": check_area_item,
+        "town_kit": lambda checks, rnd: check_town(checks, rnd, True),
+        "town_trades": lambda checks, rnd: check_town(checks, rnd, False)}
 
 
 @unittest.skipUnless(T.READY, "needs the extracted disc and cargo")
@@ -424,6 +485,11 @@ class SkillFlowAgainstGame(T.Against):
         if FIRST:
             self.skipTest("no ccMenuCtrl::AreaItem on this disc")
         self.check("area_item", 7006)
+
+    def test_town(self):
+        self.CASES = 40     # each case is every member's or NPC's list
+        self.check("town_kit", 7007)
+        self.check("town_trades", 7008)
 
 
 if __name__ == "__main__":

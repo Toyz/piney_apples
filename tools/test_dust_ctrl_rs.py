@@ -17,9 +17,10 @@ The dust_probe example runs the port's `ctrl` on the same rows and steps;
 each step's rings (n, life, s, r, in order) are compared. The rings'
 places and puffs are the particle harness's (test_smoke_and_dust).
 
-Japan's Vol. 1 has no controller: its races call ccEnemyGenerateDust(n,
-info, obj) (gcmn 0x00418940 there), which holds nothing between frames and
-has no note. There that runs against the port's `generate`.
+Japan's Vols. 1 and 2 have no controller: their races call
+ccEnemyGenerateDust(n, info, obj) (gcmn 0x00418940 on Vol. 1), which holds
+nothing between frames and has no note. There that runs against the port's
+`generate`.
 
 Skipped when the disc is not extracted or cargo is missing.
 """
@@ -178,7 +179,7 @@ class DustCtrlAgainstGame(unittest.TestCase):
                 flag = int((x >> 8) % 4 == 0)
                 x = lcg(x)
                 disp = (x >> 8) % 16 != 0
-                if FIRST:
+                if volume.EARLY:
                     want = self.game.generate(info, n, anm, frame)
                     rings = self.probe.ask("generate %x %x" % (anm, frame))
                 else:

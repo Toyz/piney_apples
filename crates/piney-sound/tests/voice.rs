@@ -152,10 +152,25 @@ fn the_driver_asks_what_japans_vol_1_asks() {
     assert_eq!(asked(Volume::InfJp, include_str!("voice_ee_fixture_inf_jp.txt"), japan_iso()), want);
 }
 
+/// Japan's Vol. 2: Vol. 1's side events beside its own two tables, 602 rows
+/// with Parody Mode off and on, 7 of its events without a table, 17 of other
+/// volumes, and all 20 groups' 554 rows.
+#[test]
+fn the_driver_asks_what_japans_vol_2_asks() {
+    if !piney_data::store::has_tables(Volume::MutJp) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let want = Asked { rows: 2 * 602 + 7, elsewhere: 17, other: 16, field: 2 * 554 + 7 + 3, spoken: 18 * 304 + 10 };
+    assert_eq!(asked(Volume::MutJp, include_str!("voice_ee_fixture_mut_jp.txt"), None), want);
+}
+
 /// Every scenario of `fixture` against a driver with the volume's tables.
 fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
     let mut iso = iso.map(|p| Iso::open(p).unwrap());
     let mut asked = Asked::default();
+    // The events whose lines the disc carries.
+    let own = if volume == Volume::MutJp { 50..200 } else { 0..100 };
     for line in fixture.lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" | ").unwrap_or((line.trim_end_matches(" |"), ""));
         // The fixture names files as the IOP opens them.
@@ -210,8 +225,8 @@ fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
             asked.field += 1;
             continue;
         }
-        if events.len() == 1 && !(0..100).contains(&events[0]) {
-            // Volumes 2-4: a request for a file this disc does not have,
+        if events.len() == 1 && !own.contains(&events[0]) {
+            // Another volume's: a request for a file this disc does not have,
             // which SEWORDS cannot open. The port sends what the game sends,
             // or nothing where the game reads past a placeholder table (the
             // port stops at a table's end).

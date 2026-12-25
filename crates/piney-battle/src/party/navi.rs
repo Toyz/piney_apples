@@ -510,11 +510,12 @@ pub enum Way {
 
 impl Way {
     /// The number the game answers with. The party AI follows straight on
-    /// any but 0, so a member of Japan's Vol. 1 stays for a closed goal.
+    /// any but 0, so a member of Japan's Vols. 1 and 2 stays for a closed
+    /// goal.
     pub fn code(self, volume: Volume) -> i32 {
         match self {
             Way::Found => 1,
-            Way::Closed if volume.first() => 0,
+            Way::Closed if volume.early() => 0,
             Way::Closed | Way::NoMap => -1,
             Way::None => 0,
         }

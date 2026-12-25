@@ -10,6 +10,7 @@
 use piney_battle::Tables;
 use piney_battle::rules::item::{self as bitem, CategoryOrder};
 use piney_data::save::{SaveData, offset};
+use piney_data::volume::{Game, Volume};
 use piney_desktop::SaveState;
 
 use crate::menus::equip::{self, EquipRaw};
@@ -54,8 +55,10 @@ fn wear_all(save: &mut SaveData, raw: &EquipRaw, sid: usize) {
     }
 }
 
-/// `ccSaveData::InitSpcParam()` (main 0x00175d30), for volume `volume`.
-pub fn init_spc_param(save: &mut SaveData, t: &Tables, raw: &EquipRaw, order: &CategoryOrder, volume: i32) {
+/// `ccSaveData::InitSpcParam()` (main 0x00175d30). In a Parody game Kite's
+/// levels are counted up from a level the code names; on Japan's Vol. 2 from
+/// his `charTbl` row's (`levelBackup`), which is the same 30.
+pub fn init_spc_param(save: &mut SaveData, t: &Tables, raw: &EquipRaw, order: &CategoryOrder, volume: Volume) {
     let flag = save.u8(offset::NEW_GAME_FLAG) as i8;
     if flag == 0 || flag == 2 {
         for i in 1..18usize {
@@ -80,12 +83,13 @@ pub fn init_spc_param(save: &mut SaveData, t: &Tables, raw: &EquipRaw, order: &C
     if save.u8(offset::PARODY_FLAG) == 0 {
         return;
     }
-    let (level, lvs) = match volume {
-        4 => (70, 90),
-        3 => (50, 70),
-        2 => (30, 50),
-        _ => (1, 20),
+    let level = match volume.game() {
+        Game::Infection => 1,
+        Game::Mutation => 30,
+        Game::Outbreak => 50,
+        Game::Quarantine => 70,
     };
+    let lvs = i32::from(piney_demo::newgame::parody_level(volume));
     save.set_i16(spc_at(0) + SPC_LEVEL, level);
     let mut p = piney_battle::param::SpcParam::from_save(save, 0);
     piney_battle::chara::set_level_param(t, &mut p, lvs);
@@ -130,14 +134,8 @@ pub fn new_game_on(state: &mut SaveState, disc: &mut piney_data::iso::Iso, parod
 
 /// `ccSetupNewGame`'s save as The World starts (Log in): `InitSpcParam`,
 /// `newGameFlag` = 1, `SetSpcBaseMsg`, with the volume's tables.
-pub fn setup_new_game_with(
-    state: &mut SaveState,
-    volume: piney_data::volume::Volume,
-    t: &Tables,
-    raw: &EquipRaw,
-    order: &CategoryOrder,
-) {
-    init_spc_param(&mut state.save, t, raw, order, volume.number());
+pub fn setup_new_game_with(state: &mut SaveState, volume: Volume, t: &Tables, raw: &EquipRaw, order: &CategoryOrder) {
+    init_spc_param(&mut state.save, t, raw, order, volume);
     state.save.set_u8(offset::NEW_GAME_FLAG, 1);
     crate::menus::talk::set_spc_base_msg(state, volume);
 }

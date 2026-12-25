@@ -287,8 +287,9 @@ class TestMicrocode(unittest.TestCase):
         self.assertEqual(mc.vu0.range[0], mc.vu1.range[1])
         self.assertEqual(mc.vu0.mpgs, [(0, 90, mc.vu0.range[0] + 16)])
         self.assertEqual(mc.vu1.mpgs[0][2], mc.vu1.range[0] + 8)
-        if volume.NAME == "infection":
-            self.assertEqual(mc.vu1.range, (0x001cfc80, 0x001d3790) if volume.JAPAN else (0x001dac80, 0x001de790))
+        if not volume.LATER:
+            start = {"infection-jp": 0x001cfc80, "mutation-jp": 0x001e6800}.get(volume.DISC, 0x001dac80)
+            self.assertEqual(mc.vu1.range, (start, start + 0x3b10))
             # What the code builds is what the symbols say.
             self.assertEqual(mc._uploads(), (mc.vu1.range, mc.sym["mcVu0_Top"].value))
 

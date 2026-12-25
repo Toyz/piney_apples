@@ -401,7 +401,7 @@ class NameEntryAgainstGame(unittest.TestCase):
         d.type(b"bal Mung")
         d.menu(3)                           # a forbidden name: Err 3
         self.assertEqual(d.st()["Err"], 3)
-        if volume.NAME != "infection":
+        if volume.LATER:
             # From Mutation on three more (CheckName's loop to 24, MUT
             # desktop.prg 0x0042bf90).
             typed = 8

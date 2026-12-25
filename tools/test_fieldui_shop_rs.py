@@ -404,7 +404,7 @@ class MerchantLists(TalkCase):
             sc.pads.update({30: (0, DOWN), 40: (0, UP), 55: (CANCEL, 0)})
             self.compare(sc, f"pc {row}")
 
-    @unittest.skipIf(volume.NAME == "infection", "Mutation on: Sieg, Kaz and the sign PCs talk")
+    @unittest.skipIf(not volume.LATER, "Mutation on: Sieg, Kaz and the sign PCs talk")
     def test_later_pcs(self):
         # From Mutation on PcMenu gives Sieg and Kaz (120, 121) and the sign
         # PCs (180-183) a random line and Talk, as the walking PCs.
@@ -506,7 +506,7 @@ class TalkPages(TalkCase):
         # lines grew to two boxes (#63: Oborozukiyo, 61; Nijukata, 51), and
         # the PCs past the walking ones that talk from Mutation on.
         rows = [(61, 3), (61, 4), (51, 5), (51, 6), (30, 4), (45, 6)]
-        if volume.NAME != "infection":
+        if volume.LATER:
             rows += [(120, 5), (181, 6)]
         for row, story in rows:
             sc = TalkScenario(420)

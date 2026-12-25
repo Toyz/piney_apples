@@ -9,7 +9,6 @@
 use piney_data::classes::StoryMapGameClass;
 use piney_data::names;
 use piney_data::statics::DrawPass;
-use piney_data::volume::Game;
 use piney_desktop::MoveTexTable;
 
 use crate::ee::V4;
@@ -115,7 +114,7 @@ const BLOCK_1: &[Step] = &[
     Step::Run(Kind::LensFlare, Hook::Draw),
 ];
 
-/// `EVENTAREA02`: Infection's tables on every volume; its constructor makes
+/// `EVENTAREA02`: its constructor makes
 /// block 0, then `SetStartPos(DMY_marker01)`; `ChangeBlock` (gcmn
 /// 0x00402300) makes 0 the holy ground, any other the church, each with
 /// its light animation's lights (`eventarea02Light`, `eventarea0202Light`)
@@ -125,7 +124,6 @@ pub static HOLY_GROUND: StoryMapDef = StoryMapDef {
     class: StoryMapGameClass::Eventarea02,
     fields: &[AREA],
     file: FILE,
-    tables: Some(Game::Infection),
     clear: BG_COLOR,
     doors: [Door::Block(1), Door::Block(0)],
     blocks: &[

@@ -16,6 +16,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::offset;
 use piney_data::store::Table;
+use piney_data::volume::Revision;
 use piney_desktop::SaveState;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
@@ -1641,10 +1642,9 @@ impl World {
     /// The map modes a scene starts with: the save's, on Japan's Vol. 1
     /// `WORLD_MAN`'s own.
     pub fn map_modes(&self) -> crate::map::MapModes {
-        if self.volume.first() {
-            self.carry.world_man.map_modes
-        } else {
-            crate::map::MapModes::from_save(&self.carry.state)
+        match offset::option(self.volume, offset::MAP_MODE) {
+            Some(at) => crate::map::MapModes::from_save(&self.carry.state, at),
+            None => self.carry.world_man.map_modes,
         }
     }
 
@@ -1655,10 +1655,9 @@ impl World {
         if !crate::map::button(self.volume, &mut self.carry.state, modes, area, push) {
             return;
         }
-        if self.volume.first() {
-            self.carry.world_man.map_modes = *modes;
-        } else {
-            modes.store(area, &mut self.carry.state);
+        match offset::option(self.volume, offset::MAP_MODE) {
+            Some(at) => modes.store(area, &mut self.carry.state, at),
+            None => self.carry.world_man.map_modes = *modes,
         }
     }
 
@@ -2206,7 +2205,12 @@ impl World {
         };
         let tag = on_screen(ee::mul(h, self.cursor_height()));
         let (bar_res, bar) = crate::chara::char::life_bar_pos(ws, pos, h, first);
-        let marks = if first { [0x42f0_0000, 0x4348_0000].map(on_screen) } else { [None; 2] };
+        // Where Japan's first two hang "broken" and the protect's word.
+        let marks = match self.volume.revision() {
+            Revision::InfJp => [0x42f0_0000, 0x4348_0000].map(on_screen),
+            Revision::MutJp => [on_screen(ee::mul(h, 0x3f66_6666)); 2],
+            _ => [None; 2],
+        };
         let d = piney_battle::geom::get_dirc(player, c.pos);
         let r = ee::sub(d, self.camera.list.active().rot[2]);
         let arrow = (
@@ -2697,7 +2701,8 @@ impl World {
             let mut mode = self.carry.state.save.u8(offset::CAMERA_MODE) as i8;
             let heading = self.kite().dirc()[2];
             let wiped = self.combat.annihilated();
-            self.camera.main(&cpad, heading, true, wiped, &mut mode);
+            let cancel = self.carry.state.save.assign_pad_cancel();
+            self.camera.main(&cpad, cancel, heading, true, wiped, &mut mode);
             self.carry.state.save.set_u8(offset::CAMERA_MODE, mode as u8);
             // A leaver's task wakes to its exit (set by an earlier frame's
             // ccFellow::Main) and ends before its Main would run.
@@ -3267,11 +3272,7 @@ impl World {
             cmnd_target: self.targeting.target.is_some(),
             count: self.count,
             effect_sw: self.condition_fx,
-            tint: if self.volume.revision() == piney_data::volume::Revision::InfJp {
-                !self.event_running
-            } else {
-                self.condition_fx
-            },
+            tint: if self.volume.revision() == Revision::InfJp { !self.event_running } else { self.condition_fx },
         }
     }
 
@@ -3869,7 +3870,7 @@ impl World {
     /// `menu_ban` (true) / `menu_clear` (false): the party's part.
     pub fn menu_ban_party(&mut self, on: bool) {
         self.condition_fx = !on;
-        if !on && self.volume.revision() != piney_data::volume::Revision::InfJp {
+        if !on && self.volume.revision() != Revision::InfJp {
             // MenuClr's menuClrWait 2: ccThGameCtrl waits two frames (Japan's
             // Vol. 1 has no such wait).
             self.targeting.menu_clear();
@@ -3911,7 +3912,7 @@ impl World {
     /// `FountainMenu3`'s party hold (true, gcmn 0x00548d74:
     /// `ccStoreSpcCondition`, each member's `ClearCondition`, the members
     /// held and the others unseen, `ccClearConditionAllEnemy`, which
-    /// Japan's Vol. 1 does not call) and release
+    /// Japan's first two do not call) and release
     /// (false, 0x005498bc: each member's condition back and adjusted, then
     /// the members free again) ([`crate::chara::party::fountain_party`]).
     pub fn fountain_party(&mut self, on: bool) {
@@ -3920,7 +3921,7 @@ impl World {
             self.store_conditions();
             self.combat.menu_ban_conditions();
             self.combat.store_records(&mut self.carry.state.save);
-            if !self.volume.first() {
+            if !self.volume.early() {
                 self.combat.clear_condition_all_enemy();
             }
         } else {

@@ -8,7 +8,7 @@
 
 use crate::ee::{self, F, ONE, V4};
 use crate::hit::{self, Hits};
-use piney_data::volume::Revision;
+use piney_data::volume::{Revision, Volume};
 
 /// `ccAI::gRotSp` as the constructor and `ManualMode` leave it: a quarter of
 /// the way a frame (`ccGetDircChg`'s `16 d / 64`).
@@ -250,14 +250,19 @@ impl SpcRef<'_> {
     /// `ccSpcChar::ManualModeAI(ev)` (0x0059eba0): with `ev` 1 and the party
     /// not wiped out, a dead character brought back (`dead` 0, `cloak` 1,
     /// not a ghost, the body on the list) and the down acts 9-11 stood up
-    /// (act 2); then `ccAI::ManualMode`.
+    /// (act 2); then `ccAI::ManualMode`. Japan's Vol. 2 brings one already
+    /// under manual control and away (act 14) back without showing him yet.
     pub fn manual_mode_ai(&mut self, ev: i32, annihilated: bool, hits: &mut Hits) {
         if ev == 1 && !annihilated {
             if *self.dead != 0 {
                 *self.dead = 0;
-                *self.cloak = ONE;
                 *self.ghost = false;
-                self.hit_enable(hits);
+                let away =
+                    hits.volume == Volume::MutJp && *self.act == 14 && self.ai.as_deref().is_some_and(|a| a.manual_sw);
+                if !away {
+                    *self.cloak = ONE;
+                    self.hit_enable(hits);
+                }
             }
             if matches!(*self.act, 9..=11) {
                 *self.act = 2;

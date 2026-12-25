@@ -53,7 +53,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 # One fixture a volume: Infection's announce_fixture.txt, the later ones
 # announce_fixture_mut.txt, _out, _qua.
-SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua"}[volume.DISC]
+SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "mutation-jp": "_mut_jp", "outbreak": "_out",
+          "quarantine": "_qua"}[volume.DISC]
 FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", f"announce_fixture{SUFFIX}.txt")
 
 SIZE = 0x8530
@@ -73,7 +74,7 @@ SCRIPT, PTR = 0x01846000, 0x01846800
 EVENT_AREA_INFO, RECORD = inf_va(0x00315120), 0x54
 
 OPS = {"gate": volume.own_op(90), "member": volume.own_op(80)}
-if volume.DISC != "infection-jp":
+if not volume.EARLY:
     OPS["item"] = volume.own_op(167)
 
 

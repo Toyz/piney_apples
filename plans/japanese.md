@@ -104,9 +104,9 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 5. **Its story end to end**, and saves. Done: the autopilot plays the 31
    events from the first mail to the staff roll; Parody Mode has its voices
    and scenes; the four settings (`voice`, `message_window`, `field_camera`,
-   `map_mode`) have no byte in its save. In Vol. 2 `mapMode` is at +0x842c and
-   the rest are missing; Vol. 3 has `cameraMode` too, at +0x842f, and the Flag
-   Race's records (`pgRaceResultTown`) at +0x8430.
+   `map_mode`) have no byte in its save. Where the other volumes keep them is
+   `save::offset::option`; Vol. 3 has the Flag Race's records
+   (`pgRaceResultTown`) at +0x8430.
 6. Volumes 2, 3 and 4 the same way; the carry-over between them.
 
 A volume ships when its step 5 is done. Until then its disc is refused.
@@ -161,22 +161,14 @@ A volume ships when its step 5 is done. Until then its disc is refused.
   gate hack's stream, which has no scene of the crisis
   ([music](../docs/engine/japanese-vol1.md#music)).
 
-For step 6: Vol. 2's mailer has a reply window between Vol. 1's and the later
-one, and each volume its own numbers for its scenes.
-
-Vol. 2's camera and party are between the two as well. Seen while Vol. 1's
-were read, not ported:
-
-- `cameraSetEyeLevel` tests the buttons, not only their pressure: L1 and R1
-  give -384 - 1.5 (v - 10) and 384 + 1.5 (v - 10), and 500 either way at
-  pressure 0. It has no reversed up and down.
-- The button that leaves the eye view is the save's cancel (+0x8410).
-- `ccRestoreSpcCondition` looks at field 13 as America's does, but in any area.
-- `HitCheck` asks `CheckEventArea` in every area, not only in a field.
-- Kite's matrix is set after his acts, so the eye uses the head's place of the
-  frame before.
-- `ccCheckTargetRange` is Vol. 1's, with America's test for the gate.
-- `ManualModeAI` has a test of its own.
+For step 6: Vol. 2's rules are read and ported
+([how Japanese Vol. 2 differs](../docs/engine/japanese-vol2.md)). A volume starts
+with `tools/fold.py sort`, which says whose code each function is, and
+`tools/fold.py diff` for those that are its own. Vol. 3 has 544 of those in
+5,501, 112 of them American Mutation's; Vol. 4 has no symbols and needs the names
+carried to it first. Each volume has its own numbers for its scenes. What a scene's set-up does with the save
+(`ccSetupGameCtrl` and what it calls in `ccSaveData`) is easy to miss: no class
+of the field overlay holds it.
 
 ## Vol. 1's list
 

@@ -12,7 +12,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::keyed::Keyed;
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::volume::{Revision, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::Fonts;
@@ -52,11 +52,16 @@ struct Layout {
 
 impl Layout {
     fn of(volume: Volume) -> Layout {
+        let label = match volume.revision() {
+            Revision::InfJp => (k(378.0), k(32.0)),
+            Revision::MutJp => (k(378.0), k(12.0)),
+            _ => (k(350.0), k(34.0)),
+        };
         if volume.first() {
-            Layout { top: 48.0, back_alpha: 64, label: (k(378.0), k(32.0)), stairs_first: true, clears: true }
+            Layout { top: 48.0, back_alpha: 64, label, stairs_first: true, clears: true }
         } else {
             let back_alpha = ee::to_int(ee::mul(k(64.0), ALPHA_RATE));
-            Layout { top: 28.0, back_alpha, label: (k(350.0), k(34.0)), stairs_first: false, clears: false }
+            Layout { top: 28.0, back_alpha, label, stairs_first: false, clears: false }
         }
     }
 }

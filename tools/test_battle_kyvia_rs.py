@@ -41,8 +41,7 @@ WM = 0x013B0000                 # worldman, its event area and the area's stream
 SLAVES = 0x01400000             # operator new[]: the core, the gomoras, the meteors' arrays
 PLW, PARTY = inf_va(0x007302E0), inf_va(0x00730310)
 MENU = 0x01020000               # test_battle's ccMenu
-CORE_SIZE = 0x295A0
-GOMORA_SIZE = 0x295F0
+GOMORA_SIZE = bb.size_of("kyviaGomora", 0x295F0)
 AREA = WM + 0x2000              # the EVENTAREAB8
 AREA_CCS = WM + 0x4000
 # The boss task's own stack (its thread's): what its frames leave there is
@@ -84,7 +83,7 @@ class Game(bb.BossGame):
         self.ride = 0           # frames the disc rides on after Move
         self.ride2 = 0
         sym = self.sym
-        self.ball_vt = sym("__vt__20ccBossEffMagicalBall")
+        self.ball_vt = -1 if volume.EARLY else sym("__vt__20ccBossEffMagicalBall")
         self.hell_vt = sym("__vt__18HellSpecialExpress") if FIGHT == 4 else -1
         # The natives' kinds by vtable (battle_probe's eff_num).
         self.vtables = {sym("__vt__25ccBossEffMeteoriteMissile"): 10, sym("__vt__20ccBossEffThunderbolt"): 17,
@@ -104,7 +103,7 @@ class Game(bb.BossGame):
             parts += [(gomora_of(mm, k), ["gomora", k]) for k in range(5)]
         if kind == "held":
             for off, name in held_slots().items():
-                if mm.load(BOSS + off, 4) == ptr:
+                if mm.load(BOSS + bb.own("ccBossKyvia01", off), 4) == ptr:
                     return name
             if FIGHT == 4:
                 for k in range(4):
@@ -114,19 +113,19 @@ class Game(bb.BossGame):
             for a, role in parts[1:]:
                 if role == "core":
                     for k in range(2):
-                        if mm.load(a + 0x29360 + 4 * k, 4) == ptr:
+                        if mm.load(a + bb.own("kyviaCore", 0x29360) + 4 * k, 4) == ptr:
                             return [role, "aura", k]
-                elif mm.load(a + 0x293E0, 4) == ptr:
+                elif mm.load(a + bb.own("kyviaGomora", 0x293E0), 4) == ptr:
                     return [role, "aura"]
             return None
         for a, role in parts:
             if ptr == a + 0x40:
                 return [role, "pos"]
         for off, name in sync_slots().items():
-            if ptr == BOSS + off:
+            if ptr == BOSS + bb.own("ccBossKyvia01", off):
                 return name
         for a, role in parts[2:]:
-            if ptr == a + 0x293F0:
+            if ptr == a + bb.own("kyviaGomora", 0x293F0):
                 return [role, "aura"]
         return ["?", ptr]
 
@@ -313,13 +312,13 @@ class Game(bb.BossGame):
         enabled one's Draw (vtable +8) run natively."""
         m = self.m
         for k in range(1024):
-            e = m.load(MGR + 52 + 4 * k, 4)
+            e = m.load(MGR + bb.SLOTS + 4 * k, 4)
             if not e:
                 continue
             if not m.load(e, 1):
-                m.store(MGR + 52 + 4 * k, 4, 0)
+                m.store(MGR + bb.SLOTS + 4 * k, 4, 0)
                 continue
-            draw = m.load(m.load(e + 12, 4) + 8, 4)
+            draw = m.load(m.load(e + bb.EFF_VT, 4) + 8, 4)
             # The top quadword of a Draw's callee's frame (the magical
             # ball's DrawPlasma reads its spline point from there before
             # writing it): in the game ccScFade::SendPacket's `sq s7`
@@ -444,11 +443,11 @@ def sync_slots():
 
 
 def core_of(m):
-    return m.load(BOSS + 0x290, 4)
+    return m.load(BOSS + bb.at(0x290), 4)
 
 
 def gomora_of(m, k):
-    return m.load(core_of(m) + 0x290, 4) + GOMORA_SIZE * k
+    return m.load(core_of(m) + bb.at(0x290), 4) + GOMORA_SIZE * k
 
 
 def run_game(game, case):
@@ -477,13 +476,23 @@ def run_game(game, case):
         for k in range(3):
             m.store(AREA + 0xCA0 + 4 * k, 4, p[k])
         m.store(AREA + 0xCAC, 4, F_ONE)
+        if bb.EARLY and made:
+            # Japan's Vol. 2 reads the path's coord (OBJ_dummy2_4), here
+            # without a parent: its local matrix's translation.
+            coord = m.load(BOSS + bb.own("ccBossKyvia01", 0x29684), 4)
+            m.store(coord + 0x80, 4, 0)
+            for k, w in enumerate(p[:3] + [F_ONE]):
+                m.store(coord + 0x70 + 4 * k, 4, w)
         game.moving = case["moving"][f]
+    made = False
     disc(0)
     game.out.clear()
     m.mem[STAGE + 0x200:STAGE + 0x300] = bytes(0x100)
     m.mem[BOSS_STACK - 0x10000:BOSS_STACK] = bytes([int(os.environ.get("PINEY_STACK_POISON", "0"), 16)]) * 0x10000
     m.call(game.sym(f_["ct"]), (BOSS, f_["level"]), sp=BOSS_STACK)
     bb.post_cams(game, BOSS, case["cam"])
+    made = True
+    disc(0)
     frames = [game_state(game, len(party))]
     for f in range(case["frames"]):
         bb.frame_start(game, case, f, sys_)
@@ -491,7 +500,7 @@ def run_game(game, case):
             if sf != f:
                 continue
             on = gomora_of(m, who) if kind == 1 else core_of(m)
-            if s16(m.load(on + 8, 2)) != 0 or m.load(on + 0x1D4, 1) != 0:
+            if s16(m.load(on + 8, 2)) != 0 or m.load(on + bb.at(0x1D4), 1) != 0:
                 continue
             if kind == 3:
                 bb.set_act(game, on, p0)        # the core's act forced
@@ -551,7 +560,8 @@ def vs(off, n):
 # DiscPos, LOffset, Atk_vec, Z, SPoint, Btime, AddTime, SubBtime, LBpos,
 # LBposSub, LChar, LPoint, tesPOS, tesDIRC, SndPOS_L, SndPOS_R, DedDmgVec,
 # QuakeVector, MoveTransfer, DmgGp, DeadGp.
-KYVIA = ([(0x29670, "u"), (0x29688, "h"), (0x29370, "h"), (0x2968A, "u"), (0x293E0, "i"), (0x29534, "i"),
+KYVIA = bb.owned("ccBossKyvia01", [
+          (0x29670, "u"), (0x29688, "h"), (0x29370, "h"), (0x2968A, "u"), (0x293E0, "i"), (0x29534, "i"),
           (0x29530, "i"), (0x29674, "i"), (0x295F8, "u"), (0x295F0, "i"), (0x29528, "i"), (0x2952C, "i"),
           (0x29360, "v"), (0x29400, "v"), (0x295D0, "v"), (0x29580, "f"), (0x29600, "v"), (0x2951C, "f"),
           (0x29520, "f"), (0x29524, "f")] + vs(0x294A0, 3) + vs(0x294D0, 3) + vs(0x29470, 3) + vs(0x29410, 6)
@@ -592,8 +602,9 @@ KYVIA4 = ([(0x29860, "u"), (0x29878, "h"), (0x29380, "h"), (0x2987A, "u"), (0x29
           + [(0x297C0 + 0x10 * j + 4 * k, kind) for k in range(4) for j in range(4) for kind in ("p", "q")]
           + [(0x29884, "i")])
 FIGHTS = {
-    1: {"ct": "__ct__13ccBossKyvia01Fi", "main": "Main__13ccBossKyvia01Fv", "level": 1, "size": 0x296A0,
-        "row": 12, "fields": KYVIA, "anmw": 0x29358},
+    1: {"ct": "__ct__13ccBossKyvia01Fi", "main": "Main__13ccBossKyvia01Fv", "level": 1,
+        "size": bb.size_of("ccBossKyvia01", 0x296A0), "row": 12, "fields": KYVIA,
+        "anmw": bb.own("ccBossKyvia01", 0x29358)},
     2: {"ct": "__ct__13ccBossKyvia02Fi", "main": "Main__13ccBossKyvia02Fv", "level": 2, "size": 0x29740,
         "row": 13, "fields": KYVIA2, "anmw": 0x2935C},
     3: {"ct": "__ct__13ccBossKyvia03Fi", "main": "Main__13ccBossKyvia03Fv", "level": 3, "size": 0x29740,
@@ -609,7 +620,8 @@ THUNDER_AT = {f: sum(3 if k == "v" else 1 for _, k in KYVIA2[:-5]) for f in (2, 
 # timeCount, timeFlg, timeMode, TempTime, SpVec1-4, DeadPos, StFlg, Alpha,
 # DiscPos, EscapeCou, DmgCount, DmgWait, NowDmgtime, Dmgtime, ThinkProccess,
 # AFcou, FadeFlg, Aura, Aura2.
-CORE = ([(0x2935C, "i"), (0x293A0, "i"), (0x293A8, "i"), (0x293AC, "i"), (0x293B0, "i"), (0x293B8, "u"),
+CORE = bb.owned("kyviaCore", [
+         (0x2935C, "i"), (0x293A0, "i"), (0x293A8, "i"), (0x293AC, "i"), (0x293B0, "i"), (0x293B8, "u"),
          (0x293BC, "i"), (0x293C2, "h"), (0x293C4, "h"), (0x293CC, "h"), (0x293D0, "h"), (0x293DC, "i"),
          (0x293E0, "i"), (0x293E8, "i"), (0x293F6, "h"), (0x293F8, "i"), (0x293FC, "i"), (0x29420, "f"),
          (0x29424, "f"), (0x29428, "f"), (0x29430, "i"), (0x2942C, "f")] + vs(0x29440, 4)
@@ -621,7 +633,8 @@ CORE = ([(0x2935C, "i"), (0x293A0, "i"), (0x293A8, "i"), (0x293AC, "i"), (0x293B
 # DpCou, StopMoveCount, time, timeCount, timeMode, timeFlg, FadeFlg,
 # NowListNum, KyviaStep, SpVec1-4, AtkVec1-8, DpVec1-4, DiscPos,
 # MovePattern, DeadVoiceFlg, Alpha, StFlg, state, tmpstate.
-GOMORA = ([(0x29368, "u"), (0x2936C, "i"), (0x29370, "f"), (0x293D0, "i"), (0x293D4, "i"), (0x293D8, "i"),
+GOMORA = bb.owned("kyviaGomora", [
+           (0x29368, "u"), (0x2936C, "i"), (0x29370, "f"), (0x293D0, "i"), (0x293D4, "i"), (0x293D8, "i"),
            (0x293DC, "i"), (0x293F0, "v"), (0x29404, "i"), (0x29408, "i"), (0x29410, "i"), (0x29414, "i"),
            (0x29418, "u"), (0x29420, "v"), (0x29434, "i"), (0x29438, "i"), (0x2943C, "f"), (0x29440, "f"),
            (0x29444, "i"), (0x29448, "i"), (0x29450, "u"), (0x29452, "h"), (0x2945E, "h")]
@@ -636,7 +649,7 @@ GOMORA = ([(0x29368, "u"), (0x2936C, "i"), (0x29370, "f"), (0x293D0, "i"), (0x29
 def boss_part(game, a):
     """A ccBoss's as battle_probe's boss_json has them."""
     m = game.m
-    ld = lambda o, s=4, sg=False: m.load(a + o, s, sg)  # noqa: E731
+    ld = lambda o, s=4, sg=False: m.load(a + bb.at(o), s, sg)  # noqa: E731
     tgt = ld(0x78)
     clip = game.anms.get(ld(0xD4), [None, 0])
     return ([ld(0x1D4, 1, True), ld(0x1D5, 1, True), ld(0x1A2, 2, True), ld(0x1A4, 2, True), ld(0x1A6, 2, True)]
@@ -655,10 +668,10 @@ def stream(game, a):
 def game_state(game, n):
     m = game.m
     a = BOSS
-    ld = lambda o, s=4, sg=False: m.load(a + o, s, sg)  # noqa: E731
+    ld = lambda o, s=4, sg=False: m.load(a + bb.at(o), s, sg)  # noqa: E731
     clip = game.anms.get(ld(0xD4), [None, 0])
     f_ = FIGHTS[FIGHT]
-    wclip = game.anms.get(ld(f_["anmw"]), [None, 0])
+    wclip = game.anms.get(m.load(a + f_["anmw"], 4), [None, 0])
     party = []
     for k in range(n):
         va = SCN + 0x1000 * k
@@ -680,9 +693,8 @@ def game_state(game, n):
         "eff": game.effects(),
         "party": party,
         "out": list(game.out),
-        "menu": [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                 s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2)),
-                 int(m.load(MENU + 0x238, 4) != 0)],
+        "menu": [bb.menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2)]
+                + [int(not bb.EARLY and m.load(MENU + 0x238, 4) != 0)],
         "blur": bb.blur_state(game, MGR),
         "ball": ball_state(game),
         "hell": hell_state(game) if FIGHT == 4 else None,
@@ -696,8 +708,8 @@ def ball_state(game):
     as battle_probe's ball_json has them; None without one."""
     m = game.m
     for k in range(1024):
-        e = m.load(MGR + 52 + 4 * k, 4)
-        if not e or m.load(e + 12, 4) != game.ball_vt:
+        e = m.load(MGR + bb.SLOTS + 4 * k, 4)
+        if not e or m.load(e + bb.EFF_VT, 4) != game.ball_vt:
             continue
         ld = lambda o: m.load(e + o, 4)  # noqa: E731
         anm = ld(0x24)

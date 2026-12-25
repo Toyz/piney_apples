@@ -295,7 +295,7 @@ class TradePages(TradeCase):
             self.assertLess(q.f, 400)
             self.compare(sc, f"trading pc {row}")
 
-    @unittest.skipIf(base.volume.NAME == "infection", "the six later NPCs trade from Mutation on")
+    @unittest.skipIf(not base.volume.LATER, "the six later NPCs trade from Mutation on")
     def test_later_npcs(self):
         # From Mutation on the six NPCs 181, 180, 182, 183, 121, 120 trade
         # from rows 48-53 (MUT main 0x0017aa60), whose lists are in the

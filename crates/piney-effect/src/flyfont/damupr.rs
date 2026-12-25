@@ -6,6 +6,7 @@
 //! `ccEntryFlyFontNew*` functions the battle code calls (0x0051afc0 ..). The
 //! rules are in docs/engine/effects.md ("The stacked numbers").
 
+use piney_data::volume::Volume;
 use piney_desktop::draw::view::LayerView;
 
 use crate::ee::{self, F, ONE, V4};
@@ -227,8 +228,11 @@ impl DamUprStr {
     }
 
     /// `ccDamUprStr::CtrlAll()` (gcmn 0x0051b780); `world_screen` is
-    /// sysLayer's view's.
-    pub fn ctrl_all(&mut self, host: &dyn Host, world_screen: &[V4; 4]) {
+    /// sysLayer's view's. In the eye view a party member's words are over
+    /// their panel, but on Japan's Vol. 2 (0x004f0b00) over them as ever.
+    pub fn ctrl_all(&mut self, host: &dyn Host, world_screen: &[V4; 4], volume: Volume) {
+        let panels =
+            !volume.early() && host.camera_id() == piney_battle::camera::CamId::Field && host.camera_type() == 1;
         let mut i = 0;
         while i < self.nodes.len() {
             let n = &mut self.nodes[i];
@@ -245,7 +249,7 @@ impl DamUprStr {
                 i += 1;
                 continue;
             }
-            place(&mut n.uproll, host, ch, world_screen);
+            place(&mut n.uproll, host, ch, world_screen, panels);
             n.uproll.ctrl();
             i += 1;
         }
@@ -259,12 +263,13 @@ impl DamUprStr {
     }
 }
 
-/// CtrlAll's placing of a node over its character.
-fn place(u: &mut Uproll, host: &dyn Host, ch: CharRef, world_screen: &[V4; 4]) {
+/// CtrlAll's placing of a node over its character, or with `panels` over the
+/// panel of a party member.
+fn place(u: &mut Uproll, host: &dyn Host, ch: CharRef, world_screen: &[V4; 4], panels: bool) {
     let mut lift = 0;
     let mut p = host.char_pos(ch);
     if host.char_type(ch) & 2 != 0 {
-        if host.camera_id() == piney_battle::camera::CamId::Field && host.camera_type() == 1 {
+        if panels {
             let n = host.party_slot(ch);
             let k = host.condition_icon_num(ch).wrapping_add(4);
             u.x = n.wrapping_mul(170).wrapping_add(60) as i16;
