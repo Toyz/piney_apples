@@ -751,50 +751,16 @@ impl Launcher {
     /// A longer list a step at a time: the value between two arrows.
     fn stepper(&self, s: &'static Setting, v: Value, enabled: bool, cx: &mut Context<Self>) -> AnyElement {
         let k = s.key;
-        let arrow = |up: bool, cx: &mut Context<Self>| {
-            let can = enabled && s.step(v, up) != v;
-            div()
-                .id(SharedString::from(format!("{k:?}-{up}")))
-                .w(px(30.))
-                .h_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px(16.))
-                .text_color(if can { theme::ink_light() } else { theme::muted_light() })
-                .child(if up { ">" } else { "<" })
-                .when(can, |d| {
-                    d.cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(cx.listener(
-                        move |this, _: &ClickEvent, _, cx| {
-                            this.set_option(k, k.setting().step(this.options.get(k), up));
-                            cx.notify();
-                        },
-                    ))
-                })
+        let arrow = |up: bool| {
+            (enabled && s.step(v, up) != v).then(|| {
+                Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.set_option(k, k.setting().step(this.options.get(k), up));
+                    cx.notify();
+                })) as widgets::OnClick
+            })
         };
-        div()
-            .flex()
-            .items_center()
-            .h(px(30.))
-            .rounded_md()
-            .border_1()
-            .border_color(theme::line_strong())
-            .overflow_hidden()
-            .when(!enabled, |d| d.opacity(0.5))
-            .child(arrow(false, cx))
-            .child(
-                div()
-                    .w(px(124.))
-                    .flex()
-                    .justify_center()
-                    .border_l_1()
-                    .border_r_1()
-                    .border_color(theme::line())
-                    .text_size(px(14.))
-                    .child(s.show(v)),
-            )
-            .child(arrow(true, cx))
-            .into_any_element()
+        let (down, up) = (arrow(false), arrow(true));
+        widgets::stepper(&format!("{k:?}"), s.show(v), down, up).when(!enabled, |d| d.opacity(0.5)).into_any_element()
     }
 }
 

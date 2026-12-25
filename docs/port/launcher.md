@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761
 ---
 
 # piney-apples, the player's launcher
@@ -599,8 +599,11 @@ file); Saves and Updates still change.
 The **Rules** page (`app/rules_page.rs`, `--page rules`, between Saves and
 Settings) lists every rule the game knows (`piney_rules::all()`: the bundled
 ones, later a mod's) from its manifest: a row each with its name, its line
-and its switch, then a row per setting of its own (a switch, or a number
-Left and Right step). They are the `rule.ID = on|off` and
+and its switch, then, set in under it, a row per setting of its own: a switch,
+a number between two arrows, or a choice's names side by side, by the widgets of
+the Settings page. Left and Right step it, A goes round, a click sets it. While the
+rule is off its settings are quieter, and can be set all the same. They are the
+`rule.ID = on|off` and
 `rule.ID.SETTING = VALUE` lines of `settings.toml` (`Options::set_rule`,
 `set_rule_setting`, `piney_game::settings::store_rules`), which the game
 reads as it starts ([rules.md](rules.md)); a note says a change takes effect
@@ -609,7 +612,7 @@ set) takes every rule's line out. Like the game's settings the rows wait
 while a game runs. The page replaced the Gameplay rows Dungeons remember
 and Helba's mail had in 0.1.13 and 0.1.14.
 
-![The Rules page at 1280x800: Dungeons remember, Helba's mail and Fortune Wire at hand, Reset to defaults](../images/launcher/rules.png)
+![The Rules page: the rules with their switches, and Upgrade hints' three settings under it, going by stats, the pad's focus on Lesser pieces too](../images/launcher/rules.png)
 
 ## Importing PCSX2 saves
 

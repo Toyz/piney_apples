@@ -350,7 +350,8 @@ pub struct Draw {
 /// An item, with what the game's tables have of it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
-    /// 0 to 5 the jobs' weapons, 6 to 9 head, body, hands and legs; past
+    /// 0 to 5 the weapons of Twin Blade, Blademaster, Heavy Blade, Heavy
+    /// Axe, Long Arm and Wavemaster, 6 to 9 head, body, hands and legs; past
     /// those no equipment.
     pub cat: i32,
     pub id: i32,
@@ -359,6 +360,29 @@ pub struct Item {
     /// Armor's weight (`ccEquipParam.level`), 1 to 3; else 0.
     pub weight: i32,
     pub price: i32,
+    /// What equipment adds to its wearer; else nothing.
+    pub adds: Adds,
+}
+
+/// What a piece adds to its wearer's parameters (`ccCharParamElement`), as
+/// the menus list them; below 0 it takes away.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Adds {
+    pub physical: Power,
+    pub magical: Power,
+    /// Earth, water, fire, wood, thunder and darkness.
+    pub elements: [i32; 6],
+    pub mind: i32,
+    pub body: i32,
+}
+
+/// The physical or the magical four of [`Adds`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Power {
+    pub attack: i32,
+    pub defence: i32,
+    pub accuracy: i32,
+    pub evasion: i32,
 }
 
 /// Someone an item can be for: what their job may wear, and what they do.

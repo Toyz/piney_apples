@@ -1,14 +1,14 @@
 //! The Rules page: every rule the game knows (`piney_rules::all()`: the
 //! bundled ones, and later a mod's), each a row with its name, its line
-//! and its switch, then a row per setting of its own. They are the
-//! `rule.` lines of the game's `settings.toml`, read when a game starts;
-//! like the game's settings they wait while it runs. A Reset to defaults
-//! takes every rule's line out.
+//! and its switch, then, set in under it, a row per setting of its own.
+//! They are the `rule.` lines of the game's `settings.toml`, read when a
+//! game starts; like the game's settings they wait while it runs. A Reset
+//! to defaults takes every rule's line out.
 
-use gpui::{AnyElement, Context, div, prelude::*, px};
-use piney_rules::{Manifest, Setting, Value};
+use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*, px};
+use piney_rules::{Choice, Kind, Manifest, Setting, Value};
 
-use super::{Block, Launcher, Look, Target, Tone, banner, panel};
+use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel, widgets};
 use crate::theme;
 
 /// Rule `i`'s manifest, by its place in the registry.
@@ -53,35 +53,57 @@ impl Launcher {
     }
 
     /// Left or right (`Some(up)`) or A (None) on a rule's row: a switch
-    /// set that way or flipped; a number a step (A a step up).
+    /// set that way or flipped, a number a step, a choice the next (A goes
+    /// round).
     pub(super) fn change_rule(&mut self, t: Target, step: Option<bool>) {
+        let rules = &self.options.rules;
+        match t {
+            Target::Rule(i) => {
+                let Some(m) = manifest(i) else { return };
+                self.set_rule(t, Value::Bool(step.unwrap_or(!rules.is_on(m))));
+            }
+            Target::RuleSetting(i, j) => {
+                let Some((m, s)) = setting(i, j) else { return };
+                let now = rules.value(m, s);
+                self.set_rule(t, step.map_or_else(|| s.kind.cycle(&now), |up| s.kind.step(&now, up)));
+            }
+            _ => {}
+        }
+    }
+
+    /// The switch or the setting of `t` set to `v` and stored, if it is
+    /// another than it has.
+    fn set_rule(&mut self, t: Target, v: Value) {
         if !self.game_free() {
             return;
         }
-        let o = &self.options;
-        let written = match t {
-            Target::Rule(i) => manifest(i).and_then(|m| {
-                let on = step.unwrap_or(!o.rules.is_on(m));
-                (on != o.rules.is_on(m)).then_some((m, None, Value::Bool(on)))
-            }),
-            Target::RuleSetting(i, j) => setting(i, j).and_then(|(m, s)| {
-                let now = o.rules.setting(m, s.name).unwrap_or(s.default);
-                let v = match now {
-                    Value::Bool(b) => Value::Bool(step.unwrap_or(!b)),
-                    Value::Int(n) => Value::Int(if step == Some(false) { n - 1 } else { n + 1 }),
-                };
-                (v != now).then_some((m, Some(s.name), v))
-            }),
-            _ => None,
-        };
-        let result = match written {
-            Some((m, None, Value::Bool(on))) => self.options.set_rule(m, on),
-            Some((m, Some(name), v)) => self.options.set_rule_setting(m, name, v),
+        let o = &mut self.options;
+        let stored = match (t, v) {
+            (Target::Rule(i), Value::Bool(on)) => match manifest(i) {
+                Some(m) if o.rules.is_on(m) != on => o.set_rule(m, on),
+                _ => Ok(()),
+            },
+            (Target::RuleSetting(i, j), v) => match setting(i, j) {
+                Some((m, s)) if o.rules.value(m, s) != v => o.set_rule_setting(m, s.name, v),
+                _ => Ok(()),
+            },
             _ => Ok(()),
         };
-        if let Err(e) = result {
+        if let Err(e) = stored {
             self.banner = banner(Tone::Bad, format!("The rule could not be saved: {e}"));
         }
+    }
+
+    /// A click that sets `t` to `v`; None while the game runs.
+    fn sets(&self, t: Target, v: Value, cx: &mut Context<Self>) -> Option<widgets::OnClick> {
+        self.game_free().then(|| {
+            Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.show_focus = false;
+                this.focus = Focus::On(t);
+                this.set_rule(t, v.clone());
+                cx.notify();
+            })) as widgets::OnClick
+        })
     }
 
     /// Every rule back to its default.
@@ -125,18 +147,49 @@ impl Launcher {
         self.row(Some(Target::Rule(i)), m.name, &sentence(m.about), control)
     }
 
-    /// One of a rule's own settings, under its row: a switch, or its
-    /// number (Left and Right, or A a step up).
+    /// One of a rule's own settings, set in under its row; quiet while the
+    /// rule is off, though it can be set then too.
     pub(super) fn rule_setting_row(&self, i: u8, j: u8, cx: &mut Context<Self>) -> AnyElement {
         let Some((m, s)) = setting(i, j) else { return panel().into_any_element() };
-        let v = self.options.rules.setting(m, s.name).unwrap_or(s.default);
+        let v = self.options.rules.value(m, s);
         let t = Target::RuleSetting(i, j);
-        let control = match v {
-            Value::Bool(on) => self.switch(t, on, self.game_free(), cx),
-            Value::Int(n) => div().text_size(px(15.)).child(n.to_string()).into_any_element(),
+        let control = match (&s.kind, &v) {
+            (Kind::Choice(all), _) => self.rule_choice(t, all, &v, cx),
+            (Kind::Number { .. }, _) => self.rule_number(t, &s.kind, &v, cx),
+            (Kind::Switch(_), v) => self.switch(t, *v == Value::Bool(true), self.game_free(), cx),
         };
-        let label = format!("{}: {}", m.name, s.name.replace('_', " "));
-        self.row(Some(t), &label, &sentence(s.help), control)
+        div()
+            .pl_6()
+            .when(!self.options.rules.is_on(m), |d| d.opacity(0.6))
+            .child(self.row(Some(t), s.label, &sentence(s.help), control))
+            .into_any_element()
+    }
+
+    /// A choice's names side by side, as Settings has them.
+    fn rule_choice(&self, t: Target, all: &[Choice], v: &Value, cx: &mut Context<Self>) -> AnyElement {
+        let parts = all.iter().map(|c| {
+            let value = Value::Word(c.name.to_string());
+            widgets::Segment {
+                id: SharedString::from(format!("{t:?}-{}", c.name)),
+                label: c.label.into(),
+                chosen: value == *v,
+                lit: false,
+                on: self.sets(t, value, cx),
+            }
+        });
+        widgets::segmented(parts.collect()).when(!self.game_free(), |d| d.opacity(0.5)).into_any_element()
+    }
+
+    /// A number between its two arrows, as Settings has them.
+    fn rule_number(&self, t: Target, kind: &Kind, v: &Value, cx: &mut Context<Self>) -> AnyElement {
+        let mut arrow = |up: bool| {
+            let to = kind.step(v, up);
+            if to == *v { None } else { self.sets(t, to, cx) }
+        };
+        let (down, up) = (arrow(false), arrow(true));
+        widgets::stepper(&format!("{t:?}"), v.to_string(), down, up)
+            .when(!self.game_free(), |d| d.opacity(0.5))
+            .into_any_element()
     }
 }
 
@@ -151,6 +204,9 @@ mod tests {
             assert_eq!(manifest(i as u8).map(|x| x.id), Some(m.id));
             let s = sentence(m.about);
             assert!(s.starts_with(|c: char| c.is_uppercase()) && s.ends_with('.'), "{s}");
+            for s in m.settings {
+                assert!(s.label.starts_with(|c: char| c.is_uppercase()) && !s.help.is_empty(), "{}: {s:?}", m.id);
+            }
         }
         assert_eq!(sentence("done."), "Done.");
     }

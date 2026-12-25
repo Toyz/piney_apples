@@ -34,8 +34,9 @@ impl Options {
 
     /// Rule `m`'s setting `name` set to `v` and written.
     pub fn set_rule_setting(&mut self, m: &Manifest, name: &str, v: piney_rules::Value) -> std::io::Result<()> {
+        let line = (format!("rule.{}.{name}", m.id), Some(v.to_string()));
         self.rules.settings.entry(m.id.to_string()).or_default().insert(name.to_string(), v);
-        piney_game::settings::store_rules(&self.path, &[(format!("rule.{}.{name}", m.id), Some(v.to_string()))])
+        piney_game::settings::store_rules(&self.path, &[line])
     }
 
     /// Whether every rule is at its default.
@@ -168,12 +169,16 @@ mod tests {
         assert_eq!(o.bind(Key::KeyLeftStickUp, Value::Key(None)).unwrap(), None, "already none");
         assert_eq!(o.bind(Key::KeyCircle, Value::Key(None)).unwrap(), None);
         assert_eq!(Options::load(o.path.clone()).get(Key::KeyCircle), Value::Key(None));
-        // The Rules page's switches: written as rule lines, read back, reset.
+        // The Rules page's switches and settings: written as rule lines,
+        // read back, reset.
         let fw = &piney_rules::bundled::fortune_wire::MANIFEST;
         assert!(o.rules_default() && !o.rules.is_on(fw));
         o.set_rule(fw, true).unwrap();
+        let (hints, stats) = (&piney_rules::bundled::upgrade_hints::MANIFEST, piney_rules::Value::parse("stats"));
+        o.set_rule_setting(hints, "by", stats.clone()).unwrap();
         let back = Options::load(o.path.clone());
         assert!(back.rules.is_on(fw) && !back.rules_default());
+        assert_eq!(back.rules.setting(hints, "by"), Some(stats));
         assert_eq!(back.get(Key::MainVolume), Value::Int(200), "the settings kept");
         let mut o = back;
         o.reset_rules().unwrap();

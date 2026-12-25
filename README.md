@@ -556,8 +556,10 @@ them and build on them. You do not have to patch a binary.
   the fog; with the rule on it fades into the fog instead.
 - **Upgrade hints** (the Rules page; off by default). In the menus,
   equipment better than what a party member wears is green, and on the
-  status page a worn piece is orange when the bag holds a better one. The
-  higher level is better, and at one level the dearer.
+  status page a worn piece is orange when the bag holds a better one. Its
+  options say what better means (the higher level, or the stronger stats),
+  whether the lists of everyone's items are coloured too, and whether a
+  lesser piece is marked.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and

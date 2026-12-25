@@ -16,6 +16,7 @@ pub mod bundled;
 mod error;
 pub mod hook;
 pub mod mail;
+mod setting;
 pub mod sidecar;
 
 use std::collections::BTreeMap;
@@ -28,43 +29,7 @@ pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
 pub use piney_data::volume::Volume;
 use serde::{Deserialize, Serialize};
-
-/// A rule's own setting's value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Value {
-    Bool(bool),
-    Int(i64),
-}
-
-impl Value {
-    /// `on`, `off`, `true`, `false` or a whole number, as a settings line
-    /// or the console writes it.
-    pub fn parse(s: &str) -> Option<Value> {
-        match s {
-            "on" | "true" => Some(Value::Bool(true)),
-            "off" | "false" => Some(Value::Bool(false)),
-            n => n.parse().ok().map(Value::Int),
-        }
-    }
-}
-
-impl std::fmt::Display for Value {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Value::Bool(true) => f.write_str("on"),
-            Value::Bool(false) => f.write_str("off"),
-            Value::Int(n) => write!(f, "{n}"),
-        }
-    }
-}
-
-/// One of a rule's own settings: its name, its default, what it does.
-#[derive(Debug)]
-pub struct Setting {
-    pub name: &'static str,
-    pub default: Value,
-    pub help: &'static str,
-}
+pub use setting::{Choice, Kind, Setting, Value};
 
 /// What a rule is: its id (the key of its state, its settings and its
 /// switch), its name and line for the Settings page, whether it is on by
@@ -79,6 +44,17 @@ pub struct Manifest {
     pub carries: bool,
     pub hooks: &'static [HookKind],
     pub settings: &'static [Setting],
+}
+
+impl Manifest {
+    /// Every setting has a name of its own, one word, and takes its default.
+    fn check(&self) -> Result<(), RuleError> {
+        let sound = |(i, s): (usize, &Setting)| s.is_sound() && self.settings[..i].iter().all(|o| o.name != s.name);
+        match self.settings.iter().enumerate().find(|&s| !sound(s)) {
+            Some((_, s)) => Err(RuleError::BadSetting { rule: self.id, setting: s.name }),
+            None => Ok(()),
+        }
+    }
 }
 
 /// Which rules are on and their settings, as the player's settings give
@@ -100,11 +76,16 @@ impl Config {
         self.on.get(m.id).copied().unwrap_or(m.on_by_default)
     }
 
-    /// Setting `name` of rule `m`: given, else its default; None for a
-    /// setting the rule does not have.
+    /// Setting `name` of rule `m`: given and one it takes, else its default;
+    /// None for a setting the rule does not have.
     pub fn setting(&self, m: &Manifest, name: &str) -> Option<Value> {
-        let def = m.settings.iter().find(|s| s.name == name)?;
-        Some(self.settings.get(m.id).and_then(|s| s.get(name)).copied().unwrap_or(def.default))
+        m.settings.iter().find(|s| s.name == name).map(|s| self.value(m, s))
+    }
+
+    /// Setting `s` of rule `m`, as [`Config::setting`] has it.
+    pub fn value(&self, m: &Manifest, s: &Setting) -> Value {
+        let given = self.settings.get(m.id).and_then(|of| of.get(s.name)).filter(|v| s.kind.takes(v));
+        given.cloned().unwrap_or_else(|| s.kind.default_value())
     }
 
     /// The console's and the pad log's line for rule `id`'s switch.
@@ -113,7 +94,7 @@ impl Config {
     }
 
     /// A `rule ID on|off` or `rule ID SETTING VALUE` line applied; what it
-    /// set, or why not.
+    /// set, or why not. `rule ID` alone says how the rule is set.
     pub fn apply_line(&mut self, line: &str) -> Result<String, RuleError> {
         let w: Vec<&str> = line.split_whitespace().collect();
         let (Some(&"rule"), Some(&id)) = (w.first(), w.get(1)) else { return Err(RuleError::Usage) };
@@ -121,25 +102,27 @@ impl Config {
         let m = rule.manifest();
         match w[2..] {
             [v] => match Value::parse(v) {
-                Some(Value::Bool(on)) => {
+                Value::Bool(on) => {
                     self.on.insert(m.id.to_string(), on);
                     Ok(Config::line(m.id, on))
                 }
                 _ => Err(RuleError::Usage),
             },
             [name, v] => {
-                let def = m
+                let s = m
                     .settings
                     .iter()
                     .find(|s| s.name == name)
                     .ok_or_else(|| RuleError::NoSetting { rule: m.id, setting: name.to_string() })?;
-                let v = Value::parse(v)
-                    .filter(|v| std::mem::discriminant(v) == std::mem::discriminant(&def.default))
-                    .ok_or(RuleError::BadValue { rule: m.id, setting: def.name, like: def.default })?;
+                let v = Value::parse(v);
+                if !s.kind.takes(&v) {
+                    return Err(RuleError::BadValue { rule: m.id, setting: s.name, takes: &s.kind });
+                }
+                let said = format!("rule {id} {name} {v}");
                 self.settings.entry(m.id.to_string()).or_default().insert(name.to_string(), v);
-                Ok(format!("rule {id} {name} {v}"))
+                Ok(said)
             }
-            [] => Ok(format!("rule {id} {}", Value::Bool(self.is_on(m)))),
+            [] => Ok(self.describe_one(m)),
             _ => Err(RuleError::Usage),
         }
     }
@@ -155,9 +138,9 @@ impl Config {
                 out.push(Config::line(m.id, self.is_on(m)));
             }
             for s in m.settings {
-                let now = self.setting(m, s.name);
-                if before.is_none_or(|b| b.setting(m, s.name) != now) {
-                    out.push(format!("rule {} {} {}", m.id, s.name, now.unwrap_or(s.default)));
+                let now = self.value(m, s);
+                if before.is_none_or(|b| b.value(m, s) != now) {
+                    out.push(format!("rule {} {} {now}", m.id, s.name));
                 }
             }
         }
@@ -171,15 +154,18 @@ impl Config {
             .iter()
             .map(|r| {
                 let m = r.manifest();
-                let own: Vec<String> = m
-                    .settings
-                    .iter()
-                    .map(|s| format!(" {}={}", s.name, self.setting(m, s.name).unwrap_or(s.default)))
-                    .collect();
-                format!("{} {}{}  {}", m.id, Value::Bool(self.is_on(m)), own.concat(), m.about)
+                let own: String = m.settings.iter().map(|s| format!(" {}={}", s.name, self.value(m, s))).collect();
+                format!("{} {}{own}  {}", m.id, Value::Bool(self.is_on(m)), m.about)
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Rule `m`'s switch, then a line per setting: its value, what it takes
+    /// and what it does.
+    fn describe_one(&self, m: &Manifest) -> String {
+        let own = m.settings.iter().map(|s| format!("\n  {} {} ({}): {}", s.name, self.value(m, s), s.kind, s.help));
+        Config::line(m.id, self.is_on(m)) + &own.collect::<String>()
     }
 }
 
@@ -196,7 +182,25 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     /// One of the rule's own settings ([`Config::setting`]).
     pub fn setting(&self, name: &str) -> Option<Value> {
-        self.config.setting(self.manifest, name)
+        let v = self.config.setting(self.manifest, name);
+        debug_assert!(v.is_some(), "{} has no setting {name}", self.manifest.id);
+        v
+    }
+
+    /// Whether the switch `name` is on.
+    pub fn switch(&self, name: &str) -> bool {
+        self.setting(name) == Some(Value::Bool(true))
+    }
+
+    /// The number `name`; 0 for a setting that is none.
+    pub fn number(&self, name: &str) -> i64 {
+        if let Some(Value::Int(n)) = self.setting(name) { n } else { 0 }
+    }
+
+    /// The name of what is chosen at `name`; empty for a setting that is no
+    /// choice.
+    pub fn choice(&self, name: &str) -> String {
+        if let Some(Value::Word(w)) = self.setting(name) { w } else { String::new() }
     }
 }
 
@@ -221,12 +225,14 @@ pub trait Rule: Sync + Send {
 /// Rules registered beside the bundled ones (a host's, a test's).
 static REGISTERED: RwLock<Vec<&'static dyn Rule>> = RwLock::new(Vec::new());
 
-/// A rule added to the registry; refused when its id is taken.
+/// A rule added to the registry; refused when its id is taken or one of
+/// its settings could not be set.
 pub fn register(rule: &'static dyn Rule) -> Result<(), RuleError> {
-    let id = rule.manifest().id;
-    if find(id).is_some() {
-        return Err(RuleError::Taken(id));
+    let m = rule.manifest();
+    if find(m.id).is_some() {
+        return Err(RuleError::Taken(m.id));
     }
+    m.check()?;
     REGISTERED.write().unwrap_or_else(PoisonError::into_inner).push(rule);
     Ok(())
 }
@@ -260,7 +266,34 @@ mod tests {
         assert!(c.apply_line("rule nothing on").is_err());
         assert!(c.apply_line("rule dungeons_remember speed 3").is_err(), "no such setting");
         assert!(c.apply_line("rule dungeons_remember maybe").is_err());
+        assert_eq!(c.apply_line("rule dungeons_remember").unwrap(), "rule dungeons_remember on");
         assert_eq!(Config::line("old_worlds", false), "rule old_worlds off");
         assert!(c.describe().lines().any(|l| l.starts_with("dungeons_remember on")));
+    }
+
+    #[test]
+    fn a_rules_settings_are_set_said_and_logged() {
+        let hints = &bundled::upgrade_hints::MANIFEST;
+        let mut c = Config::default();
+        assert_eq!(c.setting(hints, "by"), Some(Value::Word("level".into())), "the first is the default");
+        let before = c.clone();
+        assert_eq!(c.apply_line("rule upgrade_hints by stats").unwrap(), "rule upgrade_hints by stats");
+        assert_eq!(c.apply_line("rule upgrade_hints lists off").unwrap(), "rule upgrade_hints lists off");
+        assert_eq!(c.lines_since(Some(&before)), ["rule upgrade_hints by stats", "rule upgrade_hints lists off"]);
+        let e = c.apply_line("rule upgrade_hints by luck").unwrap_err();
+        assert_eq!(e.to_string(), "upgrade_hints by takes level or stats");
+        assert_eq!(c.setting(hints, "by"), Some(Value::Word("stats".into())), "a refused line changes nothing");
+        let said = c.apply_line("rule upgrade_hints").unwrap();
+        assert!(said.starts_with("rule upgrade_hints off\n  by stats (level or stats): "), "{said}");
+        // A value it no longer takes, from an older file: the default.
+        c.settings.get_mut("upgrade_hints").unwrap().insert("by".into(), Value::Int(3));
+        assert_eq!(c.setting(hints, "by"), Some(Value::Word("level".into())));
+    }
+
+    #[test]
+    fn every_bundled_rules_settings_can_be_set() {
+        for r in bundled::ALL {
+            r.manifest().check().unwrap();
+        }
     }
 }

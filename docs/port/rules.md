@@ -2,8 +2,8 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Wearer), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints), Area::rules_operate (the Operate hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753
+covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints), Area::rules_operate (the Operate hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761
 ---
 
 # Rule hooks
@@ -49,10 +49,26 @@ A rule keeps nothing between calls; everything it remembers is its
 | `on_by_default` | its switch when the player has not set it |
 | `carries` | whether its state goes with a save CONVERT carries into the next volume |
 | `hooks` | the hooks it listens to; it hears no other |
-| `settings` | its own settings: a name, a default (`Value::Bool` or `Value::Int`), a line of help |
+| `settings` | its own settings (below) |
 
-`Cx` hands the volume, whether the rule is on, and its settings
-(`cx.setting(name)`).
+`Cx` hands the volume, whether the rule is on, and its settings.
+
+**A rule's own settings.** A `Setting` is a `name` for the settings line, a
+`label` and a line of `help` for the page, and a `kind`, which says what it
+takes and its default:
+
+| kind | takes | on the page | in a hook |
+| --- | --- | --- | --- |
+| `Switch(on)` | `on`, `off` | a switch | `cx.switch(name)` |
+| `Number { default, from, to, step }` | a whole number in the range | the number between two arrows, by `step` | `cx.number(name)` |
+| `Choice(&[Choice { name, label }])` | one of the names, the first by default | the labels side by side | `cx.choice(name)`, the name |
+
+A line with another value is refused, saying what the setting takes. A value a
+save state or a file still has from a version that took it reads as the default.
+`register` refuses a rule with a setting no line could set (a name of two words or
+used twice, a choice called `on`), and a test holds the bundled ones to the same.
+A way to play the rule differently is a setting of it, not another rule: Upgrade
+hints has three (`by`, `lists`, `lesser`).
 
 **Registered by id.** The bundled rules are `piney_rules::bundled::ALL`;
 `piney_rules::register(&'static dyn Rule)` adds one more (a test's, a
@@ -82,7 +98,7 @@ plain data (serde, no references into the game).
 | `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
 | `Draw` | the session's first frame of each stage (title, desktop, top page, The World), and the first frame after the rules change (`Session::ask_looks`) | the stage | `Look` |
 | `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; else its base type flags) and the menu (`openReqNum`) | `UseItem` |
-| `ItemNamed` | a list of the field's menus draws an item's name, each frame (`piney_fieldui::names::Names`): Items, Key Items, Discard, the full bag, a member's items, Status, Equipment, Buy, Sell, Elf's Haven, Trade, the Spring of Myst, Item List | the menu's number; the item (category, row, level, weight, price); whether the list greys it; `member`, on a page of one member's equipment, and `worn`, a piece that member has on; the `wearers`, that member or the party, each with the weapon and the weight the job may wear and what is worn; Kite's `bag` | `Colour` |
+| `ItemNamed` | a list of the field's menus draws an item's name, each frame (`piney_fieldui::names::Names`): Items, Key Items, Discard, the full bag, a member's items, Status, Equipment, Buy, Sell, Elf's Haven, Trade, the Spring of Myst, Item List | the menu's number; the item (category, row, level, weight, price, and what it `adds` to its wearer: both attacks, defences, accuracies and evasions, the elements, mind and body); whether the list greys it; `member`, on a page of one member's equipment, and `worn`, a piece that member has on; the `wearers`, that member or the party, each with the weapon and the weight the job may wear and what is worn; Kite's `bag` | `Colour` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
@@ -199,7 +215,8 @@ holds (`Legacy::unclaimed`), and Old Worlds claims 511.
   (`piney_game::settings::RULE_ALIASES`).
 - **Any rule**: `settings.toml` lines `rule.ID = on|off` and
   `rule.ID.SETTING = VALUE` (read, and written back as they were), and
-  the console's `rule ID on|off`, `rule ID SETTING VALUE` (for the run)
+  the console's `rule ID on|off`, `rule ID SETTING VALUE` (for the run),
+  `rule ID` (how it is set, and what each of its settings takes and does)
   and `rules` (each rule, on or off, its settings and line).
 - **The pad log** gets a `rule ID on|off` line (and one per setting) at
   power-on and at each change; the session takes the line as the console
@@ -229,8 +246,9 @@ with:
    no sidecar is made for it.
 3. Mail: give each mail a key of the rule's own and `Deliver` it; the
    book finds the slot. `MarkRead` by key.
-4. Add it to `bundled::ALL` (or `register` it), and, for a Settings row,
-   a row in the table and `RULE_ROWS`.
+4. Add it to `bundled::ALL` (or `register` it): the Rules page, the
+   settings lines, the console and the pad log have it and its settings
+   from the manifest.
 5. Tests: the rule's own unit tests on the book (no disc: hand it views),
    then a session test.
 

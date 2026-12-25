@@ -324,7 +324,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::action::{Breakable, Order};
     use crate::hook::{DesktopEntered, GameStarted};
-    use crate::{Manifest, Setting, Value};
+    use crate::{Kind, Manifest, Setting};
 
     /// A rule of the tests' own: at each desktop entry it counts (saved)
     /// and asks for the room's first breakable broken, and at a new game
@@ -338,7 +338,12 @@ pub(crate) mod tests {
         on_by_default: false,
         carries: false,
         hooks: &[HookKind::DesktopEntered, HookKind::GameStarted],
-        settings: &[Setting { name: "read", default: Value::Bool(false), help: "its mail comes read" }],
+        settings: &[Setting {
+            name: "read",
+            label: "Mail comes read",
+            help: "its mail comes read",
+            kind: Kind::Switch(false),
+        }],
     };
 
     impl Rule for Toy {
@@ -354,7 +359,7 @@ pub(crate) mod tests {
                     vec![Action::Breakables(vec![Breakable::Broken])]
                 }
                 Hook::GameStarted(_) => {
-                    let read = cx.setting("read") == Some(Value::Bool(true));
+                    let read = cx.switch("read");
                     let mail = MailText { title: "Toy".into(), ..MailText::default() };
                     vec![Action::Deliver { key: "hello".into(), mail, read, order: Order::Last }]
                 }

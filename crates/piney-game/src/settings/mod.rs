@@ -364,7 +364,7 @@ fn text(old: &str, changes: &[(Key, Option<Value>)], rule_changes: &[(String, Op
             None => match rule_name(name) {
                 Some(r) if r == name => set_rule(&mut rules, r, Some(line.trim().to_string())),
                 Some(r) => {
-                    let v = piney_rules::Value::parse(value).map_or(value.to_string(), |v| v.to_string());
+                    let v = piney_rules::Value::parse(value);
                     let l = format!("{r} = {v}");
                     set_rule(&mut rules, r, Some(l));
                 }

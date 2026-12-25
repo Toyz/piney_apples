@@ -1,7 +1,8 @@
 //! The window's small shared controls, in the look of the Settings page:
-//! a section heading, a segmented control, the tabs under a page's title,
-//! a link chip, a row. Each takes its click as a closure (a listener of the
-//! window's), and is lit by the pad's focus rim as the other controls are.
+//! a section heading, a segmented control, a stepper, the tabs under a
+//! page's title, a link chip, a row. Each takes its click as a closure (a
+//! listener of the window's), and is lit by the pad's focus rim as the
+//! other controls are.
 
 use gpui::{AnyElement, App, ClickEvent, FontWeight, SharedString, Window, div, prelude::*, px};
 
@@ -55,6 +56,46 @@ pub fn segmented(parts: Vec<Segment>) -> gpui::Div {
         }
     });
     div().flex().gap(px(2.)).p(px(2.)).rounded_md().border_1().border_color(theme::line_strong()).children(parts)
+}
+
+/// A value between two arrows, in one rim. An arrow with no click is at its
+/// end, or waits.
+pub fn stepper(id: &str, value: String, down: Option<OnClick>, up: Option<OnClick>) -> gpui::Div {
+    let arrow = |sign: &'static str, on: Option<OnClick>| {
+        let d = div()
+            .id(SharedString::from(format!("{id}{sign}")))
+            .w(px(30.))
+            .h_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(16.))
+            .child(sign);
+        match on {
+            Some(on) => d.text_color(theme::ink_light()).cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(on),
+            None => d.text_color(theme::muted_light()),
+        }
+    };
+    let value = div()
+        .w(px(124.))
+        .flex()
+        .justify_center()
+        .border_l_1()
+        .border_r_1()
+        .border_color(theme::line())
+        .text_size(px(14.))
+        .child(value);
+    div()
+        .flex()
+        .items_center()
+        .h(px(30.))
+        .rounded_md()
+        .border_1()
+        .border_color(theme::line_strong())
+        .overflow_hidden()
+        .child(arrow("<", down))
+        .child(value)
+        .child(arrow(">", up))
 }
 
 /// A page's tabs under its title: words, the chosen one bright with a bar

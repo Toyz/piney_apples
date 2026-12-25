@@ -498,65 +498,102 @@ fn the_hud_scale_shrinks_the_panels_into_their_corner() {
     assert_eq!(sprite_boxes(&r.step(Buttons::NONE, Buttons::NONE)), full);
 }
 
+/// One step of keys: pushed, then repeated.
+type Push = (Buttons, Buttons);
+const DOWN: Push = (Buttons::NONE, Buttons::DOWN);
+const OK: Push = (Buttons::CROSS, Buttons::NONE);
+const LEFT_TAB: Push = (Buttons::NONE, Buttons::L1);
+/// The field menu's way to Items, Status and Equipment, and their numbers.
+const ITEMS_PAGE: (&[Push], i32) = (&[DOWN, OK, LEFT_TAB], 5);
+const STATUS_PAGE: (&[Push], i32) = (&[DOWN, DOWN, DOWN, DOWN, OK], 8);
+const EQUIPMENT_PAGE: (&[Push], i32) = (&[DOWN, DOWN, DOWN, DOWN, DOWN, OK], 63);
+const BETTER: [u8; 3] = [72, 128, 72];
+const WORSE: [u8; 3] = [128, 80, 16];
+
+/// `page` under the rules' `lines`, Kite wearing `knives` and nothing on his
+/// head, Orca sword 9, with `bag` in the bag; None with no disc.
+fn hints_page(lines: &[&str], knives: i16, bag: &[(u8, i16)], page: (&[Push], i32)) -> Option<piney_render::Frame> {
+    use piney_fieldui::menus::status::{SPC_EQUIPMENT, SPC_PARAM, SPC_SIZE};
+    let mut r = Run::new()?;
+    r.world.game.in_battle = 0;
+    for (id, worn) in [(0, [-1, 0, 0, 0, knives]), (2, [0, 0, 0, 0, 9])] {
+        for (k, v) in worn.into_iter().enumerate() {
+            r.save.save.set_i16(SPC_PARAM + id * SPC_SIZE + SPC_EQUIPMENT + 2 * k, v);
+        }
+    }
+    for (k, &(cat, id)) in bag.iter().enumerate() {
+        let at = items::ITEM_LIST + 4 * k;
+        r.save.save.set_i16(at, id);
+        r.save.save.set_u8(at + 2, cat);
+        r.save.save.set_u8(at + 3, 1);
+    }
+    let mut rules = piney_rules::Config::default();
+    for l in lines {
+        rules.apply_line(&format!("rule upgrade_hints {l}")).unwrap();
+    }
+    r.save.rules.configure(&rules);
+    r.idle(2);
+    r.ui.open_menu(1);
+    r.idle(12);
+    for &(push, repeat) in page.0 {
+        r.step(push, repeat);
+        r.idle(12);
+    }
+    assert_eq!(r.menu(), page.1);
+    Some(r.step(Buttons::NONE, Buttons::NONE))
+}
+
+/// The names the rule colours on a page: how far down each is, and its
+/// colour. Nothing else of the page changes.
+fn hinted(lines: &[&str], knives: i16, bag: &[(u8, i16)], page: (&[Push], i32)) -> Option<Vec<(f32, [u8; 3])>> {
+    let (off, on) = (hints_page(&[], knives, bag, page)?, hints_page(lines, knives, bag, page)?);
+    assert_eq!(off.cmds.len(), on.cmds.len());
+    let changed = off.cmds.iter().zip(&on.cmds).filter(|(a, b)| a != b).map(|(a, b)| {
+        let (piney_render::Cmd::Prim(a), piney_render::Cmd::Prim(b)) = (a, b) else { panic!("{a:?}, {b:?}") };
+        let [r, g, bl, _] = b.verts[0].rgba.0;
+        let mut plain = b.clone();
+        plain.verts.iter_mut().zip(&a.verts).for_each(|(v, was)| v.rgba = was.rgba);
+        assert_eq!(*a, plain, "more than the colour");
+        (b.verts[0].y, [r, g, bl])
+    });
+    Some(changed.collect())
+}
+
 /// Not the game's: with the rule "Upgrade hints" on, a page is the same but
-/// for the colours of names. Kite wears knives 5 and nothing on his head, Orca sword
-/// 9; the bag holds knives 1 and 9, sword 5 and headgear 0.
+/// for the colours of names. Kite wears knives 5; the bag holds knives 1 and
+/// 9, sword 5 and headgear 0.
 #[test]
 fn the_upgrade_hints_colour_names_alone() {
-    use piney_fieldui::menus::status::{SPC_EQUIPMENT, SPC_PARAM, SPC_SIZE};
-    const DOWN: (Buttons, Buttons) = (Buttons::NONE, Buttons::DOWN);
-    const OK: (Buttons, Buttons) = (Buttons::CROSS, Buttons::NONE);
-    const LEFT_TAB: (Buttons, Buttons) = (Buttons::NONE, Buttons::L1);
-    let shown = |keys: &[(Buttons, Buttons)], menu: i32, hints: bool| {
-        let mut r = Run::new()?;
-        r.world.game.in_battle = 0;
-        for (id, worn) in [(0, [-1, 0, 0, 0, 5]), (2, [0, 0, 0, 0, 9])] {
-            for (k, v) in worn.into_iter().enumerate() {
-                r.save.save.set_i16(SPC_PARAM + id * SPC_SIZE + SPC_EQUIPMENT + 2 * k, v);
-            }
-        }
-        for (k, (cat, id)) in [(0, 1), (0, 9), (1, 5), (6, 0)].into_iter().enumerate() {
-            let at = items::ITEM_LIST + 4 * k;
-            r.save.save.set_i16(at, id);
-            r.save.save.set_u8(at + 2, cat);
-            r.save.save.set_u8(at + 3, 1);
-        }
-        let mut rules = piney_rules::Config::default();
-        rules.on.insert("upgrade_hints".into(), hints);
-        r.save.rules.configure(&rules);
-        r.idle(2);
-        r.ui.open_menu(1);
-        r.idle(12);
-        for &(push, repeat) in keys {
-            r.step(push, repeat);
-            r.idle(12);
-        }
-        assert_eq!(r.menu(), menu);
-        Some(r.step(Buttons::NONE, Buttons::NONE))
-    };
-    // The names the hints colour on a page: how far down each is, and its colour.
-    let hinted = |keys: &[(Buttons, Buttons)], menu: i32| -> Option<Vec<(f32, [u8; 3])>> {
-        let (off, on) = (shown(keys, menu, false)?, shown(keys, menu, true)?);
-        assert_eq!(off.cmds.len(), on.cmds.len());
-        let changed = off.cmds.iter().zip(&on.cmds).filter(|(a, b)| a != b).map(|(a, b)| {
-            let (piney_render::Cmd::Prim(a), piney_render::Cmd::Prim(b)) = (a, b) else { panic!("{a:?}, {b:?}") };
-            let [r, g, bl, _] = b.verts[0].rgba.0;
-            let mut plain = b.clone();
-            plain.verts.iter_mut().zip(&a.verts).for_each(|(v, was)| v.rgba = was.rgba);
-            assert_eq!(*a, plain, "more than the colour");
-            (b.verts[0].y, [r, g, bl])
-        });
-        Some(changed.collect())
-    };
-    let Some(items) = hinted(&[DOWN, OK, LEFT_TAB], 5) else { return };
-    const BETTER: [u8; 3] = [72, 128, 72];
-    const WORSE: [u8; 3] = [128, 80, 16];
+    const BAG: [(u8, i16); 4] = [(0, 1), (0, 9), (1, 5), (6, 0)];
+    let hinted = |lines: &[&str], page| hinted(lines, 5, &BAG, page);
+    let Some(items) = hinted(&["on"], ITEMS_PAGE) else { return };
     // Names 20 lines apart from 110, each with its count: knives 9 and the
     // headgear, as dark as the grey of all equipment there.
     let rows: std::collections::BTreeSet<i32> = items.iter().map(|(y, _)| (y - 110.0) as i32 / 20).collect();
     assert!(rows == [1, 3].into() && items.iter().all(|&(_, c)| c == [49, 88, 49]), "{items:?}");
-    let status = hinted(&[DOWN, DOWN, DOWN, DOWN, OK], 8).unwrap();
+    let status = hinted(&["on"], STATUS_PAGE).unwrap();
     assert_eq!(status, [(180.0, WORSE), (214.0, BETTER), (231.0, BETTER), (248.0, BETTER)]);
-    let weapons = hinted(&[DOWN, DOWN, DOWN, DOWN, DOWN, OK], 63).unwrap();
+    let weapons = hinted(&["on"], EQUIPMENT_PAGE).unwrap();
     assert_eq!(weapons, [(106.0, WORSE), (125.0, BETTER)]);
+    // Its settings: the lists of everyone's things, and the lesser pieces.
+    assert_eq!(hinted(&["on", "lists off"], ITEMS_PAGE).unwrap(), []);
+    assert_eq!(hinted(&["on", "lists off"], EQUIPMENT_PAGE).unwrap(), weapons);
+    assert_eq!(hinted(&["on", "lesser off"], EQUIPMENT_PAGE).unwrap(), weapons[1..]);
+    assert_eq!(hinted(&["on", "lesser off"], STATUS_PAGE).unwrap(), status);
+}
+
+/// Knives of a lower level and more attack than the ones Kite wears: lesser
+/// by level, better by stats.
+#[test]
+fn the_upgrade_hints_go_by_level_or_by_stats() {
+    use piney_battle::param::{elm, named_level};
+    let Some(iso) = iso_path() else { return };
+    let volume = Iso::open(iso).and_then(|mut iso| iso.volume()).unwrap();
+    let knives = &piney_battle::Tables::of(volume).weapons[0];
+    let of = |k: usize| (named_level(&knives[k].str[0]).unwrap(), knives[k].elm[elm::P_ATK]);
+    let pairs = (0..knives.len()).flat_map(|worn| (0..worn).map(move |held| (worn, held)));
+    let (worn, held) = { pairs }.find(|&(w, h)| of(h).0 < of(w).0 && of(h).1 > of(w).1).unwrap();
+    let says = |lines: &[&str]| hinted(lines, worn as i16, &[(0, held as i16)], EQUIPMENT_PAGE).unwrap();
+    assert_eq!(says(&["on"]), [(106.0, WORSE)]);
+    assert_eq!(says(&["on", "by stats"]), [(106.0, BETTER)]);
 }

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-760 entries: audio 58, battle 203, build 80, content 11, decomp 48, disc 10, engine 82, format 20, iop 4, render 160, save 38, script 77, test 329, tooling 93, ui 160, video 21, volumes 167, world 226. 216 entries still have open questions - [listed below](#still-open).
+761 entries: audio 58, battle 203, build 80, content 11, decomp 48, disc 10, engine 83, format 20, iop 4, render 160, save 38, script 77, test 329, tooling 93, ui 161, video 21, volumes 167, world 226. 216 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -772,6 +772,7 @@ The [reference](docs/README.md) says what is true now.
 | 758 | [Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) | 2026-12-25 | volumes, content, test |
 | 759 | [Every scene's effects, on every disc, against its own code](worklog/0759-every-scene-s-effects-on-every-disc-against-its-own-code.md) | 2026-12-25 | render, volumes, test |
 | 760 | [The Japanese port's questions that later work had answered](worklog/0760-the-japanese-port-s-questions-that-later-work-had-answered.md) | 2026-12-25 | volumes, script, battle |
+| 761 | [Rules can have options: a switch, a number within limits, a named choice](worklog/0761-rules-can-have-options-a-switch-a-number-within-limits-a.md) | 2026-12-25 | ui, engine |
 
 ## Still open
 

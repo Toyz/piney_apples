@@ -1,8 +1,9 @@
 //! Not the game's: the colours of the items' names in the menus' lists, which
 //! the rules may give (piney-rules' `ItemNamed` hook, docs/port/rules.md).
 
+use piney_battle::param::Elm;
 use piney_data::tables::kanji;
-use piney_rules::hook::{Item, ItemNamed, Wearer};
+use piney_rules::hook::{Adds, Item, ItemNamed, Power, Wearer};
 use piney_rules::{Action, Hook, HookKind};
 
 use crate::ctrl::Ctx;
@@ -94,6 +95,18 @@ fn item(x: &Ctx, cat: i32, id: i32) -> Item {
         level: row.filter(|_| equipment).and_then(|r| piney_battle::param::named_level(&r.comment[0])).unwrap_or(0),
         weight: if equipment { i32::from(x.texts.pers.equip_raw.level(cat, id)) } else { 0 },
         price: row.map_or(0, |r| r.price),
+        adds: if equipment { adds(x.texts.pers.equip_raw.elm(cat, id)) } else { Adds::default() },
+    }
+}
+
+fn adds(elm: Elm) -> Adds {
+    let [p_atk, p_def, p_hit, p_eva, m_atk, m_def, m_hit, m_eva, elements @ .., mind, body] = elm.map(i32::from);
+    Adds {
+        physical: Power { attack: p_atk, defence: p_def, accuracy: p_hit, evasion: p_eva },
+        magical: Power { attack: m_atk, defence: m_def, accuracy: m_hit, evasion: m_eva },
+        elements,
+        mind,
+        body,
     }
 }
 
