@@ -182,8 +182,9 @@ impl Model {
     /// skin model, `mtype & 6`, which `ccModel::Init` leaves null) over all
     /// its mmats' vertices.
     pub fn vertex_box(&self) -> Option<VertexBox> {
-        (self.mtype & 6 == 0)
-            .then(|| VertexBox::of(self.mmats.iter().flat_map(|mm| &mm.positions), self.scale.to_bits()))
+        (self.mtype & 6 == 0).then(|| {
+            VertexBox::of(VertexBox::extremes(self.mmats.iter().flat_map(|mm| &mm.positions)), self.scale.to_bits())
+        })
     }
 }
 
@@ -198,11 +199,11 @@ pub struct VertexBox {
 }
 
 impl VertexBox {
-    /// From the extremes the decoders keep (`Decode_Mmat01` 0x0014badc,
+    /// The extremes the decoders keep (`Decode_Mmat01` 0x0014badc,
     /// `DecodeShadowModel` 0x00140ab4), which start at 0x10000 and -0x10000
     /// (`Decode_Model` 0x0014bddc): a value below the least so far is not
     /// also tried as the greatest, so the first vertex sets only minima.
-    pub fn of<'a>(positions: impl IntoIterator<Item = &'a [i16; 3]>, scale: u32) -> VertexBox {
+    pub fn extremes<'a>(positions: impl IntoIterator<Item = &'a [i16; 3]>) -> [[i32; 3]; 2] {
         let (lo, hi) = positions.into_iter().fold(([0x10000; 3], [-0x10000; 3]), |(mut lo, mut hi), p| {
             for (k, &c) in p.iter().enumerate() {
                 let v = i32::from(c);
@@ -214,6 +215,11 @@ impl VertexBox {
             }
             (lo, hi)
         });
+        [lo, hi]
+    }
+
+    /// From a model's [`VertexBox::extremes`] and its scale.
+    pub fn of([lo, hi]: [[i32; 3]; 2], scale: u32) -> VertexBox {
         let unit = ee::div(scale, F4096);
         let at = |c: [i32; 3]| -> V4 {
             let [x, y, z] = c.map(|v| ee::mul(ee::from_int(v), unit));

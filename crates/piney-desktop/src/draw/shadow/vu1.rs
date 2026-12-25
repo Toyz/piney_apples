@@ -7,12 +7,12 @@
 //! as the [`Kick`]s VU1 sends. What one draw leaves in VU1 memory that a
 //! later one reads is [`Vu1Carry`].
 
-use piney_data::field::ee;
-use piney_data::shadow::{Edge, ShadowMesh, direction};
+use piney_data::field::ee::{self, Wide};
+use piney_data::shadow::{Edge, ShadowMesh};
 use piney_data::vu0::{F, ONE, Rows, V4, vsub};
 use piney_data::vu1::{cross_xy, ftoi4, itof12, lerp, plus0, project, sign};
 
-use super::draw::{Blend, Setup};
+use super::draw::Setup;
 use super::gif::{FAN_TAG, Kick, Polygon, Xyz2};
 
 /// Triangles and edges a batch carries.
@@ -81,12 +81,44 @@ fn xyz2(p: V4, w: u32) -> Xyz2 {
     Xyz2 { xyz: [ftoi4(p[0]), ftoi4(p[1]), ftoi4(p[2])], w }
 }
 
+/// The winding of three divided vertices: `cross_xy` of the two edges from
+/// the first.
+fn winding([a, b, c]: [V4; 3]) -> F {
+    let edge = |v: V4| [ee::sub(v[0], a[0]), ee::sub(v[1], a[1]), 0, 0];
+    cross_xy(edge(b), edge(c))
+}
+
+/// A vertex through `M`. VU1 works one out again for every polygon on it,
+/// to the same bits; [`Run::corner`] keeps the first.
+#[derive(Clone, Copy)]
+struct Corner {
+    /// Its x and y in the model's axes, the stretch in them.
+    at: [F; 2],
+    clip: V4,
+    /// Divided.
+    p: V4,
+    /// `p` as VU1 stores it.
+    xyz: [u32; 3],
+    /// `p` is out of the guard band.
+    outside: bool,
+}
+
+impl Corner {
+    /// As VU1 stores it, with the w an `ISW` gives it.
+    fn xyz2(&self, w: u32) -> Xyz2 {
+        Xyz2 { xyz: self.xyz, w }
+    }
+}
+
 /// A draw's VU1 run: the setup, the flags the directions hold, the carried
 /// memory, the kicks so far.
 struct Run<'a> {
     s: &'a Setup,
+    mesh: &'a ShadowMesh,
     /// The setup's `M`.
     m: Rows,
+    /// Each vertex so far where the mesh has it, and moved by the stretch.
+    corners: Vec<[Option<Corner>; 2]>,
     flags: Vec<u32>,
     carry: &'a mut Vu1Carry,
     fan_sent: bool,
@@ -125,42 +157,47 @@ impl Run<'_> {
         self.w(at) & 0xffff
     }
 
-    /// Divided vertices out of the guard band: the sticky sign of the
+    /// A divided vertex out of the guard band: the sticky sign of the
     /// `SUBA.xyw`s between `FSSET` and `FSAND` (the status flag, like the
     /// MAC flag, lands four pairs late, so only they reach the test).
-    fn outside(&self, projected: &[V4]) -> bool {
+    fn outside(&self, p: V4) -> bool {
         let [lo, hi] = self.s.guard;
-        projected
-            .iter()
-            .any(|v| [0, 1, 3].into_iter().any(|k| sign(ee::sub(v[k], lo[k])) || sign(ee::sub(hi[k], v[k]))))
+        [0, 1, 3].into_iter().any(|k| sign(ee::sub(p[k], lo[k])) || sign(ee::sub(hi[k], p[k])))
     }
 
-    /// A polygon through `M`, divided: its blend by its winding, and
-    /// whether it goes to the clip path.
-    fn transform<const N: usize>(&self, verts: [V4; N]) -> ([V4; N], [V4; N], Blend, bool) {
-        let clip = verts.map(|v| self.m.apply(v));
-        let p = clip.map(project);
-        let blend = self.s.blend(cross_xy(vsub(p[1], p[0]), vsub(p[2], p[0])));
-        (clip, p, blend, self.outside(&p))
+    /// Vertex `i`, moved by the stretch when `far`.
+    fn corner(&mut self, i: u32, far: bool) -> Corner {
+        let kept = self.corners.get(i as usize).and_then(|c| c[usize::from(far)]);
+        kept.unwrap_or_else(|| {
+            let v = vertex(self.mesh, i);
+            let v = if far { moved(v, self.s.stretch) } else { v };
+            let clip = self.m.apply(v);
+            let p = project(clip);
+            let xyz = [ftoi4(p[0]), ftoi4(p[1]), ftoi4(p[2])];
+            let made = Corner { at: [v[0], v[1]], clip, p, xyz, outside: self.outside(p) };
+            if let Some(c) = self.corners.get_mut(i as usize) {
+                c[usize::from(far)] = Some(made);
+            }
+            made
+        })
     }
 
     /// `mc_DrawShadow2` (0x5ef) on a batch of triangles: each with its
     /// vertices moved when its face is unlit.
-    fn triangles(&mut self, mesh: &ShadowMesh, batch: &[([u32; 3], u16)]) {
+    fn triangles(&mut self, batch: &[([u32; 3], u16)]) {
         let mut queue = Vec::new();
         let polys = batch
             .iter()
             .map(|&(t, face)| {
                 let unlit = self.flag(DIRECTIONS + usize::from(face)) == 0;
-                let (clip, p, blend, out) = self.transform(t.map(|i| {
-                    let v = vertex(mesh, i);
-                    if unlit { moved(v, self.s.stretch) } else { v }
-                }));
+                let [a, b, c] = t.map(|i| self.corner(i, unlit));
+                let blend = self.s.blend(winding([a.p, b.p, c.p]));
+                let out = a.outside || b.outside || c.outside;
                 if out {
-                    queue.push(clip.to_vec());
+                    queue.push(vec![a.clip, b.clip, c.clip]);
                 }
                 let last = if out { ADC } else { DRAWN };
-                Polygon { blend, verts: [xyz2(p[0], 0), xyz2(p[1], 0), xyz2(p[2], last)] }
+                Polygon { blend, verts: [a.xyz2(0), b.xyz2(0), c.xyz2(last)] }
             })
             .collect();
         self.kicks.push(Kick::Triangles(polys));
@@ -171,7 +208,7 @@ impl Run<'_> {
     /// flags differ, the quad `(a, b, a + e, b + e)`, a and b in the order
     /// its first face runs them when that face is lit. An open edge's second
     /// flag is read below the directions, at `0x211 - face`.
-    fn edges(&mut self, mesh: &ShadowMesh, batch: &[Edge]) {
+    fn edges(&mut self, batch: &[Edge]) {
         let mut queue = Vec::new();
         let mut polys = Vec::new();
         for edge in batch {
@@ -184,22 +221,19 @@ impl Run<'_> {
                 self.carry.negative = false;
                 continue;
             }
-            let (a, b) = match first {
-                0 => (vertex(mesh, edge.v1), vertex(mesh, edge.v0)),
-                _ => (vertex(mesh, edge.v0), vertex(mesh, edge.v1)),
-            };
-            let e = self.s.stretch;
-            let far = moved(a, e);
-            let (clip, p, blend, out) = self.transform([a, b, far, moved(b, e)]);
-            self.carry.vf18 = [far[0], far[1]];
-            self.carry.negative = sign(ee::sub(self.s.guard[1][0], p[3][0]));
+            let ends = if first == 0 { [edge.v1, edge.v0] } else { [edge.v0, edge.v1] };
+            let [a, b] = ends.map(|i| self.corner(i, false));
+            let [far_a, far_b] = ends.map(|i| self.corner(i, true));
+            let blend = self.s.blend(winding([a.p, b.p, far_a.p]));
+            let out = [a, b, far_a, far_b].iter().any(|c| c.outside);
+            self.carry.vf18 = far_a.at;
+            self.carry.negative = sign(ee::sub(self.s.guard[1][0], far_b.p[0]));
             if out {
-                // Queued as a polygon: a, b, b + e, a + e.
-                queue.push(vec![clip[0], clip[1], clip[3], clip[2]]);
+                // Queued as a polygon.
+                queue.push(vec![a.clip, b.clip, far_b.clip, far_a.clip]);
             }
             let last = if out { ADC } else { DRAWN };
-            let verts = [xyz2(p[0], ADC), xyz2(p[1], ADC), xyz2(p[2], last), xyz2(p[3], last)];
-            polys.push(Polygon { blend, verts });
+            polys.push(Polygon { blend, verts: [a.xyz2(ADC), b.xyz2(ADC), far_a.xyz2(last), far_b.xyz2(last)] });
         }
         self.kicks.push(Kick::Quads(polys));
         self.clip(&queue);
@@ -250,13 +284,12 @@ impl Run<'_> {
     /// high, in homogeneous space, the buffers taking turns at 0x208 and
     /// 0x1f9); then, if anything is left, sent as a TRIFAN.
     fn scissor(&mut self, poly: Vec<V4>, at: usize) {
-        let p: Vec<V4> = poly.iter().take(3).map(|&v| project(v)).collect();
-        let winding = match p[..] {
-            [a, b, c] => cross_xy(vsub(b, a), vsub(c, a)),
+        let turn = match poly[..] {
+            [a, b, c, ..] => winding([a, b, c].map(project)),
             _ => 0,
         };
         self.kicks.push(Kick::FanTag { fan_sent: self.fan_sent, colour: self.carry.last_colour });
-        let blend = self.s.blend(winding);
+        let blend = self.s.blend(turn);
         self.carry.last_colour = Some(blend.colour);
         self.store(FAN_REGS[0], [0, 0]);
         let [lo, hi] = self.s.scissor.map(plus0);
@@ -289,14 +322,17 @@ impl Run<'_> {
     /// one out, `d.lane / (bound.w dv.lane - dv.w bound.lane)` of the way.
     fn cut(&mut self, poly: &[V4], from: usize, to: usize, bound: V4, lane: usize) -> Vec<V4> {
         self.store(from + poly.len(), [poly[0][3]]);
-        let raw = |v: V4| [0, 1, 2, 3].map(|k| ee::sub(ee::mul(bound[k], v[3]), ee::mul(v[k], bound[3])));
-        let gap = |v: V4| plus0(raw(v));
-        let mut out = Vec::new();
+        let (side, side_w) = (Wide::of(bound), Wide::all(bound[3]));
+        let raw = |v: V4| side.times(Wide::all(v[3])).minus(Wide::of(v).times(side_w));
+        // `ADDx`: a -0 is a 0, so a vertex and its copy have one gap.
+        let gap = |v: V4| raw(v).plus(Wide::all(0)).bits();
+        let mut out = Vec::with_capacity(poly.len() + 1);
         // The first vertex as loaded, the rest as `ADDx` copies.
         let mut a = poly[0];
+        let mut da = gap(a);
         for k in 0..poly.len() {
             let b = poly.get(k + 1).copied().unwrap_or(poly[0]);
-            let (da, db) = (gap(a), gap(b));
+            let db = gap(b);
             let (a_out, b_out) = (sign(da[lane]), sign(db[lane]));
             if !a_out {
                 out.push(a);
@@ -306,10 +342,10 @@ impl Run<'_> {
                 let w = ee::sub(ee::mul(bound[3], d[lane]), ee::mul(d[3], bound[lane]));
                 out.push(lerp(inner, d, ee::div(step[lane], w)));
             }
-            a = plus0(b);
+            (a, da) = (plus0(b), db);
         }
         if let (true, Some(&last)) = (out.is_empty(), poly.last()) {
-            let [x, y, ..] = raw(last);
+            let [x, y, ..] = raw(last).bits();
             self.carry.vf18 = [x, y];
             self.carry.negative = sign(a[0]);
         }
@@ -327,8 +363,9 @@ pub fn kicks(mesh: &ShadowMesh, s: &Setup, carry: &mut Vu1Carry) -> Vec<Kick> {
     // first: the MAC flag the last program left, the sign of its vf18's x
     // and y together, and the test on the fan's tag taken as floats. Two
     // knives' open edges read them (Japan's Vol. 2, `cwdhkn08`, `cw1hsw10`).
-    let flags = mesh.normals.iter().map(|&n| lit(s.light, direction(n))).collect();
-    let mut run = Run { s, m: Rows::of(&s.m), flags, carry, fan_sent: false, kicks: Vec::new() };
+    let flags = mesh.directions.iter().map(|&d| lit(s.light, d)).collect();
+    let corners = vec![[None; 2]; mesh.positions.len()];
+    let mut run = Run { s, mesh, m: Rows::of(&s.m), corners, flags, carry, fan_sent: false, kicks: Vec::new() };
     run.store(FAN_TAGS[0], [FAN_TAG[3], FAN_TAG[3]]);
     run.store(FAN_VERTEX_TAG, [0]);
     let flag = |negative| if negative { 0x80 } else { 0 };
@@ -336,10 +373,10 @@ pub fn kicks(mesh: &ShadowMesh, s: &Setup, carry: &mut Vu1Carry) -> Vec<Kick> {
     let left = [flag(run.carry.negative), flag(sign(ee::add(x, y)))];
     run.store(DIRECTIONS - 3, left.into_iter().chain([lit(s.light, [FAN_TAG[0], FAN_TAG[1], FAN_TAG[2]])]));
     for batch in mesh.tris.chunks(BATCH) {
-        run.triangles(mesh, batch);
+        run.triangles(batch);
     }
     for batch in mesh.edges.chunks(BATCH) {
-        run.edges(mesh, batch);
+        run.edges(batch);
     }
     run.kicks
 }

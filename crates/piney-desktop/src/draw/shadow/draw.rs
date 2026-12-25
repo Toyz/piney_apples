@@ -5,10 +5,10 @@
 //! two blends by the packet's mode: the [`Setup`] VU1 gets at 0x184-0x194.
 
 use piney_data::cc::MINUS_ONE;
-use piney_data::field::ee;
+use piney_data::field::ee::{self, Wide};
 use piney_data::model::VertexBox;
 use piney_data::shadow::ShadowMesh;
-use piney_data::vu0::{self, F, M4, ONE, V4};
+use piney_data::vu0::{self, F, M4, ONE, Rows, V4};
 use piney_data::vu1::sign;
 
 const HALF: F = 0x3f00_0000;
@@ -136,7 +136,7 @@ impl Setup {
 /// extremes through `ccBbox_SetBox` ([`VertexBox`]), its least and
 /// greatest corners.
 pub fn model_box(mesh: &ShadowMesh, scale: F) -> [V4; 2] {
-    let b = VertexBox::of(&mesh.positions, scale);
+    let b = VertexBox::of(mesh.extremes, scale);
     [b.min, b.max]
 }
 
@@ -197,9 +197,6 @@ pub enum Seen {
     Partly,
 }
 
-/// The MAC flag's x, y and w sign bits; the clip sides' sit four above.
-const XYW: u16 = 0xd0;
-
 /// `mc0_CheckBoundingBoxShadow` (VU0 0x000) through `_ccCheckBoundingBoxEx`
 /// (0x0013e9e0): 16 corners through `m`. The first eight are the box's;
 /// the program's `add.w` sets only w, so the other eight are built from the
@@ -213,26 +210,28 @@ fn check_box(m: &M4, bounds: Bounds, [lo, hi]: [V4; 2], reach: V4, vf21: &mut Vf
     let stale = vf21.xyz();
     // A side as the program tests it: its x and y scaled by the corner's w,
     // its w plus 0 (`MULw.xy`, `ADDx.w`).
-    let side = |b: V4, w: F| [ee::mul(b[0], w), ee::mul(b[1], w), ee::add(b[3], 0)];
-    // The MAC flag's x, y and w sign bits of `a - b` (`SUBA.xyw`).
-    let below = |a: [F; 3], b: [F; 3]| -> u16 {
-        let s = |k: usize| u16::from(sign(ee::sub(a[k], b[k])));
-        s(0) << 7 | s(1) << 6 | s(2) << 4
-    };
-    let (mut inside, mut seen) = (XYW, 0u16);
+    let sides = |b: [V4; 2]| b.map(|b| Wide::of([b[0], b[1], 0, ee::add(b[3], 0)]));
+    let (guard, clip) = (sides(bounds.guard), sides(bounds.clip));
+    let m = Rows::of(m);
+    // Whether each of x, y and w is past the lower side and short of the
+    // upper: of every corner, and of any (`SUBA.xyw`'s signs, z's not kept).
+    let (mut inside, mut past, mut short) = ([true; 4], [false; 4], [false; 4]);
     for k in 0..16 {
-        let c = if k < 8 { corner(k, lo, hi) } else { corner(k - 8, reach, stale) };
-        let v = vu0::apply(m, c);
-        let p = [v[0], v[1], v[3]];
-        let [g0, g1, c0, c1] =
-            [bounds.guard[0], bounds.guard[1], bounds.clip[0], bounds.clip[1]].map(|b| side(b, v[3]));
-        inside &= below(g0, p) & below(p, g1);
-        seen |= below(c0, p) | below(p, c1) << 4;
+        let v = m.apply(if k < 8 { corner(k, lo, hi) } else { corner(k - 8, reach, stale) });
+        let (p, w) = (Wide::of(v), Wide::of([v[3], v[3], 0, ONE]));
+        let [above, under] = [guard[0].times(w).minus(p).signs(), p.minus(guard[1].times(w)).signs()];
+        let [over, less] = [clip[0].times(w).minus(p).signs(), p.minus(clip[1].times(w)).signs()];
+        for k in [0, 1, 3] {
+            inside[k] &= above[k] && under[k];
+            past[k] |= over[k];
+            short[k] |= less[k];
+        }
         *vf21 = Vf21::Known(v);
     }
-    match (seen, inside) {
-        (s, _) if s != XYW | XYW << 4 => Seen::Culled,
-        (_, XYW) => Seen::Inside,
+    let all = |of: [bool; 4]| of[0] && of[1] && of[3];
+    match (all(past) && all(short), all(inside)) {
+        (false, _) => Seen::Culled,
+        (_, true) => Seen::Inside,
         _ => Seen::Partly,
     }
 }

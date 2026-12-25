@@ -86,18 +86,20 @@ game depends only on the cores; which backend runs is a setting.
    material and state, with the draw order kept where the game's blending
    depends on it, wait for a frame's cost on a real card to be known: at
    50 to 450 draws a frame the encode no longer asks for it.
-4. **A render graph.** The frame-buffer tricks become passes: the boss
-   blur and other feedback, water and heat haze sampling the scene colour,
-   the game-over squeeze, fades, the deflicker filter, shadows. Each pass
-   names its inputs and outputs; no ad-hoc copies.
+4. **A render graph** (measured 2026-12-25 and not needed; the shadows made
+   cheap instead, worklog 762). `Canvas::steps` is the graph already: every
+   copy and shadow pass is a named step between the draws. A frame has two
+   to four passes and at most two copies (the water's in three towns, the
+   two shrunk ones in the fields), each read by a draw, so there is nothing
+   to merge or drop.
 
    Where VU0 and VU1 land. VU0 maths whose results the game reads back
    (hit and collision matrices, the camera, anything in game state) stays
-   in the core, on the shared EE/VU0 ops, in both renderers. VU1's
-   programs and the VU0 maths that only feed the picture (the light
-   matrix, the shadow volume's build, skin palettes) become GPU passes in
-   Modern. Classic keeps the exact Rust ports, which stay the reference
-   Modern's passes are checked against.
+   in the core, on the shared EE/VU0 ops, in both renderers. The shadow
+   volumes stay there too: a draw reads what the last one left in VU1's
+   memory, so they run in order, and saved states hold it. What only feeds
+   the picture (the lighting, the skins) is on the GPU in Modern. Classic
+   keeps the exact Rust ports, the reference Modern is checked against.
 5. **Resolution and aspect.** Draw at the window's resolution and any
    aspect ratio: widescreen with the field of view widened, the HUD
    anchored to its corners (the HUD scale already moves that way); MSAA

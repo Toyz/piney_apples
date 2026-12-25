@@ -3,7 +3,7 @@ title: The shadow volumes
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x00140920 DecodeShadowModel, 0x001400e0 SetShadowNormal2, 0x001403c0 SetShadowWork2, 0x001412b0 ccShadowModel::Draw, 0x0013f220 ccObj::Draw, 0x00138380 ccCoord::_SetLWMatrix, 0x0013eab0 ccModel::Draw (its check), 0x0014badc Decode_Mmat01 (the box's extremes), 0x0013b5d8 ccObj::Init, 0x00141960 ccShadowPacket::SetShadowGSReg, 0x00141c80 TransFrameBuffer, 0x00142060 FillTexBuffer, 0x00142360 ccShadowPacket::TransShadowTex, 0x00142820 ccShadowPacket::FillShadowBuff, 0x00142b20 ccShadowPacket::SetShadowPacket, 0x00142e70 ccShadowPacket::SetShadowPacketAll, 0x00142ec0 ccShadowPacket::GetPacketList, 0x00142ff0 ccShadowPacket::AddPacket, 0x001430a0 ccShadowPacket::ccShadowPacket(short, ccView *), 0x00143150 ccShadowPacket::ccShadowPacket(ccShadowChunk *, ccView *), 0x001432f0 ccShadowPacket::SetBuffer, 0x0014c3e0 ccStream::Decode_Shadow, 0x0014e830 ccStream::DecodeF_Shadow, 0x00148400 ccStreamDrawLayerList::Draw, 0x001054d0 ccDrawEnv::Reset, 0x0013e9e0 _ccCheckBoundingBoxEx, 0x001388c0 ccBbox_SetBox, 0x00108260 ccLayer::Init (the view's bounds), 0x001a0d60 WORLD_MAN::GO (the packets), 0x001a21a0 WORLD_MAN::SetLightDirection, 0x00139240 ccDistantLight::GetDirc, 0x0013d760 ccClump::SetShadowSw, 0x001529e0 ccAnm::SetShadowSw, 0x002fb130 zureTbl, VU1 0x5d2-0x758 mc_DrawShadow1, mc_DrawShadow2, mc_DrawShadow3, mc_DrawShadowClip, mc_ScissorShadowPolyXY, mc_ScissorShadowPoly, VU0 0x000 mc0_CheckBoundingBoxShadow; INF gcmn.prg:0x005d0cf0 TOBJ::Draw (its packet)
-worklog: 160, 613, 614, 750
+worklog: 160, 613, 614, 750, 762
 ---
 
 # The shadow volumes
@@ -377,6 +377,14 @@ piney_stream               file (Shadow chunks, shadow layers), scene
                            (SceneShadow, F_Shadow, each node's packet),
                            draw (the stream's packets and casts)
 ```
+
+VU1 works a vertex out again for every polygon on it, six or so in a closed
+volume, always to the same bits. The port works it out once a draw
+(`Run::corner` in vu1.rs: through `M`, divided, stored, and whether it is
+out of the guard band), and once more moved by the stretch. The directions'
+floats and the box's extremes stay with the mesh. The volumes run on the
+CPU for both renderers, in the draws' order: `Vu1Carry` is what one leaves
+the next.
 
 The GS's pixels as the repo models them: a pixel whose top-left corner
 lies inside a triangle (x, y in sixteenths), or on a top or a left edge of

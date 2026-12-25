@@ -11,7 +11,7 @@
 use crate::ccs::Ccs;
 use crate::field::ee;
 use crate::keyed::{Disc, Source};
-use crate::model::{Kind, Mmat};
+use crate::model::{Kind, Mmat, VertexBox};
 use crate::vu0::{self, ONE};
 use crate::vu1;
 use crate::{Error, Result};
@@ -37,9 +37,12 @@ pub struct Edge {
 pub struct ShadowMesh {
     /// The stored positions (`s16 * vertexScale / 4096`).
     pub positions: Vec<[i16; 3]>,
-    /// Each direction kept: the integer cross product of its first triangle
-    /// ([`direction`] gives the floats VU1 is sent).
+    /// Their least and greatest ([`VertexBox::extremes`]).
+    pub extremes: [[i32; 3]; 2],
+    /// Each direction kept: the integer cross product of its first triangle.
     pub normals: Vec<[i32; 3]>,
+    /// The same as VU1 is sent them ([`direction`]).
+    pub directions: Vec<[u32; 3]>,
     /// Each triangle: its vertices and its direction.
     pub tris: Vec<([u32; 3], u16)>,
     pub edges: Vec<Edge>,
@@ -95,7 +98,8 @@ impl ShadowMesh {
             return None;
         }
         let p = |i: u32| mm.positions.get(i as usize).copied().unwrap_or([0; 3]);
-        let mut s = ShadowMesh { positions: mm.positions.clone(), ..Default::default() };
+        let extremes = VertexBox::extremes(&mm.positions);
+        let mut s = ShadowMesh { positions: mm.positions.clone(), extremes, ..Default::default() };
         let (mut convex, mut concave) = (0u32, 0u32);
         for t in &mm.triangles {
             // SetShadowNormal2: (p1 - p2) x (p2 - p0), the same product.
@@ -141,6 +145,7 @@ impl ShadowMesh {
         if convex < concave || s.normals.len() >= MAX_NORMALS || s.edges.is_empty() {
             return None;
         }
+        s.directions = s.normals.iter().map(|&n| direction(n)).collect();
         Some(s)
     }
 }

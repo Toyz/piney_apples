@@ -49,7 +49,7 @@ fn narrow(x: f64) -> u32 {
 /// operation on bits gives, without the way there and back. No lane
 /// branches, so the compiler works them side by side.
 #[derive(Clone, Copy)]
-pub(crate) struct Wide([f64; 4]);
+pub struct Wide([f64; 4]);
 
 /// All of a double's bits when `yes`, else none.
 fn mask(yes: bool) -> u64 {
@@ -62,24 +62,29 @@ impl Wide {
     const MOST: f64 = f64::from_bits((FMAX as u64 + REBIAS) << EXTRA);
     const MINUS: u64 = 1 << 63;
 
-    pub(crate) fn of(v: [u32; 4]) -> Wide {
+    pub fn of(v: [u32; 4]) -> Wide {
         Wide(v.map(|v| {
             let magnitude = (u64::from(v & !SIGN) + REBIAS) << EXTRA & mask(v & EXPONENT != 0);
             f64::from_bits(u64::from(v & SIGN) << 32 | magnitude)
         }))
     }
 
-    pub(crate) fn all(v: u32) -> Wide {
+    pub fn all(v: u32) -> Wide {
         Wide([wide(v); 4])
     }
 
-    pub(crate) fn bits(self) -> [u32; 4] {
+    pub fn bits(self) -> [u32; 4] {
         self.0.map(|x| {
             let bits = x.to_bits();
             let magnitude = (bits & !Self::MINUS) >> EXTRA;
             let kept = magnitude.wrapping_sub(REBIAS) & mask(x != 0.0);
             (bits >> 32) as u32 & SIGN | kept as u32
         })
+    }
+
+    /// Each lane's sign, a -0 negative: what the MAC flag keeps of it.
+    pub fn signs(self) -> [bool; 4] {
+        self.0.map(|x| x.is_sign_negative())
     }
 
     /// `x` as [`narrow`] cuts it, still a double.
@@ -90,17 +95,17 @@ impl Wide {
     }
 
     /// [`mul`], lane by lane.
-    pub(crate) fn times(self, o: Wide) -> Wide {
+    pub fn times(self, o: Wide) -> Wide {
         Wide(std::array::from_fn(|i| Self::cut(self.0[i] * o.0[i])))
     }
 
     /// [`sub`], lane by lane.
-    pub(crate) fn minus(self, o: Wide) -> Wide {
+    pub fn minus(self, o: Wide) -> Wide {
         self.plus(Wide(o.0.map(|x| -x)))
     }
 
     /// [`add`], lane by lane.
-    pub(crate) fn plus(self, o: Wide) -> Wide {
+    pub fn plus(self, o: Wide) -> Wide {
         Wide(std::array::from_fn(|i| Self::cut(sum(self.0[i], o.0[i]))))
     }
 }
@@ -466,6 +471,7 @@ mod tests {
         for (kept, want) in [(x.plus(y), both[0].1), (x.minus(y), less), (x.times(y), both[1].1)] {
             assert_eq!(kept.bits(), [want; 4], "{a:#010x} {b:#010x} held: not {want:#010x}");
             assert_eq!(kept.0.map(f64::to_bits), [wide(want).to_bits(); 4], "{a:#010x} {b:#010x}");
+            assert_eq!(kept.signs(), [want & SIGN != 0; 4], "{a:#010x} {b:#010x}");
         }
     }
 
