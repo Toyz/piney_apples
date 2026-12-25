@@ -61,7 +61,7 @@ pub fn stream_menu(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
     m.stream_menu = StreamState { fade: -1, done: false };
     if m.stream_flag & 0x100 == 0 {
         let (t, col) = if white(m, x) { (1, 0x80ff_ffff) } else { (12, 0x8000_0000) };
-        m.stream_menu.fade = m.menu_fade.entry_fade(t, 0, col);
+        m.stream_menu.fade = m.menu_fade.entry(t, 0, col);
         return breathe(m, x, Resume::Fade);
     }
     after_fade(m, x)

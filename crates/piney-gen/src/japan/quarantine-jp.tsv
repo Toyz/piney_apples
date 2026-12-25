@@ -116,13 +116,12 @@ main	0034c090	00382170	2	2	@3194	carried 0036a8f0
 main	0034c098	00382178	3	3	@3195	carried 0036a8f8
 main	0034c0a0	00382180	a	a	@3196	carried 0036a900
 main	0034d250	003833f0	40	40	@3709	carried 0036bb20
-main	0034e3d0	003842f0	70	70	hitRot0240	carried 0036c990
+main	0034e150	00383f50	48	48	charHeightTbl	carried 0036c610
 main	0034e450	00384370	10	10	hitRot0250	carried 0036ca10
 main	0034e490	003843b0	10	10	rockScaleTbl	carried 0036ca50
 main	0034eb60	00384a80	680	680	eventObjTbl_0580	carried 0036d120
 main	0034f1f0	00385110	60	60	eventObjTbl_0581	carried 0036d7b0
 main	0034f310	00385230	10	10	hitRot0301	carried 0036d8d0
-main	0034f320	00385240	30	30	hitRot0120a	carried 0036d8e0
 main	0034f420	003859d0	b8	3c8	StreamDemoFuncTbl	carried, other size, 0036df30
 main	00353f98	0038bf20	7	9	@1301	by hand: as long as before, with something new behind it
 main	00355888	0038d728	c	c	errorData	carried 00377058

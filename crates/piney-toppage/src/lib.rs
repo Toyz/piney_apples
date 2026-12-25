@@ -24,8 +24,9 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_demo::fade::ScFade;
 use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::fade::ScFade;
+use piney_desktop::draw::layers::FONT_LAYER;
 use piney_desktop::draw::view::View;
 use piney_desktop::event::dtmenu::{self, DtMenu, MenuCtx, Pictures};
 use piney_desktop::event::message::MessageKind;
@@ -253,7 +254,7 @@ impl TopPage {
         };
         let mut ctx = Ctx::new(self.view.clone());
         ctx.uploads = std::mem::take(&mut out.uploads);
-        self.fade.send(&mut ctx);
+        self.fade.send(&mut ctx, FONT_LAYER);
         let names = self.save.names();
         self.menu.disp(&mut ctx, &self.assets.fonts, &names, FRAME_RATE);
         let m = ctx.finish();

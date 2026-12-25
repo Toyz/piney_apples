@@ -287,7 +287,7 @@ fn the_unplugged_pause() {
     pad.read(&Raw::default());
     let f = s.step(&pad);
     assert!(s.pause.is_none() && !held(&f, 0), "the desktop again");
-    assert!(s.game_fade.elm.iter().all(|e| e.status == 0), "the pause's fade deleted");
+    assert!(s.game_fade.elems.iter().all(|e| e.status == 0), "the pause's fade deleted");
     s.pause_flag = true;
     pad.unplugged = true;
     run(&mut s, &mut pad, 0..5, &[]);

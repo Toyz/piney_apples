@@ -108,18 +108,12 @@ pub fn open_info2(m: &mut MenuCtrl, x: &Ctx, lines: &[Vec<u8>; 2]) {
 /// `menuFade->ContinueFade(n, t, c)` (main 0x00160490): element `n` ramps
 /// again from where it is to `c` over `t`.
 pub fn continue_fade(m: &mut MenuCtrl, n: i32, t: i16, c: u32) {
-    if let Some(e) = usize::try_from(n).ok().and_then(|n| m.menu_fade.elm.get_mut(n)) {
-        e.status = piney_demo::fade::DRAW;
-        e.tcnt = t;
-        e.cnt = 0;
-        e.col0 = e.col1;
-        e.col1 = c;
-    }
+    m.menu_fade.continue_fade(n, t, c);
 }
 
 /// `menuFade->DeleteFade(n)` (main 0x00160510).
 pub fn delete_fade(m: &mut MenuCtrl, n: i32) {
-    if let Some(e) = usize::try_from(n).ok().and_then(|n| m.menu_fade.elm.get_mut(n)) {
+    if let Some(e) = usize::try_from(n).ok().and_then(|n| m.menu_fade.elems.get_mut(n)) {
         e.status = 0;
     }
 }

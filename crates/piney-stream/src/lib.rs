@@ -10,15 +10,16 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+pub mod circling;
 pub mod draw;
 pub mod effect;
 pub mod ending;
 pub mod event;
 pub mod file;
 pub mod load;
-pub mod mutation;
 pub mod opening;
 pub mod scene;
+pub mod script;
 pub mod subtitle;
 pub mod table;
 
@@ -27,18 +28,22 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
-use piney_data::names;
 use piney_data::pcm::Pcm;
+use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::fade::ScFade;
+use piney_desktop::draw::layers::FONT_LAYER;
 use piney_desktop::draw::view::View;
+use piney_desktop::event::message::WindowTexture;
 use piney_input::{Buttons, Pad};
 use piney_render::{Frame, Rgba};
 
-use crate::effect::{Cue, Rand, Task};
+use crate::effect::{Cue, Now, Rand, Task};
 use crate::file::StreamFile;
 use crate::load::Placed;
 use crate::scene::{Loaded, Scene};
+use crate::script::{Script, Scripted};
 use crate::table::{BgmCursor, Def, Entry};
 
 /// `sysLayer`'s priority: where a scene without a Layer chunk draws.
@@ -68,13 +73,17 @@ pub struct Options {
     /// The title's stream after the desktop has run once (`game.mode` 2 and
     /// `DESKTOP_FLG` 1): cancel skips whatever the file's flags say.
     pub title_after_desktop: bool,
-    /// `bossSkillNameTbl[0]`'s texture, for the member-drained stream's
-    /// banner (`Func_str9000`): give it when the game is running (it makes
-    /// no banner while `game` is missing or its status is 2 or 7).
+    /// A drain movie's banner ([`SkillNames::read`]): give it when the game
+    /// is running (its task makes none while `game` is missing or its status
+    /// is 2 or 7).
     pub skill_names: Option<SkillNames>,
-    /// `saveData.parodyFlag` (+0x842b): Parody Mode's lines in the opening's
-    /// text (`Func_str0710`), and on a Japanese disc its own scenes.
+    /// `saveData.parodyFlag` (+0x842b): Parody Mode's lines in the texts the
+    /// effect tasks put up, and on a Japanese disc its own scenes.
     pub parody: bool,
+    /// `scFadeDef` as the stream begins: the game's screen fader, which the
+    /// tasks fade the whole picture with and the frames go on drawing
+    /// ([`Stream::screen`] gives it back).
+    pub screen: ScFade,
 }
 
 impl Options {
@@ -91,24 +100,40 @@ impl Default for Options {
             title_after_desktop: false,
             skill_names: None,
             parody: false,
+            screen: ScFade::default(),
         }
     }
 }
 
-/// `DATA.BIN`'s `xeffect`, `TEX_detadrain` (`bossSkillNameTbl[0]`): the
-/// texture and palette objects and the texture's height.
+/// A drain movie's banner: the row of `bossSkillNameTbl` its effect task puts
+/// up, the texture and palette objects in that row's file, and the texture's
+/// height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SkillNames {
+    pub skill: usize,
     pub texture: u32,
     pub clut: u32,
     pub tex_h: i32,
 }
 
 impl SkillNames {
-    /// The member of `DATA.BIN` it is in.
-    pub const FILE: &'static str = "xeffect";
-    /// Its texture object's name.
-    pub const TEXTURE: &'static str = names::TEX_DETADRAIN;
+    /// Stream `num`'s, out of `data` (`DATA.BIN`); None when its scenes have
+    /// none.
+    pub fn read(data: &Archive, volume: Volume, num: usize) -> Option<SkillNames> {
+        let def = Def::read(volume, num, table::Version::Japanese).ok()?;
+        let task = |e: &Entry| Script::of(&effect::task_name(&e.name));
+        let skill = def.entries.iter().find_map(|e| task(e)?.banner)?;
+        let row = piney_data::tables::stream::of(volume).skill_names.get(skill)?;
+        let w = WindowTexture::read_named(data, row.file?, row.tex?)?;
+        let piney_render::TexRef::Ccs { texture, clut, .. } = w.tex else { return None };
+        Some(SkillNames { skill, texture, clut, tex_h: w.tex_h })
+    }
+
+    fn banner(self, volume: Volume) -> Option<effect::Banner> {
+        let row = piney_data::tables::stream::of(volume).skill_names.get(self.skill)?;
+        let tex = piney_render::TexRef::Ccs { file: row.file?.to_string(), texture: self.texture, clut: self.clut };
+        Some(effect::Banner { skill: self.skill, tex, tex_h: self.tex_h, line: row.row })
+    }
 }
 
 /// What a frame asks of the rest of the game.
@@ -141,18 +166,16 @@ pub enum Request {
     /// as `ccGetStreamDemoMsg` does.
     Message(Option<u32>),
     /// Note 0x8010: a cue for the stream's own effect task
-    /// (`StreamDemoFuncTbl`). The ported tasks ([`effect::Task`]) draw into
-    /// the stream's frames themselves; the other scenes' are not ported.
-    Effect { scene: String, param: u32 },
-    /// A hit mark `Func_str0120` or `Func_str0240` started (`effHitMarkStr`,
-    /// streams 5 and 8): at
-    /// the note's object `obj` (its world position `pos`), turned by `rot`
-    /// (radians); f32 bits. The mark itself, a `ccEffect`, is not drawn by
-    /// the port.
+    /// (`StreamDemoFuncTbl`), the note's object with it. The tasks
+    /// ([`effect::Task`]) draw into the stream's frames themselves.
+    Effect { scene: String, param: u32, obj: u32 },
+    /// A hit mark an effect task started (`effHitMarkStr`): at the note's
+    /// object `obj` (its world position `pos`), turned by `rot` (radians);
+    /// f32 bits. The stream draws it itself when it has the effects
+    /// ([`Stream::set_effects`]).
     HitMark { obj: u32, pos: [u32; 3], rot: [u32; 3] },
-    /// A transfer an effect task started (`effTransferStr`; streams 7, 12,
-    /// 14, 15 and 16): the
-    /// arrival's effect at the note's object `obj` (its world position
+    /// A transfer an effect task started (`effTransferStr`): the arrival's
+    /// effect at the note's object `obj` (its world position
     /// `pos`) for a character `height` high; f32 bits. The stream draws it
     /// itself when it has the effects ([`Stream::set_effects`]).
     Transfer { obj: u32, pos: [u32; 3], height: u32 },
@@ -215,10 +238,17 @@ fn fx_camera(scene: &Scene) -> piney_effect::draw::Camera {
 enum Phase {
     /// `scene` is playing; `index` is its place in the scene list.
     Scene,
+    /// The frame between a scene and one that follows it at once: the old
+    /// scene is gone and its task told to end; the next is set up a frame on.
+    Handover,
     /// Frames with nothing drawn before the next scene or the end.
     Gap(u32),
     Done,
 }
+
+/// Another task's part in a scene's frame ([`Stream::step_with`]); the
+/// fader is `scFadeDef`.
+pub type Extra<'a> = dyn FnMut(&mut Ctx, &Scene, &mut ScFade) + 'a;
 
 /// A stream playing.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -262,9 +292,13 @@ pub struct Stream {
     /// Not the game's: a scene that reaches its last frame stays on it,
     /// drawn each frame, and no push skips it ([`Stream::hold_end`]).
     hold: bool,
-    /// `Func_str0580` after its scene: it passes on (before the next
-    /// scene's task) until it ends.
-    tail: Option<Box<ending::Str0580>>,
+    /// A task after its scene: it passes on (before the next scene's task)
+    /// until it ends.
+    tail: Option<Tail>,
+    /// Its packets from the last step.
+    tail_draws: effect::Draws,
+    /// `scFadeDef`, drawn at the end of every frame.
+    screen: ScFade,
     /// The parts' puff (`EFF_x001` of `str0580e`, or of `str0710e` for the
     /// opening, as `ccEff::Init(chunk, 1)` leaves it) by its file, once read
     /// into the effects' assets.
@@ -279,6 +313,58 @@ pub struct Stream {
     /// The stream demo's effects (`effcStr` and the second particle
     /// system), when the player gave them ([`Stream::set_effects`]).
     fx: Option<Box<piney_effect::StreamEffects>>,
+}
+
+/// A task that outlives its scene: told to leave its loop as the scene ends
+/// (`ccEndStreamDemoThread`: `param[1]` 1) it waits in `eventExTscb2`,
+/// passing on, until the next scene's start gives it 2.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+enum Tail {
+    Ending(Box<ending::Str0580>),
+    /// With the passes it has left, once told to end.
+    Scripted(Box<Scripted>, Option<u8>),
+}
+
+/// The passes a scripted task ends with (`Func_str2031`).
+const LAST_PASSES: u8 = 3;
+
+impl Tail {
+    /// The task of a scene that has ended, if it is one that goes on.
+    fn of(task: Task) -> Option<Tail> {
+        match task {
+            Task::Str0580(mut t) if t.in_loop() => {
+                t.set_param(1);
+                Some(Tail::Ending(t))
+            }
+            Task::Scripted(t) if t.script.outlives => Some(Tail::Scripted(t, None)),
+            _ => None,
+        }
+    }
+
+    /// The next scene has started: `param[1]` 2.
+    fn end(&mut self) {
+        match self {
+            Tail::Ending(t) => t.set_param(2),
+            Tail::Scripted(_, left) => *left = left.or(Some(LAST_PASSES)),
+        }
+    }
+
+    fn pass(&mut self, paused: bool, rand: &mut Rand) -> effect::Draws {
+        match self {
+            Tail::Ending(t) => t.step(&ending::NoWorld, &[], 0, paused, rand),
+            Tail::Scripted(t, left) => {
+                *left = left.map(|n| n - 1);
+                t.linger(paused, rand)
+            }
+        }
+    }
+
+    fn done(&self) -> bool {
+        match self {
+            Tail::Ending(t) => t.done(),
+            Tail::Scripted(_, left) => *left == Some(0),
+        }
+    }
 }
 
 /// The number a [`Stream::loose`] plays under: stream 47, one of the
@@ -414,11 +500,7 @@ impl Stream {
             steps: 0,
             bgm: BgmCursor::new(table::stream_bgm_table(volume, num)),
             tables: effect::Tables {
-                skill_names: opts.skill_names.map(|n| {
-                    let tex =
-                        piney_render::TexRef::Ccs { file: SkillNames::FILE.into(), texture: n.texture, clut: n.clut };
-                    (tex, n.tex_h)
-                }),
+                banner: opts.skill_names.and_then(|n| n.banner(volume)),
                 parody: opts.parody,
                 ..effect::Tables::read(volume)
             },
@@ -429,6 +511,8 @@ impl Stream {
             task_tail: false,
             hold: false,
             tail: None,
+            tail_draws: Vec::new(),
+            screen: opts.screen,
             puff: None,
             eff_nodes: std::collections::HashMap::new(),
             effect_draws: Vec::new(),
@@ -438,7 +522,10 @@ impl Stream {
         if before {
             s.requests.push(Request::Music { num, after: false });
         }
-        s.start_scene(rand)?;
+        // Its first pass's packets are the caller's frame's ([`Stream::effect_draws`]).
+        s.start_scene(&mut Ctx::new(View::default()), rand)?;
+        // The frame before the scene's first, which no step draws.
+        s.screen.count();
         Ok(s)
     }
 
@@ -533,9 +620,20 @@ impl Stream {
         &self.effect_draws
     }
 
+    /// The packets, on the last step, of the task of a scene that is over
+    /// ([`Tail`]). Already in the step's frame.
+    pub fn tail_draws(&self) -> &[(i16, Vec<piney_render::Cmd>)] {
+        &self.tail_draws
+    }
+
     /// The effect task, while it runs.
     pub fn effect(&self) -> Option<&Task> {
         self.task.as_ref()
+    }
+
+    /// `scFadeDef` as the stream leaves it so far ([`Options::screen`]).
+    pub fn screen(&self) -> ScFade {
+        self.screen
     }
 
     /// What the frames since the last call asked for, in order.
@@ -560,14 +658,13 @@ impl Stream {
             self.requests.push(Request::PcmStop);
             self.skip_msg = true;
             self.phase = Phase::Gap(SKIP_BREATHS);
-            self.task = None;
         }
     }
 
     /// DecodeThread's next file: DecodeSetup (or the preloaded file for a
     /// type -2 record), InitScene, and the scene thread's first pass up to
-    /// its first breath.
-    fn start_scene(&mut self, rand: &mut Rand) -> Result<()> {
+    /// its first breath. Its task's first pass goes to `ctx`.
+    fn start_scene(&mut self, ctx: &mut Ctx, rand: &mut Rand) -> Result<()> {
         let Some(e) = self.scenes.get(self.index).cloned() else {
             self.finish();
             return Ok(());
@@ -594,22 +691,21 @@ impl Stream {
         // ends, this scene's starts and runs its first pass in the frame
         // before the scene's first.
         self.event_msg = subtitle::MSG_NONE;
-        // ccSetStreamDemoThread: the last task's param[1] 1, and 2 for the
-        // one in eventExTscb2 (Func_str0580, which goes on passing).
-        if let Some(Task::Str0580(mut t)) = self.task.take()
-            && t.in_loop()
-        {
-            t.set_param(2);
-            self.tail = Some(t);
+        self.end_task();
+        if let Some(tail) = self.tail.as_mut() {
+            tail.end();
         }
-        self.task = None;
-        self.task_tail = false;
-        self.effect_draws.clear();
-        if let Some(mut task) = Task::start(&stem, &self.loaded, &mut scene, &self.tables, rand) {
-            // Stream 15's tasks set the scene view's divZ at their start.
+        self.tail_pass(ctx, rand);
+        // It sets the view's divZ back to 1000 too.
+        self.div_z = None;
+        let task = Task::start(&stem, &self.loaded, &mut scene, &self.tables, &mut self.screen, rand);
+        if let Some(mut task) = task {
+            // Streams 15's and 24's tasks set the scene view's divZ at their
+            // start.
             let div_z = match &task {
                 Task::Str0580(_) => Some(ending::DIV_Z_0580),
                 Task::Str0581(_) => Some(ending::DIV_Z_0581),
+                Task::Str0710(_) => Some(opening::DIV_Z),
                 _ => None,
             };
             if let Some(z) = div_z {
@@ -617,7 +713,9 @@ impl Stream {
                 self.requests.push(Request::DivZ(z));
             }
             let world = effect::SceneWorld { loaded: &self.loaded, scene: &scene };
-            self.effect_draws = task.step_in(&world, &[], scene.frame_now, scene.frame_end, scene.paused(), rand);
+            let now = Now { cues: &[], frame: scene.frame_now, end: scene.frame_end, paused: scene.paused() };
+            self.effect_draws = task.step(&world, &now, &mut self.screen, rand);
+            send(ctx, &self.effect_draws);
             self.task = Some(task);
         }
         self.scene = Some(scene);
@@ -635,6 +733,31 @@ impl Stream {
         self.scene = None;
         self.task = None;
         self.frame = 0;
+    }
+
+    /// Whether the scene playing has sound of its own.
+    fn has_pcm(&self) -> bool {
+        let file = self.scene.as_ref().map(|s| &self.loaded.files[s.file]);
+        file.is_some_and(|f| f.setup.pcm(self.loaded.pcm_track).is_some())
+    }
+
+    /// `ccEndStreamDemoThread`: the scene's task is told to end, and is gone
+    /// unless it is one that goes on ([`Tail`]).
+    fn end_task(&mut self) {
+        self.effect_draws.clear();
+        self.tail = self.task.take().and_then(Tail::of).or(self.tail.take());
+    }
+
+    /// The pass of a task whose scene is over.
+    fn tail_pass(&mut self, ctx: &mut Ctx, rand: &mut Rand) {
+        self.tail_draws.clear();
+        let Some(tail) = self.tail.as_mut() else { return };
+        let paused = self.scene.as_ref().is_some_and(Scene::paused);
+        self.tail_draws = tail.pass(paused, rand);
+        send(ctx, &self.tail_draws);
+        if tail.done() {
+            self.tail = None;
+        }
     }
 
     /// The scene's PCM blocks read so far, as requests.
@@ -668,7 +791,7 @@ impl Stream {
                     if self.task.is_some() && cues.len() < effect::MAX_CUES {
                         cues.push(Cue { param: n.param, obj: n.obj });
                     }
-                    self.requests.push(Request::Effect { scene: name.clone(), param: n.param });
+                    self.requests.push(Request::Effect { scene: name.clone(), param: n.param, obj: n.obj });
                 }
                 // ccSndStreamSE: event 4 with a BGM table.
                 scene::NOTE_BGM if self.bgm.is_set() => {
@@ -685,25 +808,13 @@ impl Stream {
     /// to the front of their layers.
     fn effect_pass(&mut self, ctx: &mut Ctx, cues: &[Cue], frame_now: u32, rand: &mut Rand) {
         self.effect_draws.clear();
-        // Func_str0580 after its scene first: the older thread of the two.
-        if let (Some(t), Some(s)) = (self.tail.as_mut(), self.scene.as_ref()) {
-            let world = effect::SceneWorld { loaded: &self.loaded, scene: s };
-            let d = t.step(&world, &[], frame_now, s.paused(), rand);
-            for (layer, cmds) in &d {
-                ctx.layers.prepend(*layer, cmds.clone());
-            }
-            self.effect_draws.extend(d);
-            if t.done() {
-                self.tail = None;
-            }
-        }
+        // The last scene's task first: the older thread of the two.
+        self.tail_pass(ctx, rand);
         let (Some(task), Some(s)) = (self.task.as_mut(), self.scene.as_ref()) else { return };
         let world = effect::SceneWorld { loaded: &self.loaded, scene: s };
-        let d = task.step_in(&world, cues, frame_now, s.frame_end, s.paused(), rand);
-        for (layer, cmds) in &d {
-            ctx.layers.prepend(*layer, cmds.clone());
-        }
-        self.effect_draws.extend(d);
+        let now = Now { cues, frame: frame_now, end: s.frame_end, paused: s.paused() };
+        self.effect_draws = task.step(&world, &now, &mut self.screen, rand);
+        send(ctx, &self.effect_draws);
         if let Some(fog) = task.take_fog()
             && let Some(s) = self.scene.as_mut()
         {
@@ -740,20 +851,12 @@ impl Stream {
             }
             self.requests.push(Request::HitMark { obj: m.obj, pos: at(m.obj), rot: m.rot });
         }
-        let fog_off = matches!(task, Task::Str0110(t) if t.fog_off);
-        if let Task::Str0120(t) = task {
-            let div_z = t.div_z;
-            if let Some(z) = div_z
-                && div_z != self.div_z
-            {
-                self.div_z = div_z;
-                self.requests.push(Request::DivZ(z));
-            }
-        }
-        // Func_str0110's cue x3 (SetFog(0, 0, 0, 0, 0)): no fog from the
-        // next frame's draw.
-        if fog_off && let Some(sc) = self.scene.as_mut() {
-            sc.fog = None;
+        let div_z = task.take_div_z();
+        if let Some(z) = div_z
+            && div_z != self.div_z
+        {
+            self.div_z = div_z;
+            self.requests.push(Request::DivZ(z));
         }
     }
 
@@ -849,7 +952,7 @@ impl Stream {
 
     /// One game frame, its effects drawing from the game's `rand()`.
     pub fn step(&mut self, pad: &Pad, rand: &mut Rand) -> Frame {
-        self.step_with(pad, rand, &mut |_, _| {})
+        self.step_with(pad, rand, &mut |_, _, _| {})
     }
 
     /// Not the game's: the scene stays on its last frame once there,
@@ -883,7 +986,7 @@ impl Stream {
     /// runs after the scene's own draw, while one plays, with the scene (its
     /// camera, lights, layer and the frame it drew): `ccThDrainEnemy`'s
     /// enemy, drawn on the stream's layer through its draw environment.
-    pub fn step_with(&mut self, pad: &Pad, rand: &mut Rand, extra: &mut dyn FnMut(&mut Ctx, &Scene)) -> Frame {
+    pub fn step_with(&mut self, pad: &Pad, rand: &mut Rand, extra: &mut Extra) -> Frame {
         let mut ctx = Ctx::new(View::default());
         self.steps += 1;
         if std::mem::take(&mut self.skip_msg) {
@@ -897,27 +1000,41 @@ impl Stream {
                 self.frame = 0;
                 // After a scene's natural end its task still runs in the
                 // first gap frame (the scene's DelSceneObject comes a frame
-                // later); after a skip it has stopped.
+                // later); after a skip it has been told to end.
                 if std::mem::take(&mut self.task_tail) {
                     let now = self.scene.as_ref().map_or(0, |s| s.frame_now);
                     self.effect_pass(&mut ctx, &[], now, rand);
                 } else {
-                    self.effect_draws.clear();
+                    self.end_task();
+                    if n > 1 {
+                        self.tail_pass(&mut ctx, rand);
+                    }
                 }
-                self.task = None;
                 if n > 1 {
                     self.phase = Phase::Gap(n - 1);
                 } else {
                     self.index += 1;
-                    if let Err(e) = self.start_scene(rand) {
+                    if let Err(e) = self.start_scene(&mut ctx, rand) {
                         tracing::warn!("stream {}: {e}", self.def.num);
                         self.finish();
                     }
                 }
             }
+            Phase::Handover => {
+                self.fx_effects(rand);
+                self.frame = 0;
+                if self.has_pcm() {
+                    self.requests.push(Request::PcmStop);
+                }
+                self.end_task();
+                self.tail_pass(&mut ctx, rand);
+                self.phase = Phase::Gap(1);
+            }
             Phase::Done => {}
         }
         self.fx_particles(&mut ctx, rand);
+        // fontSend, the frame's end.
+        self.screen.send(&mut ctx, FONT_LAYER);
         let mut f = ctx.finish();
         // ccEventStream clears to black (bgColor 0); the title's is black.
         f.clear = Rgba::BLACK;
@@ -926,7 +1043,7 @@ impl Stream {
 
     /// `PlaySceneMain` after its breath: the notes, the draw, then the next
     /// frame's records; the end as the scene's flags say.
-    fn scene_frame(&mut self, pad: &Pad, ctx: &mut Ctx, rand: &mut Rand, extra: &mut dyn FnMut(&mut Ctx, &Scene)) {
+    fn scene_frame(&mut self, pad: &Pad, ctx: &mut Ctx, rand: &mut Rand, extra: &mut Extra) {
         let skip = self.skip_pushed(pad);
         let cues = self.notes();
         let Some(scene) = self.scene.as_mut() else { return };
@@ -934,7 +1051,7 @@ impl Stream {
         draw::draw(ctx, &self.loaded, scene);
         self.draw_effect_nodes(ctx);
         let Some(scene) = self.scene.as_mut() else { return };
-        extra(ctx, scene);
+        extra(ctx, scene, &mut self.screen);
         self.frame = scene.frame_now;
         if self.hold && scene.ended() {
             return;
@@ -950,7 +1067,6 @@ impl Stream {
             self.skip_msg = true;
             self.phase = Phase::Gap(SKIP_BREATHS);
             self.effect_pass(ctx, &cues, next, rand);
-            self.task = None;
             return;
         }
         if !scene.ended() {
@@ -962,27 +1078,25 @@ impl Stream {
         }
         let now = scene.frame_now;
         self.effect_pass(ctx, &cues, now, rand);
-        let Some(scene) = self.scene.as_mut() else { return };
-        let e = &self.scenes[self.index];
-        let followed = e.kind != table::TYPE_SETUP && self.index + 1 < self.scenes.len();
+        let followed = self.scenes[self.index].kind != table::TYPE_SETUP && self.index + 1 < self.scenes.len();
         if followed {
-            // flag 4: the last frame stays until the next scene is set up,
-            // then EndScene (EndPlay) and the next one starts.
-            if self.loaded.files[scene.file].setup.pcm(self.loaded.pcm_track).is_some() {
-                self.requests.push(Request::PcmStop);
-            }
-            self.index += 1;
-            if let Err(e) = self.start_scene(rand) {
-                tracing::warn!("stream {}: {e}", self.def.num);
-                self.finish();
-            }
+            // flag 4: the last frame stays until the next scene's file is
+            // there, then EndScene (EndPlay).
+            self.phase = Phase::Handover;
         } else {
-            if self.loaded.files[scene.file].setup.pcm(self.loaded.pcm_track).is_some() {
+            if self.has_pcm() {
                 self.requests.push(Request::PcmEnd);
             }
             self.phase = Phase::Gap(END_BREATHS);
             self.task_tail = self.task.is_some();
         }
+    }
+}
+
+/// A task's packets, each to the front of its layer.
+fn send(ctx: &mut Ctx, draws: &[(i16, Vec<piney_render::Cmd>)]) {
+    for (layer, cmds) in draws {
+        ctx.layers.prepend(*layer, cmds.clone());
     }
 }
 

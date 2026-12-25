@@ -16,6 +16,7 @@ use piney_data::pcm::Blocks;
 use piney_data::vu0::{self, M4, ONE, UNIT, mul_matrix};
 use piney_desktop::draw::camera::Camera;
 use piney_desktop::draw::view::Frame;
+use piney_render::DepthFog;
 
 use crate::file::{self, StreamFile};
 
@@ -319,7 +320,7 @@ pub struct Scene {
     pub frame: Frame,
     /// The draw environment's fog an effect task set (`ccDrawEnv::SetFog`),
     /// on every object but [`Scene::fog_off`]'s.
-    pub fog: Option<SceneFog>,
+    pub fog: Option<DepthFog>,
     /// Nodes whose `fogSW` bit 3 the task cleared: never fogged.
     pub fog_off: HashSet<usize>,
     /// The scene view's `divZ` (+0x25c), where VU1 clips: 1000 unless a
@@ -328,48 +329,6 @@ pub struct Scene {
     /// The shadow packets, and shadow layer object (0 the default) -> packet.
     pub shadows: Vec<SceneShadow>,
     pub shadow_by_obj: HashMap<u32, usize>,
-}
-
-/// `ccDrawEnv`'s fog as `SetFog` leaves it: per vertex, VU1's
-/// `F = clamp(fogB + fogA w, fMin, fMax)` at view depth `w` (255 clear),
-/// towards `FOGCOL`.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct SceneFog {
-    pub a: f32,
-    pub b: f32,
-    pub min: f32,
-    pub max: f32,
-    /// R, G, B (`FOGCOL`: the low three bytes of the colour word, R low).
-    pub colour: [u8; 3],
-}
-
-impl SceneFog {
-    /// `SetFog(near, far, colour)` (0x00105890): clear to `near`, all the
-    /// fog colour from `far`.
-    pub fn new(near: f32, far: f32, colour: u32) -> SceneFog {
-        SceneFog::with_rates(near, far, 0.0, 100.0, colour)
-    }
-
-    /// `SetFog(near, far, nearRate, farRate, colour)` (0x00105820): `F`
-    /// from `2.55 (100 - nearRate)` at `near` to `2.55 (100 - farRate)` at
-    /// `far`, held beyond. With `near` equal to `far` the EE's division by
-    /// zero gives the largest float (signed as the quotient would be).
-    pub fn with_rates(near: f32, far: f32, near_rate: f32, far_rate: f32, colour: u32) -> SceneFog {
-        let min = 2.55 * (100.0 - far_rate);
-        let max = 2.55 * (100.0 - near_rate);
-        let (n, d) = (min - max, far - near);
-        let a = if d == 0.0 {
-            if n.is_sign_negative() != d.is_sign_negative() { -f32::MAX } else { f32::MAX }
-        } else {
-            n / d
-        };
-        SceneFog { a, b: max - near * a, min, max, colour: [colour as u8, (colour >> 8) as u8, (colour >> 16) as u8] }
-    }
-
-    /// `F` at view depth `w`.
-    pub fn value(&self, w: f32) -> u8 {
-        (self.b + self.a * w).clamp(self.min.min(self.max), self.max.max(self.min)).clamp(0.0, 255.0) as u8
-    }
 }
 
 impl Scene {
@@ -996,23 +955,4 @@ fn f_obj_eff(e: &mut EffNode, rec: &FObj) {
     e.transparency = rec.localtp();
     e.scale = [rec.scale[0], rec.scale[1]];
     e.rotate = rot[2];
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// `SetFog(200, 7000, colour)` clears to 200 and fogs fully from 7,000;
-    /// `SetFog(1000, 7500, 0, 85, colour)` holds at 2.55 x 15 past 7,500.
-    #[test]
-    fn fog_lines() {
-        let f = SceneFog::new(200.0, 7000.0, 0x0014_1e00);
-        assert_eq!(
-            (f.value(0.0), f.value(200.0), f.value(3600.0), f.value(7000.0), f.value(9000.0)),
-            (255, 255, 127, 0, 0)
-        );
-        assert_eq!(f.colour, [0x00, 0x1e, 0x14]);
-        let g = SceneFog::with_rates(1000.0, 7500.0, 0.0, 85.0, 0x0014_4870);
-        assert_eq!((g.value(500.0), g.value(7500.0), g.value(20000.0)), (255, 38, 38));
-    }
 }

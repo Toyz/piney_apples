@@ -1395,7 +1395,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let c = &ui.ctrl;
                         st.push(c.fade.to_string());
                         st.push(c.cursol_off.to_string());
-                        for e in &c.menu_fade.elm {
+                        for e in &c.menu_fade.elems {
                             st.extend([e.status, e.cnt, e.tcnt].iter().map(|v| v.to_string()));
                         }
                         st.push(world.grunty.map_or(0, |g| g.growth).to_string());

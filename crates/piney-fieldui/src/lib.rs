@@ -342,7 +342,7 @@ impl FieldUi {
     /// [`Request::Flash`] carried out: `ccScFade::EntryFlash(menuFade, 8,
     /// 0x3040c0c0, 0, 0, 512, 448)` (gcmn `GateMenu` 0x0055cca8).
     pub fn gate_flash(&mut self) {
-        self.ctrl.menu_fade.entry_flash(8, 0x3040_c0c0);
+        self.ctrl.menu_fade.flash(8, 0x3040_c0c0);
     }
 
     /// The task's start: `new ccMenuCtrl` (0x0051c140), its textures and
@@ -899,7 +899,7 @@ mod tests {
     fn the_menu_task_draws_its_noise_from_the_saves_rand() {
         let Some((mut ui, _, mut save)) = field_ui() else { return };
         let mut n = 0;
-        let _ = piney_desktop::draw::noiz::Noiz::new(&mut || {
+        let _ = piney_desktop::draw::noiz::Noiz::new(ui.texts().volume, &mut || {
             n += 1;
             0
         });

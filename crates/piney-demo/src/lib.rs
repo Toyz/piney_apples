@@ -14,7 +14,6 @@ pub mod card;
 pub mod dataload;
 pub mod dialog;
 pub mod draw;
-pub mod fade;
 pub mod names;
 pub mod newgame;
 pub mod opening;
@@ -31,6 +30,7 @@ use piney_data::save::{SaveData, offset};
 use piney_data::volume::{Region, Volume};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::layers::FONT_LAYER;
 use piney_desktop::draw::view::View;
 use piney_input::{Buttons, Pad};
 use piney_render::Frame;
@@ -41,10 +41,10 @@ use piney_desktop::card::savesys::{OPERATE_TITLE, SaveSys};
 
 use crate::card::SaveSysTask;
 use crate::dialog::DialogAssets;
-use crate::fade::ScFade;
 use crate::newgame::{NewGameTables, load_game, new_game};
 use crate::opening::{Env, Opening, start};
 use crate::seam::{MemCard, Menu, MenuFrame, StubMenu, SystemMenu, TitleMenu};
+use piney_desktop::draw::fade::ScFade;
 
 /// `ccSystem.frameRate` on the title: `ccSetupDemo` calls
 /// `SetFrameRate(1)`.
@@ -456,7 +456,7 @@ impl Demo {
         if let Some(a) = &self.dialog {
             self.menu.disp(&mut ctx, &a.fonts, &names);
         }
-        self.fade.send(&mut ctx);
+        self.fade.send(&mut ctx, FONT_LAYER);
         ctx.finish()
     }
 }
@@ -480,11 +480,11 @@ impl Demo {
         };
         if pad.push.bits() & skip != 0 {
             let (t, c) = STREAM_SKIP_FLASH;
-            self.fade.entry_flash(t, c);
+            self.fade.flash(t, c);
             self.stream_flash = None;
         } else if frame + STREAM_FLASH_LEAD == count {
             let (t0, t1, t2, c) = STREAM_FLASH;
-            self.fade.entry_flash3(t0, t1, t2, c);
+            self.fade.flash3(t0, t1, t2, c);
             self.stream_flash = None;
         }
     }
@@ -493,7 +493,7 @@ impl Demo {
     /// and drawn last.
     pub fn stream_fade(&mut self, frame: &mut Frame) {
         let mut ctx = Ctx::new(self.view.clone());
-        self.fade.send(&mut ctx);
+        self.fade.send(&mut ctx, FONT_LAYER);
         let f = ctx.finish();
         frame.uploads.extend(f.uploads);
         frame.cmds.extend(f.cmds);

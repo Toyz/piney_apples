@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use piney_data::save::{SaveData, offset};
-use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::fade::ScFade;
 use piney_event::host::{Game, StoryArea};
 use piney_input::Pad;
 
@@ -15,168 +15,8 @@ use crate::mode::Event;
 /// `ccGame.status` in The World.
 pub const STATUS_WORLD: i32 = 5;
 
-/// `ccScFade` (fade.cpp): four fading elements (`status`, `cnt`, `tcnt`, two
-/// more counts, the rectangle, `col0`, `col1`) and a layer; the events use
-/// `ccMenu`'s. `EntryFade` (0x00160400) takes the first free element (its
-/// number the event keeps, `eventMng.fadeNum`), `ContinueFade` (0x00160490)
-/// goes on from the old colour, `SendPacket` (0x0015fb80) draws and counts
-/// each (docs/engine/event-vm.md).
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ScFade {
-    /// +0x00: nothing is sent while it is set.
-    pub off: i32,
-    pub elems: [FadeElem; 4],
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct FadeElem {
-    pub status: i16,
-    pub cnt: i16,
-    pub tcnt: i16,
-    /// +0x06, +0x08: the chained fades' counts.
-    pub tcnt_back: i16,
-    pub tcnt_hold: i16,
-    pub col0: u32,
-    pub col1: u32,
-}
-
 /// The menu layer (`ccMenu`'s sprites, its fader).
 pub const MENU_LAYER: i16 = 242;
-
-impl ScFade {
-    /// `EntryFade`: the element's number, -1 when all four are busy.
-    pub fn entry(&mut self, n: i16, col0: u32, col1: u32) -> i32 {
-        match self.elems.iter().position(|e| e.status == 0) {
-            Some(i) => {
-                let e = &mut self.elems[i];
-                e.status = 1;
-                e.tcnt = n;
-                e.cnt = 0;
-                e.col0 = col0;
-                e.col1 = col1;
-                i as i32
-            }
-            None => -1,
-        }
-    }
-
-    /// `EntryFlash(n, col, ...)` (0x00160240): status 3, from `col` to
-    /// `col` with alpha 0 over `n`; the element's number, -1 when all four
-    /// are busy.
-    pub fn flash(&mut self, n: i16, col: u32) -> i32 {
-        let i = self.entry(n, col, col & 0x00ff_ffff);
-        if let Some(e) = usize::try_from(i).ok().and_then(|i| self.elems.get_mut(i)) {
-            e.status = 3;
-        }
-        i
-    }
-
-    /// `EntryFlash2(t0, t1, col, ...)` (0x001602d0; MUT 0x001603d0): status
-    /// 5, in from `col` with alpha 0 over `t0`, then out over `t1`.
-    pub fn flash2(&mut self, t0: i16, t1: i16, col: u32) -> i32 {
-        self.chained(5, t0, t1, None, col)
-    }
-
-    /// `EntryFlash3(t0, t1, t2, col, ...)` (0x00160360; MUT 0x00160460):
-    /// status 9, in over `t0`, held for `t2`, out over `t1`.
-    pub fn flash3(&mut self, t0: i16, t1: i16, t2: i16, col: u32) -> i32 {
-        self.chained(9, t0, t1, Some(t2), col)
-    }
-
-    /// The flashes' element: from `col` with alpha 0 to `col` over `t0`,
-    /// the chained counts kept for [`ScFade::count`] (`EntryFlash2` leaves
-    /// the hold's as it was).
-    fn chained(&mut self, status: i16, t0: i16, back: i16, hold: Option<i16>, col: u32) -> i32 {
-        let i = self.entry(t0, col & 0x00ff_ffff, col);
-        if let Some(e) = usize::try_from(i).ok().and_then(|i| self.elems.get_mut(i)) {
-            e.status = status;
-            e.tcnt_back = back;
-            if let Some(h) = hold {
-                e.tcnt_hold = h;
-            }
-        }
-        i
-    }
-
-    /// The event's `fade` (case 145) and `fade_more` (146) on element
-    /// `*num` (`eventMng.fadeNum`). From Mutation on (`reset`), `fade`
-    /// empties the fader first (`ccScFade::Init`), and `fade_more` with no
-    /// element (`*num` outside 0-3) starts a fade from `alpha` to nothing
-    /// (MUT SLUS_205.62:0x001c6f50, 0x001c6fc0).
-    pub fn event(&mut self, num: &mut i32, count: i16, alpha: i16, more: bool, reset: bool) {
-        let col = (alpha as u32 & 0xff) << 24;
-        let own = (0..4).contains(num);
-        if more && (own || !reset) {
-            self.continue_fade(*num, count, col);
-            return;
-        }
-        if reset {
-            self.elems.iter_mut().for_each(|e| e.status = 0);
-        }
-        *num = if more { self.entry(count, col, 0) } else { self.entry(count, 0, col) };
-    }
-
-    /// `ContinueFade(i, n, col1)`.
-    pub fn continue_fade(&mut self, i: i32, n: i16, col1: u32) {
-        let Some(e) = usize::try_from(i).ok().and_then(|i| self.elems.get_mut(i)) else { return };
-        e.status = 1;
-        e.tcnt = n;
-        e.cnt = 0;
-        e.col0 = e.col1;
-        e.col1 = col1;
-    }
-
-    /// `SendPacket`'s counting, after each live element is drawn.
-    pub fn count(&mut self) {
-        if self.off != 0 {
-            return;
-        }
-        for e in self.elems.iter_mut().filter(|e| e.status & 1 != 0) {
-            e.cnt = e.cnt.wrapping_add(1);
-            if e.cnt <= e.tcnt {
-                continue;
-            }
-            if e.status & 2 != 0 {
-                e.status = 0;
-            } else if e.status & 4 != 0 {
-                e.status = (e.status & !4) | 2;
-                e.cnt = 0;
-                e.tcnt = e.tcnt_back;
-                e.col0 = e.col1;
-                e.col1 &= 0x00ff_ffff;
-            } else if e.status & 8 != 0 {
-                e.status = (e.status & !8) | 4;
-                e.cnt = 0;
-                e.tcnt = e.tcnt_hold;
-                e.col0 = e.col1;
-            } else {
-                e.cnt = e.tcnt;
-            }
-        }
-    }
-
-    /// `SendPacket`: draw each live element on `layer`, then count.
-    pub fn send(&mut self, ctx: &mut Ctx, layer: i16) {
-        if self.off != 0 {
-            return;
-        }
-        for e in self.elems.iter().filter(|e| e.status & 1 != 0) {
-            let cnt = u32::try_from(e.cnt).unwrap_or(0);
-            let tcnt = u32::try_from(e.tcnt).unwrap_or(0).max(1);
-            piney_desktop::draw::fade::draw_on(ctx, layer, e.col0, e.col1, cnt, tcnt);
-        }
-        self.count();
-    }
-
-    /// The alpha of the first live element, for the title and the checks.
-    pub fn alpha(&self) -> Option<u8> {
-        self.elems.iter().find(|e| e.status & 1 != 0).map(|e| {
-            let cnt = u32::try_from(e.cnt).unwrap_or(0);
-            let tcnt = u32::try_from(e.tcnt).unwrap_or(0).max(1);
-            piney_desktop::draw::fade::colour(e.col0, e.col1, cnt, tcnt)[3]
-        })
-    }
-}
 
 /// `ccGame` (0x88 bytes) as far as the scene goes: +0x14 `area` ...
 /// +0x30 `block`, the `*Prev` copies +0x34-+0x48, and the battle state
@@ -394,6 +234,8 @@ impl FieldState {
 
 #[cfg(test)]
 mod tests {
+    use piney_desktop::draw::fade::FadeElem;
+
     use super::*;
 
     /// The event's `fade` and `fade_more` with the fader's four elements

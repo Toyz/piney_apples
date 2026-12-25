@@ -87,7 +87,7 @@ fn answer(m: &mut MenuCtrl, x: &mut Ctx) {
             }
             m.menu_status = 3;
             // EntryFade(20, clear, black, 0, 0, 512, 448).
-            m.fade = m.menu_fade.entry_fade(20, 0, 0x8000_0000) as i16;
+            m.fade = m.menu_fade.entry(20, 0, 0x8000_0000) as i16;
             m.init_cursors();
             m.proccess += 1;
         }

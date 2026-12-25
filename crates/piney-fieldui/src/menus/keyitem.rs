@@ -355,7 +355,7 @@ fn grunty_call(m: &mut MenuCtrl, x: &mut Ctx, i: usize) -> Flow {
 /// black, 0, 0, 512, 448)` covers the screen for a frame, the message is
 /// shut at once, the tasks woken, and the menu fades back in.
 pub fn book_closed(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    let id = m.menu_fade.entry_fade(1, 0x8000_0000, 0x8000_0000);
+    let id = m.menu_fade.entry(1, 0x8000_0000, 0x8000_0000);
     m.msg.close_instant();
     x.req.push(Request::WakeAll);
     crate::disp::disp(m, x);

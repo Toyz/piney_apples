@@ -2079,7 +2079,7 @@ fn a_rooms_menu_is_made_anew_after_its_passes() {
             && let Some(r) = last
         {
             let mut g = piney_battle::rand::Rand(r);
-            let noiz = piney_desktop::draw::noiz::Noiz::new(&mut || piney_battle::rand::Rng::rand(&mut g));
+            let noiz = piney_desktop::draw::noiz::Noiz::new(c.volume, &mut || piney_battle::rand::Rng::rand(&mut g));
             let fields = (c.forbid, c.inter_noiz, c.panel_alpha, c.mail_cnt);
             starts.push((room, c.noiz == noiz, fields, c.lists[2].select, moved - 1));
         }

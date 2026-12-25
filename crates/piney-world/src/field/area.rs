@@ -670,7 +670,7 @@ impl FieldArea {
     /// the fog of each piece. With `step` false (the tasks asleep under a
     /// menu) everything is drawn as the last frame left it.
     pub fn draw(&mut self, layers: &mut Layers, to_screen: Mat4, player: V4, _eye: V4, step: bool) {
-        layers.older(0, depth_shades());
+        layers.older(0, depth_shades(self.core.hits.volume));
         // VU1 fogs each vertex by its depth (`SetFog` as the background
         // row gives it), the same for every piece.
         let fog = depth_fog(&self.scene.background.fog);
@@ -1105,12 +1105,18 @@ pub fn fog_params(fog: &field::Fog) -> crate::town::FogParams {
 /// into a small texture and draws it back over every pixel farther than
 /// 3,000 (then 6,000), blended at 0x48: the ground, objects and sky are
 /// softened with distance, not the characters or effects (docs/engine/field.md).
-fn depth_shades() -> Vec<piney_render::Cmd> {
-    use piney_desktop::draw::noiz::Sampling;
-    [(8, 7, 3000.0f32), (7, 6, 6000.0)]
-        .into_iter()
-        .map(|(tw, th, z)| piney_render::Cmd::Prim(Sampling::shade_own(tw, th, z.to_bits(), 0x4880_8080).prim()))
-        .collect()
+/// Japan's Vol. 1 (InfJp SLPS_251.21:0x001957f8) reads the picture in blocks
+/// of 2, then 4 texels instead, at 0x30: `SetShade(2, 3000, 0x30808080)`.
+fn depth_shades(volume: Volume) -> Vec<piney_render::Cmd> {
+    use piney_desktop::draw::noiz::{EffView, Sampling};
+    let (near, far) = (3000.0f32.to_bits(), 6000.0f32.to_bits());
+    let shades = if volume.first() {
+        [Sampling::shade(2, near, 0x3080_8080), Sampling::shade(4, far, 0x3080_8080)]
+    } else {
+        [Sampling::shade_own(8, 7, near, 0x4880_8080), Sampling::shade_own(7, 6, far, 0x4880_8080)]
+    };
+    let view = EffView::sys(volume);
+    shades.iter().map(|s| piney_render::Cmd::Prim(s.prim(&view))).collect()
 }
 
 /// [`set_fog`] as a model's fog.

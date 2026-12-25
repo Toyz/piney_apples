@@ -29,7 +29,10 @@ pub const TRANSFER_HEIGHT_0581: u32 = 0x4352_0000;
 /// `fogOffObj` (0x0030bf60): `Func_str0581`'s objects out of its fog.
 pub const FOG_OFF_0581: [&str; 3] = [names::EXT_SE1_6BAC1, names::EXT_SE1_6CLO1_1, names::EXT_SE1_6CLO1_2];
 /// `SetFog(30000, 50000, 0)` (`str0581Fog`), black.
-pub const FOG_0581: (f32, f32, u32) = (30000.0, 50000.0, 0);
+pub fn fog_0581() -> piney_render::DepthFog {
+    piney_render::DepthFog::whole(30000.0, 50000.0, [0; 3])
+}
+
 /// The scene view's `divZ` (+0x25c) the tasks set: 2000 and 3000.
 pub const DIV_Z_0580: u32 = 0x44fa_0000;
 pub const DIV_Z_0581: u32 = 0x453b_8000;
@@ -110,6 +113,7 @@ pub struct EventEntry {
 /// What the tasks read (`tables::stream`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
+    pub volume: piney_data::volume::Volume,
     /// `eventObjTbl_0580` (INF main 0x0034eb60), read on through
     /// `eventObjTbl_0581` (0x0034f1f0, entry 105) to its end, 16 bytes an
     /// entry: cue, name, type, parameters. The walk only ever reads in this
@@ -161,7 +165,7 @@ impl Tables {
     /// The volume's.
     pub fn read(volume: piney_data::volume::Volume) -> Tables {
         let t = piney_data::tables::stream::of(volume);
-        Tables { entries: entries_of(t.event_objs), rock_scale: t.rock_scale.map(f32::to_bits) }
+        Tables { volume, entries: entries_of(t.event_objs), rock_scale: t.rock_scale.map(f32::to_bits) }
     }
 
     /// Where `eventObjTbl_0581` starts in the run (entry 105 on Infection):
@@ -327,7 +331,7 @@ pub enum PartDraw {
     /// (stored columns).
     Rock { model: usize, matrix: [V4; 4] },
     /// `ccObj::Draw(1.0)` of `str1070e`'s chunk `chunk`
-    /// ([`crate::mutation::Tables1070::chunks`]) at this matrix.
+    /// ([`crate::circling::Tables1070::chunks`]) at this matrix.
     Xpart { chunk: usize, matrix: [V4; 4] },
 }
 
@@ -519,7 +523,7 @@ impl Str0580 {
     pub fn new(tables: &Tables, world: &dyn World, rand: &mut Rand) -> Str0580 {
         let event = EventObj::new(tables, 0, world);
         Str0580 {
-            ctrl: Ctrl::new(Some(EFFECT_LAYER), rand),
+            ctrl: Ctrl::new(tables.volume, Some(EFFECT_LAYER), rand),
             event,
             tables: tables.clone(),
             parts: Parts::default(),
@@ -651,7 +655,7 @@ impl Str0581 {
     pub fn new(tables: &Tables, world: &dyn World, rand: &mut Rand) -> Str0581 {
         let event = EventObj::new(tables, tables.first_0581(), world);
         Str0581 {
-            ctrl: Ctrl::new(Some(EFFECT_LAYER), rand),
+            ctrl: Ctrl::new(tables.volume, Some(EFFECT_LAYER), rand),
             event,
             tables: tables.clone(),
             parts: Parts::default(),

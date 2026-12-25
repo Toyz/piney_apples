@@ -6,13 +6,14 @@
 //! vertex in GS units) and `rand`'s state after each pass. Skipped without the
 //! disc image (PINEY_ISO points elsewhere).
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
 use piney_input::Pad;
-use piney_render::{AlphaTest, Cmd, Filter, PrimKind, TexRef, Wrap};
 use piney_stream::{Request, Stream};
+
+mod canon;
+use canon::lines;
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")
@@ -48,79 +49,6 @@ fn fixture() -> Fixture {
         }
     }
     f
-}
-
-/// A primitive as the fixture writes it: GS units, 1/16 pixel off the
-/// frame buffer's corner, 1/16 texel in the UV register's 14 bits.
-fn canon(layer: i16, cmd: &Cmd) -> String {
-    let Cmd::Prim(p) = cmd else { return format!("L{layer} model") };
-    let kind = match p.kind {
-        PrimKind::Sprite => "sprite",
-        PrimKind::Strip => "strip",
-        PrimKind::Triangles => "tri",
-        PrimKind::Fan => "fan",
-    };
-    let st = &p.state;
-    let tex = st.texture.as_ref().map_or("none".to_string(), |t| {
-        let src = match &t.tex {
-            TexRef::PreviousFrame => "prev".to_string(),
-            TexRef::FrameBuffer { x, y, width, height } => format!("frame:{x},{y},{width}x{height}"),
-            _ => "other".to_string(),
-        };
-        let wrap = if t.wrap == Wrap::Clamp { "clamp" } else { "repeat" };
-        let filter = if t.filter == Filter::Linear { "linear" } else { "nearest" };
-        format!("{src}/{filter}/{wrap}/{wrap}/{}/{}", t.func as u8, u8::from(t.use_alpha))
-    });
-    let blend = st.blend.map_or("none".to_string(), |b| format!("{:#x}", b.to_reg()));
-    let atest = match st.alpha_test {
-        AlphaTest::Off => "off".to_string(),
-        AlphaTest::On { method, reference, fail } => format!("{}/{reference}/{}", method as u8, fail as u8),
-    };
-    let fixed = |v: f32| {
-        let n = v * 16.0;
-        assert_eq!(n, n.round(), "not on the GS's 1/16 grid: {v}");
-        n as i32
-    };
-    let verts: Vec<String> = p
-        .verts
-        .iter()
-        .map(|v| {
-            let (u, t) = if st.texture.is_some() {
-                (fixed(v.u).rem_euclid(0x4000).to_string(), fixed(v.v).rem_euclid(0x4000).to_string())
-            } else {
-                ("-".to_string(), "-".to_string())
-            };
-            format!("{},{},{},{u},{t},{:08x}", fixed(v.x), fixed(v.y), v.z, u32::from_le_bytes(v.rgba.0))
-        })
-        .collect();
-    let sc = st.scissor;
-    format!(
-        "L{layer} {kind} {} tex={tex} blend={blend} atest={atest} ztest={} zwrite={} scissor={},{},{},{} v={}",
-        if p.gouraud { "gouraud" } else { "flat" },
-        st.depth.test as u8,
-        u8::from(st.depth.write),
-        sc.x0,
-        sc.x1,
-        sc.y0,
-        sc.y1,
-        verts.join(" ")
-    )
-}
-
-/// The task's packets in GS order: layers ascending, each layer's groups
-/// last sent first (they go to the front of its list).
-fn lines(draws: &[(i16, Vec<Cmd>)]) -> Vec<String> {
-    let mut by_layer: BTreeMap<i16, Vec<&Vec<Cmd>>> = BTreeMap::new();
-    for (layer, cmds) in draws {
-        by_layer.entry(*layer).or_default().push(cmds);
-    }
-    let mut out = Vec::new();
-    for (layer, groups) in by_layer {
-        for g in groups.iter().rev() {
-            out.extend(g.iter().map(|c| canon(layer, c)));
-        }
-    }
-    out
 }
 
 #[test]

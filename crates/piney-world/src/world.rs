@@ -3418,8 +3418,8 @@ impl World {
         // last frame's picture over the view (the task outlives the boss).
         if let Some(r) = self.combat.boss.as_ref().and_then(|r| r.reflex) {
             let s = piney_desktop::draw::noiz::Sampling::reflex(r.scale, r.turn, r.abgr);
-            let view = piney_desktop::draw::noiz::EffView::sys();
-            ctx.layers.prepend(piney_battle::boss::blur::LAYER, vec![piney_render::Cmd::Prim(s.prim_in(&view))]);
+            let view = piney_desktop::draw::noiz::EffView::sys(self.volume);
+            ctx.layers.prepend(piney_battle::boss::blur::LAYER, vec![piney_render::Cmd::Prim(s.prim(&view))]);
         }
         let Some(run) = self.combat.boss.as_ref().filter(|r| !r.exit) else { return };
         let lights = &self.area.core().lights;

@@ -7,6 +7,7 @@
 //! the GS's: pixels of the 512 x 448 buffer (`ccSystem::Init` 0x0010a900) with
 //! the top-left rule, colours with 0x80 as 1.0, texels, and Z larger nearer.
 use piney_data::archive::FileKey;
+use piney_data::field::ee;
 use piney_data::keyed::{Disc, Keyed, Source};
 
 /// One frame for the GS.
@@ -806,15 +807,33 @@ pub struct DepthFog {
 }
 
 impl DepthFog {
-    /// `SetFog(near, far, nearRate, farRate, colour)`: fMax = 2.55 (100 -
-    /// nearRate) at `near` and nearer, fMin = 2.55 (100 - farRate) at `far`
-    /// and beyond, linear between.
+    /// `SetFog(near, far, nearRate, farRate, colour)` (main 0x00105820):
+    /// fMax = 2.55 (100 - nearRate) at `near` and nearer, fMin = 2.55 (100 -
+    /// farRate) at `far` and beyond, linear between. The EE's multiply cuts
+    /// 2.55 x 100 to 254.99998, so F is 254 where there is no fog.
     pub fn set_fog(near: f32, far: f32, near_rate: f32, far_rate: f32, colour: [u8; 3]) -> DepthFog {
-        let min = 2.55 * (100.0 - far_rate);
-        let max = 2.55 * (100.0 - near_rate);
-        let d = min - max;
-        let span = far - near;
-        DepthFog { a: d / span, b: max - near * d / span, min, max, colour }
+        let at = |rate: f32| ee::mul(2.55f32.to_bits(), ee::sub(100f32.to_bits(), rate.to_bits()));
+        DepthFog::between(near, far, at(near_rate), at(far_rate), colour)
+    }
+
+    /// `SetFog(near, far, colour)` (main 0x00105890): F from 255 at `near`
+    /// to 0 at `far`.
+    pub fn whole(near: f32, far: f32, colour: [u8; 3]) -> DepthFog {
+        DepthFog::between(near, far, 255f32.to_bits(), 0, colour)
+    }
+
+    /// F from `max` at `near` to `min` at `far`, in the EE's arithmetic; one F
+    /// at every depth where they are the same.
+    fn between(near: f32, far: f32, max: u32, min: u32, colour: [u8; 3]) -> DepthFog {
+        let d = ee::sub(min, max);
+        let (a, b) = if d == 0 {
+            (0, max)
+        } else {
+            let span = ee::sub(far.to_bits(), near.to_bits());
+            (ee::div(d, span), ee::sub(max, ee::div(ee::mul(near.to_bits(), d), span)))
+        };
+        let [a, b, min, max] = [a, b, min, max].map(f32::from_bits);
+        DepthFog { a, b, min, max, colour }
     }
 
     /// F at depth `w`, truncated to the GS's eight bits.
@@ -860,6 +879,19 @@ mod tests {
         assert_eq!(clut_of(&chained, Some(mat_a), own), blue);
         assert_eq!(clut_of(&chained, Some(mat_b), own), own);
         assert_eq!(clut_of(&[(own, blue)], Some(mat_b), own), blue);
+    }
+
+    /// `SetFog(200, 7000, colour)` clears to 200 and fogs fully from 7,000;
+    /// `SetFog(1000, 7500, 0, 85, colour)` (Mac Anu's) starts at 254 and holds
+    /// at 2.55 x 15 past 7,500; no rates at all is 254 everywhere.
+    #[test]
+    fn fog_by_depth() {
+        let f = DepthFog::whole(200.0, 7000.0, [0; 3]);
+        assert_eq!([0.0, 200.0, 3600.0, 7000.0, 9000.0].map(|w| f.at(w)), [255.0, 255.0, 127.0, 0.0, 0.0]);
+        let g = DepthFog::set_fog(1000.0, 7500.0, 0.0, 85.0, [0; 3]);
+        assert_eq!([500.0, 7500.0, 20000.0].map(|w| g.at(w)), [254.0, 38.0, 38.0]);
+        let none = DepthFog::set_fog(0.0, 0.0, 0.0, 0.0, [0; 3]);
+        assert_eq!([0.0, 1.0, 1e6].map(|w| none.at(w)), [254.0; 3]);
     }
 
     #[test]

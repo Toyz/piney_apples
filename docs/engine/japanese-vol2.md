@@ -3,7 +3,7 @@ title: How Japanese Vol. 2 differs
 status: partial
 volumes: MUTJ
 covers: MUTJ SLPS_251.43, DATA/GCMN.PRG, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0017c1f0 ccSndStreamCtrl, 0x0017d6d0 wavPlay; gcmn 0x0042f530 ccEnemyInfluence, 0x00430b00 ccEnemy::moveEnemy, 0x004315a0 ccEnemy::defaultThink, 0x00433ef0 ccEnemy::actEscape, 0x00437370 ccEnemyGenerateDust, 0x00443640 ccEnemyG::moveGold, 0x0046eca0 ccBoss02::Main, 0x00479620 ccBoss03::OnFireEnd, 0x0047b0e0 ccBoss03::OnThinkDie, 0x00496410 ccBoss08::Main, 0x004ecf60 ccThGameCtrl, 0x005177f0 ccMenuCtrl::AreaItem, 0x00516c60 GetItemMenu, 0x0053e640 ccRestoreSpcCondition, 0x0054c160 ccUseItemRequest, 0x005650a0 ccAI::SelectAttackSkill, 0x0056eff0 ccSpcChar::CheckAction
-worklog: 750, 751
+worklog: 750, 751, 759
 ---
 
 # How Japanese Vol. 2 differs
@@ -237,6 +237,12 @@ Its own:
   and the page of foods 19 (`PadControl08`, 0x004101a0), and both close to 12.
 - A target's marks are at 0.9 of its height, held between 94 and 436 on the
   screen.
+
+## Scenes
+
+No drain movie is letterboxed or has a skill's name over it, as on Vol. 1.
+The rest of the scenes' effect tasks are America's Mutation's
+([the later volumes'](stream.md#the-later-volumes-effect-tasks)).
 
 ## Effects
 

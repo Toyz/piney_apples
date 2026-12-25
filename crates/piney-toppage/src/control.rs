@@ -10,10 +10,10 @@ use piney_data::keyed::Keyed;
 use piney_data::names;
 use piney_data::volume::Revision;
 
-use piney_demo::fade::ScFade;
 use piney_desktop::SaveState;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::Ctx;
+use piney_desktop::draw::fade::ScFade;
 use piney_desktop::draw::kanji::{Fonts, Names};
 use piney_input::{Buttons, Pad};
 
@@ -111,7 +111,7 @@ pub struct Env<'a> {
 fn entry_flash(fade: &mut ScFade, t: i16, c: u32) {
     #[cfg(feature = "trace")]
     crate::trace::record("flash", "fade", || format!("{t} {c:08x}"));
-    fade.entry_flash(t, c);
+    fade.flash(t, c);
 }
 
 /// `ccScFade::EntryFlash2(t0, t1, c, 0, 0, 512, 384)` (0x001602d0): status 5,
@@ -119,18 +119,7 @@ fn entry_flash(fade: &mut ScFade, t: i16, c: u32) {
 fn entry_flash2(fade: &mut ScFade, t0: i16, t1: i16, c: u32) {
     #[cfg(feature = "trace")]
     crate::trace::record("flash2", "fade", || format!("{t0} {t1} {c:08x}"));
-    use piney_demo::fade::{DRAW, Element, THEN_OUT};
-    if let Some(e) = fade.elm.iter_mut().find(|e| e.status == 0) {
-        *e = Element {
-            status: DRAW | THEN_OUT,
-            tcnt: t0,
-            tcnt1: t1,
-            cnt: 0,
-            col0: c & 0x00ff_ffff,
-            col1: c,
-            ..Element::default()
-        };
-    }
+    fade.flash2(t0, t1, c);
 }
 
 /// `ccThToppageCtrl` (0x44 bytes).

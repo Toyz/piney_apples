@@ -515,7 +515,7 @@ fn wait(r: Resume) -> Flow {
 
 /// `ccScFade::EntryFlash(menuFade, 10, 0x50e0c000, ...)`.
 fn flash(m: &mut MenuCtrl) {
-    m.menu_fade.entry_flash(10, 0x50e0_c000);
+    m.menu_fade.flash(10, 0x50e0_c000);
 }
 
 /// `ccNoiz::SetNoiz(n, n, n)` on the menu's noise.
@@ -564,7 +564,7 @@ pub fn gt_hack_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.msg.disp_info([Some(&l0), Some(&l1), None, None], &names);
             } else if m.wait_count >= 31 {
                 m.wait_count = 0;
-                m.menu_fade.entry_flash2(2, 8, 0x1c40_40ff);
+                m.menu_fade.flash2(2, 8, 0x1c40_40ff);
                 x.se(SE_BUZZ);
                 m.temp[4] += 1;
             }
@@ -610,7 +610,7 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
                 noise_rand(m, x);
             }
             if wc == 45 {
-                m.fade = m.menu_fade.entry_fade(20, 0, 0x8000_0000) as i16;
+                m.fade = m.menu_fade.entry(20, 0, 0x8000_0000) as i16;
             }
             if m.fade < 0 || check_fade(m, i32::from(m.fade)) {
                 m.wait_count += 1;
@@ -692,7 +692,7 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
                 x.req.push(Request::WorldHidden(false));
                 // `$a2` still holds the 0x80000000 bgColor was or'd with:
                 // from black to clear.
-                m.fade = m.menu_fade.entry_fade(20, 0x8000_0000, 0) as i16;
+                m.fade = m.menu_fade.entry(20, 0x8000_0000, 0) as i16;
                 x.req.push(Request::WakeAll);
                 m.wait_count = 0;
                 run(m, x, Resume::Noise)
@@ -740,7 +740,7 @@ fn run(m: &mut MenuCtrl, x: &mut Ctx, r: Resume) -> Flow {
 /// OK passed or cancel: the fade to black, the frame closing, the texts
 /// out, until the fade is done.
 fn out(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
-    m.fade = m.menu_fade.entry_fade(20, 0, 0x8000_0000) as i16;
+    m.fade = m.menu_fade.entry(20, 0, 0x8000_0000) as i16;
     m.menu_status = 3;
     let scene = x.texts.hack.scene.clone();
     if let Some(mut h) = m.hack.take() {

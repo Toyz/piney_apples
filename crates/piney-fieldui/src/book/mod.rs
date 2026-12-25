@@ -546,7 +546,7 @@ impl Book {
                 Step::Help(v) => self.help_disp = v,
                 Step::Se(n) => x.se(n),
                 Step::Flash => {
-                    m.menu_fade.entry_flash(5, 0x80ff_ffff);
+                    m.menu_fade.flash(5, 0x80ff_ffff);
                 }
                 Step::Frames(n) => {
                     if n > 1 {
@@ -855,7 +855,7 @@ impl Task {
             Stage::Start => self.stage = Stage::FadeOut,
             Stage::FadeOut => {
                 if self.fade < 0 {
-                    self.fade = m.menu_fade.entry_fade(12, 0, 0x8000_0000);
+                    self.fade = m.menu_fade.entry(12, 0, 0x8000_0000);
                 }
                 if !check_fade(m, self.fade) {
                     // StillOff, state 2, ccSys.bgColor black.
@@ -879,7 +879,7 @@ impl Task {
             }
             Stage::Stream => {
                 if self.stream_done {
-                    m.menu_fade.entry_flash(12, 0x8060_8080);
+                    m.menu_fade.flash(12, 0x8060_8080);
                     x.req.push(Request::BookStream(None));
                     x.req.push(Request::WorldHidden(false));
                     self.state = 1;

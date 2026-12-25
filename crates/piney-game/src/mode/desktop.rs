@@ -27,7 +27,7 @@ use piney_render::Frame;
 use piney_toppage::TopPage;
 
 use crate::host::story::Announcements;
-use crate::host::stream::{FileList, StreamPlayer};
+use crate::host::stream::{FileList, Place as StreamPlace, StreamPlayer};
 use crate::mode::{Event, Mode};
 
 /// `game.status` on the desktop.
@@ -486,9 +486,10 @@ impl Host for Bridge<'_> {
         let iso = self.st.iso.clone();
         let game = piney_sound::stream::StreamGame { status: self.st.status, field: 0 };
         let data = self.st.archive.clone();
+        let place = StreamPlace { list: FileList::Desktop, screen: Default::default() };
         let Bridge { target, st } = self;
         let started = usize::try_from(num).map_err(|_| format!("stream {num}")).and_then(|n| {
-            StreamPlayer::event(&iso, data.as_deref(), n, target.state_mut(), game, FileList::Desktop, &mut st.events)
+            StreamPlayer::event(&iso, data.as_deref(), n, target.state_mut(), game, place, &mut st.events)
         });
         match started {
             Ok(p) => self.st.stream = Some(p),

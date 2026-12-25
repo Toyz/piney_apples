@@ -8,6 +8,7 @@
 //! (+0xe8) is the field menu's; `ccGameOverNoise`'s is not ported.
 
 use piney_data::field::ee;
+use piney_data::volume::Volume;
 use piney_render::{
     AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Filter, Prim, PrimKind, Rgba, TexFunc, TexRef,
     TexState, Vertex, Wrap, ZTest,
@@ -15,16 +16,11 @@ use piney_render::{
 
 use crate::draw::view::{Frame, LayerView, XYOFFSET_X, XYOFFSET_Y};
 
-/// sysLayer's view, which the effects' layers share (`ccLayer::Init(pri,
-/// sysLayer's view)`, `SetFrame(0, 0, 512, 384, ...)`): `bboxClipMin` /
-/// `Max` in GS pixels, the frame buffer around (2048, 2048).
-pub const BBOX_MIN: [f32; 2] = [1792.0, 1824.0];
-pub const BBOX_MAX: [f32; 2] = [2304.0, 2272.0];
-
 /// What the effects read of their layer's view: `layer_screen`'s scales,
-/// the scissor and `bboxClipMin` / `Max`.
+/// the scissor and `bboxClipMin` / `Max`; and the disc, whose code differs.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EffView {
+    pub volume: Volume,
     pub layer: LayerView,
     pub min: [f32; 2],
     pub max: [f32; 2],
@@ -32,14 +28,14 @@ pub struct EffView {
 
 impl EffView {
     /// A view `SetFrame` gave `frame`.
-    pub fn of(frame: &Frame) -> EffView {
-        let (min, max) = frame.bbox();
-        EffView { layer: frame.layer(), min, max }
+    pub fn of(volume: Volume, frame: &Frame) -> EffView {
+        let (min, max) = frame.bbox(volume);
+        EffView { volume, layer: frame.layer(), min, max }
     }
 
-    /// sysLayer's, the default frame.
-    pub fn sys() -> EffView {
-        EffView { layer: LayerView::default_layer(), min: BBOX_MIN, max: BBOX_MAX }
+    /// sysLayer's, the default frame, which the effects' layers share.
+    pub fn sys(volume: Volume) -> EffView {
+        EffView::of(volume, &Frame::DEFAULT)
     }
 }
 
@@ -58,6 +54,8 @@ const BAND_INIT_AMP: i32 = 32;
 /// 32, ...)` copies 512 x 32 from the band's first row.
 const BAND_COPY_W: u16 = 512;
 const BAND_COPY_H: u16 = 32;
+/// The frame buffer's rows.
+const FRAME_H: i16 = 448;
 
 /// `vftoi0` / `cvt.w.s`: truncate, saturating.
 fn ftoi(v: u32) -> i32 {
@@ -69,12 +67,7 @@ fn f(v: f32) -> u32 {
 }
 
 /// Logical lines (of 384) to frame rows: `vftoi0(ls11 * v) >> 4`.
-pub fn scale_y(v: i32) -> i32 {
-    scale_y_in(&EffView::sys(), v)
-}
-
-/// As [`scale_y`] through `view`'s `ls11`.
-pub fn scale_y_in(view: &EffView, v: i32) -> i32 {
+fn scale_y(view: &EffView, v: i32) -> i32 {
     ftoi(ee::mul(view.layer.sy.to_bits(), ee::from_int(v))) >> 4
 }
 
@@ -87,30 +80,24 @@ pub struct Band {
     pub h: i16,
     /// Per row, the horizontal offset in 1/16 pixel (`SetNoize`).
     pub ampli: [i16; 32],
+    /// The frame's rows (`ccSys` +0xe), which `SetYH` and `SetY` keep a band
+    /// within from Japan's Vol. 4 on; earlier it hangs off the bottom.
+    floor: Option<i16>,
 }
 
 impl Band {
     /// `ccRasterNoize::Init` (0x00106170): y 0, 27 rows, then `SetNoize(32)`,
     /// 27 numbers from `rand`.
-    pub fn new(rand: &mut dyn FnMut() -> i32) -> Band {
-        Band::new_in(&EffView::sys(), rand)
-    }
-
-    /// As [`Band::new`] on a layer with `view`.
-    pub fn new_in(view: &EffView, rand: &mut dyn FnMut() -> i32) -> Band {
-        let mut b = Band { y: 0, h: scale_y_in(view, BAND_INIT_H).min(32) as i16, ampli: [0; 32] };
-        b.set_noize_in(view, BAND_INIT_AMP, rand);
+    pub fn new(view: &EffView, rand: &mut dyn FnMut() -> i32) -> Band {
+        let h = scale_y(view, BAND_INIT_H).min(32) as i16;
+        let mut b = Band { y: 0, h, ampli: [0; 32], floor: view.volume.later().then_some(FRAME_H) };
+        b.set_noize(view, BAND_INIT_AMP, rand);
         b
     }
 
     /// `SetNoize(max)` (0x00106320): each row `rand() % 2m - m`, m the
     /// amplitude in 1/16 pixel.
-    pub fn set_noize(&mut self, max: i32, rand: &mut dyn FnMut() -> i32) {
-        self.set_noize_in(&EffView::sys(), max, rand);
-    }
-
-    /// As [`Band::set_noize`] through `view`'s `ls00`.
-    pub fn set_noize_in(&mut self, view: &EffView, max: i32, rand: &mut dyn FnMut() -> i32) {
+    pub fn set_noize(&mut self, view: &EffView, max: i32, rand: &mut dyn FnMut() -> i32) {
         let m = ftoi(ee::mul(view.layer.sx.to_bits(), ee::from_int(max)));
         for a in self.ampli.iter_mut().take(self.h.max(0) as usize) {
             *a = (rand() % (2 * m) - m) as i16;
@@ -118,24 +105,28 @@ impl Band {
     }
 
     /// `SetYH` (0x001061e0).
-    pub fn set_yh(&mut self, y: i32, h: i32) {
-        self.set_yh_in(&EffView::sys(), y, h);
-    }
-
-    /// As [`Band::set_yh`] through `view`.
-    pub fn set_yh_in(&mut self, view: &EffView, y: i32, h: i32) {
-        self.y = scale_y_in(view, y) as i16;
-        self.h = scale_y_in(view, h).min(32) as i16;
+    pub fn set_yh(&mut self, view: &EffView, y: i32, h: i32) {
+        self.h = scale_y(view, h).min(32) as i16;
+        self.set_y(view, y);
     }
 
     /// `SetY` (0x00106280).
-    pub fn set_y(&mut self, y: i32) {
-        self.set_y_in(&EffView::sys(), y);
+    pub fn set_y(&mut self, view: &EffView, y: i32) {
+        let y = scale_y(view, y) as i16;
+        self.y = self.floor.map_or(y, |rows| y.min(rows - self.h));
     }
 
-    /// As [`Band::set_y`] through `view`.
-    pub fn set_y_in(&mut self, view: &EffView, y: i32) {
-        self.y = scale_y_in(view, y) as i16;
+    /// The first of the 32 frame rows its texture is copied from: its own
+    /// row in the view's scissor; with a [`Band::floor`] its row in the
+    /// frame, or 32 higher where the copy would pass the frame's last row
+    /// (MUT 0x0010684c).
+    fn copied_from(&self, view: &EffView) -> i32 {
+        let (y, copy) = (i32::from(self.y), i32::from(BAND_COPY_H));
+        match self.floor {
+            None => i32::from(view.layer.scissor.y0) + y,
+            Some(rows) if y + i32::from(self.h) + copy < i32::from(rows) => y,
+            Some(_) => y - copy,
+        }
     }
 
     /// `ccRasterNoize::MakePacket` (0x001063d0): the band's 32 rows copied
@@ -143,17 +134,12 @@ impl Band {
     /// a row, shifted by its offset, textured from the copy at the row's own
     /// V: the copy's 32 rows repeat, so row `y + i` shows copy row
     /// `(y + i) mod 32`.
-    pub fn prim(&self) -> Prim {
-        self.prim_in(&EffView::sys())
-    }
-
-    /// As [`Band::prim`] on a layer with `view`: its scissor and clip box.
-    pub fn prim_in(&self, view: &EffView) -> Prim {
+    pub fn prim(&self, view: &EffView) -> Prim {
         let sc = view.layer.scissor;
         let tex = TexState {
             tex: TexRef::FrameBuffer {
                 x: sc.x0 as i16,
-                y: (i32::from(sc.y0) + i32::from(self.y)) as i16,
+                y: self.copied_from(view) as i16,
                 width: BAND_COPY_W,
                 height: BAND_COPY_H,
             },
@@ -286,12 +272,7 @@ impl Sampling {
     /// its centre, textured with the whole of the previous frame's picture
     /// (bilinear, clamped), blended `(Cs - Cd) As + Cd` at the colour's
     /// alpha; TEST NEVER / FB_ONLY, Z GEQUAL at the largest Z, no Z write.
-    pub fn prim(&self) -> Prim {
-        self.prim_in(&EffView::sys())
-    }
-
-    /// As [`Sampling::prim`] on a layer with `view`.
-    pub fn prim_in(&self, view: &EffView) -> Prim {
+    pub fn prim(&self, view: &EffView) -> Prim {
         let sc = view.layer.scissor;
         let r =
             [i32::from(sc.x0) << 4, i32::from(sc.y0) << 4, (i32::from(sc.x1) + 1) << 4, (i32::from(sc.y1) + 1) << 4];
@@ -319,6 +300,9 @@ impl Sampling {
         let m31 = ee::add(ee::mul(eight, ee::add(max[1], min[1])), ee::mul(h, oy));
         let rgba = Rgba(self.colour.to_le_bytes());
         let z = self.depth();
+        // Half a pixel up and left, but on Japan's Vol. 1 (InfJp
+        // SLPS_251.21:0x00106d70).
+        let half = if view.volume.first() { 0 } else { 8 };
         // Corners (-1, -1), (1, -1), (-1, 1), (1, 1) less the centre.
         let corner = |k: usize| {
             let side = |bit: usize| if k & bit == 0 { f(-1.0) } else { f(1.0) };
@@ -326,7 +310,7 @@ impl Sampling {
             // sceVu0ApplyMatrix: vmulax, vmadday, vmaddaz, vmaddw.
             let x = ee::add(ee::add(ee::add(ee::mul(m[0][0], vx), ee::mul(m[1][0], vy)), ee::mul(m[2][0], 0)), m30);
             let y = ee::add(ee::add(ee::add(ee::mul(m[0][1], vx), ee::mul(m[1][1], vy)), ee::mul(m[2][1], 0)), m31);
-            let (gx, gy) = (ftoi(x) - 8, ftoi(y) - 8);
+            let (gx, gy) = (ftoi(x) - half, ftoi(y) - half);
             Vertex {
                 x: (gx - XYOFFSET_X) as f32 / 16.0,
                 y: (gy - XYOFFSET_Y) as f32 / 16.0,
@@ -366,15 +350,10 @@ impl Sampling {
 /// over the view's box, blended `(Cs - Cd) FIX + 0` with FIX 0x80 - the
 /// frame inverted; alpha NEVER with FB_ONLY, no Z test, no Z write, at the
 /// far Z.
-pub fn reverse_prim() -> Prim {
-    reverse_prim_in(&EffView::sys())
-}
-
-/// As [`reverse_prim`] on a layer with `view`.
-pub fn reverse_prim_in(view: &EffView) -> Prim {
+pub fn reverse_prim(view: &EffView) -> Prim {
     let v = |x: f32, y: f32| Vertex {
-        x: (x * 16.0 - XYOFFSET_X as f32) / 16.0,
-        y: (y * 16.0 - XYOFFSET_Y as f32) / 16.0,
+        x: ((x * 16.0).trunc() - XYOFFSET_X as f32) / 16.0,
+        y: ((y * 16.0).trunc() - XYOFFSET_Y as f32) / 16.0,
         z: REVERSE_Z,
         u: 0.0,
         v: 0.0,
@@ -420,20 +399,22 @@ pub struct Noiz {
     pub br: i32,
     pub bands: Vec<Band>,
     pub sampling: Sampling,
+    volume: Volume,
 }
 
 impl Noiz {
     /// The constructor (0x001bb080): eight bands `Init` (216 numbers from
     /// `rand`) and `SetTex(896, 0)`; the sampling `Init` (scale 1, colour
     /// 0x80808080); every counter 0.
-    pub fn new(rand: &mut dyn FnMut() -> i32) -> Noiz {
+    pub fn new(volume: Volume, rand: &mut dyn FnMut() -> i32) -> Noiz {
         Noiz {
             rn: 0,
             bs: 0,
             fade: 0,
             br: 0,
-            bands: (0..8).map(|_| Band::new(rand)).collect(),
+            bands: (0..8).map(|_| Band::new(&EffView::sys(volume), rand)).collect(),
             sampling: Sampling::reflex(f(1.0), 0, 0x8080_8080),
+            volume,
         }
     }
 
@@ -441,11 +422,12 @@ impl Noiz {
     /// `rand() % 11 + 2` for its height, then one more number (`rand() & 31
     /// - 16`, kept in a word `Draw` never reads).
     fn restart(&mut self, rand: &mut dyn FnMut() -> i32) {
+        let view = EffView::sys(self.volume);
         for (i, b) in self.bands.iter_mut().enumerate() {
             let y = rand() % 50 + 48 * i as i32;
             let h = rand() % 11 + 2;
             let _drift = (rand() & 31) - 16;
-            b.set_yh(y, h);
+            b.set_yh(&view, y, h);
         }
     }
 
@@ -503,23 +485,24 @@ impl Noiz {
     /// in the order the GS draws them: the layer takes each packet at its
     /// front, so the inversion first, then the sampling, then band 7 to 0.
     pub fn draw(&mut self) -> Vec<Cmd> {
+        let view = EffView::sys(self.volume);
         let mut sent = Vec::new();
         if self.rn != 0 {
             self.rn = (self.rn - 1).max(0);
-            sent.extend(self.bands.iter().map(|b| Cmd::Prim(b.prim())));
+            sent.extend(self.bands.iter().map(|b| Cmd::Prim(b.prim(&view))));
         }
         if self.bs != 0 {
             self.bs = (self.bs - 1).max(0);
-            sent.push(Cmd::Prim(self.sampling.prim()));
+            sent.push(Cmd::Prim(self.sampling.prim(&view)));
         } else if self.fade != 0 {
             let alpha = (self.fade * 80 / 6) as u32;
             self.sampling = Sampling::reflex(NOIZ_SCALE, 0, alpha << 24 | 0x0080_8080);
-            sent.push(Cmd::Prim(self.sampling.prim()));
+            sent.push(Cmd::Prim(self.sampling.prim(&view)));
             self.fade -= 1;
         }
         if self.br != 0 {
             self.br = (self.br - 1).max(0);
-            sent.push(Cmd::Prim(reverse_prim()));
+            sent.push(Cmd::Prim(reverse_prim(&view)));
         }
         sent.reverse();
         sent
@@ -538,8 +521,23 @@ mod tests {
     #[test]
     fn bands_are_27_rows() {
         let mut r = newlib();
-        let n = Noiz::new(&mut r);
+        let n = Noiz::new(Volume::Inf, &mut r);
         assert!(n.bands.iter().all(|b| b.h == 27 && b.y == 0));
+    }
+
+    /// A band set across the frame's last row hangs off it on Infection; from
+    /// Japan's Vol. 4 on it is pulled up to end there.
+    #[test]
+    fn bands_end_at_the_frames_last_row() {
+        for (volume, y) in [(Volume::Inf, 449), (Volume::OutJp, 449), (Volume::QuaJp, 439), (Volume::Mut, 439)] {
+            let view = EffView::sys(volume);
+            let mut b = Band::new(&view, &mut newlib());
+            b.set_yh(&view, 385, 8);
+            assert_eq!((b.y, b.h), (y, 9), "{volume:?}");
+            assert_eq!(b.copied_from(&view), if volume.later() { 407 } else { 449 });
+            b.set_y(&view, 0);
+            assert_eq!(b.y, 0);
+        }
     }
 
     /// `SetNoiz(0, 8, 0)`: 8 frames at 0x50, then 6 of the fade (80 n / 6),
@@ -547,7 +545,7 @@ mod tests {
     #[test]
     fn sampling_fades() {
         let mut r = newlib();
-        let mut n = Noiz::new(&mut r);
+        let mut n = Noiz::new(Volume::Inf, &mut r);
         assert!(n.set_noiz(0, 8, 0, &mut r));
         let mut alphas = Vec::new();
         while n.on() {
@@ -568,7 +566,7 @@ mod tests {
         for (tw, th, z, gz, texture) in
             [(8, 7, 3000.0f32, 0x00ae_43a3u32, (256, 128)), (7, 6, 6000.0, 0x0056_e1d9, (128, 64))]
         {
-            let p = Sampling::shade_own(tw, th, z.to_bits(), 0x4880_8080).prim();
+            let p = Sampling::shade_own(tw, th, z.to_bits(), 0x4880_8080).prim(&EffView::sys(Volume::Inf));
             assert_eq!(p.kind, PrimKind::Strip);
             let gs = |x: u32, y: u32| ((x as i32 - XYOFFSET_X) as f32 / 16.0, (y as i32 - XYOFFSET_Y) as f32 / 16.0);
             let corners = [gs(0x6ff8, 0x71f8), gs(0x8ff8, 0x71f8), gs(0x6ff8, 0x8df8), gs(0x8ff8, 0x8df8)];
@@ -591,7 +589,7 @@ mod tests {
     #[test]
     fn draw_order() {
         let mut r = newlib();
-        let mut n = Noiz::new(&mut r);
+        let mut n = Noiz::new(Volume::Inf, &mut r);
         n.set_noiz(2, 2, 2, &mut r);
         let cmds = n.draw();
         assert_eq!(cmds.len(), 10);

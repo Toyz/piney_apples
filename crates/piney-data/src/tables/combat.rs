@@ -6,9 +6,9 @@
 pub use super::types::{EnemyBrInfo, EnemyBrParam, EnemyDustInfo, EnemyWpInfo};
 use crate::volume::Volume;
 
-/// A boss cinema's skill name: the file and texture it is in, and its row.
+/// A skill's name as a picture: the file and texture it is in, and its row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
-pub struct CinemaSkillName {
+pub struct SkillName {
     pub file: Option<&'static str>,
     pub tex: Option<&'static str>,
     pub row: i32,
@@ -248,7 +248,7 @@ pub struct Combat {
     /// `@2017`: the rings' heights (the first word unread). Alike on every volume.
     pub corbenik_refrect_heights: &'static [f32],
     /// `_g_cinemaSkillName`: `OnCinemaMode(n)`'s name, by `n`.
-    pub cinema_skill_names: &'static [CinemaSkillName],
+    pub cinema_skill_names: &'static [SkillName],
     /// The cinema's names by `game.field` and skill (`OnCinemaMode` with a skill, from Outbreak on); none before.
     pub cinema_skill_rows: &'static [CinemaSkillRow],
     /// Every `*WpInfo`: the races' weapon trail blocks, by name.

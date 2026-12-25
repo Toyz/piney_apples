@@ -286,7 +286,7 @@ pub fn inu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             extract_menu(m, buf);
             if m.first_time != 0 {
                 m.lists[i].select = 0;
-                m.fade = m.menu_fade.entry_fade(10, 0, 0x8000_0000) as i16;
+                m.fade = m.menu_fade.entry(10, 0, 0x8000_0000) as i16;
                 m.map_status = 3;
                 m.menu_status = 3;
                 m.cursol_off = 1;
@@ -394,7 +394,7 @@ pub fn inu_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
         }
         20 => {
-            m.fade = m.menu_fade.entry_fade(10, 0, 0x8000_0000) as i16;
+            m.fade = m.menu_fade.entry(10, 0, 0x8000_0000) as i16;
             m.proccess += 1;
         }
         21 => {

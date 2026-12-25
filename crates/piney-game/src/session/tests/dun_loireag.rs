@@ -184,8 +184,8 @@ fn the_gate_menu_flashes() {
             continue;
         }
         if w.ui().menu_type() == GATE_MENU {
-            let flash = w.ui().ctrl.menu_fade.elm.iter().find(|e| e.col0 == 0x3040_c0c0);
-            assert!(flash.is_some_and(|e| e.tcnt == 8), "no flash: {:?}", w.ui().ctrl.menu_fade.elm);
+            let flash = w.ui().ctrl.menu_fade.elems.iter().find(|e| e.col0 == 0x3040_c0c0);
+            assert!(flash.is_some_and(|e| e.tcnt == 8), "no flash: {:?}", w.ui().ctrl.menu_fade.elems);
             return;
         }
     }

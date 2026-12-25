@@ -3162,12 +3162,7 @@ fn combat(cx: &Gen) -> Group {
                 "cinema_skill_names",
                 0x005E_B040,
                 array_by(
-                    strukt(
-                        "CinemaSkillName",
-                        12,
-                        vec![("file", 0, opt(cstr())), ("tex", 4, opt(cstr())), ("row", 8, I32)],
-                        "A boss cinema's skill name: the file and texture it is in, and its row.",
-                    ),
+                    skill_name(),
                     of_quarantine(72, 76),
                 ),
                 GCMN,
@@ -3391,40 +3386,51 @@ fn event_obj_row(c: &Ctx, at: u32) -> Read {
     Ok(Value::List(vec![Value::Int(i128::from(cue)), name, e.unwrap_or(Value::None), r.unwrap_or(Value::None)]))
 }
 
-/// The code of the effect task `StreamDemoFuncTbl` (main 0x0034f420)
-/// names for `scene`, up to its `jr $ra`; None where the volume's table
-/// has no such row before its end (a name pointer that is 0 or not
-/// mapped: Infection's 22 rows run into other data).
-fn demo_func(c: &Ctx, scene: &[u8]) -> Result<Option<Vec<u32>>, String> {
+/// `StreamDemoFuncTbl` (main 0x0034f420): the scenes with an effect task
+/// and its function, up to the row `ccSetStreamDemoThread` ends at, whose
+/// name is empty.
+fn demo_rows(c: &Ctx) -> Result<Vec<(Vec<u8>, u32)>, String> {
     let t = find(c, 0x0034_F420, None)?;
-    for k in 0..128 {
-        let name = c.p.u32(t + 8 * k)?;
-        if name == 0 || !c.p.mapped(name) {
-            return Ok(None);
+    // Japan's Vol. 1 has a word before the two.
+    let (at, stride) = if c.volume == Volume::InfJp { (4, 12) } else { (0, 8) };
+    let mut rows = Vec::new();
+    for row in (0..).map(|k| t + at + stride * k) {
+        let name = c.p.cstr(c.p.u32(row)?, 16)?;
+        if name.is_empty() {
+            break;
         }
-        if c.p.cstr(name, 16)? == scene {
-            let f = c.p.u32(t + 8 * k + 4)?;
-            let mut code = Vec::new();
-            for i in 0..0x1000 {
-                let w = c.p.u32(f + 4 * i)?;
-                code.push(w);
-                if w == 0x03e0_0008 {
-                    break;
-                }
-            }
-            return Ok(Some(code));
-        }
+        rows.push((name, c.p.u32(row + 4)?));
     }
-    Ok(None)
+    Ok(rows)
 }
 
-/// The address a `lui rt` / `addiu rt, rt` pair at `code[i..]` builds
-/// (`rt` any when None).
+/// The scenes [`demo_rows`] lists.
+fn effect_tasks(c: &Ctx) -> Read {
+    Ok(Value::List(demo_rows(c)?.into_iter().map(|(name, _)| Value::Bytes(name)).collect()))
+}
+
+/// The code of `scene`'s effect task, up to its `jr $ra`; None where the
+/// volume has none.
+fn demo_func(c: &Ctx, scene: &[u8]) -> Result<Option<Vec<u32>>, String> {
+    let rows = demo_rows(c)?;
+    let Some((_, f)) = rows.iter().find(|(name, _)| name == scene) else { return Ok(None) };
+    let mut code = Vec::new();
+    for i in 0..0x1000 {
+        let w = c.p.u32(f + 4 * i)?;
+        code.push(w);
+        if w == 0x03e0_0008 {
+            break;
+        }
+    }
+    Ok(Some(code))
+}
+
+/// The address a `lui r` / `addiu rt, r` pair at `code[i..]` builds in `rt`
+/// (any when None).
 fn lui_addiu(code: &[u32], i: usize, rt: Option<u32>) -> Option<u32> {
     let (w, x) = (*code.get(i)?, *code.get(i + 1)?);
-    let r = (w >> 16) & 31;
-    let pair = w >> 26 == 0x0f && x >> 26 == 0x09 && (x >> 21) & 31 == r && (x >> 16) & 31 == r;
-    (pair && rt.is_none_or(|t| t == r)).then(|| ((w & 0xffff) << 16).wrapping_add(sext16(x) as u32))
+    let pair = w >> 26 == 0x0f && x >> 26 == 0x09 && (x >> 21) & 31 == (w >> 16) & 31;
+    (pair && rt.is_none_or(|t| t == (x >> 16) & 31)).then(|| ((w & 0xffff) << 16).wrapping_add(sext16(x) as u32))
 }
 
 /// The Flag Race (Mutation on, gcmn; found through its code,
@@ -3719,12 +3725,8 @@ fn part_param_1070() -> Layout {
 
 /// The addresses each `ccPartCreate` of `Func_str1070` takes (`sw $zero,
 /// 56($v0)`, then its block built), in the order made, and its creator's
-/// `Ctrl` (the class's vtable slot 3). Mutation's only: Outbreak's
-/// `Func_str1070` is other code, not read yet.
+/// `Ctrl` (the class's vtable slot 3); none on Infection.
 fn str1070_blocks(c: &Ctx) -> Result<Option<(Vec<u32>, u32)>, String> {
-    if c.volume.game() != Game::Mutation {
-        return Ok(None);
-    }
     let Some(code) = demo_func(c, b"str1070")? else { return Ok(None) };
     let mut blocks = Vec::new();
     for i in 0..code.len() {
@@ -3736,8 +3738,9 @@ fn str1070_blocks(c: &Ctx) -> Result<Option<(Vec<u32>, u32)>, String> {
         }
     }
     // The class's own vtable: the last `sw $v1, 44($v0)` before the first
-    // creator takes its group (`sw $s2, 48($v0)`).
-    let group = code.iter().position(|&w| w == 0xac52_0030).ok_or("Func_str1070 makes no ccPartCreate")?;
+    // creator takes its group (`sw $s2, 48($v0)`, $s4 from Outbreak on).
+    let takes = |w: &u32| w & 0xffe0_ffff == 0xac40_0030;
+    let group = code.iter().position(takes).ok_or("Func_str1070 makes no ccPartCreate")?;
     let vt = (2..group)
         .rev()
         .find(|&i| code[i] == 0xac43_002c)
@@ -3783,11 +3786,7 @@ fn part_models_1070(c: &Ctx) -> Read {
 /// The chunks `Func_str1070` finds in `str1070e` (MUT main 0x00321e30, six
 /// name pointers): the first address it builds after its effect file's.
 fn part_chunks_1070(c: &Ctx) -> Read {
-    let none = || Ok(Value::List(vec![Value::None; 6]));
-    if c.volume.game() != Game::Mutation {
-        return none();
-    }
-    let Some(code) = demo_func(c, b"str1070")? else { return none() };
+    let Some(code) = demo_func(c, b"str1070")? else { return Ok(Value::List(vec![Value::None; 6])) };
     // The last use of the effect file's name, whichever register takes it.
     let effect = |w: &[u32]| {
         let built = w[0] >> 26 == 0x0f && w[1] >> 26 == 0x09 && (w[1] >> 21) & 31 == (w[0] >> 16) & 31;
@@ -3799,17 +3798,110 @@ fn part_chunks_1070(c: &Ctx) -> Read {
     fixed(ptr(cstr()), 6).read(c, table)
 }
 
-/// `Func_str0880`'s hit marks' rotations (MUT main 0x00366ed0): the table
-/// it builds just before loading pi (`ori $v0, $v0, 0x0fdb`), four rows of
-/// x, y, z degrees and a pad; none on Infection.
-fn hit_rot_0880(c: &Ctx) -> Read {
-    let Some(code) = demo_func(c, b"str0880")? else { return Ok(Value::List(Vec::new())) };
-    let pi = code.iter().position(|&w| w == 0x3442_0fdb).ok_or("Func_str0880 loads no pi")?;
-    let table = (pi.saturating_sub(12)..pi)
-        .rev()
-        .find_map(|i| lui_addiu(&code, i, None))
-        .ok_or("Func_str0880 builds no table")?;
-    array_stride(fixed(float(), 3), 4, 16).read(c, table)
+/// A skill's name as a picture (`_g_cinemaSkillName`, `bossSkillNameTbl`).
+fn skill_name() -> Layout {
+    strukt(
+        "SkillName",
+        12,
+        vec![("file", 0, opt(cstr())), ("tex", 4, opt(cstr())), ("row", 8, I32)],
+        "A skill's name as a picture: the file and texture it is in, and its row.",
+    )
+}
+
+/// `bossSkillNameTbl` up to its row of nothing: `Func_str9000` (`str9104`'s
+/// task) reads its first row, `xeffect`'s. Empty where the task has no
+/// banner.
+fn skill_names(c: &Ctx) -> Read {
+    let Some(code) = demo_func(c, b"str9104")? else { return Ok(Value::List(Vec::new())) };
+    let first = |va: &u32| {
+        let name = c.p.u32(*va).ok().filter(|&n| c.p.mapped(n));
+        name.is_some_and(|n| c.p.cstr(n, 16).is_ok_and(|s| s == b"xeffect"))
+    };
+    let addresses = (0..code.len()).flat_map(|i| {
+        // A `lui r` and what the next few instructions reach through it.
+        let (r, high) = ((code[i] >> 16) & 31, code[i] << 16);
+        let uses = if code[i] >> 26 == 0x0f { &code[i + 1..(i + 5).min(code.len())] } else { &[] };
+        uses.iter().filter(move |&&w| (w >> 21) & 31 == r).map(move |&w| high.wrapping_add(sext16(w) as u32))
+    });
+    match addresses.collect::<Vec<_>>().iter().find(|va| first(va)) {
+        Some(&va) => array_until(skill_name(), Rc::new(|r| r.list()[0] == Value::None)).read(c, va),
+        None => Ok(Value::List(Vec::new())),
+    }
+}
+
+/// The scenes whose tasks turn their hit marks by a table's rows, in order.
+const HIT_ROT_SCENES: [&str; 6] = ["str0120", "str0240", "str0880", "str1270", "str3010", "str3200"];
+
+/// A scene's hit mark rotations.
+fn hit_rots_row() -> Layout {
+    strukt(
+        "HitRots",
+        0,
+        vec![("scene", 0, cstr()), ("rows", 0, array_stride(fixed(float(), 3), 8, 16))],
+        "The rotations of the hit marks a scene's effect task places (`hitRot0120a` and the like).",
+    )
+}
+
+/// Each of [`HIT_ROT_SCENES`] the volume has a task for, and its table: the
+/// address the task builds just before it loads pi (`ori r, r, 0x0fdb`),
+/// eight rows of x, y, z degrees and a pad. A task's counter is not held to
+/// its table, so the rows read on into the next data as the game's do.
+fn hit_rots(c: &Ctx) -> Read {
+    let mut out = Vec::new();
+    for scene in HIT_ROT_SCENES {
+        let Some(code) = demo_func(c, scene.as_bytes())? else { continue };
+        let pi = code.iter().position(|&w| w >> 26 == 0x0d && w & 0xffff == 0x0fdb);
+        let pi = pi.ok_or_else(|| format!("{scene}'s task loads no pi"))?;
+        let table = (pi.saturating_sub(12)..pi).rev().find_map(|i| lui_addiu(&code, i, None));
+        let table = table.ok_or_else(|| format!("{scene}'s task builds no table"))?;
+        let rows = array_stride(fixed(float(), 3), 8, 16).read(c, table)?;
+        out.push(Value::List(vec![Value::Bytes(scene.as_bytes().to_vec()), rows]));
+    }
+    Ok(Value::List(out))
+}
+
+/// The scenes whose tasks put up texts of their own, and how many (the
+/// most: `str1430` has four in English and three otherwise, then a null).
+const TASK_TEXTS: [(&str, usize); 5] =
+    [("str1040", 4), ("str1200", 3), ("str1430", 4), ("str1800", 1), ("str2020", 11)];
+
+/// One text (a `ccEvMsgData`, whose string the task splits in four).
+fn task_text() -> Layout {
+    strukt("TaskText", 12, vec![("lines", 8, opt(lines(4)))], "A text an effect task puts up: its four lines, or none.")
+}
+
+/// A scene's texts.
+fn scene_texts() -> Layout {
+    strukt(
+        "SceneTexts",
+        0,
+        vec![("scene", 0, cstr()), ("text", 0, array(task_text(), 0)), ("parody", 0, array(task_text(), 0))],
+        "The texts a scene's effect task puts up, in order, and Parody Mode's.",
+    )
+}
+
+/// Each of [`TASK_TEXTS`] the volume has a task for: the first two subtitle
+/// records' addresses it builds after it reads `saveData.parodyFlag` (`lb r,
+/// -0x7bd5(r)`): the texts, then Parody Mode's.
+fn task_texts(c: &Ctx) -> Read {
+    let mut out = Vec::new();
+    for (scene, n) in TASK_TEXTS {
+        let Some(code) = demo_func(c, scene.as_bytes())? else { continue };
+        let flag = code.iter().position(|&w| w >> 26 == 0x20 && w & 0xffff == 0x842b);
+        let flag = flag.ok_or_else(|| format!("{scene}'s task reads no Parody Mode"))?;
+        // Into the high half's register, or on into another.
+        let built = |w: &[u32]| {
+            let pair = w[0] >> 26 == 0x0f && w[1] >> 26 == 0x09 && (w[1] >> 21) & 31 == (w[0] >> 16) & 31;
+            pair.then(|| (w[0] << 16).wrapping_add(sext16(w[1]) as u32))
+        };
+        let mut at = code[flag..(flag + 12).min(code.len())].windows(2).filter_map(built);
+        let (Some(text), Some(parody)) = (at.next(), at.next()) else {
+            return Err(format!("{scene}'s task builds no texts"));
+        };
+        let read = |va| array(task_text(), n).read(c, va);
+        out.push(Value::List(vec![Value::Bytes(scene.as_bytes().to_vec()), read(text)?, read(parody)?]));
+    }
+    Ok(Value::List(out))
 }
 
 fn stream(cx: &Gen) -> Group {
@@ -3846,8 +3938,6 @@ fn stream(cx: &Gen) -> Group {
             e("gate_out", 0x0030_F1B0, array_until(ty(cx, "ccGateHackOut", vec![]), Rc::new(|r| r.list()[0].int() < 0)), MAIN, "`str7000Out`: a field's arrival row, up to a negative field."),
             e("subtitles", 0x0031_12F0, custom(subtitles(0x0031_12F0), array(opt(array(ev_msg(cx), 0)), 0)), MAIN, "`evStrMsgTbl`: each stream's subtitles, read on past its own records as the game's pointer walks (none for a stream without)."),
             e("subtitles_parody", 0x0031_1510, custom(subtitles(0x0031_1510), array(opt(array(ev_msg(cx), 0)), 0)), MAIN, "`evStrMsgTblp`: Parody Mode's."),
-            e("hit_rot_0120a", 0x0034_F320, array_stride(fixed(float(), 3), 8, 16), MAIN, "`hitRot0120a` (x, y, z degrees; three), read on to eight as the cues 610-614 do (the next data, the jump table's denormal floats, which the EE takes as 0).").carried(),
-            e("hit_rot_0240", 0x0034_E3D0, array_stride(fixed(float(), 3), 8, 16), MAIN, "`hitRot0240` (seven), its eighth mark reading on into the next data.").carried(),
             e("hit_rot_0250", 0x0034_E450, fixed(float(), 3), MAIN, "`hitRot0250`: `Func_str0250`'s rotation."),
             e("hit_rot_0301", 0x0034_F310, fixed(float(), 3), MAIN, "`hitRot0301`: `Func_str0301`'s rotation."),
             e("event_objs", 0x0034_EB60, custom(Rc::new(event_objs), array(event_obj(cx), 0)), MAIN, "`eventObjTbl_0580` read on through `eventObjTbl_0581`: the ending's cues."),
@@ -3857,7 +3947,11 @@ fn stream(cx: &Gen) -> Group {
             derived("part_params_1070", custom(Rc::new(part_params_1070), array(part_param_1070(), 0)), MAIN, "`Func_str1070`'s part creators' blocks (MUT main 0x00321c00); none on Infection."),
             derived("part_models_1070", custom(Rc::new(part_models_1070), array(strukt("PartModel1070", 8, vec![("chunk", 0, I32), ("scale", 4, float())], "A `Func_str1070` part's model: the chunk and its scale."), 0)), MAIN, "`Func_str1070`'s part models (MUT main 0x00366f70, ten); none on Infection."),
             derived("part_chunks_1070", custom(Rc::new(part_chunks_1070), fixed(opt(cstr()), 6)), MAIN, "The `str1070e` chunks `Func_str1070`'s parts draw (MUT main 0x00321e30); none on Infection."),
-            derived("hit_rot_0880", custom(Rc::new(hit_rot_0880), array_stride(fixed(float(), 3), 4, 16)), MAIN, "`Func_str0880`'s hit marks' rotations (MUT main 0x00366ed0: x, y, z degrees); none on Infection."),
+            derived("effect_tasks", custom(Rc::new(effect_tasks), array(cstr(), 0)), MAIN, "The scenes with an effect task (`StreamDemoFuncTbl`, INF main 0x0034f420), by the names `ccSetStreamDemoThread` looks for."),
+            derived("hit_rots", custom(Rc::new(hit_rots), array(hit_rots_row(), 0)), MAIN, "The hit marks' rotations by scene (`hitRot0120a`, INF main 0x0034f320; `hitRot0240`, 0x0034e3d0; the later discs' own), eight rows each: a task's marks take them in order, past the table's end too (the EE takes a denormal float as 0)."),
+            derived("task_texts", custom(Rc::new(task_texts), array(scene_texts(), 0)), MAIN, "The texts the effect tasks put up themselves (`Func_str1040` on), by scene; none on Infection."),
+            e("char_heights", 0x0034_E150, array(float(), 18), MAIN, "`charHeightTbl`: the heights the effect tasks' transfers are given."),
+            derived("skill_names", custom(Rc::new(skill_names), array(skill_name(), 0)), MAIN, "`bossSkillNameTbl` (INF main 0x0034e200): the drain movies' banners; none on Japan's Vols. 1 and 2, whose movies have none."),
         ],
     )
 }

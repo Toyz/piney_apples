@@ -400,7 +400,7 @@ pub struct MenuCtrl {
     pub item: Option<crate::menus::useitem::ItemRun>,
     /// +0xb8 `menuFade`: the menu's own screen fader (Gate Out, Log Out,
     /// the Ryu Books), sent by `Disp` after `ccMsg`.
-    pub menu_fade: piney_demo::fade::ScFade,
+    pub menu_fade: piney_desktop::draw::fade::ScFade,
     /// `GtHackMenu`'s screen (`ccHackMenu`, a local of its frames) and
     /// what its `Select` ended with.
     pub hack: Option<Box<crate::menus::hack::HackMenu>>,
@@ -520,7 +520,7 @@ impl MenuCtrl {
             f.wv = 0;
             f.wi = 1;
         }
-        let noiz = Noiz::new(&mut || rng.rand(game));
+        let noiz = Noiz::new(volume, &mut || rng.rand(game));
         MenuCtrl {
             volume,
             boot: Boot::WaitParty,
@@ -578,7 +578,7 @@ impl MenuCtrl {
             trap_num: 0,
             drain_num: 0,
             item: None,
-            menu_fade: piney_demo::fade::ScFade::default(),
+            menu_fade: piney_desktop::draw::fade::ScFade::default(),
             hack: None,
             hack_result: 0,
             data_drain: crate::menus::drain::DrainState::default(),

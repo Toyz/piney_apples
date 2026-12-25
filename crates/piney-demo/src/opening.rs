@@ -22,9 +22,9 @@ use crate::Request;
 use crate::card::BootMem;
 use crate::dataload::{DataLoad, Draw, Keys};
 use crate::draw::draw_anm;
-use crate::fade::ScFade;
 use crate::names::{self, Panel};
 use crate::seam::SystemMenu;
+use piney_desktop::draw::fade::ScFade;
 
 /// `m_MainAct`: what `Main` does this frame (its jump table at 0x0040eeb0).
 pub mod act {
@@ -514,7 +514,7 @@ impl Opening {
         }
         if self.demo_count == DEMO_FADE_AT {
             self.main_act = act::DEMO_FADE;
-            fade.entry_flash3(BLACK_IN, BLACK_OUT, BLACK_HOLD, BLACK);
+            fade.flash3(BLACK_IN, BLACK_OUT, BLACK_HOLD, BLACK);
         }
         if self.demo_count == DEMO_LEAVE_AT {
             self.main_act = act::LEAVE;
@@ -853,7 +853,7 @@ impl Opening {
                         self.next_act = 2;
                         self.load_sw = true;
                         self.flash_count = 0;
-                        env.fade.entry_flash3(BLACK_IN, BLACK_OUT, BLACK_HOLD, BLACK);
+                        env.fade.flash3(BLACK_IN, BLACK_OUT, BLACK_HOLD, BLACK);
                     }
                 }
             }
@@ -901,7 +901,7 @@ impl Opening {
                     if r == 1 {
                         self.dat_act = 2;
                         self.flash_count = 0;
-                        env.fade.entry_flash3(BLACK_IN, BLACK_OUT, BLACK_HOLD, BLACK);
+                        env.fade.flash3(BLACK_IN, BLACK_OUT, BLACK_HOLD, BLACK);
                     }
                 }
             }

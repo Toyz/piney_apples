@@ -11,10 +11,14 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use piney_data::iso::Iso;
+use piney_desktop::draw::fade::ScFade;
 use piney_input::Pad;
-use piney_render::{AlphaTest, Cmd, Filter, PrimKind, TexRef, Wrap};
-use piney_stream::effect::{Cue, Rand, Str7100};
+use piney_stream::effect::{Cue, Now, Rand, Tables};
+use piney_stream::script::{Script, Scripted};
 use piney_stream::{Options, Request, SkillNames, Stream};
+
+mod canon;
+use canon::{FNV_EMPTY, fnv, lines};
 
 fn iso_path() -> Option<PathBuf> {
     let p = std::env::var_os("PINEY_ISO")
@@ -70,92 +74,6 @@ fn fixture(text: &str) -> Fixture {
         }
     }
     f
-}
-
-const FNV_EMPTY: u64 = 0xcbf2_9ce4_8422_2325;
-
-fn fnv(lines: &[String]) -> u64 {
-    let mut h = FNV_EMPTY;
-    for l in lines {
-        for b in l.bytes().chain(std::iter::once(b'\n')) {
-            h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-    h
-}
-
-/// A primitive as the fixture writes it: GS units, 1/16 pixel off the
-/// frame buffer's corner, 1/16 texel in the UV register's 14 bits.
-fn canon(layer: i16, cmd: &Cmd) -> String {
-    let Cmd::Prim(p) = cmd else { return format!("L{layer} model") };
-    let kind = match p.kind {
-        PrimKind::Sprite => "sprite",
-        PrimKind::Strip => "strip",
-        PrimKind::Triangles => "tri",
-        PrimKind::Fan => "fan",
-    };
-    let st = &p.state;
-    let tex = st.texture.as_ref().map_or("none".to_string(), |t| {
-        let src = match &t.tex {
-            TexRef::PreviousFrame => "prev".to_string(),
-            TexRef::FrameBuffer { x, y, width, height } => format!("frame:{x},{y},{width}x{height}"),
-            TexRef::Ccs { .. } => "ccs".to_string(),
-            _ => "other".to_string(),
-        };
-        let wrap = if t.wrap == Wrap::Clamp { "clamp" } else { "repeat" };
-        let filter = if t.filter == Filter::Linear { "linear" } else { "nearest" };
-        format!("{src}/{filter}/{wrap}/{wrap}/{}/{}", t.func as u8, u8::from(t.use_alpha))
-    });
-    let blend = st.blend.map_or("none".to_string(), |b| format!("{:#x}", b.to_reg()));
-    let atest = match st.alpha_test {
-        AlphaTest::Off => "off".to_string(),
-        AlphaTest::On { method, reference, fail } => format!("{}/{reference}/{}", method as u8, fail as u8),
-    };
-    let fixed = |v: f32| {
-        let n = v * 16.0;
-        assert_eq!(n, n.round(), "not on the GS's 1/16 grid: {v}");
-        n as i32
-    };
-    let verts: Vec<String> = p
-        .verts
-        .iter()
-        .map(|v| {
-            let (u, t) = if st.texture.is_some() {
-                (fixed(v.u).rem_euclid(0x4000).to_string(), fixed(v.v).rem_euclid(0x4000).to_string())
-            } else {
-                ("-".to_string(), "-".to_string())
-            };
-            format!("{},{},{},{u},{t},{:08x}", fixed(v.x), fixed(v.y), v.z, u32::from_le_bytes(v.rgba.0))
-        })
-        .collect();
-    let sc = st.scissor;
-    format!(
-        "L{layer} {kind} {} tex={tex} blend={blend} atest={atest} ztest={} zwrite={} scissor={},{},{},{} v={}",
-        if p.gouraud { "gouraud" } else { "flat" },
-        st.depth.test as u8,
-        u8::from(st.depth.write),
-        sc.x0,
-        sc.x1,
-        sc.y0,
-        sc.y1,
-        verts.join(" ")
-    )
-}
-
-/// The task's packets in GS order: layers ascending, each layer's groups
-/// last sent first (they go to the front of its list).
-fn lines(draws: &[(i16, Vec<Cmd>)]) -> Vec<String> {
-    let mut by_layer: BTreeMap<i16, Vec<&Vec<Cmd>>> = BTreeMap::new();
-    for (layer, cmds) in draws {
-        by_layer.entry(*layer).or_default().push(cmds);
-    }
-    let mut out = Vec::new();
-    for (layer, groups) in by_layer {
-        for g in groups.iter().rev() {
-            out.extend(g.iter().map(|c| canon(layer, c)));
-        }
-    }
-    out
 }
 
 /// Stream `num`'s task against `text`, the fixture: (steps, primitives,
@@ -375,7 +293,7 @@ fn str9000_effects_match_the_game() {
     }
     // A member drained (str9104), the banner's texture given as the game
     // has it: xeffect's TEX_detadrain, 128 texels high.
-    let names = SkillNames { texture: 0, clut: 0, tex_h: 128 };
+    let names = SkillNames { skill: 0, texture: 0, clut: 0, tex_h: 128 };
     let opts = Options { skill_names: Some(names), ..Options::default() };
     let (steps, drawn, layers) = check_with(20, include_str!("str9104_fixture.txt"), opts);
     eprintln!("stream 20: {steps} steps, {drawn} primitives, by layer {layers:?}");
@@ -409,14 +327,22 @@ fn str8800_effects_match_the_game() {
 /// default `rand`, as the harness runs the game's.
 #[test]
 fn str7100_effects_match_the_game() {
+    let volume = piney_data::volume::Volume::Inf;
+    if !piney_data::store::has_tables(volume) {
+        eprintln!("skipped: no tables");
+        return;
+    }
     let fx = fixture(include_str!("str7100_fixture.txt"));
-    let mut rand = Rand::default();
-    let mut task = Str7100::new(&mut rand);
+    let (mut rand, mut screen) = (Rand::default(), ScFade::default());
+    let script = Script::of("str7100").unwrap();
+    let end = fx.steps.len() as u32;
+    let mut task = Scripted::alone(script, &Tables::read(volume), end, &mut screen, &mut rand);
     let mut drawn = 0;
     for (k, want) in fx.steps.iter().enumerate() {
         let cues: Vec<Cue> =
             fx.cues.iter().filter(|(step, _)| *step as usize == k).map(|&(_, param)| Cue { param, obj: 0 }).collect();
-        let got = lines(&task.step(&cues, false, &mut rand));
+        let now = Now { cues: &cues, frame: (k as u32 + 1).min(end), end, paused: false };
+        let got = lines(&task.step(&now, &mut screen, &mut rand));
         assert_eq!((got.len(), fnv(&got)), want.draws, "step {k}: {got:#?}");
         assert_eq!(rand.0, want.rand, "step {k}: rand");
         drawn += got.len();

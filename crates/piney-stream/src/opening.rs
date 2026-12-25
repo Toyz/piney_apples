@@ -7,6 +7,8 @@
 //! into the build ([`Tables::text`]); the stream's host draws them
 //! ([`Str0710::text_draws`]).
 
+use piney_data::tables::kanji;
+use piney_desktop::draw::kanji::{Kanji, Kt};
 use piney_world::ee::{self, F, ONE};
 
 use crate::effect::{Ctrl, Cue, Draws, EFFECT_LAYER, FADE_WHITE, MAX_CUES, Rand};
@@ -17,14 +19,21 @@ pub const STR0710: &str = "str0710";
 /// The effect file (`str0710e`, else `str0710ep`) and its puff.
 pub const EFF_FILE: &str = "str0710e";
 
+/// The scene view's `divZ` (+0x25c) it starts by setting: 3000.
+pub const DIV_Z: u32 = 0x453b_8000;
+
 /// The lines' layer: `ccLayer::Init(1000, sysLayer's view)`.
 pub const TEXT_LAYER: i16 = 1000;
 /// Each line's `ccKanji::Init(3, 8)`.
-pub const KANJI_L: u32 = 3;
-pub const KANJI_PACKETS: usize = 8;
-/// `ccSpriteColorTable[2]` (+0x10): the lines' colour; the fade gives the
-/// alpha.
-pub const TEXT_COLOUR: usize = 2;
+const KANJI_L: u32 = 3;
+const KANJI_PACKETS: usize = 8;
+/// The large letters: `ccKanji` +0xd4 is 2 on America's discs (MUT
+/// 0x0019c670) and 1, Japan's large, on Japan's (MUTJ 0x00195db8).
+const KIND: Kt = Kt::LargeProportional;
+/// `ccSpriteColorTable[2]`, red: the opening sets it on its lines (MUT
+/// 0x0019c86c), the later tasks through their blocks' +0x14 (0x001a2ea0;
+/// OUT 0x00188278, QUA 0x00188328). The fade gives the alpha.
+const TEXT_COLOUR: usize = 2;
 
 const LINES_MAX: usize = 10;
 /// A line's bytes at most (`SetText` cuts it there).
@@ -37,7 +46,7 @@ const LINE_H: i32 = 24;
 const TOP: i32 = 175;
 const CENTRE_X: i32 = 256;
 /// The fades' steps a frame: 0.05 in, -0.05 out.
-const FADE_IN: F = 0x3d4c_cccd;
+pub(crate) const FADE_IN: F = 0x3d4c_cccd;
 const FADE_OUT: F = 0xbd4c_cccd;
 /// 128.0: the alpha at 1.0.
 const ALPHA_FULL: F = 0x4300_0000;
@@ -69,7 +78,8 @@ impl Tables {
     /// The volume's (`tables::stream`): none on Infection.
     pub fn read(volume: piney_data::volume::Volume) -> Tables {
         let t = piney_data::tables::stream::of(volume);
-        let events = crate::ending::Tables { entries: crate::ending::entries_of(t.opening_events), rock_scale: [0; 3] };
+        let events =
+            crate::ending::Tables { volume, entries: crate::ending::entries_of(t.opening_events), rock_scale: [0; 3] };
         let s = |k: usize| t.opening_text[k].map_or_else(Vec::new, piney_data::tables::sjis::encode);
         Tables { events, text: [[s(0), s(1)], [s(2), s(3)]] }
     }
@@ -149,12 +159,12 @@ impl TextLines {
     /// Cues 700 and 710 after `SetText`: [`TextLines::place`].
     fn show(&mut self, s: &[u8]) {
         self.set_text(s);
-        self.place();
+        self.place(FADE_IN);
     }
 
     /// Each line centred by its bytes (`256 - 20 n / 2 / 2`), the block
-    /// about row 175; alpha 0, fading in.
-    pub(crate) fn place(&mut self) {
+    /// about row 175; alpha 0, fading in by `step` a frame.
+    pub(crate) fn place(&mut self, step: F) {
         for l in &mut self.slots[..self.count] {
             l.x = CENTRE_X - GLYPH_W * l.text.len() as i32 / 2 / 2;
         }
@@ -163,7 +173,7 @@ impl TextLines {
             l.y = LINE_H * i as i32 + TOP - h;
         }
         self.alpha = 0;
-        self.step = FADE_IN;
+        self.step = step;
         self.target = ONE;
     }
 
@@ -200,14 +210,30 @@ impl TextLines {
     }
 }
 
-/// A line to draw: `ccKanji::Disp(text, -1, 1.0, 1.0)` at (x, y) on
-/// [`TEXT_LAYER`], colour [`TEXT_COLOUR`] at `alpha`.
+/// A line to draw: `ccKanji::Disp(text, -1, 1.0, 1.0)` of
+/// [`TextDraw::kanji`] on [`TEXT_LAYER`].
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TextDraw {
     pub text: Vec<u8>,
     pub x: i32,
     pub y: i32,
     pub alpha: u8,
+}
+
+impl TextDraw {
+    pub(crate) fn of(l: &Line) -> TextDraw {
+        TextDraw { text: l.text.clone(), x: l.x, y: l.y, alpha: l.alpha }
+    }
+
+    /// The line's `ccKanji` as the task leaves it.
+    pub fn kanji(&self) -> Kanji {
+        let [r, g, b, _] = kanji::shared().sprite_color_table[TEXT_COLOUR];
+        let mut k = Kanji::init(KANJI_L, KANJI_PACKETS);
+        k.kt = KIND;
+        k.colour = [r, g, b, self.alpha];
+        (k.dx, k.dy) = (self.x as f32, self.y as f32);
+        k
+    }
 }
 
 /// `Func_str0710`'s state.
@@ -228,7 +254,7 @@ impl Str0710 {
     /// from `rand`), the walker on its first entry, both blocks at alpha 0,
     /// and a one-frame black fade.
     pub fn new(tables: &Tables, world: &dyn World, parody: bool, rand: &mut Rand) -> Str0710 {
-        let mut ctrl = Ctrl::new(Some(EFFECT_LAYER), rand);
+        let mut ctrl = Ctrl::new(tables.events.volume, Some(EFFECT_LAYER), rand);
         ctrl.fade.entry(1, BLACK, BLACK);
         Str0710 {
             ctrl,
@@ -274,12 +300,7 @@ impl Str0710 {
         self.parts.step(world, &self.tables.events, rand, &mut self.draws);
         for t in &mut self.text {
             t.fade();
-            self.texts.extend(t.shown().iter().map(|l| TextDraw {
-                text: l.text.clone(),
-                x: l.x,
-                y: l.y,
-                alpha: l.alpha,
-            }));
+            self.texts.extend(t.shown().iter().map(TextDraw::of));
         }
         self.ctrl.pass(paused, rand)
     }

@@ -759,7 +759,7 @@ pub fn breeding_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         20 => {
             // menuFade->EntryFade(10, 0, 0x80000000): drawn by Disp.
-            m.fade = m.menu_fade.entry_fade(10, 0, 0x8000_0000) as i16;
+            m.fade = m.menu_fade.entry(10, 0, 0x8000_0000) as i16;
             m.proccess += 1;
         }
         21 => {

@@ -18,7 +18,6 @@ use piney_data::volume::Volume;
 use piney_demo::card::SaveSysTask;
 use piney_demo::dataload::{self, DataLoad, Draw, Keys};
 use piney_demo::dialog::DialogAssets;
-use piney_demo::fade::{ScFade, colour};
 use piney_demo::newgame::{NewGameTables, load_game, new_game};
 use piney_demo::opening::{Env, Opening};
 use piney_demo::seam::{MenuFrame, SystemMenu};
@@ -27,6 +26,7 @@ use piney_desktop::assets::SceneFile;
 use piney_desktop::card::FilesCard;
 use piney_desktop::card::savesys::{OPERATE_TITLE, SaveSys};
 use piney_desktop::draw::anm::{Ctx, trace};
+use piney_desktop::draw::fade::{ScFade, colour};
 use piney_desktop::draw::view::View;
 use piney_input::{Buttons, Pad};
 use piney_probe::{Arg, Command, Error, HexBytes, Radix, Words, until_end};
@@ -320,9 +320,9 @@ fn ses(req: &[Request]) -> String {
 
 fn fade_state(f: &ScFade) -> String {
     let v: Vec<String> = f
-        .elm
+        .elems
         .iter()
-        .map(|e| format!("[{},{},{},{},{},{},{}]", e.status, e.cnt, e.tcnt, e.tcnt1, e.tcnt2, e.col0, e.col1))
+        .map(|e| format!("[{},{},{},{},{},{},{}]", e.status, e.cnt, e.tcnt, e.tcnt_back, e.tcnt_hold, e.col0, e.col1))
         .collect();
     format!("[{}]", v.join(","))
 }
@@ -541,13 +541,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for op in ops {
                     match op {
                         FadeOp::Flash(t, c) => {
-                            f.entry_flash(t, c);
+                            f.flash(t, c);
                         }
                         FadeOp::Flash3(x, y, z, c) => {
-                            f.entry_flash3(x, y, z, c);
+                            f.flash3(x, y, z, c);
                         }
                         FadeOp::FadeIn(t, c, d) => {
-                            f.entry_fade(t, c, d);
+                            f.entry(t, c, d);
                         }
                         FadeOp::Send(n) => {
                             for _ in 0..n {
@@ -555,7 +555,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     .advance()
                                     .iter()
                                     .map(|&(c0, c1, cnt, t)| {
-                                        let c = colour(c0, c1, cnt, t);
+                                        let c = colour(c0, c1, cnt as u32, t as u32);
                                         format!("[{},{},{},{}]", c[0], c[1], c[2], c[3])
                                     })
                                     .collect();

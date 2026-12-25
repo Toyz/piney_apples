@@ -30,7 +30,7 @@ pub const MTYPE_LIT: u16 = 1;
 pub fn draw(ctx: &mut Ctx, loaded: &Loaded, scene: &Scene) {
     let view = scene_view(scene);
     ctx.view = view.clone();
-    ctx.layers.shadows = shadows(scene, &view);
+    ctx.layers.shadows = shadows(loaded, scene, &view);
     for (layer, nodes) in &scene.draw_list {
         for &i in nodes {
             cast_shadow(ctx, loaded, scene, i);
@@ -42,13 +42,13 @@ pub fn draw(ctx: &mut Ctx, loaded: &Loaded, scene: &Scene) {
 /// `InitScene`'s shadow packets (mode 1, darkness 0x20, each on its shadow
 /// layer) over the scene's view: its frame's clip box
 /// (`ccView::GetScreenClip`), near 8, far 2^20.
-fn shadows(scene: &Scene, view: &View) -> piney_desktop::draw::shadow::Shadows {
+fn shadows(loaded: &Loaded, scene: &Scene, view: &View) -> piney_desktop::draw::shadow::Shadows {
     use piney_desktop::draw::shadow::{ShadowPacket, ShadowView, Shadows};
     use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
     if scene.shadows.is_empty() {
         return Shadows::default();
     }
-    let (lo, hi) = scene.frame.bbox();
+    let (lo, hi) = scene.frame.bbox(loaded.volume);
     Shadows {
         packets: scene
             .shadows
@@ -218,13 +218,7 @@ fn draw_model(ctx: &mut Ctx, view: &View, loaded: &Loaded, scene: &Scene, at: Mo
     let to_screen = view.to_screen(world);
     let lights = (info.mtype & MTYPE_LIT != 0).then(|| lights(scene, world));
     // The draw environment's fog, which VU1 writes per vertex by its depth.
-    let depth_fog = scene.fog.filter(|_| fogged).map(|f| piney_render::DepthFog {
-        a: f.a,
-        b: f.b,
-        min: f.min.min(f.max),
-        max: f.max.max(f.min),
-        colour: f.colour,
-    });
+    let depth_fog = scene.fog.filter(|_| fogged);
     let mut state = model_state(info.blend_type);
     state.scissor = scene.frame.layer().scissor;
     if scene.z_write_off.contains(&(g, mdl))

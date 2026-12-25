@@ -37,6 +37,35 @@ pub struct PartModel1070 {
     pub scale: f32,
 }
 
+/// The rotations of the hit marks a scene's effect task places (`hitRot0120a` and the like).
+#[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
+pub struct HitRots {
+    pub scene: &'static str,
+    pub rows: &'static [[f32; 3]],
+}
+
+/// A text an effect task puts up: its four lines, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
+pub struct TaskText {
+    pub lines: Option<&'static [&'static str]>,
+}
+
+/// The texts a scene's effect task puts up, in order, and Parody Mode's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
+pub struct SceneTexts {
+    pub scene: &'static str,
+    pub text: &'static [TaskText],
+    pub parody: &'static [TaskText],
+}
+
+/// A skill's name as a picture: the file and texture it is in, and its row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
+pub struct SkillName {
+    pub file: Option<&'static str>,
+    pub tex: Option<&'static str>,
+    pub row: i32,
+}
+
 /// The `stream` group's values for a volume, from the build.
 #[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct Stream {
@@ -70,10 +99,6 @@ pub struct Stream {
     pub subtitles: &'static [Option<&'static [EvMsgData]>],
     /// `evStrMsgTblp`: Parody Mode's.
     pub subtitles_parody: &'static [Option<&'static [EvMsgData]>],
-    /// `hitRot0120a` (x, y, z degrees; three), read on to eight as the cues 610-614 do (the next data, the jump table's denormal floats, which the EE takes as 0).
-    pub hit_rot_0120a: &'static [[f32; 3]],
-    /// `hitRot0240` (seven), its eighth mark reading on into the next data. Alike on every volume.
-    pub hit_rot_0240: &'static [[f32; 3]],
     /// `hitRot0250`: `Func_str0250`'s rotation. Alike on every volume.
     pub hit_rot_0250: [f32; 3],
     /// `hitRot0301`: `Func_str0301`'s rotation. Alike on every volume.
@@ -92,8 +117,16 @@ pub struct Stream {
     pub part_models_1070: &'static [PartModel1070],
     /// The `str1070e` chunks `Func_str1070`'s parts draw (MUT main 0x00321e30); none on Infection.
     pub part_chunks_1070: [Option<&'static str>; 6],
-    /// `Func_str0880`'s hit marks' rotations (MUT main 0x00366ed0: x, y, z degrees); none on Infection.
-    pub hit_rot_0880: &'static [[f32; 3]],
+    /// The scenes with an effect task (`StreamDemoFuncTbl`, INF main 0x0034f420), by the names `ccSetStreamDemoThread` looks for.
+    pub effect_tasks: &'static [&'static str],
+    /// The hit marks' rotations by scene (`hitRot0120a`, INF main 0x0034f320; `hitRot0240`, 0x0034e3d0; the later discs' own), eight rows each: a task's marks take them in order, past the table's end too (the EE takes a denormal float as 0).
+    pub hit_rots: &'static [HitRots],
+    /// The texts the effect tasks put up themselves (`Func_str1040` on), by scene; none on Infection.
+    pub task_texts: &'static [SceneTexts],
+    /// `charHeightTbl`: the heights the effect tasks' transfers are given. Alike on every volume.
+    pub char_heights: &'static [f32],
+    /// `bossSkillNameTbl` (INF main 0x0034e200): the drain movies' banners; none on Japan's Vols. 1 and 2, whose movies have none.
+    pub skill_names: &'static [SkillName],
 }
 
 impl crate::store::Table for Stream {

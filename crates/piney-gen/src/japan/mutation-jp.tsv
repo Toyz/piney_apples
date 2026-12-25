@@ -116,13 +116,12 @@ main	0034c090	00350390	2	2	@3200	used by SaveMenuDisp__8ccDtMenuFv
 main	0034c098	00350398	3	3	@3201	used by SaveMenuDisp__8ccDtMenuFv
 main	0034c0a0	003503a0	a	a	@3202	used by SaveMenuDisp__8ccDtMenuFv
 main	0034d250	003515c0	40	40	@3679	used by, other bytes, ccGetItemIcon__Fii
-main	0034e3d0	003522a0	70	70	hitRot0240	name
+main	0034e150	003520d0	48	48	charHeightTbl	name
 main	0034e450	00352320	10	10	hitRot0250	name
 main	0034e490	00352360	10	10	rockScaleTbl	name
 main	0034eb60	00352a30	680	680	eventObjTbl_0580	name
 main	0034f1f0	003530c0	60	60	eventObjTbl_0581	name
 main	0034f310	003531e0	10	10	hitRot0301	name
-main	0034f320	003531f0	30	30	hitRot0120a	name
 main	0034f420	003536e0	b8	1a8	StreamDemoFuncTbl	name
 main	00353f98	00359cc0	7	9	@1296	used by, other size, serverSetup__10ccLoadDispFv
 main	00355888	0035b3f8	c	c	errorData	name

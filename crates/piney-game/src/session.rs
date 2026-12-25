@@ -138,7 +138,7 @@ pub struct Session {
     /// ([`piney_demo::pause`]), `ccGame.fade` between pauses, and the
     /// frame the screen last showed in a playing mode, which it holds.
     pause: Option<piney_demo::pause::Pause>,
-    game_fade: piney_demo::fade::ScFade,
+    game_fade: piney_desktop::draw::fade::ScFade,
     last_shown: Option<Frame>,
     /// `fontSys` and the volume's two pause texts, made at the first pause.
     pause_font: Option<(piney_desktop::draw::sprite::Sprite, [Vec<u8>; 2])>,

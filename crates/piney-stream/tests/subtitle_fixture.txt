@@ -1,7 +1,7 @@
 # tools/test_stream_rs.py subtitles: ccEventStream(num, 1)'s window run in eemu over the
 # stream's own notes (0x8001 / 0x8011 through ccSetStreamDemoNote), one loop pass a game frame.
 # run NUM STRWINMODE PARODY SKIP FRAMES: step K is the pass of the frame the stream draws its
-#   K-th frame on (its scenes' frames one after another; FRAMES + 1, + 2 the two blank frames
+#   K-th frame on (its scenes' frames, two blank between them; FRAMES + 1, + 2 the two blank frames
 #   after the last scene); after the last, the call returns,
 #   ccEventStream closes the window and draws no more. SKIP: WaitEnd's skip on that step
 #   (the stream then returns after one blank frame).
@@ -4267,23 +4267,23 @@ step 840 15 d49da1f55a337c12
 step 841 15 874c6443df9d65b6
 step 842 1 b96038305089a0df
 end 14 1827
-run 15 1 0 - 5160
+run 15 1 0 - 5162
 step 1 1 b96038305089a0df
-change 4733 200 h6412b9acf2dceb9f h88044321f978273b - -
-step 4733 13 34b3685aefec1287
-step 4734 15 fc88566ca4281f01
-step 4735 15 f184de8fed7a93e4
-step 4736 15 bdeb35a5c83b7a31
-step 4737 15 ee964d668f201e74
-step 4738 15 392a280671f1c413
-step 4739 15 357aacc477f1aaf4
-step 4740 15 1820e7ae0e839871
-step 4785 15 f8fa74dab8b2329d
-step 4786 15 07355d156389aa05
-step 4787 15 c169545626fe347b
-step 4788 15 04d388cd0ab6aa0d
-step 4789 1 b96038305089a0df
-end 15 5162
+change 4735 200 h6412b9acf2dceb9f h88044321f978273b - -
+step 4735 13 34b3685aefec1287
+step 4736 15 fc88566ca4281f01
+step 4737 15 f184de8fed7a93e4
+step 4738 15 bdeb35a5c83b7a31
+step 4739 15 ee964d668f201e74
+step 4740 15 392a280671f1c413
+step 4741 15 357aacc477f1aaf4
+step 4742 15 1820e7ae0e839871
+step 4787 15 f8fa74dab8b2329d
+step 4788 15 07355d156389aa05
+step 4789 15 c169545626fe347b
+step 4790 15 04d388cd0ab6aa0d
+step 4791 1 b96038305089a0df
+end 15 5164
 run 16 1 0 - 3595
 step 1 1 b96038305089a0df
 change 275 200 h564d48442996b08d h41ee248f846e3189 h978da48f077f6637 -

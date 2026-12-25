@@ -519,11 +519,11 @@ fn look(drive: &mut Drive, s: &mut Session, t: &Targets, back: &mut Back) {
 }
 
 /// The prints' fixture of `disc` with the mode off: made by main
-/// (3102667f) before the mode existed, and again when the "ENEMY" tag
-/// moved (worklog 737), the one thing that differed. Outbreak and Quarantine
-/// differ from the field on since it reads the crisis (worklog 755). Japan's
-/// volumes have the play of the day each joined (worklog 749), its Vol. 2
-/// with Helba's mail in the box since (worklog 756).
+/// (3102667f) before the mode existed, Japan's on the day each joined
+/// (worklog 749). Written again for one known difference at a time: the
+/// "ENEMY" tag (737), the field's crisis (755), Helba's mail on Japan's
+/// Vol. 2 (756), the fog's arithmetic and Japan's Vol. 1's distance blocks
+/// (759).
 pub(super) fn fixture(disc: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/no_cheese_off_{disc}.txt"))
 }

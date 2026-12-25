@@ -3,7 +3,7 @@ title: Unused content
 status: partial
 volumes: all
 covers: DATA/DATA.BIN members no code opens, INF gcmn.prg:0x00696ce0 BossSkillTbl +0x34, enemyTbl rows nothing places, unused animations and models in the boss and town files
-worklog: 715, 724
+worklog: 715, 724, 759
 ---
 
 # Unused content
@@ -166,10 +166,13 @@ and every one keeps the default name, `----`. The line profiler
 (`vLineSysInit`, `vLineSend`) and the chunk printer (`ccPrtChunkName`) are
 empty functions, on the Japanese discs too.
 
+`ccStream::PrtDebugStatus`, which prints where a scene is, is still whole. It
+runs for a scene whose flag has bit 1 (INF 0x00149688), and none on any of the
+eight discs has it. `ccCam::SetMatrix_PosRotXYZDebug` is in use, whatever its
+name: every scene's camera goes through it.
+
 ## Unknown
 
 - Voice lines no message plays are not counted.
-- What switches on `ccStream::PrtDebugStatus` and
-  `ccCam::SetMatrix_PosRotXYZDebug`, which are still whole.
 - Whether every named boss animation is also played: a name in the program is
   as far as this goes.

@@ -678,7 +678,7 @@ ZBUFF = 7168
 PAGE = 0
 XYOFFSET = (0x7000, 0x7200)
 
-GS_REG = {0x00: "PRIM", 0x01: "RGBAQ", 0x03: "UV", 0x05: "XYZ2", 0x06: "TEX0_1", 0x07: "TEX0_2",
+GS_REG = {0x00: "PRIM", 0x01: "RGBAQ", 0x02: "ST", 0x03: "UV", 0x05: "XYZ2", 0x06: "TEX0_1", 0x07: "TEX0_2",
           0x08: "CLAMP_1", 0x09: "CLAMP_2", 0x0d: "XYZ3", 0x14: "TEX1_1", 0x15: "TEX1_2",
           0x18: "XYOFFSET_1", 0x19: "XYOFFSET_2", 0x3b: "TEXA", 0x3f: "TEXFLUSH", 0x40: "SCISSOR_1",
           0x41: "SCISSOR_2", 0x42: "ALPHA_1", 0x43: "ALPHA_2", 0x47: "TEST_1", 0x48: "TEST_2",
@@ -797,7 +797,7 @@ class GsModel:
 
     def __init__(self):
         self.reg = {}
-        self.copy = None       # (tbp, x, y, w, h)
+        self.copy = None       # (tbp, name, w, h)
         self.lines = []
 
     def source(self, tbp):
@@ -817,7 +817,8 @@ class GsModel:
             self.flush()
             self.prim, self.verts, self.state = value, [], None
         elif name in ("XYZ2", "XYZ3"):
-            self.verts.append((value, self.reg.get("UV", 0), self.reg.get("RGBAQ", 0) & M32))
+            uv = self.reg.get("UV", 0) if self.prim & 0x110 != 0x10 else self.texel()
+            self.verts.append((value, uv, self.reg.get("RGBAQ", 0) & M32))
             if name == "XYZ2":
                 state = self.snapshot()
                 if self.state is not None and state != self.state:
@@ -825,6 +826,15 @@ class GsModel:
                 self.state = state
         else:
             self.reg[name] = value
+
+    def texel(self):
+        """The UV an ST coordinate comes to (Japan's Vol. 1's feedback, Q 1)."""
+        tex0 = self.reg["TEX0_2" if self.prim >> 9 & 1 else "TEX0_1"]
+        s, t = struct.unpack("<ff", struct.pack("<Q", self.reg["ST"]))
+        u, v = s * (16 << (tex0 >> 26 & 0xF)), t * (16 << (tex0 >> 30 & 0xF))
+        if self.reg["RGBAQ"] >> 32 != 0x3F800000 or (u, v) != (int(u), int(v)):
+            raise RuntimeError(f"ST {s}, {t}")
+        return int(u) | int(v) << 16
 
     def snapshot(self):
         ctx = "2" if self.prim >> 9 & 1 else "1"
@@ -840,8 +850,8 @@ class GsModel:
         if prim >> 9 & 1:
             self.copy_sprite(prim, verts, tex0, tex1, scissor, frame, xyoff)
             return
-        if prim & 0x120 != 0x100:
-            raise RuntimeError(f"PRIM {prim:#x}: fog, AA or ST coordinates")
+        if prim & 0x20:
+            raise RuntimeError(f"PRIM {prim:#x}: fog")
         tex = "none"
         if prim >> 4 & 1:
             tbp, tbw, psm = tex0 & 0x3FFF, tex0 >> 14 & 0x3F, tex0 >> 20 & 0x3F
@@ -851,8 +861,8 @@ class GsModel:
                 tex = src
             elif tbp == SKILL_TBP:
                 tex = "ccs"
-            elif self.copy is not None and tbp == self.copy[0] and (tw, th) == self.copy[3:]:
-                tex = "frame:{},{},{}x{}".format(*self.copy[1:])
+            elif self.copy is not None and tbp == self.copy[0] and (tw, th) == self.copy[2:]:
+                tex = self.copy[1]
             else:
                 raise RuntimeError(f"texture at {tbp:#x}")
             def wrap(mode, lo, hi):
@@ -879,7 +889,18 @@ class GsModel:
 
     def copy_sprite(self, prim, verts, tex0, tex1, scissor, frame, xyoff):
         """ccMakePacketDrawBuffTrans's context-2 sprite: the draw buffer,
-        point-sampled at 1:1 through RGBA 0x80, into spare VRAM."""
+        point-sampled at 1:1 through RGBA 0x80, into spare VRAM; or a depth
+        shade's strip, all of it resampled into the shade's own texture."""
+        if prim & 7 == 4:
+            w, h = (scissor >> 16 & 0x7FF) + 1, (scissor >> 48 & 0x7FF) + 1
+            corners = [(8 + 16 * w * i | 8 + 16 * h * j << 16, 0x2000 * i | 0x1C00 * j << 16, 0x80808080)
+                       for j in (0, 1) for i in (0, 1)]
+            if not (prim & 0x150 == 0x110 and [(v & M32, uv, c & M32) for v, uv, c in verts] == corners
+                    and xyoff == 0x1000000010 and self.source(tex0 & 0x3FFF) == "cur" and tex1 & 0x1E0 == 0x60
+                    and tex0 >> 35 & 3 == 0):
+                raise RuntimeError(f"a context-2 strip that is not the frame resampled: {prim:#x} {verts}")
+            self.copy = ((frame & 0x1FF) * 32, f"scaled:{w}x{h}", w, h)
+            return
         (a, uva, ca), (b, uvb, cb) = verts
         w, h = (b & 0xFFFF) >> 4, (b >> 16 & 0xFFFF) >> 4
         # A band above the frame starts at a negative row, which the 14-bit
@@ -893,7 +914,7 @@ class GsModel:
               and scissor == (w - 1) << 16 | (h - 1) << 48 and frame & 0x1FF)
         if not ok:
             raise RuntimeError(f"a context-2 draw that is not a frame-buffer copy: {prim:#x} {verts} {tex0:#x} {tex1:#x} {scissor:#x} {frame:#x} {xyoff} {(x0, y0, x1, y1, w, h)}")
-        self.copy = ((frame & 0x1FF) * 32, x0, y0, w, h)
+        self.copy = ((frame & 0x1FF) * 32, f"frame:{x0},{y0},{w}x{h}", w, h)
 
 
 # The effect tasks the port has, beyond str0001: (task, scene file, fixture).
@@ -955,6 +976,356 @@ def stand_in_pos(name):
     return (float(sum(name.encode()) * 10), float(len(name) * 100), 50.0)
 
 
+# The effect files' chunks the part tasks make their parts of.
+PART_FILES = {"str0580": "str0580e", "str0581": "str0580e", "str0710": "str0710e", "str1070": "str1070e"}
+XPARTS = tuple(f"OBJ_xpart{i:02}" for i in range(6))
+
+
+class Step:
+    """One pass of a task: its number, `rand`'s state after it, its
+    primitives' lines, the marks and transfers it started, the view's divZ
+    when it changed, the parts and the text lines it drew, the scene's fog when
+    it changed (the vertex fog's A, B, min and max, f32 bits, and the colour),
+    the skill names it gave a sprite, and scFadeDef's live elements at the
+    frame's end."""
+
+    def __init__(self, k, rand, lines):
+        self.k, self.rand, self.lines = k, rand, lines
+        self.marks, self.parts, self.texts, self.names, self.screen = [], [], [], [], []
+        self.divz = self.fog = None
+
+
+class EffectTask:
+    """A stream's effect task on a machine of its own: the layers, the view,
+    the scene (its frames, drawEnv and objects) and the calls that leave the
+    task hooked.
+
+    func: its name or address. cues: {step: [(param, object index)]}. alike: every object it asks for
+    stands in by name (`stand_in_pos`); without it only stream 2's do. parts:
+    the file its parts' chunks are in. linger: passes after the scene with
+    param[1] 1, before the 2 that ends a task that goes on. stem: the scene
+    file's name, which `Func_str9902` picks its skill's name by."""
+
+    def __init__(self, func, frame_end, cues, *, alike=False, parts=None, follow=False, linger=0, parody=False,
+                 rand=None, stem=""):
+        g = self.g = Game()
+        self.func = func if isinstance(func, int) else g.sym(func)
+        self.frame_end, self.cues = frame_end, cues
+        self.alike, self.follow, self.linger = alike or bool(parts), follow, linger
+        m = self.m = g.m
+        m.store(SYS + 0xBAC, 4, FBUFF[0])
+        m.store(SYS + 0xBB0, 4, FBUFF[1])
+        m.store(SYS + 0xBB4, 4, ZBUFF)
+        m.store(SYS + 0xBC0, 1, 0)                                  # fbuffType PSMCT32
+        m.store(SYS + 0xBC1, 1, 48)                                 # zbuffType PSMZ32
+        m.store(SYS + 0xBC8, 8, (ZBUFF >> 5) | 48 << 24)            # zbuf_1
+        m.store(SYS + 0xBD8, 1, PAGE)
+        m.store(g.sym("checkSize__12ccDrawPacket"), 4, 0)
+        m.store(SAVE + 0x842B, 1, parody)
+        # The packets' work: an arena of its own, emptied after each pass's
+        # lists are decoded (the game's is double-buffered), so a long scene
+        # does not run the heap out.
+        self.arena = PACKET_ARENA
+        m.hooks[g.sym("SearchFreeWork__12ccDrawPacketFiRP15ccDrawPacketTagi")] = self.packet_work
+        # sysLayer (the scene's), LYR_jm sharing its view, fontInit's layer.
+        sys_layer = self.new_layer(0)
+        view = self.view = m.load(sys_layer + 0x2C, 4)
+        jm = self.new_layer(8, view)
+        m.store(g.sym("fontLayer"), 4, self.new_layer(240))
+        m.store(g.sym("sysLayer"), 4, sys_layer)
+        # PlaySceneMain's SetView: the feedback's Z takes view_screen.
+        cam = g.malloc(m, 0x100)
+        g.call("Init__5ccCamFP10ccCamChunk", (cam, 0))
+        g.call("SetMatrix_PosRotXYZDebug__5ccCamFPfPfPA4_f",
+               (cam, g.malloc(m, 16), g.malloc(m, 16), g.malloc(m, 64)))
+        g.call("SetView__6ccViewFRC5ccCamPA4_f", (view, cam, 0))
+        # The scene: GetSubstAdrsF's objects, its drawEnv, frameNow / frameEnd.
+        self.names, self.stood, self.note_objs = {"LYR_jm": jm}, {}, {}
+        if not self.alike:
+            for name in ("OBJ_se1_6flo1", "OBJ_se1_6bac1", "OBJ_se1_6clo1_1", "OBJ_se1_6clo1_2", "OBJ_se1_6moo1"):
+                self.names[name] = self.scene_obj()
+        # The effect objects' layer (RequestStrPlay's, priority 20), which the
+        # task hands effHitMarkStr; the hit marks it would start are recorded.
+        self.str_eff = self.new_layer(20)
+        m.store(g.sym("strEffLayer"), 4, self.str_eff)
+        self.pass_ = Step(0, 0, [])
+        m.hooks[g.sym("effHitMarkStr__FPfPfP7ccLayer")] = self.hit_mark
+        m.hooks[g.sym("effTransferStr__FPffP7ccLayer")] = self.transfer
+        # Its texts and its fader: each line's ccKanji::Disp, a ccScFade of
+        # the game's own.
+        m.hooks[g.sym("Disp__7ccKanjiFPciff")] = self.disp
+        self.fader = g.malloc(m, 0x98)
+        m.store(g.sym("scFadeDef"), 4, self.fader)
+        if parts:
+            self.part_hooks(parts)
+        ccs = self.ccs = g.malloc(m, 0x190)
+        m.mem[ccs + 8:ccs + 8 + len(stem)] = stem.encode()
+        env = self.env = g.malloc(m, 0x100)
+        m.store(ccs + 0x154, 4, sys_layer)
+        m.store(ccs + 0x158, 4, env)
+        m.store(ccs + 0x164, 4, 1)
+        m.store(ccs + 0x168, 4, frame_end)
+        m.store(ccs + 0x17E, 2, 0x48)
+        m.hooks[g.sym("GetSubstAdrsF__8ccStreamFPCci")] = lambda mm, this, name, *a: self.find(g.cstr(name))
+        tscb = self.tscb = g.malloc(m, 0x54)
+        m.store(tscb + 0x14, 4, ccs)
+        m.store(g.sym("eventExTscb"), 4, tscb)
+        m.store(g.sym("eventExNum"), 4, 0)
+        for name in ("__dt__7ccLayerFv", "__dt__8ccScFadeFv"):
+            m.hooks[g.sym(name)] = lambda mm, *a: 0
+        m.hooks[g.sym("ccDeleteThread__FP6ccTscb")] = self.delete_thread
+        m.hooks[g.sym("SetTex__8ccSpriteFPcPci")] = self.set_tex
+        # ccSprite::MakePacketStr draws nothing while fontTex is unset (the
+        # game has set it long before any stream).
+        m.store(g.sym("fontTex"), 4, 1)
+        self.impure = m.load(g.sym("_impure_ptr"), 4)
+        if rand is not None:
+            m.store(self.impure + 168, 8, rand)
+
+    # The machine's parts.
+    def packet_work(self, mm, n, *a):
+        at = self.arena
+        self.arena = (at + n + 15) & ~15
+        if self.arena > HEAP_END or self.g.heap > PACKET_ARENA:
+            raise RuntimeError("packet arena exhausted")
+        mm.mem[at:at + n] = bytes(n)
+        return at
+
+    def new_layer(self, pri, view=0):
+        lay = self.g.malloc(self.m, 0x40)
+        self.g.call("__ct__16ccDrawPacketCtrlFv", (lay + 8,))
+        self.g.call("Init__7ccLayerFsP6ccView", (lay, pri, view))
+        return lay
+
+    def scene_obj(self):
+        """A ccObj with a model of its own, in the fog as Init leaves it."""
+        m = self.m
+        obj, model = self.g.malloc(m, 0xB0), self.g.malloc(m, 0x100)
+        m.store(model + 0x30, 8, 0x5000D)                        # TEST_1 GEQUAL/0/FB_ONLY, GEQUAL
+        m.store(obj + 0x94, 4, model)
+        m.store(obj + 0xA0, 2, 0x8)                              # fogSW
+        return obj
+
+    def placed(self, obj, pos):
+        """`obj` at `pos`, with no parent: its lwMatrix is the local one."""
+        for r in range(4):
+            self.m.store(obj + 64 + 20 * r, 4, 0x3F800000)
+        for k, v in enumerate(pos):
+            self.m.store(obj + 64 + 48 + 4 * k, 4, struct.unpack("<I", struct.pack("<f", v))[0])
+        return obj
+
+    def find(self, name):
+        """GetSubstAdrsF's answer."""
+        if name in self.names or not self.alike:
+            return self.names.get(name, 0)
+        if name not in self.stood:
+            self.stood[name] = self.placed(self.scene_obj(), stand_in_pos(name))
+        return self.stood[name]
+
+    def fog_off(self):
+        """The stand-ins it took out of the fog."""
+        return [n for n, o in self.stood.items() if not self.m.load(o + 0xA0, 2) & 8]
+
+    def note_obj(self, index):
+        """A note's object (+16, the scene's ccObj for its index): one per
+        index, at the origin but for its index in x, so a hit mark placed at
+        it names the index."""
+        if index not in self.note_objs:
+            self.note_objs[index] = self.placed(self.g.malloc(self.m, 0x100), (float(index),))
+        return self.note_objs[index]
+
+    # The calls that leave the task.
+    def eff_layer(self, layer):
+        return " effLayer" if layer == self.str_eff else f" {layer}"
+
+    def hit_mark(self, mm, pos, rot, layer, *a):
+        f = [mm.load(pos + 4 * i, 4) for i in range(3)] + [mm.load(rot + 4 * i, 4) for i in range(3)]
+        self.pass_.marks.append("mark " + " ".join(f"{x:08x}" for x in f) + self.eff_layer(layer))
+        return 0
+
+    def transfer(self, mm, pos, layer, *a):
+        f = [mm.load(pos + 4 * i, 4) for i in range(3)] + [mm.f[12] & M32]
+        self.pass_.marks.append("transfer " + " ".join(f"{x:08x}" for x in f) + self.eff_layer(layer))
+        return 0
+
+    def fog(self):
+        """What SetFog left in the drawEnv: VU1's A and B, min, max, FOGCOL."""
+        return tuple(self.m.load(self.env + o, 4) for o in (0xD0, 0xD4, 0xC8, 0xCC)) \
+            + (self.m.load(self.env + 0xD8, 4) & 0xFFFFFF,)
+
+    def disp(self, mm, kanji, text, *a):
+        at = [int(self.g.f32(kanji + o)) for o in (0x40, 0x44)]
+        look = [mm.load(kanji + 0xD4, 2), *(mm.load(kanji + o, 1) for o in (0x68, 0x6C, 0x70, 0x74))]
+        self.pass_.texts.append((*at, *look, self.g.cstr(text).encode("latin-1").hex()))
+        return 0
+
+    def set_tex(self, mm, sprite, file, tex, *a):
+        name = lambda a: "-" if not a else self.g.cstr(a) if a < HEAP_END else f"{a:#x}"  # noqa: E731
+        self.pass_.names.append((name(file), name(tex)))
+        mm.store(sprite + 0xB0, 8, SKILL_TEX0)
+        mm.store(sprite + 0xB8, 8, 0)
+        return 0
+
+    class End(Exception):
+        """The task's end: ccDeleteThread does not come back (some tasks
+        breathe forever after it)."""
+
+    def delete_thread(self, mm, *a):
+        raise EffectTask.End
+
+    def part_hooks(self, stem):
+        """The effect file `stem`: EFF_x001, the rocks and the xparts, whose
+        ccEff::Draw and ccObj::Draw are recorded (not drawn), in order."""
+        g, m = self.g, self.m
+        eff_stream, eff_chunk = g.malloc(m, 0x100), g.malloc(m, 0x100)
+        chunks = {n: g.malloc(m, 0x40) for n in ROCKS + XPARTS}
+        kind = {chunks[n]: f"rock {i}" for i, n in enumerate(ROCKS)}
+        kind.update({chunks[n]: f"xpart {i}" for i, n in enumerate(XPARTS)})
+        m.hooks[g.sym("GetCCSAdrsNE__8ccStreamFPCc")] = \
+            lambda mm, name, *a: eff_stream if g.cstr(name) == stem else 0
+
+        def chunk_adrs(mm, s, name, *a):
+            n = g.cstr(name)
+            return 0 if s != eff_stream else eff_chunk if n == "EFF_x001" else chunks.get(n, 0)
+        m.hooks[g.sym("GetChunkAdrsF__8ccStreamFPCci")] = chunk_adrs
+
+        def chunk_search(mm, s, name, res, *a):
+            if s != eff_stream or g.cstr(name) != "OBJ_se1_6ro*":
+                return 0
+            arr = mm.load(res, 4)
+            for i, n in enumerate(ROCKS):
+                mm.store(arr + 8 * i, 4, chunks[n])
+                mm.store(arr + 8 * i + 4, 4, 0)
+            mm.store(res + 4, 2, len(ROCKS))
+            return 0
+        m.hooks[g.sym("GetChunkAdrs__8ccStreamFPCcP19ccChunkSearchResult")] = chunk_search
+        m.hooks[g.sym("Init__5ccEffFP10ccEffChunki")] = lambda mm, *a: 0
+        of = {}
+        fake_model = g.malloc(m, 0x40)                           # no Bbox (+4 0): in view
+
+        def obj_init(mm, obj, chunk, *a):
+            mm.store(obj + 0x94, 4, fake_model)
+            of[obj] = kind[chunk]
+            return 0
+        m.hooks[g.sym("Init__5ccObjFP10ccObjChunkPP7ccCoordUi")] = obj_init
+        m.hooks[g.sym("__dt__5ccObjFv")] = lambda mm, *a: 0
+
+        def eff_draw(mm, eff, pos, pat, *a):
+            v = [mm.load(pos + 4 * i, 4) for i in range(4)]
+            f = [mm.load(eff + o, 4) for o in (0x20, 0x24, 0x34, 0x2C)]
+            self.pass_.parts.append("eff " + " ".join(f"{x:08x}" for x in v) + f" {pat & 0xFFFF} "
+                                    + " ".join(f"{x:08x}" for x in f))
+            return 0
+        m.hooks[g.sym("Draw__5ccEffFPfUs")] = eff_draw
+
+        def obj_draw(mm, obj, *a):
+            # The local matrix, which Draw makes a parentless object's lwMatrix.
+            at = obj if mm.load(obj + 0x80, 4) else obj + 0x40
+            lw = [mm.load(at + 4 * i, 4) for i in range(16)]
+            self.pass_.parts.append(of.get(obj, "obj -1") + " " + " ".join(f"{x:08x}" for x in lw)
+                                    + f" {mm.f[12] & M32:08x}")
+            return 0
+        m.hooks[g.sym("Draw__5ccObjFf")] = obj_draw
+
+    # A pass's end.
+    def drawn(self):
+        """The layers' lists as the GS draws them, emptied."""
+        g, m = self.g, self.m
+        gs = GsModel()
+        self.arena = PACKET_ARENA
+        lay = m.load(g.sym("root__7ccLayer"), 4)
+        order = []
+        while lay:
+            order.append(lay)
+            lay = m.load(lay, 4)
+        for lay in reversed(order):                              # AddAll: ascending priority
+            grp = m.load(lay + 8, 4)
+            head = m.load(grp + 4, 4)
+            m.store(grp + 4, 4, 0)
+            m.store(grp + 8, 4, 0)
+            if not head:
+                continue
+            gs.layer(struct.unpack_from("<h", m.mem, lay + 4)[0], m.load(m.load(lay + 0x2C, 4) + 0x220, 8))
+            for kind, payload in dma_chain(m.mem, head):
+                if kind == "data":
+                    for name, value in gif_writes(vif_direct(payload)):
+                        gs.write(name, value)
+            gs.flush()
+        return gs.lines
+
+    def fader_sent(self):
+        """fontSend's ccScFade::SendPacket on scFadeDef as far as its counts:
+        the live elements after it, (number, status, cnt, tcnt, col0, col1)."""
+        m, out = self.m, []
+        for i in range(4):
+            e = self.fader + 4 + 36 * i
+            status, cnt, tcnt = struct.unpack_from("<hhh", m.mem, e)
+            if not status & 1:
+                continue
+            if status != 1:
+                raise RuntimeError(f"scFadeDef element {i}: status {status}")
+            cnt = min(cnt + 1, tcnt)
+            m.store(e + 2, 2, cnt)
+            out.append((i, status, cnt, tcnt, m.load(e + 0x1C, 4), m.load(e + 0x20, 4)))
+        return out
+
+    def run(self, on_step):
+        """The task's passes, each given to on_step; the number of them."""
+        g, m, last = self.g, self.m, {"k": 0, "divz": None, "fog": self.fog()}
+
+        def breath(mm, *a):
+            k, step = last["k"], self.pass_
+            step.k, step.lines, step.rand = k, self.drawn(), m.load(self.impure + 168, 8)
+            dz = m.load(self.view + 0x25C, 4)
+            if dz != last["divz"]:
+                step.divz, last["divz"] = dz, dz
+            fog = self.fog()
+            if fog != last["fog"]:
+                step.fog = last["fog"] = fog
+            step.screen = self.fader_sent()
+            on_step(step)
+            self.pass_ = Step(k + 1, 0, [])
+            # The next frame: PlaySceneMain has drawn frame k + 1 and read the
+            # one after (held at frameEnd); the gap frames draw nothing, and the
+            # second one's DelSceneObject ends the task.
+            k = last["k"] = k + 1
+            if k > self.frame_end + 60:
+                raise EffectTask.End
+            if self.follow and k > self.frame_end:
+                # Another scene follows at once: ccEndStreamDemoThread in the
+                # frame after the last, param[1] 1; a frame later the next
+                # scene's ccSetStreamDemoThread gives a task that went on
+                # (eventExTscb2) 2, and it ends in three more passes.
+                m.store(self.tscb + 0x18, 4, min(k - self.frame_end, 2))
+                return 0
+            if k > self.frame_end + 1:
+                # DelSceneObject's state, and the next scene's
+                # ccSetStreamDemoThread ending the task (param[1]), which is
+                # all some tasks (Func_str0150) look at.
+                m.store(self.ccs + 0x17E, 2, 0x08)
+                m.store(self.tscb + 0x18, 4, 1 if k <= self.frame_end + 1 + self.linger or not self.linger else 2)
+                return 0
+            m.store(self.ccs + 0x164, 4, min(k + 1, self.frame_end))
+            for param, obj in self.cues.get(k, ()):
+                num = m.load(g.sym("eventExNum"), 4)
+                if num < 8:
+                    note = g.sym("eventExNoteTbl") + 24 * num
+                    m.mem[note:note + 24] = bytes(24)
+                    m.store(note + 4, 4, 0x8010)
+                    m.store(note + 8, 4, param)
+                    m.store(note + 16, 4, self.note_obj(obj))
+                    m.store(g.sym("eventExNoteParamTbl") + 4 * num, 4, param)
+                    m.store(g.sym("eventExNum"), 4, num + 1)
+            return 0
+
+        m.hooks[g.sym("Breath__6ccTscbFi")] = breath
+        try:
+            m.call(self.func, (self.tscb,), limit=4_000_000_000)
+        except EffectTask.End:
+            pass
+        return last["k"]
+
+
 def effects(task="str0001"):
     """Stream 2's Func_str0001 (or a TASKS entry) run over its scene, every
     pass's packets decoded; see the module doc."""
@@ -967,186 +1338,9 @@ def effects(task="str0001"):
     # The other tasks' fixtures hash each pass's lines (FNV-1a 64, each
     # line ended by a newline); STREAM_FULL=1 writes them out instead.
     hashed = task != "str0001" and not os.environ.get("STREAM_FULL")
-    g = Game()
-    m = g.m
-    m.store(SYS + 0xBAC, 4, FBUFF[0])
-    m.store(SYS + 0xBB0, 4, FBUFF[1])
-    m.store(SYS + 0xBB4, 4, ZBUFF)
-    m.store(SYS + 0xBC0, 1, 0)                                  # fbuffType PSMCT32
-    m.store(SYS + 0xBC1, 1, 48)                                 # zbuffType PSMZ32
-    m.store(SYS + 0xBC8, 8, (ZBUFF >> 5) | 48 << 24)            # zbuf_1
-    m.store(SYS + 0xBD8, 1, PAGE)
-    m.store(g.sym("checkSize__12ccDrawPacket"), 4, 0)
-    # The packets' work: an arena of its own, emptied after each pass's
-    # lists are decoded (the game's is double-buffered), so a long scene
-    # does not run the heap out.
-    arena = {"at": PACKET_ARENA}
-
-    def packet_work(mm, n, *a):
-        at = arena["at"]
-        arena["at"] = (at + n + 15) & ~15
-        if arena["at"] > HEAP_END or g.heap > PACKET_ARENA:
-            raise RuntimeError("packet arena exhausted")
-        mm.mem[at:at + n] = bytes(n)
-        return at
-    m.hooks[g.sym("SearchFreeWork__12ccDrawPacketFiRP15ccDrawPacketTagi")] = packet_work
-
-    def new_layer(pri, view=0):
-        lay = g.malloc(m, 0x40)
-        g.call("__ct__16ccDrawPacketCtrlFv", (lay + 8,))
-        g.call("Init__7ccLayerFsP6ccView", (lay, pri, view))
-        return lay
-
-    # sysLayer (the scene's), LYR_jm sharing its view, fontInit's layer.
-    sys_layer = new_layer(0)
-    view = m.load(sys_layer + 0x2C, 4)
-    jm = new_layer(8, view)
-    m.store(g.sym("fontLayer"), 4, new_layer(240))
-    # PlaySceneMain's SetView: the feedback's Z takes view_screen.
-    cam = g.malloc(m, 0x100)
-    g.call("Init__5ccCamFP10ccCamChunk", (cam, 0))
-    g.call("SetMatrix_PosRotXYZDebug__5ccCamFPfPfPA4_f", (cam, g.malloc(m, 16), g.malloc(m, 16), g.malloc(m, 64)))
-    g.call("SetView__6ccViewFRC5ccCamPA4_f", (view, cam, 0))
-    # The scene: GetSubstAdrsF's objects, its drawEnv, frameNow / frameEnd.
-    names = {"LYR_jm": jm}
-    for name in ("OBJ_se1_6flo1", "OBJ_se1_6bac1", "OBJ_se1_6clo1_1", "OBJ_se1_6clo1_2", "OBJ_se1_6moo1"):
-        obj = g.malloc(m, 0xB0)
-        model = g.malloc(m, 0x100)
-        m.store(model + 0x30, 8, 0x5000D)                        # TEST_1 GEQUAL/0/FB_ONLY, GEQUAL
-        m.store(obj + 0x94, 4, model)
-        m.store(obj + 0xA0, 2, 0x8)                              # fogSW, as ccObj::Init leaves it
-        names[name] = obj
-    # A note's object (+16, the scene's ccObj for its index): one per
-    # index, at the origin but for its index in x, with no parent, so
-    # _SetLWMatrix leaves its lwMatrix the local one and a hit mark placed
-    # at it names the index.
-    note_objs = {}
-
-    def note_obj(index):
-        if index not in note_objs:
-            o = g.malloc(m, 0x100)
-            for r in range(4):
-                m.store(o + 64 + 20 * r, 4, 0x3F800000)
-            m.store(o + 64 + 48, 4, struct.unpack("<I", struct.pack("<f", float(index)))[0])
-            note_objs[index] = o
-        return note_objs[index]
-    # The effect objects' layer (RequestStrPlay's, priority 20), which the
-    # task hands effHitMarkStr; the hit marks it would start are recorded.
-    marks = []
-    if task != "str0001":
-        str_eff = new_layer(20)
-        m.store(g.sym("strEffLayer"), 4, str_eff)
-
-        def hit_mark(mm, pos, rot, layer, *a):
-            f = [mm.load(pos + 4 * i, 4) for i in range(3)] + [mm.load(rot + 4 * i, 4) for i in range(3)]
-            marks.append("mark " + " ".join(f"{x:08x}" for x in f) + (" effLayer" if layer == str_eff else f" {layer}"))
-            return 0
-        m.hooks[g.sym("effHitMarkStr__FPfPfP7ccLayer")] = hit_mark
-
-        def transfer(mm, pos, layer, *a):
-            f = [mm.load(pos + 4 * i, 4) for i in range(3)] + [mm.f[12] & 0xFFFFFFFF]
-            marks.append("transfer " + " ".join(f"{x:08x}" for x in f)
-                         + (" effLayer" if layer == str_eff else f" {layer}"))
-            return 0
-        m.hooks[g.sym("effTransferStr__FPffP7ccLayer")] = transfer
-    # Stream 15: the event objects as named stand-ins, str0580e's EFF_x001
-    # and its four rocks; the parts' ccEff::Draw and ccObj::Draw recorded
-    # (not drawn), in order, each pass.
-    parts = []
-    stand_ins = {}
-    if task in STREAM15:
-        f32b = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]  # noqa: E731
-
-        def stand_in(name):
-            if name not in stand_ins:
-                o = g.malloc(m, 0x100)
-                for r in range(4):
-                    m.store(o + 64 + 20 * r, 4, 0x3F800000)
-                for k, v in enumerate(stand_in_pos(name)):
-                    m.store(o + 64 + 48 + 4 * k, 4, f32b(v))
-                m.store(o + 0xA0, 2, 0x8)                        # fogSW, as ccObj::Init leaves it
-                stand_ins[name] = o
-            return stand_ins[name]
-        eff_stream, eff_chunk = g.malloc(m, 0x100), g.malloc(m, 0x100)
-        rock_chunks = [g.malloc(m, 0x40) for _ in ROCKS]
-        m.hooks[g.sym("GetCCSAdrsNE__8ccStreamFPCc")] = \
-            lambda mm, name, *a: eff_stream if g.cstr(name) == "str0580e" else 0
-        m.hooks[g.sym("GetChunkAdrsF__8ccStreamFPCci")] = \
-            lambda mm, s, name, *a: eff_chunk if s == eff_stream and g.cstr(name) == "EFF_x001" else 0
-
-        def chunk_search(mm, s, name, res, *a):
-            if s != eff_stream or g.cstr(name) != "OBJ_se1_6ro*":
-                return 0
-            arr = mm.load(res, 4)
-            for i, c in enumerate(rock_chunks):
-                mm.store(arr + 8 * i, 4, c)
-                mm.store(arr + 8 * i + 4, 4, 0)
-            mm.store(res + 4, 2, len(rock_chunks))
-            return 0
-        m.hooks[g.sym("GetChunkAdrs__8ccStreamFPCcP19ccChunkSearchResult")] = chunk_search
-        m.hooks[g.sym("Init__5ccEffFP10ccEffChunki")] = lambda mm, *a: 0
-        rock_of = {}
-        fake_model = g.malloc(m, 0x40)                           # no Bbox (+4 0): in view
-
-        def obj_init(mm, obj, chunk, *a):
-            mm.store(obj + 0x94, 4, fake_model)
-            rock_of[obj] = rock_chunks.index(chunk)
-            return 0
-        m.hooks[g.sym("Init__5ccObjFP10ccObjChunkPP7ccCoordUi")] = obj_init
-        m.hooks[g.sym("__dt__5ccObjFv")] = lambda mm, *a: 0
-
-        def eff_draw(mm, eff, pos, pat, *a):
-            v = [mm.load(pos + 4 * i, 4) for i in range(4)]
-            f = [mm.load(eff + o, 4) for o in (0x20, 0x24, 0x34, 0x2C)]
-            parts.append("eff " + " ".join(f"{x:08x}" for x in v) + f" {pat & 0xFFFF} "
-                         + " ".join(f"{x:08x}" for x in f))
-            return 0
-        m.hooks[g.sym("Draw__5ccEffFPfUs")] = eff_draw
-
-        def obj_draw(mm, obj, *a):
-            lw = [mm.load(obj + 4 * i, 4) for i in range(16)]
-            parts.append(f"rock {rock_of.get(obj, -1)} " + " ".join(f"{x:08x}" for x in lw)
-                         + f" {mm.f[12] & 0xFFFFFFFF:08x}")
-            return 0
-        m.hooks[g.sym("Draw__5ccObjFf")] = obj_draw
-    ccs = g.malloc(m, 0x190)
-    env = g.malloc(m, 0x100)
-    m.store(ccs + 0x154, 4, sys_layer)
-    m.store(ccs + 0x158, 4, env)
-    m.store(ccs + 0x164, 4, 1)
-    m.store(ccs + 0x168, 4, frame_end)
-    m.store(ccs + 0x17E, 2, 0x48)
-    if task in STREAM15:
-        m.hooks[g.sym("GetSubstAdrsF__8ccStreamFPCci")] = \
-            lambda mm, this, name, *a: names.get(g.cstr(name)) or stand_in(g.cstr(name))
-    else:
-        m.hooks[g.sym("GetSubstAdrsF__8ccStreamFPCci")] = lambda mm, this, name, *a: names.get(g.cstr(name), 0)
-    tscb = g.malloc(m, 0x54)
-    m.store(tscb + 0x14, 4, ccs)
-    m.store(g.sym("eventExTscb"), 4, tscb)
-    m.store(g.sym("eventExNum"), 4, 0)
-    for name in ("__dt__7ccLayerFv", "__dt__8ccScFadeFv"):
-        m.hooks[g.sym(name)] = lambda mm, *a: 0
-
-    # The task's end: ccDeleteThread does not come back (some tasks
-    # breathe forever after it).
-    class TaskEnd(Exception):
-        pass
-
-    def delete_thread(mm, *a):
-        raise TaskEnd
-    m.hooks[g.sym("ccDeleteThread__FP6ccTscb")] = delete_thread
-
-    def set_tex(mm, sprite, *a):
-        mm.store(sprite + 0xB0, 8, SKILL_TEX0)
-        mm.store(sprite + 0xB8, 8, 0)
-        return 0
-    m.hooks[g.sym("SetTex__8ccSpriteFPcPci")] = set_tex
-    # ccSprite::MakePacketStr draws nothing while fontTex is unset (the
-    # game has set it long before any stream).
-    m.store(g.sym("fontTex"), 4, 1)
-    impure = m.load(g.sym("_impure_ptr"), 4)
-
+    run = EffectTask(func, frame_end,
+                     {k: [(p, cue_objs[(k, i)]) for i, p in enumerate(c)] for k, c in cues.items()},
+                     parts=PART_FILES.get(task) if task in STREAM15 else None, follow=task == "str0580")
     head = ("stream 2's Func_str0001" if task == "str0001" else f"{stem}'s {func.split('__')[0]}")
     lines = [f"# tools/test_stream_rs.py effects{'' if task == 'str0001' else ' ' + task}: {head} run in eemu, "
              "one pass a game frame.",
@@ -1174,103 +1368,35 @@ def effects(task="str0001"):
         lines += [f"cue {k} {p} {cue_objs[(k, i)]}" for k in sorted(cues) for i, p in enumerate(cues[k])]
     else:
         lines += [f"cue {k} {p}" for k in sorted(cues) for p in cues[k]]
-    last = {"draws": None, "step": 0}
-    layer_views = {}
+    last = {"draws": None}
 
-    def breath(mm, *a):
-        k = last["step"]
-        gs = GsModel()
-        arena["at"] = PACKET_ARENA
-        lay = m.load(g.sym("root__7ccLayer"), 4)
-        order = []
-        while lay:
-            order.append(lay)
-            lay = m.load(lay, 4)
-        for lay in reversed(order):                              # AddAll: ascending priority
-            grp = m.load(lay + 8, 4)
-            head = m.load(grp + 4, 4)
-            m.store(grp + 4, 4, 0)
-            m.store(grp + 8, 4, 0)
-            if not head:
-                continue
-            v = m.load(lay + 0x2C, 4)
-            gs.layer(struct.unpack_from("<h", m.mem, lay + 4)[0], m.load(v + 0x220, 8))
-            layer_views[lay] = v
-            for kind, payload in dma_chain(m.mem, head):
-                if kind == "data":
-                    for name, value in gif_writes(vif_direct(payload)):
-                        gs.write(name, value)
-            gs.flush()
-        rn = m.load(impure + 168, 8)
-        # What the pass did besides its packets: the hit marks it started,
-        # and the view's divZ when it changed.
-        extra = list(marks)
-        del marks[:]
-        dz = m.load(view + 0x25C, 4)
-        if dz != last.get("divz"):
-            # Stream 15's tasks set it before their first pass.
-            if k > 0 or task in STREAM15:
-                extra.append(f"divz {dz:08x}")
-            last["divz"] = dz
-        if gs.lines == last["draws"]:
-            lines.append(f"step {k} rand {rn} same")
+    def on_step(step):
+        if step.lines == last["draws"]:
+            lines.append(f"step {step.k} rand {step.rand} same")
         elif hashed:
-            text = "".join(x + "\n" for x in gs.lines).encode()
-            lines.append(f"step {k} rand {rn} {len(gs.lines)} {fnv(text):016x}")
+            text = "".join(x + "\n" for x in step.lines).encode()
+            lines.append(f"step {step.k} rand {step.rand} {len(step.lines)} {fnv(text):016x}")
         else:
-            lines.append(f"step {k} rand {rn}")
-            lines.extend(gs.lines)
-        lines.extend(extra)
-        last["draws"] = gs.lines
+            lines.append(f"step {step.k} rand {step.rand}")
+            lines.extend(step.lines)
+        last["draws"] = step.lines
+        # What the pass did besides its packets: the hit marks it started,
+        # and the view's divZ when it changed (stream 15's tasks set it
+        # before their first pass).
+        lines.extend(step.marks)
+        if step.divz is not None and (step.k > 0 or task in STREAM15):
+            lines.append(f"divz {step.divz:08x}")
         # Stream 15's parts: each ccEff::Draw and ccObj::Draw of the pass.
-        if parts:
-            if hashed:
-                text = "".join(x + "\n" for x in parts).encode()
-                lines.append(f"parts {len(parts)} {fnv(text):016x}")
-            else:
-                lines.extend(parts)
-            del parts[:]
-        # The next frame: PlaySceneMain has drawn frame k + 1 and read the
-        # one after (held at frameEnd); the gap frames draw nothing, and the
-        # second one's DelSceneObject ends the task.
-        k += 1
-        last["step"] = k
-        if task == "str0580" and k > frame_end:
-            # str0580 is followed: in the frame after the one it ends on
-            # (as the port sets the next scene up, at once) the next scene's
-            # ccSetStreamDemoThread sets param[1] 1, then 2 (eventExTscb and
-            # eventExTscb2 are this task's), and the task passes four more
-            # times before it ends.
-            m.store(tscb + 0x18, 4, 2)
-            return 0
-        if k > frame_end + 1:
-            # DelSceneObject's state, and the next scene's
-            # ccSetStreamDemoThread ending the task (param[1]), which is
-            # all some tasks (Func_str0150) look at.
-            m.store(ccs + 0x17E, 2, 0x08)
-            m.store(tscb + 0x18, 4, 1)
-            return 0
-        m.store(ccs + 0x164, 4, min(k + 1, frame_end))
-        for i, p in enumerate(cues.get(k, [])):
-            num = m.load(g.sym("eventExNum"), 4)
-            if num < 8:
-                note = g.sym("eventExNoteTbl") + 24 * num
-                m.mem[note:note + 24] = bytes(24)
-                m.store(note + 4, 4, 0x8010)
-                m.store(note + 8, 4, p)
-                m.store(note + 16, 4, note_obj(cue_objs[(k, i)]))
-                m.store(g.sym("eventExNoteParamTbl") + 4 * num, 4, p)
-                m.store(g.sym("eventExNum"), 4, num + 1)
-        return 0
+        if step.parts and hashed:
+            text = "".join(x + "\n" for x in step.parts).encode()
+            lines.append(f"parts {len(step.parts)} {fnv(text):016x}")
+        else:
+            lines.extend(step.parts)
 
-    m.hooks[g.sym("Breath__6ccTscbFi")] = breath
-    try:
-        g.call(func, (tscb,), limit=4_000_000_000)
-    except TaskEnd:
-        pass
+    steps = run.run(on_step)
     with open(out_path, "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"{out_path}: {len(lines)} lines, {last['step']} steps")
+    print(f"{out_path}: {len(lines)} lines, {steps} steps")
 
 
 # The subtitles: ccEventStream's window ------------------------------------------
@@ -1311,13 +1437,18 @@ def scenes_of(num, p):
     return scenes
 
 
+# The frames with nothing drawn between a scene and one that follows it: one
+# where the old scene has gone, one where the next is set up.
+HANDOVER = 2
+
+
 def stream_schedule(num, p):
     """(frames, {step: [(event, param)]}, {steps where the next scene is set
     up}) over the stream's scenes as the port steps them: scene frame j of
-    a scene that starts after `o` frames on step o + j; a following scene
-    set up on its predecessor's last step (DecodeThread, priority 27, runs
-    before the event task's pass; its ccSetStreamDemoThread sets eventMsg
-    to -2)."""
+    a scene that starts after `o` frames on step o + j. A scene that follows
+    is set up HANDOVER steps after its predecessor's last (DecodeThread,
+    priority 27, runs before the event task's pass; its
+    ccSetStreamDemoThread sets eventMsg to -2), and draws from the next."""
     notes, resets, offset = {}, set(), 0
     scenes = scenes_of(num, p)
     for i, stem in enumerate(scenes):
@@ -1326,6 +1457,7 @@ def stream_schedule(num, p):
             notes.setdefault(offset + s, []).extend(v)
         offset += frame_end
         if i + 1 < len(scenes):
+            offset += HANDOVER
             resets.add(offset)
     return offset, notes, resets
 
@@ -1365,7 +1497,7 @@ def subtitles(full=None):
     lines = ["# tools/test_stream_rs.py subtitles: ccEventStream(num, 1)'s window run in eemu over the",
              "# stream's own notes (0x8001 / 0x8011 through ccSetStreamDemoNote), one loop pass a game frame.",
              "# run NUM STRWINMODE PARODY SKIP FRAMES: step K is the pass of the frame the stream draws its",
-             "#   K-th frame on (its scenes' frames one after another; FRAMES + 1, + 2 the two blank frames",
+             "#   K-th frame on (its scenes' frames, two blank between them; FRAMES + 1, + 2 the two blank frames",
              "#   after the last scene); after the last, the call returns,",
              "#   ccEventStream closes the window and draws no more. SKIP: WaitEnd's skip on that step",
              "#   (the stream then returns after one blank frame).",

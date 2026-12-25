@@ -12,7 +12,6 @@ piney-data.workspace = true
 piney-render.workspace = true
 piney-input.workspace = true
 piney-desktop.workspace = true
-piney-demo = { path = "../piney-demo" }
 
 [features]
 # Records the top page's calls for tools/test_toppage_rs.py (see trace.rs).

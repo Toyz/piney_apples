@@ -8,8 +8,8 @@
 use std::io::{BufRead, Write};
 
 use piney_data::volume::Volume;
-use piney_demo::fade::ScFade;
 use piney_demo::pause::{self, Call, Pause};
+use piney_desktop::draw::fade::ScFade;
 use piney_probe::Command;
 
 /// One frame: whether the game plays, the pause flag, whether a pad is
@@ -77,7 +77,7 @@ fn main() {
             .collect();
         let held = p.as_ref().map_or(&fade, |q| &q.fade);
         let elems: Vec<String> =
-            held.elm.iter().map(|e| format!("[{},{},{},{},{}]", e.status, e.cnt, e.tcnt, e.col0, e.col1)).collect();
+            held.elems.iter().map(|e| format!("[{},{},{},{},{}]", e.status, e.cnt, e.tcnt, e.col0, e.col1)).collect();
         writeln!(
             out,
             "{{\"calls\":[{}],\"str\":[{}],\"fade\":[{}],\"tasks\":{},\"event\":{}}}",

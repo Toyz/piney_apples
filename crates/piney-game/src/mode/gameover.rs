@@ -11,14 +11,15 @@ use std::sync::Arc;
 use glam::{Mat4, Vec4};
 use piney_data::archive::Archive;
 use piney_data::names;
+use piney_data::volume::Volume;
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::{Anm, Ctx};
 use piney_desktop::draw::view::View;
 use piney_render::{Cmd, Frame, Rgba};
 use piney_world::event::gameover::{GameOverNoise, ViewFrame};
 
-use crate::host::field_host::ScFade;
 use crate::mode::Event;
+use piney_desktop::draw::fade::ScFade;
 
 /// `ccThGameOver`'s first wait: 180 `Breath`s, then one more before the
 /// noise's first `Main`.
@@ -69,6 +70,7 @@ pub struct GameOverTask {
     /// `ccGame::CheckSceneReplace()` for the scene Kite fell in, which
     /// `ccSndGameOver` reads.
     replaced: bool,
+    volume: Volume,
 }
 
 /// What a frame of the game over asks of the area.
@@ -81,7 +83,7 @@ pub struct Step {
 }
 
 impl GameOverTask {
-    pub fn new(archive: Option<Arc<Archive>>, replaced: bool) -> GameOverTask {
+    pub fn new(volume: Volume, archive: Option<Arc<Archive>>, replaced: bool) -> GameOverTask {
         GameOverTask {
             phase: Phase::Start,
             noise: None,
@@ -90,6 +92,7 @@ impl GameOverTask {
             over: None,
             archive,
             replaced,
+            volume,
         }
     }
 
@@ -113,7 +116,7 @@ impl GameOverTask {
             // ccGameOverNoise made, drawing the bands from rand).
             Phase::Start => {
                 events.push(Event::SoundGameOver { replaced: self.replaced });
-                self.noise = Some(GameOverNoise::new(rand));
+                self.noise = Some(GameOverNoise::new(self.volume, rand));
                 self.phase = Phase::Wait(1);
             }
             Phase::Wait(n) => {

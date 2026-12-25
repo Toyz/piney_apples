@@ -445,17 +445,6 @@ impl FogRow {
     pub fn ambient(&self) -> [f32; 3] {
         self.ambient_bits().map(f32::from_bits)
     }
-
-    /// The GS fog value VU1 writes at depth `w` (255 no fog, 0 all fog):
-    /// `clamp(fogB + fogA * w, fMin, fMax)` with `ccDrawEnv::SetFog`
-    /// (main 0x00105820) making it run from 255 at `near` to
-    /// `2.55 * (100 - max)` at `far`.
-    pub fn fog_value(&self, w: f32) -> f32 {
-        let f_min = 2.55 * (100.0 - self.max);
-        let f_max = 2.55 * 100.0;
-        let t = (w - self.near) / (self.far - self.near);
-        (f_max + (f_min - f_max) * t).clamp(f_min, f_max)
-    }
 }
 
 /// A `dungeonFog*` table: one row per dungeon type 0-3 (plain), type - 4

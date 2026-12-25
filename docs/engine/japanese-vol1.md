@@ -3,7 +3,7 @@ title: How Japanese Vol. 1 differs
 status: partial
 volumes: INFJ
 covers: INFJ SLPS_251.21, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0015cce0 ccKanji::Disp, 0x0015bc40 ccGetExtendedCode, 0x001aada0 ccEvent::CheckOperate, 0x00171a90 ccSaveData::Init, 0x001723a0 ccSaveData::NewGame, 0x00179a30 ccSndStreamCtrl, 0x002fd1e0 streamTbl, 0x002fefd0 streamTblp, 0x002f8320 seData, 0x001a1850 ccEvent::Execute, 0x001aa310 ccEvent::DispInfo, 0x00193ff0 ccLoadDispInit, 0x00194cc0 ccLoadDisp::allDisp, 0x00195110 ccLoadDisp::serverDisp, 0x0015ec70 cameraMain, 0x0015f780 cameraPosCalc, 0x0015fe80 cameraSetEyeLevel, 0x001ac9d0 ccThCameraExecute; gcmn 0x0053cbe0 ccPlayer::ControlMove, 0x0053d4a0 ccPlayer::AnimCtrl, 0x0053fa10 ccPlayer::CameraPosSet, 0x00542970 ccSpcChar::HitCheck, 0x005427c0 ccSpcChar::ConditionAdjustment, 0x004cdef0 ccCheckTargetRange, 0x004cd9d0 ccSelectTarget, 0x004bbaa0 ccMerchan::main, 0x00519a50 ccChar::Draw, 0x003fbe40 ccFellow::Main, 0x004bc490 ccRtownPC::ccRtownPC, 0x004bd000 ccRtownPC::move, 0x004bd460 ccRtownPC::main, 0x004bd5e0 ccRtownPC::normalMode, 0x004bdf10 ccRtownPC::eventMode, 0x004c88a0 ccNavi::RouteSearchByMap, 0x0058aaa0 rtpcChatTbl2, 0x0058ab00 rtpc1ChatTbl, 0x0052fa50 ccAI::ChatCommandHealPlz, 0x0053add0 ccAI::SelectAttackSkill, 0x005393f0 ccAI::Reconnoiter, 0x005357e0 ccAI::ReadSysMsg, 0x0052b590 ccAI::ActInTown, 0x0052d000 ccAI::FollowPlayer, 0x005316d0 ccAI::ChatMessageModify, 0x003fe7c0 ccFellow::Attack, 0x005404b0 ccPlayer::Attack, 0x004c9b20 ccNavi::PathFindingInDungeon, 0x0052e510 ccAI::MoveP2P, 0x0052c9c0 ccAI::ManualControl, 0x0053b390 ccSkillDamageValue; main 0x001bb100 ccEffectCtrl::Main, 0x001ca3a0 effSkillTornadeSmoke, 0x001c9870 effSkillTornadeRings, 0x001cb630 effSkillTornadeThunder, 0x001cb8f0 effSkillChargeObject, 0x001c7710 effSummonsRing, 0x001c7990 effSummonsElement, 0x001c7b50 effSummonsShockWave, 0x001c7ed0 effSmmonsFragment, 0x00159830 ccSprite::MakePacketStr; gcmn 0x004cf3d0 ccEntryFlyFont, 0x004cf4b0 ccEntryFlyFontNum, 0x0042d690 ccMagicCircle::main, 0x00520ff0 ccSkill::Main, 0x00524e90 ccSkill::FallSystem, 0x00524950 TornadoSystem, 0x00525440 ConvergenceSystem, 0x00525b60 UpheavalSystem, 0x005263d0 SummonsSystem, 0x00433cf0 ccBoss::Main, 0x004340a0 ccBoss::Affect, 0x004359b0 ccBoss::SelectTarget, 0x0044bb70 ccBoss01::OnDataDrainAtk, 0x004373e0 ccBossCam::CamMain, 0x0043e230 ccBossEffDead::Draw, 0x004d2090 ccMenuCtrl::Disp, 0x003f36c0 BOOK::PadControl08, 0x004c42c0 setDog, 0x004c32b0 ccPGuso::evoActAdult, 0x004c5a40 ccThPucciguso, 0x004c5d60 ccPuccigusoExit, 0x004c6b60 ccPucciguso::ControlMove, 0x00543cb0 ccSPC::Wakeup
-worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744, 745, 746, 747, 748, 750
+worklog: 722, 724, 725, 726, 728, 729, 730, 731, 732, 734, 735, 736, 739, 740, 741, 742, 743, 744, 745, 746, 747, 748, 750, 759
 ---
 
 # How Japanese Vol. 1 differs
@@ -528,6 +528,7 @@ sets `hackFlag` 3 for every field and dungeon while it lasts.
 | thunder | sound 41 | 236 |
 | what crosses the sky | servers 0 to 2 | 0 to 4 |
 | the length of its shadow | twice its height | three times |
+| what is far off (`WORLD_MAN`'s two samplings, 0x001957f8) | in blocks of 2 pixels from 3,000 on and 4 from 6,000, at alpha 0x30 | [soft](field.md), from copies a quarter and an eighth the size, at 0x48 |
 
 **Skeith's arena** (gcmn 0x003e8670): the clouds stand still, and the reflection
 is one of the objects (type 2 in `EA_MODELTABLEB0`, America's 0) on their layer.
@@ -1069,6 +1070,21 @@ has no case for `str1280` and none that switches to battle music
 `DataDrainMenu` (gcmn 0x004e3b50) knows three targets by number, 0 to 2
 (scenes 18, 37 and 44), and plays the large one for any other.
 
+**What a scene's effect task draws** is Infection's
+([the effect tasks](stream.md#notes-subtitles-and-effects)), but:
+
+- The feedback is half a pixel lower and to the right: its `MakePacket`
+  (0x001069f0) puts the strip down without America's half pixel off
+  (0x00106d70).
+- `ccView::SetFrame` (0x00104990) keeps the clip box as it works it out,
+  7167/16 at the right and 2271.9998 at the bottom, where America rounds
+  it. The inversion covers a sixteenth of a pixel less.
+- **A member drained** (`str9104`) is not letterboxed, has no fog and no
+  skill's name over it.
+- **The feedback of the drain movies' `str9101`** vanishes when it should
+  fade: its cue 5 gives the fade a length of 0x808080 frames, its own
+  colour (0x00181c5c), where America gives 60.
+
 ## The staff roll
 
 `ccThStaffRollCtrl` is America's ([the staff roll](desktop.md#the-staff-roll))
@@ -1191,7 +1207,8 @@ the tools that read it: `test_tables_rt.py`, `test_evscript.py`, `test_ccs.py`,
 piney-sound's own tests against `tools/sound_ee.py`, `tools/iopemu.py` and
 `tools/test_stream_rs.py music` (the driver, the voices, the skill words, the
 music around the streams). The streams' tables and the gate's scene, the
-story's and Parody Mode's: `test_stream_rs.py`; the staff roll:
+story's and Parody Mode's: `test_stream_rs.py`; the scenes' effect tasks:
+`test_stream_tasks_rs.py`; the staff roll:
 `test_staffroll_rs.py`. They run with `PINEY_VOLUME=infection-jp`.
 
 The story plays off screen from the first mail to the staff roll:

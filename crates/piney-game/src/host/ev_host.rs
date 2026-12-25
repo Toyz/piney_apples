@@ -23,8 +23,9 @@ use piney_fieldui::menus::talk::SpcItem;
 use piney_render::Frame;
 
 use crate::host::field_host::{FieldState, SceneChange};
-use crate::host::stream::{FileList, StreamPlayer};
+use crate::host::stream::{FileList, Place, StreamPlayer};
 use crate::mode::Event;
+use piney_desktop::draw::fade::ScFade;
 
 /// The scripts' `stream` (`ccEventStream(num, 1)`, [`crate::host::stream`]): the
 /// disc it plays from and DATA.BIN for its pictures (None: streams count as
@@ -503,6 +504,7 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
                         true
                     }
                     None => {
+                        self.st.fade_def = p.screen();
                         self.stream.player = None;
                         self.st.log("stream done".into());
                         false
@@ -521,12 +523,16 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
         let Some(iso) = self.stream.iso.clone() else { return };
         let (game, list) = self.world.stream_game(self.st);
         let data = self.stream.data.clone();
+        let place = Place { list, screen: self.st.fade_def };
         let state = self.world.state_mut();
         let started = usize::try_from(num)
             .map_err(|_| format!("stream {num}"))
-            .and_then(|n| StreamPlayer::event(&iso, data.as_deref(), n, state, game, list, &mut self.st.events));
+            .and_then(|n| StreamPlayer::event(&iso, data.as_deref(), n, state, game, place, &mut self.st.events));
         match started {
-            Ok(p) => self.stream.player = Some(p),
+            Ok(p) => {
+                self.st.fade_def = ScFade::default();
+                self.stream.player = Some(p);
+            }
             Err(e) => tracing::warn!("events: {e}; counted as played"),
         }
     }

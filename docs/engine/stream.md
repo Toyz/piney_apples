@@ -3,7 +3,7 @@ title: In-engine streams
 status: partial
 volumes: INF, MUT
 covers: INF SLUS_202.67:0x0013af10 ccMorpher::Modify, 0x00169690 ccSetFileListTown, 0x001697a0 ccSetFileListField, 0x001698b0 ccSetFileListDungeon, 0x00169a20 ccSetFileListDesktop, 0x0013a440 ccModel::Init, 0x00348580 alphaBlendTbl, 0x001695a0 ccThExecuteStream, 0x00198da0 ccRequestLoadStream, 0x00198ee0 ccStreamInit, 0x00198fc0 ccStreamLoadPlay::RequestStrPlay, 0x00199690 searchPreLoad, 0x00198330 ReadThread, 0x00198830 DecodeThread, 0x00197f40 WaitEnd, 0x00198250 CheckPause, 0x00198220 ResetPause, 0x0019aaf0 ccGetStreamFrame, 0x0019ab80 ccGetStreamAdrs, 0x0030ef90 streamTbl, 0x003102f0 streamTblE, 0x0030b950 strSndTbl, 0x00159620 ccCdInit, 0x00143890 ccStream::Init, 0x001443b0 DecodeSetup, 0x00149e10 DecodeIndexSection, 0x001476c0 CompleteIndexChunkAdrs, 0x00147a60 CompleteChunk, 0x0014c200 Decode_Clump, 0x0014cb80 Decode_ExtObj, 0x0014c8f0 Decode_Obj2, 0x0014c5d0 Decode_Layer, 0x0014d440 Decode_Light, 0x0014ddb0 Decode_Pcm, 0x00148640 InitScene, 0x0013c5e0 ccClump::Init, 0x0013b5c0 ccObj::Init, 0x00149450 PlayScene, 0x001494c0 PlaySceneMain, 0x00149730 EndScene, 0x00149790 ResetScene, 0x00155d10 ccRingBufferTh::OpenData, 0x00155dd0 OpenBufferData, 0x00155e60 OpenBuffer, 0x0014ded0 DecodeFrameSection, 0x0014e1b0 DecodeFrameChunk, 0x0014e950 DecodeF_Obj, 0x0014ece0 DecodeF_Camera, 0x001385a0 ccCam::SetMatrix_PosRotXYZDebug, 0x0014eef0 DecodeF_Ambient, 0x0014ef80 DecodeF_DistantLight, 0x0014f6a0 DecodeF_OmniLight, 0x0014e5b0 DecodeF_Material, 0x0014e6e0 DecodeF_Morpher, 0x0014f830 DecodeF_Note, 0x0014e4a0 DecodeF_Pcm, 0x00148400 ccStreamDrawLayerList::Draw, 0x0013f220 ccObj::Draw, 0x00138380 ccCoord::_SetLWMatrix, 0x00138490 _GetTransparency, 0x00138120 SetMatrix_PosRotZYXScale, 0x00105900 ccDrawEnv::SetLightMatrix, 0x00139830 ccOmniLight::CheckRange, 0x00139170 ccDistantLight::CheckRange, 0x001389b0 ccCreateLight, 0x00139060 ccLightGrp::AddGrp, 0x001092f0 ccPcmSound::Open, 0x00109640 PlayThread, 0x0017d190 ccSndStreamCtrl, 0x0017caa0 ccSndStreamSE, 0x00184340 ccSetStreamDemoNote, 0x001979c0 ccSetStreamDemoThread, 0x0034f420 StreamDemoFuncTbl, 0x001885d0 Func_str0001, 0x0034e370 fogt, 0x0030bd80 fogOffObj, 0x00144630 ccStream::GetSubstAdrsF, 0x00101ad0 ccMatchIndex, 0x0013b970 ccObj::SetRenderState, 0x00105890 ccDrawEnv::SetFog, 0x00106170 ccRasterNoize::Init, 0x001061e0 ccRasterNoize::SetYH, 0x00106280 ccRasterNoize::SetY, 0x001062d0 ccRasterNoize::SetTex, 0x00106320 ccRasterNoize::SetNoize, 0x001063d0 ccRasterNoize::MakePacket, 0x00108a10 ccMakePacketDrawBuffTrans, 0x001089c0 iFuncDrawBuffTrans, 0x001038d0 ccGetBuffAdrs, 0x00106b20 ccBufferSampling::Init, 0x00106bb0 ccBufferSampling::SetReflex, 0x00106dd0 ccBufferSampling::MakePacket, 0x00106d20 iFuncBuffSampling0, 0x00106890 ccBufferReverce::MakePacket, 0x0015fb80 ccScFade::SendPacket, 0x00160400 ccScFade::EntryFade, 0x00160510 ccScFade::DeleteFade, 0x0034b380 ccFadeGIFtag, 0x00133a38 rand, 0x00133a20 srand, 0x0010a5f0 ccSystem::Ctrl, 0x0010ac40 ccSystem::SwapDoubleBuffer, 0x0010ad40 ccSystem::SetScreenModeMain, 0x0015a5c0 ccThControl, 0x00159d40 ccTscb::GoThread, 0x001b5670 ccEventStream, 0x003112f0 evStrMsgTbl, 0x00311510 evStrMsgTblp, 0x00184440 ccGetStreamDemoMsg, 0x0015f860 ccKanjiStrSeparate, 0x0015c210 ccSprite::Trans, 0x00189e10 Func_str0300, 0x0034e3a0 Func_str0300's cue table, 0x001950b0 Func_str0120, 0x0034f350 Func_str0120's cue table, 0x0034f320 hitRot0120a, 0x001cc620 effHitMarkStr, 0x0014f830 DecodeF_Note, 0x00106890 ccBufferReverce::MakePacket, 0x00199f00 ccRequestLoadStreamGateHack, 0x0019a0e0 ccStreamLoadPlay::RequestStrPlayGH, 0x0030e1a0 str7000TblPre, 0x0030e1d0 str7000TblTown, 0x0030e2b0 str7000TblTownC, 0x0030e390 str7000TblAfter, 0x0030f1b0 str7000Out, 0x001919f0 Func_str0090, 0x00194410 Func_str0110, 0x001961c0 Func_str0130, 0x00104ae0 ccView::SetFrame, 0x00189320 Func_str0150, 0x0018abb0 Func_str0240, 0x0018b700 Func_str0250, 0x001ce220 effTransferStr, 0x0034e3d0 hitRot0240, 0x0034e450 hitRot0250, 0x00377cf8 fogObj0150, 0x00106bb0 ccBufferSampling::SetReflex, 0x001923b0 Func_str0301, 0x001938d0 Func_str0305, 0x00192e80 Func_str0350, 0x0018c780 Func_str0570, 0x00196c00 Func_str0610, 0x0034f310 hitRot0301, 0x0034e460 Func_str0570's cue table, 0x00377d10 fogOffObj (str0350), 0x00377d18 fogObj0610, 0x0034e150 charHeightTbl, 0x00184460 Func_str8000, 0x0034e250 Func_str8000's cue table, 0x00186af0 Func_str9000, 0x0034e2e0 Func_str9000's cue table, 0x0034e200 bossSkillNameTbl, 0x00186210 Func_str9001, 0x00185e30 Func_str9001sub, 0x0034e2b0 Func_str9001sub's cue table, 0x0015c2f0 ccSprite::SetTex, 0x0015aed0 ccSprite::MakePacketStr, 0x00187ad0 Func_str7100, 0x0034e310 Func_str7100's cue table, 0x00185170 Func_str8800, 0x0034e280 Func_str8800's cue table, 0x0018e340 Func_str0580, 0x001904a0 Func_str0581, 0x0018d7e0 ccObjPart0580::Ctrl, 0x0018d8a0 ccObjPartCreate0580::Ctrl, 0x0018dee0 ccEffPart0580::Ctrl, 0x0018dfc0 ccEffPart0580::Create, 0x00184220 ccStrPart::~ccStrPart, 0x00184320 ccStrPart::Ctrl, 0x00184150 ccEventObj::SetObj, 0x0034eb60 eventObjTbl_0580, 0x0034f1f0 eventObjTbl_0581, 0x0030bda0 p0580, 0x0030be00 p0580_1, 0x0030be60 p0580_2, 0x0030bf20 p0580_3, 0x0030bec0 p0580_4, 0x00377d00 p0580_0, 0x00377d08 str0581Fog, 0x0030bf60 fogOffObj (str0581), 0x0034e490 rockScaleTbl, 0x00102190 ccRotate, 0x00106bf0 ccBufferSampling::SetShade, 0x0013f3b0 ccObj::CheckBoundingBox; INF demo.prg:0x004066b0 PlayOpeningStream; INF desktop.prg:0x00407100 Audio_control::SimplePlayStream; INF MODULES/SEWORDS.IRX:0x0800 strPcmFunc; MUT SLUS_205.62:0x0019c140 Func_str0710, 0x00187960 the text block constructor, 0x00187ac0 its fade, 0x00187bd0 SetText, 0x00366e30 eventObjTbl_0710, 0x00366ea0 its cue jump table, 0x00367210 StreamDemoFuncTbl, 0x0018c280 Func_str7100, 0x00188e30 Func_str8800, 0x0018e5c0 Func_str0300; OUT SLUS_205.63:0x001a30b0 ccStreamLoadPlay::ReadThread, 0x001a3430 GzipDecodeThread, 0x001a3570 DecodeThread, 0x00155a30 ccUngzip::Decode, 0x001a2b60 the ccsTbl entry
-worklog: 52, 131, 136, 376, 388, 389, 617, 747
+worklog: 52, 131, 136, 376, 388, 389, 617, 747, 759
 ---
 
 # In-engine streams
@@ -389,22 +389,28 @@ param into `eventExNoteParamTbl` while `eventExTscb` is set and
 The effect tasks (`StreamDemoFuncTbl` 0x0034f420, 8-byte records: name,
 function; the scene's name with a trailing `p` dropped, `str7Nxx` for N 0-4
 read as `str7N00`, `str88xx` as `str8800`, `str8Nxx` for N 1-3 as
-`str8000`): `str7100`, `str8000`, `str8800`, `str0001`, `str0090`,
-`str0110`, `str0120`, `str0130`, `str0150`, `str0240`, `str0250`,
-`str0300`, `str0301`, `str0305`, `str0350`, `str0570`, `str0580`,
-`str0581`, `str0610`, `str9101`, `str9104`, `str9102`. A found one starts
-as `ccStartThread(fn, 96, 2048)` with `param[0]` the `ccStream`, and becomes
-`eventExTscb`; the next `ccSetStreamDemoThread` sets the old one's
-`param[1]` (+0x18) to 1, which ends it at its next loop check, and
-`eventExTscb2`'s to 2 (`Func_str0580` outlives its scene until then). Ported:
-`str0001` (below), `str0120` and `str0300` ([streams 5 and
-10](#streams-5-and-10s-effect-tasks)), `str0090`, `str0110`, `str0130`,
-`str0150`, `str0240`, `str0250`, `str0301`, `str0305`, `str0350`,
-`str0570` and `str0610` ([streams 3, 4, 6 to 9 and 11 to
-16](#streams-3-4-6-to-9-and-11-to-16s-effect-tasks)); stream 15's
-`str0580` and `str0581` ([stream 15](#stream-15s-effect-tasks));
-`str8000`, `str9102`, `str9104`, `str9101`, `str7100` and `str8800` ([the
-drain streams and the rest](#the-drain-streams-effect-tasks)): every one.
+`str8000`). Infection's lists 22: `str7100`, `str8000`, `str8800`,
+`str0001`, `str0090`, `str0110`, `str0120`, `str0130`, `str0150`,
+`str0240`, `str0250`, `str0300`, `str0301`, `str0305`, `str0350`,
+`str0570`, `str0580`, `str0581`, `str0610`, `str9101`, `str9104`,
+`str9102`; each later volume keeps the ones before it and adds its own
+([the later volumes'](#the-later-volumes-effect-tasks)). A scene the
+table does not name has no task. A found one starts as
+`ccStartThread(fn, 96, 2048)` with `param[0]` the `ccStream`, and becomes
+`eventExTscb`; how it ends when another scene follows is [the
+hand-over](#from-one-scene-to-the-next).
+
+**The port** (`piney_stream::script`): nearly every task is the same loop
+over a list of its own, so each is a row, `Script` (the scenes it is named
+for, its frame, its fog, what it does at the start, at set scene frames
+and on its cues), and `Scripted` is the loop. The rows are
+`crates/piney-stream/src/script/table.rs`, in the order of their scenes,
+with each function's address. Four with parts flying about are written
+out: `str0580` and `str0581` (`ending.rs`), `str0710` (`opening.rs`) and
+`str1070` (`circling.rs`). Which scenes a disc's table names, its hit
+marks' rotations, its texts and its banners are read from the disc
+(`tables::stream`: `effect_tasks`, `hit_rots`, `task_texts`,
+`skill_names`).
 
 The hit marks of streams 5, 8, 9 and 11 and the transfers of streams 7,
 12, 14, 15 and 16 (`effHitMarkStr`, `effTransferStr`: `ccEffect`s on
@@ -603,7 +609,10 @@ pixels, off XYOFFSET (0x7000, 0x7200):
   (y + i) mod 32, frame row y + ((y + i) mod 32). A band can start below
   row 416 (y reaches 449) or above row 0: its copy then takes rows past the
   draw buffer (the other buffer's top, or the Z buffer), shown where the
-  wrapped rows fall inside the frame.
+  wrapped rows fall inside the frame. From Japan's Vol. 4 on (America's
+  Mutation, Outbreak and Quarantine with it) neither happens: `SetYH` and
+  `SetY` pull a band up to end at row 448, and a copy that would pass the
+  frame's last row is taken 32 rows higher (MUT main 0x0010684c).
 - **Fade** (`ccScFade::SendPacket`): its element layer is 0, so it sends
   on `fontLayer` (240): the `SetTag` state (TEST ALWAYS, ZBUF masked,
   ALPHA 0x44, PABE 0, FBA 0) and per element `ccFadeGIFtag` (0x0034b380:
@@ -698,8 +707,7 @@ switch the inversion off and a feedback on. Stream 5's cues, in order: 5,
 1-6, 11-16, 21-26, 31-36 and 41-46 (each x1, x3, x5, x2, x4, x6), 51, 55,
 7, 8, 52, 56, 999.
 
-**The port** (`piney_stream::effect`: `Ctrl`, `Str0120`, `Str0300`,
-`Task`): as `Func_str0001`'s; a hit mark comes out as a request with the
+**The port**: as `Func_str0001`'s; a hit mark comes out as a request with the
 object's world position and the rotation (`Request::HitMark`), and the
 `divZ` change as `Request::DivZ`. The marks are `ccEffect`s the stream's
 `ccThEffectStr` would run (drawn by the stream's effects when the player
@@ -798,10 +806,9 @@ task's layer (100); the noise bands' texture is set to (896, 0) after
   (`sceVu0RotMatrixZ(m, m, roll)`), then sets the translation, so the
   picture turns about the view's centre.
 
-**The port**: `Str0090`, `Str0110`, `Str0130`, `Str0150`, `Str0240`,
-`Str0250`, `Str0301`, `Str0305`, `Str0350`, `Str0570`, `Str0610`. A transfer comes out as `Request::Transfer` (not drawn), the
-hit marks as `Request::HitMark`. `Ctrl::framed` keeps the
-frame (`piney_desktop::draw::view::Frame`), and the bands, the feedback and
+**The port**: a transfer comes out as `Request::Transfer`, a hit mark as
+`Request::HitMark`. `Ctrl::framed` keeps the frame
+(`piney_desktop::draw::view::Frame`), and the bands, the feedback and
 the inversion take their scissor, clip box and scales from it
 (`piney_desktop::draw::noiz::EffView`); the fade draws over its rectangle
 (`piney_desktop::draw::fade::draw_rect`). The scene's `frame` gives its
@@ -1073,8 +1080,9 @@ above, on the task's layer (100), with stream 15's walker and puffs
   +0x288 where the step stops, +0x28c the lines in use, +0x290 20 and
   +0x294 24 (the width per byte and the line height). The constructor
   (0x00187960) makes each slot's `ccKanji`; the task puts them on a layer
-  of priority 1000 with `sysLayer`'s view, colour `ccSpriteColorTable[2]`,
-  alpha 0.
+  of priority 1000 with `sysLayer`'s view, in the large letters (`ccKanji`
+  +0xd4: 2, MUT 0x0019c670; Japan's discs 1, which is their large size, MUTJ
+  0x00195db8), colour `ccSpriteColorTable[2]` (0x0019c86c), red, alpha 0.
 - **`SetText(s)`** (0x00187bd0) empties the old lines, then splits `s` at
   `\n` into at most ten lines of at most 40 bytes, line `i` at (0, 24 i).
 - **The fade** (0x00187ac0), each frame: nothing while the step is 0;
@@ -1133,7 +1141,7 @@ of Mutation's `charHeightTbl` (main 0x00365b40: 0 160, 6 180, 15 165, 17
 | `str0932` (0x001a1cb0) | fog (200, 4000, 0, 60, 0x0019140a) | 1700 `SetFog(0, 0, 0, 0, 0)` | 899 black; digits 1, 2 noise, 5 `SetReflex(1.02, 0, 0x48808080)`, 6 off |
 | `str1040` (0x001a2880) | two text blocks | shades (below) | 700-730 a text; 709-739 its fade out; 800, 801, 809, 819, 829 fades |
 | `str1041` (0x001a4930) | black for a frame | 2 black out over 30 | 899 black; 800 nothing; digits (0x00366f30) 1 noise and `SetReflex(1.02, 0, 0x40808080)`, 2-4, 5 `SetReflex(1.015, 0, 0x48808080)`, 6 off |
-| `str1050` (0x001a5640) | | | 9, 7 transfers (180, 210); 899 black; digits (0x00366f50) 1-4, 5 `SetReflex(1.01, 0, 0x48808080)`, 6 off |
+| `str1050` (0x001a5640) | | | 7, 9 transfers (180, 210); 899 black; digits (0x00366f50) 1-4, 5 `SetReflex(1.01, 0, 0x48808080)`, 6 off |
 | `str1090` (0x001a8570) | | | 500, 501 transfers (160, 165); 900-950 white out over 6; 809-859 to 0x60 black over 40; 869 black at once; digits 5 `SetReflex(1.01, 0, 0x30808080)`, 6 off |
 | `str9204`-`str9206` (0x001a92a0) | `Func_str9000`'s letterbox and fog | | the cue itself (0x00367030): 1-4, 5 `SetReflex(1.01, 0, 0x58808080)` with a fade over 60 ready, 6 fading |
 
@@ -1151,7 +1159,10 @@ current block from stream 31's subtitle records 16 to 19 (MUT main
 0x00327640 and Parody Mode's 0x00327ec0, at `evStrMsgTbl[31]` + 192), then
 place and fade it in as cue 700 does; 709, 719, 729 and 739 fade it out
 and make the other block current. The blocks fade and draw after the
-`Ctrl`'s packets. Its shades by scene frame:
+`Ctrl`'s packets, in the opening's letters; their colour is the entry of
+`ccSpriteColorTable` in +0x14, 2 here (0x001a2ea0) and in the later volumes'
+constructor (OUT 0x00188278, QUA 0x00188328), and no task changes it. Its
+shades by scene frame:
 
 ```text
 340             310, 620, colour 0x00808080; their alpha from 0 to 96 over
@@ -1196,8 +1207,8 @@ above 200 and out of view (`CheckBoundingBox`) it is gone. The shades:
 261 two at 500 and 1000 (7, 6); 505 one at 3100; 636 two at 2500 and
 5000 (8, 7); 781 two at 8500 and 11050; 932 none. Cues: 899 black over
 the frames left; 1-4 noise and inversion; 5, 15, 25 `SetReflex(1.01, 0,
-0x40808080)` with a fade over 10 ready; 6, 16, 26 fading. Outbreak's
-`Func_str1070` is other code, not read.
+0x40808080)` with a fade over 10 ready; 6, 16, 26 fading. Outbreak's and
+Quarantine's `Func_str1070` do the same.
 `str9201` and `str9301` run `Func_str9101`'s (0x00189ed0).
 
 `str7100`, `str8800` and `str0300` carry no Infection name on Mutation,
@@ -1207,6 +1218,94 @@ Infection's instruction for instruction, with the same calls and the same
 `eventExNoteTbl` / `eventExNoteParamTbl` bytes. The only differences are
 the data addresses and the cue jump tables (0x00365d20, 0x00365c90,
 0x00365db0), whose every entry is moved by the function's own shift.
+
+## The later volumes' effect tasks
+
+Outbreak's table adds the scenes below to Mutation's, and Quarantine's adds
+more. All keep the `ccStrEffectCtrl` and the pass of the tasks above. What
+each does is its row in `script/table.rs`; this is what they are for.
+
+| task | what it has |
+| --- | --- |
+| **from Mutation on** | |
+| `str3010`-`str3040` (MUT 0x001a9e70) | hit marks; a feedback that breathes between cues 5 and 6 (below) |
+| `str9203`, `str9303`, .. `str9703` (MUT 0x0018b790) | the bosses' fog, a feedback fading over 15, white fades |
+| `str9207`, `str9304`, `str9408`, `str9505`, `str9604`, `str9706`, `str9824` | `Func_str9000`: a member drained |
+| `str9202`, `str9302`, .. `str9702` | `Func_str8000` |
+| `str9201`, `str9301`, .. `str9801` | `Func_str9001` |
+| `str9902` (MUT 0x001aaa90), `str9912`, `str9922`, `str9932` | the drain letterbox and a banner each: `bossSkillNameTbl`'s rows 1 to 4 |
+| `str9903` (MUT 0x001ab660) | the feedback on and off at nine scene frames |
+| **from Outbreak on** | |
+| `str1195`, `str1795` (OUT 0x0019a770) | a feedback fading over 50 |
+| `str1200` (0x0019aa00), `str1430` (0x0019cf30) | texts of their own, fades between them |
+| `str1210` (0x0019b160), `str1250` (0x0019b6d0), `str1460` (0x0019d6d0), `str1620` (0x0019f400) | a fog, transfers |
+| `str1270` (0x0019bbd0), `str1280` (0x0019c1a0) | a fog and the shades; `str1270` hit marks |
+| `str1310` (0x0019c420), `str1492` (0x0019dd20), `str1500` (0x0019e1c0) | the shades, changed by scene frame |
+| `str1420` (0x0019c9e0), `str1610` (0x0019eeb0) | the bosses' fog; `str1610` switches it off and on |
+| `str3001` (0x001a0b10), `str3110` (0x001a0db0), `str3111` (0x001a1160), `str3200` (0x001a16a0) | fogs and shades; `str3111` transfers, `str3200` hit marks |
+| `str9504` (0x0019f880) | the drain letterbox, banner row 5 |
+| `str9913`, `str9923` (0x001a0640) | a feedback at scene frame 498, fading from 517 |
+| **on Quarantine** | |
+| `str1800` (QUA 0x0019fe60) | a text |
+| `str1930` (0x001a03a0), `str1931` (0x001a0ba0), `str1980` (0x001a1980) | shades and feedbacks by scene frame |
+| `str1940` (0x001a15f0) | transfers |
+| `str2020` (0x001a24c0) | eleven texts, the picture flickering under each (below) |
+| `str2021` (0x001a2ec0), `str2062`-`str2065` (0x001a4790 on), `str2070` (0x001a5400) | white carried from one scene to the next on `scFadeDef` (below) |
+| `str2030` (0x001a30c0), `str2032` (0x001a3c00), `str2060` (0x001a3f00), `str2061` (0x001a4200) | feedbacks and fades |
+| `str2031` (0x001a35f0) | the same; it outlives its scene as `Func_str0580` does |
+| `str3340` (0x001a8380), `str3420` (0x001a88a0), `str3430` (0x001a8c50), `str3440` (0x001a8ff0), `str3450` (0x001a94c0) | fogs and shades |
+| `str9705` (0x001a5800) | the drain letterbox, banner row 6 |
+
+What Infection's tasks do not do:
+
+- **Resampled shades** (Mutation's tasks have them too). `SetShade(0, 896,
+  0, n, n, z, colour)` draws the picture back from a copy 2^n texels wide
+  and high: 256 and 128 (8 and 7), or 128 and 64 (`Shade::small`). The
+  second's depth is a multiple of the first's.
+- **The shades' own fade.** Over so many frames their alpha runs from one
+  value to another.
+- **Texts.** A task's own table of texts, four lines each, and Parody
+  Mode's beside it. Cue 700 puts the next one in the free block of two,
+  709 fades out the one up. Past the last text the lines are empty.
+- **The breath** (`str3010`): each pass the feedback's angle grows by 4
+  degrees, and its alpha is 0x60 plus 16 times the angle's sine.
+- **The flicker** (`str2020`): a flash from white at 0x40 over 40 frames,
+  first after 25 frames, then again after `rand() % 6 + 2`.
+- **`scFadeDef`**, the game's own screen fader, drawn on `fontLayer`. A
+  task empties it (`ccScFade::Init`) and starts a fade on it, so white can
+  stay up while one scene goes and the next comes. What is left on it when
+  the stream ends stays on the screen of the place that played it, until
+  that place's own set-up empties it.
+
+`str1492`'s cue 5 gives the feedback's fade a colour, 0x808080, for its
+length: when it starts, the feedback is at alpha 0 at once.
+
+## From one scene to the next
+
+The decoder's thread calls `ccEndStreamDemoThread` when a scene is over,
+skipped or not, and `ccSetStreamDemoThread` when the next is set up (INF
+0x00198a18, 0x00198a58, 0x00198cc8):
+
+- the first sets `eventExTscb`'s `param[1]` to 1. An ordinary task leaves
+  its loop without another pass; `Func_str0580` and Quarantine's
+  `Func_str2031` turn their feedback off, make themselves `eventExTscb2`
+  and go on passing, with no cues;
+- the second sets the scene view's `divZ` to 1000, starts the next scene's
+  task, and sets `eventExTscb2`'s `param[1]` to 2, after which the old
+  task passes three more times.
+
+So between two scenes there are two frames with nothing of either: one
+where the old scene is gone, and one where the new one is set up. What a
+task that outlives its scene has on the screen (`Func_str0580`'s white)
+covers them.
+
+A note on a scene's frame 0 comes with frame 1's: `PlaySceneMain`
+(0x001494c0) reads both frames, breathes, and hands the notes out
+(0x00149600) before it draws frame 1. So the task meets it in its second
+pass.
+
+**The port**: `Phase::Handover` and `Tail`. The game's reading time in
+between is not modelled.
 
 ## The drain streams' effect tasks
 
@@ -1254,11 +1353,11 @@ the data addresses and the cue jump tables (0x00365d20, 0x00365c90,
   It is `Func_str8000`, except that its 5 is `SetReflex(1.005, 0,
   0x60808080)` and it has no 55 of its own (jump table 0x0034e280).
 
-**The port**: `Str8000`, `Str9000`, `Str9001`, `Str7100` and `Str8800`.
+**The port**:
 
 - **The banner's texture** is `DATA.BIN`'s, not the stream's. The player
-  gives it as `Options::skill_names` (`SkillNames`: the texture and palette
-  objects and the height). `piney-game`'s `StreamPlayer` does, for the
+  gives it as `Options::skill_names` (`SkillNames`: the row, the texture
+  and palette objects and the height). `piney-game`'s `StreamPlayer` does, for the
   drain and event streams.
 - **The banner** is a `piney_desktop::draw::sprite::Sprite` mask on layer 101.
 - **`stream_shot --banner`** gives it too.
@@ -1284,8 +1383,8 @@ all fog. VU1 fogs each vertex of an object whose `fogSW` has bit 3 (as
 and `fMax` at view depth `w`, towards `FOGCOL` (the colour's low three
 bytes, R low).
 
-**The port**: `Scene::fog` (`SceneFog`) and `Scene::fog_off`. Each model
-carries the terms as `piney_render::DepthFog`, and the renderer gives each
+**The port**: `Scene::fog` and `Scene::fog_off`. Each model carries the
+terms as `piney_render::DepthFog`, worked out in the EE's own arithmetic, and the renderer gives each
 vertex its `F` by its depth as VU1 does (render.md).
 
 ## Skipping
@@ -1436,8 +1535,8 @@ hooked:
   pattern, scale, transparency and colour, a rock's model and `lwMatrix`;
 - each note's object, for the transfer.
 
-`Func_str0580` gets `param[1]` 2 in the step after its scene's last frame,
-and `Func_str0581` 1 with the scene gone after its gap frame.
+`Func_str0580` gets `param[1]` 1 in the step after its scene's last frame
+and 2 in the next, and `Func_str0581` 1 with the scene gone after its gap frame.
 `crates/piney-stream/tests/ending.rs` runs the port's tasks over the same
 cues and stand-ins, and plays stream 15 for real:
 
@@ -1446,6 +1545,25 @@ cues and stand-ins, and plays stream 15 for real:
 | `Func_str0580` | all 1,950 passes of `str0580` (and after it): 1,534 primitives (noise, the feedbacks with their offset, the white fade), 89,116 part draws (200 puffs, 138 rocks) | as above, by hash; `rand` after each pass; the part draws each pass, by hash; the `divZ` it sets |
 | `Func_str0581` | all 3,218 passes of `str0581`: 9,177 primitives (the shades, the feedbacks timed and at depth, noise, the inversion, the fades), 2,131 part draws | as above; the transfer's object and height |
 | stream 15 | `Stream` over the scene's own objects, to the end | `Func_str0580`'s primitives and `rand` to `str0580`'s last frame, its cues, the `divZ` of both tasks, the one transfer |
+
+`tools/test_stream_tasks_rs.py` holds every task of a disc against its own
+code, with no fixture (`PINEY_VOLUME` names the disc, `PINEY_TASKS` some
+scenes). `crates/piney-stream/examples/task_probe.rs` plays every stream
+that has a scene with a task (the four written out run alone over their
+scene's cues); the function the disc's own table names then runs in eemu
+as `effects` does, over the same cues. Each pass's primitives, `rand`, hit
+marks, transfers, words (their place, letters and colour), part draws, fog,
+`divZ` and `scFadeDef` must agree, through the hand-over to the next scene
+and the last passes of a task that outlives its own. That the words reach
+the frame is `crates/piney-stream/tests/words.rs`'s to hold:
+
+| disc | scenes | passes |
+| --- | --- | --- |
+| Infection, either region | 32 | 42,008 |
+| Mutation, either region | 63 | 96,011 |
+| Outbreak, either region | 92 | 151,990 |
+| Quarantine | 131 | 215,380 |
+| Japan's Vol. 4 | 130 | 215,027 |
 
 `tools/test_stream_rs.py subtitles` writes
 `crates/piney-stream/tests/subtitle_fixture.txt`: `ccEventStream(num, 1)`
@@ -1519,12 +1637,6 @@ and the port matches every step.
   transparency and colour; a rock's model and matrix), not as packets:
   `ccEff::Draw` and `ccObj::Draw` are hooked. The port draws a puff through
   `piney_effect::eff::Eff` and a rock as the scene's models are drawn.
-- Stream 15's switch: the port sets `str0581` up in the step after
-  `str0580`'s last frame, so `Func_str0580` sees `param[1]` 2 at once. The
-  game's loading between the scenes takes frames the port does not model.
-  `str0581`'s note on its frame 0 (cue 900, a fade from white over 45) is
-  never given by the check, which queues a step's cues after the pass
-  before it; the port's stream gives it to the task's second pass.
 - The fog's pixels are not checked: the check is of the packets. The
   GS's bilinear filter at the feedback's bottom edge (texture rows 447 and
   448, the next VRAM) and what a noise band's copy reads past the draw
@@ -1535,9 +1647,7 @@ and the port matches every step.
   state; the check starts both at the boot value 1.
 - The task's timing is from the thread priorities and the code, not a run
   of the game: its first pass one frame before the scene's first, its last
-  in the first gap frame. With a scene that another follows (flag 4) the
-  old task's last frames are not modelled (except `Func_str0580`'s, which
-  outlives its scene).
+  in the first gap frame.
 - How many frames the reading and decoding take before the first frame and
   between scenes (the port has none), and where `ccGetStreamFrame` falls
   within a frame against the caller's task.

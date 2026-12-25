@@ -6,6 +6,7 @@
 //! one frame of `ccGameOverNoise::Main`: its draws, sounds, flash and
 //! sysLayer's view frame.
 
+use piney_data::volume::Volume;
 use piney_desktop::draw::noiz::Noiz;
 use piney_render::Cmd;
 
@@ -82,9 +83,9 @@ impl GameOverNoise {
     /// `ccGameOverNoise::ccGameOverNoise` (`InitData`, 0x005175d0): the
     /// `ccNoiz` made (its bands from newlib's `rand`), the picture whole
     /// (512 x 384), the noise at phase 1.
-    pub fn new(rand: &mut dyn FnMut() -> i32) -> GameOverNoise {
+    pub fn new(volume: Volume, rand: &mut dyn FnMut() -> i32) -> GameOverNoise {
         GameOverNoise {
-            noiz: Noiz::new(rand),
+            noiz: Noiz::new(volume, rand),
             cnt: 0,
             started: false,
             tv: 0,
@@ -270,7 +271,7 @@ mod tests {
     #[test]
     fn the_television_switches_off() {
         let mut rand = from(vec![]);
-        let mut n = GameOverNoise::new(&mut rand);
+        let mut n = GameOverNoise::new(Volume::Inf, &mut rand);
         let mut cc = from(vec![]);
         let mut frames = 0;
         let mut flashes = Vec::new();

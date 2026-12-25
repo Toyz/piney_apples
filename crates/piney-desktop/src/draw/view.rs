@@ -6,6 +6,7 @@
 //! drawn around (2048, 2048): XYOFFSET_1 is (0x7000, 0x7200) in 12.4.
 
 use glam::{Mat4, Vec4};
+use piney_data::volume::Volume;
 use piney_render::Scissor;
 
 use piney_data::vu0::{M4, to_mat4};
@@ -162,13 +163,14 @@ impl Frame {
     }
 
     /// `bboxClipMin` / `bboxClipMax` x and y: the frame's corners in GS
-    /// pixels, rounded (`fptoui(0.5 + v)`).
-    pub fn bbox(&self) -> ([f32; 2], [f32; 2]) {
+    /// pixels, rounded (`fptoui(0.5 + v)`) but on Japan's Vol. 1
+    /// (InfJp SLPS_251.21:0x00104990), whose bottom is then 2271.9998.
+    pub fn bbox(&self, volume: Volume) -> ([f32; 2], [f32; 2]) {
         use crate::eef::{add, div, from_int, mul};
         let xs = div(from_int(SCREEN_W as i32), LOGICAL_W);
         let ys = div(from_int(SCREEN_H as i32), LOGICAL_H);
         let (x, y) = self.origin();
-        let r = |v: f32| trunc_u(add(0.5, v)) as f32;
+        let r = |v: f32| if volume.first() { v } else { trunc_u(add(0.5, v)) as f32 };
         ([r(x), r(y)], [r(add(x, mul(self.w, xs))), r(add(y, mul(self.h, ys)))])
     }
 }
@@ -259,7 +261,7 @@ mod tests {
         let f = Frame { x: 0.0, y: 48.0, w: 512.0, h: 288.0, cx: 256.0, cy: 192.0, ax: 0.75, ay: 0.75 };
         assert_eq!(f.centre().0, 2048.0);
         assert_eq!(f.centre().1.to_bits(), 0x4503_7fff);
-        assert_eq!(f.bbox(), ([1792.0, 1880.0], [2304.0, 2216.0]));
+        assert_eq!(f.bbox(Volume::Inf), ([1792.0, 1880.0], [2304.0, 2216.0]));
         assert_eq!(f.layer().scissor, Scissor { x0: 0, x1: 511, y0: 56, y1: 391 });
         // Agent-checked in eemu: the game's own SetFrame leaves these, and
         // the default's scy one ulp under 2048.
