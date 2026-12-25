@@ -316,6 +316,13 @@ pub struct FieldUi {
     /// Not the game's: the minimap's share of [`FieldUi::hud_scale`] (0.5
     /// to 1). The field UI does not draw the minimap; the area's map reads it.
     pub minimap_scale: f32,
+    /// Not the game's: equipment a tier above what a party member wears in
+    /// its slot, and wearable by them, names in the parameters' up-colour
+    /// in the item list; a piece on a member's status names the down-colour
+    /// when the player carries such an upgrade for it, the up-colour when
+    /// it is the best owned (the `upgrade_indicator` setting; off is the
+    /// game's).
+    pub upgrade_indicator: bool,
     texts: Texts,
     textures: Textures,
     fonts: Fonts,
@@ -364,6 +371,7 @@ impl FieldUi {
             ctrl,
             hud_scale: 1.0,
             minimap_scale: 1.0,
+            upgrade_indicator: false,
             texts,
             textures,
             fonts,
@@ -470,6 +478,7 @@ impl FieldUi {
             req: &mut self.requests,
             count,
             frame_rate: FRAME_RATE,
+            upgrade_indicator: self.upgrade_indicator,
             target: world.target.clone(),
             target_prev: world.target_prev.clone(),
         };
@@ -649,6 +658,7 @@ impl FieldUi {
             req: &mut self.requests,
             count,
             frame_rate: FRAME_RATE,
+            upgrade_indicator: self.upgrade_indicator,
             target,
             target_prev,
         };
@@ -858,6 +868,7 @@ impl FieldUi {
             req: &mut self.requests,
             count: 0,
             frame_rate: FRAME_RATE,
+            upgrade_indicator: self.upgrade_indicator,
             target: world.target.clone(),
             target_prev: world.target_prev.clone(),
         };

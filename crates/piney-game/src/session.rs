@@ -111,6 +111,10 @@ pub struct Session {
     /// Not the game's: the HUD's size ([`Mode::set_hud`]), handed to the
     /// field UI every frame.
     hud: crate::mode::Hud,
+    /// Not the game's: the equipment tier upgrades in the comparison
+    /// colours ([`Mode::set_upgrade_indicator`]), handed the field UI every
+    /// frame.
+    upgrade_indicator: bool,
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
@@ -307,6 +311,7 @@ impl Session {
             god: false,
             codex: None,
             hud: crate::mode::Hud::default(),
+            upgrade_indicator: false,
             rules: piney_rules::Config::default(),
             looks: piney_render::Looks::default(),
             looks_asked: None,
@@ -484,6 +489,7 @@ impl Session {
                 let ui = a.ui_mut();
                 ui.hud_scale = self.hud.scale;
                 ui.minimap_scale = self.hud.minimap;
+                ui.upgrade_indicator = self.upgrade_indicator;
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -717,6 +723,10 @@ impl Session {
 impl Mode for Session {
     fn set_hud(&mut self, hud: crate::mode::Hud) {
         self.hud = hud;
+    }
+
+    fn set_upgrade_indicator(&mut self, on: bool) {
+        self.upgrade_indicator = on;
     }
 
     fn set_rules(&mut self, config: &piney_rules::Config) {

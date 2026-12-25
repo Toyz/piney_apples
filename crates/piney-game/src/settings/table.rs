@@ -95,6 +95,7 @@ pub enum Key {
     DataDrainMovie,
     TownMap,
     DiscSpeed,
+    UpgradeIndicator,
     KeyUp,
     KeyDown,
     KeyLeft,
@@ -439,7 +440,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 75] = [
+pub const TABLE: [Setting; 76] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -929,6 +930,18 @@ pub const TABLE: [Setting; 75] = [
         "Instant, or the loading screens stay up as long as a PS2 disc at that speed took.",
     )
     .flags(&[Flag::Optional("--dvd", "SPEED", DVD), Flag::Optional("--cdrom", "SPEED", DVD)]),
+    // Not the game's: the equipment tier upgrades in the comparison colours.
+    Setting::new(
+        Key::UpgradeIndicator,
+        "upgrade_indicator",
+        Section::Gameplay,
+        Switch,
+        OFF,
+        "Upgrade hints",
+        "Equipment in the item list a tier above what a party member wears in its slot, and that they may wear, names in the parameters' up-colour; on a member's status a piece names the down-colour when the player carries such an upgrade for it, and on the equipment page each candidate against the piece worn. Off plays as the PS2 game did.",
+    )
+    .flags(&[Flag::Set("--upgrade-indicator", ON)])
+    .live(),
     key(Key::KeyUp, "key_up", "D-pad up", "Also moves the cursor in menus."),
     key(Key::KeyDown, "key_down", "D-pad down", "Also moves the cursor in menus."),
     key(Key::KeyLeft, "key_left", "D-pad left", "Also moves the cursor in menus."),

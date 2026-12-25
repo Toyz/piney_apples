@@ -251,6 +251,7 @@ impl App {
                     self.mode = Box::new(s);
                     self.ring.clear();
                     self.mode.set_hud(self.screen.hud());
+                    self.mode.set_upgrade_indicator(self.run.get(Key::UpgradeIndicator).as_bool());
                     self.apply_rules();
                     self.listen();
                     format!("story {n}")
@@ -310,6 +311,7 @@ impl App {
                 }
             }
             Key::HudScale | Key::MinimapScale => self.mode.set_hud(self.screen.hud()),
+            Key::UpgradeIndicator => self.mode.set_upgrade_indicator(self.run.get(Key::UpgradeIndicator).as_bool()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
@@ -501,6 +503,7 @@ impl App {
         self.volume = booted.volume;
         self.mode = booted.mode;
         self.mode.set_hud(self.screen.hud());
+        self.mode.set_upgrade_indicator(self.run.get(Key::UpgradeIndicator).as_bool());
         self.apply_rules();
         self.listen();
         self.iso = path;
@@ -2072,6 +2075,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         mode.set_hud(display.hud());
+        mode.set_upgrade_indicator(run.get(Key::UpgradeIndicator).as_bool());
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();
         let mut replay = replay;
@@ -2423,6 +2427,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         launching,
     };
     app.mode.set_hud(app.screen.hud());
+    app.mode.set_upgrade_indicator(app.run.get(Key::UpgradeIndicator).as_bool());
     app.apply_rules();
     app.listen();
     // The console's lines typed, kept between runs in the build's folder.
