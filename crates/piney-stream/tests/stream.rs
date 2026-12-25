@@ -489,9 +489,10 @@ fn later_volumes_play_their_voice_track() {
 }
 
 /// Japan's volumes in Parody Mode: the story's scenes play out of `STR1P.BIN`
-/// (2-16) and `STR2P.BIN` (24-35), each as long as the story's own and spoken
-/// anew, but for stream 10: Kite's one line there has only its caption
-/// changed. Vol. 2's opening (23) and what follows its story are copies.
+/// (2-16), `STR2P.BIN` (24-35) and `STR3P.BIN` (53-65), each as long as the
+/// story's own and spoken anew, but for stream 10: Kite's one line there has
+/// only its caption changed. The openings of Vols. 2 and 3 (23, 52) and what
+/// follows their stories are copies.
 #[test]
 fn parody_modes_scenes_are_the_storys_spoken_anew() {
     use piney_input::Pad;
@@ -516,7 +517,7 @@ fn parody_modes_scenes_are_the_storys_spoken_anew() {
         assert!(s.done(), "{volume}: stream {num}, parody {parody}");
         (frames, voice)
     };
-    let scenes: Vec<(Volume, usize)> = [(Volume::InfJp, 2..=16), (Volume::MutJp, 23..=36)]
+    let scenes: Vec<(Volume, usize)> = [(Volume::InfJp, 2..=16), (Volume::MutJp, 23..=36), (Volume::OutJp, 52..=66)]
         .into_iter()
         .filter(|(v, _)| {
             let here = image(*v).exists() && piney_data::store::has_tables(*v);
@@ -534,7 +535,7 @@ fn parody_modes_scenes_are_the_storys_spoken_anew() {
                 for &(v, num) in scenes.iter().skip(first).step_by(3) {
                     let (story, parody) = (play(v, num, false), play(v, num, true));
                     assert_eq!(story.0, parody.0, "{v}: stream {num}'s frames");
-                    assert_eq!(story.1 == parody.1, matches!(num, 10 | 23 | 36), "{v}: stream {num}'s voice");
+                    assert_eq!(story.1 == parody.1, matches!(num, 10 | 23 | 36 | 52 | 66), "{v}: stream {num}'s voice");
                 }
             });
         }

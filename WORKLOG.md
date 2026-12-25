@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-753 entries: audio 58, battle 201, build 79, content 9, decomp 48, disc 10, engine 81, format 20, iop 4, render 159, save 37, script 75, test 327, tooling 93, ui 159, video 21, volumes 160, world 225. 222 entries still have open questions - [listed below](#still-open).
+756 entries: audio 58, battle 201, build 80, content 10, decomp 48, disc 10, engine 82, format 20, iop 4, render 159, save 38, script 76, test 327, tooling 93, ui 159, video 21, volumes 163, world 226. 222 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -765,6 +765,9 @@ The [reference](docs/README.md) says what is true now.
 | 751 | [Japan's Vol. 2 is played: its story, its saves and the launcher](worklog/0751-japan-s-vol-2-is-played-its-story-its-saves-and-the-launcher.md) | 2026-12-24 | volumes, save, build |
 | 752 | [The upgrade indicator - what it compares, and why by price](worklog/0752-the-upgrade-indicator-what-it-compares-and-why-by-price.md) - *corrected by [753](worklog/0753-the-upgrade-hints-as-a-rule-on-a-hook-any-rule-may-use.md)* | 2026-12-25 | ui |
 | 753 | [The upgrade hints as a rule, on a hook any rule may use](worklog/0753-the-upgrade-hints-as-a-rule-on-a-hook-any-rule-may-use.md) | 2026-12-25 | ui, engine |
+| 754 | [Japan's Vol. 3: its tables, and its program's own rules](worklog/0754-japan-s-vol-3-its-tables-and-its-program-s-own-rules.md) | 2026-12-25 | volumes, content, engine |
+| 755 | [The crisis, the world after the ending, and what else America's discs did that the port did not](worklog/0755-the-crisis-the-world-after-the-ending-and-what-else-america.md) | 2026-12-25 | world, volumes, script |
+| 756 | [Japan's Vol. 3 is played: its saves and the launcher](worklog/0756-japan-s-vol-3-is-played-its-saves-and-the-launcher.md) | 2026-12-25 | volumes, save, build |
 
 ## Still open
 

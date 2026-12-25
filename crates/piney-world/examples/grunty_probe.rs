@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
+use piney_data::volume::Volume;
 use piney_desktop::save::SaveState;
 use piney_probe::Command;
 use piney_world::camera::{Cam, CamList, kind};
@@ -88,7 +89,7 @@ fn anm_name(body: &piney_world::chara::body::Body, p: Option<&piney_world::chara
     }
 }
 
-fn state(g: &Grunty, save: &piney_data::save::SaveData) -> String {
+fn state(g: &Grunty, volume: Volume, save: &piney_data::save::SaveData) -> String {
     let a = if g.has_a { anm_name(&g.core.ch.body, Some(&g.core.ch.play)) } else { "null".into() };
     let b = anm_name(&g.body_b, g.play_b.as_ref());
     let c = match &g.body_c {
@@ -121,8 +122,8 @@ fn state(g: &Grunty, save: &piney_data::save::SaveData) -> String {
         list(g.stuck.old),
         // From Japan's Vol. 3 on a grown one's +0x2c4 names its dummy.
         match g.home_dummy {
-            Some(d) => format!("\"{d}\""),
-            None => g.mark.to_string(),
+            Some(d) if volume.after_inf() => format!("\"{d}\""),
+            _ => g.mark.to_string(),
         },
         list(g.scale),
         g.growth_num,
@@ -252,7 +253,7 @@ fn main() {
                 };
                 g = grunty::set_dog(&mut pen, &mut tw.core.hits, id, 0).unwrap();
                 match &g {
-                    Some(x) => println!("{}", state(x, &save)),
+                    Some(x) => println!("{}", state(x, volume, &save)),
                     None => println!("null"),
                 }
             }
@@ -310,7 +311,7 @@ fn main() {
                     x.drawn.iter().map(|(k, a, s)| format!("[{k},{a},{}]", i32::from(*s))).collect();
                 println!(
                     "{{\"s\":{},\"ev\":[{}],\"notes\":{},\"drawn\":[{}],\"race\":{},\"cams\":{}}}",
-                    state(x, &save),
+                    state(x, volume, &save),
                     ev.join(","),
                     list(notes.iter().map(|n| format!("[{},{}]", n.event, n.param))),
                     drawn.join(","),

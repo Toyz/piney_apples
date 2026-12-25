@@ -6788,6 +6788,13 @@ fn quarantine_story_starts_open_their_event() {
     starts_open_their_event("quarantine");
 }
 
+#[test]
+fn japans_story_starts_open_their_event() {
+    for disc in ["infection-jp", "mutation-jp", "outbreak-jp"] {
+        starts_open_their_event(disc);
+    }
+}
+
 /// Each start point of the disc's story opens its event where it
 /// should, without the story before it playing again.
 fn starts_open_their_event(disc: &str) {

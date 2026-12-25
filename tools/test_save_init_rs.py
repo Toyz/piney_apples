@@ -28,7 +28,8 @@ extension their accessors write (the extension's pointer, the $gp global
 after saveData, set to a buffer of the same pattern as the record).
 
 ConvGameLaterVolumes runs the later volumes' CONVERT carry
-(ccStartEventConvert, ConvGame) on random records against the port's.
+(ccStartEventConvert, ConvGame) on random records against the port's; with
+PINEY_VOLUME one of Japan's from Vol. 2 on, that disc's own.
 
 boot_save and fresh_save are the starting save of the harnesses that
 compare the port's desktop, title, board, field UI and events with the
@@ -432,25 +433,31 @@ class ConvGameLaterVolumes(unittest.TestCase):
         from image import Program
         p = Program(elf, "demo")
         m = self.Machine(p)
-        m.store(gp_ext, 4, EXT)
+        if gp_ext is not None:
+            m.store(gp_ext, 4, EXT)
         m.store(p.symbol_named("saveData").value, 4, SAVE)
         for name in ("SetDisplayOffset__8ccSystemFii", "SetSoundEnv__10ccSaveDataFv", "setCameraCtrlType__Fi"):
             m.hooks[p.symbol_named(name).value] = lambda mm, *a: 0
+        ext = len(record) - SIZE
         m.mem[SAVE:SAVE + SIZE] = record[:SIZE]
-        m.mem[EXT:EXT + EXT_SIZE] = record[SIZE:]
+        m.mem[EXT:EXT + ext] = record[SIZE:]
         m.call(p.symbol_named("ccStartEventConvert__Fv").value, [])
         m.call(p.symbol_named("ConvGame__10ccSaveDataFv").value, [SAVE])
-        return bytes(m.mem[SAVE:SAVE + SIZE]) + bytes(m.mem[EXT:EXT + EXT_SIZE])
+        return bytes(m.mem[SAVE:SAVE + SIZE]) + bytes(m.mem[EXT:EXT + ext])
 
     def test_conv_game(self):
-        for vol, (elf, iso, gp_ext) in LATER.items():
-            elf, iso = os.path.join(ROOT, "work", elf), os.path.join(ROOT, "work", iso)
+        discs = [(v, os.path.join(ROOT, "work", elf), os.path.join(ROOT, "work", iso), g)
+                 for v, (elf, iso, g) in LATER.items()]
+        if volume.JAPAN and not volume.FIRST:
+            discs = [(volume.DISC, ELF, ISO, extension_pointer())]
+        for vol, elf, iso, gp_ext in discs:
             if not (os.path.exists(elf) and os.path.exists(iso)):
                 continue
             rng = random.Random(55)
             records = []
             for k in range(6):
-                b = bytearray(rng.randrange(256) for _ in range(SIZE + EXT_SIZE))
+                size = SIZE + (EXT_SIZE if gp_ext is not None else 0)
+                b = bytearray(rng.randrange(256) for _ in range(size))
                 # partyMemberFlag: none, all, or some of the characters.
                 members = (0, 0xFFFFFFFF, rng.getrandbits(32))[k % 3]
                 struct.pack_into("<I", b, 0x2220, members)

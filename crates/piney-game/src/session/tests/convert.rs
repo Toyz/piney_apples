@@ -137,30 +137,32 @@ fn convert_carries_infection_s_clear_data_into_mutation() {
     }
 }
 
-/// A carried save goes on into the second game's first event, which opens as
-/// event 100 is done and begins before the player can save: from then on the
-/// save tells its own game ([`SaveData::story`]).
+/// A carried save goes on into the later game's first event, which opens as
+/// event 100 (200) is done and begins before the player can save: from then
+/// on the save tells its own game ([`SaveData::story`]).
 #[test]
-fn a_carried_save_goes_on_into_the_second_games_story() {
-    for (prev, volume) in [(Volume::Inf, Volume::Mut), (Volume::InfJp, Volume::MutJp)] {
+fn a_carried_save_goes_on_into_the_later_games_story() {
+    use Volume::{Inf, InfJp, Mut, MutJp, Out, OutJp};
+    for (prev, volume) in [(Inf, Mut), (InfJp, MutJp), (Mut, Out), (MutJp, OutJp)] {
         if ![prev, volume].into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables of {volume}");
             continue;
         }
         let dir = empty_card();
         let mut cleared = SaveState::fresh().save;
-        cleared.set_u8(offset::CLEAR_FLAG, 1);
+        cleared.set_u8(offset::CLEAR_FLAG, prev.number() as u8);
         save_to(&dir, prev, 0, &cleared);
         let Some((mut s, mut pad)) = convert_list(&dir, volume, true) else { continue };
         let save = convert_chosen(&mut s, &mut pad);
         assert_eq!(save.story(), Game::Infection, "{volume}: before its first event");
-        let begun = |s: &mut Session| s.save_mut().is_some_and(|save| save.event_flag(101) != 0);
+        let first = 100 * (volume.number() as usize - 1) + 1;
+        let begun = |s: &mut Session| s.save_mut().is_some_and(|save| save.event_flag(first) != 0);
         let frames = (0..20_000).take_while(|_| {
             press(&mut s, &mut pad, Buttons::NONE);
             !begun(&mut s)
         });
-        assert!(frames.count() < 20_000, "{volume}: event 101 does not begin: {}", Mode::title(&s));
-        assert_eq!(s.save_mut().unwrap().story(), Game::Mutation, "{volume}");
+        assert!(frames.count() < 20_000, "{volume}: event {first} does not begin: {}", Mode::title(&s));
+        assert_eq!(s.save_mut().unwrap().story(), volume.game(), "{volume}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
@@ -170,14 +172,18 @@ fn a_carried_save_goes_on_into_the_second_games_story() {
 /// (clear flag 2, then 3) is taken, and event 200, then 300, is done.
 #[test]
 fn outbreak_and_quarantine_convert_the_part_before() {
-    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
-        eprintln!("skipped: no tables");
-        return;
-    }
-    for (volume, prev) in [(Volume::Out, Volume::Mut), (Volume::Qua, Volume::Out)] {
+    // "Haru" as each region's name entry spells it.
+    let (haru, wide) = (&b"Haru"[..], &b"\x83\x6e\x83\x8b"[..]);
+    let cases =
+        [(Volume::Out, Volume::Mut, haru), (Volume::Qua, Volume::Out, haru), (Volume::OutJp, Volume::MutJp, wide)];
+    for (volume, prev, name) in cases {
+        if ![prev, volume].into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables of {volume}");
+            continue;
+        }
         let dir = empty_card();
         let mut cleared = SaveState::fresh().save;
-        cleared.bytes_mut()[..5].copy_from_slice(b"Haru\0");
+        cleared.bytes_mut()[..5].copy_from_slice(&[name, b"\0"].concat());
         cleared.set_u8(offset::CLEAR_FLAG, prev.number() as u8);
         save_to(&dir, prev, 3, &cleared);
         let Some((mut s, mut pad)) = convert_list(&dir, volume, false) else { continue };
@@ -187,7 +193,7 @@ fn outbreak_and_quarantine_convert_the_part_before() {
             tap(&mut s, &mut pad, Buttons::DOWN);
         }
         let save = convert_chosen(&mut s, &mut pad);
-        assert_eq!(save.cstr(offset::PL_NAME, 24), b"Haru", "{volume}");
+        assert_eq!(save.cstr(offset::PL_NAME, 24), name, "{volume}");
         let event = 100 * (volume.number() as usize - 1);
         assert_eq!(save.event_flag(event) & EVENT_DONE, EVENT_DONE, "{volume}: event {event}");
         let _ = std::fs::remove_dir_all(&dir);

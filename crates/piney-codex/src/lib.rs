@@ -611,7 +611,7 @@ mod tests {
     /// and Outbreak) is worded as the quirk it is, not listed.
     #[test]
     fn wanted_gifts_as_the_code_reads_them() {
-        use piney_battle::rules::item::gift_wanted;
+        use piney_battle::rules::item::{GiftRule, gift_wanted};
         for v in test_volumes() {
             let c = Codex::of(v);
             let f = fieldui::of(v);
@@ -641,7 +641,11 @@ mod tests {
             };
             assert_eq!(blank, want, "{v:?}");
             let gifts = c.items.iter().filter(|i| c.uses(i.id).iter().any(|u| matches!(u, Use::Gift { .. }))).count();
-            assert!(if v.later() { gifts > 5 } else { gifts == 1 }, "{v:?}: {gifts}");
+            let enough = match GiftRule::of(v) {
+                GiftRule::Price => gifts == 1,
+                GiftRule::Weighed => gifts > 5,
+            };
+            assert!(enough, "{v:?}: {gifts}");
         }
     }
 
@@ -777,7 +781,7 @@ mod tests {
             towns.sort_by_key(|&t| t as i32);
             towns.dedup();
             let open = c.servers().len();
-            let want: &[Town] = if v.later() { &Town::ALL[1..open] } else { &[] };
+            let want: &[Town] = if v.after_inf() { &Town::ALL[1..open] } else { &[] };
             assert_eq!(towns, want, "{v:?}");
         }
     }

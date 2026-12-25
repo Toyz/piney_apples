@@ -724,7 +724,7 @@ mod tests {
     use super::testing::{fresh, put, rules, scratch};
     use super::*;
 
-    const PARTS: [Volume; 4] = [Volume::Inf, Volume::Mut, Volume::InfJp, Volume::MutJp];
+    const PARTS: [Volume; 5] = [Volume::Inf, Volume::Mut, Volume::InfJp, Volume::MutJp, Volume::OutJp];
 
     /// The bytes of a character's own record, and its skills.
     fn spc(id: usize) -> Range<usize> {

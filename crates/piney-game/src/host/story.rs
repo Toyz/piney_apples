@@ -200,8 +200,11 @@ impl Announcements {
                     _ => Vec::new(),
                 };
                 l0.extend_from_slice(&piney_desktop::draw::kanji::dec2sjis(self.volume, i32::from(id), 3, 0));
-                l0.extend_from_slice(&self.book[0]);
-                vec![l0]
+                // Japan's Vol. 3 shows `bookItemAddMsg` on a line of its own.
+                match self.volume.region() {
+                    Region::Japan => vec![l0, self.book[0].clone()],
+                    Region::America => vec![[l0, self.book[0].clone()].concat()],
+                }
             }
         }
     }

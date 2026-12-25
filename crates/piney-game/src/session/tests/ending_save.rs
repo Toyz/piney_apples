@@ -434,17 +434,24 @@ fn save_menu_shots() {
 /// to their end, its roll is the field's, and its `staff_roll` grants
 /// wallpapers 77-86 (Outbreak's after its roll 57-66). After menu 8's
 /// cancel the theme plays: on Quarantine once `mode 3`'s desktop is set up.
+/// Japan's endings under the first of the rows.
 #[test]
 fn every_ending_plays_over_no_desktop_theme() {
     use piney_data::volume::Volume;
+    let rows = [15u8, 47, 27];
     let endings = [
-        ("infection", 31, Volume::Inf, None),
-        ("mutation", 116, Volume::Mut, None),
-        ("outbreak", 219, Volume::Out, Some(57..=66)),
-        ("quarantine", 314, Volume::Qua, Some(77..=86)),
+        (31, Volume::Inf, None, &rows[..]),
+        (116, Volume::Mut, None, &rows[..]),
+        (219, Volume::Out, Some(57..=66), &rows[..]),
+        (314, Volume::Qua, Some(77..=86), &rows[..]),
+        (31, Volume::InfJp, None, &rows[..1]),
+        (116, Volume::MutJp, None, &rows[..1]),
+        (219, Volume::OutJp, Some(57..=66), &rows[..1]),
     ];
-    for (disc, n, volume, wallpapers) in endings {
-        for dt in [15u8, 47, 27] {
+    for (n, volume, wallpapers, rows) in endings {
+        let (disc, ok) = (volume.dir(), confirm(volume));
+        let back = if ok == Buttons::CROSS { Buttons::CIRCLE } else { Buttons::CROSS };
+        for &dt in rows {
             let Some(s) = ending_on(disc, n, empty_card(), Some(dt)) else { continue };
             let mut p = Player::hearing(s);
             let (mut first, mut rolled, mut early) = (None, 0u32, None);
@@ -459,7 +466,7 @@ fn every_ending_plays_over_no_desktop_theme() {
                 if volume == Volume::Qua && rolled == 0 && early.is_none() && desktop(&p.s).is_some() {
                     early = Some((p.frames, Mode::title(&p.s)));
                 }
-                p.step(if !rolling && i % 30 == 0 { Buttons::CROSS } else { Buttons::NONE });
+                p.step(if !rolling && i % 30 == 0 { ok } else { Buttons::NONE });
                 if first.is_none() && p.sequences() != [false; 3] {
                     first = Some((p.frames, p.sequences(), Mode::title(&p.s)));
                 }
@@ -479,7 +486,7 @@ fn every_ending_plays_over_no_desktop_theme() {
                 assert_eq!(got, ids.collect::<Vec<_>>(), "{disc}: the staff roll's wallpapers");
             }
             p.wait(40);
-            p.tap(Buttons::CIRCLE);
+            p.tap(back);
             let sq = usize::from(piney_sound::driver::desktop_second(volume, i32::from(dt)));
             let mut after = None;
             for k in 0..900u32 {

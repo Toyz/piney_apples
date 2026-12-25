@@ -1411,10 +1411,10 @@ mod tests {
     /// A Japanese card and slot file go to their own volume: a card of both
     /// regions' saves brings each to its own directory, and a lone slot is
     /// told from Infection's, of the same size, by its name's letters, and
-    /// Vol. 2's from Vol. 1's by its story.
+    /// the later volumes' from Vol. 1's by their story.
     #[test]
     fn a_japanese_save_imports_as_its_own() {
-        if !tables(&[Volume::Inf, Volume::InfJp, Volume::MutJp]) {
+        if !tables(&[Volume::Inf, Volume::InfJp, Volume::MutJp, Volume::OutJp]) {
             return;
         }
         let root = scratch("piney-japan");
@@ -1438,12 +1438,14 @@ mod tests {
         let index = c.read_index(0, 1).unwrap();
         let r = SaveDataInfo::from_bytes(&index[2 * INFO_SIZE..]);
         assert_eq!((r.status, piney_data::tables::sjis::decode(r.name())), (1, "カイト".to_string()));
-        // Vol. 2's first event begun: Vol. 2's, whatever row asks for it.
-        save.set_event_flag(101, 1);
-        fs::write(&lone, save.bytes()).unwrap();
-        let second = [(Volume::MutJp, Some((2, 2)), 1, 0)];
-        assert_eq!(seen(&import(&lone, &card, all).unwrap().brought), second);
-        assert!(import(&lone, &card, Take::Part(Volume::InfJp)).is_err());
+        // A later volume's first event begun: that one's, whatever row asks
+        // for it.
+        for (event, volume) in [(101, Volume::MutJp), (201, Volume::OutJp)] {
+            save.set_event_flag(event, 1);
+            fs::write(&lone, save.bytes()).unwrap();
+            assert_eq!(seen(&import(&lone, &card, all).unwrap().brought), [(volume, Some((2, 2)), 1, 0)]);
+            assert!(import(&lone, &card, Take::Part(Volume::InfJp)).is_err());
+        }
         let _ = fs::remove_dir_all(&root);
     }
 

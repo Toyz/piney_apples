@@ -336,14 +336,14 @@ mod tests {
         assert_eq!(slots(&save, 0), [(0, 10, 2)]);
     }
 
-    /// The discs' own tables: Infection's rows, and from Mutation on one
-    /// more twin blade, heavy axe and staff; Japan's first two have fewer of
-    /// the weapons, the first of the scrolls, talismans and armor as well.
+    /// The discs' own tables: Infection's rows, and from Japan's Vol. 3 on
+    /// one more twin blade, heavy axe and staff; Japan's first two have fewer
+    /// of the weapons, the first of the scrolls, talismans and armor as well.
     #[test]
     fn each_disc_has_its_order() {
         for v in Volume::PLAYED.into_iter().filter(|&v| crate::store::has_tables(v)) {
             let mut want = ORDER;
-            if v.later() {
+            if v.after_inf() {
                 (want[5].1, want[8].1, want[10].1) = (83, 76, 77);
             }
             let japans = match v {

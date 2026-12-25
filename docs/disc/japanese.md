@@ -3,15 +3,16 @@ title: The Japanese discs
 status: partial
 volumes: all
 covers: SLPS_251.21, SLPS_251.43, SLPS_251.58, SLPS_252.02, their DATA/GCMN.PRG and DATA/DATA.BIN; the eight programs' order
-worklog: 719, 720, 721, 722, 745, 749, 751
+worklog: 719, 720, 721, 722, 745, 749, 751, 754
 ---
 
 # The Japanese discs
 
 The four games as they came out in Japan, and how their programs stand to the
-American ones. The port plays Vols. 1 and 2 and knows the others by name ([the
+American ones. The port plays Vols. 1 to 3 and knows the fourth by name ([the
 plan](../../plans/japanese.md)). What differs in the rules is on a page for each:
-[Vol. 1](../engine/japanese-vol1.md), [Vol. 2](../engine/japanese-vol2.md).
+[Vol. 1](../engine/japanese-vol1.md), [Vol. 2](../engine/japanese-vol2.md),
+[Vol. 3](../engine/japanese-vol3.md).
 
 | | Vol. 1 | Vol. 2 | Vol. 3 | Vol. 4 |
 | --- | --- | --- | --- | --- |
@@ -173,9 +174,9 @@ Rules the tables alone show:
 
 ## Unknown
 
-- Which of the rules between American Infection and Mutation Vol. 3 has.
 - Which of Vol. 1's rules follow from these tables and which from code; each
   is read when the port gets it.
-- What Parody Mode's own streams and voices (`STREAM/STR1P.BIN` to
-  `STR4P.BIN`, `VOICE/EVVOL1P.BIN` to `EVVOL4P.BIN`) hold. No American disc
-  has them.
+- What Vol. 4's own streams and voices for Parody Mode (`STREAM/STR4P.BIN`,
+  `VOICE/EVVOL4P.BIN`) hold. On Vols. 1 to 3 they are the story's scenes spoken
+  anew, each as long as the story's
+  (`parody_modes_scenes_are_the_storys_spoken_anew`).

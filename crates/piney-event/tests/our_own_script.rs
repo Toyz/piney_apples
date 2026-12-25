@@ -198,7 +198,8 @@ end
 "#;
 
 /// An item a script gives sorts the bag by the disc's own table: the twin
-/// blade, heavy axe and staff that only Mutation on has stay in it.
+/// blade, heavy axe and staff that only the discs after American Infection
+/// have stay in it.
 #[test]
 fn a_gift_keeps_the_later_discs_items() {
     const LAST: [(i8, i16); 3] = [(0, 82), (3, 75), (5, 76)];
@@ -219,7 +220,7 @@ fn a_gift_keeps_the_later_discs_items() {
             vm.frame(&mut host);
         }
         let got: Vec<(i8, i16)> = host.save.stock(Stock::Bag(0)).map(|h| (h.category, h.id)).collect();
-        let kept: &[(i8, i16)] = if volume.later() { &LAST } else { &[] };
+        let kept: &[(i8, i16)] = if volume.after_inf() { &LAST } else { &[] };
         assert_eq!(got, [&[(10, 0)], kept].concat(), "{volume}");
     }
 }

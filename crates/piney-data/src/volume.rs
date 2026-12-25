@@ -204,7 +204,8 @@ impl Volume {
 
     /// The discs the port plays. The Japanese ones join as each is finished
     /// (`plans/japanese.md`).
-    pub const PLAYED: [Volume; 6] = [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp];
+    pub const PLAYED: [Volume; 7] =
+        [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp, Volume::OutJp];
 
     /// America's four, whose numbers and names the port's code uses.
     pub const AMERICAN: [Volume; 4] = Region::America.volumes();

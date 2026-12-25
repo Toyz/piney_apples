@@ -286,10 +286,10 @@ pub(crate) mod tests {
     /// A Japanese disc is named, and told apart from one the port plays.
     #[test]
     fn a_japanese_disc_is_known_and_not_played() {
-        let id = DiscId { volume: Volume::OutJp, boot: "SLPS_251.58".into(), size: 0, gcmn: 0 };
+        let id = DiscId { volume: Volume::QuaJp, boot: "SLPS_252.02".into(), size: 0, gcmn: 0 };
         let v = Verdict::NotPlayed(id);
         assert_eq!(v.id(), None);
-        let says = "This is Shinshoku Osen, the Japanese Outbreak (SLPS_251.58), which is not supported yet.";
+        let says = "This is Zettai Houi, the Japanese Quarantine (SLPS_252.02), which is not supported yet.";
         assert_eq!(v.message(), says);
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
         let Ok(images) = std::fs::read_dir(&dir) else {

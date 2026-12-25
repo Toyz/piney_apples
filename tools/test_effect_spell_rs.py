@@ -996,7 +996,7 @@ def compare(want, got, what):
     """The first difference of two frames, or None."""
     mask(want)
     mask(got)
-    if FIRST and len(want["elements"]) == len(got.get("elements") or []):
+    if FIRST and "elements" in want and len(want["elements"]) == len(got.get("elements") or []):
         got["elements"] = own(want["elements"], got["elements"])
     for k in want:
         if want[k] != got.get(k):

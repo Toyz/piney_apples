@@ -1739,7 +1739,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 volume_arg = piney_data::volume::Volume::named(&said);
                 if volume_arg.is_none() {
                     tracing::error!(
-                        "--volume wants 1-4 or inf, mut, out, qua (5, 6, infj or mutj for Japan's first two), not {said:?}"
+                        "--volume wants 1-4 or inf, mut, out, qua (5 to 7, or infj, mutj, outj, for Japan's first three), not {said:?}"
                     );
                     return ExitCode::from(2);
                 }

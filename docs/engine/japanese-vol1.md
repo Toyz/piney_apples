@@ -1192,7 +1192,7 @@ piney-sound's own tests against `tools/sound_ee.py`, `tools/iopemu.py` and
 `tools/test_stream_rs.py music` (the driver, the voices, the skill words, the
 music around the streams). The streams' tables and the gate's scene, the
 story's and Parody Mode's: `test_stream_rs.py`; the staff roll:
-`test_staffroll_rs.py`. They run with `PINEY_UNFINISHED=1 PINEY_VOLUME=infection-jp`.
+`test_staffroll_rs.py`. They run with `PINEY_VOLUME=infection-jp`.
 
 The story plays off screen from the first mail to the staff roll:
 `japans_vol_1_whole_story` (piney-game, one of the ignored tests) has the

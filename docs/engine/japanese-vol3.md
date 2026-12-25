@@ -3,6 +3,7 @@ title: How Japanese Vol. 3 differs
 status: partial
 volumes: OUTJ
 covers: OUTJ SLPS_251.58, DATA/GCMN.PRG, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x00160730 cameraMain, 0x00172f80 ccSaveData::Init, 0x00173970 ccSaveData::NewGame, 0x0017c070 ccSndStreamCtrl, 0x0017f130 ccPgBgmInit, 0x001d68d0 ccThEvent, 0x001d7170 ccEntryEventMng, 0x001d7ee0 ccRegisterDifficultyEnemy; gcmn 0x004271f0 EVENTAREAB0::NextStage, 0x00428e50 EVENTAREAB8::MoveDisc, 0x0044b4e0 ROOTTOWN05 constructor, 0x0044d860 ROOTTOWN05::Draw, 0x00480bc0 ccGetCinemaSkillName2, 0x004e0da8 ExMegidCou, 0x004ff490 kyviaCore::KyviaExModeOn, 0x00525400 ccSetMerchant, 0x0054acc0 SystemMenu, 0x0058c560 PgRaceMenu, 0x0058e340 PgRaceMenuDisp, 0x0058e970 PgRaceRankMenuDisp, 0x0059f710 ccUseItemRequest, 0x005a87a0 ccAI::RequestChatCmd
+worklog: 754, 755, 756
 ---
 
 # How Japanese Vol. 3 differs
@@ -142,11 +143,20 @@ present the changes of "Ver. 2.90": the view from Kite's eyes, the race and the
 search. American Outbreak has two of the four posts and sends no mail there,
 since Mutation had already sent it.
 
+`desktop_item` gives its announcement two lines, the wallpaper's name and what
+follows it (`Execute` 0x001c9b10), where American discs join them into one. The
+lines of the townspeople of `npcTbl` rows 54 and 63 (gcmn 0x006f3920, 0x006f8060)
+hold a 0x0B byte in the middle of a word, which the game draws, with the byte after
+it, as one character outside its font.
+
 There are 140 streams, numbered as Mutation's: the gate hack is 113 and the first
 cover of the Ryu Books 118. No event plays 87, 134 or 135 with a rule for the
 music (`ccSndStreamCtrl`, 0x0017c070). The event voices of volume 3 are found in
 a table of its own for the story and one for Parody Mode, the side stories' as on
 Vols. 1 and 2.
+
+Parody Mode's streams are in an archive of their own: `ccCdInit` (0x00159620)
+opens `STR3P.BIN` beside the story's of all three volumes, and no earlier volume's.
 
 ## The save
 
@@ -180,7 +190,11 @@ The airship in Carmina Gadelica sounds number 241 (235 before, 257 after).
 ## Checks
 
 Every harness that runs the disc's own code beside the port takes
-`PINEY_UNFINISHED=1 PINEY_VOLUME=outbreak-jp`.
+`PINEY_VOLUME=outbreak-jp`. The autopilot plays the story from the first mail to
+the staff roll (`japans_vol_3_whole_story`), and each event alone from its own start
+(`japans_vol_3_story_survey`). A save that cleared Vol. 2 comes over by CONVERT
+(`outbreak_and_quarantine_convert_the_part_before`, and `ConvGameLaterVolumes` in
+`test_save_init_rs.py` against the disc's own code).
 
 ## Unknown
 

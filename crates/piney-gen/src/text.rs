@@ -84,9 +84,10 @@ pub fn encode(t: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Text the game shows: printable ASCII, Shift-JIS, the escapes, newlines
-/// and tabs; no control bytes.
+/// and tabs; no control bytes but 0x0B, a line break left inside two of the
+/// townspeople's lines on Japan's Vols. 3 and 4.
 pub fn plausible(b: &[u8]) -> bool {
-    b.iter().all(|&c| c >= 0x20 || c == 0x09 || c == 0x0A)
+    b.iter().all(|&c| c >= 0x20 || matches!(c, 0x09..=0x0B))
 }
 
 /// The game's Shift-JIS bytes as text, checked to encode back to the same

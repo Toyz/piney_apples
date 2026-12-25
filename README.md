@@ -124,9 +124,9 @@ there in Desktop Mode. The save folder can only be changed in Desktop Mode.
 
 To skip the launcher and start a part straight away, give the AppImage
 (or `piney-apples`) the launch option `--start N`, with N from 1
-(Infection) to 4 (Quarantine), or `infection-jp` or `mutation-jp` for the
-Japanese Vols. 1 and 2. In Steam: the game's Properties, Launch Options,
-`--start 1`. It plays as that row's Play does and ends when the
+(Infection) to 4 (Quarantine), or `infection-jp`, `mutation-jp` or
+`outbreak-jp` for the Japanese Vols. 1 to 3. In Steam: the game's Properties,
+Launch Options, `--start 1`. It plays as that row's Play does and ends when the
 game ends.
 
 ![Find discs in Game Mode](docs/images/launcher/deck-find-discs.png)
@@ -157,8 +157,8 @@ to **Clear** to take it off. See [Controls](#controls) and
 
 ## Which discs work
 
-Disc images (`.iso`) of the four North American releases, and of the first two
-Japanese ones:
+Disc images (`.iso`) of the four North American releases, and of the first
+three Japanese ones:
 
 | part | disc |
 | --- | --- |
@@ -168,6 +168,7 @@ Japanese ones:
 | .hack//Quarantine | `SLUS_205.64` |
 | .hack//Kansen Kakudai Vol. 1 (Japan) | `SLPS_251.21` |
 | .hack//Akusei Hen'i Vol. 2 (Japan) | `SLPS_251.43` |
+| .hack//Shinshoku Osen Vol. 3 (Japan) | `SLPS_251.58` |
 
 The Japanese discs play in Japanese, as their own games: Circle confirms and
 Cross goes back, and the rules, menus and foes are those of each release.
@@ -181,7 +182,7 @@ Each disc you add is checked by its own data and named:
 | --- | --- |
 | This is Mutation (SLUS_205.62). | Nothing: it is in, and the build starts. |
 | Needs Infection's disc too | Add Infection's disc as well. Mutation, Outbreak and Quarantine are made with Infection's disc beside them, so the build leaves them out until it is there. |
-| This is Shinshoku Osen, the Japanese Outbreak (SLPS_251.58), which is not supported yet. | Nothing yet: the last two Japanese volumes are being worked on. |
+| This is Zettai Houi, the Japanese Quarantine (SLPS_252.02), which is not supported yet. | Nothing yet: the last Japanese volume is being worked on. |
 | This is a .hack disc of another region (SLES_...); only North American and Japanese discs work for now. | Use a North American or a Japanese disc. PAL discs are planned. |
 | This is .hack//fragment (SLPS_255.27), which is not supported yet. | Nothing yet: fragment comes later. |
 | This is not a .hack disc. | Check that you picked the right file. |
