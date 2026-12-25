@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-759 entries: audio 58, battle 202, build 80, content 11, decomp 48, disc 10, engine 82, format 20, iop 4, render 160, save 38, script 76, test 329, tooling 93, ui 160, video 21, volumes 166, world 226. 223 entries still have open questions - [listed below](#still-open).
+760 entries: audio 58, battle 203, build 80, content 11, decomp 48, disc 10, engine 82, format 20, iop 4, render 160, save 38, script 77, test 329, tooling 93, ui 160, video 21, volumes 167, world 226. 216 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -771,21 +771,15 @@ The [reference](docs/README.md) says what is true now.
 | 757 | [Tsukasa, Subaru and Sora can join on Quarantine](worklog/0757-tsukasa-subaru-and-sora-can-join-on-quarantine.md) | 2026-12-25 | battle, volumes, ui |
 | 758 | [Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) | 2026-12-25 | volumes, content, test |
 | 759 | [Every scene's effects, on every disc, against its own code](worklog/0759-every-scene-s-effects-on-every-disc-against-its-own-code.md) | 2026-12-25 | render, volumes, test |
+| 760 | [The Japanese port's questions that later work had answered](worklog/0760-the-japanese-port-s-questions-that-later-work-had-answered.md) | 2026-12-25 | volumes, script, battle |
 
 ## Still open
 
 - [758. Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) - which voice lines of EVVOL4S.BIN no message plays, and what they were for (one is at 0x1371000)
 - [752. The upgrade indicator - what it compares, and why by price](worklog/0752-the-upgrade-indicator-what-it-compares-and-why-by-price.md) - how the ordering reads in play on the rare trade-off pieces; whether the upper brackets' wider colouring (the...
-- [745. The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) - the staff roll's layout on Vol.
-- [730. How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) - how they are made on Vol.
-- [728. The effects and first spells of Japanese Vol. 1, by its own rules](worklog/0728-the-effects-and-first-spells-of-japanese-vol-1-by-its-own.md) (3 questions) - the elements of the spells of levels 3 and 4 on Vol.
 - [726. The party of Japanese Vol. 1 thinks and fights by its own rules](worklog/0726-the-party-of-japanese-vol-1-thinks-and-fights-by-its-own.md) - the enemies of Vol.
-- [725. Kite and the town's other players on Japanese Vol. 1](worklog/0725-kite-and-the-town-s-other-players-on-japanese-vol-1.md) - how the party's AI behaves on Vol.
-- [724. Japanese Vol. 1's event scripts by its own rules](worklog/0724-japanese-vol-1-s-event-scripts-by-its-own-rules.md) (2 questions) - How Kite's own walk, collision and camera differ on Vol.
-- [722. Japanese Vol. 1 boots into its first town](worklog/0722-japanese-vol-1-boots-into-its-first-town.md) (3 questions) - the 27 instructions of Vol.
 - [721. Japanese Vol. 1's tables, from its own disc alone](worklog/0721-japanese-vol-1-s-tables-from-its-own-disc-alone.md) (2 questions) - which of Vol.
-- [720. A disc is a game, a region and a revision of the engine](worklog/0720-a-disc-is-a-game-a-region-and-a-revision-of-the-engine.md) - which of the rules behind later() Japanese Vol.
-- [719. The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) (2 questions) - where Japanese Vol.
+- [719. The Japanese discs against American Infection: the oldest engine and the nearest](worklog/0719-the-japanese-discs-against-american-infection-the-oldest.md) - how many of Vol.
 - [716. Modern, a second renderer with the meshes kept on the graphics card](worklog/0716-modern-a-second-renderer-with-the-meshes-kept-on-the.md) (2 questions) - what a frame costs a real graphics card: every time here is the CPU's
 - [715. What is on the four discs and never shown](worklog/0715-what-is-on-the-four-discs-and-never-shown.md) (2 questions) - which voice lines no message plays
 - [711. The licences of everything built in, shown in the launcher and shipped with it](worklog/0711-the-licences-of-everything-built-in-shown-in-the-launcher.md) - whether the Windows step of release.yml writes the file as it should: it runs for the first time with the next release.
