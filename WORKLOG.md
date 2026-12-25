@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-751 entries: audio 58, battle 201, build 79, content 9, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 37, script 75, test 327, tooling 93, ui 157, video 21, volumes 160, world 225. 221 entries still have open questions - [listed below](#still-open).
+752 entries: audio 58, battle 201, build 79, content 9, decomp 48, disc 10, engine 80, format 20, iop 4, render 159, save 37, script 75, test 327, tooling 93, ui 158, video 21, volumes 160, world 225. 222 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -763,9 +763,11 @@ The [reference](docs/README.md) says what is true now.
 | 749 | [Japan's Vol. 1 in the launcher, a build for each region](worklog/0749-japan-s-vol-1-in-the-launcher-a-build-for-each-region.md) | 2026-12-24 | volumes, build, save |
 | 750 | [Japan's Vol. 2: its tables and rules, held against its own code](worklog/0750-japan-s-vol-2-its-tables-and-rules-held-against-its-own-code.md) | 2026-12-24 | volumes, battle, world, tooling |
 | 751 | [Japan's Vol. 2 is played: its story, its saves and the launcher](worklog/0751-japan-s-vol-2-is-played-its-story-its-saves-and-the-launcher.md) | 2026-12-24 | volumes, save, build |
+| 752 | [The upgrade indicator - what it compares, and why by price](worklog/0752-the-upgrade-indicator-what-it-compares-and-why-by-price.md) | 2026-12-25 | ui |
 
 ## Still open
 
+- [752. The upgrade indicator - what it compares, and why by price](worklog/0752-the-upgrade-indicator-what-it-compares-and-why-by-price.md) - how the ordering reads in play on the rare trade-off pieces; whether the upper brackets' wider colouring (the...
 - [745. The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) - the staff roll's layout on Vol.
 - [730. How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) - how they are made on Vol.
 - [728. The effects and first spells of Japanese Vol. 1, by its own rules](worklog/0728-the-effects-and-first-spells-of-japanese-vol-1-by-its-own.md) (3 questions) - the elements of the spells of levels 3 and 4 on Vol.

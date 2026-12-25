@@ -313,7 +313,20 @@ fn row_colour(m: &mut MenuCtrl, x: &mut Ctx, it: Item, s: usize, row: i32) -> Op
             let bit = 1u32.wrapping_shl(s as u32);
             m.reverse_head = if grey { m.reverse_head | bit } else { m.reverse_head & !bit };
         }
-        return Some(if grey { 0 } else { 7 });
+        // Not the game's (`upgrade_indicator`): equipment a step above what
+        // a party member wears in its slot names in the up-colour (20), the
+        // one colour for "better" everywhere.
+        let upgrade = !grey
+            && x.upgrade_indicator
+            && (0..=9).contains(&i32::from(it.cat))
+            && crate::menus::equip::upgrade_for_party(x, i32::from(it.cat), i32::from(it.id));
+        return Some(if grey {
+            0
+        } else if upgrade {
+            20
+        } else {
+            7
+        });
     }
     if x.texts.volume.early() {
         return None;

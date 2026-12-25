@@ -736,6 +736,7 @@ mod tests {
                 "state_slot_previous_button",
                 "state_slot_previous_key",
                 "story",
+                "upgrade_indicator",
                 "version",
                 "vsync"
             ]
