@@ -1,8 +1,8 @@
 //! Issue #61: Mutation's Ryu Books played other streams for their covers
 //! (Book I the Altimit boot, II the gate hack, III to VI the drains). The
 //! town played stream 112 + the book, Infection's numbering; `ccThBook`
-//! adds 118 from Mutation on (`book::cover_stream`), whose tables put six
-//! streams before the covers. From the second book on `ccThBook` also
+//! adds 118 from Japan's Vol. 3 on (`book::cover_stream`), whose tables put
+//! six streams before the covers. From the second book on `ccThBook` also
 //! puts the book's palette on the backdrop (`str8800e`'s `MAT_clut`).
 
 use piney_data::names;
@@ -13,7 +13,7 @@ use piney_stream::file::StreamFile;
 use super::fairy_orb::{BookRead, menus, read_ryu_book};
 use super::ride::raw;
 use super::*;
-use crate::host::stream::tests::work_iso;
+use crate::testing::check_disc;
 
 fn in_town(s: &Session) -> bool {
     matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30))
@@ -22,7 +22,7 @@ fn in_town(s: &Session) -> bool {
 /// A new game's town on `v`, playing.
 fn town(v: Volume) -> Option<Session> {
     use crate::session::tests::area15::{hold, start};
-    let iso = work_iso(v)?;
+    let iso = check_disc(v)?;
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let mut s = start(&iso, &archive, None);
@@ -51,7 +51,7 @@ fn read_and_close(s: &mut Session, v: Volume, book: usize) -> (BookRead, Vec<Vec
         if menus(s).is_none_or(|ui| ui.ctrl.book.is_none() && ui.menu_type() == -1) {
             return (r, palettes);
         }
-        pad.read(&raw(if f % 10 == 9 { Buttons::CIRCLE } else { Buttons::NONE }, 128));
+        pad.read(&raw(if f % 10 == 9 { cancel(v) } else { Buttons::NONE }, 128));
         s.step(&pad);
         s.take_events();
     }
@@ -59,15 +59,18 @@ fn read_and_close(s: &mut Session, v: Volume, book: usize) -> (BookRead, Vec<Vec
 }
 
 /// The cover each book plays is its own (`str8801`-`str8808`): the
-/// volume's first cover + the book, 112 on Infection and 118 on the
-/// later volumes, as their `ccThBook`s add.
+/// volume's first cover + the book, as its `ccThBook` adds.
 #[test]
 fn each_ryu_book_plays_its_own_cover() {
     for v in Volume::PLAYED {
-        if work_iso(v).is_none() {
+        if check_disc(v).is_none() {
             continue;
         }
-        let first = if v.later() { 118 } else { 112 };
+        let first = match v {
+            Volume::InfJp => 97,
+            Volume::MutJp | Volume::Inf => 112,
+            _ => 118,
+        };
         for book in 0..8 {
             let mut s = town(v).unwrap();
             let (r, _) = read_and_close(&mut s, v, book);

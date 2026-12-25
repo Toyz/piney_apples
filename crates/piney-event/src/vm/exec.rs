@@ -71,8 +71,11 @@ impl RollCase {
             Game::Infection | Game::Mutation => RollCase { roll: true, wallpapers: None, bgm_ctrl: true },
             Game::Outbreak => RollCase { roll: true, wallpapers: Some(57..=66), bgm_ctrl: true },
             // Quarantine's desktop has no roll: its ending's is the field's
-            // (`ending_kanji`), and no ccSndBgmCtrl follows the save.
-            Game::Quarantine => RollCase { roll: false, wallpapers: Some(77..=86), bgm_ctrl: false },
+            // (`ending_kanji`), and no ccSndBgmCtrl follows the save. Japan's
+            // grants nothing either (QUAJ main 0x001e8138).
+            Game::Quarantine => {
+                RollCase { roll: false, wallpapers: (!volume.japan()).then_some(77..=86), bgm_ctrl: false }
+            }
         }
     }
 }
@@ -860,13 +863,22 @@ impl Vm {
         Step::Done
     }
 
+    /// `game.pauseFlag` written, which no Japanese volume's instructions do:
+    /// they have no pause for an unplugged controller to hold off.
+    fn pause_flag<H: Host + ?Sized>(&self, host: &mut H, on: bool) {
+        if !self.lib.volume.japan() {
+            host.set_pause_flag(on);
+        }
+    }
+
     /// Quarantine's `ending_kanji` (code 169, QUA main 0x001c52e8), playing
     /// only: `game.pauseFlag` 1 (0x001c52fc, never cleared), the player at the origin, `KFED.BIN` and
     /// `KFAED.BIN` read (and freed unread), `ending.ccs` loaded, then
-    /// `STFROLL_VOL4` started (gcmn 0x004f0a30) and waited for.
+    /// `STFROLL_VOL4` started (gcmn 0x004f0a30) and waited for. Japan's
+    /// (QUAJ main 0x001e88a0) alike but for the flag.
     fn ending_kanji<H: Host + ?Sized>(&mut self, host: &mut H, run: &mut OpRun) -> Step {
         if run.step == 0 {
-            host.set_pause_flag(true);
+            self.pause_flag(host, true);
             host.begin(Wait::EndingKanji);
             run.step = 1;
         }
@@ -891,7 +903,7 @@ impl Vm {
         loop {
             match run.step {
                 0 => {
-                    host.set_pause_flag(true);
+                    self.pause_flag(host, true);
                     host.staff_roll_sleep();
                     if case.roll {
                         host.begin(Wait::StaffRoll);
@@ -915,7 +927,7 @@ impl Vm {
                     run.step = 3;
                 }
                 3 => {
-                    host.set_pause_flag(false);
+                    self.pause_flag(host, false);
                     host.set_frame_rate(2);
                     (run.step, run.n, run.v) = match case.wallpapers {
                         _ if host.save().parody_on() => (8, 0, 0),
@@ -1197,9 +1209,9 @@ impl Vm {
                         Place::Desktop => {
                             host.message_close();
                             host.desktop_message_done();
-                            // From Mutation on a ccBreathThread(1) follows
-                            // dtMenu +0x10 (MUT main 0x001c7d68).
-                            if self.lib.volume.later() { 11 } else { 10 }
+                            // From America's Mutation on a ccBreathThread(1)
+                            // follows dtMenu +0x10 (MUT main 0x001c7d68).
+                            if self.lib.volume.after_japan() { 11 } else { 10 }
                         }
                         Place::Field => {
                             host.message_close();
@@ -1387,15 +1399,18 @@ mod tests {
     }
 
     /// Quarantine's `ending_kanji` sets `pauseFlag` and leaves it (QUA main
-    /// 0x001c52fc): only `ccGame::Init` clears it.
+    /// 0x001c52fc): only `ccGame::Init` clears it. Japan's has no such flag.
     #[test]
     fn the_ending_kanji_sets_the_pause_flag() {
-        let lib = std::sync::Arc::new(crate::vm::Library::new(piney_data::volume::Volume::Qua, []));
-        let mut vm = Vm::new(lib);
-        let mut h = PauseWrites { save: SaveData::new(), frame: 0, checks: 0, writes: Vec::new() };
-        let (mut run, mut set_bit) = (OpRun::default(), false);
-        vm.op(&mut h, At { n: 1, b: 0, lv: 2 }, Op::EndingKanji {}, &mut run, &mut set_bit);
-        assert_eq!(h.writes, [(0, true)]);
+        use piney_data::volume::Volume;
+        for (volume, writes) in [(Volume::Qua, vec![(0, true)]), (Volume::QuaJp, vec![])] {
+            let lib = std::sync::Arc::new(crate::vm::Library::new(volume, []));
+            let mut vm = Vm::new(lib);
+            let mut h = PauseWrites { save: SaveData::new(), frame: 0, checks: 0, writes: Vec::new() };
+            let (mut run, mut set_bit) = (OpRun::default(), false);
+            vm.op(&mut h, At { n: 1, b: 0, lv: 2 }, Op::EndingKanji {}, &mut run, &mut set_bit);
+            assert_eq!(h.writes, writes, "{volume:?}");
+        }
     }
 
     /// Values of the game's `DEG2RAD` (run in `tools/eemu.py`) where the

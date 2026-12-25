@@ -99,7 +99,8 @@ FELLOW_ANIM_TBL = inf_va(0x005D4050)
 # fellowAnimTbl by charTbl row: 1-17 0x60 apart, Quarantine's last three on
 # their own.
 FELLOW_ANIMS = {**{row: FELLOW_ANIM_TBL + 0x60 * (row - 1) for row in range(1, 18)},
-                **({18: 0x005CECD0, 19: 0x005CED30, 20: 0x005CEC70} if volume.DISC == "quarantine" else {}), 0: 0}
+                **{"quarantine": {18: 0x005CECD0, 19: 0x005CED30, 20: 0x005CEC70},
+                   "quarantine-jp": {18: 0x00621910, 19: 0x00621970, 20: 0x006219D0}}.get(volume.DISC, {}), 0: 0}
 FELLOW_ROWS = {va: row for row, va in FELLOW_ANIMS.items()}
 HEAP = 0x01400000       # ccMalloc's bump region in the navigation runs
 MAP2D = 0x01500000      # the dungeon's 2D map there

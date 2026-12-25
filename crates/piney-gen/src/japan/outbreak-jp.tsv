@@ -688,7 +688,6 @@ gcmn	005ec840	00615fe0	4c	4c	boss08RootAnmTblA	name
 gcmn	005ec890	00616030	4c	4c	boss08RootAnmTblB	name
 gcmn	005ec8f0	00616090	5c	5c	boss08cAnmTbl	name
 gcmn	005ec950	006160f0	50	50	boss08KillerEyeAnmTbl	name
-gcmn	005ec9a0	00616140	b0	b0	boss08CNormalActTbl	name
 gcmn	005eca50	006161f0	c	c	@1714	used by OnThinkSlaveAttack__10ccBoss08_cFv
 gcmn	005eca60	00616200	3c	3c	boss08EyeAnmTbl	name
 gcmn	005ecac0	00616240	c	c	@2016	used by SetupRefrectLaserPos__10ccBoss08_cFv

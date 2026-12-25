@@ -1,5 +1,6 @@
-//! Where Infection's globals and functions sit in a later volume's executable:
-//! a finding aid for the generator, never shipped in the port
+//! Where Infection's globals and functions sit in a later volume's executable,
+//! and Japan's Vol. 3's in its Vol. 4 (`volume::donor`; "Infection" below is
+//! the donor of either region): a finding aid for the generator, never shipped in the port
 //! (`plans/volumes.md`, "The shortcut removed"). `work/analysis/carry/
 //! <volume>.json` holds sorted rows of (section, Infection's address and size,
 //! the volume's address); section 0 is main, then 1 gcmn, 2 demo, 3 desktop,
@@ -17,7 +18,7 @@ use memchr::memmem;
 use crate::context::Gen;
 use crate::elf::{STT_FUNC, STT_OBJECT, Symbol};
 use crate::program::Program;
-use crate::volume::{Volume, root};
+use crate::volume::{Volume, donor, root};
 use crate::xfer::{self, Side};
 
 /// The overlays, by their PRG header ids (`docs/formats/prg.md`).
@@ -109,9 +110,10 @@ fn word_relocs(p: &Program) -> HashMap<u32, u16> {
 /// {word relocation's address: its symbol's section}.
 pub(crate) type WordRelocs = Rc<HashMap<u32, u16>>;
 
-/// Infection's word relocations with the overlay loaded.
-fn inf_relocs(cx: &Gen, overlay: Option<&'static str>) -> WordRelocs {
-    cx.relocs.get(overlay, || Rc::new(word_relocs(&cx.ctx(Volume::Inf, overlay).p)))
+/// The word relocations of `v`'s donor with the overlay loaded.
+fn donor_relocs(cx: &Gen, v: Volume, overlay: Option<&'static str>) -> WordRelocs {
+    let from = donor(v);
+    cx.relocs.get((from, overlay), || Rc::new(word_relocs(&cx.ctx(from, overlay).p)))
 }
 
 /// {(name, Infection's address, size): the volume's address} of every
@@ -211,12 +213,12 @@ fn content_agrees(
 
 /// The volume's carry: the rows, sorted.
 pub fn carry(cx: &Gen, v: Volume) -> Result<Rows, String> {
-    cx.load(Volume::Inf)?;
+    cx.load(donor(v))?;
     cx.load(v)?;
     let mut out: Out = BTreeMap::new();
     let vol_main = section_symbols(&cx.ctx(v, None).p, None);
     for (ov, sec) in sections() {
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let inf = section_symbols(&src.p, ov);
         let mine = section_symbols(&dst.p, ov);
         for (name, s) in inf.iter() {
@@ -254,7 +256,7 @@ pub fn carry(cx: &Gen, v: Volume) -> Result<Rows, String> {
             if let Some(&(_, at)) = out.get(&key)
                 && at != va
             {
-                if content_agrees(&inf_relocs(cx, ov), &src, &dst, value, size, at, va) {
+                if content_agrees(&donor_relocs(cx, v, ov), &src, &dst, value, size, at, va) {
                     continue;
                 }
                 eprintln!("{}: {name} named at {at:08x}, built at {va:08x}; the code wins", v.tag());
@@ -265,12 +267,13 @@ pub fn carry(cx: &Gen, v: Volume) -> Result<Rows, String> {
     by_content(cx, v, &mut out);
     by_pointers(cx, v, &mut out);
     by_sequence(cx, v, &mut out);
-    let (src, dp) = (cx.ctx(Volume::Inf, None).p, cx.ctx(v, None).p);
+    let (src, dp) = (cx.ctx(donor(v), None).p, cx.ctx(v, None).p);
     // Main's file part, and Infection's own fonts in it, cannot miss.
     let main =
         dp.read(dp.main_seg.vaddr, dp.main_seg.filesz as usize).unwrap_or_else(|e| panic!("{}: main: {e}", v.tag()));
     for (name, size) in FONTS {
-        let f = src.symbol_named(name).unwrap_or_else(|| panic!("Infection has no {name}"));
+        // Japan's discs have no English fonts.
+        let Some(f) = src.symbol_named(name) else { continue };
         let want = src.read(f.value, size as usize).unwrap_or_else(|e| panic!("Infection's {name}: {e}"));
         let at = memmem::find(&main, &want).ok_or_else(|| format!("{}: {name} not found by content", v.tag()))?;
         out.insert((0, f.value), (size, dp.main_seg.vaddr + at as u32));
@@ -282,12 +285,12 @@ pub fn carry(cx: &Gen, v: Volume) -> Result<Rows, String> {
 /// Infection's relocations say) found exactly once in the volume's section.
 fn by_content(cx: &Gen, v: Volume, out: &mut Out) {
     for (ov, sec) in sections() {
-        let (src, dst) = (cx.ctx(Volume::Inf, ov).p, cx.ctx(v, ov).p);
+        let (src, dst) = (cx.ctx(donor(v), ov).p, cx.ctx(v, ov).p);
         let want = section_index(&src, ov);
         let (lo, hi, _) = xfer::span(&dst, ov);
         // The section's own span: a read of it cannot miss.
         let hay = dst.read(lo, (hi - lo) as usize).unwrap_or_else(|e| panic!("{}: its own span: {e}", v.tag()));
-        let relocated = inf_relocs(cx, ov);
+        let relocated = donor_relocs(cx, v, ov);
         for sym in &src.symbols {
             if sym.shndx as usize != want
                 || sym.kind != STT_OBJECT
@@ -327,7 +330,7 @@ type Signature = Vec<Option<(Target, Vec<u8>)>>;
 /// one: the name entry's `STR_INFO_MSG_0`, which only its unnamed `__sinit`
 /// builds, so no code votes for it.
 fn by_pointers(cx: &Gen, v: Volume, out: &mut Out) {
-    let inf = |ov: Target| cx.ctx(Volume::Inf, ov).p;
+    let inf = |ov: Target| cx.ctx(donor(v), ov).p;
     let dst = |ov: Target| cx.ctx(v, ov).p;
     let base = inf(None);
     let mut section_of: HashMap<u16, Target> = HashMap::new();
@@ -368,7 +371,7 @@ fn by_pointers(cx: &Gen, v: Volume, out: &mut Out) {
     for (ov, sec) in sections() {
         let p = inf(ov);
         let want_sec = section_index(&p, ov);
-        let words32 = inf_relocs(cx, ov);
+        let words32 = donor_relocs(cx, v, ov);
         let mut found: Vec<(Symbol, Signature)> = Vec::new();
         'sym: for sym in &p.symbols {
             if sym.shndx as usize != want_sec
@@ -537,8 +540,8 @@ fn by_sequence(cx: &Gen, v: Volume, out: &mut Out) {
     let mut order: Vec<((u32, u32), u32)> = Vec::new();
     let mut votes: HashMap<((u32, u32), u32), HashMap<u32, u32>> = HashMap::new();
     for (ov, sec) in sections() {
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
-        let relocated = inf_relocs(cx, ov);
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
+        let relocated = donor_relocs(cx, v, ov);
         // None for a global with pointers in it, else whether the volume's
         // bytes at `va` are Infection's.
         let bytes_agree = |sym: &Symbol, va: u32| -> Option<bool> {

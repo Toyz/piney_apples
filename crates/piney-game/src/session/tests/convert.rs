@@ -142,8 +142,8 @@ fn convert_carries_infection_s_clear_data_into_mutation() {
 /// on the save tells its own game ([`SaveData::story`]).
 #[test]
 fn a_carried_save_goes_on_into_the_later_games_story() {
-    use Volume::{Inf, InfJp, Mut, MutJp, Out, OutJp};
-    for (prev, volume) in [(Inf, Mut), (InfJp, MutJp), (Mut, Out), (MutJp, OutJp)] {
+    use Volume::{Inf, InfJp, Mut, MutJp, Out, OutJp, QuaJp};
+    for (prev, volume) in [(Inf, Mut), (InfJp, MutJp), (Mut, Out), (MutJp, OutJp), (OutJp, QuaJp)] {
         if ![prev, volume].into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables of {volume}");
             continue;
@@ -174,8 +174,12 @@ fn a_carried_save_goes_on_into_the_later_games_story() {
 fn outbreak_and_quarantine_convert_the_part_before() {
     // "Haru" as each region's name entry spells it.
     let (haru, wide) = (&b"Haru"[..], &b"\x83\x6e\x83\x8b"[..]);
-    let cases =
-        [(Volume::Out, Volume::Mut, haru), (Volume::Qua, Volume::Out, haru), (Volume::OutJp, Volume::MutJp, wide)];
+    let cases = [
+        (Volume::Out, Volume::Mut, haru),
+        (Volume::Qua, Volume::Out, haru),
+        (Volume::OutJp, Volume::MutJp, wide),
+        (Volume::QuaJp, Volume::OutJp, wide),
+    ];
     for (volume, prev, name) in cases {
         if ![prev, volume].into_iter().all(piney_data::store::has_tables) {
             eprintln!("skipped: no tables of {volume}");

@@ -1414,7 +1414,7 @@ mod tests {
     /// the later volumes' from Vol. 1's by their story.
     #[test]
     fn a_japanese_save_imports_as_its_own() {
-        if !tables(&[Volume::Inf, Volume::InfJp, Volume::MutJp, Volume::OutJp]) {
+        if !tables(&[Volume::Inf, Volume::InfJp, Volume::MutJp, Volume::OutJp, Volume::QuaJp]) {
             return;
         }
         let root = scratch("piney-japan");
@@ -1440,7 +1440,7 @@ mod tests {
         assert_eq!((r.status, piney_data::tables::sjis::decode(r.name())), (1, "カイト".to_string()));
         // A later volume's first event begun: that one's, whatever row asks
         // for it.
-        for (event, volume) in [(101, Volume::MutJp), (201, Volume::OutJp)] {
+        for (event, volume) in [(101, Volume::MutJp), (201, Volume::OutJp), (301, Volume::QuaJp)] {
             save.set_event_flag(event, 1);
             fs::write(&lone, save.bytes()).unwrap();
             assert_eq!(seen(&import(&lone, &card, all).unwrap().brought), [(volume, Some((2, 2)), 1, 0)]);

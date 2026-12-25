@@ -827,8 +827,9 @@ impl Ctx<'_> {
                     return 4;
                 }
                 // Who speaks of a crowd and of a foe's tricks: Quarantine
-                // adds its members 18-20 (QUA gcmn 0x004a5acc, 0x004a5b80).
-                let qua = self.t.volume == piney_data::volume::Volume::Qua;
+                // adds its members 18-20 (QUA gcmn 0x004a5acc, 0x004a5b80;
+                // QUAJ 0x005d214c, 0x005d21d0).
+                let qua = self.t.volume.game() == piney_data::volume::Game::Quarantine;
                 let n = self.count_target_in_area(me, 0xe0, 0x447a_0000);
                 if n >= 6 {
                     if matches!(id, 3 | 9..=12 | 15) || (qua && (18..=20).contains(&id)) {

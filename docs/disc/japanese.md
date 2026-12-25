@@ -9,10 +9,10 @@ worklog: 719, 720, 721, 722, 745, 749, 751, 754
 # The Japanese discs
 
 The four games as they came out in Japan, and how their programs stand to the
-American ones. The port plays Vols. 1 to 3 and knows the fourth by name ([the
-plan](../../plans/japanese.md)). What differs in the rules is on a page for each:
+American ones. The port plays all four ([the plan](../../plans/japanese.md)). What
+differs in the rules is on a page for each:
 [Vol. 1](../engine/japanese-vol1.md), [Vol. 2](../engine/japanese-vol2.md),
-[Vol. 3](../engine/japanese-vol3.md).
+[Vol. 3](../engine/japanese-vol3.md), [Vol. 4](../engine/japanese-vol4.md).
 
 | | Vol. 1 | Vol. 2 | Vol. 3 | Vol. 4 |
 | --- | --- | --- | --- | --- |
@@ -172,11 +172,16 @@ Rules the tables alone show:
 - One language: no second table of voices, streams or files. Parody Mode has
   its own streams instead (`streamTblp`, `str7000Tblp`).
 
+## Parody Mode's scenes
+
+Each volume has streams of its own for Parody Mode (`STREAM/STR1P.BIN` to
+`STR4P.BIN`) and event voices (`VOICE/EVVOL1P.BIN` to `EVVOL4P.BIN`). The streams
+are the story's scenes spoken anew, each as long as the story's; the first and the
+last of a volume are plain copies on Vols. 2 to 4
+(`parody_modes_scenes_are_the_storys_spoken_anew`).
+
 ## Unknown
 
-- Which of Vol. 1's rules follow from these tables and which from code; each
-  is read when the port gets it.
-- What Vol. 4's own streams and voices for Parody Mode (`STREAM/STR4P.BIN`,
-  `VOICE/EVVOL4P.BIN`) hold. On Vols. 1 to 3 they are the story's scenes spoken
-  anew, each as long as the story's
-  (`parody_modes_scenes_are_the_storys_spoken_anew`).
+- What the voice lines were for that no message plays: at 0x11d0000 of
+  `EVVOL3.BIN`, 0x13ed800 of `EVVOL3P.BIN` and 0x3f83800 of `EVVOL3S.BIN` on
+  Vol. 3, at 0x1371000 of `EVVOL4S.BIN` on Vol. 4.

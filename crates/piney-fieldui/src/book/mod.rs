@@ -24,7 +24,7 @@ use crate::ctrl::{Ctx, Draw, MenuCtrl};
 use crate::menus::personal::{check_fade, delete_fade};
 use crate::spr::{Grid, Obj, Spr};
 use crate::window::{Cursor, SelectBox, disp_scroll_bar, disp_square, set_type};
-use piney_data::volume::{Revision, Volume};
+use piney_data::volume::{Game, Volume};
 
 /// `saveData` offsets the books read and write.
 pub mod save {
@@ -239,10 +239,22 @@ impl Env {
         self.members() + PEOPLE.len() + PLAYERS.len() + if self.later { LATER_NPCS.len() } else { 0 }
     }
 
-    /// Outbreak's book.cpp, which Quarantine keeps: book VIII's Grunties
-    /// all met stop their page's help.
+    /// Outbreak's book.cpp, which Quarantine keeps, Japan's too: book
+    /// VIII's Grunties all met stop their page's help.
     pub fn outbreak(&self) -> bool {
-        self.volume.revision() >= Revision::Out
+        self.later && self.volume.number() >= 3
+    }
+
+    /// Quarantine, whose books III and IV stop at everyone met and traded
+    /// with and every enemy slain, not at a cap.
+    pub fn quarantine(&self) -> bool {
+        self.volume.game() == Game::Quarantine
+    }
+
+    /// Mutation's book.cpp as America has it, which moved the lists' keys
+    /// and writes book IV's window mode; Japan's Vol. 4 does not.
+    pub fn american(&self) -> bool {
+        self.later && !self.japan
     }
 
     /// The font its numbers are in: `ccKanji`'s kt 1, 0 as the text in
@@ -263,9 +275,9 @@ impl Env {
         [if self.japan { full_width(&digits) } else { digits }, encode(unit)].concat()
     }
 
-    /// Where a list page puts its button: x 61, 71 from Mutation on.
+    /// Where a list page puts its button: x 61, America's 71 from Mutation on.
     pub fn list_button_x(&self) -> f32 {
-        if self.later { 71.0 } else { 61.0 }
+        if self.american() { 71.0 } else { 61.0 }
     }
 }
 
@@ -337,16 +349,17 @@ impl Book {
 
     /// `CheckBookLimit(idx, val)` (0x0040c570): `val` past this book's cap
     /// for counter `idx` on the volume sets `countOver` and comes back as
-    /// the cap; on Quarantine (Outbreak's code, its tables' fourth row)
-    /// it stays `val`.
+    /// the cap; on Quarantine (the tables' fourth row) it stays `val`, but
+    /// in book VIII, and books III and IV have no cap (QUA gcmn 0x0030dca0).
     pub fn check_book_limit(&mut self, env: &Env, idx: i32, val: i32) -> i32 {
         self.count_over = 0;
         let vol = env.volume.number() - 1;
-        let capped = !env.outbreak() || vol < 3;
+        let capped = !env.quarantine() || self.ty == 7;
         let t = env.t;
         let (table, per): (&[i32], i32) = match self.ty {
             0 => (t.limits_1, 2),
             1 => (t.limits_2, 3),
+            2 | 3 if env.quarantine() => return val,
             2 => (t.limits_3, 2),
             3 => (t.limits_4, 1),
             4 => (t.limits_5, 1),

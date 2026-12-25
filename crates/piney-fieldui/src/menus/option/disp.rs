@@ -241,9 +241,9 @@ pub fn controller_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.make_packet(36);
     m.win.make_packet(37);
     match cam {
-        // Mutation moved this label from 369 to 375, as on the desktop's
+        // America's Mutation moved this label from 369 to 375, as on the desktop's
         // page.
-        0 | 1 => at(&mut m.setting[2], if x.texts.words.volume.later() { 375.0 } else { 369.0 }, f20, 2),
+        0 | 1 => at(&mut m.setting[2], if x.texts.words.volume.after_japan() { 375.0 } else { 369.0 }, f20, 2),
         2 | 3 => at(&mut m.setting[2], 355.0, f20, 0),
         _ => {}
     }

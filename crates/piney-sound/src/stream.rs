@@ -105,8 +105,11 @@ pub fn stream_ctrl(d: &mut Driver, t: &Tables, volume: Volume, cue: StreamCue, o
             (_, 57) | (true, 132) => d.sq_fade(1, 0, FADE, 3),
             // (Japan's Vol. 3 has neither, OUTJ main 0x0017c070.)
             (true, 87 | 134) if volume.later() => d.sq_fade(0, 0, FADE, 3),
+            // Japan's Vol. 4 asks for the battle's music before 126 alone (QUAJ
+            // main 0x0017e504, 0x0017e65c).
             (true, 126 | 131) => {
-                let sq = if outbreak && d.battle_music { 1 } else { 0 };
+                let asks = outbreak || num == 126 && volume == Volume::QuaJp;
+                let sq = if asks && d.battle_music { 1 } else { 0 };
                 d.sq_fade(sq, 0, FADE, 3);
             }
             (_, 56) => battle_switch(d, out),

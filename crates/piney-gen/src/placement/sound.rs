@@ -8,7 +8,7 @@
 use super::keep_rows;
 use crate::context::Gen;
 use crate::program::Program;
-use crate::volume::{self, Volume};
+use crate::volume::Volume;
 use piney_data::le::Le;
 use piney_data::sound::{BgmTrack, Context, SeNt, SeTbl, Setbl, SqLoad, SqTbl, Tables, WaveData, number};
 use piney_data::store::to_bytes;
@@ -51,21 +51,23 @@ fn sym<'a>(p: &'a Program, name: &str) -> Result<&'a crate::elf::Symbol, String>
     p.symbol_named(name).ok_or_else(|| format!("no symbol {name}"))
 }
 
-/// How many `row`-byte rows a later volume's table has: where the next
-/// global is the same one as on Infection, Infection's size plus however
+/// How many `row`-byte rows a stripped volume's table has: where the next
+/// global is the same one as its donor's, the donor's size plus however
 /// much the gap to it grew, rounded up to a row and at most the gap; where
-/// Infection's neighbour sits elsewhere, up to the next global; where it
-/// has no name here, Infection's size, at most the gap.
+/// that neighbour sits elsewhere, or the table went from the overlay to
+/// main, up to the next global; where the neighbour has no name here, the
+/// donor's size, at most the gap.
 fn extent(p: &Program, re: &Program, name: &str, row: u32) -> Result<u32, String> {
     let (s, r) = (sym(p, name)?, sym(re, name)?);
     let n = p.following(s.value).ok_or("no global after")?;
     let rn = re.following(r.value).ok_or("no global after")?;
     let (gap, ref_gap) = (i64::from(n.value - s.value), i64::from(rn.value - r.value));
     let row = i64::from(row);
+    let in_overlay = |q: &Program, va: u32| q.overlay.as_ref().is_some_and(|ov| va >= ov.base);
     let rows = if n.name == rn.name {
         let grown = i64::from(r.size) + gap - ref_gap;
         (-((-grown).div_euclid(row))).min(gap.div_euclid(row))
-    } else if p.symbol_named(&rn.name).is_some() {
+    } else if p.symbol_named(&rn.name).is_some() || in_overlay(p, s.value) != in_overlay(re, r.value) {
         gap.div_euclid(row)
     } else {
         i64::from(r.size).min(gap).div_euclid(row)
@@ -131,8 +133,8 @@ fn context(m: &Program, rm: Option<&Program>, load: &str, vol: &str, play: Optio
 pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
     let main = cx.ctx(v, Some("gcmn"));
     let desk = cx.ctx(v, Some("desktop"));
-    // A stripped volume's sizes are told beside Infection's.
-    let beside = |overlay| (!volume::named(v)).then(|| cx.ctx(Volume::Inf, Some(overlay)).p);
+    // A stripped volume's sizes are told beside its donor's.
+    let beside = |overlay| v.donor().map(|from| cx.ctx(from, Some(overlay)).p);
     let (rmain, rdesk) = (beside("gcmn"), beside("desktop"));
     let (m, d) = (&*main.p, &*desk.p);
     let (rm, rd) = (rmain.as_deref(), rdesk.as_deref());
@@ -197,20 +199,24 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         })
         .collect();
     // bgm: bgmWavTbl {ofs, siz} with bgmParam {mode; volR, volL}, the
-    // tracks that have a size.
-    let (wav, param) = (rows(m, rm, "bgmWavTbl", 8)?, rows(m, rm, "bgmParam", 8)?);
-    let bgm = wav
+    // tracks that have a size. The track indexes both alike: a carried
+    // bgmParam's size misses a row that filled its donor's padding.
+    let param = sym(m, "bgmParam")?.value;
+    let bgm = rows(m, rm, "bgmWavTbl", 8)?
         .iter()
-        .zip(&param)
+        .zip(0..)
         .filter(|(w, _)| w.read_le::<i32>(4) > 0)
-        .map(|(w, pa)| BgmTrack {
-            ofs: w.read_le(0),
-            size: w.read_le(4),
-            mode: pa.read_le(0),
-            vol_r: pa.read_le(4),
-            vol_l: pa.read_le(6),
+        .map(|(w, i)| {
+            let pa = m.read(param + 8 * i, 8)?;
+            Ok(BgmTrack {
+                ofs: w.read_le(0),
+                size: w.read_le(4),
+                mode: pa.read_le(0),
+                vol_r: pa.read_le(4),
+                vol_l: pa.read_le(6),
+            })
         })
-        .collect();
+        .collect::<Result<_, String>>()?;
     let tables = Tables {
         commse: std::array::from_fn(|k| commse[k].read_le(0)),
         field: field.try_into().map_err(|_| "twelve field contexts")?,

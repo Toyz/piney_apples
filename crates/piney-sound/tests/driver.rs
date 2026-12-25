@@ -159,7 +159,7 @@ fn the_driver_sends_what_the_game_sends() {
 }
 
 /// The later volumes' own code (`driver_fixture_mut.txt`, `_out`, `_qua`
-/// and Japan's Vols. 2 and 3's `_mut_jp` and `_out_jp`, from
+/// and Japan's `_mut_jp`, `_out_jp` and `_qua_jp`, from
 /// `tools/sound_ee.py fixture` on each executable) against the driver on
 /// each disc: the same scenarios, their banks, crisis rows, Flag Race
 /// hold and empty sound-effect rows. A disc not extracted is skipped.
@@ -171,6 +171,7 @@ fn the_driver_sends_what_the_later_volumes_send() {
         (Volume::Qua, "quarantine", include_str!("driver_fixture_qua.txt")),
         (Volume::MutJp, "mutation-jp", include_str!("driver_fixture_mut_jp.txt")),
         (Volume::OutJp, "outbreak-jp", include_str!("driver_fixture_out_jp.txt")),
+        (Volume::QuaJp, "quarantine-jp", include_str!("driver_fixture_qua_jp.txt")),
     ];
     for (volume, disc, fixture) in fixtures {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../work/{disc}/{disc}.iso"));
@@ -178,7 +179,7 @@ fn the_driver_sends_what_the_later_volumes_send() {
             eprintln!("skipped: no {disc} disc image, or a build that does not take it");
             continue;
         }
-        let sounds = if volume == Volume::OutJp { 242 } else { 237 };
+        let sounds = if matches!(volume, Volume::OutJp | Volume::QuaJp) { 242 } else { 237 };
         assert_eq!(check(fixture, &path, volume), [sounds, 30, 51, 6, 10, 383], "{disc}");
     }
 }

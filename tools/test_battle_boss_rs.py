@@ -101,7 +101,7 @@ def engine_se(se):
 
 def menu_word(m, o):
     """A word of the menus' control; the stream menu asked for (+0x14) is
-    number 72 on Japan's first three, America's 74."""
+    number 72 on Japan's discs, America's 74."""
     v = s16(m.load(MENU + volume.member("ccMenuCtrl", o), 2))
     return v + 2 if volume.JAPAN and o == 0x14 and v == 0x1048 else v
 
@@ -121,7 +121,7 @@ BLUR_STUBS = ("__ct__16ccDrawPacketCtrlFv", "Init__7ccLayerFsP6ccView", "__ct__1
               *(() if EARLY else ("__ct__19ccBossEffCinemaFadeFP13CinemaDataSet",)))
 # The blur callback's statics (blurRad, init), as the compiler numbered them.
 BLUR_STATICS = {"infection-jp": ("blurRad$898", "init$899"), "mutation-jp": ("blurRad$907", "init$908"),
-                "outbreak-jp": ("blurRad$1179", "init$1180")}.get(volume.DISC, ("blurRad$1067", "init$1068"))
+                "outbreak-jp": ("blurRad$1179", "init$1180")}.get(volume.NAMED, ("blurRad$1067", "init$1068"))
 
 
 def blur_case(rnd):

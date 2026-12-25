@@ -769,7 +769,7 @@ pub fn use_item_request(cx: &mut ItemCx, cp: usize, tp: usize, code: i32, pn: i3
                         scene.chars[m].no_death = true;
                     }
                 }
-                if later {
+                if t.volume.after_japan() {
                     out.push(Step::WarpFlagOff);
                 }
                 out.push(Step::ChangeMenu(86));

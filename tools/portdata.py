@@ -15,7 +15,7 @@ import struct
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIRS = {"INF": "infection", "MUT": "mutation", "OUT": "outbreak", "QUA": "quarantine", "INFJ": "infection-jp",
-        "MUTJ": "mutation-jp", "OUTJ": "outbreak-jp"}
+        "MUTJ": "mutation-jp", "OUTJ": "outbreak-jp", "QUAJ": "quarantine-jp"}
 
 
 class Reader:

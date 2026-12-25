@@ -11,6 +11,7 @@
 
 use piney_data::names;
 use piney_data::tables::stfroll::{StfRoll as Table, StfRollLine};
+use piney_data::volume::Volume;
 use piney_data::vu0;
 
 use crate::ee::{self, F, HALF_PI, ONE, V4};
@@ -306,8 +307,9 @@ mod rows {
 
 impl StfRoll {
     /// The thread's `new` (0x150 bytes, the first nine words cleared), the
-    /// constructor (0x004f0aa0) and `Init(0)` (0x004f0d40).
-    pub fn new(t: &Table, clips: &dyn Clips, asks: &mut Vec<Ask>) -> StfRoll {
+    /// constructor (0x004f0aa0) and `Init(0)` (0x004f0d40). The credits move
+    /// 0.55 a frame, Japan's 0.52 (QUAJ gcmn 0x0061baa0).
+    pub fn new(volume: Volume, t: &Table, clips: &dyn Clips, asks: &mut Vec<Ask>) -> StfRoll {
         let anm = Anm { time: 0, spd: 256, found: false, transparency: ONE };
         let mut s = StfRoll {
             rows: [t.lines.to_vec(), t.end_lines.to_vec()],
@@ -316,7 +318,7 @@ impl StfRoll {
             dead: Vec::new(),
             last: None,
             last_pos: ee::VF0,
-            scroll: 0,
+            scroll: if volume.japan() { 0xbf05_1eb8 } else { 0xbf0c_cccd },
             hold: 0,
             book_wait: 0,
             book_drawn: 0,
@@ -352,7 +354,6 @@ impl StfRoll {
     /// step on; the ring then 25 a frame), the first 17 lines, the camera
     /// and the first logo.
     fn init_first(&mut self, clips: &dyn Clips, asks: &mut Vec<Ask>) {
-        self.scroll = 0xbf0c_cccd;
         self.hold = 0;
         self.spacing = (20, 5);
         self.state = 0;

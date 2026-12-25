@@ -53,6 +53,11 @@ ccRequestLoadStream(num)            0x00198da0
 Japanese discs have a table and an archive for it
 ([Vol. 1's](japanese-vol1.md#scenes)).
 
+A record is found by its place alone. Japan's Vol. 4 misspells the name of
+stream 89's second file (`str206xe` for the archive's `str2062xe`), and
+America's Mutation lists streams 92, 126 and 131 to 138, whose files its disc
+has not (`every_listed_file_is_where_the_table_says`).
+
 ## The tables
 
 `streamTbl` (0x0030ef90) and `streamTblE` (0x003102f0) are 134

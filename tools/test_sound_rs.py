@@ -37,7 +37,8 @@ SNDDATA = os.path.join(os.path.dirname(volume.DATA), "SNDDATA.BIN")
 ISO = volume.ISO
 # Infection's sound_fixture.txt, another disc's sound_fixture_mut.txt and so on.
 SUFFIX = {"infection": "", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua",
-          "infection-jp": "_inf_jp", "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp"}[volume.DISC]
+          "infection-jp": "_inf_jp", "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp",
+          "quarantine-jp": "_qua_jp"}[volume.DISC]
 LANGS = ("jp",) if volume.JAPAN else ("jp", "en")
 FIXTURE = os.path.join(ROOT, "crates", "piney-data", "tests", f"sound_fixture{SUFFIX}.txt")
 

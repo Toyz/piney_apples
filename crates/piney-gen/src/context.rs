@@ -64,7 +64,7 @@ pub struct Gen {
     pub(crate) making: RefCell<Vec<Volume>>,
     pub(crate) sides: Memo<(Volume, Option<&'static str>), Rc<crate::xfer::Side>>,
     pub(crate) carries: Memo<Volume, Rc<crate::carry::Rows>>,
-    pub(crate) relocs: Memo<Option<&'static str>, crate::carry::WordRelocs>,
+    pub(crate) relocs: Memo<(Volume, Option<&'static str>), crate::carry::WordRelocs>,
     pub(crate) carry_rows: Memo<Volume, crate::locate::Rows>,
     pub(crate) code: Memo<(Volume, Option<&'static str>), crate::locate::Code>,
     pub(crate) extracted: Memo<(String, Volume), crate::locate::Values>,

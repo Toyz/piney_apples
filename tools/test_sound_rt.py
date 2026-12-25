@@ -46,6 +46,7 @@ SND = {
                      {(0, 1, True): 666, (1, 3, None): 283}),
 }
 SND["mutation-jp"], SND["outbreak-jp"] = SND["infection"], SND["mutation"]
+SND["quarantine-jp"] = SND["quarantine"]
 VOICES = {
     "infection": (54, {"VOICE/BOSSTALK.BIN", "VOICE_E/BOSSTALK.BIN", "VOICE/EVVOL2S.BIN"}),
     "mutation": (57, {"VOICE/BOSSTALK.BIN", "VOICE_E/BOSSTALK.BIN"}),
@@ -54,6 +55,7 @@ VOICES = {
     "infection-jp": (28, set()),
     "mutation-jp": (29, {"VOICE/BOSSTALK.BIN"}),
     "outbreak-jp": (31, set()),
+    "quarantine-jp": (35, set()),
 }
 PADDED = ("VOICE/INU.BIN", "VOICE/FOOD.BIN" if volume.JAPAN else "VOICE_E/FOOD_E.BIN", "VOICE/PGUSO.BIN")
 LATER_BGM = [(0, 0, 16941056, 2), (1, 16941056, 46073124, 0), (2, 63014912, 36812964, 0),
@@ -69,8 +71,9 @@ BGM["infection-jp"] = BGM["mutation-jp"] = BGM["infection"]
 # Japan's Vol. 3: the same tracks, the third shorter.
 BGM["outbreak-jp"] = (LATER_BGM[:2] + [(2, 63014912, 36421632, 0)]
                       + [(k, at - 393216, size, mode) for k, at, size, mode in LATER_BGM[3:]], 109641728, {0xFF})
+BGM["quarantine-jp"] = BGM["mutation"]
 PCM_LANGS = {"infection": (None,), "mutation": (None,), "outbreak": (0, 1), "quarantine": (0, 1),
-             "infection-jp": (None,), "mutation-jp": (None,), "outbreak-jp": (None,)}
+             "infection-jp": (None,), "mutation-jp": (None,), "outbreak-jp": (None,), "quarantine-jp": (None,)}
 # The lines the code can reach, on the disc, and the lines on the disc no
 # reachable row names (path, first byte, end of its data): a row of -1 where
 # a line stands (MUT event 101 msg 2, OUT 204 msg 2, both languages); a row
@@ -91,6 +94,7 @@ LINES = {
     "mutation-jp": (4394, {("VOICE/EVVOL2.BIN", 0x170800, 0x177F80)}),
     "outbreak-jp": (4631, {("VOICE/EVVOL3.BIN", 0x11D0000, 0x121C320), ("VOICE/EVVOL3P.BIN", 0x13ED800, 0x1439B20),
                            ("VOICE/EVVOL3S.BIN", 0x3F83800, 0x3FF4260)}),
+    "quarantine-jp": (4743, {("VOICE/EVVOL3S.BIN", 0x3F83800, 0x3FF4260), ("VOICE/EVVOL4S.BIN", 0x1371000, 0x139C1FF)}),
 }
 # Bytes past a file's last reached line: Japan's Vol. 1 has 46 lines of the
 # Aqua and Milk Grunties (America's groups -9 and -10), and no code for them.
@@ -313,9 +317,9 @@ class DiscAudioTest(unittest.TestCase):
             self.assertLess(e.size - end - TAILS.get(path, 0), 2048)
         self.assertEqual((on_disc, unread), LINES[volume.DISC])
         if volume.JAPAN:
-            self.assertEqual(per_file["VOICE/SPC00.BIN"], 172)
+            self.assertEqual(per_file["VOICE2/SPC00.BIN" if volume.LATER else "VOICE/SPC00.BIN"], 172)
             self.assertEqual(per_file["VOICE/PGUSO.BIN"], 199 if volume.FIRST else 294)
-            self.assertEqual(per_file["VOICE/EVVOL%d.BIN" % volume.number()], {1: 489, 2: 294, 3: 288}[volume.number()])
+            self.assertEqual(per_file["VOICE/EVVOL%d.BIN" % volume.number()], {1: 489, 2: 294, 3: 288, 4: 261}[volume.number()])
         elif not volume.LATER:
             self.assertEqual(per_file["VOICE_E/SPC00_E.BIN"], 172)
             self.assertEqual(per_file["VOICE/PGUSO.BIN"], 294)

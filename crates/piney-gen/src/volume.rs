@@ -11,14 +11,21 @@ pub use piney_data::volume::{Game, Region, Revision, Volume};
 
 /// The volumes the generator reads: the ones the port plays, and the
 /// Japanese ones whose tables are found.
-pub const READ: [Volume; 7] =
-    [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp, Volume::OutJp];
+pub const READ: [Volume; 8] =
+    [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp, Volume::OutJp, Volume::QuaJp];
 
 /// Whether the volume's own program names its functions and tables and
 /// declares its types: American Infection's does and the first three
 /// Japanese ones'. The others were stripped.
 pub fn named(v: Volume) -> bool {
-    matches!(v, Volume::Inf | Volume::InfJp | Volume::MutJp | Volume::OutJp)
+    v.donor().is_none()
+}
+
+/// The volume a stripped one's names are carried from: the nearest program
+/// that has its own. Japan's Vol. 4 was built after its Vol. 3, America's
+/// three after Infection.
+pub fn donor(v: Volume) -> Volume {
+    v.donor().unwrap_or(Volume::Inf)
 }
 
 /// The repository's root (this crate is `crates/piney-gen`).

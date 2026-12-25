@@ -78,13 +78,18 @@ impl Fight {
         }
     }
 
-    /// The fight's def.
-    pub const fn def(self) -> &'static crate::boss::BossDef {
-        match self {
-            Fight::First => &crate::boss::defs::KYVIA,
-            Fight::Second => &crate::boss::defs::KYVIA_SECOND,
-            Fight::Third => &crate::boss::defs::KYVIA_THIRD,
-            Fight::Fourth => &crate::boss::defs::KYVIA_FOURTH,
+    /// The fight's def, on a disc of Japan's or not.
+    pub const fn def(self, japan: bool) -> &'static crate::boss::BossDef {
+        use crate::boss::defs;
+        match (self, japan) {
+            (Fight::First, false) => &defs::KYVIA,
+            (Fight::First, true) => &defs::KYVIA_JAPAN,
+            (Fight::Second, false) => &defs::KYVIA_SECOND,
+            (Fight::Second, true) => &defs::KYVIA_SECOND_JAPAN,
+            (Fight::Third, false) => &defs::KYVIA_THIRD,
+            (Fight::Third, true) => &defs::KYVIA_THIRD_JAPAN,
+            (Fight::Fourth, false) => &defs::KYVIA_FOURTH,
+            (Fight::Fourth, true) => &defs::KYVIA_FOURTH_JAPAN,
         }
     }
 
@@ -719,12 +724,7 @@ pub fn new(cx: &mut Cx, fight: Fight) -> Boss {
     x.waits = fight == Fight::Third || fight == Fight::Second && cx.volume() == Volume::OutJp;
     x.fourth = (fight == Fight::Fourth).then(|| Box::new(fourth::Fourth::new()));
     x.quake_vector = [0x4120_0000, 0x4120_0000, 0x4120_0000, 0];
-    let def = match fight {
-        _ if cx.early() => &crate::boss::defs::KYVIA_EARLY,
-        Fight::Second if cx.volume().japan() => &crate::boss::defs::KYVIA_SECOND_JAPAN,
-        _ => fight.def(),
-    };
-    let mut boss = Boss::build(def, b);
+    let mut boss = Boss::build(fight.def(cx.volume().japan()), b);
     let (own, mut o) = boss.systems.split::<Kyvia>().expect("Kyvia's def has its own");
     *own = x;
     *o.take::<Disc>().expect("Kyvia's def has its disc") = disc;
@@ -1798,9 +1798,12 @@ fn megid_flame(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
             }
         }
         3 => {
-            // The later fights wait out an annihilation or a game over too.
+            // The later fights wait out an annihilation or a game over too; the
+            // first on Japan's discs does not ask for the menu (QUAJ gcmn
+            // 0x004f6160).
             let over = x.fight.later() && (cx.annihilated() || cx.game_over);
-            if cx.env.menu_type != -1 || over {
+            let asks = x.fight.later() || cx.volume().after_japan();
+            if asks && cx.env.menu_type != -1 || over {
                 return;
             }
             let (stream, back, up, eye) = match x.fight {

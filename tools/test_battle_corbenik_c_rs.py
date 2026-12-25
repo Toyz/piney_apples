@@ -4,7 +4,7 @@ eye.rs, laser.rs) against Quarantine's boss08_c.cpp run natively in the
 Rust VU0 machine (tools/eemu_rs.so), frame by frame with battle_probe's
 `corbenikc`.
 
-PINEY_VOLUME=quarantine is required. A case lays a party out as
+PINEY_VOLUME=quarantine (or quarantine-jp) is required. A case lays a party out as
 tools/test_battle_corbenik_rs.py does, builds the third form with the
 game's own constructor (ccBoss08_c::ccBoss08_c: its three killer eyes
 inside it, its sixteen eyes new[]'d) at BOSS and runs ccBoss08_c::Main
@@ -23,7 +23,7 @@ What is not the game's here (beyond the second form's harness):
   world matrix (+0) its local one (+0x40).
 - DMY_dummy1 is a stand-in chunk with the file's place at +0x10
   (battle_probe `corbenikdummy`).
-- ccBossEffExplode2Create and the arena's clump switch (0x0030aa40) only
+- ccBossEffExplode2Create and the arena's clump switch (CLUMP_SWITCH) only
   note themselves; the tera and reflected lasers, the eye birth and the
   charge's sparks run natively.
 
@@ -38,6 +38,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import volume  # noqa: E402
 import test_battle_corbenik_rs as cb  # noqa: E402
 import test_battle_corbenik_b_rs as cbb  # noqa: E402
 import test_battle_enemy_ai_rs as eai  # noqa: E402
@@ -57,6 +58,9 @@ PLW, PARTY, MENU = cb.PLW, cb.PARTY, cb.MENU
 WAVE, RING = 0, 3
 TERA, REFRECT = 32, 33
 ROW = 9
+# What no name was carried to: the arena's clump switched on or off (gcmn),
+# and the tera laser's glow, its falling sparks 0x60 after it.
+CLUMP_SWITCH, TERA_GLOW = (0x0043A410, 0x0063F810) if volume.JAPAN else (0x0030AA40, 0x00515490)
 
 
 def eff_life(kind, a=None):
@@ -77,7 +81,7 @@ class Game(cbb.Game):
         sym = self.sym
         energy = sym("g_energyChargeGenerator")
         self.gens.update({sym("g_generateEyeGen"): "generate_eye", energy + 0x70: "laser_charge",
-                          energy + 0xE0: "tera_charge", 0x00515490: "tera_glow", 0x005154F0: "tera_fall"})
+                          energy + 0xE0: "tera_charge", TERA_GLOW: "tera_glow", TERA_GLOW + 0x60: "tera_fall"})
         self.dead_gen = sym("BossDeadGenerator")
         self.dead_ff = sym("BossDeadForceField")
         self.hooks_c()
@@ -135,7 +139,7 @@ class Game(cbb.Game):
              "P25ccParticleForceFieldParamP25ccParticleForceFieldParamP25ccParticleForceFieldParam", gen)
         hook("ParticleKill__19ccParticleGeneratorFv", lambda mm, *a: out.append(["gen_kill"]) or 0)
         hook("ccBossEffExplode2Create__FPf", lambda mm, *a: out.append(["explode2"]) or 0xFFFFFFFF)
-        h[0x0030AA40] = lambda mm, ea, on, *_: out.append(["clump", int(on == 1)]) or 0
+        h[CLUMP_SWITCH] = lambda mm, ea, on, *_: out.append(["clump", int(on == 1)]) or 0
         hook("EntryFade__8ccScFadeFiiiffff",
              lambda mm, f, t, mode, colour, *_: out.append(["fade", s32(t), s32(mode), colour & 0xFFFFFFFF]) or 0)
         self.nops(("SetBlendTypeAfterImage__6ccBossFUc", "ChangeClut__5ccEffFP11ccClutChunkP11ccClutChunk",
@@ -306,9 +310,7 @@ def game_state(game, n, eyes):
         "eff": game.effects(),
         "party": party,
         "out": list(game.out),
-        "menu": [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                 s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2)),
-                 s16(m.load(MENU + 0x0C, 2))],
+        "menu": [bb.menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2, 0x0C)],
         "blur": cbb.blur_state(game),
         "cams": bb.cams_state(game),
         "bcam": bb.bosscam_state(game, BOSS),

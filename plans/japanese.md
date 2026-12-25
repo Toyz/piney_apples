@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: steps 1 to 5 done for Vols. 1 to 3. Written 2026-12-23.
+Status: done for all four volumes. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -89,9 +89,8 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 
 1. **Which disc.** Done. `Volume` as above; the eight discs detected; the
    builder and the launcher name a Japanese disc, and a build refuses a mix of
-   regions. `Volume::PLAYED` is the American four and Japan's first three; the
-   fourth is named and refused as not supported yet. The launcher keeps
-   a build for each region ([its pages](../docs/port/launcher.md)).
+   regions. `Volume::PLAYED` is all eight. The launcher keeps a build for each
+   region ([its pages](../docs/port/launcher.md)).
 2. **Vol. 1's tables.** Done: every group read, or empty where Vol. 1 has no
    such thing, from its own disc alone ([what they
    hold](../docs/disc/japanese.md)). They are held against the running program
@@ -107,13 +106,15 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
    `map_mode`) have no byte in its save. Where the other volumes keep them is
    `save::offset::option`; Vol. 3 has the Flag Race's records
    (`pgRaceResultTown`) at +0x8430.
-6. Volumes 2, 3 and 4 the same way; the carry-over between them.
+6. Volumes 2, 3 and 4 the same way, and the carry-over between them. Done
+   ([Vol. 4](../docs/engine/japanese-vol4.md), the last).
 
 A volume ships when its step 5 is done. Until then its disc is refused.
 
 ## Working on it
 
-- A build of a disc the port does not play yet needs `PINEY_UNFINISHED=1`, for
+- A build of a disc the port does not play yet (none now, the PAL discs when
+  they come) needs `PINEY_UNFINISHED=1`, for
   `piney-build` and for the game, and a debug build. A release never looks.
 - A test that states a fact of the American discs loops over
   `Volume::AMERICAN`; one that holds for any disc over `Volume::PLAYED`.
@@ -161,12 +162,14 @@ A volume ships when its step 5 is done. Until then its disc is refused.
   gate hack's stream, which has no scene of the crisis
   ([music](../docs/engine/japanese-vol1.md#music)).
 
-For step 6: Vols. 2 and 3 are done, from their tables to their staff rolls
+For step 6: all are done, from their tables to their staff rolls
 ([Vol. 2](../docs/engine/japanese-vol2.md),
-[Vol. 3](../docs/engine/japanese-vol3.md)). A volume starts with
+[Vol. 3](../docs/engine/japanese-vol3.md),
+[Vol. 4](../docs/engine/japanese-vol4.md)). A volume starts with
 `tools/fold.py sort`, which says whose code each function is, and
-`tools/fold.py diff` for those that are its own. Vol. 4 has no symbols and needs
-the names carried to it first. Each volume has its own numbers for its scenes. What a
+`tools/fold.py diff` for those that are its own. Vol. 4 has no symbols: its names
+were carried from Vol. 3 first (`piney-gen syms --volume QUAJ`), its tables then
+found by the code that reads them (`japan/carried.rs`). Each volume has its own numbers for its scenes. What a
 scene's set-up does with the save
 (`ccSetupGameCtrl` and what it calls in `ccSaveData`) is easy to miss: no class
 of the field overlay holds it.

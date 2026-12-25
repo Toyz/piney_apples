@@ -1,5 +1,6 @@
 //! Infection's symbols carried to a stripped later volume: the `<elf>.syms`
-//! sidecar the program image loads for Mutation, Outbreak and Quarantine
+//! sidecar the program image loads for Mutation, Outbreak and Quarantine, and
+//! Japan's Vol. 3's to its Vol. 4 (`volume::donor`; the comments say Infection)
 //! (`tools/xfer.py` wrote it until 2026-09-27). The engine is shared, so most
 //! functions exist in all four volumes at other addresses. The passes, main
 //! and each overlay against their namesakes: exact, call, data and order;
@@ -15,7 +16,7 @@ use piney_data::le::Le;
 use crate::context::Gen;
 use crate::elf::{STT_FUNC, STT_OBJECT, Symbol};
 use crate::program::Program;
-use crate::volume::{Volume, elf_path};
+use crate::volume::{Volume, donor, elf_path};
 use crate::xfer::{Ordered, Row, SECTIONS, Side, Votes, addresses, normalise, propagate, span, transfer, unanimous};
 
 /// A section's name as the rows keep it.
@@ -82,7 +83,7 @@ fn cross(cx: &Gen, v: Volume, rows: &[Row]) -> Vec<Row> {
     let mut votes: Votes<(String, u32, &'static str), i64> = Default::default();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let mut fns: HashMap<&str, (u32, u32)> = HashMap::new();
         for r in rows.iter().filter(|r| r.sec == sec && r.kind == "FUNC") {
             fns.insert(&r.name, (r.va, r.size));
@@ -211,7 +212,7 @@ fn content(cx: &Gen, v: Volume, rows: &[Row]) -> Result<Vec<Row>, String> {
     let mut out = Vec::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (sp, dp) = (cx.ctx(Volume::Inf, ov).p, cx.ctx(v, ov).p);
+        let (sp, dp) = (cx.ctx(donor(v), ov).p, cx.ctx(v, ov).p);
         let (s_lo, s_hi, d_lo, d_hi) = match (&sp.overlay, &dp.overlay) {
             (Some(so), Some(d_o)) => (
                 so.text + so.text_size,
@@ -365,7 +366,7 @@ fn refs(cx: &Gen, v: Volume, rows: &[Row]) -> Result<Vec<Row>, String> {
     let mut out = Vec::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let mut named_fn: HashSet<u32> =
             rows.iter().filter(|r| r.sec == sec && r.kind == "FUNC").map(|r| r.va).collect();
         let taken_fn: HashSet<&str> =
@@ -482,7 +483,7 @@ fn prefixes(cx: &Gen, v: Volume, rows: &[Row]) -> Vec<Row> {
     let mut out = Vec::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let funcs = || rows.iter().filter(|r| r.sec == sec && r.kind == "FUNC");
         let named: HashSet<&str> = funcs().map(|r| r.name.as_str()).collect();
         let named_fn: HashSet<u32> = funcs().map(|r| r.va).collect();
@@ -549,7 +550,7 @@ fn late_calls(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut n = 0;
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let starts = dst.entries();
         let span = |va: u32| own_size(&dst, &starts, va);
         let by_name: HashMap<&str, &Symbol> =
@@ -656,7 +657,7 @@ fn pointers(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
         at.insert((sec, va), name.clone());
     }
     let dst_floor = named.iter().filter(|(k, _)| k.0 == "main").map(|(_, &va)| va).min().unwrap_or(0);
-    let src_main = cx.ctx(Volume::Inf, None).p;
+    let src_main = cx.ctx(donor(v), None).p;
     let src_floor = src_main
         .elf
         .symbols
@@ -688,7 +689,7 @@ fn pointers(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
     // Every pointer word, whatever it points at.
     let mut relocated: HashSet<(&'static str, u32)> = HashSet::new();
     for ov in SECTIONS {
-        let sp = cx.ctx(Volume::Inf, ov).p;
+        let sp = cx.ctx(donor(v), ov).p;
         let sec = ov.unwrap_or("main");
         let (lo, hi, _) = span(&sp, ov);
         for r in sp.relocs() {
@@ -713,7 +714,7 @@ fn pointers(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
         if let Some(&ok) = layout_ok.get(&(sec, o.name.clone())) {
             return ok;
         }
-        let (sp, dp) = (prog(cx, Volume::Inf, sec), prog(cx, v, sec));
+        let (sp, dp) = (prog(cx, donor(v), sec), prog(cx, v, sec));
         let (mut p_all, mut p_ok, mut n_all, mut n_ok) = (0u32, 0u32, 0u32, 0u32);
         let others: Vec<Rc<Program>> =
             if sec == "main" { SECTIONS.iter().map(|&x| cx.ctx(v, x).p).collect() } else { vec![dp.clone()] };
@@ -741,7 +742,7 @@ fn pointers(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
     for _ in 0..ROUNDS {
         let mut votes: Votes<(String, u32, &'static str), u32> = Default::default();
         for (sec, off_va, tsec, target) in &refs {
-            let sp = prog(cx, Volume::Inf, sec);
+            let sp = prog(cx, donor(v), sec);
             let Some((o, off)) = sp.symbol_at(*off_va, 0) else { continue };
             let Some(&dva) = named.get(&(*sec, o.name.clone())) else { continue };
             if o.kind != STT_OBJECT || !keeps_layout(sec, o, dva) {
@@ -752,7 +753,7 @@ fn pointers(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize, usize) {
                 continue;
             }
             let cand = dp.u32(dva + off).unwrap_or(0);
-            let (tsp, tdp) = (prog(cx, Volume::Inf, tsec), prog(cx, v, tsec));
+            let (tsp, tdp) = (prog(cx, donor(v), tsec), prog(cx, v, tsec));
             let treg = region(&tsp, target.value, src_floor);
             if cand == 0 || treg.is_none() || region(&tdp, cand, dst_floor) != treg {
                 continue;
@@ -842,7 +843,7 @@ struct Agreement<'g> {
 
 impl<'g> Agreement<'g> {
     fn new(cx: &'g Gen, v: Volume) -> Agreement<'g> {
-        let src_main = prog(cx, Volume::Inf, "main");
+        let src_main = prog(cx, donor(v), "main");
         let mut objs: Vec<(&'static str, Vec<Symbol>)> = Vec::new();
         let mut count = HashMap::new();
         for sym in &src_main.elf.symbols {
@@ -863,7 +864,7 @@ impl<'g> Agreement<'g> {
         }
         let mut relocated = HashSet::new();
         for (sec, _) in &objs {
-            for r in prog(cx, Volume::Inf, sec).relocs() {
+            for r in prog(cx, donor(v), sec).relocs() {
                 if r.kind == 2 && r.addr.is_some_and(|a| a != 0) {
                     relocated.insert((*sec, r.offset));
                 }
@@ -887,7 +888,7 @@ impl<'g> Agreement<'g> {
     fn score(&self, sec: &'static str, o: &Symbol, dva: i64) -> Option<f64> {
         let cx = self.cx;
         let dva = u32::try_from(dva).ok()?;
-        let (sp, dp) = (prog(cx, Volume::Inf, sec), prog(cx, self.v, sec));
+        let (sp, dp) = (prog(cx, donor(self.v), sec), prog(cx, self.v, sec));
         let (mut ok, mut total) = (0u32, 0u32);
         for off in (0..o.size.saturating_sub(3)).step_by(4) {
             let (sw, dw) = (sp.u32(o.value + off).ok()?, dp.u32(dva.wrapping_add(off)).ok()?);
@@ -1069,7 +1070,7 @@ fn code_checks(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut votes: Votes<Key, u32> = Default::default();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let fns: HashMap<&str, (u32, u32)> = rows
             .iter()
             .filter(|r| r.sec == sec && r.kind == "FUNC")
@@ -1141,7 +1142,7 @@ fn callees(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut moves: HashMap<usize, (u32, u32)> = HashMap::new();
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let starts = dst.entries();
         let mut fns: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].sec == sec && rows[i].kind == "FUNC").collect();
         fns.sort_by_key(|&i| rows[i].va);
@@ -1306,7 +1307,7 @@ fn overloads(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
 fn ctors(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
     let mut add: Vec<Row> = Vec::new();
     for ov in SECTIONS.into_iter().flatten() {
-        let (ip, p) = (cx.ctx(Volume::Inf, Some(ov)).p, cx.ctx(v, Some(ov)).p);
+        let (ip, p) = (cx.ctx(donor(v), Some(ov)).p, cx.ctx(v, Some(ov)).p);
         let list = |q: &Program| {
             let o = q.overlay.as_ref().unwrap();
             (o.ctor_start..o.ctor_end).step_by(4).map(|a| q.u32(a).unwrap()).collect::<Vec<_>>()
@@ -1348,7 +1349,7 @@ fn ctors(cx: &Gen, v: Volume, rows: Vec<Row>) -> (Vec<Row>, usize) {
 
 /// The volume's sidecar rows, every pass in turn, with what each found.
 fn carry_symbols(cx: &Gen, v: Volume) -> Result<Vec<Row>, String> {
-    cx.load(Volume::Inf)?;
+    cx.load(donor(v))?;
     cx.load(v)?;
     let (rows, stats) = transfer(cx, v);
     // Agreeing calls outrank the order pass's pairing.
@@ -1406,7 +1407,7 @@ pub fn text(cx: &Gen, v: Volume) -> Result<String, String> {
     let rows = carry_symbols(cx, v)?;
     let mut text = format!(
         "# symbols carried from {} by piney-gen syms\n# section\tva\tsize\ttype\tname\thow\n",
-        Volume::Inf.executable()
+        donor(v).executable()
     );
     for r in &rows {
         text.push_str(&format!("{}\t{:08x}\t{}\t{}\t{}\t{}\n", r.sec, r.va, r.size, r.kind, r.name, r.how));

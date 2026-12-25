@@ -707,7 +707,7 @@ impl Launcher {
     }
 
     /// A region's one build, the shown region's first: every disc found, the
-    /// build's own for the rest, a later volume without Infection left out.
+    /// build's own for the rest, one without the disc it needs beside it left out.
     /// Asked for while a build or a game runs, it comes once that ends: the
     /// builder cannot take a disc into a build already running. The other
     /// region's comes after it the same way.
@@ -740,8 +740,12 @@ impl Launcher {
             }
             said.push(added.message);
         }
-        if let Some(v) = Volume::PLAYED.into_iter().find(|&v| self.library.state(v) == State::WantsInfection) {
-            said.push(format!("To build {}, add Infection's disc too: its data is made with Infection's.", v.name()));
+        for v in Volume::PLAYED {
+            if let State::Wants(other) = self.library.state(v) {
+                let other = other.name();
+                said.push(format!("To build {}, add {other}'s disc too: its data is made with {other}'s.", v.name()));
+                break;
+            }
         }
         if self.job.is_some() || self.game.is_some() {
             said.push("It is built once the running build or game ends.".into());
@@ -1290,7 +1294,7 @@ impl Launcher {
             Target::OpenData => open_folder(&self.places.root, cx),
             Target::Volume(v) => match self.row_action(v) {
                 Some((RowAction::Play, true)) => self.play(Some(v)),
-                Some((RowAction::Add(_), true)) => self.system_dialog(Dialog::Discs, cx),
+                Some((_, true)) => self.system_dialog(Dialog::Discs, cx),
                 _ => {}
             },
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
@@ -1529,15 +1533,21 @@ impl Dialog {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RowAction {
     Play,
-    /// Add a disc: this volume's, or Infection's for a later one.
-    Add(&'static str),
+    /// Add its disc.
+    Add,
+    /// Point at its disc again.
+    Find,
+    /// Add the disc its data needs beside it.
+    AddOther(Volume),
 }
 
 impl RowAction {
-    fn label(self) -> &'static str {
+    fn label(self) -> SharedString {
         match self {
-            RowAction::Play => "Play",
-            RowAction::Add(label) => label,
+            RowAction::Play => "Play".into(),
+            RowAction::Add => "Add disc".into(),
+            RowAction::Find => "Find the disc".into(),
+            RowAction::AddOther(v) => format!("Add {}'s disc", v.name()).into(),
         }
     }
 }
@@ -1546,7 +1556,7 @@ impl Launcher {
     /// Whether volume `v` is being built now.
     fn building(&self, v: Volume) -> bool {
         let found = matches!(self.library.disc(v).map(|d| &d.check), Some(Check::Found(_)));
-        let left_out = self.library.state(v) == State::WantsInfection;
+        let left_out = matches!(self.library.state(v), State::Wants(_));
         self.job.is_some() && self.job_region == v.region() && !left_out && (found || self.library.is_built(v))
     }
 
@@ -1563,9 +1573,9 @@ impl Launcher {
             State::Ready => (RowAction::Play, free),
             // Built by the library's one build, not from the row.
             State::ReadyToBuild | State::NeedsRebuild(_) => return None,
-            State::WantsInfection => (RowAction::Add("Add Infection's disc"), free),
-            State::Moved(_) => (RowAction::Add("Find the disc"), free),
-            State::NoDisc => (RowAction::Add("Add disc"), free),
+            State::Wants(other) => (RowAction::AddOther(other), free),
+            State::Moved(_) => (RowAction::Find, free),
+            State::NoDisc => (RowAction::Add, free),
         })
     }
 }
@@ -1618,14 +1628,14 @@ fn playing_name(v: Option<Volume>) -> String {
 }
 
 /// A state, said on its row.
-fn state_text(s: &State) -> &'static str {
+fn state_text(s: &State) -> SharedString {
     match s {
-        State::NoDisc => "No disc",
-        State::Moved(_) => "Disc moved",
-        State::WantsInfection => "Needs Infection's disc too",
-        State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc) => "Not built yet",
-        State::NeedsRebuild(Why::OtherVersion) => "Needs updating",
-        State::Ready => "Built",
+        State::NoDisc => "No disc".into(),
+        State::Moved(_) => "Disc moved".into(),
+        State::Wants(other) => format!("Needs {}'s disc too", other.name()).into(),
+        State::ReadyToBuild | State::NeedsRebuild(Why::OtherDisc) => "Not built yet".into(),
+        State::NeedsRebuild(Why::OtherVersion) => "Needs updating".into(),
+        State::Ready => "Built".into(),
     }
 }
 
@@ -1633,7 +1643,7 @@ fn state_tone(s: &State) -> gpui::Rgba {
     match s {
         State::Ready => theme::good(),
         State::ReadyToBuild | State::NeedsRebuild(_) => theme::accent(),
-        State::Moved(_) | State::WantsInfection => theme::warn(),
+        State::Moved(_) | State::Wants(_) => theme::warn(),
         State::NoDisc => theme::muted_light(),
     }
 }
@@ -1976,7 +1986,7 @@ impl Launcher {
                     .min_w_0()
                     .text_size(px(15.))
                     .text_color(theme::muted_light())
-                    .child("Drop your .hack disc images (.iso) here, or add them: the four North American volumes, or Japan's first three."),
+                    .child("Drop your .hack disc images (.iso) here, or add them: the four North American volumes, or the four Japanese ones."),
             )
             .child(
                 div()
@@ -2182,13 +2192,13 @@ impl Launcher {
         // The state in words where it needs saying: built is said by the
         // lit bar and Play; the build's progress is in the panel above.
         let said = if playing {
-            Some(("Playing".to_string(), theme::good()))
+            Some((SharedString::from("Playing"), theme::good()))
         } else if building {
-            Some(("Building".to_string(), accent))
+            Some(("Building".into(), accent))
         } else if ready {
             None
         } else {
-            Some((state_text(&state).to_string(), state_tone(&state)))
+            Some((state_text(&state), state_tone(&state)))
         };
         let pill = said.map(|(text, mark)| {
             div()
@@ -2205,7 +2215,7 @@ impl Launcher {
         let action = self.row_action(v).map(|(a, enabled)| {
             let look = match a {
                 RowAction::Play => Look::Primary,
-                RowAction::Add(_) => Look::Secondary,
+                _ => Look::Secondary,
             };
             styled_button(
                 SharedString::from(format!("row-{}", v.id())),

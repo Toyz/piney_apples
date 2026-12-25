@@ -688,7 +688,6 @@ gcmn	005ec840	-	4c	0	boss08RootAnmTblA	not in the volume
 gcmn	005ec890	-	4c	0	boss08RootAnmTblB	not in the volume
 gcmn	005ec8f0	005ba6e0	5c	3c	boss08cAnmTbl	name
 gcmn	005ec950	-	50	0	boss08KillerEyeAnmTbl	not in the volume
-gcmn	005ec9a0	-	b0	0	boss08CNormalActTbl	not in the volume
 gcmn	005eca50	-	c	0	@1714	not in the volume, nor is OnThinkSlaveAttack__10ccBoss08_cFv
 gcmn	005eca60	005ba720	3c	3c	boss08EyeAnmTbl	name
 gcmn	005ecac0	-	c	0	@2016	not in the volume, nor is SetupRefrectLaserPos__10ccBoss08_cFv

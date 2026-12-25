@@ -154,8 +154,8 @@ ChangeRequest(6, 7)                                         ccSetupGameCtrl next
 `ChangeArea(a, n)`'s other cases: 1 a field `ChangeScene(1, -2, n, -1, -1,
 -1)`, 2 a dungeon `(2, -2, -2, n, 0, 0)`, anything else `(0, 0, -1, -1, -1,
 -1)`; `ChangeScene` sets only the members given as -1 or more.
-`@1489` (0x00306dc0) is `{0, 1, 2, 3, 4, 0, 1, 2}`. From Mutation on
-there is no such table on the disc (its 32 bytes are in no executable or
+`@1489` (0x00306dc0) is `{0, 1, 2, 3, 4, 0, 1, 2}`. From Mutation on, and
+on Japan's Vol. 4, there is no such table on the disc (its 32 bytes are in no executable or
 overlay): `ChangeScene` copies the town into the server unconditionally
 (MUT 0x0016756c, OUT 0x001667bc, QUA 0x0016664c), so a town of -1 or 5 on
 would differ from Infection's. None is ever passed: every `scene`

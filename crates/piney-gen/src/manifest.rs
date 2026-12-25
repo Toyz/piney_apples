@@ -14,11 +14,11 @@ use crate::classes;
 use crate::context::Gen;
 use crate::japan;
 use crate::layout::{Count, CountFn, CustomFn, Layout, Num, Read, StructDef, Until, Value};
-use crate::locate::{find, locate};
+use crate::locate::{self, find, locate};
 use crate::program::moved;
 use crate::sinit;
 use crate::talk;
-use crate::volume::{self, Ctx, Game, Region, Revision, Volume};
+use crate::volume::{Ctx, Game, Region, Revision, Volume};
 
 /// A field of a group. `inf` is Infection's address; or `after` is
 /// (another entry's name, bytes past it): what follows that entry in the
@@ -272,27 +272,40 @@ fn corbenik_killer_patterns() -> Until {
     patterns_through(&[(2, 1), (6, 1), (7, 1), (9, 2), (11, 2), (12, 1)])
 }
 
-/// The table the last `lui`/`addiu` pair of the function at Infection's
-/// `func` builds: Quarantine's `ccBoss08_c::SetPatternMode` builds a new
-/// mode-1 table after Infection's old one (now its mode 0), so the carry
-/// finds only the old.
+/// The table the first `lui`/`addiu` pair of the function at Infection's
+/// `func` builds. From Mutation on (Japan's Vol. 4 too)
+/// `ccBoss08_c::SetPatternMode` builds a new mode-1 table after the old
+/// one, now its mode 0, and the carried name may sit on either.
+fn first_table_in(func: u32, layout: Layout) -> CustomFn {
+    Rc::new(move |c| {
+        let built = tables_built(c, find(c, func, None)?)?;
+        layout.read(c, *built.first().ok_or_else(|| format!("0x{func:08x} builds no table"))?)
+    })
+}
+
+/// The table the last such pair builds.
 fn last_table_in(func: u32, layout: Layout) -> CustomFn {
     Rc::new(move |c| layout.read(c, last_table(c, find(c, func, None)?)?))
 }
 
 /// The address the last `lui`/`addiu` pair of the function at `f` builds.
 fn last_table(c: &Ctx, f: u32) -> Result<u32, String> {
-    let mut last = None;
+    tables_built(c, f)?.last().copied().ok_or_else(|| format!("0x{f:08x} builds no table"))
+}
+
+/// The addresses the `lui`/`addiu` pairs of the function at `f` build.
+fn tables_built(c: &Ctx, f: u32) -> Result<Vec<u32>, String> {
+    let mut built = Vec::new();
     for k in 0..64 {
         let (w, x) = (c.p.u32(f + 4 * k)?, c.p.u32(f + 4 * k + 4)?);
         if w == 0x03e0_0008 {
             break;
         }
         if w >> 26 == 0x0f && x >> 26 == 0x09 && (x >> 21) & 31 == (w >> 16) & 31 {
-            last = Some(((w & 0xffff) << 16).wrapping_add(sext16(x) as u32));
+            built.push(((w & 0xffff) << 16).wrapping_add(sext16(x) as u32));
         }
     }
-    last.ok_or_else(|| format!("0x{f:08x} builds no table"))
+    Ok(built)
 }
 
 /// `fellowAnimTbl`: rows 1-17 0x60 apart, and Quarantine's last three each
@@ -428,11 +441,11 @@ fn own_size(c: &Ctx, inf: u32, overlay: Option<&'static str>) -> Result<Option<u
 }
 
 /// `skillMenuHelp`'s rows: town, SP, Kite's promise, and from Outbreak on
-/// "Cannot use Data Drain." (OUT gcmn 0x0034a7fc, QUA 0x0023eb2c), which
-/// `SkillMenu` shows for a barred drain from `volumeNum` 4 on (QUA gcmn
-/// 0x0043906c). Infection's and Mutation's word there is 0.
+/// "Cannot use Data Drain." (OUT gcmn 0x0034a7fc, QUA 0x0023eb2c, QUAJ
+/// 0x003742cc), which `SkillMenu` shows for a barred drain from `volumeNum`
+/// 4 on (QUA gcmn 0x0043906c). Infection's and Mutation's word there is 0.
 fn skill_help_rows() -> CountFn {
-    Rc::new(|c| Ok(if c.volume.revision() >= Revision::Out { 4 } else { 3 }))
+    Rc::new(|c| Ok(if c.volume.revision() >= Revision::Out || c.volume == Volume::QuaJp { 4 } else { 3 }))
 }
 
 /// `merchanNum`'s five towns; Japanese Vol. 1 has four, and no merchant in
@@ -494,9 +507,10 @@ fn kyvia_ff_rows() -> CountFn {
     Rc::new(|c| Ok(if c.volume.revision() >= Revision::Out { 30 } else { 29 }))
 }
 
-/// A count by volume: Infection's, then the later volumes'.
+/// A count by volume: Infection's, then America's later volumes'. A Japanese
+/// volume's own table says how many it has (`japan::read`).
 fn later(inf: usize, later: usize) -> CountFn {
-    Rc::new(move |c| Ok(if c.volume.later() { later } else { inf }))
+    Rc::new(move |c| Ok(if c.volume.later() && !c.volume.japan() { later } else { inf }))
 }
 
 /// A row whose field `i` is the text `t` (a table's terminator row).
@@ -683,14 +697,23 @@ fn item_pages(item: u32, layout: Layout) -> CustomFn {
     })
 }
 
-/// A member's remark table from Mutation on (none on Infection).
-/// A party chat table: `k` lines a personality, 19 personalities (row 0
-/// none) up to Outbreak, 22 on Quarantine, whose two new members (rows 20
-/// and 21) speak in their own spellings; the tables end in a null pad.
-fn by_char(k: usize) -> Layout {
-    array_by(opt(cstr()), Rc::new(move |c: &Ctx| Ok(k * if c.volume == Volume::Qua { 22 } else { 19 })))
+/// The rows of a party chat table: a member each (0 none) and, last, the
+/// garbled lines of character 1. Japan's Vol. 4 has Quarantine's three new
+/// members and no garbled lines (`ccAI::MessageIndex`, QUAJ gcmn 0x005d2520).
+fn speakers(v: Volume) -> usize {
+    match v {
+        Volume::Qua => 22,
+        Volume::QuaJp => 21,
+        _ => 19,
+    }
 }
 
+/// A party chat table: `k` lines a speaker; the tables end in a null pad.
+fn by_char(k: usize) -> Layout {
+    array_by(opt(cstr()), Rc::new(move |c: &Ctx| Ok(k * speakers(c.volume))))
+}
+
+/// A member's remark table from Mutation on (none on Infection).
 fn remark(name: &'static str, caller: u32, nth: usize, own: &'static str, doc: &'static str) -> Entry {
     let rows = || by_char(1);
     derived(name, custom(callee_table(caller, nth, own, rows()), rows()), GCMN, doc)
@@ -1369,6 +1392,20 @@ fn stfroll_at(off: u32, layout: Layout) -> Layout {
     custom(Rc::new(move |c| inner.read(c, stfroll_base(c)?.wrapping_add(off))), layout)
 }
 
+/// The rolls' lines, each America's and Japan's place from [`stfroll_base`]:
+/// the Japanese credits lie before the generators.
+fn stfroll_lines(places: [u32; 2]) -> Layout {
+    let inner = array_through(stfroll_line(), Rc::new(|r: &Value| r.list()[2] == Value::None));
+    let layout = inner.clone();
+    custom(
+        Rc::new(move |c| {
+            let off = c.volume.region().pick(places[0], places[1]);
+            inner.read(c, stfroll_base(c)?.wrapping_add(off))
+        }),
+        layout,
+    )
+}
+
 /// A staff roll line (12 bytes): its place and its text, none on the row
 /// that ends the table.
 fn stfroll_line() -> Layout {
@@ -1385,7 +1422,6 @@ fn stfroll(cx: &Gen) -> Group {
     let others = [Volume::Inf, Volume::Mut, Volume::Out, Volume::OutJp];
     let qua_only = |e: Entry| others.into_iter().fold(e, |e, v| e.absent(v, none()));
     let qua_only_va = |e: Entry| others.into_iter().fold(e, |e, v| e.absent(v, Value::Int(0)));
-    let lines = || array_through(stfroll_line(), Rc::new(|r: &Value| r.list()[2] == Value::None));
     group(
         "stfroll",
         "StfRoll",
@@ -1430,13 +1466,13 @@ fn stfroll(cx: &Gen) -> Group {
             )),
             qua_only(derived(
                 "lines",
-                stfroll_at(0x3c0, lines()),
+                stfroll_lines([0x3c0, 0x7f0u32.wrapping_neg()]),
                 GCMN,
                 "The credits (0x005cf1c0), through the row that ends them.",
             )),
             qua_only(derived(
                 "end_lines",
-                stfroll_at(0xe20, lines()),
+                stfroll_lines([0xe20, 0xa0u32.wrapping_neg()]),
                 GCMN,
                 "The last page's lines (0x005cfc20), through the row that ends them.",
             )),
@@ -1642,9 +1678,9 @@ fn toppage(cx: &Gen) -> Group {
 // ccGame (main).
 fn game() -> Group {
     group("game", "Game", "`ccGame`'s own tables (main).", vec![
-        // Mutation on dropped the table: their ChangeScene sets the server
-        // to the town number itself.
-        e("town_server", 0x0030_6DC0, array(I32, 8), MAIN, "`ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.").absent(Volume::Mut, identity(8)).absent(Volume::Out, identity(8)).absent(Volume::Qua, identity(8)),
+        // America's Mutation on and Japan's Vol. 4 dropped the table: their
+        // ChangeScene sets the server to the town number itself.
+        e("town_server", 0x0030_6DC0, array(I32, 8), MAIN, "`ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.").absent(Volume::Mut, identity(8)).absent(Volume::Out, identity(8)).absent(Volume::Qua, identity(8)).absent(Volume::QuaJp, identity(8)),
         derived(
             "pause_texts",
             custom(Rc::new(pause_texts), array(cstr(), 2)),
@@ -1653,7 +1689,8 @@ fn game() -> Group {
         )
         .absent(Volume::InfJp, Value::List(Vec::new()))
         .absent(Volume::MutJp, Value::List(Vec::new()))
-        .absent(Volume::OutJp, Value::List(Vec::new())),
+        .absent(Volume::OutJp, Value::List(Vec::new()))
+        .absent(Volume::QuaJp, Value::List(Vec::new())),
     ])
 }
 
@@ -2450,12 +2487,11 @@ fn kyvia_gomora_lists_4(c: &Ctx) -> Read {
 
 /// Every GCMN.PRG global named `*{suffix}` (the enemies' weapon and dust
 /// blocks), by name: each where the volume keeps it, and its rows. The
-/// names are the volume's own, or for a stripped one Infection's.
+/// names are the volume's own, or for a stripped one its donor's.
 fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn {
     Rc::new(move |c| {
         let cx = c.cx;
-        let own = volume::named(c.volume);
-        let p = if own { c.p.clone() } else { cx.ctx(Volume::Inf, GCMN).p };
+        let p = c.volume.donor().map_or_else(|| c.p.clone(), |from| cx.ctx(from, GCMN).p);
         let gcmn = p.overlay_index["gcmn"] as u16;
         let mut syms: Vec<(String, u32, u32)> = p
             .symbols
@@ -2468,7 +2504,12 @@ fn named_blocks(suffix: &'static str, row: &'static str, size: u32) -> CustomFn 
         let layout = ty(cx, row, vec![]);
         let mut out = Vec::new();
         for (name, value, bytes) in syms {
-            let va = if own { value } else { find(c, value, GCMN)? };
+            let va = match c.volume.donor() {
+                None => value,
+                Some(Volume::Inf) => find(c, value, GCMN)?,
+                Some(from) => locate::carried(cx, c.volume, 1, value)?
+                    .ok_or_else(|| format!("{}: {}'s {name} not carried", c.volume.tag(), from.tag()))?,
+            };
             let mut rows = Vec::new();
             for k in 0..bytes / size {
                 rows.push(layout.read(c, va + size * k)?);
@@ -3013,10 +3054,13 @@ fn combat(cx: &Gen) -> Group {
             ),
             e(
                 "corbenik_c_first",
-                0x005E_C9A0,
-                array_through(I32, corbenik_c_patterns()),
+                0x004B_2610,
+                custom(
+                    first_table_in(0x004B_2610, array_through(I32, corbenik_c_patterns())),
+                    array_through(I32, corbenik_c_patterns()),
+                ),
                 GCMN,
-                "Infection's `boss08CNormalActTbl`, Quarantine's nameless `SetPatternMode(0)` table: the third form's first patterns.",
+                "Infection's `boss08CNormalActTbl`, later `SetPatternMode(0)`'s table: the third form's first patterns.",
             ),
             e(
                 "corbenik_c_normal",
@@ -3631,9 +3675,9 @@ fn opening_events(c: &Ctx) -> Read {
 /// The opening's texts: after each `lb $v0, -0x7bd5($at)` in
 /// `Func_str0710` (`saveData.parodyFlag`), the two strings it builds in
 /// $a1, the normal one then Parody Mode's; cue 700's, then cue 710's. By
-/// their names on Japan's Vols. 2 and 3, whose code is laid out otherwise.
+/// their names on Japan's Vols. 2 to 4, whose code is laid out otherwise.
 fn opening_text(c: &Ctx) -> Read {
-    if matches!(c.volume, Volume::MutJp | Volume::OutJp) {
+    if matches!(c.volume, Volume::MutJp | Volume::OutJp | Volume::QuaJp) {
         let names = ["str0710mes00", "str0710mes00p", "str0710mes01", "str0710mes01p"];
         return names.into_iter().map(|n| named(n, cstr())(c)).collect::<Result<_, _>>().map(Value::List);
     }
@@ -5126,7 +5170,8 @@ fn voice(cx: &Gen) -> Group {
             )
             .absent(Volume::InfJp, Value::List(Vec::new()))
             .absent(Volume::MutJp, Value::List(Vec::new()))
-            .absent(Volume::OutJp, Value::List(Vec::new())),
+            .absent(Volume::OutJp, Value::List(Vec::new()))
+            .absent(Volume::QuaJp, Value::List(Vec::new())),
             derived(
                 "events",
                 custom(
@@ -5578,7 +5623,7 @@ const CHAT_CHAIN: [(u32, usize); 74] = [
 fn chained(name: &'static str, inf: u32) -> Entry {
     let k = CHAT_CHAIN.iter().find(|&&(a, _)| a == inf).map_or(1, |&(_, k)| k);
     let f: CustomFn = Rc::new(move |c| {
-        let per: usize = if c.volume == Volume::Qua { 22 } else { 19 };
+        let per = speakers(c.volume);
         let before: usize =
             CHAT_CHAIN.iter().take_while(|&&(a, _)| a != inf).map(|&(_, k)| (4 * per * k).div_ceil(16) * 16).sum();
         let at = find(c, CHAT_CHAIN[0].0, None)? + before as u32;

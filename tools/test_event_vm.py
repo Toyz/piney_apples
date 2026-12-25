@@ -17,8 +17,9 @@ writes; the Rust side cannot run eemu):
   constructed ccSound, then Init(1)) but for Init's text, against the port's
   SaveData::boot; the Rust side starts every case from SaveData::boot.
 - flagset: ccEventFlagSet(n) for every script, from the boot save and from
-  random saves: every byte of the 0x8530-byte
-  saveData, and the event manager's registers (mng_digest).
+  random saves: every byte of the slot (the 0x8530-byte saveData and the
+  extension after it, where a disc has one), and the event manager's
+  registers (mng_digest).
 - startth, startev: ccStartThEvent on random saves; ccStartEvent(vol, flag)
   for volumes 1-4 and both flags.
 - open: the header's and every block's CheckOpen at lv 2, walked with the
@@ -44,7 +45,7 @@ answers the same way.
 
     python3 tools/test_event_vm.py                 the unit tests
     python3 tools/test_event_vm.py fixture         write crates/piney-event/tests/vm_fixture.txt
-                                                   (vm_fixture_jp.txt for Japanese Vol. 1, _mut_jp for Vol. 2)
+                                                   (_jp, _mut_jp, _out_jp and _qua_jp: FIXTURE_DISCS)
     python3 tools/test_event_vm.py openings        write PINEY_VOLUME's opening_fixture*.txt
                                                    (and work/analysis/openings/convert_*.txt)
 
@@ -68,7 +69,8 @@ import test_save_init_rs  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 FIXTURE = os.path.join(ROOT, "crates", "piney-event", "tests", "vm_fixture{}.txt")
-FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp"}
+FIXTURE_DISCS = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp",
+                 "quarantine-jp": "_qua_jp"}
 
 M32 = 0xFFFFFFFF
 M64 = (1 << 64) - 1
@@ -109,6 +111,7 @@ GATE_LIST, GATE_MARK, WORD_LIST, GATE_ORDER = 0x4fe4, 0x5048, 0x523c, 0x5278
 AREA_BAN, PROTECT, PLCOL, CRISIS = 0x6548, 0x65c8, 0x6771, 0x6772
 PARTY_TIME, SPC, SPC_SIZE = 0x73b8, 0x7488, 0xdc
 LAST_TOWN, CLEAR_FLAG, PARODY = 0x8426, 0x842a, 0x842b
+EXT_TALK, EXT_SPC = SAVE_SIZE + 0x498, SAVE_SIZE + 0x4b4    # talkNum and spcParam of 18-20
 
 # gcmn data the event code reads directly (the overlay is not loaded).
 PARTY_MANAGER = inf_va(0x00730310)       # ccParty: memberChar[3], memberID[3] (+0x0c), num (+0x18)
@@ -223,6 +226,11 @@ def randomise_save(img, seed):
     put(LAST_TOWN, 1, r.below(6))
     put(CLEAR_FLAG, 1, r.below(3))
     put(PARODY, 1, 1 if r.below(4) == 0 else 0)
+    # Characters 18-20's, in the extension of a slot that has one.
+    for k in range(3 if len(img) > SAVE_SIZE else 0):
+        put(EXT_TALK + k, 1, r.below(8))
+        put(EXT_SPC + SPC_SIZE * k + 0x14, 4, r.below(10_000_500))
+        put(EXT_SPC + SPC_SIZE * k + 0xda, 2, r.below(1100) - 50)
 
 
 POSITION_NUMS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 31, 40, 50)
@@ -287,7 +295,7 @@ def machine_class():
     import eemu
 
     class EvMachine(eemu.Machine):
-        """eemu.Machine plus dsllv, dsrlv and dsrav."""
+        """eemu.Machine plus dsllv, dsrlv and dsrav, and sqc2 of vf0."""
 
         def exec(self, pc, w):
             if w >> 26 == 0 and (w & 63) in (0x14, 0x16, 0x17):
@@ -302,6 +310,11 @@ def machine_class():
                 else:
                     out = (v - (1 << 64) if v >> 63 else v) >> sh
                 self.set(rd, out & M64)
+                return None
+            if w >> 26 == 0x3E and (w >> 16) & 31 == 0:     # (0, 0, 0, 1)
+                off = (w & 0xFFFF) - ((w & 0x8000) << 1)
+                at = (self.r[(w >> 21) & 31] + off) & M32
+                self.mem[at:at + 16] = struct.pack("<4f", 0, 0, 0, 1)
                 return None
             return super().exec(pc, w)
 
@@ -468,10 +481,10 @@ class GameEvents:
     # --- bookkeeping -----------------------------------------------------------------------
     def flag_set(self, n, img):
         """ccEventFlagSet(n) on `img`; the save after it."""
-        self.set_save(img)
+        self.set_slot(img)
         self.init_mng()
         self.m.call(self.sym("ccEventFlagSet__Fi"), (n,))
-        return self.save()
+        return self.slot()
 
     def events(self):
         """(event, script va) for every script in eventTbl."""
@@ -672,6 +685,8 @@ class GameEvents:
         m.hooks[ctor] = lambda mm, this, *a: (log("name_entry"), this)[1]
         m.hooks[main] = lambda mm, *a: 1
         m.hooks[dtor] = noop
+        for jal in self.ending_calls():
+            m.hooks[jal] = noop
         self.hook("ccSeOn__Fi", lambda mm, se, *a: log("se", volume.engine_se(s32(se))))
         self.hook("ccSndEvRequest__Fiiii", lambda mm, c, a0, a1, a2: log("sound", s32(c), s32(a0), s32(a1), s32(a2)))
         self.hook("MenuBan__7ccEventFv", lambda mm, *a: log("menu_ban", 1))
@@ -702,6 +717,19 @@ class GameEvents:
             if ins.word >> 26 == 3 and ins.target not in skip:
                 out.append(ins.target)
         return tuple(out[:3])
+
+    def ending_calls(self):
+        """What Quarantine's `ending_kanji` (169, QUA main 0x001c52e8, QUAJ
+        0x001e88a0) calls: the player's place copied, two files read, a file
+        list, the field's staff roll, and the files freed."""
+        import evscript
+        import mips
+        cases = evscript.Switch(self.p, "Execute__7ccEventFRPsiii").cases
+        if len(cases) <= 169:
+            return ()
+        case = cases[169]
+        calls = (mips.decode(self.p.u32(va), va) for va in range(case, case + 0xB8, 4))
+        return {ins.target for ins in calls if ins.word >> 26 == 3}
 
     SUB_STUBS = (
         "__ct__16ccDrawPacketCtrlFv", "SetFrame__6ccViewFffffffff", "Init__7ccLayerFsP6ccView", "__dt__7ccLayerFv",
@@ -1017,7 +1045,7 @@ def cleared_card(elf):
     return written_card(prev, g.slot())
 
 
-JAPANESE = ("infection-jp", "mutation-jp", "outbreak-jp")
+JAPANESE = ("infection-jp", "mutation-jp", "outbreak-jp", "quarantine-jp")
 
 
 def write_cleared(out):
@@ -1182,6 +1210,8 @@ OPENINGS = {
     "quarantine": Opening(301, ((3, "operate", 3), (40, "operate", 1), (45, "read", 74), (46, "read", 75), (130, "operate", 3)),
                150, (74, 75, 372), ((3, 0), (1, 1), (3, 1)), 0x1b, False, ((51, 1),)),
 }
+# QUAJ eventTblM401 (0x003633e0), event 301: America's, word for word.
+OPENINGS["quarantine-jp"] = OPENINGS["quarantine"]
 OPEN_SEEDS = tuple(range(100, 108))
 SUB_SEEDS = (100, 101, 102)
 PLAY_SEEDS = (200, 201, 202)
@@ -1190,6 +1220,7 @@ PLAY_SEEDS = (200, 201, 202)
 def write_fixture(out):
     # grunty_mail calls gcmn's ccPgAdultCheck.
     g = GameEvents(overlay="gcmn") if volume.AFTER_INF else GameEvents()
+    boot = g.fresh + g.fresh_ext
     w = out.write
     w("# tools/test_event_vm.py fixture: the game's own event code in tools/eemu.py.\n")
     w("# Numbers only: offsets and bytes (hex), seeds, event numbers, frames.\n")
@@ -1200,9 +1231,9 @@ def write_fixture(out):
     w("# flagset 0 EVENT OFFSET:BYTES...  ccEventFlagSet(EVENT) on the boot save: every byte it changed\n")
     w("# flaghash SEED EVENT HASH MNG  the same on randomise_save(SEED): FNV-1a 64 of the save after,\n")
     w("#                            and of the event manager's registers (mng_digest)\n")
-    textless = bytearray(g.fresh)
+    textless = bytearray(boot)
     textless[IDOL_TEXT[0]:IDOL_TEXT[1]] = bytes(IDOL_TEXT[1] - IDOL_TEXT[0])
-    runs = diff_runs(bytes(SAVE_SIZE), bytes(textless))
+    runs = diff_runs(bytes(len(textless)), bytes(textless))
     for k in range(0, len(runs), 8):
         w("init " + runs_text(runs[k:k + 8]) + "\n")
     for code, server, words, items in g.story_areas():
@@ -1215,7 +1246,7 @@ def write_fixture(out):
     w("#                            blocks), bit i the i-th, same save and world\n")
     events = g.events()
     for seed in (0,) + FLAGSET_SEEDS:
-        base = bytearray(g.fresh)
+        base = bytearray(boot)
         if seed:
             randomise_save(base, seed)
         base = bytes(base)
@@ -1228,26 +1259,26 @@ def write_fixture(out):
     w("# startth SEED HASH          ccStartThEvent on randomise_save(SEED): FNV-1a 64 of the save after\n")
     w("# startev VOL FLAG HASH      ccStartEvent(VOL, FLAG) on the boot save: FNV-1a 64 of the save after\n")
     for seed in FLAGSET_SEEDS:
-        base = bytearray(g.fresh)
+        base = bytearray(boot)
         randomise_save(base, seed)
-        g.set_save(bytes(base))
+        g.set_slot(bytes(base))
         g.init_mng()
         g.m.call(g.sym("ccStartThEvent__Fv"), ())
-        w(f"startth {seed} {fnv(g.save()):016x}\n")
+        w(f"startth {seed} {fnv(g.slot()):016x}\n")
     for vol in (1, 2, 3, 4):
         for flag in (0, 1):
-            g.set_save(g.fresh)
+            g.set_slot(boot)
             g.init_mng()
             g.m.call(g.sym("ccStartEvent__Fii"), (vol, flag))
-            w(f"startev {vol} {flag} {fnv(g.save()):016x}\n")
+            w(f"startev {vol} {flag} {fnv(g.slot()):016x}\n")
     stories = g.story_areas()
     g.hook_world()
     for seed in OPEN_SEEDS:
-        base = bytearray(g.fresh)
+        base = bytearray(boot)
         randomise_save(base, seed)
         world = World(seed, stories)
         for n, va in events:
-            g.set_save(bytes(base))
+            g.set_slot(bytes(base))
             g.init_mng()
             g.set_world(world)
             bits = g.open_results(n, va)
@@ -1265,28 +1296,28 @@ def write_fixture(out):
     for frame, name, args in calls:
         w(f"desktop call {frame} {name} {' '.join(map(str, args))}".rstrip() + "\n")
     for stage, frame, img in snaps:
-        w(f"desktop save {stage} {frame} {runs_text(diff_runs(g.fresh, img))}\n")
+        w(f"desktop save {stage} {frame} {runs_text(diff_runs(boot, img))}\n")
     w("# sub SEED EVENT FRAMES OFFSET:BYTES...  eventSub(EVENT) played to its end (hook_sub) on\n")
     w("#                            randomise_save(SEED) in World(SEED) with menus closed and input held:\n")
     w("#                            the frames it took and every byte of the save it changed\n")
     g.hook_sub()
     sub_blocks = 0
     for seed in SUB_SEEDS:
-        base = bytearray(g.fresh)
+        base = bytearray(boot)
         randomise_save(base, seed)
         base = bytes(base)
         world = World(seed, stories)
         world.menu = -1
         world.pad = M32
         for n, va in events:
-            g.set_save(base)
+            g.set_slot(base)
             g.init_mng()
             g.set_world(world)
             m = g.m
             m.store(SYS + 0x2cc, 4, M32)
             m.store(SYS + 0x2b1, 1, 0xff)
             frames = g.sub_run(n)
-            after = g.save()
+            after = g.slot()
             ran = struct.unpack_from("<Q", after, EVENT_FLAG + 8 * n)[0] & ~struct.unpack_from("<Q", base, EVENT_FLAG + 8 * n)[0]
             sub_blocks += bin(ran & ((1 << 62) - 1)).count("1")
             w(f"sub {seed} {n} {frames} {runs_text(diff_runs(base, after))}".rstrip() + "\n")
@@ -1294,7 +1325,7 @@ def write_fixture(out):
     w("# play SEED EVENT F,F,... HASH MNG  every block played in turn at lv 2 (play_blocks), same setup\n")
     w("#                            as sub: the frames each block took, the save's and mng_digest's hash\n")
     for seed in PLAY_SEEDS:
-        base = bytearray(g.fresh)
+        base = bytearray(boot)
         randomise_save(base, seed)
         base = bytes(base)
         world = World(seed, stories)
@@ -1303,18 +1334,18 @@ def write_fixture(out):
         for n, va in events:
             if not g.has_messages(n):
                 continue
-            g.set_save(base)
+            g.set_slot(base)
             g.init_mng()
             g.set_world(world)
             g.m.store(SYS + 0x2cc, 4, M32)
             g.m.store(SYS + 0x2b1, 1, 0xff)
             frames = g.play_blocks(n, va)
-            w(f"play {seed} {n} {','.join(map(str, frames)) or '-'} {fnv(g.save()):016x} {g.mng_digest():016x}\n")
+            w(f"play {seed} {n} {','.join(map(str, frames)) or '-'} {fnv(g.slot()):016x} {g.mng_digest():016x}\n")
     conds = g.condition_instances()
     for seed in OPEN_SEEDS:
-        base = bytearray(g.fresh)
+        base = bytearray(boot)
         randomise_save(base, seed)
-        g.set_save(bytes(base))
+        g.set_slot(bytes(base))
         g.init_mng()
         g.set_world(World(seed, stories))
         v = sum(1 << i for i, (n, sh) in enumerate(conds) if g.condition(n, sh))
@@ -1419,7 +1450,7 @@ class EventVmTest(unittest.TestCase):
 OPENING_FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", "opening_fixture{}.txt")
 CONVERT_FIXTURE = os.path.join(ROOT, "work", "analysis", "openings", "convert_{}.txt")
 SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "outbreak": "_out", "quarantine": "_qua",
-          "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp"}
+          "mutation-jp": "_mut_jp", "outbreak-jp": "_out_jp", "quarantine-jp": "_qua_jp"}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "cleared":

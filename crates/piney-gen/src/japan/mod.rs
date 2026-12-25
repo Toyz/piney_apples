@@ -8,6 +8,7 @@
 //! address (`-` for a table it has no use for), the volume's (`-` for one
 //! it has not), the two tables' sizes, the name, and how it was found.
 
+mod carried;
 mod find;
 
 use std::collections::HashMap;
@@ -17,7 +18,7 @@ use crate::context::Gen;
 use crate::layout::{Count, Layout, Read, Value};
 use crate::volume::{Ctx, Volume};
 
-pub use find::{list, path};
+pub use find::path;
 
 /// Where one of Infection's addresses is on a Japanese disc.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,11 @@ pub struct Place {
     /// 0 for an address inside one.
     pub inf_size: u32,
     pub size: u32,
+}
+
+/// The volume's list, found anew: by its own names, or by its donor's.
+pub fn list(cx: &Gen, v: Volume) -> Result<String, String> {
+    if crate::volume::named(v) { find::list(cx, v) } else { carried::list(cx, v) }
 }
 
 /// What the manifest asks for a table by.
@@ -48,6 +54,7 @@ fn text(v: Volume) -> Option<&'static str> {
         Volume::InfJp => Some(include_str!("infection-jp.tsv")),
         Volume::MutJp => Some(include_str!("mutation-jp.tsv")),
         Volume::OutJp => Some(include_str!("outbreak-jp.tsv")),
+        Volume::QuaJp => Some(include_str!("quarantine-jp.tsv")),
         _ => None,
     }
 }
@@ -86,6 +93,12 @@ pub fn place(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32) -> Re
         .ok_or_else(|| format!("{}: Infection's {sec} 0x{inf:08x} is not in its list (piney-gen places)", v.tag()))
 }
 
+/// Where the Japanese volume `v` keeps its own table `name`.
+fn own_place(cx: &Gen, v: Volume, sec: &'static str, name: &'static str) -> Result<Place, String> {
+    let found = places(cx, v)?.get(&(sec, Key::Own(name))).copied();
+    found.ok_or_else(|| format!("{}: its {name} is not in its list (piney-gen places)", v.tag()))
+}
+
 /// Where the Japanese volume `v` keeps its own table `name`, with the size
 /// `l` gives it for Infection's: its rows are then the volume's own.
 pub fn own(
@@ -95,9 +108,7 @@ pub fn own(
     name: &'static str,
     l: &Layout,
 ) -> Result<Place, String> {
-    let sec = overlay.unwrap_or("main");
-    let found = places(cx, v)?.get(&(sec, Key::Own(name))).copied();
-    let place = found.ok_or_else(|| format!("{}: its {name} is not in its list (piney-gen places)", v.tag()))?;
+    let place = own_place(cx, v, overlay.unwrap_or("main"), name)?;
     let inf_size = if place.size == 0 { 0 } else { l.size().unwrap_or(0) };
     Ok(Place { inf_size, ..place })
 }
@@ -111,8 +122,9 @@ fn rows(n: usize, step: u32, place: Place) -> Result<usize, String> {
     let want = n as u32 * step;
     if was == is || was == 0 || want == is || want > was {
         Ok(n)
-    } else if want == was && is % step == 0 {
-        Ok((is / step) as usize)
+    } else if want == was {
+        let whole = is % step == 0;
+        whole.then_some((is / step) as usize).ok_or_else(|| format!("rows of 0x{step:x} in a table of 0x{is:x}"))
     } else if want <= is {
         Ok(n)
     } else {
@@ -205,7 +217,7 @@ mod tests {
     }
 
     /// The discs with a list.
-    const LISTED: [Volume; 3] = [Volume::InfJp, Volume::MutJp, Volume::OutJp];
+    const LISTED: [Volume; 4] = [Volume::InfJp, Volume::MutJp, Volume::OutJp, Volume::QuaJp];
 
     #[test]
     fn the_list_names_each_place_once() {
@@ -242,29 +254,35 @@ mod tests {
         }
     }
 
-    /// A Japanese build has its own disc alone, whose types stand in for
-    /// American Infection's: the same tables come out.
+    /// A Japanese build has no American disc: its own types stand in for
+    /// American Infection's, or for the stripped Vol. 4 its donor's, and the
+    /// same tables come out.
     #[test]
-    fn a_japanese_disc_needs_no_other() {
+    fn a_japanese_disc_needs_no_american_one() {
         for v in LISTED {
-            let Some(image) = image(v).filter(|_| crate::volume::elf_path(Volume::Inf).exists()) else {
+            let discs: Option<Vec<_>> =
+                [Some(v), v.donor()].into_iter().flatten().map(|d| Some((d, image(d)?))).collect();
+            let Some(discs) = discs.filter(|_| crate::volume::elf_path(Volume::Inf).exists()) else {
                 eprintln!("skipped: no {v} image, or no Infection to compare with");
                 continue;
             };
-            same_alone(v, image);
+            same_alone(v, discs);
         }
     }
 
-    fn same_alone(v: Volume, image: PathBuf) {
+    fn same_alone(v: Volume, discs: Vec<(Volume, PathBuf)>) {
+        let given = |read: Volume| read == v || Some(read) == v.donor();
         let mut alone = Gen::new();
-        alone.use_disc(v, image);
+        for (d, image) in discs {
+            alone.use_disc(d, image);
+        }
         let own = tables(&alone, v);
         alone.programs.forget(|&(read, overlay)| {
-            assert_eq!(read, v, "{overlay:?}");
+            assert!(given(read), "{read}: {overlay:?}");
             false
         });
         alone.dwarf.forget(|&read| {
-            assert_eq!(read, v);
+            assert!(given(read), "{read}");
             false
         });
         for ((name, own), (_, beside)) in own.iter().zip(&tables(&Gen::new(), v)) {

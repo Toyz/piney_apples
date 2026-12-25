@@ -537,11 +537,17 @@ impl Ctx<'_> {
     /// `ccAI::MessageIndex()` (gcmn 0x0058dc40): the body's character id,
     /// another row for id 1 while `saveData` +0x220d is set: 18, on
     /// Quarantine 21 (QUA gcmn 0x004a5ec8; its tables grew to 22 rows).
-    /// Japan's Vol. 1 has the id alone.
+    /// Japan's Vol. 1 has the id alone, its Vol. 4 too (QUAJ gcmn
+    /// 0x005d2520), where an id that is no member's reads row 0.
     pub fn message_index(&self, me: usize) -> i32 {
         let id = i32::from(self.scene.chars[self.body_of(me)].base().id);
-        let other = if self.t.volume == Volume::Qua { 21 } else { 18 };
-        if id == 1 && !self.first() && self.save.u8(0x220d) != 0 { other } else { id }
+        let other = match self.t.volume {
+            Volume::InfJp => return id,
+            Volume::QuaJp => return if (0..21).contains(&id) { id } else { 0 },
+            Volume::Qua => 21,
+            _ => 18,
+        };
+        if id == 1 && self.save.u8(0x220d) != 0 { other } else { id }
     }
 
     fn line(&mut self, me: usize, table: TownLine) {

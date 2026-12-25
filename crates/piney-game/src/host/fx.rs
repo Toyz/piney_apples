@@ -237,7 +237,7 @@ impl FxTasks for AreaFx {
             };
             let t = piney_data::tables::stfroll::of(volume);
             let mut asks = Vec::new();
-            let roll = piney_effect::stfroll::StfRoll::new(t, &*file, &mut asks);
+            let roll = piney_effect::stfroll::StfRoll::new(volume, t, &*file, &mut asks);
             let fonts = piney_desktop::assets::read_fonts(volume, &self.archive).ok();
             let mut e =
                 Ending { roll, file, fonts, names, logos: Default::default(), draws: Vec::new(), asks: Vec::new() };

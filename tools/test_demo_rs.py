@@ -1222,7 +1222,9 @@ class DemoAgainstGame(unittest.TestCase):
         if kind == "empty":
             return root
         prev = prev_volume()
-        size = 0x8530 if prev == 1 else 0x8530 + 0x854
+        # The first disc with an extension reads a save without one: America's
+        # Vol. 2, Japan's Vol. 4.
+        size = 0x8530 if prev == 1 or volume.JAPAN else 0x8530 + 0x854
         d = os.path.join(root, card_dir_of(prev))
         os.makedirs(d)
         index = bytearray(336)
@@ -1320,6 +1322,7 @@ class DemoAgainstGame(unittest.TestCase):
         self.assertGreater(sum(1 for w in want if w["frames"][-1][0] == 1), 0, "no script converted a save")
         for c, w, g in zip(cases, want, got):
             for i, (a, b) in enumerate(zip(w["frames"], g["frames"])):
+                b[8] = volume.own_result(b[8])
                 self.assertEqual(a, b, f"{c} frame {i}")
             self.assertEqual(len(w["frames"]), len(g["frames"]), f"{c}")
             self.assertEqual(w["save"], g["save"], f"{c}: the slot")

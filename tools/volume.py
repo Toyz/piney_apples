@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXECUTABLES = {"infection": "SLUS_202.67", "mutation": "SLUS_205.62", "outbreak": "SLUS_205.63",
                "quarantine": "SLUS_205.64", "infection-jp": "SLPS_251.21", "mutation-jp": "SLPS_251.43",
-               "outbreak-jp": "SLPS_251.58"}
+               "outbreak-jp": "SLPS_251.58", "quarantine-jp": "SLPS_252.02"}
 DISC = os.environ.get("PINEY_VOLUME", "infection")
 if DISC not in EXECUTABLES:
     raise SystemExit("PINEY_VOLUME=%s: want one of %s" % (DISC, ", ".join(EXECUTABLES)))
@@ -40,17 +40,20 @@ FIRST = DISC == "infection-jp"
 EARLY = DISC in ("infection-jp", "mutation-jp")
 NAME = DISC.removesuffix("-jp")
 AMERICAN_INFECTION = DISC == "infection"
-# The engine of American Mutation or a later disc (Volume::later).
-LATER = NAME != "infection" and not JAPAN
+# The engine of Japan's Vol. 4 or a later disc (Volume::later).
+LATER = NAME != "infection" and not JAPAN or DISC == "quarantine-jp"
 # Made after America's Infection: Japan's Vol. 3 on (Volume::after_inf).
 AFTER_INF = LATER or DISC == "outbreak-jp"
 # The characters that can walk in the party (spcAIParam's rows): Quarantine
 # adds Tsukasa, Subaru and Sora, whose charTbl rows Mutation already has.
 MEMBERS = 21 if NAME == "quarantine" else 18
+# The disc whose names the program goes by: its own, or a stripped one's
+# donor's (Volume::donor).
+NAMED = {"mutation": "infection", "outbreak": "infection", "quarantine": "infection",
+         "quarantine-jp": "outbreak-jp"}.get(DISC, DISC)
 # ccSaveData's cameraMode, and the Flag Race's ranks and prizes: Japan's
-# Vol. 3 has neither `voice` nor `strWinMode` before them.
-SAVE_CAMERA_MODE = 0x842F if DISC == "outbreak-jp" else 0x8431
-SAVE_RACE, SAVE_RACE_PRIZES = (0x8430, 0x8460) if DISC == "outbreak-jp" else (0x8432, 0x8462)
+# Vols. 3 and 4 have neither `voice` nor `strWinMode` before them.
+SAVE_CAMERA_MODE, SAVE_RACE, SAVE_RACE_PRIZES = (0x842F, 0x8430, 0x8460) if JAPAN else (0x8431, 0x8432, 0x8462)
 
 
 def paths(name):
@@ -118,14 +121,15 @@ def loop_rows(prog, func, name):
 
 
 def carried_rows(prog, ref, name, row):
-    """How many `row`-byte rows global `name` has in a later volume's
-    Program `prog`, whose sidecar carries Infection's name with Infection's
-    size (Infection's Program `ref`). Where the code states the count
-    (WALKERS), the code's; else, where the next global is Infection's
-    neighbour too, Infection's size plus however much the gap grew, rounded
-    up to a row and at most the gap; where that neighbour sits elsewhere, up
-    to the next global; where it has no name here, Infection's size, at most
-    the gap. As piney-gen's placement and manifest do."""
+    """How many `row`-byte rows global `name` has in a stripped volume's
+    Program `prog`, whose sidecar carries its donor's name with the donor's
+    size (the donor's Program `ref`). Where the code states the count
+    (WALKERS), the code's; else, where the next global is the donor's
+    neighbour too, the donor's size plus however much the gap grew, rounded
+    up to a row and at most the gap; where that neighbour sits elsewhere, or
+    the table went from the overlay to main, up to the next global; where it
+    has no name here, the donor's size, at most the gap. As piney-gen's
+    placement and manifest do."""
     import bisect
 
     if name in WALKERS:
@@ -135,12 +139,15 @@ def carried_rows(prog, ref, name, row):
         i = bisect.bisect_right(p._starts, va)
         return p.symbols[i] if i < len(p.symbols) else None
 
+    def in_overlay(p, va):
+        return p.overlay is not None and va >= p.overlay.base
+
     s, r = prog.symbol_named(name), ref.symbol_named(name)
     n, rn = following(prog, s.value), following(ref, r.value)
     gap, ref_gap = n.value - s.value, rn.value - r.value
     if n.name == rn.name:
         rows = min(-(-(r.size + gap - ref_gap) // row), gap // row)
-    elif prog.symbol_named(rn.name) is not None:
+    elif prog.symbol_named(rn.name) is not None or in_overlay(prog, s.value) != in_overlay(ref, r.value):
         rows = gap // row
     else:
         rows = min(r.size, gap) // row
@@ -174,7 +181,8 @@ def places():
     """A Japanese disc's rows (crates/piney-gen/src/japan/<disc>.tsv), those
     it lacks left out."""
     path = os.path.join(ROOT, "crates", "piney-gen", "src", "japan", DISC + ".tsv")
-    cells = [line.split("\t") for line in open(path) if not line.startswith("#")]
+    with open(path) as f:
+        cells = [line.split("\t") for line in f if not line.startswith("#")]
     return [(SECTIONS[c[0]], int(c[1], 16), int(c[3], 16), int(c[2], 16)) for c in cells if c[1] != "-" and c[2] != "-"]
 
 
@@ -271,11 +279,12 @@ def classes(path):
 
 
 def member(cls, off):
-    """This disc's offset of what Infection keeps at `off` of class `cls`."""
+    """This disc's offset of what Infection keeps at `off` of class `cls`:
+    Japan's Vol. 4 by its Vol. 3's types."""
     if not JAPAN:
         return off
     at, name = max((at, name) for name, at in classes(INF_ELF)[cls][1].items() if at <= off)
-    here = classes(ELF)[cls][1].get(name)
+    here = classes(paths(NAMED)[0])[cls][1].get(name)
     if here is None:
         raise KeyError("%s::%s (Infection +0x%x) is not in %s" % (cls, name, off, DISC))
     return here + off - at
@@ -305,8 +314,8 @@ def callee(caller, nth, overlay="gcmn", name=None):
     """The `nth` (from 0) of the functions without a name that the
     volume's function `caller` calls, in the order of its calls: how a
     harness finds a function a later volume adds (piney-gen's
-    `callee_table` finds their tables the same way). Japan's Vol. 3 names
-    it `name`."""
+    `callee_table` finds their tables the same way). Japan's Vols. 3 and 4
+    name it `name`."""
     import struct
     p = program(ELF, overlay)
     own = p.symbol_named(name) if name else None
@@ -470,8 +479,9 @@ SLOT_SIZE = 0x8530 + 0x854 if LATER else 0x8530
 def mail_at(inf_off):
     """A MailList_control field's offset in this volume: from Mutation on
     PhotName holds 30 photos (Infection's 27), so Tempstream (+0x7c) and
-    what follows move 12 bytes on. Japan's discs state their own."""
-    if JAPAN:
+    what follows move 12 bytes on. Japan's first three discs state their
+    own; its Vol. 4 is America's (QUAJ desktop 0x00438eb0)."""
+    if JAPAN and not LATER:
         return member("MailList_control", inf_off)
     return inf_off if not LATER or inf_off < 0x7C else inf_off + 0xC
 

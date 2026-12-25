@@ -90,9 +90,10 @@ enum Extra {
 
 /// The later volumes' `NewGame(0)` after `InitTradeItem`, in the game's
 /// order: important item 5 (MUT); then item 70, two each of 0-5 and five
-/// each of 26-41 (OUT; Japan's Vol. 3 stops at item 70); then item 285,
-/// news 19-22 set to 3, mails 56-60, 62 and 63 cleared, two more each of
-/// 0-8 and five more of 26-41 (QUA).
+/// each of 26-41 (OUT); then item 285, news 19-22 set to 3, mails 56-60, 62
+/// and 63 cleared, two more each of 0-8 and five more of 26-41 (QUA).
+/// Japan's Vols. 3 and 4 give none of the twos and fives (QUAJ main
+/// 0x001748a0).
 fn new_game_extras(volume: Volume) -> Vec<Extra> {
     let mut out = Vec::new();
     if volume.game() == Game::Infection {
@@ -103,19 +104,20 @@ fn new_game_extras(volume: Volume) -> Vec<Extra> {
         return out;
     }
     out.push(Extra::Item(70, 1));
-    if volume == Volume::OutJp {
-        return out;
-    }
-    out.extend((0..6).map(|id| Extra::Item(id, 2)));
-    out.extend((26..42).map(|id| Extra::Item(id, 5)));
+    let give = |out: &mut Vec<Extra>, twos: usize| {
+        if !volume.japan() {
+            out.extend((0..twos).map(|id| Extra::Item(id, 2)));
+            out.extend((26..42).map(|id| Extra::Item(id, 5)));
+        }
+    };
+    give(&mut out, 6);
     if volume.game() == Game::Outbreak {
         return out;
     }
     out.push(Extra::Item(285, 1));
     out.extend((19..23).map(|i| Extra::News(i, 3)));
     out.extend([57, 56, 58, 59, 60, 62, 63].map(|i| Extra::Mail(i, 0)));
-    out.extend((0..9).map(|id| Extra::Item(id, 2)));
-    out.extend((26..42).map(|id| Extra::Item(id, 5)));
+    give(&mut out, 9);
     out
 }
 

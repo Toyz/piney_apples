@@ -171,8 +171,9 @@ The size is Infection's, 0x8530, and it carries the records of the race:
 | +0x846c | unused, to the end |
 
 It has no switches for voices or for the words of a movie. `NewGame` (0x00173970)
-gives important items 5 and 70. Kite starts at level 50 with attributes of his
-own, stronger than American Outbreak's:
+gives important items 5 and 70. Kite starts at level 50 with American Outbreak's
+attributes and 3000 GP for its 10000, but in better gear (items 31, 33, 14, 32
+and 33, where America's are 29, four times, and 31). With it on he has:
 
 | | physical attack, defence, hit, evasion | magical attack, defence, hit, evasion |
 | --- | --- | --- |

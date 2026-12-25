@@ -9,7 +9,7 @@ use piney_battle::boss::kyvia::SlaveCore;
 use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::gomora::Gomora;
 use piney_data::names;
-use piney_input::{Buttons, Raw};
+use piney_input::Raw;
 use piney_world::area::SceneTarget;
 use piney_world::camera::CamId;
 use piney_world::combat::Combat;
@@ -120,6 +120,7 @@ pub(super) fn fight_leaning(
     mut poke: impl FnMut(&mut Combat, usize, u32),
     mut each: impl FnMut(&Session, &Frame, u32, &Seen),
 ) -> Vec<Seen> {
+    let ok = confirm(s.env.volume);
     let mut pad = Pad::default();
     let (mut came, mut seen) = (None, Vec::new());
     for n in 0..frames + 6000 {
@@ -132,7 +133,7 @@ pub(super) fn fight_leaning(
             }
             _ => false,
         };
-        pad.read(&if talking && n.is_multiple_of(8) { Raw { buttons: Buttons::CROSS, ..still } } else { still });
+        pad.read(&if talking && n.is_multiple_of(8) { Raw { buttons: ok, ..still } } else { still });
         let frame = s.step(&pad);
         s.take_events();
         let Stage::Area(a) = &mut s.stage else { continue };
@@ -460,8 +461,8 @@ fn kyvia_shots() {
 
 /// Quarantine's event 312 on field 12's disc in town 0, from area 108's
 /// dungeon (block 10 makes Kyvia 04).
-pub(super) fn event_312_disc() -> Option<Session> {
-    on_the_disc_in("quarantine", 312, 10, (0, 108), 12, 0)
+pub(super) fn event_312_disc(volume: Volume) -> Option<Session> {
+    on_the_disc_in(volume.dir(), 312, 10, (0, 108), 12, 0)
 }
 
 /// The fight's boss camera (`ccBoss` +0x14c), on the boss.

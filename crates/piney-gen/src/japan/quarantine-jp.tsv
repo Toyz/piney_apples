@@ -1,0 +1,1027 @@
+# QUAJ: where it keeps what the manifest names by American Infection's address
+# (piney-gen places). section, Infection's address, the volume's, their sizes, name, how
+main	00167940	001673a0	6f0	454	ccThMother__FPv	carried, other size, 001674a0
+main	0017e810	0017fff0	414	3c8	ccEvVoiceRequest__Fii	carried 0017dc90
+main	0017eeb0	00180600	1138	ce8	ccVoiceRequest__Fii	carried 0017e2a0
+main	0017fff0	001812f0	ec	ec	ccCheckVoiceGrp__Fi	carried 0017ef90
+main	001800e0	001813e0	e8	b0	ccVoicePgFood__Fi	carried 0017f080
+main	001bf0f0	001f5d50	7e0	7e0	Setup__10ccParticleFP19ccParticleGeneratoriii	carried 001e0360
+main	002f2180	-	0	0	-	not in the volume before
+main	002f5600	-	0	0	-	not in the volume before
+main	002fb430	0032cfb0	c0	c0	ccSpriteColorTable	carried 003175b0
+main	002fb4f0	-	100	0	-	not in the volume before
+main	002fb5f0	-	100	0	-	not in the volume before
+main	002fd4f0	0032f430	23c	23c	effectCCSTbl	carried 00319a00
+main	00306be0	00338c70	10	10	mcDirName	carried 003230c0
+main	00306dc0	-	20	0	@1495	by hand: ChangeScene makes the town's number its server
+main	00306f70	00338fc0	9c	84	dtMenuElementData	carried 00323430
+main	00307010	00339050	28	28	f_limitTbl	carried 003234c0
+main	00307140	00339170	3c	3c	addItemCategoryTbl	carried 003235e0
+main	00307180	003391b0	14	14	@3200	carried 00323620
+main	003071a0	003391d0	40	40	@3460	carried 00323640
+main	003071e0	00339210	48	54	voiceData	carried, other size, 00323680
+main	00307230	00339270	4c	58	spcVoiceData	carried, other size, 003236d0
+main	00307280	-	48	0	-	not in the volume before
+main	003072d0	-	4c	0	-	not in the volume before
+main	00307330	00339310	50	50	evVoiceFile	carried 00323760
+main	00307380	-	50	0	-	not in the volume before
+main	0030b950	0033db40	430	460	strSndTbl	carried 00327d70
+main	0030e1a0	00340800	28	28	str7000TblPre	carried 0032aa30
+main	0030e1d0	00340830	dc	dc	str7000TblTown	carried 0032aa60
+main	0030e2b0	00340910	dc	dc	str7000TblTownC	carried 0032ab40
+main	0030e390	003409f0	44c	44c	str7000TblAfter	carried 0032ac20
+main	0030ef90	00341610	218	230	streamTbl	carried 0032b840
+main	0030f1b0	00341840	70	70	str7000Out	carried 0032ba70
+main	0030f2b0	-	28	0	-	not in the volume before
+main	0030f2e0	-	dc	0	-	not in the volume before
+main	0030f3c0	-	dc	0	-	not in the volume before
+main	0030f4a0	-	44c	0	-	not in the volume before
+main	003102f0	-	218	0	-	not in the volume before
+main	003112f0	003454f0	218	230	evStrMsgTbl	carried 0032f630
+main	00311510	00345720	218	230	evStrMsgTblp	carried 0032f860
+main	00311730	00345950	3c	48	townNameTbl	carried, other size, 0032fa90
+main	00311770	003459a0	14	18	serverNameTbl	by hand: a sixth name in Vol. 3's padding, server 5's
+main	00317da0	0034c0f0	84	84	markerEvTbl	carried 003361c0
+main	0033e810	00374200	28	28	personalMenuHelp	carried 0035d070
+main	0033e840	00374230	20	18	optionMenuHelp	carried 0035d0a0
+main	0033e860	00374250	10	10	ctrlMenuHelp	carried 0035d0c0
+main	0033e870	00374260	4c	4c	chatMenuHelp	carried 0035d0d0
+main	0033e8c0	003742b0	c	c	chatMenuWarn	carried 0035d120
+main	0033e8d0	003742c0	c	10	skillMenuHelp	by hand: a fourth line in Vol. 3's padding
+main	0033e8e0	003742d0	28	28	itemMenuHelp	carried 0035d140
+main	0033e910	00374300	b0	b0	dataDrainEvolutionStr	carried 0035d170
+main	0033e9c0	003743b0	14	14	statusBeffStr	carried 0035d220
+main	0033e9e0	003743d0	18	18	statusMenuStr	carried 0035d240
+main	0033ea00	003743f0	12c	12c	statusMenuHelp	carried 0035d260
+main	0033eb30	00374520	14	14	equipChangeStr	carried 0035d390
+main	0033eb48	00374538	c	c	partyMenuHelp	carried 0035d3a8
+main	0033eb60	00374550	14	14	partyMenuWarn	carried 0035d3c0
+main	0033eb80	00374570	10	10	timeIdolMenuHelp	carried 0035d3e0
+main	0033eb90	00374580	28	28	timeIdolRankDefStr	carried 0035d3f0
+main	0033ebc0	003745b0	74	74	fountainMenuHelp	carried 0035d420
+main	0033ec40	00374630	1c	1c	tradeMenuHelp	carried 0035d4a0
+main	0033ec60	00374650	18	18	presentMenuHelp	carried 0035d4c0
+main	0033ec80	00374670	14	14	buyMenuHelp	carried 0035d4e0
+main	0033eca0	00374690	10	10	itemDepositMenuHelp	carried 0035d500
+main	0033ecb0	003746a0	10	10	itemDrawMenuHelp	carried 0035d510
+main	0033ecc0	003746b0	10	10	clearFlagStr	carried 0035d520
+main	0033ecd0	003746c0	14	14	gateMenuHelp	carried 0035d530
+main	0033ece8	003746d8	c	c	gtNewInfo	carried 0035d548
+main	0033ed00	003746f0	30	30	gtNewStr1	carried 0035d560
+main	0033ed30	00374720	14	14	gtTownMenuHelp	carried 0035d590
+main	0033ed50	00374740	10	10	helpStr	carried 0035d5b0
+main	0033ed60	003747a0	214	214	gateWordListMsg	carried 0035d5f0
+main	0033ef90	003749d0	2a0	2a0	Polyhedron82Table	carried 0035d820
+main	0033f240	00374c80	81c	81c	effectTbl	carried 0035dad0
+main	0033fa60	003754a0	30	30	effectTbl2	carried 0035e2f0
+main	0033fa90	003754d0	30	30	effectStrTbl	carried 0035e320
+main	0033fac0	00375500	20	20	ccpffpSmoke1	carried 0035e350
+main	0033fae0	00375520	20	20	ccpffpSmoke2	carried 0035e370
+main	0033fb00	00375540	20	20	ccpffpSmoke3	carried 0035e390
+main	0033fb20	00375560	20	20	ccpffpSmoke4	carried 0035e3b0
+main	0033fb40	00375580	80	80	skillTornadeSmokePFF1	carried 0035e3d0
+main	0033fbc0	00375600	80	80	skillTornadeSmokePFF2	carried 0035e450
+main	0033fc40	00375680	80	80	skillTornadeSmokePFF3	carried 0035e4d0
+main	0033fcc0	00375700	40	40	skillThunderEff	carried 0035e550
+main	0033fd00	00375740	40	40	skillThunderEff2	carried 0035e590
+main	0033fd40	00375780	10	10	tt10Tbl	carried 0035e5d0
+main	0033fdb0	003757f0	40	40	tornadeThunderTbl	carried 0035e640
+main	0033fdf0	00375830	1c	1c	tableAbilityUpS1	carried 0035e680
+main	0033fe70	003758b0	1c	1c	tableAbilityDownS1	carried 0035e700
+main	0033fed0	00375910	20	20	hitPhotonDummyF1	carried 0035e760
+main	0033fef0	00375930	20	20	hitPhotonDummyF2	carried 0035e780
+main	0033ff10	00375950	c	c	@1816	carried 0035e7a0
+main	0033ff50	00375990	10	10	@1866	carried 0035e7e0
+main	0033ff90	003759d0	20	20	@1874	carried 0035e820
+main	00340030	00375a70	40	40	@1887	carried 0035e8c0
+main	00340170	00375bb0	c	c	@2363	carried 0035ea00
+main	00340180	00375bc0	c	c	@2364	carried 0035ea10
+main	00340190	00375bd0	c	c	@2365	carried 0035ea20
+main	003401a0	00375be0	c	c	@2366	carried 0035ea30
+main	003401c0	00375c00	10	10	@2600	carried 0035ea50
+main	003401d0	00375c10	18	18	@3606	carried 0035ea60
+main	00340220	00375c60	ca	ca	particleTbl	carried 0035eab0
+main	003402f0	00375d30	3560	3560	particleGeneratorTbl	carried 0035eb80
+main	00343850	00379290	1280	1280	particleForceFieldTbl	carried 003620e0
+main	00344ad0	0037a510	620	620	particleEffectTbl	carried 00363360
+main	003457f0	0037ab30	1dc	230	spcTradeRateTbl	carried, other size, 00363980
+main	003459d0	0037ad60	540	5e8	npcTradeRateTbl	by hand: 54 rows of 28 bytes, as many as its lists
+main	00345f10	0037b350	880	a00	spcDefTradeList	carried, other size, 003640a0
+main	00346790	0037bd50	1800	1b00	npcDefTradeList	carried, other size, 00364920
+main	00347f90	0037d850	480	480	tpcTradeList	carried 00366120
+main	00348580	0037e580	48	48	alphaBlendTbl	carried 00366d00
+main	0034c080	00382160	4	4	@2392	carried 0036a8e0
+main	0034c088	00382168	4	4	@2393	carried 0036a8e8
+main	0034c090	00382170	2	2	@3194	carried 0036a8f0
+main	0034c098	00382178	3	3	@3195	carried 0036a8f8
+main	0034c0a0	00382180	a	a	@3196	carried 0036a900
+main	0034d250	003833f0	40	40	@3709	carried 0036bb20
+main	0034e3d0	003842f0	70	70	hitRot0240	carried 0036c990
+main	0034e450	00384370	10	10	hitRot0250	carried 0036ca10
+main	0034e490	003843b0	10	10	rockScaleTbl	carried 0036ca50
+main	0034eb60	00384a80	680	680	eventObjTbl_0580	carried 0036d120
+main	0034f1f0	00385110	60	60	eventObjTbl_0581	carried 0036d7b0
+main	0034f310	00385230	10	10	hitRot0301	carried 0036d8d0
+main	0034f320	00385240	30	30	hitRot0120a	carried 0036d8e0
+main	0034f420	003859d0	b8	3c8	StreamDemoFuncTbl	carried, other size, 0036df30
+main	00353f98	0038bf20	7	9	@1301	by hand: as long as before, with something new behind it
+main	00355888	0038d728	c	c	errorData	carried 00377058
+main	00372c60	003a33d0	d	d	@2099	carried 0038d570
+main	00372c70	003a33e0	8	8	@2279	carried 0038d580
+main	003739e0	003a4150	7a8	7a8	particleCcsAnmTbl	carried 0038e2f0
+main	00377d70	003a8608	8	8	resetMenuInfo	carried 00392698
+main	00377d74	003a860c	0	0	resetMenuInfo+0x4	carried 0039269c
+main	00377d78	003a8610	8	8	vibrationMenuInfo	carried 003926a0
+main	00377d80	003a8618	8	8	datadrainDemoMenuInfo	carried 003926a8
+main	00377d88	-	8	0	-	not in the volume before
+main	00377d90	-	8	0	-	not in the volume before
+main	00377d98	003a8620	4	4	ctrlMenuStr	carried 003926b0
+main	00377d9c	003a8624	4	4	soundMenuStr	carried 003926b4
+main	00377da0	003a8628	4	4	ctrlMenuStrBtn	carried 003926b8
+main	00377da4	003a862c	4	4	ctrlMenuStrCam	carried 003926bc
+main	00377da8	003a8630	4	4	ctrlMenuStrMov	carried 003926c0
+main	00377dac	003a8634	4	4	dialogDefault	carried 003926c4
+main	00377db0	003a8638	4	4	dialogOnOff	carried 003926c8
+main	00377db4	-	4	0	-	not in the volume before
+main	00377db8	003a863c	4	4	chatMenuStr	carried 003926cc
+main	00377dbc	003a8640	4	4	chatMenuTag	carried 003926d0
+main	00377dc0	003a8644	4	4	chatActionStr	carried 003926d4
+main	00377dc4	003a8648	4	4	skillMenuTag	carried 003926d8
+main	00377dc8	003a864c	4	4	itemMenuTag	carried 003926dc
+main	00377dcc	003a8650	4	4	impItemMenuTag	carried 003926e0
+main	00377dd0	003a8654	4	4	targetMenuInfo	carried 003926e4
+main	00377dd4	003a8658	4	4	targetMenuWarn	carried 003926e8
+main	00377dd8	003a865c	4	4	targetMenuDrainWarn	carried 003926ec
+main	00377ddc	003a8660	4	4	dataDrainWarn	carried 003926f0
+main	00377de0	003a8664	4	4	statusClassStr	carried 003926f4
+main	00377de8	003a8668	8	8	equipMenuWarn	carried 003926f8
+main	00377df0	003a8670	8	8	partyInMenuInfo	carried 00392700
+main	00377df8	003a8678	8	8	partyOutMenuInfo	carried 00392708
+main	00377e00	003a8680	4	4	gateoutMenuInfo	carried 00392710
+main	00377e04	003a8684	4	4	logoutMenuInfo	carried 00392714
+main	00377e08	003a8688	4	4	inBattleMenuWarn	carried 00392718
+main	00377e0c	003a868c	4	4	getItemMenuStr	carried 0039271c
+main	00377e10	003a8690	4	4	getTrapMenuStr	carried 00392720
+main	00377e14	003a8694	4	4	getSkillMenuStr	carried 00392724
+main	00377e18	003a8698	4	4	timeIdolMenuStr	carried 00392728
+main	00377e1c	003a869c	4	4	fountainMenuStr	carried 0039272c
+main	00377e20	003a86a0	4	4	fountainNameStr	carried 00392730
+main	00377e24	003a86a4	4	4	breederMenuStr	carried 00392734
+main	00377e28	003a86a8	4	4	breedingMenuStr	carried 00392738
+main	00377e30	003a86b0	8	8	breedingMenuHelp	carried 00392740
+main	00377e38	003a86b8	4	4	tradeMenuStr	carried 00392748
+main	00377e3c	003a86bc	4	4	shopStr	carried 0039274c
+main	00377e40	003a86c0	8	8	sellMenuHelp	carried 00392750
+main	00377e48	003a86c8	4	4	recordMenuStr	carried 00392758
+main	00377e4c	003a86cc	4	4	gtHackInfo	carried 0039275c
+main	00377e50	003a86d0	4	4	gtMenuInfo	carried 00392760
+main	00377e54	003a86d4	4	4	gtNewStr0	carried 00392764
+main	00377e58	003a86d8	4	4	gtTownMenuStr	carried 00392768
+main	00377e5c	003a86dc	4	4	serverStr	carried 0039276c
+main	00377e60	003a86e0	4	4	gtHackStr	carried 00392770
+main	00377e64	003a86e4	4	4	gtTownMenuWarn	carried 00392774
+main	00377e68	003a86e8	4	4	gtListMenuWarn	carried 00392778
+main	00377e6c	003a86ec	4	4	deadInfo	carried 0039277c
+main	00377e70	003a86f0	4	4	showMapInfo	carried 00392780
+main	00377e74	003a86f4	4	4	statusUpStr	carried 00392784
+main	00377e78	003a86f8	4	4	trapDischargeStr	carried 00392788
+main	00377e7c	003a86fc	4	4	puccigusoCallWarnStr	carried 0039278c
+main	00377e80	003a8704	4	4	installWarnStr	carried 00392794
+main	00377e84	003a8708	4	4	tpcTalkStr	carried 00392798
+main	00377e88	003a870c	4	4	cheatHpStr	carried 0039279c
+main	00377e8c	003a8710	4	4	newMailStr	carried 003927a0
+main	00377e90	003a8714	4	4	kyviaStatusStr	carried 003927a4
+main	00377e94	003a8720	4	4	epitaphStr0X	by hand: as long as before, with something new behind it
+main	00377ee8	003a8788	4	4	effSR	carried 00392810
+main	00377eec	003a878c	4	4	panelCamDist	carried 00392814
+main	00377ef0	003a8790	8	8	@1834	carried 00392818
+main	00377f10	003a87b0	4	4	@1838	carried 00392838
+main	00377f18	003a87b8	8	8	@1842	carried 00392840
+main	00377f40	003a87e0	4	4	@1847	carried 00392868
+main	00377f48	003a87e8	8	8	@1849	carried 00392870
+main	00377f58	003a87f8	8	8	@1852	carried 00392880
+main	00377f68	003a8808	8	8	@1855	carried 00392890
+main	00377f88	003a8828	8	8	@1861	carried 003928b0
+main	00377f98	003a8838	8	8	@1863	carried 003928c0
+main	00377fa8	003a8848	4	4	@1879	carried 003928d0
+main	00377fb0	003a8850	8	8	@1892	carried 003928d8
+main	00377fb8	003a8858	4	4	effIV	carried 003928e0
+main	00378028	003a8898	4	4	bookTitle1	carried 00392920
+main	0037802c	003a889c	4	4	bookAreaMsg	carried 00392924
+main	00378030	003a88a0	4	4	bookTimeMsg	carried 00392928
+main	00378034	003a88a4	4	4	bookCnt3	carried 0039292c
+main	00378038	003a88a8	4	4	bookTitle2	carried 00392930
+main	0037803c	003a88ac	4	4	bookMagicCircleMsg	carried 00392934
+main	00378040	003a88b0	4	4	bookMagicCircleAllOpenMsg	carried 00392938
+main	00378044	003a88b4	4	4	bookMagicCircleAllOpenMsg2	carried 0039293c
+main	00378048	003a88b8	4	4	bookTitle3	carried 00392940
+main	0037804c	003a88bc	4	4	bookCharList	carried 00392944
+main	00378050	003a88c0	4	4	bookTradeTotal	carried 00392948
+main	00378054	003a88c4	4	4	bookCharMsg0	carried 0039294c
+main	00378058	003a88c8	4	4	bookCharMsg1	carried 00392950
+main	0037805c	003a88cc	4	4	bookTradeMsg0	carried 00392954
+main	00378060	003a88d0	4	4	bookTradeMsg1	carried 00392958
+main	00378064	003a88d4	4	4	bookTradeMsg2	carried 0039295c
+main	00378068	003a88d8	4	4	bookTradeMsg3	carried 00392960
+main	0037806c	003a88dc	4	4	bookOnLine	carried 00392964
+main	00378070	003a88e0	4	4	bookTradeItem	carried 00392968
+main	00378074	003a88e4	4	4	bookCharMsg2	carried 0039296c
+main	00378078	003a88e8	4	4	bookBackMsg	carried 00392970
+main	0037807c	003a88ec	4	4	bookTitle4	carried 00392974
+main	00378080	003a88f0	4	4	bookEnemyList	carried 00392978
+main	00378084	003a88f4	4	4	bookEnemyListMsg0	carried 0039297c
+main	00378088	003a88f8	4	4	bookEnemyListMsg1	carried 00392980
+main	0037808c	-	4	0	-	not in the volume before
+main	00378090	003a88fc	4	4	bookEnemySlainMsg0	carried 00392984
+main	00378094	003a8900	4	4	bookEnemySlainMsg1	carried 00392988
+main	00378098	003a8904	4	4	bookEnemyName	carried 0039298c
+main	0037809c	003a8908	4	4	bookEnemyData	carried 00392990
+main	003780a0	003a890c	4	4	bookEnemyLevel	carried 00392994
+main	003780a4	003a8910	4	4	bookEnemyHP	carried 00392998
+main	003780a8	003a8914	4	4	bookEnemySP	carried 0039299c
+main	003780ac	003a8918	4	4	bookEnemySKILL	carried 003929a0
+main	003780b0	003a891c	4	4	bookEnemyItem	by hand: as long as before, with something new behind it
+main	003780b4	003a8920	4	4	bookNothing	by hand: between bookEnemyItem and the lines about a weakness
+main	003780b8	003a8928	4	4	bookEnemyWeak0	carried 003929ac
+main	003780bc	003a892c	4	4	bookEnemyWeak1	carried 003929b0
+main	003780c0	003a8930	4	4	bookEnemyWeak2	carried 003929b4
+main	003780c4	003a8934	4	4	bookEnemyEncountMsg0	carried 003929b8
+main	003780c8	003a8938	4	4	bookTitle5	carried 003929bc
+main	003780cc	003a893c	4	4	bookPresentTotal	carried 003929c0
+main	003780d0	003a8940	4	4	bookPresentTotal2	carried 003929c4
+main	003780d4	003a8944	4	4	bookPresent2	carried 003929c8
+main	003780d8	003a8948	4	4	bookPlayTime	carried 003929cc
+main	003780dc	003a894c	4	4	bookTime	carried 003929d0
+main	003780e0	003a8950	4	4	bookFriendly	carried 003929d4
+main	003780e4	003a8954	4	4	bookFriendly1	carried 003929d8
+main	003780e8	003a8958	4	4	bookGP	carried 003929dc
+main	003780ec	003a895c	4	4	bookTitle6	carried 003929e0
+main	003780f0	003a8960	4	4	bookBoxOpen	carried 003929e4
+main	003780f4	003a8964	4	4	bookBreakCnt	carried 003929e8
+main	003780f8	003a8968	4	4	bookIdolCnt	carried 003929ec
+main	003780fc	003a896c	4	4	bookTitle7	carried 003929f0
+main	00378100	003a8970	4	4	bookFountain	carried 003929f4
+main	00378104	003a8974	4	4	bookMush	carried 003929f8
+main	00378108	003a8978	4	4	bookGranpa	carried 003929fc
+main	0037810c	003a897c	4	4	bookSymbl	carried 00392a00
+main	00378110	003a8980	4	4	bookEncountMsg	carried 00392a04
+main	00378114	003a8984	4	4	bookEncountMsg2	carried 00392a08
+main	00378118	003a8988	4	4	bookTitle8	carried 00392a0c
+main	0037811c	003a898c	4	4	bookPuchiList	carried 00392a10
+main	00378120	003a8990	4	4	bookPuchiFoodList	carried 00392a14
+main	00378124	003a8994	4	4	bookPuchiName	carried 00392a18
+main	00378128	003a8998	4	4	bookPuchiCnt	carried 00392a1c
+main	0037812c	003a899c	4	4	puchiFoodTotal	carried 00392a20
+main	00378130	003a89a0	4	4	bookPuchiNum	carried 00392a24
+main	00378134	003a89a4	4	4	puchiFoodTotal2	carried 00392a28
+main	00378138	003a89a8	4	4	bookPuchiFood	carried 00392a2c
+main	0037813c	003a89ac	4	4	bookPuchiFoodNum	carried 00392a30
+main	00378140	003a89b0	4	4	bookCnt0	carried 00392a34
+main	00378144	003a89b4	4	4	bookCnt1	carried 00392a38
+main	00378148	003a89b8	4	4	bookCnt2	carried 00392a3c
+main	0037814c	003a89bc	4	4	hiddenName	carried 00392a40
+main	00378150	003a89c0	4	4	bookItemAddMsg	carried 00392a44
+main	00378160	003a89d0	4	4	bookMovieNotice	carried 00392a54
+main	003781e0	003a8a68	8	8	@1584	carried 00392ae8
+main	003781e8	003a8a70	4	4	boss08DmgBarriar	carried 00392af0
+main	003781f8	003a8a80	8	8	@2710	carried 00392b00
+main	00378228	003a8ab0	5	5	ffMissStr	carried 00392b30
+main	00378258	003a8ae0	8	8	townChatAct	by hand: as long as before, with something new behind it
+main	00378260	003a8af0	8	8	FallSystemLevelTbl	by hand: the same bytes, once there
+main	00378268	003a8af8	8	8	fsDelay	carried 00392b70
+main	00378270	003a8b00	8	8	epitaphStr00	carried 00392b78
+main	00378278	003a8b08	8	8	epitaphStr00p	carried 00392b80
+main	00378280	003a8b10	4	4	epitaphStr01	carried 00392b88
+main	00378284	003a8b14	4	4	epitaphStr01p	carried 00392b8c
+main	00378288	003a8b18	8	8	epitaphStr03	carried 00392b90
+main	00378290	003a8b20	8	8	epitaphStr03p	carried 00392b98
+main	00378298	003a8b28	8	8	epitaphStrM3	carried 00392ba0
+main	003782a0	003a8b30	8	8	fpAngleOffset	carried 00392ba8
+main	003782a8	003a8b38	4	4	fpOkRange	carried 00392bb0
+main	003782ac	003a8b3c	4	4	CFOFP	carried 00392bb4
+main	003782b0	003a8b40	4	4	tsp	carried 00392bb8
+main	003782b8	003a8b48	6	6	DamActuTbl	carried 00392bc0
+main	003782f8	003a8b88	8	8	mapmsg	carried 00392c00
+main	003783ec	003a8c90	4	4	STR_YES	carried 00392cf4
+main	003783f0	003a8c94	4	4	STR_NO	carried 00392cf8
+main	003783f4	003a8c98	4	4	STR_LV	carried 00392cfc
+main	003783f8	003a8c9c	4	4	STR_ALLTIME	carried 00392d00
+main	003783fc	003a8ca0	4	4	STR_NODETA	carried 00392d04
+main	00378400	-	4	0	-	not in the volume before
+main	00378404	003a8ca4	4	4	STR_SLOT1	carried 00392d08
+main	00378408	003a8ca8	4	4	STR_SLOT2	carried 00392d0c
+main	0037840c	003a8cac	4	4	STR_DATA	carried 00392d10
+main	00378410	003a8cb0	4	4	STR_CLEAR	carried 00392d14
+main	00378414	003a8cb4	4	4	STR_PARODY	carried 00392d18
+main	00378418	003a8cb8	4	4	STR_NOFLG_DETA	carried 00392d1c
+main	00378574	003a8e14	4	4	STR_STR_MODE	carried 00392e78
+main	00378578	003a8e18	4	4	STR_SND_MODE	carried 00392e7c
+main	0037857c	003a8e1c	4	4	STR_STR_LOCK	carried 00392e80
+main	003785b8	003a8e58	4	4	STR_YES	carried 00392ebc
+main	003785bc	003a8e5c	4	4	STR_NO	carried 00392ec0
+main	003785c0	003a8e60	4	4	STR_NORES	carried 00392ec4
+main	003785c4	003a8e64	4	4	STR_SEND_COMP	carried 00392ec8
+main	003785c8	003a8e68	4	4	STR_SEL_REMAIL	carried 00392ecc
+main	003785cc	003a8e6c	4	4	STR_SEND_MAIL	carried 00392ed0
+main	003785d0	003a8e70	4	4	STR_NEWMAIL	carried 00392ed4
+main	003785d4	003a8e74	4	4	STR_MAIL	carried 00392ed8
+main	00378758	-	4	0	SR_RND_FADEIN_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	0037875c	-	4	0	SR_RND_FADEOUT_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	00378760	-	4	0	SR_BG_FIX_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	00378764	-	4	0	SR_BG_FADEIN_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	00378768	-	4	0	SR_BG_FADEOUT_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	0037876c	-	4	0	SR_ONLYBG_FADEIN_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	00378770	-	4	0	SR_ONLYBG_FADEOUT_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	00378774	-	4	0	SR_ONLYBG_FIX_TIME	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+main	00378778	003a8ffc	4	4	STR_YES_J	carried 0039307c
+main	0037877c	003a9000	4	4	STR_NO_J	carried 00393080
+main	00378784	003a9008	4	4	STR_NAME	carried 00393088
+main	00378790	003a9014	4	4	STR_NAME_RESET	carried 00393094
+main	0037879c	003a9020	4	4	STR_ENTER2	carried 003930a0
+main	003787a0	003a9024	4	4	STR_ALLNAME_RESET	carried 003930a4
+main	003787a4	003a9028	4	4	STR_ERR_NAME	carried 003930a8
+main	003787a8	003a902c	4	4	STR_AFFIRMATION2	carried 003930ac
+main	003787ac	003a9030	4	4	STR_ENTRY_NAME	carried 003930b0
+main	003787b0	003a9034	4	4	STR_ENTRY_GAME_NAME	carried 003930b4
+main	003787b4	003a9038	4	4	STR_INFO_MSG_0	carried 003930b8
+main	003789e4	003a926c	4	4	voiceFile	carried 003932e0
+main	00387600	003b7e80	240	294	ccsNameList	carried, other size, 003a1f00
+main	00387840	003b8120	198	1b4	spcNameList	carried, other size, 003a2140
+demo	0040dc80	0043e380	678	78c	charTbl	by hand: 21 members of 92 bytes
+demo	0040eba8	0043f598	3	3	@1112	carried 00429458
+demo	0040ebd8	0043f5c8	5	9	@1601	carried 00429488
+desktop	00418db0	00447f80	15c	190	CheckName__17NameEntry_ControlFPA18_ci	carried, other size, 004340e0
+desktop	0041b640	0044abc0	438	4d4	Stream	carried, other size, 00436cc0
+desktop	0041bbc0	0044b1e0	c	c	@1967	carried 00437240
+desktop	0041c120	0044b740	7a8	d28	HtmlTbl	carried, other size, 004377a0
+desktop	0041dfd0	0044db60	5bb0	6930	MailTbl	carried, other size, 00439650
+desktop	00425280	00456100	5bb0	6930	MailTblp	carried, other size, 00440990
+desktop	0042b1b0	0045ce20	4f8	5a0	WallTbl	carried 004469c0
+desktop	0042b6f0	0045d400	4e0	4f8	Wave	by hand: 53 rows of 24 bytes, then another table
+desktop	0042bbf0	-	10	0	@1078	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+desktop	0042c500	-	15c	0	g_srDataGrp	by hand: the staff roll plays in the field (STFROLL_VOL4), the desktop has none
+desktop	0042c660	0045d8f8	c	c	NameInfoBlock	by hand: as long as before, with something new behind it
+desktop	0042c6b0	0045d930	10	10	MenuBlock	carried 00447d80
+desktop	0042c6c0	0045d980	54	64	@2424	carried, other size, 00447dd0
+desktop	0042c760	0045da30	e	fc	HiraBlock	carried 00447e70
+desktop	0042c7e0	0045dc30	fc	d2	EigoBlock	carried 00448070
+desktop	004610c8	00499a80	5	11	@1403	carried 00481300
+gcmn	0041a990	0044c400	3d0	3cc	ccThBook__FPv	carried, other size, 00438ac0
+gcmn	0046a9b0	0049ecf0	bc	b8	CinemaOn__19ccBossEffCinemaFadeFi	carried, other size, 0048a5f0
+gcmn	004b2610	004e8640	a4	bc	SetPatternMode__10ccBoss08_cFi	carried, other size, 004d20a0
+gcmn	004e3570	0051b9f0	254	254	GomoraInit__11kyviaGomoraFi	carried 00503180
+gcmn	004e5d20	0051e1e0	c4	fc	ListStepUp__11kyviaGomoraFi	carried, other size, 00505930
+gcmn	0052f980	0056b2c0	c4c	ee8	ImportantItemMenu__10ccMenuCtrlFv	carried, other size, 00551cf0
+gcmn	0055df10	005997f0	13fc	1638	GtNewMenu__10ccMenuCtrlFv	carried, other size, 0057fe80
+gcmn	0057aa80	005bc450	195c	1948	ccUseItemRequest__FP6ccCharP6ccCharii	carried, other size, 0059f710
+gcmn	005857c0	005c8a20	4a4	514	ChatCommandDeBuffPlz__4ccAIFv	carried, other size, 005abaa0
+gcmn	00585c70	005c8f40	4b4	544	ChatCommandBuffPlz__4ccAIFv	carried, other size, 005abfa0
+gcmn	00589410	005cca30	324	398	UseItem__4ccAIFiP6ccChar	carried, other size, 005afa50
+gcmn	00590790	005d4f90	4fc	4ec	ChatMessageAttack__4ccAIFP6ccCharii	carried, other size, 005b6fb0
+gcmn	005d1800	0061ea00	288	2f4	LevelUpParamTbl	carried, other size, 005fad60
+gcmn	005d2870	0061fae0	18	20	book01CountLimit	by hand: a limit for each of four volumes
+gcmn	005d2890	0061fb00	24	30	book02CountLimit	by hand: a limit for each of four volumes
+gcmn	005d28c0	0061fb30	18	20	book03CountLimit	carried, other size, 005fbe20
+gcmn	005d28d8	0061fb50	c	10	book04CountLimit	by hand: a limit for each of four volumes
+gcmn	005d28e8	0061fb60	c	10	book05CountLimit	by hand: a limit for each of four volumes
+gcmn	005d2900	0061fb70	24	30	book06CountLimit	by hand: a limit for each of four volumes
+gcmn	005d2930	0061fba0	24	30	book07CountLimit	carried, other size, 005fbe90
+gcmn	005d2958	0061fbd0	c	10	book08CountLimit	by hand: a limit for each of four volumes
+gcmn	005d2970	0061fbe0	14	14	bookServer	carried 005fbed0
+gcmn	005d2988	0061fbf8	c	c	countStopMsg	carried 005fbee8
+gcmn	005d29a0	0061fc10	18	18	BookCounterStopHelpMsg	carried 005fbf00
+gcmn	005d29c0	0061fc30	18	18	BookHelp10	carried 005fbf20
+gcmn	005d29e0	0061fc50	18	18	BookHelp11	carried 005fbf40
+gcmn	005d2a00	0061fc70	18	18	BookHelp20	carried 005fbf60
+gcmn	005d2a20	0061fc90	18	18	BookHelp21	carried 005fbf80
+gcmn	005d2a40	0061fcb0	18	18	BookHelp22	carried 005fbfa0
+gcmn	005d2a60	0061fcd0	18	18	BookHelp50	carried 005fbfc0
+gcmn	005d2a80	0061fcf0	18	18	BookHelp60	carried 005fbfe0
+gcmn	005d2aa0	0061fd10	18	18	BookHelp61	carried 005fc000
+gcmn	005d2ac0	0061fd30	18	18	BookHelp62	carried 005fc020
+gcmn	005d2ae0	0061fd50	18	18	BookHelp70	carried 005fc040
+gcmn	005d2b00	0061fd70	18	18	BookHelp71	carried 005fc060
+gcmn	005d2b20	0061fd90	18	18	BookHelp72	carried 005fc080
+gcmn	005d2b40	0061fdb0	18	18	BookHelp80	carried 005fc0a0
+gcmn	005d2b60	0061fdd0	18	18	BookHelp81	carried 005fc0c0
+gcmn	005d2b80	0061fdf0	18	18	BookHelp82	carried 005fc0e0
+gcmn	005d2ba0	0061fe10	18	18	BookItemMsg1	carried 005fc100
+gcmn	005d2bc0	0061fe30	18	18	BookItemMsg10	carried 005fc120
+gcmn	005d2be0	0061fe50	18	18	BookItemMsg11	carried 005fc140
+gcmn	005d2c00	0061fe70	18	18	BookItemMsg2	carried 005fc160
+gcmn	005d2c20	0061fe90	18	18	BookItemMsg20	carried 005fc180
+gcmn	005d2c40	0061feb0	18	18	BookItemMsg21	carried 005fc1a0
+gcmn	005d2c60	0061fed0	18	18	BookItemMsg22	carried 005fc1c0
+gcmn	005d2c80	0061fef0	18	18	BookItemMsg3	carried 005fc1e0
+gcmn	005d2ca0	0061ff10	18	18	BookItemMsg30	carried 005fc200
+gcmn	005d2cc0	0061ff30	18	18	BookItemMsg31	carried 005fc220
+gcmn	005d2ce0	0061ff50	18	18	BookItemMsg30_comp	carried 005fc240
+gcmn	005d2d00	0061ff70	18	18	BookItemMsg31_comp	carried 005fc260
+gcmn	005d2d20	0061ff90	18	18	BookItemMsg4	carried 005fc280
+gcmn	005d2d40	0061ffb0	18	18	BookItemMsg40	carried 005fc2a0
+gcmn	005d2d60	0061ffd0	18	18	BookItemMsg40_comp	carried 005fc2c0
+gcmn	005d2d80	0061fff0	18	18	BookItemMsg5	carried 005fc2e0
+gcmn	005d2da0	00620010	18	18	BookItemMsg50	carried 005fc300
+gcmn	005d2dc0	00620030	18	18	BookItemMsg6	carried 005fc320
+gcmn	005d2de0	00620050	18	18	BookItemMsg60	carried 005fc340
+gcmn	005d2e00	00620070	18	18	BookItemMsg61	carried 005fc360
+gcmn	005d2e20	00620090	18	18	BookItemMsg62	carried 005fc380
+gcmn	005d2e40	006200b0	18	18	BookItemMsg7	carried 005fc3a0
+gcmn	005d2e60	006200d0	18	18	BookItemMsg70	carried 005fc3c0
+gcmn	005d2e80	006200f0	18	18	BookItemMsg71	carried 005fc3e0
+gcmn	005d2ea0	00620110	18	18	BookItemMsg72	carried 005fc400
+gcmn	005d2ec0	00620130	18	18	BookItemMsg8	carried 005fc420
+gcmn	005d2ee0	00620150	18	18	BookItemMsg80	carried 005fc440
+gcmn	005d2f00	00620170	18	18	BookItemMsg81	carried 005fc460
+gcmn	005d2f20	00620190	18	18	BookItemMsg81_comp	carried 005fc480
+gcmn	005d2f40	006201b0	5e8	5e0	bookItemList	carried, other size, 005fc4a0
+gcmn	005d3530	00620790	60	60	BookOfs	carried 005fca90
+gcmn	005d3590	006207f0	108	108	Book10Item	carried 005fcaf0
+gcmn	005d36a0	00620900	90	90	Book11Item	carried 005fcc00
+gcmn	005d3730	00620990	fc	fc	Book20Item	carried 005fcc90
+gcmn	005d3830	00620a90	6c	6c	Book21Item	carried 005fcd90
+gcmn	005d38a0	00620b00	6c	6c	Book22Item	carried 005fce00
+gcmn	005d3910	00620b70	54	54	Book30Item	carried 005fce70
+gcmn	005d3970	00620bd0	18	18	Book32Item	carried 005fced0
+gcmn	005d3990	00620bf0	90	90	Book31Item	carried 005fcef0
+gcmn	005d3a20	00620c80	18	18	Book33Item	carried 005fcf80
+gcmn	005d3a40	00620ca0	60	60	Book40Item	carried 005fcfa0
+gcmn	005d3aa0	00620d00	18	18	Book41Item	carried 005fd000
+gcmn	005d3ac0	00620d20	78	78	Book50Item	carried 005fd020
+gcmn	005d3b40	00620da0	c0	c0	Book60Item	carried 005fd0a0
+gcmn	005d3c00	00620e60	c0	c0	Book61Item	carried 005fd160
+gcmn	005d3cc0	00620f20	78	78	Book62Item	carried 005fd220
+gcmn	005d3d40	00620fa0	84	84	Book70Item	carried 005fd2a0
+gcmn	005d3dd0	00621030	84	84	Book71Item	carried 005fd330
+gcmn	005d3e60	006210c0	c0	c0	Book72Item	carried 005fd3c0
+gcmn	005d3f20	00621180	18	18	Book80Item	carried 005fd480
+gcmn	005d3f40	006211a0	84	84	Book81Item	carried 005fd4a0
+gcmn	005d3fd0	00621230	18	18	Book82Item	carried 005fd530
+gcmn	005d3ff0	00621250	18	18	BookHelp30	carried 005fd550
+gcmn	005d4010	00621270	18	18	BookHelp40	carried 005fd570
+gcmn	005d4030	00621290	20	20	@5373	carried 005fd590
+gcmn	005d4050	006212b0	58	58	fellowAnimTbl	carried 005fd5b0
+gcmn	005d4ad0	00621e50	d8	d8	RT01ICONPOS	carried 005fe030
+gcmn	005d4e90	00622210	d8	d8	RT02ICONPOS	carried 005fe3f0
+gcmn	005d52c0	00622640	d8	d8	RT03ICONPOS	carried 005fe820
+gcmn	005d5570	006228f0	d8	d8	RT04ICONPOS	carried 005fead0
+gcmn	005d57c0	00622b40	d8	d8	RT05ICONPOS	carried 005fed20
+gcmn	005da200	00627670	118	118	ccEnemyListInfo	carried 00603760
+gcmn	005dada0	00628210	60	60	e1x1WpInfo	carried 00604300
+gcmn	005dae00	00628270	60	60	e1f1WpInfo	carried 00604360
+gcmn	005dae60	006282d0	c0	c0	e1faWpInfo	carried 006043c0
+gcmn	005daf20	00628390	c0	c0	e1s1WpInfo	carried 00604480
+gcmn	005dafe0	00628450	60	60	e1k1WpInfo	carried 00604540
+gcmn	005db040	006284b0	c0	c0	e1kaWpInfo	carried 006045a0
+gcmn	005db100	00628570	c0	c0	e1z1WpInfo	carried 00604660
+gcmn	005db1c0	00628630	c0	c0	e1h1WpInfo	carried 00604720
+gcmn	005db280	006286f0	20	20	e1k1DustInfo	carried 006047e0
+gcmn	005db2a0	00628710	20	20	e1z1DustInfo	carried 00604800
+gcmn	005db2c0	00628730	a0	a0	e1h1DustInfo	carried 00604820
+gcmn	005db8a0	00628d10	60	60	e2x1WpInfo	carried 00604e00
+gcmn	005db900	00628d70	c0	c0	e2k1WpInfo	carried 00604e60
+gcmn	005db9c0	00628e30	120	120	e2p1WpInfo	carried 00604f20
+gcmn	005dbae0	00628f50	60	60	e2v1WpInfo	carried 00605040
+gcmn	005dbf30	006293a0	c0	c0	e3x1WpInfo	carried 00605490
+gcmn	005dbff0	00629460	60	60	e3s1WpInfo	carried 00605550
+gcmn	005dc050	006294c0	c0	c0	e3m1WpInfo	carried 006055b0
+gcmn	005dc500	00629970	c0	c0	e4x1WpInfo	carried 00605a60
+gcmn	005dc5c0	00629a30	60	60	e4m1WpInfo	carried 00605b20
+gcmn	005dc620	00629a90	60	60	e4w1WpInfo	carried 00605b80
+gcmn	005dcfb0	0062a420	c0	c0	eax1WpInfo	carried 00606510
+gcmn	005dd070	0062a4e0	c0	c0	eag1WpInfo	carried 006065d0
+gcmn	005dd130	0062a5a0	c0	c0	eagaWpInfo	carried 00606690
+gcmn	005dd1f0	0062a660	c0	c0	eagbWpInfo	carried 00606750
+gcmn	005dd2b0	0062a720	c0	c0	eac1WpInfo	carried 00606810
+gcmn	005dd370	0062a7e0	c0	c0	ea11WpInfo	carried 006068d0
+gcmn	005dd430	0062a8a0	240	240	eak1WpInfo	carried 00606990
+gcmn	005dd670	0062aae0	60	60	eag1DustInfo	carried 00606bd0
+gcmn	005dd6d0	0062ab40	80	80	eac1DustInfo	carried 00606c30
+gcmn	005dd750	0062abc0	20	20	ea11DustInfo	carried 00606cb0
+gcmn	005dd770	0062abe0	80	80	eak1DustInfo	carried 00606cd0
+gcmn	005ddd30	0062b1a0	60	60	ebx1WpInfo	carried 00607290
+gcmn	005ddd90	0062b200	c0	c0	ebl1WpInfo	carried 006072f0
+gcmn	005dde50	0062b2c0	1e0	1e0	ebq1WpInfo	carried 006073b0
+gcmn	005de030	0062b4a0	240	240	ebk1WpInfo	carried 00607590
+gcmn	005de270	0062b6e0	60	60	ebl1DustInfo	carried 006077d0
+gcmn	005de2d0	0062b740	60	60	ebq1DustInfo	carried 00607830
+gcmn	005de330	0062b7a0	60	60	ebk1DustInfo	carried 00607890
+gcmn	005de8d0	0062bd40	60	60	ecx1WpInfo	carried 00607e30
+gcmn	005de930	0062bda0	c0	c0	ecc1WpInfo	carried 00607e90
+gcmn	005de9f0	0062be60	c0	c0	ecm1WpInfo	carried 00607f50
+gcmn	005deab0	0062bf20	c0	c0	ecs1WpInfo	carried 00608010
+gcmn	005deb70	0062bfe0	20	20	ecc1DustInfo	carried 006080d0
+gcmn	005deb90	0062c000	80	80	ecs1DustInfo	carried 006080f0
+gcmn	005df2e0	0062c750	60	60	edx1WpInfo	carried 00608840
+gcmn	005df340	0062c7b0	c0	c0	edi1WpInfo	carried 006088a0
+gcmn	005df400	0062c870	180	180	edd1WpInfo	carried 00608960
+gcmn	005df580	0062c9f0	120	120	edv1WpInfo	carried 00608ae0
+gcmn	005df6a0	0062cb10	240	240	ede1WpInfo	carried 00608c00
+gcmn	005df8e0	0062cd50	40	40	edi1DustInfo	carried 00608e40
+gcmn	005df920	0062cd90	60	60	edd1DustInfo	carried 00608e80
+gcmn	005df980	0062cdf0	20	20	edv1DustInfo	carried 00608ee0
+gcmn	005df9a0	0062ce10	c0	c0	ede1DustInfo	carried 00608f00
+gcmn	005dffa0	0062d410	60	60	eex1WpInfo	carried 00609500
+gcmn	005e0000	0062d470	1e0	1e0	eer1WpInfo	carried 00609560
+gcmn	005e01e0	0062d650	120	120	eee1WpInfo	carried 00609740
+gcmn	005e0300	0062d770	180	180	eet1WpInfo	carried 00609860
+gcmn	005e0480	0062d8f0	40	40	eer1DustInfo	carried 006099e0
+gcmn	005e04c0	0062d930	180	180	eet1DustInfo	carried 00609a20
+gcmn	005e0640	0062dab0	78	78	footObjTbl	carried 00609ba0
+gcmn	005e0d50	0062e1c0	60	60	efx1WpInfo	carried 0060a2b0
+gcmn	005e0db0	0062e220	120	120	eff1WpInfo	carried 0060a310
+gcmn	005e0ed0	0062e340	60	60	efm1WpInfo	carried 0060a430
+gcmn	005e0f30	0062e3a0	60	60	efs1WpInfo	carried 0060a490
+gcmn	005e0f90	0062e400	1e0	1e0	efe1WpInfo	carried 0060a4f0
+gcmn	005e1170	0062e5e0	20	20	efm1DustInfo	carried 0060a6d0
+gcmn	005e1190	0062e600	20	20	efs1DustInfo	carried 0060a6f0
+gcmn	005e11b0	0062e620	60	60	efe1DustInfo	carried 0060a710
+gcmn	005e1bf0	0062f060	c0	c0	egx1WpInfo	carried 0060b150
+gcmn	005e1cb0	0062f120	60	60	egn1WpInfo	carried 0060b210
+gcmn	005e1d10	0062f180	60	60	egf1WpInfo	carried 0060b270
+gcmn	005e1d70	0062f1e0	60	60	egk1WpInfo	carried 0060b2d0
+gcmn	005e1dd0	0062f240	60	60	egm1WpInfo	carried 0060b330
+gcmn	005e1e30	0062f2a0	60	60	ego1WpInfo	carried 0060b390
+gcmn	005e1e90	0062f300	120	120	egg1WpInfo	carried 0060b3f0
+gcmn	005e1fb0	0062f420	20	20	egn1DustInfo	carried 0060b510
+gcmn	005e1fd0	0062f440	60	60	ego1DustInfo	carried 0060b530
+gcmn	005e2030	0062f4a0	a0	a0	egg1DustInfo	carried 0060b590
+gcmn	005e2760	0062fbd0	40	40	ehkBrParam	carried 0060bcc0
+gcmn	005e27a0	0062fc10	38	38	ehkBreathInfo	carried 0060bd00
+gcmn	005e27e0	0062fc50	60	60	ehx1WpInfo	carried 0060bd40
+gcmn	005e2840	0062fcb0	180	180	ehs1WpInfo	carried 0060bda0
+gcmn	005e29c0	0062fe30	120	120	ehh1WpInfo	carried 0060bf20
+gcmn	005e2ae0	0062ff50	120	120	ehk1WpInfo	carried 0060c040
+gcmn	005e2c00	00630070	20	20	ehh1DustInfo	carried 0060c160
+gcmn	005e2c20	00630090	20	20	ehk1DustInfo	carried 0060c180
+gcmn	005e2ee0	00630350	60	60	eix1WpInfo	carried 0060c440
+gcmn	005e2f40	006303b0	60	60	eii1WpInfo	carried 0060c4a0
+gcmn	005e2fa0	00630410	60	60	eii1DustInfo	carried 0060c500
+gcmn	005e3540	006309b0	60	60	ekx1WpInfo	carried 0060caa0
+gcmn	005e35a0	00630a10	120	120	ekd1WpInfo	carried 0060cb00
+gcmn	005e36c0	00630b30	60	60	eks1WpInfo	carried 0060cc20
+gcmn	005e3720	00630b90	c0	c0	eka1WpInfo	carried 0060cc80
+gcmn	005e37e0	00630c50	60	60	eka1DustInfo	carried 0060cd40
+gcmn	005e4aa0	00631f10	60	60	elx1WpInfo	carried 0060e000
+gcmn	005e4b00	00631f70	180	180	ell1WpInfo	carried 0060e060
+gcmn	005e4c80	006320f0	1e0	1e0	elw1WpInfo	carried 0060e1e0
+gcmn	005e4e60	006322d0	120	120	eldfWpInfo	carried 0060e3c0
+gcmn	005e4f80	006323f0	120	120	eldaWpInfo	carried 0060e4e0
+gcmn	005e50a0	00632510	120	120	eldwWpInfo	carried 0060e600
+gcmn	005e51c0	00632630	120	120	eldeWpInfo	carried 0060e720
+gcmn	005e52e0	00632750	120	120	eldlWpInfo	carried 0060e840
+gcmn	005e5400	00632870	120	120	elddWpInfo	carried 0060e960
+gcmn	005e5520	00632990	120	120	eldzWpInfo	carried 0060ea80
+gcmn	005e5640	00632ab0	60	60	elgxWpInfo	carried 0060eba0
+gcmn	005e56a0	00632b10	c0	c0	elg1WpInfo	carried 0060ec00
+gcmn	005e5760	00632bd0	180	180	elgaWpInfo	carried 0060ecc0
+gcmn	005e58e0	00632d50	60	60	elw1DustInfo	carried 0060ee40
+gcmn	005e5940	00632db0	e0	e0	eld1DustInfo	carried 0060eea0
+gcmn	005e5a20	00632e90	c0	c0	elBrParam	carried 0060ef80
+gcmn	005e5ae0	00632f50	1dc	1dc	elBrInfo	carried 0060f040
+gcmn	005e6200	00633670	60	60	epx1WpInfo	carried 0060f760
+gcmn	005e6260	006336d0	60	60	epg1WpInfo	carried 0060f7c0
+gcmn	005e62c0	00633730	c0	c0	epw1WpInfo	carried 0060f820
+gcmn	005e6380	006337f0	c0	c0	epm1WpInfo	carried 0060f8e0
+gcmn	005e6440	006338b0	20	20	epw1DustInfo	carried 0060f9a0
+gcmn	005e6460	006338d0	20	20	epm1DustInfo	carried 0060f9c0
+gcmn	005e69c0	00633e30	60	60	esx1WpInfo	carried 0060ff20
+gcmn	005e6a20	00633e90	120	120	esf1WpInfo	carried 0060ff80
+gcmn	005e6b40	00633fb0	120	120	ess1WpInfo	carried 006100a0
+gcmn	005e6c60	006340d0	180	180	est1WpInfo	carried 006101c0
+gcmn	005e6de0	00634250	60	60	ess1DustInfo	carried 00610340
+gcmn	005e6e40	006342b0	a0	a0	est1DustInfo	carried 006103a0
+gcmn	005e71f0	00634660	60	60	etx1WpInfo	carried 00610750
+gcmn	005e7250	006346c0	c0	c0	etn1WpInfo	carried 006107b0
+gcmn	005e7310	00634780	20	20	etn1DustInfo	carried 00610870
+gcmn	005e7db0	00635220	60	60	eux1WpInfo	carried 00611310
+gcmn	005e7e10	00635280	60	60	eus1WpInfo	carried 00611370
+gcmn	005e7e70	006352e0	60	60	euz1WpInfo	carried 006113d0
+gcmn	005e7ed0	00635340	120	120	eud1WpInfo	carried 00611430
+gcmn	005e7ff0	00635460	120	120	eug1WpInfo	carried 00611550
+gcmn	005e8110	00635580	180	180	eugaWpInfo	carried 00611670
+gcmn	005e8290	00635700	240	240	eugzWpInfo	carried 006117f0
+gcmn	005e84d0	00635940	180	180	euc1WpInfo	carried 00611a30
+gcmn	005e8650	00635ac0	20	20	eus1DustInfo	carried 00611bb0
+gcmn	005e8670	00635ae0	40	40	euz1DustInfo	carried 00611bd0
+gcmn	005e86b0	00635b20	40	40	eud1DustInfo	carried 00611c10
+gcmn	005e86f0	00635b60	60	60	eug1DustInfo	carried 00611c50
+gcmn	005e8750	00635bc0	e0	e0	eugzDustInfo	carried 00611cb0
+gcmn	005e8830	00635ca0	60	60	euc1DustInfo	carried 00611d90
+gcmn	005e91c0	00636630	60	60	evx1WpInfo	carried 00612720
+gcmn	005e9220	00636690	120	120	evm1WpInfo	carried 00612780
+gcmn	005e9340	006367b0	180	180	evb1WpInfo	carried 006128a0
+gcmn	005e94c0	00636930	180	180	evbaWpInfo	carried 00612a20
+gcmn	005e9640	00636ab0	180	180	evbbWpInfo	carried 00612ba0
+gcmn	005e97c0	00636c30	120	120	evr1WpInfo	carried 00612d20
+gcmn	005e98e0	00636d50	1e0	1e0	evg1WpInfo	carried 00612e40
+gcmn	005e9ac0	00636f30	a0	a0	evm1DustInfo	carried 00613020
+gcmn	005e9b60	00636fd0	80	80	evr1DustInfo	carried 006130c0
+gcmn	005e9be0	00637050	60	60	evg1DustInfo	carried 00613140
+gcmn	005ea180	006375f0	60	60	ewx1WpInfo	carried 006136e0
+gcmn	005ea1e0	00637650	60	60	eww1WpInfo	carried 00613740
+gcmn	005ea240	006376b0	c0	c0	ewp1WpInfo	carried 006137a0
+gcmn	005ea300	00637770	c0	c0	ewi1WpInfo	carried 00613860
+gcmn	005ea3c0	00637830	20	20	ewp1DustInfo	carried 00613920
+gcmn	005ea3e0	00637850	40	40	ewi1DustInfo	carried 00613940
+gcmn	005ea960	00637dd0	60	60	ezx1WpInfo	carried 00613ec0
+gcmn	005ea9c0	00637e30	1e0	1e0	eza1WpInfo	carried 00613f20
+gcmn	005eaba0	00638010	180	180	ezb1WpInfo	carried 00614100
+gcmn	005ead20	00638190	180	180	ezc1WpInfo	carried 00614280
+gcmn	005eaea0	00638310	20	20	ezx1DustInfo	carried 00614400
+gcmn	005eaec0	00638330	20	20	eza1DustInfo	carried 00614420
+gcmn	005eaee0	00638350	60	60	ezc1DustInfo	carried 00614440
+gcmn	005eb040	006384b0	360	390	_g_cinemaSkillName	carried, other size, 006145a0
+gcmn	005eb598	00638c98	c	c	@1041	carried 00614d58
+gcmn	005eb5b0	00638cb0	58	58	Boss01AnmTbl	carried 00614d70
+gcmn	005eb608	00638d08	c	c	@1367	carried 00614dc8
+gcmn	005eb620	00638d20	3c	3c	boss02AnmTbl	carried 00614de0
+gcmn	005eb660	00638d60	258	258	Pattern	carried 00614e20
+gcmn	005eb8c0	00638fc0	d4	d4	EPITAPH_Pattern	carried 00615080
+gcmn	005eb998	00639098	e	e	Skill_VARIOUS_INIS	carried 00615158
+gcmn	005eb9b0	006390b0	18	18	Skill_DOWNER_INIS	carried 00615170
+gcmn	005eb9d0	006390d0	3c	3c	Mon1	carried 00615190
+gcmn	005eba90	00639190	c	c	@2708	carried 00615250
+gcmn	005ebaa0	006391a0	78	78	boss03EpitaphActTbl	carried 00615260
+gcmn	005ebb20	00639220	80	80	Boss03AnmTbl	carried 006152e0
+gcmn	005ebba0	006392a0	c	c	@1544	carried 00615360
+gcmn	005ebbb0	006392b0	c	c	@2307	carried 00615370
+gcmn	005ebbc0	006392c0	60	60	Boss03SlaveAnmTbl	carried 00615380
+gcmn	005ebc20	00639320	d0	a8	boss04NormalActTbl	carried 006153e0
+gcmn	005ebcf0	006393d0	c8	b4	boss04SuperActTbl	carried 00615490
+gcmn	005ebdc0	00639490	7c	7c	boss04EpitaphActTbl	carried 00615550
+gcmn	005ebe40	00639510	10	10	@1044	carried 006155d0
+gcmn	005ebe50	00639520	10	10	@1045	carried 006155e0
+gcmn	005ebe60	00639530	68	68	boss0xAnmTbl	carried 006155f0
+gcmn	005ebec8	00639598	c	c	@1280	carried 00615658
+gcmn	005ebee0	006395b0	10	10	@1454	carried 00615670
+gcmn	005ebef0	006395c0	c	c	@2190	carried 00615680
+gcmn	005ebf00	006395d0	10	10	@2247	carried 00615690
+gcmn	005ebf10	006395e0	64	64	Boss05AnmTbl	carried 006156a0
+gcmn	005ebf80	00639650	64	64	boss05SlaveAnmTbl1	carried 00615710
+gcmn	005ebff0	006396c0	64	64	boss05SlaveAnmTbl2	carried 00615780
+gcmn	005ec060	00639730	9c	9c	boss05NormalActTbl	carried 006157f0
+gcmn	005ec100	006397d0	bc	bc	boss05SuperActTbl	carried, other size, 00615890
+gcmn	005ec1c0	00639890	68	68	boss05EpitaphActTbl	carried 00615960
+gcmn	005ec240	00639910	10	10	@1703	carried 006159e0
+gcmn	005ec250	00639920	10	10	@1869	carried 006159f0
+gcmn	005ec260	00639930	10	10	@2235	carried 00615a00
+gcmn	005ec270	00639940	64	64	BOSS06AnmTbl	carried 00615a10
+gcmn	005ec2e0	006399b0	48	48	boss06NormalActTbl	carried 00615a80
+gcmn	005ec330	00639a00	54	54	boss06ExpertActTbl	carried 00615ad0
+gcmn	005ec390	00639a60	48	48	boss6EpitaphActTbl	carried 00615b30
+gcmn	005ec3f0	00639ac0	c	c	@1204	carried 00615b90
+gcmn	005ec410	00639ae0	10	10	@1951	carried 00615bb0
+gcmn	005ec420	00639af0	70	70	boss0xAnmTbl	carried 00615bc0
+gcmn	005ec490	00639b60	80	80	boss07NormalActTbl	carried 00615c30
+gcmn	005ec510	00639be0	8c	8c	boss07SuperActTbl	carried 00615cb0
+gcmn	005ec5a0	00639c70	58	58	boss07EpitaphActTbl	carried 00615d40
+gcmn	005ec5f8	00639cc8	c	c	@1184	carried 00615d98
+gcmn	005ec618	00639ce8	c	c	@1526	carried 00615db8
+gcmn	005ec630	00639d00	58	58	boss08AnmTbl	carried 00615dd0
+gcmn	005ec690	00639d60	4c	4c	boss08SeedAnmTbl	carried 00615e30
+gcmn	005ec6e0	00639db0	3c	3c	boss08ActNormalTbl	carried 00615e80
+gcmn	005ec730	00639e00	54	54	boss08BNormalActTbl	carried 00615ed0
+gcmn	005ec790	00639e60	48	48	boss08BSuperActTbl	carried 00615f30
+gcmn	005ec7e0	00639eb0	60	64	boss08bAnmTbl	carried, other size, 00615f80
+gcmn	005ec840	00639f20	4c	4c	boss08RootAnmTblA	carried 00615fe0
+gcmn	005ec890	00639f70	4c	4c	boss08RootAnmTblB	carried 00616030
+gcmn	005ec8f0	00639fd0	5c	5c	boss08cAnmTbl	carried 00616090
+gcmn	005ec950	0063a030	50	50	boss08KillerEyeAnmTbl	by hand: as long as before, with something new behind it
+gcmn	005eca50	0063a1d8	c	c	@1726	by hand: as long as before, with something new behind it
+gcmn	005eca60	0063a1f0	3c	3c	boss08EyeAnmTbl	carried 00616200
+gcmn	005ecac0	0063a230	c	c	@2047	carried 00616240
+gcmn	005ecad0	0063a240	10	10	@2048	carried 00616250
+gcmn	005ecae0	0063a250	10	18	boss08KillerEyeActTbl	carried 00616260
+gcmn	005ecaf0	0063a270	10	18	boss08DownnerEyeActTbl	carried 00616280
+gcmn	005ecb00	0063a290	10	18	boss08RipsEyeActTbl	carried 006162a0
+gcmn	005ecb10	0063a2b0	34	34	@2431	carried 006162c0
+gcmn	005ecb48	0063a2e8	c	c	@2434	carried 006162f8
+gcmn	005ecb58	0063a2f8	c	c	@2509	carried 00616308
+gcmn	005ecb70	0063a310	3c	3c	Kyvia01AnmTbl	carried 00616320
+gcmn	005ecbb0	0063a350	3c	3c	Kyvia02AnmTbl	carried 00616360
+gcmn	005ecbf0	0063a390	58	58	Kyvia03AnmTbl	carried 006163a0
+gcmn	005ecc48	0063a3e8	e	e	Skill_KYVIA_VARIOUS	carried 006163f8
+gcmn	005ecc60	0063a400	60	64	Kyvia04AnmTbl	carried, other size, 00616410
+gcmn	005eccc0	0063a470	60	64	Kyvia04AnmTbl_EX	carried, other size, 00616470
+gcmn	005ecd20	0063a4e0	48	48	kyviaCoreAnmTbl	carried 006164d0
+gcmn	005eced0	0063a730	c	c	AllGomoraList_2	by hand: as long as before, with something new behind it
+gcmn	005ecee0	0063a750	14	14	AllGomoraList_4	carried 00616690
+gcmn	005ecef8	0063a768	e	e	Skill_VARIOUS	carried 006166a8
+gcmn	005ecf10	0063a780	18	18	Skill_DOWNER	carried 006166c0
+gcmn	005ecf30	0063a7a0	3c	3c	kyviaGomoraAnmTbl	carried 006166e0
+gcmn	005ecf70	0063a7e0	2d8	2d8	effElementGeneratorTbl	carried 00616720
+gcmn	005ed250	0063aac0	2c0	2c0	effElementFFTbl	carried 00616a00
+gcmn	005ed510	0063ad80	10	10	@1332	carried 00616cc0
+gcmn	005ed520	0063ad90	10	10	@1349	carried 00616cd0
+gcmn	005ed540	0063adb0	10	10	@1512	carried 00616cf0
+gcmn	005ed550	0063adc0	10	10	@1572	carried 00616d00
+gcmn	005ed560	0063add0	10	10	@1671	carried 00616d10
+gcmn	005ed570	0063ade0	10	10	@1738	carried 00616d20
+gcmn	005ed580	0063adf0	20	20	@2504	carried 00616d30
+gcmn	005ed5a0	0063ae10	10	10	@2709	carried 00616d50
+gcmn	005ed5b0	0063ae20	20	20	@3203	carried 00616d60
+gcmn	005ed5d0	0063ae40	20	20	@3478	carried 00616d80
+gcmn	005ed5f0	0063ae60	10	10	@3530	carried 00616da0
+gcmn	005ed600	0063ae70	10	10	@3649	carried 00616db0
+gcmn	005ed620	0063ae90	10	10	@3934	carried 00616dd0
+gcmn	005ed630	0063aea0	c	c	@4197	carried 00616de0
+gcmn	005ed640	0063aeb0	10	10	@4387	carried 00616df0
+gcmn	005ed650	0063aec0	10	10	@4528	carried 00616e00
+gcmn	005ed660	0063aed0	10	10	@4845	carried 00616e10
+gcmn	005ed670	0063aee0	1c	1c	@5120	carried 00616e20
+gcmn	005ed690	0063af00	c	c	@5415	carried 00616e40
+gcmn	005ed6a0	0063af10	10	10	@5610	carried 00616e50
+gcmn	005ed6b0	0063af20	10	10	@5755	carried 00616e60
+gcmn	005ed6c0	0063af30	24	24	@5990	carried 00616e70
+gcmn	005ed6f0	0063af60	10	10	@6418	carried 00616ea0
+gcmn	005ed700	0063af70	10	10	@6528	carried 00616eb0
+gcmn	005ed710	0063af80	10	10	@6634	carried 00616ec0
+gcmn	005ed720	0063af90	10	10	@6768	carried 00616ed0
+gcmn	005ed730	0063afa0	10	10	@6773	carried 00616ee0
+gcmn	005ed740	0063afb0	1c	1c	@6886	carried 00616ef0
+gcmn	005ed760	0063afd0	10	10	@7539	carried 00616f10
+gcmn	005ed770	0063afe0	10	10	@7540	carried 00616f20
+gcmn	005ed780	0063aff0	10	10	@7565	carried 00616f30
+gcmn	005ed790	0063b000	10	10	@7608	carried 00616f40
+gcmn	005ed7a0	0063b010	10	10	@7609	carried 00616f50
+gcmn	005ed7b0	0063b020	10	10	@7639	carried 00616f60
+gcmn	005ed7c0	0063b030	18	18	@7858	carried 00616f70
+gcmn	005ed880	0063b0f0	40	40	breederCamPos	carried 00617030
+gcmn	005ed8c0	0063b130	40	40	breederCamView	carried 00617070
+gcmn	005ed900	0063b170	c4	c8	rtpcCcsName	carried, other size, 006170b0
+gcmn	005ed9d0	0063b240	188	188	rtpcWeaponName	carried 00617170
+gcmn	005edeb0	0063b740	c4	c8	rtpcAnmTbl	carried, other size, 00617640
+gcmn	005edf80	0063b810	10	10	rtpcChatTbl	carried 00617700
+gcmn	005ee0f0	0063b980	18	18	rtpcChatMesShop	carried 00617870
+gcmn	005ee110	0063b9a0	10	10	rtpcChatMes	carried 00617890
+gcmn	005ee120	0063b9b0	40	40	markPosTbl	carried 006178a0
+gcmn	005ee160	0063b9f0	19	19	merchanNum	carried 006178e0
+gcmn	005ee450	0063bd30	c0	c0	foodTbl	carried 00617c20
+gcmn	005ee550	0063be30	40	40	camPosDef	carried 00617d20
+gcmn	005ee590	0063be70	40	40	camViewDef	carried 00617d60
+gcmn	005ee5d0	0063beb0	40	40	inuPos	carried 00617da0
+gcmn	005ee610	0063bef0	40	40	playerPos	carried 00617de0
+gcmn	005ee650	0063bf30	40	40	pgChatTbl	carried 00617e20
+gcmn	005ee840	0063c220	24	24	puccigusoCharTbl	carried 00618110
+gcmn	005ee870	0063c250	93	93	puccigusoAnimTblPG	carried 00618140
+gcmn	005ee908	0063c2e8	a	a	puccigusoAngleTbl	carried 006181d8
+gcmn	005ee9b0	0063c3d0	38	38	g_thunderGenerator	carried 006182c0
+gcmn	005ee9f0	0063c410	40	40	g_thunderForceField	carried 00618300
+gcmn	005eea30	0063c450	38	38	g_eruptionGenerator	carried 00618340
+gcmn	005eea70	0063c490	40	40	g_eruptionForceField	carried 00618380
+gcmn	005eeab0	0063c4d0	118	118	InisFieldGenerator	carried 006183c0
+gcmn	005eebd0	0063c5f0	80	80	InisFieldForceField	carried 006184e0
+gcmn	005eec50	0063c670	38	38	TornadoGenerator	carried 00618560
+gcmn	005eec90	0063c6b0	60	60	TornadoForceField	carried 006185a0
+gcmn	005eecf0	0063c710	118	118	BurstGenerator	carried 00618600
+gcmn	005eee10	0063c830	c0	c0	BurstForceField	carried 00618720
+gcmn	005eeed0	0063c8f0	a8	a8	BossDeadGenerator	carried 006187e0
+gcmn	005eef80	0063c9a0	e0	e0	BossDeadForceField	carried 00618890
+gcmn	005ef060	0063ca80	690	690	MissileSmokeGenerator	carried 00618970
+gcmn	005ef6f0	0063d110	300	300	MissileSmokeForceField	carried 00619000
+gcmn	005ef9f0	0063d410	310	310	BurstSmokeGenerator	carried 00619300
+gcmn	005efd00	0063d720	260	260	BurstSmokeForceField	carried 00619610
+gcmn	005eff60	0063d980	1c0	1c0	MagicSquareGenerator	carried 00619870
+gcmn	005f0120	0063db40	1a0	1a0	MagicSquareForceField	carried 00619a30
+gcmn	005f02c0	0063dce0	38	38	g_IceSmokeGenerator	carried 00619bd0
+gcmn	005f0300	0063dd20	60	60	g_IceSmokeForceField	carried 00619c10
+gcmn	005f0360	0063dd80	118	118	g_energyChargeGenerator	carried 00619c70
+gcmn	005f0480	0063dea0	100	100	g_energyChargeForceField	carried 00619d90
+gcmn	005f0580	0063dfa0	38	38	g_energyOutGenerator	carried 00619e90
+gcmn	005f05c0	0063dfe0	60	60	g_energyOutForceField	carried 00619ed0
+gcmn	005f0620	0063e040	188	188	GomoraGenerator	carried 00619f30
+gcmn	005f07b0	0063e1d0	160	160	GomoraGeneratorForceField	carried 0061a0c0
+gcmn	005f0910	0063e330	1c0	1c0	GomoraAuraGenerator	carried 0061a220
+gcmn	005f0ad0	0063e4f0	60	60	GomoraAuraGeneratorForceField	carried 0061a3e0
+gcmn	005f0b30	0063e550	1f8	1f8	CoreGenerator	carried 0061a440
+gcmn	005f0d30	0063e750	80	80	CoreGeneratorForceField	carried 0061a640
+gcmn	005f0db0	0063e7d0	620	690	KyviaGenerator	carried, other size, 0061a6c0
+gcmn	005f13d0	0063ee60	70	70	KyviaDmgGenerator	carried 0061ace0
+gcmn	005f1440	0063eed0	a0	a0	KyviaDmgGeneratorForceField	carried 0061ad50
+gcmn	005f14e0	0063ef70	3a0	3c0	KyviaGeneratorForceField	carried, other size, 0061adf0
+gcmn	005f1880	0063f330	38	38	g_leafMarkerGen	carried 0061b190
+gcmn	005f18c0	0063f370	60	60	g_leafMarkerFF	carried 0061b1d0
+gcmn	005f1920	0063f3d0	38	38	g_leafDeadGen	carried 0061b230
+gcmn	005f1960	0063f410	40	40	g_leafDeadFF	carried 0061b270
+gcmn	005f19a0	0063f450	38	38	g_transEffGen	carried 0061b2b0
+gcmn	005f19e0	0063f490	20	20	g_transEffFF	carried 0061b2f0
+gcmn	005f1a00	0063f4b0	70	70	g_phantomGen	carried 0061b310
+gcmn	005f1a70	0063f520	20	20	g_phantomFF	carried 0061b380
+gcmn	005f1a90	0063f540	38	38	g_seedShotSmokeGen	carried 0061b3a0
+gcmn	005f1ad0	0063f580	40	40	g_seedShotSmokeFF	carried 0061b3e0
+gcmn	005f1b10	0063f5c0	a8	a8	g_rootDrainGen	carried 0061b420
+gcmn	005f1bc0	0063f670	e0	e0	g_rootDrainFF	carried 0061b4d0
+gcmn	005f1ca0	0063f750	38	38	g_transformGen	carried 0061b5b0
+gcmn	005f1ce0	0063f790	20	20	g_transformFF	carried 0061b5f0
+gcmn	005f1d00	0063f7b0	38	38	g_generateEyeGen	carried 0061b610
+gcmn	005f1d40	0063f7f0	20	20	g_generateEyeFF	carried 0061b650
+gcmn	005f1d60	0063f8d0	108	108	ccEntryRaceTbl	carried 0061b730
+gcmn	005f1e70	0063f9e0	21240	21240	enemyTbl	carried 0061b840
+gcmn	006130b0	00660c20	13e8	13e8	bossTbl	carried 0063ca80
+gcmn	00619408	00666f78	c	c	naviMarkTable	carried 00642dd8
+gcmn	00619420	00666f90	18	18	naviMapTownTable	carried 00642df0
+gcmn	00619440	00666fb0	18	18	naviMainLinesOfTownTable	carried 00642e10
+gcmn	00619460	00666fd0	4c90	5080	npcTbl	carried, other size, 00642e30
+gcmn	0061e0f0	0066c050	13b0	1420	gimmickTbl	carried 00647ac0
+gcmn	0061f4a0	0066d470	4280	4280	skillTbl	carried 00648ee0
+gcmn	00623720	006716f0	1e0	1e0	itemTblR	carried 0064d160
+gcmn	00623900	006718d0	5a0	5a0	itemTblD	carried 0064d340
+gcmn	00623ea0	00671e70	2a8	2a8	itemTblU	carried 0064d8e0
+gcmn	00624150	00672120	3c	3c	itemTblX	carried 0064db90
+gcmn	00624190	00672160	1b8	1b8	itemTblT	carried 0064dbd0
+gcmn	00624350	00672320	16bc	16bc	itemTblE	carried 0064dd90
+gcmn	00631c90	00679d40	c	c	breedTeachMsgTbl	carried 00655790
+gcmn	00631ca0	00679d50	c	c	breedTeachMsgTbl2	carried 006557a0
+gcmn	00637e30	006804d0	48	54	spcMsgTbl	carried, other size, 0065be00
+gcmn	00637f90	00680670	48	54	spcMsgPartyIn10	carried, other size, 0065bf60
+gcmn	00637ff0	006806e0	48	54	spcMsgPartyIn11	carried, other size, 0065bfc0
+gcmn	00638150	00680880	48	54	spcMsgPartyIn20	carried, other size, 0065c120
+gcmn	006381b0	006808f0	48	54	spcMsgPartyIn21	carried, other size, 0065c180
+gcmn	00638310	00680a90	48	54	spcMsgPartyOut10	carried, other size, 0065c2e0
+gcmn	00638370	00680b00	48	54	spcMsgPartyOut11	carried, other size, 0065c340
+gcmn	00638800	00681060	48	54	spcMsgPresent10	carried, other size, 0065c7d0
+gcmn	00638890	00681100	48	54	spcMsgPresent11	carried, other size, 0065c860
+gcmn	00638dc0	00681640	18	18	pgEvoMsg	carried 0065cd90
+gcmn	00639548	00681dd0	c	c	kiteSelfTalk	by hand: as long as before, with something new behind it
+gcmn	0063a8d0	00683c40	1368	1368	equipmentHeadTbl	carried 0065e8a0
+gcmn	0063bc40	00684fb0	1320	1320	equipmentBodyTbl	carried 0065fc10
+gcmn	0063cf60	006862d0	12d8	12d8	equipmentArmTbl	carried 00660f30
+gcmn	0063e240	006875b0	1320	1320	equipmentLegTbl	carried 00662210
+gcmn	0063f560	006888d0	1710	1758	equipmentWeapon1Tbl	carried 00663530
+gcmn	00640c70	0068a030	15a8	15a8	equipmentWeapon2Tbl	carried 00664c90
+gcmn	00642220	0068b5e0	1b48	1b48	equipmentWeapon3Tbl	carried 00666240
+gcmn	00643d70	0068d130	1518	1560	equipmentWeapon4Tbl	carried 00667d90
+gcmn	00645290	0068e690	14d0	14d0	equipmentWeapon5Tbl	carried 006692f0
+gcmn	00646760	0068fb60	1560	15a8	equipmentWeapon6Tbl	carried 0066a7c0
+gcmn	00647d80	006911d0	2d0	348	spcDefaultItemList	carried, other size, 0066be30
+gcmn	00648230	00691700	14	14	itemShopItemList	carried 0066c2e0
+gcmn	00648430	00691900	14	14	equipShopItemList	carried 0066c4e0
+gcmn	00648650	00691b00	14	14	magicShopItemList	carried 0066c6e0
+gcmn	0064c450	00695900	78	78	ItemBoxList	carried 006704e0
+gcmn	006502b0	00699760	78	78	idolItemList	carried 00674340
+gcmn	00650d80	0069a230	14	14	idolSubItemList	carried 00674e10
+gcmn	00650db0	0069a260	24	24	@2496	carried 00674e40
+gcmn	00651000	0069a4c0	42c	444	menuElementData	carried, other size, 00675090
+gcmn	00651430	0069a910	140	140	dataDrainErosionTbl	carried 006754c0
+gcmn	00651570	0069aa50	120	120	virusCol	carried 00675600
+gcmn	00651690	0069ab70	14	14	@4714	carried 00675720
+gcmn	006516b0	0069ab90	14	14	@4859	carried 00675740
+gcmn	006516d0	0069abb0	30	30	btInChatAct	carried 00675760
+gcmn	00651700	0069abe0	14	14	timeIdolItem	carried 00675790
+gcmn	00651718	0069ac60	c	c	@20726	carried 006757d0
+gcmn	006517f0	0069afc0	98	b0	menuFaceCcsList	carried, other size, 00675950
+gcmn	006518f0	0069b0e0	2a	2a	expCalcTbl	carried 00675a50
+gcmn	00651920	0069b110	10	10	@3167	carried 00675a80
+gcmn	00651930	0069b120	10	10	@3386	carried 00675a90
+gcmn	00651940	0069b130	10	10	@3387	carried 00675aa0
+gcmn	00651950	0069b140	10	10	@3388	carried 00675ab0
+gcmn	00651960	0069b150	20	20	@3588	carried 00675ac0
+gcmn	00651a30	0069b220	c	c	epitaphStr02	carried 00675b90
+gcmn	00651a40	0069b230	c	c	epitaphStr02p	carried 00675ba0
+gcmn	00651a50	0069b240	c	c	epitaphStr04	carried 00675bb0
+gcmn	00651a60	0069b250	c	c	epitaphStr04p	carried 00675bc0
+gcmn	00651a70	0069b260	c	c	epitaphStr10	carried 00675bd0
+gcmn	00651a80	0069b270	c	c	epitaphStr10p	carried 00675be0
+gcmn	00651a90	0069b280	10	10	epitaphStr11	carried 00675bf0
+gcmn	00651aa0	0069b290	10	10	epitaphStr11p	carried 00675c00
+gcmn	00651ab0	0069b2a0	c	c	epitaphStrM0	carried 00675c10
+gcmn	00651ae0	0069b2d0	4c	54	chatCmdStandbyAcceptMessages	carried, other size, 00675c40
+gcmn	00651b30	0069b330	e4	fc	chatCmdAcceptMessages	carried, other size, 00675c90
+gcmn	00651c20	0069b430	e4	fc	chatCmdUseAllAttackSkillAcceptMessages	carried, other size, 00675d80
+gcmn	00651d10	0069b530	4c	54	chatCmdUsePhysicalSkillAcceptMessages	carried, other size, 00675e70
+gcmn	00651d60	0069b590	4c	54	chatCmdUseMagicSkillAcceptMessages	carried, other size, 00675ec0
+gcmn	00651db0	0069b5f0	4c	54	chatCmdNotUseSkillAcceptMessages	carried, other size, 00675f10
+gcmn	00651e00	0069b650	4c	54	chatCmdBuffAcceptMessages	carried, other size, 00675f60
+gcmn	00651e50	0069b6b0	4c	54	chatCmdDebuffAcceptMessages	carried, other size, 00675fb0
+gcmn	00651ea0	0069b710	4c	54	chatCmdHealStartMessages	carried, other size, 00676000
+gcmn	00651ef0	0069b770	4c	54	chatCmdCureStartMessages	carried, other size, 00676050
+gcmn	00651f40	0069b7d0	4c	54	chatCmdResurrectStartMessages	carried, other size, 006760a0
+gcmn	00651f90	0069b830	4c	54	shortOfSpMessages	carried, other size, 006760f0
+gcmn	00651fe0	0069b890	4c	54	chatCmdNothingDenyMessages	carried, other size, 00676140
+gcmn	00652030	0069b8f0	4c	54	chatCmdNoBattleModeDenyMessages	carried, other size, 00676190
+gcmn	00652080	0069b950	4c	54	chatCmdGhostDenyMessages	carried, other size, 006761e0
+gcmn	006520d0	0069b9b0	4c	54	conditionRedMessages	carried, other size, 00676230
+gcmn	00652120	0069ba10	4c	54	thxHealMessages	carried, other size, 00676280
+gcmn	00652170	0069ba70	4c	54	thxResurrectMessages	carried, other size, 006762d0
+gcmn	006521c0	0069bad0	4c	54	thxBuffMessages	carried, other size, 00676320
+gcmn	00652210	0069bb30	4c	54	chatCmdUseOcarinaMessages	carried, other size, 00676370
+gcmn	00652260	0069bb90	4c	54	chatCmdNoOcarinaDenyMessages	carried, other size, 006763c0
+gcmn	006522b0	0069bbf0	4c	54	chatCmdDisableOcarinaDenyMessages	carried, other size, 00676410
+gcmn	00652300	0069bc50	e4	fc	enteredFieldMessages	carried, other size, 00676460
+gcmn	006523f0	0069bd50	e4	fc	victoryMessages	carried, other size, 00676550
+gcmn	006524e0	0069be50	e4	fc	neutralMessages	carried, other size, 00676640
+gcmn	006525d0	0069bf50	4c	54	healPlzMessages	carried, other size, 00676730
+gcmn	00652620	0069bfb0	4c	54	treatmentPlzMessages	carried, other size, 00676780
+gcmn	00652670	0069c010	4c	54	resurrectPlzMessages	carried, other size, 006767d0
+gcmn	006526c0	0069c070	e4	fc	bullMessages	carried, other size, 00676820
+gcmn	006527b0	0069c170	e4	fc	dashForEnemyMessages	carried, other size, 00676910
+gcmn	006528a0	0069c270	e4	fc	timidMessages	carried, other size, 00676a00
+gcmn	00652990	0069c370	e4	fc	smallDamagedMessages	carried, other size, 00676af0
+gcmn	00652a80	0069c470	e4	fc	damagedMessages	carried, other size, 00676be0
+gcmn	00652b70	0069c570	e4	fc	fatalDamagedMessages	carried, other size, 00676cd0
+gcmn	00652c60	0069c670	e4	fc	attackSmallHitMessages	carried, other size, 00676dc0
+gcmn	00652d50	0069c770	e4	fc	attackHitMessages	carried, other size, 00676eb0
+gcmn	00652e40	0069c870	e4	fc	attackFatalHitMessages	carried, other size, 00676fa0
+gcmn	00652f30	0069c970	e4	fc	reencounterMessages	carried, other size, 00677090
+gcmn	00653020	0069ca70	4c	54	gotoWeaponShopMessages	carried, other size, 00677180
+gcmn	00653070	0069cad0	4c	54	gotoGoodsShopMessages	carried, other size, 006771d0
+gcmn	006530c0	0069cb30	4c	54	gotoFairyShopMessages	carried, other size, 00677220
+gcmn	00653110	0069cb90	4c	54	gotoMagicShopMessages	carried, other size, 00677270
+gcmn	00653160	0069cbf0	4c	54	gotoEtcMessages	carried, other size, 006772c0
+gcmn	006531b0	0069cc50	4c	54	byebyeMessages	carried, other size, 00677310
+gcmn	00653200	0069ccb0	4c	54	arriveDeltaMessages	carried, other size, 00677360
+gcmn	00653250	0069cd10	4c	54	arriveLambdaMessages	carried, other size, 006773b0
+gcmn	006532a0	0069cd70	4c	54	arriveSigmaMessages	carried, other size, 00677400
+gcmn	006532f0	0069cdd0	4c	54	arriveOmegaMessages	carried, other size, 00677450
+gcmn	00653340	0069ce30	4c	54	arriveThetaMessages	carried, other size, 006774a0
+gcmn	00653390	0069ce90	4c	54	gotoRecordShopMessages	carried, other size, 006774f0
+gcmn	006533e0	0069cef0	4c	54	changeEquipOkMessages	carried, other size, 00677540
+gcmn	00653430	0069cf50	4c	54	changeEquipNotSkillMessages	carried, other size, 00677590
+gcmn	00653480	0069cfb0	4c	54	changeEquipNotEtcMessages	carried, other size, 006775e0
+gcmn	006534d0	0069d010	4c	54	attributeFollowMessages	carried, other size, 00677630
+gcmn	00653520	0069d070	4c	54	attributeGuardMessages	carried, other size, 00677680
+gcmn	00653570	0069d0d0	4c	54	attributeCriticalMessages	carried, other size, 006776d0
+gcmn	006535c0	0069d130	4c	54	chatCmdHealPlzAcceptMessages	carried, other size, 00677720
+gcmn	00653610	0069d190	4c	54	chatCmdSkillAcceptMessages	carried, other size, 00677770
+gcmn	00653660	0069d1f0	4c	54	chatCmdAssignAcceptMessages	by hand: 21 members' lines, and the next table is poisonCurseMessages
+gcmn	006536b0	0069d250	4c	54	poisonCurseMessages	by hand: by its lines: the code's votes are one table off
+gcmn	00653700	0069d2b0	4c	54	paralysisSleepMessages	by hand: by its lines: the code's votes are one table off
+gcmn	00653750	0069d310	4c	54	charmConfusionMessages	carried, other size, 006778b0
+gcmn	006537a0	0069d370	4c	54	waitPlzMessages	carried, other size, 00677900
+gcmn	006537f0	0069d3d0	4c	54	ghostConditionMessages	carried, other size, 00677950
+gcmn	00653840	0069d430	4c	5c	levelDownMessages	carried, other size, 006779a0
+gcmn	00653890	0069d490	4c	54	levelUpMessages	carried, other size, 006779f0
+gcmn	006538e0	0069d4f0	4c	54	presentOtherFellowMessages	carried, other size, 00677a40
+gcmn	00653930	0069d550	4c	54	deadOtherFellowMessages	carried, other size, 00677a90
+gcmn	00653980	0069d5b0	4c	54	openTrapBoxMessages	carried, other size, 00677ae0
+gcmn	006539d0	0069d610	4c	54	quitPuccigusoMessages	carried, other size, 00677b30
+gcmn	00653a20	0069d670	4c	54	gratsLevelUpMessages	carried, other size, 00677b80
+gcmn	00653a70	0069d6d0	4c	58	conditionModifyEnemyMessages	carried, other size, 00677bd0
+gcmn	00653ac0	0069d730	4c	54	openTreasureBoxMessages	carried, other size, 00677c20
+gcmn	00653b10	0069d790	4c	58	aLotOfEnemyMessages	carried, other size, 00677c70
+gcmn	00653b60	0069d7e8	c	c	betterWeaponMessages	carried 00677cc0
+gcmn	00653b70	0069d7f8	c	c	worseWeaponMessages	carried 00677cd0
+gcmn	00653b80	0069d808	c	c	fellowIsHighLevelMessages	by hand: as long as before, with something new behind it
+gcmn	00653b90	0069d820	e4	fc	walkingTalkMessages	carried, other size, 00677cf0
+gcmn	00653c80	0069dc20	20	20	naviPointNameTable	carried 00678080
+gcmn	00653ca0	0069dc40	288	2f4	spcAIParam	carried, other size, 006780a0
+gcmn	00653f30	0069df40	36	36	spcDebuffPriorityType	carried 00678330
+gcmn	00653f70	0069df80	1e	1e	spcBuffPriorityType	carried 00678370
+gcmn	00653f90	0069dfa0	24	2a	debuffTableIndex	by hand: 21 members, the last three in the padding of Vol. 3's 18
+gcmn	00653fc0	0069dfd0	24	2a	buffTableIndex	by hand: 21 members, the last three in the padding of Vol. 3's 18
+gcmn	00653fe8	0069e000	c	c	debuffSkillAbilityTable	carried 006783e8
+gcmn	00653ff8	0069e010	c	c	debuffSkillAttributeTable	carried 006783f8
+gcmn	00654008	0069e020	c	c	buffSkillAbilityTable	carried 00678408
+gcmn	00654018	0069e030	c	c	buffSkillAttributeTable	by hand: as long as before, with something new behind it
+gcmn	00654030	0069e040	20	20	attributeStrTbl	carried 00678430
+gcmn	00654050	0069e060	20	20	attributeStrTbl2	carried 00678450
+gcmn	006571f0	006a1e50	2c	2c	fieldminimap	carried 0067c230
+gcmn	006584b0	006a3170	18	18	FP_DUNGEON	carried 0067d550
+gcmn	00658680	006a3340	2c	2c	KeyIconTBL	carried 0067d720
+gcmn	006586b0	006a3370	2c	2c	SubIconTBL	carried 0067d750
+gcmn	006586e0	006a33a0	2c	2c	BaseIconTBL	carried 0067d780
+gcmn	00658710	006a33d0	2c	2c	TreeIconTBL	carried 0067d7b0
+gcmn	00695550	006e3680	28	3c	levelstr	carried, other size, 006bae40
+gcmn	00696ce0	006e4e60	d58	1148	BossSkillTbl	carried, other size, 006bc5d0
+gcmn	0069a260	006e7750	28	28	feTbl	carried 006bec30
+gcmn	0069e070	006eb560	78	78	areaItemList	carried 006c2a40
+gcmn	006a1ed0	006ef3c0	78	78	DangerItemBoxList	carried 006c68a0
+gcmn	006a29a0	006efe90	14	14	SukaItemBoxList	by hand: the five servers' lists, then .bss
+gcmn	006ac540	006fb220	1	1	@6834	carried 006d1360
+gcmn	006aea50	006fda50	93	93	puccigusoAnimTbl	carried 006d3b10
+gcmn	006dfec8	00739cf8	a	a	ffstrLEVELDOWN	carried 0070e338
+gcmn	006dfed8	00739d08	4	4	ffstrMISS	carried 0070e348
+gcmn	006dfee0	00739d10	3	3	ffstrEXP	carried 0070e350
+gcmn	006e0140	00739fe8	11	b	@1102	by hand: as long as before, with something new behind it
+gcmn	006e01d0	0073a080	14	14	panelFlashTbl	carried 0070e6b0
+gcmn	006e0658	0073a4f8	9	9	@11746	carried 0070eb28
+gcmn	006e0668	0073a508	d	d	@11747	carried 0070eb38
+gcmn	006f0560	0074e840	222	222	playerAnimTbl	carried 00720d40
+toppage	00404990	00435310	10	10	@1092	carried 0041f310
+toppage	00406450	00436ed0	2f4	2f4	bbsThreadTbl	carried 00420e70
+toppage	00408200	00438d80	2f4	2f4	bbsThreadTblP	by hand: 63 threads of Parody Mode, then zeros
+toppage	00408618	00439198	d	d	@1480	carried 00423118
+toppage	00408630	004391b0	1f	1f	@1797	carried 00423130
+toppage	00408650	004391d0	9	b	@2043	carried 00423150
+toppage	00408660	004391e0	9	9	@2069	carried 00423160
+toppage	00408670	004391f0	9	b	@2070	carried 00423170
+main	-	00215680	0	0	kf14x16	by hand: a few glyphs redrawn, the rest byte for byte
+main	-	00273780	0	0	kf20x20	by hand: a few glyphs redrawn, the rest byte for byte
+main	-	00324080	0	0	kfa14x16	carried 0030e680
+main	-	0031b700	0	0	kfa20x20	by hand: a few glyphs redrawn, the rest byte for byte
+main	-	0032d070	0	588	extendedFont	carried 00317670
+desktop	-	0045db30	0	fc	KanaBlock	carried 00447f70
+desktop	-	0045dd10	0	d2	KigouBlock	carried 00448150
+desktop	-	0045ddf0	0	8c	KanjiBlock	carried 00448230
+desktop	-	0045de80	0	284	KanjiList	carried 004482c0
+desktop	-	0045e110	0	23b0	KanjiCodeBlock	carried, other size, 00448550
+desktop	-	0045d910	0	14	ModeBlock	carried 00447d60
+desktop	-	003a9004	0	4	STR_WARNING	carried 00393084
+main	-	00343c30	0	230	streamTblp	carried 0032de60
+gcmn	-	003a89d4	0	4	bookCountOverMsg0	carried 00392a58
+gcmn	-	003a89d8	0	4	bookCountOverMsg1	carried 00392a5c
+gcmn	-	003a89dc	0	4	bookCountOverMsg2	carried 00392a60
+gcmn	-	003a89e0	0	4	bookCountOverMsg3	carried 00392a64
+gcmn	-	003a89e4	0	4	bookCountOverMsg4	carried 00392a68
+gcmn	-	003a89e8	0	4	bookCountOverMsg5	by hand: as long as before, with something new behind it

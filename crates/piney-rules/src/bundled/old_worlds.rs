@@ -164,7 +164,7 @@ mod tests {
         assert_eq!((order(&s), s.mail(511)), (vec![4, 511, 5, 320], 1));
         let started = |carried| Hook::GameStarted(GameStarted { carried });
         assert!(b.hook(Volume::Inf, &started(false), &mut s).is_empty());
-        for v in [Volume::Mut, Volume::MutJp, Volume::OutJp] {
+        for v in [Volume::Mut, Volume::MutJp, Volume::OutJp, Volume::QuaJp] {
             let (mut b, mut s) = (Book::default(), save());
             b.hook(v, &started(false), &mut s);
             assert_eq!((order(&s), s.mail(511)), (vec![511], 4), "{v}");

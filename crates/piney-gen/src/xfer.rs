@@ -13,7 +13,7 @@ use piney_data::le::Le;
 use crate::context::Gen;
 use crate::elf::{STT_OBJECT, Symbol};
 use crate::program::Program;
-use crate::volume::Volume;
+use crate::volume::{Volume, donor};
 
 /// Words compared before the full body.
 const KEY: usize = 6;
@@ -640,7 +640,9 @@ pub fn propagate(src: &Side, dst: &Side, pairs: &[(Symbol, u32, u32)]) -> (Votes
                 }
             }
             let (Some(&s_addr), Some(&d_addr)) = (sa.get(&i), da.get(&j)) else { continue };
-            if sw[i] >> 26 != dw[j] >> 26 {
+            // `ori` ends a constant (a colour), never an address, though a large
+            // global of the donor may span it (Vol. 3's effWork).
+            if sw[i] >> 26 != dw[j] >> 26 || sw[i] >> 26 == 0x0d {
                 continue;
             }
             let Some((sym, off)) = src.p.symbol_at(s_addr, 0) else { continue };
@@ -810,7 +812,7 @@ pub fn transfer(cx: &Gen, v: Volume) -> (Vec<Row>, Stats) {
     let (mut rows, mut stats) = (Vec::new(), Vec::new());
     for ov in SECTIONS {
         let sec = ov.unwrap_or("main");
-        let (src, dst) = (cx.side(Volume::Inf, ov), cx.side(v, ov));
+        let (src, dst) = (cx.side(donor(v), ov), cx.side(v, ov));
         let starts = dst.entries();
         let next_start = |va: u32| -> u32 {
             let i = starts.partition_point(|&s| s <= va);

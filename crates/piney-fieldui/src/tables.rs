@@ -12,12 +12,12 @@ use piney_event::ir::Message;
 
 /// `menuList[89]`.
 pub const LISTS: usize = 89;
-/// The menus Japan's first volumes lack, and so number the rest without:
+/// The menus Japan's volumes lack, and so number the rest without:
 /// Voiceover and Movie Text; Area Information on Vol. 1 too.
 fn lacked(volume: Volume) -> &'static [usize] {
     match volume.revision() {
         Revision::InfJp => &[19, 20, 87],
-        Revision::MutJp | Revision::OutJp => &[19, 20],
+        Revision::MutJp | Revision::OutJp | Revision::QuaJp => &[19, 20],
         _ => &[],
     }
 }

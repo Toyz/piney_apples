@@ -54,7 +54,7 @@ ELF = volume.ELF
 # One fixture a volume: Infection's announce_fixture.txt, the later ones
 # announce_fixture_mut.txt, _out, _qua.
 SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation": "_mut", "mutation-jp": "_mut_jp", "outbreak": "_out",
-          "outbreak-jp": "_out_jp", "quarantine": "_qua"}[volume.DISC]
+          "outbreak-jp": "_out_jp", "quarantine": "_qua", "quarantine-jp": "_qua_jp"}[volume.DISC]
 FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", f"announce_fixture{SUFFIX}.txt")
 
 SIZE = 0x8530

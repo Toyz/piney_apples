@@ -13,7 +13,7 @@ use piney_eemu::machine::Machine;
 use crate::context::Gen;
 use crate::locate::locate;
 use crate::program::Program;
-use crate::volume::{self, Volume};
+use crate::volume::Volume;
 use crate::xfer;
 
 const SAVE_SYS_MSG_WORDS: u32 = 64;
@@ -82,18 +82,19 @@ fn run(p: &Program, va: u32, n: u32) -> Result<Vec<u32>, String> {
 }
 
 /// {name: (address, end)} of the volume's desktop.prg static initialisers:
-/// a stripped volume's by Infection's names in the order of the overlay's
+/// a stripped volume's by its donor's names in the order of the overlay's
 /// constructor list.
 fn initialisers(cx: &Gen, v: Volume) -> Result<HashMap<String, (u32, u32)>, String> {
-    let inf = cx.ctx(if volume::named(v) { v } else { Volume::Inf }, Some("desktop")).p;
+    let from = v.donor().unwrap_or(v);
+    let named = cx.ctx(from, Some("desktop")).p;
     let p = cx.ctx(v, Some("desktop")).p;
     let listed = |q: &Program| {
         let ov = q.overlay.as_ref().unwrap();
         (ov.ctor_start..ov.ctor_end).step_by(4).map(|a| q.u32(a).unwrap()).collect::<Vec<_>>()
     };
-    let names: Vec<String> = listed(&inf)
+    let names: Vec<String> = listed(&named)
         .into_iter()
-        .map(|w| match inf.symbol_at(w, 0) {
+        .map(|w| match named.symbol_at(w, 0) {
             Some((s, 0)) => s.name.clone(),
             Some((s, off)) => format!("{}+0x{off:x}", s.name),
             None => String::new(),
@@ -101,7 +102,7 @@ fn initialisers(cx: &Gen, v: Volume) -> Result<HashMap<String, (u32, u32)>, Stri
         .collect();
     let mine = listed(&p);
     if names.len() != mine.len() {
-        return Err(format!("{}: {} desktop initialisers, Infection {}", v.tag(), mine.len(), names.len()));
+        return Err(format!("{}: {} desktop initialisers, {} {}", v.tag(), mine.len(), from.tag(), names.len()));
     }
     let mut ends = mine.clone();
     ends.sort();

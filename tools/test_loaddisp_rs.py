@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF = volume.ELF
 # One word is spelled another way from Mutation on.
 SUFFIX = {"infection": "", "infection-jp": "_jp", "mutation-jp": "_mut_jp",
-          "outbreak-jp": "_out_jp"}.get(volume.DISC, "_mut")
+          "outbreak-jp": "_out_jp", "quarantine-jp": "_qua_jp"}.get(volume.DISC, "_mut")
 FIXTURE = os.path.join(ROOT, "crates", "piney-game", "tests", f"loaddisp_fixture{SUFFIX}.txt")
 
 GAME_P, WORLDMAN_P = va(0x003789CC), va(0x00378A7C)

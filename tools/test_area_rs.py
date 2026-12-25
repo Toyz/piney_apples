@@ -242,12 +242,9 @@ class TestAreaRs(unittest.TestCase):
             if code in (47, 71):
                 cases.append((a, b, c, server, True, False, None))
                 # Japan's Vol. 1 does not read volumeNum, and Vol. 2's is 2.
-                # The port has no tables of Japan's Vol. 4 yet; 3 and 4 are
-                # one case of the code.
                 if not EARLY:
-                    last = 3 if JAPAN else 4
-                    cases += [(a, b, c, server, True, False, 3), (a, b, c, server, False, False, last),
-                              (a, b, c, server, True, True, last)]
+                    cases += [(a, b, c, server, True, False, 3), (a, b, c, server, False, False, 4),
+                              (a, b, c, server, True, True, 4)]
         rnd = random.Random(11)
         slots = [[w for w in self.data.words if w.slot == s] for s in range(3)]
         for _ in range(400):

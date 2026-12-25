@@ -7,7 +7,7 @@
 
 use piney_data::le::Le;
 
-use crate::volume::{Ctx, Revision, Volume};
+use crate::volume::{Ctx, Revision};
 
 /// Every table address the race reads (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -263,7 +263,7 @@ fn find_word(c: &Ctx, v: u32) -> Option<u32> {
     (0..d.len() / 4).find(|&k| d.read_le::<u32>(4 * k) == v).map(|k| o.base + (lo + 4 * k) as u32)
 }
 
-/// Japan's Vol. 3's, by their names there; its two tables called
+/// Japan's, by their names on Vol. 3 (Vol. 4's are carried from them); its two tables called
 /// `markPosTbl` and the unnamed palettes by the code.
 fn by_name(c: &Ctx) -> Result<RaceAddrs, String> {
     let at = |n: &str| c.p.symbol_named(n).map(|s| s.value).ok_or_else(|| format!("no {n}"));
@@ -312,5 +312,5 @@ pub fn addrs(c: &Ctx) -> Result<RaceAddrs, String> {
     if c.volume.revision() < Revision::OutJp {
         return Err(format!("{} has no Flag Race", c.volume));
     }
-    c.cx.race_addrs.get(c.volume, || if c.volume == Volume::OutJp { by_name(c) } else { find(c) })
+    c.cx.race_addrs.get(c.volume, || if c.volume.japan() { by_name(c) } else { find(c) })
 }

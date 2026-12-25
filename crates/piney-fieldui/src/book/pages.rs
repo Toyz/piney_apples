@@ -10,7 +10,7 @@ use piney_desktop::draw::kanji::{Kt, full_width, full_width_marks};
 
 use super::{Book, Env, PAD_DOWN, PAD_UP, SE_MOVE, SE_REWARD, Step, itoa_ns, save, width};
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
-use piney_data::volume::{Game, Volume};
+use piney_data::volume::Volume;
 
 /// A `BOOKITEM` table (`BookNNItem`): a counter's thresholds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -438,6 +438,9 @@ fn disp04(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     let y0 = y + 50;
     let all = b.enemy_data.iter().take(super::ENEMIES).all(|e| e.kill_cnt != 0);
     b.check_value[1] = if all { 999_999_999 } else { 0 };
+    if env.quarantine() {
+        b.count_over = i32::from(all);
+    }
     b.at(0, x0, y0);
     b.over_colour(0);
     let gap = if env.japan { "" } else { "       " };
@@ -596,8 +599,8 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
         l2.extend_from_slice(&x.texts.words.word(id).map(|w| w.text.clone()).unwrap_or_default());
     }
     l2.extend_from_slice(b"#W");
-    // Mutation on spaces the last line in and writes the window's mode.
-    let mut back = if env.later { b" ".to_vec() } else { Vec::new() };
+    // America from Mutation on spaces the last line in.
+    let mut back = if env.american() { b" ".to_vec() } else { Vec::new() };
     back.extend_from_slice(&encode(t.back_msg));
     let (mut l1, mut l2) = (encode(t.enemy_encount_msg0), l2);
     if env.japan {
@@ -614,17 +617,17 @@ fn disp04_sub(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mu
     back_button(b, x, env, (button_x, 416.0));
 }
 
-/// `BookHelp40.emode` as Mutation's `Disp04` writes it before each
-/// `DispMsg`: 0x100 on the list, 0x1100 in the sub-window (MUT gcmn
-/// 0x004298a0, 0x0042ab30); Infection's keeps its table's.
+/// `BookHelp40.emode` as America's `Disp04` writes it from Mutation on
+/// before each `DispMsg`: 0x100 on the list, 0x1100 in the sub-window (MUT
+/// gcmn 0x004298a0, 0x0042ab30); the others keep their table's.
 const LIST_MODE: i32 = 0x100;
 const SUB_MODE: i32 = 0x1100;
 
-/// `BookHelp40` with its three lines written (from Mutation on its
-/// `emode` too), then `DispMsg`.
+/// `BookHelp40` with its three lines written (America's from Mutation on
+/// its `emode` too), then `DispMsg`.
 fn help40(m: &mut MenuCtrl, x: &Ctx, env: &Env, emode: i32, lines: &[Option<Vec<u8>>; 3]) {
     let msg = &env.t.help40;
-    let emode = if env.later { emode } else { msg.emode };
+    let emode = if env.american() { emode } else { msg.emode };
     let names = x.save.names();
     let name = msg.str[0].map(encode);
     m.msg.disp_msg(emode, name.as_deref(), [lines[0].as_deref(), lines[1].as_deref(), lines[2].as_deref()], &names);
@@ -1016,6 +1019,12 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
     b.now = b.scroll.all_index;
     let friends = b.char_data.iter().take(env.chars()).filter(|c| c.is_friend != -1).count() as i32;
     b.check_value[0] = b.check_book_limit(env, 0, friends);
+    // Quarantine's counters stop with everyone met, then traded with
+    // (volumeNum 4: QUA gcmn 0x00316258, 0x003167e8), each with its reward.
+    let quarantine = env.quarantine();
+    if quarantine && friends == env.chars() as i32 {
+        b.count_over = 1;
+    }
     let yy = y + 50;
     if b.sel == 0 {
         b.cur_x = x0;
@@ -1044,9 +1053,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
             counter_stop(m, x, b, env);
         }
     }
-    let quarantine = env.volume.game() == Game::Quarantine;
-    let all_met = || b.char_data.iter().take(env.chars()).all(|c| c.is_friend != -1);
-    if b.count_over == 0 && quarantine && all_met() {
+    if quarantine && b.count_over != 0 {
         b.check_value[2] = 999_999_999;
     }
     if b.sel == 1 {
@@ -1058,6 +1065,7 @@ fn disp03(b: &mut Book, m: &mut MenuCtrl, x: &mut Ctx, env: &Env, draws: &mut Ve
         let data = &b.char_data[..env.chars().min(b.char_data.len())];
         if data.iter().all(|c| c.is_friend != -1) && data.iter().all(|c| c.trade_num > 0) {
             b.check_value[3] = 999_999_999;
+            b.count_over = 1;
         }
     }
     b.at(l1, x0, yy + 20);

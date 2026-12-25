@@ -283,23 +283,28 @@ pub(crate) mod tests {
         assert_eq!(v.message(), "The image looks damaged or incomplete.");
     }
 
-    /// A Japanese disc is named, and told apart from one the port plays.
+    /// A disc the port knows and does not play is named and refused. None is
+    /// now; one of a region to come will be, until its story is played.
     #[test]
-    fn a_japanese_disc_is_known_and_not_played() {
+    fn a_disc_not_played_is_named() {
         let id = DiscId { volume: Volume::QuaJp, boot: "SLPS_252.02".into(), size: 0, gcmn: 0 };
         let v = Verdict::NotPlayed(id);
         assert_eq!(v.id(), None);
         let says = "This is Zettai Houi, the Japanese Quarantine (SLPS_252.02), which is not supported yet.";
         assert_eq!(v.message(), says);
+    }
+
+    /// The Japanese discs as they came, each itself by its boot file.
+    #[test]
+    fn the_japanese_discs() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
         let Ok(images) = std::fs::read_dir(&dir) else {
             eprintln!("skipped: no {}", dir.display());
             return;
         };
         for path in images.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "iso")) {
-            let (Verdict::Hack(id) | Verdict::NotPlayed(id)) = identify(&path) else { panic!("{}", path.display()) };
+            let Verdict::Hack(id) = identify(&path) else { panic!("{}", path.display()) };
             assert_eq!((id.volume.region(), id.boot.as_str()), (Region::Japan, id.volume.executable()));
-            assert_eq!(identify(&path).id().is_some(), id.volume.played(), "{}", id.volume);
         }
     }
 

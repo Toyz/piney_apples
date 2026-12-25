@@ -2712,7 +2712,7 @@ impl World {
             let cancel = self.carry.state.save.assign_pad_cancel();
             // An open menu keeps L2 from the camera, but in the saddle from
             // America's Mutation on (`pgRideFlag`, MUT main 0x00160e38).
-            let idle = !self.menu_open || self.volume.later() && self.pg_ride();
+            let idle = !self.menu_open || self.volume.after_japan() && self.pg_ride();
             self.camera.main(&cpad, cancel, heading, idle, wiped, &mut mode);
             self.carry.state.save.set_u8(offset::CAMERA_MODE, mode as u8);
             // A leaver's task wakes to its exit (set by an earlier frame's

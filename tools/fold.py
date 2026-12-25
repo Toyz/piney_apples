@@ -8,7 +8,8 @@
                                               which of the others has it alike
 
 DISC is a volume's name (infection, mutation-jp, ..); --overlay names the
-overlay (gcmn by default) or `main`.
+overlay (gcmn by default) or `main`. --bare leaves every disc's debug types
+out: a stripped disc has none, and is compared by its bytes' offsets then.
 
 A fold follows each register through a block and writes a line only where
 something happens: a store, a call, a branch, a value that outlives its block.
@@ -144,13 +145,14 @@ class Types:
     """A disc's debug types: what lies where in a class, what functions take
     and return, what the globals are. A stripped disc's know nothing."""
 
-    def __init__(self, path):
+    def __init__(self, path, bare=False):
         self.named, self.globals, self.results, self.takes = {}, {}, {}, {}
         self._layouts = {}
         try:
-            self.dwarf = dwarf1.Dwarf(elf.Elf(path))
+            self.dwarf = None if bare else dwarf1.Dwarf(elf.Elf(path))
         except ValueError:  # no .debug section
             self.dwarf = None
+        if self.dwarf is None:
             return
         for d in self.dwarf.dies.values():
             if d.tag in dwarf1.AGGREGATES and d.name and d.children:
@@ -889,12 +891,12 @@ class Fold:
 class Disc:
     """A volume's program with one overlay (None: main's own code)."""
 
-    def __init__(self, name, overlay):
+    def __init__(self, name, overlay, bare=False):
         self.name = name
         path = volume.paths(name)[0]
         self.prog = Program(path, None if overlay == "main" else overlay)
         self.calls = Calls(self.prog)
-        self.types = Types(path)
+        self.types = Types(path, bare)
         own = self.prog.main_index if overlay == "main" else self.prog.overlay_index[overlay]
         self.functions = {}
         for f in self.prog.functions():
@@ -950,7 +952,7 @@ def compare(old, new):
 
 
 def show(args):
-    disc = Disc(args.disc, args.overlay)
+    disc = Disc(args.disc, args.overlay, args.bare)
     for name, f in disc.functions.items():
         if re.search(args.regex, name):
             print(f"### {name} 0x{f.value:08x} ({f.size // 4} instructions)")
@@ -958,7 +960,7 @@ def show(args):
 
 
 def diff(args):
-    old, new = Disc(args.old, args.overlay), Disc(args.new, args.overlay)
+    old, new = (Disc(name, args.overlay, args.bare) for name in (args.old, args.new))
     for name, f in new.functions.items():
         if not re.search(args.regex, name):
             continue
@@ -977,7 +979,7 @@ def diff(args):
 
 
 def sort(args):
-    first, *others = (Disc(name, args.overlay) for name in args.discs)
+    first, *others = (Disc(name, args.overlay, args.bare) for name in args.discs)
     totals = {}
     for name, f in first.functions.items():
         mine, alike, near = first.fold(name), [], []
@@ -1008,6 +1010,7 @@ def main():
         if name == "diff":
             p.add_argument("--counts", action="store_true")
         p.add_argument("--overlay", default="gcmn")
+        p.add_argument("--bare", action="store_true")
     args = parser.parse_args()
     args.run(args)
 

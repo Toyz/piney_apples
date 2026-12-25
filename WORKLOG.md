@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-757 entries: audio 58, battle 202, build 80, content 10, decomp 48, disc 10, engine 82, format 20, iop 4, render 159, save 38, script 76, test 327, tooling 93, ui 160, video 21, volumes 164, world 226. 222 entries still have open questions - [listed below](#still-open).
+758 entries: audio 58, battle 202, build 80, content 11, decomp 48, disc 10, engine 82, format 20, iop 4, render 159, save 38, script 76, test 328, tooling 93, ui 160, video 21, volumes 165, world 226. 223 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -769,9 +769,11 @@ The [reference](docs/README.md) says what is true now.
 | 755 | [The crisis, the world after the ending, and what else America's discs did that the port did not](worklog/0755-the-crisis-the-world-after-the-ending-and-what-else-america.md) | 2026-12-25 | world, volumes, script |
 | 756 | [Japan's Vol. 3 is played: its saves and the launcher](worklog/0756-japan-s-vol-3-is-played-its-saves-and-the-launcher.md) | 2026-12-25 | volumes, save, build |
 | 757 | [Tsukasa, Subaru and Sora can join on Quarantine](worklog/0757-tsukasa-subaru-and-sora-can-join-on-quarantine.md) | 2026-12-25 | battle, volumes, ui |
+| 758 | [Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) | 2026-12-25 | volumes, content, test |
 
 ## Still open
 
+- [758. Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) - which voice lines of EVVOL4S.BIN no message plays, and what they were for (one is at 0x1371000)
 - [752. The upgrade indicator - what it compares, and why by price](worklog/0752-the-upgrade-indicator-what-it-compares-and-why-by-price.md) - how the ordering reads in play on the rare trade-off pieces; whether the upper brackets' wider colouring (the...
 - [745. The remaining tools and harnesses run on Japan's Vol. 1](worklog/0745-the-remaining-tools-and-harnesses-run-on-japan-s-vol-1.md) - the staff roll's layout on Vol.
 - [730. How the enemies of Japanese Vol. 1 decide, move and strike](worklog/0730-how-the-enemies-of-japanese-vol-1-decide-move-and-strike.md) - how they are made on Vol.

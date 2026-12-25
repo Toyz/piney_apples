@@ -1410,6 +1410,10 @@ proccess 20  the Grunty Flute: from slot rand() % 3 round the three, the
              (two lines)
 ```
 
+Every disc after Infection (Japan's Vol. 3 on) refuses the flute on fields 66
+and 91 too (MUT gcmn 0x0054de90). From America's Outbreak on the list greys it
+there as well.
+
 From Mutation the flute asks which Grunty (MUT gcmn 0x0054e7ac on; Outbreak
 and Quarantine alike). Proccess 20 lists the callable ones' names
 (`ccGetNpcParam(145 + n)`) in the key items' window: `exceptionDisp` 0,
@@ -1767,7 +1771,12 @@ placed, plus `test_book_3_later`, `_4_later`, `_5_later`, `_8_later`,
   left to 55).
 - **`CheckBookLimit`**: from Outbreak on the tables hold four volumes and
   `countStopMsg` four lines. Quarantine's counters past the cap set
-  `countOver` but keep their value.
+  `countOver` but keep their value, but for book VIII's. Its books III and IV
+  have no cap (QUA gcmn 0x0030dca0): their counters stop once everyone is
+  met, then traded with (0x00316258, 0x003167e8), and every enemy slain, each
+  with its reward.
+- Japan's Vol. 4 has Quarantine's counters and none of Mutation's touches to the
+  pages: book IV's `emode` and its spaced line, and the button at x 71.
 
 ## PARTY (`PartyMenu`, menu 9; 68 - 70)
 

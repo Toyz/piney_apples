@@ -400,12 +400,11 @@ impl StreamPlayer {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use std::path::PathBuf;
-
+mod tests {
     use piney_stream::Options;
 
     use super::*;
+    use crate::testing::check_disc;
 
     /// The `#` objects of stream `num`'s files that neither another of its
     /// files nor `list`'s define, by name.
@@ -432,26 +431,16 @@ pub(crate) mod tests {
         out
     }
 
-    /// The volume's disc image in `work/`, when there.
-    pub(crate) fn work_iso(v: Volume) -> Option<PathBuf> {
-        let name = v.title().trim_start_matches(".hack//").to_lowercase();
-        let iso = crate::check_image(&name);
-        iso.exists().then_some(iso).or_else(|| {
-            eprintln!("{name}.iso not present; skipped");
-            None
-        })
-    }
-
     /// Every `#` object of the streams a place plays is defined there, on
     /// each volume: the Audio screen's movies on the disc over the
     /// desktop's list (#54), the drains (and Infection's `StreamMenu`)
     /// over a field's, the Ryu Books' covers (`str8801`-`str8808`, the
     /// backdrop `str8800e`'s) over a town's, numbered from the volume's
-    /// `cover_stream` (#61: 112 on Infection, 118 later).
+    /// `cover_stream` (#61).
     #[test]
     fn every_hash_object_resolves_where_its_stream_plays() {
         for v in Volume::PLAYED {
-            let Some(iso) = work_iso(v) else { continue };
+            let Some(iso) = check_disc(v) else { continue };
             let mut disc = crate::open_disc(&iso).unwrap();
             let data = Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap();
             let mut on_disc = |n: usize| {
@@ -495,7 +484,7 @@ pub(crate) mod tests {
                     "{v:?} stream {n}"
                 );
             }
-            if !v.later() {
+            if v == Volume::Inf {
                 assert_eq!(cases.len(), 18 + 5 + 8);
                 assert!(!unresolved(&mut disc, &data, 18, FileList::Town).is_empty());
             }

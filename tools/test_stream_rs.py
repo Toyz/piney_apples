@@ -104,7 +104,8 @@ EFFECT_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests", "str0001_
 GATE_FIXTURE = os.path.join(ROOT, "crates", "piney-stream", "tests",
                             {"infection-jp": "gate_hack_fixture_inf_jp.txt",
                              "mutation-jp": "gate_hack_fixture_mut_jp.txt",
-                             "outbreak-jp": "gate_hack_fixture_out_jp.txt"}.get(volume.DISC, "gate_hack_fixture.txt"))
+                             "outbreak-jp": "gate_hack_fixture_out_jp.txt",
+                             "quarantine-jp": "gate_hack_fixture_qua_jp.txt"}.get(volume.DISC, "gate_hack_fixture.txt"))
 
 M32 = 0xFFFFFFFF
 SYS, SCRATCH, PAD_SYS = 0x00F00000, 0x00F10000, 0x00F80000

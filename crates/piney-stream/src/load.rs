@@ -63,6 +63,10 @@ pub struct Placed {
 /// carries, whatever the file.
 const GENERIC_FNAME: &str = "tmp.ccs";
 
+/// The file whose name Japan's Vol. 4 misspells in its table (stream 89's
+/// second), and the FNAME it has: the game goes by the place alone.
+const MISSPELT: (&str, &str) = ("str206xe", "str2062xe.tmp");
+
 /// Read record `e` of `def` from the disc and check that the member there
 /// is the one the record names.
 pub fn read(iso: &mut Iso, def: &Def, e: &Entry) -> Result<Member> {
@@ -84,7 +88,8 @@ pub fn read_in(iso: &mut Iso, path: &str, def: &Def, e: &Entry) -> Result<Member
     // Parody Mode's end most names in a `p` its table leaves out; the member
     // then goes by the table's name, as the others' do.
     let parody = def.version == Version::Parody && name.eq_ignore_ascii_case(&format!("{}p.tmp", e.name));
-    if parody || name.eq_ignore_ascii_case(GENERIC_FNAME) {
+    let misspelt = (e.name.as_str(), name.as_str()) == MISSPELT;
+    if parody || misspelt || name.eq_ignore_ascii_case(GENERIC_FNAME) {
         let raw = renamed(&raw, &want)
             .ok_or_else(|| Error::Format(format!("{path}+0x{offset:x}: cannot rename {name} to {want}")))?;
         return Ok(Member { entry: e.clone(), path: path.to_string(), offset, raw, fname: want });

@@ -17,7 +17,7 @@ pub(crate) type TypeKey = (String, Vec<String>);
 
 impl Gen {
     /// The DWARF the tables' types are laid out from: Infection's, or the
-    /// first Japanese volume's named when no American disc is. They
+    /// first Japanese volume's given when no American disc is. They
     /// declare the types the tables use alike (`japan`'s tests).
     pub fn dwarf(&self) -> Result<Rc<Dwarf>, String> {
         let given = |v: &Volume| self.disc(*v).is_some();

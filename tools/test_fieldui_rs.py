@@ -220,7 +220,7 @@ def char_tbl_names():
 def own_name(cid, name):
     """The member `cid`'s name on this disc for the English one the
     scenarios give it; any other name as it is."""
-    member = volume.JAPAN and name in (b"Mia", b"Orca", b"Marlo", b"BlackRose")
+    member = volume.JAPAN and name in (b"Mia", b"Orca", b"Marlo", b"BlackRose", b"Tsukasa", b"Subaru", b"Sora")
     return char_tbl_names()[cid] if member else name
 
 
@@ -2020,6 +2020,32 @@ class FieldUiAgainstGame(unittest.TestCase):
                 sc.pads = dict(pads)
                 sc.frames = frames
                 self.compare(sc, f"book {page + 1} limits")
+
+    @unittest.skipUnless(volume.NAME == "quarantine", "volumeNum 4's rules for books III and IV")
+    def test_book_past_the_caps(self):
+        # Quarantine's books III and IV have no cap: most characters met,
+        # with more trades than the tables' fourth row, and most enemies
+        # slain are plain counts; everyone met and traded with, and every
+        # enemy slain, stop the counters and give their rewards.
+        met = [(0x686A + k, 1, 9) for k in range(70)] + [(0x2220, 4, 0x1FFFE)]
+        every = [(0x686A + k, 1, 5) for k in range(77)] + [(0x2220, 4, 0x1FFFFE)]
+        every += [(EXT + 0x748 + k, 1, 5) for k in range(9)]
+        for name, page, saves, given in (
+                ("most met", 2, met, True), ("everyone met", 2, every, False),
+                ("most slain", 3, [(0x68B7 + k, 1, 1) for k in range(290)], True),
+                ("every enemy", 3, [(0x68B7 + k, 1, 1) for k in range(303)], False)):
+            with self.subTest(book=name):
+                sc = Scenario(400)
+                self.party(sc, 1)
+                sc.named = True
+                sc.saves += saves
+                if given:
+                    self.given(sc, page)
+                self.book(sc, page)
+                sc.pads = {40: (DOWN, 0), 60: (UP, 0)} if given else {f: (OK, 0) for f in range(40, 360, 15)}
+                sc.pads[80 if given else 380] = (CANCEL, 0)
+                sc.frames = 81 if given else 381
+                self.compare(sc, name)
 
     def test_book_all(self):
         # Books III and IV complete: every character met and traded with

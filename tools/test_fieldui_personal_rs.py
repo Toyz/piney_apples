@@ -251,8 +251,10 @@ class PersonalAgainstGame(unittest.TestCase):
             sc.pads[f + 12] = (OK, 0)
             sc.pads.update({f + k: p for k, p in pads.items()})
             self.compare(sc, f"grunty flute {what}")
-        # The flute refused: field 13, a battle, a dungeon, the special floors.
-        for what, game, field in (("field 13", (1, 0, 0, 0), 13), ("battle", (1, 1, 0, 0), 5),
+        # The flute refused: story fields, a battle, a dungeon, the special floors.
+        for what, game, field in (("field 13", (1, 0, 0, 0), 13), ("field 66", (1, 0, 0, 0), 66),
+                                  ("field 67", (1, 0, 0, 0), 67), ("field 91", (1, 0, 0, 0), 91),
+                                  ("battle", (1, 1, 0, 0), 5),
                                   ("dungeon", (2, 0, 0, 0), 0), ("floor 8", (2, 0, 0, 8), 0),
                                   ("town", (0, 0, 0, 0), 0)):
             sc = Scenario(100)

@@ -23,7 +23,7 @@ piney-apples --add-disc ISO      a disc checked and remembered, then the window
 piney-apples --page NAME         the window on library, database, saves, rules, settings, help or licenses
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
-piney-apples --start N [-- ARGS] volume N (1-4, infection-jp, mutation-jp or outbreak-jp) played as its row's Play does, waited for
+piney-apples --start N [-- ARGS] volume N (1-4, or infection-jp, mutation-jp, outbreak-jp, quarantine-jp) played as its row's Play does, waited for
 piney-apples --licenses FILE     what it is built from and each licence, written to FILE
 piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```
@@ -109,11 +109,11 @@ the second and third. Inside the folder (`home::Places`):
 | `memcard/slot1/` | the memory card a build's game plays with | the game |
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
 | `padlogs/` | the console's `pad_log` recordings | the game |
-| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/` .. `outbreak-jp/`) | the game |
+| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/` .. `quarantine-jp/`) | the game |
 | `console_history.txt` | the console's typed lines | the game |
 | `recent.jsonl` | the game's journal of what happens in play ([piney-events](events.md)), the newest 2000 entries | the game (a windowed run) |
 | `logs/` | `game-*.log`, `build-*.log`, `launcher-*.log` | piney-apples |
-| `discs.txt` | the disc images given, `<volume number> <path>` a line: 1 to 4 the North American volumes, 5 to 7 Japan's first three | piney-apples |
+| `discs.txt` | the disc images given, `<volume number> <path>` a line: 1 to 4 the North American volumes, 5 to 8 Japan's | piney-apples |
 | `launcher.toml` | the launcher's own choices: `save_folder = "<path>"` when the player chose one, `region = "japan"` while Japan's volumes are shown | piney-apples |
 | `playing.lock` | locked by a running game in game mode | piney-apples |
 | `building.lock` | locked by a running build in build mode | piney-apples |
@@ -140,11 +140,9 @@ folder.
    checked by length and FNV-1a 64 (`Volume::identify`). It must be that
    volume's. If it is, the disc is that volume ("This is Mutation
    (SLUS_205.62)."). If not, it is damaged. The four
-   [Japanese discs](../disc/japanese.md) are checked the same way. The
-   first three, Kansen Kakudai (`SLPS_251.21`), Akusei Hen'i (`SLPS_251.43`)
-   and Shinshoku Osen (`SLPS_251.58`), are played; the fourth is **not
-   supported yet** ("This is Zettai Houi, the Japanese Quarantine
-   (SLPS_252.02), which is not supported yet.").
+   [Japanese discs](../disc/japanese.md), Kansen Kakudai (`SLPS_251.21`),
+   Akusei Hen'i (`SLPS_251.43`), Shinshoku Osen (`SLPS_251.58`) and Zettai
+   Houi (`SLPS_252.02`), are checked and played the same way.
 5. `SLPS_255.27` is .hack//fragment's Japanese disc: **not supported yet**.
 6. Any other boot file that is not `SLUS_`/`SCUS_`, on a disc with
    `DATA/DATA.BIN` and a `DATA/GCMN*.PRG`, is a **.hack disc of another
@@ -186,7 +184,7 @@ start, the build's `.disc` files and the stamp:
 | --- | --- |
 | no disc | no image given and none built |
 | disc moved | an image given, not built, and the file is gone or is no longer that volume |
-| needs Infection's disc too | a later volume given, with neither Infection's image nor its build present (the later volumes' data is made with Infection's executable) |
+| needs Infection's disc too | a later volume given, with neither Infection's image nor its build present (the later volumes' data is made with Infection's executable); of Japan's only Vol. 4, which needs Vol. 3's |
 | ready to build | an image given and found, not built |
 | needs rebuild | built, but the stamp is missing or of other formats, or the image given is not the one built |
 | ready | built, with a current stamp naming this disc |

@@ -323,8 +323,12 @@ class Game(bb.BossGame):
             # ball's DrawPlasma reads its spline point from there before
             # writing it): in the game ccScFade::SendPacket's `sq s7`
             # under the cinema's Draw left the task's s7 (0) there the
-            # frame before.
+            # frame before. With the cinema off the blur's MakePacket, a
+            # stand-in here, was the last to write the point's place (272
+            # below the stack's top): dptofp's unpacked double, its class,
+            # sign and exponent, all 0 as floats.
             m.mem[eemu.STACK_TOP - 80:eemu.STACK_TOP - 64] = bytes(16)
+            m.mem[eemu.STACK_TOP - 272:eemu.STACK_TOP - 256] = bytes(16)
             m.call(draw, (e,))
         bb.blur_main(self, MGR)
 

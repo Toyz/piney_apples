@@ -51,10 +51,12 @@ pub(super) const EVENT_313_THIRD: Arena =
 /// The event in its arena with Kite and `members` as a player calls them
 /// before the gate.
 pub(super) fn arena_session(a: &Arena, members: &[i32]) -> Option<Session> {
-    let iso = crate::check_image("quarantine");
-    if !iso.exists() {
-        return None;
-    }
+    arena_session_on(Volume::Qua, a, members)
+}
+
+/// [`arena_session`] on America's Quarantine or Japan's.
+pub(super) fn arena_session_on(volume: Volume, a: &Arena, members: &[i32]) -> Option<Session> {
+    let iso = crate::testing::check_disc(volume)?;
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
     let start = crate::mode::start::build(&iso, a.event).unwrap();

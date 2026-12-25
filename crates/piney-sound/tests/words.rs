@@ -124,3 +124,12 @@ fn japans_vol_3_words_are_the_games() {
     }
     check(Volume::OutJp, include_str!("words_fixture_out_jp.txt"));
 }
+
+#[test]
+fn japans_vol_4_words_are_the_games() {
+    if !piney_data::store::has_tables(Volume::QuaJp) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    check(Volume::QuaJp, include_str!("words_fixture_qua_jp.txt"));
+}

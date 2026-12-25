@@ -22,6 +22,7 @@ the asks and genrand's word are compared with stfroll_probe's.
     PINEY_VOLUME=quarantine python3 tools/test_stfroll_rs.py run N      N frames, the first mismatch
 """
 
+import codecs
 import json
 import os
 import struct
@@ -37,9 +38,14 @@ from test_effect_rs import ISO, ONE, fb  # noqa: E402
 TARGET = base.TARGET
 EXAMPLE = os.path.join(TARGET, "release", "examples", "stfroll_probe")
 # Quarantine's staff roll (gcmn, no symbols): its object's constructor,
-# Init and main, and its two line tables.
-CTOR, INIT, MAIN = 0x004F0AA0, 0x004F0D40, 0x004F1880
-CREDITS, END_PAGE = 0x005CF1C0, 0x005CFC20
+# Init and main (the calls of the thread that names itself STFROLL_VOL4),
+# and its two line tables.
+if volume.JAPAN:
+    CTOR, INIT, MAIN = 0x0061B7D0, 0x0061BA50, 0x0061C520
+    CREDITS, END_PAGE = 0x006F0590, 0x006F0CE0
+else:
+    CTOR, INIT, MAIN = 0x004F0AA0, 0x004F0D40, 0x004F1880
+    CREDITS, END_PAGE = 0x005CF1C0, 0x005CFC20
 KANJI_SIZE = 0xE8
 
 
@@ -53,6 +59,16 @@ def probe(frames):
     if p.returncode:
         raise RuntimeError(p.stderr[-2000:])
     return [json.loads(line) for line in p.stdout.splitlines()]
+
+
+def _private(e):
+    """A code only the game's font has (0x81ad, the dot of ".hack"), as
+    piney_data's sjis writes it: 0xf0000 and the code."""
+    hi, lo = e.object[e.start:e.start + 2]
+    return chr(0xF0000 | hi << 8 | lo), e.start + 2
+
+
+codecs.register_error("piney", _private)
 
 
 class Roll:
@@ -131,7 +147,7 @@ class Roll:
             from eemu import _cstr
             k = (a - mm.load(self.obj + 0x44, 4)) // KANJI_SIZE
             self.draws.append(["line", k, mm.load(a + 0x40, 4), mm.load(a + 0x44, 4),
-                               _cstr(mm, s).decode("shift_jis")])
+                               _cstr(mm, s).decode("cp932", "piney")])
             return 0
 
         def make_packet(mm, a, *r):
@@ -258,7 +274,7 @@ def first_mismatch(frames):
 
 @unittest.skipUnless(volume.NAME == "quarantine", "the staff roll is Quarantine's: PINEY_VOLUME=quarantine")
 class StfRollAgainstGame(unittest.TestCase):
-    FRAMES = int(os.environ.get("PINEY_STFROLL_FRAMES", "3000"))
+    FRAMES = int(os.environ.get("PINEY_STFROLL_FRAMES", "12100"))
 
     @classmethod
     def setUpClass(cls):

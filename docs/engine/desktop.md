@@ -1145,6 +1145,7 @@ Then:
 | INF, MUT | yes | `SetFrameRate(2)`, menu 8 | yes |
 | OUT | yes | `SetFrameRate(2)`, wallpapers 57-66, 30 frames, menu 8 | yes |
 | QUA | no | `SetFrameRate(2)`, wallpapers 77-86, 30 frames, menu 8 | no |
+| QUAJ | no | `SetFrameRate(2)`, menu 8 | no |
 
 - **The wallpapers.** Each gets sound 74, then `DispInfo` of
   `desktop_item`'s wallpaper line ("Image 77 is added to the Desktop."),

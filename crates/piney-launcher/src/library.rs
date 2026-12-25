@@ -11,7 +11,7 @@ use piney_build::disc::{self, DiscId, Verdict};
 use piney_build::stamp::Stamp;
 use piney_data::home::Places;
 use piney_data::pack;
-use piney_data::volume::{Game, PerVolume, Region, Volume};
+use piney_data::volume::{PerVolume, Region, Volume};
 
 /// A remembered disc image, checked again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,8 +38,9 @@ pub enum State {
     NoDisc,
     /// The disc given is not where it was; the player points at it again.
     Moved(PathBuf),
-    /// A later volume whose data needs Infection's disc too.
-    WantsInfection,
+    /// A volume whose data needs this other one's disc too
+    /// ([`Volume::donor`]).
+    Wants(Volume),
     /// A disc given and not built yet.
     ReadyToBuild,
     /// Built, but by another version of the port, or from another disc.
@@ -69,7 +70,15 @@ pub enum AutoRebuild {
 }
 
 /// A card's state from what is known of its volume.
-pub fn state(v: Volume, disc: Option<&Remembered>, built: bool, stamp: Option<&Stamp>, infection_there: bool) -> State {
+/// `wanted`: the volume whose disc its data needs beside it, when that is
+/// not there.
+pub fn state(
+    v: Volume,
+    disc: Option<&Remembered>,
+    built: bool,
+    stamp: Option<&Stamp>,
+    wanted: Option<Volume>,
+) -> State {
     let found = disc.and_then(|d| match &d.check {
         Check::Found(id) => Some(id),
         _ => None,
@@ -84,8 +93,7 @@ pub fn state(v: Volume, disc: Option<&Remembered>, built: bool, stamp: Option<&S
     }
     match (disc, found) {
         (None, _) => State::NoDisc,
-        (Some(_), Some(_)) if v.game() != Game::Infection && !infection_there => State::WantsInfection,
-        (Some(_), Some(_)) => State::ReadyToBuild,
+        (Some(_), Some(_)) => wanted.map_or(State::ReadyToBuild, State::Wants),
         (Some(d), None) => State::Moved(d.path.clone()),
     }
 }
@@ -182,12 +190,10 @@ impl Library {
 
     /// Volume `v`'s card.
     pub fn state(&self, v: Volume) -> State {
-        // Japan's discs are read each by itself.
-        let inf = Volume::Inf;
-        let infection_there = v.region() == Region::Japan
-            || self.built[inf]
-            || matches!(self.discs[inf], Some(Remembered { check: Check::Found(_), .. }));
-        state(v, self.disc(v), self.built[v], self.stamp(v), infection_there)
+        let there =
+            |d: Volume| self.built[d] || matches!(self.discs[d], Some(Remembered { check: Check::Found(_), .. }));
+        let wanted = v.donor().filter(|&d| !there(d));
+        state(v, self.disc(v), self.built[v], self.stamp(v), wanted)
     }
 
     /// An image the player gave: checked, and remembered for its volume
@@ -220,10 +226,11 @@ impl Library {
     }
 
     /// The images a region's build is made from: every remembered disc
-    /// found, but a later volume's without Infection (its row says why).
+    /// found, but one's without the disc it needs beside it (its row says
+    /// which).
     pub fn build_inputs(&self, r: Region) -> Vec<PathBuf> {
         r.played()
-            .filter(|&v| self.state(v) != State::WantsInfection)
+            .filter(|&v| !matches!(self.state(v), State::Wants(_)))
             .filter_map(|v| self.disc(v))
             .filter(|d| matches!(d.check, Check::Found(_)))
             .map(|d| d.path.clone())
@@ -287,25 +294,25 @@ mod tests {
     fn the_cards() {
         let stamp = Stamp::current(vec![id(Volume::Inf, 10)]);
         let inf = found(Volume::Inf, 10);
-        assert_eq!(state(Volume::Inf, None, false, None, false), State::NoDisc);
-        assert_eq!(state(Volume::Inf, Some(&inf), false, None, true), State::ReadyToBuild);
-        assert_eq!(state(Volume::Inf, Some(&inf), true, Some(&stamp), true), State::Ready);
+        assert_eq!(state(Volume::Inf, None, false, None, None), State::NoDisc);
+        assert_eq!(state(Volume::Inf, Some(&inf), false, None, None), State::ReadyToBuild);
+        assert_eq!(state(Volume::Inf, Some(&inf), true, Some(&stamp), None), State::Ready);
         // Built from another dump of the same volume.
         let other = found(Volume::Inf, 11);
-        assert_eq!(state(Volume::Inf, Some(&other), true, Some(&stamp), true), State::NeedsRebuild(Why::OtherDisc));
+        assert_eq!(state(Volume::Inf, Some(&other), true, Some(&stamp), None), State::NeedsRebuild(Why::OtherDisc));
         // A build with no stamp, or a stamp of other formats.
-        assert_eq!(state(Volume::Inf, Some(&inf), true, None, true), State::NeedsRebuild(Why::OtherVersion));
+        assert_eq!(state(Volume::Inf, Some(&inf), true, None, None), State::NeedsRebuild(Why::OtherVersion));
         let mut old = stamp.clone();
         old.data -= 1;
-        assert_eq!(state(Volume::Inf, Some(&inf), true, Some(&old), true), State::NeedsRebuild(Why::OtherVersion));
+        assert_eq!(state(Volume::Inf, Some(&inf), true, Some(&old), None), State::NeedsRebuild(Why::OtherVersion));
         // A moved disc: a current build still plays; an unbuilt one asks.
         let moved = Remembered { path: "/gone.iso".into(), check: Check::Moved };
-        assert_eq!(state(Volume::Inf, Some(&moved), true, Some(&stamp), true), State::Ready);
-        assert_eq!(state(Volume::Inf, Some(&moved), false, None, true), State::Moved("/gone.iso".into()));
+        assert_eq!(state(Volume::Inf, Some(&moved), true, Some(&stamp), None), State::Ready);
+        assert_eq!(state(Volume::Inf, Some(&moved), false, None, None), State::Moved("/gone.iso".into()));
         // Mutation needs Infection's disc or build beside it.
         let m = found(Volume::Mut, 20);
-        assert_eq!(state(Volume::Mut, Some(&m), false, None, false), State::WantsInfection);
-        assert_eq!(state(Volume::Mut, Some(&m), false, None, true), State::ReadyToBuild);
+        assert_eq!(state(Volume::Mut, Some(&m), false, None, Some(Volume::Inf)), State::Wants(Volume::Inf));
+        assert_eq!(state(Volume::Mut, Some(&m), false, None, None), State::ReadyToBuild);
     }
 
     /// The one build takes every disc it can; a later volume without

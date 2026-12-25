@@ -17,7 +17,7 @@ use std::path::Path;
 
 use piney_data::iso::Iso;
 use piney_data::pack::{self, DATA_VERSION, VERSION_FILE};
-use piney_data::volume::{Region, Volume};
+use piney_data::volume::Volume;
 
 /// A run of the generator: the discs it reads each volume's files from
 /// (its executable, overlays and `DATA.BIN`, named by `Gen::use_disc`), and
@@ -54,19 +54,16 @@ pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, St
     Ok(files)
 }
 
-/// Whether volume `v`'s data can be made: a later volume's needs
-/// Infection's disc beside it, once (the tables' layouts are Infection's
-/// DWARF, and its globals are found by Infection's own; the owner chose
-/// that over committing them). A Japanese volume is read by itself
-/// (`piney_gen::japan`). An error to show the player, where the generator
-/// would end the process.
-pub fn infection_beside(cx: &Gen, v: Volume) -> Result<(), String> {
-    if v == Volume::Inf || v.region() == Region::Japan {
-        return Ok(());
-    }
-    cx.read(Volume::Inf, Volume::Inf.executable())
+/// Whether volume `v`'s data can be made: a stripped program's needs its
+/// donor's disc beside it, once (the tables' layouts are the donor's
+/// DWARF, and its globals are found by the donor's own; the owner chose
+/// that over committing them). An error to show the player, where the
+/// generator would end the process.
+pub fn donor_beside(cx: &Gen, v: Volume) -> Result<(), String> {
+    let Some(from) = v.donor() else { return Ok(()) };
+    cx.read(from, from.executable())
         .map(|_| ())
-        .map_err(|e| format!("{v}'s data is made once with Infection's disc beside it; give its image too ({e})"))
+        .map_err(|e| format!("{v}'s data is made once with {from}'s disc beside it; give its image too ({e})"))
 }
 
 /// A disc image's port data, made in its data folder
@@ -81,7 +78,7 @@ pub fn image_data(cx: &mut Gen, image: &Path) -> Result<bool, String> {
     let dir = iso.data_dir().ok_or_else(|| err(&"no port folder to keep its data in"))?.to_path_buf();
     let v = iso.volume().map_err(|e| err(&e))?;
     cx.use_disc(v, image.to_path_buf());
-    infection_beside(cx, v).map_err(|e| err(&e))?;
+    donor_beside(cx, v).map_err(|e| err(&e))?;
     let files = port_files(cx, &mut iso).map_err(|e| err(&e))?;
     // The version last (it is first in the list): until it is there, the
     // data counts as missing.
@@ -103,14 +100,16 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    /// A later volume without Infection's disc is an error to show, not
-    /// the generator's end of the process; Infection needs no other.
+    /// A stripped volume without its donor's disc is an error to show, not
+    /// the generator's end of the process; the others need no other.
     #[test]
-    fn a_later_volume_asks_for_infections_disc() {
-        let mut cx = Gen::new();
-        assert_eq!(infection_beside(&cx, Volume::Inf), Ok(()));
-        cx.use_disc(Volume::Inf, PathBuf::from("/nonexistent/infection.iso"));
-        let e = infection_beside(&cx, Volume::Mut).unwrap_err();
-        assert!(e.contains("Infection's disc"), "{e}");
+    fn a_stripped_volume_asks_for_its_donors_disc() {
+        for (v, from) in [(Volume::Mut, Volume::Inf), (Volume::QuaJp, Volume::OutJp)] {
+            let mut cx = Gen::new();
+            assert_eq!(donor_beside(&cx, from), Ok(()));
+            cx.use_disc(from, PathBuf::from("/nonexistent/donor.iso"));
+            let e = donor_beside(&cx, v).unwrap_err();
+            assert!(e.contains(&format!("{from}'s disc")), "{e}");
+        }
     }
 }

@@ -90,7 +90,7 @@ fn tables_and_file_lists_match_the_game() {
 /// six new ones before `str6100`, so the covers are 118-125 and the
 /// shared `STRSUB` ones run to 138, which events 359 and 360 play. Japan's
 /// Vol. 1 (`_inf_jp`) has 106, its Vol. 2 (`_mut_jp`) Infection's 134 and
-/// its Vol. 3 (`_out_jp`) the 140, and as many for Parody Mode.
+/// its Vols. 3 and 4 the 140, and as many for Parody Mode.
 #[test]
 fn the_other_discs_tables_match_the_game() {
     let fixtures = [
@@ -100,6 +100,7 @@ fn the_other_discs_tables_match_the_game() {
         (Volume::InfJp, "infection-jp", include_str!("stream_tables_inf_jp.txt"), 106),
         (Volume::MutJp, "mutation-jp", include_str!("stream_tables_mut_jp.txt"), 134),
         (Volume::OutJp, "outbreak-jp", include_str!("stream_tables_out_jp.txt"), 140),
+        (Volume::QuaJp, "quarantine-jp", include_str!("stream_tables_qua_jp.txt"), 140),
     ];
     for (volume, name, text, count) in fixtures {
         let iso = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../work/{name}/{name}.iso"));
@@ -131,13 +132,14 @@ fn gate_hack_stream_matches_request_str_play_gh() {
 }
 
 /// Japan's Vol. 1's: stream 92, for Parody Mode too; Vol. 2's, 107, and
-/// Vol. 3's, 113.
+/// Vols. 3 and 4's, 113.
 #[test]
 fn japans_gate_hack_matches_request_str_play_gh() {
     for (volume, fixture) in [
         (Volume::InfJp, include_str!("gate_hack_fixture_inf_jp.txt")),
         (Volume::MutJp, include_str!("gate_hack_fixture_mut_jp.txt")),
         (Volume::OutJp, include_str!("gate_hack_fixture_out_jp.txt")),
+        (Volume::QuaJp, include_str!("gate_hack_fixture_qua_jp.txt")),
     ] {
         if !piney_data::store::has_tables(volume) {
             eprintln!("skipped: no tables");
@@ -489,10 +491,10 @@ fn later_volumes_play_their_voice_track() {
 }
 
 /// Japan's volumes in Parody Mode: the story's scenes play out of `STR1P.BIN`
-/// (2-16), `STR2P.BIN` (24-35) and `STR3P.BIN` (53-65), each as long as the
-/// story's own and spoken anew, but for stream 10: Kite's one line there has
-/// only its caption changed. The openings of Vols. 2 and 3 (23, 52) and what
-/// follows their stories are copies.
+/// (2-16), `STR2P.BIN` (24-35), `STR3P.BIN` (53-65) and `STR4P.BIN` (78-93),
+/// each as long as the story's own and spoken anew, but for stream 10: Kite's
+/// one line there has only its caption changed. The openings of the later
+/// three (23, 52, 77) and what follows their stories are copies.
 #[test]
 fn parody_modes_scenes_are_the_storys_spoken_anew() {
     use piney_input::Pad;
@@ -517,7 +519,14 @@ fn parody_modes_scenes_are_the_storys_spoken_anew() {
         assert!(s.done(), "{volume}: stream {num}, parody {parody}");
         (frames, voice)
     };
-    let scenes: Vec<(Volume, usize)> = [(Volume::InfJp, 2..=16), (Volume::MutJp, 23..=36), (Volume::OutJp, 52..=66)]
+    let scenes = [
+        (Volume::InfJp, 2..=16),
+        (Volume::MutJp, 23..=36),
+        (Volume::OutJp, 52..=66),
+        (Volume::QuaJp, 77..=91),
+        (Volume::QuaJp, 93..=94),
+    ];
+    let scenes: Vec<(Volume, usize)> = scenes
         .into_iter()
         .filter(|(v, _)| {
             let here = image(*v).exists() && piney_data::store::has_tables(*v);
@@ -535,9 +544,49 @@ fn parody_modes_scenes_are_the_storys_spoken_anew() {
                 for &(v, num) in scenes.iter().skip(first).step_by(3) {
                     let (story, parody) = (play(v, num, false), play(v, num, true));
                     assert_eq!(story.0, parody.0, "{v}: stream {num}'s frames");
-                    assert_eq!(story.1 == parody.1, matches!(num, 10 | 23 | 36 | 52 | 66), "{v}: stream {num}'s voice");
+                    let copied = matches!(num, 10 | 23 | 36 | 52 | 66 | 77 | 94);
+                    assert_eq!(story.1 == parody.1, copied, "{v}: stream {num}'s voice");
                 }
             });
         }
     });
+}
+
+/// Every file each disc's stream table lists opens, by the table's place and
+/// under its name, where the disc has the archive (an earlier volume's or a
+/// later one's is not there). America's Mutation lists leftovers: its
+/// `STRSUBE.BIN` holds 127 to 130 alone, the four its events play.
+#[test]
+fn every_listed_file_is_where_the_table_says() {
+    use piney_data::Error;
+    use table::Version;
+    for volume in Volume::ALL.into_iter().filter(|&v| piney_data::store::has_tables(v)) {
+        let image = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../work/{0}/{0}.iso", volume.dir()));
+        if !image.exists() {
+            eprintln!("skipped: no {volume}");
+            continue;
+        }
+        let mut iso = Iso::open(image).unwrap();
+        let versions: &[Version] = match volume {
+            Volume::Inf | Volume::Mut => &[Version::Japanese, Version::English],
+            v if v.japan() => &[Version::Japanese, Version::Parody],
+            _ => &[Version::English],
+        };
+        let (mut opened, mut refused) = (0, std::collections::BTreeSet::new());
+        for (&version, num) in versions.iter().flat_map(|v| (0..table::count(volume)).map(move |n| (v, n))) {
+            let def = table::Def::read(volume, num, version).unwrap();
+            let files = def.files(0);
+            for e in files.preload.iter().chain(&files.scenes) {
+                match load::read(&mut iso, &def, e) {
+                    Ok(_) => opened += 1,
+                    Err(Error::NotFound(_)) => {}
+                    Err(_) => _ = refused.insert(num),
+                }
+            }
+        }
+        let leftovers: Vec<usize> =
+            if volume == Volume::Mut { vec![92, 126, 131, 132, 133, 134, 135, 136, 137, 138] } else { vec![] };
+        assert_eq!(refused.into_iter().collect::<Vec<_>>(), leftovers, "{volume}");
+        assert!(opened > 100, "{volume}: {opened}");
+    }
 }

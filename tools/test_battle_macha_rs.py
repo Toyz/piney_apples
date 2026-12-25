@@ -85,6 +85,9 @@ def eff_life(kind, a=None):
     return {WAVE: 45, RING: 20, DEAD: 120}[kind]
 
 
+RING_MADE = "__ct__14ccEffSamonRingFPfPfPfi"
+
+
 class Game(bb.BossGame):
     """The machine with Macha's hooks."""
 
@@ -96,6 +99,7 @@ class Game(bb.BossGame):
         self.starts = {}        # a stand-in skill start -> its count
         self.center, self.push, self.frame_no = [0, 0, 0, F_ONE], [0, 0], 0
         self.eyes = [[0, 0, 0, F_ONE], [0, 0, 0, F_ONE]]
+        self.rings = {}         # Japan's: a slot -> the life of the ring about to be put there
 
     def boss_hooks(self):
         h, out, hook = self.m.hooks, self.out, self.hook
@@ -122,13 +126,16 @@ class Game(bb.BossGame):
         self.hook_flash()
         hook("ccSeOnNote__Fic", lambda mm, se, n, *_: out.append(["senote", s32(se), n & 0xFF]) or 0)
         # The arena's layer and the skill's cinema (unnamed in Quarantine).
-        h[volume.callee("OnThinkMagic__8ccBoss06Fv", 0)] = lambda mm, *a: out.append(["switch_layer"]) or 0
-        h[volume.callee("OnThinkMagic__8ccBoss06Fv", 1)] = \
+        h[volume.callee("OnThinkMagic__8ccBoss06Fv", 0, name="SwitchLayer__11EVENTAREAB0Fv")] = \
+            lambda mm, *a: out.append(["switch_layer"]) or 0
+        h[volume.callee("OnThinkMagic__8ccBoss06Fv", 1, name="OnSkillCinemaMode__16ccBossEffManagerFi")] = \
             lambda mm, a, sid, *_: out.append(["cinema_skill", s32(sid)]) or 0
         self.hook_notes(bb.SPELL_NOTES)
         for name, kind in (("ccBossEffWaveShockCreate__FPfPff", WAVE), ("ccBossEffAutoSamonRingCreate__FPfPfPfi", RING),
                            ("ccBossEffDeadCreate__FPfPfi", DEAD)):
             hook(name, self.stand_in(kind, lambda mm, a, kind=kind: eff_life(kind)))
+        if volume.JAPAN:
+            hook(RING_MADE, self.ring)
 
         def skill_start(mm, ch, sid, *_):
             out.append(["skill_start", s32(sid)])
@@ -138,10 +145,25 @@ class Game(bb.BossGame):
         hook("effSkillStart__FP6ccChariii", skill_start)
         self.hook_skills()
 
+    def ring(self, mm, a, *_):
+        """Japan's Vol. 4 has the ring's Create inside the light ball's
+        (gcmn 0x004ad8a0): stood in for as its ccEffSamonRing is made."""
+        used = dict(self.slots())
+        k = next(k for k in range(1024) if k not in used)
+        self.rings[k] = eff_life(RING)
+        self.out.append(["eff", RING, k])
+        return a
+
+    def adopt_rings(self):
+        for k, e in self.slots():
+            if k in self.rings:
+                self.effs[e] = [RING, 0, self.rings.pop(k)]
+
     def effects_pass(self):
         self.manager_pass(self.starts, SKILL_START_LIFE)
 
     def effects(self):
+        self.adopt_rings()
         return self.effects_by_vtable({self.sym("__vt__18ccBossEffLaserShot"): LASER,
                                        self.sym("__vt__23ccBossEffLightBallShock"): SHOCK})
 
@@ -317,6 +339,8 @@ CREATES = [
 
 def native_life(game, create):
     name, ptrs, floats, ints, _ = create
+    if volume.JAPAN:
+        game.m.hooks.pop(game.sym(RING_MADE), None)
     return bb.native_life(game, name, ptrs, floats, ints,
                           bb.NATIVE_VECS[:4] + (("s", (0.0, 0.6666667, 10.0, 0.0)),))
 

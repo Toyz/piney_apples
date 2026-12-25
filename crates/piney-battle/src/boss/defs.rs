@@ -631,9 +631,10 @@ pub static KYVIA: BossDef = BossDef {
     ..BASE_BOSS
 };
 
-/// Cubia on Japan's Vols. 2 and 3 (MUTJ gcmn 0x00496410, OUTJ
-/// 0x004e08a0): the party locked before the stop is counted.
-pub static KYVIA_EARLY: BossDef = BossDef {
+/// Cubia on Japan's discs, every fight (MUTJ gcmn 0x00496410, OUTJ
+/// 0x004e08a0, QUAJ 0x00500c20, 0x00509fa0): the party locked before the
+/// stop is counted.
+pub static KYVIA_JAPAN: BossDef = BossDef {
     order: &[
         Step::Run(Kind::SlaveCore, Hook::Lend),
         Step::Run(Kind::Gomoras, Hook::Lend),
@@ -666,7 +667,7 @@ pub static KYVIA_SECOND: BossDef = BossDef {
     ..KYVIA
 };
 
-pub static KYVIA_SECOND_JAPAN: BossDef = BossDef { order: KYVIA_EARLY.order, ..KYVIA_SECOND };
+pub static KYVIA_SECOND_JAPAN: BossDef = BossDef { order: KYVIA_JAPAN.order, ..KYVIA_SECOND };
 
 pub static KYVIA_THIRD: BossDef = BossDef {
     code: Some(14),
@@ -678,6 +679,8 @@ pub static KYVIA_THIRD: BossDef = BossDef {
     make: |cx, _| kyvia::new(cx, kyvia::Fight::Third),
     ..KYVIA
 };
+
+pub static KYVIA_THIRD_JAPAN: BossDef = BossDef { order: KYVIA_JAPAN.order, ..KYVIA_THIRD };
 
 /// The fourth fight (`Main` QUA gcmn 0x003db950) has its places beside the disc
 /// (their walls first in its `Think`) and its own `Move`, and lets the
@@ -712,6 +715,31 @@ pub static KYVIA_FOURTH: BossDef = BossDef {
         Step::Run(Kind::SlaveCore, Hook::Return),
     ],
     ..KYVIA
+};
+
+/// Japan's fourth fight (QUAJ gcmn 0x00509fa0).
+pub static KYVIA_FOURTH_JAPAN: BossDef = BossDef {
+    order: &[
+        Step::Run(Kind::SlaveCore, Hook::Lend),
+        Step::Run(Kind::Gomoras, Hook::Lend),
+        Step::Live(&[
+            Step::Prologue,
+            Step::Run(Kind::Kyvia, Hook::Lock),
+            Step::TickStop,
+            Step::Run(Kind::Places, Hook::Think),
+            Step::Run(Kind::Disc, Hook::Think),
+            Step::Run(Kind::Kyvia, Hook::Think),
+            Step::Run(Kind::Kyvia, Hook::Action),
+            Step::Run(Kind::Kyvia, Hook::Move),
+            Step::CamMain,
+            Step::ForwardAndDraw,
+            Step::Run(Kind::SlaveCore, Hook::Action),
+            Step::ClearHold,
+        ]),
+        Step::Run(Kind::Gomoras, Hook::Return),
+        Step::Run(Kind::SlaveCore, Hook::Return),
+    ],
+    ..KYVIA_FOURTH
 };
 
 // --- the parts ---------------------------------------------------------------------------
@@ -785,9 +813,9 @@ pub static BOSSES: [&BossDef; 12] = [
     &KYVIA_FOURTH,
 ];
 
-/// Every def: the codes', Skeith's on Japan's Vol. 1, Innis's and Cubia's
-/// on its Vols. 2 and 3, Corbenik's later forms and the parts.
-pub static ALL: [&BossDef; 27] = [
+/// Every def: the codes', Skeith's on Japan's Vol. 1, Innis's on its Vols. 2
+/// and 3, Cubia's on Japan's discs, Corbenik's later forms and the parts.
+pub static ALL: [&BossDef; 29] = [
     &BASE_BOSS,
     &SKEITH,
     &SKEITH_FIRST,
@@ -802,11 +830,13 @@ pub static ALL: [&BossDef; 27] = [
     &CORBENIK_SECOND,
     &CORBENIK_THIRD,
     &KYVIA,
-    &KYVIA_EARLY,
+    &KYVIA_JAPAN,
     &KYVIA_SECOND,
     &KYVIA_SECOND_JAPAN,
     &KYVIA_THIRD,
+    &KYVIA_THIRD_JAPAN,
     &KYVIA_FOURTH,
+    &KYVIA_FOURTH_JAPAN,
     &LEAF,
     &CORE,
     &GOMORA,

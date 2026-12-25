@@ -709,8 +709,7 @@ mod tests {
     /// has none), the areas' own from Japan's Vol. 3 on.
     #[test]
     fn the_crisis_shows_by_the_flag_or_beside_it() {
-        for volume in [Volume::InfJp, Volume::MutJp, Volume::Inf, Volume::OutJp, Volume::Mut, Volume::Out, Volume::Qua]
-        {
+        for volume in Volume::ALL {
             let flags = AreaFlags::in_crisis(true);
             let c = Corruption::of(volume, hack_flag(volume, flags, None), flags);
             let look = match volume {

@@ -41,7 +41,7 @@ import subprocess
 import sys
 import unittest
 
-if os.environ.get("PINEY_VOLUME") not in ("mutation-jp", "outbreak-jp"):
+if os.environ.get("PINEY_VOLUME") not in ("mutation-jp", "outbreak-jp", "quarantine-jp"):
     os.environ["PINEY_VOLUME"] = "mutation"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_world_rs as tw  # noqa: E402
@@ -64,7 +64,7 @@ SEED, RANDCNT = inf_va(0x00377D20), inf_va(0x00378A80)
 # wait, +0x20 place, +0x30 heading, +0x40 way, +0x90 from, +0xa0 to, +0xb0 t,
 # +0xb8 puff, +0xbc its ccAnm).
 U, U_INIT, V = {"mutation-jp": ("u$1887", "init$1888", "v$1470"),
-                "outbreak-jp": ("u$2028", "init$2029", "v$1538")}.get(volume.DISC, ("u$1875", "init$1876", "v$1474"))
+                "outbreak-jp": ("u$2028", "init$2029", "v$1538")}.get(volume.NAMED, ("u$1875", "init$1876", "v$1474"))
 # In ROOTTOWN03: the crisis clumps, the models, the water and the clumps
 # behind; Japan's Vol. 2 has Infection's town, without the race's layers.
 CBG, MODELS, WATER, BG = (0x70, 0xA0, 0x1B0, 0x1BC) if volume.EARLY else (0x74, 0xA4, 0x1BC, 0x1C8)

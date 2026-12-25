@@ -129,8 +129,9 @@ class Game(bb.BossGame):
         hook("EntryAfterImageAnm__6ccBossFP5ccAnmPfPfP17ENTRYAFTERIMAGE_T",
              lambda mm, *a: out.append(["afterimage_anm", *bb.image_words(mm, mm.r[8] & 0xFFFFFFFF)]) or 0)
         # The arena's layer and the skill's cinema (unnamed in Quarantine).
-        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 0)] = lambda mm, *a: out.append(["switch_layer"]) or 0
-        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 1)] = \
+        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 0, name="SwitchLayer__11EVENTAREAB0Fv")] = \
+            lambda mm, *a: out.append(["switch_layer"]) or 0
+        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 1, name="OnSkillCinemaMode__16ccBossEffManagerFi")] = \
             lambda mm, a, sid, *_: out.append(["cinema_skill", s32(sid)]) or 0
         hook("effResistantShield__FP6ccCharii", lambda mm, ch, magic, *_: out.append(["shield", s32(magic)]) or 0)
         hook("effExplode3__FPfPffi", lambda mm, p, r, kind, *_: out.append(["burst", s32(kind)]) or 0)
@@ -221,7 +222,7 @@ def statics(game, cam_id=True, denv=False):
     if denv:
         m.mem[DENV:DENV + 0x200] = bytes(0x200)
         m.store(sym("active__9ccDrawEnv"), 4, DENV)
-        m.store(sym("blurRad$1026"), 4, 0)
+        m.store(sym("blurRad$1032" if volume.JAPAN else "blurRad$1026"), 4, 0)
     m.store(sym("cmn_bossCam__10ccIBossEff"), 4, 0)
 
 
@@ -318,9 +319,7 @@ def game_state(game, n):
         "eff": game.effects(),
         "party": party,
         "out": list(game.out),
-        "menu": [s16(m.load(MENU + 0xFE, 2)), s16(m.load(MENU + 0x100, 2)), s16(m.load(MENU + 0x26, 2)),
-                 s16(m.load(MENU + 0x14, 2)), s16(m.load(MENU + 0xF0, 2)), s16(m.load(MENU + 0xF2, 2)),
-                 s16(m.load(MENU + 0x0C, 2))],
+        "menu": [bb.menu_word(m, o) for o in (0xFE, 0x100, 0x26, 0x14, 0xF0, 0xF2, 0x0C)],
         "blur": blur,
         "rand": game.g.rand_now(),
         "cc": s32(m.load(eai.MTI, 4)),

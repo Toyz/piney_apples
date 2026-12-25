@@ -415,7 +415,7 @@ run the same code):
   the instruction. INF calls `dtMenu->CheckMenuType` without the test.
 
 OUT's 147 `staff_roll` grants wallpapers 57-66 with an info box each, and
-QUA's 77-86. QUA's starts no desktop roll and calls no `ccSndBgmCtrl`
+QUA's 77-86 (Japan's Vol. 4 none). QUA's starts no desktop roll and calls no `ccSndBgmCtrl`
 ([desktop.md](desktop.md#the-staff-roll), worklog 507). OUT and QUA compile 6, 8, 9, 60, 71, 72 and 150 differently,
 with the same behaviour: what INF writes inline, they write through small
 functions in main:

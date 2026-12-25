@@ -212,6 +212,7 @@ LATER = {
     "MUT": ("mutation/disc/SLUS_205.62", "mutation/mutation.iso", 0x0038B95C),
     "OUT": ("outbreak/disc/SLUS_205.63", "outbreak/outbreak.iso", 0x00386CF0),
     "QUA": ("quarantine/disc/SLUS_205.64", "quarantine/quarantine.iso", 0x002795F8),
+    "QUAJ": ("quarantine-jp/disc/SLPS_252.02", "quarantine-jp/quarantine-jp.iso", 0x003A9260),
 }
 EXT_SIZE = 0x854
 EXT = 0x01830000

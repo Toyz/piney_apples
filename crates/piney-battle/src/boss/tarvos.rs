@@ -870,9 +870,15 @@ fn on_phantom(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
             b.erase_cmnd_target(cx);
             cx.cursor(true);
             // `$s1`, the target's `ccChar *`: Kite or the member SelectTarget
-            // found, both the party's.
+            // found, both the party's. On Japan's Vol. 4 the constructor's
+            // vector lies on _ccMalloc's return address instead (QUAJ gcmn
+            // 0x004ae434).
             let slot = cx.party.members.iter().position(|&m| m == Some(t));
-            let va = slot.map_or(0, |k| cx.env.party_va[k]);
+            let va = match slot {
+                _ if cx.volume().japan() => 0x004a_e434,
+                Some(k) => cx.env.party_va[k],
+                None => 0,
+            };
             let fx = Fx::Phantom(Box::new(eff::Phantom::new(b, cx, pos, b.center_dirc, va)));
             x.eff_phantom = Some(b.make_fx(cx, EffKind::Phantom, fx, pos, VF0));
             b.act_proccess += 1;

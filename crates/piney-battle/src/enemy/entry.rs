@@ -2520,14 +2520,15 @@ pub fn story_circle_w(volume: Volume, reg: &Register, item_box_w: F) -> F {
         return 0;
     }
     // `@1781`'s second word (INF main 0x003781b0, MUT 0x0038b150, Japan's
-    // Vol. 1 0x00359300, Vol. 2 0x00375298, Vol. 3 0x00392ab8: `{13, the CCS
-    // name buffer}`).
+    // Vol. 1 0x00359300, Vol. 2 0x00375298, Vol. 3 0x00392ab8, Vol. 4
+    // 0x003a8a38: `{13, the CCS name buffer}`).
     match volume {
         Volume::Inf => 0x006a_7b78,
         Volume::Mut => 0x006d_d8c0,
         Volume::InfJp => 0x0062_b280,
         Volume::MutJp => 0x0066_90c8,
         Volume::OutJp => 0x006c_c988,
+        Volume::QuaJp => 0x006f_67f0,
         _ => 0,
     }
 }

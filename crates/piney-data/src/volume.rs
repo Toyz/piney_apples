@@ -202,10 +202,9 @@ impl Volume {
         Volume::QuaJp,
     ];
 
-    /// The discs the port plays. The Japanese ones join as each is finished
-    /// (`plans/japanese.md`).
-    pub const PLAYED: [Volume; 7] =
-        [Volume::Inf, Volume::Mut, Volume::Out, Volume::Qua, Volume::InfJp, Volume::MutJp, Volume::OutJp];
+    /// The discs the port plays: all it knows. A disc of a region to come is
+    /// known first, and joins here when its story is played through.
+    pub const PLAYED: [Volume; 8] = Volume::ALL;
 
     /// America's four, whose numbers and names the port's code uses.
     pub const AMERICAN: [Volume; 4] = Region::America.volumes();
@@ -271,6 +270,17 @@ impl Volume {
         }
     }
 
+    /// The volume whose disc must be beside this one's while its data is
+    /// made: the nearest program that kept its names and types, when its own
+    /// was stripped. Every other volume is read by itself.
+    pub const fn donor(self) -> Option<Volume> {
+        match self {
+            Volume::Inf | Volume::InfJp | Volume::MutJp | Volume::OutJp => None,
+            Volume::Mut | Volume::Out | Volume::Qua => Some(Volume::Inf),
+            Volume::QuaJp => Some(Volume::OutJp),
+        }
+    }
+
     /// The engine American Mutation, Outbreak and Quarantine share, begun
     /// with Japanese Quarantine. Japanese Outbreak already has part of it.
     pub fn later(self) -> bool {
@@ -281,6 +291,12 @@ impl Volume {
     /// American Mutation added there and the third Japanese one has already.
     pub fn after_inf(self) -> bool {
         self.revision() > Revision::Inf
+    }
+
+    /// America's Mutation on, the programs made after Japan's four: what
+    /// Japan's Vol. 4 still has as its Vol. 3 did.
+    pub fn after_japan(self) -> bool {
+        self.revision() >= Revision::Mut
     }
 
     /// Japanese Infection, the oldest program of the eight: much of what
@@ -576,8 +592,7 @@ mod tests {
         assert_eq!(Game::Infection.previous(), None);
     }
 
-    /// The Japanese discs, where they are, are known and not played yet
-    /// (but by a debug build with PINEY_UNFINISHED).
+    /// The Japanese discs, where they are, are known by their own data.
     #[test]
     fn the_japanese_discs_are_known() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
@@ -591,8 +606,7 @@ mod tests {
             let v = Volume::identify(&gcmn).unwrap();
             assert_eq!(v.region(), Region::Japan);
             assert!(iso.read_path(v.executable()).is_ok(), "{v}: {}", path.display());
-            let taken = if v.taken() { Ok(v) } else { Err(Unknown::NotPlayed(v)) };
-            assert_eq!(Volume::detect(&gcmn), taken);
+            assert_eq!(Volume::detect(&gcmn), Ok(v));
         }
     }
 

@@ -376,22 +376,21 @@ pub fn book_fade(m: &mut MenuCtrl, id: i32, x: &mut Ctx) -> Option<crate::ctrl::
 }
 
 /// Whether the Grunty flute calls nobody in story field `field`: 13 and 67,
-/// but on Japan's Vol. 1; 66 too after America's Infection (MUT gcmn
-/// 0x0054de90), and on Japan's Vol. 3 also 91.
+/// but on Japan's Vol. 1; 66 and 91 too after America's Infection (MUT gcmn
+/// 0x0054de90).
 fn flute_refused(volume: Volume, field: i32) -> bool {
     match field {
         13 | 67 => !volume.first(),
-        66 => volume.after_inf(),
-        91 => volume == Volume::OutJp,
+        66 | 91 => volume.after_inf(),
         _ => false,
     }
 }
 
-/// Whether the flute is grey there: 66 from America's Outbreak on alone.
+/// Whether the flute is grey there: 66 and 91 from America's Outbreak on
+/// alone (OUT gcmn's ImportantItemMenuDisp).
 fn flute_greyed(volume: Volume, field: i32) -> bool {
     match field {
-        66 => volume.revision() >= Revision::Out,
-        91 => false,
+        66 | 91 => volume.revision() >= Revision::Out,
         _ => flute_refused(volume, field),
     }
 }
@@ -716,9 +715,9 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.exception_disp = 1;
             m.menu_status = 1;
             m.init_cursors();
-            // From Mutation the list is fitted again at once (MUT gcmn
+            // From America's Mutation the list is fitted again at once (MUT gcmn
             // 0x00550054), so the frame draws it without what was thrown.
-            if x.texts.volume.later() {
+            if x.texts.volume.after_japan() {
                 throw_list(m, x, true);
             }
             m.proccess = 1;

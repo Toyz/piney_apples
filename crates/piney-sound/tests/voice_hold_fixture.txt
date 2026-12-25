@@ -59,3 +59,42 @@ inf-jp hold 1+off+play | seword 120
 inf-jp off+play | seword 120
 inf-jp area 1+pginit+play | seword 120
 inf-jp area 1+hold 1+pginit+play | seword 120
+mut-jp stop+play | seword 120
+mut-jp hold 1+stop+play | seword 120
+mut-jp stop+hold 1+play | seword 120
+mut-jp hold 1+stop+hold 0+play | seword 120
+mut-jp hold 1+stop+hold 0+stop+play | seword 120; seword 120
+mut-jp hold 1+stop+stop+play | seword 120; seword 120
+mut-jp hold 1+off+play | seword 120
+mut-jp off+play | seword 120
+mut-jp area 1+pginit+play | seword 120
+mut-jp area 1+hold 1+pginit+play | seword 120
+mut-jp area 0+pginit+stop+play | seword 120; seword 120
+mut-jp area 0+pginit+hold 0+stop+play | seword 120; seword 120
+mut-jp area 0+pginit+off+play | seword 120; seword 120
+out-jp stop+play | seword 120
+out-jp hold 1+stop+play | 
+out-jp stop+hold 1+play | seword 120
+out-jp hold 1+stop+hold 0+play | 
+out-jp hold 1+stop+hold 0+stop+play | seword 120
+out-jp hold 1+stop+stop+play | 
+out-jp hold 1+off+play | 
+out-jp off+play | seword 120
+out-jp area 1+pginit+play | seword 120
+out-jp area 1+hold 1+pginit+play | 
+out-jp area 0+pginit+stop+play | 
+out-jp area 0+pginit+hold 0+stop+play | seword 120
+out-jp area 0+pginit+off+play | 
+qua-jp stop+play | seword 120
+qua-jp hold 1+stop+play | 
+qua-jp stop+hold 1+play | seword 120
+qua-jp hold 1+stop+hold 0+play | 
+qua-jp hold 1+stop+hold 0+stop+play | seword 120
+qua-jp hold 1+stop+stop+play | 
+qua-jp hold 1+off+play | 
+qua-jp off+play | seword 120
+qua-jp area 1+pginit+play | seword 120
+qua-jp area 1+hold 1+pginit+play | 
+qua-jp area 0+pginit+stop+play | 
+qua-jp area 0+pginit+hold 0+stop+play | seword 120
+qua-jp area 0+pginit+off+play | 

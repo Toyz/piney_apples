@@ -573,6 +573,7 @@ run.
   scene changed; then as the field.
 - 1, the desktop (0x0017b7d4): the hold as the field's, then sequence 1
   for `dtBgm` 27 and 7, else 0. From Outbreak on 47 too (OUT 0x0017dca8),
+  and on Japan's Vol. 4 (QUAJ 0x0017c580),
   the row the jukebox already played as sequence 1.
 - 0, and anything unsigned past 7: sequence 0. 6 and 7: nothing.
 

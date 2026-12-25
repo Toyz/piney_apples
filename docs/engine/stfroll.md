@@ -17,6 +17,7 @@ scene's ring and book, and particle comets, over the field's black. The
 event's last block, back on the desktop, runs `staff_roll`, but
 Quarantine's case 147 starts no desktop roll: it grants wallpapers 77-86
 and opens the save menu ([desktop.md](desktop.md#the-staff-roll)).
+[Japan's](japanese-vol4.md#the-story) is the same roll, slower, and grants none.
 
 The port is in four places:
 
@@ -60,7 +61,7 @@ The thread runs in this order:
 | --- | --- |
 | +0x00, +0x0c, +0x18 | three vectors: the shown lines (pointers into the credit rows), the comets, freed comets' iterators |
 | +0x24 | the last comet |
-| +0x28 | the scroll, -0.55 a frame |
+| +0x28 | the scroll, -0.55 a frame (Japan's -0.52, QUAJ gcmn 0x0061baa0) |
 | +0x2c | a logo's hold (240) |
 | +0x30, +0x34 | the book's wait; the book drawn |
 | +0x38 | the logo (`ccMask`) |
@@ -100,7 +101,7 @@ The states:
   holds 240 frames and fades out. Then `Init(1)` runs:
   `ccBgmPlay(2)`, state 1, phase 1, the tail 480, and the next logo
   `TEX_hackrogo_2`.
-- **1**: the credits scroll up 0.55 a frame. A line above -20 leaves the
+- **1**: the credits scroll up 0.55 a frame, Japan's 0.52. A line above -20 leaves the
   front of the list, and the next row goes on 25 below the last. The
   table's end row (text NULL) going above 0 runs `Init(2)`: state 2, the
   last page's first row.

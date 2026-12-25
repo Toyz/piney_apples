@@ -109,7 +109,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eemu
 import image  # noqa: E402
-from volume import AFTER_INF, JAPAN, LATER, member, number  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
+from volume import AFTER_INF, ELF, JAPAN, LATER, member, number  # noqa: E402  # PINEY_VOLUME's disc (volume.py)
 
 # ccVoiceRequest's field voice groups: (group, voice file, table).
 FIELD_VOICE = (
@@ -649,8 +649,16 @@ if JAPAN and number() > 1:
 
 def voice_rows(p):
     """{(event, lang): rows} for the events whose entry in the disc's own
-    tables is not NULL."""
+    tables is not NULL; on a stripped disc, whose rows have no size, as
+    sound.event_tables counts them."""
     out = {}
+    if LATER:
+        import sound
+        for section, kind, lang, _, events in sound.event_tables(sound.Program(ELF)):
+            if kind != "parody":
+                first = 100 * section + sound.EV_FIRST[kind]
+                out.update({(first + k, int(lang == "en")): len(rows) for k, rows in enumerate(events) if rows})
+        return out
     for table, base, lang in TABLES:
         s = p.symbol_named(table)
         for i in range(50):
@@ -833,7 +841,8 @@ def hold_fixture(elfs):
     print("# VOLUME STEP+STEP... | OUTPUT; ...")
     for elf in elfs:
         name = {"SLUS_202.67": "inf", "SLUS_205.62": "mut", "SLUS_205.63": "out",
-                "SLUS_205.64": "qua", "SLPS_251.21": "inf-jp"}[os.path.basename(elf)]
+                "SLUS_205.64": "qua", "SLPS_251.21": "inf-jp", "SLPS_251.43": "mut-jp",
+                "SLPS_251.58": "out-jp", "SLPS_252.02": "qua-jp"}[os.path.basename(elf)]
         ee = VoiceEe(elf)
         for steps in HOLD_SCENARIOS + (HOLD_TOWN if not name.startswith("inf") else ()):
             ee.run(1, 0, steps.split("+"))

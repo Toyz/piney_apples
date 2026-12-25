@@ -287,6 +287,7 @@ fn openings_match_the_game() {
         (Volume::InfJp, "_jp"),
         (Volume::MutJp, "_mut_jp"),
         (Volume::OutJp, "_out_jp"),
+        (Volume::QuaJp, "_qua_jp"),
         (Volume::Inf, ""),
         (Volume::Mut, "_mut"),
         (Volume::Out, "_out"),

@@ -82,7 +82,7 @@ fn in_town(volume: piney_data::volume::Volume, town: u8, crisis: bool) -> SaveSt
 /// run (an NPC with `param` -1 where the town's search puts it).
 #[test]
 fn every_entry_in_fort_ouph_and_net_slum_is_placed() {
-    for disc in ["outbreak", "quarantine", "mutation", "outbreak-jp"] {
+    for disc in ["outbreak", "quarantine", "mutation", "outbreak-jp", "quarantine-jp"] {
         let path = format!("../../work/{disc}/{disc}.iso");
         if !Path::new(&path).exists() {
             eprintln!("skipped: no {path}");

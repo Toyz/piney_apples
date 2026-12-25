@@ -31,10 +31,10 @@ fn iso_path() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-/// Japan's Vol. 1's image, for a build that takes it (PINEY_UNFINISHED).
+/// Japan's Vol. 1's image, where it is.
 fn japan_iso() -> Option<PathBuf> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection-jp/infection-jp.iso");
-    (Volume::InfJp.taken() && p.exists()).then_some(p)
+    p.exists().then_some(p)
 }
 
 fn fnv(data: &[u8]) -> u64 {
@@ -58,26 +58,25 @@ fn words(cmds: &[Command]) -> Vec<String> {
 /// here and in Japan.
 #[test]
 fn the_race_holds_channel_0_as_the_game_does() {
-    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
-        eprintln!("skipped: no tables");
-        return;
-    }
-    let mut n = 0;
+    let mut held = Vec::new();
     for line in include_str!("voice_hold_fixture.txt").lines().filter(|l| !l.starts_with('#')) {
         let (head, want) = line.split_once(" |").unwrap();
         let want: Vec<&str> = want.trim().split("; ").filter(|s| !s.is_empty()).collect();
         let (vol, steps) = head.split_once(' ').unwrap();
-        if vol == "inf-jp" && !piney_data::store::has_tables(Volume::InfJp) {
-            continue;
-        }
         let volume = match vol {
             "inf" => Volume::Inf,
             "mut" => Volume::Mut,
             "out" => Volume::Out,
             "qua" => Volume::Qua,
             "inf-jp" => Volume::InfJp,
+            "mut-jp" => Volume::MutJp,
+            "out-jp" => Volume::OutJp,
+            "qua-jp" => Volume::QuaJp,
             _ => panic!("{vol}"),
         };
+        if !piney_data::store::has_tables(volume) {
+            continue;
+        }
         let mut d = Driver::new();
         d.volume = volume;
         let mut area = 0;
@@ -89,8 +88,9 @@ fn the_race_holds_channel_0_as_the_game_does() {
                 ["area", a] => area = a.parse().unwrap(),
                 ["stop"] => d.voice_stop(),
                 ["off"] => d.all_sound_off(),
-                // The race's start in a town; the Grunty Flute's in a field.
-                ["pginit"] if area == 0 => d.pg_bgm_init_town(),
+                // The race's start in a town, on the discs with one; the
+                // Grunty Flute's in a field.
+                ["pginit"] if area == 0 && volume.after_inf() => d.pg_bgm_init_town(),
                 ["pginit"] => d.pg_bgm_init(),
                 ["play"] => d.frame(piney_data::sound::tables_of(volume), &mut out),
                 _ => panic!("step {step}"),
@@ -99,10 +99,12 @@ fn the_race_holds_channel_0_as_the_game_does() {
         // What reaches SEWORDS (the frame's other commands go to SNDBASE).
         out.retain(|c| matches!(c, Command::Voice(_) | Command::VoiceStop));
         assert_eq!(words(&out), want, "{head}");
-        n += 1;
+        held.push(volume);
     }
-    let japan = usize::from(piney_data::store::has_tables(Volume::InfJp));
-    assert_eq!(n, 10 + 3 * 13 + 10 * japan);
+    for volume in Volume::ALL.into_iter().filter(|&v| piney_data::store::has_tables(v)) {
+        let n = held.iter().filter(|&&v| v == volume).count();
+        assert_eq!(n, if volume.number() == 1 { 10 } else { 13 }, "{volume:?}");
+    }
 }
 
 /// The scenarios of a `voice_ee_fixture`, counted by kind.
@@ -177,6 +179,18 @@ fn the_driver_asks_what_japans_vol_3_asks() {
     assert_eq!(asked(Volume::OutJp, include_str!("voice_ee_fixture_out_jp.txt"), None), want);
 }
 
+/// Japan's Vol. 4: the three before's side events beside its own two tables,
+/// 988 rows.
+#[test]
+fn the_driver_asks_what_japans_vol_4_asks() {
+    if !piney_data::store::has_tables(Volume::QuaJp) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let want = Asked { rows: 2 * 988 + 7, elsewhere: 17, other: 16, field: 2 * 554 + 7 + 3, spoken: 18 * 304 + 10 };
+    assert_eq!(asked(Volume::QuaJp, include_str!("voice_ee_fixture_qua_jp.txt"), None), want);
+}
+
 /// Every scenario of `fixture` against a driver with the volume's tables.
 fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
     let mut iso = iso.map(|p| Iso::open(p).unwrap());
@@ -185,6 +199,7 @@ fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
     let own = |e: &i32| match volume {
         Volume::MutJp => (50..200).contains(e),
         Volume::OutJp => (50..100).contains(e) || (150..300).contains(e),
+        Volume::QuaJp => (50..100).contains(e) || (150..200).contains(e) || (250..400).contains(e),
         _ => (0..100).contains(e),
     };
     for line in fixture.lines().filter(|l| !l.starts_with('#')) {

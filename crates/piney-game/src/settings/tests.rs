@@ -464,7 +464,7 @@ fn japans_vol_1_leaves_the_four_options_it_has_not() {
 }
 
 /// Japan's Vol. 2 keeps the towns' map where America's discs keep the voice,
-/// and Vol. 3 the field's camera after it.
+/// and Vols. 3 and 4 the field's camera after it.
 #[test]
 fn japans_later_volumes_keep_two_options_at_their_own_places() {
     let kept = |volume| {
@@ -474,4 +474,5 @@ fn japans_later_volumes_keep_two_options_at_their_own_places() {
     };
     assert_eq!(kept(Volume::MutJp), [1, 0, 0, 0, 0, 0]);
     assert_eq!(kept(Volume::OutJp), [1, 0, 0, 1, 0, 0]);
+    assert_eq!(kept(Volume::QuaJp), [1, 0, 0, 1, 0, 0]);
 }

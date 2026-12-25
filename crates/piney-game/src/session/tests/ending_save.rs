@@ -447,10 +447,10 @@ fn every_ending_plays_over_no_desktop_theme() {
         (31, Volume::InfJp, None, &rows[..1]),
         (116, Volume::MutJp, None, &rows[..1]),
         (219, Volume::OutJp, Some(57..=66), &rows[..1]),
+        (314, Volume::QuaJp, None, &rows[..1]),
     ];
     for (n, volume, wallpapers, rows) in endings {
-        let (disc, ok) = (volume.dir(), confirm(volume));
-        let back = if ok == Buttons::CROSS { Buttons::CIRCLE } else { Buttons::CROSS };
+        let (disc, ok, back) = (volume.dir(), confirm(volume), cancel(volume));
         for &dt in rows {
             let Some(s) = ending_on(disc, n, empty_card(), Some(dt)) else { continue };
             let mut p = Player::hearing(s);

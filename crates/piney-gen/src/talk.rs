@@ -212,7 +212,8 @@ fn follow(c: &Ctx, s: u32, (kind, n): (Kind, u32), todo: &mut Vec<u32>) {
     }
 }
 
-/// A later volume's closure. The carry places Infection's objects only
+/// A stripped volume's closure. The carry places its donor's (for the
+/// American ones Infection's) objects only
 /// roughly here (many of Mutation's walking PCs' lines are two records
 /// where Infection's were one, and some carried records fall between
 /// them), so each address reached is an object of its own shape, at least
@@ -221,7 +222,7 @@ fn follow(c: &Ctx, s: u32, (kind, n): (Kind, u32), todo: &mut Vec<u32>) {
 fn later_closure(cx: &Gen, v: Volume) -> Result<BTreeMap<u32, (Kind, u32)>, String> {
     let c = cx.ctx(v, Some("gcmn"));
     let mut inf: HashMap<u32, (Kind, u32)> = HashMap::new();
-    for (&at, &(kind, n)) in declared(cx, Volume::Inf)?.iter() {
+    for (&at, &(kind, n)) in declared(cx, volume::donor(v))?.iter() {
         let sec = if at >= 0x0040_0000 { 1 } else { 0 };
         let found = match carried(cx, v, sec, at)? {
             None if sec == 0 => carried(cx, v, 1, at)?,

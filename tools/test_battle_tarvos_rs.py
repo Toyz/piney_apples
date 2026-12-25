@@ -139,8 +139,9 @@ class Game(bb.BossGame):
         self.hook_flash()
         hook("ccSeOnNote__Fic", lambda mm, se, n, *_: out.append(["senote", s32(se), n & 0xFF]) or 0)
         # The arena's layer and the skill's cinema (unnamed in Quarantine).
-        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 0)] = lambda mm, *a: out.append(["switch_layer"]) or 0
-        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 1)] = \
+        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 0, name="SwitchLayer__11EVENTAREAB0Fv")] = \
+            lambda mm, *a: out.append(["switch_layer"]) or 0
+        h[volume.callee("OnThinkMagic__8ccBoss07Fv", 1, name="OnSkillCinemaMode__16ccBossEffManagerFi")] = \
             lambda mm, a, sid, *_: out.append(["cinema_skill", s32(sid)]) or 0
         # Tarvos's calls that only note themselves.
         hook("effResistantShield__FP6ccCharii", lambda mm, ch, magic, *_: out.append(["shield", s32(magic)]) or 0)
@@ -364,7 +365,8 @@ class Against(unittest.TestCase):
         game's own _ccMalloc on ccHeap as InitFirst sets it up. The heap
         runs 0x00670320 to 0x01ff3ff0; from 0x00800000 an address is a
         normal float, which camera.cpp's readers do not take as 0. Camera 2
-        looks at it for the frame; the port's from the members' addresses."""
+        looks at it for the frame; the port's from the members' addresses.
+        On Japan's Vol. 4 sp+256 is read, _ccMalloc's return address."""
         game = self.game
         m, sym = game.m, game.sym
         case = rnd_case(game.c, random.Random(8790))
@@ -373,8 +375,9 @@ class Against(unittest.TestCase):
         names = ("__nw__FUi", "__nwa__FUi", "malloc", "DIntr")
         kept = {n: m.hooks.pop(sym(n), None) for n in names}
         # The C library's block for InitFirst where the boot's lies (heapTop
-        # 0x00670310, ee_run); interrupts already off for DIntr.
-        m.hooks[sym("malloc")] = lambda mm, *_: 0x00670308
+        # 0x00670310, ee_run; past the program's end, 0x00790800, on Vol. 4);
+        # interrupts already off for DIntr.
+        m.hooks[sym("malloc")] = lambda mm, *_: 0x00790808 if volume.JAPAN else 0x00670308
         m.hooks[sym("DIntr")] = lambda mm, *_: 0
         try:
             m.call(sym("InitFirst__6ccHeapFv"), ())
@@ -385,7 +388,7 @@ class Against(unittest.TestCase):
                 if h is not None:
                     m.hooks[sym(n)] = h
         views = [f["cams"][2][1] for f in frames]
-        self.assertIn([SCN, 0, 0], views, "camera 2 at Kite's address")
+        self.assertIn([0x004AE434 if volume.JAPAN else SCN, 0, 0], views, "camera 2 at the leftover word")
 
     def test_cases(self):
         for seed in range(6):

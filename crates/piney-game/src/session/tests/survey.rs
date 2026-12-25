@@ -2754,6 +2754,13 @@ fn japans_vol_3_story_survey() {
     survey_events("outbreak-jp", 201..=219);
 }
 
+/// Japan's Vol. 4.
+#[test]
+#[ignore]
+fn japans_vol_4_story_survey() {
+    survey_events("quarantine-jp", 301..=314);
+}
+
 /// Mutation's (M2, 101-116).
 #[test]
 #[ignore]
@@ -2978,6 +2985,13 @@ fn japans_vol_2_whole_story() {
 #[ignore]
 fn japans_vol_3_whole_story() {
     whole_story("outbreak-jp");
+}
+
+/// Japan's Vol. 4, as [`infection_whole_story`]: 301 to 314.
+#[test]
+#[ignore]
+fn japans_vol_4_whole_story() {
+    whole_story("quarantine-jp");
 }
 
 /// Mutation from a new game to its ending under the autopilot, the party

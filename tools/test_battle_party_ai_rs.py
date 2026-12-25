@@ -1326,7 +1326,8 @@ def command_checks(pc):
                 skills[rnd.randrange(20)] = rnd.choice(pool)
             if rnd.random() < 0.8:
                 a[0] |= bit << 24
-            a[AI_AT["count"]] = rnd.choice((0, 55, 90, 110, 180, 495, rnd.randrange(0, 1000)))
+            # A plea is heard every 55th or 90th count, later every 35th.
+            a[AI_AT["count"]] = rnd.choice((0, 55, 90, 110, 180, 495, 35, 70, 105, 700, rnd.randrange(0, 1000)))
             a[AI_AT["chatCmd"]] = rnd.choice((17, 18, -1, 5))
             w["chars"][me].skill_id = rnd.choice((0, 1, 2))
         return tw

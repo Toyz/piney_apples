@@ -26,7 +26,8 @@ JAPANS = ["カイト", "ミア", "オルカ", "マーロー", "砂嵐三十郎",
           "ヘルバ"]
 CHARS = {"infection": (CHARACTERS, "1"), "mutation": (LATER, "30"), "outbreak": (LATER, "50"),
          "quarantine": (LATER, "70"), "infection-jp": (JAPANS, "1"), "mutation-jp": (JAPANS, "30"),
-         "outbreak-jp": (JAPANS, "50")}
+         "outbreak-jp": (JAPANS, "50"),
+         "quarantine-jp": (JAPANS + ["司", "昴", "楚良"], "70")}
 # itemTblE's rows, its first and last name; enemyTbl's first three names.
 ITEMS = ((287, "ウィルスコアＡ", "セグメント３") if volume.FIRST
          else (291, "ウィルスコアＡ", "重槍使いの記憶") if volume.JAPAN

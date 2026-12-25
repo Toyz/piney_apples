@@ -10,7 +10,7 @@ use piney_battle::boss::kyvia::core::Core;
 use piney_battle::boss::kyvia::fourth::Places;
 use piney_battle::boss::kyvia::{Disc, Kyvia, SlaveCore};
 use piney_data::names;
-use piney_input::{Buttons, Raw};
+use piney_input::Raw;
 
 use super::kyvia_fx::event_312_disc;
 use super::survey::{event_flag, levels_for_boss};
@@ -40,6 +40,7 @@ struct Played {
 /// next place while the body waits for it, the core hurried and worn down;
 /// `each` sees every frame of the fight.
 fn play(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32)) -> Played {
+    let ok = confirm(s.env.volume);
     let mut pad = Pad::default();
     let mut p = Played::default();
     let audio = crate::sound::Audio::headless(&s.env.iso).ok();
@@ -55,7 +56,7 @@ fn play(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32
             }
             _ => false,
         };
-        pad.read(&if talking && n.is_multiple_of(8) { Raw { buttons: Buttons::CROSS, ..still } } else { still });
+        pad.read(&if talking && n.is_multiple_of(8) { Raw { buttons: ok, ..still } } else { still });
         let rate = Mode::frame_rate(s);
         let frame = s.step(&pad);
         crate::handle(s.take_events(), audio.as_ref());
@@ -149,14 +150,21 @@ fn play(s: &mut Session, frames: u32, mut each: impl FnMut(&Session, &Frame, u32
 /// The fourth fight to its end: the four places reached, the EX turn's
 /// attacks (Hell's express, the big megid, the skill, the magical ball),
 /// the rebirth, Hell's express drawn (xeffect's `ANM_ex31lhit`), the
-/// body's death, and event 312 on to Net Slum.
+/// body's death, and event 312 on to Net Slum. America's and Japan's.
 #[test]
 #[ignore]
 fn kyvia_s_fourth_fight_to_its_end() {
-    let Some(mut s) = event_312_disc() else { return };
+    for volume in [Volume::Qua, Volume::QuaJp] {
+        if let Some(s) = event_312_disc(volume) {
+            fourth_fight_to_its_end(volume, s);
+        }
+    }
+}
+
+fn fourth_fight_to_its_end(volume: Volume, mut s: Session) {
     let p = play(&mut s, 60_000, |_, _, _| {});
     println!(
-        "{} frames: acts {:?}, places {:?}, ex {}, drawn {:?}, music {} frames, boss gone at {:?}, event on at {:?}",
+        "{volume}: {} frames: acts {:?}, places {:?}, ex {}, drawn {:?}, music {} frames, boss gone at {:?}, event on at {:?}",
         p.frames, p.acts, p.places, p.ex, p.drawn, p.music, p.boss_gone_at, p.on_at
     );
     for act in [21, 22, 23, 24, 14] {
@@ -179,7 +187,7 @@ fn kyvia_s_fourth_fight_to_its_end() {
 fn kyvia_fourth_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/a434".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let Some(mut s) = event_312_disc() else { return };
+    let Some(mut s) = event_312_disc(Volume::Qua) else { return };
     let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     play(&mut s, 80_000, |s, frame, n| {
         let g = gs.get_or_insert_with(|| crate::render::headless(s.env.archive.clone()).unwrap());
@@ -203,12 +211,23 @@ fn kyvia_fourth_shots() {
 /// BlackRose and Balmung, no other aid: Kite walked to each place the body
 /// waits at, the parts fought (the healing gomoras first), until event
 /// 312 goes on past the fight. `PINEY_DEBUG_PILOT` prints the fight every
-/// 300 frames. Not yet: the cores wear down some 25,000 frames each, and
-/// at the fourth place the gomoras' heals outpace the party's blows.
+/// 300 frames. Not yet, on either disc: at the fourth place the gomoras'
+/// heals outpace the party's blows, at level 99 as at 85.
 #[test]
 #[ignore]
 fn kyvia_fourth_under_the_pilot() {
-    let Some(mut s) = super::arena::arena_session(&super::arena::EVENT_312, &[15, 6]) else { return };
+    fourth_under_the_pilot(Volume::Qua);
+}
+
+/// Japan's Vol. 4's, as [`kyvia_fourth_under_the_pilot`].
+#[test]
+#[ignore]
+fn japans_kyvia_fourth_under_the_pilot() {
+    fourth_under_the_pilot(Volume::QuaJp);
+}
+
+fn fourth_under_the_pilot(volume: Volume) {
+    let Some(mut s) = super::arena::arena_session_on(volume, &super::arena::EVENT_312, &[15, 6]) else { return };
     s.console("god");
     let mut pad = Pad::default();
     let mut pilot = super::survey::StoryPilot::default();
@@ -223,6 +242,6 @@ fn kyvia_fourth_under_the_pilot() {
             break;
         }
     }
-    println!("event 312 on at {on_at:?}");
+    println!("{volume}: event 312 on at {on_at:?}");
     assert!(on_at.is_some(), "event 312 never went on past its fight: {}", Mode::title(&s));
 }

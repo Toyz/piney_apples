@@ -64,8 +64,9 @@ fn ilist(v: &[i64]) -> String {
     format!("[{}]", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", "))
 }
 
+/// A JSON string: the Japanese lines as they are, in UTF-8.
 fn text(s: &str) -> String {
-    format!("{s:?}")
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 fn main() {
@@ -85,7 +86,7 @@ fn main() {
         let mut fx = Effects::new(&archive, volume).unwrap();
         let mut host = Probe { rand: Rand(1), word: 0x1234_5678 };
         let mut asks = Vec::new();
-        let mut s = StfRoll::new(t, &*ending, &mut asks);
+        let mut s = StfRoll::new(volume, t, &*ending, &mut asks);
         // Generators by their serial number, in the order made.
         let mut sns: Vec<u32> = Vec::new();
         let gen_index = |sns: &[u32], sn: u32| sns.iter().position(|&x| x == sn).map_or(-1, |k| k as i64);

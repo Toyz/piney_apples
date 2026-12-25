@@ -101,11 +101,9 @@ pub struct Options {
 /// `--export-symbols`: each disc's executable's names into `dir`.
 fn export_symbols(cx: &Gen, sources: &[Source], dir: &Path, report: &mut dyn Report) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let has_inf = sources.iter().any(|s| s.volume == Volume::Inf);
     for s in sources {
-        if s.volume.later() && !has_inf {
-            report
-                .say(&format!("{}: no names (the carried names need Infection's disc in the build)", s.volume.title()));
+        if let Some(from) = s.volume.donor().filter(|&d| sources.iter().all(|s| s.volume != d)) {
+            report.say(&format!("{}: no names (the carried names need {from}'s disc in the build)", s.volume.title()));
             continue;
         }
         let text = cx.symbols_text(s.volume)?;
@@ -156,17 +154,16 @@ fn build(o: &Options, pak_part: &Path, report: &mut dyn Report) -> Result<(), St
     // old build being read from stays whole until then.
     let mut pak = Pak::create(pak_part)?;
     let started = Instant::now();
-    // The generator reads each volume's files from its own disc, and
-    // Infection's for the later volumes' carried names and the tables'
-    // layouts.
+    // The generator reads each volume's files from its own disc, and the
+    // donor's for a stripped one's carried names and the tables' layouts.
     let mut cx = Gen::new();
     for s in &sources {
         cx.use_disc(s.volume, s.path.clone());
     }
-    // A later volume made fresh needs Infection's disc: said here, before
+    // A stripped volume made fresh needs its donor's disc: said here, before
     // anything is written, rather than by the generator ending the run.
     for s in sources.iter().filter(|s| !s.from_build) {
-        crate::infection_beside(&cx, s.volume)?;
+        crate::donor_beside(&cx, s.volume)?;
     }
     if let Some(dir) = &o.export {
         export_symbols(&cx, &sources, dir, report)?;

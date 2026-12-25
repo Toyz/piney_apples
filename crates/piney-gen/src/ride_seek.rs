@@ -5,7 +5,7 @@
 //! nothing, cancel and near lines are first used. None on Infection.
 
 use crate::race::{code, named, tables};
-use crate::volume::{Ctx, Revision, Volume};
+use crate::volume::{Ctx, Revision};
 
 /// The search's table addresses (MUT gcmn addresses in the docs).
 #[derive(Clone, Debug, Default)]
@@ -23,13 +23,14 @@ pub struct SeekAddrs {
 }
 
 /// The search's tables on the volume (Japan's Vol. 3 on). Japan's Vol. 3 names
-/// all six; the later programs are stripped, and give them by their use.
+/// all six, and its Vol. 4 by the names carried from it; America's later
+/// programs give them by their use.
 pub fn addrs(c: &Ctx) -> Result<SeekAddrs, String> {
     if c.volume.revision() < Revision::OutJp {
         return Err(format!("{}'s ride has no search", c.volume));
     }
     let named_va = |n: &str| c.p.symbol_named(n).map(|s| s.value).ok_or_else(|| format!("no {n}"));
-    if c.volume == Volume::OutJp {
+    if c.volume.japan() {
         return Ok(SeekAddrs {
             types: named_va("targetTbl")?,
             ranges: named_va("goalRangeTbl")?,

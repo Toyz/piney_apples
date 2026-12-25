@@ -13,7 +13,7 @@ use crate::context::Gen;
 use crate::japan;
 use crate::layout::Value;
 use crate::manifest::{Entry, Group};
-use crate::volume::{Ctx, Region, Revision, Volume};
+use crate::volume::{Ctx, Region, Revision, Volume, donor};
 
 /// The carry's section of an overlay: 0 main, then the PRG ids.
 pub fn section(overlay: Option<&str>) -> u32 {
@@ -160,8 +160,9 @@ fn pairs(ws: &[u32], gp: Option<u32>) -> Vec<(usize, usize, u32)> {
 }
 
 fn by_code_window(cx: &Gen, v: Volume, overlay: Option<&'static str>, inf: u32, window: usize) -> Option<u32> {
-    let i = code(cx, Volume::Inf, overlay);
-    let igp = cx.ctx(Volume::Inf, overlay).p.gp;
+    let from = donor(v);
+    let i = code(cx, from, overlay);
+    let igp = cx.ctx(from, overlay).p.gp;
     let sites: Vec<(usize, usize)> = pairs(&i.1, igp).into_iter().filter(|p| p.2 == inf).map(|p| (p.0, p.1)).collect();
     if sites.is_empty() {
         return None;

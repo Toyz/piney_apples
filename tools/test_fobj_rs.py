@@ -45,9 +45,9 @@ STREAM, READER, INDEX, OBJ, SYS, MATS = 0x01800000, 0x01801000, 0x01802000, 0x01
 TYPE_OBJ = 0x100
 STALE = 0xDEADBEEF
 # The DATA.BIN files with F_Obj records: the enemies' and the desktop's on
-# every disc, the ending's from America's Outbreak on.
+# every disc, the ending's from America's Outbreak on and on Japan's Vol. 4.
 DATA_FILES = {"eex1.cmp", "eii1.cmp", "elgx.cmp", "xddesk01.cmp"} | (
-    {"ending.cmp"} if volume.DISC in ("outbreak", "quarantine") else set())
+    {"ending.cmp"} if volume.DISC in ("outbreak", "quarantine", "quarantine-jp") else set())
 
 
 def build():

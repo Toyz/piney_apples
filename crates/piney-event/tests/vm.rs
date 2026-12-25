@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use piney_data::iso::Iso;
-use piney_data::save::{InitText, SaveData, offset};
+use piney_data::save::{InitText, SIZE, SaveData, by_id, offset};
 use piney_data::volume::Volume;
 use piney_event::host::{Host, StoryArea};
 use piney_event::official;
@@ -26,11 +26,12 @@ struct Disc {
     text: OnceLock<InitText>,
 }
 
-static DISCS: [Disc; 4] = [
+static DISCS: [Disc; 5] = [
     Disc::new(Volume::Inf, "infection/infection.iso", include_str!("vm_fixture.txt")),
     Disc::new(Volume::InfJp, "infection-jp/infection-jp.iso", include_str!("vm_fixture_jp.txt")),
     Disc::new(Volume::MutJp, "mutation-jp/mutation-jp.iso", include_str!("vm_fixture_mut_jp.txt")),
     Disc::new(Volume::OutJp, "outbreak-jp/outbreak-jp.iso", include_str!("vm_fixture_out_jp.txt")),
+    Disc::new(Volume::QuaJp, "quarantine-jp/quarantine-jp.iso", include_str!("vm_fixture_qua_jp.txt")),
 ];
 
 impl Disc {
@@ -124,7 +125,7 @@ fn parse_runs(words: &[&str]) -> Runs {
 
 fn apply(img: &mut SaveData, runs: &Runs) {
     for (at, bytes) in runs {
-        img.bytes_mut()[*at..*at + bytes.len()].copy_from_slice(bytes);
+        img.record_mut()[*at..*at + bytes.len()].copy_from_slice(bytes);
     }
 }
 
@@ -220,7 +221,7 @@ fn boot_save_is_the_game_s() {
         assert!(got.bytes()[IDOL_TEXT].iter().any(|&b| b != 0), "no text read");
         got.bytes_mut()[IDOL_TEXT].fill(0);
         assert!(want == got, "the boot's save differs at +0x{:04x}", {
-            (0..want.bytes().len()).find(|&i| want.bytes()[i] != got.bytes()[i]).unwrap()
+            (0..want.record().len()).find(|&i| want.record()[i] != got.record()[i]).unwrap()
         });
     }
 }
@@ -246,9 +247,10 @@ impl SplitMix {
     }
 }
 
-fn randomise_save(img: &mut SaveData, seed: u64) {
+fn randomise_save(img: &mut SaveData, seed: u64, volume: Volume) {
     let mut r = SplitMix(seed);
-    let b = img.bytes_mut();
+    let extended = img.slot_bytes(volume).len() > SIZE;
+    let b = img.record_mut();
     let mut put = |at: usize, n: usize, v: i64| b[at..at + n].copy_from_slice(&v.to_le_bytes()[..n]);
     for n in 0..512 {
         let x = r.next();
@@ -339,6 +341,12 @@ fn randomise_save(img: &mut SaveData, seed: u64) {
     put(0x842a, 1, r.below(3));
     let parody = if r.below(4) == 0 { 1 } else { 0 };
     put(0x842b, 1, parody);
+    // Characters 18-20's, in the extension of a slot that has one.
+    for pc in if extended { 18..21 } else { 0..0 } {
+        put(by_id::talk_num(pc), 1, r.below(8));
+        put(by_id::spc_param(pc) + 0x14, 4, r.below(10_000_500));
+        put(by_id::spc_param(pc) + 0xda, 2, r.below(1100) - 50);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -410,7 +418,7 @@ fn mng_digest(volume: Volume, m: &piney_event::vm::EventMng) -> u64 {
 }
 
 fn first_difference(a: &SaveData, b: &SaveData) -> String {
-    let (a, b) = (a.bytes(), b.bytes());
+    let (a, b) = (a.record(), b.record());
     let i = (0..a.len()).find(|&i| a[i] != b[i]).unwrap();
     let j = (i..a.len()).rev().find(|&j| a[j] != b[j]).unwrap();
     format!(
@@ -430,7 +438,7 @@ fn flag_set_matches_the_game_byte_for_byte() {
         for (seed, event, runs) in &f.flagset {
             let mut base = d.boot_save();
             if *seed != 0 {
-                randomise_save(&mut base, *seed);
+                randomise_save(&mut base, *seed, d.volume);
             }
             let mut want = base.clone();
             apply(&mut want, runs);
@@ -443,11 +451,11 @@ fn flag_set_matches_the_game_byte_for_byte() {
         }
         for (seed, event, hash, mng) in &f.flaghash {
             let mut base = d.boot_save();
-            randomise_save(&mut base, *seed);
+            randomise_save(&mut base, *seed, d.volume);
             let mut host = TestHost { save: base.clone(), areas: &f.areas };
             let mut vm = Vm::new(lib.clone());
             vm.flag_set(*event, &mut host);
-            if fnv(host.save.bytes()) != *hash {
+            if fnv(host.save.slot_bytes(d.volume)) != *hash {
                 bad.push(format!(
                     "seed {seed} event {event}: the save differs; the port changed {}",
                     first_difference(&host.save, &base)
@@ -693,7 +701,7 @@ fn check_open_matches_the_game() {
         for &(seed, event, want) in &f.open {
             let w = worlds.entry(seed).or_insert_with(|| World::new(seed, &stories));
             let mut save = d.boot_save();
-            randomise_save(&mut save, seed);
+            randomise_save(&mut save, seed, d.volume);
             let mut host = WorldHost { save, w, areas: &f.areas, roll: 0 };
             let mut vm = Vm::new(lib.clone());
             w.apply(&mut vm);
@@ -724,7 +732,7 @@ fn every_condition_matches_the_game() {
             assert_eq!(*count, conds.len());
             let w = World::new(*seed, &stories);
             let mut save = d.boot_save();
-            randomise_save(&mut save, *seed);
+            randomise_save(&mut save, *seed, d.volume);
             let mut host = WorldHost { save, w: &w, areas: &f.areas, roll: 0 };
             let mut vm = Vm::new(lib.clone());
             w.apply(&mut vm);
@@ -918,7 +926,7 @@ fn played_events_match_the_game() {
         for (seed, event, frames, runs) in &f.sub {
             let w = play_world(*seed, &stories);
             let mut base = d.boot_save();
-            randomise_save(&mut base, *seed);
+            randomise_save(&mut base, *seed, d.volume);
             let mut want = base.clone();
             apply(&mut want, runs);
             let mut host = WorldHost { save: base, w: &w, areas: &f.areas, roll: 0 };
@@ -949,7 +957,7 @@ fn every_block_played_matches_the_game() {
         for (seed, event, frames, hash, mng) in &f.play {
             let w = play_world(*seed, &stories);
             let mut base = d.boot_save();
-            randomise_save(&mut base, *seed);
+            randomise_save(&mut base, *seed, d.volume);
             let mut host = WorldHost { save: base.clone(), w: &w, areas: &f.areas, roll: 0 };
             let mut vm = Vm::new(lib.clone());
             w.apply(&mut vm);
@@ -964,7 +972,7 @@ fn every_block_played_matches_the_game() {
                     got.get(at),
                     frames.get(at)
                 ));
-            } else if fnv(host.save.bytes()) != *hash {
+            } else if fnv(host.save.slot_bytes(d.volume)) != *hash {
                 bad.push(format!(
                     "seed {seed} event {event}: the save differs; the port changed {}",
                     first_difference(&host.save, &base)
@@ -986,15 +994,15 @@ fn start_thread_and_start_event_match_the_game() {
         assert!(!f.startth.is_empty() && !f.startev.is_empty());
         for &(seed, hash) in &f.startth {
             let mut save = d.boot_save();
-            randomise_save(&mut save, seed);
+            randomise_save(&mut save, seed, d.volume);
             let mut host = TestHost { save, areas: &f.areas };
             Vm::new(lib.clone()).start_thread(&mut host);
-            assert_eq!(fnv(host.save.bytes()), hash, "ccStartThEvent on seed {seed}");
+            assert_eq!(fnv(host.save.slot_bytes(d.volume)), hash, "ccStartThEvent on seed {seed}");
         }
         for &(vol, flag, hash) in &f.startev {
             let mut host = TestHost { save: d.boot_save(), areas: &f.areas };
             Vm::new(lib.clone()).start_event(vol, flag, &mut host);
-            assert_eq!(fnv(host.save.bytes()), hash, "ccStartEvent({vol}, {flag})");
+            assert_eq!(fnv(host.save.slot_bytes(d.volume)), hash, "ccStartEvent({vol}, {flag})");
         }
     }
 }
@@ -1010,7 +1018,7 @@ fn the_task_runs_every_mode_on_random_saves() {
                 let mut w = play_world(seed, &stories);
                 w.game.status = status;
                 let mut save = d.boot_save();
-                randomise_save(&mut save, seed);
+                randomise_save(&mut save, seed, d.volume);
                 let mut host = WorldHost { save, w: &w, areas: &f.areas, roll: 0 };
                 let mut vm = Vm::new(lib.clone());
                 vm.trace = Some(Vec::new());

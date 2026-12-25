@@ -84,9 +84,9 @@ def _disc_path(name):
 
 class Program:
     """An executable with gcmn loaded (the voice tables) and desktop on the
-    side (the jukebox titles). A stripped volume's carries Infection's names
-    with Infection's sizes, so its tables are sized by its own layout
-    against Infection's (`rows`), as piney-gen's placement::sound does.
+    side (the jukebox titles). A stripped volume's carries its donor's names
+    with the donor's sizes, so its tables are sized by its own layout
+    against the donor's (`rows`), as piney-gen's placement::sound does.
     Japan's first three have names and sizes of their own, and no English
     voices."""
 
@@ -95,7 +95,7 @@ class Program:
         self.elf = elf
         self.gcmn = image.Program(elf, "gcmn")
         carried = pathlib.Path(str(elf) + ".syms").exists()
-        self.ref = image.Program(volume.INF_ELF, "gcmn") if carried else None
+        self.ref = image.Program(volume.paths(volume.NAMED)[0], "gcmn") if carried else None
         # The voice tables' languages, each with its names' suffix.
         english = self.gcmn.symbol_named("evVoiceFileE") is not None
         self.languages = (("J", ""), ("E", "E")) if english else (("J", ""),)
@@ -323,14 +323,12 @@ def field_tables(prog):
 
 def voice_rows(prog, va, starts):
     """A voice table's rows (index, ofs, siz) that are lines: from `va`
-    to the next table's start (`starts`, sorted) or the end of its symbol,
-    ending early at a row that is neither a line (2048-aligned, a size) nor
-    -1, -1."""
-    i = bisect.bisect_right(starts, va)
-    end = starts[i] if i < len(starts) else va + 8 * 512
-    own = prog.gcmn.symbol_at(va) if prog.ref is None else None
-    if own and own[1] == 0 and own[0].size:
-        end = min(end, va + own[0].size)
+    to the next table's start (`starts`, sorted) or the next global (a
+    carried size is the donor's, which its table may have outgrown), ending
+    early at a row that is neither a line (2048-aligned, a size) nor -1, -1.
+    As piney-gen's voice_table does."""
+    after = [s[bisect.bisect_right(s, va):][:1] for s in (starts, prog.gcmn._starts)]
+    end = min([va + 8 * 256] + [a for s in after for a in s])
     rows = []
     for k in range((end - va) // 8):
         o, s = struct.unpack("<ii", prog.gcmn.read(va + 8 * k, 8))
@@ -428,9 +426,12 @@ def load_bgm(prog):
     row as wavPlay (INF 0x0017e6e0, MUT 0x00181750) indexes both by the
     track, the tracks with a size. Mode & 0xf nonzero loops. Infection has
     two tracks (bgmWavTbl in gcmn); from Mutation on both tables are in main
-    with eight rows (MUT 0x0031e840 and 0x0031cce0)."""
-    rows = zip(prog.words("bgmWavTbl", "<ii"), prog.words("bgmParam", "<iI"))
-    return [(i, o, s, mode) for i, ((o, s), (mode, _)) in enumerate(rows) if s > 0]
+    with eight rows (MUT 0x0031e840 and 0x0031cce0). A carried size of
+    bgmParam misses the eighth where it filled its donor's
+    padding (Japan's Vol. 4), so its mode is read by the track."""
+    param = prog.sym("bgmParam").value
+    return [(i, o, s, prog.gcmn.u32(param + 8 * i))
+            for i, (o, s) in enumerate(prog.words("bgmWavTbl", "<ii")) if s > 0]
 
 
 # ccEvVoiceRequest's tables: kind by `voiceFile` (6 + 3 section main, + 1

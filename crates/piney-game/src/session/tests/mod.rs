@@ -122,6 +122,11 @@ pub(super) fn confirm(v: Volume) -> Buttons {
     v.region().pick(Buttons::CROSS, Buttons::CIRCLE)
 }
 
+/// The button that goes back there: the other one.
+pub(super) fn cancel(v: Volume) -> Buttons {
+    v.region().pick(Buttons::CIRCLE, Buttons::CROSS)
+}
+
 /// NEWGAME from the menu (Up from DATALOAD, then OK), to the desktop's
 /// setup.
 fn new_game(s: &mut Session, pad: &mut Pad) {
@@ -6793,7 +6798,7 @@ fn quarantine_story_starts_open_their_event() {
 
 #[test]
 fn japans_story_starts_open_their_event() {
-    for disc in ["infection-jp", "mutation-jp", "outbreak-jp"] {
+    for disc in ["infection-jp", "mutation-jp", "outbreak-jp", "quarantine-jp"] {
         starts_open_their_event(disc);
     }
 }

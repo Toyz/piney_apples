@@ -504,6 +504,7 @@ pub(super) fn read_ryu_book(
     mut on_frame: impl FnMut(&Session, &Frame),
 ) -> BookRead {
     let mut pad = Pad::default();
+    let ok = confirm(s.env.volume);
     let (mut given, mut cover, mut pages) = (false, false, false);
     let (mut last, mut still) = (None, 0);
     let mut played = Vec::new();
@@ -553,10 +554,10 @@ pub(super) fn read_ryu_book(
                     let l = c.list();
                     match l.items.iter().take(l.y.max(0) as usize).position(|&it| it == 6) {
                         Some(r) if (l.select as usize) < r => Buttons::DOWN,
-                        _ => Buttons::CROSS,
+                        _ => ok,
                     }
                 }
-                _ => Buttons::CROSS,
+                _ => ok,
             }
         };
         pad.read(&raw(b, 128));

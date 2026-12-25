@@ -221,7 +221,7 @@ pub struct Combat {
     pub corbenik_dmg_barrier: &'static [Option<&'static str>],
     /// `boss08cAnmTbl` (boss08_c.cpp): the third form's clip by act. Alike on every volume.
     pub corbenik_c_anims: &'static [Option<&'static str>],
-    /// Infection's `boss08CNormalActTbl`, Quarantine's nameless `SetPatternMode(0)` table: the third form's first patterns. Alike on every volume.
+    /// Infection's `boss08CNormalActTbl`, later `SetPatternMode(0)`'s table: the third form's first patterns. Alike on every volume.
     pub corbenik_c_first: &'static [i32],
     /// Quarantine's `boss08CNormalActTbl` (`SetPatternMode(1)`'s, built after the first): the third form's patterns from half its HP.
     pub corbenik_c_normal: &'static [i32],
