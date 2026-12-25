@@ -495,9 +495,9 @@ class NaviGame(PA.AiMemory):
         self.route_lines = list(w.get("route_lines", []))
         self.found = []
         for sid, lst in w.get("lists", {}).items():
-            g.put(TB.SAVE + 0x1EC4 + 40 * sid, "<20h", *lst[0])
+            g.put(volume.skill_list_at(TB.SAVE, TB.SAVE2, sid), "<20h", *lst[0])
             for j, (i_, cat, n_) in enumerate(lst[1]):
-                g.put(TB.SAVE + 0x30 + 160 * sid + 4 * j, "<hbb", i_, cat, n_)
+                g.put(volume.item_list_at(TB.SAVE, TB.SAVE2, sid) + 4 * j, "<hbb", i_, cat, n_)
         self.set_full(w.get("full", False))
         m.store(TB.SAVE + 0x220D, 1, w["save220d"])
         g.put(self.p_registry, "<i", w["registry"])
@@ -1038,12 +1038,12 @@ class NaviChecks(T.Checks):
         kite = self.rnd_char(rnd, rnd.choice((1, 1, 7)), kp)
         kite.id = 0
         member = self.rnd_char(rnd, 4, mp)
-        member.id = rnd.choice((1, 1, 2, rnd.randrange(1, 18)))
+        member.id = rnd.choice((1, 1, 2, rnd.randrange(1, volume.MEMBERS)))
         chars = [kite, member]
         for _ in range(extra):
             o = self.rnd_char(rnd, rnd.choice((4, 2, 6)), [fl(fbits_f(mp[0]) + rnd.uniform(-500, 500)),
                                                            fl(fbits_f(mp[1]) + rnd.uniform(-500, 500)), mp[2], F_ONE])
-            o.id = rnd.randrange(2, 18)
+            o.id = rnd.randrange(2, volume.MEMBERS)
             chars.append(o)
         for ch in chars:
             ch.target_char = rnd.choice([-1, -1] + list(range(len(chars))))
@@ -1057,7 +1057,7 @@ class NaviChecks(T.Checks):
         keys = list(range(len(chars)))
         ai = PA.PartyChecks.rnd_ai(None, rnd, 1, chars, aid, [aid], keys, time)
         ai[PA.AI_AT["body"]] = 1
-        ai[PA.AI_AT["param"]] = member.id if member.id < 18 else 1
+        ai[PA.AI_AT["param"]] = member.id
         ais = {1: (ai, self.rnd_navi(rnd, area))}
         for ch in chars:
             ch.ai = 0
@@ -1775,8 +1775,8 @@ def town_world(nc, rnd):
         ai_set(ai, chatCmd=rnd.choice((9, 12)))
     if act == 96 and half():
         me.act_num = 13
-    if act == 99 and half():
-        me.id = 1
+    if act == 99 and half():        # the members without act 7: Orca, Quarantine's last three
+        me.id = rnd.choice([1] + list(range(18, volume.MEMBERS)))
     if act == 100 and half():
         me.act_num = 2
     if act == 101 and half():

@@ -820,8 +820,9 @@ pub fn eff_pat_num(file: &SceneFile, name: &str) -> Result<u16> {
 
 // ccThStrParty --------------------------------------------------------------------------
 
-/// `spcAnmTbl` (gcmn 0x00651890): each `charTbl` row's stream pose.
-pub const SPC_ANM: [&str; 18] = [
+/// `spcAnmTbl` (gcmn 0x00651890): each `charTbl` row's stream pose, the
+/// last three from Mutation on (MUT gcmn 0x00682570).
+pub const SPC_ANM: [&str; 21] = [
     names::ANM_CTU1NUT2,
     names::ANM_CBU3NUT2,
     names::ANM_CBU4NUT2,
@@ -840,6 +841,9 @@ pub const SPC_ANM: [&str; 18] = [
     names::ANM_CHB1NUT2,
     names::ANM_CWM4NUT2,
     names::ANM_CWM2NUT2,
+    names::ANM_CWM5NUT2,
+    names::ANM_CHA3NUT2,
+    names::ANM_CTU4NUT2,
 ];
 
 /// `spcDmyTbl` (0x006518d8): where the members stand in the stream.

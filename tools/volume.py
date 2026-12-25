@@ -44,6 +44,9 @@ AMERICAN_INFECTION = DISC == "infection"
 LATER = NAME != "infection" and not JAPAN
 # Made after America's Infection: Japan's Vol. 3 on (Volume::after_inf).
 AFTER_INF = LATER or DISC == "outbreak-jp"
+# The characters that can walk in the party (spcAIParam's rows): Quarantine
+# adds Tsukasa, Subaru and Sora, whose charTbl rows Mutation already has.
+MEMBERS = 21 if NAME == "quarantine" else 18
 # ccSaveData's cameraMode, and the Flag Race's ranks and prizes: Japan's
 # Vol. 3 has neither `voice` nor `strWinMode` before them.
 SAVE_CAMERA_MODE = 0x842F if DISC == "outbreak-jp" else 0x8431
@@ -480,6 +483,13 @@ def item_list_at(save, ext, cid):
     if cid < 18:
         return save + 0x30 + 160 * cid
     return ext + 160 * (cid - 18)
+
+
+def skill_list_at(save, ext, cid):
+    """Character `cid`'s skill list, as [`item_list_at`]."""
+    if cid < 18:
+        return save + 0x1EC4 + 40 * cid
+    return ext + 0x420 + 40 * (cid - 18)
 
 
 # The remarks Mutation adds (piney_battle::party::chat::Remark), unnamed in

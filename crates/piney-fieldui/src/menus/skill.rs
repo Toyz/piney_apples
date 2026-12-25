@@ -248,7 +248,7 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let page = m.lists[i].page;
     let tag = x.texts.skill_tags.get(page.max(0) as usize).cloned().unwrap_or_default();
     tab_frame(m, x, &tag, false);
-    let pc = who.as_ref().map_or(0, |c| c.id.max(0) as usize).min(17);
+    let pc = who.as_ref().map_or(0, |c| x.member(c.id.into()));
     let list = items::skill_list(&x.texts.items, x.save, pc, i32::from(page));
     if m.kanji_alpha <= 0 {
         return;

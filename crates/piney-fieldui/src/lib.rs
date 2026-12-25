@@ -877,10 +877,10 @@ impl FieldUi {
     }
 
     /// `SetMenuFace(code)` (0x00526940): party slot `slot` shows `charTbl`
-    /// row `code`'s face (Kite's own until the bracelet: row 18).
+    /// row `code`'s face (Kite's own until the bracelet).
     pub fn set_menu_face(&mut self, slot: usize, code: i32, plcol: bool) {
         if slot < 4 {
-            self.ctrl.face_tex[slot] = if code == 0 && !plcol { 18 } else { code };
+            self.ctrl.face_tex[slot] = menus::party::face_row(self.texts.volume, code, plcol);
         }
     }
 }

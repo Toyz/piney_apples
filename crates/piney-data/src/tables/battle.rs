@@ -116,7 +116,7 @@ pub struct Battle {
     pub player_default_items: &'static [ItemList],
     /// `playerDefaultImportantItemList` Alike on every volume.
     pub player_default_important: &'static [ItemList],
-    /// `spcAIParam`
+    /// `spcAIParam`: a member's; the last three are Quarantine's.
     pub ai_params: &'static [AIParam],
     /// `spcDebuffPriorityType` Alike on every volume.
     pub debuff_priority: &'static [[i16; 9]],

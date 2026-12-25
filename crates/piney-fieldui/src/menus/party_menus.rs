@@ -12,6 +12,7 @@ use crate::disp::member_name;
 use crate::menus::party::{can_join, menu_face_row};
 use crate::menus::personal::check;
 use crate::menus::system::{extract_menu, item_rows};
+use piney_data::save::by_id;
 use piney_data::volume::Region;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -100,7 +101,7 @@ pub(crate) fn naming(x: &Ctx, [a, b]: &[Vec<u8>; 2], name: &[u8]) -> Vec<u8> {
 
 /// `ccMsg->Open(spcMsg..[id], name, -30, id * 3 + n)`.
 fn open_msg(m: &mut MenuCtrl, x: &mut Ctx, table: usize, id: i32, name: &[u8], n: i32) {
-    let r = x.texts.pers.party.msgs.get(table).and_then(|t| t.get(id.clamp(0, 17) as usize)).cloned().flatten();
+    let r = x.texts.pers.party.msgs.get(table).and_then(|t| t.get(x.member(id))).cloned().flatten();
     let r = r.unwrap_or_default();
     let lines: Vec<&[u8]> = r.lines.iter().map(|l| &l[..]).collect();
     let names = x.save.names();
@@ -109,7 +110,7 @@ fn open_msg(m: &mut MenuCtrl, x: &mut Ctx, table: usize, id: i32, name: &[u8], n
 }
 
 fn talk_num(x: &Ctx, id: i32) -> i8 {
-    x.save.save.u8(TALK_NUM + id.clamp(0, 17) as usize) as i8
+    x.save.save.u8(by_id::talk_num(x.member(id))) as i8
 }
 
 /// The menu shut (`menuNext` -1, the tasks woken, `Disp`, the breath).
@@ -201,7 +202,7 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 warn(m, x, 2, 3);
                 m.proccess = 10;
             } else {
-                m.lists[i].my = (0..18).filter(|&k| can_join(x, k)).count() as i16;
+                m.lists[i].my = (0..x.texts.volume.characters() as i32).filter(|&k| can_join(x, k)).count() as i16;
                 if m.lists[i].my == 0 {
                     warn(m, x, 3, 2);
                     m.proccess = 10;
@@ -227,7 +228,7 @@ pub fn party_in_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let l = m.lists[i].clone();
             let (dy, y, sel) = (i32::from(l.dy), i32::from(l.y), i32::from(l.select));
             let mut n = 0;
-            for k in 0..18 {
+            for k in 0..x.texts.volume.characters() as i32 {
                 if !can_join(x, k) {
                     continue;
                 }

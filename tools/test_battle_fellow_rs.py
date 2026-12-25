@@ -96,6 +96,11 @@ STREAM = 0x0108A000
 CHUNK = 0x0108B000
 SCRATCH = 0x0108C000
 FELLOW_ANIM_TBL = inf_va(0x005D4050)
+# fellowAnimTbl by charTbl row: 1-17 0x60 apart, Quarantine's last three on
+# their own.
+FELLOW_ANIMS = {**{row: FELLOW_ANIM_TBL + 0x60 * (row - 1) for row in range(1, 18)},
+                **({18: 0x005CECD0, 19: 0x005CED30, 20: 0x005CEC70} if volume.DISC == "quarantine" else {}), 0: 0}
+FELLOW_ROWS = {va: row for row, va in FELLOW_ANIMS.items()}
 HEAP = 0x01400000       # ccMalloc's bump region in the navigation runs
 MAP2D = 0x01500000      # the dungeon's 2D map there
 NAVI = 0xF0             # ccAI.navi
@@ -647,7 +652,7 @@ class FellowGame:
             if off is None:
                 continue
             if f == "M":
-                m.store(va + off, 4, FELLOW_ANIM_TBL + 0x60 * (v - 1) if v > 0 else 0)
+                m.store(va + off, 4, FELLOW_ANIMS[v])
             elif f == "C":
                 m.store(va + off, 4, self.va(v) if v >= 0 else 0)
             elif f == "<4I":
@@ -668,8 +673,7 @@ class FellowGame:
             if off is None:
                 out.append(0)
             elif f == "M":
-                p = m.load(va + off, 4)
-                out.append((p - FELLOW_ANIM_TBL) // 0x60 + 1 if p else 0)
+                out.append(FELLOW_ROWS[m.load(va + off, 4)])
             elif f == "C":
                 out.append(self.ai.index(m.load(va + off, 4)))
             elif f == "<4I":
@@ -878,7 +882,7 @@ def rnd_fel(rnd, ch, n):
     fel["dist_tg"] = s["dist_tg"]
     fel["disk"] = rnd_vec(rnd, 50)
     fel["move_pos"] = rnd_vec(rnd, 10)
-    fel["motion"] = rnd.randrange(1, 18)
+    fel["motion"] = rnd.randrange(1, volume.MEMBERS)
     fel["target"] = s["target_char"]
     fel["skill_id"] = ch.skill_id
     fel["skill_status"] = ch.skill_status
@@ -998,7 +1002,7 @@ class FellowChecks:
                                            fl(rnd.uniform(0, 4000))))
         a[P.AI_AT["detourCnt"]] = rnd.choice((0, 0, -1, 1, 5, 6, 30, 60))
         a[P.AI_AT["distTg"]] = rnd.choice((F_M1, fl(rnd.uniform(0, 300))))
-        a[P.AI_AT["param"]] = rnd.choice((chars[me].id, chars[me].id, rnd.randrange(0, 18)))
+        a[P.AI_AT["param"]] = rnd.choice((chars[me].id, chars[me].id, rnd.randrange(volume.MEMBERS)))
         a[0] &= ~0x4 if rnd.random() < 0.9 else ~0                     # not talking, mostly
         env = self.b.Env(plcol=rnd.choice((0, 1)), menu_flag=rnd.choice((0, 0, 1)), in_battle=w["game"]["in_battle"],
                          count=rnd.choice((0, 59, 60, rnd.getrandbits(32))), menu_type=w["game"]["menu_type"],

@@ -339,7 +339,7 @@ pub struct Effect {
     pub boss_kyvia: &'static [ParticleGeneratorParam],
     /// Where the volume keeps it: its rows' identity, as the game's pointers to them.
     pub boss_kyvia_va: u32,
-    /// `KyviaGeneratorForceField`. Alike on every volume.
+    /// `KyviaGeneratorForceField`.
     pub boss_kyvia_ff: &'static [ParticleForceFieldParam],
     /// Where the volume keeps it: its rows' identity, as the game's pointers to them.
     pub boss_kyvia_ff_va: u32,

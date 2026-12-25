@@ -10,14 +10,15 @@
 use piney_battle::chara::add_elm;
 pub use piney_battle::param::job_weapon;
 use piney_battle::param::{Elm, SpcParam};
+use piney_data::save::by_id;
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items;
 use crate::menus::personal::check;
 use crate::menus::status::{
-    SPC_EQUIPMENT, SPC_JOB, SPC_PARAM, SPC_SIZE, beff_disp, grid_cell, icon_rise, page_drop, page_help, param_disp,
-    skill_disp, skill_list, spc_i16, spc_real,
+    SPC_EQUIPMENT, SPC_JOB, beff_disp, grid_cell, icon_rise, page_drop, page_help, param_disp, skill_disp, skill_list,
+    spc_i16, spc_real,
 };
 use crate::menus::system::extract_menu;
 use crate::names::Names;
@@ -256,7 +257,7 @@ pub struct Preview {
 
 pub fn preview(x: &Ctx, id: i32, cat: i32, item: i32) -> Preview {
     let raw = &x.texts.pers.equip_raw;
-    let spc = SpcParam::from_save(&x.save.save, id.clamp(0, 17) as usize);
+    let spc = SpcParam::from_save(&x.save.save, x.member(id));
     let mut eq = spc.equipment;
     let had = skill_list(x, id);
     let mut sk = had;
@@ -320,10 +321,8 @@ pub fn preview(x: &Ctx, id: i32, cat: i32, item: i32) -> Preview {
 /// added effects (condition 2-6) and its maximum HP and SP (the record's).
 pub fn calc_real(t: &piney_battle::Tables, save: &mut crate::SaveState, c: &mut crate::world::CharInfo) {
     let id = i32::from(c.id);
-    if !(0..18).contains(&id) {
-        return;
-    }
-    let mut p = SpcParam::from_save(&save.save, id as usize);
+    let Some(row) = usize::try_from(id).ok().filter(|&i| i < t.chars.len()) else { return };
+    let mut p = SpcParam::from_save(&save.save, row);
     // The type is the character's (`base`), not the record's.
     p.base.ty = c.types as i32;
     let mut ch = piney_battle::Char::pc(p);
@@ -333,7 +332,7 @@ pub fn calc_real(t: &piney_battle::Tables, save: &mut crate::SaveState, c: &mut 
     if c.types as i32 & piney_battle::param::ty::PC == 0 {
         return;
     }
-    let at = SPC_PARAM + SPC_SIZE * id as usize;
+    let at = by_id::spc_param(row);
     for k in 0..16 {
         save.save.set_i16(at + 0x48 + 2 * k, p.real[k]);
         save.save.set_i16(at + 0x68 + 2 * k, p.tune[k]);
@@ -364,7 +363,7 @@ fn page(x: &Ctx, id: i32, page: i16) -> Page {
     let cat = if page == 0 { wcat } else { i32::from(page) + 5 };
     let worn = equipment_num(x, id, cat);
     let raw = &x.texts.pers.equip_raw;
-    let pc = id.clamp(0, 17) as usize;
+    let pc = x.member(id);
     let list = (0..items::ITEMS)
         .map(|k| items::save_item(x.save, pc, k))
         .filter(|it| i32::from(it.cat) == cat && i32::from(it.id) != worn && raw.level(cat, i32::from(it.id)) <= max)
@@ -697,7 +696,8 @@ fn change(x: &mut Ctx, id: i32, cat: i32, worn: i32, new: i32) {
     let order = x.texts.pers.category_order;
     piney_battle::rules::item::del_item(&mut x.save.save, id, cat, new, 1);
     piney_battle::rules::item::add_item(&mut x.save.save, &order, id, cat, worn, 1);
-    let at = SPC_PARAM + SPC_SIZE * id.clamp(0, 17) as usize;
+    let member = x.member(id);
+    let at = by_id::spc_param(member);
     let mut eq: [i16; 6] = std::array::from_fn(|k| x.save.save.i16(at + SPC_EQUIPMENT + 2 * k));
     let mut sk = skill_list(x, id);
     let job = x.save.save.i16(at + SPC_JOB);
@@ -706,7 +706,7 @@ fn change(x: &mut Ctx, id: i32, cat: i32, worn: i32, new: i32) {
         x.save.save.set_i16(at + SPC_EQUIPMENT + 2 * k, *v);
     }
     for (k, v) in sk.iter().enumerate() {
-        x.save.save.set_i16(items::SKILL_LIST + 40 * id.clamp(0, 17) as usize + 2 * k, *v);
+        x.save.save.set_i16(by_id::skill_list(member) + 2 * k, *v);
     }
     let t = &x.texts.pers.battle;
     if let Some(c) = x.world.party.iter_mut().flatten().find(|c| i32::from(c.id) == id) {

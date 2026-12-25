@@ -420,15 +420,25 @@ fn construction(p: &Program, class: String, ctor: u32, end: u32) -> Result<Found
 }
 
 /// The Root Towns no symbol names (`placement::statics::unnamed_towns`),
-/// their vtables stored before they read their file; and `ccSpcStart`'s
-/// rows past Kite's (row 0), up to the first empty one: row `k`'s start
-/// (`ccFellow01Start` on Infection) makes `ccFellow<k>`, the call after
-/// its `operator new` the constructor.
+/// their vtables stored before they read their file; and each fellow
+/// ([`fellows`]).
 fn found(p: &Program) -> Result<Vec<Found>, String> {
     let mut out = Vec::new();
     for t in crate::placement::statics::unnamed_towns(p)? {
         out.push(construction(p, t.class, t.ctor, t.read_at)?);
     }
+    for (k, ctor) in fellows(p)? {
+        out.push(construction(p, format!("ccFellow{k:02}"), ctor, sized_end(p, ctor)?)?);
+    }
+    Ok(out)
+}
+
+/// The constructors of the party's members by `charTbl` row, from
+/// `ccSpcStart`'s rows past Kite's (row 0) up to the first empty one: row
+/// `k`'s start (`ccFellow01Start` on Infection) makes `ccFellow<k>`, the
+/// call after its `operator new` the constructor.
+pub(crate) fn fellows(p: &Program) -> Result<Vec<(u32, u32)>, String> {
+    let mut out = Vec::new();
     let Some(table) = p.symbol_named("ccSpcStart").map(|s| s.value) else { return Ok(out) };
     let new = p.symbol_named("__nw__FUi").map(|s| s.value);
     for k in 1.. {
@@ -440,13 +450,11 @@ fn found(p: &Program) -> Result<Vec<Found>, String> {
         }
         let end = function_end(p, start)?;
         let w = code_words(p, start, end)?;
-        // The object `operator new` made goes to the next call: the
-        // constructor.
         let calls: Vec<u32> = (0..w.len()).filter_map(|j| jal_target(w[j], start + 4 * j as u32)).collect();
         let Some(ctor) = calls.iter().position(|&t| Some(t) == new).and_then(|k| calls.get(k + 1).copied()) else {
             continue;
         };
-        out.push(construction(p, format!("ccFellow{k:02}"), ctor, sized_end(p, ctor)?)?);
+        out.push((k, ctor));
     }
     Ok(out)
 }

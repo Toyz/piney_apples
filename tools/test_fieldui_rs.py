@@ -206,6 +206,7 @@ def sx32(v):
 # the save's extension, right after ccSaveData in the harness's save
 # (docs/formats/save.md, "The extension").
 EXT = 0x8530
+CHARACTERS = 21 if volume.LATER else 18
 
 
 def char_tbl_names():
@@ -213,8 +214,7 @@ def char_tbl_names():
     characters, 21 from Mutation on."""
     p = volume.program(ELF, "demo")
     at = 0x0040DC80 if volume.DISC == "infection" else volume.carried(0x0040DC80, "demo")
-    n = 21 if volume.LATER else 18
-    return [p.cstr(p.u32(at + 0x5C * i)) for i in range(n)]
+    return [p.cstr(p.u32(at + 0x5C * i)) for i in range(CHARACTERS)]
 
 
 def own_name(cid, name):
@@ -759,8 +759,8 @@ class Game:
         m.store(ai, 1, 1)
         self.ais[ai] = c.handle
         # spcParam[id].base.name, which the panels measure.
-        if 0 <= c.id < 18:
-            m.store(SAVE + 0x7488 + 0xDC * c.id, 4, name)
+        if 0 <= c.id < CHARACTERS:
+            m.store(SAVE + spc_param(c.id), 4, name)
         self.chars[a] = c
         return a
 

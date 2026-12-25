@@ -6483,6 +6483,9 @@ mod hopeless_nothingness;
 /// Issue #58: a member's thanks for a gift on every volume.
 mod gift_thanks;
 
+/// Quarantine's Tsukasa, Subaru and Sora in the party.
+mod last_members;
+
 /// Issue #60: Mutation's Shop Keeper at marker 6 in Dun Loireag.
 mod shop_keeper;
 

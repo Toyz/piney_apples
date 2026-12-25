@@ -19,6 +19,7 @@ use crate::panel::face_panel;
 use crate::spr::{Grid, font_type, make_signed_num, set_clm, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_square, disp_target, set_type};
 use crate::world::CharInfo;
+use piney_data::save::by_id;
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -60,7 +61,7 @@ fn status_member(m: &mut MenuCtrl, x: &Ctx) -> (usize, CharInfo) {
 
 /// `ccSpcParam` shorts at `off` of member `id`.
 pub fn spc_i16(x: &Ctx, id: i32, off: usize) -> i16 {
-    x.save.save.i16(SPC_PARAM + SPC_SIZE * id.clamp(0, 17) as usize + off)
+    x.save.save.i16(by_id::spc_param(x.member(id)) + off)
 }
 
 /// The member's `real` block (`ccCharParamElement`, 16 shorts).
@@ -70,7 +71,7 @@ pub fn spc_real(x: &Ctx, id: i32) -> [i16; 16] {
 
 /// `saveData.skillList[id]` (20 shorts).
 pub fn skill_list(x: &Ctx, id: i32) -> [i16; 20] {
-    std::array::from_fn(|k| items::save_skill(x.save, id.clamp(0, 17) as usize, k))
+    std::array::from_fn(|k| items::save_skill(x.save, x.member(id), k))
 }
 
 /// The cursor moves of Status (0x00535800 - 0x00535cd8): whether it moved.
@@ -737,11 +738,12 @@ pub fn item_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if l.page < 0 {
                 l.page = 0;
             }
-            member_item_list(m, x, c.id.clamp(0, 17) as usize);
+            let pc = x.member(c.id.into());
+            member_item_list(m, x, pc);
             m.proccess += 1;
         }
         1 => {
-            let pc = who.map_or(0, |(_, c)| c.id.clamp(0, 17) as usize);
+            let pc = who.map_or(0, |(_, c)| x.member(c.id.into()));
             let old_page = m.lists[i].page;
             let pn = i32::from(m.lists[i].page_num);
             m.select_scr(pn, 0, 0, x);

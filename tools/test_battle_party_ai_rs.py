@@ -414,9 +414,9 @@ class AiGame(AiMemory):
         m.store(self.p_player, 4, self.va(gm["player"]) if gm["player"] >= 0 else 0)
         g.put(self.g_pgride, "<i", gm["pg_ride_flag"])
         for id_, (skills, items) in w["lists"].items():
-            g.put(TB.SAVE + 0x1EC4 + 40 * id_, "<20h", *skills)
+            g.put(volume.skill_list_at(TB.SAVE, TB.SAVE2, id_), "<20h", *skills)
             for j, (i, cat, n) in enumerate(items):
-                g.put(TB.SAVE + 0x30 + 160 * id_ + 4 * j, "<hbb", i, cat, n)
+                g.put(volume.item_list_at(TB.SAVE, TB.SAVE2, id_) + 4 * j, "<hbb", i, cat, n)
         for k, ai in w["ais"].items():
             m.mem[AIS + 0x400 * k + TEXT:AIS + 0x400 * k + TEXT + 0x50] = bytes(0x50)
             self.put_ai(k, ai)
@@ -453,7 +453,7 @@ class AiGame(AiMemory):
         for id_ in w["lists"]:
             v = []
             for j in range(40):
-                v += list(g.get(TB.SAVE + 0x30 + 160 * id_ + 4 * j, "<hbb"))
+                v += list(g.get(volume.item_list_at(TB.SAVE, TB.SAVE2, id_) + 4 * j, "<hbb"))
             items[str(id_)] = v
         return {"ret": ret, "rand": g.rand_now(), "calls": self.calls,
                 "ais": {str(k): self.read_ai(k) for k in w["ais"]}, "sys": self.read_sys(), "spc": spc,
@@ -647,9 +647,9 @@ class PartyChecks:
         b, tb, data = self.b, self.tb, self.data
         chars = []
         nparty = nparty if nparty is not None else rnd.choice((1, 2, 3, 3, 3, 3))
-        ids = [0] + rnd.sample(range(1, 18), 2)
+        ids = [0] + rnd.sample(range(1, volume.MEMBERS), 2)
         if rnd.random() < 0.1:
-            ids[0] = rnd.randrange(1, 18)
+            ids[0] = rnd.randrange(1, volume.MEMBERS)
         members = []
         for n in range(nparty):
             pc = tb.rnd_pc(b, data, rnd)
@@ -664,7 +664,7 @@ class PartyChecks:
             chars.append(pc)
         if rnd.random() < 0.15:           # a party member off the party
             pc = tb.rnd_pc(b, data, rnd)
-            pc.id = rnd.choice([i for i in range(18) if i not in ids[:nparty]])
+            pc.id = rnd.choice([i for i in range(volume.MEMBERS) if i not in ids[:nparty]])
             pc.type = rnd.choice((4, 2, 6))
             pc.party_flag = rnd.choice((0, 1))
             chars.append(pc)
@@ -749,7 +749,7 @@ class PartyChecks:
         return {"chars": chars, "pcs": pcs, "enes": enes, "ents": ents, "party": party, "game": game,
                 "lists": lists, "ais": ais, "sys": sys_,
                 "globals": [rnd.randrange(-1, 50), rnd.randrange(-1, 5), rnd.randrange(-1, 5),
-                            rnd.choice((0, 0, 0, rnd.randrange(1, 18)))],
+                            rnd.choice((0, 0, 0, rnd.randrange(1, volume.MEMBERS)))],
                 "rand": rnd.getrandbits(64),
                 "hit": [rnd.choice((F_M1, F_M1, fl(0.5), 0)) for _ in range(rnd.randrange(0, 20))],
                 "goal": [rnd.choice((0, 1)) for _ in range(rnd.randrange(0, 6))]}
@@ -768,7 +768,7 @@ class PartyChecks:
         r = rnd.randrange
         f = lambda: fl(rnd.uniform(0, 5000))       # noqa: E731
         return [flags, r(0, 6), r(0, 6), r(0, 6), r(0, 6), rnd.choice((0, 90, 180, r(0, 100000))),
-                ch.id if rnd.random() < 0.9 else r(0, 18), key, rnd.choice([-1] + keys), rnd.choice([-1] + keys),
+                ch.id if rnd.random() < 0.9 else r(0, volume.MEMBERS), key, rnd.choice([-1] + keys), rnd.choice([-1] + keys),
                 r(0, 5), rnd.choice((-1, -1, 5, 16, 99, 11, 3, 9, r(0, 20))), rnd.choice((-1, r(0, 20))),
                 rnd.choice((r(150, 200), r(0, 304))), r(-1, 100), r(-1, 200), r(0, 1000), r(0, 50), r(0, 100),
                 r(0, 100), r(0, 100), r(0, 10), r(0, 10), r(0, 8), r(0, 8), r(0, 5), r(0, 5), r(0, 5),

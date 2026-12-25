@@ -549,7 +549,7 @@ pub struct Combat {
     /// What `ccRestoreSpcCondition` puts back into the characters built
     /// next, by `charTbl` row: the party's `storeCondition` when the scene
     /// restores it ([`crate::chara::party::restores_condition`]), else none.
-    pub restore: Option<[crate::chara::party::StoredCondition; 18]>,
+    pub restore: Option<crate::chara::party::StoredConditions>,
     /// What the object menus ask of Kite from the menu task, played before
     /// his next frame (the menu task runs after the world's here).
     pub kite_menu: Vec<KiteMenuCall>,
@@ -864,7 +864,7 @@ impl Combat {
 
     /// `ccRestoreSpcCondition` alone on each built character: its stored
     /// condition back, a down one not made a ghost.
-    pub fn restore_conditions(&mut self, store: &[crate::chara::party::StoredCondition; 18]) {
+    pub fn restore_conditions(&mut self, store: &crate::chara::party::StoredConditions) {
         for &(id, who) in &self.members {
             if let Some(stored) = usize::try_from(id).ok().and_then(|i| store.get(i)) {
                 stored.restore(&mut self.scene.chars[who]);
@@ -881,7 +881,7 @@ impl Combat {
         &mut self,
         x: &mut Tasks,
         restore: bool,
-        store: &[crate::chara::party::StoredCondition; 18],
+        store: &crate::chara::party::StoredConditions,
     ) {
         let bounds = Self::bounds(x.scene.area, x.hits);
         let mut ev = Vec::new();

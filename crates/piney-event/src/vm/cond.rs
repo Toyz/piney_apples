@@ -4,7 +4,7 @@
 use super::{Vm, sllv64};
 use crate::host::{EntryList, Host};
 use crate::ir::{Cmp, Cond};
-use crate::state::{DONE, Item, ScriptSave, bit32};
+use crate::state::{CHARACTERS, DONE, Item, ScriptSave, bit32};
 use piney_data::save::offset as off;
 
 /// A comparison as the game codes it: 0 `==`, 1 game `>=` operand, 2 game
@@ -216,7 +216,7 @@ impl Vm {
 /// `impItemList` when the list has none. With `num` 0 and `==` or `<=` the
 /// test is "has none".
 pub fn has_item(s: &crate::state::SaveData, pc: i16, category: i16, id: i16, num: i16, comp: Cmp) -> bool {
-    let Some(p) = usize::try_from(pc).ok().filter(|&p| p < 18) else { return false };
+    let Some(p) = usize::try_from(pc).ok().filter(|&p| p < CHARACTERS) else { return false };
     let items: Vec<Item> = (0..40).map(|k| s.item(p, k)).collect();
     let imp = |id: i16| {
         usize::try_from(id).ok().filter(|&i| i < 320).map_or(0, |i| s.u8(off::IMP_ITEM_LIST + i) as i8 as i32)

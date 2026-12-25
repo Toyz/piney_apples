@@ -219,6 +219,12 @@ pub struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// Member `id`'s row in the save's lists: a `charTbl` row of the
+    /// volume's (0-17, from Mutation on 0-20).
+    pub fn member(&self, id: i32) -> usize {
+        id.clamp(0, self.texts.volume.characters() as i32 - 1) as usize
+    }
+
     pub fn se(&mut self, n: i32) {
         self.req.push(Request::Se(n));
     }

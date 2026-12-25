@@ -12,9 +12,9 @@ const BLACK_ROSE: i32 = 15;
 /// Kite's balloon handle (kind 1, id 0).
 const KITE: u32 = 1 << 24;
 
-/// A new game on `disc` logged in to Mac Anu with BlackRose in the party,
+/// A new game on `disc` logged in to Mac Anu with `members` in the party,
 /// held until the town's tasks have run 30 frames.
-fn mac_anu_with_black_rose(disc: &str) -> Option<Session> {
+pub(super) fn mac_anu_with(disc: &str, members: &[i32]) -> Option<Session> {
     let iso = crate::check_image(disc);
     if !iso.exists() {
         eprintln!("{disc}.iso not present; skipped");
@@ -25,7 +25,7 @@ fn mac_anu_with_black_rose(disc: &str) -> Option<Session> {
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 0);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);
-    let spcs = Some(crate::mode::start::party_of(&[BLACK_ROSE]));
+    let spcs = Some(crate::mode::start::party_of(members));
     let mut s = Session::bare(iso, archive, false, None, false);
     s.resume_in(state, None, Resume::World(Box::new(InWorld { scene, world_man: None, spcs }))).unwrap();
     let mut pad = Pad::default();
@@ -115,7 +115,7 @@ fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, 
 #[test]
 fn kite_calls_the_party_in_town() {
     for disc in piney_data::volume::Volume::PLAYED.map(piney_data::volume::Volume::dir) {
-        let Some(mut s) = mac_anu_with_black_rose(disc) else { continue };
+        let Some(mut s) = mac_anu_with(disc, &[BLACK_ROSE]) else { continue };
         let lines = s
             .env
             .volume
@@ -187,7 +187,7 @@ fn kite_calls_the_party_in_a_field() {
 fn party_call_shots() {
     let dir = std::env::var("PINEY_SHOTS").unwrap_or_else(|_| "/mnt/data/claude/scratch/i68".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let Some(mut s) = mac_anu_with_black_rose("mutation") else { return };
+    let Some(mut s) = mac_anu_with("mutation", &[BLACK_ROSE]) else { return };
     let mut gs: Option<Box<dyn piney_render::Renderer>> = None;
     party_call(&mut s, 0, |s, frame, n| {
         if n != 20 && n != 60 {

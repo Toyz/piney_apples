@@ -146,13 +146,16 @@ impl Session {
                 }
                 None => "flag N [VALUE]".into(),
             },
-            "address" => match num(1).filter(|id| (1..18).contains(id)) {
+            "address" => match num(1).filter(|id| (1..volume.characters() as i32).contains(id)) {
                 Some(id) => {
                     let w = save.member_word(offset::PARTY_MEMBER_FLAG) | (1 << id);
                     save.set_member_word(offset::PARTY_MEMBER_FLAG, w);
                     format!("member address {id}")
                 }
-                None => "address ID (1-17: 2 Orca, 15 BlackRose, 1 Mia, 10 Elk...)".into(),
+                None => {
+                    let last = volume.characters() - 1;
+                    format!("address ID (1-{last}: 2 Orca, 15 BlackRose, 1 Mia, 10 Elk...)")
+                }
             },
             "time" => {
                 let t = save.play_time() / 60;

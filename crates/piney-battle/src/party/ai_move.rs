@@ -11,7 +11,7 @@ use piney_data::volume::{Revision, Volume};
 
 use crate::chara::Body;
 use crate::geom::{self, F, V4};
-use crate::party::ai::{Call, Chat, Ctx, Runtime, check_action, distance_to_target};
+use crate::party::ai::{Call, Chat, Ctx, Runtime, TSUKASA, check_action, distance_to_target};
 use crate::party::navi::{self, NaviWorld, PathMap, TownMap};
 use crate::rules::damage::fptosi;
 
@@ -875,7 +875,10 @@ impl Ctx<'_> {
             99 => {
                 if self.count_down(me) {
                     let k = (ee_rem(self.rng.rand() >> 3, 6) + 5) as i16;
-                    if (self.scene.chars[body].base().id == 1 && k == 7) || self.ai_ref(me).act_type_old == k {
+                    // Orca has no act 7, nor have Quarantine's last three
+                    // (QUA gcmn 0x004964b0).
+                    let without = k == 7 && matches!(self.scene.chars[body].base().id, 1 | TSUKASA..);
+                    if without || self.ai_ref(me).act_type_old == k {
                         self.ai_at(me).act_time = 1;
                     } else {
                         self.ai_at(me).act_time = 0;

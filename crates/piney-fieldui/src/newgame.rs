@@ -55,13 +55,14 @@ fn wear_all(save: &mut SaveData, raw: &EquipRaw, sid: usize) {
     }
 }
 
-/// `ccSaveData::InitSpcParam()` (main 0x00175d30). In a Parody game Kite's
+/// `ccSaveData::InitSpcParam()` (main 0x00175d30): every member's gear and
+/// items (1-17, from Mutation on 1-20), then Kite's. In a Parody game Kite's
 /// levels are counted up from a level the code names; on Japan's Vol. 2 from
 /// his `charTbl` row's (`levelBackup`), which is the same 30.
 pub fn init_spc_param(save: &mut SaveData, t: &Tables, raw: &EquipRaw, order: &CategoryOrder, volume: Volume) {
     let flag = save.u8(offset::NEW_GAME_FLAG) as i8;
     if flag == 0 || flag == 2 {
-        for i in 1..18usize {
+        for i in 1..volume.characters() {
             if flag != 0 && save.i32(offset::PARTY_MEMBER_FLAG) & (1 << i) != 0 {
                 continue;
             }

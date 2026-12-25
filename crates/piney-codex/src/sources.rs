@@ -240,7 +240,7 @@ impl Index {
             .spc_default_items
             .iter()
             .enumerate()
-            .take(MEMBERS_STOCKED)
+            .take(volume.characters())
             .skip(1)
             .flat_map(|(m, l)| l.iter().map(move |l| start(Holder::Member(m as u16), l)));
         for (id, s) in kite.chain(members).collect::<Vec<_>>() {
@@ -557,9 +557,6 @@ pub(crate) const GOLDEN_EGG: i32 = 22;
 pub fn blank_gift_row(f: &FieldUi, sid: usize) -> bool {
     sid.checked_sub(1).and_then(|r| f.gift_wants.get(r)).is_some_and(|w| w.iter().all(|e| e.category == 0 && e.id == 0))
 }
-
-/// The party members a new game stocks (`NewGame`'s loop, 1-17).
-const MEMBERS_STOCKED: usize = 18;
 
 /// A list entry that holds something: an item, and a count above 0 (the
 /// tables fill their unused entries with 0 or -1).

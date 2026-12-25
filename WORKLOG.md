@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-756 entries: audio 58, battle 201, build 80, content 10, decomp 48, disc 10, engine 82, format 20, iop 4, render 159, save 38, script 76, test 327, tooling 93, ui 159, video 21, volumes 163, world 226. 222 entries still have open questions - [listed below](#still-open).
+757 entries: audio 58, battle 202, build 80, content 10, decomp 48, disc 10, engine 82, format 20, iop 4, render 159, save 38, script 76, test 327, tooling 93, ui 160, video 21, volumes 164, world 226. 222 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -768,6 +768,7 @@ The [reference](docs/README.md) says what is true now.
 | 754 | [Japan's Vol. 3: its tables, and its program's own rules](worklog/0754-japan-s-vol-3-its-tables-and-its-program-s-own-rules.md) | 2026-12-25 | volumes, content, engine |
 | 755 | [The crisis, the world after the ending, and what else America's discs did that the port did not](worklog/0755-the-crisis-the-world-after-the-ending-and-what-else-america.md) | 2026-12-25 | world, volumes, script |
 | 756 | [Japan's Vol. 3 is played: its saves and the launcher](worklog/0756-japan-s-vol-3-is-played-its-saves-and-the-launcher.md) | 2026-12-25 | volumes, save, build |
+| 757 | [Tsukasa, Subaru and Sora can join on Quarantine](worklog/0757-tsukasa-subaru-and-sora-can-join-on-quarantine.md) | 2026-12-25 | battle, volumes, ui |
 
 ## Still open
 

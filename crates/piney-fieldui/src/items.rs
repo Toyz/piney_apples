@@ -167,9 +167,9 @@ pub fn pl_item(save: &SaveState, k: usize) -> Item {
     Item { id: b.read_le::<i16>(at), cat: b[at + 2] as i8, num: b[at + 3] as i8 }
 }
 
-/// `saveData.skillList[pc][k]`.
+/// `saveData.skillList[pc][k]` (characters 18-20 in the extension).
 pub fn save_skill(save: &SaveState, pc: usize, k: usize) -> i16 {
-    save.save.i16(SKILL_LIST + pc * 40 + 2 * k)
+    save.save.i16(piney_data::save::by_id::skill_list(pc) + 2 * k)
 }
 
 /// `SetSkillList(pc, page, list, 0)` (0x00526ed0): member `pc`'s skills

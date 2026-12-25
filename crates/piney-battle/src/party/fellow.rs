@@ -56,7 +56,7 @@ pub mod act {
 /// clip names of its acts and the following's constants.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MotionTables {
-    /// `fellowAnimTbl` of `charTbl` rows 1-17 (index row - 1).
+    /// `fellowAnimTbl` by `charTbl` row, from row 1 (index row - 1).
     pub anim: Vec<Vec<String>>,
     /// `fpAngleOffset[-1..=3]`: the halfword before the array (the high
     /// half of `epitaphStrM3[1]`), then its four.
@@ -69,7 +69,7 @@ pub struct MotionTables {
 
 impl MotionTables {
     /// The volume's (`tables::combat`): `fellowAnimTbl` (INF gcmn
-    /// 0x005d4050, one per `fellowNN.cpp`, 0x60 apart), `fpAngleOffset[4]`
+    /// 0x005d4050, one per `fellowNN.cpp`), `fpAngleOffset[4]`
     /// (INF main 0x003782a0, read from the halfword before it:
     /// `checkPartyMenberNum` -1 indexes it), `fpOkRange` and `CFOFP` (INF
     /// main 0x003782a8, 0x003782ac).

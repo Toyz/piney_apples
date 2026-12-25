@@ -41,7 +41,7 @@ impl Names {
             let party = x.world.party.iter().flatten().map(|c| i32::from(c.id));
             wearers =
                 member.map_or_else(|| party.collect(), |id| vec![id]).into_iter().map(|id| wearer(x, id)).collect();
-            let kite = x.world.player().map_or(0, |c| c.id.max(0) as usize).min(17);
+            let kite = x.world.player().map_or(0, |c| x.member(c.id.into()));
             let carried = (0..ITEMS).map(|k| items::save_item(x.save, kite, k)).filter(|it| it.cat >= 0);
             bag = carried.map(|it| item(x, i32::from(it.cat), i32::from(it.id))).collect();
         }

@@ -12,6 +12,8 @@ use crate::panel::face_panel;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{disp_square, set_type};
 use crate::world::CharInfo;
+use piney_data::save::by_id;
+use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// `saveData.partyMemberFlag` (+0x2220): a bit per member who can join.
@@ -39,7 +41,7 @@ pub struct SpcParam {
 
 /// `ccGetCharParam(id)`: the save's record of member `id`.
 pub fn spc(x: &Ctx, id: i32) -> SpcParam {
-    let at = SPC_PARAM + SPC_PARAM_SIZE * id.clamp(0, 17) as usize;
+    let at = by_id::spc_param(x.member(id));
     let s = &x.save.save;
     SpcParam {
         level: s.i16(at + 0x0e),
@@ -52,9 +54,16 @@ pub fn spc(x: &Ctx, id: i32) -> SpcParam {
 }
 
 /// `ccCheckMenuFaceName(n)` (0x0056a8f0): `menuFaceCcsList`'s row for
-/// member `n` (Kite's own is row 18 until the bracelet's colour is set).
+/// member `n`; Kite's until the bracelet's colour is set is the row after
+/// the last member's (18 on Infection; 21 from Mutation on, MUT gcmn
+/// 0x0058feb0).
 pub fn menu_face_row(x: &Ctx, n: i32) -> i32 {
-    if n == 0 && x.save.save.u8(piney_data::save::offset::PLCOL) == 0 { 18 } else { n }
+    face_row(x.texts.volume, n, x.save.save.u8(piney_data::save::offset::PLCOL) != 0)
+}
+
+/// [`menu_face_row`]'s row, `bracelet` telling whether Kite has it.
+pub fn face_row(volume: Volume, n: i32, bracelet: bool) -> i32 {
+    if n == 0 && !bracelet { volume.characters() as i32 } else { n }
 }
 
 /// `partyMemberFlag` bit `k` set and member `k` not in the party.
@@ -69,7 +78,7 @@ pub fn party_in_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let (dy, y) = (i32::from(m.lists[i].dy), i32::from(m.lists[i].y));
     let mut buf = Vec::new();
     let mut row = 0;
-    for k in 0..18 {
+    for k in 0..x.texts.volume.characters() as i32 {
         if !can_join(x, k) {
             continue;
         }

@@ -49,7 +49,7 @@ pub struct Combat {
     pub dam_actu: &'static [i16],
     /// `tsp`: Kite's walking speed a frame. Alike on every volume.
     pub tsp: f32,
-    /// `fellowAnimTbl` (one per `fellowNN.cpp`, 0x60 apart): the 22 clips of `charTbl` rows 1-17. Alike on every volume.
+    /// `fellowAnimTbl` (one per `fellowNN.cpp`): the 22 clips of `charTbl` rows 1-17, on Quarantine 1-20.
     pub fellow_anims: &'static [[&'static str; 22]],
     /// `fpAngleOffset[4]`. Alike on every volume.
     pub fp_angle_offset: &'static [u16],

@@ -17,7 +17,7 @@ use piney_battle::rand::{Rand, Rng};
 use piney_battle::rules::exp::Party;
 use piney_battle::scene::Scene;
 use piney_battle::tables::Tables;
-use piney_data::save::SaveData;
+use piney_data::save::{SaveData, by_id};
 
 use piney_probe::{Command, Counted, Error};
 
@@ -434,11 +434,11 @@ fn read_world(t: &mut Toks) -> Result<World, Error> {
     for _ in 0..k {
         let id = t.arg::<i16>()?;
         ids.push(id);
-        let at = SAVE_SKILL_LIST + 2 * SKILLS_PER_MEMBER * id as usize;
+        let at = by_id::skill_list(id as usize);
         for j in 0..SKILLS_PER_MEMBER {
             save.set_i16(at + 2 * j, t.arg::<i16>()?);
         }
-        let at = SAVE_ITEM_LIST + 4 * ITEMS_PER_MEMBER * id as usize;
+        let at = by_id::item_list(id as usize);
         for j in 0..ITEMS_PER_MEMBER {
             save.set_i16(at + 4 * j, t.arg::<i16>()?);
             save.set_u8(at + 4 * j + 2, t.arg::<u8>()?);
@@ -508,7 +508,7 @@ impl World {
             .ids
             .iter()
             .map(|&id| {
-                let at = SAVE_ITEM_LIST + 4 * ITEMS_PER_MEMBER * id as usize;
+                let at = by_id::item_list(id as usize);
                 let v = (0..ITEMS_PER_MEMBER).flat_map(|j| {
                     let b = at + 4 * j;
                     [

@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use piney_data::le::Le;
 
+use crate::classes;
 use crate::context::Gen;
 use crate::japan;
 use crate::layout::{Count, CountFn, CustomFn, Layout, Num, Read, StructDef, Until, Value};
@@ -276,19 +277,37 @@ fn corbenik_killer_patterns() -> Until {
 /// mode-1 table after Infection's old one (now its mode 0), so the carry
 /// finds only the old.
 fn last_table_in(func: u32, layout: Layout) -> CustomFn {
-    Rc::new(move |c| {
-        let f = find(c, func, None)?;
-        let mut last = None;
-        for k in 0..64 {
-            let (w, x) = (c.p.u32(f + 4 * k)?, c.p.u32(f + 4 * k + 4)?);
-            if w == 0x03e0_0008 {
-                break;
-            }
-            if w >> 26 == 0x0f && x >> 26 == 0x09 && (x >> 21) & 31 == (w >> 16) & 31 {
-                last = Some(((w & 0xffff) << 16).wrapping_add(sext16(x) as u32));
-            }
+    Rc::new(move |c| layout.read(c, last_table(c, find(c, func, None)?)?))
+}
+
+/// The address the last `lui`/`addiu` pair of the function at `f` builds.
+fn last_table(c: &Ctx, f: u32) -> Result<u32, String> {
+    let mut last = None;
+    for k in 0..64 {
+        let (w, x) = (c.p.u32(f + 4 * k)?, c.p.u32(f + 4 * k + 4)?);
+        if w == 0x03e0_0008 {
+            break;
         }
-        layout.read(c, last.ok_or_else(|| format!("0x{f:08x} builds no table"))?)
+        if w >> 26 == 0x0f && x >> 26 == 0x09 && (x >> 21) & 31 == (w >> 16) & 31 {
+            last = Some(((w & 0xffff) << 16).wrapping_add(sext16(x) as u32));
+        }
+    }
+    last.ok_or_else(|| format!("0x{f:08x} builds no table"))
+}
+
+/// `fellowAnimTbl`: rows 1-17 0x60 apart, and Quarantine's last three each
+/// where its class's constructor hands it to `ccFellow::Initialize` (QUA
+/// gcmn 0x005cecd0, 0x005ced30, 0x005cec70).
+fn fellow_rows() -> CustomFn {
+    const TOGETHER: usize = 17;
+    let row = || fixed(ptr(cstr()), 22);
+    Rc::new(move |c| {
+        let first = array_stride(row(), TOGETHER, 0x60).read(c, find(c, 0x005D_4050, GCMN)?)?;
+        let Value::List(mut rows) = first else { return Err("fellowAnimTbl is no list".into()) };
+        for (_, ctor) in classes::fellows(&c.p)?.into_iter().skip(TOGETHER) {
+            rows.push(row().read(c, last_table(c, ctor)?)?);
+        }
+        Ok(Value::List(rows))
     })
 }
 
@@ -461,6 +480,18 @@ fn forbidden_names() -> CountFn {
             .map(|(w, _)| (w & 0xffff) as usize)
             .ok_or_else(|| format!("CheckName at 0x{f:08x}: no loop bound"))
     })
+}
+
+/// A count by volume: the first three games', then Quarantine's, whose
+/// tables by member have the last three (Tsukasa, Subaru and Sora).
+fn of_quarantine(others: usize, quarantine: usize) -> CountFn {
+    Rc::new(move |c| Ok(if c.volume.game() == Game::Quarantine { quarantine } else { others }))
+}
+
+/// `KyviaGeneratorForceField`'s rows: 29, and one more from Outbreak on
+/// with `KyviaGenerator`'s last two (OUT gcmn 0x0061dc10, QUA 0x00514f90).
+fn kyvia_ff_rows() -> CountFn {
+    Rc::new(|c| Ok(if c.volume.revision() >= Revision::Out { 30 } else { 29 }))
 }
 
 /// A count by volume: Infection's, then the later volumes'.
@@ -1678,17 +1709,17 @@ fn fieldui(cx: &Gen) -> Group {
             e(
                 "faces",
                 0x0065_17F0,
-                array(
+                array_by(
                     strukt(
                         "MenuFace",
                         8,
                         vec![("file", 0, opt(cstr())), ("texture", 4, opt(cstr()))],
                         "A face: its scene file and texture.",
                     ),
-                    19,
+                    later(19, 22),
                 ),
                 GCMN,
-                "`menuFaceCcsList`: per `charTbl` row; row 18 is Kite before the bracelet.",
+                "`menuFaceCcsList`: per `charTbl` row, then Kite before the bracelet.",
             ),
             e("skill_tags", 0x0037_7DC4, text_lines(6), GCMN, "`skillMenuTag`: the pages' tabs."),
             e("item_tags", 0x0037_7DC8, text_lines(6), GCMN, "`itemMenuTag`"),
@@ -2240,7 +2271,13 @@ fn battle(cx: &Gen) -> Group {
                 .after("spc_default_items", -0xC0),
             derived("player_default_important", array(item_list(cx), 24), GCMN, "`playerDefaultImportantItemList`")
                 .after("spc_default_items", -0x60),
-            e("ai_params", 0x0065_3CA0, array(ty(cx, "ccAIParam", vec![]), 18), GCMN, "`spcAIParam`"),
+            e(
+                "ai_params",
+                0x0065_3CA0,
+                array_by(ty(cx, "ccAIParam", vec![]), of_quarantine(18, 21)),
+                GCMN,
+                "`spcAIParam`: a member's; the last three are Quarantine's.",
+            ),
             e("debuff_priority", 0x0065_3F30, array(fixed(I16, 9), 3), GCMN, "`spcDebuffPriorityType`"),
             e("buff_priority", 0x0065_3F70, array(fixed(I16, 5), 3), GCMN, "`spcBuffPriorityType`"),
             e("debuff_table_index", 0x0065_3F90, array_by(I16, later(18, 21)), GCMN, "`debuffTableIndex`"),
@@ -2480,9 +2517,9 @@ fn combat(cx: &Gen) -> Group {
             e(
                 "fellow_anims",
                 0x005D_4050,
-                array_stride(fixed(ptr(cstr()), 22), 17, 0x60),
+                custom(fellow_rows(), array_stride(fixed(ptr(cstr()), 22), 17, 0x60)),
                 GCMN,
-                "`fellowAnimTbl` (one per `fellowNN.cpp`, 0x60 apart): the 22 clips of `charTbl` rows 1-17.",
+                "`fellowAnimTbl` (one per `fellowNN.cpp`): the 22 clips of `charTbl` rows 1-17, on Quarantine 1-20.",
             ),
             e("fp_angle_offset", 0x0037_82A0, array(U16, 4), MAIN, "`fpAngleOffset[4]`."),
             derived(
@@ -3080,14 +3117,14 @@ fn combat(cx: &Gen) -> Group {
             e(
                 "cinema_skill_names",
                 0x005E_B040,
-                array(
+                array_by(
                     strukt(
                         "CinemaSkillName",
                         12,
                         vec![("file", 0, opt(cstr())), ("tex", 4, opt(cstr())), ("row", 8, I32)],
                         "A boss cinema's skill name: the file and texture it is in, and its row.",
                     ),
-                    72,
+                    of_quarantine(72, 76),
                 ),
                 GCMN,
                 "`_g_cinemaSkillName`: `OnCinemaMode(n)`'s name, by `n`.",
@@ -4041,7 +4078,7 @@ fn effect(cx: &Gen) -> Group {
             derived("boss_burst_smoke_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_burst_smoke_ff", 0),
             e("boss_kyvia", 0x005F_0DB0, array_by(gen_param(cx), kyvia_rows()), GCMN, "`KyviaGenerator`: Kyvia's beams, light and smoke (28 rows on Mutation, 30 from Outbreak: to `KyviaDmgGenerator`)."),
             derived("boss_kyvia_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia", 0),
-            e("boss_kyvia_ff", 0x005F_14E0, array(ff_param(cx), 29), GCMN, "`KyviaGeneratorForceField`."),
+            e("boss_kyvia_ff", 0x005F_14E0, array_by(ff_param(cx), kyvia_ff_rows()), GCMN, "`KyviaGeneratorForceField`."),
             derived("boss_kyvia_ff_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia_ff", 0),
             e("boss_kyvia_dmg", 0x005F_13D0, array(gen_param(cx), 2), GCMN, "`KyviaDmgGenerator`: the body's hurt smoke."),
             derived("boss_kyvia_dmg_va", addr(), GCMN, "Where the volume keeps it: its rows' identity, as the game's pointers to them.").after("boss_kyvia_dmg", 0),

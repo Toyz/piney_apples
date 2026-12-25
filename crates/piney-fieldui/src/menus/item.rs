@@ -354,7 +354,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let who = if m.menu == 31 { crate::menus::status::items_member(m, x) } else { None };
     // The item box's count only for the player (party slot 0).
     let is_player = who.as_ref().is_none_or(|v| v.0 == 0);
-    let pc = who.as_ref().map(|v| &v.1).or(x.world.player()).map_or(0, |c| c.id.max(0) as usize).min(17);
+    let pc = who.as_ref().map(|v| &v.1).or(x.world.player()).map_or(0, |c| x.member(c.id.into()));
     let page = m.lists[i].page;
     let list = items::item_list(&x.texts.items, x.save, pc, i32::from(page));
     if !x.texts.volume.early() {

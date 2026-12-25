@@ -35,10 +35,11 @@ pub(crate) use first::Attacker;
 const F_EYE: u32 = 0x3f4c_cccd;
 /// 100000.0f, the distance to a character that is not on the lists.
 pub const F_FAR: u32 = 0x47c3_5000;
-/// `saveData.skillList[18][20]` (+0x1ec4) and `saveData.itemList[18][40]`
-/// (+0x30).
-pub const SAVE_SKILL_LIST: usize = piney_data::save::offset::SKILL_LIST;
-pub const SAVE_ITEM_LIST: usize = piney_data::save::offset::ITEM_LIST;
+/// The `charTbl` rows of the members only Quarantine's party can have.
+pub const TSUKASA: i16 = 18;
+pub const SUBARU: i16 = 19;
+pub const SORA: i16 = 20;
+/// A member's row of `saveData.skillList` and of `saveData.itemList`.
 pub const SKILLS_PER_MEMBER: usize = 20;
 pub const ITEMS_PER_MEMBER: usize = 40;
 
@@ -2813,12 +2814,18 @@ impl Ctx<'_> {
         } else {
             22
         };
-        if (self.rng.rand() >> 3) % 100 < chance {
-            pick = cmod(self.rng.rand() >> 3, 4) + 1;
+        // Quarantine's last three go their own way (QUA gcmn 0x004ad660):
+        // any of the best five for Tsukasa, the best always for the others.
+        let id = self.body_id(me);
+        match id {
+            TSUKASA => pick = cmod(self.rng.rand() >> 3, 5),
+            SUBARU | SORA => {}
+            _ if (self.rng.rand() >> 3) % 100 < chance => pick = cmod(self.rng.rand() >> 3, 4) + 1,
+            _ => {}
         }
         let early = self.early();
         let boss = !early && self.check_boss_entry(0).is_some();
-        if boss && pick == 4 {
+        if boss && pick == 4 && id != TSUKASA {
             pick = 1;
         }
         let hp = i32::from(self.scene.chars[tp].hp).wrapping_sub(self.crew.sys.calc_estimate_damage(tp, 5));
@@ -2835,6 +2842,9 @@ impl Ctx<'_> {
             return -1;
         }
         let mercy = prm.mercy != 0;
+        // What an attack does for its SP is nothing to Tsukasa and Sora
+        // (QUA gcmn 0x004adac8, 0x004add20).
+        let thrifty = !matches!(id, TSUKASA | SORA);
         if let Some(limit) = self.sp_limit(body, i32::from(prm.saving_sp)) {
             for (kind, allowed) in [(1, mask & 2 != 0), (0, job != 5 && mask & 1 != 0)] {
                 if !allowed {
@@ -2854,7 +2864,7 @@ impl Ctx<'_> {
                         if d < dmg[k] {
                             continue;
                         }
-                        if (dmg[k] != 0 || early) && cost[k] < c && ee_div(d, dmg[k]) < ee_div(c, cost[k]) {
+                        if thrifty && (dmg[k] != 0 || early) && cost[k] < c && ee_div(d, dmg[k]) < ee_div(c, cost[k]) {
                             continue;
                         }
                         // From Mutation on of two that do nothing the cheaper

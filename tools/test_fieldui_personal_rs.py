@@ -30,9 +30,20 @@ OK, CANCEL, TRIANGLE, SQUARE = base.OK, base.CANCEL, base.TRIANGLE, base.SQUARE
 UP, RIGHT, DOWN, LEFT = base.UP, base.RIGHT, base.DOWN, base.LEFT
 L1, R1 = 0x4, 0x8
 SAVE, GAME = base.SAVE, base.GAME
-SPC_PARAM, IMP_ITEM_LIST, PLCOL, PARODY = 0x7488, 0xCFC, 0x6771, 0x842B
+IMP_ITEM_LIST, PLCOL, PARODY = 0xCFC, 0x6771, 0x842B
+CHARACTERS, spc_param = base.CHARACTERS, base.spc_param
 SPC_MANAGER = inf_va(0x00730340)     # ccSpcManager: five {id, ..., +0x1c ccChar*} of 44 bytes
 sym = base.sym
+
+
+def skill_list(cid):
+    """skillList[cid]; from Mutation on 18-20's are the extension's."""
+    return base.volume.skill_list_at(0, base.EXT, cid)
+
+
+def talk_num(cid):
+    """talkNum[cid], likewise."""
+    return 0x220C + cid if cid < 18 else base.EXT + 0x498 + cid - 18
 
 
 def sx(v):
@@ -50,7 +61,7 @@ class Scenario(base.Scenario):
         self.registry = []        # (id, bootParam): ccSpcManager entries after the party's
 
     def spc_entries(self):
-        party = [(c.id, 0) for c in self.party.values() if c.types & 7 and 0 <= c.id < 18]
+        party = [(c.id, 0) for c in self.party.values() if c.types & 7 and 0 <= c.id < CHARACTERS]
         return (party + list(self.registry))[:5]
 
     def lines(self):
@@ -66,9 +77,9 @@ class Game(base.Game):
 
     def make_char(self, c):
         a = super().make_char(c)
-        if c.types & 7 and 0 <= c.id < 18:
+        if c.types & 7 and 0 <= c.id < CHARACTERS:
             # A party member's personality is its record in the save.
-            self.m.store(a + 0x04, 4, SAVE + SPC_PARAM + 0xDC * c.id)
+            self.m.store(a + 0x04, 4, SAVE + spc_param(c.id))
         return a
 
     def setup(self):
@@ -294,7 +305,7 @@ class PersonalAgainstGame(unittest.TestCase):
     def member(self, sc, cid, level=5, exp=320, gold=1234, job=0, equipment=(1, 2, 3, 4, 5, -1),
                real=None, skills=(), elm=None, temp=None, hpsp=(0, 0)):
         """spcParam[cid] and skillList[cid] in the save."""
-        at = SPC_PARAM + 0xDC * cid
+        at = spc_param(cid)
         sc.saves += [(at + 0x0C, 2, cid), (at + 0x0E, 2, level), (at + 0x10, 2, exp), (at + 0x14, 4, gold),
                      (at + 0xD8, 2, job), (at + 0x24, 2, hpsp[0]), (at + 0x26, 2, hpsp[1])]
         for off, vals in ((0x28, elm), (0x88, temp)):
@@ -307,7 +318,7 @@ class PersonalAgainstGame(unittest.TestCase):
             sc.saves.append((at + 0x48 + 2 * k, 2, v & 0xFFFF))
         for k in range(20):
             v = skills[k] if k < len(skills) else -1
-            sc.saves.append((0x1EC4 + 40 * cid + 2 * k, 2, v & 0xFFFF))
+            sc.saves.append((skill_list(cid) + 2 * k, 2, v & 0xFFFF))
 
     def status_party(self, sc):
         sc.party[0] = base.Char(0x100, 1, 0, 120, 60, 120, 60, b"Kite", cond=[0, 0, 5, 0, 7])
@@ -320,7 +331,7 @@ class PersonalAgainstGame(unittest.TestCase):
                     skills=(40, 41))
         # The records after their name pointers (the harness's own).
         for cid in (0, 2, 3):
-            sc.watch.append((SPC_PARAM + 0xDC * cid + 4, 0xD8))
+            sc.watch.append((spc_param(cid) + 4, 0xD8))
 
     def test_status(self):
         sc = Scenario(560)
@@ -359,7 +370,7 @@ class PersonalAgainstGame(unittest.TestCase):
                     hpsp=(120, 60))
         self.member(sc, 2, job=1)
         self.items(sc, items)
-        at = SPC_PARAM
+        at = spc_param(0)
         sc.watch += [(at + 4, 0xD8), (0x1EC4, 40)]
 
     def test_equipment(self):
@@ -421,21 +432,22 @@ class PersonalAgainstGame(unittest.TestCase):
     # --- PARTY: Add, Remove, Disband ---------------------------------------
 
     MEMBERS = {2: b"Orca", 3: b"Marlo", 15: b"BlackRose"}
+    LAST = {18: b"Tsukasa", 19: b"Subaru", 20: b"Sora"}
 
-    def town_party(self, sc, members=(), joiners=(2, 3, 15), call=(2, 15), talk=()):
+    def town_party(self, sc, members=(), joiners=(2, 3, 15), call=(2, 15), talk=(), names=MEMBERS):
         """Kite in Mac Anu with `members` in the party; `joiners` able to
         join (partyMemberFlag), `call` answering (partyMemberCall)."""
         sc.party[0] = base.Char(0x100, 1, 0, 120, 60, 120, 60, b"Kite")
         for slot, cid in enumerate(members, 1):
-            sc.party[slot] = base.Char(0x100 + cid, 2, cid, 90, 40, 150, 80, self.MEMBERS[cid])
+            sc.party[slot] = base.Char(0x100 + cid, 2, cid, 90, 40, 150, 80, names[cid])
         for cid in joiners:
-            sc.joiners[cid] = base.Char(0x100 + cid, 2, cid, 150, 80, 150, 80, self.MEMBERS[cid])
-        for cid, name in self.MEMBERS.items():
+            sc.joiners[cid] = base.Char(0x100 + cid, 2, cid, 150, 80, 150, 80, names[cid])
+        for cid, name in names.items():
             sc.spc[cid] = (name, 10 + cid, 100 * cid, 1000 + cid, 150, 80, cid % 6)
         flag = sum(1 << c for c in set(joiners) | set(members))
         sc.saves += [(0x2220, 4, flag), (0x2224, 4, sum(1 << c for c in call))]
         for cid in talk:
-            sc.saves.append((0x220C + cid, 1, 1))
+            sc.saves.append((talk_num(cid), 1, 1))
         sc.game = (0, 0, 0, 0)
 
     def party_pads(self, sc, f, pads):
@@ -510,6 +522,58 @@ class PersonalAgainstGame(unittest.TestCase):
                                 (30, (OK, 0)), (24, (OK, 0)), (30, (OK, 0)), (12, (OK, 0)), (30, (OK, 0)),
                                 (12, (OK, 0)), (12, (OK, 0))])
         self.compare(sc, "party disband")
+
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: members 18-20")
+    def test_party_last_members(self):
+        # Tsukasa, Subaru and Sora in Add's list: called, no answer, and
+        # one met before; then two of them in the party, one sent away.
+        for cid, row in ((18, 0), (19, 1), (20, 2)):
+            for talk in ((), (cid,)):
+                sc = Scenario(300)
+                self.town_party(sc, joiners=(18, 19, 20), call=(18, 20), talk=talk, names=self.LAST)
+                f = self.personal(sc, 0, 6)
+                self.party_pads(sc, f, [(16, (OK, 0))] + [(24, (0, DOWN))] * row + [
+                    (24, (OK, 0)), (24, (OK, 0)), (100, (OK, 0)), (12, (OK, 0)), (12, (OK, 0))])
+                self.compare(sc, f"party add {cid} {talk}")
+        sc = Scenario(360)
+        self.town_party(sc, members=(18, 20), joiners=(19,), talk=(20,), names=self.LAST)
+        f = self.personal(sc, 0, 6)
+        self.party_pads(sc, f, [(16, (0, DOWN)), (6, (OK, 0)), (24, (0, DOWN)), (24, (0, DOWN)), (6, (OK, 0)),
+                                (24, (OK, 0)), (24, (OK, 0)), (30, (OK, 0)), (12, (OK, 0)), (12, (OK, 0))])
+        self.compare(sc, "party remove 20")
+
+    @unittest.skipIf(not base.volume.LATER, "Mutation on: members 18-20")
+    def test_status_last_members(self):
+        # Their Status, items and equipment pages: records, skills and
+        # items out of the save's extension.
+        rnd = random.Random(757)
+        for pair in ((18, 19), (20, 18)):
+            sc = Scenario(520)
+            sc.party[0] = base.Char(0x100, 1, 0, 120, 60, 120, 60, b"Kite")
+            self.member(sc, 0, equipment=(3, 5, 7, 9, 11, -1), skills=(6, 7, 9))
+            for slot, cid in enumerate(pair, 1):
+                sc.party[slot] = base.Char(0x100 + slot, 2 * slot, cid, 90, 40, 1500, 80, self.LAST[cid],
+                                           cond=[0, 0, 0, 3 * slot, 0, 1])
+                self.member(sc, cid, level=30 + cid, exp=7 * cid, gold=1000 * cid, job=cid % 6,
+                            equipment=[rnd.randrange(1, 40) for _ in range(5)] + [-1],
+                            skills=rnd.sample(range(1, 150), 9))
+                at = base.volume.item_list_at(0, base.EXT, cid)
+                for k in range(40):
+                    kind, code, n = ((10, k, 3 + k) if k < 5 else (6, k, 1)) if k < 9 else (-1, -1, 0)
+                    sc.saves += [(at + 4 * k, 2, code & 0xFFFF), (at + 4 * k + 2, 1, kind & 0xFF), (at + 4 * k + 3, 1, n)]
+            sc.game = (1, 0, 0, 0)
+            f = self.personal(sc, 1, 4)
+            g = f + 20
+            for p in ((0, R1), (0, DOWN), (0, DOWN), (0, RIGHT), (0, DOWN), (0, R1), (0, DOWN), (0, RIGHT), (0, UP)):
+                sc.pads[g] = p
+                g += 8
+            # Square: the member's items, down them, the other's; then a
+            # piece's own status.
+            for p in ((SQUARE, 0), (0, DOWN), (0, DOWN), (0, L1), (0, DOWN), (TRIANGLE, 0), (CANCEL, 0), (0, R1),
+                      (CANCEL, 0), (TRIANGLE, 0), (CANCEL, 0), (CANCEL, 0)):
+                sc.pads[g] = p
+                g += 26
+            self.compare(sc, f"status {pair}")
 
     # --- random pads through PERSONAL -----------------------------------------
 

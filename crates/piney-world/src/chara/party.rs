@@ -10,6 +10,7 @@ use crate::chara::ai::{self, PartyLeave, SpcRef};
 use crate::ee::V4;
 use crate::hit::Hits;
 use piney_data::volume::{Revision, Volume};
+use piney_event::state::CHARACTERS;
 
 /// `ccSPC::registry`'s length.
 pub const REGISTRY: usize = 5;
@@ -61,6 +62,9 @@ pub struct StoredCondition {
     /// `conditionNum` (+0x30).
     pub condition_num: i32,
 }
+
+/// `storeCondition`, a row for each of the most `charTbl` rows a disc has.
+pub type StoredConditions = [StoredCondition; CHARACTERS];
 
 impl StoredCondition {
     /// The row as a load of GCMN.PRG leaves it.
@@ -150,8 +154,9 @@ pub struct Spcs {
     pub member_char: [Option<i32>; SLOTS],
     /// `ccParty::num`.
     pub num: i32,
-    /// `storeCondition[18]` by `charTbl` row (never stored: zeros).
-    pub store: [StoredCondition; 18],
+    /// `storeCondition` by `charTbl` row (never stored: zeros): 18 rows on
+    /// Infection, 21 from Mutation on.
+    pub store: StoredConditions,
 }
 
 impl Default for Spcs {
@@ -173,7 +178,7 @@ impl Spcs {
             member_id: [0; SLOTS],
             member_char: [None; SLOTS],
             num: 0,
-            store: [StoredCondition::ZERO; 18],
+            store: [StoredCondition::ZERO; CHARACTERS],
         };
         s.initialise();
         s

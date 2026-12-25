@@ -300,7 +300,7 @@ fn trade_rate(x: &Ctx, row: Option<&[i16; 14]>, code: i32) -> i32 {
 /// MUT gcmn 0x0056ee74): `saveData.spcParam[id]`, from Mutation on 18-20
 /// in the extension; `None` off the table.
 fn spc_at(x: &Ctx, id: i32, field: usize) -> Option<usize> {
-    let members = if x.texts.volume.later() { 21 } else { 18 };
+    let members = x.texts.volume.characters();
     usize::try_from(id).ok().filter(|&i| i < members).map(|i| by_id::spc_param(i) + field)
 }
 

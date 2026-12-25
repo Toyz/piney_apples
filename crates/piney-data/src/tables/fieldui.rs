@@ -113,7 +113,7 @@ pub struct FieldUi {
     pub cheat_hp: &'static str,
     /// `panelFlashTbl`: the panel flash's grey steps. Alike on every volume.
     pub panel_flash: &'static [u32],
-    /// `menuFaceCcsList`: per `charTbl` row; row 18 is Kite before the bracelet.
+    /// `menuFaceCcsList`: per `charTbl` row, then Kite before the bracelet.
     pub faces: &'static [MenuFace],
     /// `skillMenuTag`: the pages' tabs. Alike on every volume.
     pub skill_tags: &'static [&'static str],
