@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751
 ---
 
 # piney-apples, the player's launcher
@@ -23,7 +23,7 @@ piney-apples --add-disc ISO      a disc checked and remembered, then the window
 piney-apples --page NAME         the window on library, database, saves, rules, settings, help or licenses
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
-piney-apples --start N [-- ARGS] volume N (1-4, or infection-jp) played as its row's Play does, waited for
+piney-apples --start N [-- ARGS] volume N (1-4, infection-jp or mutation-jp) played as its row's Play does, waited for
 piney-apples --licenses FILE     what it is built from and each licence, written to FILE
 piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```
@@ -109,11 +109,11 @@ the second and third. Inside the folder (`home::Places`):
 | `memcard/slot1/` | the memory card a build's game plays with | the game |
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
 | `padlogs/` | the console's `pad_log` recordings | the game |
-| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/`) | the game |
+| `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/`, `mutation-jp/`) | the game |
 | `console_history.txt` | the console's typed lines | the game |
 | `recent.jsonl` | the game's journal of what happens in play ([piney-events](events.md)), the newest 2000 entries | the game (a windowed run) |
 | `logs/` | `game-*.log`, `build-*.log`, `launcher-*.log` | piney-apples |
-| `discs.txt` | the disc images given, `<volume number> <path>` a line: 1 to 4 the North American volumes, 5 Japan's first | piney-apples |
+| `discs.txt` | the disc images given, `<volume number> <path>` a line: 1 to 4 the North American volumes, 5 and 6 Japan's first two | piney-apples |
 | `launcher.toml` | the launcher's own choices: `save_folder = "<path>"` when the player chose one, `region = "japan"` while Japan's volumes are shown | piney-apples |
 | `playing.lock` | locked by a running game in game mode | piney-apples |
 | `building.lock` | locked by a running build in build mode | piney-apples |
@@ -141,9 +141,9 @@ folder.
    volume's. If it is, the disc is that volume ("This is Mutation
    (SLUS_205.62)."). If not, it is damaged. The four
    [Japanese discs](../disc/japanese.md) are checked the same way. The
-   first, Kansen Kakudai (`SLPS_251.21`), is played; the other three are
-   **not supported yet** ("This is Akusei Hen'i, the Japanese Mutation
-   (SLPS_251.43), which is not supported yet.").
+   first two, Kansen Kakudai (`SLPS_251.21`) and Akusei Hen'i (`SLPS_251.43`),
+   are played; the other two are **not supported yet** ("This is Shinshoku
+   Osen, the Japanese Outbreak (SLPS_251.58), which is not supported yet.").
 5. `SLPS_255.27` is .hack//fragment's Japanese disc: **not supported yet**.
 6. Any other boot file that is not `SLUS_`/`SCUS_`, on a disc with
    `DATA/DATA.BIN` and a `DATA/GCMN*.PRG`, is a **.hack disc of another
@@ -641,8 +641,9 @@ read". In Desktop Mode two more lines open the system's dialog, one for a
 file (a `.ps2` card or a slot file) and one for a folder (a folder card or
 an exported `BASLUS-...DOTHACK` or `BISLPS-...`): the XDG portal picks either
 files or folders, not both. Game Mode has only the cards found. A slot file
-alone says its volume by its size, and Infection's from Japan's Vol. 1's, of
-one size, by the player's name: Shift-JIS on the second alone.
+alone says its volume by its size. Infection's and the Japanese volumes' are of
+one size: the player's name is in Shift-JIS on the Japanese ones alone, and
+which of those it is goes by the last main event begun (`SaveData::story`).
 
 Choosing a source opens its saves beside the save folder's
 (`card::offered`, `card::slots`, nothing written): for the part (from a

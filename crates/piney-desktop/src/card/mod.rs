@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use error::CardError;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 pub use piney_rules::sidecar::Side;
 use serde::{Deserialize, Serialize};
 
@@ -649,18 +649,15 @@ fn lone_slots(src: &Path) -> Result<Vec<SlotFile>, CardError> {
 
 /// The volume a lone slot file is of: the first volume's size (0x8530) is
 /// Infection's, or when the player's name is in Shift-JIS (Japan's name entry
-/// has full-width letters alone, America's has none) Japan's Vol. 1's, or its
-/// Vol. 2's if that is `hint`, the disc being played; the later volumes'
-/// (0x8d84, also an Infection slot as a PCSX2 export can hold it) is `hint`'s.
+/// has full-width letters alone, America's has none) the Japanese volume's
+/// whose story it is in; the later volumes' (0x8d84, also an Infection slot as
+/// a PCSX2 export can hold it) is `hint`'s, the disc being played.
 fn slot_volume(bytes: &[u8], hint: Option<Volume>) -> Result<Volume, CardError> {
     match bytes.len() {
         n if n == piney_data::save::SIZE => {
+            let save = piney_data::save::SaveData::from_bytes(bytes).map_err(CardError::Save)?;
             let wide = bytes[piney_data::save::offset::PL_NAME] >= 0x80;
-            Ok(match hint {
-                _ if !wide => Volume::Inf,
-                Some(Volume::MutJp) => Volume::MutJp,
-                _ => Volume::InfJp,
-            })
+            Ok(if wide { Region::Japan.volume(save.story()) } else { Volume::Inf })
         }
         n if n == piney_data::save::FULL => hint.ok_or(CardError::WhichPart),
         n => Err(CardError::Size(n)),
@@ -1411,12 +1408,13 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A Japanese card and slot file go to Vol. 1 of Japan: a card of both
+    /// A Japanese card and slot file go to their own volume: a card of both
     /// regions' saves brings each to its own directory, and a lone slot is
-    /// told from Infection's, of the same size, by its name's letters.
+    /// told from Infection's, of the same size, by its name's letters, and
+    /// Vol. 2's from Vol. 1's by its story.
     #[test]
     fn a_japanese_save_imports_as_its_own() {
-        if !tables(&[Volume::Inf, Volume::InfJp]) {
+        if !tables(&[Volume::Inf, Volume::InfJp, Volume::MutJp]) {
             return;
         }
         let root = scratch("piney-japan");
@@ -1440,6 +1438,12 @@ mod tests {
         let index = c.read_index(0, 1).unwrap();
         let r = SaveDataInfo::from_bytes(&index[2 * INFO_SIZE..]);
         assert_eq!((r.status, piney_data::tables::sjis::decode(r.name())), (1, "カイト".to_string()));
+        // Vol. 2's first event begun: Vol. 2's, whatever row asks for it.
+        save.set_event_flag(101, 1);
+        fs::write(&lone, save.bytes()).unwrap();
+        let second = [(Volume::MutJp, Some((2, 2)), 1, 0)];
+        assert_eq!(seen(&import(&lone, &card, all).unwrap().brought), second);
+        assert!(import(&lone, &card, Take::Part(Volume::InfJp)).is_err());
         let _ = fs::remove_dir_all(&root);
     }
 

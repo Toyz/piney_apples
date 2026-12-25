@@ -14,6 +14,6 @@ What it is built from, each project with its license and source, is on the launc
 
 **Discs**
 
-You need disc images (`.iso`) of the North American releases: Infection (SLUS_202.67), Mutation (SLUS_205.62), Outbreak (SLUS_205.63), Quarantine (SLUS_205.64). Mutation, Outbreak and Quarantine are built with Infection's disc beside them. The Japanese Vol. 1, Kansen Kakudai (SLPS_251.21), works too. PAL discs and the other Japanese volumes are not supported yet.
+You need disc images (`.iso`) of the North American releases: Infection (SLUS_202.67), Mutation (SLUS_205.62), Outbreak (SLUS_205.63), Quarantine (SLUS_205.64). Mutation, Outbreak and Quarantine are built with Infection's disc beside them. The Japanese Vols. 1 and 2, Kansen Kakudai (SLPS_251.21) and Akusei Hen'i (SLPS_251.43), work too. PAL discs and the other Japanese volumes are not supported yet.
 
 The README covers the Steam Deck, the controls and how to report a bug: https://github.com/Toyz/piney_apples#readme

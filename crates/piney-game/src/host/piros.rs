@@ -230,7 +230,7 @@ mod tests {
             let norm = |s: &str| {
                 s.split(" ; ").map(|p| if p.starts_with("info ") { "info" } else { p }).collect::<Vec<_>>().join(" ; ")
             };
-            for volume in [Volume::Inf, Volume::InfJp] {
+            for volume in [Volume::Inf, Volume::InfJp, Volume::MutJp] {
                 let none = volume == Volume::InfJp && matches!(status, 12 | 13);
                 let want = if none { " | end 0 0 00000000" } else { body };
                 let got = record(volume, status, code, msg, piros, &lines);

@@ -56,7 +56,7 @@ impl Verdict {
             }
             Verdict::OtherRegion { boot } => {
                 format!(
-                    "This is a .hack disc of another region ({boot}); only North American discs and Japan's first volume work for now."
+                    "This is a .hack disc of another region ({boot}); only North American and Japanese discs work for now."
                 )
             }
             Verdict::NotHack => "This is not a .hack disc.".to_string(),
@@ -262,7 +262,7 @@ pub(crate) mod tests {
         assert_eq!(v, Verdict::OtherRegion { boot: "SLES_512.34".into() });
         assert_eq!(
             v.message(),
-            "This is a .hack disc of another region (SLES_512.34); only North American discs and Japan's first volume work for now."
+            "This is a .hack disc of another region (SLES_512.34); only North American and Japanese discs work for now."
         );
         // Another region's disc without the engine is another game.
         let alone = write("pal-other.iso", &image(&[("SYSTEM.CNF", &pal)]));
@@ -286,10 +286,10 @@ pub(crate) mod tests {
     /// A Japanese disc is named, and told apart from one the port plays.
     #[test]
     fn a_japanese_disc_is_known_and_not_played() {
-        let id = DiscId { volume: Volume::MutJp, boot: "SLPS_251.43".into(), size: 0, gcmn: 0 };
+        let id = DiscId { volume: Volume::OutJp, boot: "SLPS_251.58".into(), size: 0, gcmn: 0 };
         let v = Verdict::NotPlayed(id);
         assert_eq!(v.id(), None);
-        let says = "This is Akusei Hen'i, the Japanese Mutation (SLPS_251.43), which is not supported yet.";
+        let says = "This is Shinshoku Osen, the Japanese Outbreak (SLPS_251.58), which is not supported yet.";
         assert_eq!(v.message(), says);
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../originals/jp");
         let Ok(images) = std::fs::read_dir(&dir) else {

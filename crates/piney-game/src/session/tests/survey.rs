@@ -2730,55 +2730,42 @@ fn ok_and_cancel_changed(b: Buttons) -> Buttons {
 #[test]
 #[ignore]
 fn story_survey() {
-    let only = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
-    match only {
-        Some(n) => survey("infection", n..=n),
-        None => survey("infection", 1..=31),
-    }
+    survey_events("infection", 1..=31);
 }
 
 /// The same on Japan's Vol. 1.
 #[test]
 #[ignore]
-fn japans_story_survey() {
-    let only = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
-    match only {
-        Some(n) => survey("infection-jp", n..=n),
-        None => survey("infection-jp", 1..=31),
-    }
+fn japans_vol_1_story_survey() {
+    survey_events("infection-jp", 1..=31);
+}
+
+/// Japan's Vol. 2.
+#[test]
+#[ignore]
+fn japans_vol_2_story_survey() {
+    survey_events("mutation-jp", 101..=116);
 }
 
 /// Mutation's (M2, 101-116).
 #[test]
 #[ignore]
 fn mutation_story_survey() {
-    let only = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
-    match only {
-        Some(n) => survey("mutation", n..=n),
-        None => survey("mutation", 101..=116),
-    }
+    survey_events("mutation", 101..=116);
 }
 
 /// Outbreak's (M3, 201-219).
 #[test]
 #[ignore]
 fn outbreak_story_survey() {
-    let only = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
-    match only {
-        Some(n) => survey("outbreak", n..=n),
-        None => survey("outbreak", 201..=219),
-    }
+    survey_events("outbreak", 201..=219);
 }
 
 /// Quarantine's (M4, 301-314).
 #[test]
 #[ignore]
 fn quarantine_story_survey() {
-    let only = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
-    match only {
-        Some(n) => survey("quarantine", n..=n),
-        None => survey("quarantine", 301..=314),
-    }
+    survey_events("quarantine", 301..=314);
 }
 
 /// Kite's level in the save (0 off the field, town or desktop): the
@@ -2970,6 +2957,13 @@ fn infection_whole_story() {
 #[ignore]
 fn japans_vol_1_whole_story() {
     whole_story("infection-jp");
+}
+
+/// Japan's Vol. 2, as [`infection_whole_story`]: 101 to 116.
+#[test]
+#[ignore]
+fn japans_vol_2_whole_story() {
+    whole_story("mutation-jp");
 }
 
 /// Mutation from a new game to its ending under the autopilot, the party
@@ -3252,6 +3246,12 @@ fn whole_story(disc: &str) {
         }
     }
     panic!("the story stopped after {ended:?} at {frames} frames: {}", Mode::title(&s));
+}
+
+/// The disc's `events`, or the one `PINEY_SURVEY_ONLY` names.
+fn survey_events(disc: &str, events: std::ops::RangeInclusive<i32>) {
+    let only: Option<i32> = std::env::var("PINEY_SURVEY_ONLY").ok().and_then(|v| v.parse().ok());
+    survey(disc, only.map_or(events, |n| n..=n));
 }
 
 /// Each start among `events` on the disc `disc`, driven for

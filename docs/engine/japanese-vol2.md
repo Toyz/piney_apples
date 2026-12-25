@@ -3,7 +3,7 @@ title: How Japanese Vol. 2 differs
 status: partial
 volumes: MUTJ
 covers: MUTJ SLPS_251.43, DATA/GCMN.PRG, DATA/DEMO.PRG, DATA/DESKTOP.PRG, DATA/TOPPAGE.PRG; 0x0017c1f0 ccSndStreamCtrl, 0x0017d6d0 wavPlay; gcmn 0x0042f530 ccEnemyInfluence, 0x00430b00 ccEnemy::moveEnemy, 0x004315a0 ccEnemy::defaultThink, 0x00433ef0 ccEnemy::actEscape, 0x00437370 ccEnemyGenerateDust, 0x00443640 ccEnemyG::moveGold, 0x0046eca0 ccBoss02::Main, 0x00479620 ccBoss03::OnFireEnd, 0x0047b0e0 ccBoss03::OnThinkDie, 0x00496410 ccBoss08::Main, 0x004ecf60 ccThGameCtrl, 0x005177f0 ccMenuCtrl::AreaItem, 0x00516c60 GetItemMenu, 0x0053e640 ccRestoreSpcCondition, 0x0054c160 ccUseItemRequest, 0x005650a0 ccAI::SelectAttackSkill, 0x0056eff0 ccSpcChar::CheckAction
-worklog: 750
+worklog: 750, 751
 ---
 
 # How Japanese Vol. 2 differs
@@ -303,9 +303,11 @@ have shadows with [open edges](shadow.md) at their first faces.
 ## Checks
 
 Every harness that runs the disc's own code beside the port takes
-`PINEY_VOLUME=mutation-jp`.
+`PINEY_VOLUME=mutation-jp`. The autopilot plays the 16 events of the story from
+the first mail to the staff roll (`japans_vol_2_whole_story`), and each alone from
+its own start (`japans_vol_2_story_survey`). A save that cleared Vol. 1 comes over
+by CONVERT (`convert_carries_infection_s_clear_data_into_mutation`).
 
 ## Unknown
 
-- The port does not play the disc yet: its scenes, saves and staff roll are not
-  done.
+Nothing.

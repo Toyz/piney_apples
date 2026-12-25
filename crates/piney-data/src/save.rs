@@ -8,6 +8,7 @@
 //! on Infection it is zero and unwritten.
 
 use crate::le::Le;
+use crate::volume::Game;
 use crate::{Error, Result};
 
 pub mod bag;
@@ -441,6 +442,16 @@ impl SaveData {
 
     pub fn set_event_flag(&mut self, n: usize, v: u64) {
         self.set_u64(offset::EVENT_FLAG + 8 * n, v);
+    }
+
+    /// The game whose story it is in: the last of which a main event has
+    /// begun, the first in a new save.
+    pub fn story(&self) -> Game {
+        let begun = |main: std::ops::RangeInclusive<usize>| main.into_iter().any(|n| self.event_flag(n) != 0);
+        [(Game::Quarantine, 301..=314), (Game::Outbreak, 201..=219), (Game::Mutation, 101..=116)]
+            .into_iter()
+            .find_map(|(game, main)| begun(main).then_some(game))
+            .unwrap_or(Game::Infection)
     }
 
     /// `mailList[i]`.

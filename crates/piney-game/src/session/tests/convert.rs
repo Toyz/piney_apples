@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use piney_data::save::{EVENT_DONE, SaveData, by_id, offset};
-use piney_data::volume::Volume;
+use piney_data::volume::{Game, Volume};
 use piney_desktop::card::savesys::{LOAD_PREV_QUESTION, LOAD_SELECT, SaveSys, code, load_done};
 use piney_desktop::card::{FilesCard, MemoryCard, PortState};
 use piney_input::Buttons;
@@ -46,9 +46,9 @@ pub(super) fn convert_list(dir: &Path, volume: Volume, scripts: bool) -> Option<
         run(&mut s, &mut pad, 0..8, &[]);
     }
     assert_eq!(title(&s).unwrap().demo.opening().nut_cur_no, 3, "CONVERT is the fourth item");
-    tap(&mut s, &mut pad, Buttons::CROSS);
+    tap(&mut s, &mut pad, confirm(volume));
     until(&mut s, &mut pad, 100, |t| t.demo.opening().next_sw != 0);
-    tap(&mut s, &mut pad, Buttons::CROSS);
+    tap(&mut s, &mut pad, confirm(volume));
     until(&mut s, &mut pad, 20, |t| t.demo.save_sys().result == LOAD_SELECT);
     Some((s, pad))
 }
@@ -57,12 +57,13 @@ pub(super) fn convert_list(dir: &Path, volume: Volume, scripts: bool) -> Option<
 /// chosen first), OK on "Load complete.", then out of the title. The
 /// desktop's save as it starts.
 pub(super) fn convert_chosen(s: &mut Session, pad: &mut Pad) -> SaveData {
-    tap(s, pad, Buttons::CROSS);
+    let ok = confirm(s.env.volume);
+    tap(s, pad, ok);
     until(s, pad, 20, |t| t.demo.save_sys().result == LOAD_PREV_QUESTION);
     tap(s, pad, Buttons::UP);
-    tap(s, pad, Buttons::CROSS);
+    tap(s, pad, ok);
     until(s, pad, 20, |t| t.demo.save_sys().result == load_done(t.demo.save_sys().volume));
-    tap(s, pad, Buttons::CROSS);
+    tap(s, pad, ok);
     let mut n = 0;
     while title(s).is_some() {
         press(s, pad, Buttons::NONE);
@@ -73,8 +74,8 @@ pub(super) fn convert_chosen(s: &mut Session, pad: &mut Pad) -> SaveData {
     s.save_mut().expect("the desktop's save").clone()
 }
 
-/// The player's case: Infection's saves on the card (one cleared, one
-/// not) with or without a Mutation save there too. CONVERT lists
+/// The player's case, in both regions: Infection's saves on the card (one
+/// cleared, one not) with or without a Mutation save there too. CONVERT lists
 /// Infection's (not "There is no .hack//MUTATION saved data."), refuses
 /// the save that has not cleared Infection ("No Data Flag"), and carries
 /// the cleared one: the name, Kite's level, a party member's own level,
@@ -83,14 +84,16 @@ pub(super) fn convert_chosen(s: &mut Session, pad: &mut Pad) -> SaveData {
 /// `newGameFlag` 2. Its extension is the title's new game's.
 #[test]
 fn convert_carries_infection_s_clear_data_into_mutation() {
-    if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
-        eprintln!("skipped: no tables");
-        return;
-    }
-    for with_mutation_save in [false, true] {
+    // "Haru" as each region's name entry spells it.
+    let cases = [(Volume::Inf, Volume::Mut, &b"Haru"[..]), (Volume::InfJp, Volume::MutJp, b"\x83\x6e\x83\x8b")];
+    for ((prev, volume, name), with_mutation_save) in cases.into_iter().flat_map(|c| [(c, false), (c, true)]) {
+        if ![prev, volume].into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables of {volume}");
+            continue;
+        }
         let dir = empty_card();
         let mut cleared = SaveState::fresh().save;
-        cleared.bytes_mut()[..5].copy_from_slice(b"Haru\0");
+        cleared.bytes_mut()[..5].copy_from_slice(&[name, b"\0"].concat());
         cleared.set_u8(offset::CLEAR_FLAG, 1);
         cleared.set_i32(offset::PLAY_TIME, 4_000_000);
         cleared.set_i16(by_id::spc_param(0) + offset::SPC_LEVEL, 42);
@@ -100,36 +103,64 @@ fn convert_carries_infection_s_clear_data_into_mutation() {
         cleared.set_i16(by_id::item_list(2), 5);
         let mut playing = cleared.clone();
         playing.set_u8(offset::CLEAR_FLAG, 0);
-        save_to(&dir, Volume::Inf, 0, &cleared);
-        save_to(&dir, Volume::Inf, 1, &playing);
+        save_to(&dir, prev, 0, &cleared);
+        save_to(&dir, prev, 1, &playing);
         if with_mutation_save {
             let mut own = SaveData::new();
             own.bytes_mut()[..5].copy_from_slice(b"Mute\0");
-            save_to(&dir, Volume::Mut, 0, &own);
+            save_to(&dir, volume, 0, &own);
         }
-        let Some((mut s, mut pad)) = convert_list(&dir, Volume::Mut, false) else { return };
+        let Some((mut s, mut pad)) = convert_list(&dir, volume, false) else { continue };
         let sys = title(&s).unwrap().demo.save_sys();
         let (first, second) = (sys.record_prev(0), sys.record_prev(1));
-        assert_eq!((first.status, first.clear_flag, first.name()), (1, 1, &b"Haru"[..]));
+        assert_eq!((first.status, first.clear_flag, first.name()), (1, 1, name));
         assert_eq!((second.status, second.clear_flag), (1, 0));
         // The second save: OK does nothing; back up to the first.
         tap(&mut s, &mut pad, Buttons::DOWN);
-        tap(&mut s, &mut pad, Buttons::CROSS);
+        tap(&mut s, &mut pad, confirm(volume));
         run(&mut s, &mut pad, 0..10, &[]);
         assert_eq!(title(&s).unwrap().demo.save_sys().result, LOAD_SELECT, "a save that has not cleared Infection");
         tap(&mut s, &mut pad, Buttons::UP);
         let save = convert_chosen(&mut s, &mut pad);
 
-        assert_eq!(save.cstr(offset::PL_NAME, 24), b"Haru");
+        assert_eq!(save.cstr(offset::PL_NAME, 24), name);
         assert_eq!(save.clear_flag(), 1);
         assert!((4_000_000..4_000_000 + 120).contains(&save.play_time()), "{}", save.play_time());
         assert_eq!(save.event_flag(100) & EVENT_DONE, EVENT_DONE, "ccStartEventConvert");
         assert_eq!(save.u8(offset::NEW_GAME_FLAG), 2, "ConvGame");
         assert_eq!(save.i16(by_id::spc_param(0) + offset::SPC_LEVEL), 42, "Kite carried");
         assert_eq!(save.i16(by_id::spc_param(1) + offset::SPC_LEVEL), 33, "a party member carried");
-        let row = &piney_data::tables::newgame::of(Volume::Mut).chars[2];
+        let row = &piney_data::tables::newgame::of(volume).chars[2];
         assert_eq!(save.i16(by_id::spc_param(2) + offset::SPC_LEVEL), row.base.level, "back to charTbl");
         assert_eq!(save.i16(by_id::item_list(2)), -1, "its items emptied");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// A carried save goes on into the second game's first event, which opens as
+/// event 100 is done and begins before the player can save: from then on the
+/// save tells its own game ([`SaveData::story`]).
+#[test]
+fn a_carried_save_goes_on_into_the_second_games_story() {
+    for (prev, volume) in [(Volume::Inf, Volume::Mut), (Volume::InfJp, Volume::MutJp)] {
+        if ![prev, volume].into_iter().all(piney_data::store::has_tables) {
+            eprintln!("skipped: no tables of {volume}");
+            continue;
+        }
+        let dir = empty_card();
+        let mut cleared = SaveState::fresh().save;
+        cleared.set_u8(offset::CLEAR_FLAG, 1);
+        save_to(&dir, prev, 0, &cleared);
+        let Some((mut s, mut pad)) = convert_list(&dir, volume, true) else { continue };
+        let save = convert_chosen(&mut s, &mut pad);
+        assert_eq!(save.story(), Game::Infection, "{volume}: before its first event");
+        let begun = |s: &mut Session| s.save_mut().is_some_and(|save| save.event_flag(101) != 0);
+        let frames = (0..20_000).take_while(|_| {
+            press(&mut s, &mut pad, Buttons::NONE);
+            !begun(&mut s)
+        });
+        assert!(frames.count() < 20_000, "{volume}: event 101 does not begin: {}", Mode::title(&s));
+        assert_eq!(s.save_mut().unwrap().story(), Game::Mutation, "{volume}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

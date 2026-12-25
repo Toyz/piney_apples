@@ -1976,7 +1976,7 @@ impl Launcher {
                     .min_w_0()
                     .text_size(px(15.))
                     .text_color(theme::muted_light())
-                    .child("Drop your .hack disc images (.iso) here, or add them: the four North American volumes, or Japan's first."),
+                    .child("Drop your .hack disc images (.iso) here, or add them: the four North American volumes, or Japan's first two."),
             )
             .child(
                 div()

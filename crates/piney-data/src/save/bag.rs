@@ -337,8 +337,8 @@ mod tests {
     }
 
     /// The discs' own tables: Infection's rows, and from Mutation on one
-    /// more twin blade, heavy axe and staff; Japan's first disc has fewer
-    /// of the scrolls, talismans and equipment.
+    /// more twin blade, heavy axe and staff; Japan's first two have fewer of
+    /// the weapons, the first of the scrolls, talismans and armor as well.
     #[test]
     fn each_disc_has_its_order() {
         for v in Volume::PLAYED.into_iter().filter(|&v| crate::store::has_tables(v)) {
@@ -346,8 +346,12 @@ mod tests {
             if v.later() {
                 (want[5].1, want[8].1, want[10].1) = (83, 76, 77);
             }
-            if v.first() {
-                let rows = [23, 3, 72, 30, 22, 76, 69, 90, 68, 67, 68, 68, 67, 66, 67];
+            let japans = match v {
+                Volume::InfJp => Some([23, 3, 72, 30, 22, 76, 69, 90, 68, 67, 68, 68, 67, 66, 67]),
+                Volume::MutJp => Some([24, 3, 72, 34, 22, 81, 75, 95, 73, 72, 74, 69, 68, 67, 68]),
+                _ => None,
+            };
+            if let Some(rows) = japans {
                 want = std::array::from_fn(|k| (ORDER[k].0, rows[k]));
             }
             assert_eq!(category_order(v), want, "{v}");

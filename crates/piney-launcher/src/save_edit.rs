@@ -724,7 +724,7 @@ mod tests {
     use super::testing::{fresh, put, rules, scratch};
     use super::*;
 
-    const PARTS: [Volume; 3] = [Volume::Inf, Volume::Mut, Volume::InfJp];
+    const PARTS: [Volume; 4] = [Volume::Inf, Volume::Mut, Volume::InfJp, Volume::MutJp];
 
     /// The bytes of a character's own record, and its skills.
     fn spc(id: usize) -> Range<usize> {
@@ -885,7 +885,7 @@ mod tests {
             assert_eq!(e.range(Field::Level(0)), (1, 99));
             assert_eq!(e.range(Field::MaxHp(0)), (1, 9999));
             assert_eq!(e.range(Field::DrainCount), (0, 10000));
-            let cap = if v.later() { 500 } else { 250 };
+            let cap = 250 * i64::from(v.number());
             assert_eq!(e.range(Field::Friendship(m)), (0, cap), "{v}'s friendship cap");
             assert_eq!(e.range(Field::PlayTime).1, i64::from(PLAY_TIME_LIMIT - 1) / 60);
             e.set(Field::Exp(0), 400);

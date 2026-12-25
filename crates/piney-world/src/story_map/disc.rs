@@ -727,7 +727,13 @@ mod tests {
     use crate::systems::clouds::Clouds;
     use crate::systems::statics::StaticModels;
     use piney_battle::rand::Genrand;
+    use piney_data::archive::Archive;
     use piney_data::volume::Volume;
+
+    /// The second game's disc of each region.
+    fn discs() -> impl Iterator<Item = (std::sync::Arc<Archive>, Volume)> {
+        [Volume::Mut, Volume::MutJp].into_iter().filter_map(|v| Some((crate::town::tests::archive_of(v.dir())?, v)))
+    }
 
     fn disc(a: &StoryArea) -> &Disc {
         a.systems().get::<Disc>().unwrap()
@@ -743,121 +749,131 @@ mod tests {
     /// 2.0, and the party's centre on.
     #[test]
     fn the_disc_of_field_9() {
-        let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
-        let a = made(&archive, Volume::Mut, &DISC_9, 0, 0);
-        let name = |o: u32| a.core.file.ccs.object_name(o).unwrap().to_string();
-        let models = a.systems().get::<StaticModels>().unwrap();
-        assert_eq!(models.len(), 1);
-        assert_eq!(name(models[0].model), names::MDL_SE1_6FLO1);
-        assert_eq!(models[0].pass, DrawPass::Floor);
-        let objects = a.systems().get::<StaticObjects>().unwrap();
-        assert_eq!((objects.len(), objects[0].pass), (1, DrawPass::Obj));
-        assert_eq!(a.core.lights.lights.len(), 1);
-        // The disc's own omni light (`ANM_se1_6ob1a`'s `LGT_omn01`): the
-        // STATICOBJECT's `SetLightEnv(1)` puts it in the group, 100 below
-        // the disc, full to 600 and nothing past 1200.
-        let disc_light: Vec<_> = objects.lights().collect();
-        assert_eq!(disc_light.len(), 1);
-        let piney_data::light::Kind::Omni { pos, far } = disc_light[0].kind else { panic!("{disc_light:?}") };
-        let place = ee::apply(&objects[0].root, [0, 0, ee::k(-100.0), ONE]);
-        assert_eq!((pos, far.start, far.end), (place, ee::k(600.0), ee::k(1200.0)));
-        assert_eq!(disc(&a).cnt, 2);
-        assert!(disc(&a).play.is_some() && disc(&a).dummy.is_some());
-        assert!(!a.core.hits.models.is_empty(), "the disc's Hit chunk");
-        assert!(a.core.hits.models.iter().all(|h| name(h.object) == "HIT_se1_6ob1hit"));
-        let r = rocks(&a);
-        assert_eq!(r.rocks.len(), FLOAT_ROCKS);
-        let cells: std::collections::BTreeSet<(u32, u32)> = r.rocks.iter().map(|r| (r.x, r.y)).collect();
-        assert_eq!(cells.len(), FLOAT_ROCKS, "a cell each");
-        assert!(cells.iter().all(|&(x, y)| !((3..7).contains(&x) && (3..7).contains(&y))));
-        assert!(r.rocks.iter().all(|r| (90..240).contains(&r.life) && r.cnt == 0));
-        assert_eq!(a.systems().get::<Clouds>().unwrap().clouds.len(), 25);
-        assert_eq!(a.core.start[3], 0x4000_0000);
-        assert_eq!(a.trans_center(), Some(a.core.start));
-        let (leader, facing, others) = a.start_positions();
-        assert_eq!(facing, 0x4000_0000);
-        assert_eq!(others[2][1], ee::add(0x4396_0000, leader[1]));
+        for (archive, volume) in discs() {
+            let a = made(&archive, volume, &DISC_9, 0, 0);
+            let name = |o: u32| a.core.file.ccs.object_name(o).unwrap().to_string();
+            let models = a.systems().get::<StaticModels>().unwrap();
+            assert_eq!(models.len(), 1);
+            assert_eq!(name(models[0].model), names::MDL_SE1_6FLO1);
+            assert_eq!(models[0].pass, DrawPass::Floor);
+            let objects = a.systems().get::<StaticObjects>().unwrap();
+            assert_eq!((objects.len(), objects[0].pass), (1, DrawPass::Obj));
+            assert_eq!(a.core.lights.lights.len(), 1);
+            // The disc's own omni light (`ANM_se1_6ob1a`'s `LGT_omn01`): the
+            // STATICOBJECT's `SetLightEnv(1)` puts it in the group, 100 below
+            // the disc, full to 600 and nothing past 1200.
+            let disc_light: Vec<_> = objects.lights().collect();
+            assert_eq!(disc_light.len(), 1);
+            let piney_data::light::Kind::Omni { pos, far } = disc_light[0].kind else { panic!("{disc_light:?}") };
+            let place = ee::apply(&objects[0].root, [0, 0, ee::k(-100.0), ONE]);
+            assert_eq!((pos, far.start, far.end), (place, ee::k(600.0), ee::k(1200.0)));
+            assert_eq!(disc(&a).cnt, 2);
+            assert!(disc(&a).play.is_some() && disc(&a).dummy.is_some());
+            assert!(!a.core.hits.models.is_empty(), "the disc's Hit chunk");
+            assert!(a.core.hits.models.iter().all(|h| name(h.object) == "HIT_se1_6ob1hit"));
+            let r = rocks(&a);
+            assert_eq!(r.rocks.len(), FLOAT_ROCKS);
+            let cells: std::collections::BTreeSet<(u32, u32)> = r.rocks.iter().map(|r| (r.x, r.y)).collect();
+            assert_eq!(cells.len(), FLOAT_ROCKS, "a cell each");
+            assert!(cells.iter().all(|&(x, y)| !((3..7).contains(&x) && (3..7).contains(&y))));
+            assert!(r.rocks.iter().all(|r| (90..240).contains(&r.life) && r.cnt == 0));
+            assert_eq!(a.systems().get::<Clouds>().unwrap().clouds.len(), 25);
+            assert_eq!(a.core.start[3], 0x4000_0000);
+            assert_eq!(a.trans_center(), Some(a.core.start));
+            let (leader, facing, others) = a.start_positions();
+            assert_eq!(facing, 0x4000_0000);
+            assert_eq!(others[2][1], ee::add(0x4396_0000, leader[1]));
+        }
     }
 
     /// The ride: each frame the disc steps (twice: `Draw`'s and the
-    /// ride's), lands where the path was the frame before, its hits and
-    /// the party's centre with it; the rocks fade in, rise and start again
+    /// ride's), lands where the path was the frame before (on Japan's disc
+    /// once, and where the path stood), its hits and the party's centre with
+    /// it; the rocks fade in, rise and start again
     /// on a free cell; the run ends at the animation's end (`move` 0).
     #[test]
     fn the_disc_rides_to_its_end() {
-        let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
-        let mut cc = Genrand::default();
-        let mut a = made(&archive, Volume::Mut, &DISC_9, 0, 0);
-        let cams = crate::camera::CamList::default();
-        let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        let first = a.trans_center().unwrap();
-        let mut prev = disc(&a).disc_prev;
-        let mut frames = 0;
-        let mut restarted = 0;
-        while disc(&a).moving && frames < 5000 {
-            let lives: Vec<i32> = rocks(&a).rocks.iter().map(|r| r.life).collect();
-            a.step(&v, true, Some(&mut cc));
-            frames += 1;
-            assert_eq!(a.trans_center(), Some(prev), "the centre lags the path by a frame");
-            assert_eq!(a.systems().get::<StaticObjects>().unwrap()[0].pos, prev);
-            prev = disc(&a).disc_prev;
-            restarted += lives.iter().filter(|&&l| l == 1).count();
-            let kinds: Vec<Kind> =
-                a.frame().iter().filter_map(|d| if let Drawn::Piece(k, _) = d { Some(*k) } else { None }).collect();
-            assert!(kinds.contains(&Kind::Objects));
-            assert_eq!(kinds.iter().filter(|&&k| k == Kind::Sky).count(), 4);
+        for (archive, volume) in discs() {
+            let mut cc = Genrand::default();
+            let mut a = made(&archive, volume, &DISC_9, 0, 0);
+            let cams = crate::camera::CamList::default();
+            let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
+            let first = a.trans_center().unwrap();
+            let mut prev = disc(&a).disc_prev;
+            let mut frames = 0;
+            let mut restarted = 0;
+            while disc(&a).moving && frames < 5000 {
+                let lives: Vec<i32> = rocks(&a).rocks.iter().map(|r| r.life).collect();
+                let at = if volume == Volume::MutJp { disc(&a).disc_place() } else { prev };
+                a.step(&v, true, Some(&mut cc));
+                frames += 1;
+                assert_eq!(a.trans_center(), Some(at), "{volume}: the centre lags the path by a frame");
+                assert_eq!(a.systems().get::<StaticObjects>().unwrap()[0].pos, at);
+                prev = disc(&a).disc_prev;
+                restarted += lives.iter().filter(|&&l| l == 1).count();
+                let kinds: Vec<Kind> =
+                    a.frame().iter().filter_map(|d| if let Drawn::Piece(k, _) = d { Some(*k) } else { None }).collect();
+                assert!(kinds.contains(&Kind::Objects));
+                assert_eq!(kinds.iter().filter(|&&k| k == Kind::Sky).count(), 4);
+            }
+            assert!(!disc(&a).moving, "the run ends");
+            assert!(frames > 10, "{frames}");
+            assert_ne!(a.trans_center().unwrap(), first, "the disc moved");
+            assert!(restarted > 0, "a rock lived out its life");
+            let r = rocks(&a);
+            let cells: std::collections::BTreeSet<(u32, u32)> = r.rocks.iter().map(|r| (r.x, r.y)).collect();
+            assert_eq!(cells.len(), FLOAT_ROCKS);
+            assert!(r.rocks.iter().all(|x| r.grid[x.x as usize][x.y as usize] == 1));
         }
-        assert!(!disc(&a).moving, "the run ends");
-        assert!(frames > 10, "{frames}");
-        assert_ne!(a.trans_center().unwrap(), first, "the disc moved");
-        assert!(restarted > 0, "a rock lived out its life");
-        let r = rocks(&a);
-        let cells: std::collections::BTreeSet<(u32, u32)> = r.rocks.iter().map(|r| (r.x, r.y)).collect();
-        assert_eq!(cells.len(), FLOAT_ROCKS);
-        assert!(r.rocks.iter().all(|x| r.grid[x.x as usize][x.y as usize] == 1));
     }
 
     /// `DrawBG`'s scroll is the executable's: 1.0 at its first use, then on
-    /// from where the last disc field left it.
+    /// from where the last disc field left it. Japan's Vol. 2 has none.
     #[test]
     fn the_discs_scroll_is_the_executables() {
         use crate::systems::scrolls::Scrolls;
-        let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
-        let cams = crate::camera::CamList::default();
-        let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        let mut a = made(&archive, Volume::Mut, &DISC_9, 0, 0);
-        a.step(&v, true, None);
-        let first = a.systems().get::<Scrolls>().unwrap().v[0];
-        assert_eq!(first, ee::sub(ONE, 0x3b44_9ba6));
-        let s = a.state.main.statics;
-        assert_eq!((s.disc_bg, s.disc_bg_used), (first, true));
-        let mut b = made(&archive, Volume::Mut, &DISC_10, 0, 0);
-        b.state.main.statics = s;
-        b.step(&v, true, None);
-        assert_eq!(b.systems().get::<Scrolls>().unwrap().v[0], ee::sub(first, 0x3b44_9ba6));
+        for (archive, volume) in discs() {
+            let cams = crate::camera::CamList::default();
+            let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
+            let mut a = made(&archive, volume, &DISC_9, 0, 0);
+            a.step(&v, true, None);
+            let first = a.systems().get::<Scrolls>().unwrap().v[0];
+            if volume == Volume::MutJp {
+                assert_eq!((first, a.state.main.statics.disc_bg_used), (0, false), "its clouds stand still");
+                continue;
+            }
+            assert_eq!(first, ee::sub(ONE, 0x3b44_9ba6));
+            let s = a.state.main.statics;
+            assert_eq!((s.disc_bg, s.disc_bg_used), (first, true));
+            let mut b = made(&archive, volume, &DISC_10, 0, 0);
+            b.state.main.statics = s;
+            b.step(&v, true, None);
+            assert_eq!(b.systems().get::<Scrolls>().unwrap().v[0], ee::sub(first, 0x3b44_9ba6));
+        }
     }
 
     /// Fields 10 and 11 stop at their stages until Kyvia's `Move`.
     #[test]
     fn the_later_discs_stop_at_their_stages() {
-        let Some(archive) = crate::town::tests::archive_of("mutation") else { return };
-        let mut cc = Genrand::default();
-        let mut a = made(&archive, Volume::Mut, &DISC_10, 0, 0);
-        let cams = crate::camera::CamList::default();
-        let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
-        let mut n = 0;
-        while disc(&a).moving && n < 2000 {
+        for (archive, volume) in discs() {
+            let mut cc = Genrand::default();
+            let mut a = made(&archive, volume, &DISC_10, 0, 0);
+            let cams = crate::camera::CamList::default();
+            let v = MapView::new(&cams, &crate::systems::NO_SCREEN);
+            let mut n = 0;
+            while disc(&a).moving && n < 2000 {
+                a.step(&v, true, Some(&mut cc));
+                n += 1;
+            }
+            assert!(!disc(&a).moving);
+            assert!((disc(&a).play.as_ref().unwrap().time >> 8) >= 420);
+            a.signal(Signal::DiscMove);
+            assert_eq!(disc(&a).cnt, 1);
             a.step(&v, true, Some(&mut cc));
-            n += 1;
+            assert!(disc(&a).moving, "on to 800");
+            a.signal(Signal::DiscMove);
+            a.signal(Signal::DiscMove);
+            assert_eq!(disc(&a).cnt, 2, "held at the last stage");
         }
-        assert!(!disc(&a).moving);
-        assert!((disc(&a).play.as_ref().unwrap().time >> 8) >= 420);
-        a.signal(Signal::DiscMove);
-        assert_eq!(disc(&a).cnt, 1);
-        a.step(&v, true, Some(&mut cc));
-        assert!(disc(&a).moving, "on to 800");
-        a.signal(Signal::DiscMove);
-        a.signal(Signal::DiscMove);
-        assert_eq!(disc(&a).cnt, 2, "held at the last stage");
     }
 }

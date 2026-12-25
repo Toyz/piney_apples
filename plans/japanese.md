@@ -1,6 +1,6 @@
 # The Japanese discs
 
-Status: steps 1 to 5 done, Vol. 1 ships. Written 2026-12-23.
+Status: steps 1 to 5 done for Vols. 1 and 2. Written 2026-12-23.
 
 The port plays the four North American discs. This adds the four Japanese
 ones, with the game each of them is, not the American game with Japanese
@@ -89,8 +89,8 @@ and a mix is refused, so a Japanese build is made from Japanese discs alone:
 
 1. **Which disc.** Done. `Volume` as above; the eight discs detected; the
    builder and the launcher name a Japanese disc, and a build refuses a mix of
-   regions. `Volume::PLAYED` is the American four and Japan's Vol. 1; the
-   other three are named and refused as not supported yet. The launcher keeps
+   regions. `Volume::PLAYED` is the American four and Japan's first two; the
+   other two are named and refused as not supported yet. The launcher keeps
    a build for each region ([its pages](../docs/port/launcher.md)).
 2. **Vol. 1's tables.** Done: every group read, or empty where Vol. 1 has no
    such thing, from its own disc alone ([what they
@@ -161,12 +161,13 @@ A volume ships when its step 5 is done. Until then its disc is refused.
   gate hack's stream, which has no scene of the crisis
   ([music](../docs/engine/japanese-vol1.md#music)).
 
-For step 6: Vol. 2's rules are read and ported
-([how Japanese Vol. 2 differs](../docs/engine/japanese-vol2.md)). A volume starts
-with `tools/fold.py sort`, which says whose code each function is, and
+For step 6: Vol. 2 is done, from its tables to its staff roll
+([how it differs](../docs/engine/japanese-vol2.md)). A volume starts with
+`tools/fold.py sort`, which says whose code each function is, and
 `tools/fold.py diff` for those that are its own. Vol. 3 has 544 of those in
-5,501, 112 of them American Mutation's; Vol. 4 has no symbols and needs the names
-carried to it first. Each volume has its own numbers for its scenes. What a scene's set-up does with the save
+5,501, 112 of them American Mutation's; Vol. 4 has no symbols and needs the
+names carried to it first. Each volume has its own numbers for its scenes. What a
+scene's set-up does with the save
 (`ccSetupGameCtrl` and what it calls in `ccSaveData`) is easy to miss: no class
 of the field overlay holds it.
 
