@@ -17,7 +17,7 @@ use piney_probe::{Command, Rest};
 fn code_json(t: &AreaTables, r: &AreaCode, crisis: bool) -> String {
     let a = r.attrs;
     // The harness sets the crisis byte, not a later volume's flag.
-    let dt = r.dungeon_type(t, t.dungeon_rule().save_flag_of_crisis(crisis));
+    let dt = r.dungeon_type(t, area::AreaFlags::in_crisis(crisis));
     format!(
         "{{\"a\":{},\"b\":{},\"c\":{},\"code\":{},\"fieldSeed\":{},\"dungeonSeed\":[{},{},{}],\"fieldType\":{},\
          \"dungeonSize\":{},\"weather\":{},\"ground\":{},\"object\":{},\"areaLevel\":{},\"enemyOfs\":{},\

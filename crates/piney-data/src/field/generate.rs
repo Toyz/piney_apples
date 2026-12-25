@@ -300,7 +300,8 @@ impl Gen<'_> {
     /// its centre on the heights as they are now.
     fn place(&mut self, kind: Kind, index: usize, info: &'static ObjectInfo, x: u32, y: u32, level: bool) {
         let (pos, cell) = self.set_position(x, y, info.w, info.h);
-        let z = if level { ZERO } else { render::get_height(&self.map, &self.check3, pos[0], pos[1]) };
+        let chips = render::Chips { check: &self.check, check3: &self.check3, mnt: &self.mnt };
+        let z = if level { ZERO } else { render::get_height(&self.map, &chips, pos[0], pos[1]) };
         self.objects.push(Object { kind, index, info, x, y, w: info.w, h: info.h, pos, cell, level, z });
     }
 

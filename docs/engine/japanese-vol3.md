@@ -184,7 +184,4 @@ Every harness that runs the disc's own code beside the port takes
 
 ## Unknown
 
-- The [crisis](dungeon.md) is told apart here by `crisis == 1` in each place that
-  asks, as on Mutation, and the port still turns it into hack flag 3.
-- `StreamMenu` draws the party into some streams with a fog and a flash the port
-  lacks.
+Nothing.

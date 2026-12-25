@@ -10,7 +10,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use piney_data::area::AreaTables;
+use piney_data::area::{AreaFlags, AreaTables};
 use piney_data::volume::Volume;
 use piney_input::Raw;
 use piney_world::area::SceneTarget;
@@ -183,7 +183,7 @@ fn tobj_fields_of(disc_name: &str, dir: &str) {
     let tables = piney_data::field::tables_of(volume);
     for server in 0..5 {
         let Some(words) = words_where(t, server, |c| {
-            let wm = WorldMan::from_code(c, t, false, false);
+            let wm = WorldMan::from_code(c, t, AreaFlags::default());
             if wm.field_type == 4 || piney_world::field::ambient::get_weather(wm.field_type, wm.weather) >= 2 {
                 return false;
             }
@@ -267,25 +267,28 @@ fn dungeons_of(disc_name: &str, dir: &str) {
     for ty in 0..10u8 {
         let lake = ty >= 8;
         let found = (0..5).find_map(|server| {
-            words_where(t, server, |c| (c.attrs.field_type == 4) == lake && c.dungeon_type(t, false)[0] == ty)
-                .map(|w| (server, w))
+            words_where(t, server, |c| {
+                (c.attrs.field_type == 4) == lake && c.dungeon_type(t, AreaFlags::default())[0] == ty
+            })
+            .map(|w| (server, w))
         });
         let Some((server, words)) = found else { continue };
         runs.push((format!("{disc_name}-d{ty}"), server, false, words));
         if lake {
             let night = (0..5).find_map(|server| {
                 words_where(t, server, |c| {
-                    c.attrs.field_type == 4 && c.attrs.weather == 2 && c.dungeon_type(t, false)[0] == ty
+                    c.attrs.field_type == 4 && c.attrs.weather == 2 && c.dungeon_type(t, AreaFlags::default())[0] == ty
                 })
                 .map(|w| (server, w))
             });
             if let Some((server, words)) = night {
                 runs.push((format!("{disc_name}-d{ty}-night"), server, false, words));
             }
-            let flag = piney_data::area::AreaTables::dungeon_rule(t).save_flag_of_crisis(true);
             let hacked = (0..5).find_map(|server| {
-                words_where(t, server, |c| c.attrs.field_type == 4 && c.dungeon_type(t, flag)[0] == ty)
-                    .map(|w| (server, w))
+                words_where(t, server, |c| {
+                    c.attrs.field_type == 4 && c.dungeon_type(t, AreaFlags::in_crisis(true))[0] == ty
+                })
+                .map(|w| (server, w))
             });
             if let Some((server, words)) = hacked {
                 runs.push((format!("{disc_name}-d{ty}-hack"), server, true, words));

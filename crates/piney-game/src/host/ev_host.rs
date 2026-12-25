@@ -790,7 +790,8 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
 
     /// The first play pass's end (`ccThEvent`, main 0x001b5eb0): with
     /// `WORLD_MAN.hackFlag` 3 `ccMenu.interNoiz = 1`. `GO` sets `hackFlag`
-    /// 3 for a hacked area and any area in the crisis (a town keeps it).
+    /// 3 for a hacked area, and up to America's Infection for any area in
+    /// the crisis (a town keeps it).
     fn play_pass_done(&mut self) {
         let noise = self.world.menu_noise();
         self.st.log(format!("play_pass_done{}", if noise { " noise 1" } else { "" }));

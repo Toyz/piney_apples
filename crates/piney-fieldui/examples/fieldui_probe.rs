@@ -129,6 +129,12 @@ enum Req {
         frame: usize,
         menu: i16,
     },
+    /// A boss's call for `StreamMenu`: `streamNum`, `streamFlag`.
+    Stream {
+        frame: usize,
+        num: i16,
+        flag: i16,
+    },
     Ban {
         frame: usize,
         on: bool,
@@ -469,6 +475,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut save = SaveState::fresh_with(&init_text);
     let mut pads: HashMap<usize, (u32, u32)> = HashMap::new();
     let mut opens: HashMap<usize, i16> = HashMap::new();
+    let mut streams: HashMap<usize, (i16, i16)> = HashMap::new();
+    let mut stream_menu = false;
     let mut bans: HashMap<usize, bool> = HashMap::new();
     let mut noises: HashMap<usize, i32> = HashMap::new();
     type Msg = (i32, Option<Vec<u8>>, [Option<Vec<u8>>; 3]);
@@ -588,6 +596,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Req::Open { frame, menu } => {
                 opens.insert(frame, menu);
+            }
+            Req::Stream { frame, num, flag } => {
+                streams.insert(frame, (num, flag));
             }
             Req::Ban { frame, on } => {
                 bans.insert(frame, on);
@@ -854,6 +865,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if movie_end == Some(fr) {
                         if ui.book_on() {
                             ui.book_stream_done();
+                        } else if std::mem::take(&mut stream_menu) {
+                            ui.stream_menu_done();
                         } else {
                             ui.drain_movie_done();
                         }
@@ -914,6 +927,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     if let Some(&v) = noises.get(&fr) {
                         ui.noise(v);
+                    }
+                    if let Some(&(num, flag)) = streams.get(&fr) {
+                        ui.open_stream_menu(num, flag);
                     }
                     if let Some(&num) = opens.get(&fr) {
                         ui.open_menu(num);
@@ -1284,9 +1300,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 movie_end = Some(fr + movie_len);
                                 format!("[\"drain_movie\",{num}]")
                             }
-                            // Menu 74's stream and ccThStrParty: the boss's, not
-                            // traced by the menus' harness.
-                            Request::StreamMenu(num) => format!("[\"stream_menu\",{num}]"),
+                            Request::StreamMenu(num) => {
+                                stream_menu = true;
+                                movie_end = Some(fr + movie_len);
+                                format!("[\"drain_movie\",{num}]")
+                            }
                             Request::BookStream(Some(cover)) => {
                                 movie_end = Some(fr + movie_len);
                                 format!("[\"drain_movie\",{}]", cover.stream)

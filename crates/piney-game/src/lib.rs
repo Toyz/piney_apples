@@ -1556,8 +1556,8 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
         // Straight into The World on a new game's save (NewGame(0) over
         // ccSaveData::Init), the player named Kite: `world` in Mac Anu, `world:N` in
         // Root Town N (`saveData.lastTown`), `field:N` in story area N's field (as
-        // event 2's `area` and `scene` leave it for 14); `field:N/TYPE,ROW[,HACK
-        // [,SEED]]` with another field's type, weather row, hack flag and seed.
+        // event 2's `area` and `scene` leave it for 14); `field:N/TYPE,ROW[,SEED]`
+        // with another field's type, weather row and seed.
         "world" | "field" | "dungeon" => {
             let mut disc = crate::open_disc(&o.iso).map_err(|e| format!("{}: {e}", o.iso.display()))?;
             // The event task as a new game brings it here (the boot, the
@@ -1604,8 +1604,7 @@ fn make_mode(name: &str, assets: &mut Assets, o: &Options) -> Result<Box<dyn Mod
                     let [ty, row, ..] = v[..] else { return Err(format!("{kind}:{arg}/{look}: want TYPE,ROW")) };
                     w.field_type = ty;
                     w.weather = row;
-                    w.hack = v.get(2).copied().unwrap_or(w.hack);
-                    w.field_seed = v.get(3).copied().unwrap_or(w.field_seed);
+                    w.field_seed = v.get(2).copied().unwrap_or(w.field_seed);
                 }
                 scene.change_scene(SceneTarget::field(town, n), &mut state.save);
                 // The dungeon as its entrance leaves it: ChangeArea(2, 0).

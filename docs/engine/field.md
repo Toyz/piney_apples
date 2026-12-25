@@ -128,7 +128,10 @@ ground.
 **Object heights.** `WORLD::GetHeight` casts a segment from z 2500 down to
 −1200 into the two triangles of the point's 600-unit cell, using
 `collisionLP` with 0.001 edge slack. It returns −500 on a hidden chip and −1
-on a miss. An object's z is that query at the moment it is placed; the
+on a miss. The cells wrap at the field's edge but the chip does not, so a
+point beyond the edge (what stands near it is drawn at the copy nearest the
+player) is asked of the grid beside `check3`: `check2` before it, `mnt` after
+it, where a hill's chip counts as a hidden one (worklog 753). An object's z is that query at the moment it is placed; the
 entrance, the lake, type 1's tree rows and levelled objects get 0 instead.
 
 **Around the player** (*read*). The field is a torus 48,000 units (80 cells)
@@ -154,7 +157,8 @@ carry from field to field.
 
 **Field file** (*read*, gcmn 0x005a4fd4). `WORLD::Init` reads the field's
 own file into +0x6148: `fieldccs[type]` (`field_a` ..) when `isHacked` is
-2, `fieldccs2[type]` (`field_a1` ..) otherwise. `FIELD::SetCCS` takes its
+2, `fieldccs2[type]` (`field_a1` ..) otherwise. The crisis alone does not
+change it where the areas read the crisis themselves (below). `FIELD::SetCCS` takes its
 ground, cover and object models from it, each `SNOW` its effects, the
 minimap its texture; the port loads it by `Weather::file` (worklog 571).
 
@@ -168,6 +172,17 @@ minimap its texture; the port loads it by `Weather::file` (worklog 571).
   `p`), three data layers and the mountains into +0x60b0-0x60c0, its light
   and fog from `BGTBL2` too. Field type 6 adds an aurora
   (`CMP_sfh7aur{weather+1}`, +0x60c4). Type 4 has no hacked background.
+- **The crisis.** Up to America's Infection (but for Japan's Vol. 1, whose
+  areas do not know it) `GO` makes it hack flag 3. From Japan's Vol. 3 on
+  the flag stays 2 and the area's own code reads `saveData.crisis`: a
+  field then has the hacked background, its light and `DrawBG`'s hacked
+  drawing, no lens flare, and the fog of a third table, `BGTBL3` (right
+  after the other two, `Backgrounds::rows3`), while its own file, the
+  dungeon types and the menu stay a plain area's. A hacked field keeps
+  `BGTBL2`'s fog (worklog 753).
+- **After the ending.** Event 314's flag (`saveData+0x5ec8` bit 62, set by
+  Quarantine's ending, read from America's Mutation on) holds the hack flag
+  at 2 for every area, story areas included, and hides the `FIREFLY`s.
 - `DrawBG` (0x005a7ef0) draws them about `WORLD`'s centre (+0x6140) at
   z 0, on `WORLD_MAN`'s layers +0x494 to +0x4a4 (priorities -100 to -60).
   Plain: `BgMatName`'s V is written from `v$4519`, which then goes on by
@@ -269,7 +284,8 @@ layer 3        DrawEffect:
                  512 x 512 ccMask of the 128 x 128 texture, its colour's
                  alpha 0x60) drifting right across the screen
   the fireflies  night, hacked, or type 9: type 9's FIREFLY2s (none in
-                 rain), else the 5 FIREFLYs
+                 rain), else the 5 FIREFLYs (Generate makes them in the
+                 crisis by day too, where nothing moves or draws them)
 layer 5        TOBJ Move, Draw; BIRD Move, Draw
 layer 3        the lens flare (CheckLensFlare): LENSFLARE::Draw(bg,
                DMY_<x>lig_<b+1>point, 1)
@@ -397,7 +413,7 @@ turns and its material writes), its calls in order (the puffs, the sounds
 with TOBJ's hum, the flash) and the counts of `fieldrand` and `ccRand`.
 120 cases of 1,000 frames, and type 6's 12 of 3,400 (past the turns'
 wrap): 0 mismatches (worklog 480).
-`piney-game --mode field:14/TYPE,ROW[,HACK[,SEED]]` shows another field's
+`piney-game --mode field:14/TYPE,ROW[,SEED]` shows another field's
 weather over story area 14.
 
 ## EE floating point

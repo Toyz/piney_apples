@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::area::AreaFlags;
 use piney_data::iso::Iso;
 use piney_data::names;
 use piney_data::save::offset;
@@ -23,6 +24,7 @@ use piney_input::Pad;
 use piney_render::Frame;
 use piney_world::area::WorldMan;
 use piney_world::carry::Carry;
+use piney_world::draw::Target;
 use piney_world::event::talk::{self, TalkRequest};
 use piney_world::story_map::StoryRequest;
 use piney_world::world::CharId;
@@ -1219,16 +1221,15 @@ impl AreaMode {
     /// movie, `StreamMenu`'s): the menu task waits for its end
     /// ([`Self::movie_done`]).
     fn start_movie(&mut self, num: i32) {
+        use crate::host::stream::{FileList, StreamPlayer};
         self.str_party = None;
+        let iso = self.stream.iso.as_deref().unwrap_or(Path::new(""));
+        let (volume, events) = (self.world.volume(), &mut self.events);
         let started = match (usize::try_from(num), self.stream.data.as_deref()) {
-            (Ok(n), Some(data)) => crate::host::stream::StreamPlayer::drain(
-                self.stream.iso.as_deref().unwrap_or(Path::new("")),
-                data,
-                n,
-                self.world.state_mut(),
-                crate::host::stream::FileList::Field,
-                &mut self.events,
-            ),
+            (Ok(n), Some(data)) if self.stream_menu => {
+                StreamPlayer::menu(iso, data, n, self.world.state_mut(), volume, events)
+            }
+            (Ok(n), Some(data)) => StreamPlayer::drain(iso, data, n, self.world.state_mut(), FileList::Field, events),
             _ => Err(format!("stream {num}: no DATA.BIN")),
         };
         match started {
@@ -1262,12 +1263,21 @@ impl AreaMode {
         if let Some(p) = &mut self.drain_movie {
             let enemy = &mut self.drain_enemy;
             let party = &mut self.str_party;
+            // StreamMenu's flash of Corbenik's 106 (scFadeDef->EntryFlash3
+            // at its frame 390), from Japan's Vol. 3 on.
+            let flashes = self.stream_menu && self.world.volume().after_inf() && self.ui.ctrl.stream_num == 106;
+            let fade_def = &mut self.st.fade_def;
             let mut extra = |ctx: &mut Ctx, scene: &piney_stream::scene::Scene| {
+                if flashes && scene.frame_now == 390 {
+                    fade_def.flash3(1, 4, 1, 0x80ff_ffff);
+                }
                 let lights = |world| piney_stream::draw::lights(scene, world);
                 let to_screen = piney_stream::draw::to_screen(scene);
                 if let Some(p) = party.as_mut() {
                     let dummy = |name: &str| scene.world_named(name).map(|m| piney_data::vu0::to_mat4(&m));
-                    p.draw(&mut ctx.layers, scene.default_layer, to_screen, &lights, &dummy);
+                    let on = Target { layers: &mut ctx.layers, layer: scene.default_layer, to_screen };
+                    p.at_frame(scene.frame_now);
+                    p.draw(on, (scene.frame_now + 1).min(scene.frame_end), &lights, &dummy);
                 }
                 let Some(e) = enemy.as_mut() else { return };
                 // The menu task's switch reads the frame the stream
@@ -1663,7 +1673,7 @@ impl AreaMode {
             }
             // ccThStrParty: StreamMenu's members drawn into its stream.
             R::StrParty(flags) => {
-                self.str_party = Some(self.world.str_party(flags));
+                self.str_party = Some(self.world.str_party(flags, i32::from(self.ui.ctrl.stream_num)));
                 self.st.log(format!("str_party {flags:#x}"));
             }
             // ccThDrainEnemy: the enemy drawn into the movie's scene.
@@ -2146,8 +2156,16 @@ impl Mode for AreaMode {
             }
         }
         // A stream holds the screen: a menu's movie or the gate hack's,
-        // else the scripts'.
-        self.stream.frame.take().or(stream_frame).unwrap_or(frame)
+        // else the scripts'. Over StreamMenu's are the menu's fade and the
+        // screen's flashes, all this frame has with the world hidden.
+        let mut shown = self.stream.frame.take();
+        if self.stream_menu
+            && let Some(f) = &mut shown
+        {
+            f.uploads.append(&mut frame.uploads);
+            f.cmds.append(&mut frame.cmds);
+        }
+        shown.or(stream_frame).unwrap_or(frame)
     }
 
     fn take_events(&mut self) -> Vec<Event> {
@@ -2394,8 +2412,9 @@ impl HostWorld for World {
         self.scene().server
     }
 
-    /// `WORLD_MAN.hackFlag` 3: a hacked area, or any in the crisis (a
-    /// town's `GO` sets it from the crisis byte).
+    /// `WORLD_MAN.hackFlag` 3: a hacked area, or up to America's Infection
+    /// any in the crisis (a town's `GO` sets it from the crisis byte). Not a
+    /// field come back to from its dungeon, for which `GO` leaves it 2.
     fn menu_noise(&self) -> bool {
         self.world_man().hack == 3
     }
@@ -2665,8 +2684,7 @@ pub fn area_tables(disc: &mut Iso) -> Result<&'static piney_data::area::AreaTabl
 pub fn story_world_man(disc: &mut Iso, n: i32, crisis: bool) -> Result<WorldMan, String> {
     let tables = area_tables(disc)?;
     let code = piney_data::area::story_area_code(tables, n, false).ok_or(format!("area {n}: no words make it"))?;
-    let dungeon_flag = tables.dungeon_rule().save_flag_of_crisis(crisis);
-    Ok(WorldMan::from_code(&code, tables, crisis, dungeon_flag))
+    Ok(WorldMan::from_code(&code, tables, AreaFlags::in_crisis(crisis)))
 }
 
 /// Instruction 118 `area n` (`ccEvAreaCodeAdd`, `piney_data::area::ev_area`)
@@ -2681,12 +2699,9 @@ pub fn ev_area_world_man(
     use piney_data::area::EvArea;
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let tables = area_tables(&mut disc)?;
-    let crisis = save.u8(offset::CRISIS) != 0;
-    match piney_data::area::ev_area(tables, n, server, piney_data::area::flag71(save)) {
-        EvArea::Generated(code) => {
-            let dungeon_flag = piney_world::area::dungeon_flag(tables, save);
-            Ok(Some(WorldMan::from_code(&code, tables, crisis, dungeon_flag)))
-        }
+    let flags = AreaFlags::of(tables, save);
+    match piney_data::area::ev_area(tables, n, server, flags.flag71) {
+        EvArea::Generated(code) => Ok(Some(WorldMan::from_code(&code, tables, flags))),
         EvArea::Number(_) => Ok(None),
         EvArea::Missing => Err(format!("area {n}: its words are not in the tables")),
     }
@@ -2702,8 +2717,7 @@ pub fn ev_area_number(
 ) -> Result<WorldMan, String> {
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let tables = area_tables(&mut disc)?;
-    let crisis = save.u8(offset::CRISIS) != 0;
-    Ok(wm.with_event_number(tables, n, piney_data::area::flag71(save), crisis))
+    Ok(wm.with_event_number(tables, n, AreaFlags::of(tables, save)))
 }
 
 /// `SimGenerateCode`'s mark on `state.field_rand` (`AreaCode::field_rand`):

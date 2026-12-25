@@ -8,7 +8,7 @@
 //! rest is the EE's own arithmetic, checked bit for bit by `tools/test_field.py`.
 
 use super::ee::{self, bits};
-use super::{CHIPS, Cover, Field, MAP, MeshCell, Tables};
+use super::{CHIPS, Cover, Field, Look, MAP, MeshCell, Tables};
 use crate::cc::PI;
 use crate::ccs::{self, Ccs};
 use crate::le::Le;
@@ -127,15 +127,34 @@ fn fmod(x: u32, m: u32) -> u32 {
     if out & 0x7f80_0000 == 0 { out & 0x8000_0000 } else { out }
 }
 
-/// `WORLD::GetHeight` (gcmn 0x005aa520) over heights `map` and hidden chips
-/// `check3`, as float bits: a segment from z 2,500 to -1,200 cast at the
+/// `FIELD`'s chip grids as `WORLD::GetHeight` reads them: `check3`, with
+/// `check` and `check2` before it and `mnt` after.
+#[derive(Clone, Copy)]
+pub(super) struct Chips<'a> {
+    pub check: &'a [u8],
+    pub check3: &'a [u8],
+    pub mnt: &'a [u8],
+}
+
+impl Chips<'_> {
+    /// Whether `check3[x][y]` is 1. The game does not wrap the chip, though
+    /// what is near a field's edge asks beyond it: there it reads the grid
+    /// next to `check3`, a hill's chip counting as a hidden one.
+    fn hidden(&self, x: i32, y: i32) -> bool {
+        let at = self.check.len() as i64 + i64::from(x) * CHIPS as i64 + i64::from(y);
+        let mut grids = [self.check, self.check3, self.mnt].into_iter().flatten();
+        usize::try_from(at).is_ok_and(|at| grids.nth(at) == Some(&1))
+    }
+}
+
+/// `WORLD::GetHeight` (gcmn 0x005aa520) over heights `map` and the chips
+/// hidden, as float bits: a segment from z 2,500 to -1,200 cast at the
 /// point's offset in its 600-unit cell against the cell's two triangles;
 /// -500 on a hidden chip, -1 if both miss.
-pub(super) fn get_height(map: &[u32], check3: &[u8], x: u32, y: u32) -> u32 {
+pub(super) fn get_height(map: &[u32], chips: &Chips, x: u32, y: u32) -> u32 {
     let cx = ee::to_int(ee::div(x, CELL));
     let cy = ee::to_int(ee::div(y, CELL));
-    let chip = (cx / 2) as isize * CHIPS as isize + (cy / 2) as isize;
-    if usize::try_from(chip).ok().and_then(|c| check3.get(c)) == Some(&1) {
+    if chips.hidden(cx / 2, cy / 2) {
         return HIDDEN_HEIGHT;
     }
     let (fx, fy) = (fmod(x, CELL), fmod(y, CELL));
@@ -337,15 +356,15 @@ fn cell_colour(colours: &[[u32; 3]], x: i32, y: i32) -> [u32; 3] {
 /// chips as the heap had them, taken here as a fresh heap's zeros.
 pub fn blank_height(x: u32, y: u32) -> u32 {
     static MAP_ZERO: [u32; 6400] = [0; 6400];
-    static HIDDEN_ZERO: [u8; 1600] = [0; 1600];
-    get_height(&MAP_ZERO, &HIDDEN_ZERO, x, y)
+    get_height(&MAP_ZERO, &Chips { check: &[], check3: &[], mnt: &[] }, x, y)
 }
 
 impl Field {
     /// `WORLD::GetHeight` at world (x, y) (float bits) over the final
     /// heights. The objects' z is the same query made as each was placed.
     pub fn get_height(&self, x: u32, y: u32) -> u32 {
-        get_height(&self.map, &self.check3, x, y)
+        let chips = Chips { check: &self.check, check3: &self.check3, mnt: &self.mnt };
+        get_height(&self.map, &chips, x, y)
     }
 
     /// `FIELD::InitQuad`'s two normalised face normals per quad `[x][y]`:
@@ -530,19 +549,21 @@ impl Field {
     /// ([`Tables::ccs`]), `background` the background file of its field type
     /// and weather ([`Backgrounds::ccs_name`](super::Backgrounds::ccs_name)).
     pub fn scene(&self, t: &Tables, field_ccs: &Ccs, background: &Ccs) -> Result<Scene> {
-        self.scene_of(t, field_ccs, background, false)
+        self.scene_of(t, field_ccs, background, Look::Plain)
     }
 
-    /// [`Field::scene`] for a field whose `isHacked` is not 2 when `hacked`
-    /// (its background, light and fog from `BGTBL2`): `background` is
+    /// [`Field::scene`] with the background, the light and the fog of
+    /// `look`: `background` is
     /// [`Backgrounds::file_name`](super::Backgrounds::file_name)'s.
-    pub fn scene_of(&self, t: &Tables, field_ccs: &Ccs, background: &Ccs, hacked: bool) -> Result<Scene> {
+    pub fn scene_of(&self, t: &Tables, field_ccs: &Ccs, background: &Ccs, look: Look) -> Result<Scene> {
         let (ft, weather) = (self.params.field_type, self.params.weather);
         let Some(ccs) = t.ccs[ft as usize] else {
             return format_err(format!("field type {ft} has no field"));
         };
-        let hacked = hacked && t.backgrounds.has_hacked(ft);
-        let Some(row) = t.backgrounds.row_of(ft, weather, hacked) else {
+        let look = if t.backgrounds.has_hacked(ft) { look } else { Look::Plain };
+        let hacked = look != Look::Plain;
+        let (Some(row), Some(fog)) = (t.backgrounds.row_of(ft, weather, hacked), t.backgrounds.fog(ft, weather, look))
+        else {
             return format_err(format!("no background for field type {ft}, weather {weather}"));
         };
         let light = Light::from_anime(background, row.anime, row.light)?;
@@ -583,7 +604,7 @@ impl Field {
                 aurora,
                 sky_material: materials[ft as usize].get(weather as usize).copied(),
                 hacked,
-                fog: row.fog,
+                fog,
             },
             light,
         })
@@ -613,5 +634,24 @@ impl Tables {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A chip off the field's edge is asked of the grid beside `check3`.
+    #[test]
+    fn chips_past_the_edge_read_the_next_grid() {
+        let n = CHIPS * CHIPS;
+        let mut grids = [vec![0; 2 * n], vec![0; n], vec![0; n]];
+        grids[0][2 * n - CHIPS + 3] = 1;
+        grids[1][5 * CHIPS + 7] = 1;
+        grids[2][2 * CHIPS + 9] = 1;
+        let [check, check3, mnt] = &grids;
+        let chips = Chips { check, check3, mnt };
+        assert!(chips.hidden(5, 7) && chips.hidden(-1, 3) && chips.hidden(42, 9));
+        assert!(!chips.hidden(2, 9) && !chips.hidden(39, 3) && !chips.hidden(200, 0) && !chips.hidden(-200, 0));
     }
 }

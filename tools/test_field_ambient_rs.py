@@ -149,7 +149,7 @@ class Game:
         m.hooks[sym("Init__7ccClumpFP12ccClumpChunk")] = self.clump_init
         for name in ("__ct__16ccDrawPacketCtrlFv", "Init__7ccLayerFsP6ccView", "SetFrame__6ccViewFffffffff",
                      "SetTex__8ccSpriteFPcPci", "ccInitKanji__Fii", "SetCCS__5FIELDFP8ccStream",
-                     "SetFogSw__7ccClumpFi", "SetFog__9ccDrawEnvFffffUi", "SetLightEnv__5ccAnmF11ccAnmOption",
+                     "SetFogSw__7ccClumpFi", "SetLightEnv__5ccAnmF11ccAnmOption",
                      "SetAnm__5ccAnmFP10ccAnmChunkUi", "_AnimateForward__5ccAnmFUi", "GetAmbient__5ccAnmFPf",
                      "AddGrp__10ccLightGrpFP7ccLight", "SetAmbient__9ccDrawEnvFPf",
                      "SetLightDirection__9WORLD_MANFP14ccDistantLight",
@@ -168,11 +168,17 @@ class Game:
                      "MakePacketDrawBuffTrans__7ccLayerFP10ccTexChunk",
                      "waterUVModifi__FP5ccObj", "SendPacketS__6ccMaskFv"):
             m.hooks[sym(name)] = nop
+        m.hooks[sym("SetFog__9ccDrawEnvFffffUi")] = self.set_fog
         m.hooks[sym("Draw__5ccAnmFv")] = self.anm_draw
         m.hooks[sym("SetUV__7ccModelFiiP15ccMaterialChunki")] = self.lake_uv
         m.hooks[sym("ccRand__Fv")] = self.cc_rand
         m.hooks[sym("Reset__19ccSubstSearchResultFUs")] = nop
         m.hooks[sym("GetSubstAdrs__5ccAnmFPCcP19ccSubstSearchResult")] = self.subst
+
+    def set_fog(self, m, _env, colour, *_):
+        """The last one holds: in the crisis Init sets it twice."""
+        self.fog = [colour, m.f[12], m.f[13], m.f[14], m.f[15]]
+        return 0
 
     def anm_subst(self, m, s, name, *_):
         """An animation's object: OBJ_water00's has a model (+0x94), so
@@ -214,7 +220,7 @@ class Game:
         slots = [m.load(w + off, 4) for off in self.BG_SLOTS]
         if a in slots:
             k = slots.index(a)
-            if k == 4 or (k == 0 and self.case_hack == 2):
+            if k == 4 or (k == 0 and not self.case_shows):
                 self.ops.append(["bgv", m.load(self.bg_mat + 0x16, 2) if self.bg_mat else -1])
             lay = m.load(self.sym("active__7ccLayer"), 4)
             self.ops.append(["bg", k, s32(lay), self.vec(a + 0x40, 16)])
@@ -338,7 +344,9 @@ class Game:
         m.store(WM + 0x0C, 4, c["b"])
         m.store(WM + 0x10, 4, c["type"])
         m.store(WM + 0xF0, 4, c["hack"])
-        self.case_hack = c["hack"]
+        m.store(SAVE + 0x6772, 1, c["crisis"])
+        m.store(SAVE + 0x5EC8, 8, c["healed"] << 62)
+        self.case_shows = c["hack"] == 3 or c["crisis"] and volume.AFTER_INF
         self.bg_mat = 0
         # DrawBG sets ccLayer::active from these: each its priority
         for k, off in enumerate((0x494, 0x498, 0x49C, 0x4A0, 0x4A4)):
@@ -432,7 +440,7 @@ class Game:
                 roamers.append([self.vec(f + 0xB0), self.vec(f + 0x70, 3), s32(f + 0xA4), s32(f + 0xA0), ld(f + 0x90)])
         b = ld(w + 0x6120)
         bird = self.vec(b + 0x20, 3) if b else None
-        return {"init": init, "gen": gen, "snow": snow, "smoke": smoke, "drops": drops,
+        return {"init": init, "gen": gen, "fog": self.fog, "snow": snow, "smoke": smoke, "drops": drops,
                 "thunder": int(ld(w + 0x6080) != 0), "tobj": tobj, "fireflies": flies, "roamers": roamers,
                 "bird": bird}
 
@@ -555,7 +563,7 @@ def first_diff(a, b, path=""):
 
 def case_line(c):
     return "field " + hx(c["seed"], c["type"], c["b"], c["ground"], c["object"], c["event"], c["protect"],
-                         c["hack"], c["server"], *c["centre"])
+                         c["hack"], c["crisis"], c["healed"], c["server"], *c["centre"])
 
 
 def frame_line(f):
@@ -643,9 +651,17 @@ ROWS = {0: 4, 1: 4, 2: 4, 3: 4, 5: 8, 6: 6, 7: 8, 8: 8, 9: 8, 10: 8}
 BG_ROWS = {0: 4, 1: 8, 2: 4, 3: 4, 5: 6, 6: 6, 7: 8, 8: 8, 9: 8, 10: 8}
 
 
-def random_case(rnd, ty, b, hack):
+def looks(b):
+    """The (hackFlag, crisis, event 314's flag) a background is tried
+    with; no other discs than America's from Mutation on read the last."""
+    healed = ((2, 0, 1),) if volume.LATER and not volume.JAPAN else ()
+    return (2, 0, 0), (3, b & 1, 0), (2, 1, 0), *healed
+
+
+def random_case(rnd, ty, b, hack, crisis, healed):
     return {"seed": rnd.randrange(1, 0x7FFFFFFF), "type": ty, "b": b, "ground": rnd.randrange(3),
-            "object": rnd.randrange(3), "event": 0, "protect": 0, "hack": hack, "server": rnd.randrange(5),
+            "object": rnd.randrange(3), "event": 0, "protect": 0, "hack": hack, "crisis": crisis,
+            "healed": healed, "server": rnd.randrange(5),
             "centre": [fb(rnd.uniform(0, 48000)), fb(rnd.uniform(0, 48000))]}
 
 
@@ -658,10 +674,11 @@ def sweep(n_frames, seed, only=None):
         if only is not None and ty not in only:
             continue
         for b in range(rows):
-            for hack in (2, 3) if b < BG_ROWS[ty] else ():
-                c = random_case(rnd, ty, b, hack)
+            for hack, crisis, healed in looks(b) if b < BG_ROWS[ty] else ():
+                c = random_case(rnd, ty, b, hack, crisis, healed)
                 d = run_case(g, pr, c, n_frames, rnd)
-                print(f"type {ty} b {b} hack {hack} server {c['server']}: {d or 'ok'}"[:400], flush=True)
+                what = f"type {ty} b {b} hack {hack} crisis {crisis} healed {healed} server {c['server']}"
+                print(f"{what}: {d or 'ok'}"[:400], flush=True)
                 bad += d is not None
     pr.close()
     for k in sorted(SEEN):
@@ -672,9 +689,10 @@ def sweep(n_frames, seed, only=None):
 @unittest.skipUnless(READY, "needs the extracted disc and cargo")
 class AmbientAgainstGame(unittest.TestCase):
     def test_every_type_weather_and_hack(self):
-        """Every field type and weather row, hacked and not, on a random
-        server: Init, Generate and 1,000 frames of a walk; and every kind
-        of picture among them."""
+        """Every field type and weather row, hacked, in the crisis, after
+        the ending and none of them, on a random server: Init (its fog),
+        Generate and 1,000 frames of a walk; and every kind of picture
+        among them."""
         self.assertEqual(sweep(1000, 1), 0)
         # The thunder: sound 236 on Infection, 235 from Japan's Vol. 3 on,
         # 41 on its Vol. 1.

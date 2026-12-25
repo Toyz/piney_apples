@@ -8,7 +8,7 @@
 
 use piney_battle::enemy::entry::{self, EnemyLists};
 use piney_battle::rules::exp::AreaInfo;
-use piney_data::area::{self, AreaCode, AreaTables, UNSET, WordAttrs};
+use piney_data::area::{self, AreaCode, AreaFlags, AreaTables, UNSET, WordAttrs};
 use piney_data::field;
 use piney_data::volume::Volume;
 use piney_data::world::Server;
@@ -421,7 +421,7 @@ impl Keywords {
         // The dungeon below: `game.dungeon` 0, or 1 under field type 4's
         // lake (`DUNGEON::DUNGEON` clears `isEventArea` for that lake).
         let main = usize::from(!has_field);
-        let types = code.dungeon_type(t, false);
+        let types = code.dungeon_type(t, AreaFlags::default());
         let dt = piney_data::dungeon::tables_of(self.volume);
         let story_floors = story.and_then(|e| piney_data::dungeon::story_floors(dt, e, main as i32));
         let (dungeon, floors) = match story_floors {

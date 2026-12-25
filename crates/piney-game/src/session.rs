@@ -212,9 +212,8 @@ pub(crate) fn log_in(iso: &std::path::Path, carry: &mut Carry, frames: u32) {
         let (code, field_rand) = piney_data::area::world_man_init(tables, count, server, flag71);
         state.main.field_rand = field_rand;
         let code = code.ok_or("WORLD_MAN::Init: a word its tables lack")?;
-        let crisis = state.save.u8(offset::CRISIS) != 0;
-        let dungeon_flag = piney_world::area::dungeon_flag(tables, &state.save);
-        let world_man = carry.world_man.init(&code, tables, crisis, dungeon_flag);
+        let flags = piney_data::area::AreaFlags::of(tables, &state.save);
+        let world_man = carry.world_man.init(&code, tables, flags);
         carry.world_man = world_man;
         Ok(())
     });

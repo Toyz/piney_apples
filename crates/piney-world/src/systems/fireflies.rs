@@ -150,23 +150,24 @@ pub enum Made {
     Room,
 }
 
-/// How many `FIREFLY`s are made by night or hacked, and by whom.
+/// How many `FIREFLY`s are made by night or corrupted, and by whom.
 #[derive(Clone, Copy, Debug)]
 pub struct FirefliesDef {
     pub count: usize,
     pub made: Made,
 }
 
-/// The `FIREFLY`s, whether they are made (by night or hacked) and hacked,
-/// whether the area has a field (their new bases stand on it), their
+/// The `FIREFLY`s, whether they are made (by night or corrupted), of the
+/// hacked kind and shown, whether the area has a field (their new bases stand on it), their
 /// sparks' sprite, and this frame's sprites.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fireflies {
     #[serde(with = "piney_data::keyed::fixed")]
     def: &'static FirefliesDef,
     pub fireflies: Vec<FieldFirefly>,
-    night: bool,
+    made: bool,
     hacked: bool,
+    shown: bool,
     field: bool,
     #[serde(with = "piney_data::keyed::name")]
     spark: piney_data::keyed::Name,
@@ -174,21 +175,29 @@ pub struct Fireflies {
 }
 
 impl Fireflies {
-    /// `WORLD::Generate`'s: by night or hacked, each at a random place of
-    /// the field. A lake's come with each room.
+    /// `WORLD::Generate`'s: by night or corrupted, each at a random place of
+    /// the field, the crisis alone leaving them their own kind (OUTJ gcmn
+    /// 0x005cfbd0) and by day unmoved and undrawn (`WORLD::DrawEffect`). A
+    /// lake's come with each room, the crisis's hacked too (`SetRoom`,
+    /// 0x005eab10). A healed world shows none.
     pub fn new(def: &'static FirefliesDef, cx: &mut BuildCx) -> Result<Fireflies> {
         let f = cx.field.expect("an area's fireflies");
         let w = f.weather;
-        let night = w.time() == 2 || w.hacked();
+        let made = w.time() == 2 || w.corruption.shows();
+        let hacked = match def.made {
+            Made::Generate => w.corruption.hacked(),
+            Made::Room => w.corruption.shows(),
+        };
+        let shown = (w.time() == 2 || hacked) && !w.corruption.healed;
         let mut fireflies = Vec::new();
-        if let (Made::Generate, Some(area), true) = (def.made, f.field, night) {
+        if let (Made::Generate, Some(area), true) = (def.made, f.field, made) {
             let bounds = [0x473b_8000, 0x473b_8000];
             for _ in 0..def.count {
-                fireflies.push(FieldFirefly::new(w.hacked(), bounds, Ground::Field(&area.field), &mut *cx.rng));
+                fireflies.push(FieldFirefly::new(hacked, bounds, Ground::Field(&area.field), &mut *cx.rng));
             }
         }
         let (field, spark) = (f.def.field, f.def.spark);
-        Ok(Fireflies { def, fireflies, night, hacked: w.hacked(), field, spark, drawn: Vec::new() })
+        Ok(Fireflies { def, fireflies, made, hacked, shown, field, spark, drawn: Vec::new() })
     }
 }
 
@@ -201,7 +210,7 @@ impl MapSystem for Fireflies {
             Hook::Again => false,
             _ => return,
         };
-        if self.fireflies.is_empty() {
+        if self.fireflies.is_empty() || !self.shown {
             return;
         }
         let rng = &mut *cx.carried.field_rand;
@@ -218,10 +227,10 @@ impl MapSystem for Fireflies {
         (0..self.drawn.len()).for_each(|k| cx.put(Kind::Fireflies, Piece::Item(k)));
     }
 
-    /// A lake's `SetRoom`: by night or hacked, five new ones by the room's
+    /// A lake's `SetRoom`: by night or corrupted, five new ones by the room's
     /// centre.
     fn room(&mut self, part: RoomPart, cx: &mut RoomCx, _: &mut Others) {
-        let (RoomPart::Fireflies, Made::Room, true, Some(slot)) = (part, self.def.made, self.night, cx.slot) else {
+        let (RoomPart::Fireflies, Made::Room, true, Some(slot)) = (part, self.def.made, self.made, cx.slot) else {
             return;
         };
         if cx.room.is_none() {

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
+use piney_data::volume::Volume;
 use piney_desktop::save::SaveState;
 use piney_fieldui::book::CoverPalette;
 use piney_input::{Buttons, Pad};
@@ -160,6 +161,24 @@ impl StreamPlayer {
         let opts = Options { skill_names: skill_names(data), ..options(&state.save, state.voice, false) };
         let resident = list.files(data).map_err(|e| format!("stream {num}: {e}"))?;
         StreamPlayer::over(iso, data, num, state, resident, opts, events)
+    }
+
+    /// `StreamMenu`'s (menu 74) on `volume`: a [`StreamPlayer::drain`] over
+    /// the field's files, with the lines America's later discs show.
+    pub fn menu(
+        iso: &Path,
+        data: &Archive,
+        num: usize,
+        state: &mut SaveState,
+        volume: Volume,
+        events: &mut Vec<Event>,
+    ) -> Result<StreamPlayer, String> {
+        let mut player = StreamPlayer::drain(iso, data, num, state, FileList::Field, events)?;
+        if volume.later() {
+            let lined = player.stream.under_menu(volume, data, &state.save);
+            player.stream = lined.map_err(|e| format!("stream {num}: {e}"))?;
+        }
+        Ok(player)
     }
 
     /// A Ryu Book's cover (`ccThBook`) over the town's files, the
@@ -384,7 +403,6 @@ impl StreamPlayer {
 pub(crate) mod tests {
     use std::path::PathBuf;
 
-    use piney_data::volume::Volume;
     use piney_stream::Options;
 
     use super::*;

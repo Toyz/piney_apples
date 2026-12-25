@@ -308,7 +308,15 @@ fn main() {
                 let wm = nd.world_man();
                 scene = nd.scene(volume);
                 kept = piney_desktop::SaveState::fresh();
-                match DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS, &mut rng) {
+                match DungeonArea::new_banned(
+                    &archive,
+                    volume,
+                    &wm,
+                    &scene,
+                    piney_world::dungeon::NO_BANS,
+                    nd.flags(),
+                    &mut rng,
+                ) {
                     Ok(a) => {
                         let floors: Vec<String> = a
                             .floors

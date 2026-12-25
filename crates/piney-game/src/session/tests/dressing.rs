@@ -56,7 +56,7 @@ fn areas_where(server: i32, types: &[u8], lake: bool) -> Vec<[i32; 3]> {
                 if code.event != 0 || (code.attrs.field_type == 4) != lake {
                     continue;
                 }
-                found.entry(code.dungeon_type(t, false)[0]).or_insert([x, y, z]);
+                found.entry(code.dungeon_type(t, piney_data::area::AreaFlags::default())[0]).or_insert([x, y, z]);
                 if types.iter().all(|ty| found.contains_key(ty)) {
                     break 'search;
                 }

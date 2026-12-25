@@ -1042,10 +1042,21 @@ The handler is one call that breathes its own frames:
 The boss's frame waits for `CheckMenuType()` to be -1 again before its
 affect 13 on the member.
 
+From Japan's Vol. 3 on the fade is not deleted at step 4: it stays over the
+stream's first two frames and goes as step 5 begins. Two streams do more,
+and the lines are America's alone (worklog 753):
+
+| stream | from | what |
+| ---: | --- | --- |
+| 71, Gorre's | Japan's Vol. 3 | the member goes at the stream's frame 450 |
+| 106, Corbenik's | Japan's Vol. 3 | a white flash at frame 390 |
+| 103, Tarvos's | America's Mutation | the member drawn out along z, 0.4 at frame 70 to whole at 100, in a blend of `0x103090` (80 percent, none from 450); gone from 502 |
+| 85, 88, 94 | America's Mutation | `evStrMsgTbl`'s lines, each a frame after its note (Quarantine has some) |
+
 In the port, `menus::stream` asks for `Request::StreamMenu(num)` and
 `Request::StrParty(flags)`. The area mode plays the stream as it plays
 the drain movie, over the field's resident files, and draws
-`piney_world::chara::foe::StrParty` into it. `FieldUi::stream_menu_done` answers
+`piney_world::chara::foe::StrParty` into it, the menu's fades over both. `FieldUi::stream_menu_done` answers
 the stream's end, and `FieldUi::open_stream_menu` is the boss's request.
 
 ## The tutorials (75 - 85)

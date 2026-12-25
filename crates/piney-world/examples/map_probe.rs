@@ -305,9 +305,16 @@ fn main() {
             }
             Req::Dungeon(d) => {
                 let (wm, scene) = (d.world_man(), d.scene(volume));
-                let mut a =
-                    DungeonArea::new_banned(&archive, volume, &wm, &scene, piney_world::dungeon::NO_BANS, &mut drng)
-                        .unwrap();
+                let mut a = DungeonArea::new_banned(
+                    &archive,
+                    volume,
+                    &wm,
+                    &scene,
+                    piney_world::dungeon::NO_BANS,
+                    d.flags(),
+                    &mut drng,
+                )
+                .unwrap();
                 let edit = if a.event != 0 { a.tables.edit(a.event, scene.dungeon) } else { None };
                 let floors = dungeon::floors_of(&a, edit);
                 let file = a.rooms.file.clone();

@@ -643,13 +643,18 @@ mod tests {
             assert_eq!(objs.len(), inf_objs.len());
             let sets: Vec<_> = sets.iter().filter(|s| !town06(&format!("{s:?}")) || inf_sets.contains(s)).collect();
             assert_eq!(sets, inf_sets.iter().collect::<Vec<_>>(), "{v}");
-            // The fields' tables are Infection's, but for Outbreak's and
-            // Quarantine's square root.
+            // The fields' tables are Infection's, but for the crisis's fog
+            // from Mutation on and Outbreak's and Quarantine's square root.
             let f = field::tables_of(v);
             assert_eq!(f.volume, v);
             let fpu = matches!(v, Volume::Out | Volume::Qua);
             assert_eq!(f.sqrt, if fpu { field::Sqrt::Fpu } else { field::Sqrt::Newlib });
+            let later = v != Volume::Inf;
+            let fogs = if later { [4, 4, 4, 4, 0, 6, 6, 8, 8, 8, 8] } else { [0; 11] };
+            assert_eq!(f.backgrounds.rows3.map(<[_]>::len), fogs);
             let same = |t: &field::Tables| {
+                let mut t = t.clone();
+                t.backgrounds.rows3 = Default::default();
                 format!("{t:?}")
                     .replacen(&format!("volume: {:?}", t.volume), "", 1)
                     .replace("sqrt: Fpu", "sqrt: Newlib")

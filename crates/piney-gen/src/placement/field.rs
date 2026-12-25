@@ -533,7 +533,10 @@ fn strings(p: &Program, name: &str) -> Result<Vec<Option<String>>, String> {
 
 /// A per-field-type `{ptr, num}` table.
 fn per_type(p: &Program, name: &str) -> Result<Vec<(u32, u32)>, String> {
-    let (base, _) = sym(p, name)?;
+    per_type_at(p, sym(p, name)?.0, name)
+}
+
+fn per_type_at(p: &Program, base: u32, name: &str) -> Result<Vec<(u32, u32)>, String> {
     (0..FIELD_TYPES)
         .map(|ft| {
             let num = p.u32(base + 8 * ft + 4)? as i32;
@@ -598,8 +601,29 @@ fn bg_row(p: &Program, va: u32) -> Result<BgRow, String> {
 }
 
 /// A field type's background rows of `BGTBL` or `BGTBL2`.
-fn bg_rows(p: &Program, name: &str) -> Result<[&'static [BgRow]; FIELD_TYPES as usize], String> {
-    let lists = per_type(p, name)?
+fn bg_rows(p: &Program, name: &str) -> Result<BgRows, String> {
+    bg_rows_at(p, sym(p, name)?.0, name)
+}
+
+type BgRows = [&'static [BgRow]; FIELD_TYPES as usize];
+
+/// `BGTBL3`, None before Japan's Vol. 3. America's discs name nothing
+/// Infection lacks, so it is the table `WORLD::Init` builds right after
+/// the other two's.
+fn bgtbl3(p: &Program, v: Volume) -> Result<BgRows, String> {
+    if !v.after_inf() {
+        return Ok([&[]; FIELD_TYPES as usize]);
+    }
+    let size = (8 * FIELD_TYPES).next_multiple_of(32);
+    let at = sym(p, "BGTBL")?.0.max(sym(p, "BGTBL2")?.0) + size;
+    if !Code::new(p, "Init__5WORLDFv")?.addrs.values().any(|&a| a == at) {
+        return Err(format!("WORLD::Init builds no table at 0x{at:08x}, BGTBL3's place"));
+    }
+    bg_rows_at(p, at, "BGTBL3")
+}
+
+fn bg_rows_at(p: &Program, base: u32, name: &str) -> Result<BgRows, String> {
+    let lists = per_type_at(p, base, name)?
         .into_iter()
         .map(|(ptr, num)| Ok(keep_rows((0..num).map(|k| bg_row(p, ptr + BG_ROW * k)).collect::<Result<Vec<_>, _>>()?)))
         .collect::<Result<Vec<_>, String>>()?;
@@ -705,6 +729,7 @@ pub fn bytes(cx: &Gen, v: Volume) -> Result<Vec<u8>, String> {
         ccs2: optional_names(p, "backccs2")?,
         rows: bg_rows(p, "BGTBL")?,
         rows2: bg_rows(p, "BGTBL2")?,
+        rows3: bgtbl3(p, v)?,
         material: names_by_type(p, "BgMatName")?,
         material2: names_by_type(p, "BgMatName2")?,
         aurora: keep_rows(aurora(p)?.into_iter().map(keep).collect()),

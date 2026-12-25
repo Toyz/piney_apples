@@ -226,7 +226,7 @@ run time). The four volumes' tables differ: Mutation on adds the
 substitutes for areas 71 and 47, and Quarantine renames slot b's word 100
 from `Vengeful` to `Vindictive`. `sim_generate_code(tables, a, b,
 c, server, flag71)` returns every field `SimGenerateCode` writes
-(`AreaCode`, with `dungeon_type(tables, crisis)` for
+(`AreaCode`, with `dungeon_type(tables, flags)` for
 `SetDungeonTypeFromField`); `ev_area(tables, n, server, flag71)` is
 instruction 118 and `story_area_code(tables, n, flag71)` the same on the
 area's own server; the lookups above are `word`, `word_by_id`,

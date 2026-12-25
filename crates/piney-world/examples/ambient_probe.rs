@@ -14,11 +14,13 @@ use std::sync::Arc;
 
 use piney_battle::rand::Genrand;
 use piney_data::archive::Archive;
+use piney_data::area::AreaFlags;
 use piney_data::dungeon::Rng;
 use piney_data::field;
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
 use piney_probe::Command;
+use piney_world::area::Corruption;
 use piney_world::camera::{self, Cam, CamId, CamList};
 use piney_world::ee::{ONE, V4};
 use piney_world::field::area::{FieldArea, active_layer};
@@ -41,8 +43,8 @@ use piney_world::systems::{
 #[derive(Command)]
 #[command(hex)]
 enum Req {
-    /// `field SEED TYPE WEATHER GROUND OBJECT EVENT PROTECT HACK SERVER
-    /// CENTRE[2]`.
+    /// `field SEED TYPE WEATHER GROUND OBJECT EVENT PROTECT HACK CRISIS
+    /// HEALED SERVER CENTRE[2]`.
     Field {
         seed: u32,
         field_type: u32,
@@ -52,6 +54,8 @@ enum Req {
         event: i32,
         protect: bool,
         hack: u32,
+        crisis: bool,
+        healed: bool,
         server: i32,
         centre: [u32; 2],
     },
@@ -148,8 +152,17 @@ fn state_json(f: &FieldArea, init: u32, made: u32, hum: bool) -> String {
     let sun = s.get::<LensFlare>().filter(|l| l.lit).map_or("null".into(), |l| list(&l.sun));
     let fires: Vec<String> = s.get::<Fires>().map_or(&[][..], |x| &x.places).iter().map(|p| list(&p[..3])).collect();
     let lake = s.get::<Lake>().and_then(Lake::at).map_or("null".into(), |p| list(&p[..3]));
+    let fog = piney_world::field::area::fog_params(&f.scene.background.fog);
+    let [r, g, b] = fog.colour;
+    let fog = list(&[
+        u32::from_le_bytes([r, g, b, 0]),
+        fog.near.to_bits(),
+        fog.far.to_bits(),
+        fog.near_rate.to_bits(),
+        fog.far_rate.to_bits(),
+    ]);
     format!(
-        "{{\"init\":{init},\"gen\":{made},\"snow\":[{}],\"smoke\":{smoke},\"drops\":[{}],\"thunder\":{},\"tobj\":{tobj},\
+        "{{\"init\":{init},\"fog\":{fog},\"gen\":{made},\"snow\":[{}],\"smoke\":{smoke},\"drops\":[{}],\"thunder\":{},\"tobj\":{tobj},\
          \"fireflies\":[{}],\"roamers\":[{}],\"bird\":{bird},\"sun\":{sun},\"fires\":[{}],\"lake\":{lake}}}",
         snow.join(","),
         drops.join(","),
@@ -266,9 +279,15 @@ fn call_json(e: &MapEvent) -> String {
 
 /// `fieldrand`'s count after `Init`'s systems alone, made again from the
 /// seed over the field as made.
-fn init_count(archive: &Arc<Archive>, volume: Volume, f: &FieldArea, seed: u32, hack: u32, centre: V4) -> u32 {
-    let weather =
-        piney_world::field::ambient::Weather { field_type: f.def.ty, b: f.field.params.weather, hack: hack as i32 };
+fn init_count(
+    archive: &Arc<Archive>,
+    volume: Volume,
+    f: &FieldArea,
+    seed: u32,
+    corruption: Corruption,
+    centre: V4,
+) -> u32 {
+    let weather = piney_world::field::ambient::Weather { field_type: f.def.ty, b: f.field.params.weather, corruption };
     let fcx = FieldCx { def: f.def, weather, server: 0, field: Some(f), centre };
     let mut cx = BuildCx {
         archive,
@@ -311,16 +330,19 @@ fn main() {
                 event,
                 protect,
                 hack,
+                crisis,
+                healed,
                 server,
                 centre: [cx, cy],
             }) => {
                 let params =
                     field::Params { seed, field_type, weather, ground, object, event, protect, skip_init: false };
                 let centre = [cx, cy, 0, ONE];
-                let mut f =
-                    FieldArea::with_world(&archive, volume, params, hack, server, Some(centre), &mut rng).unwrap();
+                let corruption = Corruption::of(volume, hack, AreaFlags { crisis, healed, ..AreaFlags::default() });
+                let mut f = FieldArea::with_world(&archive, volume, params, corruption, server, Some(centre), &mut rng)
+                    .unwrap();
                 kept = piney_desktop::SaveState::fresh();
-                let init = init_count(&archive, volume, &f, params.seed, hack, centre);
+                let init = init_count(&archive, volume, &f, params.seed, corruption, centre);
                 let hum = f.take_made().contains(&MapEvent::SeLoopStart);
                 let made = rng.count;
                 let answer = state_json(&f, init, made, hum);

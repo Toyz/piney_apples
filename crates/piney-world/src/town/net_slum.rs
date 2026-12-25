@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(t.core.lights.lights.len(), 20);
         assert_eq!(t.def.clear, Some(BG_COLOR));
         let g = t.systems().get::<Glows>().unwrap();
-        assert!(g.points.iter().all(|p| p[3] == ONE));
+        assert_eq!(g.glows.len(), GLOWS);
         assert!(
             g.glows.iter().all(|x| x.frame < g.pat_num && (30..130).contains(&x.wait) && (1..16).contains(&x.flicker))
         );
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn a_frame() {
         let Some(mut t) = town() else { return };
-        let before = t.systems().get::<Glows>().unwrap().glows;
+        let before = t.systems().get::<Glows>().unwrap().glows.clone();
         let cams = crate::camera::CamList::default();
         let mut state = piney_desktop::SaveState::fresh();
         t.step(&MapView::new(&cams, &crate::systems::NO_SCREEN), &mut crate::systems::Carried::of(&mut state));
@@ -280,7 +280,7 @@ mod tests {
         assert!(t.frame().contains(&Drawn::Map));
         let glows = t.frame().iter().filter(|d| matches!(d, Drawn::Piece(Kind::Glows, _))).count();
         assert_eq!(glows, GLOWS);
-        for (b, a) in before.iter().zip(t.systems().get::<Glows>().unwrap().glows) {
+        for (b, a) in before.iter().zip(&t.systems().get::<Glows>().unwrap().glows) {
             assert_eq!(a.wait, b.wait - 1);
         }
     }

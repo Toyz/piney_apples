@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
-use piney_data::field::{self, FIELD_TYPES, Kind, Light, Params, Tables, ee};
+use piney_data::field::{self, FIELD_TYPES, Kind, Light, Look, Params, Tables, ee};
 use piney_data::iso::Iso;
 use piney_data::model;
 use piney_data::volume::Volume;
@@ -219,18 +219,19 @@ fn data_bin() -> Option<Archive> {
     Some(Archive::new(data).unwrap())
 }
 
-/// Each volume's field tables are Infection's but for `volumeNum` and the
-/// square root (`docs/engine/field.md`); with the generator's unit test
+/// Each volume's field tables are Infection's but for `volumeNum`, the
+/// crisis's fog and the square root (`docs/engine/field.md`); with the generator's unit test
 /// that the two roots never part, a later disc's field is the one
 /// Infection's tables make.
 #[test]
-fn later_volumes_differ_only_in_the_square_root() {
+fn later_volumes_differ_only_in_the_fog_and_the_square_root() {
     if !Volume::AMERICAN.into_iter().all(piney_data::store::has_tables) {
         eprintln!("skipped: no tables");
         return;
     }
     let plain = |v: Volume| {
-        let t = field::tables_of(v);
+        let mut t = field::tables_of(v).clone();
+        t.backgrounds.rows3 = Default::default();
         let s = format!("{t:?}").replacen(&format!("volume: {:?},", t.volume), "volume: Inf,", 1);
         s.replacen("sqrt: Fpu,", "sqrt: Newlib,", 1)
     };
@@ -356,7 +357,7 @@ fn a_field_scene_from_the_disc() {
     let name = inf().backgrounds.file_name(10, 0, true);
     assert_eq!(name, "bg_p1_1");
     let bg2 = Ccs::parse(arc.inflate_named(&name).unwrap()).unwrap();
-    let h = f.scene_of(inf(), &field_ccs, &bg2, true).unwrap();
+    let h = f.scene_of(inf(), &field_ccs, &bg2, Look::Hacked).unwrap();
     assert!(h.background.hacked);
     assert_eq!(
         h.background.clumps,

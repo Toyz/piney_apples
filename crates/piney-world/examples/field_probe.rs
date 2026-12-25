@@ -13,6 +13,7 @@ use piney_battle::world::CharHit;
 use piney_data::archive::Archive;
 use piney_data::field;
 use piney_data::iso::Iso;
+use piney_world::area::Corruption;
 use piney_world::ee::{self, V4};
 use piney_world::field::area::FieldArea;
 use piney_world::hit;
@@ -97,7 +98,7 @@ fn main() {
                     skip_init: false,
                 };
                 let mut rng = piney_data::dungeon::Rng::POWER_ON;
-                let f = FieldArea::with_world(&archive, volume, params, 2, 0, None, &mut rng).unwrap();
+                let f = FieldArea::with_world(&archive, volume, params, Corruption::NONE, 0, None, &mut rng).unwrap();
                 let objects = list(f.objects.iter().map(|o| {
                     format!(
                         "[{}, {}, {}, {}, {}, {}, {}]",

@@ -25,7 +25,7 @@ use piney_input::Pad;
 use piney_render::Frame;
 
 use crate::area::SceneTarget;
-use crate::area::{AreaMap, Disp, EnterCx, Exit, Scene, WorldMan, kind};
+use crate::area::{AreaMap, Corruption, Disp, EnterCx, Exit, Scene, WorldMan, kind};
 use crate::camera::{CamPad, Camera, Scheme};
 use crate::carry::Carry;
 use crate::chara::body::{Body, BodyLook, TRALL};
@@ -468,14 +468,11 @@ impl World {
         // row, whose model picks the story map. A dungeon's way out
         // (ChangeArea(1, 9) from area 47) keeps the area's WORLD_MAN, so
         // the field's own number and row come in here.
+        let area_tables = piney_data::area::AreaTables::of(volume);
+        let flags = piney_data::area::AreaFlags::of(area_tables, &carry.state.save);
         let mut world_man = match scene.area {
-            kind::FIELD => carry.world_man.with_event_number(
-                piney_data::area::AreaTables::of(volume),
-                scene.field,
-                piney_data::area::flag71(&carry.state.save),
-                carry.state.save.u8(offset::CRISIS) != 0,
-            ),
-            _ => carry.world_man,
+            kind::FIELD => carry.world_man.with_event_number(area_tables, scene.field, flags),
+            _ => carry.world_man.in_dungeon(area_tables, scene.field, flags),
         };
         // WORLD_MAN::GO's defSE by the field type (a story map's too).
         let def_se = FieldDef::of(world_man.field_type).map_or(0xc000, |d| d.def_se);
@@ -512,7 +509,7 @@ impl World {
                 // (0x001a0700), else a new one. The story area is game.field.
                 match carry.maps.field.take() {
                     Some(field) => {
-                        world_man.hack = carry.world_man.hack;
+                        world_man = world_man.in_kept_field(volume, flags);
                         carry.state.main.field_rand = piney_data::dungeon::Rng::new(world_man.field_seed);
                         crate::area::map::Area::Field(field)
                     }
@@ -523,7 +520,7 @@ impl World {
                             &archive,
                             volume,
                             params,
-                            world_man.hack,
+                            Corruption::of(volume, world_man.hack, flags),
                             scene.server,
                             None,
                             &mut carry.state.main.field_rand,
@@ -555,6 +552,7 @@ impl World {
                         &world_man,
                         &scene,
                         crate::dungeon::bans_of(&carry.state.save),
+                        flags,
                         &mut carry.state.main.field_rand,
                     )?),
                 };
@@ -1980,8 +1978,9 @@ impl World {
     }
 
     /// `StreamMenu`'s `ccThStrParty`: the party members in the slots
-    /// `flags`'s bits 0-2 name, each with its file and `charTbl` row.
-    pub fn str_party(&self, flags: i16) -> crate::chara::foe::StrParty {
+    /// `flags`'s bits 0-2 name, each with its file and `charTbl` row, over
+    /// stream `num`.
+    pub fn str_party(&self, flags: i16, num: i32) -> crate::chara::foe::StrParty {
         let c = &self.combat;
         let mut members = Vec::new();
         for k in 0..3 {
@@ -1993,7 +1992,7 @@ impl World {
                 members.push((a.ch.body.file.clone(), id));
             }
         }
-        crate::chara::foe::StrParty::new(&members)
+        crate::chara::foe::StrParty::new(&members, self.volume, num)
     }
 
     /// Data Drain's side effect on the party ([`Combat::drain_side_effect`]).

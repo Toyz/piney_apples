@@ -964,8 +964,8 @@ which fades Mac Anu out, makes story area 14's `WORLD_MAN` (instruction
 118 on the town's server) and sets the field up. The Chaos Gate's warp
 (`Request::GoToArea`, `SetGenerateCode`) and Gate Out go the same way.
 `--mode field:14` starts on a new game's save in story area 14's field (as
-event 2 leaves it), `--mode field:14/TYPE,ROW[,HACK[,SEED]]` with another
-field type, background row, hack flag and seed in its `WORLD_MAN`,
+event 2 leaves it), `--mode field:14/TYPE,ROW[,SEED]` with another
+field type, background row and seed in its `WORLD_MAN`,
 `--mode dungeon:14` in its dungeon's first room;
 `--press F:gateout` confirms Gate Out on frame F, `F:gofield` takes
 TransFieldMenu's way out of a dungeon. Log Out (`ChangeRequest(4, 7)`)

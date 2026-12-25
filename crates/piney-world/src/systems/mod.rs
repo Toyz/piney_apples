@@ -942,7 +942,7 @@ systems! {
     Anim(anim::Anim, anim::AnimDef, Some(GameClass::CcAnm)),
     /// `FIREFLY2`s about the file's markers, or roaming about the camera.
     Firefly2(fireflies::Fireflies2, fireflies::Firefly2Def, Some(GameClass::Firefly2)),
-    /// `FIREFLY`s: a field's by night or hacked, a lake room's.
+    /// `FIREFLY`s: a field's by night or corrupted, a lake room's.
     Fireflies(fireflies::Fireflies, fireflies::FirefliesDef, Some(GameClass::Firefly)),
     /// `SNOW`: a field's snowflakes, or field type 0's embers.
     Snow(snow::Snow, snow::SnowDef, Some(GameClass::Snow)),
@@ -1224,7 +1224,8 @@ mod tests {
         let Some(archive) = crate::town::tests::archive() else { return };
         let file = SceneFile::read(
             &archive,
-            crate::field::ambient::Weather { field_type: 8, b: 0, hack: 2 }.file(Volume::Inf),
+            crate::field::ambient::Weather { field_type: 8, b: 0, corruption: crate::area::Corruption::NONE }
+                .file(Volume::Inf),
         )
         .unwrap();
         let mut play = Play::new(&file, names::ANM_SFK1STO1A).unwrap();

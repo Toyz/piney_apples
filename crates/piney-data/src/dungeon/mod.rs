@@ -266,10 +266,13 @@ impl TypeRule {
         }
     }
 
-    /// The flag where only the crisis byte is known (a start with no save
-    /// to read): the crisis in Infection, unset from Mutation on.
-    pub fn save_flag_of_crisis(&self, crisis: bool) -> bool {
-        matches!(self.save_flag, SaveFlag::ETypes { .. }) && crisis
+    /// The same of what [`AreaFlags`](crate::area::AreaFlags) holds.
+    pub fn save_flag_in(&self, flags: crate::area::AreaFlags) -> bool {
+        match self.save_flag {
+            SaveFlag::ETypes { .. } => flags.crisis,
+            SaveFlag::RandomPath { .. } => flags.healed,
+            SaveFlag::None => false,
+        }
     }
 
     /// `dungeonType[0..1]` for an area: `event` 0 for a random area, else

@@ -1,8 +1,8 @@
 //! `ccMenuCtrl::StreamMenu` (gcmn 0x00535340), menu 74: a stream played
-//! over the field with party members drawn into it - Skeith's Data Drain
-//! on a member (ccBoss01's `OnDataDrainAtk` asks for stream 20 with the
-//! member's slot). One call that breathes its own frames: the fade, the
-//! stream and `ccThStrParty`, then the menu shut. The runtime plays the
+//! over the field with party members drawn into it - a boss's Data Drain
+//! on a member (Skeith's asks for stream 20 with the member's slot), or a
+//! scene of its fight. One call that breathes its own frames: the fade,
+//! the stream and `ccThStrParty`, then the menu shut. The runtime plays the
 //! stream ([`Request::StreamMenu`]) and draws the members
 //! ([`Request::StrParty`]); it is there and playing from its start. The
 //! steps are in docs/engine/field-ui.md (a member drained).
@@ -29,7 +29,7 @@ pub enum Resume {
     Black(u8),
     /// `ccBreathThread(2)` after its start: frames left.
     Start(u8),
-    /// `ccBreathThread(2)` after the fade is deleted: frames left.
+    /// The two frames before `ccThStrParty`: frames left.
     Party(u8),
     /// The stream playing: `ccBreathThread(1)` until it has ended.
     Wait,
@@ -44,14 +44,23 @@ fn breathe(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
     wait(r)
 }
 
+/// A breath of the set-up around the stream's start: from Japan's Vol. 3 on
+/// with `Disp` under the white flash, which keeps it up (OUTJ gcmn
+/// 0x00557920).
+fn set_up(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
+    if x.texts.volume.after_inf() && white(m, x) { breathe(m, x, r) } else { wait(r) }
+}
+
+/// Flag 0x200's white flash, from America's Infection on.
+fn white(m: &MenuCtrl, x: &crate::ctrl::Ctx) -> bool {
+    m.stream_flag & 0x200 != 0 && !x.texts.volume.early()
+}
+
 /// Menu 74's handler: the whole function, from its first call.
 pub fn stream_menu(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
     m.stream_menu = StreamState { fade: -1, done: false };
-    let f = m.stream_flag;
-    if f & 0x100 == 0 {
-        // The white flash of flag 0x200 is not on Japan's Vols. 1 and 2.
-        let white = f & 0x200 != 0 && !x.texts.volume.early();
-        let (t, col) = if white { (1, 0x80ff_ffff) } else { (12, 0x8000_0000) };
+    if m.stream_flag & 0x100 == 0 {
+        let (t, col) = if white(m, x) { (1, 0x80ff_ffff) } else { (12, 0x8000_0000) };
         m.stream_menu.fade = m.menu_fade.entry_fade(t, 0, col);
         return breathe(m, x, Resume::Fade);
     }
@@ -65,7 +74,7 @@ fn after_fade(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx) -> Flow {
         x.req.push(Request::Still(false));
     }
     x.req.push(Request::WorldHidden(true));
-    wait(Resume::Black(1))
+    set_up(m, x, Resume::Black(1))
 }
 
 pub fn resume(m: &mut MenuCtrl, r: Resume, x: &mut crate::ctrl::Ctx) -> Option<Cont> {
@@ -83,24 +92,33 @@ fn run(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
             }
             after_fade(m, x)
         }
-        Resume::Black(1) => wait(Resume::Black(0)),
+        Resume::Black(1) => set_up(m, x, Resume::Black(0)),
         Resume::Black(_) => {
             if x.texts.volume.early() {
                 fade_gone(m);
             }
             x.req.push(Request::StreamMenu(i32::from(m.stream_num)));
             m.stream_menu.done = false;
-            wait(Resume::Start(1))
+            set_up(m, x, Resume::Start(1))
         }
-        Resume::Start(1) => wait(Resume::Start(0)),
+        Resume::Start(1) => set_up(m, x, Resume::Start(0)),
         Resume::Start(_) => {
+            // From Japan's Vol. 3 on the fade stays over the stream's first
+            // two frames.
+            if x.texts.volume.after_inf() {
+                return breathe(m, x, Resume::Party(1));
+            }
             if !x.texts.volume.early() {
                 fade_gone(m);
             }
             wait(Resume::Party(1))
         }
+        Resume::Party(1) if x.texts.volume.after_inf() => breathe(m, x, Resume::Party(0)),
         Resume::Party(1) => wait(Resume::Party(0)),
         Resume::Party(_) => {
+            if x.texts.volume.after_inf() {
+                fade_gone(m);
+            }
             if m.stream_flag & 7 != 0 {
                 x.req.push(Request::StrParty(m.stream_flag));
             }
@@ -110,8 +128,8 @@ fn run(m: &mut MenuCtrl, x: &mut crate::ctrl::Ctx, r: Resume) -> Flow {
     }
 }
 
-/// The fade in deleted: once the stream runs, on Japan's Vol. 1 just
-/// before it starts.
+/// The fade in deleted: once the stream runs, on Japan's Vols. 1 and 2
+/// just before it starts.
 fn fade_gone(m: &mut MenuCtrl) {
     if m.stream_menu.fade >= 0 {
         delete_fade(m, m.stream_menu.fade);

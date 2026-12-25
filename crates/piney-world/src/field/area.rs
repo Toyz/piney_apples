@@ -24,7 +24,7 @@ use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 use piney_render::VertexEdits;
 
-use crate::area::AreaCore;
+use crate::area::{AreaCore, Corruption};
 use crate::chara::pose::Play;
 use crate::draw::{self, Draw, FLOOR_LAYER, OBJ_LAYER, OBJ2_LAYER, REF_LAYER};
 use crate::ee::{self, F, ONE, V4};
@@ -225,13 +225,13 @@ impl FieldArea {
         params: field::Params,
         field_rand: &mut Rng,
     ) -> Result<FieldArea> {
-        FieldArea::with_world(archive, volume, params, 2, 0, None, field_rand)
+        FieldArea::with_world(archive, volume, params, Corruption::NONE, 0, None, field_rand)
     }
 
     /// `WORLD::WORLD`, `Init` and `Generate` for `params` (a story area's
     /// `event` and `protect` set), reading the field's files and making the
-    /// field type's systems. `hack` is `WORLD_MAN` +0xf0 (`SetHackFlag`),
-    /// `server` `ccGame.server`; `centre` is `WORLD_MAN`'s centre as `Init`
+    /// field type's systems. `corruption` holds `WORLD_MAN` +0xf0
+    /// (`SetHackFlag`), `server` is `ccGame.server`; `centre` is `WORLD_MAN`'s centre as `Init`
     /// finds it (the last area's), the start when None: the flakes are
     /// wrapped about the player on the first frame either way. `fieldrand`
     /// is left as `Generate` leaves it.
@@ -239,7 +239,7 @@ impl FieldArea {
         archive: &Arc<Archive>,
         volume: Volume,
         params: field::Params,
-        hack: u32,
+        corruption: Corruption,
         server: i32,
         centre: Option<V4>,
         field_rand: &mut Rng,
@@ -253,15 +253,15 @@ impl FieldArea {
         let field = Keyed::with((volume, params), generated);
         // The field file (+0x6148): FIELD::SetCCS's models, SNOW's, the
         // minimap's texture; a hacked field's is fieldccs2's.
-        let weather = Weather { field_type: ft, b: params.weather, hack: hack as i32 };
+        let weather = Weather { field_type: ft, b: params.weather, corruption };
         let file = SceneFile::read(archive, weather.file(volume))?;
-        // isHacked other than 2: BGTBL2's background, light and fog.
-        let hacked = hack != 2 && tables.backgrounds.has_hacked(ft);
-        let bg_name = tables.backgrounds.file_name(ft, params.weather, hacked);
+        // Corrupted: BGTBL2's background and light.
+        let look = corruption.look();
+        let bg_name = tables.backgrounds.file_name(ft, params.weather, corruption.shows());
         let bg = SceneFile::read(archive, &bg_name)?;
         let eff = SceneFile::read(archive, tables.effect_ccs).ok();
-        let key = field::SceneKey { volume, params, file: file.stem.clone(), background: bg_name, hacked };
-        let scene = Keyed::made_by(key, |_| field.scene_of(tables, &file.ccs, &bg.ccs, hacked))?;
+        let key = field::SceneKey { volume, params, file: file.stem.clone(), background: bg_name, look };
+        let scene = Keyed::made_by(key, |_| field.scene_of(tables, &file.ccs, &bg.ccs, look))?;
         let hit_models = crate::hit::HitModel::read(volume, &file)?;
         let mut model_hits = Vec::new();
 
@@ -1213,7 +1213,8 @@ mod tests {
         };
         let mut state = piney_desktop::SaveState::fresh();
         let mut f =
-            FieldArea::with_world(&archive, Volume::Inf, params, 2, 0, None, &mut state.main.field_rand).unwrap();
+            FieldArea::with_world(&archive, Volume::Inf, params, Corruption::NONE, 0, None, &mut state.main.field_rand)
+                .unwrap();
         assert_eq!(f.systems().get::<Tobj>().and_then(|t| t.tobj.as_ref()).map(|t| t.server), Some(0));
         assert_eq!(f.take_made(), [MapEvent::SeLoopStart]);
         let player = [24000f32.to_bits(), 24000f32.to_bits(), 0, 1f32.to_bits()];

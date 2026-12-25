@@ -13,6 +13,7 @@ use piney_data::Result;
 use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
+use piney_data::volume::Volume;
 use piney_desktop::assets::read_fonts;
 use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Names};
@@ -26,6 +27,12 @@ use crate::opening;
 use crate::subtitle::{Look, Subtitles};
 use crate::{Options, Request, Stream};
 
+/// Stream `num`'s subtitles with the volume's fonts, None when it has none.
+fn drawn_subtitles(volume: Volume, data: &Archive, num: usize, save: &SaveData) -> Result<Option<Subtitles>> {
+    let Some(s) = Subtitles::read(volume, num, save)? else { return Ok(None) };
+    Ok(Some(s.with_look(Look::read(volume, data)?)))
+}
+
 /// The event instruction's stream, with its subtitles.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct EventStream {
@@ -33,6 +40,8 @@ pub struct EventStream {
     subtitles: Option<Subtitles>,
     /// The window's `Disp` calls on the last step.
     draws: Vec<MsgDraw>,
+    /// The call's pass runs before the scene's task ([`EventStream::under_menu`]).
+    before_scene: bool,
     /// The fonts the opening's text lines draw with; None for a stream
     /// without `str0710`.
     text_fonts: Option<Fonts>,
@@ -60,19 +69,26 @@ impl EventStream {
     pub fn over(iso: &mut Iso, data: &Archive, stream: Stream, save: &SaveData) -> Result<EventStream> {
         let num = stream.def().num;
         let volume = iso.volume()?;
-        let subtitles = match Subtitles::read(volume, num, save)? {
-            Some(s) => Some(s.with_look(Look::read(volume, data)?)),
-            None => None,
-        };
+        let subtitles = drawn_subtitles(volume, data, num, save)?;
         let opening = stream.scenes().iter().any(|e| task_name(&e.name) == opening::STR0710);
         let text_fonts = if opening { Some(read_fonts(volume, data)?) } else { None };
-        Ok(EventStream { stream, subtitles, draws: Vec::new(), text_fonts })
+        Ok(EventStream { stream, subtitles, draws: Vec::new(), before_scene: false, text_fonts })
+    }
+
+    /// This stream as `StreamMenu` (menu 74) plays it from America's
+    /// Mutation on: with `evStrMsgTbl`'s lines (Quarantine's 85, 88 and 94
+    /// have some), each a frame after its note, the menu's task (34)
+    /// running before the stream's (65).
+    pub fn under_menu(mut self, volume: Volume, data: &Archive, save: &SaveData) -> Result<EventStream> {
+        self.subtitles = drawn_subtitles(volume, data, self.stream.def().num, save)?;
+        self.before_scene = true;
+        Ok(self)
     }
 
     /// A stream with subtitles built by the caller (or none): for checks
     /// without fonts.
     pub fn with_subtitles(stream: Stream, subtitles: Option<Subtitles>) -> EventStream {
-        EventStream { stream, subtitles, draws: Vec::new(), text_fonts: None }
+        EventStream { stream, subtitles, draws: Vec::new(), before_scene: false, text_fonts: None }
     }
 
     /// One game frame: the stream's step, then the call's pass - the line
@@ -98,8 +114,9 @@ impl EventStream {
             }
             return self.stream.step_with(pad, rand, extra);
         }
+        let noted = self.before_scene.then(|| self.stream.demo_msg());
         let mut f = self.stream.step_with(pad, rand, extra);
-        let msg = self.stream.demo_msg();
+        let msg = noted.unwrap_or_else(|| self.stream.demo_msg());
         if let Some(s) = &mut self.subtitles {
             self.draws = s.pass(msg);
             s.draw_into(&self.draws, &mut f);

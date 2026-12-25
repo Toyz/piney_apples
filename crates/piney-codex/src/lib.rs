@@ -526,7 +526,7 @@ mod tests {
                 let want = match a.story.and_then(|e| story_floors(dt, e, main)) {
                     Some(n) => (Dungeon::Story, n),
                     None => {
-                        let types = a.code.dungeon_type(at, false);
+                        let types = a.code.dungeon_type(at, piney_data::area::AreaFlags::default());
                         (
                             Dungeon::Random,
                             random_floors(types[main as usize], a.code.level_max as u32, a.words[0] as u32),

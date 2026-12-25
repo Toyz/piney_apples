@@ -187,11 +187,14 @@ loop:
 ```
 
 `worldman +0xf0` is `WORLD_MAN.hackFlag`. `GO` sets it to 2 for every
-area before it branches to the town, the field or the dungeon, and to 3
-when the save's crisis byte (+0x6772) is set; a field or a dungeon then
-takes its area's own (3 for a hacked one). So the first play pass turns
-on the menu's noise (`interNoiz` 1, [field UI](field-ui.md#the-noise-ccnoiz-0xe8))
-in a hacked area and anywhere in the crisis, towns included.
+area before it branches to the town, the field or the dungeon, and up to
+America's Infection to 3 when the save's crisis byte (+0x6772) is set
+(Japan's Vol. 1 aside). A field it makes or a dungeon then takes its
+area's own (3 for a hacked one); a field kept from before its dungeon and
+a story area with a map of its own do not. So the first play pass turns on
+the menu's noise (`interNoiz` 1, [field UI](field-ui.md#the-noise-ccnoiz-0xe8))
+in a hacked area, but not back in its field from the dungeon, and on those
+discs anywhere in the crisis, towns included (worklog 753).
 
 So a mode gets one pass at phase 0, one at 2, one at 4, then one per frame
 at 5. A pass that waits (a message, a wait) keeps the task inside it; the

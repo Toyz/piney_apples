@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use glam::Mat4;
 use piney_data::archive::Archive;
+use piney_data::area::AreaFlags;
 use piney_data::ccs::Ccs;
 use piney_data::dungeon::{self, DOWN, Dummies, FogRow, NO_ROOM, RealMap, RoomSize, Rotation, Tables, UP, special};
 use piney_data::light::{self, Light};
@@ -30,7 +31,7 @@ use piney_desktop::draw::layers::Layers;
 
 pub mod def;
 
-use crate::area::{AreaCore, Exit, Scene, WorldMan};
+use crate::area::{AreaCore, Corruption, Exit, Scene, WorldMan};
 use crate::chara::pose::Play;
 use crate::draw::{self, Draw, OBJ_LAYER};
 use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, PI, V4};
@@ -933,18 +934,20 @@ impl DungeonArea {
         scene: &Scene,
         rng: &mut dungeon::Rng,
     ) -> Result<DungeonArea> {
-        Self::new_banned(archive, piney_data::volume::Volume::Inf, world_man, scene, NO_BANS, rng)
+        let flags = AreaFlags::default();
+        Self::new_banned(archive, piney_data::volume::Volume::Inf, world_man, scene, NO_BANS, flags, rng)
     }
 
     /// [`DungeonArea::new`] on `volume`'s tables (its story dungeons, floor
     /// counts and exits differ), with the save's area bans (`SetRoom(0, 0)`'s
-    /// `SetDoor` reads them).
+    /// `SetDoor` reads them) and its `flags`.
     pub fn new_banned(
         archive: &Arc<Archive>,
         volume: piney_data::volume::Volume,
         world_man: &WorldMan,
         scene: &Scene,
         bans: Bans,
+        flags: AreaFlags,
         rng: &mut dungeon::Rng,
     ) -> Result<DungeonArea> {
         let tables = dungeon::tables_of(volume);
@@ -964,7 +967,7 @@ impl DungeonArea {
         // The count is set from GetEventAreaNumber before field type 4's
         // dungeon 0 clears isEventArea.
         let floor_count = tables.edit_floor_count(event_area) as usize;
-        let types = tables.types.types(world_man.field_type, event_area, world_man.hack as i32, false);
+        let types = tables.types.types(world_man.field_type, event_area, world_man.hack as i32, flags.healed);
         let dtype = types[code.min(1)];
         let def = DungeonDef::of(dtype).ok_or_else(|| Error::NotFound(format!("dungeon type {dtype}")))?;
         let server = scene.server.max(0) as u32;
@@ -1016,7 +1019,8 @@ impl DungeonArea {
         // The type's systems, as the constructor makes them (no draws of
         // fieldrand): WORLD_MAN's weather row and hack flag the lakes' sky
         // and fireflies read.
-        let weather = Weather { field_type: world_man.field_type, b: world_man.weather, hack: world_man.hack as i32 };
+        let corruption = Corruption::of(volume, world_man.hack, flags);
+        let weather = Weather { field_type: world_man.field_type, b: world_man.weather, corruption };
         let field_def =
             world_man.field().ok_or_else(|| Error::NotFound(format!("field type {}", world_man.field_type)))?;
         let mut cx = BuildCx {
@@ -2689,7 +2693,16 @@ mod tests {
         let mut scene = Scene::init(Volume::Qua);
         (scene.area, scene.field, scene.dungeon, scene.floor, scene.block, scene.server) = (2, 125, 0, 0, 0, 0);
         let volume = piney_data::volume::Volume::Qua;
-        let d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS, &mut dungeon::Rng::new(0)).unwrap();
+        let d = DungeonArea::new_banned(
+            &archive,
+            volume,
+            &wm,
+            &scene,
+            NO_BANS,
+            AreaFlags::default(),
+            &mut dungeon::Rng::new(0),
+        )
+        .unwrap();
         assert_eq!((d.event, d.floor_count, d.floors.len()), (125, 15, 15));
         assert_ne!(d.floors[9].down, NO_ROOM as usize, "B10's down stairs");
         assert_eq!(d.floors[14].down, NO_ROOM as usize, "B15 is the last");
@@ -2716,7 +2729,8 @@ mod tests {
         (scene.area, scene.field, scene.dungeon, scene.floor, scene.block, scene.server) = (2, 125, 0, 0, 0, 0);
         let volume = piney_data::volume::Volume::Qua;
         let mut rng = dungeon::Rng::new(0);
-        let mut d = DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS, &mut rng).unwrap();
+        let mut d =
+            DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS, AreaFlags::default(), &mut rng).unwrap();
         // A room with doors on floor `f`, and a cell of no room there.
         let mut on = |d: &mut DungeonArea, f: usize| {
             d.level = f;

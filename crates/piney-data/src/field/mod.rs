@@ -311,6 +311,18 @@ pub struct BgRow {
     pub fog: Fog,
 }
 
+/// Which background a field is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Look {
+    /// `backccs` by `BGTBL`.
+    Plain,
+    /// `backccs2` by `BGTBL2`: a hacked area.
+    Hacked,
+    /// `backccs2` by `BGTBL2`, in `BGTBL3`'s fog: the crisis over a field
+    /// that is not hacked itself (OUTJ gcmn 0x005cd9b0).
+    Crisis,
+}
+
 /// What `WORLD::Init` loads and `WORLD::DrawBG` draws behind a field, by
 /// field type then weather (`WORLD.bgNum`, the area's weather).
 #[derive(Clone, Debug, Load, Store)]
@@ -323,6 +335,9 @@ pub struct Backgrounds {
     pub rows: [&'static [BgRow]; FIELD_TYPES],
     /// `BGTBL2`.
     pub rows2: [&'static [BgRow]; FIELD_TYPES],
+    /// `BGTBL3`, of which `WORLD::Init` reads the fog alone. The discs up
+    /// to America's Infection have none.
+    pub rows3: [&'static [BgRow]; FIELD_TYPES],
     /// `BgMatName`: the sky material whose V `DrawBG` scrolls.
     pub material: [&'static [&'static str]; FIELD_TYPES],
     pub material2: [&'static [&'static str]; FIELD_TYPES],
@@ -351,6 +366,16 @@ impl Backgrounds {
     pub fn row_of(&self, field_type: u32, weather: u32, hacked: bool) -> Option<&'static BgRow> {
         let rows = if hacked { self.rows2 } else { self.rows };
         rows[field_type as usize].get(weather as usize)
+    }
+
+    /// What `WORLD::Init` gives `SetFog`.
+    pub fn fog(&self, field_type: u32, weather: u32, look: Look) -> Option<Fog> {
+        let rows = match look {
+            Look::Plain => self.rows,
+            Look::Hacked => self.rows2,
+            Look::Crisis => self.rows3,
+        };
+        rows[field_type as usize].get(weather as usize).map(|r| r.fog)
     }
 
     /// The background file `WORLD::Init` reads: `backccs2`'s when `hacked`
@@ -711,14 +736,14 @@ impl Field {
 }
 
 /// What a field's [`Scene`] is made from: its field, its file and its
-/// background file (by stem), and whether the hacked background is used.
+/// background file (by stem), and which background it is.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SceneKey {
     pub volume: Volume,
     pub params: Params,
     pub file: String,
     pub background: String,
-    pub hacked: bool,
+    pub look: Look,
 }
 
 impl crate::keyed::Disc for Scene {
@@ -729,7 +754,7 @@ impl crate::keyed::Disc for Scene {
         let field = generate(t, &key.params).map_err(|e| crate::Error::Format(e.to_string()))?;
         let ccs = crate::ccs::Ccs::parse(from.archive.inflate_named(&key.file)?)?;
         let background = crate::ccs::Ccs::parse(from.archive.inflate_named(&key.background)?)?;
-        field.scene_of(t, &ccs, &background, key.hacked)
+        field.scene_of(t, &ccs, &background, key.look)
     }
 }
 

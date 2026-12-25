@@ -11,6 +11,8 @@ use std::sync::Arc;
 
 use piney_battle::enemy::entry::DifficultyIn;
 use piney_data::archive::Archive;
+use piney_data::area::{AreaFlags, AreaTables, EventAreaInfo};
+use piney_data::field::Look;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
 use piney_data::{Error, Result};
@@ -424,35 +426,74 @@ pub struct WorldMan {
     pub map_modes: crate::map::MapModes,
 }
 
-/// The save flag the volume's `SetDungeonTypeFromField` reads: the crisis
-/// byte in Infection, `eventFlag[314]` bit 62 from Mutation on
-/// (`piney_data::dungeon::SaveFlag`).
-pub fn dungeon_flag(tables: &piney_data::area::AreaTables, save: &SaveData) -> bool {
-    tables.dungeon_rule().save_flag_of(save)
+/// Whether the crisis (`saveData.crisis`) hacks every field and dungeon of
+/// `volume`: `GO` then sets `hackFlag` 3 whatever the area. Japan's Vol. 1
+/// reads the byte for its towns alone, and from Japan's Vol. 3 on the areas
+/// read it themselves ([`Corruption::crisis`]).
+pub fn crisis_hacks(volume: Volume, crisis: bool) -> bool {
+    crisis && !volume.first() && !volume.after_inf()
 }
 
-/// Whether the crisis (`saveData.crisis`) corrupts every field and dungeon
-/// of `volume` (`GO` then sets `hackFlag` 3 whatever the area). The Japanese
-/// Vol. 1 reads the byte for its towns alone.
-pub fn crisis_hacks(volume: Volume, crisis: bool) -> bool {
-    crisis && !volume.first()
+/// `WORLD_MAN.hackFlag` as `GO` (QUA main 0x001b1f80) leaves it: 2, or the
+/// flag of the story area's `row` where it makes the area; 3 for any in
+/// Infection's crisis, 2 for any once the world is healed.
+fn hack_flag(volume: Volume, flags: AreaFlags, row: Option<&EventAreaInfo>) -> u32 {
+    if crisis_hacks(volume, flags.crisis) {
+        3
+    } else if flags.healed {
+        2
+    } else {
+        row.map_or(2, |i| i.flag as u32)
+    }
+}
+
+/// What corrupts an area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Corruption {
+    /// `WORLD_MAN.hackFlag`: 3 in a hacked area, else 2.
+    pub flag: u32,
+    /// The crisis where the areas read it themselves, from Japan's Vol. 3
+    /// on (`WORLD::Init` OUTJ gcmn 0x005cd9b0): it gives any area a hacked
+    /// one's sky, light and fireflies, in a fog of its own, while the flag
+    /// (so the field's file, the dungeon types and the menu's noise) stays.
+    pub crisis: bool,
+    /// [`AreaFlags::healed`]: the fireflies are made but neither move nor
+    /// show, and no story dungeon has the E types.
+    pub healed: bool,
+}
+
+impl Corruption {
+    pub const NONE: Corruption = Corruption { flag: 2, crisis: false, healed: false };
+
+    /// The save's `flags` as `volume`'s areas see them beside `flag`.
+    pub fn of(volume: Volume, flag: u32, flags: AreaFlags) -> Corruption {
+        Corruption { flag, crisis: flags.crisis && volume.after_inf(), healed: flags.healed }
+    }
+
+    pub fn hacked(self) -> bool {
+        self.flag == 3
+    }
+
+    /// Hacked, or in the crisis.
+    pub fn shows(self) -> bool {
+        self.hacked() || self.crisis
+    }
+
+    pub fn look(self) -> Look {
+        match self {
+            Corruption { flag: 3, .. } => Look::Hacked,
+            Corruption { crisis: true, .. } => Look::Crisis,
+            _ => Look::Plain,
+        }
+    }
 }
 
 impl WorldMan {
     /// `WORLD_MAN` as `SimGenerateCode` leaves it for `code`
     /// (`piney_data::area`), and what `GO` reads of the story area it makes.
-    /// `crisis` is `saveData.crisis`; `dungeon_flag` the save flag the
-    /// volume's `SetDungeonTypeFromField` reads ([`dungeon_flag`]).
-    pub fn from_code(
-        code: &piney_data::area::AreaCode,
-        tables: &piney_data::area::AreaTables,
-        crisis: bool,
-        dungeon_flag: bool,
-    ) -> WorldMan {
+    pub fn from_code(code: &piney_data::area::AreaCode, tables: &AreaTables, flags: AreaFlags) -> WorldMan {
         let info = tables.event_area_info(code.event, code.flag71).filter(|_| code.event != 0);
-        let dt = code.dungeon_type(tables, dungeon_flag);
-        let crisis = crisis_hacks(tables.volume, crisis);
-        let random_hack = if crisis { 3 } else { 2 };
+        let dt = code.dungeon_type(tables, flags);
         WorldMan {
             field_seed: code.field_seed,
             dungeon_seed: code.dungeon_seed,
@@ -464,10 +505,7 @@ impl WorldMan {
             protect: tables.is_protect_area(code.event, code.flag71),
             level_max: code.level_max as u32,
             room_max: code.room_max as u32,
-            hack: match info {
-                Some(i) if !crisis => i.flag as u32,
-                _ => random_hack,
-            },
+            hack: hack_flag(tables.volume, flags, info),
             field_model: info.map_or(0, |i| i.model),
             dungeon_type: [dt[0], dt[1], 0],
             words: [code.a, code.b, code.c],
@@ -507,42 +545,40 @@ impl WorldMan {
     /// `eventAreaNumber` = `game.field` (0x0019ce68), -1 as log in's
     /// `ChangeRequest` (`InitScene`) left it, for which `SetABC` makes
     /// nothing. `eventStartPos` (+0x70) it does not touch.
-    pub fn init(
-        self,
-        code: &piney_data::area::AreaCode,
-        tables: &piney_data::area::AreaTables,
-        crisis: bool,
-        dungeon_flag: bool,
-    ) -> WorldMan {
-        let made = WorldMan::from_code(code, tables, crisis, dungeon_flag);
+    pub fn init(self, code: &piney_data::area::AreaCode, tables: &AreaTables, flags: AreaFlags) -> WorldMan {
+        let made = WorldMan::from_code(code, tables, flags);
         let map_modes = Default::default();
         WorldMan { hack: 2, event: -1, warp_flag: false, map_modes, ..made.keeping_own(&self) }
     }
 
     /// Instruction 118 `area n` for `n` 1-13 (`ccEvAreaCodeAdd`):
     /// `WORLD_MAN::Quit()` (which frees the map, not these fields) and
-    /// `eventAreaNumber = n`; what `GO` reads of the story area follows the
-    /// new number's row (`GetEventAreaInfo()`).
-    pub fn with_event_number(
-        &self,
-        tables: &piney_data::area::AreaTables,
-        n: i32,
-        flag71: bool,
-        crisis: bool,
-    ) -> WorldMan {
-        let info = tables.event_area_info(n, flag71).filter(|_| n != 0);
-        let crisis = crisis_hacks(tables.volume, crisis);
+    /// `eventAreaNumber = n`; what `GO(1)` reads of the story area follows
+    /// the new number's row (`GetEventAreaInfo()`), but for the hack flag of
+    /// one with a map of its own, which `GO` leaves unread.
+    pub fn with_event_number(&self, tables: &AreaTables, n: i32, flags: AreaFlags) -> WorldMan {
+        let info = tables.event_area_info(n, flags.flag71).filter(|_| n != 0);
         WorldMan {
             event: n,
-            protect: tables.is_protect_area(n, flag71),
-            hack: match info {
-                Some(i) if !crisis => i.flag as u32,
-                _ => self.hack,
-            },
+            protect: tables.is_protect_area(n, flags.flag71),
+            hack: hack_flag(tables.volume, flags, info.filter(|i| i.model == 0)),
             field_model: info.map_or(0, |i| i.model),
             ev_enemy: info.map_or(255, |i| i.enemy),
             ..*self
         }
+    }
+
+    /// The hack flag as `GO(2)` leaves it (QUA main 0x001b1f80): the story
+    /// area's, whatever map its field has.
+    pub fn in_dungeon(self, tables: &AreaTables, n: i32, flags: AreaFlags) -> WorldMan {
+        let info = tables.event_area_info(n, flags.flag71).filter(|_| n != 0);
+        WorldMan { hack: hack_flag(tables.volume, flags, info), ..self }
+    }
+
+    /// The hack flag as `GO(1)` leaves it where `Quit` kept the field: no
+    /// row read, though the field it takes up again keeps its own.
+    pub fn in_kept_field(self, volume: Volume, flags: AreaFlags) -> WorldMan {
+        WorldMan { hack: hack_flag(volume, flags, None), ..self }
     }
 
     /// `WORLD_MAN::GetFieldType()`'s def, None past the table.
@@ -594,15 +630,14 @@ impl WorldMan {
     /// make, and the change of scene to it (its field, or its dungeon where
     /// there is no field). `None` for a word ID not in its slot's table.
     pub fn set_generate_code(
-        tables: &piney_data::area::AreaTables,
+        tables: &AreaTables,
         words: [i32; 3],
         server: i32,
         save: &SaveData,
     ) -> Option<(WorldMan, piney_data::area::Go)> {
         let [a, b, c] = words;
         let code = piney_data::area::sim_generate_code(tables, a, b, c, server, piney_data::area::flag71(save))?;
-        let crisis = save.u8(offset::CRISIS) != 0;
-        Some((WorldMan::from_code(&code, tables, crisis, dungeon_flag(tables, save)), code.go()))
+        Some((WorldMan::from_code(&code, tables, AreaFlags::of(tables, save)), code.go()))
     }
 
     /// `WORLD::Generate`'s inputs (`piney_data::field::Params`).
@@ -638,9 +673,53 @@ mod tests {
         let (code, _) = piney_data::area::world_man_init(t, 1000, 0, false);
         let code = code.expect("an area");
         let before = WorldMan { event_start: [1, 2, 3, 4], hack: 3, event: 7, ..WorldMan::default() };
-        let wm = before.init(&code, t, true, false);
+        let wm = before.init(&code, t, AreaFlags::in_crisis(true));
         assert_eq!((wm.hack, wm.event, wm.event_start), (2, -1, [1, 2, 3, 4]));
         assert_eq!(wm.words, [code.a, code.b, code.c]);
+    }
+
+    /// `GO`'s `hackFlag` for a hacked story area: its row's in the field and
+    /// below it, 2 back in the field `Quit` kept, 2 throughout once event
+    /// 314 has healed the world, and the crisis's 3 on Infection alone.
+    #[test]
+    fn go_sets_the_hack_flag_by_the_row() {
+        use piney_data::store::Table;
+        for volume in [Volume::Inf, Volume::Mut, Volume::Qua] {
+            if !piney_data::store::has_tables(volume) {
+                eprintln!("skipped {volume:?}: no tables");
+                continue;
+            }
+            let t = AreaTables::of(volume);
+            let plain = AreaFlags::default();
+            let n = (14..200)
+                .find(|&n| t.event_area_info(n, false).is_some_and(|i| i.flag == 3 && i.model == 0))
+                .expect("a hacked story area");
+            let hacks = |flags| {
+                let field = WorldMan::default().with_event_number(t, n, flags);
+                [field, field.in_dungeon(t, n, flags), field.in_kept_field(volume, flags)].map(|w| w.hack)
+            };
+            assert_eq!(hacks(plain), [3, 3, 2], "{volume:?}");
+            assert_eq!(hacks(AreaFlags { healed: true, ..plain }), [2, 2, 2], "{volume:?}");
+            let crisis = if volume == Volume::Inf { [3; 3] } else { [3, 3, 2] };
+            assert_eq!(hacks(AreaFlags::in_crisis(true)), crisis, "{volume:?}");
+        }
+    }
+
+    /// The crisis is the flag's up to America's Infection (Japan's Vol. 1
+    /// has none), the areas' own from Japan's Vol. 3 on.
+    #[test]
+    fn the_crisis_shows_by_the_flag_or_beside_it() {
+        for volume in [Volume::InfJp, Volume::MutJp, Volume::Inf, Volume::OutJp, Volume::Mut, Volume::Out, Volume::Qua]
+        {
+            let flags = AreaFlags::in_crisis(true);
+            let c = Corruption::of(volume, hack_flag(volume, flags, None), flags);
+            let look = match volume {
+                Volume::InfJp => Look::Plain,
+                Volume::MutJp | Volume::Inf => Look::Hacked,
+                _ => Look::Crisis,
+            };
+            assert_eq!((c.look(), c.shows()), (look, look != Look::Plain), "{volume:?}");
+        }
     }
 
     /// `ccSetupGameCtrl`'s restocks: each way out of a town the trade

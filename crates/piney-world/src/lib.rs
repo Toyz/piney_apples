@@ -203,8 +203,9 @@ impl World {
         let (pos, rot, starts) = town.start(&scene);
         let start = (pos, [0, 0, rot, 0]);
         // GO(0): hackFlag 2 for every area, 3 when the save's crisis byte is
-        // set, before it branches to the town (the menu's noise reads it,
-        // event-vm.md's phase 4). ccGetStartPositions: StartPos.
+        // set (not from Japan's Vol. 3 on), before it branches to the town
+        // (the menu's noise reads it, event-vm.md's phase 4).
+        // ccGetStartPositions: StartPos.
         carry.world_man.hack = if crate::area::crisis_hacks(volume, crisis) { 3 } else { 2 };
         carry.gcmn.start_pos = carry::StartPos { lead: pos, rot, members: starts };
         let scheme = Scheme::new(i32::from(carry.state.save.u8(offset::CAM_TYPE) as i8));

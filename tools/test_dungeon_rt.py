@@ -354,7 +354,8 @@ class Game:
         return s
 
     # --- DUNGEON as its constructor and GO(2) leave it -----------------------
-    def make(self, info, seeds, field_type, weather, level_max, room_max, event, code, server, hack=0):
+    def make(self, info, seeds, field_type, weather, level_max, room_max, event, code, server, hack=0, crisis=0,
+             healed=0):
         if self.went_high:
             # The last case ran past 32 MiB (area 125): the game's globals
             # keep blocks up there that the next case, its heap reset to its
@@ -425,6 +426,8 @@ class Game:
         for off, v in ((0x14, 2), (0x18, 1), (0x1C, server), (0x24, event), (0x28, code)):
             m.store(GAME + off, 4, v)
         m.mem[SAVE:SAVE + 0x8530] = bytes(0x8530)
+        m.store(SAVE + 0x6772, 1, crisis)
+        m.store(SAVE + 0x5EC8, 8, healed << 62)
         # A new game's area bans: every entry -1.
         m.mem[AREA_BAN:AREA_BAN + 128] = b"\xff" * 128
         m.mem[MISC:MISC + 0x1000] = bytes(0x1000)
@@ -1328,8 +1331,8 @@ class DungeonAgainstGame(unittest.TestCase):
             self.count("lake stairs and GoField")
 
     def test_lake_night(self):
-        """The lakes by night (field type 4, bgnum 2: GetTime 2; type 8, sd4)
-        and hacked (hackFlag 3, by day and by night; with WORLD_MAN's event
+        """The lakes by night (field type 4, bgnum 2: GetTime 2; type 8, sd4),
+        in the crisis and hacked (hackFlag 3, by day and by night; with WORLD_MAN's event
         14 type 9, sd9, which holds bgnum 0's clumps alone): in every
         room SetRoom's five FIREFLYs (base, pattern, fieldrand after them);
         in the first rooms DrawEff's frames with them (FIREFLY::Move and
@@ -1337,19 +1340,27 @@ class DungeonAgainstGame(unittest.TestCase):
         enough off for them to be put back about him) and DrawBG's scroll
         and matrices."""
         g, p = self.game, self.probe
-        for seeds, weather, hack, field, server in (((2898712818, 1158677336, 1446943725), 2, 2, 0, 0),
-                                                    ((4210609577, 3044698653, 1706924747), 2, 2, 0, 1),
-                                                    ((2152778680, 1235723455, 47882419), 0, 3, 0, 0),
-                                                    ((1249418419, 1660063002, 287017642), 2, 3, 0, 1),
-                                                    ((2152778680, 1235723455, 47882419), 0, 3, 14, 0),
-                                                    ((1249418419, 1660063002, 287017642), 0, 3, 14, 0)):
+        # The crisis brings them by day too, from Japan's Vol. 3 on; event
+        # 314's flag hides them on the discs that read it.
+        crisis_day = (((2898712818, 1158677336, 1446943725), 0, 2, 1, 0, 0, 1),) if volume.AFTER_INF else ()
+        healed_night = ((2898712818, 1158677336, 1446943725), 2, 2, 0, 1, 0, 0)
+        for seeds, weather, hack, crisis, healed, field, server in (
+                ((2898712818, 1158677336, 1446943725), 2, 2, 0, 0, 0, 0),
+                ((4210609577, 3044698653, 1706924747), 2, 2, 1, 0, 0, 1),
+                *crisis_day,
+                *((healed_night,) if volume.LATER and not volume.JAPAN else ()),
+                ((2152778680, 1235723455, 47882419), 0, 3, 0, 0, 0, 0),
+                ((1249418419, 1660063002, 287017642), 2, 3, 0, 0, 0, 1),
+                ((2152778680, 1235723455, 47882419), 0, 3, 0, 0, 14, 0),
+                ((1249418419, 1660063002, 287017642), 0, 3, 0, 0, 14, 0)):
             # sd9 last: decoding it a second time after sd4 has DecodeSetup
             # read a bad pointer (0x7c7c7b84) in the interpreter.
-            what = f"lake seeds {seeds} bg {weather} hack {hack} event {field}"
-            info = p.ask(f"new {seeds[0]} {seeds[1]} {seeds[2]} 4 {weather} 3 7 {hack} {field} 0 {server}")
+            what = f"lake seeds {seeds} bg {weather} hack {hack} crisis {crisis} healed {healed} event {field}"
+            info = p.ask(f"new {seeds[0]} {seeds[1]} {seeds[2]} 4 {weather} 3 7 {hack} {field} 0 {server} {crisis} "
+                         f"{healed}")
             dtype = info["dtype"]
             self.assertEqual(dtype, 9 if field == 14 else 8, what)
-            g.make(info, seeds, 4, weather, 3, 7, field, 0, server, hack=hack)
+            g.make(info, seeds, 4, weather, 3, 7, field, 0, server, hack=hack, crisis=crisis, healed=healed)
             for f, (mine, game) in enumerate(zip(info["floors"], g.floors())):
                 self.assertEqual(mine["start"], game["start"], f"{what} floor {f} startpos")
             # DrawBG's scroll as the lake's first DrawBG finds it.
@@ -1375,7 +1386,7 @@ class DungeonAgainstGame(unittest.TestCase):
                     g.set_room(f, i)
                     self.same_dress(mine["dress"], g.dress(), where)
                     self.assertEqual(len(mine["dress"]["fireflies"]), 5, where)
-                    self.count("lake SetRoom by night or hacked")
+                    self.count("lake SetRoom by night or corrupted")
                     if drawn >= 2:
                         continue
                     drawn += 1

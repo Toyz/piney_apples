@@ -303,6 +303,7 @@ class Scenario:
         self.operate = 0
         self.pads = {}
         self.opens = {}
+        self.streams = {}         # frame -> (streamNum, streamFlag): a boss's call for StreamMenu
         self.bans = {}
         self.noises = {}          # frame -> interNoiz (the events' noise, before the menu task)
         self.movie = 0            # Data Drain's stream: frames from its start to its end
@@ -368,6 +369,8 @@ class Scenario:
             out.append(f"pad {f} {p} {r}")
         for f, n in sorted(self.opens.items()):
             out.append(f"open {f} {n}")
+        for f, (n, flag) in sorted(self.streams.items()):
+            out.append(f"stream {f} {n} {flag}")
         for f, on in sorted(self.bans.items()):
             out.append(f"ban {f} {int(on)}")
         for f, v in sorted(self.noises.items()):
@@ -928,6 +931,8 @@ class Game:
                 self.movie = [t, self.frame, False]
             if fn == sym("ccThDrainEnemy__FPv"):
                 self.drain_enemy = [t, False]
+            if fn == sym("ccThStrParty__FP6ccTscb"):
+                self.str_party = t
             if fn == sym("ccThGtHackMenu__FP6ccTscb"):
                 self.hack_threads.add(t)
                 self.ev("start_thread", "hack")
@@ -1339,6 +1344,10 @@ class Game:
         if mv and not mv[2]:
             mv[2] = True
             self.ev("drain_movie", sx32(self.m.load(mv[0] + 0x14, 4)))
+        if getattr(self, "str_party", None):
+            # Its parameters, written by the caller.
+            self.ev("str_party", self.m.load(self.str_party + 0x18, 4))
+            self.str_party = None
         self.run_threads()
         self.manual_offs()
         if self.m.load(GAMEOVER, 4) and not getattr(self, "game_over", False):
@@ -1409,6 +1418,11 @@ class Game:
             m.store(c + at(0x104), 2, sc.noises[f] & 0xFFFF)
         if f in sc.opens:
             m.store(c + at(0x14), 2, menu_own(sc.opens[f]))
+        if f in sc.streams:
+            # OnDataDrainAtk's writes.
+            num, flag = sc.streams[f]
+            for off, v in ((0xF0, flag), (0xF2, num), (0x14, 0x1000 | menu_own(74)), (0x16, 0), (0xF8, 1)):
+                m.store(c + at(off), 2, v)
         if f in sc.firsts:
             m.store(c + at(0xF8), 2, 1)
         if f in sc.modes:
@@ -2266,6 +2280,20 @@ class FieldUiAgainstGame(unittest.TestCase):
         sc.movie = 40
         sc.pads.update({235: (OK, 0), 260: (OK, 0), 285: (OK, 0), 310: (OK, 0), 335: (OK, 0)})
         self.compare_drain(sc, "drain movie boss")
+
+    def test_stream_menu(self):
+        """StreamMenu (74), a boss's stream over the fight: a member's drain
+        (its bit in streamFlag: the task that draws it), a scene of the
+        fight, one that keeps the screen as it is (0x100), and the white
+        flash (0x200). The menus' fades are in every frame's state."""
+        for num, flag in ((20, 1), (42, 6), (41, 0), (20, 0x101), (106, 0x200)):
+            if flag == 0x200 and volume.EARLY:
+                continue
+            sc = Scenario(110)
+            self.battle(sc)
+            sc.streams[20] = (num, flag)
+            sc.movie = 40
+            self.compare(sc, f"stream {num} flag {flag:#x}")
 
     def test_skill_refusals(self):
         # In town; short of SP; Data Drain while the events hold operation 17.

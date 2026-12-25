@@ -238,7 +238,8 @@ The port is `crates/piney-world/src/dungeon/mod.rs`;
 
 ```
 minx = miny = 0; maxx = maxy = 60000; dungeonback (+0x164) = 0
-hackFlag = EVENTAREA_INFO.flag of eventAreaNumber (3 in the crisis)
+hackFlag = EVENTAREA_INFO.flag of eventAreaNumber (3 in the crisis up to
+    America's Infection; 2 once event 314's flag is set, America's Mutation on)
 dungeon[game.dungeon] (+0x438) null:
     seed = dungeonSeed[d]; randcnt = 0
     new DUNGEON (0xd3910 bytes) (d); Generate
@@ -753,6 +754,7 @@ SetRoom(f, i) (end, 0x005c3830) types 8 and 9, GetTime() == 2 or
                        fieldrand(200) + 100)
                 hacked: Init(field_eff, 600) (EFF_sfzdigi0 / 1)
                 else:   Init(field_eff, EFF_sfpfir_1, EFF_sfpfir_2, 300)
+              From Japan's Vol. 3 on the crisis makes them too, as hacked.
 DrawBG(here)  (0x005ce3d0) types 8 and 9:
                 mat = GetSubstAdrsF(MAT_sfp7bac{n + 1}) (type 8)
                       or MAT_sfp9dat{n + 1}_3 (type 9)
@@ -764,7 +766,8 @@ DrawBG(here)  (0x005ce3d0) types 8 and 9:
                   (-100, -90, -80, -70, -60); SetMatrix_PosRotZYXScale(
                   pos, 0, scale); ccClump::Draw
 DrawEff       (0x005cdee0) after the glows, types 8 and 9 by night or
-              hacked: each FIREFLY's Move, then its Draw
+              hacked (or the crisis, Japan's Vol. 3 on): each FIREFLY's
+              Move, then its Draw; not with event 314's flag
 ```
 
 - The clumps' models are domes about the room: `MDL_o_bac_l0_` is 12,208

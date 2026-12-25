@@ -4,10 +4,12 @@
 
 #![allow(dead_code)]
 
+use piney_data::area::AreaFlags;
 use piney_data::volume::Volume;
 use piney_world::area::{Scene, WorldMan};
 
-/// `SEED0 SEED1 SEED2 TYPE WEATHER LEVELMAX ROOMMAX HACK EVENT DUNGEON SERVER`.
+/// `SEED0 SEED1 SEED2 TYPE WEATHER LEVELMAX ROOMMAX HACK EVENT DUNGEON SERVER
+/// [CRISIS HEALED]`.
 #[derive(piney_probe::Arg)]
 #[command(dec)]
 pub struct NewDungeon {
@@ -20,9 +22,18 @@ pub struct NewDungeon {
     pub event: i32,
     pub dungeon: i32,
     pub server: i32,
+    /// `saveData.crisis`.
+    pub crisis: Option<bool>,
+    /// Event 314's flag.
+    pub healed: Option<bool>,
 }
 
 impl NewDungeon {
+    pub fn flags(&self) -> AreaFlags {
+        let [crisis, healed] = [self.crisis, self.healed].map(|f| f.unwrap_or(false));
+        AreaFlags { crisis, healed, ..AreaFlags::default() }
+    }
+
     pub fn world_man(&self) -> WorldMan {
         WorldMan {
             field_seed: 0,

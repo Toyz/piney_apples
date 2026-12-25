@@ -10,7 +10,7 @@
 
 use piney_data::dungeon::Rng;
 
-use crate::area::AreaCore;
+use crate::area::{AreaCore, Corruption};
 use crate::ee::{self, F, ONE, V4};
 use crate::field::area::{p2w, w2p};
 use crate::sprite::{EffSprite, EffState};
@@ -34,15 +34,15 @@ pub struct Weather {
     /// `WORLD.fieldType` (+0x10) and the background row (+0x14).
     pub field_type: u32,
     pub b: u32,
-    /// `isHacked` (+0x2c, `WORLD_MAN` +0xf0): 3 when hacked.
-    pub hack: i32,
+    /// `isHacked` (+0x2c, `WORLD_MAN` +0xf0), and the crisis.
+    pub corruption: Corruption,
 }
 
 impl Weather {
     /// The field's own CCS file (`WORLD` +0x6148): `fieldccs[type]`, a
     /// hacked field's `fieldccs2[type]`.
     pub fn file(&self, volume: piney_data::volume::Volume) -> &'static str {
-        piney_data::field::tables_of(volume).field_ccs(self.field_type, self.hack).unwrap_or(EFF_FILE)
+        piney_data::field::tables_of(volume).field_ccs(self.field_type, self.corruption.flag as i32).unwrap_or(EFF_FILE)
     }
 
     pub fn weather(&self) -> u32 {
@@ -53,19 +53,15 @@ impl Weather {
         get_time(self.field_type, self.b)
     }
 
-    pub fn hacked(&self) -> bool {
-        self.hack == 3
-    }
-
     /// Rain or a storm (weather 2 or 3).
     pub fn rains(&self) -> bool {
         matches!(self.weather(), 2 | 3)
     }
 
-    /// `WORLD_MAN::CheckLensFlare` (main 0x0019f0d0): not hacked, fine,
+    /// `WORLD_MAN::CheckLensFlare` (main 0x0019f0d0): not corrupted, fine,
     /// cloudy or light snow, day or evening.
     pub fn lens_flare(&self) -> bool {
-        !self.hacked() && matches!(self.weather(), 0 | 1 | 4) && matches!(self.time(), 0 | 1)
+        !self.corruption.shows() && matches!(self.weather(), 0 | 1 | 4) && matches!(self.time(), 0 | 1)
     }
 }
 
