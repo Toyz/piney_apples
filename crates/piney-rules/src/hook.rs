@@ -66,6 +66,7 @@ hooks! {
     InfectionMoved,
     ExperienceGained,
     ActionButton,
+    WallMet,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -597,6 +598,21 @@ pub struct ActionButton {
     pub target: Option<Aim>,
     /// A blow of his still runs: the game starts no other until it is over.
     pub busy: bool,
+    /// The party is in a fight.
+    pub in_battle: bool,
+}
+
+/// A wall is in Kite's way: it stops his step of this frame or turns it
+/// aside, or pushes him out where he stands in it. Each frame it does.
+/// Places are in whole units of the world, x and y. Action:
+/// [`crate::Action::Pass`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WallMet {
+    pub on: Map,
+    pub from: [i32; 2],
+    /// Where the step ends without the wall, and with it.
+    pub to: [i32; 2],
+    pub instead: [i32; 2],
     /// The party is in a fight.
     pub in_battle: bool,
 }

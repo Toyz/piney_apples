@@ -10,12 +10,13 @@ pub mod keep_attacking;
 pub mod old_worlds;
 pub mod orb_on_arrival;
 pub mod portals_shown;
+pub mod through_walls;
 pub mod upgrade_hints;
 
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 10] = [
+pub static ALL: [&dyn Rule; 11] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -26,4 +27,5 @@ pub static ALL: [&dyn Rule; 10] = [
     &infection_limit::InfectionLimit,
     &keep_attacking::KeepAttacking,
     &experience::Experience,
+    &through_walls::ThroughWalls,
 ];

@@ -51,6 +51,9 @@ pub enum Action {
     /// [`crate::hook::ActionButton`]: the button counts as pushed on this
     /// frame, or as not, whatever the player does.
     Push(bool),
+    /// [`crate::hook::WallMet`]: he walks on as though the wall were not
+    /// there. Foes, people and boxes stop him all the same.
+    Pass,
 }
 
 /// A change to how the port draws a frame.

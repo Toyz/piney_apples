@@ -167,8 +167,9 @@ pub struct Tasks<'a> {
     /// [`crate::world::CharId::Npc`]'s handle (None where the area keeps
     /// none).
     pub own: Option<&'a dyn crate::world::cast::Cast>,
-    /// The player's rules, asked of the experience a foe gives. None where
-    /// there are none (the fights' harnesses).
+    /// The player's rules, asked where a wall is in Kite's way and of the
+    /// experience a foe gives. None where there are none (the fights'
+    /// harnesses).
     pub rules: Option<&'a mut piney_rules::Book>,
 }
 
@@ -1324,6 +1325,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: x.tint,
+            rules: None,
         };
         // The entry control's context over the stage, made again around
         // each NPC entry, whose class takes the character list itself.
@@ -1604,6 +1606,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: x.tint,
+            rules: None,
         };
         let mut cx = entry::Cx {
             t: &d.t,
@@ -1817,6 +1820,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: x.tint,
+            rules: x.rules.as_deref_mut(),
         };
         // SetPathFindingMap: the room's window of the 2D map into buf.
         if x.path_map {
@@ -2871,6 +2875,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: self.tint,
+            rules: None,
         };
         let EvPlaces { positions, town_marker, npc_pos } = places;
         let mut out = Vec::new();
@@ -2952,6 +2957,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: self.tint,
+            rules: None,
         };
         let mut ctx = party::ai::Ctx {
             t,

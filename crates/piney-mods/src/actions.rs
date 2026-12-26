@@ -72,7 +72,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 11] = [
+pub(crate) const FUNCTIONS: [Function; 12] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -123,6 +123,7 @@ pub(crate) const FUNCTIONS: [Function; 11] = [
     Function { name: "reveal", takes: 1, place: true, action: |v| of(v).map(|(place,)| Action::Reveal(place)) },
     Function { name: "infection", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Infection(n)) },
     Function { name: "experience", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Experience(n)) },
+    Function { name: "pass", takes: 0, place: false, action: |_| Ok(Action::Pass) },
     Function { name: "push", takes: 1, place: false, action: |v| of(v).map(|(pushed,)| Action::Push(pushed)) },
 ];
 
@@ -268,6 +269,7 @@ mod tests {
             Action::Infection(_) => "infection",
             Action::Experience(_) => "experience",
             Action::Push(_) => "push",
+            Action::Pass => "pass",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -298,6 +300,7 @@ mod tests {
         assert_eq!(does("infection", json!([99])), Ok(Action::Infection(99)));
         assert_eq!(does("experience", json!([260])), Ok(Action::Experience(260)));
         assert_eq!(does("push", json!([true])), Ok(Action::Push(true)));
+        assert_eq!(does("pass", json!([])), Ok(Action::Pass));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

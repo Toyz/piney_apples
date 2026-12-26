@@ -304,6 +304,16 @@ pub enum Out {
     },
 }
 
+/// The move [`KiteWorld::hit_check`] was asked about, for
+/// [`KiteWorld::through_walls`].
+#[derive(Clone, Copy, Debug)]
+pub struct Walk {
+    pub move_pos: V4,
+    pub now_speed: F,
+    pub manual: bool,
+    pub in_battle: bool,
+}
+
 /// What Kite's code asks of the world beyond [`World`]; the party AI's
 /// calls are [`Runtime::call`]'s. Each method is the game function it
 /// names, called where and as often as the game calls it.
@@ -347,6 +357,20 @@ pub trait KiteWorld: World + Runtime {
         manual: bool,
         move_pos: &mut V4,
     ) -> i32;
+    /// Not the game's: whether the rules let him through the wall that
+    /// [`KiteWorld::hit_check`] found (docs/port/rules.md): `move_pos` is then
+    /// the move without it, and the answer its touch bits. No by default.
+    fn through_walls(
+        &mut self,
+        _save: &mut SaveData,
+        _me: usize,
+        _ch: &Char,
+        _hit: &mut CharHit,
+        _walk: Walk,
+        _move_pos: &mut V4,
+    ) -> Option<i32> {
+        None
+    }
     /// `hitResultNum` (main 0x00378924) and `hitResultNearest` +0x48
     /// (0x00383ba8): the attribute of the nearest polygon the last ground
     /// query hit, none when it hit nothing.
@@ -699,6 +723,17 @@ impl<W: KiteWorld + NaviWorld> KiteWorld for Host<'_, W> {
         move_pos: &mut V4,
     ) -> i32 {
         self.world.hit_check(me, ch, hit, now_speed, manual, move_pos)
+    }
+    fn through_walls(
+        &mut self,
+        save: &mut SaveData,
+        me: usize,
+        ch: &Char,
+        hit: &mut CharHit,
+        walk: Walk,
+        move_pos: &mut V4,
+    ) -> Option<i32> {
+        self.world.through_walls(save, me, ch, hit, walk, move_pos)
     }
     fn hit_result(&mut self) -> Option<u32> {
         self.world.hit_result()
@@ -1912,9 +1947,12 @@ fn motion(cx: &mut Cx, me: usize) {
     if cx.p.prog_ctrl_flag == 0 {
         let manual = cx.manual(me);
         let ns = cx.spc(me).now_speed;
-        let mut mp = cx.spc(me).move_pos;
-        let s = cx.crew.spc.entry(me).or_default();
-        let r = cx.w.hit_check(me, &cx.scene.chars[me], &mut s.body_hit, ns, manual, &mut mp);
+        let walk = Walk { move_pos: cx.spc(me).move_pos, now_speed: ns, manual, in_battle: cx.game.in_battle != 0 };
+        let mut mp = walk.move_pos;
+        let hit = &mut cx.crew.spc.entry(me).or_default().body_hit;
+        let ch = &cx.scene.chars[me];
+        let r = cx.w.hit_check(me, ch, hit, ns, manual, &mut mp);
+        let r = cx.w.through_walls(cx.save, me, ch, hit, walk, &mut mp).unwrap_or(r);
         cx.spc(me).move_pos = mp;
         if r & 3 == 3 {
             cx.p.stress = cx.p.stress.wrapping_add(2);

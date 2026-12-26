@@ -2,15 +2,15 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779
+covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Ten
+actions, and the port keeps its state for it. `crates/piney-rules`. Eleven
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
@@ -22,9 +22,10 @@ an orb from the bag used on entering a field or a dungeon's floor; off by
 default), **Infection limit** (issue #93: Data Drain never brings the
 infection past 99 %, or a lower limit; off by default), **Keep attacking**
 (issue #91: Kite's blows go on while the attack button is held, or from one
-press to the next; off by default) and **Experience**
+press to the next; off by default), **Experience**
 (issue #96: a foe felled gives 200 % of the game's, or 0 to 1000; a cheat,
-off by default). Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:
+off by default) and **Walk through walls** (issue #96: no wall stops Kite; a
+cheat, off by default). Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:
 [mods.md](mods.md). Views and state go in, state and actions come out,
 and nothing is shared.
 
@@ -117,6 +118,7 @@ script's function has (`HookKind::name`: `dungeon_entered`).
 | `InfectionMoved` | Kite's infection (`saveData.erosion`) has moved: after a Data Drain's rules, its drops picked by the game's own number and its side effect not rolled yet (`World::data_drain`), or down with the foes felled on a frame (`ccExpDistributor`) | from and to, in per cent, and by what (`InfectedBy`: a drain, with its skill, or foes felled). A drain that finds it full is told as 100 to 100 | `Infection` |
 | `ExperienceGained` | a character is about to be given experience: at a foe's fall (`ccExpDistributor`, 91 frames into it), once for each foe and each who gains any, in the order of the 18 characters. The dead, those at level 99 and those out of the party without the save's two flags are not told of, as the game passes them over | who (`member`, the character's number, 0 Kite) and whether in the party; their level and what they have of the 1000 to the next; what the game gives, 0 for a share too small; and by what (`EarnedBy`: a foe felled, with its level) | `Experience` |
 | `ActionButton` | the game reads the action button, each frame it does, pushed or not: `ccThGameCtrl` past its tests before `CheckOperate(9)` (`Targeting::frame`: no menu up, no skill running that bars it, no event leading Kite, not held or down) with operation 9 open; and an event's wait for the player's blows (`player_skill`, by the confirm button) | whether it is `pushed` on the frame, all the game goes by, and `held`; Kite's command target (`Aim`: a `Target`, a foe by its table and row, and whether a blow lands on it from where he stands: alive, and 450 on the ground to its edge, as `ccPlayer::CheckNote` measures); whether a blow of his still runs (`busy`: the game starts no other); whether the party is in a fight | `Push` |
+| `WallMet` | a wall is in Kite's way, each frame it is: his step (`HitCheck`, from `ccPlayer`'s motion) ends elsewhere than it would with the same ground and the same bodies but no walls. It stops him, turns him aside along it, or pushes him out where he stands in it. Not told of a Grunty he rides, which the game's walls do not stop, nor of the members who follow him | the map (`Map`); in whole units of the world, where he is, where the step ends without the wall and where with it; whether the party is in a fight | `Pass` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
@@ -144,6 +146,7 @@ each one a function, or its tests do not build):
 | `Infection(n)` | `InfectionMoved` | the infection is `n` instead, kept in 0 to 100. The side effect's roll and row read it from there |
 | `Experience(n)` | `ExperienceGained` | they are given `n` instead, 0 at least. The number over a member of the party shows it, none at 0, and the game's own check makes the levels of it, more than one at once if it reaches; at most what the game's 16 bits hold with what they have |
 | `Push(on)` | `ActionButton` | the button counts as pushed on this frame, or as not. What it then does is the game's: a blow, a box's menu, someone spoken to |
+| `Pass` | `WallMet` | this frame's step is the one without the wall. The ground still carries him, and where there is none under him he keeps his height; people, foes and boxes stand in his way as before |
 
 The mail actions are carried out by the book itself at every hook; the
 others go back to the hook's point, and a point that takes none says in
@@ -333,6 +336,11 @@ console and a pad log's `rule` lines.
 - `piney-game` `session::tests::keep_attacking`: the button held is one blow
   of Kite's, with the rule on a row of them until it is let go; by one press
   they go on, and after the next press none starts.
+- `piney-game` `session::tests::through_walls`: in a town, a field and a
+  dungeon, BlackRose with him, Kite runs to the nearest wall and stops; with
+  the rule on he goes on through it, with it off again he comes back in (a
+  wall stops from its front alone), and with it on he runs on round the map's
+  edge.
 - `piney-game` `desktop::tests::new_game_events_run_on_the_desktop`: a
   toy rule hears each `MailRead`, Helba's with its `MailId`.
 - `desktop::openings::openings_match_the_game` runs with every rule off,

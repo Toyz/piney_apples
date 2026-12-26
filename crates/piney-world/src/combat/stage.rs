@@ -13,7 +13,7 @@ use piney_battle::enemy::entry;
 use piney_battle::event::Event;
 use piney_battle::geom::{self, F as BF, M4, MINUS_ONE};
 use piney_battle::param::cond;
-use piney_battle::party::collide::Mover;
+use piney_battle::party::collide::{self, Mover};
 use piney_battle::party::fellow::{self, FellowWorld};
 use piney_battle::party::kite::{self, KiteWorld, MapBounds};
 use piney_battle::party::navi::{Navi, NaviWorld};
@@ -29,6 +29,9 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit, Note, World};
 use piney_battle::{Char as BChar, enemy};
 use piney_data::cc::FadeBox;
+use piney_data::save::SaveData;
+use piney_rules::hook::{Map, WallMet};
+use piney_rules::{Action, Hook, HookKind};
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::char::Faded;
@@ -230,6 +233,9 @@ pub struct Stage<'a> {
     pub parody: bool,
     /// `ccChar::Draw` shows the condition's tint ([`super::Tasks::tint`]).
     pub tint: bool,
+    /// The player's rules, asked where a wall is in Kite's way; None where
+    /// he does not walk.
+    pub rules: Option<&'a mut piney_rules::Book>,
 }
 
 /// What a Root Town gives the party's navigation: its landmarks with their
@@ -722,6 +728,46 @@ impl Runtime for Stage<'_> {
     }
 }
 
+/// Kite as `HitCheck` reads him.
+fn mover(me: usize, ch: &BChar, now_speed: BF, manual: bool) -> Mover {
+    Mover {
+        who: me,
+        pos: ch.pos,
+        width: ch.base().width,
+        now_speed,
+        run: ch.spc_char.flags & spc::flag::RUN != 0,
+        away: ch.spc_char.act_num == kite::act::HELD,
+        dead: ch.cond[cond::DEAD],
+        manual,
+    }
+}
+
+/// Not the game's: the ground and the bodies without the walls, for a step a
+/// rule lets through them.
+struct NoWalls<'a, W>(&'a mut W);
+
+impl<W: collide::Bodies> collide::Bodies for NoWalls<'_, W> {
+    fn land(&mut self, pos: V4, mask: u32) -> F {
+        self.0.land(pos, mask)
+    }
+    /// The check asks for walls alone.
+    fn line(&mut self, _: V4, _: V4, _: u32, _: i32) -> F {
+        MINUS_ONE
+    }
+    fn collide(&mut self, who: usize, hit: &mut CharHit) -> i32 {
+        let walls = std::mem::take(&mut hit.mask2);
+        let r = self.0.collide(who, hit);
+        hit.mask2 = walls;
+        r
+    }
+    fn hit_char_type(&mut self) -> u32 {
+        self.0.hit_char_type()
+    }
+    fn hit_switch(&mut self, who: usize, hit: &mut CharHit, on: bool) {
+        self.0.hit_switch(who, hit, on);
+    }
+}
+
 impl KiteWorld for Stage<'_> {
     fn out(&mut self, o: kite::Out) {
         let me = self.kite.unwrap_or(0);
@@ -795,17 +841,53 @@ impl KiteWorld for Stage<'_> {
         manual: bool,
         move_pos: &mut V4,
     ) -> i32 {
-        let mover = Mover {
-            who: me,
-            pos: ch.pos,
-            width: ch.base().width,
-            now_speed,
-            run: ch.spc_char.flags & spc::flag::RUN != 0,
-            away: ch.spc_char.act_num == kite::act::HELD,
-            dead: ch.cond[cond::DEAD],
-            manual,
+        mover(me, ch, now_speed, manual).check(self, self.t.volume, hit, move_pos)
+    }
+    fn through_walls(
+        &mut self,
+        save: &mut SaveData,
+        me: usize,
+        ch: &BChar,
+        hit: &mut CharHit,
+        walk: kite::Walk,
+        move_pos: &mut V4,
+    ) -> Option<i32> {
+        if !self.rules.as_ref()?.listening(HookKind::WallMet) {
+            return None;
+        }
+        let (volume, area) = (self.t.volume, self.area);
+        // What the game's own check found, put back unless he passes.
+        let found = (self.hits.results.clone(), self.hits.num, self.hits.nearest, self.hits.char_type);
+        let (mut body, mut free) = (*hit, walk.move_pos);
+        let touched =
+            mover(me, ch, walk.now_speed, walk.manual).check(&mut NoWalls(self), volume, &mut body, &mut free);
+        let end = |mv: V4| [0, 1].map(|k| ee::f(ee::add(ch.pos[k], mv[k])) as i32);
+        let met = WallMet {
+            on: match area {
+                0 => Map::Town,
+                2 => Map::Dungeon,
+                _ => Map::Field,
+            },
+            from: end(ee::VF0),
+            to: end(free),
+            instead: end(*move_pos),
+            in_battle: walk.in_battle,
         };
-        mover.check(self, self.t.volume, hit, move_pos)
+        let mut passes = false;
+        if free[..2] != move_pos[..2] {
+            for a in self.rules.as_deref_mut()?.hook(volume, &Hook::WallMet(met), save) {
+                match a {
+                    Action::Pass => passes = true,
+                    a => tracing::warn!("{a:?} is not taken at WallMet"),
+                }
+            }
+        }
+        if !passes {
+            (self.hits.results, self.hits.num, self.hits.nearest, self.hits.char_type) = found;
+            return None;
+        }
+        (*hit, *move_pos) = (body, free);
+        Some(touched)
     }
     fn hit_result(&mut self) -> Option<u32> {
         (self.hits.num != 0).then_some(self.hits.nearest.att)

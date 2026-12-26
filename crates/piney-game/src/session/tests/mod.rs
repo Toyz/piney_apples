@@ -6475,6 +6475,9 @@ mod experience;
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;
 
+/// A wall in Kite's way, and the rule that lets him through.
+mod through_walls;
+
 /// The game the same at a longer draw distance.
 mod far;
 

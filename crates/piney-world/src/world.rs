@@ -2971,6 +2971,7 @@ impl World {
         // on the one registry and party, as in a town.
         let before = self.carry.gcmn.spcs.party();
         x.spcs = Some(&mut self.carry.gcmn.spcs);
+        x.rules = Some(&mut self.carry.state.rules);
         let first = self.combat.shows.len();
         let done = self.combat.frame_to_entry(&mut x);
         drop(x);
