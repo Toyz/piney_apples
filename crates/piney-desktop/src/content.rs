@@ -9,6 +9,9 @@ use piney_data::tables::sjis::encode;
 use piney_data::tables::{desktop, mail as mails};
 use piney_data::volume::Volume;
 
+use crate::draw::kanji::written::own_words;
+use crate::draw::kanji::{Names, str_len};
+
 /// One of the overlay's tables as it loads it: disc data, never changed
 /// after, so a state writes its key (the volume; for the mails, Parody
 /// Mode too) and a load builds it again.
@@ -63,23 +66,48 @@ pub static NO_MAIL: Mail = Mail {
     two_res: None,
 };
 
-/// Not the game's: a rule's mail in slot `n` as the table holds a mail
-/// (docs/port/rules.md); with replies it waits for an answer.
-pub fn port_mail(n: u16, m: &piney_rules::MailText) -> Mail {
+/// The characters across a mail of Japan's, all of one width.
+const JAPANS_LINE: i32 = 20;
+
+/// A rule's lines in the letters of volume `v`. They are laid out for
+/// America's narrow ones: on a Japanese disc those too long are broken at a
+/// space.
+fn rule_lines(v: Volume, lines: &[String]) -> Vec<Vec<u8>> {
+    let most = v.region().pick(i32::MAX, JAPANS_LINE);
+    let shown = |s: &str| str_len(v, &own_words(v, s), &Names::default());
+    let mut out = Vec::new();
+    for line in lines {
+        let mut now = String::new();
+        for (k, word) in line.split(' ').enumerate() {
+            if k > 0 && shown(&format!("{now} {word}")) > most {
+                out.push(own_words(v, &std::mem::take(&mut now)));
+            } else if k > 0 {
+                now.push(' ');
+            }
+            now.push_str(word);
+        }
+        out.push(own_words(v, &now));
+    }
+    out
+}
+
+/// Not the game's: a rule's mail in slot `n` as volume `v`'s table holds a
+/// mail (docs/port/rules.md); with replies it waits for an answer.
+pub fn port_mail(v: Volume, n: u16, m: &piney_rules::MailText) -> Mail {
     let reply = |r: &piney_rules::Reply| ReMail {
         mail_flg: 0,
-        title: encode(&r.title),
-        from: encode(&r.from),
-        lines: r.lines.iter().map(|l| encode(l)).collect(),
+        title: own_words(v, &r.title),
+        from: own_words(v, &r.from),
+        lines: rule_lines(v, &r.lines),
     };
     Mail {
         no: i32::from(n),
         re_flg: i32::from(!m.replies.is_empty()),
         mail_flg: 0,
-        title: encode(&m.title),
-        from: encode(&m.from),
+        title: own_words(v, &m.title),
+        from: own_words(v, &m.from),
         from_no: m.photo,
-        lines: m.lines.iter().map(|l| encode(l)).collect(),
+        lines: rule_lines(v, &m.lines),
         one_res: m.replies.first().map(reply),
         two_res: m.replies.get(1).map(reply),
     }
@@ -302,5 +330,41 @@ pub fn mail(v: Volume, i: usize, parody: bool) -> Mail {
         lines: m.sentence.iter().map(|l| encode(l)).collect(),
         one_res: one.map(|k| remail(v, k as usize, parody)),
         two_res: two.map(|k| remail(v, k as usize, parody)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use piney_data::volume::Region;
+    use piney_rules::MailText;
+    use piney_rules::bundled::{old_worlds, unlisted_areas};
+
+    use super::*;
+    use crate::draw::kanji::written::{Letters, written};
+
+    /// The port's own mails fit a Japanese disc's lines, in letters its font
+    /// has.
+    #[test]
+    fn the_ports_mails_suit_the_disc() {
+        for v in [Volume::InfJp, Volume::QuaJp] {
+            for m in [old_worlds::mail(Region::Japan), unlisted_areas::mail(Region::Japan)] {
+                for t in m.lines.iter().chain([&m.title, &m.from]) {
+                    assert_eq!(written(t, "", v, Letters::Lines).1, [], "{v}: {t}");
+                }
+                assert_eq!(port_mail(v, 500, &m).lines.len(), m.lines.len(), "{v}: {}", m.title);
+            }
+        }
+    }
+
+    /// A mail in English on a Japanese disc is in full width, its long lines
+    /// broken at a space; on America's it is as it was written.
+    #[test]
+    fn a_mail_in_english_is_broken_for_japans_letters() {
+        let line = "held together by #YBIOS dumps#W,";
+        let m =
+            MailText { title: "Old".into(), from: "Helba".into(), photo: 0, lines: vec![line.into()], replies: vec![] };
+        assert_eq!(port_mail(Volume::Inf, 500, &m).lines, [encode(line)]);
+        let wide = ["held together by", "#YBIOS dumps#W,"].map(|l| own_words(Volume::InfJp, l));
+        assert_eq!(port_mail(Volume::InfJp, 500, &m).lines, wide);
     }
 }

@@ -2,8 +2,8 @@
 title: The game's words in your own, translations
 status: solid
 volumes: all
-covers: piney_data::words (Words, Place, Room, use_words), piney_data::letters, piney_desktop::draw::kanji::letters (letters/small.txt, letters/large.txt), the store marks of piney-derive (text, lines, page), piney_gen::shown, piney_event::official::said, piney_game::extra::texts (--export-text), piney_game::extra::po, the mod_text settings row, piney_mods::Mod::text
-worklog: 787, 789
+covers: piney_data::words (Words, Place, Room, use_words), piney_data::letters, piney_desktop::draw::kanji::letters (letters/small.txt, letters/large.txt), piney_desktop::draw::kanji::written (own_words), the store marks of piney-derive (text, lines, page), piney_gen::shown, piney_event::official::said, piney_game::extra::texts (--export-text), piney_game::extra::po, the mod_text settings row, piney_mods::Mod::text
+worklog: 787, 789, 795
 ---
 
 # The game's words in your own

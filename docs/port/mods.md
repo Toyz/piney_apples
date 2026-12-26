@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795
 ---
 
 # Mods
@@ -246,7 +246,8 @@ the log says so.
 `{ before = n }` or `{ after = n }`, by the game's mail numbers) and up to two
 `replies`, each `{ title, from, text }`. `key` is the rule's own name for it; a
 mail with a key delivered before does not come twice. The text is broken into
-lines for you, 34 characters each; `#Y` begins yellow, `#R` red, `#G` green, `#B`
+lines for you, 34 characters each (20 on a Japanese disc, whose letters are all as
+wide as a kanji); `#Y` begins yellow, `#R` red, `#G` green, `#B`
 blue, `#W` ends it, and `#0` is the character's name. All rules together have
 room for 137 mails in a save.
 

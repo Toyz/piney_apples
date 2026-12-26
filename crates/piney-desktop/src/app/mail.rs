@@ -293,10 +293,12 @@ impl Mailer {
     fn take_port_mails(&mut self, save: &SaveState) {
         for (n, text) in save.rules.mails() {
             let m = usize::from(n);
-            if m >= self.flags.len() || self.port.get(&m).is_some_and(|row| content::port_mail(n, text) == *row) {
+            if m >= self.flags.len()
+                || self.port.get(&m).is_some_and(|row| content::port_mail(self.volume, n, text) == *row)
+            {
                 continue;
             }
-            let row = content::port_mail(n, text);
+            let row = content::port_mail(self.volume, n, text);
             if !self.port.contains_key(&m) {
                 self.flags[m] = Flags { re_flg: row.re_flg, mail_flg: row.mail_flg };
             }

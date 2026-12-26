@@ -4,7 +4,7 @@
 //! from Helba is on the desktop, and reading it puts those the volume's
 //! servers can reach on the Word List.
 
-use piney_data::volume::Game;
+use piney_data::volume::{Game, Region};
 
 use crate::action::{Action, Order};
 use crate::book::State;
@@ -59,6 +59,29 @@ const LINES: &[&str] = &[
     "",
 ];
 
+/// The same for a Japanese disc, whose lines take 20 characters.
+const LINES_JP: &[&str] = &[
+    "",
+    "あなたのワードリストにあるのは",
+    "誰かが教えてくれた言葉だけ。",
+    "メール、掲示板、街の噂。",
+    "",
+    "一度も語られなかった",
+    "エリアがある。",
+    "その言葉をあなたに送る者は",
+    "いなかったでしょう。",
+    "",
+    "だから、加えておいたわ。",
+    "あなたが行けるサーバーの",
+    "カオスゲートで、",
+    "#Yワードリスト#Wを見てごらんなさい。",
+    "",
+    "それはずっとそこにあった。",
+    "ゲートが求めるのは",
+    "その名を知っていることだけ。",
+    "",
+];
+
 /// The mail's key: one for each volume, as each opens servers of its own.
 fn key(game: Game) -> &'static str {
     match game {
@@ -69,12 +92,13 @@ fn key(game: Game) -> &'static str {
     }
 }
 
-fn mail() -> MailText {
+/// The mail.
+pub fn mail(region: Region) -> MailText {
     MailText {
-        title: "Unlisted".into(),
-        from: "Helba".into(),
+        title: region.pick("Unlisted", "語られぬエリア").into(),
+        from: region.pick("Helba", "ヘルバ").into(),
         photo: HELBA_PHOTO,
-        lines: LINES.iter().map(|l| l.to_string()).collect(),
+        lines: region.pick(LINES, LINES_JP).iter().map(|l| l.to_string()).collect(),
         replies: Vec::new(),
     }
 }
@@ -97,7 +121,12 @@ impl Rule for UnlistedAreas {
         let game = cx.volume.game();
         match hook {
             Hook::DesktopEntered(DesktopEntered { areas: 1.., .. }) => {
-                vec![Action::Deliver { key: key(game).into(), mail: mail(), read: false, order: Order::Last }]
+                vec![Action::Deliver {
+                    key: key(game).into(),
+                    mail: mail(cx.volume.region()),
+                    read: false,
+                    order: Order::Last,
+                }]
             }
             Hook::MailRead(MailRead { port: Some(MailId { rule, key: k }), .. }) if rule == ID && k == key(game) => {
                 areas(game).map(Action::ListArea).collect()
