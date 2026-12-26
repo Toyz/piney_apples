@@ -105,9 +105,11 @@ game depends only on the cores; which backend runs is a setting.
    sides, the HUD in the wider picture's corners. So is a longer draw
    distance (worklogs 767 to 769, docs/engine/field-walk.md), to 300 %,
    nearly half a field each way, and drawing alone: no hit, roll or step
-   past the game's own. Left: its cost on a real card; MSAA or TAA;
-   mipmaps and anisotropic filtering where the game sampled nearest;
-   optional texture upscaling.
+   past the game's own. Anti-aliasing is the render scale (worklog 770,
+   docs/port/renderers.md): what is drawn past the window's size is
+   averaged down. Left: the draw distance's cost on a real card; smaller
+   texture levels and anisotropic filtering for the far ground, which the
+   game does not use; optional texture upscaling.
 6. **Frame pacing.** The game ticks at its own 30 or 60 Hz; the renderer
    runs at the display's rate and interpolates transforms, the camera and
    animation between ticks. Game state is never interpolated.

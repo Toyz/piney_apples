@@ -3,7 +3,7 @@ title: The CCSF scene file
 status: solid
 volumes: INF
 covers: INF DATA/DATA.BIN::*.cmp, INF STREAM/*.BIN::*.tmp, INF SLUS_202.67:0x00149d20 DecodeHeaderSection, 0x00149ff0 DecodeSetupSection, 0x0014d9a0 Decode_Texture, 0x0014d660 Decode_Clut, 0x0014d3e0 Decode_Camera, 0x0014d440 Decode_Light, 0x0014ce50 Decode_Hit, 0x0014cca0 Decode_Eff, 0x0014a3f0 Decode_FBRect, 0x0014a370 Decode_FBPage, 0x0014c5d0 Decode_Layer, 0x0014c8f0 Decode_Obj2, 0x0014c550 Decode_Morpher, 0x0014d4d0 Decode_DummyPos, 0x0014d570 Decode_DummyPosRot, 0x00136980 ccClutChunk::SetBltData, 0x00136e50 ccTexChunk::SetBltData
-worklog: 3, 7, 8, 10, 27, 244, 507
+worklog: 3, 7, 8, 10, 27, 244, 507, 770
 ---
 
 # The CCSF scene file
@@ -325,7 +325,8 @@ and the rows kept BMP order. At 4 bits the low nibble is the left pixel.
 Mip level `n` is `(w >> n) x (h >> n)`. Over all 4,306 textures in
 `DATA.BIN`: `psm` 0x13 4,046, 0x14 260; `mipmap` 0 in 2,146, 3 in 1,807, 2 in
 353. (Worklog 8's survey reached only 3,985 of them; worklog 10 fixed the
-model walk that stopped it.)
+model walk that stopped it.) The game's TEX1 leaves the smaller levels
+unread but very far off ([texture filtering](../engine/render.md)).
 
 Worked example, `INF DATA/DATA.BIN::xasc00.cmp` at +0x150:
 

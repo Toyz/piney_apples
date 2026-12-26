@@ -479,7 +479,7 @@ pub const TABLE: [Setting; 77] = [
         Int { min: 1, max: 8, step: 1, show: Show::Times },
         I(1),
         "Render scale",
-        "Draw at this many times the PS2's resolution: smoother edges, more work for the graphics card.",
+        "Draw at this many times the PS2's resolution. What is more than the window can show smooths the edges.",
     )
     .flags(&[Flag::Takes("--render-scale", "N")])
     .live(),

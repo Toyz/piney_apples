@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-769 entries: audio 59, battle 203, build 81, content 11, decomp 48, disc 10, engine 88, format 20, iop 4, render 165, save 38, script 77, test 329, tooling 93, ui 164, video 21, volumes 168, world 228. 219 entries still have open questions - [listed below](#still-open).
+770 entries: audio 59, battle 203, build 81, content 11, decomp 48, disc 10, engine 89, format 21, iop 4, render 166, save 38, script 77, test 329, tooling 93, ui 164, video 21, volumes 168, world 228. 220 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -781,9 +781,11 @@ The [reference](docs/README.md) says what is true now.
 | 767 | [the draw distance passed in, not a static](worklog/0767-the-draw-distance-passed-in-not-a-static.md) - *corrected by [768](worklog/0768-a-draw-distance-that-only-draws.md)* | 2026-12-26 | render, engine |
 | 768 | [a draw distance that only draws](worklog/0768-a-draw-distance-that-only-draws.md) - *corrected by [769](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md)* | 2026-12-25 | render, engine, world |
 | 769 | [the draw distance to 300 %, stopped portals and boxes drawn too](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md) | 2026-12-25 | render, engine, world |
+| 770 | [A picture drawn larger than its window is averaged down](worklog/0770-a-picture-drawn-larger-than-its-window-is-averaged-down.md) | 2026-12-25 | render, engine, format |
 
 ## Still open
 
+- [770. A picture drawn larger than its window is averaged down](worklog/0770-a-picture-drawn-larger-than-its-window-is-averaged-down.md) - whether an event's scene draws a texture with smaller levels past 23,170 units, where the GS would read them and the...
 - [769. the draw distance to 300 %, stopped portals and boxes drawn too](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md) - what 300 % costs a real graphics card, and Classic on a slow machine such as a Steam Deck
 - [764. The picture can be wide: the game's 512 columns in the middle of a wider frame](worklog/0764-the-picture-can-be-wide-the-game-s-512-columns-in-the.md) - how it looks and what it costs on a real graphics card; every picture here is Mesa's CPU driver's.
 - [763. the portals shown as a hook and an action](worklog/0763-the-portals-shown-as-a-hook-and-an-action.md) - the reviewer's read of the hook's name and the view's shape; the playtest on the fork's develop (the passive version...

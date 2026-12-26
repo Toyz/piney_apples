@@ -309,7 +309,8 @@ to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
 to 1, a share of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
 game is the same) and `fullscreen on`; `settings` lists them all as the run
-has them. The game itself runs at its own rate whatever these are.
+has them. The game itself runs at its own rate whatever these are. A render
+scale past the window's own size smooths the picture's edges.
 
 ## Saves, settings and logs
 

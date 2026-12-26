@@ -3,7 +3,7 @@ title: The two renderers, Classic and Modern
 status: partial
 volumes: all
 covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716, 717, 769
+worklog: 706, 716, 717, 769, 770
 ---
 
 # The two renderers, Classic and Modern
@@ -44,6 +44,27 @@ same whoever worked its triangle out.
 The canvas's own buffers are kept from frame to frame: a copy's texture serves
 the next frame when its size is the same and the copy fills it, and all of a
 frame's shadow passes read one uniform buffer and one polygon buffer.
+
+## The picture on the window
+
+`Presenter` puts either renderer's frame buffer on the window. How it reads
+it depends on how many of the buffer's pixels a window pixel covers:
+
+| | read as |
+| --- | --- |
+| one or fewer | sharp bilinear: each pixel a solid block, only the seams blended |
+| more than one | the mean of all it covers, each by how much of it is covered |
+
+So a render scale past the window's own size is the port's anti-aliasing.
+At 4 in a 1024 x 896 window every window pixel is the mean of four, at 8 of
+sixteen, and it smooths every edge there is: a triangle's, one the alpha test
+cuts out of a texture, and a shadow's. The two rules agree at one pixel to
+one, and a scale up to the window's size looks as it did.
+
+Multisampling was weighed and left out: it smooths triangles' edges only.
+What the alpha test cuts out of a texture would stay stepped, and the
+frame-buffer copies and shadow packets, which read the picture and its Z
+half way through a frame, would each need it resolved first.
 
 ## What Modern keeps on the GPU
 

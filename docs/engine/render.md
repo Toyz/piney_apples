@@ -3,7 +3,7 @@ title: The model draw path and VU1 microcode
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x001dac80-0x001de790 VU1 microcode, 0x0014a600 Decode_Mmat02 (the bone and skin packets), 0x0013f860 ccModel::DrawBoneType, 0x001de790-0x001dea80 VU0 microcode, 0x0013eab0 ccModel::Draw, 0x0013e350 ccSetMatrixPacket, 0x0013e6c0 ccSetMaterialPacket, 0x0013e130 ccSetModelPacket, 0x0013e9e0 _ccCheckBoundingBoxEx, 0x00108260 ccLayer::Init
-worklog: 10, 17, 244, 484, 613, 614, 759
+worklog: 10, 17, 244, 484, 613, 614, 759, 770
 ---
 
 # The model draw path and VU1 microcode
@@ -81,6 +81,26 @@ model packet      ccSetModelPacket, then CALL into the cached per-mmat list
 ```
 
 The order matrix, material, model is inferred from what the prologues read.
+
+### Texture filtering
+
+`ccDrawEnv::Reset` (0x001054d0) sets the TEX1 every material is drawn with,
+and nothing else calls either setter, in the main program or an overlay, on
+any of the four discs:
+
+| call | sets |
+| --- | --- |
+| `SetMipmapMode(1, 5)` (0x001055f0) | MMAG 1, bilinear; MMIN 5, bilinear in a level and between two |
+| `SetMipmap(0xff18, 0)` (0x001055b0) | K = 0xf18, -14.5 in 1/16ths; L = 0 |
+
+The GS's level is `log2(1 / Q) + K`, and Q is 1 / w, so level 0 alone is read
+up to w = 2^14.5 = 23,170 units from the camera. In twenty scenes of the
+four games all that is drawn farther off is skies, the towns' backdrops and
+the bosses' arenas, and none of their textures has a smaller level. So
+**none of the smaller levels half the textures carry
+([the CCS format](../formats/ccs.md)) is read there**, and the port, which
+reads level 0 everywhere, bilinear, draws the game's own picture, its far
+ground's shimmer included.
 
 ## Packets for a bone or skin model
 
@@ -232,5 +252,7 @@ No back-face culling. Three layers:
 ## Unknown
 
 - The DMA order of the three packets.
+- Whether an event's scene draws a texture with smaller levels past 23,170
+  units, where the GS would read them and the port does not.
 - `view + 0x110`; the `mc04b`/`mc04m` variants; the effect program. The
   shadow programs are in [the shadow volumes](shadow.md).

@@ -1105,6 +1105,34 @@ mod tests {
         assert_eq!([movie(320, 200)[0], movie(320, 201)[0]], [255, 0]);
     }
 
+    /// A picture larger than its window is averaged down, every pixel of it
+    /// counted by how much of the window's it covers: white from a quarter
+    /// into a window pixel leaves that one three quarters white, at any
+    /// render scale. A sampler reads four texels, and misses the edge at 8.
+    #[test]
+    fn present_averages_a_picture_larger_than_its_window() {
+        let Some(mut gs) = gs() else { return };
+        let mut frame = Frame::new();
+        frame.clear = Rgba::new(0, 0, 0, 0);
+        let opaque = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, None) };
+        // 100.25 of the frame's pixels: a quarter into window pixel 100.
+        frame.cmds.push(rect(100.25, 0.0, 512.0, 448.0, Rgba::new(0xff, 0xff, 0xff, 0x80), opaque));
+        let stretched = Pcrtc { shape: piney_render::Shape::Stretched, ..Pcrtc::default() };
+        for (scale, (w, h)) in [(4, (512, 448)), (8, (512, 448)), (8, (1024, 896))] {
+            gs.set_scale(scale);
+            gs.render(&frame);
+            let at = presented(&gs, w, h, stretched);
+            let k = w / 512;
+            // What of the edge's window pixel is white, and its neighbours.
+            let edge = 100.25 * k as f32;
+            let white = 255.0 * (1.0 - edge.fract());
+            let x = edge as u32;
+            let row = [at(x - 1, 200)[0], at(x, 200)[0], at(x + 1, 200)[0]];
+            assert!(row[0] == 0 && row[2] == 255, "scale {scale} on {w}: {row:?}");
+            assert!((f32::from(row[1]) - white).abs() <= 2.0, "scale {scale} on {w}: {row:?}, not {white}");
+        }
+    }
+
     /// Scaled up by more than 2, a 1-pixel line keeps a pure core wherever
     /// it falls against the window's pixels (sharp bilinear). Plain
     /// bilinear at this scale greys some lines' peaks, which is what made
