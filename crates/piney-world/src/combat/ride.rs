@@ -14,7 +14,7 @@ use piney_battle::enemy::entry::{self, EntryCtrl, Obj};
 use piney_battle::party::ai::Crew;
 use piney_battle::party::kite::{KiteWorld, Pad};
 use piney_battle::party::ride::{
-    self, Globals, Input, Out, RaceRide, Ride, RideAnm, RideTables, RideWorld, SeekEntry, SeekList,
+    self, Globals, Input, Out, RaceRide, Ride, RideAnm, RideTables, RideWorld, SeekEntry, SeekList, Sought,
 };
 use piney_battle::rand::Rand;
 use piney_battle::scene::Scene;
@@ -173,6 +173,13 @@ impl RideObj {
 }
 
 impl Riding {
+    /// Not the game's: whether a search goes on or could start, so that the
+    /// frame reads the field for it.
+    pub fn looking(&self, search: Option<Sought>) -> bool {
+        let going = |o: &RideObj| o.tables.volume.after_inf() || o.ride.flags & ride::flag::SEEK != 0;
+        self.main_on && (search.is_some() || self.obj.as_deref().is_none_or(going))
+    }
+
     /// The two clumps as this frame's `Main` left them: Kite's riding clump
     /// (`ccChar::Draw`) and the Grunty (`DrawPG`), each with its shadow.
     pub fn draw(&self, layers: &mut Layers, to_screen: Mat4, lights: &TownLights) {
@@ -353,10 +360,12 @@ pub struct RidePad {
     pub pow_r: u8,
 }
 
-/// What the ride's frame reads: the pad, and what its search sees.
+/// What the ride's frame reads: the pad, what a rule has it look for as
+/// Triangle is pushed, and what its search sees.
 #[derive(Clone, Copy)]
 pub struct RideReads<'a> {
     pub pad: RidePad,
+    pub search: Option<Sought>,
     pub seek: &'a SeekView,
 }
 
@@ -375,7 +384,7 @@ pub fn frame(
     rand: &mut Rand,
     reads: RideReads,
 ) -> bool {
-    let RideReads { pad, seek } = reads;
+    let RideReads { pad, search, seek } = reads;
     let area = stage.area;
     let Riding { obj, g, main_on, pending, flag, race, mains, .. } = r;
     let town = area == 0;
@@ -410,6 +419,7 @@ pub fn frame(
         race: race.map(|(r, _)| r),
         push: pad.push,
         pow_r: pad.pow_r,
+        search,
     };
     let RideObj { ride: rd, tables, kite: kc, pg, notes, listed, head } = o;
     let mut w = RideStage { stage, kite: kc, pg, notes, player: None, seek, listed: *listed, head: *head };

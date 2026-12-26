@@ -15,6 +15,9 @@ use piney_data::volume::Region;
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl};
 
+/// The ridden Grunty's handle (piney-world's `CharId::Ride`).
+const RIDE: u32 = 3 << 24;
+
 /// Where the handler goes on once the use is over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Resume {
@@ -140,9 +143,11 @@ fn breathe_bare() -> Option<Cont> {
 }
 
 /// `ccChatMsg::Disp(0)`, then the breath (`WaitParty`, `WaitRide`); the
-/// breath alone on Japan's Vols. 1 and 2.
+/// breath alone on Japan's Vols. 1 and 2, but for what the Grunty says, which
+/// is a rule's there (piney-rules' `SaddleButton` hook).
 fn breathe_chat(m: &mut MenuCtrl, x: &mut Ctx) -> Option<Cont> {
-    if x.texts.volume.early() {
+    let grunty = m.chat.slots.iter().any(|b| b.cf > 0 && b.who == RIDE);
+    if x.texts.volume.early() && !grunty {
         return breathe_bare();
     }
     let player = x.world.party[0].as_ref().map(|c| c.handle);

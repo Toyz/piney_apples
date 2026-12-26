@@ -272,7 +272,7 @@ fn read_ride(t: &mut Toks, later: bool) -> Result<Ride, Error> {
     let (seek, chat) = if later {
         let (lead, idle, hold) = (t.i32()?, t.i32()?, t.i32()?);
         let (target, range) = (t.v4()?, t.u32()?);
-        let seek = Seek { lead, idle, hold, target, range, name: name(t)? };
+        let seek = Seek { lead, idle, hold, target, range, name: name(t)?, sought: None };
         let mut chat = [0u8; ride::CHAT_LEN];
         if let Some(n) = name(t)? {
             chat[..n.len()].copy_from_slice(n.as_bytes());
@@ -377,6 +377,7 @@ fn read_input(t: &mut Toks, later: bool) -> Result<Input, Error> {
         },
         push: if later { t.u32()? } else { 0 },
         pow_r: if later { t.int()? as u8 } else { 0 },
+        search: None,
     })
 }
 

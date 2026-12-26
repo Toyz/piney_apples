@@ -124,20 +124,20 @@ pub(super) fn area(s: &Session) -> &crate::mode::area::AreaMode {
 
 /// What the ride's check reads each frame.
 #[derive(Debug, Default, Clone, Copy)]
-struct Look {
-    riding: bool,
-    obj: bool,
-    asleep: bool,
-    main_on: bool,
-    ride_pos: [f32; 3],
-    kite_pos: [f32; 3],
-    kite_drawn: bool,
-    act: i16,
-    menu: i32,
-    forbid: i16,
+pub(super) struct Look {
+    pub(super) riding: bool,
+    pub(super) obj: bool,
+    pub(super) asleep: bool,
+    pub(super) main_on: bool,
+    pub(super) ride_pos: [f32; 3],
+    pub(super) kite_pos: [f32; 3],
+    pub(super) kite_drawn: bool,
+    pub(super) act: i16,
+    pub(super) menu: i32,
+    pub(super) forbid: i16,
 }
 
-fn look(s: &Session) -> Look {
+pub(super) fn look(s: &Session) -> Look {
     let Stage::Area(a) = &s.stage else { return Look::default() };
     if a.in_town() {
         return Look::default();
@@ -161,7 +161,7 @@ fn look(s: &Session) -> Look {
     }
 }
 
-fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
+pub(super) fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
 }
 
@@ -169,7 +169,7 @@ fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
 /// third row (Key Items), the flute, OK (from Mutation the first Grunty
 /// listed, OK). The frame the ride's start takes the menu, and the
 /// session's events so far.
-fn blow_flute(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) -> u32 {
+pub(super) fn blow_flute(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) -> u32 {
     blow_flute_for(s, pad, events, 0)
 }
 
@@ -446,7 +446,7 @@ fn ride_shots() {
 
 /// The ride's search state and the balloons up: whether `SEEK` is set,
 /// the lead, the Grunty's target, and the ride's balloon's text.
-fn seek_look(s: &Session) -> (bool, i32, [f32; 3], Option<Vec<u8>>) {
+pub(super) fn seek_look(s: &Session) -> (bool, i32, [f32; 3], Option<Vec<u8>>) {
     let a = area(s);
     let o = a.world().combat().ride.obj.as_ref().expect("riding");
     let t = o.ride.seek.target.map(f32::from_bits);
@@ -455,7 +455,7 @@ fn seek_look(s: &Session) -> (bool, i32, [f32; 3], Option<Vec<u8>>) {
 }
 
 /// Riding from the flute's call to the Grunty standing with Kite on it.
-fn ride_up(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) {
+pub(super) fn ride_up(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) {
     blow_flute(s, pad, events);
     for _ in 0..40 {
         pad.read(&raw(Buttons::NONE, 128));

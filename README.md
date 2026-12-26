@@ -611,7 +611,10 @@ them and build on them. You do not have to patch a binary.
   have been through a Chaos Gate a mail from Helba arrives, and reading it puts
   those your servers can reach on the Word List.
 - **Later Grunties** (the Rules page; off by default). The Grunty Flute asks
-  which of your Grunties comes, as from Mutation on, in Infection too.
+  which of your Grunties comes, as from Mutation on, in Infection too. And in
+  Infection and Mutation, Triangle in the saddle sends a Grunty to the nearest
+  food, dungeon or magic portal, whichever its kind has a nose for, as from
+  Outbreak on. Each has a switch of its own.
 - **Kite's outfit** (the Rules page; off by default). Kite wears the green he
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay

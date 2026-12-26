@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::hook::Sought;
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +69,9 @@ pub enum Action {
     /// [`crate::hook::FluteBlown`]: the Grunty of this kind comes, unasked, if
     /// it is one that can.
     Grunty(i32),
+    /// [`crate::hook::SaddleButton`]: the Grunty looks for the nearest of
+    /// these, whatever its kind, and takes Kite there if there is one.
+    Search(Sought),
 }
 
 /// A change to how the port draws a frame.

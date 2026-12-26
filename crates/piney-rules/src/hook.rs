@@ -80,6 +80,7 @@ hooks! {
     AreaNamed,
     SkillsListed,
     FluteBlown,
+    SaddleButton,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -780,4 +781,26 @@ pub struct FluteBlown {
     /// The game asks the player which: Mutation's flute on. Before that one
     /// of them comes at random.
     pub asks: bool,
+}
+
+/// What a Grunty can look for in a field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Sought {
+    /// The Grunty foods lying about.
+    Food,
+    Dungeon,
+    /// Magic portals not opened yet.
+    Portal,
+}
+
+/// Triangle is pushed on a Grunty's back in a field while it looks for
+/// nothing. Action: [`crate::Action::Search`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaddleButton {
+    /// Its kind, 0 to 8, in the order of the Grunties' names.
+    pub kind: i32,
+    /// What this kind has a nose for in the later volumes.
+    pub nose: Sought,
+    /// The game has it look by itself: Outbreak's on.
+    pub searches: bool,
 }

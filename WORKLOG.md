@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-792 entries: audio 62, battle 208, build 81, content 14, decomp 48, disc 10, engine 93, format 22, iop 4, render 173, save 38, script 80, test 331, tooling 102, ui 174, video 21, volumes 170, world 235. 230 entries still have open questions - [listed below](#still-open).
+793 entries: audio 62, battle 209, build 81, content 14, decomp 48, disc 10, engine 93, format 22, iop 4, render 173, save 38, script 80, test 332, tooling 102, ui 175, video 21, volumes 170, world 235. 230 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -804,10 +804,11 @@ The [reference](docs/README.md) says what is true now.
 | 790 | [Kite's later drains: what the Skills menu lists as a rule hook (#87)](worklog/0790-kite-s-later-drains-what-the-skills-menu-lists-as-a-rule.md) | 2026-12-26 | ui, battle, volumes |
 | 791 | [Sixteen areas no one names: a mail that puts them on the Word List (#87)](worklog/0791-sixteen-areas-no-one-names-a-mail-that-puts-them-on-the.md) | 2026-12-26 | world, script, volumes |
 | 792 | [Later Grunties: the flute asks which one comes, on every disc](worklog/0792-later-grunties-the-flute-asks-which-one-comes-on-every-disc.md) | 2026-12-26 | ui, world |
+| 793 | [Grunties that search in Infection and Mutation: Triangle in the saddle, a hook](worklog/0793-grunties-that-search-in-infection-and-mutation-triangle-in.md) | 2026-12-26 | battle, ui, test |
 
 ## Still open
 
-- [792. Later Grunties: the flute asks which one comes, on every disc](worklog/0792-later-grunties-the-flute-asks-which-one-comes-on-every-disc.md) - whether the search in a field, which Outbreak began, can go to the discs before it the same way: its lines are in no...
+- [793. Grunties that search in Infection and Mutation: Triangle in the saddle, a hook](worklog/0793-grunties-that-search-in-infection-and-mutation-triangle-in.md) - how the port's Japanese lines read to a native reader
 - [789. Letters of the port's own: accents and Cyrillic in the game's font](worklog/0789-letters-of-the-port-s-own-accents-and-cyrillic-in-the-game.md) - how the accented capitals read to those who read such languages every day; whether anybody wants Greek, or a mod to...
 - [788. A published PCSX2 pack, and what it showed the converter](worklog/0788-a-published-pcsx2-pack-and-what-it-showed-the-converter.md) - how such a pack runs on a real graphics card: textures of up to 2048 x 2048 were only drawn on the CPU's driver
 - [787. Text in a mod: the game's words in a player's own](worklog/0787-text-in-a-mod-the-game-s-words-in-a-player-s-own.md) - how a whole translation reads in play: which lines are too long for their windows is not told, and accents and other...

@@ -72,7 +72,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 17] = [
+pub(crate) const FUNCTIONS: [Function; 18] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -135,6 +135,7 @@ pub(crate) const FUNCTIONS: [Function; 17] = [
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
     Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
     Function { name: "call_grunty", takes: 1, place: false, action: |v| of(v).map(|(kind,)| Action::Grunty(kind)) },
+    Function { name: "search", takes: 1, place: false, action: |v| of(v).map(|(what,)| Action::Search(what)) },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -260,6 +261,7 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use piney_rules::hook::Sought;
     use serde_json::json;
 
     use super::*;
@@ -285,6 +287,7 @@ mod tests {
             Action::ListArea(_) => "list_area",
             Action::AskGrunty => "ask_grunty",
             Action::Grunty(_) => "call_grunty",
+            Action::Search(_) => "search",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -324,6 +327,7 @@ mod tests {
         assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
+        assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

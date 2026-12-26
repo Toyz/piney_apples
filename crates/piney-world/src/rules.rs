@@ -6,12 +6,17 @@
 
 use piney_battle::enemy::entry::{EntryCtrl, EntryObj, Kind, Obj};
 use piney_battle::param::ty;
+use piney_battle::party::ride::{self, Sought};
 use piney_battle::rules::flow;
+use piney_data::save::SaveData;
 use piney_desktop::SaveState;
-use piney_rules::hook::{ActionButton, Aim, DungeonKey, Object, ObjectKind, Statue, Target, Thing, Trap};
-use piney_rules::{Action, Hook, HookKind};
+use piney_rules::hook::{
+    self, ActionButton, Aim, DungeonKey, Object, ObjectKind, SaddleButton, Statue, Target, Thing, Trap,
+};
+use piney_rules::{Action, Book, Hook, HookKind};
 
 use crate::combat::Combat;
+use crate::combat::ride::Riding;
 use crate::ee::V4;
 use crate::world::CharId;
 
@@ -70,6 +75,38 @@ pub(crate) fn action_button(c: &Combat, state: &mut SaveState, p: Press) -> bool
         }
     }
     pushed
+}
+
+/// What the Grunty ridden is to look for, by the rules' `SaddleButton` hook,
+/// as Triangle is among the buttons `pushed` in a field.
+pub(crate) fn saddle_button(
+    book: &mut Book,
+    save: &mut SaveData,
+    riding: &Riding,
+    pushed: u32,
+    area: i32,
+) -> Option<Sought> {
+    let o = riding.obj.as_deref().filter(|_| riding.main_on && area == 1)?;
+    let looking = o.ride.flags & ride::flag::SEEK != 0;
+    if looking || pushed & ride::TRIANGLE == 0 || !book.listening(HookKind::SaddleButton) {
+        return None;
+    }
+    let nose = match o.tables.looks_for(o.ride.kind)? {
+        Sought::Food => hook::Sought::Food,
+        Sought::Dungeon => hook::Sought::Dungeon,
+        Sought::Portal => hook::Sought::Portal,
+    };
+    let button = SaddleButton { kind: o.ride.kind, nose, searches: o.tables.searches() };
+    let mut search = None;
+    for a in book.hook(o.tables.volume, &Hook::SaddleButton(button), save) {
+        match a {
+            Action::Search(hook::Sought::Food) => search = Some(Sought::Food),
+            Action::Search(hook::Sought::Dungeon) => search = Some(Sought::Dungeon),
+            Action::Search(hook::Sought::Portal) => search = Some(Sought::Portal),
+            a => tracing::warn!("{a:?} is not taken at SaddleButton"),
+        }
+    }
+    search
 }
 
 /// The room of a dungeon the party is in, as its entries were made: which

@@ -167,8 +167,8 @@ pub struct Tasks<'a> {
     /// [`crate::world::CharId::Npc`]'s handle (None where the area keeps
     /// none).
     pub own: Option<&'a dyn crate::world::cast::Cast>,
-    /// The player's rules, asked where a wall is in Kite's way and of the
-    /// experience a foe gives. None where there are none (the fights'
+    /// The player's rules, asked where a wall is in Kite's way, of the
+    /// experience a foe gives and of Triangle in the saddle. None where there are none (the fights'
     /// harnesses).
     pub rules: Option<&'a mut piney_rules::Book>,
 }
@@ -1879,7 +1879,9 @@ impl Combat {
             push: x.pad.push,
             pow_r: x.pad.pow_r,
         };
-        let seek = if self.ride.main_on && self.data.volume.after_inf() {
+        let search =
+            stage.rules.as_deref_mut().and_then(|b| crate::rules::saddle_button(b, x.save, &self.ride, pad.push, area));
+        let seek = if self.ride.looking(search) {
             ride::SeekView::of(&self.ctrl, &self.scene, x.wm.event, x.dungeon, x.save.name().to_vec())
         } else {
             ride::SeekView::default()
@@ -1891,7 +1893,7 @@ impl Combat {
             &mut self.crew,
             kite_i,
             &mut x.gens.rand,
-            ride::RideReads { pad, seek: &seek },
+            ride::RideReads { pad, search, seek: &seek },
         );
         if dismount {
             ride::exit_town(&mut self.ride, &mut stage, &mut self.scene, &mut self.crew, &self.members, kite_i);
