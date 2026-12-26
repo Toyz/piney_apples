@@ -2024,8 +2024,7 @@ impl Grunty {
         self.events.clear();
         self.notes.clear();
         self.drawn.clear();
-        let reach = ctx.cams.reach();
-        self.core.entry.routine(ctx.hits.volume, &mut self.core.ch, ctx.player, reach);
+        self.core.entry.routine(ctx.hits.volume, &mut self.core.ch, ctx.player);
         self.main(ctx);
     }
 

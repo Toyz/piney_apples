@@ -119,7 +119,8 @@ open (`FieldFx`, `MemoryCard`).
 
 **Left out, on purpose**: the port's own parts, which stay the running
 game's: the disc and archive, the card's folder, `--dvd`, the codex and
-the listeners (the journal), the HUD size, `settings.toml`'s place, the
+the listeners (the journal), the HUD size and the picture's shape
+([widescreen.md](widescreen.md)), `settings.toml`'s place, the
 pause menu's font; the sound's output side (its hold, the launcher's
 screen sounds, the pace). The port has no `_ccMalloc` heap: the game's
 heap history is not modelled anywhere (worklog 648), so there is nothing

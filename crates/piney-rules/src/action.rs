@@ -40,6 +40,9 @@ pub enum Action {
     /// takes the place of where the page greys the item. Of two rules' the
     /// later rule's holds.
     Colour([u8; 3]),
+    /// [`crate::hook::MapDrawn`]: the mark at this place of its `hidden`
+    /// drawn on this frame's map all the same.
+    Reveal(u32),
 }
 
 /// A change to how the port draws a frame.

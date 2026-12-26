@@ -52,6 +52,7 @@ impl Camera {
             cam_view: active.view,
             world_view: c.world_view,
             world_screen: c.world_screen,
+            margin: c.margin,
             env: Default::default(),
         }
     }

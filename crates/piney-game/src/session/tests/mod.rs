@@ -1242,9 +1242,9 @@ pub(super) fn story_player_with(s: &Session, f: u64, talked: &[piney_world::worl
         (83, 1) => return raw(Buttons::SQUARE),
         (83, 20) => return raw(go_to(1)),
         // Event 4's treasure boxes (84, 85: the action button opens
-        // the box) and the item they give (29); a box, a trapped box
-        // and an idol opened (32, 33, 38 and its items' 67).
-        (84 | 85 | 29 | 32 | 33 | 38 | 67, _) => return raw(Buttons::CROSS),
+        // the box) and the item they give (29); a box, a trapped box,
+        // a symbol and an idol opened (32, 33, 36, 38 and its items' 67).
+        (84 | 85 | 29 | 32 | 33 | 36 | 38 | 67, _) => return raw(Buttons::CROSS),
         (-1, _) => {}
         _ => return raw(Buttons::NONE),
     }
@@ -2686,7 +2686,7 @@ fn a_skill_in_a_fight_names_itself() {
     assert_eq!(type_bit, t.skill(sid).unwrap().ty & 1 != 0, "the skill's type bit");
     // The sound task plays it: ccWordsPlay's queue, then skillVoicePlay
     // sends Kite's line for the skill.
-    let mut d = piney_sound::driver::Driver::new();
+    let mut d = piney_sound::driver::Driver::new(piney_data::volume::Volume::Inf);
     assert_eq!(d.words_play(event_running, char_type, char_id, sid, type_bit), 0);
     let mut out = Vec::new();
     d.skill_voice_play(&mut out);
@@ -6455,6 +6455,9 @@ mod ride;
 /// Items used in a field: a Fairy's Orb's portals, a Speed Charm on Kite.
 mod fairy_orb;
 
+/// What the maps leave out, and the rule that shows the portals.
+mod map_drawn;
+
 /// Mutation's area 43's story map (`EVENTAREA03`).
 mod area43;
 /// The enemies' weapon trails: a goblin's swing.
@@ -6558,6 +6561,7 @@ mod player_logs;
 
 /// The modern renderer against the classic one, on the same frames.
 mod two_renderers;
+mod wide;
 
 /// A pad log replayed with the game's events listened to and without:
 /// the same run.

@@ -100,11 +100,11 @@ game depends only on the cores; which backend runs is a setting.
    memory, so they run in order, and saved states hold it. What only feeds
    the picture (the lighting, the skins) is on the GPU in Modern. Classic
    keeps the exact Rust ports, the reference Modern is checked against.
-5. **Resolution and aspect.** Draw at the window's resolution and any
-   aspect ratio: widescreen with the field of view widened, the HUD
-   anchored to its corners (the HUD scale already moves that way); MSAA
-   or TAA; mipmaps and anisotropic filtering where the game sampled
-   nearest; optional texture upscaling.
+5. **Resolution and aspect.** Widescreen is done, in both renderers
+   (worklog 764, docs/port/widescreen.md): more of The World at both
+   sides, the HUD in the wider picture's corners. Left: MSAA or TAA;
+   mipmaps and anisotropic filtering where the game sampled nearest;
+   optional texture upscaling.
 6. **Frame pacing.** The game ticks at its own 30 or 60 Hz; the renderer
    runs at the display's rate and interpolates transforms, the camera and
    animation between ticks. Game state is never interpolated.

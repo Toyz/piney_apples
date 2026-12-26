@@ -3099,8 +3099,16 @@ fn supplies(s: &mut Session) {
 }
 
 /// The disc's story from its new game to its last event's end under the
-/// autopilot, the survey's aids on.
+/// autopilot, the survey's aids on. `PINEY_SURVEY_BUILD=DIR` takes the
+/// tables from that build's discs alone, as a player's game has them.
 fn whole_story(disc: &str) {
+    if let Ok(dir) = std::env::var("PINEY_SURVEY_BUILD") {
+        let discs = piney_data::pack::volumes_in(std::path::Path::new(&dir));
+        assert!(!discs.is_empty(), "no build in {dir}");
+        for (v, disc) in discs {
+            piney_data::store::use_disc(v, disc).unwrap();
+        }
+    }
     let frames: u64 = std::env::var("PINEY_SURVEY_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(2_000_000);
     let iso = crate::check_image(disc);
     let Some(volume) = Iso::open(&iso).ok().and_then(|mut d| d.volume().ok()) else { return };

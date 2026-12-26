@@ -289,6 +289,11 @@ pub struct MenuGlobals {
 pub struct MenuCtrl {
     /// The disc's.
     pub volume: Volume,
+    /// Not the game's: columns the picture has past each side of the 512
+    /// (docs/port/widescreen.md): the HUD's parts keep its corners
+    /// ([`crate::spr::Anchor`]), and a mark over the scene may stand there.
+    #[serde(skip)]
+    pub margin: u16,
     pub boot: Boot,
     /// +0x00 `panelBure[3]`: a party panel's shake, frames left.
     pub panel_bure: [u8; 3],
@@ -522,6 +527,7 @@ impl MenuCtrl {
         }
         let noiz = Noiz::new(volume, &mut || rng.rand(game));
         MenuCtrl {
+            margin: 0,
             volume,
             boot: Boot::WaitParty,
             panel_bure: [0; 3],

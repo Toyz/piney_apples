@@ -1,5 +1,5 @@
 ---
-number: 763
+number: 767
 title: the draw distance passed in, not a static
 date: 2026-12-26
 area: render, engine
@@ -7,7 +7,7 @@ files: crates/piney-battle/src/camera.rs, crates/piney-data/src/cc.rs, crates/pi
 took: 2h 20m
 ---
 
-# 763. the draw distance passed in, not a static
+# 767. the draw distance passed in, not a static
 
 The draw distance is the port's own setting, and on main it is passed in,
 not a static. Tests run side by side in one process, so a global in the

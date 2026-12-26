@@ -9,7 +9,7 @@
 use piney_render::{Blend, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
 
 use crate::draw::layers::Layers;
-use crate::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use crate::draw::view::{LayerView, XYOFFSET_X, XYOFFSET_Y};
 
 /// A strip's four corners in 12.4 (top left, bottom left, top right,
 /// bottom right).
@@ -65,6 +65,9 @@ pub struct Sprite {
     /// bilinear sample at a fractional edge would otherwise read the next
     /// cell of the atlas.
     pub uv_inset: [f32; 2],
+    /// Not the game's: columns each cell is moved by, past the cull: a part
+    /// of the HUD that keeps the corner of a wider picture.
+    pub nudge: f32,
 }
 
 impl Sprite {
@@ -96,6 +99,7 @@ impl Sprite {
             packet_max,
             queued: Vec::new(),
             uv_inset: [0.0; 2],
+            nudge: 0.0,
         }
     }
 
@@ -151,7 +155,7 @@ impl Sprite {
                 }
                 main
             };
-            if x > CULL_X1 || x + w < XYOFFSET_X || y > CULL_Y1 || y + h < XYOFFSET_Y {
+            if view.culls((x, y), (w, h)) {
                 continue;
             }
             let mut prim = sprite_prim(
@@ -164,6 +168,9 @@ impl Sprite {
             );
             if self.uv_inset != [0.0; 2] {
                 inset_uv(&mut prim, self.uv_inset);
+            }
+            for v in &mut prim.verts {
+                v.x += self.nudge;
             }
             self.queued.push(prim);
         }
@@ -227,8 +234,6 @@ impl Sprite {
                 ([at(shadow), at((x, y))], (self.sx, 0.0))
             }
         };
-        let off =
-            |(x, y): (i32, i32), w: i32, h: i32| x > CULL_X1 || x + w < XYOFFSET_X || y > CULL_Y1 || y + h < XYOFFSET_Y;
         for (pass, pts) in passes.into_iter().enumerate() {
             if self.queued.len() >= self.packet_max {
                 break;
@@ -238,16 +243,16 @@ impl Sprite {
             }
             let rgba = if pass == 0 { [shade; 4] } else { cols };
             let skip = if self.rot.is_some() {
-                pts.iter().all(|&p| off(p, 0, 0))
+                pts.iter().all(|&p| view.culls(p, (0, 0)))
             } else {
-                off(pts[0], pts[3].0 - pts[0].0, pts[3].1 - pts[0].1)
+                view.culls(pts[0], (pts[3].0 - pts[0].0, pts[3].1 - pts[0].1))
             };
             if skip {
                 continue;
             }
             let verts = (0..4)
                 .map(|k| Vertex {
-                    x: (pts[k].0 - XYOFFSET_X) as f32 / 16.0,
+                    x: (pts[k].0 - XYOFFSET_X) as f32 / 16.0 + self.nudge,
                     y: (pts[k].1 - XYOFFSET_Y) as f32 / 16.0,
                     z: 0,
                     u: uv[k].0 as f32 / 16.0,

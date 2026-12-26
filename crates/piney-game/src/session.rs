@@ -111,6 +111,9 @@ pub struct Session {
     /// Not the game's: the HUD's size ([`Mode::set_hud`]), handed to the
     /// field UI every frame.
     hud: crate::mode::Hud,
+    /// Not the game's: the frame is The World's own, shown with its margins
+    /// ([`crate::mode::Hud::margin`]); a held one's stays as it was.
+    wide: bool,
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
@@ -306,6 +309,7 @@ impl Session {
             god: false,
             codex: None,
             hud: crate::mode::Hud::default(),
+            wide: false,
             rules: piney_rules::Config::default(),
             looks: piney_render::Looks::default(),
             looks_asked: None,
@@ -480,10 +484,7 @@ impl Session {
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
             Stage::Area(a) => {
-                let ui = a.ui_mut();
-                ui.hud_scale = self.hud.scale;
-                ui.minimap_scale = self.hud.minimap;
-                a.world_mut().set_draw_distance(self.hud.draw_distance);
+                a.set_hud(self.hud);
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),
@@ -671,6 +672,9 @@ impl Session {
         // unseen: a door's ChangeBlock has already put Kite in the next
         // block, the church's nave).
         let mut frame = frame;
+        if self.leaving.is_none() {
+            self.wide = matches!(&self.stage, Stage::Area(a) if a.own_frame());
+        }
         if let Some(k) = self.leaving {
             let held = self.shown.get_or_insert_with(|| frame.clone());
             frame = held.clone();
@@ -735,7 +739,10 @@ impl Mode for Session {
     /// (nothing collected when no one does).
     fn step(&mut self, pad: &Pad) -> Frame {
         let listening = self.listeners.listen();
-        let frame = self.frame(pad);
+        let mut frame = self.frame(pad);
+        if self.wide {
+            frame.widen(self.hud.margin);
+        }
         let raised = listening.finish();
         self.tell(&raised);
         frame

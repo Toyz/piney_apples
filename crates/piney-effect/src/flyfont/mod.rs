@@ -14,7 +14,7 @@ use piney_data::names;
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
 use piney_desktop::draw::layers::Layers;
-use piney_desktop::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use piney_desktop::draw::view::LayerView;
 use piney_desktop::event::message::MENU_LAYER;
 use piney_render::{Blend, Cmd, Prim, Rgba, TexRef};
 
@@ -217,8 +217,7 @@ impl Font {
                     }
                     main
                 };
-                let off = x > CULL_X1 || x + w < XYOFFSET_X || y > CULL_Y1 || y + h < XYOFFSET_Y;
-                if off && self.culls {
+                if self.culls && view.culls((x, y), (w, h)) {
                     continue;
                 }
                 let mut u0 = (cell % wi) * su16 + self.wu;
@@ -454,7 +453,8 @@ impl FlyFonts {
             let Some((x, y)) = project(world_screen, e.pos) else { continue };
             let x = x.wrapping_add(e.ofs_x);
             let y = y.wrapping_add(-(3 * (LIFE - e.timer)) / 2);
-            if !(-63..576).contains(&x) {
+            let m = i32::from(view.margin);
+            if !(-63 - m..576 + m).contains(&x) {
                 continue;
             }
             font.set_type(2);

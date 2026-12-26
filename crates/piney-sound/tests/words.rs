@@ -15,7 +15,6 @@ fn disc_path(name: &str) -> String {
 
 /// One fixture's lines against a driver with the volume's tables.
 fn check(volume: Volume, fixture: &str) {
-    let tables = piney_data::tables::voice::of(volume);
     let mut names = std::collections::HashMap::new();
     let kite_bit = |lang: &str| {
         let head = format!("{lang} 0 10 ");
@@ -31,9 +30,7 @@ fn check(volume: Volume, fixture: &str) {
         }
         let (lang, c, sid, bit): (&str, i16, i32, bool) =
             (w[0], w[1].parse().unwrap(), w[2].parse().unwrap(), w[3] == "1");
-        let mut d = Driver::new();
-        d.volume = volume;
-        d.set_voice(tables);
+        let mut d = Driver::new(volume);
         d.voice_english = lang == "1";
         let mut out = Vec::new();
         assert_eq!(d.words_play(false, 6, c, sid, bit), 0);

@@ -20,12 +20,14 @@ pub mod gpu;
 mod present;
 #[cfg(feature = "gpu")]
 mod renderer;
+mod wide;
 
 pub use assets::Assets;
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
 #[cfg(feature = "gpu")]
-pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter};
+pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]
 pub use renderer::{GpuHeap, Memory, Picture, Renderer};
+pub use wide::{MAX_MARGIN, margin_of};

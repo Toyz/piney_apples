@@ -31,6 +31,7 @@ use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
 use crate::hit::{HitModel, Hits};
+use crate::map::{Entries, MapModes, Mark};
 use crate::sprite::EffSprite;
 use crate::systems::{
     BuildCx, Carried, DrawCx, Drawn, FieldCx, MapEvent, MapView, Request, StepCx, Systems, paint, shorten,
@@ -1081,6 +1082,12 @@ impl crate::area::AreaMap for FieldArea {
 
     fn minimap(&mut self, f: &mut crate::area::MapFrame) -> bool {
         crate::map::field_minimap(self, f)
+    }
+
+    fn map_hidden(&self, modes: &MapModes, ents: &Entries, _: V4) -> Option<Vec<Mark>> {
+        let map = self.map.as_ref().filter(|_| modes.field != 2)?;
+        let portals = if map.map_flag { 0 } else { ents.circles.len() };
+        Some((0..portals).map(Mark::Portal).collect())
     }
 }
 

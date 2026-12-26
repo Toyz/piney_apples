@@ -116,6 +116,26 @@ pub struct Camera {
     pub world_screen: [V4; 4],
     /// The screen shake (`cameraShake`, `cameraShockAbsorber`).
     pub shake: Shake,
+    /// Not the game's: [`Sight::margin`].
+    #[serde(skip)]
+    pub margin: u16,
+}
+
+/// What puts a point of the scene on the screen.
+#[derive(Clone, Copy, Debug)]
+pub struct Sight<'a> {
+    /// `ccView.world_screen`.
+    pub world_screen: &'a [V4; 4],
+    /// Not the game's: columns the picture shows past each side of its 512
+    /// (docs/port/widescreen.md).
+    pub margin: u16,
+}
+
+impl<'a> Sight<'a> {
+    /// The game's 512 columns through `world_screen`.
+    pub fn new(world_screen: &'a [V4; 4]) -> Self {
+        Sight { world_screen, margin: 0 }
+    }
 }
 
 /// `off = (dist sin rx, h sin a, -h cos a)` with h = dist cos rx and a the
@@ -261,7 +281,12 @@ impl Camera {
             world_view: [[0; 4]; 4],
             world_screen: [[0; 4]; 4],
             shake: Shake::default(),
+            margin: 0,
         }
+    }
+
+    pub fn sight(&self) -> Sight<'_> {
+        Sight { world_screen: &self.world_screen, margin: self.margin }
     }
 
     /// What outlives the scene of camera.cpp's statics.

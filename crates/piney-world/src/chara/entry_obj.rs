@@ -73,9 +73,9 @@ impl EntryObj {
     /// Kite at `player`: the event's turn, `plDist`/`plDirc`, `dispSW`, the
     /// command lists (`ccEntryCmnd` within 10000, `deleteCmnd` beyond), the
     /// fade.
-    pub fn routine(&mut self, volume: piney_data::volume::Volume, ch: &mut Char, player: V4, reach: f32) {
+    pub fn routine(&mut self, volume: piney_data::volume::Volume, ch: &mut Char, player: V4) {
         let pos = ch.pos;
-        self.routine_parts(volume, pos, &mut ch.dirc, &mut ch.set_transparency, &mut ch.transparency, player, reach);
+        self.routine_parts(volume, pos, &mut ch.dirc, &mut ch.set_transparency, &mut ch.transparency, player);
     }
 
     /// [`EntryObj::routine`] on a `ccChar`'s parts: its place, heading and
@@ -88,7 +88,6 @@ impl EntryObj {
         set_transparency: &mut F,
         transparency: &mut F,
         player: V4,
-        reach: f32,
     ) {
         if self.grot_spd != 0 {
             let r = ee::deg2rad(self.grot_deg);
@@ -106,10 +105,7 @@ impl EntryObj {
         p[3] = ONE;
         self.pl_dist = ee::sqrtf_on(volume, ee::dot(p, p));
         self.pl_dirc = pi_limit(ee::add(ee::HALF_PI, ee::atan2f(p[1], p[0])));
-        // Not the game's: the port's draw distance moves the visibility
-        // switch out with the fades (the freeze below is the game's own).
-        let (far, _) = piney_data::cc::scaled_reach(DISP_DIST, 0, reach);
-        self.disp_sw = ee::le(self.pl_dist, far);
+        self.disp_sw = ee::le(self.pl_dist, DISP_DIST);
         if ee::le(self.pl_dist, FREEZE_DIST) {
             self.freeze = false;
             if !self.cmnd_flag {

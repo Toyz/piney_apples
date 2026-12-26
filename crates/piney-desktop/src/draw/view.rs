@@ -41,6 +41,10 @@ pub struct LayerView {
     pub ox: f32,
     pub oy: f32,
     pub scissor: Scissor,
+    /// Not the game's: columns the picture has past each side of its 512,
+    /// where what is drawn through the view is kept.
+    #[serde(skip)]
+    pub margin: u16,
 }
 
 /// C's `(float)(unsigned)` of a non-negative float, as `__fixunssfdi` and
@@ -93,13 +97,25 @@ impl LayerView {
             div(from_int(((4096 - h + 2 * i32::from(scissor.y0)) << 4) + 1), 2.0),
             div(mul(mul(16.0, fcy), from_int(h)), 384.0),
         );
-        LayerView { sx, sy, ox, oy, scissor }
+        LayerView { sx, sy, ox, oy, scissor, margin: 0 }
     }
 
     /// `ccLayer::Init(pri, 0)`'s view: `SetFrame(0, 0, 512, 384, 256, 192,
     /// 1, 1)`, the whole frame with y stretched 448 / 384.
     pub fn default_layer() -> Self {
         Self::frame(0.0, 0.0, LOGICAL_W, LOGICAL_H, 1.0, 1.0)
+    }
+
+    /// The view on a picture `margin` columns wider at each side.
+    pub fn with_margin(self, margin: u16) -> Self {
+        LayerView { margin, ..self }
+    }
+
+    /// MakePacketStr's cull: whether a quad at (x, y), `w` by `h` in 12.4,
+    /// lies wholly off the picture.
+    pub fn culls(&self, (x, y): (i32, i32), (w, h): (i32, i32)) -> bool {
+        let m = i32::from(self.margin) * 16;
+        x > CULL_X1 + m || x + w < XYOFFSET_X - m || y > CULL_Y1 || y + h < XYOFFSET_Y
     }
 
     /// A logical point in GS 12.4 (`ApplyLayerScreenMatrix`, truncating).

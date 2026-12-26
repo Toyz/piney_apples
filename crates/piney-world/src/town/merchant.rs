@@ -542,8 +542,7 @@ impl Merchant {
     /// character list as it stands (the merchants before it already moved
     /// this frame).
     pub fn step(&mut self, ctx: &mut NpcCtx) {
-        let reach = ctx.cams.reach();
-        self.core.entry.routine(ctx.hits.volume, &mut self.core.ch, ctx.player, reach);
+        self.core.entry.routine(ctx.hits.volume, &mut self.core.ch, ctx.player);
         self.main(ctx.player, ctx.cams, ctx.hits);
         // main returned 1: the entry control deletes it at once, and
         // `~ccCharHit` takes its body off the character list.

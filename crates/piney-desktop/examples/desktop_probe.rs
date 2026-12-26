@@ -863,7 +863,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     _ => Kt::LargeFixed,
                 };
                 let bytes = text.map(|t| t.0).unwrap_or_default();
-                let view = LayerView { sx, sy, ox, oy, scissor: Scissor::FULL };
+                let view = LayerView { sx, sy, ox, oy, scissor: Scissor::FULL, margin: 0 };
                 let mut k = Kanji::new(kt, 128, 16);
                 let quads = k.disp(&assets.fonts, &bytes, -1, &view, &Names::default());
                 let q: Vec<String> = quads

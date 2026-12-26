@@ -20,6 +20,7 @@ use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
 use piney_desktop::draw::view::LayerView;
 
 use crate::area::kind;
+use piney_rules::hook;
 use sprite::Out;
 
 /// `mapLayer`'s priority (`ccLayer::Init(50, 0)`).
@@ -160,13 +161,17 @@ pub struct MapState {
     /// Not the game's: the HUD scale (the field UI's `hud_scale`), which
     /// shrinks the map toward the screen's top right.
     pub hud_scale: f32,
+    /// Not the game's: columns the picture has past the 512, which the map
+    /// moves right by to stay in its corner.
+    #[serde(skip)]
+    pub margin: u16,
 }
 
 impl MapState {
     /// `ccThGameCtrl`'s set-up with `modes` ([`crate::World::map_modes`]);
     /// the alpha 0 until the field UI sets it.
     pub fn new(modes: MapModes) -> MapState {
-        MapState { modes, alpha: 0, last: Vec::new(), hud_scale: 1.0 }
+        MapState { modes, alpha: 0, last: Vec::new(), hud_scale: 1.0, margin: 0 }
     }
 
     /// `WORLD_MAN::SetMapAlpha(a)` (main 0x001a3b70), the field UI's
@@ -189,10 +194,19 @@ pub(crate) fn town_minimap(map: &mut town::TownMap, f: &mut crate::area::MapFram
 }
 
 /// Not the game's: everything drawn since `mark` shrunk by the HUD scale
-/// `k` toward the screen's top right, where the map stands.
-fn hud_shrink(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32) {
+/// `k` toward the screen's top right, where the map stands, and moved to
+/// that corner of a picture `margin` columns wider.
+fn hud_corner(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32, margin: u16) {
     if k != 1.0 {
         ctx.layers.map_since(mark, |c| shrink_toward(c, k, [512.0, 0.0]));
+    }
+    if margin != 0 {
+        ctx.layers.map_since(mark, |c| {
+            let piney_render::Cmd::Prim(p) = c else { return };
+            p.verts.iter_mut().for_each(|v| v.x += f32::from(margin));
+            p.state.scissor.x0 += margin;
+            p.state.scissor.x1 += margin;
+        });
     }
 }
 
@@ -244,6 +258,34 @@ pub struct Entries {
     pub event_hold: bool,
     /// The Flag Race's riders on a town's map (`DrawMap`'s race marks).
     pub racers: Option<[Option<town::Racer>; 3]>,
+    /// Not the game's: marks the map leaves out that a rule has it draw
+    /// this frame (`MapDrawn`, docs/port/rules.md).
+    pub shown: Vec<Mark>,
+}
+
+impl Entries {
+    /// `mark` as a rule is told of it.
+    pub fn told(&self, mark: Mark) -> hook::Mark {
+        let thing = |object, e: &dungeon::Ent| {
+            hook::Mark::Thing(hook::Thing { object, row: e.id, floor: e.floor, block: e.block, at: e.pos })
+        };
+        match mark {
+            Mark::Portal(i) => thing(hook::Object::Portal, &self.dungeon_circles[i]),
+            Mark::Gimmick(i) => thing(hook::Object::Gimmick, &self.gims[i]),
+            Mark::StairsUp => hook::Mark::StairsUp,
+            Mark::StairsDown => hook::Mark::StairsDown,
+        }
+    }
+}
+
+/// Not the game's: a mark a map can leave out, a portal or a gimmick by its
+/// place on the [`Entries`]' lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Mark {
+    Portal(usize),
+    Gimmick(usize),
+    StairsUp,
+    StairsDown,
 }
 
 /// `WORLD_MAN::ShowMap`'s field case: `WORLD::ShowMap` (gcmn 0x005ad990,
@@ -260,7 +302,7 @@ pub fn show_field_map(map: &mut field::FieldMap, field_model: i32) -> bool {
 pub fn area_frame(area: &mut dyn crate::area::AreaMap, f: &mut crate::area::MapFrame) -> bool {
     let mark = f.ctx.layers.mark();
     let status = area.minimap(f);
-    hud_shrink(f.ctx, &mark, f.st.hud_scale);
+    hud_corner(f.ctx, &mark, f.st.hud_scale, f.st.margin);
     status
 }
 
@@ -281,6 +323,7 @@ pub(crate) fn field_minimap(fa: &mut crate::field::area::FieldArea, f: &mut crat
             event_area: f.scene.field.max(0),
             fountain: f.ents.fountain,
             circles: &mut f.ents.circles,
+            shown: &f.ents.shown,
         };
         st.last = map.draw(&mut inp, &mut f.statics.pulses.world);
     }
@@ -311,6 +354,7 @@ pub(crate) fn dungeon_minimap(d: &mut crate::dungeon::DungeonArea, f: &mut crate
             event_hold: f.ents.event_hold,
             circles: &f.ents.dungeon_circles,
             gims: &f.ents.gims,
+            shown: &f.ents.shown,
         };
         let drawn = map.draw(d.level, &inp, &mut f.statics.pulses.dungeon);
         status = drawn.map_status;
@@ -327,7 +371,8 @@ mod tests {
 
     /// Not the game's: under the HUD scale the town's map is the one at
     /// full size shrunk toward the screen's top right, every corner and
-    /// scissor with it. The town's map had been left at full size.
+    /// scissor with it (the town's map had been left at full size), and on a
+    /// picture wider at each side it goes to that corner as it is.
     #[test]
     fn the_hud_scale_shrinks_the_town_map() {
         use crate::area::AreaMap as _;
@@ -336,11 +381,11 @@ mod tests {
         let scene = crate::area::Scene::init(volume);
         let mut town = crate::town::Town::open(&archive, volume, 0, false).unwrap();
         town.setup_map(&archive, volume, &scene).unwrap();
-        let mut draw = |k: f32| {
+        let mut draw = |k: f32, margin: u16| {
             let mut save = SaveState::fresh();
             let mut st = MapState::new(MapModes::default());
             st.set_alpha(1.0);
-            st.hud_scale = k;
+            (st.hud_scale, st.margin) = (k, margin);
             let mut ctx = Ctx::new(piney_desktop::draw::view::View::default());
             let mut ents = Entries::default();
             let mut f = crate::area::MapFrame {
@@ -359,7 +404,7 @@ mod tests {
             area_frame(&mut town, &mut f);
             ctx.layers.flatten()
         };
-        let (full, half) = (draw(1.0), draw(0.5));
+        let (full, half) = (draw(1.0, 0), draw(0.5, 0));
         assert!(full.iter().any(|c| matches!(c, piney_render::Cmd::Prim(_))), "the map draws");
         let mut want = full.clone();
         for c in &mut want {
@@ -367,6 +412,12 @@ mod tests {
         }
         assert_ne!(half, full);
         assert_eq!(half, want);
+        for c in &mut want {
+            let piney_render::Cmd::Prim(p) = c else { continue };
+            p.verts.iter_mut().for_each(|v| v.x += 85.0);
+            (p.state.scissor.x0, p.state.scissor.x1) = (p.state.scissor.x0 + 85, p.state.scissor.x1 + 85);
+        }
+        assert_eq!(draw(0.5, 85), want);
     }
 
     /// Worklog 592: Mac Anu's signs are gcmn's `RT01ICONPOS`, drawn in

@@ -79,7 +79,9 @@ stable ids so an override can name one line rather than replace a file.
    values are written as data (`piney_gen::data`) beside its types and
    accessors, the build adds them, `piney_data::store` reads them (the
    tools' and checks' copy in `work/data/<volume>/TABLES/`, which
-   `piney-gen gen` writes). 12 MB of Rust became 388 KB of types.
+   `piney-gen gen` writes, only while no disc is registered:
+   once one is, only registered discs have tables, as for a player,
+   worklog 766). 12 MB of Rust became 388 KB of types.
    The generator reads the discs themselves (`piney_gen::source`, named
    by `Gen::use_disc` on the run's `piney_gen::context::Gen`): each volume's executable, overlays and
    `DATA.BIN` from its own disc, and the later volumes' carried names and

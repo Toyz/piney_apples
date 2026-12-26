@@ -13,6 +13,7 @@ use piney_data::dungeon::Rng;
 use piney_data::iso::Iso;
 use piney_data::statics::DrawPass;
 use piney_probe::Command;
+use piney_world::camera::Sight;
 use piney_world::camera::{Cam, CamList};
 use piney_world::ee::{self, V4};
 use piney_world::systems::clouds::Clouds;
@@ -233,7 +234,7 @@ fn main() {
             Req::Wateruv { town: k, eye: [ex, ey, ez], lw, at, ws } => {
                 let w = water_of(&mut waters, &archive, volume, k);
                 let eye = [ex, ey, ez, ee::ONE];
-                match water_st(volume, &w.model, &lw, at, eye, w.reach, &ws) {
+                match water_st(volume, &w.model, &lw, at, eye, w.reach, Sight::new(&ws)) {
                     Some(st) => println!("{}", list(st.iter().map(|s| list(*s)))),
                     None => println!("null"),
                 }

@@ -294,6 +294,7 @@ fn main() {
                     event_area,
                     fountain,
                     circles: &mut circles,
+                    shown: &[],
                 };
                 let o = m.draw(&mut inp, &mut statics.pulses.world);
                 let m = fmap.as_ref().unwrap();
@@ -374,6 +375,7 @@ fn main() {
                     event_hold,
                     circles: &circles,
                     gims: &gims,
+                    shown: &[],
                 };
                 let d = m.draw(floor, &inp, &mut statics.pulses.dungeon);
                 let m = a.map.as_ref().unwrap();

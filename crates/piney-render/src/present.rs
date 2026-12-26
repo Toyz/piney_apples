@@ -93,9 +93,9 @@ fn fs_overlay_plain(p: P) -> @location(0) vec4<f32> {
 "#;
 
 /// Puts the frame buffer on a window: stretched to 4:3 as a television
-/// shows 512 x 448, letterboxed in the window, scaled sharp bilinear (each
-/// pixel a solid block, only the seams blended), and made linear for an
-/// sRGB surface.
+/// shows 512 x 448 (or as [`Shape`] says), letterboxed in the window, scaled
+/// sharp bilinear (each pixel a solid block, only the seams blended), and
+/// made linear for an sRGB surface.
 pub struct Presenter {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -119,6 +119,33 @@ pub struct Overlay {
 
 /// The display's shape.
 pub const DISPLAY_ASPECT: f32 = 4.0 / 3.0;
+
+/// How the picture fills the window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shape {
+    /// 512 columns at 4:3, more of them ([`crate::Frame::widen`]) as much
+    /// wider; black where the window is of another shape.
+    #[default]
+    Kept,
+    /// Not the PS2's: pulled to the window's own shape.
+    Stretched,
+}
+
+impl Shape {
+    /// The part of a window of `w` by `h` a picture [`crate::Picture::wider`]
+    /// takes. A wide one is a whole number of columns, so what is left of
+    /// less than two is the picture's.
+    fn fit(self, wider: f32, [w, h]: [f32; 2]) -> [f32; 2] {
+        let aspect = DISPLAY_ASPECT * wider;
+        let near = wider > 1.0 && (w / h - aspect).abs() < 2.0 * DISPLAY_ASPECT / 512.0;
+        match self {
+            Shape::Stretched => [w, h],
+            Shape::Kept if near => [w, h],
+            Shape::Kept if w / h > aspect => [h * aspect, h],
+            Shape::Kept => [w, w / aspect],
+        }
+    }
+}
 
 impl Presenter {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
@@ -217,11 +244,11 @@ impl Presenter {
             ],
         });
         let merge = if crtc.deflicker && !picture.field_mode { MERGE_ALP } else { 0.0 };
-        let frac = [crtc.offset[0] / 512.0, crtc.offset[1] / 448.0, merge, 1.0 / 448.0];
+        let frac = [crtc.offset[0] / (512.0 * picture.wider), crtc.offset[1] / 448.0, merge, 1.0 / 448.0];
         let bytes: Vec<u8> = frac.iter().flat_map(|v: &f32| v.to_le_bytes()).collect();
         gpu.queue.write_buffer(&self.shift, 0, &bytes);
         let (w, h) = (width.max(1) as f32, height.max(1) as f32);
-        let (vw, vh) = if w / h > DISPLAY_ASPECT { (h * DISPLAY_ASPECT, h) } else { (w, w / DISPLAY_ASPECT) };
+        let [vw, vh] = crtc.shape.fit(picture.wider, [w, h]);
         let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -292,6 +319,7 @@ pub struct Pcrtc {
     /// game's deflicker for an interlaced TV; off, the picture is sharp as
     /// PCSX2's anti-blur shows it.
     pub deflicker: bool,
+    pub shape: Shape,
 }
 
 /// PMODE.ALP in frame mode (`SetScreenModeMain`, 0x0010b51c): read circuit
@@ -331,4 +359,21 @@ fn present_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             },
         ],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Shape::{Kept, Stretched};
+
+    #[test]
+    fn the_picture_in_its_window() {
+        assert_eq!(Kept.fit(1.0, [1920.0, 1080.0]), [1440.0, 1080.0]);
+        assert_eq!(Kept.fit(1.0, [600.0, 900.0]), [600.0, 450.0]);
+        assert_eq!(Stretched.fit(1.0, [1920.0, 1080.0]), [1920.0, 1080.0]);
+        // 85 columns more at each side is 16:9 but for a third of one.
+        assert_eq!(Kept.fit(682.0 / 512.0, [1920.0, 1080.0]), [1920.0, 1080.0]);
+        // The widest picture in a window wider still.
+        let [w, h] = Kept.fit(928.0 / 512.0, [5120.0, 1440.0]);
+        assert_eq!((w.round(), h), (3480.0, 1440.0));
+    }
 }

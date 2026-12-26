@@ -250,7 +250,7 @@ impl App {
                 Ok(s) => {
                     self.mode = Box::new(s);
                     self.ring.clear();
-                    self.mode.set_hud(self.screen.hud());
+                    self.mode.set_hud(self.hud());
                     self.apply_rules();
                     self.listen();
                     format!("story {n}")
@@ -309,7 +309,7 @@ impl App {
                     renderer.set_scale(self.screen.render_scale);
                 }
             }
-            Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.screen.hud()),
+            Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
@@ -500,7 +500,7 @@ impl App {
         self.archive = booted.archive;
         self.volume = booted.volume;
         self.mode = booted.mode;
-        self.mode.set_hud(self.screen.hud());
+        self.mode.set_hud(self.hud());
         self.apply_rules();
         self.listen();
         self.iso = path;
@@ -1010,6 +1010,11 @@ impl App {
         }
     }
 
+    /// The HUD and the picture's margins in the window as it is.
+    fn hud(&self) -> mode::Hud {
+        self.screen.hud(self.win.as_ref().map_or(self.screen.window, |w| (w.config.width, w.config.height)))
+    }
+
     fn present(&mut self) {
         let speed = self.fast_speed();
         let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win) else { return };
@@ -1026,7 +1031,8 @@ impl App {
         // SetDisplayOffset's DX / DY: 5 video clocks a pixel at 512 wide
         // (MAGH 4), and a line of the interlaced frame a row of the 448.
         let (dx, dy) = self.display_offset;
-        let crtc = Pcrtc { offset: [dx as f32 / 5.0, dy as f32], deflicker: self.screen.deflicker };
+        let offset = [dx as f32 / 5.0, dy as f32];
+        let crtc = Pcrtc { offset, deflicker: self.screen.deflicker, shape: self.screen.fit() };
         // The rewind's or fast-forward's corner mark, when the console is
         // not over it.
         let rate = self.mode.frame_rate();
@@ -1079,6 +1085,7 @@ impl ApplicationHandler for App {
                 return;
             }
         }
+        self.mode.set_hud(self.hud());
         self.last = Instant::now();
         window.request_redraw();
     }
@@ -1107,6 +1114,7 @@ impl ApplicationHandler for App {
                         let logical = size.to_logical::<f64>(w.window.scale_factor());
                         self.window_size = (logical.width.round() as u32, logical.height.round() as u32);
                     }
+                    self.mode.set_hud(self.hud());
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -2070,7 +2078,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
         };
         renderer.set_scale(display.render_scale);
-        mode.set_hud(display.hud());
+        mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();
         let mut replay = replay;
@@ -2421,7 +2429,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         mute,
         launching,
     };
-    app.mode.set_hud(app.screen.hud());
+    app.mode.set_hud(app.hud());
     app.apply_rules();
     app.listen();
     // The console's lines typed, kept between runs in the build's folder.

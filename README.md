@@ -302,12 +302,13 @@ bar; Tab completes a command and its arguments.
 On a console the game softens the picture for an interlaced TV, mixing
 each line with the one above. The port shows it sharp, as PCSX2 does by
 default; **Settings**, **TV softening** shows it as the console did. The
-picture's other settings (render scale, HUD size, minimap size, vsync,
-the frame rate cap) are on the Settings page too. The console changes them for the run
-only: `deflicker on`, `render_scale N` (1 to 8), `vsync off`, `fps_cap N`
-(0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5 to 1, a
-share of the HUD size) and `fullscreen on`; `settings`
-lists them all as the run has them. The game itself runs at its own rate
+picture's other settings (render scale, picture shape, HUD size, minimap
+size, vsync, the frame rate cap) are on the Settings page too. The console
+changes them for the run only: `deflicker on`, `render_scale N` (1 to 8),
+`picture_shape wide` (or `stretched`, `4:3`), `vsync off`, `fps_cap N` (0
+for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5 to 1, a share
+of the HUD size) and `fullscreen on`; `settings` lists them all as the run
+has them. The game itself runs at its own rate
 whatever these are.
 
 ## Saves, settings and logs
@@ -326,8 +327,8 @@ it, delete both.
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
 - **Settings**: the Settings page has a section each for Display
-  (fullscreen, render scale, HUD size, minimap size, vsync, the frame rate cap, TV
-  softening, the picture's position), Sound (the volumes, stereo or mono,
+  (fullscreen, render scale, picture shape, HUD size, minimap size, vsync,
+  the frame rate cap, TV softening, the picture's position), Sound (the volumes, stereo or mono,
   the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
@@ -560,6 +561,9 @@ them and build on them. You do not have to patch a binary.
   options say what better means (the higher level, or the stronger stats),
   whether the lists of everyone's items are coloured too, and whether a
   lesser piece is marked.
+- **Portals shown** (the Rules page; off by default). A field's map shows
+  its magic portals without a Fairy's Orb. By its option a dungeon's map
+  shows those of the floor's rooms you have not entered yet, too.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and

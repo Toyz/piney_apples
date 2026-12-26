@@ -22,7 +22,7 @@ use piney_desktop::draw::layers::Layers;
 use super::{AreaCore, Scene, WorldMan};
 use crate::camera::Camera;
 use crate::ee::{self, F, ONE, V4};
-use crate::map::{Entries, MapState};
+use crate::map::{Entries, MapModes, MapState, Mark};
 use crate::sprite::EffSprite;
 use crate::story_map::StoryRequest;
 use crate::systems::{Carried, MapEvent, Report, Signal};
@@ -248,6 +248,12 @@ pub trait AreaMap: Any {
     /// The minimap's frame; true when it shows the map status.
     fn minimap(&mut self, _f: &mut MapFrame) -> bool {
         false
+    }
+
+    /// Not the game's: what the map leaves out this frame of `ents`, for a
+    /// player at `pos`; None when no map is drawn.
+    fn map_hidden(&self, _modes: &MapModes, _ents: &Entries, _pos: V4) -> Option<Vec<Mark>> {
+        None
     }
 
     /// `WORLD_MAN::SetEventData`: a story dungeon's rooms and positions.

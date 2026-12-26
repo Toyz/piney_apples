@@ -20,8 +20,8 @@ use piney_desktop::draw::view::View;
 use piney_desktop::event::dtmenu::{DtMenu, MenuCtx, Pictures};
 use piney_input::{Buttons, Pad, Raw};
 use piney_render::{
-    AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, Scissor, TexFunc, TexRef, TexState, Upload,
-    UploadFormat, Vertex, Wrap,
+    AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, SCREEN_WIDTH, Scissor, TexFunc, TexRef,
+    TexState, Upload, UploadFormat, Vertex, Wrap,
 };
 
 use crate::sound::Audio;
@@ -73,6 +73,8 @@ impl QuitPrompt {
         let mut f = Frame::new();
         f.clear = Rgba::BLACK;
         if let Some((w, h, mut rgba)) = picture {
+            // As wide as the game's was.
+            f.width = (u32::from(w) * u32::from(f.height) / u32::from(h.max(1))) as u16;
             // PSMCT32's alpha is in GS units; DECAL without TCC ignores it.
             for px in rgba.as_chunks_mut::<4>().0 {
                 px[3] = 0x80;
@@ -96,7 +98,7 @@ impl QuitPrompt {
                     filter: Filter::Linear,
                     wrap: Wrap::Clamp,
                 }),
-                scissor: Scissor::FULL,
+                scissor: Scissor { x1: f.width - 1, ..Scissor::FULL },
                 fog: None,
             };
             let v = |x: f32, y: f32, u: f32, v: f32| Vertex { x, y, z: 0, u, v, rgba: Rgba::NEUTRAL };
@@ -162,7 +164,8 @@ impl QuitPrompt {
         let mut ctx = Ctx::new(View::default());
         ctx.uploads = std::mem::take(&mut frame.uploads);
         self.menu.disp(&mut ctx, &self.fonts, &Names::default(), frame_rate);
-        let m = ctx.finish();
+        let mut m = ctx.finish();
+        m.widen((frame.width - SCREEN_WIDTH) / 2);
         frame.uploads = m.uploads;
         frame.cmds.extend(m.cmds);
         frame

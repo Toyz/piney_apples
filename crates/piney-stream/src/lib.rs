@@ -230,6 +230,7 @@ fn fx_camera(scene: &Scene) -> piney_effect::draw::Camera {
         cam_view: eye,
         world_view: view.camera().matrix,
         world_screen: *view.world_screen_bits(),
+        margin: 0,
         env: Default::default(),
     }
 }

@@ -312,8 +312,7 @@ impl Dog {
     /// `ccEntryObj::routine`, then `ccDog::main`.
     pub fn step(&mut self, ctx: &mut NpcCtx) {
         self.events.clear();
-        let reach = ctx.cams.reach();
-        self.core.entry.routine(ctx.hits.volume, &mut self.core.ch, ctx.player, reach);
+        self.core.entry.routine(ctx.hits.volume, &mut self.core.ch, ctx.player);
         self.main(ctx);
     }
 }

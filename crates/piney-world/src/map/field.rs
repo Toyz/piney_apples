@@ -23,7 +23,7 @@ use piney_desktop::event::message::WindowTexture;
 use piney_render::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};
-use super::{FONT_LAYER, LABEL_COLOUR, MAP_LAYER, colour, pulse};
+use super::{FONT_LAYER, LABEL_COLOUR, MAP_LAYER, Mark, colour, pulse};
 use crate::ee::{self, F, V4, k};
 
 /// The sprites' ids.
@@ -96,6 +96,8 @@ pub struct Input<'a> {
     /// `ccCheckFountain()`.
     pub fountain: bool,
     pub circles: &'a mut [Circle],
+    /// Not the game's: portals drawn without `map_flag`, a rule's.
+    pub shown: &'a [Mark],
 }
 
 /// `WORLD`'s map.
@@ -291,8 +293,8 @@ impl FieldMap {
         if inp.fountain {
             self.lake(&g);
         }
-        if self.map_flag {
-            self.circles(&g, inp.circles);
+        if self.map_flag || !inp.shown.is_empty() {
+            self.circles(&g, inp.circles, inp.shown);
         }
         let [minimap, arrow] = &mut self.spr;
         arrow.cell(0, 1280, 16, 16, k(16.0), k(16.0));
@@ -409,8 +411,9 @@ impl FieldMap {
     }
 
     /// `DrawCircleOnMiniMap` (0x005a2840): the magic portals, an opened one
-    /// fading by 1 a packet.
-    fn circles(&mut self, g: &Grid, circles: &mut [Circle]) {
+    /// fading by 1 a packet. Without `map_flag`, only the ones `shown`.
+    fn circles(&mut self, g: &Grid, circles: &mut [Circle], shown: &[Mark]) {
+        let all = self.map_flag;
         let s = &mut self.spr[0];
         s.cell(1280, 0, 16, 16, k(16.0), k(16.0));
         let (mut bx, mut by) = (0, 0);
@@ -430,7 +433,8 @@ impl FieldMap {
             }
             c.alpha
         };
-        for c in circles.iter_mut() {
+        let drawn = |i: usize| all || shown.contains(&Mark::Portal(i));
+        for (_, c) in circles.iter_mut().enumerate().filter(|(i, _)| drawn(*i)) {
             if g.mode == 1 {
                 let (cx, cy) = (160 - (c.mx << 1), c.my << 1);
                 for (ox, oy) in NINE {
