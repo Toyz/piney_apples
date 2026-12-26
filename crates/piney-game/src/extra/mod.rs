@@ -7,6 +7,7 @@
 
 pub mod catch_up;
 pub mod console;
+pub mod convert;
 pub mod dvd;
 pub mod export;
 pub mod fast;

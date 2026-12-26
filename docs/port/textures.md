@@ -2,8 +2,8 @@
 title: Textures of your own, and sharper ones
 status: solid
 volumes: all
-covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
-worklog: 775, 776
+covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
+worklog: 775, 776, 777
 ---
 
 # Textures of your own, and sharper ones
@@ -89,6 +89,39 @@ What has no picture: the text, the marks on the maps and the copies the game
 takes of its own frame, none of them a texture of the disc's. A surface that
 repeats one part of a texture (`REGION_REPEAT`) keeps the disc's.
 
+## A pack made for PCSX2
+
+A texture pack made for the emulator PCSX2 can be turned into a mod: on the
+launcher's **Rules** page press **Add PCSX2 texture pack**, or drop the pack's
+folder there. An archive has to be unpacked first. It takes some minutes for a
+large pack. Then start the game. Or on the command line:
+
+```
+piney-apples --start 1 -- --convert-textures "HD pack"
+```
+
+Either way the folder `HD pack` and the folders in it are read, PNG and DDS files
+alike, and the mod `HD pack` is made in the mods folder. The textures are those
+of the parts you have built, so build all four first for a pack for all four;
+once more with another part built adds what that part has. The pack itself is
+only read, and has to lie outside the mods folder.
+
+**Its files' names are of no use here.** They are sums over the memory of the
+emulated console, which the port has not got. So each picture is known by its
+looks: it goes to the texture it is most like. That works because a pack's
+picture is a texture made larger, with its colours nearly as they were.
+
+- A picture that is like no texture is left out, and `left-out.txt` in the
+  mod's folder names it. One painted anew in other colours is among them: call
+  it after its texture yourself, as [above](#what-a-picture-is-called).
+- A picture also goes to the texture's twins, those the eye cannot tell from it.
+- Where the pack has a texture in several sizes, the largest is taken.
+- Which way up a pack is, and whether 128 or 255 is opaque in it, is worked out.
+- What a pack changes that is no texture of the disc's, as the font, stays the
+  game's.
+
+Ask its maker before you give a converted pack away.
+
 ## When one does not show
 
 The log (`piney-apples-data/logs`) names a picture that could not be read and
@@ -158,6 +191,18 @@ picture to a mean of 1.0 in 255 a channel and a town's with its map to 2.7, the
 rest being the smooth reading. Pictures all of green cover everything but the
 text, the marks and what the fog colours. Without them the frame is the game's
 to the byte.
+
+**Converting a pack** (`extra::convert`): every picture and every texture is made
+32 x 32 cells small, each cell its mean colour, weighed by the alpha, and its
+alpha as a share of the picture's greatest (`Look`). The distance of two is the
+root of their mean square, of 255. A picture goes to the nearest texture of its
+proportions, at most 10 from it, and to those within 1 of that; a texture takes
+the nearest picture. All of a pack is one way up, decided by the most of it.
+Measured with 16 cells on Infection's 4,899 different pictures, 400 of them made
+larger were 0.3 from their own as a rule and never past 5.5, and the nearest other
+was at 20 as a rule. `a_pack_for_an_emulator_is_known_by_its_looks` remakes 330 of
+the disc's textures as such a pack has them and gets 329 back under their own
+names, the last under a twin's.
 
 **Enlarging** (`piney_render::enlarged`), a doubling at a time:
 

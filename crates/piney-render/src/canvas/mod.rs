@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 
+pub use pictures::read_png;
 pub use resolve::{Call, Draw, Shape, Step, Written};
 pub use textures::{TexKey, Textures};
 

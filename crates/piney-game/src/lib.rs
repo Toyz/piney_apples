@@ -16,7 +16,9 @@ mod session;
 pub mod settings;
 mod sound;
 
-use crate::extra::{catch_up, console, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
+use crate::extra::{
+    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, states, webp,
+};
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -1721,6 +1723,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut pad_log: Option<String> = None;
     let mut mods: Option<PathBuf> = None;
     let mut export_textures: Option<PathBuf> = None;
+    let mut convert_textures: Option<PathBuf> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -1793,6 +1796,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--pad-log" => pad_log = args.next(),
             "--mods" => mods = args.next().map(PathBuf::from),
             "--export-textures" => export_textures = args.next().map(PathBuf::from),
+            "--convert-textures" => convert_textures = args.next().map(PathBuf::from),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1829,6 +1833,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--export-textures DIR: every texture of the discs as a PNG in DIR, under the name a mod's own would have, then done; files there already are left alone"
+                );
+                println!(
+                    "--convert-textures PACK: the folder PACK, a texture pack made for an emulator (PNG and DDS files), as a mod of its name, each picture for the texture it looks like, then done"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
@@ -1923,10 +1930,17 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // read; a build's discs hold their own. A build's every disc, though one
     // volume plays: the card's saves are listed by each volume's tables.
     let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
-    // --export-textures: the discs' pictures, then done.
-    if let Some(dir) = export_textures {
-        return match export::textures(&playing, &dir) {
-            Ok(done) => {
+    // --export-textures and --convert-textures: a mod's pictures from the
+    // discs', or from a pack made for an emulator, then done.
+    let exported = export_textures.map(|dir| export::textures(&playing, &dir).map(|done| (dir, done.to_string())));
+    let converted = convert_textures.map(|pack| {
+        let mods = mods.clone().or_else(|| Some(piney_data::home::places()?.mods()));
+        let (dir, done) = convert::pack(&playing, &pack, &mods.ok_or("there is no folder for mods")?)?;
+        Ok((dir, done.to_string()))
+    });
+    if let Some(done) = exported.or(converted) {
+        return match done {
+            Ok((dir, done)) => {
                 println!("{}: {done}", dir.display());
                 ExitCode::SUCCESS
             }

@@ -10,6 +10,7 @@
 mod database;
 mod import;
 mod licenses_page;
+mod packs;
 mod rules_page;
 mod saves;
 mod settings_page;
@@ -39,7 +40,7 @@ use settings_page::Group;
 use crate::config::{self, Config, Plan};
 use crate::found::{self, game_mode};
 use crate::frame;
-use crate::job::{self, BuildJob, Busy, Lock, Outcome, Playing};
+use crate::job::{self, BuildJob, Busy, Converting, Lock, Outcome, Playing};
 use crate::library::{AutoRebuild, Check, Library, State, Why};
 use crate::logs::{self, Kind};
 use crate::motif::motif;
@@ -212,10 +213,12 @@ enum Target {
     /// The Saves page: the pad's presses go to its own model.
     SaveEditor,
     /// The Rules page: a rule's switch, one of its own settings (rule,
-    /// setting, by their places), Reset to defaults and the mods' folder.
+    /// setting, by their places), Reset to defaults, a texture pack made a
+    /// mod of, and the mods' folder.
     Rule(u8),
     RuleSetting(u8, u8),
     RulesReset,
+    AddPack,
     OpenMods,
     /// The Licenses page: a licence's share, the search box, the list, the
     /// chosen project's source and a piece of its licence.
@@ -230,7 +233,8 @@ enum Target {
 /// view, so the one holding the focus is scrolled into sight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Block {
-    /// A game is running: said for as long as it does.
+    /// A game is running, or a texture pack made a mod of: said for as long
+    /// as it is.
     Playing,
     /// The build, or Play .hack// ([`Top`]).
     Top,
@@ -340,6 +344,10 @@ pub struct Launcher {
     /// The last build's failure and its log.
     failed: Option<(String, PathBuf)>,
     game: Option<Game>,
+    /// A texture pack being made a mod of.
+    pack: Option<Converting>,
+    /// What came of the last.
+    pack_done: Option<Banner>,
     options: Options,
     saves_move: Option<SavesMove>,
     /// The section whose Reset to defaults is asking.
@@ -443,6 +451,8 @@ impl Launcher {
             build_again: false,
             failed: None,
             game,
+            pack: None,
+            pack_done: None,
             options,
             saves_move: None,
             confirm_reset: None,
@@ -521,7 +531,7 @@ impl Launcher {
     }
 
     fn busy(&self) -> bool {
-        self.job.is_some() || self.game.is_some()
+        self.job.is_some() || self.game.is_some() || self.pack.is_some()
     }
 
     fn card(&self) -> PathBuf {
@@ -646,6 +656,7 @@ impl Launcher {
                 self.auto_rebuild(&Region::ALL[next..]);
             }
         }
+        changed |= self.poll_pack();
         match &mut self.game {
             Some(Game::Ours(p)) => {
                 if let Ok(Some(status)) = p.child.try_wait() {
@@ -771,7 +782,7 @@ impl Launcher {
     /// do not show usably, discs are found instead ([`crate::found`]).
     fn system_dialog(&mut self, what: Dialog, cx: &mut Context<Self>) {
         if game_mode() {
-            if what != Dialog::SaveFolder {
+            if matches!(what, Dialog::Discs | Dialog::ScanFolder) {
                 self.open_finder();
             }
             return;
@@ -785,12 +796,20 @@ impl Launcher {
         cx.spawn(async move |this, cx| {
             let answer = rx.await;
             let _ = this.update(cx, |this, cx| {
-                match answer {
-                    Ok(Ok(Some(paths))) => this.dialog_answer(what, paths, cx),
+                let failed = match answer {
+                    Ok(Ok(Some(paths))) => {
+                        this.dialog_answer(what, paths, cx);
+                        None
+                    }
                     // Closed without a choice.
-                    Ok(Ok(None)) => {}
-                    Ok(Err(e)) => this.dialog_failed(&format!("{e:#}")),
-                    Err(_) => this.dialog_failed("it closed without an answer"),
+                    Ok(Ok(None)) => None,
+                    Ok(Err(e)) => Some(format!("{e:#}")),
+                    Err(_) => Some("it closed without an answer".to_string()),
+                };
+                match failed {
+                    Some(why) if what == Dialog::TexturePack => this.pack_dialog_failed(&why),
+                    Some(why) => this.dialog_failed(&why),
+                    None => {}
                 }
                 cx.notify();
             });
@@ -818,6 +837,11 @@ impl Launcher {
             Dialog::SaveFolder => {
                 if let Some(dir) = paths.pop() {
                     self.move_saves_to(Some(dir));
+                }
+            }
+            Dialog::TexturePack => {
+                if let Some(dir) = paths.pop() {
+                    self.add_pack(&dir);
                 }
             }
         }
@@ -972,7 +996,7 @@ impl Launcher {
         let banner = self.banner.is_some().then_some(Block::Banner);
         match self.page {
             Page::Library => {
-                b.extend(self.game.is_some().then_some(Block::Playing));
+                b.extend((self.game.is_some() || self.pack.is_some()).then_some(Block::Playing));
                 b.extend(self.shown_update().map(|_| Block::Update));
                 b.push(Block::Intro);
                 b.extend((self.library.regions().len() > 1).then_some(Block::Regions));
@@ -1309,6 +1333,8 @@ impl Launcher {
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
             Target::Rule(_) | Target::RuleSetting(..) => self.change_rule(t, None),
             Target::RulesReset => self.reset_rules(),
+            Target::AddPack if self.pack_can_be_added() => self.system_dialog(Dialog::TexturePack, cx),
+            Target::AddPack => {}
             Target::OpenMods => open_folder(&self.places.mods(), cx),
             Target::Clear(k) if settings_page::is_button(k) => self.bind(k, Value::Button(None)),
             Target::Clear(k) => self.bind(k, Value::Key(None)),
@@ -1527,6 +1553,8 @@ enum Dialog {
     ScanFolder,
     /// The save folder.
     SaveFolder,
+    /// A texture pack made for PCSX2.
+    TexturePack,
 }
 
 impl Dialog {
@@ -1535,6 +1563,7 @@ impl Dialog {
             Dialog::Discs => "Add",
             Dialog::ScanFolder => "Scan",
             Dialog::SaveFolder => "Use for saves",
+            Dialog::TexturePack => "Add",
         }
     }
 }
@@ -1975,6 +2004,10 @@ impl Launcher {
     }
 
     fn playing_view(&self) -> AnyElement {
+        if let Some(text) = self.pack_running() {
+            let text = format!("{text} Play and the build wait until it is done.");
+            return banner_line(&Banner { tone: Tone::Note, text });
+        }
         let what = match &self.game {
             Some(Game::Ours(p)) => format!("Playing {}.", playing_name(p.volume)),
             _ => "A game started earlier is still running.".to_string(),
@@ -2704,10 +2737,10 @@ impl Render for Launcher {
                     },
                 )
             })
-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
-                if this.unwritable.is_none() {
-                    this.add_paths(paths.paths().to_vec(), cx);
-                }
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| match paths.paths() {
+                _ if this.unwritable.is_some() => {}
+                [dir] if this.page == Page::Rules && dir.is_dir() => this.add_pack(dir),
+                paths => this.add_paths(paths.to_vec(), cx),
             }))
             .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::focus()))
             .children(bar)

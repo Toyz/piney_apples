@@ -560,7 +560,8 @@ them and build on them. You do not have to patch a binary.
   save states and the rewind. How to write one, with every hook and action:
   [docs/port/mods.md](docs/port/mods.md); three to start from: [mods/](mods).
   A mod can also bring textures, PNG files of any size drawn in place of the
-  game's own; `--export-textures` writes yours out to begin from:
+  game's own; `--export-textures` writes yours out to begin from, and
+  `--convert-textures` makes a mod of a texture pack for PCSX2:
   [docs/port/textures.md](docs/port/textures.md).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire

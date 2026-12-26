@@ -521,3 +521,19 @@ fn what_a_call_costs() {
         }
     }
 }
+
+/// A mod made for pictures alone is sound, and what its player has written
+/// in it stays.
+#[test]
+fn a_mod_is_made_for_pictures() {
+    let f = Folder::new();
+    let make = || for_textures(&f.0, ".Kite's \u{e9}dition", "About it.").unwrap();
+    let dir = make();
+    let mods = f.sound();
+    let [m] = &mods[..] else { panic!("{} mods", mods.len()) };
+    assert_eq!((m.folder.as_str(), m.about.as_str()), ("Kite's \u{e9}dition", "About it."));
+    assert_eq!((m.name.as_str(), &m.textures), (".Kite's \u{e9}dition", &Some(dir.join(TEXTURES))));
+    std::fs::write(dir.join(MANIFEST), "api = 1\nname = \"Mine\"\n").unwrap();
+    assert_eq!(make(), dir);
+    assert_eq!(f.sound()[0].name, "Mine");
+}

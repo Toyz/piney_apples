@@ -37,8 +37,32 @@ impl std::fmt::Display for Exported {
 /// The textures of `discs` into `dir`: the game's files' and the cut scenes'
 /// own, each picture once.
 pub fn textures(discs: &[PathBuf], dir: &Path) -> Result<Exported, String> {
+    into(dir, |put| each(discs, put))
+}
+
+/// Those of `archive` alone.
+#[cfg(test)]
+pub fn archive(archive: &Archive, dir: &Path) -> Result<Exported, String> {
+    into(dir, |put| each_of(archive, &Mutex::default(), put))
+}
+
+/// What is done with a picture, on several threads at a time.
+pub(super) type Do<'a> = &'a (dyn Fn(Shown) -> Result<(), String> + Sync);
+
+/// `all` the pictures, whichever they are, into `dir`.
+fn into(dir: &Path, all: impl FnOnce(Do) -> Result<(), String>) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let (mut seen, mut all) = (HashSet::new(), Exported::default());
+    let (written, kept) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    all(&|p| {
+        (if write(dir, &p)? { &written } else { &kept }).fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    })?;
+    Ok(Exported { written: written.into_inner(), kept: kept.into_inner() })
+}
+
+/// The pictures of `discs`, each once.
+pub(super) fn each(discs: &[PathBuf], what: Do) -> Result<(), String> {
+    let seen = Mutex::default();
     for path in discs {
         let fault = |e: piney_data::Error| format!("{}: {e}", path.display());
         let mut disc = crate::open_disc(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -46,38 +70,27 @@ pub fn textures(discs: &[PathBuf], dir: &Path) -> Result<Exported, String> {
             let name = entry.path.to_ascii_uppercase();
             if name.ends_with("DATA/DATA.BIN") || name.contains("STREAM/") && name.ends_with(".BIN") {
                 let archive = Archive::new(disc.read(&entry).map_err(fault)?).map_err(fault)?;
-                one(&archive, dir, &mut seen, &mut all)?;
+                each_of(&archive, &seen, what)?;
             }
         }
     }
-    Ok(all)
+    Ok(())
 }
 
-/// Those of `archive` alone.
-#[cfg(test)]
-pub fn archive(archive: &Archive, dir: &Path) -> Result<Exported, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let mut all = Exported::default();
-    one(archive, dir, &mut HashSet::new(), &mut all)?;
-    Ok(all)
-}
-
-/// What is known of a picture: one of these is written once.
-type Seen = HashSet<(String, u32)>;
+/// The pictures there have been, by their names and sums.
+pub(super) type Seen = HashSet<(String, u32)>;
 
 /// `archive`'s, but for the `seen`.
-fn one(archive: &Archive, dir: &Path, seen: &mut Seen, all: &mut Exported) -> Result<(), String> {
-    let (next, shared) = (AtomicUsize::new(0), Mutex::new((seen, all)));
+pub(super) fn each_of(archive: &Archive, seen: &Mutex<Seen>, what: Do) -> Result<(), String> {
+    let next = AtomicUsize::new(0);
     let work = || -> Result<(), String> {
         while let Some(m) = archive.members().get(next.fetch_add(1, Ordering::Relaxed)) {
             // What is no scene file, or does not read, has no textures.
             let read = archive.inflate(m).and_then(Ccs::parse).and_then(|c| pictures_of(&c));
             for p in read.unwrap_or_default() {
-                let new = shared.lock().unwrap_or_else(PoisonError::into_inner).0.insert((p.name.clone(), p.crc));
+                let new = seen.lock().unwrap_or_else(PoisonError::into_inner).insert((p.name.clone(), p.crc));
                 if new {
-                    let wrote = write(dir, &p)?;
-                    let all = &mut shared.lock().unwrap_or_else(PoisonError::into_inner).1;
-                    *(if wrote { &mut all.written } else { &mut all.kept }) += 1;
+                    what(p)?;
                 }
             }
         }

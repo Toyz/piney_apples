@@ -17,14 +17,14 @@ const SIDE: u32 = 8192;
 /// A PNG as a texture: its rows as the game stores them, and its smaller
 /// levels.
 fn read(png: impl BufRead + Seek) -> Result<Image, Box<dyn std::error::Error>> {
-    let (width, height, mut rgba) = pixels(png)?;
+    let (width, height, mut rgba) = read_png(png)?;
     texture::flip_rows(&mut rgba, width);
     let levels = texture::mip_chain(width, height, vec![rgba]);
     Ok(Image { width, height, levels: levels.len() as u32, rgba: levels.concat() })
 }
 
-/// A PNG of any kind as RGBA8, top row first.
-fn pixels(png: impl BufRead + Seek) -> Result<(u32, u32, Vec<u8>), Box<dyn std::error::Error>> {
+/// A PNG of any kind as its width, its height and RGBA8, top row first.
+pub fn read_png(png: impl BufRead + Seek) -> Result<(u32, u32, Vec<u8>), Box<dyn std::error::Error>> {
     let limits = png::Limits { bytes: SIDE as usize * SIDE as usize * 4 };
     let mut decoder = png::Decoder::new_with_limits(png, limits);
     decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);

@@ -30,7 +30,7 @@ pub struct Shown {
     pub width: u32,
     pub height: u32,
     /// RGBA8 rows as they are stored, bottom-up.
-    rgba: Vec<u8>,
+    pub rgba: Vec<u8>,
     pub crc: u32,
 }
 

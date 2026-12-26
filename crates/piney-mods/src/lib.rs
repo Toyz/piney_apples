@@ -21,6 +21,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -98,6 +99,22 @@ pub fn load(dir: &Path) -> &'static [Mod] {
 /// What [`load`] found; nothing before it.
 pub fn loaded() -> &'static [Mod] {
     LOADED.get().map_or(&[], Vec::as_slice)
+}
+
+/// The folder of the mod `name` in the mods folder `dir`, for pictures alone:
+/// made with its manifest and its textures folder, or left as it is.
+pub fn for_textures(dir: &Path, name: &str, about: &str) -> std::io::Result<PathBuf> {
+    // A name with a dot first would be passed over.
+    let folder = dir.join(name.trim_start_matches('.'));
+    std::fs::create_dir_all(folder.join(TEXTURES))?;
+    let said = |s: &str| toml::Value::String(s.into());
+    let manifest = format!("api = {API}\nname = {}\nabout = {}\n", said(name), said(about));
+    match std::fs::File::create_new(folder.join(MANIFEST)) {
+        Ok(mut f) => f.write_all(manifest.as_bytes())?,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e),
+    }
+    Ok(folder)
 }
 
 /// The folders of `dir`, each read and registered. A folder whose name

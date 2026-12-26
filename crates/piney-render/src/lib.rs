@@ -25,6 +25,8 @@ mod renderer;
 mod wide;
 
 pub use assets::Assets;
+#[cfg(feature = "gpu")]
+pub use canvas::read_png;
 pub use enlarge::enlarged;
 pub use frame::*;
 #[cfg(feature = "gpu")]

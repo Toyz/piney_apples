@@ -30,7 +30,7 @@ fn sentence(about: &str) -> String {
 }
 
 /// `s` with a full stop at its end.
-fn sentence_end(s: &str) -> String {
+pub(super) fn sentence_end(s: &str) -> String {
     if s.ends_with('.') { s.to_string() } else { format!("{s}.") }
 }
 
@@ -61,7 +61,7 @@ impl Launcher {
             Block::Rule(i) => vec![Target::Rule(i)],
             Block::RuleSetting(i, j) => vec![Target::RuleSetting(i, j)],
             // A console's shell has no file manager.
-            Block::Mods if !game_mode() => vec![Target::OpenMods],
+            Block::Mods if !game_mode() => vec![Target::AddPack, Target::OpenMods],
             _ => vec![],
         }
     }
@@ -155,13 +155,20 @@ impl Launcher {
 
     /// The mods' heading: what they are, and the folder they go in.
     pub(super) fn mods_heading(&self, cx: &mut Context<Self>) -> AnyElement {
-        let text = if piney_mods::loaded().is_empty() {
-            "Rules made by players. Put a mod's folder in the mods folder, then start piney apples again."
-        } else {
-            "Rules made by players, from the mods folder. A new one is read when piney apples starts."
+        let (text, colour) = match (self.pack_running(), &self.pack_done) {
+            (Some(text), _) => (text, theme::muted_light()),
+            (None, Some(b)) => (b.text.clone(), if b.tone == Tone::Bad { theme::warn() } else { theme::muted_light() }),
+            (None, None) => {
+                let text = "Rules and textures made by players. A mod put into the mods folder is read when piney apples starts.";
+                (text.to_string(), theme::muted_light())
+            }
         };
-        let folder =
-            (!game_mode()).then(|| self.small_button(Target::OpenMods, "Open mods folder", Look::Secondary, true, cx));
+        let buttons = (!game_mode()).then(|| {
+            let free = self.pack_can_be_added();
+            let pack = self.small_button(Target::AddPack, "Add PCSX2 texture pack", Look::Secondary, free, cx);
+            let folder = self.small_button(Target::OpenMods, "Open mods folder", Look::Secondary, true, cx);
+            div().flex().flex_none().gap_2().child(pack).child(folder)
+        });
         div()
             .flex()
             .items_end()
@@ -174,11 +181,13 @@ impl Launcher {
                 div()
                     .flex()
                     .flex_col()
+                    .flex_1()
+                    .min_w_0()
                     .gap_0p5()
                     .child(widgets::heading("Mods"))
-                    .child(div().text_size(px(14.)).text_color(theme::muted_light()).child(text)),
+                    .child(div().text_size(px(14.)).text_color(colour).child(text)),
             )
-            .children(folder)
+            .children(buttons)
             .into_any_element()
     }
 
