@@ -2686,7 +2686,7 @@ fn a_skill_in_a_fight_names_itself() {
     assert_eq!(type_bit, t.skill(sid).unwrap().ty & 1 != 0, "the skill's type bit");
     // The sound task plays it: ccWordsPlay's queue, then skillVoicePlay
     // sends Kite's line for the skill.
-    let mut d = piney_sound::driver::Driver::new();
+    let mut d = piney_sound::driver::Driver::new(piney_data::volume::Volume::Inf);
     assert_eq!(d.words_play(event_running, char_type, char_id, sid, type_bit), 0);
     let mut out = Vec::new();
     d.skill_voice_play(&mut out);

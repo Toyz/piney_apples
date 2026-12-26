@@ -211,7 +211,7 @@ mod tests {
     }
 
     fn driver(mode: i8) -> Driver {
-        let mut d = Driver::new();
+        let mut d = Driver::new(Volume::Inf);
         d.game_start = true;
         d.scene_mode = mode;
         d.sq_num = 2;

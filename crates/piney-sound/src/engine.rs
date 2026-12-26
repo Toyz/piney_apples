@@ -5,6 +5,7 @@
 use piney_data::keyed::KeyedSync;
 use piney_data::pcm::Pcm;
 use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
+use piney_data::volume::Volume;
 
 use crate::AudioBackend;
 use crate::driver::{Command, Driver, VoiceCmd};
@@ -104,13 +105,13 @@ pub(crate) fn se_port<B: AudioBackend>(se_bank: KeyedSync<Bank>) -> (B, Synth) {
 }
 
 impl<B: AudioBackend> Engine<B> {
-    pub(crate) fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables) -> Engine<B> {
+    pub(crate) fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables, volume: Volume) -> Engine<B> {
         let (spu, synth) = se_port(se_bank);
         Engine {
             spu,
             synth,
             seq: [Sequencer::new(), Sequencer::new(), Sequencer::new()],
-            driver: Driver::new(),
+            driver: Driver::new(volume),
             tables,
             port0: Vec::new(),
             play_flag: [false; 3],

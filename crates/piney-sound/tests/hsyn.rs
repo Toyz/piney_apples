@@ -48,7 +48,7 @@ fn se_synth(se: &KeyedSync<Bank>) -> (Synth, Recorder) {
 }
 
 fn se_bytes(n: usize) -> Vec<u8> {
-    piney_sound::driver::Driver::new().se_on(&inf().se[n])
+    piney_sound::driver::Driver::new(piney_data::volume::Volume::Inf).se_on(&inf().se[n])
 }
 
 #[test]

@@ -138,8 +138,7 @@ fn play(d: &Driver, tables: &Tables, s: Option<NoteSe>, c: Option<&Listener>, po
 fn main() {
     let volume = std::env::args().nth(1).and_then(|n| Volume::from_id(n.parse().ok()?)).expect("the disc's id, 1-8");
     let tables = sound::tables_of(volume);
-    let mut d = Driver::new();
-    d.volume = volume;
+    let mut d = Driver::new(volume);
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
     for line in std::io::stdin().lock().lines() {

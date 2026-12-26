@@ -531,14 +531,9 @@ pub fn master_volume(main: i32) -> u16 {
 /// (0x001834e0) tests the row it starts and the row it replaces for these.
 pub const SECOND_SEQUENCE: [i32; 3] = [47, 27, 7];
 
-impl Default for Driver {
-    fn default() -> Self {
-        Driver::new()
-    }
-}
-
 impl Driver {
-    pub fn new() -> Driver {
+    /// The driver as `volume`'s disc has it, on that disc's voice tables.
+    pub fn new(volume: piney_data::volume::Volume) -> Driver {
         let t = SqTbl { midi_port: 0, hd_port: 1, vol: 0 };
         Driver {
             main_vol: 256,
@@ -569,8 +564,8 @@ impl Driver {
             voice_slots: [VoiceSlot::Free; 2],
             vd_request: None,
             voice_file: 0,
-            voice: piney_data::tables::voice::of(piney_data::volume::Volume::Inf),
-            volume: piney_data::volume::Volume::Inf,
+            voice: piney_data::tables::voice::of(volume),
+            volume,
             context: 0,
             play_type: 0,
             battle_bank: false,
@@ -1414,11 +1409,6 @@ impl Driver {
         self.words_num = 0;
     }
 
-    /// The disc's voice tables (`Audio` sets them from the disc).
-    pub fn set_voice(&mut self, voice: &'static piney_data::tables::voice::Voice) {
-        self.voice = voice;
-    }
-
     /// `ccEvVoiceStop()` (0x0017ee40): a slot that stops channel 0. From
     /// Mutation on (MUT 0x00181f80) nothing while the Flag Race holds the
     /// music (`ccSnd +0x13a`), so a box's OK leaves its `BGM.BIN` track on;
@@ -1595,7 +1585,7 @@ mod tests {
             eprintln!("skipped: no tables");
             return;
         }
-        let mut d = Driver::new();
+        let mut d = Driver::new(piney_data::volume::Volume::Inf);
         let mut out = Vec::new();
         d.set_output_mode(1);
         d.set_output_mode(2);
@@ -1619,7 +1609,7 @@ mod tests {
             eprintln!("skipped: no tables");
             return;
         }
-        let mut d = Driver::new();
+        let mut d = Driver::new(piney_data::volume::Volume::Inf);
         d.sq_num = 2;
         for t in &mut d.sqtbl {
             t.vol = 200;
@@ -1661,7 +1651,7 @@ mod tests {
             eprintln!("skipped: no tables");
             return;
         }
-        let mut d = Driver::new();
+        let mut d = Driver::new(piney_data::volume::Volume::Inf);
         d.sq_num = 3;
         for t in &mut d.sqtbl {
             t.vol = 200;
