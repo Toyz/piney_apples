@@ -175,10 +175,6 @@ def seek_fns():
     return out
 
 
-def hexs(b):
-    return port_hex(bytes(b))
-
-
 def fb(x):
     return struct.unpack("<I", struct.pack("<f", x))[0]
 
@@ -193,7 +189,8 @@ def cstr_bytes(m, a):
 
 
 def port_hex(b):
-    """The game's text as the port holds it: a Japanese disc's in UTF-8."""
+    """A name as the port holds it: a Japanese disc's in UTF-8. The balloon's
+    line it holds in the disc's own bytes."""
     return (b.decode("cp932").encode() if volume.JAPAN else b).hex()
 
 
@@ -389,7 +386,7 @@ class RideGame:
             return self.streams.setdefault(s, BASE + 0x8000 + 0x10 * len(self.streams))
 
         def open_chat(mm, chat, ch, text, *_):
-            rec(["OpenChat", hexs(bytes(mm.mem[text:text + 0x60]).split(b"\0")[0])])
+            rec(["OpenChat", bytes(mm.mem[text:text + 0x60]).split(b"\0")[0].hex()])
             return 0
 
         nop = lambda mm, *_: 0              # noqa: E731
@@ -538,7 +535,7 @@ class RideGame:
             texts[0] = (a + len(b) + 16) & ~15
             return a
         m.store(OBJ + SEEK_NAME, 4, text(r["seek_name"]))
-        b = game_text(r["chat"] or "")
+        b = bytes.fromhex(r["chat"] or "")
         m.mem[OBJ + CHAT_TEXT:OBJ + CHAT_TEXT + 0x51] = bytes(0x51)
         m.mem[OBJ + CHAT_TEXT:OBJ + CHAT_TEXT + len(b)] = b
         sys_ = 0x01022000
@@ -577,7 +574,7 @@ class RideGame:
             return None
         name = m.load(OBJ + SEEK_NAME, 4)
         chat = bytes(m.mem[OBJ + CHAT_TEXT:OBJ + CHAT_TEXT + 0x51]).split(b"\0")[0]
-        return {"chat": port_hex(chat), "name": port_hex(cstr_bytes(m, name)) if name else None}
+        return {"chat": chat.hex(), "name": port_hex(cstr_bytes(m, name)) if name else None}
 
     def read(self):
         m = self.m

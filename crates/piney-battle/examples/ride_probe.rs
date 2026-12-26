@@ -20,6 +20,7 @@ use piney_battle::party::ride::{
 use piney_battle::rand::Rand;
 use piney_battle::world::{CharHit, Note};
 use piney_data::iso::Iso;
+use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 use piney_probe::{Arg, Command, Error, Radix, Words};
 
@@ -207,7 +208,7 @@ impl RideWorld for Script {
         piney_battle::party::kite::w2p_pos(&self.bounds, self.player, pos).0
     }
     fn kite_name(&mut self) -> Vec<u8> {
-        if VOLUME.get().is_some_and(|v| v.japan()) { "カイト".into() } else { b"Kite".to_vec() }
+        if VOLUME.get().is_some_and(|v| v.japan()) { encode("カイト") } else { b"Kite".to_vec() }
     }
     fn out(&mut self, o: Out) {
         let s = match o {
