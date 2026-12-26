@@ -9,30 +9,43 @@ use crate::volume::Volume;
 #[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct NameEntry {
     /// `STR_YES_J` Alike on every volume.
+    #[store(text)]
     pub yes: &'static str,
     /// `STR_NO_J` Alike on every volume.
+    #[store(text)]
     pub no: &'static str,
     /// `STR_NAME`, `STR_SUR_NAME`, `STR_GAME_NAME` (`StrMsg[0..3]`): four lines each. Alike on every volume.
+    #[store(lines)]
     pub str_msg: &'static [&'static [&'static str]],
     /// `STR_NAME_RESET`, `STR_SURNAME_RESET`, `STR_GAMENAME_RESET` (`ResetMsg`). Alike on every volume.
+    #[store(text)]
     pub reset: &'static [&'static str],
     /// `STR_ENTER2` Alike on every volume.
+    #[store(text)]
     pub enter: &'static str,
     /// `STR_ALLNAME_RESET` Alike on every volume.
+    #[store(text)]
     pub all_reset: &'static str,
     /// `STR_ERR_NAME` (`StrMsg[3]`): the refusals. Alike on every volume.
+    #[store(text)]
     pub err_name: &'static [&'static str],
     /// `STR_AFFIRMATION2`: the question's two lines. Alike on every volume.
+    #[store(lines)]
     pub affirmation: &'static [&'static str],
     /// `STR_ENTRY_NAME` Alike on every volume.
+    #[store(text)]
     pub entry_name: &'static str,
     /// `STR_ENTRY_GAME_NAME` Alike on every volume.
+    #[store(text)]
     pub entry_game_name: &'static str,
     /// `STR_INFO_MSG_0..4` (`InfoMsg`): the pages shown, two lines each. Alike on every volume.
+    #[store(lines)]
     pub info: &'static [&'static [&'static str]],
     /// `NameInfoBlock`: per name, lines 1 and 2 are its labels (`#G` on the one being entered). Alike on every volume.
+    #[store(lines)]
     pub name_info: &'static [&'static [&'static str]],
     /// `MenuBlockE`: the menu row per `CurAct`. Alike on every volume.
+    #[store(text)]
     pub menu: &'static [&'static str],
     /// `@2319`: the character names refused (from Mutation on also tsukasa, subaru and sora).
     pub forbidden: &'static [&'static str],
@@ -51,8 +64,10 @@ pub struct NameEntry {
     /// `KanjiCodeBlock` (`char[][38]`): the kanji by reading, up to 18 a row; `@Act` rows are labels, `NULL` the end. Alike on every volume.
     pub kanji_code_block: &'static [&'static str],
     /// `ModeBlock`: the line that names the grid shown, by `NowMode`. Alike on every volume.
+    #[store(text)]
     pub modes: &'static [&'static str],
     /// `STR_WARNING`: under the kanji readings. Alike on every volume.
+    #[store(text)]
     pub warning: &'static str,
     /// The three rows before `EigoBlock` that `SetBufBlock` copies with the cursor off its top (rows -3 to -1): the volume's own bytes there, `@2319`'s last pointers from Outbreak on.
     pub eigo_before: &'static [&'static str],

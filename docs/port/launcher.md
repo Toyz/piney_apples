@@ -502,6 +502,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `rewind_key` | Controls | a key, or `none` | `r` | |
 | `rewind_button` | Controls | a pad button, or `none` (held with `state_button`, alone without one) | `l2` | |
 | `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
+| `mod_text` | Gameplay | `true` or `false`, from the next start on ([text.md](text.md)) | true | `--no-mod-text` |
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
 | `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
@@ -639,8 +640,8 @@ Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
 read as the launcher starts: **Open mods folder**
 (`piney-apples-data/mods`, made when it is not there), then each mod with its
 name, version, author and line over its rules' rows. One that brings textures
-([textures.md](textures.md)) or sounds ([sounds.md](sounds.md)) says so in a
-line of its own. A mod that could not be
+([textures.md](textures.md)), sounds ([sounds.md](sounds.md)) or translations
+([text.md](text.md)) says so in a line of its own. A mod that could not be
 loaded says "Not loaded:" and why in their place.
 
 **Add PCSX2 texture pack** beside it asks for a pack's folder and makes a mod

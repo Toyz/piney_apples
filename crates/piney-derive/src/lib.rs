@@ -9,6 +9,11 @@
 //! (`#[store(u8)]`, `#[store(u32)]`), the variant's `= n`, its
 //! `#[store(tag = n)]`, or one past the variant before. A field with
 //! `#[store(as = T)]` is stored as `T` and cast back.
+//!
+//! A field a player reads is marked with the room it has, and `Load` asks for
+//! a mod's words for it (`piney_data::words`): `#[store(text)]` a line, or a
+//! list of them; `#[store(lines)]` a list that is one text, of as many lines;
+//! `#[store(lines = n)]` of at most `n`; `#[store(page)]` of any number.
 
 mod command;
 
@@ -30,6 +35,8 @@ struct Opts {
     num: Option<Ident>,
     tag: Option<u64>,
     cast: Option<Type>,
+    /// The room of a text a player reads (`piney_data::words::Room`).
+    room: Option<TokenStream>,
 }
 
 fn opts(attrs: &[syn::Attribute]) -> syn::Result<Opts> {
@@ -44,8 +51,16 @@ fn opts(attrs: &[syn::Attribute]) -> syn::Result<Opts> {
                 o.tag = Some(m.value()?.parse::<LitInt>()?.base10_parse()?);
             } else if m.path.is_ident("as") {
                 o.cast = Some(m.value()?.parse()?);
+            } else if m.path.is_ident("text") {
+                o.room = Some(quote!(Line));
+            } else if m.path.is_ident("lines") {
+                let most =
+                    if m.input.peek(syn::Token![=]) { m.value()?.parse::<LitInt>()?.base10_parse()? } else { 0usize };
+                o.room = Some(quote!(Lines(#most)));
+            } else if m.path.is_ident("page") {
+                o.room = Some(quote!(Page));
             } else {
-                return Err(m.error("expected name, u8, u32, tag = n or as = T"));
+                return Err(m.error("expected name, u8, u32, tag = n, as = T, text, lines, lines = n or page"));
             }
             Ok(())
         })?;
@@ -55,16 +70,27 @@ fn opts(attrs: &[syn::Attribute]) -> syn::Result<Opts> {
 
 /// A field read, and written from `value` (a binding to it).
 fn field(f: &syn::Field, value: &Ident) -> syn::Result<(TokenStream, TokenStream)> {
-    Ok(match opts(&f.attrs)?.cast {
+    let o = opts(&f.attrs)?;
+    let (read, write) = match o.cast {
         Some(t) => {
             let ty = &f.ty;
             (
-                quote!(<#t as ::piney_data::store::Load>::load(r)? as #ty),
+                quote!(<#t as ::piney_data::store::Load>::load(r).map(|v| v as #ty)),
                 quote!(::piney_data::store::Store::store(&(*#value as #t), out);),
             )
         }
-        None => (quote!(::piney_data::store::Load::load(r)?), quote!(::piney_data::store::Store::store(#value, out);)),
-    })
+        None => (quote!(::piney_data::store::Load::load(r)), quote!(::piney_data::store::Store::store(#value, out);)),
+    };
+    let read = match o.room {
+        Some(room) => quote!(#read.map(|v| r.say(v, ::piney_data::words::Room::#room))),
+        None => read,
+    };
+    // A text's place is the names and rows down to it.
+    let read = match f.ident.as_ref().map(Ident::to_string) {
+        Some(name) => quote!(r.under(::piney_data::words::Step::Name(#name), |r| #read)?),
+        None => quote!(#read?),
+    };
+    Ok((read, write))
 }
 
 /// `fs` as the constructor reading them in order, the pattern binding them

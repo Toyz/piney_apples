@@ -42,6 +42,9 @@ pub const TEXTURES: &str = "textures";
 /// The folder in it for recordings in place of the game's sounds.
 pub const SOUNDS: &str = "sounds";
 
+/// The folder in it for translation files, in place of the game's texts.
+pub const TEXT: &str = "text";
+
 /// A mod of the mods folder, loaded or not.
 #[derive(Debug)]
 pub struct Mod {
@@ -60,6 +63,9 @@ pub struct Mod {
     /// Its folder of recordings for the game's sounds (docs/port/sounds.md),
     /// likewise.
     pub sounds: Option<PathBuf>,
+    /// Its folder of translation files for the game's texts
+    /// (docs/port/text.md), likewise.
+    pub text: Option<PathBuf>,
     pub fault: Option<Fault>,
 }
 
@@ -80,6 +86,9 @@ impl std::fmt::Display for Mod {
                 }
                 if self.sounds.is_some() {
                     write!(f, ", sounds")?;
+                }
+                if self.text.is_some() {
+                    write!(f, ", text")?;
                 }
                 Ok(())
             }
@@ -149,6 +158,7 @@ fn one(dir: &Path, folder: String) -> Mod {
         rules: Vec::new(),
         textures: None,
         sounds: None,
+        text: None,
         fault: None,
     };
     let read = manifest::read(dir).and_then(|said| {
@@ -162,7 +172,7 @@ fn one(dir: &Path, folder: String) -> Mod {
     match read {
         Ok(rules) => {
             let own = |folder| Some(dir.join(folder)).filter(|d| d.is_dir());
-            (m.rules, m.textures, m.sounds) = (rules, own(TEXTURES), own(SOUNDS));
+            (m.rules, m.textures, m.sounds, m.text) = (rules, own(TEXTURES), own(SOUNDS), own(TEXT));
         }
         Err(fault) => m.fault = Some(fault),
     }

@@ -9,6 +9,8 @@ use std::path::PathBuf;
 
 use piney_data::iso::Iso;
 use piney_data::volume::Volume;
+use piney_data::words::{Place, Room, Words};
+use piney_event::ir::{Event, GameText, Message};
 use piney_event::official::{self, Dialect};
 use piney_event::text;
 
@@ -100,5 +102,52 @@ fn the_builds_scripts_are_the_executables() {
         }
         assert_eq!(*official::events(&mut iso).unwrap(), *off.events, "{vol}");
         assert_eq!(*official::events_of(v).unwrap(), *off.events, "{vol}");
+    }
+}
+
+/// Every message said again as it is stays as it was, on every volume; one
+/// said otherwise has no more lines than its window.
+#[test]
+fn the_messages_can_be_said_in_other_words() {
+    struct Same;
+    impl Words for Same {
+        fn say(&self, _: &Place, _: Room, text: &str) -> Option<String> {
+            Some(text.into())
+        }
+    }
+    struct Long;
+    impl Words for Long {
+        fn say(&self, place: &Place, room: Room, _: &str) -> Option<String> {
+            Some(if room == Room::Line { "Who".into() } else { format!("{place}\n\u{25b3}\nthree\nfour") })
+        }
+    }
+    for v in Volume::PLAYED {
+        let Some(path) = image(v.dir()) else { continue };
+        let events = official::load_iso(&mut Iso::open(&path).unwrap()).unwrap().events;
+        let mut said = events.clone();
+        official::said(&mut said, &Same);
+        // Two lines of Quarantine's have a line break in them.
+        let texts = |events: &[Event]| -> Vec<(i32, Option<GameText>, Vec<u8>)> {
+            let all = events.iter().flat_map(|e| e.messages.iter().chain(&e.parody));
+            let lines = |m: &Message| m.lines.iter().map(GameText::as_bytes).collect::<Vec<_>>().join(&b'\n');
+            all.map(|m| (m.mode, m.name.clone(), lines(m).trim_ascii_end().to_vec())).collect()
+        };
+        assert_eq!(texts(&said), texts(&events), "{v}");
+        official::said(&mut said, &Long);
+        let says = |t: &GameText| !t.as_bytes().trim_ascii().is_empty();
+        for (was, e) in events.iter().zip(&said) {
+            for (n, (was, m)) in was.messages.iter().zip(&e.messages).enumerate() {
+                let lines: Vec<&[u8]> = m.lines.iter().map(|l| l.as_bytes()).collect();
+                if was.lines.iter().any(says) {
+                    let place = format!("event.{}.messages.{n}.lines", e.number);
+                    assert_eq!(lines, [place.as_bytes(), &[0x81, 0xa2], b"three"], "{v}");
+                }
+                assert_eq!(
+                    m.name.as_ref().is_some_and(|n| n.as_bytes() == b"Who"),
+                    was.name.as_ref().is_some_and(says),
+                    "{v} {n}"
+                );
+            }
+        }
     }
 }

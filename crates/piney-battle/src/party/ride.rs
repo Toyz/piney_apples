@@ -8,6 +8,7 @@
 //! [`Out`]. docs/engine/grunty-ride.md has the whole.
 
 use piney_data::names;
+use piney_data::tables::sjis::encode;
 use piney_data::volume::Volume;
 
 use crate::geom::{self, F, MINUS_ONE, ONE, PI, V4, VF0, add, cosf, div, from_int, le, lt, mul, neg, sinf, sub};
@@ -1108,7 +1109,7 @@ pub fn seek(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) 
 /// line set waiting ([`flag::CHAT`]). No table holds a `#` before anything
 /// but `a`, on which the game's copy would not move on.
 fn say(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, what: Say, name: Option<&'static str>) {
-    let line = t.seek.as_ref().map_or("", |s| s.line(what, r.kind)).as_bytes();
+    let line = encode(t.seek.as_ref().map_or("", |s| s.line(what, r.kind)));
     let mut out = [0u8; CHAT_LEN];
     let (mut n, mut i) = (0, 0);
     let mut put = |b: u8, n: &mut usize| {
@@ -1119,7 +1120,7 @@ fn say(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, what: Say, name: Opt
     };
     while let Some(&c) = line.get(i) {
         if c == b'#' && line.get(i + 1) == Some(&b'a') {
-            let who = name.map_or_else(|| w.kite_name(), |s| s.as_bytes().to_vec());
+            let who = name.map_or_else(|| w.kite_name(), encode);
             who.iter().take_while(|&&b| b != 0).for_each(|&b| put(b, &mut n));
             i += 2;
         } else {

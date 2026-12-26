@@ -2,7 +2,7 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
+covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
 worklog: 658, 774, 775, 778, 779, 780, 781, 782
 ---
 
@@ -14,8 +14,9 @@ in the game and answer with something to do. They stand beside the bundled
 rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
 switch them on, and work the same way in every volume. A mod can also bring
 **textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
-and **sounds**, recordings played in place of its music and voices
-([sounds.md](sounds.md)), with rules or without.
+**sounds**, recordings played in place of its music and voices
+([sounds.md](sounds.md)), and **texts**, the game's words in another language
+([text.md](text.md)), with rules or without.
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -75,7 +76,8 @@ of the pen is told.
 
 A folder `textures` beside it holds the mod's pictures
 ([textures.md](textures.md)), a folder `sounds` its recordings
-([sounds.md](sounds.md)). A mod has one `[[rule]]` or more, or none if it has
+([sounds.md](sounds.md)), a folder `text` its translations
+([text.md](text.md)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders:
 
 | in a `[[rule]]` | |

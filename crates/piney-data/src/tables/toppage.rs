@@ -16,14 +16,19 @@ pub struct TopPage {
     /// `@1088`: the idle animation by volume; `_ChangeMode` reads entry `volumeNum - 1`. Alike on every volume.
     pub neutral: &'static [&'static str],
     /// The writing page's label. Alike on every volume.
+    #[store(text)]
     pub new_msg: &'static str,
     /// The empty thread's line. Alike on every volume.
+    #[store(text)]
     pub no_msg: &'static str,
     /// A post's author label. Alike on every volume.
+    #[store(text)]
     pub author: &'static str,
     /// A post's time label. Alike on every volume.
+    #[store(text)]
     pub time: &'static str,
     /// The player's label. Alike on every volume.
+    #[store(text)]
     pub player: &'static str,
 }
 

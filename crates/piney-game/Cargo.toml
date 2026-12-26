@@ -45,6 +45,7 @@ pollster.workspace = true
 piney-controls.workspace = true
 webp-animation = "0.10.0"
 bcdec_rs = "0.2.1"
+unicode-normalization = "0.1.26"
 png.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

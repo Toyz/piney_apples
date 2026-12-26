@@ -8,101 +8,187 @@ use crate::volume::Volume;
 /// The `party_chat` group's values for a volume, from the build.
 #[derive(Clone, Debug, crate::store::Load, crate::store::Store)]
 pub struct PartyChat {
+    #[store(text)]
     pub standby_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub use_all_attack_skill_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub use_physical_skill_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub use_magic_skill_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub not_use_skill_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub buff_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub debuff_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub heal_start: &'static [Option<&'static str>],
+    #[store(text)]
     pub cure_start: &'static [Option<&'static str>],
+    #[store(text)]
     pub resurrect_start: &'static [Option<&'static str>],
+    #[store(text)]
     pub short_of_sp: &'static [Option<&'static str>],
+    #[store(text)]
     pub nothing_deny: &'static [Option<&'static str>],
+    #[store(text)]
     pub no_battle_mode_deny: &'static [Option<&'static str>],
+    #[store(text)]
     pub ghost_deny: &'static [Option<&'static str>],
+    #[store(text)]
     pub condition_red: &'static [Option<&'static str>],
+    #[store(text)]
     pub thx_heal: &'static [Option<&'static str>],
+    #[store(text)]
     pub thx_resurrect: &'static [Option<&'static str>],
+    #[store(text)]
     pub thx_buff: &'static [Option<&'static str>],
+    #[store(text)]
     pub use_ocarina: &'static [Option<&'static str>],
+    #[store(text)]
     pub no_ocarina_deny: &'static [Option<&'static str>],
+    #[store(text)]
     pub disable_ocarina_deny: &'static [Option<&'static str>],
+    #[store(text)]
     pub entered_field: &'static [Option<&'static str>],
+    #[store(text)]
     pub victory: &'static [Option<&'static str>],
+    #[store(text)]
     pub neutral: &'static [Option<&'static str>],
+    #[store(text)]
     pub heal_plz: &'static [Option<&'static str>],
+    #[store(text)]
     pub treatment_plz: &'static [Option<&'static str>],
+    #[store(text)]
     pub resurrect_plz: &'static [Option<&'static str>],
+    #[store(text)]
     pub bull: &'static [Option<&'static str>],
+    #[store(text)]
     pub dash_for_enemy: &'static [Option<&'static str>],
+    #[store(text)]
     pub timid: &'static [Option<&'static str>],
+    #[store(text)]
     pub small_damaged: &'static [Option<&'static str>],
+    #[store(text)]
     pub damaged: &'static [Option<&'static str>],
+    #[store(text)]
     pub fatal_damaged: &'static [Option<&'static str>],
+    #[store(text)]
     pub attack_small_hit: &'static [Option<&'static str>],
+    #[store(text)]
     pub attack_hit: &'static [Option<&'static str>],
+    #[store(text)]
     pub attack_fatal_hit: &'static [Option<&'static str>],
+    #[store(text)]
     pub reencounter: &'static [Option<&'static str>],
+    #[store(text)]
     pub goto_weapon_shop: &'static [Option<&'static str>],
+    #[store(text)]
     pub goto_goods_shop: &'static [Option<&'static str>],
+    #[store(text)]
     pub goto_fairy_shop: &'static [Option<&'static str>],
+    #[store(text)]
     pub goto_magic_shop: &'static [Option<&'static str>],
+    #[store(text)]
     pub goto_etc: &'static [Option<&'static str>],
+    #[store(text)]
     pub byebye: &'static [Option<&'static str>],
+    #[store(text)]
     pub arrive_delta: &'static [Option<&'static str>],
+    #[store(text)]
     pub arrive_lambda: &'static [Option<&'static str>],
+    #[store(text)]
     pub arrive_sigma: &'static [Option<&'static str>],
+    #[store(text)]
     pub arrive_omega: &'static [Option<&'static str>],
+    #[store(text)]
     pub arrive_theta: &'static [Option<&'static str>],
+    #[store(text)]
     pub goto_record_shop: &'static [Option<&'static str>],
+    #[store(text)]
     pub change_equip_ok: &'static [Option<&'static str>],
+    #[store(text)]
     pub change_equip_not_skill: &'static [Option<&'static str>],
+    #[store(text)]
     pub change_equip_not_etc: &'static [Option<&'static str>],
+    #[store(text)]
     pub attribute_follow: &'static [Option<&'static str>],
+    #[store(text)]
     pub attribute_guard: &'static [Option<&'static str>],
+    #[store(text)]
     pub attribute_critical: &'static [Option<&'static str>],
+    #[store(text)]
     pub heal_plz_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub skill_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub assign_accept: &'static [Option<&'static str>],
+    #[store(text)]
     pub poison_curse: &'static [Option<&'static str>],
+    #[store(text)]
     pub paralysis_sleep: &'static [Option<&'static str>],
+    #[store(text)]
     pub charm_confusion: &'static [Option<&'static str>],
+    #[store(text)]
     pub wait_plz: &'static [Option<&'static str>],
+    #[store(text)]
     pub ghost_condition: &'static [Option<&'static str>],
+    #[store(text)]
     pub level_down: &'static [Option<&'static str>],
+    #[store(text)]
     pub level_up: &'static [Option<&'static str>],
+    #[store(text)]
     pub present_other_fellow: &'static [Option<&'static str>],
+    #[store(text)]
     pub dead_other_fellow: &'static [Option<&'static str>],
+    #[store(text)]
     pub open_trap_box: &'static [Option<&'static str>],
+    #[store(text)]
     pub quit_pucciguso: &'static [Option<&'static str>],
+    #[store(text)]
     pub grats_level_up: &'static [Option<&'static str>],
+    #[store(text)]
     pub condition_modify_enemy: &'static [Option<&'static str>],
+    #[store(text)]
     pub open_treasure_box: &'static [Option<&'static str>],
+    #[store(text)]
     pub a_lot_of_enemy: &'static [Option<&'static str>],
     /// Alike on every volume.
+    #[store(text)]
     pub better_weapon: &'static [Option<&'static str>],
+    #[store(text)]
     pub worse_weapon: &'static [Option<&'static str>],
     /// Alike on every volume.
+    #[store(text)]
     pub fellow_is_high_level: &'static [Option<&'static str>],
+    #[store(text)]
     pub walking_talk: &'static [Option<&'static str>],
     /// From Japan's Vol. 3 on, `ChatMessageAttack`'s line for a foe immune to physical attacks.
+    #[store(text)]
     pub physical_tolerance: &'static [Option<&'static str>],
     /// The same for magic.
+    #[store(text)]
     pub magic_tolerance: &'static [Option<&'static str>],
     /// From Japan's Vol. 3 on, `ccAI::UseItem`'s line as a member uses an item (`#a` its name).
+    #[store(text)]
     pub use_item: &'static [Option<&'static str>],
     /// The same when it was the member's last.
+    #[store(text)]
     pub use_last_item: &'static [Option<&'static str>],
     /// From Japan's Vol. 3 on, `ChatCommandBuffPlz`'s line from a member with no other buff to cast.
+    #[store(text)]
     pub only_buff: &'static [Option<&'static str>],
     /// The same for `ChatCommandDeBuffPlz` and debuffs.
+    #[store(text)]
     pub only_debuff: &'static [Option<&'static str>],
     /// `attributeStrTbl`: the elements' names. Alike on every volume.
+    #[store(text)]
     pub attribute_str: &'static [&'static str],
     /// `attributeStrTbl2` Alike on every volume.
+    #[store(text)]
     pub attribute_str2: &'static [&'static str],
 }
 

@@ -65,6 +65,50 @@ fn sjis_char(bytes: &[u8]) -> Option<char> {
     (!bad && &enc[..] == bytes).then_some(c)
 }
 
+/// Where a glyph of the game's font Unicode does not assign sits, as in the
+/// tables' texts (`piney_data::tables::sjis`): U+F0000 + its Shift-JIS code.
+const GLYPH_BASE: u32 = 0xf0000;
+
+/// Game bytes as a player reads them; None for a byte that is no character.
+pub fn read(bytes: &[u8]) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = bytes;
+    while let [b, ..] = *rest {
+        let lead = matches!(b, 0x81..=0x9f | 0xe0..=0xfc) && rest.len() > 1;
+        let (one, after) = rest.split_at(if lead { 2 } else { 1 });
+        out.push(match *one {
+            [b] if b.is_ascii() => b.into(),
+            [lead, trail] => {
+                sjis_char(one).or_else(|| char::from_u32(GLYPH_BASE + u32::from(u16::from_be_bytes([lead, trail]))))?
+            }
+            _ => sjis_char(one)?,
+        });
+        rest = after;
+    }
+    Some(out)
+}
+
+/// The game bytes of `text`, [`read`]'s inverse; None for a character
+/// Shift-JIS has no code for.
+pub fn write(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_ascii() {
+            out.push(c as u8);
+        } else if let Some(code) = u32::from(c).checked_sub(GLYPH_BASE) {
+            out.extend(u16::try_from(code).ok()?.to_be_bytes());
+        } else {
+            let mut utf8 = [0; 4];
+            let (code, _, bad) = encoding_rs::SHIFT_JIS.encode(c.encode_utf8(&mut utf8));
+            if bad {
+                return None;
+            }
+            out.extend_from_slice(&code);
+        }
+    }
+    Some(out)
+}
+
 /// The bytes of a quoted string (the quotes included in `s`).
 pub fn unquote(s: &str) -> Result<Vec<u8>> {
     let inner = s

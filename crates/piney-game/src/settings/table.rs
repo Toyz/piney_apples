@@ -100,6 +100,7 @@ pub enum Key {
     RewindKey,
     RewindButton,
     MovieText,
+    ModText,
     DataDrainMovie,
     TownMap,
     DiscSpeed,
@@ -453,7 +454,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 83] = [
+pub const TABLE: [Setting; 84] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -996,6 +997,18 @@ pub const TABLE: [Setting; 83] = [
         "The text window over the story's movies.",
     )
     .saved(offset::STR_WIN_MODE, Width::Byte),
+    // Not the game's: a mod's folder may hold a translation. The tables and
+    // the scripts are read once a run.
+    Setting::new(
+        Key::ModText,
+        "mod_text",
+        Section::Gameplay,
+        Switch,
+        ON,
+        "Texts of mods",
+        "Show the translations the mods in the mods folder bring in place of the game's own words. A change is seen when the game is started again.",
+    )
+    .flags(&[Flag::Set("--no-mod-text", OFF)]),
     Setting::new(
         Key::DataDrainMovie,
         "data_drain_movie",

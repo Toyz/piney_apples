@@ -16,7 +16,9 @@ pub struct MenuData {
 /// A `dtMenuElementData` row: the list's name, title and data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct MenuElement {
+    #[store(text)]
     pub name: Option<&'static str>,
+    #[store(text)]
     pub title: Option<&'static str>,
     pub data: Option<MenuData>,
 }
@@ -27,44 +29,63 @@ pub struct DtMenu {
     /// `dtMenuElementData`: the 13 lists. Alike on every volume.
     pub elements: &'static [MenuElement],
     /// `dialogDefault`: the dialog's two answers. Alike on every volume.
+    #[store(text)]
     pub dialog: &'static [&'static str],
     /// `resetMenuInfo[0]` Alike on every volume.
+    #[store(text)]
     pub reset_info: &'static str,
     /// `resetMenuInfo[1]`: two lines. Alike on every volume.
+    #[store(lines)]
     pub reset_info2: &'static [&'static str],
     /// `dialogOnOff` Alike on every volume.
+    #[store(text)]
     pub on_off: &'static [&'static str],
     /// `dialogVoice` Alike on every volume.
+    #[store(text)]
     pub voice: &'static [&'static str],
     /// `soundMenuStr` Alike on every volume.
+    #[store(text)]
     pub sound: &'static [&'static str],
     /// `ctrlMenuStr`: the controller types. Alike on every volume.
+    #[store(text)]
     pub ctrl: &'static [&'static str],
     /// `ctrlMenuStrBtn`: the buttons' actions. Alike on every volume.
+    #[store(text)]
     pub ctrl_btn: &'static [&'static str],
     /// `ctrlMenuStrCam`: the camera's. Alike on every volume.
+    #[store(text)]
     pub ctrl_cam: &'static [&'static str],
     /// `ctrlMenuStrMov`: the sticks'. Alike on every volume.
+    #[store(text)]
     pub ctrl_mov: &'static [&'static str],
     /// `vibrationMenuInfo`: on and off, two lines each. Alike on every volume.
+    #[store(lines)]
     pub vibration_info: &'static [&'static [&'static str]],
     /// `voiceMenuInfo`: two lines each. Alike on every volume.
+    #[store(lines)]
     pub voice_info: &'static [&'static [&'static str]],
     /// `strwinMenuInfo`: two lines each. Alike on every volume.
+    #[store(lines)]
     pub strwin_info: &'static [&'static [&'static str]],
     /// `ctrlMenuHelp`: two lines each. Alike on every volume.
+    #[store(lines)]
     pub help: &'static [&'static [&'static str]],
     /// The screen position's first label. Alike on every volume.
+    #[store(text)]
     pub screen_x: &'static str,
     /// Its second. Alike on every volume.
+    #[store(text)]
     pub screen_y: &'static str,
     /// `clearFlagStr[volumeNum - 1]`: the volume's question, three lines.
+    #[store(lines)]
     pub clear_flag: &'static [&'static str],
     /// `recordMenuStr`: slot 1, slot 2, Unused, Data, MEMORY CARD. Alike on every volume.
+    #[store(text)]
     pub record: &'static [&'static str],
     /// `@3200` ":" Alike on every volume.
     pub colon: &'static str,
     /// `@3201` "LV" Alike on every volume.
+    #[store(text)]
     pub lv: &'static str,
     /// `@3202` "999:59:59" Alike on every volume.
     pub time_max: &'static str,

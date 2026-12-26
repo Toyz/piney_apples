@@ -16,8 +16,10 @@ mod session;
 pub mod settings;
 mod sound;
 
+use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
-    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states, webp,
+    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states, texts,
+    webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::{Path, PathBuf};
@@ -1536,6 +1538,19 @@ fn boot(o: &Options) -> Result<Booted, String> {
     Ok(Booted { archive, volume, mode })
 }
 
+/// The mods' texts from here on, for a run that takes them.
+fn use_texts(run: &settings::Settings) {
+    let mods = piney_mods::loaded().iter().filter(|_| run.get(Key::ModText).as_bool());
+    let found = Arc::new(Texts::of(mods.filter_map(|m| m.text.as_ref())));
+    if found.len() == 0 {
+        return;
+    }
+    tracing::info!("texts of the mods' own: {}", found.len());
+    for v in piney_data::volume::Volume::PLAYED {
+        piney_data::words::use_words(v, Arc::new(Translated { texts: found.clone(), volume: v }));
+    }
+}
+
 /// The mods' own sounds, for a run that takes them.
 fn recordings(run: &settings::Settings) -> Arc<Recordings> {
     let mods = piney_mods::loaded().iter().filter(|_| run.get(Key::ModSounds).as_bool());
@@ -1730,6 +1745,7 @@ enum Make {
     Textures(PathBuf),
     Music(PathBuf),
     Voices(PathBuf),
+    Text(PathBuf),
     Converted(PathBuf),
 }
 
@@ -1741,13 +1757,15 @@ impl Make {
             Make::Textures(dir) => export::textures(discs, dir),
             Make::Music(dir) => sounds::music(discs, dir, run.modern_sound()),
             Make::Voices(dir) => sounds::voices(discs, dir, run.get(Key::Voice).as_bool()),
+            Make::Text(dir) => texts::export(discs, dir),
             Make::Converted(pack) => {
                 let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
                 let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
                 return Ok((dir, done.to_string()));
             }
         };
-        let (Make::Textures(dir) | Make::Music(dir) | Make::Voices(dir) | Make::Converted(dir)) = self;
+        let (Make::Textures(dir) | Make::Music(dir) | Make::Voices(dir) | Make::Text(dir) | Make::Converted(dir)) =
+            self;
         Ok((dir, done?.to_string()))
     }
 }
@@ -1855,6 +1873,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--convert-textures" => making = args.next().map(|pack| Make::Converted(pack.into())),
             "--export-music" => making = args.next().map(|dir| Make::Music(dir.into())),
             "--export-voices" => making = args.next().map(|dir| Make::Voices(dir.into())),
+            "--export-text" => making = args.next().map(|dir| Make::Text(dir.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1899,6 +1918,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                     "--export-music DIR: the discs' music as FLAC files in DIR, under the names a mod's own recordings would have, then done (with --sound modern, as that plays it); files there already are left alone"
                 );
                 println!("--export-voices DIR: the same for the voice lines, in the language of --voice");
+                println!(
+                    "--export-text DIR: what a player reads in the game as translation files (.po) in DIR, a file a disc and each text once, then done; a file there already is left alone, its texts too"
+                );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
                     "--webp OUT.webp [--webp-from F] [--webp-every N] [--webp-quality Q]: the frames from F on (every Nth, lossy at Q, 80) as one animated WebP; runs headless like --shot (--shot OUT.webp does the same); a loose stream with no --frames records once through"
@@ -2019,6 +2041,26 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             return ExitCode::from(1);
         }
     }
+    // A window keeps the settings across the parts; a headless run leaves
+    // the file alone and takes the defaults, under the flags.
+    let windowed = !(shot.is_some() || shot_bare || webp_out.is_some());
+    let settings_path = windowed.then(settings::path).flatten();
+    let file = settings_path.as_deref().and_then(settings::Settings::load);
+    let run = file.unwrap_or_default().with(&over);
+    // The player's mods, before anything asks which rules there are and
+    // before a table is read, in whose words it is; a headless run has none
+    // but those it is told of, and what a mod is made from is the discs'.
+    if making.is_none() {
+        if let Some(dir) = mods.as_ref().filter(|dir| !dir.is_dir()) {
+            eprintln!("--mods {}: no such folder", dir.display());
+            return ExitCode::FAILURE;
+        }
+        let own = || Some(piney_data::home::places().filter(|_| windowed)?.mods());
+        if let Some(dir) = mods.clone().or_else(own) {
+            piney_mods::load(&dir);
+            use_texts(&run);
+        }
+    }
     // Each volume's tables come from its disc's port data.
     for path in &playing {
         if let Ok(v) = crate::open_disc(path).and_then(|mut d| d.volume())
@@ -2110,22 +2152,6 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // for a pad log written now or later from the console.
     let record = padlog::Record::new(card.as_deref());
     let mut assets = Assets::new(archive.clone());
-    // A window keeps the settings across the parts; a headless run leaves
-    // the file alone and takes the defaults, under the flags.
-    let windowed = !(shot.is_some() || shot_bare || webp_out.is_some());
-    let settings_path = windowed.then(settings::path).flatten();
-    // The player's mods, before anything asks which rules there are; a
-    // headless run has none but those it is told of.
-    if let Some(dir) = mods.as_ref().filter(|dir| !dir.is_dir()) {
-        eprintln!("--mods {}: no such folder", dir.display());
-        return ExitCode::FAILURE;
-    }
-    let mods = mods.or_else(|| Some(piney_data::home::places().filter(|_| windowed)?.mods()));
-    if let Some(dir) = mods {
-        piney_mods::load(&dir);
-    }
-    let file = settings_path.as_deref().and_then(settings::Settings::load);
-    let run = file.unwrap_or_default().with(&over);
     let rule_lines = settings_path
         .as_deref()
         .and_then(|p| std::fs::read_to_string(p).ok())

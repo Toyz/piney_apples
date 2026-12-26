@@ -6,6 +6,7 @@ use std::rc::Rc;
 use crate::context::Gen;
 use crate::layout::{Layout, StructDef, Value};
 use crate::manifest::Group;
+use crate::shown;
 use crate::text;
 use crate::volume::Volume;
 
@@ -144,6 +145,7 @@ pub fn definition(s: &StructDef) -> String {
             if plain && long_array(l) {
                 lines.push("    #[serde(with = \"crate::keyed::array\")]".into());
             }
+            lines.extend(shown::mark(&s.name, n).map(|m| format!("    {m}")));
             lines.push(format!("    pub {n}: {},", l.rust()));
         }
     }
@@ -266,6 +268,7 @@ pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
         if !doc.is_empty() {
             lines.push(format!("    /// {doc}"));
         }
+        lines.extend(shown::mark(g.rust, e.name).map(|m| format!("    {m}")));
         lines.push(format!("    pub {}: {},", e.name, ty(e)));
     }
     lines.extend(["}".into(), String::new()]);

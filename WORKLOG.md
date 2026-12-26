@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-786 entries: audio 62, battle 207, build 81, content 13, decomp 48, disc 10, engine 93, format 22, iop 4, render 172, save 38, script 78, test 331, tooling 100, ui 170, video 21, volumes 168, world 233. 227 entries still have open questions - [listed below](#still-open).
+787 entries: audio 62, battle 207, build 81, content 13, decomp 48, disc 10, engine 93, format 22, iop 4, render 172, save 38, script 79, test 331, tooling 101, ui 171, video 21, volumes 168, world 233. 228 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -798,9 +798,11 @@ The [reference](docs/README.md) says what is true now.
 | 784 | [The device's sound callback without a lock: the mixer rendered ahead on a thread of its own](worklog/0784-the-device-s-sound-callback-without-a-lock-the-mixer.md) | 2026-12-26 | audio |
 | 785 | [The sound made two ways: a modern backend that hears the SPU2's voices clearer](worklog/0785-the-sound-made-two-ways-a-modern-backend-that-hears-the.md) | 2026-12-26 | audio, engine |
 | 786 | [Sounds in a mod: music and voices of its own in the game's place](worklog/0786-sounds-in-a-mod-music-and-voices-of-its-own-in-the-game-s.md) | 2026-12-26 | audio, tooling |
+| 787 | [Text in a mod: the game's words in a player's own](worklog/0787-text-in-a-mod-the-game-s-words-in-a-player-s-own.md) | 2026-12-26 | script, ui, tooling |
 
 ## Still open
 
+- [787. Text in a mod: the game's words in a player's own](worklog/0787-text-in-a-mod-the-game-s-words-in-a-player-s-own.md) - how a whole translation reads in play: which lines are too long for their windows is not told, and accents and other...
 - [785. The sound made two ways: a modern backend that hears the SPU2's voices clearer](worklog/0785-the-sound-made-two-ways-a-modern-backend-that-hears-the.md) - whether players like it better: it was measured, and nobody has listened to it yet
 - [784. The device's sound callback without a lock: the mixer rendered ahead on a thread of its own](worklog/0784-the-device-s-sound-callback-without-a-lock-the-mixer.md) - how it fares on Windows, whose sound (WASAPI) has periods of its own: only PipeWire was measured
 - [783. Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) - what the extra vertices cost a real graphics card; only the CPU's driver has drawn them
