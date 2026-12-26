@@ -1,0 +1,87 @@
+//! The mods folder of this crate's tests, read as a run's is: a test's rule
+//! in each language, and a mod that hands the game whatever it can.
+
+use std::sync::Once;
+
+/// Every box of a dungeon taken away as it is set up and the entries counted:
+/// `session::tests::rules`' rule in Rust, written as mods.
+pub(crate) const NO_BOXES: [&str; 2] = ["no_boxes_lua", "no_boxes_rhai"];
+
+const NO_BOXES_LUA: &str = r#"
+function dungeon_entered(e)
+    if not e.fresh then return end
+    this.saved = (this.saved or 0) + 1
+    for _, p in e.fresh.placed do
+        if p.thing.object == "Gimmick" and p.thing.row == 0 then remove(p.handle) end
+    end
+end"#;
+
+const NO_BOXES_RHAI: &str = r#"
+fn dungeon_entered(e) {
+    if e.fresh == () { return; }
+    this.saved = if this.saved == () { 1 } else { this.saved + 1 };
+    for p in e.fresh.placed {
+        if p.thing.object == "Gimmick" && p.thing.row == 0 { remove(p.handle); }
+    }
+}"#;
+
+/// Numbers no game has and mails no mailer expects, at every hook with an
+/// action of its own. Its setting `row` is the first breakable's row.
+pub(crate) const WILD: &str = "wild";
+
+const WILD_LUA: &str = r##"
+function dungeon_entered(e)
+    remove(4000000000)
+    local rows = {}
+    for i = 1, e.breakables do rows[i] = this.settings.row + i - 1 end
+    rows[#rows + 1] = "broken"
+    breakables(rows)
+    this.saved = e.breakables
+end
+function desktop_entered()
+    local words = {}
+    for i = 1, 200 do words[i] = string.rep("W", i) end
+    local answer = { title = string.rep("Answer ", 50), from = "", text = "" }
+    deliver("far", {
+        title = string.rep("Title ", 60), from = "\u{1F600}\u{F1234}\u{10FFFF}\t#",
+        text = "\u{1F600}\u{F1234}\0\r#Q#0#1 " .. table.concat(words, " ") .. "#Y#",
+        photo = 29, order = { before = 65535 }, replies = { answer, answer },
+    })
+    deliver("", { title = "", from = "", text = "", photo = 0 })
+    mark_read("none")
+end
+function map_drawn() reveal(4000000000) reveal(1) reveal(1) end
+function arrived() use_item(-5, 2147483647) use_item(15, 1) use_item(13, -1) use_item(1, 99999) end
+function operate() use_item(-1, -1) use_item(2147483647, 2147483647) end
+function item_named() colour({ 255, 255, 255 }) end
+function infection_moved() infection(-2147483648) end
+function draw() fade("Opaque", { 255, 255, 255 }) end"##;
+
+const WILD_SETTING: &str = "[[rule.setting]]\nname = \"row\"\nlabel = \"row\"\nhelp = \"row\"\nnumber = { default = 0, from = -8, to = 2000 }\n";
+
+/// The mods read and their rules registered, once for every test of the run.
+pub(crate) fn load() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let dir = std::env::temp_dir().join(format!("piney-game-mods-{}", std::process::id()));
+        let mods = [
+            (NO_BOXES[0], "lua", NO_BOXES_LUA, ""),
+            (NO_BOXES[1], "rhai", NO_BOXES_RHAI, ""),
+            (WILD, "lua", WILD_LUA, WILD_SETTING),
+        ];
+        for (id, ending, script, settings) in mods {
+            let manifest = format!(
+                "api = 1\nname = \"{id}\"\n[[rule]]\nid = \"{id}\"\nname = \"{id}\"\nabout = \"a test's\"\nscript = \"s.{ending}\"\n{settings}"
+            );
+            std::fs::create_dir_all(dir.join(id)).unwrap();
+            std::fs::write(dir.join(id).join("mod.toml"), manifest).unwrap();
+            std::fs::write(dir.join(id).join(format!("s.{ending}")), script).unwrap();
+        }
+        let read = piney_mods::load(&dir);
+        assert_eq!(read.len(), mods.len());
+        for m in read {
+            assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}

@@ -11,6 +11,7 @@ publish = false
 piney-data = { path = "crates/piney-data" }
 piney-events = { path = "crates/piney-events" }
 piney-rules = { path = "crates/piney-rules" }
+piney-mods = { path = "crates/piney-mods" }
 piney-input = { path = "crates/piney-input" }
 piney-controls = { path = "crates/piney-controls" }
 piney-render = { path = "crates/piney-render" }

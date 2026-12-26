@@ -11,12 +11,16 @@ on:
       - "crates/**"
       - "Cargo.lock"
       - "Cargo.toml"
+      - ".cargo/**"
+      - "mods/**"
       - ".github/workflows/launcher.yml"
   pull_request:
     paths:
       - "crates/**"
       - "Cargo.lock"
       - "Cargo.toml"
+      - ".cargo/**"
+      - "mods/**"
       - ".github/workflows/launcher.yml"
 
 permissions:
@@ -49,6 +53,19 @@ jobs:
       - name: Work the title bar with the mouse
         if: runner.os == 'Windows'
         run: cargo test --locked -p piney-launcher --test title_bar
+
+      # One file for any Windows: Microsoft's C and C++ libraries are built
+      # in (.cargo/config.toml), not wanted from its redistributable.
+      - name: The program needs no C or C++ library
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          exe=target/debug/piney-apples.exe
+          test -s "$exe"
+          if grep -aoiE '(vcruntime|msvcp|ucrtbase|api-ms-win-crt)[a-z0-9_-]*\.dll' "$exe" | sort -u | grep .; then
+            echo "it wants the libraries above" >&2
+            exit 1
+          fi
 
       - name: The AppImage's script and desktop file
         if: runner.os == 'Linux'

@@ -718,7 +718,7 @@ fn old_settings_load_the_same() {
     s.set(Key::StateButton, Value::Button(None));
     s.set(Key::RewindButton, Value::Button(b(PadButton::L2)));
     let line = |k: Key| format!("{} = {}\n", k.setting().name, k.setting().write(s.get(k)));
-    let text = line(Key::StateButton) + &line(Key::RewindButton);
+    let text = [line(Key::StateButton), line(Key::RewindButton)].concat();
     assert!(text.contains("state_button = \"none\"") && text.contains("rewind_button = \"l2\""), "{text}");
     assert_eq!(
         crate::extra::rewind::Config::of(&Settings::read(&text)).button,

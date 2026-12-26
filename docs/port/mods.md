@@ -1,0 +1,291 @@
+---
+title: Mods, a player's own rules
+status: solid
+volumes: all
+covers: crates/piney-mods (load, loaded, Mod, Fault, API), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774
+---
+
+# Mods
+
+Not the game's. A **mod** is a folder with a few text files in it that adds
+**rules** to piney apples: small scripts that are told when something happens
+in the game and answer with something to do. They stand beside the bundled
+rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
+switch them on, and work the same way in every volume.
+
+A script is written in **Lua** (a file ending in `.lua`) or in
+**[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
+do the same things; take the one you know. The Lua is
+[Luau](https://luau.org), which is Lua 5.1 with extras such as `+=`.
+
+## A first mod
+
+1. Open the launcher's **Rules** page and press **Open mods folder**. It is
+   `piney-apples-data/mods`, beside the program.
+2. Make a folder in it, `trap-saver`, with two files.
+
+`mod.toml`:
+
+```toml
+api = 1
+name = "Trap saver"
+version = "1.0"
+author = "you"
+
+[[rule]]
+id = "trap_saver"
+name = "Trap saver"
+about = "a Fortune Wire is used on a trapped chest before it is opened"
+script = "traps.lua"
+```
+
+`traps.lua`:
+
+```lua
+-- The action button was pressed on something.
+function operate(e)
+    if e.target.what == "Object" and e.target.kind == "TrappedBox" then
+        use_item(13, 0) -- a Fortune Wire, if the bag has one
+    end
+end
+```
+
+3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
+   and play.
+
+Three more are in the repository's [mods/](../../mods) folder, to read or to
+copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
+in Rhai: a choice, a number, an item used) and **Dungeon log** (a rule that
+remembers, and writes mail).
+
+## The manifest
+
+`mod.toml` says what the mod is. A name it does not know is a fault, so a slip
+of the pen is told.
+
+| at the top | |
+| --- | --- |
+| `api` | `1`: what this page describes. A mod for a later one is refused |
+| `name` | the mod's |
+| `version`, `author`, `about` | shown over its rules; may be left out |
+
+A mod has one `[[rule]]` or more:
+
+| in a `[[rule]]` | |
+| --- | --- |
+| `id` | its name in `settings.toml`, at the console and in saves: one word, no other rule's. Do not change it later |
+| `name`, `about` | its row on the Rules page |
+| `script` | its file, in the mod's folder. Two rules may share one |
+| `on` | `true` for a rule that is on until switched off; `false` if left out |
+| `carries` | `true` if what it remembers goes on when a save is carried into the next volume |
+
+A rule may have settings, each a `[[rule.setting]]` under it, with a `name` (one
+word), a `label` and a line of `help` for the page, and one of these:
+
+```toml
+switch = false
+number = { default = 10, from = 0, to = 100, step = 5 }
+choice = [ { name = "both", label = "Both" }, { name = "fields", label = "Fields" } ]
+```
+
+A choice begins as its first. A way to play the rule differently is a setting,
+not a second rule.
+
+## The script
+
+A script has a function for each hook its rule wants to hear, named as in the
+table below. Each is called with one value, what happened (`e` here). Other
+functions are its own.
+
+**`this`** is there too:
+
+| | |
+| --- | --- |
+| `this.settings.NAME` | the rule's settings: true or false, a number, or a choice's name |
+| `this.game` | 1 Infection, 2 Mutation, 3 Outbreak, 4 Quarantine |
+| `this.region` | `"America"` or `"Japan"` |
+| `this.saved` | what the rule remembers with the player's save: anything of words, numbers, true and false, lists and tables. Nothing (`nil`, `()`) until it is set |
+| `this.run` | the same for as long as the game runs: a load clears it. While it is set the rule is told of its hooks even when it has been switched off, to finish what it began |
+| `this.on` | false then, else true |
+
+**Only `this.saved` and `this.run` are kept from one call to the next.** Each call
+starts the script afresh, so a variable outside a function is as the script
+first sets it. That is what makes save states, the rewind and replays work with
+a mod: they take what the rule remembers with them.
+
+A script can do nothing but what is on this page. It cannot open a file, run
+another program, use the network, read the clock or throw dice. One that never
+ends, or fills the memory, is stopped. A call that fails does nothing at all, and
+what the rule remembers stays as it was; why is in the log, once
+(`piney-apples-data/logs`), with the file and the line. `print` writes there too.
+
+### Lua and Rhai
+
+| | Lua | Rhai |
+| --- | --- | --- |
+| a hook | `function arrived(e)` ... `end` | `fn arrived(e) { ... }` |
+| nothing | `nil` | `()` |
+| a table | `{ n = 1 }` | `#{ n: 1 }` |
+| a list | `{ 1, 2 }`, from 1 | `[1, 2]`, from 0 |
+| through a list | `for i, mark in e.hidden do` | `for (mark, i) in e.hidden {` |
+| a constant for all functions | `local ORB = 2` at the top | `const ORB = 2;` at the top, then `global::ORB` |
+| a name a table does not have | `nil` | a fault |
+
+In Lua `io`, `os`, `require`, `load`, `coroutine`, `math.random` and the like are not
+there; `string`, `table`, `math`, `bit32` and `utf8` are. In Rhai `import` and `eval`
+are not.
+
+## The hooks
+
+What `e` has at each. [rules.md](rules.md) says of each hook exactly when it comes.
+
+| hook | when | `e` |
+| --- | --- | --- |
+| `game_started` | a new game, or a save carried in from the volume before | `carried` |
+| `desktop_entered` | the desktop | `first`: from the title |
+| `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
+| `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
+| `mail_replied` | a mail was answered | `mail`, `port`; `answer`, 0 or 1 |
+| `arrived` | the party has come to another town, field or dungeon floor and can act | `at`, `from` (places; `from` is nothing after logging in); `hidden`, the marks the map there leaves out; `bag`, a list of `{ cat, id, count }` |
+| `operate` | the action button on something, before its menu | `target`, `menu` |
+| `dungeon_entered` | a room of a dungeon is set up | `key`, `field`, `floor`, `block`; `breakables`, how many; `fresh`, only on coming in from outside: `story`, `lake`, `statue`, `placed`, a list of `{ handle, thing }` |
+| `statue_opened` | a room is left in which a statue was used | `key`, `statue` (`"Gott"`, `"Zeit"`, `"Spring"`), `row` |
+| `room_left` | a room of a dungeon is left | `key`, `floor`, `block`; `breakables`, a list, nothing where one was broken |
+| `dungeon_left` | the dungeon is left | `key`; `standing`, the things not touched |
+| `infection_moved` | Kite's infection went up or down | `from`, `to`, in per cent; `by`, `{ what = "Drain", skill }` or `"Felled"` |
+| `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
+| `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
+| `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
+
+A value that may be of several kinds has its kind at `what`, unless it is only a
+word:
+
+- **A place**: `{ what = "Town", server, town }`, `{ what = "Field", area }` or
+  `{ what = "Floor", area, dungeon, floor }`. An `area` is
+  `{ server, words, field }`: the three keywords' numbers, and 0 for `field`
+  unless it is one of the story's.
+- **A mark**: `{ what = "Thing", object, row, floor, block, at }`, `"StairsUp"` or
+  `"StairsDown"`. A mark's `what` is only there for a thing: ask
+  `mark.what == "Thing"` in Lua, `type_of(mark) == "map"` in Rhai.
+- **A thing**: `object` is `"Portal"` or `"Gimmick"` (a chest, a food, a statue);
+  `row` tells which; `at` is where, x and y, each read with `coord`:
+  `coord(thing.at[1])`.
+- **A target**: `{ what = "Object", kind, row, trap }`, `{ what = "Member", value }`,
+  `{ what = "Npc", value }` or `{ what = "Other", value }`. A `kind` is `"Box"`,
+  `"TrappedBox"`, `"Breakable"`, `"TrappedBreakable"`, `"Symbol"`, `"VirusCrystal"`,
+  `"Statue"`, `"TimeStatue"`, `"Spring"` or `"Food"`.
+- **An item**: `cat` (0 to 5 weapons, 6 to 9 head, body, hands and legs, 13 tools),
+  `id`, `level`, `weight`, `price`, and `adds`, what it adds: `physical` and
+  `magical`, each `{ attack, defence, accuracy, evasion }`, the six `elements`
+  (earth, water, fire, wood, thunder, darkness), `mind` and `body`.
+- **A dungeon's key**: `{ server, words, dungeon, seed }`; another `seed` is another
+  layout.
+
+## The actions
+
+What a script can do, and where. One done at another hook is left undone, and
+the log says so.
+
+| function | at | what it does |
+| --- | --- | --- |
+| `use_item(cat, id)` | `operate`, `arrived` | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there |
+| `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
+| `colour({ r, g, b })` | `item_named` | the name in this colour; 128 is full |
+| `infection(n)` | `infection_moved` | the infection is `n` instead, 0 to 100 |
+| `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
+| `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
+| `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
+| `deliver(key, mail)` | anywhere | a mail to the player, below |
+| `mark_read(key)` | anywhere | that mail read |
+
+**A mail** is `{ title, from, text }`, and may have `photo`, the sender's
+(below), `read = true` to come already read, `order` (`"last"`, `"first"`,
+`{ before = n }` or `{ after = n }`, by the game's mail numbers) and up to two
+`replies`, each `{ title, from, text }`. `key` is the rule's own name for it; a
+mail with a key delivered before does not come twice. The text is broken into
+lines for you, 34 characters each; `#Y` begins yellow, `#R` red, `#G` green, `#B`
+blue, `#W` ends it, and `#0` is the character's name. All rules together have
+room for 137 mails in a save.
+
+| photo | | photo | | photo | |
+| ---: | --- | ---: | --- | ---: | --- |
+| 0 | the player | 9 | Wiseman | 18 | nobody (as if left out) |
+| 1 | Mia | 11 | Natsume | 19, 20 | Aura |
+| 2 | Yasuhiko | 12 | Rachel | 22 | Lios |
+| 3 | Marlo | 13 | Gardenia | 23 | CC Corporation |
+| 4 | Sanjuro | 14 | Terajima Ryoko | 24 | Bandai |
+| 5 | Nuke Usagimaru | 15 | BlackRose | 25 | Linda |
+| 6 | Balmung | 16 | Mistral | 26 | Tartarga |
+| 7 | Moonstone | 17 | Helba | | |
+| 8 | Piros | | | | |
+
+## Order, and what cannot be loaded
+
+Mods are read in the order of their folders' names, and a mod's rules in its
+manifest's. At a hook the bundled rules come first, then the mods' in that
+order; where two rules answer with the same action (a name's colour), the later
+one holds. To change the order, rename the folder: `10-colours`, `20-more-colours`.
+
+A mod with anything wrong in it is not loaded at all, none of its rules. The
+Rules page says which and why, and so does the log: a line of the manifest, a line of
+the script, a rule whose id another has already.
+
+The settings of a mod that is taken away stay in `settings.toml`, and what it
+remembered stays with the save, for when it comes back. Its mails stay too.
+
+## Trying one out
+
+`piney-game --mods DIR` reads another folder, and
+`piney-apples --start 1 -- --mods DIR` does so for one start. In the game the
+console (the key above Tab) lists the rules with `rules`, and `rule ID on` or
+`rule ID SETTING VALUE` sets one at once, for this run; a call that fails says so
+there. A changed script is read when the game starts.
+
+A bug report's pad log holds the rules' switches and settings, not the mods:
+send the mod with it.
+
+## For the port
+
+`crates/piney-mods` is one more host behind `piney_rules::Rule`. `load` reads the
+folder once, before anything asks which rules there are: `piney_game::run` for a
+run with a window (`--mods` for any), and the launcher before it reads the
+settings. A mod's rules are registered all or none (`register_all`).
+
+- **`view.rs`** turns any hook's view into plain values by its serde shape, with
+  an enum's variant at `what`. A new hook, or a field of one, is a script's with
+  nothing more to do: the hooks are listed once, in `piney_rules::hook`.
+- **`actions.rs`** has a function for each `Action`; a new action without one
+  does not build its test.
+- **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put
+  back after a call that went well.
+- **`lua.rs`**, **`rhai.rs`** are the two languages behind one trait (`Compiled`).
+  Another, a WASM module say, would be a third.
+
+**Luau and not LuaJIT or Lua 5.4** (read in their sources). LuaJIT's compiled
+code does not look at the hook that would stop it (`LUAJIT_ENABLE_CHECKHOOK`, off
+by default), so an endless loop could not be stopped but with its compiler off.
+LuaJIT and Lua 5.4 seed their string hashes at random, so `pairs` goes through a
+table in another order on each run and a replay may go another way; Luau's
+hash has no seed. Luau's libraries can be made read-only, so nothing hides in
+them from one call to the next.
+
+A call is held to 200,000 steps (a loop's round or a call in Lua, an operation in
+Rhai), and a Lua rule to 16 MB. What a call hands over, its actions and what `this`
+keeps together, is 10,000 values and 1 MB of text at most, 32 lists or tables deep
+(`room.rs`); a value of Rhai's is held to as much while the script runs. Counts and
+not a clock, so a slow computer stops a script where a fast one does.
+
+A Rhai script has a thread of its own, for its stack: Rhai follows a list in a list
+by calling itself, and one 10,000 deep would end the program
+(`a_deep_list_is_a_fault`).
+
+What happened is copied for the script at each call, and that is most of what a
+call costs: 0.15 ms in Lua and 0.13 ms in Rhai for a map of 60 hidden marks, 0.45
+and 0.35 ms for an item's name with a bag of 40 behind it (`what_a_call_costs`; a
+frame of the game is 33 ms). A hook no rule that is on listens to costs nothing.
+
+The example mods are held to the bundled rules they copy (`piney-mods`
+`tests`: `map_portals_is_portals_shown`, `orb_keeper_is_the_orb_on_arrival`),
+and this page to the hooks and functions there are
+(`the_page_has_every_hook_and_function`).

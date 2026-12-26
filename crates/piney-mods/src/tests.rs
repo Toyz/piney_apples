@@ -1,0 +1,520 @@
+//! Mods read from folders, the example mods (`mods/`) beside the bundled
+//! rules they copy, and what a script cannot do.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use piney_data::save::SaveData;
+use piney_rules::bundled::{orb_on_arrival, portals_shown};
+use piney_rules::hook::{AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, Map, MapDrawn, Mark};
+use piney_rules::hook::{Object, Place, Thing};
+use piney_rules::{Action, Book, Config, Hook, HookKind, Volume};
+use serde_json::{Value, json};
+
+use super::*;
+
+/// A mods folder of a test's own, gone with it.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Folder {
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("piney-mods-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Folder(dir)
+    }
+
+    fn put(&self, file: &str, text: &str) -> &Folder {
+        let file = self.0.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+        self
+    }
+
+    /// A mod `id` of one rule by that name, its script in language `ending`.
+    fn rule(&self, id: &str, ending: &str, script: &str) -> &Folder {
+        let manifest = format!(
+            "api = 1\nname = \"{id}\"\n[[rule]]\nid = \"{id}\"\nname = \"{id}\"\nabout = \"a test's\"\nscript = \"s.{ending}\"\n"
+        );
+        self.put(&format!("{id}/mod.toml"), &manifest).put(&format!("{id}/s.{ending}"), script)
+    }
+
+    /// Its mods, read and registered; every one sound.
+    fn sound(&self) -> Vec<Mod> {
+        let mods = all_of(&self.0);
+        for m in &mods {
+            assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
+        }
+        mods
+    }
+
+    /// The fault of its only mod.
+    fn fault(&self) -> String {
+        let mods = all_of(&self.0);
+        assert!(mods.len() == 1 && mods[0].rules.is_empty());
+        mods[0].fault.as_ref().expect("a fault").to_string()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The example mods, registered once for all the tests.
+fn examples() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"));
+        let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
+        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper"]);
+        for m in &mods {
+            assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
+        }
+    });
+}
+
+/// A book with rule `id` on and its `lines` given.
+fn book(id: &str, lines: &[String]) -> Book {
+    let (mut book, mut config) = (Book::default(), Config::none_on());
+    config.apply_line(&format!("rule {id} on")).unwrap();
+    for l in lines {
+        config.apply_line(&format!("rule {id} {l}")).unwrap();
+    }
+    book.configure(&config);
+    book
+}
+
+fn told(book: &mut Book, hook: &Hook) -> Vec<Action> {
+    book.hook(Volume::Inf, hook, &mut SaveData::new())
+}
+
+fn entered() -> Hook {
+    Hook::DesktopEntered(DesktopEntered { first: true })
+}
+
+/// A rule's saved state as text.
+fn saved(book: &Book, id: &str) -> Value {
+    book.state(id).map(|s| s.saved()).unwrap_or_default()
+}
+
+const AREA: AreaKey = AreaKey { server: 1, words: [3, 5, 8], field: 0 };
+
+fn marks() -> Vec<Mark> {
+    let thing = |object, row| Mark::Thing(Thing { object, row, floor: 0, block: 3, at: [1_120_403_456, 0] });
+    vec![Mark::StairsUp, thing(Object::Portal, 15), thing(Object::Gimmick, 1), thing(Object::Portal, 2)]
+}
+
+#[test]
+fn map_portals_is_portals_shown() {
+    examples();
+    for map in [Map::Town, Map::Field, Map::Dungeon] {
+        for dungeons in ["off", "on"] {
+            for hidden in [marks(), Vec::new()] {
+                let hook = Hook::MapDrawn(MapDrawn { map, hidden });
+                let answer = |id| told(&mut book(id, &[format!("dungeons {dungeons}")]), &hook);
+                assert_eq!(answer("map_portals"), answer(portals_shown::ID), "{map:?}, dungeons {dungeons}");
+            }
+        }
+    }
+    let hook = Hook::MapDrawn(MapDrawn { map: Map::Field, hidden: marks() });
+    assert_eq!(told(&mut book("map_portals", &[]), &hook), [Action::Reveal(1), Action::Reveal(3)]);
+}
+
+#[test]
+fn orb_keeper_is_the_orb_on_arrival() {
+    examples();
+    let floor = |area| Place::Floor { area, dungeon: 0, floor: 1 };
+    let other = AreaKey { words: [1, 1, 1], ..AREA };
+    let places = [Place::Town { server: 0, town: 0 }, Place::Field { area: AREA }, floor(AREA), floor(other)];
+    let mut used = 0;
+    for (at, from) in places.iter().flat_map(|a| places.iter().map(Some).chain([None]).map(move |f| (*a, f.copied()))) {
+        for (hidden, count, place, keep) in [
+            (marks(), 3, "both", 0),
+            (marks(), 3, "fields", 2),
+            (marks(), 3, "dungeons", 3),
+            (Vec::new(), 3, "both", 0),
+            (marks(), 0, "both", 0),
+        ] {
+            let bag = vec![Carried { cat: 13, id: 0, count: 9 }, Carried { cat: 13, id: 2, count }];
+            let hook = Hook::Arrived(Arrived { at, from, hidden, bag });
+            let answer = |id| told(&mut book(id, &[format!("where {place}"), format!("keep {keep}")]), &hook);
+            let mine = answer("orb_keeper");
+            assert_eq!(mine, answer(orb_on_arrival::ID), "{at:?} from {from:?}, {place}, keep {keep}");
+            used += mine.len();
+        }
+    }
+    assert!(used > 10, "{used}");
+}
+
+#[test]
+fn dungeon_log_counts_and_writes() {
+    examples();
+    let mut b = book("dungeon_log", &["every 5".into()]);
+    let mut save = SaveData::new();
+    for i in 0..piney_data::save::MAIL_SLOTS {
+        save.set_mail_order(i, -1);
+    }
+    let left = Hook::DungeonLeft(DungeonLeft { key: DungeonKey::default(), standing: Vec::new() });
+    for n in 1..=5 {
+        assert!(b.hook(Volume::Mut, &entered(), &mut save).is_empty() && b.mails().next().is_none(), "after {n}");
+        assert!(b.hook(Volume::Mut, &left, &mut save).is_empty());
+        assert_eq!(saved(&b, "dungeon_log"), json!({ "left": n, "told": 0 }));
+    }
+    for _ in 0..2 {
+        b.hook(Volume::Mut, &entered(), &mut save);
+        assert_eq!(b.mails().count(), 1, "one mail for five dungeons");
+    }
+    let (slot, mail) = b.mails().next().unwrap();
+    assert_eq!((slot, mail.lines[1].as_str()), (511, "You have come out of #Y5 dungeons#W so"));
+    assert_eq!((save.mail(511), saved(&b, "dungeon_log")), (1, json!({ "left": 5, "told": 5 })));
+}
+
+/// The page modders read names every hook and every function.
+#[test]
+fn the_page_has_every_hook_and_function() {
+    let page = include_str!("../../../docs/port/mods.md");
+    let hooks = HookKind::ALL.iter().map(|k| k.name());
+    let functions = crate::actions::FUNCTIONS.iter().map(|f| f.name.to_string());
+    for name in hooks.chain(functions) {
+        assert!(page.contains(&format!("| `{name}")), "docs/port/mods.md has no row for {name}");
+    }
+}
+
+/// The same rule in both languages: the same actions, the same state.
+#[test]
+fn both_languages_say_the_same() {
+    let f = Folder::new();
+    f.rule(
+        "two_lua",
+        "lua",
+        "function desktop_entered(e)
+            local n = (this.saved and this.saved.n or 0) + 1
+            this.saved = { n = n, half = n / 2, first = e.first, of = { this.game, this.region, this.on }, none = {} }
+            this.run = if n < 3 then n else nil
+            use_item(n, 7) colour({ 1, 2, n }) reveal(n)
+            fade('Added', { 0, 0, 0 }) breakables({ 'game', 41, 'broken' }) infection(-n) remove(9)
+        end",
+    )
+    .rule(
+        "two_rhai",
+        "rhai",
+        "fn desktop_entered(e) {
+            let n = if this.saved == () { 1 } else { this.saved.n + 1 };
+            this.saved = #{ n: n, half: n / 2.0, first: e.first, of: [this.game, this.region, this.on], none: [] };
+            this.run = if n < 3 { n };
+            use_item(n, 7); colour([1, 2, n]); reveal(n - 1);
+            fade(\"Added\", [0, 0, 0]); breakables([\"game\", 41, \"broken\"]); infection(-n); remove(9);
+        }",
+    )
+    .sound();
+    let mut books = [book("two_lua", &[]), book("two_rhai", &[])];
+    for n in 1..=3 {
+        let did = books.each_mut().map(|b| told(b, &entered()));
+        assert_eq!(did[0], did[1]);
+        assert_eq!((did[0].len(), &did[0][0]), (7, &Action::UseItem { cat: n, id: 7 }));
+        let state = |i: usize| {
+            let state = books[i].state(["two_lua", "two_rhai"][i]).unwrap();
+            (state.saved::<Value>()["n"].clone(), state.saved::<Value>()["of"].clone(), state.running())
+        };
+        assert_eq!(state(0), (json!(n), json!([1, "America", true]), n < 3));
+        assert_eq!(state(0), state(1));
+    }
+    assert_eq!(saved(&books[0], "two_lua")["half"], json!(1.5));
+    assert_eq!(saved(&books[1], "two_rhai")["half"], json!(1.5));
+}
+
+/// Nothing a script sets is there at its next call but its state: a rewind
+/// would not take it back.
+#[test]
+fn only_the_state_outlasts_a_call() {
+    let f = Folder::new();
+    f.rule(
+        "forgets",
+        "lua",
+        "local mine = 0
+        function desktop_entered(e)
+            mine += 1
+            count = (count or 0) + 1
+            e.first, this.on = 5, 6
+            local tried = {
+                pcall(function() string.mine = 1 end), pcall(function() math.pi = 3 end),
+                pcall(function() getmetatable('').mine = 1 end),
+            }
+            this.saved = { mine = mine, count = count, tried = tried, pi = math.pi > 3.1 }
+        end",
+    )
+    .sound();
+    let mut b = book("forgets", &[]);
+    for _ in 0..3 {
+        told(&mut b, &entered());
+        let kept = saved(&b, "forgets");
+        assert_eq!((&kept["mine"], &kept["count"], &kept["pi"]), (&json!(1), &json!(1), &json!(true)));
+        assert!(kept["tried"].as_array().unwrap().iter().all(|t| t != &json!(true)), "{kept}");
+    }
+}
+
+/// What is in a script's reach: no file, no other code, no clock, no
+/// chance.
+#[test]
+fn nothing_else_is_in_reach() {
+    let f = Folder::new();
+    f.rule(
+        "looks_round",
+        "lua",
+        "function desktop_entered(e)
+            this.saved = { io, os, debug, package, require, load, loadstring, dofile, loadfile, getfenv, setfenv, _G,
+                collectgarbage, gcinfo, newproxy, coroutine, math.random, math.randomseed }
+        end",
+    )
+    .sound();
+    let mut b = book("looks_round", &[]);
+    told(&mut b, &entered());
+    assert_eq!(saved(&b, "looks_round"), json!([]), "all nil");
+    for (i, line) in ["import \"x\" as x;", "eval(\"1\");", "timestamp();", "rand();", "sleep(3600);", "sleep(3600.5);"]
+        .iter()
+        .enumerate()
+    {
+        let (f, id) = (Folder::new(), format!("reaches_{i}"));
+        f.rule(&id, "rhai", &format!("fn desktop_entered(e) {{ this.saved = 1; {line} this.saved = 2; }}"));
+        // Refused as it is read, or as it runs.
+        if all_of(&f.0)[0].fault.is_none() {
+            let mut b = book(&id, &[]);
+            assert!(told(&mut b, &entered()).is_empty());
+            assert_eq!(saved(&b, &id), Value::Null, "{line}");
+        }
+    }
+}
+
+/// A script that fails, never ends or takes all the memory: no action, the
+/// state as it was, and the next hook reaches it as ever.
+#[test]
+fn a_call_that_fails_does_nothing() {
+    let f = Folder::new();
+    let begin = "this.saved = (this.saved or 0) + 1 use_item(1, 1) if e.first then return end";
+    let begin_rhai =
+        "this.saved = if this.saved == () { 1 } else { this.saved + 1 }; use_item(1, 1); if e.first { return; }";
+    let bad = [
+        ("ends", "lua", "error('no')"),
+        ("loops", "lua", "while true do end"),
+        ("catches", "lua", "while true do pcall(function() while true do end end) end"),
+        ("recurses", "lua", "local function f() return 1 + f() end f()"),
+        ("fills", "lua", "local t = {} while true do t[#t + 1] = string.rep('x', 100000 + #t) end"),
+        ("doubles", "lua", "local s = 'x' while true do s ..= s end"),
+        ("circles", "lua", "local t = {} t.t = t this.saved = t"),
+        ("unfolds", "lua", "local t = {} for _ = 1, 30 do t = { t, t } end this.saved = t"),
+        ("repeats", "lua", "local s, t = string.rep('x', 1000000), {} for i = 1, 20000 do t[i] = s end this.saved = t"),
+        ("mixes", "lua", "this.saved = { 1, a = 2 }"),
+        ("keeps_code", "lua", "this.saved = print"),
+        ("misuses", "lua", "use_item('orb')"),
+        ("begins_at_0", "lua", "reveal(0)"),
+        ("throws", "rhai", "throw \"no\";"),
+        ("loops_too", "rhai", "loop {}"),
+        ("catches_too", "rhai", "loop { try { loop {} } catch {} }"),
+        ("fills_too", "rhai", "let a = [0]; loop { a += a; }"),
+        ("doubles_too", "rhai", "let s = \"x\"; loop { s += s; }"),
+        ("nests_too", "rhai", "let a = []; for i in 0..40 { a = [a]; } this.saved = a;"),
+        ("misuses_too", "rhai", "use_item(\"orb\", 2);"),
+        ("slips", "rhai", "e.frist;"),
+        ("lets_this_go", "rhai", "this = 5;"),
+    ];
+    for (id, ending, then) in bad {
+        let script = match ending {
+            "lua" => format!("function desktop_entered(e) {begin} {then} end"),
+            _ => format!("fn desktop_entered(e) {{ {begin_rhai} {then} }}"),
+        };
+        f.rule(id, ending, &script);
+    }
+    f.sound();
+    for (id, _, then) in bad {
+        let mut b = book(id, &[]);
+        let one = [Action::UseItem { cat: 1, id: 1 }];
+        assert_eq!(told(&mut b, &entered()), one, "{id}");
+        let before = b.clone();
+        for _ in 0..2 {
+            assert_eq!(told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false })), [], "{id}: {then}");
+            assert_eq!(b, before, "{id}: {then}");
+        }
+        assert_eq!((told(&mut b, &entered()), saved(&b, id)), (one.to_vec(), json!(2)), "{id}");
+    }
+}
+
+/// A list in a list in a list, as deep as Rhai lets it be, is a fault and not
+/// the end of the program's stack.
+#[test]
+fn a_deep_list_is_a_fault() {
+    let f = Folder::new();
+    // Five lists and five tables further down at a time.
+    let deeper = format!("a = {}a{};", "[#{ a: ".repeat(5), "}]".repeat(5));
+    let bad = [
+        ("too_deep", format!("let a = []; loop {{ {deeper} }}")),
+        ("thrown", format!("let a = []; for i in 0..1960 {{ {deeper} }} throw a;")),
+        ("in_itself", "let a = []; let f = || a.len(); a.push(f); print(a); this.saved = a;".into()),
+    ];
+    for (id, script) in &bad {
+        f.rule(id, "rhai", &format!("fn desktop_entered(e) {{ use_item(1, 1); {script} }}"));
+    }
+    f.sound();
+    std::thread::scope(|s| {
+        for (id, _) in &bad {
+            s.spawn(move || assert_eq!(told(&mut book(id, &[]), &entered()), [], "{id}"));
+        }
+    });
+}
+
+/// What the log says of a script's slip names the file and the line.
+#[test]
+fn a_slip_is_placed() {
+    let this = json!({ "on": true, "game": 1, "region": "America", "settings": {}, "saved": null, "run": null });
+    let said = |ending: &str, text: &str| {
+        let compile = if ending == "lua" { lua::compile } else { rhai::compile };
+        let script = compile("a_slip", &format!("s.{ending}"), text, &this).map_err(|e| format!("compile: {e}"));
+        script.and_then(|s| s.call("desktop_entered", json!({ "first": true }), this.clone())).err().unwrap()
+    };
+    let e = said("lua", "function desktop_entered(e)\n  local x = e.last.part\nend");
+    assert!(e.starts_with("s.lua:2: "), "{e}");
+    let e = said("lua", "function desktop_entered(e)\n\n  use_item('orb', 2)\nend");
+    assert!(e.starts_with("s.lua:3: use_item: invalid type"), "{e}");
+    let e = said("lua", "function desktop_entered(e)\n  x = = 2\nend");
+    assert!(e.starts_with("compile: s.lua:2: "), "{e}");
+    let e = said("rhai", "fn desktop_entered(e) {\n  e.last;\n}");
+    assert!(e.starts_with("s.rhai: ") && e.contains("line 2"), "{e}");
+    let e = said("rhai", "fn desktop_entered(e) {\n  let x = ;\n}");
+    assert!(e.starts_with("compile: s.rhai: ") && e.contains("line 2"), "{e}");
+}
+
+/// A table with words for keys is gone through in one order, run after run.
+#[test]
+fn a_table_keeps_its_order() {
+    let words = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau";
+    let script = format!(
+        "function desktop_entered(e)
+            local t, order = {{}}, {{}}
+            for w in string.gmatch('{words}', '%a+') do t[w] = #w end
+            for w in pairs(t) do order[#order + 1] = w end
+            this.saved = table.concat(order, ' ')
+        end"
+    );
+    let f = Folder::new();
+    f.rule("orders_a", "lua", &script).rule("orders_b", "lua", &script).sound();
+    let order = |id| {
+        let mut b = book(id, &[]);
+        told(&mut b, &entered());
+        saved(&b, id).as_str().unwrap().to_string()
+    };
+    assert_eq!(order("orders_a"), order("orders_b"));
+    // Of a run of the program long ago: the hashes have no seed.
+    assert_eq!(order("orders_a"), ORDER);
+}
+
+/// [`a_table_keeps_its_order`]'s words as Luau's hashes put them.
+const ORDER: &str = "beta sigma eta zeta lambda nu iota theta pi tau kappa gamma rho epsilon omicron xi alpha mu delta";
+
+#[test]
+fn a_fault_is_said_and_nothing_registered() {
+    let rule = |more: &str| {
+        format!(
+            "api = 1\nname = \"M\"\n[[rule]]\nid = \"faulty\"\nname = \"F\"\nabout = \"f\"\nscript = \"s.lua\"\n{more}"
+        )
+    };
+    let sound = "function desktop_entered(e) end";
+    let fault = |manifest: &str, script: &str| {
+        let f = Folder::new();
+        f.put("m/mod.toml", manifest).put("m/s.lua", script);
+        f.fault()
+    };
+    let begins = |said: String, want: &str| assert!(said.starts_with(want), "{said}\nnot {want}");
+    begins(
+        fault("api = 2\nshape = \"new\"", ""),
+        "it is made for a later piney apples (its api is 2, this program's 1)",
+    );
+    begins(fault("api = 1\nname = ", ""), "mod.toml: line 2: ");
+    begins(fault("api = 1\nname = \"M\"\nrule = []", ""), "mod.toml: it has no [[rule]]");
+    begins(fault(&rule("colour = 1"), sound), "mod.toml: line 8: unknown field `colour`");
+    let setting = "[[rule.setting]]\nname = \"n\"\nlabel = \"N\"\nhelp = \"n\"\n";
+    begins(fault(&rule(setting), sound), "mod.toml: faulty's setting n wants one of switch, number and choice");
+    let number = format!("{setting}number = {{ default = 9, from = 0, to = 5 }}");
+    begins(fault(&rule(&number), sound), "faulty's setting n could not be set");
+    let out = |path: &str| rule("").replace("s.lua", path);
+    begins(fault(&out("../s.lua"), sound), "mod.toml: the script ../s.lua is not in the mod's folder");
+    begins(fault(&out("/etc/s.lua"), sound), "mod.toml: the script /etc/s.lua is not in the mod's folder");
+    begins(fault(&out("s.py"), sound), "mod.toml: the script s.py is neither .lua nor .rhai");
+    begins(fault(&out("t.lua"), sound), "it has no t.lua");
+    begins(
+        fault(&rule(""), "function arrives(e) end"),
+        "s.lua has a function for none of the hooks (dungeon_entered, ",
+    );
+    begins(fault(&rule(""), "\u{1b}Lua"), "s.lua:1: ");
+    begins(fault(&rule("").replace("faulty", "two words"), sound), "two words is no id for a rule");
+    begins(fault(&rule("").replace("faulty", portals_shown::ID), sound), "a rule portals_shown is registered already");
+    let f = Folder::new();
+    f.put("m/readme.txt", "").put(".hidden/readme.txt", "").put("loose.txt", "");
+    begins(f.fault(), "it has no mod.toml");
+    assert!(piney_rules::find("faulty").is_none());
+}
+
+/// Two mods with one rule: the first by its folder's name has it, and of the
+/// other nothing is taken.
+#[test]
+fn the_first_folder_has_an_id() {
+    let f = Folder::new();
+    let two = |a: &str, b: &str| {
+        let rule = |id| format!("[[rule]]\nid = \"{id}\"\nname = \"R\"\nabout = \"r\"\nscript = \"s.lua\"\n");
+        format!("api = 1\nname = \"M\"\n{}{}", rule(a), rule(b))
+    };
+    let script = "function room_left(e) end function map_drawn(e) end function helper(e) end";
+    f.put("b/mod.toml", &two("only_b", "shared")).put("b/s.lua", script);
+    f.put("a/mod.toml", &two("shared", "only_a")).put("a/s.lua", script);
+    f.put("c/mod.toml", &two("twice", "twice")).put("c/s.lua", script);
+    let mods = all_of(&f.0);
+    let ids: Vec<_> = mods.iter().map(|m| m.rules.iter().map(|r| r.id).collect::<Vec<_>>()).collect();
+    assert_eq!(ids, [vec!["shared", "only_a"], vec![], vec![]]);
+    assert_eq!(mods[1].fault.as_ref().unwrap().to_string(), "a rule shared is registered already");
+    assert_eq!(mods[2].fault.as_ref().unwrap().to_string(), "a rule twice is registered already");
+    assert!(piney_rules::find("only_b").is_none() && piney_rules::find("twice").is_none());
+    assert_eq!(piney_rules::find("shared").unwrap().manifest().hooks, [HookKind::RoomLeft, HookKind::MapDrawn]);
+}
+
+/// What a script costs at the hooks told every frame, for docs/port/mods.md:
+/// a name of a list with a full bag, and a map with 60 marks. Run by hand
+/// (`--release -- --ignored --nocapture`).
+#[test]
+#[ignore = "a measurement"]
+fn what_a_call_costs() {
+    use piney_rules::hook::{Item, ItemNamed, Wearer};
+    let f = Folder::new();
+    let lua = "function item_named(e)
+            local best = 0
+            for _, i in e.bag do best = math.max(best, i.adds.physical.attack) end
+            if e.item.adds.physical.attack >= best then colour({ 0, 128, 0 }) end
+        end
+        function map_drawn(e)
+            for i, mark in e.hidden do if mark.what == 'Thing' then reveal(i) end end
+        end";
+    let rhai = "fn item_named(e) {
+            let best = 0;
+            for i in e.bag { if i.adds.physical.attack > best { best = i.adds.physical.attack; } }
+            if e.item.adds.physical.attack >= best { colour([0, 128, 0]); }
+        }
+        fn map_drawn(e) { for (mark, i) in e.hidden { if type_of(mark) == \"map\" { reveal(i); } } }";
+    f.rule("cost_lua", "lua", lua).rule("cost_rhai", "rhai", rhai);
+    f.sound();
+    let item = Item { cat: 1, id: 4, level: 7, ..Item::default() };
+    let wearers = (0..3).map(|member| Wearer { member, weapon: 1, weight: 3, worn: vec![item; 5] }).collect();
+    let named = ItemNamed { menu: 5, item, greyed: false, member: None, worn: false, wearers, bag: vec![item; 40] };
+    let hidden = marks().into_iter().cycle().take(60).collect();
+    let hooks =
+        [("item_named", Hook::ItemNamed(named)), ("map_drawn", Hook::MapDrawn(MapDrawn { map: Map::Field, hidden }))];
+    for id in ["cost_lua", "cost_rhai"] {
+        for (name, hook) in &hooks {
+            let (mut b, mut save) = (book(id, &[]), SaveData::new());
+            let start = std::time::Instant::now();
+            for _ in 0..2000 {
+                assert!(!b.hook(Volume::Inf, hook, &mut save).is_empty());
+            }
+            println!("{id} {name}: {:.0} us", start.elapsed().as_secs_f64() * 1e6 / 2000.0);
+        }
+    }
+}

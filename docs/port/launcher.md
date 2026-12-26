@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774
 ---
 
 # piney-apples, the player's launcher
@@ -108,6 +108,7 @@ the second and third. Inside the folder (`home::Places`):
 | `data/<image>-<size hex>/` | a disc image's port data, when one is played without a build | the game |
 | `memcard/slot1/` | the memory card a build's game plays with | the game |
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
+| `mods/` | the player's mods, a folder each ([mods.md](mods.md)); made by **Open mods folder** | the player |
 | `padlogs/` | the console's `pad_log` recordings | the game |
 | `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/` .. `quarantine-jp/`) | the game |
 | `console_history.txt` | the console's typed lines | the game |
@@ -610,8 +611,8 @@ file); Saves and Updates still change.
 ## Rules
 
 The **Rules** page (`app/rules_page.rs`, `--page rules`, between Saves and
-Settings) lists every rule the game knows (`piney_rules::all()`: the bundled
-ones, later a mod's) from its manifest: a row each with its name, its line
+Settings) lists every rule the game knows (`piney_rules::all()`), the bundled
+ones first, from its manifest: a row each with its name, its line
 and its switch, then, set in under it, a row per setting of its own: a switch,
 a number between two arrows, or a choice's names side by side, by the widgets of
 the Settings page. Left and Right step it, A goes round, a click sets it. While the
@@ -624,6 +625,12 @@ the next time a game starts. **Reset to defaults** (shown while any rule is
 set) takes every rule's line out. Like the game's settings the rows wait
 while a game runs. The page replaced the Gameplay rows Dungeons remember
 and Helba's mail had in 0.1.13 and 0.1.14.
+
+Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
+read as the launcher starts: **Open mods folder**
+(`piney-apples-data/mods`, made when it is not there), then each mod with its
+name, version, author and line over its rules' rows. A mod that could not be
+loaded says "Not loaded:" and why in their place.
 
 ![The Rules page: the rules with their switches, and Upgrade hints' three settings under it, going by stats, the pad's focus on Lesser pieces too](../images/launcher/rules.png)
 
@@ -884,7 +891,8 @@ file (named Piney Apples), the icon (drawn for the project, `piney-apples.svg`
 and a 256px PNG) and the licences, and nothing else; its root is 0755 (mktemp's
 0700 left it closed to every user but root). The release build (Ubuntu 22.04,
 libwebp static) needs only `libasound.so.2`, `libudev.so.1`,
-`libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libgcc_s`, `libm` and `libc`,
+`libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libstdc++.so.6` (Luau's, for
+mods), `libgcc_s`, `libm` and `libc`,
 and opens the Vulkan loader, Wayland and the X11 libraries itself: all in
 SteamOS 3's base system and on any desktop. 0.1.11 carried Ubuntu 22.04's
 libxkbcommon 1.4 for the AppImage catalog's test system, which has no

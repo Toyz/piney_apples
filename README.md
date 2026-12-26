@@ -348,7 +348,8 @@ it, delete both.
 - **Rules**: the port's optional rules, each with a switch and a line
   saying what it changes: Dungeons remember, Helba's mail, Fortune Wire at
   hand. Off plays as the PS2 game did; a change takes effect the next time
-  a game starts. Rules from mods will be listed here too.
+  a game starts. The rules of your mods are listed under them (**Open mods
+  folder**).
 - **Logs**: each game, build and launcher run writes a log to
   `piney-apples-data/logs` (Logs and help, **Open logs folder**).
 
@@ -466,8 +467,9 @@ piney-apples, and whether the discs were just built.
 
 On Linux the program uses only the system's own libraries, which a desktop
 already has: the Vulkan loader and driver, Wayland or X11, `libxkbcommon`,
-ALSA (`libasound.so.2`, which PipeWire and PulseAudio provide) and udev
-(`libudev.so.1`, for gamepads), on glibc 2.35 or later (Ubuntu 22.04,
+ALSA (`libasound.so.2`, which PipeWire and PulseAudio provide), udev
+(`libudev.so.1`, for gamepads) and the C++ library (`libstdc++.so.6`, which
+the graphics drivers need too), on glibc 2.35 or later (Ubuntu 22.04,
 Debian 12, Fedora 36, SteamOS 3 and newer). The AppImage holds the program
 and nothing else.
 
@@ -548,8 +550,12 @@ them and build on them. You do not have to patch a binary.
   out and back in no longer refills them. The memory is kept beside the
   save, never in it: [docs/port/no-cheese.md](docs/port/no-cheese.md).
   It is a rule on the port's rule hooks, as Helba's mail is
-  ([docs/port/rules.md](docs/port/rules.md)): the start of rules that mods
-  can add.
+  ([docs/port/rules.md](docs/port/rules.md)).
+- **Mods.** Rules of your own, written as small scripts in Lua or Rhai in a
+  folder beside the program: a script is told when something happens in the
+  game and answers with something to do. They work in every volume, and with
+  save states and the rewind. How to write one, with every hook and action:
+  [docs/port/mods.md](docs/port/mods.md); three to start from: [mods/](mods).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest

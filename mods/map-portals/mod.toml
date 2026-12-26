@@ -1,0 +1,17 @@
+api = 1
+name = "Map portals"
+version = "1.0"
+author = "piney apples"
+about = "The bundled rule Portals shown, written as a mod: a view read, a setting asked, an action done."
+
+[[rule]]
+id = "map_portals"
+name = "Map portals"
+about = "a field's map shows its magic portals without a Fairy's Orb"
+script = "portals.lua"
+
+[[rule.setting]]
+name = "dungeons"
+label = "In dungeons too"
+help = "a dungeon's map shows the portals of the rooms you have not entered yet"
+switch = false

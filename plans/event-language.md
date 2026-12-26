@@ -182,33 +182,25 @@ rest.
 - A mod never touches the player's discs or the build's own data; the
   original scripts are always there to fall back to.
 
-### Rule hooks, and the bundled plugins
+### Rule hooks, and the bundled rules
 
-The hooks exist (worklog 658, docs/port/rules.md): `crates/piney-rules`,
-a `Rule` trait that takes plain views and returns actions, its state kept
-by the port in a per-slot sidecar (`dhdataNN.rules`), save states and
-their files, the rewind ring, and the pad log's `rule` lines, so
-`--replay` reproduces it. Dungeon hooks (entered after the setters, may
-remove placed objects and set a room's breakables; room left; dungeon
-left; statue opened) and mail hooks (game started or carried, desktop
-entered, mail sent, read and replied; actions deliver a rule's own mail
-into a port slot the layer hands out, and mark it read). Two rules are
-bundled on them: "Dungeons remember" (worklog 653, off by default) and
-Old Worlds, Helba's mail (on). The 653 tests hold unchanged; with no rule
-on the game is main's.
+Built. The hooks (worklog 658, docs/port/rules.md) are `crates/piney-rules`:
+a `Rule` trait that takes plain views and returns actions, its state kept by
+the port in a per-slot sidecar (`dhdataNN.rules`), save states and their
+files, the rewind ring, and the pad log's `rule` lines, so `--replay`
+reproduces it. With no rule on the game is main's.
 
-What remains for mods to add rules of their own:
-- **Loading**: rules from the mods folder beside the build, by id, with
-  load order between rules that answer the same hook, reported, not
-  guessed.
-- **Sandboxing**: a WASM (or script) host behind `impl Rule`: views,
-  `Cx` and the state's JSON text in, actions and text out; a fuel or
-  time limit per call; no other way into the game.
-- **The manifest**: a file format for what `Manifest` holds (id, name,
-  hooks, settings, carries), read before the module runs, so the
-  Settings page and the console know a rule without running it.
-- More hooks as rules need them (a battle's start and end, an area
-  entered, an item taken), each with the no-rule-on check.
+Mods add rules of their own (worklog 774, docs/port/mods.md): a mods folder
+beside the build, `mod.toml` for what `Manifest` holds, scripts in Lua
+(Luau) or Rhai behind one `impl Rule` (`crates/piney-mods`), a count of steps
+for each call and no other way into the game. Rules that answer one hook are
+heard in the order of their folders' names. A mod's events (`.evl`, above)
+can go in the same folder, named in the same manifest.
+
+What remains:
+- More hooks as rules need them (a battle's start and end, an item taken),
+  each with the no-rule-on check.
+- A WASM host, if a script is ever too slow or too small.
 
 ## Testing
 

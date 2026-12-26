@@ -1,0 +1,126 @@
+//! Mods: rules of a player's own (docs/port/mods.md). A mod is a folder in
+//! the mods folder with a `mod.toml` that says what it is and the scripts of
+//! its rules, in Lua or Rhai by the file's ending. A script's rule is a rule
+//! like any other ([`piney_rules::Rule`]): the hooks it has a function for
+//! reach it with their view, what it answers are the same actions, its state
+//! is the port's to keep. It has nothing else in reach: no file, no clock,
+//! no chance, and a bound on its work and its memory.
+// A library reports through its caller, never on stdout.
+#![deny(clippy::print_stdout)]
+#![forbid(unsafe_code)]
+
+mod actions;
+mod fault;
+mod lua;
+mod manifest;
+mod rhai;
+mod room;
+mod script;
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use std::path::Path;
+use std::sync::OnceLock;
+
+pub use fault::Fault;
+use piney_rules::{Manifest, Rule};
+
+/// What scripts are written against: the hooks' views, `this` and the
+/// actions. A mod names the one it was made for (`api` in its manifest);
+/// one made for a later one is refused.
+pub const API: u32 = 1;
+
+/// The file that makes a folder a mod.
+pub const MANIFEST: &str = "mod.toml";
+
+/// A mod of the mods folder, loaded or not.
+#[derive(Debug)]
+pub struct Mod {
+    /// Its folder's name, by which mods are ordered.
+    pub folder: String,
+    /// What its manifest says; its folder's name for one that cannot be read.
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub about: String,
+    /// Its rules, in its manifest's order; none unless all of it is sound.
+    pub rules: Vec<&'static Manifest>,
+    pub fault: Option<Fault>,
+}
+
+/// Its line in a log: what it is and its rules, or why it is not loaded.
+impl std::fmt::Display for Mod {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Mod { folder, name, version, .. } = self;
+        match &self.fault {
+            Some(fault) => write!(f, "mod {folder} is not loaded: {fault}"),
+            None => {
+                let rules: Vec<_> = self.rules.iter().map(|r| r.id).collect();
+                write!(f, "mod {folder}: {name} {version}, rules: {}", rules.join(", "))
+            }
+        }
+    }
+}
+
+static LOADED: OnceLock<Vec<Mod>> = OnceLock::new();
+
+/// The mods of `dir`, read and their rules registered, in their folders'
+/// order (so a hook reaches them in it): once for a run of the program,
+/// before anything asks which rules there are.
+pub fn load(dir: &Path) -> &'static [Mod] {
+    LOADED.get_or_init(|| {
+        let mods = all_of(dir);
+        for m in &mods {
+            match m.fault {
+                None => tracing::info!("{m}"),
+                Some(_) => tracing::warn!("{m}"),
+            }
+        }
+        mods
+    })
+}
+
+/// What [`load`] found; nothing before it.
+pub fn loaded() -> &'static [Mod] {
+    LOADED.get().map_or(&[], Vec::as_slice)
+}
+
+/// The folders of `dir`, each read and registered. A folder whose name
+/// begins with a dot is left alone.
+fn all_of(dir: &Path) -> Vec<Mod> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut folders: Vec<String> = entries
+        .filter_map(|e| e.ok().filter(|e| e.path().is_dir())?.file_name().into_string().ok())
+        .filter(|name| !name.starts_with('.'))
+        .collect();
+    folders.sort();
+    folders.into_iter().map(|name| one(&dir.join(&name), name)).collect()
+}
+
+/// The mod in `dir`: all of its rules registered, or none and why.
+fn one(dir: &Path, folder: String) -> Mod {
+    let mut m = Mod {
+        name: folder.clone(),
+        folder,
+        version: String::new(),
+        author: String::new(),
+        about: String::new(),
+        rules: Vec::new(),
+        fault: None,
+    };
+    let read = manifest::read(dir).and_then(|said| {
+        (m.name, m.version, m.author, m.about) = (said.name, said.version, said.author, said.about);
+        let rules = said.rule.into_iter().map(|r| script::Script::of(dir, r)).collect::<Result<Vec<_>, _>>()?;
+        // A rule is for as long as the program runs, as the bundled ones are.
+        let rules: Vec<&'static dyn Rule> = rules.into_iter().map(|r| &*Box::leak(Box::new(r)) as _).collect();
+        piney_rules::register_all(&rules)?;
+        Ok(rules.iter().map(|r| r.manifest()).collect())
+    });
+    match read {
+        Ok(rules) => m.rules = rules,
+        Err(fault) => m.fault = Some(fault),
+    }
+    m
+}

@@ -215,6 +215,8 @@ pub(crate) fn first_size(screen: Option<(f32, f32)>) -> (f32, f32) {
 
 fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
     let unwritable = config::writable(&places.root).err();
+    // Before the settings are read: a rule's line is taken once it is there.
+    piney_mods::load(&places.mods());
     gpui_platform::application().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
         // 1180 by 760, or less on a smaller screen (a Steam Deck desktop

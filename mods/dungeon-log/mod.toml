@@ -1,0 +1,18 @@
+api = 1
+name = "Dungeon log"
+version = "1.0"
+author = "piney apples"
+about = "Counts the dungeons you come out of and mails you about it: a rule that remembers."
+
+[[rule]]
+id = "dungeon_log"
+name = "Dungeon log"
+about = "a mail each time you have come out of so many more dungeons"
+script = "log.lua"
+carries = true
+
+[[rule.setting]]
+name = "every"
+label = "Dungeons to a mail"
+help = "how many dungeons lie between two mails"
+number = { default = 10, from = 5, to = 100, step = 5 }

@@ -47,8 +47,12 @@ pub struct Manifest {
 }
 
 impl Manifest {
-    /// Every setting has a name of its own, one word, and takes its default.
+    /// Its id is one word, and every setting has a name of its own, one word
+    /// too, and takes its default.
     fn check(&self) -> Result<(), RuleError> {
+        if !setting::is_word(self.id) {
+            return Err(RuleError::BadId(self.id));
+        }
         let sound = |(i, s): (usize, &Setting)| s.is_sound() && self.settings[..i].iter().all(|o| o.name != s.name);
         match self.settings.iter().enumerate().find(|&s| !sound(s)) {
             Some((_, s)) => Err(RuleError::BadSetting { rule: self.id, setting: s.name }),
@@ -225,15 +229,24 @@ pub trait Rule: Sync + Send {
 /// Rules registered beside the bundled ones (a host's, a test's).
 static REGISTERED: RwLock<Vec<&'static dyn Rule>> = RwLock::new(Vec::new());
 
-/// A rule added to the registry; refused when its id is taken or one of
-/// its settings could not be set.
+/// A rule added to the registry, as [`register_all`] does.
 pub fn register(rule: &'static dyn Rule) -> Result<(), RuleError> {
-    let m = rule.manifest();
-    if find(m.id).is_some() {
-        return Err(RuleError::Taken(m.id));
+    register_all(&[rule])
+}
+
+/// Rules added to the registry in this order, or none of them: refused when
+/// an id is taken or is no word, or a setting could not be set.
+pub fn register_all(rules: &[&'static dyn Rule]) -> Result<(), RuleError> {
+    let mut registered = REGISTERED.write().unwrap_or_else(PoisonError::into_inner);
+    let mut ids: Vec<&str> = bundled::ALL.iter().chain(registered.iter()).map(|r| r.manifest().id).collect();
+    for m in rules.iter().map(|r| r.manifest()) {
+        m.check()?;
+        if ids.contains(&m.id) {
+            return Err(RuleError::Taken(m.id));
+        }
+        ids.push(m.id);
     }
-    m.check()?;
-    REGISTERED.write().unwrap_or_else(PoisonError::into_inner).push(rule);
+    registered.extend(rules);
     Ok(())
 }
 

@@ -16,15 +16,21 @@ mod spdx;
 
 /// What a crate's own licence field does not say: the library or data
 /// inside it, and the licence that adds.
-const INSIDE: [(&str, &str, &str); 7] = [
+const INSIDE: [(&str, &str, &str); 8] = [
     ("freetype-sys", "FreeType, copyright The FreeType Project (www.freetype.org)", "FTL"),
     ("gilrs", "SDL_GameControllerDB", "Zlib"),
     ("hidapi", "the hidapi C library", "BSD-3-Clause"),
     ("libwebp-sys2", "libwebp", "BSD-3-Clause"),
+    ("luau0-src", "Luau, copyright Roblox Corporation, and the Lua it is made from, copyright Lua.org, PUC-Rio", "MIT"),
     ("wayland-protocols", "the Wayland protocol files", "MIT"),
     ("wayland-protocols-plasma", "KDE's Wayland protocol files, some of them under the LGPL", "LGPL-2.1-or-later"),
     ("zstd-sys", "Zstandard", "BSD-3-Clause"),
 ];
+
+/// Crates only a build script uses, whose library it compiles into the
+/// program all the same (`mlua-sys` builds Luau from this one): `cargo tree`
+/// leaves them out of what is built in.
+const LINKED: [&str; 1] = ["luau0-src"];
 
 /// The GPL's text where a library inside a crate offers it beside the
 /// licence taken, file by file: a rule on names or texts would also leave
@@ -159,7 +165,8 @@ fn crates(here: &Path, texts: &mut Texts, standard: &Standard) -> Result<Vec<Par
     for p in list(&meta["packages"]) {
         let (name, offered) = (text(&p["name"]), text(&p["license"]));
         // A crate of this workspace has no source.
-        if !built.remove(&(name, text(&p["version"]))) || p["source"].is_null() {
+        let linked = LINKED.contains(&name) || built.remove(&(name, text(&p["version"])));
+        if !linked || p["source"].is_null() {
             continue;
         }
         let authors: Vec<&str> = list(&p["authors"])

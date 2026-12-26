@@ -1,6 +1,6 @@
 //! The Rules page: every rule the game knows (`piney_rules::all()`: the
-//! bundled ones, and later a mod's), each a row with its name, its line
-//! and its switch, then, set in under it, a row per setting of its own.
+//! bundled ones, then under each mod its own), each a row with its name, its
+//! line and its switch, then, set in under it, a row per setting of its own.
 //! They are the `rule.` lines of the game's `settings.toml`, read when a
 //! game starts; like the game's settings they wait while it runs. A Reset
 //! to defaults takes every rule's line out.
@@ -8,7 +8,7 @@
 use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*, px};
 use piney_rules::{Choice, Kind, Manifest, Setting, Value};
 
-use super::{Block, Focus, Launcher, Look, Target, Tone, banner, panel, widgets};
+use super::{Block, Focus, Launcher, Look, Target, Tone, banner, game_mode, panel, widgets};
 use crate::theme;
 
 /// Rule `i`'s manifest, by its place in the registry.
@@ -26,19 +26,31 @@ fn setting(i: u8, j: u8) -> Option<(&'static Manifest, &'static Setting)> {
 fn sentence(about: &str) -> String {
     let mut c = about.chars();
     let first = c.next().map(|f| f.to_uppercase().collect::<String>()).unwrap_or_default();
-    let rest: String = c.collect();
-    if rest.ends_with('.') { format!("{first}{rest}") } else { format!("{first}{rest}.") }
+    sentence_end(&(first + c.as_str()))
+}
+
+/// `s` with a full stop at its end.
+fn sentence_end(s: &str) -> String {
+    if s.ends_with('.') { s.to_string() } else { format!("{s}.") }
 }
 
 impl Launcher {
     /// The page's blocks, top to bottom.
     pub(super) fn rules_blocks(&self) -> Vec<Block> {
         let mut b = vec![Block::RulesNote];
-        for (i, r) in piney_rules::all().iter().enumerate() {
-            let Ok(i) = u8::try_from(i) else { break };
-            b.push(Block::Rule(i));
-            let own = r.manifest().settings.len().min(usize::from(u8::MAX));
-            b.extend((0..own as u8).map(|j| Block::RuleSetting(i, j)));
+        let all: Vec<&Manifest> = piney_rules::all().iter().map(|r| r.manifest()).collect();
+        let rule = |b: &mut Vec<Block>, i: usize| {
+            let Ok(place) = u8::try_from(i) else { return };
+            b.push(Block::Rule(place));
+            let own = all[i].settings.len().min(usize::from(u8::MAX));
+            b.extend((0..own as u8).map(|j| Block::RuleSetting(place, j)));
+        };
+        (0..piney_rules::bundled::ALL.len()).for_each(|i| rule(&mut b, i));
+        b.push(Block::Mods);
+        for (n, m) in (0..=u8::MAX).zip(piney_mods::loaded()) {
+            b.push(Block::Mod(n));
+            let place = |r: &&Manifest| all.iter().position(|a| a.id == r.id);
+            m.rules.iter().filter_map(place).for_each(|i| rule(&mut b, i));
         }
         b
     }
@@ -48,6 +60,8 @@ impl Launcher {
             Block::RulesNote if !self.options.rules_default() => vec![Target::RulesReset],
             Block::Rule(i) => vec![Target::Rule(i)],
             Block::RuleSetting(i, j) => vec![Target::RuleSetting(i, j)],
+            // A console's shell has no file manager.
+            Block::Mods if !game_mode() => vec![Target::OpenMods],
             _ => vec![],
         }
     }
@@ -139,6 +153,35 @@ impl Launcher {
             .into_any_element()
     }
 
+    /// The mods' heading: what they are, and the folder they go in.
+    pub(super) fn mods_heading(&self, cx: &mut Context<Self>) -> AnyElement {
+        let text = if piney_mods::loaded().is_empty() {
+            "Rules made by players. Put a mod's folder in the mods folder, then start piney apples again."
+        } else {
+            "Rules made by players, from the mods folder. A new one is read when piney apples starts."
+        };
+        let folder =
+            (!game_mode()).then(|| self.small_button(Target::OpenMods, "Open mods folder", Look::Secondary, true, cx));
+        div()
+            .flex()
+            .items_end()
+            .justify_between()
+            .gap_4()
+            .mt_5()
+            .px_1()
+            .pb_2()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .child(widgets::heading("Mods"))
+                    .child(div().text_size(px(14.)).text_color(theme::muted_light()).child(text)),
+            )
+            .children(folder)
+            .into_any_element()
+    }
+
     /// A rule's row: its name, its line, its switch.
     pub(super) fn rule_row(&self, i: u8, cx: &mut Context<Self>) -> AnyElement {
         let Some(m) = manifest(i) else { return panel().into_any_element() };
@@ -191,6 +234,35 @@ impl Launcher {
             .when(!self.game_free(), |d| d.opacity(0.5))
             .into_any_element()
     }
+}
+
+/// A mod over its rules: its name and version, who made it, its line; or
+/// why it is not loaded.
+pub(super) fn mod_row(i: u8) -> AnyElement {
+    let Some(m) = piney_mods::loaded().get(usize::from(i)) else { return div().into_any_element() };
+    let by = if m.author.is_empty() { String::new() } else { format!("by {}", m.author) };
+    let (line, colour) = match &m.fault {
+        Some(fault) => (format!("Not loaded: {}", sentence_end(&fault.to_string())), theme::warn()),
+        None => (m.about.clone(), theme::muted_light()),
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap_0p5()
+        .mt_2()
+        .px_1()
+        .pb_1()
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap_2()
+                .child(div().text_size(px(16.)).child(m.name.clone()))
+                .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(m.version.clone()))
+                .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(by)),
+        )
+        .when(!line.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(colour).child(line)))
+        .into_any_element()
 }
 
 #[cfg(test)]

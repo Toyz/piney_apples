@@ -1,0 +1,257 @@
+//! Scripts in Lua: Luau, which can stop a script at every loop and call and
+//! whose tables keep one order from run to run. A rule has an interpreter of
+//! its own; each call runs the script anew in an empty environment over the
+//! read-only libraries, so what it sets is gone afterwards.
+
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use mlua::chunk::{ChunkMode, Compiler};
+use mlua::{Function, Lua, LuaOptions, StdLib, Table, VmState};
+use serde_json::{Map, Value};
+
+use crate::actions::{FUNCTIONS, Noted};
+use crate::room::Room;
+use crate::script::{Compiled, Done, STEPS};
+
+/// The most memory a rule's interpreter may hold.
+const MEMORY: usize = 16 << 20;
+
+/// What of the libraries is taken out, beside chance (`math.random`), which
+/// a replay would not repeat: ways round the fresh environment, and what
+/// reads or runs other code.
+const TAKEN_OUT: [&str; 9] =
+    ["_G", "getfenv", "setfenv", "loadstring", "load", "require", "collectgarbage", "gcinfo", "newproxy"];
+
+struct Script {
+    lua: Lua,
+    /// The script itself, which defines its functions.
+    chunk: Function,
+    /// What a call's environment falls back on: the libraries.
+    libraries: Table,
+    functions: Vec<String>,
+    noted: Noted,
+    steps: Arc<AtomicU32>,
+    /// One call at a time.
+    turn: Mutex<()>,
+}
+
+pub(crate) fn compile(rule: &'static str, file: &str, text: &str, this: &Value) -> Result<Box<dyn Compiled>, String> {
+    let noted = Noted::default();
+    let made = || -> mlua::Result<Script> {
+        let lua = Lua::new_with(
+            StdLib::TABLE | StdLib::STRING | StdLib::UTF8 | StdLib::BIT | StdLib::MATH,
+            LuaOptions::new(),
+        )?;
+        lua.set_memory_limit(MEMORY)?;
+        let steps = Arc::new(AtomicU32::new(0));
+        let taken = Arc::clone(&steps);
+        lua.set_interrupt(move |_| {
+            if taken.fetch_add(1, Ordering::Relaxed) < STEPS {
+                Ok(VmState::Continue)
+            } else {
+                Err(mlua::Error::runtime("stopped: it does too much, or never ends"))
+            }
+        });
+        open(&lua, rule, &noted)?;
+        lua.sandbox(true)?;
+        let placed = |e| match e {
+            mlua::Error::SyntaxError { message, .. } => {
+                mlua::Error::runtime(format!("{file}:{}", message.trim_start_matches(':')))
+            }
+            e => e,
+        };
+        let code = Compiler::new().compile(text).map_err(placed)?;
+        let chunk = lua.load(code).set_mode(ChunkMode::Binary).set_name(format!("={file}")).into_function()?;
+        let libraries = lua.create_table()?;
+        libraries.raw_set("__index", lua.globals())?;
+        libraries.raw_set("__metatable", false)?;
+        libraries.set_readonly(true);
+        let mut script = Script {
+            lua,
+            chunk,
+            libraries,
+            functions: Vec::new(),
+            noted: noted.clone(),
+            steps,
+            turn: Mutex::default(),
+        };
+        // Run once, as in a new game, for the functions it has.
+        let env = script.run(this)?;
+        for pair in env.pairs::<String, mlua::Value>() {
+            if let Ok((name, mlua::Value::Function(_))) = pair {
+                script.functions.push(name);
+            }
+        }
+        Ok(script)
+    };
+    let script = made().map_err(|e| said(&e))?;
+    script.noted.take();
+    Ok(Box::new(script))
+}
+
+/// The script's own functions and `print` put beside the libraries, and what
+/// it may not have taken out.
+fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
+    let globals = lua.globals();
+    for name in TAKEN_OUT {
+        globals.raw_set(name, mlua::Value::Nil)?;
+    }
+    let math: Table = globals.get("math")?;
+    math.raw_set("random", mlua::Value::Nil)?;
+    math.raw_set("randomseed", mlua::Value::Nil)?;
+    for f in &FUNCTIONS {
+        let noted = noted.clone();
+        let call = lua.create_function(move |_, given: mlua::Variadic<mlua::Value>| {
+            let error = |why| Err(mlua::Error::runtime(why));
+            if given.len() != f.takes {
+                return error(format!("{} takes {}, not {}", f.name, f.takes, given.len()));
+            }
+            let mut plain = Vec::with_capacity(given.len());
+            for v in given.iter() {
+                plain.push(value(v, 0, &mut noted.held().room).map_err(mlua::Error::runtime)?);
+            }
+            // Lua counts a list from 1.
+            if let (true, Some(place)) = (f.place, plain[0].as_u64()) {
+                plain[0] = place.checked_sub(1).ok_or_else(|| mlua::Error::runtime("a list begins at 1"))?.into();
+            }
+            f.call(&noted, plain).or_else(error)
+        })?;
+        globals.raw_set(f.name, call)?;
+    }
+    globals.raw_set("coord", lua.create_function(|_, bits: u32| Ok(f32::from_bits(bits)))?)?;
+    let print = lua.create_function(move |_, said: mlua::Variadic<mlua::Value>| {
+        let words = said.iter().map(mlua::Value::to_string).collect::<mlua::Result<Vec<_>>>()?;
+        crate::script::print(rule, &words.join(" "));
+        Ok(())
+    })?;
+    globals.raw_set("print", print)
+}
+
+impl Script {
+    /// The script run in an environment of its own with `this` in it, which
+    /// it leaves its functions in.
+    fn run(&self, this: &Value) -> mlua::Result<Table> {
+        self.steps.store(0, Ordering::Relaxed);
+        let env = self.lua.create_table()?;
+        env.set_metatable(Some(self.libraries.clone()))?;
+        env.raw_set("this", plain(&self.lua, this)?)?;
+        self.chunk.set_environment(env.clone())?;
+        self.chunk.call::<()>(())?;
+        Ok(env)
+    }
+}
+
+impl Compiled for Script {
+    fn functions(&self) -> &[String] {
+        &self.functions
+    }
+
+    fn call(&self, name: &str, view: Value, this: Value) -> Result<Done, String> {
+        let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
+        self.noted.take();
+        let called = || -> mlua::Result<Table> {
+            let env = self.run(&this)?;
+            // Held here: the script may give its `this` another table.
+            let own: Table = env.raw_get("this")?;
+            env.raw_get::<Function>(name)?.call::<()>(plain(&self.lua, &view)?)?;
+            Ok(own)
+        };
+        let own = called().map_err(|e| said(&e))?;
+        let kept = |key: &str| {
+            let v = own.raw_get::<mlua::Value>(key).map_err(|e| said(&e))?;
+            value(&v, 0, &mut self.noted.held().room).map_err(|e| format!("this.{key}: {e}"))
+        };
+        Ok(Done { saved: kept("saved")?, run: kept("run")?, actions: self.noted.take() })
+    }
+}
+
+/// An error's first line: the file, the line in it and what is wrong.
+fn said(e: &mlua::Error) -> String {
+    let words = match e {
+        mlua::Error::CallbackError { cause, traceback } => {
+            // Where the script called it: the traceback's first line in it,
+            // `s.lua:3: in function 'arrived'`.
+            let at = traceback.lines().map(str::trim).find(|l| l.contains(".lua")).unwrap_or_default();
+            format!("{}: {}", at.split(": ").next().unwrap_or_default(), said(cause))
+        }
+        mlua::Error::RuntimeError(s) | mlua::Error::MemoryError(s) => s.clone(),
+        e => e.to_string(),
+    };
+    words.lines().next().unwrap_or_default().to_string()
+}
+
+/// A plain value as Lua has it; nothing is nil.
+fn plain(lua: &Lua, v: &Value) -> mlua::Result<mlua::Value> {
+    Ok(match v {
+        Value::Null => mlua::Value::Nil,
+        Value::Bool(b) => mlua::Value::Boolean(*b),
+        Value::Number(n) => mlua::Value::Number(n.as_f64().unwrap_or(0.0)),
+        Value::String(s) => mlua::Value::String(lua.create_string(s)?),
+        Value::Array(all) => {
+            let t = lua.create_table_with_capacity(all.len(), 0)?;
+            for (i, v) in all.iter().enumerate() {
+                t.raw_set(i + 1, plain(lua, v)?)?;
+            }
+            mlua::Value::Table(t)
+        }
+        Value::Object(all) => {
+            let t = lua.create_table_with_capacity(0, all.len())?;
+            for (k, v) in all {
+                t.raw_set(k.as_str(), plain(lua, v)?)?;
+            }
+            mlua::Value::Table(t)
+        }
+    })
+}
+
+/// A Lua value as a plain one. A table is a list when its keys are 1, 2, 3
+/// ..., else its keys are all words.
+fn value(v: &mlua::Value, deep: usize, room: &mut Room) -> Result<Value, String> {
+    room.value(deep)?;
+    Ok(match v {
+        mlua::Value::Nil => Value::Null,
+        mlua::Value::Boolean(b) => (*b).into(),
+        mlua::Value::Integer(n) => (*n).into(),
+        mlua::Value::Number(n) => number(*n)?,
+        mlua::Value::String(s) => room.text(&s.to_str().map_err(|_| "text that is not UTF-8")?)?.into(),
+        mlua::Value::Table(t) => table(t, deep, room)?,
+        other => return Err(format!("a {} cannot be kept or handed over", other.type_name())),
+    })
+}
+
+/// A whole number, as nearly all are, or a fraction.
+fn number(n: f64) -> Result<Value, String> {
+    const WHOLE: f64 = 9_007_199_254_740_992.0;
+    if n.fract() == 0.0 && n.abs() <= WHOLE {
+        return Ok((n as i64).into());
+    }
+    serde_json::Number::from_f64(n).map(Value::Number).ok_or_else(|| format!("{n} is no number to keep"))
+}
+
+fn table(t: &Table, deep: usize, room: &mut Room) -> Result<Value, String> {
+    let count = t.raw_len();
+    let (mut list, mut fields) = (vec![Value::Null; count], Map::new());
+    for pair in t.pairs::<mlua::Value, mlua::Value>() {
+        let (k, v) = pair.map_err(|e| said(&e))?;
+        let v = value(&v, deep + 1, room)?;
+        let place = match &k {
+            mlua::Value::Integer(n) => usize::try_from(*n).ok(),
+            mlua::Value::Number(n) if n.fract() == 0.0 && *n >= 1.0 => Some(*n as usize),
+            _ => None,
+        };
+        match (&k, place) {
+            (_, Some(n)) if (1..=count).contains(&n) => list[n - 1] = v,
+            (mlua::Value::String(s), _) => {
+                let key = room.text(&s.to_str().map_err(|_| "a key that is not UTF-8")?)?;
+                fields.insert(key, v);
+            }
+            _ => return Err("a table's keys are 1, 2, 3 ... or words (tostring makes a number one)".into()),
+        }
+    }
+    match (count, fields.is_empty()) {
+        (0, false) => Ok(Value::Object(fields)),
+        (_, true) => Ok(Value::Array(list)),
+        _ => Err("a table is a list or has words for keys, not both".into()),
+    }
+}

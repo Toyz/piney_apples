@@ -63,21 +63,25 @@ pub struct Choice {
     pub label: &'static str,
 }
 
+/// Whether a settings line can name it.
+pub(crate) fn is_word(s: &str) -> bool {
+    !s.is_empty() && !s.contains(|c: char| c.is_whitespace() || "=.#\"".contains(c))
+}
+
 impl Setting {
     /// Whether a line can set it: its name is one word, and every value it
     /// offers is read back as itself.
     pub(crate) fn is_sound(&self) -> bool {
-        let word = |s: &str| !s.is_empty() && !s.contains(|c: char| c.is_whitespace() || "=.#\"".contains(c));
         let kind = match self.kind {
             Kind::Switch(_) => true,
             Kind::Number { from, to, step, .. } => from < to && step > 0,
             Kind::Choice(all) => {
                 let own = |i: usize| all[..i].iter().all(|c| c.name != all[i].name);
-                let read = |c: &Choice| word(c.name) && matches!(Value::parse(c.name), Value::Word(_));
+                let read = |c: &Choice| is_word(c.name) && matches!(Value::parse(c.name), Value::Word(_));
                 all.len() > 1 && all.iter().all(read) && (0..all.len()).all(own)
             }
         };
-        word(self.name) && kind && self.kind.takes(&self.kind.default_value())
+        is_word(self.name) && kind && self.kind.takes(&self.kind.default_value())
     }
 }
 

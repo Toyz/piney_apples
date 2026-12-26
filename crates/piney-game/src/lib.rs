@@ -1713,6 +1713,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // The settings' flags, over the file's for this run.
     let mut over = settings::Settings::default();
     let mut pad_log: Option<String> = None;
+    let mut mods: Option<PathBuf> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -1783,6 +1784,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--no-events" => scripts = false,
             "--mute" => mute = true,
             "--pad-log" => pad_log = args.next(),
+            "--mods" => mods = args.next().map(PathBuf::from),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1797,7 +1799,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "-V" | "--version" => return ExitCode::SUCCESS,
             "-h" | "--help" => {
                 println!(
-                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--import-card PATH] [--version]",
+                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--mods DIR] [--import-card PATH] [--version]",
                     settings::cli::usage()
                 );
                 println!(
@@ -2018,6 +2020,16 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // the file alone and takes the defaults, under the flags.
     let windowed = !(shot.is_some() || shot_bare || webp_out.is_some());
     let settings_path = windowed.then(settings::path).flatten();
+    // The player's mods, before anything asks which rules there are; a
+    // headless run has none but those it is told of.
+    if let Some(dir) = mods.as_ref().filter(|dir| !dir.is_dir()) {
+        eprintln!("--mods {}: no such folder", dir.display());
+        return ExitCode::FAILURE;
+    }
+    let mods = mods.or_else(|| Some(piney_data::home::places().filter(|_| windowed)?.mods()));
+    if let Some(dir) = mods {
+        piney_mods::load(&dir);
+    }
     let file = settings_path.as_deref().and_then(settings::Settings::load);
     let run = file.unwrap_or_default().with(&over);
     let rule_lines = settings_path
@@ -2451,6 +2463,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+#[cfg(test)]
+mod test_mods;
 #[cfg(test)]
 mod testing {
     /// FNV-1a, as the harnesses under `tools/` hash a line of text.

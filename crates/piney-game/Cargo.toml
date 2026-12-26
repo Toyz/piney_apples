@@ -21,6 +21,7 @@ piney-sound-classic.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
 piney-rules.workspace = true
+piney-mods.workspace = true
 piney-demo = { path = "../piney-demo" }
 piney-desktop.workspace = true
 piney-event = { path = "../piney-event" }

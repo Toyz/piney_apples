@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub enum Action {
     /// [`crate::hook::DungeonEntered`] with `fresh`: the placed object of
     /// this handle deleted again (its draws were made all the same).
@@ -50,7 +49,6 @@ pub enum Action {
 
 /// A change to how the port draws a frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub enum Look {
     /// What is `drawn` so fades far off into `colour` (r, g, b, 255 full),
     /// not into the fog's own.

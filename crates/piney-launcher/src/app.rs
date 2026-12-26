@@ -212,10 +212,11 @@ enum Target {
     /// The Saves page: the pad's presses go to its own model.
     SaveEditor,
     /// The Rules page: a rule's switch, one of its own settings (rule,
-    /// setting, by their places), and Reset to defaults.
+    /// setting, by their places), Reset to defaults and the mods' folder.
     Rule(u8),
     RuleSetting(u8, u8),
     RulesReset,
+    OpenMods,
     /// The Licenses page: a licence's share, the search box, the list, the
     /// chosen project's source and a piece of its licence.
     LicShare(u8),
@@ -273,10 +274,13 @@ enum Block {
     SaveTop,
     SaveRow(u16),
     SaveFoot,
-    /// The Rules page: its note, a rule, a rule's own setting.
+    /// The Rules page: its note, a rule, a rule's own setting, the mods'
+    /// heading and a mod.
     RulesNote,
     Rule(u8),
     RuleSetting(u8, u8),
+    Mods,
+    Mod(u8),
     /// The Licenses page: its note, the licences' shares, the search, the
     /// list, the chosen project and its licence in pieces.
     LicNote,
@@ -470,6 +474,9 @@ impl Launcher {
             _pad_poll: pad_poll,
         };
         me.note(&format!("piney-apples {}, data folder {}", crate::version(), me.places.root.display()));
+        for m in piney_mods::loaded() {
+            me.note(&m.to_string());
+        }
         me.pads.ignore();
         me.log_pads();
         if me.unwritable.is_none() {
@@ -1043,7 +1050,9 @@ impl Launcher {
             | Block::DbMore => self.database_targets(b),
             Block::SaveTop => vec![Target::SaveEditor],
             Block::SaveRow(_) | Block::SaveFoot => vec![],
-            Block::RulesNote | Block::Rule(_) | Block::RuleSetting(..) => self.rules_targets(b),
+            Block::RulesNote | Block::Rule(_) | Block::RuleSetting(..) | Block::Mods | Block::Mod(_) => {
+                self.rules_targets(b)
+            }
             Block::LicNote
             | Block::LicShares
             | Block::LicSearch
@@ -1300,6 +1309,7 @@ impl Launcher {
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
             Target::Rule(_) | Target::RuleSetting(..) => self.change_rule(t, None),
             Target::RulesReset => self.reset_rules(),
+            Target::OpenMods => open_folder(&self.places.mods(), cx),
             Target::Clear(k) if settings_page::is_button(k) => self.bind(k, Value::Button(None)),
             Target::Clear(k) => self.bind(k, Value::Key(None)),
             Target::Reset(_) | Target::ConfirmReset(_) | Target::CancelReset => self.answer_reset(t),
@@ -1887,6 +1897,8 @@ impl Launcher {
             Block::RulesNote => self.rules_note(cx),
             Block::Rule(i) => self.rule_row(i, cx),
             Block::RuleSetting(i, j) => self.rule_setting_row(i, j, cx),
+            Block::Mods => self.mods_heading(cx),
+            Block::Mod(i) => rules_page::mod_row(i),
             Block::LicNote
             | Block::LicShares
             | Block::LicSearch

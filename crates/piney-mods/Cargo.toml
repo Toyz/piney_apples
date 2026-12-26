@@ -1,0 +1,25 @@
+[package]
+name = "piney-mods"
+version = "0.1.0"
+description = "Mods: rules of a player's own, written as scripts (Lua or Rhai) in a folder beside the build. Reads each mod's manifest, runs its scripts behind the rules' interface with nothing else of the game or the computer in reach, and registers them beside the bundled rules."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+piney-rules.workspace = true
+# Luau: Lua with read-only libraries, a call back from every loop to stop a
+# script that never ends, and tables that keep one order from run to run.
+mlua = { version = "0.12.3", default-features = false, features = ["luau", "send"] }
+# Without its random hash keys, and with no clock to read.
+rhai = { version = "1.27.0", default-features = false, features = ["std", "serde", "no_time", "no_custom_syntax"] }
+serde.workspace = true
+serde_json = "1.0.151"
+toml = "1.2.3"
+tracing.workspace = true
+
+[dev-dependencies]
+piney-data.workspace = true
+
+[lints]
+workspace = true
