@@ -4643,6 +4643,7 @@ dependencies = [
 name = "piney-desktop"
 version = "0.1.0"
 dependencies = [
+ "encoding_rs",
  "glam",
  "piney-data",
  "piney-events",
@@ -4759,7 +4760,6 @@ dependencies = [
  "serde_json",
  "tracing",
  "tracing-subscriber",
- "unicode-normalization",
  "webp-animation",
  "wgpu",
  "winit",

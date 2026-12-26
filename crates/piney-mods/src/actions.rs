@@ -5,7 +5,8 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use piney_rules::{Action, Breakable, Drawn, Look, MailText, Order, Paint, Reply};
+use piney_rules::hook::Carried;
+use piney_rules::{Action, Breakable, Drawn, Look, MailText, Note, Order, Paint, Reply};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
@@ -72,7 +73,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 18] = [
+pub(crate) const FUNCTIONS: [Function; 21] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -136,6 +137,14 @@ pub(crate) const FUNCTIONS: [Function; 18] = [
     Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
     Function { name: "call_grunty", takes: 1, place: false, action: |v| of(v).map(|(kind,)| Action::Grunty(kind)) },
     Function { name: "search", takes: 1, place: false, action: |v| of(v).map(|(what,)| Action::Search(what)) },
+    Function { name: "note", takes: 1, place: false, action: |v| of(v).map(|(text,)| Action::Note(Note::Text(text))) },
+    Function {
+        name: "note_item",
+        takes: 3,
+        place: false,
+        action: |v| of(v).map(|(cat, id, count)| Action::Note(Note::Item(Carried { cat, id, count }))),
+    },
+    Function { name: "no_window", takes: 0, place: false, action: |_| Ok(Action::NoWindow) },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -288,6 +297,9 @@ mod tests {
             Action::AskGrunty => "ask_grunty",
             Action::Grunty(_) => "call_grunty",
             Action::Search(_) => "search",
+            Action::Note(Note::Text(_)) => "note",
+            Action::Note(Note::Item(_)) => "note_item",
+            Action::NoWindow => "no_window",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -324,6 +336,10 @@ mod tests {
         assert_eq!(does("push", json!([true])), Ok(Action::Push(true)));
         assert_eq!(does("pass", json!([])), Ok(Action::Pass));
         assert_eq!(does("list_area", json!([36])), Ok(Action::ListArea(36)));
+        assert_eq!(does("no_window", json!([])), Ok(Action::NoWindow));
+        assert_eq!(does("note", json!(["Hello"])), Ok(Action::Note(Note::Text("Hello".into()))));
+        let two = Carried { cat: 13, id: 4, count: 2 };
+        assert_eq!(does("note_item", json!([13, 4, 2])), Ok(Action::Note(Note::Item(two))));
         assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));

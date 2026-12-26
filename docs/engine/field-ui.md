@@ -1100,6 +1100,10 @@ asks "Discard <it> for <new>?" and swaps them (`DelItem(it, 99)`, then
 Drain (67) when 29 came from it, else shut the window (the panels out when
 29 was opened by itself, from the box tutorial, or under `menu_ban`).
 
+The port asks its rules first (`ItemShown`, [rules.md](../port/rules.md)): one
+may have the item go in with no window. While one listens, the menus that end
+in 29 leave the other tasks awake until 29 has the answer.
+
 `AreaItem(n, kind)` (0x00544c00) keeps `n` when it is an item; for -1 it
 draws from a 130-entry list by server and element (`ItemBoxList`, or
 `DangerItemBoxList`, `SukaItemBoxList`, `idolItemList`, `idolSubItemList`,

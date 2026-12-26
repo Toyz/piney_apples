@@ -10,14 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::iso::Iso;
-use piney_data::letters::{self, BY_CODE};
-use piney_data::tables::sjis;
 use piney_data::volume::{Region, Volume};
 use piney_data::words::{Place, Room, Step, Words};
-use piney_desktop::draw::kanji::{self, extended_code, japan};
-use piney_event::text;
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
+use piney_desktop::draw::kanji::written::{Letters, written};
 
 use super::export::{Exported, put};
 use super::po;
@@ -122,15 +117,6 @@ impl Words for Translated {
     }
 }
 
-/// How the game draws a text.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Letters {
-    /// As lines, whose letters may be the port's own.
-    Lines,
-    /// A cell to a byte, for the letters of an English keyboard alone.
-    Cells,
-}
-
 /// Whether the game puts the text at `place` into cells: the credits, the
 /// pause, and what stands beside the numbers of the options and the save files.
 fn in_cells(place: &Place) -> bool {
@@ -138,114 +124,6 @@ fn in_cells(place: &Place) -> bool {
         [Step::Name("staffroll"), ..] | [Step::Name("game"), Step::Name("pause_texts"), ..] => true,
         [Step::Name("dtmenu"), Step::Name(field), ..] => matches!(field, "screen_x" | "screen_y" | "lv"),
         _ => false,
-    }
-}
-
-/// `text`, said for the game's `original`, in the characters volume `v` can
-/// draw, and those that had to go: a letter with an accent the port has none
-/// of is written without it. Japan's font has ASCII in full width alone, but
-/// for the few texts that are ASCII there too.
-fn written(text: &str, original: &str, v: Volume, letters: Letters) -> (String, Vec<char>) {
-    let wide = v.region() == Region::Japan && !has_letters(original);
-    let own = |c: char| {
-        let c = if wide && !original.contains(c) { full_width(c) } else { c };
-        original.contains(c).then_some(c).or_else(|| drawn(c, v, letters))
-    };
-    let mut lost = Vec::new();
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.nfc().peekable();
-    while let Some(c) = chars.next() {
-        if matches!(c, '#' | '%') {
-            // A code: a colour, a name, a sign.
-            out.push(c);
-            out.extend(chars.next_if(char::is_ascii));
-        } else if let Some(c) = own(c) {
-            out.push(c);
-        } else if let Some(plain) = plain(c).chars().map(own).collect::<Option<String>>().filter(|p| !p.is_empty()) {
-            out.push_str(&plain);
-        } else if !is_combining_mark(c) {
-            out.extend(own('?'));
-            if !lost.contains(&c) {
-                lost.push(c);
-            }
-        }
-    }
-    (out, lost)
-}
-
-/// A character without its accent, or as near as plain letters come.
-fn plain(c: char) -> String {
-    let near = match c {
-        '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{2032}' => "'",
-        '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{ab}' | '\u{bb}' => "\"",
-        '\u{2010}'..='\u{2015}' | '\u{2212}' => "-",
-        '\u{a1}' => "!",
-        '\u{bf}' => "?",
-        '\u{df}' => "ss",
-        '\u{c6}' => "AE",
-        '\u{e6}' => "ae",
-        '\u{152}' => "OE",
-        '\u{153}' => "oe",
-        '\u{d8}' => "O",
-        '\u{f8}' => "o",
-        '\u{110}' | '\u{d0}' => "D",
-        '\u{111}' | '\u{f0}' => "d",
-        '\u{141}' => "L",
-        '\u{142}' => "l",
-        '\u{131}' => "i",
-        _ => return c.nfkd().filter(|&c| !is_combining_mark(c)).collect(),
-    };
-    near.into()
-}
-
-/// Whether a text has a letter or a digit of ASCII that is not a code's.
-fn has_letters(text: &str) -> bool {
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '#' | '%' => _ = chars.next(),
-            c if c.is_ascii_alphanumeric() => return true,
-            _ => {}
-        }
-    }
-    false
-}
-
-/// A character of ASCII in full width; any other as it is. The straight
-/// quotation marks have none in the game's font.
-fn full_width(c: char) -> char {
-    match c {
-        ' ' => '\u{3000}',
-        '\'' => '\u{2019}',
-        '"' => '\u{201d}',
-        '!'..='~' => char::from_u32(u32::from(c) + 0xfee0).unwrap_or(c),
-        _ => c,
-    }
-}
-
-/// `c` as the tables' texts have it (`tables::sjis`), if volume `v` has a
-/// glyph for it, or the port one in America's font.
-fn drawn(c: char, v: Volume, letters: Letters) -> Option<char> {
-    if c.is_ascii() {
-        return Some(c);
-    }
-    if v.region() == Region::America && letters == Letters::Lines && kanji::letters::has(c) {
-        return char::from_u32(BY_CODE + u32::from(letters::code(c)?));
-    }
-    let [lead, trail] = text::write(c.encode_utf8(&mut [0; 4]))?[..] else { return None };
-    let code = u16::from_be_bytes([lead, trail]);
-    let has = match v.region() {
-        Region::America => extended_code(code) != code,
-        Region::Japan => japan::has(v, code),
-    };
-    if !has {
-        return None;
-    }
-    // One no table has is written by its code.
-    if sjis::encode(c.encode_utf8(&mut [0; 4])) == [lead, trail] {
-        Some(c)
-    } else {
-        char::from_u32(BY_CODE + u32::from(code))
     }
 }
 
@@ -378,6 +256,10 @@ fn tighter(a: Room, b: Room) -> Room {
 
 #[cfg(test)]
 mod tests {
+    use piney_data::letters::{self, BY_CODE};
+    use piney_data::tables::sjis;
+    use piney_event::text;
+
     use super::*;
 
     /// A catalogue of one file.

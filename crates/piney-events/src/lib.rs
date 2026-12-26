@@ -82,6 +82,10 @@ pub enum Source {
     TrappedChest,
     /// A Gott statue (`ItemIdolMenu`).
     Idol,
+    /// A Zeit statue (`TimeIdolMenu`).
+    TimeStatue,
+    /// A Spring of Myst (`FountainMenu`).
+    Spring,
     /// A merchant (`BuyMenu`).
     Shop,
     /// A breakable object, a virus core, a Grunty food (menus 34-37, 43).

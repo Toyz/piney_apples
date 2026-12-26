@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794
 ---
 
 # Mods
@@ -169,7 +169,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `protect_broken` | a foe's Protect has been broken | `foe`, `at` |
 | `foe_drained` | a foe has been Data Drained | `foe`, `at`; `got`, the items, each `{ cat, id, count }` |
 | `foe_felled` | a foe has fallen: an enemy, or a boss for good | `foe`, `at` |
-| `item_got` | Kite has got an item | `item`, `{ cat, id, count }`; `from` (`"Chest"`, `"TrappedChest"`, `"Idol"`, `"Shop"`, `"Drop"`, `"Trade"`, `"Gift"`, `"Drain"`, `"Event"`); `at` |
+| `item_got` | Kite has got an item | `item`, `{ cat, id, count }`; `from` (`"Chest"`, `"TrappedChest"`, `"Idol"`, a Gott statue, `"TimeStatue"`, `"Spring"`, `"Shop"`, `"Drop"`, `"Trade"`, `"Gift"`, `"Drain"`, `"Event"`); `at` |
 | `item_given` | Kite has given a party member an item | `member`, `item`, `at` |
 | `skill_learned` | a character has learned a skill | `member`, 0 for Kite; `skill`; `at` |
 | `level_gained` | a character has gained a level | `member`, 0 for Kite; `level`, the one reached; `at` |
@@ -182,6 +182,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `skills_listed` | a page of a character's skills is up, every frame: Kite's Skills menu, or the one that asks a party member for a skill | `member`, 0 for Kite; `page` (`"Attack"`, `"Magic"`, `"Recovery"`, `"Strengthen"`, `"Weaken"`, `"Drain"`); `skills`, what it lists; `learned`, all they have; `drained`, how many Data Drains Kite has done |
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
+| `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -229,6 +230,7 @@ the log says so.
 | `ask_grunty()` | `flute_blown` | the player is asked which Grunty comes, by the list the later games open |
 | `call_grunty(kind)` | `flute_blown` | the Grunty of this kind comes, if it can, and nobody is asked |
 | `search(what)` | `saddle_button` | the Grunty takes Kite to the nearest `"Food"`, `"Dungeon"` or `"Portal"`, or says that there is none |
+| `no_window()` | `item_shown` | the item goes in without the window and play goes on. Nothing happens when `room` is false: the game asks what to throw away, or says that he has enough |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
@@ -236,6 +238,8 @@ the log says so.
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
+| `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds. It shows in The World, and one written before that waits; the last five are kept |
+| `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 
 **A mail** is `{ title, from, text }`, and may have `photo`, the sender's
 (below), `read = true` to come already read, `order` (`"last"`, `"first"`,

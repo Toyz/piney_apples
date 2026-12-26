@@ -18,6 +18,7 @@ use piney_data::volume::{Region, Volume};
 pub mod japan;
 pub mod letters;
 pub mod slots;
+pub mod written;
 
 /// Bytes a row of a ccKanji texture: 128 texels at 4 bits.
 pub const TEX_W: usize = 64;

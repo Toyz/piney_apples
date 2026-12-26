@@ -19,7 +19,7 @@ use crate::names::Names;
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_scroll_bar, disp_square_tag, disp_square_w2, set_type};
-use piney_data::volume::Region;
+use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -456,8 +456,8 @@ fn counts(m: &mut MenuCtrl, x: &Ctx) {
 
 /// How far above its row an item's icon stands: at the row itself in
 /// Japanese.
-pub(crate) fn icon_up(x: &Ctx) -> i32 {
-    if x.texts.volume.japan() { 0 } else { 2 }
+pub(crate) fn icon_up(v: Volume) -> i32 {
+    v.region().pick(2, 0)
 }
 
 /// `BuyMenuDisp`.
@@ -548,7 +548,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.font.make_str(&gp);
         m.item_icon.set_alpha(a);
         m.item_icon.dx = 51.0;
-        m.item_icon.dy = from_int(r * 20 + 112 - icon_up(x));
+        m.item_icon.dy = from_int(r * 20 + 112 - icon_up(x.texts.volume));
         let icon = x.texts.items.item_icon(cat);
         m.item_icon.make_packet(icon);
         m.setting[0].set_alpha(a);
@@ -1166,7 +1166,7 @@ pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.item_icon.set_alpha(ka);
             m.font.set_alpha(ka);
             m.item_icon.dx = 51.0;
-            m.item_icon.dy = from_int(y - icon_up(x));
+            m.item_icon.dy = from_int(y - icon_up(x.texts.volume));
             let icon = x.texts.items.item_icon(i32::from(it.cat));
             m.item_icon.make_packet(icon);
             m.setting[kanji].dx = 67.0;

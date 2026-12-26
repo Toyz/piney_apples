@@ -81,6 +81,7 @@ hooks! {
     SkillsListed,
     FluteBlown,
     SaddleButton,
+    ItemShown,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -791,6 +792,17 @@ pub struct SaddleButton {
     pub nose: Sought,
     /// The game has it look by itself: Outbreak's on.
     pub searches: bool,
+}
+
+/// The game is about to stop and tell in a window of an item Kite gets, which
+/// goes in as the window is shut. Actions: [`crate::Action::NoWindow`],
+/// [`crate::Action::Note`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemShown {
+    pub item: Carried,
+    pub from: Source,
+    /// It goes in: the bag has a place for it, and he has fewer than 99.
+    pub room: bool,
 }
 
 #[cfg(test)]

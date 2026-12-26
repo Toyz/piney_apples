@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::hook::Sought;
+use crate::hook::{Carried, Sought};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +72,20 @@ pub enum Action {
     /// [`crate::hook::SaddleButton`]: the Grunty looks for the nearest of
     /// these, whatever its kind, and takes Kite there if there is one.
     Search(Sought),
+    /// Any hook: a line at the side of the screen, in The World, below those
+    /// there already.
+    Note(Note),
+    /// [`crate::hook::ItemShown`]: the item goes in without the window, and
+    /// play goes on. Left undone where there is no room for it.
+    NoWindow,
+}
+
+/// What a line at the side of the screen says.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Note {
+    /// An item: its icon, its name and, more than one, how many.
+    Item(Carried),
+    Text(String),
 }
 
 /// A change to how the port draws a frame.

@@ -322,6 +322,7 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if !cmds.is_empty() {
         m.draws.push(Draw::Noiz(cmds));
     }
+    crate::notes::disp(m, x);
 }
 
 /// A call on the menu's noise (`ccNoiz`, +0xe8): traced, and sound 94

@@ -13,7 +13,7 @@ use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::action::Action;
+use crate::action::{Action, Note};
 use crate::hook::{Hook, HookKind};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::{Config, Cx, Rule};
@@ -144,7 +144,11 @@ pub struct Legacy {
 pub struct Book {
     config: Config,
     states: BTreeMap<String, State>,
+    notes: Vec<Note>,
 }
+
+/// The lines kept for the side of the screen while nothing draws them.
+const NOTES: usize = 5;
 
 impl Book {
     /// The switches and settings the session holds, taken each frame.
@@ -181,9 +185,24 @@ impl Book {
         self.reached(kind).next().is_some()
     }
 
+    /// The lines the rules have written since the last call, oldest first.
+    pub fn take_notes(&mut self) -> Vec<Note> {
+        std::mem::take(&mut self.notes)
+    }
+
+    /// A line for the side of the screen. The oldest goes when none has been
+    /// taken for a while.
+    pub fn write(&mut self, note: Note) {
+        if self.notes.len() == NOTES {
+            self.notes.remove(0);
+        }
+        self.notes.push(note);
+    }
+
     /// The hook told to each rule it reaches, in the registry's order. The
-    /// mail actions are carried out on `save` here; the rest are handed
-    /// back for the hook's point. No rule reached, nothing changes.
+    /// mail actions are carried out on `save` here and the notes kept; the
+    /// rest are handed back for the hook's point. No rule reached, nothing
+    /// changes.
     pub fn hook(&mut self, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
         let rules: Vec<&'static dyn Rule> = self.reached(hook.kind()).collect();
         let mut out = Vec::new();
@@ -193,8 +212,10 @@ impl Book {
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
             for a in actions {
-                if let Some(a) = Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
-                    out.push(a);
+                match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
+                    Some(Action::Note(n)) => self.write(n),
+                    Some(a) => out.push(a),
+                    None => {}
                 }
             }
             self.states.insert(m.id.to_string(), state);
@@ -265,6 +286,7 @@ impl Book {
     /// A new game: every rule's state begun again (the switches stay).
     pub fn new_game(&mut self) {
         self.states.clear();
+        self.notes.clear();
     }
 
     /// A save carried in from the volume before (CONVERT): what the rules

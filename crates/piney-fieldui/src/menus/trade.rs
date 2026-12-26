@@ -1190,7 +1190,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(a);
     slot_rows(&mut m.setting[1]);
     m.item_icon.set_grid(Grid::ITEM_ICONS);
-    let up = from_int(crate::menus::shop::icon_up(x));
+    let up = from_int(crate::menus::shop::icon_up(x.texts.volume));
     let fr = x.frame_rate;
     let names = Names::listed(x, m.menu);
     let mut buf = Vec::new();

@@ -213,6 +213,8 @@ fn say(c: &Codex, lakes: &mut Lakes<'_>, e: &Event, area: Option<Place>) -> Opti
         Source::Chest => " from a treasure box",
         Source::TrappedChest => " from a trapped box",
         Source::Idol => " from a Gott statue",
+        Source::TimeStatue => " from a Zeit statue",
+        Source::Spring => " from a Spring of Myst",
         Source::Shop => " at a shop",
         Source::Drop => " from a broken object",
         Source::Trade => " in a trade",

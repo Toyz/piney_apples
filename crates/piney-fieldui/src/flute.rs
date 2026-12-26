@@ -1,7 +1,7 @@
 //! Not the game's: which Grunty the flute brings, which the rules may decide
 //! (piney-rules' `FluteBlown` hook, docs/port/rules.md).
 
-use piney_data::tables::sjis::encode;
+use piney_desktop::draw::kanji::written::own_words;
 use piney_rules::hook::FluteBlown;
 use piney_rules::{Action, Hook, HookKind};
 
@@ -42,5 +42,5 @@ pub fn blown(x: &mut Ctx) -> Option<Comes> {
 /// where the disc never asks.
 pub fn help(x: &Ctx) -> [Vec<u8>; 2] {
     let own = x.texts.volume.region().pick("Which Grunty will you call?", "どのプチグソを呼びますか？");
-    x.texts.pers.grunty_select.clone().unwrap_or_else(|| [encode(own), Vec::new()])
+    x.texts.pers.grunty_select.clone().unwrap_or_else(|| [own_words(x.texts.volume, own), Vec::new()])
 }

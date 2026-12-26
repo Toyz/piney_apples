@@ -72,7 +72,7 @@ with none is the same frame for frame (the determinism tests below).
 
 | `from` | raised at |
 | --- | --- |
-| `Chest`, `TrappedChest`, `Idol`, `Drop`, `Drain`, `Event` | piney-fieldui `getitem` (`GetItemMenu`'s add, and `ReplaceItemMenu`'s swap), by the menu that changed to 29: 32, 84, 85 a box; 33 a trapped box; 34, 35, 37, 43 a breakable, a virus core, a Grunty food; 67 an idol's (67 from 38) or a drain's (67 from 66); anything else (`ItemAddMenu` opening it) the story's |
+| `Chest`, `TrappedChest`, `Idol`, `TimeStatue`, `Spring`, `Drop`, `Drain`, `Event` | piney-fieldui `getitem` (`GetItemMenu`'s add, and `ReplaceItemMenu`'s swap), by the menu that changed to 29: 32, 84, 85 a box; 33 a trapped box; 34, 35, 37, 43 a breakable, a virus core, a Grunty food; 38 and 67 from 38 a Gott statue; 67 from 39 a Zeit statue, from 40 to 42 the Spring of Myst, from 66 a drain; anything else (`ItemAddMenu` opening it) the story's |
 | `Shop` | piney-fieldui `shop` `BuyMenu`'s OK |
 | `Trade` | piney-fieldui `trade` |
 | `Gift` | piney-fieldui `breeder` (the Grunty's present) |

@@ -486,6 +486,8 @@ pub struct MenuCtrl {
     /// (piney-rules' `Action::UseItem`).
     #[serde(default)]
     pub use_instead: Option<Instead>,
+    /// Not the game's: the lines at the side of the screen.
+    pub notes: Vec<crate::notes::Line>,
     /// A trace of calls for the harness (feature `trace`).
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
@@ -641,6 +643,7 @@ impl MenuCtrl {
             chat: crate::chat_msg::ChatMsg::new(volume),
             option: Default::default(),
             use_instead: None,
+            notes: Vec::new(),
             #[cfg(feature = "trace")]
             trace: Vec::new(),
         }

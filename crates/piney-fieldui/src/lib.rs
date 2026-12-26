@@ -21,6 +21,7 @@ pub mod menus;
 pub mod message;
 pub mod names;
 pub mod newgame;
+pub mod notes;
 pub mod panel;
 pub mod render;
 pub mod skills;

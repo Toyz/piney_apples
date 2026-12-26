@@ -8,6 +8,8 @@
 use piney_battle::rules::exp::{AreaInfo, AreaList, area_entry, first_area_entry, list_entry};
 use piney_data::save::bag;
 use piney_data::volume::Revision;
+use piney_rules::hook::{Carried, ItemShown};
+use piney_rules::{Action, Hook, HookKind};
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, SE_OPEN};
@@ -29,16 +31,23 @@ fn add_item(m: &MenuCtrl, x: &mut Ctx, code: i32, n: i16) {
 
 /// Where GetItemMenu's item came from: the menu that changed to it (its
 /// list's `prev`), and for the Data Drain's page (67) the one that
-/// changed to that (an idol, 38, or the drain, 66). Opened by the events
-/// (`ItemAddMenu`), it is theirs.
+/// changed to that (a statue, the spring, or the drain, 66). Opened by the
+/// events (`ItemAddMenu`), it is theirs.
 fn source(m: &MenuCtrl) -> piney_events::Source {
     use piney_events::Source;
-    match m.lists[m.list_at(29)].prev {
+    let from = |menu: i16| m.lists[m.list_at(menu)].prev;
+    match from(29) {
         32 | 84 | 85 => Source::Chest,
         33 => Source::TrappedChest,
         34 | 35 | 37 | 43 => Source::Drop,
-        67 if m.lists[m.list_at(67)].prev == 38 => Source::Idol,
-        67 => Source::Drain,
+        // Japan's Vol. 1 has a statue's one item straight from it.
+        38 => Source::Idol,
+        67 => match from(67) {
+            38 => Source::Idol,
+            39 => Source::TimeStatue,
+            40..=42 => Source::Spring,
+            _ => Source::Drain,
+        },
         _ => Source::Event,
     }
 }
@@ -96,6 +105,54 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, from_box: bool) -> Flow {
     Flow::Breathed(Cont { woke, cursors: false, after: After::Panels(panels) })
 }
 
+/// Whether one more of an item goes in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Room {
+    Yes,
+    /// There are 99 of it.
+    Enough,
+    /// The bag has no place left.
+    Full,
+}
+
+fn room(x: &Ctx, code: i32) -> Room {
+    let (cat, id) = (code >> 16, code & 0xffff);
+    let key_item = cat == 15;
+    let n = bag::get_item_num(&x.save.save, 0, if key_item { bag::IMPORTANT } else { cat }, id);
+    if n >= 99 {
+        Room::Enough
+    } else if key_item || n > 0 || bag::get_item_slot(&x.save.save, 0) >= 0 {
+        Room::Yes
+    } else {
+        Room::Full
+    }
+}
+
+/// Not the game's: whether a rule has the item go in without the window
+/// (piney-rules' `ItemShown` hook, docs/port/rules.md). The stop the menu
+/// before put off ([`stop`]) is made here when none does.
+fn unshown(m: &mut MenuCtrl, x: &mut Ctx, code: i32) -> bool {
+    if !x.save.rules.listening(HookKind::ItemShown) {
+        return false;
+    }
+    let from = source(m);
+    let item = Carried { cat: code >> 16, id: code & 0xffff, count: 1 };
+    let fits = room(x, code) == Room::Yes;
+    let shown = Hook::ItemShown(ItemShown { item, from, room: fits });
+    let mut window = true;
+    for a in x.save.rules.hook(x.texts.volume, &shown, &mut x.save.save) {
+        match a {
+            Action::NoWindow if fits => window = false,
+            Action::NoWindow => tracing::info!("no room for item {code:#x}: its window stays"),
+            a => tracing::warn!("{a:?} is not taken at ItemShown"),
+        }
+    }
+    if window && m.still == 0 && from != piney_events::Source::Event {
+        sleep_others(m, x);
+    }
+    !window
+}
+
 /// `GetItemMenu` (menu 29): `itemNum` got.
 pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
@@ -110,6 +167,14 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         0 => {
             m.lists[i].disp = 4;
             m.menu_status = 0;
+            if unshown(m, x, code) {
+                x.se(SE_GET);
+                add_item(m, x, code, 1);
+                // The Data Drain's page goes on with the next at once.
+                m.wait_count = 7;
+                m.proccess = 4;
+                return leave(m, x, true);
+            }
             let t = line(x, 0, code, &x.texts.gi_bang.clone());
             if code >> 16 == 15 {
                 let k = x.texts.get_item_str.get(8).cloned().unwrap_or_default();
@@ -129,34 +194,16 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.proccess += 1;
             }
         }
-        3 => {
-            let (cat, id) = (code >> 16, code & 0xffff);
-            let add = if cat == 15 {
-                if bag::get_item_num(&x.save.save, 0, bag::IMPORTANT, id) < 99 {
-                    true
-                } else {
-                    m.proccess = 10;
-                    false
-                }
-            } else {
-                let n = bag::get_item_num(&x.save.save, 0, cat, id);
-                if n >= 99 {
-                    m.proccess = 10;
-                    false
-                } else if n > 0 || bag::get_item_slot(&x.save.save, 0) >= 0 {
-                    true
-                } else {
-                    m.proccess = 20;
-                    false
-                }
-            };
-            if add {
+        3 => match room(x, code) {
+            Room::Yes => {
                 add_item(m, x, code, 1);
                 m.msg.close();
                 m.wait_count = 0;
                 m.proccess += 1;
             }
-        }
+            Room::Enough => m.proccess = 10,
+            Room::Full => m.proccess = 20,
+        },
         4 => return leave(m, x, true),
         10 => {
             let t = line(x, 1, code, &x.texts.gi_dot.clone());
@@ -638,17 +685,19 @@ fn open_target(m: &mut MenuCtrl, x: &mut Ctx) -> Option<crate::world::CharInfo> 
     t
 }
 
-/// 21 frames, then every other task asleep and their layers held.
-fn wait_then_sleep(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
+/// The 21 frames the lid takes.
+fn lid_up(m: &mut MenuCtrl) -> bool {
     let w = m.wait_count;
     m.wait_count += 1;
-    if w < 21 {
-        return false;
-    }
-    if m.still == 0 {
+    w >= 21
+}
+
+/// [`sleep_others`] before an item is told of. Where a rule may have it told
+/// without a stop, that waits for what the rule says ([`unshown`]).
+pub(crate) fn stop(m: &mut MenuCtrl, x: &mut Ctx) {
+    if m.still == 0 && !x.save.rules.listening(HookKind::ItemShown) {
         sleep_others(m, x);
     }
-    true
 }
 
 /// The object menus' sleep (with `still` 0): `bgStatus` 1, `mode` 0,
@@ -685,7 +734,8 @@ pub fn item_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
         }
         1 => {
-            if wait_then_sleep(m, x) {
+            if lid_up(m) {
+                stop(m, x);
                 m.proccess += 1;
             }
         }
@@ -727,7 +777,10 @@ pub fn trap_box_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
         }
         1 => {
-            if wait_then_sleep(m, x) {
+            if lid_up(m) {
+                if m.still == 0 {
+                    sleep_others(m, x);
+                }
                 m.proccess = if m.trap_num == -1 { unarmed } else { m.proccess + 1 };
             }
         }
@@ -785,7 +838,8 @@ pub fn item_idol_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             open_target(m, x);
         }
         1 => {
-            if wait_then_sleep(m, x) {
+            if lid_up(m) {
+                stop(m, x);
                 m.proccess += 1;
             }
         }

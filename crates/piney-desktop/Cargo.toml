@@ -15,6 +15,7 @@ piney-render.workspace = true
 piney-input.workspace = true
 glam.workspace = true
 unicode-normalization = "0.1.26"
+encoding_rs = "0.8.35"
 
 [dev-dependencies]
 piney-probe = { path = "../piney-probe" }
