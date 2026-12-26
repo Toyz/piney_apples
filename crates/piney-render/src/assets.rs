@@ -1,6 +1,7 @@
 //! What frames refer to by name: `DATA.BIN` members, read once and kept.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -11,7 +12,7 @@ use piney_data::model::{self, Model};
 use piney_data::scene::Scene;
 use piney_data::texture::{self, Clut, Texture};
 
-use crate::packs::{Packs, picture_name};
+use crate::packs::{Pictures, picture_name};
 use crate::{Rgba, Upload, UploadFormat};
 
 /// One CCSF file, read.
@@ -40,6 +41,19 @@ pub struct Image {
     pub rgba: Vec<u8>,
 }
 
+/// What is drawn in a texture's place.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Stand {
+    /// A mod's picture.
+    Picture(Arc<Path>),
+    /// The texture itself, larger: the hash of its texels, for the same one
+    /// in another file.
+    Larger { texels: u64, doublings: u32 },
+}
+
+/// The longest side a texture is enlarged to.
+const LARGEST: u32 = 4096;
+
 /// `DATA.BIN`'s members by stem, read on first use.
 pub struct Assets {
     archive: Arc<Archive>,
@@ -51,8 +65,8 @@ pub struct Assets {
     /// models are first drawn well into it (Skeith's in stream 5 at frame
     /// 1834), and reading their file then held that frame 135 ms.
     warm: Option<Receiver<(String, Arc<File>)>>,
-    /// Not the game's: pictures to draw in its textures' place.
-    packs: Option<Arc<Packs>>,
+    /// Not the game's: what to draw in its textures' place.
+    pictures: Pictures,
 }
 
 /// A member's bytes read as a file.
@@ -83,7 +97,7 @@ fn warm(archive: Arc<Archive>) -> Receiver<(String, Arc<File>)> {
 
 impl Assets {
     pub fn new(archive: Arc<Archive>) -> Self {
-        Assets { archive, overlay: None, files: HashMap::new(), warm: None, packs: None }
+        Assets { archive, overlay: None, files: HashMap::new(), warm: None, pictures: Pictures::default() }
     }
 
     pub fn archive(&self) -> &Arc<Archive> {
@@ -116,24 +130,34 @@ impl Assets {
         !same
     }
 
-    pub(crate) fn set_packs(&mut self, packs: Option<Arc<Packs>>) {
-        self.packs = packs.filter(|p| !p.is_empty());
+    pub(crate) fn set_pictures(&mut self, pictures: Pictures) {
+        self.pictures = pictures;
     }
 
     /// Whether a frame waits for the pictures it draws.
     pub(crate) fn waits_for_pictures(&self) -> bool {
-        self.packs.as_ref().is_some_and(|p| p.waits())
+        self.pictures.waits
     }
 
-    /// The picture that stands for `image`, texture `texture` of `stem`
-    /// through palette `clut`.
-    pub(crate) fn picture(&mut self, stem: &str, texture: u32, clut: u32, image: &Image) -> Option<Arc<Path>> {
-        let packs = self.packs.clone()?;
-        let objects = &self.file(stem)?.ccs.objects;
-        let name = |object: u32| objects.get(object as usize).map(|o| o.name.as_str());
-        let level = image.width as usize * image.height as usize * 4;
-        let crc = texture::crc(image.rgba.get(..level)?, image.width);
-        packs.find(&picture_name(name(texture)?, name(clut)?), crc).cloned()
+    /// What is drawn in place of `image`, texture `texture` of `stem`
+    /// through palette `clut`, if not itself.
+    pub(crate) fn stand(&mut self, stem: &str, texture: u32, clut: u32, image: &Image) -> Option<Stand> {
+        let Pictures { packs, doublings, .. } = self.pictures.clone();
+        let texels = image.rgba.get(..image.width as usize * image.height as usize * 4)?;
+        if !packs.is_empty() {
+            let objects = &self.file(stem)?.ccs.objects;
+            let name = |object: u32| objects.get(object as usize).map(|o| o.name.as_str());
+            let crc = texture::crc(texels, image.width);
+            if let Some(path) = packs.find(&picture_name(name(texture)?, name(clut)?), crc) {
+                return Some(Stand::Picture(path.clone()));
+            }
+        }
+        // The largest are left at a size every device takes.
+        let fits = |n: &u32| image.width.max(image.height) << n <= LARGEST;
+        let doublings = (1..=doublings).rev().find(fits)?;
+        let mut hasher = DefaultHasher::new();
+        (image.width, texels).hash(&mut hasher);
+        Some(Stand::Larger { texels: hasher.finish(), doublings })
     }
 
     /// The member `stem`, or None when it is missing or does not read.

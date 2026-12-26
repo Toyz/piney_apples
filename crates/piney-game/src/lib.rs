@@ -314,9 +314,9 @@ impl App {
                     renderer.set_smooth_far(self.screen.smooth_far);
                 }
             }
-            Key::ModTextures => {
+            Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
-                    renderer.set_packs(render::packs(self.screen.mod_textures, false));
+                    renderer.set_pictures(render::pictures(&self.screen, false));
                 }
             }
             Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
@@ -998,7 +998,7 @@ impl App {
                 let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
                 renderer.set_scale(self.screen.render_scale);
                 renderer.set_smooth_far(self.screen.smooth_far);
-                renderer.set_packs(render::packs(self.screen.mod_textures, false));
+                renderer.set_pictures(render::pictures(&self.screen, false));
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -2122,7 +2122,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         renderer.set_smooth_far(display.smooth_far);
-        renderer.set_packs(render::packs(display.mod_textures, true));
+        renderer.set_pictures(render::pictures(&display, true));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();

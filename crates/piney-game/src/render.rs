@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use piney_render::{Assets, Gpu, Packs, Renderer};
+use piney_render::{Assets, Gpu, Packs, Pictures, Renderer};
 use piney_render_classic::Gs;
 use piney_render_modern::Modern;
 
@@ -27,11 +27,12 @@ impl Kind {
     }
 }
 
-/// The mods' pictures, or None for the game's own textures alone. A shot
-/// `waits` for each, a window draws on.
-pub(crate) fn packs(on: bool, waits: bool) -> Option<Arc<Packs>> {
-    let packs = || Packs::of(piney_mods::loaded().iter().filter_map(|m| m.textures.as_ref()));
-    on.then(|| Arc::new(if waits { packs().at_once() } else { packs() }))
+/// What `screen` asks for in place of the game's textures. A shot `waits`
+/// for each, a window draws on.
+pub(crate) fn pictures(screen: &crate::settings::Display, waits: bool) -> Pictures {
+    let mods = piney_mods::loaded().iter().filter(|_| screen.mod_textures);
+    let packs = Arc::new(Packs::of(mods.filter_map(|m| m.textures.as_ref())));
+    Pictures { packs, doublings: screen.enlarge_textures, waits }
 }
 
 /// The renderer with no window, over `archive`, for the tests' pictures:

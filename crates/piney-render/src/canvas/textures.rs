@@ -4,14 +4,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::Path;
-use std::sync::Arc;
 
 use wgpu::util::DeviceExt;
 
-use super::pictures::{self, Reader};
+use super::pictures::{self, Makers};
 use super::pixel::TARGET_FORMAT;
-use crate::assets::Image;
+use crate::assets::{Image, Stand};
 use crate::{Assets, Filter, Gpu, Upload, Wrap};
 
 /// What a texture is known by: a file's texture through a palette, or a
@@ -32,10 +30,10 @@ struct GpuTex {
     groups: Vec<wgpu::BindGroup>,
     /// The last frame a run-time upload, or a picture, was in.
     last_used: u64,
-    /// Not the game's: a player's picture to read in its place, once there
-    /// is one among [`Textures::pictures`]. The draws' coordinates stay in
-    /// this one's size.
-    picture: Option<Arc<Path>>,
+    /// Not the game's: what to read in its place, once there is one among
+    /// [`Textures::pictures`]. The draws' coordinates stay in this one's
+    /// size.
+    stand: Option<Stand>,
 }
 
 impl GpuTex {
@@ -56,7 +54,7 @@ const BIG_UPLOAD: u64 = 256 * 256;
 /// frames after their last use, for when they come back.
 const UPLOAD_KEEP: u64 = 300;
 
-/// The texels players' pictures may hold (1 GB) before those that were in
+/// The texels pictures may hold (1 GB) before those that were in
 /// none of the last [`PICTURE_KEEP`] frames go, to be read again when they
 /// are drawn again.
 const PICTURES: u64 = 1 << 28;
@@ -95,11 +93,11 @@ pub struct Textures {
     previous: Option<GpuTex>,
     /// Frames drawn, for the ages of what goes unused.
     frame_no: u64,
-    /// Players' pictures by their files; None while one is read, or cannot
+    /// What is drawn in textures' places; None while one is made, or cannot
     /// be. They outlast the game's files, which many of them serve.
-    pictures: HashMap<Arc<Path>, Option<GpuTex>>,
-    /// What reads them, from the first on.
-    reader: Option<Reader>,
+    pictures: HashMap<Stand, Option<GpuTex>>,
+    /// What makes them, from the first on.
+    makers: Option<Makers>,
 }
 
 impl Textures {
@@ -142,7 +140,7 @@ impl Textures {
             previous: None,
             frame_no: 0,
             pictures: HashMap::new(),
-            reader: None,
+            makers: None,
         }
     }
 
@@ -162,19 +160,25 @@ impl Textures {
     pub(super) fn model_sampler(&self, key: Option<&TexKey>, filter: Filter, wrap: Wrap) -> usize {
         match key {
             Some(TexKey::Ccs { .. }) if self.smooth_far && filter == Filter::Linear => smooth_sampler(wrap),
-            Some(key) if self.has_picture(key) => smooth_sampler(wrap),
+            Some(key) if self.doubled(key).is_some() => smooth_sampler(wrap),
             _ => sampler_index(filter, wrap),
         }
     }
 
-    /// Whether `key` has a picture in its place, read by a [`smooth_sampler`].
-    pub(super) fn has_picture(&self, key: &TexKey) -> bool {
-        self.held.get(key).is_some_and(|t| self.picture(t).is_some())
+    /// How often the picture in `key`'s place is `key` doubled, 0 for a
+    /// mod's. It is read by a [`smooth_sampler`]. None without one.
+    pub(super) fn doubled(&self, key: &TexKey) -> Option<u32> {
+        let t = self.held.get(key)?;
+        self.picture(t)?;
+        Some(match t.stand.as_ref()? {
+            Stand::Picture(_) => 0,
+            Stand::Larger { doublings, .. } => *doublings,
+        })
     }
 
     /// The picture read in `t`'s place.
     fn picture(&self, t: &GpuTex) -> Option<&GpuTex> {
-        self.pictures.get(t.picture.as_ref()?)?.as_ref()
+        self.pictures.get(t.stand.as_ref()?)?.as_ref()
     }
 
     /// The texture's bind group: its view, then its sampler.
@@ -213,9 +217,9 @@ impl Textures {
     /// the file has no such texture.
     pub(super) fn size(&mut self, gpu: &Gpu, assets: &mut Assets, key: &TexKey) -> Option<(u32, u32)> {
         if let Some(t) = self.held.get(key) {
-            let (size, picture) = (t.size(), t.picture.clone());
-            if let Some(path) = picture {
-                self.want(gpu, assets, path);
+            let (size, stand) = (t.size(), t.stand.clone());
+            if let Some(stand) = stand {
+                self.want(gpu, assets, key, stand);
             }
             return Some(size);
         }
@@ -228,47 +232,51 @@ impl Textures {
             self.missing.insert(key.clone());
             return None;
         };
-        let picture = assets.picture(file, *texture, *clut, &img);
-        let t = GpuTex { picture: picture.clone(), ..filled(gpu, &self.layout, &self.samplers, &img) };
+        let stand = assets.stand(file, *texture, *clut, &img);
+        let t = GpuTex { stand: stand.clone(), ..filled(gpu, &self.layout, &self.samplers, &img) };
         let size = t.size();
         self.held.insert(key.clone(), t);
-        if let Some(path) = picture {
-            self.want(gpu, assets, path);
+        if let Some(stand) = stand {
+            self.want(gpu, assets, key, stand);
         }
         Some(size)
     }
 
-    /// The picture at `path` is drawn this frame: asked for the first time,
-    /// and the game's own texture drawn until it is read, or waited for.
-    fn want(&mut self, gpu: &Gpu, assets: &Assets, path: Arc<Path>) {
-        match self.pictures.get_mut(&path) {
-            Some(Some(t)) => t.last_used = self.frame_no,
-            Some(None) => {}
-            None if assets.waits_for_pictures() => {
-                let read = pictures::read_or_say(&path).map(|image| self.pictured(gpu, &image));
-                self.pictures.insert(path, read);
+    /// `stand` is drawn in the place of `key` this frame: asked for the first
+    /// time, and the game's own texture drawn until it is made, or waited
+    /// for.
+    fn want(&mut self, gpu: &Gpu, assets: &mut Assets, key: &TexKey, stand: Stand) {
+        if let Some(kept) = self.pictures.get_mut(&stand) {
+            if let Some(t) = kept {
+                t.last_used = self.frame_no;
             }
-            None => {
-                self.reader.get_or_insert_with(Reader::new).ask(path.clone());
-                self.pictures.insert(path, None);
-            }
+            return;
         }
+        let TexKey::Ccs { file, texture, clut } = key else { return };
+        let Some(image) = assets.image(file, *texture, *clut, false) else { return };
+        let made = if assets.waits_for_pictures() {
+            pictures::made(&stand, &image).map(|image| self.pictured(gpu, &image))
+        } else {
+            self.makers.get_or_insert_with(Makers::new).ask(stand.clone(), image);
+            None
+        };
+        self.pictures.insert(stand, made);
     }
 
     fn pictured(&self, gpu: &Gpu, image: &Image) -> GpuTex {
         GpuTex { last_used: self.frame_no, ..filled(gpu, &self.layout, &self.samplers, image) }
     }
 
-    /// The pictures read since the last frame, as many as a frame has time
+    /// The pictures made since the last frame, as many as a frame has time
     /// for; and of too many, those not drawn of late gone.
     fn take_pictures(&mut self, gpu: &Gpu) {
         let mut sent = 0;
         while sent < A_FRAME
-            && let Some((path, image)) = self.reader.as_ref().and_then(Reader::next)
+            && let Some((stand, image)) = self.makers.as_ref().and_then(Makers::next)
         {
             sent += image.rgba.len() as u64 / 4;
             let t = self.pictured(gpu, &image);
-            self.pictures.insert(path, Some(t));
+            self.pictures.insert(stand, Some(t));
         }
         if self.pictures.values().flatten().map(GpuTex::texels).sum::<u64>() > PICTURES {
             let now = self.frame_no;
@@ -279,7 +287,7 @@ impl Textures {
     /// Other pictures from here on, or none.
     pub(super) fn forget_pictures(&mut self) {
         self.pictures.clear();
-        self.reader = None;
+        self.makers = None;
         self.forget_files();
     }
 
@@ -331,7 +339,7 @@ impl Textures {
         (self.held.len() - uploads, uploads)
     }
 
-    /// How many players' pictures are kept.
+    /// How many pictures are kept.
     pub(super) fn pictures(&self) -> usize {
         self.pictures.values().flatten().count()
     }
@@ -439,5 +447,5 @@ fn bound(
             })
         })
         .collect();
-    GpuTex { texture, groups, last_used: 0, picture: None }
+    GpuTex { texture, groups, last_used: 0, stand: None }
 }

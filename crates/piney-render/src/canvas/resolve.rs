@@ -241,7 +241,7 @@ impl Resolver<'_> {
         let mut sampler = texture.map_or(0, |t| sampler_index(t.filter, t.wrap));
         // A region is of the texture's own texels, so no picture's.
         if let (Some(t), Some(size)) = (texture.filter(|t| !matches!(t.wrap, Wrap::Region { .. })), size)
-            && tex.as_ref().is_some_and(|k| self.textures.has_picture(k))
+            && let Some(doubled) = tex.as_ref().and_then(|k| self.textures.doubled(k))
         {
             let part = part(p, size);
             // A picture's smaller levels are read from further round, and
@@ -250,7 +250,7 @@ impl Resolver<'_> {
             if t.filter == Filter::Nearest {
                 params.0 |= Params::MIDDLE;
                 if let Some(part) = part {
-                    params.0 |= Params::WITHIN;
+                    params.0 |= Params::WITHIN | doubled << Params::DOUBLED;
                     region = part;
                 }
             }

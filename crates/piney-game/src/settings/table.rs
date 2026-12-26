@@ -55,6 +55,7 @@ pub enum Key {
     DrawDistance,
     SmoothFar,
     ModTextures,
+    EnlargeTextures,
     Vsync,
     FpsCap,
     Deflicker,
@@ -449,7 +450,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 79] = [
+pub const TABLE: [Setting; 80] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -554,6 +555,18 @@ pub const TABLE: [Setting; 79] = [
         "Draw the pictures the mods in the mods folder bring in place of the game's own textures.",
     )
     .flags(&[Flag::Set("--no-mod-textures", OFF)])
+    .live(),
+    // Not the game's.
+    Setting::new(
+        Key::EnlargeTextures,
+        "enlarge_textures",
+        Section::Display,
+        Choice { picks: &[pick(0, "Off"), pick(1, "2x"), pick(2, "4x")], other: Other::AsFirst },
+        I(0),
+        "Sharper textures",
+        "Draw the game's textures at two or four times their size, their edges kept clean. A new place takes a few seconds to come to it.",
+    )
+    .flags(&[Flag::Words("--enlarge-textures", &[("off", I(0)), ("2x", I(1)), ("4x", I(2))])])
     .live(),
     Setting::new(
         Key::Vsync,

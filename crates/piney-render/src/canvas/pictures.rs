@@ -1,15 +1,15 @@
-//! Players' pictures ([`crate::Packs`]) off the disk: PNGs read as textures,
-//! on threads of their own, so that no frame waits for one.
+//! What is drawn in the textures' place ([`crate::Pictures`]) made: players'
+//! PNGs read, and textures enlarged, on threads of their own, so that no
+//! frame waits for one.
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, Seek};
-use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::texture;
 
-use crate::assets::Image;
+use crate::assets::{Image, Stand};
 
 /// The largest side a picture may have, which every device takes.
 const SIDE: u32 = 8192;
@@ -44,53 +44,68 @@ fn pixels(png: impl BufRead + Seek) -> Result<(u32, u32, Vec<u8>), Box<dyn std::
     Ok((w, h, rgba))
 }
 
-/// How many threads read pictures.
-const READERS: usize = 3;
-
-type Done = (Arc<Path>, Image);
-
-/// The threads that read pictures, and what they have read. They end with
-/// it.
-pub(super) struct Reader {
-    ask: Sender<Arc<Path>>,
-    done: Receiver<Done>,
+/// `image` larger by `doublings`, with its smaller levels.
+fn larger(image: &Image, doublings: u32) -> Image {
+    let (width, height) = (image.width << doublings, image.height << doublings);
+    let rgba = crate::enlarged(&image.rgba, image.width as usize, doublings);
+    let levels = texture::mip_chain(width, height, vec![rgba]);
+    Image { width, height, levels: levels.len() as u32, rgba: levels.concat() }
 }
 
-impl Reader {
-    pub fn new() -> Reader {
-        let ((ask, asked), (back, done)) = (channel::<Arc<Path>>(), channel());
+/// `stand` made, for the texture `image`; None for a picture that cannot be
+/// read, which the log says.
+pub(super) fn made(stand: &Stand, image: &Image) -> Option<Image> {
+    match stand {
+        Stand::Larger { doublings, .. } => Some(larger(image, *doublings)),
+        Stand::Picture(path) => {
+            let read = File::open(path).map_err(Into::into).and_then(|f| read(BufReader::new(f)));
+            read.map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()
+        }
+    }
+}
+
+/// How many threads make them.
+const MAKERS: usize = 3;
+
+type Made = (Stand, Image);
+
+/// The threads that make what stands for a texture, and what they have
+/// made. They end with it.
+pub(super) struct Makers {
+    ask: Sender<Made>,
+    done: Receiver<Made>,
+}
+
+impl Makers {
+    pub fn new() -> Makers {
+        let ((ask, asked), (back, done)) = (channel::<Made>(), channel());
         let asked = Arc::new(Mutex::new(asked));
-        for _ in 0..READERS {
+        for _ in 0..MAKERS {
             let (asked, back) = (Arc::clone(&asked), back.clone());
             std::thread::spawn(move || {
                 loop {
                     let next = asked.lock().unwrap_or_else(PoisonError::into_inner).recv();
-                    let Ok(path) = next else { break };
-                    if let Some(image) = read_or_say(&path)
-                        && back.send((path, image)).is_err()
+                    let Ok((stand, image)) = next else { break };
+                    if let Some(image) = made(&stand, &image)
+                        && back.send((stand, image)).is_err()
                     {
                         break;
                     }
                 }
             });
         }
-        Reader { ask, done }
+        Makers { ask, done }
     }
 
-    pub fn ask(&self, path: Arc<Path>) {
-        let _ = self.ask.send(path);
+    /// `stand` for the texture `image`, please.
+    pub fn ask(&self, stand: Stand, image: Image) {
+        let _ = self.ask.send((stand, image));
     }
 
-    /// The next picture read, if one is.
-    pub fn next(&self) -> Option<Done> {
+    /// The next one made, if one is.
+    pub fn next(&self) -> Option<Made> {
         self.done.try_recv().ok()
     }
-}
-
-/// The picture at `path`, or why not in the log.
-pub(super) fn read_or_say(path: &Path) -> Option<Image> {
-    let read = File::open(path).map_err(Into::into).and_then(|f| read(BufReader::new(f)));
-    read.map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()
 }
 
 #[cfg(test)]

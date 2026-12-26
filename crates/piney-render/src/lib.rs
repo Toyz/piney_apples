@@ -13,6 +13,7 @@ pub mod assets;
 pub mod buffer;
 #[cfg(feature = "gpu")]
 pub mod canvas;
+mod enlarge;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
@@ -24,10 +25,11 @@ mod renderer;
 mod wide;
 
 pub use assets::Assets;
+pub use enlarge::enlarged;
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
-pub use packs::{Packs, Shown, picture_name, pictures_of};
+pub use packs::{Packs, Pictures, Shown, picture_name, pictures_of};
 #[cfg(feature = "gpu")]
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]

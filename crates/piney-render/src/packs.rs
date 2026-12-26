@@ -73,13 +73,22 @@ pub fn pictures_of(c: &Ccs) -> piney_data::Result<Vec<Shown>> {
     Ok(all)
 }
 
-/// The pictures there are: the mods', each its own, the last to be asked
-/// first.
+/// What is drawn in place of the game's textures. By default nothing is.
+#[derive(Clone, Debug, Default)]
+pub struct Pictures {
+    pub packs: Arc<Packs>,
+    /// A texture without a picture is drawn larger by so many doublings
+    /// ([`crate::enlarged`]).
+    pub doublings: u32,
+    /// A frame waits for what it draws, for a shot; or draws the game's own
+    /// until it is made.
+    pub waits: bool,
+}
+
+/// The mods' pictures, each mod its own, the last to be asked first.
 #[derive(Debug, Default)]
 pub struct Packs {
     mods: Vec<HashMap<String, Arc<Path>>>,
-    /// Read as they are asked for, the frame waiting: for a shot.
-    at_once: bool,
 }
 
 impl Packs {
@@ -91,16 +100,7 @@ impl Packs {
             pictures_in(dir.as_ref(), 8, &mut found);
             found
         });
-        Packs { mods: mods.collect(), at_once: false }
-    }
-
-    /// The same, a frame waiting for each picture it draws.
-    pub fn at_once(self) -> Packs {
-        Packs { at_once: true, ..self }
-    }
-
-    pub(crate) fn waits(&self) -> bool {
-        self.at_once
+        Packs { mods: mods.collect() }
     }
 
     /// How many pictures there are.

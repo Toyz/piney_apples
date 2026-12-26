@@ -468,6 +468,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `draw_distance` | Display | 1 to 3 by 0.05 | 1 | `--draw-distance N` |
 | `smooth_far_textures` | Display | `true` or `false` | false | `--smooth-far-textures` |
 | `mod_textures` | Display | `true` or `false` | true | `--no-mod-textures` |
+| `enlarge_textures` | Display | 0 off, 1 twice the size, 2 four times | 0 | `--enlarge-textures off`, `2x` or `4x` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
 | `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
 | `deflicker` | Display | `true` or `false` | false | `--deflicker` |
@@ -566,7 +567,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `vsync`, `fps_cap`, `deflicker`, the four
+`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

@@ -16,7 +16,8 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// its reference, 16-17 AFAIL, 18 fog, 19 passing pixels discarded, 20 the
 /// fog's F each vertex's own, 21 REGION_REPEAT, 22 a scaled copy of the
 /// frame, 23 and 24 a point-sampled one, 25 cut at the near plane (a vertex
-/// stage's own to set), 26 and 27 a picture for an unfiltered texture.
+/// stage's own to set), 26 and 27 a picture for an unfiltered texture, 28-29
+/// how often it was doubled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Params(pub u32);
 
@@ -41,6 +42,10 @@ impl Params {
     pub const MIDDLE: u32 = 1 << 26;
     /// And only from the part of it `VOut.region` tells.
     pub const WITHIN: u32 = 1 << 27;
+    /// How often the picture is the texture doubled, two bits. The parts of
+    /// a texel at a sheet's seam have some of its neighbour, and its mean
+    /// only together: they are read from its middle.
+    pub const DOUBLED: u32 = 28;
 
     /// The same, with a failing alpha test discarding the pixel: the first
     /// pass of an FB_ONLY draw, colour and Z.

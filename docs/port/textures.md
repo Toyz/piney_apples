@@ -1,17 +1,18 @@
 ---
-title: Textures of your own
+title: Textures of your own, and sharper ones
 status: solid
 volumes: all
-covers: piney_render::packs (Packs, Shown, picture_name, pictures_of), piney_render::canvas pictures (Reader), piney_data::texture::crc, piney_game::extra::export (--export-textures), the mod_textures settings row, piney_mods::Mod::textures
-worklog: 775
+covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
+worklog: 775, 776
 ---
 
-# Textures of your own
+# Textures of your own, and sharper ones
 
 Not the game's. A [mod](mods.md) can bring pictures that are drawn in place of
 the game's own textures: sharper ones, or others altogether. They are PNG files
 of any size, and the game's files are not touched. One mod serves every volume
-and both renderers.
+and both renderers. Without a mod the port can draw the game's own at two or
+four times their size ([below](#sharper-without-a-mod)).
 
 ## A first one
 
@@ -99,6 +100,27 @@ A game in a window does not wait for a picture. The game's own texture is drawn
 until it is read, a few frames as a rule. Once all pictures together pass 1 GB
 of the graphics card's memory, those not drawn for 600 frames are let go.
 
+## Sharper without a mod
+
+**Settings**, **Sharper textures** (`enlarge_textures`, off unless asked) draws
+the game's own textures at two or four times their size, all those no mod has a
+picture for. A texture drawn larger than it is comes out soft, or in squares
+where the game reads it so; enlarged first, its outlines are thin and smooth. It
+shows most on faces, the HUD and the maps, with a render scale of 2 or more.
+
+Nothing is made up. Every texel's four parts together keep its colour, and none
+has a colour that is not between those of the texels round it. So nothing gets
+detail that was not there, and from afar all looks as it did.
+
+They are made as they are first drawn, on three threads beside the game, which
+draws its own until then: on a desktop computer about a second for a new place
+at 2x, and three or four at 4x.
+Each is made once, and kept for as long as pictures are. The textures of
+Carmina Gadelica's square take 22 MB of the graphics card's memory, 64 MB at 2x
+and 192 MB at 4x.
+
+The text is not a texture of the disc's, and stays as it is.
+
 ## For the port
 
 `Assets::picture` asks `Packs::find` once for each texture and palette as it is
@@ -107,12 +129,13 @@ first drawn, with the texture's name, its palette's and the checksum:
 decodes them, the top row first, alpha 0x80 as 255. Without a mod that has
 textures nothing is summed.
 
-A texture so found holds the picture's path beside its own texels
-(`GpuTex::picture`), and its size stays the disc's, so nothing the game works
-out from it changes. `Textures::pictures` keeps pictures by path, one for all
-the textures that name it, through scene changes and cut scenes. `Reader`'s
-three threads read them; `--shot` and `--webp` wait for each
-(`Packs::at_once`), so that their pictures are the same every time.
+What stands for a texture is a `Stand`: a picture by its path, or the texture
+larger, by the hash of its texels. The texture holds it beside its own texels
+(`GpuTex::stand`), and its size stays the disc's, so nothing the game works
+out from it changes. `Textures::pictures` keeps what was made by its `Stand`,
+one for all the textures it serves, through scene changes and cut scenes.
+`Makers`' three threads make them; `--shot` and `--webp` wait for each
+(`Pictures::waits`), so that their pictures are the same every time.
 
 Sampling is where a picture differs from a texture:
 
@@ -123,8 +146,11 @@ Sampling is where a picture differs from a texture:
   blurs, so it is read from the pixel's middle (`Params::MIDDLE`).
 - Those sheets have no space between their parts, and a smooth read at the edge
   of one brings in its neighbour: a line across the town maps. So a read ends
-  where the part a primitive shows does, by half of what the pixel covers
-  (`Params::WITHIN`, the part in `VOut.region`).
+  where the part a primitive shows does, by half of what the pixel covers or half
+  a texel, whichever is more (`Params::WITHIN`, the part in `VOut.region`). In an
+  enlarged sheet the last texel's parts have some of the neighbour too, and only
+  together its colour, so there it is half a texel of the game's
+  (`Params::DOUBLED`).
 
 `the_games_own_textures_brought_back_make_its_picture` holds all of it to the
 game: a whole disc's textures exported and brought back make a dungeon's
@@ -132,3 +158,21 @@ picture to a mean of 1.0 in 255 a channel and a town's with its map to 2.7, the
 rest being the smooth reading. Pictures all of green cover everything but the
 text, the marks and what the fog colours. Without them the frame is the game's
 to the byte.
+
+**Enlarging** (`piney_render::enlarged`), a doubling at a time:
+
+1. Catmull and Rom's cubic between the texels.
+2. Twice: where the light changes, and which way, from the slopes round each
+   texel (their structure tensor); smoothed along that edge, and drawn together
+   across it, each side to its own. The alpha counts as light, so a leaf's
+   outline is an edge as well.
+3. After each step what the four parts' mean is off by is given back to them, and
+   each channel is held between the least and the most of the 3 x 3 texels round.
+
+A texture whose last line is as like its first as lines side by side are goes on
+there, and is worked out as it is tiled.
+
+`an_enlarged_texture_is_close_to_the_real_one` measures it: 53 of the disc's
+textures at half their size and enlarged again are 30.9 dB from what they were,
+29.0 dB as the graphics card reads between texels. The other ways that were
+tried are in the worklog.

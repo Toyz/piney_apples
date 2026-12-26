@@ -120,6 +120,8 @@ pub struct Display {
     pub smooth_far: bool,
     /// Not the game's: the mods' pictures in its textures' place.
     pub mod_textures: bool,
+    /// Not the game's: how often a texture without one is doubled in size.
+    pub enlarge_textures: u32,
 }
 
 impl Display {
@@ -323,6 +325,10 @@ impl Settings {
             draw_distance: self.get(Key::DrawDistance).as_float() as f32,
             smooth_far: self.get(Key::SmoothFar).as_bool(),
             mod_textures: self.get(Key::ModTextures).as_bool(),
+            enlarge_textures: match self.get(Key::EnlargeTextures) {
+                Value::Int(n) => n.clamp(0, 2) as u32,
+                _ => 0,
+            },
         }
     }
 

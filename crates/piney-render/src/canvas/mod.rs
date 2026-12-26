@@ -16,7 +16,7 @@ use piney_data::archive::Archive;
 pub use resolve::{Call, Draw, Shape, Step, Written};
 pub use textures::{TexKey, Textures};
 
-use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Packs, Picture};
+use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Picture, Pictures};
 use pixel::{DEPTH_FORMAT, TARGET_FORMAT};
 use resolve::{FrameCopy, Resolver};
 
@@ -100,8 +100,8 @@ impl Canvas {
         self.textures.set_smooth_far(on);
     }
 
-    pub fn set_packs(&mut self, packs: Option<Arc<Packs>>) {
-        self.assets.set_packs(packs);
+    pub fn set_pictures(&mut self, pictures: Pictures) {
+        self.assets.set_pictures(pictures);
         self.textures.forget_pictures();
     }
 

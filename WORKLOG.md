@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-775 entries: audio 59, battle 204, build 81, content 12, decomp 48, disc 10, engine 90, format 22, iop 4, render 168, save 38, script 78, test 331, tooling 96, ui 166, video 21, volumes 168, world 230. 222 entries still have open questions - [listed below](#still-open).
+776 entries: audio 59, battle 204, build 81, content 12, decomp 48, disc 10, engine 90, format 22, iop 4, render 169, save 38, script 78, test 331, tooling 96, ui 166, video 21, volumes 168, world 230. 223 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -787,9 +787,11 @@ The [reference](docs/README.md) says what is true now.
 | 773 | [Infection limit: a rule on the InfectionMoved hook](worklog/0773-infection-limit-a-rule-on-the-infectionmoved-hook.md) | 2026-12-26 | battle, world, test |
 | 774 | [Mods: a player's own rules, scripts in Lua or Rhai](worklog/0774-mods-a-player-s-own-rules-scripts-in-lua-or-rhai.md) | 2026-12-26 | engine, script, tooling, ui |
 | 775 | [Texture packs: a mod's own pictures in place of the game's](worklog/0775-texture-packs-a-mod-s-own-pictures-in-place-of-the-game-s.md) | 2026-12-26 | render, tooling, content |
+| 776 | [Sharper textures: the game's own enlarged as they are drawn](worklog/0776-sharper-textures-the-game-s-own-enlarged-as-they-are-drawn.md) | 2026-12-26 | render |
 
 ## Still open
 
+- [776. Sharper textures: the game's own enlarged as they are drawn](worklog/0776-sharper-textures-the-game-s-own-enlarged-as-they-are-drawn.md) - how it looks in motion on a real card, where the pictures come in one by one over the first seconds of a place; it was...
 - [775. Texture packs: a mod's own pictures in place of the game's](worklog/0775-texture-packs-a-mod-s-own-pictures-in-place-of-the-game-s.md) - what a pack of large pictures costs a real graphics card, in time and in memory; the pictures here were drawn on Mesa's...
 - [771. Smooth far textures, from the smaller copies the game never reads](worklog/0771-smooth-far-textures-from-the-smaller-copies-the-game-never.md) - what reading up to 16 times along a slant costs a real graphics card; all of this was drawn on Mesa's CPU driver.
 - [770. A picture drawn larger than its window is averaged down](worklog/0770-a-picture-drawn-larger-than-its-window-is-averaged-down.md) - whether an event's scene draws a texture with smaller levels past 23,170 units, where the GS would read them and the...

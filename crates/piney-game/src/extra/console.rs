@@ -703,6 +703,7 @@ mod tests {
             [
                 "deflicker",
                 "draw_distance",
+                "enlarge_textures",
                 "fast_forward_button",
                 "fast_forward_key",
                 "fast_forward_mode",
