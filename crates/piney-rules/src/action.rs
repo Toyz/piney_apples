@@ -55,6 +55,9 @@ pub enum Action {
     /// [`crate::hook::WallMet`]: he walks on as though the wall were not
     /// there. Foes, people and boxes stop him all the same.
     Pass,
+    /// [`crate::hook::SkillsListed`]: the page lists these instead, from the
+    /// top. Nothing is learned by it, and the save stays as it is.
+    Skills(Vec<i32>),
 }
 
 /// A change to how the port draws a frame.

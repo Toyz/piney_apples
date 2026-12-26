@@ -78,6 +78,7 @@ hooks! {
     LevelGained,
     FieldLeft,
     AreaNamed,
+    SkillsListed,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -737,4 +738,31 @@ mod tests {
         assert_eq!((names[0].as_str(), names[10].as_str()), ("dungeon_entered", "draw"));
         assert!(names.iter().enumerate().all(|(i, n)| !names[..i].contains(n)));
     }
+}
+
+/// The pages of the Skills menu, in its order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SkillPage {
+    Attack,
+    Magic,
+    Recovery,
+    Strengthen,
+    Weaken,
+    Drain,
+}
+
+/// A page of a character's skills is listed, each frame it is up: Kite's own
+/// menu, or the one that asks a member of the party for a skill. Skills are
+/// rows of `skillTbl`. Action: [`crate::Action::Skills`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillsListed {
+    /// By `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub page: SkillPage,
+    /// What the page lists, from the top.
+    pub skills: Vec<i32>,
+    /// All they have learned, whatever its page.
+    pub learned: Vec<i32>,
+    /// How many Data Drains Kite has done.
+    pub drained: i32,
 }

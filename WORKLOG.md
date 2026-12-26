@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-789 entries: audio 62, battle 207, build 81, content 14, decomp 48, disc 10, engine 93, format 22, iop 4, render 173, save 38, script 79, test 331, tooling 102, ui 172, video 21, volumes 168, world 233. 229 entries still have open questions - [listed below](#still-open).
+790 entries: audio 62, battle 208, build 81, content 14, decomp 48, disc 10, engine 93, format 22, iop 4, render 173, save 38, script 79, test 331, tooling 102, ui 173, video 21, volumes 169, world 233. 229 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -801,6 +801,7 @@ The [reference](docs/README.md) says what is true now.
 | 787 | [Text in a mod: the game's words in a player's own](worklog/0787-text-in-a-mod-the-game-s-words-in-a-player-s-own.md) | 2026-12-26 | script, ui, tooling |
 | 788 | [A published PCSX2 pack, and what it showed the converter](worklog/0788-a-published-pcsx2-pack-and-what-it-showed-the-converter.md) | 2026-12-26 | render, tooling |
 | 789 | [Letters of the port's own: accents and Cyrillic in the game's font](worklog/0789-letters-of-the-port-s-own-accents-and-cyrillic-in-the-game.md) | 2026-12-26 | ui, content |
+| 790 | [Kite's later drains: what the Skills menu lists as a rule hook (#87)](worklog/0790-kite-s-later-drains-what-the-skills-menu-lists-as-a-rule.md) | 2026-12-26 | ui, battle, volumes |
 
 ## Still open
 

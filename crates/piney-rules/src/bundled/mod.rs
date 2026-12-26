@@ -9,6 +9,7 @@ pub mod glows_fade;
 pub mod infection_limit;
 pub mod keep_attacking;
 pub mod kites_outfit;
+pub mod later_drains;
 pub mod old_worlds;
 pub mod orb_on_arrival;
 pub mod portals_shown;
@@ -18,7 +19,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 13] = [
+pub static ALL: [&dyn Rule; 14] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -32,4 +33,5 @@ pub static ALL: [&dyn Rule; 13] = [
     &through_walls::ThroughWalls,
     &kites_outfit::KitesOutfit,
     &cleared_areas::ClearedAreas,
+    &later_drains::LaterDrains,
 ];

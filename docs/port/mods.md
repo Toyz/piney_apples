@@ -179,6 +179,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `wall_met` | a wall is in Kite's way, every frame it is | `on` (`"Town"`, `"Field"`, `"Dungeon"`); `from`, where he is, `to`, where his step would end, and `instead`, where the wall makes it end, each a list of x and y; `in_battle` |
 | `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
 | `area_named` | a page of the Chaos Gate is about to write an area's words, every frame | `menu`, `area` |
+| `skills_listed` | a page of a character's skills is up, every frame: Kite's Skills menu, or the one that asks a party member for a skill | `member`, 0 for Kite; `page` (`"Attack"`, `"Magic"`, `"Recovery"`, `"Strengthen"`, `"Weaken"`, `"Drain"`); `skills`, what it lists; `learned`, all they have; `drained`, how many Data Drains Kite has done |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -222,6 +223,7 @@ the log says so.
 | `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |
 | `push(on)` | `action_button` | the button counts as pushed on this frame (`true`) or as not (`false`) |
 | `pass()` | `wall_met` | the wall does not stop him on this frame |
+| `skills(list)` | `skills_listed` | the page lists these skills instead, at most 20. Kite can use what is listed, if he has the SP; a party member says no to a skill they have not learned |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |

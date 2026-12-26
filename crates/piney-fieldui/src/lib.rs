@@ -22,6 +22,7 @@ pub mod names;
 pub mod newgame;
 pub mod panel;
 pub mod render;
+pub mod skills;
 pub mod spr;
 pub mod tables;
 pub mod talk;

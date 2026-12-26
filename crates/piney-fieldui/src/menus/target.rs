@@ -13,6 +13,7 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, UseTail};
 use crate::items::{self, Item, SkillParam, drain_blocked, flat_dist, in_reach};
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::skills;
 use crate::world::CharInfo;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -32,7 +33,7 @@ struct Use {
     target_type: i64,
 }
 
-fn what(m: &MenuCtrl, x: &Ctx) -> Use {
+fn what(m: &MenuCtrl, x: &mut Ctx) -> Use {
     let prev = m.list().prev;
     let pl = &m.lists[m.list_at(prev)];
     let mut u = Use { skill: -1, param: None, item: None, target_type: 0 };
@@ -43,7 +44,7 @@ fn what(m: &MenuCtrl, x: &Ctx) -> Use {
             return of_item(it, x);
         }
         4 => {
-            let list = items::skill_list(&x.texts.items, x.save, 0, i32::from(pl.page));
+            let list = skills::listed(x, 0, pl.page.into());
             let s = list.get(pl.select.max(0) as usize).copied().unwrap_or(-1);
             u.skill = i32::from(s);
             u.param = x.texts.items.skill(i32::from(s)).cloned();

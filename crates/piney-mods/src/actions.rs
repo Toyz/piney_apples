@@ -72,7 +72,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 13] = [
+pub(crate) const FUNCTIONS: [Function; 14] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -131,6 +131,7 @@ pub(crate) const FUNCTIONS: [Function; 13] = [
     Function { name: "experience", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Experience(n)) },
     Function { name: "pass", takes: 0, place: false, action: |_| Ok(Action::Pass) },
     Function { name: "push", takes: 1, place: false, action: |v| of(v).map(|(pushed,)| Action::Push(pushed)) },
+    Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -277,6 +278,7 @@ mod tests {
             Action::Experience(_) => "experience",
             Action::Push(_) => "push",
             Action::Pass => "pass",
+            Action::Skills(_) => "skills",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -312,6 +314,7 @@ mod tests {
         assert_eq!(does("experience", json!([260])), Ok(Action::Experience(260)));
         assert_eq!(does("push", json!([true])), Ok(Action::Push(true)));
         assert_eq!(does("pass", json!([])), Ok(Action::Pass));
+        assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

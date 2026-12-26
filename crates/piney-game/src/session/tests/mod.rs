@@ -2739,6 +2739,17 @@ fn to_the_goblins(s: &mut Session, pad: &mut Pad) -> usize {
 fn drain_with(
     demo: bool,
     plan: impl Fn(&Session) -> Option<i16>,
+    each: impl FnMut(&mut Session, u64, &Frame),
+) -> Option<Session> {
+    drain_by(2, demo, plan, each)
+}
+
+/// The same by drain `skill`, 2 Data Drain to 5 Drain Heart, the page's rows
+/// from the top.
+fn drain_by(
+    skill: i32,
+    demo: bool,
+    plan: impl Fn(&Session) -> Option<i16>,
     mut each: impl FnMut(&mut Session, u64, &Frame),
 ) -> Option<Session> {
     let (mut s, mut f) = story_to_field(0)?;
@@ -2829,7 +2840,7 @@ fn drain_with(
                 {
                     press(Buttons::RIGHT)
                 }
-                4 => press(go_to(0)),
+                4 => press(go_to(skill as usize - 2)),
                 // The target, the windows, the item's.
                 _ => press(Buttons::CROSS),
             }
@@ -2846,7 +2857,8 @@ fn drain_with(
         panic!()
     }
     let calls: Vec<&str> = a.calls().iter().map(|(_, c)| c.as_str()).collect();
-    assert!(calls.iter().any(|c| c.starts_with("data_drain 2")), "the rules did not run: {calls:?}");
+    let ran = format!("data_drain {skill}:");
+    assert!(calls.iter().any(|c| c.starts_with(&ran)), "the rules did not run: {calls:?}");
     let erosion = a.world().state().save.i16(piney_fieldui::menus::drain::EROSION);
     assert_ne!(erosion, erosion0, "the infection did not move");
     assert!(handed, "the drop was not handed out: {}", Mode::title(&s));
@@ -6474,6 +6486,9 @@ mod infection;
 
 /// What a foe felled gives, and the rule that makes it more or less.
 mod experience;
+
+/// What the Skills menu lists, and the rule that adds the later drains.
+mod later_drains;
 
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;

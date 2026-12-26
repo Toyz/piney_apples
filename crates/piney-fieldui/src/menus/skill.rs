@@ -11,6 +11,7 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, PLCOL, SKILL_SLOTS};
 use crate::menus::check_operate;
 use crate::menus::system::push_msg_requests;
+use crate::skills;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
@@ -25,12 +26,10 @@ fn drain_blocked_help(v: Volume) -> i16 {
 }
 
 /// `SetSkillList(0, page, list, 1)`: the list's count into `my`.
-pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [i16; SKILL_SLOTS] {
+pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &mut Ctx, pc: usize) -> [i16; SKILL_SLOTS] {
     let i = m.cur();
-    let page = i32::from(m.lists[i].page);
-    let list = items::skill_list(&x.texts.items, x.save, pc, page);
-    let n = items::skill_count(&x.texts.items, x.save, pc, page);
-    items::fit_list(&mut m.lists[i], n);
+    let list = skills::listed(x, pc, m.lists[i].page.into());
+    items::fit_list(&mut m.lists[i], items::count(&list));
     list
 }
 
@@ -249,7 +248,7 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let tag = x.texts.skill_tags.get(page.max(0) as usize).cloned().unwrap_or_default();
     tab_frame(m, x, &tag, false);
     let pc = who.as_ref().map_or(0, |c| x.member(c.id.into()));
-    let list = items::skill_list(&x.texts.items, x.save, pc, i32::from(page));
+    let list = skills::listed(x, pc, page.into());
     if m.kanji_alpha <= 0 {
         return;
     }

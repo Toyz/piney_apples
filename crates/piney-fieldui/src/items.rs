@@ -226,17 +226,9 @@ pub fn skill_list(t: &ItemTables, save: &SaveState, pc: usize, page: i32) -> [i1
 }
 
 /// How many entries a skill list holds, as `SetSkillList(.., 1)` counts
-/// them into `my` (the Data Drain page counts only the first two).
-pub fn skill_count(t: &ItemTables, save: &SaveState, pc: usize, page: i32) -> i16 {
-    if page == 5 {
-        let l = skill_list(t, save, pc, 5);
-        if l[0] < 0 {
-            return 0;
-        }
-        let evo = save.save.i16(DRAIN_EVOLUTION);
-        return 1 + i16::from(evo >= 9) + i16::from(evo >= 10) + i16::from(evo >= 11);
-    }
-    skill_list(t, save, pc, page).iter().filter(|&&s| s >= 0).count() as i16
+/// them into `my`.
+pub fn count(list: &[i16; SKILL_SLOTS]) -> i16 {
+    list.iter().filter(|&&s| s >= 0).count() as i16
 }
 
 /// `SetItemList(pc, page, list, 0)` (0x005272d0): member `pc`'s items on
