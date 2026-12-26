@@ -482,14 +482,23 @@ pub struct MenuCtrl {
     /// The OPTION pages' members (the Sound page's settings, +0x18c); see
     /// [`crate::menus::option`].
     pub option: crate::menus::option::OptionState,
-    /// Not the game's: a rule's item (category, id) to use on the target
-    /// the action button opened this menu on, instead of the menu
-    /// (piney-rules' `Action::UseItem`; [`crate::menus::target::use_instead`]).
+    /// Not the game's: a rule's item to use instead of the menu just opened
+    /// (piney-rules' `Action::UseItem`).
     #[serde(default)]
-    pub use_instead: Option<(i32, i32)>,
+    pub use_instead: Option<Instead>,
     /// A trace of calls for the harness (feature `trace`).
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
+}
+
+/// An item (category, id) used instead of a menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Instead {
+    /// On the target the action button opened the menu on
+    /// ([`crate::menus::target::use_instead`]).
+    OnTarget(i32, i32),
+    /// On Kite, the menu being Items ([`crate::menus::item::use_instead`]).
+    AtOnce(i32, i32),
 }
 
 impl MenuCtrl {

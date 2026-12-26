@@ -6458,6 +6458,9 @@ mod fairy_orb;
 /// What the maps leave out, and the rule that shows the portals.
 mod map_drawn;
 
+/// Coming to a place of The World, and the rule that uses an orb there.
+mod arrived;
+
 /// The game the same at a longer draw distance.
 mod far;
 

@@ -774,6 +774,24 @@ impl FieldUi {
         self.ctrl.open_req = num;
     }
 
+    /// Not the game's: a rule's item used at once on Kite, as Items uses one
+    /// (piney-rules' `Action::UseItem`): Items asked for without its window
+    /// and sound, to give way on its first frame. False, with nothing asked,
+    /// when Items would not in an area of this kind (`game.area`), or when a
+    /// menu is asked for already.
+    pub fn use_at_once(&mut self, (cat, id): (i32, i32), area: i32, save: &SaveState) -> bool {
+        const ITEMS: i16 = 5;
+        let c = &mut self.ctrl;
+        if c.open_req >= 0 || !menus::item::at_once(self.texts.volume, area, &save.save, (cat, id)) {
+            return false;
+        }
+        c.open_req = 0x1000 | ITEMS;
+        c.mode = 0;
+        c.first_time = 1;
+        c.use_instead = Some(ctrl::Instead::AtOnce(cat, id));
+        true
+    }
+
     /// `Host::open_menu`, the event's `menu num=` (`ccEvent::Execute`
     /// 0x001b1e68): `openReqNum = num`, `mode = 1`, `firstTime = 1`. With
     /// `mode` 1, `OpenMenu` neither puts the other tasks to sleep nor

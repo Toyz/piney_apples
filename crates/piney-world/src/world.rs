@@ -1257,6 +1257,12 @@ impl World {
         &self.targeting
     }
 
+    /// A menu asked for as PERSONAL's button asks: `ccThGameCtrl` waits for
+    /// it to close.
+    pub fn wait_for_menu(&mut self) {
+        self.targeting.in_menu = true;
+    }
+
     /// The field's menu closed: `ccThGameCtrl` idle, Kite free.
     pub fn close_menu(&mut self) {
         self.targeting.close_menu();
@@ -1443,6 +1449,32 @@ impl World {
         for h in hooks {
             state.rules.tell(self.volume, &h, &mut state.save);
         }
+    }
+
+    /// Where the scene is, as the rules are told it.
+    fn rules_place(&self) -> Option<piney_rules::hook::Place> {
+        use crate::area::kind;
+        use piney_rules::hook::{AreaKey, Place};
+        let s = self.carry.scene;
+        let area = AreaKey { server: s.server, words: self.carry.world_man.words, field: s.field };
+        match s.area {
+            kind::TOWN => Some(Place::Town { server: s.server, town: s.town }),
+            kind::FIELD => Some(Place::Field { area }),
+            kind::DUNGEON => Some(Place::Floor { area, dungeon: s.dungeon, floor: s.floor }),
+            _ => None,
+        }
+    }
+
+    /// The party is somewhere else than when the player last could act, and
+    /// the player can: the place, and the one before. Kept whether or not a
+    /// rule listens, so one switched on hears of the next.
+    pub fn take_arrival(&mut self) -> Option<(piney_rules::hook::Place, Option<piney_rules::hook::Place>)> {
+        const PERSONAL: i32 = 11;
+        let at = self.rules_place().filter(|_| self.targeting.free)?;
+        if self.carry.rule_place == Some(at) || !self.carry.state.may_operate(self.volume, PERSONAL) {
+            return None;
+        }
+        Some((at, self.carry.rule_place.replace(at)))
     }
 
     /// The rules' hooks as a dungeon's room is set up: which dungeon and
@@ -1644,6 +1676,7 @@ impl World {
     /// ([`World::step_into`], `ccThCamera` 40 on).
     pub fn step_game_ctrl(&mut self, pad: &Pad) {
         self.targeting.map_test = false;
+        self.targeting.free = false;
         if let Phase::Play(f) = self.phase
             && f >= 1
             && !self.asleep

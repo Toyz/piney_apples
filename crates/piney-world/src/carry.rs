@@ -73,6 +73,10 @@ pub struct Carry {
     /// hooks as it is left ([`crate::rules`]).
     #[serde(default)]
     pub rule_room: Option<crate::rules::Room>,
+    /// Not the game's: the place the player last could act in, for the
+    /// rules' `Arrived` hook; None from leaving The World on.
+    #[serde(default)]
+    pub rule_place: Option<piney_rules::hook::Place>,
 }
 
 /// `g_entryList`: what `ccThEntryCtrlDelete` (gcmn 0x00431d10) left of the
@@ -240,6 +244,7 @@ impl Carry {
             camera: CameraStatics::default(),
             entry_list: EntryList::default(),
             rule_room: None,
+            rule_place: None,
         }
     }
 

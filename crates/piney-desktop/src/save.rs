@@ -271,6 +271,12 @@ impl SaveState {
     pub fn check_operate(&mut self, volume: Volume, n: i32) -> bool {
         operate::check(volume, self.operate, &mut self.operate_set, n, true)
     }
+
+    /// Not the game's: whether operation `n` is allowed, noted nowhere (the
+    /// player did not try it).
+    pub fn may_operate(&self, volume: Volume, n: i32) -> bool {
+        operate::check(volume, self.operate, &mut -1, n, false)
+    }
 }
 
 #[cfg(test)]

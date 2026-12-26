@@ -566,6 +566,10 @@ them and build on them. You do not have to patch a binary.
 - **Portals shown** (the Rules page; off by default). A field's map shows
   its magic portals without a Fairy's Orb. By its option a dungeon's map
   shows those of the floor's rooms you have not entered yet, too.
+- **Fairy's Orb on arrival** (the Rules page; off by default). Entering a
+  field or a dungeon's floor uses a Fairy's Orb from the bag by itself, if
+  the map has anything left to show. Its options say where (fields,
+  dungeons or both) and how many orbs to keep.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and

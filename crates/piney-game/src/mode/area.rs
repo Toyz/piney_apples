@@ -1241,8 +1241,42 @@ impl AreaMode {
         let actions = state.rules.hook(volume, &Hook::Operate(Operate { target, menu }), &mut state.save);
         for a in actions {
             match a {
-                Action::UseItem { cat, id } => self.ui.ctrl.use_instead = Some((cat, id)),
+                Action::UseItem { cat, id } => {
+                    self.ui.ctrl.use_instead = Some(piney_fieldui::ctrl::Instead::OnTarget(cat, id));
+                }
                 a => tracing::warn!("{a:?} is not taken at Operate"),
+            }
+        }
+    }
+
+    /// Not the game's: the rules' `Arrived` hook on the first frame the
+    /// player can act in another place (docs/port/rules.md); an item a rule
+    /// uses there goes through Items, in this frame's menu task.
+    fn rules_arrived(&mut self) {
+        use piney_data::save::Stock;
+        use piney_rules::hook::{Arrived, Carried};
+        use piney_rules::{Action, Hook, HookKind};
+        use piney_world::map::MapModes;
+        let Some((at, from)) = self.world.take_arrival() else { return };
+        if !self.world.state().rules.listening(HookKind::Arrived) {
+            return;
+        }
+        let (ents, pos) = (self.world.map_entries(), self.world.kite().pos());
+        let left_out = self.world.area().map_hidden(&MapModes::default(), &ents, pos).unwrap_or_default();
+        let hidden = left_out.into_iter().map(|m| ents.told(m)).collect();
+        let (volume, area) = (self.world.volume(), self.world.scene().area);
+        let state = self.world.state_mut();
+        let bag = (state.save.stock(Stock::Bag(0)))
+            .map(|h| Carried { cat: h.category.into(), id: h.id.into(), count: h.count.into() })
+            .collect();
+        let hook = Hook::Arrived(Arrived { at, from, hidden, bag });
+        for a in state.rules.hook(volume, &hook, &mut state.save) {
+            match a {
+                Action::UseItem { cat, id } if self.ui.use_at_once((cat, id), area, self.world.state()) => {
+                    self.world.wait_for_menu();
+                }
+                Action::UseItem { cat, id } => tracing::info!("item {cat}:{id} cannot be used on arrival here"),
+                a => tracing::warn!("{a:?} is not taken at Arrived"),
             }
         }
     }
@@ -1987,6 +2021,9 @@ impl Mode for AreaMode {
         }
         for t in self.world.take_talk() {
             self.talk(t);
+        }
+        if !self.asleep && self.setup != Setup::Left && self.leaving.is_none() {
+            self.rules_arrived();
         }
         if self.world.take_pl_attack() {
             self.ui.ctrl.pl_attack = 1;

@@ -26,6 +26,7 @@ pub enum HookKind {
     Draw,
     ItemNamed,
     MapDrawn,
+    Arrived,
 }
 
 /// A hook and its view.
@@ -45,6 +46,7 @@ pub enum Hook {
     Draw(Draw),
     ItemNamed(ItemNamed),
     MapDrawn(MapDrawn),
+    Arrived(Arrived),
 }
 
 impl Hook {
@@ -63,6 +65,7 @@ impl Hook {
             Hook::Draw(_) => HookKind::Draw,
             Hook::ItemNamed(_) => HookKind::ItemNamed,
             Hook::MapDrawn(_) => HookKind::MapDrawn,
+            Hook::Arrived(_) => HookKind::Arrived,
         }
     }
 }
@@ -459,4 +462,58 @@ pub struct MapDrawn {
     /// spent there (`WORLD::ShowMap`), and what stands in a dungeon's rooms
     /// until they are entered or an orb is spent (`DUNGEON::ShowMap`).
     pub hidden: Vec<Mark>,
+}
+
+/// An area out of the Chaos Gate: `game.server`, its three words
+/// (`WORLD_MAN` A, B, C) and `game.field` (0 for one made of keywords, a
+/// story area's number else).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AreaKey {
+    pub server: i32,
+    pub words: [i32; 3],
+    pub field: i32,
+}
+
+/// Somewhere in The World with a map of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Place {
+    Town {
+        server: i32,
+        town: i32,
+    },
+    Field {
+        area: AreaKey,
+    },
+    /// A floor of the area's dungeon (`game.dungeon`, `game.floor`), all its
+    /// rooms.
+    Floor {
+        area: AreaKey,
+        dungeon: i32,
+        floor: i32,
+    },
+}
+
+/// So many of an item.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carried {
+    pub cat: i32,
+    pub id: i32,
+    pub count: i32,
+}
+
+/// The party has come to another place, and this is the first frame there on
+/// which the player could open PERSONAL: no event holds the menus and none is
+/// up. Once for each coming, not for each room of a floor. Action:
+/// [`crate::Action::UseItem`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Arrived {
+    pub at: Place,
+    /// Where from; None on logging in.
+    pub from: Option<Place>,
+    /// The marks the place's map leaves out, as [`MapDrawn`] has them, the
+    /// player's map on or off.
+    pub hidden: Vec<Mark>,
+    /// What Kite carries, key items aside.
+    pub bag: Vec<Carried>,
 }

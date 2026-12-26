@@ -103,6 +103,8 @@ impl Session {
         self.carry.scene.change_request(num);
         self.carry.quit_maps();
         self.carry.resident = Default::default();
+        // The next log in is an arrival.
+        self.carry.rule_place = None;
         left
     }
 
