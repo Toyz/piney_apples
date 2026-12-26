@@ -86,6 +86,35 @@ impl Texture {
     }
 }
 
+/// `levels` of an RGBA8 image `width` by `height` at the first of them, and
+/// after the last more, each the mean of the one before's 2x2 texels, down
+/// to 1x1.
+pub fn mip_chain(width: u32, height: u32, mut levels: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    let last = levels.len() as u32 - 1;
+    let (mut w, mut h) = (((width >> last).max(1)) as usize, ((height >> last).max(1)) as usize);
+    while w > 1 || h > 1 {
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let src = levels.last().unwrap();
+        let mut dst = vec![0u8; nw * nh * 4];
+        for y in 0..nh {
+            for x in 0..nw {
+                for c in 0..4 {
+                    let mut sum = 0u32;
+                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                        let sx = (2 * x + dx).min(w - 1);
+                        let sy = (2 * y + dy).min(h - 1);
+                        sum += src[(sy * w + sx) * 4 + c] as u32;
+                    }
+                    dst[(y * nw + x) * 4 + c] = ((sum + 2) / 4) as u8;
+                }
+            }
+        }
+        levels.push(dst);
+        (w, h) = (nw, nh);
+    }
+    levels
+}
+
 /// Reverse the row order of an RGBA8 image in place.
 pub fn flip_rows(rgba: &mut [u8], width: u32) {
     let stride = width as usize * 4;

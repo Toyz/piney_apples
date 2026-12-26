@@ -300,13 +300,8 @@ impl Resolver<'_> {
             }
             let mut pipe = PipeKey { blend: m.state.blend, test: m.state.depth.test, write: m.state.depth.write };
             let fb_only = fb_only(&mut pipe, test);
-            let call = Call {
-                pipe,
-                tex,
-                sampler: sampler_index(m.tex.filter, d.wrap),
-                fix: m.state.blend.map_or(0, |b| b.fix),
-                scissor: m.state.scissor,
-            };
+            let sampler = self.textures.model_sampler(tex.as_ref(), m.tex.filter, d.wrap);
+            let call = Call { pipe, tex, sampler, fix: m.state.blend.map_or(0, |b| b.fix), scissor: m.state.scissor };
             let shape = Shape::Mmat { file: file.clone(), model: m, mmat: d };
             let carried = Carried { params, fog, region: region_word };
             steps.push(Step::Draw(Draw { call, carried, fb_only, shape }));

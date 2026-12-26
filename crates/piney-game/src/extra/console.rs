@@ -730,6 +730,7 @@ mod tests {
                 "save_state_button",
                 "save_state_key",
                 "settings",
+                "smooth_far_textures",
                 "state_button",
                 "state_load",
                 "state_save",

@@ -59,6 +59,12 @@ pub trait Renderer {
         self.canvas_mut().set_scale(n);
     }
 
+    /// Not the game's: models far off or slanted read smaller copies of
+    /// their textures, which the game does not reach (docs/port/renderers.md).
+    fn set_smooth_far(&mut self, on: bool) {
+        self.canvas_mut().set_smooth_far(on);
+    }
+
     /// How the rules want the frames from here on drawn
     /// (docs/port/rules.md, the `Draw` hook); the default is the game's own.
     fn set_looks(&mut self, looks: Looks) {

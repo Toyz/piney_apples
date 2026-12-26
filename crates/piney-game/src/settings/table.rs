@@ -53,6 +53,7 @@ pub enum Key {
     HudScale,
     MinimapScale,
     DrawDistance,
+    SmoothFar,
     Vsync,
     FpsCap,
     Deflicker,
@@ -447,7 +448,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 77] = [
+pub const TABLE: [Setting; 78] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -528,6 +529,18 @@ pub const TABLE: [Setting; 77] = [
         "How far off the people, enemies, objects and land stay drawn, times the game's own; the fog and the distance softening move out with it. The further, the more work for the computer.",
     )
     .flags(&[Flag::Takes("--draw-distance", "N")])
+    .live(),
+    // Not the game's: its TEX1 leaves the textures' smaller levels unread.
+    Setting::new(
+        Key::SmoothFar,
+        "smooth_far_textures",
+        Section::Display,
+        Switch,
+        OFF,
+        "Smooth far textures",
+        "Draw what is far off or seen at a slant from smaller copies of its textures, so it shimmers less. The PS2 did not.",
+    )
+    .flags(&[Flag::Set("--smooth-far-textures", ON)])
     .live(),
     Setting::new(
         Key::Vsync,

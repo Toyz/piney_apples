@@ -116,6 +116,8 @@ pub struct Display {
     pub deflicker: bool,
     /// Not the game's: the draw distance multiplier, 1 the game's own.
     pub draw_distance: f32,
+    /// Not the game's: far textures from their smaller levels.
+    pub smooth_far: bool,
 }
 
 impl Display {
@@ -317,6 +319,7 @@ impl Settings {
             minimap_scale: self.get(Key::MinimapScale).as_float() as f32,
             deflicker: self.get(Key::Deflicker).as_bool(),
             draw_distance: self.get(Key::DrawDistance).as_float() as f32,
+            smooth_far: self.get(Key::SmoothFar).as_bool(),
         }
     }
 

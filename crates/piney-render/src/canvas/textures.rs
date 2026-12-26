@@ -8,6 +8,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use wgpu::util::DeviceExt;
 
 use super::pixel::TARGET_FORMAT;
+use crate::assets::Image;
 use crate::{Assets, Filter, Gpu, Upload, Wrap};
 
 /// What a texture is known by: a file's texture through a palette, or a
@@ -36,7 +37,8 @@ impl GpuTex {
     }
 
     fn texels(&self) -> u64 {
-        u64::from(self.texture.width()) * u64::from(self.texture.height())
+        let level = |n| u64::from(self.texture.width() >> n) * u64::from(self.texture.height() >> n);
+        (0..self.texture.mip_level_count()).map(level).sum()
     }
 }
 
@@ -47,12 +49,21 @@ const BIG_UPLOAD: u64 = 256 * 256;
 /// frames after their last use, for when they come back.
 const UPLOAD_KEEP: u64 = 300;
 
-/// A sampler's place among the four ([`Textures::group`]).
+/// The GS's own sampler for `filter` and `wrap`, its place among the six
+/// ([`Textures::group`]). It reads level 0 alone.
 pub fn sampler_index(filter: Filter, wrap: Wrap) -> usize {
     (filter == Filter::Linear) as usize * 2 + (wrap == Wrap::Clamp) as usize
 }
 
+/// The first of the two that read a texture's smaller levels too
+/// ([`Textures::set_smooth_far`]).
+const SMOOTH: usize = 4;
+/// How many texels across a slanted surface's pixel those two may take.
+const ANISOTROPY: u16 = 16;
+
 pub struct Textures {
+    /// Not the game's: whether models read the smaller levels.
+    smooth_far: bool,
     layout: wgpu::BindGroupLayout,
     samplers: Vec<wgpu::Sampler>,
     held: HashMap<TexKey, GpuTex>,
@@ -70,12 +81,14 @@ impl Textures {
     pub(super) fn new(gpu: &Gpu) -> Textures {
         let layout = texture_layout(&gpu.device);
         let samplers = [
-            (Filter::Nearest, Wrap::Repeat),
-            (Filter::Nearest, Wrap::Clamp),
-            (Filter::Linear, Wrap::Repeat),
-            (Filter::Linear, Wrap::Clamp),
+            (Filter::Nearest, Wrap::Repeat, false),
+            (Filter::Nearest, Wrap::Clamp, false),
+            (Filter::Linear, Wrap::Repeat, false),
+            (Filter::Linear, Wrap::Clamp, false),
+            (Filter::Linear, Wrap::Repeat, true),
+            (Filter::Linear, Wrap::Clamp, true),
         ]
-        .map(|(f, w)| {
+        .map(|(f, w, smooth)| {
             let filter = if f == Filter::Linear { wgpu::FilterMode::Linear } else { wgpu::FilterMode::Nearest };
             let mode = if w == Wrap::Clamp { wgpu::AddressMode::ClampToEdge } else { wgpu::AddressMode::Repeat };
             gpu.device.create_sampler(&wgpu::SamplerDescriptor {
@@ -84,12 +97,17 @@ impl Textures {
                 address_mode_v: mode,
                 mag_filter: filter,
                 min_filter: filter,
+                mipmap_filter: if smooth { wgpu::MipmapFilterMode::Linear } else { wgpu::MipmapFilterMode::Nearest },
+                lod_max_clamp: if smooth { 32.0 } else { 0.0 },
+                anisotropy_clamp: if smooth { ANISOTROPY } else { 1 },
                 ..Default::default()
             })
         })
         .to_vec();
-        let white = filled(gpu, &layout, &samplers, (1, 1), &[255; 4]);
+        let one = Image { width: 1, height: 1, levels: 1, rgba: vec![255; 4] };
+        let white = filled(gpu, &layout, &samplers, &one);
         Textures {
+            smooth_far: false,
             layout,
             samplers,
             held: HashMap::new(),
@@ -98,6 +116,28 @@ impl Textures {
             copies: Vec::new(),
             previous: None,
             frame_no: 0,
+        }
+    }
+
+    /// Not the game's: models read their textures' smaller levels where
+    /// they are far or slanted. What was read without them goes.
+    pub(super) fn set_smooth_far(&mut self, on: bool) {
+        if std::mem::replace(&mut self.smooth_far, on) != on {
+            self.forget_files();
+        }
+    }
+
+    pub(super) fn smooth_far(&self) -> bool {
+        self.smooth_far
+    }
+
+    /// The sampler a model reads `key` with.
+    pub(super) fn model_sampler(&self, key: Option<&TexKey>, filter: Filter, wrap: Wrap) -> usize {
+        match key {
+            Some(TexKey::Ccs { .. }) if self.smooth_far && filter == Filter::Linear => {
+                SMOOTH + (wrap == Wrap::Clamp) as usize
+            }
+            _ => sampler_index(filter, wrap),
         }
     }
 
@@ -120,7 +160,7 @@ impl Textures {
             let (layout, samplers) = (&self.layout, &self.samplers);
             let held = self.held.entry(key.clone()).or_insert_with(|| {
                 let img = crate::assets::upload_image(u);
-                filled(gpu, layout, samplers, (img.width, img.height), &img.rgba)
+                filled(gpu, layout, samplers, &img)
             });
             held.last_used = now;
             named.insert(u.id, key);
@@ -142,12 +182,12 @@ impl Textures {
             return None;
         }
         let TexKey::Ccs { file, texture, clut } = key else { return None };
-        let Some(img) = assets.image(file, *texture, *clut) else {
+        let Some(img) = assets.image(file, *texture, *clut, self.smooth_far) else {
             tracing::warn!("gs: no texture {texture} / clut {clut} in {file}");
             self.missing.insert(key.clone());
             return None;
         };
-        let t = filled(gpu, &self.layout, &self.samplers, (img.width, img.height), &img.rgba);
+        let t = filled(gpu, &self.layout, &self.samplers, &img);
         let size = t.size();
         self.held.insert(key.clone(), t);
         Some(size)
@@ -231,20 +271,14 @@ fn texture_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-/// A texture of `rgba`.
-fn filled(
-    gpu: &Gpu,
-    layout: &wgpu::BindGroupLayout,
-    samplers: &[wgpu::Sampler],
-    (width, height): (u32, u32),
-    rgba: &[u8],
-) -> GpuTex {
+/// A texture of `image`, all its levels.
+fn filled(gpu: &Gpu, layout: &wgpu::BindGroupLayout, samplers: &[wgpu::Sampler], image: &Image) -> GpuTex {
     let texture = gpu.device.create_texture_with_data(
         &gpu.queue,
         &wgpu::TextureDescriptor {
             label: None,
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
+            size: wgpu::Extent3d { width: image.width, height: image.height, depth_or_array_layers: 1 },
+            mip_level_count: image.levels,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             // The art's own values: the GS does not linearise texels.
@@ -254,7 +288,7 @@ fn filled(
             texture_binding_view_dimension: None,
         },
         wgpu::util::TextureDataOrder::LayerMajor,
-        rgba,
+        &image.rgba,
     );
     bound(&gpu.device, layout, samplers, texture)
 }

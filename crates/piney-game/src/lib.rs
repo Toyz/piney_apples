@@ -309,6 +309,11 @@ impl App {
                     renderer.set_scale(self.screen.render_scale);
                 }
             }
+            Key::SmoothFar => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_smooth_far(self.screen.smooth_far);
+                }
+            }
             Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
@@ -985,7 +990,9 @@ impl App {
             Some(renderer) => renderer.renew(gpu),
             None => {
                 let assets = self.assets.take().ok_or("assets already taken")?;
-                self.renderer.insert(self.screen.renderer.on(gpu, assets)).set_scale(self.screen.render_scale);
+                let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
+                renderer.set_scale(self.screen.render_scale);
+                renderer.set_smooth_far(self.screen.smooth_far);
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -2078,6 +2085,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
         };
         renderer.set_scale(display.render_scale);
+        renderer.set_smooth_far(display.smooth_far);
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();

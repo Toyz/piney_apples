@@ -71,7 +71,9 @@ impl Canvas {
     pub fn renew(&mut self, gpu: Gpu) {
         let none = Assets::new(self.assets.archive().clone());
         let assets = std::mem::replace(&mut self.assets, none);
+        let smooth_far = self.textures.smooth_far();
         *self = Canvas { scale: self.scale, looks: self.looks, ..Canvas::new(gpu, assets) };
+        self.textures.set_smooth_far(smooth_far);
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -91,6 +93,10 @@ impl Canvas {
     /// at 1 it is the GS's own size.
     pub fn set_scale(&mut self, n: u32) {
         self.scale = n.clamp(1, 8);
+    }
+
+    pub fn set_smooth_far(&mut self, on: bool) {
+        self.textures.set_smooth_far(on);
     }
 
     pub fn set_looks(&mut self, looks: Looks) {

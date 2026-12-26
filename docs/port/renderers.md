@@ -3,7 +3,7 @@ title: The two renderers, Classic and Modern
 status: partial
 volumes: all
 covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716, 717, 769, 770
+worklog: 706, 716, 717, 769, 770, 771
 ---
 
 # The two renderers, Classic and Modern
@@ -65,6 +65,37 @@ Multisampling was weighed and left out: it smooths triangles' edges only.
 What the alpha test cuts out of a texture would stay stepped, and the
 frame-buffer copies and shadow packets, which read the picture and its Z
 half way through a frame, would each need it resolved first.
+
+## Smooth far textures
+
+Not the game's, and off unless asked (`smooth_far_textures`). The PS2 reads
+every texture at its full size however far off it is
+([texture filtering](../engine/render.md)), so the far end of a floor picks
+a few of its texels a pixel and shimmers as the camera moves. With the
+setting on a model's texture is sent with its smaller levels, and is read
+between two of them, up to 16 times along a slant:
+
+- the disc's own first: fields, dungeons and weapons carry two or three;
+- then the mean of each 2x2 texels, down to 1x1
+  (`piney_data::texture::mip_chain`), for towns and the rest.
+
+What the EE draws itself (the HUD, the text, the effects) and the
+frame-buffer copies are read as before. The files' textures take a third
+more memory.
+
+`smooth_far_measured` compares it with the same frame drawn at 8 times the
+size and averaged down, over the 20 places of the timing test. Of the pixels
+it changes, the mean of a channel's distance from that picture:
+
+| | the game's | smooth |
+| --- | --- | --- |
+| a dungeon | 3.74 | 3.26 |
+| a field | 3.86 | 3.54 |
+| Mac Anu | 5.97 | 5.56 |
+| Carmina Gadelica | 12.24 | 10.58 |
+| Corbenik's third form | 5.04 | 3.65 |
+
+All 20 come closer, by 7 to 28 %.
 
 ## What Modern keeps on the GPU
 

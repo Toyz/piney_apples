@@ -107,9 +107,9 @@ game depends only on the cores; which backend runs is a setting.
    nearly half a field each way, and drawing alone: no hit, roll or step
    past the game's own. Anti-aliasing is the render scale (worklog 770,
    docs/port/renderers.md): what is drawn past the window's size is
-   averaged down. Left: the draw distance's cost on a real card; smaller
-   texture levels and anisotropic filtering for the far ground, which the
-   game does not use; optional texture upscaling.
+   averaged down. Far textures can be smoothed (worklog 771), a setting,
+   as the game reads them all at full size. Left: the draw distance's and
+   the smoothing's cost on a real card; optional texture upscaling.
 6. **Frame pacing.** The game ticks at its own 30 or 60 Hz; the renderer
    runs at the display's rate and interpolates transforms, the camera and
    animation between ticks. Game state is never interpolated.

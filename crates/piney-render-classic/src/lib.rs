@@ -1175,7 +1175,7 @@ mod tests {
         let f = gs.canvas.assets.file("xddesk01").expect("xddesk01");
         let t = f.textures.iter().find(|t| t.width(0) >= 16 && t.height(0) >= 16).expect("a texture");
         let (tex, clut, tw, th) = (t.object, t.clut, t.width(0), t.height(0));
-        let img = gs.canvas.assets.image("xddesk01", tex, clut).unwrap();
+        let img = gs.canvas.assets.image("xddesk01", tex, clut, false).unwrap();
         let mut frame = Frame::new();
         let state = DrawState {
             blend: None,

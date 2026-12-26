@@ -33,6 +33,8 @@ impl File {
 pub struct Image {
     pub width: u32,
     pub height: u32,
+    /// How many sizes `rgba` holds, each half the one before; 1 or more.
+    pub levels: u32,
     pub rgba: Vec<u8>,
 }
 
@@ -144,13 +146,25 @@ impl Assets {
         (read.clone().count(), read.map(|f| f.ccs.data.len() as u64).sum())
     }
 
-    /// Texture `texture` of `stem` through palette `clut`, level 0.
-    pub fn image(&mut self, stem: &str, texture: u32, clut: u32) -> Option<Image> {
+    /// Texture `texture` of `stem` through palette `clut`: level 0, and with
+    /// `smaller` the levels after it, the file's own, which the game does
+    /// not reach (docs/engine/render.md, "Texture filtering"), then made
+    /// ones down to 1x1.
+    pub fn image(&mut self, stem: &str, texture: u32, clut: u32, smaller: bool) -> Option<Image> {
         let f = self.file(stem)?;
         let t = f.texture(texture)?;
         let c = f.cluts.get(&clut).or_else(|| f.cluts.get(&t.clut))?;
-        let rgba = t.rgba(c, 0).ok()?;
-        Some(Image { width: t.width(0), height: t.height(0), rgba })
+        let (width, height) = (t.width(0), t.height(0));
+        let levels = if smaller {
+            let own = (0..t.levels.len()).map_while(|l| t.rgba(c, l).ok()).collect::<Vec<_>>();
+            if own.is_empty() {
+                return None;
+            }
+            texture::mip_chain(width, height, own)
+        } else {
+            vec![t.rgba(c, 0).ok()?]
+        };
+        Some(Image { width, height, levels: levels.len() as u32, rgba: levels.concat() })
     }
 }
 
@@ -166,7 +180,7 @@ pub fn upload_image(u: &Upload) -> Image {
             let t: [u8; 4] = u.pixels.get(4 * i..4 * i + 4).and_then(|t| t.try_into().ok()).unwrap_or([0; 4]);
             rgba.extend_from_slice(&[t[0], t[1], t[2], (u16::from(t[3]) * 2).min(255) as u8]);
         }
-        return Image { width: w, height: h, rgba };
+        return Image { width: w, height: h, levels: 1, rgba };
     }
     for i in 0..(w * h) as usize {
         let index = match u.format {
@@ -176,5 +190,5 @@ pub fn upload_image(u: &Upload) -> Image {
         };
         rgba.extend_from_slice(&palette.get(index as usize).copied().unwrap_or([0; 4]));
     }
-    Image { width: w, height: h, rgba }
+    Image { width: w, height: h, levels: 1, rgba }
 }
