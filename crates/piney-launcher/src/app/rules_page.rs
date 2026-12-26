@@ -34,6 +34,13 @@ pub(super) fn sentence_end(s: &str) -> String {
     if s.ends_with('.') { s.to_string() } else { format!("{s}.") }
 }
 
+/// A rule's line. A mod's cheat says that it is one: the bundled ones stand
+/// under their own heading.
+fn rule_line(i: u8, m: &Manifest) -> String {
+    let bundled = usize::from(i) < piney_rules::bundled::ALL.len();
+    sentence(m.about) + if m.cheat && !bundled { " A cheat." } else { "" }
+}
+
 impl Launcher {
     /// The page's blocks, top to bottom.
     pub(super) fn rules_blocks(&self) -> Vec<Block> {
@@ -45,7 +52,10 @@ impl Launcher {
             let own = all[i].settings.len().min(usize::from(u8::MAX));
             b.extend((0..own as u8).map(|j| Block::RuleSetting(place, j)));
         };
-        (0..piney_rules::bundled::ALL.len()).for_each(|i| rule(&mut b, i));
+        let (cheats, rules): (Vec<_>, Vec<_>) = (0..piney_rules::bundled::ALL.len()).partition(|i| all[*i].cheat);
+        rules.into_iter().for_each(|i| rule(&mut b, i));
+        b.push(Block::Cheats);
+        cheats.into_iter().for_each(|i| rule(&mut b, i));
         b.push(Block::Mods);
         for (n, m) in (0..=u8::MAX).zip(piney_mods::loaded()) {
             b.push(Block::Mod(n));
@@ -196,7 +206,7 @@ impl Launcher {
         let Some(m) = manifest(i) else { return panel().into_any_element() };
         let on = self.options.rules.is_on(m);
         let control = self.switch(Target::Rule(i), on, self.game_free(), cx);
-        self.row(Some(Target::Rule(i)), m.name, &sentence(m.about), control)
+        self.row(Some(Target::Rule(i)), m.name, &rule_line(i, m), control)
     }
 
     /// One of a rule's own settings, set in under its row; quiet while the
@@ -243,6 +253,21 @@ impl Launcher {
             .when(!self.game_free(), |d| d.opacity(0.5))
             .into_any_element()
     }
+}
+
+/// The heading over the bundled rules that are cheats.
+pub(super) fn cheats_heading() -> AnyElement {
+    let text = "These make the game easier, or harder, than it was made to be.";
+    div()
+        .flex()
+        .flex_col()
+        .gap_0p5()
+        .mt_5()
+        .px_1()
+        .pb_2()
+        .child(widgets::heading("Cheats"))
+        .child(div().text_size(px(14.)).text_color(theme::muted_light()).child(text))
+        .into_any_element()
 }
 
 /// A mod over its rules: its name and version, who made it, its line; or

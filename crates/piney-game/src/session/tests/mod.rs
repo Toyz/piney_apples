@@ -6469,6 +6469,9 @@ mod arrived;
 /// What moves Kite's infection, and the rule that limits it.
 mod infection;
 
+/// What a foe felled gives, and the rule that makes it more or less.
+mod experience;
+
 /// The game the same at a longer draw distance.
 mod far;
 

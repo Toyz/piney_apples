@@ -41,6 +41,9 @@ pub struct Manifest {
     pub name: &'static str,
     pub about: &'static str,
     pub on_by_default: bool,
+    /// It makes the game easier than it was made: listed apart from the
+    /// others, so that no one takes it for a setting of the game's.
+    pub cheat: bool,
     pub carries: bool,
     pub hooks: &'static [HookKind],
     pub settings: &'static [Setting],
@@ -159,7 +162,8 @@ impl Config {
             .map(|r| {
                 let m = r.manifest();
                 let own: String = m.settings.iter().map(|s| format!(" {}={}", s.name, self.value(m, s))).collect();
-                format!("{} {}{own}  {}", m.id, Value::Bool(self.is_on(m)), m.about)
+                let cheat = if m.cheat { " (a cheat)" } else { "" };
+                format!("{} {}{own}  {}{cheat}", m.id, Value::Bool(self.is_on(m)), m.about)
             })
             .collect::<Vec<_>>()
             .join("\n")

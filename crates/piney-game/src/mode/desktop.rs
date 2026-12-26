@@ -1034,6 +1034,7 @@ mod tests {
         name: "Mail log",
         about: "a test's: every mail read, kept",
         on_by_default: false,
+        cheat: false,
         carries: false,
         hooks: &[piney_rules::HookKind::MailRead],
         settings: &[],

@@ -336,6 +336,7 @@ pub(crate) mod tests {
         name: "Toy",
         about: "the book's tests' rule",
         on_by_default: false,
+        cheat: false,
         carries: false,
         hooks: &[HookKind::DesktopEntered, HookKind::GameStarted],
         settings: &[Setting {

@@ -766,7 +766,8 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Enemy(_, enemy::motion::Call::EffDust { pos, n, size, life, smoke }) => {
             fx.enemy_dust(h, *pos, Dust { n: *n, s: *size, life: *life, t: i32::from(*smoke) });
         }
-        Show::Exp(g) if g.in_party => {
+        // The game always gives the party some.
+        Show::Exp(g) if g.in_party && g.exp > 0 => {
             if let Some(&(_, m)) = members.iter().find(|m| m.0 == g.id) {
                 fx.fly_font_exp(h, Some(cref(m)), 19, g.exp);
             }

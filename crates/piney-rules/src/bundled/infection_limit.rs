@@ -16,6 +16,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Infection limit",
     about: "Data Drain never brings the infection to 100 %, so SYSTEM ERROR never ends the game",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::InfectionMoved],
     settings: &[Setting {

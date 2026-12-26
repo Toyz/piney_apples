@@ -16,6 +16,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Upgrade hints",
     about: "equipment better than what a party member wears is green in the menus, and a worn piece is orange when the bag holds a better one",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::ItemNamed],
     settings: &[

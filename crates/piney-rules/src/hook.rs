@@ -64,6 +64,7 @@ hooks! {
     MapDrawn,
     Arrived,
     InfectionMoved,
+    ExperienceGained,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -546,6 +547,30 @@ pub struct InfectionMoved {
     pub from: i32,
     pub to: i32,
     pub by: InfectedBy,
+}
+
+/// What a character is given experience for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum EarnedBy {
+    /// A foe of this level felled.
+    Felled { level: i32 },
+}
+
+/// A character is given experience: at a foe felled each of the party still
+/// standing, and each member out of it who shares, one after the other. Not
+/// at level 99. Action: [`crate::Action::Experience`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExperienceGained {
+    /// Who, by `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub in_party: bool,
+    pub level: i32,
+    /// What they have towards the next level, 1000 to each.
+    pub experience: i32,
+    /// What the game gives.
+    pub gained: i32,
+    pub by: EarnedBy,
 }
 
 #[cfg(test)]

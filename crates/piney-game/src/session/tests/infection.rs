@@ -16,6 +16,7 @@ static MANIFEST: Manifest = Manifest {
     name: "Infection moves",
     about: "a test's: every move of the infection written down",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::InfectionMoved],
     settings: &[],

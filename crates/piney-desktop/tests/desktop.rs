@@ -655,6 +655,7 @@ static PEN_PAL: piney_rules::Manifest = piney_rules::Manifest {
     name: "Pen pal",
     about: "a test's: a mail with replies and a notice, and what is read and replied",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[
         piney_rules::HookKind::DesktopEntered,

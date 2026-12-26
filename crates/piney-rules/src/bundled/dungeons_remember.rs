@@ -20,6 +20,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Dungeons remember",
     about: "a random dungeon with a Gott statue keeps its opened chests, broken objects and cleared portals until its statue is opened",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::DungeonEntered, HookKind::StatueOpened, HookKind::RoomLeft, HookKind::DungeonLeft],
     settings: &[],

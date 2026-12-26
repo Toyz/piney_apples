@@ -58,7 +58,7 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit};
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
-use piney_data::volume::Revision;
+use piney_data::volume::{Revision, Volume};
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::body::Body;
@@ -167,6 +167,42 @@ pub struct Tasks<'a> {
     /// [`crate::world::CharId::Npc`]'s handle (None where the area keeps
     /// none).
     pub own: Option<&'a dyn crate::world::cast::Cast>,
+    /// The player's rules, asked of the experience a foe gives. None where
+    /// there are none (the fights' harnesses).
+    pub rules: Option<&'a mut piney_rules::Book>,
+}
+
+/// What the rules have the character `e` given for a foe of `level` felled.
+fn rules_experience(
+    book: &mut piney_rules::Book,
+    volume: Volume,
+    save: &mut SaveData,
+    e: &exp::Earner,
+    level: i16,
+) -> i32 {
+    use piney_rules::hook::{EarnedBy, ExperienceGained};
+    use piney_rules::{Action, Hook, HookKind};
+    let mut given = e.gain.exp;
+    if !book.listening(HookKind::ExperienceGained) {
+        return given;
+    }
+    let hook = Hook::ExperienceGained(ExperienceGained {
+        member: e.gain.id,
+        in_party: e.gain.in_party,
+        level: e.level.into(),
+        experience: e.exp.into(),
+        gained: given,
+        by: EarnedBy::Felled { level: level.into() },
+    });
+    for a in book.hook(volume, &hook, save) {
+        match a {
+            // The game keeps it in 16 bits, and looks for new levels only
+            // after all of a frame's foes.
+            Action::Experience(n) => given = n.clamp(0, i32::from(i16::MAX) - i32::from(e.exp.max(0))),
+            a => tracing::warn!("{a:?} is not taken at ExperienceGained"),
+        }
+    }
+    given
 }
 
 /// What the field's effects (`ccThEffect`, `ccThParticle`, which live
@@ -2327,7 +2363,12 @@ impl Combat {
             }
         }
         for level in exps {
-            for g in exp::exp_distributor(t, &mut self.scene, &party, x.save, level, x.count) {
+            let rules = &mut x.rules;
+            let mut given = |save: &mut SaveData, e: &exp::Earner| match rules {
+                Some(book) => rules_experience(book, t.volume, save, e, level),
+                None => e.gain.exp,
+            };
+            for g in exp::exp_distributor(t, &mut self.scene, &party, x.save, level, x.count, &mut given) {
                 self.shows.push(Show::Exp(g));
             }
         }

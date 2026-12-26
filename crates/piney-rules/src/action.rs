@@ -45,6 +45,9 @@ pub enum Action {
     /// [`crate::hook::InfectionMoved`]: Kite's infection is this instead, 0
     /// to 100.
     Infection(i32),
+    /// [`crate::hook::ExperienceGained`]: they are given this much instead,
+    /// 0 or more.
+    Experience(i32),
 }
 
 /// A change to how the port draws a frame.

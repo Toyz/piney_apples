@@ -32,6 +32,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Helba's mail",
     about: "a new game gets one more mail, from Helba, about this port (Old Worlds); off, none arrives, and one already in the box stays",
     on_by_default: true,
+    cheat: false,
     carries: true,
     hooks: &[HookKind::GameStarted, HookKind::MailSent],
     settings: &[],

@@ -2977,6 +2977,7 @@ impl World {
             );
             x.spcs = Some(&mut self.carry.gcmn.spcs);
             x.own = Some(&*cast);
+            x.rules = Some(&mut self.carry.state.rules);
             self.combat.frame_from_entry(&mut x, self.fx.tasks(), done);
             drop(x);
             if self.infection() != infection {
@@ -4500,6 +4501,7 @@ fn tasks<'a>(
         spc,
         gens,
         own: None,
+        rules: None,
     }
 }
 

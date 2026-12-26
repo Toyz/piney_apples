@@ -586,6 +586,9 @@ them and build on them. You do not have to patch a binary.
 - **Infection limit** (the Rules page; off by default). Data Drain raises
   the infection as ever but never past 99 %, or a lower limit you set, so
   SYSTEM ERROR never ends the game.
+- **Experience** (the Rules page, under Cheats; off by default). Every foe
+  felled gives twice the experience, or anything from none to ten times as
+  much, by its setting.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and

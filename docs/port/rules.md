@@ -2,15 +2,15 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765, 772, 773, 774
+covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Eight
+actions, and the port keeps its state for it. `crates/piney-rules`. Nine
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
@@ -19,9 +19,10 @@ fog** (issue #107, off by default), **Upgrade hints** (off by default),
 Fairy's Orb, and by its option a dungeon's map those of the rooms not
 entered yet; off by default), **Fairy's Orb on arrival** (issue #106:
 an orb from the bag used on entering a field or a dungeon's floor; off by
-default) and **Infection limit** (issue #93: Data Drain never brings the
-infection past 99 %, or a lower limit; off by default). Those are written
-in Rust. A player's own are scripts in a mods folder, on the same hooks:
+default), **Infection limit** (issue #93: Data Drain never brings the
+infection past 99 %, or a lower limit; off by default) and **Experience**
+(issue #96: a foe felled gives 200 % of the game's, or 0 to 1000; a cheat,
+off by default). Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:
 [mods.md](mods.md). Views and state go in, state and actions come out,
 and nothing is shared.
 
@@ -53,6 +54,7 @@ A rule keeps nothing between calls; everything it remembers is its
 | `id` | the key of its state, its switch and its settings (`dungeons_remember`) |
 | `name`, `about` | for the Settings page and the console's `rules` |
 | `on_by_default` | its switch when the player has not set it |
+| `cheat` | whether it makes the game easier than it was made to be. Nothing in the port treats such a rule another way; the Rules page has them under a heading of their own and the console's `rules` says so |
 | `carries` | whether its state goes with a save CONVERT carries into the next volume |
 | `hooks` | the hooks it listens to; it hears no other |
 | `settings` | its own settings (below) |
@@ -111,6 +113,7 @@ script's function has (`HookKind::name`: `dungeon_entered`).
 | `MapDrawn` | a town's, a field's or a dungeon's map is about to be drawn, each frame out of battle while the player has it on (`Area::rules_map_drawn`) | which map; the marks it leaves out (`AreaMap::map_hidden`): a field's portals until an orb is spent there, and on a dungeon's floor the portals, gimmicks and stairs the map would mark if their rooms had been entered. A town's leaves out nothing | `Reveal` |
 | `Arrived` | the party has come to another town, field or dungeon floor, on the first frame there on which the player could open PERSONAL (`World::take_arrival`): `ccThGameCtrl` past the test of its button (`Targeting::free`: no menu up, none asked for, the menus not banned, Kite not held or down) and operation 11 open. Once for each coming: another room of the floor, or a scene set up again in the same place, is none | the place (`Place`: a town; a field, by its `AreaKey`, the server, the three words and `game.field`; a dungeon's floor, with its area's key) and the one before (none on logging in); the marks its map leaves out, as `MapDrawn` has them, whether or not the player has the map on; what Kite carries (`Carried`: category, id, count), key items aside | `UseItem` |
 | `InfectionMoved` | Kite's infection (`saveData.erosion`) has moved: after a Data Drain's rules, its drops picked by the game's own number and its side effect not rolled yet (`World::data_drain`), or down with the foes felled on a frame (`ccExpDistributor`) | from and to, in per cent, and by what (`InfectedBy`: a drain, with its skill, or foes felled). A drain that finds it full is told as 100 to 100 | `Infection` |
+| `ExperienceGained` | a character is about to be given experience: at a foe's fall (`ccExpDistributor`, 91 frames into it), once for each foe and each who gains any, in the order of the 18 characters. The dead, those at level 99 and those out of the party without the save's two flags are not told of, as the game passes them over | who (`member`, the character's number, 0 Kite) and whether in the party; their level and what they have of the 1000 to the next; what the game gives, 0 for a share too small; and by what (`EarnedBy`: a foe felled, with its level) | `Experience` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
@@ -136,6 +139,7 @@ each one a function, or its tests do not build):
 | `Colour([r, g, b])` | `ItemNamed` | the name, its icon and its count in that colour, 128 full. Where the list greys the item the colour is brought down to the grey's brightness, so it still looks out of use |
 | `Reveal(place)` | `MapDrawn` | the mark at that place of `hidden` drawn on this frame's map as the map draws its own. An unseen room itself is no mark: `DUNGEON::ShowMap` builds a room to scan it, with draws from `fieldrand` |
 | `Infection(n)` | `InfectionMoved` | the infection is `n` instead, kept in 0 to 100. The side effect's roll and row read it from there |
+| `Experience(n)` | `ExperienceGained` | they are given `n` instead, 0 at least. The number over a member of the party shows it, none at 0, and the game's own check makes the levels of it, more than one at once if it reaches; at most what the game's 16 bits hold with what they have |
 
 The mail actions are carried out by the book itself at every hook; the
 others go back to the hook's point, and a point that takes none says in
@@ -318,6 +322,10 @@ console and a pad log's `rule` lines.
 - `piney-game` `session::tests::infection`: a goblin drained at 99 % fills
   the infection, and with Infection limit on leaves it at 99 with the same
   drops; foes felled lower it by 2 to 4 each, told as one move a frame.
+- `piney-game` `session::tests::experience`: the first field's goblins
+  felled tell of Kite and of Orca once for each, with what the game then
+  gives them; at 1000 % both gain ten times that, levels and all, at 0 %
+  none, and the hook is told the same.
 - `piney-game` `desktop::tests::new_game_events_run_on_the_desktop`: a
   toy rule hears each `MailRead`, Helba's with its `MailId`.
 - `desktop::openings::openings_match_the_game` runs with every rule off,

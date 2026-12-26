@@ -37,6 +37,9 @@ pub(crate) struct SaidRule {
     /// On until the player says otherwise.
     #[serde(default)]
     pub on: bool,
+    /// It makes the game easier than it was made.
+    #[serde(default)]
+    pub cheat: bool,
     /// Its saved state goes on into the next volume.
     #[serde(default)]
     pub carries: bool,

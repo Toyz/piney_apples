@@ -30,6 +30,7 @@ static MANIFEST: Manifest = Manifest {
     name: "No boxes",
     about: "a test's: every box of a dungeon goes as the dungeon is set up",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::DungeonEntered],
     settings: &[],

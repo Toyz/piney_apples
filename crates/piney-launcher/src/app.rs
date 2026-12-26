@@ -278,11 +278,12 @@ enum Block {
     SaveTop,
     SaveRow(u16),
     SaveFoot,
-    /// The Rules page: its note, a rule, a rule's own setting, the mods'
-    /// heading and a mod.
+    /// The Rules page: its note, a rule, a rule's own setting, the cheats'
+    /// heading, the mods' and a mod.
     RulesNote,
     Rule(u8),
     RuleSetting(u8, u8),
+    Cheats,
     Mods,
     Mod(u8),
     /// The Licenses page: its note, the licences' shares, the search, the
@@ -1074,9 +1075,12 @@ impl Launcher {
             | Block::DbMore => self.database_targets(b),
             Block::SaveTop => vec![Target::SaveEditor],
             Block::SaveRow(_) | Block::SaveFoot => vec![],
-            Block::RulesNote | Block::Rule(_) | Block::RuleSetting(..) | Block::Mods | Block::Mod(_) => {
-                self.rules_targets(b)
-            }
+            Block::RulesNote
+            | Block::Cheats
+            | Block::Rule(_)
+            | Block::RuleSetting(..)
+            | Block::Mods
+            | Block::Mod(_) => self.rules_targets(b),
             Block::LicNote
             | Block::LicShares
             | Block::LicSearch
@@ -1926,6 +1930,7 @@ impl Launcher {
             Block::RulesNote => self.rules_note(cx),
             Block::Rule(i) => self.rule_row(i, cx),
             Block::RuleSetting(i, j) => self.rule_setting_row(i, j, cx),
+            Block::Cheats => rules_page::cheats_heading(),
             Block::Mods => self.mods_heading(cx),
             Block::Mod(i) => rules_page::mod_row(i),
             Block::LicNote

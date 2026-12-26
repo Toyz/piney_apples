@@ -20,6 +20,7 @@ static MANIFEST: Manifest = Manifest {
     name: "Arrivals",
     about: "a test's: every arrival written down",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::Arrived],
     settings: &[],
