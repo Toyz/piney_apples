@@ -3,7 +3,7 @@ title: Area keywords and the area generator
 status: partial
 volumes: all
 covers: INF SLUS_202.67:0x0019e5c0 WORLD_MAN::SimGenerateCode, 0x0019e500 CopyWordParam, 0x001a2340 GetWordParamPtr, 0x001a25d0 GetWordParamPtr(int), 0x001a3370 GetWordParamID, 0x001a29a0 GetWordParamFromEvCode, 0x001a4290 ccCheckEventAreaNum, 0x001a4220 ccGetEventAreaInfo, 0x0019d3b0 WORLD_MAN::GetEventAreaInfo, 0x0019ceb0 WORLD_MAN::IsProtectArea, 0x001b04b8 ccEvAreaCodeAdd (event instruction 118), 0x001b7020 ccRegisterDifficultyEnemy; INF gcmn.prg:0x0042ed70 ccRegisterEnemyList; word_a1..word_c4, eventAreaInfo, dungeonData, ccEnemyListInfo; MUT SLUS_205.62:0x001b9330 ccGetEventAreaInfo, 0x001b1f10 WORLD_MAN::GetEventAreaInfo; OUT SLUS_205.63:0x001af500 ccGetEventAreaInfo
-worklog: 11, 13, 21, 68, 78, 181, 220, 259, 493, 604, 755
+worklog: 11, 13, 21, 68, 78, 181, 220, 259, 493, 604, 755, 791
 ---
 
 # Area keywords and the area generator
@@ -189,6 +189,24 @@ area's `item` in a story area), plus `floor + 1` and `rand() % 5`, at most
   `strcmp`s equal to the row's `wordA`, `wordB` or `wordC`; NULL when none
   does (area 94's `Howling`). A code with no row, or a row with no address,
   is read through NULL.
+
+## Areas no one names
+
+Of the areas with an address, sixteen are never put on the Word List by any
+script (`gate_add`, `gate_add_msg`), the same on every disc: 36 and 37 (Δ), 38
+(Θ), 68-70 (Λ), 92-99 (Σ), 118 and 119 (Ω). So no mail, post or scene gives
+their words together, though each word is one the player comes to hold in the
+volume that opens the server (`SetDefaultWord`, or another area's `gate_add`):
+the address is there to be made on New Keyword, known from outside or by chance.
+(67 has none of its own: it is the arena behind the last door of 66, whose
+address its row repeats.) The games know them all the same: `gateWordListMsg`
+has a line for each, "There might be a hidden item.", which nothing can bring
+up, and New Keyword keeps these alone of the story's areas in the Warp History
+([the gate](field-ui.md)). On Japan's Vol. 1, 118 and 119 have no address yet;
+on America's Infection 94's first word, `Howling`, is no word of the gate's.
+
+In the port the rule Unlisted areas lists them
+([rules](../port/rules.md)).
 
 ## Event instruction 118, `area`
 

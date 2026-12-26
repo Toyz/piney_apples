@@ -55,6 +55,10 @@ pub enum Action {
     /// [`crate::hook::WallMet`]: he walks on as though the wall were not
     /// there. Foes, people and boxes stop him all the same.
     Pass,
+    /// Any hook: this story area on its server's Word List, as the scripts'
+    /// `gate_add` puts it there, and its three words held. Left alone when it
+    /// is on it already, or has no address on this disc.
+    ListArea(i32),
     /// [`crate::hook::SkillsListed`]: the page lists these instead, from the
     /// top. Nothing is learned by it, and the save stays as it is.
     Skills(Vec<i32>),

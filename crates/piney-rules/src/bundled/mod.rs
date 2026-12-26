@@ -14,12 +14,13 @@ pub mod old_worlds;
 pub mod orb_on_arrival;
 pub mod portals_shown;
 pub mod through_walls;
+pub mod unlisted_areas;
 pub mod upgrade_hints;
 
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 14] = [
+pub static ALL: [&dyn Rule; 15] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -34,4 +35,5 @@ pub static ALL: [&dyn Rule; 14] = [
     &kites_outfit::KitesOutfit,
     &cleared_areas::ClearedAreas,
     &later_drains::LaterDrains,
+    &unlisted_areas::UnlistedAreas,
 ];

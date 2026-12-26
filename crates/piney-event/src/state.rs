@@ -117,8 +117,6 @@ pub trait ScriptSave {
     fn add_skill(&mut self, pc: i16, skill: i16);
     /// `ccSaveData::AddFriendship(pc, num)` (`INF 0x00177eb0`).
     fn add_friendship(&mut self, pc: i32, num: i32, volume: i32);
-    /// `ccSaveData::SetGateList(server, area)` (`INF 0x00178160`).
-    fn set_gate_list(&mut self, server: i32, area: i32);
     /// `ccSaveData::SetAreaBan` (`INF 0x00178480`).
     fn set_area_ban(&mut self, room: [i16; 4]);
     /// `ccSaveData::ClearAreaBan` (`INF 0x00178570`).
@@ -257,27 +255,6 @@ impl ScriptSave for SaveData {
             if cap < f as i32 { cap as i16 } else { f }
         };
         self.set_friendship(pc, v);
-    }
-
-    fn set_gate_list(&mut self, server: i32, area: i32) {
-        let Some(sv) = in_range(5, server) else { return };
-        if let Some((w, b)) = bit_word(area)
-            && w < 5
-        {
-            let at = off::GATE_LIST + 20 * sv + 4 * w;
-            self.set_i32(at, (self.i32(at) as u32 | b) as i32);
-        }
-        let order = off::GATE_ORDER_LIST + 128 * sv;
-        for k in 0..64 {
-            if self.i16(order + 2 * k) as i32 == area {
-                self.set_i16(order + 2 * k, -1);
-            }
-        }
-        for k in (1..64).rev() {
-            let prev = self.i16(order + 2 * (k - 1));
-            self.set_i16(order + 2 * k, prev);
-        }
-        self.set_i16(order, area as i16);
     }
 
     fn set_area_ban(&mut self, room: [i16; 4]) {

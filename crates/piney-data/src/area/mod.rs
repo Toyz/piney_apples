@@ -176,6 +176,17 @@ impl AreaTables {
         self.words.iter().find(|w| w.text == text).map_or(-1, |w| w.id)
     }
 
+    /// The IDs of a story area's words, each the first of its slot with that
+    /// text (`GetWordParamFromEvCode`); None for one no word has.
+    pub fn word_ids(&self, area: &EventAreaInfo) -> [Option<i32>; 3] {
+        std::array::from_fn(|slot| Some(self.word_by_text(slot, area.words[slot]?)?.id))
+    }
+
+    /// Story area `n`, if it has an address.
+    pub fn addressed(&self, n: i32) -> Option<&EventAreaInfo> {
+        self.events.iter().find(|e| e.code == n && e.has_words())
+    }
+
     /// The volume's `SetDungeonTypeFromField` rule.
     pub fn dungeon_rule(&self) -> &'static dungeon::TypeRule {
         &dungeon::tables_of(self.volume).types

@@ -732,7 +732,8 @@ screen's story area (`eventAreaNumber`) is the one the warp enters.
    (main 0x0019eea0: `ChangeArea(1, story area)` for a field, `ChangeArea(2,
    0)` for a dungeon, a story dungeon's `ChangeScene`). Random records the
    address in the history unless it names a story area; New Keyword records
-   it for no story area or areas 36-38, 68-70, 92-99, 118 and 119.
+   it for no story area or areas 36-38, 68-70, 92-99, 118 and 119, the
+   ones [no script lists](area-words.md#areas-no-one-names).
    `areaCount` goes up.
 
 Other Servers' "Warp" is the same leave, then `ccGame::ChangeArea(0, town)`.

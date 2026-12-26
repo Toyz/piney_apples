@@ -14,6 +14,8 @@ pub const STORAGE_SLOTS: usize = 99;
 pub const KEY_ITEMS: usize = 320;
 /// `wordList[15]`: a bit per keyword id.
 pub const WORD_BITS: usize = 15 * 32;
+/// `gateOrderList[5][64]`: the story areas a server's Word List has room for.
+const AREAS_LISTED: usize = 64;
 /// `plName` as the name entry writes it: at most `GAME_MAX` (14) bytes and
 /// its NUL, in a 24-byte field.
 pub const NAME_FIELD: usize = 24;
@@ -82,6 +84,36 @@ impl SaveData {
 
     pub fn drain_evolution(&self) -> i16 {
         self.i16(offset::DRAIN_EVOLUTION)
+    }
+
+    /// `areaCount`: the areas entered through a Chaos Gate, up to 10000.
+    pub fn area_count(&self) -> i16 {
+        self.i16(offset::AREA_COUNT)
+    }
+
+    /// `gateOrderList[server]`: the story areas on the server's Word List,
+    /// from the top.
+    pub fn listed_areas(&self, server: usize) -> impl Iterator<Item = i16> + '_ {
+        let at = offset::GATE_ORDER_LIST + 2 * AREAS_LISTED * server;
+        (0..AREAS_LISTED).map(move |k| self.i16(at + 2 * k)).filter(|&n| n >= 0)
+    }
+
+    /// `ccSaveData::SetGateList(server, area)` (INF 0x00178160): a story area
+    /// on its server's Word List, at the top, and nowhere else on it.
+    pub fn set_gate_list(&mut self, server: i32, area: i16) {
+        let Some(server) = usize::try_from(server).ok().filter(|&s| s < 5) else { return };
+        if let Ok(n) = usize::try_from(area)
+            && n < 32 * 5
+        {
+            let at = offset::GATE_LIST + 20 * server + 4 * (n / 32);
+            self.set_i32(at, self.i32(at) | 1 << (n % 32));
+        }
+        let at = offset::GATE_ORDER_LIST + 2 * AREAS_LISTED * server;
+        let old: [i16; AREAS_LISTED] = std::array::from_fn(|k| self.i16(at + 2 * k));
+        let old = old.map(|n| if n == area { -1 } else { n });
+        for (k, n) in std::iter::once(area).chain(old).take(AREAS_LISTED).enumerate() {
+            self.set_i16(at + 2 * k, n);
+        }
     }
 
     /// Entry `k` of an item list; None for an empty one (a negative id or

@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791
 ---
 
 # Mods
@@ -154,7 +154,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | hook | when | `e` |
 | --- | --- | --- |
 | `game_started` | a new game, or a save carried in from the volume before | `carried` |
-| `desktop_entered` | the desktop | `first`: from the title |
+| `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate |
 | `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
 | `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
 | `mail_replied` | a mail was answered | `mail`, `port`; `answer`, 0 or 1 |
@@ -229,6 +229,7 @@ the log says so.
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
+| `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
 
 **A mail** is `{ title, from, text }`, and may have `photo`, the sender's

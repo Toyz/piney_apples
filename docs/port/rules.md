@@ -3,14 +3,14 @@ title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
 covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790
+worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Fourteen
+actions, and the port keeps its state for it. `crates/piney-rules`. Fifteen
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
@@ -28,9 +28,11 @@ off by default), **Walk through walls** (issue #96: no wall stops Kite; a
 cheat, off by default), **Kite's outfit** (issue #104: the green he begins
 in or the red one, whatever the story says, in any colour; off by default),
 **Cleared areas** (issue #95: the Chaos Gate shows an area in green once every
-chest of its dungeon is opened and its boss beaten; off by default) and
+chest of its dungeon is opened and its boss beaten; off by default),
 **Kite's later drains** (issue #87: Drain Arc, 2128 Drain and Drain Heart in
-every volume, from the start or by the drains done; a cheat, off by default).
+every volume, from the start or by the drains done; a cheat, off by default)
+and **Unlisted areas** (issue #87: a mail from Helba puts the areas the games
+never give the words of on the Word List; off by default).
 Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:
 [mods.md](mods.md). Views and state go in, state and actions come out,
 and nothing is shared.
@@ -114,7 +116,7 @@ script's function has (`HookKind::name`: `dungeon_entered`).
 | `DungeonLeft` | as the dungeon is left (after the room's) | the key, every placed object still standing (on the lists, not owned, at rest) | none |
 | `FieldLeft` | a field in which the player could act is left for its dungeon, a town or a scene of the story (`World::leave`) | the area (`AreaKey`), every portal, food and symbol its setters placed that still stands. They place it all again, in the same places, as the field is next entered | mail |
 | `GameStarted` | the title's New Game, or CONVERT's `ConvGame` (and `--mode world`'s new game) | `carried` | mail |
-| `DesktopEntered` | the desktop set up, from the title or back from The World | `first`: from the title | mail |
+| `DesktopEntered` | the desktop set up, from the title or back from The World | `first`: from the title; `areas`: how many times the player has gone to an area by a Chaos Gate (`areaCount`) | mail |
 | `MailSent` | the event VM's `mail_add` (`NewMail` / `ReadNewMail`), right after the game's own delivery | the mail number, whether it was sent unread | mail |
 | `MailRead` | the mailer closes a mail it showed and marks it read (`pre_mode` 7; a mail that waits for a reply is never marked read: it is replied) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
 | `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
@@ -172,6 +174,7 @@ each one a function, or its tests do not build):
 | `Deliver { key, mail, read, order }` | any hook | the rule's mail `key` delivered (new, or read), then moved in the order list: `Last`, `First`, `Before(n)`, `After(n)`; once (a mail in the list already is left alone) |
 | `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
 | `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
+| `ListArea(n)` | any hook | story area `n` on its server's Word List, at the top, and its three words held, as the scripts' `gate_add` does it (`SaveData::set_gate_list`). Left alone when it is on it already or the disc gives it no address |
 | `UseItem { cat, id }` | `Operate` | the item used on the target in place of the menu, as Items then Target use it (`del_item`, `ccUseItemRequest`, the menu closing as an item used at once closes it); only when the bag holds one and the Target menu would list this target for it (`menus::target::candidates`), else the menu opens as ever. The menu opened is the one asked for; its handler gives way on its first frame (`MenuCtrl::use_instead`) |
 | the same | `Arrived` | the item used at once on Kite, as Items uses a book or a tool: Items opened without its window or sound (`OpenMenuNWD`), the world asleep under it, its handler giving way on its first frame to `del_item` and `ccUseItemRequest`. Left undone, and no menu opened, when the bag holds none or Items would not use it so there (`menus::item::at_once`): an item that wants a target, a key item, anything but a book in a town. Nor the Sprite Ocarina, which asks a question first |
 | `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_render::Looks`, which the GS reads). `Fog { drawn, colour }`: what goes onto the picture in that way (`Opaque`, `Mixed`, `Added`, `Subtracted`, by its blend) fades into `colour` and not into the scene's fog. With no `Look`, the GS's own drawing. `Picture { name, paint }`: the picture of that name, as [textures.md](textures.md#what-a-picture-is-called) names them, wherever it is drawn. `Paint`: as another picture of its file and size (`instead`); its hue turned by so many degrees, its saturation and its lightness in per cent of their own (`hue`, `saturation`, `light`); and that only where it plainly differs from another picture of its file (`unlike`), which picks a coat out of a person drawn in two; and only colours of some hues (`hues`). A mod's picture for the one shown is drawn as it is |
@@ -183,8 +186,8 @@ each one a function, or its tests do not build):
 | `Push(on)` | `ActionButton` | the button counts as pushed on this frame, or as not. What it then does is the game's: a blow, a box's menu, someone spoken to |
 | `Pass` | `WallMet` | this frame's step is the one without the wall. The ground still carries him, and where there is none under him he keeps his height; people, foes and boxes stand in his way as before |
 
-The mail actions are carried out by the book itself at every hook; the
-others go back to the hook's point, and a point that takes none says in
+The mail actions and `ListArea` are carried out by the book itself at every
+hook; the others go back to the hook's point, and a point that takes none says in
 the log what it left undone (`Book::tell`).
 
 ## State

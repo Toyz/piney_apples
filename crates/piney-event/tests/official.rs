@@ -5,14 +5,18 @@
 //! `PINEY_ISO` for Infection's); a volume whose image is missing is
 //! skipped. Nothing read from the disc is written anywhere.
 
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
+use piney_data::area::{AreaTables, EventAreaInfo};
 use piney_data::iso::Iso;
-use piney_data::volume::Volume;
+use piney_data::store::Table;
+use piney_data::volume::{Game, Volume};
 use piney_data::words::{Place, Room, Words};
-use piney_event::ir::{Event, GameText, Message};
+use piney_event::ir::{Event, GameText, Message, Op};
 use piney_event::official::{self, Dialect};
 use piney_event::text;
+use piney_rules::bundled::unlisted_areas::AREAS;
 
 fn image(volume: &str) -> Option<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work");
@@ -149,5 +153,52 @@ fn the_messages_can_be_said_in_other_words() {
                 );
             }
         }
+    }
+}
+
+/// The port's rule Unlisted areas (piney-rules): its areas are the ones with
+/// an address that no script of the disc puts on the Word List, on all eight.
+/// Area 67 is none: it has 66's address, whose last door leads to it. (Japan's
+/// Vol. 1 has no address yet for Omega's two.)
+#[test]
+fn the_unlisted_areas_are_those_no_script_lists() {
+    // By server, the volume that opens it.
+    let opens = [Game::Infection, Game::Infection, Game::Mutation, Game::Outbreak, Game::Quarantine];
+    for (vol, dialect, _) in VOLUMES {
+        let Some(path) = image(vol) else {
+            eprintln!("{vol}: no image, skipped");
+            continue;
+        };
+        let exe = official::boot_executable(&mut Iso::open(&path).unwrap()).unwrap();
+        let raws = official::raw_scripts(&exe, &official::locate(&exe).unwrap());
+        let scripts = raws.iter().map(|raw| official::decode(dialect, &raw.shorts).unwrap().0);
+        let ops = scripts.flat_map(|s| s.blocks).flat_map(|b| b.ops);
+        let listed: HashSet<i32> = ops
+            .filter_map(|op| match op {
+                Op::GateAdd { area } | Op::GateAddMsg { area } => Some(area.into()),
+                _ => None,
+            })
+            .collect();
+        let volume = Volume::PLAYED.into_iter().find(|v| v.dir() == vol).unwrap();
+        let tables = AreaTables::of(volume);
+        let last = opens.iter().rposition(|&g| g == volume.game()).unwrap();
+        let first = |e: &EventAreaInfo| tables.events.iter().find(|f| (f.server, f.words) == (e.server, e.words));
+        let addressed = tables.events.iter().filter(|e| e.has_words() && first(e).is_some_and(|f| f.code == e.code));
+        let never: BTreeMap<i32, Game> = addressed
+            .filter(|e| !listed.contains(&e.code))
+            .map(|e| {
+                let server = e.server as usize;
+                // America's Infection has no such word as area 94's Howling.
+                let words = tables.word_ids(e).iter().all(Option::is_some);
+                assert!(words || server > last, "{vol}: area {}'s words", e.code);
+                (e.code, opens[server])
+            })
+            .collect();
+        let mut rule: BTreeMap<i32, Game> =
+            AREAS.iter().flat_map(|&(g, all)| all.iter().map(move |&n| (n, g))).collect();
+        if dialect == Dialect::InfectionJp {
+            rule.retain(|_, g| *g != Game::Quarantine);
+        }
+        assert_eq!(never, rule, "{vol}");
     }
 }

@@ -322,7 +322,8 @@ impl Session {
         };
         // Not the game's: the rules hear of the desktop set up.
         if let (DESKTOP, Stage::Desktop(d)) = (num, &mut self.stage) {
-            let entered = piney_rules::hook::DesktopEntered { first: from_title };
+            let areas = d.save().map_or(0, |s| s.area_count().into());
+            let entered = piney_rules::hook::DesktopEntered { first: from_title, areas };
             d.tell_rules(self.env.volume, &piney_rules::Hook::DesktopEntered(entered));
         }
         Ok(())

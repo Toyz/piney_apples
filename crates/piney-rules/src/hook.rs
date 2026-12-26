@@ -233,6 +233,8 @@ pub struct GameStarted {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DesktopEntered {
     pub first: bool,
+    /// How many times the player has gone to an area by a Chaos Gate.
+    pub areas: i32,
 }
 
 /// The game's scripts sent mail `mail` (`mail`, `mail_vol`), right after

@@ -6,7 +6,9 @@
 
 use std::collections::BTreeMap;
 
+use piney_data::area::AreaTables;
 use piney_data::save::SaveData;
+use piney_data::store::Table;
 use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -15,6 +17,19 @@ use crate::action::Action;
 use crate::hook::{Hook, HookKind};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::{Config, Cx, Rule};
+
+/// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
+/// does it, unless it is already.
+fn list_area(volume: Volume, n: i32, save: &mut SaveData) {
+    let tables = AreaTables::of(volume);
+    let Some(area) = tables.addressed(n) else { return };
+    let (Ok(server), Ok(code)) = (usize::try_from(area.server), i16::try_from(n)) else { return };
+    if !save.listed_areas(server).any(|l| l == code) {
+        save.set_gate_list(area.server, code);
+        let words = tables.word_ids(area).into_iter().flatten().filter_map(|w| usize::try_from(w).ok());
+        words.for_each(|w| save.set_word(w, true));
+    }
+}
 
 /// A value as JSON text: a rule's state, whatever its shape (a host
 /// outside Rust hands JSON in and out). `null` is nothing.
@@ -178,7 +193,7 @@ impl Book {
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
             for a in actions {
-                if let Some(a) = Self::mail_action(m.id, &mut state, &self.states, a, save) {
+                if let Some(a) = Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
                     out.push(a);
                 }
             }
@@ -195,10 +210,10 @@ impl Book {
         }
     }
 
-    /// A mail action of rule `id` carried out on `save`; any other handed
-    /// back.
-    fn mail_action(
-        id: &str,
+    /// An action any hook takes, of rule `id`, carried out on `save`; any
+    /// other handed back.
+    fn own_action(
+        (volume, id): (Volume, &str),
         state: &mut State,
         others: &BTreeMap<String, State>,
         a: Action,
@@ -233,6 +248,10 @@ impl Book {
                     Some(slot) => mail::mark_read(save, slot),
                     None => tracing::warn!("rule {id}: no mail {key} to mark read"),
                 }
+                None
+            }
+            Action::ListArea(n) => {
+                list_area(volume, n, save);
                 None
             }
             Action::Claim { .. } => {
@@ -403,7 +422,7 @@ pub(crate) mod tests {
         config.apply_line("rule old_worlds off").unwrap();
         book.configure(&config);
         let mut s = save();
-        let entered = Hook::DesktopEntered(DesktopEntered { first: true });
+        let entered = Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 });
         assert_eq!(book.hook(Volume::Inf, &entered, &mut s), [Action::Breakables(vec![Breakable::Broken])]);
         book.hook(Volume::Inf, &entered, &mut s);
         assert_eq!(book.state("toy_book").unwrap().saved::<u32>(), 2);
