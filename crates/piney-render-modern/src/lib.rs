@@ -3,13 +3,15 @@
 //! GPU and VU1's programs run there ([`meshes`], `mesh.wgsl`): a frame sends
 //! its models' matrices, lights and fog, not their vertices. The EE's own
 //! primitives go as the EE sent them (`prim.wgsl`). What is not geometry is
-//! the shared [`Canvas`]'s. One thing it draws its own way: the full model
-//! where the game drew a light copy ([`ModelDraw::finest`]).
+//! the shared [`Canvas`]'s. Two things it draws its own way: the full model
+//! where the game drew a light copy ([`ModelDraw::finest`]), and, when asked,
+//! rounder characters ([`round`]).
 // A library reports through its caller, never on stdout.
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
 pub mod meshes;
+pub mod round;
 
 use std::sync::Arc;
 
@@ -85,7 +87,8 @@ struct MeshRecord {
     alpha: f32,
     uv_row: [f32; 2],
     div_z: f32,
-    pad: f32,
+    /// Pieces a side of its triangles is drawn in, 1 the game's own.
+    pieces: u32,
 }
 
 /// What one frame draws from, gathered on the CPU and sent at once.
@@ -100,6 +103,25 @@ struct Gathered<'a> {
     /// The model whose object was gathered last, and where its matrices
     /// begin: a model's meshes come one after another.
     model: Option<(&'a ModelDraw, u32)>,
+    /// The picture's pixels to one of the frame's.
+    scale: f32,
+}
+
+/// The most pieces a side is drawn in.
+const MOST_PIECES: u32 = 5;
+/// n pieces do for a side of n * n times this. A bent side leaves its chord by
+/// about a tenth of its length, and n pieces of it leave the curve by the
+/// n * n-th part of that: half a pixel.
+const PIECE_PIXELS: f32 = 5.0;
+
+/// In how many pieces the sides of a body are drawn, `side` long in the
+/// middle in the units `to_screen` takes to `scale` times the frame's pixels.
+/// By the model's own place, so that all its meshes agree.
+fn pieces(to_screen: &Mat4, side: f32, scale: f32) -> u32 {
+    // One whose middle is behind the camera has a part in front at the most.
+    let depth = to_screen.w_axis.w.abs();
+    let pixels = to_screen.row(0).truncate().length() / depth * side * scale;
+    ((pixels / PIECE_PIXELS).sqrt().ceil() as u32).clamp(1, MOST_PIECES)
 }
 
 /// A draw's place among the frame's [`PrimRecord`]s or [`MeshRecord`]s.
@@ -156,6 +178,8 @@ impl<'a> Gathered<'a> {
         let matrices = self.object(m);
         let lit = if m.lights.is_some() { flag::LIT } else { 0 };
         let reject = if m.reject_outside { flag::REJECT_OUTSIDE } else { 0 };
+        let round = place.side.filter(|_| m.lights.is_some());
+        let pieces = round.map_or(1, |side| pieces(&self.matrices[matrices as usize], side, self.scale));
         self.meshes.push(MeshRecord {
             first_corner: place.first_corner,
             first_vertex: place.first_vertex,
@@ -171,9 +195,9 @@ impl<'a> Gathered<'a> {
             alpha: d.alpha,
             uv_row: d.uv_row.map(|v| f32::from(v) / 256.0),
             div_z: m.div_z,
-            pad: 0.0,
+            pieces,
         });
-        Geometry::Mesh { record: self.meshes.len() as u32 - 1, vertices: place.corners }
+        Geometry::Mesh { record: self.meshes.len() as u32 - 1, vertices: place.corners * pieces * pieces }
     }
 }
 
@@ -325,9 +349,15 @@ impl Renderer for Modern {
         &mut self.canvas
     }
 
+    fn set_rounder(&mut self, on: bool) {
+        self.parts.meshes.set_round(on);
+    }
+
     fn renew(&mut self, gpu: Gpu) {
+        let round = self.parts.meshes.round();
         self.canvas.renew(gpu);
         self.parts = Parts::new(&self.canvas);
+        self.parts.meshes.set_round(round);
     }
 
     fn render(&mut self, frame: &Frame) {
@@ -337,7 +367,7 @@ impl Renderer for Modern {
         let steps = self.canvas.steps(frame);
         let (gpu, parts) = (self.canvas.gpu(), &mut self.parts);
         parts.meshes.begin();
-        let mut gathered = Gathered::default();
+        let mut gathered = Gathered { scale: self.canvas.scale() as f32, ..Gathered::default() };
         let mut drawn: Vec<Step<'_, (Call, Geometry)>> = Vec::with_capacity(steps.len());
         self.vertices = 0;
         for step in steps {
@@ -429,5 +459,26 @@ impl Renderer for Modern {
 impl Modern {
     fn pipelines(&self) -> usize {
         self.parts.prim_reader.stage.made() + self.parts.mesh_reader.stage.made()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// By the pixels a side covers: its distance, before the camera or behind
+    /// it, and the render scale; one at the least and five at the most.
+    #[test]
+    fn the_nearer_a_body_the_more_pieces() {
+        let at = |depth: f32| {
+            let mut m = Mat4::from_diagonal(glam::Vec4::new(500.0, 500.0, 1.0, 0.0));
+            m.w_axis.w = depth;
+            m
+        };
+        // 500 times 6 over the depth: 20 pixels, 2 and 300.
+        assert_eq!([150.0, 1500.0, 10.0].map(|d| pieces(&at(d), 6.0, 1.0)), [2, 1, 5]);
+        assert_eq!(pieces(&at(150.0), 6.0, 4.0), 4);
+        assert_eq!(pieces(&at(-150.0), 6.0, 1.0), 2);
+        assert_eq!([6.0, 0.0].map(|side| pieces(&at(0.0), side, 1.0)), [5, 1]);
     }
 }

@@ -316,6 +316,11 @@ impl App {
                     renderer.set_smooth_far(self.screen.smooth_far);
                 }
             }
+            Key::Rounder => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_rounder(self.screen.rounder);
+                }
+            }
             Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_pictures(render::pictures(&self.screen, false));
@@ -1000,6 +1005,7 @@ impl App {
                 let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
                 renderer.set_scale(self.screen.render_scale);
                 renderer.set_smooth_far(self.screen.smooth_far);
+                renderer.set_rounder(self.screen.rounder);
                 renderer.set_pictures(render::pictures(&self.screen, false));
             }
         }
@@ -2136,6 +2142,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         renderer.set_smooth_far(display.smooth_far);
+        renderer.set_rounder(display.rounder);
         renderer.set_pictures(render::pictures(&display, true));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);

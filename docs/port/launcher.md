@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783
 ---
 
 # piney-apples, the player's launcher
@@ -460,7 +460,8 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | key | section | values | default | flag |
 | --- | --- | --- | --- | --- |
 | `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
-| `renderer` | (not shown) | 0 classic, 1 modern | 0 | `--renderer classic` or `modern` |
+| `renderer` | Display | 0 classic, 1 modern ([renderers.md](renderers.md)) | 0 | `--renderer classic` or `modern` |
+| `rounder_characters` | Display | `true` or `false`; Modern alone draws them | false | `--rounder-characters` |
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `picture_shape` | Display | 0 4:3, 1 stretched, 2 wide ([widescreen.md](widescreen.md)) | 0 | `--picture-shape 4:3`, `stretched` or `wide` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
@@ -567,7 +568,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, the four
+`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

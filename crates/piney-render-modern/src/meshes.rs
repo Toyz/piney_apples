@@ -13,6 +13,8 @@ use piney_render::buffer::Growing;
 use piney_render::canvas::Written;
 use piney_render::{Gpu, MmatDraw, ModelDraw, VertexEdits};
 
+use crate::round::Sides;
+
 /// `mesh.wgsl`'s Vertex. A skin's has no place of its own: `normal` is its
 /// first influence, `rgba` how many.
 #[repr(C)]
@@ -44,6 +46,10 @@ pub mod flag {
     pub const WRITTEN: u32 = 32;
 }
 
+/// Set on a corner whose side to the triangle's next one may bend
+/// ([`Sides::bent`]); no mesh has that many vertices.
+pub const BENDS: u32 = 1 << 31;
+
 /// Where a mesh is in the buffers.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
@@ -56,6 +62,8 @@ pub struct Place {
     /// What kind it is, and [`flag::WRITTEN`] when its vertices are the
     /// frame's.
     pub flags: u32,
+    /// A body's when rounder: [`Sides::length`] of its model.
+    pub side: Option<f32>,
 }
 
 /// A mesh by the file read (which its entry holds, so no other is at that
@@ -87,6 +95,11 @@ pub struct Meshes {
     /// The kept vertices of edited meshes gone since.
     waste: u32,
     frame: u64,
+    /// Bodies are sent to be drawn rounder.
+    round: bool,
+    /// The sides of the model whose mesh was sent last: a model's come one
+    /// after another.
+    sides: Option<((usize, u32), Sides)>,
 }
 
 impl Meshes {
@@ -100,7 +113,20 @@ impl Meshes {
             edited: HashMap::new(),
             waste: 0,
             frame: 0,
+            round: false,
+            sides: None,
         }
+    }
+
+    /// Whether bodies are drawn rounder from here on.
+    pub fn set_round(&mut self, on: bool) {
+        if std::mem::replace(&mut self.round, on) != on {
+            self.clear();
+        }
+    }
+
+    pub fn round(&self) -> bool {
+        self.round
     }
 
     /// Forget everything: other files are read from here on, or too much is
@@ -111,6 +137,7 @@ impl Meshes {
         self.influences.clear();
         self.sent.clear();
         self.edited.clear();
+        self.sides = None;
         self.waste = 0;
     }
 
@@ -176,18 +203,25 @@ impl Meshes {
     }
 
     /// Send a mesh as the file has it; None where it draws nothing.
-    fn send(&mut self, gpu: &Gpu, file: &File, (_, model, index): Key) -> Option<Place> {
-        let model = file.models.get(&model)?;
+    fn send(&mut self, gpu: &Gpu, file: &File, (at, object, index): Key) -> Option<Place> {
+        let model = file.models.get(&object)?;
         let mm = model.mmats.get(index as usize)?;
         if mm.kind == Kind::Shadow {
             return None;
         }
         let count = mm.vertex_count() as u32;
-        let corners: Vec<u32> =
-            mm.triangles.iter().filter(|t| t.iter().all(|&i| i < count)).flatten().copied().collect();
+        let sides = self.round.then(|| self.sides((at, object), model));
+        let bent = sides.and_then(|s| s.bent.get(index as usize)?.as_ref());
+        let corner = |(t, corners): (usize, &[u32; 3])| {
+            let bent = bent.map_or([false; 3], |b| b[t]);
+            std::array::from_fn::<_, 3, _>(|k| corners[k] | if bent[k] { BENDS } else { 0 })
+        };
+        let whole = |(_, t): &(usize, &[u32; 3])| t.iter().all(|&i| i < count);
+        let corners: Vec<u32> = mm.triangles.iter().enumerate().filter(whole).flat_map(corner).collect();
         if corners.is_empty() {
             return None;
         }
+        let side = bent.and(sides).map(|s| s.length);
         let influences: Vec<Influence> = mm
             .skin
             .iter()
@@ -211,7 +245,13 @@ impl Meshes {
             first_influence: self.influences.append(gpu, &influences),
             slot: mm.slot.unwrap_or(0),
             flags,
+            side,
         })
+    }
+
+    fn sides(&mut self, of: (usize, u32), model: &Model) -> &Sides {
+        let held = self.sides.take().filter(|(last, _)| *last == of);
+        &self.sides.insert(held.unwrap_or_else(|| (of, Sides::of(model)))).1
     }
 
     /// The bytes it holds on the GPU.

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-782 entries: audio 59, battle 207, build 81, content 13, decomp 48, disc 10, engine 92, format 22, iop 4, render 171, save 38, script 78, test 331, tooling 99, ui 170, video 21, volumes 168, world 233. 224 entries still have open questions - [listed below](#still-open).
+783 entries: audio 59, battle 207, build 81, content 13, decomp 48, disc 10, engine 92, format 22, iop 4, render 172, save 38, script 78, test 331, tooling 99, ui 170, video 21, volumes 168, world 233. 225 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -794,9 +794,11 @@ The [reference](docs/README.md) says what is true now.
 | 780 | [Walls as a rule hook: walking through them (#96)](worklog/0780-walls-as-a-rule-hook-walking-through-them-96.md) | 2026-12-26 | world, battle, engine |
 | 781 | [Kite's outfit as a rule: a look that recolours any picture (#104)](worklog/0781-kite-s-outfit-as-a-rule-a-look-that-recolours-any-picture.md) | 2026-12-26 | render, ui, content |
 | 782 | [Cleared areas shown at the gate, and what happens in play as hooks (#95)](worklog/0782-cleared-areas-shown-at-the-gate-and-what-happens-in-play-as.md) | 2026-12-26 | engine, ui, world |
+| 783 | [Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) | 2026-12-26 | render |
 
 ## Still open
 
+- [783. Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) - what the extra vertices cost a real graphics card; only the CPU's driver has drawn them
 - [777. A texture pack for PCSX2 becomes a mod, each picture known by its looks](worklog/0777-a-texture-pack-for-pcsx2-becomes-a-mod-each-picture-known.md) - how many pictures of a pack that has been published find their textures: only packs made here the same way were tried
 - [776. Sharper textures: the game's own enlarged as they are drawn](worklog/0776-sharper-textures-the-game-s-own-enlarged-as-they-are-drawn.md) - how it looks in motion on a real card, where the pictures come in one by one over the first seconds of a place; it was...
 - [775. Texture packs: a mod's own pictures in place of the game's](worklog/0775-texture-packs-a-mod-s-own-pictures-in-place-of-the-game-s.md) - what a pack of large pictures costs a real graphics card, in time and in memory; the pictures here were drawn on Mesa's...

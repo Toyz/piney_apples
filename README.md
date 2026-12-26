@@ -302,9 +302,11 @@ bar; Tab completes a command and its arguments.
 On a console the game softens the picture for an interlaced TV, mixing each
 line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
-other settings (render scale, picture shape, HUD size, minimap size, draw
-distance, smooth far textures, textures of mods, sharper textures, vsync, the frame rate cap) are on the Settings page too. The
-console changes them for the run only: `deflicker on`, `render_scale N` (1
+other settings (the renderer, rounder characters, render scale, picture
+shape, HUD size, minimap size, draw distance, smooth far textures, textures
+of mods, sharper textures, vsync, the frame rate cap) are on the Settings
+page too. The console changes all but the renderer, for the run only:
+`deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
 to 1, a share of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
@@ -312,6 +314,9 @@ game is the same) and `fullscreen on`; `settings` lists them all as the run
 has them. The game itself runs at its own rate whatever these are. A render
 scale past the window's own size smooths the picture's edges, and
 `smooth_far_textures on` calms the shimmer of far floors and walls.
+`rounder_characters on` draws people and monsters with curved surfaces in
+place of flat ones; only the Modern renderer does (**Settings**, **Renderer**,
+or `--renderer modern`).
 `mod_textures off` shows the game's own textures where a mod has others, and
 `enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
 clean.
@@ -743,7 +748,7 @@ says `no port data of version N ... run piney-build again` is remade by
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
 `--render-scale N`, `--hud-scale N`, `--draw-distance N`,
-`--smooth-far-textures`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
+`--smooth-far-textures`, `--renderer modern`, `--rounder-characters`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
 lists them, from the same table the Settings page reads).
 `--import-card PATH` copies PCSX2's saves onto the card.
 

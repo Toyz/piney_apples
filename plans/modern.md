@@ -125,9 +125,9 @@ game depends only on the cores; which backend runs is a setting.
    `MDL_obj_05lod` (3,879 and 1,062 triangles for 6,777 and 3,676), drawn
    when the camera is well north of them, the gate one arrives at included.
    Modern draws the full ones at any distance (done, worklog 717).
-   Finer characters are extras: the bodies smoothed on the GPU (curved
-   triangles from the stored normals), and replacement models in a texture
-   pack's way.
+   Modern can also draw the bodies rounder than their models (done,
+   worklog 783, GH 105): curved triangles from the stored normals, a
+   setting. Left: replacement models in a texture pack's way.
 
 ## Sound
 

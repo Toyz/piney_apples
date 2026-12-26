@@ -48,6 +48,7 @@ impl Section {
 pub enum Key {
     Fullscreen,
     Renderer,
+    Rounder,
     RenderScale,
     PictureShape,
     HudScale,
@@ -450,7 +451,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 80] = [
+pub const TABLE: [Setting; 81] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -463,7 +464,6 @@ pub const TABLE: [Setting; 80] = [
     .deck(ON)
     .flags(&[Flag::Set("--fullscreen", ON), Flag::Set("--windowed", OFF)])
     .live(),
-    // Not on the page until the modern one has proved itself.
     Setting::new(
         Key::Renderer,
         "renderer",
@@ -471,10 +471,21 @@ pub const TABLE: [Setting; 80] = [
         Choice { picks: &[pick(0, "Classic"), pick(1, "Modern")], other: Other::AsFirst },
         I(0),
         "Renderer",
-        "What draws the picture: Classic, or Modern, which leaves more of the work to the graphics card.",
+        "What draws the picture: Classic, or Modern, the same picture with more of the work left to the graphics card.",
     )
-    .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])])
-    .hidden(),
+    .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])]),
+    // Not the game's: its triangles are flat.
+    Setting::new(
+        Key::Rounder,
+        "rounder_characters",
+        Section::Display,
+        Switch,
+        OFF,
+        "Rounder characters",
+        "Draw people and monsters with curved surfaces in place of flat ones, so an arm or a face shows fewer corners. Only the Modern renderer does.",
+    )
+    .flags(&[Flag::Set("--rounder-characters", ON)])
+    .live(),
     Setting::new(
         Key::RenderScale,
         "render_scale",

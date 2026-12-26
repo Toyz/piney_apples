@@ -727,6 +727,7 @@ mod tests {
                 "rewind_memory",
                 "rewind_seconds",
                 "rewind_to",
+                "rounder_characters",
                 "rule",
                 "rules",
                 "save_state_button",

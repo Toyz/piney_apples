@@ -2,8 +2,8 @@
 title: The two renderers, Classic and Modern
 status: partial
 volumes: all
-covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716, 717, 769, 770, 771, 775, 776
+covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, round::Sides, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer and rounder_characters settings rows, session::tests::two_renderers, session::tests::rounder, session::tests::frame_times
+worklog: 706, 716, 717, 769, 770, 771, 775, 776, 783
 ---
 
 # The two renderers, Classic and Modern
@@ -13,8 +13,8 @@ in order ([the model draw path](../engine/render.md)). `--renderer classic` or
 `modern` picks which one draws it; Classic is the default. Both give the same
 picture, Classic by working every vertex out on the CPU as VU1 did, Modern by
 keeping the meshes on the graphics card and running VU1's programs there; the
-one exception is Mac Anu's light copies (below). Nothing a renderer does goes
-back into the game.
+exceptions are Mac Anu's light copies and, when asked for, rounder characters
+(both below). Nothing a renderer does goes back into the game.
 
 | crate | what it holds |
 | --- | --- |
@@ -111,7 +111,7 @@ All 20 come closer, by 7 to 28 %.
 | mesh influences | 20 bytes: a skin vertex in one bone's space, its normal, node and weight | once |
 | matrices | each model's: to the screen, its nodes', and when lit the nodes' into the object's space | every frame |
 | objects | each model's lights and depth fog | every frame |
-| mesh draws | 64 bytes a draw: where its mesh and matrices are, its pixel word, fog, alpha, UV scroll | every frame |
+| mesh draws | 64 bytes a draw: where its mesh and matrices are, its pixel word, fog, alpha, UV scroll, pieces a side | every frame |
 | written vertices | meshes the EE wrote over this frame | every frame |
 | prim vertices, prims | the EE's own primitives as it sent them | every frame |
 
@@ -148,6 +148,40 @@ game did, and Modern takes the full model's meshes under the same draw
 (`ModelDraw::finest`). There is no other lighter copy of anything on the discs.
 It hardly shows: walking south from the gate, the two renderers' pictures are
 as close as anywhere else.
+
+## Rounder characters
+
+Not the game's, and off unless asked (`rounder_characters`); Classic draws the
+same with it on. The discs have one model a character, for the fields and the
+cut scenes alike, so there is no finer one to draw. Modern makes the ones there
+are rounder: every triangle of a lit body (a bone's or a skin's mesh) becomes a
+cubic patch, its sides bent to stand square to the normals stored at its
+corners (Vlachos and others, "Curved PN Triangles", 2001). `mesh.wgsl` does it
+in the vertex stage, after the bones: the patch is drawn as n x n triangles,
+their STs shared out evenly and their light worked out at every new corner.
+
+- A side bends only where the triangles on both sides of it have the same
+  normals at its ends, or opposite ones (a cloak drawn once for each face). A
+  hard edge, a hem and the seam to another model stay straight, so no gap
+  opens between two triangles (`piney_render_modern::round`, worked out on a
+  mesh's first draw, a bit a corner in the mesh corners). Vertices are at one
+  place when they follow the same nodes by the same weights. On each of the
+  eight discs 91 or 92 % of the bodies' sides bend (`sides_that_bend`).
+- It leaves its chord at a slope of no more than a half at either end.
+- A new corner moves on the picture only: its depth is that of its place on
+  the flat triangle, so what lies over what is as in the game, and an arm that
+  swells does not come through the plate on it.
+- n is 1 to 5, the square root of a fifth of the pixels a middling side of the
+  model covers, by its distance and the render scale: a body far off costs
+  what it did.
+- A triangle partly outside the view is dropped or cut as before, by its flat
+  corners.
+
+At twice the PS2's size the bodies of the timing test's 20 places take two to
+four times the vertices, 112,000 at the most, and cover 0.5 to 3 % more pixels
+(`rounder_measured`). `rounder_characters_have_no_gaps` draws a town's and a
+field's alone: no more of what is behind shows through than before, and with
+the setting off again the picture is the game's to the byte.
 
 ## How close the pictures are
 

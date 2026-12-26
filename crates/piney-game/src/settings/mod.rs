@@ -105,6 +105,8 @@ pub struct Display {
     /// The window's size out of fullscreen, in logical pixels.
     pub window: (u32, u32),
     pub renderer: Renderer,
+    /// Not the game's: bodies with curved triangles, on Modern.
+    pub rounder: bool,
     pub render_scale: u32,
     pub shape: PictureShape,
     pub vsync: bool,
@@ -311,6 +313,7 @@ impl Settings {
                 Value::Int(1) => Renderer::Modern,
                 _ => Renderer::Classic,
             },
+            rounder: self.get(Key::Rounder).as_bool(),
             render_scale: int(Key::RenderScale),
             shape: match self.get(Key::PictureShape) {
                 Value::Int(1) => PictureShape::Stretched,
