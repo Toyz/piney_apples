@@ -321,6 +321,11 @@ impl App {
                     renderer.set_rounder(self.screen.rounder);
                 }
             }
+            Key::Sound => {
+                if let Some(audio) = &self.audio {
+                    audio.set_modern(self.run.modern_sound());
+                }
+            }
             Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_pictures(render::pictures(&self.screen, false));
@@ -511,7 +516,7 @@ impl App {
         // The launcher's sound goes before the game's opens.
         self.audio = None;
         if !self.mute {
-            self.audio = open_audio(&path);
+            self.audio = open_audio(&path, self.run.modern_sound());
         }
         self.console.set_fonts(console_fonts(&path, &booted.archive));
         self.archive = booted.archive;
@@ -1526,9 +1531,10 @@ fn boot(o: &Options) -> Result<Booted, String> {
 }
 
 /// The sound for the disc at `path`, or None (said why).
-fn open_audio(path: &std::path::Path) -> Option<Audio> {
+fn open_audio(path: &std::path::Path, modern: bool) -> Option<Audio> {
     match Audio::open(path) {
         Ok(a) => {
+            a.set_modern(modern);
             if a.is_silent() {
                 tracing::warn!("no sound: {}", a.silent_reason.as_deref().unwrap_or("no output device"));
             }
@@ -2435,7 +2441,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             Err(e) => tracing::error!("{e}"),
         }
     }
-    let audio = if mute { None } else { open_audio(&iso) };
+    let audio = if mute { None } else { open_audio(&iso, run.modern_sound()) };
     let bindings = settings::keys::bindings(&run);
     let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
     let fast = fast::FastForward::new(fast::Config::of(&run));

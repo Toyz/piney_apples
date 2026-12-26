@@ -19,6 +19,7 @@ piney-render-classic = { path = "crates/piney-render-classic" }
 piney-render-modern = { path = "crates/piney-render-modern" }
 piney-sound = { path = "crates/piney-sound" }
 piney-sound-classic = { path = "crates/piney-sound-classic" }
+piney-sound-modern = { path = "crates/piney-sound-modern" }
 piney-desktop = { path = "crates/piney-desktop" }
 piney-mpeg = { path = "crates/piney-mpeg" }
 piney-stream = { path = "crates/piney-stream" }

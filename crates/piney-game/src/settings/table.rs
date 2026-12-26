@@ -68,6 +68,7 @@ pub enum Key {
     SeVolume,
     BgmVolume,
     SoundOutput,
+    Sound,
     Voice,
     Vibration,
     ControllerType,
@@ -451,7 +452,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 81] = [
+pub const TABLE: [Setting; 82] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -683,6 +684,18 @@ pub const TABLE: [Setting; 81] = [
         "Stereo, or mono for a single speaker.",
     )
     .saved(offset::OUTPUT, Width::Short),
+    // Not the game's: the PS2 has one way to play its sound.
+    Setting::new(
+        Key::Sound,
+        "sound",
+        Section::Sound,
+        Choice { picks: &[pick(0, "Classic"), pick(1, "Modern")], other: Other::AsFirst },
+        I(0),
+        "Sound quality",
+        "Classic plays as the PS2's sound chip does. Modern keeps the treble the chip takes off, and turns loud music down where the chip cuts it off.",
+    )
+    .flags(&[Flag::Words("--sound", &[("classic", I(0)), ("modern", I(1))])])
+    .live(),
     Setting::new(
         Key::Voice,
         "voice",

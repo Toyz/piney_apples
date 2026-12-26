@@ -24,6 +24,10 @@ pub trait AudioBackend: Regs + Default + Clone + Send + 'static {
     /// The effects on, starting from silence, or off.
     fn set_reverb(&mut self, on: bool);
 
+    /// Heard clearer than the PS2 plays it, where the backend can: the same
+    /// voices at the same time.
+    fn set_modern(&mut self, _on: bool) {}
+
     /// Whether any voice is still to be heard.
     fn sounding(&self) -> bool;
 

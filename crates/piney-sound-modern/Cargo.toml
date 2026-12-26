@@ -1,0 +1,16 @@
+[package]
+name = "piney-sound-modern"
+version = "0.1.0"
+description = "Plays piney-sound's register writes clearer than the SPU2: band-limited voices, no clipping, the voices' own timing the SPU2's."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+piney-data.workspace = true
+piney-sound.workspace = true
+piney-sound-classic.workspace = true
+
+[lints]
+workspace = true

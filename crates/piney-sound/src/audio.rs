@@ -141,6 +141,12 @@ impl<B: AudioBackend> Audio<B> {
         lock(&self.mixer).pace = pace;
     }
 
+    /// Heard clearer than the PS2 plays it from now on, or as it does
+    /// ([`AudioBackend::set_modern`]).
+    pub fn set_modern(&self, on: bool) {
+        lock(&self.mixer).set_modern(on);
+    }
+
     fn run<R>(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>) -> R) -> R {
         let mut out = Vec::new();
         let mut e = self.engine();
@@ -600,7 +606,7 @@ impl<B: AudioBackend> Audio<B> {
             return Err(OtherVolume { state: state.engine.driver.volume, disc: self.snd.volume() });
         }
         *lock(&self.kept_loops) = state.kept_loops;
-        lock(&self.mixer).engine = state.engine;
+        lock(&self.mixer).restore(state.engine);
         Ok(())
     }
 }

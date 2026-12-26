@@ -299,6 +299,11 @@ impl Settings {
         self.get(Key::MainVolume).as_int() as i16
     }
 
+    /// Whether the sound is made the modern way ([`Key::Sound`]).
+    pub fn modern_sound(&self) -> bool {
+        self.get(Key::Sound) == Value::Int(1)
+    }
+
     /// The disc's speed between areas, when above 0 (`crate::extra::dvd`).
     pub fn disc_speed(&self) -> Option<f64> {
         Some(self.get(Key::DiscSpeed).as_float()).filter(|&v| v > 0.0)

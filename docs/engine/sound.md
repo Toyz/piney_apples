@@ -3,7 +3,7 @@ title: Sound - effects, music and the IOP sound driver
 status: partial
 volumes: INF, MUT, OUT, QUA
 covers: INF SLUS_202.67:0x00179c10 ccSeOn, 0x00179cb0 ccSeOnNote, 0x00179d90 ccSeOn3D, 0x0017a140 ccSeOn3DLoop, 0x0017a620 ccSeOffLoop, 0x001794b0 ccSetMainVol, 0x001794f0 ccSetBgmVol, 0x00179540 ccSetSeVol, 0x00179630 ccSndChangeOption, 0x00181010 ccSoundMain, 0x0017bac0 waterTest, 0x0017c3c0 bgmChurch, 0x0017c6d0 bgmBreed, 0x0017ad70 ccPortVolSet, 0x001798f0 ccSqPlay, 0x00179aa0 ccSqStop, 0x00179b50 ccSqFade, 0x00181250 ccSound::ccFade, 0x001834e0 ccSndChangeData, 0x0017b020 ccSndBgmCtrl, 0x001821d0 ccSndSQLoad, 0x00183380 ccSound::bgmChange, 0x0017de80 ccSndEvRequest, 0x00168960 ccSetupGameCtrl, 0x00167580 ccGame::CheckSceneReplace, 0x00307bc0 sqDataField, 0x00307bf0 playTypeTbl, 0x00309f60 sqVolTblField, 0x00307c20 sqDataDungeon, 0x00307d28 dungeonPlayType, 0x0030a100 sqVolTblDungeon, 0x00307f00 sqDataEvent, 0x00308a90 eventPlayType, 0x0030a3d0 sqVolTblEvent, 0x00307d40 sqDataTown, 0x00309f90 sqVolTblTown, 0x00182050 ccSndCommSeLoad, 0x00181ee0 spuInit, 0x001816f0 ccSound::sdCommand, 0x00182dc0 ccSoundRpc, 0x0017e6e0 wavPlay, 0x00308db0 seData, 0x00181440 ccSound::ccSceneFade, 0x001811f0 ccSound::gameInterrupt, 0x0017ae10 ccAllSoundOff, 0x00183080 initBeforeLoad, 0x0017e810 ccEvVoiceRequest, 0x0017eeb0 ccVoiceRequest, 0x0017e290 ccWordsPlay, 0x0017e350 skillVoicePlay, 0x0017eca0 evVoicePlay, 0x0017ee40 ccEvVoiceStop, 0x001800e0 ccVoicePgFood, 0x00179f50 ccSeOn3DNote, 0x0017a370 calcVel, 0x0017a4c0 calcPan, 0x0017a6b0 ccSeOnPCStep, 0x0017a7f0 seHitAttr, 0x0017aa20 ccSeSetParamSPC, 0x0017aaf0 ccSeSetParamPC, 0x0017abd0 ccSeSetParamEnemy, 0x0017ac70 ccSeSetParamInu, 0x001830c0 initAfterLoad, 0x00183fb0 ccSound::strSeEnd, 0x0017bf20 tobjSeLoopStart, 0x0017c0d0 tobjSeLoop, 0x003789dc looptest; INF gcmn.prg:0x00572860 _ccSkillRequest (its ccWordsPlay), 0x005a17e0 ccSpcShoutOperationName, 0x00493370 ccBoss04::OnThinkPrediction, 0x00639560 spc0SeData, 0x00639d40 spcSeTbl, 0x0063a850 enemySeTbl, 0x0063a8a0 inuSeData; INF SLUS_202.67:0x0017d190 ccSndStreamCtrl, 0x0017caa0 ccSndStreamSE, 0x0017cb20 ccSndStreamBGM, 0x001799b0 ccSqPlayVol, 0x00183f40 ccSound::strSeInit, 0x00183fb0 ccSound::strSeEnd, 0x00180b30 ccSndMoviePlayer, 0x0030b950 strSndTbl; INF desktop.prg:0x004072c0 Audio_control::ChangeWeve, 0x0042b6f0 Wave; INF MODULES/SNDBASE.IRX:0x0a58 ccSoundFunc, 0x031c ccSoundFunc2, 0x07e4 bgmChange, 0x3564 setModuleContext, 0x3860 ATick, 0x27d4 ccSetSq, 0x257c ccSetHdSynth; INF MODULES/MODMIDI.IRX; INF MODULES/MODHSYN.IRX; INF MODULES/SEWORDS.IRX:0x0e24 BgmSetVolumeDirect; MUT SLUS_205.62:0x0017eda0 bgmBreed, 0x00185a10 ccSndSQLoad, 0x0017d6e0 ccSndBgmCtrl, 0x0017c2f0 ccSeOn, 0x00181f80 ccEvVoiceStop, 0x00183410 ccPgBgmInit, 0x0017c490 ccSeOn3D, 0x0017c660 ccSeOn3DNote, 0x0017c850 ccSeOn3DLoop, 0x0017cd40 ccSeOffLoop, 0x0017cdd0 ccSeOnPCStep, 0x0017d1f0 ccSeSetParamPC, 0x0017d350 ccSeSetParamInu; OUT SLUS_205.63:0x0017ebd0 bgmBreed, 0x0017bde0 the scenes' crossfade, 0x00181d50 ccEvVoiceStop, 0x0017c120 ccSeOn3D, 0x0017c300 ccSeOn3DNote, 0x0017c500 ccSeOn3DLoop, 0x0017ca10 ccSeOffLoop, 0x0017cab0 ccSeOnPCStep, 0x0017cf40 ccSeSetParamPC, 0x0017d0c0 ccSeSetParamInu; QUA SLUS_205.64:0x00181e10 ccEvVoiceStop, 0x0017c080 ccSeOn3D, 0x0017c260 ccSeOn3DNote, 0x0017c460 ccSeOn3DLoop, 0x0017c970 ccSeOffLoop, 0x0017ca10 ccSeOnPCStep, 0x0017cea0 ccSeSetParamPC, 0x0017d020 ccSeSetParamInu
-worklog: 42, 327, 332, 370, 371, 398, 407, 438, 507, 606, 707, 746, 784
+worklog: 42, 327, 332, 370, 371, 398, 407, 438, 507, 606, 707, 746, 784, 785
 ---
 
 # Sound - effects, music and the IOP sound driver
@@ -31,8 +31,9 @@ setbl.cpp's tables in `setbl`, read by piney-gen's `placement::sound`),
 `midi` (MODMIDI), `hsyn` (MODHSYN), `seword` (SEWORDS's channel 0, the
 voice) and `engine` (SNDBASE), up to the SPU2's registers (`regs`). What
 plays the registers is an `AudioBackend`: `crates/piney-sound-classic` is
-the SPU2 (`spu`, `reverb`), and the game names it in one file,
-`crates/piney-game/src/sound.rs`.
+the SPU2 (`spu`, `reverb`), `crates/piney-sound-modern` that or the same
+voices heard clearer ([below](#modern-sound)), and the game names it in one
+file, `crates/piney-game/src/sound.rs`.
 
 How each part is checked:
 
@@ -1230,6 +1231,33 @@ the ADSR generator, the fixed voice volumes), at 48 kHz, two cores mixed as
 `MMIX` says, and `reverb.rs` runs the hall preset (LIBSD.IRX 0x42d8, the
 same 32 register values as the PlayStation's) with its 39-tap resampling.
 These are models of the hardware, not checked against a PS2.
+
+## Modern sound
+
+Not the PS2's, and off unless asked (`sound` in the settings, `--sound
+modern`). `crates/piney-sound-modern` keeps the SPU2 of piney-sound-classic
+and lets it run: its registers, envelopes, loops and ends are what the
+synthesizer reads back to choose the voices it takes, so what is played and
+when is the same, and a save state holds the SPU2 alone, whichever way it is
+heard. What differs is what is made of the voices (`fine.rs`):
+
+- **Interpolation.** The SPU2 reads between a voice's samples with a 4-point
+  table, which takes treble off and, for a voice played above its own rate (up
+  to four times in the music), folds what does not fit back into the sound.
+  Modern reads 32 samples with a windowed sinc (`piney-sound`'s `sinc.rs`),
+  cut to what the output has room for: +1 to +3 dB at 2 to 4 kHz and +5 to
+  +7 dB at 4 to 6 kHz in three of the jukebox's rows.
+- **Volumes.** A volume or pan the game sets slides there in 2 ms; the SPU2's
+  steps.
+- **Loudness.** The SPU2 cuts off what goes past 16 bits, and 15 of the
+  jukebox's rows on Infection do. Modern turns both sides down before the peak and
+  slowly up after it (`limit.rs`), which makes it 1.3 ms later.
+
+The reverb is the SPU2's. It costs about 2 % of a processor core, against
+0.8 % for the SPU2's own.
+
+A device with a rate other than 48 kHz gets either sound through the same
+kernel (`output.rs`).
 
 ## From the mixer to the device
 

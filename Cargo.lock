@@ -4740,7 +4740,7 @@ dependencies = [
  "piney-render-modern",
  "piney-rules",
  "piney-sound",
- "piney-sound-classic",
+ "piney-sound-modern",
  "piney-stream",
  "piney-toppage",
  "piney-world",
@@ -4900,6 +4900,16 @@ version = "0.1.0"
 dependencies = [
  "piney-data",
  "piney-sound",
+ "serde",
+]
+
+[[package]]
+name = "piney-sound-modern"
+version = "0.1.0"
+dependencies = [
+ "piney-data",
+ "piney-sound",
+ "piney-sound-classic",
  "serde",
 ]
 

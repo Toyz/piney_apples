@@ -24,6 +24,7 @@ pub mod se3d;
 #[rustfmt::skip]
 pub mod setbl;
 pub mod seword;
+pub mod sinc;
 pub mod stream;
 pub mod wav;
 

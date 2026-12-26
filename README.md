@@ -304,8 +304,8 @@ line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
 other settings (the renderer, rounder characters, render scale, picture
 shape, HUD size, minimap size, draw distance, smooth far textures, textures
-of mods, sharper textures, vsync, the frame rate cap) are on the Settings
-page too. The console changes all but the renderer, for the run only:
+of mods, sharper textures, vsync, the frame rate cap) and the sound quality
+are on the Settings page too. The console changes all but the renderer, for the run only:
 `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
@@ -319,7 +319,9 @@ place of flat ones; only the Modern renderer does (**Settings**, **Renderer**,
 or `--renderer modern`).
 `mod_textures off` shows the game's own textures where a mod has others, and
 `enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
-clean.
+clean. `sound modern` plays the same music, effects and voices with the treble
+the PS2's sound chip takes off, and turns the loudest passages down where the
+chip cuts them off; `sound classic` is the PS2's.
 
 ## Saves, settings and logs
 
@@ -651,6 +653,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-fieldui` | the field's menus and HUD |
 | `piney-sound` | the game's sound up to the SPU2's registers: sound effects and the sequenced music through ports of the IOP's MIDI sequencer and hardware synthesizer, `BGM.BIN`'s streams and the voices, the `AudioBackend` trait; cpal output or headless WAV |
 | `piney-sound-classic` | the backend that plays those registers as the SPU2 does, mixing at 48 kHz |
+| `piney-sound-modern` | the SPU2's voices heard clearer: band-limited interpolation, volumes that slide, a limiter in place of clipping; not the default (`--sound modern`) |
 | `piney-desktop` | the ALTIMIT desktop (`DESKTOP.PRG`) as a state machine: the opening, the main screen, the mailer, News, Accessory, Audio and Data (saving to a memory card), the event scripts' message windows and the START menu |
 | `piney-demo` | the title screen (`DEMO.PRG`) as a state machine: the memory-card check, the logo movies and intro stream, the menu (New Game, Load, Option), and New Game's hand-off to the desktop |
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
@@ -748,7 +751,7 @@ says `no port data of version N ... run piney-build again` is remade by
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
 `--render-scale N`, `--hud-scale N`, `--draw-distance N`,
-`--smooth-far-textures`, `--renderer modern`, `--rounder-characters`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
+`--smooth-far-textures`, `--renderer modern`, `--rounder-characters`, `--sound modern`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
 lists them, from the same table the Settings page reads).
 `--import-card PATH` copies PCSX2's saves onto the card.
 

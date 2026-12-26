@@ -26,6 +26,8 @@ pub struct Mixer<B> {
     se_bank: KeyedSync<Bank>,
     /// The game's speed against the clock (the port's fast-forward).
     pub(crate) pace: Pace,
+    /// The backend asked for clearer sound ([`AudioBackend::set_modern`]).
+    modern: bool,
     /// The engine's samples for one output buffer while fast.
     fast: Vec<i16>,
 }
@@ -53,6 +55,7 @@ impl<B: AudioBackend> Mixer<B> {
             aside: None,
             se_bank,
             pace: Pace::Normal,
+            modern: false,
             fast: Vec::new(),
         }
     }
@@ -86,6 +89,21 @@ impl<B: AudioBackend> Mixer<B> {
         }
     }
 
+    /// The game's sound and the port's own clearer than the PS2's, or as it.
+    pub(crate) fn set_modern(&mut self, on: bool) {
+        self.modern = on;
+        self.engine.spu.set_modern(on);
+        if let Some(a) = &mut self.aside {
+            a.spu.set_modern(on);
+        }
+    }
+
+    /// The engine a save state held in place of this one, heard as this one.
+    pub(crate) fn restore(&mut self, mut engine: Engine<B>) {
+        engine.spu.set_modern(self.modern);
+        self.engine = engine;
+    }
+
     /// One more screen holding the game. The port's own sounds take the
     /// player's SE and main volumes and output mode as the game has them.
     pub(crate) fn hold(&mut self) {
@@ -93,6 +111,7 @@ impl<B: AudioBackend> Mixer<B> {
         let (se, master) = (d.se_vol.clamp(0, 256) as u16, driver::master_volume(d.main_vol));
         let mono = self.engine.synth.mono;
         let aside = self.aside.get_or_insert_with(|| Aside::new(self.se_bank.clone()));
+        aside.spu.set_modern(self.modern);
         aside.synth.set_volume(0, se);
         aside.synth.mono = mono;
         aside.spu.set_master(master);

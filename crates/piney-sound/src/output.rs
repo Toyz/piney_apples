@@ -10,6 +10,7 @@ use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
 use crate::ahead::{BLOCK, Mixing};
 use crate::mixer::lock;
+use crate::sinc::{Kernel, TAPS};
 use crate::{AudioBackend, Mixer, RATE};
 
 pub struct Output {
@@ -20,42 +21,48 @@ pub struct Output {
     pub channels: u16,
 }
 
-/// Linear resampling of the mixer's 48 kHz stereo to `rate`.
+/// The mixer's 48 kHz stereo at the device's own rate.
 struct Resampler {
     rate: u32,
-    /// Position between `prev` and `next` in 1/rate steps of 48 kHz time.
+    /// How far past the middle of `past` the next frame is, in 1/`rate` of a
+    /// sample.
     phase: u64,
-    prev: [i16; 2],
-    next: [i16; 2],
+    /// Each side's last samples.
+    past: [[f32; TAPS]; 2],
+    kernel: Kernel,
 }
 
 impl Resampler {
     fn new(rate: u32) -> Resampler {
-        Resampler { rate, phase: 0, prev: [0; 2], next: [0; 2] }
+        let kernel = Kernel::new(f64::from(RATE) / f64::from(rate));
+        Resampler { rate, phase: 0, past: [[0.0; TAPS]; 2], kernel }
     }
 
-    fn fill<B: AudioBackend>(&mut self, mixer: &mut Mixer<B>, out: &mut [[f32; 2]]) {
+    /// `out` filled with what `render` makes, at most [`BLOCK`] frames.
+    fn fill(&mut self, mut render: impl FnMut(&mut [i16]), out: &mut [[f32; 2]]) {
+        let float = |s: i16| f32::from(s) / 32768.0;
         if self.rate == RATE {
             let mut samples = [0i16; 2 * BLOCK];
             let samples = &mut samples[..2 * out.len()];
-            mixer.render(samples);
+            render(samples);
             for (frame, s) in out.iter_mut().zip(samples.as_chunks::<2>().0) {
-                *frame = s.map(|s| f32::from(s) / 32768.0);
+                *frame = s.map(float);
             }
             return;
         }
+        let rate = u64::from(self.rate);
         for frame in out {
-            // phase counts in units of 1/(rate) of an input sample.
-            while self.phase >= u64::from(self.rate) {
-                self.phase -= u64::from(self.rate);
-                self.prev = self.next;
-                mixer.render(&mut self.next);
+            while self.phase >= rate {
+                self.phase -= rate;
+                let mut next = [0i16; 2];
+                render(&mut next);
+                for (past, s) in self.past.iter_mut().zip(next) {
+                    past.copy_within(1.., 0);
+                    past[TAPS - 1] = float(s);
+                }
             }
-            let t = self.phase as f32 / self.rate as f32;
-            *frame = std::array::from_fn(|side| {
-                let [a, b] = [self.prev, self.next].map(|s| f32::from(s[side]));
-                (a + (b - a) * t) / 32768.0
-            });
+            let part = self.phase as f32 / rate as f32;
+            *frame = self.past.each_ref().map(|past| self.kernel.at(past, part));
             self.phase += u64::from(RATE);
         }
     }
@@ -104,7 +111,10 @@ where
 {
     let channels = config.channels as usize;
     let mut resampler = Resampler::new(config.sample_rate);
-    let render = move |block: &mut [[f32; 2]]| resampler.fill(&mut lock(&mixer), block);
+    let render = move |block: &mut [[f32; 2]]| {
+        let mut mixer = lock(&mixer);
+        resampler.fill(|samples| mixer.render(samples), block);
+    };
     let (mixing, mut ready) = Mixing::start(config.sample_rate, render).map_err(OutputError::Thread)?;
     let stream = device
         .build_output_stream(
@@ -165,5 +175,42 @@ impl Output {
         }?;
         tracing::debug!("sound at {rate} Hz, {channels} channels, {:?} frames at a time", stream.buffer_size().ok());
         Ok(Output { _stream: stream, _mixing: mixing, rate, channels })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tone at the rates devices have is that tone, half a kernel later.
+    #[test]
+    fn a_tone_at_the_devices_rate() {
+        let tone = |seconds: f64| (seconds * 3000.0 * std::f64::consts::TAU).sin() * 0.5;
+        for rate in [44_100, 88_200, 96_000, 192_000] {
+            let mut resampler = Resampler::new(rate);
+            let mut n = 0;
+            let mut out = Vec::new();
+            for _ in 0..100 {
+                let mut block = [[0.0; 2]; BLOCK];
+                let render = |samples: &mut [i16]| {
+                    for frame in samples.as_chunks_mut::<2>().0 {
+                        let s = (tone(f64::from(n) / f64::from(RATE)) * 32768.0).round() as i16;
+                        *frame = [s, -s];
+                        n += 1;
+                    }
+                };
+                resampler.fill(render, &mut block);
+                out.extend(block);
+            }
+            // The first frame out is as far before the first sample as the
+            // kernel's newer half is long, and one more: none was read yet.
+            let late = (TAPS / 2 + 1) as f64 / f64::from(RATE);
+            let wrong = out.iter().enumerate().skip(200).map(|(n, [l, r])| {
+                assert_eq!(*l, -*r);
+                (f64::from(*l) - tone(n as f64 / f64::from(rate) - late)).abs()
+            });
+            let most = wrong.fold(0.0, f64::max);
+            assert!(most < 0.001, "{rate}: {most} off");
+        }
     }
 }
