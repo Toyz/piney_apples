@@ -23,10 +23,14 @@ use look::Look;
 /// How many files are read at a time.
 const THREADS: usize = 4;
 
-/// How far apart a picture and its texture may be, of 255: one enlarged is
-/// at 1 from it, one with other colours as well at 4 to 10. A fifth of the
-/// textures have another as near as this, a twin or a colour variant.
-const LIKE: f32 = 10.0;
+/// How far apart a picture and its texture may be, of 255. One only enlarged
+/// is at 1 from it; half of a published pack's are within 4, and at 14 they
+/// are still right. Further off are other people in clothes of the same cut.
+const LIKE: f32 = 14.0;
+
+/// How far their patterns have to agree: those of a pack's do by 0.7 and
+/// more, two pictures only as dark or as clear by 0.5 at most.
+const AGREE: f32 = 0.6;
 
 /// Textures no further apart than this are one to the eye: a picture is for
 /// all of them, but where another is nearer.
@@ -40,7 +44,7 @@ const PROGRESS: &str = "pictures ";
 pub struct Converted {
     pub pictures: usize,
     /// Those that are like no texture, or cannot be read, and why.
-    pub left: Vec<(PathBuf, &'static str)>,
+    pub left: Vec<(PathBuf, String)>,
     pub written: usize,
     pub kept: usize,
 }
@@ -77,11 +81,24 @@ struct Offer {
 /// What a picture of the pack is like.
 struct Seen {
     texels: u64,
-    /// Its mean alpha.
-    alpha: f32,
     /// The textures for it, were its rows stored as the game's are, the
     /// bottom one first; and were it the right way up.
-    offers: [Vec<Offer>; 2],
+    ways: [Like; 2],
+}
+
+/// The textures a picture is like, one way up.
+struct Like {
+    offers: Vec<Offer>,
+    /// The nearest with its pattern, even one too far from it.
+    nearest: Option<Offer>,
+    /// Its alpha is the console's, 128 for opaque.
+    half: bool,
+}
+
+impl Like {
+    fn apart(&self) -> f32 {
+        self.nearest.map_or(f32::INFINITY, |o| o.apart)
+    }
 }
 
 /// The pictures in `pack` and the folders in it as a mod of its name in the
@@ -126,7 +143,7 @@ fn note(known: &Mutex<Textures>, p: &Shown) {
     let key = (p.crc, p.width);
     let named = |all: &mut Textures| all.get_mut(&key).map(|k| k.files.push(p.file_name())).is_some();
     if !named(&mut known.lock().unwrap_or_else(PoisonError::into_inner)) {
-        let look = Look::of(&p.rgba, p.width, p.height);
+        let look = Look::of(&p.rgba, p.width, p.height, u8::MAX);
         let mut all = known.lock().unwrap_or_else(PoisonError::into_inner);
         all.entry(key).or_insert(Known { look, files: Vec::new() }).files.push(p.file_name());
     }
@@ -141,16 +158,22 @@ fn into(known: Mutex<Textures>, files: &[PathBuf], dir: &Path) -> Result<Convert
     let seen = spread("looked at", files, |path| see(path, &known));
     let mut done = Converted { pictures: files.len(), ..Converted::default() };
     // A pack is made one way up, which is not told by every picture alone.
-    let nearest = |offers: &[Offer]| offers.iter().map(|o| o.apart).fold(f32::INFINITY, f32::min);
-    let stored = seen.iter().flatten().map(|s| nearest(&s.offers[0]).total_cmp(&nearest(&s.offers[1])) as i32);
+    let stored = seen.iter().flatten().filter(|s| s.ways.iter().any(|w| !w.offers.is_empty()));
+    let stored = stored.map(|s| s.ways[0].apart().total_cmp(&s.ways[1].apart()) as i32);
     let way = usize::from(stored.sum::<i32>() > 0);
 
     let mut best: HashMap<usize, Vec<(usize, f32)>> = HashMap::new();
     for (i, s) in seen.iter().enumerate() {
         match s {
-            None => done.left.push((files[i].clone(), "cannot be read")),
-            Some(s) if s.offers[way].is_empty() => done.left.push((files[i].clone(), "like no texture")),
-            Some(s) => s.offers[way].iter().for_each(|o| best.entry(o.texture).or_default().push((i, o.apart))),
+            None => done.left.push((files[i].clone(), "cannot be read".into())),
+            Some(s) if s.ways[way].offers.is_empty() => {
+                // Twice as far off a name still helps whoever looks for it.
+                let near = s.ways[way].nearest.filter(|o| o.apart <= 2.0 * LIKE);
+                let near = near.map(|o| (&known[o.texture].files[0], o.apart));
+                let why = near.map(|(name, apart)| format!("not like enough: {name} is nearest, {apart:.0} apart"));
+                done.left.push((files[i].clone(), why.unwrap_or_else(|| "like no texture".into())));
+            }
+            Some(s) => s.ways[way].offers.iter().for_each(|o| best.entry(o.texture).or_default().push((i, o.apart))),
         }
     }
     // The nearest picture is a texture's; of those as near the largest, the
@@ -167,11 +190,9 @@ fn into(known: Mutex<Textures>, files: &[PathBuf], dir: &Path) -> Result<Convert
 
     let jobs: Vec<(usize, Vec<usize>)> = uses.into_iter().enumerate().filter(|(_, u)| !u.is_empty()).collect();
     let wrote = spread("written", &jobs, |(i, textures)| {
-        let alpha = seen[*i].as_ref().map_or(0.0, |s| s.alpha);
+        let change = Change { flip: way == 0, double: seen[*i].as_ref().is_some_and(|s| s.ways[way].half) };
         let mut done = (0, 0);
         for &t in textures {
-            let change =
-                Change { flip: way == 0, double: alpha < known[t].look.alpha * std::f32::consts::FRAC_1_SQRT_2 };
             for name in &known[t].files {
                 let new = write(&files[*i], &dir.join(TEXTURES).join(name), change)?;
                 *(if new { &mut done.0 } else { &mut done.1 }) += 1;
@@ -195,14 +216,18 @@ fn into(known: Mutex<Textures>, files: &[PathBuf], dir: &Path) -> Result<Convert
 fn see(path: &Path, known: &[Known]) -> Option<Seen> {
     let read = read(path).map_err(|e| tracing::warn!("{}: {e}", path.display()));
     let (width, height, rgba) = read.ok()?;
-    let look = Look::of(&rgba, width, height);
-    let over = look.upside_down();
-    let offers = [&look, &over].map(|l| nearest(l, known));
-    Some(Seen { texels: u64::from(width) * u64::from(height), alpha: look.alpha, offers })
+    // Packs have either for opaque, some both.
+    let looks = [128, u8::MAX].map(|opaque| Look::of(&rgba, width, height, opaque));
+    let way = |over: bool| {
+        let likes = looks.each_ref().map(|l| if over { like(&l.upside_down(), known) } else { like(l, known) });
+        let [half, whole] = likes;
+        if half.apart() < whole.apart() { Like { half: true, ..half } } else { whole }
+    };
+    Some(Seen { texels: u64::from(width) * u64::from(height), ways: [way(false), way(true)] })
 }
 
 /// The textures `look` may be a picture of.
-fn nearest(look: &Look, known: &[Known]) -> Vec<Offer> {
+fn like(look: &Look, known: &[Known]) -> Like {
     /// So many of the roughly nearest are looked at closely.
     const CLOSELY: usize = 16;
     let shaped = known.iter().enumerate().filter(|(_, k)| k.look.shaped_as(look));
@@ -210,10 +235,11 @@ fn nearest(look: &Look, known: &[Known]) -> Vec<Offer> {
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     near.truncate(CLOSELY);
     let apart = near.iter().map(|&(_, i)| Offer { texture: i, apart: known[i].look.apart(look) });
-    let mut offers: Vec<Offer> = apart.filter(|o| o.apart <= LIKE).collect();
-    let least = offers.iter().map(|o| o.apart).fold(f32::INFINITY, f32::min);
-    offers.retain(|o| o.apart <= least + TWINS);
-    offers
+    let mut offers: Vec<Offer> = apart.filter(|o| known[o.texture].look.agrees(look) >= AGREE).collect();
+    let nearest = offers.iter().copied().min_by(|a, b| a.apart.total_cmp(&b.apart));
+    let most = nearest.map_or(0.0, |o| (o.apart + TWINS).min(LIKE));
+    offers.retain(|o| o.apart <= most);
+    Like { offers, nearest, half: false }
 }
 
 /// What has to be done to a picture before it is one of a mod's.
@@ -346,7 +372,8 @@ mod tests {
     }
 
     /// What a pack for an emulator makes of the texture `from`: twice as
-    /// large, a little lighter, its last row first, 128 for opaque.
+    /// large, a little lighter, its last row first, 128 for opaque, with a
+    /// few specks past that as an enlarger leaves them.
     fn remake(from: &Path) -> Pixels {
         let (width, _, mut rgba) = read(from).unwrap();
         texture::flip_rows(&mut rgba, width);
@@ -355,6 +382,7 @@ mod tests {
             [r, g, b].into_iter().for_each(|c| *c = c.saturating_add(4));
             *a = a.div_ceil(2);
         }
+        large.iter_mut().skip(3).step_by(4 * 97).for_each(|a| *a += *a / 3);
         (2 * width, large.len() as u32 / (8 * width), large)
     }
 
@@ -393,8 +421,9 @@ mod tests {
         let done = super::archive(&archive, &folder.0.join("theirs"), &back).unwrap();
         println!("{done}");
         assert_eq!((done.pictures, done.kept), (some.len() + 2, 0));
-        let left: Vec<_> = done.left.iter().map(|(p, why)| (p.file_name().unwrap().to_str().unwrap(), *why)).collect();
-        assert_eq!(left, [("noise.png", "like no texture"), ("torn.png", "cannot be read")]);
+        let left: Vec<_> = done.left.iter().map(|(p, why)| (p.file_name().unwrap().to_str().unwrap(), why)).collect();
+        let [("noise.png", like), ("torn.png", torn)] = left[..] else { panic!("{left:?}") };
+        assert!(like.starts_with("like no texture") && torn == "cannot be read", "{left:?}");
         assert_eq!(std::fs::read_to_string(back.join(LEFT)).unwrap().lines().count(), 2);
 
         let missing: Vec<_> =
@@ -405,9 +434,8 @@ mod tests {
             let ((w, h, was), (w2, h2, is)) =
                 (read(path).unwrap(), read(&back.join(TEXTURES).join(path.file_name().unwrap())).unwrap());
             assert_eq!((2 * w, 2 * h), (w2, h2), "{}", path.display());
-            let (was, is) = (Look::of(&was, w, h), Look::of(&is, w2, h2));
+            let (was, is) = (Look::of(&was, w, h, u8::MAX), Look::of(&is, w2, h2, u8::MAX));
             assert!(was.apart(&is) < 6.0, "{}: {} apart", path.display(), was.apart(&is));
-            assert!((was.alpha - is.alpha).abs() < 4.0, "{}: {} and {}", path.display(), was.alpha, is.alpha);
         }
 
         // Again: what is there is left alone.

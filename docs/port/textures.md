@@ -3,7 +3,7 @@ title: Textures of your own, and sharper ones
 status: solid
 volumes: all
 covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::Paint (a rule's recolouring), piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
-worklog: 775, 776, 777, 781
+worklog: 775, 776, 777, 781, 788
 ---
 
 # Textures of your own, and sharper ones
@@ -114,13 +114,20 @@ looks: it goes to the texture it is most like. That works because a pack's
 picture is a texture made larger, with its colours nearly as they were.
 
 - A picture that is like no texture is left out, and `left-out.txt` in the
-  mod's folder names it. One painted anew in other colours is among them: call
-  it after its texture yourself, as [above](#what-a-picture-is-called).
+  mod's folder names it, with the nearest texture where one is near. One painted
+  anew in other colours is among them: call it after its texture yourself, as
+  [above](#what-a-picture-is-called).
+- Pictures for a game you have not built are left out too. A published pack
+  for the four parts and Fragment has 7,230 pictures. With all four built 4,556
+  of them find a texture, and 4,926 of the parts' 6,162 textures get one. Most
+  of the rest are the portraits of Fragment's characters.
 - A picture also goes to the texture's twins, those the eye cannot tell from it.
 - Where the pack has a texture in several sizes, the largest is taken.
 - Which way up a pack is, and whether 128 or 255 is opaque in it, is worked out.
 - What a pack changes that is no texture of the disc's, as the font, stays the
   game's.
+- Thin lines beside a button or a sign are in the pack: enlarging a texture with
+  several signs on it can smear one over the edge of the next.
 
 Ask its maker before you give a converted pack away.
 
