@@ -1123,6 +1123,13 @@ impl World {
         self.carry.scene
     }
 
+    /// Not the game's: the port's draw distance multiplier, written into
+    /// the one camera list every frame from the settings (the session's
+    /// frame). Exactly 1 is the game unchanged.
+    pub fn set_draw_distance(&mut self, k: f32) {
+        self.camera.list.set_reach(k);
+    }
+
     /// `ccThGameCtrl`'s step of the game over this frame.
     pub fn take_game_over(&mut self) -> Option<talk::OverStep> {
         self.game_over_step.take()

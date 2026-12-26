@@ -114,6 +114,8 @@ pub struct Display {
     /// The minimap's share of the HUD's size.
     pub minimap_scale: f32,
     pub deflicker: bool,
+    /// Not the game's: the draw distance multiplier, 1 the game's own.
+    pub draw_distance: f32,
 }
 
 impl Display {
@@ -124,7 +126,12 @@ impl Display {
             PictureShape::Wide => piney_render::margin_of(width, height),
             PictureShape::Original | PictureShape::Stretched => 0,
         };
-        crate::mode::Hud { scale: self.hud_scale, minimap: self.minimap_scale, margin }
+        crate::mode::Hud {
+            scale: self.hud_scale,
+            minimap: self.minimap_scale,
+            margin,
+            draw_distance: self.draw_distance,
+        }
     }
 
     /// How the picture is laid on the window.
@@ -309,6 +316,7 @@ impl Settings {
             hud_scale: self.get(Key::HudScale).as_float() as f32,
             minimap_scale: self.get(Key::MinimapScale).as_float() as f32,
             deflicker: self.get(Key::Deflicker).as_bool(),
+            draw_distance: self.get(Key::DrawDistance).as_float() as f32,
         }
     }
 

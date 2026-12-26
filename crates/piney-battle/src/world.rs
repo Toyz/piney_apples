@@ -120,6 +120,12 @@ pub trait World {
     /// 0x001da880): 1.0 in the open, toward 0 as the camera closes in on
     /// the character and beyond `far` over `len`.
     fn camera_transparency(&mut self, pos: V4, width: F, height: F, far: F, len: F) -> F;
+    /// Not the game's: the port's draw distance multiplier as the camera
+    /// list carries it this frame (exactly 1 the game unchanged): the
+    /// visibility distances scale by it.
+    fn reach(&mut self) -> f32 {
+        1.0
+    }
     /// `ccEnemy::initEnemyCCS(entry)` (gcmn 0x00432fc0)'s clumps for enemy
     /// `who` of `enemyTbl` row `row`: `CMP_trall` of the entry's file with
     /// its CLUT (`ccEntryChangeCLUT`), and a middle boss's second clump from

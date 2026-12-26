@@ -230,7 +230,15 @@ impl Gate {
     /// (nothing that shows) and `ccChgate::main` up to the draw, for Kite at
     /// `player` and the camera at `cam` (pitch `deg1`, the eye view when
     /// `eye`).
-    pub fn step(&mut self, volume: piney_data::volume::Volume, player: V4, cam: V4, deg1: i16, eye: bool) -> GateFrame {
+    pub fn step(
+        &mut self,
+        volume: piney_data::volume::Volume,
+        player: V4,
+        cam: V4,
+        deg1: i16,
+        eye: bool,
+        reach: f32,
+    ) -> GateFrame {
         let sound = self.gate_anm().unwrap_or(None);
         let mut f = GateFrame { sound, ..GateFrame::default() };
         let rel = w2p(self.pos, player);
@@ -243,7 +251,8 @@ impl Gate {
             self.body.forward(&file, &root);
             self.ring_at_body = self.ring.light;
             // ccChar::Draw: +0x90 is 1, so only the eye view draws it whole.
-            let b = FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN };
+            // Not the game's: the port's draw distance moves the far end and its fade out with it.
+            let b = FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN }.scaled(reach);
             let c = CharFade::by_camera(volume, self.cloak, eye, |hide| {
                 camera_transparency(volume, self.pos, player, cam, deg1, b, hide)
             });
@@ -366,7 +375,7 @@ mod tests {
         assert_eq!(g.root[3].map(ee::f), [0.0, 6300.0, 600.0, 1.0]);
         let kite = [0, 0x45af_0000, 0x4416_0000, ONE];
         let cam = [0, 0x45cd_0000, 0x445c_0000, ONE];
-        let f = g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false);
+        let f = g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false, 1.0);
         assert_eq!((f.near, f.drawn, f.ring, f.sound), (true, true, false, None));
         assert_eq!((g.transparency, g.times()), (ONE, (256, 0)));
         let l = g.lights();
@@ -382,7 +391,7 @@ mod tests {
         assert_eq!(l[1].colour, [0; 4]);
         // Far from Kite it neither steps nor draws.
         let far = [0, 0x4480_0000, 0, ONE];
-        assert!(!g.step(piney_data::volume::Volume::Inf, far, cam, 1512, false).near);
+        assert!(!g.step(piney_data::volume::Volume::Inf, far, cam, 1512, false, 1.0).near);
         assert_eq!(g.times().0, 256);
     }
 
@@ -397,7 +406,7 @@ mod tests {
         g.influence(11);
         let mut sounds = Vec::new();
         for i in 0..120 {
-            let f = g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false);
+            let f = g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false, 1.0);
             assert!(f.ring);
             if let Some(s) = f.sound {
                 sounds.push((i, s));
@@ -406,13 +415,13 @@ mod tests {
         assert_eq!(sounds, [(31, SE_OPENED)]);
         assert_eq!(g.state, 4);
         g.influence(0);
-        let f = g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false);
+        let f = g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false, 1.0);
         assert_eq!((f.sound, g.state), (Some(SE_CLOSE), 6));
         for _ in 0..100 {
-            g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false);
+            g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false, 1.0);
         }
         assert_eq!(g.state, 0);
-        assert!(!g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false).ring);
+        assert!(!g.step(piney_data::volume::Volume::Inf, kite, cam, 1512, false, 1.0).ring);
     }
 
     /// A new game's arrival: the gate is drawn from the first frames, on the

@@ -251,7 +251,7 @@ impl Flag {
 
     /// One frame on the entry control's list: `ccEntryObj::routine`, then
     /// its main ([`Flag::main`]).
-    pub fn step(&mut self, volume: Volume, player: V4, cam: &crate::camera::Cam) -> FlagFrame {
+    pub fn step(&mut self, volume: Volume, player: V4, cam: &crate::camera::Cam, reach: f32) -> FlagFrame {
         let mut dirc = self.dirc;
         self.entry.routine_parts(
             volume,
@@ -271,7 +271,8 @@ impl Flag {
                 player,
                 cam.pos,
                 cam.deg[1],
-                FadeBox { width: 0, height: 0, far: 0x45da_c000, fade: 0x4416_0000 },
+                // Not the game's: the port's draw distance moves the far end and its fade out with it.
+                FadeBox { width: 0, height: 0, far: 0x45da_c000, fade: 0x4416_0000 }.scaled(reach),
                 &mut hide,
             )
         })

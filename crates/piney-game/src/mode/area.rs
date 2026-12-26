@@ -607,6 +607,7 @@ impl AreaMode {
         self.ui.ctrl.margin = hud.margin;
         self.map_st.margin = hud.margin;
         self.world.set_margin(hud.margin);
+        self.world.set_draw_distance(hud.draw_distance);
     }
 
     /// Whether the last frame was the area's own, which a wider picture

@@ -702,6 +702,7 @@ mod tests {
             c.commands,
             [
                 "deflicker",
+                "draw_distance",
                 "fast_forward_button",
                 "fast_forward_key",
                 "fast_forward_mode",
