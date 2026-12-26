@@ -671,6 +671,30 @@ fn seen_afar(cx: &mut Cx, o: &EntryObj, pos: V4) -> bool {
     cx.world.drawn_afar(o.pl_dist) && cx.world.camera_deg(pos, 0x3000)
 }
 
+/// Not the game's: a gimmick past the 10,000 where the game stops it, drawn
+/// as it stands at the port's draw distance. Nothing of it runs.
+pub(crate) fn draw_frozen(cx: &mut Cx, who: usize, o: &EntryObj) {
+    if !seen_afar(cx, o, cx.scene.chars[who].pos) {
+        return;
+    }
+    match &o.class {
+        Class::Box(_) => match o.gim_id {
+            0..=5 | 7..=14 => box_draw(cx, who, o, 5),
+            6 => box_draw(cx, who, o, 3),
+            _ => {}
+        },
+        Class::Idol(_) => cx.out.push(Out::IdolDraw { who, dirc: o.dirc }),
+        Class::Symbol(_) if o.gim_id == 17 => cx.out.push(Out::IdolDraw { who, dirc: o.dirc }),
+        Class::Food(f) => cx.out.push(Out::FoodDraw { who, dirc: o.dirc, scale: f.scale }),
+        Class::Etc(e) if e.spirit_flag => {
+            let q = cx.world.w2p(e.vpos);
+            let pos = cx.world.p2w(q);
+            cx.out.push(Out::EtcDraw { who, pos, dirc: o.dirc, scale: e.scale });
+        }
+        _ => {}
+    }
+}
+
 /// `ccGimBox::main()` (gcmn 0x004545d0).
 fn box_main(
     ctrl: &mut EntryCtrl,
@@ -703,15 +727,21 @@ fn box_main(
         seen_afar(cx, o, pos)
     };
     if drawn {
-        let t = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
-        let t = mul(t, o.set_transparency);
-        // stored as a byte (`sb`)
-        let alpha = ((crate::rules::damage::fptosi(mul(geom::k(256.0), t)).wrapping_add(1) >> 1) & 0xff) as i32;
-        let h = cx.scene.chars[who].base().height;
-        let height = add(h, mul(geom::k(2.0), h));
-        cx.out.push(Out::GimDraw { who, layer, transparency: t, alpha, height, dirc: o.dirc });
+        box_draw(cx, who, o, layer);
     }
     r
+}
+
+/// `ccGimBox::main`'s end: the box at the camera's transparency on `layer`.
+fn box_draw(cx: &mut Cx, who: usize, o: &EntryObj, layer: i32) {
+    let pos = cx.scene.chars[who].pos;
+    let t = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
+    let t = mul(t, o.set_transparency);
+    // stored as a byte (`sb`)
+    let alpha = ((crate::rules::damage::fptosi(mul(geom::k(256.0), t)).wrapping_add(1) >> 1) & 0xff) as i32;
+    let h = cx.scene.chars[who].base().height;
+    let height = add(h, mul(geom::k(2.0), h));
+    cx.out.push(Out::GimDraw { who, layer, transparency: t, alpha, height, dirc: o.dirc });
 }
 
 /// The event entry of a used object (`deleteEventEntry` when it has an

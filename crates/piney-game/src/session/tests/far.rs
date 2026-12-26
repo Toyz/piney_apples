@@ -2,7 +2,10 @@
 //! the same. What `dispSW` runs within 7,000 draws from `ccRand`, so one roll
 //! of a far fire or breath would be another game from there on.
 
+use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+
+use piney_battle::enemy::entry::Kind;
 
 use super::frame_times::{CASES, begun, play};
 use super::*;
@@ -51,7 +54,7 @@ fn played(name: &str, draw_distance: f32, frames: u32) -> Option<(Vec<Told>, usi
 /// frame at the game's own distance and at the longest, where the field
 /// draws more. `PINEY_REACH=100` plays the game's own twice.
 fn same_game(name: &str, frames: u32) {
-    let reach = std::env::var("PINEY_REACH").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(150.0) / 100.0;
+    let reach = std::env::var("PINEY_REACH").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(300.0) / 100.0;
     let (Some(near), Some(far)) = (played(name, 1.0, frames), played(name, reach, frames)) else { return };
     for (k, what) in ["events", "generators", "places", "hits"].iter().enumerate() {
         let first = near.0.iter().zip(&far.0).enumerate().find(|(_, (a, b))| a[k] != b[k]);
@@ -82,6 +85,60 @@ fn a_dungeon_is_the_same_game_at_a_longer_draw_distance() {
 #[test]
 fn dun_loireag_is_the_same_game_at_a_longer_draw_distance() {
     same_game("dun-loireag", 300);
+}
+
+/// The portals and gimmicks the game has stopped, 10,000 and more from Kite,
+/// for 300 frames of the hunt in the field `name`: for each kind (a portal's
+/// is -1, a gimmick's its row) how many there were, frame by frame, and how many of those were drawn. One is drawn at its copy nearest
+/// Kite, the field going round.
+fn stopped_drawn(name: &str, draw_distance: f32) -> Option<BTreeMap<i32, [usize; 2]>> {
+    let c = CASES.iter().find(|c| c.name == name)?;
+    let mut s = (c.make)()?;
+    s.set_hud(Hud { draw_distance, ..Default::default() });
+    let (mut pad, mut from, mut kinds) = (Pad::default(), None, BTreeMap::new());
+    for f in 0..16_000 {
+        pad.read(&play(&mut s, c.player, f));
+        s.step(&pad);
+        s.take_events();
+        if from.is_none() && begun(&s, c.since) {
+            from = Some(f);
+        }
+        let Some(from) = from else { continue };
+        if f - from >= 300 {
+            break;
+        }
+        let Stage::Area(a) = &s.stage else { panic!("not in The World") };
+        let c = a.world().combat();
+        let ground = |p: [u32; 4]| [0, 1].map(|k| f32::from_bits(p[k]));
+        let kite = ground(c.scene.chars[c.members[0].1].pos);
+        for i in [Kind::Circle, Kind::Gimmick].into_iter().flat_map(|k| c.ctrl.list(k)) {
+            let (Some(o), Some(actor)) = (c.ctrl.entry_obj(i), c.cast.get(i)) else { continue };
+            let dist = f32::from_bits(o.pl_dist);
+            if !o.freeze_flag || dist > 21_000.0 {
+                continue;
+            }
+            let row = if c.ctrl.list(Kind::Circle).contains(&i) { -1 } else { o.gim_id };
+            let kind = kinds.entry(row).or_insert([0; 2]);
+            kind[0] += 1;
+            if actor.drawn {
+                kind[1] += 1;
+                let at = ground(actor.ch.pos);
+                let off = (at[0] - kite[0]).hypot(at[1] - kite[1]);
+                assert!((off - dist).abs() < 100.0, "{row} drawn {off} from Kite, not at its nearest");
+            }
+        }
+    }
+    println!("{name} at {draw_distance}: {kinds:?}");
+    Some(kinds)
+}
+
+#[test]
+fn what_the_game_has_stopped_is_drawn_at_the_longest_distance() {
+    for name in ["field", "field-high"] {
+        let (Some(near), Some(far)) = (stopped_drawn(name, 1.0), stopped_drawn(name, 3.0)) else { return };
+        assert!(near.values().all(|n| n[1] == 0), "{name}: the game draws none past 10,000: {near:?}");
+        assert!(far.contains_key(&-1) && far.values().all(|n| n[1] > 0), "{name}: {far:?}");
+    }
 }
 
 /// Every scene of the timing test, or those `PINEY_SCENE` names (some of the

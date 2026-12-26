@@ -7,7 +7,7 @@
 //! 0x001da8b0). The layouts are in docs/engine/field-game.md.
 
 use glam::Mat4;
-use piney_data::cc::FadeBox;
+use piney_data::cc::{FREEZE_DIST, FadeBox};
 use piney_data::names;
 use piney_data::volume::{Revision, Volume};
 use piney_desktop::draw::layers::Layers;
@@ -166,19 +166,18 @@ pub struct Faded {
 }
 
 impl Faded {
-    /// [`CharFade::by_camera`] with the game's box `b`, and with the one the
-    /// draw distance `reach` makes of it.
+    /// [`CharFade::by_camera`] with the game's box, and with the one the
+    /// port's draw distance makes of it.
     pub fn by_camera(
         volume: Volume,
         set_transparency: F,
         whole: bool,
-        b: FadeBox,
-        reach: f32,
+        [own, port]: [FadeBox; 2],
         fade: impl Fn(FadeBox, &mut bool) -> F,
     ) -> Faded {
         let of = |b| CharFade::by_camera(volume, set_transparency, whole, |hide| fade(b, hide));
-        let game = of(b);
-        Faded { game, seen: if reach == 1.0 { game } else { of(b.scaled(reach)) } }
+        let game = of(own);
+        Faded { game, seen: if port == own { game } else { of(port) } }
     }
 }
 
@@ -337,7 +336,9 @@ impl Char {
         let cam = cams.active();
         let whole = !self.trans_dist || cam.kind == crate::camera::kind::EYE;
         let b = FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN };
-        let f = Faded::by_camera(cams.volume(), self.set_transparency, whole, b, cams.reach(), |b, hide| {
+        // Over by where the game stops them: nobody is seen standing still.
+        let boxes = [b, b.scaled(cams.reach()).over_by(FREEZE_DIST)];
+        let f = Faded::by_camera(cams.volume(), self.set_transparency, whole, boxes, |b, hide| {
             camera_transparency(cams.volume(), self.pos, player, cam.pos, cam.deg[1], b, hide)
         });
         self.transparency = f.game.transparency;

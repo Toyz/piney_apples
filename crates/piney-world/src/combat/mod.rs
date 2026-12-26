@@ -412,6 +412,13 @@ pub struct EntryDone {
     exps: Vec<i16>,
 }
 
+/// Where entry `who` is drawn. The game brings it to its copy nearest Kite
+/// as it runs, so one it has stopped is the port's to bring.
+fn drawn_at(ctrl: &EntryCtrl, scene: &Scene, stage: &Stage, who: usize) -> V4 {
+    let pos = scene.chars[who].pos;
+    if ctrl.entry_obj(who).is_some_and(|o| o.freeze_flag) { stage.nearest(pos) } else { pos }
+}
+
 /// The palette swaps of the gimmick row `who` was made from.
 fn gim_swaps(ctrl: &EntryCtrl, cast: &cast::Cast, who: usize) -> Vec<(u32, u32)> {
     let row = ctrl.entry_obj(who).map_or(-1, |e| e.gim_id);
@@ -2104,11 +2111,12 @@ impl Combat {
                     }
                 }
                 entry::Out::CircleDraw { who, transparency } => {
+                    let pos = drawn_at(&self.ctrl, &self.scene, &stage, who);
                     self.walk_lights.drawn.insert(who, self.gimmick_lights.clone());
                     if let Some(a) = stage.cast.get_mut(who) {
                         a.drawn = true;
                         a.set_alpha(transparency);
-                        a.ch.pos = self.scene.chars[who].pos;
+                        a.ch.pos = pos;
                         if let Some(obj) = self.ctrl.entry_obj(who) {
                             a.ch.dirc = obj.dirc;
                         }
@@ -2124,12 +2132,13 @@ impl Combat {
                 // ccGimBox::main's ccAnm::Draw at the object's place and
                 // heading, at its transparency, with its row's palette.
                 entry::Out::GimDraw { who, dirc, transparency, .. } if stage.cast.get(who).is_some() => {
+                    let pos = drawn_at(&self.ctrl, &self.scene, &stage, who);
                     self.walk_lights.drawn.insert(who, self.gimmick_lights.clone());
                     let swaps = gim_swaps(&self.ctrl, stage.cast, who);
                     if let Some(a) = stage.cast.get_mut(who) {
                         a.drawn = true;
                         a.set_alpha(transparency);
-                        a.ch.pos = self.scene.chars[who].pos;
+                        a.ch.pos = pos;
                         a.ch.dirc = dirc;
                         a.swaps = swaps;
                     }
@@ -2144,12 +2153,13 @@ impl Combat {
                     if stage.cast.get(who).is_some() =>
                 {
                     self.walk_lights.drawn.insert(who, self.gimmick_lights.clone());
-                    let pos = self.scene.chars[who].pos;
+                    let pos = drawn_at(&self.ctrl, &self.scene, &stage, who);
                     let set_t = self.ctrl.entry_obj(who).map_or(ONE, |e| e.set_transparency);
                     let f =
                         stage.cast.get(who).map(|a| stage.char_draw(pos, a.ch.width, a.ch.height, set_t, a.trans_dist));
                     let Some(f) = f else { continue };
-                    if let Some(e) = self.ctrl.entry_obj_mut(who) {
+                    // Where only the port draws it, the game writes none back.
+                    if let Some(e) = self.ctrl.entry_obj_mut(who).filter(|e| e.disp_sw) {
                         e.transparency = f.game.transparency;
                     }
                     let swaps = gim_swaps(&self.ctrl, stage.cast, who);

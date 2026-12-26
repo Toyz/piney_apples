@@ -3,7 +3,7 @@ title: The two renderers, Classic and Modern
 status: partial
 volumes: all
 covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716, 717
+worklog: 706, 716, 717, 769
 ---
 
 # The two renderers, Classic and Modern
@@ -132,6 +132,16 @@ same 20 places, 300 frames each, the median of each:
 Modern takes between a third and a fifteenth of Classic's time. A scene's first
 frame is its slowest, 15 to 66 ms on the CPU driver against 8 to 46: that is
 when the meshes are sent and the pipelines made.
+
+By draw distance, the harder of the two fields, the median of 120 frames
+(`PINEY_REACH=N`; the step is the same game's, and draws more):
+
+| | draws | step | Classic's encode | Modern's encode |
+| --- | --- | --- | --- | --- |
+| 100 % | 451 | 1.5 ms | 1.9 ms | 0.6 ms |
+| 150 % | 728 | 2.0 ms | 3.5 ms | 1.0 ms |
+| 200 % | 1,103 | 2.4 ms | 5.9 ms | 1.3 ms |
+| 300 % | 2,166 | 3.2 ms | 8.0 ms | 2.3 ms |
 
 ## The checks
 

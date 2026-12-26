@@ -1210,8 +1210,8 @@ impl McPart {
 }
 
 impl MagicCircle {
-    /// `ccMagicCircle::main`'s end: the circle, then its particles, at the
-    /// camera's transparency on layer 3.
+    /// `ccMagicCircle::main`'s end: the circle, then its particles (a
+    /// stopped one has none), at the camera's transparency on layer 3.
     fn draw(&mut self, cx: &mut Cx, who: usize) {
         let pos = cx.scene.chars[who].pos;
         let t0 = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
@@ -1219,7 +1219,7 @@ impl MagicCircle {
         cx.out.push(Out::Layer(3));
         cx.out.push(Out::CircleDraw { who, transparency: t });
         for (k, p) in self.parts.iter_mut().enumerate() {
-            if p.status == 0 {
+            if p.status == 0 || !self.part_flag {
                 continue;
             }
             t = mul(t, p.transparency);
@@ -1987,10 +1987,27 @@ impl EntryCtrl {
                     };
                     if done {
                         self.delete(k, cx, c);
+                    } else {
+                        self.draw_frozen(cx, c);
                     }
                 }
                 cur = next;
             }
+        }
+    }
+
+    /// Not the game's: a closed portal or a gimmick past the 10,000 where
+    /// the game stops it, drawn as it stands at the port's draw distance.
+    fn draw_frozen(&mut self, cx: &mut Cx, who: usize) {
+        match &mut self.objs[who] {
+            Obj::Circle(mc) if mc.obj.freeze_flag && mc.obj.act_num == 0 => {
+                let pos = cx.scene.chars[who].pos;
+                if cx.world.drawn_afar(mc.obj.pl_dist) && cx.world.camera_deg(pos, 12288) {
+                    mc.draw(cx, who);
+                }
+            }
+            Obj::Gimmick(o) if o.freeze_flag => crate::gimmick::draw_frozen(cx, who, o),
+            _ => {}
         }
     }
 

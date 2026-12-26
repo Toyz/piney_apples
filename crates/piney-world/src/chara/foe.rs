@@ -21,7 +21,7 @@ use piney_battle::geom::M4;
 use piney_battle::param::cond;
 use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
-use piney_data::cc::FadeBox;
+use piney_data::cc::{FREEZE_DIST, FadeBox};
 use piney_data::names;
 use piney_data::tables::types::GimmickTable;
 use piney_data::volume::Volume;
@@ -651,10 +651,11 @@ pub fn char_draw_parts(p: &DrawState, a: &mut AffectState, camera: &Camera) -> C
     let blend = char_blend(dead, condition_num, tint, a);
     let (far, fade) = camera.fade();
     let (whole, b) = (!trans_dist || camera.eye, FadeBox { width, height, far, fade });
-    let f = Faded::by_camera(camera.volume, set_transparency, whole, b, camera.reach, |b, hide| {
-        camera.transparency(pos, b, hide)
-    })
-    .seen;
+    // Over by where the game stops them: none is seen standing still.
+    let boxes = [b, b.scaled(camera.reach).over_by(FREEZE_DIST)];
+    let f =
+        Faded::by_camera(camera.volume, set_transparency, whole, boxes, |b, hide| camera.transparency(pos, b, hide))
+            .seen;
     let (transparency, drawn) = (f.transparency, f.drawn);
     let shadow_alpha = ((ee::to_int(ee::mul(0x4380_0000, f.shadow)).wrapping_add(1)) >> 1) as u8;
     CharDraw {

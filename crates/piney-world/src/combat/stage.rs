@@ -344,6 +344,11 @@ impl Stage<'_> {
         kite::p2w_pos(&self.bounds, self.player, pos).0
     }
 
+    /// The copy of `pos` nearest Kite, where the map wraps.
+    pub(super) fn nearest(&self, pos: V4) -> V4 {
+        self.p2w_of(self.w2p_of(pos))
+    }
+
     /// `ccCheckCameraDeg(pos, deg)` (main 0x001da710): `pos` within `deg`
     /// either side of the line from the active camera's eye to its target,
     /// on the ground, all three through `W2PPos`.
@@ -379,14 +384,14 @@ impl Stage<'_> {
         }
     }
 
-    /// `ccChar::Draw()`'s test for a party character at `pos` (the area's
-    /// fade: 7000 over 600 outside a town): its transparency and whether it
+    /// `ccChar::Draw()`'s test for a party character, a statue or a food at
+    /// `pos` (the area's fade: 7000 over 600 outside a town): its transparency and whether it
     /// is drawn (under 0.05 not, unless the camera's nearness faded it).
     pub fn char_draw(&self, pos: V4, width: F, height: F, set_transparency: F, trans_dist: bool) -> Faded {
         let whole = !trans_dist || self.camera.list.active().kind == crate::camera::kind::EYE;
         let (far, fade) = if self.area == 0 { (0x457a_0000, 0x43c8_0000) } else { (0x45da_c000, 0x4416_0000) };
         let (b, cams) = (FadeBox { width, height, far, fade }, &self.camera.list);
-        Faded::by_camera(cams.volume(), set_transparency, whole, b, cams.reach(), |b, hide| {
+        Faded::by_camera(cams.volume(), set_transparency, whole, [b, b.scaled(cams.reach())], |b, hide| {
             self.transparency(pos, b, hide)
         })
     }

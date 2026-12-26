@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-768 entries: audio 59, battle 203, build 81, content 11, decomp 48, disc 10, engine 87, format 20, iop 4, render 164, save 38, script 77, test 329, tooling 93, ui 164, video 21, volumes 168, world 227. 218 entries still have open questions - [listed below](#still-open).
+769 entries: audio 59, battle 203, build 81, content 11, decomp 48, disc 10, engine 88, format 20, iop 4, render 165, save 38, script 77, test 329, tooling 93, ui 164, video 21, volumes 168, world 228. 219 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -779,10 +779,12 @@ The [reference](docs/README.md) says what is true now.
 | 765 | [Every map asks the rules what it leaves out, in ordinary areas too](worklog/0765-every-map-asks-the-rules-what-it-leaves-out-in-ordinary.md) | 2026-12-25 | ui, engine |
 | 766 | [The Japanese volumes start without an American disc: a disc in use is all there is](worklog/0766-the-japanese-volumes-start-without-an-american-disc-a-disc.md) | 2026-12-25 | audio, build, volumes |
 | 767 | [the draw distance passed in, not a static](worklog/0767-the-draw-distance-passed-in-not-a-static.md) - *corrected by [768](worklog/0768-a-draw-distance-that-only-draws.md)* | 2026-12-26 | render, engine |
-| 768 | [a draw distance that only draws](worklog/0768-a-draw-distance-that-only-draws.md) | 2026-12-25 | render, engine, world |
+| 768 | [a draw distance that only draws](worklog/0768-a-draw-distance-that-only-draws.md) - *corrected by [769](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md)* | 2026-12-25 | render, engine, world |
+| 769 | [the draw distance to 300 %, stopped portals and boxes drawn too](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md) | 2026-12-25 | render, engine, world |
 
 ## Still open
 
+- [769. the draw distance to 300 %, stopped portals and boxes drawn too](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md) - what 300 % costs a real graphics card, and Classic on a slow machine such as a Steam Deck
 - [764. The picture can be wide: the game's 512 columns in the middle of a wider frame](worklog/0764-the-picture-can-be-wide-the-game-s-512-columns-in-the.md) - how it looks and what it costs on a real graphics card; every picture here is Mesa's CPU driver's.
 - [763. the portals shown as a hook and an action](worklog/0763-the-portals-shown-as-a-hook-and-an-action.md) - the reviewer's read of the hook's name and the view's shape; the playtest on the fork's develop (the passive version...
 - [758. Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) - which voice lines of EVVOL4S.BIN no message plays, and what they were for (one is at 0x1371000)

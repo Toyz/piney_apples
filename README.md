@@ -307,7 +307,7 @@ distance, vsync, the frame rate cap) are on the Settings page too. The
 console changes them for the run only: `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
-to 1, a share of the HUD size), `draw_distance N` (1 to 1.5, only what is drawn: the
+to 1, a share of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
 game is the same) and `fullscreen on`; `settings` lists them all as the run
 has them. The game itself runs at its own rate whatever these are.
 

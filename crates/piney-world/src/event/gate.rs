@@ -252,7 +252,7 @@ impl Gate {
             self.ring_at_body = self.ring.light;
             // ccChar::Draw: +0x90 is 1, so only the eye view draws it whole.
             let b = FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN };
-            let c = Faded::by_camera(volume, self.cloak, eye, b, reach, |b, hide| {
+            let c = Faded::by_camera(volume, self.cloak, eye, [b, b.scaled(reach)], |b, hide| {
                 camera_transparency(volume, self.pos, player, cam, deg1, b, hide)
             })
             .seen;

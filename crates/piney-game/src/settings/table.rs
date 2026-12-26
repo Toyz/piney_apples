@@ -522,10 +522,10 @@ pub const TABLE: [Setting; 77] = [
         Key::DrawDistance,
         "draw_distance",
         Section::Display,
-        Float { min: 1.0, max: 1.5, step: 0.05, show: Show::Percent },
+        Float { min: 1.0, max: 3.0, step: 0.05, show: Show::Percent },
         Value::Float(1.0),
         "Draw distance",
-        "How far off the people, enemies, objects and land stay drawn, times the game's own; the fog and the distance softening move out with it.",
+        "How far off the people, enemies, objects and land stay drawn, times the game's own; the fog and the distance softening move out with it. The further, the more work for the computer.",
     )
     .flags(&[Flag::Takes("--draw-distance", "N")])
     .live(),

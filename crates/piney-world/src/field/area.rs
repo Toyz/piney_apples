@@ -52,6 +52,10 @@ const OBJ2_FAR: F = 0x4616_0000;
 const OBJ2_FADE: F = 0x447a_0000;
 /// The chips drawn round the centre's: -6..5 each way.
 const WINDOW: i32 = 6;
+/// Not the game's: how far the draw distance moves an `FOBJECT2`'s fade out.
+/// Half the field's 48,000 off, its nearest copy is the one behind, so it is
+/// gone by there.
+const OBJ2_REACH: f32 = 24_000.0 / 9600.0;
 
 /// `FOBJECT2.type` values `WORLD::Draw` and `DrawObject` sort on.
 fn obj2_type(kind: Kind) -> u32 {
@@ -608,7 +612,7 @@ impl FieldArea {
         let o = &mut self.objects[k];
         o.dist = dist;
         o.disp = true;
-        let r = self.core.lights.reach;
+        let r = self.core.lights.reach.min(OBJ2_REACH);
         let near = ee::le(dist, OBJ2_FAR);
         // Not the game's: the port's draw distance draws it further off,
         // its hit as the game has it there.
@@ -798,6 +802,7 @@ impl FieldArea {
             }
         };
         let window = self.drawn_window();
+        let shown: HashSet<_> = window.iter().copied().collect();
         if let Some(model) = self.ground_model {
             for &(x, y) in &window {
                 let i = (x * field::CHIPS as u32 + y) as usize;
@@ -832,7 +837,7 @@ impl FieldArea {
         for (i, c) in self.scene.covers.iter().enumerate() {
             let Some(model) = self.cover_models[i] else { continue };
             let chip = &self.field.covers[i];
-            if !window.contains(&(chip.x, chip.y)) {
+            if !shown.contains(&(chip.x, chip.y)) {
                 continue;
             }
             let (pos, d) = Self::nearest(c.pos, player);
