@@ -134,6 +134,16 @@ impl Anchor {
     /// A band across the top: its height alone.
     pub const TOP_BAND: Anchor = Anchor { x: None, y: Some(0.0) };
     pub const CENTRE: Anchor = Anchor { x: Some(256.0), y: Some(224.0) };
+
+    /// How far a part goes to keep its side of a picture `margin` columns
+    /// wider at each.
+    pub fn nudge(self, margin: u16) -> f32 {
+        match self.x {
+            Some(0.0) => -f32::from(margin),
+            Some(512.0) => f32::from(margin),
+            _ => 0.0,
+        }
+    }
 }
 
 /// One queued cell or string, with the sprite's fields at the call.

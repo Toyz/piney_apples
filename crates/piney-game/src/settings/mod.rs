@@ -106,6 +106,7 @@ pub struct Display {
     pub window: (u32, u32),
     pub renderer: Renderer,
     pub render_scale: u32,
+    pub shape: PictureShape,
     pub vsync: bool,
     /// 0 for no cap.
     pub fps_cap: u32,
@@ -116,10 +117,34 @@ pub struct Display {
 }
 
 impl Display {
-    /// The HUD's size and the minimap's share of it, as the game takes them.
-    pub fn hud(&self) -> crate::mode::Hud {
-        crate::mode::Hud { scale: self.hud_scale, minimap: self.minimap_scale }
+    /// The HUD's size, the minimap's share of it and the picture's margin in
+    /// a window of `width` by `height`, as the game takes them.
+    pub fn hud(&self, (width, height): (u32, u32)) -> crate::mode::Hud {
+        let margin = match self.shape {
+            PictureShape::Wide => piney_render::margin_of(width, height),
+            PictureShape::Original | PictureShape::Stretched => 0,
+        };
+        crate::mode::Hud { scale: self.hud_scale, minimap: self.minimap_scale, margin }
     }
+
+    /// How the picture is laid on the window.
+    pub fn fit(&self) -> piney_render::Shape {
+        match self.shape {
+            PictureShape::Stretched => piney_render::Shape::Stretched,
+            PictureShape::Original | PictureShape::Wide => piney_render::Shape::Kept,
+        }
+    }
+}
+
+/// `picture_shape` (docs/port/widescreen.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PictureShape {
+    /// The PS2's 4:3.
+    Original,
+    /// The same picture pulled to the window's shape.
+    Stretched,
+    /// The World with more of it at both sides.
+    Wide,
 }
 
 impl Settings {
@@ -274,6 +299,11 @@ impl Settings {
                 _ => Renderer::Classic,
             },
             render_scale: int(Key::RenderScale),
+            shape: match self.get(Key::PictureShape) {
+                Value::Int(1) => PictureShape::Stretched,
+                Value::Int(2) => PictureShape::Wide,
+                _ => PictureShape::Original,
+            },
             vsync: self.get(Key::Vsync).as_bool(),
             fps_cap: int(Key::FpsCap),
             hud_scale: self.get(Key::HudScale).as_float() as f32,
@@ -424,7 +454,9 @@ pub fn console_help() -> String {
 
 /// The console's word for `s`: its value from `arg`, refused out of range.
 pub fn console_value(s: &Setting, arg: &str) -> Result<Value, String> {
+    let word = s.words().iter().find(|(w, _)| w.eq_ignore_ascii_case(arg)).map(|&(_, v)| v);
     let raw = match s.kind {
+        _ if word.is_some() => word,
         Kind::Switch => match arg {
             "on" => Some(Value::Bool(true)),
             "off" => Some(Value::Bool(false)),

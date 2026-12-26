@@ -83,6 +83,9 @@ pub struct Picture<'a> {
     pub view: &'a wgpu::TextureView,
     /// The frame's [`Frame::field_mode`].
     pub field_mode: bool,
+    /// Its width over the PS2's 512: 1, or more for a widened frame
+    /// ([`Frame::widen`]).
+    pub wider: f32,
 }
 
 /// What a [`Renderer`] holds: its textures, frame buffer and vertex buffers on

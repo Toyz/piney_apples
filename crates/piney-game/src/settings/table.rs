@@ -49,6 +49,7 @@ pub enum Key {
     Fullscreen,
     Renderer,
     RenderScale,
+    PictureShape,
     HudScale,
     MinimapScale,
     Vsync,
@@ -385,6 +386,12 @@ impl Setting {
         Setting { flags, ..self }
     }
 
+    /// The words its flag takes for its values, if it takes words.
+    pub fn words(&self) -> &'static [(&'static str, Value)] {
+        let words = |f: &Flag| if let Flag::Words(_, w) = *f { Some(w) } else { None };
+        self.flags.iter().find_map(words).unwrap_or_default()
+    }
+
     const fn saved(self, at: usize, width: Width) -> Setting {
         Setting { save: Some(SaveField { at, width }), ..self }
     }
@@ -439,7 +446,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 75] = [
+pub const TABLE: [Setting; 76] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -474,6 +481,17 @@ pub const TABLE: [Setting; 75] = [
         "Draw at this many times the PS2's resolution: smoother edges, more work for the graphics card.",
     )
     .flags(&[Flag::Takes("--render-scale", "N")])
+    .live(),
+    Setting::new(
+        Key::PictureShape,
+        "picture_shape",
+        Section::Display,
+        Choice { picks: &[pick(0, "4:3"), pick(1, "Stretched"), pick(2, "Wide")], other: Other::AsFirst },
+        I(0),
+        "Picture shape",
+        "The PS2's 4:3, pulled to fill the window, or Wide: more of The World at both sides, the HUD in its corners.",
+    )
+    .flags(&[Flag::Words("--picture-shape", &[("4:3", I(0)), ("stretched", I(1)), ("wide", I(2))])])
     .live(),
     Setting::new(
         Key::HudScale,
@@ -563,8 +581,12 @@ pub const TABLE: [Setting; 75] = [
         "Moves the picture up or down, as the game's Adjust Screen does.",
     )
     .saved(offset::SCREEN_Y, Width::Short),
-    Setting::new(Key::WindowWidth, "window_width", Section::Display, WINDOW, I(960), "Window width", "").hidden(),
-    Setting::new(Key::WindowHeight, "window_height", Section::Display, WINDOW, I(720), "Window height", "").hidden(),
+    Setting::new(Key::WindowWidth, "window_width", Section::Display, WINDOW, I(960), "Window width", "")
+        .flags(&[Flag::Takes("--window-width", "N")])
+        .hidden(),
+    Setting::new(Key::WindowHeight, "window_height", Section::Display, WINDOW, I(720), "Window height", "")
+        .flags(&[Flag::Takes("--window-height", "N")])
+        .hidden(),
     Setting::new(
         Key::MainVolume,
         "main_volume",

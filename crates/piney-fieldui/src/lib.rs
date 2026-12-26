@@ -394,12 +394,16 @@ impl FieldUi {
         self.ctrl.check_menu_type()
     }
 
+    fn fit(&self) -> render::Fit {
+        render::Fit { scale: self.hud_scale, margin: self.ctrl.margin }
+    }
+
     /// One pass of `ccThMenu`. `save` is the game's record (with the event
     /// manager's operation lock); `count` is `ccSys.count`.
     pub fn step(&mut self, pad: &Pad, world: &World, save: &mut SaveState, count: u32) -> Frame {
         self.run(pad, world, save, count);
         let faces = self.ctrl.face_tex;
-        render::frame(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, self.hud_scale)
+        render::frame(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, self.fit())
     }
 
     /// [`FieldUi::step`] drawing the menu layer into the frame the field is
@@ -414,7 +418,7 @@ impl FieldUi {
     ) {
         self.run(pad, world, save, count);
         let faces = self.ctrl.face_tex;
-        render::draw(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.hud_scale);
+        render::draw(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.fit());
     }
 
     /// The global `font`'s packets a field task made this frame (`fontLayer`,
@@ -422,7 +426,7 @@ impl FieldUi {
     pub fn send_font(&self, packets: Vec<spr::Packet>, save: &SaveState, ctx: &mut piney_desktop::draw::anm::Ctx) {
         let faces = self.ctrl.face_tex;
         let draws = [ctrl::Draw::Send(packets)];
-        render::draw(&draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.hud_scale);
+        render::draw(&draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.fit());
     }
 
     /// `ccThMenu`'s first run in each scene's `ccSetupGameCtrl`, after the
@@ -656,7 +660,7 @@ impl FieldUi {
         self.draws = self.ctrl.item_frame(&mut x);
         if let Some(ctx) = ctx {
             let faces = self.ctrl.face_tex;
-            render::draw(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.hud_scale);
+            render::draw(&self.draws, &self.textures, &self.fonts, &save.names(), &faces, ctx, self.fit());
         }
     }
 

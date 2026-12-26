@@ -8,8 +8,9 @@
 
 use piney_data::volume::Volume;
 use piney_desktop::draw::view::LayerView;
+use piney_world::camera::Sight;
 
-use crate::ee::{self, F, ONE, V4};
+use crate::ee::{self, F, ONE};
 use crate::flyfont::{self, Font, Strings};
 use crate::{CharRef, Host};
 
@@ -227,10 +228,10 @@ impl DamUprStr {
         i
     }
 
-    /// `ccDamUprStr::CtrlAll()` (gcmn 0x0051b780); `world_screen` is
+    /// `ccDamUprStr::CtrlAll()` (gcmn 0x0051b780); `sight` is
     /// sysLayer's view's. In the eye view a party member's words are over
     /// their panel, but on Japan's Vol. 2 (0x004f0b00) over them as ever.
-    pub fn ctrl_all(&mut self, host: &dyn Host, world_screen: &[V4; 4], volume: Volume) {
+    pub fn ctrl_all(&mut self, host: &dyn Host, sight: Sight, volume: Volume) {
         let panels =
             !volume.early() && host.camera_id() == piney_battle::camera::CamId::Field && host.camera_type() == 1;
         let mut i = 0;
@@ -249,7 +250,7 @@ impl DamUprStr {
                 i += 1;
                 continue;
             }
-            place(&mut n.uproll, host, ch, world_screen, panels);
+            place(&mut n.uproll, host, ch, sight, panels);
             n.uproll.ctrl();
             i += 1;
         }
@@ -265,14 +266,15 @@ impl DamUprStr {
 
 /// CtrlAll's placing of a node over its character, or with `panels` over the
 /// panel of a party member.
-fn place(u: &mut Uproll, host: &dyn Host, ch: CharRef, world_screen: &[V4; 4], panels: bool) {
+fn place(u: &mut Uproll, host: &dyn Host, ch: CharRef, sight: Sight, panels: bool) {
+    let margin = i32::from(sight.margin);
     let mut lift = 0;
     let mut p = host.char_pos(ch);
     if host.char_type(ch) & 2 != 0 {
         if panels {
             let n = host.party_slot(ch);
             let k = host.condition_icon_num(ch).wrapping_add(4);
-            u.x = n.wrapping_mul(170).wrapping_add(60) as i16;
+            u.x = n.wrapping_mul(170).wrapping_add(60).wrapping_sub(margin) as i16;
             u.y = 360i32.wrapping_sub((k / 5).wrapping_mul(32)) as i16;
             u.disp_sw = true;
             return;
@@ -281,16 +283,16 @@ fn place(u: &mut Uproll, host: &dyn Host, ch: CharRef, world_screen: &[V4; 4], p
         p[2] = ee::add(p[2], ee::mul(LIFT, host.char_height(ch)));
         lift = 16;
     }
-    let tag = piney_world::chara::char::calc_tag_pos(world_screen, host.char_pos(ch), [0, 0, TAG_HEIGHT, ONE], 1);
+    let tag = piney_world::chara::char::calc_tag_pos(sight, host.char_pos(ch), [0, 0, TAG_HEIGHT, ONE], 1);
     if !matches!(tag, Some((_, _, 1))) {
         u.disp_sw = false;
         return;
     }
     p = ee::vadd(p, [0; 4]);
     p[3] = ONE;
-    let v = ee::rot_trans_pers(world_screen, p);
+    let v = ee::rot_trans_pers(sight.world_screen, p);
     let (x, y) = if v[2] > 0 && v[2] < 0x0fff_ffff { flyfont::screen(v) } else { (v[0], v[1]) };
-    u.x = x.clamp(26, 486) as i16;
+    u.x = x.clamp(26 - margin, 486 + margin) as i16;
     u.y = y.clamp(90, 436).wrapping_add(lift) as i16;
     u.disp_sw = true;
 }

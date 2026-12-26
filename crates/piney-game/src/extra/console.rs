@@ -517,7 +517,8 @@ impl Console {
             k.colour = if i == lines - 1 { [128, 128, 64, 128] } else { [128, 128, 128, 128] };
             ctx.disp(fonts, &mut k, LAYER, &view, text.as_bytes(), &names);
         }
-        let m = ctx.finish();
+        let mut m = ctx.finish();
+        m.widen((frame.width - piney_render::SCREEN_WIDTH) / 2);
         frame.uploads = m.uploads;
         frame.cmds.extend(m.cmds);
     }
@@ -715,6 +716,7 @@ mod tests {
                 "minimap_scale",
                 "pad_log",
                 "pads",
+                "picture_shape",
                 "render_scale",
                 "rewind",
                 "rewind_button",

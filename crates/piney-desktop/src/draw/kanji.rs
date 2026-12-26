@@ -9,7 +9,7 @@
 use piney_data::keyed::Keyed;
 use piney_render::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
 
-use crate::draw::view::{CULL_X1, CULL_Y1, LayerView, XYOFFSET_X, XYOFFSET_Y};
+use crate::draw::view::{LayerView, XYOFFSET_X, XYOFFSET_Y};
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::kanji;
 use piney_data::volume::{Region, Volume};
@@ -823,7 +823,7 @@ impl Kanji {
                 y = crate::eef::to_int(crate::eef::sub(crate::eef::from_int(y), screen.sy));
                 main
             };
-            if x > CULL_X1 || x + w < XYOFFSET_X || y > CULL_Y1 || y + h < XYOFFSET_Y {
+            if screen.culls((x, y), (w, h)) {
                 continue;
             }
             let u0 = self.wu;

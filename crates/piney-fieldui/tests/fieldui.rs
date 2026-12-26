@@ -498,6 +498,65 @@ fn the_hud_scale_shrinks_the_panels_into_their_corner() {
     assert_eq!(sprite_boxes(&r.step(Buttons::NONE, Buttons::NONE)), full);
 }
 
+/// Not the game's: on a picture 85 columns wider at each side the party's
+/// panels stand in its corner, 85 to the left, and nothing changes size.
+#[test]
+fn a_wider_picture_has_the_panels_in_its_corner() {
+    let Some(mut r) = Run::new() else { return };
+    r.world.game.in_battle = 0;
+    r.idle(30);
+    let game = sprite_boxes(&r.step(Buttons::NONE, Buttons::NONE));
+    r.ui.ctrl.margin = 85;
+    let wide = sprite_boxes(&r.step(Buttons::NONE, Buttons::NONE));
+    assert_eq!(game.len(), wide.len());
+    let moved = |a: &[f32; 4]| [a[0] - 85.0, a[1], a[2] - 85.0, a[3]];
+    let panels = game.iter().zip(&wide).filter(|(a, _)| a[1] >= 300.0);
+    assert!(panels.clone().count() > 10);
+    for (a, b) in panels {
+        assert_eq!(*b, moved(a));
+    }
+    r.ui.ctrl.margin = 0;
+    assert_eq!(sprite_boxes(&r.step(Buttons::NONE, Buttons::NONE)), game);
+}
+
+/// Not the game's: the target's plate is the head of an open menu's list,
+/// so a wider picture and a smaller HUD both leave it where the list is;
+/// the list shut, it goes to its corner.
+#[test]
+fn the_target_s_plate_stays_with_an_open_list() {
+    let plate = |list: bool, margin: u16, scale: f32| {
+        let mut r = Run::new()?;
+        r.world.game.in_battle = 0;
+        r.world.target = r.world.party[1].clone();
+        (r.ui.ctrl.margin, r.ui.hud_scale) = (margin, scale);
+        r.idle(2);
+        if list {
+            r.ui.open_menu(1);
+            r.idle(12);
+            r.step(Buttons::NONE, Buttons::DOWN);
+            r.idle(4);
+            r.press(Buttons::CROSS);
+            r.press(Buttons::CROSS);
+            assert_eq!(r.menu(), 65, "TARGET");
+            r.step(Buttons::NONE, Buttons::DOWN);
+        }
+        r.idle(12);
+        let boxes = sprite_boxes(&r.step(Buttons::NONE, Buttons::NONE));
+        // What stands where the plate does, a list's window with it (the
+        // enemy's bar is just above).
+        let near = |b: &&[f32; 4]| b[1] >= 96.0 && b[3] <= 224.0 && b[2] <= 230.0;
+        Some(boxes.iter().filter(near).copied().collect::<Vec<_>>())
+    };
+    let Some(game) = plate(true, 0, 1.0) else { return };
+    assert!(game.len() > 10, "{game:?}");
+    assert_eq!(plate(true, 85, 1.0).unwrap(), game);
+    assert_eq!(plate(true, 0, 0.5).unwrap(), game);
+    let shut = plate(false, 0, 1.0).unwrap();
+    assert!(!shut.is_empty());
+    let left: Vec<_> = shut.iter().map(|b| [b[0] - 85.0, b[1], b[2] - 85.0, b[3]]).collect();
+    assert_eq!(plate(false, 85, 1.0).unwrap(), left);
+}
+
 /// One step of keys: pushed, then repeated.
 type Push = (Buttons, Buttons);
 const DOWN: Push = (Buttons::NONE, Buttons::DOWN);

@@ -58,6 +58,7 @@ pub fn hint(s: &Setting) -> String {
         Kind::Switch => "on|off".into(),
         Kind::Key => "KEY".into(),
         Kind::Button => "BUTTON".into(),
+        _ if !s.words().is_empty() => first_words(s.words()),
         _ => s
             .flags
             .iter()
@@ -89,14 +90,10 @@ pub fn range(s: &Setting) -> String {
             }
         }
         Kind::Choice { picks, other: Other::AsFirst } => {
-            let words: Vec<String> = s
-                .flags
-                .iter()
-                .find_map(|f| match *f {
-                    Flag::Words(_, w) => Some(w.iter().map(|(w, _)| w.to_string()).collect()),
-                    _ => None,
-                })
-                .unwrap_or_else(|| picks.iter().map(|p| s.write(p.value)).collect());
+            let words: Vec<String> = match s.words() {
+                [] => picks.iter().map(|p| s.write(p.value)).collect(),
+                words => words.iter().map(|(w, _)| w.to_string()).collect(),
+            };
             words.join(", ")
         }
     }
@@ -108,16 +105,15 @@ fn usage_of(f: &Flag) -> String {
         Flag::Set(n, _) => n.to_string(),
         Flag::Takes(n, hint) => format!("{n} {hint}"),
         Flag::Optional(n, hint, _) => format!("{n} [{hint}]"),
-        Flag::Words(n, w) => {
-            let firsts: Vec<&str> = w
-                .iter()
-                .enumerate()
-                .filter(|&(i, (_, v))| !w[..i].iter().any(|(_, x)| x == v))
-                .map(|(_, (word, _))| *word)
-                .collect();
-            format!("{n} {}", firsts.join("|"))
-        }
+        Flag::Words(n, w) => format!("{n} {}", first_words(w)),
     }
+}
+
+/// The first of `words` for each value.
+fn first_words(words: &[(&str, Value)]) -> String {
+    let first = |&(i, (_, v)): &(usize, &(&str, Value))| !words[..i].iter().any(|(_, x)| x == v);
+    let firsts: Vec<&str> = words.iter().enumerate().filter(first).map(|(_, (word, _))| *word).collect();
+    firsts.join("|")
 }
 
 /// The settings' flags for `--help`'s usage line: `[--fullscreen |

@@ -303,7 +303,12 @@ fn the_console() {
     assert!(console_value(Key::Vsync.setting(), "maybe").is_err());
     assert_eq!(console_value(Key::FpsCap.setting(), "75"), Ok(Value::Int(75)));
     assert!(console_value(Key::HudScale.setting(), "0.4").is_err());
+    let shape = Key::PictureShape.setting();
+    assert_eq!(console_value(shape, "wide"), Ok(Value::Int(2)));
+    assert_eq!(console_value(shape, "4:3"), console_value(shape, "0"));
+    assert_eq!(console_value(shape, "tall"), Err("picture_shape 4:3, stretched, wide".into()));
     let help = console_help();
+    assert!(help.lines().any(|l| l.starts_with("picture_shape [4:3|stretched|wide]  ")));
     assert!(help.lines().any(|l| l.starts_with("fullscreen [on|off]  ") && l.contains("--fullscreen")));
     assert!(help.lines().any(|l| l.starts_with("render_scale [N]  ")));
     assert!(!help.contains("main_volume"));
@@ -435,11 +440,27 @@ fn settings_go_through_postcard() {
 #[test]
 fn the_minimap_takes_a_share_of_the_hud() {
     let mut s = Settings::default();
-    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 1.0, minimap: 1.0 });
+    let wide = (1920, 1080);
+    assert_eq!(s.display().hud(wide), crate::mode::Hud { scale: 1.0, minimap: 1.0, margin: 0 });
     s.set(Key::HudScale, Value::Float(0.8));
     s.set(Key::MinimapScale, Value::Float(0.5));
-    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 0.8, minimap: 0.5 });
+    assert_eq!(s.display().hud(wide), crate::mode::Hud { scale: 0.8, minimap: 0.5, margin: 0 });
     assert_eq!(Key::MinimapScale.setting().section, Section::Display);
+}
+
+/// Only the wide shape takes more of the scene, as much as the window has
+/// room for; the stretched one is the presenter's alone.
+#[test]
+fn the_picture_s_shape() {
+    use piney_render::Shape::{Kept, Stretched};
+    let of = |text: &str, window| {
+        let d = Settings::read(text).display();
+        (d.hud(window).margin, d.fit())
+    };
+    assert_eq!(of("", (1920, 1080)), (0, Kept));
+    assert_eq!(of("picture_shape = 1\n", (1920, 1080)), (0, Stretched));
+    assert_eq!(of("picture_shape = 2\n", (1920, 1080)), (85, Kept));
+    assert_eq!(of("picture_shape = 2\n", (1280, 960)), (0, Kept));
 }
 
 /// Japan's Vol. 1 has no byte for the voice, the towns' map, the movies' text

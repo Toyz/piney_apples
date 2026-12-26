@@ -42,6 +42,7 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 
 use crate::area::{AreaCore, AreaMap, Disp, MapFrame};
+use crate::camera::Sight;
 use crate::chara::pose::Play;
 use crate::draw::{self, Draw};
 use crate::ee::{self, F, ONE, V4};
@@ -213,7 +214,8 @@ const K256: F = 0x4380_0000;
 /// buffer, `fptoui(256 x)`: the water samples the picture behind it where its
 /// unbent vertex would be (docs/engine/town02.md). From Outbreak on the
 /// point is first held to the frame buffer, 0-512 across and 0-448 down
-/// (OUT gcmn 0x005183cc; `waterUVModifi` 0x00517fe4 the same).
+/// (OUT gcmn 0x005183cc; `waterUVModifi` 0x00517fe4 the same). A wider
+/// picture's fractions, and what holds them, are of its whole width.
 pub fn water_st(
     volume: piney_data::volume::Volume,
     model: &piney_data::model::Model,
@@ -221,7 +223,7 @@ pub fn water_st(
     at: V4,
     eye: V4,
     reach: F,
-    world_screen: &[V4; 4],
+    sight: Sight,
 ) -> Option<Vec<[u16; 2]>> {
     let (dx, dy) = (ee::sub(eye[0], at[0]), ee::sub(eye[1], at[1]));
     // OUT gcmn 0x00518170.
@@ -231,8 +233,10 @@ pub fn water_st(
     }
     let scale = ee::div(model.scale.to_bits(), K4096);
     let mm = model.mmats.first()?;
-    let (world, screen) = (ee::Rows::of(lw), ee::Rows::of(world_screen));
+    let (world, screen) = (ee::Rows::of(lw), ee::Rows::of(sight.world_screen));
     let held = volume.revision() >= Revision::Out;
+    let left = ee::sub(SCREEN_X, ee::from_int(sight.margin.into()));
+    let width = ee::add(SCREEN_W, ee::from_int(2 * i32::from(sight.margin)));
     // `x < 0` to 0, else anything not `<= top` (a NaN too) to `top`.
     let hold = |x: F, top: F| {
         if ee::lt(x, 0) {
@@ -250,12 +254,12 @@ pub fn water_st(
                 let v = p.map(|c| ee::mul(ee::from_int(i32::from(c)), scale));
                 let r = ee::on_screen(screen.apply(world.apply([v[0], v[1], v[2], ONE])));
                 let (sx, sy) = (ee::from_int(r[0] / 16), ee::from_int(r[1] / 16));
-                let (mut u, mut v) = (ee::sub(sx, SCREEN_X), ee::sub(sy, SCREEN_Y));
+                let (mut u, mut v) = (ee::sub(sx, left), ee::sub(sy, SCREEN_Y));
                 if held {
-                    u = hold(u, SCREEN_W);
+                    u = hold(u, width);
                     v = hold(v, SCREEN_H);
                 }
-                let (u, v) = (ee::div(u, SCREEN_W), ee::div(v, SCREEN_H));
+                let (u, v) = (ee::div(u, width), ee::div(v, SCREEN_H));
                 let st = |x: F| soft_fptoui(ee::mul(K256, x)) as u16;
                 [st(u), st(v)]
             })
@@ -313,15 +317,8 @@ impl WaterZero {
 
     /// `waterUVModifi2(obj, eye, reach)` with the object's world matrix and
     /// place.
-    pub fn modify(
-        &mut self,
-        volume: piney_data::volume::Volume,
-        lw: &[V4; 4],
-        at: V4,
-        eye: V4,
-        world_screen: &[V4; 4],
-    ) {
-        if let Some(st) = water_st(volume, &self.model, lw, at, eye, self.reach, world_screen) {
+    pub fn modify(&mut self, volume: piney_data::volume::Volume, lw: &[V4; 4], at: V4, eye: V4, sight: Sight) {
+        if let Some(st) = water_st(volume, &self.model, lw, at, eye, self.reach, sight) {
             self.st = Some(st);
         }
     }

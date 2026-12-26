@@ -104,6 +104,9 @@ pub struct AreaMode {
     /// place, the gate hack's screen): the world draws nothing
     /// (`piney_fieldui::Request::WorldHidden`).
     world_hidden: bool,
+    /// Not the game's: the last frame was the area's own, not a stream's.
+    #[serde(skip)]
+    own_frame: bool,
     /// Data Drain's movie (`ccThExecuteStream`, [`piney_fieldui::Request::DrainMovie`]),
     /// a step a frame over the area until it ends.
     drain_movie: Option<crate::host::stream::StreamPlayer>,
@@ -348,6 +351,7 @@ impl AreaMode {
             story_message: false,
             item_use: None,
             world_hidden: false,
+            own_frame: false,
             drain_movie: None,
             drain_enemy: None,
             member_items: Vec::new(),
@@ -593,6 +597,22 @@ impl AreaMode {
     #[cfg(test)]
     pub fn calls(&self) -> &[(u64, String)] {
         &self.st.calls
+    }
+
+    /// Not the game's: the HUD and the view as the picture has them
+    /// ([`crate::mode::Hud`]).
+    pub fn set_hud(&mut self, hud: crate::mode::Hud) {
+        self.ui.hud_scale = hud.scale;
+        self.ui.minimap_scale = hud.minimap;
+        self.ui.ctrl.margin = hud.margin;
+        self.map_st.margin = hud.margin;
+        self.world.set_margin(hud.margin);
+    }
+
+    /// Whether the last frame was the area's own, which a wider picture
+    /// shows more of; a stream's was made for its 512 columns.
+    pub fn own_frame(&self) -> bool {
+        self.own_frame
     }
 
     /// Where the set-up is with the event task.
@@ -963,8 +983,8 @@ impl AreaMode {
                 Spot::At(pos) => pos,
             };
             let up = [0, 0, 0x42c8_0000, 0];
-            let ws = &self.world.camera().world_screen;
-            let Some((x, y, _)) = piney_world::chara::char::calc_tag_pos(ws, pos, up, 0) else { continue };
+            let sight = self.world.camera().sight();
+            let Some((x, y, _)) = piney_world::chara::char::calc_tag_pos(sight, pos, up, 0) else { continue };
             font_type(&mut font, 1);
             font.set_colour(7);
             (font.dx, font.dy, font.shadow) = (x as f32, y as f32, true);
@@ -2196,7 +2216,9 @@ impl Mode for AreaMode {
             f.uploads.append(&mut frame.uploads);
             f.cmds.append(&mut frame.cmds);
         }
-        shown.or(stream_frame).unwrap_or(frame)
+        let stream = shown.or(stream_frame);
+        self.own_frame = stream.is_none();
+        stream.unwrap_or(frame)
     }
 
     fn take_events(&mut self) -> Vec<Event> {

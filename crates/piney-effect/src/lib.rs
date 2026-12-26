@@ -1269,11 +1269,12 @@ impl Effects {
     /// (`font.packet_num` counts those against its 160). The quads are
     /// [`flyfont::Font::take`]n when the menu sends `flyFont`.
     pub fn fly_fonts(&mut self, host: &dyn Host, pause: bool, game_over: bool) {
-        let ws = host.camera().world_screen;
-        let view = piney_desktop::event::message::menu_view();
-        self.fly.ctrl(pause, &mut self.font, &ws, &view);
+        let camera = host.camera();
+        let sight = camera.sight();
+        let view = piney_desktop::event::message::menu_view().with_margin(sight.margin);
+        self.fly.ctrl(pause, &mut self.font, sight.world_screen, &view);
         if !pause {
-            self.dam.ctrl_all(host, &ws, self.assets.volume);
+            self.dam.ctrl_all(host, sight, self.assets.volume);
             if !game_over {
                 self.dam.draw_all(&mut self.font, &view);
             }

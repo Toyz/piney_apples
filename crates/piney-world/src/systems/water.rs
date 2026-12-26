@@ -116,7 +116,7 @@ impl MapSystem for Water {
         let slot = self.def.slot;
         self.uv = ee::vftoi12(cx.carried.statics.lanes(slot)[0]);
         let (volume, eye) = (cx.core.hits.volume, cx.view.eye());
-        self.zero.modify(volume, &self.root(), [0, 0, 0, ONE], eye, cx.view.world_screen);
+        self.zero.modify(volume, &self.root(), [0, 0, 0, ONE], eye, cx.view.sight);
         for &k in self.def.drawn {
             self.plays[k].forward(&self.file);
             cx.put(Kind::Water, Piece::Anim(k));

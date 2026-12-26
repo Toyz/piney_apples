@@ -51,7 +51,7 @@ pub(super) fn sample(water: &mut WaterZero, file: &SceneFile, play: &Play, root:
     });
     if let Some((_, lw)) = lw {
         let lw = piney_data::vu0::of_mat4(*lw);
-        water.modify(cx.core.hits.volume, &lw, lw[3], lw[3], cx.view.world_screen);
+        water.modify(cx.core.hits.volume, &lw, lw[3], lw[3], cx.view.sight);
     }
 }
 

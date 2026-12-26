@@ -28,9 +28,18 @@ pub struct Camera {
     /// world to view, and world to screen (XYOFFSET included).
     pub world_view: [V4; 4],
     pub world_screen: [V4; 4],
+    /// Not the game's: [`piney_world::camera::Sight::margin`].
+    #[serde(skip)]
+    pub margin: u16,
     /// The view's w range, the draw environment's fog and filtering and
     /// the Z buffer, which `ccEff::Draw` also reads.
     pub env: DrawEnv,
+}
+
+impl Camera {
+    pub fn sight(&self) -> piney_world::camera::Sight<'_> {
+        piney_world::camera::Sight { world_screen: &self.world_screen, margin: self.margin }
+    }
 }
 
 /// One draw call of an effect or a particle, in the order sent.

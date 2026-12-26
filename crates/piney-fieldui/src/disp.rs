@@ -238,9 +238,11 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let c = m.bg_col.clamp(0, 23) as usize;
         m.bg.set_colour(c);
         m.bg.set_alpha(m.bg_alpha);
-        for k in 0..8 {
-            m.bg.dx = from_int((k % 4) << 7);
-            m.bg.dy = from_int((k / 4) * 224);
+        // Four across, and what a wider picture's margins need.
+        let past = i32::from(m.margin.div_ceil(128));
+        for (dy, k) in [0, 224].into_iter().flat_map(|dy| (-past..4 + past).map(move |k| (dy, k))) {
+            m.bg.dx = from_int(k * 128);
+            m.bg.dy = from_int(dy);
             m.bg.make_packet(0);
         }
     }
@@ -263,7 +265,9 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if m.target_alpha != 0
         && let Some(t) = target.as_ref()
     {
-        set_anchor(m, Anchor::TOP_LEFT);
+        // Over an open menu it is the head of the menu's list: they stay
+        // together, at the size and place the game gives them.
+        set_anchor(m, if m.alpha == 0 { Anchor::TOP_LEFT } else { Anchor::NONE });
         target_window(m, x, t);
     }
     set_anchor(m, Anchor::BOTTOM_LEFT);
@@ -738,6 +742,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         }
         return;
     }
+    let past = i32::from(m.margin);
     if t.is(targets(x.texts.volume)) && m.cursol_off == 0 {
         let enemy = t.is(0xe0);
         if enemy {
@@ -774,8 +779,11 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         f20 = if m.cursol_init != 0 && ca < 8 { mul(sub(9.0, f20), 10.0) } else { add(div(sub(32.0, f20), 3.0), 8.0) };
         f20 = div(f20, 16.0);
         if let Some((mut px, mut py)) = t.tag {
-            (px, py) =
-                if first { (px.clamp(0, 512), py.clamp(0, 448)) } else { (px.clamp(16, 496), py.clamp(16, 440)) };
+            (px, py) = if first {
+                (px.clamp(-past, 512 + past), py.clamp(0, 448))
+            } else {
+                (px.clamp(16 - past, 496 + past), py.clamp(16, 440))
+            };
             let c = &mut m.target;
             c.set_grid(Grid::cells((14, 16), (1584, 2048), 4));
             c.cx = 0.0;
@@ -840,7 +848,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
         let chains = || w.pc_chain.iter().chain(&w.ene_chain).chain(&w.obj_chain);
         for h in m.sub_target.into_iter().filter(|&h| h != 0) {
             let Some((px, py)) = chains().find(|c| c.handle == h).and_then(|c| c.tag) else { continue };
-            c.dx = from_int(px.clamp(0, 512));
+            c.dx = from_int(px.clamp(-past, 512 + past));
             c.dy = from_int(py.clamp(if first { 0 } else { 16 }, 448));
             c.make_packet(0);
         }
@@ -1132,12 +1140,16 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
         return;
     }
     let first = m.volume.first();
+    let past = i32::from(m.margin);
     let list: Vec<CharInfo> =
         x.world.sorted.iter().filter(|c| c.is(0xe0) && c.condition[0] == 0).take(12).cloned().collect();
     for c in list.iter().rev() {
         if c.bar_res == 1 {
-            let (px, py) =
-                if first { (c.bar.0, c.bar.1.clamp(0, 336)) } else { (c.bar.0.clamp(26, 486), c.bar.1.clamp(90, 436)) };
+            let (px, py) = if first {
+                (c.bar.0, c.bar.1.clamp(0, 336))
+            } else {
+                (c.bar.0.clamp(26 - past, 486 + past), c.bar.1.clamp(90, 436))
+            };
             let d = c.cmnd_dist;
             let s4 = if d < 400.0 {
                 128
@@ -1180,7 +1192,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
             continue;
         }
         let (mut px, mut py) = if c.bar_res == 0 { c.arrow } else { c.bar };
-        px = px.clamp(36, 476);
+        px = px.clamp(36 - past, 476 + past);
         py = py.clamp(4, 336);
         let fly = &mut m.fly;
         fly.dx = from_int(px - 25);
@@ -1309,7 +1321,10 @@ fn banner(m: &mut MenuCtrl, x: &mut Ctx, blink: i32) {
         e.set_alpha(blink);
         banners.band.set(e);
         let bc = from_int(i32::from(m.battle_cnt));
-        for base in [128.0, 384.0, 640.0] {
+        // Three pieces across, and what a wider picture's margins need.
+        let past = i32::from(m.margin.div_ceil(256));
+        for k in -past..3 + past {
+            let base = from_int(128 + 256 * k);
             e.dx = sub(base, div(mul(256.0, bc), 48.0));
             e.dy = 16.0;
             e.make_packet(0);

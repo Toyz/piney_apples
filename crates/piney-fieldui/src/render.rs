@@ -107,7 +107,9 @@ fn layer(obj: Obj) -> i16 {
 /// layer 128.
 fn view_of(obj: Obj, menu: &piney_desktop::draw::view::LayerView) -> piney_desktop::draw::view::LayerView {
     match obj {
-        Obj::SysFont | Obj::HackMask => piney_desktop::draw::view::LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0),
+        Obj::SysFont | Obj::HackMask => {
+            piney_desktop::draw::view::LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0).with_margin(menu.margin)
+        }
         _ => *menu,
     }
 }
@@ -132,6 +134,7 @@ fn shrink(a: Option<f32>, k: f32, d: f32, size: f32, c: f32) -> (f32, f32, f32) 
 /// One packet through a sprite: a cell, or a string of cells; `k` the HUD
 /// scale ([`crate::spr::Anchor`]).
 fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::draw::view::LayerView, k: f32) {
+    s.nudge = p.anchor.nudge(view.margin);
     let (dx, sx, cx) = shrink(p.anchor.x, k, p.dx, p.sx, p.cx);
     let (dy, sy, cy) = shrink(p.anchor.y, k, p.dy, p.sy, p.cy);
     let pulled = |a: Option<f32>| if a.is_some() && k != 1.0 { 0.5 } else { 0.0 };
@@ -200,16 +203,23 @@ fn send_flipped(
     ctx.layers.prepend(MENU_LAYER, group);
 }
 
+/// Not the game's: how large the HUD is ([`crate::FieldUi::hud_scale`]) and
+/// how much wider the picture it stands on ([`crate::ctrl::MenuCtrl::margin`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Fit {
+    pub scale: f32,
+    pub margin: u16,
+}
+
 /// The frame of the menu layer.
-pub fn frame(draws: &[Draw], textures: &Textures, fonts: &Fonts, names: &Names, faces: &[i32; 4], k: f32) -> Frame {
+pub fn frame(draws: &[Draw], textures: &Textures, fonts: &Fonts, names: &Names, faces: &[i32; 4], fit: Fit) -> Frame {
     let mut ctx = DrawCtx::new(View::default());
-    draw(draws, textures, fonts, names, faces, &mut ctx, k);
+    draw(draws, textures, fonts, names, faces, &mut ctx, fit);
     ctx.finish()
 }
 
 /// The menu layer's packets sent into a frame the rest of the game is
-/// building (its uploads numbered after the ones already there); `k` the
-/// HUD scale ([`crate::FieldUi::hud_scale`]).
+/// building (its uploads numbered after the ones already there).
 pub fn draw(
     draws: &[Draw],
     textures: &Textures,
@@ -217,9 +227,9 @@ pub fn draw(
     names: &Names,
     faces: &[i32; 4],
     ctx: &mut DrawCtx,
-    hud: f32,
+    Fit { scale: hud, margin }: Fit,
 ) {
-    let view = menu_view();
+    let view = menu_view().with_margin(margin);
     for d in draws {
         match d {
             Draw::Msg(m) => piney_desktop::event::message::render(m, ctx, fonts, names, textures.window.as_ref()),

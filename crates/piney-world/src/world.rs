@@ -1162,6 +1162,12 @@ impl World {
         Kite::of(&self.combat, self.start())
     }
 
+    /// Not the game's: columns the picture shows past each side of its 512
+    /// ([`crate::camera::Sight::margin`]).
+    pub fn set_margin(&mut self, margin: u16) {
+        self.camera.margin = margin;
+    }
+
     pub fn camera(&self) -> &Camera {
         &self.camera
     }
@@ -2205,14 +2211,14 @@ impl World {
         // The copy nearest the player (ccTransPosFW2LW).
         let pos = piney_battle::party::kite::fw2lw(&bounds, player, c.pos);
         let h = c.base().height;
-        let ws = &self.camera.world_screen;
+        let sight = self.camera.sight();
         let first = self.volume.first();
         let on_screen = |z: F| {
-            let t = crate::chara::char::calc_tag_pos(ws, pos, [0, 0, z, 0], 0)?;
+            let t = crate::chara::char::calc_tag_pos(sight, pos, [0, 0, z, 0], 0)?;
             (t.2 != 0).then_some((t.0, t.1))
         };
         let tag = on_screen(ee::mul(h, self.cursor_height()));
-        let (bar_res, bar) = crate::chara::char::life_bar_pos(ws, pos, h, first);
+        let (bar_res, bar) = crate::chara::char::life_bar_pos(sight, pos, h, first);
         // Where Japan's first two hang "broken" and the protect's word.
         let marks = match self.volume.revision() {
             Revision::InfJp => [0x42f0_0000, 0x4348_0000].map(on_screen),
@@ -2333,7 +2339,7 @@ impl World {
     pub fn tag_pos(&self, id: CharId, scale: F, mode: i32) -> Option<(i32, i32, i32)> {
         let (pos, height) = self.char_place(id)?;
         let off = [0, 0, ee::mul(height, scale), 0];
-        crate::chara::char::calc_tag_pos(&self.camera.world_screen, pos, off, mode)
+        crate::chara::char::calc_tag_pos(self.camera.sight(), pos, off, mode)
     }
 
     /// What `ccChatMsg::Disp` asks of a speaker: `ccCheckTarget(c)`, and
@@ -2729,7 +2735,7 @@ impl World {
         let to_screen = draw::screen(&self.camera.world_screen);
         // WORLD_MAN::GO's shadow packets, the area's distant light their
         // direction (SetLightDirection, copied at GO), sysLayer's view.
-        ctx.layers.shadows = draw::go_shadows(&self.area.core().lights, &self.camera.world_screen);
+        ctx.layers.shadows = draw::go_shadows(&self.area.core().lights, self.camera.sight());
         self.fx.set_fog(self.area.core().lights.fog);
         self.draw_cast(ctx, to_screen, awake);
         self.with_fx_view(|fx, view| fx.draw(view, ctx));
@@ -3403,7 +3409,7 @@ impl World {
         if awake {
             let trails = self.combat.cast.actors.values().filter(|a| party(a) && !asleep(a));
             for w in trails.filter_map(|a| a.weapon.as_ref()) {
-                w.send(&mut ctx.layers, &self.camera.world_screen);
+                w.send(&mut ctx.layers, self.camera.sight());
             }
         }
         self.cast.draw(self, ctx, to_screen, &lit.npc_list());
@@ -3544,7 +3550,7 @@ impl World {
         if !cinema.is_empty() {
             ctx.layers.prepend(crate::combat::cinema::CINEMA_LAYER, cinema);
         }
-        if let Some(cmd) = trail_packet(&run.trail.0, &self.camera.world_screen) {
+        if let Some(cmd) = trail_packet(&run.trail.0, self.camera.sight()) {
             ctx.layers.sorted(draw::EFF_LAYER, f32::from_bits(run.trail.1), cmd);
         }
         for &(time, pos, dirc, place) in &run.waves {
@@ -4527,7 +4533,10 @@ fn reverse_packet() -> piney_render::Cmd {
 /// A vertex with ADC set draws no triangle: each strip's first pair, and
 /// (`MakePacket`) one behind the eye or more than 640 x 576 pixels off the
 /// display's corner; so the strip goes as the triangles it draws.
-pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4; 4]) -> Option<piney_render::Cmd> {
+pub(crate) fn trail_packet(
+    strip: &[crate::sky::lattice::StripVertex],
+    sight: crate::camera::Sight,
+) -> Option<piney_render::Cmd> {
     use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
     use piney_render::{
         AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest,
@@ -4546,11 +4555,11 @@ pub(crate) fn trail_packet(strip: &[crate::sky::lattice::StripVertex], ws: &[V4;
     let verts: Vec<(Vertex, bool)> = strip
         .iter()
         .map(|v| {
-            let p = ee::rot_trans_pers(ws, v.pos);
+            let p = ee::rot_trans_pers(sight.world_screen, v.pos);
             let (dx, dy) = (p[0].wrapping_sub(XYOFFSET_X), p[1].wrapping_sub(XYOFFSET_Y));
             // MakePacket's own clip: z negative, or more than 640 x 576
             // pixels off the offset (XYOFFSET, the display's corner).
-            let off = p[2] < 0 || dx.abs() > 10240 || dy.abs() > 9216;
+            let off = p[2] < 0 || dx.abs() > 10240 + 16 * i32::from(sight.margin) || dy.abs() > 9216;
             let vx =
                 Vertex { x: dx as f32 / 16.0, y: dy as f32 / 16.0, z: p[2] as u32, u: 0.0, v: 0.0, rgba: Rgba(v.rgba) };
             (vx, v.restart || off)

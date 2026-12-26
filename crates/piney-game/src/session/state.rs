@@ -277,6 +277,7 @@ impl Session {
             god,
             codex: _,
             hud: _,
+            wide: _,
             rules: _,
             looks: _,
             looks_asked: _,

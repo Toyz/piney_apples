@@ -39,6 +39,8 @@ pub struct Canvas {
     shadow: shadow::ShadowGpu,
     /// The last frame's [`Frame::field_mode`].
     field_mode: bool,
+    /// The last frame's [`Picture::wider`].
+    wider: f32,
     /// Not the GS's: the frame buffer this many times the frame's size each
     /// way ([`crate::Renderer::set_scale`]); the draws keep the frame's
     /// coordinates.
@@ -57,6 +59,7 @@ impl Canvas {
             copies: Vec::new(),
             shadow: shadow::ShadowGpu::new(&gpu, TARGET_FORMAT),
             field_mode: false,
+            wider: 1.0,
             scale: 1,
             looks: Looks::default(),
             assets,
@@ -117,6 +120,7 @@ impl Canvas {
             self.target = make_target(&self.gpu.device, width, height);
         }
         self.field_mode = frame.field_mode;
+        self.wider = f32::from(frame.width) / f32::from(crate::SCREEN_WIDTH);
         let uploads = self.textures.take_uploads(&self.gpu, &frame.uploads);
         let mut resolver = Resolver {
             gpu: &self.gpu,
@@ -236,7 +240,7 @@ impl Canvas {
     }
 
     pub fn picture(&self) -> Picture<'_> {
-        Picture { view: &self.target.view, field_mode: self.field_mode }
+        Picture { view: &self.target.view, field_mode: self.field_mode, wider: self.wider }
     }
 
     pub fn target_size(&self) -> (u32, u32) {

@@ -179,10 +179,10 @@ impl Arms {
     }
 
     /// This frame's strips on the effect layer at their keys, as
-    /// `ccLattice::SendPacket` sorts them, through the view `ws`.
-    pub fn send(&self, layers: &mut piney_desktop::draw::layers::Layers, ws: &[V4; 4]) {
+    /// `ccLattice::SendPacket` sorts them, through the view `sight`.
+    pub fn send(&self, layers: &mut piney_desktop::draw::layers::Layers, sight: crate::camera::Sight) {
         for (strip, key) in &self.strips {
-            if let Some(cmd) = crate::world::trail_packet(strip, ws) {
+            if let Some(cmd) = crate::world::trail_packet(strip, sight) {
                 layers.sorted(crate::draw::EFF_LAYER, f32::from_bits(*key), cmd);
             }
         }

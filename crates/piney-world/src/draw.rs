@@ -246,8 +246,11 @@ pub fn cast_shadows(layers: &mut Layers, file: &SceneFile, objects: impl IntoIte
 /// field`]) for a frame: the light the area's distant light (`WORLD_MAN::
 /// SetLightDirection`: `ccDistantLight::GetDirc`, the way it travels), the
 /// view sysLayer's (`world_screen` as the camera left it, near 8, far
-/// 2^20, the whole frame).
-pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> piney_desktop::draw::shadow::Shadows {
+/// 2^20, the whole frame, a wider picture's margin with it).
+pub fn go_shadows(
+    lights: &crate::town::TownLights,
+    sight: crate::camera::Sight,
+) -> piney_desktop::draw::shadow::Shadows {
     let dir = lights
         .lights
         .iter()
@@ -258,12 +261,13 @@ pub fn go_shadows(lights: &crate::town::TownLights, world_screen: &[V4; 4]) -> p
         .unwrap_or([0, 0, 0xbf80_0000, 0]);
     let (ox, oy) = (XYOFFSET_X as f32 / 16.0, XYOFFSET_Y as f32 / 16.0);
     let (w, h) = (f32::from(piney_render::SCREEN_WIDTH), f32::from(piney_render::SCREEN_HEIGHT));
+    let m = f32::from(sight.margin);
     let view = piney_desktop::draw::shadow::ShadowView {
-        world_screen: *world_screen,
+        world_screen: *sight.world_screen,
         view_screen: crate::camera::VIEW_SCREEN,
         near: 8.0f32.to_bits(),
         far: 1_048_576.0f32.to_bits(),
-        clip: [ox, oy, ox + w, oy + h].map(f32::to_bits),
+        clip: [ox - m, oy, ox + w + m, oy + h].map(f32::to_bits),
         offset: [ox, oy],
     };
     piney_desktop::draw::shadow::Shadows::field(dir, view)

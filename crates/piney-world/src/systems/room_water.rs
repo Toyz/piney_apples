@@ -74,7 +74,7 @@ impl RoomWater {
         });
         if let Some((_, lw)) = lw {
             let lw = piney_data::vu0::of_mat4(*lw);
-            w0.modify(cx.core.hits.volume, &lw, lw[3], lw[3], cx.view.world_screen);
+            w0.modify(cx.core.hits.volume, &lw, lw[3], lw[3], cx.view.sight);
         }
     }
 }

@@ -516,7 +516,12 @@ fn main() {
             // ccCalcTagPosChar with world_screen M, the character at P and
             // offset O (x and y 0x7fffffff when ccCalcTagPos left them).
             Req::Tagpos(m, [px, py, pz], [ox, oy, oz], mode) => {
-                let got = piney_world::chara::char::calc_tag_pos(&m, [px, py, pz, ee::ONE], [ox, oy, oz, 0], mode);
+                let got = piney_world::chara::char::calc_tag_pos(
+                    piney_world::camera::Sight::new(&m),
+                    [px, py, pz, ee::ONE],
+                    [ox, oy, oz, 0],
+                    mode,
+                );
                 let (r, x, y) = got.map_or((0, 0x7fff_ffff, 0x7fff_ffff), |(x, y, r)| (r, x, y));
                 println!("[{r}, {x}, {y}]");
             }

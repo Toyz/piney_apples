@@ -84,7 +84,7 @@ impl crate::world::cast::Cast for TownCast {
     /// left them.
     fn draw(&self, w: &crate::world::World, ctx: &mut Ctx, to_screen: glam::Mat4, seen: &crate::world::CastLights) {
         if let Some(r) = &self.race {
-            r.draw(ctx, &w.camera.world_screen);
+            r.draw(ctx, w.camera.sight());
         }
         let lit = seen.group();
         let lights = &*lit;

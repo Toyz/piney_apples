@@ -587,9 +587,10 @@ impl Race {
     }
 
     /// What the last frame drew: the clips on their layer (through the
-    /// world's camera, `world_screen`), the timer and flags on theirs.
-    pub fn draw(&self, ctx: &mut piney_desktop::draw::anm::Ctx, world_screen: &[V4; 4]) {
-        let view = piney_desktop::draw::view::View::of_world_screen(*world_screen);
+    /// world's camera, `sight`), the timer and flags on theirs, at the left
+    /// side of the picture however wide it is.
+    pub fn draw(&self, ctx: &mut piney_desktop::draw::anm::Ctx, sight: crate::camera::Sight) {
+        let view = piney_desktop::draw::view::View::of_world_screen(*sight.world_screen);
         for c in &self.clips {
             let mut a = c.anm.clone();
             // The race's `SetMatrix_PosRotZYX(pos, rot)` (MUT gcmn 0x005fe590).
@@ -605,7 +606,9 @@ impl Race {
                     s.send(layers);
                 }
                 let Some(Some(t)) = self.files.tex.get(c.tex) else { continue };
-                cur = Some((c.tex, Sprite::mask(HUD_LAYER, t.tex.clone(), t.tex_h, 8)));
+                let mut s = Sprite::mask(HUD_LAYER, t.tex.clone(), t.tex_h, 8);
+                s.nudge = -f32::from(sight.margin);
+                cur = Some((c.tex, s));
             }
             let Some((_, s)) = cur.as_mut() else { continue };
             (s.dx, s.dy, s.sx, s.sy, s.su, s.sv) = (c.dx, c.dy, c.sx, c.sy, c.su, c.sv);

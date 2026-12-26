@@ -12,6 +12,7 @@ use piney_data::names;
 use piney_data::volume::{Revision, Volume};
 use piney_desktop::draw::layers::Layers;
 
+use crate::camera::Sight;
 use crate::chara::body::{Body, BodyLook, root};
 use crate::chara::pose::Play;
 use crate::ee::{self, F, ONE, V4};
@@ -35,19 +36,20 @@ pub const SHADED: u32 = 0x4_0000;
 /// `fptosi(x - 28672.0) / 16` and `(y - 29184) / 16` (rounding toward
 /// zero); None when behind the camera. The answer: with `mode` 0, 1 when
 /// the point is in (-127..640, -31..480), else 0; otherwise 1 inside
-/// (-19..532, -15..464), else 2.
-pub fn calc_tag_pos(world_screen: &[V4; 4], pos: V4, offset: V4, mode: i32) -> Option<(i32, i32, i32)> {
+/// (-19..532, -15..464), else 2. A wider picture's margin is inside both.
+pub fn calc_tag_pos(sight: Sight, pos: V4, offset: V4, mode: i32) -> Option<(i32, i32, i32)> {
     let mut p = ee::vadd(pos, offset);
     p[3] = ONE;
-    let v = ee::rot_trans_pers(world_screen, p);
+    let v = ee::rot_trans_pers(sight.world_screen, p);
     if !(v[2] > 0 && v[2] < 0x0fff_ffff) {
         return None;
     }
     let x = ee::to_int(ee::sub(ee::from_int(v[0]), 0x46e0_0000)) / 16;
     let y = v[1].wrapping_sub(0x8000).wrapping_add(0xe00) / 16;
+    let m = i32::from(sight.margin);
     let r = if mode == 0 {
-        i32::from((-127..640).contains(&x) && (-31..480).contains(&y))
-    } else if (-19..532).contains(&x) && (-15..464).contains(&y) {
+        i32::from((-127 - m..640 + m).contains(&x) && (-31..480).contains(&y))
+    } else if (-19 - m..532 + m).contains(&x) && (-15..464).contains(&y) {
         1
     } else {
         2
@@ -61,8 +63,8 @@ pub fn calc_tag_pos(world_screen: &[V4; 4], pos: V4, offset: V4, mode: i32) -> O
 /// which "ENEMY" stands at the screen's edge. Japan's Vol. 1 (`first`, INFJ
 /// gcmn 0x004d4014) asks at the feet and keeps that point. 0 is behind the
 /// camera.
-pub fn life_bar_pos(world_screen: &[V4; 4], pos: V4, height: F, first: bool) -> (i32, (i32, i32)) {
-    let at = |z: F| calc_tag_pos(world_screen, pos, [0, 0, z, 0], 1);
+pub fn life_bar_pos(sight: Sight, pos: V4, height: F, first: bool) -> (i32, (i32, i32)) {
+    let at = |z: F| calc_tag_pos(sight, pos, [0, 0, z, 0], 1);
     let asked = at(if first { 0 } else { 0x4320_0000 });
     let res = asked.map_or(0, |t| t.2);
     let point = if res == 1 && !first { at(ee::mul(height, 0x3f66_6666)) } else { asked };
@@ -355,12 +357,16 @@ mod tests {
             [[512.0, 0.0, 0.0, 0.0], [2048.0, 2048.0, 1000.0, 1.0], [0.0, -512.0, 0.0, 0.0], [0.0, 0.0, 2.0e6, 0.0]];
         let ws = rows.map(v);
         let at = |x: f32, y: f32| v([x, y, 0.0, 1.0]);
-        let bar = |pos, first| life_bar_pos(&ws, pos, 100f32.to_bits(), first);
+        let sight = Sight::new(&ws);
+        let bar = |pos, first| life_bar_pos(sight, pos, 100f32.to_bits(), first);
         assert_eq!(bar(at(0.0, 1024.0), false), (1, (256, 179)));
         assert_eq!(bar(at(0.0, 1024.0), true), (1, (256, 224)));
         // Past the right edge: 160 up, not 90.
         assert_eq!(bar(at(600.0, 1024.0), false), (2, (556, 144)));
         assert_eq!(bar(at(600.0, 1024.0), true), (2, (556, 224)));
         assert_eq!(bar(at(0.0, -1024.0), false).0, 0);
+        // On a picture 85 columns wider he is in it.
+        let wide = Sight { margin: 85, ..sight };
+        assert_eq!(life_bar_pos(wide, at(600.0, 1024.0), 100f32.to_bits(), false), (1, (556, 179)));
     }
 }
