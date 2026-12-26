@@ -2,8 +2,8 @@
 title: The game's words in your own, translations
 status: solid
 volumes: all
-covers: piney_data::words (Words, Place, Room, use_words), the store marks of piney-derive (text, lines, page), piney_gen::shown, piney_event::official::said, piney_game::extra::texts (--export-text), piney_game::extra::po, the mod_text settings row, piney_mods::Mod::text
-worklog: 787
+covers: piney_data::words (Words, Place, Room, use_words), piney_data::letters, piney_desktop::draw::kanji::letters (letters/small.txt, letters/large.txt), the store marks of piney-derive (text, lines, page), piney_gen::shown, piney_event::official::said, piney_game::extra::texts (--export-text), piney_game::extra::po, the mod_text settings row, piney_mods::Mod::text
+worklog: 787, 789
 ---
 
 # The game's words in your own
@@ -122,17 +122,23 @@ them (`piney-apples-data/logs`).
 `△`, `□`, `○`, `×` and the servers' `Δ`, `Θ`, `Λ`, `Σ`, `Ω` can be written as
 themselves.
 
-**Its letters** are those the disc's font has.
+**Its letters.**
 
 - An American disc has the plain letters, digits and signs of an English
-  keyboard, and the signs above. A letter with an accent is drawn without it
-  (`voilà` as "voila"), `ß` as "ss", `œ` as "oe", curled quotation marks as
-  straight ones. Any other, of Cyrillic for one, becomes `?` and is told in the
-  log.
+  keyboard, and the signs above. piney apples adds letters of its own in the
+  same look ([below](#letters-of-the-ports-own)): those with accents of the
+  languages of Europe that are written in Latin letters, `ß`, `æ`, `œ`, `ø`, `ł`
+  and their like, Cyrillic for Russian, Ukrainian, Belarusian and Bulgarian, `¿`
+  `¡` `«` `»` `„` `“` `”` `–` `—` `…` `€` `£` `§` `°`. A letter with two accents
+  one over the other, as Vietnamese has, is drawn without them. Any other, of
+  Greek or Hebrew for one, becomes `?` and is told in the log.
+- The credits, PAUSE and its line, and "Lv" beside a saved file are drawn a cell
+  to a byte by the game, on every disc, and have the keyboard's letters alone:
+  accents are left out there, and Cyrillic is `?`.
 - A Japanese disc has kana, the 2,965 everyday kanji (JIS level 1) and some 90
   more, and the letters, digits and signs of a keyboard, all as wide as a kanji.
   Plain letters are drawn so, which leaves room for about half as many; accents
-  go as above. It has no Cyrillic, and no Greek but the servers'.
+  are left out (`voilà` as "voila"), and `ß` is "ss". It has no Cyrillic, and no Greek but the servers'.
 
 Keep an eye on three kinds of text:
 
@@ -150,6 +156,35 @@ best left in the game's words too; the names a save keeps; what words you may
 not be called. Words that are in a picture, such as the desktop's menu and the
 pages of the news, are [textures](textures.md). What piney apples says itself, in
 the launcher, the console and the pause menu, is English.
+
+## Letters of the port's own
+
+The game's text is bytes: one for a letter of ASCII, two for a character of
+Shift-JIS. Shift-JIS leaves the codes from 0xF040 on to whoever needs some, and
+no text of the discs has one, so the port's letters take those
+(`piney_data::letters`): a fixed code for each character of U+00A0 to U+024F,
+U+0370 to U+052F, U+1E00 to U+1EFF and U+2010 to U+20CF, in that order. A save
+state holds text as the game does, so the codes never change.
+
+Their shapes (`piney_desktop::draw::kanji::letters`) are made as the fonts are
+first read, for the small font (8 x 16) and the large (12 x 20):
+
+- **An accent** goes over the disc's own letter. A small letter has room; a
+  capital gives up three of its rows, each time one that is like its neighbour,
+  and stands on the same line. The dot of `i` and `j` gives way.
+- **What no accent makes** is drawn in `letters/small.txt` and
+  `letters/large.txt`: a text file of `#`, `+` and `.` with a few letters side by
+  side, whose first lines say how to read it. Only the white is drawn there. The
+  black round it follows from it as in the game's own letters: one pixel down
+  and right of the white in the small font, at all four sides in the large.
+- Some are another letter: Cyrillic `Р` is `P`, `Є` is `Э` mirrored.
+
+They stand past the game's glyphs in both bitmaps, so the game's own routines
+place, measure and count them. A letter moves the text on as far as the one it
+is made of (`é` as `e`), so a line is no longer for its accents.
+
+A letter more, or a better one, is a change to those two files alone; a letter
+must be in both.
 
 ## How it works
 

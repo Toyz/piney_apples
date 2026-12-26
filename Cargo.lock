@@ -4652,6 +4652,7 @@ dependencies = [
  "piney-rules",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

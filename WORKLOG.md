@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-788 entries: audio 62, battle 207, build 81, content 13, decomp 48, disc 10, engine 93, format 22, iop 4, render 173, save 38, script 79, test 331, tooling 102, ui 171, video 21, volumes 168, world 233. 228 entries still have open questions - [listed below](#still-open).
+789 entries: audio 62, battle 207, build 81, content 14, decomp 48, disc 10, engine 93, format 22, iop 4, render 173, save 38, script 79, test 331, tooling 102, ui 172, video 21, volumes 168, world 233. 229 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -800,9 +800,11 @@ The [reference](docs/README.md) says what is true now.
 | 786 | [Sounds in a mod: music and voices of its own in the game's place](worklog/0786-sounds-in-a-mod-music-and-voices-of-its-own-in-the-game-s.md) | 2026-12-26 | audio, tooling |
 | 787 | [Text in a mod: the game's words in a player's own](worklog/0787-text-in-a-mod-the-game-s-words-in-a-player-s-own.md) | 2026-12-26 | script, ui, tooling |
 | 788 | [A published PCSX2 pack, and what it showed the converter](worklog/0788-a-published-pcsx2-pack-and-what-it-showed-the-converter.md) | 2026-12-26 | render, tooling |
+| 789 | [Letters of the port's own: accents and Cyrillic in the game's font](worklog/0789-letters-of-the-port-s-own-accents-and-cyrillic-in-the-game.md) | 2026-12-26 | ui, content |
 
 ## Still open
 
+- [789. Letters of the port's own: accents and Cyrillic in the game's font](worklog/0789-letters-of-the-port-s-own-accents-and-cyrillic-in-the-game.md) - how the accented capitals read to those who read such languages every day; whether anybody wants Greek, or a mod to...
 - [788. A published PCSX2 pack, and what it showed the converter](worklog/0788-a-published-pcsx2-pack-and-what-it-showed-the-converter.md) - how such a pack runs on a real graphics card: textures of up to 2048 x 2048 were only drawn on the CPU's driver
 - [787. Text in a mod: the game's words in a player's own](worklog/0787-text-in-a-mod-the-game-s-words-in-a-player-s-own.md) - how a whole translation reads in play: which lines are too long for their windows is not told, and accents and other...
 - [785. The sound made two ways: a modern backend that hears the SPU2's voices clearer](worklog/0785-the-sound-made-two-ways-a-modern-backend-that-hears-the.md) - whether players like it better: it was measured, and nobody has listened to it yet

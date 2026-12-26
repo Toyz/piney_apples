@@ -7,7 +7,7 @@
 use piney_data::tables::sjis::encode;
 use piney_data::volume::{Region, Volume};
 
-use super::{extended_code, japan};
+use super::{extended_code, japan, letters};
 
 /// A full-width space.
 const WIDE_SPACE: [u8; 2] = [0x81, 0x40];
@@ -66,23 +66,21 @@ pub fn push_slot(v: Volume, buf: &mut Vec<u8>, s: &[u8]) {
 }
 
 /// One character of America's text; the rest after it. A Shift-JIS character
-/// becomes its `%x` code or else `_` for its first byte alone.
+/// becomes its `%x` code or else `_` for its first byte alone; a letter of the
+/// port's own stays.
 fn push_latin<'a>(buf: &mut Vec<u8>, s: &'a [u8]) -> &'a [u8] {
     let (c, next) = (s[0], s.get(1).copied().unwrap_or(0));
     if (0x20..0x80).contains(&c) {
         buf.push(c);
         return &s[1..];
     }
-    match extended_code(u16::from_be_bytes([c, next])).to_be_bytes() {
-        [b'%', code] => {
-            buf.extend([b'%', code]);
-            s.get(2..).unwrap_or(&[])
-        }
-        _ => {
-            buf.push(b'_');
-            &s[1..]
-        }
+    let code = extended_code(u16::from_be_bytes([c, next]));
+    if code >> 8 == u16::from(b'%') || letters::glyph(code).is_some() {
+        buf.extend(code.to_be_bytes());
+        return s.get(2..).unwrap_or(&[]);
     }
+    buf.push(b'_');
+    &s[1..]
 }
 
 /// The game's fixed text from its words, a slot each, padded with spaces as

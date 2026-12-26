@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+use piney_data::letters::{self, BY_CODE};
+
 /// The colours `#R #G #B #Y` select (`ccSpriteColorTable` 18, 20, 17, 6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Colour {
@@ -34,8 +36,6 @@ pub struct Text {
 const PLAYER: &str = "Kite";
 /// What `#1` reads as (`plRealName`, the player's own name).
 const REAL_NAME: &str = "Player";
-/// Where the generated text keeps the font's unassigned glyphs.
-const GLYPH_BASE: u32 = 0xf0000;
 
 impl Text {
     /// A table's line, decoded; empty for none.
@@ -168,12 +168,13 @@ fn percent(d: char) -> &'static str {
 }
 
 /// A character as it reads: full-width forms as ASCII, the ideographic
-/// space as a space, an unassigned glyph of the font as `_`.
+/// space as a space, a mod's letter as itself, an unassigned glyph of the
+/// font as `_`.
 fn plain(c: char) -> char {
     match u32::from(c) {
         0x3000 => ' ',
         n @ 0xff01..=0xff5e => char::from_u32(n - 0xff01 + 0x21).unwrap_or(c),
-        n if n >= GLYPH_BASE => '_',
+        n if n >= BY_CODE => u16::try_from(n - BY_CODE).ok().and_then(letters::letter).unwrap_or('_'),
         _ => c,
     }
 }
@@ -209,7 +210,7 @@ mod tests {
 
     #[test]
     fn wide_forms_and_unassigned_glyphs() {
-        let glyph = char::from_u32(GLYPH_BASE + 0x8740).unwrap();
+        let glyph = char::from_u32(BY_CODE + 0x8740).unwrap();
         assert_eq!(Text::read(&format!("ＡＢ\u{3000}x{glyph}")).plain(), "AB x_");
         assert_eq!(Text::read("Δ").ascii(), "?");
     }

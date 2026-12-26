@@ -10,10 +10,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::iso::Iso;
+use piney_data::letters::{self, BY_CODE};
 use piney_data::tables::sjis;
 use piney_data::volume::{Region, Volume};
-use piney_data::words::{Place, Room, Words};
-use piney_desktop::draw::kanji::{extended_code, japan};
+use piney_data::words::{Place, Room, Step, Words};
+use piney_desktop::draw::kanji::{self, extended_code, japan};
 use piney_event::text;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -107,7 +108,8 @@ impl Words for Translated {
             Room::Page => usize::MAX,
         };
         let lines = said.text.split('\n').count();
-        let (own, lost) = written(&said.text, text, self.volume);
+        let letters = if in_cells(place) { Letters::Cells } else { Letters::Lines };
+        let (own, lost) = written(&said.text, text, self.volume, letters);
         if (lines > most || !lost.is_empty()) && !said.told.swap(true, Ordering::Relaxed) {
             if lines > most {
                 tracing::warn!("{}: {lines} lines where the game has room for {most}", said.at);
@@ -120,15 +122,34 @@ impl Words for Translated {
     }
 }
 
+/// How the game draws a text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Letters {
+    /// As lines, whose letters may be the port's own.
+    Lines,
+    /// A cell to a byte, for the letters of an English keyboard alone.
+    Cells,
+}
+
+/// Whether the game puts the text at `place` into cells: the credits, the
+/// pause, and what stands beside the numbers of the options and the save files.
+fn in_cells(place: &Place) -> bool {
+    match place.0[..] {
+        [Step::Name("staffroll"), ..] | [Step::Name("game"), Step::Name("pause_texts"), ..] => true,
+        [Step::Name("dtmenu"), Step::Name(field), ..] => matches!(field, "screen_x" | "screen_y" | "lv"),
+        _ => false,
+    }
+}
+
 /// `text`, said for the game's `original`, in the characters volume `v` can
-/// draw, and those that had to go: a letter with an accent is written without
-/// it. Japan's font has ASCII in full width alone, but for the few texts that
-/// are ASCII there too.
-fn written(text: &str, original: &str, v: Volume) -> (String, Vec<char>) {
+/// draw, and those that had to go: a letter with an accent the port has none
+/// of is written without it. Japan's font has ASCII in full width alone, but
+/// for the few texts that are ASCII there too.
+fn written(text: &str, original: &str, v: Volume, letters: Letters) -> (String, Vec<char>) {
     let wide = v.region() == Region::Japan && !has_letters(original);
     let own = |c: char| {
         let c = if wide && !original.contains(c) { full_width(c) } else { c };
-        original.contains(c).then_some(c).or_else(|| drawn(c, v))
+        original.contains(c).then_some(c).or_else(|| drawn(c, v, letters))
     };
     let mut lost = Vec::new();
     let mut out = String::with_capacity(text.len());
@@ -203,10 +224,13 @@ fn full_width(c: char) -> char {
 }
 
 /// `c` as the tables' texts have it (`tables::sjis`), if volume `v` has a
-/// glyph for it.
-fn drawn(c: char, v: Volume) -> Option<char> {
+/// glyph for it, or the port one in America's font.
+fn drawn(c: char, v: Volume, letters: Letters) -> Option<char> {
     if c.is_ascii() {
         return Some(c);
+    }
+    if v.region() == Region::America && letters == Letters::Lines && kanji::letters::has(c) {
+        return char::from_u32(BY_CODE + u32::from(letters::code(c)?));
     }
     let [lead, trail] = text::write(c.encode_utf8(&mut [0; 4]))?[..] else { return None };
     let code = u16::from_be_bytes([lead, trail]);
@@ -221,7 +245,7 @@ fn drawn(c: char, v: Volume) -> Option<char> {
     if sjis::encode(c.encode_utf8(&mut [0; 4])) == [lead, trail] {
         Some(c)
     } else {
-        char::from_u32(0xf0000 + u32::from(code))
+        char::from_u32(BY_CODE + u32::from(code))
     }
 }
 
@@ -355,7 +379,6 @@ fn tighter(a: Room, b: Room) -> Room {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use piney_data::words::Step;
 
     /// A catalogue of one file.
     fn texts(file: &str) -> Texts {
@@ -409,28 +432,43 @@ mod tests {
     /// near as it can be.
     #[test]
     fn a_text_is_written_in_the_discs_letters() {
-        let american = |t: &str| written(t, "", Volume::Inf);
-        assert_eq!(
-            american("\u{c9}t\u{e9}: \u{201c}\u{153}uvre\u{201d}\u{2026} \u{bf}Stra\u{df}e?").0,
-            "Ete: \"oeuvre\"... ?Strasse?"
-        );
+        let american = |t: &str| written(t, "", Volume::Inf, Letters::Lines);
+        // As the game reads it: the letters it has not by their codes.
+        let own = |t: &str| -> String {
+            let by_code = |c| letters::code(c).map_or(c, |n| char::from_u32(BY_CODE + u32::from(n)).unwrap());
+            t.chars().map(by_code).collect()
+        };
+        for t in [
+            "\u{c9}t\u{e9}: \u{201c}\u{153}uvre\u{201d}\u{2026} \u{bf}Stra\u{df}e?",
+            "\u{41a}\u{438}\u{442} #Y\u{451}#W",
+        ] {
+            assert_eq!(american(t), (own(t), vec![]));
+        }
+        // The credits have a cell for a byte, so no such letters.
+        let credit = Place(vec![Step::Name("staffroll"), Step::Name("pages"), Step::Row(1)]);
+        assert!(in_cells(&credit) && !in_cells(&at(&["dtmenu", "help", "1"])));
+        let (credit, lost) = written("\u{c9}t\u{e9} \u{153}\u{df} \u{2026}\u{416}", "", Volume::Inf, Letters::Cells);
+        assert_eq!((&credit[..], lost), ("Ete oess ...?", vec!['\u{416}']));
         assert_eq!(american("\u{25b3} %E2 #Y\u{394}#W"), ("\u{25b3} %E2 #Y\u{394}#W".into(), vec![]));
         assert_eq!(
-            american("\u{41a}\u{438}\u{442} \u{2605}\u{2605}"),
-            ("??? ??".into(), vec!['\u{41a}', '\u{438}', '\u{442}', '\u{2605}'])
+            american("\u{5d0}\u{5d1} \u{2605}\u{2605}"),
+            ("?? ??".into(), vec!['\u{5d0}', '\u{5d1}', '\u{2605}'])
         );
         // An accent typed after its letter.
-        assert_eq!(american("e\u{301}te\u{301}"), ("ete".into(), vec![]));
+        assert_eq!(american("e\u{301}te\u{301}"), (own("\u{e9}t\u{e9}"), vec![]));
         // What the game's own line has stays.
-        assert_eq!(written("Danke\u{2605}", "Thanks\u{2605}", Volume::Inf).0, "Danke\u{2605}");
+        assert_eq!(written("Danke\u{2605}", "Thanks\u{2605}", Volume::Inf, Letters::Lines).0, "Danke\u{2605}");
         let japans = |t: &str, original: &str| {
-            let (own, lost) = written(t, original, Volume::InfJp);
+            let (own, lost) = written(t, original, Volume::InfJp, Letters::Lines);
             assert_eq!(lost, []);
             sjis::encode(&own)
         };
         let code = |t: &str| text::write(t).unwrap();
         assert_eq!(japans("\u{30ab}\u{30a4}\u{30c8}\u{e9}", ""), code("\u{30ab}\u{30a4}\u{30c8}\u{ff45}"));
-        assert_eq!(written("\u{416}!", "", Volume::InfJp), ("\u{ff1f}\u{ff01}".into(), vec!['\u{416}']));
+        assert_eq!(
+            written("\u{416}!", "", Volume::InfJp, Letters::Lines),
+            ("\u{ff1f}\u{ff01}".into(), vec!['\u{416}'])
+        );
         // ASCII goes full width, its codes stay, and a text that is ASCII
         // on the disc does too.
         assert_eq!(

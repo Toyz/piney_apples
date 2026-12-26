@@ -27,6 +27,7 @@ pub mod home;
 pub mod iso;
 pub mod keyed;
 pub mod le;
+pub mod letters;
 pub mod libm;
 pub mod light;
 pub mod model;
