@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-772 entries: audio 59, battle 203, build 81, content 11, decomp 48, disc 10, engine 89, format 22, iop 4, render 167, save 38, script 77, test 330, tooling 94, ui 165, video 21, volumes 168, world 229. 221 entries still have open questions - [listed below](#still-open).
+773 entries: audio 59, battle 204, build 81, content 11, decomp 48, disc 10, engine 89, format 22, iop 4, render 167, save 38, script 77, test 331, tooling 94, ui 165, video 21, volumes 168, world 230. 221 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -784,6 +784,7 @@ The [reference](docs/README.md) says what is true now.
 | 770 | [A picture drawn larger than its window is averaged down](worklog/0770-a-picture-drawn-larger-than-its-window-is-averaged-down.md) | 2026-12-25 | render, engine, format |
 | 771 | [Smooth far textures, from the smaller copies the game never reads](worklog/0771-smooth-far-textures-from-the-smaller-copies-the-game-never.md) | 2026-12-26 | render, format, tooling |
 | 772 | [Fairy's Orb on arrival: a rule on the Arrived hook](worklog/0772-fairy-s-orb-on-arrival-a-rule-on-the-arrived-hook.md) | 2026-12-26 | ui, world, test |
+| 773 | [Infection limit: a rule on the InfectionMoved hook](worklog/0773-infection-limit-a-rule-on-the-infectionmoved-hook.md) | 2026-12-26 | battle, world, test |
 
 ## Still open
 

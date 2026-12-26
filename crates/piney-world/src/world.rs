@@ -2011,7 +2011,34 @@ impl World {
     /// `target` with skill `sid`; the save's infection rises, and the drops
     /// come back.
     pub fn data_drain(&mut self, target: usize, sid: i32) -> piney_battle::rules::drain::Drain {
-        self.combat.data_drain(&mut self.carry.state.main.gens, target, sid, &mut self.carry.state.save)
+        let from = self.infection();
+        let d = self.combat.data_drain(&mut self.carry.state.main.gens, target, sid, &mut self.carry.state.save);
+        self.rules_infection(from, piney_rules::hook::InfectedBy::Drain { skill: sid });
+        d
+    }
+
+    /// `saveData.erosion`: Kite's infection, 0 to 100.
+    fn infection(&self) -> i16 {
+        self.carry.state.save.i16(piney_battle::rules::exp::SAVE_EROSION)
+    }
+
+    /// The rules' hook as Kite's infection has moved from `from`.
+    fn rules_infection(&mut self, from: i16, by: piney_rules::hook::InfectedBy) {
+        use piney_rules::{Action, Hook, HookKind, hook::InfectionMoved};
+        let to = self.infection().into();
+        let state = &mut self.carry.state;
+        if !state.rules.listening(HookKind::InfectionMoved) {
+            return;
+        }
+        let hook = Hook::InfectionMoved(InfectionMoved { from: from.into(), to, by });
+        for a in state.rules.hook(self.volume, &hook, &mut state.save) {
+            match a {
+                Action::Infection(n) => {
+                    state.save.set_i16(piney_battle::rules::exp::SAVE_EROSION, n.clamp(0, 100) as i16);
+                }
+                a => tracing::warn!("{a:?} is not taken at InfectionMoved"),
+            }
+        }
     }
 
     /// `ccThDrainEnemy`'s enemy for Data Drain's movie: the look of the
@@ -2939,6 +2966,7 @@ impl World {
         drop(x);
         cast.entry_slot(self, fades);
         if let Some(done) = done {
+            let infection = self.infection();
             let mut x = tasks(
                 &mut *self.area,
                 &mut self.camera,
@@ -2950,6 +2978,10 @@ impl World {
             x.spcs = Some(&mut self.carry.gcmn.spcs);
             x.own = Some(&*cast);
             self.combat.frame_from_entry(&mut x, self.fx.tasks(), done);
+            drop(x);
+            if self.infection() != infection {
+                self.rules_infection(infection, piney_rules::hook::InfectedBy::Felled);
+            }
         }
         // Kite's effTransfers, asked of the game too.
         let transfers = self.combat.shows[first..]

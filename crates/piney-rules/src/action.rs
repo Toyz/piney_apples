@@ -43,6 +43,9 @@ pub enum Action {
     /// [`crate::hook::MapDrawn`]: the mark at this place of its `hidden`
     /// drawn on this frame's map all the same.
     Reveal(u32),
+    /// [`crate::hook::InfectionMoved`]: Kite's infection is this instead, 0
+    /// to 100.
+    Infection(i32),
 }
 
 /// A change to how the port draws a frame.

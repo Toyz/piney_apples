@@ -27,6 +27,7 @@ pub enum HookKind {
     ItemNamed,
     MapDrawn,
     Arrived,
+    InfectionMoved,
 }
 
 /// A hook and its view.
@@ -47,6 +48,7 @@ pub enum Hook {
     ItemNamed(ItemNamed),
     MapDrawn(MapDrawn),
     Arrived(Arrived),
+    InfectionMoved(InfectionMoved),
 }
 
 impl Hook {
@@ -66,6 +68,7 @@ impl Hook {
             Hook::ItemNamed(_) => HookKind::ItemNamed,
             Hook::MapDrawn(_) => HookKind::MapDrawn,
             Hook::Arrived(_) => HookKind::Arrived,
+            Hook::InfectionMoved(_) => HookKind::InfectionMoved,
         }
     }
 }
@@ -516,4 +519,26 @@ pub struct Arrived {
     pub hidden: Vec<Mark>,
     /// What Kite carries, key items aside.
     pub bag: Vec<Carried>,
+}
+
+/// What moves Kite's infection (`saveData.erosion`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum InfectedBy {
+    /// A Data Drain, by its skill: 2 Data Drain, 3 Drain Arc, 4 2128 Drain,
+    /// 5 Drain Heart.
+    Drain { skill: i32 },
+    /// The foes felled on this frame.
+    Felled,
+}
+
+/// Kite's infection has moved, in per cent: up after a Data Drain, its drops
+/// picked and its side effect still to be rolled (a drain that finds it full
+/// moves it from 100 to 100), or down by the foes felled. Action:
+/// [`crate::Action::Infection`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InfectionMoved {
+    pub from: i32,
+    pub to: i32,
+    pub by: InfectedBy,
 }

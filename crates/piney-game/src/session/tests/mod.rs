@@ -2706,6 +2706,33 @@ fn drain_in_a_fight(demo: bool, each: impl FnMut(&mut Session, u64, &Frame)) -> 
     drain_with(demo, |_| Some(4), each)
 }
 
+/// Kite walked to the goblins' ground of [`story_to_field`]'s field, as
+/// [`drain_in_a_fight`] walks, till the fight: how many foes are in it.
+fn to_the_goblins(s: &mut Session, pad: &mut Pad) -> usize {
+    let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+    for _ in 0..2000 {
+        let raw = {
+            let Stage::Area(a) = &s.stage else { panic!("left the area") };
+            let w = a.world();
+            let c = w.combat();
+            let foes = c.enemies().into_iter().filter(|&e| !c.dead(e)).count();
+            if c.battle.in_battle != 0 && foes > 0 {
+                return foes;
+            }
+            let p = c.scene.chars[c.kite.unwrap()].pos.map(f32::from_bits);
+            let (dx, dy) = (28600.0 - p[0], 24600.0 - p[1]);
+            if dx * dx + dy * dy < 1500.0 * 1500.0 {
+                still
+            } else {
+                stick_toward(f32::from_bits(w.camera().list.rot()[2]), dx.atan2(-dy))
+            }
+        };
+        pad.read(&raw);
+        s.step(pad);
+    }
+    panic!("no fight")
+}
+
 /// [`drain_in_a_fight`] with PERSONAL's row as `plan` answers it when
 /// the goblin is near: `None` waits, 4 is Skills (the drain), 5 Items
 /// (the scrolls' page, category 11: its first on the target offered).
@@ -3027,31 +3054,9 @@ fn the_console_cheats() {
     let Some((mut s, mut f)) = story_to_field(0) else { return };
     let mut log = Vec::new();
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut log);
-    // To the goblins' ground, as drain_in_a_fight walks, till the fight.
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
-    let mut foes = 0;
-    for _ in 0..2000 {
-        let raw = {
-            let Stage::Area(a) = &s.stage else { panic!("left the area") };
-            let w = a.world();
-            let c = w.combat();
-            foes = c.enemies().into_iter().filter(|&e| !c.dead(e)).count();
-            if c.battle.in_battle != 0 && foes > 0 {
-                break;
-            }
-            let p = c.scene.chars[c.kite.unwrap()].pos.map(f32::from_bits);
-            let (dx, dy) = (28600.0 - p[0], 24600.0 - p[1]);
-            if dx * dx + dy * dy < 1500.0 * 1500.0 {
-                still
-            } else {
-                stick_toward(f32::from_bits(w.camera().list.rot()[2]), dx.atan2(-dy))
-            }
-        };
-        pad.read(&raw);
-        s.step(&pad);
-    }
-    assert!(foes > 0, "no fight");
+    let foes = to_the_goblins(&mut s, &mut pad);
     assert_eq!(s.console("protect"), format!("{foes} protects broken for 60 s"));
     // The break as a hit raises it: the protect marks over the foes
     // (`SetProtect`) on the next frame.
@@ -6460,6 +6465,9 @@ mod map_drawn;
 
 /// Coming to a place of The World, and the rule that uses an orb there.
 mod arrived;
+
+/// What moves Kite's infection, and the rule that limits it.
+mod infection;
 
 /// The game the same at a longer draw distance.
 mod far;
