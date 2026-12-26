@@ -74,7 +74,7 @@ impl Canvas {
         let none = Assets::new(self.assets.archive().clone());
         let assets = std::mem::replace(&mut self.assets, none);
         let smooth_far = self.textures.smooth_far();
-        *self = Canvas { scale: self.scale, looks: self.looks, ..Canvas::new(gpu, assets) };
+        *self = Canvas { scale: self.scale, looks: std::mem::take(&mut self.looks), ..Canvas::new(gpu, assets) };
         self.textures.set_smooth_far(smooth_far);
     }
 
@@ -107,6 +107,10 @@ impl Canvas {
     }
 
     pub fn set_looks(&mut self, looks: Looks) {
+        if looks.paints != self.looks.paints {
+            self.assets.set_paints(looks.paints.clone());
+            self.textures.forget_pictures();
+        }
         self.looks = looks;
     }
 
@@ -139,7 +143,7 @@ impl Canvas {
             gpu: &self.gpu,
             assets: &mut self.assets,
             textures: &mut self.textures,
-            looks: self.looks,
+            looks: &self.looks,
             size,
             uploads,
             copies: Vec::new(),

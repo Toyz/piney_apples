@@ -57,11 +57,40 @@ pub enum Action {
 }
 
 /// A change to how the port draws a frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Look {
     /// What is `drawn` so fades far off into `colour` (r, g, b, 255 full),
     /// not into the fog's own.
     Fog { drawn: Drawn, colour: [u8; 3] },
+    /// The picture called `name`, as a mod's own are called
+    /// (docs/port/textures.md), drawn otherwise wherever it is drawn. Of two
+    /// rules' for one picture the later rule's holds.
+    Picture { name: String, paint: Paint },
+}
+
+/// How a picture is drawn otherwise. The default is as it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Paint {
+    /// As this other picture of its file, of its size.
+    pub instead: Option<String>,
+    /// Its colours' hue turned by so many degrees: red by 120 is green.
+    pub hue: i32,
+    /// Their saturation and lightness, in per cent of what they are.
+    pub saturation: u32,
+    pub light: u32,
+    /// Only where it plainly differs from this other picture of its file: a
+    /// coat, where that is the same person in another.
+    pub unlike: Option<String>,
+    /// Only colours whose hue lies from the first of these degrees up to the
+    /// second, round the wheel: 330 to 30 are the reds.
+    pub hues: Option<[i32; 2]>,
+}
+
+impl Default for Paint {
+    fn default() -> Paint {
+        Paint { instead: None, hue: 0, saturation: 100, light: 100, unlike: None, hues: None }
+    }
 }
 
 /// How a primitive goes onto the picture (the GS's ALPHA).

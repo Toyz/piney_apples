@@ -57,11 +57,13 @@ impl Drawn {
 
 /// Not the game's: the rules' changes to how the GS draws
 /// (docs/port/rules.md, the `Draw` hook). The default is the GS's own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Looks {
     /// The fog colour of what is drawn in each way ([`Drawn`]) in place of
     /// FOGCOL.
     pub fog: [Option<[u8; 3]>; 4],
+    /// The textures drawn otherwise.
+    pub paints: crate::Paints,
 }
 
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.

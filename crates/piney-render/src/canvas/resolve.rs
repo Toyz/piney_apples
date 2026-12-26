@@ -187,7 +187,7 @@ pub(super) struct Resolver<'c> {
     pub gpu: &'c Gpu,
     pub assets: &'c mut Assets,
     pub textures: &'c mut Textures,
-    pub looks: Looks,
+    pub looks: &'c Looks,
     /// The frame's size.
     pub size: (u32, u32),
     /// Its run-time textures by id.

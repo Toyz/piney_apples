@@ -2,8 +2,8 @@
 title: Textures of your own, and sharper ones
 status: solid
 volumes: all
-covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
-worklog: 775, 776, 777
+covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::Paint (a rule's recolouring), piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
+worklog: 775, 776, 777, 781
 ---
 
 # Textures of your own, and sharper ones
@@ -38,7 +38,9 @@ four times their size ([below](#sharper-without-a-mod)).
 
 3. Make a folder `textures` in it. Copy `TEX_ctu1body.d21739e0.png` into it,
    which is Kite in red, and paint over it. `TEX_ctu1bodyc1.2891c629.png` is
-   the outfit he begins in.
+   the outfit he begins in. (For another colour alone no picture is needed:
+   the rule [Kite's outfit](rules.md), or `picture` in a
+   [script](mods.md).)
 4. Start the game again.
 
 **Settings**, **Textures of mods** switches all of them off and on, at once

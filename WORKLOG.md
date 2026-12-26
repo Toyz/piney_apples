@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-780 entries: audio 59, battle 207, build 81, content 12, decomp 48, disc 10, engine 91, format 22, iop 4, render 170, save 38, script 78, test 331, tooling 99, ui 168, video 21, volumes 168, world 232. 224 entries still have open questions - [listed below](#still-open).
+781 entries: audio 59, battle 207, build 81, content 13, decomp 48, disc 10, engine 91, format 22, iop 4, render 171, save 38, script 78, test 331, tooling 99, ui 169, video 21, volumes 168, world 232. 224 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -792,6 +792,7 @@ The [reference](docs/README.md) says what is true now.
 | 778 | [Experience as a rule hook, and rules that are cheats (GH 96)](worklog/0778-experience-as-a-rule-hook-and-rules-that-are-cheats-gh-96.md) | 2026-12-26 | battle, ui, tooling |
 | 779 | [The action button as a rule hook: attacks without a press for each (GH 91)](worklog/0779-the-action-button-as-a-rule-hook-attacks-without-a-press.md) | 2026-12-26 | battle, world, tooling |
 | 780 | [Walls as a rule hook: walking through them (#96)](worklog/0780-walls-as-a-rule-hook-walking-through-them-96.md) | 2026-12-26 | world, battle, engine |
+| 781 | [Kite's outfit as a rule: a look that recolours any picture (#104)](worklog/0781-kite-s-outfit-as-a-rule-a-look-that-recolours-any-picture.md) | 2026-12-26 | render, ui, content |
 
 ## Still open
 

@@ -13,6 +13,7 @@ use piney_data::scene::Scene;
 use piney_data::texture::{self, Clut, Texture};
 
 use crate::packs::{Pictures, picture_name};
+use crate::paint::{Paint, Paints};
 use crate::{Rgba, Upload, UploadFormat};
 
 /// One CCSF file, read.
@@ -28,6 +29,49 @@ pub struct File {
 impl File {
     pub fn texture(&self, object: u32) -> Option<&Texture> {
         self.textures.iter().find(|t| t.object == object)
+    }
+
+    /// What the picture of texture `texture` through palette `clut` is
+    /// called.
+    fn picture(&self, texture: u32, clut: u32) -> Option<String> {
+        let name = |object: u32| self.ccs.objects.get(object as usize).map(|o| o.name.as_str());
+        Some(picture_name(name(texture)?, name(clut)?))
+    }
+
+    /// The texture and the palette of the picture called `name`, if it has
+    /// the size of `texture`.
+    fn beside(&self, texture: u32, name: &str) -> Option<(u32, u32)> {
+        let of = self.texture(texture)?;
+        let like = |t: &&Texture| (t.width(0), t.height(0)) == (of.width(0), of.height(0));
+        let pairs = self.textures.iter().filter(like).flat_map(|t| self.cluts.keys().map(|&c| (t.object, c)));
+        // Two palettes may give one name: the lower, whatever the map's order.
+        let found = pairs.filter(|&(t, c)| self.picture(t, c).is_some_and(|n| n == name)).min();
+        if found.is_none() {
+            tracing::warn!("no picture {name} of that size beside {:?}", self.picture(texture, of.clut));
+        }
+        found
+    }
+
+    /// The levels of `texture` painted as `p` says; left as they are when
+    /// what they are to be unlike is not there.
+    fn paint(&self, p: &Paint, texture: u32, levels: &mut [Vec<u8>]) {
+        let Some(name) = &p.unlike else {
+            levels.iter_mut().for_each(|l| p.over(l, None));
+            return;
+        };
+        let other = self.beside(texture, name).and_then(|(t, c)| self.levels(t, c, levels.len() > 1));
+        for (l, o) in levels.iter_mut().zip(other.iter().flat_map(|(.., o)| o)) {
+            p.over(l, Some(o));
+        }
+    }
+
+    /// Its levels: the first alone, or all the file has.
+    fn levels(&self, texture: u32, clut: u32, all: bool) -> Option<(u32, u32, Vec<Vec<u8>>)> {
+        let t = self.texture(texture)?;
+        let c = self.cluts.get(&clut).or_else(|| self.cluts.get(&t.clut))?;
+        let many = if all { t.levels.len() } else { 1 };
+        let levels: Vec<_> = (0..many).map_while(|l| t.rgba(c, l).ok()).collect();
+        (!levels.is_empty()).then(|| (t.width(0), t.height(0), levels))
     }
 }
 
@@ -67,6 +111,8 @@ pub struct Assets {
     warm: Option<Receiver<(String, Arc<File>)>>,
     /// Not the game's: what to draw in its textures' place.
     pictures: Pictures,
+    /// Not the game's: its textures in other colours.
+    paints: Paints,
 }
 
 /// A member's bytes read as a file.
@@ -97,7 +143,14 @@ fn warm(archive: Arc<Archive>) -> Receiver<(String, Arc<File>)> {
 
 impl Assets {
     pub fn new(archive: Arc<Archive>) -> Self {
-        Assets { archive, overlay: None, files: HashMap::new(), warm: None, pictures: Pictures::default() }
+        Assets {
+            archive,
+            overlay: None,
+            files: HashMap::new(),
+            warm: None,
+            pictures: Pictures::default(),
+            paints: Paints::default(),
+        }
     }
 
     pub fn archive(&self) -> &Arc<Archive> {
@@ -134,6 +187,19 @@ impl Assets {
         self.pictures = pictures;
     }
 
+    pub(crate) fn set_paints(&mut self, paints: Paints) {
+        self.paints = paints;
+    }
+
+    /// The texture and the palette of `f` drawn for `texture` and `clut`,
+    /// and how: the rules' word on that picture.
+    fn painted(&self, f: &File, texture: u32, clut: u32) -> (u32, u32, Option<&Paint>) {
+        let paint = (!self.paints.is_empty()).then(|| self.paints.get(&f.picture(texture, clut)?)).flatten();
+        let instead = paint.and_then(|p| f.beside(texture, p.instead.as_ref()?));
+        let (texture, clut) = instead.unwrap_or((texture, clut));
+        (texture, clut, paint)
+    }
+
     /// Whether a frame waits for the pictures it draws.
     pub(crate) fn waits_for_pictures(&self) -> bool {
         self.pictures.waits
@@ -145,10 +211,12 @@ impl Assets {
         let Pictures { packs, doublings, .. } = self.pictures.clone();
         let texels = image.rgba.get(..image.width as usize * image.height as usize * 4)?;
         if !packs.is_empty() {
-            let objects = &self.file(stem)?.ccs.objects;
-            let name = |object: u32| objects.get(object as usize).map(|o| o.name.as_str());
-            let crc = texture::crc(texels, image.width);
-            if let Some(path) = packs.find(&picture_name(name(texture)?, name(clut)?), crc) {
+            let f = self.file(stem)?;
+            let (texture, clut, paint) = self.painted(&f, texture, clut);
+            // The checksum is of the disc's own colours.
+            let own = paint.is_some_and(Paint::recolours).then(|| f.levels(texture, clut, false)).flatten();
+            let crc = texture::crc(own.as_ref().map_or(texels, |(.., own)| &own[0]), image.width);
+            if let Some(path) = packs.find(&f.picture(texture, clut)?, crc) {
                 return Some(Stand::Picture(path.clone()));
             }
         }
@@ -200,18 +268,14 @@ impl Assets {
     /// ones down to 1x1.
     pub fn image(&mut self, stem: &str, texture: u32, clut: u32, smaller: bool) -> Option<Image> {
         let f = self.file(stem)?;
-        let t = f.texture(texture)?;
-        let c = f.cluts.get(&clut).or_else(|| f.cluts.get(&t.clut))?;
-        let (width, height) = (t.width(0), t.height(0));
-        let levels = if smaller {
-            let own = (0..t.levels.len()).map_while(|l| t.rgba(c, l).ok()).collect::<Vec<_>>();
-            if own.is_empty() {
-                return None;
-            }
-            texture::mip_chain(width, height, own)
-        } else {
-            vec![t.rgba(c, 0).ok()?]
-        };
+        let (texture, clut, paint) = self.painted(&f, texture, clut);
+        let (width, height, mut levels) = f.levels(texture, clut, smaller)?;
+        if let Some(p) = paint {
+            f.paint(p, texture, &mut levels);
+        }
+        if smaller {
+            levels = texture::mip_chain(width, height, levels);
+        }
         Some(Image { width, height, levels: levels.len() as u32, rgba: levels.concat() })
     }
 }

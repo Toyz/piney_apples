@@ -728,7 +728,7 @@ impl Mode for Session {
     }
 
     fn looks(&self) -> piney_render::Looks {
-        self.looks
+        self.looks.clone()
     }
 
     fn session(&mut self) -> Option<&mut Session> {

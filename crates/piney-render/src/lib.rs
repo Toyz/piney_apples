@@ -8,6 +8,8 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+// Only what draws has pictures in the textures' place.
+#[cfg_attr(not(feature = "gpu"), expect(dead_code))]
 pub mod assets;
 #[cfg(feature = "gpu")]
 pub mod buffer;
@@ -18,6 +20,7 @@ pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
 mod packs;
+mod paint;
 #[cfg(feature = "gpu")]
 mod present;
 #[cfg(feature = "gpu")]
@@ -32,6 +35,7 @@ pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
 pub use packs::{Packs, Pictures, Shown, picture_name, pictures_of};
+pub use paint::{Paint, Paints};
 #[cfg(feature = "gpu")]
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]

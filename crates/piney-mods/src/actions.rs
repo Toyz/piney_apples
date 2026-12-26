@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use piney_rules::{Action, Breakable, Drawn, Look, MailText, Order, Reply};
+use piney_rules::{Action, Breakable, Drawn, Look, MailText, Order, Paint, Reply};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
@@ -72,7 +72,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 12] = [
+pub(crate) const FUNCTIONS: [Function; 13] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -118,6 +118,12 @@ pub(crate) const FUNCTIONS: [Function; 12] = [
         takes: 2,
         place: false,
         action: |v| of::<(Drawn, _)>(v).map(|(drawn, colour)| Action::Look(Look::Fog { drawn, colour })),
+    },
+    Function {
+        name: "picture",
+        takes: 2,
+        place: false,
+        action: |v| of::<(_, Paint)>(v).map(|(name, paint)| Action::Look(Look::Picture { name, paint })),
     },
     Function { name: "colour", takes: 1, place: false, action: |v| of(v).map(|(c,)| Action::Colour(c)) },
     Function { name: "reveal", takes: 1, place: true, action: |v| of(v).map(|(place,)| Action::Reveal(place)) },
@@ -264,6 +270,7 @@ mod tests {
             Action::MarkRead { .. } => "mark_read",
             Action::UseItem { .. } => "use_item",
             Action::Look(Look::Fog { .. }) => "fade",
+            Action::Look(Look::Picture { .. }) => "picture",
             Action::Colour(_) => "colour",
             Action::Reveal(_) => "reveal",
             Action::Infection(_) => "infection",
@@ -295,6 +302,10 @@ mod tests {
         assert_eq!(does("use_item", json!([13, 2])), Ok(Action::UseItem { cat: 13, id: 2 }));
         let fog = Look::Fog { drawn: Drawn::Added, colour: [0, 0, 0] };
         assert_eq!(does("fade", json!(["Added", [0, 0, 0]])), Ok(Action::Look(fog)));
+        let paint = Paint { hue: 120, unlike: Some("TEX_ctu1bodyc1".into()), ..Paint::default() };
+        let picture = Look::Picture { name: "TEX_ctu1body".into(), paint };
+        let given = json!(["TEX_ctu1body", { "hue": 120, "unlike": "TEX_ctu1bodyc1" }]);
+        assert_eq!(does("picture", given), Ok(Action::Look(picture)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
         assert_eq!(does("reveal", json!([3])), Ok(Action::Reveal(3)));
         assert_eq!(does("infection", json!([99])), Ok(Action::Infection(99)));

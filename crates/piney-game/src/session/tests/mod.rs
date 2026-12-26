@@ -6478,6 +6478,9 @@ mod keep_attacking;
 /// A wall in Kite's way, and the rule that lets him through.
 mod through_walls;
 
+/// What Kite wears, by the rule and by the story.
+mod kites_outfit;
+
 /// The game the same at a longer draw distance.
 mod far;
 
