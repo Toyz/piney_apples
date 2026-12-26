@@ -15,6 +15,7 @@ pub mod chat_msg;
 pub mod ctrl;
 pub mod dfcomp;
 pub mod disp;
+pub mod flute;
 pub mod items;
 pub mod menus;
 pub mod message;

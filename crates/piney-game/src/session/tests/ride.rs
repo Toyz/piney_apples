@@ -170,6 +170,11 @@ fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
 /// listed, OK). The frame the ride's start takes the menu, and the
 /// session's events so far.
 fn blow_flute(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) -> u32 {
+    blow_flute_for(s, pad, events, 0)
+}
+
+/// [`blow_flute`], the Grunty on row `row` picked where the flute lists them.
+pub(super) fn blow_flute_for(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>, row: i16) -> u32 {
     let mut f = 0u32;
     loop {
         f += 1;
@@ -190,7 +195,8 @@ fn blow_flute(s: &mut Session, pad: &mut Pad, events: &mut Vec<Event>) -> u32 {
                 (1, 1) if c.list().select < 2 => Buttons::DOWN,
                 (1, 1) => ok,
                 (6, 1) => ok,
-                // From Mutation the flute lists the Grunties: the first.
+                // From Mutation the flute lists the Grunties.
+                (6, 30) if c.list().select < row => Buttons::DOWN,
                 (6, 30) => ok,
                 _ => Buttons::NONE,
             }

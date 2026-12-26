@@ -1427,7 +1427,9 @@ window; else `DispMsg(0x100)` of "Please select the Grunty you would like
 to call." (the `$gp` word after `puccigusoCallWarnStr`). 31: the list
 back (disp 4, `x`, `y`, `select`, `my`), proccess 0. 35: the list back,
 then `ccUseItemRequest(plw, plw, 0xf0031, n)` for the chosen row's Grunty
-and the menu shut as Infection's call does.
+and the menu shut as Infection's call does. In the port the rule Later
+Grunties opens this list on the discs before it too
+([rules.md](../port/rules.md)).
 
 `ImportantItemMenuDisp` (0x005305d0): the tabbed window (`DispSquareTag`,
 the page's tag from `impItemMenuTag`) at (39, 96), the scroll bar, L1 / R1

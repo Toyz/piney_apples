@@ -2102,12 +2102,15 @@ impl World {
     /// menus, the save's count already down: the item's rules on the scene
     /// now, and the whole use as steps in the game's order, which the menu
     /// plays (its windows and waits) and hands back one at a time
-    /// ([`World::item_step`]). Nothing without Kite.
-    pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
+    /// ([`World::item_step`]). Nothing without Kite. `arg` is the flute's
+    /// Grunty, where the menu chose it: Japan's Vols. 1 and 2, whose flute
+    /// picks from the pens here, find it alone in them.
+    pub fn use_item(&mut self, target: usize, code: i32, arg: Option<i32>) -> Vec<piney_battle::rules::item::Step> {
         let Some(k) = self.combat.kite else { return Vec::new() };
         let parody = self.carry.state.save.u8(0x842b) != 0;
-        let grunties = self.pg_adult();
-        self.combat.use_item(&mut self.carry.state.main.gens, (k, target), (code, arg), parody, grunties)
+        let grunties = arg.map_or_else(|| self.pg_adult(), |kind| [Some(kind), None, None]);
+        let code = (code, arg.unwrap_or(0));
+        self.combat.use_item(&mut self.carry.state.main.gens, (k, target), code, parody, grunties)
     }
 
     /// The members' item uses since the last call (their AI's

@@ -62,6 +62,12 @@ pub enum Action {
     /// [`crate::hook::SkillsListed`]: the page lists these instead, from the
     /// top. Nothing is learned by it, and the save stays as it is.
     Skills(Vec<i32>),
+    /// [`crate::hook::FluteBlown`]: the player is asked which Grunty comes, as
+    /// from Mutation on.
+    AskGrunty,
+    /// [`crate::hook::FluteBlown`]: the Grunty of this kind comes, unasked, if
+    /// it is one that can.
+    Grunty(i32),
 }
 
 /// A change to how the port draws a frame.

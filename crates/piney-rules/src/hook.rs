@@ -79,6 +79,7 @@ hooks! {
     FieldLeft,
     AreaNamed,
     SkillsListed,
+    FluteBlown,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -767,4 +768,16 @@ pub struct SkillsListed {
     pub learned: Vec<i32>,
     /// How many Data Drains Kite has done.
     pub drained: i32,
+}
+
+/// Kite blows the Grunty Flute in a field where a Grunty he has raised can
+/// come. Kinds are 0 to 8, in the order of the Grunties' names. Actions:
+/// [`crate::Action::AskGrunty`], [`crate::Action::Grunty`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FluteBlown {
+    /// The kinds that can come, pen by pen: 1 to 3 of them.
+    pub grunties: Vec<i32>,
+    /// The game asks the player which: Mutation's flute on. Before that one
+    /// of them comes at random.
+    pub asks: bool,
 }

@@ -6489,6 +6489,7 @@ mod experience;
 
 /// What the Skills menu lists, and the rule that adds the later drains.
 mod later_drains;
+mod later_grunties;
 
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;

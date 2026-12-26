@@ -1268,7 +1268,7 @@ impl AreaMode {
 
     /// `ccUseItemRequest(plw, target, code, arg)` from the menus: its rules
     /// on the world now, its steps for the menu task.
-    fn use_item(&mut self, target: u32, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
+    fn use_item(&mut self, target: u32, code: i32, arg: Option<i32>) -> Vec<piney_battle::rules::item::Step> {
         let (Some(t), Some(k)) = (handle_index(&self.world, target), self.world.combat().kite) else {
             return Vec::new();
         };
@@ -1400,10 +1400,10 @@ impl AreaMode {
             for r in self.ui.take_requests() {
                 match r {
                     piney_fieldui::Request::UseItem { target, code } if self.ui.item_asked() => {
-                        asked = Some((target, code, 0));
+                        asked = Some((target, code, None));
                     }
                     piney_fieldui::Request::UseItemArg { target, code, arg } if self.ui.item_asked() => {
-                        asked = Some((target, code, arg));
+                        asked = Some((target, code, Some(arg)));
                     }
                     r => self.menu_request(r),
                 }
