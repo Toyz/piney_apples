@@ -64,10 +64,19 @@ pub struct FogParams {
     pub colour: [u8; 3],
 }
 
+/// Not the game's: the lights' draw distance before the first frame
+/// writes it.
+fn reach_one() -> f32 {
+    1.0
+}
+
 impl FogParams {
-    /// VU1's fog by depth as this `SetFog` leaves `ccDrawEnv`.
-    pub fn depth(&self) -> piney_render::DepthFog {
-        piney_render::DepthFog::set_fog(self.near, self.far, self.near_rate, self.far_rate, self.colour)
+    /// VU1's fog by depth as this `SetFog` leaves `ccDrawEnv`. Not the
+    /// game's: the port's draw distance moves `near` and `far` out with
+    /// it, the rates and the colour the fog's own.
+    pub fn depth(&self, reach: f32) -> piney_render::DepthFog {
+        let (near, far) = if reach == 1.0 { (self.near, self.far) } else { (self.near * reach, self.far * reach) };
+        piney_render::DepthFog::set_fog(near, far, self.near_rate, self.far_rate, self.colour)
     }
 }
 
@@ -91,12 +100,17 @@ pub struct TownLights {
     pub fog: Option<FogParams>,
     /// The disc whose code lights the group (its `CheckRange`s' `sqrt`).
     pub volume: Volume,
+    /// Not the game's: the port's draw distance multiplier as the camera
+    /// list carries it, written into the area's lights every frame (exactly
+    /// 1 the game unchanged, so it is not the save's to keep).
+    #[serde(default = "reach_one")]
+    pub reach: f32,
 }
 
 impl TownLights {
     /// [`TownLights::fog`] as VU1 fogs a model by depth.
     pub fn depth_fog(&self) -> Option<piney_render::DepthFog> {
-        self.fog.map(|f| f.depth())
+        self.fog.map(|f| f.depth(self.reach))
     }
 }
 
@@ -178,7 +192,14 @@ pub(crate) fn read_lights(file: &SceneFile, anim: usize, table: &[(i32, &str)], 
             out.push(l.at(256, &piney_data::vu0::UNIT));
         }
     }
-    Ok(TownLights { ambient: ambient.unwrap_or([0; 4]), lights: out, fog: None, volume, objects: Vec::new() })
+    Ok(TownLights {
+        ambient: ambient.unwrap_or([0; 4]),
+        lights: out,
+        fog: None,
+        volume,
+        objects: Vec::new(),
+        reach: 1.0,
+    })
 }
 
 /// A clump's models as `ccClump::Draw` draws them: each node's own
@@ -542,7 +563,7 @@ impl Town {
     /// The town's `SetFog` as VU1 fogs its buildings and objects (the sky,
     /// clouds and water have `SetFogSw(0)`).
     pub fn depth_fog(&self) -> draw::Fogging {
-        draw::Fogging::Depth(self.def.fog.depth())
+        draw::Fogging::Depth(self.def.fog.depth(self.core.lights.reach))
     }
 }
 
@@ -571,6 +592,7 @@ impl AreaMap for Town {
     /// `ROOTTOWN0n::Draw`: its def's steps, its pieces painted, its
     /// `ccEff`s and what its steps started handed back.
     fn disp(&mut self, cx: &mut Disp) {
+        self.core.lights.reach = cx.camera.list.reach();
         self.step(&MapView::of(cx.camera, cx.player, cx.odd), &mut cx.carried);
         for r in self.requests() {
             crate::systems::paint(cx.layers, cx.to_screen, &r, &mut cx.sprites);

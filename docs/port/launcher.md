@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 763
 ---
 
 # piney-apples, the player's launcher
@@ -463,6 +463,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
 | `minimap_scale` | Display | 0.5 to 1 by 0.05, a share of `hud_scale` | 1 | `--minimap-scale N` |
+| `draw_distance` | Display | 1 to 1.5 by 0.05 | 1 | `--draw-distance N` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
 | `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
 | `deflicker` | Display | `true` or `false` | false | `--deflicker` |
@@ -545,13 +546,20 @@ are read as `rule.dungeons_remember` and `rule.old_worlds` and written back so
 (`settings::RULE_ALIASES`). A setting reset is taken out of the
 file, so it takes its default.
 
+`draw_distance` scales how far off the world stays drawn: the people,
+enemies, objects and land, and the fog and distance softening with them,
+so nothing pops out of air the fog would have hidden. At 1 the distances
+are the game's own, bit for bit. Enemies past the game's own reach can
+be seen standing still before their AI wakes (a gameplay line the setting
+does not cross).
+
 **Who writes it.** The game's Option menus (the thirteen, whenever a menu
 changes one), F11 and Alt+Enter (`fullscreen`), the game's window as it
 closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `hud_scale`, `minimap_scale`, `vsync`, `fps_cap`, `deflicker`, the four
+`render_scale`, `hud_scale`, `minimap_scale`, `draw_distance`, `vsync`, `fps_cap`, `deflicker`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

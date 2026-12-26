@@ -193,24 +193,60 @@ impl CamId {
 /// `cameraList` and `camID`: the three cameras, the active one's number,
 /// and the disc's volume (its code's square root, [`CamList::get_rot`]).
 /// The default is three zeroed cameras on camera 1, Infection's.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CamList {
     tcam: Cam,
     bcam: Cam,
     ecam: Cam,
     id: CamId,
     volume: Volume,
+    /// Not the game's: the port's draw distance multiplier, how far off
+    /// the people, enemies, objects and land stay drawn, times the game's
+    /// own. Exactly 1 is the game unchanged; the port writes it again
+    /// every frame, so it is not the save's to keep.
+    #[serde(default = "reach_one")]
+    reach: f32,
+}
+
+/// The reach a save state written before it was is given: the game's own.
+fn reach_one() -> f32 {
+    1.0
+}
+
+impl Default for CamList {
+    fn default() -> Self {
+        CamList {
+            tcam: Cam::default(),
+            bcam: Cam::default(),
+            ecam: Cam::default(),
+            id: CamId::default(),
+            volume: Volume::default(),
+            reach: 1.0,
+        }
+    }
 }
 
 impl CamList {
     /// `ccThCamera`'s set-up (0x00160610): `changeCamera(1)`, `tcam` as
     /// made, and `ecam` and `bcam` copied from it (0x00160730-0x00160990).
     pub fn new(volume: Volume, tcam: Cam) -> Self {
-        CamList { bcam: tcam.clone(), ecam: tcam.clone(), tcam, id: CamId::Field, volume }
+        CamList { bcam: tcam.clone(), ecam: tcam.clone(), tcam, id: CamId::Field, volume, reach: 1.0 }
     }
 
     pub fn volume(&self) -> Volume {
         self.volume
+    }
+
+    /// Not the game's: the port's draw distance multiplier, 1 unless the
+    /// port set it.
+    pub fn reach(&self) -> f32 {
+        self.reach
+    }
+
+    /// Not the game's: the draw distance multiplier for the frames after
+    /// this one.
+    pub fn set_reach(&mut self, reach: f32) {
+        self.reach = reach;
     }
 
     /// `cameraList[n]`: entries 0 and 1 are both `tcam`.

@@ -483,6 +483,7 @@ impl Session {
                 let ui = a.ui_mut();
                 ui.hud_scale = self.hud.scale;
                 ui.minimap_scale = self.hud.minimap;
+                a.world_mut().set_draw_distance(self.hud.draw_distance);
                 a.set_sys_frames(self.sys_frames);
             }
             Stage::Desktop(d) => d.set_sys_frames(self.sys_frames),

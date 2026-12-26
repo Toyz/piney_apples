@@ -1535,7 +1535,8 @@ impl RtownPc {
     /// walking PCs' state `t`.
     pub fn step(&mut self, ctx: &mut NpcCtx, t: &mut TownPcs) {
         self.events.clear();
-        self.core.entry.routine(self.volume, &mut self.core.ch, ctx.player);
+        let reach = ctx.cams.reach();
+        self.core.entry.routine(self.volume, &mut self.core.ch, ctx.player, reach);
         self.main(ctx, t);
     }
 

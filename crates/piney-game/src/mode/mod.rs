@@ -530,11 +530,13 @@ impl Mode for TestCard {
 pub struct Hud {
     pub scale: f32,
     pub minimap: f32,
+    /// Not the game's: the visibility distances' multiplier.
+    pub draw_distance: f32,
 }
 
 impl Default for Hud {
     fn default() -> Hud {
-        Hud { scale: 1.0, minimap: 1.0 }
+        Hud { scale: 1.0, minimap: 1.0, draw_distance: 1.0 }
     }
 }
 

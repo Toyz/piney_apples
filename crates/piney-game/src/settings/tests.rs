@@ -164,6 +164,7 @@ disc_speed = 2.5 # a slow drive
     assert_eq!(s.main_volume(), 200);
     // The port's new settings were not in it: their defaults.
     assert_eq!(s.display().render_scale, 1);
+    assert_eq!(s.display().draw_distance, 1.0);
     assert!(s.display().vsync && !s.display().deflicker);
     // A menu's change stored: the hand-written line kept as it was, the
     // options written as numbers an older piney reads.
@@ -202,10 +203,23 @@ fn odd_values() {
 /// rest are handed back; the file is not touched.
 #[test]
 fn flags_override_the_file_for_the_run() {
-    let args = ["--iso", "x.iso", "--render-scale", "3", "--fullscreen", "--dvd", "--mute", "--voice", "jp"];
+    let args = [
+        "--iso",
+        "x.iso",
+        "--render-scale",
+        "3",
+        "--fullscreen",
+        "--draw-distance",
+        "1.25",
+        "--dvd",
+        "--mute",
+        "--voice",
+        "jp",
+    ];
     let (over, left) = cli::take(args.map(String::from)).unwrap();
     assert_eq!(left, ["--iso", "x.iso", "--mute"]);
     assert_eq!(over.get(Key::RenderScale), Value::Int(3));
+    assert_eq!(over.get(Key::DrawDistance), Value::Float(1.25));
     assert_eq!(over.get(Key::Fullscreen), Value::Bool(true));
     assert_eq!(over.disc_speed(), Some(crate::extra::dvd::DEFAULT_SPEED));
     assert_eq!(over.get(Key::Voice), Value::Int(0));
@@ -215,6 +229,7 @@ fn flags_override_the_file_for_the_run() {
     let file = Settings::read("render_scale = 2\nfullscreen = false\nhud_scale = 0.75\nvsync = false\n");
     let run = file.with(&over);
     assert_eq!(run.display().render_scale, 3);
+    assert_eq!(run.display().draw_distance, 1.25);
     assert!(run.display().fullscreen);
     assert_eq!(run.display().hud_scale, 0.75);
     assert!(!run.display().vsync);
@@ -435,10 +450,10 @@ fn settings_go_through_postcard() {
 #[test]
 fn the_minimap_takes_a_share_of_the_hud() {
     let mut s = Settings::default();
-    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 1.0, minimap: 1.0 });
+    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 1.0, minimap: 1.0, draw_distance: 1.0 });
     s.set(Key::HudScale, Value::Float(0.8));
     s.set(Key::MinimapScale, Value::Float(0.5));
-    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 0.8, minimap: 0.5 });
+    assert_eq!(s.display().hud(), crate::mode::Hud { scale: 0.8, minimap: 0.5, draw_distance: 1.0 });
     assert_eq!(Key::MinimapScale.setting().section, Section::Display);
 }
 

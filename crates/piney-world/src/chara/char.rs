@@ -305,7 +305,8 @@ impl Char {
     pub fn fade(&mut self, cams: &crate::camera::CamList, player: V4) -> bool {
         let cam = cams.active();
         let whole = !self.trans_dist || cam.kind == crate::camera::kind::EYE;
-        let b = FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN };
+        // Not the game's: the port's draw distance moves the far end and its fade out with it.
+        let b = FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN }.scaled(cams.reach());
         let f = CharFade::by_camera(cams.volume(), self.set_transparency, whole, |hide| {
             camera_transparency(cams.volume(), self.pos, player, cam.pos, cam.deg[1], b, hide)
         });

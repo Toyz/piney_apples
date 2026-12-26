@@ -363,7 +363,9 @@ impl Stage<'_> {
             p,
             c,
             cam.deg[1],
-            FadeBox { width, height, far, fade: len },
+            // Not the game's: the port's draw distance moves the far end
+            // and its fade out with it.
+            FadeBox { width, height, far, fade: len }.scaled(self.camera.list.reach()),
             hide,
         )
     }
@@ -456,6 +458,9 @@ impl World for Stage<'_> {
     fn camera_transparency(&mut self, pos: V4, width: BF, height: BF, far: BF, len: BF) -> BF {
         let mut hide = false;
         self.transparency(pos, width, height, far, len, &mut hide)
+    }
+    fn reach(&mut self) -> f32 {
+        self.camera.list.reach()
     }
     fn enemy_ccs(&mut self, who: usize, row: i32) {
         self.cast.enemy_ccs(who, row);

@@ -58,6 +58,7 @@ impl Clouds {
 impl MapSystem for Clouds {
     fn step(&mut self, hook: Hook, cx: &mut StepCx, _: &mut Others) {
         let (volume, v) = (cx.core.hits.volume, cx.view);
+        let reach = v.cams.reach();
         match hook {
             Hook::Start if !self.started && self.def.made == Made::FirstDraw => {
                 self.started = true;
@@ -70,7 +71,7 @@ impl MapSystem for Clouds {
                     c.step(volume, v.player, cx.carried.field_rand, &|_, _| 0);
                     let in_view =
                         crate::chara::char::check_camera_deg(c.pos, cloud::VIEW_DEG, v.cams.active(), v.player);
-                    if c.drawn(volume, v.player, in_view) {
+                    if c.drawn(volume, v.player, in_view, reach) {
                         cx.put(Kind::Clouds, Piece::Item(k));
                     }
                 }

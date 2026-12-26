@@ -1018,7 +1018,9 @@ pub fn routine(
     *o.pl_dist = geom::length_on(volume, p);
     let d = pi_limit(add(HALF_PI, atan2f(p[1], p[0])));
     *o.pl_dirc = d;
-    *o.disp_sw = le(*o.pl_dist, geom::k(7000.0));
+    // Not the game's: the port's draw distance moves the visibility switch
+    // out with the fades (the freeze below is the game's, untouched).
+    *o.disp_sw = le(*o.pl_dist, geom::k(7000.0 * world.reach()));
     if !le(*o.pl_dist, geom::k(10000.0)) {
         *o.freeze_flag = true;
         let keep = o.ent_root != -1 && o.ent_root != 0;

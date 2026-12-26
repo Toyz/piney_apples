@@ -217,6 +217,12 @@ fn fade(d: F, near: F, far: F, len: F) -> F {
     if ee::lt(d, near) { ONE } else { ee::div(ee::sub(far, d), len) }
 }
 
+/// Not the game's: a visibility distance `d` scaled by the port's draw
+/// distance (exactly the game's own at 1).
+fn scaled_bits(d: F, reach: f32) -> F {
+    if reach == 1.0 { d } else { (f32::from_bits(d) * reach).to_bits() }
+}
+
 impl FieldArea {
     /// [`FieldArea::with_world`] on server 0, not hacked.
     pub fn new(
@@ -391,6 +397,7 @@ impl FieldArea {
             fog: Some(fog_params(&scene.background.fog)),
             volume,
             objects: Vec::new(),
+            reach: 1.0,
         };
 
         let heights = crate::hit::Heights::Field(field.clone());
@@ -573,7 +580,9 @@ impl FieldArea {
         if let Some(p) = &mut o.play {
             p.forward(&file);
         }
-        o.alpha = fade(dist, OBJ_NEAR, OBJ_FAR, OBJ_FADE);
+        let r = self.core.lights.reach;
+        // Not the game's: the port's draw distance moves the fade out with it.
+        o.alpha = fade(dist, scaled_bits(OBJ_NEAR, r), scaled_bits(OBJ_FAR, r), scaled_bits(OBJ_FADE, r));
         o.disp = true;
         self.set_hit_matrix(k, pos);
         self.hit_enable(k);
@@ -589,7 +598,7 @@ impl FieldArea {
         let o = &mut self.objects[k];
         o.dist = dist;
         o.disp = true;
-        if !ee::le(dist, OBJ2_FAR) {
+        if !ee::le(dist, scaled_bits(OBJ2_FAR, self.core.lights.reach)) {
             o.disp = false;
             // Only a bare clump's hit is taken off here.
             if o.play.is_none() {
@@ -602,7 +611,9 @@ impl FieldArea {
         if let Some(p) = &mut o.play {
             p.forward(&file);
         }
-        o.alpha = fade(dist, OBJ2_NEAR, OBJ2_FAR, OBJ2_FADE);
+        let r = self.core.lights.reach;
+        // Not the game's: the port's draw distance moves the fade out with it.
+        o.alpha = fade(dist, scaled_bits(OBJ2_NEAR, r), scaled_bits(OBJ2_FAR, r), scaled_bits(OBJ2_FADE, r));
         let pos = o.pos;
         self.hit_enable(k);
         self.set_hit_matrix(k, pos);
@@ -670,10 +681,11 @@ impl FieldArea {
     /// the fog of each piece. With `step` false (the tasks asleep under a
     /// menu) everything is drawn as the last frame left it.
     pub fn draw(&mut self, layers: &mut Layers, to_screen: Mat4, player: V4, _eye: V4, step: bool) {
-        layers.older(0, depth_shades(self.core.hits.volume));
+        let reach = self.core.lights.reach;
+        layers.older(0, depth_shades(self.core.hits.volume, reach));
         // VU1 fogs each vertex by its depth (`SetFog` as the background
         // row gives it), the same for every piece.
-        let fog = depth_fog(&self.scene.background.fog);
+        let fog = depth_fog(&self.scene.background.fog, reach);
         let fog_at = |_: Vec3| fog;
         if step {
             self.drawn = self.step_objects(player);
@@ -749,8 +761,14 @@ impl FieldArea {
         // copy nearest the player (`FIELD_MESH::draw`'s and `FCOVER::Draw`'s
         // `sceVu0UnitMatrix` and `TransMatrix`), culled beyond 8,400 and
         // faded from 6,700 to 7,200 (covers within 7,200).
+        // Not the game's: the port's draw distance moves the culls and
+        // the fade out with it (the window's span is the game's own).
         let tile_fade = |d: f32| {
-            if d < field::FADE_FROM { 1.0 } else { ((field::COVER_RANGE - d) / 500.0).clamp(0.0, 1.0) }
+            if d < field::FADE_FROM * reach {
+                1.0
+            } else {
+                ((field::COVER_RANGE * reach - d) / (500.0 * reach)).clamp(0.0, 1.0)
+            }
         };
         let window = self.window();
         if let Some(model) = self.ground_model {
@@ -761,7 +779,7 @@ impl FieldArea {
                     continue;
                 }
                 let (pos, d) = Self::nearest(t.pos, player);
-                if d > field::TILE_RANGE {
+                if d > field::TILE_RANGE * reach {
                     continue;
                 }
                 let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(pos));
@@ -791,7 +809,7 @@ impl FieldArea {
                 continue;
             }
             let (pos, d) = Self::nearest(c.pos, player);
-            if d > field::COVER_RANGE {
+            if d > field::COVER_RANGE * reach {
                 continue;
             }
             let world = piney_data::vu0::to_mat4(&piney_data::vu0::translation(pos));
@@ -1018,6 +1036,7 @@ impl crate::area::AreaMap for FieldArea {
     /// `WORLD::Draw` and `DrawEffect`: the ground and objects round the
     /// centre, TOBJ's start once, the weather and background, their sprites.
     fn disp(&mut self, cx: &mut crate::area::Disp) {
+        self.core.lights.reach = cx.camera.list.reach();
         self.ofs = self.core.hits.center;
         let v = MapView::of(cx.camera, cx.player, cx.odd);
         self.draw(cx.layers, cx.to_screen, v.player, v.eye(), cx.awake);
@@ -1089,8 +1108,8 @@ pub fn active_layer(layer: i16) -> u8 {
 
 /// `ccDrawEnv::SetFog(near, far, 0, percent, colour)` as VU1 fogs each
 /// vertex by its depth.
-pub fn set_fog(fog: &field::Fog) -> piney_render::DepthFog {
-    fog_params(fog).depth()
+pub fn set_fog(fog: &field::Fog, reach: f32) -> piney_render::DepthFog {
+    fog_params(fog).depth(reach)
 }
 
 /// `WORLD::Init`'s `cc3d->SetFog(near, far, 0, percent, colour)`.
@@ -1107,9 +1126,11 @@ pub fn fog_params(fog: &field::Fog) -> crate::town::FogParams {
 /// softened with distance, not the characters or effects (docs/engine/field.md).
 /// Japan's Vol. 1 (InfJp SLPS_251.21:0x001957f8) reads the picture in blocks
 /// of 2, then 4 texels instead, at 0x30: `SetShade(2, 3000, 0x30808080)`.
-fn depth_shades(volume: Volume) -> Vec<piney_render::Cmd> {
+fn depth_shades(volume: Volume, reach: f32) -> Vec<piney_render::Cmd> {
     use piney_desktop::draw::noiz::{EffView, Sampling};
-    let (near, far) = (3000.0f32.to_bits(), 6000.0f32.to_bits());
+    // Not the game's: the port's draw distance moves the softening out
+    // with it (exactly the game's depths at 1).
+    let (near, far) = ((3000.0f32 * reach).to_bits(), (6000.0f32 * reach).to_bits());
     let shades = if volume.first() {
         [Sampling::shade(2, near, 0x3080_8080), Sampling::shade(4, far, 0x3080_8080)]
     } else {
@@ -1120,8 +1141,8 @@ fn depth_shades(volume: Volume) -> Vec<piney_render::Cmd> {
 }
 
 /// [`set_fog`] as a model's fog.
-pub fn depth_fog(fog: &field::Fog) -> draw::Fogging {
-    draw::Fogging::Depth(set_fog(fog))
+pub fn depth_fog(fog: &field::Fog, reach: f32) -> draw::Fogging {
+    draw::Fogging::Depth(set_fog(fog, reach))
 }
 
 impl crate::camera::Camera {

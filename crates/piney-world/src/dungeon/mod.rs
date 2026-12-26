@@ -644,6 +644,7 @@ impl crate::area::AreaMap for DungeonArea {
     /// none) with its doors' `ccSeOn3D`s, the room and `DrawEff`'s sprites,
     /// and `SetPathFindingMap` once the room entered is built.
     fn disp(&mut self, cx: &mut crate::area::Disp) {
+        self.core.lights.reach = cx.camera.list.reach();
         let player = cx.player;
         if cx.awake {
             let here = self.here(player);
@@ -1015,6 +1016,7 @@ impl DungeonArea {
             fog: Some(room_fog_params(fog)),
             volume,
             objects: Vec::new(),
+            reach: 1.0,
         };
         // The type's systems, as the constructor makes them (no draws of
         // fieldrand): WORLD_MAN's weather row and hack flag the lakes' sky
@@ -1501,7 +1503,7 @@ impl DungeonArea {
     /// VU1's fog by depth as the last `SetRoom` set it (`SetFog(near, far,
     /// 0, max, colour)`).
     fn room_depth_fog(&self) -> piney_render::DepthFog {
-        room_fog_params(&self.room_fog()).depth()
+        room_fog_params(&self.room_fog()).depth(self.core.lights.reach)
     }
 
     /// `WORLD_MAN::RoomSelect(f, i)`'s part in the dungeon (main 0x0019dca0):
