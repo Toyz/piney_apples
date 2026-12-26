@@ -732,18 +732,6 @@ pub struct LevelGained {
     pub at: Option<Place>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_hook_goes_by_its_name_in_small_letters() {
-        let names: Vec<String> = HookKind::ALL.iter().map(|k| k.name()).collect();
-        assert_eq!((names[0].as_str(), names[10].as_str()), ("dungeon_entered", "draw"));
-        assert!(names.iter().enumerate().all(|(i, n)| !names[..i].contains(n)));
-    }
-}
-
 /// The pages of the Skills menu, in its order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SkillPage {
@@ -803,4 +791,16 @@ pub struct SaddleButton {
     pub nose: Sought,
     /// The game has it look by itself: Outbreak's on.
     pub searches: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hook_goes_by_its_name_in_small_letters() {
+        let names: Vec<String> = HookKind::ALL.iter().map(|k| k.name()).collect();
+        assert_eq!((names[0].as_str(), names[10].as_str()), ("dungeon_entered", "draw"));
+        assert!(names.iter().enumerate().all(|(i, n)| !names[..i].contains(n)));
+    }
 }

@@ -21,7 +21,7 @@ fn comes(disc: &str, lines: &[&str]) -> Option<String> {
     }
     blow_flute_for(&mut s, &mut Pad::default(), &mut Vec::new(), 1);
     let calls = area(&s).calls().iter().map(|c| c.1.clone());
-    calls.filter(|c| c.starts_with("pucciguso")).last()
+    calls.rev().find(|c| c.starts_with("pucciguso"))
 }
 
 /// The flute asks on the discs whose own calls one at random, and brings the

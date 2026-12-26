@@ -57,20 +57,20 @@ mod tests {
     use crate::hook::{FluteBlown, SaddleButton, Sought};
     use crate::{Book, Config, Volume};
 
-    fn asked(lines: &[&str], hook: Hook) -> Vec<Action> {
+    fn asked(lines: &[&str], hook: &Hook) -> Vec<Action> {
         let (mut book, mut config) = (Book::default(), Config::default());
         for l in lines {
             config.apply_line(&format!("rule later_grunties {l}")).unwrap();
         }
         book.configure(&config);
         assert_eq!(book.listening(hook.kind()), lines.contains(&"on"), "off by default");
-        book.hook(Volume::Inf, &hook, &mut piney_data::save::SaveData::new())
+        book.hook(Volume::Inf, hook, &mut piney_data::save::SaveData::new())
     }
 
     /// It asks where the game would not, and leaves the flutes that ask alone.
     #[test]
     fn the_flute_asks_where_the_games_does_not() {
-        let blown = |lines: &[&str], asks| asked(lines, Hook::FluteBlown(FluteBlown { grunties: vec![0, 4], asks }));
+        let blown = |lines: &[&str], asks| asked(lines, &Hook::FluteBlown(FluteBlown { grunties: vec![0, 4], asks }));
         assert_eq!(blown(&["on"], false), [Action::AskGrunty]);
         assert_eq!(blown(&["on"], true), []);
         assert_eq!(blown(&["on", "choose off"], false), []);
@@ -80,8 +80,9 @@ mod tests {
     /// Each kind goes by its own nose, where the game sends none.
     #[test]
     fn they_search_where_the_games_do_not() {
-        let pushed =
-            |lines: &[&str], nose, searches| asked(lines, Hook::SaddleButton(SaddleButton { kind: 3, nose, searches }));
+        let pushed = |lines: &[&str], nose, searches| {
+            asked(lines, &Hook::SaddleButton(SaddleButton { kind: 3, nose, searches }))
+        };
         for nose in [Sought::Food, Sought::Dungeon, Sought::Portal] {
             assert_eq!(pushed(&["on"], nose, false), [Action::Search(nose)]);
             assert_eq!(pushed(&["on"], nose, true), []);
