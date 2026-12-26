@@ -126,12 +126,12 @@ impl Fine {
         }
     }
 
-    /// The next output sample, `input` the sound-data input's: the mix
-    /// [`Spu::sample`] makes, core 0 into core 1.
-    pub(crate) fn sample(&mut self, spu: &mut Spu, input: (i16, i16)) -> (i16, i16) {
+    /// The next output sample, `input` the sound-data input's and `own` the
+    /// player's own: the mix [`Spu::sample`] makes, core 0 into core 1.
+    pub(crate) fn sample(&mut self, spu: &mut Spu, input: (i16, i16), own: [f32; 2]) -> (i16, i16) {
         let mut wet = [[0.0f32; 2]; 2];
         let volume = self.input.towards(input_volume(spu));
-        let mut mix = [f32::from(input.0) * volume[0], f32::from(input.1) * volume[1]];
+        let mut mix = [f32::from(input.0) * volume[0] + own[0], f32::from(input.1) * volume[1] + own[1]];
         let ram = &spu.ram;
         for (k, (voice, ear)) in spu.voices.iter_mut().zip(&mut self.ears).enumerate() {
             if !voice.active() {

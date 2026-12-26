@@ -169,7 +169,7 @@ impl Launcher {
             (Some(text), _) => (text, theme::muted_light()),
             (None, Some(b)) => (b.text.clone(), if b.tone == Tone::Bad { theme::warn() } else { theme::muted_light() }),
             (None, None) => {
-                let text = "Rules and textures made by players. A mod put into the mods folder is read when piney apples starts.";
+                let text = "Rules, textures and sounds made by players. A mod put into the mods folder is read when piney apples starts.";
                 (text.to_string(), theme::muted_light())
             }
         };
@@ -298,6 +298,10 @@ pub(super) fn mod_row(i: u8) -> AnyElement {
         .when(!line.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(colour).child(line)))
         .when(m.textures.is_some(), |d| {
             let where_set = "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).";
+            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
+        })
+        .when(m.sounds.is_some(), |d| {
+            let where_set = "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound).";
             d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
         })
         .into_any_element()

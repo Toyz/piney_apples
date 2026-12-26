@@ -10,7 +10,7 @@ use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
 use crate::ahead::{BLOCK, Mixing};
 use crate::mixer::lock;
-use crate::sinc::{Kernel, TAPS};
+use crate::sinc::Resampler;
 use crate::{AudioBackend, Mixer, RATE};
 
 pub struct Output {
@@ -22,26 +22,17 @@ pub struct Output {
 }
 
 /// The mixer's 48 kHz stereo at the device's own rate.
-struct Resampler {
-    rate: u32,
-    /// How far past the middle of `past` the next frame is, in 1/`rate` of a
-    /// sample.
-    phase: u64,
-    /// Each side's last samples.
-    past: [[f32; TAPS]; 2],
-    kernel: Kernel,
-}
+struct AtRate(Option<Resampler>);
 
-impl Resampler {
-    fn new(rate: u32) -> Resampler {
-        let kernel = Kernel::new(f64::from(RATE) / f64::from(rate));
-        Resampler { rate, phase: 0, past: [[0.0; TAPS]; 2], kernel }
+impl AtRate {
+    fn new(rate: u32) -> AtRate {
+        AtRate((rate != RATE).then(|| Resampler::new(RATE, rate)))
     }
 
     /// `out` filled with what `render` makes, at most [`BLOCK`] frames.
     fn fill(&mut self, mut render: impl FnMut(&mut [i16]), out: &mut [[f32; 2]]) {
         let float = |s: i16| f32::from(s) / 32768.0;
-        if self.rate == RATE {
+        let Some(resampler) = &mut self.0 else {
             let mut samples = [0i16; 2 * BLOCK];
             let samples = &mut samples[..2 * out.len()];
             render(samples);
@@ -49,21 +40,16 @@ impl Resampler {
                 *frame = s.map(float);
             }
             return;
-        }
-        let rate = u64::from(self.rate);
+        };
         for frame in out {
-            while self.phase >= rate {
-                self.phase -= rate;
+            *frame = loop {
+                if let Some(made) = resampler.next() {
+                    break made;
+                }
                 let mut next = [0i16; 2];
                 render(&mut next);
-                for (past, s) in self.past.iter_mut().zip(next) {
-                    past.copy_within(1.., 0);
-                    past[TAPS - 1] = float(s);
-                }
-            }
-            let part = self.phase as f32 / rate as f32;
-            *frame = self.past.each_ref().map(|past| self.kernel.at(past, part));
-            self.phase += u64::from(RATE);
+                resampler.push(next.map(float));
+            };
         }
     }
 }
@@ -110,10 +96,10 @@ where
     B: AudioBackend,
 {
     let channels = config.channels as usize;
-    let mut resampler = Resampler::new(config.sample_rate);
+    let mut at_rate = AtRate::new(config.sample_rate);
     let render = move |block: &mut [[f32; 2]]| {
         let mut mixer = lock(&mixer);
-        resampler.fill(|samples| mixer.render(samples), block);
+        at_rate.fill(|samples| mixer.render(samples), block);
     };
     let (mixing, mut ready) = Mixing::start(config.sample_rate, render).map_err(OutputError::Thread)?;
     let stream = device
@@ -181,13 +167,14 @@ impl Output {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sinc::TAPS;
 
     /// A tone at the rates devices have is that tone, half a kernel later.
     #[test]
     fn a_tone_at_the_devices_rate() {
         let tone = |seconds: f64| (seconds * 3000.0 * std::f64::consts::TAU).sin() * 0.5;
         for rate in [44_100, 88_200, 96_000, 192_000] {
-            let mut resampler = Resampler::new(rate);
+            let mut at_rate = AtRate::new(rate);
             let mut n = 0;
             let mut out = Vec::new();
             for _ in 0..100 {
@@ -199,12 +186,10 @@ mod tests {
                         n += 1;
                     }
                 };
-                resampler.fill(render, &mut block);
+                at_rate.fill(render, &mut block);
                 out.extend(block);
             }
-            // The first frame out is as far before the first sample as the
-            // kernel's newer half is long, and one more: none was read yet.
-            let late = (TAPS / 2 + 1) as f64 / f64::from(RATE);
+            let late = (TAPS / 2) as f64 / f64::from(RATE);
             let wrong = out.iter().enumerate().skip(200).map(|(n, [l, r])| {
                 assert_eq!(*l, -*r);
                 (f64::from(*l) - tone(n as f64 / f64::from(rate) - late)).abs()

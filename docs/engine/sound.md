@@ -1259,6 +1259,18 @@ The reverb is the SPU2's. It costs about 2 % of a processor core, against
 A device with a rate other than 48 kHz gets either sound through the same
 kernel (`output.rs`).
 
+## Recordings in the music's place
+
+Not the PS2's. A mod's recordings ([sounds.md](../port/sounds.md)) are added to
+the mix after core 0's voices and input (`AudioBackend::sample`'s `own`), dry,
+at the volume of the port or the input they stand for. A synthesizer port whose
+sequence has one works out its voices' volumes from 0 (`Synth::unheard`), and
+everything else of it goes on. `midi::Course` runs a sequence through on its own
+once, in under half a millisecond, to know where it ends, where it goes back to and when it
+reaches a position. On the discs there are 120 different sequences (114 on
+Japan's Vol. 1, 119 on its Vol. 2), the same ones on all, 69 s long on average;
+3 of them end.
+
 ## From the mixer to the device
 
 The game's thread, headless renders and save states use the mixer behind a

@@ -21,6 +21,9 @@ pub trait AudioBackend: Regs + Default + Clone + Send + 'static {
     /// The sound-data input's volume, 0..0x7fff a side.
     fn set_input_volume(&mut self, left: u16, right: u16);
 
+    /// What [`AudioBackend::set_input_volume`] set.
+    fn input_volume(&self) -> (u16, u16);
+
     /// The effects on, starting from silence, or off.
     fn set_reverb(&mut self, on: bool);
 
@@ -31,6 +34,7 @@ pub trait AudioBackend: Regs + Default + Clone + Send + 'static {
     /// Whether any voice is still to be heard.
     fn sounding(&self) -> bool;
 
-    /// The next 48 kHz stereo sample, `input` the sound-data input's.
-    fn sample(&mut self, input: (i16, i16)) -> (i16, i16);
+    /// The next 48 kHz stereo sample, `input` the sound-data input's; `own`,
+    /// the player's own sounds, is added under the output's volume alone.
+    fn sample(&mut self, input: (i16, i16), own: [f32; 2]) -> (i16, i16);
 }

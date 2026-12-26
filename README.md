@@ -304,8 +304,8 @@ line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
 other settings (the renderer, rounder characters, render scale, picture
 shape, HUD size, minimap size, draw distance, smooth far textures, textures
-of mods, sharper textures, vsync, the frame rate cap) and the sound quality
-are on the Settings page too. The console changes all but the renderer, for the run only:
+of mods, sharper textures, vsync, the frame rate cap), the sound quality and
+the sounds of mods are on the Settings page too. The console changes all but the renderer, for the run only:
 `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
@@ -321,7 +321,8 @@ or `--renderer modern`).
 `enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
 clean. `sound modern` plays the same music, effects and voices with the treble
 the PS2's sound chip takes off, and turns the loudest passages down where the
-chip cuts them off; `sound classic` is the PS2's.
+chip cuts them off; `sound classic` is the PS2's. `mod_sounds off` plays the
+game's own music and voices where a mod has others.
 
 ## Saves, settings and logs
 
@@ -569,7 +570,10 @@ them and build on them. You do not have to patch a binary.
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:
-  [docs/port/textures.md](docs/port/textures.md).
+  [docs/port/textures.md](docs/port/textures.md). And it can bring sounds,
+  recordings (FLAC, Ogg, MP3 or WAV) played in place of the game's music and
+  voices; `--export-music` and `--export-voices` write yours out:
+  [docs/port/sounds.md](docs/port/sounds.md).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest

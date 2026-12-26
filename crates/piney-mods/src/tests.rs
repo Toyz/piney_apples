@@ -433,7 +433,7 @@ fn a_fault_is_said_and_nothing_registered() {
     begins(fault("api = 1\nname = ", ""), "mod.toml: line 2: ");
     begins(
         fault("api = 1\nname = \"M\"\nrule = []", ""),
-        "mod.toml: it has no [[rule]], and the mod no textures folder",
+        "mod.toml: it has no [[rule]], and the mod no textures or sounds folder",
     );
     begins(fault(&rule("colour = 1"), sound), "mod.toml: line 8: unknown field `colour`");
     let setting = "[[rule.setting]]\nname = \"n\"\nlabel = \"N\"\nhelp = \"n\"\n";

@@ -91,10 +91,14 @@ impl AudioBackend for Switched {
         self.spu.sounding()
     }
 
-    fn sample(&mut self, input: (i16, i16)) -> (i16, i16) {
+    fn input_volume(&self) -> (u16, u16) {
+        self.spu.input_volume()
+    }
+
+    fn sample(&mut self, input: (i16, i16), own: [f32; 2]) -> (i16, i16) {
         match &mut self.fine {
-            Some(fine) => fine.sample(&mut self.spu, input),
-            None => AudioBackend::sample(&mut self.spu, input),
+            Some(fine) => fine.sample(&mut self.spu, input, own),
+            None => AudioBackend::sample(&mut self.spu, input, own),
         }
     }
 }

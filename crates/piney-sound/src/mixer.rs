@@ -101,6 +101,7 @@ impl<B: AudioBackend> Mixer<B> {
     /// The engine a save state held in place of this one, heard as this one.
     pub(crate) fn restore(&mut self, mut engine: Engine<B>) {
         engine.spu.set_modern(self.modern);
+        engine.set_recordings(self.engine.recordings().cloned());
         self.engine = engine;
     }
 
@@ -161,7 +162,7 @@ impl<B: AudioBackend> Aside<B> {
                 self.port0.clear();
                 self.synth.tick(&mut self.spu);
             }
-            let (l, r) = self.spu.sample((0, 0));
+            let (l, r) = self.spu.sample((0, 0), [0.0; 2]);
             frame[0] = frame[0].saturating_add(l);
             frame[1] = frame[1].saturating_add(r);
         }

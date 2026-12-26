@@ -716,6 +716,7 @@ mod tests {
                 "load_state_key",
                 "memory",
                 "minimap_scale",
+                "mod_sounds",
                 "mod_textures",
                 "pad_log",
                 "pads",

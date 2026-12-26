@@ -17,10 +17,10 @@ pub mod settings;
 mod sound;
 
 use crate::extra::{
-    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, states, webp,
+    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
@@ -29,6 +29,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_input::{Buttons, Pad, Raw};
 use piney_render::{Assets, Gpu, Pcrtc, Presenter, Renderer};
+use piney_sound::own::Recordings;
 use piney_world::area::SceneTarget;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -326,6 +327,11 @@ impl App {
                     audio.set_modern(self.run.modern_sound());
                 }
             }
+            Key::ModSounds => {
+                if let Some(audio) = &self.audio {
+                    audio.set_recordings(recordings(&self.run));
+                }
+            }
             Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_pictures(render::pictures(&self.screen, false));
@@ -516,7 +522,7 @@ impl App {
         // The launcher's sound goes before the game's opens.
         self.audio = None;
         if !self.mute {
-            self.audio = open_audio(&path, self.run.modern_sound());
+            self.audio = open_audio(&path, &self.run);
         }
         self.console.set_fonts(console_fonts(&path, &booted.archive));
         self.archive = booted.archive;
@@ -1530,11 +1536,22 @@ fn boot(o: &Options) -> Result<Booted, String> {
     Ok(Booted { archive, volume, mode })
 }
 
-/// The sound for the disc at `path`, or None (said why).
-fn open_audio(path: &std::path::Path, modern: bool) -> Option<Audio> {
+/// The mods' own sounds, for a run that takes them.
+fn recordings(run: &settings::Settings) -> Arc<Recordings> {
+    let mods = piney_mods::loaded().iter().filter(|_| run.get(Key::ModSounds).as_bool());
+    let found = Recordings::of(mods.filter_map(|m| m.sounds.as_ref()));
+    if !found.is_empty() {
+        tracing::info!("sounds of the mods' own: {}", found.len());
+    }
+    Arc::new(found)
+}
+
+/// The sound for the disc at `path` as `run` has it, or None (said why).
+fn open_audio(path: &std::path::Path, run: &settings::Settings) -> Option<Audio> {
     match Audio::open(path) {
         Ok(a) => {
-            a.set_modern(modern);
+            a.set_modern(run.modern_sound());
+            a.set_recordings(recordings(run));
             if a.is_silent() {
                 tracing::warn!("no sound: {}", a.silent_reason.as_deref().unwrap_or("no output device"));
             }
@@ -1707,6 +1724,34 @@ fn import_saves(
     Ok(format!("imported into {}: {}{kept}", dst.display(), list.join(", ")))
 }
 
+/// What a mod's author is given to begin from ([`export`], [`sounds`]), and
+/// a texture pack made for an emulator as a mod ([`convert`]).
+enum Make {
+    Textures(PathBuf),
+    Music(PathBuf),
+    Voices(PathBuf),
+    Converted(PathBuf),
+}
+
+impl Make {
+    /// Made from `discs` as the command line's settings have it, `mods` its
+    /// mods folder: where it is and what was done.
+    fn of(self, discs: &[PathBuf], run: &Settings, mods: Option<&Path>) -> Result<(PathBuf, String), String> {
+        let done = match &self {
+            Make::Textures(dir) => export::textures(discs, dir),
+            Make::Music(dir) => sounds::music(discs, dir, run.modern_sound()),
+            Make::Voices(dir) => sounds::voices(discs, dir, run.get(Key::Voice).as_bool()),
+            Make::Converted(pack) => {
+                let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
+                let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
+                return Ok((dir, done.to_string()));
+            }
+        };
+        let (Make::Textures(dir) | Make::Music(dir) | Make::Voices(dir) | Make::Converted(dir)) = self;
+        Ok((dir, done?.to_string()))
+    }
+}
+
 /// A pad log's first lines: the build, then the gamepads.
 fn log_header(pads: &piney_controls::Pads) -> String {
     format!("{}\n{}", launcher::version(), pads.describe())
@@ -1734,8 +1779,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut over = settings::Settings::default();
     let mut pad_log: Option<String> = None;
     let mut mods: Option<PathBuf> = None;
-    let mut export_textures: Option<PathBuf> = None;
-    let mut convert_textures: Option<PathBuf> = None;
+    let mut making: Option<Make> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -1807,8 +1851,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--mute" => mute = true,
             "--pad-log" => pad_log = args.next(),
             "--mods" => mods = args.next().map(PathBuf::from),
-            "--export-textures" => export_textures = args.next().map(PathBuf::from),
-            "--convert-textures" => convert_textures = args.next().map(PathBuf::from),
+            "--export-textures" => making = args.next().map(|dir| Make::Textures(dir.into())),
+            "--convert-textures" => making = args.next().map(|pack| Make::Converted(pack.into())),
+            "--export-music" => making = args.next().map(|dir| Make::Music(dir.into())),
+            "--export-voices" => making = args.next().map(|dir| Make::Voices(dir.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1849,6 +1895,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!(
                     "--convert-textures PACK: the folder PACK, a texture pack made for an emulator (PNG and DDS files), as a mod of its name, each picture for the texture it looks like, then done"
                 );
+                println!(
+                    "--export-music DIR: the discs' music as FLAC files in DIR, under the names a mod's own recordings would have, then done (with --sound modern, as that plays it); files there already are left alone"
+                );
+                println!("--export-voices DIR: the same for the voice lines, in the language of --voice");
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
                     "--webp OUT.webp [--webp-from F] [--webp-every N] [--webp-quality Q]: the frames from F on (every Nth, lossy at Q, 80) as one animated WebP; runs headless like --shot (--shot OUT.webp does the same); a loose stream with no --frames records once through"
@@ -1942,26 +1992,6 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // read; a build's discs hold their own. A build's every disc, though one
     // volume plays: the card's saves are listed by each volume's tables.
     let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
-    // --export-textures and --convert-textures: a mod's pictures from the
-    // discs', or from a pack made for an emulator, then done.
-    let exported = export_textures.map(|dir| export::textures(&playing, &dir).map(|done| (dir, done.to_string())));
-    let converted = convert_textures.map(|pack| {
-        let mods = mods.clone().or_else(|| Some(piney_data::home::places()?.mods()));
-        let (dir, done) = convert::pack(&playing, &pack, &mods.ok_or("there is no folder for mods")?)?;
-        Ok((dir, done.to_string()))
-    });
-    if let Some(done) = exported.or(converted) {
-        return match done {
-            Ok((dir, done)) => {
-                println!("{}: {done}", dir.display());
-                ExitCode::SUCCESS
-            }
-            Err(e) => {
-                tracing::error!("{e}");
-                ExitCode::from(1)
-            }
-        };
-    }
     // Every disc named first: a later volume's data is made with
     // Infection's beside it, whichever comes first or has its data.
     let mut cx = piney_build::Gen::new();
@@ -1997,6 +2027,20 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             tracing::error!("{e}");
             return ExitCode::from(1);
         }
+    }
+    // What a mod is made from, then done.
+    if let Some(making) = making {
+        let done = making.of(&playing, &over, mods.as_deref());
+        return match done {
+            Ok((dir, done)) => {
+                println!("{}: {done}", dir.display());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::error!("{e}");
+                ExitCode::from(1)
+            }
+        };
     }
     let mut disc = match crate::open_disc(&iso) {
         Ok(d) => d,
@@ -2441,7 +2485,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             Err(e) => tracing::error!("{e}"),
         }
     }
-    let audio = if mute { None } else { open_audio(&iso, run.modern_sound()) };
+    let audio = if mute { None } else { open_audio(&iso, &run) };
     let bindings = settings::keys::bindings(&run);
     let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
     let fast = fast::FastForward::new(fast::Config::of(&run));

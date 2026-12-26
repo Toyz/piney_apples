@@ -72,6 +72,52 @@ pub struct Sequencer {
     fill: [usize; STREAMS],
 }
 
+/// How a sequence runs when nothing stops it, in samples at 48 kHz.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Course {
+    /// Where it ends, or first goes back.
+    pub end: usize,
+    /// Where it goes back to, for one that goes on for good.
+    pub back: Option<usize>,
+    /// The position at each tick up to `end`.
+    positions: Vec<u32>,
+}
+
+impl Course {
+    /// The most looked at, half an hour: the longest on the discs is three
+    /// minutes.
+    const MOST: usize = 1800 * 1_000_000 / crate::TICK_US as usize;
+
+    /// The sequence `seq` has loaded, played through once.
+    pub fn of(seq: &Sequencer) -> Course {
+        let mut seq = seq.clone();
+        seq.stop();
+        seq.reset();
+        seq.play();
+        let mut positions = Vec::new();
+        let mut back = None;
+        while seq.playing() && positions.len() < Course::MOST {
+            let last = positions.last().copied().unwrap_or(0);
+            seq.tick();
+            if seq.position < last {
+                back = positions.iter().position(|&p| p >= seq.position).map(Course::samples);
+                break;
+            }
+            positions.push(seq.position);
+        }
+        Course { end: Course::samples(positions.len()), back, positions }
+    }
+
+    fn samples(ticks: usize) -> usize {
+        (ticks as u64 * crate::TICK_US * u64::from(crate::RATE) / 1_000_000) as usize
+    }
+
+    /// When it reaches `position`.
+    pub fn reached(&self, position: u32) -> usize {
+        Course::samples(self.positions.partition_point(|&p| p < position))
+    }
+}
+
 impl Default for Sequencer {
     fn default() -> Self {
         Sequencer::new()
@@ -111,6 +157,11 @@ impl Sequencer {
             out: Vec::new(),
             fill: [0; STREAMS],
         }
+    }
+
+    /// The `.sq` it has loaded.
+    pub fn data(&self) -> &[u8] {
+        &self.sq
     }
 
     fn u8(&self, p: usize) -> Option<u8> {

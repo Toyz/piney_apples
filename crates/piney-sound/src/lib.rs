@@ -10,14 +10,18 @@
 #![forbid(unsafe_code)]
 
 mod ahead;
+mod alone;
 mod audio;
 mod backend;
 pub mod driver;
 mod engine;
+pub mod flac;
 pub mod hsyn;
 pub mod midi;
 mod mixer;
 pub mod output;
+pub mod own;
+pub mod recording;
 pub mod regs;
 pub mod scene;
 pub mod se3d;
@@ -28,6 +32,7 @@ pub mod sinc;
 pub mod stream;
 pub mod wav;
 
+pub use alone::Piece;
 pub use audio::{Audio, AudioState, OtherVolume, PgBgm};
 pub use backend::AudioBackend;
 pub use driver::{AreaMusic, BgmPlan, BgmWorld, SqContext, WATER_TOWN, bgm_plan, setup_context};

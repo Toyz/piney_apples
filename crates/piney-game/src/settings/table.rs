@@ -69,6 +69,7 @@ pub enum Key {
     BgmVolume,
     SoundOutput,
     Sound,
+    ModSounds,
     Voice,
     Vibration,
     ControllerType,
@@ -452,7 +453,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 82] = [
+pub const TABLE: [Setting; 83] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -695,6 +696,18 @@ pub const TABLE: [Setting; 82] = [
         "Classic plays as the PS2's sound chip does. Modern keeps the treble the chip takes off, and turns loud music down where the chip cuts it off.",
     )
     .flags(&[Flag::Words("--sound", &[("classic", I(0)), ("modern", I(1))])])
+    .live(),
+    // Not the game's: a mod's folder may hold recordings.
+    Setting::new(
+        Key::ModSounds,
+        "mod_sounds",
+        Section::Sound,
+        Switch,
+        ON,
+        "Sounds of mods",
+        "Play the recordings the mods in the mods folder bring in place of the game's own music and voices.",
+    )
+    .flags(&[Flag::Set("--no-mod-sounds", OFF)])
     .live(),
     Setting::new(
         Key::Voice,

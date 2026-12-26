@@ -15,6 +15,7 @@ use piney_data::volume::Revision;
 use crate::driver::{self, Command, Driver, SqContext, VoiceCmd};
 use crate::engine::{Engine, Input, Samples, Stream};
 use crate::mixer::{Hold, Mixer, Pace, lock};
+use crate::own::{Recordings, track_sum};
 use crate::se3d::{self, Listener, NoteSe};
 use crate::{AudioBackend, Error, Result, output, scene, seword, stream};
 
@@ -145,6 +146,12 @@ impl<B: AudioBackend> Audio<B> {
     /// ([`AudioBackend::set_modern`]).
     pub fn set_modern(&self, on: bool) {
         lock(&self.mixer).set_modern(on);
+    }
+
+    /// A player's own sounds in place of the game's from now on, those that
+    /// play now too; [`Recordings::default`] for none.
+    pub fn set_recordings(&self, from: Arc<Recordings>) {
+        lock(&self.mixer).engine.set_recordings(Some(from));
     }
 
     fn run<R>(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>) -> R) -> R {
@@ -513,13 +520,15 @@ impl<B: AudioBackend> Audio<B> {
         let path = self.iso.as_ref().ok_or_else(|| Error::NotFound("the disc image".into()))?;
         let volume = self.snd.volume();
         let read = |&t: &usize| BgmPcm::read(&mut Iso::open(path)?, volume, t);
-        let pcm = Samples::Track(KeyedSync::made_by(track, read)?);
+        let pcm = KeyedSync::made_by(track, read)?;
+        // Summed while the mixer goes on: a track is 20 MB.
+        let recordings = self.engine().recordings().is_some();
+        let sum = recordings.then(|| track_sum(&pcm));
         let mut e = self.engine();
         let vol = if volume.revision() < Revision::Inf { 0x7fff } else { ((0x7fff * e.driver.bgm_vol) >> 8) as u16 };
-        e.spu.set_input_volume(vol, vol);
         // SEWORDS's bgmPlay would refuse while a line streams; nothing that
         // plays BGM.BIN is ported yet, so the track takes the channel.
-        e.input = Some(Input::Bgm(Stream { pcm, pos: 0, looped }));
+        e.play_track(pcm, sum, vol, looped);
         Ok(())
     }
 
@@ -532,6 +541,7 @@ impl<B: AudioBackend> Audio<B> {
         let mut e = self.engine();
         if matches!(e.input, Some(Input::Bgm(_))) {
             e.input = None;
+            e.own.stream_stop();
         }
     }
 
@@ -541,6 +551,7 @@ impl<B: AudioBackend> Audio<B> {
     pub fn movie_stream(&self, pcm: Pcm) {
         let mut e = self.engine();
         e.spu.set_input_volume(0x7fff, 0x7fff);
+        e.own.stream_stop();
         e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false }));
     }
 
@@ -553,7 +564,10 @@ impl<B: AudioBackend> Audio<B> {
         e.spu.set_input_volume(0x7fff, 0x7fff);
         match &mut e.input {
             Some(Input::Bgm(Stream { pcm: Samples::Queued(q), looped: false, .. })) => q.append(pcm),
-            _ => e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false })),
+            _ => {
+                e.own.stream_stop();
+                e.input = Some(Input::Bgm(Stream { pcm: Samples::Queued(pcm), pos: 0, looped: false }));
+            }
         }
     }
 
@@ -564,6 +578,7 @@ impl<B: AudioBackend> Audio<B> {
         e.spu.set_input_volume(0, 0);
         if matches!(e.input, Some(Input::Bgm(_))) {
             e.input = None;
+            e.own.stream_stop();
         }
     }
 

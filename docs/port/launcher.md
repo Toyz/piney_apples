@@ -478,6 +478,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `main_volume`, `se_volume`, `bgm_volume` | Sound | 0 to 256 by 8 (the Sound page's 32 steps) | 256 | |
 | `sound_output` | Sound | 1 stereo, 0 mono | 1 | |
 | `sound` | Sound | 0 classic, 1 modern ([sound.md](../engine/sound.md#modern-sound)) | 0 | `--sound classic` or `modern` |
+| `mod_sounds` | Sound | `true` or `false` ([sounds.md](sounds.md)) | true | `--no-mod-sounds` |
 | `voice` | Sound | 1 English, 0 Japanese | 1 | `--voice en` or `jp` |
 | `vibration` | Controls | 1 on, 0 off | 1 | |
 | `controller_type` | Controls | 0 to 3: A-1, A-2, B-1, B-2 | 0 | |
@@ -569,7 +570,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `sound`, the four
+`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `sound`, `mod_sounds`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no
@@ -638,7 +639,8 @@ Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
 read as the launcher starts: **Open mods folder**
 (`piney-apples-data/mods`, made when it is not there), then each mod with its
 name, version, author and line over its rules' rows. One that brings textures
-([textures.md](textures.md)) says so in a line of its own. A mod that could not be
+([textures.md](textures.md)) or sounds ([sounds.md](sounds.md)) says so in a
+line of its own. A mod that could not be
 loaded says "Not loaded:" and why in their place.
 
 **Add PCSX2 texture pack** beside it asks for a pack's folder and makes a mod

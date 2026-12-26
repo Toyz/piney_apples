@@ -147,6 +147,9 @@ game depends only on the cores; which backend runs is a setting.
 3. **A modern mixer.** Done (worklog 785): a band-limited kernel in place of
    the SPU2's Gaussian table and to the device's own rate, a limiter on the
    master. Left: volumes of their own for voices and ambience.
+   A mod can bring music and voices of its own (worklog 786,
+   docs/port/sounds.md). Left: single samples in place of the sound
+   effects'.
 4. **The sequencer stays the game's.** The MIDI sequencer and the
    synthesizer's note, envelope and pitch logic keep the game's timing and
    values (that is what is checked against the IOP modules); only how a

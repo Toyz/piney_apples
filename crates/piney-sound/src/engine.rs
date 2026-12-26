@@ -2,6 +2,8 @@
 //! SNDBASE.IRX's commands and tick over the sequencers and the synthesizer,
 //! SEWORDS.IRX's channel, and the backend that plays what they write.
 
+use std::sync::Arc;
+
 use piney_data::keyed::KeyedSync;
 use piney_data::pcm::Pcm;
 use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
@@ -11,6 +13,7 @@ use crate::AudioBackend;
 use crate::driver::{Command, Driver, VoiceCmd};
 use crate::hsyn::Synth;
 use crate::midi::Sequencer;
+use crate::own::{Own, Recordings, track_sum};
 use crate::seword::Word;
 use crate::{MUSIC_SPU_BASE, RATE, SE_SPU_ADDR, TICK_US};
 
@@ -70,6 +73,9 @@ pub struct Engine<B> {
     play_type: i32,
     music: Option<KeyedSync<Bank>>,
     pub(crate) input: Option<Input>,
+    /// The player's own sounds in place of the game's; no save state's.
+    #[serde(skip)]
+    pub(crate) own: Own,
     clock: Ticker,
     pub ticks: u64,
 }
@@ -119,6 +125,7 @@ impl<B: AudioBackend> Engine<B> {
             play_type: 0,
             music: None,
             input: None,
+            own: Own::default(),
             clock: Ticker::default(),
             ticks: 0,
         }
@@ -148,26 +155,58 @@ impl<B: AudioBackend> Engine<B> {
                         self.synth.all_sound_off(port, &mut self.spu);
                         self.synth.set_volume(port, 0);
                     }
-                    for (s, f) in self.seq.iter_mut().zip(&mut self.play_flag) {
-                        s.stop();
-                        *f = false;
-                    }
+                    self.stop_all();
                 }
                 Command::Seq(i) => self.set_seq(i),
                 Command::Play(n) => {
                     self.seq[n].play();
                     self.play_flag[n] = true;
+                    self.own.play(n, &self.seq[n]);
                 }
-                Command::Stop(n) => {
-                    self.seq[n].stop();
-                    self.play_flag[n] = false;
-                }
+                Command::Stop(n) => self.stop(n),
                 // SNDBASE only prints the context.
                 Command::Area(_) => {}
                 Command::PlayType(t) => self.play_type = t,
                 Command::BgmChange => self.bgm_change(),
             }
         }
+    }
+
+    fn stop(&mut self, n: usize) {
+        self.seq[n].stop();
+        self.play_flag[n] = false;
+        self.own.stop(n);
+    }
+
+    fn stop_all(&mut self) {
+        (0..self.seq.len()).for_each(|n| self.stop(n));
+    }
+
+    /// The player's own sounds in place of the game's, `None` for none: from
+    /// here on, what plays taken up where it is.
+    pub(crate) fn set_recordings(&mut self, from: Option<Arc<Recordings>>) {
+        let same = match (self.own.from(), &from) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        if same {
+            return;
+        }
+        self.own.set(from, &self.seq);
+        let volume = self.spu.input_volume();
+        match &self.input {
+            Some(Input::Bgm(s)) => {
+                if let Samples::Track(t) = &s.pcm {
+                    self.own.stream(|| track_sum(t), volume, s.pos / 2, s.looped);
+                }
+            }
+            Some(Input::Voice(w)) => self.own.stream(|| w.sum(), volume, w.taken(), false),
+            None => {}
+        }
+    }
+
+    pub(crate) fn recordings(&self) -> Option<&Arc<Recordings>> {
+        self.own.from()
     }
 
     /// SNDBASE's `bgmChange` (0x7e4, command 0x130): with play type 0 or
@@ -188,6 +227,7 @@ impl<B: AudioBackend> Engine<B> {
         if self.seq[to].play_switch(true) {
             self.play_flag[to] = true;
         }
+        self.own.change(from, to, &self.seq[to]);
     }
 
     /// `wordPlay` (SEWORDS 0x2c74): refused while channel 0 has a file open
@@ -199,15 +239,33 @@ impl<B: AudioBackend> Engine<B> {
             return;
         }
         let Some(w) = data.and_then(|d| Word::open(d, v.size)) else { return };
-        self.spu.set_input_volume((v.vol >> 16) as u16, v.vol as u16);
+        let volume = ((v.vol >> 16) as u16, v.vol as u16);
+        self.spu.set_input_volume(volume.0, volume.1);
+        self.own.stream(|| w.sum(), volume, 0, false);
         self.input = Some(Input::Voice(w));
     }
 
     /// `sewordCmd(0x120, 0)` (SEWORDS `bgmFunc`): `BgmStop`, `BgmClose`,
     /// `BgmQuit`, `BgmSetVolumeDirect(0, 0)` - whatever channel 0 streams.
     fn channel_stop(&mut self) {
+        self.own.stream_stop();
+        self.channel_close();
+    }
+
+    fn channel_close(&mut self) {
         self.input = None;
         self.spu.set_input_volume(0, 0);
+    }
+
+    /// `wavPlay`'s track into channel 0 at `volume` a side, 0x7fff full;
+    /// `sum` what it is known by, asked for if there are recordings.
+    pub(crate) fn play_track(&mut self, track: KeyedSync<BgmPcm>, sum: Option<u32>, volume: u16, looped: bool) {
+        self.spu.set_input_volume(volume, volume);
+        self.own.stream_stop();
+        if let Some(sum) = sum {
+            self.own.stream(|| sum, (volume, volume), 0, looped);
+        }
+        self.input = Some(Input::Bgm(Stream { pcm: Samples::Track(track), pos: 0, looped }));
     }
 
     /// Whether channel 0 is streaming a voice line.
@@ -229,10 +287,8 @@ impl<B: AudioBackend> Engine<B> {
             self.synth.set_volume(port, 0);
         }
         // sqAllStop (SNDBASE 0x2db4).
-        for (s, f) in self.seq.iter_mut().zip(&mut self.play_flag) {
-            s.stop();
-            *f = false;
-        }
+        self.stop_all();
+        self.own.unload();
         let at = MUSIC_SPU_BASE + self.tables.commse[2];
         self.spu.load(at, bank.clone());
         self.music = Some(bank);
@@ -248,6 +304,7 @@ impl<B: AudioBackend> Engine<B> {
         self.synth.set_attr(i + 1, 0x2010);
         if let Some(sq) = bank.sequence(i) {
             self.seq[i].load(sq, i);
+            self.own.load(i, &self.seq[i]);
         }
     }
 
@@ -274,6 +331,7 @@ impl<B: AudioBackend> Engine<B> {
                 self.synth.input(p + 1, &m);
             }
         }
+        self.synth.unheard = std::array::from_fn(|port| port > 0 && self.own.stands_for(port - 1));
         self.synth.tick(&mut self.spu);
         self.ticks += 1;
     }
@@ -284,15 +342,20 @@ impl<B: AudioBackend> Engine<B> {
             if self.clock.sample() {
                 self.tick();
             }
-            let input = self.input_sample();
-            let (l, r) = self.spu.sample(input);
+            let mut input = self.input_sample();
+            if self.own.stands_for_the_input() {
+                input = (0, 0);
+            }
+            let own = self.own.sample(|port| self.synth.volume(port) as f32);
+            let (l, r) = self.spu.sample(input, own);
             frame[0] = l;
             frame[1] = r;
         }
     }
 
     /// Channel 0's next sample. A stream that has ended closes the channel
-    /// and sets the input volume to 0, as `loopEnd` does.
+    /// and sets the input volume to 0, as `loopEnd` does; a recording in its
+    /// place goes on to its own end.
     fn input_sample(&mut self) -> (i16, i16) {
         let v = match &mut self.input {
             None => return (0, 0),
@@ -309,7 +372,7 @@ impl<B: AudioBackend> Engine<B> {
             Some(Input::Voice(w)) => w.next_sample(),
         };
         v.unwrap_or_else(|| {
-            self.channel_stop();
+            self.channel_close();
             (0, 0)
         })
     }

@@ -7,7 +7,7 @@ use std::path::{Component, Path};
 use piney_rules::{Choice, Kind, Setting};
 use serde::Deserialize;
 
-use crate::{API, Fault, MANIFEST, TEXTURES};
+use crate::{API, Fault, MANIFEST, SOUNDS, TEXTURES};
 
 /// The largest a manifest or a script may be.
 pub(crate) const LARGEST: u64 = 1 << 20;
@@ -102,8 +102,8 @@ pub(crate) fn read(dir: &Path) -> Result<Said, Fault> {
     if said.api == 0 {
         return Err(Fault::Manifest(format!("api is {API}, not 0")));
     }
-    if said.rule.is_empty() && !dir.join(TEXTURES).is_dir() {
-        return Err(Fault::Manifest(format!("it has no [[rule]], and the mod no {TEXTURES} folder")));
+    if said.rule.is_empty() && ![TEXTURES, SOUNDS].iter().any(|own| dir.join(own).is_dir()) {
+        return Err(Fault::Manifest(format!("it has no [[rule]], and the mod no {TEXTURES} or {SOUNDS} folder")));
     }
     Ok(said)
 }

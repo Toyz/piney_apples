@@ -55,6 +55,50 @@ impl Kernel {
     }
 }
 
+/// Stereo sound at one rate made into another's: for each frame that goes in,
+/// those that come out. They come [`TAPS`] / 2 frames in later.
+pub(crate) struct Resampler {
+    from: u64,
+    to: u64,
+    /// How far the next frame out is past the middle of `past`, in 1/`to` of
+    /// a frame in; from `to` on, one more has to go in.
+    phase: u64,
+    /// Each side's last samples.
+    past: [[f32; TAPS]; 2],
+    kernel: Kernel,
+}
+
+impl Resampler {
+    pub(crate) fn new(from: u32, to: u32) -> Resampler {
+        let kernel = Kernel::new(f64::from(from) / f64::from(to));
+        Resampler { from: from.into(), to: to.into(), phase: to.into(), past: [[0.0; TAPS]; 2], kernel }
+    }
+
+    /// One more frame in, when [`Resampler::next`] has none left.
+    pub(crate) fn push(&mut self, new: [f32; 2]) {
+        self.phase -= self.to;
+        self.lead(new);
+    }
+
+    /// One in that lets none out: the first few, for sound whose first frame
+    /// out is to be its first in.
+    pub(crate) fn lead(&mut self, new: [f32; 2]) {
+        for (past, s) in self.past.iter_mut().zip(new) {
+            past.copy_within(1.., 0);
+            past[TAPS - 1] = s;
+        }
+    }
+
+    /// The next frame out, None until another goes in.
+    pub(crate) fn next(&mut self) -> Option<[f32; 2]> {
+        let part = self.phase as f32 / self.to as f32;
+        (self.phase < self.to).then(|| {
+            self.phase += self.from;
+            self.past.each_ref().map(|past| self.kernel.at(past, part))
+        })
+    }
+}
+
 fn sinc(x: f64) -> f64 {
     let x = x * std::f64::consts::PI;
     if x.abs() < 1e-9 { 1.0 } else { x.sin() / x }

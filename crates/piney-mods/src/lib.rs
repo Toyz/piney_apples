@@ -39,6 +39,9 @@ pub const MANIFEST: &str = "mod.toml";
 /// The folder in it for pictures in place of the game's textures.
 pub const TEXTURES: &str = "textures";
 
+/// The folder in it for recordings in place of the game's sounds.
+pub const SOUNDS: &str = "sounds";
+
 /// A mod of the mods folder, loaded or not.
 #[derive(Debug)]
 pub struct Mod {
@@ -54,6 +57,9 @@ pub struct Mod {
     /// Its folder of pictures for the game's textures (docs/port/textures.md),
     /// if it has one and is sound.
     pub textures: Option<PathBuf>,
+    /// Its folder of recordings for the game's sounds (docs/port/sounds.md),
+    /// likewise.
+    pub sounds: Option<PathBuf>,
     pub fault: Option<Fault>,
 }
 
@@ -71,6 +77,9 @@ impl std::fmt::Display for Mod {
                 }
                 if self.textures.is_some() {
                     write!(f, ", textures")?;
+                }
+                if self.sounds.is_some() {
+                    write!(f, ", sounds")?;
                 }
                 Ok(())
             }
@@ -139,6 +148,7 @@ fn one(dir: &Path, folder: String) -> Mod {
         about: String::new(),
         rules: Vec::new(),
         textures: None,
+        sounds: None,
         fault: None,
     };
     let read = manifest::read(dir).and_then(|said| {
@@ -150,7 +160,10 @@ fn one(dir: &Path, folder: String) -> Mod {
         Ok(rules.iter().map(|r| r.manifest()).collect())
     });
     match read {
-        Ok(rules) => (m.rules, m.textures) = (rules, Some(dir.join(TEXTURES)).filter(|t| t.is_dir())),
+        Ok(rules) => {
+            let own = |folder| Some(dir.join(folder)).filter(|d| d.is_dir());
+            (m.rules, m.textures, m.sounds) = (rules, own(TEXTURES), own(SOUNDS));
+        }
         Err(fault) => m.fault = Some(fault),
     }
     m
