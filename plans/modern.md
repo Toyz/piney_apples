@@ -131,9 +131,11 @@ game depends only on the cores; which backend runs is a setting.
 
 ## Sound
 
-1. **No lock in the callback.** The game thread sends commands over a
-   lock-free queue; the audio thread owns the mixer. No allocation on the
-   audio thread (rust-cleanup.md section 5 has the current ones).
+1. **No lock in the callback** (done, worklog 784). A thread of its own
+   renders the mixer ahead into a ring, and the device's callback only
+   copies from it. The game keeps its lock on the mixer: save states, the
+   answers the game waits for and the tests all use it at once, which a
+   queue of commands would have to be asked back for.
 2. **Decode once.** ADPCM samples decoded to PCM when a bank loads, cached;
    streams (BGM.BIN, voices, the movies' sound) decoded on a worker thread
    ahead of playback.

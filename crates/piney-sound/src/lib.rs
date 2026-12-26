@@ -9,6 +9,7 @@
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
+mod ahead;
 mod audio;
 mod backend;
 pub mod driver;

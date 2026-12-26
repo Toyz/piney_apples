@@ -1,58 +1,62 @@
-//! Playing the mixer through the default output device with cpal. The
-//! callback locks the mixer, renders 48 kHz stereo and resamples it
-//! linearly to the device's rate and channel count. With no device (CI, no
-//! sound server) there is no stream and nothing fails: the game goes on in
-//! silence.
+//! Playing the mixer through the default output device with cpal: rendered
+//! ahead on a thread of its own ([`crate::ahead`]), the device's callback
+//! laying what is ready out for its channels. With no device (CI, no sound
+//! server) there is no stream and nothing fails: the game goes on in silence.
 
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
+use crate::ahead::{BLOCK, Mixing};
+use crate::mixer::lock;
 use crate::{AudioBackend, Mixer, RATE};
 
 pub struct Output {
+    // The callback ends before the thread that feeds it.
     _stream: cpal::Stream,
+    _mixing: Mixing,
     pub rate: u32,
     pub channels: u16,
 }
 
 /// Linear resampling of the mixer's 48 kHz stereo to `rate`.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Resampler {
     rate: u32,
     /// Position between `prev` and `next` in 1/rate steps of 48 kHz time.
     phase: u64,
-    prev: (i16, i16),
-    next: (i16, i16),
-    scratch: Vec<i16>,
+    prev: [i16; 2],
+    next: [i16; 2],
 }
 
 impl Resampler {
-    fn fill<B: AudioBackend>(&mut self, mixer: &Mutex<Mixer<B>>, frames: usize, mut put: impl FnMut(usize, f32, f32)) {
-        let Ok(mut mixer) = mixer.lock() else { return };
+    fn new(rate: u32) -> Resampler {
+        Resampler { rate, phase: 0, prev: [0; 2], next: [0; 2] }
+    }
+
+    fn fill<B: AudioBackend>(&mut self, mixer: &mut Mixer<B>, out: &mut [[f32; 2]]) {
         if self.rate == RATE {
-            self.scratch.resize(2 * frames, 0);
-            mixer.render(&mut self.scratch);
-            for i in 0..frames {
-                put(i, self.scratch[2 * i] as f32 / 32768.0, self.scratch[2 * i + 1] as f32 / 32768.0);
+            let mut samples = [0i16; 2 * BLOCK];
+            let samples = &mut samples[..2 * out.len()];
+            mixer.render(samples);
+            for (frame, s) in out.iter_mut().zip(samples.as_chunks::<2>().0) {
+                *frame = s.map(|s| f32::from(s) / 32768.0);
             }
             return;
         }
-        let mut one = [0i16; 2];
-        for i in 0..frames {
+        for frame in out {
             // phase counts in units of 1/(rate) of an input sample.
-            while self.phase >= self.rate as u64 {
-                self.phase -= self.rate as u64;
+            while self.phase >= u64::from(self.rate) {
+                self.phase -= u64::from(self.rate);
                 self.prev = self.next;
-                mixer.render(&mut one);
-                self.next = (one[0], one[1]);
+                mixer.render(&mut self.next);
             }
             let t = self.phase as f32 / self.rate as f32;
-            let l = self.prev.0 as f32 + (self.next.0 as f32 - self.prev.0 as f32) * t;
-            let r = self.prev.1 as f32 + (self.next.1 as f32 - self.prev.1 as f32) * t;
-            put(i, l / 32768.0, r / 32768.0);
-            self.phase += RATE as u64;
+            *frame = std::array::from_fn(|side| {
+                let [a, b] = [self.prev, self.next].map(|s| f32::from(s[side]));
+                (a + (b - a) * t) / 32768.0
+            });
+            self.phase += u64::from(RATE);
         }
     }
 }
@@ -64,6 +68,8 @@ pub enum OutputError {
     /// The device takes samples in a form the port does not make.
     Format(SampleFormat),
     Device(cpal::Error),
+    /// No thread to mix on.
+    Thread(std::io::Error),
 }
 
 impl std::fmt::Display for OutputError {
@@ -72,6 +78,7 @@ impl std::fmt::Display for OutputError {
             OutputError::NoDevice => write!(f, "no output device"),
             OutputError::Format(s) => write!(f, "unsupported sample format {s}"),
             OutputError::Device(e) => write!(f, "{e}"),
+            OutputError::Thread(e) => write!(f, "{e}"),
         }
     }
 }
@@ -80,7 +87,8 @@ impl std::error::Error for OutputError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             OutputError::Device(e) => Some(e),
-            _ => None,
+            OutputError::Thread(e) => Some(e),
+            OutputError::NoDevice | OutputError::Format(_) => None,
         }
     }
 }
@@ -89,20 +97,21 @@ fn build<T, B>(
     device: &cpal::Device,
     config: StreamConfig,
     mixer: Arc<Mutex<Mixer<B>>>,
-) -> Result<cpal::Stream, OutputError>
+) -> Result<(cpal::Stream, Mixing), OutputError>
 where
     T: SizedSample + FromSample<f32>,
     B: AudioBackend,
 {
     let channels = config.channels as usize;
-    let mut rs = Resampler { rate: config.sample_rate, phase: 0, prev: (0, 0), next: (0, 0), scratch: Vec::new() };
+    let mut resampler = Resampler::new(config.sample_rate);
+    let render = move |block: &mut [[f32; 2]]| resampler.fill(&mut lock(&mixer), block);
+    let (mixing, mut ready) = Mixing::start(config.sample_rate, render).map_err(OutputError::Thread)?;
     let stream = device
         .build_output_stream(
             config,
             move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-                let frames = data.len() / channels.max(1);
                 data.fill(T::from_sample(0.0f32));
-                rs.fill(&mixer, frames, |i, l, r| {
+                ready.take(data.len() / channels.max(1), |i, [l, r]| {
                     let frame = &mut data[i * channels..(i + 1) * channels];
                     match channels {
                         1 => frame[0] = T::from_sample((l + r) * 0.5),
@@ -118,7 +127,7 @@ where
         )
         .map_err(OutputError::Device)?;
     stream.play().map_err(OutputError::Device)?;
-    Ok(stream)
+    Ok((stream, mixing))
 }
 
 impl Output {
@@ -146,7 +155,7 @@ impl Output {
         let format = chosen.sample_format();
         let config: StreamConfig = chosen.into();
         let (rate, channels) = (config.sample_rate, config.channels);
-        let stream = match format {
+        let (stream, mixing) = match format {
             SampleFormat::F32 => build::<f32, B>(&device, config, mixer),
             SampleFormat::I16 => build::<i16, B>(&device, config, mixer),
             SampleFormat::I32 => build::<i32, B>(&device, config, mixer),
@@ -154,6 +163,7 @@ impl Output {
             SampleFormat::F64 => build::<f64, B>(&device, config, mixer),
             other => Err(OutputError::Format(other)),
         }?;
-        Ok(Output { _stream: stream, rate, channels })
+        tracing::debug!("sound at {rate} Hz, {channels} channels, {:?} frames at a time", stream.buffer_size().ok());
+        Ok(Output { _stream: stream, _mixing: mixing, rate, channels })
     }
 }

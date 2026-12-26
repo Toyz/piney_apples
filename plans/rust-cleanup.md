@@ -771,7 +771,7 @@ and the shadow volumes, not listed here, cost more than all the rest.
   cloned per AI decision; `Scene::view` clones a `Char`.
 - Streams: `Scene::world` recursive, not memoised; two clones per model draw.
 - Audio: the cpal callback allocates under the engine mutex, which the game
-  thread takes on every sound call.
+  thread takes on every sound call. (done, worklog 784)
 - Data: `Archive::find` allocates about 2k strings per lookup (about 1M in a
   stream's warm-up); `Manifest::find` per disc read; each movie frame hashed
   in full and re-uploaded; the event-call log grows without bound.
