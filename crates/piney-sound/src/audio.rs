@@ -73,9 +73,7 @@ impl<B: AudioBackend> Audio<B> {
     pub fn from_snddata(snd: SndData) -> Result<Audio<B>> {
         let tables = snd.tables();
         let se = KeyedSync::made_by(BankKey::Common, |k| snd.bank(k))?;
-        let mut mixer = Mixer::new(se, tables);
-        mixer.engine.driver.set_voice(piney_data::tables::voice::of(snd.volume()));
-        mixer.engine.driver.volume = snd.volume();
+        let mixer = Mixer::new(se, tables, snd.volume());
         Ok(Audio {
             mixer: Arc::new(Mutex::new(mixer)),
             snd,

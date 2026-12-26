@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use piney_data::keyed::KeyedSync;
 use piney_data::sound::{Bank, Tables};
+use piney_data::volume::Volume;
 
 use crate::AudioBackend;
 use crate::driver;
@@ -45,9 +46,9 @@ pub enum Pace {
 }
 
 impl<B: AudioBackend> Mixer<B> {
-    pub(crate) fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables) -> Mixer<B> {
+    pub(crate) fn new(se_bank: KeyedSync<Bank>, tables: &'static Tables, volume: Volume) -> Mixer<B> {
         Mixer {
-            engine: Engine::new(se_bank.clone(), tables),
+            engine: Engine::new(se_bank.clone(), tables, volume),
             holds: 0,
             aside: None,
             se_bank,

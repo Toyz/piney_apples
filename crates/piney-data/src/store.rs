@@ -380,10 +380,32 @@ pub fn disc(v: Volume) -> Option<PathBuf> {
     DISCS.lock().unwrap()[v].clone()
 }
 
-/// Whether volume `v`'s tables can be had: its disc registered, or the
-/// tools' copy there.
+/// Where volume `v`'s tables are to be read: its registered disc, or the
+/// tools' copy while no disc is registered at all. A player has no such
+/// copy, so once a disc plays, a volume that is not beside it has no
+/// tables here either (worklog 766).
+fn source(v: Volume) -> Option<Source> {
+    let discs = DISCS.lock().unwrap();
+    match &discs[v] {
+        Some(disc) => Some(Source::Disc(disc.clone())),
+        None if discs.values().all(Option::is_none) => Some(Source::Work(work_tables(v))),
+        None => None,
+    }
+}
+
+/// See [`source`].
+enum Source {
+    Disc(PathBuf),
+    Work(PathBuf),
+}
+
+/// Whether volume `v`'s tables can be had ([`source`]).
 pub fn has_tables(v: Volume) -> bool {
-    DISCS.lock().unwrap()[v].is_some() || work_tables(v).is_dir()
+    match source(v) {
+        Some(Source::Disc(_)) => true,
+        Some(Source::Work(dir)) => dir.is_dir(),
+        None => false,
+    }
 }
 
 /// The repository's `work/` (this crate is `crates/piney-data`).
@@ -406,19 +428,23 @@ pub fn work_image(v: Volume) -> PathBuf {
 
 /// A group's file for a volume.
 fn bytes(v: Volume, name: &str) -> Result<Vec<u8>> {
-    let path = format!("{TABLES_DIR}/{name}.bin");
-    let disc = DISCS.lock().unwrap()[v].clone();
-    if let Some(d) = disc {
-        let read = crate::iso::Iso::open(&d).and_then(|mut iso| iso.read_path(&path));
-        return read.map_err(|e| Error::NotFound(format!("{} {path}: {e}", d.display())));
+    match source(v) {
+        Some(Source::Disc(d)) => {
+            let path = format!("{TABLES_DIR}/{name}.bin");
+            let read = crate::iso::Iso::open(&d).and_then(|mut iso| iso.read_path(&path));
+            read.map_err(|e| Error::NotFound(format!("{} {path}: {e}", d.display())))
+        }
+        Some(Source::Work(dir)) => {
+            let file = dir.join(format!("{name}.bin"));
+            std::fs::read(&file).map_err(|e| {
+                Error::NotFound(format!(
+                    "{}: {e}: {v}'s tables are made by `cargo run --release -p piney-gen -- gen` (the tools' and checks' copy) or by piney-build",
+                    file.display()
+                ))
+            })
+        }
+        None => Err(Error::NotFound(format!("{name}: {v}'s disc is not among those in use"))),
     }
-    let file = work_tables(v).join(format!("{name}.bin"));
-    std::fs::read(&file).map_err(|e| {
-        Error::NotFound(format!(
-            "{}: {e}: {v}'s tables are made by `cargo run --release -p piney-gen -- gen` (the tools' and checks' copy) or by piney-build",
-            file.display()
-        ))
-    })
 }
 
 /// Volume `v`'s values of group `T`, read from its file.

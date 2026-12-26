@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766
 ---
 
 # piney-apples, the player's launcher
@@ -675,9 +675,10 @@ are left as they were. The window does not close while it writes.
 
 The save directories are named by the discs' own tables (`mcDirName`), so
 the launcher registers the build's discs with the store whenever it reads
-the build (`Library::reload_build`, `store::use_disc`); without that the
-names would come from the tools' `work/`, which a player does not have
-(worklog 637). Only the parts built are recognised.
+the build (`Library::reload_build`, `store::use_disc`). From then on only
+registered discs have tables: the tools' copy in `work/`, which a player
+does not have, no longer answers for the others (worklogs 637, 766). Only
+the parts built are recognised.
 
 ## Saves
 

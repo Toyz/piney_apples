@@ -157,8 +157,7 @@ fn check(path: &std::path::Path, fixture: &str) {
     for line in fixture.lines().filter(|l| l.starts_with("seq ")) {
         let (head, want) = line.split_once(" | ").unwrap_or((line.trim_end_matches(" |"), ""));
         let want: Vec<String> = want.split("; ").filter(|s| !s.is_empty()).map(String::from).collect();
-        let mut d = Driver::new();
-        d.volume = volume;
+        let mut d = Driver::new(volume);
         let mut out = Vec::new();
         let mut world = World::default();
         let mut cursor = BgmCursor::default();

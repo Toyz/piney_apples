@@ -77,8 +77,7 @@ fn the_race_holds_channel_0_as_the_game_does() {
         if !piney_data::store::has_tables(volume) {
             continue;
         }
-        let mut d = Driver::new();
-        d.volume = volume;
+        let mut d = Driver::new(volume);
         let mut area = 0;
         let mut out = Vec::new();
         for step in steps.split('+') {
@@ -215,9 +214,7 @@ fn asked(volume: Volume, fixture: &str, iso: Option<PathBuf>) -> Asked {
             .collect();
         let mut f = head.splitn(3, ' ');
         let (lang, parody, steps) = (f.next().unwrap(), f.next().unwrap(), f.next().unwrap());
-        let mut d = Driver::new();
-        d.volume = volume;
-        d.set_voice(piney_data::tables::voice::of(volume));
+        let mut d = Driver::new(volume);
         d.voice_english = lang == "1";
         d.parody = parody == "1";
         let mut out = Vec::new();
@@ -293,7 +290,7 @@ fn a_word_outside_its_table_does_not_stick() {
         eprintln!("skipped: no tables");
         return;
     }
-    let mut d = Driver::new();
+    let mut d = Driver::new(piney_data::volume::Volume::Inf);
     d.voice_english = true;
     let mut out = Vec::new();
     d.words_play(false, 6, 2, 6, true);
@@ -490,11 +487,9 @@ fn mutation_mia_speaks_from_miae_once_talked_to() {
         eprintln!("skipped: no tables");
         return;
     }
-    let voice = piney_data::tables::voice::of(Volume::Mut);
     let tables = piney_data::sound::tables_of(Volume::Mut);
     let heard = |english: bool, talk: i8, group: i32, msg: i32| {
-        let mut d = Driver::new();
-        d.set_voice(voice);
+        let mut d = Driver::new(Volume::Mut);
         d.voice_english = english;
         d.talk_num[1] = talk;
         assert!(d.voice_request(group, msg), "group {group} message {msg}");
@@ -505,7 +500,7 @@ fn mutation_mia_speaks_from_miae_once_talked_to() {
             other => panic!("{other:?}"),
         }
     };
-    let alt = voice.field.iter().find(|g| g.group == -30).unwrap().alt.unwrap();
+    let alt = piney_data::tables::voice::of(Volume::Mut).field.iter().find(|g| g.group == -30).unwrap().alt.unwrap();
     assert_eq!(heard(true, 1, -30, 3), ("VOICE_E/MIAE.BIN", alt.rows[0].ofs));
     assert_eq!(heard(true, 0, -30, 3).0, "VOICE_E/PARTY_E.BIN");
     assert_eq!(heard(false, 1, -30, 3).0, "VOICE/PARTY.BIN");

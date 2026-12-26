@@ -200,9 +200,7 @@ fn the_driver_sends_what_japans_vol_1_sends() {
 
 /// A driver for `volume`'s disc.
 fn driver(volume: Volume) -> Driver {
-    let mut d = Driver::new();
-    d.volume = volume;
-    d
+    Driver::new(volume)
 }
 
 /// Every line of `fixture` played on `volume`'s tables; the scenarios
