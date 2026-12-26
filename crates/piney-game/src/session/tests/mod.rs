@@ -6458,6 +6458,9 @@ mod fairy_orb;
 /// What the maps leave out, and the rule that shows the portals.
 mod map_drawn;
 
+/// The game the same at a longer draw distance.
+mod far;
+
 /// Mutation's area 43's story map (`EVENTAREA03`).
 mod area43;
 /// The enemies' weapon trails: a goblin's swing.

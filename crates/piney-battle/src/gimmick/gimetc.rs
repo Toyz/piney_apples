@@ -459,6 +459,9 @@ fn tail(cx: &mut Cx, who: usize, o: &mut EntryObj, etc: &mut Etc) {
         etc.scale[k] = mul(etc.scale0[k], etc.scale1[k]);
     }
     if !o.disp_sw || !etc.spirit_flag {
+        if etc.spirit_flag && super::seen_afar(cx, o, pos) {
+            cx.out.push(Out::EtcDraw { who, pos: etc.vpos, dirc: o.dirc, scale: etc.scale });
+        }
         return;
     }
     o.disp_sw = cx.world.camera_deg(pos, 0x3000);

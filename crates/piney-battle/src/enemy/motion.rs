@@ -1267,6 +1267,12 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// width, height, 7000, 600)`) times `setTransparency`; then
     /// `ccChar::Draw()`.
     pub fn disp_enemy(&mut self, me: usize) {
+        let matrix = self.draw_enemy(me);
+        self.e(me).anm_lw = matrix;
+    }
+
+    /// [`Motion::disp_enemy`]'s drawing, at the matrix it returns.
+    fn draw_enemy(&mut self, me: usize) -> M4 {
         let matrix = self.model_matrix(me);
         if self.en(me).ccs2_flag {
             let ch = &self.ai.scene.chars[me];
@@ -1277,7 +1283,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         }
         let set_transparency = self.en(me).set_transparency;
         self.call(me, Call::Draw { matrix, set_transparency });
-        self.e(me).anm_lw = matrix;
+        matrix
     }
 
     // The races ----------------------------------------------------------------
@@ -3536,6 +3542,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         self.anim_enemy(me);
         if self.en(me).disp_sw {
             self.disp_enemy(me);
+        } else if self.w.drawn_afar(self.en(me).pl_dist) {
+            self.draw_enemy(me);
         }
         self.exclusive(me);
         0

@@ -31,7 +31,7 @@ use piney_desktop::draw::layers::Layers;
 use piney_render::Fog;
 
 use crate::chara::body::Body;
-use crate::chara::char::CharFade;
+use crate::chara::char::Faded;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, Draw, EFF_LAYER, Target};
@@ -493,7 +493,7 @@ impl DrainEnemy {
 /// `->deg[1]`), the eye view (`checkCameraType() == 1`), the map's bounds
 /// (`WORLD_MAN`'s: a field or dungeon 0..48000) and whether this is a town
 /// (`game.area` 0).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
     pub player: V4,
     pub cam: V4,
@@ -501,6 +501,8 @@ pub struct Camera {
     pub eye: bool,
     pub bounds: [F; 4],
     pub town: bool,
+    /// Not the game's: the port's draw distance, 1 the game's own.
+    pub reach: f32,
     /// The disc's volume: its code's square root.
     pub volume: piney_data::volume::Volume,
 }
@@ -512,15 +514,8 @@ impl Camera {
     }
 
     /// `ccGetCameraTransparency(pos, width, height, far, fade, &hide)`.
-    pub fn transparency(&self, pos: V4, width: F, height: F, far: F, fade: F, hide: &mut bool) -> F {
-        camera_transparency(
-            self.volume,
-            self.w2p(pos),
-            self.w2p(self.cam),
-            self.deg1,
-            FadeBox { width, height, far, fade },
-            hide,
-        )
+    pub fn transparency(&self, pos: V4, b: FadeBox, hide: &mut bool) -> F {
+        camera_transparency(self.volume, self.w2p(pos), self.w2p(self.cam), self.deg1, b, hide)
     }
 
     /// The five-argument `ccGetCameraTransparency(pos, width, height, far,
@@ -528,7 +523,7 @@ impl Camera {
     /// `ccMagicCircle::main` (0, 0, 7000, 600) and `dispEnemy`'s second
     /// model (width, height, 7000, 600) ask.
     pub fn transparency5(&self, pos: V4, width: F, height: F, far: F, fade: F) -> F {
-        self.transparency(pos, width, height, far, fade, &mut false)
+        self.transparency(pos, FadeBox { width, height, far, fade }, &mut false)
     }
 
     /// `ccChar::Draw`'s far end and fade by `game.area`.
@@ -655,9 +650,11 @@ pub fn char_draw_parts(p: &DrawState, a: &mut AffectState, camera: &Camera) -> C
     let DrawState { dead, condition_num, tint, pos, width, height, set_transparency, trans_dist, hit_attribute } = *p;
     let blend = char_blend(dead, condition_num, tint, a);
     let (far, fade) = camera.fade();
-    let f = CharFade::by_camera(camera.volume, set_transparency, !trans_dist || camera.eye, |hide| {
-        camera.transparency(pos, width, height, far, fade, hide)
-    });
+    let (whole, b) = (!trans_dist || camera.eye, FadeBox { width, height, far, fade });
+    let f = Faded::by_camera(camera.volume, set_transparency, whole, b, camera.reach, |b, hide| {
+        camera.transparency(pos, b, hide)
+    })
+    .seen;
     let (transparency, drawn) = (f.transparency, f.drawn);
     let shadow_alpha = ((ee::to_int(ee::mul(0x4380_0000, f.shadow)).wrapping_add(1)) >> 1) as u8;
     CharDraw {

@@ -204,11 +204,11 @@ pub struct CamList {
     /// the people, enemies, objects and land stay drawn, times the game's
     /// own. Exactly 1 is the game unchanged; the port writes it again
     /// every frame, so it is not the save's to keep.
-    #[serde(default = "reach_one")]
+    #[serde(skip, default = "reach_one")]
     reach: f32,
 }
 
-/// The reach a save state written before it was is given: the game's own.
+/// The reach before the port's first frame sets it: the game's own.
 fn reach_one() -> f32 {
     1.0
 }

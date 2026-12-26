@@ -1962,7 +1962,7 @@ impl Combat {
             if let Some(a) = stage.cast.get(m) {
                 let (w, h, td) = (a.ch.width, a.ch.height, a.trans_dist);
                 let disp = c.spc_char.flags & bit::DISP != 0;
-                let f = stage.char_draw(c.pos, w, h, s.set_transparency, td);
+                let f = stage.char_draw(c.pos, w, h, s.set_transparency, td).seen;
                 if let Some(a) = stage.cast.get_mut(m) {
                     a.set_fade(CharFade { drawn: f.drawn && disp, ..f });
                 }
@@ -2150,11 +2150,11 @@ impl Combat {
                         stage.cast.get(who).map(|a| stage.char_draw(pos, a.ch.width, a.ch.height, set_t, a.trans_dist));
                     let Some(f) = f else { continue };
                     if let Some(e) = self.ctrl.entry_obj_mut(who) {
-                        e.transparency = f.transparency;
+                        e.transparency = f.game.transparency;
                     }
                     let swaps = gim_swaps(&self.ctrl, stage.cast, who);
                     if let Some(a) = stage.cast.get_mut(who) {
-                        a.set_fade(f);
+                        a.set_fade(f.seen);
                         a.ch.pos = pos;
                         a.ch.dirc = dirc;
                         match o {

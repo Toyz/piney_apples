@@ -1018,9 +1018,7 @@ pub fn routine(
     *o.pl_dist = geom::length_on(volume, p);
     let d = pi_limit(add(HALF_PI, atan2f(p[1], p[0])));
     *o.pl_dirc = d;
-    // Not the game's: the port's draw distance moves the visibility switch
-    // out with the fades (the freeze below is the game's, untouched).
-    *o.disp_sw = le(*o.pl_dist, geom::k(7000.0 * world.reach()));
+    *o.disp_sw = le(*o.pl_dist, geom::k(7000.0));
     if !le(*o.pl_dist, geom::k(10000.0)) {
         *o.freeze_flag = true;
         let keep = o.ent_root != -1 && o.ent_root != 0;
@@ -1212,6 +1210,31 @@ impl McPart {
 }
 
 impl MagicCircle {
+    /// `ccMagicCircle::main`'s end: the circle, then its particles, at the
+    /// camera's transparency on layer 3.
+    fn draw(&mut self, cx: &mut Cx, who: usize) {
+        let pos = cx.scene.chars[who].pos;
+        let t0 = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
+        let mut t = mul(t0, self.obj.set_transparency);
+        cx.out.push(Out::Layer(3));
+        cx.out.push(Out::CircleDraw { who, transparency: t });
+        for (k, p) in self.parts.iter_mut().enumerate() {
+            if p.status == 0 {
+                continue;
+            }
+            t = mul(t, p.transparency);
+            if !le(t, ONE) {
+                t = ONE;
+            }
+            if lt(t, 0) {
+                t = 0;
+            }
+            p.eff.transparency = t;
+            cx.out.push(Out::PartDraw { who, part: k, transparency: t, pat: p.eff_anm_pat });
+        }
+        cx.out.push(Out::Layer(0));
+    }
+
     /// `ccMagicCircle::setPart(kind, mat, num)` (gcmn 0x00455510): `num`
     /// particles of `kind` at `mat`, each in the first free one from
     /// `partTop`, else over `partTop` (which then moves on).
@@ -2095,6 +2118,11 @@ impl EntryCtrl {
         }
         // On Japan's Vol. 1 an opening portal is left alone from afar too.
         if (mc.obj.act_num == 0 || cx.t.volume.first()) && !lt(mc.obj.pl_dist, geom::k(7000.0)) {
+            // Not the game's: the port's draw distance shows it from afar.
+            let pos = cx.scene.chars[who].pos;
+            if cx.world.drawn_afar(mc.obj.pl_dist) && cx.world.camera_deg(pos, 12288) {
+                mc.draw(cx, who);
+            }
             return false;
         }
         mc.obj.anm_flag = i32::from(cx.world.anim_forward(who, AnmSlot::Main, 256));
@@ -2106,25 +2134,7 @@ impl EntryCtrl {
         if !mc.obj.disp_sw {
             return false;
         }
-        let t0 = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
-        let mut t = mul(t0, mc.obj.set_transparency);
-        cx.out.push(Out::Layer(3));
-        cx.out.push(Out::CircleDraw { who, transparency: t });
-        for (k, p) in mc.parts.iter_mut().enumerate() {
-            if p.status == 0 {
-                continue;
-            }
-            t = mul(t, p.transparency);
-            if !le(t, ONE) {
-                t = ONE;
-            }
-            if lt(t, 0) {
-                t = 0;
-            }
-            p.eff.transparency = t;
-            cx.out.push(Out::PartDraw { who, part: k, transparency: t, pat: p.eff_anm_pat });
-        }
-        cx.out.push(Out::Layer(0));
+        mc.draw(cx, who);
         false
     }
 }

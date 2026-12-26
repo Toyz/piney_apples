@@ -184,6 +184,7 @@ fn answer(d: &Disc, files: &mut Files, looks: &mut HashMap<i32, EnemyLook>, circ
                 eye: r.eye,
                 bounds: area::BOUNDS,
                 town: r.town,
+                reach: 1.0,
                 volume: d.volume,
             };
             let c: CharDraw = foe::char_draw_parts(
@@ -309,7 +310,16 @@ fn shot(d: &Disc, s: &Shot) -> Result<(), Box<dyn std::error::Error>> {
     area.core.hits.center = [player[0], player[1]];
     area.draw(&mut layers, to_screen, player, eye, true);
     let lights = area.core.lights.clone();
-    let cam = Camera { player, cam: eye, deg1: 1512, eye: false, bounds: area::BOUNDS, town: false, volume: d.volume };
+    let cam = Camera {
+        player,
+        cam: eye,
+        deg1: 1512,
+        eye: false,
+        bounds: area::BOUNDS,
+        town: false,
+        reach: 1.0,
+        volume: d.volume,
+    };
     // The portal.
     let circle = Circle::load(&mut files, d.volume)?;
     if let Some(p) = play_at(&circle.model, &s.circle.0, s.circle.1 << 8) {

@@ -19,7 +19,7 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 
-use crate::chara::char::CharFade;
+use crate::chara::char::Faded;
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::Play;
 use crate::draw::{self, CHAR_LAYER, OBJ_LAYER};
@@ -251,11 +251,11 @@ impl Gate {
             self.body.forward(&file, &root);
             self.ring_at_body = self.ring.light;
             // ccChar::Draw: +0x90 is 1, so only the eye view draws it whole.
-            // Not the game's: the port's draw distance moves the far end and its fade out with it.
-            let b = FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN }.scaled(reach);
-            let c = CharFade::by_camera(volume, self.cloak, eye, |hide| {
+            let b = FadeBox { width: WIDTH, height: HEIGHT, far: FADE_FAR, fade: FADE_LEN };
+            let c = Faded::by_camera(volume, self.cloak, eye, b, reach, |b, hide| {
                 camera_transparency(volume, self.pos, player, cam, deg1, b, hide)
-            });
+            })
+            .seen;
             self.transparency = c.transparency;
             f.drawn = c.drawn;
             if self.state != 0 {

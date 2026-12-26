@@ -9,7 +9,7 @@
 //! background are the field type's systems ([`crate::field::def::FieldDef`]).
 
 use piney_data::keyed::Keyed;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
@@ -548,29 +548,39 @@ impl FieldArea {
     /// The chips `DrawObject` and `DrawMesh` walk: -6..5 round the centre's,
     /// x outer, each wrapped into 0..39 once.
     fn window(&self) -> Vec<(u32, u32)> {
+        self.chips_round(WINDOW)
+    }
+
+    /// Not the game's: the chips drawn at the port's draw distance, the
+    /// game's own at 1. Past it they go one chip further than the land's
+    /// fade, so that the land is gone before it ends; the whole field is
+    /// 40 a side.
+    fn drawn_window(&self) -> Vec<(u32, u32)> {
+        let reach = self.core.lights.reach;
+        let half = if reach > 1.0 { (WINDOW as f32 * reach).ceil() as i32 + 1 } else { WINDOW };
+        self.chips_round(half.min(field::CHIPS as i32 / 2))
+    }
+
+    /// The chips `-half..half` round the centre's, x outer, each wrapped.
+    fn chips_round(&self, half: i32) -> Vec<(u32, u32)> {
+        const CHIPS: i32 = field::CHIPS as i32;
         let (cx, cy) = self.centre_chip();
-        let wrap = |v: i32| -> u32 {
-            (if v >= 40 {
-                v - 40
-            } else if v < 0 {
-                v + 40
-            } else {
-                v
-            }) as u32
-        };
-        let mut out = Vec::with_capacity(144);
-        for x in cx - WINDOW..cx + WINDOW {
-            for y in cy - WINDOW..cy + WINDOW {
-                out.push((wrap(x), wrap(y)));
-            }
-        }
-        out
+        let side = move |c: i32| (c - half..c + half).map(|v| v.rem_euclid(CHIPS) as u32);
+        side(cx).flat_map(|x| side(cy).map(move |y| (x, y))).collect()
     }
 
     /// `FOBJECT::Draw` (gcmn 0x005b0e90) up to the draw: its place nearest
     /// the player, the fade by its distance across the ground, the hit
     /// matrix and `HitEnable`, the anm stepped.
     fn fobject_step(&mut self, k: usize, player: V4) {
+        let pos = self.fobject_place(k, player);
+        self.set_hit_matrix(k, pos);
+        self.hit_enable(k);
+    }
+
+    /// [`FieldArea::fobject_step`] but for its hit: all of it that a chip
+    /// only the port draws has. The place it returns is its own.
+    fn fobject_place(&mut self, k: usize, player: V4) -> V4 {
         let d = w2p(self.objects[k].wp, player, BOUNDS);
         let pos = p2w(d, player, BOUNDS);
         let dist = ground_dist(self.core.hits.volume, d);
@@ -581,12 +591,11 @@ impl FieldArea {
         if let Some(p) = &mut o.play {
             p.forward(&file);
         }
-        let r = self.core.lights.reach;
         // Not the game's: the port's draw distance moves the fade out with it.
+        let r = self.core.lights.reach;
         o.alpha = fade(dist, scaled_bits(OBJ_NEAR, r), scaled_bits(OBJ_FAR, r), scaled_bits(OBJ_FADE, r));
         o.disp = true;
-        self.set_hit_matrix(k, pos);
-        self.hit_enable(k);
+        pos
     }
 
     /// `FOBJECT2::Draw` (gcmn 0x005b13f0) up to the draw: beyond 9,600 its
@@ -599,12 +608,18 @@ impl FieldArea {
         let o = &mut self.objects[k];
         o.dist = dist;
         o.disp = true;
-        if !ee::le(dist, scaled_bits(OBJ2_FAR, self.core.lights.reach)) {
-            o.disp = false;
-            // Only a bare clump's hit is taken off here.
-            if o.play.is_none() {
-                self.hit_disable(k);
-            }
+        let r = self.core.lights.reach;
+        let near = ee::le(dist, OBJ2_FAR);
+        // Not the game's: the port's draw distance draws it further off,
+        // its hit as the game has it there.
+        o.disp = near || ee::le(dist, scaled_bits(OBJ2_FAR, r));
+        // Only a bare clump's hit is taken off here.
+        let bare = o.play.is_none();
+        if !near && bare {
+            self.hit_disable(k);
+        }
+        let o = &mut self.objects[k];
+        if !o.disp {
             return;
         }
         o.pos = [pos[0], pos[1], pos[2], ONE];
@@ -612,12 +627,12 @@ impl FieldArea {
         if let Some(p) = &mut o.play {
             p.forward(&file);
         }
-        let r = self.core.lights.reach;
-        // Not the game's: the port's draw distance moves the fade out with it.
         o.alpha = fade(dist, scaled_bits(OBJ2_NEAR, r), scaled_bits(OBJ2_FAR, r), scaled_bits(OBJ2_FADE, r));
         let pos = o.pos;
-        self.hit_enable(k);
-        self.set_hit_matrix(k, pos);
+        if near {
+            self.hit_enable(k);
+            self.set_hit_matrix(k, pos);
+        }
     }
 
     /// `WORLD::Draw`'s object passes, as they change state: `DrawObject`
@@ -643,6 +658,17 @@ impl FieldArea {
                 self.hit_disable(k);
                 self.fobject_step(k, player);
                 drawn.push((k, OBJ_LAYER));
+            }
+        }
+        // Not the game's: the chips past its window at the port's draw
+        // distance, drawn and no more.
+        if self.core.lights.reach > 1.0 {
+            let own: HashSet<_> = self.window().into_iter().collect();
+            for c in self.drawn_window().into_iter().filter(|c| !own.contains(c)) {
+                if let Some(&k) = self.fobj.get(&c) {
+                    self.fobject_place(k, player);
+                    drawn.push((k, OBJ_LAYER));
+                }
             }
         }
         for i in 0..self.fobj2.len() {
@@ -762,8 +788,8 @@ impl FieldArea {
         // copy nearest the player (`FIELD_MESH::draw`'s and `FCOVER::Draw`'s
         // `sceVu0UnitMatrix` and `TransMatrix`), culled beyond 8,400 and
         // faded from 6,700 to 7,200 (covers within 7,200).
-        // Not the game's: the port's draw distance moves the culls and
-        // the fade out with it (the window's span is the game's own).
+        // Not the game's: the port's draw distance moves the culls, the
+        // fade and the window's span out with it.
         let tile_fade = |d: f32| {
             if d < field::FADE_FROM * reach {
                 1.0
@@ -771,7 +797,7 @@ impl FieldArea {
                 ((field::COVER_RANGE * reach - d) / (500.0 * reach)).clamp(0.0, 1.0)
             }
         };
-        let window = self.window();
+        let window = self.drawn_window();
         if let Some(model) = self.ground_model {
             for &(x, y) in &window {
                 let i = (x * field::CHIPS as u32 + y) as usize;

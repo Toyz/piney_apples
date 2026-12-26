@@ -905,7 +905,7 @@ impl Grunty {
                 self.note_process(0);
                 // ccChar::Draw.
                 if self.core.ch.fade(ctx.cams, ctx.player) && self.has_a {
-                    self.drawn.push((0, self.core.ch.transparency, true));
+                    self.drawn.push((0, self.core.ch.alpha, true));
                 }
             }
             2 | 3 => {
@@ -1543,7 +1543,7 @@ impl Grunty {
         match self.evonum {
             0 => {
                 if self.core.ch.fade(ctx.cams, ctx.player) && self.has_a {
-                    self.drawn.push((0, self.core.ch.transparency, true));
+                    self.drawn.push((0, self.core.ch.alpha, true));
                 }
             }
             1 => self.cross_fade(),
@@ -1668,7 +1668,7 @@ impl Grunty {
         match self.evonum {
             0 => {
                 if self.core.ch.fade(ctx.cams, ctx.player) && self.has_a {
-                    self.drawn.push((0, self.core.ch.transparency, true));
+                    self.drawn.push((0, self.core.ch.alpha, true));
                 }
             }
             10 => self.cross_fade(),
@@ -1924,7 +1924,7 @@ impl Grunty {
         self.note_process(0);
         self.forward_a();
         if self.core.ch.fade(ctx.cams, ctx.player) && self.has_a {
-            self.drawn.push((0, self.core.ch.transparency, false));
+            self.drawn.push((0, self.core.ch.alpha, false));
         }
     }
 

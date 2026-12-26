@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768
 ---
 
 # piney-apples, the player's launcher
@@ -550,9 +550,10 @@ file, so it takes its default.
 `draw_distance` scales how far off the world stays drawn: the people,
 enemies, objects and land, and the fog and distance softening with them,
 so nothing pops out of air the fog would have hidden. At 1 the distances
-are the game's own, bit for bit. Enemies past the game's own reach can
-be seen standing still before their AI wakes (a gameplay line the setting
-does not cross).
+are the game's own, bit for bit. The game is the same at any of them:
+what stands past its own reach is drawn and no more, and nothing is drawn
+past the 10,000 units where the game stops an enemy
+([field-walk.md](../engine/field-walk.md)).
 
 **Who writes it.** The game's Option menus (the thirteen, whenever a menu
 changes one), F11 and Alt+Enter (`fullscreen`), the game's window as it

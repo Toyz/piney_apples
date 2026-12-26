@@ -1722,9 +1722,7 @@ impl BossBase {
                     w2p(cx, pos),
                     at,
                     deg1,
-                    // Not the game's: the port's draw distance moves the
-                    // far end and its fade out with it.
-                    FadeBox { width: w, height: h, far, fade }.scaled(cx.cams_ref().reach()),
+                    FadeBox { width: w, height: h, far, fade },
                     &mut hide,
                 );
                 (ee::mul(self.set_transparency, k), hide)

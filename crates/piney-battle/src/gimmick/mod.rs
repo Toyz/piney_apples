@@ -517,6 +517,8 @@ fn food_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
             o.anm_flag = i32::from(cx.world.anim_forward(who, AnmSlot::Main, 256));
             cx.out.push(Out::FoodDraw { who, dirc: o.dirc, scale: f.scale });
         }
+    } else if seen_afar(cx, o, pos) {
+        cx.out.push(Out::FoodDraw { who, dirc: o.dirc, scale: f.scale });
     }
     o.class = Class::Food(f);
     false
@@ -662,6 +664,13 @@ fn fw2lw(cx: &mut Cx, who: usize) {
     cx.scene.chars[who].pos = cx.world.p2w(q);
 }
 
+/// Not the game's: whether an object whose `dispSW` the distance has off is
+/// drawn at the port's draw distance ([`World::drawn_afar`]), within the
+/// angle of view each object asks for itself.
+fn seen_afar(cx: &mut Cx, o: &EntryObj, pos: V4) -> bool {
+    cx.world.drawn_afar(o.pl_dist) && cx.world.camera_deg(pos, 0x3000)
+}
+
 /// `ccGimBox::main()` (gcmn 0x004545d0).
 fn box_main(
     ctrl: &mut EntryCtrl,
@@ -686,18 +695,21 @@ fn box_main(
         _ => (false, 0),
     };
     o.anm_flag = i32::from(cx.world.anim_forward(who, AnmSlot::Main, 256));
-    if o.disp_sw {
-        let pos = cx.scene.chars[who].pos;
+    let pos = cx.scene.chars[who].pos;
+    let drawn = if o.disp_sw {
         o.disp_sw = cx.world.camera_deg(pos, 12288);
-        if o.disp_sw {
-            let t = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
-            let t = mul(t, o.set_transparency);
-            // stored as a byte (`sb`)
-            let alpha = ((crate::rules::damage::fptosi(mul(geom::k(256.0), t)).wrapping_add(1) >> 1) & 0xff) as i32;
-            let h = cx.scene.chars[who].base().height;
-            let height = add(h, mul(geom::k(2.0), h));
-            cx.out.push(Out::GimDraw { who, layer, transparency: t, alpha, height, dirc: o.dirc });
-        }
+        o.disp_sw
+    } else {
+        seen_afar(cx, o, pos)
+    };
+    if drawn {
+        let t = cx.world.camera_transparency(pos, 0, 0, geom::k(7000.0), geom::k(600.0));
+        let t = mul(t, o.set_transparency);
+        // stored as a byte (`sb`)
+        let alpha = ((crate::rules::damage::fptosi(mul(geom::k(256.0), t)).wrapping_add(1) >> 1) & 0xff) as i32;
+        let h = cx.scene.chars[who].base().height;
+        let height = add(h, mul(geom::k(2.0), h));
+        cx.out.push(Out::GimDraw { who, layer, transparency: t, alpha, height, dirc: o.dirc });
     }
     r
 }
@@ -1150,8 +1162,8 @@ fn symbol_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
         }
         _ => {}
     }
+    let pos = cx.scene.chars[who].pos;
     if o.disp_sw {
-        let pos = cx.scene.chars[who].pos;
         o.disp_sw = cx.world.camera_deg(pos, 12288);
         if o.disp_sw {
             o.anm_flag = i32::from(cx.world.anim_forward(who, AnmSlot::Main, 256));
@@ -1164,6 +1176,8 @@ fn symbol_main(cx: &mut Cx, who: usize, o: &mut EntryObj) -> bool {
             }
             *cx.out = out;
         }
+    } else if seen_afar(cx, o, pos) {
+        cx.out.push(Out::IdolDraw { who, dirc: o.dirc });
     }
     false
 }

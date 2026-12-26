@@ -102,7 +102,12 @@ game depends only on the cores; which backend runs is a setting.
    keeps the exact Rust ports, the reference Modern is checked against.
 5. **Resolution and aspect.** Widescreen is done, in both renderers
    (worklog 764, docs/port/widescreen.md): more of The World at both
-   sides, the HUD in the wider picture's corners. Left: MSAA or TAA;
+   sides, the HUD in the wider picture's corners. So is a longer draw
+   distance (worklogs 767, 768, docs/engine/field-walk.md), to 150 % in
+   both and drawing alone: no hit, roll or step past the game's own. Left:
+   a longer range for Modern, to about half a field (300 %), which needs
+   people and enemies drawn past the 10,000 where the game stops them, and
+   its cost measured on a real card; MSAA or TAA;
    mipmaps and anisotropic filtering where the game sampled nearest;
    optional texture upscaling.
 6. **Frame pacing.** The game ticks at its own 30 or 60 Hz; the renderer

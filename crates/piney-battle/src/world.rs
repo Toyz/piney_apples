@@ -120,11 +120,12 @@ pub trait World {
     /// 0x001da880): 1.0 in the open, toward 0 as the camera closes in on
     /// the character and beyond `far` over `len`.
     fn camera_transparency(&mut self, pos: V4, width: F, height: F, far: F, len: F) -> F;
-    /// Not the game's: the port's draw distance multiplier as the camera
-    /// list carries it this frame (exactly 1 the game unchanged): the
-    /// visibility distances scale by it.
-    fn reach(&mut self) -> f32 {
-        1.0
+    /// Not the game's: whether what stands `dist` from the player, where
+    /// `dispSW` has it off, is still drawn at the port's draw distance. For
+    /// the drawing alone: what the switch runs (a breath, a fire, a clip)
+    /// draws from `ccRand`, so it keeps to the switch.
+    fn drawn_afar(&mut self, _dist: F) -> bool {
+        false
     }
     /// `ccEnemy::initEnemyCCS(entry)` (gcmn 0x00432fc0)'s clumps for enemy
     /// `who` of `enemyTbl` row `row`: `CMP_trall` of the entry's file with
@@ -210,6 +211,9 @@ macro_rules! world_via {
             len: $crate::geom::F,
         ) -> $crate::geom::F {
             $crate::world::World::camera_transparency(&mut *self.$($f).+, pos, width, height, far, len)
+        }
+        fn drawn_afar(&mut self, dist: $crate::geom::F) -> bool {
+            $crate::world::World::drawn_afar(&mut *self.$($f).+, dist)
         }
         fn enemy_ccs(&mut self, who: usize, row: i32) {
             $crate::world::World::enemy_ccs(&mut *self.$($f).+, who, row)

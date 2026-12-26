@@ -248,13 +248,21 @@ pub struct FadeBox {
 impl FadeBox {
     /// Not the game's: the box with its `far` end and `fade` length scaled
     /// by the port's draw distance `k`, the fade keeping its shape (the
-    /// near fade is the camera's closeness, untouched). At exactly 1.0 the
-    /// game's own numbers, bit for bit.
+    /// near fade is the camera's closeness, untouched), and over by
+    /// [`FREEZE_DIST`]. At exactly 1.0 the game's own numbers, bit for bit.
     pub fn scaled(self, k: f32) -> FadeBox {
+        if k == 1.0 {
+            return self;
+        }
         let (far, fade) = scaled_reach(self.far, self.fade, k);
-        FadeBox { far, fade, ..self }
+        let last = sub(FREEZE_DIST, fade);
+        FadeBox { far: if le(far, last) { far } else { last }, fade, ..self }
     }
 }
+
+/// 10,000 from the player `ccEntryObj::routine` freezes an entry: past it an
+/// enemy or an object neither runs nor is drawn, so its fade is over there.
+pub const FREEZE_DIST: F = 0x461c_4000;
 
 /// Not the game's: a visibility's `far` end and `fade` length scaled by
 /// the port's draw distance `k` (0 the length: the one end scaled). At
@@ -401,7 +409,9 @@ mod tests {
         // inside the far end.
         let b = b.scaled(1.5);
         assert_eq!(at(8000.0, b), ONE);
-        assert_eq!(at(12000.0, b), 0);
+        // What the game freezes, 10,000 off, is not drawn at any distance.
+        assert_eq!(at(9000.0, b), ONE);
+        assert_eq!(at(10000.0, b), 0);
     }
 
     #[test]

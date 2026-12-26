@@ -299,17 +299,17 @@ three keywords' area). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 
-On a console the game softens the picture for an interlaced TV, mixing
-each line with the one above. The port shows it sharp, as PCSX2 does by
-default; **Settings**, **TV softening** shows it as the console did. The
-picture's other settings (render scale, picture shape, HUD size, minimap
-size, vsync, the frame rate cap) are on the Settings page too. The console
-changes them for the run only: `deflicker on`, `render_scale N` (1 to 8),
-`picture_shape wide` (or `stretched`, `4:3`), `vsync off`, `fps_cap N` (0
-for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5 to 1, a share
-of the HUD size) and `fullscreen on`; `settings` lists them all as the run
-has them. The game itself runs at its own rate
-whatever these are.
+On a console the game softens the picture for an interlaced TV, mixing each
+line with the one above. The port shows it sharp, as PCSX2 does by default;
+**Settings**, **TV softening** shows it as the console did. The picture's
+other settings (render scale, picture shape, HUD size, minimap size, draw
+distance, vsync, the frame rate cap) are on the Settings page too. The
+console changes them for the run only: `deflicker on`, `render_scale N` (1
+to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
+`fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
+to 1, a share of the HUD size), `draw_distance N` (1 to 1.5, only what is drawn: the
+game is the same) and `fullscreen on`; `settings` lists them all as the run
+has them. The game itself runs at its own rate whatever these are.
 
 ## Saves, settings and logs
 
@@ -327,9 +327,9 @@ it, delete both.
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
 - **Settings**: the Settings page has a section each for Display
-  (fullscreen, render scale, picture shape, HUD size, minimap size, vsync,
-  the frame rate cap, TV softening, the picture's position), Sound (the volumes, stereo or mono,
-  the voices' language), Controls (vibration, the camera controls, the
+  (fullscreen, render scale, picture shape, HUD size, minimap size, draw
+  distance, vsync, the frame rate cap, TV softening, the picture's
+  position), Sound (the volumes, stereo or mono, the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
   town map, the loading time between areas), Saves and Updates. Each row
@@ -704,10 +704,10 @@ says `no port data of version N ... run piney-build again` is remade by
 `target/release/piney-build` with **no arguments**, from the discs already
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
-`--render-scale N`, `--hud-scale N`, `--no-vsync`, `--fps-cap N`,
-`--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help` lists them,
-from the same table the Settings page reads). `--import-card PATH` copies
-PCSX2's saves onto the card.
+`--render-scale N`, `--hud-scale N`, `--draw-distance N`, `--no-vsync`,
+`--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
+lists them, from the same table the Settings page reads).
+`--import-card PATH` copies PCSX2's saves onto the card.
 
 ### Tools
 

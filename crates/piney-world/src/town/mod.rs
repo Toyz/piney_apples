@@ -104,7 +104,7 @@ pub struct TownLights {
     /// Not the game's: the port's draw distance multiplier as the camera
     /// list carries it, written into the area's lights every frame (exactly
     /// 1 the game unchanged, so it is not the save's to keep).
-    #[serde(default = "reach_one")]
+    #[serde(skip, default = "reach_one")]
     pub reach: f32,
 }
 
