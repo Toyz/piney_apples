@@ -16,7 +16,7 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// its reference, 16-17 AFAIL, 18 fog, 19 passing pixels discarded, 20 the
 /// fog's F each vertex's own, 21 REGION_REPEAT, 22 a scaled copy of the
 /// frame, 23 and 24 a point-sampled one, 25 cut at the near plane (a vertex
-/// stage's own to set).
+/// stage's own to set), 26 and 27 a picture for an unfiltered texture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Params(pub u32);
 
@@ -35,6 +35,12 @@ impl Params {
     /// be; with [`Params::SAMPLED_NEAREST`], that copy read unfiltered.
     pub const SAMPLED: u32 = 1 << 23;
     pub const SAMPLED_NEAREST: u32 = 1 << 24;
+    /// Not the GS's: a player's picture in place of a texture it reads
+    /// unfiltered, a pixel's corner in the texel it shows. The picture is
+    /// read smoothly, so from the middle of what the pixel covers.
+    pub const MIDDLE: u32 = 1 << 26;
+    /// And only from the part of it `VOut.region` tells.
+    pub const WITHIN: u32 = 1 << 27;
 
     /// The same, with a failing alpha test discarding the pixel: the first
     /// pass of an FB_ONLY draw, colour and Z.
@@ -70,7 +76,8 @@ pub struct Carried {
     /// With [`Params::REGION`]: REGION_REPEAT's MINU/MINV in bits 0-15 and
     /// MAXU/MAXV in 16-31 (the same both ways). With [`Params::SCALED`] or
     /// [`Params::SAMPLED`]: the smaller copy's width in bits 0-15, its height
-    /// in 16-31.
+    /// in 16-31. With [`Params::WITHIN`]: the first and the last of the
+    /// texture's 256 columns and rows, a byte each: left, top, right, bottom.
     pub region: u32,
 }
 

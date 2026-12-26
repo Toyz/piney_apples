@@ -115,6 +115,17 @@ pub fn mip_chain(width: u32, height: u32, mut levels: Vec<Vec<u8>>) -> Vec<Vec<u
     levels
 }
 
+/// The sum a picture is told from others of its name by (CRC-32, as in a
+/// PNG): over its RGBA8 pixels, top row first, `rgba`'s rows being stored
+/// bottom-up.
+pub fn crc(rgba: &[u8], width: u32) -> u32 {
+    let mut crc = flate2::Crc::new();
+    for row in rgba.rchunks_exact(width as usize * 4) {
+        crc.update(row);
+    }
+    crc.sum()
+}
+
 /// Reverse the row order of an RGBA8 image in place.
 pub fn flip_rows(rgba: &mut [u8], width: u32) {
     let stride = width as usize * 4;

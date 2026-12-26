@@ -5,6 +5,10 @@
 //! smooth_far_measured -- --ignored --nocapture`, with
 //! `PINEY_SCENE=NAME,..` and `PINEY_SHOTS=DIR` for the three pictures.
 
+use std::sync::Arc;
+
+use piney_data::archive::Archive;
+
 use super::frame_times::{CASES, begun, play};
 use super::*;
 
@@ -18,11 +22,11 @@ struct Pictures {
     size: (u32, u32),
 }
 
-/// The last of `frames` frames of `name`; None with no disc or GPU.
-fn pictures(name: &str, frames: u32) -> Option<Pictures> {
+/// The last of `frames` frames of `name`, the archive its files are in and
+/// the one looked in before it; None with no disc.
+pub(super) fn frame_of(name: &str, frames: u32) -> Option<(Arc<Archive>, Option<Arc<Archive>>, piney_render::Frame)> {
     let c = CASES.iter().find(|c| c.name == name).expect("a scene");
     let mut s = (c.make)()?;
-    let mut gs = crate::render::headless(s.env.archive.clone()).ok()?;
     let (mut pad, mut from) = (Pad::default(), None);
     for f in 0..frames + 16_000 {
         pad.read(&play(&mut s, c.player, f));
@@ -31,25 +35,31 @@ fn pictures(name: &str, frames: u32) -> Option<Pictures> {
         if from.is_none() && begun(&s, c.since) {
             from = Some(f);
         }
-        if from.is_none_or(|n| f - n + 1 < frames) {
-            continue;
+        if from.is_some_and(|n| f - n + 1 >= frames) {
+            return Some((s.env.archive.clone(), Mode::archive(&s), frame));
         }
-        gs.set_overlay(Mode::archive(&s));
-        let mut shot = |smooth: bool, scale: u32| {
-            gs.set_smooth_far(smooth);
-            gs.set_scale(scale);
-            // Nothing first: a boss's frame blends in the picture before it.
-            gs.render(&piney_render::Frame::new());
-            gs.render(&frame);
-            gs.read_back()
-        };
-        let (game, smooth, large) = (shot(false, 1), shot(true, 1), shot(false, SIDE));
-        let again = shot(false, 1);
-        assert!(again == game, "{name}: the game's own picture came back another");
-        let size = gs.target_size();
-        return Some(Pictures { game, smooth, averaged: averaged(&large, size), size });
     }
     panic!("{name}: never begun");
+}
+
+/// That frame drawn three ways; None with no disc or GPU.
+fn pictures(name: &str, frames: u32) -> Option<Pictures> {
+    let (archive, overlay, frame) = frame_of(name, frames)?;
+    let mut gs = crate::render::headless(archive).ok()?;
+    gs.set_overlay(overlay);
+    let mut shot = |smooth: bool, scale: u32| {
+        gs.set_smooth_far(smooth);
+        gs.set_scale(scale);
+        // Nothing first: a boss's frame blends in the picture before it.
+        gs.render(&piney_render::Frame::new());
+        gs.render(&frame);
+        gs.read_back()
+    };
+    let (game, smooth, large) = (shot(false, 1), shot(true, 1), shot(false, SIDE));
+    let again = shot(false, 1);
+    assert!(again == game, "{name}: the game's own picture came back another");
+    let size = gs.target_size();
+    Some(Pictures { game, smooth, averaged: averaged(&large, size), size })
 }
 
 /// `large`, [`SIDE`] times `w` by `h`, averaged down to it.

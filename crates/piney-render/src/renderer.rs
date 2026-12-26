@@ -7,7 +7,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 
 use crate::canvas::Canvas;
-use crate::{Frame, Gpu, Looks};
+use crate::{Frame, Gpu, Looks, Packs};
 
 /// A way of drawing the game's frames, over a [`Canvas`].
 /// `piney-render-classic` works their vertices out as the GS was given them,
@@ -65,6 +65,12 @@ pub trait Renderer {
         self.canvas_mut().set_smooth_far(on);
     }
 
+    /// Not the game's: `packs`' pictures in place of its textures
+    /// (docs/port/textures.md); the game's own without.
+    fn set_packs(&mut self, packs: Option<Arc<Packs>>) {
+        self.canvas_mut().set_packs(packs);
+    }
+
     /// How the rules want the frames from here on drawn
     /// (docs/port/rules.md, the `Draw` hook); the default is the game's own.
     fn set_looks(&mut self, looks: Looks) {
@@ -102,6 +108,8 @@ pub struct Picture<'a> {
 pub struct Memory {
     pub file_textures: usize,
     pub uploads: usize,
+    /// Not the game's: the mods' pictures.
+    pub pictures: usize,
     pub texture_bytes: u64,
     pub target_bytes: u64,
     pub vertex_bytes: u64,
@@ -126,9 +134,10 @@ impl std::fmt::Display for Memory {
         let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
         write!(
             f,
-            "gs: {} file textures, {} uploads ({:.1} MB), frame buffer {:.1} MB, vertices {:.1} MB, {} pipelines; {} files read ({:.1} MB)",
+            "gs: {} file textures, {} uploads, {} pictures of mods ({:.1} MB), frame buffer {:.1} MB, vertices {:.1} MB, {} pipelines; {} files read ({:.1} MB)",
             self.file_textures,
             self.uploads,
+            self.pictures,
             mb(self.texture_bytes),
             mb(self.target_bytes),
             mb(self.vertex_bytes),

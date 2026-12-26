@@ -1,6 +1,7 @@
 //! What frames refer to by name: `DATA.BIN` members, read once and kept.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -10,6 +11,7 @@ use piney_data::model::{self, Model};
 use piney_data::scene::Scene;
 use piney_data::texture::{self, Clut, Texture};
 
+use crate::packs::{Packs, picture_name};
 use crate::{Rgba, Upload, UploadFormat};
 
 /// One CCSF file, read.
@@ -49,6 +51,8 @@ pub struct Assets {
     /// models are first drawn well into it (Skeith's in stream 5 at frame
     /// 1834), and reading their file then held that frame 135 ms.
     warm: Option<Receiver<(String, Arc<File>)>>,
+    /// Not the game's: pictures to draw in its textures' place.
+    packs: Option<Arc<Packs>>,
 }
 
 /// A member's bytes read as a file.
@@ -79,7 +83,7 @@ fn warm(archive: Arc<Archive>) -> Receiver<(String, Arc<File>)> {
 
 impl Assets {
     pub fn new(archive: Arc<Archive>) -> Self {
-        Assets { archive, overlay: None, files: HashMap::new(), warm: None }
+        Assets { archive, overlay: None, files: HashMap::new(), warm: None, packs: None }
     }
 
     pub fn archive(&self) -> &Arc<Archive> {
@@ -110,6 +114,26 @@ impl Assets {
             self.files.clear();
         }
         !same
+    }
+
+    pub(crate) fn set_packs(&mut self, packs: Option<Arc<Packs>>) {
+        self.packs = packs.filter(|p| !p.is_empty());
+    }
+
+    /// Whether a frame waits for the pictures it draws.
+    pub(crate) fn waits_for_pictures(&self) -> bool {
+        self.packs.as_ref().is_some_and(|p| p.waits())
+    }
+
+    /// The picture that stands for `image`, texture `texture` of `stem`
+    /// through palette `clut`.
+    pub(crate) fn picture(&mut self, stem: &str, texture: u32, clut: u32, image: &Image) -> Option<Arc<Path>> {
+        let packs = self.packs.clone()?;
+        let objects = &self.file(stem)?.ccs.objects;
+        let name = |object: u32| objects.get(object as usize).map(|o| o.name.as_str());
+        let level = image.width as usize * image.height as usize * 4;
+        let crc = texture::crc(image.rgba.get(..level)?, image.width);
+        packs.find(&picture_name(name(texture)?, name(clut)?), crc).cloned()
     }
 
     /// The member `stem`, or None when it is missing or does not read.

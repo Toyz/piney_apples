@@ -24,7 +24,24 @@ const NEAR_CUT: u32 = 1u << 25u;
 
 @fragment
 fn fs(i: VOut) -> FOut {
-    var t = textureSample(tex, samp, i.uv);
+    var uv = i.uv;
+    let dx = dpdx(i.uv);
+    let dy = dpdy(i.uv);
+    if ((i.params & (1u << 26u)) != 0u) {
+        // Not the GS's: a picture in place of a texture it reads unfiltered,
+        // read from the pixel's middle on, not its corner.
+        uv = uv + 0.5 * (dx + dy);
+    }
+    if ((i.params & (1u << 27u)) != 0u) {
+        // And only what the primitive shows of it, no neighbour in the
+        // sheet: what a pixel covers ends at the box of the region word,
+        // the first and the last of the texture's 256ths both ways.
+        let half = 0.5 * (abs(dx) + abs(dy));
+        let box = unpack4x8unorm(i.region) * 255.0 + vec4<f32>(0.0, 0.0, 1.0, 1.0);
+        let mid = (box.xy + box.zw) / 512.0;
+        uv = clamp(uv, min(box.xy / 256.0 + half, mid), max(box.zw / 256.0 - half, mid));
+    }
+    var t = textureSample(tex, samp, uv);
     // The position's w here is 1 / w.
     if ((i.params & NEAR_CUT) != 0u && i.pos.w > 0.125) {
         discard;

@@ -54,6 +54,7 @@ pub enum Key {
     MinimapScale,
     DrawDistance,
     SmoothFar,
+    ModTextures,
     Vsync,
     FpsCap,
     Deflicker,
@@ -448,7 +449,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 78] = [
+pub const TABLE: [Setting; 79] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -541,6 +542,18 @@ pub const TABLE: [Setting; 78] = [
         "Draw what is far off or seen at a slant from smaller copies of its textures, so it shimmers less. The PS2 did not.",
     )
     .flags(&[Flag::Set("--smooth-far-textures", ON)])
+    .live(),
+    // Not the game's: a mod's folder may hold pictures of its own.
+    Setting::new(
+        Key::ModTextures,
+        "mod_textures",
+        Section::Display,
+        Switch,
+        ON,
+        "Textures of mods",
+        "Draw the pictures the mods in the mods folder bring in place of the game's own textures.",
+    )
+    .flags(&[Flag::Set("--no-mod-textures", OFF)])
     .live(),
     Setting::new(
         Key::Vsync,

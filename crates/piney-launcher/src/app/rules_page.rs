@@ -262,6 +262,10 @@ pub(super) fn mod_row(i: u8) -> AnyElement {
                 .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(by)),
         )
         .when(!line.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(colour).child(line)))
+        .when(m.textures.is_some(), |d| {
+            let where_set = "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).";
+            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
+        })
         .into_any_element()
 }
 

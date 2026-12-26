@@ -6,16 +6,9 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 
 fn crc32(chunks: &[&[u8]]) -> u32 {
-    let mut crc = !0u32;
-    for data in chunks {
-        for &b in *data {
-            crc ^= b as u32;
-            for _ in 0..8 {
-                crc = if crc & 1 != 0 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 };
-            }
-        }
-    }
-    !crc
+    let mut crc = flate2::Crc::new();
+    chunks.iter().for_each(|data| crc.update(data));
+    crc.sum()
 }
 
 fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {

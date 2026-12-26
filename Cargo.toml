@@ -25,6 +25,7 @@ piney-stream = { path = "crates/piney-stream" }
 piney-toppage = { path = "crates/piney-toppage" }
 piney-world = { path = "crates/piney-world" }
 flate2 = "1.1.10"
+png = "0.18.1"
 glam = { version = "0.33.3", features = ["serde"] }
 # Save states on disk (piney_data::keyed): the game's state as serde writes it,
 # in postcard's compact form.

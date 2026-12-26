@@ -108,8 +108,10 @@ game depends only on the cores; which backend runs is a setting.
    past the game's own. Anti-aliasing is the render scale (worklog 770,
    docs/port/renderers.md): what is drawn past the window's size is
    averaged down. Far textures can be smoothed (worklog 771), a setting,
-   as the game reads them all at full size. Left: the draw distance's and
-   the smoothing's cost on a real card; optional texture upscaling.
+   as the game reads them all at full size. A mod can bring textures of
+   its own, of any size (GH 94, docs/port/textures.md). Left: the draw
+   distance's and the smoothing's cost on a real card; enlarging the
+   textures no mod has a picture for.
 6. **Frame pacing.** The game ticks at its own 30 or 60 Hz; the renderer
    runs at the display's rate and interpolates transforms, the camera and
    animation between ticks. Game state is never interpolated.

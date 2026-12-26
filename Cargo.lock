@@ -4737,6 +4737,7 @@ dependencies = [
  "piney-stream",
  "piney-toppage",
  "piney-world",
+ "png",
  "pollster 1.0.1",
  "postcard",
  "rustix 1.1.6",
@@ -4830,6 +4831,7 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "piney-data",
+ "png",
  "pollster 1.0.1",
  "serde",
  "tracing",

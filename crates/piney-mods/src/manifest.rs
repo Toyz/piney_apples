@@ -7,7 +7,7 @@ use std::path::{Component, Path};
 use piney_rules::{Choice, Kind, Setting};
 use serde::Deserialize;
 
-use crate::{API, Fault, MANIFEST};
+use crate::{API, Fault, MANIFEST, TEXTURES};
 
 /// The largest a manifest or a script may be.
 pub(crate) const LARGEST: u64 = 1 << 20;
@@ -23,6 +23,7 @@ pub(crate) struct Said {
     pub author: String,
     #[serde(default)]
     pub about: String,
+    #[serde(default)]
     pub rule: Vec<SaidRule>,
 }
 
@@ -95,9 +96,11 @@ pub(crate) fn read(dir: &Path) -> Result<Said, Fault> {
         return Err(Fault::Newer(api.api));
     }
     let said: Said = toml::from_str(&text).map_err(fault)?;
-    if said.api == 0 || said.rule.is_empty() {
-        let why = if said.api == 0 { format!("api is {API}, not 0") } else { "it has no [[rule]]".into() };
-        return Err(Fault::Manifest(why));
+    if said.api == 0 {
+        return Err(Fault::Manifest(format!("api is {API}, not 0")));
+    }
+    if said.rule.is_empty() && !dir.join(TEXTURES).is_dir() {
+        return Err(Fault::Manifest(format!("it has no [[rule]], and the mod no {TEXTURES} folder")));
     }
     Ok(said)
 }

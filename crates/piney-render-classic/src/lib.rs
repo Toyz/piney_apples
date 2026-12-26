@@ -218,6 +218,10 @@ mod tests {
     /// A headless GS over Infection's archive, which the tests share (its
     /// 136 MB once, not once a test).
     fn gs() -> Option<Gs> {
+        gs_on(Gpu::headless)
+    }
+
+    fn gs_on(gpu: fn() -> Result<Gpu, GpuError>) -> Option<Gs> {
         static ARCHIVE: std::sync::OnceLock<Option<Arc<Archive>>> = std::sync::OnceLock::new();
         let archive = ARCHIVE.get_or_init(|| {
             let iso = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection/infection.iso");
@@ -228,8 +232,9 @@ mod tests {
             let data = Iso::open(iso).ok()?.read_path("DATA/DATA.BIN").ok()?;
             Archive::new(data).ok().map(Arc::new)
         });
-        match Gs::headless(Assets::new(archive.clone()?)) {
-            Ok(g) => Some(g),
+        let assets = Assets::new(archive.clone()?);
+        match gpu() {
+            Ok(gpu) => Some(Gs::new(gpu, assets)),
             Err(e) => {
                 eprintln!("no GPU ({e}); skipped");
                 None
@@ -450,7 +455,8 @@ mod tests {
     /// fuller than the first 20 did: what a frame makes is let go.
     #[test]
     fn memory_says_what_is_held() {
-        let Some(mut gs) = gs() else { return };
+        // What the tests beside it make is not to be counted.
+        let Some(mut gs) = gs_on(Gpu::alone) else { return };
         let picture = |n: u8| piney_render::Upload {
             id: 1,
             width: 640,

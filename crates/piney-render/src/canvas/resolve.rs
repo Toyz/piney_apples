@@ -8,11 +8,11 @@ use std::sync::Arc;
 use piney_data::model::Model;
 
 use super::pixel::{Carried, Params, PipeKey, fog_word};
-use super::textures::{TexKey, Textures, sampler_index};
+use super::textures::{TexKey, Textures, sampler_index, smooth_sampler};
 use crate::assets::File;
 use crate::{
     AlphaFail, AlphaTest, Assets, Cmd, Compare, Drawn, Filter, Fog, Frame, Gpu, Looks, MmatDraw, ModelDraw, Prim,
-    Scissor, ShadowPass, TexRef, Wrap,
+    Scissor, ShadowPass, TexRef, Vertex, Wrap,
 };
 
 /// One step of drawing a frame, `D` being a draw.
@@ -166,6 +166,22 @@ fn fb_only(pipe: &mut PipeKey, test: AlphaTest) -> bool {
     }
 }
 
+/// The part of its texture `p` shows, as [`Params::WITHIN`] tells it; None
+/// where it reads past the texture's edges, which then repeats.
+fn part(p: &Prim, (w, h): (u32, u32)) -> Option<u32> {
+    let along = |at: fn(&Vertex) -> f32, size: u32| {
+        let size = size as f32;
+        let (first, last) = p.verts.iter().map(at).fold((size, 0f32), |(a, b), at| (a.min(at), b.max(at)));
+        // Whole texels of the texture, in 256ths of it.
+        let (first, last) = (first.floor() * 256.0 / size, last.ceil() * 256.0 / size);
+        let inside = p.verts.iter().all(|v| (0.0..=size).contains(&at(v)));
+        // Out of range is held at a byte's ends.
+        inside.then_some((first.floor() as u8, (last.ceil() - 1.0) as u8))
+    };
+    let ((left, right), (top, bottom)) = (along(|v| v.u, w)?, along(|v| v.v, h)?);
+    Some(u32::from_le_bytes([left, top, right, bottom]))
+}
+
 /// What resolving a frame needs of the canvas.
 pub(super) struct Resolver<'c> {
     pub gpu: &'c Gpu,
@@ -220,8 +236,25 @@ impl Resolver<'_> {
         let tex = key.filter(|_| size.is_some());
         let mut params =
             Params::new(texture.filter(|_| tex.is_some()).map(|t| (t.func, t.use_alpha)), p.state.alpha_test);
-        let (bits, region) = texture.map_or((0, 0), |t| region(&t.tex, t.filter, t.wrap));
+        let (bits, mut region) = texture.map_or((0, 0), |t| region(&t.tex, t.filter, t.wrap));
         params.0 |= bits;
+        let mut sampler = texture.map_or(0, |t| sampler_index(t.filter, t.wrap));
+        // A region is of the texture's own texels, so no picture's.
+        if let (Some(t), Some(size)) = (texture.filter(|t| !matches!(t.wrap, Wrap::Region { .. })), size)
+            && tex.as_ref().is_some_and(|k| self.textures.has_picture(k))
+        {
+            let part = part(p, size);
+            // A picture's smaller levels are read from further round, and
+            // would bring the opposite edge in.
+            sampler = smooth_sampler(if part.is_some() { Wrap::Clamp } else { t.wrap });
+            if t.filter == Filter::Nearest {
+                params.0 |= Params::MIDDLE;
+                if let Some(part) = part {
+                    params.0 |= Params::WITHIN;
+                    region = part;
+                }
+            }
+        }
         // PRIM.FGE: the one F the primitive's vertices carry.
         // Not the GS's: the colour a rule may give in FOGCOL's place.
         let given = self.looks.fog[Drawn::of(p.state.blend) as usize];
@@ -231,13 +264,7 @@ impl Resolver<'_> {
         }
         let mut pipe = PipeKey { blend: p.state.blend, test: p.state.depth.test, write: p.state.depth.write };
         let fb_only = fb_only(&mut pipe, p.state.alpha_test);
-        let call = Call {
-            pipe,
-            tex,
-            sampler: texture.map_or(0, |t| sampler_index(t.filter, t.wrap)),
-            fix: p.state.blend.map_or(0, |b| b.fix),
-            scissor: p.state.scissor,
-        };
+        let call = Call { pipe, tex, sampler, fix: p.state.blend.map_or(0, |b| b.fix), scissor: p.state.scissor };
         let shape = Shape::Prim { prim: p, size };
         let carried = Carried { params, fog: fog_word(fog), region };
         steps.push(Step::Draw(Draw { call, carried, fb_only, shape }));

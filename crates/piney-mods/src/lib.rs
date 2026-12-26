@@ -21,7 +21,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub use fault::Fault;
@@ -35,6 +35,9 @@ pub const API: u32 = 1;
 /// The file that makes a folder a mod.
 pub const MANIFEST: &str = "mod.toml";
 
+/// The folder in it for pictures in place of the game's textures.
+pub const TEXTURES: &str = "textures";
+
 /// A mod of the mods folder, loaded or not.
 #[derive(Debug)]
 pub struct Mod {
@@ -47,6 +50,9 @@ pub struct Mod {
     pub about: String,
     /// Its rules, in its manifest's order; none unless all of it is sound.
     pub rules: Vec<&'static Manifest>,
+    /// Its folder of pictures for the game's textures (docs/port/textures.md),
+    /// if it has one and is sound.
+    pub textures: Option<PathBuf>,
     pub fault: Option<Fault>,
 }
 
@@ -57,8 +63,15 @@ impl std::fmt::Display for Mod {
         match &self.fault {
             Some(fault) => write!(f, "mod {folder} is not loaded: {fault}"),
             None => {
-                let rules: Vec<_> = self.rules.iter().map(|r| r.id).collect();
-                write!(f, "mod {folder}: {name} {version}, rules: {}", rules.join(", "))
+                write!(f, "mod {folder}: {name} {version}")?;
+                if !self.rules.is_empty() {
+                    let rules: Vec<_> = self.rules.iter().map(|r| r.id).collect();
+                    write!(f, ", rules: {}", rules.join(", "))?;
+                }
+                if self.textures.is_some() {
+                    write!(f, ", textures")?;
+                }
+                Ok(())
             }
         }
     }
@@ -108,6 +121,7 @@ fn one(dir: &Path, folder: String) -> Mod {
         author: String::new(),
         about: String::new(),
         rules: Vec::new(),
+        textures: None,
         fault: None,
     };
     let read = manifest::read(dir).and_then(|said| {
@@ -119,7 +133,7 @@ fn one(dir: &Path, folder: String) -> Mod {
         Ok(rules.iter().map(|r| r.manifest()).collect())
     });
     match read {
-        Ok(rules) => m.rules = rules,
+        Ok(rules) => (m.rules, m.textures) = (rules, Some(dir.join(TEXTURES)).filter(|t| t.is_dir())),
         Err(fault) => m.fault = Some(fault),
     }
     m

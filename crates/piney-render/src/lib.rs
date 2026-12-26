@@ -16,6 +16,7 @@ pub mod canvas;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
+mod packs;
 #[cfg(feature = "gpu")]
 mod present;
 #[cfg(feature = "gpu")]
@@ -26,6 +27,7 @@ pub use assets::Assets;
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
+pub use packs::{Packs, Shown, picture_name, pictures_of};
 #[cfg(feature = "gpu")]
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]

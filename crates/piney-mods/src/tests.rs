@@ -431,7 +431,10 @@ fn a_fault_is_said_and_nothing_registered() {
         "it is made for a later piney apples (its api is 2, this program's 1)",
     );
     begins(fault("api = 1\nname = ", ""), "mod.toml: line 2: ");
-    begins(fault("api = 1\nname = \"M\"\nrule = []", ""), "mod.toml: it has no [[rule]]");
+    begins(
+        fault("api = 1\nname = \"M\"\nrule = []", ""),
+        "mod.toml: it has no [[rule]], and the mod no textures folder",
+    );
     begins(fault(&rule("colour = 1"), sound), "mod.toml: line 8: unknown field `colour`");
     let setting = "[[rule.setting]]\nname = \"n\"\nlabel = \"N\"\nhelp = \"n\"\n";
     begins(fault(&rule(setting), sound), "mod.toml: faulty's setting n wants one of switch, number and choice");

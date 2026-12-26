@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, Mod, Fault, API), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774
+covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775
 ---
 
 # Mods
@@ -12,7 +12,9 @@ Not the game's. A **mod** is a folder with a few text files in it that adds
 **rules** to piney apples: small scripts that are told when something happens
 in the game and answer with something to do. They stand beside the bundled
 rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
-switch them on, and work the same way in every volume.
+switch them on, and work the same way in every volume. A mod can also bring
+**textures**, pictures drawn in place of the game's own, with rules or without:
+[textures.md](textures.md).
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -70,7 +72,9 @@ of the pen is told.
 | `name` | the mod's |
 | `version`, `author`, `about` | shown over its rules; may be left out |
 
-A mod has one `[[rule]]` or more:
+A folder `textures` beside it holds the mod's pictures
+([textures.md](textures.md)). A mod has one `[[rule]]` or more, or none if it
+has that folder:
 
 | in a `[[rule]]` | |
 | --- | --- |

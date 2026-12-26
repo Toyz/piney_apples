@@ -118,6 +118,8 @@ pub struct Display {
     pub draw_distance: f32,
     /// Not the game's: far textures from their smaller levels.
     pub smooth_far: bool,
+    /// Not the game's: the mods' pictures in its textures' place.
+    pub mod_textures: bool,
 }
 
 impl Display {
@@ -320,6 +322,7 @@ impl Settings {
             deflicker: self.get(Key::Deflicker).as_bool(),
             draw_distance: self.get(Key::DrawDistance).as_float() as f32,
             smooth_far: self.get(Key::SmoothFar).as_bool(),
+            mod_textures: self.get(Key::ModTextures).as_bool(),
         }
     }
 

@@ -3,6 +3,7 @@
 //! commands here ([`Canvas::steps`]), works out their vertices its own way,
 //! and draws them in order ([`Canvas::draw`]).
 
+mod pictures;
 pub mod pixel;
 mod resolve;
 mod shadow;
@@ -13,9 +14,9 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 
 pub use resolve::{Call, Draw, Shape, Step, Written};
-pub use textures::{TexKey, Textures, sampler_index};
+pub use textures::{TexKey, Textures};
 
-use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Picture};
+use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Packs, Picture};
 use pixel::{DEPTH_FORMAT, TARGET_FORMAT};
 use resolve::{FrameCopy, Resolver};
 
@@ -97,6 +98,11 @@ impl Canvas {
 
     pub fn set_smooth_far(&mut self, on: bool) {
         self.textures.set_smooth_far(on);
+    }
+
+    pub fn set_packs(&mut self, packs: Option<Arc<Packs>>) {
+        self.assets.set_packs(packs);
+        self.textures.forget_pictures();
     }
 
     pub fn set_looks(&mut self, looks: Looks) {
@@ -313,6 +319,7 @@ impl Canvas {
         Memory {
             file_textures,
             uploads,
+            pictures: self.textures.pictures(),
             texture_bytes: self.textures.bytes(),
             target_bytes: 8 * u64::from(self.target.width) * u64::from(self.target.height),
             vertex_bytes: 0,

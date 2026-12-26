@@ -303,7 +303,7 @@ On a console the game softens the picture for an interlaced TV, mixing each
 line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
 other settings (render scale, picture shape, HUD size, minimap size, draw
-distance, smooth far textures, vsync, the frame rate cap) are on the Settings page too. The
+distance, smooth far textures, textures of mods, vsync, the frame rate cap) are on the Settings page too. The
 console changes them for the run only: `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
@@ -312,6 +312,7 @@ game is the same) and `fullscreen on`; `settings` lists them all as the run
 has them. The game itself runs at its own rate whatever these are. A render
 scale past the window's own size smooths the picture's edges, and
 `smooth_far_textures on` calms the shimmer of far floors and walls.
+`mod_textures off` shows the game's own textures where a mod has others.
 
 ## Saves, settings and logs
 
@@ -556,6 +557,9 @@ them and build on them. You do not have to patch a binary.
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
   [docs/port/mods.md](docs/port/mods.md); three to start from: [mods/](mods).
+  A mod can also bring textures, PNG files of any size drawn in place of the
+  game's own; `--export-textures` writes yours out to begin from:
+  [docs/port/textures.md](docs/port/textures.md).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest

@@ -16,7 +16,7 @@ mod session;
 pub mod settings;
 mod sound;
 
-use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
+use crate::extra::{catch_up, console, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -312,6 +312,11 @@ impl App {
             Key::SmoothFar => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_smooth_far(self.screen.smooth_far);
+                }
+            }
+            Key::ModTextures => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_packs(render::packs(self.screen.mod_textures, false));
                 }
             }
             Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
@@ -993,6 +998,7 @@ impl App {
                 let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
                 renderer.set_scale(self.screen.render_scale);
                 renderer.set_smooth_far(self.screen.smooth_far);
+                renderer.set_packs(render::packs(self.screen.mod_textures, false));
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -1714,6 +1720,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut over = settings::Settings::default();
     let mut pad_log: Option<String> = None;
     let mut mods: Option<PathBuf> = None;
+    let mut export_textures: Option<PathBuf> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -1785,6 +1792,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--mute" => mute = true,
             "--pad-log" => pad_log = args.next(),
             "--mods" => mods = args.next().map(PathBuf::from),
+            "--export-textures" => export_textures = args.next().map(PathBuf::from),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1799,7 +1807,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "-V" | "--version" => return ExitCode::SUCCESS,
             "-h" | "--help" => {
                 println!(
-                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--mods DIR] [--import-card PATH] [--version]",
+                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--mods DIR] [--export-textures DIR] [--import-card PATH] [--version]",
                     settings::cli::usage()
                 );
                 println!(
@@ -1818,6 +1826,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--fast N: with --shot, the game drawn only every N frames, as fast-forward shows it (the frames are the same; the pictures asked for are drawn)"
+                );
+                println!(
+                    "--export-textures DIR: every texture of the discs as a PNG in DIR, under the name a mod's own would have, then done; files there already are left alone"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
@@ -1912,6 +1923,19 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // read; a build's discs hold their own. A build's every disc, though one
     // volume plays: the card's saves are listed by each volume's tables.
     let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
+    // --export-textures: the discs' pictures, then done.
+    if let Some(dir) = export_textures {
+        return match export::textures(&playing, &dir) {
+            Ok(done) => {
+                println!("{}: {done}", dir.display());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::error!("{e}");
+                ExitCode::from(1)
+            }
+        };
+    }
     // Every disc named first: a later volume's data is made with
     // Infection's beside it, whichever comes first or has its data.
     let mut cx = piney_build::Gen::new();
@@ -2098,6 +2122,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         renderer.set_smooth_far(display.smooth_far);
+        renderer.set_packs(render::packs(display.mod_textures, true));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();
