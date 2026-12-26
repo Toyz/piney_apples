@@ -25,6 +25,7 @@ pub enum HookKind {
     Operate,
     Draw,
     ItemNamed,
+    MapDrawn,
 }
 
 /// A hook and its view.
@@ -43,6 +44,7 @@ pub enum Hook {
     Operate(Operate),
     Draw(Draw),
     ItemNamed(ItemNamed),
+    MapDrawn(MapDrawn),
 }
 
 impl Hook {
@@ -60,6 +62,7 @@ impl Hook {
             Hook::Operate(_) => HookKind::Operate,
             Hook::Draw(_) => HookKind::Draw,
             Hook::ItemNamed(_) => HookKind::ItemNamed,
+            Hook::MapDrawn(_) => HookKind::MapDrawn,
         }
     }
 }
@@ -425,4 +428,15 @@ pub struct ItemNamed {
     pub wearers: Vec<Wearer>,
     /// What Kite carries.
     pub bag: Vec<Item>,
+}
+
+/// The field's map drawn out of battle, as it is every frame: the magic
+/// portals it leaves out without a Fairy's Orb spent on the area
+/// (`WORLD::ShowMap`'s `mapFlag`, the one kind of map content the game
+/// gates). Action: [`crate::Action::Reveal`]; with none, the game's own.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MapDrawn {
+    /// The portals, where each stands on the map (the entry control's
+    /// circles).
+    pub portals: Vec<[i32; 2]>,
 }

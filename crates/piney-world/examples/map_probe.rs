@@ -294,6 +294,7 @@ fn main() {
                     event_area,
                     fountain,
                     circles: &mut circles,
+                    reveal: false,
                 };
                 let o = m.draw(&mut inp, &mut statics.pulses.world);
                 let m = fmap.as_ref().unwrap();

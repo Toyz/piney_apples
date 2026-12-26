@@ -5,15 +5,17 @@ pub mod dungeons_remember;
 pub mod fortune_wire;
 pub mod glows_fade;
 pub mod old_worlds;
+pub mod portals_shown;
 pub mod upgrade_hints;
 
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 5] = [
+pub static ALL: [&dyn Rule; 6] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
     &glows_fade::GlowsFade,
     &upgrade_hints::UpgradeHints,
+    &portals_shown::PortalsShown,
 ];

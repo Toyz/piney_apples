@@ -40,6 +40,10 @@ pub enum Action {
     /// takes the place of where the page greys the item. Of two rules' the
     /// later rule's holds.
     Colour([u8; 3]),
+    /// [`crate::hook::MapDrawn`]: what the map leaves out drawn anyway, as
+    /// if a Fairy's Orb had been spent on the area. Of two rules' one is
+    /// enough.
+    Reveal,
 }
 
 /// A change to how the port draws a frame.

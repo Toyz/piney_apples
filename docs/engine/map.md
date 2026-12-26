@@ -305,7 +305,10 @@ portals       DrawCircleOnMiniMap (0x005a2840) once WORLD::ShowMap has set
               mapFlag (+0x6170): the entry control's magic circles (mcHead)
               at their entParam x, y (+0x138, +0x13c): 16 x 16 at u 80 less
               8 (mode 1: 4 x 4 at u 88, v 8, nine copies); alpha 128, or an
-              opened circle's (+0xe0 bit 5) +0xec less 1 a packet to 0
+              opened circle's (+0xe0 bit 5) +0xec less 1 a packet to 0.
+              Not the game's: a rule's answer to the map being drawn
+              (piney-rules' MapDrawn hook, docs/port/rules.md) draws them
+              as if ShowMap had run, orb or not
 the arrow     minimap2, MakePacketS with ctrl 0x40: 16 x 16 at v 80, at (80,
               80), centre (-8, -4), rot the heading, alpha the pulse
 the frame     minimap's cell (96, 96), 160 x 160, at (0, 0), alpha 112
