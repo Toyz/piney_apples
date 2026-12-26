@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781
+worklog: 658, 774, 775, 778, 779, 780, 781, 782
 ---
 
 # Mods
@@ -143,7 +143,9 @@ are not.
 
 ## The hooks
 
-What `e` has at each. [rules.md](rules.md) says of each hook exactly when it comes.
+What `e` has at each. From `foe_met` to `level_gained` they tell of what is done
+already: only `deliver` and `mark_read` do anything there, and `this.saved`
+remembers it for another hook. [rules.md](rules.md) says of each hook exactly when it comes.
 
 | hook | when | `e` |
 | --- | --- | --- |
@@ -158,11 +160,21 @@ What `e` has at each. [rules.md](rules.md) says of each hook exactly when it com
 | `statue_opened` | a room is left in which a statue was used | `key`, `statue` (`"Gott"`, `"Zeit"`, `"Spring"`), `row` |
 | `room_left` | a room of a dungeon is left | `key`, `floor`, `block`; `breakables`, a list, nothing where one was broken |
 | `dungeon_left` | the dungeon is left | `key`; `standing`, the things not touched |
+| `field_left` | a field is left | `area`; `standing`, the things not touched |
+| `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row }`; `at`, the place |
+| `protect_broken` | a foe's Protect has been broken | `foe`, `at` |
+| `foe_drained` | a foe has been Data Drained | `foe`, `at`; `got`, the items, each `{ cat, id, count }` |
+| `foe_felled` | a foe has fallen: an enemy, or a boss for good | `foe`, `at` |
+| `item_got` | Kite has got an item | `item`, `{ cat, id, count }`; `from` (`"Chest"`, `"TrappedChest"`, `"Idol"`, `"Shop"`, `"Drop"`, `"Trade"`, `"Gift"`, `"Drain"`, `"Event"`); `at` |
+| `item_given` | Kite has given a party member an item | `member`, `item`, `at` |
+| `skill_learned` | a character has learned a skill | `member`, 0 for Kite; `skill`; `at` |
+| `level_gained` | a character has gained a level | `member`, 0 for Kite; `level`, the one reached; `at` |
 | `infection_moved` | Kite's infection went up or down | `from`, `to`, in per cent; `by`, `{ what = "Drain", skill }` or `"Felled"` |
 | `experience_gained` | a character is about to be given experience, for one foe | `member`, 0 for Kite; `in_party`; `level`; `experience`, what they have of the 1000 to the next level; `gained`, what the game gives; `by`, `{ what = "Felled", level }`, the foe's level |
 | `action_button` | the game reads the action button, every frame on which Kite is free to act | `pushed`, on this frame; `held`; `target`, nothing or `{ at, in_reach }`, `at` as `operate` has its `target`, or `{ what = "Foe", boss, row }`; `busy`, a blow of his still runs; `in_battle` |
 | `wall_met` | a wall is in Kite's way, every frame it is | `on` (`"Town"`, `"Field"`, `"Dungeon"`); `from`, where he is, `to`, where his step would end, and `instead`, where the wall makes it end, each a list of x and y; `in_battle` |
 | `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
+| `area_named` | a page of the Chaos Gate is about to write an area's words, every frame | `menu`, `area` |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -177,10 +189,12 @@ word:
   `"StairsDown"`. A mark's `what` is only there for a thing: ask
   `mark.what == "Thing"` in Lua, `type_of(mark) == "map"` in Rhai.
 - **A thing**: `object` is `"Portal"` or `"Gimmick"` (a chest, a food, a statue);
-  `row` tells which; `at` is where, x and y, each read with `coord`:
+  `row` tells which, for a gimmick 0 a chest, 1 a chest with a trap, 20 a spring,
+  38 to 43 a Gott statue and 44 a Zeit statue; `at` is where, x and y, each read with `coord`:
   `coord(thing.at[1])`.
 - **A target**: `{ what = "Object", kind, row, trap }`, `{ what = "Member", value }`,
-  `{ what = "Npc", value }` or `{ what = "Other", value }`. A `kind` is `"Box"`,
+  `{ what = "Npc", value }`, `{ what = "Foe", boss, row }` or
+  `{ what = "Other", value }`. A `kind` is `"Box"`,
   `"TrappedBox"`, `"Breakable"`, `"TrappedBreakable"`, `"Symbol"`, `"VirusCrystal"`,
   `"Statue"`, `"TimeStatue"`, `"Spring"` or `"Food"`.
 - **An item**: `cat` (0 to 5 weapons, 6 to 9 head, body, hands and legs, 13 tools),
@@ -199,7 +213,7 @@ the log says so.
 | --- | --- | --- |
 | `use_item(cat, id)` | `operate`, `arrived` | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
-| `colour({ r, g, b })` | `item_named` | the name in this colour; 128 is full |
+| `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
 | `infection(n)` | `infection_moved` | the infection is `n` instead, 0 to 100 |
 | `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |
 | `push(on)` | `action_button` | the button counts as pushed on this frame (`true`) or as not (`false`) |

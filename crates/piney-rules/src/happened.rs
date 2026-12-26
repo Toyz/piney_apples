@@ -1,0 +1,89 @@
+//! What the game's code raises for the journal and whoever else listens
+//! (`piney-events`), as hooks: so a rule hears of a foe felled or an item got
+//! wherever the game does it, with no point of its own to be told from.
+
+use piney_events::{Event, Foe as Raised, Item};
+
+use crate::hook::{
+    Carried, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, LevelGained, Place, ProtectBroken,
+    SkillLearned,
+};
+
+/// The hooks [`hook`] makes.
+pub const HOOKS: [HookKind; 8] = [
+    HookKind::FoeMet,
+    HookKind::FoeFelled,
+    HookKind::ProtectBroken,
+    HookKind::FoeDrained,
+    HookKind::ItemGot,
+    HookKind::ItemGiven,
+    HookKind::SkillLearned,
+    HookKind::LevelGained,
+];
+
+/// The hook of an event at `at`; None where the rules have one of their own
+/// (the party come to a place) or nothing to do with it (the game saved).
+pub fn hook(event: &Event, at: Option<Place>) -> Option<Hook> {
+    Some(match *event {
+        Event::Fought { foe } => Hook::FoeMet(FoeMet { foe: foe.into(), at }),
+        Event::Defeated { foe } => Hook::FoeFelled(FoeFelled { foe: foe.into(), at }),
+        Event::ProtectBroken { foe } => Hook::ProtectBroken(ProtectBroken { foe: foe.into(), at }),
+        Event::Drained { foe, ref got } => {
+            let got = got.iter().map(|&i| so_many(i, 1)).collect();
+            Hook::FoeDrained(FoeDrained { foe: foe.into(), got, at })
+        }
+        Event::GotItem { item, n, from } => Hook::ItemGot(ItemGot { item: so_many(item, n), from, at }),
+        Event::Gave { member, item } => {
+            Hook::ItemGiven(ItemGiven { member: member.into(), item: so_many(item, 1), at })
+        }
+        Event::LearnedSkill { member, skill } => {
+            Hook::SkillLearned(SkillLearned { member: member.into(), skill: skill.into(), at })
+        }
+        Event::LevelUp { member, level } => {
+            Hook::LevelGained(LevelGained { member: member.into(), level: level.into(), at })
+        }
+        _ => return None,
+    })
+}
+
+impl From<Raised> for Foe {
+    fn from(f: Raised) -> Foe {
+        match f {
+            Raised::Enemy(row) => Foe { boss: false, row: row.into() },
+            Raised::Boss(row) => Foe { boss: true, row: row.into() },
+        }
+    }
+}
+
+fn so_many(item: Item, n: u16) -> Carried {
+    Carried { cat: item.category.into(), id: item.id.into(), count: n.into() }
+}
+
+#[cfg(test)]
+mod tests {
+    use piney_events::Source;
+
+    use super::*;
+
+    /// Every hook listed here is one an event makes, and the other way round.
+    #[test]
+    fn the_events_make_the_hooks_listed() {
+        let (foe, item) = (Raised::Boss(3), Item { category: 13, id: 2 });
+        let events = [
+            Event::Fought { foe },
+            Event::Defeated { foe },
+            Event::ProtectBroken { foe },
+            Event::Drained { foe, got: vec![item] },
+            Event::GotItem { item, n: 2, from: Source::Chest },
+            Event::Gave { member: 1, item },
+            Event::LearnedSkill { member: 0, skill: 7 },
+            Event::LevelUp { member: 0, level: 9 },
+            Event::Saved { slot: 1 },
+        ];
+        let made: Vec<Hook> = events.iter().filter_map(|e| hook(e, None)).collect();
+        assert_eq!(made.iter().map(Hook::kind).collect::<Vec<_>>(), HOOKS);
+        let two = Carried { cat: 13, id: 2, count: 2 };
+        assert!(made.contains(&Hook::ItemGot(ItemGot { item: two, from: Source::Chest, at: None })));
+        assert!(made.contains(&Hook::FoeFelled(FoeFelled { foe: Foe { boss: true, row: 3 }, at: None })));
+    }
+}

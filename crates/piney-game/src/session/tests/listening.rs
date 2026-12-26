@@ -140,7 +140,8 @@ fn a_fight_listened_to_is_the_same_fight() {
 /// Tarvos (Quarantine's event 310) fought under god by the story's pilot
 /// to the event's end with an observer: it comes into the fight, its
 /// drain is told (a Phase's drain refills it, `EPITAPH_HP`, and the fight
-/// goes on), then its death once, as the last of its events.
+/// goes on), then its death once, as the last of its events. The rule
+/// Cleared areas, told the same, has its area's boss felled.
 /// `cargo test --release -p piney-game a_drained_boss -- --ignored`.
 #[test]
 #[ignore]
@@ -150,6 +151,7 @@ fn a_drained_boss_is_beaten_after_its_drain() {
     let heard = Heard::default();
     s.listeners.attach(Box::new(heard.clone()));
     s.console("god");
+    s.console("rule cleared_areas on");
     let tarvos = |b: &piney_battle::boss::Boss| std::ptr::eq(b.def, &piney_battle::boss::defs::TARVOS);
     let p = super::arena::play(&mut s, 310, tarvos, 60_000, |s, _, _| {
         s.take_events();
@@ -169,6 +171,11 @@ fn a_drained_boss_is_beaten_after_its_drain() {
     assert!(fought < drained && drained.is_some(), "{heard:?}");
     assert_eq!(beaten.len(), 1, "beaten once: {heard:?}");
     assert!(drained < Some(beaten[0]), "{heard:?}");
+    use piney_rules::bundled::cleared_areas::{Boss, ID, Memory};
+    let Stage::Area(a) = &s.stage else { panic!("left The World: {}", Mode::title(&s)) };
+    let memory: Memory = a.world().state().rules.state(ID).expect("the rule's state").saved();
+    let bosses: Vec<Boss> = memory.areas.iter().map(|a| a.boss).collect();
+    assert_eq!(bosses, [Boss::Felled], "{memory:?}");
 }
 
 /// Corbenik (event 313) under god to the event's end with an observer:

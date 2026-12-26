@@ -4876,6 +4876,7 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "piney-data",
+ "piney-events",
  "serde",
  "serde_json",
  "tracing",

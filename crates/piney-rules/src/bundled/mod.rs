@@ -1,6 +1,7 @@
 //! The rules that come with the port, each off or on by its own default
 //! and its own Settings row.
 
+pub mod cleared_areas;
 pub mod dungeons_remember;
 pub mod experience;
 pub mod fortune_wire;
@@ -17,7 +18,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 12] = [
+pub static ALL: [&dyn Rule; 13] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -30,4 +31,5 @@ pub static ALL: [&dyn Rule; 12] = [
     &experience::Experience,
     &through_walls::ThroughWalls,
     &kites_outfit::KitesOutfit,
+    &cleared_areas::ClearedAreas,
 ];

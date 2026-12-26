@@ -139,6 +139,8 @@ fn each_floor_once(disc: &str) {
     assert!(drive.until(&mut s, 600, |s| orbs(s) == 3 && idle(s)), "{disc}: no orb on the second floor");
     let second = told(&s)[1].clone();
     assert_eq!((second.from, floor(second.at)), (Some(first[0].at), Some(1)));
+    assert!(nc::dungeon_at(&s, 0).is_some_and(|d| d.floors[1].rooms.len() < 2 || !second.hidden.is_empty()));
+    assert!(drive.until(&mut s, 600, |s| hidden(s) == 0 && idle(s)), "{disc}: the second floor's map");
 
     nc::go_to(&mut drive, &mut s, (0, up as i32));
     drive.wait(&mut s, 120);

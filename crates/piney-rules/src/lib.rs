@@ -14,6 +14,7 @@ mod action;
 mod book;
 pub mod bundled;
 mod error;
+pub mod happened;
 pub mod hook;
 pub mod mail;
 mod setting;

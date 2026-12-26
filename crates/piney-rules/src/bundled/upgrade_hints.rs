@@ -43,8 +43,8 @@ pub static MANIFEST: Manifest = Manifest {
 
 /// The game's own for a parameter a piece would raise and one it would lower
 /// (`ccGetParamColor`).
-const GREEN: [u8; 3] = [72, 128, 72];
-const ORANGE: [u8; 3] = [128, 80, 16];
+pub(super) const GREEN: [u8; 3] = [72, 128, 72];
+pub(super) const ORANGE: [u8; 3] = [128, 80, 16];
 
 pub struct UpgradeHints;
 

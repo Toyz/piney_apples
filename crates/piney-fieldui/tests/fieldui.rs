@@ -605,7 +605,12 @@ fn hints_page(lines: &[&str], knives: i16, bag: &[(u8, i16)], page: (&[Push], i3
 /// The names the rule colours on a page: how far down each is, and its
 /// colour. Nothing else of the page changes.
 fn hinted(lines: &[&str], knives: i16, bag: &[(u8, i16)], page: (&[Push], i32)) -> Option<Vec<(f32, [u8; 3])>> {
-    let (off, on) = (hints_page(&[], knives, bag, page)?, hints_page(lines, knives, bag, page)?);
+    Some(recoloured(&hints_page(&[], knives, bag, page)?, &hints_page(lines, knives, bag, page)?))
+}
+
+/// What `on` draws in another colour than `off`: how far down each is, and
+/// its colour. All else has to be the same.
+fn recoloured(off: &piney_render::Frame, on: &piney_render::Frame) -> Vec<(f32, [u8; 3])> {
     assert_eq!(off.cmds.len(), on.cmds.len());
     let changed = off.cmds.iter().zip(&on.cmds).filter(|(a, b)| a != b).map(|(a, b)| {
         let (piney_render::Cmd::Prim(a), piney_render::Cmd::Prim(b)) = (a, b) else { panic!("{a:?}, {b:?}") };
@@ -615,7 +620,7 @@ fn hinted(lines: &[&str], knives: i16, bag: &[(u8, i16)], page: (&[Push], i32)) 
         assert_eq!(*a, plain, "more than the colour");
         (b.verts[0].y, [r, g, bl])
     });
-    Some(changed.collect())
+    changed.collect()
 }
 
 /// Not the game's: with the rule "Upgrade hints" on, a page is the same but
@@ -655,4 +660,73 @@ fn the_upgrade_hints_go_by_level_or_by_stats() {
     let says = |lines: &[&str]| hinted(lines, worn as i16, &[(0, held as i16)], EQUIPMENT_PAGE).unwrap();
     assert_eq!(says(&["on"]), [(106.0, WORSE)]);
     assert_eq!(says(&["on", "by stats"]), [(106.0, BETTER)]);
+}
+
+/// Two areas out of the words [`at_the_gate`] has.
+const AREAS: [[i32; 3]; 2] = [[1, 13, 26], [2, 14, 27]];
+
+/// Menu `menu` of Mac Anu's gate under the rule Cleared areas' `lines`, or
+/// the address of its first row: [`AREAS`] in the history, and the Word List's
+/// first area, the first of the history and that one cleared, the second with
+/// a chest left in it.
+fn gate_page(lines: &[&str], menu: i16, picked: bool) -> Option<piney_render::Frame> {
+    use piney_rules::Hook;
+    use piney_rules::hook::{DungeonKey, DungeonLeft, Object, Thing};
+    let mut r = Run::new()?;
+    at_the_gate(&mut r);
+    let (server, volume) = (r.world.game.server, r.ui.texts().volume);
+    let words = &r.ui.texts().words;
+    let story = words.events.iter().filter(|e| e.server == server);
+    let story = { story }.find_map(|e| e.words.as_ref().map(|w| (e.code as i16, w.each_ref().map(|t| words.id_of(t)))));
+    let (code, listed) = story.expect("a story area on the server");
+    let s = &mut r.save;
+    for k in 0..64 {
+        s.save.set_i16(0x5278 + 2 * k, if k == 0 { code } else { -1 });
+    }
+    for k in 0..20 {
+        let code = AREAS.get(k).map_or(-1, |[a, b, c]| a * 1_000_000 + b * 1000 + c);
+        s.save.set_i32(0x50ac + 4 * k, code);
+    }
+    let mut rules = piney_rules::Config::default();
+    for l in lines {
+        rules.apply_line(&format!("rule cleared_areas {l}")).unwrap();
+    }
+    s.rules.configure(&rules);
+    let chest = Thing { object: Object::Gimmick, row: 0, floor: 0, block: 1, at: [0; 2] };
+    for (words, standing) in [(AREAS[0], vec![]), (AREAS[1], vec![chest]), (listed, vec![])] {
+        let key = DungeonKey { server, words, dungeon: 0, seed: 0 };
+        s.rules.tell(volume, &Hook::DungeonLeft(DungeonLeft { key, standing }), &mut s.save);
+    }
+    r.idle(2);
+    r.ui.open_menu(menu);
+    r.idle(12);
+    if picked {
+        r.press(Buttons::CROSS);
+        r.idle(12);
+    }
+    assert_eq!(r.menu(), i32::from(menu));
+    Some(r.step(Buttons::NONE, Buttons::NONE))
+}
+
+/// Not the game's: with the rule "Cleared areas" on, the gate's pages are the
+/// same but for the colours of the words of areas the party has been to.
+#[test]
+fn the_gate_colours_the_areas_cleared() {
+    const LIST: i16 = 59;
+    const HISTORY: i16 = 60;
+    // The rows that have another colour, 20 lines apart from 112, by colour.
+    let rows = |lines: &[&str], menu| {
+        let (off, on) = (gate_page(&[], menu, false)?, gate_page(lines, menu, false)?);
+        let row = |(y, c): (f32, _)| ((y - 106.0) as i32 / 20, c);
+        Some(recoloured(&off, &on).into_iter().map(row).collect::<std::collections::BTreeSet<_>>())
+    };
+    let Some(history) = rows(&["on"], HISTORY) else { return };
+    assert_eq!(history, [(0, BETTER)].into());
+    assert_eq!(rows(&["on", "unfinished on"], HISTORY).unwrap(), [(0, BETTER), (1, WORSE)].into());
+    assert_eq!(rows(&["on"], LIST).unwrap(), [(0, BETTER)].into());
+    for menu in [LIST, HISTORY] {
+        let (off, on) = (gate_page(&[], menu, true).unwrap(), gate_page(&["on"], menu, true).unwrap());
+        let address = recoloured(&off, &on);
+        assert!(!address.is_empty() && address.iter().all(|&(y, c)| y < 112.0 && c == BETTER), "{menu}: {address:?}");
+    }
 }

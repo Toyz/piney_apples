@@ -343,7 +343,7 @@ mod tests {
         let mut s = initialised();
         let mut hub = piney_events::Events::default();
         hub.attach(Box::new(Quiet));
-        let frame = hub.listen();
+        let frame = hub.listen(false);
         s.add_skill(3, 4);
         s.add_skill(3, 2);
         s.add_skill(3, 40);

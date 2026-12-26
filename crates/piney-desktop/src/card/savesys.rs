@@ -848,7 +848,7 @@ mod tests {
         let root = test_card("told");
         let mut hub = piney_events::Events::default();
         hub.attach(Box::new(Quiet));
-        let frame = hub.listen();
+        let frame = hub.listen(false);
         save_to(&root, Volume::Mut, 2, &SaveData::new());
         assert_eq!(frame.finish(), vec![piney_events::Event::Saved { slot: 2 }]);
         let _ = std::fs::remove_dir_all(&root);

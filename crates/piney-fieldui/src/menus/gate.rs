@@ -16,6 +16,7 @@ use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::EVENT_STATUS;
 use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
+use crate::names::area_colour;
 use crate::spr::{Grid, Obj, font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
 use crate::words::{UNSET, Word, field_attr};
@@ -981,10 +982,19 @@ fn word_text(x: &Ctx, id: i32) -> Option<Vec<u8>> {
     x.texts.words.word(id).map(|w| w.text.clone())
 }
 
-/// `ccKanji::Disp(settingKanji[s], text, count)`: drawn at once.
-fn setting_text(m: &mut MenuCtrl, s: usize, text: Vec<u8>, count: i32, kt: Kt, pos: (f32, f32), alpha: i32) {
+/// `ccKanji::Disp(settingKanji[s], text, count)`: drawn at once, in the
+/// table's colour 7 but for a rule's (`rgb`).
+fn setting_text(
+    m: &mut MenuCtrl,
+    s: usize,
+    (text, count, kt): (Vec<u8>, i32, Kt),
+    pos: (f32, f32),
+    alpha: i32,
+    rgb: Option<[u8; 3]>,
+) {
     let k = &mut m.setting[s];
     k.set_colour(7);
+    k.rgb = rgb.unwrap_or(k.rgb);
     k.set_alpha(alpha);
     k.dx = pos.0;
     k.dy = pos.1;
@@ -1228,19 +1238,20 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     let server_sym = t.server_str.get(server(x) as usize).cloned().unwrap_or_default();
     let s3 = fp + if japan { 40 } else { 44 };
-    setting_text(m, 3, server_sym, 1, Kt::LargeProportional, (64.0, from_int(s3)), alpha);
+    setting_text(m, 3, (server_sym, 1, Kt::LargeProportional), (64.0, from_int(s3)), alpha, None);
     let (word_kt, word_dy) = if japan { (Kt::LargeProportional, 0) } else { (Kt::SmallProportional, 2) };
     let mut s2 = 64;
     let cur = m.gt_word;
     let temps = temp3(m);
     let part_id = |k: usize| if i32::from(excp) - 1 == k as i32 { cur } else { temps[k] };
+    let rgb = (excp >= 3).then(|| area_colour(x, m.menu, std::array::from_fn(part_id))).flatten();
     for k in 0..3usize {
         if i32::from(excp) <= k as i32 {
             break;
         }
         let Some(text) = word_text(x, part_id(k)) else { continue };
         let dx = if k == 0 { 104 } else { s2 + 112 };
-        setting_text(m, k, text, -1, word_kt, (from_int(dx), from_int(s3 + word_dy)), alpha);
+        setting_text(m, k, (text, -1, word_kt), (from_int(dx), from_int(s3 + word_dy)), alpha, rgb);
         s2 = dx;
     }
     for k in 0..3 {
@@ -1315,8 +1326,16 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
 }
 
+/// A row of the Word List or the history: its text, whether the game's mark
+/// stands by it, and the area's words.
+struct Row {
+    text: Vec<u8>,
+    marked: bool,
+    words: [i32; 3],
+}
+
 /// The Word List's and history's rows, drawn at once at (x, 20 r + 112).
-fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<(Vec<u8>, bool)>, text_x: f32) {
+fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<Row>, text_x: f32) {
     let i = m.cur();
     let l = m.lists[i].clone();
     font_type(&mut m.font, 1);
@@ -1330,7 +1349,7 @@ fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<(Vec<u8>, bool)>, text_x: 
         disp_square(&mut m.win, i32::from(l.x), i32::from(l.y), Some(&title));
     }
     let alpha = m.alpha;
-    for (n, (text, marked)) in rows.into_iter().enumerate() {
+    for (n, Row { text, marked, words }) in rows.into_iter().enumerate() {
         let n = n as i32;
         if n < i32::from(l.dy) {
             continue;
@@ -1348,7 +1367,8 @@ fn list_rows(m: &mut MenuCtrl, x: &mut Ctx, rows: Vec<(Vec<u8>, bool)>, text_x: 
                 fr,
             );
         }
-        setting_text(m, s2 as usize, text, -1, Kt::SmallProportional, (text_x, from_int(fp)), alpha);
+        let rgb = area_colour(x, m.menu, words);
+        setting_text(m, s2 as usize, (text, -1, Kt::SmallProportional), (text_x, from_int(fp)), alpha, rgb);
         if marked {
             set_type(&mut m.win, 1);
             m.win.set_colour(7);
@@ -1369,7 +1389,7 @@ pub fn list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let sym = t.server_str.get(server(x) as usize).cloned().unwrap_or_default();
     let mark = GATE_LIST_MARK + 20 * server(x) as usize;
     let spaced = !t.volume.japan();
-    let rows: Vec<(Vec<u8>, bool)> = order_list(x)
+    let rows = order_list(x)
         .into_iter()
         .map(|code| {
             let ws = t.words.event(i32::from(code)).and_then(|e| e.words.clone()).unwrap_or_default();
@@ -1383,7 +1403,8 @@ pub fn list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             if spaced {
                 s.extend_from_slice(&t.gt_spaces16);
             }
-            (s, bit(x, mark, i32::from(code)))
+            let words = ws.each_ref().map(|w| t.words.id_of(w));
+            Row { text: s, marked: bit(x, mark, i32::from(code)), words }
         })
         .collect();
     list_rows(m, x, rows, 67.0);
@@ -1396,11 +1417,12 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     let t = x.texts;
     let sym = t.server_str.get(server(x) as usize).cloned().unwrap_or_default();
-    let rows: Vec<(Vec<u8>, bool)> = records(x)
+    let rows = records(x)
         .into_iter()
         .map(|v| {
             let mut s = sym.clone();
-            for id in [v / 1_000_000, (v % 1_000_000) / 1000, v % 1000] {
+            let words = [v / 1_000_000, (v % 1_000_000) / 1000, v % 1000];
+            for id in words {
                 if !t.volume.japan() {
                     s.extend_from_slice(&t.gt_space);
                 }
@@ -1408,7 +1430,7 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                     s.extend_from_slice(&w.text);
                 }
             }
-            (s, false)
+            Row { text: s, marked: false, words }
         })
         .collect();
     list_rows(m, x, rows, 53.0);

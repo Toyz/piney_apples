@@ -589,6 +589,10 @@ them and build on them. You do not have to patch a binary.
 - **Keep attacking** (the Rules page; off by default). Kite goes on attacking
   the foe in his reach while the attack button is held. By its option one
   press starts it, and the next one or the end of the fight stops it.
+- **Cleared areas** (the Rules page; off by default). The Chaos Gate writes
+  an area's words in green once you have opened every chest in its dungeon,
+  on one visit or over several, and beaten its boss. Its options count the
+  magic portals too, and show the areas with something left in orange.
 - **Kite's outfit** (the Rules page; off by default). Kite wears the green he
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay

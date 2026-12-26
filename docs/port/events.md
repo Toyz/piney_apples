@@ -3,7 +3,7 @@ title: piney-events, what happens in play
 status: partial
 volumes: all
 covers: crates/piney-events (Event, Observer, Events, View, journal), piney_battle::boss::Boss::own_row, the bosses' exits in piney-battle's boss/, piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
-worklog: 628
+worklog: 628, 782
 ---
 
 # piney-events, what happens in play

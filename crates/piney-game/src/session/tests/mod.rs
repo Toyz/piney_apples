@@ -6466,6 +6466,9 @@ mod map_drawn;
 /// Coming to a place of The World, and the rule that uses an orb there.
 mod arrived;
 
+/// What the game raises for the journal, told to a rule.
+mod happened;
+
 /// What moves Kite's infection, and the rule that limits it.
 mod infection;
 
@@ -6480,6 +6483,10 @@ mod through_walls;
 
 /// What Kite wears, by the rule and by the story.
 mod kites_outfit;
+
+/// What is left in an area as the party leaves it, and the rule that marks
+/// the ones with nothing.
+mod cleared_areas;
 
 /// The game the same at a longer draw distance.
 mod far;

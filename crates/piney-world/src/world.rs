@@ -1452,7 +1452,7 @@ impl World {
     }
 
     /// Where the scene is, as the rules are told it.
-    fn rules_place(&self) -> Option<piney_rules::hook::Place> {
+    pub fn rules_place(&self) -> Option<piney_rules::hook::Place> {
         use crate::area::kind;
         use piney_rules::hook::{AreaKey, Place};
         let s = self.carry.scene;
@@ -1467,10 +1467,11 @@ impl World {
 
     /// The party is somewhere else than when the player last could act, and
     /// the player can: the place, and the one before. Kept whether or not a
-    /// rule listens, so one switched on hears of the next.
+    /// rule listens, so one switched on hears of the next. Not on the frame a
+    /// change of scene is asked for, whose scene is the next one's already.
     pub fn take_arrival(&mut self) -> Option<(piney_rules::hook::Place, Option<piney_rules::hook::Place>)> {
         const PERSONAL: i32 = 11;
-        let at = self.rules_place().filter(|_| self.targeting.free)?;
+        let at = self.rules_place().filter(|_| self.targeting.free && !self.scene_change_asked())?;
         if self.carry.rule_place == Some(at) || !self.carry.state.may_operate(self.volume, PERSONAL) {
             return None;
         }
@@ -1578,10 +1579,27 @@ impl World {
             Some(crate::carry::AreaFile { stem: core.file.stem.clone(), written: core.written.clone() });
         self.carry.world_man = self.world_man_out();
         self.carry.camera = self.camera.statics();
+        self.rules_leave_field();
         self.keep_entries();
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
         carry
+    }
+
+    /// The rules' hook as a field the player could act in is left for
+    /// another scene: what still stands of what its setters placed.
+    fn rules_leave_field(&mut self) {
+        use piney_rules::hook::{FieldLeft, Place};
+        use piney_rules::{Hook, HookKind};
+        let s = self.carry.scene;
+        let Some(Place::Field { area }) = self.carry.rule_place else { return };
+        let left = (s.area_prev, s.field_prev) == (crate::area::kind::FIELD, area.field) && s.changed();
+        if !left || !self.combat.started || !self.carry.state.rules.listening(HookKind::FieldLeft) {
+            return;
+        }
+        let hook = Hook::FieldLeft(FieldLeft { area, standing: crate::rules::standing(&self.combat.ctrl) });
+        let state = &mut self.carry.state;
+        state.rules.tell(self.volume, &hook, &mut state.save);
     }
 
     /// One game frame.

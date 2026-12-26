@@ -398,6 +398,26 @@ impl Session {
         listeners.tell(at, raised, || piney_events::View::new(*volume, save()));
     }
 
+    /// Not the game's: whether a rule listens to what is raised in The
+    /// World (docs/port/rules.md, the hooks the events make).
+    fn rules_hear(&self) -> bool {
+        let Stage::Area(a) = &self.stage else { return false };
+        let rules = &a.world().state().rules;
+        piney_rules::happened::HOOKS.into_iter().any(|k| rules.listening(k))
+    }
+
+    /// What was `raised` in a frame of The World told to the rules, in the
+    /// order it was.
+    fn tell_rules(&mut self, raised: &[piney_events::Event]) {
+        let volume = self.env.volume;
+        let Stage::Area(a) = &mut self.stage else { return };
+        let at = a.world().rules_place();
+        let state = a.world_mut().state_mut();
+        for hook in raised.iter().filter_map(|e| piney_rules::happened::hook(e, at)) {
+            state.rules.tell(volume, &hook, &mut state.save);
+        }
+    }
+
     /// The save of the stage that holds one: the desktop's, the board's,
     /// The World's (not the title's, which Load replaces).
     fn save_mut(&mut self) -> Option<&mut SaveData> {
@@ -479,7 +499,6 @@ impl Session {
     /// One frame of `ccThMother` and the mode, as [`Mode::step`] runs it
     /// with its events collected.
     fn frame(&mut self, pad: &Pad) -> Frame {
-        self.configure_states();
         self.ask_looks();
         self.sys_frames = self.sys_frames.wrapping_add(1);
         match &mut self.stage {
@@ -735,16 +754,18 @@ impl Mode for Session {
         Some(self)
     }
 
-    /// A frame, and what the game raised in it told to whoever listens
-    /// (nothing collected when no one does).
+    /// A frame, and what the game raised in it told to whoever listens and
+    /// to the rules (nothing collected when no one does).
     fn step(&mut self, pad: &Pad) -> Frame {
-        let listening = self.listeners.listen();
+        self.configure_states();
+        let listening = self.listeners.listen(self.rules_hear());
         let mut frame = self.frame(pad);
         if self.wide {
             frame.widen(self.hud.margin);
         }
         let raised = listening.finish();
         self.tell(&raised);
+        self.tell_rules(&raised);
         frame
     }
 

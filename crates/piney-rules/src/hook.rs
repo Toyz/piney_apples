@@ -5,6 +5,7 @@
 //! Rust. New hooks are added as new variants; a rule names the ones it
 //! listens to in its manifest.
 
+pub use piney_events::Source;
 use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
@@ -67,6 +68,16 @@ hooks! {
     ExperienceGained,
     ActionButton,
     WallMet,
+    FoeMet,
+    FoeFelled,
+    ProtectBroken,
+    FoeDrained,
+    ItemGot,
+    ItemGiven,
+    SkillLearned,
+    LevelGained,
+    FieldLeft,
+    AreaNamed,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -487,6 +498,27 @@ pub struct AreaKey {
     pub field: i32,
 }
 
+/// A field left, for its dungeon, a town or a scene of the story: what its
+/// setters placed that still stands (as [`DungeonLeft`]'s). They place it
+/// all again as it is next entered. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldLeft {
+    pub area: AreaKey,
+    pub standing: Vec<Thing>,
+}
+
+/// A page of the Chaos Gate is about to write an area's three words, as it
+/// does every frame: a row of the Word List or of the history, or the
+/// address on the keyword screen once all three are there. Action:
+/// [`crate::Action::Colour`]; with none, the game's white.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreaNamed {
+    /// The page, by the game's number (docs/engine/field-ui.md, "Every menu
+    /// number"): 57 Random, 58 New Keyword, 59 Word List, 60 the history ...
+    pub menu: i32,
+    pub area: AreaKey,
+}
+
 /// Somewhere in The World with a map of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -615,6 +647,84 @@ pub struct WallMet {
     pub instead: [i32; 2],
     /// The party is in a fight.
     pub in_battle: bool,
+}
+
+/// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss (each form
+/// of one has its own).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Foe {
+    pub boss: bool,
+    pub row: i32,
+}
+
+/// A foe has come into a fight: an enemy as it is put there, a boss as its
+/// fight begins, and each later form of it. Mail actions, as at every hook
+/// from here on: what each tells of has been done, and is in the save.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoeMet {
+    pub foe: Foe,
+    pub at: Option<Place>,
+}
+
+/// A foe has fallen: an enemy at the end of its death, a boss as it leaves
+/// with no HP (its last form only). Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoeFelled {
+    pub foe: Foe,
+    pub at: Option<Place>,
+}
+
+/// A foe's Protect has been broken: Data Drain works on it now. Mail
+/// actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProtectBroken {
+    pub foe: Foe,
+    pub at: Option<Place>,
+}
+
+/// A foe has been Data Drained, and the items that gave. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoeDrained {
+    pub foe: Foe,
+    pub got: Vec<Carried>,
+    pub at: Option<Place>,
+}
+
+/// An item has gone into Kite's bag, or among his key items, and where it
+/// came from. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemGot {
+    pub item: Carried,
+    pub from: Source,
+    pub at: Option<Place>,
+}
+
+/// Kite has given a party member an item. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemGiven {
+    /// By `spcTbl` code.
+    pub member: i32,
+    pub item: Carried,
+    pub at: Option<Place>,
+}
+
+/// A character has learned a skill for good, not one a piece of equipment
+/// lends. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillLearned {
+    /// By `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub skill: i32,
+    pub at: Option<Place>,
+}
+
+/// A character has gained a level, and is at `level` now. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LevelGained {
+    /// By `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub level: i32,
+    pub at: Option<Place>,
 }
 
 #[cfg(test)]

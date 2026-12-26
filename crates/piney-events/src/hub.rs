@@ -94,10 +94,11 @@ impl Events {
         self.held.push(event);
     }
 
-    /// A frame begins: with observers attached, [`raise`] on this thread
-    /// lands in the returned frame until it is finished.
-    pub fn listen(&self) -> Listening {
-        if self.observers.is_empty() {
+    /// A frame begins: with observers attached, or `also` someone who takes
+    /// what [`Listening::finish`] gives, [`raise`] on this thread lands in the
+    /// returned frame until it is finished.
+    pub fn listen(&self, also: bool) -> Listening {
+        if self.observers.is_empty() && !also {
             return Listening { on: false, outer: None };
         }
         let outer = RAISED.with_borrow_mut(|r| r.replace(Vec::new()));
@@ -152,12 +153,12 @@ mod tests {
         let mut hub = Events::default();
         raise(fought(1));
         assert!(!listening());
-        let f = hub.listen();
+        let f = hub.listen(false);
         raise(fought(2));
         assert!(f.finish().is_empty(), "no observer: nothing collected");
         hub.attach(Box::new(seen.clone()));
         hub.raise(Event::VolumeStarted { volume: Volume::Out });
-        let f = hub.listen();
+        let f = hub.listen(false);
         assert!(listening());
         raise(fought(3));
         raise(fought(4));
@@ -190,7 +191,7 @@ mod tests {
         let mut hub = Events::default();
         let t = std::time::Instant::now();
         for k in 0..n {
-            let f = hub.listen();
+            let f = hub.listen(false);
             let got = f.finish();
             hub.tell(Frame(u64::from(k)), &got, || unreachable!());
         }
@@ -204,10 +205,10 @@ mod tests {
     fn frames_nest_and_unwind() {
         let mut hub = Events::default();
         hub.attach(Box::new(Seen::default()));
-        let outer = hub.listen();
+        let outer = hub.listen(false);
         raise(fought(1));
         {
-            let inner = hub.listen();
+            let inner = hub.listen(false);
             raise(fought(2));
             drop(inner);
         }

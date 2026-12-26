@@ -36,8 +36,9 @@ pub enum Action {
     Look(Look),
     /// [`crate::hook::ItemNamed`]: the name, its icon and its count drawn in
     /// this colour (r, g, b, 128 full as on the PS2), as dark as the grey it
-    /// takes the place of where the page greys the item. Of two rules' the
-    /// later rule's holds.
+    /// takes the place of where the page greys the item. At
+    /// [`crate::hook::AreaNamed`]: the area's words. Of two rules' the later
+    /// rule's holds.
     Colour([u8; 3]),
     /// [`crate::hook::MapDrawn`]: the mark at this place of its `hidden`
     /// drawn on this frame's map all the same.
