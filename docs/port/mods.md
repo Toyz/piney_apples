@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778
+worklog: 658, 774, 775, 778, 779
 ---
 
 # Mods
@@ -160,6 +160,7 @@ What `e` has at each. [rules.md](rules.md) says of each hook exactly when it com
 | `dungeon_left` | the dungeon is left | `key`; `standing`, the things not touched |
 | `infection_moved` | Kite's infection went up or down | `from`, `to`, in per cent; `by`, `{ what = "Drain", skill }` or `"Felled"` |
 | `experience_gained` | a character is about to be given experience, for one foe | `member`, 0 for Kite; `in_party`; `level`; `experience`, what they have of the 1000 to the next level; `gained`, what the game gives; `by`, `{ what = "Felled", level }`, the foe's level |
+| `action_button` | the game reads the action button, every frame on which Kite is free to act | `pushed`, on this frame; `held`; `target`, nothing or `{ at, in_reach }`, `at` as `operate` has its `target`, or `{ what = "Foe", boss, row }`; `busy`, a blow of his still runs; `in_battle` |
 | `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
@@ -200,6 +201,7 @@ the log says so.
 | `colour({ r, g, b })` | `item_named` | the name in this colour; 128 is full |
 | `infection(n)` | `infection_moved` | the infection is `n` instead, 0 to 100 |
 | `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |
+| `push(on)` | `action_button` | the button counts as pushed on this frame (`true`) or as not (`false`) |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |

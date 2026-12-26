@@ -6,6 +6,7 @@ pub mod experience;
 pub mod fortune_wire;
 pub mod glows_fade;
 pub mod infection_limit;
+pub mod keep_attacking;
 pub mod old_worlds;
 pub mod orb_on_arrival;
 pub mod portals_shown;
@@ -14,7 +15,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 9] = [
+pub static ALL: [&dyn Rule; 10] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -23,5 +24,6 @@ pub static ALL: [&dyn Rule; 9] = [
     &portals_shown::PortalsShown,
     &orb_on_arrival::OrbOnArrival,
     &infection_limit::InfectionLimit,
+    &keep_attacking::KeepAttacking,
     &experience::Experience,
 ];

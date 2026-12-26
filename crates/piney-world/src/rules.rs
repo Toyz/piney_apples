@@ -1,13 +1,76 @@
-//! Not the game's: the dungeon's hook points for the rules
+//! Not the game's: the world's hook points for the rules
 //! (docs/port/rules.md): the plain views of the entry control's lists the
-//! hooks hand over (what the setters made, what still stands, the room's
-//! breakables, a statue opened) and what the carry keeps of the room it is
-//! in for the hooks as it is left.
+//! dungeon's hooks hand over (what the setters made, what still stands, the
+//! room's breakables, a statue opened), what the carry keeps of the room it
+//! is in for the hooks as it is left, and the action button.
 
 use piney_battle::enemy::entry::{EntryCtrl, EntryObj, Kind, Obj};
-use piney_rules::hook::{DungeonKey, Object, Statue, Thing};
+use piney_battle::param::ty;
+use piney_battle::rules::flow;
+use piney_desktop::SaveState;
+use piney_rules::hook::{ActionButton, Aim, DungeonKey, Object, ObjectKind, Statue, Target, Thing, Trap};
+use piney_rules::{Action, Hook, HookKind};
 
+use crate::combat::Combat;
 use crate::ee::V4;
+use crate::world::CharId;
+
+/// What `who` is to a rule, its base type `flags` given.
+pub fn target(c: &Combat, who: CharId, flags: u32) -> Target {
+    let i = match who {
+        CharId::Member(code) => return Target::Member(code),
+        CharId::Npc(code) => return Target::Npc(code),
+        _ => c.scene_of(who),
+    };
+    match (ObjectKind::of_flags(flags), i) {
+        (Some(kind), Some(i)) => {
+            let row = c.ctrl.entry_obj(i).map_or(-1, |o| o.gim_id);
+            let trapped = matches!(kind, ObjectKind::TrappedBox | ObjectKind::TrappedBreakable);
+            let trap = trapped.then(|| Trap::of_skill(c.scene.chars[i].skill_id));
+            Target::Object { kind, row, trap }
+        }
+        (None, Some(i)) if flags & crate::event::talk::flags::ENEMY != 0 => {
+            Target::Foe { boss: flags & ty::BOSS as u32 != 0, row: c.scene.chars[i].id().into() }
+        }
+        _ => Target::Other(flags),
+    }
+}
+
+/// The action button as the game tests it on a frame: [`ActionButton`]'s
+/// values, Kite's target with its base type flags.
+#[derive(Clone, Copy)]
+pub(crate) struct Press {
+    pub pushed: bool,
+    pub held: bool,
+    pub target: Option<(CharId, u32)>,
+    pub in_battle: bool,
+}
+
+/// Whether the button counts as pushed, by the rules' `ActionButton` hook.
+pub(crate) fn action_button(c: &Combat, state: &mut SaveState, p: Press) -> bool {
+    let (Some(kite), true) = (c.kite, state.rules.listening(HookKind::ActionButton)) else { return p.pushed };
+    let t = &c.data.t;
+    let act = c.scene.chars[kite].spc_char.act_num;
+    let aim = |(who, flags)| {
+        let in_reach = c.scene_of(who).is_some_and(|i| flow::in_reach(t.volume, &c.scene, kite, i));
+        Aim { at: target(c, who, flags), in_reach }
+    };
+    let hook = Hook::ActionButton(ActionButton {
+        pushed: p.pushed,
+        held: p.held,
+        target: p.target.map(aim),
+        busy: c.skills.borrow().check(t, &c.scene, kite, act) != 0,
+        in_battle: p.in_battle,
+    });
+    let mut pushed = p.pushed;
+    for a in state.rules.hook(t.volume, &hook, &mut state.save) {
+        match a {
+            Action::Push(on) => pushed = on,
+            a => tracing::warn!("{a:?} is not taken at ActionButton"),
+        }
+    }
+    pushed
+}
 
 /// The room of a dungeon the party is in, as its entries were made: which
 /// dungeon, and its breakables' dummies (by the time it is left the next

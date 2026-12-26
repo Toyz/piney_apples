@@ -1214,28 +1214,13 @@ impl AreaMode {
     /// instead goes to the menu task, which uses it only when the bag
     /// holds one and the item is for that target.
     fn rules_operate(&mut self, menu: u16, who: CharId) {
-        use piney_rules::hook::{ObjectKind, Operate, Target, Trap};
+        use piney_rules::hook::Operate;
         use piney_rules::{Action, Hook, HookKind};
         if !self.world.state().rules.listening(HookKind::Operate) {
             return;
         }
-        let target = match who {
-            CharId::Member(code) => Target::Member(code),
-            CharId::Npc(code) => Target::Npc(code),
-            _ => {
-                let flags = self.world.char_info(who).map_or(0, |c| c.flags);
-                match (ObjectKind::of_flags(flags), self.world.scene_index(who)) {
-                    (Some(kind), Some(i)) => {
-                        let c = self.world.combat();
-                        let row = c.ctrl.entry_obj(i).map_or(-1, |o| o.gim_id);
-                        let trapped = matches!(kind, ObjectKind::TrappedBox | ObjectKind::TrappedBreakable);
-                        let trap = trapped.then(|| Trap::of_skill(c.scene.chars[i].skill_id));
-                        Target::Object { kind, row, trap }
-                    }
-                    _ => Target::Other(flags),
-                }
-            }
-        };
+        let flags = self.world.char_info(who).map_or(0, |c| c.flags);
+        let target = piney_world::rules::target(self.world.combat(), who, flags);
         let volume = self.world.volume();
         let state = self.world.state_mut();
         let actions = state.rules.hook(volume, &Hook::Operate(Operate { target, menu }), &mut state.save);
@@ -2741,8 +2726,8 @@ impl HostWorld for World {
         World::player_skill_busy(self)
     }
 
-    fn player_skill_step(&mut self, push: u32, m: &mut piney_battle::evparty::SkillMenu) {
-        World::player_skill_step(self, push, m);
+    fn player_skill_step(&mut self, pad: &Pad, m: &mut piney_battle::evparty::SkillMenu) {
+        World::player_skill_step(self, pad, m);
     }
 
     fn player_skill_end(&mut self, m: &mut piney_battle::evparty::SkillMenu) -> bool {

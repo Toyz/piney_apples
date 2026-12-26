@@ -48,6 +48,9 @@ pub enum Action {
     /// [`crate::hook::ExperienceGained`]: they are given this much instead,
     /// 0 or more.
     Experience(i32),
+    /// [`crate::hook::ActionButton`]: the button counts as pushed on this
+    /// frame, or as not, whatever the player does.
+    Push(bool),
 }
 
 /// A change to how the port draws a frame.

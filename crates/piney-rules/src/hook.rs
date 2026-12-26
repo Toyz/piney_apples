@@ -65,6 +65,7 @@ hooks! {
     Arrived,
     InfectionMoved,
     ExperienceGained,
+    ActionButton,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -330,6 +331,8 @@ pub enum Target {
     Member(i32),
     /// A town's or a field's NPC (by `npcTbl` code).
     Npc(i32),
+    /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss.
+    Foe { boss: bool, row: i32 },
     /// Anything else, by its base type flags.
     Other(u32),
 }
@@ -571,6 +574,31 @@ pub struct ExperienceGained {
     /// What the game gives.
     pub gained: i32,
     pub by: EarnedBy,
+}
+
+/// What Kite's command target is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Aim {
+    pub at: Target,
+    /// A blow of his from where he stands lands on it.
+    pub in_reach: bool,
+}
+
+/// The game reads the action button: each frame, pushed or not, on which
+/// Kite is his own master and free to act (no menu up, no skill running that
+/// bars one, not down or held, operation 9 open), and each frame an event
+/// waits for the player's blows. Action: [`crate::Action::Push`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionButton {
+    /// Pushed on this frame, which is what the game goes by.
+    pub pushed: bool,
+    /// Down.
+    pub held: bool,
+    pub target: Option<Aim>,
+    /// A blow of his still runs: the game starts no other until it is over.
+    pub busy: bool,
+    /// The party is in a fight.
+    pub in_battle: bool,
 }
 
 #[cfg(test)]

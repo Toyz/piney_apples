@@ -1750,11 +1750,12 @@ impl World {
             cands.push(cmnd(CharId::Scene(i), i));
         }
         cast.cmnds(kc.pos, &mut cands);
-        let pushed = |at: usize, default: u16| {
-            let b = self.carry.state.save.i16(at) as u16;
-            let b = if b == 0 { default } else { b };
-            pad.push.bits() & u32::from(b) != 0
+        let assigned = |at: usize, default: u16| match self.carry.state.save.i16(at) as u16 {
+            0 => u32::from(default),
+            b => u32::from(b),
         };
+        let pushed = |at: usize, default: u16| pad.push.bits() & assigned(at, default) != 0;
+        let action_held = pad.direct.bits() & assigned(offset::ASSIGN_PAD_ACTION, crate::DEFAULT_ACTION) != 0;
         let m = self.menu_view;
         let kite_cond = talk::Cond::from_shorts(&kc.cond.v);
         let input = talk::Input {
@@ -1824,6 +1825,7 @@ impl World {
             area: self.carry.scene.area,
             kite: k,
             volume: self.volume,
+            action_held,
         };
         let out = self.targeting.frame(&leader, &mut cands, &input, &battle, &mut game, &mut host);
         self.combat.battle = game;
@@ -2585,14 +2587,22 @@ impl World {
     /// One frame of `player_skill`: with no skill of Kite's running
     /// (`ccSkillCheck(plw)` 0), the pad's push against the save's confirm
     /// button (+0x840e) sets `plAttack` and asks `ccSkillRequest(plw,
-    /// cmndTarget, 1)`.
-    pub fn player_skill_step(&mut self, push: u32, menu: &mut piney_battle::evparty::SkillMenu) {
+    /// cmndTarget, 1)`. The rules are asked of that button too.
+    pub fn player_skill_step(&mut self, pad: &Pad, menu: &mut piney_battle::evparty::SkillMenu) {
         let c = &self.combat;
         let Some(k) = c.kite else { return };
         let act = c.scene.chars[k].spc_char.act_num;
         let check = c.skills.borrow().check(&c.data.t, &c.scene, k, act);
-        let ok = self.carry.state.save.i16(offset::ASSIGN_PAD_ACTION + 0xa);
-        let step = piney_battle::evparty::player_skill_step(check, push, ok);
+        let ok = self.carry.state.save.i16(offset::ASSIGN_PAD_OK);
+        let button = i32::from(ok) as u32;
+        let press = crate::rules::Press {
+            pushed: pad.push.bits() & button != 0,
+            held: pad.direct.bits() & button != 0,
+            target: self.targeting.target.and_then(|t| Some((t, c.scene.chars[c.scene_of(t)?].ty() as u32))),
+            in_battle: c.battle.in_battle != 0,
+        };
+        let pushed = crate::rules::action_button(&self.combat, &mut self.carry.state, press);
+        let step = piney_battle::evparty::player_skill_step(check, if pushed { button } else { 0 }, ok);
         if piney_battle::evparty::player_skill_apply(menu, step) {
             let t = self.command_target();
             self.combat.skill_request(&mut self.carry.state.main.gens, k, t, 1);
@@ -4413,6 +4423,8 @@ struct CtrlHost<'a> {
     area: i32,
     kite: usize,
     volume: piney_data::volume::Volume,
+    /// The action button is down.
+    action_held: bool,
 }
 
 impl talk::Host for CtrlHost<'_> {
@@ -4427,6 +4439,13 @@ impl talk::Host for CtrlHost<'_> {
     fn skill_request(&mut self, who: CharId) {
         let t = self.combat.scene_of(who);
         self.combat.skill_request(&mut self.save.main.gens, self.kite, t, 1);
+    }
+    fn action_button(&mut self, pushed: bool, target: Option<(CharId, u32)>, in_battle: bool) -> bool {
+        if !self.save.may_operate(self.volume, 9) {
+            return pushed;
+        }
+        let press = crate::rules::Press { pushed, held: self.action_held, target, in_battle };
+        crate::rules::action_button(self.combat, self.save, press)
     }
     fn recovery(&mut self) {
         let mut reqs = std::mem::take(&mut self.combat.recovery);

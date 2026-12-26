@@ -586,6 +586,9 @@ them and build on them. You do not have to patch a binary.
 - **Infection limit** (the Rules page; off by default). Data Drain raises
   the infection as ever but never past 99 %, or a lower limit you set, so
   SYSTEM ERROR never ends the game.
+- **Keep attacking** (the Rules page; off by default). Kite goes on attacking
+  the foe in his reach while the attack button is held. By its option one
+  press starts it, and the next one or the end of the fight stops it.
 - **Experience** (the Rules page, under Cheats; off by default). Every foe
   felled gives twice the experience, or anything from none to ten times as
   much, by its setting.

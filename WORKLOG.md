@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-778 entries: audio 59, battle 205, build 81, content 12, decomp 48, disc 10, engine 90, format 22, iop 4, render 170, save 38, script 78, test 331, tooling 98, ui 168, video 21, volumes 168, world 230. 224 entries still have open questions - [listed below](#still-open).
+779 entries: audio 59, battle 206, build 81, content 12, decomp 48, disc 10, engine 90, format 22, iop 4, render 170, save 38, script 78, test 331, tooling 99, ui 168, video 21, volumes 168, world 231. 224 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -790,6 +790,7 @@ The [reference](docs/README.md) says what is true now.
 | 776 | [Sharper textures: the game's own enlarged as they are drawn](worklog/0776-sharper-textures-the-game-s-own-enlarged-as-they-are-drawn.md) | 2026-12-26 | render |
 | 777 | [A texture pack for PCSX2 becomes a mod, each picture known by its looks](worklog/0777-a-texture-pack-for-pcsx2-becomes-a-mod-each-picture-known.md) | 2026-12-26 | render, ui, tooling |
 | 778 | [Experience as a rule hook, and rules that are cheats (GH 96)](worklog/0778-experience-as-a-rule-hook-and-rules-that-are-cheats-gh-96.md) | 2026-12-26 | battle, ui, tooling |
+| 779 | [The action button as a rule hook: attacks without a press for each (GH 91)](worklog/0779-the-action-button-as-a-rule-hook-attacks-without-a-press.md) | 2026-12-26 | battle, world, tooling |
 
 ## Still open
 

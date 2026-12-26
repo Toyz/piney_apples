@@ -6472,6 +6472,9 @@ mod infection;
 /// What a foe felled gives, and the rule that makes it more or less.
 mod experience;
 
+/// The action button, and the rule that makes one press many.
+mod keep_attacking;
+
 /// The game the same at a longer draw distance.
 mod far;
 

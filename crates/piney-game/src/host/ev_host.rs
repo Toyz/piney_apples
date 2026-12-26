@@ -146,7 +146,7 @@ pub trait HostWorld {
     fn player_skill_busy(&self) -> bool {
         false
     }
-    fn player_skill_step(&mut self, _push: u32, _m: &mut piney_battle::evparty::SkillMenu) {}
+    fn player_skill_step(&mut self, _pad: &piney_input::Pad, _m: &mut piney_battle::evparty::SkillMenu) {}
     fn player_skill_end(&mut self, _m: &mut piney_battle::evparty::SkillMenu) -> bool {
         false
     }
@@ -607,9 +607,9 @@ impl<W: HostWorld> Host for EvHost<'_, W> {
     /// One frame of `player_skill`: the attack button asks Kite's normal
     /// attack on the target, and `plAttack` follows it.
     fn player_skill_step(&mut self) {
-        let push = self.st.pad.push.bits();
+        let pad = self.st.pad;
         let mut m = self.skill_menu();
-        self.world.player_skill_step(push, &mut m);
+        self.world.player_skill_step(&pad, &mut m);
         self.set_skill_menu(m);
     }
 
