@@ -430,13 +430,33 @@ pub struct ItemNamed {
     pub bag: Vec<Item>,
 }
 
-/// The field's map drawn out of battle, as it is every frame: the magic
-/// portals it leaves out without a Fairy's Orb spent on the area
-/// (`WORLD::ShowMap`'s `mapFlag`, the one kind of map content the game
-/// gates). Action: [`crate::Action::Reveal`]; with none, the game's own.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Which map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Map {
+    Town,
+    Field,
+    /// The floor the party is on.
+    Dungeon,
+}
+
+/// What a map marks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Mark {
+    /// A magic portal, or a gimmick (a box, a food, a statue, a spring).
+    Thing(Thing),
+    StairsUp,
+    StairsDown,
+}
+
+/// The corner's map is about to be drawn, as it is every frame out of
+/// battle until the player turns it off. Action:
+/// [`crate::Action::Reveal`]; with none, the game's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapDrawn {
-    /// The portals, where each stands on the map (the entry control's
-    /// circles).
-    pub portals: Vec<[i32; 2]>,
+    pub map: Map,
+    /// The marks it leaves out: a field's portals until a Fairy's Orb is
+    /// spent there (`WORLD::ShowMap`), and what stands in a dungeon's rooms
+    /// until they are entered or an orb is spent (`DUNGEON::ShowMap`).
+    pub hidden: Vec<Mark>,
 }

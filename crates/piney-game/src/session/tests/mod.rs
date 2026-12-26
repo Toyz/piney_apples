@@ -6455,6 +6455,9 @@ mod ride;
 /// Items used in a field: a Fairy's Orb's portals, a Speed Charm on Kite.
 mod fairy_orb;
 
+/// What the maps leave out, and the rule that shows the portals.
+mod map_drawn;
+
 /// Mutation's area 43's story map (`EVENTAREA03`).
 mod area43;
 /// The enemies' weapon trails: a goblin's swing.

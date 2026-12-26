@@ -594,6 +594,15 @@ impl AreaMap for Town {
         }
         false
     }
+
+    fn map_hidden(
+        &self,
+        modes: &crate::map::MapModes,
+        _: &crate::map::Entries,
+        _: V4,
+    ) -> Option<Vec<crate::map::Mark>> {
+        (self.map.is_some() && modes.town != 1).then(Vec::new)
+    }
 }
 
 /// `ccModel::SetUV` (0x0013abe0) of every material of `file`: the offset

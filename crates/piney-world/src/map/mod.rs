@@ -20,6 +20,7 @@ use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
 use piney_desktop::draw::view::LayerView;
 
 use crate::area::kind;
+use piney_rules::hook;
 use sprite::Out;
 
 /// `mapLayer`'s priority (`ccLayer::Init(50, 0)`).
@@ -257,11 +258,34 @@ pub struct Entries {
     pub event_hold: bool,
     /// The Flag Race's riders on a town's map (`DrawMap`'s race marks).
     pub racers: Option<[Option<town::Racer>; 3]>,
-    /// Not the game's: a rule's answer to the field's map being drawn
-    /// this frame - it draws its portals as if `ShowMap` had run, orb or
-    /// not (piney-rules' `MapDrawn` hook, docs/port/rules.md).
-    #[serde(default)]
-    pub reveal: bool,
+    /// Not the game's: marks the map leaves out that a rule has it draw
+    /// this frame (`MapDrawn`, docs/port/rules.md).
+    pub shown: Vec<Mark>,
+}
+
+impl Entries {
+    /// `mark` as a rule is told of it.
+    pub fn told(&self, mark: Mark) -> hook::Mark {
+        let thing = |object, e: &dungeon::Ent| {
+            hook::Mark::Thing(hook::Thing { object, row: e.id, floor: e.floor, block: e.block, at: e.pos })
+        };
+        match mark {
+            Mark::Portal(i) => thing(hook::Object::Portal, &self.dungeon_circles[i]),
+            Mark::Gimmick(i) => thing(hook::Object::Gimmick, &self.gims[i]),
+            Mark::StairsUp => hook::Mark::StairsUp,
+            Mark::StairsDown => hook::Mark::StairsDown,
+        }
+    }
+}
+
+/// Not the game's: a mark a map can leave out, a portal or a gimmick by its
+/// place on the [`Entries`]' lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Mark {
+    Portal(usize),
+    Gimmick(usize),
+    StairsUp,
+    StairsDown,
 }
 
 /// `WORLD_MAN::ShowMap`'s field case: `WORLD::ShowMap` (gcmn 0x005ad990,
@@ -299,7 +323,7 @@ pub(crate) fn field_minimap(fa: &mut crate::field::area::FieldArea, f: &mut crat
             event_area: f.scene.field.max(0),
             fountain: f.ents.fountain,
             circles: &mut f.ents.circles,
-            reveal: f.ents.reveal,
+            shown: &f.ents.shown,
         };
         st.last = map.draw(&mut inp, &mut f.statics.pulses.world);
     }
@@ -330,6 +354,7 @@ pub(crate) fn dungeon_minimap(d: &mut crate::dungeon::DungeonArea, f: &mut crate
             event_hold: f.ents.event_hold,
             circles: &f.ents.dungeon_circles,
             gims: &f.ents.gims,
+            shown: &f.ents.shown,
         };
         let drawn = map.draw(d.level, &inp, &mut f.statics.pulses.dungeon);
         status = drawn.map_status;

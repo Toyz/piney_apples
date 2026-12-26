@@ -37,6 +37,7 @@ use crate::draw::{self, Draw, OBJ_LAYER};
 use crate::ee::{self, F, HALF_PI, NEG_HALF_PI, ONE, PI, V4};
 use crate::field::ambient::Weather;
 use crate::hit::{HitModel, Hits};
+use crate::map::{Entries, MapModes, Mark};
 use crate::sprite::EffSprite;
 use crate::systems::StepCx;
 use crate::systems::{
@@ -771,6 +772,11 @@ impl crate::area::AreaMap for DungeonArea {
 
     fn minimap(&mut self, f: &mut crate::area::MapFrame) -> bool {
         crate::map::dungeon_minimap(self, f)
+    }
+
+    fn map_hidden(&self, modes: &MapModes, ents: &Entries, pos: V4) -> Option<Vec<Mark>> {
+        let map = self.map.as_ref().filter(|_| modes.dungeon != 1 && self.special_room == -1)?;
+        Some(map.hidden(self.level, self.here(pos), ents))
     }
 
     fn event_data(&self, area: i32) -> Option<EventData> {

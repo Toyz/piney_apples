@@ -1181,31 +1181,37 @@ impl AreaMode {
         }
     }
 
-    /// Not the game's: the rules' `Operate` hook as the action button opens
-    /// `menu` on `who` (docs/port/rules.md); an item a rule asks to use
-    /// instead goes to the menu task, which uses it only when the bag
-    /// holds one and the item is for that target.
-    /// The field's map being drawn, asked of the rules (piney-rules'
-    /// `MapDrawn` hook, docs/port/rules.md): the magic portals it leaves
-    /// out, which a rule's `Reveal` draws anyway.
-    fn rules_map_drawn(&mut self, scene: &piney_world::area::Scene, ents: &mut piney_world::map::Entries) {
-        use piney_rules::hook::MapDrawn;
+    /// Not the game's: the rules' `MapDrawn` hook as the map is about to be
+    /// drawn (docs/port/rules.md): the marks a rule reveals go to `ents`.
+    fn rules_map_drawn(&mut self, ents: &mut piney_world::map::Entries) {
+        use piney_rules::hook::{Map, MapDrawn};
         use piney_rules::{Action, Hook, HookKind};
-        if scene.field == 0 || ents.circles.is_empty() || !self.world.state().rules.listening(HookKind::MapDrawn) {
+        use piney_world::area;
+        if !self.world.state().rules.listening(HookKind::MapDrawn) {
             return;
         }
-        let portals = ents.circles.iter().map(|c| [c.mx, c.my]).collect();
+        let pos = self.world.kite().pos();
+        let Some(left_out) = self.world.area().map_hidden(&self.map_st.modes, ents, pos) else { return };
+        let map = match self.world.scene().area {
+            area::kind::TOWN => Map::Town,
+            area::kind::DUNGEON => Map::Dungeon,
+            _ => Map::Field,
+        };
+        let hidden = left_out.iter().map(|&m| ents.told(m)).collect();
         let volume = self.world.volume();
         let state = self.world.state_mut();
-        let actions = state.rules.hook(volume, &Hook::MapDrawn(MapDrawn { portals }), &mut state.save);
-        for a in actions {
+        for a in state.rules.hook(volume, &Hook::MapDrawn(MapDrawn { map, hidden }), &mut state.save) {
             match a {
-                Action::Reveal => ents.reveal = true,
+                Action::Reveal(place) => ents.shown.extend(left_out.get(place as usize)),
                 a => tracing::warn!("{a:?} is not taken at MapDrawn"),
             }
         }
     }
 
+    /// Not the game's: the rules' `Operate` hook as the action button opens
+    /// `menu` on `who` (docs/port/rules.md); an item a rule asks to use
+    /// instead goes to the menu task, which uses it only when the bag
+    /// holds one and the item is for that target.
     fn rules_operate(&mut self, menu: u16, who: CharId) {
         use piney_rules::hook::{ObjectKind, Operate, Target, Trap};
         use piney_rules::{Action, Hook, HookKind};
@@ -2126,12 +2132,14 @@ impl Mode for AreaMode {
             let (pos, dirc) = (self.world.kite().pos(), self.world.kite().dirc());
             let scene = self.world.scene();
             let mut ents = self.world.map_entries();
-            self.rules_map_drawn(&scene, &mut ents);
             // ccThFieldDisp sleeps from the frame a door or the stairs ask
             // for the change (ccSleepNoSleepThread in ChangeRequest), and
             // with every task (the gate hack's screen).
             let awake = !self.asleep && !self.world.asleep() && !self.world.scene_change_asked();
             let in_battle = self.world.combat().battle.in_battle != 0;
+            if awake && !in_battle {
+                self.rules_map_drawn(&mut ents);
+            }
             let fonts = self.fonts.as_ref();
             // Hidden with the world (Data Drain's black and its movie).
             let mut unseen = Ctx::new(View::default());

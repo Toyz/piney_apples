@@ -561,6 +561,9 @@ them and build on them. You do not have to patch a binary.
   options say what better means (the higher level, or the stronger stats),
   whether the lists of everyone's items are coloured too, and whether a
   lesser piece is marked.
+- **Portals shown** (the Rules page; off by default). A field's map shows
+  its magic portals without a Fairy's Orb. By its option a dungeon's map
+  shows those of the floor's rooms you have not entered yet, too.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and

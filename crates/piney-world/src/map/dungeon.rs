@@ -21,7 +21,7 @@ use piney_desktop::event::message::WindowTexture;
 use piney_render::{Colours, TexRef, Upload, UploadFormat};
 
 use super::sprite::{FLIP, Out, Place, Spr, Text};
-use super::{FONT_LAYER, LABEL_COLOUR, MAP_LAYER, colour, pulse};
+use super::{Entries, FONT_LAYER, LABEL_COLOUR, MAP_LAYER, Mark, colour, pulse};
 use crate::ee::{self, F, ONE, V4, k};
 use crate::hit::Hits;
 
@@ -98,6 +98,8 @@ pub struct Input<'a> {
     pub event_hold: bool,
     pub circles: &'a [Ent],
     pub gims: &'a [Ent],
+    /// Not the game's: marks of rooms not seen drawn too, a rule's.
+    pub shown: &'a [Mark],
 }
 
 /// What a room is to the map (`minimap[f][i]` and what `MakeMiniMap`
@@ -351,6 +353,25 @@ impl DungeonMap {
         self.floors.get(f)?.rooms.iter().position(|r| r.made && !r.seen)
     }
 
+    /// Not the game's: what [`DungeonMap::draw`] leaves out of floor `f`
+    /// with the party in room `here`, the marks of the rooms not seen.
+    pub fn hidden(&self, f: usize, here: Option<usize>, ents: &Entries) -> Vec<Mark> {
+        let Some(floor) = self.floors.get(f) else { return Vec::new() };
+        let dark = |b: usize| Some(b) != here && floor.rooms.get(b).is_some_and(|r| !r.seen);
+        let there = |e: &Ent| e.floor == f as i32 && usize::try_from(e.block).is_ok_and(dark);
+        let marked = |e: &Ent| match e.id {
+            17 | 38..45 => e.param2 != 0,
+            20 => self.lake,
+            id => id < 6,
+        };
+        let portals = (ents.dungeon_circles.iter().enumerate()).filter(|(_, e)| there(e)).map(|(i, _)| Mark::Portal(i));
+        let gimmicks =
+            (ents.gims.iter().enumerate()).filter(|(_, e)| there(e) && marked(e)).map(|(i, _)| Mark::Gimmick(i));
+        let up = (dark(floor.up) && !self.lake).then_some(Mark::StairsUp);
+        let down = dark(floor.down).then_some(Mark::StairsDown);
+        portals.chain(gimmicks).chain(up).chain(down).collect()
+    }
+
     /// `DUNGEON::DrawMap` on floor `f` for one frame, its pulse `r`
     /// (`r$8238`, `Pulses::dungeon`).
     pub fn draw(&mut self, f: usize, inp: &Input, r: &mut F) -> Drawn {
@@ -375,24 +396,25 @@ impl DungeonMap {
         let s5 = ee::to_int(ee::sub(ee::from_int(py << 1), k(80.0)));
         let fi = f as i32;
         let floor = self.floors.get(f).cloned().unwrap_or_default();
-        let seen = |fl: i32, b: i32| self.seen(fl, b);
-        let circles: Vec<(i32, i32)> =
-            inp.circles.iter().filter(|e| e.floor == fi && seen(e.floor, e.block)).map(|e| dot_of(e.pos)).collect();
-        let gims: Vec<(Ent, (i32, i32))> = inp
-            .gims
-            .iter()
-            .filter(|e| e.floor == fi && seen(e.floor, e.block))
-            .filter(|e| e.id < 6 || e.id == 17 || (38..45).contains(&e.id))
-            .map(|e| (*e, dot_of(e.pos)))
+        let seen = |b: i32, m: Mark| self.seen(fi, b) || inp.shown.contains(&m);
+        let circles: Vec<(i32, i32)> = (inp.circles.iter().enumerate())
+            .filter(|(i, e)| e.floor == fi && seen(e.block, Mark::Portal(*i)))
+            .map(|(_, e)| dot_of(e.pos))
+            .collect();
+        let gims: Vec<(Ent, (i32, i32))> = (inp.gims.iter().enumerate())
+            .filter(|(i, e)| e.floor == fi && seen(e.block, Mark::Gimmick(*i)))
+            .filter(|(_, e)| e.id < 6 || e.id == 17 || (38..45).contains(&e.id))
+            .map(|(_, e)| (*e, dot_of(e.pos)))
             .collect();
         // The fountain's search tests the block's room on this floor, not
         // the gimmick's floor.
-        let fountain = inp.gims.iter().find(|e| e.id == 20 && seen(fi, e.block)).map(|e| {
+        let spring = |(i, e): &(usize, &Ent)| e.id == 20 && seen(e.block, Mark::Gimmick(*i));
+        let fountain = inp.gims.iter().enumerate().find(spring).map(|(_, e)| {
             let x = 200 - ee::to_int(ee::div(e.pos[0], k(300.0)));
             (x, ee::to_int(ee::div(e.pos[1], k(300.0))))
         });
-        let up = (floor.up != NO_ROOM && seen(fi, floor.up as i32)).then_some(floor.start[0]);
-        let down = (floor.down != NO_ROOM && seen(fi, floor.down as i32)).then_some(floor.start[1]);
+        let up = (floor.up != NO_ROOM && seen(floor.up as i32, Mark::StairsUp)).then_some(floor.start[0]);
+        let down = (floor.down != NO_ROOM && seen(floor.down as i32, Mark::StairsDown)).then_some(floor.start[1]);
         let (special, layout) = (self.lake, self.layout);
         let [map, map1, map2, map3] = &mut self.spr;
         let entities = |map1: &mut Spr| {

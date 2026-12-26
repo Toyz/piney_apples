@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-764 entries: audio 58, battle 203, build 80, content 11, decomp 48, disc 10, engine 84, format 20, iop 4, render 162, save 38, script 77, test 329, tooling 93, ui 163, video 21, volumes 167, world 226. 218 entries still have open questions - [listed below](#still-open).
+765 entries: audio 58, battle 203, build 80, content 11, decomp 48, disc 10, engine 85, format 20, iop 4, render 162, save 38, script 77, test 329, tooling 93, ui 164, video 21, volumes 167, world 226. 218 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -774,8 +774,9 @@ The [reference](docs/README.md) says what is true now.
 | 760 | [The Japanese port's questions that later work had answered](worklog/0760-the-japanese-port-s-questions-that-later-work-had-answered.md) | 2026-12-25 | volumes, script, battle |
 | 761 | [Rules can have options: a switch, a number within limits, a named choice](worklog/0761-rules-can-have-options-a-switch-a-number-within-limits-a.md) | 2026-12-25 | ui, engine |
 | 762 | [The shadow volumes cost two fifths less: each vertex worked out once, and no render graph to build](worklog/0762-the-shadow-volumes-cost-two-fifths-less-each-vertex-worked.md) | 2026-12-25 | render, engine |
-| 763 | [the portals shown as a hook and an action](worklog/0763-the-portals-shown-as-a-hook-and-an-action.md) | 2026-12-26 | ui |
+| 763 | [the portals shown as a hook and an action](worklog/0763-the-portals-shown-as-a-hook-and-an-action.md) - *corrected by [765](worklog/0765-every-map-asks-the-rules-what-it-leaves-out-in-ordinary.md)* | 2026-12-26 | ui |
 | 764 | [The picture can be wide: the game's 512 columns in the middle of a wider frame](worklog/0764-the-picture-can-be-wide-the-game-s-512-columns-in-the.md) | 2026-12-25 | render, ui |
+| 765 | [Every map asks the rules what it leaves out, in ordinary areas too](worklog/0765-every-map-asks-the-rules-what-it-leaves-out-in-ordinary.md) | 2026-12-25 | ui, engine |
 
 ## Still open
 
