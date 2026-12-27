@@ -94,7 +94,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
     match req {
         Req::Escene { case: Rec(case), op } => scene_request(tables, case, op),
         Req::Eskills { id, anm } => {
-            let mut e = Enemy { ene_id: id, ..Enemy::default() };
+            let mut e = Enemy { ene_id: id, like: id, ..Enemy::default() };
             ai::clear_skill_list(&mut e);
             ai::init_skill_list(tables, &mut e, anm);
             format!("{{\"num\":{},\"list\":{}}}", e.skill_num, skill_list_json(&e))
@@ -295,6 +295,7 @@ pub(crate) fn read_enemy(t: &mut Toks) -> Result<(Enemy, OnChar), Error> {
     e.fade_cnt = t.arg::<i16>()?;
     e.ent = read_ent(t)?;
     e.ene_id = t.arg::<i32>()?;
+    e.like = e.ene_id;
     e.race = t.arg::<i32>()?;
     e.race_id = t.arg::<i32>()?;
     let f = t.arg::<i64>()?;

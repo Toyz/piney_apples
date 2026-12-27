@@ -187,6 +187,9 @@ pub struct Enemy {
     pub ent: EntryParam,
     // ccEnemy
     pub ene_id: i32,
+    /// Not the game's: the row of the game's that `ene_id` is made like, which
+    /// is itself for all but a mod's ([`Tables::enemy_like`]).
+    pub like: i32,
     /// `ccEntryRaceTbl` group and the row's place in it.
     pub race: i32,
     pub race_id: i32,
@@ -313,6 +316,7 @@ impl Default for Enemy {
             fade_cnt: 30,
             ent: EntryParam::default(),
             ene_id: 0,
+            like: 0,
             race: 0,
             race_id: 0,
             target_flag: false,
@@ -694,6 +698,7 @@ pub fn object_size(t: &Tables, ent: &EntryParam) -> i32 {
 /// of `ccEntryRaceTbl` an `enemyTbl` row is in and its place there; None
 /// past the last group (the game leaves both unset).
 pub fn enemy_race(t: &Tables, id: i32) -> Option<(i32, i32)> {
+    let id = t.enemy_like(id);
     let mut total = 0;
     for (race, &n) in t.race_num.iter().enumerate() {
         let first = total;
@@ -716,7 +721,7 @@ pub fn middle_boss(t: &Tables, id: i32) -> i32 {
 /// a middle boss's base form, else the first row of its race group, and
 /// rows 203-206 become 203 (not on Japan's Vol. 1).
 pub fn drain_id(t: &Tables, id: i32) -> i32 {
-    drain_id_of(t.volume, &t.race_num, middle_boss(t, id), id)
+    drain_id_of(t.volume, &t.race_num, middle_boss(t, id), t.enemy_like(id))
 }
 
 /// [`drain_id`] on `ccRaceTable`'s counts, with `middle` what
@@ -781,20 +786,20 @@ pub fn init_skill_list(t: &Tables, e: &mut Enemy, anm: [bool; 6]) {
         }
     }
     if !t.volume.first() {
-        set_skill_rate(e);
+        set_skill_rate(t, e);
     }
 }
 
 /// `ccEnemy::setSkillRate` (0x00435ef0): each slot's share, `1/n` weighted
 /// by its spell: healing (150-155) and revival (180) 0, regeneration and
 /// haste (175-177) x1.5, the conditions (156-162) x1.3, normalised.
-pub fn set_skill_rate(e: &mut Enemy) {
+pub fn set_skill_rate(t: &Tables, e: &mut Enemy) {
     let n = e.skill_num.clamp(0, 6) as usize;
     let mut r = [0u32; 6];
     let mut total = 0;
     for (s, ri) in e.skill_list[..n].iter().zip(r.iter_mut()) {
         let mut v = ee::div(ONE, ee::from_int(e.skill_num));
-        match s.ski_id {
+        match t.skill_like(s.ski_id.into()) {
             150..=155 | 180 => v = ee::mul(v, 0),
             175..=177 => v = ee::mul(v, F_1_5),
             156..=162 => v = ee::mul(v, F_1_3),
@@ -1008,7 +1013,8 @@ fn check_enemy(cx: &mut Cx, e: &mut Enemy) {
         Some(s) if e.act_num == act::ATTACK && s != me => Some(s),
         _ => e.target,
     };
-    let ok = t.is_some_and(|t| cx.scene.listed(t) && (e.skill_id == 180 || cx.scene.chars[t].cond[cond::DEAD] == 0));
+    let ok =
+        t.is_some_and(|t| cx.scene.listed(t) && (revives(cx.t, e.skill_id) || cx.scene.chars[t].cond[cond::DEAD] == 0));
     let Some(t) = t.filter(|_| ok) else {
         clear_target(e);
         return;
@@ -1126,6 +1132,7 @@ fn select_skill_target(cx: &mut Cx, e: &Enemy, sid: i32, sk: &SkillParam) -> Opt
         return None;
     }
     let range = sk.trigger_range;
+    let like = cx.t.skill_like(sid);
     let me = cx.me;
     let mut best = None;
     let mut rate = MINUS_ONE;
@@ -1145,14 +1152,14 @@ fn select_skill_target(cx: &mut Cx, e: &Enemy, sid: i32, sk: &SkillParam) -> Opt
     if sk.ty & bits::BUFF != 0 {
         return cx.scene.ene_list.clone().into_iter().find(|&c| {
             check_skill_range(cx.scene, cx.t.volume, me, c, range)
-                && skill::target_condition_by_skill(&cx.scene.view(c), sid) == 0
+                && skill::target_condition_by_skill(&cx.scene.view(c), like) == 0
         });
     }
     if sk.ty & bits::DEBUFF != 0 {
         for c in cx.scene.pc_list.clone() {
             if !check_skill_range(cx.scene, cx.t.volume, me, c, range)
-                || skill::target_condition_by_skill(&cx.scene.view(c), sid) != 0
-                || !skill::condition_success(&cx.scene.view(c), sid, cx.scene.listed(c), cx.rand)
+                || skill::target_condition_by_skill(&cx.scene.view(c), like) != 0
+                || !skill::condition_success(&cx.scene.view(c), like, cx.scene.listed(c), cx.rand)
             {
                 continue;
             }
@@ -1200,7 +1207,7 @@ fn check_skill_list(cx: &mut Cx, e: &mut Enemy) -> i32 {
             e.skill_list[i].atk_flag = false;
             continue;
         };
-        let (int_flag, tgt, in_range) = if sid == 180 {
+        let (int_flag, tgt, in_range) = if revives(cx.t, sid) {
             let t = cx.search(ty::ENEMY, 2, sk.trigger_range);
             (true, t, t.is_some())
         } else if sk.ty & bits::HEAL != 0 {
@@ -1230,6 +1237,11 @@ fn check_skill_list(cx: &mut Cx, e: &mut Enemy) -> i32 {
     n
 }
 
+/// Rip Maen, whose target has fallen.
+fn revives(t: &Tables, sid: i32) -> bool {
+    t.skill_like(sid) == skill::RESURRECT
+}
+
 fn take_skill(e: &mut Enemy, i: usize) {
     let s = e.skill_list[i];
     e.skill_id = i32::from(s.ski_id);
@@ -1247,8 +1259,8 @@ fn take_first_slot(e: &mut Enemy) -> bool {
         e.skill_id = -1;
         e.skill_param = s.ski_param;
         e.skill_target = e.target;
-        e.anm_num = i16::from(s.atk_id);
         e.atk_num = i16::from(s.atk_id);
+        e.anm_num = e.casts_with().unwrap_or(e.atk_num);
     }
     s.atk_flag
 }
@@ -1446,7 +1458,7 @@ fn start_skill(cx: &mut Cx, e: &mut Enemy) -> SkillUse {
 /// critical. Returns whom and with what.
 fn affect_skill(cx: &Cx, e: &Enemy) -> Option<(usize, SkillRef)> {
     let t = e.skill_target?;
-    if !cx.scene.listed(t) || !(e.skill_id == 180 || cx.scene.chars[t].cond[cond::DEAD] == 0) {
+    if !cx.scene.listed(t) || !(revives(cx.t, e.skill_id) || cx.scene.chars[t].cond[cond::DEAD] == 0) {
         return None;
     }
     let r = e.skill_param?;
@@ -1580,7 +1592,7 @@ fn begin_frame(cx: &mut Cx, e: &mut Enemy, env: &Env) -> Begin {
     check_enemy(cx, e);
     let drained = if cx.early() { first::take_affect(cx, e) } else { cx.ch().enemy_drained() };
     if drained {
-        cx.out.push(Out::KillRecord { ene_id: e.ene_id });
+        cx.out.push(Out::KillRecord { ene_id: e.like });
         clear_condition_enemy(&mut cx.scene.chars[me], cx.out);
         delete_cmnd(cx, e, true);
         let s = entry_drain_enemy(cx, e);
@@ -2135,7 +2147,7 @@ fn die(cx: &mut Cx, e: &mut Enemy) {
             }
             e.fade_flag = 2;
             e.fade_cnt = 30;
-            cx.out.push(Out::KillRecord { ene_id: e.ene_id });
+            cx.out.push(Out::KillRecord { ene_id: e.like });
         }
     }
 }
@@ -2157,7 +2169,7 @@ pub fn init_enemy(
     pos_p: [u32; 4],
     cc: &mut dyn Rng,
 ) -> (Char, Enemy) {
-    let mut e = Enemy { ent: *ent, ene_id: ent.id, ..Enemy::default() };
+    let mut e = Enemy { ent: *ent, ene_id: ent.id, like: t.enemy_like(ent.id), ..Enemy::default() };
     if let Some((race, race_id)) = enemy_race(t, ent.id) {
         e.race = race;
         e.race_id = race_id;
@@ -2186,6 +2198,7 @@ pub fn init_enemy(
         }
     }
     init_skill_list(t, &mut e, anm);
+    super::own::speak_up(t, &mut e);
     e.ene_smoke = dust;
     if !t.volume.first() {
         e.ene_rand = cc.rand() as i16;
@@ -2304,7 +2317,7 @@ mod tests {
         e.skill_list[0].ski_id = -1;
         e.skill_list[1].ski_id = 150;
         e.skill_list[2].ski_id = 156;
-        set_skill_rate(&mut e);
+        set_skill_rate(&Tables::default(), &mut e);
         assert_eq!(e.skill_list[1].percentage, 0);
         let (a, c) = (f32::from_bits(e.skill_list[0].percentage), f32::from_bits(e.skill_list[2].percentage));
         assert!((a + c - 1.0).abs() < 1e-6 && c > a);

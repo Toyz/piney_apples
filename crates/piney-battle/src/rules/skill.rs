@@ -158,9 +158,12 @@ pub fn start_arms_effect(t: &Tables, ch: &mut Char, sid: i32) -> Vec<[i32; 3]> {
 /// The healing skills' amount (`ccSkillRecovery`): 150 for Repth (150,
 /// 153), 400 (151, 154), the target's maxHP (152, 155), the item's
 /// `param` for 295. Any other skill heals whatever the register held in
-/// the game; here 0.
-pub fn recovery_amount(sid: i32, target_max_hp: i16, param: i32) -> i16 {
-    match sid {
+/// the game; here 0. A mod's gives what it says ([`Tables::heals`]).
+pub fn recovery_amount(t: &Tables, sid: i32, target_max_hp: i16, param: i32) -> i16 {
+    if let Some(own) = t.heals(sid) {
+        return own;
+    }
+    match t.skill_like(sid) {
         150 | 153 => 150,
         151 | 154 => 400,
         152 | 155 => target_max_hp,
@@ -169,8 +172,8 @@ pub fn recovery_amount(sid: i32, target_max_hp: i16, param: i32) -> i16 {
     }
 }
 
-fn heal_one(scene: &Scene, creator: usize, c: usize, sid: i32, param: i32, ev: &mut Events) {
-    let amount = recovery_amount(sid, scene.chars[c].max_hp, param);
+fn heal_one(t: &Tables, scene: &Scene, creator: usize, c: usize, (sid, param): (i32, i32), ev: &mut Events) {
+    let amount = recovery_amount(t, sid, scene.chars[c].max_hp, param);
     ev.push(Event::affect(Who::Char(c), Who::Char(creator), 7, amount, 0, 0));
     ev.push(Event::HealSkill { on: Who::Char(c), sid });
 }
@@ -208,14 +211,14 @@ pub fn recovery(
     let Some(sk) = t.skill(sid) else { return 0 };
     let tyb = cr.ty();
     if ee::le(sk.target_range, 0) {
-        heal_one(scene, creator, target, sid, param, ev);
+        heal_one(t, scene, creator, target, (sid, param), ev);
         return 1;
     }
     let centre = if sk.ty & bits::CENTRED_ON_USER != 0 { cr.pos_p } else { scene.chars[target].pos_p };
     let Some(list) = scene.side(tyb) else { return 0 };
     let hit = in_area(t.volume, scene, &list, tyb, centre, sk.target_range);
     for &c in &hit {
-        heal_one(scene, creator, c, sid, param, ev);
+        heal_one(t, scene, creator, c, (sid, param), ev);
     }
     hit.len() as i32
 }
@@ -244,7 +247,7 @@ pub fn recovery_at(
     let Some(list) = scene.side(tyb) else { return 0 };
     let hit = in_area(t.volume, scene, &list, tyb, centre, sk.target_range);
     for &c in &hit {
-        heal_one(scene, creator, c, sid, param, ev);
+        heal_one(t, scene, creator, c, (sid, param), ev);
     }
     hit.len() as i32
 }
@@ -404,7 +407,7 @@ pub fn modify_condition(t: &Tables, tp: &mut Char, sid: i32, ev: &mut Events) {
     if tp.dead() && !first {
         return;
     }
-    let Some((eff, dur_foe, dur_pc, num, kind)) = cond_skill(sid) else { return };
+    let Some((eff, dur_foe, dur_pc, num, kind)) = cond_skill(t.skill_like(sid)) else { return };
     let dur = match eff {
         Effect::Once(cond::PARALYSIS | cond::SLEEP) if first => 600,
         Effect::Once(_) if first => 300,
@@ -443,8 +446,9 @@ pub fn modify_condition(t: &Tables, tp: &mut Char, sid: i32, ev: &mut Events) {
 /// `effSkillStart`; a resisted skill shows the "miss" font instead.
 fn modify_one(t: &Tables, scene: &mut Scene, m: &Modify, c: usize, rng: &mut dyn Rng, out: &mut ModifyEvents) -> bool {
     let Modify { creator, sid, stype, force } = *m;
-    let sure = force || (stype == 1 && (sid == 156 || sid == 162));
-    if sure || condition_success(&scene.view(c), sid, scene.listed(c), rng) {
+    let like = t.skill_like(sid);
+    let sure = force || (stype == 1 && (like == 156 || like == 162));
+    if sure || condition_success(&scene.view(c), like, scene.listed(c), rng) {
         let mut e = Events::new();
         scene.lend(c, |ch| modify_condition(t, ch, sid, &mut e));
         crate::rules::damage::place(&mut e, creator, c);
@@ -592,14 +596,15 @@ pub fn recovery_system(
 /// pays). Japan's Vol. 1 tells the target it was cured even of nothing.
 pub(crate) fn cure_target(t: &Tables, tp: &mut Char, cure: &Cure, ev: &mut Events) -> Option<bool> {
     let Cure { sid, count, annihilated, listed, .. } = *cure;
-    if !listed || (tp.dead() && sid != RESURRECT) {
+    let like = t.skill_like(sid);
+    if !listed || (tp.dead() && like != RESURRECT) {
         return None;
     }
     // ccCheckConditionSkillSuccess: the cures are never resisted, but take
     // only on a party member or foe.
     if count == 0 && tp.ty() & (ty::PC | ty::FOE) != 0 {
         let mut n = 0;
-        let fields: &[usize] = match sid {
+        let fields: &[usize] = match like {
             ANTIDOTE => {
                 for i in [cond::POISON, cond::PARALYSIS] {
                     if tp.cond[i] != 0 {
@@ -634,15 +639,15 @@ pub(crate) fn cure_target(t: &Tables, tp: &mut Char, cure: &Cure, ev: &mut Event
                 }
             }
         }
-        match sid {
+        match like {
             ANTIDOTE => ev.push(Event::Cure(Who::Target)),
             RESTORATIVE => ev.push(Event::Sanity(Who::Target)),
             _ => {}
         }
-        if (sid == ANTIDOTE || sid == RESTORATIVE) && (n > 0 || t.volume.first()) {
+        if (like == ANTIDOTE || like == RESTORATIVE) && (n > 0 || t.volume.first()) {
             ev.push(Event::affect(Who::Target, Who::Me, 16, 0, t.told(sid), 0));
         }
-        if sid == RESURRECT && !annihilated {
+        if like == RESURRECT && !annihilated {
             tp.hp = tp.max_hp;
             tp.sp = 0;
             ev.push(Event::Resurrect(Who::Target));
@@ -808,6 +813,7 @@ pub fn request(
     let (tp, stype) = (call.target(), i32::from(call.stype));
     let mut out = Request::default();
     let sk = t.skill(sid).cloned();
+    let not_cure = !(ANTIDOTE..=RESURRECT).contains(&t.skill_like(sid));
     if stype == 0 || stype == 2 {
         if running_attack {
             scene.chars[cp].skill_status = 0;
@@ -817,7 +823,7 @@ pub fn request(
             && stype == 0
             && sid >= 2
             && sk.ty & (bits::BUFF | bits::HEAL) == 0
-            && !(ANTIDOTE..=RESURRECT).contains(&sid)
+            && not_cure
         {
             let c = &mut scene.chars[cp];
             c.sp = c.sp.wrapping_sub(sk.cost as i16);
@@ -827,7 +833,6 @@ pub fn request(
         return None;
     }
     let sk = sk.unwrap_or_default();
-    let not_cure = !(ANTIDOTE..=RESURRECT).contains(&sid);
     let first = t.volume.first();
     if (scene.listed(tp) || first)
         && cp != tp

@@ -412,7 +412,7 @@ fn candidates(m: &MenuCtrl, x: &Ctx) -> Vec<CharInfo> {
     if ally {
         for c in w.party.iter().flatten() {
             let d = c.condition[0];
-            let take = if skill == 180 { d != 0 && d != 5 } else { d == 0 };
+            let take = if x.texts.items.revives(skill) { d != 0 && d != 5 } else { d == 0 };
             if take {
                 out.push(c.clone());
             }

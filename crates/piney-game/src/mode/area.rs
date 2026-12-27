@@ -2997,7 +2997,7 @@ pub(crate) fn show_sounds(
                         event_running: w.camera().puppet_show,
                         char_type: base.ty as u32,
                         char_id: base.id,
-                        sid: *sid,
+                        sid: c.data.t.skill_like(*sid),
                         type_bit: c.data.t.skill(*sid).is_some_and(|p| p.ty & 1 != 0),
                     });
                 }

@@ -1015,7 +1015,7 @@ impl Frame<'_> {
         let st = self.scene.chars[me].skill_status;
         if st & 1 != 0 {
             let sid = self.scene.chars[me].skill_id;
-            if sid != 180 && !self.first() && !self.aimed(me) {
+            if self.t.skill_like(sid.into()) != 180 && !self.first() && !self.aimed(me) {
                 self.cancel(me);
                 self.scene.chars[me].spc_char.attack = 0;
                 return;

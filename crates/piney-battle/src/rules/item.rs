@@ -195,7 +195,7 @@ pub fn skill_useful(t: &Tables, scene: &Scene, party: &Party, sorted: &[SortEntr
     if sk.target_type & 3 != 0 {
         return party.members.iter().flatten().any(|&m| {
             let d = scene.chars[m].cond[cond::DEAD];
-            sid != skill::RESURRECT || (d != 0 && d != 5)
+            t.skill_like(sid) != skill::RESURRECT || (d != 0 && d != 5)
         });
     }
     for e in sorted {

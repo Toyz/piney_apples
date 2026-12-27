@@ -309,7 +309,7 @@ impl EnemyLook {
         if !clut.is_empty() {
             model.change_clut(MAT_CLUT, &String::from_utf8_lossy(&clut))?;
         }
-        if Kind::of_row(t, ene_id) == Kind::G && G_CLUT_ROWS.contains(&ene_id) {
+        if Kind::of_row(t, ene_id) == Kind::G && G_CLUT_ROWS.contains(&t.enemy_like(ene_id)) {
             model.change_clut(G_MAT, G_CLUT)?;
         }
         // initEnemyCCS: the second model's shadow off.

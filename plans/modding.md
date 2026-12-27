@@ -27,10 +27,11 @@ to come, in the order it is built. One worklog entry a step.
    Rhai) within the mod's folder; tables of the mod's own (`read("foes.toml")`, TOML
    or JSON); what a mod needs of another (`needs`) and goes after (`after`); a mod
    as one `.zip` in the folder; each mod with a switch of its own on the Rules page.
-3. **The game's tables** (worklog 807). A folder `tables` with TOML that names a value by its
+3. **The game's tables** (worklog 807, 822). A folder `tables` with TOML that names a value by its
    place, `[battle.item_r.0]` `price = 5`: every number, switch and list the port
    reads of the disc (items, weapons, foes, bosses, skills, levels, shops, keywords,
-   areas, story dungeons, positions on the menus). Lists can be made longer.
+   areas, story dungeons, positions on the menus). Lists can be made longer: foes, skills
+   and equipment of the mod's own, each like one of the game's in what it does.
    `--export-tables` writes them all out with the names beside them.
 4. **The screen** (worklog 808). A hook for each frame drawn, with what is on it, and
    actions that draw: text, boxes, windows, an item's icon, a picture of the mod's own.

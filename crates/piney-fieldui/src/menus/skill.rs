@@ -305,7 +305,7 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.reverse_head &= !bit;
         } else {
             m.reverse_head |= bit;
-            if m.menu == 72 && skill != 180 {
+            if m.menu == 72 && p.like != 180 {
                 let pg = m.lists[i].page;
                 if x.world.game.in_battle != 0 || !(pg == 0 || pg == 1 || pg == 4) {
                     m.reverse_head &= !bit;

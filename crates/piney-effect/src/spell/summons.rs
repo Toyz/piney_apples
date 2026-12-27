@@ -66,7 +66,7 @@ fn damage2(cx: &mut Cx, s: &Spell) {
         target: s.target,
         pos: s.aim(cx.assets.volume),
         ttype: s.t_type,
-        sid: s.id,
+        sid: s.sid,
     });
 }
 

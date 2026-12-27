@@ -153,6 +153,16 @@ fn accustom(t: &Tables, e: &mut Enemy, h: &Habits) {
     ai::init_skill_list(t, e, clips);
 }
 
+/// A foe of a row added to the table casts what the row says it does, with
+/// its blow where the one it is like has no gesture for a spell. The game's
+/// rows keep to themselves the spells they have no gesture for.
+pub(super) fn speak_up(t: &Tables, e: &mut Enemy) {
+    let mag = t.enemies[e.ene_id as usize].mag;
+    if e.like != e.ene_id && mag != [0; 2] {
+        accustom(t, e, &Habits { mag: Some(mag), ..Habits::default() });
+    }
+}
+
 /// Foe `ch`, `e` with what `own` has in place of its own; what a rule has made
 /// of it before stays where `own` says nothing. HP and SP stay full if they
 /// were.

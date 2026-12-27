@@ -644,10 +644,10 @@ impl TornadeElement {
             if live && let Some(s) = &skill {
                 match listed {
                     Some(tg) => {
-                        cx.raise(Event::SkillDamage { spell: s.key, attacker: creator, target: Some(tg), sid: s.id });
+                        cx.raise(Event::SkillDamage { spell: s.key, attacker: creator, target: Some(tg), sid: s.sid });
                     }
                     None => {
-                        cx.raise(Event::SkillDamageAt { attacker: creator, pos: s.t_pos, ttype: s.t_type, sid: s.id })
+                        cx.raise(Event::SkillDamageAt { attacker: creator, pos: s.t_pos, ttype: s.t_type, sid: s.sid })
                     }
                 }
             }
@@ -663,7 +663,7 @@ impl TornadeElement {
 
 /// `skill->param->type` (read even once the skill is gone).
 fn data_type(cx: &Cx, s: &crate::spell::Spell) -> i32 {
-    cx.spells.data.skill_type(s.id)
+    s.look(&cx.spells.data)
 }
 
 /// `ccSkillTornadeElementsGenerate(skill, level)` (gcmn 0x00500bd0): the

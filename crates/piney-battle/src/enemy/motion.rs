@@ -1729,7 +1729,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 218 {
+                    if e.like == 218 {
                         let spd = if e.atk_cnt < 16 { K_40 } else { 0 };
                         let td = e.target_dirc;
                         act_follow(e, td, K_0_08, spd, K_0_3, 0);
@@ -1826,7 +1826,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 184 {
+                    if e.like == 184 {
                         if e.atk_cnt == 0 {
                             e.mdirc[2] = e.target_dirc;
                             e.dirc[2] = e.target_dirc;
@@ -1894,7 +1894,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 267 {
+                    if e.like == 267 {
                         Self::lunge(e, K_0_125, K_0_1);
                     } else {
                         follow(e, Head::Target, K_0_08, stand, K_0_3, 0);
@@ -2266,7 +2266,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 116 {
+                    if e.like == 116 {
                         Self::lunge(e, K_0_125, K_0_1);
                     } else {
                         follow(e, Head::Target, K_0_08, stand, K_0_3, 0);
@@ -2328,7 +2328,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 178 {
+                    if e.like == 178 {
                         if e.atk_cnt == 0 {
                             e.mdirc[2] = e.target_dirc;
                             e.dirc[2] = e.target_dirc;
@@ -2429,7 +2429,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             6 if tf => {
                 let range = self.think(me).atk_range_a;
                 let e = self.e(me);
-                if e.ene_id == 245 {
+                if e.like == 245 {
                     if e.atk_cnt == 0 {
                         e.mdirc[2] = e.target_dirc;
                         e.dirc[2] = e.target_dirc;
@@ -2448,7 +2448,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// Row 245 floats at 80, by 30.
     fn bob_eu(&mut self, me: usize) {
         let e = self.e(me);
-        if e.ene_id == 245 {
+        if e.like == 245 {
             let attacks = matches!(e.atk_num, 0 | 1);
             bob(e, (K_80, K_30), K_0_08, attacks);
         }
@@ -2579,7 +2579,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// Row 89 (Bat)'s attack in `moveED` (and, never reached, `moveES`):
     /// for 48 frames while the target is beyond 200 it flies at 30.
     fn bat_attack(e: &mut Enemy) {
-        let spd = if e.ene_id == 89 && e.atk_cnt < 48 && !le(e.target_dist, K_200) { K_30 } else { 0 };
+        let spd = if e.like == 89 && e.atk_cnt < 48 && !le(e.target_dist, K_200) { K_30 } else { 0 };
         follow_at(e, K_0_08, spd, K_0_3);
     }
 
@@ -2877,7 +2877,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 let e = self.e(me);
                 if e.target_flag {
                     // The empty chest leans in before it turns.
-                    if early && e.ene_id == 239 {
+                    if early && e.like == 239 {
                         follow_at(e, K_0_2, K_30, K_0_3);
                     }
                     follow(e, Head::Target, K_0_125, stand, K_0_3, 0);
@@ -3504,7 +3504,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             return Begin::Continue;
         }
         let ene_id = self.en(me).ene_id;
-        self.call(me, Call::Rule(Out::KillRecord { ene_id }));
+        let like = self.en(me).like;
+        self.call(me, Call::Rule(Out::KillRecord { ene_id: like }));
         ai::clear_condition_enemy(&mut self.ai.scene.chars[me], &mut self.ai.out);
         self.flush(me);
         if !self.en(me).cmnd_flag {

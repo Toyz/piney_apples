@@ -978,7 +978,9 @@ fn skill_state(cx: &mut Cx, me: usize) {
     let ss = cx.scene.chars[me].skill_status;
     if ss & 1 != 0 {
         let sid = cx.scene.chars[me].skill_id;
-        let aimed = cx.first() || sid == 180 || cx.scene.chars[me].target_char.is_some_and(|t| cx.scene.listed(t));
+        let aimed = cx.first()
+            || cx.t.skill_like(sid.into()) == 180
+            || cx.scene.chars[me].target_char.is_some_and(|t| cx.scene.listed(t));
         if !aimed {
             cx.skill_request(me, None, 0);
             cx.ch(me).spc_char.attack = 0;

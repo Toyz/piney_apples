@@ -158,7 +158,7 @@ fn candidates(u: &Use, x: &Ctx) -> Vec<CharInfo> {
     if tt & 3 != 0 {
         for c in w.party.iter().flatten() {
             let d = c.condition[0];
-            let take = if u.skill == 180 { d != 0 && d != 5 } else { d == 0 };
+            let take = if p.like == 180 { d != 0 && d != 5 } else { d == 0 };
             if take {
                 out.push(c.clone());
             }

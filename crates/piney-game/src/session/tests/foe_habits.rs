@@ -54,7 +54,7 @@ impl Rule for Drill {
 /// by its place in the list.
 type Wish = (i32, Habits, [i32; 2]);
 
-fn put(s: &mut Session, pad: &mut Pad, wishes: &[Wish]) {
+pub(super) fn put(s: &mut Session, pad: &mut Pad, wishes: &[Wish]) {
     let one = |(n, (row, habits, [by, aside])): (usize, &Wish)| {
         let who = n.to_string();
         let own = Traits { who, sp: Some(200), hp: Some(2000), habits: habits.clone(), ..Traits::default() };
@@ -66,7 +66,7 @@ fn put(s: &mut Session, pad: &mut Pad, wishes: &[Wish]) {
 }
 
 /// The foe called `n`: its place in the scene, its character and itself.
-fn foe(s: &Session, n: usize) -> Option<(usize, &Char, &Enemy)> {
+pub(super) fn foe(s: &Session, n: usize) -> Option<(usize, &Char, &Enemy)> {
     let c = nc::world(s).combat();
     c.ctrl.list(List::Enemy).into_iter().find_map(|i| {
         let ch = &c.scene.chars[i];
@@ -76,7 +76,7 @@ fn foe(s: &Session, n: usize) -> Option<(usize, &Char, &Enemy)> {
 }
 
 /// All of them struck down.
-fn clear(s: &mut Session, pad: &mut Pad, n: usize) {
+pub(super) fn clear(s: &mut Session, pad: &mut Pad, n: usize) {
     let kite = nc::world(s).combat().who(0).expect("Kite");
     for t in 0..300 {
         let left: Vec<usize> = (0..n).filter_map(|k| Some(foe(s, k)?.0)).collect();
@@ -98,7 +98,7 @@ fn clear(s: &mut Session, pad: &mut Pad, n: usize) {
     panic!("they do not fall: {:?}", left.collect::<Vec<_>>());
 }
 
-fn begin(disc: &str) -> Option<(Session, Pad)> {
+pub(super) fn begin(disc: &str) -> Option<(Session, Pad)> {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| piney_rules::register(&Drill).expect("the toy rule"));
     let (mut s, _) = new_game_in_field(disc)?;

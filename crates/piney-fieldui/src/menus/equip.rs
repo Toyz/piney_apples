@@ -173,7 +173,7 @@ pub fn add_skill(list: &mut [i16; 20], skill: i16) {
         copy[k] = skill;
     }
     for slot in list.iter_mut() {
-        let mut low = 304;
+        let mut low = i16::MAX;
         let mut at = None;
         for (k, &v) in copy.iter().enumerate() {
             if v >= 0 && v < low {
@@ -182,7 +182,7 @@ pub fn add_skill(list: &mut [i16; 20], skill: i16) {
             }
         }
         match at {
-            Some(k) if low != 304 => {
+            Some(k) => {
                 copy[k] = -1;
                 *slot = low;
             }

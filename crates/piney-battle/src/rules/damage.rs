@@ -834,11 +834,12 @@ pub fn skill_damage_value(
     let mut ev = Events::new();
     let sw = Swing::new(sk, mag, Roll::Sure, cp_listed && tp_listed);
     let dmg = calc_battle_damage(t, cp, &mut tp2, sw, &mut none, env, &mut ev).dmg;
-    out.dmg = dmg.wrapping_mul(counted_hits(cp, sk, sid));
+    out.dmg = dmg.wrapping_mul(counted_hits(cp, sk, t.skill_like(sid)));
     out
 }
 
-/// The hits `ccSkillDamageValue` counts for skill `sid` of `cp`.
+/// The hits `ccSkillDamageValue` counts for skill `sid` of `cp`, by the
+/// number of the one it is like.
 fn counted_hits(cp: &Char, sk: &SkillParam, sid: i32) -> i32 {
     if sk.ty & bits::PHYSICAL != 0 {
         let job = cp.spc().map_or(0, |p| p.job as usize);
@@ -861,7 +862,7 @@ pub fn estimate(t: &Tables, scene: &Scene, me: usize, target: Option<usize>, sid
             let (a, b) = (scene.listed(me), scene.listed(tp));
             skill_damage_value(t, &cp, &scene.view(tp), sid, a, b, &Env::default()).dmg
         }
-        None if t.volume.first() => t.skill(sid).map_or(0, |sk| -counted_hits(&cp, sk, sid)),
+        None if t.volume.first() => t.skill(sid).map_or(0, |sk| -counted_hits(&cp, sk, t.skill_like(sid))),
         None => 0,
     }
 }

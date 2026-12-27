@@ -237,7 +237,11 @@ impl SkillRun {
         if let Some(tg) = self.target {
             let goes_on = t.skill(self.id).is_some_and(|s| s.ty & bits::UNTARGETED != 0);
             if cx.scene.listed(tg) {
-                if !cx.scene.chars[tg].dead() || goes_on || self.id == skill::RESURRECT || self.has_anm || self.id == 1
+                if !cx.scene.chars[tg].dead()
+                    || goes_on
+                    || t.skill_like(self.id) == skill::RESURRECT
+                    || self.has_anm
+                    || self.id == 1
                 {
                     self.target_pos = cx.scene.chars[tg].pos;
                 } else {
@@ -297,7 +301,7 @@ impl SkillRun {
                 }
             }
         } else if self.ty & bits::MAGIC != 0 {
-            match self.id {
+            match t.skill_like(self.id) {
                 150..=155 | 295 => self.healing_system(t, cx.scene, cx.ev, out),
                 178..=180 => self.recovery_system(t, cx.scene, f, cx.ev),
                 id => match SpellSystem::of(t.volume, id) {
@@ -402,8 +406,9 @@ impl SkillRun {
     fn condition_modify_system(&mut self, cx: &mut BattleCx, out: &mut MainOut) {
         let (t, rng) = (cx.t, &mut *cx.rng);
         let (scene, ev) = (&mut *cx.scene, &mut *cx.ev);
-        let target_ok =
-            self.target.is_some_and(|tg| scene.listed(tg) && (!scene.chars[tg].dead() || self.id == skill::RESURRECT));
+        let target_ok = self.target.is_some_and(|tg| {
+            scene.listed(tg) && (!scene.chars[tg].dead() || t.skill_like(self.id) == skill::RESURRECT)
+        });
         // Japan's Vol. 1 does not ask after the caster.
         let creator_ok = t.volume.first()
             || self.stype == stype::ITEM
@@ -451,7 +456,7 @@ impl SkillRun {
             && scene.listed(tg)
         {
             out.heal_sound = true;
-            let param = if self.id == 295 { self.param } else { 0 };
+            let param = if t.skill_like(self.id) == 295 { self.param } else { 0 };
             let creator = self.creator.unwrap_or(usize::MAX);
             if creator != usize::MAX {
                 skill::recovery(t, scene, creator, tg, self.id, param, ev);

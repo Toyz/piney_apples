@@ -225,8 +225,10 @@ impl Reader {
             return Ok(Vec::new());
         }
         let now = if fixed { self.here.tell_fixed(n) } else { self.here.rows(n) };
-        let rows = (0..now).map(|i| {
-            self.at = starts[self.here.like(i, n)];
+        let likes: Vec<usize> = (0..now).map(|i| self.here.like(i, n)).collect();
+        self.here.made(&likes);
+        let rows = likes.into_iter().enumerate().map(|(i, like)| {
+            self.at = starts[like];
             self.under(Step::Row(i), T::load)
         });
         let rows = rows.collect();

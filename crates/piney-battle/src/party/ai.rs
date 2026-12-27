@@ -273,13 +273,14 @@ impl AiSystem {
     /// a revive of `tid` (the name's low half; 0xffff any) for `receiver`
     /// (0xffff any) - kind 5 or 0xb, kind 6 with skill 180, kind 7 with an
     /// item that casts it - waiting, or delivered: all sixteen for `t` -1,
-    /// else within the last `t` frames. `item_skill` is an item's skill.
-    pub fn search_revive(&self, tid: u16, receiver: u16, t: i32, item_skill: impl Fn(i32) -> i32) -> bool {
+    /// else within the last `t` frames. `revives` tells whether a message's
+    /// skill or an item's is that one.
+    pub fn search_revive(&self, tid: u16, receiver: u16, t: i32, revives: impl Fn(Uses) -> bool) -> bool {
         let hit = |m: &SysMsg| {
             let kind = match (m.name as u32) >> 16 {
                 5 | 0xb => true,
-                6 => m.param == 180,
-                7 => item_skill(m.param) == 180,
+                6 => revives(Uses::Skill(m.param)),
+                7 => revives(Uses::Item(m.param)),
                 _ => false,
             };
             kind && (tid == 0xffff || m.name as u16 == tid) && (receiver == 0xffff || m.receiver == receiver)
@@ -1461,13 +1462,35 @@ impl Ctx<'_> {
 
     /// `ccSkillCostCheck(ch, sid)`: SP for the skill.
     fn cost_ok(&self, ch: usize, sid: i32) -> bool {
-        let cost = self.t.skill(sid).map_or(0, |s| s.cost);
+        let cost = self.t.skill(self.held(ch, sid)).map_or(0, |s| s.cost);
         i32::from(self.scene.chars[ch].sp) >= cost
+    }
+
+    /// What healing item `code` gives back.
+    fn item_heal(&self, code: i32) -> i32 {
+        self.t.heals(self.item_skill(code)).map_or_else(|| item_heal(self.item_like(code)), i32::from)
     }
 
     /// The skill an item casts (`ccGetItemParam(code)->skillID`).
     fn item_skill(&self, code: i32) -> i32 {
         self.t.item(code).map_or(0, |p| p.skill_id)
+    }
+
+    /// The one of the game's that an item's skill is made like.
+    fn item_like(&self, code: i32) -> i32 {
+        self.t.skill_like(self.item_skill(code))
+    }
+
+    /// Not the game's: the skill character `ch` uses as `sid`: that, or a
+    /// mod's of theirs made like it if they have not got it.
+    fn held(&self, ch: usize, sid: i32) -> i32 {
+        if self.t.skill_likes.is_empty() {
+            return sid;
+        }
+        let list = self.skill_list(self.scene.chars[ch].id()).map(i32::from);
+        let own = |s: &i32| *s == sid;
+        let like = |s: &i32| self.t.skill_like(*s) == sid;
+        list.iter().copied().find(own).or_else(|| list.iter().copied().find(like)).unwrap_or(sid)
     }
 
     /// `ccSkillDamageValue(cp, tp, sid)` (gcmn 0x00594e90) between two
@@ -1519,7 +1542,13 @@ impl Ctx<'_> {
     /// `ccAI::CheckSkillList(sid)` (gcmn 0x00587a00): the skill is in the
     /// member's list.
     pub fn check_skill_list(&self, me: usize, sid: i32) -> bool {
-        self.skill_list(self.body_id(me)).iter().any(|&s| i32::from(s) == sid)
+        self.has_skill(self.body_id(me), sid)
+    }
+
+    /// Character `id` has the skill, or a mod's made like it.
+    fn has_skill(&self, id: i16, sid: i32) -> bool {
+        let is = |s: i32| s == sid || (s != -1 && self.t.skill_like(s) == sid);
+        self.skill_list(id).iter().any(|&s| is(s.into()))
     }
 
     /// `ccAI::CheckSkillList2(stype, ttype)` (gcmn 0x00587a70): the member's
@@ -1543,7 +1572,11 @@ impl Ctx<'_> {
     pub fn check_buff_skill_list_num(&self, me: usize) -> i32 {
         let l = self.skill_list(self.body_id(me));
         l.iter()
-            .filter(|&&s| s != -1 && !(178..=180).contains(&s) && skill_check_type(self.t, i32::from(s)) == 2)
+            .filter(|&&s| {
+                s != -1
+                    && !(178..=180).contains(&self.t.skill_like(s.into()))
+                    && skill_check_type(self.t, i32::from(s)) == 2
+            })
             .count() as i32
     }
 
@@ -1562,11 +1595,13 @@ impl Ctx<'_> {
         let mut best = 0;
         for s in self.skill_list(self.body_id(me)) {
             let s = i32::from(s);
-            if s == -1 || !(150..=155).contains(&s) || !self.cost_ok(me, s) {
+            let like = self.t.skill_like(s);
+            if s == -1 || !(150..=155).contains(&like) || !self.cost_ok(me, s) {
                 continue;
             }
-            let v = match s - 150 {
+            let v = match like - 150 {
                 _ if self.first() => 1,
+                _ if self.t.heals(s).is_some() => self.t.heals(s).map_or(0, i32::from),
                 0 | 3 => 150,
                 1 | 4 => 400,
                 _ => 9999,
@@ -1608,7 +1643,7 @@ impl Ctx<'_> {
         let mut short = 0;
         for s in self.skill_list(self.body_id(me)) {
             let s = i32::from(s);
-            let bit = match s {
+            let bit = match self.t.skill_like(s) {
                 -1 => continue,
                 180 => 1,
                 150..=155 => 2,
@@ -1627,8 +1662,8 @@ impl Ctx<'_> {
                 continue;
             }
             let code = item_code(cat, id);
-            let sk = self.item_skill(code);
-            if sk == 180 {
+            let (sk, like) = (self.item_skill(code), self.item_like(code));
+            if like == 180 {
                 need &= !1;
             }
             let heal_cat = if self.t.volume.later() { 10 } else { 0 };
@@ -1638,10 +1673,10 @@ impl Ctx<'_> {
             if self.t.skill(sk).map_or(0, |p| p.ty) & 0x40000 != 0 {
                 need &= !2;
             }
-            if sk == 178 {
+            if like == 178 {
                 need &= !4;
             }
-            if sk == 179 {
+            if like == 179 {
                 need &= !8;
             }
         }
@@ -1678,7 +1713,8 @@ impl Ctx<'_> {
             if s == -1 {
                 continue;
             }
-            let v = match s - 150 {
+            let v = match self.t.skill_like(s) - 150 {
+                0..=5 if self.t.heals(s).is_some() => self.t.heals(s).map_or(0, i32::from),
                 0 | 3 => 150,
                 1 | 4 => 400,
                 2 | 5 => i32::from(max_hp),
@@ -1737,13 +1773,14 @@ impl Ctx<'_> {
             }
             let sk = self.item_skill(item_code(cat, id));
             let p = if sk == -1 { None } else { self.t.skill(sk) };
+            let like = self.t.skill_like(sk);
             let hit = match itype {
-                0 => sk == 180,
+                0 => like == 180,
                 1 => cat == 0 && (id == 21 || id == 22),
                 2 => p.is_some_and(|p| p.ty & 0x40000 != 0),
                 3 => cat == 0 && matches!(id, 18..=22),
-                4 => sk == 178,
-                5 => sk == 179,
+                4 => like == 178,
+                5 => like == 179,
                 6 => p.is_some_and(|p| p.ty & 0x10000 != 0),
                 7 => p.is_some_and(|p| p.ty & 0x20000 != 0),
                 // Not a kind Japan's Vol. 1 knows.
@@ -1793,7 +1830,7 @@ impl Ctx<'_> {
     /// `ccAI::SearchItemListBySkill(sid)` (gcmn 0x00588920): the first item
     /// the member has that casts `sid`, or -1.
     pub fn search_item_list_by_skill(&self, me: usize, sid: i32) -> i32 {
-        self.usable_items(self.body_id(me)).into_iter().find(|&c| self.item_skill(c) == sid).unwrap_or(-1)
+        self.usable_items(self.body_id(me)).into_iter().find(|&c| self.item_like(c) == sid).unwrap_or(-1)
     }
 
     /// `ccAI::SearchItemListByHeal(hp)` (gcmn 0x00588a50): the healing item
@@ -1812,7 +1849,7 @@ impl Ctx<'_> {
             let code = item_code(cat, id);
             let sk = self.item_skill(code);
             if self.t.skill(sk).map_or(0, |p| p.ty) & 0x40000 != 0 {
-                let fits = match sk {
+                let fits = match self.t.skill_like(sk) {
                     150 | 153 if self.first() => hp < 301,
                     151 | 154 if self.first() => hp < 1001,
                     152 | 155 if self.first() => true,
@@ -1842,7 +1879,7 @@ impl Ctx<'_> {
     pub fn search_item_list_by_buff(&self, me: usize) -> bool {
         self.usable_items(self.body_id(me)).into_iter().any(|c| {
             let sk = self.item_skill(c);
-            self.t.skill(sk).map_or(0, |p| p.ty) & 0x10000 != 0 && !(178..=180).contains(&sk)
+            self.t.skill(sk).map_or(0, |p| p.ty) & 0x10000 != 0 && !(178..=180).contains(&self.t.skill_like(sk))
         })
     }
 
@@ -2042,7 +2079,10 @@ impl Ctx<'_> {
         let later = self.t.volume.after_inf();
         let (a, b) = match (kind as u32 & 0xffff_0000) >> 16 {
             0xb | 0x5 if self.t.volume.later() => {
-                return self.crew.sys.search_revive(tid as u16, 0xffff, 90, |c| self.item_skill(c));
+                return self.crew.sys.search_revive(tid as u16, 0xffff, 90, |uses| match uses {
+                    Uses::Skill(sid) => self.t.skill_like(sid) == 180,
+                    Uses::Item(code) => self.item_like(code) == 180,
+                });
             }
             0xb | 0x5 => (0x5, 0xb),
             0xa | 0x4 => (0x4, 0xa),
@@ -2111,10 +2151,10 @@ impl Ctx<'_> {
                 continue;
             }
             let cid = self.scene.chars[c].id();
-            if self.skill_list(cid).iter().any(|&s| i32::from(s) == sid) && self.cost_ok(c, sid) {
+            if self.has_skill(cid, sid) && self.cost_ok(c, sid) {
                 return Some(c);
             }
-            let item = self.usable_items(cid).into_iter().find(|&code| self.item_skill(code) == sid).unwrap_or(-1);
+            let item = self.usable_items(cid).into_iter().find(|&code| self.item_like(code) == sid).unwrap_or(-1);
             self.crew.check_skill_other_flag = item;
             if item != -1 {
                 return Some(c);
@@ -2398,7 +2438,8 @@ impl Ctx<'_> {
             if (ene && d >= 2) || (!ene && d != 0) {
                 continue;
             }
-            if ((ene || !later) && !self.in_sight(body, c)) || target_condition_by_skill(&self.scene.view(c), sid) != 0
+            if ((ene || !later) && !self.in_sight(body, c))
+                || target_condition_by_skill(&self.scene.view(c), self.t.skill_like(sid)) != 0
             {
                 continue;
             }
@@ -2516,7 +2557,7 @@ impl Ctx<'_> {
 
     /// `ccAI::CheckTargetConditionBySkill(tp, sid)` (gcmn 0x005937a0).
     pub fn check_target_condition_by_skill(&self, tp: usize, sid: i32) -> i32 {
-        target_condition_by_skill(&self.scene.view(tp), sid)
+        target_condition_by_skill(&self.scene.view(tp), self.t.skill_like(sid))
     }
 
     /// `ccAI::CheckSkillMask` (gcmn 0x00594e80).
@@ -2625,7 +2666,8 @@ impl Ctx<'_> {
         if later && (c[cond::SLEEP] != 0 || c[cond::PARALYSIS] != 0 || c[cond::CHARM] != 0 || c[cond::CONFUSION] != 0) {
             return -1;
         }
-        if !(0..304).contains(&sid) {
+        let sid = self.held(body, sid);
+        if self.t.skill(sid).is_none() {
             return 0;
         }
         if !self.can_act(body, if later { 6 } else { 3 }) {
@@ -2636,7 +2678,7 @@ impl Ctx<'_> {
         }
         if let Some(t) = target.filter(|&t| self.scene.listed(t)) {
             let d = self.scene.chars[t].cond[cond::DEAD];
-            if d == 0 || (sid == 180 && d != 5) {
+            if d == 0 || (self.t.skill_like(sid) == 180 && d != 5) {
                 let tyb = self.scene.chars[body].ty();
                 if tyb & 1 != 0 || tyb & 4 == 0 {
                     return 0;
@@ -2723,7 +2765,7 @@ impl Ctx<'_> {
                 .map_or(0, |&(_, _, n)| n);
             if n != 0
                 && let Some(target) = target.filter(|&t| self.scene.listed(t))
-                && (self.scene.chars[target].cond[cond::DEAD] < 2 || self.item_skill(code) == 180)
+                && (self.scene.chars[target].cond[cond::DEAD] < 2 || self.item_like(code) == 180)
             {
                 self.call(Call::UseItemRequest { me: body, target, item: code, flag: 0 });
                 self.consume_item_list(me, code);
@@ -3330,7 +3372,7 @@ impl Ctx<'_> {
     /// handed to a better placed member moves on to the next member.
     fn resurrect_spc_later(&mut self, me: usize, item_first: i32) -> i32 {
         let body = self.ai(me).body;
-        let item = self.usable_items(self.body_id(me)).into_iter().find(|&c| self.item_skill(c) == 180).unwrap_or(-1);
+        let item = self.usable_items(self.body_id(me)).into_iter().find(|&c| self.item_like(c) == 180).unwrap_or(-1);
         let skill = self.check_skill_list(me, 180) && self.cost_ok(body, 180);
         if item == -1 && !skill {
             return 0;
@@ -3469,7 +3511,7 @@ impl Ctx<'_> {
         let tid = i32::from(self.crew.sys_msg_id(tgt));
         let delay = u32::from(self.plan_delay(me));
         if !self.ai(me).self_flag && self.game.in_battle != 1 {
-            let heal = item_heal(self.item_skill(item));
+            let heal = self.item_heal(item);
             if let Some(other) = self.check_heal_skill_other_spc(me, heal) {
                 let flag = self.crew.check_heal_skill_other_flag;
                 if flag == -1 || (self.rng.rand() >> 3) != 0 {
@@ -3498,7 +3540,7 @@ impl Ctx<'_> {
             return self.resurrect_spc_later(me, item_first);
         }
         let body = self.ai(me).body;
-        let item = self.usable_items(self.body_id(me)).into_iter().find(|&c| self.item_skill(c) == 180).unwrap_or(-1);
+        let item = self.usable_items(self.body_id(me)).into_iter().find(|&c| self.item_like(c) == 180).unwrap_or(-1);
         let skill = self.check_skill_list(me, 180) && self.cost_ok(body, 180);
         if item == -1 && !skill {
             return 0;
@@ -5105,7 +5147,8 @@ impl Ctx<'_> {
             6 => Some(m.param),
             _ => Some(self.item_skill(m.param)),
         };
-        let needed = if casts == Some(180) {
+        let like = casts.map(|sid| self.t.skill_like(sid));
+        let needed = if like == Some(180) {
             matches!(dead, 2..=4)
         } else if dead != 0 && dead != 5 {
             false
@@ -5115,8 +5158,8 @@ impl Ctx<'_> {
                 Some(sid) => (kind == 6 || kind == 7) && heal_type(self, sid),
             };
             !(heals && full)
-                && !(casts == Some(178) && self.check_condition_minus(me, tp, -1) == 0)
-                && !(casts == Some(179) && self.check_condition_minus(me, tp, -2) == 0)
+                && !(like == Some(178) && self.check_condition_minus(me, tp, -1) == 0)
+                && !(like == Some(179) && self.check_condition_minus(me, tp, -2) == 0)
         };
         if !needed && self.t.volume.later() {
             return result;
@@ -5313,6 +5356,14 @@ const F_1900: u32 = 0x44ed_8000;
 /// From Mutation on, `ccAI.mode` 4: the member holds its place and fights
 /// what comes (strategy 6). Infection's modes 4 to 6 are 5 to 7 there.
 pub const MODE_HOLD: i32 = 4;
+
+/// Whose skill a message is about: a member's own, by its number, or that of
+/// an item, by its code.
+#[derive(Clone, Copy, Debug)]
+pub enum Uses {
+    Skill(i32),
+    Item(i32),
+}
 
 /// Mutation's heal of a healing skill (gcmn MUT 0x005c2380, by an item's
 /// skill): Repth 150 and 153 150, 151 and 154 400, 152 and 155 9999, 295

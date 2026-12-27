@@ -74,7 +74,7 @@ pub fn eff_heal(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, n: i32) -> Opti
 
 /// `effHealSkill(ch, sid)` (main 0x001cccf0): `effHeal(ch, sid - 149)`.
 pub fn eff_heal_skill(ctrl: &mut EffectCtrl, cx: &mut Cx, ch: CharRef, sid: i32) -> Option<usize> {
-    eff_heal(ctrl, cx, ch, sid - 149)
+    eff_heal(ctrl, cx, ch, cx.spells.data.like(sid) - 149)
 }
 
 /// 130's case of the first switch (main 0x001c5b6c).

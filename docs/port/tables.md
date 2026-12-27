@@ -2,8 +2,8 @@
 title: The game's numbers and lists in your own version
 status: solid
 volumes: all
-covers: piney_data::edits (Edit, Said, Node, use_edits), piney_data::store (seen, Reader::under, Reader::part, Reader::variant, Reader::kind, Reader::fixed), the store mark fixed of piney-derive, piney_gen::shown (fixed), piney_mods::tables (Tables, use_tables), piney_mods::Mod::tables, the question game_table of piney_mods, piney_game::extra::tables (--export-tables), mods/tougher-foes
-worklog: 807
+covers: piney_data::edits (Edit, Said, Node, use_edits, made_like), piney_data::store (seen, Reader::under, Reader::part, Reader::variant, Reader::kind, Reader::fixed), the store mark fixed of piney-derive, piney_gen::shown (fixed), piney_mods::tables (Tables, use_tables), piney_mods::Mod::tables, piney_battle::Tables (skill_like, enemy_like, heals), piney_effect Spell::look, the question game_table of piney_mods, piney_game::extra::tables (--export-tables), mods/tougher-foes
+worklog: 807, 822
 ---
 
 # The game's numbers and lists in your own version
@@ -108,11 +108,54 @@ A few lists the port takes as so many rows and no other number, `exp_calc` say o
 colours of a flashing panel: their rows can be changed and the log says that the list
 keeps its length.
 
-An item added so goes into the bag, is sold and used like any other, once something
-gives it: a shop's list, a foe's `item`, a script's `give_item`.
+An item or a piece of equipment added so goes into the bag, is sold, used and worn like
+any other, once something gives it: a shop's list, a foe's `item`, a script's `give_item`.
 
 The game finds things by their row, so what is added at the end leaves the others
 where they are; a list given whole, or shorter, moves them.
+
+**A foe, a skill, a weapon of your own** are rows too:
+
+```toml
+[battle.skills.304] # the list ends at 303
+like = 193          # Gan Don
+name = "Gan Ember"
+atk = 90
+cost = 12
+kind = 49426        # as the export has it for a fire spell, Vak Don say
+attribute = { soil = 0, fire = 10 }
+
+[battle.enemies.303] # the list ends at 302
+like = 130           # a Goblin
+param.base.name = "Elder Goblin"
+param.max_hp = 400
+skill.mag0 = 304
+
+[battle.weapon1.82]  # Infection's list ends at 81
+like = 0             # Amateur Blades
+name = "Ember Blades"
+skill_id = [304, 150, -1]
+```
+
+The game knows many foes and skills by their number: how a spell looks, what a potion
+does, which goblin runs for Goblin Tag. For an added row it goes by the one the row is
+`like`, so choose that one for what it does and say the rest:
+
+| | its own | from the row it is like |
+| --- | --- | --- |
+| a foe | name, level, numbers, spoils, sight and pace, blows and spells | its kind, how it moves and fights, what a Data Drain makes of it; felled, it counts as one of those |
+| a skill | name, help, cost, range, power, the element of its blow | what it does (a heal, a cure, a condition), how it looks and sounds, what is said of it |
+| equipment | name, help, numbers, price, its three skills, its model (`ccsname`) | nothing |
+
+A heal like 150 to 155 gives back its `atk` in HP if that is more than 0; the game's own
+have 0 there and give what their help says. The party uses such skills as it would use
+those they are like.
+
+Many rows have spells and no gesture to cast them with, and never do. A foe added with a
+spell casts it with its blow then.
+
+A foe comes by itself once an area's list has its row, `battle.enemy_lists`; or a script
+puts it ([foes.md](foes.md)).
 
 **For one disc alone** put the file in a folder of its name, `tables/quarantine/foes.toml`.
 It goes before what the mod says for all of them. The Japanese discs are discs of their
@@ -197,6 +240,11 @@ A list whose rows are changed is gone through once to find where each begins, fo
 row that is like another is read from the other's bytes (`Reader::changed_rows`).
 Changes that make a table one that cannot be, a row named that a typed list does not
 have, are all left out, and the log says so.
+
+Which row each was made like is kept (`edits::made_like`), for the skills and the foes:
+code that asks for one by its number asks `Tables::skill_like` or `Tables::enemy_like`
+of it, code that wants its numbers takes the row. A spell in the air has both, `id` that
+its pictures go by and `sid` that its blow is of.
 
 `store::seen` gives a group by its places (`Node`), with the changes or without:
 the export writes that, and a script's question is answered from it. Whole numbers of
