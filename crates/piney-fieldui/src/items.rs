@@ -128,6 +128,11 @@ impl ItemTables {
         self.item(cat, id).map(|p| p.name.clone()).unwrap_or_default()
     }
 
+    /// Whether there is such an item.
+    pub fn has(&self, cat: i32, id: i32) -> bool {
+        self.item(cat, id).is_some()
+    }
+
     /// `ccGetItemIcon(cat, id)`.
     pub fn item_icon(&self, cat: i32) -> i32 {
         usize::try_from(cat).ok().and_then(|c| self.icons.get(c)).copied().unwrap_or(0)

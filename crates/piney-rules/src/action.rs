@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Menu, Row};
+use crate::put::Put;
 use crate::screen::{Drawing, Piece};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,6 +158,16 @@ pub enum Action {
     /// [`crate::hook::MenuOpened`]: this row below those of the list, the
     /// answer to [`crate::hook::MenuAnswered`].
     AddRow(Row),
+    /// Any hook: this in the field or the dungeon's room the player is in, on
+    /// the next frame of play. Gone when they leave it.
+    Put(Put),
+    /// [`crate::hook::PortalOpened`]: a foe of each of these rows, in the place
+    /// of what it would have brought; none for none.
+    Bring(Vec<i32>),
+    /// [`crate::hook::FoesChosen`]: these rows are the area's.
+    Foes(Vec<i32>),
+    /// [`crate::hook::ItemShown`]: this item (category, number) in its place.
+    Instead([i32; 2]),
 }
 
 /// What a line at the side of the screen says.

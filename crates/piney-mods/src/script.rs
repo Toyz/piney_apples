@@ -126,7 +126,7 @@ impl Rule for Script {
     /// A call that fails leaves its state as it was and asks for nothing.
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
         let kind = hook.kind();
-        let known = Arc::new(Known { volume: cx.volume, save: cx.save.clone() });
+        let known = Arc::new(Known { volume: cx.volume, save: cx.save.clone(), stands: cx.stands.to_vec() });
         let done = view(hook)
             .map_err(|e| e.to_string())
             .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state), known));

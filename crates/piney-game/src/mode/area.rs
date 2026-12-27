@@ -2024,6 +2024,7 @@ impl Mode for AreaMode {
             self.talk(t);
         }
         if !self.asleep && self.setup != Setup::Left && self.leaving.is_none() {
+            self.world.rules_encounters();
             self.rules_arrived();
             self.rules_use();
             self.rules_menu();

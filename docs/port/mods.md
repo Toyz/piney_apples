@@ -267,6 +267,8 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `screen_drawn` | the display is about to be drawn in The World, every frame | `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages | `list`, `"Personal"` or `"Options"`; `at`, the place |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
+| `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
+| `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -325,6 +327,9 @@ the log says so.
 | `call_grunty(kind)` | `flute_blown` | the Grunty of this kind comes, if it can, and nobody is asked |
 | `search(what)` | `saddle_button` | the Grunty takes Kite to the nearest `"Food"`, `"Dungeon"` or `"Portal"`, or says that there is none |
 | `no_window()` | `item_shown` | the item goes in without the window and play goes on. Nothing happens when `room` is false: the game asks what to throw away, or says that he has enough |
+| `instead(cat, id)` | `item_shown` | this item in its place, shown and taken |
+| `foes(rows)` | `foes_chosen` | the area's foes are drawn from these rows instead ([encounters.md](encounters.md)) |
+| `bring(rows)` | `portal_opened` | the portal brings out a foe of each of these rows, eight at most, or none |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `draw_text{ }` | `screen_drawn` | a text in the game's letters ([what the five take](screen.md#what-can-be-drawn)) |
@@ -338,6 +343,9 @@ the log says so.
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)) |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
+| `put_foe(row, place)` | anywhere | a foe in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
+| `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
+| `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
@@ -365,6 +373,7 @@ once it is over.
 | `item_count(member, cat, id)` | how many of an item they carry; `cat` 15 for a key item |
 | `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
+| `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite; nothing for one who is not there, or before play has begun in a place |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |

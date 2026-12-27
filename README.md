@@ -5,6 +5,11 @@ Bandai, 2002-2003): .hack//Infection, .hack//Mutation, .hack//Outbreak and
 .hack//Quarantine. It is the games' engine rewritten in Rust, and it is made
 on your computer from your own discs. Nothing from the games ships with it.
 
+It is not a recompilation, and not an emulator. A recompilation puts a game's
+own program through a translator and runs what comes out. Here the engine was
+written anew, from what reverse engineering found out about the old one: none of
+the games' program code is in it. What it reads from your discs is their data.
+
 ![The Library: two parts built, one not built yet, one with no disc](docs/images/launcher/library.png)
 
 | | |
@@ -575,10 +580,12 @@ them and build on them. You do not have to patch a binary.
   folder beside the program: a script is told when something happens in the
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
-  [docs/port/mods.md](docs/port/mods.md); eight to start from: [mods/](mods).
+  [docs/port/mods.md](docs/port/mods.md); nine to start from: [mods/](mods).
   They can draw on the screen too, and move or hide parts of the game's display:
   [docs/port/screen.md](docs/port/screen.md). And they can have menus of their own
-  and rows in PERSONAL: [docs/port/menus.md](docs/port/menus.md).
+  and rows in PERSONAL: [docs/port/menus.md](docs/port/menus.md). They can choose an
+  area's foes and what a portal brings out, and put foes, chests and portals of their
+  own in the world: [docs/port/encounters.md](docs/port/encounters.md).
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:

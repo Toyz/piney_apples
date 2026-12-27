@@ -20,6 +20,7 @@ pub mod haven;
 pub mod hook;
 pub mod mail;
 pub mod menu;
+pub mod put;
 pub mod screen;
 mod setting;
 pub mod sidecar;
@@ -35,6 +36,7 @@ pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
 pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
+pub use put::{Point, Stand};
 use serde::{Deserialize, Serialize};
 pub use setting::{Choice, Kind, Setting, Value};
 
@@ -193,6 +195,8 @@ pub struct Cx<'a> {
     /// The player's save as it is now. What a rule asks for it gives by an
     /// action, never by a hand of its own.
     pub save: &'a SaveData,
+    /// Where the party stands; none before it does.
+    pub stands: &'a [Stand],
     manifest: &'static Manifest,
     config: &'a Config,
 }

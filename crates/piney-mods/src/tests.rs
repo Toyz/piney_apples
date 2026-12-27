@@ -22,6 +22,7 @@ use crate::questions::{Known, QUESTIONS};
 
 mod files;
 mod tables;
+mod world;
 
 /// A mods folder of a test's own, gone with it.
 struct Folder(PathBuf);
@@ -84,6 +85,7 @@ fn examples() {
             [
                 "dungeon-log",
                 "foe-health",
+                "last-portal",
                 "map-portals",
                 "orb-keeper",
                 "second-wind",
@@ -433,7 +435,7 @@ fn a_script_asks_and_gives() {
 
 /// Nothing to ask about.
 fn known() -> Known {
-    Known { volume: Volume::Inf, save: SaveData::new() }
+    Known { volume: Volume::Inf, save: SaveData::new(), stands: Vec::new() }
 }
 
 /// Nobody has anything on and no list holds a thing, as in a new game.

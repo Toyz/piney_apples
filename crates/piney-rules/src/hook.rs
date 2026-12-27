@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
 use crate::menu::List;
+use crate::put::Point;
 
 /// The hooks, each listed once: its kind, the variant that carries its view
 /// (the structure of the same name) and the name a script's function has.
@@ -99,6 +100,8 @@ hooks! {
     ScreenDrawn,
     MenuOpened,
     MenuAnswered,
+    FoesChosen,
+    PortalOpened,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -880,7 +883,7 @@ pub struct SaddleButton {
 
 /// The game is about to stop and tell in a window of an item Kite gets, which
 /// goes in as the window is shut. Actions: [`crate::Action::NoWindow`],
-/// [`crate::Action::Note`].
+/// [`crate::Action::Instead`], [`crate::Action::Note`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemShown {
     pub item: Carried,
@@ -1076,6 +1079,43 @@ pub struct MenuAnswered {
     /// The value of the row chosen; null when the player went back.
     pub value: serde_json::Value,
     pub at: Option<Place>,
+}
+
+/// A field or a floor of a dungeon is being set up, and the rows of `enemyTbl`
+/// its portals draw from are chosen: three by the level and the element of the
+/// place, or by the story's area. The story's own foes there are not among
+/// them. Action: [`crate::Action::Foes`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoesChosen {
+    pub at: Place,
+    /// The area's level.
+    pub level: i32,
+    pub foes: Vec<i32>,
+}
+
+/// A portal begins to open: the player has come near. What it holds comes out
+/// some two seconds later. Action: [`crate::Action::Bring`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortalOpened {
+    pub at: Option<Place>,
+    pub pos: Point,
+    pub holds: Holds,
+    /// The portals of the field or the dungeon's room with this one.
+    pub left: usize,
+}
+
+/// What a portal holds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Holds {
+    /// Drawn as it opens: foes of the area's, or one time in eight a chest.
+    Chance,
+    /// The story's or a rule's.
+    Foes {
+        rows: Vec<i32>,
+    },
+    Thing {
+        row: i32,
+    },
 }
 
 /// One of those on the screen.

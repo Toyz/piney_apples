@@ -47,6 +47,7 @@ use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
 
 pub mod cast;
 mod char_id;
+mod encounters;
 mod lights;
 mod ride;
 
@@ -64,6 +65,7 @@ fn event_registry(
     wm: &WorldMan,
     scene: &Scene,
     entries: Option<&EventEntries>,
+    ruled: Option<Vec<i32>>,
 ) -> EventRegistry {
     let d = wm.difficulty_in(scene.area, scene.server, scene.field, scene.dungeon, scene.floor);
     let (en, mc) = entries.map_or_else(Default::default, |(en, mc)| (en.to_vec(), mc.to_vec()));
@@ -72,6 +74,19 @@ fn event_registry(
         difficulty: piney_battle::enemy::entry::difficulty(volume, &d),
         entries: en,
         entries_mc: mc,
+        ruled,
+    }
+}
+
+/// Where `scene` is, as the rules are told it.
+fn place(s: &Scene, wm: &WorldMan) -> Option<piney_rules::hook::Place> {
+    use piney_rules::hook::{AreaKey, Place};
+    let area = AreaKey { server: s.server, words: wm.words, field: s.field };
+    match s.area {
+        kind::TOWN => Some(Place::Town { server: s.server, town: s.town }),
+        kind::FIELD => Some(Place::Field { area }),
+        kind::DUNGEON => Some(Place::Floor { area, dungeon: s.dungeon, floor: s.floor }),
+        _ => None,
     }
 }
 
@@ -233,6 +248,8 @@ pub struct World {
     /// The event's `entry[16]` and `entryMc[16]` as `ccRegisterEventMng(0)`
     /// read them (the set-up's first pass), None with no event.
     pub(crate) registry_entries: Option<Box<EventEntries>>,
+    /// Not the game's: the rows a rule has the portals here draw from.
+    ruled_foes: Option<Vec<i32>>,
     /// `ccRegisterRandomNpc`'s walking PCs by slot as the last
     /// `ccRegisterEventMng(0)` in a Root Town drew them (`eventMng` +0x20),
     /// for `ccEntryEventMng` to place.
@@ -381,6 +398,7 @@ impl World {
             loading: false,
             rebooted: false,
             registry_entries: None,
+            ruled_foes: None,
             random_npcs: None,
             voices_off: false,
             path_map: false,
@@ -584,7 +602,9 @@ impl World {
         // The looks the entry control's enemies and portals may take: the
         // rows ccRegisterDifficultyEnemy registers (with their drained
         // forms) and the magic portal.
-        let registry = event_registry(volume, &world_man, &scene, None);
+        let mut registry = event_registry(volume, &world_man, &scene, None, None);
+        let here = (place(&scene, &world_man), world_man.area_level);
+        registry.ruled = encounters::foes_chosen(&data, &registry, here, &mut carry.state);
         combat.cast.looks = load_looks(&archive, &data, &registered(&data, &registry));
         // EFF_xmagpat1's patNum, which the portal's sparks wrap at.
         combat.part_pats = combat.cast.looks.circle.as_ref().map_or(0, |c| c.pat_num);
@@ -651,6 +671,7 @@ impl World {
             loading: false,
             rebooted: false,
             registry_entries: None,
+            ruled_foes: registry.ruled,
             random_npcs: None,
             voices_off: false,
             path_map: true,
@@ -1533,16 +1554,7 @@ impl World {
 
     /// Where the scene is, as the rules are told it.
     pub fn rules_place(&self) -> Option<piney_rules::hook::Place> {
-        use crate::area::kind;
-        use piney_rules::hook::{AreaKey, Place};
-        let s = self.carry.scene;
-        let area = AreaKey { server: s.server, words: self.carry.world_man.words, field: s.field };
-        match s.area {
-            kind::TOWN => Some(Place::Town { server: s.server, town: s.town }),
-            kind::FIELD => Some(Place::Field { area }),
-            kind::DUNGEON => Some(Place::Floor { area, dungeon: s.dungeon, floor: s.floor }),
-            _ => None,
-        }
+        place(&self.carry.scene, &self.carry.world_man)
     }
 
     /// The party is somewhere else than when the player last could act, and
@@ -1601,17 +1613,22 @@ impl World {
     /// is in, as `EntryObject` makes it (tests and tools; see
     /// [`combat::Combat::entry_gimmick`]): its scene index.
     pub fn entry_gimmick(&mut self, id: i32, pos: V4, dirc: V4) -> Option<usize> {
+        self.with_tasks(|c, x| c.entry_gimmick(x, id, pos, dirc))
+    }
+
+    /// `f` with the battle and the tasks' view of the world, outside the
+    /// frame's own order and with no button pushed.
+    fn with_tasks<R>(&mut self, f: impl FnOnce(&mut Combat, &mut combat::Tasks) -> R) -> R {
         let info = self.task_info();
-        let cpad = CamPad::default();
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             (&mut self.carry.blur, &mut self.carry.spc),
-            cpad,
+            CamPad::default(),
             &info,
         );
-        self.combat.entry_gimmick(&mut x, id, pos, dirc)
+        f(&mut self.combat, &mut x)
     }
 
     /// An enemy of `enemyTbl` row `row` put at `pos` facing `dirc` in the
@@ -1639,16 +1656,7 @@ impl World {
         ep.block = s.block;
         ep.ent_root = 0;
         ep.param[2] = 0;
-        let info = self.task_info();
-        let mut x = tasks(
-            &mut *self.area,
-            &mut self.camera,
-            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            (&mut self.carry.blur, &mut self.carry.spc),
-            CamPad::default(),
-            &info,
-        );
-        self.combat.entry_object(&mut x, &mut ep)
+        self.with_tasks(|c, x| c.entry_object(x, &mut ep))
     }
 
     /// The World left for another set-up (`ccDeleteAllThread` in each):
@@ -1667,6 +1675,7 @@ impl World {
         self.carry.camera = self.camera.statics();
         self.rules_leave_field();
         self.keep_entries();
+        self.carry.state.rules.nowhere();
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
         carry
@@ -2650,16 +2659,7 @@ impl World {
         ep.area_num = self.carry.scene.dungeon;
         ep.param[1] = item;
         ep.param[2] = trap;
-        let info = self.task_info();
-        let mut x = tasks(
-            &mut *self.area,
-            &mut self.camera,
-            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            (&mut self.carry.blur, &mut self.carry.spc),
-            CamPad::default(),
-            &info,
-        );
-        self.combat.entry_object(&mut x, &mut ep)
+        self.with_tasks(|c, x| c.entry_object(x, &mut ep))
     }
 
     /// `enemy_put enemy posnum` (case 74, main 0x001af028): the enemy
@@ -3389,7 +3389,8 @@ impl World {
 
     /// What `ccRegisterEventMng(0)` reads for its enemy rows in this scene.
     fn event_registry(&self) -> EventRegistry {
-        event_registry(self.volume, &self.carry.world_man, &self.carry.scene, self.registry_entries.as_deref())
+        let (scene, entries) = (&self.carry.scene, self.registry_entries.as_deref());
+        event_registry(self.volume, &self.carry.world_man, scene, entries, self.ruled_foes.clone())
     }
 
     /// `ccEntryEventMng`'s step for an entry the cast places itself.

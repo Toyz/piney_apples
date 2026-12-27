@@ -37,13 +37,48 @@ to come, in the order it is built. One worklog entry a step.
    Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own** (worklog 809). A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
-6. **The world.** What a portal brings out, what a chest holds, which foes an area
-   has, as hooks with lists; a thing, a foe or a person with lines of their own put
-   somewhere in a town, a field or a dungeon.
+6. **The world** (worklog 810). What a portal brings out, what a chest holds, which foes
+   an area has; a foe, a chest or a portal put somewhere in a field or a dungeon. Still to
+   come here, a step each:
+   - people of a mod's own, in towns too: a look, a name, lines to say, a choice to
+     answer, a trade;
+   - spots: a circle on the ground that a rule is told of as the player comes in and goes
+     out, and things to examine with the action button;
+   - what stands about: a map's own objects put, moved and taken away;
+   - a foe of a mod's own numbers: name, size, colour, HP, what it drops, where it fell;
+   - weather, light, fog and music of a place;
+   - an area of a mod's own behind three keywords: its kind, level, size, foes, and what
+     waits on its last floor.
 7. **Files of the disc.** Any file of `DATA.BIN` in a mod's own version by its name
    (models, maps, animations), and the tools' ways in and out of them.
-8. **Making one.** Scripts read again while the game runs, faults on the screen, a
-   mod begun from a template, the names for an editor's completion.
+8. **Making one.** Scripts read again while the game runs; a mod begun from a template;
+   the names for an editor's completion. What a script prints and where it fails shown
+   in the game's console as it happens, not in the log alone; a line can be a warning
+   (`print` is always one of information), and a table is printed with what is in it.
+
+A step of its own beside these: **what a button is shown as.** A mod asks which key the
+player has for a button of the pad and which of the two was used last, and has it drawn
+as a key's cap with a text or as a picture of its own, in the windows (`DispButton`, the
+menus' sheet) and within texts (`%5` to `%8`, the font's) alike. The port brings no such
+mod.
+
+Another: **voices for lines that have none**, asked for by a player for the people in
+the Root Towns. A mod's `sounds` stand for recordings the game has; a walking PC's line
+has none (`TalkMenu` opens it with voice group -1, where the few who speak have theirs by
+`ccCheckVoiceGrp`). Two parts:
+
+- a recording for a line of text: named after the line as it is on the disc, so that it
+  goes with a translation too, played as that window opens and ended as it closes or
+  goes on. For all that is said in a window: people in town, merchants, the party's talk,
+  an event's messages without a voice. The tools write the list to record from, each line
+  with its speaker and the name its file needs.
+- a hook for a line said (who, which, where) and an action that plays a sound of the
+  mod's own, as a voice or an effect, at a place or for the player alone. For everything
+  else a rule wants heard, and usable at any hook.
+
+After these: drawing and menus on the desktop and the title screen, which have
+none of steps 4 and 5, and the parts of the game's own pages (Items, Status,
+Equipment, the shops) to move and hide as those of the display are.
 
 Scripts of the story's events are a step of their own once these stand
 ([event-language.md](event-language.md)).

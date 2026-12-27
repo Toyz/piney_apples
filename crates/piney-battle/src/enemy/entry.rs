@@ -284,10 +284,8 @@ impl Register {
         if registers_nothing(t.volume, ev.field) {
             return;
         }
-        let barred = ev.entries.iter().any(|e| e[0] != -1 && e[0] & 0x40 != 0);
-        let difficulty = !(1..=13).contains(&ev.field) && !barred;
-        if let Some((server, ty, rank)) = ev.difficulty.filter(|_| difficulty) {
-            self.register_list(t, st, server, ty, rank);
+        for id in ev.drawn_from(t.volume, st, self.range) {
+            self.register(t, id);
         }
         let enemies = ev.entries.iter().filter(|e| e[0] != -1 && 1u32.wrapping_shl(e[0] as u32) & 0x60 != 0);
         let portals = ev.entries_mc.iter().filter(|e| e[0] == 0);
@@ -324,6 +322,23 @@ pub struct EventRegistry {
     pub difficulty: Option<(i32, i32, i32)>,
     pub entries: Vec<[i16; 4]>,
     pub entries_mc: Vec<[i16; 4]>,
+    /// Not the game's: rows a rule has in the place of the difficulty's.
+    pub ruled: Option<Vec<i32>>,
+}
+
+impl EventRegistry {
+    /// The rows the area's portals draw from: `ccRegisterDifficultyEnemy`'s
+    /// list, `range` rows of it, but none in story fields 1-13 nor while an
+    /// `entry` has a type with bit 0x40; a rule's where there would be some.
+    pub fn drawn_from(&self, volume: Volume, st: &SpawnTables, range: i32) -> Vec<i32> {
+        let barred = self.entries.iter().any(|e| e[0] != -1 && e[0] & 0x40 != 0);
+        let some = !(1..=13).contains(&self.field) && !barred && !registers_nothing(volume, self.field);
+        match (self.difficulty.filter(|_| some), &self.ruled) {
+            (None, _) => Vec::new(),
+            (Some(_), Some(rows)) => rows.clone(),
+            (Some((server, ty, rank)), None) => list_rows(volume, &st.enemy_lists, server, ty, rank, range),
+        }
+    }
 }
 
 /// What `ccRegisterDifficultyEnemy` reads of the place: `ccGame`'s `area`
@@ -634,6 +649,19 @@ pub struct MagicCircle {
     /// `partTop`: the particle `setPart` overwrites when none is free.
     pub part_top: i32,
     pub parts: Vec<McPart>,
+    /// Not the game's.
+    pub ruled: Ruled,
+}
+
+/// Not the game's: what the rules have to do with a portal.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Ruled {
+    /// One of them has put it there: it goes with the room.
+    pub put: bool,
+    /// They have been told that it opens.
+    pub told: bool,
+    /// The rows it brings out, a foe of each.
+    pub brings: Option<Vec<i32>>,
 }
 
 /// Which of the entry control's lists. Its fourth, the NPCs' (`npcNum`
@@ -1310,8 +1338,26 @@ pub fn magic_circle_new(cx: &mut Cx, ent: &EntryParam, who: usize) -> (Char, Mag
     o.dest_func = 0x0045_5870;
     // deleteCmnd(1): not listed yet, so only cmndFlag.
     o.cmnd_flag = true;
-    let mc = MagicCircle { obj: o, part_flag: false, part_top: 0, parts: vec![McPart::default(); PARTS] };
+    let mc = MagicCircle {
+        obj: o,
+        part_flag: false,
+        part_top: 0,
+        parts: vec![McPart::default(); PARTS],
+        ruled: Ruled::default(),
+    };
     (ch, mc)
+}
+
+/// The place and the heading of the `i`th of `n` objects `entryObject` makes
+/// round `centre`: 300 away, the first half a step on from `heading` less 90
+/// degrees, each facing 90 degrees on from its own direction.
+fn in_ring(centre: V4, heading: F, (i, n): (i32, i32)) -> (V4, V4) {
+    let step = deg2rad(rad2deg(div(TWO_PI, from_int(n))));
+    let start = deg2rad((i32::from(rad2deg(heading)) - 16384) as i16);
+    let a = pi_limit(add(div(step, geom::k(2.0)), add(start, mul(step, from_int(i)))));
+    let v = apply(&rot_matrix_z(&UNIT, a), [geom::k(300.0), 0, 0, ONE]);
+    let facing = [0, 0, deg2rad((i32::from(rad2deg(a)) + 16384) as i16), ONE];
+    (geom::vadd(v, centre), facing)
 }
 
 /// A gimmick's `ccChar` as `ccChar::ccChar` and `SetBaseParam(ccGimmickParam
@@ -1360,6 +1406,14 @@ impl EntryCtrl {
             cur = self.links.get(c).and_then(|l| l.next);
         }
         v
+    }
+
+    pub fn circle(&self, who: usize) -> Option<&MagicCircle> {
+        if let Some(Obj::Circle(c)) = self.objs.get(who) { Some(c) } else { None }
+    }
+
+    pub fn circle_mut(&mut self, who: usize) -> Option<&mut MagicCircle> {
+        if let Some(Obj::Circle(c)) = self.objs.get_mut(who) { Some(c) } else { None }
     }
 
     /// The object's `ccEntryObj` members, when it is not an enemy.
@@ -1721,21 +1775,12 @@ impl EntryCtrl {
             };
             return obj;
         }
-        let centre = ep.pos;
-        let heading = ep.dirc[2];
-        let step = deg2rad(rad2deg(div(TWO_PI, from_int(n))));
-        let start = deg2rad((i32::from(rad2deg(heading)) - 16384) as i16);
+        let (centre, heading) = (ep.pos, ep.dirc[2]);
         for i in 0..n {
-            let a = pi_limit(add(div(step, geom::k(2.0)), add(start, mul(step, from_int(i)))));
-            let m = rot_matrix_z(&UNIT, a);
-            let mut v = apply(&m, [geom::k(300.0), 0, 0, ONE]);
-            v = geom::vadd(v, centre);
+            (ep.pos, ep.dirc) = in_ring(centre, heading, (i, n));
             if ep.land == -1 {
-                v[2] = cx.world.land(v, 0x2000_0002);
+                ep.pos[2] = cx.world.land(ep.pos, 0x2000_0002);
             }
-            let d = [0, 0, deg2rad((i32::from(rad2deg(a)) + 16384) as i16), ONE];
-            ep.pos = v;
-            ep.dirc = d;
             match ep.ty {
                 0 => {
                     ep.param[3] = i;
@@ -1827,6 +1872,23 @@ impl EntryCtrl {
         }
     }
 
+    /// Not the game's: what a circle of entry `ent` gives where a rule has said
+    /// it: a foe of each of `rows`, standing as so many of the game's would.
+    fn entry_rows(&mut self, cx: &mut Cx, seam: &mut dyn Seam, ent: &EntryParam, pl_dirc: F, rows: &[i32]) {
+        let mut ep = EntryParam { ty: 0, ent_root: 2, land: -1, param: [-1; 4], ..*ent };
+        if ent.ent_root == 0 {
+            (ep.ent_root, ep.param[2]) = (if cx.t.volume.first() { 2 } else { 0 }, 0);
+        }
+        let n = rows.len() as i32;
+        for (i, &row) in (0..).zip(rows) {
+            let alone = (ent.pos, [0, 0, pl_dirc, ONE]);
+            (ep.pos, ep.dirc) = if n == 1 { alone } else { in_ring(ent.pos, pl_dirc, (i, n)) };
+            ep.pos[2] = cx.world.land(ep.pos, 0x2000_0002);
+            (ep.id, ep.param[3]) = (row, i);
+            self.entry_enemy(cx, seam, &ep);
+        }
+    }
+
     /// `ccEntryCtrl::entryEnemyObject(obj)` (gcmn 0x00430250): a dead
     /// enemy taken away (`ccEnemy::main`'s removal) leaves, when its
     /// entry's `param[2]` is not 0 and `(ccRand() & 3) == 0`, a treasure
@@ -1877,9 +1939,6 @@ impl EntryCtrl {
     pub fn leave(&mut self, cx: &mut Cx, keep: bool) -> [List; LISTS] {
         let owned = |r: i32| r != -1 && r != 0;
         for k in Kind::ALL {
-            if keep && k == Kind::Circle {
-                continue;
-            }
             let mut cur = self.lists[k as usize].head;
             let n = self.lists[k as usize].num;
             for _ in 0..n {
@@ -1889,7 +1948,7 @@ impl EntryCtrl {
                     || match k {
                         Kind::Enemy => cx.foes[c].as_ref().is_some_and(|e| owned(e.ent.ent_root)),
                         Kind::Gimmick => self.entry_obj(c).is_some_and(|o| owned(o.ent.ent_root) || o.fade_flag == 2),
-                        _ => true,
+                        Kind::Circle => self.circle(c).is_some_and(|m| m.ruled.put),
                     };
                 if go {
                     self.delete(k, cx, c);
@@ -2088,7 +2147,10 @@ impl EntryCtrl {
                 if c >= 21 {
                     cx.out.push(Out::Se { se: 215, pos });
                     let (ent, pl_dirc) = (mc.obj.ent, mc.obj.pl_dirc);
-                    self.entry_circle_object(cx, seam, &ent, pl_dirc);
+                    match &mc.ruled.brings {
+                        Some(rows) => self.entry_rows(cx, seam, &ent, pl_dirc, rows),
+                        None => self.entry_circle_object(cx, seam, &ent, pl_dirc),
+                    }
                     mc.obj.act_num = 3;
                     mc.obj.act_cnt = 0;
                 }
@@ -2997,6 +3059,7 @@ mod tests {
             part_flag: true,
             part_top: 0,
             parts: vec![McPart::default(); PARTS],
+            ruled: Ruled::default(),
         };
         mc.parts[0].status = 1;
         mc.set_part(2, &UNIT, 2);

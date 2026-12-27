@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use crate::drawing;
 use crate::menus;
+use crate::placing;
 use crate::questions::Known;
 use crate::room::Room;
 
@@ -86,9 +87,15 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 49] = [
+pub(crate) const FUNCTIONS: [Function; 55] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
+    Function { name: "put_foe", takes: 2, place: false, action: placing::foe },
+    Function { name: "put_chest", takes: 2, place: false, action: placing::chest },
+    Function { name: "put_portal", takes: 2, place: false, action: placing::portal },
+    Function { name: "bring", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Bring(rows)) },
+    Function { name: "foes", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Foes(rows)) },
+    Function { name: "instead", takes: 2, place: false, action: |v| of(v).map(Action::Instead) },
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -355,6 +362,7 @@ fn wide(s: &str) -> usize {
 mod tests {
     use piney_rules::Stat;
     use piney_rules::hook::{Button, Music, Sought};
+    use piney_rules::put::{Put, Spot, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use serde_json::json;
 
@@ -415,6 +423,14 @@ mod tests {
             Action::Menu(_) => "menu",
             Action::AddRow(_) => "add_row",
             Action::MovePiece { .. } => "move_piece",
+            Action::Put(p) => match p.what {
+                What::Foe(_) => "put_foe",
+                What::Chest { .. } => "put_chest",
+                What::Portal(_) => "put_portal",
+            },
+            Action::Bring(_) => "bring",
+            Action::Foes(_) => "foes",
+            Action::Instead(_) => "instead",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -501,6 +517,15 @@ mod tests {
         assert_eq!(does("hide_piece", json!(["FoeBars"])), Ok(Action::HidePiece(Piece::FoeBars)));
         assert!(matches!(does("menu", json!([{ "name": "a", "rows": ["Yes"] }])), Ok(Action::Menu(_))));
         assert!(matches!(does("add_row", json!([{ "text": "Ask" }])), Ok(Action::AddRow(_))));
+        let ahead = |what| Ok(Action::Put(Put { what, at: Spot::Ahead { by: 300, aside: -40 } }));
+        let at = json!({ "ahead": 300, "aside": -40 });
+        assert_eq!(does("put_foe", json!([12, at])), ahead(What::Foe(12)));
+        let chest = json!([{ "item": [10, 4], "trapped": true }, at]);
+        assert_eq!(does("put_chest", chest), ahead(What::Chest { item: Some([10, 4]), trapped: true }));
+        assert_eq!(does("put_portal", json!([{ "foes": [12, 12] }, at])), ahead(What::Portal(Some(vec![12, 12]))));
+        assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
+        assert_eq!(does("foes", json!([[3, 4]])), Ok(Action::Foes(vec![3, 4])));
+        assert_eq!(does("instead", json!([10, 4])), Ok(Action::Instead([10, 4])));
         let moved = Action::MovePiece { piece: Piece::Map, by: [0, 40] };
         assert_eq!(does("move_piece", json!(["Map", 0, 40])), Ok(moved));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });

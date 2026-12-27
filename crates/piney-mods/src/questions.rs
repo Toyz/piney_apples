@@ -12,7 +12,7 @@ use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
 use piney_rules::hook::Carried;
-use piney_rules::{Character, SaveData, Volume};
+use piney_rules::{Character, SaveData, Stand, Volume};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -23,6 +23,7 @@ use crate::room::VALUES;
 pub(crate) struct Known {
     pub volume: Volume,
     pub save: SaveData,
+    pub stands: Vec<Stand>,
 }
 
 /// A script's function for a question.
@@ -40,7 +41,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 9] = [
+pub(crate) const QUESTIONS: [Question; 10] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -55,6 +56,11 @@ pub(crate) const QUESTIONS: [Question; 9] = [
         answer: |k, v| on(v, |(member,)| Character::of(k.volume, &k.save, member)),
     },
     Question { name: "gold", takes: 0, answer: |k, _| Ok(Character::of(k.volume, &k.save, 0).map(|c| c.gold).into()) },
+    Question {
+        name: "position",
+        takes: 1,
+        answer: |k, v| on(v, |(member,): (i32,)| k.stands.iter().find(|s| s.member == member).map(|s| s.at)),
+    },
     Question {
         name: "has_word",
         takes: 1,

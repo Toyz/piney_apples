@@ -18,6 +18,7 @@ use crate::haven::Beside;
 use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List};
+use crate::put::{Put, Stand};
 use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -179,6 +180,10 @@ pub struct Book {
     menus: VecDeque<Asked>,
     /// The rows given at the [`MenuOpened`] under way.
     rows: Vec<Added>,
+    /// What is to be put in the world.
+    puts: Vec<Put>,
+    /// Where the party stands, told each frame of play.
+    pub stands: Vec<Stand>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
@@ -212,6 +217,8 @@ enum Gain {
 const NOTES: usize = 5;
 /// The menus that wait.
 const MENUS: usize = 8;
+/// The things put in one frame.
+const PUTS: usize = 32;
 
 impl Book {
     /// The switches and settings the session holds, taken each frame.
@@ -278,6 +285,18 @@ impl Book {
         std::mem::take(&mut self.cures)
     }
 
+    /// The place is left: nobody stands anywhere until the next is played in,
+    /// and what was still to be put there is not.
+    pub fn nowhere(&mut self) {
+        self.puts.clear();
+        self.stands.clear();
+    }
+
+    /// What the rules have asked to be put in the world since the last call.
+    pub fn take_puts(&mut self) -> Vec<Put> {
+        std::mem::take(&mut self.puts)
+    }
+
     /// The rules' next menu, out of those that wait.
     pub fn take_menu(&mut self) -> Option<Asked> {
         self.menus.pop_front()
@@ -337,7 +356,8 @@ impl Book {
         let mut out = Vec::new();
         for rule in rules {
             let m = rule.manifest();
-            let cx = Cx { volume, on: self.config.is_on(m), save, manifest: m, config: &self.config };
+            let cx =
+                Cx { volume, on: self.config.is_on(m), save, stands: &self.stands, manifest: m, config: &self.config };
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
             for a in actions {
@@ -353,6 +373,8 @@ impl Book {
                     Some(Action::Lead(id)) => {
                         self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
                     }
+                    Some(Action::Put(put)) if self.puts.len() < PUTS => self.puts.push(put),
+                    Some(Action::Put(_)) => tracing::warn!("rule {}: {PUTS} things wait to be put already", m.id),
                     Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
                     Some(Action::AddRow(row)) if hook.kind() == HookKind::MenuOpened => {
                         self.rows.push(Added { by: m.id.to_string(), row });
@@ -448,6 +470,7 @@ impl Book {
         self.cures.clear();
         self.gains.clear();
         self.menus.clear();
+        self.puts.clear();
         self.beside = Beside::default();
     }
 
@@ -470,6 +493,7 @@ impl Book {
         let sidecar::Read { states, beside, no_cheese } = read;
         (self.states, self.beside) = (states, beside);
         self.menus.clear();
+        self.puts.clear();
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
         if no_cheese.is_none() && unclaimed.is_empty() {

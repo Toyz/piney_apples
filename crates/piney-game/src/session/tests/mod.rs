@@ -6488,6 +6488,7 @@ mod infection;
 /// What a foe felled gives, and the rule that makes it more or less.
 mod experience;
 
+mod encounters;
 /// What the Skills menu lists, and the rule that adds the later drains.
 mod later_drains;
 mod later_grunties;

@@ -129,7 +129,8 @@ fn room(x: &Ctx, code: i32) -> Room {
 }
 
 /// Not the game's: whether a rule has the item go in without the window
-/// (piney-rules' `ItemShown` hook, docs/port/rules.md). The stop the menu
+/// (piney-rules' `ItemShown` hook, docs/port/rules.md), or another item than
+/// `itemNum`, which is that one then. The stop the menu
 /// before put off ([`stop`]) is made here when none does.
 fn unshown(m: &mut MenuCtrl, x: &mut Ctx, code: i32) -> bool {
     if !x.save.rules.listening(HookKind::ItemShown) {
@@ -137,15 +138,23 @@ fn unshown(m: &mut MenuCtrl, x: &mut Ctx, code: i32) -> bool {
     }
     let from = source(m);
     let item = Carried { cat: code >> 16, id: code & 0xffff, count: 1 };
-    let fits = room(x, code) == Room::Yes;
+    let mut fits = room(x, code) == Room::Yes;
     let shown = Hook::ItemShown(ItemShown { item, from, room: fits });
     let mut window = true;
     for a in x.save.rules.hook(x.texts.volume, &shown, &mut x.save.save) {
         match a {
-            Action::NoWindow if fits => window = false,
-            Action::NoWindow => tracing::info!("no room for item {code:#x}: its window stays"),
+            Action::NoWindow => window = false,
+            Action::Instead([cat, id]) if x.texts.items.has(cat, id) => {
+                m.item_num = cat << 16 | id;
+                fits = room(x, m.item_num) == Room::Yes;
+            }
+            Action::Instead([cat, id]) => tracing::warn!("there is no item {cat}:{id}"),
             a => tracing::warn!("{a:?} is not taken at ItemShown"),
         }
+    }
+    if !window && !fits {
+        tracing::info!("no room for item {:#x}: its window stays", m.item_num);
+        window = true;
     }
     if window && m.still == 0 && from != piney_events::Source::Event {
         sleep_others(m, x);
@@ -167,7 +176,9 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         0 => {
             m.lists[i].disp = 4;
             m.menu_status = 0;
-            if unshown(m, x, code) {
+            let unshown = unshown(m, x, code);
+            let code = m.item_num;
+            if unshown {
                 x.se(SE_GET);
                 add_item(m, x, code, 1);
                 // The Data Drain's page goes on with the next at once.

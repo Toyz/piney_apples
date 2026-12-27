@@ -17,6 +17,7 @@ mod lua;
 mod manifest;
 mod menus;
 mod packed;
+mod placing;
 mod questions;
 mod rhai;
 mod room;

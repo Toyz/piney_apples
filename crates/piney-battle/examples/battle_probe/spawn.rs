@@ -984,7 +984,13 @@ fn read_scene(t_: &Tables, st: &SpawnTables, t: &mut Toks) -> Result<Setup, Erro
                 let part_flag = t.arg::<bool>()?;
                 let part_top = t.arg::<i32>()?;
                 let parts = (0..entry::PARTS).map(|_| read_part(t)).collect::<Result<_, Error>>()?;
-                ctrl.objs[i] = Obj::Circle(Box::new(MagicCircle { obj, part_flag, part_top, parts }));
+                ctrl.objs[i] = Obj::Circle(Box::new(MagicCircle {
+                    obj,
+                    part_flag,
+                    part_top,
+                    parts,
+                    ruled: entry::Ruled::default(),
+                }));
                 world.clips.insert((i, 0));
             }
             3 => {
@@ -1957,6 +1963,7 @@ fn register_request(t_: &Tables, st: &SpawnTables, ops: Vec<RegOp>) -> String {
                     difficulty: entry::difficulty(t_.volume, &d),
                     entries: entries.to_vec(),
                     entries_mc: entries_mc.to_vec(),
+                    ruled: None,
                 };
                 r.register_event_mng(t_, st, &ev);
             }
