@@ -32,15 +32,35 @@ pub struct Party {
     /// Their character ids, -1 for an empty slot.
     pub ids: [i32; 3],
     pub num: i32,
+    /// Not the game's: the slot whose member the pad drives, whom the
+    /// others follow (plans/party-control.md). 0, Kite, as the game ships.
+    pub lead: usize,
 }
 
 impl Default for Party {
     fn default() -> Self {
-        Party { members: [None; 3], ids: [-1; 3], num: 0 }
+        Party { members: [None; 3], ids: [-1; 3], num: 0, lead: 0 }
     }
 }
 
 impl Party {
+    /// `getPartyMenberChar(0)` where the game means whoever is played: the
+    /// one the party follows and whose fights it joins.
+    pub fn leader(&self) -> Option<usize> {
+        self.members[self.lead]
+    }
+
+    /// The one under the pad, whom the world is centred on: `plw`'s `kite`,
+    /// kept with or without a party, unless another member leads.
+    pub fn played(&self, kite: Option<usize>) -> Option<usize> {
+        if self.lead == 0 { kite } else { self.leader() }
+    }
+
+    /// Not the game's: whether `who` leads in Kite's place.
+    pub fn led(&self, who: usize) -> bool {
+        self.lead != 0 && self.leader() == Some(who)
+    }
+
     /// `checkPartyMenberNum(id)` (gcmn 0x0059d100): the slot of a
     /// character id, or -1.
     pub fn slot_of(&self, id: i32) -> i32 {
@@ -344,7 +364,7 @@ mod tests {
 
     #[test]
     fn party_slots() {
-        let p = Party { members: [Some(0), Some(1), None], ids: [0, 7, -1], num: 2 };
+        let p = Party { members: [Some(0), Some(1), None], ids: [0, 7, -1], num: 2, lead: 0 };
         assert_eq!(p.slot_of(7), 1);
         assert_eq!(p.slot_of(3), -1);
     }

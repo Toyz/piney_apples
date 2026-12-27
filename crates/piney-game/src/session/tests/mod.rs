@@ -6496,6 +6496,9 @@ mod quiet_finds;
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;
 
+/// A member of the party under the pad, Kite on his own AI.
+mod party_lead;
+
 /// A wall in Kite's way, and the rule that lets him through.
 mod through_walls;
 

@@ -896,6 +896,11 @@ impl World {
         }
         self.carry.gcmn.spcs.set_party();
         self.combat.set_party(self.carry.gcmn.spcs.party());
+        // Not the game's: whoever led in the last room leads in this one.
+        let led = self.combat.party.ids.iter().position(|&id| id > 0 && id == self.carry.lead);
+        if let Some(slot) = led.filter(|_| self.lead_moves()) {
+            self.combat.set_lead(slot);
+        }
     }
 
     /// The fights.
@@ -1169,6 +1174,56 @@ impl World {
         Kite::of(&self.combat, self.start())
     }
 
+    /// The one under the pad, whom the camera, the map and the ways on ask
+    /// for: Kite, unless another member leads ([`World::set_lead`]).
+    pub fn player(&self) -> Kite<'_> {
+        let c = &self.combat;
+        match c.party.leader().filter(|_| c.party.lead != 0).and_then(|w| c.member_ref(w)) {
+            Some(m) => Kite::Built(m),
+            None => self.kite(),
+        }
+    }
+
+    /// Not the game's: the member of the party's `slot` under the pad, 0
+    /// Kite (plans/party-control.md). In a field or a dungeon alone, with no
+    /// event on; false where it is not to be had.
+    pub fn set_lead(&mut self, slot: usize) -> bool {
+        (slot == 0 || self.lead_moves()) && self.combat.set_lead(slot)
+    }
+
+    fn lead_moves(&self) -> bool {
+        self.carry.scene.area != kind::TOWN && !self.camera.puppet_show
+    }
+
+    /// The party as the rules see it (`piney_rules::hook::Member`), in the
+    /// order of the panels.
+    pub fn party_members(&self) -> Vec<piney_rules::hook::Member> {
+        let party = &self.combat.party;
+        let name = |id: i32| match id {
+            0 => piney_data::tables::sjis::decode(self.carry.state.save.name()),
+            id => piney_data::tables::sjis::decode(&self.char_name(id)),
+        };
+        let up = |w: usize| self.combat.scene.chars[w].cond[piney_battle::param::cond::DEAD] == 0;
+        let of = |slot: usize| {
+            Some(piney_rules::hook::Member {
+                id: party.ids[slot],
+                name: name(party.ids[slot]),
+                leads: slot == party.lead,
+                can_lead: self.lead_moves() && up(party.members[slot]?),
+            })
+        };
+        (0..party.ids.len()).filter_map(of).collect()
+    }
+
+    /// Whom a rule asked for (`piney_rules::Action::Lead`) under the pad.
+    pub fn rules_lead(&mut self) {
+        let Some(id) = self.carry.state.rules.take_lead() else { return };
+        let slot = self.combat.party.ids.iter().position(|&i| i == id);
+        if !slot.is_some_and(|slot| self.set_lead(slot)) {
+            tracing::debug!("character {id} cannot lead");
+        }
+    }
+
     /// Not the game's: columns the picture shows past each side of its 512
     /// ([`crate::camera::Sight::margin`]).
     pub fn set_margin(&mut self, margin: u16) {
@@ -1306,7 +1361,7 @@ impl World {
         let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
         let mut cx = EnterCx {
-            player: self.kite().pos(),
+            player: self.player().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.carry.state.save,
@@ -1334,7 +1389,7 @@ impl World {
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
         let model = self.carry.world_man.field_model;
         let mut cx = EnterCx {
-            player: self.kite().pos(),
+            player: self.player().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.carry.state.save,
@@ -1365,7 +1420,7 @@ impl World {
         let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
         let mut cx = EnterCx {
-            player: self.kite().pos(),
+            player: self.player().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.carry.state.save,
@@ -1747,9 +1802,10 @@ impl World {
         use piney_battle::param::cond;
         use piney_input::Buttons as B;
         let c = &self.combat;
-        let Some(k) = c.kite else { return };
+        // The one under the pad: `plw`, unless another member leads.
+        let Some(k) = c.party.played(c.kite) else { return };
         let kc = &c.scene.chars[k];
-        let dirc = c.kite_ref().map_or([0; 4], |k| k.spc.dirc);
+        let dirc = c.member_ref(k).map_or([0; 4], |k| k.spc.dirc);
         let leader = talk::Leader { volume: self.volume, pos_p: [0, 0, kc.pos[2], ONE], dirc, width: kc.base().width };
         // The three command lists in order, Kite apart: the party's by
         // charTbl row, the enemies' and the others' by scene index.
@@ -1766,6 +1822,10 @@ impl World {
         for (n, &i) in c.scene.pc_list.iter().enumerate() {
             if i == k {
                 at = n;
+                continue;
+            }
+            // Kite following is no one's target.
+            if Some(i) == c.kite {
                 continue;
             }
             cands.push(cmnd(CharId::Member(i32::from(c.scene.chars[i].id())), i));
@@ -1998,7 +2058,7 @@ impl World {
 
     /// `ccSkillRequest(plw, target, sid)` from the menus.
     pub fn player_skill_request(&mut self, target: Option<usize>, sid: i32) {
-        if let Some(k) = self.combat.kite {
+        if let Some(k) = self.combat.party.played(self.combat.kite) {
             self.combat.skill_request(&mut self.carry.state.main.gens, k, target, sid);
         }
     }
@@ -2303,7 +2363,7 @@ impl World {
         let c = self.combat.scene.chars.get(who)?;
         let hits = &self.area.core().hits;
         let bounds = Combat::bounds(self.carry.scene.area, hits);
-        let player = self.kite().pos();
+        let player = self.player().pos();
         // The copy nearest the player (ccTransPosFW2LW).
         let pos = piney_battle::party::kite::fw2lw(&bounds, player, c.pos);
         let h = c.base().height;
@@ -2412,7 +2472,7 @@ impl World {
     pub fn char_place(&self, id: CharId) -> Option<(V4, F)> {
         let near = |p: V4| {
             let bounds = Combat::bounds(self.carry.scene.area, &self.area.core().hits);
-            piney_battle::party::kite::fw2lw(&bounds, self.kite().pos(), p)
+            piney_battle::party::kite::fw2lw(&bounds, self.player().pos(), p)
         };
         match id {
             CharId::Member(_) | CharId::Scene(_) => {
@@ -2817,7 +2877,7 @@ impl World {
             self.ev_hold_task();
             // ccThCamera (40): cameraMain with Kite's heading.
             let mut mode = self.carry.state.save.u8(offset::CAMERA_MODE) as i8;
-            let heading = self.kite().dirc()[2];
+            let heading = self.player().dirc()[2];
             let wiped = self.combat.annihilated();
             let cancel = self.carry.state.save.assign_pad_cancel();
             // An open menu keeps L2 from the camera, but in the saddle from
@@ -2832,6 +2892,7 @@ impl World {
             // ccThSpc .. ccThParticle: the battle's tasks, the cast's at the
             // entry control's slot.
             self.with_cast(|c, w| w.combat_frame(&cpad, c, fades));
+            self.carry.lead = self.combat.led_by();
             if std::mem::take(&mut self.combat.enter) {
                 self.enter_place();
             }
@@ -2847,7 +2908,7 @@ impl World {
         // tasks' second frame; what they step (and the hit list a field's
         // passes leave) only while awake.
         if drawn {
-            let player = self.kite().pos();
+            let player = self.player().pos();
             // A story map's message closed, for its scene while awake.
             let message_closed = awake && std::mem::take(&mut self.story_message_closed);
             let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
@@ -3079,7 +3140,7 @@ impl World {
             // An event's NPC: its row made as its class onto the cast's
             // NPC list, with the walking PCs' state outside the towns.
             let (archive, volume, scene, player) =
-                (self.archive.clone(), self.volume, self.carry.scene, self.kite().pos());
+                (self.archive.clone(), self.volume, self.carry.scene, self.player().pos());
             let mut files = crate::town::pc::Files::new();
             let mut npcs = cast.npcs_mut();
             let mut npc = |hits: &mut crate::hit::Hits, cc: &mut piney_battle::rand::Genrand, e: [i16; 4], at| {
@@ -3156,8 +3217,8 @@ impl World {
     pub fn player_distance(&self, pos: V4) -> F {
         let b = Combat::bounds(self.carry.scene.area, &self.area.core().hits);
         let c = &self.combat;
-        let kite = c.kite.and_then(|k| c.scene.chars.get(k));
-        let p = kite.map_or(self.kite().pos(), |k| k.pos);
+        let kite = c.party.played(c.kite).and_then(|k| c.scene.chars.get(k));
+        let p = kite.map_or(self.player().pos(), |k| k.pos);
         let at = piney_battle::party::kite::w2p_pos(&b, p, pos).0;
         piney_data::cc::get_dist(self.volume, at, kite.map_or([0, 0, p[2], ONE], |k| k.pos_p))
     }
@@ -3359,7 +3420,7 @@ impl World {
                     return;
                 }
             };
-        let center = self.area.boss_centre().unwrap_or(self.kite().pos());
+        let center = self.area.boss_centre().unwrap_or(self.player().pos());
         let disc = self.area.report().disc.unwrap_or_default();
         let env = piney_battle::chara::Env {
             count: self.count,

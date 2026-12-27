@@ -466,7 +466,7 @@ impl Ctx<'_> {
         let body = self.ai(me).body;
         let flag = party_flag(&self.scene.chars[body]);
         let ours = flag == 1;
-        let kite = self.party.members[0];
+        let kite = self.party.leader();
         let kites = kite.and_then(|k| self.crew.spc.get(&k)).copied().unwrap_or_default();
         let a = self.ai(me);
         let tgt = match a.strategy {

@@ -73,7 +73,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 32] = [
+pub(crate) const FUNCTIONS: [Function; 33] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -135,6 +135,7 @@ pub(crate) const FUNCTIONS: [Function; 32] = [
     Function { name: "list_area", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::ListArea(n)) },
     Function { name: "sells", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Sells(all)) },
     Function { name: "towns", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Towns(all)) },
+    Function { name: "lead", takes: 1, place: false, action: |v| of(v).map(|(id,)| Action::Lead(id)) },
     Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
@@ -336,6 +337,7 @@ mod tests {
             Action::Taken => "taken",
             Action::UseSkill(_) => "use_skill",
             Action::Unasked => "unasked",
+            Action::Lead(_) => "lead",
             Action::Offer { what: Note::Text(_), .. } => "offer",
             Action::Offer { what: Note::Item(_), .. } => "offer_item",
             Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
@@ -383,6 +385,7 @@ mod tests {
         assert_eq!(does("taken", json!([])), Ok(Action::Taken));
         assert_eq!(does("use_skill", json!([30])), Ok(Action::UseSkill(30)));
         assert_eq!(does("unasked", json!([])), Ok(Action::Unasked));
+        assert_eq!(does("lead", json!([3])), Ok(Action::Lead(3)));
         let offer = |press, what| Ok(Action::Offer { press, what });
         assert_eq!(does("offer", json!(["Cross", "Hi"])), offer(Button::Cross, Note::Text("Hi".into())));
         let one = Carried { count: 1, ..two };

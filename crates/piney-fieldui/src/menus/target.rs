@@ -188,7 +188,7 @@ fn sub_targets(m: &mut MenuCtrl, u: &Use, x: &Ctx) {
         return;
     }
     let Some(t) = x.target.clone() else { return };
-    let centre = if p.kind & 0x2000 != 0 { x.world.player().map_or([0.0; 3], |c| c.pos_p) } else { t.pos_p };
+    let centre = if p.kind & 0x2000 != 0 { x.world.played().map_or([0.0; 3], |c| c.pos_p) } else { t.pos_p };
     let chain = if t.is(6) {
         &x.world.pc_chain
     } else if t.is(224) {

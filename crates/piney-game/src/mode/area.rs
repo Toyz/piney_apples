@@ -872,9 +872,9 @@ impl AreaMode {
         let seen = self.world.seen();
         let scene = self.world.scene();
         let vm = self.vm.as_ref();
-        let kite = c.kite;
+        let played = c.party.played(c.kite);
         let player_skill =
-            kite.map_or(0, |k| c.skills.borrow().check(&c.data.t, &c.scene, k, c.scene.chars[k].spc_char.act_num));
+            played.map_or(0, |k| c.skills.borrow().check(&c.data.t, &c.scene, k, c.scene.chars[k].spc_char.act_num));
         let wm = self.world.world_man();
         piney_fieldui::World {
             game: piney_fieldui::Game {
@@ -895,12 +895,13 @@ impl AreaMode {
             },
             party,
             party_id,
+            lead: c.party.lead,
             target,
             target_prev,
             sorted,
-            player_dead: kite.is_some_and(|k| c.dead(k)),
+            player_dead: played.is_some_and(|k| c.dead(k)),
             player_skill,
-            player_attacking: kite.is_some_and(|k| c.scene.chars[k].spc_char.attack != 0),
+            player_attacking: played.is_some_and(|k| c.scene.chars[k].spc_char.attack != 0),
             pc_chain: chain(&c.scene.pc_list),
             ene_chain: chain(&c.scene.ene_list),
             obj_chain,
@@ -1200,7 +1201,7 @@ impl AreaMode {
         if !self.world.state().rules.listening(HookKind::MapDrawn) {
             return;
         }
-        let pos = self.world.kite().pos();
+        let pos = self.world.player().pos();
         let Some(left_out) = self.world.area().map_hidden(&self.map_st.modes, ents, pos) else { return };
         let map = match self.world.scene().area {
             area::kind::TOWN => Map::Town,
@@ -1255,7 +1256,7 @@ impl AreaMode {
         if !self.world.state().rules.listening(HookKind::Arrived) {
             return;
         }
-        let (ents, pos) = (self.world.map_entries(), self.world.kite().pos());
+        let (ents, pos) = (self.world.map_entries(), self.world.player().pos());
         let left_out = self.world.area().map_hidden(&MapModes::default(), &ents, pos).unwrap_or_default();
         let hidden = left_out.into_iter().map(|m| ents.told(m)).collect();
         let (volume, area) = (self.world.volume(), self.world.scene().area);
@@ -1965,6 +1966,7 @@ impl Mode for AreaMode {
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
         let pad = &self.rules_chords(pad);
+        self.world.rules_lead();
         self.st.pad = *pad;
         self.st.frame = self.frames;
         // The area's tasks gone (ccDeleteAllThread): only ccThGameOver.
@@ -2148,7 +2150,7 @@ impl Mode for AreaMode {
         let breeder = file.ccs.find_object(names::DMY_MERCHANT6).and_then(|o| file.scene.dummies.get(&o));
         let scene_sound = piney_sound::scene::SceneInput {
             camera: Some(self.world.camera().list.active().pos),
-            kite: self.world.kite().pos(),
+            kite: self.world.player().pos(),
             block: scene.block,
             town: self.world.town_type(),
             breeder: breeder.map(|d| [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), 0x3f80_0000]),
@@ -2163,7 +2165,7 @@ impl Mode for AreaMode {
             // ccThFieldDisp's DrawMap (a town's ROOTTOWN0n::Draw, WORLD::Draw
             // -> DrawMiniMap, DUNGEON::Draw -> MakeMiniMap), after ccThMenu
             // has set this frame's alpha.
-            let (pos, dirc) = (self.world.kite().pos(), self.world.kite().dirc());
+            let (pos, dirc) = (self.world.player().pos(), self.world.player().dirc());
             let scene = self.world.scene();
             let mut ents = self.world.map_entries();
             // ccThFieldDisp sleeps from the frame a door or the stairs ask
@@ -2384,7 +2386,7 @@ impl Mode for AreaMode {
             Phase::Play(n) => format!("play {n}"),
         };
         // Positions and speeds are EE float bits.
-        let p = self.world.kite().pos().map(f32::from_bits);
+        let p = self.world.player().pos().map(f32::from_bits);
         let s = self.world.scene();
         let place = match piney_world::town::TownDef::of(s.town, self.world.volume()) {
             Some(d) if s.area == piney_world::area::kind::TOWN => d.name.to_string(),

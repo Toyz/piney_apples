@@ -143,11 +143,11 @@ mod tests {
     }
 
     fn chord(book: &mut Book, hold: Button, press: Button, on: Option<Row>) -> Vec<Action> {
-        book.hook(Volume::Inf, &Hook::Chord(Chord { hold, press, on }), &mut SaveData::new())
+        book.hook(Volume::Inf, &Hook::Chord(Chord { hold, press, on, party: Vec::new() }), &mut SaveData::new())
     }
 
     fn held(book: &mut Book, button: Button, on: Option<Row>) -> Vec<Action> {
-        book.hook(Volume::Inf, &Hook::ButtonHeld(ButtonHeld { button, on }), &mut SaveData::new())
+        book.hook(Volume::Inf, &Hook::ButtonHeld(ButtonHeld { button, on, party: Vec::new() }), &mut SaveData::new())
     }
 
     #[test]

@@ -39,7 +39,7 @@ pub fn face_panel(m: &mut MenuCtrl, x: &mut Ctx, c: &CharInfo, panel: FacePanel)
     m.win_pr.set_alpha(a);
     let names = x.save.names();
     let n = piney_desktop::draw::kanji::str_len(x.texts.volume, &c.name, &names);
-    m.name_pr.set_colour(7);
+    m.name_pr.set_colour(x.world.name_colour(c.id));
     m.name_pr.set_alpha(a);
     m.name_pr.dx = add(50.0, px);
     m.name_pr.dy = add(if m.volume.japan() { 5.0 } else { 6.0 }, py);

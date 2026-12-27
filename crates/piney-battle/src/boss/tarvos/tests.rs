@@ -54,7 +54,7 @@ fn fight() -> Option<Fight> {
     ch.condition_num = -1;
     ch.affect.func = AffectFunc::Boss;
     let me = scene.add(ch, 3);
-    let party = Party { members: [Some(kite), Some(member), None], ids: [0, 1, -1], num: 2 };
+    let party = Party { members: [Some(kite), Some(member), None], ids: [0, 1, -1], num: 2, lead: 0 };
     let mut f = Fight {
         cams: std::cell::RefCell::new(crate::boss::Cams::at_rest(Volume::Qua)),
         t,

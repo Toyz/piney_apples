@@ -57,7 +57,7 @@ fn bout(volume: Volume, which: Fight) -> Option<Bout> {
     ch.condition_num = -1;
     ch.affect.func = AffectFunc::Boss;
     let me = scene.add(ch, 3);
-    let party = Party { members: [Some(kite), Some(member), None], ids: [0, 1, -1], num: 2 };
+    let party = Party { members: [Some(kite), Some(member), None], ids: [0, 1, -1], num: 2, lead: 0 };
     let disc = DiscView {
         moving: true,
         prev_pos: [0, 0, 0, ONE],

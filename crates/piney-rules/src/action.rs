@@ -109,6 +109,12 @@ pub enum Action {
     Towns(Vec<i32>),
     /// [`crate::hook::MusicChosen`]: this plays there instead.
     Music(Music),
+    /// Any hook: the pad drives this one of the party, by the character's
+    /// number, and Kite fights on his own; 0 is Kite again. Left undone where
+    /// they cannot ([`crate::hook::Member::can_lead`]). Kite is back by
+    /// himself when an event begins, they fall or leave, he mounts a Grunty,
+    /// or the rule that asked is turned off.
+    Lead(i32),
 }
 
 /// What a line at the side of the screen says.

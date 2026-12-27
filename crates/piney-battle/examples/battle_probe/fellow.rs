@@ -892,6 +892,7 @@ fn with_frame(c: &mut Case, t: &Tables, mt: &MotionTables, f: impl FnOnce(&mut F
         world: &mut following,
         menu: c.menu,
         skill_check: &check,
+        stick: None,
         out: vec![],
     };
     let r = f(&mut fr);
@@ -928,6 +929,7 @@ fn navi_main(c: &mut Case, nav: &mut Nav, t: &Tables, mt: &MotionTables, me: usi
         world: &mut movement,
         menu: c.menu,
         skill_check: &check,
+        stick: None,
         out: vec![],
     };
     fr.main(me);

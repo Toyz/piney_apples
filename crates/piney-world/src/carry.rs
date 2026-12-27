@@ -77,6 +77,10 @@ pub struct Carry {
     /// rules' `Arrived` hook; None from leaving The World on.
     #[serde(default)]
     pub rule_place: Option<piney_rules::hook::Place>,
+    /// Not the game's: the character under the pad ([`crate::world::World::set_lead`]),
+    /// 0 Kite, for the next room or floor.
+    #[serde(default)]
+    pub lead: i32,
 }
 
 /// `g_entryList`: what `ccThEntryCtrlDelete` (gcmn 0x00431d10) left of the
@@ -245,6 +249,7 @@ impl Carry {
             entry_list: EntryList::default(),
             rule_room: None,
             rule_place: None,
+            lead: 0,
         }
     }
 

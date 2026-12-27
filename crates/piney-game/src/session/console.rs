@@ -27,6 +27,7 @@ impl Session {
                 "infection N       the bracelet's infection (0-100)",
                 "address ID        a member's address (call them: PERSONAL > Party)",
                 "invite_party ID   a character into the party whatever the story says (a town: now, at the gate; a field: with the next area)",
+                "lead N            the party's member N under the pad, Kite on his own (0 Kite again; field)",
                 "exp N             N experience to each member in a field or dungeon (1000 a level)",
                 "flag N [VALUE]    event N's flag (hex VALUE sets it)",
                 "time              the play time",
@@ -83,6 +84,9 @@ impl Session {
         }
         if cmd == "invite_party" {
             return self.invite_party(num(1));
+        }
+        if cmd == "lead" {
+            return self.lead(num(1));
         }
         if cmd == "exp" {
             return match (&mut self.stage, num(1).filter(|n| (1..=30000).contains(n))) {
@@ -162,6 +166,21 @@ impl Session {
                 format!("play time {}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
             }
             _ => format!("unknown: {cmd} (help)"),
+        }
+    }
+
+    /// The console's `lead N`: the member in slot N of the party under the
+    /// pad (plans/party-control.md); no N tells who is.
+    fn lead(&mut self, slot: Option<i32>) -> String {
+        let Stage::Area(a) = &mut self.stage else { return "lead works in a field or dungeon".into() };
+        let slot = slot.map(|n| usize::try_from(n).unwrap_or(usize::MAX));
+        if slot.is_some_and(|n| !a.world_mut().set_lead(n)) {
+            return "lead N: 1 or 2, a member who is up, in a field or dungeon with no event on; 0 Kite".into();
+        }
+        let party = &a.world().combat().party;
+        match party.ids[party.lead] {
+            ..=0 => "Kite leads".into(),
+            id => format!("{} leads", piney_data::tables::sjis::decode(&a.world().char_name(id))),
         }
     }
 

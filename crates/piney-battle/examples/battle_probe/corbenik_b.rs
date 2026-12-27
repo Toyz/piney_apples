@@ -62,7 +62,7 @@ pub(crate) fn run(tables: &Tables, clips: &Clips, case: Case) -> String {
     }
     scene.chars[me].affect.func = AffectFunc::Boss;
     crate::boss::row_size(&mut scene, me, tables);
-    let party = Party { members, ids, num: members.iter().flatten().count() as i32 };
+    let party = Party { members, ids, num: members.iter().flatten().count() as i32, lead: 0 };
     let clip = |name: &str| clips.get(name).copied();
     let mut menu: Menu<7> = Menu::default();
     let mut lines = Vec::new();

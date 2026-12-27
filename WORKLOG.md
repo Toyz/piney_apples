@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-800 entries: audio 63, battle 209, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 41, script 81, test 333, tooling 102, ui 182, video 21, volumes 170, world 236. 233 entries still have open questions - [listed below](#still-open).
+801 entries: audio 63, battle 210, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 41, script 81, test 333, tooling 102, ui 183, video 21, volumes 170, world 237. 234 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -812,9 +812,11 @@ The [reference](docs/README.md) says what is true now.
 | 798 | [Shops sell what you sold: hooks on a shop's shelf and on a sale](worklog/0798-shops-sell-what-you-sold-hooks-on-a-shop-s-shelf-and-on-a.md) | 2026-12-26 | ui, save |
 | 799 | [Back to Lia Fail: hooks on the gate's towns and on a place's music](worklog/0799-back-to-lia-fail-hooks-on-the-gate-s-towns-and-on-a-place-s.md) | 2026-12-26 | world, ui, audio |
 | 800 | [Achievements, the port's own: sets as data, a list and a page](worklog/0800-achievements-the-port-s-own-sets-as-data-a-list-and-a-page.md) | 2026-12-26 | ui, script, save |
+| 801 | [Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) | 2026-12-26 | battle, world, ui |
 
 ## Still open
 
+- [801. Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) - whether the switch feels right in play: the camera goes to the next one's back in one frame, and a player may want it...
 - [796. Quick slots: items and skills on a shoulder button and a face button together](worklog/0796-quick-slots-items-and-skills-on-a-shoulder-button-and-a.md) - whether a third of a second is the right line between a tap and a hold on a real pad, which only play will tell
 - [795. The port's own mails on a Japanese disc: boxes, and Japanese words for them](worklog/0795-the-port-s-own-mails-on-a-japanese-disc-boxes-and-japanese.md) - how the two mails read to a native reader
 - [794. Quiet finds: a chest tells at the side, and play goes on](worklog/0794-quiet-finds-a-chest-tells-at-the-side-and-play-goes-on.md) - whether four seconds is long enough to read a line in a fight, which only play will tell

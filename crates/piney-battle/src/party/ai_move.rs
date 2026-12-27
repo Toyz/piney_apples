@@ -645,7 +645,7 @@ impl Ctx<'_> {
         let body = self.body_of(me);
         let mp = self.scene.chars[body].pos;
         let mut tp: V4 = [0; 4];
-        let leader = self.party.members[0];
+        let leader = self.party.leader();
         let act = self.spc_ref(body).act_num;
         let first = self.first();
         // Between two places; Vol. 1 lets an arriving member (13) act.

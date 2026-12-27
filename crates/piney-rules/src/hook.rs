@@ -855,28 +855,44 @@ pub enum Row {
     Skill(i32),
 }
 
+/// One of the party.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Member {
+    /// The character's number, 0 Kite.
+    pub id: i32,
+    pub name: String,
+    /// The pad drives them ([`crate::Action::Lead`]): Kite, in the game.
+    pub leads: bool,
+    /// It could, now: they are up, in a field or a dungeon, with no event on.
+    pub can_lead: bool,
+}
+
 /// A face button is pressed while a shoulder button is held: in play, where
 /// PERSONAL could be opened, or over a row of the Items or the Skills page.
 /// Actions: [`crate::Action::Taken`], and in play [`crate::Action::UseItem`],
 /// [`crate::Action::UseSkill`] and [`crate::Action::Unasked`]. With none of
 /// them both buttons do what they do in the game. While a rule listens, what a
 /// shoulder does at its push it does as it is let go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Chord {
     pub hold: Button,
     pub press: Button,
     /// None in play.
     pub on: Option<Row>,
+    /// Kite and those with him, in the order of their panels.
+    pub party: Vec<Member>,
 }
 
 /// A shoulder button is held by itself for longer than a tap, where a
 /// [`Chord`] could be made with it: each frame. Action:
 /// [`crate::Action::Offer`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ButtonHeld {
     pub button: Button,
     /// None in play.
     pub on: Option<Row>,
+    /// As at [`Chord`].
+    pub party: Vec<Member>,
 }
 
 /// A page is up that tells what Elf's Haven keeps, or how many kinds of it:

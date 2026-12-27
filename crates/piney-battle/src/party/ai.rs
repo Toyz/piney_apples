@@ -19,6 +19,7 @@ use crate::chara::{Char, cdiv, cmod};
 use crate::geom;
 use crate::param::cond;
 use crate::party::chat::Remark;
+use crate::party::lead;
 use crate::rand::Rng;
 use crate::rules::damage::{estimate, fptosi};
 use crate::rules::exp::Party;
@@ -2219,7 +2220,7 @@ impl Ctx<'_> {
         if party_flag(&self.scene.chars[body]) != 1 || self.ai(me).strategy != 1 {
             return self.search_target_near(me, tt, force);
         }
-        let kite = self.party.members[0].and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
+        let kite = self.party.leader().and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
         // From Mutation on only a charmed or confused member takes Kite's
         // target, and only one on its own side (not itself); a foe of his
         // is left for the search.
@@ -3562,7 +3563,7 @@ impl Ctx<'_> {
         {
             return 1;
         }
-        let kite = self.party.members[0];
+        let kite = self.party.leader();
         if let Some(k) = kite
             && self.cure_spc(me, k, 0) != 0
         {
@@ -3599,7 +3600,7 @@ impl Ctx<'_> {
         {
             return 1;
         }
-        let kite = self.party.members[0];
+        let kite = self.party.leader();
         if let Some(k) = kite
             && self.cure_spc(me, k, 0) != 0
         {
@@ -4478,7 +4479,7 @@ impl Ctx<'_> {
                 1
             }
             8 | 2 => {
-                let k = self.party.members[0].and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
+                let k = self.party.leader().and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
                 let Some(k) = k.filter(|&k| self.scene.listed(k)) else { return 1 };
                 let kc = &self.scene.chars[k];
                 if kc.ty() & 0xe0 == 0 || kc.cond[cond::DEAD] >= 2 || self.ai(me).target == Some(k) {
@@ -4890,8 +4891,8 @@ impl Ctx<'_> {
             return -1;
         }
         let body = self.ai(me).body;
-        if self.scene.chars[body].ty() & 0xffff != 1 {
-            let kite = self.party.members[0];
+        if self.scene.chars[body].ty() & 0xffff != 1 || self.party.lead != 0 {
+            let kite = self.party.leader();
             let d = distance_to_target(self.t.volume, self.scene, body, kite);
             self.ai_mut(me).dist_pl = d;
             if let Some(t) = self.ai(me).target {
@@ -4942,6 +4943,8 @@ impl Ctx<'_> {
         if act {
             r = if self.ai(me).manual_sw {
                 self.call(Call::ManualControl { me: body })
+            } else if lead::by_pad(self.party, self.scene, self.crew, body) {
+                0
             } else {
                 match self.game.area {
                     2 => self.act_in_dungeon(me),
@@ -5493,7 +5496,7 @@ impl Ctx<'_> {
             match self.ai(me).strategy {
                 s if s == 0 || swayed || s == 3 || (later && s == 6) => self.search_target(me, 224, 0),
                 1 => {
-                    let k = self.party.members[0].and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
+                    let k = self.party.leader().and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
                     let ok = k.filter(|&t| {
                         let c = &self.scene.chars[t];
                         self.scene.listed(t) && c.ty() as u32 & 0x0700_000f == 0 && matches!(c.cond[cond::DEAD], 0 | 1)
@@ -5506,7 +5509,7 @@ impl Ctx<'_> {
                 2 => {
                     let mode = self.ai(me).mode;
                     if mode == 1 || mode == 3 {
-                        let k = self.party.members[0];
+                        let k = self.party.leader();
                         let attacking = k.is_some_and(|k| self.can_act(k, 4));
                         let still = k.and_then(|k| self.crew.spc.get(&k)).map_or(0, |s| s.stop_cnt);
                         if attacking || still < 15 { None } else { self.search_target(me, 224, 0) }
@@ -5611,7 +5614,7 @@ impl Ctx<'_> {
     }
 
     fn kite_dist(&self, me: usize) -> u32 {
-        self.dist(me, self.party.members[0])
+        self.dist(me, self.party.leader())
     }
 
     /// Following Kite by distance alone (a field): `followSW` set beyond 280.
@@ -5627,7 +5630,7 @@ impl Ctx<'_> {
         if self.ai(me).follow_sw || ee::lt(self.kite_dist(me), F_280) {
             return;
         }
-        let Some(k) = self.party.members[0] else { return };
+        let Some(k) = self.party.leader() else { return };
         if !self.first() && ee::cmp(self.check_eye_line_to_target(me, k), 0) == std::cmp::Ordering::Equal {
             self.ai_mut(me).follow_sw = true;
             return;
@@ -5653,7 +5656,7 @@ impl Ctx<'_> {
             self.ai_mut(me).navi_finish = 1;
         } else if !self.first()
             && cmod(self.ai(me).count, 90) == 0
-            && let Some(k) = self.party.members[0]
+            && let Some(k) = self.party.leader()
         {
             let pos = self.scene.chars[k].pos;
             if self.call(Call::GoalBeacon { me: body, pos }) != 0 {
@@ -5909,16 +5912,15 @@ impl Ctx<'_> {
                                 return 0;
                             }
                             2 => {
-                                let k = self.party.members[0];
+                                let k = self.party.leader();
                                 if k.is_some_and(|k| self.can_act(k, 4)) && !ee::lt(self.kite_dist(me), F_280) {
                                     self.change_mode(me, 1, 0);
                                     return 0;
                                 }
                             }
                             1 => {
-                                let kt = self.party.members[0]
-                                    .and_then(|k| self.crew.spc.get(&k))
-                                    .and_then(|s| s.target_char);
+                                let kt =
+                                    self.party.leader().and_then(|k| self.crew.spc.get(&k)).and_then(|s| s.target_char);
                                 if let Some(pt) = kt.filter(|&t| self.scene.listed(t)) {
                                     let c = &self.scene.chars[pt];
                                     if c.ty() & 0xe0 != 0

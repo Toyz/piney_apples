@@ -146,8 +146,18 @@ pub struct Book {
     config: Config,
     states: BTreeMap<String, State>,
     notes: Vec<Note>,
+    lead: Lead,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
+}
+
+/// Who the rules have the pad drive ([`Action::Lead`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Lead {
+    /// Asked for and not taken yet: the character's number.
+    asked: Option<i32>,
+    /// The rule that last asked for another than Kite.
+    by: Option<String>,
 }
 
 /// The lines kept for the side of the screen while nothing draws them.
@@ -158,7 +168,17 @@ impl Book {
     pub fn configure(&mut self, config: &Config) {
         if self.config != *config {
             self.config = config.clone();
+            let on = |id: &String| crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()));
+            if self.lead.by.take_if(|id| !on(id)).is_some() {
+                self.lead.asked = Some(0);
+            }
         }
+    }
+
+    /// Whom the rules want under the pad since the last call, by the
+    /// character's number.
+    pub fn take_lead(&mut self) -> Option<i32> {
+        self.lead.asked.take()
     }
 
     pub fn config(&self) -> &Config {
@@ -217,6 +237,9 @@ impl Book {
             for a in actions {
                 match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
                     Some(Action::Note(n)) => self.write(n),
+                    Some(Action::Lead(id)) => {
+                        self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
+                    }
                     Some(a) => out.push(a),
                     None => {}
                 }
@@ -290,6 +313,7 @@ impl Book {
     pub fn new_game(&mut self) {
         self.states.clear();
         self.notes.clear();
+        self.lead = Lead::default();
         self.beside = Beside::default();
     }
 

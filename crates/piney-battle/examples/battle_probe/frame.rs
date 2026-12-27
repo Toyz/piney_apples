@@ -28,7 +28,7 @@ pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
     let Req::Spcthread { opn_cnt, in_battle_old, battle_condition, party_strategy, frames: Counted(frames) } = req;
     let mut s = SpcThread { opn_cnt, in_battle_old, battle_condition, party_strategy };
     let mut save = SaveData::new();
-    let mut party = Party { members: [Some(0), Some(1), Some(2)], ids: [0, 1, 2], num: 0 };
+    let mut party = Party { members: [Some(0), Some(1), Some(2)], ids: [0, 1, 2], num: 0, lead: 0 };
     let put = |save: &mut SaveData, party: &mut Party, f: &[i32; 5]| {
         save.set_u8(SAVE_OPERATION, f[3] as u8);
         party.num = f[4];

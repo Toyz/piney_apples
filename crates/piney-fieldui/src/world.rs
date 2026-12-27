@@ -206,6 +206,8 @@ pub struct World {
     /// `ccPartyManager.memberChar[3]` and `memberID[3]` (-1 empty).
     pub party: [Option<CharInfo>; 3],
     pub party_id: [i32; 3],
+    /// Not the game's: the slot of the member under the pad, 0 Kite.
+    pub lead: usize,
     /// `cmndTarget` when `ccCheckTarget` passes it.
     pub target: Option<CharInfo>,
     /// `cmndTargetPrev` when `ccCheckTarget` returns 1 for it.
@@ -289,5 +291,18 @@ impl World {
     /// `plw.pw`, the player's character: party slot 0.
     pub fn player(&self) -> Option<&CharInfo> {
         self.party[0].as_ref()
+    }
+
+    /// The one under the pad, whose skills and SP the menus use: Kite,
+    /// unless another member leads.
+    pub fn played(&self) -> Option<&CharInfo> {
+        self.party[self.lead].as_ref()
+    }
+
+    /// The colour of a name on its panel (`ccSpriteColorTable`): white, and
+    /// yellow for a member who leads in Kite's place.
+    pub fn name_colour(&self, id: i16) -> usize {
+        let leads = self.lead != 0 && self.played().is_some_and(|c| c.id == id);
+        if leads { 6 } else { 7 }
     }
 }

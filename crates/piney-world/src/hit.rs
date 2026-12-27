@@ -530,6 +530,12 @@ impl Hits {
         }
     }
 
+    /// Not the game's: the centre moved at once to where another member,
+    /// now under the pad, stands.
+    pub fn centre_on(&mut self, pos: V4) {
+        self.center = [pos[0], pos[1]];
+    }
+
     /// `WORLD_MAN::GetHeight(x, y)` (main 0x001a10c0) as
     /// `ccSetGroundHeight` asks it: a town's `ROOTTOWN::GetHeight` is 0, as
     /// is a story field's own map.

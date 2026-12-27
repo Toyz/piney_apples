@@ -54,7 +54,7 @@ impl AreaMode {
             heard = heard.without(c.hold | c.press);
         }
         if let Some(button) = self.heard.chords.held().and_then(button) {
-            let hook = Hook::ButtonHeld(ButtonHeld { button, on });
+            let hook = Hook::ButtonHeld(ButtonHeld { button, on, party: self.world.party_members() });
             for a in self.told(&hook) {
                 match a {
                     Action::Offer { press, what } => self.ui.ctrl.offers.push((press, what)),
@@ -107,7 +107,8 @@ impl AreaMode {
     fn rules_chord(&mut self, c: Chord, on: Option<Row>) -> bool {
         let (Some(hold), Some(press)) = (button(c.hold), button(c.press)) else { return false };
         let (mut taken, mut what, mut ask) = (false, None, true);
-        for a in self.told(&Hook::Chord(hook::Chord { hold, press, on })) {
+        let party = self.world.party_members();
+        for a in self.told(&Hook::Chord(hook::Chord { hold, press, on, party })) {
             match a {
                 Action::Taken => taken = true,
                 Action::Unasked => ask = false,

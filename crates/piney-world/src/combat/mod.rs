@@ -41,6 +41,7 @@ use piney_battle::party::ai::SysMsg;
 use piney_battle::party::fellow::{self, MotionTables};
 use piney_battle::party::frame::{SpcOut, SpcThread};
 use piney_battle::party::kite::{self, KiteTables, MapBounds};
+use piney_battle::party::lead;
 use piney_battle::party::motion::{Keep, Movement};
 use piney_battle::party::{
     self,
@@ -257,7 +258,7 @@ impl FxWorld<'_> {
     pub fn skill_damage(&mut self, call: SpellDamage) {
         let Some(d) = self.damage.as_mut() else { return };
         let t = self.t;
-        let player = self.kite.map(|k| self.scene.chars[k].pos);
+        let player = self.party.played(self.kite).map(|k| self.scene.chars[k].pos);
         let bounds = self.bounds;
         let w2p = |p: V4| player.map_or(p, |pl| kite::w2p_pos(&bounds, pl, p).0);
         let ac_of = |key: u32| d.skills.borrow().runs.iter().find(|r| r.key == key).map(|r| r.ac_flag);
@@ -502,6 +503,8 @@ pub struct Combat {
     pub foes: Vec<Option<Enemy>>,
     pub crew: Crew,
     pub party: Party,
+    /// Not the game's: [`Party::lead`] as the last frame had it.
+    led: usize,
     pub keep: Keep,
     /// A Root Town's navigation for the members' `ActInTown` (None
     /// elsewhere).
@@ -803,6 +806,7 @@ impl Combat {
             foes: Vec::new(),
             crew,
             party: Party::default(),
+            led: 0,
             keep: Keep::default(),
             town_nav: None,
             kite_asleep: false,
@@ -991,8 +995,14 @@ impl Combat {
         }
     }
 
+    /// Where the one under the pad stands ([`Party::played`]): the middle
+    /// every wrapping map is laid out around.
+    fn centre(&self) -> V4 {
+        self.party.played(self.kite).map_or(ee::VF0, |k| self.scene.chars[k].pos)
+    }
+
     fn w2p(&self, bounds: &MapBounds, pos: V4) -> V4 {
-        let player = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
+        let player = self.centre();
         kite::w2p_pos(bounds, player, pos).0
     }
 
@@ -1237,7 +1247,42 @@ impl Combat {
             }
         }
         p.num = p.members.iter().filter(|m| m.is_some()).count() as i32;
+        // The one who led still does while he is of the party.
+        let led = self.party.ids[self.party.lead];
+        p.lead = ids.iter().position(|&id| id == led && id > 0).unwrap_or(0);
         self.party = p;
+    }
+
+    /// Not the game's: Kite under the pad again where an event takes hold,
+    /// he mounts a Grunty, or the member who led is down or gone; whoever is
+    /// up of the party where Kite himself is down.
+    fn kite_back(&mut self, event: bool) {
+        let up = |w: usize| self.scene.chars[w].cond[cond::DEAD] == 0;
+        if self.party.lead == 0 {
+            return;
+        }
+        if event || self.ride.flag {
+            self.party.lead = 0;
+        } else if !self.party.leader().is_some_and(up) {
+            self.party.lead = self.party.members.iter().position(|m| m.is_some_and(up)).unwrap_or(0);
+        }
+    }
+
+    /// Not the game's: the member of `slot` under the pad
+    /// ([`Party::lead`]), 0 Kite. False, and nothing changed, for a slot
+    /// with no one up in it.
+    pub fn set_lead(&mut self, slot: usize) -> bool {
+        let up = |&w: &usize| self.scene.chars[w].cond[cond::DEAD] == 0;
+        let there = slot == 0 || self.party.members.get(slot).copied().flatten().filter(up).is_some();
+        if there {
+            self.party.lead = slot;
+        }
+        there
+    }
+
+    /// The character under the pad, 0 Kite.
+    pub fn led_by(&self) -> i32 {
+        if self.party.lead == 0 { 0 } else { self.party.ids[self.party.lead] }
     }
 
     /// The scene index of registered character `id`.
@@ -1292,8 +1337,8 @@ impl Combat {
         self.ctrl = EntryCtrl::new(&game);
         self.reg.register_event_mng(&d.t, &d.st, registry);
         x.spc.start(x.save, self.battle.in_battle);
-        let kite_pos = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
-        let markers = piney_battle::marker::Markers { kite: kite_pos, ..*markers };
+        let centre = self.centre();
+        let markers = piney_battle::marker::Markers { kite: centre, ..*markers };
         let bounds = Self::bounds(x.scene.area, x.hits);
         let mut outs = Vec::new();
         let mut stage = Stage {
@@ -1305,7 +1350,7 @@ impl Combat {
             skills: &self.skills,
             area: x.scene.area,
             bounds,
-            player: kite_pos,
+            player: centre,
             kite: self.kite,
             map2d: Vec::new(),
             map2d_info: [0; 3],
@@ -1573,7 +1618,7 @@ impl Combat {
     pub fn with_entry_cx<R>(&mut self, x: &mut Tasks, f: impl FnOnce(&mut EntryCtrl, &mut entry::Cx) -> R) -> R {
         let d = self.data.clone();
         let game = self.entry_game(&x.scene, &x.wm);
-        let kite_pos = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
+        let centre = self.centre();
         let bounds = Self::bounds(x.scene.area, x.hits);
         let annihilated = self.party.annihilated(&self.scene);
         let mut outs = Vec::new();
@@ -1586,7 +1631,7 @@ impl Combat {
             skills: &self.skills,
             area: x.scene.area,
             bounds,
-            player: kite_pos,
+            player: centre,
             kite: self.kite,
             map2d: Vec::new(),
             map2d_info: [0; 3],
@@ -1745,6 +1790,7 @@ impl Combat {
         let first_show = self.shows.len();
         let area = x.scene.area;
         let in_battle = self.battle.in_battle;
+        self.kite_back(x.puppet_show);
         let party = self.party;
         // The lines the menus and events raised after last frame's tasks
         // (an item's heal on a member: ChatMessageThanksHeal), before this
@@ -1790,7 +1836,14 @@ impl Combat {
         let game_e = self.entry_game(&x.scene, &x.wm);
         let bounds = Self::bounds(area, x.hits);
         let registry_num = self.members.len() as i32;
-        let kite_pos = self.scene.chars[kite_i].pos;
+        let played = party.played(self.kite).unwrap_or(kite_i);
+        let centre = self.scene.chars[played].pos;
+        if std::mem::replace(&mut self.led, party.lead) != party.lead {
+            x.hits.centre_on(centre);
+            if party.lead == 0 {
+                self.scene.chars[kite_i].pos_p = [0, 0, centre[2], ONE];
+            }
+        }
         let mut stage = Stage {
             t,
             hits: x.hits,
@@ -1800,7 +1853,7 @@ impl Combat {
             skills: &self.skills,
             area,
             bounds,
-            player: kite_pos,
+            player: centre,
             kite: self.kite,
             map2d: std::mem::take(&mut x.map2d),
             map2d_info: x.map2d_info,
@@ -1865,6 +1918,9 @@ impl Combat {
             };
             for call in menu_calls {
                 match call {
+                    // Not the game's: the one who leads does it.
+                    KiteMenuCall::Break if party.lead != 0 => lead::break_something(cx.scene, cx.crew, played),
+                    KiteMenuCall::AttackCancel if party.lead != 0 => lead::attack_cancel(cx.scene, cx.crew, played),
                     KiteMenuCall::Break => kite::break_something(&mut cx, kite_i, None),
                     KiteMenuCall::AttackCancel => kite::attack_cancel(cx.scene, cx.crew, kite_i),
                 }
@@ -1930,8 +1986,14 @@ impl Combat {
         }
         // ccThFellowNN (50): each member's ccFellow::Main.
         let members: Vec<usize> = self.members.iter().map(|m| m.1).filter(|&m| m != kite_i && !asleep).collect();
+        let lean = kite::Pad { pow_l: x.pad.pow_l, dirc_l: x.pad.dirc_l };
+        // On Japan's first two nobody walks in the eye view.
+        let stands = t.volume.early() && kite::KiteWorld::camera_type(&mut stage) == 1;
+        let stick = (party.lead != 0 && self.player.prog_ctrl_flag == 0 && !stands)
+            .then(|| lead::Stick::read(&mut stage, &mut self.player, &lean, x.cmnd_target))
+            .flatten();
         for m in members {
-            stage.player = self.scene.chars[kite_i].pos;
+            stage.player = self.scene.chars[played].pos;
             let checks = {
                 let act = self.scene.chars[kite_i].spc_char.act_num;
                 let s = self.skills.borrow();
@@ -1964,6 +2026,7 @@ impl Combat {
                     world: &mut movement,
                     menu: true,
                     skill_check: &chk,
+                    stick,
                     out: Vec::new(),
                 };
                 fr.main(m);
@@ -2004,6 +2067,15 @@ impl Combat {
                 }
             }
         }
+        if party.lead != 0 {
+            lead::moved(&mut stage, &bounds, &mut self.scene, &self.crew, played);
+            if let Some(a) = stage.cast.get_mut(played) {
+                a.ch.pos = self.scene.chars[played].pos;
+            }
+            self.enter |= std::mem::take(&mut stage.enter);
+            let early = t.volume.early();
+            lead::camera(&mut stage, &mut self.player, &party, &self.scene, &mut self.crew, played, early);
+        }
         // The fellows' draws: where their frames left them.
         for &(_, m) in self.members.iter().filter(|m| m.1 != kite_i && !asleep) {
             let s = self.crew.spc.get(&m).copied().unwrap_or_default();
@@ -2020,7 +2092,7 @@ impl Combat {
         // An enemy a party member's hit reached picks its target again.
         let retarget = std::mem::take(&mut stage.retarget);
         // ccThEntryCtrl (64).
-        stage.player = self.scene.chars[kite_i].pos;
+        stage.player = self.scene.chars[played].pos;
         let checks = {
             let act = self.scene.chars[kite_i].spc_char.act_num;
             let s = self.skills.borrow();
@@ -2028,7 +2100,7 @@ impl Combat {
         };
         let chk = |c: usize| checks.get(c).copied().unwrap_or(0);
         let aff = AffectCtx { party: &party, menu: true, skill_check: &chk, boss: None, volume: self.data.volume };
-        let pframe = stage::PlayerFrame { bounds, player: self.scene.chars[kite_i].pos };
+        let pframe = stage::PlayerFrame { bounds, player: self.scene.chars[played].pos };
         let mut cleared = Vec::new();
         {
             let mut ai = enemy::ai::Ai {
@@ -2039,7 +2111,7 @@ impl Combat {
                     puppet_show: x.puppet_show,
                     ride: self.ride.flag,
                     active_enemies: 0,
-                    player: Some(kite_i),
+                    player: Some(played),
                     frame: &pframe,
                 },
                 rand: &mut x.gens.rand,
@@ -2071,7 +2143,7 @@ impl Combat {
                 frame: &pframe,
                 puppet_show: x.puppet_show,
                 ride: self.ride.flag,
-                player: Some(kite_i),
+                player: Some(played),
                 book_area: words,
                 inner: &mut inner,
             };
@@ -2310,11 +2382,12 @@ impl Combat {
     /// boss (66), `ccThEffect` (80), `ccThSkill` (82), `ccThParticle` (98).
     pub fn frame_from_entry(&mut self, x: &mut Tasks, fx: &mut dyn FxTasks, e: EntryDone) {
         let EntryDone { kite_i, first_show, party, annihilated, checks, ents, exps } = e;
+        let played = party.played(self.kite).unwrap_or(kite_i);
         let d = self.data.clone();
         let t = &d.t;
         let env = self.env;
         let bounds = Self::bounds(x.scene.area, x.hits);
-        let pframe = stage::PlayerFrame { bounds, player: self.scene.chars[kite_i].pos };
+        let pframe = stage::PlayerFrame { bounds, player: self.scene.chars[played].pos };
         let chk = |c: usize| checks.get(c).copied().unwrap_or(0);
         // STFROLL_VOL4 (66): the ending's staff roll, while it runs (no
         // boss is in its field). It reads no shows: they stay for the
@@ -2331,7 +2404,7 @@ impl Combat {
                 puppet_show: x.puppet_show,
                 ride: self.ride.flag,
                 active_enemies: 0,
-                player: Some(kite_i),
+                player: Some(played),
                 frame: &pframe,
             };
             // The events of the boss's hits (ccBossSkillDamage's EntryAffect
@@ -2386,7 +2459,7 @@ impl Combat {
         let mut ev = Events::new();
         self.fx_call(x, bounds, |fx, w| fx.effect(w), fx, Some((&env, &mut ev)));
         // ccThSkill (82).
-        let player = self.scene.chars[kite_i].pos;
+        let player = self.scene.chars[played].pos;
         let w2p = move |p: V4| kite::w2p_pos(&bounds, player, p).0;
         let base = flow::Frame { w2p: &w2p, anim_done: false, notes: &[], annihilated };
         // Skills::frame's walk, with an attack spell's element system run
@@ -2846,7 +2919,7 @@ impl Combat {
     ) -> (R, Vec<entry::Out>) {
         let d = self.data.clone();
         let bounds = Self::bounds(area, hits);
-        let player = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
+        let player = self.centre();
         let annihilated = self.party.annihilated(&self.scene);
         let mut stage = Stage {
             t: &d.t,
@@ -2916,7 +2989,7 @@ impl Combat {
         let t = &d.t;
         let area = scene.area;
         let bounds = Self::bounds(area, hits);
-        let player = self.kite.map_or(ee::VF0, |k| self.scene.chars[k].pos);
+        let player = self.centre();
         let game = party::ai::Game {
             in_battle,
             area,
@@ -3141,7 +3214,11 @@ impl Combat {
 
     /// Kite once `ccSPC::Reboot` built him.
     pub fn kite_ref(&self) -> Option<KiteRef<'_>> {
-        let who = self.kite?;
+        self.member_ref(self.kite?)
+    }
+
+    /// The same of any of the party's.
+    pub fn member_ref(&self, who: usize) -> Option<KiteRef<'_>> {
         Some(KiteRef {
             who,
             ch: self.scene.chars.get(who)?,

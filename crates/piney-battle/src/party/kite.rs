@@ -1376,12 +1376,37 @@ pub fn pad_lever_power(p: &mut Player, power: F, cmnd_target: bool) -> F {
 }
 
 /// 255.0, 230.0, 140.0, 1.3, 0.4, 5.0.
-const K255: F = 0x437f_0000;
-const RUN_POWER: F = 0x4366_0000;
-const K140: F = 0x430c_0000;
+pub(super) const K255: F = 0x437f_0000;
+pub(super) const RUN_POWER: F = 0x4366_0000;
+pub(super) const K140: F = 0x430c_0000;
 const WALK_MAX: F = 0x3fa6_6666;
 const K04: F = 0x3ecc_cccd;
-const K5: F = 0x40a0_0000;
+pub(super) const K5: F = 0x40a0_0000;
+
+/// A walk's share of the walking speed at a lean of `power`: all of it at
+/// 140, up to 1.3.
+pub(super) fn walk_rate(power: F) -> F {
+    let rate = div(power, K140);
+    if le(rate, WALK_MAX) { rate } else { WALK_MAX }
+}
+
+/// Where the stick points in the world: against the camera's heading, or
+/// straight away from it while the camera is being put behind him and the
+/// stick is held the way it was; leaning elsewhere ends that.
+pub(super) fn stick_heading(w: &mut dyn KiteWorld, dirc_l: F) -> i16 {
+    let mut dirc = dirc_l;
+    if let Some(reset) = w.camera_reset() {
+        let d = geom::rad2deg(reset).wrapping_sub(geom::rad2deg(dirc));
+        if (-2047..2048).contains(&d) {
+            dirc = PI;
+        } else {
+            w.clear_camera_reset();
+        }
+    }
+    let s = geom::rad2deg(add(PI, dirc));
+    let rot = w.camera_rot();
+    geom::rad2deg(rot[2]).wrapping_sub(s)
+}
 
 /// `ccPlayer::ControlMove()` (gcmn 0x00598af0): the move from the left
 /// stick; held, asleep or paralysed he does not move (returns 0). `ctrlType`
@@ -1432,27 +1457,12 @@ fn control_move_body(cx: &mut Cx, me: usize) -> i32 {
             } else {
                 cx.clear(me, RUN);
             }
-            let mut dirc = dirc_l;
-            if let Some(reset) = cx.w.camera_reset() {
-                let d = geom::rad2deg(reset).wrapping_sub(geom::rad2deg(dirc));
-                if (-2047..2048).contains(&d) {
-                    dirc = PI;
-                } else {
-                    cx.w.clear_camera_reset();
-                }
-            }
-            let s = geom::rad2deg(add(PI, dirc));
-            let rot = cx.w.camera_rot();
-            s0 = geom::rad2deg(rot[2]).wrapping_sub(s);
+            s0 = stick_heading(cx.w, dirc_l);
             let heading = geom::deg2rad(s0);
             let tsp = cx.kt.tsp;
             let s = cx.spc(me);
             let v = if !run {
-                let mut rate = div(power, K140);
-                if !le(rate, WALK_MAX) {
-                    rate = WALK_MAX;
-                }
-                s.speed_rate = rate;
+                s.speed_rate = walk_rate(power);
                 mul(s.speed_rate, mul(speed_value, tsp))
             } else {
                 mul(s.speed_rate, mul(speed_value, s.speed))
@@ -1530,7 +1540,10 @@ fn collision_test(cx: &mut Cx, me: usize) {
     let c = cx.ch(me);
     c.pos[2] = z;
     c.pos_p[2] = z;
+    // While another leads the way out is not his to take, nor the field's
+    // middle his: `lead::moved`.
     if !cx.input.dne
+        && cx.party.lead == 0
         && let Some(attr) = cx.w.hit_result()
         && attr & 0x80000 != 0
     {
@@ -1544,7 +1557,9 @@ fn collision_test(cx: &mut Cx, me: usize) {
 /// map's edge wraps round ([`w2m_pos`]) and is stood on the ground again.
 pub fn map_loop_adjust_pos(cx: &mut Cx, me: usize) {
     let mp = cx.spc(me).move_pos;
-    cx.out(Out::AddCenter { x: mp[0], y: mp[1] });
+    if cx.party.lead == 0 {
+        cx.out(Out::AddCenter { x: mp[0], y: mp[1] });
+    }
     let (pos, wrapped) = w2m_pos(&cx.input.bounds, cx.scene.chars[me].pos);
     cx.ch(me).pos = pos;
     if wrapped {
@@ -1806,8 +1821,13 @@ pub fn main(cx: &mut Cx, me: usize) {
     if first {
         set_matrix(cx, me);
     }
-    camera_pos_calc(cx, me);
-    camera_pos_set(cx, me);
+    // Not on him while another leads: `lead::camera`.
+    if cx.party.lead == 0 {
+        camera_pos_calc(cx, me);
+        camera_pos_set(cx, me);
+    } else {
+        cx.clear(me, flag::LOST_HEAD);
+    }
     anim_ctrl(cx, me);
     if !first {
         set_matrix(cx, me);
@@ -1897,10 +1917,17 @@ fn motion(cx: &mut Cx, me: usize) {
     if !cx.first() {
         lie_down(cx, me);
     }
+    // He is the middle of the player's frame (`FZeroPosition`) but while
+    // another leads, when his place in it is a member's.
+    if cx.party.lead != 0 {
+        let pos = cx.scene.chars[me].pos;
+        cx.ch(me).pos_p = World::w2p(&mut *cx.w, pos);
+    }
     let wiped = cx.party.annihilated(cx.scene);
     if wiped && !cx.early() {
         cx.clear(me, MOVE | RUN);
-    } else if cx.manual(me) || cx.cond(me, cond::CHARM) != 0 || cx.cond(me, cond::CONFUSION) != 0 {
+    } else if cx.manual(me) || cx.cond(me, cond::CHARM) != 0 || cx.cond(me, cond::CONFUSION) != 0 || cx.party.lead != 0
+    {
         to_spc(cx.scene, cx.crew, me);
         cx.ai().brains(me);
         from_spc(cx.scene, cx.crew, me);
