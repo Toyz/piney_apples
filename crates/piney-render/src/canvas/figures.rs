@@ -100,7 +100,8 @@ impl Wardrobe {
             let (tx, rx) = channel();
             let (make, name) = (self.given.make.clone()?, name.to_string());
             self.made.insert(name.clone(), Made::Soon(rx));
-            std::thread::spawn(move || tx.send(make(&name)));
+            // Nobody waits any more where the canvas is gone.
+            std::thread::spawn(move || drop(tx.send(make(&name))));
         }
         let made = self.made.get_mut(name)?;
         if let Made::Soon(rx) = made {

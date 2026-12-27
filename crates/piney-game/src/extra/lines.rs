@@ -128,7 +128,7 @@ pub(crate) fn of(v: Volume, events: &[Event], english: bool) -> piney_data::Resu
 
 impl Lines {
     /// `text`, as the disc has it, said by `speaker`.
-    fn add(&mut self, speaker: Option<String>, text: String, asked: Asked, place: impl FnOnce() -> String) {
+    fn add(&mut self, speaker: Option<String>, text: &str, asked: Asked, place: impl FnOnce() -> String) {
         let text = text.trim_end_matches('\n');
         // The American discs still hold some of Japan's, Parody Mode's above
         // all, which their font cannot draw.
@@ -151,7 +151,7 @@ impl Lines {
     fn add_said(&mut self, speaker: Option<&str>, text: &str, asked: Asked, place: impl FnOnce() -> String) {
         let own = |s: &str| on_the_disc(self.volume, read(&sjis::encode(s.trim_end_matches('\n'))));
         let (speaker, text) = (speaker.map(own), own(text));
-        self.add(speaker, text, asked, place);
+        self.add(speaker, &text, asked, place);
     }
 
     /// A record's: a help text is not said, nor is what is empty.
@@ -186,7 +186,7 @@ impl Lines {
                     let text: Vec<String> = lines.iter().map(|l| read(l.as_bytes())).collect();
                     let name = name.as_ref().map(|n| read(n.as_bytes()));
                     let place = || format!("event.{}.{table}.{n}", e.number);
-                    self.add(name, text.join("\n"), (e.number.into(), n as i32), place);
+                    self.add(name, &text.join("\n"), (e.number.into(), n as i32), place);
                 }
             }
         }

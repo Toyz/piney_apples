@@ -102,7 +102,7 @@ fn the_finer_kite_wears_what_the_rule_says() {
         };
         let story = worn(&[]);
         let (green, red) = (worn(&["on"]), worn(&["on", "outfit red"]));
-        assert!(story == if volume == Volume::Inf { green.clone() } else { red.clone() }, "{volume:?}");
+        assert!(story == *if volume == Volume::Inf { &green } else { &red }, "{volume:?}");
         assert!(apart(&green, &red) > 1000, "{volume:?}: {} pixels of an outfit", apart(&green, &red));
         let blue = worn(&["on", "outfit red", "hue 240"]);
         let pixels = |p: &[u8]| p.as_chunks::<4>().0.to_vec();

@@ -16,6 +16,9 @@ use crate::{Lights, MmatDraw, ModelDraw, Wrap, clut_of};
 /// Texture flag bit: CLAMP rather than REPEAT.
 const TEX_FLAG_CLAMP: u8 = 0x10;
 
+/// Makes the figure of a name; None logged what is wrong with it.
+type Make = dyn Fn(&str) -> Option<Figure> + Send + Sync;
+
 /// The shapes that may stand for the game's, and how one is made.
 #[derive(Clone, Default)]
 pub struct Figures {
@@ -25,7 +28,7 @@ pub struct Figures {
     pub names: Arc<HashSet<String>>,
     /// The figure of that name, read when it is first drawn, on a thread. What
     /// is wrong with one is its own to log.
-    pub make: Option<Arc<dyn Fn(&str) -> Option<Figure> + Send + Sync>>,
+    pub make: Option<Arc<Make>>,
     /// A frame waits for the figures it draws, for a shot; or draws the
     /// game's own until one is made.
     pub waits: bool,
