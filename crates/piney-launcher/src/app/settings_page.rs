@@ -68,7 +68,7 @@ pub(super) fn pad_binding(binding: Option<Key>, pressed: Buttons) -> Option<(Key
 pub(super) fn steps(t: Target) -> bool {
     match t {
         Target::Setting(k) => !is_binding(k),
-        Target::UpdateCheck | Target::Rule(_) | Target::RuleSetting(..) | Target::Mod(_) => true,
+        Target::UpdateCheck | Target::Rule(_) | Target::RuleSetting(..) => true,
         _ => false,
     }
 }
@@ -276,8 +276,8 @@ impl Launcher {
                 self.change_rule(t, step);
                 Ok(())
             }
-            Target::Mod(i) => {
-                self.switch_mod(i, step);
+            Target::SwitchMod(w) => {
+                self.switch_mod(w);
                 Ok(())
             }
             _ => Ok(()),

@@ -25,7 +25,7 @@ fn a_folder_of_models_is_read() {
     assert_eq!((kite.file.as_str(), kite.models.join(" ").as_str()), ("str0610e", "MDL_a MDL_b"));
     assert!(kite.pictures.is_empty());
     assert_eq!(models["w011+MDL_w011"].pictures["TEX_a"], "w013+TEX_b");
-    assert!(all_of(&f.0)[0].to_string().ends_with(", models"), "{}", all_of(&f.0)[0]);
+    assert!(all_of(&f.0, false)[0].to_string().ends_with(", models"), "{}", all_of(&f.0, false)[0]);
 }
 
 #[test]
@@ -54,7 +54,6 @@ fn the_cut_scenes_models_have_a_switch_each() {
     let mut switches: Vec<_> = rule.settings.iter().map(|s| s.name).collect();
     switches.sort_unstable();
     assert_eq!(switches, recipes.keys().collect::<Vec<_>>());
-    assert!(!rule.on_by_default);
 
     let asked = |lines: &[&str]| -> Vec<(String, String)> {
         let lines: Vec<_> = lines.iter().map(|l| l.to_string()).collect();

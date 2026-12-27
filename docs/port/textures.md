@@ -26,7 +26,7 @@ four times their size ([below](#sharper-without-a-mod)).
    ends; `piney-game --iso infection.iso --export-textures my-textures` does one
    disc's. It takes some ten seconds and 130 to 150 MB a part. Files that
    are there already are left as they are, so one you have worked on is safe.
-2. Make a folder in the mods folder (the launcher's **Rules** page, **Open mods
+2. Make a folder in the mods folder (the launcher's **Mods** page, **Open mods
    folder**), `green-kite`, with a `mod.toml`:
 
    ```toml
@@ -98,7 +98,7 @@ repeats one part of a texture (`REGION_REPEAT`) keeps the disc's.
 ## A pack made for PCSX2
 
 A texture pack made for the emulator PCSX2 can be turned into a mod: on the
-launcher's **Rules** page press **Add PCSX2 texture pack**, or drop the pack's
+launcher's **Mods** page press **Add PCSX2 texture pack**, or drop the pack's
 folder there. An archive has to be unpacked first. It takes some minutes for a
 large pack. Then start the game. Or on the command line:
 

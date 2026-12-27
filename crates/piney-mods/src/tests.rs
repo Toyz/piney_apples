@@ -48,16 +48,17 @@ impl Folder {
     }
 
     /// A mod `id` of one rule by that name, its script in language `ending`.
+    /// The rule is off, so that no other test's [`book`] has it.
     fn rule(&self, id: &str, ending: &str, script: &str) -> &Folder {
         let manifest = format!(
-            "api = 1\nname = \"{id}\"\n[[rule]]\nid = \"{id}\"\nname = \"{id}\"\nabout = \"a test's\"\nscript = \"s.{ending}\"\n"
+            "api = 1\nname = \"{id}\"\n[[rule]]\nid = \"{id}\"\nname = \"{id}\"\nabout = \"a test's\"\non = false\nscript = \"s.{ending}\"\n"
         );
         self.put(&format!("{id}/mod.toml"), &manifest).put(&format!("{id}/s.{ending}"), script)
     }
 
     /// Its mods, read and registered; every one sound.
     fn sound(&self) -> Vec<Mod> {
-        let mods = all_of(&self.0);
+        let mods = all_of(&self.0, false);
         for m in &mods {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
@@ -66,7 +67,7 @@ impl Folder {
 
     /// The fault of its only mod.
     fn fault(&self) -> String {
-        let mods = all_of(&self.0);
+        let mods = all_of(&self.0, false);
         assert!(mods.len() == 1 && mods[0].rules.is_empty());
         mods[0].fault.as_ref().expect("a fault").to_string()
     }
@@ -82,7 +83,7 @@ impl Drop for Folder {
 fn examples() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"));
+        let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"), false);
         let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
         assert_eq!(
             folders,
@@ -109,8 +110,10 @@ fn examples() {
     });
 }
 
-/// A book with rule `id` on and its `lines` given.
+/// A book with rule `id` on and its `lines` given. The examples are there
+/// before it, as they are on.
 fn book(id: &str, lines: &[String]) -> Book {
+    examples();
     let (mut book, mut config) = (Book::default(), Config::none_on());
     config.apply_line(&format!("rule {id} on")).unwrap();
     for l in lines {
@@ -625,7 +628,7 @@ fn nothing_else_is_in_reach() {
         let (f, id) = (Folder::new(), format!("reaches_{i}"));
         f.rule(&id, "rhai", &format!("fn desktop_entered(e) {{ this.saved = 1; {line} this.saved = 2; }}"));
         // Refused as it is read, or as it runs.
-        if all_of(&f.0)[0].fault.is_none() {
+        if all_of(&f.0, false)[0].fault.is_none() {
             let mut b = book(&id, &[]);
             assert!(told(&mut b, &entered()).is_empty());
             assert_eq!(saved(&b, &id), Value::Null, "{line}");
@@ -826,7 +829,7 @@ fn the_first_folder_has_an_id() {
     f.put("b/mod.toml", &two("only_b", "shared")).put("b/s.lua", script);
     f.put("a/mod.toml", &two("shared", "only_a")).put("a/s.lua", script);
     f.put("c/mod.toml", &two("twice", "twice")).put("c/s.lua", script);
-    let mods = all_of(&f.0);
+    let mods = all_of(&f.0, false);
     let ids: Vec<_> = mods.iter().map(|m| m.rules.iter().map(|r| r.id).collect::<Vec<_>>()).collect();
     assert_eq!(ids, [vec!["shared", "only_a"], vec![], vec![]]);
     assert_eq!(mods[1].fault.as_ref().unwrap().to_string(), "a rule shared is registered already");

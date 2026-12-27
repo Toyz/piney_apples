@@ -11,8 +11,8 @@ mod achievements_page;
 mod database;
 mod import;
 mod licenses_page;
+mod mods_page;
 mod packs;
-mod rules_page;
 mod saves;
 mod settings_page;
 mod widgets;
@@ -32,6 +32,7 @@ use gpui::{
     MouseButton, PathPromptOptions, ScrollHandle, SharedString, Task, Window, div, prelude::*, px, relative,
 };
 use import::Importer;
+use mods_page::{Part, Which};
 use piney_data::home::Places;
 use piney_data::volume::{Region, Volume};
 use piney_desktop::card::Take;
@@ -73,7 +74,7 @@ pub enum Page {
     Database,
     Achievements,
     Saves,
-    Rules,
+    Mods,
     Settings,
     Help,
     Licenses,
@@ -85,7 +86,7 @@ impl Page {
         Page::Database,
         Page::Achievements,
         Page::Saves,
-        Page::Rules,
+        Page::Mods,
         Page::Settings,
         Page::Help,
         Page::Licenses,
@@ -98,7 +99,8 @@ impl Page {
             "database" => Some(Page::Database),
             "achievements" => Some(Page::Achievements),
             "saves" => Some(Page::Saves),
-            "rules" => Some(Page::Rules),
+            // Its name up to 0.1.18.
+            "mods" | "rules" => Some(Page::Mods),
             "settings" => Some(Page::Settings),
             "help" => Some(Page::Help),
             "licenses" => Some(Page::Licenses),
@@ -112,7 +114,7 @@ impl Page {
             Page::Database => "Database",
             Page::Achievements => "Achievements",
             Page::Saves => "Saves",
-            Page::Rules => "Rules",
+            Page::Mods => "Mods",
             Page::Settings => "Settings",
             Page::Help => "Logs and help",
             Page::Licenses => "Licenses",
@@ -225,12 +227,17 @@ enum Target {
     DbMore,
     /// The Saves page: the pad's presses go to its own model.
     SaveEditor,
-    /// The Rules page: a rule's switch, one of its own settings (rule,
-    /// setting, by their places), a mod's switch, Reset to defaults, a texture
-    /// pack made a mod of, and the mods' folder.
+    /// The Mods page: a mod opened, its switch, its settings' Reset and its
+    /// folder, back to all of them; a rule's switch, one of its own settings
+    /// (rule, setting, by their places); every rule's Reset to defaults, a
+    /// texture pack made a mod of, and the mods' folder.
+    OpenMod(Which),
+    SwitchMod(Which),
+    ResetMod(Which),
+    ModFolder(Which),
+    ModsBack,
     Rule(u8),
     RuleSetting(u8, u8),
-    Mod(u8),
     RulesReset,
     AddPack,
     OpenMods,
@@ -294,14 +301,15 @@ enum Block {
     SaveTop,
     SaveRow(u16),
     SaveFoot,
-    /// The Rules page: its note, a rule, a rule's own setting, the cheats'
-    /// heading, the mods' and a mod.
-    RulesNote,
+    /// The Mods page: its note, a part's heading and a mod's card; or the one
+    /// that is open, with the way back over it, and its rules and settings.
+    ModsNote,
+    ModsPart(Part),
+    ModCard(Which),
+    ModsBack,
+    ModHead(Which),
     Rule(u8),
     RuleSetting(u8, u8),
-    Cheats,
-    Mods,
-    Mod(u8),
     /// The Licenses page: its note, the licences' shares, the search, the
     /// list, the chosen project and its licence in pieces.
     LicNote,
@@ -410,6 +418,8 @@ pub struct Launcher {
     save_page: SavePage,
     /// The mods switched off, by their ids.
     mods_off: BTreeSet<String>,
+    /// The mod whose own view the Mods page shows.
+    mod_open: Option<Which>,
     scroll: ScrollHandle,
     /// The Settings section last jumped to, and the page's scroll that
     /// put it at the top: it stays marked until the page moves.
@@ -503,6 +513,7 @@ impl Launcher {
             importer: None,
             save_page: SavePage::default(),
             mods_off: BTreeSet::new(),
+            mod_open: None,
             scroll: ScrollHandle::new(),
             jumped: None,
             side_scroll: ScrollHandle::new(),
@@ -1046,9 +1057,9 @@ impl Launcher {
                 b.extend(banner);
                 b.extend(self.save_blocks());
             }
-            Page::Rules => {
+            Page::Mods => {
                 b.extend(banner);
-                b.extend(self.rules_blocks());
+                b.extend(self.mods_blocks());
             }
             Page::Settings => {
                 b.extend(banner);
@@ -1108,12 +1119,13 @@ impl Launcher {
             | Block::DbMore => self.database_targets(b),
             Block::SaveTop => vec![Target::SaveEditor],
             Block::SaveRow(_) | Block::SaveFoot => vec![],
-            Block::RulesNote
-            | Block::Cheats
+            Block::ModsNote
+            | Block::ModsPart(_)
+            | Block::ModCard(_)
+            | Block::ModsBack
+            | Block::ModHead(_)
             | Block::Rule(_)
-            | Block::RuleSetting(..)
-            | Block::Mods
-            | Block::Mod(_) => self.rules_targets(b),
+            | Block::RuleSetting(..) => self.mods_targets(b),
             Block::LicNote
             | Block::LicShares
             | Block::LicSearch
@@ -1150,9 +1162,10 @@ impl Launcher {
             return Focus::On(first_ready.map_or(Target::AddDiscs, Target::Volume));
         }
         let (rows, lens) = self.grid();
-        // Settings and Rules: the first row, not a Reset.
-        let first_row = rows.iter().flatten().find(|t| matches!(t, Target::Setting(_) | Target::Rule(_)));
-        if let (Page::Settings | Page::Rules, Some(&t)) = (self.page, first_row) {
+        // Settings and Mods: the first row, not a Reset or the way back.
+        let row = |t: &&Target| matches!(t, Target::Setting(_) | Target::OpenMod(_) | Target::SwitchMod(_));
+        let first_row = rows.iter().flatten().find(row);
+        if let (Page::Settings | Page::Mods, Some(&t)) = (self.page, first_row) {
             return Focus::On(t);
         }
         match nav::clamp(&lens, (0, 0)) {
@@ -1187,6 +1200,7 @@ impl Launcher {
         self.confirm_reset = None;
         self.binding = None;
         self.jumped = None;
+        self.mod_open = None;
         self.scroll.scroll_to_item(0);
         match page {
             Page::Database => self.open_database(),
@@ -1275,6 +1289,7 @@ impl Launcher {
             }
             (Focus::On(t), a) if self.page == Page::Database && self.db_act(t, a) => {}
             (Focus::On(t), a) if self.page == Page::Licenses && self.licenses_act(t, a) => {}
+            (Focus::On(_), Action::Back) if self.close_mod() => {}
             (Focus::On(_), Action::Back) => self.focus = Focus::Pages,
             (Focus::On(t), Action::Choose) => self.activate(t, true, window, cx),
             (Focus::On(t), Action::Left | Action::Right) if settings_page::steps(t) => {
@@ -1374,7 +1389,13 @@ impl Launcher {
             },
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
             Target::Rule(_) | Target::RuleSetting(..) => self.change_rule(t, None),
-            Target::Mod(i) => self.switch_mod(i, None),
+            Target::OpenMod(w) => self.open_mod(w),
+            Target::SwitchMod(w) => self.switch_mod(w),
+            Target::ResetMod(w) => self.reset_mod(w),
+            Target::ModFolder(w) => self.open_mod_folder(w, cx),
+            Target::ModsBack => {
+                self.close_mod();
+            }
             Target::RulesReset => self.reset_rules(),
             Target::AddPack if self.pack_can_be_added() => self.system_dialog(Dialog::TexturePack, cx),
             Target::AddPack => {}
@@ -1884,7 +1905,7 @@ impl Launcher {
                     .child("A  choose")
                     .child("B  back")
                     .children(
-                        matches!(self.page, Page::Settings | Page::Saves | Page::Rules)
+                        matches!(self.page, Page::Settings | Page::Saves | Page::Mods)
                             .then_some("Left / Right  change"),
                     )
                     .child("L1 / R1  pages")
@@ -1967,12 +1988,13 @@ impl Launcher {
             | Block::DbEntry(_)
             | Block::DbMore => self.database_view(b, cx),
             Block::SaveTop | Block::SaveRow(_) | Block::SaveFoot => self.save_block_view(b, cx),
-            Block::RulesNote => self.rules_note(cx),
+            Block::ModsNote => self.mods_note(cx),
+            Block::ModsPart(p) => self.mods_part(p, cx),
+            Block::ModCard(w) => self.mod_card(w, cx),
+            Block::ModsBack => self.mods_back(cx),
+            Block::ModHead(w) => self.mod_head(w, cx),
             Block::Rule(i) => self.rule_row(i, cx),
             Block::RuleSetting(i, j) => self.rule_setting_row(i, j, cx),
-            Block::Cheats => rules_page::cheats_heading(),
-            Block::Mods => self.mods_heading(cx),
-            Block::Mod(i) => self.mod_row(i, cx),
             Block::LicNote
             | Block::LicShares
             | Block::LicSearch
@@ -2787,7 +2809,7 @@ impl Render for Launcher {
             })
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| match paths.paths() {
                 _ if this.unwritable.is_some() => {}
-                [dir] if this.page == Page::Rules && dir.is_dir() => this.add_pack(dir),
+                [dir] if this.page == Page::Mods && dir.is_dir() => this.add_pack(dir),
                 paths => this.add_paths(paths.to_vec(), cx),
             }))
             .drag_over::<ExternalPaths>(|s, _, _, _| s.border_2().border_color(theme::focus()))
@@ -2824,8 +2846,8 @@ mod tests {
         assert_eq!(Page::Library.moved(1), Page::Database);
         assert_eq!(Page::Database.moved(1), Page::Achievements);
         assert_eq!(Page::Achievements.moved(1), Page::Saves);
-        assert_eq!(Page::Saves.moved(1), Page::Rules);
-        assert_eq!(Page::Rules.moved(1), Page::Settings);
+        assert_eq!(Page::Saves.moved(1), Page::Mods);
+        assert_eq!(Page::Mods.moved(1), Page::Settings);
         assert_eq!(Page::Help.moved(1), Page::Licenses);
         assert_eq!(Page::Licenses.moved(1), Page::Licenses);
         assert_eq!(Page::Library.moved(-1), Page::Library);

@@ -216,7 +216,7 @@ and its save editor knows the items they added, from its next start on.
 A line that does not fit, a price of `"cheap"` or a foe of a row that is not there, is
 left out and the rest holds; the log (`piney-apples-data/logs`) names the mod, the file,
 the place and what it wants. A file that is not TOML, or names a table there is not,
-is a fault of the mod, told on the Rules page.
+is a fault of the mod, told on the Mods page.
 
 **A number that leads somewhere has to lead somewhere.** A foe that uses skill 9000, an
 area whose foe is row 5000, a model that is not on the disc: the port takes it as the

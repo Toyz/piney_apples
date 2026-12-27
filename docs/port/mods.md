@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808
+covers: crates/piney-mods (load, load_to_show, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827
 ---
 
 # Mods
@@ -11,8 +11,8 @@ worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 7
 Not the game's. A **mod** is a folder with a few text files in it that adds
 **rules** to piney apples: small scripts that are told when something happens
 in the game and answer with something to do. They stand beside the bundled
-rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
-switch them on, and work the same way in every volume. A mod can also bring
+rules ([rules.md](rules.md)) on the launcher's Mods page, and work the same way in
+every volume. A mod can also bring
 **textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
 **models**, others in place of the game's own ([models.md](models.md)),
 **sounds**, recordings played in place of its music and voices
@@ -30,7 +30,7 @@ do the same things; take the one you know. The Lua is
 
 ## A first mod
 
-1. Open the launcher's **Rules** page and press **Open mods folder**. It is
+1. Open the launcher's **Mods** page and press **Open mods folder**. It is
    `piney-apples-data/mods`, beside the program.
 2. Make a folder in it, `trap-saver`, with two files.
 
@@ -60,8 +60,7 @@ function operate(e)
 end
 ```
 
-3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
-   and play.
+3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
 
 Eleven more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
@@ -88,23 +87,23 @@ of the pen is told.
 | `id` | what other mods call it: letters, digits, `-` and `_`. Its folder's name if left out |
 | `needs` | the ids of the mods it does not work without, `["words-library"]`. It is loaded after them, and not at all without them |
 | `after` | the ids of those it is loaded after where they are there |
-| `version`, `author`, `about` | shown over its rules; may be left out |
+| `version`, `author`, `about` | shown with its name; may be left out |
 
 A folder `textures` beside it holds the mod's pictures
 ([textures.md](textures.md)), a folder `sounds` its recordings
 ([sounds.md](sounds.md)), a folder `text` its translations
 ([text.md](text.md)), a folder `tables` what it changes in the game's tables
-([tables.md](tables.md)). A file `icon.png` is shown beside its name on the Rules page
+([tables.md](tables.md)). A file `icon.png` is shown beside its name on the Mods page
 ([icons.md](icons.md#the-mods)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders, or scripts for other mods to use:
 
 | in a `[[rule]]` | |
 | --- | --- |
 | `id` | its name in `settings.toml`, at the console and in saves: one word, no other rule's. Do not change it later |
-| `name`, `about` | its row on the Rules page |
+| `name`, `about` | its row in the mod's own view, where the mod has several rules; a mod of one rule has the line under its own `about` |
 | `script` | its file, in the mod's folder. Two rules may share one |
-| `on` | `true` for a rule that is on until switched off; `false` if left out |
-| `cheat` | `true` for a rule that makes the game easier than it was made to be: its row on the Rules page says that it is a cheat. `false` if left out |
+| `on` | `false` for a rule that is off until the player switches it on. A mod put into the mods folder is on otherwise |
+| `cheat` | `true` for a rule that makes the game easier than it was made to be: the mod's own view says that it is a cheat. `false` if left out |
 | `carries` | `true` if what it remembers goes on when a save is carried into the next volume |
 
 A rule may have settings, each a `[[rule.setting]]` under it, with a `name` (one
@@ -387,7 +386,7 @@ the log says so.
 | `break_protects()` | anywhere | every foe's Protect is broken for a minute, so that Data Drain takes them |
 | `go_town(n)` | anywhere | the party goes to this Root Town, 0 to 4, as soon as the player could open PERSONAL |
 | `go_area(a, b, c)` | anywhere | likewise to the area these three keywords, by their numbers, make on the server they are on |
-| `switch_rule(id, on)` | anywhere | a rule switched on or off, the port's or a mod's, from the next frame on and as the launcher's Rules page would keep it |
+| `switch_rule(id, on)` | anywhere | a rule switched on or off, the port's or a mod's, from the next frame on and as the launcher's Mods page would keep it |
 | `set_rule(id, name, value)` | anywhere | a setting of a rule, likewise: `true` or `false`, a whole number, or a choice's name |
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
@@ -456,13 +455,14 @@ order; where two rules answer with the same action (a name's colour), the later
 one holds. To change the order, rename the folder: `10-colours`, `20-more-colours`.
 
 A mod with anything wrong in it is not loaded at all, none of its rules. The
-Rules page says which and why, and so does the log: a line of the manifest, a line of
+Mods page says which and why, and so does the log: a line of the manifest, a line of
 the script, a rule whose id another has already.
 
-Each mod has a **switch** of its own on the Rules page. Off, nothing of it is loaded,
+Each mod has one **switch** on the Mods page. Off, nothing of it is loaded,
 its textures, sounds, texts and tables neither, from the next start of a game on; those that
 need it are not loaded then either, and say so. Which are off is in the file `.off` in
-the mods folder.
+the mods folder. A mod with several rules has a switch for each in its own view as well:
+with all of them off the mod's shows off too, and switching it on switches them all on.
 
 The settings of a mod that is taken away or switched off stay in `settings.toml`, and
 what it remembered stays with the save, for when it comes back. Its mails stay too.

@@ -2,7 +2,7 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, Character, Stat, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, Member, StorageListed, ShopListed, Shop, Ware, TownsListed, MusicChosen, Music, ScreenDrawn, Seen, MenuOpened, MenuAnswered, FoesChosen, PortalOpened, Holds, ItemSold, ItemUsed, Foe, FightBegan, FightEnded, MemberFell, MemberRevived, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, StoryEnded, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note, Way), piney_rules::screen, piney_rules::menu, piney_rules::put, piney_rules::book (Book, Deed, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), AreaMode::rules_screen (the ScreenDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, Character, Stat, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, Member, StorageListed, ShopListed, Shop, Ware, TownsListed, MusicChosen, Music, ScreenDrawn, Seen, MenuOpened, MenuAnswered, FoesChosen, PortalOpened, Holds, ItemSold, ItemUsed, Foe, FightBegan, FightEnded, MemberFell, MemberRevived, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, StoryEnded, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note, Way), piney_rules::screen, piney_rules::menu, piney_rules::put, piney_rules::book (Book, Deed, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), AreaMode::rules_screen (the ScreenDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Mods page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
 worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800, 801, 802, 805
 ---
 
@@ -80,7 +80,7 @@ A rule keeps nothing between calls; everything it remembers is its
 | `id` | the key of its state, its switch and its settings (`dungeons_remember`) |
 | `name`, `about` | for the Settings page and the console's `rules` |
 | `on_by_default` | its switch when the player has not set it |
-| `cheat` | whether it makes the game easier than it was made to be. Nothing in the port treats such a rule another way; the Rules page has them under a heading of their own and the console's `rules` says so |
+| `cheat` | whether it makes the game easier than it was made to be. Nothing in the port treats such a rule another way; the Mods page has them under a heading of their own and the console's `rules` says so |
 | `carries` | whether its state goes with a save CONVERT carries into the next volume |
 | `hooks` | the hooks it listens to; it hears no other |
 | `settings` | its own settings (below) |
@@ -398,9 +398,9 @@ holds (`Legacy::unclaimed`), and Old Worlds claims 511.
 
 ## Switches and settings
 
-- **The launcher's Rules page** ([launcher.md](launcher.md), Rules)
-  lists every rule from its manifest with its switch and its own
-  settings, written as the lines below. The Gameplay rows 0.1.13 and
+- **The launcher's Mods page** ([launcher.md](launcher.md), Mods)
+  has every rule from its manifest, a mod to the player, with its switch and
+  its own settings, written as the lines below. The Gameplay rows 0.1.13 and
   0.1.14 had for two rules (`no_cheese_dungeons`, `old_worlds_mail`) are
   read as their rules' lines and rewritten so
   (`piney_game::settings::RULE_ALIASES`).
@@ -437,7 +437,7 @@ with:
    no sidecar is made for it.
 3. Mail: give each mail a key of the rule's own and `Deliver` it; the
    book finds the slot. `MarkRead` by key.
-4. Add it to `bundled::ALL` (or `register` it): the Rules page, the
+4. Add it to `bundled::ALL` (or `register` it): the Mods page, the
    settings lines, the console and the pad log have it and its settings
    from the manifest.
 5. Tests: the rule's own unit tests on the book (no disc: hand it views),

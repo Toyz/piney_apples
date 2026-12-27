@@ -26,7 +26,7 @@ to come, in the order it is built. One worklog entry a step.
 2. **Mods of several files** (worklog 806). A script in parts (`require` in Lua, `import` in
    Rhai) within the mod's folder; tables of the mod's own (`read("foes.toml")`, TOML
    or JSON); what a mod needs of another (`needs`) and goes after (`after`); a mod
-   as one `.zip` in the folder; each mod with a switch of its own on the Rules page.
+   as one `.zip` in the folder; each mod with a switch of its own on the Mods page.
 3. **The game's tables** (worklog 807, 822). A folder `tables` with TOML that names a value by its
    place, `[battle.item_r.0]` `price = 5`: every number, switch and list the port
    reads of the disc (items, weapons, foes, bosses, skills, levels, shops, keywords,
@@ -71,7 +71,7 @@ only while the keyboard or a pad is played with. The port brings no such mod.
 
 Another, done: **icons of a mod's own** ([icons.md](../docs/port/icons.md)): a mail's
 sender, an item on every page, a row of a menu, a line at the side of the screen, and the
-mod itself on the launcher's Rules page.
+mod itself on the launcher's Mods page.
 
 Another, done: **voices for lines that have none** ([voices.md](../docs/port/voices.md)),
 asked for by a player for the people in the Root Towns. A recording for a line of text is

@@ -12,7 +12,7 @@ Not the game's. A [mod](mods.md) can have its own pictures where the game shows 
 one: the sender's beside a mail, one before an item's name, one before a row of its menu
 or a line at the side of the screen. They are pictures of its `textures` folder
 ([textures.md](textures.md)), PNG of any size, asked for by their names. And the mod
-itself can have one on the launcher's Rules page.
+itself can have one on the launcher's Mods page.
 
 | where | how | its shape |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ itself can have one on the launcher's Rules page.
 | an item, on every page that shows an icon beside its name | `icon("NAME")` at `item_named` | 14 x 16 |
 | a row of a menu of its own, or its row in PERSONAL or OPTION | `icon = "NAME"` in the row ([menus.md](menus.md#menu)) | 14 x 16 |
 | a line at the side of the screen | `note_icon("NAME", text)` | 14 x 16 |
-| the mod, beside its name on the Rules page | a file `icon.png` beside its `mod.toml` | square |
+| the mod, beside its name on the Mods page | a file `icon.png` beside its `mod.toml` | square |
 
 Draw them larger than that and keep the shape: four times the size, 240 x 256 for a
 sender or 56 x 64 for an item, is sharp on a large screen. A name is good for all

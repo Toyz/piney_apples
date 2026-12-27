@@ -1,5 +1,5 @@
 -- The other cheats, the port's and other mods': rules with a switch and settings,
--- as the launcher's Rules page has them, and kept as it keeps them.
+-- as the launcher's Mods page has them, and kept as it keeps them.
 local page = {}
 
 -- A number's list has about so many rows.

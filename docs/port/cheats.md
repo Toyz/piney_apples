@@ -23,7 +23,7 @@ opens a list in the game's window, by the pad like any menu. Circle goes back a 
 | Keywords | each word of the Chaos Gate, or all of them |
 | Foes, boxes, portals | fell every foe, break every Protect for a minute, and put a box, a trapped one, a portal or any foe before Kite. Nothing in a town |
 | Go somewhere | the five Root Towns, or the area any three keywords make on this server |
-| Other cheats | the rules that are cheats, the port's and other mods': switched and set as on the launcher's Rules page, and kept |
+| Other cheats | the rules that are cheats, the port's and other mods': switched and set as on the launcher's Mods page, and kept |
 | Gold, Infection | more of the one, and what the other is from now on |
 
 What it gives and changes is the save's from then on, and goes into the next volume with

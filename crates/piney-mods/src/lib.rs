@@ -29,6 +29,7 @@ mod room;
 mod rules;
 mod script;
 mod shipped;
+mod shown;
 mod signs;
 mod sounds;
 mod switches;
@@ -111,7 +112,8 @@ pub struct Mod {
     /// The shapes it has for the game's models (docs/port/models.md),
     /// likewise.
     pub models: Models,
-    /// Switched off ([`switch`]): nothing of it is loaded.
+    /// Switched off ([`switch`]): nothing of it is loaded, though
+    /// [`load_to_show`] has its rules.
     pub off: bool,
     pub fault: Option<Fault>,
 }
@@ -160,8 +162,19 @@ static LOADED: OnceLock<Vec<Mod>> = OnceLock::new();
 /// it): once for a run of the program, before anything asks which rules there
 /// are.
 pub fn load(dir: &Path) -> &'static [Mod] {
+    loaded_once(dir, false)
+}
+
+/// As [`load`], for a program that shows the mods and plays no game: one that
+/// is switched off has its rules too, their names and settings to be shown and
+/// set, though they do nothing.
+pub fn load_to_show(dir: &Path) -> &'static [Mod] {
+    loaded_once(dir, true)
+}
+
+fn loaded_once(dir: &Path, to_show: bool) -> &'static [Mod] {
     LOADED.get_or_init(|| {
-        let mods = all_of(dir);
+        let mods = all_of(dir, to_show);
         for m in &mods {
             match m.fault {
                 None => tracing::info!("{m}"),
@@ -195,7 +208,7 @@ pub fn for_textures(dir: &Path, name: &str, about: &str) -> std::io::Result<Path
 
 /// The mods of `dir`, folders and packed ones, each read and its rules
 /// registered. A name that begins with a dot is left alone.
-fn all_of(dir: &Path) -> Vec<Mod> {
+fn all_of(dir: &Path, to_show: bool) -> Vec<Mod> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let named = |e: std::fs::DirEntry| e.file_name().into_string().ok().filter(|n| !n.starts_with('.'));
     let names: Vec<String> = entries.filter_map(|e| named(e.ok()?)).collect();
@@ -206,9 +219,17 @@ fn all_of(dir: &Path) -> Vec<Mod> {
     let read = all.into_iter().map(|(folder, at)| Reading::of(folder, at.map(Source::Folder), &off)).collect();
     let mut files = BTreeMap::new();
     let mut mods: Vec<Mod> = Vec::new();
-    for r in in_order(read) {
+    let mut off = Vec::new();
+    for mut r in in_order(read) {
         let twice = mods.iter().any(|m| m.id == r.m.id);
+        if let Some(said) = r.said.as_mut().filter(|_| to_show && r.m.off && !twice) {
+            off.push((mods.len(), std::mem::take(&mut said.rule)));
+        }
         mods.push(r.loaded(&mut files, twice));
+    }
+    // After all that are on: an id both have is the other's.
+    for (at, rules) in off {
+        mods[at].rules = shown::registered(rules).unwrap_or_default();
     }
     mods
 }

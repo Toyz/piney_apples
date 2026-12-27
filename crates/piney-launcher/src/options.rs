@@ -1,7 +1,7 @@
 //! The Settings page's game settings: piney-game's one table
 //! (`piney_game::settings`), read from and written to the `settings.toml`
 //! the game reads, by the same code. A change writes its one line; the
-//! game's own lines and a player's notes stay as they were. The Rules
+//! game's own lines and a player's notes stay as they were. The Mods
 //! page's switches and settings are the file's `rule.` lines.
 
 use std::path::PathBuf;
@@ -37,6 +37,18 @@ impl Options {
         let line = (format!("rule.{}.{name}", m.id), Some(v.to_string()));
         self.rules.settings.entry(m.id.to_string()).or_default().insert(name.to_string(), v);
         piney_game::settings::store_rules(&self.path, &[line])
+    }
+
+    /// Whether a setting of rule `m`'s own is given.
+    pub fn rule_is_set(&self, m: &Manifest) -> bool {
+        self.rules.settings.get(m.id).is_some_and(|s| !s.is_empty())
+    }
+
+    /// Rule `m`'s own settings back to their defaults, their lines taken out.
+    pub fn reset_rule_settings(&mut self, m: &Manifest) -> std::io::Result<()> {
+        let set = self.rules.settings.remove(m.id).unwrap_or_default();
+        let lines: Vec<_> = set.keys().map(|name| (format!("rule.{}.{name}", m.id), None)).collect();
+        piney_game::settings::store_rules(&self.path, &lines)
     }
 
     /// Whether every rule is at its default.
@@ -169,7 +181,7 @@ mod tests {
         assert_eq!(o.bind(Key::KeyLeftStickUp, Value::Key(None)).unwrap(), None, "already none");
         assert_eq!(o.bind(Key::KeyCircle, Value::Key(None)).unwrap(), None);
         assert_eq!(Options::load(o.path.clone()).get(Key::KeyCircle), Value::Key(None));
-        // The Rules page's switches and settings: written as rule lines,
+        // The Mods page's switches and settings: written as rule lines,
         // read back, reset.
         let fw = &piney_rules::bundled::fortune_wire::MANIFEST;
         assert!(o.rules_default() && !o.rules.is_on(fw));
@@ -178,9 +190,16 @@ mod tests {
         o.set_rule_setting(hints, "by", stats.clone()).unwrap();
         let back = Options::load(o.path.clone());
         assert!(back.rules.is_on(fw) && !back.rules_default());
-        assert_eq!(back.rules.setting(hints, "by"), Some(stats));
+        assert_eq!(back.rules.setting(hints, "by"), Some(stats.clone()));
         assert_eq!(back.get(Key::MainVolume), Value::Int(200), "the settings kept");
+        // One rule's settings reset: its switch and the others stay.
         let mut o = back;
+        assert!(o.rule_is_set(hints) && !o.rule_is_set(fw));
+        o.set_rule(hints, true).unwrap();
+        o.reset_rule_settings(hints).unwrap();
+        let mut o = Options::load(o.path.clone());
+        assert!(!o.rule_is_set(hints) && o.rules.is_on(hints) && o.rules.is_on(fw));
+        o.set_rule_setting(hints, "by", stats).unwrap();
         o.reset_rules().unwrap();
         let back = Options::load(o.path.clone());
         assert!(back.rules_default() && !back.rules.is_on(fw));

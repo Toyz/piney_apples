@@ -67,7 +67,7 @@ fn kite(s: &Session) -> Character {
 
 #[test]
 fn the_cheat_mod_does_what_it_says() {
-    piney_mods::load_shipped();
+    crate::test_mods::load();
     for disc in ["infection", "infection-jp", "quarantine", "outbreak-jp"] {
         let Some((mut s, _)) = new_game_in_field(disc) else { continue };
         let v = volume_of(&s.env.iso);

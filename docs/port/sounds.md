@@ -29,7 +29,7 @@ touched, and one mod serves every volume, in either
    370 MB. Files that are there already are left as they are, so one you have
    worked on is safe. `--voice jp` exports the Japanese voices, `--sound modern`
    the music as that plays it.
-2. Make a folder in the mods folder (the launcher's **Rules** page, **Open mods
+2. Make a folder in the mods folder (the launcher's **Mods** page, **Open mods
    folder**), `my-town`, with a `mod.toml`:
 
    ```toml

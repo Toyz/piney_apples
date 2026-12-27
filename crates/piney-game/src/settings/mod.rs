@@ -455,7 +455,7 @@ fn text(old: &str, changes: &[(Key, Option<Value>)], rule_changes: &[(String, Op
         }
     }
     if !rules.is_empty() {
-        out.push_str("\n# Rules (the launcher's Rules page; docs/port/rules.md)\n");
+        out.push_str("\n# Rules (the launcher's Mods page; docs/port/rules.md)\n");
         for (_, l) in rules {
             out.push_str(&l);
             out.push('\n');

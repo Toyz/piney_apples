@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Mods page: app/mods_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800, 827
 ---
 
 # piney-apples, the player's launcher
@@ -631,47 +631,60 @@ The page reads `achievements.json`, and reads it again when the game has written
 it, so it moves while the game runs. A file it cannot read is said in place of the
 count.
 
-## Rules
+## Mods
 
-The **Rules** page (`app/rules_page.rs`, `--page rules`, between Saves and
-Settings) lists every rule the game knows (`piney_rules::all()`), the bundled
-ones first, from its manifest: a row each with its name, its line
-and its switch, then, set in under it, a row per setting of its own: a switch,
-a number between two arrows, or a choice's names side by side, by the widgets of
-the Settings page. Left and Right step it, A goes round, a click sets it. While the
-rule is off its settings are quieter, and can be set all the same. They are the
-`rule.ID = on|off` and
-`rule.ID.SETTING = VALUE` lines of `settings.toml` (`Options::set_rule`,
-`set_rule_setting`, `piney_game::settings::store_rules`), which the game
-reads as it starts ([rules.md](rules.md)); a note says a change takes effect
-the next time a game starts. **Reset to defaults** (shown while any rule is
-set) takes every rule's line out. Like the game's settings the rows wait
-while a game runs. After the bundled rules is **Cut scene models**, a mod the
-port brings ([models.md](models.md#cut-scene-models)). The page replaced the Gameplay rows Dungeons remember
-and Helba's mail had in 0.1.13 and 0.1.14.
+The **Mods** page (`app/mods_page.rs`, `--page mods`, between Saves and
+Settings; `--page rules`, its name up to 0.1.18, is taken too) has every rule the
+game knows and every mod, a card each: its picture or the first letter of its name,
+bright while it is on, its name, version and author, its line, how many settings it has,
+and one switch. To the player a bundled rule is a mod like any. A click on a card, or
+A on the pad, opens the mod's own view; the switch is beside it (Right on the pad).
+There are three parts:
 
-Under **Cheats** is first **Cheats in PERSONAL**, the other mod the port brings
-([cheats.md](cheats.md)), then the bundled rules that make the game easier than
-it was made to be (`Manifest::cheat`), or harder: rows like the others. A mod's
-says "A cheat." in its line and stays with its mod.
+- **Yours**, the mods of the player's mods folder ([mods.md](mods.md)), read as the
+  launcher starts, with **Open mods folder** (`piney-apples-data/mods`, made when it is
+  not there) and **Add PCSX2 texture pack**. A mod that could not be loaded says "Not
+  loaded:" and why in place of its line.
+- **Bundled**, the rules the port brings and **Cut scene models**
+  ([models.md](models.md#cut-scene-models)).
+- **Cheats**, what makes the game easier than it was made to be, or harder
+  (`Manifest::cheat`): **Cheats in PERSONAL** first, the other mod the port brings
+  ([cheats.md](cheats.md)), then the rules. A cheat of a player's own mod stays under Yours, and
+  its own view says that it is one.
 
-Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
-read as the launcher starts: **Open mods folder**
-(`piney-apples-data/mods`, made when it is not there), then each mod with its
-name, version, author and line over its rules' rows, and its picture beside them where
-it has one ([icons.md](icons.md#the-mods)). One that brings textures
-([textures.md](textures.md)), sounds ([sounds.md](sounds.md)) or translations
-([text.md](text.md)) says so in a line of its own. A mod that could not be
-loaded says "Not loaded:" and why in their place.
+A mod's own view has the mod's picture, what it says of itself, what it brings beside
+its rules (textures, models, sounds, tables, a translation), its switch, the way to
+its folder, and its settings, a row each: a switch, a number between two arrows, or a
+choice's names side by side, by the widgets of the Settings page. Left and Right step
+one, A goes round, a click sets it. While the mod is off they are quieter, and can be set
+all the same. A mod of several rules has a row for each, with a switch, over its
+settings. **Reset to defaults** in it (shown while one is set) puts back its settings and
+leaves its switch. **All mods**, or B, goes back to the list, to the card it was opened from.
 
-**Add PCSX2 texture pack** beside it asks for a pack's folder and makes a mod
+The switch of a mod of the folder is two things in one (`Launcher::switch_mod`): the mod's
+own (`piney_mods::switch`, the file `.off`), without which nothing of it is loaded, and
+its rules'. It shows on while the mod is not off and one of its rules is on, or it has
+none. Switched on, it switches its rules on only if none of them was. So that one that is off
+can be shown with its settings, the launcher registers its rules from their manifests alone
+(`piney_mods::load_to_show`); the game never does.
+
+The switches and settings are the `rule.ID = on|off` and `rule.ID.SETTING = VALUE` lines
+of `settings.toml` (`Options::set_rule`, `set_rule_setting`,
+`piney_game::settings::store_rules`), which the game reads as it starts
+([rules.md](rules.md)); a note says a change takes effect the next time a game starts.
+**Reset to defaults** beside it (shown while any rule is set) takes every rule's line
+out. Like the game's settings the switches wait while a game runs.
+
+**Add PCSX2 texture pack** asks for a pack's folder and makes a mod
 of it ([textures.md](textures.md#a-pack-made-for-pcsx2)); a folder dropped on the
 page does the same. The game's process does it (`job::Converting`: game mode with
 `--convert-textures`), with the build of the region shown. How far it is stands
-under the heading, read from its log, and then what it did or why it did not.
+under the heading Yours, read from its log, and then what it did or why it did not.
 Play and the build wait until it is done, and the Library page says so.
 
-![The Rules page: the rules with their switches, and Upgrade hints' three settings under it, going by stats, the pad's focus on Lesser pieces too](../images/launcher/rules.png)
+![The Mods page: a card for each mod with its switch, small quest and map portals under Yours](../images/launcher/mods.png)
+
+![A mod's own view: Upgrade hints with its three settings](../images/launcher/mod.png)
 
 ## Importing PCSX2 saves
 

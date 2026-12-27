@@ -4,7 +4,7 @@
 
 use std::path::{Component, Path};
 
-use piney_rules::{Choice, Kind, Setting};
+use piney_rules::{Choice, Kind, Manifest, Setting};
 use serde::Deserialize;
 
 use crate::{API, Fault, MANIFEST};
@@ -42,9 +42,9 @@ pub(crate) struct SaidRule {
     pub name: String,
     pub about: String,
     pub script: String,
-    /// On until the player says otherwise.
-    #[serde(default)]
-    pub on: bool,
+    /// On until the player says otherwise: so a mod put into the folder is,
+    /// if it says nothing.
+    pub on: Option<bool>,
     /// It makes the game easier than it was made.
     #[serde(default)]
     pub cheat: bool,
@@ -138,6 +138,25 @@ pub(crate) fn text_of(dir: &Path, file: &str) -> Result<String, Fault> {
 /// Text the registry holds for as long as the program runs.
 pub(crate) fn kept(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
+}
+
+impl SaidRule {
+    /// What the registry is told of it, its hooks still to be found; `folder`
+    /// if its mod is one of the player's folder.
+    pub(crate) fn kept(self, folder: bool) -> Result<&'static mut Manifest, Fault> {
+        let id = kept(self.id);
+        let settings = self.setting.into_iter().map(|s| s.kept(id)).collect::<Result<Vec<_>, _>>()?;
+        Ok(Box::leak(Box::new(Manifest {
+            id,
+            name: kept(self.name),
+            about: kept(self.about),
+            on_by_default: self.on.unwrap_or(folder),
+            cheat: self.cheat,
+            carries: self.carries,
+            hooks: &[],
+            settings: Vec::leak(settings),
+        })))
+    }
 }
 
 impl SaidSetting {

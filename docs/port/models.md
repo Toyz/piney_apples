@@ -16,7 +16,7 @@ weapon in the hand; nothing but the picture changes. Both renderers draw it.
 ## Cut scene models
 
 The program brings one such mod, **Cut scene models**, off until it is switched
-on (the launcher's **Rules** page, or `rule cutscene_models on` in the console).
+on (the launcher's **Mods** page, or `rule cutscene_models on` in the console).
 The cut scenes have finer models than the game is played with, for six people:
 
 | | in play | triangles | in the cut scenes | body | with head and hands |

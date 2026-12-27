@@ -82,6 +82,12 @@ pub(crate) fn load() {
     ONCE.call_once(|| {
         let dir = std::env::temp_dir().join(format!("piney-game-mods-{}", std::process::id()));
         copy(Path::new(EXAMPLES), &dir).unwrap();
+        // Off, as the bundled rules are, until a test switches one on.
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let path = e.unwrap().path().join("mod.toml");
+            let text = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, text.replace("[[rule]]\n", "[[rule]]\non = false\n")).unwrap();
+        }
         let mods = [
             (NO_BOXES[0], "lua", NO_BOXES_LUA, ""),
             (NO_BOXES[1], "rhai", NO_BOXES_RHAI, ""),
@@ -89,7 +95,7 @@ pub(crate) fn load() {
         ];
         for (id, ending, script, settings) in mods {
             let manifest = format!(
-                "api = 1\nname = \"{id}\"\n[[rule]]\nid = \"{id}\"\nname = \"{id}\"\nabout = \"a test's\"\nscript = \"s.{ending}\"\n{settings}"
+                "api = 1\nname = \"{id}\"\n[[rule]]\nid = \"{id}\"\nname = \"{id}\"\nabout = \"a test's\"\non = false\nscript = \"s.{ending}\"\n{settings}"
             );
             std::fs::create_dir_all(dir.join(id)).unwrap();
             std::fs::write(dir.join(id).join("mod.toml"), manifest).unwrap();

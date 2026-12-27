@@ -15,7 +15,7 @@ use piney_rules::{Action, Cx, Hook, HookKind, Manifest, Rule, State, Value as Se
 use serde_json::{Map, Value, json};
 
 use crate::files::Files;
-use crate::manifest::{SaidRule, kept, text_of};
+use crate::manifest::{SaidRule, text_of};
 use crate::questions::Known;
 use crate::view::view;
 use crate::{Fault, Source, lua, rhai};
@@ -54,39 +54,29 @@ pub(crate) struct Script {
 
 impl Script {
     /// The rule `said` of the mod `at`, whose files are `files`.
-    pub(crate) fn of(at: &Source, files: &Arc<Files>, said: SaidRule) -> Result<Script, Fault> {
-        let file = said.script;
+    pub(crate) fn of(at: &Source, files: &Arc<Files>, mut said: SaidRule) -> Result<Script, Fault> {
+        let file = std::mem::take(&mut said.script);
         let compile = match Path::new(&file).extension().and_then(|e| e.to_str()) {
             Some("lua" | "luau") => lua::compile,
             Some("rhai") => rhai::compile,
             _ => return Err(Fault::Language(file)),
         };
-        let id = kept(said.id);
-        let settings = said.setting.into_iter().map(|s| s.kept(id)).collect::<Result<Vec<_>, _>>()?;
-        let defaults = settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
-        let this = this(said.on, Volume::Inf, &defaults, &State::default());
+        let manifest = said.kept(matches!(at, Source::Folder(_)))?;
+        let defaults = manifest.settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
+        let this = this(manifest.on_by_default, Volume::Inf, &defaults, &State::default());
         // A script may be where [`Files`] does not look: the folder has it.
         let text = match (files.own(&file), at) {
             (None, Source::Folder(dir)) => text_of(dir, &file)?.into(),
             (own, _) => Cow::Borrowed(own.unwrap_or_default()),
         };
-        let compiled = compile(id, files, &file, &text, &this).map_err(Fault::Script)?;
+        let compiled = compile(manifest.id, files, &file, &text, &this).map_err(Fault::Script)?;
         let has = |k: &HookKind| compiled.functions().contains(&k.name());
         let hooks: Vec<HookKind> = HookKind::ALL.iter().copied().filter(has).collect();
         if hooks.is_empty() {
             return Err(Fault::NoHook { file });
         }
-        let manifest = Manifest {
-            id,
-            name: kept(said.name),
-            about: kept(said.about),
-            on_by_default: said.on,
-            cheat: said.cheat,
-            carries: said.carries,
-            hooks: Vec::leak(hooks),
-            settings: Vec::leak(settings),
-        };
-        Ok(Script { manifest: Box::leak(Box::new(manifest)), file, compiled, told: Mutex::default() })
+        manifest.hooks = Vec::leak(hooks);
+        Ok(Script { manifest, file, compiled, told: Mutex::default() })
     }
 
     fn this(&self, cx: &Cx<'_>, state: &State) -> Value {

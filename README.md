@@ -368,11 +368,11 @@ it, delete both.
   can change any time. The game's own settings live in
   `piney-apples-data/settings.toml`, and each part's Option menu changes
   the same values.
-- **Rules**: the port's optional rules, each with a switch and a line
-  saying what it changes, such as Dungeons remember, Helba's mail or Fortune
-  Wire at hand. Off plays as the PS2 game did; a change takes effect the next
-  time a game starts. The rules of your mods are listed under them (**Open mods
-  folder**).
+- **Mods**: your own mods first (**Open mods folder** is where they go), then
+  those that come with piney apples, such as Dungeons remember, Helba's mail
+  or Fortune Wire at hand, then the cheats. Each has a switch and a line
+  saying what it changes; click one for its settings. With all of them off it
+  plays as the PS2 game did; a change takes effect the next time a game starts.
 - **Logs**: each game, build and launcher run writes a log to
   `piney-apples-data/logs` (Logs and help, **Open logs folder**).
 
@@ -553,7 +553,7 @@ them and build on them. You do not have to patch a binary.
   that Outbreak's disc carries but never uses.
 - **Every Root Town from any disc.** The console's `town N` reaches Mac
   Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Net Slum from any part.
-- **Cheats by the pad.** Switch on **Cheats in PERSONAL** on the launcher's Rules page
+- **Cheats by the pad.** Switch on **Cheats in PERSONAL** on the launcher's Mods page
   and the PERSONAL menu has a row for them: god mode, any item, gold, levels, anyone in
   the party, keywords, foes and boxes put before Kite, and the way to any town or
   keywords. It is a mod, off until you want it, and yours to change:
@@ -572,7 +572,7 @@ them and build on them. You do not have to patch a binary.
 
   The test suite plays the story this way and checks what the game draws
   and plays.
-- **Dungeons that remember** (the launcher's Rules page; off by default). A
+- **Dungeons that remember** (the launcher's Mods page; off by default). A
   random dungeon left before its Gott statue is opened keeps its opened
   chests, broken objects and cleared portals for the next visit, so gating
   out and back in no longer refills them. The memory is kept beside the
@@ -609,86 +609,86 @@ them and build on them. You do not have to patch a binary.
   [docs/port/text.md](docs/port/text.md). Or it can change what the game is made of,
   what a foe has and an item costs and a shop sells: `--export-tables` writes all
   of it out to look up: [docs/port/tables.md](docs/port/tables.md).
-- **Fortune Wire at hand** (the Rules page; off by default). The action
+- **Fortune Wire at hand** (the Mods page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
   then opens as a disarmed one. Without a wire it opens as ever.
-- **Glows fade in fog** (the Rules page; off by default). On the PS2 a
+- **Glows fade in fog** (the Mods page; off by default). On the PS2 a
   far-off glow, such as one of Net Slum's lamps, shows as a pale square in
   the fog; with the rule on it fades into the fog instead.
-- **Upgrade hints** (the Rules page; off by default). In the menus,
+- **Upgrade hints** (the Mods page; off by default). In the menus,
   equipment better than what a party member wears is green, and on the
   status page a worn piece is orange when the bag holds a better one. Its
   options say what better means (the higher level, or the stronger stats),
   whether the lists of everyone's items are coloured too, and whether a
   lesser piece is marked.
-- **Portals shown** (the Rules page; off by default). A field's map shows
+- **Portals shown** (the Mods page; off by default). A field's map shows
   its magic portals without a Fairy's Orb. By its option a dungeon's map
   shows those of the floor's rooms you have not entered yet, too.
-- **Fairy's Orb on arrival** (the Rules page; off by default). Entering a
+- **Fairy's Orb on arrival** (the Mods page; off by default). Entering a
   field or a dungeon's floor uses a Fairy's Orb from the bag by itself, if
   the map has anything left to show. Its options say where (fields,
   dungeons or both) and how many orbs to keep.
-- **Infection limit** (the Rules page; off by default). Data Drain raises
+- **Infection limit** (the Mods page; off by default). Data Drain raises
   the infection as ever but never past 99 %, or a lower limit you set, so
   SYSTEM ERROR never ends the game.
-- **Keep attacking** (the Rules page; off by default). Kite goes on attacking
+- **Keep attacking** (the Mods page; off by default). Kite goes on attacking
   the foe in his reach while the attack button is held. By its option one
   press starts it, and the next one or the end of the fight stops it.
-- **Cleared areas** (the Rules page; off by default). The Chaos Gate writes
+- **Cleared areas** (the Mods page; off by default). The Chaos Gate writes
   an area's words in green once you have opened every chest in its dungeon,
   on one visit or over several, and beaten its boss. Its options count the
   magic portals too, and show the areas with something left in orange.
-- **Unlisted areas** (the Rules page; off by default). Sixteen areas have
+- **Unlisted areas** (the Mods page; off by default). Sixteen areas have
   words that no mail, no board and no one in the games ever tells. Once you
   have been through a Chaos Gate a mail from Helba arrives, and reading it puts
   those your servers can reach on the Word List.
-- **Later Grunties** (the Rules page; off by default). The Grunty Flute asks
+- **Later Grunties** (the Mods page; off by default). The Grunty Flute asks
   which of your Grunties comes, as from Mutation on, in Infection too. And in
   Infection and Mutation, Triangle in the saddle sends a Grunty to the nearest
   food, dungeon or magic portal, whichever its kind has a nose for, as from
   Outbreak on. Each has a switch of its own.
-- **Quiet finds** (the Rules page; off by default). What a chest, a jar or a
+- **Quiet finds** (the Mods page; off by default). What a chest, a jar or a
   Data Drain gives is told by a line at the side of the screen, with the item's
   icon, and play goes on; the games stop there and wait for the button. A full
   bag still asks. By its option the story's gifts are told so too.
-- **Quick slots** (the Rules page; off by default). Sixteen places for items
+- **Quick slots** (the Mods page; off by default). Sixteen places for items
   and skills: hold L1, R1, L2 or R2 and press a face button. Do that over a row
   of the Items or the Skills menu to put it there, again to take it away, and in
   play to use it. The slots of the button you hold are shown at the side, and by
   its option nothing asks for the target.
-- **More room at Elf's Haven** (the Rules page; off by default). It keeps 300
+- **More room at Elf's Haven** (the Mods page; off by default). It keeps 300
   kinds of item, or 150 to 950, where the game stops at 99. A PS2 save has places
   for 99, so what is past them is kept in the port's own file beside the save
   (`dhdataNN.rules`): take that file along when you copy a save by hand.
-- **Shops sell what you sold** (the Rules page, under Cheats; off by default).
+- **Shops sell what you sold** (the Mods page, under Cheats; off by default).
   Sell a shop anything, and from then on the shop for its kind has it in every
   town, as many as you like, for three times its price or what you set.
-- **Back to Lia Fail** (the Rules page; off by default). Quarantine's disc has a
+- **Back to Lia Fail** (the Mods page; off by default). Quarantine's disc has a
   sixth Root Town, which the story shows for one scene and never opens again.
   With the rule the Chaos Gates go there once the story is over, or always, by
   its option, and the areas can be reached from its own gate. The disc has no
   music for it: choose which town's plays there, or none.
-- **Take the lead** (the Rules page; off by default). Hold L2 and press Triangle
+- **Take the lead** (the Mods page; off by default). Hold L2 and press Triangle
   in a field or a dungeon to play as the next of your party: you walk, fight and
   use their skills, and Kite follows and fights on his own. The name of the one
   you play is yellow. Kite is back by himself for the story's scenes, in towns,
   and when they fall. Both buttons can be changed.
-- **Kite's outfit** (the Rules page; off by default). Kite wears the green he
+- **Kite's outfit** (the Mods page; off by default). Kite wears the green he
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay
   as they are.
-- **Cut scene models** (the Rules page; off by default). Kite, BlackRose,
+- **Cut scene models** (the Mods page; off by default). Kite, BlackRose,
   Balmung, Mia, Elk and Helba look in play as they do in the cut scenes, which
   have finer models of them: five to eight times the triangles, with fingers and
   a face. Each has a switch. It is a mod, and any mod can have the game's models
   drawn as others: [docs/port/models.md](docs/port/models.md).
-- **Experience** (the Rules page, under Cheats; off by default). Every foe
+- **Experience** (the Mods page, under Cheats; off by default). Every foe
   felled gives twice the experience, or anything from none to ten times as
   much, by its setting.
-- **Walk through walls** (the Rules page, under Cheats; off by default). No
+- **Walk through walls** (the Mods page, under Cheats; off by default). No
   wall stops Kite, in towns, fields and dungeons.
-- **Kite's later drains** (the Rules page, under Cheats; off by default).
+- **Kite's later drains** (the Mods page, under Cheats; off by default).
   Drain Arc, 2128 Drain and Drain Heart, which Kite's bracelet grows into in
   Mutation, Outbreak and Quarantine, are there in every volume, each with a
   switch of its own: from the start, or after as many drains as those volumes

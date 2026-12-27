@@ -286,7 +286,7 @@ impl App {
     }
 
     /// The switches and settings the rules themselves changed in the last
-    /// frame: for this run, and kept as the launcher's Rules page keeps them.
+    /// frame: for this run, and kept as the launcher's Mods page keeps them.
     /// A replay's are the recorded player's, and only played.
     fn keep_rules(&mut self) {
         let lines = self.mode.session().map(crate::session::Session::take_rule_lines).unwrap_or_default();
@@ -304,7 +304,7 @@ impl App {
     }
 
     /// The console's `rules` (every rule, on or off) and `rule ID on|off`
-    /// or `rule ID SETTING VALUE`, for this run (the launcher's Rules page
+    /// or `rule ID SETTING VALUE`, for this run (the launcher's Mods page
     /// keeps them beside the settings).
     fn rule_line(&mut self, line: &str) -> String {
         let w: Vec<&str> = line.split_whitespace().collect();

@@ -1,10 +1,10 @@
 //! A texture pack made for PCSX2 as a mod (docs/port/textures.md): given on
-//! the Rules page, made by the game's own process. What there is to say of
-//! it is said under that page's Mods heading.
+//! the Mods page, made by the game's own process. What there is to say of
+//! it is said there, over the player's own mods.
 
 use std::path::Path;
 
-use super::rules_page::sentence_end;
+use super::mods_page::sentence_end;
 use super::{Banner, Launcher, Page, Tone};
 use crate::job::Converting;
 use crate::report;
@@ -42,7 +42,7 @@ impl Launcher {
     /// another page.
     pub(super) fn say_of_pack(&mut self, tone: Tone, text: String) {
         let said = Banner { tone, text };
-        if self.page != Page::Rules {
+        if self.page != Page::Mods {
             self.banner = Some(said.clone());
         }
         self.pack_done = Some(said);
