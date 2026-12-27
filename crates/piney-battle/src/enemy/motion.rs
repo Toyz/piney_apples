@@ -1254,9 +1254,14 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         let e = self.en(me);
         let m1 = rot_matrix_z(&UNIT, deg2rad(-16384));
         let v = apply(&m1, [e.yoffs, 0, 0, ONE]);
-        let mat = rot_matrix(&UNIT, e.dirc);
+        let mut mat = rot_matrix(&UNIT, e.dirc);
+        let ch = &self.ai.scene.chars[me];
+        // Not the game's: a size of a rule's giving.
+        if let Some(size) = ch.foe_state().and_then(|f| f.own.as_ref()?.size) {
+            mat[..3].iter_mut().flatten().for_each(|x| *x = mul(*x, size));
+        }
         let off = apply(&mat, v);
-        let mut at = vadd(self.ai.scene.chars[me].pos, off);
+        let mut at = vadd(ch.pos, off);
         at[3] = ONE;
         trans_matrix(&mat, at)
     }

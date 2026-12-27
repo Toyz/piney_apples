@@ -285,7 +285,7 @@ mod tests {
         p.out(0, &[]);
         assert_eq!(p.colour(), Some(GREEN));
         let at = Some(Place::Field { area: AreaKey { server: 0, words: WORDS, field: 15 } });
-        let foe = |boss| Foe { boss, row: 2 };
+        let foe = |boss| Foe { boss, row: 2, ..Foe::default() };
         p.hook(&Hook::FoeMet(FoeMet { foe: foe(false), at }));
         assert_eq!(p.colour(), Some(GREEN), "an enemy is no boss");
         p.hook(&Hook::FoeMet(FoeMet { foe: foe(true), at }));

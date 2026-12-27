@@ -104,7 +104,8 @@ fn gifts_hold_in_the_field() {
     w.use_item(mia, DRINK.cat << 16 | DRINK.id, None);
     let raised = hub.finish();
     let drink = Item { category: 10, id: 0 };
-    assert_eq!(raised, [Event::UsedItem { member: 0, item: drink, on: Some(On::Member(MIA as u8)) }]);
+    let used = Event::UsedItem { member: 0, item: drink, on: Some(On::Member(MIA as u8)) };
+    assert_eq!(raised.iter().map(|r| &r.event).collect::<Vec<_>>(), [&used]);
     s.tell_rules(&raised);
     let told = area(&mut s).world().state().rules.state(PATRON).map(State::saved::<Option<(ItemUsed, Option<i32>)>>);
     let Some(Some((used, had))) = told else { panic!("not told") };

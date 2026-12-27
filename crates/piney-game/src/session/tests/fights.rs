@@ -129,6 +129,6 @@ fn the_fallen_are_told_and_raised() {
     let told = told(&mut s);
     let fell = told.iter().find_map(|h| if let Hook::MemberFell(f) = h { Some(f) } else { None });
     let Some(MemberFell { member: MIA, by: Some(by), party, .. }) = fell else { panic!("{told:?}") };
-    assert_eq!((by.boss, by.row, party[1].hp), (false, GOBLIN, 0));
+    assert_eq!((by.boss, by.row, by.pos.is_some(), party[1].hp), (false, GOBLIN, true, 0));
     assert!(told.iter().any(|h| matches!(h, Hook::MemberRevived(MemberRevived { member: MIA, .. }))), "{told:?}");
 }

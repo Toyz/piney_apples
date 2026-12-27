@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Menu, Row};
-use crate::put::{Errand, Put};
+use crate::put::{Errand, Monster, Put, Traits, What};
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 
@@ -188,13 +188,31 @@ pub enum Action {
     /// Any hook: a rule's switch, or one of its settings, as the player would
     /// have it on the launcher's page, and kept as that is.
     SetRule { id: String, setting: Option<String>, to: Value },
-    /// [`crate::hook::PortalOpened`]: a foe of each of these rows, in the place
-    /// of what it would have brought; none for none.
-    Bring(Vec<i32>),
+    /// [`crate::hook::PortalOpened`]: these foes, in the place of what it would
+    /// have brought; none for none.
+    Bring(Vec<Monster>),
+    /// [`crate::hook::FoeMet`]: the foe that has come is this. Not a boss.
+    Make(Traits),
     /// [`crate::hook::FoesChosen`]: these rows are the area's.
     Foes(Vec<i32>),
     /// [`crate::hook::ItemShown`]: this item (category, number) in its place.
     Instead([i32; 2]),
+}
+
+impl Action {
+    /// With rule `id`'s name on each foe in it.
+    pub(crate) fn signed(mut self, id: &str) -> Action {
+        let sign = |own: &mut Traits| own.rule = id.to_string();
+        match &mut self {
+            Action::Make(own) => sign(own),
+            Action::Put(Put { what: What::Foe(foe), .. }) => sign(&mut foe.own),
+            Action::Bring(foes) | Action::Put(Put { what: What::Portal(Some(foes)), .. }) => {
+                foes.iter_mut().for_each(|foe| sign(&mut foe.own));
+            }
+            _ => {}
+        }
+        self
+    }
 }
 
 /// Where a rule has the party go.

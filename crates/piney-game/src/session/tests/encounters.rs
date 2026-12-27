@@ -6,7 +6,7 @@ use std::sync::Once;
 
 use piney_battle::enemy::entry::Kind as List;
 use piney_rules::hook::{FoesChosen, PortalOpened};
-use piney_rules::put::{Point, Put, Spot, What};
+use piney_rules::put::{Monster, Point, Put, Spot, What};
 use piney_rules::{Action, Cx, Hook, HookKind, Manifest, Rule, State};
 use piney_world::World;
 use serde::{Deserialize, Serialize};
@@ -56,7 +56,7 @@ impl Rule for Wilds {
             }
             Hook::PortalOpened(p) => {
                 heard.portals.push(p.clone());
-                vec![Action::Bring(OUT.to_vec())]
+                vec![Action::Bring(OUT.map(Monster::from).to_vec())]
             }
             // The first frame that anyone stands there.
             Hook::MapDrawn(_) if !heard.put && !cx.stands.is_empty() => {
@@ -64,7 +64,7 @@ impl Rule for Wilds {
                 let Point { x, y } = cx.stands[0].at;
                 let put = |what, at| Action::Put(Put { what, at });
                 vec![
-                    put(What::Foe(GOBLIN), Spot::Ahead { by: AHEAD, aside: 300 }),
+                    put(What::Foe(GOBLIN.into()), Spot::Ahead { by: AHEAD, aside: 300 }),
                     put(What::Chest { item: Some(DRINK), trapped: false }, Spot::At(Point { x: x + 150, y })),
                     put(What::Portal(None), Spot::Ahead { by: AHEAD, aside: -300 }),
                 ]

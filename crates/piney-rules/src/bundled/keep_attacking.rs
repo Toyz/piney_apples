@@ -89,7 +89,7 @@ mod tests {
     use crate::hook::{Aim, ObjectKind};
     use crate::{Book, Config, Volume};
 
-    const FOE: Target = Target::Foe { boss: false, row: 3 };
+    const FOE: Target = Target::Foe { boss: false, row: 3, rule: None, who: None };
     const NEAR: ActionButton = ActionButton {
         pushed: false,
         held: true,

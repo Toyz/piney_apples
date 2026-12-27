@@ -14,7 +14,7 @@ mod hub;
 pub mod journal;
 mod view;
 
-pub use hub::{Events, Listening, Observer, listening, raise};
+pub use hub::{Events, Listening, Observer, Raised, listening, raise, raise_of};
 pub use piney_data::volume::Volume;
 pub use piney_data::world::{Server, Town};
 use serde::{Deserialize, Serialize};

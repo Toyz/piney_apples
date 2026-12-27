@@ -2,12 +2,12 @@ api = 1
 name = "The last portal"
 version = "1.0"
 author = "piney apples"
-about = "Something stronger waits in the last portal of a field: a rule on what a portal brings out, and on what lies there after."
+about = "Something larger waits in the last portal of a field: a rule on what a portal brings out, a foe of its own, and what that leaves."
 
 [[rule]]
 id = "last_portal"
 name = "The last portal"
-about = "the last portal of a field brings out a stronger foe, and a book lies where it stood once that has fallen"
+about = "the last portal of a field brings out a larger, stronger foe, and a book lies where it falls"
 script = "portal.lua"
 
 [[rule.setting]]

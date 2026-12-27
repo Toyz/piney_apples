@@ -24,19 +24,26 @@ function portal_opened(e)
     if e.left > 1 or e.holds ~= "Chance" or not e.at or e.at.what ~= "Field" then
         return
     end
-    local foe = strongest(this.run.level + this.settings.stronger)
-    if foe then
-        bring({ foe })
-        this.run = { level = this.run.level, foe = foe, pos = e.pos }
+    local row = strongest(this.run.level + this.settings.stronger)
+    if row then
+        local foe = game_table("battle.enemies." .. row .. ".param")
+        bring({ {
+            row = row,
+            who = "last",
+            name = "Old " .. foe.base.name,
+            size = 140,
+            colour = { 160, 96, 0 },
+            hp = foe.max_hp * 2,
+        } })
         note("Something else is in this one.")
     end
 end
 
--- One of the books, by the field's three words, which are numbers here.
+-- One of the books lies where it fell, by the field's three words, which are
+-- numbers here.
 function foe_felled(e)
-    if this.run and this.run.foe == e.foe.row and e.at and e.at.what == "Field" then
+    if e.foe.rule == "last_portal" and e.foe.who == "last" then
         local words = e.at.area.words
-        put_chest({ item = { 12, (words[1] + words[2] + words[3]) % 8 } }, this.run.pos)
-        this.run = { level = this.run.level }
+        put_chest({ item = { 12, (words[1] + words[2] + words[3]) % 8 } }, e.foe.pos)
     end
 end

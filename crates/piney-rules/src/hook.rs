@@ -375,8 +375,9 @@ pub enum Target {
     Person { rule: String, who: String },
     /// A spot a rule has put there ([`crate::put::Site`]), likewise.
     Spot { rule: String, who: String },
-    /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss.
-    Foe { boss: bool, row: i32 },
+    /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss, and what
+    /// a rule calls it ([`Foe`]).
+    Foe { boss: bool, row: i32, rule: Option<String>, who: Option<String> },
     /// Anything else, by its base type flags.
     Other(u32),
 }
@@ -684,16 +685,23 @@ pub struct WallMet {
 
 /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss (each form
 /// of one has its own).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Foe {
     pub boss: bool,
     pub row: i32,
+    /// The rule that has put it there or made it what it is, and what that
+    /// calls it ([`crate::put::Traits`]).
+    pub rule: Option<String>,
+    pub who: Option<String>,
+    /// Where it is at the frame's end.
+    pub pos: Option<Point>,
 }
 
 /// A foe has come into a fight: an enemy as it is put there, a boss as its
 /// fight begins, and each later form of it. Mail actions, as at every hook
-/// from here on: what each tells of has been done, and is in the save.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// from here on: what each tells of has been done, and is in the save. And
+/// [`crate::Action::Make`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoeMet {
     pub foe: Foe,
     pub at: Option<Place>,
@@ -701,7 +709,7 @@ pub struct FoeMet {
 
 /// A foe has fallen: an enemy at the end of its death, a boss as it leaves
 /// with no HP (its last form only). Mail actions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoeFelled {
     pub foe: Foe,
     pub at: Option<Place>,
@@ -709,7 +717,7 @@ pub struct FoeFelled {
 
 /// A foe's Protect has been broken: Data Drain works on it now. Mail
 /// actions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProtectBroken {
     pub foe: Foe,
     pub at: Option<Place>,

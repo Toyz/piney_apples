@@ -2112,7 +2112,7 @@ fn die(cx: &mut Cx, e: &mut Enemy) {
             delete_cmnd(cx, e, true);
             cx.out.push(Out::Exp { level: cx.ch().level() });
             if let Ok(row) = u16::try_from(e.ene_id) {
-                piney_events::raise(piney_events::Event::Defeated { foe: piney_events::Foe::Enemy(row) });
+                piney_events::raise_of(me, piney_events::Event::Defeated { foe: piney_events::Foe::Enemy(row) });
             }
             e.fade_flag = 2;
             e.fade_cnt = 30;

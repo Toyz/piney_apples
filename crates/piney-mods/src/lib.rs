@@ -13,6 +13,7 @@ mod actions;
 mod drawing;
 mod fault;
 mod files;
+mod foes;
 mod lua;
 mod manifest;
 mod menus;

@@ -37,14 +37,16 @@ to come, in the order it is built. One worklog entry a step.
    Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own** (worklog 809). A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
-6. **The world** (worklog 810, 813, 814). What a portal brings out, what a chest holds, which
+6. **The world** (worklog 810, 813 to 815). What a portal brings out, what a chest holds, which
    foes an area has; a foe, a chest or a portal put somewhere in a field or a dungeon;
    people of a mod's own, in towns too: a look, a name, lines to say, a choice to answer;
-   spots a rule is told of as the player comes and goes, and things to examine.
+   spots a rule is told of as the player comes and goes, and things to examine; a foe of a
+   mod's own name, size, colour, numbers and spoils, and where one fell.
    Still to come here, a step each:
    - the looks of the story's characters for a person, and a trade with one;
    - what stands about: a map's own objects put, moved and taken away;
-   - a foe of a mod's own numbers: name, size, colour, HP, what it drops, where it fell;
+   - what a foe can do: its attacks and spells, how fast it is and how far it sees; and the
+     same for a boss, whose forms take their numbers anew;
    - weather, light, fog and music of a place;
    - an area of a mod's own behind three keywords: its kind, level, size, foes, and what
      waits on its last floor.

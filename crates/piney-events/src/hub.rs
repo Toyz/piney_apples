@@ -19,17 +19,36 @@ pub trait Observer: Send {
     fn flush(&mut self, _at: Frame) {}
 }
 
+/// An event as it was raised. No observer is told which foe of its kind it is
+/// about: that means nothing outside the frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Raised {
+    pub event: Event,
+    /// The foe's index in the battle's scene.
+    pub foe: Option<usize>,
+}
+
 thread_local! {
     /// The frame's events while a session listens on this thread.
-    static RAISED: RefCell<Option<Vec<Event>>> = const { RefCell::new(None) };
+    static RAISED: RefCell<Option<Vec<Raised>>> = const { RefCell::new(None) };
 }
 
 /// The game did something: told to the session listening on this thread,
 /// else dropped.
 pub fn raise(event: Event) {
+    note(Raised { event, foe: None });
+}
+
+/// [`raise`] of something a foe has to do with: the one with this index in the
+/// battle's scene.
+pub fn raise_of(foe: impl Into<Option<usize>>, event: Event) {
+    note(Raised { event, foe: foe.into() });
+}
+
+fn note(raised: Raised) {
     RAISED.with_borrow_mut(|r| {
         if let Some(r) = r {
-            r.push(event);
+            r.push(raised);
         }
     });
 }
@@ -47,16 +66,16 @@ pub fn listening() -> bool {
 pub struct Listening {
     on: bool,
     /// A collector already on the thread, put back afterwards.
-    outer: Option<Vec<Event>>,
+    outer: Option<Vec<Raised>>,
 }
 
 impl Listening {
     /// The frame's events, in the order raised.
-    pub fn finish(mut self) -> Vec<Event> {
+    pub fn finish(mut self) -> Vec<Raised> {
         self.restore()
     }
 
-    fn restore(&mut self) -> Vec<Event> {
+    fn restore(&mut self) -> Vec<Raised> {
         if !std::mem::take(&mut self.on) {
             return Vec::new();
         }
@@ -108,14 +127,14 @@ impl Events {
     /// Frame `at`'s events (those held, then `raised`) told to each
     /// observer, then each flushed. `view` is made only when there is
     /// something to tell.
-    pub fn tell<'a>(&mut self, at: Frame, raised: &[Event], view: impl FnOnce() -> View<'a>) {
+    pub fn tell<'a>(&mut self, at: Frame, raised: &[Raised], view: impl FnOnce() -> View<'a>) {
         let held = std::mem::take(&mut self.held);
         if self.observers.is_empty() || (held.is_empty() && raised.is_empty()) {
             return;
         }
         let view = view();
         for o in &mut self.observers {
-            for e in held.iter().chain(raised) {
+            for e in held.iter().chain(raised.iter().map(|r| &r.event)) {
                 o.event(at, e, &view);
             }
             o.flush(at);
@@ -212,8 +231,9 @@ mod tests {
             raise(fought(2));
             drop(inner);
         }
-        raise(fought(3));
-        assert_eq!(outer.finish(), vec![fought(1), fought(3)]);
+        raise_of(7, fought(3));
+        let got = outer.finish();
+        assert_eq!(got, [(1, None), (3, Some(7))].map(|(n, foe)| Raised { event: fought(n), foe }));
         assert!(!listening());
     }
 }

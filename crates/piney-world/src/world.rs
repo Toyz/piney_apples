@@ -2520,8 +2520,7 @@ impl World {
             }
             CharId::Scene(w) => {
                 let ch = scene(w)?;
-                let name = ch.base().label.map(piney_data::tables::sjis::encode).unwrap_or_default();
-                (name, ch.ty() as u32, None)
+                (ch.shown_name(), ch.ty() as u32, None)
             }
             CharId::Ride => return None,
             CharId::Npc(_) | CharId::Object(_) => {

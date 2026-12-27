@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::{Error, Value};
 
+use crate::foes::monster;
 use crate::menus::Says;
 
 /// Whole or not, as a script's sums come out.
@@ -35,13 +36,13 @@ fn spot(given: Value) -> Result<Spot, Error> {
     }
 }
 
-fn put<T: DeserializeOwned>(given: Value, what: impl Fn(T) -> What) -> Result<Action, Error> {
+fn put<T: DeserializeOwned>(given: Value, what: impl Fn(T) -> Result<What, Error>) -> Result<Action, Error> {
     let (thing, at): (T, Value) = serde_json::from_value(given)?;
-    Ok(Action::Put(Put { what: what(thing), at: spot(at)? }))
+    Ok(Action::Put(Put { what: what(thing)?, at: spot(at)? }))
 }
 
 pub(crate) fn foe(given: Value) -> Result<Action, Error> {
-    put(given, What::Foe)
+    put(given, |foe| monster(foe).map(What::Foe))
 }
 
 #[derive(Deserialize)]
@@ -54,18 +55,21 @@ struct Chest {
 }
 
 pub(crate) fn chest(given: Value) -> Result<Action, Error> {
-    put(given, |c: Chest| What::Chest { item: c.item, trapped: c.trapped })
+    put(given, |c: Chest| Ok(What::Chest { item: c.item, trapped: c.trapped }))
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Portal {
     #[serde(default)]
-    foes: Option<Vec<i32>>,
+    foes: Option<Vec<Value>>,
 }
 
 pub(crate) fn portal(given: Value) -> Result<Action, Error> {
-    put(given, |p: Portal| What::Portal(p.foes))
+    put(given, |p: Portal| {
+        let foes = p.foes.map(|all| all.into_iter().map(monster).collect::<Result<_, _>>());
+        Ok(What::Portal(foes.transpose()?))
+    })
 }
 
 #[derive(Deserialize)]

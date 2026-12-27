@@ -478,7 +478,7 @@ impl Combat {
         g.cc = cc.take();
         put_cams(camera, cams);
         if let Some(foe) = b.foe() {
-            piney_events::raise(piney_events::Event::Fought { foe });
+            piney_events::raise_of(me, piney_events::Event::Fought { foe });
         }
         // The constructor's writes to the effect manager's blur.
         let blurs: Vec<_> = out.iter().filter_map(|o| if let Out::Blur(s) = o { Some(*s) } else { None }).collect();
@@ -695,7 +695,7 @@ impl Combat {
             (hit, parts) = (r.hit, r.parts.clone());
             // The next form comes into the fight (its own `bossTbl` row).
             if let Some(foe) = b.foe() {
-                piney_events::raise(piney_events::Event::Fought { foe });
+                piney_events::raise_of(me, piney_events::Event::Fought { foe });
             }
         }
         for o in &out {
@@ -949,7 +949,7 @@ impl Combat {
             if !r.exit
                 && let Some(foe) = beaten
             {
-                piney_events::raise(piney_events::Event::Defeated { foe });
+                piney_events::raise_of(me, piney_events::Event::Defeated { foe });
             }
             r.exit = true;
             self.cast.actors.remove(&me);

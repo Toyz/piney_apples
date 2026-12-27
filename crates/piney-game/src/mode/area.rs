@@ -153,11 +153,7 @@ fn char_info(w: &World, who: usize, names: &dyn Fn(i32) -> Vec<u8>) -> Option<pi
     let base = ch.base();
     let pc = ch.is_pc();
     let handle = c.char_id(who).handle();
-    let name = if pc {
-        names(i32::from(ch.id()))
-    } else {
-        base.label.map(piney_data::tables::sjis::encode).unwrap_or_default()
-    };
+    let name = if pc { names(i32::from(ch.id())) } else { ch.shown_name() };
     let g = w.hud_geometry(who).unwrap_or_default();
     let (ability, elements) = match c.scene.temp_time(who) {
         Some((temp, _)) => (

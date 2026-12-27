@@ -10,7 +10,7 @@ use serde_json::{Error, Value};
 /// A number of the script's, whole or not.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(from = "f64")]
-struct Near(i32);
+pub(crate) struct Near(pub i32);
 
 impl From<f64> for Near {
     fn from(n: f64) -> Near {
@@ -19,7 +19,7 @@ impl From<f64> for Near {
 }
 
 impl Near {
-    fn byte(self) -> u8 {
+    pub(crate) fn byte(self) -> u8 {
         self.0.clamp(0, 255) as u8
     }
 }

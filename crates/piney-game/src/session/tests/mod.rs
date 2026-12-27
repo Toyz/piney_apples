@@ -6493,6 +6493,7 @@ mod encounters;
 /// What the Skills menu lists, and the rule that adds the later drains.
 mod later_drains;
 mod later_grunties;
+mod own_foes;
 mod own_menus;
 mod people;
 mod quick_slots;

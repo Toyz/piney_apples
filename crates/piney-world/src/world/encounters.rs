@@ -4,12 +4,14 @@
 //! own.
 
 use piney_battle::enemy::ai::EntryParam;
-use piney_battle::enemy::entry::{self, EventRegistry, Kind, MAGIC_CIRCLE};
+use piney_battle::enemy::entry::{self, Comes, EventRegistry, Kind, MAGIC_CIRCLE};
 use piney_battle::enemy::motion::WALL_MASK;
+use piney_battle::enemy::own::{self, MOST_HP, Numbers, Own};
 use piney_battle::geom::MINUS_ONE;
-use piney_rules::hook::{FoesChosen, Holds, Place, PortalOpened};
-use piney_rules::put::{Put, Spot, What};
-use piney_rules::{Action, Hook, HookKind, Met, Point, Stand};
+use piney_events::Raised;
+use piney_rules::hook::{Foe, FoesChosen, Holds, Place, PortalOpened};
+use piney_rules::put::{Monster, Powers, Put, Spot, Traits, What};
+use piney_rules::{Action, Hook, HookKind, Met, Point, Stand, happened};
 
 use super::{Scene, World, kind};
 use crate::combat::{BattleData, Combat};
@@ -17,6 +19,9 @@ use crate::ee::{ONE, V4, from_int, to_int};
 
 /// The foes that stand round one portal.
 const ROUND: usize = 8;
+
+/// How small and how large a foe can be made, in percent.
+const SIZES: [i32; 2] = [20, 500];
 
 /// The rows a rule has the portals of `scene` draw from, None the game's.
 pub(super) fn foes_chosen(
@@ -34,28 +39,59 @@ pub(super) fn foes_chosen(
     let hook = Hook::FoesChosen(FoesChosen { at, level, foes });
     for a in state.rules.hook(data.t.volume, &hook, &mut state.save) {
         match a {
-            Action::Foes(rows) => chosen = Some(there_are(data, rows)).filter(|rows| !rows.is_empty()),
+            Action::Foes(mut rows) => {
+                rows.retain(|&row| there_is(data, row));
+                chosen = Some(rows).filter(|rows| !rows.is_empty());
+            }
             a => tracing::warn!("{a:?} is not taken at FoesChosen"),
         }
     }
     chosen
 }
 
-/// Those of `rows` the disc has.
-fn there_are(data: &BattleData, rows: Vec<i32>) -> Vec<i32> {
-    let has = |&row: &i32| usize::try_from(row).is_ok_and(|r| r < data.t.enemies.len());
-    let (rows, none): (Vec<_>, Vec<_>) = rows.into_iter().partition(has);
-    if !none.is_empty() {
-        tracing::warn!("this disc has no foes {none:?}");
+/// Whether the disc has a foe of this row; said in the log where not.
+fn there_is(data: &BattleData, row: i32) -> bool {
+    let has = usize::try_from(row).is_ok_and(|r| r < data.t.enemies.len());
+    if !has {
+        tracing::warn!("this disc has no foe {row}");
     }
-    rows
+    has
+}
+
+/// What a rule has said of a foe, kept to what the game's numbers can be.
+fn own(t: &Traits) -> Own {
+    let within = |n: Option<i32>, low: i16, high: i16| n.map(|n| n.clamp(low.into(), high.into()) as i16);
+    let four = |p: Powers| [p.attack, p.defence, p.accuracy, p.evasion];
+    let elements = t.elements.map_or([None; 6], |e| e.map(Some));
+    let elm = [&four(t.physical)[..], &four(t.magical), &elements, &[t.mind, t.body]].concat();
+    let code = |&[cat, id]: &[i32; 2]| cat << 16 | id;
+    // The rarest again where there are fewer than three.
+    let item = t.gives.last().map(|last| std::array::from_fn(|k| code(t.gives.get(k).unwrap_or(last))));
+    Own {
+        rule: t.rule.clone(),
+        who: t.who.clone(),
+        name: t.name.clone(),
+        size: t.size.map(|percent| (percent.clamp(SIZES[0], SIZES[1]) as f32 / 100.0).to_bits()),
+        tint: t.tint.map(|t| own::Tint {
+            rate: (t.depth.clamp(0, 100) as f32).to_bits(),
+            colour: u32::from_le_bytes([t.colour[0], t.colour[1], t.colour[2], 0]),
+        }),
+        numbers: Numbers {
+            level: within(t.level, 1, 99),
+            hp: within(t.hp, 1, MOST_HP),
+            sp: within(t.sp, 0, 9999),
+            protect: within(t.protect, 1, MOST_HP),
+            elm: std::array::from_fn(|k| within(elm[k], 0, 999)),
+            item,
+        },
+    }
 }
 
 /// What circle `who` has been set to give, by its entry's `param`.
 fn holds(c: &Combat, who: usize) -> Option<Holds> {
     let mc = c.ctrl.circle(who)?;
-    if let Some(rows) = &mc.ruled.brings {
-        return Some(Holds::Foes { rows: rows.clone() });
+    if let Some(foes) = &mc.ruled.brings {
+        return Some(Holds::Foes { rows: foes.iter().map(|f| f.row).collect() });
     }
     let [_, kind, row, n] = mc.obj.ent.param;
     Some(match (kind, row) {
@@ -132,10 +168,10 @@ impl World {
             let state = &mut self.carry.state;
             for a in state.rules.hook(self.volume, &hook, &mut state.save) {
                 match a {
-                    Action::Bring(rows) => {
-                        let rows = self.foes(rows);
+                    Action::Bring(foes) => {
+                        let foes = self.foes(&foes);
                         if let Some(mc) = self.combat.ctrl.circle_mut(who) {
-                            mc.ruled.brings = Some(rows);
+                            mc.ruled.brings = Some(foes);
                         }
                     }
                     a => tracing::warn!("{a:?} is not taken at PortalOpened"),
@@ -144,16 +180,47 @@ impl World {
         }
     }
 
-    /// `rows` as they can stand round a portal, their looks loaded; without
+    /// What was `raised` in a frame of play told to the rules, in the order it
+    /// was. A foe that has come is what one of them makes of it.
+    pub fn rules_happened(&mut self, raised: &[Raised]) {
+        if raised.is_empty() {
+            return;
+        }
+        let (at, party) = (self.rules_place(), self.party_members());
+        for r in raised {
+            let known = r.foe.and_then(|i| self.known(i));
+            let Some(hook) = happened::hook(&r.event, at, &party, known.as_ref()) else { continue };
+            let state = &mut self.carry.state;
+            for a in state.rules.hook(self.volume, &hook, &mut state.save) {
+                match (a, &hook, r.foe) {
+                    (Action::Make(t), Hook::FoeMet(m), Some(i)) if !m.foe.boss => {
+                        own::make(&mut self.combat.scene.chars[i], own(&t));
+                    }
+                    (a, ..) => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
+                }
+            }
+        }
+    }
+
+    /// The foe of scene index `i` as a rule is told of it; its row is the
+    /// event's to say.
+    fn known(&self, i: usize) -> Option<Foe> {
+        let ch = self.combat.scene.chars.get(i)?;
+        let (rule, who) = crate::rules::known(ch);
+        Some(Foe { boss: ch.is_boss(), row: ch.id().into(), rule, who, pos: Some(units(ch.pos)) })
+    }
+
+    /// `foes` as they can stand round a portal, their looks loaded; without
     /// those whose model the disc does not have.
-    fn foes(&mut self, rows: Vec<i32>) -> Vec<i32> {
-        let mut rows = there_are(&self.combat.data, rows);
-        rows.truncate(ROUND);
+    fn foes(&mut self, foes: &[Monster]) -> Vec<Comes> {
+        let data = &self.combat.data;
+        let here = foes.iter().filter(|f| there_is(data, f.row)).take(ROUND);
+        let mut here: Vec<Comes> = here.map(|f| Comes { row: f.row, own: own(&f.own) }).collect();
         let mut files = crate::chara::foe::Files::new(self.archive.clone());
         let looks = &mut self.combat.cast.looks;
-        looks.add_enemies(&mut files, &self.combat.data, &rows);
-        rows.retain(|&r| looks.enemy(r).is_some());
-        rows
+        looks.add_enemies(&mut files, data, &here.iter().map(|f| f.row).collect::<Vec<_>>());
+        here.retain(|f| looks.enemy(f.row).is_some());
+        here
     }
 
     /// `put` in the field or the dungeon's room the player is in, looking at
@@ -175,9 +242,12 @@ impl World {
         };
         ep.dirc = self.to_player(ep.pos);
         let mut brings = None;
+        let mut alone = None;
         match &put.what {
-            What::Foe(row) => {
-                (ep.ty, ep.id) = (0, *self.foes(vec![*row]).first()?);
+            What::Foe(foe) => {
+                let foe = self.foes(std::slice::from_ref(foe)).pop()?;
+                (ep.ty, ep.id) = (0, foe.row);
+                alone = Some(foe.own);
             }
             What::Chest { item, trapped } => {
                 (ep.ty, ep.id) = (1, (*trapped).into());
@@ -185,7 +255,7 @@ impl World {
             }
             What::Portal(foes) => {
                 (ep.ty, ep.id) = (1, MAGIC_CIRCLE);
-                brings = foes.clone().map(|rows| self.foes(rows));
+                brings = foes.as_ref().map(|foes| self.foes(foes));
             }
             What::Person(_) | What::Spot(_) => return None,
         }
@@ -193,6 +263,9 @@ impl World {
         // A portal is on its own list, and none is handed back.
         let portal = matches!(put.what, What::Portal(_));
         let made = if portal { self.combat.ctrl.list(Kind::Circle).pop()? } else { made? };
+        if let Some(own) = alone {
+            own::make(&mut self.combat.scene.chars[made], own);
+        }
         if let Some(mc) = self.combat.ctrl.circle_mut(made) {
             (mc.ruled.put, mc.ruled.brings) = (true, brings);
         }

@@ -70,7 +70,7 @@ the right place, and what is given for it: a mod of several files, whose quests 
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
 reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
-field's last portal, and a book where it stood), **Scout** (someone in Mac Anu who asks for
+field's last portal, and a book where it falls), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)) and **Cheats** ([cheats.md](cheats.md)),
 the largest: the one mod that the port brings itself, in two languages.
 
@@ -238,9 +238,9 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `field_left` | a field is left | `area`; `standing`, the things not touched |
 | `fight_began` | the battle mode comes on: a foe is near | `party`, as `chord` has it; `at`, the place |
 | `fight_ended` | it goes off, the foes felled or left behind; not when the party leaves the place in the middle of a fight | `party`, `at` |
-| `member_fell` | one of the party is down | `member`, 0 for Kite; `by`, the foe whose blow it was, `{ boss, row }`, nothing for a poison's or an event's; `party`, `at` |
+| `member_fell` | one of the party is down | `member`, 0 for Kite; `by`, the foe whose blow it was, nothing for a poison's or an event's; `party`, `at` |
 | `member_revived` | one of the party who was down is brought back | `member`, `party`, `at` |
-| `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row }`; `at` |
+| `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row, rule, who, pos }` ([foes.md](foes.md#how-it-is-told)); `at` |
 | `protect_broken` | a foe's Protect has been broken | `foe`, `at` |
 | `foe_drained` | a foe has been Data Drained | `foe`, `at`; `got`, the items, each `{ cat, id, count }` |
 | `foe_felled` | a foe has fallen: an enemy, or a boss for good | `foe`, `at` |
@@ -336,7 +336,8 @@ the log says so.
 | `no_window()` | `item_shown` | the item goes in without the window and play goes on. Nothing happens when `room` is false: the game asks what to throw away, or says that he has enough |
 | `instead(cat, id)` | `item_shown` | this item in its place, shown and taken |
 | `foes(rows)` | `foes_chosen` | the area's foes are drawn from these rows instead ([encounters.md](encounters.md)) |
-| `bring(rows)` | `portal_opened` | the portal brings out a foe of each of these rows, eight at most, or none |
+| `bring(foes)` | `portal_opened` | the portal brings out these foes, eight at most, or none. Each is a row or a table with what is its own ([foes.md](foes.md)) |
+| `make_foe({ .. })` | `foe_met` | the foe that has come gets another name, size, colour, HP and more ([foes.md](foes.md#a-foe-the-game-brings)) |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `draw_text{ }` | `screen_drawn` | a text in the game's letters ([what the five take](screen.md#what-can-be-drawn)) |
@@ -350,7 +351,7 @@ the log says so.
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
-| `put_foe(row, place)` | anywhere | a foe in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
+| `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `put_person({ who, name, look, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |

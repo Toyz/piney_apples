@@ -418,7 +418,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 ch.spc_char.arms_effect_sw = 0;
                 ch.cond[cond::DEAD] = 2;
                 if let Ok(member) = u8::try_from(ch.id()) {
-                    piney_events::raise(piney_events::Event::MemberFell { member, by: foe });
+                    piney_events::raise_of(by, piney_events::Event::MemberFell { member, by: foe });
                 }
                 ch.spc_char.cnt = 90;
                 ch.spc_char.hit_enabled = false;

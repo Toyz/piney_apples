@@ -2,7 +2,7 @@
 title: Foes, chests and portals of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Put, What, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, mods/last-portal
+covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, mods/last-portal
 worklog: 810
 ---
 
@@ -48,16 +48,17 @@ open:
 | `holds` | `"Chance"`: drawn as it opens, foes of the area's or one time in eight a chest. `{ what = "Foes", rows }` and `{ what = "Thing", row }`: the story's, or a mod's |
 | `left` | how many portals the field or the room has, this one with them. 1 is the last |
 
-`bring(rows)` has it bring out a foe of each row, eight at most, and `bring({})` none.
+`bring(foes)` has it bring out these foes, eight at most, and `bring({})` none. Each is a
+row, or a table with one and what is its own: a name, a size, more HP ([foes.md](foes.md)).
 They come some two seconds later, as the game's do.
 
 ## Putting something there
 
 | function | |
 | --- | --- |
-| `put_foe(row, place)` | a foe |
+| `put_foe(foe, place)` | a foe: a row, or a table with what is its own ([foes.md](foes.md)) |
 | `put_chest({ item, trapped }, place)` | a treasure box. `item`, `{ cat, id }`: what is in it, drawn as the game does when left out. `trapped = true` for the trapped kind |
-| `put_portal({ foes }, place)` | a closed portal, which opens as the player comes near. `foes`: the rows it holds, drawn as the game does when left out |
+| `put_portal({ foes }, place)` | a closed portal, which opens as the player comes near. `foes`: what it holds, as for `bring`, drawn as the game does when left out |
 
 People are put there the same way, and spots: [people.md](people.md), [spots.md](spots.md).
 
@@ -93,7 +94,7 @@ end
 shows that one. One the disc does not have changes nothing.
 
 [mods/last-portal](../../mods/last-portal) has a stronger foe come out of a field's last
-portal, and leaves a book where it stood.
+portal, and leaves a book where that falls.
 
 ## For the port
 

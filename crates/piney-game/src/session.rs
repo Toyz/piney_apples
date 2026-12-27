@@ -388,7 +388,7 @@ impl Session {
 
     /// The frame's events (those the session held, then `raised`) told to
     /// whoever listens, with the save the stage holds.
-    fn tell(&mut self, raised: &[piney_events::Event]) {
+    fn tell(&mut self, raised: &[piney_events::Raised]) {
         let Session { listeners, stage, env: ModeEnv { volume, .. }, sys_frames, .. } = self;
         let stage: &Stage = stage;
         let save = move || match stage {
@@ -410,18 +410,10 @@ impl Session {
         piney_rules::happened::HOOKS.into_iter().any(|k| rules.listening(k))
     }
 
-    /// What was `raised` in a frame of The World told to the rules, in the
-    /// order it was.
-    fn tell_rules(&mut self, raised: &[piney_events::Event]) {
-        let volume = self.env.volume;
-        let Stage::Area(a) = &mut self.stage else { return };
-        if raised.is_empty() {
-            return;
-        }
-        let (at, party) = (a.world().rules_place(), a.world().party_members());
-        let state = a.world_mut().state_mut();
-        for hook in raised.iter().filter_map(|e| piney_rules::happened::hook(e, at, &party)) {
-            state.rules.tell(volume, &hook, &mut state.save);
+    /// What was `raised` in a frame of The World told to the rules.
+    fn tell_rules(&mut self, raised: &[piney_events::Raised]) {
+        if let Stage::Area(a) = &mut self.stage {
+            a.world_mut().rules_happened(raised);
         }
     }
 

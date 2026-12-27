@@ -690,7 +690,15 @@ pub fn char_draw(
         trans_dist,
         hit_attribute,
     };
-    char_draw_parts(&p, &mut ch.affect, camera)
+    let mut how = char_draw_parts(&p, &mut ch.affect, camera);
+    // Not the game's: a colour of a rule's giving, where the game has none.
+    if let Some(tint) = ch.foe_state().and_then(|f| f.own.as_ref()?.tint)
+        && how.blend == FogBlend::default()
+        && matches!(p.dead, 0 | 1)
+    {
+        how.blend = FogBlend { rate: tint.rate, colour: tint.colour };
+    }
+    how
 }
 
 // the magic portal ----------------------------------------------------------------------

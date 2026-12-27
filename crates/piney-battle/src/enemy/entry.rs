@@ -21,6 +21,7 @@ use crate::chara::{AffectFunc, Char, Env};
 use crate::enemy::ai::{self, Ai, Enemy, EntryParam, Frame};
 use crate::enemy::blocks::InfoRef;
 use crate::enemy::motion::{At, Call, Motion, MotionData, MotionWorld};
+use crate::enemy::own::{self, Own};
 use crate::param::{Base, Elm};
 use crate::rand::Rng;
 use crate::rules::affect::AffectCtx;
@@ -660,8 +661,15 @@ pub struct Ruled {
     pub put: bool,
     /// They have been told that it opens.
     pub told: bool,
-    /// The rows it brings out, a foe of each.
-    pub brings: Option<Vec<i32>>,
+    /// What it brings out.
+    pub brings: Option<Vec<Comes>>,
+}
+
+/// Not the game's: a foe of a rule's, by its row, and what is its own about it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Comes {
+    pub row: i32,
+    pub own: Own,
 }
 
 /// Which of the entry control's lists. Its fourth, the NPCs' (`npcNum`
@@ -1660,7 +1668,7 @@ impl EntryCtrl {
         self.init_object(cx, who);
         self.append(Kind::Enemy, who);
         if let Ok(row) = u16::try_from(ep.id) {
-            piney_events::raise(piney_events::Event::Fought { foe: piney_events::Foe::Enemy(row) });
+            piney_events::raise_of(who, piney_events::Event::Fought { foe: piney_events::Foe::Enemy(row) });
         }
         who
     }
@@ -1873,19 +1881,20 @@ impl EntryCtrl {
     }
 
     /// Not the game's: what a circle of entry `ent` gives where a rule has said
-    /// it: a foe of each of `rows`, standing as so many of the game's would.
-    fn entry_rows(&mut self, cx: &mut Cx, seam: &mut dyn Seam, ent: &EntryParam, pl_dirc: F, rows: &[i32]) {
+    /// it: each of `foes`, standing as so many of the game's would.
+    fn entry_rows(&mut self, cx: &mut Cx, seam: &mut dyn Seam, ent: &EntryParam, pl_dirc: F, foes: &[Comes]) {
         let mut ep = EntryParam { ty: 0, ent_root: 2, land: -1, param: [-1; 4], ..*ent };
         if ent.ent_root == 0 {
             (ep.ent_root, ep.param[2]) = (if cx.t.volume.first() { 2 } else { 0 }, 0);
         }
-        let n = rows.len() as i32;
-        for (i, &row) in (0..).zip(rows) {
+        let n = foes.len() as i32;
+        for (i, Comes { row, own }) in (0..).zip(foes) {
             let alone = (ent.pos, [0, 0, pl_dirc, ONE]);
             (ep.pos, ep.dirc) = if n == 1 { alone } else { in_ring(ent.pos, pl_dirc, (i, n)) };
             ep.pos[2] = cx.world.land(ep.pos, 0x2000_0002);
-            (ep.id, ep.param[3]) = (row, i);
-            self.entry_enemy(cx, seam, &ep);
+            (ep.id, ep.param[3]) = (*row, i);
+            let who = self.entry_enemy(cx, seam, &ep);
+            own::make(&mut cx.scene.chars[who], own.clone());
         }
     }
 
@@ -2148,7 +2157,7 @@ impl EntryCtrl {
                     cx.out.push(Out::Se { se: 215, pos });
                     let (ent, pl_dirc) = (mc.obj.ent, mc.obj.pl_dirc);
                     match &mc.ruled.brings {
-                        Some(rows) => self.entry_rows(cx, seam, &ent, pl_dirc, rows),
+                        Some(foes) => self.entry_rows(cx, seam, &ent, pl_dirc, foes),
                         None => self.entry_circle_object(cx, seam, &ent, pl_dirc),
                     }
                     mc.obj.act_num = 3;
@@ -2999,7 +3008,12 @@ impl Seam for EnemySeam<'_> {
                 Todo::Remove => ctrl.entry_enemy_object(cx, self, who),
                 Todo::Drain(sp) => {
                     let mut ep = sp.ent;
+                    let own = cx.scene.chars[who].foe_state().and_then(|f| f.own.clone());
                     if let Some(n) = ctrl.entry_object_n(cx, self, &mut ep, 1) {
+                        // A rule still knows the one it was.
+                        if let Some(Own { rule, who, .. }) = own.map(|o| *o) {
+                            own::make(&mut cx.scene.chars[n], Own { rule, who, ..Own::default() });
+                        }
                         if let Some(e) = cx.foes.get_mut(n).and_then(Option::as_mut) {
                             e.transparency = ONE;
                             e.set_transparency = ONE;

@@ -489,7 +489,7 @@ impl Book {
             let actions = rule.hook(&cx, hook, &mut state);
             let known = |member: i32| usize::try_from(member).ok().filter(|&m| m < volume.characters());
             for a in actions {
-                match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
+                match Self::own_action((volume, m.id), &mut state, &self.states, a.signed(m.id), save) {
                     Some(Action::Note(n)) => self.write(n),
                     Some(Action::Heal { member, hp, sp }) => self.deeds.push(Deed::Heal { member, hp, sp }),
                     Some(Action::Revive(member)) => self.deeds.push(Deed::Revive(member)),

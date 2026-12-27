@@ -43,10 +43,19 @@ pub fn target(c: &Combat, npcs: Option<&Npcs>, who: CharId, flags: u32) -> Targe
             Target::Object { kind, row, trap }
         }
         (None, Some(i)) if flags & crate::event::talk::flags::ENEMY != 0 => {
-            Target::Foe { boss: flags & ty::BOSS as u32 != 0, row: c.scene.chars[i].id().into() }
+            let ch = &c.scene.chars[i];
+            let (rule, who) = known(ch);
+            Target::Foe { boss: flags & ty::BOSS as u32 != 0, row: ch.id().into(), rule, who }
         }
         _ => Target::Other(flags),
     }
+}
+
+/// The rule that has made foe `ch` what it is, and what that calls it.
+pub(crate) fn known(ch: &piney_battle::chara::Char) -> (Option<String>, Option<String>) {
+    let own = ch.foe_state().and_then(|f| f.own.as_ref());
+    let who = own.map(|o| o.who.clone()).filter(|w| !w.is_empty());
+    (own.map(|o| o.rule.clone()), who)
 }
 
 /// The action button as the game tests it on a frame: [`ActionButton`]'s

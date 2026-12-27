@@ -12,6 +12,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
 
 use crate::drawing;
+use crate::foes;
 use crate::menus;
 use crate::placing;
 use crate::questions::Known;
@@ -88,7 +89,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 72] = [
+pub(crate) const FUNCTIONS: [Function; 73] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
@@ -100,7 +101,8 @@ pub(crate) const FUNCTIONS: [Function; 72] = [
     Function { name: "walk_to", takes: 2, place: false, action: placing::walk },
     Function { name: "run_to", takes: 2, place: false, action: placing::run },
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
-    Function { name: "bring", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Bring(rows)) },
+    Function { name: "bring", takes: 1, place: false, action: foes::bring },
+    Function { name: "make_foe", takes: 1, place: false, action: foes::make },
     Function { name: "foes", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Foes(rows)) },
     Function { name: "instead", takes: 2, place: false, action: |v| of(v).map(Action::Instead) },
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
@@ -389,7 +391,7 @@ fn wide(s: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use piney_rules::hook::{Button, Music, Sought};
-    use piney_rules::put::{Errand, Person, Put, Site, Spot, What};
+    use piney_rules::put::{Errand, Person, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
@@ -476,6 +478,7 @@ mod tests {
                 Errand::Leave => "send_away",
             },
             Action::Bring(_) => "bring",
+            Action::Make(_) => "make_foe",
             Action::Foes(_) => "foes",
             Action::Instead(_) => "instead",
             // A migration's, of the port's own older data.
@@ -582,10 +585,13 @@ mod tests {
         assert!(matches!(does("add_row", json!([{ "text": "Ask" }])), Ok(Action::AddRow(_))));
         let ahead = |what| Ok(Action::Put(Put { what, at: Spot::Ahead { by: 300, aside: -40 } }));
         let at = json!({ "ahead": 300, "aside": -40 });
-        assert_eq!(does("put_foe", json!([12, at])), ahead(What::Foe(12)));
+        assert_eq!(does("put_foe", json!([12, at])), ahead(What::Foe(12.into())));
         let chest = json!([{ "item": [10, 4], "trapped": true }, at]);
         assert_eq!(does("put_chest", chest), ahead(What::Chest { item: Some([10, 4]), trapped: true }));
-        assert_eq!(does("put_portal", json!([{ "foes": [12, 12] }, at])), ahead(What::Portal(Some(vec![12, 12]))));
+        assert_eq!(
+            does("put_portal", json!([{ "foes": [12, 12] }, at])),
+            ahead(What::Portal(Some(vec![12.into(), 12.into()])))
+        );
         let rena = Person { who: "rena".into(), look: 40, says: vec!["Hi.".into()], ..Person::default() };
         let given = json!([{ "who": "rena", "look": 40, "says": "Hi." }, at]);
         assert_eq!(does("put_person", given), ahead(What::Person(rena)));
@@ -600,6 +606,8 @@ mod tests {
         assert_eq!(does("send_away", json!(["rena"])), send(Errand::Leave));
         assert!(matches!(does("say", json!(["Rena", ["Hi.", "Bye."]])), Ok(Action::Menu(_))));
         assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
+        let bigger = Traits { size: Some(200), ..Traits::default() };
+        assert_eq!(does("make_foe", json!([{ "size": 200 }])), Ok(Action::Make(bigger)));
         assert_eq!(does("foes", json!([[3, 4]])), Ok(Action::Foes(vec![3, 4])));
         assert_eq!(does("instead", json!([10, 4])), Ok(Action::Instead([10, 4])));
         let moved = Action::MovePiece { piece: Piece::Map, by: [0, 40] };

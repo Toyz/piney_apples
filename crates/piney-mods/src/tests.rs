@@ -229,8 +229,13 @@ fn second_wind_heals_who_is_up_and_raises_if_told() {
 #[test]
 fn foe_health_draws_a_bar_over_each_foe() {
     examples();
-    let foe =
-        |hp, over| Seen { who: Target::Foe { boss: false, row: 3 }, name: "Goblin".into(), hp, max_hp: 200, over };
+    let foe = |hp, over| Seen {
+        who: Target::Foe { boss: false, row: 3, rule: None, who: None },
+        name: "Goblin".into(),
+        hp,
+        max_hp: 200,
+        over,
+    };
     let mia = Seen { who: Target::Member(1), name: "Mia".into(), hp: 90, max_hp: 100, over: Some([50, 60]) };
     let near = foe(100, Some([200, 150]));
     let screen = |menu| {

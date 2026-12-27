@@ -1,13 +1,13 @@
 //! The example mods of what a portal brings out and of someone to meet.
 
 use piney_rules::hook::{Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source, SpotEntered};
-use piney_rules::put::{Errand, Point, Put, Spot, What};
+use piney_rules::put::{Errand, Monster, Point, Put, Spot, What};
 
 use super::*;
 
 /// The example of a portal: only the field's last, and only where the story
-/// has nothing in it, holds the strongest foe the setting lets it; its fall
-/// leaves a book where the portal was.
+/// has nothing in it, holds the strongest foe the setting lets it, made its
+/// own; where that falls a book lies.
 #[test]
 fn last_portal_leaves_a_book() {
     examples();
@@ -22,15 +22,24 @@ fn last_portal_leaves_a_book() {
     let opens = |left, holds| Hook::PortalOpened(PortalOpened { at: Some(at), pos, holds, left });
     assert_eq!(told(&mut b, &opens(2, Holds::Chance)), []);
     assert_eq!(told(&mut b, &opens(1, Holds::Foes { rows: vec![130] })), []);
-    let [Action::Bring(rows)] = &told(&mut b, &opens(1, Holds::Chance))[..] else { panic!("nothing brought") };
-    let level = |row: &i32| {
+    let brought = told(&mut b, &opens(1, Holds::Chance));
+    let [Action::Bring(foes)] = &brought[..] else { panic!("nothing brought") };
+    let [Monster { row, own }] = &foes[..] else { panic!("{foes:?}") };
+    let table = |field: &str| {
         let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
-        table.ask(Some(&known()), vec![json!(format!("battle.enemies.{row}.param.base.level"))]).unwrap()
+        table.ask(Some(&known()), vec![json!(format!("battle.enemies.{row}.param.{field}"))]).unwrap()
     };
-    assert_eq!(rows.iter().map(level).collect::<Vec<_>>(), [5]);
-    let felled = |row| Hook::FoeFelled(FoeFelled { foe: Foe { boss: false, row }, at: Some(at) });
-    assert_eq!(told(&mut b, &felled(130)), []);
-    assert_eq!(told(&mut b, &felled(rows[0])), []);
+    let [level, name, hp] = ["base.level", "base.name", "max_hp"].map(table);
+    assert_eq!((level, own.hp.map(i64::from)), (json!(5), hp.as_i64().map(|hp| hp * 2)));
+    assert_eq!((own.rule.as_str(), own.name.clone()), ("last_portal", name.as_str().map(|n| format!("Old {n}"))));
+    let felled = |who: Option<&str>| {
+        let rule = who.and(Some("last_portal".to_string()));
+        let foe = Foe { row: *row, rule, who: who.map(Into::into), pos: Some(pos), ..Foe::default() };
+        Hook::FoeFelled(FoeFelled { foe, at: Some(at) })
+    };
+    assert_eq!(told(&mut b, &felled(None)), []);
+    assert_eq!(b.take_puts(), []);
+    assert_eq!(told(&mut b, &felled(Some("last"))), []);
     let book = What::Chest { item: Some([12, 0]), trapped: false };
     assert_eq!(b.take_puts(), [("last_portal".to_string(), Put { what: book, at: Spot::At(pos) })]);
 }

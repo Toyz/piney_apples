@@ -664,7 +664,8 @@ pub fn use_item_request(cx: &mut ItemCx, cp: usize, tp: usize, code: i32, pn: i3
         return out;
     }
     if let (Ok(member), Some(item)) = (u8::try_from(scene.chars[cp].id()), piney_events::Item::of_code(code)) {
-        piney_events::raise(piney_events::Event::UsedItem { member, item, on: used_on(&scene.chars[tp]) });
+        let on = used_on(&scene.chars[tp]);
+        piney_events::raise_of(tp, piney_events::Event::UsedItem { member, item, on });
     }
     let by_player = env.player == Some(cp);
     if by_player {

@@ -178,7 +178,7 @@ All take the mail actions, and those of any hook.
 | `FightEnded` | `FightEnded`: it goes off, the foes felled or left behind. Not where the party leaves the place in the middle of a fight | `party` |
 | `MemberFell` | `MemberFell`: one of the party, Kite too, goes down (`dead` 2) | who; the foe whose blow it was, none for a poison's or an event's; `party` |
 | `MemberRevived` | `MemberRevived`: one who was down is brought back (`dead` 5) | who; `party` |
-| `FoeMet` | `Fought`: an enemy's entry, a boss's start and each later form's | the foe (`Foe`: a boss or not, and its row of `bossTbl` or `enemyTbl`) |
+| `FoeMet` | `Fought`: an enemy's entry, a boss's start and each later form's | the foe (`Foe`: a boss or not, its row of `bossTbl` or `enemyTbl`, the rule that has made it and what that calls it, where it is). Takes `Make` |
 | `FoeFelled` | `Defeated`: an enemy at the end of its death, a boss leaving with no HP, by its last form | the foe |
 | `ProtectBroken` | `ProtectBroken`: Data Drain works on it now | the foe |
 | `FoeDrained` | `Drained` | the foe, and what the drain gave |
@@ -234,7 +234,8 @@ each one a function, or its tests do not build):
 | `Menu(menu)` | any hook | a menu of the rule's own ([menus.md](menus.md)), as soon as the player could open PERSONAL (`AreaMode::rules_menu`), or at `MenuAnswered` in the place of the one just answered. A rule has one of a name waiting, the last asked for; more than eight in all do not wait, and none is kept with a save |
 | `Put(put)` | any hook | a foe, a treasure box or a portal in the field or the dungeon's room the player is in, or a person or a spot there or in a town, on the next frame of play ([encounters.md](encounters.md), [people.md](people.md), [spots.md](spots.md)); at most 32 wait, and none once the place is left |
 | `Send { who, errand }` | any hook | a person of the rule's own walks or runs somewhere (`Errand`), or leaves; a spot is gone; at most 32 wait |
-| `Bring(rows)` | `PortalOpened` | a foe of each row, eight at most, comes out in the place of what it held |
+| `Bring(foes)` | `PortalOpened` | these foes (`Monster`: a row and its `Traits`), eight at most, come out in the place of what it held |
+| `Make(traits)` | `FoeMet` | the foe that has come has this name, size, colour and these numbers ([foes.md](foes.md)); not a boss |
 | `Foes(rows)` | `FoesChosen` | the area's portals draw from these; a row the disc does not have is left out, and with none left they are the game's |
 | `Instead(item)` | `ItemShown` | this item, (category, number), in its place |
 | `AddRow(row)` | `MenuOpened` | a row below the list's own, until the list next comes up; at most 32 rows with the game's, and 256 in a menu of the rule's own |

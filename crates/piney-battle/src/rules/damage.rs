@@ -145,12 +145,15 @@ pub struct Swing<'s> {
     pub roll: Roll,
     pub listed: bool,
     pub self_hit: bool,
+    /// The target's index in the scene, for whoever is told what the swing
+    /// does.
+    pub on: Option<usize>,
 }
 
 impl<'s> Swing<'s> {
     /// A swing on another character.
     pub fn new(sk: &'s SkillParam, mag: u32, roll: Roll, listed: bool) -> Swing<'s> {
-        Swing { sk, mag, roll, listed, self_hit: false }
+        Swing { sk, mag, roll, listed, self_hit: false, on: None }
     }
 }
 
@@ -169,7 +172,7 @@ pub fn calc_battle_damage(
     env: &Env,
     ev: &mut Events,
 ) -> Damage {
-    let Swing { sk, mag, roll, listed, self_hit } = sw;
+    let Swing { sk, mag, roll, listed, self_hit, .. } = sw;
     let mut r = Damage { dmg: -1, ..Damage::default() };
     if !listed || !can_strike(t.volume, att) || tgt.cond[cond::DEAD] != 0 {
         return r;
@@ -389,7 +392,7 @@ fn protect(t: &Tables, tgt: &mut Char, sw: Swing, gauge: &ProtectIn, ev: &mut Ev
     }
     ev.push(Event::SetProtect { state: 0, on: Who::Target });
     if let Some(foe) = crate::chara::foe_of(tgt) {
-        piney_events::raise(piney_events::Event::ProtectBroken { foe });
+        piney_events::raise_of(sw.on, piney_events::Event::ProtectBroken { foe });
     }
     Some(v)
 }
@@ -487,7 +490,8 @@ pub fn place(ev: &mut [Event], me: usize, target: usize) {
 /// on their scene indices.
 pub fn calc_damage_in(cx: &mut BattleCx, me: usize, target: usize, sk: &SkillParam, mag: u32, roll: Roll) -> Damage {
     let BattleCx { t, scene, rng, env, ev } = cx;
-    let sw = Swing { sk, mag, roll, listed: scene.listed(me) && scene.listed(target), self_hit: me == target };
+    let listed = scene.listed(me) && scene.listed(target);
+    let sw = Swing { sk, mag, roll, listed, self_hit: me == target, on: Some(target) };
     // Both through their `param`s: a sharer's lent its owner's.
     let att = scene.lend(me, |c| c.clone());
     let mut e = Events::new();

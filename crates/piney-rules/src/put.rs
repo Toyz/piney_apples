@@ -12,17 +12,80 @@ pub struct Put {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum What {
-    /// A foe, by its row of the game's table (`battle.enemies`).
-    Foe(i32),
+    Foe(Monster),
     /// A treasure box, holding this item (category, number) or what the game
     /// draws for one.
-    Chest { item: Option<[i32; 2]>, trapped: bool },
+    Chest {
+        item: Option<[i32; 2]>,
+        trapped: bool,
+    },
     /// A closed portal, holding these foes or what the game draws for one.
-    Portal(Option<Vec<i32>>),
+    Portal(Option<Vec<Monster>>),
     /// Someone to meet, in a town as well.
     Person(Person),
     /// A place to come to, in a town as well.
     Spot(Site),
+}
+
+/// A foe a rule brings: a row of the game's table (`battle.enemies`), and
+/// what is its own about it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Monster {
+    pub row: i32,
+    pub own: Traits,
+}
+
+impl From<i32> for Monster {
+    fn from(row: i32) -> Monster {
+        Monster { row, own: Traits::default() }
+    }
+}
+
+/// What a rule makes of a foe. What is left out stays as its row has it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Traits {
+    /// The rule, which the book writes in.
+    pub rule: String,
+    /// What the rule calls it ([`crate::hook::Foe`]); more than one may have
+    /// the same.
+    pub who: String,
+    /// The name the player sees.
+    pub name: Option<String>,
+    /// In percent of its row's.
+    pub size: Option<i32>,
+    pub tint: Option<Tint>,
+    pub level: Option<i32>,
+    pub hp: Option<i32>,
+    pub sp: Option<i32>,
+    /// How much its Protect stands before it breaks.
+    pub protect: Option<i32>,
+    pub physical: Powers,
+    pub magical: Powers,
+    /// Earth, water, fire, wood, thunder and darkness.
+    pub elements: Option<[i32; 6]>,
+    pub mind: Option<i32>,
+    pub body: Option<i32>,
+    /// What Data Drain makes of it (category, number): one to three, from the
+    /// likeliest to the rarest.
+    pub gives: Vec<[i32; 2]>,
+}
+
+/// The physical or the magical four of [`Traits`], as in
+/// [`crate::hook::Power`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Powers {
+    pub attack: Option<i32>,
+    pub defence: Option<i32>,
+    pub accuracy: Option<i32>,
+    pub evasion: Option<i32>,
+}
+
+/// A colour laid over a foe, and how much of it, in percent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tint {
+    pub colour: [u8; 3],
+    pub depth: i32,
 }
 
 /// Someone of a rule's own. The action button on them is told of
