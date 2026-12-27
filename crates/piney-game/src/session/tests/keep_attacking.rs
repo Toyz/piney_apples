@@ -38,7 +38,7 @@ fn to_a_goblin(s: &Session) -> Option<Raw> {
 
 /// Kite with a goblin of the first field as his target, under the console's
 /// `rules`; None without the disc.
-fn at_a_goblin(rules: &[&str]) -> Option<(Session, Pad)> {
+pub(super) fn at_a_goblin(rules: &[&str]) -> Option<(Session, Pad)> {
     let (mut s, mut f) = story_to_field(0)?;
     story_until(&mut s, &mut f, "menu_ban false", 60, &mut Vec::new());
     for r in rules {

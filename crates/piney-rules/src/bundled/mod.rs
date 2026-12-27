@@ -14,6 +14,7 @@ pub mod later_grunties;
 pub mod old_worlds;
 pub mod orb_on_arrival;
 pub mod portals_shown;
+pub mod quick_slots;
 pub mod quiet_finds;
 pub mod through_walls;
 pub mod unlisted_areas;
@@ -22,7 +23,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 17] = [
+pub static ALL: [&dyn Rule; 18] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -40,4 +41,5 @@ pub static ALL: [&dyn Rule; 17] = [
     &unlisted_areas::UnlistedAreas,
     &later_grunties::LaterGrunties,
     &quiet_finds::QuietFinds,
+    &quick_slots::QuickSlots,
 ];

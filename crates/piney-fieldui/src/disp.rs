@@ -289,6 +289,8 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     for (c0, c1, cnt, tcnt) in m.menu_fade.advance() {
         m.draws.push(Draw::Fade { c0, c1, cnt, tcnt });
     }
+    // Not the game's, and so above all of it.
+    crate::notes::offers(m, x);
     // The sends, in Disp's order (each put at the front of the layer).
     for o in [Obj::MenuKanjiPr, Obj::NameKanjiPr, Obj::MenuFont, Obj::MenuWindowPr, Obj::MenuKanji, Obj::NameKanji] {
         send(m, o);

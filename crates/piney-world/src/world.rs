@@ -1470,12 +1470,18 @@ impl World {
     /// rule listens, so one switched on hears of the next. Not on the frame a
     /// change of scene is asked for, whose scene is the next one's already.
     pub fn take_arrival(&mut self) -> Option<(piney_rules::hook::Place, Option<piney_rules::hook::Place>)> {
-        const PERSONAL: i32 = 11;
-        let at = self.rules_place().filter(|_| self.targeting.free && !self.scene_change_asked())?;
-        if self.carry.rule_place == Some(at) || !self.carry.state.may_operate(self.volume, PERSONAL) {
+        let at = self.rules_place().filter(|_| self.may_open_menu())?;
+        if self.carry.rule_place == Some(at) {
             return None;
         }
         Some((at, self.carry.rule_place.replace(at)))
+    }
+
+    /// Not the game's: whether the player could open PERSONAL, as
+    /// `ccThGameCtrl` last found it and the events hold it now.
+    pub fn may_open_menu(&self) -> bool {
+        const PERSONAL: i32 = 11;
+        self.targeting.free && !self.scene_change_asked() && self.carry.state.may_operate(self.volume, PERSONAL)
     }
 
     /// The rules' hooks as a dungeon's room is set up: which dungeon and

@@ -27,6 +27,7 @@ pub mod option;
 pub mod party;
 pub mod party_menus;
 pub mod personal;
+pub mod quick;
 pub mod record;
 pub mod registry;
 pub mod shop;
@@ -226,6 +227,7 @@ pub fn handler(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let instead = match m.use_instead.take() {
         Some(Instead::OnTarget(cat, id)) => target::use_instead(m, x, (cat, id)),
         Some(Instead::AtOnce(cat, id)) => item::use_instead(m, x, (cat, id)),
+        Some(Instead::Quick(q)) => Some(quick::run(m, x, q)),
         None => None,
     };
     if let Some(f) = instead {

@@ -55,6 +55,39 @@ fn refuse(m: &mut MenuCtrl, wc: i16) {
     m.proccess += 1;
 }
 
+/// Why Items would not use `cat:id` now, as the row of its help; None when
+/// it would.
+pub(crate) fn refused(x: &mut Ctx, (cat, id): (i32, i32)) -> Option<i16> {
+    let useful = item_useful(x.texts.volume, cat, id);
+    if useful == 0 {
+        Some(0)
+    } else if x.world.game.area == 0 && cat != 12 && cat != 15 {
+        Some(1)
+    } else if useful == 2 && (cat, id) == (13, 1) {
+        sprite_refusal(x)
+    } else {
+        None
+    }
+}
+
+/// Not the game's: an item used at once for a quick use
+/// ([`crate::menus::quick`]), which Items would use; the Sprite Ocarina with
+/// Items' question first when `ask`.
+pub(crate) fn use_at_once(m: &mut MenuCtrl, x: &mut Ctx, it: Item, ask: bool) -> Flow {
+    if (it.cat, it.id) == (13, 1) {
+        if ask && !x.texts.volume.first() {
+            m.init_cursors();
+            m.proccess = 10;
+        } else {
+            m.menu_status = 3;
+            play_ocarina(m, x);
+        }
+        return Flow::Done;
+    }
+    m.menu_status = 3;
+    use_on_kite(m, x, it)
+}
+
 /// The Sprite Ocarina taken from the bag and played on Kite.
 fn play_ocarina(m: &mut MenuCtrl, x: &mut Ctx) {
     bag::del_item(&mut x.save.save, 0, 13, 1, 1);
@@ -127,6 +160,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let list = set_item_list_fit(m, x, 0);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
+            m.pointed = crate::menus::quick::of_item(x, it);
             let push = x.pad.push.bits();
             if push & 0x10 != 0 && (0..10).contains(&it.cat) {
                 x.se(SE_OK);
@@ -145,35 +179,23 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if ok {
                 x.se(SE_OK);
                 let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-                let useful = item_useful(x.texts.volume, cat, id);
                 if cat >= 0 {
-                    if useful == 0 {
-                        refuse(m, 0);
-                        return Flow::Done;
-                    }
-                    if x.world.game.area == 0 && cat != 12 && cat != 15 {
+                    match (refused(x, (cat, id)), item_useful(x.texts.volume, cat, id)) {
                         // Refused, and the help line still goes up this frame.
-                        refuse(m, 1);
-                    } else if useful == 2 {
-                        m.menu_status = 3;
-                        if cat == 13 && id == 1 {
-                            match sprite_refusal(x) {
-                                Some(wc) => {
-                                    m.wait_count = wc;
-                                    m.proccess += 1;
-                                }
-                                None if x.texts.volume.first() => play_ocarina(m, x),
-                                None => {
-                                    m.init_cursors();
-                                    m.proccess = 10;
-                                }
-                            }
+                        (Some(1), _) => refuse(m, 1),
+                        (Some(why), _) => {
+                            refuse(m, why);
                             return Flow::Done;
                         }
-                        return use_on_kite(m, x, it);
-                    } else if useful == 1 {
-                        m.change_menu_to(65);
-                        return Flow::Done;
+                        (None, 2) => {
+                            m.menu_status = 3;
+                            return use_at_once(m, x, it, true);
+                        }
+                        (None, 1) => {
+                            m.change_menu_to(65);
+                            return Flow::Done;
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -265,6 +287,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 l.select = l.index;
                 l.x = l.sx;
                 l.y = l.sy;
+                m.quick_done();
                 play_ocarina(m, x);
             }
         }
@@ -274,6 +297,9 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.x = l.sx;
             l.y = l.sy;
             l.disp = 4;
+            if m.quick_done() {
+                return m.close_menu(x);
+            }
             m.exception_disp = 1;
             m.menu_status = 1;
             m.init_cursors();

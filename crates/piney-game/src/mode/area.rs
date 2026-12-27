@@ -38,6 +38,7 @@ use crate::host::field_host::{FieldState, MENU_LAYER, STATUS_WORLD};
 use crate::mode::world::Setup;
 use crate::mode::{Event, Mode, SceneTo};
 
+mod chords;
 mod ride;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
@@ -132,6 +133,8 @@ pub struct AreaMode {
     /// A Fairy's Orb's `WORLD_MAN::ShowMap` still to finish: called once a
     /// frame, before the menu task, until it is done.
     map_showing: bool,
+    /// Not the game's: the rules' chords.
+    heard: chords::Heard,
 }
 
 /// A battle character as the HUD reads it (`ccChar`, its base and its
@@ -343,6 +346,7 @@ impl AreaMode {
             events,
             leaving: None,
             unported: None,
+            heard: chords::Heard::default(),
             area_level: 0,
             book_stream: false,
             cover_palette: None,
@@ -1955,6 +1959,7 @@ impl Mode for AreaMode {
 
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
+        let pad = &self.rules_chords(pad);
         self.st.pad = *pad;
         self.st.frame = self.frames;
         // The area's tasks gone (ccDeleteAllThread): only ccThGameOver.
@@ -2009,6 +2014,7 @@ impl Mode for AreaMode {
         }
         if !self.asleep && self.setup != Setup::Left && self.leaving.is_none() {
             self.rules_arrived();
+            self.rules_use();
         }
         if self.world.take_pl_attack() {
             self.ui.ctrl.pl_attack = 1;

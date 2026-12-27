@@ -795,6 +795,21 @@ impl FieldUi {
         true
     }
 
+    /// Not the game's: a rule's item or skill used in play as Items and
+    /// Skills use it ([`menus::quick`]). False, with nothing asked, when a
+    /// menu is asked for already.
+    pub fn use_quick(&mut self, quick: menus::quick::Quick) -> bool {
+        let c = &mut self.ctrl;
+        if c.open_req >= 0 {
+            return false;
+        }
+        c.open_req = 0x1000 | quick.what.page();
+        c.mode = 0;
+        c.first_time = 1;
+        c.use_instead = Some(ctrl::Instead::Quick(quick));
+        true
+    }
+
     /// `Host::open_menu`, the event's `menu num=` (`ccEvent::Execute`
     /// 0x001b1e68): `openReqNum = num`, `mode = 1`, `firstTime = 1`. With
     /// `mode` 1, `OpenMenu` neither puts the other tasks to sleep nor

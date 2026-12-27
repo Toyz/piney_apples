@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::hook::{Carried, Sought};
+use crate::hook::{Button, Carried, Sought};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,7 +30,8 @@ pub enum Action {
     /// effect and window, one taken from the bag. At
     /// [`crate::hook::Operate`] on the target, instead of the menu; at
     /// [`crate::hook::Arrived`] at once on Kite, as a book or a tool is.
-    /// Left undone when the bag holds none or Items would not use it so.
+    /// Left undone when the bag holds none or Items would not use it so. At
+    /// [`crate::hook::Chord`] in play as [`Action::UseSkill`] uses a skill.
     UseItem { cat: i32, id: i32 },
     /// [`crate::hook::Draw`]: the frames drawn so, until the port asks
     /// again.
@@ -78,6 +79,21 @@ pub enum Action {
     /// [`crate::hook::ItemShown`]: the item goes in without the window, and
     /// play goes on. Left undone where there is no room for it.
     NoWindow,
+    /// [`crate::hook::Chord`]: the two buttons are the rule's, and the game
+    /// hears nothing of them until they are let go.
+    Taken,
+    /// [`crate::hook::Chord`] in play: this skill of Kite's (a row of
+    /// `skillTbl`) used as Skills uses it once it is chosen there, without
+    /// the page. The game's reasons not to are told at the side.
+    UseSkill(i32),
+    /// Beside a use at [`crate::hook::Chord`]: no question for the target. It
+    /// goes to the one the action button is on, if it may, or to the first
+    /// the question would offer.
+    Unasked,
+    /// [`crate::hook::ButtonHeld`]: a line that says what `press` does, up
+    /// while the button is held: an item with how many the bag holds, grey
+    /// where that is none.
+    Offer { press: Button, what: Note },
 }
 
 /// What a line at the side of the screen says.
@@ -85,6 +101,8 @@ pub enum Action {
 pub enum Note {
     /// An item: its icon, its name and, more than one, how many.
     Item(Carried),
+    /// A skill: its name and what it costs.
+    Skill(i32),
     Text(String),
 }
 

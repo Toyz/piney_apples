@@ -73,7 +73,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 21] = [
+pub(crate) const FUNCTIONS: [Function; 28] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -144,7 +144,31 @@ pub(crate) const FUNCTIONS: [Function; 21] = [
         place: false,
         action: |v| of(v).map(|(cat, id, count)| Action::Note(Note::Item(Carried { cat, id, count }))),
     },
+    Function { name: "note_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Note(Note::Skill(n))) },
     Function { name: "no_window", takes: 0, place: false, action: |_| Ok(Action::NoWindow) },
+    Function { name: "taken", takes: 0, place: false, action: |_| Ok(Action::Taken) },
+    Function { name: "use_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::UseSkill(n)) },
+    Function { name: "unasked", takes: 0, place: false, action: |_| Ok(Action::Unasked) },
+    Function {
+        name: "offer",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(press, text)| Action::Offer { press, what: Note::Text(text) }),
+    },
+    Function {
+        name: "offer_item",
+        takes: 3,
+        place: false,
+        action: |v| {
+            of(v).map(|(press, cat, id)| Action::Offer { press, what: Note::Item(Carried { cat, id, count: 1 }) })
+        },
+    },
+    Function {
+        name: "offer_skill",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(press, n)| Action::Offer { press, what: Note::Skill(n) }),
+    },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -270,7 +294,7 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use piney_rules::hook::Sought;
+    use piney_rules::hook::{Button, Sought};
     use serde_json::json;
 
     use super::*;
@@ -299,7 +323,14 @@ mod tests {
             Action::Search(_) => "search",
             Action::Note(Note::Text(_)) => "note",
             Action::Note(Note::Item(_)) => "note_item",
+            Action::Note(Note::Skill(_)) => "note_skill",
             Action::NoWindow => "no_window",
+            Action::Taken => "taken",
+            Action::UseSkill(_) => "use_skill",
+            Action::Unasked => "unasked",
+            Action::Offer { what: Note::Text(_), .. } => "offer",
+            Action::Offer { what: Note::Item(_), .. } => "offer_item",
+            Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -340,6 +371,15 @@ mod tests {
         assert_eq!(does("note", json!(["Hello"])), Ok(Action::Note(Note::Text("Hello".into()))));
         let two = Carried { cat: 13, id: 4, count: 2 };
         assert_eq!(does("note_item", json!([13, 4, 2])), Ok(Action::Note(Note::Item(two))));
+        assert_eq!(does("note_skill", json!([30])), Ok(Action::Note(Note::Skill(30))));
+        assert_eq!(does("taken", json!([])), Ok(Action::Taken));
+        assert_eq!(does("use_skill", json!([30])), Ok(Action::UseSkill(30)));
+        assert_eq!(does("unasked", json!([])), Ok(Action::Unasked));
+        let offer = |press, what| Ok(Action::Offer { press, what });
+        assert_eq!(does("offer", json!(["Cross", "Hi"])), offer(Button::Cross, Note::Text("Hi".into())));
+        let one = Carried { count: 1, ..two };
+        assert_eq!(does("offer_item", json!(["Square", 13, 4])), offer(Button::Square, Note::Item(one)));
+        assert_eq!(does("offer_skill", json!(["Circle", 30])), offer(Button::Circle, Note::Skill(30)));
         assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));

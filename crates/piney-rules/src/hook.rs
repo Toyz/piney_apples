@@ -82,6 +82,8 @@ hooks! {
     FluteBlown,
     SaddleButton,
     ItemShown,
+    Chord,
+    ButtonHeld,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -803,6 +805,53 @@ pub struct ItemShown {
     pub from: Source,
     /// It goes in: the bag has a place for it, and he has fewer than 99.
     pub room: bool,
+}
+
+/// A button of the pad's that a chord is made of: a shoulder button, or one
+/// of the four it is pressed with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Button {
+    L1,
+    R1,
+    L2,
+    R2,
+    Triangle,
+    Circle,
+    Cross,
+    Square,
+}
+
+/// The row under the cursor of the Items or the Skills page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Row {
+    /// An item, and whether the page would use it at all.
+    Item { item: Carried, usable: bool },
+    /// A skill, a row of `skillTbl`.
+    Skill(i32),
+}
+
+/// A face button is pressed while a shoulder button is held: in play, where
+/// PERSONAL could be opened, or over a row of the Items or the Skills page.
+/// Actions: [`crate::Action::Taken`], and in play [`crate::Action::UseItem`],
+/// [`crate::Action::UseSkill`] and [`crate::Action::Unasked`]. With none of
+/// them both buttons do what they do in the game. While a rule listens, what a
+/// shoulder does at its push it does as it is let go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Chord {
+    pub hold: Button,
+    pub press: Button,
+    /// None in play.
+    pub on: Option<Row>,
+}
+
+/// A shoulder button is held by itself for longer than a tap, where a
+/// [`Chord`] could be made with it: each frame. Action:
+/// [`crate::Action::Offer`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ButtonHeld {
+    pub button: Button,
+    /// None in play.
+    pub on: Option<Row>,
 }
 
 #[cfg(test)]

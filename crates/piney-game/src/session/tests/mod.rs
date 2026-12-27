@@ -6490,6 +6490,7 @@ mod experience;
 /// What the Skills menu lists, and the rule that adds the later drains.
 mod later_drains;
 mod later_grunties;
+mod quick_slots;
 mod quiet_finds;
 
 /// The action button, and the rule that makes one press many.

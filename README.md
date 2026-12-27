@@ -619,6 +619,11 @@ them and build on them. You do not have to patch a binary.
   Data Drain gives is told by a line at the side of the screen, with the item's
   icon, and play goes on; the games stop there and wait for the button. A full
   bag still asks. By its option the story's gifts are told so too.
+- **Quick slots** (the Rules page; off by default). Sixteen places for items
+  and skills: hold L1, R1, L2 or R2 and press a face button. Do that over a row
+  of the Items or the Skills menu to put it there, again to take it away, and in
+  play to use it. The slots of the button you hold are shown at the side, and by
+  its option nothing asks for the target.
 - **Kite's outfit** (the Rules page; off by default). Kite wears the green he
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay
@@ -683,7 +688,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
 | `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
-| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the seventeen bundled ones |
+| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the eighteen bundled ones |
 | `piney-stream` | the in-engine cut scenes (`ccRequestLoadStream`): a stream's files read from `STREAM/*.BIN`, its scenes built and played frame by frame as the game's `InitScene` / `DecodeFrameSection` do them, pad in, draw list and PCM out |
 | `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |
 | `piney-build` | one game from your discs: the disc images' files cut into chunks, each kept once and zstd-compressed, into a build `piney-game` finds by itself; the port's data generated from the discs into it |

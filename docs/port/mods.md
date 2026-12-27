@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796
 ---
 
 # Mods
@@ -183,6 +183,8 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
+| `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }` |
+| `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on`, as `chord` has it |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -219,7 +221,13 @@ the log says so.
 
 | function | at | what it does |
 | --- | --- | --- |
-| `use_item(cat, id)` | `operate`, `arrived` | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there |
+| `use_item(cat, id)` | `operate`, `arrived`, `chord` in play | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there. At a chord as `use_skill` |
+| `use_skill(n)` | `chord` in play | Kite uses this skill as from the Skills menu, which does not open: the game asks for the target. Why it cannot be used is told at the side |
+| `unasked()` | `chord`, beside a use | nobody is asked for the target: the one the action button is on, or the first there is |
+| `taken()` | `chord` | the game hears nothing of the two buttons. A use does this too; with neither, both do what they do in the game |
+| `offer(button, text)` | `button_held` | a line that says what this face button does, up while the shoulder button is held |
+| `offer_item(button, cat, id)` | `button_held` | the same with an item's icon and name, and how many the bag has; grey when it has none |
+| `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
 | `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
 | `infection(n)` | `infection_moved` | the infection is `n` instead, 0 to 100 |
@@ -240,6 +248,7 @@ the log says so.
 | `mark_read(key)` | anywhere | that mail read |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds. It shows in The World, and one written before that waits; the last five are kept |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
+| `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
 
 **A mail** is `{ title, from, text }`, and may have `photo`, the sender's
 (below), `read = true` to come already read, `order` (`"last"`, `"first"`,

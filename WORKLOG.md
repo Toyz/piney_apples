@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-795 entries: audio 62, battle 209, build 81, content 15, decomp 48, disc 10, engine 94, format 22, iop 4, render 173, save 38, script 80, test 332, tooling 102, ui 177, video 21, volumes 170, world 235. 232 entries still have open questions - [listed below](#still-open).
+796 entries: audio 62, battle 209, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 38, script 80, test 333, tooling 102, ui 178, video 21, volumes 170, world 235. 233 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -807,9 +807,11 @@ The [reference](docs/README.md) says what is true now.
 | 793 | [Grunties that search in Infection and Mutation: Triangle in the saddle, a hook](worklog/0793-grunties-that-search-in-infection-and-mutation-triangle-in.md) | 2026-12-26 | battle, ui, test |
 | 794 | [Quiet finds: a chest tells at the side, and play goes on](worklog/0794-quiet-finds-a-chest-tells-at-the-side-and-play-goes-on.md) | 2026-12-26 | ui, engine |
 | 795 | [The port's own mails on a Japanese disc: boxes, and Japanese words for them](worklog/0795-the-port-s-own-mails-on-a-japanese-disc-boxes-and-japanese.md) | 2026-12-26 | ui, content |
+| 796 | [Quick slots: items and skills on a shoulder button and a face button together](worklog/0796-quick-slots-items-and-skills-on-a-shoulder-button-and-a.md) | 2026-12-26 | ui, engine, test |
 
 ## Still open
 
+- [796. Quick slots: items and skills on a shoulder button and a face button together](worklog/0796-quick-slots-items-and-skills-on-a-shoulder-button-and-a.md) - whether a third of a second is the right line between a tap and a hold on a real pad, which only play will tell
 - [795. The port's own mails on a Japanese disc: boxes, and Japanese words for them](worklog/0795-the-port-s-own-mails-on-a-japanese-disc-boxes-and-japanese.md) - how the two mails read to a native reader
 - [794. Quiet finds: a chest tells at the side, and play goes on](worklog/0794-quiet-finds-a-chest-tells-at-the-side-and-play-goes-on.md) - whether four seconds is long enough to read a line in a fight, which only play will tell
 - [793. Grunties that search in Infection and Mutation: Triangle in the saddle, a hook](worklog/0793-grunties-that-search-in-infection-and-mutation-triangle-in.md) - how the port's Japanese lines read to a native reader
