@@ -123,6 +123,9 @@ pub enum Event {
     Drained { foe: Foe, got: Vec<Item> },
     /// An item into Kite's bag.
     GotItem { item: Item, n: u16, from: Source },
+    /// `n` of an item out of Kite's bag to a merchant (`SellMenu`), for `gold`
+    /// in all; `price` is what a shop asks for one.
+    Sold { item: Item, n: u16, price: i32, gold: i32 },
     /// A gift to a party member (`PresentMenu`).
     Gave { member: u8, item: Item },
     /// A skill into a character's skill list (`ccSaveData::AddSkill`).

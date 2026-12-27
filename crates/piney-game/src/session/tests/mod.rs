@@ -6611,8 +6611,8 @@ mod mirror_world;
 mod player_logs;
 
 mod mod_textures;
-mod shops;
 mod rounder;
+mod shops;
 mod smooth;
 /// The modern renderer against the classic one, on the same frames.
 mod two_renderers;

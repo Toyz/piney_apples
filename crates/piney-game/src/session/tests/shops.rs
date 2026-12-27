@@ -1,14 +1,18 @@
-//! Not the game's: the rules' `StorageListed` hook (docs/port/rules.md) on
-//! Elf's Haven's pages, by the bundled rule More room at Elf's Haven.
+//! Not the game's: the rules' hooks (docs/port/rules.md) on the pages of Elf's
+//! Haven and the shops: `StorageListed` by the bundled rule More room at Elf's
+//! Haven, `ShopListed` and `ItemSold` by Shops sell what you sold.
 
 use piney_data::save::{STORAGE_SLOTS, Stock, bag};
 use piney_fieldui::MenuCtrl;
+use piney_fieldui::menus::shop;
 use piney_input::Buttons;
 
 use super::no_cheese as nc;
 use super::ride::{area, new_game_in_field, raw};
 use super::*;
 
+const SELL: i16 = 51;
+const BUY: i16 = 52;
 const STORE: i16 = 54;
 const WITHDRAW: i16 = 55;
 /// The pages' Weapons and armor.
@@ -38,12 +42,16 @@ fn until(s: &mut Session, pad: &mut Pad, what: &str, done: impl Fn(&Session) -> 
     panic!("{what}: menu {} step {}", menus(s).menu, menus(s).proccess);
 }
 
-/// Elf's Haven's page `menu` open at its equipment, the cursor on the row
-/// `select`.
+/// The page `menu` of a shop for arms or of Elf's Haven open at its equipment,
+/// the cursor on the row `select`.
 fn open(s: &mut Session, pad: &mut Pad, menu: i16, select: i16) {
     let Stage::Area(a) = &mut s.stage else { panic!("not in The World") };
-    let l = &mut a.ui_mut().ctrl.lists[menu as usize];
-    (l.prev, l.page, l.select, l.dy) = (0, EQUIPMENT, select, 0);
+    let lists = &mut a.ui_mut().ctrl.lists;
+    // A page opened by itself takes the first list for its merchant's, whose
+    // `index` is the merchant's type: weapons and armor.
+    lists[0].index = 0x100;
+    let l = &mut lists[menu as usize];
+    (l.page, l.select, l.dy) = (EQUIPMENT, select, 0);
     a.ui_mut().open_menu(menu);
     a.world_mut().wait_for_menu();
     until(s, pad, "no page", |s| menus(s).menu == menu && menus(s).proccess == 1);
@@ -140,17 +148,48 @@ fn past_the_saves_places() {
     }
 }
 
-/// The pages with 100 kinds in and room for 300, to `$PINEY_SHOTS`.
+/// Kite's only equipment sold is on the shelf of the shop for arms, below its
+/// own, for three times its price. Two are bought, and their price is paid.
+#[test]
+fn what_was_sold_is_sold_again() {
+    let gold = |s: &Session| nc::world(s).state().save.i32(shop::GOLD);
+    for disc in ["infection", "infection-jp", "quarantine", "outbreak-jp"] {
+        let Some((mut s, mut pad, v)) = full(disc) else { continue };
+        let price = area(&s).ui().texts().items.item(LAST.0, LAST.1).unwrap().price;
+        nc::world_mut(&mut s).state_mut().save.set_i32(shop::GOLD, 7 * price);
+        open(&mut s, &mut pad, BUY, 0);
+        let shelf = menus(&s).lists[BUY as usize].my;
+        shut(&mut s, &mut pad, v);
+
+        s.console("rule buy_back on");
+        open(&mut s, &mut pad, SELL, 0);
+        agree(&mut s, &mut pad, v);
+        assert_eq!((last(&s)[0], gold(&s)), (1, 7 * price + price / 2), "{disc}: one sold");
+        shut(&mut s, &mut pad, v);
+
+        open(&mut s, &mut pad, BUY, shelf);
+        assert_eq!(menus(&s).lists[BUY as usize].my, shelf + 1, "{disc}: one more on the shelf");
+        agree(&mut s, &mut pad, v);
+        agree(&mut s, &mut pad, v);
+        let left = 7 * price + price / 2 - 6 * price;
+        assert_eq!((last(&s)[0], gold(&s)), (3, left), "{disc}: two bought");
+        agree(&mut s, &mut pad, v);
+        assert_eq!((last(&s)[0], gold(&s)), (3, left), "{disc}: not enough for a third");
+    }
+}
+
+/// The pages with 100 kinds in and room for 300, and a shop with one thing
+/// more, to `$PINEY_SHOTS`.
 #[test]
 #[ignore]
-fn more_room_shots() {
+fn shop_shots() {
     let Ok(dir) = std::env::var("PINEY_SHOTS") else { return };
     std::fs::create_dir_all(&dir).unwrap();
     for disc in ["infection", "outbreak-jp"] {
         let Some((mut s, mut pad, v)) = full(disc) else { continue };
-        s.console("rule more_room on");
-        open(&mut s, &mut pad, STORE, 0);
-        agree(&mut s, &mut pad, v);
+        for l in ["rule more_room on", "rule buy_back on"] {
+            s.console(l);
+        }
         let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
         g.set_overlay(Mode::archive(&s));
         let mut shot = |s: &mut Session, pad: &mut Pad, name: &str| {
@@ -160,12 +199,19 @@ fn more_room_shots() {
             let (w, h) = g.target_size();
             std::fs::write(format!("{dir}/{disc}-{name}.png"), piney_data::png::encode(w, h, &g.read_back())).unwrap();
         };
+        open(&mut s, &mut pad, STORE, 0);
+        agree(&mut s, &mut pad, v);
         shot(&mut s, &mut pad, "store");
         shut(&mut s, &mut pad, v);
         open(&mut s, &mut pad, WITHDRAW, 99);
-        shot(&mut s, &mut pad, "withdraw");
         down(&mut s, &mut pad, confirm(v), 1);
         down(&mut s, &mut pad, Buttons::NONE, 10);
-        shot(&mut s, &mut pad, "count");
+        shot(&mut s, &mut pad, "withdraw");
+        shut(&mut s, &mut pad, v);
+        open(&mut s, &mut pad, SELL, 0);
+        agree(&mut s, &mut pad, v);
+        shut(&mut s, &mut pad, v);
+        open(&mut s, &mut pad, BUY, 99);
+        shot(&mut s, &mut pad, "buy");
     }
 }

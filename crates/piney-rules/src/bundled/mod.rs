@@ -1,6 +1,7 @@
 //! The rules that come with the port, each off or on by its own default
 //! and its own Settings row.
 
+pub mod buy_back;
 pub mod cleared_areas;
 pub mod dungeons_remember;
 pub mod experience;
@@ -24,7 +25,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 19] = [
+pub static ALL: [&dyn Rule; 20] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -44,4 +45,5 @@ pub static ALL: [&dyn Rule; 19] = [
     &quiet_finds::QuietFinds,
     &quick_slots::QuickSlots,
     &more_room::MoreRoom,
+    &buy_back::BuyBack,
 ];

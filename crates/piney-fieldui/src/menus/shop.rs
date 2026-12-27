@@ -25,6 +25,8 @@ use piney_data::save::STORAGE_SLOTS;
 use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::draw::kanji::slots::push_slot;
+use piney_rules::hook::{Shop, ShopListed, Ware};
+use piney_rules::{Action, Hook, HookKind};
 
 pub const STOCK: usize = 24;
 pub const SERVERS: usize = 5;
@@ -104,8 +106,7 @@ impl MenuTail for Tail {
                 m.proccess = 0;
                 m.wait_count = 0;
                 m.init_cursors();
-                let stock = stock(m, x);
-                let code = stock.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
+                let code = wares(m, x).get(m.lists[i].select.max(0) as usize).map_or(-1, code);
                 item_help(m, x, code);
                 None
             }
@@ -131,20 +132,48 @@ pub fn gold(x: &Ctx) -> i32 {
     x.save.save.i32(GOLD)
 }
 
-/// The stock of the shop the list came from: its `index` (the merchant's
-/// type) and `game.server`.
-pub fn stock(m: &MenuCtrl, x: &Ctx) -> Vec<i32> {
+/// The shop the list came from, by its `index` (the merchant's type).
+fn shop(m: &MenuCtrl) -> Shop {
     let prev = m.list_at(m.lists[m.cur()].prev);
-    let t = m.lists[prev].index;
+    match m.lists[prev].index {
+        t if t & 0x100 != 0 => Shop::Arms,
+        t if t & 0x800 != 0 => Shop::Magic,
+        _ => Shop::Items,
+    }
+}
+
+/// What the shop the list came from sells: its stock on `game.server`, or
+/// what a rule has it sell (piney-rules' `ShopListed` hook).
+fn wares(m: &MenuCtrl, x: &mut Ctx) -> Vec<Ware> {
+    let (shop, server) = (shop(m), x.world.game.server);
     let s = &x.texts.talk.shop;
-    let lists = if t & 0x100 != 0 {
-        &s.equip_stock
-    } else if t & 0x800 != 0 {
-        &s.magic_stock
-    } else {
-        &s.item_stock
+    let lists = match shop {
+        Shop::Arms => &s.equip_stock,
+        Shop::Magic => &s.magic_stock,
+        Shop::Items => &s.item_stock,
     };
-    lists.get(x.world.game.server.clamp(0, SERVERS as i32 - 1) as usize).cloned().unwrap_or_default()
+    let last = bitem::stock_end(x.texts.volume);
+    let stock = lists.get(server.clamp(0, SERVERS as i32 - 1) as usize).into_iter().flatten();
+    let codes = stock.copied().take(STOCK).take_while(|&c| !last(c)).map(split);
+    let mut sells: Vec<Ware> = codes.map(|(cat, id)| Ware { cat, id, price: price(x, cat, id) }).collect();
+    if x.save.rules.listening(HookKind::ShopListed) {
+        let hook = Hook::ShopListed(ShopListed { shop, server, sells: sells.clone() });
+        for a in x.save.rules.hook(x.texts.volume, &hook, &mut x.save.save) {
+            match a {
+                Action::Sells(all) => {
+                    let known = |w: &Ware| x.texts.items.item(w.cat, w.id).is_some();
+                    let fair = |w: Ware| Ware { price: w.price.clamp(0, GOLD_MAX), ..w };
+                    sells = all.into_iter().filter(known).map(fair).take(i16::MAX as usize).collect();
+                }
+                a => tracing::warn!("{a:?} is not taken at ShopListed"),
+            }
+        }
+    }
+    sells
+}
+
+fn code(w: &Ware) -> i32 {
+    (w.cat << 16) | w.id
 }
 
 /// An item code's category and id (`code >> 16`, `code & 0xffff`).
@@ -221,8 +250,10 @@ fn dialog(m: &mut MenuCtrl, x: &Ctx) {
 /// `BuyMenu`.
 pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
-    let stock = stock(m, x);
-    let at = |k: i16| stock.get(k.max(0) as usize).copied().unwrap_or(-1);
+    let wares = wares(m, x);
+    let ware = |k: i16| wares.get(k.max(0) as usize);
+    let at = |k: i16| ware(k).map_or(-1, code);
+    let asks = |k: i16| ware(k).map_or(0, |w| w.price);
     if m.proccess == 0 {
         m.exception_disp = 1;
         m.lists[i].disp = 4;
@@ -230,8 +261,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         m.bg_status = 1;
         let l = &mut m.lists[i];
         l.x = 18;
-        let last = bitem::stock_end(x.texts.volume);
-        l.my = stock.iter().take(STOCK).take_while(|&&c| !last(c)).count() as i16;
+        l.my = wares.len() as i16;
         l.y = 8;
         if l.my >= 9 {
             if l.my - 8 < l.dy {
@@ -291,7 +321,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if key == x.save.ok() {
                 m.init_cursors();
                 m.menu_status = 3;
-                let cost = price(x, cat, id).wrapping_mul(i32::from(m.wait_count));
+                let cost = asks(m.lists[i].select).wrapping_mul(i32::from(m.wait_count));
                 if gold(x) < cost {
                     return refuse(m, 2);
                 }
@@ -311,7 +341,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let code = at(m.lists[i].select);
             let (cat, id) = split(code);
             let h = x.texts.talk.shop.buy_help[1].clone();
-            let cost = price(x, cat, id).wrapping_mul(i32::from(m.wait_count)).min(GOLD_MAX);
+            let cost = asks(m.lists[i].select).wrapping_mul(i32::from(m.wait_count)).min(GOLD_MAX);
             ask_sum(m, x, &h, (cat, id), cost);
             m.exception_disp = 0;
             m.menu_status = 1;
@@ -333,7 +363,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 if m.lists[i].select != 1 {
                     let (cat, id) = split(code);
                     let n = i32::from(m.wait_count);
-                    let left = gold(x).wrapping_sub(price(x, cat, id).wrapping_mul(n)).min(GOLD_MAX);
+                    let left = gold(x).wrapping_sub(asks(m.lists[i].index).wrapping_mul(n)).min(GOLD_MAX);
                     x.save.save.set_i32(GOLD, left);
                     let order = x.texts.talk.shop.order;
                     bitem::add_item(&mut x.save.save, &order, 0, cat, id, n);
@@ -441,8 +471,10 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let shop_type = m.lists[prev].index;
     let a = m.alpha;
     counts_disp(m, x, 0, true);
-    let stock = stock(m, x);
-    let at = |k: i32| stock.get(k.max(0) as usize).copied().unwrap_or(-1);
+    let wares = wares(m, x);
+    let ware = |k: i32| wares.get(k.max(0) as usize);
+    let at = |k: i32| ware(k).map_or(-1, code);
+    let asks = |k: i32| ware(k).map_or(0, |w| w.price);
     // The rows: the stock's names from dy, y at most.
     let mut buf = Vec::new();
     let mut rows = 0;
@@ -517,7 +549,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.font.set_alpha(a);
         m.font.dx = 187.0;
         m.font.dy = from_int(r * 20 + 112);
-        make_num(&mut m.font, 7, price(x, cat, id));
+        make_num(&mut m.font, 7, asks(i32::from(l.dy) + r));
         m.font.make_str(&gp);
         m.item_icon.set_alpha(a);
         m.item_icon.dx = 51.0;
@@ -546,7 +578,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     );
     let (cat, id) = split(at(i32::from(l.select)));
     let n = i32::from(m.wait_count);
-    let mut cost = price(x, cat, id).wrapping_mul(n);
+    let mut cost = asks(i32::from(l.select)).wrapping_mul(n);
     m.font.set_colour(if gold(x) < cost || n == 0 { 23 } else { 22 });
     cost = cost.min(GOLD_MAX);
     m.font.set_alpha(a);
@@ -680,9 +712,11 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     let it = list.get(m.lists[i].index.max(0) as usize).copied().unwrap_or(Item::NONE);
                     let (cat, id) = (i32::from(it.cat), i32::from(it.id));
                     let n = i32::from(m.wait_count);
-                    let got = gold(x).wrapping_add(n.wrapping_mul(price(x, cat, id) / 2)).min(GOLD_MAX);
-                    x.save.save.set_i32(GOLD, got);
+                    let (had, price) = (gold(x), price(x, cat, id));
+                    let has = had.wrapping_add(n.wrapping_mul(price / 2)).min(GOLD_MAX);
+                    x.save.save.set_i32(GOLD, has);
                     bitem::del_item(&mut x.save.save, 0, cat, id, n);
+                    items::sold(cat, id, n, price, has.wrapping_sub(had));
                 }
                 m.menu_status = 3;
                 m.proccess += 1;

@@ -73,6 +73,7 @@ hooks! {
     ProtectBroken,
     FoeDrained,
     ItemGot,
+    ItemSold,
     ItemGiven,
     SkillLearned,
     LevelGained,
@@ -85,6 +86,7 @@ hooks! {
     Chord,
     ButtonHeld,
     StorageListed,
+    ShopListed,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -708,6 +710,17 @@ pub struct ItemGot {
     pub at: Option<Place>,
 }
 
+/// Kite has sold a shop some of an item. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemSold {
+    pub item: Carried,
+    /// What a shop asks for one, twice what it gives.
+    pub price: i32,
+    /// What he got for all of them.
+    pub gold: i32,
+    pub at: Option<Place>,
+}
+
 /// Kite has given a party member an item. Mail actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemGiven {
@@ -865,6 +878,34 @@ pub struct StorageListed {
     pub kept: Vec<Carried>,
     /// How many kinds the game has room for.
     pub room: i32,
+}
+
+/// What a merchant deals in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Shop {
+    Items,
+    /// Weapons and armor.
+    Arms,
+    /// Scrolls.
+    Magic,
+}
+
+/// Something a shop sells, and what it asks for one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ware {
+    pub cat: i32,
+    pub id: i32,
+    pub price: i32,
+}
+
+/// A shop's Buy page is up, each frame. Action: [`crate::Action::Sells`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopListed {
+    pub shop: Shop,
+    /// `game.server`, whose town it stands in.
+    pub server: i32,
+    /// What it sells, from the top.
+    pub sells: Vec<Ware>,
 }
 
 #[cfg(test)]

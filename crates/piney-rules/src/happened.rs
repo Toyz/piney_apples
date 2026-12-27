@@ -5,17 +5,18 @@
 use piney_events::{Event, Foe as Raised, Item};
 
 use crate::hook::{
-    Carried, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, LevelGained, Place, ProtectBroken,
-    SkillLearned,
+    Carried, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, ItemSold, LevelGained, Place,
+    ProtectBroken, SkillLearned,
 };
 
 /// The hooks [`hook`] makes.
-pub const HOOKS: [HookKind; 8] = [
+pub const HOOKS: [HookKind; 9] = [
     HookKind::FoeMet,
     HookKind::FoeFelled,
     HookKind::ProtectBroken,
     HookKind::FoeDrained,
     HookKind::ItemGot,
+    HookKind::ItemSold,
     HookKind::ItemGiven,
     HookKind::SkillLearned,
     HookKind::LevelGained,
@@ -33,6 +34,7 @@ pub fn hook(event: &Event, at: Option<Place>) -> Option<Hook> {
             Hook::FoeDrained(FoeDrained { foe: foe.into(), got, at })
         }
         Event::GotItem { item, n, from } => Hook::ItemGot(ItemGot { item: so_many(item, n), from, at }),
+        Event::Sold { item, n, price, gold } => Hook::ItemSold(ItemSold { item: so_many(item, n), price, gold, at }),
         Event::Gave { member, item } => {
             Hook::ItemGiven(ItemGiven { member: member.into(), item: so_many(item, 1), at })
         }
@@ -75,6 +77,7 @@ mod tests {
             Event::ProtectBroken { foe },
             Event::Drained { foe, got: vec![item] },
             Event::GotItem { item, n: 2, from: Source::Chest },
+            Event::Sold { item, n: 3, price: 100, gold: 150 },
             Event::Gave { member: 1, item },
             Event::LearnedSkill { member: 0, skill: 7 },
             Event::LevelUp { member: 0, level: 9 },

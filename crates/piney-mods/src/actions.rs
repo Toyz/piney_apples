@@ -73,7 +73,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 29] = [
+pub(crate) const FUNCTIONS: [Function; 30] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -133,6 +133,7 @@ pub(crate) const FUNCTIONS: [Function; 29] = [
     Function { name: "pass", takes: 0, place: false, action: |_| Ok(Action::Pass) },
     Function { name: "push", takes: 1, place: false, action: |v| of(v).map(|(pushed,)| Action::Push(pushed)) },
     Function { name: "list_area", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::ListArea(n)) },
+    Function { name: "sells", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Sells(all)) },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
     Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
@@ -319,6 +320,7 @@ mod tests {
             Action::Pass => "pass",
             Action::Skills(_) => "skills",
             Action::Room(_) => "room",
+            Action::Sells(_) => "sells",
             Action::ListArea(_) => "list_area",
             Action::AskGrunty => "ask_grunty",
             Action::Grunty(_) => "call_grunty",
@@ -384,6 +386,8 @@ mod tests {
         assert_eq!(does("offer_skill", json!(["Circle", 30])), offer(Button::Circle, Note::Skill(30)));
         assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         assert_eq!(does("room", json!([300])), Ok(Action::Room(300)));
+        let ware = piney_rules::hook::Ware { cat: 1, id: 9, price: 500 };
+        assert_eq!(does("sells", json!([[{"cat": 1, "id": 9, "price": 500}]])), Ok(Action::Sells(vec![ware])));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
         assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));

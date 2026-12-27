@@ -332,6 +332,14 @@ pub(crate) fn got(cat: i32, id: i32, count: i32, from: piney_events::Source) {
     }
 }
 
+/// An item sold to a merchant, told to whoever listens.
+pub(crate) fn sold(cat: i32, id: i32, count: i32, price: i32, gold: i32) {
+    if let Some(item) = piney_events::Item::new(cat, id) {
+        let n = u16::try_from(count).unwrap_or(0);
+        piney_events::raise(piney_events::Event::Sold { item, n, price, gold });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

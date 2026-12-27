@@ -268,6 +268,10 @@ fn say(c: &Codex, lakes: &mut Lakes<'_>, e: &Event, area: Option<Place>) -> Opti
             v.push(text(from(*s)));
             v
         }
+        Event::Sold { item: i, n, gold, .. } => {
+            let many = if *n > 1 { format!(" x{n}") } else { String::new() };
+            vec![text("Sold "), item(c, *i), text(format!("{many} for {gold} GP"))]
+        }
         Event::Gave { member: m, item: i } => vec![text("Gave "), item(c, *i), text(" to "), member(c, *m)],
         Event::LearnedSkill { member: 0, skill } => vec![text("Learned "), c.skill_link(*skill)],
         Event::LearnedSkill { member: m, skill } => vec![member(c, *m), text(" learned "), c.skill_link(*skill)],

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::hook::{Button, Carried, Sought};
+use crate::hook::{Button, Carried, Sought, Ware};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +99,10 @@ pub enum Action {
     /// beside the save ([`crate::haven`]). With less room than is taken,
     /// nothing goes in and all can be taken out.
     Room(i32),
+    /// [`crate::hook::ShopListed`]: the shop sells these instead, from the top
+    /// and at these prices. What it gives for an item stays half the game's
+    /// price.
+    Sells(Vec<Ware>),
 }
 
 /// What a line at the side of the screen says.

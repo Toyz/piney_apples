@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798
 ---
 
 # Mods
@@ -170,6 +170,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `foe_drained` | a foe has been Data Drained | `foe`, `at`; `got`, the items, each `{ cat, id, count }` |
 | `foe_felled` | a foe has fallen: an enemy, or a boss for good | `foe`, `at` |
 | `item_got` | Kite has got an item | `item`, `{ cat, id, count }`; `from` (`"Chest"`, `"TrappedChest"`, `"Idol"`, a Gott statue, `"TimeStatue"`, `"Spring"`, `"Shop"`, `"Drop"`, `"Trade"`, `"Gift"`, `"Drain"`, `"Event"`); `at` |
+| `item_sold` | Kite has sold a shop some of an item | `item`, `{ cat, id, count }`; `price`, what a shop asks for one; `gold`, what he got; `at` |
 | `item_given` | Kite has given a party member an item | `member`, `item`, `at` |
 | `skill_learned` | a character has learned a skill | `member`, 0 for Kite; `skill`; `at` |
 | `level_gained` | a character has gained a level | `member`, 0 for Kite; `level`, the one reached; `at` |
@@ -181,6 +182,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `area_named` | a page of the Chaos Gate is about to write an area's words, every frame | `menu`, `area` |
 | `skills_listed` | a page of a character's skills is up, every frame: Kite's Skills menu, or the one that asks a party member for a skill | `member`, 0 for Kite; `page` (`"Attack"`, `"Magic"`, `"Recovery"`, `"Strengthen"`, `"Weaken"`, `"Drain"`); `skills`, what it lists; `learned`, all they have; `drained`, how many Data Drains Kite has done |
 | `storage_listed` | a page is up that tells what Elf's Haven keeps, or how many kinds of it, every frame | `kept`, all of it, each `{ cat, id, count }`; `room`, how many kinds the game has room for |
+| `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"` or `"Magic"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
@@ -237,6 +239,7 @@ the log says so.
 | `pass()` | `wall_met` | the wall does not stop him on this frame |
 | `skills(list)` | `skills_listed` | the page lists these skills instead, at most 20. Kite can use what is listed, if he has the SP; a party member says no to a skill they have not learned |
 | `room(kinds)` | `storage_listed` | Elf's Haven has room for so many kinds of item, not 99. What is past 99 is kept beside the save, and can be taken out with the mod gone too |
+| `sells(list)` | `shop_listed` | the shop sells these instead, each `{ cat, id, price }`: to add to what it has, add to `e.sells` and hand it over. A shop still gives half the game's price for an item |
 | `ask_grunty()` | `flute_blown` | the player is asked which Grunty comes, by the list the later games open |
 | `call_grunty(kind)` | `flute_blown` | the Grunty of this kind comes, if it can, and nobody is asked |
 | `search(what)` | `saddle_button` | the Grunty takes Kite to the nearest `"Food"`, `"Dungeon"` or `"Portal"`, or says that there is none |
