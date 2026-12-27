@@ -21,6 +21,8 @@ pub enum What {
     Portal(Option<Vec<i32>>),
     /// Someone to meet, in a town as well.
     Person(Person),
+    /// A place to come to, in a town as well.
+    Spot(Site),
 }
 
 /// Someone of a rule's own. The action button on them is told of
@@ -38,6 +40,23 @@ pub struct Person {
     pub says: Vec<String>,
     /// They come as through the Chaos Gate, and do not just stand there.
     pub arrives: bool,
+    /// How near is with them ([`crate::hook::SpotEntered`]); 0, never.
+    pub radius: i32,
+}
+
+/// A place on the ground of a rule's own, which nothing marks.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Site {
+    /// What the rule calls it, among its people's names.
+    pub who: String,
+    /// The player is told of within so much of it
+    /// ([`crate::hook::SpotEntered`]); 0, never.
+    pub radius: i32,
+    /// With a name it can be examined, by the action button
+    /// ([`crate::hook::Operate`]), and the player sees it.
+    pub name: String,
+    /// What is to be read then where no rule does anything about it.
+    pub says: Vec<String>,
 }
 
 /// What a person of a rule's own is asked to do ([`crate::Action::Send`]).
@@ -74,6 +93,25 @@ pub enum Spot {
 pub struct Stand {
     pub member: i32,
     pub at: Point,
+}
+
+/// The circle round a spot or a person of a rule's own, and whether the
+/// player is in it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Circle {
+    pub by: String,
+    pub who: String,
+    pub at: Point,
+    pub radius: i32,
+    pub inside: bool,
+}
+
+impl Circle {
+    /// Whether `p` is in it.
+    pub fn holds(&self, p: Point) -> bool {
+        let [dx, dy, r] = [p.x - self.at.x, p.y - self.at.y, self.radius].map(i64::from);
+        dx * dx + dy * dy <= r * r
+    }
 }
 
 /// Where someone a rule has put there stands.

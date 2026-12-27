@@ -1231,7 +1231,10 @@ impl AreaMode {
         let speech = self.world.person(id).filter(|p| !p.says.is_empty()).map(|p| Asked {
             by: p.rule.clone(),
             menu: Menu {
-                speech: Speech { speaker: p.pc.core.row.name.clone(), says: p.says.clone() },
+                speech: Speech {
+                    speaker: if p.spot { String::new() } else { p.pc.core.row.name.clone() },
+                    says: p.says.clone(),
+                },
                 ..Menu::default()
             },
         });

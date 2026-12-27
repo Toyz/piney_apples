@@ -38,6 +38,7 @@ play, looking at Kite. A place is `{ x, y }` or `{ ahead, aside }`, as for a che
 | `name` | none. What the player sees over them |
 | `look` | whose looks they have: a row of the game's table of the people in the towns, below |
 | `says` | nothing. What they say when they are spoken to: a text, or a list of them |
+| `radius` | `0`, none. The mod is told as Kite comes within so much of them, wherever they go, and as he leaves: `spot_entered` and `spot_left` ([spots.md](spots.md)) |
 | `arrives` | `false`: they are there at once. `true`: they come as through the Chaos Gate, fading in, from Mutation on in its rings of light |
 
 They are gone when the player leaves the town, the field or the dungeon's room: put them
@@ -91,7 +92,7 @@ merchant or a townsman can say something of the mod's instead.
 
 `position("scout")` is where they are, `{ x, y }`, and nothing where they are not; for the
 party it takes a number ([mods.md](mods.md#what-a-script-can-ask)). So a script can see
-that they have come somewhere, or that Kite is near them. Spoken to on their way they
+that they have come somewhere. Spoken to on their way they
 stop, and go on only when they are sent again.
 
 [mods/scout](../../mods/scout) is a whole one: someone who asks for company in Mac Anu,

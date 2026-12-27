@@ -1,9 +1,9 @@
-//! What a script puts in the world: `put_foe`, `put_chest`, `put_portal` and
-//! `put_person`, each with the thing and then the place, `{ x, y }` or
+//! What a script puts in the world: `put_foe`, `put_chest`, `put_portal`,
+//! `put_person` and `put_spot`, each with the thing and then the place, `{ x, y }` or
 //! `{ ahead, aside }`; and where it sends people of its own.
 
 use piney_rules::Action;
-use piney_rules::put::{Errand, Person, Point, Put, Spot, What};
+use piney_rules::put::{Errand, Person, Point, Put, Site, Spot, What};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::{Error, Value};
@@ -79,6 +79,8 @@ struct Someone {
     says: Says,
     #[serde(default)]
     arrives: bool,
+    #[serde(default)]
+    radius: i32,
 }
 
 pub(crate) fn person(given: Value) -> Result<Action, Error> {
@@ -86,8 +88,33 @@ pub(crate) fn person(given: Value) -> Result<Action, Error> {
     if p.who.is_empty() {
         return Err(Error::custom("a person needs a `who` to be known by"));
     }
-    let person = Person { who: p.who, name: p.name, look: p.look, says: p.says.texts()?, arrives: p.arrives };
+    let Someone { who, name, look, says, arrives, radius } = p;
+    let person = Person { who, name, look, says: says.texts()?, arrives, radius };
     Ok(Action::Put(Put { what: What::Person(person), at: spot(at)? }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Somewhere {
+    who: String,
+    #[serde(default)]
+    radius: i32,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    says: Says,
+}
+
+pub(crate) fn site(given: Value) -> Result<Action, Error> {
+    let (s, at): (Somewhere, Value) = serde_json::from_value(given)?;
+    if s.who.is_empty() {
+        return Err(Error::custom("a spot needs a `who` to be known by"));
+    }
+    if s.radius <= 0 && s.name.is_empty() {
+        return Err(Error::custom("a spot has a radius, a name or both"));
+    }
+    let site = Site { who: s.who, radius: s.radius, name: s.name, says: s.says.texts()? };
+    Ok(Action::Put(Put { what: What::Spot(site), at: spot(at)? }))
 }
 
 /// `who` sent to a place, as `errand` has it.

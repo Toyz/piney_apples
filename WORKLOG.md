@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-813 entries: audio 64, battle 213, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 175, save 42, script 85, test 333, tooling 106, ui 189, video 21, volumes 170, world 240. 239 entries still have open questions - [listed below](#still-open).
+814 entries: audio 64, battle 213, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 175, save 42, script 86, test 333, tooling 106, ui 189, video 21, volumes 170, world 241. 239 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -825,6 +825,7 @@ The [reference](docs/README.md) says what is true now.
 | 811 | [A stick pushed exactly level is down to the game: keys and the mouse stand a step off it](worklog/0811-a-stick-pushed-exactly-level-is-down-to-the-game-keys-and.md) | 2026-12-27 | ui, engine |
 | 812 | [A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) | 2026-12-27 | ui, world, battle, tooling |
 | 813 | [People of a mod's own, in towns, fields and dungeons](worklog/0813-people-of-a-mod-s-own-in-towns-fields-and-dungeons.md) | 2026-12-27 | world, script, ui |
+| 814 | [Spots of a mod's own, to come to and to examine](worklog/0814-spots-of-a-mod-s-own-to-come-to-and-to-examine.md) | 2026-12-27 | world, script |
 
 ## Still open
 

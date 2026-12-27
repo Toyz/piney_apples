@@ -88,7 +88,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 71] = [
+pub(crate) const FUNCTIONS: [Function; 72] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
@@ -96,6 +96,7 @@ pub(crate) const FUNCTIONS: [Function; 71] = [
     Function { name: "put_chest", takes: 2, place: false, action: placing::chest },
     Function { name: "put_portal", takes: 2, place: false, action: placing::portal },
     Function { name: "put_person", takes: 2, place: false, action: placing::person },
+    Function { name: "put_spot", takes: 2, place: false, action: placing::site },
     Function { name: "walk_to", takes: 2, place: false, action: placing::walk },
     Function { name: "run_to", takes: 2, place: false, action: placing::run },
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
@@ -388,7 +389,7 @@ fn wide(s: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use piney_rules::hook::{Button, Music, Sought};
-    use piney_rules::put::{Errand, Person, Put, Spot, What};
+    use piney_rules::put::{Errand, Person, Put, Site, Spot, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
@@ -467,6 +468,7 @@ mod tests {
                 What::Chest { .. } => "put_chest",
                 What::Portal(_) => "put_portal",
                 What::Person(_) => "put_person",
+                What::Spot(_) => "put_spot",
             },
             Action::Send { errand, .. } => match errand {
                 Errand::Walk(_) => "walk_to",
@@ -587,6 +589,10 @@ mod tests {
         let rena = Person { who: "rena".into(), look: 40, says: vec!["Hi.".into()], ..Person::default() };
         let given = json!([{ "who": "rena", "look": 40, "says": "Hi." }, at]);
         assert_eq!(does("put_person", given), ahead(What::Person(rena)));
+        let well = Site { who: "well".into(), radius: 200, ..Site::default() };
+        assert_eq!(does("put_spot", json!([{ "who": "well", "radius": 200 }, at])), ahead(What::Spot(well)));
+        let why = does("put_spot", json!([{ "who": "well" }, at])).unwrap_err();
+        assert_eq!(why, "put_spot: a spot has a radius, a name or both");
         let send = |errand| Ok(Action::Send { who: "rena".into(), errand });
         let there = Spot::Ahead { by: 300, aside: -40 };
         assert_eq!(does("walk_to", json!(["rena", at])), send(Errand::Walk(there)));

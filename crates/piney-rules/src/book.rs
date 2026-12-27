@@ -15,10 +15,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note, Way};
 use crate::haven::Beside;
-use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place};
+use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Row};
-use crate::put::{Errand, Met, Put, Stand};
+use crate::put::{Circle, Errand, Met, Point, Put, Stand};
 use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -195,6 +195,8 @@ pub struct Book {
     pub stands: Vec<Stand>,
     /// Where the people of the rules' own do, told as often.
     pub people: Vec<Met>,
+    /// The circles the player is told of.
+    circles: Vec<Circle>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
@@ -341,6 +343,7 @@ impl Book {
         self.sent.clear();
         self.stands.clear();
         self.people.clear();
+        self.circles.clear();
         self.way = None;
     }
 
@@ -353,6 +356,38 @@ impl Book {
     /// Where the rules have sent people of their own since the last call.
     pub fn take_sent(&mut self) -> Vec<Sent> {
         std::mem::take(&mut self.sent)
+    }
+
+    /// A circle of a rule's, in the place of the one of that name.
+    pub fn draw_circle(&mut self, circle: Circle) {
+        self.drop_circle(&circle.by, &circle.who);
+        self.circles.push(circle);
+    }
+
+    /// The circle `by` calls `who` gone.
+    pub fn drop_circle(&mut self, by: &str, who: &str) {
+        self.circles.retain(|c| (&c.by[..], &c.who[..]) != (by, who));
+    }
+
+    /// The player stands at `player`: told to the rules whose circles they
+    /// have come into or left. One round a person goes with them.
+    pub fn tread(&mut self, volume: Volume, player: Point, at: Option<Place>, save: &mut SaveData) {
+        let config = &self.config;
+        self.circles.retain(|c| crate::find(&c.by).is_some_and(|r| config.is_on(r.manifest())));
+        let mut crossed = Vec::new();
+        for c in &mut self.circles {
+            let person = self.people.iter().find(|p| (&p.rule, &p.who) == (&c.by, &c.who));
+            c.at = person.map_or(c.at, |p| p.at);
+            if c.inside != c.holds(player) {
+                c.inside = !c.inside;
+                crossed.push(c.clone());
+            }
+        }
+        for Circle { by, who, inside, .. } in crossed {
+            let hook =
+                if inside { Hook::SpotEntered(SpotEntered { who, at }) } else { Hook::SpotLeft(SpotLeft { who, at }) };
+            self.tell_one(volume, &by, &hook, save);
+        }
     }
 
     /// Whether a menu waits.

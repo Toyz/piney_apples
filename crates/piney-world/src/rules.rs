@@ -28,6 +28,7 @@ pub fn target(c: &Combat, npcs: Option<&Npcs>, who: CharId, flags: u32) -> Targe
         CharId::Member(code) => return Target::Member(code),
         CharId::Npc(code) => {
             return match npcs.and_then(|n| n.person(code)) {
+                Some(p) if p.spot => Target::Spot { rule: p.rule.clone(), who: p.who.clone() },
                 Some(p) => Target::Person { rule: p.rule.clone(), who: p.who.clone() },
                 None => Target::Npc(code),
             };

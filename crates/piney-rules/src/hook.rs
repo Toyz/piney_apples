@@ -101,6 +101,8 @@ hooks! {
     MenuAnswered,
     FoesChosen,
     PortalOpened,
+    SpotEntered,
+    SpotLeft,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -371,6 +373,8 @@ pub enum Target {
     /// Someone a rule has put there ([`crate::put::Person`]): the rule, and
     /// what it calls them.
     Person { rule: String, who: String },
+    /// A spot a rule has put there ([`crate::put::Site`]), likewise.
+    Spot { rule: String, who: String },
     /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss.
     Foe { boss: bool, row: i32 },
     /// Anything else, by its base type flags.
@@ -725,6 +729,22 @@ pub struct FoeDrained {
 pub struct ItemGot {
     pub item: Carried,
     pub from: Source,
+    pub at: Option<Place>,
+}
+
+/// The player has come into the circle round a spot or a person of the
+/// rule's own; no other rule is told. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpotEntered {
+    /// What the rule calls it ([`crate::put::Site`], [`crate::put::Person`]).
+    pub who: String,
+    pub at: Option<Place>,
+}
+
+/// The player has left it again, but not the place it is in. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpotLeft {
+    pub who: String,
     pub at: Option<Place>,
 }
 

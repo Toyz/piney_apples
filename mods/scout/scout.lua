@@ -4,7 +4,7 @@ local FIND = { 10, 5 }
 -- The scout, with the looks of row 41 of the people in the game's towns
 -- (battle.npcs).
 local function scout(place)
-    put_person({ who = "scout", name = "Fenn", look = 41 }, place)
+    put_person({ who = "scout", name = "Fenn", look = 41, radius = 260 }, place)
 end
 
 -- this.saved is how far it has gone: nothing, then "asked", "shown" and "done".
@@ -15,6 +15,13 @@ function arrived(e)
         this.saved = "asked"
         scout({ ahead = 300 })
         note("Someone is waiting.")
+    end
+end
+
+-- Kite comes near the scout, or the scout near him.
+function spot_entered()
+    if this.saved == nil then
+        note("Someone is looking at you.")
     end
 end
 

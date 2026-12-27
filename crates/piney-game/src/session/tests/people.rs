@@ -43,7 +43,7 @@ fn person(arrives: bool) -> Person {
     let long = "A text that is a good deal longer than the three lines a window of the game has room for, \
                 so that it goes on in the one that comes after it, where the rest of it is to be read.";
     let says = vec![long.to_string(), "That is all.".into()];
-    Person { who: WHO.into(), name: "Rena".into(), look: 41, says, arrives }
+    Person { who: WHO.into(), name: "Rena".into(), look: 41, says, arrives, ..Person::default() }
 }
 
 fn row(text: &str) -> Row {
@@ -115,7 +115,7 @@ fn meet(s: &mut Session, pad: &mut Pad, disc: &str) {
 }
 
 /// What is said read to its end, a window after the other.
-fn read(s: &mut Session, pad: &mut Pad, disc: &str) {
+pub(super) fn read(s: &mut Session, pad: &mut Pad, disc: &str) {
     let v = volume_of(&s.env.iso);
     for _ in 0..60 {
         if menus(s).msg.window_status == 0 {

@@ -1,6 +1,6 @@
 //! The example mods of what a portal brings out and of someone to meet.
 
-use piney_rules::hook::{Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source};
+use piney_rules::hook::{Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source, SpotEntered};
 use piney_rules::put::{Errand, Point, Put, Spot, What};
 
 use super::*;
@@ -64,6 +64,9 @@ fn scout_asks_for_company() {
     let (_, puts, _) = on(&mut b, arrives(town(0)));
     assert!(matches!(&puts[..], [What::Person(p)] if p.who == "scout" && p.name == "Fenn"));
     assert_eq!(on(&mut b, button("another")), nothing);
+    let near = Hook::SpotEntered(SpotEntered { who: "scout".into(), at: Some(town(0)) });
+    assert_eq!(on(&mut b, near), nothing);
+    assert_eq!(b.take_notes(), [Note::Text("Someone is looking at you.".into())]);
     let (menu, ..) = on(&mut b, button("scout"));
     let menu = menu.expect("a question");
     assert_eq!((menu.name.as_str(), menu.speech.says.len(), menu.rows.len()), ("company", 2, 2));

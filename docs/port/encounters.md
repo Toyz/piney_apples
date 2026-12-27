@@ -59,7 +59,7 @@ They come some two seconds later, as the game's do.
 | `put_chest({ item, trapped }, place)` | a treasure box. `item`, `{ cat, id }`: what is in it, drawn as the game does when left out. `trapped = true` for the trapped kind |
 | `put_portal({ foes }, place)` | a closed portal, which opens as the player comes near. `foes`: the rows it holds, drawn as the game does when left out |
 
-People are put there the same way: [people.md](people.md).
+People are put there the same way, and spots: [people.md](people.md), [spots.md](spots.md).
 
 They can be called at any hook. What is asked for appears on the next frame of play, in
 the field or the room the player is in by then, facing the player. There is nothing to put
@@ -75,7 +75,7 @@ floor.
   below 0 are behind and to the left. Where a wall is in between it comes nearer, to this
   side of it.
 
-Kite is some 180 high in these units. The ground there is found.
+Kite is 160 high and 45 wide in these units. The ground there is found.
 
 ## Another item in a chest
 

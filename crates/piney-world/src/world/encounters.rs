@@ -65,7 +65,7 @@ fn holds(c: &Combat, who: usize) -> Option<Holds> {
     })
 }
 
-fn units(pos: V4) -> Point {
+pub(super) fn units(pos: V4) -> Point {
     Point { x: to_int(pos[0]), y: to_int(pos[1]) }
 }
 
@@ -88,7 +88,11 @@ impl World {
             let done = match &put.what {
                 What::Person(p) => {
                     let at = self.spot(put.at);
-                    self.put_person(rule, p, at, self.to_player(at))
+                    self.put_person(rule, p, at, Some(self.to_player(at)))
+                }
+                What::Spot(site) => {
+                    let at = self.spot(put.at);
+                    self.put_site(rule, site, at)
                 }
                 _ => self.put(&put).is_some(),
             };
@@ -97,6 +101,9 @@ impl World {
             }
         }
         self.rules_people();
+        let (player, at) = (units(self.player().pos()), self.rules_place());
+        let piney_desktop::SaveState { rules, save, .. } = &mut self.carry.state;
+        rules.tread(self.volume, player, at, save);
     }
 
     /// The heading at `from` that looks at the player.
@@ -180,7 +187,7 @@ impl World {
                 (ep.ty, ep.id) = (1, MAGIC_CIRCLE);
                 brings = foes.clone().map(|rows| self.foes(rows));
             }
-            What::Person(_) => return None,
+            What::Person(_) | What::Spot(_) => return None,
         }
         let made = self.with_tasks(|c, x| c.entry_object_n(x, &mut ep, 1));
         // A portal is on its own list, and none is handed back.

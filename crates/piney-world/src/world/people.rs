@@ -1,15 +1,17 @@
 //! Not the game's: the people the rules put in a town, a field or a dungeon
-//! (docs/port/people.md). Each is a `ccRtownPC` as an event places one, in its
+//! (docs/port/people.md), and what can be examined there
+//! (docs/port/spots.md). Each is a `ccRtownPC` as an event places one, in its
 //! event mode: they stand, walk where they are sent and go as one of the
-//! game's does.
+//! game's does. A spot is one who is hidden and in nobody's way.
 
 use piney_battle::geom::get_dirc;
 use piney_data::keyed::Shared;
 use piney_data::{Error, Result};
 use piney_desktop::draw::kanji::written::own_line;
-use piney_rules::put::{self, Errand};
+use piney_rules::put::{self, Circle, Errand};
 
 use super::cast::Cast;
+use super::encounters::units;
 use super::{World, kind};
 use crate::chara::body::{Body, TRALL};
 use crate::chara::npc::{NpcRow, TYPE_PC};
@@ -28,8 +30,15 @@ const RUNS: i16 = -1;
 const STANDS: i16 = 2;
 const ARRIVES: i16 = 3;
 const LEAVES: i16 = 5;
+const HIDDEN: i16 = 6;
 /// The frames [`LEAVES`] takes after the fade began.
 const LEFT: i32 = 141;
+/// Whose body a spot has, unseen, and how high it is: the cursor points at
+/// the middle of it.
+const ANYONE: i32 = 30;
+const LOW: f32 = 60.0;
+/// A treasure box's type flag, for which the button's help is "Investigate".
+const EXAMINED: u32 = 0x4000;
 /// `grotSpd` of a turn to someone, as `npc_face`'s 1.
 const TURN: i16 = 64;
 
@@ -44,6 +53,8 @@ pub struct Person {
     pub who: String,
     /// What they say where the rule leaves it to them.
     pub says: Vec<String>,
+    /// A spot, to be examined and not spoken to.
+    pub spot: bool,
 }
 
 impl Person {
@@ -100,7 +111,7 @@ fn rests(row: usize) -> Option<Vec<String>> {
 
 /// `person` of `rule`'s made at `at`, looking at the player, and on the cast's
 /// list; the one of that name before them gone.
-fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, [at, dirc]: [V4; 2]) -> Result<()> {
+fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at: V4, dirc: Option<V4>) -> Result<()> {
     let (volume, scene, player) = (w.volume, w.carry.scene, w.player().pos());
     let npcs = c.npcs_mut().ok_or_else(|| Error::NotFound("a place for people".into()))?;
     let look = usize::try_from(person.look).map_err(|_| Error::NotFound(format!("npcTbl row {}", person.look)))?;
@@ -113,7 +124,11 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, [a
     let model = model(w, &town.tables, &row)?;
     npcs.drop_person(&rule, &person.who, &mut w.area.core_mut().hits);
     let id = (FIRST..).find(|&id| npcs.get(id.into()).is_none()).unwrap_or(FIRST);
-    (row.id, row.flags, row.msg) = (id, TYPE_PC, 0);
+    let spot = dirc.is_none();
+    (row.id, row.flags, row.msg) = (id, if spot { EXAMINED } else { TYPE_PC }, 0);
+    if spot {
+        row.height = LOW.to_bits();
+    }
     row.name.clone_from(&person.name);
     let town = npcs.pcs_mut().ok_or_else(|| Error::NotFound("the walking PCs' state".into()))?;
     // Their bodies' ids are apart from the town's own, who are counted.
@@ -125,20 +140,50 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, [a
     if model.ccs_type < 0 {
         pc.anm_tbl = rests(look).unwrap_or_default();
     }
-    (pc.core.ch.pos, pc.core.ch.dirc) = (at, dirc);
-    pc.ev_act_num = if person.arrives { ARRIVES } else { STANDS };
+    (pc.core.ch.pos, pc.core.ch.dirc) = (at, dirc.unwrap_or(pc.core.ch.dirc));
+    pc.ev_act_num = match (spot, person.arrives) {
+        (true, _) => HIDDEN,
+        (false, true) => ARRIVES,
+        (false, false) => STANDS,
+    };
     let name = own_line(volume, &person.name);
     let (who, says) = (person.who.clone(), person.says.clone());
-    npcs.push(Npc::Person(Box::new(Person { pc, name, rule, who, says })));
+    let mut person = Box::new(Person { pc, name, rule, who, says, spot });
+    if spot {
+        off(&mut person, &mut w.area.core_mut().hits);
+        person.pc.core.entry.entry_cmnd();
+    }
+    npcs.push(Npc::Person(person));
     Ok(())
 }
 
 impl World {
-    /// `person` of `rule`'s put at `at`, looking `dirc`'s way.
-    pub(super) fn put_person(&mut self, rule: String, person: &put::Person, at: V4, dirc: V4) -> bool {
+    /// `person` of `rule`'s put at `at`, looking `dirc`'s way; a spot looks
+    /// nowhere.
+    pub(super) fn put_person(&mut self, rule: String, person: &put::Person, at: V4, dirc: Option<V4>) -> bool {
         let who = person.who.clone();
-        let made = self.with_cast(|c, w| enter(c, w, rule, person, [at, dirc]));
+        self.circle(&rule, &who, at, person.radius);
+        let made = self.with_cast(|c, w| enter(c, w, rule, person, at, dirc));
         made.inspect_err(|e| tracing::warn!("{who}, of look {}: {e}", person.look)).is_ok()
+    }
+
+    /// `site` of `rule`'s at `at`: with a name, on the command list.
+    pub(super) fn put_site(&mut self, rule: String, site: &put::Site, at: V4) -> bool {
+        if site.name.is_empty() {
+            self.circle(&rule, &site.who, at, site.radius);
+            return true;
+        }
+        let put::Site { who, radius, name, says } = site.clone();
+        self.put_person(rule, &put::Person { who, name, look: ANYONE, says, arrives: false, radius }, at, None)
+    }
+
+    fn circle(&mut self, rule: &str, who: &str, at: V4, radius: i32) {
+        let rules = &mut self.carry.state.rules;
+        rules.drop_circle(rule, who);
+        if radius > 0 {
+            let (by, who, at) = (rule.to_string(), who.to_string(), units(at));
+            rules.draw_circle(Circle { by, who, at, radius, inside: false });
+        }
     }
 
     /// The people here do what their rules have asked of them; those whose
@@ -150,8 +195,14 @@ impl World {
                 Errand::Run(to) => (RUNS, Some(self.spot(to))),
                 Errand::Leave => (LEAVES, None),
             };
-            let Some(p) = self.cast.npcs_mut().and_then(|n| n.person_mut(&s.by, &s.who)) else {
-                tracing::warn!("rule {}: {} is not here", s.by, s.who);
+            if act == LEAVES {
+                self.carry.state.rules.drop_circle(&s.by, &s.who);
+            }
+            let p = self.cast.npcs_mut().and_then(|n| n.person_mut(&s.by, &s.who));
+            let Some(p) = p.filter(|p| !p.spot || act == LEAVES) else {
+                if act != LEAVES {
+                    tracing::warn!("rule {}: {} cannot be sent anywhere", s.by, s.who);
+                }
                 continue;
             };
             p.act(act);
@@ -160,6 +211,12 @@ impl World {
         let Some(npcs) = self.cast.npcs_mut() else { return };
         for p in npcs.people_mut().filter(|p| !p.leaves() && !self.carry.state.rules.is_on(&p.rule)) {
             p.act(LEAVES);
+        }
+        // Nobody sees a spot go, by a light or otherwise.
+        let gone: Vec<_> =
+            npcs.people().filter(|p| p.spot && p.leaves()).map(|p| (p.rule.clone(), p.who.clone())).collect();
+        for (rule, who) in gone {
+            npcs.drop_person(&rule, &who, &mut self.area.core_mut().hits);
         }
     }
 
@@ -171,7 +228,9 @@ impl World {
     /// The one `id` names stops and turns to the player who speaks to them.
     pub fn person_attends(&mut self, id: i32) {
         let at = self.player().pos();
-        if let Some(Npc::Person(p)) = self.cast.npcs_mut().and_then(|n| n.get_mut(id)) {
+        if let Some(Npc::Person(p)) = self.cast.npcs_mut().and_then(|n| n.get_mut(id))
+            && !p.spot
+        {
             p.attend(at);
         }
     }

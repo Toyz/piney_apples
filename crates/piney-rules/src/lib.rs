@@ -36,7 +36,7 @@ pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
 pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
-pub use put::{Met, Point, Stand};
+pub use put::{Circle, Met, Point, Stand};
 use serde::{Deserialize, Serialize};
 pub use setting::{Choice, Kind, Setting, Value};
 

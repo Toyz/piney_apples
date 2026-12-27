@@ -272,6 +272,8 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
 | `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
+| `spot_entered` | the player has come into the circle round a spot or a person of this mod's own. No other mod is told | `who`, its name for them; `at`: [spots.md](spots.md) |
+| `spot_left` | they have left it again | `who`, `at` |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -291,7 +293,7 @@ word:
   `coord(thing.at[1])`.
 - **A target**: `{ what = "Object", kind, row, trap }`, `{ what = "Member", value }`,
   `{ what = "Npc", value }`, `{ what = "Person", rule, who }` for someone a mod has put
-  there ([people.md](people.md)), `{ what = "Foe", boss, row }` or
+  there ([people.md](people.md)), `{ what = "Spot", rule, who }` for a spot, `{ what = "Foe", boss, row }` or
   `{ what = "Other", value }`. A `kind` is `"Box"`,
   `"TrappedBox"`, `"Breakable"`, `"TrappedBreakable"`, `"Symbol"`, `"VirusCrystal"`,
   `"Statue"`, `"TimeStatue"`, `"Spring"` or `"Food"`.
@@ -351,10 +353,11 @@ the log says so.
 | `put_foe(row, place)` | anywhere | a foe in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
-| `put_person({ who, name, look, says, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
+| `put_person({ who, name, look, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
+| `put_spot({ who, radius, name, says }, place)` | anywhere | a place to come to, or something to examine, in a town too ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
-| `send_away(who)` | anywhere | they leave, as through the Chaos Gate |
+| `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
 | `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |

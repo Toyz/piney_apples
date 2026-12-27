@@ -6497,6 +6497,7 @@ mod own_menus;
 mod people;
 mod quick_slots;
 mod quiet_finds;
+mod spots;
 
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;
