@@ -269,6 +269,7 @@ pub fn render(cx: &Gen, g: &Group) -> Result<String, String> {
             lines.push(format!("    /// {doc}"));
         }
         lines.extend(shown::mark(g.rust, e.name).map(|m| format!("    {m}")));
+        lines.extend(shown::fixed(g.rust, e.name).map(|m| format!("    {m}")));
         lines.push(format!("    pub {}: {},", e.name, ty(e)));
     }
     lines.extend(["}".into(), String::new()]);

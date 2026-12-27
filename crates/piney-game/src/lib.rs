@@ -19,7 +19,7 @@ mod sound;
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
     catch_up, console, convert, dvd, earned, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states,
-    texts, webp,
+    tables, texts, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::{Path, PathBuf};
@@ -1768,6 +1768,7 @@ enum Make {
     Music(PathBuf),
     Voices(PathBuf),
     Text(PathBuf),
+    Tables(PathBuf),
     Converted(PathBuf),
 }
 
@@ -1780,14 +1781,19 @@ impl Make {
             Make::Music(dir) => sounds::music(discs, dir, run.modern_sound()),
             Make::Voices(dir) => sounds::voices(discs, dir, run.get(Key::Voice).as_bool()),
             Make::Text(dir) => texts::export(discs, dir),
+            Make::Tables(dir) => tables::export(discs, dir),
             Make::Converted(pack) => {
                 let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
                 let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
                 return Ok((dir, done.to_string()));
             }
         };
-        let (Make::Textures(dir) | Make::Music(dir) | Make::Voices(dir) | Make::Text(dir) | Make::Converted(dir)) =
-            self;
+        let (Make::Textures(dir)
+        | Make::Music(dir)
+        | Make::Voices(dir)
+        | Make::Text(dir)
+        | Make::Tables(dir)
+        | Make::Converted(dir)) = self;
         Ok((dir, done?.to_string()))
     }
 }
@@ -1896,6 +1902,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--export-music" => making = args.next().map(|dir| Make::Music(dir.into())),
             "--export-voices" => making = args.next().map(|dir| Make::Voices(dir.into())),
             "--export-text" => making = args.next().map(|dir| Make::Text(dir.into())),
+            "--export-tables" => making = args.next().map(|dir| Make::Tables(dir.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1942,6 +1949,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--export-voices DIR: the same for the voice lines, in the language of --voice");
                 println!(
                     "--export-text DIR: what a player reads in the game as translation files (.po) in DIR, a file a disc and each text once, then done; a file there already is left alone, its texts too"
+                );
+                println!(
+                    "--export-tables DIR: the numbers, switches and names of the game's tables as TOML files in DIR, a folder a disc, then done; a file there already is left alone"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
@@ -2081,6 +2091,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         if let Some(dir) = mods.clone().or_else(own) {
             piney_mods::load(&dir);
             use_texts(&run);
+            piney_mods::use_tables();
         }
     }
     // Each volume's tables come from its disc's port data.

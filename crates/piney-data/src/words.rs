@@ -51,6 +51,24 @@ pub enum Step {
     Row(usize),
 }
 
+impl fmt::Display for Step {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Step::Name(name) => f.write_str(name),
+            Step::Row(row) => write!(f, "{row}"),
+        }
+    }
+}
+
+impl Step {
+    pub(crate) fn is(self, key: &str) -> bool {
+        match self {
+            Step::Name(name) => name == key,
+            Step::Row(row) => row.to_string() == key,
+        }
+    }
+}
+
 /// Where a text is: the group's name, then the fields and rows down to it
 /// (`mail.mails.12.title`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -62,10 +80,7 @@ impl fmt::Display for Place {
             if i > 0 {
                 f.write_str(".")?;
             }
-            match step {
-                Step::Name(name) => f.write_str(name)?,
-                Step::Row(row) => write!(f, "{row}")?,
-            }
+            write!(f, "{step}")?;
         }
         Ok(())
     }

@@ -1,0 +1,17 @@
+api = 1
+name = "Tougher foes"
+version = "1.0"
+author = "piney apples"
+about = "Enemies have half as much HP again: the game's own tables changed, and a rule that reads them."
+
+[[rule]]
+id = "foe_notes"
+name = "Foe notes"
+about = "a foe's name, level and HP are told as it comes into a fight"
+script = "notes.rhai"
+
+[[rule.setting]]
+name = "bosses"
+label = "Bosses too"
+help = "Tell the same of a boss."
+switch = true

@@ -450,7 +450,7 @@ impl fmt::Display for Region {
 /// `volumeNum`.
 impl Load for Volume {
     fn load(r: &mut Reader) -> crate::Result<Self> {
-        let id = u32::load(r)?;
+        let id = r.plain::<u32>()?;
         Volume::from_id(id).ok_or_else(|| crate::Error::Format(format!("no disc has the number {id}")))
     }
 }

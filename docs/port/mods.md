@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806
+covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807
 ---
 
 # Mods
@@ -15,8 +15,9 @@ rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
 switch them on, and work the same way in every volume. A mod can also bring
 **textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
 **sounds**, recordings played in place of its music and voices
-([sounds.md](sounds.md)), and **texts**, the game's words in another language
-([text.md](text.md)), with rules or without.
+([sounds.md](sounds.md)), **texts**, the game's words in another language
+([text.md](text.md)), and changes to the game's **tables**, the numbers and lists it
+is made of ([tables.md](tables.md)), with rules or without.
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -58,13 +59,14 @@ end
 3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
    and play.
 
-Five more are in the repository's [mods/](../../mods) folder, to read or to
+Six more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail) **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
-a list in one of them).
+a list in one of them) and **Tougher foes** (the game's tables changed, and a rule that
+reads them).
 
 ## The manifest
 
@@ -83,7 +85,8 @@ of the pen is told.
 A folder `textures` beside it holds the mod's pictures
 ([textures.md](textures.md)), a folder `sounds` its recordings
 ([sounds.md](sounds.md)), a folder `text` its translations
-([text.md](text.md)). A mod has one `[[rule]]` or more, or none if it has
+([text.md](text.md)), a folder `tables` what it changes in the game's tables
+([tables.md](tables.md)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders, or scripts for other mods to use:
 
 | in a `[[rule]]` | |
@@ -351,6 +354,7 @@ once it is over.
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |
 | `event_over(n)` | whether an event of the story is over, by its number |
+| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. [tables.md](tables.md) has the places; 10,000 values at once are the most |
 
 ## A mail
 
@@ -388,7 +392,7 @@ Rules page says which and why, and so does the log: a line of the manifest, a li
 the script, a rule whose id another has already.
 
 Each mod has a **switch** of its own on the Rules page. Off, nothing of it is loaded,
-its textures, sounds and texts neither, from the next start of a game on; those that
+its textures, sounds, texts and tables neither, from the next start of a game on; those that
 need it are not loaded then either, and say so. Which are off is in the file `.off` in
 the mods folder.
 
@@ -422,7 +426,8 @@ settings. A mod's rules are registered all or none (`register_all`).
   a script never touches the disk, and an answer cannot change while the program
   runs. **`packed.rs`** unpacks a zip, whole or not at all, nothing outside its folder.
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
-  copy of the save made for the call.
+  copy of the save made for the call, and from the tables.
+- **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).
 - **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put
   back after a call that went well.
 - **`lua.rs`**, **`rhai.rs`** are the two languages behind one trait (`Compiled`).

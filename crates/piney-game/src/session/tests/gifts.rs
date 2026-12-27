@@ -52,6 +52,31 @@ impl Rule for Patron {
     }
 }
 
+/// A mod taken away can leave a save with items no table has (it made a list
+/// longer): in the bag, worn, and in the hands of someone in the party. The
+/// menus show them as nothing, and play goes on.
+#[test]
+fn items_no_table_has_do_no_harm() {
+    const NONE: i16 = 9999;
+    let Some(mut s) = field_with_mia_and_elk() else { return };
+    for cat in 0..16 {
+        s.console(&format!("item {cat} {NONE} 3"));
+    }
+    s.console("item 10 0 5");
+    let save = &mut area(&mut s).world_mut().state_mut().save;
+    for who in [0, MIA as usize] {
+        let record = by_id::spc_param(who);
+        [0xc8, 0xca, 0xcc, 0xce, 0xd0].into_iter().for_each(|at| save.set_i16(record + at, NONE));
+    }
+    step(&mut s, 5);
+    for menu in 0..8 {
+        area(&mut s).ui_mut().open_menu(menu);
+        step(&mut s, 20);
+        area(&mut s).ui_mut().open_menu(-1);
+        step(&mut s, 5);
+    }
+}
+
 #[test]
 fn gifts_hold_in_the_field() {
     static ONCE: Once = Once::new();

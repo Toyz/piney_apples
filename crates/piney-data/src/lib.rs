@@ -21,6 +21,7 @@ pub mod cc;
 pub mod ccs;
 pub mod classes;
 pub mod dungeon;
+pub mod edits;
 pub mod exe;
 pub mod field;
 pub mod home;

@@ -3375,6 +3375,12 @@ static CODES: &[(char, u16)] = &[
     ('￥', 0x818f),
 ];
 
+/// Whether [`encode`] has bytes for all of `s`.
+pub fn has(s: &str) -> bool {
+    let known = |c: char| c.is_ascii() || c as u32 >= GLYPH_BASE || CODES.binary_search_by_key(&c, |&(k, _)| k).is_ok();
+    s.chars().all(known)
+}
+
 /// The game's Shift-JIS bytes of a generated string.
 pub fn encode(s: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());

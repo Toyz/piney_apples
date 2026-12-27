@@ -38,6 +38,9 @@ pub enum Fault {
     Needs(String),
     /// It and others each want to come after the other.
     Round,
+    /// A file of its changes to the game's tables that is not one: where, and
+    /// what.
+    Table(String),
     /// A packed mod that cannot be unpacked.
     Packed(String),
 }
@@ -63,7 +66,7 @@ impl fmt::Display for Fault {
             }
             Fault::Outside(file) => write!(f, "{MANIFEST}: the script {file} is not in the mod's folder"),
             Fault::Language(file) => write!(f, "{MANIFEST}: the script {file} is neither .lua nor .rhai"),
-            Fault::Script(why) => f.write_str(why),
+            Fault::Script(why) | Fault::Table(why) => f.write_str(why),
             Fault::NoHook { file } => {
                 let hooks: Vec<_> = piney_rules::HookKind::ALL.iter().map(|k| k.name()).collect();
                 write!(f, "{file} has a function for none of the hooks ({})", hooks.join(", "))

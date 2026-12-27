@@ -16,10 +16,31 @@ pub const IMPORTANT: i32 = 15;
 /// not below the count, is dropped by the sort.
 pub type CategoryOrder = [(i16, i16); 15];
 
-/// The volume's `addItemCategoryTbl` (`tables::fieldui`).
+/// The volume's `addItemCategoryTbl` (`tables::fieldui`). It counts every row
+/// of a category's list on all eight discs, and so it does where a mod has
+/// made a list longer.
 pub fn category_order(volume: Volume) -> CategoryOrder {
     let t = crate::tables::fieldui::of(volume).category_order;
-    std::array::from_fn(|k| t.get(k).map_or((0, 0), |r| (r[0], r[1])))
+    let b = crate::tables::battle::of(volume);
+    let rows = |category| match category {
+        0 => b.weapon1.len(),
+        1 => b.weapon2.len(),
+        2 => b.weapon3.len(),
+        3 => b.weapon4.len(),
+        4 => b.weapon5.len(),
+        5 => b.weapon6.len(),
+        6 => b.head.len(),
+        7 => b.body.len(),
+        8 => b.arm.len(),
+        9 => b.leg.len(),
+        10 => b.item_r.len(),
+        11 => b.item_d.len(),
+        12 => b.item_u.len(),
+        13 => b.item_x.len(),
+        14 => b.item_t.len(),
+        _ => 0,
+    };
+    std::array::from_fn(|k| t.get(k).map_or((0, 0), |&[c, n]| (c, n.max(rows(c) as i16))))
 }
 
 #[derive(Clone, Copy)]

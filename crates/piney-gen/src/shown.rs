@@ -147,6 +147,19 @@ const SHOWN: &[(&str, Shown, &[&str])] = &[
     ]),
 ];
 
+/// The lists the port reads as so many rows and no other number, by type.
+#[rustfmt::skip]
+const FIXED: &[(&str, &[&str])] = &[
+    ("Battle", &["exp_calc", "drain_erosion", "erosion", "debuff_priority", "buff_priority", "debuff_skill_ability", "debuff_skill_attribute", "buff_skill_ability", "buff_skill_attribute", "item_icons", "item_pages"]),
+    ("FieldUi", &["panel_flash", "gt_new_colours", "pl_item_pages", "f_limit", "time_idol_item"]),
+];
+
+/// The mark of `ty`'s `field` if it is one of those.
+pub fn fixed(ty: &str, field: &str) -> Option<&'static str> {
+    let is = FIXED.iter().any(|(name, fields)| *name == ty && fields.contains(&field));
+    is.then_some("#[store(fixed)]")
+}
+
 /// The mark of `ty`'s `field`, as an attribute: none for what no player
 /// reads.
 pub fn mark(ty: &str, field: &str) -> Option<&'static str> {

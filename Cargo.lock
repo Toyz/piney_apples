@@ -4633,6 +4633,7 @@ dependencies = [
  "piney-probe",
  "postcard",
  "serde",
+ "tracing",
  "zstd",
 ]
 

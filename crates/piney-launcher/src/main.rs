@@ -217,6 +217,8 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
     let unwritable = config::writable(&places.root).err();
     // Before the settings are read: a rule's line is taken once it is there.
     piney_mods::load(&places.mods());
+    // For the Database and the save editor, whose items are then the game's.
+    piney_mods::use_tables();
     gpui_platform::application().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
         // 1180 by 760, or less on a smaller screen (a Steam Deck desktop

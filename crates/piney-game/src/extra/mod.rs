@@ -4,7 +4,8 @@
 //! ([`catch_up`]), the disc's timing ([`dvd`]), fullscreen ([`fullscreen`]),
 //! the quit prompt ([`quit`]), the port's messages ([`logging`]), animated
 //! shots ([`webp`]), the textures as pictures ([`export`]), the sounds as
-//! recordings ([`sounds`]) and the achievements ([`earned`]).
+//! recordings ([`sounds`]), the texts and the tables as files ([`texts`],
+//! [`tables`]) and the achievements ([`earned`]).
 
 pub mod catch_up;
 pub mod console;
@@ -21,5 +22,6 @@ pub mod quit;
 pub mod rewind;
 pub mod sounds;
 pub mod states;
+pub mod tables;
 pub mod texts;
 pub mod webp;

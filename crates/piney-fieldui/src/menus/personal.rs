@@ -173,7 +173,6 @@ impl PersTexts {
         use piney_data::tables::sjis::encode;
         let f = piney_data::tables::fieldui::of(volume);
         let three = |l: &[&str]| [piece(l, 0), piece(l, 1), piece(l, 2)];
-        let order = f.category_order;
         PersTexts {
             imp_tags: f.imp_tags.iter().map(|l| encode(l)).collect(),
             grunty_warn: [piece(f.grunty_warn, 0), piece(f.grunty_warn, 1)],
@@ -190,7 +189,7 @@ impl PersTexts {
             battle,
             equip_change: f.equip_change.iter().map(|l| encode(l)).collect(),
             equip_warn: f.equip_warn.iter().map(|l| three(l)).collect(),
-            category_order: std::array::from_fn(|k| (order[k][0], order[k][1])),
+            category_order: piney_data::save::bag::category_order(volume),
             party: crate::menus::party_menus::PartyTexts::of(volume),
         }
     }

@@ -19,6 +19,7 @@ use crate::actions::FUNCTIONS;
 use crate::questions::{Known, QUESTIONS};
 
 mod files;
+mod tables;
 
 /// A mods folder of a test's own, gone with it.
 struct Folder(PathBuf);
@@ -76,7 +77,7 @@ fn examples() {
     ONCE.call_once(|| {
         let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"));
         let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
-        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper", "second-wind", "small-quest"]);
+        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper", "second-wind", "small-quest", "tougher-foes"]);
         for m in &mods {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
@@ -258,7 +259,10 @@ fn small_quest_is_played_to_its_end() {
 #[test]
 fn both_languages_have_every_function() {
     let takes = FUNCTIONS.iter().map(|f| (f.name, f.takes)).chain(QUESTIONS.iter().map(|q| (q.name, q.takes)));
+    // Names Lua has already: one of ours would hide it from a script.
+    let taken = ["table", "string", "math", "bit32", "utf8", "buffer", "require", "read", "print", "next", "select"];
     for (name, takes) in takes {
+        assert!(!taken.contains(&name), "{name}");
         let given = |nothing: &str| vec![nothing; takes].join(", ");
         let lua = format!("function arrived(e) {name}({}) end", given("nil"));
         let rhai = format!("fn arrived(e) {{ {name}({}); }}", given("()"));

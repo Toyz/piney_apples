@@ -10,14 +10,15 @@
 //! little-endian: numbers as they are, `f32` as bits, text and slices a u32
 //! count first, `Option` a u8 tag, a struct field by field, an enum by its
 //! tag or name. What a player reads can come out in a mod's words
-//! ([`crate::words`]).
+//! ([`crate::words`]), and any value as a mod has it ([`crate::edits`]).
 
 use std::any::Any;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use crate::edits::{self, Here, Node, Said};
 use crate::le::Le;
-use crate::tables::{GROUPS, NAMES};
+use crate::tables::{GROUPS, NAMES, sjis};
 use crate::volume::{PerVolume, Volume};
 use crate::words::{self, Place, Room, Shown, Step, Words};
 use crate::{Error, Result, format_err};
@@ -57,11 +58,27 @@ pub struct Reader {
     /// The words the texts are said in, and where the next one is.
     words: Option<Arc<dyn Words>>,
     place: Place,
+    /// What a mod says at the place being read and below it.
+    here: Here,
+    /// The list read next has the rows it has, whatever a mod says.
+    fixed: bool,
+    /// What was read, for [`seen`]: the places on the way down, the one being
+    /// read last.
+    seen: Option<Vec<Node>>,
 }
 
 impl Reader {
     pub fn new(buf: &'static [u8], what: impl Into<String>) -> Reader {
-        Reader { buf, at: 0, what: what.into(), words: None, place: Place::default() }
+        Reader {
+            buf,
+            at: 0,
+            what: what.into(),
+            words: None,
+            place: Place::default(),
+            here: Here::default(),
+            fixed: false,
+            seen: None,
+        }
     }
 
     /// The group `name`'s texts said in `words`.
@@ -71,15 +88,102 @@ impl Reader {
         self
     }
 
+    /// The group `name` with a mod's changes, `edit` by the groups' names.
+    pub(crate) fn with_edits(mut self, name: &'static str, edit: Option<&'static edits::Edit>) -> Reader {
+        self.here = Here::all(edit).below(Step::Name(name));
+        self
+    }
+
     /// What `read` reads, one step on: `#[derive(Load)]` names each field.
     pub fn under<T>(&mut self, step: Step, read: impl FnOnce(&mut Reader) -> T) -> T {
         if self.words.is_none() {
-            return read(self);
+            return self.part(step, read);
         }
         self.place.0.push(step);
-        let value = read(self);
+        let value = self.part(step, read);
         self.place.0.pop();
         value
+    }
+
+    /// The same for a part without a name of its own, which a text's place
+    /// passes over.
+    pub fn part<T>(&mut self, step: Step, read: impl FnOnce(&mut Reader) -> T) -> T {
+        if self.here.is_empty() && self.seen.is_none() {
+            return read(self);
+        }
+        let below = self.here.below(step);
+        let here = std::mem::replace(&mut self.here, below);
+        if let Some(seen) = &mut self.seen {
+            seen.push(Node::Nothing);
+        }
+        let value = read(self);
+        if let Some(seen) = &mut self.seen
+            && let Some(node) = seen.pop()
+            && let Some(up) = seen.last_mut()
+        {
+            up.put(step, node);
+        }
+        self.here = here;
+        value
+    }
+
+    /// `own`, just read, or what a mod has there; `take` as
+    /// [`Here::change`] wants it.
+    fn value<T: Copy>(
+        &mut self,
+        own: T,
+        node: impl FnOnce(T) -> Node,
+        take: impl FnOnce(&T, &Said) -> std::result::Result<T, String>,
+    ) -> T {
+        let v = if self.here.is_empty() { own } else { self.here.change(own, take) };
+        self.see(|| node(v));
+        v
+    }
+
+    fn see(&mut self, node: impl FnOnce() -> Node) {
+        if let Some(at) = self.seen.as_mut().and_then(|s| s.last_mut()) {
+            *at = node();
+        }
+    }
+
+    /// An enum's variant by its tag in `names`, or the one a mod names: for
+    /// the derive, of an enum whose variants hold nothing.
+    pub fn variant(&mut self, tag: u64, names: &[(&'static str, u64)]) -> u64 {
+        let name = |tag: u64| names.iter().find(|n| n.1 == tag).map_or(Node::Nothing, |n| Node::Name(n.0));
+        self.value(tag, name, |_, said| {
+            let named = names.iter().find(|n| matches!(said, Said::Text(t) if t == n.0));
+            named.map(|n| n.1).ok_or_else(|| {
+                let all: Vec<&str> = names.iter().map(|n| n.0).collect();
+                format!("wants one of {}", all.join(", "))
+            })
+        })
+    }
+
+    /// The variant of an enum whose variants hold something, which stays the
+    /// one it is.
+    pub fn kind(&mut self, name: &'static str) {
+        self.see(|| Node::Under(vec![(Step::Name("kind"), Node::Name(name))]));
+        if !self.here.is_empty() {
+            self.here.below(Step::Name("kind")).change((), |_, said| match said {
+                Said::Text(t) if t == name => Ok(()),
+                _ => Err(format!("stays {name}")),
+            });
+        }
+    }
+
+    /// The list about to be read is one the port takes as so many rows: for
+    /// the derive, of a field marked `fixed`.
+    pub fn fixed(&mut self) {
+        self.fixed = true;
+    }
+
+    /// A number as the file has it, whatever a mod says: a count, a tag.
+    pub fn plain<T: Load>(&mut self) -> Result<T> {
+        let here = std::mem::take(&mut self.here);
+        let seen = self.seen.take();
+        let own = T::load(self);
+        (self.here, self.seen) = (here, seen);
+        own
     }
 
     /// A marked field's value in the words in use.
@@ -102,7 +206,32 @@ impl Reader {
     }
 
     fn count(&mut self) -> Result<usize> {
-        Ok(u32::load(self)? as usize)
+        Ok(self.plain::<u32>()? as usize)
+    }
+
+    /// A list of `n` rows a mod says something of: each read from the row it
+    /// is like, which may be another's, and as many as there are to be.
+    fn changed_rows<T: Load>(&mut self, n: usize, fixed: bool) -> Result<Vec<T>> {
+        let here = std::mem::take(&mut self.here);
+        let mut starts = Vec::new();
+        for _ in 0..n {
+            starts.push(self.at);
+            self.plain::<T>()?;
+        }
+        self.here = here;
+        let end = self.at;
+        if n == 0 {
+            self.here.tell_empty();
+            return Ok(Vec::new());
+        }
+        let now = if fixed { self.here.tell_fixed(n) } else { self.here.rows(n) };
+        let rows = (0..now).map(|i| {
+            self.at = starts[self.here.like(i, n)];
+            self.under(Step::Row(i), T::load)
+        });
+        let rows = rows.collect();
+        self.at = end;
+        rows
     }
 
     /// The whole file read.
@@ -125,7 +254,18 @@ macro_rules! load_num {
     ($($t:ty),*) => {$(
         impl Load for $t {
             fn load(r: &mut Reader) -> Result<Self> {
-                Ok(r.take(size_of::<$t>())?.read_le(0))
+                let own: $t = r.take(size_of::<$t>())?.read_le(0);
+                Ok(r.value(own, |n| Node::Whole(n as i64), |own, said| {
+                    let wants = || format!("wants a whole number, {} to {}", <$t>::MIN, <$t>::MAX);
+                    match said {
+                        Said::Whole(n) => <$t>::try_from(*n).map_err(|_| wants()),
+                        // Some fractions are kept as their bits.
+                        Said::Fraction(n) if size_of::<$t>() == 4 => Ok((*n as f32).to_bits() as $t),
+                        // As far as the type goes, as `as` does it.
+                        Said::Text(t) => edits::relative(*own as f64, t).map(|n| n.round() as $t).ok_or_else(wants),
+                        _ => Err(wants()),
+                    }
+                }))
             }
         }
     )*};
@@ -214,7 +354,7 @@ macro_rules! tuple {
     ($($t:ident $i:tt),*) => {
         impl<$($t: Load),*> Load for ($($t,)*) {
             fn load(r: &mut Reader) -> Result<Self> {
-                Ok(($($t::load(r)?,)*))
+                Ok(($(r.part(Step::Row($i), $t::load)?,)*))
             }
         }
         impl<$($t: Store),*> Store for ($($t,)*) {
@@ -229,13 +369,23 @@ tuple!(A 0, B 1, C 2);
 
 impl Load for f32 {
     fn load(r: &mut Reader) -> Result<Self> {
-        Ok(f32::from_bits(u32::load(r)?))
+        let own = f32::from_bits(r.plain::<u32>()?);
+        Ok(r.value(own, Node::Fraction, |own, said| match said {
+            Said::Whole(n) => Ok(*n as f32),
+            Said::Fraction(n) => Ok(*n as f32),
+            Said::Text(t) if let Some(n) = edits::relative(f64::from(*own), t) => Ok(n as f32),
+            _ => Err("wants a number".into()),
+        }))
     }
 }
 
 impl Load for bool {
     fn load(r: &mut Reader) -> Result<Self> {
-        Ok(u8::load(r)? != 0)
+        let own = r.plain::<u8>()? != 0;
+        Ok(r.value(own, Node::Switch, |_, said| match said {
+            Said::Switch(on) => Ok(*on),
+            _ => Err("wants true or false".into()),
+        }))
     }
 }
 
@@ -243,14 +393,25 @@ impl Load for &'static str {
     fn load(r: &mut Reader) -> Result<Self> {
         let n = r.count()?;
         let text = r.take(n)?;
-        std::str::from_utf8(text).map_err(|e| Error::Format(format!("{}: text not UTF-8: {e}", r.what)))
+        let own = std::str::from_utf8(text).map_err(|e| Error::Format(format!("{}: text not UTF-8: {e}", r.what)))?;
+        Ok(r.value(own, Node::Text, |_, said| match said {
+            Said::Text(t) if sjis::has(t) => Ok(&*t.clone().leak()),
+            Said::Text(_) => Err("has a letter the game cannot write".into()),
+            _ => Err("wants a text".into()),
+        }))
     }
 }
 
 impl<T: Load + 'static> Load for &'static [T] {
     fn load(r: &mut Reader) -> Result<Self> {
+        let fixed = std::mem::take(&mut r.fixed);
         let n = r.count()?;
-        let v = (0..n).map(|i| r.under(Step::Row(i), T::load)).collect::<Result<Vec<T>>>()?;
+        r.see(|| Node::Under(Vec::new()));
+        let v = if r.here.is_empty() {
+            (0..n).map(|i| r.under(Step::Row(i), T::load)).collect::<Result<Vec<T>>>()?
+        } else {
+            r.changed_rows(n, fixed)?
+        };
         Ok(Box::leak(v.into_boxed_slice()))
     }
 }
@@ -264,7 +425,7 @@ impl<T: Load, const N: usize> Load for [T; N] {
 
 impl<T: Load> Load for Option<T> {
     fn load(r: &mut Reader) -> Result<Self> {
-        Ok(match u8::load(r)? {
+        Ok(match r.plain::<u8>()? {
             0 => None,
             _ => Some(T::load(r)?),
         })
@@ -323,7 +484,7 @@ pub trait Table: Load + Send + Sync + 'static {
                 match slot.values.get() {
                     Some(values) => values,
                     None => {
-                        let values = read::<Self>(v, words::of(v))?;
+                        let values = read_with_edits::<Self>(v)?;
                         slot.values.get_or_init(|| values)
                     }
                 }
@@ -358,20 +519,21 @@ pub fn use_disc(v: Volume, disc: PathBuf) -> Result<()> {
 
 /// How a group is read for a volume.
 struct Group {
-    #[cfg(test)]
     id: usize,
     /// Its values left in their slot.
     keep: fn(Volume) -> Result<()>,
     /// Its texts told to the words given, nothing kept.
     tell: fn(Volume, Arc<dyn Words>) -> Result<()>,
+    /// What there is at each of its places, with a mod's changes or without.
+    see: fn(Volume, bool) -> Result<Node>,
 }
 
 const fn group<T: Table>() -> Group {
     Group {
-        #[cfg(test)]
         id: T::ID,
         keep: |v| T::try_of(v).map(|_| ()),
-        tell: |v, words| read::<T>(v, Some(words)).map(|_| ()),
+        tell: |v, words| read::<T>(v, Some(words), None).map(|_| ()),
+        see: see::<T>,
     }
 }
 
@@ -424,6 +586,14 @@ pub fn preload(v: Volume) -> Result<()> {
 /// disc has them, whatever words are in use and whatever is read already.
 pub fn tell(v: Volume, words: &Arc<dyn Words>) -> Result<()> {
     EVERY.iter().try_for_each(|g| (g.tell)(v, words.clone()))
+}
+
+/// The group `name` of volume `v` by its places: as the disc has it, or as it
+/// is in play, with the `changed` values of the mods. None for a name there is
+/// no group by.
+pub fn seen(v: Volume, name: &str, changed: bool) -> Option<Result<Node>> {
+    let id = NAMES.iter().position(|n| *n == name)?;
+    EVERY.iter().find(|g| g.id == id).map(|g| (g.see)(v, changed))
 }
 
 /// The disc registered for volume `v` ([`use_disc`]), if any.
@@ -499,16 +669,46 @@ fn bytes(v: Volume, name: &str) -> Result<Vec<u8>> {
 }
 
 /// Volume `v`'s values of group `T`, read from its file, its texts in
-/// `words`.
-fn read<T: Table>(v: Volume, words: Option<Arc<dyn Words>>) -> Result<&'static T> {
+/// `words` and with the changes of `edit`.
+fn read<T: Table>(v: Volume, words: Option<Arc<dyn Words>>, edit: Option<&'static edits::Edit>) -> Result<&'static T> {
+    let (r, value) = read_by(reader::<T>(v)?.in_words(NAMES[T::ID], words).with_edits(NAMES[T::ID], edit))?;
+    r.here.tell_unused(&r.what);
+    Ok(Box::leak(Box::new(value)))
+}
+
+/// The same in the words and with the changes in use. Changes that make the
+/// table one that cannot be, a row named that is not there, are left out.
+fn read_with_edits<T: Table>(v: Volume) -> Result<&'static T> {
+    let edit = edits::of(v);
+    match read(v, words::of(v), edit) {
+        Err(e) if edit.is_some() => {
+            let own = read(v, words::of(v), None)?;
+            tracing::warn!("the mods' changes to it are left out: {e}");
+            Ok(own)
+        }
+        read => read,
+    }
+}
+
+fn reader<T: Table>(v: Volume) -> Result<Reader> {
     let name = NAMES[T::ID];
-    let buf: &'static [u8] = Box::leak(bytes(v, name)?.into_boxed_slice());
-    let mut r = Reader::new(buf, format!("{v}'s {name}")).in_words(name, words);
+    Ok(Reader::new(Box::leak(bytes(v, name)?.into_boxed_slice()), format!("{v}'s {name}")))
+}
+
+fn read_by<T: Table>(mut r: Reader) -> Result<(Reader, T)> {
     let value = T::load(&mut r)?;
     if !r.done() {
-        return format_err(format!("{v}'s {name}: {} bytes left over", buf.len() - r.at));
+        return format_err(format!("{}: {} bytes left over", r.what, r.buf.len() - r.at));
     }
-    Ok(Box::leak(Box::new(value)))
+    Ok((r, value))
+}
+
+/// See [`seen`].
+fn see<T: Table>(v: Volume, changed: bool) -> Result<Node> {
+    let mut r = reader::<T>(v)?.with_edits(NAMES[T::ID], edits::of(v).filter(|_| changed));
+    r.seen = Some(vec![Node::Nothing]);
+    let (r, _) = read_by::<T>(r)?;
+    Ok(r.seen.and_then(|mut s| s.pop()).unwrap_or_default())
 }
 
 /// The volume whose group `T` stands for every volume's: the first with a

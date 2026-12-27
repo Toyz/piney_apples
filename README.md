@@ -575,7 +575,7 @@ them and build on them. You do not have to patch a binary.
   folder beside the program: a script is told when something happens in the
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
-  [docs/port/mods.md](docs/port/mods.md); five to start from: [mods/](mods).
+  [docs/port/mods.md](docs/port/mods.md); six to start from: [mods/](mods).
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:
@@ -584,7 +584,9 @@ them and build on them. You do not have to patch a binary.
   voices; `--export-music` and `--export-voices` write yours out:
   [docs/port/sounds.md](docs/port/sounds.md). Or it can translate the game:
   `--export-text` writes all it says into files that translators' tools read:
-  [docs/port/text.md](docs/port/text.md).
+  [docs/port/text.md](docs/port/text.md). Or it can change what the game is made of,
+  what a foe has and an item costs and a shop sells: `--export-tables` writes all
+  of it out to look up: [docs/port/tables.md](docs/port/tables.md).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
