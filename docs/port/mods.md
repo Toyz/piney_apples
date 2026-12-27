@@ -385,6 +385,9 @@ the log says so.
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
 | `air({ .. })` | anywhere | the fog, the sky and the light of the place are these until it is left, `air({})` the game's own ([air.md](air.md)) |
+| `play_music({ place, battle })` | anywhere | recordings of the mod's own are the music of the place and of its battles until it is left, `play_music("cave")` one of them all through, `play_music({})` the game's own ([music.md](music.md)) |
+| `play_sound(sound)` | anywhere | a recording of the mod's own by its name, or a sound effect of the game's by its number, is heard; as a table also how loud, where from and whether it goes on and on ([music.md](music.md#sounds)) |
+| `stop_sound(name)` | anywhere | the recording of this name is not heard any more |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |

@@ -43,6 +43,7 @@ mod deeds;
 mod music;
 mod ride;
 mod screen;
+mod sounds;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
 /// leaves its `FieldFx` out (they are this crate's [`crate::host::fx::AreaFx`]),
@@ -141,6 +142,8 @@ pub struct AreaMode {
     /// Not the game's: the town whose music a rule has play here, and whether
     /// it is the crisis's.
     borrowed: Option<(i32, bool)>,
+    /// Not the game's: what the rules want heard, as the sound has it.
+    asked: sounds::Asked,
 }
 
 /// A battle character as the HUD reads it (`ccChar`, its base and its
@@ -361,6 +364,7 @@ impl AreaMode {
             unported: None,
             heard: chords::Heard::default(),
             borrowed: None,
+            asked: Default::default(),
             area_level: 0,
             book_stream: false,
             cover_palette: None,
@@ -2028,6 +2032,7 @@ impl Mode for AreaMode {
             self.rules_arrived();
             self.rules_use();
             self.rules_menu();
+            self.rules_sounds();
             self.rules_go();
         }
         if self.world.take_pl_attack() {

@@ -37,19 +37,19 @@ to come, in the order it is built. One worklog entry a step.
    Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own** (worklog 809). A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
-6. **The world** (worklog 810, 813 to 817). What a portal brings out, what a chest holds, which
+6. **The world** (worklog 810, 813 to 818). What a portal brings out, what a chest holds, which
    foes an area has; a foe, a chest or a portal put somewhere in a field or a dungeon;
    people of a mod's own, in towns too: a look, a name, lines to say, a choice to answer;
    spots a rule is told of as the player comes and goes, and things to examine; a foe of a
    mod's own name, size, colour, numbers and spoils, and where one fell; what three
    keywords make: the kind of field, its weather and time, its level and its dungeon; the
-   fog of a place, its sky and the light on who stands there.
+   fog of a place, its sky and the light on who stands there; music of the mod's own for a
+   place and its battles, and sounds it plays when it wants, from where it wants.
    Still to come here, a step each:
    - the looks of the story's characters for a person, and a trade with one;
    - what stands about: a map's own objects put, moved and taken away;
    - what a foe can do: its attacks and spells, how fast it is and how far it sees; and the
      same for a boss, whose forms take their numbers anew;
-   - music of a mod's own for a place, and sounds it plays when it wants;
    - what waits on a dungeon's last floor: the statue, its chest, a boss of the mod's own.
 7. **Files of the disc.** Any file of `DATA.BIN` in a mod's own version by its name
    (models, maps, animations), and the tools' ways in and out of them.
@@ -74,9 +74,8 @@ has none (`TalkMenu` opens it with voice group -1, where the few who speak have 
   goes on. For all that is said in a window: people in town, merchants, the party's talk,
   an event's messages without a voice. The tools write the list to record from, each line
   with its speaker and the name its file needs.
-- a hook for a line said (who, which, where) and an action that plays a sound of the
-  mod's own, as a voice or an effect, at a place or for the player alone. For everything
-  else a rule wants heard, and usable at any hook.
+- a hook for a line said (who, which, where), at which `play_sound` can play whatever the
+  rule wants heard with it; and a way to have that as loud as the player has the voices.
 
 After these: drawing and menus on the desktop and the title screen, which have
 none of steps 4 and 5, and the parts of the game's own pages (Items, Status,

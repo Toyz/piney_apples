@@ -15,7 +15,7 @@ use super::encounters::units;
 use super::{World, kind};
 use crate::chara::body::{Body, TRALL};
 use crate::chara::npc::{NpcRow, TYPE_PC};
-use crate::ee::{V4, rad2deg};
+use crate::ee::{V4, add, rad2deg, sub};
 use crate::hit::Hits;
 use crate::systems::npcs::{Npc, NpcCtx};
 use crate::town::merchant;
@@ -198,6 +198,8 @@ impl World {
             if act == LEAVES {
                 self.carry.state.rules.drop_circle(&s.by, &s.who);
             }
+            let from = self.whereabouts(&s.by, &s.who);
+            let to = to.zip(from).map(|(to, from)| self.beside(to, from));
             let p = self.cast.npcs_mut().and_then(|n| n.person_mut(&s.by, &s.who));
             let Some(p) = p.filter(|p| !p.spot || act == LEAVES) else {
                 if act != LEAVES {
@@ -211,6 +213,16 @@ impl World {
         let Some(npcs) = self.cast.npcs_mut() else { return };
         for p in npcs.people_mut().filter(|p| !p.leaves() && !self.carry.state.rules.is_on(&p.rule)) {
             p.act(LEAVES);
+        }
+        // Over a field's edge they are at its other, and so is where they go.
+        for p in npcs.people_mut() {
+            let was = p.pc.core.ch.pos;
+            if let (at, true) = self.area.core().hits.w2m(was) {
+                p.pc.core.ch.pos = at;
+                for (to, (at, was)) in p.pc.ev_next_pos.iter_mut().zip(at.into_iter().zip(was)).take(2) {
+                    *to = add(*to, sub(at, was));
+                }
+            }
         }
         // Nobody sees a spot go, by a light or otherwise.
         let gone: Vec<_> =
@@ -228,6 +240,7 @@ impl World {
     /// The one `id` names stops and turns to the player who speaks to them.
     pub fn person_attends(&mut self, id: i32) {
         let at = self.player().pos();
+        let at = self.person(id).map_or(at, |p| self.beside(at, p.pc.core.ch.pos));
         if let Some(Npc::Person(p)) = self.cast.npcs_mut().and_then(|n| n.get_mut(id))
             && !p.spot
         {

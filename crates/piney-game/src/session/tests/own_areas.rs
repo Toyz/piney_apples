@@ -182,6 +182,16 @@ fn the_white_devil_waits_in_the_snow() {
         let ch = &nc::world(&s).combat().scene.chars[i];
         assert_eq!((ch.shown_name(), ch.level()), (b"White Devil".to_vec(), 3), "{disc}");
         shot(&mut s, &format!("{disc}-devil-field"));
+        // It howls from where it is, with a recording the mod has.
+        let howls = |s: &Session| match nc::world(s).state().rules.lasting() {
+            [(by, sound)] => Some((by.clone(), sound.what.clone())),
+            _ => None,
+        };
+        let howl = piney_rules::sound::Source::Own("white-devil-howl".into());
+        assert_eq!(howls(&s), Some((DEVIL.into(), howl)), "{disc}");
+        assert!(nc::world(&s).whereabouts(DEVIL, "devil").is_some(), "{disc}");
+        let mods = piney_mods::loaded().iter().filter_map(|m| m.sounds.as_ref());
+        assert!(mods.into_iter().any(|dir| dir.join("white-devil-howl.ogg").is_file()));
 
         // It falls, and a book lies there.
         let boxes = nc::world(&s).combat().ctrl.list(Kind::Gimmick).len();
@@ -189,6 +199,7 @@ fn the_white_devil_waits_in_the_snow() {
         nc::world_mut(&mut s).entry_affect(i, Some(kite), 1, [9999, 0, 0]);
         until(&mut s, &mut pad, "it does not fall", |s| gone(s).as_deref() == Some("done"));
         down(&mut s, &mut pad, Buttons::NONE, 5);
+        assert_eq!(howls(&s), None, "{disc}");
         let c = nc::world(&s).combat();
         let all = c.ctrl.list(Kind::Gimmick);
         assert_eq!(all.len(), boxes + 1, "{disc}");

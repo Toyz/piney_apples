@@ -198,6 +198,8 @@ pub enum Event {
     },
     /// `ccSndSQLoad(context)`: a mode's sequence bank.
     SqLoad(piney_sound::SqContext),
+    /// Not the game's: what the mods want heard (docs/port/music.md).
+    Brought(piney_sound::brought::Order),
     /// `ccSndBgmCtrl()`: the loaded bank's music for the area
     /// (`crate::sound::Audio::bgm_ctrl`).
     BgmCtrl(piney_sound::BgmWorld),

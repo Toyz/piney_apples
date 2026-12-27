@@ -20,6 +20,7 @@ use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place, Spot
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
+use crate::sound::{Cry, Sound, Source, Tune};
 use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -179,6 +180,11 @@ pub struct Book {
     unharmed: BTreeMap<i32, String>,
     /// The air of the place, and the rule that asked for it.
     air: Option<(String, Air)>,
+    /// Its music, likewise.
+    tune: Option<(String, Tune)>,
+    /// What is heard there again and again, and which rule wants it.
+    lasting: Vec<(String, Sound)>,
+    cries: Vec<Cry>,
     way: Option<Way>,
     /// Rule lines for the switches, not taken yet.
     lines: Vec<String>,
@@ -263,6 +269,8 @@ impl Book {
             self.menus.retain(|m| on(&m.by));
             self.unharmed.retain(|_, by| on(by));
             self.air.take_if(|(by, _)| !on(by));
+            self.tune.take_if(|(by, _)| !on(by));
+            self.lasting.retain(|(by, _)| on(by));
         }
     }
 
@@ -335,6 +343,36 @@ impl Book {
         self.air.as_ref().map_or_else(Air::default, |(_, air)| *air)
     }
 
+    /// The place's music as a rule has it ([`Action::PlayMusic`]).
+    pub fn tune(&self) -> Tune {
+        self.tune.as_ref().map_or_else(Tune::default, |(_, tune)| tune.clone())
+    }
+
+    /// The sounds that go on and on, each with its rule.
+    pub fn lasting(&self) -> &[(String, Sound)] {
+        &self.lasting
+    }
+
+    /// The others the rules have asked for since the last call.
+    pub fn take_cries(&mut self) -> Vec<Cry> {
+        std::mem::take(&mut self.cries)
+    }
+
+    /// `sound` of rule `by`'s in the place of the one of its name.
+    fn sound(&mut self, by: &str, sound: Sound) {
+        if !sound.loops {
+            self.cries.push(Cry::Play(by.to_string(), sound));
+            return;
+        }
+        self.lasting.retain(|(_, s)| s.what != sound.what);
+        self.lasting.push((by.to_string(), sound));
+    }
+
+    fn hush(&mut self, name: String) {
+        self.lasting.retain(|(_, s)| !matches!(&s.what, Source::Own(n) if *n == name));
+        self.cries.push(Cry::Stop(name));
+    }
+
     /// Where the rules want the party since the last call.
     pub fn take_way(&mut self) -> Option<Way> {
         self.way.take()
@@ -355,6 +393,9 @@ impl Book {
         self.people.clear();
         self.circles.clear();
         self.air = None;
+        self.tune = None;
+        self.lasting.clear();
+        self.cries.clear();
         self.way = None;
     }
 
@@ -369,6 +410,11 @@ impl Book {
         std::mem::take(&mut self.sent)
     }
 
+    /// The circle rule `by` calls `who`.
+    pub fn circle(&self, by: &str, who: &str) -> Option<&Circle> {
+        self.circles.iter().find(|c| (&c.by[..], &c.who[..]) == (by, who))
+    }
+
     /// A circle of a rule's, in the place of the one of that name.
     pub fn draw_circle(&mut self, circle: Circle) {
         self.drop_circle(&circle.by, &circle.who);
@@ -380,16 +426,17 @@ impl Book {
         self.circles.retain(|c| (&c.by[..], &c.who[..]) != (by, who));
     }
 
-    /// The player stands at `player`: told to the rules whose circles they
-    /// have come into or left. One round a person goes with them.
-    pub fn tread(&mut self, volume: Volume, player: Point, at: Option<Place>, save: &mut SaveData) {
+    /// The player is somewhere, `way` from there to a point: told to the
+    /// rules whose circles they have come into or left. One round a person
+    /// goes with them.
+    pub fn tread(&mut self, volume: Volume, way: impl Fn(Point) -> Point, at: Option<Place>, save: &mut SaveData) {
         let config = &self.config;
         self.circles.retain(|c| crate::find(&c.by).is_some_and(|r| config.is_on(r.manifest())));
         let mut crossed = Vec::new();
         for c in &mut self.circles {
             let person = self.people.iter().find(|p| (&p.rule, &p.who) == (&c.by, &c.who));
             c.at = person.map_or(c.at, |p| p.at);
-            if c.inside != c.holds(player) {
+            if c.inside != c.reaches(way(c.at)) {
                 c.inside = !c.inside;
                 crossed.push(c.clone());
             }
@@ -517,6 +564,14 @@ impl Book {
                     Some(Action::Air(air)) => {
                         self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
                     }
+                    Some(Action::PlayMusic(tune)) => {
+                        self.tune = (tune != Tune::default()).then(|| (m.id.to_string(), tune));
+                    }
+                    Some(Action::PlaySound(sound)) if self.cries.len() + self.lasting.len() < PUTS => {
+                        self.sound(m.id, sound);
+                    }
+                    Some(Action::PlaySound(_)) => tracing::warn!("rule {}: {PUTS} sounds play already", m.id),
+                    Some(Action::StopSound(name)) => self.hush(name),
                     Some(Action::Go(way)) => self.way = Some(way),
                     Some(Action::SetRule { id, setting, to }) => {
                         let setting = setting.map_or_else(String::new, |s| format!(" {s}"));

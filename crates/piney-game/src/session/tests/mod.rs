@@ -6497,6 +6497,7 @@ mod own_air;
 mod own_areas;
 mod own_foes;
 mod own_menus;
+mod own_sounds;
 mod people;
 mod quick_slots;
 mod quiet_finds;

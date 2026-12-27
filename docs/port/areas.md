@@ -87,7 +87,8 @@ Zeit statue at the end.
 `mods/white-devil`: a mail with an address and its three keywords; at that address a
 corrupted ice field in the snow, at night, of a level that goes with Kite's; a fog that
 hides all but what is near ([air.md](air.md)); a foe of the mod's own there
-([foes.md](foes.md)), and a book where it falls.
+([foes.md](foes.md)), whose howling one can go after ([music.md](music.md#sounds)), and a
+book where it falls.
 
 ## In the port
 

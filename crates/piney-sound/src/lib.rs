@@ -13,6 +13,7 @@ mod ahead;
 mod alone;
 mod audio;
 mod backend;
+pub mod brought;
 pub mod driver;
 mod engine;
 pub mod flac;

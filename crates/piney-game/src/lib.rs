@@ -1385,6 +1385,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
                 a.set_voice_options(*english, *parody, *talk_num)
             }
             (Event::SqLoad(ctx), Some(a)) => a.sq_load(*ctx),
+            (Event::Brought(order), Some(a)) => a.order(order.clone()),
             (Event::BgmCtrl(w), Some(a)) => {
                 a.bgm_ctrl(*w);
             }
@@ -1409,6 +1410,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
                 | Event::VoiceStop
                 | Event::VoiceOptions { .. }
                 | Event::SqLoad(_)
+                | Event::Brought(_)
                 | Event::BgmCtrl(_)
                 | Event::BgmStream(_)
                 | Event::BgmStreamStop

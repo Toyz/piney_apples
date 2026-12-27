@@ -12,6 +12,7 @@ use piney_data::pcm::Pcm;
 use piney_data::sound::{BankKey, BgmPcm, SndData, Tables, voice};
 use piney_data::volume::Revision;
 
+use crate::brought::Order;
 use crate::driver::{self, Command, Driver, SqContext, VoiceCmd};
 use crate::engine::{Engine, Input, Samples, Shares, Stream};
 use crate::mixer::{Hold, Mixer, Pace, lock};
@@ -160,6 +161,12 @@ impl<B: AudioBackend> Audio<B> {
     /// play now too; [`Recordings::default`] for none.
     pub fn set_recordings(&self, from: Arc<Recordings>) {
         lock(&self.mixer).engine.set_recordings(Some(from));
+    }
+
+    /// What a mod asks for of its own sounds: music for the place, and what is
+    /// heard over the rest.
+    pub fn order(&self, order: Order) {
+        self.engine().order(order);
     }
 
     fn run<R>(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>) -> R) -> R {

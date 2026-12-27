@@ -96,7 +96,9 @@ fn foes(w: &World) -> Vec<(i32, [f32; 2])> {
 /// How far `at` is from the player, ahead of them and to their right as they
 /// stood in `from`.
 fn seen_from((pos, heading): ([f32; 2], f32), at: [f32; 2]) -> [f32; 2] {
-    let (d, (sin, cos)) = ([at[0] - pos[0], at[1] - pos[1]], heading.sin_cos());
+    // The short way: a field goes round.
+    let off = |i: usize| (at[i] - pos[i] + 24_000.0).rem_euclid(48_000.0) - 24_000.0;
+    let (d, (sin, cos)) = ([off(0), off(1)], heading.sin_cos());
     [d[0] * sin - d[1] * cos, -d[0] * cos - d[1] * sin]
 }
 

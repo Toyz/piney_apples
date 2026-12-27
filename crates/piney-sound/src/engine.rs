@@ -10,6 +10,7 @@ use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
 use piney_data::volume::Volume;
 
 use crate::AudioBackend;
+use crate::brought::{Brought, Order, Stage};
 use crate::driver::{Command, Driver, VOICE_VOL, VoiceCmd};
 use crate::hsyn::Synth;
 use crate::midi::Sequencer;
@@ -77,6 +78,8 @@ pub struct Engine<B> {
     /// The player's own sounds in place of the game's; no save state's.
     #[serde(skip)]
     pub(crate) own: Own,
+    /// Not the game's: the sounds of the mods' that stand for none of its.
+    brought: Brought,
     /// How much of the voice lines and of the ambience the player wants;
     /// no save state's.
     #[serde(skip)]
@@ -86,6 +89,9 @@ pub struct Engine<B> {
     clock: Ticker,
     pub ticks: u64,
 }
+
+/// A Root Town's [`crate::driver::SqContext::number`].
+const TOWN: i32 = 2;
 
 /// Not the game's, which has no volume for either.
 #[derive(Clone, Copy, Default)]
@@ -147,6 +153,7 @@ impl<B: AudioBackend> Engine<B> {
             music: None,
             input: None,
             own: Own::default(),
+            brought: Brought::default(),
             shares: Shares::default(),
             ambient: [false; 3],
             clock: Ticker::default(),
@@ -179,6 +186,7 @@ impl<B: AudioBackend> Engine<B> {
                         self.synth.set_volume(port, 0);
                     }
                     self.stop_all();
+                    self.brought.all_off();
                 }
                 Command::Seq(i) => self.set_seq(snd, i),
                 Command::Play(n) => {
@@ -215,6 +223,7 @@ impl<B: AudioBackend> Engine<B> {
         if same {
             return;
         }
+        self.brought.set(from.as_ref());
         self.own.set(from, &self.seq);
         let volume = self.spu.input_volume();
         match &self.input {
@@ -225,6 +234,29 @@ impl<B: AudioBackend> Engine<B> {
             }
             Some(Input::Voice(w)) => self.own.stream(|| w.sum(), volume, w.taken(), false),
             None => {}
+        }
+    }
+
+    /// What a mod has asked for ([`crate::brought`]).
+    pub(crate) fn order(&mut self, order: Order) {
+        self.brought.order(order, self.own.from());
+    }
+
+    /// The game's music as a mod's has to know it.
+    fn stage(&self) -> Stage {
+        let d = &self.driver;
+        let plays = |n: usize| (self.seq[n].playing() && !self.ambient[n]).then(|| self.synth.volume(n + 1) as i32);
+        let started = d.context == TOWN || matches!(d.play_type, 0 | 1);
+        Stage {
+            plays: [plays(0), plays(1)],
+            battles: d.battle_bank && d.sq_num >= 2,
+            has_music: d.sq_num > 0 && started,
+            here: d.game_start,
+            begun: d.bgm_started,
+            fight: d.in_battle,
+            riding: d.riding,
+            music: d.bgm_vol,
+            effects: d.se_vol,
         }
     }
 
@@ -325,6 +357,7 @@ impl<B: AudioBackend> Engine<B> {
         // sqAllStop (SNDBASE 0x2db4).
         self.stop_all();
         self.own.unload();
+        self.brought = Brought::default();
         let at = MUSIC_SPU_BASE + self.tables.commse[2];
         self.spu.load(at, bank.clone());
         self.music = Some(bank);
@@ -368,8 +401,9 @@ impl<B: AudioBackend> Engine<B> {
                 self.synth.input(p + 1, &m);
             }
         }
+        self.brought.tick(&self.stage());
         self.synth.heard = std::array::from_fn(|port| match port.checked_sub(1) {
-            Some(n) if self.own.stands_for(n) => Share::NONE,
+            Some(n) if self.own.stands_for(n) || self.brought.hushes(n) => Share::NONE,
             Some(n) => self.shares.sequence(self.ambient[n]),
             None => Share::ALL,
         });
@@ -388,8 +422,10 @@ impl<B: AudioBackend> Engine<B> {
                 input = (0, 0);
             }
             let share = |n: usize| self.shares.sequence(self.ambient[n]);
-            let own = self.own.sample(|n| share(n).of(self.synth.volume(n + 1)) as f32);
-            let (l, r) = self.spu.sample(input, own);
+            let volume = |n: usize| if self.brought.hushes(n) { 0 } else { share(n).of(self.synth.volume(n + 1)) };
+            let own = self.own.sample(|n| volume(n) as f32);
+            let brought = self.brought.sample(self.own.waits());
+            let (l, r) = self.spu.sample(input, [own[0] + brought[0], own[1] + brought[1]]);
             frame[0] = l;
             frame[1] = r;
         }

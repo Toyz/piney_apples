@@ -14,6 +14,7 @@ use crate::menu::{Menu, Row};
 use crate::put::{Errand, Monster, Put, Traits, What};
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
+use crate::sound::{Sound, Tune};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
@@ -28,19 +29,33 @@ pub enum Action {
     /// `order` in the mail order list. Its slot is handed out the first
     /// time and kept in the rule's state; nothing happens when it is in
     /// the order list already.
-    Deliver { key: String, mail: MailText, read: bool, order: Order },
+    Deliver {
+        key: String,
+        mail: MailText,
+        read: bool,
+        order: Order,
+    },
     /// Any hook: the rule's mail `key` marked read, if it is unread.
-    MarkRead { key: String },
+    MarkRead {
+        key: String,
+    },
     /// [`crate::Rule::migrate`] only: a mail an older port left in the
     /// port's slots made the rule's mail `key`, with its text.
-    Claim { slot: u16, key: String, mail: MailText },
+    Claim {
+        slot: u16,
+        key: String,
+        mail: MailText,
+    },
     /// Item `cat:id` from the bag used as the Items menu uses it: its sound,
     /// effect and window, one taken from the bag. At
     /// [`crate::hook::Operate`] on the target, instead of the menu; at
     /// [`crate::hook::Arrived`] at once on Kite, as a book or a tool is.
     /// Left undone when the bag holds none or Items would not use it so. At
     /// [`crate::hook::Chord`] in play as [`Action::UseSkill`] uses a skill.
-    UseItem { cat: i32, id: i32 },
+    UseItem {
+        cat: i32,
+        id: i32,
+    },
     /// [`crate::hook::Draw`]: the frames drawn so, until the port asks
     /// again.
     Look(Look),
@@ -102,7 +117,10 @@ pub enum Action {
     /// [`crate::hook::ButtonHeld`]: a line that says what `press` does, up
     /// while the button is held: an item with how many the bag holds, grey
     /// where that is none.
-    Offer { press: Button, what: Note },
+    Offer {
+        press: Button,
+        what: Note,
+    },
     /// [`crate::hook::StorageListed`]: Elf's Haven has room for so many kinds
     /// of item, in place of the save's 99. What is past those the port keeps
     /// beside the save ([`crate::haven`]). With less room than is taken,
@@ -127,22 +145,36 @@ pub enum Action {
     /// Any hook: this one of the party, by the character's number, gets so
     /// much HP and SP back, shown as a healing's, up to what they have at
     /// most. Not in a town, nor for one who is down.
-    Heal { member: i32, hp: i32, sp: i32 },
+    Heal {
+        member: i32,
+        hp: i32,
+        sp: i32,
+    },
     /// Any hook: this one of the party, who is down, is brought back as by a
     /// Resurrect. Not in a town.
     Revive(i32),
     /// Any hook: `count` of an item into a character's bag, 0 Kite's, as all
     /// that is got goes into it: 99 of a kind at most, and nothing where the
     /// bag has no place. No [`crate::hook::ItemGot`] tells of it.
-    GiveItem { member: i32, item: Carried },
+    GiveItem {
+        member: i32,
+        item: Carried,
+    },
     /// Any hook: `count` of an item out of a character's bag, or none at all
     /// where it holds fewer.
-    TakeItem { member: i32, item: Carried },
+    TakeItem {
+        member: i32,
+        item: Carried,
+    },
     /// Any hook: Kite's gold raised by so much, or lowered, 0 to 9999999.
     Gold(i32),
     /// Any hook: one of a character's lasting numbers raised by so much, or
     /// lowered, as the books raise them.
-    Raise { member: i32, stat: Stat, by: i32 },
+    Raise {
+        member: i32,
+        stat: Stat,
+        by: i32,
+    },
     /// Any hook: Kite has this keyword, by its number in
     /// [`crate::hook::AreaKey::words`]. Left undone for one the disc has not.
     GiveWord(i32),
@@ -154,7 +186,10 @@ pub enum Action {
     HidePiece(Piece),
     /// [`crate::hook::ScreenDrawn`]: this part of the game's display so much
     /// further right and down for the frame.
-    MovePiece { piece: Piece, by: [i32; 2] },
+    MovePiece {
+        piece: Piece,
+        by: [i32; 2],
+    },
     /// Any hook: this menu, once the player could open PERSONAL, and the
     /// answer to [`crate::hook::MenuAnswered`]. Asked for there, it comes in
     /// the place of the one just answered. Of one name a rule has one waiting,
@@ -167,10 +202,16 @@ pub enum Action {
     /// the next frame of play; a person in a town too. Gone when they leave it.
     Put(Put),
     /// Any hook: someone the rule has put here goes there, or away.
-    Send { who: String, errand: Errand },
+    Send {
+        who: String,
+        errand: Errand,
+    },
     /// Any hook: so much more experience for this character, 0 Kite. Each
     /// thousand is a level, on their next frame in a field or a dungeon.
-    GiveExperience { member: i32, by: i32 },
+    GiveExperience {
+        member: i32,
+        by: i32,
+    },
     /// Any hook: Kite has this character's member address.
     GiveAddress(i32),
     /// Any hook: this character joins the party, in a town at once and
@@ -180,10 +221,20 @@ pub enum Action {
     Part(i32),
     /// Any hook: this one of the party is kept at all their HP and SP, until
     /// it is taken back or the rule is off.
-    Unharmed { member: i32, on: bool },
+    Unharmed {
+        member: i32,
+        on: bool,
+    },
     /// The fog, the sky and the light of the place are these, until it is
     /// left or a rule says otherwise; the default is the game's own.
     Air(Air),
+    /// Any hook: these play in place of the place's own music and of its
+    /// battles', until it is left or a rule says otherwise; the default is the
+    /// game's own.
+    PlayMusic(Tune),
+    PlaySound(Sound),
+    /// Any hook: the mod's recording of this name is not to be heard any more.
+    StopSound(String),
     /// Any hook: every foe here loses so much HP, as by a blow of Kite's.
     HarmFoes(i32),
     /// Any hook: every foe's Protect is broken for a minute.
@@ -193,7 +244,11 @@ pub enum Action {
     Go(Way),
     /// Any hook: a rule's switch, or one of its settings, as the player would
     /// have it on the launcher's page, and kept as that is.
-    SetRule { id: String, setting: Option<String>, to: Value },
+    SetRule {
+        id: String,
+        setting: Option<String>,
+        to: Value,
+    },
     /// [`crate::hook::PortalOpened`]: these foes, in the place of what it would
     /// have brought; none for none.
     Bring(Vec<Monster>),

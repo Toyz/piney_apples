@@ -3,11 +3,13 @@
 //! portal brings out, and the foes, chests, portals and people of the rules'
 //! own.
 
+use piney_battle::chara::Char;
 use piney_battle::enemy::ai::EntryParam;
 use piney_battle::enemy::entry::{self, Comes, EventRegistry, Kind, MAGIC_CIRCLE};
 use piney_battle::enemy::motion::WALL_MASK;
 use piney_battle::enemy::own::{self, MOST_HP, Numbers, Own};
 use piney_battle::geom::MINUS_ONE;
+use piney_battle::party::kite::{MapBounds, w2p_pos};
 use piney_events::Raised;
 use piney_rules::hook::{Foe, FoesChosen, Holds, Place, PortalOpened};
 use piney_rules::put::{Monster, Powers, Put, Spot, Traits, What};
@@ -15,7 +17,7 @@ use piney_rules::{Action, Hook, HookKind, Met, Point, Stand, happened};
 
 use super::{Scene, World, kind};
 use crate::combat::{BattleData, Combat};
-use crate::ee::{ONE, V4, from_int, to_int};
+use crate::ee::{ONE, V4, add, from_int, to_int};
 
 /// The foes that stand round one portal.
 const ROUND: usize = 8;
@@ -105,6 +107,11 @@ pub(super) fn units(pos: V4) -> Point {
     Point { x: to_int(pos[0]), y: to_int(pos[1]) }
 }
 
+/// `p` as high as `by`.
+fn high(p: Point, by: V4) -> V4 {
+    [from_int(p.x), from_int(p.y), by[2], ONE]
+}
+
 impl World {
     /// The rules' part in a frame of play: they are told where the party
     /// stands and of the portals that open, and what they have asked for is put.
@@ -137,15 +144,31 @@ impl World {
             }
         }
         self.rules_people();
-        let (player, at) = (units(self.player().pos()), self.rules_place());
+        let (bounds, player, at) = (self.bounds(), self.player().pos(), self.rules_place());
+        let way = |p| units(w2p_pos(&bounds, player, high(p, player)).0);
         let piney_desktop::SaveState { rules, save, .. } = &mut self.carry.state;
-        rules.tread(self.volume, player, at, save);
+        rules.tread(self.volume, way, at, save);
+    }
+
+    fn bounds(&self) -> MapBounds {
+        Combat::bounds(self.carry.scene.area, &self.area.core().hits)
+    }
+
+    /// The way from the one under the pad to `pos`, whose height is kept. A
+    /// field goes round: what is past its one edge is near its other.
+    pub fn way_to(&self, pos: V4) -> V4 {
+        w2p_pos(&self.bounds(), self.player().pos(), pos).0
+    }
+
+    /// `pos` as it is counted on `by`'s side of a field's edge.
+    pub(super) fn beside(&self, pos: V4, by: V4) -> V4 {
+        let way = w2p_pos(&self.bounds(), by, pos).0;
+        [add(by[0], way[0]), add(by[1], way[1]), pos[2], ONE]
     }
 
     /// The heading at `from` that looks at the player.
     fn to_player(&self, from: V4) -> V4 {
-        let to = self.player().pos();
-        let [dx, dy] = [0, 1].map(|k| f32::from_bits(to[k]) - f32::from_bits(from[k]));
+        let [dx, dy, ..] = self.way_to(from).map(|v| -f32::from_bits(v));
         [0, 0, dx.atan2(-dy).to_bits(), ONE]
     }
 
@@ -272,12 +295,29 @@ impl World {
         Some(made)
     }
 
+    /// `p` on the ground, at the player's height.
+    pub fn ground(&self, p: Point) -> V4 {
+        self.area.core().hits.w2m(high(p, self.player().pos())).0
+    }
+
+    /// Where the person, the spot or the foe is that rule `by` calls `who`.
+    pub fn whereabouts(&self, by: &str, who: &str) -> Option<V4> {
+        let foe = |ch: &Char| {
+            let (rule, known) = crate::rules::known(ch);
+            !ch.dead() && rule.as_deref() == Some(by) && known.as_deref() == Some(who)
+        };
+        let person = self.cast.npcs().and_then(|n| n.people().find(|p| p.rule == by && p.who == who));
+        let foe = || self.combat.scene.chars.iter().find(|ch| foe(ch)).map(|ch| ch.pos);
+        let spot = || self.carry.state.rules.circle(by, who).map(|c| self.ground(c.at));
+        person.map(|p| p.pc.core.ch.pos).or_else(foe).or_else(spot)
+    }
+
     /// The point `at`, at the player's height.
     pub(super) fn spot(&mut self, at: Spot) -> V4 {
         let player = self.player();
         let (pos, (sin, cos)) = (player.pos(), f32::from_bits(player.dirc()[2]).sin_cos());
         let [ahead, aside] = match at {
-            Spot::At(Point { x, y }) => return [from_int(x), from_int(y), pos[2], ONE],
+            Spot::At(p) => return self.ground(p),
             Spot::Ahead { by, aside } => [by as f32, aside as f32],
         };
         // At heading 0 one looks along -y, with -x to the right.
@@ -287,11 +327,12 @@ impl World {
             [on(0), on(1), pos[2], ONE]
         };
         let raised = |p: V4| [p[0], p[1], (f32::from_bits(p[2]) + 60.0).to_bits(), p[3]];
-        self.with_tasks(|c, x| {
+        let to = self.with_tasks(|c, x| {
             c.with_entry_cx(x, |_, cx| {
                 let free = |to: &V4| cx.world.line(raised(pos), raised(*to), WALL_MASK, 1) == MINUS_ONE;
                 (1..=8).rev().map(share).find(free).unwrap_or(pos)
             })
-        })
+        });
+        self.area.core().hits.w2m(to).0
     }
 }

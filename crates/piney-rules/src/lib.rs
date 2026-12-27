@@ -26,6 +26,7 @@ pub mod put;
 pub mod screen;
 mod setting;
 pub mod sidecar;
+pub mod sound;
 
 use std::collections::BTreeMap;
 use std::sync::{PoisonError, RwLock};

@@ -27,6 +27,7 @@ mod room;
 mod rules;
 mod script;
 mod shipped;
+mod sounds;
 mod switches;
 mod tables;
 mod view;

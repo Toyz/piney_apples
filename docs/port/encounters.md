@@ -76,7 +76,9 @@ floor.
   below 0 are behind and to the left. Where a wall is in between it comes nearer, to this
   side of it.
 
-Kite is 160 high and 45 wide in these units. The ground there is found.
+Kite is 160 high and 45 wide in these units. The ground there is found. A field is round:
+who walks 48,000 over its edge is where they were, and a place past the edge is the one at
+the other side. A person, a spot and a sound are as far off as the shorter way.
 
 ## Another item in a chest
 

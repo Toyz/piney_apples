@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-817 entries: audio 64, battle 214, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 176, save 42, script 89, test 333, tooling 106, ui 190, video 21, volumes 170, world 244. 239 entries still have open questions - [listed below](#still-open).
+818 entries: audio 65, battle 214, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 176, save 42, script 90, test 333, tooling 106, ui 190, video 21, volumes 170, world 245. 240 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -829,9 +829,11 @@ The [reference](docs/README.md) says what is true now.
 | 815 | [Foes of a mod's own: name, size, colour, numbers and spoils](worklog/0815-foes-of-a-mod-s-own-name-size-colour-numbers-and-spoils.md) | 2026-12-27 | battle, script, world |
 | 816 | [Areas as a mod wants them: a hook as an address is made into an area](worklog/0816-areas-as-a-mod-wants-them-a-hook-as-an-address-is-made-into.md) | 2026-12-27 | world, script, ui |
 | 817 | [Fog, sky and light of a place as a mod wants them](worklog/0817-fog-sky-and-light-of-a-place-as-a-mod-wants-them.md) | 2026-12-27 | world, render, script |
+| 818 | [Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) | 2026-12-27 | audio, script, world |
 
 ## Still open
 
+- [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
 - [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.
 - [809. Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) - whether players want such a menu on the desktop too, where none comes up now
 - [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured

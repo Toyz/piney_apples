@@ -95,6 +95,8 @@ function arrived(e)
         air({ near = 300, far = 3600, most = 100, colour = { 58, 78, 84 }, sky = 85 })
         if this.saved == "told" then
             put_foe(devil(character(0).level + 2), { ahead = 1600 })
+            -- Heard before it is seen.
+            play_sound({ sound = "white-devil-howl", at = "devil", reach = 4500, loops = true })
             note("There is something in the snow.")
         end
     end
@@ -102,6 +104,7 @@ end
 
 function foe_felled(e)
     if e.foe.rule == "white_devil" and e.foe.who == "devil" then
+        stop_sound("white-devil-howl")
         put_chest({ item = LEAVES }, e.foe.pos)
         this.saved = "done"
     end

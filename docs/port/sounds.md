@@ -46,6 +46,9 @@ touched, and one mod serves every volume, in either
 **Settings**, **Sounds of mods** switches all of them off and on, at once while
 a game runs from its console (`mod_sounds off`).
 
+A recording that stands for nothing of the game's can lie in the same folder under any
+other name, for a script of the mod to play ([music.md](music.md)).
+
 Give away your own work, not the game's: an exported file is Bandai's music, and
 a new recording of a tune still has the tune's author.
 

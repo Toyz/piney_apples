@@ -170,9 +170,9 @@ pub struct Circle {
 }
 
 impl Circle {
-    /// Whether `p` is in it.
-    pub fn holds(&self, p: Point) -> bool {
-        let [dx, dy, r] = [p.x - self.at.x, p.y - self.at.y, self.radius].map(i64::from);
+    /// Whether one is in it whose way to its middle is `off`.
+    pub fn reaches(&self, off: Point) -> bool {
+        let [dx, dy, r] = [off.x, off.y, self.radius].map(i64::from);
         dx * dx + dy * dy <= r * r
     }
 }

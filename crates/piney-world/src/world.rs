@@ -1508,6 +1508,12 @@ impl World {
         Some((at, self.carry.rule_place.replace(at)))
     }
 
+    /// Whether the rules have been told of the place the party is in
+    /// ([`World::take_arrival`]).
+    pub fn has_arrived(&self) -> bool {
+        self.carry.rule_place.is_some() && self.carry.rule_place == self.rules_place()
+    }
+
     /// Not the game's: whether the player could open PERSONAL, as
     /// `ccThGameCtrl` last found it and the events hold it now.
     pub fn may_open_menu(&self) -> bool {
