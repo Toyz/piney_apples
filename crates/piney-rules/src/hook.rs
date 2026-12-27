@@ -87,6 +87,8 @@ hooks! {
     ButtonHeld,
     StorageListed,
     ShopListed,
+    TownsListed,
+    MusicChosen,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -906,6 +908,45 @@ pub struct ShopListed {
     pub server: i32,
     /// What it sells, from the top.
     pub sells: Vec<Ware>,
+}
+
+/// A page of a Chaos Gate that lists the other Root Towns, or asks whether
+/// there are any, is up: each frame. Towns go by `game.town`: 0 Mac Anu, 1 Dun
+/// Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine
+/// alone, 5 Lia Fail. Action: [`crate::Action::Towns`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TownsListed {
+    /// The one this gate stands in.
+    pub here: i32,
+    /// Those it goes to, from the top.
+    pub towns: Vec<i32>,
+    /// How many the disc has.
+    pub on_disc: i32,
+    /// This volume's story is over.
+    pub ended: bool,
+}
+
+/// Whose music plays somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Music {
+    /// A Root Town's, as [`TownsListed`] numbers them, or what it has instead
+    /// while the towns are in their crisis.
+    Town { town: i32, crisis: bool },
+    /// The fields' of a type and a weather, with Piros in the party or not.
+    Field { kind: i32, weather: i32, piros: bool },
+    /// The dungeons' of a type.
+    Dungeon { kind: i32, piros: bool },
+    /// A story area's own.
+    Story(i32),
+}
+
+/// Kite comes to a place, and its music is loaded. Action:
+/// [`crate::Action::Music`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MusicChosen {
+    pub music: Music,
+    /// The disc has none for it.
+    pub silent: bool,
 }
 
 #[cfg(test)]

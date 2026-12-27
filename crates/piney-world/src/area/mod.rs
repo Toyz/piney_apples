@@ -20,6 +20,7 @@ use piney_desktop::assets::SceneFile;
 
 use crate::ee::V4;
 use crate::hit::{HitModel, Hits};
+use crate::town::lia_fail::{VISIT_SERVER, off_the_story};
 use crate::town::{FogParams, TownLights};
 
 pub mod map;
@@ -220,7 +221,9 @@ impl Scene {
             save.set_u8(offset::LAST_TOWN, t as u8);
         }
         self.server_prev = self.server;
-        if let Some(server) = server_of_town(self.exe, self.town) {
+        if off_the_story(self.town, save) {
+            self.server = VISIT_SERVER;
+        } else if let Some(server) = server_of_town(self.exe, self.town) {
             self.server = server;
         }
         self.field_prev = self.field;

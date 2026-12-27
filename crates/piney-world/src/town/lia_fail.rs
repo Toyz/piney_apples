@@ -11,12 +11,13 @@
 
 use piney_data::classes::TownGameClass;
 use piney_data::names;
+use piney_data::save::SaveData;
 use piney_data::statics::DrawPass;
 use piney_data::volume::Game;
 use piney_desktop::ExeScroll;
 
 use crate::draw::{OBJ_LAYER, REF_LAYER};
-use crate::ee::F;
+use crate::ee::{F, ONE, V4};
 use crate::systems::scrolls::ScrollsDef;
 use crate::systems::sky::{SkyClump, SkyDef};
 use crate::systems::statics::ModelsDef;
@@ -39,6 +40,23 @@ pub const METEOR: &str = names::CMP_SR6MET1;
 pub const FOG: FogParams =
     FogParams { near: 1500.0, far: 10000.0, near_rate: 0.0, far_rate: 75.0, colour: [0x80, 0xc0, 0xf0] };
 pub const BG_COLOR: [u8; 3] = [0x80, 0xc0, 0xf0];
+
+/// Where event 301's block 8 stands Kite (`pc_put 0 30 0`, `pc_turn 0`), three
+/// steps before the gate and his back to it: not a start of the game's, whose
+/// `SetCharPosition` has none for this town. A visit that is not the story's
+/// begins here ([`off_the_story`]).
+pub const VISIT: (V4, V4) = ([0, 0x4396_0000, 0, ONE], crate::START_DIRC);
+
+/// The server of such a visit, Net Slum's: the game's is 5 while the story is
+/// here, and it has gate lists and areas for 0 to 4.
+pub const VISIT_SERVER: i32 = 4;
+
+/// Whether something else than the story took Kite to `town`: it is this one
+/// with event 301's flag (`eventStatus[51]`) clear, by which alone the game
+/// comes here. A rule's gate may (piney-rules' `TownsListed`).
+pub fn off_the_story(town: i32, save: &SaveData) -> bool {
+    town == LIA_FAIL.no && save.event_status(51) == 0
+}
 
 /// `DrawBG`'s scrolls a frame (QUA gp 0x00279980..0x00279988, read by
 /// nothing): 0.01, 0.02 and 0.001, each back to 0 past 1.

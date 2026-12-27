@@ -39,6 +39,7 @@ use crate::mode::world::Setup;
 use crate::mode::{Event, Mode, SceneTo};
 
 mod chords;
+mod music;
 mod ride;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
@@ -135,6 +136,9 @@ pub struct AreaMode {
     map_showing: bool,
     /// Not the game's: the rules' chords.
     heard: chords::Heard,
+    /// Not the game's: the town whose music a rule has play here, and whether
+    /// it is the crisis's.
+    borrowed: Option<(i32, bool)>,
 }
 
 /// A battle character as the HUD reads it (`ccChar`, its base and its
@@ -347,6 +351,7 @@ impl AreaMode {
             leaving: None,
             unported: None,
             heard: chords::Heard::default(),
+            borrowed: None,
             area_level: 0,
             book_stream: false,
             cover_palette: None,
@@ -2309,7 +2314,7 @@ impl Mode for AreaMode {
                         area_prev: scene.area_prev,
                     };
                     if let Some(ctx) = piney_sound::setup_context(&music) {
-                        out.push(Event::SqLoad(ctx));
+                        out.push(Event::SqLoad(self.rules_music(ctx, scene.area_prev)));
                     }
                 }
                 Request::GameStart => out.push(Event::GameStart),
@@ -2319,10 +2324,11 @@ impl Mode for AreaMode {
                 // town sequence 0).
                 Request::Game(GameRequest::BgmCtrl) => {
                     let save = &self.world.state().save;
+                    let (town, crisis) = self.borrowed.unwrap_or((scene.town, save.u8(offset::CRISIS) == 1));
                     out.push(Event::BgmCtrl(piney_sound::BgmWorld {
                         scene_replaced: scene.changed(),
-                        town: scene.town,
-                        crisis: save.u8(offset::CRISIS) == 1,
+                        town,
+                        crisis,
                         dt_bgm: i32::from(save.u8(offset::DT_BGM) as i8),
                     }));
                 }

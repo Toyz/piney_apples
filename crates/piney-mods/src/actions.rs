@@ -73,7 +73,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 30] = [
+pub(crate) const FUNCTIONS: [Function; 32] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -134,6 +134,8 @@ pub(crate) const FUNCTIONS: [Function; 30] = [
     Function { name: "push", takes: 1, place: false, action: |v| of(v).map(|(pushed,)| Action::Push(pushed)) },
     Function { name: "list_area", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::ListArea(n)) },
     Function { name: "sells", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Sells(all)) },
+    Function { name: "towns", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Towns(all)) },
+    Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
     Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
@@ -296,7 +298,7 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use piney_rules::hook::{Button, Sought};
+    use piney_rules::hook::{Button, Music, Sought};
     use serde_json::json;
 
     use super::*;
@@ -321,6 +323,8 @@ mod tests {
             Action::Skills(_) => "skills",
             Action::Room(_) => "room",
             Action::Sells(_) => "sells",
+            Action::Towns(_) => "towns",
+            Action::Music(_) => "music",
             Action::ListArea(_) => "list_area",
             Action::AskGrunty => "ask_grunty",
             Action::Grunty(_) => "call_grunty",
@@ -388,6 +392,9 @@ mod tests {
         assert_eq!(does("room", json!([300])), Ok(Action::Room(300)));
         let ware = piney_rules::hook::Ware { cat: 1, id: 9, price: 500 };
         assert_eq!(does("sells", json!([[{"cat": 1, "id": 9, "price": 500}]])), Ok(Action::Sells(vec![ware])));
+        assert_eq!(does("towns", json!([[4, 5]])), Ok(Action::Towns(vec![4, 5])));
+        let net_slum = Action::Music(Music::Town { town: 4, crisis: false });
+        assert_eq!(does("music", json!([{ "Town": { "town": 4, "crisis": false } }])), Ok(net_slum));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
         assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));

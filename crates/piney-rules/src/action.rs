@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::hook::{Button, Carried, Sought, Ware};
+use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +103,12 @@ pub enum Action {
     /// and at these prices. What it gives for an item stays half the game's
     /// price.
     Sells(Vec<Ware>),
+    /// [`crate::hook::TownsListed`]: the gate goes to these instead, from the
+    /// top. One the disc does not have is left out, and so is the one it
+    /// stands in.
+    Towns(Vec<i32>),
+    /// [`crate::hook::MusicChosen`]: this plays there instead.
+    Music(Music),
 }
 
 /// What a line at the side of the screen says.

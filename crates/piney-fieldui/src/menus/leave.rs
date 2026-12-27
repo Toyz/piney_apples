@@ -6,6 +6,8 @@
 //! over the area's keywords ([`crate::FieldUi::set_area_words`]). The steps
 //! are in docs/engine/field-ui.md (PERSONAL's pages).
 
+use piney_data::save::offset;
+
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl};
 use crate::menus::personal::{self, Tail, check, check_fade, key};
@@ -53,6 +55,11 @@ pub fn tail(m: &mut MenuCtrl, c: Cont, t: LeaveTail, x: &mut Ctx) -> Option<Cont
         }
         LeaveTail::LogOut => {
             m.first_time = 0;
+            // Only a rule has him log out in Quarantine's sixth town. The save
+            // says Net Slum, as a PS2 that loads it has no server for this one.
+            if x.save.save.u8(offset::LAST_TOWN) == 5 {
+                x.save.save.set_u8(offset::LAST_TOWN, 4);
+            }
             x.req.push(Request::ChangeMode { num: 4, sf: 7 });
         }
         LeaveTail::TransGo => {

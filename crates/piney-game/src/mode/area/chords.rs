@@ -75,7 +75,8 @@ impl AreaMode {
         }
     }
 
-    fn told(&mut self, hook: &Hook) -> Vec<Action> {
+    /// What the rules have done about a hook.
+    pub(super) fn told(&mut self, hook: &Hook) -> Vec<Action> {
         let volume = self.world.volume();
         let state = self.world.state_mut();
         state.rules.hook(volume, hook, &mut state.save)

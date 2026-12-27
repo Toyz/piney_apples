@@ -18,10 +18,13 @@ use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::names::area_colour;
 use crate::spr::{Grid, Obj, font_type, make_num, slot_rows};
+use crate::tables::Texts;
 use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
 use crate::words::{UNSET, Word, field_attr};
 use piney_desktop::draw::kanji::Kt;
 use piney_desktop::draw::kanji::slots::push_slot;
+use piney_rules::hook::TownsListed;
+use piney_rules::{Action, Hook, HookKind};
 
 /// The save's gate lists (`ccSaveData`).
 pub const TOWN_MOVE_FLAG: usize = 0x2234;
@@ -78,10 +81,41 @@ pub fn records(x: &Ctx) -> Vec<i32> {
     (0..20).map(|k| x.save.save.i32(at + 4 * k)).filter(|&v| v >= 0).collect()
 }
 
-/// The towns of `townMoveFlag` but the current one.
-pub fn towns(x: &Ctx) -> Vec<i32> {
+/// The towns of `townMoveFlag` but the current one, or those a rule has the
+/// gate go to instead (piney-rules' `TownsListed` hook).
+pub fn towns(x: &mut Ctx) -> Vec<i32> {
     let f = x.save.save.i16(TOWN_MOVE_FLAG) as i32;
-    (0..5).filter(|&t| f & (1 << t) != 0 && t != x.world.game.town).collect()
+    let here = x.world.game.town;
+    let mut towns: Vec<i32> = (0..5).filter(|&t| f & (1 << t) != 0 && t != here).collect();
+    if !x.save.rules.listening(HookKind::TownsListed) {
+        return towns;
+    }
+    let volume = x.texts.volume;
+    let on_disc = volume.root_towns();
+    let ended = i32::from(x.save.save.clear_flag()) >= volume.number();
+    let hook = Hook::TownsListed(TownsListed { here, towns: towns.clone(), on_disc, ended });
+    for a in x.save.rules.hook(volume, &hook, &mut x.save.save) {
+        match a {
+            Action::Towns(other) => {
+                towns = other.into_iter().filter(|t| (0..on_disc).contains(t) && *t != here).collect()
+            }
+            a => tracing::warn!("{a:?} is not taken at TownsListed"),
+        }
+    }
+    towns
+}
+
+/// A town's loading card, "Relic City" and "Lia Fail". Quarantine's sixth has
+/// the fifth's words again (QUA main 0x00212afc), so the build keeps five.
+fn town_card(t: &Texts, town: usize) -> Option<&[Vec<u8>; 2]> {
+    t.town_cards.get(town).or(t.town_cards.last())
+}
+
+/// A town's row: its server, or the name on its loading card for one the
+/// game's page has no row for (Quarantine's sixth).
+fn town_row(t: &Texts, town: i32) -> Vec<u8> {
+    let i = town.max(0) as usize;
+    t.gt_town_str.get(i).or(town_card(t, i).map(|c| &c[1])).cloned().unwrap_or_default()
 }
 
 /// The words of the list the save holds for a part (A 0, B 1, C 2), by ID.
@@ -838,9 +872,12 @@ fn town_help(m: &mut MenuCtrl, x: &mut Ctx) {
     let ts = towns(x);
     let sel = m.list().select.max(0) as usize;
     let t = ts.get(sel).copied().unwrap_or(0).max(0) as usize;
-    let Some(h) = x.texts.gt_town_help.get(t).cloned() else { return };
     let names = x.save.names();
-    m.msg.disp_msg(0x100, None, [Some(&h[0]), Some(&h[1]), Some(&h[2])], &names);
+    if let Some(h) = x.texts.gt_town_help.get(t).cloned() {
+        m.msg.disp_msg(0x100, None, [Some(&h[0]), Some(&h[1]), Some(&h[2])], &names);
+    } else if let Some([name, sub]) = town_card(x.texts, t).cloned() {
+        m.msg.disp_msg(0x100, None, [Some(&name), Some(&sub), None], &names);
+    }
 }
 
 pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
@@ -854,8 +891,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let ts = towns(x);
             let mut buf = Vec::new();
             for &t in &ts {
-                let s = x.texts.gt_town_str.get(t as usize).cloned().unwrap_or_default();
-                push_slot(x.texts.volume, &mut buf, &s);
+                push_slot(x.texts.volume, &mut buf, &town_row(x.texts, t));
             }
             m.lists[i].y = ts.len() as i16;
             if ts.is_empty() {
@@ -902,7 +938,7 @@ pub fn town_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.select = 0;
             let d = x.texts.dialog_default.clone();
             extract_menu(m, d);
-            let town = x.texts.gt_town_str.get(m.lists[i].index.max(0) as usize).cloned().unwrap_or_default();
+            let town = town_row(x.texts, i32::from(m.lists[i].index));
             let head = &x.texts.gt_menu_info;
             let text = x
                 .texts
@@ -1441,8 +1477,9 @@ pub fn record_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
 pub fn town_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let ts = towns(x);
     let alpha = m.alpha;
-    for (r, &town) in ts.iter().enumerate() {
-        let base = GATE_LIST_MARK + 20 * town.clamp(0, 4) as usize;
+    // The marks are by server: a rule's sixth town has none of its own.
+    for (r, &town) in ts.iter().enumerate().filter(|(_, t)| **t < 5) {
+        let base = GATE_LIST_MARK + 20 * town.max(0) as usize;
         if (0..160).any(|k| bit(x, base, k)) {
             let w = &mut m.win_pr;
             set_type(w, 1);

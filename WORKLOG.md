@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-798 entries: audio 62, battle 209, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 40, script 80, test 333, tooling 102, ui 180, video 21, volumes 170, world 235. 233 entries still have open questions - [listed below](#still-open).
+799 entries: audio 63, battle 209, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 40, script 80, test 333, tooling 102, ui 181, video 21, volumes 170, world 236. 233 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -810,6 +810,7 @@ The [reference](docs/README.md) says what is true now.
 | 796 | [Quick slots: items and skills on a shoulder button and a face button together](worklog/0796-quick-slots-items-and-skills-on-a-shoulder-button-and-a.md) | 2026-12-26 | ui, engine, test |
 | 797 | [More room in Elf's Haven: what is past the save's 99 places is kept beside it](worklog/0797-more-room-in-elf-s-haven-what-is-past-the-save-s-99-places.md) | 2026-12-26 | ui, save |
 | 798 | [Shops sell what you sold: hooks on a shop's shelf and on a sale](worklog/0798-shops-sell-what-you-sold-hooks-on-a-shop-s-shelf-and-on-a.md) | 2026-12-26 | ui, save |
+| 799 | [Back to Lia Fail: hooks on the gate's towns and on a place's music](worklog/0799-back-to-lia-fail-hooks-on-the-gate-s-towns-and-on-a-place-s.md) | 2026-12-26 | world, ui, audio |
 
 ## Still open
 

@@ -12,6 +12,7 @@ pub mod keep_attacking;
 pub mod kites_outfit;
 pub mod later_drains;
 pub mod later_grunties;
+pub mod lia_fail;
 pub mod more_room;
 pub mod old_worlds;
 pub mod orb_on_arrival;
@@ -25,7 +26,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 20] = [
+pub static ALL: [&dyn Rule; 21] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -46,4 +47,5 @@ pub static ALL: [&dyn Rule; 20] = [
     &quick_slots::QuickSlots,
     &more_room::MoreRoom,
     &buy_back::BuyBack,
+    &lia_fail::LiaFail,
 ];
