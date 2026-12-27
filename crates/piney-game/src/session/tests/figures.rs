@@ -158,17 +158,24 @@ fn twin_blades_are_wooden_swords() {
     }
 }
 
-/// The models of `files` as `--export-models` writes them and a mod has them
-/// back; those of the folder `PINEY_MODELS`, as Blender has written them again.
-fn back(s: &Session, files: &[&str]) -> Figures {
-    let glb = |stem: &&str| {
+/// The bodies of `files` as `--export-models` makes them.
+fn bodies(s: &Session, files: &[&str]) -> Vec<(String, piney_glb::Shape)> {
+    let shape = |stem: &&str| {
         let file = File::read(s.env.archive.inflate_named(stem).unwrap()).unwrap();
         let body = file.models.iter().find(|(_, m)| m.bends()).map(|(&o, _)| o).unwrap();
-        let shape = piney_render::shape_of(&file, body).unwrap();
-        let through = std::env::var("PINEY_MODELS").map(|dir| std::fs::read(format!("{dir}/{stem}.glb")).unwrap());
-        (stem.to_string(), through.unwrap_or_else(|_| piney_glb::write(&shape)))
+        (stem.to_string(), piney_render::shape_of(&file, body).unwrap())
     };
-    let made: HashMap<String, Vec<u8>> = files.iter().map(glb).collect();
+    files.iter().map(shape).collect()
+}
+
+/// `shapes` as `--export-models` writes them and a mod has them back; or those
+/// of the folder `variable` names, as Blender has written them again.
+fn back(shapes: Vec<(String, piney_glb::Shape)>, variable: &str) -> Figures {
+    let glb = |(stem, shape): (String, piney_glb::Shape)| {
+        let through = std::env::var(variable).map(|dir| std::fs::read(format!("{dir}/{stem}.glb")).unwrap());
+        (stem, through.unwrap_or_else(|_| piney_glb::write(&shape)))
+    };
+    let made: HashMap<String, Vec<u8>> = shapes.into_iter().map(glb).collect();
     let names = Arc::new(made.keys().cloned().collect());
     let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[]).unwrap());
     Figures { names, make: Some(Arc::new(make)), waits: true }
@@ -176,9 +183,11 @@ fn back(s: &Session, files: &[&str]) -> Figures {
 
 /// A model written out for its author to work on and brought back untouched is
 /// the game's to the eye, by both renderers: at the edges a pixel goes to the
-/// one or the other, and no more.
+/// one or the other, and no more. So is a finer one of the cut scenes the one
+/// the mod of those draws.
 #[test]
 fn a_model_comes_back_as_it_was() {
+    crate::test_mods::load();
     let parties = [([BLACK_ROSE, BALMUNG], ["chb1body", "cbu1body"]), ([MIA, ELK], ["cbu3body", "cwm1body"])];
     for volume in Volume::PLAYED {
         for (members, files) in parties {
@@ -186,19 +195,32 @@ fn a_model_comes_back_as_it_was() {
             let frame = area15::hold_frame(&mut s, 128, 255, 60);
             let there = times(&frame, files);
             assert!(there.iter().all(|&n| n > 0), "{volume:?}: {files:?} drawn {there:?} times");
-            let own = back(&s, &["ctu1body", files[0], files[1]]);
+            let own = back(bodies(&s, &["ctu1body", files[0], files[1]]), "PINEY_MODELS");
+            let screen = crate::settings::Settings::default().display();
+            let recipes = crate::figures::figures(&screen, true, &s.env.iso, &s.env.archive, s.env.volume);
+            let finer = crate::figures::finer(&s.env.iso, &s.env.archive, s.env.volume);
+            assert_eq!(finer.len(), 6, "{volume:?}");
+            let finer = back(finer, "PINEY_FINER");
             for (kind, called) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
                 let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
                 let gs = gs.as_mut();
                 gs.set_scale(2);
-                let game = drawn(&mut s, gs, &frame, &[], &format!("{}-{called}-out", files[0]));
-                gs.set_figures(own.clone());
-                let same = drawn(&mut s, gs, &frame, &[], &format!("{}-{called}-back", files[0]));
-                let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).any(|(a, b)| a.abs_diff(*b) > 24);
-                let pixels = game.as_chunks::<4>().0.iter().zip(same.as_chunks::<4>().0);
-                let far = pixels.filter(|p| far(*p)).count();
-                println!("{volume:?} {files:?} {called}: {} apart, {far} far", apart(&game, &same));
-                assert!((1..1000).contains(&far), "{volume:?} {called}: {far} pixels are others");
+                // The ends of the finer Balmung's feathers let what is behind them
+                // through, and are drawn after his legs once he comes back.
+                let sets = [("out", Figures::default(), &own, 1000), ("finer", recipes.clone(), &finer, 3000)];
+                for (what, game, back, most) in sets {
+                    let mut shot = |figures: Figures, on: &str, name: &str| {
+                        gs.set_figures(figures);
+                        drawn(&mut s, gs, &frame, &[on], &format!("{}-{called}-{what}{name}", files[0]))
+                    };
+                    let same = shot(back.clone(), "off", "-back");
+                    let game = shot(game, if what == "finer" { "on" } else { "off" }, "");
+                    let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).any(|(a, b)| a.abs_diff(*b) > 24);
+                    let pixels = game.as_chunks::<4>().0.iter().zip(same.as_chunks::<4>().0);
+                    let far = pixels.filter(|p| far(*p)).count();
+                    println!("{volume:?} {files:?} {called} {what}: {} apart, {far} far", apart(&game, &same));
+                    assert!((1..most).contains(&far), "{volume:?} {called} {what}: {far} pixels are others");
+                }
             }
         }
     }

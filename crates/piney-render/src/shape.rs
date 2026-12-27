@@ -311,6 +311,49 @@ pub fn shape_of(file: &File, model: u32) -> Option<glb::Shape> {
     let nodes = file.scene.model_owner.get(&model).and_then(|&o| file.scene.clump_of(o)).unwrap_or_default();
     let body = rest(file, model);
     let bones = body.as_deref().unwrap_or_default();
+    let mut models = vec![model];
+    if !bones.is_empty() {
+        let on = |m: &u32| file.scene.model_owner.get(m).is_some_and(|o| nodes.contains(o));
+        models = file.models.keys().copied().filter(on).collect();
+        models.sort_unstable();
+    }
+    let mut shape = shaped(file, &models, nodes, bones);
+    // What the game changes a body to, green for a Kite in red: none of its
+    // meshes shows it.
+    let others = if bones.is_empty() { Vec::new() } else { crate::pictures_of(&file.ccs).unwrap_or_default() };
+    for p in others {
+        if shape.pictures.iter().all(|there| there.name != p.name) {
+            shape.pictures.push(glb::Picture { data: p.png(), name: p.name, kind: glb::Kind::Png });
+        }
+    }
+    (!shape.meshes.is_empty()).then_some(shape)
+}
+
+impl Figure {
+    /// A figure of the disc's models as a shape: at rest as the body of
+    /// `like`, a file of the game's, and so to be drawn in its place as this
+    /// is; its pictures called as those of the game's they stand for.
+    pub fn shape(&self, like: &File) -> Option<glb::Shape> {
+        let body = like.models.iter().filter(|(_, m)| m.bends()).map(|(&o, _)| o).min()?;
+        let (fit, rest) = (self.fit(like, body)?, rest(like, body)?);
+        let bones = self.moved(Mat4::IDENTITY, |k| rest.get(k).copied(), &fit);
+        let file = self.file();
+        let (objects, models) = self.hung()?;
+        let mut shape = shaped(file, &models, &objects, &bones);
+        for (name, texture) in self.others(&shape) {
+            let (width, height, levels) = file.levels(texture, file.texture(texture)?.clut, false)?;
+            let mut rgba = levels.into_iter().next()?;
+            flip_rows(&mut rgba, width);
+            let data = piney_data::png::encode(width, height, &rgba);
+            shape.pictures.push(glb::Picture { name, kind: glb::Kind::Png, data });
+        }
+        (!shape.meshes.is_empty()).then_some(shape)
+    }
+}
+
+/// `models` of `file` as a shape on the objects `nodes`, whose `bones` stand
+/// so; or as they are, on none.
+fn shaped(file: &File, models: &[u32], nodes: &[u32], bones: &[Mat4]) -> glb::Shape {
     let to_shape = Mat4::from_mat3(upright() / METRE);
     // Where a body at rest is on the ground is where a program shows it.
     let least = |m: &Mat4| m.w_axis.z;
@@ -325,31 +368,8 @@ pub fn shape_of(file: &File, model: u32) -> Option<glb::Shape> {
             rest: Mat4::from_rotation_translation(turn, to_shape.transform_point3(rest.w_axis.truncate())),
         });
     }
-    let mut shape = with_meshes(shape, file, model, bones, to_shape);
-    // What the game changes a body to, green for a Kite in red: none of its
-    // meshes shows it.
-    let others = if bones.is_empty() { Vec::new() } else { crate::pictures_of(&file.ccs).unwrap_or_default() };
-    for p in others {
-        if shape.pictures.iter().all(|there| there.name != p.name) {
-            shape.pictures.push(glb::Picture { data: p.png(), name: p.name, kind: glb::Kind::Png });
-        }
-    }
-    (!shape.meshes.is_empty()).then_some(shape)
-}
-
-/// `shape` with the meshes of `model` of `file` and, if it is a body, whose
-/// `bones` stand so, of the rigid parts on it.
-fn with_meshes(shape: glb::Shape, file: &File, model: u32, bones: &[Mat4], to_shape: Mat4) -> glb::Shape {
-    let nodes = file.scene.model_owner.get(&model).and_then(|&o| file.scene.clump_of(o)).unwrap_or_default();
-    let mut models: Vec<u32> = if bones.is_empty() {
-        vec![model]
-    } else {
-        let on = |m: &u32| file.scene.model_owner.get(m).is_some_and(|o| nodes.contains(o));
-        file.models.keys().copied().filter(on).collect()
-    };
-    models.sort_unstable();
     let mut look = Look { file, shape, materials: HashMap::new() };
-    for m in models {
+    for &m in models {
         look.model(m, nodes, bones, to_shape);
     }
     look.shape
@@ -441,6 +461,8 @@ impl Look<'_> {
         let of = self.file.scene.materials.get(&m)?;
         let texture = self.file.texture(of.texture)?;
         let name = self.file.picture(texture.object, texture.clut)?;
+        // One that stands for a picture of the game's is called as that is.
+        let name = self.file.like.get(&name).cloned().unwrap_or(name);
         let (width, height, levels) = self.file.levels(texture.object, texture.clut, false)?;
         let mut rgba = levels.into_iter().next()?;
         flip_rows(&mut rgba, width);
@@ -551,6 +573,9 @@ mod tests {
             let on: Vec<_> =
                 nodes.iter().map(|o| nodes.iter().position(|n| Some(n) == file.scene.parent.get(o))).collect();
             let own = figure.file().models.values().next().unwrap();
+            let on_it = |m: &u32| file.scene.model_owner.get(m).is_some_and(|o| nodes.contains(o));
+            let mut parts: Vec<u32> = file.models.keys().copied().filter(on_it).collect();
+            parts.sort_unstable();
             let mut apart = Vec::new();
             for first in file.scene.animes.iter().filter_map(|a| file.scene.anime_frame0(&file.ccs, a).ok()) {
                 let mut posed = vec![Mat4::IDENTITY; nodes.len()];
@@ -558,7 +583,9 @@ mod tests {
                     let place = first.get(&nodes[i]).map_or(Mat4::IDENTITY, piney_data::scene::Transform::matrix);
                     posed[i] = on[i].map_or(Mat4::IDENTITY, |p| posed[p]) * place;
                 }
-                let game = with_meshes(glb::Shape::default(), &file, body, &posed, Mat4::IDENTITY);
+                let mut look = Look { file: &file, shape: glb::Shape::default(), materials: HashMap::new() };
+                parts.iter().for_each(|&m| look.model(m, nodes, &posed, Mat4::IDENTITY));
+                let game = look.shape;
                 let bones = figure.moved(Mat4::IDENTITY, |k| posed.get(k).copied(), &fit);
                 for (mesh, mm) in game.meshes.iter().zip(&own.mmats) {
                     assert_eq!(mesh.vertices.len(), mm.skin.len());

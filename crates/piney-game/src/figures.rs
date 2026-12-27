@@ -7,11 +7,14 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
+use piney_data::save::SaveData;
 use piney_data::scene::Scene;
 use piney_data::volume::Volume;
 use piney_mods::{Models, Picture, Recipe, Shape};
 use piney_render::assets::File;
 use piney_render::{Figure, Figures, Likeness, Places};
+use piney_rules::hook::{Draw, Stage};
+use piney_rules::{Action, Book, Config, Hook, Look};
 
 use crate::settings::Display;
 
@@ -39,6 +42,30 @@ pub(crate) fn figures(screen: &Display, waits: bool, iso: &Path, archive: &Arc<A
 /// `models` in place of those of the game on the disc at `iso`.
 pub(crate) fn of(models: Models, waits: bool, iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Figures {
     Disc { iso: iso.to_path_buf(), archive: archive.clone(), volume }.figures(models, waits)
+}
+
+/// The finer models of the disc at `iso` that the program's own mods draw in
+/// place of its bodies, as shapes to do so: each by the body's file.
+pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(String, piney_glb::Shape)> {
+    let mods = piney_mods::load_shipped().iter().chain(piney_mods::loaded());
+    let models: Models = mods.flat_map(|m| m.models.clone()).collect();
+    // Which is for which is for their rules to say, all of them on.
+    let on = piney_rules::all().iter().map(|r| (r.manifest().id.to_string(), true)).collect();
+    let mut rules = Book::default();
+    rules.configure(&Config { on, ..Config::default() });
+    let hook = Hook::Draw(Draw { stage: Stage::Area });
+    let looks = rules.hook(volume, &hook, &mut SaveData::new());
+    let disc = Disc { iso: iso.to_path_buf(), archive: archive.clone(), volume };
+    let shape = |body: &str, name: &str| {
+        let figure = disc.figure(&models, name)?;
+        figure.shape(&disc.file(body)?).ok_or_else(|| format!("it is not on the bones of {body}"))
+    };
+    let finer = looks.into_iter().filter_map(|a| {
+        let Action::Look(Look::Model { name: body, instead }) = a else { return None };
+        let made = shape(&body, &instead).map_err(|why| tracing::warn!("the model {instead}: {why}"));
+        made.ok().map(|shape| (body, shape))
+    });
+    finer.collect()
 }
 
 impl Disc {

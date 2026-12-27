@@ -2,8 +2,8 @@
 title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
-covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look::Model, piney_render::Looks::models, the mod_models setting row, mods/cutscene-models, mods/wooden-swords
-worklog: 825, 828
+covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look::Model, piney_render::Looks::models, the mod_models setting row, mods/cutscene-models, mods/wooden-swords
+worklog: 825, 828, 829
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -49,10 +49,13 @@ as the game's own is.
    `my-models` has every character and monster that bends at its bones, 176 of them on
    Infection, on its skeleton and with its pictures: `ctu1body.glb` is Kite. The folder
    `parts` in it has what does not bend, 7,462 of them: weapons, chests, portals, pieces
-   of the towns. `piney-game --iso infection.iso --export-models my-models` does one
-   disc. They are the game's: work on them, and do not hand them on.
-2. In Blender, **File**, **Import**, **glTF 2.0**. Kite is 1.6 m high and stands on the
-   ground. Change what you like, or put a model of your own on the skeleton.
+   of the towns. The folder `cutscenes` has the six finer people of the cut scenes, on the
+   skeletons they have in play and with their heads, hands and fingers, each called as the
+   one it can take the place of. `piney-game --iso infection.iso --export-models my-models`
+   does one disc. They are the game's: work on them, and do not hand them on.
+2. In Blender, **File**, **Import**, **glTF 2.0**. Kite is 1.6 m high, stands on the ground
+   and looks straight ahead, so that the one side can be made from the other. Change what
+   you like, or put a model of your own on the skeleton.
 3. **File**, **Export**, **glTF 2.0**, as **glTF Binary (.glb)** and without
    compression, under the same name, into the folder `models` of a mod:
 
@@ -74,8 +77,9 @@ game's in it: wood for every pair of twin blades.
 What holds for a model that bends:
 
 - **Its bones are found by their names.** Leave those as they are, `OBJ_t0 l thigh` and
-  the rest; `.001` after one does no harm. How a bone is turned does not matter, and one
-  the game's body does not have stays as it stands on the one it is on.
+  the rest; `.001` after one does no harm. How a bone is turned does not matter. One the
+  game's body does not have, for a hat's feather or a coat's tail, stays as it stands on the
+  one it is on; or, where it shares its skin with bones the body has, goes with those.
 - **The joints are the game's**, since what it holds and where it steps are too. Fit
   the model to the skeleton and not the skeleton to the model; a child's body on Kite's
   bones is drawn out to them. And leave the skeleton in the pose it came in as its
@@ -144,7 +148,8 @@ sword's.
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where
 `OBJ_t0 l thigh` would, whatever the number. A bone the game's model does not have
 stays as it stands at the beginning of the scene, on the one it hangs on: that is
-how fingers get their pose. A game's model shown in a picture `[pictures]` does
+how fingers get their pose. If some of its vertices are on bones the game's has too, it goes
+with those, as the middle row of Balmung's feathers does with the rows beside it. A game's model shown in a picture `[pictures]` does
 not have, as a foe in another colour, is drawn as it is.
 
 `python3 tools/ccsmodel.py ls "infection.iso::STREAM/STR1E.BIN::str0610e.tmp"`
@@ -182,6 +187,9 @@ game runs (`mod_models off` in its console).
   what the rules see and what a state keeps stay the game's.
 - A figure's body is given the matrices of the bones the game gave its own; a rigid
   part gets its bone's, and the lights turned into its own space.
+- A bone the game's body has not is put, each frame, where the vertices it shares with the
+  others are, by the same fit that finds a body's rest (`piney_render::rest::met`, over sums
+  made once, so that it costs the same for any number of vertices).
 - A bone the game's own model needs larger or smaller than the figure's does is put
   right by the two files' first poses: Balmung's wings are short in his playing model,
   whose bones stretch them 5.6 times.
@@ -193,7 +201,11 @@ game runs (`mod_models off` in its console).
 - The disc has no pose at rest, only animations. `piney_render::rest` finds it: a
   vertex on two bones is kept in the space of each, and at rest both have it in one
   place. Each bone is turned from the one it is on until what they share meets; one that
-  shares nothing keeps the turn its animations agree on most.
+  shares nothing keeps the turn its animations agree on most. The whole is then turned to
+  have its thighs side by side and put in the middle: how the root stands is the stance of
+  an animation, up to 59 degrees round.
+- A finer body has no animation in play to find its rest by. `Figure::shape` writes it as it
+  is drawn on the game's body at rest, so that it comes back as exactly that.
 - `piney_render::shape` makes a `Shape` of a body at rest, with the rigid parts on its
   bones, and a `Figure` of a `Shape`. The figure's vertices are kept in its bones' spaces
   as the game's are. A bone's space is the game's node's turned by what lies between the
@@ -207,8 +219,9 @@ game runs (`mod_models off` in its console).
 and poses both in the first frame of each of their animations: of 3.9 million vertices
 half are within 0.003 of where the game has them, and 99 % within 1.5, of Kite's 160.
 What is off is on two bones, whose two places the file has as one.
-`a_model_comes_back_as_it_was` holds the pictures of six people on every disc to it, and with
-`PINEY_MODELS` a folder of what Blender wrote instead.
+`a_model_comes_back_as_it_was` holds the pictures of five people on every disc to it, the
+game's and the finer ones, and with `PINEY_MODELS` and `PINEY_FINER` folders of what Blender
+wrote instead.
 
 `the_cut_scenes_models_are_drawn_in_play` draws all six on every disc with both
 renderers, and holds the picture to be the game's, byte for byte, with the rule off.

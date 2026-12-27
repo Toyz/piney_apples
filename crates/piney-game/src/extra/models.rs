@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::archive::Archive;
 use piney_render::assets::File;
@@ -16,24 +16,33 @@ use super::export::{Exported, THREADS, put};
 /// Where in the folder all go that are no body: there are thousands.
 const PARTS: &str = "parts";
 
+/// Where the finer models of the cut scenes go, each called as the body it can
+/// be drawn in place of.
+const FINER: &str = "cutscenes";
+
 /// The models of the files of `discs` into `dir`: of a file more than one has
 /// the first's.
 pub fn export(discs: &[PathBuf], dir: &Path) -> Result<Exported, String> {
-    let parts = dir.join(PARTS);
-    std::fs::create_dir_all(&parts).map_err(|e| format!("{}: {e}", parts.display()))?;
+    let (parts, finer) = (dir.join(PARTS), dir.join(FINER));
+    for dir in [&parts, &finer] {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
     let (written, kept) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    let what = |name: &str, glb: &dyn Fn() -> Vec<u8>| {
-        let dir = if name.contains('+') { &parts } else { dir };
+    let write = |dir: &Path, name: &str, glb: &dyn Fn() -> Vec<u8>| {
         let new = put(&dir.join(format!("{name}.glb")), glb)?;
         (if new { &written } else { &kept }).fetch_add(1, Ordering::Relaxed);
-        Ok(())
+        Ok::<(), String>(())
     };
+    let what = |name: &str, glb: &dyn Fn() -> Vec<u8>| write(if name.contains('+') { &parts } else { dir }, name, glb);
     let seen = Mutex::default();
     for path in discs {
-        let archive =
-            crate::open_disc(path).and_then(|mut d| Archive::read(&mut d, &piney_data::archive::Origin::Data));
-        let archive = archive.map_err(|e| format!("{}: {e}", path.display()))?;
+        let disc = crate::open_disc(path)
+            .and_then(|mut d| Ok((d.volume()?, Archive::read(&mut d, &piney_data::archive::Origin::Data)?)));
+        let (volume, archive) = disc.map_err(|e| format!("{}: {e}", path.display()))?;
         each_of(&archive, &seen, &what)?;
+        for (body, shape) in crate::figures::finer(path, &Arc::new(archive), volume) {
+            write(&finer, &body, &|| piney_glb::write(&shape))?;
+        }
     }
     Ok(Exported { what: "models", written: written.into_inner(), kept: kept.into_inner() })
 }

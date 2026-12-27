@@ -57,8 +57,6 @@ to come, in the order it is built. One worklog entry a step.
    the program brings one that does so with the cut scenes' finer people; or as one of
    the mod's own, a `.glb` made in Blender, and `--export-models` writes the game's
    with their skeletons to begin from. Still to come here, a step each:
-   - the finer people of the cut scenes written out too, whose heads and hands are
-     models of their own;
    - a model beside the game's instead of in its place: a hat, wings;
    - any other file of `DATA.BIN` in a mod's own version by its name (maps, animations).
 8. **Making one.** Scripts read again while the game runs; a mod begun from a template;

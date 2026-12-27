@@ -6,10 +6,12 @@
 
 use std::collections::HashMap;
 
-use glam::{DMat3, DVec3, Mat3, Mat4, Quat, Vec3};
+use glam::{DMat3, DMat4, DQuat, DVec3, Mat3, Mat4, Quat, Vec3};
+use piney_data::model::Model;
 use piney_data::scene::Transform;
 
 use crate::assets::File;
+use crate::figure::joint;
 
 /// What of an animation's turn a bone keeps against its vertices, which may
 /// all lie on one line.
@@ -24,11 +26,46 @@ const LOOSE: f64 = 0.3;
 /// How far a joint that stays where it is may be found from there.
 const STEADY: f32 = 0.25;
 
-/// A vertex a bone shares with another: where it is in the space of each.
-struct Shared {
-    own: Vec3,
-    with: usize,
-    there: Vec3,
+/// The vertices a bone shares with another, summed up: a fit asks no more of
+/// them.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Seam {
+    pub with: usize,
+    vertices: f64,
+    /// Where they are in the bone's space, and in the other's.
+    own: DVec3,
+    there: DVec3,
+    /// Each `there` by its `own`.
+    both: DMat3,
+}
+
+/// What each of so many `bones` shares with others in `body`'s skin.
+pub(crate) fn seams(body: &Model, bones: usize) -> Vec<Vec<Seam>> {
+    let mut all: Vec<Vec<Seam>> = vec![Vec::new(); bones];
+    for entries in body.mmats.iter().flat_map(|mm| &mm.skin) {
+        for a in entries {
+            for b in entries.iter().filter(|b| b.slot != a.slot && usize::from(b.slot) < bones) {
+                let Some(of) = all.get_mut(usize::from(a.slot)) else { continue };
+                let with = usize::from(b.slot);
+                let at = of.iter().position(|s| s.with == with).unwrap_or_else(|| {
+                    of.push(Seam { with, ..Seam::default() });
+                    of.len() - 1
+                });
+                let [own, there] = [a, b].map(|e| body.body_position(e.position).as_dvec3());
+                let seam = &mut of[at];
+                seam.vertices += 1.0;
+                seam.own += own;
+                seam.there += there;
+                seam.both += outer(own, there);
+            }
+        }
+    }
+    all
+}
+
+/// `b` by `a`: summed up, what most takes the one to the other.
+fn outer(a: DVec3, b: DVec3) -> DMat3 {
+    DMat3::from_cols(b * a.x, b * a.y, b * a.z)
 }
 
 /// The bones of body `model` of `file`, its clump's nodes in their order, in
@@ -38,58 +75,63 @@ pub(crate) fn rest(file: &File, model: u32) -> Option<Vec<Mat4>> {
     let nodes = file.scene.clump_of(*file.scene.model_owner.get(&model)?)?;
     let at: HashMap<u32, usize> = nodes.iter().enumerate().map(|(i, &o)| (o, i)).collect();
     let on: Vec<Option<usize>> = nodes.iter().map(|o| at.get(file.scene.parent.get(o)?).copied()).collect();
-    let mut shared: Vec<Vec<Shared>> = nodes.iter().map(|_| Vec::new()).collect();
-    for entries in body.mmats.iter().flat_map(|mm| &mm.skin) {
-        for a in entries {
-            for b in entries.iter().filter(|b| b.slot != a.slot && usize::from(b.slot) < nodes.len()) {
-                let Some(of) = shared.get_mut(usize::from(a.slot)) else { continue };
-                let place = |e: &piney_data::model::SkinEntry| body.body_position(e.position);
-                of.push(Shared { own: place(a), with: b.slot.into(), there: place(b) });
-            }
-        }
-    }
     let first = file.scene.animes.iter().filter_map(|a| file.scene.anime_frame0(&file.ccs, a).ok());
     let first: Vec<HashMap<u32, Transform>> = first.collect();
     let placed: Vec<Placed> =
         nodes.iter().zip(&on).map(|(o, on)| Placed::of(first.iter().filter_map(|f| f.get(o)), on.is_none())).collect();
-    let mut rest: Vec<Option<Mat4>> = vec![None; nodes.len()];
+    let seams = seams(body, nodes.len());
+    let mut rest: Vec<Option<DMat4>> = vec![None; nodes.len()];
     for i in crate::figure::in_order(&on) {
-        let start = on[i].and_then(|p| rest[p]).unwrap_or(Mat4::IDENTITY) * placed[i].place;
-        let pairs = shared[i].iter().filter_map(|s| {
-            let other = rest[s.with]?;
-            Some((start.transform_vector3(s.own).as_dvec3(), other.transform_point3(s.there).as_dvec3()))
-        });
-        let joint = start.w_axis.truncate().as_dvec3();
-        rest[i] = Some(met(start, &pairs.collect::<Vec<_>>(), joint, if placed[i].steady { FIXED } else { LOOSE }));
+        let start = on[i].and_then(|p| rest[p]).unwrap_or(DMat4::IDENTITY) * placed[i].place.as_dmat4();
+        let others = seams[i].iter().filter_map(|s| Some((s, rest[s.with]?)));
+        rest[i] = Some(met(start, others, if placed[i].steady { FIXED } else { LOOSE }));
     }
-    rest.into_iter().collect()
+    let rest: Vec<Mat4> = rest.into_iter().map(|b| Some(b?.as_mat4())).collect::<Option<_>>()?;
+    let named = |part| nodes.iter().position(|&o| file.ccs.object_name(o).is_some_and(|n| joint(n) == part));
+    let ahead = named("l thigh").zip(named("r thigh")).map_or(Mat4::IDENTITY, |(l, r)| ahead(rest[l], rest[r]));
+    Some(rest.into_iter().map(|b| ahead * b).collect())
 }
 
-/// `start` turned and moved so that its vertices, from its joint on, meet
-/// where they are to be; the `joint` counts for so much.
-fn met(start: Mat4, pairs: &[(DVec3, DVec3)], joint: DVec3, counts: f64) -> Mat4 {
-    if pairs.is_empty() {
+/// What turns a body whose thighs are so to face straight ahead or behind, as
+/// it did, and puts it in the middle, for its author to mirror: its root says
+/// nothing of it but how it stands in an animation.
+fn ahead(left: Mat4, right: Mat4) -> Mat4 {
+    let (left, right) = (left.w_axis.truncate(), right.w_axis.truncate());
+    let across = (left - right).normalize_or(Vec3::X);
+    let turn = Quat::from_rotation_arc(across, Vec3::X * across.x.signum());
+    let middle = turn * (left + right) / 2.0;
+    Mat4::from_rotation_translation(turn, Vec3::new(-middle.x, -middle.y, 0.0))
+}
+
+/// `start` turned and moved so that its vertices meet those of the bones it
+/// shares them with, each there; its joint counts for so much.
+pub(crate) fn met<'a>(start: DMat4, others: impl Iterator<Item = (&'a Seam, DMat4)>, counts: f64) -> DMat4 {
+    let (linear, joint) = (DMat3::from_mat4(start), start.w_axis.truncate());
+    let (mut sum, mut from, mut to, mut all) = (counts, DVec3::ZERO, joint * counts, DMat3::ZERO);
+    for (s, there) in others {
+        let (turned, at) = (DMat3::from_mat4(there), there.w_axis.truncate());
+        sum += s.vertices;
+        from += linear * s.own;
+        to += turned * s.there + at * s.vertices;
+        all += (turned * s.both + outer(s.own, at)) * linear.transpose();
+    }
+    if sum == counts {
         return start;
     }
-    let sum = pairs.len() as f64 + counts;
-    let (from, to) = pairs.iter().fold((DVec3::ZERO, joint * counts), |(f, t), p| (f + p.0, t + p.1));
+    // Each as it is from the middle of them all.
     let (from, to) = (from / sum, to / sum);
-    let outer = |a: DVec3, b: DVec3| DMat3::from_cols(b * a.x, b * a.y, b * a.z);
-    let all = pairs.iter().fold(outer(-from, joint - to) * counts, |m, p| m + outer(p.0 - from, p.1 - to));
-    let turn = (0..TIMES).fold(glam::DQuat::IDENTITY, |turn, _| {
+    let all = all - outer(from, to) * sum;
+    let turn = (0..TIMES).fold(DQuat::IDENTITY, |turn, _| {
         let so_far = DMat3::from_quat(turn);
         // `so_far` as what the turn is held to, in place of none at all.
         nearest_turn(all + so_far * PULL)
     });
-    let moved = (to - turn * from).as_vec3();
-    let turn = Mat3::from_quat(turn.as_quat().normalize());
-    let linear = turn * Mat3::from_mat4(start);
-    Mat4::from_mat3_translation(linear, moved)
+    DMat4::from_mat3_translation(DMat3::from_quat(turn) * linear, to - turn * from)
 }
 
 /// The turn that is most of `m`: Horn's quaternion, the axis of the largest
 /// value of a symmetric matrix of 4 by 4, by Jacobi's rotations.
-fn nearest_turn(m: DMat3) -> glam::DQuat {
+fn nearest_turn(m: DMat3) -> DQuat {
     // `m` takes what is turned to where it goes: its entry of row r, column c.
     let s = |c: usize, r: usize| m.col(c)[r];
     let mut n = [
@@ -117,7 +159,7 @@ fn nearest_turn(m: DMat3) -> glam::DQuat {
         }
     }
     let k = (0..4).max_by(|&a, &b| n[a][a].total_cmp(&n[b][b])).unwrap_or(0);
-    glam::DQuat::from_xyzw(v[1][k], v[2][k], v[3][k], v[0][k]).normalize()
+    DQuat::from_xyzw(v[1][k], v[2][k], v[3][k], v[0][k]).normalize()
 }
 
 /// One of Jacobi's rotations: `n`'s entry at `p`, `q` made 0, and `v` turned
@@ -191,7 +233,7 @@ mod tests {
     #[test]
     fn the_turn_of_a_matrix_is_found() {
         for (axis, angle) in [(DVec3::X, 0.4), (DVec3::new(1.0, 2.0, -3.0), 2.9), (DVec3::Y, 3.1), (DVec3::Z, 0.0)] {
-            let turn = glam::DQuat::from_axis_angle(axis.normalize(), angle);
+            let turn = DQuat::from_axis_angle(axis.normalize(), angle);
             // Turned and drawn out: the turn is what is left.
             let long = DMat3::from_diagonal(DVec3::new(5.0, 2.0, 0.5));
             let found = nearest_turn(DMat3::from_quat(turn) * long);
@@ -199,19 +241,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_body_faces_straight_ahead() {
+        for (degrees, is) in [(-51.5, 0.0), (43.0, 0.0), (179.0, 180.0), (-163.0, 180.0)] {
+            let stands = Mat4::from_rotation_translation(
+                Quat::from_rotation_z(f32::to_radians(degrees)) * Quat::from_rotation_y(0.05),
+                Vec3::new(4.0, -7.0, 80.0),
+            );
+            let thigh = |x: f32| stands * Mat4::from_translation(Vec3::new(x, 1.0, -3.0));
+            let ahead = ahead(thigh(9.0), thigh(-9.0));
+            let [left, right] = [9.0, -9.0].map(|x| (ahead * thigh(x)).w_axis.truncate());
+            let side = f32::cos(f32::to_radians(is)) * 9.0;
+            assert!((left - Vec3::new(side, 0.0, left.z)).length() < 1e-3, "{degrees}: {left}");
+            assert!((right - Vec3::new(-side, 0.0, left.z)).length() < 1e-3, "{degrees}: {right}");
+        }
+    }
+
     /// A bone turned in an animation comes back to where its vertices meet.
     #[test]
     fn a_bone_is_where_its_vertices_meet() {
-        let is = Mat4::from_rotation_translation(Quat::from_rotation_y(0.6), Vec3::new(3.0, 0.0, 1.0));
-        let start = Mat4::from_rotation_translation(
-            Quat::from_euler(glam::EulerRot::XYZ, 0.2, 1.0, -0.7),
-            Vec3::new(3.0, 0.0, 1.0),
-        );
-        let own = [[0.0, 9.0, 0.0], [0.0, -9.0, 2.0], [4.0, 0.0, 9.0], [2.0, 1.0, -9.0]].map(Vec3::from);
-        let pair = |v: Vec3| (start.transform_vector3(v).as_dvec3(), is.transform_point3(v).as_dvec3());
-        let found = met(start, &own.map(pair), start.w_axis.truncate().as_dvec3(), FIXED);
+        let joint = DVec3::new(3.0, 0.0, 1.0);
+        let is = DMat4::from_rotation_translation(DQuat::from_rotation_y(0.6), joint);
+        let start = DMat4::from_rotation_translation(DQuat::from_euler(glam::EulerRot::XYZ, 0.2, 1.0, -0.7), joint);
+        let there = DMat4::from_rotation_translation(DQuat::from_rotation_x(-1.1), DVec3::new(0.0, 8.0, -2.0));
+        let own = [[0.0, 9.0, 0.0], [0.0, -9.0, 2.0], [4.0, 0.0, 9.0], [2.0, 1.0, -9.0]].map(DVec3::from);
+        let mut seam = Seam::default();
+        for v in own {
+            let other = there.inverse().transform_point3(is.transform_point3(v));
+            seam.vertices += 1.0;
+            seam.own += v;
+            seam.there += other;
+            seam.both += outer(v, other);
+        }
+        let found = met(start, [(&seam, there)].into_iter(), FIXED);
         for v in own {
             assert!((found.transform_point3(v) - is.transform_point3(v)).length() < 0.15, "{found} {is}");
         }
+        assert_eq!(met(start, [].into_iter(), FIXED), start);
     }
 }

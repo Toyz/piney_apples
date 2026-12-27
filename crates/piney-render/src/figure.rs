@@ -11,7 +11,7 @@ use piney_data::ccs::Ccs;
 use piney_data::scene::Transform;
 
 use crate::assets::File;
-use crate::rest::{rest, turn_of};
+use crate::rest::{Seam, met, rest, seams, turn_of};
 use crate::{Lights, MmatDraw, ModelDraw, Wrap, clut_of};
 
 /// Texture flag bit: CLAMP rather than REPEAT.
@@ -79,6 +79,8 @@ pub struct Figure {
     nodes: usize,
     /// The bones, each after the one it is on.
     order: Vec<usize>,
+    /// What each shares with others in its body's skin.
+    seams: Vec<Vec<Seam>>,
     pieces: Vec<Piece>,
     /// Its textures, by the pictures of the game's they stand for.
     pictures: BTreeMap<String, u32>,
@@ -142,7 +144,7 @@ enum Moved {
 /// The part of the body an object is, whichever body: `l thigh` for
 /// `OBJ_t0 l thigh` and `OBJ_t2 l thigh`, nothing for the root `OBJ_t0`.
 /// Another's is its whole name.
-fn joint(name: &str) -> &str {
+pub(crate) fn joint(name: &str) -> &str {
     let of_a_body = name.strip_prefix("OBJ_t").filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
     of_a_body.map_or(name, |rest| rest.split_once(' ').map_or("", |(_, part)| part))
 }
@@ -202,8 +204,11 @@ impl Figure {
         at_rest: bool,
     ) -> Figure {
         let order = in_order(&bones.iter().map(|b| b.on).collect::<Vec<_>>());
+        let body = pieces.iter().find_map(|p| file.models.get(&p.model).filter(|m| m.bends()));
+        let mut seams = body.map_or_else(Vec::new, |body| seams(body, nodes));
+        seams.resize(bones.len(), Vec::new());
         let name = format!("{name} (a mod's)");
-        Figure { name, file: Arc::new(file), bones, nodes, order, pieces, pictures, at_rest }
+        Figure { name, file: Arc::new(file), bones, nodes, order, seams, pieces, pictures, at_rest }
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -212,6 +217,22 @@ impl Figure {
 
     pub(crate) fn file(&self) -> &Arc<File> {
         &self.file
+    }
+
+    /// The objects of its file its bones are, for one of the disc's, and the
+    /// models on them.
+    pub(crate) fn hung(&self) -> Option<(Vec<u32>, Vec<u32>)> {
+        let models: Vec<u32> = self.pieces.iter().map(|p| p.model).collect();
+        let body = models.iter().copied().find(|m| self.file.models[m].bends());
+        let (objects, _) = hung_on(&self.file, body.or(models.first().copied())?, &models);
+        (objects.len() == self.bones.len()).then_some((objects, models))
+    }
+
+    /// Its textures none of the pictures of `shape` is, by the pictures of the
+    /// game's they stand for.
+    pub(crate) fn others(&self, shape: &piney_glb::Shape) -> Vec<(String, u32)> {
+        let there = |name: &String| shape.pictures.iter().any(|p| p.name == *name);
+        self.pictures.iter().filter(|(of, _)| !there(of)).map(|(of, &t)| (of.clone(), t)).collect()
     }
 
     /// Its bones on those of the model `model` of `file`; None where nothing
@@ -284,15 +305,24 @@ impl Figure {
     }
 
     /// Its bones where the model is at `whole` and the nodes of its body at
-    /// `node`.
+    /// `node`. One the body has not stays on the one it is on, but where it
+    /// shares its skin with others: it goes with those, as the middle row of
+    /// the finer Balmung's feathers does with the rows beside it.
     pub(crate) fn moved(&self, whole: Mat4, node: impl Fn(usize) -> Option<Mat4>, fit: &Fit) -> Vec<Mat4> {
-        let mut bones = vec![whole; self.bones.len()];
-        for &i in &self.order {
-            let b = &self.bones[i];
-            bones[i] = match fit.0[i] {
-                Some(Moved::Node(k, own)) => node(k).unwrap_or(whole) * own,
-                Some(Moved::Whole) => whole,
-                None => b.on.map_or(whole, |on| bones[on]) * b.place,
+        let known = |fit: &Option<Moved>| match fit {
+            Some(Moved::Node(k, own)) => node(*k).unwrap_or(whole) * *own,
+            Some(Moved::Whole) | None => whole,
+        };
+        let mut bones: Vec<Mat4> = fit.0.iter().map(known).collect();
+        // `whole` may be a screen's, where nothing is as long as it is.
+        let back = whole.as_dmat4().inverse();
+        for &i in self.order.iter().filter(|&&i| fit.0[i].is_none()) {
+            let start = self.bones[i].on.map_or(whole, |on| bones[on]) * self.bones[i].place;
+            let others = self.seams[i].iter().filter(|s| fit.0[s.with].is_some());
+            let mut others = others.map(|s| (s, back * bones[s.with].as_dmat4())).peekable();
+            bones[i] = match others.peek() {
+                Some(_) => (whole.as_dmat4() * met(back * start.as_dmat4(), others, 0.0)).as_mat4(),
+                None => start,
             };
         }
         bones
@@ -481,6 +511,40 @@ mod tests {
         assert_eq!(in_order(&[Some(2), None, Some(1), Some(0)]), [1, 2, 0, 3]);
         // Two on each other end all the same.
         assert_eq!(in_order(&[Some(1), Some(0)]).len(), 2);
+    }
+
+    /// A strip on three bones of which the body has the outer two: the middle
+    /// one goes where they do, on a screen too, and between them where they
+    /// part.
+    #[test]
+    fn a_bone_the_body_has_not_goes_with_those_beside_it() {
+        use piney_glb::{Bone, Mesh, Shape, Vertex};
+        let rest = |x: f32| Mat4::from_translation(Vec3::new(x, 1.0, 0.0));
+        let bone = |(name, x): (&str, f32)| Bone { name: name.into(), on: None, rest: rest(x) };
+        let bones: Vec<Bone> = [("left", -0.2), ("right", 0.2), ("middle", 0.0)].map(bone).into();
+        let vertex = |(i, side): (usize, usize)| {
+            let place = Vec3::new([-0.1, 0.1][side], 1.0 - i as f32 * 0.1, (i % 2) as f32 * 0.02);
+            Vertex { place, normal: Vec3::Z, st: [0.0; 2], on: vec![(side, 0.5), (2, 0.5)] }
+        };
+        let vertices: Vec<Vertex> = (0..6).flat_map(|i| [(i, 0), (i, 1)]).map(vertex).collect();
+        let triangles = (0..10).map(|i| [i, i + 1, i + 2]).collect();
+        let mesh = Mesh { name: "strip".into(), material: None, vertices, triangles };
+        let shape = Shape { bones, meshes: vec![mesh], ..Shape::default() };
+        let figure = Figure::of("strip", &shape, &[]).unwrap();
+        let fit = Fit(vec![Some(Moved::Node(0, Mat4::IDENTITY)), Some(Moved::Node(1, Mat4::IDENTITY)), None]);
+        let places: Vec<Mat4> = figure.bones.iter().map(|b| b.place).collect();
+        let screen = glam::camera::rh::proj::directx::perspective(0.9, 1.3, 10.0, 9000.0)
+            * Mat4::from_translation(Vec3::new(5.0, -80.0, -700.0));
+        let turned = Mat4::from_rotation_translation(Quat::from_rotation_y(1.2), Vec3::new(30.0, 4.0, -9.0));
+        let middle = |whole: Mat4, moves: [Mat4; 2]| {
+            let bones = figure.moved(whole, |k| Some(whole * moves[k] * places[k]), &fit);
+            whole.inverse() * bones[2]
+        };
+        let (is, should) = (middle(screen, [turned; 2]), turned * places[2]);
+        assert!(is.abs_diff_eq(should, 0.05), "{is} is not {should}");
+        let apart = [-6.0, 6.0].map(|y| Mat4::from_translation(Vec3::new(0.0, y, 0.0)));
+        let is = middle(Mat4::IDENTITY, apart).w_axis - places[2].w_axis;
+        assert!(is.length() < 1.0, "{is} from between them");
     }
 
     /// A skeleton that is the body's but for how its axes are named, and a
