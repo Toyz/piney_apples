@@ -73,11 +73,36 @@ A `menu{ }` called there opens in place of the one that was up, so a list can le
 another, or come back after something was bought with the cursor where it was
 (`select = e.value`). With none called the menu closes.
 
+## Rows of the moment
+
+What an answer gives, takes or switches is done once `menu_answered` is over, so a list
+made there still says what was. `menu_opened` is told of a mod's own menus too, by name,
+as each comes up: by then it is done. Ask for the menu without its rows, and add them
+there.
+
+```lua
+function menu_answered(e)
+    if e.menu == "drinks" and e.value then
+        give_item(0, 10, e.value, 1)
+        menu({ name = "drinks", title = "Drinks", select = e.value })
+    end
+end
+
+function menu_opened(e)
+    if e.menu == "drinks" then
+        for id = 0, 4 do
+            local name = game_table("battle.item_r." .. id .. ".name")
+            add_row({ text = name, right = tostring(item_count(0, 10, id)), value = id })
+        end
+    end
+end
+```
+
 ## A row in PERSONAL
 
 ```lua
 function menu_opened(e)
-    if e.list == "Personal" and e.at.what ~= "Town" then
+    if e.menu == "Personal" and e.at.what ~= "Town" then
         add_row({ text = "Supplies", help = "Buy from afar, for half as much again." })
     end
 end
@@ -90,7 +115,7 @@ end
 ```
 
 `menu_opened` comes each time PERSONAL or OPTION does, also on the way back from one
-of its pages: `list`, `"Personal"` or `"Options"`, and `at`, the place. `add_row{ }` puts
+of its pages: `menu`, `"Personal"` or `"Options"`, and `at`, the place. `add_row{ }` puts
 a row below the game's. It takes a row's table, all of it. The answer comes to
 `menu_answered` with the list's name as `menu`. A menu it opens goes back to the list
 when the player does, as the game's pages do; with none opened, the list closes.

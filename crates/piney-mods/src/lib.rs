@@ -21,7 +21,9 @@ mod placing;
 mod questions;
 mod rhai;
 mod room;
+mod rules;
 mod script;
+mod shipped;
 mod switches;
 mod tables;
 mod view;
@@ -37,6 +39,7 @@ use std::sync::{Arc, OnceLock};
 pub use fault::Fault;
 use files::Files;
 use piney_rules::{Manifest, Rule};
+pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};
 pub use tables::{Tables, use_tables};
 
@@ -175,7 +178,7 @@ fn all_of(dir: &Path) -> Vec<Mod> {
     let mut all: Vec<_> = folders.chain(packed::unpacked(dir, &names)).collect();
     all.sort_by(|a, b| a.0.cmp(&b.0));
     let off = switched_off(dir);
-    let read = all.into_iter().map(|(folder, at)| Reading::of(folder, at, &off)).collect();
+    let read = all.into_iter().map(|(folder, at)| Reading::of(folder, at.map(Source::Folder), &off)).collect();
     let mut files = BTreeMap::new();
     let mut mods: Vec<Mod> = Vec::new();
     for r in in_order(read) {
@@ -185,32 +188,57 @@ fn all_of(dir: &Path) -> Vec<Mod> {
     mods
 }
 
+/// Where a mod's files are: in its folder, or in the program itself.
+enum Source {
+    Folder(PathBuf),
+    Given(shipped::Given),
+}
+
+impl Source {
+    fn said(&self) -> Result<manifest::Said, Fault> {
+        match self {
+            Source::Folder(dir) => manifest::read(dir),
+            Source::Given(files) => {
+                let text = files.iter().find(|f| f.0 == MANIFEST).map_or("", |f| f.1);
+                manifest::parsed(text)
+            }
+        }
+    }
+
+    fn files(&self, id: String, needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
+        match self {
+            Source::Folder(dir) => Files::read(dir, id, needs),
+            Source::Given(files) => Ok(Files::given(files, id)),
+        }
+    }
+}
+
 /// A mod whose manifest is read and no more.
 struct Reading {
     m: Mod,
-    dir: PathBuf,
+    at: Option<Source>,
     said: Option<manifest::Said>,
 }
 
 impl Reading {
-    fn of(folder: String, at: Result<PathBuf, Fault>, off: &BTreeSet<String>) -> Reading {
+    fn of(folder: String, at: Result<Source, Fault>, off: &BTreeSet<String>) -> Reading {
         let mut m = Mod { id: folder.clone(), name: folder.clone(), folder, ..Mod::default() };
-        let dir = at.as_ref().cloned().unwrap_or_default();
-        let said = match at.and_then(|dir| manifest::read(&dir)) {
-            Ok(mut said) => {
+        let read = at.and_then(|at| Ok((at.said()?, at)));
+        let (said, at) = match read {
+            Ok((mut said, at)) => {
                 let take = std::mem::take::<String>;
                 (m.name, m.version) = (take(&mut said.name), take(&mut said.version));
                 (m.author, m.about) = (take(&mut said.author), take(&mut said.about));
                 m.id = said.id.take().unwrap_or(m.id);
-                Some(said)
+                (Some(said), Some(at))
             }
             Err(fault) => {
                 m.fault = Some(fault);
-                None
+                (None, None)
             }
         };
         m.off = off.contains(&m.id);
-        Reading { m, dir, said }
+        Reading { m, at, said }
     }
 
     /// The mods it is to come after, by their ids.
@@ -221,22 +249,26 @@ impl Reading {
     /// The mod with all of its rules registered, or none and why. `files` has
     /// those of the mods before it, and is given its own.
     fn loaded(self, files: &mut BTreeMap<String, Arc<Files>>, twice: bool) -> Mod {
-        let Reading { mut m, dir, said } = self;
-        let Some(said) = said.filter(|_| !m.off && m.fault.is_none()) else { return m };
+        let Reading { mut m, at, said } = self;
+        let Some((said, at)) = said.zip(at).filter(|_| !m.off && m.fault.is_none()) else { return m };
         let made = || -> Result<_, Fault> {
             if twice {
                 return Err(Fault::Twice(m.id.clone()));
             }
             let of = |id: &String| files.get(id).cloned().ok_or_else(|| Fault::Needs(id.clone()));
             let needs = said.needs.iter().map(of).collect::<Result<_, _>>()?;
-            let own = Arc::new(Files::read(&dir, m.id.clone(), needs)?);
-            let brings = [TEXTURES, SOUNDS, TEXT].map(|own| Some(dir.join(own)).filter(|d| d.is_dir()));
-            let tables = Tables::read(&dir.join(TABLES))?;
+            let own = Arc::new(at.files(m.id.clone(), needs)?);
+            let folder = |name: &str| match &at {
+                Source::Folder(dir) => Some(dir.join(name)).filter(|d| d.is_dir()),
+                Source::Given(_) => None,
+            };
+            let brings = [TEXTURES, SOUNDS, TEXT].map(folder);
+            let tables = folder(TABLES).map(|dir| Tables::read(&dir)).transpose()?.unwrap_or_default();
             let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && !own.has_scripts();
             if said.rule.is_empty() && nothing {
                 return Err(Fault::Empty);
             }
-            let rules = said.rule.into_iter().map(|r| script::Script::of(&dir, &own, r));
+            let rules = said.rule.into_iter().map(|r| script::Script::of(&at, &own, r));
             // A rule is for as long as the program runs, as the bundled ones are.
             let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _));
             let rules = rules.collect::<Result<Vec<&'static dyn Rule>, Fault>>()?;

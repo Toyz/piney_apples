@@ -219,6 +219,7 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
     piney_mods::load(&places.mods());
     // For the Database and the save editor, whose items are then the game's.
     piney_mods::use_tables();
+    piney_mods::load_shipped();
     gpui_platform::application().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
         // 1180 by 760, or less on a smaller screen (a Steam Deck desktop

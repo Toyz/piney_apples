@@ -555,6 +555,11 @@ them and build on them. You do not have to patch a binary.
   that Outbreak's disc carries but never uses.
 - **Every Root Town from any disc.** The console's `town N` reaches Mac
   Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Net Slum from any part.
+- **Cheats by the pad.** Switch on **Cheats in PERSONAL** on the launcher's Rules page
+  and the PERSONAL menu has a row for them: god mode, any item, gold, levels, anyone in
+  the party, keywords, foes and boxes put before Kite, and the way to any town or
+  keywords. It is a mod, off until you want it, and yours to change:
+  [docs/port/cheats.md](docs/port/cheats.md).
 - **A console** (F1 or `` ` ``) into the running game. It has god mode, items
   (`items TEXT` finds their ids) and gold, warps to any town, and any character into the party whatever
   the story says. It also sets event flags and the bracelet's infection,
@@ -580,7 +585,7 @@ them and build on them. You do not have to patch a binary.
   folder beside the program: a script is told when something happens in the
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
-  [docs/port/mods.md](docs/port/mods.md); nine to start from: [mods/](mods).
+  [docs/port/mods.md](docs/port/mods.md); ten to start from: [mods/](mods).
   They can draw on the screen too, and move or hide parts of the game's display:
   [docs/port/screen.md](docs/port/screen.md). And they can have menus of their own
   and rows in PERSONAL: [docs/port/menus.md](docs/port/menus.md). They can choose an

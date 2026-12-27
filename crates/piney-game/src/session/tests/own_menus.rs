@@ -34,13 +34,13 @@ static MANIFEST: Manifest = Manifest {
     settings: &[],
 };
 
-fn row(text: &str, value: serde_json::Value) -> Row {
-    Row { text: text.into(), value: Json::from(&value), ..Row::default() }
+fn row(text: &str, value: impl Into<serde_json::Value>) -> Row {
+    Row { text: text.into(), value: Json::from(&value.into()), ..Row::default() }
 }
 
 /// Twelve rows, two more than the window has room for.
 fn first() -> Menu {
-    let mut rows: Vec<Row> = (0..12).map(|n| row(&format!("Row {n}"), json!(n))).collect();
+    let mut rows: Vec<Row> = (0..12).map(|n| row(&format!("Row {n}"), n)).collect();
     rows[1] = Row { grey: true, right: "50%".into(), icon: Some(10), ..rows[1].clone() };
     rows[2].value = Json::from(&json!("more"));
     let text = "A text that is too long for a line of the window at the foot of the screen.";
@@ -48,7 +48,7 @@ fn first() -> Menu {
 }
 
 fn second() -> Menu {
-    Menu { name: "second".into(), rows: vec![row("Yes", json!(true)), row("No", json!(false))], ..Menu::default() }
+    Menu { name: "second".into(), rows: vec![row("Yes", true), row("No", false)], ..Menu::default() }
 }
 
 type Said = Vec<(String, serde_json::Value)>;
@@ -64,8 +64,8 @@ impl Rule for Asker {
                 state.set_saved(&vec![("asked", ())]);
                 vec![Action::Menu(first())]
             }
-            Hook::MenuOpened(o) if o.list == List::Personal => {
-                let row = row("Ask, in more than 16 letters", json!("ask"));
+            Hook::MenuOpened(o) if o.menu == List::Personal.name() => {
+                let row = row("Ask, in more than 16 letters", "ask");
                 vec![Action::AddRow(Row { help: "The test's.".into(), icon: Some(10), right: "9".into(), ..row })]
             }
             Hook::MenuAnswered(MenuAnswered { menu, value, at }) => {
@@ -87,12 +87,12 @@ fn said(s: &Session) -> Said {
 }
 
 /// Pushed for a frame, and what it began over.
-fn push(s: &mut Session, pad: &mut Pad, b: Buttons) {
+pub(super) fn push(s: &mut Session, pad: &mut Pad, b: Buttons) {
     down(s, pad, b, 1);
     down(s, pad, Buttons::NONE, 12);
 }
 
-fn up(s: &Session, menu: i16) -> bool {
+pub(super) fn up(s: &Session, menu: i16) -> bool {
     let m: &MenuCtrl = menus(s);
     (m.menu, m.menu_next, m.menu_status) == (menu, menu, 2)
 }
@@ -102,7 +102,7 @@ fn texts(s: &mut Session) -> Vec<Vec<u8>> {
     s.step(&Pad::default()).uploads.iter().map(|u| u.pixels.clone()).collect()
 }
 
-fn shot(s: &mut Session, name: &str) {
+pub(super) fn shot(s: &mut Session, name: &str) {
     let Ok(dir) = std::env::var("PINEY_SHOTS") else { return };
     let f = s.step(&Pad::default());
     let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();

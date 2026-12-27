@@ -13,11 +13,11 @@ use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Action, Note};
+use crate::action::{Action, Note, Way};
 use crate::haven::Beside;
 use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
-use crate::menu::{Added, Asked, List};
+use crate::menu::{Added, Asked, List, Row};
 use crate::put::{Put, Stand};
 use crate::{Config, Cx, Rule, sidecar};
 
@@ -172,8 +172,13 @@ pub struct Book {
     states: BTreeMap<String, State>,
     notes: Vec<Note>,
     lead: Lead,
-    /// The healings asked for and not taken yet.
-    cures: Vec<Cure>,
+    /// What is to be done to the party and to the foes, and not taken yet.
+    deeds: Vec<Deed>,
+    /// Those kept from harm, and the rule that asked for it.
+    unharmed: BTreeMap<i32, String>,
+    way: Option<Way>,
+    /// Rule lines for the switches, not taken yet.
+    lines: Vec<String>,
     /// What goes into characters' records with the next frame.
     gains: Vec<Gain>,
     /// The menus asked for that have not come up yet, the first first.
@@ -182,7 +187,9 @@ pub struct Book {
     rows: Vec<Added>,
     /// What is to be put in the world.
     puts: Vec<Put>,
-    /// Where the party stands, told each frame of play.
+    /// Who is in the party, told each frame in The World.
+    pub party: Vec<i32>,
+    /// Where they stand, told each frame of play.
     pub stands: Vec<Stand>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
@@ -197,11 +204,16 @@ struct Lead {
     by: Option<String>,
 }
 
-/// A healing a rule asked for, by the character's number.
+/// Something a rule has done to the party, by the character's number, or to
+/// the foes ([`Action`] has the same names).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Cure {
+pub enum Deed {
     Heal { member: i32, hp: i32, sp: i32 },
     Revive(i32),
+    Join(i32),
+    Part(i32),
+    HarmFoes(i32),
+    BreakProtects,
 }
 
 /// A change of a character's record a rule asked for. A frame of The World
@@ -211,6 +223,8 @@ pub enum Cure {
 enum Gain {
     Gold(i32),
     Stat { member: usize, stat: Stat, by: i32 },
+    Experience { member: usize, by: i32 },
+    Infection(i32),
 }
 
 /// The lines kept for the side of the screen while nothing draws them.
@@ -230,6 +244,7 @@ impl Book {
                 self.lead.asked = Some(0);
             }
             self.menus.retain(|m| on(&m.by));
+            self.unharmed.retain(|_, by| on(by));
         }
     }
 
@@ -243,6 +258,12 @@ impl Book {
                     save.set_i32(at, save.i32(at).saturating_add(n).clamp(0, GOLD_MAX));
                 }
                 Gain::Stat { member, stat, by } => save.raise(member, stat, by),
+                Gain::Experience { member, by } => {
+                    let at = by_id::spc_param(member) + offset::SPC_EXPERIENCE;
+                    let now = i32::from(save.i16(at)).saturating_add(by);
+                    save.set_i16(at, now.clamp(0, i32::from(i16::MAX)) as i16);
+                }
+                Gain::Infection(n) => save.set_i16(offset::EROSION, n.clamp(0, 100) as i16),
             }
         }
     }
@@ -280,9 +301,25 @@ impl Book {
         self.reached(kind).next().is_some()
     }
 
-    /// The healings the rules have asked for since the last call, in order.
-    pub fn take_cures(&mut self) -> Vec<Cure> {
-        std::mem::take(&mut self.cures)
+    /// What the rules have asked to be done since the last call, in order.
+    pub fn take_deeds(&mut self) -> Vec<Deed> {
+        std::mem::take(&mut self.deeds)
+    }
+
+    /// Whether character `member` is kept from harm ([`Action::Unharmed`]).
+    pub fn is_unharmed(&self, member: i32) -> bool {
+        self.unharmed.contains_key(&member)
+    }
+
+    /// Where the rules want the party since the last call.
+    pub fn take_way(&mut self) -> Option<Way> {
+        self.way.take()
+    }
+
+    /// The rule lines the rules have asked for since the last call
+    /// ([`Config::apply_line`]).
+    pub fn take_lines(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.lines)
     }
 
     /// The place is left: nobody stands anywhere until the next is played in,
@@ -290,6 +327,7 @@ impl Book {
     pub fn nowhere(&mut self) {
         self.puts.clear();
         self.stands.clear();
+        self.way = None;
     }
 
     /// What the rules have asked to be put in the world since the last call.
@@ -315,17 +353,28 @@ impl Book {
 
     /// `list` comes up: the rows the rules put in it.
     pub fn rows(&mut self, volume: Volume, list: List, at: Option<Place>, save: &mut SaveData) -> Vec<Added> {
-        self.tell(volume, &Hook::MenuOpened(MenuOpened { list, at }), save);
+        self.tell(volume, &Hook::MenuOpened(MenuOpened { menu: list.name().into(), at }), save);
         std::mem::take(&mut self.rows)
+    }
+
+    /// The menu `asked` comes up: the rows its rule has for it only now.
+    pub fn rows_of(&mut self, volume: Volume, asked: &Asked, at: Option<Place>, save: &mut SaveData) -> Vec<Row> {
+        let hook = Hook::MenuOpened(MenuOpened { menu: asked.menu.name.clone(), at });
+        self.tell_one(volume, &asked.by, &hook, save);
+        std::mem::take(&mut self.rows).into_iter().map(|a| a.row).collect()
     }
 
     /// The player's answer to `menu`, told to the rule `by` whose it is, or
     /// whose row was chosen: null for back.
     pub fn answer(&mut self, volume: Volume, by: &str, answer: MenuAnswered, save: &mut SaveData) {
-        let hook = Hook::MenuAnswered(answer);
+        self.tell_one(volume, by, &Hook::MenuAnswered(answer), save);
+    }
+
+    /// A hook for the rule `by` alone, whose point takes no action itself.
+    fn tell_one(&mut self, volume: Volume, by: &str, hook: &Hook, save: &mut SaveData) {
         let whose = self.reached(hook.kind()).filter(|r| r.manifest().id == by).collect();
-        for a in self.told(whose, volume, &hook, save) {
-            tracing::warn!("{a:?} is not taken at MenuAnswered");
+        for a in self.told(whose, volume, hook, save) {
+            tracing::warn!("{a:?} is not taken at {:?}", hook.kind());
         }
     }
 
@@ -356,19 +405,47 @@ impl Book {
         let mut out = Vec::new();
         for rule in rules {
             let m = rule.manifest();
-            let cx =
-                Cx { volume, on: self.config.is_on(m), save, stands: &self.stands, manifest: m, config: &self.config };
+            let cx = Cx {
+                volume,
+                on: self.config.is_on(m),
+                save,
+                party: &self.party,
+                stands: &self.stands,
+                manifest: m,
+                config: &self.config,
+            };
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
+            let known = |member: i32| usize::try_from(member).ok().filter(|&m| m < volume.characters());
             for a in actions {
                 match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
                     Some(Action::Note(n)) => self.write(n),
-                    Some(Action::Heal { member, hp, sp }) => self.cures.push(Cure::Heal { member, hp, sp }),
-                    Some(Action::Revive(member)) => self.cures.push(Cure::Revive(member)),
+                    Some(Action::Heal { member, hp, sp }) => self.deeds.push(Deed::Heal { member, hp, sp }),
+                    Some(Action::Revive(member)) => self.deeds.push(Deed::Revive(member)),
+                    Some(Action::Join(id)) if id > 0 => self.deeds.extend(known(id).map(|_| Deed::Join(id))),
+                    Some(Action::Part(id)) if id > 0 => self.deeds.push(Deed::Part(id)),
+                    Some(Action::HarmFoes(hp)) => self.deeds.push(Deed::HarmFoes(hp)),
+                    Some(Action::BreakProtects) => self.deeds.push(Deed::BreakProtects),
+                    Some(Action::Unharmed { member, on: true }) => {
+                        self.unharmed.insert(member, m.id.to_string());
+                    }
+                    Some(Action::Unharmed { member, on: false }) => {
+                        self.unharmed.remove(&member);
+                    }
+                    Some(Action::Go(way)) => self.way = Some(way),
+                    Some(Action::SetRule { id, setting, to }) => {
+                        let setting = setting.map_or_else(String::new, |s| format!(" {s}"));
+                        self.lines.push(format!("rule {id}{setting} {to}"));
+                    }
+                    Some(Action::GiveExperience { member, by }) => {
+                        self.gains.extend(known(member).map(|member| Gain::Experience { member, by }));
+                    }
+                    Some(Action::Infection(n)) if hook.kind() != HookKind::InfectionMoved => {
+                        self.gains.push(Gain::Infection(n));
+                    }
                     Some(Action::Gold(n)) => self.gains.push(Gain::Gold(n)),
                     Some(Action::Raise { member, stat, by }) => {
-                        let who = usize::try_from(member).ok().filter(|&m| m < volume.characters());
-                        self.gains.extend(who.map(|member| Gain::Stat { member, stat, by }));
+                        self.gains.extend(known(member).map(|member| Gain::Stat { member, stat, by }));
                     }
                     Some(Action::Lead(id)) => {
                         self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
@@ -440,6 +517,12 @@ impl Book {
                 list_area(volume, n, save);
                 None
             }
+            Action::GiveAddress(n) => {
+                if let Some(id) = usize::try_from(n).ok().filter(|id| (1..volume.characters()).contains(id)) {
+                    save.add_party_member(id);
+                }
+                None
+            }
             Action::GiveItem { member, item } => {
                 hand(volume, save, member, item, true);
                 None
@@ -467,11 +550,18 @@ impl Book {
         self.states.clear();
         self.notes.clear();
         self.lead = Lead::default();
-        self.cures.clear();
+        self.beside = Beside::default();
+        self.drop_asked();
+    }
+
+    /// What was asked for in another play, dropped.
+    fn drop_asked(&mut self) {
+        self.deeds.clear();
+        self.unharmed.clear();
         self.gains.clear();
         self.menus.clear();
         self.puts.clear();
-        self.beside = Beside::default();
+        self.way = None;
     }
 
     /// A save carried in from the volume before (CONVERT): what the rules
@@ -492,8 +582,7 @@ impl Book {
     pub fn loaded(&mut self, read: sidecar::Read, save: &SaveData) {
         let sidecar::Read { states, beside, no_cheese } = read;
         (self.states, self.beside) = (states, beside);
-        self.menus.clear();
-        self.puts.clear();
+        self.drop_asked();
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
         if no_cheese.is_none() && unclaimed.is_empty() {

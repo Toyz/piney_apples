@@ -280,6 +280,24 @@ impl App {
         self.rules_logged = Some(config);
     }
 
+    /// The switches and settings the rules themselves changed in the last
+    /// frame: for this run, and kept as the launcher's Rules page keeps them.
+    /// A replay's are the recorded player's, and only played.
+    fn keep_rules(&mut self) {
+        let lines = self.mode.session().map(crate::session::Session::take_rule_lines).unwrap_or_default();
+        if lines.is_empty() {
+            return;
+        }
+        for l in &lines {
+            self.rule_line(l);
+        }
+        let Some(path) = self.settings_path.as_ref().filter(|_| self.replay.is_empty()) else { return };
+        let kept = lines.iter().filter_map(|l| piney_rules::Config::kept(l)).map(|(name, v)| (name, Some(v)));
+        if let Err(e) = settings::store_rules(path, &kept.collect::<Vec<_>>()) {
+            tracing::warn!("{}: {e}", path.display());
+        }
+    }
+
     /// The console's `rules` (every rule, on or off) and `rule ID on|off`
     /// or `rule ID SETTING VALUE`, for this run (the launcher's Rules page
     /// keeps them beside the settings).
@@ -928,6 +946,7 @@ impl App {
                 });
             }
             let frame = self.mode.step(&self.pad);
+            self.keep_rules();
             if let Some(renderer) = &mut self.renderer {
                 renderer.set_looks(self.mode.looks());
             }
@@ -2093,6 +2112,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             use_texts(&run);
             piney_mods::use_tables();
         }
+        piney_mods::load_shipped();
     }
     // Each volume's tables come from its disc's port data.
     for path in &playing {

@@ -72,17 +72,17 @@ impl Rule for Painter {
 /// The primitives of `f`, each text's picture in the place of its number,
 /// which another text before it changes.
 fn prims(f: &Frame) -> Vec<(&Prim, Option<&piney_render::Upload>)> {
-    let of = |c| match c {
-        &Cmd::Prim(ref p) => {
+    f.cmds
+        .iter()
+        .filter_map(|c| {
+            let Cmd::Prim(p) = c else { return None };
             let text = p.state.texture.as_ref().and_then(|t| match t.tex {
                 piney_render::TexRef::Upload(id) => f.uploads.iter().find(|u| u.id == id),
                 _ => None,
             });
             Some((p, text))
-        }
-        _ => None,
-    };
-    f.cmds.iter().filter_map(of).collect()
+        })
+        .collect()
 }
 
 /// Whether `a` is `b` moved by `by`.

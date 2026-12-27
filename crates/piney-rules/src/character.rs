@@ -52,7 +52,7 @@ impl Character {
             id,
             address: id == 0 || save.party_member_flag() >> n & 1 != 0,
             level: short(offset::SPC_LEVEL),
-            experience: short(0x10),
+            experience: short(offset::SPC_EXPERIENCE),
             gold: save.i32(record + offset::SPC_GOLD),
             friendship: short(offset::SPC_FRIENDSHIP),
             stats: Stat::ALL.into_iter().map(|s| (s, save.stat(n, s))).collect(),

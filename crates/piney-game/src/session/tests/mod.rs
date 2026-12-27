@@ -6363,6 +6363,7 @@ mod shrine;
 
 /// Issue #12: the boxes' bodies in story area 18's dungeon.
 mod boxes;
+mod cheats;
 
 /// The dungeon rooms' dressing in Δ and Θ random dungeons.
 mod dressing;

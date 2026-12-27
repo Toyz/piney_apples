@@ -75,12 +75,16 @@ impl AreaMode {
         }
     }
 
+    /// Whether the player could open PERSONAL now.
+    pub(super) fn may_open(&self) -> bool {
+        let plays = self.ui.menu_type() == -1 && self.ui.ctrl.open_req < 0 && !self.world.pg_ride();
+        plays && self.world.may_open_menu()
+    }
+
     /// The menu a rule has asked for, as soon as the player could open
     /// PERSONAL.
     pub(super) fn rules_menu(&mut self) {
-        let plays = self.ui.menu_type() == -1 && self.ui.ctrl.open_req < 0 && !self.world.pg_ride();
-        if plays
-            && self.world.may_open_menu()
+        if self.may_open()
             && let Some(asked) = self.world.state_mut().rules.take_menu()
         {
             self.ui.open_own(asked);

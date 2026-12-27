@@ -30,7 +30,7 @@ end
 
 -- PERSONAL opens: a row below the game's own.
 function menu_opened(e)
-    if e.list == "Personal" and e.at and e.at.what ~= "Town" then
+    if e.menu == "Personal" and e.at and e.at.what ~= "Town" then
         add_row({ text = "Supplies", help = "Buy from afar, at a price." })
     end
 end

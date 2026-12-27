@@ -7,7 +7,7 @@ use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::kanji::{Kt, str_width};
 use piney_desktop::eef::from_int;
 use piney_rules::hook::MenuAnswered;
-use piney_rules::menu::{Added, Asked, List, Row};
+use piney_rules::menu::{Added, Asked, List, Menu, Row};
 use piney_rules::{HookKind, Json};
 
 use crate::Request;
@@ -35,6 +35,8 @@ const NARROWEST: i32 = 8;
 const WIDEST: i32 = 29;
 /// The least between a row's text and what stands at its right.
 const GAP: i32 = 14;
+/// The rows such a menu may have.
+const MOST: usize = 256;
 /// How wide a line of the help may be, and how many there are.
 const HELP: i32 = WIDEST * CELL - GAP;
 const LINES: usize = 3;
@@ -151,7 +153,10 @@ fn cells<'a>(x: &Ctx, rows: impl IntoIterator<Item = &'a Row>) -> i32 {
 /// A menu's handler, once a frame.
 pub fn own_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if m.proccess == 0 {
-        let Some(next) = m.own.next.take() else { return m.close_menu(x) };
+        let Some(mut next) = m.own.next.take() else { return m.close_menu(x) };
+        let more = x.save.rules.rows_of(x.texts.volume, &next.asked, x.world.place, &mut x.save.save);
+        next.asked.menu.rows.extend(more);
+        next.asked.menu.rows.truncate(MOST);
         m.own.up = Some(Up::new(next, x));
         x.req.push(Request::TargetFix(true));
         x.change_target(None);
@@ -224,6 +229,12 @@ fn follow(m: &mut MenuCtrl, x: &mut Ctx, from: i16) -> bool {
 }
 
 impl MenuCtrl {
+    /// The rule's menu that is up, and the row the cursor is on.
+    pub fn own_up(&self) -> Option<(&Menu, usize)> {
+        let up = self.own.up.as_ref().filter(|_| MENUS.contains(&self.menu))?;
+        Some((&up.asked.menu, up.cursor.on))
+    }
+
     /// A rule's menu asked for, the game having none up.
     pub(crate) fn ask_own(&mut self, asked: Asked) {
         self.own.next = Some(Next { asked, from: -1 });

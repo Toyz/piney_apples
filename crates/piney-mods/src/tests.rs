@@ -13,13 +13,14 @@ use piney_rules::hook::{
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::screen::{Figure, Piece};
-use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Note, Stat, Volume};
+use piney_rules::{Action, Book, Config, Deed, Hook, HookKind, Note, Stat, Volume};
 use serde_json::{Value, json};
 
 use super::*;
 use crate::actions::FUNCTIONS;
 use crate::questions::{Known, QUESTIONS};
 
+mod cheats;
 mod files;
 mod tables;
 mod world;
@@ -83,6 +84,7 @@ fn examples() {
         assert_eq!(
             folders,
             [
+                "cheats",
                 "dungeon-log",
                 "foe-health",
                 "last-portal",
@@ -214,10 +216,10 @@ fn second_wind_heals_who_is_up_and_raises_if_told() {
     let cures = |lines: &[String]| {
         let mut b = book("second_wind", lines);
         assert!(told(&mut b, &ended).is_empty());
-        b.take_cures()
+        b.take_deeds()
     };
-    assert_eq!(cures(&[]), [Cure::Heal { member: 0, hp: 13, sp: 3 }]);
-    let both = [Cure::Heal { member: 0, hp: 32, sp: 7 }, Cure::Revive(1)];
+    assert_eq!(cures(&[]), [Deed::Heal { member: 0, hp: 13, sp: 3 }]);
+    let both = [Deed::Heal { member: 0, hp: 32, sp: 7 }, Deed::Revive(1)];
     assert_eq!(cures(&["share 50".into(), "raise on".into()]), both);
 }
 
@@ -435,7 +437,13 @@ fn a_script_asks_and_gives() {
 
 /// Nothing to ask about.
 fn known() -> Known {
-    Known { volume: Volume::Inf, save: SaveData::new(), stands: Vec::new() }
+    Known {
+        volume: Volume::Inf,
+        save: SaveData::new(),
+        party: vec![0, 1],
+        stands: Vec::new(),
+        config: Config::none_on(),
+    }
 }
 
 /// Nobody has anything on and no list holds a thing, as in a new game.
@@ -496,7 +504,8 @@ fn both_languages_say_the_same() {
     for n in 1..=3 {
         let did = books.each_mut().map(|b| told(b, &entered()));
         assert_eq!(did[0], did[1]);
-        assert_eq!((did[0].len(), &did[0][0]), (7, &Action::UseItem { cat: n, id: 7 }));
+        // All but the infection, which the book sees to itself here.
+        assert_eq!((did[0].len(), &did[0][0]), (6, &Action::UseItem { cat: n, id: 7 }));
         let state = |i: usize| {
             let state = books[i].state(["two_lua", "two_rhai"][i]).unwrap();
             (state.saved::<Value>()["n"].clone(), state.saved::<Value>()["of"].clone(), state.running())

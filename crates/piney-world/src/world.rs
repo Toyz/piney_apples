@@ -23,7 +23,6 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
 use piney_input::Pad;
 use piney_render::Frame;
-use piney_rules::Cure;
 
 use crate::area::SceneTarget;
 use crate::area::{AreaMap, Corruption, Disp, EnterCx, Exit, Scene, WorldMan, kind};
@@ -47,11 +46,13 @@ use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
 
 pub mod cast;
 mod char_id;
+mod deeds;
 mod encounters;
 mod lights;
 mod ride;
 
 pub use char_id::CharId;
+pub use deeds::Joined;
 pub use lights::CastLights;
 
 /// The event's `entry[16]` and `entryMc[16]` (`eventMng` +0x80, +0x100).
@@ -930,49 +931,6 @@ impl World {
         &self.combat
     }
 
-    /// The debug console's `heal`: Kite and the members at their full HP
-    /// and SP (the dead left down). The members counted.
-    pub fn heal_party(&mut self) -> usize {
-        let mut n = 0;
-        for &(_, w) in &self.combat.members {
-            if let Some(ch) = self.combat.scene.chars.get_mut(w)
-                && ch.hp > 0
-            {
-                ch.hp = ch.max_hp;
-                ch.sp = ch.max_sp;
-                n += 1;
-            }
-        }
-        n
-    }
-
-    /// Not the game's: the console's god gets a fallen member up (affect 20,
-    /// the game's revive: condition 5 and its 78 frames), his HP back. Kite
-    /// too, by a member standing (a hit past his HP in one frame fells him
-    /// before the god's heal, and a ghost has no body to stop him).
-    pub fn revive_party(&mut self) {
-        let kite = self.combat.kite;
-        let members: Vec<usize> = self.combat.members.iter().map(|&(_, w)| w).collect();
-        let down = |c: &Combat, w: usize| {
-            c.scene
-                .chars
-                .get(w)
-                .is_some_and(|ch| ch.hp <= 0 && !matches!(ch.cond[piney_battle::param::cond::DEAD], 0 | 5))
-        };
-        let fallen: Vec<usize> = members.iter().copied().filter(|&w| down(&self.combat, w)).collect();
-        for w in fallen {
-            let by = if Some(w) == kite {
-                members.iter().copied().find(|&m| m != w && !down(&self.combat, m))
-            } else {
-                kite
-            };
-            self.entry_affect(w, by, 20, [0; 3]);
-            if let Some(ch) = self.combat.scene.chars.get_mut(w) {
-                ch.hp = ch.max_hp;
-            }
-        }
-    }
-
     pub fn combat_mut(&mut self) -> &mut Combat {
         &mut self.combat
     }
@@ -1241,28 +1199,8 @@ impl World {
         (0..party.ids.len()).filter_map(of).collect()
     }
 
-    /// What the rules asked for the party (`piney_rules::Action::Lead`,
-    /// `Heal`, `Revive`): the affects are the game's own, by no one.
-    pub fn rules_party(&mut self) {
-        /// `EntryAffect`'s HP gain, SP gain and revival.
-        const HP: i16 = 7;
-        const SP: i16 = 8;
-        const REVIVAL: i16 = 20;
-        for cure in self.carry.state.rules.take_cures() {
-            let (Cure::Heal { member, .. } | Cure::Revive(member)) = cure;
-            let party = &self.combat.party;
-            let who = party.ids.iter().position(|&id| id == member).and_then(|slot| party.members[slot]);
-            let Some(who) = who.filter(|_| self.carry.scene.area != kind::TOWN) else { continue };
-            match (cure, self.combat.scene.chars[who].dead()) {
-                (Cure::Heal { hp, sp, .. }, false) => {
-                    for (kind, n) in [(HP, hp), (SP, sp)].into_iter().filter(|g| g.1 > 0) {
-                        self.entry_affect(who, None, kind, [n.min(9999) as i16, 0, 0]);
-                    }
-                }
-                (Cure::Revive(_), true) => self.entry_affect(who, None, REVIVAL, [0; 3]),
-                _ => {}
-            }
-        }
+    /// Whom a rule asked to have under the pad (`piney_rules::Action::Lead`).
+    pub fn rules_lead(&mut self) {
         let Some(id) = self.carry.state.rules.take_lead() else { return };
         let slot = self.combat.party.ids.iter().position(|&i| i == id);
         if !slot.is_some_and(|slot| self.set_lead(slot)) {

@@ -37,7 +37,8 @@ pub(super) fn sentence_end(s: &str) -> String {
 /// A rule's line. A mod's cheat says that it is one: the bundled ones stand
 /// under their own heading.
 fn rule_line(i: u8, m: &Manifest) -> String {
-    let bundled = usize::from(i) < piney_rules::bundled::ALL.len();
+    let shipped = piney_mods::shipped().iter().flat_map(|s| &s.rules).any(|r| r.id == m.id);
+    let bundled = shipped || usize::from(i) < piney_rules::bundled::ALL.len();
     sentence(m.about) + if m.cheat && !bundled { " A cheat." } else { "" }
 }
 
@@ -55,6 +56,9 @@ impl Launcher {
         let (cheats, rules): (Vec<_>, Vec<_>) = (0..piney_rules::bundled::ALL.len()).partition(|i| all[*i].cheat);
         rules.into_iter().for_each(|i| rule(&mut b, i));
         b.push(Block::Cheats);
+        let place = |r: &&Manifest| all.iter().position(|a| a.id == r.id);
+        let shipped = piney_mods::shipped().iter().flat_map(|m| &m.rules);
+        shipped.filter_map(place).for_each(|i| rule(&mut b, i));
         cheats.into_iter().for_each(|i| rule(&mut b, i));
         b.push(Block::Mods);
         for (n, m) in (0..=u8::MAX).zip(piney_mods::loaded()) {
@@ -62,7 +66,6 @@ impl Launcher {
             if self.mods_off.contains(&m.id) {
                 continue;
             }
-            let place = |r: &&Manifest| all.iter().position(|a| a.id == r.id);
             m.rules.iter().filter_map(place).for_each(|i| rule(&mut b, i));
         }
         b

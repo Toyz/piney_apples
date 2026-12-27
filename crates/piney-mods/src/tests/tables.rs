@@ -91,6 +91,25 @@ fn a_script_asks_for_a_table() {
     assert_eq!(saved(&b, "table_whole"), Value::Null, "too much at once is a fault");
 }
 
+/// A `*` in a place is every row: a list of what is past it in each.
+#[test]
+fn a_star_is_every_row() {
+    if !has_tables(Volume::Inf) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
+    let ask = |place: &str| table.ask(Some(&known()), vec![json!(place)]).unwrap();
+    let (names, help) = (ask("battle.item_r.*.name"), ask("battle.item_r.*.str.*"));
+    let rows = names.as_array().unwrap().len();
+    assert!(rows > 20 && help.as_array().unwrap().len() == rows);
+    for i in 0..rows {
+        assert_eq!(names[i], ask(&format!("battle.item_r.{i}.name")));
+        assert_eq!(help[i], ask(&format!("battle.item_r.{i}.str")));
+    }
+    assert_eq!(ask("battle.item_r.0.name.*"), Value::Null, "a text has no rows");
+}
+
 /// The example's foes are tougher on every disc, less so on Quarantine.
 #[test]
 fn the_examples_foes_are_tougher() {

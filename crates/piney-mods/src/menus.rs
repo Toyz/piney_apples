@@ -56,9 +56,6 @@ pub(crate) fn menu(given: Value) -> Result<Action, Error> {
         return Err(Error::custom(format!("{} rows: a menu has at most {ROWS}", a.rows.len())));
     }
     let rows: Vec<Row> = a.rows.into_iter().map(row).collect::<Result<_, _>>()?;
-    if rows.is_empty() && a.text.is_empty() {
-        return Err(Error::custom("neither rows nor a text"));
-    }
     let title = a.title.to_uppercase();
     Ok(Action::Menu(Menu { name: a.name, title, text: a.text, rows, select: Json::from(&a.select) }))
 }
@@ -87,7 +84,6 @@ mod tests {
     #[test]
     fn a_menu_says_what_it_lacks() {
         let why = |v: Value| menu(json!([v])).unwrap_err().to_string();
-        assert_eq!(why(json!({ "name": "a" })), "neither rows nor a text");
         assert_eq!(why(json!({ "name": "a", "rows": [{ "help": "?" }] })), "a row with no text");
         assert!(why(json!({ "name": "a", "row": [] })).contains("unknown field `row`"));
         assert!(menu(json!([{ "name": "a", "text": "Only this." }])).is_ok());

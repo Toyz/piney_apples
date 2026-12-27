@@ -61,15 +61,17 @@ end
 3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
    and play.
 
-Eight more are in the repository's [mods/](../../mods) folder, to read or to
+Ten more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
-remembers, and writes mail) **Second wind** (what happens in a fight, and
+remembers, and writes mail), **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
-reads them), **Foe health** (a bar and numbers drawn over every foe) and **Supplies**
-(a shop in PERSONAL: a mod's own menus).
+reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies**
+(a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
+field's last portal, and a book where it stood) and **Cheats** ([cheats.md](cheats.md)),
+the largest: the one mod that the port brings itself, in two languages.
 
 ## The manifest
 
@@ -265,7 +267,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
 | `screen_drawn` | the display is about to be drawn in The World, every frame | `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
-| `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages | `list`, `"Personal"` or `"Options"`; `at`, the place |
+| `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"` or the name of the menu, of which no other mod is told; `at`, the place |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
 | `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
@@ -314,7 +316,7 @@ the log says so.
 | `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
 | `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
-| `infection(n)` | `infection_moved` | the infection is `n` instead, 0 to 100 |
+| `infection(n)` | anywhere | the infection is `n`, 0 to 100; at `infection_moved` in the place of what it was going to be |
 | `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |
 | `push(on)` | `action_button` | the button counts as pushed on this frame (`true`) or as not (`false`) |
 | `pass()` | `wall_met` | the wall does not stop him on this frame |
@@ -341,7 +343,7 @@ the log says so.
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
-| `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)) |
+| `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
 | `put_foe(row, place)` | anywhere | a foe in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
@@ -354,6 +356,17 @@ the log says so.
 | `give_gold(n)` | anywhere | Kite's gold up by `n`, or down for a number below 0 |
 | `raise(member, stat, n)` | anywhere | a character's own number up by `n` for good, or down: `"max_hp"`, `"max_sp"`, `"physical_attack"`, `"physical_defence"`, `"physical_accuracy"`, `"physical_evasion"`, the same four with `magical_`, `"earth"`, `"water"`, `"fire"`, `"wood"`, `"thunder"`, `"darkness"`, `"mind"` or `"body"` |
 | `give_word(n)` | anywhere | Kite has this keyword, by its number |
+| `give_experience(member, n)` | anywhere | so much more experience for a character. Each thousand is a level, taken on their next frame in a field or a dungeon with all a level brings |
+| `give_address(member)` | anywhere | Kite has their member address, and they can be called by the Party menu |
+| `join(member)` | anywhere | they join the party, whatever the story says: in a town at once, elsewhere with the next place. Nothing happens where three are in it already. Kite has their address then |
+| `part(member)` | anywhere | they leave the party |
+| `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
+| `harm_foes(hp)` | anywhere | every foe here loses so much HP, as by a blow of Kite's: those it fells give what they give |
+| `break_protects()` | anywhere | every foe's Protect is broken for a minute, so that Data Drain takes them |
+| `go_town(n)` | anywhere | the party goes to this Root Town, 0 to 4, as soon as the player could open PERSONAL |
+| `go_area(a, b, c)` | anywhere | likewise to the area these three keywords, by their numbers, make on the server they are on |
+| `switch_rule(id, on)` | anywhere | a rule switched on or off, the port's or a mod's, from the next frame on and as the launcher's Rules page would keep it |
+| `set_rule(id, name, value)` | anywhere | a setting of a rule, likewise: `true` or `false`, a whole number, or a choice's name |
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
@@ -365,7 +378,8 @@ the log says so.
 
 At any hook a script can ask about the player's save, beside what `e` tells. The
 answer is of the moment the function began: what this call gives or takes is done
-once it is over.
+once it is over. A menu that shows such things has its rows added at `menu_opened`,
+which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 
 | function | the answer |
 | --- | --- |
@@ -373,12 +387,14 @@ once it is over.
 | `item_count(member, cat, id)` | how many of an item they carry; `cat` 15 for a key item |
 | `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
+| `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
+| `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
 | `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite; nothing for one who is not there, or before play has begun in a place |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |
 | `event_over(n)` | whether an event of the story is over, by its number |
-| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. [tables.md](tables.md) has the places; 10,000 values at once are the most |
+| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. `*` is every row: `game_table("battle.enemies.*.param.base")` is a list of that part of each. [tables.md](tables.md) has the places; 10,000 values at once are the most |
 
 ## A mail
 

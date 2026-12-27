@@ -232,6 +232,14 @@ impl SaveData {
         self.i32(offset::PARTY_MEMBER_EXP) as u32
     }
 
+    /// Character `id`'s member address is Kite's, and they share in the
+    /// party's experience, as `member_add` has it.
+    pub fn add_party_member(&mut self, id: usize) {
+        let bit = 1u32.checked_shl(id as u32).unwrap_or(0);
+        self.set_party_member_flag(self.party_member_flag() | bit);
+        self.set_party_member_exp(self.party_member_exp() | bit);
+    }
+
     pub fn set_party_member_flag(&mut self, bits: u32) {
         self.set_i32(offset::PARTY_MEMBER_FLAG, bits as i32);
     }

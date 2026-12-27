@@ -67,6 +67,24 @@ impl Session {
         set(&mut self.carry.state);
     }
 
+    /// Not the game's: the switches and settings the rules have asked for in
+    /// The World, set for the frames from here on.
+    pub(super) fn rules_set(&mut self) {
+        let Stage::Area(a) = &mut self.stage else { return };
+        for line in a.world_mut().state_mut().rules.take_lines() {
+            match self.rules.apply_line(&line) {
+                Ok(said) => self.rule_lines.push(said),
+                Err(e) => tracing::warn!("{line}: {e}"),
+            }
+        }
+    }
+
+    /// What the rules have switched and set since the last call, as the
+    /// console's `rule` lines.
+    pub fn take_rule_lines(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.rule_lines)
+    }
+
     /// Not the game's: the [`Draw`] hook asked at each new stage and when
     /// the rules change, its looks kept for the frames until then.
     pub(super) fn ask_looks(&mut self) {

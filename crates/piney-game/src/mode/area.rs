@@ -39,6 +39,7 @@ use crate::mode::world::Setup;
 use crate::mode::{Event, Mode, SceneTo};
 
 mod chords;
+mod deeds;
 mod music;
 mod ride;
 mod screen;
@@ -416,29 +417,6 @@ impl AreaMode {
         &self.world
     }
 
-    /// The debug console's `heal`.
-    pub fn heal_party(&mut self) -> usize {
-        self.world.heal_party()
-    }
-
-    /// The console's god: the fallen members got up.
-    pub fn revive_party(&mut self) {
-        self.world.revive_party();
-    }
-
-    /// The console's `kill`: each enemy standing takes `EntryAffect(1,
-    /// 9999)` from Kite, as a hit that fells it (its exp and drops as the
-    /// game gives them). The number hit.
-    pub fn kill_enemies(&mut self) -> usize {
-        let c = self.world.combat();
-        let Some(k) = c.kite else { return 0 };
-        let foes: Vec<usize> = c.enemies().into_iter().filter(|&e| !c.dead(e)).collect();
-        for &e in &foes {
-            self.world.entry_affect(e, Some(k), 1, [9999, 0, 0]);
-        }
-        foes.len()
-    }
-
     /// The console's `exp N`: `n` experience to each member in the field,
     /// Kite too; `CheckLevelUp` makes each 1000 a level on the member's next
     /// frame, as a fight's exp does. The number given.
@@ -453,27 +431,6 @@ impl AreaMode {
             }
         }
         given
-    }
-
-    /// The console's `protect`: each enemy's protect broken for 60 seconds
-    /// (`ppCount` 1800 frames), so Data Drain takes it. The number broken.
-    pub fn break_protects(&mut self) -> usize {
-        use piney_battle::event::{Event as Rule, Who};
-        use piney_world::combat::Show;
-        let c = self.world.combat_mut();
-        let mut n = 0;
-        for e in c.enemies() {
-            if let Some(f) = c.scene.param_mut(e) {
-                f.pp_count = 1800;
-                f.pp = 0;
-                n += 1;
-                // What a breaking hit raises (`CalcBattleDamage`): the
-                // effect, the sound and the protect marks.
-                c.shows.push(Show::Rule(Rule::Protect { on: Who::Char(e), broken: 0, kind: -1 }));
-                c.shows.push(Show::Rule(Rule::SetProtect { state: 0, on: Who::Char(e) }));
-            }
-        }
-        n
     }
 
     /// The save, for the game's events' view.
@@ -1970,7 +1927,8 @@ impl Mode for AreaMode {
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
         let pad = &self.rules_chords(pad);
-        self.world.rules_party();
+        self.rules_deeds();
+        self.world.rules_lead();
         self.st.pad = *pad;
         self.st.frame = self.frames;
         // The area's tasks gone (ccDeleteAllThread): only ccThGameOver.
@@ -2028,6 +1986,7 @@ impl Mode for AreaMode {
             self.rules_arrived();
             self.rules_use();
             self.rules_menu();
+            self.rules_go();
         }
         if self.world.take_pl_attack() {
             self.ui.ctrl.pl_attack = 1;

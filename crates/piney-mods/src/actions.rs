@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use piney_rules::hook::Carried;
-use piney_rules::{Action, Breakable, Drawn, Look, MailText, Note, Order, Paint, Reply};
+use piney_rules::{Action, Breakable, Drawn, Look, MailText, Note, Order, Paint, Reply, Way};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
@@ -16,6 +16,7 @@ use crate::menus;
 use crate::placing;
 use crate::questions::Known;
 use crate::room::Room;
+use crate::rules;
 
 /// How many actions a call may ask for.
 const MOST: usize = 4096;
@@ -87,7 +88,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 55] = [
+pub(crate) const FUNCTIONS: [Function; 66] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
     Function { name: "put_foe", takes: 2, place: false, action: placing::foe },
@@ -185,6 +186,27 @@ pub(crate) const FUNCTIONS: [Function; 55] = [
     },
     Function { name: "give_word", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::GiveWord(n)) },
     Function { name: "revive", takes: 1, place: false, action: |v| of(v).map(|(id,)| Action::Revive(id)) },
+    Function {
+        name: "unharmed",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(member, on)| Action::Unharmed { member, on }),
+    },
+    Function {
+        name: "give_experience",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(member, by)| Action::GiveExperience { member, by }),
+    },
+    Function { name: "give_address", takes: 1, place: false, action: |v| of(v).map(|(id,)| Action::GiveAddress(id)) },
+    Function { name: "join", takes: 1, place: false, action: |v| of(v).map(|(id,)| Action::Join(id)) },
+    Function { name: "part", takes: 1, place: false, action: |v| of(v).map(|(id,)| Action::Part(id)) },
+    Function { name: "harm_foes", takes: 1, place: false, action: |v| of(v).map(|(hp,)| Action::HarmFoes(hp)) },
+    Function { name: "break_protects", takes: 0, place: false, action: |_| Ok(Action::BreakProtects) },
+    Function { name: "go_town", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Go(Way::Town(n))) },
+    Function { name: "go_area", takes: 3, place: false, action: |v| of(v).map(|w| Action::Go(Way::Area(w))) },
+    Function { name: "switch_rule", takes: 2, place: false, action: rules::switch },
+    Function { name: "set_rule", takes: 3, place: false, action: rules::set },
     Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
@@ -360,10 +382,10 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use piney_rules::Stat;
     use piney_rules::hook::{Button, Music, Sought};
     use piney_rules::put::{Put, Spot, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
+    use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
 
     use super::*;
@@ -404,6 +426,17 @@ mod tests {
             Action::Lead(_) => "lead",
             Action::Heal { .. } => "heal",
             Action::Revive(_) => "revive",
+            Action::Unharmed { .. } => "unharmed",
+            Action::GiveExperience { .. } => "give_experience",
+            Action::GiveAddress(_) => "give_address",
+            Action::Join(_) => "join",
+            Action::Part(_) => "part",
+            Action::HarmFoes(_) => "harm_foes",
+            Action::BreakProtects => "break_protects",
+            Action::Go(Way::Town(_)) => "go_town",
+            Action::Go(Way::Area(_)) => "go_area",
+            Action::SetRule { setting: None, .. } => "switch_rule",
+            Action::SetRule { setting: Some(_), .. } => "set_rule",
             Action::GiveItem { .. } => "give_item",
             Action::TakeItem { .. } => "take_item",
             Action::Gold(_) => "give_gold",
@@ -486,6 +519,22 @@ mod tests {
         assert_eq!(does("give_word", json!([12])), Ok(Action::GiveWord(12)));
         assert_eq!(does("heal", json!([0, 30, 5])), Ok(Action::Heal { member: 0, hp: 30, sp: 5 }));
         assert_eq!(does("revive", json!([1])), Ok(Action::Revive(1)));
+        assert_eq!(does("unharmed", json!([0, true])), Ok(Action::Unharmed { member: 0, on: true }));
+        assert_eq!(does("give_experience", json!([2, 1500])), Ok(Action::GiveExperience { member: 2, by: 1500 }));
+        assert_eq!(does("give_address", json!([5])), Ok(Action::GiveAddress(5)));
+        assert_eq!(does("join", json!([5])), Ok(Action::Join(5)));
+        assert_eq!(does("part", json!([5])), Ok(Action::Part(5)));
+        assert_eq!(does("harm_foes", json!([300])), Ok(Action::HarmFoes(300)));
+        assert_eq!(does("break_protects", json!([])), Ok(Action::BreakProtects));
+        assert_eq!(does("go_town", json!([2])), Ok(Action::Go(Way::Town(2))));
+        assert_eq!(does("go_area", json!([1, 60, 200])), Ok(Action::Go(Way::Area([1, 60, 200]))));
+        let set = |setting: Option<&str>, to| {
+            Ok(Action::SetRule { id: "buy_back".into(), setting: setting.map(Into::into), to })
+        };
+        assert_eq!(does("switch_rule", json!(["buy_back", true])), set(None, Kept::Bool(true)));
+        assert_eq!(does("set_rule", json!(["buy_back", "price", 50])), set(Some("price"), Kept::Int(50)));
+        assert_eq!(does("set_rule", json!(["buy_back", "by", "luck"])), set(Some("by"), Kept::Word("luck".into())));
+        assert!(does("set_rule", json!(["buy_back", "price", 1.5])).unwrap_err().ends_with("or a choice's name"));
         let offer = |press, what| Ok(Action::Offer { press, what });
         assert_eq!(does("offer", json!(["Cross", "Hi"])), offer(Button::Cross, Note::Text("Hi".into())));
         let one = Carried { count: 1, ..two };

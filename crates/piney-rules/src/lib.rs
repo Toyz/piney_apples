@@ -28,8 +28,8 @@ pub mod sidecar;
 use std::collections::BTreeMap;
 use std::sync::{PoisonError, RwLock};
 
-pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint};
-pub use book::{Book, Cure, Json, Legacy, State};
+pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint, Way};
+pub use book::{Book, Deed, Json, Legacy, State};
 pub use character::{Character, Worn};
 pub use error::RuleError;
 pub use hook::{Hook, HookKind};
@@ -102,6 +102,16 @@ impl Config {
     pub fn value(&self, m: &Manifest, s: &Setting) -> Value {
         let given = self.settings.get(m.id).and_then(|of| of.get(s.name)).filter(|v| s.kind.takes(v));
         given.cloned().unwrap_or_else(|| s.kind.default_value())
+    }
+
+    /// The name and the value a settings file has for what `line` sets: a
+    /// rule line as [`Config::apply_line`] takes it.
+    pub fn kept(line: &str) -> Option<(String, String)> {
+        match line.split_whitespace().collect::<Vec<_>>()[..] {
+            ["rule", id, v] => Some((format!("rule.{id}"), v.into())),
+            ["rule", id, name, v] => Some((format!("rule.{id}.{name}"), v.into())),
+            _ => None,
+        }
     }
 
     /// The console's and the pad log's line for rule `id`'s switch.
@@ -195,7 +205,9 @@ pub struct Cx<'a> {
     /// The player's save as it is now. What a rule asks for it gives by an
     /// action, never by a hand of its own.
     pub save: &'a SaveData,
-    /// Where the party stands; none before it does.
+    /// Who is in the party, Kite first, and where each stands; none before a
+    /// place is played in.
+    pub party: &'a [i32],
     pub stands: &'a [Stand],
     manifest: &'static Manifest,
     config: &'a Config,
@@ -207,6 +219,11 @@ impl Cx<'_> {
         let v = self.config.setting(self.manifest, name);
         debug_assert!(v.is_some(), "{} has no setting {name}", self.manifest.id);
         v
+    }
+
+    /// The switches and settings of every rule.
+    pub fn config(&self) -> &Config {
+        self.config
     }
 
     /// Whether the switch `name` is on.

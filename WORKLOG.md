@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-811 entries: audio 64, battle 212, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 175, save 42, script 84, test 333, tooling 105, ui 187, video 21, volumes 170, world 238. 238 entries still have open questions - [listed below](#still-open).
+812 entries: audio 64, battle 213, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 175, save 42, script 84, test 333, tooling 106, ui 188, video 21, volumes 170, world 239. 239 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -823,9 +823,11 @@ The [reference](docs/README.md) says what is true now.
 | 809 | [Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) | 2026-12-27 | ui, content |
 | 810 | [A rule chooses an area's foes, what a portal brings out, and puts things in the world](worklog/0810-a-rule-chooses-an-area-s-foes-what-a-portal-brings-out-and.md) | 2026-12-27 | world, battle, engine |
 | 811 | [A stick pushed exactly level is down to the game: keys and the mouse stand a step off it](worklog/0811-a-stick-pushed-exactly-level-is-down-to-the-game-keys-and.md) | 2026-12-27 | ui, engine |
+| 812 | [A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) | 2026-12-27 | ui, world, battle, tooling |
 
 ## Still open
 
+- [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.
 - [809. Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) - whether players want such a menu on the desktop too, where none comes up now
 - [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured
 - [804. Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) - whether players want the hum of a map's object with the ambience

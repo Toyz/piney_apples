@@ -67,6 +67,23 @@ impl Files {
         Ok(files)
     }
 
+    /// Those of the mod `id` that are in the program: `given`, by their names.
+    pub fn given(given: crate::shipped::Given, id: String) -> Files {
+        let file = |&(name, text): &(&str, &str)| (name.into(), File { text: text.into(), data: OnceLock::new() });
+        Files { id, own: given.iter().map(file).collect(), needs: Vec::new() }
+    }
+
+    /// Its own files' names, in order.
+    #[cfg(test)]
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.own.keys().map(String::as_str)
+    }
+
+    /// The text of its own file `name`, if it has it by that very name.
+    pub fn own(&self, name: &str) -> Option<&str> {
+        self.own.get(name).map(|f| f.text.as_str())
+    }
+
     /// Whether there is a script among them, for its own rules or another
     /// mod's.
     pub fn has_scripts(&self) -> bool {

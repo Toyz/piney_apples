@@ -12,18 +12,21 @@ use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
 use piney_rules::hook::Carried;
-use piney_rules::{Character, SaveData, Stand, Volume};
+use piney_rules::{Character, Config, SaveData, Stand, Volume};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::room::VALUES;
+use crate::rules;
 
 /// What the answers are from.
 pub(crate) struct Known {
     pub volume: Volume,
     pub save: SaveData,
+    pub party: Vec<i32>,
     pub stands: Vec<Stand>,
+    pub config: Config,
 }
 
 /// A script's function for a question.
@@ -41,7 +44,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 10] = [
+pub(crate) const QUESTIONS: [Question; 12] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -56,6 +59,8 @@ pub(crate) const QUESTIONS: [Question; 10] = [
         answer: |k, v| on(v, |(member,)| Character::of(k.volume, &k.save, member)),
     },
     Question { name: "gold", takes: 0, answer: |k, _| Ok(Character::of(k.volume, &k.save, 0).map(|c| c.gold).into()) },
+    Question { name: "party", takes: 0, answer: |k, _| serde_json::to_value(&k.party) },
+    Question { name: "rules", takes: 0, answer: |k, _| serde_json::to_value(rules::rules(&k.config)) },
     Question {
         name: "position",
         takes: 1,
@@ -94,16 +99,32 @@ pub(crate) const QUESTIONS: [Question; 10] = [
 ];
 
 /// What stands at `place` of the game's tables as they are in play, the mods'
-/// changes in them. None for a place there is not.
+/// changes in them; past a `*`, what stands there in each row. None for a
+/// place there is not.
 fn table(v: Volume, place: &str) -> Result<Value, String> {
     let (group, place) = place.split_once('.').unwrap_or((place, ""));
-    let Some(mut at) = group_of(v, group)? else { return Ok(Value::Null) };
-    for key in place.split('.').filter(|k| !k.is_empty()) {
-        let Some(below) = at.at(key) else { return Ok(Value::Null) };
-        at = below;
-    }
+    let Some(all) = group_of(v, group)? else { return Ok(Value::Null) };
+    let keys: Vec<&str> = place.split('.').filter(|k| !k.is_empty()).collect();
     let mut room = VALUES;
-    plain(at, &mut room).ok_or_else(|| format!("more than {VALUES} values at once"))
+    below(all, &keys, &mut room).ok_or_else(|| format!("more than {VALUES} values at once"))
+}
+
+/// What `keys` lead to from `node`, None past the `room` there is.
+fn below(node: &Node, keys: &[&str], room: &mut usize) -> Option<Value> {
+    match (keys, node) {
+        ([], _) => plain(node, room),
+        (["*", rest @ ..], Node::Under(all)) => each(all, |n| below(n, rest, room)),
+        ([key, rest @ ..], _) => node.at(key).map_or(Some(Value::Null), |n| below(n, rest, room)),
+    }
+}
+
+/// `value` of each of `all`: a list for rows, else a table by their names.
+fn each(all: &[(Step, Node)], mut value: impl FnMut(&Node) -> Option<Value>) -> Option<Value> {
+    if all.iter().all(|(step, _)| matches!(step, Step::Row(_))) {
+        all.iter().map(|(_, n)| value(n)).collect()
+    } else {
+        all.iter().map(|(k, n)| Some((k.to_string(), value(n)?))).collect::<Option<_>>().map(Value::Object)
+    }
 }
 
 /// A group of volume `v` by its places, read at the first call.
@@ -133,12 +154,7 @@ fn plain(node: &Node, room: &mut usize) -> Option<Value> {
         Node::Fraction(n) => n.to_string().parse::<f64>().unwrap_or_default().into(),
         Node::Switch(on) => (*on).into(),
         Node::Text(t) | Node::Name(t) => (*t).into(),
-        Node::Under(all) if all.iter().all(|(step, _)| matches!(step, Step::Row(_))) => {
-            all.iter().map(|(_, n)| plain(n, room)).collect::<Option<_>>()?
-        }
-        Node::Under(all) => {
-            Value::Object(all.iter().map(|(k, n)| Some((k.to_string(), plain(n, room)?))).collect::<Option<_>>()?)
-        }
+        Node::Under(all) => each(all, |n| plain(n, room))?,
     })
 }
 

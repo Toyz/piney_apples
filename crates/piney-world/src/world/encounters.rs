@@ -118,12 +118,15 @@ impl World {
         }
     }
 
-    /// `rows` as they can stand round a portal, their looks loaded.
+    /// `rows` as they can stand round a portal, their looks loaded; without
+    /// those whose model the disc does not have.
     fn foes(&mut self, rows: Vec<i32>) -> Vec<i32> {
         let mut rows = there_are(&self.combat.data, rows);
         rows.truncate(ROUND);
         let mut files = crate::chara::foe::Files::new(self.archive.clone());
-        self.combat.cast.looks.add_enemies(&mut files, &self.combat.data, &rows);
+        let looks = &mut self.combat.cast.looks;
+        looks.add_enemies(&mut files, &self.combat.data, &rows);
+        rows.retain(|&r| looks.enemy(r).is_some());
         rows
     }
 

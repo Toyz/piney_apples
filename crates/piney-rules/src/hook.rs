@@ -9,7 +9,6 @@ pub use piney_events::Source;
 use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
-use crate::menu::List;
 use crate::put::Point;
 
 /// The hooks, each listed once: its kind, the variant that carries its view
@@ -1062,11 +1061,14 @@ pub struct ScreenDrawn {
     pub seen: Vec<Seen>,
 }
 
-/// One of the game's lists comes up, from play or back from one of its pages.
-/// Action: [`crate::Action::AddRow`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// One of the game's lists comes up, from play or back from one of its pages;
+/// or a menu of the rule's own ([`crate::Action::Menu`]), which is told to that
+/// rule alone. What it had asked for before is done by then, so rows given here
+/// show it. Action: [`crate::Action::AddRow`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MenuOpened {
-    pub list: List,
+    /// The menu's name, a list's by [`crate::menu::List::name`].
+    pub menu: String,
     pub at: Option<Place>,
 }
 
@@ -1074,7 +1076,7 @@ pub struct MenuOpened {
 /// or OK on a row it put in one of the game's lists. Told to that rule alone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MenuAnswered {
-    /// The menu's name, a list's by [`List::name`].
+    /// The menu's name, a list's by [`crate::menu::List::name`].
     pub menu: String,
     /// The value of the row chosen; null when the player went back.
     pub value: serde_json::Value,

@@ -96,17 +96,21 @@ struct SaidApi {
 
 /// The manifest of the mod in `dir`.
 pub(crate) fn read(dir: &Path) -> Result<Said, Fault> {
-    let text = text_of(dir, MANIFEST)?;
+    parsed(&text_of(dir, MANIFEST)?)
+}
+
+/// What the manifest `text` says.
+pub(crate) fn parsed(text: &str) -> Result<Said, Fault> {
     let fault = |e: toml::de::Error| {
         let line = e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1);
         let at = line.map(|n| format!("line {n}: ")).unwrap_or_default();
         Fault::Manifest(format!("{at}{}", e.message()))
     };
-    let api: SaidApi = toml::from_str(&text).map_err(fault)?;
+    let api: SaidApi = toml::from_str(text).map_err(fault)?;
     if api.api > API {
         return Err(Fault::Newer(api.api));
     }
-    let said: Said = toml::from_str(&text).map_err(fault)?;
+    let said: Said = toml::from_str(text).map_err(fault)?;
     if said.api == 0 {
         return Err(Fault::Manifest(format!("api is {API}, not 0")));
     }

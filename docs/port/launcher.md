@@ -649,9 +649,10 @@ set) takes every rule's line out. Like the game's settings the rows wait
 while a game runs. The page replaced the Gameplay rows Dungeons remember
 and Helba's mail had in 0.1.13 and 0.1.14.
 
-Under **Cheats** are the bundled rules that make the game easier than it was
-made to be (`Manifest::cheat`), or harder: rows like the others. A mod's says "A
-cheat." in its line and stays with its mod.
+Under **Cheats** is first **Cheats in PERSONAL**, the mod the port brings
+([cheats.md](cheats.md)), then the bundled rules that make the game easier than
+it was made to be (`Manifest::cheat`), or harder: rows like the others. A mod's
+says "A cheat." in its line and stays with its mod.
 
 Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
 read as the launcher starts: **Open mods folder**

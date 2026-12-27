@@ -10,6 +10,7 @@ use crate::mail::MailText;
 use crate::menu::{Menu, Row};
 use crate::put::Put;
 use crate::screen::{Drawing, Piece};
+use crate::setting::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
@@ -50,7 +51,7 @@ pub enum Action {
     /// drawn on this frame's map all the same.
     Reveal(u32),
     /// [`crate::hook::InfectionMoved`]: Kite's infection is this instead, 0
-    /// to 100.
+    /// to 100. At any other hook it is this from the next frame on.
     Infection(i32),
     /// [`crate::hook::ExperienceGained`]: they are given this much instead,
     /// 0 or more.
@@ -155,12 +156,35 @@ pub enum Action {
     /// the place of the one just answered. Of one name a rule has one waiting,
     /// the last; more than eight in all do not wait.
     Menu(Menu),
-    /// [`crate::hook::MenuOpened`]: this row below those of the list, the
+    /// [`crate::hook::MenuOpened`]: this row below those of the menu, the
     /// answer to [`crate::hook::MenuAnswered`].
     AddRow(Row),
     /// Any hook: this in the field or the dungeon's room the player is in, on
     /// the next frame of play. Gone when they leave it.
     Put(Put),
+    /// Any hook: so much more experience for this character, 0 Kite. Each
+    /// thousand is a level, on their next frame in a field or a dungeon.
+    GiveExperience { member: i32, by: i32 },
+    /// Any hook: Kite has this character's member address.
+    GiveAddress(i32),
+    /// Any hook: this character joins the party, in a town at once and
+    /// elsewhere with the next place. Left undone where it is full.
+    Join(i32),
+    /// Any hook: this one leaves it.
+    Part(i32),
+    /// Any hook: this one of the party is kept at all their HP and SP, until
+    /// it is taken back or the rule is off.
+    Unharmed { member: i32, on: bool },
+    /// Any hook: every foe here loses so much HP, as by a blow of Kite's.
+    HarmFoes(i32),
+    /// Any hook: every foe's Protect is broken for a minute.
+    BreakProtects,
+    /// Any hook: the party goes there, as soon as the player could open
+    /// PERSONAL.
+    Go(Way),
+    /// Any hook: a rule's switch, or one of its settings, as the player would
+    /// have it on the launcher's page, and kept as that is.
+    SetRule { id: String, setting: Option<String>, to: Value },
     /// [`crate::hook::PortalOpened`]: a foe of each of these rows, in the place
     /// of what it would have brought; none for none.
     Bring(Vec<i32>),
@@ -168,6 +192,16 @@ pub enum Action {
     Foes(Vec<i32>),
     /// [`crate::hook::ItemShown`]: this item (category, number) in its place.
     Instead([i32; 2]),
+}
+
+/// Where a rule has the party go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Way {
+    /// A Root Town, by its number.
+    Town(i32),
+    /// The area these three keywords make on the server the party is on, by
+    /// their numbers.
+    Area([i32; 3]),
 }
 
 /// What a line at the side of the screen says.

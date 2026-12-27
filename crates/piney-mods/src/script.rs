@@ -5,6 +5,7 @@
 //! Nothing else a script sets outlasts the call: the game's save states, the
 //! rewind and a replay know of no state but the port's.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -17,7 +18,7 @@ use crate::files::Files;
 use crate::manifest::{SaidRule, kept, text_of};
 use crate::questions::Known;
 use crate::view::view;
-use crate::{Fault, lua, rhai};
+use crate::{Fault, Source, lua, rhai};
 
 /// How much a call may do before it is stopped: a loop's round or a call in
 /// Lua, an operation in Rhai.
@@ -52,8 +53,8 @@ pub(crate) struct Script {
 }
 
 impl Script {
-    /// The rule `said` of the mod in `dir`.
-    pub(crate) fn of(dir: &Path, files: &Arc<Files>, said: SaidRule) -> Result<Script, Fault> {
+    /// The rule `said` of the mod `at`, whose files are `files`.
+    pub(crate) fn of(at: &Source, files: &Arc<Files>, said: SaidRule) -> Result<Script, Fault> {
         let file = said.script;
         let compile = match Path::new(&file).extension().and_then(|e| e.to_str()) {
             Some("lua" | "luau") => lua::compile,
@@ -64,7 +65,12 @@ impl Script {
         let settings = said.setting.into_iter().map(|s| s.kept(id)).collect::<Result<Vec<_>, _>>()?;
         let defaults = settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
         let this = this(said.on, Volume::Inf, &defaults, &State::default());
-        let compiled = compile(id, files, &file, &text_of(dir, &file)?, &this).map_err(Fault::Script)?;
+        // A script may be where [`Files`] does not look: the folder has it.
+        let text = match (files.own(&file), at) {
+            (None, Source::Folder(dir)) => text_of(dir, &file)?.into(),
+            (own, _) => Cow::Borrowed(own.unwrap_or_default()),
+        };
+        let compiled = compile(id, files, &file, &text, &this).map_err(Fault::Script)?;
         let has = |k: &HookKind| compiled.functions().contains(&k.name());
         let hooks: Vec<HookKind> = HookKind::ALL.iter().copied().filter(has).collect();
         if hooks.is_empty() {
@@ -126,7 +132,13 @@ impl Rule for Script {
     /// A call that fails leaves its state as it was and asks for nothing.
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
         let kind = hook.kind();
-        let known = Arc::new(Known { volume: cx.volume, save: cx.save.clone(), stands: cx.stands.to_vec() });
+        let known = Arc::new(Known {
+            volume: cx.volume,
+            save: cx.save.clone(),
+            party: cx.party.to_vec(),
+            stands: cx.stands.to_vec(),
+            config: cx.config().clone(),
+        });
         let done = view(hook)
             .map_err(|e| e.to_string())
             .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state), known));

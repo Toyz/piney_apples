@@ -117,6 +117,9 @@ pub struct Session {
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
+    /// Not the game's: what the rules have switched and set themselves, for
+    /// the program to keep ([`Session::take_rule_lines`]).
+    rule_lines: Vec<String>,
     /// Not the game's: how the rules want the frames drawn, and the stage
     /// and rules it was asked for ([`piney_rules::hook::Draw`]).
     looks: piney_render::Looks,
@@ -311,6 +314,7 @@ impl Session {
             hud: crate::mode::Hud::default(),
             wide: false,
             rules: piney_rules::Config::default(),
+            rule_lines: Vec::new(),
             looks: piney_render::Looks::default(),
             looks_asked: None,
             sys_frames: 0,
@@ -652,10 +656,7 @@ impl Session {
             }
             Stage::Area(a) => {
                 let frame = a.step(pad);
-                if self.god {
-                    a.revive_party();
-                    a.heal_party();
-                }
+                a.world_mut().keep_well(self.god);
                 let events = a.take_events();
                 change = self.world_events(events);
                 frame
@@ -769,6 +770,7 @@ impl Mode for Session {
         let raised = listening.finish();
         self.tell(&raised);
         self.tell_rules(&raised);
+        self.rules_set();
         frame
     }
 
