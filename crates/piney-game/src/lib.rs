@@ -611,15 +611,12 @@ impl App {
                 a.frame();
             }
             self.keep_rewind_state(Some(&f));
-            let mut picture = None;
             if let Some(renderer) = &mut self.renderer {
                 renderer.set_overlay(self.mode.archive());
                 renderer.render(&f);
-                let (w, h) = renderer.target_size();
-                picture = Some((w as u16, h as u16, renderer.read_back()));
             }
             if let Some(q) = &mut self.quit {
-                q.hold(picture, self.audio.as_ref());
+                q.hold(self.renderer.as_deref_mut(), self.audio.as_ref());
             }
             return;
         };
@@ -2451,8 +2448,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             // The prompt opened this frame: this picture held under it.
             if let Some(q) = prompt.as_mut() {
-                let (w, h) = renderer.target_size();
-                q.hold(Some((w as u16, h as u16, renderer.read_back())), None);
+                q.hold(Some(renderer.as_mut()), None);
             }
             record(renderer.as_ref(), f, mode.frame_rate(), &mut recorder, &mut since);
             ran = f + 1;

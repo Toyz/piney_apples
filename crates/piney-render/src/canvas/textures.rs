@@ -15,13 +15,15 @@ use crate::{Assets, Filter, Gpu, Upload, Wrap};
 /// What a texture is known by: a file's texture through a palette, or a
 /// run-time upload by its contents (the same line of text uploaded every
 /// frame is one texture); or the frame buffer: this frame's `n`-th copy of
-/// it ([`crate::TexRef::FrameBuffer`]), or the last frame's picture.
+/// it ([`crate::TexRef::FrameBuffer`]), the last frame's picture, or the one
+/// put aside ([`crate::TexRef::Kept`]).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TexKey {
     Ccs { file: String, texture: u32, clut: u32 },
     Upload(u64),
     Copy(usize),
     Previous,
+    Kept,
 }
 
 struct GpuTex {
@@ -91,6 +93,8 @@ pub struct Textures {
     copies: Vec<GpuTex>,
     /// The last frame's picture ([`TexKey::Previous`]), target-sized.
     previous: Option<GpuTex>,
+    /// The picture put aside ([`TexKey::Kept`]), as large as it was.
+    kept: Option<GpuTex>,
     /// Frames drawn, for the ages of what goes unused.
     frame_no: u64,
     /// What is drawn in textures' places; None while one is made, or cannot
@@ -138,6 +142,7 @@ impl Textures {
             white,
             copies: Vec::new(),
             previous: None,
+            kept: None,
             frame_no: 0,
             pictures: HashMap::new(),
             makers: None,
@@ -297,6 +302,7 @@ impl Textures {
         let tex = key.and_then(|key| match key {
             TexKey::Copy(n) => self.copies.get(*n),
             TexKey::Previous => self.previous.as_ref(),
+            TexKey::Kept => self.kept.as_ref(),
             _ => self.held.get(key).map(|t| self.picture(t).filter(|_| sampler >= SMOOTH).unwrap_or(t)),
         });
         &tex.unwrap_or(&self.white).groups[sampler]
@@ -324,6 +330,20 @@ impl Textures {
         let kept = self.previous.take().filter(|p| p.size() == size);
         let kept = kept.unwrap_or_else(|| copy_texture(gpu, &self.layout, &self.samplers, size));
         &self.previous.insert(kept).texture
+    }
+
+    /// Where a picture of `size` is put aside.
+    pub(super) fn keep(&mut self, gpu: &Gpu, size: (u32, u32)) -> &wgpu::Texture {
+        &self.kept.insert(copy_texture(gpu, &self.layout, &self.samplers, size)).texture
+    }
+
+    pub(super) fn keeps(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    /// The picture put aside gone.
+    pub(super) fn forget_kept(&mut self) {
+        self.kept = None;
     }
 
     /// Drop what came from the files, another disc's or stream's being read

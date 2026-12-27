@@ -218,12 +218,16 @@ impl Resolver<'_> {
 
     fn prim<'a>(&mut self, p: &'a Prim, steps: &mut Vec<Step<'a, Draw<'a>>>) {
         let texture = p.state.texture.as_ref();
+        if texture.is_some_and(|t| t.tex == TexRef::Kept) && !self.textures.keeps() {
+            return;
+        }
         let key = texture.and_then(|ts| match &ts.tex {
             TexRef::Ccs { file, texture, clut } => {
                 Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
             }
             TexRef::Upload(id) => self.uploads.get(id).cloned(),
             TexRef::PreviousFrame => Some(TexKey::Previous),
+            TexRef::Kept => Some(TexKey::Kept),
             copied => self.copy(copied, steps),
         });
         let size = match (&key, texture.map(|ts| &ts.tex)) {
@@ -273,7 +277,7 @@ impl Resolver<'_> {
     fn texture_size(&mut self, key: &TexKey) -> Option<(u32, u32)> {
         match key {
             TexKey::Copy(n) => self.copies.get(*n).map(|c| (c.width, c.height)),
-            TexKey::Previous => Some(self.size),
+            TexKey::Previous | TexKey::Kept => Some(self.size),
             _ => self.textures.size(self.gpu, self.assets, key),
         }
     }

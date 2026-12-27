@@ -3,7 +3,7 @@ title: The two renderers, Classic and Modern
 status: partial
 volumes: all
 covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, round::Sides, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer and rounder_characters settings rows, session::tests::two_renderers, session::tests::rounder, session::tests::frame_times
-worklog: 706, 716, 717, 769, 770, 771, 775, 776, 783
+worklog: 706, 716, 717, 769, 770, 771, 775, 776, 783, 803
 ---
 
 # The two renderers, Classic and Modern
@@ -44,6 +44,11 @@ same whoever worked its triangle out.
 The canvas's own buffers are kept from frame to frame: a copy's texture serves
 the next frame when its size is the same and the copy fills it, and all of a
 frame's shadow passes read one uniform buffer and one polygon buffer.
+
+`Renderer::keep` puts the finished picture aside, a copy on the graphics card,
+and frames draw it as `TexRef::Kept` until one does not. The quit prompt shows
+the game's picture under its window that way, at any render scale for the price
+of one sprite.
 
 A texture may have a player's picture in its place, or itself enlarged
 ([textures.md](textures.md)). The draw is resolved as ever, in the texture's

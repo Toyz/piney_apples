@@ -78,9 +78,13 @@ impl Frame {
     /// Whether a command samples the frame before this one as it was left
     /// ([`TexRef::PreviousFrame`]).
     pub fn reads_previous(&self) -> bool {
-        self.cmds.iter().any(
-            |c| matches!(c, Cmd::Prim(p) if p.state.texture.as_ref().is_some_and(|t| t.tex == TexRef::PreviousFrame)),
-        )
+        self.reads(&TexRef::PreviousFrame)
+    }
+
+    /// Whether a command draws `tex` over the screen.
+    pub(crate) fn reads(&self, tex: &TexRef) -> bool {
+        let reads = |p: &Prim| p.state.texture.as_ref().is_some_and(|t| t.tex == *tex);
+        self.cmds.iter().any(|c| matches!(c, Cmd::Prim(p) if reads(p)))
     }
 }
 
@@ -355,6 +359,10 @@ pub enum TexRef {
     /// declares it 512 x 512 and reads past row 447 into the next VRAM; here
     /// it ends at the frame buffer's last row.
     PreviousFrame,
+    /// Not the GS's: the picture [`Renderer::keep`](crate::Renderer::keep)
+    /// put aside, [`Frame::width`] x [`Frame::height`] whatever size it is
+    /// drawn at. Nothing is drawn when there is none.
+    Kept,
     /// The whole frame buffer as it is when this command starts drawing,
     /// resampled into a `width` x `height` texture as a context-2 GS strip
     /// draws it (`ccBufferSampling::MakePacket` with a texture of its own,

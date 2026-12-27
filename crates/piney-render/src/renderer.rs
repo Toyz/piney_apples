@@ -49,6 +49,12 @@ pub trait Renderer {
         self.canvas().target_size()
     }
 
+    /// The picture put aside, for the frames from here on to draw as
+    /// [`TexRef::Kept`](crate::TexRef::Kept) until one does not.
+    fn keep(&mut self) {
+        self.canvas_mut().keep();
+    }
+
     /// The picture as RGBA8 rows, top first; black on a lost device.
     fn read_back(&self) -> Vec<u8> {
         self.canvas().read_back()

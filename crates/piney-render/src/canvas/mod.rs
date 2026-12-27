@@ -139,6 +139,9 @@ impl Canvas {
         self.field_mode = frame.field_mode;
         self.wider = f32::from(frame.width) / f32::from(crate::SCREEN_WIDTH);
         let uploads = self.textures.take_uploads(&self.gpu, &frame.uploads);
+        if !frame.reads(&crate::TexRef::Kept) {
+            self.textures.forget_kept();
+        }
         let mut resolver = Resolver {
             gpu: &self.gpu,
             assets: &mut self.assets,
@@ -258,6 +261,18 @@ impl Canvas {
 
     pub fn picture(&self) -> Picture<'_> {
         Picture { view: &self.target.view, field_mode: self.field_mode, wider: self.wider }
+    }
+
+    /// The picture put aside, for the frames from here on to draw as
+    /// [`TexRef::Kept`](crate::TexRef::Kept); it goes with the first that
+    /// does not. It stays on the GPU: as an upload it would be up to 78 MB
+    /// for every one of them to copy and sum.
+    pub fn keep(&mut self) {
+        let (width, height) = self.target_size();
+        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        let to = self.textures.keep(&self.gpu, (width, height));
+        copy_region(&mut encoder, &self.target.color, to, 0, 0, width, height);
+        self.gpu.queue.submit([encoder.finish()]);
     }
 
     pub fn target_size(&self) -> (u32, u32) {

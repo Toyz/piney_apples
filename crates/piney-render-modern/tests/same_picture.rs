@@ -140,3 +140,39 @@ fn the_previous_frame_is_the_same_picture() {
     });
     assert!(apart(&classic, &modern) <= 1);
 }
+
+/// A picture put aside, drawn over the screen by later frames: the same to
+/// the byte at any scale, as long as each frame draws it.
+#[test]
+fn a_kept_picture_comes_back() {
+    let Some(mut both) = both() else { return };
+    let kept = TexState {
+        tex: TexRef::Kept,
+        func: TexFunc::Decal,
+        use_alpha: false,
+        filter: Filter::Nearest,
+        wrap: Wrap::Clamp,
+    };
+    let state = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, Some(kept)) };
+    for scale in [1, 2, 3] {
+        let half = 0.5 / scale as f32;
+        let v = |x, y| Vertex { x, y, u: x + half, v: y + half, rgba: Rgba::NEUTRAL, ..Default::default() };
+        let mut over = Frame::new();
+        over.cmds.push(prim(PrimKind::Sprite, false, &state, vec![v(0.0, 0.0), v(512.0, 448.0)]));
+        for g in &mut both {
+            g.set_scale(scale);
+            g.render(&everything());
+            let picture = g.read_back();
+            g.keep();
+            for _ in 0..3 {
+                g.render(&over);
+                assert!(g.read_back() == picture, "at scale {scale}");
+            }
+            // A frame without it, and it is gone: nothing is drawn.
+            g.render(&Frame::new());
+            let nothing = g.read_back();
+            g.render(&over);
+            assert!(g.read_back() == nothing);
+        }
+    }
+}

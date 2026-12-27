@@ -613,7 +613,7 @@ pub const TABLE: [Setting; 85] = [
         },
         I(0),
         "Frame rate cap",
-        "At most this many pictures a second. The game itself always runs at its own speed.",
+        "The most pictures a second the window shows. It adds none: the game makes 60 a second on the desktop and 30 in The World, as on the PS2.",
     )
     .flags(&[Flag::Takes("--fps-cap", "N")])
     .live(),

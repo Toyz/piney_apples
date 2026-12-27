@@ -86,7 +86,7 @@ impl Widen {
     /// texel coordinates count.
     fn texture(self, t: &mut TexState) -> Texels {
         match &mut t.tex {
-            TexRef::PreviousFrame => Texels::Picture,
+            TexRef::PreviousFrame | TexRef::Kept => Texels::Picture,
             TexRef::FrameBuffer { x: 0, width, .. } if *width == self.from => {
                 *width = self.to();
                 Texels::Picture
