@@ -24,7 +24,7 @@ use piney_render::TexRef;
 
 use crate::assets::{Assets, SceneFile};
 use crate::content::{self, Mail, ReMail, Rows};
-use crate::draw::anm::{Anm, Ctx, Instance, draw_model};
+use crate::draw::anm::{Anm, Ctx, Instance, draw_model, draw_model_with};
 use crate::draw::kanji::{Fonts, Kanji, Names, dec2sjis};
 use crate::draw::layers::{KANJI_LAYER, RES_LAYER, RESK_LAYER};
 use crate::draw::sprite::Sprite;
@@ -220,6 +220,8 @@ pub struct Mailer {
     info_alpha: u8,
     /// The sender's photo (`NowPhot`): a `PhotName` index and where.
     now_phot: Option<(usize, Vec3)>,
+    /// Not the game's: a mod's picture in its place.
+    own_phot: Option<String>,
     /// `Mailview`: its own ANM_xddphot0.
     mailview: Anm,
     /// The desktop's `mask` (kanji layer) and the mailer's `resmask`.
@@ -280,6 +282,7 @@ impl Mailer {
             res_kanji_alpha: [128; 2],
             info_alpha: 128,
             now_phot: None,
+            own_phot: None,
             mailview: Anm::new(),
             mask: Sprite::mask(KANJI_LAYER, curs.0.clone(), curs.1, 64),
             resmask: Sprite::mask(RES_LAYER, curs.0, curs.1, 300),
@@ -380,6 +383,7 @@ impl Mailer {
         self.alpha = 0;
         self.mailview = Anm::new();
         self.now_phot = None;
+        self.own_phot = None;
     }
 
     /// `MainMailer` (0x00408350). Returns -1 to leave.
@@ -523,13 +527,16 @@ impl Mailer {
     /// animation.
     fn set_phot(&mut self) {
         let Some(&m) = self.list.get(self.mail_no.max(0) as usize) else { return };
-        let from = row(&self.table, &self.port, m).from_no.max(0) as usize;
+        let mail = row(&self.table, &self.port, m);
+        let (from, own) = (mail.from_no.max(0) as usize, mail.own_photo.clone());
         self.now_phot = Some((from, self.phot_pos()));
+        self.own_phot = own;
     }
 
     /// `SetResPhot` (0x00409540): the player's photo, `CMP_xddphot01`.
     fn set_res_phot(&mut self) {
         self.now_phot = Some((0, self.phot_pos()));
+        self.own_phot = None;
     }
 
     fn phot_pos(&self) -> Vec3 {
@@ -1259,7 +1266,10 @@ impl Mailer {
         for &node in nodes {
             let Some(&model) = file.obj_model.get(&node) else { continue };
             let inst = Instance { object: node, model, world, alpha: tp };
-            draw_model(ctx, &view, file, &inst, 1.0, &rows);
+            match &self.own_phot {
+                Some(own) => draw_model_with(ctx, &view, file, &inst, own),
+                None => draw_model(ctx, &view, file, &inst, 1.0, &rows),
+            }
         }
     }
 

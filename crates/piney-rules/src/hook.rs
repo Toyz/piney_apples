@@ -475,7 +475,8 @@ impl Wearer {
 }
 
 /// A list of the field's menus is about to draw an item's name, as it does
-/// every frame. Action: [`crate::Action::Colour`]; with none, the game's.
+/// every frame. Actions: [`crate::Action::Colour`], [`crate::Action::Icon`];
+/// with none, the game's.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemNamed {
     /// The menu, by the game's number (docs/engine/field-ui.md, "Every menu

@@ -16,12 +16,11 @@ use piney_rules::{HookKind, Json};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, Flow, MENU_OPTION, MenuCtrl, SE_BACK, SE_BUZZ, SE_MOVE, SE_OK};
-use crate::menus::shop::icon_up;
 use crate::menus::{shop, trade};
-use crate::spr::{Grid, Obj, Spr};
+use crate::spr::Obj;
 use crate::tables::MenuList;
-use crate::talk;
 use crate::window::{SelectBox, disp_square, disp_square_sb};
+use crate::{icon, talk};
 
 /// The numbers such a menu goes by, past any of the game's. One that follows
 /// another takes the other number: the first closes, then it opens.
@@ -436,14 +435,8 @@ fn draw(m: &mut MenuCtrl, x: &Ctx, row: &Row, y: i32, [left, right]: [i32; 2]) {
     let from = left + if row.icon.is_some() { ICON } else { 0 };
     let fits = fitting(&row.text, |s| from + width(x, &line(x, s)) <= end);
     text(line(x, &row.text[..fits]), from);
-    if let Some(category) = row.icon {
-        let mut s = Spr::new(x.texts.volume, Obj::ItemIcon, 1);
-        s.set_grid(Grid::ITEM_ICONS);
-        s.rgb = [r, g, b];
-        s.set_alpha(alpha);
-        (s.dx, s.dy) = (from_int(left), from_int(y - icon_up(x.texts.volume)));
-        s.make_packet(x.texts.items.item_icon(category));
-        m.draws.push(Draw::Send(s.take()));
+    if let Some(icon) = &row.icon {
+        m.draws.push(icon::beside((x.texts.volume, &x.texts.items), icon, [left, y], [r, g, b], alpha));
     }
 }
 

@@ -777,7 +777,9 @@ pub struct VertexEdits {
     /// the frame buffer as [`TexRef::FrameBuffer`] says, copied when the
     /// model's command starts drawing (the game's
     /// `ccLayer::MakePacketDrawBuffTrans` copy into the texture the water
-    /// was given).
+    /// was given). A mod's own picture is laid whole over the part of its
+    /// texture the mesh has; until it is read, or where there is none, the
+    /// model is drawn as it is.
     pub tex: Option<TexRef>,
 }
 

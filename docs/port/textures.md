@@ -70,7 +70,8 @@ colours, `TEX_eud1bodyc1`, `TEX_eud1bodyc2` the variants. The export writes each
 out in full, and each can be replaced alone.
 
 A picture whose name is no texture's is not drawn by itself: a script of the mod can
-draw it on the screen ([screen.md](screen.md#a-picture)).
+draw it on the screen ([screen.md](screen.md#a-picture)) or have it as an icon, beside an
+item, a row or a mail ([icons.md](icons.md)).
 
 Where two mods have a picture for the same texture, the later in the order of
 their folders' names wins. Within one mod the picture for the very texture goes

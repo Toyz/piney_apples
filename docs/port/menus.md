@@ -60,7 +60,7 @@ A row is a text, or a table where it is more:
 | `text` | |
 | `right` | nothing. What stands at the window's right edge: a price, a count |
 | `help` | the menu's `text`. What the window at the foot of the screen says while the cursor is on the row |
-| `icon` | none. The picture the menus have beside an item of this category |
+| `icon` | none. The picture the menus have beside an item of this category, by its number, or one of the mod's own by its name ([icons.md](icons.md)) |
 | `grey` | `false`. Drawn grey, and OK on it only buzzes |
 | `value` | its `text`. What the answer has: any plain value, a number, a text or a table |
 

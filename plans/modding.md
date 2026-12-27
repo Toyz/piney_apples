@@ -58,8 +58,6 @@ to come, in the order it is built. One worklog entry a step.
    here, a step each:
    - a model of the mod's own, a `.glb` made in Blender, and `--export-models`, which
      writes the game's with their skeletons as `.glb` to begin from;
-   - pictures of a mod's own as **icons**: the sender's beside a mail, one on a row of a
-     menu or a shop, and the mod's own beside its name on the launcher's Rules page;
    - any other file of `DATA.BIN` in a mod's own version by its name (maps, animations).
 8. **Making one.** Scripts read again while the game runs; a mod begun from a template;
    the names for an editor's completion. What a script prints and where it fails shown
@@ -70,6 +68,10 @@ A step of its own beside these, done: **what a button is shown as**
 ([buttons.md](../docs/port/buttons.md)). A mod says, for each button of the pad, that it is
 shown as the key the player has for it, as words or as a picture of its own, and whether
 only while the keyboard or a pad is played with. The port brings no such mod.
+
+Another, done: **icons of a mod's own** ([icons.md](../docs/port/icons.md)): a mail's
+sender, an item on every page, a row of a menu, a line at the side of the screen, and the
+mod itself on the launcher's Rules page.
 
 Another, done: **voices for lines that have none** ([voices.md](../docs/port/voices.md)),
 asked for by a player for the people in the Root Towns. A recording for a line of text is

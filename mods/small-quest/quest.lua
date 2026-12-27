@@ -2,6 +2,8 @@
 -- are is in quests.toml; this is how they go.
 local place = require("lib/place")
 local QUESTS = read("quests.toml").quest
+-- Who writes: a picture in the folder textures.
+local STRANGER = "small-quest-stranger"
 
 -- `this.saved` is { n = which quest, step = "asked" or "solved" }.
 local function now()
@@ -16,6 +18,7 @@ function desktop_entered(e)
     deliver("quest " .. at.n, {
         title = quest.title,
         from = "???",
+        photo = STRANGER,
         text = string.format(quest.text, place.name(quest.words)),
     })
     this.saved = { n = at.n, step = "asked" }
@@ -46,6 +49,6 @@ end
 function mail_read(e)
     local quest, at = now()
     if not quest or at.step ~= "solved" then return end
-    deliver("thanks " .. at.n, { title = "Thank you", from = "???", text = quest.thanks })
+    deliver("thanks " .. at.n, { title = "Thank you", from = "???", photo = STRANGER, text = quest.thanks })
     this.saved = { n = at.n + 1 }
 end

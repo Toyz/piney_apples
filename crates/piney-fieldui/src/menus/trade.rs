@@ -1288,8 +1288,8 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             push_slot(x.texts.volume, &mut buf, &items.item_name(cat, id));
             let c = if m.exception_disp != 1 { 0 } else { 7 };
-            let rgb = names.colour(x, (cat, id), c);
-            (m.setting[1].rgb, m.item_icon.rgb, m.font.rgb) = (rgb, rgb, rgb);
+            let shown = names.shown(x, (cat, id), c);
+            (m.setting[1].rgb, m.item_icon.rgb, m.font.rgb) = (shown.rgb, shown.rgb, shown.rgb);
             m.setting[1].set_alpha(a);
             m.setting[1].dx = 52.0;
             m.setting[1].dy = y;
@@ -1297,7 +1297,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.item_icon.set_alpha(a);
             m.item_icon.dx = 36.0;
             m.item_icon.dy = sub(y, up);
-            m.item_icon.make_packet(items.item_icon(cat));
+            shown.beside(m, x, items.item_icon(cat));
             m.font.set_alpha(a);
             m.font.dx = 174.0;
             m.font.dy = from_int(144 + row * 20);
@@ -1328,8 +1328,8 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             push_slot(x.texts.volume, &mut buf, &items.item_name(cat, id));
             let c = if m.exception_disp != 2 { 0 } else { 7 };
-            let rgb = names.colour(x, (cat, id), c);
-            (m.setting[2].rgb, m.item_icon.rgb, m.font.rgb) = (rgb, rgb, rgb);
+            let shown = names.shown(x, (cat, id), c);
+            (m.setting[2].rgb, m.item_icon.rgb, m.font.rgb) = (shown.rgb, shown.rgb, shown.rgb);
             m.setting[2].set_alpha(a);
             m.setting[2].dx = 306.0;
             m.setting[2].dy = y;
@@ -1337,7 +1337,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.item_icon.set_alpha(a);
             m.item_icon.dx = 290.0;
             m.item_icon.dy = sub(y, up);
-            m.item_icon.make_packet(items.item_icon(cat));
+            shown.beside(m, x, items.item_icon(cat));
             m.font.set_alpha(a);
             m.font.dx = 428.0;
             m.font.dy = from_int(144 + row * 20);

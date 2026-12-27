@@ -5,7 +5,7 @@
 //! game starts; like the game's settings they wait while it runs. A Reset
 //! to defaults takes every rule's line out.
 
-use gpui::{AnyElement, ClickEvent, Context, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, ClickEvent, Context, ObjectFit, SharedString, div, img, prelude::*, px};
 use piney_rules::{Choice, Kind, Manifest, Setting, Value};
 
 use super::{Block, Focus, Launcher, Look, Target, Tone, banner, game_mode, panel, widgets};
@@ -42,6 +42,23 @@ fn rule_line(i: u8, m: &Manifest) -> String {
     sentence(m.about) + if m.cheat && !bundled { " A cheat." } else { "" }
 }
 
+/// Where `r` stands in the registry.
+fn place(all: &[&Manifest], r: &Manifest) -> Option<usize> {
+    all.iter().position(|a| a.id == r.id)
+}
+
+/// The rules the port brings, bundled and of its own mods, as places in the
+/// registry: those above the Cheats heading, and those under it, its own
+/// mods' first (Cheats in PERSONAL holds most of the others).
+fn ports_own(all: &[&Manifest]) -> (Vec<usize>, Vec<usize>) {
+    let shipped = piney_mods::shipped().iter().flat_map(|m| &m.rules).filter_map(|r| place(all, r));
+    let (mut cheats, shipped): (Vec<_>, Vec<_>) = shipped.partition(|i| all[*i].cheat);
+    let (more, mut rules): (Vec<_>, Vec<_>) = (0..piney_rules::bundled::ALL.len()).partition(|i| all[*i].cheat);
+    rules.extend(shipped);
+    cheats.extend(more);
+    (rules, cheats)
+}
+
 impl Launcher {
     /// The page's blocks, top to bottom.
     pub(super) fn rules_blocks(&self) -> Vec<Block> {
@@ -53,12 +70,9 @@ impl Launcher {
             let own = all[i].settings.len().min(usize::from(u8::MAX));
             b.extend((0..own as u8).map(|j| Block::RuleSetting(place, j)));
         };
-        let (cheats, rules): (Vec<_>, Vec<_>) = (0..piney_rules::bundled::ALL.len()).partition(|i| all[*i].cheat);
+        let (rules, cheats) = ports_own(&all);
         rules.into_iter().for_each(|i| rule(&mut b, i));
         b.push(Block::Cheats);
-        let place = |r: &&Manifest| all.iter().position(|a| a.id == r.id);
-        let shipped = piney_mods::shipped().iter().flat_map(|m| &m.rules);
-        shipped.filter_map(place).for_each(|i| rule(&mut b, i));
         cheats.into_iter().for_each(|i| rule(&mut b, i));
         b.push(Block::Mods);
         for (n, m) in (0..=u8::MAX).zip(piney_mods::loaded()) {
@@ -66,7 +80,7 @@ impl Launcher {
             if self.mods_off.contains(&m.id) {
                 continue;
             }
-            m.rules.iter().filter_map(place).for_each(|i| rule(&mut b, i));
+            m.rules.iter().filter_map(|r| place(&all, r)).for_each(|i| rule(&mut b, i));
         }
         b
     }
@@ -258,6 +272,10 @@ impl Launcher {
             )
             .when(!line.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(colour).child(line)))
             .children(brings.into_iter().filter(|b| b.0 && !off).map(|b| small(b.1.into())));
+        let icon = m.icon.clone().map(|path| {
+            let picture = img(path).size(px(40.)).flex_none().rounded_sm().object_fit(ObjectFit::Contain);
+            picture.when(off, |d| d.opacity(0.4))
+        });
         let t = Target::Mod(i);
         div()
             .flex()
@@ -267,6 +285,7 @@ impl Launcher {
             .px_4()
             .border_2()
             .border_color(if self.lit(t) { theme::focus() } else { theme::clear() })
+            .children(icon)
             .child(words)
             .child(self.switch(t, !off, self.game_free(), cx))
             .into_any_element()
@@ -370,5 +389,20 @@ mod tests {
             }
         }
         assert_eq!(sentence("done."), "Done.");
+    }
+
+    /// A mod the port brings stands by what its rule is, not among the cheats
+    /// for being a mod.
+    #[test]
+    fn only_cheats_are_under_the_cheats_heading() {
+        piney_mods::load_shipped();
+        let all: Vec<&Manifest> = piney_rules::all().iter().map(|r| r.manifest()).collect();
+        let (rules, cheats) = ports_own(&all);
+        assert!(rules.iter().all(|i| !all[*i].cheat) && cheats.iter().all(|i| all[*i].cheat));
+        assert_eq!(rules.last().map(|i| all[*i].name), Some("Cut scene models"));
+        assert_eq!(cheats.first().map(|i| all[*i].name), Some("Cheats in PERSONAL"));
+        let brought =
+            piney_rules::bundled::ALL.len() + piney_mods::shipped().iter().map(|m| m.rules.len()).sum::<usize>();
+        assert_eq!(rules.len() + cheats.len(), brought);
     }
 }

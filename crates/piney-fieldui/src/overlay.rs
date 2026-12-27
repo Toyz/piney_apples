@@ -5,12 +5,13 @@
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::kanji::{Fonts, Kt, Names, str_width};
+use piney_rules::menu::Icon;
 use piney_rules::screen::{Align, Drawing, Figure, Piece, Screen};
 
 use crate::ctrl::Draw;
+use crate::icon;
 use crate::items::ItemTables;
-use crate::menus::shop::icon_up;
-use crate::spr::{Grid, Obj, Packet, Spr};
+use crate::spr::{Obj, Packet, Spr};
 use crate::window::{BOTTOM, MIDDLE, TOP, set_type};
 
 /// What a rule's places and sizes are kept within: past any screen, and well
@@ -38,13 +39,8 @@ pub fn drawn(all: &[Drawing], set: Set) -> Vec<Draw> {
             Figure::Box(size) => out.push(Draw::Flat { at: at.map(|v| v as f32), size: kept(*size), rgba }),
             Figure::Window(size) => out.push(window(set.volume, at, kept(*size), rgba)),
             Figure::Icon(category) => {
-                let mut s = Spr::new(set.volume, Obj::ItemIcon, 1);
-                s.set_grid(Grid::ITEM_ICONS);
-                s.rgb = d.colour;
-                s.set_alpha(rgba[3].into());
-                (s.dx, s.dy) = (at[0] as f32, (at[1] - icon_up(set.volume)) as f32);
-                s.make_packet(set.items.item_icon(*category));
-                out.push(Draw::Send(s.take()));
+                let icon = Icon::Item(*category);
+                out.push(icon::beside((set.volume, set.items), &icon, at, d.colour, rgba[3].into()));
             }
             Figure::Picture(p) => {
                 let size = kept(p.size);

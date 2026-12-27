@@ -20,7 +20,8 @@ switch them on, and work the same way in every volume. A mod can also bring
 ([text.md](text.md)), and changes to the game's **tables**, the numbers and lists it
 is made of ([tables.md](tables.md)), with rules or without. And its rules can draw on
 the **screen** and rearrange the game's display ([screen.md](screen.md)), and ask the
-player something in **menus** of their own ([menus.md](menus.md)).
+player something in **menus** of their own ([menus.md](menus.md)). The small pictures beside
+mails, items and rows can be the mod's own too ([icons.md](icons.md)).
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -93,7 +94,8 @@ A folder `textures` beside it holds the mod's pictures
 ([textures.md](textures.md)), a folder `sounds` its recordings
 ([sounds.md](sounds.md)), a folder `text` its translations
 ([text.md](text.md)), a folder `tables` what it changes in the game's tables
-([tables.md](tables.md)). A mod has one `[[rule]]` or more, or none if it has
+([tables.md](tables.md)). A file `icon.png` is shown beside its name on the Rules page
+([icons.md](icons.md#the-mods)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders, or scripts for other mods to use:
 
 | in a `[[rule]]` | |
@@ -324,6 +326,7 @@ the log says so.
 | `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
 | `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
+| `icon(picture)` | `item_named` | this picture beside the name, one of the mod's own by its name or the game's for a category of items by its number ([icons.md](icons.md)) |
 | `infection(n)` | anywhere | the infection is `n`, 0 to 100; at `infection_moved` in the place of what it was going to be |
 | `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |
 | `push(on)` | `action_button` | the button counts as pushed on this frame (`true`) or as not (`false`) |
@@ -395,6 +398,7 @@ the log says so.
 | `stop_sound(name)` | anywhere | the recording of this name is not heard any more |
 | `show_button(button, how)` | anywhere | wherever the game shows this button of the pad, `"Cross"`, `"Circle"`, `"Square"`, `"Triangle"`, `"L1"`, `"R1"`, `"L2"` or `"R2"`, it is shown so from here on: `{ key = true }` as the key the player has for it, `{ text = "Act" }`, a picture, or `{}` for the game's own ([buttons.md](buttons.md)) |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
+| `note_icon(picture, text)` | anywhere | the same, with a picture before it, named as `icon`'s |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
 
@@ -423,7 +427,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 ## A mail
 
 **A mail** is `{ title, from, text }`, and may have `photo`, the sender's
-(below), `read = true` to come already read, `order` (`"last"`, `"first"`,
+(a number below, or the name of a picture of the mod's own: [icons.md](icons.md)), `read = true` to come already read, `order` (`"last"`, `"first"`,
 `{ before = n }` or `{ after = n }`, by the game's mail numbers) and up to two
 `replies`, each `{ title, from, text }`. `key` is the rule's own name for it; a
 mail with a key delivered before does not come twice. The text is broken into

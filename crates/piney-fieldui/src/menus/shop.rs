@@ -569,8 +569,8 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         let c = if m.exception_disp == 2 { 0 } else { 7 };
         let (cat, id) = split(code);
-        let rgb = names.colour(x, (cat, id), c);
-        (m.font.rgb, m.item_icon.rgb, m.setting[0].rgb) = (rgb, rgb, rgb);
+        let shown = names.shown(x, (cat, id), c);
+        (m.font.rgb, m.item_icon.rgb, m.setting[0].rgb) = (shown.rgb, shown.rgb, shown.rgb);
         m.font.set_alpha(a);
         m.font.dx = 187.0;
         m.font.dy = from_int(r * 20 + 112);
@@ -580,7 +580,7 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.item_icon.dx = 51.0;
         m.item_icon.dy = from_int(r * 20 + 112 - icon_up(x.texts.volume));
         let icon = x.texts.items.item_icon(cat);
-        m.item_icon.make_packet(icon);
+        shown.beside(m, x, icon);
         m.setting[0].set_alpha(a);
         m.setting[0].dx = 67.0;
         m.setting[0].dy = from_int(r * 20 + 112);
@@ -1186,15 +1186,15 @@ pub fn item_draw_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 (false, true) => 7,
                 (false, false) => 0,
             };
-            let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), c);
-            (m.setting[kanji].rgb, m.item_icon.rgb, m.font.rgb) = (rgb, rgb, rgb);
+            let shown = names.shown(x, (i32::from(it.cat), i32::from(it.id)), c);
+            (m.setting[kanji].rgb, m.item_icon.rgb, m.font.rgb) = (shown.rgb, shown.rgb, shown.rgb);
             m.setting[kanji].set_alpha(ka);
             m.item_icon.set_alpha(ka);
             m.font.set_alpha(ka);
             m.item_icon.dx = 51.0;
             m.item_icon.dy = from_int(y - icon_up(x.texts.volume));
             let icon = x.texts.items.item_icon(i32::from(it.cat));
-            m.item_icon.make_packet(icon);
+            shown.beside(m, x, icon);
             m.setting[kanji].dx = 67.0;
             m.setting[kanji].dy = from_int(y);
             m.setting[kanji].make_packet(row);

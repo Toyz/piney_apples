@@ -8,11 +8,12 @@ use piney_fieldui::ctrl::{MENU_PERSONAL_FIELD, MenuCtrl};
 use piney_fieldui::menus::own::MENUS;
 use piney_input::Buttons;
 use piney_rules::hook::{HookKind, MenuAnswered};
-use piney_rules::menu::{List, Menu, Row};
+use piney_rules::menu::{Icon, List, Menu, Row};
 use piney_rules::{Action, Cx, Hook, Json, Manifest, Rule, State};
 use serde_json::json;
 
 use super::no_cheese as nc;
+use super::own_icons::{FLASK, flasks, icons};
 use super::quick_slots::{down, menus, plays, until};
 use super::ride::new_game_in_field;
 use super::*;
@@ -41,7 +42,7 @@ fn row(text: &str, value: impl Into<serde_json::Value>) -> Row {
 /// Twelve rows, two more than the window has room for.
 fn first() -> Menu {
     let mut rows: Vec<Row> = (0..12).map(|n| row(&format!("Row {n}"), n)).collect();
-    rows[1] = Row { grey: true, right: "50%".into(), icon: Some(10), ..rows[1].clone() };
+    rows[1] = Row { grey: true, right: "50%".into(), icon: Some(Icon::Item(10)), ..rows[1].clone() };
     rows[2].value = Json::from(&json!("more"));
     let text = "A text that is too long for a line of the window at the foot of the screen.";
     Menu {
@@ -54,8 +55,13 @@ fn first() -> Menu {
     }
 }
 
+/// Two rows, a picture of a mod's own before the first and one of the game's
+/// before the other.
 fn second() -> Menu {
-    Menu { name: "second".into(), rows: vec![row("Yes", true), row("No", false)], ..Menu::default() }
+    let mut rows = vec![row("Yes", true), row("No", false)];
+    rows[0].icon = Some(Icon::Picture(FLASK.into()));
+    rows[1].icon = Some(Icon::Item(10));
+    Menu { name: "second".into(), rows, ..Menu::default() }
 }
 
 type Said = Vec<(String, serde_json::Value)>;
@@ -73,7 +79,12 @@ impl Rule for Asker {
             }
             Hook::MenuOpened(o) if o.menu == List::Personal.name() => {
                 let row = row("Ask, in more than 16 letters", "ask");
-                vec![Action::AddRow(Row { help: "The test's.".into(), icon: Some(10), right: "9".into(), ..row })]
+                vec![Action::AddRow(Row {
+                    help: "The test's.".into(),
+                    icon: Some(Icon::Item(10)),
+                    right: "9".into(),
+                    ..row
+                })]
             }
             Hook::MenuAnswered(MenuAnswered { menu, value, at }) => {
                 assert!(at.is_some());
@@ -153,6 +164,9 @@ fn a_rules_menus_answer_and_its_row_is_in_personal() {
         until(&mut s, &mut pad, "no second menu", |s| up(s, MENUS[1]));
         assert_eq!(said(&s), [("first".into(), json!("more"))], "{disc}");
         shot(&mut s, &format!("{disc}-second"));
+        let f = s.step(&Pad::default());
+        let [own, below] = [flasks(&f)[0], icons(&f)[0]];
+        assert_eq!([own[0], own[1] + 20, own[2], own[3] + 20], below, "{disc}: a row below");
         push(&mut s, &mut pad, cancel(v));
         until(&mut s, &mut pad, "it stays", plays);
         assert_eq!(said(&s)[1..], [("second".into(), json!(null))], "{disc}");

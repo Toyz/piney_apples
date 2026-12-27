@@ -243,6 +243,9 @@ impl Textures {
         if self.missing.contains(key) {
             return None;
         }
+        if let TexKey::Picture(name) = key {
+            return self.pictures.get(self.own.get(name)?)?.as_ref().map(GpuTex::size);
+        }
         let TexKey::Ccs { file, texture, clut } = key else { return None };
         let Some(img) = assets.image(file, *texture, *clut, self.smooth_far) else {
             tracing::warn!("gs: no texture {texture} / clut {clut} in {file}");

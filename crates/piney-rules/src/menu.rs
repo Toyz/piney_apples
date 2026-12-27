@@ -70,6 +70,15 @@ pub struct Speech {
     pub says: Vec<String>,
 }
 
+/// A picture beside a line of text, as large as the menus' own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Icon {
+    /// The one the menus have for an item of this category.
+    Item(i32),
+    /// A mod's own, by its name (docs/port/textures.md).
+    Picture(String),
+}
+
 /// A row of a list.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Row {
@@ -78,8 +87,8 @@ pub struct Row {
     pub right: String,
     /// In the window at the foot of the screen, while the cursor is on it.
     pub help: String,
-    /// The picture of an item's category before its text.
-    pub icon: Option<i32>,
+    /// Before its text.
+    pub icon: Option<Icon>,
     /// Drawn grey, and OK on it only buzzes.
     pub grey: bool,
     /// What the answer hands back.

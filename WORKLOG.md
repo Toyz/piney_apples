@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-825 entries: audio 67, battle 216, build 81, content 18, decomp 48, disc 10, engine 97, format 24, iop 4, render 177, save 42, script 96, test 333, tooling 108, ui 192, video 21, volumes 170, world 248. 245 entries still have open questions - [listed below](#still-open).
+826 entries: audio 67, battle 216, build 81, content 18, decomp 48, disc 10, engine 97, format 24, iop 4, render 178, save 42, script 97, test 333, tooling 108, ui 193, video 21, volumes 170, world 248. 246 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -837,9 +837,11 @@ The [reference](docs/README.md) says what is true now.
 | 823 | [What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) | 2026-12-27 | ui, script |
 | 824 | [Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) | 2026-12-27 | audio, script, tooling |
 | 825 | [The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) | 2026-12-27 | render, content, tooling |
+| 826 | [Icons of a mod's own](worklog/0826-icons-of-a-mod-s-own.md) | 2026-12-27 | ui, script, render |
 
 ## Still open
 
+- [826. Icons of a mod's own](worklog/0826-icons-of-a-mod-s-own.md) - whether players want a face of their own elsewhere too: beside a post on the board, or for Kite in an answer to a mail
 - [825. The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) - whether Tsukasa's model in the American discs' str3010e can stand for Quarantine's cwm5body, which needs hands of its...
 - [824. Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) - how a town sounds with several people's balloons voiced at once, which takes a mod with recordings to hear
 - [823. What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) - whether players want the caps in the look of the game's own buttons rather than a key's

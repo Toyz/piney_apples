@@ -10,7 +10,7 @@ use crate::air::Air;
 
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
-use crate::menu::{Menu, Row};
+use crate::menu::{Icon, Menu, Row};
 use crate::put::{Errand, Monster, Put, Traits, What};
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
@@ -66,6 +66,10 @@ pub enum Action {
     /// [`crate::hook::AreaNamed`]: the area's words. Of two rules' the later
     /// rule's holds.
     Colour([u8; 3]),
+    /// [`crate::hook::ItemNamed`]: this picture beside the name, as dark as
+    /// the name where the page greys it. A page that has none beside its
+    /// names shows none.
+    Icon(Icon),
     /// [`crate::hook::MapDrawn`]: the mark at this place of its `hidden`
     /// drawn on this frame's map all the same.
     Reveal(u32),
@@ -301,6 +305,11 @@ pub enum Note {
     /// A skill: its name and what it costs.
     Skill(i32),
     Text(String),
+    /// A text with a picture before it.
+    Pictured {
+        icon: Icon,
+        text: String,
+    },
 }
 
 /// A change to how the port draws a frame.

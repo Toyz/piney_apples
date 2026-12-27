@@ -16,7 +16,7 @@ use crate::areas;
 use crate::counters;
 use crate::drawing;
 use crate::foes;
-use crate::menus;
+use crate::menus::{self, Picked};
 use crate::placing;
 use crate::questions::Known;
 use crate::room::Room;
@@ -94,7 +94,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 82] = [
+pub(crate) const FUNCTIONS: [Function; 84] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -134,9 +134,13 @@ pub(crate) const FUNCTIONS: [Function; 82] = [
         place: false,
         action: |v| {
             let (key, m): (String, Mail) = of(v)?;
-            if !PHOTOS.contains(&m.photo) {
-                return Err(serde_json::Error::custom(format!("no photo {}: they are 0 to 29", m.photo)));
-            }
+            let (photo, picture) = match m.photo {
+                Photo::Game(n) if PHOTOS.contains(&n) => (n, None),
+                Photo::Game(n) => {
+                    return Err(serde_json::Error::custom(format!("no photo {n}: they are 0 to 29")));
+                }
+                Photo::Own(name) => (NOBODY, Some(name)),
+            };
             if m.replies.len() > 2 {
                 return Err(serde_json::Error::custom(format!("{} replies: a mail has at most 2", m.replies.len())));
             }
@@ -144,7 +148,8 @@ pub(crate) const FUNCTIONS: [Function; 82] = [
             let mail = MailText {
                 title: m.title,
                 from: m.from,
-                photo: m.photo,
+                photo,
+                picture,
                 lines: lines(&m.text),
                 replies: replies.collect(),
             };
@@ -177,6 +182,7 @@ pub(crate) const FUNCTIONS: [Function; 82] = [
         action: |v| of(v).map(|(name, instead)| Action::Look(Look::Model { name, instead })),
     },
     Function { name: "colour", takes: 1, place: false, action: |v| of(v).map(|(c,)| Action::Colour(c)) },
+    Function { name: "icon", takes: 1, place: false, action: |v| of::<(Picked,)>(v)?.0.icon().map(Action::Icon) },
     Function { name: "reveal", takes: 1, place: true, action: |v| of(v).map(|(place,)| Action::Reveal(place)) },
     Function { name: "infection", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Infection(n)) },
     Function { name: "experience", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Experience(n)) },
@@ -241,6 +247,15 @@ pub(crate) const FUNCTIONS: [Function; 82] = [
     Function { name: "call_grunty", takes: 1, place: false, action: |v| of(v).map(|(kind,)| Action::Grunty(kind)) },
     Function { name: "search", takes: 1, place: false, action: |v| of(v).map(|(what,)| Action::Search(what)) },
     Function { name: "note", takes: 1, place: false, action: |v| of(v).map(|(text,)| Action::Note(Note::Text(text))) },
+    Function {
+        name: "note_icon",
+        takes: 2,
+        place: false,
+        action: |v| {
+            let (icon, text): (Picked, String) = of(v)?;
+            Ok(Action::Note(Note::Pictured { icon: icon.icon()?, text }))
+        },
+    },
     Function {
         name: "note_item",
         takes: 3,
@@ -319,8 +334,8 @@ struct Mail {
     title: String,
     from: String,
     text: String,
-    #[serde(default = "nobody")]
-    photo: i32,
+    #[serde(default)]
+    photo: Photo,
     #[serde(default)]
     read: bool,
     #[serde(default)]
@@ -340,9 +355,21 @@ struct Answer {
 /// The senders' photos the desktop has (`CMP_xddphot01` to `30`).
 const PHOTOS: std::ops::Range<i32> = 0..30;
 
-/// The photo the games' anonymous mails have.
-fn nobody() -> i32 {
-    18
+/// The photo the games' anonymous mails have: that there is none.
+const NOBODY: i32 = 18;
+
+/// The sender's: one of the game's, or a picture of the mod's own.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a photo is a number or a picture's name")]
+enum Photo {
+    Game(i32),
+    Own(String),
+}
+
+impl Default for Photo {
+    fn default() -> Photo {
+        Photo::Game(NOBODY)
+    }
 }
 
 /// Where in the box: `"last"`, `"first"`, `{ before = 5 }`, `{ after = 5 }`.
@@ -412,7 +439,7 @@ mod tests {
     use piney_rules::Air;
     use piney_rules::area::Wish;
     use piney_rules::hook::{Button, Music, Sought};
-    use piney_rules::menu::{Menu, Page};
+    use piney_rules::menu::{Icon, Menu, Page};
     use piney_rules::put::{Errand, Monster, Person, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::sign::Shown;
@@ -435,6 +462,7 @@ mod tests {
             Action::Look(Look::Picture { .. }) => "picture",
             Action::Look(Look::Model { .. }) => "model",
             Action::Colour(_) => "colour",
+            Action::Icon(_) => "icon",
             Action::Reveal(_) => "reveal",
             Action::Infection(_) => "infection",
             Action::Experience(_) => "experience",
@@ -450,6 +478,7 @@ mod tests {
             Action::Grunty(_) => "call_grunty",
             Action::Search(_) => "search",
             Action::Note(Note::Text(_)) => "note",
+            Action::Note(Note::Pictured { .. }) => "note_icon",
             Action::Note(Note::Item(_)) => "note_item",
             Action::Note(Note::Skill(_)) => "note_skill",
             Action::NoWindow => "no_window",
@@ -480,7 +509,7 @@ mod tests {
             Action::Gold(_) => "give_gold",
             Action::Raise { .. } => "raise",
             Action::GiveWord(_) => "give_word",
-            Action::Offer { what: Note::Text(_), .. } => "offer",
+            Action::Offer { what: Note::Text(_) | Note::Pictured { .. }, .. } => "offer",
             Action::Offer { what: Note::Item(_), .. } => "offer_item",
             Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
             Action::Show(d) => match &d.what {
@@ -546,6 +575,8 @@ mod tests {
         let model = Look::Model { name: "ctu1body".into(), instead: "kite".into() };
         assert_eq!(does("model", json!(["ctu1body", "kite"])), Ok(Action::Look(model)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
+        assert_eq!(does("icon", json!([12])), Ok(Action::Icon(Icon::Item(12))));
+        assert_eq!(does("icon", json!(["blade"])), Ok(Action::Icon(Icon::Picture("blade".into()))));
         assert_eq!(does("reveal", json!([3])), Ok(Action::Reveal(3)));
         assert_eq!(does("infection", json!([99])), Ok(Action::Infection(99)));
         assert_eq!(does("experience", json!([260])), Ok(Action::Experience(260)));
@@ -554,6 +585,8 @@ mod tests {
         assert_eq!(does("list_area", json!([36])), Ok(Action::ListArea(36)));
         assert_eq!(does("no_window", json!([])), Ok(Action::NoWindow));
         assert_eq!(does("note", json!(["Hello"])), Ok(Action::Note(Note::Text("Hello".into()))));
+        let letter = Note::Pictured { icon: Icon::Picture("letter".into()), text: "Mail".into() };
+        assert_eq!(does("note_icon", json!(["letter", "Mail"])), Ok(Action::Note(letter)));
         let two = Carried { cat: 13, id: 4, count: 2 };
         assert_eq!(does("note_item", json!([13, 4, 2])), Ok(Action::Note(Note::Item(two))));
         assert_eq!(does("note_skill", json!([30])), Ok(Action::Note(Note::Skill(30))));

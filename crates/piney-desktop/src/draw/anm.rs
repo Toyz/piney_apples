@@ -6,7 +6,7 @@
 //! `F_Camera` records, applied when a step crosses a whole frame, and the
 //! draw with its per-mmat state.
 
-use piney_data::keyed::Keyed;
+use piney_data::keyed::{Keyed, SharedSync};
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3};
@@ -16,7 +16,7 @@ use piney_data::volume::Volume;
 use piney_data::vu0;
 use piney_render::{
     AlphaFail, AlphaTest, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Frame, Lights, MmatDraw, ModelDraw,
-    Scissor, TexFunc, TexParams, Wrap, ZTest,
+    Scissor, TexFunc, TexParams, TexRef, VertexEdits, Wrap, ZTest,
 };
 
 use crate::assets::{SceneFile, TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
@@ -510,7 +510,7 @@ impl Anm {
         }
         let rows = self.uv_rows(file);
         for inst in self.instances() {
-            let how = DrawHow { localtp: self.localtp, rows: &rows, zenable: self.zenable };
+            let how = DrawHow { localtp: self.localtp, rows: &rows, zenable: self.zenable, picture: None };
             draw_model_z(ctx, layer, &view, file, &inst, how);
         }
     }
@@ -540,7 +540,14 @@ pub fn draw_model_on(
     localtp: f32,
     rows: &HashMap<u32, [u8; 2]>,
 ) {
-    draw_model_z(ctx, layer, view, file, inst, DrawHow { localtp, rows, zenable: true });
+    draw_model_z(ctx, layer, view, file, inst, DrawHow { localtp, rows, zenable: true, picture: None });
+}
+
+/// Not the game's: [`draw_model`] with a mod's own picture whole on it, or as
+/// it is where there is none of that name.
+pub fn draw_model_with(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, picture: &str) {
+    let how = DrawHow { localtp: 1.0, rows: &HashMap::new(), zenable: true, picture: Some(picture) };
+    draw_model_z(ctx, BACK_LAYER, view, file, inst, how);
 }
 
 /// An animation's own part in how its models are drawn: its transparency,
@@ -551,11 +558,13 @@ struct DrawHow<'a> {
     localtp: f32,
     rows: &'a HashMap<u32, [u8; 2]>,
     zenable: bool,
+    /// Not the game's: a mod's own in its texture's place.
+    picture: Option<&'a str>,
 }
 
 /// [`draw_model_on`] with the depth test on or off.
 fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: &Instance, how: DrawHow) {
-    let DrawHow { localtp, rows, zenable } = how;
+    let DrawHow { localtp, rows, zenable, picture } = how;
     let tp = localtp * inst.alpha;
     if tp < MIN_TRANSPARENCY {
         return;
@@ -583,6 +592,11 @@ fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: 
     }
     let to_screen = view.to_screen(inst.world);
     let fog = ctx.fog_blend.map(|f| Fog { f: FOG_BLEND_F, colour: [f.colour[0], f.colour[1], f.colour[2]] });
+    // It is laid whole over the mesh, so what it is counted as is no matter.
+    let edits = picture.map(|name| {
+        let tex = Some(TexRef::Picture { name: name.to_string(), width: 256, height: 256 });
+        SharedSync::new(VertexEdits { tex, ..VertexEdits::default() })
+    });
     let make = |mmats: Vec<MmatDraw>| {
         Cmd::Model(Box::new(ModelDraw {
             file: file.stem.clone(),
@@ -606,7 +620,7 @@ fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: 
             morph: Vec::new(),
             reject_outside: true,
             div_z: piney_render::DIV_Z,
-            edits: None,
+            edits: edits.clone(),
             finer: None,
         }))
     };

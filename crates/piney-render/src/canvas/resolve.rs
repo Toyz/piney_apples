@@ -310,6 +310,7 @@ impl Resolver<'_> {
             TexRef::Ccs { file, texture, clut } => {
                 Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
             }
+            TexRef::Picture { name, .. } => Some(TexKey::Picture(name.clone())),
             _ => None,
         });
         for d in &m.mmats {

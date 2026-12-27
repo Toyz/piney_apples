@@ -39,7 +39,7 @@ mod view;
 mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -74,6 +74,12 @@ pub const TABLES: &str = "tables";
 /// The folder in it for shapes the game's models are drawn as.
 pub const MODELS: &str = "models";
 
+/// The picture of it, a PNG of at most [`ICON_SIDE`] a side and
+/// [`ICON_BYTES`].
+pub const ICON: &str = "icon.png";
+const ICON_SIDE: u32 = 512;
+const ICON_BYTES: u64 = 1 << 20;
+
 /// A mod of the mods folder, loaded or not.
 #[derive(Debug, Default)]
 pub struct Mod {
@@ -87,6 +93,8 @@ pub struct Mod {
     pub version: String,
     pub author: String,
     pub about: String,
+    /// Its [`ICON`], if it has one that will do.
+    pub icon: Option<PathBuf>,
     /// Its rules, in its manifest's order; none unless all of it is sound.
     pub rules: Vec<&'static Manifest>,
     /// Its folder of pictures for the game's textures (docs/port/textures.md),
@@ -222,12 +230,34 @@ impl Source {
         }
     }
 
+    /// The mod's picture; one that is too large, or none at all, is as
+    /// though it had none.
+    fn icon(&self) -> Option<PathBuf> {
+        let Source::Folder(dir) = self else { return None };
+        let path = dir.join(ICON);
+        let file = std::fs::File::open(&path).ok()?;
+        let fits = file.metadata().is_ok_and(|m| m.len() <= ICON_BYTES)
+            && png_size(file).is_some_and(|size| size.iter().all(|side| (1..=ICON_SIDE).contains(side)));
+        if !fits {
+            tracing::warn!("{}: no PNG of at most {ICON_SIDE} x {ICON_SIDE} and 1 MB", path.display());
+        }
+        fits.then_some(path)
+    }
+
     fn files(&self, id: String, needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
         match self {
             Source::Folder(dir) => Files::read(dir, id, needs),
             Source::Given(files) => Ok(Files::given(files, id)),
         }
     }
+}
+
+/// The width and the height a PNG begins with; None for another file.
+fn png_size(mut file: impl Read) -> Option<[u32; 2]> {
+    let mut head = [0; 24];
+    file.read_exact(&mut head).ok()?;
+    let side = |at: usize| u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
+    head.starts_with(b"\x89PNG\r\n\x1a\n").then(|| [side(16), side(20)])
 }
 
 /// A mod whose manifest is read and no more.
@@ -247,6 +277,7 @@ impl Reading {
                 (m.name, m.version) = (take(&mut said.name), take(&mut said.version));
                 (m.author, m.about) = (take(&mut said.author), take(&mut said.about));
                 m.id = said.id.take().unwrap_or(m.id);
+                m.icon = at.icon();
                 (Some(said), Some(at))
             }
             Err(fault) => {

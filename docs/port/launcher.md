@@ -646,10 +646,11 @@ rule is off its settings are quieter, and can be set all the same. They are the
 reads as it starts ([rules.md](rules.md)); a note says a change takes effect
 the next time a game starts. **Reset to defaults** (shown while any rule is
 set) takes every rule's line out. Like the game's settings the rows wait
-while a game runs. The page replaced the Gameplay rows Dungeons remember
+while a game runs. After the bundled rules is **Cut scene models**, a mod the
+port brings ([models.md](models.md#cut-scene-models)). The page replaced the Gameplay rows Dungeons remember
 and Helba's mail had in 0.1.13 and 0.1.14.
 
-Under **Cheats** is first **Cheats in PERSONAL**, the mod the port brings
+Under **Cheats** is first **Cheats in PERSONAL**, the other mod the port brings
 ([cheats.md](cheats.md)), then the bundled rules that make the game easier than
 it was made to be (`Manifest::cheat`), or harder: rows like the others. A mod's
 says "A cheat." in its line and stays with its mod.
@@ -657,7 +658,8 @@ says "A cheat." in its line and stays with its mod.
 Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
 read as the launcher starts: **Open mods folder**
 (`piney-apples-data/mods`, made when it is not there), then each mod with its
-name, version, author and line over its rules' rows. One that brings textures
+name, version, author and line over its rules' rows, and its picture beside them where
+it has one ([icons.md](icons.md#the-mods)). One that brings textures
 ([textures.md](textures.md)), sounds ([sounds.md](sounds.md)) or translations
 ([text.md](text.md)) says so in a line of its own. A mod that could not be
 loaded says "Not loaded:" and why in their place.

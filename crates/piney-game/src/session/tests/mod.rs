@@ -6498,6 +6498,7 @@ mod own_air;
 mod own_areas;
 mod own_counters;
 mod own_foes;
+mod own_icons;
 
 /// Foes, skills and equipment a mod has added to the tables.
 mod added_rows;

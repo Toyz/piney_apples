@@ -343,6 +343,8 @@ fn small_quest_is_played_to_its_end() {
     assert!([5, 23, 37].into_iter().all(|w| save.word(w)));
     let mail = b.mails().next().unwrap().1;
     assert_eq!(mail.lines[1..3], ["There is a field called", "#YQuiet Silent Fertile Land#W."]);
+    let sender = format!("../../mods/small-quest/textures/{}.png", mail.picture.as_ref().unwrap());
+    assert!(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(sender).is_file());
 
     let drink = |words, id| {
         let at = Some(Place::Field { area: AreaKey { server: 0, words, field: 0 } });
@@ -873,6 +875,24 @@ fn what_a_call_costs() {
             println!("{id} {name}: {:.0} us", start.elapsed().as_secs_f64() * 1e6 / 2000.0);
         }
     }
+}
+
+/// A mod's own picture is the PNG beside its manifest; one that is none, or
+/// too large, leaves the mod as it is without.
+#[test]
+fn a_mod_has_an_icon() {
+    let f = Folder::new();
+    let png = |w: u32, h: u32| piney_data::png::encode(w, h, &vec![255; (w * h * 4) as usize]);
+    for (id, icon) in [("a", None), ("b", Some(png(64, 64))), ("c", Some(png(513, 8))), ("d", Some(b"GIF89a".to_vec()))]
+    {
+        f.rule(id, "lua", "function draw() end");
+        if let Some(icon) = icon {
+            std::fs::write(f.0.join(id).join(ICON), icon).unwrap();
+        }
+    }
+    let mods = f.sound();
+    let icons: Vec<_> = mods.iter().map(|m| m.icon.clone()).collect();
+    assert_eq!(icons, [None, Some(f.0.join("b").join(ICON)), None, None]);
 }
 
 /// A mod made for pictures alone is sound, and what its player has written

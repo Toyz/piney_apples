@@ -19,7 +19,7 @@ pub use pictures::read_png;
 pub use resolve::{Call, Draw, Shape, Step, Written};
 pub use textures::{TexKey, Textures};
 
-use crate::{Assets, Figures, Frame, Gpu, GpuHeap, Looks, Memory, Picture, Pictures};
+use crate::{Assets, Cmd, Figures, Frame, Gpu, GpuHeap, Looks, Memory, ModelDraw, Picture, Pictures, TexRef};
 use pixel::{DEPTH_FORMAT, TARGET_FORMAT};
 use resolve::{FrameCopy, Resolver};
 
@@ -132,7 +132,22 @@ impl Canvas {
     /// What stands for `frame`'s models, to go with it into
     /// [`Canvas::steps`].
     pub fn dress(&mut self, frame: &Frame) -> Dressed {
-        self.wardrobe.dress(&mut self.assets, frame)
+        let mut dressed = self.wardrobe.dress(&mut self.assets, frame);
+        for (i, c) in frame.cmds.iter().enumerate() {
+            if let Cmd::Model(m) = c
+                && let Some(TexRef::Picture { name, .. }) = m.edits.as_ref().and_then(|e| e.tex.as_ref())
+            {
+                dressed.insert(i, vec![self.pictured(m, name)]);
+            }
+        }
+        dressed
+    }
+
+    /// `m` with the mods' own picture `name` on it, or as the game has it.
+    fn pictured(&mut self, m: &ModelDraw, name: &str) -> ModelDraw {
+        let there = self.textures.own_picture(&self.gpu, &self.assets, name);
+        let laid = there.then(|| pictures::laid(m, self.assets.file(&m.file)?.models.get(&m.model)?)).flatten();
+        laid.unwrap_or_else(|| ModelDraw { edits: None, ..m.clone() })
     }
 
     pub fn set_archive(&mut self, archive: Arc<Archive>) {

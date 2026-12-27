@@ -16,6 +16,7 @@ pub mod ctrl;
 pub mod dfcomp;
 pub mod disp;
 pub mod flute;
+mod icon;
 pub mod items;
 pub mod menus;
 pub mod message;

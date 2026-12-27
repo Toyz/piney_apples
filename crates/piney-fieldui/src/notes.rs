@@ -12,12 +12,14 @@ use piney_desktop::draw::kanji::{Kt, dec2sjis, str_width};
 use piney_desktop::draw::own;
 use piney_rules::Note;
 use piney_rules::hook::Button;
+use piney_rules::menu::Icon;
 
 use crate::chat_msg::window;
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
-use crate::menus::shop::icon_up;
+use crate::icon;
+use crate::items::ItemTables;
 use crate::names::Names;
-use crate::spr::{Grid, Obj, Spr};
+use crate::spr::{Obj, Spr};
 use crate::window::{BUTTONS, disp_button};
 
 /// How long a line stands, and how long it takes to come and to go.
@@ -54,7 +56,7 @@ const COL_GREY: usize = 0;
 pub struct Line {
     /// An offer's, and what its picture takes with the gap.
     button: Option<(Button, i32)>,
-    pub icon: Option<i32>,
+    pub icon: Option<Icon>,
     pub text: Vec<u8>,
     width: i32,
     rgb: [u8; 3],
@@ -67,6 +69,10 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     for note in x.save.rules.take_notes() {
         let lines = match note {
             Note::Text(s) => broken(&s, |s| text_width(x, s) <= WIDEST).map(Note::Text).collect(),
+            Note::Pictured { icon, text } => {
+                let mut icon = Some(icon);
+                broken(&text, |s| text_width(x, s) <= WIDEST).map(|text| pictured(icon.take(), text)).collect()
+            }
             other => vec![other],
         };
         for note in lines {
@@ -83,7 +89,7 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.notes.retain(|line| line.left > 0);
     let right = RIGHT + i32::from(m.margin);
     for (y, line) in (TOP..).step_by(STEP as usize).zip(&m.notes) {
-        draw(&mut m.draws, x.texts.volume, line, (right, y));
+        draw(&mut m.draws, (x.texts.volume, &x.texts.items), line, (right, y));
     }
 }
 
@@ -94,7 +100,7 @@ pub fn offers(m: &mut MenuCtrl, x: &mut Ctx) {
     let top = if m.row().is_some() { MENU_TOP } else { TOP };
     for (y, (press, what)) in (top..).step_by(STEP as usize).zip(m.offers.clone()) {
         let line = offered(m.menu, x, press, &what);
-        draw(&mut m.draws, x.texts.volume, &line, (right, y));
+        draw(&mut m.draws, (x.texts.volume, &x.texts.items), &line, (right, y));
     }
 }
 
@@ -162,6 +168,21 @@ fn offered(menu: i16, x: &mut Ctx, press: Button, what: &Note) -> Line {
     Line { button: Some((press, sign.unwrap_or(BUTTON))), left: FRAMES - COMES, ..line }
 }
 
+/// `text` under the picture `icon` where it has one.
+fn pictured(icon: Option<Icon>, text: String) -> Note {
+    match icon {
+        Some(icon) => Note::Pictured { icon, text },
+        None => Note::Text(text),
+    }
+}
+
+/// `text`, as much of it as a line has room for.
+fn cut<'a>(x: &Ctx, text: &'a str) -> &'a str {
+    let ends = text.char_indices().map(|(i, c)| i + c.len_utf8());
+    let fits = ends.rev().find(|&i| text_width(x, &text[..i]) <= WIDEST);
+    &text[..fits.unwrap_or(0)]
+}
+
 fn written(menu: i16, x: &mut Ctx, note: &Note) -> Line {
     let v = x.texts.volume;
     let names = x.save.names();
@@ -180,23 +201,19 @@ fn written(menu: i16, x: &mut Ctx, note: &Note) -> Line {
                 text.extend(own_words(v, v.region().pick(" x", "×")));
                 text.extend(dec2sjis(v, it.count, 2, 0));
             }
-            let rgb = Names::listed(x, menu).colour(x, (it.cat, it.id), COL_TEXT);
-            (Some(x.texts.items.item_icon(it.cat)), text, rgb)
+            let shown = Names::listed(x, menu).shown(x, (it.cat, it.id), COL_TEXT);
+            (Some(shown.icon.unwrap_or(Icon::Item(it.cat))), text, shown.rgb)
         }
-        Note::Text(s) => {
-            let mut s = s.clone();
-            while text_width(x, &s) > WIDEST {
-                s.pop();
-            }
-            (None, own_line(v, &s), row(COL_TEXT))
-        }
+        Note::Text(s) => (None, own_line(v, cut(x, s)), row(COL_TEXT)),
+        Note::Pictured { icon, text } => (Some(icon.clone()), own_line(v, cut(x, text)), row(COL_TEXT)),
     };
     Line { button: None, icon, width: wide(&text), text, rgb, left: FRAMES }
 }
 
 /// The text, its icon and the window behind them, sent in that order: the
 /// first sent is on top.
-fn draw(draws: &mut Vec<Draw>, volume: Volume, line: &Line, (right, y): (i32, i32)) {
+fn draw(draws: &mut Vec<Draw>, disc: (Volume, &ItemTables), line: &Line, (right, y): (i32, i32)) {
+    let (volume, _) = disc;
     let stood = FRAMES - line.left;
     let share = |of: i32| {
         of * i32::from(stood.min(COMES)) / i32::from(COMES) * i32::from(line.left.min(GOES)) / i32::from(GOES)
@@ -214,16 +231,9 @@ fn draw(draws: &mut Vec<Draw>, volume: Volume, line: &Line, (right, y): (i32, i3
         kt: Kt::SmallProportional,
     });
     let mut left = text;
-    if let Some(icon) = line.icon {
+    if let Some(icon) = &line.icon {
         left -= ICON;
-        let mut s = Spr::new(volume, Obj::ItemIcon, 1);
-        s.set_grid(Grid::ITEM_ICONS);
-        s.rgb = line.rgb;
-        s.set_alpha(share(128));
-        s.dx = left as f32;
-        s.dy = (y_in - icon_up(volume)) as f32;
-        s.make_packet(icon);
-        draws.push(Draw::Send(s.take()));
+        draws.push(icon::beside(disc, icon, [left, y_in], line.rgb, share(128)));
     }
     if let Some((button, wide)) = line.button {
         left -= wide;
@@ -264,10 +274,11 @@ mod tests {
             eprintln!("skipped: no tables");
             return;
         }
+        let items = ItemTables::of(volume, &piney_battle::Tables::of(volume));
         let alpha = |left: i16| {
             let line = Line { button: None, icon: None, text: b"Hi!".to_vec(), width: 24, rgb: [128; 3], left };
             let mut draws = Vec::new();
-            draw(&mut draws, volume, &line, (RIGHT, TOP));
+            draw(&mut draws, (volume, &items), &line, (RIGHT, TOP));
             let Some(Draw::Send(window)) = draws.pop() else { panic!("no window") };
             assert_eq!(window.len(), 6);
             window[0].rgba[3]
