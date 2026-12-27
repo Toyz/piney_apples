@@ -323,7 +323,8 @@ mod tests {
             let s = sentence(m.about);
             assert!(s.starts_with(|c: char| c.is_uppercase()) && s.ends_with('.'), "{s}");
             for s in m.settings {
-                assert!(s.label.starts_with(|c: char| c.is_uppercase()) && !s.help.is_empty(), "{}: {s:?}", m.id);
+                // A skill's name may begin with a number (2128 Drain).
+                assert!(!s.label.starts_with(char::is_lowercase) && !s.help.is_empty(), "{}: {s:?}", m.id);
             }
         }
         assert_eq!(sentence("done."), "Done.");
