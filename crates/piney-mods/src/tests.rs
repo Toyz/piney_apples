@@ -4,16 +4,19 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use piney_data::save::SaveData;
+use piney_data::save::{SaveData, bag, by_id, offset};
+use piney_data::store::has_tables;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::hook::{
-    AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, FightEnded, Map, MapDrawn, Mark, Member,
+    AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, FightEnded, ItemUsed, MailRead, Map, MapDrawn,
+    Mark, Member, Object, Place, Target, Thing,
 };
-use piney_rules::hook::{Object, Place, Thing};
-use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Volume};
+use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Stat, Volume};
 use serde_json::{Value, json};
 
 use super::*;
+use crate::actions::FUNCTIONS;
+use crate::questions::{Known, QUESTIONS};
 
 /// A mods folder of a test's own, gone with it.
 struct Folder(PathBuf);
@@ -71,7 +74,7 @@ fn examples() {
     ONCE.call_once(|| {
         let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"));
         let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
-        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper", "second-wind"]);
+        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper", "second-wind", "small-quest"]);
         for m in &mods {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
@@ -199,13 +202,160 @@ fn second_wind_heals_who_is_up_and_raises_if_told() {
     assert_eq!(cures(&["share 50".into(), "raise on".into()]), both);
 }
 
+/// The whole of the small quest: asked, too poor, solved in the starting
+/// blades, thanked.
+#[test]
+fn small_quest_is_played_to_its_end() {
+    let v = Volume::Inf;
+    if !has_tables(v) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    examples();
+    let (mut b, mut save) = (book("small_quest", &[]), SaveData::new());
+    init(&mut save);
+    let gold = by_id::spc_param(0) + offset::SPC_GOLD;
+    save.raise(0, Stat::MaxHp, 62);
+    save.set_i16(by_id::spc_param(0) + 0xd0, 0);
+    let hear = |b: &mut Book, save: &mut SaveData, hook: Hook| {
+        assert_eq!(b.hook(v, &hook, save), []);
+        b.settle(save);
+    };
+    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: true, areas: 2 }));
+    assert_eq!(b.mails().count(), 0);
+    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 }));
+    assert!([5, 23, 37].into_iter().all(|w| save.word(w)));
+    let mail = b.mails().next().unwrap().1;
+    assert_eq!(mail.lines[1..3], ["There is a field called", "#YQuiet Silent Fertile Land#W."]);
+
+    let drink = |words, id| {
+        let at = Some(Place::Field { area: AreaKey { server: 0, words, field: 0 } });
+        Hook::ItemUsed(ItemUsed { member: 0, item: Carried { cat: 10, id, count: 1 }, on: Some(Target::Member(0)), at })
+    };
+    let books = |save: &SaveData| bag::get_item_num(save, 0, 12, 0);
+    for elsewhere in [drink([5, 23, 36], 0), drink([5, 23, 37], 1)] {
+        hear(&mut b, &mut save, elsewhere);
+        assert_eq!((books(&save), b.take_notes().len()), (0, 0));
+    }
+    save.set_i32(gold, 299);
+    hear(&mut b, &mut save, drink([5, 23, 37], 0));
+    assert_eq!((books(&save), b.take_notes().len(), save.i32(gold)), (0, 1, 299));
+    save.set_i32(gold, 1000);
+    hear(&mut b, &mut save, drink([5, 23, 37], 0));
+    assert_eq!((books(&save), b.take_notes().len(), save.i32(gold)), (1, 2, 700));
+    assert_eq!(save.stat(0, Stat::MaxHp), 82, "in the blades he set out with");
+    hear(&mut b, &mut save, drink([5, 23, 37], 0));
+    assert_eq!((books(&save), save.i32(gold)), (1, 700), "once");
+    hear(&mut b, &mut save, Hook::MailRead(MailRead { mail: 4, port: None }));
+    assert_eq!(b.mails().count(), 2);
+}
+
+/// Each function and question is there in both languages, with as many values
+/// as it takes: a call with nothing for each value is refused by the function
+/// itself, or is no fault.
+#[test]
+fn both_languages_have_every_function() {
+    let takes = FUNCTIONS.iter().map(|f| (f.name, f.takes)).chain(QUESTIONS.iter().map(|q| (q.name, q.takes)));
+    for (name, takes) in takes {
+        let given = |nothing: &str| vec![nothing; takes].join(", ");
+        let lua = format!("function arrived(e) {name}({}) end", given("nil"));
+        let rhai = format!("fn arrived(e) {{ {name}({}); }}", given("()"));
+        for said in [
+            crate::lua::compile("t", "s.lua", &lua, &Value::Null),
+            crate::rhai::compile("t", "s.rhai", &rhai, &Value::Null),
+        ] {
+            let this = json!({ "saved": null, "run": null });
+            match said.unwrap().call("arrived", Value::Null, this, known().into()) {
+                Ok(_) => assert_eq!(takes, 0, "{name} takes nothing for a value"),
+                Err(why) => assert!(why.contains(&format!("{name}: ")), "{name}: {why}"),
+            }
+        }
+    }
+}
+
+/// What a script is given is the save's, and what it gives goes into it.
+#[test]
+fn a_script_asks_and_gives() {
+    let v = Volume::Qua;
+    if !has_tables(v) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let f = Folder::new();
+    f.rule(
+        "asks_and_gives",
+        "rhai",
+        "fn desktop_entered(e) {
+            let orca = character(2);
+            this.saved = #{
+                bag: bag(0), many: item_count(0, 13, 2), core: item_count(0, 15, 3), gold: gold(),
+                orca: [orca.address, orca.stats.max_hp, orca.worn], nobody: character(99) == (),
+                word: word(\"Quiet\"), text: word_text(23), none: word(\"Loud\") == (), held: has_word(5),
+                over: event_over(31),
+            };
+            give_item(2, 10, 0, 5); give_item(0, 15, 3, 1); take_item(0, 13, 2, 3); take_item(0, 13, 0, 9);
+            give_item(0, 15, 9999, 1); give_item(99, 10, 0, 1); give_item(0, 10, 0, -1);
+            give_gold(-90000); raise(2, \"fire\", 20); raise(2, \"max_hp\", 99999); raise(99, \"mind\", 1);
+            give_word(23); give_word(9999);
+        }",
+    )
+    .sound();
+    let mut save = SaveData::new();
+    init(&mut save);
+    let order = bag::category_order(v);
+    bag::add_item(&mut save, &order, 0, 13, 2, 4);
+    bag::add_item(&mut save, &order, 0, 15, 3, 2);
+    save.set_i32(by_id::spc_param(0) + offset::SPC_GOLD, 500);
+    save.set_word(5, true);
+    save.set_event_flag(31, piney_data::save::EVENT_DONE);
+    save.raise(2, Stat::MaxHp, 100);
+    save.set_party_member_flag(1 << 2);
+    let mut b = book("asks_and_gives", &[]);
+    assert_eq!(b.hook(v, &entered(), &mut save), []);
+    let said = saved(&b, "asks_and_gives");
+    let told = json!({
+        "bag": [{ "cat": 13, "id": 2, "count": 4 }], "many": 4, "core": 2, "gold": 500,
+        "orca": [true, 100, [{ "cat": 1, "id": 0 }]], "nobody": true, "word": 5, "text": "Silent", "none": true,
+        "held": true, "over": true,
+    });
+    assert_eq!(said, told);
+    let has = |save: &SaveData, who, cat, id| bag::get_item_num(save, who, cat, id);
+    assert_eq!((has(&save, 2, 10, 0), has(&save, 0, 15, 3), has(&save, 0, 13, 2)), (5, 3, 1));
+    assert_eq!((has(&save, 0, 10, 0), save.word(23)), (0, true));
+    assert_eq!(save.stat(2, Stat::Fire), 0, "with the next frame");
+    b.settle(&mut save);
+    assert_eq!((save.stat(2, Stat::Fire), save.stat(2, Stat::MaxHp)), (20, 9999));
+    assert_eq!(save.i32(by_id::spc_param(0) + offset::SPC_GOLD), 0);
+}
+
+/// Nothing to ask about.
+fn known() -> Known {
+    Known { volume: Volume::Inf, save: SaveData::new() }
+}
+
+/// Nobody has anything on and no list holds a thing, as in a new game.
+fn init(save: &mut SaveData) {
+    for who in 0..3 {
+        for slot in 0..6 {
+            save.set_i16(by_id::spc_param(who) + 0xc8 + 2 * slot, -1);
+        }
+        for k in 0..40 {
+            save.set_i16(by_id::item_list(who) + 4 * k, -1);
+            save.set_u8(by_id::item_list(who) + 4 * k + 2, 0xff);
+        }
+    }
+    let orca = by_id::spc_param(2);
+    save.set_i16(orca + 0xc8 + 8, 0);
+    save.set_i16(orca + 0xd8, 1);
+}
+
 /// The page modders read names every hook and every function.
 #[test]
 fn the_page_has_every_hook_and_function() {
     let page = include_str!("../../../docs/port/mods.md");
     let hooks = HookKind::ALL.iter().map(|k| k.name());
-    let functions = crate::actions::FUNCTIONS.iter().map(|f| f.name.to_string());
-    for name in hooks.chain(functions) {
+    let functions = FUNCTIONS.iter().map(|f| f.name).chain(QUESTIONS.iter().map(|q| q.name));
+    for name in hooks.chain(functions.map(str::to_string)) {
         assert!(page.contains(&format!("| `{name}")), "docs/port/mods.md has no row for {name}");
     }
 }
@@ -402,7 +552,10 @@ fn a_slip_is_placed() {
     let said = |ending: &str, text: &str| {
         let compile = if ending == "lua" { lua::compile } else { rhai::compile };
         let script = compile("a_slip", &format!("s.{ending}"), text, &this).map_err(|e| format!("compile: {e}"));
-        script.and_then(|s| s.call("desktop_entered", json!({ "first": true }), this.clone())).err().unwrap()
+        script
+            .and_then(|s| s.call("desktop_entered", json!({ "first": true }), this.clone(), known().into()))
+            .err()
+            .unwrap()
     };
     let e = said("lua", "function desktop_entered(e)\n  local x = e.last.part\nend");
     assert!(e.starts_with("s.lua:2: "), "{e}");

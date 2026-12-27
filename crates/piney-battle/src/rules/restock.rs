@@ -6,7 +6,7 @@
 //! 54 NPCs, the last ones in the save's extension). Japan's Vol. 1 (INFJ
 //! main 0x001739f0) restocks the lists and offers no pick of the town's.
 
-use piney_data::save::{SaveData, by_id, offset};
+use piney_data::save::{GOLD_MAX, SaveData, by_id, offset};
 use piney_data::tables::types::ItemList;
 use piney_data::tables::{battle, fieldui, newgame};
 use piney_data::volume::Volume;
@@ -15,8 +15,6 @@ use crate::rules::item::{add_item, category_order, del_item, get_item_num};
 
 /// A member's list holds this many before `SetSpcItemTown` sells.
 const KEPT: usize = 20;
-/// `spcParam[i].base.gold`'s cap.
-const GOLD_MAX: i32 = 9_999_999;
 /// The trades an NPC's default list restocks; the last slot is the
 /// town's own pick.
 const NPC_TRADES: usize = 15;

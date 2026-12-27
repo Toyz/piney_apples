@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802
+covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805
 ---
 
 # Mods
@@ -58,11 +58,12 @@ end
 3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
    and play.
 
-Four more are in the repository's [mods/](../../mods) folder, to read or to
+Five more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
-remembers, and writes mail) and **Second wind** (what happens in a fight, and
-the party healed after it).
+remembers, and writes mail) **Second wind** (what happens in a fight, and
+the party healed after it) and **Small quest** (a riddle by mail, an item used in
+the right place, and what is given for it).
 
 ## The manifest
 
@@ -175,6 +176,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `foe_drained` | a foe has been Data Drained | `foe`, `at`; `got`, the items, each `{ cat, id, count }` |
 | `foe_felled` | a foe has fallen: an enemy, or a boss for good | `foe`, `at` |
 | `item_got` | Kite has got an item | `item`, `{ cat, id, count }`; `from` (`"Chest"`, `"TrappedChest"`, `"Idol"`, a Gott statue, `"TimeStatue"`, `"Spring"`, `"Shop"`, `"Drop"`, `"Trade"`, `"Gift"`, `"Drain"`, `"Event"`); `at` |
+| `item_used` | an item has been used, by Kite or by a party member | `member`, 0 for Kite; `item`, `{ cat, id, count }`; `on`, the target it was used on, `{ what = "Member", value }` or `{ what = "Foe", boss, row }`, nothing on a thing; `at` |
 | `item_sold` | Kite has sold a shop some of an item | `item`, `{ cat, id, count }`; `price`, what a shop asks for one; `gold`, what he got; `at` |
 | `item_given` | Kite has given a party member an item | `member`, `item`, `at` |
 | `skill_learned` | a character has learned a skill | `member`, 0 for Kite; `skill`; `at` |
@@ -261,12 +263,36 @@ the log says so.
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
+| `give_item(member, cat, id, count)` | anywhere | so many of an item into a character's bag, 0 Kite's: 99 of a kind at most, nothing where the bag is full or the disc has no such item. Show it with `note_item`, if the player should see it |
+| `take_item(member, cat, id, count)` | anywhere | so many out of it, or none at all where there are fewer |
+| `give_gold(n)` | anywhere | Kite's gold up by `n`, or down for a number below 0 |
+| `raise(member, stat, n)` | anywhere | a character's own number up by `n` for good, or down: `"max_hp"`, `"max_sp"`, `"physical_attack"`, `"physical_defence"`, `"physical_accuracy"`, `"physical_evasion"`, the same four with `magical_`, `"earth"`, `"water"`, `"fire"`, `"wood"`, `"thunder"`, `"darkness"`, `"mind"` or `"body"` |
+| `give_word(n)` | anywhere | Kite has this keyword, by its number |
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds. It shows in The World, and one written before that waits; the last five are kept |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
+
+## What a script can ask
+
+At any hook a script can ask about the player's save, beside what `e` tells. The
+answer is of the moment the function began: what this call gives or takes is done
+once it is over.
+
+| function | the answer |
+| --- | --- |
+| `bag(member)` | what a character carries, a list of `{ cat, id, count }`, without the key items |
+| `item_count(member, cat, id)` | how many of an item they carry; `cat` 15 for a key item |
+| `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
+| `gold()` | Kite's gold |
+| `has_word(n)` | whether Kite has a keyword |
+| `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
+| `word_text(n)` | the other way round |
+| `event_over(n)` | whether an event of the story is over, by its number |
+
+## A mail
 
 **A mail** is `{ title, from, text }`, and may have `photo`, the sender's
 (below), `read = true` to come already read, `order` (`"last"`, `"first"`,
@@ -327,6 +353,8 @@ settings. A mod's rules are registered all or none (`register_all`).
   nothing more to do: the hooks are listed once, in `piney_rules::hook`.
 - **`actions.rs`** has a function for each `Action`; a new action without one
   does not build its test.
+- **`questions.rs`** has a function for each thing a script can ask, answered from a
+  copy of the save made for the call.
 - **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put
   back after a call that went well.
 - **`lua.rs`**, **`rhai.rs`** are the two languages behind one trait (`Compiled`).

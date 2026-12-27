@@ -2,8 +2,8 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, Member, StorageListed, ShopListed, Shop, Ware, TownsListed, MusicChosen, Music, ItemSold, Foe, FightBegan, FightEnded, MemberFell, MemberRevived, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, StoryEnded, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note), piney_rules::book (Book, Cure, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800, 801, 802
+covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, Character, Stat, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, Member, StorageListed, ShopListed, Shop, Ware, TownsListed, MusicChosen, Music, ItemSold, ItemUsed, Foe, FightBegan, FightEnded, MemberFell, MemberRevived, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, StoryEnded, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note), piney_rules::book (Book, Cure, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800, 801, 802, 805
 ---
 
 # Rule hooks
@@ -177,6 +177,7 @@ All take the mail actions, and those of any hook.
 | `FoeDrained` | `Drained` | the foe, and what the drain gave |
 | `ItemGot` | `GotItem`: into Kite's bag or his key items | the item with its count, and from where (`Source`: a chest, a trapped one, a statue, a spring, a shop, a drop, a trade, a gift, a drain, the story) |
 | `ItemSold` | `Sold`: out of Kite's bag to a merchant | the item with its count, what a shop asks for one, and the gold he got for all |
+| `ItemUsed` | `UsedItem`: an item used (`ccUseItemRequest`), by Kite or by a member | who; the item, a count of 1; on whom (`Target`: a member or a foe), none on a thing |
 | `ItemGiven` | `Gave`: a present to a member | who, and the item |
 | `SkillLearned` | `LearnedSkill` | who, and the skill's row |
 | `LevelGained` | `LevelUp` | who, and the level reached |
@@ -223,6 +224,11 @@ each one a function, or its tests do not build):
 | `Lead(id)` | any hook | the pad drives this character of the party, 0 Kite, and Kite follows and fights by the party's AI ([party-lead.md](party-lead.md)); taken before the next frame's tasks (`World::rules_lead`). Left undone in a town, in an event, for one who is down or not there. Kite is back by himself when an event begins, the one who leads falls or leaves, he mounts a Grunty, or the rule that asked is turned off |
 | `Heal { member, hp, sp }` | any hook | this one of the party, by the character's number, gets so much HP and SP back, up to the most they can have: `EntryAffect` 7 and 8 by no one, so the numbers fly as a healing's; taken before the next frame's tasks (`World::rules_party`). Left undone in a town, for one who is down or not there |
 | `Revive(id)` | any hook | this one of the party, who is down, is brought back as by a Resurrect (`EntryAffect` 20) |
+| `GiveItem { member, item }` | any hook | so many of an item into a character's bag, by the game's own `add_item`: 99 of a kind at most, nothing where the bag has no place or the disc no such item. No `ItemGot` tells of it |
+| `TakeItem { member, item }` | any hook | so many out of it (`del_item`), or none at all where it holds fewer |
+| `Gold(n)` | any hook | Kite's gold raised by so much, or lowered, kept in 0 to 9999999; before the next frame |
+| `Raise { member, stat, by }` | any hook | one of a character's lasting numbers (`Stat`: the 18 of `ccSpcParam` the books and levels raise) raised by so much, or lowered: 1 to 9999 for the most HP, 0 to 999 for the others; before the next frame |
+| `GiveWord(n)` | any hook | Kite has this keyword. Left undone for one the disc does not have |
 | `AskGrunty` | `FluteBlown` | the player is asked, by the list the later volumes' flute opens; its help line is the port's own words on a disc that has none. Cancel goes back to the key items |
 | `Grunty(kind)` | `FluteBlown` | the Grunty of that kind comes, unasked; left undone when none of that kind can |
 | `Search(what)` | `SaddleButton` | the Grunty looks for the nearest of these, whatever its kind, says so and takes Kite there, by the game's own search ([grunty-ride.md](../engine/grunty-ride.md#the-search-in-a-field)); with none about it says that. The stick, Triangle and standing still do what they do from Outbreak on |
@@ -241,9 +247,19 @@ chord was made with it. What a button does while it is down, turning the camera
 or zooming, it does from the first frame on. With no rule listening the pad is
 handed on untouched.
 
-The mail actions, `ListArea` and `Note` are carried out by the book itself at
-every hook; the others go back to the hook's point, and a point that takes none says in
+The mail actions, `ListArea`, `Note` and what is given or taken are carried out
+by the book itself at every hook; the others go back to the hook's point, and a point that takes none says in
 the log what it left undone (`Book::tell`).
+
+**Gold and stats wait for the next frame.** They are in a character's record
+(`ccSpcParam`), of which a frame of The World has a copy of its own
+(`Combat::load_records`) that it writes over the save's as it ends. The book keeps
+such a gift until `Book::settle`, before the next frame, wherever the game is. The
+bag and the keywords are in no such copy.
+
+`Cx::save` is the save as the hook finds it, to read; `Character::of` puts a
+character's record in plain words: level, experience, gold, the 18 numbers and what
+they have on.
 
 ## State
 

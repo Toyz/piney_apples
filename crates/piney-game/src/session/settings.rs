@@ -44,13 +44,14 @@ impl Session {
         }
     }
 
-    /// Not the game's: the rules' switches and settings, and `--voice`,
-    /// into every save state the stage holds (the title's demo keeps only
+    /// Not the game's: the rules' switches and settings, what they have given
+    /// since the last frame and `--voice`, into every save state the stage holds (the title's demo keeps only
     /// a book; its stream is told the voice as it starts).
     pub(super) fn configure_states(&mut self) {
         let (c, voice) = (&self.rules, self.options.voice);
         let set = |s: &mut SaveState| {
             s.rules.configure(c);
+            s.rules.settle(&mut s.save);
             s.voice = voice;
         };
         match &mut self.stage {

@@ -2,15 +2,15 @@
 //! (`piney-events`), as hooks: so a rule hears of a foe felled or an item got
 //! wherever the game does it, with no point of its own to be told from.
 
-use piney_events::{Event, Foe as Raised, Item};
+use piney_events::{Event, Foe as Raised, Item, On};
 
 use crate::hook::{
     Carried, FightBegan, FightEnded, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, ItemSold,
-    LevelGained, Member, MemberFell, MemberRevived, Place, ProtectBroken, SkillLearned, StoryEnded,
+    ItemUsed, LevelGained, Member, MemberFell, MemberRevived, Place, ProtectBroken, SkillLearned, StoryEnded, Target,
 };
 
 /// The hooks [`hook`] makes.
-pub const HOOKS: [HookKind; 14] = [
+pub const HOOKS: [HookKind; 15] = [
     HookKind::FightBegan,
     HookKind::FightEnded,
     HookKind::MemberFell,
@@ -21,6 +21,7 @@ pub const HOOKS: [HookKind; 14] = [
     HookKind::FoeDrained,
     HookKind::ItemGot,
     HookKind::ItemSold,
+    HookKind::ItemUsed,
     HookKind::ItemGiven,
     HookKind::SkillLearned,
     HookKind::LevelGained,
@@ -50,6 +51,16 @@ pub fn hook(event: &Event, at: Option<Place>, party: &[Member]) -> Option<Hook> 
         }
         Event::GotItem { item, n, from } => Hook::ItemGot(ItemGot { item: so_many(item, n), from, at }),
         Event::Sold { item, n, price, gold } => Hook::ItemSold(ItemSold { item: so_many(item, n), price, gold, at }),
+        Event::UsedItem { member, item, on } => {
+            let on = on.map(|on| match on {
+                On::Member(id) => Target::Member(id.into()),
+                On::Foe(foe) => {
+                    let Foe { boss, row } = foe.into();
+                    Target::Foe { boss, row }
+                }
+            });
+            Hook::ItemUsed(ItemUsed { member: member.into(), item: so_many(item, 1), on, at })
+        }
         Event::Gave { member, item } => {
             Hook::ItemGiven(ItemGiven { member: member.into(), item: so_many(item, 1), at })
         }
@@ -98,6 +109,7 @@ mod tests {
             Event::Drained { foe, got: vec![item] },
             Event::GotItem { item, n: 2, from: Source::Chest },
             Event::Sold { item, n: 3, price: 100, gold: 150 },
+            Event::UsedItem { member: 0, item, on: Some(On::Foe(foe)) },
             Event::Gave { member: 1, item },
             Event::LearnedSkill { member: 0, skill: 7 },
             Event::LevelUp { member: 0, level: 9 },
@@ -108,6 +120,9 @@ mod tests {
         assert_eq!(made.iter().map(Hook::kind).collect::<Vec<_>>(), HOOKS);
         let two = Carried { cat: 13, id: 2, count: 2 };
         assert!(made.contains(&Hook::ItemGot(ItemGot { item: two, from: Source::Chest, at: None })));
+        let on = Some(Target::Foe { boss: true, row: 3 });
+        let one = Carried { count: 1, ..two };
+        assert!(made.contains(&Hook::ItemUsed(ItemUsed { member: 0, item: one, on, at: None })));
         assert!(made.contains(&Hook::FoeFelled(FoeFelled { foe: Foe { boss: true, row: 3 }, at: None })));
     }
 }

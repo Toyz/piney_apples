@@ -1,7 +1,7 @@
 //! What a script can do: a function for each of the rules' actions, the same
 //! in both languages, called with plain values. The action is noted down and
 //! handed over once the hook's function is done, so one that fails halfway
-//! does nothing.
+//! does nothing. What it can ask is in [`crate::questions`].
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
 
+use crate::questions::Known;
 use crate::room::Room;
 
 /// How many actions a call may ask for.
@@ -25,9 +26,16 @@ pub(crate) struct Asked {
     actions: Vec<Action>,
     /// What it may still hand over.
     pub room: Room,
+    /// What it may ask about; None while no hook's function runs.
+    pub known: Option<Arc<Known>>,
 }
 
 impl Noted {
+    /// A call begins, which may ask about this.
+    pub fn begin(&self, known: Arc<Known>) {
+        *self.held() = Asked { known: Some(known), ..Asked::default() };
+    }
+
     /// Held while a value is turned into a plain one, which runs nothing of
     /// the script.
     pub fn held(&self) -> MutexGuard<'_, Asked> {
@@ -73,7 +81,10 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 35] = [
+/// The most values a function or a question takes.
+pub(crate) const VALUES: usize = 4;
+
+pub(crate) const FUNCTIONS: [Function; 40] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -142,6 +153,26 @@ pub(crate) const FUNCTIONS: [Function; 35] = [
         place: false,
         action: |v| of(v).map(|(member, hp, sp)| Action::Heal { member, hp, sp }),
     },
+    Function {
+        name: "give_item",
+        takes: 4,
+        place: false,
+        action: |v| of(v).map(|(member, cat, id, count)| Action::GiveItem { member, item: Carried { cat, id, count } }),
+    },
+    Function {
+        name: "take_item",
+        takes: 4,
+        place: false,
+        action: |v| of(v).map(|(member, cat, id, count)| Action::TakeItem { member, item: Carried { cat, id, count } }),
+    },
+    Function { name: "give_gold", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Gold(n)) },
+    Function {
+        name: "raise",
+        takes: 3,
+        place: false,
+        action: |v| of(v).map(|(member, stat, by)| Action::Raise { member, stat, by }),
+    },
+    Function { name: "give_word", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::GiveWord(n)) },
     Function { name: "revive", takes: 1, place: false, action: |v| of(v).map(|(id,)| Action::Revive(id)) },
     Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
@@ -306,6 +337,7 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use piney_rules::Stat;
     use piney_rules::hook::{Button, Music, Sought};
     use serde_json::json;
 
@@ -347,6 +379,11 @@ mod tests {
             Action::Lead(_) => "lead",
             Action::Heal { .. } => "heal",
             Action::Revive(_) => "revive",
+            Action::GiveItem { .. } => "give_item",
+            Action::TakeItem { .. } => "take_item",
+            Action::Gold(_) => "give_gold",
+            Action::Raise { .. } => "raise",
+            Action::GiveWord(_) => "give_word",
             Action::Offer { what: Note::Text(_), .. } => "offer",
             Action::Offer { what: Note::Item(_), .. } => "offer_item",
             Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
@@ -395,6 +432,14 @@ mod tests {
         assert_eq!(does("use_skill", json!([30])), Ok(Action::UseSkill(30)));
         assert_eq!(does("unasked", json!([])), Ok(Action::Unasked));
         assert_eq!(does("lead", json!([3])), Ok(Action::Lead(3)));
+        let potion = Carried { cat: 10, id: 0, count: 3 };
+        assert_eq!(does("give_item", json!([2, 10, 0, 3])), Ok(Action::GiveItem { member: 2, item: potion }));
+        assert_eq!(does("take_item", json!([0, 10, 0, 3])), Ok(Action::TakeItem { member: 0, item: potion }));
+        assert_eq!(does("give_gold", json!([-500])), Ok(Action::Gold(-500)));
+        let raised = Action::Raise { member: 1, stat: Stat::PhysicalAttack, by: 10 };
+        assert_eq!(does("raise", json!([1, "physical_attack", 10])), Ok(raised));
+        assert!(does("raise", json!([1, "luck", 10])).unwrap_err().contains("unknown variant `luck`"));
+        assert_eq!(does("give_word", json!([12])), Ok(Action::GiveWord(12)));
         assert_eq!(does("heal", json!([0, 30, 5])), Ok(Action::Heal { member: 0, hp: 30, sp: 5 }));
         assert_eq!(does("revive", json!([1])), Ok(Action::Revive(1)));
         let offer = |press, what| Ok(Action::Offer { press, what });

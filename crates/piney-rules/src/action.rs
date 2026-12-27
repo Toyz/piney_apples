@@ -2,6 +2,7 @@
 //! hook's point. An action a hook does not take is left undone with a
 //! warning in the log (docs/port/rules.md lists which hook takes which).
 
+use piney_data::save::Stat;
 use serde::{Deserialize, Serialize};
 
 use crate::hook::{Button, Carried, Music, Sought, Ware};
@@ -122,6 +123,21 @@ pub enum Action {
     /// Any hook: this one of the party, who is down, is brought back as by a
     /// Resurrect. Not in a town.
     Revive(i32),
+    /// Any hook: `count` of an item into a character's bag, 0 Kite's, as all
+    /// that is got goes into it: 99 of a kind at most, and nothing where the
+    /// bag has no place. No [`crate::hook::ItemGot`] tells of it.
+    GiveItem { member: i32, item: Carried },
+    /// Any hook: `count` of an item out of a character's bag, or none at all
+    /// where it holds fewer.
+    TakeItem { member: i32, item: Carried },
+    /// Any hook: Kite's gold raised by so much, or lowered, 0 to 9999999.
+    Gold(i32),
+    /// Any hook: one of a character's lasting numbers raised by so much, or
+    /// lowered, as the books raise them.
+    Raise { member: i32, stat: Stat, by: i32 },
+    /// Any hook: Kite has this keyword, by its number in
+    /// [`crate::hook::AreaKey::words`]. Left undone for one the disc has not.
+    GiveWord(i32),
 }
 
 /// What a line at the side of the screen says.

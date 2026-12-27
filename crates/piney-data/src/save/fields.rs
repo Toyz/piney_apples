@@ -5,6 +5,8 @@
 //! addresses, the towns of Other Servers, the keywords held, the clear
 //! flag). Each writes only its own bytes (docs/formats/save.md).
 
+use serde::{Deserialize, Serialize};
+
 use super::{SaveData, offset};
 
 /// A character's item list holds 40 `ccItemList`, the storage
@@ -28,6 +30,71 @@ pub struct Held {
     pub id: i16,
     pub count: i8,
 }
+
+/// What a character's record (`ccSpcParam`) holds of them for good: the most
+/// HP and SP they can have, then the sixteen of `ccCharParamElement`, in the
+/// record's order. The equipment and an effect of a fight come on top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stat {
+    MaxHp,
+    MaxSp,
+    PhysicalAttack,
+    PhysicalDefence,
+    PhysicalAccuracy,
+    PhysicalEvasion,
+    MagicalAttack,
+    MagicalDefence,
+    MagicalAccuracy,
+    MagicalEvasion,
+    Earth,
+    Water,
+    Fire,
+    Wood,
+    Thunder,
+    Darkness,
+    Mind,
+    Body,
+}
+
+impl Stat {
+    pub const ALL: [Stat; 18] = [
+        Stat::MaxHp,
+        Stat::MaxSp,
+        Stat::PhysicalAttack,
+        Stat::PhysicalDefence,
+        Stat::PhysicalAccuracy,
+        Stat::PhysicalEvasion,
+        Stat::MagicalAttack,
+        Stat::MagicalDefence,
+        Stat::MagicalAccuracy,
+        Stat::MagicalEvasion,
+        Stat::Earth,
+        Stat::Water,
+        Stat::Fire,
+        Stat::Wood,
+        Stat::Thunder,
+        Stat::Darkness,
+        Stat::Mind,
+        Stat::Body,
+    ];
+
+    /// Its short in the record: they lie one after another from `maxHP` on.
+    fn at(self) -> usize {
+        0x24 + 2 * self as usize
+    }
+
+    /// What it may be, as the books and the levels hold it.
+    fn range(self) -> std::ops::RangeInclusive<i32> {
+        match self {
+            Stat::MaxHp => 1..=9999,
+            _ => 0..=999,
+        }
+    }
+}
+
+/// The most gold a character holds.
+pub const GOLD_MAX: i32 = 9_999_999;
 
 /// An item list of the save.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,6 +128,18 @@ impl SaveData {
 
     pub fn set_play_time(&mut self, frames: i32) {
         self.set_i32(offset::PLAY_TIME, frames);
+    }
+
+    /// One of character `id`'s lasting numbers.
+    pub fn stat(&self, id: usize, stat: Stat) -> i32 {
+        self.i16(super::by_id::spc_param(id) + stat.at()).into()
+    }
+
+    /// The same raised by `n`, or lowered, as far as it goes.
+    pub fn raise(&mut self, id: usize, stat: Stat, n: i32) {
+        let range = stat.range();
+        let v = self.stat(id, stat).saturating_add(n).clamp(*range.start(), *range.end());
+        self.set_i16(super::by_id::spc_param(id) + stat.at(), v as i16);
     }
 
     /// `plcol`: Kite wears the bracelet (Data Drain).

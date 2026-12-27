@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use piney_data::area::AreaTables;
-use piney_data::save::SaveData;
+use piney_data::save::{GOLD_MAX, KEY_ITEMS, SaveData, Stat, bag, by_id, offset};
 use piney_data::store::Table;
 use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note};
 use crate::haven::Beside;
-use crate::hook::{Hook, HookKind};
+use crate::hook::{Carried, Hook, HookKind};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::{Config, Cx, Rule, sidecar};
 
@@ -29,6 +29,23 @@ fn list_area(volume: Volume, n: i32, save: &mut SaveData) {
         save.set_gate_list(area.server, code);
         let words = tables.word_ids(area).into_iter().flatten().filter_map(|w| usize::try_from(w).ok());
         words.for_each(|w| save.set_word(w, true));
+    }
+}
+
+/// [`Action::GiveItem`] and [`Action::TakeItem`], by the game's own hands.
+/// An item the disc does not have is dropped as the bag is put in order; a key
+/// item's number has no such check, and is held to the list's length here.
+fn hand(volume: Volume, save: &mut SaveData, member: i32, item: Carried, give: bool) {
+    let Carried { cat, id, count } = item;
+    let there = usize::try_from(member).is_ok_and(|m| m < volume.characters());
+    let listed = cat != bag::IMPORTANT || (0..KEY_ITEMS as i32).contains(&id);
+    if !there || !listed || id < 0 || count < 1 {
+        return;
+    }
+    if give {
+        bag::add_item(save, &bag::category_order(volume), member, cat, id, count);
+    } else if bag::get_item_num(save, member, cat, id) >= count {
+        bag::del_item(save, member, cat, id, count);
     }
 }
 
@@ -149,6 +166,8 @@ pub struct Book {
     lead: Lead,
     /// The healings asked for and not taken yet.
     cures: Vec<Cure>,
+    /// What goes into characters' records with the next frame.
+    gains: Vec<Gain>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
@@ -169,6 +188,15 @@ pub enum Cure {
     Revive(i32),
 }
 
+/// A change of a character's record a rule asked for. A frame of The World
+/// works on records of its own and writes them back at its end, so it waits
+/// for the next one's beginning ([`Book::settle`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Gain {
+    Gold(i32),
+    Stat { member: usize, stat: Stat, by: i32 },
+}
+
 /// The lines kept for the side of the screen while nothing draws them.
 const NOTES: usize = 5;
 
@@ -180,6 +208,20 @@ impl Book {
             let on = |id: &String| crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()));
             if self.lead.by.take_if(|id| !on(id)).is_some() {
                 self.lead.asked = Some(0);
+            }
+        }
+    }
+
+    /// The gold and the lasting numbers the rules have given since the last
+    /// call, put into the save: before each frame, wherever the game is.
+    pub fn settle(&mut self, save: &mut SaveData) {
+        for gain in self.gains.drain(..) {
+            match gain {
+                Gain::Gold(n) => {
+                    let at = by_id::spc_param(0) + offset::SPC_GOLD;
+                    save.set_i32(at, save.i32(at).saturating_add(n).clamp(0, GOLD_MAX));
+                }
+                Gain::Stat { member, stat, by } => save.raise(member, stat, by),
             }
         }
     }
@@ -245,7 +287,7 @@ impl Book {
         let mut out = Vec::new();
         for rule in rules {
             let m = rule.manifest();
-            let cx = Cx { volume, on: self.config.is_on(m), manifest: m, config: &self.config };
+            let cx = Cx { volume, on: self.config.is_on(m), save, manifest: m, config: &self.config };
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
             for a in actions {
@@ -253,6 +295,11 @@ impl Book {
                     Some(Action::Note(n)) => self.write(n),
                     Some(Action::Heal { member, hp, sp }) => self.cures.push(Cure::Heal { member, hp, sp }),
                     Some(Action::Revive(member)) => self.cures.push(Cure::Revive(member)),
+                    Some(Action::Gold(n)) => self.gains.push(Gain::Gold(n)),
+                    Some(Action::Raise { member, stat, by }) => {
+                        let who = usize::try_from(member).ok().filter(|&m| m < volume.characters());
+                        self.gains.extend(who.map(|member| Gain::Stat { member, stat, by }));
+                    }
                     Some(Action::Lead(id)) => {
                         self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
                     }
@@ -317,6 +364,20 @@ impl Book {
                 list_area(volume, n, save);
                 None
             }
+            Action::GiveItem { member, item } => {
+                hand(volume, save, member, item, true);
+                None
+            }
+            Action::TakeItem { member, item } => {
+                hand(volume, save, member, item, false);
+                None
+            }
+            Action::GiveWord(n) => {
+                if AreaTables::of(volume).words.iter().any(|w| w.id == n) {
+                    save.set_word(n as usize, true);
+                }
+                None
+            }
             Action::Claim { .. } => {
                 tracing::warn!("rule {id}: a claim is a migration's only");
                 None
@@ -331,6 +392,7 @@ impl Book {
         self.notes.clear();
         self.lead = Lead::default();
         self.cures.clear();
+        self.gains.clear();
         self.beside = Beside::default();
     }
 

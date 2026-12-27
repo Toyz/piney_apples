@@ -78,6 +78,7 @@ hooks! {
     FoeDrained,
     ItemGot,
     ItemSold,
+    ItemUsed,
     ItemGiven,
     SkillLearned,
     LevelGained,
@@ -760,6 +761,19 @@ pub struct ItemSold {
     pub price: i32,
     /// What he got for all of them.
     pub gold: i32,
+    pub at: Option<Place>,
+}
+
+/// Someone of the party has used an item: Kite from his menus, by a quick slot
+/// or by a rule, a member on their own or when asked. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemUsed {
+    /// Who used it, by `spcTbl` code.
+    pub member: i32,
+    pub item: Carried,
+    /// On whom: a member of the party, themselves too, or a foe; None on a
+    /// thing.
+    pub on: Option<Target>,
     pub at: Option<Place>,
 }
 

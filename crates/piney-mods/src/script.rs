@@ -8,12 +8,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_rules::{Action, Cx, Hook, HookKind, Manifest, Rule, State, Value as Set, Volume};
 use serde_json::{Map, Value, json};
 
 use crate::manifest::{SaidRule, kept, text_of};
+use crate::questions::Known;
 use crate::view::view;
 use crate::{Fault, lua, rhai};
 
@@ -36,9 +37,9 @@ pub(crate) trait Compiled: Send + Sync {
     /// The names of the functions it has.
     fn functions(&self) -> &[String];
 
-    /// Its function `name` called with `view`, `this` in its reach. An error
-    /// is one line for the script's author.
-    fn call(&self, name: &str, view: Value, this: Value) -> Result<Done, String>;
+    /// Its function `name` called with `view`, `this` in its reach and
+    /// `known` to ask about. An error is one line for the script's author.
+    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Result<Done, String>;
 }
 
 pub(crate) struct Script {
@@ -124,9 +125,10 @@ impl Rule for Script {
     /// A call that fails leaves its state as it was and asks for nothing.
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
         let kind = hook.kind();
+        let known = Arc::new(Known { volume: cx.volume, save: cx.save.clone() });
         let done = view(hook)
             .map_err(|e| e.to_string())
-            .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state)));
+            .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state), known));
         match done {
             Ok(done) => {
                 state.set_saved(&done.saved);

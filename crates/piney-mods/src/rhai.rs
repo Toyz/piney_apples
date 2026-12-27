@@ -2,14 +2,15 @@
 //! by `global::NAME`, the constants the script begins with.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rhai::module_resolvers::DummyModuleResolver;
 use rhai::packages::{Package, StandardPackage};
 use rhai::{AST, CallFnOptions, Dynamic, Engine, EvalAltResult, Scope};
 use serde_json::Value;
 
-use crate::actions::{FUNCTIONS, Noted};
+use crate::actions::{self, FUNCTIONS, Noted};
+use crate::questions::{Known, QUESTIONS};
 use crate::room::{Room, TEXT, VALUES};
 use crate::script::{Compiled, Done, STEPS};
 
@@ -26,8 +27,8 @@ struct Script {
     line: Mutex<(Sender<Call>, Receiver<Answer>)>,
 }
 
-/// A hook's function by its name, the view and `this`.
-type Call = (String, Value, Value);
+/// A hook's function by its name, the view, `this` and what it may ask about.
+type Call = (String, Value, Value, Arc<Known>);
 
 type Answer = Result<Done, String>;
 
@@ -47,8 +48,8 @@ pub(crate) fn compile(rule: &'static str, file: &str, text: &str, _this: &Value)
     let run = move || match Running::new(rule, file, &text) {
         Ok((script, functions)) => {
             let _ = tell.send(Ok(functions));
-            while let Ok((name, view, this)) = asked.recv() {
-                if answer.send(script.call(&name, &view, &this)).is_err() {
+            while let Ok((name, view, this, known)) = asked.recv() {
+                if answer.send(script.call(&name, &view, &this, known)).is_err() {
                     break;
                 }
             }
@@ -68,9 +69,9 @@ impl Compiled for Script {
         &self.functions
     }
 
-    fn call(&self, name: &str, view: Value, this: Value) -> Answer {
+    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Answer {
         let line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-        line.0.send((name.into(), view, this)).map_err(|_| FAILED)?;
+        line.0.send((name.into(), view, this, known)).map_err(|_| FAILED)?;
         line.1.recv().map_err(|_| FAILED)?
     }
 }
@@ -98,17 +99,40 @@ fn engine(rule: &'static str, noted: &Noted) -> Engine {
     e.register_fn("coord", |bits: i64| f64::from(f32::from_bits(bits as u32)));
     for f in &FUNCTIONS {
         let noted = noted.clone();
-        let call = move |given: &[&Dynamic]| -> Result<(), Box<EvalAltResult>> {
+        with(&mut e, f.name, f.takes, move |given| {
             let plain = given.iter().map(|v| plain(v, 0, &mut noted.held().room)).collect::<Result<_, _>>()?;
-            Ok(f.call(&noted, plain)?)
-        };
-        match f.takes {
-            0 => e.register_fn(f.name, move || call(&[])),
-            1 => e.register_fn(f.name, move |a: Dynamic| call(&[&a])),
-            _ => e.register_fn(f.name, move |a: Dynamic, b: Dynamic| call(&[&a, &b])),
-        };
+            f.call(&noted, plain)
+        });
+    }
+    for q in &QUESTIONS {
+        let noted = noted.clone();
+        with(&mut e, q.name, q.takes, move |given| {
+            let plain = given.iter().map(|v| plain(v, 0, &mut noted.held().room)).collect::<Result<_, _>>()?;
+            let known = noted.held().known.clone();
+            rhai::serde::to_dynamic(q.ask(known.as_deref(), plain)?).map_err(|e| e.to_string())
+        });
     }
     e
+}
+
+/// Function `name` of `takes` values given to the engine, which goes by how
+/// many a function takes.
+fn with<T: Clone + 'static>(
+    e: &mut Engine,
+    name: &'static str,
+    takes: usize,
+    call: impl Fn(&[Dynamic]) -> Result<T, String> + 'static,
+) {
+    type Made<T> = Result<T, Box<EvalAltResult>>;
+    const { assert!(actions::VALUES == 4) };
+    let call = move |given: &[Dynamic]| -> Made<T> { Ok(call(given)?) };
+    match takes {
+        0 => e.register_fn(name, move || call(&[])),
+        1 => e.register_fn(name, move |a: Dynamic| call(&[a])),
+        2 => e.register_fn(name, move |a: Dynamic, b: Dynamic| call(&[a, b])),
+        3 => e.register_fn(name, move |a: Dynamic, b: Dynamic, c: Dynamic| call(&[a, b, c])),
+        _ => e.register_fn(name, move |a: Dynamic, b: Dynamic, c: Dynamic, d: Dynamic| call(&[a, b, c, d])),
+    };
 }
 
 fn no_wait() -> Result<(), Box<EvalAltResult>> {
@@ -156,8 +180,8 @@ impl Running {
         Ok((Running { engine, ast, file, noted }, functions))
     }
 
-    fn call(&self, name: &str, view: &Value, this: &Value) -> Answer {
-        self.noted.take();
+    fn call(&self, name: &str, view: &Value, this: &Value, known: Arc<Known>) -> Answer {
+        self.noted.begin(known);
         let dynamic = |v: &Value| rhai::serde::to_dynamic(v).map_err(|e| e.to_string());
         let mut own = dynamic(this)?;
         let options = CallFnOptions::new().bind_this_ptr(&mut own);

@@ -6614,6 +6614,7 @@ mod mirror_world;
 /// Players' pad logs replayed (issues #78-#80), a diagnostic.
 mod player_logs;
 
+mod gifts;
 mod mod_textures;
 mod rounder;
 mod shops;

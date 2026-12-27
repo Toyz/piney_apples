@@ -100,6 +100,13 @@ pub enum Source {
     Event,
 }
 
+/// On whom an item was used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum On {
+    Member(u8),
+    Foe(Foe),
+}
+
 /// Something that happened in play.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
@@ -136,6 +143,9 @@ pub enum Event {
     /// `n` of an item out of Kite's bag to a merchant (`SellMenu`), for `gold`
     /// in all; `price` is what a shop asks for one.
     Sold { item: Item, n: u16, price: i32, gold: i32 },
+    /// Someone of the party used an item (`ccUseItemRequest`), on whom; None
+    /// on a thing.
+    UsedItem { member: u8, item: Item, on: Option<On> },
     /// A gift to a party member (`PresentMenu`).
     Gave { member: u8, item: Item },
     /// A skill into a character's skill list (`ccSaveData::AddSkill`).
@@ -175,6 +185,8 @@ mod tests {
             Event::ProtectBroken { foe: Foe::Enemy(40) },
             Event::Drained { foe: Foe::Enemy(40), got: vec![Item { category: 10, id: 2 }] },
             Event::GotItem { item: Item { category: 15, id: 9 }, n: 1, from: Source::TrappedChest },
+            Event::UsedItem { member: 0, item: Item { category: 10, id: 0 }, on: Some(On::Member(2)) },
+            Event::UsedItem { member: 1, item: Item { category: 11, id: 3 }, on: Some(On::Foe(Foe::Enemy(12))) },
             Event::Gave { member: 2, item: Item { category: 12, id: 4 } },
             Event::LearnedSkill { member: 0, skill: 2 },
             Event::LevelUp { member: 0, level: 12 },

@@ -3,7 +3,7 @@ title: piney-events, what happens in play
 status: partial
 volumes: all
 covers: crates/piney-events (Event, Observer, Events, View, journal), piney_battle::boss::Boss::own_row, the bosses' exits in piney-battle's boss/, piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
-worklog: 628, 782, 800, 802
+worklog: 628, 782, 800, 802, 805
 ---
 
 # piney-events, what happens in play
@@ -68,6 +68,7 @@ with none is the same frame for frame (the determinism tests below).
 | `ProtectBroken { foe }` | piney-battle `damage::protect` | the gauge full and broken (`effProtect(.., 0, ..)`) |
 | `Drained { foe, got }` | piney-battle `drain::drain` | Data Drain's rules on the target, with the drops they gave |
 | `GotItem { item, n, from }` | see below | an item into Kite's bag |
+| `UsedItem { member, item, on }` | piney-battle `rules::item::use_item_request` (`ccUseItemRequest`) | an item used by Kite, from a menu, a quick slot or by a rule, or by a member on their own or when asked. `on`: the member (themselves too) or the foe it is used on, none on a thing |
 | `Gave { member, item }` | piney-fieldui `talk` `given` (Infection), `gave` (Mutation on) | `PresentMenu`'s gift taken from the bag |
 | `LearnedSkill { member, skill }` | piney-event `ScriptSave::add_skill` for `SaveData` | a skill put in a free slot of `skillList` (Data Drain's 2-5 as 2) |
 | `LevelUp { member, level }` | piney-battle `chara::check_level_up`, `exp::level_up_absent` | a party member's levels in the fight, an absent member's in the save |

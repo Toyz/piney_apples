@@ -13,6 +13,7 @@
 mod action;
 mod book;
 pub mod bundled;
+mod character;
 mod error;
 pub mod happened;
 pub mod haven;
@@ -26,9 +27,11 @@ use std::sync::{PoisonError, RwLock};
 
 pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint};
 pub use book::{Book, Cure, Json, Legacy, State};
+pub use character::{Character, Worn};
 pub use error::RuleError;
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
+pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
 use serde::{Deserialize, Serialize};
 pub use setting::{Choice, Kind, Setting, Value};
@@ -181,10 +184,13 @@ impl Config {
 
 /// What a rule sees beside a hook's view: the volume, whether it is on
 /// (a rule off still hears the hooks while it has something under way,
-/// [`State::running`]) and its settings.
+/// [`State::running`]), the save and its settings.
 pub struct Cx<'a> {
     pub volume: Volume,
     pub on: bool,
+    /// The player's save as it is now. What a rule asks for it gives by an
+    /// action, never by a hand of its own.
+    pub save: &'a SaveData,
     manifest: &'static Manifest,
     config: &'a Config,
 }

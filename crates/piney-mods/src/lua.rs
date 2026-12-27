@@ -11,6 +11,7 @@ use mlua::{Function, Lua, LuaOptions, StdLib, Table, VmState};
 use serde_json::{Map, Value};
 
 use crate::actions::{FUNCTIONS, Noted};
+use crate::questions::{Known, QUESTIONS};
 use crate::room::Room;
 use crate::script::{Compiled, Done, STEPS};
 
@@ -103,21 +104,23 @@ fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
     for f in &FUNCTIONS {
         let noted = noted.clone();
         let call = lua.create_function(move |_, given: mlua::Variadic<mlua::Value>| {
-            let error = |why| Err(mlua::Error::runtime(why));
-            if given.len() != f.takes {
-                return error(format!("{} takes {}, not {}", f.name, f.takes, given.len()));
-            }
-            let mut plain = Vec::with_capacity(given.len());
-            for v in given.iter() {
-                plain.push(value(v, 0, &mut noted.held().room).map_err(mlua::Error::runtime)?);
-            }
+            let mut plain = taken(f.name, f.takes, &given, &noted)?;
             // Lua counts a list from 1.
             if let (true, Some(place)) = (f.place, plain.first().and_then(|v| v.as_u64())) {
                 plain[0] = place.checked_sub(1).ok_or_else(|| mlua::Error::runtime("a list begins at 1"))?.into();
             }
-            f.call(&noted, plain).or_else(error)
+            f.call(&noted, plain).map_err(mlua::Error::runtime)
         })?;
         globals.raw_set(f.name, call)?;
+    }
+    for q in &QUESTIONS {
+        let noted = noted.clone();
+        let ask = lua.create_function(move |lua, given: mlua::Variadic<mlua::Value>| {
+            let given = taken(q.name, q.takes, &given, &noted)?;
+            let known = noted.held().known.clone();
+            plain(lua, &q.ask(known.as_deref(), given).map_err(mlua::Error::runtime)?)
+        })?;
+        globals.raw_set(q.name, ask)?;
     }
     globals.raw_set("coord", lua.create_function(|_, bits: u32| Ok(f32::from_bits(bits)))?)?;
     let print = lua.create_function(move |_, said: mlua::Variadic<mlua::Value>| {
@@ -126,6 +129,14 @@ fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
         Ok(())
     })?;
     globals.raw_set("print", print)
+}
+
+/// What the script `given` a function that takes so many, as plain values.
+fn taken(name: &str, takes: usize, given: &[mlua::Value], noted: &Noted) -> mlua::Result<Vec<Value>> {
+    if given.len() != takes {
+        return Err(mlua::Error::runtime(format!("{name} takes {takes}, not {}", given.len())));
+    }
+    given.iter().map(|v| value(v, 0, &mut noted.held().room).map_err(mlua::Error::runtime)).collect()
 }
 
 impl Script {
@@ -147,9 +158,9 @@ impl Compiled for Script {
         &self.functions
     }
 
-    fn call(&self, name: &str, view: Value, this: Value) -> Result<Done, String> {
+    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Result<Done, String> {
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        self.noted.take();
+        self.noted.begin(known);
         let called = || -> mlua::Result<Table> {
             let env = self.run(&this)?;
             // Held here: the script may give its `this` another table.

@@ -13,6 +13,7 @@ mod actions;
 mod fault;
 mod lua;
 mod manifest;
+mod questions;
 mod rhai;
 mod room;
 mod script;
