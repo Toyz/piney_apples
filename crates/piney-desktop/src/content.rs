@@ -335,6 +335,7 @@ pub fn mail(v: Volume, i: usize, parody: bool) -> Mail {
 
 #[cfg(test)]
 mod tests {
+    use piney_data::store::has_tables;
     use piney_data::volume::Region;
     use piney_rules::MailText;
     use piney_rules::bundled::{old_worlds, unlisted_areas};
@@ -346,7 +347,12 @@ mod tests {
     /// has.
     #[test]
     fn the_ports_mails_suit_the_disc() {
-        for v in [Volume::InfJp, Volume::QuaJp] {
+        let discs = [Volume::InfJp, Volume::QuaJp];
+        if !discs.into_iter().all(has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
+        for v in discs {
             for m in [old_worlds::mail(Region::Japan), unlisted_areas::mail(Region::Japan)] {
                 for t in m.lines.iter().chain([&m.title, &m.from]) {
                     assert_eq!(written(t, "", v, Letters::Lines).1, [], "{v}: {t}");
@@ -360,6 +366,10 @@ mod tests {
     /// broken at a space; on America's it is as it was written.
     #[test]
     fn a_mail_in_english_is_broken_for_japans_letters() {
+        if ![Volume::Inf, Volume::InfJp].into_iter().all(has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let line = "held together by #YBIOS dumps#W,";
         let m =
             MailText { title: "Old".into(), from: "Helba".into(), photo: 0, lines: vec![line.into()], replies: vec![] };
