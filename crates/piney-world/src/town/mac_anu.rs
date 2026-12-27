@@ -191,6 +191,21 @@ impl MapSystem for Clip {
         };
         let Some(rows) = others.get_mut::<StaticModels>().map(|m| m.rows(pass)) else { return };
         let south_west = ee::lt(x, SW_X) && ee::lt(y, SW_Y);
+        // By the floor pass both ship passes have run. This is a
+        // selection mask, not proof that any particular pixel was visible.
+        if pass == DrawPass::Floor {
+            crate::deck_probe::observe(|p| {
+                let mut mask = 0_u32;
+                for item in cx.frame.iter() {
+                    if let crate::systems::Drawn::Piece(Kind::Objects, Piece::Object(row)) = item
+                        && *row < 32
+                    {
+                        mask |= 1_u32 << *row;
+                    }
+                }
+                p.ships = Some(mask);
+            });
+        }
         let mut model = |row: usize| cx.put(Kind::Models, Piece::Model(row));
         match pass {
             // DrawObj2 (0x00422900): the rows of type 3, then the static

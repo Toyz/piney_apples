@@ -8,6 +8,7 @@ pub struct Probe {
     pub target_delta: Option<f32>,
     pub axis_dot: Option<f32>,
     pub smoke: usize,
+    pub ships: Option<u32>,
     pub line_face: Option<usize>,
     pub sphere_face: Option<usize>,
     pub sphere_offset: f32,

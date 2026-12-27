@@ -287,6 +287,12 @@ impl Particles {
     /// `ccParticleCtrl::Main()` (main 0x001c1230): one frame of
     /// `ccThParticle`.
     pub fn main(&mut self, step: &mut Step) {
+        self.main_observed(step, |_, _, _| {});
+    }
+
+    // Keep the real serial attached to the draw index even if preceding
+    // slots were hidden. No tag is written to saved particle state.
+    pub(crate) fn main_observed(&mut self, step: &mut Step, mut emit: impl FnMut(usize, u32, Option<GenRef>)) {
         self.started.clear();
         let mut i = 0;
         while i < self.gens.len() {
@@ -310,11 +316,16 @@ impl Particles {
             let gene = self.slots[s].gene.and_then(|r| self.gene_at(r));
             let layer = self.slots[s].layer;
             let mut view = one::View { host: &mut *step.host, assets: step.assets, draws: &mut *step.draws };
+            let first = view.draws.len();
             let mut p = std::mem::take(&mut self.slots[s]);
+            let identity = (p.sn, p.gene);
             if self.stream {
                 one::main_str(&mut p, gene.map(|at| self.gene(at)), &mut view, layer);
             } else {
                 one::main(&mut p, gene.map(|at| self.gene(at)), &mut view, layer);
+            }
+            for idx in first..view.draws.len() {
+                emit(idx, identity.0, identity.1);
             }
             self.slots[s] = p;
             if self.slots[s].tex_id == -1 {

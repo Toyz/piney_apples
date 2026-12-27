@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub enum Action {
     /// [`crate::hook::DungeonEntered`] with `fresh`: the placed object of
     /// this handle deleted again (its draws were made all the same).
@@ -26,11 +25,11 @@ pub enum Action {
     /// [`crate::Rule::migrate`] only: a mail an older port left in the
     /// port's slots made the rule's mail `key`, with its text.
     Claim { slot: u16, key: String, mail: MailText },
-    /// [`crate::hook::Operate`]: item `cat:id` from the bag used on the
-    /// target instead of the menu, as the Items menu uses it on a target
-    /// (its sound, effect and window, one taken from the bag). Left undone,
-    /// the menu opening as ever, when the bag holds none or the item is not
-    /// for that target.
+    /// Item `cat:id` from the bag used as the Items menu uses it: its sound,
+    /// effect and window, one taken from the bag. At
+    /// [`crate::hook::Operate`] on the target, instead of the menu; at
+    /// [`crate::hook::Arrived`] at once on Kite, as a book or a tool is.
+    /// Left undone when the bag holds none or Items would not use it so.
     UseItem { cat: i32, id: i32 },
     /// [`crate::hook::Draw`]: the frames drawn so, until the port asks
     /// again.
@@ -43,11 +42,13 @@ pub enum Action {
     /// [`crate::hook::MapDrawn`]: the mark at this place of its `hidden`
     /// drawn on this frame's map all the same.
     Reveal(u32),
+    /// [`crate::hook::InfectionMoved`]: Kite's infection is this instead, 0
+    /// to 100.
+    Infection(i32),
 }
 
 /// A change to how the port draws a frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub enum Look {
     /// What is `drawn` so fades far off into `colour` (r, g, b, 255 full),
     /// not into the fog's own.

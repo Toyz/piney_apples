@@ -43,10 +43,7 @@ fn to_linear(c: vec3<f32>) -> vec3<f32> {
 // stroke crisp in one place and smeared over two pixels in another, so text
 // such as the desktop's icon labels looks uneven. At a whole-number scale
 // this samples texel centres exactly; at scale 1 it is plain bilinear.
-fn sharp(uv: vec2<f32>) -> vec2<f32> {
-    let size = vec2<f32>(textureDimensions(src));
-    let texel = uv * size;
-    let step = max(abs(vec2<f32>(dpdx(texel.x), dpdy(texel.y))), vec2<f32>(1e-6));
+fn sharp(texel: vec2<f32>, step: vec2<f32>, size: vec2<f32>) -> vec2<f32> {
     let scale = max(vec2<f32>(1.0) / step, vec2<f32>(1.0));
     let r = vec2<f32>(0.5) - vec2<f32>(0.5) / scale;
     let d = fract(texel) - vec2<f32>(0.5);
@@ -54,17 +51,51 @@ fn sharp(uv: vec2<f32>) -> vec2<f32> {
     return (floor(texel) + f) / size;
 }
 
+// The mean of the `step` texels a window pixel covers, each by how much of
+// it is covered: a picture drawn larger than its window (a high render
+// scale) is anti-aliased by all it was drawn with, where four texels a
+// pixel would leave its edges stepped. Up to one texel a pixel this is
+// what `sharp` reads.
+fn mean(texel: vec2<f32>, step: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    let lo = clamp(texel - step * 0.5, vec2<f32>(0.0), size);
+    let hi = clamp(texel + step * 0.5, vec2<f32>(0.0), size);
+    var sum = vec4<f32>(0.0);
+    for (var y = floor(lo.y); y < hi.y; y += 1.0) {
+        let high = min(hi.y, y + 1.0) - max(lo.y, y);
+        for (var x = floor(lo.x); x < hi.x; x += 1.0) {
+            let wide = min(hi.x, x + 1.0) - max(lo.x, x);
+            let c = textureLoad(src, vec2<i32>(vec2<f32>(x, y)), 0).rgb;
+            sum += vec4<f32>(c, 1.0) * wide * high;
+        }
+    }
+    return sum.rgb / max(sum.a, 1e-6);
+}
+
+fn shown(uv: vec2<f32>) -> vec3<f32> {
+    let size = vec2<f32>(textureDimensions(src));
+    let texel = uv * size;
+    let step = max(abs(vec2<f32>(dpdx(texel.x), dpdy(texel.y))), vec2<f32>(1e-6));
+    // A hair over 1 is a derivative's rounding.
+    if (all(step < vec2<f32>(1.001))) {
+        return textureSampleLevel(src, samp, sharp(texel, step, size), 0.0).rgb;
+    }
+    return mean(texel, step, size);
+}
+
 // The frame buffer's pixel at `uv` once the display offset moved it; black
 // where the moved picture leaves the screen.
 fn picture(uv0: vec2<f32>) -> vec3<f32> {
     let uv = uv0 - crtc.xy;
-    let c = textureSample(src, samp, sharp(uv)).rgb;
+    let c = shown(uv);
     let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0));
     return select(vec3<f32>(0.0), c, inside);
 }
 
 // The merge circuit: read circuit 2's line over circuit 1's, the line above.
 fn merged(uv: vec2<f32>) -> vec3<f32> {
+    if (crtc.z == 0.0) {
+        return picture(uv);
+    }
     let above = picture(uv - vec2<f32>(0.0, crtc.w));
     return mix(picture(uv), above, crtc.z);
 }
@@ -94,8 +125,9 @@ fn fs_overlay_plain(p: P) -> @location(0) vec4<f32> {
 
 /// Puts the frame buffer on a window: stretched to 4:3 as a television
 /// shows 512 x 448 (or as [`Shape`] says), letterboxed in the window, scaled
-/// sharp bilinear (each pixel a solid block, only the seams blended), and
-/// made linear for an sRGB surface.
+/// sharp bilinear (each pixel a solid block, only the seams blended) or,
+/// larger than the window, averaged down, and made linear for an sRGB
+/// surface.
 pub struct Presenter {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,

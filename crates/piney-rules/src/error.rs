@@ -21,6 +21,8 @@ pub enum RuleError {
     },
     /// A rule registered under an id that has one.
     Taken(&'static str),
+    /// A rule registered under an id no line could name.
+    BadId(&'static str),
     /// A rule registered with a setting of a name not one word or used
     /// twice, or of a kind that cannot be set or does not take its default.
     BadSetting {
@@ -37,6 +39,7 @@ impl fmt::Display for RuleError {
             RuleError::NoSetting { rule, setting } => write!(f, "{rule} has no {setting}"),
             RuleError::BadValue { rule, setting, takes } => write!(f, "{rule} {setting} takes {takes}"),
             RuleError::Taken(id) => write!(f, "a rule {id} is registered already"),
+            RuleError::BadId(id) => write!(f, "{id} is no id for a rule: it is one word"),
             RuleError::BadSetting { rule, setting } => write!(f, "{rule}'s setting {setting} could not be set"),
         }
     }

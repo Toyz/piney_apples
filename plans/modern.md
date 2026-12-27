@@ -102,9 +102,16 @@ game depends only on the cores; which backend runs is a setting.
    keeps the exact Rust ports, the reference Modern is checked against.
 5. **Resolution and aspect.** Widescreen is done, in both renderers
    (worklog 764, docs/port/widescreen.md): more of The World at both
-   sides, the HUD in the wider picture's corners. Left: MSAA or TAA;
-   mipmaps and anisotropic filtering where the game sampled nearest;
-   optional texture upscaling.
+   sides, the HUD in the wider picture's corners. So is a longer draw
+   distance (worklogs 767 to 769, docs/engine/field-walk.md), to 300 %,
+   nearly half a field each way, and drawing alone: no hit, roll or step
+   past the game's own. Anti-aliasing is the render scale (worklog 770,
+   docs/port/renderers.md): what is drawn past the window's size is
+   averaged down. Far textures can be smoothed (worklog 771), a setting,
+   as the game reads them all at full size. A mod can bring textures of
+   its own, of any size, and the others can be enlarged as they are
+   drawn (GH 94, docs/port/textures.md). Left: what the draw distance,
+   the smoothing and larger textures cost a real card.
 6. **Frame pacing.** The game ticks at its own 30 or 60 Hz; the renderer
    runs at the display's rate and interpolates transforms, the camera and
    animation between ticks. Game state is never interpolated.

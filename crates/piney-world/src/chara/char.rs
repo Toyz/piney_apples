@@ -7,7 +7,7 @@
 //! 0x001da8b0). The layouts are in docs/engine/field-game.md.
 
 use glam::Mat4;
-use piney_data::cc::FadeBox;
+use piney_data::cc::{FREEZE_DIST, FadeBox};
 use piney_data::names;
 use piney_data::volume::{Revision, Volume};
 use piney_desktop::draw::layers::Layers;
@@ -156,6 +156,31 @@ impl CharFade {
     }
 }
 
+/// A character's fade as the game has it, which its state keeps and its dice
+/// ask (a running dog's dust), and as the port draws it at its draw distance
+/// (not the game's). At a distance of 1 the two are one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Faded {
+    pub game: CharFade,
+    pub seen: CharFade,
+}
+
+impl Faded {
+    /// [`CharFade::by_camera`] with the game's box, and with the one the
+    /// port's draw distance makes of it.
+    pub fn by_camera(
+        volume: Volume,
+        set_transparency: F,
+        whole: bool,
+        [own, port]: [FadeBox; 2],
+        fade: impl Fn(FadeBox, &mut bool) -> F,
+    ) -> Faded {
+        let of = |b| CharFade::by_camera(volume, set_transparency, whole, |hide| fade(b, hide));
+        let game = of(own);
+        Faded { game, seen: if port == own { game } else { of(port) } }
+    }
+}
+
 /// `ccCheckCameraDeg(pos, deg)` (main 0x001da710) with the camera `cam`
 /// and Kite at `player`: `pos`, the eye and the point looked at through
 /// `W2PPos` ([`w2p`]), then [`piney_battle::geom::camera_deg`].
@@ -185,8 +210,10 @@ pub struct Char {
     pub set_transparency: F,
     /// +0x90 1: `ccChar::Draw`'s near fade on (`ccChar::ccChar` sets 1).
     pub trans_dist: bool,
-    /// What the last [`Char::fade`] decided.
+    /// What the last [`Char::fade`] decided, and the transparency it draws
+    /// at: `transparency` but for the port's draw distance ([`Faded`]).
     pub drawn: bool,
+    pub alpha: F,
     /// And the transparency its shadow's alpha comes from:
     /// `setTransparency` while the camera fade is off (`hide`), else the
     /// transparency.
@@ -252,6 +279,7 @@ impl Char {
             play,
             hit_attribute: 0,
             transparency: ONE,
+            alpha: ONE,
             set_transparency: ONE,
             trans_dist: true,
             drawn: false,
@@ -308,14 +336,20 @@ impl Char {
         let cam = cams.active();
         let whole = !self.trans_dist || cam.kind == crate::camera::kind::EYE;
         let b = FadeBox { width: self.width, height: self.height, far: FADE_FAR, fade: FADE_LEN };
-        let f = CharFade::by_camera(cams.volume(), self.set_transparency, whole, |hide| {
+        // Over by where the game stops them: nobody is seen standing still.
+        let boxes = [b, b.scaled(cams.reach()).over_by(FREEZE_DIST)];
+        let f = Faded::by_camera(cams.volume(), self.set_transparency, whole, boxes, |b, hide| {
             camera_transparency(cams.volume(), self.pos, player, cam.pos, cam.deg[1], b, hide)
         });
-        self.transparency = f.transparency;
-        self.shadow_t = f.shadow;
-        self.drawn = f.drawn;
+        self.transparency = f.game.transparency;
+        self.set_seen(f.seen);
         self.blend = self.affect.blend();
         self.drawn
+    }
+
+    /// What the port draws of a fade.
+    pub fn set_seen(&mut self, f: CharFade) {
+        (self.alpha, self.shadow_t, self.drawn) = (f.transparency, f.shadow, f.drawn);
     }
 
     /// `ccAnm::Draw` of the body as the last [`Char::fade`] left it, on the
@@ -329,7 +363,7 @@ impl Char {
                 shaded: self.hit_attribute & SHADED != 0,
                 clut_swaps: &self.clut_swaps,
                 fog: self.blend.into(),
-                ..BodyLook::new(ee::f(self.transparency), lights)
+                ..BodyLook::new(ee::f(self.alpha), lights)
             };
             self.body.draw_char(layers, to_screen, &self.play, self.pos, self.dirc, &look)
         });

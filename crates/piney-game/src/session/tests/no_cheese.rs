@@ -117,7 +117,7 @@ pub(super) fn dungeon_at(s: &Session, n: u32) -> Option<&DungeonArea> {
 }
 
 /// The field, once its scene has played `n` frames.
-fn in_field(s: &Session, n: u32) -> bool {
+pub(super) fn in_field(s: &Session, n: u32) -> bool {
     match &s.stage {
         Stage::Area(a) if !a.in_town() => {
             let w = a.world();
@@ -292,7 +292,7 @@ impl Drive {
 }
 
 /// `WORLD_MAN::RoomSelect` to `room` and frames until it plays there.
-fn go_to(drive: &mut Drive, s: &mut Session, room: (i32, i32)) {
+pub(super) fn go_to(drive: &mut Drive, s: &mut Session, room: (i32, i32)) {
     if dungeon_at(s, 30).is_some_and(|d| d.room_at == Some((room.0 as usize, room.1 as usize))) {
         return;
     }
@@ -334,7 +334,7 @@ fn open_statue(s: &mut Session, who: usize) {
 
 /// Kite put on floor 0's stairs of `room` and `WORLD_MAN::Enter` asked,
 /// as the stairs' ground asks it.
-fn take_stairs(s: &mut Session, room: usize) {
+pub(super) fn take_stairs(s: &mut Session, room: usize) {
     let w = world_mut(s);
     let MapKind::Dungeon(d) = w.area().kind() else { panic!("not in a dungeon") };
     let fl = &d.floors[0];

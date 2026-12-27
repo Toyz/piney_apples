@@ -1,0 +1,432 @@
+//! Presentation-only pairing. Particle slots are reused and the draw list
+//! is depth sorted, so use serials from the simulation before either can
+//! change. The status generators belong to the active ConditionEffect.
+//! Unknown and spell particles are observed, never inferred from texture.
+use super::Pivot;
+use piney_effect::{
+    Effects, Host,
+    draw::{Camera, DrawRec},
+};
+use piney_fieldui::cursor_sample::{self, Group};
+use piney_render::{AlphaTest, Cmd, Frame, Prim};
+use std::{cell::RefCell, collections::HashMap};
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Counts {
+    pub paw: [usize; 3],
+    pub status: [usize; 3],
+    pub other: usize,
+    pub skill_updates: usize,
+    pub effect_draws: usize,
+    pub spell_steps: usize,
+    pub starts: usize,
+    pub cursor: [usize; 3],
+    pub ambiguous: usize,
+    pub micros: u64,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Paw,
+    Status,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Id {
+    number: u32,
+    generator: u32,
+    kind: Kind,
+}
+struct Stamp {
+    id: Id,
+    layer: i16,
+    file: usize,
+    chunk: usize,
+    prim: Prim,
+}
+#[derive(Default)]
+struct Capture {
+    ids: Vec<Option<Id>>,
+    samples: Vec<Stamp>,
+    cursor: Vec<Group>,
+    counts: Counts,
+}
+thread_local! {static CAP:RefCell<Option<Capture>>=const{RefCell::new(None)};}
+pub fn spell(ran: bool) {
+    CAP.with_borrow_mut(|v| {
+        if let Some(c) = v {
+            c.counts.skill_updates += 1;
+            c.counts.spell_steps += usize::from(ran);
+        }
+    });
+}
+pub fn start() {
+    CAP.with_borrow_mut(|v| {
+        if let Some(c) = v {
+            c.counts.starts += 1;
+        }
+    });
+}
+
+fn ability_row(condition: i32, row: usize) -> bool {
+    matches!((condition, row), (20..=34, 212..=215) | (0..=18, 217..=221))
+}
+
+pub fn step<'a>(
+    fx: &mut Effects,
+    host: &mut dyn Host,
+    conditions: impl Iterator<Item = (u32, &'a piney_effect::particle::ConditionEffect)>,
+) {
+    if !CAP.with_borrow(Option::is_some) {
+        fx.step_particles(host);
+        return;
+    }
+    let paw = fx.particles.statics[1];
+    // Most overhead sprites come from the condition's five direct emitters.
+    // Stat sparks use a separate controller. Require its exact generation,
+    // character and polarity as well as an ability-specific generator row.
+    let mut status = Vec::new();
+    for (who, ep) in conditions {
+        status.extend(ep.gene.into_iter().flatten());
+        let Some(e) = ep.eff.and_then(|slot| fx.ctrl.effects.get(slot)) else { continue };
+        if e.sn != ep.eff_sn || e.target != Some(who) || e.status == 0 || e.end_flag {
+            continue;
+        }
+        for g in fx.particles.gens.iter().chain(&fx.particles.dead) {
+            if matches!(g.sync_pos,Some(piney_effect::VecRef::CharPos(ch)) if ch==who) && ability_row(ep.now, g.row) {
+                status.push(g.sn);
+            }
+        }
+    }
+    let mut ids = CAP.with_borrow_mut(|v| std::mem::take(&mut v.as_mut().unwrap().ids));
+    ids.clear();
+    fx.step_particles_observed(host, |idx, number, g| {
+        let Some(generator) = g else { return };
+        let kind = if Some(generator) == paw {
+            Kind::Paw
+        } else if status.contains(&generator) {
+            Kind::Status
+        } else {
+            return;
+        };
+        if ids.len() <= idx {
+            ids.resize(idx + 1, None);
+        }
+        ids[idx] = Some(Id { number, generator, kind });
+    });
+    CAP.with_borrow_mut(|v| v.as_mut().unwrap().ids = ids);
+}
+pub fn draw(fx: &Effects, layers: &mut piney_desktop::draw::layers::Layers, camera: &Camera) {
+    CAP.with_borrow_mut(|v| {
+        let Some(c) = v else {
+            fx.draw_particles(layers, camera);
+            return;
+        };
+        c.counts.effect_draws += fx.draws().len();
+        for (i, d) in fx.particle_draws().iter().enumerate() {
+            let DrawRec::Eff { eff, pat, layer } = d else {
+                d.render(&fx.assets, layers, camera);
+                continue;
+            };
+            let Some(packet) = eff.packet(&fx.assets, *pat, camera) else { continue };
+            let Some(gs) = packet.gs else { continue };
+            let prim = gs.prim(&fx.assets.files[eff.file].stem);
+            if let Some(&Some(id)) = c.ids.get(i) {
+                c.samples.push(Stamp { id, layer: *layer, file: eff.file, chunk: eff.chunk, prim: prim.clone() });
+            } else {
+                c.counts.other += 1;
+            }
+            layers.sorted(*layer, f32::from_bits(packet.key), Cmd::Prim(prim));
+        }
+    });
+}
+#[derive(Default)]
+pub(super) struct Frames {
+    old: Capture,
+    new: Capture,
+}
+impl Frames {
+    pub fn capture(&mut self, step: impl FnOnce() -> Frame) -> Frame {
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                CAP.set(None);
+            }
+        }
+        let _guard = Guard;
+        let mut next = std::mem::take(&mut self.old);
+        next.ids.clear();
+        next.samples.clear();
+        next.counts = Counts::default();
+        CAP.set(Some(next));
+        let (frame, cursor) = cursor_sample::capture(step);
+        self.old = std::mem::replace(&mut self.new, CAP.take().unwrap_or_default());
+        self.new.cursor = cursor;
+        super::widen_sprites(
+            frame.width,
+            self.new
+                .samples
+                .iter_mut()
+                .map(|x| &mut x.prim)
+                .chain(self.new.cursor.iter_mut().flat_map(|g| g.pieces.iter_mut())),
+        );
+        frame
+    }
+    pub fn counts(&self) -> Counts {
+        self.new.counts
+    }
+    pub fn has_samples(&self) -> bool {
+        !self.new.samples.is_empty() || !self.new.cursor.is_empty()
+    }
+    pub fn apply(&self, frame: &mut Frame, mode: Pivot) -> Counts {
+        let mut c = self.new.counts;
+        if !self.has_samples() {
+            return c;
+        }
+        let start = std::time::Instant::now();
+        let show = mode == Pivot::Show;
+        // Keep the overhead HUD as a measured control in Anchor 1.
+        cursor(frame, &self.old.cursor, &self.new.cursor, false, &mut c);
+        // Only index commands once. Reject repeated origins conservatively.
+        if !self.new.samples.is_empty() {
+            let mut index = HashMap::new();
+            for (i, cmd) in frame.cmds.iter().enumerate() {
+                if let Cmd::Prim(p) = cmd
+                    && let Some(k) = origin(p)
+                {
+                    index.entry(k).and_modify(|e| *e = None).or_insert(Some(i));
+                }
+            }
+            let mut prev = HashMap::new();
+            for a in &self.old.samples {
+                prev.entry(a.id.number).and_modify(|x| *x = None).or_insert(Some(a));
+            }
+            let mut freq = HashMap::new();
+            for b in &self.new.samples {
+                *freq.entry(b.id.number).or_insert(0usize) += 1;
+            }
+            for b in &self.new.samples {
+                let stats = match b.id.kind {
+                    Kind::Paw => &mut c.paw,
+                    Kind::Status => &mut c.status,
+                };
+                stats[0] += 1;
+                let Some(&Some(a)) = prev.get(&b.id.number) else { continue };
+                if freq[&b.id.number] != 1
+                    || a.id != b.id
+                    || a.layer != b.layer
+                    || a.file != b.file
+                    || a.chunk != b.chunk
+                    || !compatible(&a.prim, &b.prim)
+                {
+                    continue;
+                }
+                let Some(&Some(i)) = origin(&b.prim).and_then(|k| index.get(&k)) else {
+                    c.ambiguous += 1;
+                    continue;
+                };
+                let Cmd::Prim(p) = &mut frame.cmds[i] else { continue };
+                if *p != b.prim {
+                    c.ambiguous += 1;
+                    continue;
+                }
+                stats[1] += 1;
+                if show {
+                    // Keep the newest UV cell, color and blend. Only foot dust fades
+                    // between samples. Status pulses still have their authored timing.
+                    let fade = b.id.kind == Kind::Paw;
+                    for (v, u) in p.verts.iter_mut().zip(&a.prim.verts) {
+                        v.x = v.x.midpoint(u.x);
+                        v.y = v.y.midpoint(u.y);
+                        v.z = v.z.midpoint(u.z);
+                        if fade {
+                            v.rgba.0[3] = v.rgba.0[3].midpoint(u.rgba.0[3]);
+                        }
+                    }
+                    if fade
+                        && let (AlphaTest::On { reference: x, .. }, AlphaTest::On { reference: y, .. }) =
+                            (&mut p.state.alpha_test, &a.prim.state.alpha_test)
+                    {
+                        *x = (*x).midpoint(*y);
+                    }
+                    stats[2] += usize::from(*p != b.prim);
+                }
+            }
+        }
+        c.micros = start.elapsed().as_micros() as u64;
+        c
+    }
+}
+fn origin(p: &Prim) -> Option<(u32, u32, u32)> {
+    p.verts.first().map(|v| (v.x.to_bits(), v.y.to_bits(), v.z))
+}
+fn compatible(a: &Prim, b: &Prim) -> bool {
+    a.kind==b.kind && a.state.texture==b.state.texture && a.state.blend==b.state.blend
+ && a.state.depth==b.state.depth && a.state.scissor==b.state.scissor
+ && a.verts.len()==4 && b.verts.len()==4
+ && a.verts.iter().zip(&b.verts).all(|(u,v)|(u.x-v.x).abs()<=80. && (u.y-v.y).abs()<=72.)
+ // A sharp rotation can fold a quad in half. Prefer the current sprite.
+ && (a.verts[1].x-a.verts[0].x)*(b.verts[1].x-b.verts[0].x)+(a.verts[1].y-a.verts[0].y)*(b.verts[1].y-b.verts[0].y)>0.
+}
+// Read the actual rendered point so the HUD's 6/7 vertical scale and
+// widescreen margin are already included. The pulsing diamond rotates
+// around its centre. The health bar's left side does not move with HP.
+fn point(g: &Group) -> Option<(f32, f32)> {
+    if g.kind == cursor_sample::Kind::Cursor {
+        let v = &g.pieces.last()?.verts;
+        if v.len() != 4 {
+            return None;
+        }
+        Some((v[0].x.midpoint(v[3].x), v[0].y.midpoint(v[3].y)))
+    } else {
+        let v = g.pieces.first()?.verts.first()?;
+        Some((v.x, v.y))
+    }
+}
+fn cursor(frame: &mut Frame, old: &[Group], new: &[Group], show: bool, c: &mut Counts) {
+    let mut moves = Vec::new();
+    for next in new {
+        c.cursor[0] += 1;
+        let same = |a: &&Group| a.kind == next.kind && a.id == next.id;
+        let mut past = old.iter().filter(same);
+        let Some(prev) = past.next() else { continue };
+        if next.id == 0 || past.next().is_some() || new.iter().filter(same).count() != 1 {
+            continue;
+        }
+        let (Some((x, y)), Some((u, v))) = (point(next), point(prev)) else { continue };
+        if !((u - x).abs() <= 80. && (v - y).abs() <= 72.) {
+            continue;
+        }
+        let n = next.pieces.len();
+        let mut groups = frame
+            .cmds
+            .windows(n)
+            .enumerate()
+            .filter(|(_, g)| g.iter().zip(&next.pieces).all(|(cmd, b)| matches!(cmd,Cmd::Prim(a) if a==b)));
+        let Some((i, _)) = groups.next() else { continue };
+        if groups.next().is_some() {
+            continue;
+        }
+        moves.push((i, i + n, (u - x) * 0.5, (v - y) * 0.5));
+    }
+    for &(i, end, dx, dy) in &moves {
+        if moves.iter().filter(|&&(j, k, ..)| j < end && k > i).count() != 1 {
+            continue;
+        }
+        c.cursor[1] += 1;
+        if !show || (dx == 0. && dy == 0.) {
+            continue;
+        }
+        for cmd in &mut frame.cmds[i..end] {
+            if let Cmd::Prim(p) = cmd {
+                for vert in &mut p.verts {
+                    vert.x += dx;
+                    vert.y += dy;
+                }
+            }
+        }
+        c.cursor[2] += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use piney_render::{Blend, DrawState, PrimKind, Vertex};
+    #[test]
+    fn separate_status_spark_families() {
+        assert!(ability_row(20, 212));
+        assert!(ability_row(18, 221));
+        assert!(!ability_row(20, 216));
+        assert!(!ability_row(20, 219));
+        assert!(!ability_row(19, 215));
+        assert!(!ability_row(0, 212));
+    }
+    fn quad(x: f32, a: u8) -> Prim {
+        let verts = [(0., 0.), (8., 0.), (0., 8.), (8., 8.)]
+            .into_iter()
+            .map(|(dx, y)| {
+                let mut v = Vertex { x: x + dx, y, u: x, z: 200, ..Default::default() };
+                v.rgba.0 = [10, 20, 30, a];
+                v
+            })
+            .collect();
+        Prim { kind: PrimKind::Strip, gouraud: false, state: DrawState::sprite(Blend::MIX, None), verts }
+    }
+    fn stamp(x: f32, alpha: u8, number: u32, kind: Kind) -> Stamp {
+        Stamp { id: Id { number, generator: 33, kind }, layer: 1, file: 1, chunk: 1, prim: quad(x, alpha) }
+    }
+    fn first(f: &Frame, i: usize) -> Vertex {
+        let Cmd::Prim(p) = &f.cmds[i] else { unreachable!() };
+        p.verts[0]
+    }
+    #[test]
+    fn particles_pair_by_serial_even_after_sort_and_leave_a_cast_alone() {
+        let mut h = Frames::default();
+        h.old.samples = vec![stamp(40., 40, 1, Kind::Paw), stamp(16., 10, 2, Kind::Status)];
+        h.new.samples = vec![stamp(20., 80, 2, Kind::Status), stamp(50., 60, 1, Kind::Paw)];
+        let mut f = Frame::new();
+        f.cmds = vec![Cmd::Prim(quad(50., 60)), Cmd::Prim(quad(22., 77)), Cmd::Prim(quad(20., 80))];
+        let before = f.clone();
+        assert_eq!(h.apply(&mut f, Pivot::Observe).paw, [1, 1, 0]);
+        assert_eq!(f, before);
+        let c = h.apply(&mut f, Pivot::Show);
+        assert_eq!(c.status, [1, 1, 1]);
+        assert_eq!(c.paw, [1, 1, 1]);
+        assert_eq!((first(&f, 0).x, first(&f, 0).u, first(&f, 0).rgba.0[3]), (45., 50., 50));
+        assert_eq!((first(&f, 2).x, first(&f, 2).rgba.0[3]), (18., 80));
+        assert_eq!(f.cmds[1], before.cmds[1]);
+        assert_eq!(h.new.samples[1].prim.verts[0].x, 50.);
+    }
+    #[test]
+    fn reject_reused_ids_jumps_missing_and_duplicate_packets() {
+        for mode in 0..6 {
+            let mut h = Frames::default();
+            h.old.samples.push(stamp(3., 20, 1, Kind::Paw));
+            h.new.samples.push(stamp(8., 60, 1, Kind::Paw));
+            let mut f = Frame::new();
+            f.cmds.push(Cmd::Prim(quad(8., 60)));
+            match mode {
+                0 => h.old.samples[0].id.number += 1,
+                1 => h.old.samples[0].id.generator += 1,
+                2 => h.old.samples[0].prim = quad(150., 40),
+                3 => f.cmds.clear(),
+                4 => f.cmds.push(f.cmds[0].clone()),
+                _ => h.old.samples.push(stamp(3., 40, 1, Kind::Paw)),
+            }
+            let before = f.clone();
+            assert_eq!(h.apply(&mut f, Pivot::Show).paw[2], 0);
+            assert_eq!(f, before);
+        }
+    }
+    #[test]
+    fn bar_moves_as_a_unit_even_when_hp_changes() {
+        let group = |id, x| Group { id, kind: cursor_sample::Kind::Health, pieces: vec![quad(x, 64)] };
+        let mut next = group(7, 12.);
+        next.pieces.push(quad(16., 78));
+        let mut f = Frame::new();
+        f.cmds = next.pieces.iter().cloned().map(Cmd::Prim).collect();
+        let mut c = Counts::default();
+        cursor(&mut f, &[group(8, 4.)], std::slice::from_ref(&next), true, &mut c);
+        assert_eq!(c.cursor, [1, 0, 0]);
+        cursor(&mut f, &[group(7, 4.)], &[next], true, &mut c);
+        assert_eq!(c.cursor, [2, 1, 1]);
+        assert_eq!((first(&f, 0).x, first(&f, 1).x), (8., 12.));
+    }
+    #[test]
+    fn wide_capture_tracks_margin_once() {
+        let mut h = Frames::default();
+        let mut draw = |x| {
+            h.capture(|| {
+                CAP.with_borrow_mut(|v| v.as_mut().unwrap().samples.push(stamp(x, 60, 2, Kind::Paw)));
+                let mut f = Frame::new();
+                f.cmds.push(Cmd::Prim(quad(x, 60)));
+                f.widen(51);
+                f
+            })
+        };
+        draw(10.);
+        let mut mid = draw(20.);
+        assert_eq!(h.apply(&mut mid, Pivot::Show).paw, [1, 1, 1]);
+        assert_eq!(first(&mid, 0).x, 66.);
+        assert!(!CAP.with_borrow(Option::is_some));
+    }
+}

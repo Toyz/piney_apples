@@ -9,10 +9,46 @@ use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
 
-/// Which hook, as a manifest lists them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[non_exhaustive]
-pub enum HookKind {
+/// The hooks, each listed once: its kind, the variant that carries its view
+/// (the structure of the same name) and the name a script's function has.
+macro_rules! hooks {
+    ($($hook:ident),+ $(,)?) => {
+        /// Which hook, as a manifest lists them.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+        #[non_exhaustive]
+        pub enum HookKind {
+            $($hook,)+
+        }
+
+        impl HookKind {
+            pub const ALL: &[HookKind] = &[$(HookKind::$hook,)+];
+
+            /// Its name in small letters: `dungeon_entered`.
+            pub fn name(self) -> String {
+                small(match self {
+                    $(HookKind::$hook => stringify!($hook),)+
+                })
+            }
+        }
+
+        /// A hook and its view.
+        #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+        #[non_exhaustive]
+        pub enum Hook {
+            $($hook($hook),)+
+        }
+
+        impl Hook {
+            pub fn kind(&self) -> HookKind {
+                match self {
+                    $(Hook::$hook(_) => HookKind::$hook,)+
+                }
+            }
+        }
+    };
+}
+
+hooks! {
     DungeonEntered,
     StatueOpened,
     RoomLeft,
@@ -26,45 +62,20 @@ pub enum HookKind {
     Draw,
     ItemNamed,
     MapDrawn,
+    Arrived,
+    InfectionMoved,
 }
 
-/// A hook and its view.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub enum Hook {
-    DungeonEntered(DungeonEntered),
-    StatueOpened(StatueOpened),
-    RoomLeft(RoomLeft),
-    DungeonLeft(DungeonLeft),
-    GameStarted(GameStarted),
-    DesktopEntered(DesktopEntered),
-    MailSent(MailSent),
-    MailRead(MailRead),
-    MailReplied(MailReplied),
-    Operate(Operate),
-    Draw(Draw),
-    ItemNamed(ItemNamed),
-    MapDrawn(MapDrawn),
-}
-
-impl Hook {
-    pub fn kind(&self) -> HookKind {
-        match self {
-            Hook::DungeonEntered(_) => HookKind::DungeonEntered,
-            Hook::StatueOpened(_) => HookKind::StatueOpened,
-            Hook::RoomLeft(_) => HookKind::RoomLeft,
-            Hook::DungeonLeft(_) => HookKind::DungeonLeft,
-            Hook::GameStarted(_) => HookKind::GameStarted,
-            Hook::DesktopEntered(_) => HookKind::DesktopEntered,
-            Hook::MailSent(_) => HookKind::MailSent,
-            Hook::MailRead(_) => HookKind::MailRead,
-            Hook::MailReplied(_) => HookKind::MailReplied,
-            Hook::Operate(_) => HookKind::Operate,
-            Hook::Draw(_) => HookKind::Draw,
-            Hook::ItemNamed(_) => HookKind::ItemNamed,
-            Hook::MapDrawn(_) => HookKind::MapDrawn,
+/// `DungeonEntered` as `dungeon_entered`.
+fn small(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 2);
+    for c in name.chars() {
+        if c.is_ascii_uppercase() && !out.is_empty() {
+            out.push('_');
         }
+        out.push(c.to_ascii_lowercase());
     }
+    out
 }
 
 /// Which dungeon: `game.server`, the area's three words (`WORLD_MAN` A, B,
@@ -459,4 +470,92 @@ pub struct MapDrawn {
     /// spent there (`WORLD::ShowMap`), and what stands in a dungeon's rooms
     /// until they are entered or an orb is spent (`DUNGEON::ShowMap`).
     pub hidden: Vec<Mark>,
+}
+
+/// An area out of the Chaos Gate: `game.server`, its three words
+/// (`WORLD_MAN` A, B, C) and `game.field` (0 for one made of keywords, a
+/// story area's number else).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AreaKey {
+    pub server: i32,
+    pub words: [i32; 3],
+    pub field: i32,
+}
+
+/// Somewhere in The World with a map of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Place {
+    Town {
+        server: i32,
+        town: i32,
+    },
+    Field {
+        area: AreaKey,
+    },
+    /// A floor of the area's dungeon (`game.dungeon`, `game.floor`), all its
+    /// rooms.
+    Floor {
+        area: AreaKey,
+        dungeon: i32,
+        floor: i32,
+    },
+}
+
+/// So many of an item.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carried {
+    pub cat: i32,
+    pub id: i32,
+    pub count: i32,
+}
+
+/// The party has come to another place, and this is the first frame there on
+/// which the player could open PERSONAL: no event holds the menus and none is
+/// up. Once for each coming, not for each room of a floor. Action:
+/// [`crate::Action::UseItem`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Arrived {
+    pub at: Place,
+    /// Where from; None on logging in.
+    pub from: Option<Place>,
+    /// The marks the place's map leaves out, as [`MapDrawn`] has them, the
+    /// player's map on or off.
+    pub hidden: Vec<Mark>,
+    /// What Kite carries, key items aside.
+    pub bag: Vec<Carried>,
+}
+
+/// What moves Kite's infection (`saveData.erosion`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum InfectedBy {
+    /// A Data Drain, by its skill: 2 Data Drain, 3 Drain Arc, 4 2128 Drain,
+    /// 5 Drain Heart.
+    Drain { skill: i32 },
+    /// The foes felled on this frame.
+    Felled,
+}
+
+/// Kite's infection has moved, in per cent: up after a Data Drain, its drops
+/// picked and its side effect still to be rolled (a drain that finds it full
+/// moves it from 100 to 100), or down by the foes felled. Action:
+/// [`crate::Action::Infection`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InfectionMoved {
+    pub from: i32,
+    pub to: i32,
+    pub by: InfectedBy,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hook_goes_by_its_name_in_small_letters() {
+        let names: Vec<String> = HookKind::ALL.iter().map(|k| k.name()).collect();
+        assert_eq!((names[0].as_str(), names[10].as_str()), ("dungeon_entered", "draw"));
+        assert!(names.iter().enumerate().all(|(i, n)| !names[..i].contains(n)));
+    }
 }

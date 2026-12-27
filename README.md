@@ -303,17 +303,22 @@ three keywords' area). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 
-On a console the game softens the picture for an interlaced TV, mixing
-each line with the one above. The port shows it sharp, as PCSX2 does by
-default; **Settings**, **TV softening** shows it as the console did. The
-picture's other settings (render scale, picture shape, HUD size, minimap
-size, vsync, the frame rate cap) are on the Settings page too. The console
-changes them for the run only: `deflicker on`, `render_scale N` (1 to 8),
-`picture_shape wide` (or `stretched`, `4:3`), `vsync off`, `fps_cap N` (0
-for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5 to 1, a share
-of the HUD size) and `fullscreen on`; `settings` lists them all as the run
-has them. The game itself runs at its own rate
-whatever these are.
+On a console the game softens the picture for an interlaced TV, mixing each
+line with the one above. The port shows it sharp, as PCSX2 does by default;
+**Settings**, **TV softening** shows it as the console did. The picture's
+other settings (render scale, picture shape, HUD size, minimap size, draw
+distance, smooth far textures, textures of mods, sharper textures, vsync, the frame rate cap) are on the Settings page too. The
+console changes them for the run only: `deflicker on`, `render_scale N` (1
+to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
+`fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
+to 1, a share of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
+game is the same) and `fullscreen on`; `settings` lists them all as the run
+has them. The game itself runs at its own rate whatever these are. A render
+scale past the window's own size smooths the picture's edges, and
+`smooth_far_textures on` calms the shimmer of far floors and walls.
+`mod_textures off` shows the game's own textures where a mod has others, and
+`enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
+clean.
 
 ## Saves, settings and logs
 
@@ -331,9 +336,9 @@ it, delete both.
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
 - **Settings**: the Settings page has a section each for Display
-  (fullscreen, render scale, picture shape, HUD size, minimap size, vsync,
-  the frame rate cap, TV softening, the picture's position), Sound (the volumes, stereo or mono,
-  the voices' language), Controls (vibration, the camera controls, the
+  (fullscreen, render scale, picture shape, HUD size, minimap size, draw
+  distance, vsync, the frame rate cap, TV softening, the picture's
+  position), Sound (the volumes, stereo or mono, the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
   town map, the loading time between areas), Saves and Updates. Each row
@@ -350,7 +355,8 @@ it, delete both.
 - **Rules**: the port's optional rules, each with a switch and a line
   saying what it changes: Dungeons remember, Helba's mail, Fortune Wire at
   hand. Off plays as the PS2 game did; a change takes effect the next time
-  a game starts. Rules from mods will be listed here too.
+  a game starts. The rules of your mods are listed under them (**Open mods
+  folder**).
 - **Logs**: each game, build and launcher run writes a log to
   `piney-apples-data/logs` (Logs and help, **Open logs folder**).
 
@@ -468,8 +474,9 @@ piney-apples, and whether the discs were just built.
 
 On Linux the program uses only the system's own libraries, which a desktop
 already has: the Vulkan loader and driver, Wayland or X11, `libxkbcommon`,
-ALSA (`libasound.so.2`, which PipeWire and PulseAudio provide) and udev
-(`libudev.so.1`, for gamepads), on glibc 2.35 or later (Ubuntu 22.04,
+ALSA (`libasound.so.2`, which PipeWire and PulseAudio provide), udev
+(`libudev.so.1`, for gamepads) and the C++ library (`libstdc++.so.6`, which
+the graphics drivers need too), on glibc 2.35 or later (Ubuntu 22.04,
 Debian 12, Fedora 36, SteamOS 3 and newer). The AppImage holds the program
 and nothing else.
 
@@ -550,8 +557,16 @@ them and build on them. You do not have to patch a binary.
   out and back in no longer refills them. The memory is kept beside the
   save, never in it: [docs/port/no-cheese.md](docs/port/no-cheese.md).
   It is a rule on the port's rule hooks, as Helba's mail is
-  ([docs/port/rules.md](docs/port/rules.md)): the start of rules that mods
-  can add.
+  ([docs/port/rules.md](docs/port/rules.md)).
+- **Mods.** Rules of your own, written as small scripts in Lua or Rhai in a
+  folder beside the program: a script is told when something happens in the
+  game and answers with something to do. They work in every volume, and with
+  save states and the rewind. How to write one, with every hook and action:
+  [docs/port/mods.md](docs/port/mods.md); three to start from: [mods/](mods).
+  A mod can also bring textures, PNG files of any size drawn in place of the
+  game's own; `--export-textures` writes yours out to begin from, and
+  `--convert-textures` makes a mod of a texture pack for PCSX2:
+  [docs/port/textures.md](docs/port/textures.md).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
@@ -568,6 +583,13 @@ them and build on them. You do not have to patch a binary.
 - **Portals shown** (the Rules page; off by default). A field's map shows
   its magic portals without a Fairy's Orb. By its option a dungeon's map
   shows those of the floor's rooms you have not entered yet, too.
+- **Fairy's Orb on arrival** (the Rules page; off by default). Entering a
+  field or a dungeon's floor uses a Fairy's Orb from the bag by itself, if
+  the map has anything left to show. Its options say where (fields,
+  dungeons or both) and how many orbs to keep.
+- **Infection limit** (the Rules page; off by default). Data Drain raises
+  the infection as ever but never past 99 %, or a lower limit you set, so
+  SYSTEM ERROR never ends the game.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and
@@ -708,10 +730,10 @@ says `no port data of version N ... run piney-build again` is remade by
 `target/release/piney-build` with **no arguments**, from the discs already
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
-`--render-scale N`, `--hud-scale N`, `--no-vsync`, `--fps-cap N`,
-`--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help` lists them,
-from the same table the Settings page reads). `--import-card PATH` copies
-PCSX2's saves onto the card.
+`--render-scale N`, `--hud-scale N`, `--draw-distance N`,
+`--smooth-far-textures`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
+lists them, from the same table the Settings page reads).
+`--import-card PATH` copies PCSX2's saves onto the card.
 
 ### Tools
 

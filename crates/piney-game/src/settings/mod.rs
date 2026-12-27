@@ -114,6 +114,14 @@ pub struct Display {
     /// The minimap's share of the HUD's size.
     pub minimap_scale: f32,
     pub deflicker: bool,
+    /// Not the game's: the draw distance multiplier, 1 the game's own.
+    pub draw_distance: f32,
+    /// Not the game's: far textures from their smaller levels.
+    pub smooth_far: bool,
+    /// Not the game's: the mods' pictures in its textures' place.
+    pub mod_textures: bool,
+    /// Not the game's: how often a texture without one is doubled in size.
+    pub enlarge_textures: u32,
 }
 
 impl Display {
@@ -124,7 +132,12 @@ impl Display {
             PictureShape::Wide => piney_render::margin_of(width, height),
             PictureShape::Original | PictureShape::Stretched => 0,
         };
-        crate::mode::Hud { scale: self.hud_scale, minimap: self.minimap_scale, margin }
+        crate::mode::Hud {
+            scale: self.hud_scale,
+            minimap: self.minimap_scale,
+            margin,
+            draw_distance: self.draw_distance,
+        }
     }
 
     /// How the picture is laid on the window.
@@ -309,6 +322,13 @@ impl Settings {
             hud_scale: self.get(Key::HudScale).as_float() as f32,
             minimap_scale: self.get(Key::MinimapScale).as_float() as f32,
             deflicker: self.get(Key::Deflicker).as_bool(),
+            draw_distance: self.get(Key::DrawDistance).as_float() as f32,
+            smooth_far: self.get(Key::SmoothFar).as_bool(),
+            mod_textures: self.get(Key::ModTextures).as_bool(),
+            enlarge_textures: match self.get(Key::EnlargeTextures) {
+                Value::Int(n) => n.clamp(0, 2) as u32,
+                _ => 0,
+            },
         }
     }
 

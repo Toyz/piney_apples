@@ -7,7 +7,8 @@
 //! no counts. The steps are in docs/engine/field-ui.md (Items).
 
 use piney_battle::rules::item::item_useful;
-use piney_data::save::bag;
+use piney_data::save::{SaveData, bag};
+use piney_data::volume::Volume;
 use piney_desktop::eef::from_int;
 
 use crate::Request;
@@ -59,6 +60,43 @@ fn play_ocarina(m: &mut MenuCtrl, x: &mut Ctx) {
     bag::del_item(&mut x.save.save, 0, 13, 1, 1);
     let me = x.world.player().map_or(0, |p| p.handle);
     crate::menus::useitem::call(m, x, me, 0xd0001, crate::menus::useitem::Resume::Ocarina);
+}
+
+/// An item used at once: one taken from the bag (no key item), then
+/// ccUseItemRequest on Kite, and the menu shuts (`useitem::Resume::AtOnce`).
+fn use_on_kite(m: &mut MenuCtrl, x: &mut Ctx, it: Item) -> Flow {
+    let (cat, id) = (i32::from(it.cat), i32::from(it.id));
+    if cat != 15 {
+        bag::del_item(&mut x.save.save, 0, cat, id, 1);
+    }
+    let me = x.world.player().map_or(0, |p| p.handle);
+    crate::menus::useitem::call(m, x, me, it.code(), crate::menus::useitem::Resume::AtOnce);
+    Flow::Done
+}
+
+/// Not the game's: whether Items would use `cat:id` at once in an area of
+/// this kind (`game.area`), the bag holding one. No key item, and not the
+/// Sprite Ocarina, which Items has tests and a question of its own for.
+pub(crate) fn at_once(volume: Volume, area: i32, save: &SaveData, (cat, id): (i32, i32)) -> bool {
+    item_useful(volume, cat, id) == 2
+        && cat != 15
+        && (cat, id) != (13, 1)
+        && (area != 0 || cat == 12)
+        && bag::get_item_num(save, 0, cat, id) > 0
+}
+
+/// Not the game's: a rule's item used at once (piney-rules'
+/// `Action::UseItem`), Items opened for it giving way on its first frame.
+/// None when it may not be, the menu then going on.
+pub(crate) fn use_instead(m: &mut MenuCtrl, x: &mut Ctx, (cat, id): (i32, i32)) -> Option<Flow> {
+    let (Ok(c), Ok(i)) = (i8::try_from(cat), i16::try_from(id)) else { return None };
+    if !at_once(x.texts.volume, x.world.game.area, &x.save.save, (cat, id)) {
+        return None;
+    }
+    x.req.push(Request::TargetFix(true));
+    x.change_target(None);
+    m.menu_status = 3;
+    Some(use_on_kite(m, x, Item { cat: c, id: i, num: 1 }))
 }
 
 pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
@@ -132,14 +170,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                             }
                             return Flow::Done;
                         }
-                        if cat != 15 {
-                            bag::del_item(&mut x.save.save, 0, cat, id, 1);
-                        }
-                        let me = x.world.player().map_or(0, |p| p.handle);
-                        // ccUseItemRequest, then the menu shuts
-                        // (`useitem::Resume::AtOnce`).
-                        crate::menus::useitem::call(m, x, me, it.code(), crate::menus::useitem::Resume::AtOnce);
-                        return Flow::Done;
+                        return use_on_kite(m, x, it);
                     } else if useful == 1 {
                         m.change_menu_to(65);
                         return Flow::Done;
@@ -431,5 +462,29 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     if row != 0 {
         m.setting_text[kanji] = buf;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_uses_at_once_only_what_items_would() {
+        let mut save = SaveData::new();
+        // A Health Drink, a wire, the Ocarina, an orb and a book.
+        let held = [(10, 0), (13, 0), (13, 1), (13, 2), (12, 0)];
+        for (k, (cat, id)) in held.into_iter().enumerate() {
+            let at = piney_data::save::offset::ITEM_LIST + 4 * k;
+            save.set_i16(at, id);
+            save.set_u8(at + 2, cat);
+            save.set_u8(at + 3, 1);
+        }
+        let may = |area, item| at_once(Volume::Inf, area, &save, item);
+        let used = |area| held.map(|(cat, id)| may(area, (i32::from(cat), i32::from(id))));
+        assert_eq!(used(1), [false, false, false, true, true]);
+        assert_eq!(used(2), used(1));
+        assert_eq!(used(0), [false, false, false, false, true], "books alone in a town");
+        assert!(!may(1, (13, 3)), "none in the bag");
     }
 }

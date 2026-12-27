@@ -784,6 +784,7 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
             } else {
                 (px.clamp(16 - past, 496 + past), py.clamp(16, 440))
             };
+            let first_packet = m.target.queue.len();
             let c = &mut m.target;
             c.set_grid(Grid::cells((14, 16), (1584, 2048), 4));
             c.cx = 0.0;
@@ -830,6 +831,12 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
                 c.dy = from_int(py);
                 c.make_packet(0);
             }
+            crate::cursor_sample::track(
+                crate::cursor_sample::Kind::Cursor,
+                t.handle,
+                first_packet,
+                m.target.queue.len(),
+            );
         }
         // An area skill's other targets (subTarget, filled each frame by
         // TargetMenu or ChatMenu3): the diamond's cell square, smaller,
@@ -1164,6 +1171,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
             let a = (s4 * 4) / 5;
             let e = &mut m.ene_life;
             e.set_grid(Grid::cells((8, 8), (1344, 2048), 1).drawn(0.0, 6.0));
+            let first_packet = e.queue.len();
             e.sx = from_int(w);
             e.sy = 6.0;
             e.dx = from_int(px - 20);
@@ -1178,6 +1186,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
                 e.set_alpha(a);
                 e.make_packet(0);
             }
+            crate::cursor_sample::track(crate::cursor_sample::Kind::Health, c.handle, first_packet, e.queue.len());
             let held = |(px, py): (i32, i32)| (px, if first { py } else { py.clamp(94, 436) });
             let mark = if m.volume.early() { c.marks.broken } else { Some(c.bar) }.map(held);
             if let Some((mx, my)) = mark.filter(|_| c.pp != 0 && c.pp < 240) {
@@ -1187,7 +1196,9 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
                 p.set_alpha(s4);
                 p.dx = from_int(mx - 48);
                 p.dy = from_int(my + 8);
+                let first_packet = p.queue.len();
                 p.make_packet(0);
+                crate::cursor_sample::track(crate::cursor_sample::Kind::Broken, c.handle, first_packet, p.queue.len());
             }
             continue;
         }
@@ -1247,7 +1258,14 @@ fn protect_marks(m: &mut MenuCtrl, x: &mut Ctx) {
         p.set_alpha(a);
         p.dx = from_int(px - 64);
         p.dy = from_int(py);
+        let first_packet = p.queue.len();
         p.make_packet(i32::from(m.protect[k]));
+        crate::cursor_sample::track(
+            crate::cursor_sample::Kind::Protect(m.protect[k] as u8),
+            who,
+            first_packet,
+            p.queue.len(),
+        );
     }
 }
 

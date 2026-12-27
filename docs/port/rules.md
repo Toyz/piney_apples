@@ -2,25 +2,28 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765
+covers: piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy), piney_rules::action (Action, Breakable, Order, Look, Drawn), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_fieldui::names::Names (the ItemNamed hook), MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761, 763, 765, 772, 773, 774
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Five
+actions, and the port keeps its state for it. `crates/piney-rules`. Eight
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
-fog** (issue #107, off by default), **Upgrade hints** (off by default)
-and **Portals shown** (a field's map shows its magic portals without a
+fog** (issue #107, off by default), **Upgrade hints** (off by default),
+**Portals shown** (a field's map shows its magic portals without a
 Fairy's Orb, and by its option a dungeon's map those of the rooms not
-entered yet; off by default). A rule
-is written in Rust today; the interface is shaped so that a WASM module
-or a script can stand behind it later: views and state in, state and
-actions out, nothing shared.
+entered yet; off by default), **Fairy's Orb on arrival** (issue #106:
+an orb from the bag used on entering a field or a dungeon's floor; off by
+default) and **Infection limit** (issue #93: Data Drain never brings the
+infection past 99 %, or a lower limit; off by default). Those are written
+in Rust. A player's own are scripts in a mods folder, on the same hooks:
+[mods.md](mods.md). Views and state go in, state and actions come out,
+and nothing is shared.
 
 **With no rule on, the game is the PS2's.** A hook point first asks
 whether any rule listens (`Book::listening`); with none it builds no
@@ -75,8 +78,9 @@ hints has three (`by`, `lists`, `lesser`).
 
 **Registered by id.** The bundled rules are `piney_rules::bundled::ALL`;
 `piney_rules::register(&'static dyn Rule)` adds one more (a test's, a
-host's), refused when its id is taken. Hooks reach rules in that order:
-the bundled ones, then the registered.
+host's), refused when its id is taken or is not one word; `register_all` adds
+several, or none of them when one is refused (a mod's). Hooks reach rules in
+that order: the bundled ones, then the registered.
 
 **Reached.** A hook reaches a rule that listens to it and is on, or that
 has something under way (its `run` state is not null). So a visit begun
@@ -86,7 +90,9 @@ with the rule on goes on to its end when the switch goes off meanwhile
 ## The hooks
 
 Each hook is a variant of `piney_rules::Hook` carrying its view, all
-plain data (serde, no references into the game).
+plain data (serde, no references into the game). They are listed once
+(`hooks!`), which also makes `HookKind`, `HookKind::ALL` and the name a
+script's function has (`HookKind::name`: `dungeon_entered`).
 
 | hook | fires | view | actions taken |
 | --- | --- | --- | --- |
@@ -103,6 +109,8 @@ plain data (serde, no references into the game).
 | `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; else its base type flags) and the menu (`openReqNum`) | `UseItem` |
 | `ItemNamed` | a list of the field's menus draws an item's name, each frame (`piney_fieldui::names::Names`): Items, Key Items, Discard, the full bag, a member's items, Status, Equipment, Buy, Sell, Elf's Haven, Trade, the Spring of Myst, Item List | the menu's number; the item (category, row, level, weight, price, and what it `adds` to its wearer: both attacks, defences, accuracies and evasions, the elements, mind and body); whether the list greys it; `member`, on a page of one member's equipment, and `worn`, a piece that member has on; the `wearers`, that member or the party, each with the weapon and the weight the job may wear and what is worn; Kite's `bag` | `Colour` |
 | `MapDrawn` | a town's, a field's or a dungeon's map is about to be drawn, each frame out of battle while the player has it on (`Area::rules_map_drawn`) | which map; the marks it leaves out (`AreaMap::map_hidden`): a field's portals until an orb is spent there, and on a dungeon's floor the portals, gimmicks and stairs the map would mark if their rooms had been entered. A town's leaves out nothing | `Reveal` |
+| `Arrived` | the party has come to another town, field or dungeon floor, on the first frame there on which the player could open PERSONAL (`World::take_arrival`): `ccThGameCtrl` past the test of its button (`Targeting::free`: no menu up, none asked for, the menus not banned, Kite not held or down) and operation 11 open. Once for each coming: another room of the floor, or a scene set up again in the same place, is none | the place (`Place`: a town; a field, by its `AreaKey`, the server, the three words and `game.field`; a dungeon's floor, with its area's key) and the one before (none on logging in); the marks its map leaves out, as `MapDrawn` has them, whether or not the player has the map on; what Kite carries (`Carried`: category, id, count), key items aside | `UseItem` |
+| `InfectionMoved` | Kite's infection (`saveData.erosion`) has moved: after a Data Drain's rules, its drops picked by the game's own number and its side effect not rolled yet (`World::data_drain`), or down with the foes felled on a frame (`ccExpDistributor`) | from and to, in per cent, and by what (`InfectedBy`: a drain, with its skill, or foes felled). A drain that finds it full is told as 100 to 100 | `Infection` |
 
 The objects' things (`Thing`) are an object kind (a portal, or a
 gimmick: a box, a food, a statue, a breakable), the row (`ent.id`; a box
@@ -112,7 +120,8 @@ lands.
 
 ## The actions
 
-`piney_rules::Action` (`#[non_exhaustive]`; more come with more hooks):
+`piney_rules::Action` (more come with more hooks; `piney-mods` has to give
+each one a function, or its tests do not build):
 
 | action | at | what |
 | --- | --- | --- |
@@ -122,9 +131,11 @@ lands.
 | `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
 | `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
 | `UseItem { cat, id }` | `Operate` | the item used on the target in place of the menu, as Items then Target use it (`del_item`, `ccUseItemRequest`, the menu closing as an item used at once closes it); only when the bag holds one and the Target menu would list this target for it (`menus::target::candidates`), else the menu opens as ever. The menu opened is the one asked for; its handler gives way on its first frame (`MenuCtrl::use_instead`) |
+| the same | `Arrived` | the item used at once on Kite, as Items uses a book or a tool: Items opened without its window or sound (`OpenMenuNWD`), the world asleep under it, its handler giving way on its first frame to `del_item` and `ccUseItemRequest`. Left undone, and no menu opened, when the bag holds none or Items would not use it so there (`menus::item::at_once`): an item that wants a target, a key item, anything but a book in a town. Nor the Sprite Ocarina, which asks a question first |
 | `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_render::Looks`, which the GS reads). `Fog { drawn, colour }`: what goes onto the picture in that way (`Opaque`, `Mixed`, `Added`, `Subtracted`, by its blend) fades into `colour` and not into the scene's fog. With no `Look`, the GS's own drawing |
 | `Colour([r, g, b])` | `ItemNamed` | the name, its icon and its count in that colour, 128 full. Where the list greys the item the colour is brought down to the grey's brightness, so it still looks out of use |
 | `Reveal(place)` | `MapDrawn` | the mark at that place of `hidden` drawn on this frame's map as the map draws its own. An unseen room itself is no mark: `DUNGEON::ShowMap` builds a room to scan it, with draws from `fieldrand` |
+| `Infection(n)` | `InfectionMoved` | the infection is `n` instead, kept in 0 to 100. The side effect's roll and row read it from there |
 
 The mail actions are carried out by the book itself at every hook; the
 others go back to the hook's point, and a point that takes none says in
@@ -261,20 +272,17 @@ with:
 `bundled/old_worlds.rs` of a mail rule; `session::tests::rules` has a toy
 rule that removes every box.
 
-## For a host outside Rust
+## A host of other rules
 
-What a WASM or script host has to do, behind one `impl Rule`:
+`crates/piney-mods` is one, for scripts ([mods.md](mods.md)): behind one
+`impl Rule`, a manifest read from a file, each call's view and `Cx` turned
+into the script's values through serde, the state's `saved` and `run` in and
+out, actions out, a count of steps for each call and no other way into the
+game. Another kind (a WASM module) would do the same.
 
-- the manifest from the module (its id, hooks, settings, carries);
-- each call: the hook and `Cx` serialised (serde JSON or a binary form),
-  the state's `saved` and `run` text in; actions and the new text out.
-  The views and actions are plain data already, `#[non_exhaustive]` so
-  they can grow;
-- a fuel or time limit per call, and no other way into the game.
-
-Not done yet (plans/event-language.md): loading modules from a mods
-folder, the sandbox, a manifest file format, and load order between rules
-that answer the same hook.
+A host registers before anything asks which rules there are: the settings
+are read against `piney_rules::all()`, and so are the launcher's page, the
+console and a pad log's `rule` lines.
 
 ## Tests
 
@@ -301,6 +309,15 @@ that answer the same hook.
   `ShowMap`, and after an orb the rule adds nothing; in a dungeon the map is
   the game's until the rule's option is on, and then has one mark more for
   each portal in a room not entered.
+- `piney-game` `session::tests::arrived`, on every disc: in a field out of
+  the gate one orb goes and its portals are on the map; in a dungeon each
+  floor is one arrival and takes one orb, another room of it, a floor lit
+  before and the field outside none. With the menus banned, or operation 11
+  shut, the arrival waits. With no orb in the bag, the frames, the save, the
+  generators and the sound are those with the rule off.
+- `piney-game` `session::tests::infection`: a goblin drained at 99 % fills
+  the infection, and with Infection limit on leaves it at 99 with the same
+  drops; foes felled lower it by 2 to 4 each, told as one move a frame.
 - `piney-game` `desktop::tests::new_game_events_run_on_the_desktop`: a
   toy rule hears each `MailRead`, Helba's with its `MailId`.
 - `desktop::openings::openings_match_the_game` runs with every rule off,

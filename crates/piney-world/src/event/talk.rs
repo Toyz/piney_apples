@@ -622,6 +622,10 @@ pub struct Targeting {
     /// game over, `ghoFlag` or `menuClrWait` held it. The map button
     /// itself is `piney-game`'s.
     pub map_test: bool,
+    /// Not the game's: the last frame came past the test of PERSONAL's
+    /// button, Kite alive, and asked for nothing: the player can act.
+    #[serde(default)]
+    pub free: bool,
     /// The last step of the game over ([`Ctrl::GameOver`]) once it began:
     /// the task has left its loop.
     pub over: Option<OverStep>,
@@ -852,6 +856,7 @@ impl Targeting {
     ) -> Out {
         let mut out = Out { step: None, pl_attack: input.pl_attack, pause: None };
         self.map_test = false;
+        self.free = false;
         let over = match self.over {
             Some(s) => Some(s.next(leader.volume)),
             None => (annihilated(&b.party) || b.compulsion_game_over).then_some(OverStep::Close),
@@ -991,6 +996,7 @@ impl Targeting {
             out.pl_attack = false;
             self.fix = false;
         }
+        self.free = out.step.is_none();
         out
     }
 

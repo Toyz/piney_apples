@@ -18,7 +18,9 @@ pub mod settings;
 mod sound;
 mod town_bench;
 
-use crate::extra::{catch_up, console, dvd, fast, fullscreen, logging, padlog, quit, rewind, states, webp};
+use crate::extra::{
+    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, states, webp,
+};
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -315,7 +317,17 @@ impl App {
                     renderer.set_scale(self.screen.render_scale);
                 }
             }
-            Key::PictureShape | Key::HudScale | Key::MinimapScale => self.mode.set_hud(self.hud()),
+            Key::SmoothFar => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_smooth_far(self.screen.smooth_far);
+                }
+            }
+            Key::ModTextures | Key::EnlargeTextures => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_pictures(render::pictures(&self.screen, false));
+                }
+            }
+            Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }
@@ -932,6 +944,7 @@ impl App {
                 piney_world::deck_probe::begin();
             }
             self.deck.history.3.glow_mode = self.deck.glow_mode;
+            self.deck.history.3.anchor_mode = self.deck.anchor_mode;
             let mut frame = self.deck.history.capture(self.deck.snow, self.deck.shadows, || self.mode.step(&self.pad));
             if let (Some(t), Some(trace)) = (begin_step, &mut self.redraw_trace) {
                 trace.stages.step += t.elapsed();
@@ -1209,7 +1222,10 @@ impl App {
             Some(renderer) => renderer.renew(gpu),
             None => {
                 let assets = self.assets.take().ok_or("assets already taken")?;
-                self.renderer.insert(self.screen.renderer.on(gpu, assets)).set_scale(self.screen.render_scale);
+                let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
+                renderer.set_scale(self.screen.render_scale);
+                renderer.set_smooth_far(self.screen.smooth_far);
+                renderer.set_pictures(render::pictures(&self.screen, false));
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -2004,6 +2020,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // The settings' flags, over the file's for this run.
     let mut over = settings::Settings::default();
     let mut pad_log: Option<String> = None;
+    let mut mods: Option<PathBuf> = None;
+    let mut export_textures: Option<PathBuf> = None;
+    let mut convert_textures: Option<PathBuf> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -2056,6 +2075,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--deck-shadows" => deck.shadows = true,
             "--deck-models" => deck.models = true,
             "--deck-town" => deck.town = true,
+            "--deck-anchor" => deck.anchor_mode = deck::Pivot::Show,
+            "--deck-anchor-observe" => deck.anchor_mode = deck::Pivot::Observe,
             "--deck-glow" => deck.glow_mode = deck::Pivot::Show,
             "--deck-glow-observe" => deck.glow_mode = deck::Pivot::Observe,
             "--deck-return" => deck.return_mode = deck::Pivot::Show,
@@ -2114,6 +2135,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--no-events" => scripts = false,
             "--mute" => mute = true,
             "--pad-log" => pad_log = args.next(),
+            "--mods" => mods = args.next().map(PathBuf::from),
+            "--export-textures" => export_textures = args.next().map(PathBuf::from),
+            "--convert-textures" => convert_textures = args.next().map(PathBuf::from),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -2128,7 +2152,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "-V" | "--version" => return ExitCode::SUCCESS,
             "-h" | "--help" => {
                 println!(
-                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--import-card PATH] [--version]",
+                    "piney-game [--iso PATH | --game DIR [--volume N]] [--mode MODE] [--no-events] [--mute] {} [--card DIR | --no-card] [--mail N,...] [--news N,...] [--pad-log FILE] [--replay FILE] [--mods DIR] [--export-textures DIR] [--import-card PATH] [--version]",
                     settings::cli::usage()
                 );
                 println!(
@@ -2151,6 +2175,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--deck-shadows: rebuild matched shadow volumes at each accepted midpoint");
                 println!("--deck-models: recover nearby animated models in world space");
                 println!("--deck-town: extend Return to cleared town contacts");
+                println!(
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor"
+                );
                 println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
                 println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");
                 println!("--deck-stride / --deck-stride-observe: move a held pose or just log the possible recovery");
@@ -2171,6 +2198,12 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--fast N: with --shot, the game drawn only every N frames, as fast-forward shows it (the frames are the same; the pictures asked for are drawn)"
+                );
+                println!(
+                    "--export-textures DIR: every texture of the discs as a PNG in DIR, under the name a mod's own would have, then done; files there already are left alone"
+                );
+                println!(
+                    "--convert-textures PACK: the folder PACK, a texture pack made for an emulator (PNG and DDS files), as a mod of its name, each picture for the texture it looks like, then done"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
@@ -2280,6 +2313,26 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // read; a build's discs hold their own. A build's every disc, though one
     // volume plays: the card's saves are listed by each volume's tables.
     let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
+    // --export-textures and --convert-textures: a mod's pictures from the
+    // discs', or from a pack made for an emulator, then done.
+    let exported = export_textures.map(|dir| export::textures(&playing, &dir).map(|done| (dir, done.to_string())));
+    let converted = convert_textures.map(|pack| {
+        let mods = mods.clone().or_else(|| Some(piney_data::home::places()?.mods()));
+        let (dir, done) = convert::pack(&playing, &pack, &mods.ok_or("there is no folder for mods")?)?;
+        Ok((dir, done.to_string()))
+    });
+    if let Some(done) = exported.or(converted) {
+        return match done {
+            Ok((dir, done)) => {
+                println!("{}: {done}", dir.display());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::error!("{e}");
+                ExitCode::from(1)
+            }
+        };
+    }
     // Every disc named first: a later volume's data is made with
     // Infection's beside it, whichever comes first or has its data.
     let mut cx = piney_build::Gen::new();
@@ -2388,6 +2441,16 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // the file alone and takes the defaults, under the flags.
     let windowed = !(town_bench.is_some() || shot.is_some() || shot_bare || webp_out.is_some());
     let settings_path = windowed.then(settings::path).flatten();
+    // The player's mods, before anything asks which rules there are; a
+    // headless run has none but those it is told of.
+    if let Some(dir) = mods.as_ref().filter(|dir| !dir.is_dir()) {
+        eprintln!("--mods {}: no such folder", dir.display());
+        return ExitCode::FAILURE;
+    }
+    let mods = mods.or_else(|| Some(piney_data::home::places().filter(|_| windowed)?.mods()));
+    if let Some(dir) = mods {
+        piney_mods::load(&dir);
+    }
     let file = settings_path.as_deref().and_then(settings::Settings::load);
     let run = file.unwrap_or_default().with(&over);
     let rule_lines = settings_path
@@ -2458,6 +2521,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
         };
         renderer.set_scale(display.render_scale);
+        renderer.set_smooth_far(display.smooth_far);
+        renderer.set_pictures(render::pictures(&display, true));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         let mut pad = Pad::default();
@@ -2862,6 +2927,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+#[cfg(test)]
+mod test_mods;
 #[cfg(test)]
 mod testing {
     /// FNV-1a, as the harnesses under `tools/` hash a line of text.

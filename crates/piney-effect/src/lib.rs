@@ -808,6 +808,19 @@ impl Effects {
         self.particles.main(&mut step);
     }
 
+    /// As step_particles, with (draw index, particle serial, generator serial)
+    /// for the display pass. Runs the same task exactly once.
+    pub fn step_particles_observed(
+        &mut self,
+        host: &mut dyn Host,
+        emit: impl FnMut(usize, u32, Option<particle::GenRef>),
+    ) {
+        self.particle_draws.clear();
+        let mut step =
+            particle::Step { host, assets: &self.assets, effects: &self.ctrl, draws: &mut self.particle_draws };
+        self.particles.main_observed(&mut step, emit);
+    }
+
     /// The draws of the last steps into `layers`, through `camera`'s view:
     /// the effects', then the particles'.
     pub fn draw(&self, layers: &mut Layers, camera: &Camera) {

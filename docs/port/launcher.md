@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777
 ---
 
 # piney-apples, the player's launcher
@@ -108,6 +108,7 @@ the second and third. Inside the folder (`home::Places`):
 | `data/<image>-<size hex>/` | a disc image's port data, when one is played without a build | the game |
 | `memcard/slot1/` | the memory card a build's game plays with | the game |
 | `settings.toml` | the options kept across the four parts | the game, the Settings page |
+| `mods/` | the player's mods, a folder each ([mods.md](mods.md)); made by **Open mods folder** | the player |
 | `padlogs/` | the console's `pad_log` recordings | the game |
 | `states/<volume>/slot<N>.state` | the save states, ten slots a volume (`infection/` .. `quarantine/`, `infection-jp/` .. `quarantine-jp/`) | the game |
 | `console_history.txt` | the console's typed lines | the game |
@@ -464,6 +465,10 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `picture_shape` | Display | 0 4:3, 1 stretched, 2 wide ([widescreen.md](widescreen.md)) | 0 | `--picture-shape 4:3`, `stretched` or `wide` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
 | `minimap_scale` | Display | 0.5 to 1 by 0.05, a share of `hud_scale` | 1 | `--minimap-scale N` |
+| `draw_distance` | Display | 1 to 3 by 0.05 | 1 | `--draw-distance N` |
+| `smooth_far_textures` | Display | `true` or `false` | false | `--smooth-far-textures` |
+| `mod_textures` | Display | `true` or `false` | true | `--no-mod-textures` |
+| `enlarge_textures` | Display | 0 off, 1 twice the size, 2 four times | 0 | `--enlarge-textures off`, `2x` or `4x` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
 | `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
 | `deflicker` | Display | `true` or `false` | false | `--deflicker` |
@@ -546,13 +551,23 @@ are read as `rule.dungeons_remember` and `rule.old_worlds` and written back so
 (`settings::RULE_ALIASES`). A setting reset is taken out of the
 file, so it takes its default.
 
+`draw_distance` scales how far off the world stays drawn: the people,
+enemies, objects and land, and the fog and distance softening with them,
+so nothing pops out of air the fog would have hidden. At 1 the distances
+are the game's own, bit for bit. The game is the same at any of them:
+what stands past its own reach is drawn and no more, and nobody is drawn
+past the 10,000 units where the game stops an enemy
+([field-walk.md](../engine/field-walk.md)). At 3 a field is drawn for nearly
+half its width each way, five times the game's draws, and costs the computer
+accordingly ([renderers.md](renderers.md)).
+
 **Who writes it.** The game's Option menus (the thirteen, whenever a menu
 changes one), F11 and Alt+Enter (`fullscreen`), the game's window as it
 closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `vsync`, `fps_cap`, `deflicker`, the four
+`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no
@@ -598,8 +613,8 @@ file); Saves and Updates still change.
 ## Rules
 
 The **Rules** page (`app/rules_page.rs`, `--page rules`, between Saves and
-Settings) lists every rule the game knows (`piney_rules::all()`: the bundled
-ones, later a mod's) from its manifest: a row each with its name, its line
+Settings) lists every rule the game knows (`piney_rules::all()`), the bundled
+ones first, from its manifest: a row each with its name, its line
 and its switch, then, set in under it, a row per setting of its own: a switch,
 a number between two arrows, or a choice's names side by side, by the widgets of
 the Settings page. Left and Right step it, A goes round, a click sets it. While the
@@ -612,6 +627,20 @@ the next time a game starts. **Reset to defaults** (shown while any rule is
 set) takes every rule's line out. Like the game's settings the rows wait
 while a game runs. The page replaced the Gameplay rows Dungeons remember
 and Helba's mail had in 0.1.13 and 0.1.14.
+
+Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
+read as the launcher starts: **Open mods folder**
+(`piney-apples-data/mods`, made when it is not there), then each mod with its
+name, version, author and line over its rules' rows. One that brings textures
+([textures.md](textures.md)) says so in a line of its own. A mod that could not be
+loaded says "Not loaded:" and why in their place.
+
+**Add PCSX2 texture pack** beside it asks for a pack's folder and makes a mod
+of it ([textures.md](textures.md#a-pack-made-for-pcsx2)); a folder dropped on the
+page does the same. The game's process does it (`job::Converting`: game mode with
+`--convert-textures`), with the build of the region shown. How far it is stands
+under the heading, read from its log, and then what it did or why it did not.
+Play and the build wait until it is done, and the Library page says so.
 
 ![The Rules page: the rules with their switches, and Upgrade hints' three settings under it, going by stats, the pad's focus on Lesser pieces too](../images/launcher/rules.png)
 
@@ -872,7 +901,8 @@ file (named Piney Apples), the icon (drawn for the project, `piney-apples.svg`
 and a 256px PNG) and the licences, and nothing else; its root is 0755 (mktemp's
 0700 left it closed to every user but root). The release build (Ubuntu 22.04,
 libwebp static) needs only `libasound.so.2`, `libudev.so.1`,
-`libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libgcc_s`, `libm` and `libc`,
+`libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libstdc++.so.6` (Luau's, for
+mods), `libgcc_s`, `libm` and `libc`,
 and opens the Vulkan loader, Wayland and the X11 libraries itself: all in
 SteamOS 3's base system and on any desktop. 0.1.11 carried Ubuntu 22.04's
 libxkbcommon 1.4 for the AppImage catalog's test system, which has no

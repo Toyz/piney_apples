@@ -245,6 +245,38 @@ pub struct FadeBox {
     pub fade: F,
 }
 
+impl FadeBox {
+    /// Not the game's: the box with its `far` end and `fade` length scaled
+    /// by the port's draw distance `k`, the fade keeping its shape (the
+    /// near fade is the camera's closeness, untouched). At exactly 1.0 the
+    /// game's own numbers, bit for bit.
+    pub fn scaled(self, k: f32) -> FadeBox {
+        if k == 1.0 {
+            return self;
+        }
+        let (far, fade) = scaled_reach(self.far, self.fade, k);
+        FadeBox { far, fade, ..self }
+    }
+
+    /// Not the game's: the box with its fade over by `last`.
+    pub fn over_by(self, last: F) -> FadeBox {
+        let far = sub(last, self.fade);
+        if le(self.far, far) { self } else { FadeBox { far, ..self } }
+    }
+}
+
+/// 10,000 from the player `ccEntryObj::routine` freezes an entry. Past it an
+/// enemy or a passer-by would be seen standing still, so its fade is over
+/// there; a portal or a box stands still anyway and is drawn on.
+pub const FREEZE_DIST: F = 0x461c_4000;
+
+/// Not the game's: a visibility's `far` end and `fade` length scaled by
+/// the port's draw distance `k` (0 the length: the one end scaled). At
+/// exactly 1.0 the game's own numbers, bit for bit.
+pub fn scaled_reach(far: F, fade: F, k: f32) -> (F, F) {
+    if k == 1.0 { (far, fade) } else { (mul(far, k.to_bits()), if fade == 0 { 0 } else { mul(fade, k.to_bits()) }) }
+}
+
 /// `ccGetCameraTransparency(pos, width, height, far, fade, &hide)` (QUA
 /// main 0x001eefa0) with both points already in the player's frame: toward 0 as the camera comes within 1.25 r of the point (r the
 /// pitch's blend of `width` and `height`, at least 180; `hide` set, unless
@@ -360,6 +392,35 @@ pub fn ahead(p: V4, d: F, a: F) -> V4 {
 mod tests {
     use super::*;
     use crate::vu0::{UNIT, apply, rot_matrix, rot_matrix_z, trans_matrix};
+
+    /// The draw distance scales a reach's far end and fade together, and
+    /// at exactly 1 - the default - the game's own numbers come back
+    /// untouched, bit for bit, so the camera transparency is the game's.
+    #[test]
+    fn the_draw_distance_scales_the_fade_and_leaves_one_point_zero_alone() {
+        assert_eq!(scaled_reach(AREA_FAR, AREA_FADE, 1.0), (AREA_FAR, AREA_FADE));
+        let (far, fade) = scaled_reach(AREA_FAR, AREA_FADE, 1.5);
+        assert_eq!(far, k(7000.0 * 1.5));
+        assert_eq!(fade, k(600.0 * 1.5));
+        // Through the funnel at 1: full out to 7000, 0 past 7600, the
+        // game's own fade between.
+        let at = |dist: f32, b: FadeBox| {
+            let mut hide = false;
+            camera_transparency(Volume::Inf, [0; 4], [k(dist), 0, 0, ONE], 0, b, &mut hide)
+        };
+        let b = FadeBox { width: 0, height: 0, far: AREA_FAR, fade: AREA_FADE };
+        assert_eq!(at(6000.0, b), ONE);
+        assert_eq!(at(8000.0, b), 0);
+        // Scaled by 1.5 where the box is built, the same point is still
+        // inside the far end.
+        let b = b.scaled(1.5);
+        assert_eq!(at(8000.0, b), ONE);
+        assert_eq!(at(10500.0, b), ONE);
+        // Who the game stops 10,000 off is not drawn there at any distance.
+        let b = b.over_by(FREEZE_DIST);
+        assert_eq!(at(9000.0, b), ONE);
+        assert_eq!(at(10000.0, b), 0);
+    }
 
     #[test]
     fn dirc_chg_quirks() {

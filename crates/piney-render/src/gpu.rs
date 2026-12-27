@@ -31,6 +31,14 @@ impl Gpu {
         if let Some(gpu) = shared.as_ref().filter(|g| !g.lost()) {
             return Ok(gpu.clone());
         }
+        let gpu = Gpu::alone()?;
+        *shared = Some(gpu.clone());
+        Ok(gpu)
+    }
+
+    /// One with no window that nobody else draws on, for counting what is
+    /// held on it.
+    pub fn alone() -> Result<Gpu, GpuError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -41,9 +49,7 @@ impl Gpu {
         .map_err(GpuError::NoAdapter)?;
         let asked = wgpu::DeviceDescriptor { label: Some("gs"), ..Default::default() };
         let (device, queue) = pollster::block_on(adapter.request_device(&asked)).map_err(GpuError::NoDevice)?;
-        let gpu = Gpu::new(device, queue);
-        *shared = Some(gpu.clone());
-        Ok(gpu)
+        Ok(Gpu::new(device, queue))
     }
 
     /// The device is gone (a driver reset, the GPU removed, out of memory):

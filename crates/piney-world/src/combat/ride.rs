@@ -19,6 +19,7 @@ use piney_battle::party::ride::{
 use piney_battle::rand::Rand;
 use piney_battle::scene::Scene;
 use piney_battle::world::{CharHit, Note, World};
+use piney_data::cc::FadeBox;
 use piney_desktop::draw::layers::Layers;
 
 use super::KiteBody;
@@ -267,7 +268,7 @@ impl RideWorld for RideStage<'_, '_, '_> {
     }
     fn camera_transparency(&mut self, pos: V4, width: F, height: F, far: F, len: F) -> (F, bool) {
         let mut hide = false;
-        let f = self.stage.transparency(pos, width, height, far, len, &mut hide);
+        let f = self.stage.transparency(pos, FadeBox { width, height, far, fade: len }, &mut hide);
         (f, hide)
     }
     fn anim_set(&mut self, a: RideAnm, name: &str) {
@@ -296,10 +297,9 @@ impl RideWorld for RideStage<'_, '_, '_> {
         let f = self.stage.char_draw(pos, ride::SIZE, ride::SIZE, set_transparency, true);
         let k = &mut *self.kite;
         k.pos = pos;
-        k.transparency = f.transparency;
-        k.shadow_t = f.shadow;
-        k.drawn = f.drawn;
-        f.transparency
+        k.transparency = f.game.transparency;
+        k.set_seen(f.seen);
+        f.game.transparency
     }
     fn seek_list(&mut self, list: SeekList) -> Vec<SeekEntry> {
         match list {
@@ -334,7 +334,7 @@ impl RideWorld for RideStage<'_, '_, '_> {
             }
             Out::DrawPg { transparency, shadow, shaded, .. } => {
                 let pg = &mut *self.pg;
-                pg.transparency = transparency;
+                (pg.transparency, pg.alpha) = (transparency, transparency);
                 pg.shadow_t = shadow;
                 pg.hit_attribute = if shaded { SHADED } else { 0 };
                 pg.drawn = true;

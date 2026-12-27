@@ -246,6 +246,9 @@ pub fn draw(
                 for p in packets {
                     packet(&mut s, p, &view, hud);
                 }
+                if matches!(first.obj, Obj::TargetCursol | Obj::EneLife | Obj::MenuProtect) {
+                    crate::cursor_sample::packets(first.obj, packets.len(), s.queued_packets());
+                }
                 s.send(&mut ctx.layers);
             }
             Draw::Hack(h) => {

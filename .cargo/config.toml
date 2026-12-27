@@ -1,0 +1,5 @@
+# Windows: Microsoft's C and C++ libraries are built into the program, which
+# is one file for any computer. Without this it wants VCRUNTIME140.dll and,
+# for the mods' Lua, MSVCP140.dll, which Windows itself does not have.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

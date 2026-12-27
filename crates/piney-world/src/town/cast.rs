@@ -451,13 +451,14 @@ impl TownCast {
         self.outs.extend(affected.into_iter().map(|(code, e)| Out::Npc { code, e }));
         self.race_slot(world, host);
         let t = world.camera.list.active();
-        let f = self.gate.step(world.volume, world.kite().pos(), t.pos, t.deg[1], t.kind == camera::kind::EYE);
+        let reach = world.camera.list.reach();
+        let f = self.gate.step(world.volume, world.kite().pos(), t.pos, t.deg[1], t.kind == camera::kind::EYE, reach);
         if let Some(se) = f.sound {
             self.outs.push(Out::GateSound { n: se, pos: self.gate.pos });
         }
         let (player, cam, volume) = (world.kite().pos(), world.camera.list.active().clone(), world.volume);
         for f in &mut self.flags {
-            if f.step(volume, player, &cam).taken {
+            if f.step(volume, player, &cam, reach).taken {
                 let (n, pos) = (f.n, f.pos);
                 self.outs.push(Out::Race(race::RaceEvent::Se3d(240, pos)));
                 if let Some(r) = self.race.as_deref_mut() {

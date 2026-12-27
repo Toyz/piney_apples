@@ -155,6 +155,11 @@ impl Places {
         self.root.join("discs.txt")
     }
 
+    /// The mods: a folder each (piney-mods).
+    pub fn mods(&self) -> PathBuf {
+        self.root.join("mods")
+    }
+
     /// piney-apples's own choices (the save folder).
     pub fn launcher_config(&self) -> PathBuf {
         self.root.join("launcher.toml")

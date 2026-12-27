@@ -1,8 +1,9 @@
 //! Not the game's: the rule hooks in the session (docs/port/rules.md). A
 //! toy rule that takes every box away as a dungeon is set up shows a
 //! rule's actions applied and its state going where the game's goes (a
-//! save, a state file, the rewind, a pad log replayed). With no rule on
-//! the dungeon walk is main's. The Old Worlds mail on each volume's new
+//! save, a state file, the rewind, a pad log replayed); so does the same
+//! rule as a mod, in each language. With no rule on the dungeon walk is
+//! main's. The Old Worlds mail on each volume's new
 //! game, carried Infection to Quarantine, and from 0.1.13's slot 511.
 
 use std::path::Path;
@@ -20,6 +21,7 @@ use piney_rules::{Config, Cx, Manifest, Rule};
 use super::convert::{convert_chosen, convert_list};
 use super::no_cheese::{self as nc, Drive, Setup, Visit};
 use super::*;
+use crate::test_mods;
 
 const NO_BOXES: &str = "no_boxes";
 
@@ -62,16 +64,18 @@ fn boxes(s: &Session) -> usize {
     nc::things(s).iter().filter(|t| t.kind == Kind::Gimmick && t.id == 0).count()
 }
 
-/// How many fresh entries the toy rule counted in `state`.
-fn entries(state: &piney_desktop::SaveState) -> u32 {
-    state.rules.state(NO_BOXES).map(|r| r.saved::<u32>()).unwrap_or_default()
+/// How many fresh entries the toy rule `id` counted in `state`.
+fn entries(id: &str, state: &piney_desktop::SaveState) -> u32 {
+    state.rules.state(id).map(|r| r.saved::<u32>()).unwrap_or_default()
 }
 
-/// A new game in the dungeon of `words` with the toy rule `on`, played
-/// until the dungeon has run 30 frames.
-fn entered(iso: &Path, words: [i32; 3], on: bool) -> Session {
+/// A new game in the dungeon of `words` with the toy rule `id` on, or
+/// none, played until the dungeon has run 30 frames.
+fn entered(iso: &Path, words: [i32; 3], id: Option<&str>) -> Session {
     let mut s = nc::in_dungeon(iso, words);
-    s.console(&Config::line(NO_BOXES, on));
+    if let Some(id) = id {
+        s.console(&Config::line(id, true));
+    }
     let mut drive = Drive::new(&s);
     assert!(drive.until(&mut s, 900, |s| nc::dungeon_at(s, 30).is_some()), "{words:?}: the dungeon");
     s
@@ -87,34 +91,99 @@ fn infection() -> Option<std::path::PathBuf> {
     Some(iso)
 }
 
-/// The toy rule on: the dungeon set up without its boxes (off, the same
-/// area has them), the entry counted. The count and the dungeon as the
-/// rule left it come through a save and a load, a state file and the
-/// rewind.
+/// The toy rule `id` on: the dungeon set up without its boxes (off, the
+/// same area has them), the entry counted. The count and the dungeon as
+/// the rule left it come through a save and a load, a state file and the
+/// rewind. The dungeon's words, and what was placed there with it on.
+fn goes_with_the_game(id: &str) -> Option<([i32; 3], Vec<nc::Thing>)> {
+    let iso = infection()?;
+    let words = nc::candidates(&iso, 8)
+        .into_iter()
+        .find(|&w| boxes(&entered(&iso, w, None)) > 0)
+        .expect("an area whose dungeon has a box");
+    let off = entered(&iso, words, None);
+    assert!(boxes(&off) > 0 && entries(id, nc::world(&off).state()) == 0, "off: the boxes made");
+    let on = entered(&iso, words, Some(id));
+    let placed = nc::things(&on);
+    assert_eq!(boxes(&on), 0, "on: a box made");
+    assert_eq!(entries(id, nc::world(&on).state()), 1, "on: the entry counted");
+
+    let dir = nc::card_dir(id);
+    let got = nc::saved_and_loaded(&iso, &dir, nc::world(&on).state());
+    assert_eq!(entries(id, &got), 1, "the count through a save and a load");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let mut s = nc::through_a_state_file(&iso, on, id);
+    s.console(&Config::line(id, true));
+    assert_eq!((boxes(&s), entries(id, nc::world(&s).state())), (0, 1), "through a state file");
+    let s = nc::through_the_rewind(&iso, s);
+    assert_eq!((boxes(&s), entries(id, nc::world(&s).state())), (0, 1), "through the rewind");
+    Some((words, placed))
+}
+
 #[test]
 fn a_rule_s_actions_apply_and_its_state_goes_with_the_game() {
     no_boxes();
+    goes_with_the_game(NO_BOXES);
+}
+
+/// The same rule as a mod leaves the dungeon as the one in Rust does.
+fn a_mod_plays_as_the_rule_does(id: &str) {
+    no_boxes();
+    test_mods::load();
+    let Some((words, placed)) = goes_with_the_game(id) else { return };
+    let rust = entered(&crate::check_image("infection"), words, Some(NO_BOXES));
+    assert_eq!(placed, nc::things(&rust), "{id}: what stands in the dungeon");
+}
+
+#[test]
+fn a_mod_in_lua_plays_as_the_rule_does() {
+    a_mod_plays_as_the_rule_does(test_mods::NO_BOXES[0]);
+}
+
+#[test]
+fn a_mod_in_rhai_plays_as_the_rule_does() {
+    a_mod_plays_as_the_rule_does(test_mods::NO_BOXES[1]);
+}
+
+/// A mod that answers every hook with nonsense: the game plays on. The
+/// breakables of one room after another take each row of the gimmick table
+/// in turn, and some before and past it.
+#[test]
+fn a_wild_mod_does_no_harm() {
+    test_mods::load();
     let Some(iso) = infection() else { return };
-    let words = nc::candidates(&iso, 8)
-        .into_iter()
-        .find(|&w| boxes(&entered(&iso, w, false)) > 0)
-        .expect("an area whose dungeon has a box");
-    let off = entered(&iso, words, false);
-    assert!(boxes(&off) > 0 && entries(nc::world(&off).state()) == 0, "off: the boxes made");
-    let on = entered(&iso, words, true);
-    assert_eq!(boxes(&on), 0, "on: a box made");
-    assert_eq!(entries(nc::world(&on).state()), 1, "on: the entry counted");
-
-    let dir = nc::card_dir("no-boxes");
-    let got = nc::saved_and_loaded(&iso, &dir, nc::world(&on).state());
-    assert_eq!(entries(&got), 1, "the count through a save and a load");
-    let _ = std::fs::remove_dir_all(&dir);
-
-    let mut s = nc::through_a_state_file(&iso, on, "no-boxes");
-    s.console(&Config::line(NO_BOXES, true));
-    assert_eq!((boxes(&s), entries(nc::world(&s).state())), (0, 1), "through a state file");
-    let s = nc::through_the_rewind(&iso, s);
-    assert_eq!((boxes(&s), entries(nc::world(&s).state())), (0, 1), "through the rewind");
+    let rows = piney_data::tables::battle::of(Volume::Inf).gimmicks.len() as i32;
+    let mut row = -4;
+    for words in nc::candidates(&iso, 8) {
+        let mut s = nc::in_dungeon(&iso, words);
+        s.console(&Config::line(test_mods::WILD, true));
+        s.console("god");
+        let mut drive = Drive::new(&s);
+        assert!(drive.until(&mut s, 900, |s| nc::dungeon_at(s, 30).is_some()), "{words:?}: the dungeon");
+        let count = nc::dungeon_at(&s, 30).expect("in it").floors[0].rooms.len() as i32;
+        // Through the floor, then on round its rooms that have breakables.
+        let mut rooms: Vec<i32> = (1..count).collect();
+        while rooms.len() > 1 && row <= rows {
+            rooms.retain(|&room| {
+                s.console(&format!("rule {} row {row}", test_mods::WILD));
+                nc::go_to(&mut drive, &mut s, (0, room));
+                let state = nc::world(&s).state().rules.state(test_mods::WILD).expect("told");
+                let breakables = state.saved::<i32>();
+                row += breakables;
+                breakables > 0
+            });
+        }
+        eprintln!(
+            "{words:?}: {count} rooms, {} with breakables, up to row {row}, {} frames",
+            rooms.len(),
+            drive.frames
+        );
+        if row > rows {
+            return;
+        }
+    }
+    panic!("only up to row {row} of {rows}");
 }
 
 /// A pad log of the toy rule switched on (the line the window writes) and
@@ -155,7 +224,7 @@ fn a_rule_s_switch_replays_from_a_pad_log() {
     assert_eq!(replayed, prints, "the replay is the run");
     let s = again.mode.session().expect("a session");
     assert!(nc::dungeon_at(s, 30).is_some(), "not in the dungeon: {}", Mode::title(s));
-    assert_eq!((boxes(s), entries(nc::world(s).state())), (0, 1), "the replay's dungeon");
+    assert_eq!((boxes(s), entries(NO_BOXES, nc::world(s).state())), (0, 1), "the replay's dungeon");
 }
 
 /// No rule on, the no-cheese walk on every disc here is main's: on

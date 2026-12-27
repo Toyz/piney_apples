@@ -201,32 +201,6 @@ pub struct TextureImage {
     pub levels: Vec<Vec<u8>>,
 }
 
-fn mip_chain(width: u32, height: u32, mut levels: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
-    let last = levels.len() as u32 - 1;
-    let (mut w, mut h) = (((width >> last).max(1)) as usize, ((height >> last).max(1)) as usize);
-    while w > 1 || h > 1 {
-        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-        let src = levels.last().unwrap();
-        let mut dst = vec![0u8; nw * nh * 4];
-        for y in 0..nh {
-            for x in 0..nw {
-                for c in 0..4 {
-                    let mut sum = 0u32;
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let sx = (2 * x + dx).min(w - 1);
-                        let sy = (2 * y + dy).min(h - 1);
-                        sum += src[(sy * w + sx) * 4 + c] as u32;
-                    }
-                    dst[(y * nw + x) * 4 + c] = ((sum + 2) / 4) as u8;
-                }
-            }
-        }
-        levels.push(dst);
-        (w, h) = (nw, nh);
-    }
-    levels
-}
-
 #[derive(Default)]
 pub struct Stats {
     pub models: usize,
@@ -540,7 +514,7 @@ fn emit(src: &Source, jobs: &[Job], mesh: &mut Mesh) -> Vec<Vec<(usize, usize, u
                         return None;
                     }
                     let (width, height) = (t.width(0), t.height(0));
-                    mesh.textures.push(TextureImage { width, height, levels: mip_chain(width, height, own) });
+                    mesh.textures.push(TextureImage { width, height, levels: texture::mip_chain(width, height, own) });
                     Some(mesh.textures.len() - 1)
                 })
             });

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-766 entries: audio 59, battle 203, build 81, content 11, decomp 48, disc 10, engine 85, format 20, iop 4, render 162, save 38, script 77, test 329, tooling 93, ui 164, video 21, volumes 168, world 226. 218 entries still have open questions - [listed below](#still-open).
+777 entries: audio 59, battle 204, build 81, content 12, decomp 48, disc 10, engine 90, format 22, iop 4, render 170, save 38, script 78, test 331, tooling 97, ui 167, video 21, volumes 168, world 230. 224 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -778,9 +778,26 @@ The [reference](docs/README.md) says what is true now.
 | 764 | [The picture can be wide: the game's 512 columns in the middle of a wider frame](worklog/0764-the-picture-can-be-wide-the-game-s-512-columns-in-the.md) | 2026-12-25 | render, ui |
 | 765 | [Every map asks the rules what it leaves out, in ordinary areas too](worklog/0765-every-map-asks-the-rules-what-it-leaves-out-in-ordinary.md) | 2026-12-25 | ui, engine |
 | 766 | [The Japanese volumes start without an American disc: a disc in use is all there is](worklog/0766-the-japanese-volumes-start-without-an-american-disc-a-disc.md) | 2026-12-25 | audio, build, volumes |
+| 767 | [the draw distance passed in, not a static](worklog/0767-the-draw-distance-passed-in-not-a-static.md) - *corrected by [768](worklog/0768-a-draw-distance-that-only-draws.md)* | 2026-12-26 | render, engine |
+| 768 | [a draw distance that only draws](worklog/0768-a-draw-distance-that-only-draws.md) - *corrected by [769](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md)* | 2026-12-25 | render, engine, world |
+| 769 | [the draw distance to 300 %, stopped portals and boxes drawn too](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md) | 2026-12-25 | render, engine, world |
+| 770 | [A picture drawn larger than its window is averaged down](worklog/0770-a-picture-drawn-larger-than-its-window-is-averaged-down.md) | 2026-12-25 | render, engine, format |
+| 771 | [Smooth far textures, from the smaller copies the game never reads](worklog/0771-smooth-far-textures-from-the-smaller-copies-the-game-never.md) | 2026-12-26 | render, format, tooling |
+| 772 | [Fairy's Orb on arrival: a rule on the Arrived hook](worklog/0772-fairy-s-orb-on-arrival-a-rule-on-the-arrived-hook.md) | 2026-12-26 | ui, world, test |
+| 773 | [Infection limit: a rule on the InfectionMoved hook](worklog/0773-infection-limit-a-rule-on-the-infectionmoved-hook.md) | 2026-12-26 | battle, world, test |
+| 774 | [Mods: a player's own rules, scripts in Lua or Rhai](worklog/0774-mods-a-player-s-own-rules-scripts-in-lua-or-rhai.md) | 2026-12-26 | engine, script, tooling, ui |
+| 775 | [Texture packs: a mod's own pictures in place of the game's](worklog/0775-texture-packs-a-mod-s-own-pictures-in-place-of-the-game-s.md) | 2026-12-26 | render, tooling, content |
+| 776 | [Sharper textures: the game's own enlarged as they are drawn](worklog/0776-sharper-textures-the-game-s-own-enlarged-as-they-are-drawn.md) | 2026-12-26 | render |
+| 777 | [A texture pack for PCSX2 becomes a mod, each picture known by its looks](worklog/0777-a-texture-pack-for-pcsx2-becomes-a-mod-each-picture-known.md) | 2026-12-26 | render, ui, tooling |
 
 ## Still open
 
+- [777. A texture pack for PCSX2 becomes a mod, each picture known by its looks](worklog/0777-a-texture-pack-for-pcsx2-becomes-a-mod-each-picture-known.md) - how many pictures of a pack that has been published find their textures: only packs made here the same way were tried
+- [776. Sharper textures: the game's own enlarged as they are drawn](worklog/0776-sharper-textures-the-game-s-own-enlarged-as-they-are-drawn.md) - how it looks in motion on a real card, where the pictures come in one by one over the first seconds of a place; it was...
+- [775. Texture packs: a mod's own pictures in place of the game's](worklog/0775-texture-packs-a-mod-s-own-pictures-in-place-of-the-game-s.md) - what a pack of large pictures costs a real graphics card, in time and in memory; the pictures here were drawn on Mesa's...
+- [771. Smooth far textures, from the smaller copies the game never reads](worklog/0771-smooth-far-textures-from-the-smaller-copies-the-game-never.md) - what reading up to 16 times along a slant costs a real graphics card; all of this was drawn on Mesa's CPU driver.
+- [770. A picture drawn larger than its window is averaged down](worklog/0770-a-picture-drawn-larger-than-its-window-is-averaged-down.md) - whether an event's scene draws a texture with smaller levels past 23,170 units, where the GS would read them and the...
+- [769. the draw distance to 300 %, stopped portals and boxes drawn too](worklog/0769-the-draw-distance-to-300-stopped-portals-and-boxes-drawn-too.md) - what 300 % costs a real graphics card, and Classic on a slow machine such as a Steam Deck
 - [764. The picture can be wide: the game's 512 columns in the middle of a wider frame](worklog/0764-the-picture-can-be-wide-the-game-s-512-columns-in-the.md) - how it looks and what it costs on a real graphics card; every picture here is Mesa's CPU driver's.
 - [763. the portals shown as a hook and an action](worklog/0763-the-portals-shown-as-a-hook-and-an-action.md) - the reviewer's read of the hook's name and the view's shape; the playtest on the fork's develop (the passive version...
 - [758. Japan's Vol. 4 is played, and all eight discs with it](worklog/0758-japan-s-vol-4-is-played-and-all-eight-discs-with-it.md) - which voice lines of EVVOL4S.BIN no message plays, and what they were for (one is at 0x1371000)

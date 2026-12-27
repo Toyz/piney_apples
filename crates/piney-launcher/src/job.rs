@@ -435,6 +435,56 @@ pub fn play(
     Ok(Playing { volume: v, child, log })
 }
 
+/// A texture pack being made a mod of, by region `r`'s build in game mode
+/// (docs/port/textures.md): the child process and its log.
+pub struct Converting {
+    /// The pack's folder's name, and the mod's.
+    pub name: String,
+    run: Playing,
+}
+
+impl Converting {
+    pub fn start(program: &Path, places: &Places, r: Region, card: &Path, pack: &Path) -> std::io::Result<Converting> {
+        let extra = ["--convert-textures".to_string(), pack.display().to_string()];
+        let run = play(program, places, r, None, card, &extra)?;
+        let name = pack.file_name().map_or_else(|| "the pack".into(), |n| n.to_string_lossy().into_owned());
+        Ok(Converting { name, run })
+    }
+
+    /// How far it is, once it has said so.
+    pub fn progress(&self) -> Option<String> {
+        progress(&logs::last_lines(&self.run.log, 20))
+    }
+
+    /// What it did, or why it did not, once it has ended.
+    pub fn ended(&mut self) -> Option<Result<String, String>> {
+        let status = self.run.child.try_wait().ok()??;
+        let lines = logs::last_lines(&self.run.log, 20);
+        Some(match status.success() {
+            true => Ok(result(&lines)),
+            false => Err(fault(&lines).unwrap_or_else(|| format!("its log is {}", self.run.log.display()))),
+        })
+    }
+}
+
+/// `looked at 300 of 4800`, behind the word `pictures` in the last line that
+/// begins with it.
+fn progress(lines: &[String]) -> Option<String> {
+    lines.iter().rev().find_map(|l| l.strip_prefix("pictures ")).map(str::to_string)
+}
+
+/// Behind the mod's folder in the last line.
+fn result(lines: &[String]) -> String {
+    let last = lines.last().map_or("", String::as_str);
+    last.rsplit_once(": ").map_or(last, |(_, done)| done).to_string()
+}
+
+/// The last error's text, behind its time and the part it is from.
+fn fault(lines: &[String]) -> Option<String> {
+    let error = |l: &String| Some(l.split_once("ERROR ")?.1.split_once(": ")?.1.to_string());
+    lines.iter().rev().find_map(error)
+}
+
 /// Held by a test while a process starts, and by `the_game_lock`: a process
 /// shares the test's open files from its fork to its exec, a lock too.
 #[cfg(test)]
@@ -446,6 +496,20 @@ mod tests {
 
     use super::*;
     use crate::builder;
+
+    /// What the game says of a texture pack, as its log has it.
+    #[test]
+    fn a_conversions_log_is_read() {
+        let lines = |all: &[&str]| all.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+        let going = lines(&["piney-game build 0", "pictures looked at 100 of 250", "pictures looked at 200 of 250"]);
+        assert_eq!(progress(&going).as_deref(), Some("looked at 200 of 250"));
+        assert_eq!(progress(&going[..1]), None);
+        let done = lines(&["pictures written 200 of 240", "/a: b/mods/HD: 9 textures written, from 9 pictures"]);
+        assert_eq!(result(&done), "9 textures written, from 9 pictures");
+        let failed = lines(&["2026-12-26T13:00:00.1Z ERROR piney_game: /a/HD: no PNG or DDS files"]);
+        assert_eq!(fault(&failed).as_deref(), Some("/a/HD: no PNG or DDS files"));
+        assert_eq!(fault(&going), None);
+    }
 
     #[test]
     fn a_discs_share() {

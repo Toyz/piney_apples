@@ -270,7 +270,7 @@ impl FxTasks for AreaFx {
     fn particle(&mut self, w: &mut FxWorld) {
         self.start(w);
         let mut host = BattleHost::of(w);
-        self.fx.step_particles(&mut host);
+        crate::deck::anchor::step(&mut self.fx, &mut host, self.conditions.iter().map(|(&who, ep)| (cref(who), ep)));
         self.events.extend(self.fx.take_events());
     }
 
@@ -297,6 +297,7 @@ impl FxTasks for AreaFx {
             });
         }
         let ran = self.fx.spell_system(&mut host, run.key);
+        crate::deck::anchor::spell(ran);
         let mut out = SpellOut { ran, ..SpellOut::default() };
         for e in self.fx.take_events() {
             match e {
@@ -554,7 +555,7 @@ impl FieldFx for AreaFx {
 
     fn draw_particles(&mut self, view: &FxView, ctx: &mut Ctx) {
         let camera = FxCamera::from_field(view.camera).fogged(self.fog);
-        self.fx.draw_particles(&mut ctx.layers, &camera);
+        crate::deck::anchor::draw(&self.fx, &mut ctx.layers, &camera);
     }
 
     fn smoke(&mut self, smoke: &[piney_world::systems::MapEvent]) {
@@ -672,15 +673,18 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         // the caster), ccPlayer::AnimCtrl's, ccFellow::Action's and an
         // enemy's startSkill.
         Show::SkillStart { who, sid, a, b } => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*who), *sid, *a, *b);
         }
         Show::ShockWave { pos, attr } => {
             fx.shock_wave(h, *pos, *attr);
         }
         Show::Kite(k, kite::Out::SkillStart { sid, item }) => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*k), *sid, *item, 0);
         }
         Show::Member(m, fellow::Out::SkillStart { sid, flag }) => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*m), i32::from(*sid), *flag, 0);
         }
         // ccSpcChar::StartArmsEffect's particles along the weapon.
@@ -691,6 +695,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
             let ene_id = h.w.foes.get(*e).and_then(Option::as_ref).map_or(-1, |f| f.ene_id);
             if let Some(p) = r.get(h.w.t, ene_id) {
                 let normal = matches!(r, enemy::ai::SkillRef::Table(1));
+                crate::deck::anchor::start();
                 fx.skill_start_param(h, cref(*e), p.ty, normal, 0, 0);
             }
         }
@@ -821,6 +826,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Boss(_, piney_battle::boss::Out::Noise(bs)) => fx.noise(h, *bs),
         // effSkillStart(who, sid, 0, 0): Fidchell's skill, a gomora's.
         Show::Boss(_, piney_battle::boss::Out::SkillStart { who, sid }) => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*who), *sid, 0, 0);
         }
         Show::Cast(o) => cast_start(fx, h, o),

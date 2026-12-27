@@ -192,9 +192,11 @@ impl Cloud {
     }
 
     /// `Draw` (0x00504ce0): whether `ccEff::Draw(pos, pattern)` is made,
-    /// `in_view` being `ccCheckCameraDeg(pos, 12288)`.
-    pub fn drawn(&self, volume: Volume, player: V4, in_view: bool) -> bool {
-        in_view && ee::lt(ground_dist(volume, w2p(self.pos, player)), DRAW_DIST)
+    /// `in_view` being `ccCheckCameraDeg(pos, 12288)`. Not the game's: the
+    /// port's draw distance moves the reach out with it.
+    pub fn drawn(&self, volume: Volume, player: V4, in_view: bool, reach: f32) -> bool {
+        let (far, _) = piney_data::cc::scaled_reach(DRAW_DIST, 0, reach);
+        in_view && ee::lt(ground_dist(volume, w2p(self.pos, player)), far)
     }
 }
 

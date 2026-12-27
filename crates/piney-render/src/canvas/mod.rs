@@ -3,6 +3,7 @@
 //! commands here ([`Canvas::steps`]), works out their vertices its own way,
 //! and draws them in order ([`Canvas::draw`]).
 
+mod pictures;
 pub mod pixel;
 mod resolve;
 mod shadow;
@@ -12,10 +13,11 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 
+pub use pictures::read_png;
 pub use resolve::{Call, Draw, Shape, Step, Written};
 pub use textures::{TexKey, Textures, UploadStats, sampler_index};
 
-use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Picture};
+use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Picture, Pictures};
 use pixel::{DEPTH_FORMAT, TARGET_FORMAT};
 use resolve::{FrameCopy, Resolver};
 
@@ -73,7 +75,9 @@ impl Canvas {
     pub fn renew(&mut self, gpu: Gpu) {
         let none = Assets::new(self.assets.archive().clone());
         let assets = std::mem::replace(&mut self.assets, none);
+        let smooth_far = self.textures.smooth_far();
         *self = Canvas { scale: self.scale, looks: self.looks, ..Canvas::new(gpu, assets) };
+        self.textures.set_smooth_far(smooth_far);
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -93,6 +97,15 @@ impl Canvas {
     /// at 1 it is the GS's own size.
     pub fn set_scale(&mut self, n: u32) {
         self.scale = n.clamp(1, 8);
+    }
+
+    pub fn set_smooth_far(&mut self, on: bool) {
+        self.textures.set_smooth_far(on);
+    }
+
+    pub fn set_pictures(&mut self, pictures: Pictures) {
+        self.assets.set_pictures(pictures);
+        self.textures.forget_pictures();
     }
 
     pub fn set_looks(&mut self, looks: Looks) {
@@ -323,6 +336,7 @@ impl Canvas {
         Memory {
             file_textures,
             uploads,
+            pictures: self.textures.pictures(),
             texture_bytes: self.textures.bytes(),
             target_bytes: 8 * u64::from(self.target.width) * u64::from(self.target.height),
             vertex_bytes: 0,

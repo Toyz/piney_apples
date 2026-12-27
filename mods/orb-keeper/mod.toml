@@ -1,0 +1,27 @@
+api = 1
+name = "Orb keeper"
+version = "1.0"
+author = "piney apples"
+about = "The bundled rule Fairy's Orb on arrival, written as a mod in Rhai: a choice, a number and an item used."
+
+[[rule]]
+id = "orb_keeper"
+name = "Orb keeper"
+about = "entering a field or a dungeon's floor uses a Fairy's Orb, if its map has anything left to show"
+script = "orbs.rhai"
+
+[[rule.setting]]
+name = "where"
+label = "Where"
+help = "in fields, on each floor of a dungeon, or both"
+choice = [
+    { name = "both", label = "Both" },
+    { name = "fields", label = "Fields" },
+    { name = "dungeons", label = "Dungeons" },
+]
+
+[[rule.setting]]
+name = "keep"
+label = "Orbs to keep"
+help = "the bag is never brought below this many"
+number = { default = 0, from = 0, to = 99 }

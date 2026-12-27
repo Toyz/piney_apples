@@ -11,7 +11,7 @@ use piney_battle::geom::{pi_limit, set_dirc};
 /// `routine`: `dispSW` within 7000, frozen (and off the command lists)
 /// beyond 10000.
 pub const DISP_DIST: F = 0x45da_c000;
-pub const FREEZE_DIST: F = 0x461c_4000;
+pub use piney_data::cc::FREEZE_DIST;
 
 /// `ccEntryObj`'s state beyond `ccChar` (+0xe0..+0x160) as `routine`
 /// keeps it.

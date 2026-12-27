@@ -1,6 +1,8 @@
 //! What frames refer to by name: `DATA.BIN` members, read once and kept.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -10,6 +12,7 @@ use piney_data::model::{self, Model};
 use piney_data::scene::Scene;
 use piney_data::texture::{self, Clut, Texture};
 
+use crate::packs::{Pictures, picture_name};
 use crate::{Rgba, Upload, UploadFormat};
 
 /// One CCSF file, read.
@@ -33,8 +36,23 @@ impl File {
 pub struct Image {
     pub width: u32,
     pub height: u32,
+    /// How many sizes `rgba` holds, each half the one before; 1 or more.
+    pub levels: u32,
     pub rgba: Vec<u8>,
 }
+
+/// What is drawn in a texture's place.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Stand {
+    /// A mod's picture.
+    Picture(Arc<Path>),
+    /// The texture itself, larger: the hash of its texels, for the same one
+    /// in another file.
+    Larger { texels: u64, doublings: u32 },
+}
+
+/// The longest side a texture is enlarged to.
+const LARGEST: u32 = 4096;
 
 /// `DATA.BIN`'s members by stem, read on first use.
 pub struct Assets {
@@ -47,6 +65,8 @@ pub struct Assets {
     /// models are first drawn well into it (Skeith's in stream 5 at frame
     /// 1834), and reading their file then held that frame 135 ms.
     warm: Option<Receiver<(String, Arc<File>)>>,
+    /// Not the game's: what to draw in its textures' place.
+    pictures: Pictures,
 }
 
 /// A member's bytes read as a file.
@@ -77,7 +97,7 @@ fn warm(archive: Arc<Archive>) -> Receiver<(String, Arc<File>)> {
 
 impl Assets {
     pub fn new(archive: Arc<Archive>) -> Self {
-        Assets { archive, overlay: None, files: HashMap::new(), warm: None }
+        Assets { archive, overlay: None, files: HashMap::new(), warm: None, pictures: Pictures::default() }
     }
 
     pub fn archive(&self) -> &Arc<Archive> {
@@ -108,6 +128,36 @@ impl Assets {
             self.files.clear();
         }
         !same
+    }
+
+    pub(crate) fn set_pictures(&mut self, pictures: Pictures) {
+        self.pictures = pictures;
+    }
+
+    /// Whether a frame waits for the pictures it draws.
+    pub(crate) fn waits_for_pictures(&self) -> bool {
+        self.pictures.waits
+    }
+
+    /// What is drawn in place of `image`, texture `texture` of `stem`
+    /// through palette `clut`, if not itself.
+    pub(crate) fn stand(&mut self, stem: &str, texture: u32, clut: u32, image: &Image) -> Option<Stand> {
+        let Pictures { packs, doublings, .. } = self.pictures.clone();
+        let texels = image.rgba.get(..image.width as usize * image.height as usize * 4)?;
+        if !packs.is_empty() {
+            let objects = &self.file(stem)?.ccs.objects;
+            let name = |object: u32| objects.get(object as usize).map(|o| o.name.as_str());
+            let crc = texture::crc(texels, image.width);
+            if let Some(path) = packs.find(&picture_name(name(texture)?, name(clut)?), crc) {
+                return Some(Stand::Picture(path.clone()));
+            }
+        }
+        // The largest are left at a size every device takes.
+        let fits = |n: &u32| image.width.max(image.height) << n <= LARGEST;
+        let doublings = (1..=doublings).rev().find(fits)?;
+        let mut hasher = DefaultHasher::new();
+        (image.width, texels).hash(&mut hasher);
+        Some(Stand::Larger { texels: hasher.finish(), doublings })
     }
 
     /// The member `stem`, or None when it is missing or does not read.
@@ -144,13 +194,25 @@ impl Assets {
         (read.clone().count(), read.map(|f| f.ccs.data.len() as u64).sum())
     }
 
-    /// Texture `texture` of `stem` through palette `clut`, level 0.
-    pub fn image(&mut self, stem: &str, texture: u32, clut: u32) -> Option<Image> {
+    /// Texture `texture` of `stem` through palette `clut`: level 0, and with
+    /// `smaller` the levels after it, the file's own, which the game does
+    /// not reach (docs/engine/render.md, "Texture filtering"), then made
+    /// ones down to 1x1.
+    pub fn image(&mut self, stem: &str, texture: u32, clut: u32, smaller: bool) -> Option<Image> {
         let f = self.file(stem)?;
         let t = f.texture(texture)?;
         let c = f.cluts.get(&clut).or_else(|| f.cluts.get(&t.clut))?;
-        let rgba = t.rgba(c, 0).ok()?;
-        Some(Image { width: t.width(0), height: t.height(0), rgba })
+        let (width, height) = (t.width(0), t.height(0));
+        let levels = if smaller {
+            let own = (0..t.levels.len()).map_while(|l| t.rgba(c, l).ok()).collect::<Vec<_>>();
+            if own.is_empty() {
+                return None;
+            }
+            texture::mip_chain(width, height, own)
+        } else {
+            vec![t.rgba(c, 0).ok()?]
+        };
+        Some(Image { width, height, levels: levels.len() as u32, rgba: levels.concat() })
     }
 }
 
@@ -166,7 +228,7 @@ pub fn upload_image(u: &Upload) -> Image {
             let t: [u8; 4] = u.pixels.get(4 * i..4 * i + 4).and_then(|t| t.try_into().ok()).unwrap_or([0; 4]);
             rgba.extend_from_slice(&[t[0], t[1], t[2], (u16::from(t[3]) * 2).min(255) as u8]);
         }
-        return Image { width: w, height: h, rgba };
+        return Image { width: w, height: h, levels: 1, rgba };
     }
     for i in 0..(w * h) as usize {
         let index = match u.format {
@@ -176,5 +238,5 @@ pub fn upload_image(u: &Upload) -> Image {
         };
         rgba.extend_from_slice(&palette.get(index as usize).copied().unwrap_or([0; 4]));
     }
-    Image { width: w, height: h, rgba }
+    Image { width: w, height: h, levels: 1, rgba }
 }

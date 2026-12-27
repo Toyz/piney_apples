@@ -49,7 +49,7 @@ pub(super) fn in_field() -> Option<(Session, i32)> {
 /// A new game on disc `disc_name` logged in at Dun Loireag's gate and put
 /// alone in a random field of its server, with the flute (no other key
 /// item) and a Grunty grown in pen 1.
-fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
+pub(super) fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
     let iso = crate::check_image(disc_name);
     if !iso.exists() {
         eprintln!("{disc_name}.iso not present; skipped");

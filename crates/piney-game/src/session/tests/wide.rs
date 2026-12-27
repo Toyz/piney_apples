@@ -3,7 +3,8 @@
 //! of what lies over each from edge to edge: `cargo test --release -p
 //! piney-game --lib wide_pictures -- --ignored --nocapture`, with
 //! `PINEY_SCENE=NAME,..`, `PINEY_FRAMES=N` (300), `PINEY_EVERY=N` (100),
-//! `PINEY_MARGIN=N` (85), `PINEY_SCALE=N` and `PINEY_SHOTS=DIR`.
+//! `PINEY_MARGIN=N` (85), `PINEY_REACH=N` (the draw distance in percent,
+//! 100), `PINEY_SCALE=N` and `PINEY_SHOTS=DIR`.
 
 use std::collections::BTreeMap;
 
@@ -105,7 +106,8 @@ fn wide_pictures() {
         let Some(mut s) = (c.make)() else { continue };
         let Ok(mut gs) = crate::render::headless(s.env.archive.clone()) else { continue };
         gs.set_scale(number("PINEY_SCALE", 1));
-        s.set_hud(crate::mode::Hud { margin, ..Default::default() });
+        let draw_distance = number("PINEY_REACH", 100) as f32 / 100.0;
+        s.set_hud(crate::mode::Hud { margin, draw_distance, ..Default::default() });
         let (mut pad, mut from, mut seen) = (Pad::default(), None, BTreeMap::new());
         for f in 0..frames + 16_000 {
             pad.read(&play(&mut s, c.player, f));

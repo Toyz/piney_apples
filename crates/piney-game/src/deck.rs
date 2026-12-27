@@ -1,5 +1,6 @@
 //! Optional Deck presentation cadence. The simulation retains its own clock.
 //! A target is measured from the previous slot, never from the end of a draw.
+pub(crate) mod anchor;
 pub(crate) mod glow;
 mod pose;
 pub(crate) mod snow;
@@ -57,6 +58,7 @@ pub(crate) struct History(
     Option<glam::Vec3>,
     pub sample::History,
     glow::Frames,
+    anchor::Frames,
 );
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -95,6 +97,8 @@ pub(crate) struct Stride {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Motion {
     pub lamps: glow::Counts,
+    pub anchors: anchor::Counts,
+    pub anchor_mode: Pivot,
     pub glow_mode: Pivot,
     pub stride: Stride,
     pub enabled: bool,
@@ -124,6 +128,7 @@ impl History {
     }
 
     pub fn capture(&mut self, snow: bool, shadows: bool, step: impl FnOnce() -> Frame) -> Frame {
+        let step = || if self.3.anchor_mode != Pivot::Off { self.7.capture(step) } else { step() };
         let step = || if self.3.glow_mode != Pivot::Off { self.6.capture(step) } else { step() };
         let step = || if shadows { self.5.capture(step) } else { step() };
         if snow { self.2.capture(step) } else { step() }
@@ -143,6 +148,8 @@ impl History {
         let last = std::mem::replace(&mut self.4, target);
         self.3 = Motion {
             glow_mode: self.3.glow_mode,
+            anchor_mode: self.3.anchor_mode,
+            anchors: self.7.counts(),
             stride: Stride { mode: self.3.stride.mode, ..Default::default() },
             enabled: self.3.enabled,
             models: self.3.models,
@@ -173,7 +180,22 @@ impl History {
                     let mut mid = new.clone();
                     self.3.lamps = self.6.apply(&mut mid, show);
                     if self.3.lamps.applied > 0 {
-                        return Ok((mid, 0, self.3.locked, 0));
+                        result = Ok((mid, 0, self.3.locked, 0));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if self.3.anchor_mode != Pivot::Off && self.7.has_samples() {
+            let mode = self.3.anchor_mode;
+            match &mut result {
+                Ok((mid, ..)) => self.3.anchors = self.7.apply(mid, mode),
+                Err("unchanged") => {
+                    let mut mid = new.clone();
+                    let c = self.7.apply(&mut mid, mode);
+                    self.3.anchors = c;
+                    if c.paw[2] + c.status[2] + c.cursor[2] > 0 {
+                        result = Ok((mid, 0, self.3.locked, 0));
                     }
                 }
                 _ => {}
@@ -204,6 +226,7 @@ pub(crate) struct Clock {
     pub motion: bool,
     pub pivot: Pivot,
     pub town: bool,
+    pub anchor_mode: Pivot,
     pub glow_mode: Pivot,
     pub return_mode: Pivot,
     pub previous_follow: Option<piney_world::deck_probe::Follow>,

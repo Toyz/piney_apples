@@ -218,6 +218,10 @@ mod tests {
     /// A headless GS over Infection's archive, which the tests share (its
     /// 136 MB once, not once a test).
     fn gs() -> Option<Gs> {
+        gs_on(Gpu::headless)
+    }
+
+    fn gs_on(gpu: fn() -> Result<Gpu, GpuError>) -> Option<Gs> {
         static ARCHIVE: std::sync::OnceLock<Option<Arc<Archive>>> = std::sync::OnceLock::new();
         let archive = ARCHIVE.get_or_init(|| {
             let iso = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/infection/infection.iso");
@@ -228,8 +232,9 @@ mod tests {
             let data = Iso::open(iso).ok()?.read_path("DATA/DATA.BIN").ok()?;
             Archive::new(data).ok().map(Arc::new)
         });
-        match Gs::headless(Assets::new(archive.clone()?)) {
-            Ok(g) => Some(g),
+        let assets = Assets::new(archive.clone()?);
+        match gpu() {
+            Ok(gpu) => Some(Gs::new(gpu, assets)),
             Err(e) => {
                 eprintln!("no GPU ({e}); skipped");
                 None
@@ -450,7 +455,8 @@ mod tests {
     /// fuller than the first 20 did: what a frame makes is let go.
     #[test]
     fn memory_says_what_is_held() {
-        let Some(mut gs) = gs() else { return };
+        // What the tests beside it make is not to be counted.
+        let Some(mut gs) = gs_on(Gpu::alone) else { return };
         let picture = |n: u8| piney_render::Upload {
             id: 1,
             width: 640,
@@ -1105,6 +1111,34 @@ mod tests {
         assert_eq!([movie(320, 200)[0], movie(320, 201)[0]], [255, 0]);
     }
 
+    /// A picture larger than its window is averaged down, every pixel of it
+    /// counted by how much of the window's it covers: white from a quarter
+    /// into a window pixel leaves that one three quarters white, at any
+    /// render scale. A sampler reads four texels, and misses the edge at 8.
+    #[test]
+    fn present_averages_a_picture_larger_than_its_window() {
+        let Some(mut gs) = gs() else { return };
+        let mut frame = Frame::new();
+        frame.clear = Rgba::new(0, 0, 0, 0);
+        let opaque = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, None) };
+        // 100.25 of the frame's pixels: a quarter into window pixel 100.
+        frame.cmds.push(rect(100.25, 0.0, 512.0, 448.0, Rgba::new(0xff, 0xff, 0xff, 0x80), opaque));
+        let stretched = Pcrtc { shape: piney_render::Shape::Stretched, ..Pcrtc::default() };
+        for (scale, (w, h)) in [(4, (512, 448)), (8, (512, 448)), (8, (1024, 896))] {
+            gs.set_scale(scale);
+            gs.render(&frame);
+            let at = presented(&gs, w, h, stretched);
+            let k = w / 512;
+            // What of the edge's window pixel is white, and its neighbours.
+            let edge = 100.25 * k as f32;
+            let white = 255.0 * (1.0 - edge.fract());
+            let x = edge as u32;
+            let row = [at(x - 1, 200)[0], at(x, 200)[0], at(x + 1, 200)[0]];
+            assert!(row[0] == 0 && row[2] == 255, "scale {scale} on {w}: {row:?}");
+            assert!((f32::from(row[1]) - white).abs() <= 2.0, "scale {scale} on {w}: {row:?}, not {white}");
+        }
+    }
+
     /// Scaled up by more than 2, a 1-pixel line keeps a pure core wherever
     /// it falls against the window's pixels (sharp bilinear). Plain
     /// bilinear at this scale greys some lines' peaks, which is what made
@@ -1147,7 +1181,7 @@ mod tests {
         let f = gs.canvas.assets.file("xddesk01").expect("xddesk01");
         let t = f.textures.iter().find(|t| t.width(0) >= 16 && t.height(0) >= 16).expect("a texture");
         let (tex, clut, tw, th) = (t.object, t.clut, t.width(0), t.height(0));
-        let img = gs.canvas.assets.image("xddesk01", tex, clut).unwrap();
+        let img = gs.canvas.assets.image("xddesk01", tex, clut, false).unwrap();
         let mut frame = Frame::new();
         let state = DrawState {
             blend: None,

@@ -21,6 +21,7 @@ piney-sound-classic.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
 piney-rules.workspace = true
+piney-mods.workspace = true
 piney-demo = { path = "../piney-demo" }
 piney-desktop.workspace = true
 piney-event = { path = "../piney-event" }
@@ -43,6 +44,8 @@ winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "
 pollster.workspace = true
 piney-controls.workspace = true
 webp-animation = "0.10.0"
+bcdec_rs = "0.2.1"
+png.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

@@ -3,8 +3,8 @@
 //! time, so a busy machine does not count. A diagnostic, on a release build:
 //! `cargo test --release -p piney-game --lib frame_times -- --ignored
 //! --nocapture`. `PINEY_SCENE=NAME,..` runs those scenes, `PINEY_FRAMES=N`
-//! that many frames of each (600), and `PINEY_TIMES=FILE` keeps a row a
-//! frame.
+//! that many frames of each (600), `PINEY_REACH=N` at that draw distance in
+//! percent (100), and `PINEY_TIMES=FILE` keeps a row a frame.
 
 use std::io::Write as _;
 
@@ -148,6 +148,8 @@ struct Row {
 
 fn measure(c: &Case, frames: u32) -> Option<Vec<Row>> {
     let mut s = (c.make)()?;
+    let reach = std::env::var("PINEY_REACH").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(100.0);
+    s.set_hud(crate::mode::Hud { draw_distance: reach / 100.0, ..Default::default() });
     let mut gs = match crate::render::headless(s.env.archive.clone()) {
         Ok(gs) => gs,
         Err(e) => {

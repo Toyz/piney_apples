@@ -1523,4 +1523,69 @@ mod tests {
         assert!(heard.iter().all(|(m, port)| (*m == helba as u16) == (port.as_deref() == Some("old_worlds/helba"))));
         assert_eq!(mode.vm.as_ref().unwrap().operate(), 0, "locks released");
     }
+
+    /// A mod's mails with characters the font does not have, a line of 200
+    /// letters and a title of 360, and one with nothing in it: read, paged
+    /// through and answered.
+    #[test]
+    fn a_wild_mod_s_mails_can_be_read() {
+        use crate::test_mods::{self, WILD};
+        use piney_event::state::{DONE, ScriptSave as _};
+        test_mods::load();
+        let Some(iso) = check_disc(piney_data::volume::Volume::Inf) else { return };
+        let mut disc = Iso::open(&iso).unwrap();
+        let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
+        let mut state = SaveState::fresh();
+        for e in 0..100 {
+            state.save.update_flags(e, |f| f | DONE);
+        }
+        let mut config = piney_rules::Config::none_on();
+        config.apply_line(&piney_rules::Config::line(WILD, true)).unwrap();
+        state.rules.configure(&config);
+        let mut mode = DesktopMode::new(iso, archive, state, true, None, false).unwrap();
+        let mut pad = Pad::default();
+        // `buttons` pressed every 50 frames until the desktop is `there`.
+        let mut press = |mode: &mut DesktopMode, buttons: Buttons, there: &dyn Fn(&Desktop) -> bool| {
+            for f in 0..2000 {
+                match &mode.stage {
+                    Stage::Play(d) if there(d) => return,
+                    _ => {}
+                }
+                let buttons = if f % 50 == 10 { buttons } else { Buttons::NONE };
+                pad.read(&Raw { buttons, ..Raw::default() });
+                mode.step(&pad);
+            }
+            panic!("{buttons:?} does nothing");
+        };
+        fn tap(mode: &mut DesktopMode, buttons: Buttons) {
+            let mut pad = Pad::default();
+            for f in 0..20 {
+                pad.read(&Raw { buttons: if f == 10 { buttons } else { Buttons::NONE }, ..Raw::default() });
+                mode.step(&pad);
+            }
+        }
+        let (x, o, down) = (Buttons::CROSS, Buttons::CIRCLE, Buttons::DOWN);
+        press(&mut mode, x, &|_| true);
+        // The session's word as the desktop comes up.
+        let entered = piney_rules::hook::DesktopEntered { first: true };
+        mode.tell_rules(piney_data::volume::Volume::Inf, &piney_rules::Hook::DesktopEntered(entered));
+        let slot = |mode: &DesktopMode, key: &str| {
+            let Stage::Play(d) = &mode.stage else { unreachable!() };
+            usize::from(d.state().rules.state(WILD).and_then(|r| r.mail_slot(key)).expect("delivered"))
+        };
+        let (empty, far) = (slot(&mode, ""), slot(&mode, "far"));
+        // The newest mail first, the empty one; then the long one, paged to
+        // its end and answered.
+        press(&mut mode, x, &|d| d.mailer().open_mail() == Some(empty));
+        press(&mut mode, o, &|d| d.state().save.mail(empty) >= 4);
+        tap(&mut mode, down);
+        press(&mut mode, x, &|d| d.mailer().open_mail() == Some(far));
+        for _ in 0..60 {
+            tap(&mut mode, down);
+        }
+        // To the question whether to send it, YES (its cursor begins on NO).
+        press(&mut mode, x, &|d| d.mailer().reply_state().2 == 14);
+        tap(&mut mode, down);
+        press(&mut mode, x, &|d| d.state().save.mail(far) > 4);
+    }
 }

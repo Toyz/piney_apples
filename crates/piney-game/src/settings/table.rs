@@ -52,6 +52,10 @@ pub enum Key {
     PictureShape,
     HudScale,
     MinimapScale,
+    DrawDistance,
+    SmoothFar,
+    ModTextures,
+    EnlargeTextures,
     Vsync,
     FpsCap,
     Deflicker,
@@ -446,7 +450,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 76] = [
+pub const TABLE: [Setting; 80] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -478,7 +482,7 @@ pub const TABLE: [Setting; 76] = [
         Int { min: 1, max: 8, step: 1, show: Show::Times },
         I(1),
         "Render scale",
-        "Draw at this many times the PS2's resolution: smoother edges, more work for the graphics card.",
+        "Draw at this many times the PS2's resolution. What is more than the window can show smooths the edges.",
     )
     .flags(&[Flag::Takes("--render-scale", "N")])
     .live(),
@@ -514,6 +518,55 @@ pub const TABLE: [Setting; 76] = [
         "The map in the top right corner, as a share of the HUD size, so it can be smaller than the party's panels.",
     )
     .flags(&[Flag::Takes("--minimap-scale", "N")])
+    .live(),
+
+    // Not the game's: the visibility distances' multiplier.
+    Setting::new(
+        Key::DrawDistance,
+        "draw_distance",
+        Section::Display,
+        Float { min: 1.0, max: 3.0, step: 0.05, show: Show::Percent },
+        Value::Float(1.0),
+        "Draw distance",
+        "How far off the people, enemies, objects and land stay drawn, times the game's own; the fog and the distance softening move out with it. The further, the more work for the computer.",
+    )
+    .flags(&[Flag::Takes("--draw-distance", "N")])
+    .live(),
+    // Not the game's: its TEX1 leaves the textures' smaller levels unread.
+    Setting::new(
+        Key::SmoothFar,
+        "smooth_far_textures",
+        Section::Display,
+        Switch,
+        OFF,
+        "Smooth far textures",
+        "Draw what is far off or seen at a slant from smaller copies of its textures, so it shimmers less. The PS2 did not.",
+    )
+    .flags(&[Flag::Set("--smooth-far-textures", ON)])
+    .live(),
+    // Not the game's: a mod's folder may hold pictures of its own.
+    Setting::new(
+        Key::ModTextures,
+        "mod_textures",
+        Section::Display,
+        Switch,
+        ON,
+        "Textures of mods",
+        "Draw the pictures the mods in the mods folder bring in place of the game's own textures.",
+    )
+    .flags(&[Flag::Set("--no-mod-textures", OFF)])
+    .live(),
+    // Not the game's.
+    Setting::new(
+        Key::EnlargeTextures,
+        "enlarge_textures",
+        Section::Display,
+        Choice { picks: &[pick(0, "Off"), pick(1, "2x"), pick(2, "4x")], other: Other::AsFirst },
+        I(0),
+        "Sharper textures",
+        "Draw the game's textures at two or four times their size, their edges kept clean. A new place takes a few seconds to come to it.",
+    )
+    .flags(&[Flag::Words("--enlarge-textures", &[("off", I(0)), ("2x", I(1)), ("4x", I(2))])])
     .live(),
     Setting::new(
         Key::Vsync,

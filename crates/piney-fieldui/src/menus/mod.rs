@@ -44,7 +44,7 @@ use piney_data::operate;
 use piney_data::volume::Region;
 
 use crate::Request;
-use crate::ctrl::{Ctx, Flow, MenuCtrl};
+use crate::ctrl::{Ctx, Flow, Instead, MenuCtrl};
 
 /// `ccEvent::CheckOperate(n, flag)`: operation `n` allowed; flag 0 notes it
 /// in `operateSet` ([`operate::check`]).
@@ -223,9 +223,12 @@ pub fn handler(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if t == m.changing() {
         return Flow::Done;
     }
-    if let Some(item) = m.use_instead.take()
-        && let Some(f) = target::use_instead(m, x, item)
-    {
+    let instead = match m.use_instead.take() {
+        Some(Instead::OnTarget(cat, id)) => target::use_instead(m, x, (cat, id)),
+        Some(Instead::AtOnce(cat, id)) => item::use_instead(m, x, (cat, id)),
+        None => None,
+    };
+    if let Some(f) = instead {
         return f;
     }
     if t == -1 {

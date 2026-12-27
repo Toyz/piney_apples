@@ -1,0 +1,324 @@
+//! What a script can do: a function for each of the rules' actions, the same
+//! in both languages, called with plain values. The action is noted down and
+//! handed over once the hook's function is done, so one that fails halfway
+//! does nothing.
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use piney_rules::{Action, Breakable, Drawn, Look, MailText, Order, Reply};
+use serde::Deserialize;
+use serde::de::{DeserializeOwned, Error as _};
+use serde_json::Value;
+
+use crate::room::Room;
+
+/// How many actions a call may ask for.
+const MOST: usize = 4096;
+
+/// What the call under way has asked for.
+#[derive(Clone, Default)]
+pub(crate) struct Noted(Arc<Mutex<Asked>>);
+
+#[derive(Default)]
+pub(crate) struct Asked {
+    actions: Vec<Action>,
+    /// What it may still hand over.
+    pub room: Room,
+}
+
+impl Noted {
+    /// Held while a value is turned into a plain one, which runs nothing of
+    /// the script.
+    pub fn held(&self) -> MutexGuard<'_, Asked> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The call's actions, and all as before a call.
+    pub fn take(&self) -> Vec<Action> {
+        std::mem::take(&mut *self.held()).actions
+    }
+
+    fn add(&self, a: Action) -> Result<(), String> {
+        let actions = &mut self.held().actions;
+        if actions.len() == MOST {
+            return Err(format!("more than {MOST} actions"));
+        }
+        actions.push(a);
+        Ok(())
+    }
+}
+
+/// A script's function for an action.
+pub(crate) struct Function {
+    pub name: &'static str,
+    /// How many values it takes.
+    pub takes: usize,
+    /// The first is a place in a list of the view, counted as the language
+    /// counts: from 1 in Lua.
+    pub place: bool,
+    action: fn(Value) -> Result<Action, serde_json::Error>,
+}
+
+impl Function {
+    /// The function called with `given`: its action noted.
+    pub fn call(&self, noted: &Noted, given: Vec<Value>) -> Result<(), String> {
+        let action = (self.action)(Value::Array(given)).map_err(|e| format!("{}: {e}", self.name))?;
+        noted.add(action)
+    }
+}
+
+/// `given` as what the function takes.
+fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
+    serde_json::from_value(given)
+}
+
+pub(crate) const FUNCTIONS: [Function; 9] = [
+    Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
+    Function {
+        name: "breakables",
+        takes: 1,
+        place: false,
+        action: |v| {
+            let (all,): (Vec<Stand>,) = of(v)?;
+            Ok(Action::Breakables(all.into_iter().map(Breakable::from).collect()))
+        },
+    },
+    Function {
+        name: "deliver",
+        takes: 2,
+        place: false,
+        action: |v| {
+            let (key, m): (String, Mail) = of(v)?;
+            if !PHOTOS.contains(&m.photo) {
+                return Err(serde_json::Error::custom(format!("no photo {}: they are 0 to 29", m.photo)));
+            }
+            if m.replies.len() > 2 {
+                return Err(serde_json::Error::custom(format!("{} replies: a mail has at most 2", m.replies.len())));
+            }
+            let replies = m.replies.into_iter().map(|r| Reply { title: r.title, from: r.from, lines: lines(&r.text) });
+            let mail = MailText {
+                title: m.title,
+                from: m.from,
+                photo: m.photo,
+                lines: lines(&m.text),
+                replies: replies.collect(),
+            };
+            Ok(Action::Deliver { key, mail, read: m.read, order: m.order.into() })
+        },
+    },
+    Function { name: "mark_read", takes: 1, place: false, action: |v| of(v).map(|(key,)| Action::MarkRead { key }) },
+    Function {
+        name: "use_item",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(cat, id)| Action::UseItem { cat, id }),
+    },
+    Function {
+        name: "fade",
+        takes: 2,
+        place: false,
+        action: |v| of::<(Drawn, _)>(v).map(|(drawn, colour)| Action::Look(Look::Fog { drawn, colour })),
+    },
+    Function { name: "colour", takes: 1, place: false, action: |v| of(v).map(|(c,)| Action::Colour(c)) },
+    Function { name: "reveal", takes: 1, place: true, action: |v| of(v).map(|(place,)| Action::Reveal(place)) },
+    Function { name: "infection", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Infection(n)) },
+];
+
+/// A breakable as a script says it: `"game"`, `"broken"` or the row it
+/// stands with.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a breakable is \"game\", \"broken\" or a row")]
+enum Stand {
+    Row(i32),
+    Named(Named),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Named {
+    Game,
+    Broken,
+}
+
+impl From<Stand> for Breakable {
+    fn from(s: Stand) -> Breakable {
+        match s {
+            Stand::Row(row) => Breakable::Stands(row),
+            Stand::Named(Named::Game) => Breakable::Game,
+            Stand::Named(Named::Broken) => Breakable::Broken,
+        }
+    }
+}
+
+/// A mail as a script writes it: its text in one piece.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Mail {
+    title: String,
+    from: String,
+    text: String,
+    #[serde(default = "nobody")]
+    photo: i32,
+    #[serde(default)]
+    read: bool,
+    #[serde(default)]
+    order: Place,
+    #[serde(default)]
+    replies: Vec<Answer>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Answer {
+    title: String,
+    from: String,
+    text: String,
+}
+
+/// The senders' photos the desktop has (`CMP_xddphot01` to `30`).
+const PHOTOS: std::ops::Range<i32> = 0..30;
+
+/// The photo the games' anonymous mails have.
+fn nobody() -> i32 {
+    18
+}
+
+/// Where in the box: `"last"`, `"first"`, `{ before = 5 }`, `{ after = 5 }`.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Place {
+    #[default]
+    Last,
+    First,
+    Before(u16),
+    After(u16),
+}
+
+impl From<Place> for Order {
+    fn from(p: Place) -> Order {
+        match p {
+            Place::Last => Order::Last,
+            Place::First => Order::First,
+            Place::Before(n) => Order::Before(n),
+            Place::After(n) => Order::After(n),
+        }
+    }
+}
+
+/// The widest line the mailer shows.
+const WIDE: usize = 34;
+
+/// A mail's text laid out as the game's are: a blank line first and last,
+/// the lines the script broke kept and the longer ones broken at a space.
+fn lines(text: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    for given in text.trim_matches('\n').split('\n') {
+        let mut words = given.split(' ');
+        let mut line = words.next().unwrap_or_default().to_string();
+        for word in words {
+            if wide(&line) + 1 + wide(word) > WIDE {
+                out.push(std::mem::take(&mut line));
+            } else {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        out.push(line);
+    }
+    out.push(String::new());
+    out
+}
+
+/// How many characters of it show: none for a colour's `#Y`, and as many as
+/// a long name for `#0` and `#1`, the character's and the player's.
+fn wide(s: &str) -> usize {
+    const NAME: usize = 8;
+    let mut n = 0;
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        n += match (c, if c == '#' { chars.next() } else { None }) {
+            ('#', Some('0' | '1')) => NAME,
+            ('#', _) => 0,
+            _ => 1,
+        };
+    }
+    n
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The function that does an action: a new action without one does not
+    /// build here.
+    fn name_of(a: &Action) -> Option<&'static str> {
+        Some(match a {
+            Action::Remove(_) => "remove",
+            Action::Breakables(_) => "breakables",
+            Action::Deliver { .. } => "deliver",
+            Action::MarkRead { .. } => "mark_read",
+            Action::UseItem { .. } => "use_item",
+            Action::Look(Look::Fog { .. }) => "fade",
+            Action::Colour(_) => "colour",
+            Action::Reveal(_) => "reveal",
+            Action::Infection(_) => "infection",
+            // A migration's, of the port's own older data.
+            Action::Claim { .. } => return None,
+        })
+    }
+
+    fn does(name: &str, given: Value) -> Result<Action, String> {
+        let f = FUNCTIONS.iter().find(|f| f.name == name).expect(name);
+        let Value::Array(given) = given else { panic!("a list") };
+        assert_eq!(f.takes, given.len(), "{name}");
+        let noted = Noted::default();
+        f.call(&noted, given)?;
+        let action = noted.take().pop().expect("noted");
+        assert_eq!(name_of(&action), Some(name));
+        Ok(action)
+    }
+
+    #[test]
+    fn every_function_does_its_action() {
+        assert_eq!(does("remove", json!([7])), Ok(Action::Remove(7)));
+        let all = vec![Breakable::Game, Breakable::Broken, Breakable::Stands(41)];
+        assert_eq!(does("breakables", json!([["game", "broken", 41]])), Ok(Action::Breakables(all)));
+        assert_eq!(does("mark_read", json!(["hello"])), Ok(Action::MarkRead { key: "hello".into() }));
+        assert_eq!(does("use_item", json!([13, 2])), Ok(Action::UseItem { cat: 13, id: 2 }));
+        let fog = Look::Fog { drawn: Drawn::Added, colour: [0, 0, 0] };
+        assert_eq!(does("fade", json!(["Added", [0, 0, 0]])), Ok(Action::Look(fog)));
+        assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
+        assert_eq!(does("reveal", json!([3])), Ok(Action::Reveal(3)));
+        assert_eq!(does("infection", json!([99])), Ok(Action::Infection(99)));
+        let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
+        let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
+        assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));
+        let lines = vec![String::new(), "One".into(), String::new()];
+        assert_eq!((mail.title.as_str(), mail.photo, mail.lines), ("Hi", 18, lines));
+    }
+
+    #[test]
+    fn a_wrong_value_is_said() {
+        let e = does("use_item", json!(["orb", 2])).unwrap_err();
+        assert!(e.starts_with("use_item: invalid type: string \"orb\", expected i32"), "{e}");
+        let e = does("deliver", json!(["k", { "title": "", "from": "", "text": "", "colour": 1 }])).unwrap_err();
+        assert!(e.starts_with("deliver: unknown field `colour`"), "{e}");
+        let e = does("deliver", json!(["k", { "title": "", "from": "", "text": "", "photo": 30 }])).unwrap_err();
+        assert_eq!(e, "deliver: no photo 30: they are 0 to 29");
+        let reply = json!({ "title": "", "from": "", "text": "" });
+        let mail = json!({ "title": "", "from": "", "text": "", "replies": [reply, reply, reply] });
+        assert_eq!(does("deliver", json!(["k", mail])).unwrap_err(), "deliver: 3 replies: a mail has at most 2");
+        let e = does("breakables", json!([["whole"]])).unwrap_err();
+        assert!(e.ends_with("a breakable is \"game\", \"broken\" or a row"), "{e}");
+    }
+
+    #[test]
+    fn a_mail_is_laid_out_as_the_games() {
+        let text = "\nThe #Yquick brown fox#W jumps over the lazy dog.\n\n  Two spaces in";
+        let want = ["", "The #Yquick brown fox#W jumps over the", "lazy dog.", "", "  Two spaces in", ""];
+        assert_eq!(lines(text), want);
+        assert_eq!((wide("The #Yquick brown fox#W jumps over the"), wide("Hi #0!")), (34, 12));
+    }
+}

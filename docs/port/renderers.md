@@ -3,7 +3,7 @@ title: The two renderers, Classic and Modern
 status: partial
 volumes: all
 covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer settings row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716, 717
+worklog: 706, 716, 717, 769, 770, 771, 775, 776
 ---
 
 # The two renderers, Classic and Modern
@@ -44,6 +44,63 @@ same whoever worked its triangle out.
 The canvas's own buffers are kept from frame to frame: a copy's texture serves
 the next frame when its size is the same and the copy fills it, and all of a
 frame's shadow passes read one uniform buffer and one polygon buffer.
+
+A texture may have a player's picture in its place, or itself enlarged
+([textures.md](textures.md)). The draw is resolved as ever, in the texture's
+own size; only the texture bound, its sampler and, for the 2D art the game reads
+unfiltered, where in a pixel it is read are others.
+
+## The picture on the window
+
+`Presenter` puts either renderer's frame buffer on the window. How it reads
+it depends on how many of the buffer's pixels a window pixel covers:
+
+| | read as |
+| --- | --- |
+| one or fewer | sharp bilinear: each pixel a solid block, only the seams blended |
+| more than one | the mean of all it covers, each by how much of it is covered |
+
+So a render scale past the window's own size is the port's anti-aliasing.
+At 4 in a 1024 x 896 window every window pixel is the mean of four, at 8 of
+sixteen, and it smooths every edge there is: a triangle's, one the alpha test
+cuts out of a texture, and a shadow's. The two rules agree at one pixel to
+one, and a scale up to the window's size looks as it did.
+
+Multisampling was weighed and left out: it smooths triangles' edges only.
+What the alpha test cuts out of a texture would stay stepped, and the
+frame-buffer copies and shadow packets, which read the picture and its Z
+half way through a frame, would each need it resolved first.
+
+## Smooth far textures
+
+Not the game's, and off unless asked (`smooth_far_textures`). The PS2 reads
+every texture at its full size however far off it is
+([texture filtering](../engine/render.md)), so the far end of a floor picks
+a few of its texels a pixel and shimmers as the camera moves. With the
+setting on a model's texture is sent with its smaller levels, and is read
+between two of them, up to 16 times along a slant:
+
+- the disc's own first: fields, dungeons and weapons carry two or three;
+- then the mean of each 2x2 texels, down to 1x1
+  (`piney_data::texture::mip_chain`), for towns and the rest.
+
+What the EE draws itself (the HUD, the text, the effects) and the
+frame-buffer copies are read as before. The files' textures take a third
+more memory.
+
+`smooth_far_measured` compares it with the same frame drawn at 8 times the
+size and averaged down, over the 20 places of the timing test. Of the pixels
+it changes, the mean of a channel's distance from that picture:
+
+| | the game's | smooth |
+| --- | --- | --- |
+| a dungeon | 3.74 | 3.26 |
+| a field | 3.86 | 3.54 |
+| Mac Anu | 5.97 | 5.56 |
+| Carmina Gadelica | 12.24 | 10.58 |
+| Corbenik's third form | 5.04 | 3.65 |
+
+All 20 come closer, by 7 to 28 %.
 
 ## What Modern keeps on the GPU
 
@@ -132,6 +189,16 @@ same 20 places, 300 frames each, the median of each:
 Modern takes between a third and a fifteenth of Classic's time. A scene's first
 frame is its slowest, 15 to 66 ms on the CPU driver against 8 to 46: that is
 when the meshes are sent and the pipelines made.
+
+By draw distance, the harder of the two fields, the median of 120 frames
+(`PINEY_REACH=N`; the step is the same game's, and draws more):
+
+| | draws | step | Classic's encode | Modern's encode |
+| --- | --- | --- | --- | --- |
+| 100 % | 451 | 1.5 ms | 1.9 ms | 0.6 ms |
+| 150 % | 728 | 2.0 ms | 3.5 ms | 1.0 ms |
+| 200 % | 1,103 | 2.4 ms | 5.9 ms | 1.3 ms |
+| 300 % | 2,166 | 3.2 ms | 8.0 ms | 2.3 ms |
 
 ## The checks
 
