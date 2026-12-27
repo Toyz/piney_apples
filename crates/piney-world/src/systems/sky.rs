@@ -217,7 +217,11 @@ impl MapSystem for Sky {
             world: made.world,
             layer: c.layer.of(cx.core.hits.volume),
             rows: cx.rows.clone(),
-            fog: if c.fog { cx.fog } else { Fogging::None },
+            fog: match cx.core.lights.over_sky() {
+                Some(own) => Fogging::Sky(own),
+                None if c.fog => cx.fog,
+                None => Fogging::None,
+            },
             alpha: 1.0,
             finer: None,
         })

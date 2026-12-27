@@ -384,6 +384,7 @@ the log says so.
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
+| `air({ .. })` | anywhere | the fog, the sky and the light of the place are these until it is left, `air({})` the game's own ([air.md](air.md)) |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |

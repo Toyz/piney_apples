@@ -103,7 +103,7 @@ impl MapSystem for LakeSky {
     }
 
     /// The texture's rows: V in 1/4096 of 256.
-    fn draw<'a>(&'a self, piece: Piece, _: &DrawCx<'a>) -> Option<Request<'a>> {
+    fn draw<'a>(&'a self, piece: Piece, cx: &DrawCx<'a>) -> Option<Request<'a>> {
         let Piece::Clump(k) = piece else { return None };
         let mut rows = HashMap::new();
         if let Some((mat, _)) = self.material {
@@ -115,7 +115,7 @@ impl MapSystem for LakeSky {
             world: self.world?,
             layer: self.def.layers[k],
             rows,
-            fog: Fogging::None,
+            fog: cx.core.lights.over_sky().map_or(Fogging::None, Fogging::Sky),
             alpha: 1.0,
             finer: None,
         })

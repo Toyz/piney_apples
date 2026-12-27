@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-816 entries: audio 64, battle 214, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 175, save 42, script 88, test 333, tooling 106, ui 190, video 21, volumes 170, world 243. 239 entries still have open questions - [listed below](#still-open).
+817 entries: audio 64, battle 214, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 176, save 42, script 89, test 333, tooling 106, ui 190, video 21, volumes 170, world 244. 239 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -828,6 +828,7 @@ The [reference](docs/README.md) says what is true now.
 | 814 | [Spots of a mod's own, to come to and to examine](worklog/0814-spots-of-a-mod-s-own-to-come-to-and-to-examine.md) | 2026-12-27 | world, script |
 | 815 | [Foes of a mod's own: name, size, colour, numbers and spoils](worklog/0815-foes-of-a-mod-s-own-name-size-colour-numbers-and-spoils.md) | 2026-12-27 | battle, script, world |
 | 816 | [Areas as a mod wants them: a hook as an address is made into an area](worklog/0816-areas-as-a-mod-wants-them-a-hook-as-an-address-is-made-into.md) | 2026-12-27 | world, script, ui |
+| 817 | [Fog, sky and light of a place as a mod wants them](worklog/0817-fog-sky-and-light-of-a-place-as-a-mod-wants-them.md) | 2026-12-27 | world, render, script |
 
 ## Still open
 

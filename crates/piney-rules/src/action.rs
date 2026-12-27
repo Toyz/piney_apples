@@ -6,6 +6,8 @@ use piney_data::area::plan::Wish;
 use piney_data::save::Stat;
 use serde::{Deserialize, Serialize};
 
+use crate::air::Air;
+
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Menu, Row};
@@ -179,6 +181,9 @@ pub enum Action {
     /// Any hook: this one of the party is kept at all their HP and SP, until
     /// it is taken back or the rule is off.
     Unharmed { member: i32, on: bool },
+    /// The fog, the sky and the light of the place are these, until it is
+    /// left or a rule says otherwise; the default is the game's own.
+    Air(Air),
     /// Any hook: every foe here loses so much HP, as by a blow of Kite's.
     HarmFoes(i32),
     /// Any hook: every foe's Protect is broken for a minute.

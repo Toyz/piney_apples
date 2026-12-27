@@ -26,7 +26,7 @@ use piney_render::VertexEdits;
 
 use crate::area::{AreaCore, Corruption};
 use crate::chara::pose::Play;
-use crate::draw::{self, Draw, FLOOR_LAYER, OBJ_LAYER, OBJ2_LAYER, REF_LAYER};
+use crate::draw::{self, Draw, FLOOR_LAYER, Fogging, OBJ_LAYER, OBJ2_LAYER, REF_LAYER};
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
@@ -401,8 +401,7 @@ impl FieldArea {
             lights: vec![Light::distant(&matrix, piney_data::light::colour_of(l.colour, ONE), ONE)],
             fog: Some(fog_params(&scene.background.fog)),
             volume,
-            objects: Vec::new(),
-            reach: 1.0,
+            ..TownLights::default()
         };
 
         let heights = crate::hit::Heights::Field(field.clone());
@@ -716,7 +715,7 @@ impl FieldArea {
         layers.older(0, depth_shades(self.core.hits.volume, reach));
         // VU1 fogs each vertex by its depth (`SetFog` as the background
         // row gives it), the same for every piece.
-        let fog = depth_fog(&self.scene.background.fog, reach);
+        let fog = Fogging::from(self.core.lights.depth_of(Some(fog_params(&self.scene.background.fog))));
         let fog_at = |_: Vec3| fog;
         if step {
             self.drawn = self.step_objects(player);
@@ -1144,12 +1143,6 @@ pub fn active_layer(layer: i16) -> u8 {
     (0..=6).find(|&k| ambient_layer(k) == layer).unwrap_or(0)
 }
 
-/// `ccDrawEnv::SetFog(near, far, 0, percent, colour)` as VU1 fogs each
-/// vertex by its depth.
-pub fn set_fog(fog: &field::Fog, reach: f32) -> piney_render::DepthFog {
-    fog_params(fog).depth(reach)
-}
-
 /// `WORLD::Init`'s `cc3d->SetFog(near, far, 0, percent, colour)`.
 pub fn fog_params(fog: &field::Fog) -> crate::town::FogParams {
     let colour = fog.colour.map(|c| c.clamp(0.0, 255.0) as u8);
@@ -1176,11 +1169,6 @@ fn depth_shades(volume: Volume, reach: f32) -> Vec<piney_render::Cmd> {
     };
     let view = EffView::sys(volume);
     shades.iter().map(|s| piney_render::Cmd::Prim(s.prim(&view))).collect()
-}
-
-/// [`set_fog`] as a model's fog.
-pub fn depth_fog(fog: &field::Fog, reach: f32) -> draw::Fogging {
-    draw::Fogging::Depth(set_fog(fog, reach))
 }
 
 impl crate::camera::Camera {

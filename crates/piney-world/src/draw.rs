@@ -51,11 +51,21 @@ pub enum Fogging {
     None,
     Const(piney_render::Fog),
     Depth(piney_render::DepthFog),
+    /// Not the game's: a rule's fog over the sky, with one coefficient. A
+    /// layer that adds its light to what is behind it, or takes some away,
+    /// goes out in it and has none of its colour.
+    Sky(piney_render::Fog),
 }
 
 impl From<Option<piney_render::Fog>> for Fogging {
     fn from(f: Option<piney_render::Fog>) -> Fogging {
         f.map_or(Fogging::None, Fogging::Const)
+    }
+}
+
+impl From<Option<piney_render::DepthFog>> for Fogging {
+    fn from(d: Option<piney_render::DepthFog>) -> Fogging {
+        d.map_or(Fogging::None, Fogging::Depth)
     }
 }
 
@@ -166,6 +176,8 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             tex_swaps: tex_swaps.to_vec(),
             fog: match fog {
                 Fogging::Const(f) => Some(f),
+                Fogging::Sky(f) if blend_type != 0 => Some(piney_render::Fog { colour: [0; 3], ..f }),
+                Fogging::Sky(f) => Some(f),
                 _ => None,
             },
             depth_fog: match fog {

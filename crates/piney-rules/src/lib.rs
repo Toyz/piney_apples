@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod action;
+mod air;
 mod areas;
 mod book;
 pub mod bundled;
@@ -30,6 +31,7 @@ use std::collections::BTreeMap;
 use std::sync::{PoisonError, RwLock};
 
 pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint, Way};
+pub use air::Air;
 pub use book::{Book, Deed, Json, Legacy, State};
 pub use character::{Character, Worn};
 pub use error::RuleError;

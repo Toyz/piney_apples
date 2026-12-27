@@ -162,7 +162,7 @@ pub fn light_matrix(town: &TownLights, world: Mat4, shaded: bool) -> Lights {
         _ => *l,
     };
     let group = town.objects.iter().chain(&town.lights).map(shade);
-    model_lights(town.volume, group, town.ambient, world)
+    town.coloured(model_lights(town.volume, group, town.ambient, world))
 }
 
 #[cfg(test)]

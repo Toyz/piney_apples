@@ -1022,8 +1022,7 @@ impl DungeonArea {
             lights: vec![light],
             fog: Some(room_fog_params(fog)),
             volume,
-            objects: Vec::new(),
-            reach: 1.0,
+            ..TownLights::default()
         };
         // The type's systems, as the constructor makes them (no draws of
         // fieldrand): WORLD_MAN's weather row and hack flag the lakes' sky
@@ -1509,8 +1508,8 @@ impl DungeonArea {
 
     /// VU1's fog by depth as the last `SetRoom` set it (`SetFog(near, far,
     /// 0, max, colour)`).
-    fn room_depth_fog(&self) -> piney_render::DepthFog {
-        room_fog_params(&self.room_fog()).depth(self.core.lights.reach)
+    fn room_depth_fog(&self) -> draw::Fogging {
+        self.core.lights.depth_of(Some(room_fog_params(&self.room_fog()))).into()
     }
 
     /// `WORLD_MAN::RoomSelect(f, i)`'s part in the dungeon (main 0x0019dca0):
@@ -2271,9 +2270,10 @@ impl DungeonArea {
         }
     }
 
-    /// `DUNGEON.fog` as the frame's clear colour (`ccSys+0x18`), RGB.
+    /// `DUNGEON.fog` as the frame's clear colour (`ccSys+0x18`), RGB, or a
+    /// rule's.
     pub fn clear(&self) -> [u8; 3] {
-        self.fog.colour_bytes()
+        self.core.lights.air.colour.unwrap_or_else(|| self.fog.colour_bytes())
     }
 
     /// `DUNGEON::Draw` for this frame: the type's systems in its order
@@ -2334,7 +2334,7 @@ impl DungeonArea {
                     draw::model(
                         &mut draw::Target { layers, layer: OBJ_LAYER, to_screen },
                         &d,
-                        &draw::ModelOpts { edits: None, fog: draw::Fogging::Depth(depth), ..Default::default() },
+                        &draw::ModelOpts { edits: None, fog: depth, ..Default::default() },
                     );
                 }
             }
@@ -2356,7 +2356,7 @@ impl DungeonArea {
                 draw::model(
                     &mut draw::Target { layers, layer: OBJ_LAYER, to_screen },
                     &d,
-                    &draw::ModelOpts { edits: None, fog: draw::Fogging::Depth(depth), ..Default::default() },
+                    &draw::ModelOpts { edits: None, fog: depth, ..Default::default() },
                 );
             }
         }
@@ -2390,7 +2390,7 @@ impl DungeonArea {
     /// The last frame's pieces as generic draws, fogged by the room's depth
     /// fog, with `rows`.
     pub fn requests<'a>(&'a self, rows: &'a HashMap<u32, [u8; 2]>) -> Vec<crate::systems::Request<'a>> {
-        let cx = DrawCx { core: &self.core, fog: draw::Fogging::Depth(self.room_depth_fog()), rows };
+        let cx = DrawCx { core: &self.core, fog: self.room_depth_fog(), rows };
         self.systems.requests(&self.frame, &cx)
     }
 

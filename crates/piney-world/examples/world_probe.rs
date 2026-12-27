@@ -465,14 +465,7 @@ fn main() {
                         Light { kind, colour, intensity, priority: l.priority }
                     })
                     .collect();
-                let group = piney_world::town::TownLights {
-                    ambient: q.ambient,
-                    lights,
-                    fog: None,
-                    volume,
-                    objects: Vec::new(),
-                    reach: 1.0,
-                };
+                let group = piney_world::town::TownLights { ambient: q.ambient, lights, volume, ..Default::default() };
                 let world = glam::Mat4::from_cols_array(&q.world.map(f32::from_bits));
                 let l = piney_world::chara::kite::light_matrix(&group, world, false);
                 let flat = |v: &[[f32; 3]]| list(&v.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>());

@@ -14,6 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note, Way};
+use crate::air::Air;
 use crate::haven::Beside;
 use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
@@ -176,6 +177,8 @@ pub struct Book {
     deeds: Vec<Deed>,
     /// Those kept from harm, and the rule that asked for it.
     unharmed: BTreeMap<i32, String>,
+    /// The air of the place, and the rule that asked for it.
+    air: Option<(String, Air)>,
     way: Option<Way>,
     /// Rule lines for the switches, not taken yet.
     lines: Vec<String>,
@@ -259,6 +262,7 @@ impl Book {
             }
             self.menus.retain(|m| on(&m.by));
             self.unharmed.retain(|_, by| on(by));
+            self.air.take_if(|(by, _)| !on(by));
         }
     }
 
@@ -325,6 +329,12 @@ impl Book {
         self.unharmed.contains_key(&member)
     }
 
+    /// The place's air as a rule has it ([`Action::Air`]); the default is the
+    /// game's own.
+    pub fn air(&self) -> Air {
+        self.air.as_ref().map_or_else(Air::default, |(_, air)| *air)
+    }
+
     /// Where the rules want the party since the last call.
     pub fn take_way(&mut self) -> Option<Way> {
         self.way.take()
@@ -344,6 +354,7 @@ impl Book {
         self.stands.clear();
         self.people.clear();
         self.circles.clear();
+        self.air = None;
         self.way = None;
     }
 
@@ -502,6 +513,9 @@ impl Book {
                     }
                     Some(Action::Unharmed { member, on: false }) => {
                         self.unharmed.remove(&member);
+                    }
+                    Some(Action::Air(air)) => {
+                        self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
                     }
                     Some(Action::Go(way)) => self.way = Some(way),
                     Some(Action::SetRule { id, setting, to }) => {

@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
 
+use crate::air;
 use crate::areas;
 use crate::drawing;
 use crate::foes;
@@ -90,7 +91,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 74] = [
+pub(crate) const FUNCTIONS: [Function; 75] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
@@ -104,6 +105,7 @@ pub(crate) const FUNCTIONS: [Function; 74] = [
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
     Function { name: "bring", takes: 1, place: false, action: foes::bring },
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
+    Function { name: "air", takes: 1, place: false, action: air::air },
     Function { name: "make_area", takes: 1, place: false, action: areas::make },
     Function { name: "foes", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Foes(rows)) },
     Function { name: "instead", takes: 2, place: false, action: |v| of(v).map(Action::Instead) },
@@ -392,6 +394,7 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use piney_rules::Air;
     use piney_rules::area::Wish;
     use piney_rules::hook::{Button, Music, Sought};
     use piney_rules::put::{Errand, Person, Put, Site, Spot, Traits, What};
@@ -438,6 +441,7 @@ mod tests {
             Action::Heal { .. } => "heal",
             Action::Revive(_) => "revive",
             Action::Unharmed { .. } => "unharmed",
+            Action::Air(_) => "air",
             Action::GiveExperience { .. } => "give_experience",
             Action::GiveAddress(_) => "give_address",
             Action::Join(_) => "join",
@@ -541,6 +545,8 @@ mod tests {
         assert_eq!(does("heal", json!([0, 30, 5])), Ok(Action::Heal { member: 0, hp: 30, sp: 5 }));
         assert_eq!(does("revive", json!([1])), Ok(Action::Revive(1)));
         assert_eq!(does("unharmed", json!([0, true])), Ok(Action::Unharmed { member: 0, on: true }));
+        let foggy = Air { far: Some(900), ..Air::default() };
+        assert_eq!(does("air", json!([{ "far": 900 }])), Ok(Action::Air(foggy)));
         assert_eq!(does("give_experience", json!([2, 1500])), Ok(Action::GiveExperience { member: 2, by: 1500 }));
         assert_eq!(does("give_address", json!([5])), Ok(Action::GiveAddress(5)));
         assert_eq!(does("join", json!([5])), Ok(Action::Join(5)));

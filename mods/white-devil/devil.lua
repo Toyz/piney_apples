@@ -90,9 +90,13 @@ function arrived(e)
                 .. "It is snowing and the sun does not come up. There is something in the snow.",
         })
         this.saved = "told"
-    elseif e.at.what == "Field" and this.saved == "told" and here(e.at.area) then
-        put_foe(devil(character(0).level + 2), { ahead = 1600 })
-        note("There is something in the snow.")
+    elseif e.at.what == "Field" and here(e.at.area) then
+        -- Snow so thick that one does not see far.
+        air({ near = 300, far = 3600, most = 100, colour = { 58, 78, 84 }, sky = 85 })
+        if this.saved == "told" then
+            put_foe(devil(character(0).level + 2), { ahead = 1600 })
+            note("There is something in the snow.")
+        end
     end
 end
 

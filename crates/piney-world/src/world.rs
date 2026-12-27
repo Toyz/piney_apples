@@ -1648,7 +1648,8 @@ impl World {
     /// `ccSys.bgColor` (+0x18) as the area leaves it: a dungeon's fog
     /// colour (`DUNGEON::SetFog`); a field's sky covers the frame.
     pub fn set_clear(&self, frame: &mut Frame) {
-        if let Some([r, g, b]) = self.area.clear() {
+        if let Some(clear) = self.area.clear() {
+            let [r, g, b] = self.area.core().lights.behind(clear);
             frame.clear = piney_render::Rgba([r, g, b, 0x80]);
         }
     }
@@ -1662,6 +1663,7 @@ impl World {
     /// [`World::step_into`] with the menu's fader (`EntryFade` ..), which
     /// a town's Flag Race fades on.
     pub fn step_into_with(&mut self, pad: &Pad, ctx: &mut Ctx, fades: &mut dyn crate::grunty::race::RaceHost) {
+        self.area.core_mut().lights.air = self.carry.state.rules.air();
         match self.phase {
             Phase::FadeOut(k) => {
                 piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, k, FADE_FRAMES);
@@ -2872,7 +2874,8 @@ impl World {
         // WORLD_MAN::GO's shadow packets, the area's distant light their
         // direction (SetLightDirection, copied at GO), sysLayer's view.
         ctx.layers.shadows = draw::go_shadows(&self.area.core().lights, self.camera.sight());
-        self.fx.set_fog(self.area.core().lights.fog);
+        let lights = &self.area.core().lights;
+        self.fx.set_fog(lights.aired(lights.fog));
         self.draw_cast(ctx, to_screen, awake);
         self.with_fx_view(|fx, view| fx.draw(view, ctx));
         // ccThFieldDisp (96): WORLD::Draw or DUNGEON::Draw - drawn from the

@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 mod actions;
+mod air;
 mod areas;
 mod drawing;
 mod fault;
