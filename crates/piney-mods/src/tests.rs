@@ -482,6 +482,27 @@ fn the_page_has_every_hook_and_function() {
     }
 }
 
+/// The first script on the pages about music and about the air does what they
+/// say it does, on a dungeon's floor and nowhere else.
+#[test]
+fn the_pages_scripts_work() {
+    let f = Folder::new();
+    let first = |page: &'static str| page.split("```lua\n").nth(1).unwrap().split("```").next().unwrap();
+    f.rule("page_music", "lua", first(include_str!("../../../docs/port/music.md")))
+        .rule("page_air", "lua", first(include_str!("../../../docs/port/air.md")))
+        .sound();
+    for (at, does) in [(Place::Floor { area: AREA, dungeon: 0, floor: 1 }, true), (Place::Field { area: AREA }, false)]
+    {
+        let hook = Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() });
+        let [music, air] = ["page_music", "page_air"].map(|id| {
+            let mut book = book(id, &[]);
+            told(&mut book, &hook);
+            book
+        });
+        assert_eq!((music.tune().battle.is_some(), air.air().has_fog()), (does, does), "{at:?}");
+    }
+}
+
 /// The same rule in both languages: the same actions, the same state.
 #[test]
 fn both_languages_say_the_same() {

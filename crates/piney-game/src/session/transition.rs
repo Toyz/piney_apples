@@ -98,12 +98,13 @@ impl Session {
     /// ccSetupDesktop 0x00168474, ccSetupToppage 0x001686c4, the soft
     /// reset's on gcmn's 0x00167bdc).
     pub(super) fn leave_for_mode(&mut self, a: AreaMode, num: i32) -> (SaveState, Option<Vm>) {
-        let left = self.leave_area(a);
+        let mut left = self.leave_area(a);
         self.carry.scene.change_request(num);
         self.carry.quit_maps();
         self.carry.resident = Default::default();
         // The next log in is an arrival.
         self.carry.rule_place = None;
+        left.0.rules.nowhere();
         left
     }
 

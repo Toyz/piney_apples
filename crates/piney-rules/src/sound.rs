@@ -44,6 +44,16 @@ pub enum Origin {
     With(String),
 }
 
+/// What the sound has been told last of the rules' music, in a place and in
+/// its battles, and of what goes on and on there, how loud on either side.
+/// It goes on from room to room and over a dungeon's stairs; loading the
+/// music of a place ends it all.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Told {
+    pub music: [Option<String>; 2],
+    pub lasting: Vec<(String, [u16; 2])>,
+}
+
 /// What a rule has asked of the sounds that do not go on, and which rule.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cry {

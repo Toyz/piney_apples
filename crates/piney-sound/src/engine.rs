@@ -196,7 +196,8 @@ impl<B: AudioBackend> Engine<B> {
                 }
                 Command::Stop(n) => self.stop(n),
                 // SNDBASE only prints the context.
-                Command::Area(_) => {}
+                // A place's music is loaded next, if it has any.
+                Command::Area(_) => self.brought = Brought::default(),
                 Command::PlayType(t) => self.play_type = t,
                 Command::BgmChange => self.bgm_change(),
             }

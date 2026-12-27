@@ -3,7 +3,7 @@ title: Music and sounds a mod plays
 status: solid
 volumes: all
 covers: piney_rules::sound (Tune, Sound, Source, Origin, Cry), the actions PlayMusic, PlaySound and StopSound, Book::tune, Book::lasting, piney_mods::sounds, piney_sound::brought (Brought, Order), AreaMode::rules_sounds, World::whereabouts, mods/white-devil
-worklog: 818
+worklog: 818, 821
 ---
 
 # Music and sounds a mod plays
@@ -14,7 +14,7 @@ from afar, a voice.
 
 ```lua
 function arrived(e)
-    if e.at.what == "Dungeon" then
+    if e.at.what == "Floor" then
         play_music({ place = "cave", battle = "drums" })
     end
 end
@@ -44,8 +44,8 @@ before it is seen.
 | `play_music({})` | the game's own again |
 
 It can be called at any hook, and holds until the place is left, the rule is switched off or
-a rule calls it again. A dungeon's next floor is another place, but a piece asked for on
-both goes on over the stairs. At `music_chosen`, before the place's music is loaded, it is
+a rule calls it again. A dungeon's floor is one place with all its rooms, and the next floor
+is another; a piece asked for on both goes on over the stairs. At `music_chosen`, before the place's music is loaded, it is
 there from the first note; at `arrived` a moment of the game's may be heard first.
 
 The music goes round for good: from its end to its start, or where `LOOPSTART` and
@@ -75,7 +75,7 @@ play_sound(12)
 | `volume` | in a hundred of what it is, 100 without it, 200 at the most. The game's effects have their own |
 | `at` | where it comes from: `{ x, y }`, or the `who` of a [person, a spot](people.md) or a [foe](foes.md) of the rule's, whom it goes along with. It is louder the nearer the one under the pad is, and on the side of the screen it is on. Without it, it is everywhere |
 | `reach` | how far from there it can be heard, 3,000 without it. Kite is 160 high and some 1,000 from the camera |
-| `loops` | again and again: until `stop_sound`, the place is left or the rule is switched off. Called for one that plays, it changes what is said of it and does not begin again |
+| `loops` | again and again: until `stop_sound`, the place is left or the rule is switched off; one with an `at`, until the room is left. Called for one that plays, it changes what is said of it and does not begin again |
 
 `stop_sound("waterfall")` ends every one of that name, within a moment.
 
@@ -91,8 +91,10 @@ A save state has the music and the sounds that go on, each where it was.
 
 The rules' [book](rules.md) holds the tune and the sounds that go on, as it holds the
 [air](air.md); `AreaMode::rules_sounds` tells the sound what is not as it was
-(`Event::Brought`), with how loud each is on both sides: `calcPan`'s direction from the
-active camera, the distance from the player. `piney_sound::brought` plays them. Each tick
+(`Event::Brought`, against `Carry::sounds_told`), with how loud each is on both sides:
+`calcPan`'s direction from the active camera, the distance from the player. Behind a door of
+the same floor both stay in the book (`Book::next_room`), else they go with the place
+(`Book::nowhere`). Loading a place's music ends all that was told. `piney_sound::brought` plays them. Each tick
 of SNDBASE it looks at the driver: which of the first two sequencers plays, at what port
 volume, whether the second is the battles' (`Pick::battle_bank`), whether the place has
 music at all (its play type). A part of the mod's music that stands for a sequencer is as

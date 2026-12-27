@@ -1502,16 +1502,23 @@ impl World {
     /// change of scene is asked for, whose scene is the next one's already.
     pub fn take_arrival(&mut self) -> Option<(piney_rules::hook::Place, Option<piney_rules::hook::Place>)> {
         let at = self.rules_place().filter(|_| self.may_open_menu())?;
-        if self.carry.rule_place == Some(at) {
+        if self.has_arrived() {
             return None;
         }
+        self.carry.rule_away = false;
         Some((at, self.carry.rule_place.replace(at)))
     }
 
     /// Whether the rules have been told of the place the party is in
     /// ([`World::take_arrival`]).
     pub fn has_arrived(&self) -> bool {
-        self.carry.rule_place.is_some() && self.carry.rule_place == self.rules_place()
+        let at = self.carry.rule_place;
+        at.is_some() && !self.carry.rule_away && at == self.rules_place()
+    }
+
+    /// What the sound has been told last of the rules' music and sounds.
+    pub fn sounds_told(&mut self) -> &mut piney_rules::sound::Told {
+        &mut self.carry.sounds_told
     }
 
     /// Not the game's: whether the player could open PERSONAL, as
@@ -1620,7 +1627,13 @@ impl World {
         self.carry.camera = self.camera.statics();
         self.rules_leave_field();
         self.keep_entries();
-        self.carry.state.rules.nowhere();
+        // The scene is the next one's already.
+        if self.has_arrived() {
+            self.carry.state.rules.next_room();
+        } else {
+            self.carry.state.rules.nowhere();
+            self.carry.rule_away = true;
+        }
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
         carry

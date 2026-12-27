@@ -142,8 +142,6 @@ pub struct AreaMode {
     /// Not the game's: the town whose music a rule has play here, and whether
     /// it is the crisis's.
     borrowed: Option<(i32, bool)>,
-    /// Not the game's: what the rules want heard, as the sound has it.
-    asked: sounds::Asked,
 }
 
 /// A battle character as the HUD reads it (`ccChar`, its base and its
@@ -364,7 +362,6 @@ impl AreaMode {
             unported: None,
             heard: chords::Heard::default(),
             borrowed: None,
-            asked: Default::default(),
             area_level: 0,
             book_stream: false,
             cover_palette: None,
@@ -2332,6 +2329,7 @@ impl Mode for AreaMode {
                     };
                     if let Some(ctx) = piney_sound::setup_context(&music) {
                         out.push(Event::SqLoad(self.rules_music(ctx, scene.area_prev)));
+                        *self.world.sounds_told() = Default::default();
                     }
                 }
                 Request::GameStart => out.push(Event::GameStart),

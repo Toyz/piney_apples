@@ -384,19 +384,27 @@ impl Book {
         std::mem::take(&mut self.lines)
     }
 
-    /// The place is left: nobody stands anywhere until the next is played in,
-    /// and what was still to be put there is not.
-    pub fn nowhere(&mut self) {
+    /// Another room of the floor: nobody stands anywhere until it is played
+    /// in, what was still to be put there is not, and what is heard from
+    /// somewhere stays behind.
+    pub fn next_room(&mut self) {
         self.puts.clear();
         self.sent.clear();
         self.stands.clear();
         self.people.clear();
         self.circles.clear();
+        self.lasting.retain(|(_, sound)| sound.from.is_none());
+        self.cries.clear();
+        self.way = None;
+    }
+
+    /// The place is left, and with its last room all that the rules have made
+    /// of it.
+    pub fn nowhere(&mut self) {
+        self.next_room();
         self.air = None;
         self.tune = None;
         self.lasting.clear();
-        self.cries.clear();
-        self.way = None;
     }
 
     /// What the rules have asked to be put in the world since the last call,

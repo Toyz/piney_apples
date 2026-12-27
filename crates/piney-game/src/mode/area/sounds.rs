@@ -1,6 +1,6 @@
 //! Not the game's: what the rules want heard in a place (docs/port/music.md).
 
-use piney_rules::sound::{Cry, Origin, Sound, Source};
+use piney_rules::sound::{Cry, Origin, Sound, Source, Told};
 use piney_sound::brought::{Order, Sides};
 use piney_sound::se3d::{Listener, V4, calc_pan};
 
@@ -10,13 +10,6 @@ use crate::mode::Event;
 /// Nearer than this a sound comes from both sides more and more, as one walks
 /// through where it is.
 const CLOSE: f32 = 300.0;
-
-/// What the sound has been told last.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub(super) struct Asked {
-    music: Option<Order>,
-    lasting: Option<Order>,
-}
 
 impl AreaMode {
     /// What the rules want heard, told where it is not what it was. The
@@ -35,18 +28,20 @@ impl AreaMode {
         if !(self.world.has_arrived() || tune.place.is_some() || tune.battle.is_some() || !lasting.is_empty()) {
             return;
         }
-        let music = Order::Music([tune.place, tune.battle]);
+        let music = [tune.place, tune.battle];
         let lasting = lasting.iter().filter_map(|(by, sound)| match &sound.what {
             Source::Own(name) => Some((name.clone(), self.sides(by, sound))),
             Source::Game(_) => None,
         });
-        let lasting = Order::Lasting(lasting.collect());
-        for (told, now) in [(&mut self.asked.music, music), (&mut self.asked.lasting, lasting)] {
-            if told.as_ref() != Some(&now) {
-                self.events.push(Event::Brought(now.clone()));
-                *told = Some(now);
-            }
+        let now = Told { music, lasting: lasting.collect() };
+        let told = self.world.sounds_told();
+        if now.music != told.music {
+            self.events.push(Event::Brought(Order::Music(now.music.clone())));
         }
+        if now.lasting != told.lasting {
+            self.events.push(Event::Brought(Order::Lasting(now.lasting.clone())));
+        }
+        *told = now;
     }
 
     fn cry(&mut self, by: &str, sound: &Sound) {

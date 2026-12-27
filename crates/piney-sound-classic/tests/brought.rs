@@ -172,6 +172,35 @@ fn where_the_game_has_none() {
     assert!(run(&audio, 0.2).iter().all(|&s| s == 0));
 }
 
+/// Each place is silent of the last one's, one the game has no music for too,
+/// and has it again when it is asked for again.
+#[test]
+fn asked_for_in_each_place() {
+    let Some(iso) = iso_path() else { return };
+    let tables = tables_of(Volume::Inf);
+    let bankless = |ctx: &SqContext| ctx.pick(tables, Volume::Inf).row.is_none_or(|(row, _)| !row.is_used());
+    let mut stories = (0..100).map(|field| SqContext::Event { field, area_prev: 1 });
+    let silent = stories.find(bankless).expect("a story area with no music");
+    let audio = place(&iso, FIELD, &recordings("places"));
+    for ctx in [silent, FIELD, FIELD] {
+        audio.order(music(Some("cave"), None));
+        audio.order(Order::Lasting(vec![("hum".into(), [256; 2])]));
+        run(&audio, 0.5);
+        audio.sq_load(ctx);
+        audio.game_start();
+        audio.bgm_ctrl(BgmWorld { scene_replaced: true, ..BgmWorld::default() });
+        run(&audio, 1.0);
+        // A mod's here would be one number all through.
+        let right: Vec<i16> = run(&audio, 0.5).into_iter().skip(1).step_by(2).collect();
+        let (silence, one) = (right.iter().all(|&r| r == 0), right.iter().all(|&r| r == right[0]));
+        assert_eq!((silence, one), (ctx == silent, ctx == silent), "{ctx:?}: the last place's");
+    }
+    audio.order(music(Some("cave"), None));
+    run(&audio, 0.9);
+    let (is, at) = heard(&audio, port(&audio, 1));
+    assert!(is == 6 && (at - 1.0).abs() < 0.02, "{is} at {at}");
+}
+
 #[test]
 fn over_the_rest() {
     let Some(iso) = iso_path() else { return };

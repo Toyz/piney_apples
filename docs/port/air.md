@@ -3,7 +3,7 @@ title: Fog and light as a mod wants them
 status: solid
 volumes: all
 covers: piney_rules::Air, the action Air, Book::air, piney_mods::air, piney_world::town::TownLights (air, depth_of, aired, over_sky, behind, coloured)
-worklog: 817
+worklog: 817, 821
 ---
 
 # Fog and light as a mod wants them
@@ -14,14 +14,14 @@ dark to see across, a snowstorm, a red room.
 
 ```lua
 function arrived(e)
-    if e.at.what == "Dungeon" then
+    if e.at.what == "Floor" then
         air({ near = 100, far = 2500, most = 100, colour = { 0, 0, 12 }, light = { 70, 70, 100 } })
     end
 end
 ```
 
-`air` can be called at any hook. It holds until the place is left, the rule is switched
-off or a rule calls it again; `air({})` is the game's own. What it was before does not
+`air` can be called at any hook. It holds until the place is left (a dungeon's floor is
+one, with all its rooms), the rule is switched off or a rule calls it again; `air({})` is the game's own. What it was before does not
 count: the table says all that is other than the game's. A save state has it.
 
 | field | what |
