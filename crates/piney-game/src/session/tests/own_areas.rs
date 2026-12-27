@@ -148,7 +148,7 @@ fn an_address_leads_where_a_rule_has_it_lead() {
 fn the_white_devil_waits_in_the_snow() {
     use piney_battle::enemy::entry::Kind;
     const DEVIL: &str = "white_devil";
-    piney_mods::load(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods")));
+    crate::test_mods::load();
     for disc in ["infection", "infection-jp"] {
         let Some((mut s, _)) = new_game_in_field(disc) else { continue };
         let v = volume_of(&s.env.iso);
@@ -190,8 +190,11 @@ fn the_white_devil_waits_in_the_snow() {
         let howl = piney_rules::sound::Source::Own("white-devil-howl".into());
         assert_eq!(howls(&s), Some((DEVIL.into(), howl)), "{disc}");
         assert!(nc::world(&s).whereabouts(DEVIL, "devil").is_some(), "{disc}");
-        let mods = piney_mods::loaded().iter().filter_map(|m| m.sounds.as_ref());
-        assert!(mods.into_iter().any(|dir| dir.join("white-devil-howl.ogg").is_file()));
+        let sounds = std::path::Path::new("white-devil/sounds");
+        let mut mods = piney_mods::loaded().iter().filter_map(|m| m.sounds.as_ref());
+        assert!(mods.any(|dir| dir.ends_with(sounds)), "{disc}");
+        let kept = std::path::Path::new(crate::test_mods::EXAMPLES).join(sounds);
+        assert!(kept.join("white-devil-howl.ogg").is_file());
 
         // It falls, and a book lies there.
         let boxes = nc::world(&s).combat().ctrl.list(Kind::Gimmick).len();

@@ -203,14 +203,13 @@ fn a_rule_draws_hides_and_moves_and_nothing_else_changes() {
 }
 
 /// Not a check: the example mod of `mods/foe-health` over three foes with a
-/// third, two thirds and all of their HP, kept as `foe_health.png` in the folder `PINEY_SHOTS` names. By
-/// itself, since a process reads its mods once.
+/// third, two thirds and all of their HP, kept as `foe_health.png` in the
+/// folder `PINEY_SHOTS` names.
 #[test]
 #[ignore = "a picture to look at, of PINEY_SHOTS"]
 fn foe_health_in_a_field() {
     let Ok(dir) = std::env::var("PINEY_SHOTS") else { return };
-    let mods = concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods");
-    piney_mods::load(std::path::Path::new(mods));
+    crate::test_mods::load();
     let Some(mut s) = field_with_mia_and_elk() else { return };
     s.console("rule foe_health on");
     let w = area(&mut s).world_mut();

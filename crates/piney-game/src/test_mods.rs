@@ -1,6 +1,9 @@
-//! The mods folder of this crate's tests, read as a run's is: a test's rule
-//! in each language, and a mod that hands the game whatever it can.
+//! The mods folder of this crate's tests, read as a run's is: the example
+//! mods of `mods/`, a test's rule in each language, and a mod that hands the
+//! game whatever it can. One folder for them all, since a process reads its
+//! mods once and any of the tests may be the first.
 
+use std::path::Path;
 use std::sync::Once;
 
 /// Every box of a dungeon taken away as it is set up and the entries counted:
@@ -59,11 +62,26 @@ function draw() fade("Opaque", { 255, 255, 255 }) end"##;
 
 const WILD_SETTING: &str = "[[rule.setting]]\nname = \"row\"\nlabel = \"row\"\nhelp = \"row\"\nnumber = { default = 0, from = -8, to = 2000 }\n";
 
+/// The example mods, where they are kept.
+pub(crate) const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods");
+
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?.path();
+        let to = to.join(e.file_name().unwrap());
+        if e.is_dir() { copy(&e, &to)? } else { std::fs::copy(&e, &to).map(drop)? }
+    }
+    Ok(())
+}
+
 /// The mods read and their rules registered, once for every test of the run.
+/// Their folder is gone after it.
 pub(crate) fn load() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         let dir = std::env::temp_dir().join(format!("piney-game-mods-{}", std::process::id()));
+        copy(Path::new(EXAMPLES), &dir).unwrap();
         let mods = [
             (NO_BOXES[0], "lua", NO_BOXES_LUA, ""),
             (NO_BOXES[1], "rhai", NO_BOXES_RHAI, ""),
@@ -77,8 +95,9 @@ pub(crate) fn load() {
             std::fs::write(dir.join(id).join("mod.toml"), manifest).unwrap();
             std::fs::write(dir.join(id).join(format!("s.{ending}")), script).unwrap();
         }
+        let folders = std::fs::read_dir(&dir).unwrap().count();
         let read = piney_mods::load(&dir);
-        assert_eq!(read.len(), mods.len());
+        assert_eq!(read.len(), folders);
         for m in read {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }

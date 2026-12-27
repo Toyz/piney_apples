@@ -216,7 +216,7 @@ fn the_peddler_sells_and_trades() {
     const ORB: (i32, i32) = (13, 2);
     const BLOOD: (i32, i32) = (10, 6);
     const BOOK: (i32, i32) = (12, 0);
-    piney_mods::load(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods")));
+    crate::test_mods::load();
     let marl = |s: &Session| nc::world(s).state().rules.people.iter().find(|p| p.who == "peddler").map(|p| p.at);
     for v in [Volume::Inf, Volume::MutJp] {
         let Some(iso) = crate::testing::check_disc(v) else { continue };

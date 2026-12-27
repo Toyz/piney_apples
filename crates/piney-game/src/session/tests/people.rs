@@ -305,7 +305,7 @@ fn the_scout_shows_the_way() {
     use super::ryu_book_covers::in_town;
     use piney_battle::enemy::entry::Kind;
     use piney_data::save::bag;
-    piney_mods::load(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods")));
+    crate::test_mods::load();
     let Some(iso) = crate::testing::check_disc(Volume::Inf) else { return };
     let mut d = Iso::open(&iso).unwrap();
     let archive = Arc::new(Archive::new(d.read_path("DATA/DATA.BIN").unwrap()).unwrap());
