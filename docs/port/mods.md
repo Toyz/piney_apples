@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800
 ---
 
 # Mods
@@ -147,7 +147,7 @@ are not.
 
 ## The hooks
 
-What `e` has at each. From `foe_met` to `level_gained` they tell of what is done
+What `e` has at each. From `foe_met` to `story_ended` they tell of what is done
 already: only `deliver` and `mark_read` do anything there, and `this.saved`
 remembers it for another hook. [rules.md](rules.md) says of each hook exactly when it comes.
 
@@ -174,6 +174,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `item_given` | Kite has given a party member an item | `member`, `item`, `at` |
 | `skill_learned` | a character has learned a skill | `member`, 0 for Kite; `skill`; `at` |
 | `level_gained` | a character has gained a level | `member`, 0 for Kite; `level`, the one reached; `at` |
+| `story_ended` | an event of the story is over | `event`, its number; `at` |
 | `infection_moved` | Kite's infection went up or down | `from`, `to`, in per cent; `by`, `{ what = "Drain", skill }` or `"Felled"` |
 | `experience_gained` | a character is about to be given experience, for one foe | `member`, 0 for Kite; `in_party`; `level`; `experience`, what they have of the 1000 to the next level; `gained`, what the game gives; `by`, `{ what = "Felled", level }`, the foe's level |
 | `action_button` | the game reads the action button, every frame on which Kite is free to act | `pushed`, on this frame; `held`; `target`, nothing or `{ at, in_reach }`, `at` as `operate` has its `target`, or `{ what = "Foe", boss, row }`; `busy`, a blow of his still runs; `in_battle` |

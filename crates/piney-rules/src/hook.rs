@@ -77,6 +77,7 @@ hooks! {
     ItemGiven,
     SkillLearned,
     LevelGained,
+    StoryEnded,
     FieldLeft,
     AreaNamed,
     SkillsListed,
@@ -748,6 +749,14 @@ pub struct LevelGained {
     /// By `spcTbl` code: 0 is Kite.
     pub member: i32,
     pub level: i32,
+    pub at: Option<Place>,
+}
+
+/// An event of the story is over, closed by its own script. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoryEnded {
+    /// Its number, by `eventFlag`.
+    pub event: i32,
     pub at: Option<Place>,
 }
 

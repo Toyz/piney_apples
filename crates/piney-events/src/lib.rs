@@ -134,6 +134,9 @@ pub enum Event {
     LevelUp { member: u8, level: u8 },
     /// The game written to the memory card (`ccSaveSys`'s write).
     Saved { slot: u8 },
+    /// An event of the story is over, by its number (`event_end` as it plays,
+    /// not as a later volume runs the earlier ones').
+    StoryEnded { event: u16 },
 }
 
 #[cfg(test)]
@@ -162,6 +165,7 @@ mod tests {
             Event::LearnedSkill { member: 0, skill: 2 },
             Event::LevelUp { member: 0, level: 12 },
             Event::Saved { slot: 1 },
+            Event::StoryEnded { event: 31 },
         ];
         for e in all {
             let line = serde_json::to_string(&e).unwrap();

@@ -4559,6 +4559,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "piney-achievements"
+version = "0.1.0"
+dependencies = [
+ "piney-data",
+ "piney-events",
+ "serde",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "piney-battle"
 version = "0.1.0"
 dependencies = [
@@ -4729,6 +4741,7 @@ dependencies = [
  "bcdec_rs",
  "blake3",
  "glam",
+ "piney-achievements",
  "piney-battle",
  "piney-build",
  "piney-codex",
@@ -4790,6 +4803,7 @@ version = "0.1.18"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "piney-achievements",
  "piney-battle",
  "piney-build",
  "piney-codex",

@@ -10,6 +10,7 @@ publish = false
 [workspace.dependencies]
 piney-data = { path = "crates/piney-data" }
 piney-events = { path = "crates/piney-events" }
+piney-achievements = { path = "crates/piney-achievements" }
 piney-rules = { path = "crates/piney-rules" }
 piney-mods = { path = "crates/piney-mods" }
 piney-input = { path = "crates/piney-input" }

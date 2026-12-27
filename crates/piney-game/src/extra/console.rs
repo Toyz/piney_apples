@@ -701,6 +701,7 @@ mod tests {
         assert_eq!(
             c.commands,
             [
+                "achievement_notices",
                 "deflicker",
                 "draw_distance",
                 "enlarge_textures",

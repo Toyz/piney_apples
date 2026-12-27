@@ -1,0 +1,108 @@
+# The story, volume by volume. A boss counts when it is beaten, or when the
+# save says that the volume it is in is over.
+id = "story"
+name = "The story"
+
+[[achievement]]
+id = "skeith"
+name = "The cross on the hill"
+about = "Beat Skeith"
+points = 25
+games = ["infection"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 0 } } }, { ended = true }] }
+
+[[achievement]]
+id = "infection"
+name = "Infection"
+about = "Finish the first volume"
+points = 50
+games = ["infection"]
+when = { ended = true }
+
+[[achievement]]
+id = "innis"
+name = "Through the mirage"
+about = "Beat Innis"
+points = 25
+games = ["mutation"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 1 } } }, { ended = true }] }
+
+[[achievement]]
+id = "magus"
+name = "Leaf by leaf"
+about = "Beat Magus"
+points = 25
+games = ["mutation"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 2 } } }, { ended = true }] }
+
+[[achievement]]
+id = "mutation"
+name = "Mutation"
+about = "Finish the second volume"
+points = 50
+games = ["mutation"]
+when = { ended = true }
+
+[[achievement]]
+id = "fidchell"
+name = "It saw you coming"
+about = "Beat Fidchell"
+points = 25
+games = ["outbreak"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 3 } } }, { ended = true }] }
+
+[[achievement]]
+id = "gorre"
+name = "Two at once"
+about = "Beat Gorre"
+points = 25
+games = ["outbreak"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 4 } } }, { ended = true }] }
+
+[[achievement]]
+id = "outbreak"
+name = "Outbreak"
+about = "Finish the third volume"
+points = 50
+games = ["outbreak"]
+when = { ended = true }
+
+[[achievement]]
+id = "macha"
+name = "No more charms"
+about = "Beat Macha"
+points = 25
+games = ["quarantine"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 5 } } }, { ended = true }] }
+
+[[achievement]]
+id = "tarvos"
+name = "Nothing left to avenge"
+about = "Beat Tarvos"
+points = 25
+games = ["quarantine"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 6 } } }, { ended = true }] }
+
+[[achievement]]
+id = "corbenik"
+name = "The last of the eight"
+about = "Beat Corbenik"
+points = 50
+games = ["quarantine"]
+hidden = true
+when = { any = [{ event = { kind = "Defeated", foe = { Boss = 9 } } }, { ended = true }] }
+
+[[achievement]]
+id = "quarantine"
+name = "Quarantine"
+about = "Finish the fourth volume"
+points = 100
+games = ["quarantine"]
+when = { ended = true }

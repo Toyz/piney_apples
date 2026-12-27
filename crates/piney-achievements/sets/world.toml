@@ -1,0 +1,147 @@
+# What a player does in The World, the same in every volume. A count goes on
+# from one volume to the next.
+id = "world"
+name = "The World"
+
+[[achievement]]
+id = "drain"
+name = "The bracelet's gift"
+about = "Use Data Drain on a foe"
+points = 5
+when = { any = [{ event = { kind = "Drained" } }, { drains = 1 }] }
+
+[[achievement]]
+id = "drains_100"
+name = "Rewriting the data"
+about = "Use Data Drain 100 times"
+points = 15
+when = { drains = 100 }
+
+[[achievement]]
+id = "drains_500"
+name = "Is it still a game?"
+about = "Use Data Drain 500 times"
+points = 40
+when = { drains = 500 }
+
+[[achievement]]
+id = "protect"
+name = "Protect break"
+about = "Break the protection of 100 foes"
+points = 15
+when = { times = { of = { kind = "ProtectBroken" }, count = 100 } }
+
+[[achievement]]
+id = "foes_100"
+name = "A hundred down"
+about = "Fell 100 foes"
+points = 10
+when = { times = { of = { kind = "Defeated" }, count = 100 } }
+
+[[achievement]]
+id = "foes_1000"
+name = "One against a thousand"
+about = "Fell 1000 foes"
+points = 30
+when = { times = { of = { kind = "Defeated" }, count = 1000 } }
+
+[[achievement]]
+id = "statue"
+name = "At the bottom of it"
+about = "Open the treasure of a Gott statue"
+points = 5
+when = { event = { kind = "GotItem", from = "Idol" } }
+
+[[achievement]]
+id = "statues_50"
+name = "Every last floor"
+about = "Open the treasures of 50 Gott statues"
+points = 30
+when = { times = { of = { kind = "GotItem", from = "Idol" }, count = 50 } }
+
+[[achievement]]
+id = "time_statue"
+name = "Against the clock"
+about = "Get a treasure from a Zeit statue"
+points = 15
+when = { event = { kind = "GotItem", from = "TimeStatue" } }
+
+[[achievement]]
+id = "spring"
+name = "The one I dropped was plain"
+about = "Get something back from a Spring of Myst"
+points = 10
+when = { event = { kind = "GotItem", from = "Spring" } }
+
+[[achievement]]
+id = "chests_100"
+name = "Nothing left behind"
+about = "Open 100 treasure chests"
+points = 15
+when = { times = { of = { kind = "GotItem", from = "Chest" }, count = 100 } }
+
+[[achievement]]
+id = "traps_10"
+name = "I knew it was a trap"
+about = "Open 10 trapped chests as they are"
+points = 10
+when = { times = { of = { kind = "GotItem", from = "TrappedChest" }, count = 10 } }
+
+[[achievement]]
+id = "trades_10"
+name = "A good trade"
+about = "Trade with other players 10 times"
+points = 10
+when = { times = { of = { kind = "GotItem", from = "Trade" }, count = 10 } }
+
+[[achievement]]
+id = "gifts_30"
+name = "What friends are for"
+about = "Give 30 presents to your party"
+points = 15
+when = { times = { of = { kind = "Gave" }, count = 30 } }
+
+[[achievement]]
+id = "grunty"
+name = "Oink"
+about = "Get a present from a Grunty"
+points = 10
+when = { event = { kind = "GotItem", from = "Gift" } }
+
+[[achievement]]
+id = "gold"
+name = "Old money"
+about = "Have 100,000 GP at once"
+points = 15
+when = { gold = 100000 }
+
+[[achievement]]
+id = "level_30"
+name = "Not a beginner any more"
+about = "Reach level 30"
+points = 15
+when = { level = 30 }
+
+[[achievement]]
+id = "level_50"
+name = "Half way up"
+about = "Reach level 50"
+points = 20
+games = ["mutation", "outbreak", "quarantine"]
+when = { level = 50 }
+
+[[achievement]]
+id = "level_70"
+name = "Known on every server"
+about = "Reach level 70"
+points = 25
+games = ["outbreak", "quarantine"]
+when = { level = 70 }
+
+[[achievement]]
+id = "level_99"
+name = "As high as it goes"
+about = "Reach level 99"
+points = 50
+games = ["quarantine"]
+when = { level = 99 }

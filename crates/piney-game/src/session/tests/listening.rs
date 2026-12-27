@@ -1,6 +1,6 @@
 //! Listening never changes the game: a player's pad log replayed through
-//! the launcher with the journal and a collecting observer attached at the
-//! boot, and again with none, is the same frame for frame (the title, the
+//! the launcher with the journal, the achievements and a collecting observer
+//! attached at the boot, and again with none, is the same frame for frame (the title, the
 //! frame's events, the frame drawn, the save and the frame's samples).
 
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -63,10 +63,12 @@ fn listening_changes_nothing() {
     let log = log.into_string().unwrap();
     let journal = std::env::temp_dir().join(format!("listening-{}.jsonl", std::process::id()));
     let _ = std::fs::remove_file(&journal);
+    let list = journal.with_extension("json");
     let heard = Heard::default();
     let observed = replay(&log, |l, volume| {
         l.attach(Box::new(heard.clone()));
         l.attach(Box::new(piney_events::journal::Journal::open(journal.clone(), volume)));
+        crate::extra::earned::attach(l, list.clone());
     });
     let alone = replay(&log, |_, _| {});
     assert_eq!(observed.len(), alone.len(), "the runs' lengths");
@@ -102,22 +104,28 @@ fn print_of(s: &mut Session, frame: &Frame) -> u64 {
 }
 
 /// Infection's event 3 fight and Data Drain ([`super::drain_in_a_fight`])
-/// with an observer attached as it starts, and with none: the same frames;
-/// and the observer heard the fight, the drain and its take as the game
-/// did them.
+/// with an observer and the achievements attached as it starts, and with
+/// none: the same frames; the observer heard the fight, the drain and its
+/// take as the game did them, and the drain earned its achievement.
 #[test]
 fn a_fight_listened_to_is_the_same_fight() {
     let heard = Heard::default();
+    let list = std::env::temp_dir().join(format!("fight-{}.json", std::process::id()));
+    let mut told = None;
     let mut observed = Vec::new();
     let run = super::drain_in_a_fight(false, |s, i, frame| {
         if i == 0 {
             s.listeners.attach(Box::new(heard.clone()));
+            told = Some(crate::extra::earned::attach(&mut s.listeners, list.clone()));
         }
         observed.push(print_of(s, frame));
     });
     if run.is_none() {
         return;
     }
+    let earned: Vec<String> = told.iter().flat_map(|t| t.try_iter()).map(|e| e.key).collect();
+    assert!(earned.contains(&"world/drain".to_string()), "{earned:?}");
+    std::fs::remove_file(&list).unwrap();
     let mut alone = Vec::new();
     super::drain_in_a_fight(false, |s, _, frame| alone.push(print_of(s, frame)));
     let first = observed.iter().zip(&alone).position(|(a, b)| a != b);

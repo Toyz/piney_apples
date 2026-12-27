@@ -20,6 +20,7 @@ piney-sound.workspace = true
 piney-sound-modern.workspace = true
 piney-data.workspace = true
 piney-events.workspace = true
+piney-achievements.workspace = true
 piney-rules.workspace = true
 piney-mods.workspace = true
 piney-demo = { path = "../piney-demo" }

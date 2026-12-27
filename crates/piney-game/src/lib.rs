@@ -18,8 +18,8 @@ mod sound;
 
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
-    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states, texts,
-    webp,
+    catch_up, console, convert, dvd, earned, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states,
+    texts, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::{Path, PathBuf};
@@ -146,6 +146,8 @@ struct App {
     states: states::Slots,
     state_controls: states::Controls,
     notice: Option<(String, Instant)>,
+    /// What the player earns, as it is earned ([`earned`]).
+    earned: Option<std::sync::mpsc::Receiver<piney_achievements::Earned>>,
     /// Rewind: its settings, the states kept, the rewind while it is held
     /// and the state it was let go on.
     rewind: rewind::Config,
@@ -497,12 +499,26 @@ impl App {
 
 impl App {
     /// The game's journal (piney-events' `recent.jsonl` in the port's
-    /// folder, which the launcher's Recent tab reads) on a mode that
-    /// raises events.
+    /// folder, which the launcher's Recent tab reads) and the achievements on
+    /// a mode that raises events. A pad log's play earns nothing: it may be
+    /// another player's.
     fn listen(&mut self) {
         let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) else { return };
-        if let Some(l) = self.mode.listeners() {
-            l.attach(Box::new(piney_events::journal::Journal::open(places.recent(), self.volume)));
+        let Some(l) = self.mode.listeners() else { return };
+        l.attach(Box::new(piney_events::journal::Journal::open(places.recent(), self.volume)));
+        self.earned = self.replay.is_empty().then(|| earned::attach(l, places.achievements()));
+    }
+
+    /// What was earned since the last redraw: in the log, and on the screen
+    /// for a moment when the setting says so.
+    fn tell_earned(&mut self) {
+        let Some(told) = &self.earned else { return };
+        let new: Vec<_> = told.try_iter().collect();
+        for e in &new {
+            tracing::info!("achievement: {} ({} points)", e.name, e.points);
+        }
+        if let Some(line) = earned::line(&new).filter(|_| self.run.get(Key::AchievementNotices).as_bool()) {
+            self.notice = Some((line, Instant::now()));
         }
     }
 
@@ -943,6 +959,7 @@ impl App {
             let picture = self.undrawn.latest().cloned();
             self.keep_rewind_state(picture.as_ref());
         }
+        self.tell_earned();
         self.draw();
         // The sound kept in step with the frames run.
         let pace = self.fast.sound(speed, f64::from(steps) * rate, elapsed.as_secs_f64() * fast::VBLANK_HZ);
@@ -2545,6 +2562,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         states: states::Slots::of(volume),
         state_controls,
         notice: None,
+        earned: None,
         rewind: rewind::Config::of(&run),
         ring: rewind::Ring::default(),
         rewinding: None,

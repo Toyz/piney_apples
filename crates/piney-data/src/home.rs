@@ -140,6 +140,12 @@ impl Places {
         self.root.join("recent.jsonl")
     }
 
+    /// The achievements the player has earned (piney-achievements), which the
+    /// game writes and the launcher shows.
+    pub fn achievements(&self) -> PathBuf {
+        self.root.join("achievements.json")
+    }
+
     /// The console's typed lines, kept between runs.
     pub fn console_history(&self) -> PathBuf {
         self.root.join("console_history.txt")

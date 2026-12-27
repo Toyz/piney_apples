@@ -102,6 +102,13 @@ Enemies, an item Items, an area Keywords with the floor you were on marked
 in its tables of enemies and treasure. The game writes this to
 `recent.jsonl` in its folder (the newest 2000 entries).
 
+The **Achievements** page lists the port's own achievements and which of them
+you have: the story's bosses and endings, and what you do in The World in any
+part (chests, statues, Data Drains, gifts, levels). The game keeps them as you
+play, in `achievements.json` in its folder. It says nothing on the screen when
+you earn one unless you turn on **Settings**, **Achievement notices** (or
+`achievement_notices on` in the console).
+
 ## Steam Deck
 
 1. In **Desktop Mode**, download `piney-apples-VERSION-x86_64.AppImage`
@@ -700,6 +707,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
 | `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
+| `piney-achievements` | the port's own achievements: sets of them as data, asked after each thing that happens in play, and the player's list of those earned |
 | `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the twenty-one bundled ones |
 | `piney-stream` | the in-engine cut scenes (`ccRequestLoadStream`): a stream's files read from `STREAM/*.BIN`, its scenes built and played frame by frame as the game's `InitScene` / `DecodeFrameSection` do them, pad in, draw list and PCM out |
 | `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |

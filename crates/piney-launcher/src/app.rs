@@ -7,6 +7,7 @@
 //! game on a short timer, and a gamepad or the keyboard moves a focus
 //! through it ([`crate::nav`]) as the mouse or a touch does.
 
+mod achievements_page;
 mod database;
 mod import;
 mod licenses_page;
@@ -69,6 +70,7 @@ const SHORT_BELOW: f32 = 560.;
 pub enum Page {
     Library,
     Database,
+    Achievements,
     Saves,
     Rules,
     Settings,
@@ -77,14 +79,23 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 7] =
-        [Page::Library, Page::Database, Page::Saves, Page::Rules, Page::Settings, Page::Help, Page::Licenses];
+    const ALL: [Page; 8] = [
+        Page::Library,
+        Page::Database,
+        Page::Achievements,
+        Page::Saves,
+        Page::Rules,
+        Page::Settings,
+        Page::Help,
+        Page::Licenses,
+    ];
 
     /// The page `--page` names.
     pub fn named(name: &str) -> Option<Page> {
         match name {
             "library" => Some(Page::Library),
             "database" => Some(Page::Database),
+            "achievements" => Some(Page::Achievements),
             "saves" => Some(Page::Saves),
             "rules" => Some(Page::Rules),
             "settings" => Some(Page::Settings),
@@ -98,6 +109,7 @@ impl Page {
         match self {
             Page::Library => "Library",
             Page::Database => "Database",
+            Page::Achievements => "Achievements",
             Page::Saves => "Saves",
             Page::Rules => "Rules",
             Page::Settings => "Settings",
@@ -227,6 +239,8 @@ enum Target {
     LicList,
     LicSource,
     LicText(u16),
+    /// The Achievements page: one of a set's (set, achievement, by place).
+    Achievement(u8, u8),
 }
 
 /// A page's parts, top to bottom. Each is a child of the page's scroll
@@ -294,6 +308,11 @@ enum Block {
     LicList,
     LicHead,
     LicText(u16),
+    /// The Achievements page: how many the player has, a set's heading and
+    /// one of the set's.
+    AchievementsNote,
+    AchievementSet(u8),
+    Achievement(u8, u8),
 }
 
 /// Where the focus is: the page column, a Settings section listed under
@@ -379,6 +398,8 @@ pub struct Launcher {
     db: Database,
     /// The Licenses page's search and list.
     licenses: licenses_page::Licenses,
+    /// The Achievements page's list of what is earned.
+    achievements: achievements_page::Achievements,
     /// The disc or save folder finder, when open, and what it last said.
     finder: Option<found::List>,
     /// The save import's chooser, when open.
@@ -473,6 +494,7 @@ impl Launcher {
             pads,
             db: Database::default(),
             licenses: licenses_page::Licenses::default(),
+            achievements: achievements_page::Achievements::default(),
             finder: None,
             importer: None,
             save_page: SavePage::default(),
@@ -611,6 +633,7 @@ impl Launcher {
         changed |= self.db.poll();
         changed |= self.poll_import();
         changed |= self.save_page.poll();
+        changed |= self.page == Page::Achievements && self.achievements.poll(&self.places);
         if let Some(line) = self.gpu_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.gpu = Some(line);
             self.gpu_rx = None;
@@ -1009,6 +1032,10 @@ impl Launcher {
                 b.extend(banner);
                 b.extend(self.database_blocks());
             }
+            Page::Achievements => {
+                b.extend(banner);
+                b.extend(self.achievement_blocks());
+            }
             Page::Saves => {
                 b.extend(banner);
                 b.extend(self.save_blocks());
@@ -1087,6 +1114,8 @@ impl Launcher {
             | Block::LicList
             | Block::LicHead
             | Block::LicText(_) => self.licenses_targets(b),
+            Block::Achievement(i, j) => vec![Target::Achievement(i, j)],
+            Block::AchievementsNote | Block::AchievementSet(_) => vec![],
             Block::Playing | Block::Banner | Block::SettingsNote | Block::LogTail | Block::Unwritable => vec![],
         }
     }
@@ -1156,6 +1185,9 @@ impl Launcher {
         match page {
             Page::Database => self.open_database(),
             Page::Saves => self.open_saves(),
+            Page::Achievements => {
+                self.achievements.poll(&self.places);
+            }
             _ => {}
         }
     }
@@ -1398,7 +1430,8 @@ impl Launcher {
             Target::LicShare(_) | Target::LicSearch | Target::LicList | Target::LicSource | Target::LicText(_) => {
                 self.licenses_activate(t, cx);
             }
-            Target::SaveEditor => {}
+            // Rows to read: the focus only takes the page along.
+            Target::SaveEditor | Target::Achievement(..) => {}
             Target::Repo => cx.open_url(report::REPO),
             Target::Releases => cx.open_url(report::RELEASES),
             Target::Issues => cx.open_url(report::ISSUES),
@@ -1939,6 +1972,9 @@ impl Launcher {
             | Block::LicList
             | Block::LicHead
             | Block::LicText(_) => self.licenses_view(b, cx),
+            Block::AchievementsNote => self.achievements_note(),
+            Block::AchievementSet(i) => self.achievement_set(i),
+            Block::Achievement(i, j) => self.achievement_row(i, j),
         }
     }
 
@@ -2779,7 +2815,8 @@ mod tests {
     #[test]
     fn the_pages_in_turn() {
         assert_eq!(Page::Library.moved(1), Page::Database);
-        assert_eq!(Page::Database.moved(1), Page::Saves);
+        assert_eq!(Page::Database.moved(1), Page::Achievements);
+        assert_eq!(Page::Achievements.moved(1), Page::Saves);
         assert_eq!(Page::Saves.moved(1), Page::Rules);
         assert_eq!(Page::Rules.moved(1), Page::Settings);
         assert_eq!(Page::Help.moved(1), Page::Licenses);

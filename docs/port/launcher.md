@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800
 ---
 
 # piney-apples, the player's launcher
@@ -20,7 +20,7 @@ discs' formats are elsewhere in the reference.
 piney-apples                     the window (Library, Database, Saves, Rules, Settings, Logs and help, Licenses)
 piney-apples --play ARGS...      game mode: piney_game::run(ARGS)
 piney-apples --add-disc ISO      a disc checked and remembered, then the window
-piney-apples --page NAME         the window on library, database, saves, rules, settings, help or licenses
+piney-apples --page NAME         the window on library, database, achievements, saves, rules, settings, help or licenses
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N (1-4, or infection-jp, mutation-jp, outbreak-jp, quarantine-jp) played as its row's Play does, waited for
@@ -503,6 +503,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `rewind_button` | Controls | a pad button, or `none` (held with `state_button`, alone without one) | `l2` | |
 | `message_window` | Gameplay | 1 on, 0 off (the Movie Text option) | 1 | |
 | `mod_text` | Gameplay | `true` or `false`, from the next start on ([text.md](text.md)) | true | `--no-mod-text` |
+| `achievement_notices` | Gameplay | `true` or `false`: a line on the picture when an achievement is earned ([achievements.md](achievements.md)) | false | |
 | `data_drain_movie` | Gameplay | 1 on, 0 off | 1 | |
 | `map_mode` | Gameplay | the towns' map: 0 shown, 1 hidden | 0 | |
 | `disc_speed` | Gameplay | 0 instant, else DVD 1x multiples (1 to 8 listed, any read) | 0 | `--dvd [SPEED]`, `--cdrom [SPEED]` |
@@ -571,7 +572,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `sound`, `mod_sounds`, the four
+`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `sound`, `mod_sounds`, `achievement_notices`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no
@@ -613,6 +614,21 @@ cannot reach the top. The mark is worked out from the headings' places
 in the last frame (`section_at`, `jump_offset`). While a game runs the game's
 rows are dimmed and do not change (it keeps its own copy and writes the
 file); Saves and Updates still change.
+
+## Achievements
+
+The **Achievements** page (`app/achievements_page.rs`, `--page achievements`,
+between Database and Saves) shows the port's own sets
+([achievements.md](achievements.md)): how many the player has and what they are
+worth, in words and as a bar, then a heading for each set with its own count and
+a row for each achievement. A row has the name, what it asks, and its points; one
+that counts says how far it is (`43 of 100`). An earned one is bright, with a
+filled mark, the part it was earned in and how long ago. A hidden one says only
+that it is part of the story.
+
+The page reads `achievements.json`, and reads it again when the game has written
+it, so it moves while the game runs. A file it cannot read is said in place of the
+count.
 
 ## Rules
 

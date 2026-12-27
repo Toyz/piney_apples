@@ -3,13 +3,14 @@
 //! rewind ([`rewind`]), fast-forward ([`fast`]) and the redraw's catch-up
 //! ([`catch_up`]), the disc's timing ([`dvd`]), fullscreen ([`fullscreen`]),
 //! the quit prompt ([`quit`]), the port's messages ([`logging`]), animated
-//! shots ([`webp`]) the textures as pictures ([`export`]) and
-//! the sounds as recordings ([`sounds`]).
+//! shots ([`webp`]), the textures as pictures ([`export`]), the sounds as
+//! recordings ([`sounds`]) and the achievements ([`earned`]).
 
 pub mod catch_up;
 pub mod console;
 pub mod convert;
 pub mod dvd;
+pub mod earned;
 pub mod export;
 pub mod fast;
 pub mod fullscreen;

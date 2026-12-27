@@ -101,6 +101,7 @@ pub enum Key {
     RewindButton,
     MovieText,
     ModText,
+    AchievementNotices,
     DataDrainMovie,
     TownMap,
     DiscSpeed,
@@ -454,7 +455,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 84] = [
+pub const TABLE: [Setting; 85] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -1009,6 +1010,17 @@ pub const TABLE: [Setting; 84] = [
         "Show the translations the mods in the mods folder bring in place of the game's own words. A change is seen when the game is started again.",
     )
     .flags(&[Flag::Set("--no-mod-text", OFF)]),
+    // Not the game's: the port's achievements (`crate::extra::earned`).
+    Setting::new(
+        Key::AchievementNotices,
+        "achievement_notices",
+        Section::Gameplay,
+        Switch,
+        OFF,
+        "Achievement notices",
+        "Say so at the top left of the picture when an achievement is earned. The Achievements page lists them either way.",
+    )
+    .live(),
     Setting::new(
         Key::DataDrainMovie,
         "data_drain_movie",

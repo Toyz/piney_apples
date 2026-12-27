@@ -6,11 +6,11 @@ use piney_events::{Event, Foe as Raised, Item};
 
 use crate::hook::{
     Carried, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, ItemSold, LevelGained, Place,
-    ProtectBroken, SkillLearned,
+    ProtectBroken, SkillLearned, StoryEnded,
 };
 
 /// The hooks [`hook`] makes.
-pub const HOOKS: [HookKind; 9] = [
+pub const HOOKS: [HookKind; 10] = [
     HookKind::FoeMet,
     HookKind::FoeFelled,
     HookKind::ProtectBroken,
@@ -20,6 +20,7 @@ pub const HOOKS: [HookKind; 9] = [
     HookKind::ItemGiven,
     HookKind::SkillLearned,
     HookKind::LevelGained,
+    HookKind::StoryEnded,
 ];
 
 /// The hook of an event at `at`; None where the rules have one of their own
@@ -44,6 +45,7 @@ pub fn hook(event: &Event, at: Option<Place>) -> Option<Hook> {
         Event::LevelUp { member, level } => {
             Hook::LevelGained(LevelGained { member: member.into(), level: level.into(), at })
         }
+        Event::StoryEnded { event } => Hook::StoryEnded(StoryEnded { event: event.into(), at }),
         _ => return None,
     })
 }
@@ -81,6 +83,7 @@ mod tests {
             Event::Gave { member: 1, item },
             Event::LearnedSkill { member: 0, skill: 7 },
             Event::LevelUp { member: 0, level: 9 },
+            Event::StoryEnded { event: 31 },
             Event::Saved { slot: 1 },
         ];
         let made: Vec<Hook> = events.iter().filter_map(|e| hook(e, None)).collect();
