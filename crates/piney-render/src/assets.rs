@@ -205,6 +205,11 @@ impl Assets {
         self.pictures.waits
     }
 
+    /// The mods' own picture of this name.
+    pub(crate) fn picture(&self, name: &str) -> Option<Stand> {
+        self.pictures.packs.find(name, 0).cloned().map(Stand::Picture)
+    }
+
     /// What is drawn in place of `image`, texture `texture` of `stem`
     /// through palette `clut`, if not itself.
     pub(crate) fn stand(&mut self, stem: &str, texture: u32, clut: u32, image: &Image) -> Option<Stand> {

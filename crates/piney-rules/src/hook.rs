@@ -95,6 +95,7 @@ hooks! {
     ShopListed,
     TownsListed,
     MusicChosen,
+    ScreenDrawn,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -1029,6 +1030,43 @@ pub struct MusicChosen {
     pub music: Music,
     /// The disc has none for it.
     pub silent: bool,
+}
+
+/// The display is about to be drawn in The World: each frame. Actions:
+/// [`crate::Action::Show`], [`crate::Action::HidePiece`] and
+/// [`crate::Action::MovePiece`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenDrawn {
+    pub at: Option<Place>,
+    /// How far the picture goes on past each side of the display's 512
+    /// ([`crate::screen`]): 0 on a screen of the game's own shape.
+    pub margin: i32,
+    /// How large the player has the game's display, in per cent.
+    pub scale: i32,
+    /// A menu, a window or a question of the game's is up.
+    pub menu: bool,
+    /// An event has the screen.
+    pub event: bool,
+    pub in_battle: bool,
+    pub party: Vec<Member>,
+    /// The one the action button is on.
+    pub target: Option<Seen>,
+    /// Everyone and everything near that has a place on the screen or beside
+    /// it: the party first, then the rest from the nearest.
+    pub seen: Vec<Seen>,
+}
+
+/// One of those on the screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seen {
+    pub who: Target,
+    /// Empty for what has none.
+    pub name: String,
+    pub hp: i32,
+    pub max_hp: i32,
+    /// The point over its head where a foe's life bar stands, or None out of
+    /// sight.
+    pub over: Option<[i32; 2]>,
 }
 
 #[cfg(test)]

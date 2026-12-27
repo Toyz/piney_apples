@@ -575,7 +575,9 @@ them and build on them. You do not have to patch a binary.
   folder beside the program: a script is told when something happens in the
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
-  [docs/port/mods.md](docs/port/mods.md); six to start from: [mods/](mods).
+  [docs/port/mods.md](docs/port/mods.md); seven to start from: [mods/](mods).
+  They can draw on the screen too, and move or hide parts of the game's display:
+  [docs/port/screen.md](docs/port/screen.md).
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:

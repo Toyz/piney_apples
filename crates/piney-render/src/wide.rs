@@ -96,7 +96,7 @@ impl Widen {
                 Texels::Own
             }
             &mut (TexRef::ScaledFrame { width, .. } | TexRef::SampledFrame { width, .. }) => Texels::Copy(width.into()),
-            TexRef::Ccs { .. } | TexRef::Upload(_) => Texels::Own,
+            TexRef::Ccs { .. } | TexRef::Upload(_) | TexRef::Picture { .. } => Texels::Own,
         }
     }
 

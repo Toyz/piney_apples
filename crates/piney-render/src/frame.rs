@@ -359,6 +359,10 @@ pub enum TexRef {
     /// declares it 512 x 512 and reads past row 447 into the next VRAM; here
     /// it ends at the frame buffer's last row.
     PreviousFrame,
+    /// Not the GS's: a picture of a mod's own, by its name among
+    /// [`Packs`](crate::Packs), counted as `width` x `height` texels whatever
+    /// size it has. Nothing is drawn until it is read, or where there is none.
+    Picture { name: String, width: u16, height: u16 },
     /// Not the GS's: the picture [`Renderer::keep`](crate::Renderer::keep)
     /// put aside, [`Frame::width`] x [`Frame::height`] whatever size it is
     /// drawn at. Nothing is drawn when there is none.

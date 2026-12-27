@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
+use crate::screen::{Drawing, Piece};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
@@ -138,6 +139,15 @@ pub enum Action {
     /// Any hook: Kite has this keyword, by its number in
     /// [`crate::hook::AreaKey::words`]. Left undone for one the disc has not.
     GiveWord(i32),
+    /// [`crate::hook::ScreenDrawn`]: this on the screen for the frame, over
+    /// what was drawn before it.
+    Show(Drawing),
+    /// [`crate::hook::ScreenDrawn`]: this part of the game's display left out
+    /// for the frame. It goes on all the same, and is back where it would be.
+    HidePiece(Piece),
+    /// [`crate::hook::ScreenDrawn`]: this part of the game's display so much
+    /// further right and down for the frame.
+    MovePiece { piece: Piece, by: [i32; 2] },
 }
 
 /// What a line at the side of the screen says.

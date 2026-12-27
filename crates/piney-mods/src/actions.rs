@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
 
+use crate::drawing;
 use crate::questions::Known;
 use crate::room::Room;
 
@@ -84,7 +85,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 40] = [
+pub(crate) const FUNCTIONS: [Function; 47] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -211,6 +212,18 @@ pub(crate) const FUNCTIONS: [Function; 40] = [
         takes: 2,
         place: false,
         action: |v| of(v).map(|(press, n)| Action::Offer { press, what: Note::Skill(n) }),
+    },
+    Function { name: "draw_text", takes: 1, place: false, action: drawing::text },
+    Function { name: "draw_box", takes: 1, place: false, action: drawing::flat },
+    Function { name: "draw_window", takes: 1, place: false, action: drawing::window },
+    Function { name: "draw_icon", takes: 1, place: false, action: drawing::icon },
+    Function { name: "draw_picture", takes: 1, place: false, action: drawing::picture },
+    Function { name: "hide_piece", takes: 1, place: false, action: |v| of(v).map(|(p,)| Action::HidePiece(p)) },
+    Function {
+        name: "move_piece",
+        takes: 3,
+        place: false,
+        action: |v| of(v).map(|(piece, dx, dy)| Action::MovePiece { piece, by: [dx, dy] }),
     },
 ];
 
@@ -339,6 +352,7 @@ fn wide(s: &str) -> usize {
 mod tests {
     use piney_rules::Stat;
     use piney_rules::hook::{Button, Music, Sought};
+    use piney_rules::screen::{Drawing, Figure, Piece};
     use serde_json::json;
 
     use super::*;
@@ -387,6 +401,15 @@ mod tests {
             Action::Offer { what: Note::Text(_), .. } => "offer",
             Action::Offer { what: Note::Item(_), .. } => "offer_item",
             Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
+            Action::Show(d) => match &d.what {
+                Figure::Text { .. } => "draw_text",
+                Figure::Box(_) => "draw_box",
+                Figure::Window(_) => "draw_window",
+                Figure::Icon(_) => "draw_icon",
+                Figure::Picture(_) => "draw_picture",
+            },
+            Action::HidePiece(_) => "hide_piece",
+            Action::MovePiece { .. } => "move_piece",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -457,6 +480,22 @@ mod tests {
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
         assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));
+        let shown = |what, colour| Ok(Action::Show(Drawing { at: [5, 6], colour, alpha: 64, behind: true, what }));
+        let given = |more: Value| {
+            let mut all = json!({ "x": 5, "y": 6, "alpha": 64, "behind": true });
+            all.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            json!([all])
+        };
+        let sized = |more: Value| given(json!({ "w": 70, "h": 8, "colour": more }));
+        assert_eq!(does("draw_box", sized(json!([1, 2, 3]))), shown(Figure::Box([70, 8]), [1, 2, 3]));
+        assert_eq!(does("draw_window", sized(json!([1, 2, 3]))), shown(Figure::Window([70, 8]), [1, 2, 3]));
+        assert_eq!(does("draw_icon", given(json!({ "cat": 10 }))), shown(Figure::Icon(10), [128; 3]));
+        let text = given(json!({ "text": "Hi", "align": "Centre", "large": true }));
+        assert!(matches!(does("draw_text", text), Ok(Action::Show(_))));
+        assert!(matches!(does("draw_picture", given(json!({ "w": 1, "h": 1, "picture": "p" }))), Ok(Action::Show(_))));
+        assert_eq!(does("hide_piece", json!(["FoeBars"])), Ok(Action::HidePiece(Piece::FoeBars)));
+        let moved = Action::MovePiece { piece: Piece::Map, by: [0, 40] };
+        assert_eq!(does("move_piece", json!(["Map", 0, 40])), Ok(moved));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

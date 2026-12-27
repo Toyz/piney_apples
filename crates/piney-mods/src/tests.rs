@@ -9,8 +9,9 @@ use piney_data::store::has_tables;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::hook::{
     AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, FightEnded, ItemUsed, MailRead, Map, MapDrawn,
-    Mark, Member, Object, Place, Target, Thing,
+    Mark, Member, Object, Place, ScreenDrawn, Seen, Target, Thing,
 };
+use piney_rules::screen::{Figure, Piece};
 use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Stat, Volume};
 use serde_json::{Value, json};
 
@@ -77,7 +78,10 @@ fn examples() {
     ONCE.call_once(|| {
         let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"));
         let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
-        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper", "second-wind", "small-quest", "tougher-foes"]);
+        assert_eq!(
+            folders,
+            ["dungeon-log", "foe-health", "map-portals", "orb-keeper", "second-wind", "small-quest", "tougher-foes"]
+        );
         for m in &mods {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
@@ -203,6 +207,53 @@ fn second_wind_heals_who_is_up_and_raises_if_told() {
     assert_eq!(cures(&[]), [Cure::Heal { member: 0, hp: 13, sp: 3 }]);
     let both = [Cure::Heal { member: 0, hp: 32, sp: 7 }, Cure::Revive(1)];
     assert_eq!(cures(&["share 50".into(), "raise on".into()]), both);
+}
+
+/// A bar for each foe in sight, the nearest last and so on top, and none in a
+/// menu; only the target's where the rule is set so.
+#[test]
+fn foe_health_draws_a_bar_over_each_foe() {
+    examples();
+    let foe =
+        |hp, over| Seen { who: Target::Foe { boss: false, row: 3 }, name: "Goblin".into(), hp, max_hp: 200, over };
+    let mia = Seen { who: Target::Member(1), name: "Mia".into(), hp: 90, max_hp: 100, over: Some([50, 60]) };
+    let near = foe(100, Some([200, 150]));
+    let screen = |menu| {
+        let seen = vec![mia.clone(), near.clone(), foe(40, None), foe(200, Some([300, 90])), foe(0, Some([1, 1]))];
+        let (at, target) = (None, Some(near.clone()));
+        let party = Vec::new();
+        Hook::ScreenDrawn(ScreenDrawn {
+            at,
+            margin: 0,
+            scale: 100,
+            menu,
+            event: false,
+            in_battle: true,
+            party,
+            target,
+            seen,
+        })
+    };
+    let drawn = |lines: &[String], menu| {
+        let mut all = told(&mut book("foe_health", lines), &screen(menu));
+        if !all.is_empty() {
+            assert_eq!(all.remove(0), Action::HidePiece(Piece::FoeBars));
+        }
+        let what = |a| match a {
+            Action::Show(d) => match d.what {
+                Figure::Text { text, .. } => text,
+                Figure::Picture(p) => format!("{} {} at {}", p.name, p.size[0], d.at[0]),
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        };
+        all.into_iter().map(what).collect::<Vec<_>>()
+    };
+    let far = ["foe_health_bar 60 at 275", "foe_health_bar 60 at 275", "200/200"];
+    let close = ["foe_health_bar 60 at 175", "foe_health_bar 30 at 175", "100/200"];
+    assert_eq!(drawn(&[], false), [far, close].concat());
+    assert_eq!(drawn(&["far off".into(), "numbers off".into()], false), close[..2]);
+    assert!(drawn(&[], true).is_empty());
 }
 
 /// The whole of the small quest: asked, too poor, solved in the starting

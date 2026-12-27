@@ -32,9 +32,9 @@ to come, in the order it is built. One worklog entry a step.
    reads of the disc (items, weapons, foes, bosses, skills, levels, shops, keywords,
    areas, story dungeons, positions on the menus). Lists can be made longer.
    `--export-tables` writes them all out with the names beside them.
-4. **The screen.** A hook for each frame drawn, with what is on it, and actions
-   that draw: text, boxes, bars, an item's or a skill's icon, a picture of the
-   mod's own. Parts of the game's own display hidden or moved.
+4. **The screen** (worklog 808). A hook for each frame drawn, with what is on it, and
+   actions that draw: text, boxes, windows, an item's icon, a picture of the mod's own.
+   Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own.** A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
 6. **The world.** What a portal brings out, what a chest holds, which foes an area

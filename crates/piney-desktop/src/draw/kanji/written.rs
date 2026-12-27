@@ -14,6 +14,12 @@ pub fn own_words(v: Volume, text: &str) -> Vec<u8> {
     sjis::encode(&written(text, "", v, Letters::Lines).0)
 }
 
+/// A line of a rule's: its own words, a `%` being one and not the half of a
+/// code. The codes of a `#` are the game's.
+pub fn own_line(v: Volume, line: &str) -> Vec<u8> {
+    own_words(v, &line.replace(char::is_control, " ").replace('%', v.region().pick("%%", "\u{ff05}")))
+}
+
 /// How the game draws a text.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Letters {
@@ -151,5 +157,11 @@ mod tests {
             own_words(Volume::InfJp, "Orb x2 #Ya#W"),
             sjis::encode("\u{ff2f}\u{ff52}\u{ff42}\u{3000}\u{ff58}\u{ff12}\u{3000}#Y\u{ff41}#W")
         );
+    }
+
+    #[test]
+    fn a_rules_line_keeps_its_per_cent() {
+        assert_eq!(own_line(Volume::Inf, "#Y50%\tof 9"), b"#Y50%% of 9");
+        assert_eq!(own_line(Volume::InfJp, "5%"), sjis::encode("\u{ff15}\u{ff05}"));
     }
 }

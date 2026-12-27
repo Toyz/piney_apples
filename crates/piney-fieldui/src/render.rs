@@ -11,9 +11,10 @@ use piney_desktop::draw::anm::Ctx as DrawCtx;
 use piney_desktop::draw::anm::TextRun;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
 use piney_desktop::draw::sprite::Sprite;
-use piney_desktop::draw::view::View;
+use piney_desktop::draw::view::{LayerView, View};
 use piney_desktop::event::message::{MENU_LAYER, WindowTexture, menu_view};
-use piney_render::{Frame, TexRef};
+use piney_render::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, Vertex};
+use piney_rules::screen::{Part, Picture};
 
 use crate::ctrl::Draw;
 use crate::spr::{Obj, Packet};
@@ -105,11 +106,9 @@ fn layer(obj: Obj) -> i16 {
 /// (`ccLayer::Init(n, NULL)`: `SetFrame(0, 0, 512, 384, 256, 192, 1, 1)`),
 /// `fontInit`'s `fontLayer` (the global `font`) and the gate hack's mask
 /// layer 128.
-fn view_of(obj: Obj, menu: &piney_desktop::draw::view::LayerView) -> piney_desktop::draw::view::LayerView {
+fn view_of(obj: Obj, menu: &LayerView) -> LayerView {
     match obj {
-        Obj::SysFont | Obj::HackMask => {
-            piney_desktop::draw::view::LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0).with_margin(menu.margin)
-        }
+        Obj::SysFont | Obj::HackMask => LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0).with_margin(menu.margin),
         _ => *menu,
     }
 }
@@ -133,7 +132,7 @@ fn shrink(a: Option<f32>, k: f32, d: f32, size: f32, c: f32) -> (f32, f32, f32) 
 
 /// One packet through a sprite: a cell, or a string of cells; `k` the HUD
 /// scale ([`crate::spr::Anchor`]).
-fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::draw::view::LayerView, k: f32) {
+fn packet(s: &mut Sprite, p: &Packet, view: &LayerView, k: f32) {
     s.nudge = p.anchor.nudge(view.margin);
     let (dx, sx, cx) = shrink(p.anchor.x, k, p.dx, p.sx, p.cx);
     let (dy, sy, cy) = shrink(p.anchor.y, k, p.dy, p.sy, p.cy);
@@ -175,13 +174,7 @@ fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::draw::view::LayerVie
 /// `MakePacketStr` does by swapping the quad's two V rows): each packet
 /// made alone, its SPRITE's V swapped when flipped, all sent as the one
 /// group `SendPacket` makes.
-fn send_flipped(
-    s: &Sprite,
-    packets: &[Packet],
-    view: &piney_desktop::draw::view::LayerView,
-    ctx: &mut DrawCtx,
-    k: f32,
-) {
+fn send_flipped(s: &Sprite, packets: &[Packet], view: &LayerView, ctx: &mut DrawCtx, k: f32) {
     let mut group = Vec::new();
     for p in packets {
         let mut one = s.clone();
@@ -201,6 +194,42 @@ fn send_flipped(
         }
     }
     ctx.layers.prepend(MENU_LAYER, group);
+}
+
+/// Not the game's: a box of one colour.
+fn flat([x, y]: [f32; 2], [w, h]: [f32; 2], rgba: [u8; 4], view: &LayerView) -> Cmd {
+    let corner = |(x, y)| {
+        let (x, y) = view.apply(x, y);
+        let (x, y) = LayerView::pixel(x, y);
+        Vertex { x, y, z: 0, u: 0.0, v: 0.0, rgba: Rgba(rgba) }
+    };
+    let mut state = DrawState::sprite(Blend::MIX, None);
+    state.scissor = view.scissor;
+    let verts = [(x, y), (x, y + h), (x + w, y), (x + w, y + h)].map(corner).to_vec();
+    Cmd::Prim(Prim { kind: PrimKind::Strip, gouraud: false, state, verts })
+}
+
+/// Not the game's: a mod's own picture as a sprite of one cell, turned about
+/// its middle.
+fn picture(p: &Picture, [x, y]: [f32; 2], [w, h]: [f32; 2], rgba: [u8; 4]) -> Sprite {
+    /// What a picture drawn whole is counted as, whatever it is.
+    const WHOLE: Part = Part { of: [256; 2], at: [0; 2], size: [256; 2] };
+    let sized = |v: i32| v.clamp(1, 1 << 14);
+    let part = p.part.unwrap_or(WHOLE);
+    let [across, down] = part.of.map(sized);
+    let tex = TexRef::Picture { name: p.name.clone(), width: across as u16, height: down as u16 };
+    let mut s = Sprite::mask(MENU_LAYER, tex, down, 1);
+    s.colour = rgba;
+    (s.dx, s.dy, s.sx, s.sy) = (x, y, w, h);
+    let [left, top] = [part.at[0].clamp(0, across), part.at[1].clamp(0, down)];
+    (s.wu, s.wv) = (left * 16, top * 16);
+    (s.su, s.sv) = (part.size[0].clamp(0, across - left), part.size[1].clamp(0, down - top));
+    if p.turn % 360 != 0 {
+        (s.cx, s.cy) = (-w / 2.0, -h / 2.0);
+        (s.dx, s.dy) = (x + w / 2.0, y + h / 2.0);
+        s.rot = Some(-((p.turn % 360) as f32).to_radians());
+    }
+    s
 }
 
 /// Not the game's: how large the HUD is ([`crate::FieldUi::hud_scale`]) and
@@ -260,6 +289,12 @@ pub fn draw(
                 for a in [&h.crystals, &h.frame, &h.comp].into_iter().flatten() {
                     a.draw_on(ctx, l, &v);
                 }
+            }
+            Draw::Flat { at, size, rgba } => ctx.layers.prepend(MENU_LAYER, vec![flat(*at, *size, *rgba, &view)]),
+            Draw::Picture { at, size, rgba, picture: p } => {
+                let mut s = picture(p, *at, *size, *rgba);
+                s.make_packet(0, &view);
+                s.send(&mut ctx.layers);
             }
             Draw::Noiz(cmds) => ctx.layers.prepend(piney_desktop::draw::noiz::NOIZ_LAYER, cmds.clone()),
             Draw::Fade { c0, c1, cnt, tcnt } => {

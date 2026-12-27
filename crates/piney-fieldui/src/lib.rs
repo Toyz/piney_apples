@@ -22,6 +22,7 @@ pub mod message;
 pub mod names;
 pub mod newgame;
 pub mod notes;
+pub mod overlay;
 pub mod panel;
 pub mod render;
 pub mod skills;
@@ -509,6 +510,12 @@ impl FieldUi {
                 self.df_comp = None;
             }
         }
+        // Not the game's: the rules' own, over all of it and under it.
+        let names = save.names();
+        let set =
+            overlay::Set { volume: self.texts.volume, items: &self.texts.items, fonts: &self.fonts, names: &names };
+        self.draws.splice(0..0, overlay::drawn(&self.ctrl.screen.over, set));
+        self.draws.extend(overlay::drawn(&self.ctrl.screen.under, set));
     }
 
     /// `ccStartThread(ccThDfComp, 33, 4096)`: an area's last magic portal

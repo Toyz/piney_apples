@@ -19,6 +19,7 @@ pub mod happened;
 pub mod haven;
 pub mod hook;
 pub mod mail;
+pub mod screen;
 mod setting;
 pub mod sidecar;
 

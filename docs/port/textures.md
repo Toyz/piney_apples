@@ -69,6 +69,9 @@ palette. Its picture is called after the palette: `TEX_eud1body` in its own
 colours, `TEX_eud1bodyc1`, `TEX_eud1bodyc2` the variants. The export writes each
 out in full, and each can be replaced alone.
 
+A picture whose name is no texture's is not drawn by itself: a script of the mod can
+draw it on the screen ([screen.md](screen.md#a-picture)).
+
 Where two mods have a picture for the same texture, the later in the order of
 their folders' names wins. Within one mod the picture for the very texture goes
 before the one for its name.
@@ -165,7 +168,7 @@ The text is not a texture of the disc's, and stays as it is.
 
 ## For the port
 
-`Assets::picture` asks `Packs::find` once for each texture and palette as it is
+`Assets::stand` asks `Packs::find` once for each texture and palette as it is
 first drawn, with the texture's name, its palette's and the checksum:
 `piney_data::texture::crc`, the CRC-32 (zlib's) of its RGBA8 pixels as the port
 decodes them, the top row first, alpha 0x80 as 255. Without a mod that has

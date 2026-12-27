@@ -6536,6 +6536,7 @@ mod field_shots;
 
 /// Issue #50: Ryu Book III's "Online" for the people in town.
 mod ryu_book_online;
+mod screen_drawn;
 
 /// Issue #61: each Ryu Book's cover on every volume.
 mod ryu_book_covers;

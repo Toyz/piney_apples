@@ -7,7 +7,7 @@
 
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
-use piney_desktop::draw::kanji::written::own_words;
+use piney_desktop::draw::kanji::written::{own_line, own_words};
 use piney_desktop::draw::kanji::{Kt, dec2sjis, str_width};
 use piney_rules::Note;
 use piney_rules::hook::Button;
@@ -151,13 +151,11 @@ fn written(menu: i16, x: &mut Ctx, note: &Note) -> Line {
             (Some(x.texts.items.item_icon(it.cat)), text, rgb)
         }
         Note::Text(s) => {
-            let mut s = s.replace(char::is_control, " ");
-            // Half of a code in the game's texts.
-            let coded = |s: &str| own_words(v, &s.replace('%', v.region().pick("%%", "\u{ff05}")));
-            while wide(&coded(&s)) > WIDEST {
+            let mut s = s.clone();
+            while wide(&own_line(v, &s)) > WIDEST {
                 s.pop();
             }
-            (None, coded(&s), row(COL_TEXT))
+            (None, own_line(v, &s), row(COL_TEXT))
         }
     };
     Line { button: None, icon, width: wide(&text), text, rgb, left: FRAMES }

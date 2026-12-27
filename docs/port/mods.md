@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808
 ---
 
 # Mods
@@ -17,7 +17,8 @@ switch them on, and work the same way in every volume. A mod can also bring
 **sounds**, recordings played in place of its music and voices
 ([sounds.md](sounds.md)), **texts**, the game's words in another language
 ([text.md](text.md)), and changes to the game's **tables**, the numbers and lists it
-is made of ([tables.md](tables.md)), with rules or without.
+is made of ([tables.md](tables.md)), with rules or without. And its rules can draw on
+the **screen** and rearrange the game's display ([screen.md](screen.md)).
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -59,14 +60,14 @@ end
 3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
    and play.
 
-Six more are in the repository's [mods/](../../mods) folder, to read or to
+Seven more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail) **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
-a list in one of them) and **Tougher foes** (the game's tables changed, and a rule that
-reads them).
+a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
+reads them) and **Foe health** (a bar and numbers drawn over every foe).
 
 ## The manifest
 
@@ -261,6 +262,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
 | `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
+| `screen_drawn` | the display is about to be drawn in The World, every frame | `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -321,6 +323,13 @@ the log says so.
 | `no_window()` | `item_shown` | the item goes in without the window and play goes on. Nothing happens when `room` is false: the game asks what to throw away, or says that he has enough |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
+| `draw_text{ }` | `screen_drawn` | a text in the game's letters ([what the five take](screen.md#what-can-be-drawn)) |
+| `draw_box{ }` | `screen_drawn` | a box of one colour |
+| `draw_window{ }` | `screen_drawn` | the frame of the game's own windows |
+| `draw_icon{ }` | `screen_drawn` | the picture the menus have beside an item |
+| `draw_picture{ }` | `screen_drawn` | a picture of the mod's own |
+| `hide_piece(name)` | `screen_drawn` | this part of the game's display is not drawn on this frame ([their names](screen.md#the-games-own-parts)) |
+| `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |

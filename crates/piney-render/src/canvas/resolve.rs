@@ -221,6 +221,11 @@ impl Resolver<'_> {
         if texture.is_some_and(|t| t.tex == TexRef::Kept) && !self.textures.keeps() {
             return;
         }
+        if let Some(TexRef::Picture { name, .. }) = texture.map(|t| &t.tex)
+            && !self.textures.own_picture(self.gpu, self.assets, name)
+        {
+            return;
+        }
         let key = texture.and_then(|ts| match &ts.tex {
             TexRef::Ccs { file, texture, clut } => {
                 Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
@@ -228,12 +233,14 @@ impl Resolver<'_> {
             TexRef::Upload(id) => self.uploads.get(id).cloned(),
             TexRef::PreviousFrame => Some(TexKey::Previous),
             TexRef::Kept => Some(TexKey::Kept),
+            TexRef::Picture { name, .. } => Some(TexKey::Picture(name.clone())),
             copied => self.copy(copied, steps),
         });
         let size = match (&key, texture.map(|ts| &ts.tex)) {
             (_, Some(&TexRef::ScaledFrame { width, height } | &TexRef::SampledFrame { width, height })) => {
                 Some((u32::from(width).max(1), u32::from(height).max(1)))
             }
+            (_, Some(&TexRef::Picture { width, height, .. })) => Some((width.max(1).into(), height.max(1).into())),
             (Some(key), _) => self.texture_size(key),
             (None, _) => None,
         };

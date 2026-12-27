@@ -41,6 +41,7 @@ use crate::mode::{Event, Mode, SceneTo};
 mod chords;
 mod music;
 mod ride;
+mod screen;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
 /// leaves its `FieldFx` out (they are this crate's [`crate::host::fx::AreaFx`]),
@@ -1002,6 +1003,7 @@ impl AreaMode {
             make_signed_num(&mut font, 2, i64::from(*n));
         }
         let packets = font.take();
+        let packets = self.placed_numbers(packets);
         if !packets.is_empty() && !self.world_hidden {
             self.ui.send_font(packets, self.world.state(), ctx);
         }
@@ -1400,6 +1402,7 @@ impl AreaMode {
             let names = |id: i32| if id == 0 { save.save.name().to_vec() } else { self.world.char_name(id) };
             self.ui.ctrl.dummy_target = char_info(&self.world, i, &names);
         }
+        self.rules_screen(&w);
         // The menus draw from the game's one rand(), as the world left it.
         let (ui, count) = (&mut self.ui, self.world.count());
         ui.step_into(pad, &w, self.world.state_mut(), count, ctx);
@@ -2177,9 +2180,12 @@ impl Mode for AreaMode {
                 self.rules_map_drawn(&mut ents);
             }
             let fonts = self.fonts.as_ref();
-            // Hidden with the world (Data Drain's black and its movie).
+            // Hidden with the world (Data Drain's black and its movie), or by
+            // a rule.
             let mut unseen = Ctx::new(View::default());
-            let map_ctx = if self.world_hidden { &mut unseen } else { &mut ctx };
+            let moved = self.ui.ctrl.screen.piece(piney_rules::screen::Piece::Map);
+            let map_ctx = if self.world_hidden || moved.is_none() { &mut unseen } else { &mut ctx };
+            self.map_st.moved = moved.unwrap_or_default();
             self.map_st.hud_scale = self.ui.hud_scale * self.ui.minimap_scale;
             let (area, statics, signs) = self.world.map_parts();
             let mut f = piney_world::area::MapFrame {

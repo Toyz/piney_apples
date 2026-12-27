@@ -19,11 +19,17 @@ use crate::{Assets, Filter, Gpu, Upload, Wrap};
 /// put aside ([`crate::TexRef::Kept`]).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TexKey {
-    Ccs { file: String, texture: u32, clut: u32 },
+    Ccs {
+        file: String,
+        texture: u32,
+        clut: u32,
+    },
     Upload(u64),
     Copy(usize),
     Previous,
     Kept,
+    /// A mod's own picture ([`crate::TexRef::Picture`]), by its name.
+    Picture(String),
 }
 
 struct GpuTex {
@@ -100,6 +106,8 @@ pub struct Textures {
     /// What is drawn in textures' places; None while one is made, or cannot
     /// be. They outlast the game's files, which many of them serve.
     pictures: HashMap<Stand, Option<GpuTex>>,
+    /// Those of them the mods draw themselves, by their names.
+    own: HashMap<String, Stand>,
     /// What makes them, from the first on.
     makers: Option<Makers>,
 }
@@ -145,6 +153,7 @@ impl Textures {
             kept: None,
             frame_no: 0,
             pictures: HashMap::new(),
+            own: HashMap::new(),
             makers: None,
         }
     }
@@ -173,6 +182,9 @@ impl Textures {
     /// How often the picture in `key`'s place is `key` doubled, 0 for a
     /// mod's. It is read by a [`smooth_sampler`]. None without one.
     pub(super) fn doubled(&self, key: &TexKey) -> Option<u32> {
+        if matches!(key, TexKey::Picture(_)) {
+            return Some(0);
+        }
         let t = self.held.get(key)?;
         self.picture(t)?;
         Some(match t.stand.as_ref()? {
@@ -247,6 +259,40 @@ impl Textures {
         Some(size)
     }
 
+    /// Whether the mods' own picture `name` can be drawn: asked for the first
+    /// time it is drawn, and there once it is read.
+    pub(super) fn own_picture(&mut self, gpu: &Gpu, assets: &Assets, name: &str) -> bool {
+        let key = TexKey::Picture(name.to_string());
+        if self.missing.contains(&key) {
+            return false;
+        }
+        let Some(stand) = assets.picture(name) else {
+            tracing::warn!("no picture {name} among the mods' textures");
+            self.missing.insert(key);
+            return false;
+        };
+        if let Some(kept) = self.pictures.get_mut(&stand) {
+            kept.iter_mut().for_each(|t| t.last_used = self.frame_no);
+        } else {
+            // Read from its file alone, of no texture.
+            let of = Image { width: 0, height: 0, levels: 1, rgba: Vec::new() };
+            let made = self.make(gpu, assets, &stand, of);
+            self.pictures.insert(stand.clone(), made);
+        }
+        let ready = self.pictures.get(&stand).is_some_and(Option::is_some);
+        self.own.insert(name.to_string(), stand);
+        ready
+    }
+
+    /// `stand` made of the texture `image`, now where a frame waits for it.
+    fn make(&mut self, gpu: &Gpu, assets: &Assets, stand: &Stand, image: Image) -> Option<GpuTex> {
+        if assets.waits_for_pictures() {
+            return pictures::made(stand, &image).map(|image| self.pictured(gpu, &image));
+        }
+        self.makers.get_or_insert_with(Makers::new).ask(stand.clone(), image);
+        None
+    }
+
     /// `stand` is drawn in the place of `key` this frame: asked for the first
     /// time, and the game's own texture drawn until it is made, or waited
     /// for.
@@ -259,12 +305,7 @@ impl Textures {
         }
         let TexKey::Ccs { file, texture, clut } = key else { return };
         let Some(image) = assets.image(file, *texture, *clut, false) else { return };
-        let made = if assets.waits_for_pictures() {
-            pictures::made(&stand, &image).map(|image| self.pictured(gpu, &image))
-        } else {
-            self.makers.get_or_insert_with(Makers::new).ask(stand.clone(), image);
-            None
-        };
+        let made = self.make(gpu, assets, &stand, image);
         self.pictures.insert(stand, made);
     }
 
@@ -292,6 +333,7 @@ impl Textures {
     /// Other pictures from here on, or none.
     pub(super) fn forget_pictures(&mut self) {
         self.pictures.clear();
+        self.own.clear();
         self.makers = None;
         self.forget_files();
     }
@@ -303,6 +345,7 @@ impl Textures {
             TexKey::Copy(n) => self.copies.get(*n),
             TexKey::Previous => self.previous.as_ref(),
             TexKey::Kept => self.kept.as_ref(),
+            TexKey::Picture(name) => self.pictures.get(self.own.get(name)?)?.as_ref(),
             _ => self.held.get(key).map(|t| self.picture(t).filter(|_| sampler >= SMOOTH).unwrap_or(t)),
         });
         &tex.unwrap_or(&self.white).groups[sampler]
