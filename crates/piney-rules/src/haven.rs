@@ -157,8 +157,9 @@ mod tests {
         beside.del(&mut save, &order, 0, 5, 99);
         assert_eq!((in_save(&save).count(), beside.0.len()), (99, 20));
         assert_eq!(bag::get_pl_item_num(&save, 2, 19), 1);
-        // One of those beside it out, by its count and then wholly.
-        assert_eq!(beside.count(&save, 2, 37), 1 + 117 % 3);
+        // One of those beside it (the 118th, one of it) out, by its count and
+        // then wholly.
+        assert_eq!(beside.count(&save, 2, 37), 1);
         beside.add(&mut save, &order, 2, 37, 200);
         assert_eq!(beside.count(&save, 2, 37), 99);
         beside.del(&mut save, &order, 2, 37, 98);

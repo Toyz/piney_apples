@@ -178,7 +178,7 @@ mod tests {
         let e = Entry { volume: Volume::MutJp, time: 0 };
         let (name, under, aside) = says(&hidden, Some(e), None);
         assert_eq!((name, under.as_str()), ("Oink", "Get it"));
-        assert!(aside.starts_with(&Volume::MutJp.name()), "{aside}");
+        assert!(aside.starts_with(Volume::MutJp.name()), "{aside}");
     }
 
     #[test]
