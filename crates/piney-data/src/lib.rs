@@ -27,6 +27,7 @@ pub mod home;
 pub mod iso;
 pub mod keyed;
 pub mod le;
+pub mod letters;
 pub mod libm;
 pub mod light;
 pub mod model;
@@ -50,6 +51,7 @@ pub mod texture;
 pub mod volume;
 pub mod vu0;
 pub mod vu1;
+pub mod words;
 pub mod world;
 
 use std::fmt;

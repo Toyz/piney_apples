@@ -50,6 +50,7 @@ PATHS = (
     ("crates/piney-toppage/", "ui"),
     ("crates/piney-sound/", "audio"),
     ("crates/piney-sound-classic/", "audio"),
+    ("crates/piney-sound-modern/", "audio"),
     ("crates/piney-launcher/", "launcher"),
     ("crates/piney-build/", "launcher"),
     ("crates/piney-controls/", "controls"),

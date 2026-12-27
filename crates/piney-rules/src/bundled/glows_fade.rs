@@ -17,6 +17,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Glows fade in fog",
     about: "far-off glows, such as Net Slum's lamps, fade into the fog instead of showing as pale squares as they did on the PS2",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::Draw],
     settings: &[],

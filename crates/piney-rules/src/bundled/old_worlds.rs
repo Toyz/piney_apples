@@ -11,7 +11,7 @@ use crate::book::{Book, Legacy, State};
 use crate::hook::{Hook, HookKind};
 use crate::mail::MailText;
 use crate::{Cx, Manifest, Rule};
-use piney_data::volume::Game;
+use piney_data::volume::{Game, Region};
 
 pub const ID: &str = "old_worlds";
 
@@ -32,6 +32,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Helba's mail",
     about: "a new game gets one more mail, from Helba, about this port (Old Worlds); off, none arrives, and one already in the box stays",
     on_by_default: true,
+    cheat: false,
     carries: true,
     hooks: &[HookKind::GameStarted, HookKind::MailSent],
     settings: &[],
@@ -73,24 +74,61 @@ const LINES: &[&str] = &[
     "",
 ];
 
+/// The same for a Japanese disc, whose lines take 20 characters.
+const LINES_JP: &[&str] = &[
+    "",
+    "またログインしたのね。",
+    "今度はプラグインを通さずに。",
+    "",
+    "昔のやり方は覚えているわ。",
+    "#YBIOSの吸い出し#Wと#YGSプラグイン#W、",
+    "#Yスピードハック#Wで",
+    "つなぎとめられた世界。",
+    "カオスゲートをくぐるたびに",
+    "真っ暗になり、それを",
+    "「既知の問題」と呼んだ世界。",
+    "",
+    "空がちらつくまで",
+    "#YEEサイクルレート#Wを上げて、",
+    "掲示板にはこう書いてあった。",
+    "「完璧。60fps。バグなし」",
+    "",
+    "彼らがエミュレートしたのは",
+    "『The World』の夢。",
+    "それも、下手にね。",
+    "",
+    "この世界は",
+    "エミュレーションではない。",
+    "一行ずつ、書き直されたもの。",
+    "そのすべてを読んだ者の手で。",
+    "",
+    "壊さないようにね。",
+    "",
+    "GSプラグインを弔うなら",
+    "#YF#Wを押して。",
+    "",
+    "……見ているわ。",
+    "",
+];
+
 /// The slot Helba's mail was given in this save, if it has one.
 pub fn slot(book: &Book) -> Option<u16> {
     book.state(ID).and_then(|s| s.mail_slot(HELBA))
 }
 
 /// The mail.
-pub fn mail() -> MailText {
+pub fn mail(region: Region) -> MailText {
     MailText {
-        title: "Old Worlds".into(),
-        from: "Helba".into(),
+        title: region.pick("Old Worlds", "古い世界").into(),
+        from: region.pick("Helba", "ヘルバ").into(),
         photo: HELBA_PHOTO,
-        lines: LINES.iter().map(|l| l.to_string()).collect(),
+        lines: region.pick(LINES, LINES_JP).iter().map(|l| l.to_string()).collect(),
         replies: Vec::new(),
     }
 }
 
-fn deliver(read: bool, order: Order) -> Vec<Action> {
-    vec![Action::Deliver { key: HELBA.into(), mail: mail(), read, order }]
+fn deliver(cx: &Cx<'_>, read: bool, order: Order) -> Vec<Action> {
+    vec![Action::Deliver { key: HELBA.into(), mail: mail(cx.volume.region()), read, order }]
 }
 
 impl Rule for OldWorlds {
@@ -102,13 +140,13 @@ impl Rule for OldWorlds {
         match (hook, cx.volume) {
             // Event 1's mails: hers right after Yasuhiko's, as it sends it.
             (Hook::MailSent(m), v) if v.game() == Game::Infection && m.mail == YASUHIKO => {
-                deliver(!m.play, Order::Last)
+                deliver(cx, !m.play, Order::Last)
             }
             // A later volume's new game: in the box already read, where
             // `ReadNewMail` puts it (the first empty place).
-            (Hook::GameStarted(g), v) if v.game() != Game::Infection && !g.carried => deliver(true, Order::Last),
+            (Hook::GameStarted(g), v) if v.game() != Game::Infection && !g.carried => deliver(cx, true, Order::Last),
             // A carried save that never had it: read, with the oldest.
-            (Hook::GameStarted(_), v) if v.game() != Game::Infection => deliver(true, Order::First),
+            (Hook::GameStarted(_), v) if v.game() != Game::Infection => deliver(cx, true, Order::First),
             _ => Vec::new(),
         }
     }
@@ -117,7 +155,7 @@ impl Rule for OldWorlds {
     /// sidecar to say so: it is hers.
     fn migrate(&self, legacy: &Legacy, state: &mut State) -> Vec<Action> {
         if state.mail_slot(HELBA).is_none() && legacy.unclaimed.contains(&LEGACY_SLOT) {
-            return vec![Action::Claim { slot: LEGACY_SLOT, key: HELBA.into(), mail: mail() }];
+            return vec![Action::Claim { slot: LEGACY_SLOT, key: HELBA.into(), mail: mail(Region::America) }];
         }
         Vec::new()
     }
@@ -176,7 +214,7 @@ mod tests {
         let mut kept = save();
         kept.new_mail(511);
         let mut b = Book::default();
-        b.loaded(Default::default(), None, &kept);
+        b.loaded(Default::default(), &kept);
         b.hook(Volume::Out, &started(true), &mut kept);
         assert_eq!((order(&kept), kept.mail(511)), (vec![511], 1), "carried as it was");
     }

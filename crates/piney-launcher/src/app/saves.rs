@@ -100,6 +100,9 @@ pub struct Editing {
     member: usize,
     pub at: Spot,
     pub open: Option<Open>,
+    /// How many kinds of item the game keeps in the storage past the save's
+    /// own places, which the editor leaves alone.
+    beside: usize,
 }
 
 /// After a save: the line said, the backup kept, whether it was put
@@ -120,6 +123,7 @@ pub enum Stage {
     Loading {
         slot: usize,
         bytes: Vec<u8>,
+        beside: usize,
     },
     Editing(Editing),
     /// The changes listed, waiting for the player's word.
@@ -169,8 +173,8 @@ impl Default for SavePage {
 }
 
 impl Editing {
-    fn new(edit: Edit) -> Editing {
-        Editing { edit, tab: Tab::Player, member: 0, at: Spot::Tabs, open: None }
+    fn new(edit: Edit, beside: usize) -> Editing {
+        Editing { edit, tab: Tab::Player, member: 0, at: Spot::Tabs, open: None, beside }
     }
 
     /// The member the section shows.
@@ -555,11 +559,11 @@ impl SavePage {
 
     /// The slot waiting opened, its part's tables now read.
     fn open_loaded(&mut self) {
-        let (Stage::Loading { slot, bytes }, Some(v)) = (&self.stage, self.part) else { return };
-        let (slot, bytes) = (*slot, bytes.clone());
+        let (Stage::Loading { slot, bytes, beside }, Some(v)) = (&self.stage, self.part) else { return };
+        let (slot, bytes, beside) = (*slot, bytes.clone(), *beside);
         self.stage = match self.rules.get(&v) {
             Some(Ok(rules)) => match Edit::new(rules.clone(), slot, &bytes) {
-                Ok(edit) => Stage::Editing(Editing::new(edit)),
+                Ok(edit) => Stage::Editing(Editing::new(edit, beside)),
                 Err(e) => self.refused(&e),
             },
             Some(Err(e)) => {
@@ -597,7 +601,8 @@ impl SavePage {
         match card::read_save(card, v, slot) {
             Ok(bytes) => {
                 self.note = None;
-                self.stage = Stage::Loading { slot, bytes };
+                let beside = card::kept_beside(card, v, slot, &bytes);
+                self.stage = Stage::Loading { slot, bytes, beside };
                 if self.rules.contains_key(&v) {
                     self.open_loaded();
                     None
@@ -617,9 +622,9 @@ impl SavePage {
     pub fn act(&mut self, a: Action, card: &Path, free: bool) -> Option<Ask> {
         match std::mem::replace(&mut self.stage, Stage::Choose) {
             Stage::Choose => return self.act_choose(a, card, free),
-            Stage::Loading { slot, bytes } => {
+            Stage::Loading { slot, bytes, beside } => {
                 if a != Action::Back {
-                    self.stage = Stage::Loading { slot, bytes };
+                    self.stage = Stage::Loading { slot, bytes, beside };
                 }
             }
             Stage::Editing(mut ed) => {
@@ -905,7 +910,10 @@ fn row_text(e: &Editing, row: Row) -> (String, Option<String>, String) {
                 Stock::Bag(_) => (ed.stock(stock).len(), piney_data::save::BAG_SLOTS),
                 Stock::Storage => (ed.stock(stock).len(), piney_data::save::STORAGE_SLOTS),
             };
-            let under = if ed.has_room(stock) { format!("{used} of {of} places used") } else { "Full".into() };
+            let mut under = if ed.has_room(stock) { format!("{used} of {of} places used") } else { "Full".into() };
+            if stock == Stock::Storage && e.beside > 0 {
+                under += &format!("; {} more kept beside the save, for the game to take out", e.beside);
+            }
             ("Add an item".into(), Some(under), String::new())
         }
     }

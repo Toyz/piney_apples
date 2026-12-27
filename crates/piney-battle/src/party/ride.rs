@@ -7,8 +7,11 @@
 //! runtime's. World calls go through [`RideWorld`]; what shows or sounds is an
 //! [`Out`]. docs/engine/grunty-ride.md has the whole.
 
+use std::sync::LazyLock;
+
 use piney_data::names;
-use piney_data::volume::Volume;
+use piney_data::tables::sjis::encode;
+use piney_data::volume::{Region, Volume};
 
 use crate::geom::{self, F, MINUS_ONE, ONE, PI, V4, VF0, add, cosf, div, from_int, le, lt, mul, neg, sinf, sub};
 use crate::party::kite::{self, MapBounds, Pad};
@@ -64,10 +67,20 @@ const CHAT_MAX: usize = 79;
 /// `0x0052f9d0`'s event areas with no dungeon (MUT main 0x001b1600; Outbreak's
 /// and Quarantine's alike): `WORLD::SetSpecialObj` skips the same.
 const NO_DUNGEON: [i32; 20] = [113, 112, 111, 110, 109, 82, 81, 80, 79, 78, 57, 56, 55, 54, 53, 42, 41, 40, 39, 28];
-/// The search's types (`ride_seek_types` by kind).
-const SEEK_FOOD: i32 = 0;
-const SEEK_DUNGEON: i32 = 1;
-const SEEK_PORTAL: i32 = 2;
+/// What a search is for (`ride_seek_types` by kind: 0, 1, 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Sought {
+    /// The Grunty foods lying about.
+    Food,
+    Dungeon,
+    Portal,
+}
+
+impl Sought {
+    fn of(ty: i32) -> Option<Sought> {
+        [Sought::Food, Sought::Dungeon, Sought::Portal].into_iter().find(|&s| s as i32 == ty)
+    }
+}
 /// A Grunty food's base type flag (`gimmickTbl` rows 22-37).
 const FOOD_TYPE: i32 = 0x0080_0000;
 
@@ -169,7 +182,43 @@ impl SeekTables {
     pub fn line(&self, say: Say, kind: i32) -> &'static str {
         usize::try_from(kind).ok().and_then(|k| self.lines[say as usize].get(k)).copied().unwrap_or("")
     }
+
+    /// Not the game's: whose lines `kind` says of a search for `sought`: its
+    /// own where it looks for that, else the first kind's that does.
+    fn speaker(&self, kind: i32, sought: Option<Sought>) -> i32 {
+        let Some(ty) = sought.map(|s| s as i32).filter(|&ty| ty != self.kind(kind).0) else { return kind };
+        self.types.iter().position(|&t| t == ty).map_or(kind, |k| k as i32)
+    }
+
+    /// Not the game's: the search on the discs that have none, for a rule
+    /// that starts one. What each kind looks for and how near is there are
+    /// Mutation's; the words are the port's own.
+    fn own(region: Region) -> &'static SeekTables {
+        static OWN: [LazyLock<SeekTables>; 2] =
+            [LazyLock::new(|| SeekTables::spoken(&OWN_LINES)), LazyLock::new(|| SeekTables::spoken(&OWN_LINES_JP))];
+        &OWN[region.pick(0, 1)]
+    }
+
+    /// The lines given by [`Say`] and [`Sought`], as each kind says them.
+    fn spoken(lines: &[[&'static str; 3]; 4]) -> SeekTables {
+        let types = vec![0, 1, 2, 1, 2, 1, 2, 1, 2];
+        let lines = lines.map(|by| types.iter().map(|&ty| by[ty as usize]).collect());
+        SeekTables { types, ranges: [1000.0f32, 2400.0, 1000.0].map(f32::to_bits).to_vec(), lines }
+    }
 }
+
+const OWN_LINES: [[&str; 3]; 4] = [
+    ["#a! I can smell it, over there!", "The dungeon is over there!", "There is a magic portal over there!"],
+    ["I smell no food around here.", "I see no dungeon around here.", "I see no magic portal around here."],
+    ["All right, you lead the way."; 3],
+    ["Here we are!"; 3],
+];
+const OWN_LINES_JP: [[&str; 3]; 4] = [
+    ["#aのにおいがする！あっちだ！", "ダンジョンはあっちだ！", "魔法陣はあっちだ！"],
+    ["このあたりに食べものはないよ。", "このあたりにダンジョンはないよ。", "このあたりに魔法陣はないよ。"],
+    ["わかった、まかせるよ。"; 3],
+    ["ついたよ！"; 3],
+];
 
 /// What the Grunty says of its search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -200,6 +249,9 @@ pub struct Seek {
     /// dungeon (the lines then put Kite's).
     #[serde(with = "piney_data::keyed::name_opt")]
     pub name: Option<piney_data::keyed::Name>,
+    /// Not the game's: what a rule has it look for ([`Input::search`]); None:
+    /// what its kind does.
+    pub sought: Option<Sought>,
 }
 
 /// `g_entCtrl`'s list the search walks: gimmicks (+0x28) or magic circles
@@ -252,6 +304,22 @@ impl RideTables {
             volume,
             seek,
         }
+    }
+
+    /// The search's tables: the disc's, or the port's where it has none.
+    fn search(&self) -> &SeekTables {
+        self.seek.as_ref().unwrap_or_else(|| SeekTables::own(self.volume.region()))
+    }
+
+    /// What `kind` looks for from Mutation on.
+    pub fn looks_for(&self, kind: i32) -> Option<Sought> {
+        Sought::of(self.search().kind(kind).0)
+    }
+
+    /// Whether Triangle in the saddle starts a search in the game: from
+    /// Outbreak on.
+    pub fn searches(&self) -> bool {
+        self.volume.after_inf() && self.volume != Volume::Mut
     }
 
     /// Kite's clip for `act`.
@@ -399,6 +467,9 @@ pub struct Input {
     /// +0x2b1): the search's buttons.
     pub push: u32,
     pub pow_r: u8,
+    /// Not the game's: what a rule has the Grunty look for as Triangle is
+    /// pushed on this frame.
+    pub search: Option<Sought>,
 }
 
 /// The Flag Race's handling of the Grunty ridden (MUT gcmn race object
@@ -596,9 +667,11 @@ pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals,
     }
     r.flags = (r.flags & !flag::PAUSE) | u8::from(input.pause);
     r.move_pos = VF0;
-    // Japan's Vols. 1 and 2: it stands while Kite looks about from its
-    // back.
-    if t.volume.early() && w.camera_type() == 1 {
+    // A search is a rule's here ([`Input::search`]). Japan's Vols. 1 and 2:
+    // it stands while Kite looks about from its back.
+    if r.seek.lead != 0 {
+        seek_move(t, r, w, input, rng);
+    } else if t.volume.early() && w.camera_type() == 1 {
         r.move_ease = VF0;
     } else {
         control_move(t, r, w, input, rng);
@@ -659,6 +732,7 @@ pub fn main(r: &mut Ride, w: &mut dyn RideWorld, input: &Input, g: &mut Globals,
     r.char_set_transparency = tr;
     r.transparency = w.draw(r.pos, r.char_set_transparency);
     draw_pg(r, w, input);
+    open_chat(r, w, input);
     r.cycle = r.cycle.wrapping_add(1);
 }
 
@@ -779,6 +853,9 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
     if volume.after_inf() {
         return control_move_later(t, r, w, input, rng);
     }
+    if seek_starts(t, r, w, input) {
+        return 0;
+    }
     let mut s0 = (i32::from(geom::rad2deg(add(PI, r.rot[2]))) - 32768) as i16;
     let mut power = pad_lever_power(from_int(i32::from(input.pad.pow_l)));
     if r.flags & flag::PAUSE != 0 {
@@ -786,6 +863,7 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
     }
     r.now_speed = 0;
     if geom::eq(power, 0) {
+        r.seek.stood(r.flags);
         r.flags &= !flag::MOVE;
         r.move_pos[0] = 0;
         r.move_pos[1] = 0;
@@ -845,13 +923,85 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
         r.move_ease[1] = add(r.move_ease[1], mul(EASE_ON, sub(r.move_pos[1], r.move_ease[1])));
         r.move_pos[0] = r.move_ease[0];
         r.move_pos[1] = r.move_ease[1];
+        r.seek.leant(r.flags);
     }
     // Japan's Vols. 1 and 2 put the heading through the degrees every
     // frame.
     if volume.early() || w.camera_type() != 1 && !geom::eq(power, 0) {
         r.rot[2] = geom::deg2rad(s0);
     }
-    1
+    i32::from(!seek_again(t, r, w, input))
+}
+
+impl Seek {
+    /// A frame standing, and one leaning, of a ride with these flags: from
+    /// 40 frames after the stick is let go it sniffs again.
+    fn stood(&mut self, flags: u8) {
+        if flags & flag::SEEK != 0 {
+            self.idle -= 1;
+        }
+    }
+
+    fn leant(&mut self, flags: u8) {
+        if flags & flag::SEEK != 0 {
+            self.idle = 40;
+        }
+    }
+}
+
+/// `ControlMove`'s first part from Outbreak on (OUT gcmn 0x00529834;
+/// Mutation has none), and wherever a rule starts a search: Triangle in a
+/// field with none going. True: something found, and the stick left for this
+/// frame.
+fn seek_starts(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) -> bool {
+    let triangle = input.push & TRIANGLE != 0;
+    if input.area != 1 || r.flags & flag::SEEK != 0 || !triangle || !(t.searches() || input.search.is_some()) {
+        return false;
+    }
+    if input.search.is_some() || r.seek.sought.is_some() {
+        let ty = input.search.map_or(t.search().kind(r.kind).0, |s| s as i32);
+        r.seek.sought = input.search;
+        r.seek.range = t.search().ranges.get(ty as usize).copied().unwrap_or(0);
+    }
+    if !r.later {
+        // The balloon over it needs it on the command list, where the later
+        // constructor puts it.
+        w.out(Out::EntryCmnd);
+    }
+    if seek(t, r, w, input) == 0 {
+        say(t, r, w, Say::None, None);
+        return false;
+    }
+    r.flags |= flag::SEEK;
+    r.seek = Seek { lead: 40, idle: 0, hold: 20, ..r.seek };
+    say(t, r, w, Say::Found, r.seek.name);
+    true
+}
+
+/// `ControlMove`'s last part (MUT gcmn 0x0052f0a0) in a field with the
+/// search going: standing long enough, it sniffs again; Triangle calls it
+/// off. True: the stick left for this frame.
+fn seek_again(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) -> bool {
+    if input.area != 1 {
+        return false;
+    }
+    if r.flags & flag::SEEK != 0 && r.seek.idle <= 0 {
+        if seek(t, r, w, input) != 0 {
+            r.seek = Seek { lead: 1, idle: 0, hold: 20, ..r.seek };
+            say(t, r, w, Say::Found, r.seek.name);
+            return true;
+        }
+        r.flags &= !flag::SEEK;
+        say(t, r, w, Say::None, None);
+    }
+    if r.flags & flag::SEEK != 0 && input.push & TRIANGLE != 0 {
+        r.flags &= !flag::SEEK;
+        r.seek.lead = 0;
+        r.seek.idle = 0;
+        say(t, r, w, Say::Cancel, None);
+        return true;
+    }
+    false
 }
 
 /// Mutation's `ccPucciguso::ControlMove()` (MUT gcmn 0x0052e970), the
@@ -864,17 +1014,8 @@ pub fn control_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: 
 /// calls it off, and but for America's Mutation also starts it.
 fn control_move_later(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input, rng: &mut dyn Rng) -> i32 {
     let volume = t.volume;
-    let field = input.area == 1;
-    let triangle = input.push & TRIANGLE != 0;
-    if volume != Volume::Mut && field && r.flags & flag::SEEK == 0 && triangle {
-        // OUT gcmn 0x00529834: the start (Mutation has none).
-        if seek(t, r, w, input) != 0 {
-            r.flags |= flag::SEEK;
-            r.seek = Seek { lead: 40, idle: 0, hold: 20, ..r.seek };
-            say(t, r, w, Say::Found, r.seek.name);
-            return 0;
-        }
-        say(t, r, w, Say::None, None);
+    if seek_starts(t, r, w, input) {
+        return 0;
     }
     let town = input.area == 0;
     let race = input.race.unwrap_or_default();
@@ -884,9 +1025,7 @@ fn control_move_later(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input
         power = 0;
     }
     if geom::eq(power, 0) {
-        if r.flags & flag::SEEK != 0 {
-            r.seek.idle -= 1;
-        }
+        r.seek.stood(r.flags);
         r.flags &= !flag::MOVE;
         let ease = if town { race.ease_off } else { EASE_OFF };
         r.move_pos[0] = 0;
@@ -957,32 +1096,12 @@ fn control_move_later(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input
         r.move_ease[1] = add(r.move_ease[1], mul(ease, sub(r.move_pos[1], r.move_ease[1])));
         r.move_pos[0] = r.move_ease[0];
         r.move_pos[1] = r.move_ease[1];
-        if r.flags & flag::SEEK != 0 {
-            r.seek.idle = 40;
-        }
+        r.seek.leant(r.flags);
     }
     if w.camera_type() != 1 {
         r.rot[2] = geom::deg2rad(s0);
     }
-    // MUT gcmn 0x0052f0a0: standing long enough, it sniffs again; Triangle
-    // calls the search off.
-    if field && r.flags & flag::SEEK != 0 && r.seek.idle <= 0 {
-        if seek(t, r, w, input) != 0 {
-            r.seek = Seek { lead: 1, idle: 0, hold: 20, ..r.seek };
-            say(t, r, w, Say::Found, r.seek.name);
-            return 0;
-        }
-        r.flags &= !flag::SEEK;
-        say(t, r, w, Say::None, None);
-    }
-    if field && r.flags & flag::SEEK != 0 && triangle {
-        r.flags &= !flag::SEEK;
-        r.seek.lead = 0;
-        r.seek.idle = 0;
-        say(t, r, w, Say::Cancel, None);
-        return 0;
-    }
-    1
+    i32::from(!seek_again(t, r, w, input))
 }
 
 /// MUT gcmn 0x0052f250: the Grunty leads (`Main` calls it for
@@ -1064,10 +1183,9 @@ pub fn seek_move(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &In
 /// 0x0052f9d0 the dungeon, 0x0052faa0 portals). It sets the target and the
 /// name and answers -1 within 100 of the range, 1 farther, 0 for none.
 pub fn seek(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) -> i32 {
-    let Some(st) = t.seek.as_ref() else { return 0 };
     let near = add(K100, r.seek.range);
-    match st.kind(r.kind).0 {
-        SEEK_DUNGEON => {
+    match r.seek.sought.or_else(|| t.looks_for(r.kind)) {
+        Some(Sought::Dungeon) => {
             let (area, pos) = w.dungeon();
             if NO_DUNGEON.contains(&area) {
                 return 0;
@@ -1077,11 +1195,11 @@ pub fn seek(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) 
             let d = geom::length_on(t.volume, w.w2p(pos));
             if lt(d, near) { -1 } else { 1 }
         }
-        ty @ (SEEK_FOOD | SEEK_PORTAL) => {
-            let list = if ty == SEEK_FOOD { SeekList::Gimmicks } else { SeekList::Circles };
+        Some(what @ (Sought::Food | Sought::Portal)) => {
+            let list = if what == Sought::Food { SeekList::Gimmicks } else { SeekList::Circles };
             let mut best: Option<(SeekEntry, F)> = None;
             for e in w.seek_list(list) {
-                let food = ty != SEEK_FOOD || e.ty & FOOD_TYPE != 0;
+                let food = what != Sought::Food || e.ty & FOOD_TYPE != 0;
                 if !food || (input.area == 2 && !e.active) || e.going {
                     continue;
                 }
@@ -1099,7 +1217,7 @@ pub fn seek(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) 
             r.seek.name = e.name;
             if lt(d, near) { -1 } else { 1 }
         }
-        _ => 0,
+        None => 0,
     }
 }
 
@@ -1108,7 +1226,8 @@ pub fn seek(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, input: &Input) 
 /// line set waiting ([`flag::CHAT`]). No table holds a `#` before anything
 /// but `a`, on which the game's copy would not move on.
 fn say(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, what: Say, name: Option<&'static str>) {
-    let line = t.seek.as_ref().map_or("", |s| s.line(what, r.kind)).as_bytes();
+    let tables = t.search();
+    let line = encode(tables.line(what, tables.speaker(r.kind, r.seek.sought)));
     let mut out = [0u8; CHAT_LEN];
     let (mut n, mut i) = (0, 0);
     let mut put = |b: u8, n: &mut usize| {
@@ -1119,7 +1238,7 @@ fn say(t: &RideTables, r: &mut Ride, w: &mut dyn RideWorld, what: Say, name: Opt
     };
     while let Some(&c) = line.get(i) {
         if c == b'#' && line.get(i + 1) == Some(&b'a') {
-            let who = name.map_or_else(|| w.kite_name(), |s| s.as_bytes().to_vec());
+            let who = name.map_or_else(|| w.kite_name(), encode);
             who.iter().take_while(|&&b| b != 0).for_each(|&b| put(b, &mut n));
             i += 2;
         } else {

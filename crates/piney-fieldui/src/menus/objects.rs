@@ -9,7 +9,7 @@
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_OK};
-use crate::menus::getitem::{area_item, sleep_others};
+use crate::menus::getitem::{area_item, sleep_others, stop};
 use crate::menus::system::push_msg_requests;
 use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::{colon, dec2sjis};
@@ -164,9 +164,7 @@ pub fn item_obj_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         return Flow::Done;
     }
     if m.proccess == 4 && waited(m, if x.texts.volume.first() { 26 } else { 16 }) {
-        if m.still == 0 {
-            sleep_others(m, x);
-        }
+        stop(m, x);
         let n = m.item_num;
         m.item_num = area_item(m, x, n, 3);
         return to_get_item(m);
@@ -295,9 +293,7 @@ pub fn virus_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         1 => {
             if waited(m, 21) {
-                if m.still == 0 {
-                    sleep_others(m, x);
-                }
+                stop(m, x);
                 m.proccess += 1;
             }
         }
@@ -326,9 +322,7 @@ pub fn food_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         1 => {
             if waited(m, 21) {
-                if m.still == 0 {
-                    sleep_others(m, x);
-                }
+                stop(m, x);
                 m.proccess += 1;
             }
         }

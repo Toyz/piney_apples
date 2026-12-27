@@ -898,6 +898,10 @@ pub struct Synth {
     noise: [u32; 2],
     reclaim_ok: bool,
     ports: Vec<Port>,
+    /// Ports whose voices play unheard, a recording in their place
+    /// ([`crate::own`]).
+    #[serde(skip)]
+    pub(crate) unheard: [bool; 4],
     /// `sceHSyn_SetOutputMode(0)`: no pan.
     pub mono: bool,
     rng: Rng,
@@ -941,6 +945,7 @@ impl Synth {
             noise: [0; 2],
             reclaim_ok: true,
             ports: (0..4).map(|p| if p == 0 { Port::new(0x40, 16) } else { Port::new(0x10, 32) }).collect(),
+            unheard: [false; 4],
             mono: false,
             rng: Rng(0x02CE_E9D7),
         }
@@ -963,6 +968,16 @@ impl Synth {
     /// `sceHSyn_SetVolume` (0x1bc4): 0..256; voices follow on the next tick.
     pub fn set_volume(&mut self, port: usize, vol: u16) {
         self.ports[port].volume = vol as i64;
+    }
+
+    /// What [`Synth::set_volume`] set.
+    pub fn volume(&self, port: usize) -> i64 {
+        self.ports[port].volume
+    }
+
+    /// The volume a port's voices are played at.
+    fn heard_volume(&self, port: usize) -> i64 {
+        if self.unheard[port] { 0 } else { self.ports[port].volume }
     }
 
     /// MIDI bytes for a port's input buffer, parsed at the next tick.
@@ -1731,7 +1746,7 @@ impl Synth {
         let bit = 1u32 << (v % 24);
         let sp = spec(v);
         let port = self.voices[v].port;
-        let port_volume = self.ports[port].volume;
+        let port_volume = self.heard_volume(port);
         let spu_addr = self.ports[port].bank.as_ref().map_or(0, |b| b.spu_addr);
         let p = self.voices[v].p.as_mut().expect("a pending voice's parameters");
         p.pitch_cache = None;
@@ -1823,7 +1838,7 @@ impl Synth {
                         continue;
                     }
                 }
-                let port_volume = self.ports[self.voices[v].port].volume;
+                let port_volume = self.heard_volume(self.voices[v].port);
                 let sp = spec(v);
                 let Some(p) = self.voices[v].p.as_mut() else { continue };
                 let (pitch, vol) = tick_params(p, port_volume, &mut self.rng);

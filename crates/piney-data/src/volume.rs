@@ -311,6 +311,12 @@ impl Volume {
         self.revision() < Revision::Inf
     }
 
+    /// The Root Towns on the disc, by `game.town`: Quarantine alone has the
+    /// sixth, Lia Fail (`town06`).
+    pub fn root_towns(self) -> i32 {
+        if self.game() == Game::Quarantine { 6 } else { 5 }
+    }
+
     /// Sold in Japan: how its texts are put together and its pages laid out.
     pub fn japan(self) -> bool {
         self.region() == Region::Japan

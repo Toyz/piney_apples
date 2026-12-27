@@ -48,6 +48,7 @@ impl Section {
 pub enum Key {
     Fullscreen,
     Renderer,
+    Rounder,
     RenderScale,
     PictureShape,
     HudScale,
@@ -67,6 +68,8 @@ pub enum Key {
     SeVolume,
     BgmVolume,
     SoundOutput,
+    Sound,
+    ModSounds,
     Voice,
     Vibration,
     ControllerType,
@@ -97,6 +100,8 @@ pub enum Key {
     RewindKey,
     RewindButton,
     MovieText,
+    ModText,
+    AchievementNotices,
     DataDrainMovie,
     TownMap,
     DiscSpeed,
@@ -450,7 +455,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 80] = [
+pub const TABLE: [Setting; 85] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -463,7 +468,6 @@ pub const TABLE: [Setting; 80] = [
     .deck(ON)
     .flags(&[Flag::Set("--fullscreen", ON), Flag::Set("--windowed", OFF)])
     .live(),
-    // Not on the page until the modern one has proved itself.
     Setting::new(
         Key::Renderer,
         "renderer",
@@ -471,10 +475,21 @@ pub const TABLE: [Setting; 80] = [
         Choice { picks: &[pick(0, "Classic"), pick(1, "Modern")], other: Other::AsFirst },
         I(0),
         "Renderer",
-        "What draws the picture: Classic, or Modern, which leaves more of the work to the graphics card.",
+        "What draws the picture: Classic, or Modern, the same picture with more of the work left to the graphics card.",
     )
-    .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])])
-    .hidden(),
+    .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])]),
+    // Not the game's: its triangles are flat.
+    Setting::new(
+        Key::Rounder,
+        "rounder_characters",
+        Section::Display,
+        Switch,
+        OFF,
+        "Rounder characters",
+        "Draw people and monsters with curved surfaces in place of flat ones, so an arm or a face shows fewer corners. Only the Modern renderer does.",
+    )
+    .flags(&[Flag::Set("--rounder-characters", ON)])
+    .live(),
     Setting::new(
         Key::RenderScale,
         "render_scale",
@@ -672,6 +687,30 @@ pub const TABLE: [Setting; 80] = [
         "Stereo, or mono for a single speaker.",
     )
     .saved(offset::OUTPUT, Width::Short),
+    // Not the game's: the PS2 has one way to play its sound.
+    Setting::new(
+        Key::Sound,
+        "sound",
+        Section::Sound,
+        Choice { picks: &[pick(0, "Classic"), pick(1, "Modern")], other: Other::AsFirst },
+        I(0),
+        "Sound quality",
+        "Classic plays as the PS2's sound chip does. Modern keeps the treble the chip takes off, and turns loud music down where the chip cuts it off.",
+    )
+    .flags(&[Flag::Words("--sound", &[("classic", I(0)), ("modern", I(1))])])
+    .live(),
+    // Not the game's: a mod's folder may hold recordings.
+    Setting::new(
+        Key::ModSounds,
+        "mod_sounds",
+        Section::Sound,
+        Switch,
+        ON,
+        "Sounds of mods",
+        "Play the recordings the mods in the mods folder bring in place of the game's own music and voices.",
+    )
+    .flags(&[Flag::Set("--no-mod-sounds", OFF)])
+    .live(),
     Setting::new(
         Key::Voice,
         "voice",
@@ -959,6 +998,29 @@ pub const TABLE: [Setting; 80] = [
         "The text window over the story's movies.",
     )
     .saved(offset::STR_WIN_MODE, Width::Byte),
+    // Not the game's: a mod's folder may hold a translation. The tables and
+    // the scripts are read once a run.
+    Setting::new(
+        Key::ModText,
+        "mod_text",
+        Section::Gameplay,
+        Switch,
+        ON,
+        "Texts of mods",
+        "Show the translations the mods in the mods folder bring in place of the game's own words. A change is seen when the game is started again.",
+    )
+    .flags(&[Flag::Set("--no-mod-text", OFF)]),
+    // Not the game's: the port's achievements (`crate::extra::earned`).
+    Setting::new(
+        Key::AchievementNotices,
+        "achievement_notices",
+        Section::Gameplay,
+        Switch,
+        OFF,
+        "Achievement notices",
+        "Say so at the top left of the picture when an achievement is earned. The Achievements page lists them either way.",
+    )
+    .live(),
     Setting::new(
         Key::DataDrainMovie,
         "data_drain_movie",

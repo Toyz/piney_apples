@@ -283,6 +283,16 @@ impl BankInfo {
         Some(self.offset + self.hd_size + self.sq_sizes[..i].iter().sum::<usize>())
     }
 
+    /// The loading row that places it.
+    pub fn row(&self) -> SqLoad {
+        SqLoad {
+            ofs: self.offset as i32,
+            hd_size: self.hd_size as i32,
+            sq_size: self.sq_sizes.map(|n| n as i32),
+            bd_size: self.table_bd_size as i32,
+        }
+    }
+
     /// `ccSQDataLoadCD` (`SNDBASE.IRX:0x1e44`): the `.bd` starts at the
     /// sector after the `.hd` and the `.sq`s.
     pub fn bd_offset(&self) -> usize {
@@ -491,6 +501,14 @@ impl SndData {
             .ok_or_else(|| crate::Error::NotFound("the common SE bank".into()))?;
         self.load(info)
     }
+}
+
+/// The sum a sound of a player's own is named after (docs/port/sounds.md):
+/// CRC-32, as in a PNG, over the game's sound as it is on the disc.
+pub fn sum(sound: &[u8]) -> u32 {
+    let mut crc = flate2::Crc::new();
+    crc.update(sound);
+    crc.sum()
 }
 
 /// A `BGM.BIN` track's samples: interleaved stereo (L, R) signed 16-bit at

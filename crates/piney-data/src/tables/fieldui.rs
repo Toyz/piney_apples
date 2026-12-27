@@ -17,7 +17,9 @@ pub struct FieldMenuData {
 /// A `menuElementData` row: the list's name, title and data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct FieldMenuElement {
+    #[store(text)]
     pub name: Option<&'static str>,
+    #[store(text)]
     pub title: Option<&'static str>,
     pub data: Option<FieldMenuData>,
 }
@@ -25,16 +27,26 @@ pub struct FieldMenuElement {
 /// The Flag Race's texts: each its pieces (`ccKanjiStrSeparate`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct RaceStr {
+    #[store(lines)]
     pub cost: &'static [&'static str],
+    #[store(lines)]
     pub retry: &'static [&'static str],
+    #[store(lines)]
     pub no_money: &'static [&'static str],
+    #[store(lines)]
     pub select: &'static [&'static str],
+    #[store(lines)]
     pub start: &'static [&'static str],
+    #[store(lines)]
     pub paused: &'static [&'static str],
+    #[store(lines)]
     pub quit: &'static [&'static str],
+    #[store(lines)]
     pub record: &'static [&'static str],
+    #[store(lines)]
     pub rankings: &'static [&'static str],
     pub colon: &'static [&'static str],
+    #[store(lines)]
     pub specs: &'static [&'static str],
     pub stars: &'static [&'static str],
 }
@@ -42,9 +54,13 @@ pub struct RaceStr {
 /// Item List's messages: each its pieces (`ccKanjiStrSeparate`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct ItemListStr {
+    #[store(lines)]
     pub none: &'static [&'static str],
+    #[store(lines)]
     pub bag: &'static [&'static str],
+    #[store(lines)]
     pub haven: &'static [&'static str],
+    #[store(lines)]
     pub count: &'static [&'static str],
 }
 
@@ -66,6 +82,7 @@ pub struct GateRefusal {
 /// A ranking: the racer, the time in frames, the Grunty's `npcTbl` row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct RaceRank {
+    #[store(text)]
     pub name: &'static str,
     pub time: i16,
     pub row: i16,
@@ -88,26 +105,35 @@ pub struct FieldUi {
     /// `menuElementData`: the lists `InitMenuList` fills `menuList` from (89; 93 from Mutation on, its loop's bound).
     pub elements: &'static [FieldMenuElement],
     /// `personalMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub personal_help: &'static [&'static [&'static str]],
     /// `optionMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub option_help: &'static [&'static [&'static str]],
     /// `helpStr`: ": Talk", ": Attack", ... Alike on every volume.
+    #[store(text)]
     pub help: &'static [Option<&'static str>],
     /// The Flag Race's texts (MUT main 0x00353d40).
     pub race_str: RaceStr,
     /// Item List's messages (MUT main 0x00353d70).
     pub item_list_str: ItemListStr,
     /// Item List's page titles by group, a piece a page (MUT main 0x00353d80).
+    #[store(text)]
     pub item_list_tags: &'static [&'static [&'static str]],
     /// `deadInfo` Alike on every volume.
+    #[store(text)]
     pub dead_info: &'static str,
     /// `newMailStr` Alike on every volume.
+    #[store(text)]
     pub new_mail: &'static str,
     /// `kyviaStatusStr`: eight pieces. Alike on every volume.
+    #[store(text)]
     pub kyvia_status: &'static [&'static str],
     /// The Flag Race's pause: Continue, Quit, in columns of 16.
+    #[store(text)]
     pub race_pause: &'static str,
     /// Item List's groups, in columns of 16.
+    #[store(text)]
     pub item_list_rows: &'static str,
     /// `cheatHpStr`: the digits for 5-digit HP. Alike on every volume.
     pub cheat_hp: &'static str,
@@ -116,120 +142,172 @@ pub struct FieldUi {
     /// `menuFaceCcsList`: per `charTbl` row, then Kite before the bracelet.
     pub faces: &'static [MenuFace],
     /// `skillMenuTag`: the pages' tabs. Alike on every volume.
+    #[store(text)]
     pub skill_tags: &'static [&'static str],
     /// `itemMenuTag` Alike on every volume.
+    #[store(text)]
     pub item_tags: &'static [&'static str],
     /// `skillMenuHelp`: from Outbreak a fourth, Quarantine's word for a barred Data Drain.
+    #[store(lines)]
     pub skill_help: &'static [&'static [&'static str]],
     /// `itemMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub item_help: &'static [&'static [&'static str]],
     /// `targetMenuInfo` Alike on every volume.
+    #[store(text)]
     pub target_info: &'static [&'static str],
     /// `targetMenuWarn` Alike on every volume.
+    #[store(text)]
     pub target_warn: &'static str,
     /// `targetMenuDrainWarn`
+    #[store(lines)]
     pub target_drain_warn: &'static [&'static str],
     /// `virusCol`: the bracelet gauge's two colour pairs by `erosion / 17`. Alike on every volume.
     pub virus_col: &'static [[i32; 12]],
     /// `chatMenuTag` Alike on every volume.
+    #[store(text)]
     pub chat_tags: &'static [&'static str],
     /// `chatMenuStr`: the orders. Alike on every volume.
+    #[store(text)]
     pub chat_str: &'static [&'static str],
     /// `chatActionStr`'s pieces. Alike on every volume.
+    #[store(text)]
     pub chat_action: &'static [&'static str],
     /// `chatMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub chat_help: &'static [&'static [&'static str]],
     /// `chatMenuWarn`: the orders' refusals. Alike on every volume.
+    #[store(lines)]
     pub chat_warn: &'static [Option<&'static [&'static str]>],
     /// `partyMenuWarn`
+    #[store(lines)]
     pub party_warn: &'static [&'static [&'static str]],
     /// `btInChatAct`: the orders' command numbers. Alike on every volume.
     pub bt_chat_act: &'static [i32],
     /// `townChatAct` Alike on every volume.
     pub town_chat_act: &'static [i32],
     /// `gateMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub gate_help: &'static [&'static [&'static str]],
     /// `gtNewInfo` Alike on every volume.
+    #[store(lines)]
     pub gt_new_info: &'static [&'static [&'static str]],
     /// `gtNewStr1`: the attributes and parts. Alike on every volume.
+    #[store(text)]
     pub gt_new_str1: &'static [Option<&'static str>],
     /// `gtTownMenuHelp`
+    #[store(lines)]
     pub gt_town_help: &'static [&'static [&'static str]],
     /// `gateWordListMsg`: each story area's note in the Word List.
+    #[store(lines)]
     pub gate_word_list_msg: &'static [Option<&'static [&'static str]>],
     /// `gtMenuInfo`: "Warp to". Alike on every volume.
+    #[store(text)]
     pub gt_menu_info: &'static str,
     /// `gtNewStr0`'s pieces. Alike on every volume.
+    #[store(text)]
     pub gt_new_str0: &'static [&'static str],
     /// `gtTownMenuStr`: the servers. Alike on every volume.
+    #[store(text)]
     pub gt_town_str: &'static [&'static str],
     /// `serverStr`: the servers' symbols. Alike on every volume.
     pub server_str: &'static [&'static str],
     /// `gtTownMenuWarn` Alike on every volume.
+    #[store(text)]
     pub gt_town_warn: &'static str,
     /// `gtListMenuWarn` Alike on every volume.
+    #[store(text)]
     pub gt_list_warn: &'static str,
     /// The Area Information row. Alike on every volume.
+    #[store(text)]
     pub gt_area_info: &'static str,
     /// `ccGetGtNewColor`'s colours. Alike on every volume.
     pub gt_new_colours: &'static [i32],
     /// From Mutation on, the story areas the gate refuses while the bracelet is off, and Kite's line (None on Infection).
     pub gate_refusal: Option<GateRefusal>,
     /// `statusMenuStr`: the Status page's labels. Alike on every volume.
+    #[store(text)]
     pub status_menu: &'static [&'static str],
     /// `statusClassStr`: the classes. Alike on every volume.
+    #[store(text)]
     pub status_class: &'static [&'static str],
     /// `partyInMenuInfo`
+    #[store(lines)]
     pub party_in_info: &'static [&'static [&'static str]],
     /// `getItemMenuStr`'s lines. Alike on every volume.
+    #[store(text)]
     pub get_item_str: &'static [&'static str],
     /// `getTrapMenuStr`: TrapBoxMenu's lines. Alike on every volume.
+    #[store(text)]
     pub trap_menu: &'static [&'static str],
     /// `trapDischargeStr` Alike on every volume.
+    #[store(text)]
     pub trap_discharge: &'static str,
     /// `showMapInfo` Alike on every volume.
+    #[store(text)]
     pub show_map: &'static str,
     /// `statusUpStr`: "increased by ", "decreased by ", then the stats' names.
+    #[store(text)]
     pub status_up: &'static [&'static str],
     /// `installWarnStr` Alike on every volume.
+    #[store(lines)]
     pub install_warn: &'static [&'static str],
     /// `epitaphStr0X`'s first piece. Alike on every volume.
+    #[store(text)]
     pub epitaph_unknown: &'static str,
     /// `epitaphStr00`: item 42's pages. Alike on every volume.
+    #[store(lines)]
     pub epitaph_00: &'static [&'static [&'static str]],
     /// `epitaphStr00p`
+    #[store(lines)]
     pub epitaph_00p: &'static [&'static [&'static str]],
     /// `epitaphStr01`: item 43's.
+    #[store(lines)]
     pub epitaph_01: &'static [&'static [&'static str]],
     /// `epitaphStr01p`
+    #[store(lines)]
     pub epitaph_01p: &'static [&'static [&'static str]],
     /// `epitaphStr02`: item 44's.
+    #[store(lines)]
     pub epitaph_02: &'static [&'static [&'static str]],
     /// `epitaphStr02p`
+    #[store(lines)]
     pub epitaph_02p: &'static [&'static [&'static str]],
     /// `epitaphStr03`: item 45's.
+    #[store(lines)]
     pub epitaph_03: &'static [&'static [&'static str]],
     /// `epitaphStr03p`
+    #[store(lines)]
     pub epitaph_03p: &'static [&'static [&'static str]],
     /// `epitaphStr04`: item 46's.
+    #[store(lines)]
     pub epitaph_04: &'static [&'static [&'static str]],
     /// `epitaphStr04p`
+    #[store(lines)]
     pub epitaph_04p: &'static [&'static [&'static str]],
     /// `epitaphStr10`: item 48's. Alike on every volume.
+    #[store(lines)]
     pub epitaph_10: &'static [&'static [&'static str]],
     /// `epitaphStr10p`
+    #[store(lines)]
     pub epitaph_10p: &'static [&'static [&'static str]],
     /// `epitaphStr11`: item 68's.
+    #[store(lines)]
     pub epitaph_11: &'static [&'static [&'static str]],
     /// `epitaphStr11p`
+    #[store(lines)]
     pub epitaph_11p: &'static [&'static [&'static str]],
     /// `epitaphStrM0`: item 287's, both modes.
+    #[store(lines)]
     pub epitaph_m0: &'static [&'static [&'static str]],
     /// `epitaphStrM1`: item 288's.
+    #[store(lines)]
     pub epitaph_m1: &'static [&'static [&'static str]],
     /// `epitaphStrM2`: item 289's.
+    #[store(lines)]
     pub epitaph_m2: &'static [&'static [&'static str]],
     /// `epitaphStrM3`: item 290's.
+    #[store(lines)]
     pub epitaph_m3: &'static [&'static [&'static str]],
     /// `ItemBoxList`: 130 item codes by server * 6 + element. Alike on every volume.
     pub item_box_list: &'static [&'static [i32]],
@@ -244,36 +322,50 @@ pub struct FieldUi {
     /// `idolSubItemList` by server.
     pub idol_sub_item_list: &'static [&'static [i32]],
     /// `recordMenuStr`: "slot 1", "slot 2", "Unused", "Data", "MEMORY CARD". Alike on every volume.
+    #[store(text)]
     pub record_str: &'static [&'static str],
     /// `impItemMenuTag`: Key Items' four tabs. Alike on every volume.
+    #[store(text)]
     pub imp_tags: &'static [&'static str],
     /// `puccigusoCallWarnStr` Alike on every volume.
+    #[store(lines)]
     pub grunty_warn: &'static [&'static str],
     /// From Mutation, the help over the Grunty Flute's list of Grunties.
+    #[store(lines)]
     pub grunty_select: Option<&'static [&'static str]>,
     /// `shopStr`'s first line: the count window's labels. Alike on every volume.
+    #[store(text)]
     pub shop_str: &'static str,
     /// `inBattleMenuWarn` Alike on every volume.
+    #[store(text)]
     pub in_battle_warn: &'static str,
     /// `gateoutMenuInfo` Alike on every volume.
+    #[store(text)]
     pub gateout_info: &'static str,
     /// `logoutMenuInfo` Alike on every volume.
+    #[store(text)]
     pub logout_info: &'static str,
     /// `statusMenuHelp`: three lines for each cell of the Status grid, 15 rows a column.
+    #[store(lines)]
     pub status_help: &'static [&'static [&'static str]],
     /// `statusBeffStr`: each added effect's help (lines 0-2) and name (line 3). Alike on every volume.
+    #[store(lines)]
     pub status_beff: &'static [&'static [&'static str]],
     /// `equipChangeStr`: each page's four labels, 16 characters each. Alike on every volume.
+    #[store(text)]
     pub equip_change: &'static [&'static str],
     /// `equipMenuWarn`: the refusals. Alike on every volume.
+    #[store(lines)]
     pub equip_warn: &'static [&'static [&'static str]],
     /// `addItemCategoryTbl`: the order `AddItem` sorts a list in, (category, rows) pairs.
     pub category_order: &'static [[i16; 2]],
     /// `spcMsgTbl`: where each member's line tables are, the pointers `SetSpcBaseMsg` stores in the save.
     pub spc_msg_tbl: &'static [u32],
     /// `partyMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub party_help: &'static [&'static [&'static str]],
     /// `partyOutMenuInfo` Alike on every volume.
+    #[store(lines)]
     pub party_out_info: &'static [&'static [&'static str]],
     /// A party message table, a record a member.
     pub spc_msg0: &'static [Option<EvMsgData>],
@@ -288,6 +380,7 @@ pub struct FieldUi {
     /// A party message table, a record a member.
     pub spc_msg5: &'static [Option<EvMsgData>],
     /// `datadrainDemoMenuInfo`
+    #[store(lines)]
     pub drain_demo_info: &'static [&'static [&'static str]],
     /// The Controller picture's file. Alike on every volume.
     pub control_file: &'static str,
@@ -296,36 +389,50 @@ pub struct FieldUi {
     /// `timeIdolItem`: the items for the places gained. Alike on every volume.
     pub time_idol_item: &'static [i32],
     /// `getSkillMenuStr`'s first piece. Alike on every volume.
+    #[store(text)]
     pub get_skill: &'static str,
     /// `timeIdolMenuStr`
+    #[store(text)]
     pub time_idol_str: &'static [&'static str],
     /// `timeIdolMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub time_idol_help: &'static [&'static [&'static str]],
     /// `fountainMenuHelp`
+    #[store(lines)]
     pub fountain_help: &'static [&'static [&'static str]],
     /// `fountainMenuStr` Alike on every volume.
+    #[store(text)]
     pub fountain_answers: &'static str,
     /// `fountainNameStr` Alike on every volume.
+    #[store(text)]
     pub fountain_names: &'static [&'static str],
     /// The fountains' elements: 80 each, by fountain.
     pub fe_tbl: &'static [&'static [i16]],
     /// `f_limitTbl`: how many count, by server (+ 10 from level 4, + 5 for category 2). Alike on every volume.
     pub f_limit: &'static [i16],
     /// `tpcTalkStr`: the pieces of a trading PC's offer, two and in Japan three. Alike on every volume.
+    #[store(text)]
     pub tpc_talk: &'static [&'static str],
     /// `tradeMenuHelp`
+    #[store(lines)]
     pub trade_help: &'static [&'static [&'static str]],
     /// `presentMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub present_help: &'static [&'static [&'static str]],
     /// `tradeMenuStr` Alike on every volume.
+    #[store(text)]
     pub trade_menu_str: &'static str,
     /// `buyMenuHelp`
+    #[store(lines)]
     pub buy_help: &'static [&'static [&'static str]],
     /// `sellMenuHelp`: the count's help, the question. Alike on every volume.
+    #[store(lines)]
     pub sell_help: &'static [&'static [&'static str]],
     /// `itemDepositMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub deposit_help: &'static [&'static [&'static str]],
     /// `itemDrawMenuHelp` Alike on every volume.
+    #[store(lines)]
     pub draw_help: &'static [&'static [&'static str]],
     /// `ItemShopItemList`: the stock by server.
     pub item_shop: &'static [&'static [i32]],
@@ -336,14 +443,17 @@ pub struct FieldUi {
     /// `SetPlItemList`'s page table. Alike on every volume.
     pub pl_item_pages: &'static [i32],
     /// `breederMenuStr`: the breeder's rows (from Japan's Vol. 3 on also Flag Race and Rankings).
+    #[store(text)]
     pub breeder_str: &'static [&'static str],
     /// The Flag Race's rankings before the player's, three a town (MUT gcmn 0x006d8610).
     pub race_ranks: &'static [[RaceRank; 3]],
     /// The three Grunties a town's Flag Race offers, with their stars (MUT gcmn 0x006d8670).
     pub race_grunties: &'static [[RaceGrunty; 3]],
     /// `breedingMenuStr`: the status rows. Alike on every volume.
+    #[store(text)]
     pub breeding_str: &'static str,
     /// `breedingMenuHelp`: "There is no food.", then the help. Alike on every volume.
+    #[store(lines)]
     pub breeding_help: &'static [&'static [&'static str]],
     /// `foodTbl`: what each food (key items 26-41) does to a Grunty's six stats. Alike on every volume.
     pub food: &'static [FoodParam],
@@ -390,12 +500,16 @@ pub struct FieldUi {
     /// `ccCheckVoiceGrp(id)`: ids 141-157's voice groups (its jump table's `li $v0, n`), -1 none. Alike on every volume.
     pub voice_groups: &'static [i32],
     /// `gtHackInfo` Alike on every volume.
+    #[store(lines)]
     pub hack_info: &'static [&'static str],
     /// `gtHackStr` Alike on every volume.
+    #[store(text)]
     pub hack_bar: &'static str,
     /// `dataDrainWarn`: 34 pieces.
+    #[store(text)]
     pub drain_warn: &'static [&'static str],
     /// `dataDrainEvolutionStr` Alike on every volume.
+    #[store(lines)]
     pub drain_evolution: &'static [&'static [&'static str]],
 }
 

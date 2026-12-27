@@ -114,7 +114,7 @@ impl Session {
                 }
             };
             let t = piney_data::tables::game::of(volume).pause_texts;
-            self.pause_font = Some((font, [t[0].as_bytes().to_vec(), t[1].as_bytes().to_vec()]));
+            self.pause_font = Some((font, [t[0], t[1]].map(piney_data::tables::sjis::encode)));
         }
         self.pause_font.as_ref()
     }

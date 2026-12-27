@@ -34,6 +34,13 @@ pub(super) fn sentence_end(s: &str) -> String {
     if s.ends_with('.') { s.to_string() } else { format!("{s}.") }
 }
 
+/// A rule's line. A mod's cheat says that it is one: the bundled ones stand
+/// under their own heading.
+fn rule_line(i: u8, m: &Manifest) -> String {
+    let bundled = usize::from(i) < piney_rules::bundled::ALL.len();
+    sentence(m.about) + if m.cheat && !bundled { " A cheat." } else { "" }
+}
+
 impl Launcher {
     /// The page's blocks, top to bottom.
     pub(super) fn rules_blocks(&self) -> Vec<Block> {
@@ -45,7 +52,10 @@ impl Launcher {
             let own = all[i].settings.len().min(usize::from(u8::MAX));
             b.extend((0..own as u8).map(|j| Block::RuleSetting(place, j)));
         };
-        (0..piney_rules::bundled::ALL.len()).for_each(|i| rule(&mut b, i));
+        let (cheats, rules): (Vec<_>, Vec<_>) = (0..piney_rules::bundled::ALL.len()).partition(|i| all[*i].cheat);
+        rules.into_iter().for_each(|i| rule(&mut b, i));
+        b.push(Block::Cheats);
+        cheats.into_iter().for_each(|i| rule(&mut b, i));
         b.push(Block::Mods);
         for (n, m) in (0..=u8::MAX).zip(piney_mods::loaded()) {
             b.push(Block::Mod(n));
@@ -159,7 +169,7 @@ impl Launcher {
             (Some(text), _) => (text, theme::muted_light()),
             (None, Some(b)) => (b.text.clone(), if b.tone == Tone::Bad { theme::warn() } else { theme::muted_light() }),
             (None, None) => {
-                let text = "Rules and textures made by players. A mod put into the mods folder is read when piney apples starts.";
+                let text = "Rules, textures, sounds and translations made by players. A mod put into the mods folder is read when piney apples starts.";
                 (text.to_string(), theme::muted_light())
             }
         };
@@ -196,7 +206,7 @@ impl Launcher {
         let Some(m) = manifest(i) else { return panel().into_any_element() };
         let on = self.options.rules.is_on(m);
         let control = self.switch(Target::Rule(i), on, self.game_free(), cx);
-        self.row(Some(Target::Rule(i)), m.name, &sentence(m.about), control)
+        self.row(Some(Target::Rule(i)), m.name, &rule_line(i, m), control)
     }
 
     /// One of a rule's own settings, set in under its row; quiet while the
@@ -245,6 +255,21 @@ impl Launcher {
     }
 }
 
+/// The heading over the bundled rules that are cheats.
+pub(super) fn cheats_heading() -> AnyElement {
+    let text = "These make the game easier, or harder, than it was made to be.";
+    div()
+        .flex()
+        .flex_col()
+        .gap_0p5()
+        .mt_5()
+        .px_1()
+        .pb_2()
+        .child(widgets::heading("Cheats"))
+        .child(div().text_size(px(14.)).text_color(theme::muted_light()).child(text))
+        .into_any_element()
+}
+
 /// A mod over its rules: its name and version, who made it, its line; or
 /// why it is not loaded.
 pub(super) fn mod_row(i: u8) -> AnyElement {
@@ -275,6 +300,14 @@ pub(super) fn mod_row(i: u8) -> AnyElement {
             let where_set = "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).";
             d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
         })
+        .when(m.sounds.is_some(), |d| {
+            let where_set = "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound).";
+            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
+        })
+        .when(m.text.is_some(), |d| {
+            let where_set = "Brings a translation, shown while Texts of mods is on (Settings, Gameplay).";
+            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
+        })
         .into_any_element()
 }
 
@@ -290,7 +323,8 @@ mod tests {
             let s = sentence(m.about);
             assert!(s.starts_with(|c: char| c.is_uppercase()) && s.ends_with('.'), "{s}");
             for s in m.settings {
-                assert!(s.label.starts_with(|c: char| c.is_uppercase()) && !s.help.is_empty(), "{}: {s:?}", m.id);
+                // A skill's name may begin with a number (2128 Drain).
+                assert!(!s.label.starts_with(char::is_lowercase) && !s.help.is_empty(), "{}: {s:?}", m.id);
             }
         }
         assert_eq!(sentence("done."), "Done.");

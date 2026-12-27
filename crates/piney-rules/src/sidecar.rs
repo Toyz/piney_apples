@@ -1,8 +1,8 @@
 //! The rules' sidecar beside a card's slot file: `dhdataNN.rules`, JSON,
 //! the blake3 hash of the slot file it was written beside and each rule's
-//! saved state and mails by id. One file per slot for every rule: one hash
-//! check, one file for an import, a backup, the save editor and its undo
-//! to carry. A load takes it only when the hash is the slot's, so a slot
+//! saved state and mails by id, and what Elf's Haven has beside the save
+//! ([`crate::haven`]). One file per slot for every rule: one hash check, one
+//! file for an import, a backup, the save editor and its undo to carry. A load takes it only when the hash is the slot's, so a slot
 //! written since by anything else (another program, a copy of the slot
 //! alone) is not given another save's rules. 0.1.13 wrote the no-cheese
 //! mode's own, `dhdataNN.nocheese`: read still, migrated on the next save.
@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::book::{Json, State};
+use crate::haven::Beside;
 use crate::mail::PortMail;
 
 /// The sidecar's extension.
@@ -62,6 +63,8 @@ struct File {
     format: u32,
     slot: String,
     rules: BTreeMap<String, Kept>,
+    #[serde(default, skip_serializing_if = "Beside::is_empty")]
+    haven: Beside,
 }
 
 /// 0.1.13's: its dungeons are the Dungeons remember rule's memory.
@@ -76,8 +79,9 @@ fn hash(slot: &[u8]) -> String {
     blake3::hash(slot).to_hex().to_string()
 }
 
-/// The sidecar for the slot file `slot` of the rules' states `kept`.
-pub fn write(kept: &BTreeMap<&str, &State>, slot: &[u8]) -> Vec<u8> {
+/// The sidecar for the slot file `slot` of the rules' states `kept` and what
+/// Elf's Haven has beside the save.
+pub fn write(kept: &BTreeMap<&str, &State>, haven: &Beside, slot: &[u8]) -> Vec<u8> {
     let rules = kept
         .iter()
         .map(|(id, s)| {
@@ -85,15 +89,17 @@ pub fn write(kept: &BTreeMap<&str, &State>, slot: &[u8]) -> Vec<u8> {
             (id.to_string(), Kept { saved: saved.value(), mails: mails.to_vec() })
         })
         .collect();
-    pretty(&File { format: FORMAT, slot: hash(slot), rules })
+    pretty(&File { format: FORMAT, slot: hash(slot), rules, haven: haven.clone() })
 }
 
 /// What a sidecar found beside the slot file `slot` gives: the rules'
-/// states (from a `.rules`) or 0.1.13's dungeons (from a `.nocheese`).
+/// states and the Haven's (from a `.rules`) or 0.1.13's dungeons (from a
+/// `.nocheese`).
 /// None when it was written beside other bytes or is no sidecar.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Read {
     pub states: BTreeMap<String, State>,
+    pub beside: Beside,
     pub no_cheese: Option<serde_json::Value>,
 }
 
@@ -107,13 +113,14 @@ pub fn read(side: &Side, slot: &[u8]) -> Option<Read> {
                     .into_iter()
                     .map(|(id, k)| (id, State::of_kept(Json::of_value(&k.saved), k.mails)))
                     .collect(),
+                beside: f.haven,
                 no_cheese: None,
             })
         }
         Side::NoCheese(b) => {
             let f: Legacy = serde_json::from_slice(b).ok()?;
             (f.format == LEGACY_FORMAT && f.slot == hash(slot))
-                .then(|| Read { states: BTreeMap::new(), no_cheese: Some(f.dungeons) })
+                .then(|| Read { no_cheese: Some(f.dungeons), ..Read::default() })
         }
     }
 }
@@ -162,13 +169,17 @@ mod tests {
         s.set_saved(&vec![1, 2, 3]);
         let kept = BTreeMap::from([("dungeons_remember", &s)]);
         let (slot, other) = (vec![1u8; 64], vec![2u8; 64]);
-        let side = Side::Rules(write(&kept, &slot));
+        let bare = write(&kept, &Beside::default(), &slot);
+        assert!(!String::from_utf8(bare).unwrap().contains("haven"), "as before without anything beside the save");
+        let haven: Beside = serde_json::from_str(r#"[{"cat": 1, "id": 7, "count": 2}]"#).unwrap();
+        let side = Side::Rules(write(&kept, &haven, &slot));
         let got = read(&side, &slot).expect("its slot's");
+        assert_eq!(got.beside, haven);
         assert_eq!(got.states["dungeons_remember"].saved::<Vec<i32>>(), [1, 2, 3]);
         assert_eq!(read(&side, &other), None, "another slot's bytes");
         assert_eq!(read(&Side::Rules(b"{}".to_vec()), &slot), None, "no sidecar");
         let moved = restamp(&side, &slot, &other).unwrap();
-        assert!(read(&moved, &other).is_some() && read(&moved, &slot).is_none());
+        assert!(read(&moved, &other).is_some_and(|r| r.beside == haven) && read(&moved, &slot).is_none());
         assert_eq!(restamp(&side, &other, &slot), None);
     }
 

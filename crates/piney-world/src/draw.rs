@@ -135,6 +135,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             alpha: t,
             alpha_ref: (f32::from(mm.aref) * t) as u8,
             wrap: if mm.tex_flag & TEX_FLAG_CLAMP != 0 { Wrap::Clamp } else { Wrap::Repeat },
+            uv_half: [false; 2],
             uv_row: mm.material.and_then(|m| d.rows.get(&m).copied()).unwrap_or([0, 0]),
         };
         if translucent { sorted.push(draw) } else { opaque.push(draw) }

@@ -18,11 +18,13 @@ pub mod settings;
 mod sound;
 mod town_bench;
 
+use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
-    catch_up, console, convert, dvd, export, fast, fullscreen, logging, padlog, quit, rewind, states, webp,
+    catch_up, console, convert, dvd, earned, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states,
+    texts, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
@@ -31,6 +33,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_input::{Buttons, Pad, Raw};
 use piney_render::{Assets, Gpu, Pcrtc, Presenter, Renderer};
+use piney_sound::own::Recordings;
 use piney_world::area::SceneTarget;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -149,6 +152,8 @@ struct App {
     states: states::Slots,
     state_controls: states::Controls,
     notice: Option<(String, Instant)>,
+    /// What the player earns, as it is earned ([`earned`]).
+    earned: Option<std::sync::mpsc::Receiver<piney_achievements::Earned>>,
     /// Rewind: its settings, the states kept, the rewind while it is held
     /// and the state it was let go on.
     rewind: rewind::Config,
@@ -322,6 +327,21 @@ impl App {
                     renderer.set_smooth_far(self.screen.smooth_far);
                 }
             }
+            Key::Rounder => {
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_rounder(self.screen.rounder);
+                }
+            }
+            Key::Sound => {
+                if let Some(audio) = &self.audio {
+                    audio.set_modern(self.run.modern_sound());
+                }
+            }
+            Key::ModSounds => {
+                if let Some(audio) = &self.audio {
+                    audio.set_recordings(recordings(&self.run));
+                }
+            }
             Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_pictures(render::pictures(&self.screen, false));
@@ -485,12 +505,26 @@ impl App {
 
 impl App {
     /// The game's journal (piney-events' `recent.jsonl` in the port's
-    /// folder, which the launcher's Recent tab reads) on a mode that
-    /// raises events.
+    /// folder, which the launcher's Recent tab reads) and the achievements on
+    /// a mode that raises events. A pad log's play earns nothing: it may be
+    /// another player's.
     fn listen(&mut self) {
         let Some(places) = piney_data::home::places().filter(|p| p.root.is_dir()) else { return };
-        if let Some(l) = self.mode.listeners() {
-            l.attach(Box::new(piney_events::journal::Journal::open(places.recent(), self.volume)));
+        let Some(l) = self.mode.listeners() else { return };
+        l.attach(Box::new(piney_events::journal::Journal::open(places.recent(), self.volume)));
+        self.earned = self.replay.is_empty().then(|| earned::attach(l, places.achievements()));
+    }
+
+    /// What was earned since the last redraw: in the log, and on the screen
+    /// for a moment when the setting says so.
+    fn tell_earned(&mut self) {
+        let Some(told) = &self.earned else { return };
+        let new: Vec<_> = told.try_iter().collect();
+        for e in &new {
+            tracing::info!("achievement: {} ({} points)", e.name, e.points);
+        }
+        if let Some(line) = earned::line(&new).filter(|_| self.run.get(Key::AchievementNotices).as_bool()) {
+            self.notice = Some((line, Instant::now()));
         }
     }
 
@@ -512,7 +546,7 @@ impl App {
         // The launcher's sound goes before the game's opens.
         self.audio = None;
         if !self.mute {
-            self.audio = open_audio(&path);
+            self.audio = open_audio(&path, &self.run);
         }
         self.console.set_fonts(console_fonts(&path, &booted.archive));
         self.archive = booted.archive;
@@ -945,6 +979,7 @@ impl App {
             }
             self.deck.history.3.glow_mode = self.deck.glow_mode;
             self.deck.history.3.anchor_mode = self.deck.anchor_mode;
+            self.deck.history.3.ripple = self.deck.ripple;
             let mut frame = self.deck.history.capture(self.deck.snow, self.deck.shadows, || self.mode.step(&self.pad));
             if let (Some(t), Some(trace)) = (begin_step, &mut self.redraw_trace) {
                 trace.stages.step += t.elapsed();
@@ -1038,6 +1073,7 @@ impl App {
                 "native"
             };
         }
+        self.tell_earned();
         self.draw_window(steps, submitted, regular && !pending);
         if measure && let (Some(trace), Some(renderer)) = (&mut self.redraw_trace, &self.renderer) {
             trace.after_draw(renderer.as_ref());
@@ -1096,7 +1132,7 @@ impl App {
                 && let Some((old, _)) = self.undrawn.pair()
             {
                 let started = Instant::now();
-                self.deck.history.3.shadow = self.deck.history.5.apply(old, mid);
+                self.deck.history.3.shadow = self.deck.history.5.sample(old, mid, self.deck.ripple);
                 self.deck.history.3.shadow_us = started.elapsed().as_micros() as u64;
             }
             if let (Some(t), Some(trace)) = (begin, &mut self.redraw_trace) {
@@ -1225,6 +1261,7 @@ impl App {
                 let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
                 renderer.set_scale(self.screen.render_scale);
                 renderer.set_smooth_far(self.screen.smooth_far);
+                renderer.set_rounder(self.screen.rounder);
                 renderer.set_pictures(render::pictures(&self.screen, false));
             }
         }
@@ -1816,10 +1853,35 @@ fn boot(o: &Options) -> Result<Booted, String> {
     Ok(Booted { archive, volume, mode })
 }
 
-/// The sound for the disc at `path`, or None (said why).
-fn open_audio(path: &std::path::Path) -> Option<Audio> {
+/// The mods' texts from here on, for a run that takes them.
+fn use_texts(run: &settings::Settings) {
+    let mods = piney_mods::loaded().iter().filter(|_| run.get(Key::ModText).as_bool());
+    let found = Arc::new(Texts::of(mods.filter_map(|m| m.text.as_ref())));
+    if found.len() == 0 {
+        return;
+    }
+    tracing::info!("texts of the mods' own: {}", found.len());
+    for v in piney_data::volume::Volume::PLAYED {
+        piney_data::words::use_words(v, Arc::new(Translated { texts: found.clone(), volume: v }));
+    }
+}
+
+/// The mods' own sounds, for a run that takes them.
+fn recordings(run: &settings::Settings) -> Arc<Recordings> {
+    let mods = piney_mods::loaded().iter().filter(|_| run.get(Key::ModSounds).as_bool());
+    let found = Recordings::of(mods.filter_map(|m| m.sounds.as_ref()));
+    if !found.is_empty() {
+        tracing::info!("sounds of the mods' own: {}", found.len());
+    }
+    Arc::new(found)
+}
+
+/// The sound for the disc at `path` as `run` has it, or None (said why).
+fn open_audio(path: &std::path::Path, run: &settings::Settings) -> Option<Audio> {
     match Audio::open(path) {
         Ok(a) => {
+            a.set_modern(run.modern_sound());
+            a.set_recordings(recordings(run));
             if a.is_silent() {
                 tracing::warn!("no sound: {}", a.silent_reason.as_deref().unwrap_or("no output device"));
             }
@@ -1992,6 +2054,37 @@ fn import_saves(
     Ok(format!("imported into {}: {}{kept}", dst.display(), list.join(", ")))
 }
 
+/// What a mod's author is given to begin from ([`export`], [`sounds`]), and
+/// a texture pack made for an emulator as a mod ([`convert`]).
+enum Make {
+    Textures(PathBuf),
+    Music(PathBuf),
+    Voices(PathBuf),
+    Text(PathBuf),
+    Converted(PathBuf),
+}
+
+impl Make {
+    /// Made from `discs` as the command line's settings have it, `mods` its
+    /// mods folder: where it is and what was done.
+    fn of(self, discs: &[PathBuf], run: &Settings, mods: Option<&Path>) -> Result<(PathBuf, String), String> {
+        let done = match &self {
+            Make::Textures(dir) => export::textures(discs, dir),
+            Make::Music(dir) => sounds::music(discs, dir, run.modern_sound()),
+            Make::Voices(dir) => sounds::voices(discs, dir, run.get(Key::Voice).as_bool()),
+            Make::Text(dir) => texts::export(discs, dir),
+            Make::Converted(pack) => {
+                let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
+                let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
+                return Ok((dir, done.to_string()));
+            }
+        };
+        let (Make::Textures(dir) | Make::Music(dir) | Make::Voices(dir) | Make::Text(dir) | Make::Converted(dir)) =
+            self;
+        Ok((dir, done?.to_string()))
+    }
+}
+
 /// A pad log's first lines: the build, then the gamepads.
 fn log_header(pads: &piney_controls::Pads) -> String {
     format!("{}\n{}", launcher::version(), pads.describe())
@@ -2021,8 +2114,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut over = settings::Settings::default();
     let mut pad_log: Option<String> = None;
     let mut mods: Option<PathBuf> = None;
-    let mut export_textures: Option<PathBuf> = None;
-    let mut convert_textures: Option<PathBuf> = None;
+    let mut making: Option<Make> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -2075,6 +2167,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--deck-shadows" => deck.shadows = true,
             "--deck-models" => deck.models = true,
             "--deck-town" => deck.town = true,
+            "--deck-ripple" => deck.ripple = true,
             "--deck-anchor" => deck.anchor_mode = deck::Pivot::Show,
             "--deck-anchor-observe" => deck.anchor_mode = deck::Pivot::Observe,
             "--deck-glow" => deck.glow_mode = deck::Pivot::Show,
@@ -2136,8 +2229,11 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--mute" => mute = true,
             "--pad-log" => pad_log = args.next(),
             "--mods" => mods = args.next().map(PathBuf::from),
-            "--export-textures" => export_textures = args.next().map(PathBuf::from),
-            "--convert-textures" => convert_textures = args.next().map(PathBuf::from),
+            "--export-textures" => making = args.next().map(|dir| Make::Textures(dir.into())),
+            "--convert-textures" => making = args.next().map(|pack| Make::Converted(pack.into())),
+            "--export-music" => making = args.next().map(|dir| Make::Music(dir.into())),
+            "--export-voices" => making = args.next().map(|dir| Make::Voices(dir.into())),
+            "--export-text" => making = args.next().map(|dir| Make::Text(dir.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -2176,7 +2272,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--deck-models: recover nearby animated models in world space");
                 println!("--deck-town: extend Return to cleared town contacts");
                 println!(
-                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor"
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
                 );
                 println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
                 println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");
@@ -2204,6 +2300,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--convert-textures PACK: the folder PACK, a texture pack made for an emulator (PNG and DDS files), as a mod of its name, each picture for the texture it looks like, then done"
+                );
+                println!(
+                    "--export-music DIR: the discs' music as FLAC files in DIR, under the names a mod's own recordings would have, then done (with --sound modern, as that plays it); files there already are left alone"
+                );
+                println!("--export-voices DIR: the same for the voice lines, in the language of --voice");
+                println!(
+                    "--export-text DIR: what a player reads in the game as translation files (.po) in DIR, a file a disc and each text once, then done; a file there already is left alone, its texts too"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
@@ -2313,26 +2416,6 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // read; a build's discs hold their own. A build's every disc, though one
     // volume plays: the card's saves are listed by each volume's tables.
     let playing: Vec<PathBuf> = if built.is_empty() { vec![iso.clone()] } else { built };
-    // --export-textures and --convert-textures: a mod's pictures from the
-    // discs', or from a pack made for an emulator, then done.
-    let exported = export_textures.map(|dir| export::textures(&playing, &dir).map(|done| (dir, done.to_string())));
-    let converted = convert_textures.map(|pack| {
-        let mods = mods.clone().or_else(|| Some(piney_data::home::places()?.mods()));
-        let (dir, done) = convert::pack(&playing, &pack, &mods.ok_or("there is no folder for mods")?)?;
-        Ok((dir, done.to_string()))
-    });
-    if let Some(done) = exported.or(converted) {
-        return match done {
-            Ok((dir, done)) => {
-                println!("{}: {done}", dir.display());
-                ExitCode::SUCCESS
-            }
-            Err(e) => {
-                tracing::error!("{e}");
-                ExitCode::from(1)
-            }
-        };
-    }
     // Every disc named first: a later volume's data is made with
     // Infection's beside it, whichever comes first or has its data.
     let mut cx = piney_build::Gen::new();
@@ -2360,6 +2443,26 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             return ExitCode::from(1);
         }
     }
+    // A window keeps the settings across the parts; a headless run leaves
+    // the file alone and takes the defaults, under the flags.
+    let windowed = !(town_bench.is_some() || shot.is_some() || shot_bare || webp_out.is_some());
+    let settings_path = windowed.then(settings::path).flatten();
+    let file = settings_path.as_deref().and_then(settings::Settings::load);
+    let run = file.unwrap_or_default().with(&over);
+    // The player's mods, before anything asks which rules there are and
+    // before a table is read, in whose words it is; a headless run has none
+    // but those it is told of, and what a mod is made from is the discs'.
+    if making.is_none() {
+        if let Some(dir) = mods.as_ref().filter(|dir| !dir.is_dir()) {
+            eprintln!("--mods {}: no such folder", dir.display());
+            return ExitCode::FAILURE;
+        }
+        let own = || Some(piney_data::home::places().filter(|_| windowed)?.mods());
+        if let Some(dir) = mods.clone().or_else(own) {
+            piney_mods::load(&dir);
+            use_texts(&run);
+        }
+    }
     // Each volume's tables come from its disc's port data.
     for path in &playing {
         if let Ok(v) = crate::open_disc(path).and_then(|mut d| d.volume())
@@ -2368,6 +2471,20 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             tracing::error!("{e}");
             return ExitCode::from(1);
         }
+    }
+    // What a mod is made from, then done.
+    if let Some(making) = making {
+        let done = making.of(&playing, &over, mods.as_deref());
+        return match done {
+            Ok((dir, done)) => {
+                println!("{}: {done}", dir.display());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::error!("{e}");
+                ExitCode::from(1)
+            }
+        };
     }
     let mut disc = match crate::open_disc(&iso) {
         Ok(d) => d,
@@ -2437,22 +2554,6 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // for a pad log written now or later from the console.
     let record = padlog::Record::new(card.as_deref());
     let mut assets = Assets::new(archive.clone());
-    // A window keeps the settings across the parts; a headless run leaves
-    // the file alone and takes the defaults, under the flags.
-    let windowed = !(town_bench.is_some() || shot.is_some() || shot_bare || webp_out.is_some());
-    let settings_path = windowed.then(settings::path).flatten();
-    // The player's mods, before anything asks which rules there are; a
-    // headless run has none but those it is told of.
-    if let Some(dir) = mods.as_ref().filter(|dir| !dir.is_dir()) {
-        eprintln!("--mods {}: no such folder", dir.display());
-        return ExitCode::FAILURE;
-    }
-    let mods = mods.or_else(|| Some(piney_data::home::places().filter(|_| windowed)?.mods()));
-    if let Some(dir) = mods {
-        piney_mods::load(&dir);
-    }
-    let file = settings_path.as_deref().and_then(settings::Settings::load);
-    let run = file.unwrap_or_default().with(&over);
     let rule_lines = settings_path
         .as_deref()
         .and_then(|p| std::fs::read_to_string(p).ok())
@@ -2522,6 +2623,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         renderer.set_smooth_far(display.smooth_far);
+        renderer.set_rounder(display.rounder);
         renderer.set_pictures(render::pictures(&display, true));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
@@ -2814,7 +2916,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             Err(e) => tracing::error!("{e}"),
         }
     }
-    let audio = if mute { None } else { open_audio(&iso) };
+    let audio = if mute { None } else { open_audio(&iso, &run) };
     let bindings = settings::keys::bindings(&run);
     let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
     let fast = fast::FastForward::new(fast::Config::of(&run));
@@ -2887,6 +2989,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         states: states::Slots::of(volume),
         state_controls,
         notice: None,
+        earned: None,
         rewind: rewind::Config::of(&run),
         ring: rewind::Ring::default(),
         rewinding: None,

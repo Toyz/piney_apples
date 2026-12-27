@@ -968,6 +968,15 @@ fn byte_sum(bytes: &[u8]) -> u16 {
     bytes.iter().fold(0u16, |s, &c| s.wrapping_add(u16::from(c)))
 }
 
+/// Not the game's: how many kinds of item Elf's Haven keeps past the places
+/// of the save in slot `slot`, whose file's bytes are `bytes`
+/// (`piney_rules::haven`).
+pub fn kept_beside(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> usize {
+    let sides = sides_at(&card.join(own_dir_name(part)).join(slot_file_name(slot)), slot);
+    let read = sides.first().and_then(|s| piney_rules::sidecar::read(s, bytes));
+    read.map_or(0, |r| r.beside.kinds())
+}
+
 /// Slot `slot` (0-11) of part `part` on the card directory `card`, read to
 /// be edited: the slot file as it is, when the index marks it used and its
 /// sum is the one the load checks (over the part's size, or over a longer
@@ -1666,7 +1675,7 @@ mod tests {
         let rules = |bytes: &[u8], n: u32| {
             let mut s = piney_rules::State::default();
             s.set_saved(&n);
-            piney_rules::sidecar::write(&std::collections::BTreeMap::from([("toy", &s)]), bytes)
+            piney_rules::sidecar::write(&std::collections::BTreeMap::from([("toy", &s)]), &Default::default(), bytes)
         };
         let side = |at: &Path, name: String| at.join(dir).join(name);
         fs::write(side(&src, beside_file_name(0)), rules(&kite, 1)).unwrap();

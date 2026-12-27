@@ -240,6 +240,7 @@ pub mod offset {
     pub const DRAIN_COUNT: usize = 0x685e;
     /// `drainEvolution`: the bracelet's stage (0-11).
     pub const DRAIN_EVOLUTION: usize = 0x6860;
+    pub const AREA_COUNT: usize = 0x6862;
     pub const PC_TRADE_COUNT: usize = 0x686a;
     pub const ENEMY_KILL_COUNT: usize = 0x68b7;
     /// `short enemyKillArea[313][4]`.

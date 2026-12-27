@@ -3,8 +3,9 @@
 //! (`expand`, `extract`, `make_packet_str`, `Kanji.disp`), which `font.py
 //! check` holds to the game's own functions run in eemu.
 //!
-//! The American discs draw proportional ASCII ([`Latin`]), the Japanese
-//! ones kanji in cells of one size ([`japan`]); a run is drawn alike.
+//! The American discs draw proportional ASCII ([`Latin`]), with letters of
+//! the port's own for a mod's texts ([`letters`]); the Japanese ones kanji in
+//! cells of one size ([`japan`]). A run is drawn alike.
 
 use piney_data::keyed::Keyed;
 use piney_render::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
@@ -15,7 +16,9 @@ use piney_data::tables::kanji;
 use piney_data::volume::{Region, Volume};
 
 pub mod japan;
+pub mod letters;
 pub mod slots;
+pub mod written;
 
 /// Bytes a row of a ccKanji texture: 128 texels at 4 bits.
 pub const TEX_W: usize = 64;
@@ -106,6 +109,8 @@ struct Latin {
     /// past each that %X-%Z read (the volume's next global).
     trims_s: Vec<i16>,
     trims_l: Vec<i16>,
+    /// The letters past the game's; none while they are made.
+    own: Option<&'static letters::Glyphs>,
 }
 
 /// Which fonts: the volume's, with `xasc00`'s palette or with none.
@@ -229,7 +234,9 @@ impl Latin {
         let trims_l = [kanji::shared().english_font_ofs_l, kanji::shared().english_font_ofs_l_past].concat();
         debug_assert_eq!(small.len(), BITMAP_GLYPH_ROWS * SMALL.ch * SMALL.stride);
         debug_assert_eq!(large.len(), BITMAP_GLYPH_ROWS * LARGE.ch * LARGE.stride);
-        Latin { small, large, trims_s, trims_l }
+        let mut latin = Latin { small, large, trims_s, trims_l, own: None };
+        latin.own = Some(letters::Glyphs::of(&latin));
+        latin
     }
 
     fn bitmap(&self, f: Face) -> &[u8] {
@@ -242,13 +249,20 @@ impl Latin {
     }
 
     fn byte(&self, f: Face, at: usize) -> u8 {
-        self.bitmap(f).get(at).copied().unwrap_or(0)
+        let game = self.bitmap(f);
+        let own = || self.own?.sheet(f.small).bytes.get(at - game.len());
+        game.get(at).or_else(own).copied().unwrap_or(0)
+    }
+
+    fn trims(&self, f: Face) -> &[i16] {
+        if f.small { &self.trims_s } else { &self.trims_l }
     }
 
     /// Glyph `g`'s trim for `kt`.
     fn trim(&self, kt: Kt, g: usize) -> i32 {
-        let t = if kt.small() { &self.trims_s } else { &self.trims_l };
-        t.get(g).copied().unwrap_or(0) as i32
+        let f = kt.face();
+        let own = || self.own?.sheet(f.small).trims.get(g.checked_sub(letters::FIRST_GLYPH)?);
+        self.trims(f).get(g).or_else(own).copied().unwrap_or(0) as i32
     }
 
     /// `Disp`'s walk over an expanded string.
@@ -268,9 +282,14 @@ impl Latin {
                     out.extend(percent_glyph(s[i + 1]).map(glyph));
                     2
                 }
-                c => {
-                    out.push(glyph(if (0x20..0x80).contains(&c) { usize::from(c) - 0x20 } else { 63 }));
+                c if (0x20..0x80).contains(&c) => {
+                    out.push(glyph(usize::from(c) - 0x20));
                     1
+                }
+                c => {
+                    let own = letters::glyph(u16::from_be_bytes([c, s[i + 1]]));
+                    out.push(glyph(own.unwrap_or(63)));
+                    if own.is_some() { 2 } else { 1 }
                 }
             };
         }
@@ -358,8 +377,8 @@ impl Default for Names {
     }
 }
 
-/// `ccKanji::Disp`'s first pass: names in, Shift-JIS mapped, other bytes
-/// outside 0x20-0x7f to `_` one byte at a time.
+/// `ccKanji::Disp`'s first pass: names in, Shift-JIS mapped, the port's own
+/// letters kept, other bytes outside 0x20-0x7f to `_` one byte at a time.
 pub fn expand(raw: &[u8], names: &Names) -> Vec<u8> {
     let s = pad(raw);
     let mut out = Vec::new();
@@ -380,8 +399,8 @@ pub fn expand(raw: &[u8], names: &Names) -> Vec<u8> {
             i += 1;
         } else {
             let e = extended_code(u16::from(c) << 8 | u16::from(s[i + 1]));
-            if e >> 8 == 0x25 {
-                out.extend_from_slice(&[0x25, e as u8]);
+            if e >> 8 == 0x25 || letters::glyph(e).is_some() {
+                out.extend_from_slice(&e.to_be_bytes());
                 i += 2;
             } else {
                 out.push(0x5f);
@@ -520,7 +539,7 @@ pub fn str_len(v: Volume, s: &[u8], names: &Names) -> i32 {
             i += 1;
         } else {
             let e = extended_code(u16::from(c) << 8 | u16::from(at(i + 1)));
-            i += if (e >> 8) & 0xff == 0x25 { 2 } else { 1 };
+            i += if e >> 8 == 0x25 || letters::glyph(e).is_some() { 2 } else { 1 };
             n += 1;
         }
     }
@@ -575,6 +594,9 @@ impl Latin {
                         _ if (0x41..=0x5a).contains(&s[i + 1]) => w += adv(lo as usize + 40),
                         _ => {}
                     }
+                    i += 2;
+                } else if let Some(g) = letters::glyph(e) {
+                    w += adv(g);
                     i += 2;
                 } else {
                     w += adv(63);
@@ -643,6 +665,9 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
         } else if (0x20..0x80).contains(&hi) {
             g = hi as usize - 0x20;
             i += 1;
+        } else if let Some(own) = letters::glyph(code) {
+            g = own;
+            i += 2;
         } else {
             g = 63;
             i += 1;

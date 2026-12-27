@@ -72,12 +72,16 @@ pub struct Combat {
     /// How near the search counts as there, by type (0x0061d1a8).
     pub ride_seek_ranges: &'static [f32],
     /// The Grunty's line by kind when it finds one (0x00684b50).
+    #[store(text)]
     pub ride_seek_found: &'static [&'static str],
     /// When it finds none (0x00684b80).
+    #[store(text)]
     pub ride_seek_none: &'static [&'static str],
     /// When Triangle calls it off (0x00684bb0).
+    #[store(text)]
     pub ride_seek_cancel: &'static [&'static str],
     /// When it is there (0x00684be0).
+    #[store(text)]
     pub ride_seek_near: &'static [&'static str],
     /// Skeith's act tables (normal, super, Epitaph): each to its -1 and the word past it. Alike on every volume.
     pub skeith_acts: &'static [&'static [i32]],

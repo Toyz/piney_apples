@@ -374,7 +374,7 @@ impl SaveSys {
     fn read_rules(&self, card: &mut dyn MemoryCard, state: &mut SaveState, vol: Volume, slot: &[u8]) {
         let side = card.read_beside(self.port, self.file_index(), vol.number());
         let read = side.and_then(|s| piney_rules::sidecar::read(&s, slot)).unwrap_or_default();
-        state.rules.loaded(read.states, read.no_cheese, &state.save);
+        state.rules.loaded(read, &state.save);
     }
 
     /// proccess 6 and 7: the load's question up, the task idle.
@@ -622,8 +622,7 @@ impl SaveSys {
                 // Not the game's: the rules' sidecar, or none when no rule
                 // keeps anything (docs/port/rules.md). The save stands
                 // whatever becomes of it.
-                let kept = state.rules.kept();
-                let side = (!kept.is_empty()).then(|| piney_rules::sidecar::write(&kept, slot));
+                let side = state.rules.sidecar(slot);
                 let _ = card.write_beside(self.port, self.file_index(), side.as_deref());
                 piney_events::raise(piney_events::Event::Saved { slot: self.file_index() as u8 });
                 0x101c
@@ -848,7 +847,7 @@ mod tests {
         let root = test_card("told");
         let mut hub = piney_events::Events::default();
         hub.attach(Box::new(Quiet));
-        let frame = hub.listen();
+        let frame = hub.listen(false);
         save_to(&root, Volume::Mut, 2, &SaveData::new());
         assert_eq!(frame.finish(), vec![piney_events::Event::Saved { slot: 2 }]);
         let _ = std::fs::remove_dir_all(&root);

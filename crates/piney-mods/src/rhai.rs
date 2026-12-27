@@ -103,6 +103,7 @@ fn engine(rule: &'static str, noted: &Noted) -> Engine {
             Ok(f.call(&noted, plain)?)
         };
         match f.takes {
+            0 => e.register_fn(f.name, move || call(&[])),
             1 => e.register_fn(f.name, move |a: Dynamic| call(&[&a])),
             _ => e.register_fn(f.name, move |a: Dynamic, b: Dynamic| call(&[&a, &b])),
         };

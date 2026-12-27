@@ -73,9 +73,19 @@ fn sheet_row(x: u8) -> Option<usize> {
     }
 }
 
-/// The glyph of a Shift-JIS character in the first sheet: JIS rows 0x21 to
-/// 0x25, then the kanji's from 0x30.
-fn glyph(hi: u8, lo: u8) -> i64 {
+/// Whether volume `v`'s sheets have a character, by its Shift-JIS code: signs,
+/// letters and digits in full width, kana, the everyday kanji and
+/// [`MORE_KANJI`].
+pub fn has(v: Volume, code: u16) -> bool {
+    let [hi, lo] = code.to_be_bytes();
+    let jis = jis(hi, lo);
+    let more = if v == Volume::InfJp { &MORE_KANJI[..MORE_KANJI.len() - 3] } else { &MORE_KANJI[..] };
+    let sheet = (0x2121..0x2621).contains(&jis) || (0x3021..0x4f54).contains(&jis);
+    !half_width(hi) && sheet || GREEK.contains(&code) || more.contains(&code)
+}
+
+/// A Shift-JIS character's place in JIS, as `Extract` reckons it.
+fn jis(hi: u8, lo: u8) -> i64 {
     let lead = if (0x81..0xa0).contains(&hi) { hi - 0x81 } else { hi };
     let mut row = 2 * i64::from(lead);
     let cell = match lo {
@@ -87,7 +97,13 @@ fn glyph(hi: u8, lo: u8) -> i64 {
         }
         _ => i64::from(lo),
     };
-    let jis = ((row + 1) << 8) + cell + 0x2021;
+    ((row + 1) << 8) + cell + 0x2021
+}
+
+/// The glyph of a Shift-JIS character in the first sheet: JIS rows 0x21 to
+/// 0x25, then the kanji's from 0x30.
+fn glyph(hi: u8, lo: u8) -> i64 {
+    let jis = jis(hi, lo);
     let jis = if (0x2121..0x4f54).contains(&jis) { jis } else { OUTSIDE };
     let (row, cell) = (jis >> 8, (jis & 0xff) - 0x21);
     // The rows between 0x26 and 0x2f are not in the sheet.
@@ -315,6 +331,20 @@ mod tests {
         assert_eq!(glyph(0x88, 0x9f), 5 * 94 - 6);
         // Past the sheet: a black square.
         assert_eq!(glyph(0xe0, 0x40), glyph(0x81, 0xa1));
+    }
+
+    #[test]
+    fn which_characters_the_sheets_have() {
+        // Full-width A, the last kana, the first kanji and the last, Greek.
+        for code in [0x8260, 0x8396, 0x889f, 0x9872, 0x83a2] {
+            assert!(has(Volume::InfJp, code), "{code:#x}");
+        }
+        // Greek the game has no use for, Cyrillic, a kanji past them, ASCII.
+        for code in [0x839f, 0x8440, 0xe040, 0x0041] {
+            assert!(!has(Volume::MutJp, code), "{code:#x}");
+        }
+        let last = MORE_KANJI[MORE_KANJI.len() - 1];
+        assert_eq!([Volume::InfJp, Volume::MutJp].map(|v| has(v, last)), [false, true]);
     }
 
     #[test]

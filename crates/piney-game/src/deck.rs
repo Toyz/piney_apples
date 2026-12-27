@@ -99,6 +99,7 @@ pub(crate) struct Motion {
     pub lamps: glow::Counts,
     pub anchors: anchor::Counts,
     pub anchor_mode: Pivot,
+    pub ripple: bool,
     pub glow_mode: Pivot,
     pub stride: Stride,
     pub enabled: bool,
@@ -149,6 +150,7 @@ impl History {
         self.3 = Motion {
             glow_mode: self.3.glow_mode,
             anchor_mode: self.3.anchor_mode,
+            ripple: self.3.ripple,
             anchors: self.7.counts(),
             stride: Stride { mode: self.3.stride.mode, ..Default::default() },
             enabled: self.3.enabled,
@@ -189,12 +191,25 @@ impl History {
         if self.3.anchor_mode != Pivot::Off && self.7.has_samples() {
             let mode = self.3.anchor_mode;
             match &mut result {
-                Ok((mid, ..)) => self.3.anchors = self.7.apply(mid, mode),
+                Ok((mid, ..)) => self.3.anchors = self.7.sample(mid, mode, self.3.ripple),
                 Err("unchanged") => {
                     let mut mid = new.clone();
-                    let c = self.7.apply(&mut mid, mode);
+                    let c = self.7.sample(&mut mid, mode, self.3.ripple);
                     self.3.anchors = c;
-                    if c.paw[2] + c.status[2] + c.cursor[2] > 0 {
+                    if c.paw[2] + c.status[2] + c.cursor[2] + c.ring[2] > 0 {
+                        result = Ok((mid, 0, self.3.locked, 0));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if self.3.anchor_mode != Pivot::Off {
+            match &mut result {
+                Ok((mid, ..)) => self.3.anchors.water = pose::water(old, mid, self.3.ripple),
+                Err("unchanged") if new.cmds.iter().any(pose::is_water) => {
+                    let mut mid = new.clone();
+                    self.3.anchors.water = pose::water(old, &mut mid, self.3.ripple);
+                    if self.3.anchors.water[2] > 0 {
                         result = Ok((mid, 0, self.3.locked, 0));
                     }
                 }
@@ -227,6 +242,7 @@ pub(crate) struct Clock {
     pub pivot: Pivot,
     pub town: bool,
     pub anchor_mode: Pivot,
+    pub ripple: bool,
     pub glow_mode: Pivot,
     pub return_mode: Pivot,
     pub previous_follow: Option<piney_world::deck_probe::Follow>,

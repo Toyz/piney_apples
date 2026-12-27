@@ -1,9 +1,10 @@
-//! Not the game's: the colours of the items' names in the menus' lists, which
-//! the rules may give (piney-rules' `ItemNamed` hook, docs/port/rules.md).
+//! Not the game's: the colours of the items' names in the menus' lists and of
+//! the areas' words on the Chaos Gate's pages, which the rules may give
+//! (piney-rules' `ItemNamed` and `AreaNamed` hooks, docs/port/rules.md).
 
 use piney_battle::param::Elm;
 use piney_data::tables::kanji;
-use piney_rules::hook::{Adds, Item, ItemNamed, Power, Wearer};
+use piney_rules::hook::{Adds, AreaKey, AreaNamed, Item, ItemNamed, Power, Wearer};
 use piney_rules::{Action, Hook, HookKind};
 
 use crate::ctrl::Ctx;
@@ -75,6 +76,25 @@ impl Names {
         }
         colour
     }
+}
+
+/// The colour a rule gives the area `words` make on the current server, on
+/// the gate's page `menu`; None for no such words, or no rule that has one.
+pub fn area_colour(x: &mut Ctx, menu: i16, words: [i32; 3]) -> Option<[u8; 3]> {
+    if words.iter().any(|&w| w < 0) || !x.save.rules.listening(HookKind::AreaNamed) {
+        return None;
+    }
+    let server = x.world.game.server;
+    let area = AreaKey { server, words, field: x.texts.words.event_number(words, server) };
+    let named = Hook::AreaNamed(AreaNamed { menu: menu.into(), area });
+    let mut colour = None;
+    for a in x.save.rules.hook(x.texts.volume, &named, &mut x.save.save) {
+        match a {
+            Action::Colour(rgb) => colour = Some(rgb),
+            a => tracing::warn!("{a:?} is not taken at AreaNamed"),
+        }
+    }
+    colour
 }
 
 /// `rgb` no brighter than the grey of `grey`, in its own hue: a name in it

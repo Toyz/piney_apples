@@ -4,7 +4,7 @@
 use super::*;
 use piney_desktop::SaveState;
 use piney_rules::hook::{Draw, Stage as DrawStage};
-use piney_rules::{Action, Drawn, Hook, HookKind, Look};
+use piney_rules::{Action, Drawn, Hook, HookKind, Look, Paint};
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -82,6 +82,7 @@ impl Session {
         }
         self.looks_asked = Some((stage, self.rules.clone()));
         let mut looks = piney_render::Looks::default();
+        let mut paints = std::collections::BTreeMap::new();
         if state.rules.listening(HookKind::Draw) {
             let hook = Hook::Draw(Draw { stage });
             for a in state.rules.hook(self.env.volume, &hook, &mut state.save) {
@@ -95,10 +96,15 @@ impl Session {
                         };
                         looks.fog[drawn as usize] = Some(colour);
                     }
+                    Action::Look(Look::Picture { name, paint }) => {
+                        let Paint { instead, hue, saturation, light, unlike, hues } = paint;
+                        paints.insert(name, piney_render::Paint { instead, hue, saturation, light, unlike, hues });
+                    }
                     a => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }
             }
         }
+        looks.paints = paints.into();
         self.looks = looks;
     }
 }

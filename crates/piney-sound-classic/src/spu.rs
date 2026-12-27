@@ -212,6 +212,17 @@ impl Voice {
         }
     }
 
+    /// The last three samples of the frame before, then those of the frame
+    /// being played.
+    pub fn samples(&self) -> &[i16] {
+        &self.buf
+    }
+
+    /// The place reached in the frame, in 1/4096 of a sample.
+    pub fn place(&self) -> u32 {
+        self.counter
+    }
+
     /// Is the voice sounding (its envelope not finished)?
     pub fn active(&self) -> bool {
         self.env.phase != Phase::Off
@@ -241,7 +252,8 @@ impl Voice {
         self.decode(ram);
     }
 
-    /// The next output sample, before the left/right volumes.
+    /// The next output sample, before the left/right volumes, and the voice
+    /// one on.
     fn sample(&mut self, ram: &[u8]) -> i32 {
         let s = (self.counter >> 12) as usize;
         let i = ((self.counter >> 4) & 0xff) as usize;
@@ -252,7 +264,14 @@ impl Voice {
         out += (g(0x100 + i) * b(s + 2)) >> 15;
         out += (g(i) * b(s + 3)) >> 15;
         let out = (out * self.env.level) >> 15;
+        self.advance(ram);
+        out
+    }
 
+    /// The voice one output sample on, its envelope with it; whether it is in
+    /// another frame now.
+    pub fn advance(&mut self, ram: &[u8]) -> bool {
+        let mut left = false;
         let step = (self.pitch as u32).min(0x4000);
         self.counter += step;
         while (self.counter >> 12) as usize >= PER_FRAME {
@@ -270,14 +289,15 @@ impl Voice {
                 self.cur = self.cur.wrapping_add(16);
             }
             self.decode(ram);
+            left = true;
         }
         self.env.tick();
-        out
+        left
     }
 }
 
 /// A fixed voice volume register: bits 0-14 are volume / 2.
-fn fixed_volume(v: u16) -> i32 {
+pub fn fixed_volume(v: u16) -> i32 {
     if v & 0x8000 != 0 {
         // Sweep mode is not used by the synthesizer; hold the level.
         return 0x7fff;
@@ -409,8 +429,12 @@ impl AudioBackend for Spu {
         self.voices.iter().any(Voice::active)
     }
 
-    fn sample(&mut self, input: (i16, i16)) -> (i16, i16) {
-        Spu::sample(self, input)
+    fn input_volume(&self) -> (u16, u16) {
+        self.input_vol
+    }
+
+    fn sample(&mut self, input: (i16, i16), own: [f32; 2]) -> (i16, i16) {
+        Spu::sample(self, input, own.map(|s| s.round() as i32))
     }
 }
 
@@ -530,8 +554,8 @@ impl Spu {
     /// core 0 = 0x0fc0, core 1 = 0x0fcc): the voices dry and, through the
     /// core's reverb, wet; core 0 adds the sound-data input (dry) and goes
     /// through its master volume into core 1 (dry), whose master volume is
-    /// the output.
-    pub fn sample(&mut self, input: (i16, i16)) -> (i16, i16) {
+    /// the output. `own`, no sound of the console's, goes in with the input.
+    pub fn sample(&mut self, input: (i16, i16), own: [i32; 2]) -> (i16, i16) {
         let mut dry = [[0i32; 2]; 2];
         let mut wet = [[0i32; 2]; 2];
         let ram = &self.ram;
@@ -567,8 +591,8 @@ impl Spu {
             let mut l = dry[core][0] + rl + ext.0;
             let mut r = dry[core][1] + rr + ext.1;
             if core == 0 {
-                l += (input.0 as i32 * self.input_vol.0 as i32) >> 15;
-                r += (input.1 as i32 * self.input_vol.1 as i32) >> 15;
+                l += ((input.0 as i32 * self.input_vol.0 as i32) >> 15) + own[0];
+                r += ((input.1 as i32 * self.input_vol.1 as i32) >> 15) + own[1];
             }
             let mv = if core == 0 { self.master0 } else { self.master };
             ext = ((clamp(l) * fixed_volume(mv.0)) >> 15, (clamp(r) * fixed_volume(mv.1)) >> 15);
@@ -637,7 +661,7 @@ mod tests {
         spu.set_switch(0x1a00, 1);
         spu.set_switch(0x1500, 1);
         assert!(spu.voices[0].active());
-        let out: Vec<(i16, i16)> = (0..400).map(|_| spu.sample((0, 0))).collect();
+        let out: Vec<(i16, i16)> = (0..400).map(|_| spu.sample((0, 0), [0; 2])).collect();
         let bad: Vec<_> =
             out.iter().enumerate().filter(|&(_, &(l, r))| !(l == r && (-1..=4).contains(&l))).take(5).collect();
         assert!(bad.is_empty(), "{bad:?}");

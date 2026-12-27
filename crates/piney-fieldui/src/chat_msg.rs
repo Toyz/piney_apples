@@ -11,7 +11,7 @@ use piney_desktop::draw::kanji::{Fonts, Kt, Names, str_width};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
-use crate::spr::{Obj, Spr};
+use crate::spr::{Grid, Obj, Spr};
 
 /// `ccChatMsg::OpenChat(plw, text)` from the menus: the player's line,
 /// also handed on as [`Request::OpenChat`].
@@ -65,16 +65,18 @@ pub struct ChatMsg {
     pub window: Spr,
 }
 
+/// The balloons' `window`.
+pub(crate) fn window(volume: Volume) -> Spr {
+    let mut window = Spr::new(volume, Obj::ChatWindow, 48);
+    window.set_grid(Grid::cells((14, 16), (0, 5376), 4).drawn(0.0, 0.0));
+    window.alpha = 96;
+    window
+}
+
 impl ChatMsg {
     /// `ccChatMsg::ccChatMsg` (0x001a6160).
     pub fn new(volume: Volume) -> Self {
-        let mut window = Spr::new(volume, Obj::ChatWindow, 48);
-        window.su = 14;
-        window.sv = 16;
-        window.wu = 0;
-        window.wv = 5376;
-        window.wi = 4;
-        window.alpha = 96;
+        let window = window(volume);
         let mut slots: [ChatSlot; 4] = Default::default();
         for s in &mut slots {
             s.scope[3] = HEIGHT;

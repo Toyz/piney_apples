@@ -5,6 +5,23 @@ use super::{Cast, Cmd, Setup, ShadowPacket, ShadowPass, Vu1Carry};
 use piney_render::Frame;
 use std::cell::RefCell;
 
+// A field entry slot can be recycled. Match the row and exact source
+// position as well. The common mesh alone cannot distinguish nearby boxes.
+pub type Chest = (u32, i32, [u32; 4]);
+thread_local! {
+    pub(super) static CHEST: std::cell::Cell<Option<Chest>> = const { std::cell::Cell::new(None) };
+}
+pub fn with_chest(id: Chest, draw: impl FnOnce()) {
+    struct Restore(Option<Chest>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CHEST.set(self.0);
+        }
+    }
+    let _restore = Restore(CHEST.replace(Some(id)));
+    draw();
+}
+
 struct Source {
     packet: ShadowPacket,
     carry: Vu1Carry,
@@ -39,6 +56,7 @@ pub struct History {
 #[derive(Default, Clone, Copy)]
 pub struct Stats {
     pub casts: usize,
+    pub boxes: [usize; 3],
     pub rebuilt: usize,
     pub unchanged: usize,
     pub ambiguous: usize,
@@ -92,13 +110,13 @@ fn setup(a: &Setup, b: &Setup) -> Option<Setup> {
     })
 }
 
-fn single<'a>(packet: &'a ShadowPacket, target: &Cast) -> Option<(u8, &'a Cast)> {
+fn single<'a>(packet: &'a ShadowPacket, target: &Cast, ripple: bool) -> Option<(u8, &'a Cast)> {
     unique(
         packet
             .groups
             .iter()
             .flat_map(|g| g.casts.iter().map(move |c| (g.alpha, c)))
-            .filter(|(_, c)| c.mesh.key() == target.mesh.key()),
+            .filter(|(_, c)| c.mesh.key() == target.mesh.key() && (!ripple || c.chest == target.chest)),
     )
 }
 
@@ -129,7 +147,11 @@ impl History {
 
     /// Only replace a pass when both source packets can be tied to the
     /// actual render commands, even if the layer order changed.
+    #[cfg(test)]
     pub fn apply(&self, old: &Frame, mid: &mut Frame) -> Stats {
+        self.sample(old, mid, false)
+    }
+    pub fn sample(&self, old: &Frame, mid: &mut Frame, ripple: bool) -> Stats {
         let mut stats = Stats::default();
         for cmd in &mut mid.cmds {
             let Cmd::Shadow(out) = cmd else { continue };
@@ -156,11 +178,15 @@ impl History {
             for group in &mut packet.groups {
                 for cast in &mut group.casts {
                     stats.casts += 1;
-                    let Some((alpha, last)) = single(&a.packet, cast).filter(|_| single(&b.packet, cast).is_some())
+                    let chest = usize::from(cast.chest.is_some());
+                    stats.boxes[0] += chest;
+                    let Some((alpha, last)) =
+                        single(&a.packet, cast, ripple).filter(|_| single(&b.packet, cast, ripple).is_some())
                     else {
                         stats.ambiguous += 1;
                         continue;
                     };
+                    stats.boxes[1] += chest;
                     if alpha != group.alpha {
                         stats.rejected += 1;
                         continue;
@@ -172,6 +198,7 @@ impl History {
                     if let Some(m) = setup(&last.setup, &cast.setup) {
                         cast.setup = m;
                         stats.rebuilt += 1;
+                        stats.boxes[2] += chest;
                     } else {
                         stats.rejected += 1;
                     }

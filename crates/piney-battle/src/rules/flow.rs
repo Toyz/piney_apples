@@ -729,24 +729,39 @@ pub fn spc_distance_to_target(volume: Volume, scene: &Scene, me: usize, tt: usiz
     ee::sub(d, ee::add(b.base().width, a.base().width))
 }
 
+/// How far a blow of `me`'s own has to go to `tg`: the distance on the ground
+/// between their `pos`, less the target's width, truncated.
+fn blow_distance(volume: Volume, scene: &Scene, me: usize, tg: usize) -> i32 {
+    let (a, b) = (&scene.chars[me], &scene.chars[tg]);
+    damage::fptosi(ee::sub(geom::plane_dist(volume, a.pos, b.pos), b.base().width))
+}
+
+/// Whether a blow lands from so far: within 450.
+fn blow_lands(dist: i32) -> bool {
+    ee::le(ee::from_int(dist), 0x43e1_0000)
+}
+
+/// Whether a blow can hit `tg` at all: listed, alive, HP left.
+fn can_be_hit(scene: &Scene, tg: usize) -> bool {
+    scene.listed(tg) && !scene.chars[tg].dead() && scene.chars[tg].hp != 0
+}
+
+/// Whether a blow of Kite's from where he stands would land on `tg`.
+pub fn in_reach(volume: Volume, scene: &Scene, me: usize, tg: usize) -> bool {
+    can_be_hit(scene, tg) && blow_lands(blow_distance(volume, scene, me, tg))
+}
+
 /// `ccPlayer::CheckNote` (gcmn 0x0059c300), note 0x8005 of Kite's own
 /// attack animation: the hit of his normal attack or art on `targetChar`
-/// (listed, alive, HP left). The distance on the ground between their
-/// `pos`, less the target's width, truncated, is kept in `ccPlayer` +0x238
+/// ([`can_be_hit`]). [`blow_distance`] is kept in `ccPlayer` +0x238
 /// (`last_dist`); within 450 it is `CalcBattleDamage(target, skillID, 1.0,
 /// -1)` and `EntryAffect(1, dmg, skillID)`, farther a miss (-1). In Japan's
 /// Vol. 1 (gcmn 0x00540240) an art's blow is a normal attack's too.
 pub fn player_attack_note(cx: &mut BattleCx, me: usize, last_dist: &mut i32) {
-    let Some(tg) = cx.scene.chars[me].target_char else { return };
-    if !cx.scene.listed(tg) || cx.scene.chars[tg].dead() || cx.scene.chars[tg].hp == 0 {
-        return;
-    }
-    let a = cx.scene.chars[me].pos;
-    let b = &cx.scene.chars[tg];
-    let d = geom::plane_dist(cx.t.volume, a, b.pos);
-    *last_dist = damage::fptosi(ee::sub(d, b.base().width));
+    let Some(tg) = cx.scene.chars[me].target_char.filter(|&tg| can_be_hit(cx.scene, tg)) else { return };
+    *last_dist = blow_distance(cx.t.volume, cx.scene, me, tg);
     let sid = cx.scene.chars[me].skill_id;
-    if ee::le(ee::from_int(*last_dist), 0x43e1_0000) {
+    if blow_lands(*last_dist) {
         let blow = if cx.t.volume.first() { 1 } else { i32::from(sid) };
         let dmg = hit_with(cx, me, tg, blow);
         cx.ev.push(Event::affect(Who::Char(tg), Who::Char(me), 1, dmg as i16, cx.t.told(sid.into()), 0));
@@ -768,10 +783,7 @@ fn hit_with(cx: &mut BattleCx, me: usize, tg: usize, sid: i32) -> i32 {
 /// `distTg` when the distance is exactly -1.0); a hit on a foe is
 /// reported to its AI (`ChatMessageAttack`).
 pub fn fellow_attack_note(cx: &mut BattleCx, me: usize, arms_range: u32, dist_tg: u32) {
-    let Some(tg) = cx.scene.chars[me].target_char else { return };
-    if !cx.scene.listed(tg) || cx.scene.chars[tg].dead() || cx.scene.chars[tg].hp == 0 {
-        return;
-    }
+    let Some(tg) = cx.scene.chars[me].target_char.filter(|&tg| can_be_hit(cx.scene, tg)) else { return };
     let d = spc_distance_to_target(cx.t.volume, cx.scene, me, tg);
     let d = if ee::cmp(d, 0xbf80_0000) == std::cmp::Ordering::Equal { dist_tg } else { d };
     let sid = cx.scene.chars[me].skill_id;

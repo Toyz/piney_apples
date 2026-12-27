@@ -77,8 +77,11 @@ impl Attribute {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct BBSMsgList {
     pub dateindex: i32,
+    #[store(text)]
     pub title: Option<&'static str>,
+    #[store(text)]
     pub transname: Option<&'static str>,
+    #[store(page)]
     pub message: &'static [&'static str],
 }
 
@@ -96,6 +99,7 @@ impl BBSMsgList {
 /// `ccBBSThreadList` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct BBSThreadList {
+    #[store(text)]
     pub title: Option<&'static str>,
     pub msg_list: Option<&'static [BBSMsgList]>,
 }
@@ -274,6 +278,7 @@ impl CcsndStrBgm {
 /// `ccCharBaseParam` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct CharBaseParam {
+    #[store(text)]
     pub name: Option<&'static str>,
     pub ccsname: Option<&'static str>,
     pub kind: i32,
@@ -791,6 +796,7 @@ impl Equipment {
 /// `ccEquipmentParam` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EquipmentParam {
+    #[store(text)]
     pub name: Option<&'static str>,
     pub ccsname: Option<&'static str>,
     pub aura_sw: i16,
@@ -800,6 +806,7 @@ pub struct EquipmentParam {
     pub level: i16,
     pub skill_id: [i16; 3],
     pub price: i32,
+    #[store(lines = 3)]
     pub str: Option<&'static [&'static str]>,
 }
 
@@ -827,7 +834,9 @@ impl EquipmentParam {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct EvMsgData {
     pub emode: i32,
+    #[store(text)]
     pub name: Option<&'static str>,
+    #[store(lines = 3)]
     pub str: Option<&'static [&'static str]>,
 }
 
@@ -1008,6 +1017,7 @@ impl GimmickTable {
 pub struct HtmlData {
     pub no: i32,
     pub flg: i32,
+    #[store(text)]
     pub title: Option<&'static str>,
     pub ccs_name: Option<&'static str>,
     pub chunk: Option<&'static str>,
@@ -1088,10 +1098,12 @@ impl ItemList {
 /// `ccItemParam` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct ItemParam {
+    #[store(text)]
     pub name: Option<&'static str>,
     pub code: i32,
     pub skill_id: i32,
     pub price: i32,
+    #[store(lines = 3)]
     pub str: Option<&'static [&'static str]>,
 }
 
@@ -1180,9 +1192,12 @@ pub struct MailData {
     pub no: i32,
     pub re_flg: i32,
     pub mail_flg: i32,
+    #[store(text)]
     pub title: Option<&'static str>,
+    #[store(text)]
     pub from: Option<&'static str>,
     pub from_no: i32,
+    #[store(page)]
     pub sentence: &'static [&'static str],
 }
 
@@ -1517,8 +1532,11 @@ impl ParticleParam {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct ReMailData {
     pub mail_flg: i32,
+    #[store(text)]
     pub title: Option<&'static str>,
+    #[store(text)]
     pub from: Option<&'static str>,
+    #[store(page)]
     pub sentence: &'static [&'static str],
 }
 
@@ -1538,6 +1556,7 @@ impl ReMailData {
 pub struct SRData {
     pub x: i32,
     pub y: i32,
+    #[store(text)]
     pub str: Option<&'static str>,
 }
 
@@ -1563,6 +1582,7 @@ pub struct SRDataGrp {
 /// `ccSkillParam` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, crate::store::Load, crate::store::Store)]
 pub struct SkillParam {
+    #[store(text)]
     pub name: Option<&'static str>,
     pub filename: Option<&'static str>,
     pub atk: i16,
@@ -1576,6 +1596,7 @@ pub struct SkillParam {
     pub kind: i32,
     pub level: i16,
     pub dmg_rate: i16,
+    #[store(lines = 3)]
     pub str: Option<&'static [&'static str]>,
 }
 
@@ -1640,7 +1661,9 @@ impl SpcParamData {
 /// `StrData` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct StrData {
+    #[store(text)]
     pub name: Option<&'static str>,
+    #[store(lines)]
     pub comment: Option<&'static [&'static str]>,
     pub str_num: i32,
 }
@@ -1748,10 +1771,12 @@ impl VoiceData {
 /// `WallData` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct WallData {
+    #[store(text)]
     pub title: Option<&'static str>,
     pub no: i32,
     pub name: Option<&'static str>,
     pub anm_name: Option<&'static str>,
+    #[store(lines)]
     pub comment: Option<&'static [&'static str]>,
 }
 
@@ -1769,10 +1794,12 @@ impl WallData {
 /// `WaveData` (Infection's DWARF).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct WaveData {
+    #[store(text)]
     pub title: Option<&'static str>,
     pub category: i32,
     pub field_type: i32,
     pub bg_num: i32,
+    #[store(lines)]
     pub comment: Option<&'static [&'static str]>,
     pub no: i32,
 }

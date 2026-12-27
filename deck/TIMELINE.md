@@ -1,14 +1,14 @@
 # Steam Deck progress
 
-**December 25, 2026 · US .hack//Infection · 3× render scale**
+**December 26, 2026 · US .hack//Infection · 3× render scale**
 
-[Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
+[Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
 
 The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3× to 1× looked worse and felt about the same. The Stride Control run had **zero missed presentation slots in normal-speed field play**, yet the tester could still see occasional judder. The photo measured Gamescope output. The traces measure the application's submissions. They answer different questions.
 
 ## What we kept
 
-| Current status | What that means in the two Orbit kit Play launchers |
+| Current status | What that means in the two Ripple kit Play launchers |
 |---|---|
 | **Shared since Paced** | Toyz’s Modern renderer at 3× by default, original district detail, FIFO, guarded in-between poses and a timed handoff to the display. The game keeps its own simulation rate. |
 | **Shared since Clock** | Camera arcs for matched scenery, steady deadlines through fixed-speed fast-forward and recovery, and interpolation for supported snow. |
@@ -16,7 +16,9 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 | **Shared since Scenery** | Shadow reconstruction and animated-model recovery are on in both modes. Keep fast-forward markers from Shadow and light and camera measurements from Scenery. |
 | **Shared since Return** | Both use Stride’s guarded held-pose fallback and keep the partial scenery retry off. |
 | **Shared in Orbit** | Both use camera recovery outdoors and in dungeons. They record up to 15 minutes unless launched with `NoLog`. Both accept `Wide` for the upstream wide view. |
-| **Experiment** | Only PlayOrbit eases town pullbacks and interpolates matched dungeon glow packets. PlayControl measures glow candidates while keeping Return behavior. |
+| **Shared since Anchor** | Town camera recovery and dungeon glow sampling from Orbit. |
+| **Shared in Ripple** | Both launchers sample foot dust and overhead status sprites. |
+| **Experiment** | PlayRipple adds Mac Anu canal scrolling, chest identity for shadow rebuilding and portal spark positioning. This kit’s Control keeps Anchor on the same upstream base. |
 
 “Shared” applies to the current Deck comparison kit. Older shortcuts preserve earlier choices. A regular upstream launch does not enable these experiments.
 
@@ -39,6 +41,14 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 | Dec 25 | [Return / Reference](stride/RETURN.md) | Return felt smoother, including in town. Only two outdoor releases engaged its filter over four steps at 3×. | Keep outdoor and dungeon recovery in both Orbit modes, pending further testing. |
 | Dec 25 | [Return at 2×](orbit/README.md) | GPU canvas time fell and visual detail suffered. A town pullback from 48 to 1,950 units took one step despite ample GPU time. | Keep 3× as the default. Investigate camera contact independently. |
 | Dec 25 | [Orbit / Control](orbit/README.md) | Merged Toyz through 72ece41, including native widescreen. Isolated town recovery and dungeon glows by area. | **Awaiting Deck testing.** |
+| Dec 26 | [Anchor](anchor/README.md) | Dust stopped flickering and overhead conditions looked aligned. Ten skills were recorded under the menu context. | Keep dust and buff sampling. Include menu-labelled skill playback in the summary. |
+| Dec 26 | [Ripple](ripple/README.md) | All 20 marker windows had zero missed normal-speed field slots. The final three turns involved sharp camera contact changes. | Compare water, chest shadows and portal sparks on Toyz 6e01630. Keep the original collision checks. |
+
+## Ripple roadmap · December 26
+
+1. Check the canal, chest ground shadows and portal sparks on the Deck. Use the new counters to distinguish failed matches from effects the experiment does not cover.
+2. Repeat the entrance pan at two zoom levels. Investigate the long stationary presentation waits separately.
+3. Track chat text and window identity together. Recheck the outdoor lake, reflections, flame sprites and shadow resolution independently.
 
 ## Orbit roadmap · December 25
 

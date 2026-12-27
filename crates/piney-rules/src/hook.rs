@@ -5,6 +5,7 @@
 //! Rust. New hooks are added as new variants; a rule names the ones it
 //! listens to in its manifest.
 
+pub use piney_events::Source;
 use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
@@ -64,6 +65,31 @@ hooks! {
     MapDrawn,
     Arrived,
     InfectionMoved,
+    ExperienceGained,
+    ActionButton,
+    WallMet,
+    FoeMet,
+    FoeFelled,
+    ProtectBroken,
+    FoeDrained,
+    ItemGot,
+    ItemSold,
+    ItemGiven,
+    SkillLearned,
+    LevelGained,
+    StoryEnded,
+    FieldLeft,
+    AreaNamed,
+    SkillsListed,
+    FluteBlown,
+    SaddleButton,
+    ItemShown,
+    Chord,
+    ButtonHeld,
+    StorageListed,
+    ShopListed,
+    TownsListed,
+    MusicChosen,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -218,6 +244,8 @@ pub struct GameStarted {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DesktopEntered {
     pub first: bool,
+    /// How many times the player has gone to an area by a Chaos Gate.
+    pub areas: i32,
 }
 
 /// The game's scripts sent mail `mail` (`mail`, `mail_vol`), right after
@@ -329,6 +357,8 @@ pub enum Target {
     Member(i32),
     /// A town's or a field's NPC (by `npcTbl` code).
     Npc(i32),
+    /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss.
+    Foe { boss: bool, row: i32 },
     /// Anything else, by its base type flags.
     Other(u32),
 }
@@ -482,6 +512,27 @@ pub struct AreaKey {
     pub field: i32,
 }
 
+/// A field left, for its dungeon, a town or a scene of the story: what its
+/// setters placed that still stands (as [`DungeonLeft`]'s). They place it
+/// all again as it is next entered. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldLeft {
+    pub area: AreaKey,
+    pub standing: Vec<Thing>,
+}
+
+/// A page of the Chaos Gate is about to write an area's three words, as it
+/// does every frame: a row of the Word List or of the history, or the
+/// address on the keyword screen once all three are there. Action:
+/// [`crate::Action::Colour`]; with none, the game's white.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreaNamed {
+    /// The page, by the game's number (docs/engine/field-ui.md, "Every menu
+    /// number"): 57 Random, 58 New Keyword, 59 Word List, 60 the history ...
+    pub menu: i32,
+    pub area: AreaKey,
+}
+
 /// Somewhere in The World with a map of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -546,6 +597,365 @@ pub struct InfectionMoved {
     pub from: i32,
     pub to: i32,
     pub by: InfectedBy,
+}
+
+/// What a character is given experience for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum EarnedBy {
+    /// A foe of this level felled.
+    Felled { level: i32 },
+}
+
+/// A character is given experience: at a foe felled each of the party still
+/// standing, and each member out of it who shares, one after the other. Not
+/// at level 99. Action: [`crate::Action::Experience`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExperienceGained {
+    /// Who, by `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub in_party: bool,
+    pub level: i32,
+    /// What they have towards the next level, 1000 to each.
+    pub experience: i32,
+    /// What the game gives.
+    pub gained: i32,
+    pub by: EarnedBy,
+}
+
+/// What Kite's command target is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Aim {
+    pub at: Target,
+    /// A blow of his from where he stands lands on it.
+    pub in_reach: bool,
+}
+
+/// The game reads the action button: each frame, pushed or not, on which
+/// Kite is his own master and free to act (no menu up, no skill running that
+/// bars one, not down or held, operation 9 open), and each frame an event
+/// waits for the player's blows. Action: [`crate::Action::Push`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionButton {
+    /// Pushed on this frame, which is what the game goes by.
+    pub pushed: bool,
+    /// Down.
+    pub held: bool,
+    pub target: Option<Aim>,
+    /// A blow of his still runs: the game starts no other until it is over.
+    pub busy: bool,
+    /// The party is in a fight.
+    pub in_battle: bool,
+}
+
+/// A wall is in Kite's way: it stops his step of this frame or turns it
+/// aside, or pushes him out where he stands in it. Each frame it does.
+/// Places are in whole units of the world, x and y. Action:
+/// [`crate::Action::Pass`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WallMet {
+    pub on: Map,
+    pub from: [i32; 2],
+    /// Where the step ends without the wall, and with it.
+    pub to: [i32; 2],
+    pub instead: [i32; 2],
+    /// The party is in a fight.
+    pub in_battle: bool,
+}
+
+/// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss (each form
+/// of one has its own).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Foe {
+    pub boss: bool,
+    pub row: i32,
+}
+
+/// A foe has come into a fight: an enemy as it is put there, a boss as its
+/// fight begins, and each later form of it. Mail actions, as at every hook
+/// from here on: what each tells of has been done, and is in the save.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoeMet {
+    pub foe: Foe,
+    pub at: Option<Place>,
+}
+
+/// A foe has fallen: an enemy at the end of its death, a boss as it leaves
+/// with no HP (its last form only). Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoeFelled {
+    pub foe: Foe,
+    pub at: Option<Place>,
+}
+
+/// A foe's Protect has been broken: Data Drain works on it now. Mail
+/// actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProtectBroken {
+    pub foe: Foe,
+    pub at: Option<Place>,
+}
+
+/// A foe has been Data Drained, and the items that gave. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoeDrained {
+    pub foe: Foe,
+    pub got: Vec<Carried>,
+    pub at: Option<Place>,
+}
+
+/// An item has gone into Kite's bag, or among his key items, and where it
+/// came from. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemGot {
+    pub item: Carried,
+    pub from: Source,
+    pub at: Option<Place>,
+}
+
+/// Kite has sold a shop some of an item. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemSold {
+    pub item: Carried,
+    /// What a shop asks for one, twice what it gives.
+    pub price: i32,
+    /// What he got for all of them.
+    pub gold: i32,
+    pub at: Option<Place>,
+}
+
+/// Kite has given a party member an item. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemGiven {
+    /// By `spcTbl` code.
+    pub member: i32,
+    pub item: Carried,
+    pub at: Option<Place>,
+}
+
+/// A character has learned a skill for good, not one a piece of equipment
+/// lends. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillLearned {
+    /// By `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub skill: i32,
+    pub at: Option<Place>,
+}
+
+/// A character has gained a level, and is at `level` now. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LevelGained {
+    /// By `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub level: i32,
+    pub at: Option<Place>,
+}
+
+/// An event of the story is over, closed by its own script. Mail actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoryEnded {
+    /// Its number, by `eventFlag`.
+    pub event: i32,
+    pub at: Option<Place>,
+}
+
+/// The pages of the Skills menu, in its order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SkillPage {
+    Attack,
+    Magic,
+    Recovery,
+    Strengthen,
+    Weaken,
+    Drain,
+}
+
+/// A page of a character's skills is listed, each frame it is up: Kite's own
+/// menu, or the one that asks a member of the party for a skill. Skills are
+/// rows of `skillTbl`. Action: [`crate::Action::Skills`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillsListed {
+    /// By `spcTbl` code: 0 is Kite.
+    pub member: i32,
+    pub page: SkillPage,
+    /// What the page lists, from the top.
+    pub skills: Vec<i32>,
+    /// All they have learned, whatever its page.
+    pub learned: Vec<i32>,
+    /// How many Data Drains Kite has done.
+    pub drained: i32,
+}
+
+/// Kite blows the Grunty Flute in a field where a Grunty he has raised can
+/// come. Kinds are 0 to 8, in the order of the Grunties' names. Actions:
+/// [`crate::Action::AskGrunty`], [`crate::Action::Grunty`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FluteBlown {
+    /// The kinds that can come, pen by pen: 1 to 3 of them.
+    pub grunties: Vec<i32>,
+    /// The game asks the player which: Mutation's flute on. Before that one
+    /// of them comes at random.
+    pub asks: bool,
+}
+
+/// What a Grunty can look for in a field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Sought {
+    /// The Grunty foods lying about.
+    Food,
+    Dungeon,
+    /// Magic portals not opened yet.
+    Portal,
+}
+
+/// Triangle is pushed on a Grunty's back in a field while it looks for
+/// nothing. Action: [`crate::Action::Search`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaddleButton {
+    /// Its kind, 0 to 8, in the order of the Grunties' names.
+    pub kind: i32,
+    /// What this kind has a nose for in the later volumes.
+    pub nose: Sought,
+    /// The game has it look by itself: Outbreak's on.
+    pub searches: bool,
+}
+
+/// The game is about to stop and tell in a window of an item Kite gets, which
+/// goes in as the window is shut. Actions: [`crate::Action::NoWindow`],
+/// [`crate::Action::Note`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemShown {
+    pub item: Carried,
+    pub from: Source,
+    /// It goes in: the bag has a place for it, and he has fewer than 99.
+    pub room: bool,
+}
+
+/// A button of the pad's that a chord is made of: a shoulder button, or one
+/// of the four it is pressed with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Button {
+    L1,
+    R1,
+    L2,
+    R2,
+    Triangle,
+    Circle,
+    Cross,
+    Square,
+}
+
+/// The row under the cursor of the Items or the Skills page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Row {
+    /// An item, and whether the page would use it at all.
+    Item { item: Carried, usable: bool },
+    /// A skill, a row of `skillTbl`.
+    Skill(i32),
+}
+
+/// A face button is pressed while a shoulder button is held: in play, where
+/// PERSONAL could be opened, or over a row of the Items or the Skills page.
+/// Actions: [`crate::Action::Taken`], and in play [`crate::Action::UseItem`],
+/// [`crate::Action::UseSkill`] and [`crate::Action::Unasked`]. With none of
+/// them both buttons do what they do in the game. While a rule listens, what a
+/// shoulder does at its push it does as it is let go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Chord {
+    pub hold: Button,
+    pub press: Button,
+    /// None in play.
+    pub on: Option<Row>,
+}
+
+/// A shoulder button is held by itself for longer than a tap, where a
+/// [`Chord`] could be made with it: each frame. Action:
+/// [`crate::Action::Offer`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ButtonHeld {
+    pub button: Button,
+    /// None in play.
+    pub on: Option<Row>,
+}
+
+/// A page is up that tells what Elf's Haven keeps, or how many kinds of it:
+/// Store Items and Withdraw Items, and Kite's Items and the shop's Sell, which
+/// count it at their top (not on Japan's Vols. 1 and 2). Each frame. Action:
+/// [`crate::Action::Room`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StorageListed {
+    /// All it keeps, in the order it is listed in.
+    pub kept: Vec<Carried>,
+    /// How many kinds the game has room for.
+    pub room: i32,
+}
+
+/// What a merchant deals in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Shop {
+    Items,
+    /// Weapons and armor.
+    Arms,
+    /// Scrolls.
+    Magic,
+}
+
+/// Something a shop sells, and what it asks for one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ware {
+    pub cat: i32,
+    pub id: i32,
+    pub price: i32,
+}
+
+/// A shop's Buy page is up, each frame. Action: [`crate::Action::Sells`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopListed {
+    pub shop: Shop,
+    /// `game.server`, whose town it stands in.
+    pub server: i32,
+    /// What it sells, from the top.
+    pub sells: Vec<Ware>,
+}
+
+/// A page of a Chaos Gate that lists the other Root Towns, or asks whether
+/// there are any, is up: each frame. Towns go by `game.town`: 0 Mac Anu, 1 Dun
+/// Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine
+/// alone, 5 Lia Fail. Action: [`crate::Action::Towns`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TownsListed {
+    /// The one this gate stands in.
+    pub here: i32,
+    /// Those it goes to, from the top.
+    pub towns: Vec<i32>,
+    /// How many the disc has.
+    pub on_disc: i32,
+    /// This volume's story is over.
+    pub ended: bool,
+}
+
+/// Whose music plays somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Music {
+    /// A Root Town's, as [`TownsListed`] numbers them, or what it has instead
+    /// while the towns are in their crisis.
+    Town { town: i32, crisis: bool },
+    /// The fields' of a type and a weather, with Piros in the party or not.
+    Field { kind: i32, weather: i32, piros: bool },
+    /// The dungeons' of a type.
+    Dungeon { kind: i32, piros: bool },
+    /// A story area's own.
+    Story(i32),
+}
+
+/// Kite comes to a place, and its music is loaded. Action:
+/// [`crate::Action::Music`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MusicChosen {
+    pub music: Music,
+    /// The disc has none for it.
+    pub silent: bool,
 }
 
 #[cfg(test)]

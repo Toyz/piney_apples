@@ -299,7 +299,7 @@ impl Drop for Trace {
 fn write(out: &mut impl Write, rows: &[Row]) -> std::io::Result<()> {
     writeln!(
         out,
-        "start_us,interval_us,outside_redraw_us,game_steps,tick_draw_us,acquire_us,present_us,total_us,pose,models_interpolated,missed_slots,rigid_matches,handoff_wait_us,ready_us,finish_interval_us,canvas_gpu_us,model_draws,draws_with_nodes,snow_interpolated,speed,context,decision,step_us,interpolate_us,render_us,feedback_us,tick_cpu_us,slot_late_us,snow_visible,models_matched,arc_models,camera_turn_mdeg,camera_travel,npc_count,nearest_npc_xy,player_travel,no_partner,nonmutual,invalid_matrix,node_candidates,node_matched,shadow_passes,shadow_tris,shadow_width,shadow_height,shadow_changed,upload_hits,reserve_hits,reserve_saved_bytes,upload_new,upload_bytes,file_new,file_bytes,upload_expired,bypassed,evicted,budget_bytes,reserve_charged,reserve_payload,reserve_entries,upload_us,file_us,texture_bytes,ccs_bytes,pipelines,vertices,follow_target_step,retry_status,strict_matched,retry_matched,retry_static,retry_us,ff_presses,ff_mode,skin_recovered,skin_no_partner,skin_nonmutual,skin_invalid,shadow_casts,shadow_rebuilt,shadow_static,shadow_missing_or_duplicate,shadow_rejected,shadow_changed_passes,shadow_unpaired,shadow_us,partial_retry,camera_calls,line_hit,sphere_push,correction_units,final_radius,room_lights,light_draw_calls,light_again_calls,first_pattern,first_alpha4096,root_rejected,joint_rejected_draws,first_joint_model,first_joint_index,first_joint_reason,stride_eligible,stride_applied,player_dust_requests,player_dust_spawned,other_dust_spawned,area_kind,chip_x,chip_y,ground_tiles,covers,fading,terrain_ids,terrain_opacity,radius_delta,display_radius,return_candidate,return_applied,desired_distance,cleared_contact,target_travel,view_dot,line_poly,sphere_poly,sphere_offset,smoke_requests,npc_slots_moved,npc_max_step,chat_live,chat_slots_moved,chat_max_shift,glows_visible,glows_matched,glows_alpha,glows_motion,glows_applied,paw_seen,paw_paired,paw_changed,status_seen,status_paired,status_changed,cursor_seen,cursor_paired,cursor_changed,other_sprites,spell_runs,skill_starts,anchor_ambiguous,anchor_us,mac_anu_object_mask,skill_updates,effect_draws"
+        "start_us,interval_us,outside_redraw_us,game_steps,tick_draw_us,acquire_us,present_us,total_us,pose,models_interpolated,missed_slots,rigid_matches,handoff_wait_us,ready_us,finish_interval_us,canvas_gpu_us,model_draws,draws_with_nodes,snow_interpolated,speed,context,decision,step_us,interpolate_us,render_us,feedback_us,tick_cpu_us,slot_late_us,snow_visible,models_matched,arc_models,camera_turn_mdeg,camera_travel,npc_count,nearest_npc_xy,player_travel,no_partner,nonmutual,invalid_matrix,node_candidates,node_matched,shadow_passes,shadow_tris,shadow_width,shadow_height,shadow_changed,upload_hits,reserve_hits,reserve_saved_bytes,upload_new,upload_bytes,file_new,file_bytes,upload_expired,bypassed,evicted,budget_bytes,reserve_charged,reserve_payload,reserve_entries,upload_us,file_us,texture_bytes,ccs_bytes,pipelines,vertices,follow_target_step,retry_status,strict_matched,retry_matched,retry_static,retry_us,ff_presses,ff_mode,skin_recovered,skin_no_partner,skin_nonmutual,skin_invalid,shadow_casts,shadow_rebuilt,shadow_static,shadow_missing_or_duplicate,shadow_rejected,shadow_changed_passes,shadow_unpaired,shadow_us,partial_retry,camera_calls,line_hit,sphere_push,correction_units,final_radius,room_lights,light_draw_calls,light_again_calls,first_pattern,first_alpha4096,root_rejected,joint_rejected_draws,first_joint_model,first_joint_index,first_joint_reason,stride_eligible,stride_applied,player_dust_requests,player_dust_spawned,other_dust_spawned,area_kind,chip_x,chip_y,ground_tiles,covers,fading,terrain_ids,terrain_opacity,radius_delta,display_radius,return_candidate,return_applied,desired_distance,cleared_contact,target_travel,view_dot,line_poly,sphere_poly,sphere_offset,smoke_requests,npc_slots_moved,npc_max_step,chat_live,chat_slots_moved,chat_max_shift,glows_visible,glows_matched,glows_alpha,glows_motion,glows_applied,paw_seen,paw_paired,paw_changed,status_seen,status_paired,status_changed,cursor_seen,cursor_paired,cursor_changed,other_sprites,spell_runs,skill_starts,anchor_ambiguous,anchor_us,mac_anu_object_mask,skill_updates,effect_draws,circles,ring_seen,ring_paired,ring_changed,water_seen,water_paired,water_changed,chest_casts,chest_paired,chest_rebuilt"
     )?;
     let mut previous: Option<&Row> = None;
     for r in rows {
@@ -505,7 +505,11 @@ fn write(out: &mut impl Write, rows: &[Row]) -> std::io::Result<()> {
         if let Some(mask) = p.ships {
             write!(out, "{mask}")?;
         }
-        writeln!(out, ",{},{}", a.skill_updates, a.effect_draws)?;
+        write!(out, ",{},{},{}", a.skill_updates, a.effect_draws, a.circles)?;
+        for [seen, paired, changed] in [a.ring, a.water, m.shadow.boxes] {
+            write!(out, ",{seen},{paired},{changed}")?;
+        }
+        writeln!(out)?;
         previous = Some(r);
     }
     Ok(())
@@ -561,7 +565,7 @@ mod tests {
         write(&mut csv, &rows).unwrap();
         let csv = String::from_utf8(csv).unwrap();
         assert!(csv.lines().last().unwrap().contains(",1,toggle,"));
-        assert!(csv.lines().all(|row| row.split(',').count() == 154));
+        assert!(csv.lines().all(|row| row.split(',').count() == 164));
         let csv =
             csv.lines().map(|line| line.split(',').take(33).collect::<Vec<_>>().join(",") + "\n").collect::<String>();
         assert!(csv.ends_with("0,,,1,4000,300,40,4340,intermediate,4,0,2,0,4320,,1324,8,3,7,1x,field,midpoint,0,0,0,0,0,0,8,0,0,0,0\n16680,16680,12340,0,3,,,9,repeat,0,2,0,0,,,,,,0,3x,field,fast,0,0,0,0,0,0,0,0,0,0,0\n"));

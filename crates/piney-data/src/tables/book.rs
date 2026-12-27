@@ -10,6 +10,7 @@ use crate::volume::Volume;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct BookMsg {
     pub emode: i32,
+    #[store(text)]
     pub str: [Option<&'static str>; 4],
 }
 
@@ -23,174 +24,257 @@ pub struct Book {
     /// `bookServer`: the servers' names. Alike on every volume.
     pub server: &'static [Option<&'static str>],
     /// `countStopMsg`: by `volumeNum` - 1; three, four from Outbreak on ("in Vol. 4.").
+    #[store(text)]
     pub count_stop: &'static [Option<&'static str>],
     /// The palette `ccThBook` puts on the cover's `MAT_clut` for each book past the first. Alike on every volume.
     pub stream_cluts: &'static [&'static str],
     /// `ccThBook`'s stream for the first book's cover (the book's is this + the book): 112 on Infection, 118 from Mutation on.
     pub cover_stream: i32,
     /// `bookCountOverMsg0`: a reward's count of times is past. Alike on every volume.
+    #[store(text)]
     pub over_times: &'static str,
     /// `bookCountOverMsg1`: of hours. Alike on every volume.
+    #[store(text)]
     pub over_hours: &'static str,
     /// `bookCountOverMsg2`: of people. Alike on every volume.
+    #[store(text)]
     pub over_people: &'static str,
     /// `bookCountOverMsg3`: of foes. Alike on every volume.
+    #[store(text)]
     pub over_foes: &'static str,
     /// `bookCountOverMsg4`: of GP. Alike on every volume.
+    #[store(text)]
     pub over_gp: &'static str,
     /// `bookCountOverMsg5`: of things. Alike on every volume.
+    #[store(text)]
     pub over_things: &'static str,
     /// `bookTitle1` Alike on every volume.
+    #[store(text)]
     pub title1: &'static str,
     /// `bookAreaMsg` Alike on every volume.
+    #[store(text)]
     pub area_msg: &'static str,
     /// `bookTimeMsg` Alike on every volume.
+    #[store(text)]
     pub time_msg: &'static str,
     /// `bookCnt3` Alike on every volume.
+    #[store(text)]
     pub cnt3: &'static str,
     /// `bookTitle2` Alike on every volume.
+    #[store(text)]
     pub title2: &'static str,
     /// `bookMagicCircleMsg` Alike on every volume.
+    #[store(text)]
     pub magic_circle_msg: &'static str,
     /// `bookMagicCircleAllOpenMsg` Alike on every volume.
+    #[store(text)]
     pub magic_circle_all_open_msg: &'static str,
     /// `bookMagicCircleAllOpenMsg2` Alike on every volume.
+    #[store(text)]
     pub magic_circle_all_open_msg2: &'static str,
     /// `bookTitle3` Alike on every volume.
+    #[store(text)]
     pub title3: &'static str,
     /// `bookCharList` Alike on every volume.
+    #[store(text)]
     pub char_list: &'static str,
     /// `bookTradeTotal` Alike on every volume.
+    #[store(text)]
     pub trade_total: &'static str,
     /// `bookCharMsg0` Alike on every volume.
+    #[store(text)]
     pub char_msg0: &'static str,
     /// `bookCharMsg1` Alike on every volume.
+    #[store(text)]
     pub char_msg1: &'static str,
     /// `bookTradeMsg0` Alike on every volume.
+    #[store(text)]
     pub trade_msg0: &'static str,
     /// `bookTradeMsg1` Alike on every volume.
+    #[store(text)]
     pub trade_msg1: &'static str,
     /// `bookTradeMsg2` Alike on every volume.
+    #[store(text)]
     pub trade_msg2: &'static str,
     /// `bookTradeMsg3` Alike on every volume.
+    #[store(text)]
     pub trade_msg3: &'static str,
     /// `bookOnLine` Alike on every volume.
+    #[store(text)]
     pub on_line: &'static str,
     /// `bookTradeItem` Alike on every volume.
+    #[store(text)]
     pub trade_item: &'static str,
     /// `bookCharMsg2` Alike on every volume.
+    #[store(text)]
     pub char_msg2: &'static str,
     /// `bookBackMsg` Alike on every volume.
+    #[store(text)]
     pub back_msg: &'static str,
     /// `bookTitle4` Alike on every volume.
+    #[store(text)]
     pub title4: &'static str,
     /// `bookEnemyList` Alike on every volume.
+    #[store(text)]
     pub enemy_list: &'static str,
     /// `bookEnemyListMsg0` Alike on every volume.
+    #[store(text)]
     pub enemy_list_msg0: &'static str,
     /// `bookEnemyListMsg1` Alike on every volume.
+    #[store(text)]
     pub enemy_list_msg1: &'static str,
     /// `bookEnemyListMsg2` Alike on every volume.
+    #[store(text)]
     pub enemy_list_msg2: &'static str,
     /// `bookEnemySlainMsg0` Alike on every volume.
+    #[store(text)]
     pub enemy_slain_msg0: &'static str,
     /// `bookEnemySlainMsg1` Alike on every volume.
+    #[store(text)]
     pub enemy_slain_msg1: &'static str,
     /// `bookEnemyName` Alike on every volume.
+    #[store(text)]
     pub enemy_name: &'static str,
     /// `bookEnemyData` Alike on every volume.
+    #[store(text)]
     pub enemy_data: &'static str,
     /// `bookEnemyLevel` Alike on every volume.
+    #[store(text)]
     pub enemy_level: &'static str,
     /// `bookEnemyHP` Alike on every volume.
+    #[store(text)]
     pub enemy_hp: &'static str,
     /// `bookEnemySP` Alike on every volume.
+    #[store(text)]
     pub enemy_sp: &'static str,
     /// `bookEnemySKILL` Alike on every volume.
+    #[store(text)]
     pub enemy_skill: &'static str,
     /// `bookEnemyItem` Alike on every volume.
+    #[store(text)]
     pub enemy_item: &'static str,
     /// `bookNothing` Alike on every volume.
+    #[store(text)]
     pub nothing: &'static str,
     /// `bookEnemyWeak0` Alike on every volume.
+    #[store(text)]
     pub enemy_weak0: &'static str,
     /// `bookEnemyWeak1` Alike on every volume.
+    #[store(text)]
     pub enemy_weak1: &'static str,
     /// `bookEnemyWeak2`
+    #[store(text)]
     pub enemy_weak2: &'static str,
     /// `bookEnemyEncountMsg0`
+    #[store(text)]
     pub enemy_encount_msg0: &'static str,
     /// `bookTitle5` Alike on every volume.
+    #[store(text)]
     pub title5: &'static str,
     /// `bookPresentTotal` Alike on every volume.
+    #[store(text)]
     pub present_total: &'static str,
     /// `bookPresentTotal2` Alike on every volume.
+    #[store(text)]
     pub present_total2: &'static str,
     /// `bookPresent2` Alike on every volume.
+    #[store(text)]
     pub present2: &'static str,
     /// `bookPlayTime` Alike on every volume.
+    #[store(text)]
     pub play_time: &'static str,
     /// `bookTime` Alike on every volume.
+    #[store(text)]
     pub time: &'static str,
     /// `bookFriendly` Alike on every volume.
+    #[store(text)]
     pub friendly: &'static str,
     /// `bookFriendly1` Alike on every volume.
+    #[store(text)]
     pub friendly1: &'static str,
     /// `bookGP` Alike on every volume.
+    #[store(text)]
     pub gp: &'static str,
     /// `bookTitle6` Alike on every volume.
+    #[store(text)]
     pub title6: &'static str,
     /// `bookBoxOpen` Alike on every volume.
+    #[store(text)]
     pub box_open: &'static str,
     /// `bookBreakCnt` Alike on every volume.
+    #[store(text)]
     pub break_cnt: &'static str,
     /// `bookIdolCnt` Alike on every volume.
+    #[store(text)]
     pub idol_cnt: &'static str,
     /// `bookTitle7` Alike on every volume.
+    #[store(text)]
     pub title7: &'static str,
     /// `bookFountain` Alike on every volume.
+    #[store(text)]
     pub fountain: &'static str,
     /// `bookMush` Alike on every volume.
+    #[store(text)]
     pub mush: &'static str,
     /// `bookGranpa` Alike on every volume.
+    #[store(text)]
     pub granpa: &'static str,
     /// `bookSymbl` Alike on every volume.
+    #[store(text)]
     pub symbl: &'static str,
     /// `bookEncountMsg` Alike on every volume.
+    #[store(text)]
     pub encount_msg: &'static str,
     /// `bookEncountMsg2` Alike on every volume.
+    #[store(text)]
     pub encount_msg2: &'static str,
     /// `bookTitle8` Alike on every volume.
+    #[store(text)]
     pub title8: &'static str,
     /// `bookPuchiList` Alike on every volume.
+    #[store(text)]
     pub puchi_list: &'static str,
     /// `bookPuchiFoodList` Alike on every volume.
+    #[store(text)]
     pub puchi_food_list: &'static str,
     /// `bookPuchiName` Alike on every volume.
+    #[store(text)]
     pub puchi_name: &'static str,
     /// `bookPuchiCnt` Alike on every volume.
+    #[store(text)]
     pub puchi_cnt: &'static str,
     /// `puchiFoodTotal` Alike on every volume.
+    #[store(text)]
     pub puchi_food_total: &'static str,
     /// `bookPuchiNum` Alike on every volume.
+    #[store(text)]
     pub puchi_num: &'static str,
     /// `puchiFoodTotal2` Alike on every volume.
+    #[store(text)]
     pub puchi_food_total2: &'static str,
     /// `bookPuchiFood` Alike on every volume.
+    #[store(text)]
     pub puchi_food: &'static str,
     /// `bookPuchiFoodNum` Alike on every volume.
+    #[store(text)]
     pub puchi_food_num: &'static str,
     /// `bookCnt0` Alike on every volume.
+    #[store(text)]
     pub cnt0: &'static str,
     /// `bookCnt1` Alike on every volume.
+    #[store(text)]
     pub cnt1: &'static str,
     /// `bookCnt2` Alike on every volume.
+    #[store(text)]
     pub cnt2: &'static str,
     /// `hiddenName` Alike on every volume.
+    #[store(text)]
     pub hidden_name: &'static str,
     /// `bookMovieNotice` Alike on every volume.
+    #[store(text)]
     pub movie_notice: &'static str,
     /// Book IV's skill for enemies 203-206, from Mutation on (none on Infection).
+    #[store(text)]
     pub unknown: &'static str,
     /// `BookCounterStopHelpMsg` Alike on every volume.
     pub counter_stop_help: BookMsg,

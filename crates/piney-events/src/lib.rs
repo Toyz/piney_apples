@@ -82,6 +82,10 @@ pub enum Source {
     TrappedChest,
     /// A Gott statue (`ItemIdolMenu`).
     Idol,
+    /// A Zeit statue (`TimeIdolMenu`).
+    TimeStatue,
+    /// A Spring of Myst (`FountainMenu`).
+    Spring,
     /// A merchant (`BuyMenu`).
     Shop,
     /// A breakable object, a virus core, a Grunty food (menus 34-37, 43).
@@ -119,6 +123,9 @@ pub enum Event {
     Drained { foe: Foe, got: Vec<Item> },
     /// An item into Kite's bag.
     GotItem { item: Item, n: u16, from: Source },
+    /// `n` of an item out of Kite's bag to a merchant (`SellMenu`), for `gold`
+    /// in all; `price` is what a shop asks for one.
+    Sold { item: Item, n: u16, price: i32, gold: i32 },
     /// A gift to a party member (`PresentMenu`).
     Gave { member: u8, item: Item },
     /// A skill into a character's skill list (`ccSaveData::AddSkill`).
@@ -127,6 +134,9 @@ pub enum Event {
     LevelUp { member: u8, level: u8 },
     /// The game written to the memory card (`ccSaveSys`'s write).
     Saved { slot: u8 },
+    /// An event of the story is over, by its number (`event_end` as it plays,
+    /// not as a later volume runs the earlier ones').
+    StoryEnded { event: u16 },
 }
 
 #[cfg(test)]
@@ -155,6 +165,7 @@ mod tests {
             Event::LearnedSkill { member: 0, skill: 2 },
             Event::LevelUp { member: 0, level: 12 },
             Event::Saved { slot: 1 },
+            Event::StoryEnded { event: 31 },
         ];
         for e in all {
             let line = serde_json::to_string(&e).unwrap();

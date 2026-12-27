@@ -20,8 +20,10 @@ pub struct World {
     /// `markerEvTbl`: the town's event markers, by the scripts' number (dummy objects of its file). Alike on every volume.
     pub markers: &'static [&'static str],
     /// `mapmsg`: the field map's two labels ("Overall Map", "Default Map"). Alike on every volume.
+    #[store(text)]
     pub map_labels: &'static [&'static str],
     /// `bookItemAddMsg`, `bookWallPaperAdd`, `bookBgmAdd`, `bookMovieAdd`: the story's announcement of a desktop item.
+    #[store(text)]
     pub book: &'static [&'static str],
     /// `naviMarkTable`: each town's landmarks. Alike on every volume.
     pub navi_marks: &'static [i16],
@@ -48,10 +50,13 @@ pub struct World {
     /// `rtpcAnmTbl`: by `ccsType`, the clips standing, walking and running (`ctw2`, row 15, four more).
     pub rtpc_anms: &'static [&'static [Option<&'static str>]],
     /// `rtpcChatTbl`: what a PC says passing Kite. Alike on every volume.
+    #[store(text)]
     pub rtpc_chat: &'static [Option<&'static str>],
     /// `rtpcChatMesShop`: what a PC says leaving a shop, by shop; on Japan's Vol. 1 `rtpcChatTbl2`, one list for them all.
+    #[store(text)]
     pub rtpc_chat_shop: &'static [&'static [Option<&'static str>]],
     /// `rtpcChatMes`: a chat group's conversations; Japan's Vol. 1 has one, `rtpc1ChatTbl`.
+    #[store(text)]
     pub rtpc_chat_mes: &'static [&'static [Option<&'static str>]],
     /// `markPosTbl` -> `markerTbl[town]`: a PC's start, first target, chat group and place in it.
     pub mark_pos: &'static [[[i8; 4]; 5]],
@@ -66,6 +71,7 @@ pub struct World {
     /// `playerPos`: where Kite stands. Alike on every volume.
     pub pg_player_pos: [[f32; 4]; 4],
     /// `pgChatTbl`: the Grunty's lines.
+    #[store(text)]
     pub pg_chat: &'static [Option<&'static str>],
     /// `breederCamPos`: where the camera stands when a breeder is spoken to, by server. Alike on every volume.
     pub breeder_cam_pos: [[f32; 4]; 4],
@@ -86,6 +92,7 @@ pub struct World {
     /// `fieldminimap`: the field map's texture by field type. Alike on every volume.
     pub field_minimap: &'static [Option<&'static str>],
     /// `levelstr`: the dungeon map's floors, "B 1" to "B 10" ("B 15" from Mutation on, for area 125's fifteen).
+    #[store(text)]
     pub level_str: &'static [Option<&'static str>],
 }
 

@@ -57,11 +57,13 @@ impl Drawn {
 
 /// Not the game's: the rules' changes to how the GS draws
 /// (docs/port/rules.md, the `Draw` hook). The default is the GS's own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Looks {
     /// The fog colour of what is drawn in each way ([`Drawn`]) in place of
     /// FOGCOL.
     pub fog: [Option<[u8; 3]>; 4],
+    /// The textures drawn otherwise.
+    pub paints: crate::Paints,
 }
 
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.
@@ -781,6 +783,9 @@ pub struct MmatDraw {
     /// `(S + row) / 256` of the texture), the animated `ccMaterial::u/v`
     /// (`(u >> 4) & 0xff`).
     pub uv_row: [u8; 2],
+    /// Half units for a presentation-only modern water sample. Never saved.
+    #[serde(skip)]
+    pub uv_half: [bool; 2],
 }
 
 /// Fog with a constant coefficient: `C = (Cs * f + colour * (0xff - f)) >> 8`

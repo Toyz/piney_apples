@@ -11,34 +11,48 @@ pub struct Title {
     /// `timeIdolRankDefStr`: a name then a time for each of the five ranks. Alike on every volume.
     pub time_idol_rank: &'static [&'static str],
     /// `STR_YES` Alike on every volume.
+    #[store(text)]
     pub yes: &'static str,
     /// `STR_NO` Alike on every volume.
+    #[store(text)]
     pub no: &'static str,
     /// `STR_LV` Alike on every volume.
+    #[store(text)]
     pub lv: &'static str,
     /// `STR_ALLTIME` Alike on every volume.
+    #[store(text)]
     pub alltime: &'static str,
     /// `STR_NODETA` Alike on every volume.
+    #[store(text)]
     pub nodeta: &'static str,
     /// `STR_MEMORYCARD` Alike on every volume.
+    #[store(text)]
     pub memorycard: &'static str,
     /// `STR_SLOT1` Alike on every volume.
+    #[store(text)]
     pub slot1: &'static str,
     /// `STR_SLOT2` Alike on every volume.
+    #[store(text)]
     pub slot2: &'static str,
     /// `STR_DATA` Alike on every volume.
+    #[store(text)]
     pub data: &'static str,
     /// `STR_CLEAR` Alike on every volume.
+    #[store(text)]
     pub clear: &'static str,
     /// `STR_PARODY` Alike on every volume.
+    #[store(text)]
     pub parody: &'static str,
     /// `STR_NOFLG_DETA` Alike on every volume.
+    #[store(text)]
     pub noflg_deta: &'static str,
     /// demo.prg's highlight escape Alike on every volume.
     pub highlight: &'static str,
     /// demo.prg's volume label Alike on every volume.
+    #[store(text)]
     pub vol: &'static str,
     /// `saveSysMsg` by `result & 0xfff`: each message's first five pieces, None for none.
+    #[store(lines)]
     pub save_sys_msg: &'static [Option<&'static [&'static str]>],
     /// `mcDirName`: each volume's save directory on the memory card, by `volumeNum - 1`, with its leading `/` (Infection names the later ones by placeholders).
     pub mc_dir_names: &'static [&'static str],

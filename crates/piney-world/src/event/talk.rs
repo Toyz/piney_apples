@@ -711,6 +711,12 @@ pub trait Host {
     /// kite, Some(target), 1, 0, ..)`. The next `skill_check` of the frame
     /// must see it.
     fn skill_request(&mut self, who: CharId);
+    /// Not the game's: whether the action button counts as `pushed`, which
+    /// is the rules' to say (docs/port/rules.md). `target` with its base
+    /// type flags. As the pad has it by default.
+    fn action_button(&mut self, pushed: bool, _target: Option<(CharId, u32)>, _in_battle: bool) -> bool {
+        pushed
+    }
     /// `ccCtrlRecoveryReq()`: [`RecoveryReqs::ctrl`], where the game runs
     /// it. Nothing by default.
     fn recovery(&mut self) {}
@@ -970,16 +976,18 @@ impl Targeting {
         if b.kite.cond.dead != 0 {
             return if early { out } else { self.clear_attack(out) };
         }
-        if input.action && host.check_operate(9) {
+        // The target's base->type, as last seen for one gone from the lists.
+        let seen = self.target.and_then(|t| {
+            let seen = self.seen.filter(|&(w, _)| w == t).map(|(_, f)| f);
+            listed(Some(t)).map(|i| cands[i].flags).or(seen).map(|f| (t, f))
+        });
+        if host.action_button(input.action, seen, game.in_battle != 0) && host.check_operate(9) {
             let Some(t) = self.target else {
                 // No target: the player's pauseSW off, state 0.
                 out.pause = Some(false);
                 return out;
             };
-            // cmndTarget->base->type, as last seen for a target gone from
-            // the lists.
-            let seen = self.seen.filter(|&(w, _)| w == t).map(|(_, f)| f);
-            if let Some(f) = listed(Some(t)).map(|i| cands[i].flags).or(seen) {
+            if let Some((_, f)) = seen {
                 if let Some(menu) = menu_for(f) {
                     self.in_menu = true;
                     out.pause = Some(true);

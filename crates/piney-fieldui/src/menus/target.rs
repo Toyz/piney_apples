@@ -13,6 +13,8 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, UseTail};
 use crate::items::{self, Item, SkillParam, drain_blocked, flat_dist, in_reach};
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::skills;
+use crate::tables::MenuList;
 use crate::world::CharInfo;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -23,6 +25,8 @@ fn is_drain(s: i32) -> bool {
 /// What the previous list had under its cursor.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Use {
+    /// The page it was chosen on: 4 Skills, 5 Items.
+    from: i16,
     /// The skill (-1 none) and its row.
     skill: i32,
     param: Option<SkillParam>,
@@ -32,18 +36,22 @@ struct Use {
     target_type: i64,
 }
 
-fn what(m: &MenuCtrl, x: &Ctx) -> Use {
+fn what(m: &MenuCtrl, x: &mut Ctx) -> Use {
     let prev = m.list().prev;
-    let pl = &m.lists[m.list_at(prev)];
-    let mut u = Use { skill: -1, param: None, item: None, target_type: 0 };
-    match prev {
+    of_page(prev, &m.lists[m.list_at(prev)], x)
+}
+
+/// What page `from`'s list `pl` has under its cursor.
+fn of_page(from: i16, pl: &MenuList, x: &mut Ctx) -> Use {
+    let mut u = Use { from, skill: -1, param: None, item: None, target_type: 0 };
+    match from {
         5 => {
             let list = items::item_list(&x.texts.items, x.save, 0, i32::from(pl.page));
             let it = list.get(pl.select.max(0) as usize).copied().unwrap_or(Item::NONE);
             return of_item(it, x);
         }
         4 => {
-            let list = items::skill_list(&x.texts.items, x.save, 0, i32::from(pl.page));
+            let list = skills::listed(x, 0, pl.page.into());
             let s = list.get(pl.select.max(0) as usize).copied().unwrap_or(-1);
             u.skill = i32::from(s);
             u.param = x.texts.items.skill(i32::from(s)).cloned();
@@ -59,7 +67,7 @@ fn what(m: &MenuCtrl, x: &Ctx) -> Use {
 /// An item's use from Items: the Fortune Wire and the revival items
 /// choose by their own tests, the rest by their skill's `targetType`.
 fn of_item(it: Item, x: &Ctx) -> Use {
-    let mut u = Use { skill: -1, param: None, item: Some(it), target_type: 0 };
+    let mut u = Use { from: 5, skill: -1, param: None, item: Some(it), target_type: 0 };
     if (it.cat == 13 && it.id == 0) || (it.cat == 10 && it.id >= 18) {
         return u;
     }
@@ -95,6 +103,33 @@ pub(crate) fn use_instead(m: &mut MenuCtrl, x: &mut Ctx, (cat, id): (i32, i32)) 
     m.menu_status = 3;
     crate::menus::useitem::call(m, x, target, it.code(), crate::menus::useitem::Resume::AtOnce);
     Some(Flow::Done)
+}
+
+/// Not the game's: the use of the row a quick use put the cursor on
+/// ([`crate::menus::quick`]), the menu being its page: through the question,
+/// or at once on `aimed`, or on the first the question would offer where that
+/// is none of them. The help the question gives when there is no one, as Err.
+pub(crate) fn quick(m: &mut MenuCtrl, x: &mut Ctx, aimed: Option<CharInfo>, ask: bool) -> Result<Flow, Vec<Vec<u8>>> {
+    let u = of_page(m.menu, m.list(), x);
+    let offered = candidates(&u, x);
+    if u.target_type != -1 && offered.is_empty() {
+        let warn =
+            if is_drain(u.skill) { x.texts.target_drain_warn.to_vec() } else { vec![x.texts.target_warn.clone()] };
+        return Err(warn);
+    }
+    x.se(SE_OK);
+    if ask {
+        m.change_menu_to(65);
+        return Ok(Flow::Done);
+    }
+    m.sub_target = [0; 16];
+    if u.target_type != -1 {
+        let at = aimed.and_then(|a| offered.iter().position(|c| c.handle == a.handle)).unwrap_or(0);
+        x.change_target(offered.get(at));
+        sub_targets(m, &u, x);
+        m.drain_status = 3;
+    }
+    Ok(use_it(m, &u, x))
 }
 
 /// The candidates, in order.
@@ -191,6 +226,9 @@ pub fn target_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             push_msg_requests(x, req);
             if r != 0 {
                 m.msg.close();
+                if m.quick_done() {
+                    return m.close_menu(x);
+                }
                 m.back_to_prev(prev);
             }
             return Flow::Done;
@@ -265,6 +303,9 @@ pub fn target_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.req.push(Request::TargetFix(true));
             x.change_target(None);
             m.drain_status = 3;
+            if m.quick_done() {
+                return m.close_menu(x);
+            }
             m.back_to_prev(prev);
             return Flow::Done;
         }
@@ -274,14 +315,14 @@ pub fn target_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         x.se(SE_OK);
         m.drain_status = 3;
     }
+    m.quick_done();
     use_it(m, &u, x)
 }
 
 /// The use (0x00532590).
 fn use_it(m: &mut MenuCtrl, u: &Use, x: &mut Ctx) -> Flow {
-    let prev = m.list().prev;
     let target = x.target.as_ref().map_or(0, |t| t.handle);
-    match prev {
+    match u.from {
         5 => {
             let it = u.item.unwrap_or(Item::NONE);
             bag::del_item(&mut x.save.save, 0, i32::from(it.cat), i32::from(it.id), 1);

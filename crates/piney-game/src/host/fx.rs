@@ -535,7 +535,7 @@ impl FieldFx for AreaFx {
         let camera = FxCamera::from_field(view.camera).fogged(self.fog);
         self.fx.draw(&mut ctx.layers, &camera);
         if let Some((mc, spark)) = &self.circle {
-            let frame = circle_frame(view, mc, spark);
+            let frame = circle_frame(view, mc, spark, &self.fx.assets, &camera);
             mc.render(&frame, &self.fx.assets, &mut ctx.layers, &camera);
         }
         let host = ViewHost { view, camera };
@@ -566,7 +566,13 @@ impl FieldFx for AreaFx {
 /// What the portals drew this frame, as `ccMagicCircle::main` sent it
 /// (piney-battle's `CircleDraw` and `PartDraw`): the circle's animation at
 /// `SetMatrix_PosRotZYX(pos, dirc)`, then each live spark.
-fn circle_frame(view: &FxView, mc: &MagicCircle, spark: &Eff) -> CircleFrame {
+fn circle_frame(
+    view: &FxView,
+    mc: &MagicCircle,
+    spark: &Eff,
+    assets: &piney_effect::files::Assets,
+    camera: &FxCamera,
+) -> CircleFrame {
     let mut frame = CircleFrame::default();
     for who in view.ctrl.list(entry::Kind::Circle) {
         let Some(a) = view.cast.get(who).filter(|a| a.drawn && a.look == Look::Circle) else { continue };
@@ -583,7 +589,8 @@ fn circle_frame(view: &FxView, mc: &MagicCircle, spark: &Eff) -> CircleFrame {
             // ccMagicCircle's constructor: SetFogSw(0) on its clump.
             fog: false,
         });
-        for p in c.parts.iter().filter(|p| p.status != 0) {
+        crate::deck::anchor::circle();
+        for (slot, p) in c.parts.iter().enumerate().filter(|(_, p)| p.status != 0) {
             let mut e = spark.clone();
             e.pos = p.eff.pos;
             e.scale_x = p.eff.scale_x;
@@ -596,6 +603,7 @@ fn circle_frame(view: &FxView, mc: &MagicCircle, spark: &Eff) -> CircleFrame {
                 pat: p.eff_anm_pat,
                 layer: piney_effect::effect::EFFECT_LAYER,
             });
+            crate::deck::anchor::spark(who, pos, slot, p, frame.draws.last().unwrap(), assets, camera);
         }
     }
     frame
@@ -772,7 +780,8 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Enemy(_, enemy::motion::Call::EffDust { pos, n, size, life, smoke }) => {
             fx.enemy_dust(h, *pos, Dust { n: *n, s: *size, life: *life, t: i32::from(*smoke) });
         }
-        Show::Exp(g) if g.in_party => {
+        // The game always gives the party some.
+        Show::Exp(g) if g.in_party && g.exp > 0 => {
             if let Some(&(_, m)) = members.iter().find(|m| m.0 == g.id) {
                 fx.fly_font_exp(h, Some(cref(m)), 19, g.exp);
             }

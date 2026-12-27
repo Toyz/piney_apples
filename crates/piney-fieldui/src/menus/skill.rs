@@ -11,11 +11,13 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, PLCOL, SKILL_SLOTS};
 use crate::menus::check_operate;
 use crate::menus::system::push_msg_requests;
+use crate::skills;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::{Game, Volume};
 use piney_desktop::draw::kanji::slots::push_slot;
+use piney_rules::hook::Row;
 
 /// The help a blocked Data Drain says: Kite's promise (2), or from
 /// `volumeNum` 4 on "Cannot use Data Drain." (3; the test is on every disc,
@@ -25,13 +27,42 @@ fn drain_blocked_help(v: Volume) -> i16 {
 }
 
 /// `SetSkillList(0, page, list, 1)`: the list's count into `my`.
-pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &Ctx, pc: usize) -> [i16; SKILL_SLOTS] {
+pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &mut Ctx, pc: usize) -> [i16; SKILL_SLOTS] {
     let i = m.cur();
-    let page = i32::from(m.lists[i].page);
-    let list = items::skill_list(&x.texts.items, x.save, pc, page);
-    let n = items::skill_count(&x.texts.items, x.save, pc, page);
-    items::fit_list(&mut m.lists[i], n);
+    let list = skills::listed(x, pc, m.lists[i].page.into());
+    items::fit_list(&mut m.lists[i], items::count(&list));
     list
+}
+
+/// Why Skills would not use a skill.
+pub(crate) enum No {
+    /// With this row of its help.
+    Help(i16),
+    /// The menu shut without a word: Data Drain on Japan's Vol. 1.
+    Shut,
+}
+
+/// Why Skills would not use `sel` now; None when it would.
+pub(crate) fn refused(x: &mut Ctx, sel: i16) -> Option<No> {
+    let first = x.texts.volume.first();
+    let cost = x.texts.items.skill(i32::from(sel)).map_or(0, |p| p.cost);
+    let sp = x.world.player().map_or(0, |p| p.sp);
+    if x.world.game.area == 0 {
+        Some(No::Help(0))
+    } else if i32::from(sp) < cost {
+        Some(No::Help(1))
+    } else if !(2..=5).contains(&sel) {
+        None
+    } else if first {
+        // Japan's Vols. 1 and 2 know no promise; Vol. 1 shuts the menu
+        // without a word.
+        (!check_operate(x, 17, 0)).then_some(No::Shut)
+    } else {
+        // The promise counts from America's Infection on.
+        let promised = !x.texts.volume.early() && x.save.save.u8(items::EVENT_STATUS + 40) != 0;
+        let held = !check_operate(x, 17, 0) || promised;
+        held.then(|| No::Help(drain_blocked_help(x.texts.volume)))
+    }
 }
 
 fn drain_page_status(m: &mut MenuCtrl) {
@@ -79,6 +110,7 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 x.se(SE_OK);
             }
             let sel = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
+            m.pointed = (sel >= 0).then(|| Row::Skill(sel.into()));
             if cancel {
                 m.drain_status = 3;
                 let prev = m.lists[i].prev;
@@ -86,39 +118,23 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 return Flow::Done;
             }
             if ok && sel >= 0 {
-                let first = x.texts.volume.first();
-                let cost = x.texts.items.skill(i32::from(sel)).map_or(0, |p| p.cost);
-                let sp = x.world.player().map_or(0, |p| p.sp);
-                let refused = if x.world.game.area == 0 {
-                    Some(0)
-                } else if i32::from(sp) < cost {
-                    Some(1)
-                } else if !(2..=5).contains(&sel) {
-                    None
-                } else if first {
-                    // Japan's Vols. 1 and 2 know no promise; Vol. 1 shuts the
-                    // menu without a word.
-                    if !check_operate(x, 17, 0) {
+                let why = match refused(x, sel) {
+                    None => {
+                        m.change_menu_to(65);
+                        return Flow::Done;
+                    }
+                    Some(No::Shut) => {
                         m.drain_status = 3;
                         return m.close_menu(x);
                     }
-                    None
-                } else {
-                    // The promise counts from America's Infection on.
-                    let promised = !x.texts.volume.early() && x.save.save.u8(items::EVENT_STATUS + 40) != 0;
-                    let held = !check_operate(x, 17, 0) || promised;
-                    held.then(|| drain_blocked_help(x.texts.volume))
-                };
-                let Some(why) = refused else {
-                    m.change_menu_to(65);
-                    return Flow::Done;
+                    Some(No::Help(why)) => why,
                 };
                 m.menu_status = 3;
                 m.drain_status = 3;
                 m.wait_count = why;
                 m.proccess += 1;
                 // Japan's Vol. 1 still writes the skill's line this frame.
-                if !first {
+                if !x.texts.volume.first() {
                     return Flow::Done;
                 }
             }
@@ -249,7 +265,7 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let tag = x.texts.skill_tags.get(page.max(0) as usize).cloned().unwrap_or_default();
     tab_frame(m, x, &tag, false);
     let pc = who.as_ref().map_or(0, |c| x.member(c.id.into()));
-    let list = items::skill_list(&x.texts.items, x.save, pc, i32::from(page));
+    let list = skills::listed(x, pc, page.into());
     if m.kanji_alpha <= 0 {
         return;
     }

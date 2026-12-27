@@ -14,6 +14,9 @@ use std::{cell::RefCell, collections::HashMap};
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Counts {
     pub paw: [usize; 3],
+    pub ring: [usize; 3],
+    pub water: [usize; 3],
+    pub circles: usize,
     pub status: [usize; 3],
     pub other: usize,
     pub skill_updates: usize,
@@ -28,12 +31,32 @@ pub(crate) struct Counts {
 enum Kind {
     Paw,
     Status,
+    Ring { owner: usize, pos: [u32; 4], status: i32, born: i16, random: u32, age: i16 },
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Id {
     number: u32,
     generator: u32,
     kind: Kind,
+}
+impl Id {
+    fn key(self) -> (Option<usize>, u32) {
+        (
+            match self.kind {
+                Kind::Ring { owner, .. } => Some(owner),
+                _ => None,
+            },
+            self.number,
+        )
+    }
+    fn follows(self, a: Self) -> bool {
+        let mut expected = a;
+        if let Kind::Ring { age, .. } = &mut expected.kind {
+            let Some(next) = age.checked_add(1) else { return false };
+            *age = next;
+        }
+        self == expected
+    }
 }
 struct Stamp {
     id: Id,
@@ -50,6 +73,33 @@ struct Capture {
     counts: Counts,
 }
 thread_local! {static CAP:RefCell<Option<Capture>>=const{RefCell::new(None)};}
+// Observe the actual generator slot before depth sorting loses its identity.
+pub fn circle() {
+    CAP.with_borrow_mut(|c| {
+        if let Some(c) = c {
+            c.counts.circles += 1
+        }
+    });
+}
+pub fn spark(
+    owner: usize,
+    pos: [u32; 4],
+    slot: usize,
+    p: &piney_battle::enemy::entry::McPart,
+    draw: &DrawRec,
+    assets: &piney_effect::files::Assets,
+    camera: &Camera,
+) {
+    CAP.with_borrow_mut(|c| {
+        let Some(c) = c else { return };
+        let DrawRec::Eff { eff, pat, layer } = draw else { return };
+        let Some(gs) = eff.packet(assets, *pat, camera).and_then(|q| q.gs) else { return };
+        let kind = Kind::Ring { owner, pos, status: p.status, born: p.mc_act_cnt, random: p.rnd, age: p.cnt };
+        let id = Id { number: slot as u32, generator: 0, kind };
+        let prim = gs.prim(&assets.files[eff.file].stem);
+        c.samples.push(Stamp { id, layer: *layer, file: eff.file, chunk: eff.chunk, prim });
+    });
+}
 pub fn spell(ran: bool) {
     CAP.with_borrow_mut(|v| {
         if let Some(c) = v {
@@ -176,7 +226,11 @@ impl Frames {
     pub fn has_samples(&self) -> bool {
         !self.new.samples.is_empty() || !self.new.cursor.is_empty()
     }
+    #[cfg(test)]
     pub fn apply(&self, frame: &mut Frame, mode: Pivot) -> Counts {
+        self.sample(frame, mode, false)
+    }
+    pub fn sample(&self, frame: &mut Frame, mode: Pivot, ripple: bool) -> Counts {
         let mut c = self.new.counts;
         if !self.has_samples() {
             return c;
@@ -197,21 +251,22 @@ impl Frames {
             }
             let mut prev = HashMap::new();
             for a in &self.old.samples {
-                prev.entry(a.id.number).and_modify(|x| *x = None).or_insert(Some(a));
+                prev.entry(a.id.key()).and_modify(|x| *x = None).or_insert(Some(a));
             }
             let mut freq = HashMap::new();
             for b in &self.new.samples {
-                *freq.entry(b.id.number).or_insert(0usize) += 1;
+                *freq.entry(b.id.key()).or_insert(0usize) += 1;
             }
             for b in &self.new.samples {
                 let stats = match b.id.kind {
                     Kind::Paw => &mut c.paw,
                     Kind::Status => &mut c.status,
+                    Kind::Ring { .. } => &mut c.ring,
                 };
                 stats[0] += 1;
-                let Some(&Some(a)) = prev.get(&b.id.number) else { continue };
-                if freq[&b.id.number] != 1
-                    || a.id != b.id
+                let Some(&Some(a)) = prev.get(&b.id.key()) else { continue };
+                if freq[&b.id.key()] != 1
+                    || !b.id.follows(a.id)
                     || a.layer != b.layer
                     || a.file != b.file
                     || a.chunk != b.chunk
@@ -229,7 +284,7 @@ impl Frames {
                     continue;
                 }
                 stats[1] += 1;
-                if show {
+                if show && (ripple || !matches!(b.id.kind, Kind::Ring { .. })) {
                     // Keep the newest UV cell, color and blend. Only foot dust fades
                     // between samples. Status pulses still have their authored timing.
                     let fade = b.id.kind == Kind::Paw;
@@ -395,6 +450,19 @@ mod tests {
             let before = f.clone();
             assert_eq!(h.apply(&mut f, Pivot::Show).paw[2], 0);
             assert_eq!(f, before);
+        }
+    }
+    #[test]
+    fn spark_requires_adjacent_age_and_same_portal() {
+        let ring = |owner, age| Kind::Ring { owner, age, pos: [0; 4], status: 2, born: 4, random: 14 };
+        for (owner, age, ok) in [(1, 3, true), (1, 1, false), (2, 3, false)] {
+            let mut h = Frames::default();
+            h.old.samples.push(stamp(4., 40, 2, ring(1, 2)));
+            h.new.samples.push(stamp(8., 40, 2, ring(owner, age)));
+            let mut f = Frame::new();
+            f.cmds.push(Cmd::Prim(quad(8., 40)));
+            assert_eq!(h.sample(&mut f, Pivot::Show, false).ring[2], 0);
+            assert_eq!(h.sample(&mut f, Pivot::Show, true).ring[2], usize::from(ok));
         }
     }
     #[test]

@@ -1,0 +1,37 @@
+Piney Deck • Ripple 1 • US Infection • Steam Deck / Linux x86-64
+December 26, 2026  |  Toyz 6e01630  |  3×  |  60 Hz display target
+
+Extract PineyDeckRipple beside PineyDeckAnchor. Keep the previous folders.
+In Dolphin, open PineyDeckRipple. Right-click an empty area and choose
+Open Terminal Here. Pick one command. No chmod is needed.
+
+    bash PlayRipple.sh Wide          Start here for a 16:10 picture
+    bash PlayControl.sh Wide         Same engine, Anchor behavior
+    bash PlayRipple.sh               Regular 4:3
+    bash PlayRipple.sh Wide NoLog    Play without recording
+
+Wide and NoLog work on either launcher. The first play can take several
+minutes and disk space for another game data copy. Both launchers share
+a separate ripple-profile. On first launch, the kit copies your earlier
+slot 1 and settings, preferring Anchor, then Orbit, then older kits.
+Later sessions use Ripple's own progress. It never syncs saves back.
+
+A short test is enough
+
+1. Watch the Mac Anu canal from the bridge. Hold still, then pan slowly.
+   Compare the scrolling surface with the reflection underneath it.
+2. Pan across a closed chest in a field, preferably with two in sight.
+   Look at the ground shadow separately from any glint above the lid.
+3. Stay far enough from a monster portal to keep it closed. Pan both
+   ways and watch the orbiting sparks separately from the ring itself.
+4. Try the entrance turn again, first zoomed out and then zoomed in.
+   If one spot hitches, repeat just that part in Control at the same zoom.
+
+Double-tap fast-forward just AFTER a hitch, releasing between presses.
+Aim for both taps within one second. Play five more seconds normally.
+Tracing lasts up to 15 minutes after entering play. Menus count. Quit
+normally and let the report finish. Zip only results/. Keep private/,
+game files and memory cards local. Note what was on screen at a marker.
+
+NoLog turns off the performance reports and markers. Normal private
+startup diagnostics remain separate. Use bash Check.sh if graphics fail.

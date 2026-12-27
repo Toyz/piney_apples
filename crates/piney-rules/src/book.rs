@@ -6,15 +6,31 @@
 
 use std::collections::BTreeMap;
 
+use piney_data::area::AreaTables;
 use piney_data::save::SaveData;
+use piney_data::store::Table;
 use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::action::Action;
+use crate::action::{Action, Note};
+use crate::haven::Beside;
 use crate::hook::{Hook, HookKind};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
-use crate::{Config, Cx, Rule};
+use crate::{Config, Cx, Rule, sidecar};
+
+/// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
+/// does it, unless it is already.
+fn list_area(volume: Volume, n: i32, save: &mut SaveData) {
+    let tables = AreaTables::of(volume);
+    let Some(area) = tables.addressed(n) else { return };
+    let (Ok(server), Ok(code)) = (usize::try_from(area.server), i16::try_from(n)) else { return };
+    if !save.listed_areas(server).any(|l| l == code) {
+        save.set_gate_list(area.server, code);
+        let words = tables.word_ids(area).into_iter().flatten().filter_map(|w| usize::try_from(w).ok());
+        words.for_each(|w| save.set_word(w, true));
+    }
+}
 
 /// A value as JSON text: a rule's state, whatever its shape (a host
 /// outside Rust hands JSON in and out). `null` is nothing.
@@ -129,7 +145,13 @@ pub struct Legacy {
 pub struct Book {
     config: Config,
     states: BTreeMap<String, State>,
+    notes: Vec<Note>,
+    /// What Elf's Haven keeps past the save's own places.
+    pub beside: Beside,
 }
+
+/// The lines kept for the side of the screen while nothing draws them.
+const NOTES: usize = 5;
 
 impl Book {
     /// The switches and settings the session holds, taken each frame.
@@ -166,9 +188,24 @@ impl Book {
         self.reached(kind).next().is_some()
     }
 
+    /// The lines the rules have written since the last call, oldest first.
+    pub fn take_notes(&mut self) -> Vec<Note> {
+        std::mem::take(&mut self.notes)
+    }
+
+    /// A line for the side of the screen. The oldest goes when none has been
+    /// taken for a while.
+    pub fn write(&mut self, note: Note) {
+        if self.notes.len() == NOTES {
+            self.notes.remove(0);
+        }
+        self.notes.push(note);
+    }
+
     /// The hook told to each rule it reaches, in the registry's order. The
-    /// mail actions are carried out on `save` here; the rest are handed
-    /// back for the hook's point. No rule reached, nothing changes.
+    /// mail actions are carried out on `save` here and the notes kept; the
+    /// rest are handed back for the hook's point. No rule reached, nothing
+    /// changes.
     pub fn hook(&mut self, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
         let rules: Vec<&'static dyn Rule> = self.reached(hook.kind()).collect();
         let mut out = Vec::new();
@@ -178,8 +215,10 @@ impl Book {
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
             for a in actions {
-                if let Some(a) = Self::mail_action(m.id, &mut state, &self.states, a, save) {
-                    out.push(a);
+                match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
+                    Some(Action::Note(n)) => self.write(n),
+                    Some(a) => out.push(a),
+                    None => {}
                 }
             }
             self.states.insert(m.id.to_string(), state);
@@ -195,10 +234,10 @@ impl Book {
         }
     }
 
-    /// A mail action of rule `id` carried out on `save`; any other handed
-    /// back.
-    fn mail_action(
-        id: &str,
+    /// An action any hook takes, of rule `id`, carried out on `save`; any
+    /// other handed back.
+    fn own_action(
+        (volume, id): (Volume, &str),
         state: &mut State,
         others: &BTreeMap<String, State>,
         a: Action,
@@ -235,6 +274,10 @@ impl Book {
                 }
                 None
             }
+            Action::ListArea(n) => {
+                list_area(volume, n, save);
+                None
+            }
             Action::Claim { .. } => {
                 tracing::warn!("rule {id}: a claim is a migration's only");
                 None
@@ -246,10 +289,13 @@ impl Book {
     /// A new game: every rule's state begun again (the switches stay).
     pub fn new_game(&mut self) {
         self.states.clear();
+        self.notes.clear();
+        self.beside = Beside::default();
     }
 
     /// A save carried in from the volume before (CONVERT): what the rules
-    /// that carry keep with it stays, the rest begins again.
+    /// that carry keep with it stays, and what Elf's Haven has beside it; the
+    /// rest begins again.
     pub fn carried(&mut self) {
         let carries = |id: &str| crate::find(id).is_some_and(|r| r.manifest().carries);
         self.states.retain(|id, _| carries(id));
@@ -258,12 +304,13 @@ impl Book {
         }
     }
 
-    /// A save loaded: the rules' states as `kept` holds them (the slot's
-    /// sidecar, none when it had none), nothing under way, and an older
-    /// port's data offered to the rules ([`Legacy`]; the unclaimed port
-    /// slots worked out here from `save`).
-    pub fn loaded(&mut self, kept: BTreeMap<String, State>, no_cheese: Option<serde_json::Value>, save: &SaveData) {
-        self.states = kept;
+    /// A save loaded: the rules' states as the slot's sidecar holds them
+    /// (empty when it had none), nothing under way, and an older port's data
+    /// offered to the rules ([`Legacy`]; the unclaimed port slots worked out
+    /// here from `save`).
+    pub fn loaded(&mut self, read: sidecar::Read, save: &SaveData) {
+        let sidecar::Read { states, beside, no_cheese } = read;
+        (self.states, self.beside) = (states, beside);
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
         if no_cheese.is_none() && unclaimed.is_empty() {
@@ -294,8 +341,15 @@ impl Book {
         self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n))
     }
 
+    /// The sidecar for the slot file `slot`; None when nothing is kept with
+    /// the save.
+    pub fn sidecar(&self, slot: &[u8]) -> Option<Vec<u8>> {
+        let kept = self.kept();
+        (!kept.is_empty() || !self.beside.is_empty()).then(|| sidecar::write(&kept, &self.beside, slot))
+    }
+
     /// The rules' states that go with a save, by id; empty when no rule
-    /// keeps anything (no sidecar then).
+    /// keeps anything.
     pub fn kept(&self) -> BTreeMap<&str, &State> {
         self.states.iter().filter(|(_, s)| !s.is_empty()).map(|(id, s)| (id.as_str(), s)).collect()
     }
@@ -336,6 +390,7 @@ pub(crate) mod tests {
         name: "Toy",
         about: "the book's tests' rule",
         on_by_default: false,
+        cheat: false,
         carries: false,
         hooks: &[HookKind::DesktopEntered, HookKind::GameStarted],
         settings: &[Setting {
@@ -402,7 +457,7 @@ pub(crate) mod tests {
         config.apply_line("rule old_worlds off").unwrap();
         book.configure(&config);
         let mut s = save();
-        let entered = Hook::DesktopEntered(DesktopEntered { first: true });
+        let entered = Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 });
         assert_eq!(book.hook(Volume::Inf, &entered, &mut s), [Action::Breakables(vec![Breakable::Broken])]);
         book.hook(Volume::Inf, &entered, &mut s);
         assert_eq!(book.state("toy_book").unwrap().saved::<u32>(), 2);
@@ -427,13 +482,13 @@ pub(crate) mod tests {
         let mut s = save();
         s.new_mail(511);
         let mut book = Book::default();
-        book.loaded(BTreeMap::new(), None, &s);
+        book.loaded(sidecar::Read::default(), &s);
         let (id, text) = book.mail(511).expect("claimed");
         assert_eq!((id.rule.as_str(), id.key.as_str(), text.title.as_str()), ("old_worlds", "helba", "Old Worlds"));
         // Claimed already: the next load leaves it.
-        let kept: BTreeMap<String, State> = book.kept().into_iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+        let side = sidecar::Side::Rules(book.sidecar(s.bytes()).unwrap());
         let mut again = Book::default();
-        again.loaded(kept, None, &s);
+        again.loaded(sidecar::read(&side, s.bytes()).unwrap(), &s);
         assert_eq!(again.kept(), book.kept());
     }
 }

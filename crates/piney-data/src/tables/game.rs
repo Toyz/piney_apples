@@ -11,6 +11,7 @@ pub struct Game {
     /// `ccGame::ChangeScene`'s server of each town: Infection's `@1489`; the later volumes' ChangeScene sets the server to the town itself.
     pub town_server: &'static [i32],
     /// `ccThMother`'s pause with no controller: "P A U S E" and the START line.
+    #[store(text)]
     pub pause_texts: &'static [&'static str],
 }
 

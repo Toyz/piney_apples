@@ -19,6 +19,7 @@ use crate::menus::skill::tab_frame;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::names::Names;
 use crate::spr::{Grid, font_type, make_num, slot_rows};
+use crate::storage;
 use crate::window::set_type;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -53,6 +54,39 @@ fn refuse(m: &mut MenuCtrl, wc: i16) {
     m.menu_status = 3;
     m.wait_count = wc;
     m.proccess += 1;
+}
+
+/// Why Items would not use `cat:id` now, as the row of its help; None when
+/// it would.
+pub(crate) fn refused(x: &mut Ctx, (cat, id): (i32, i32)) -> Option<i16> {
+    let useful = item_useful(x.texts.volume, cat, id);
+    if useful == 0 {
+        Some(0)
+    } else if x.world.game.area == 0 && cat != 12 && cat != 15 {
+        Some(1)
+    } else if useful == 2 && (cat, id) == (13, 1) {
+        sprite_refusal(x)
+    } else {
+        None
+    }
+}
+
+/// Not the game's: an item used at once for a quick use
+/// ([`crate::menus::quick`]), which Items would use; the Sprite Ocarina with
+/// Items' question first when `ask`.
+pub(crate) fn use_at_once(m: &mut MenuCtrl, x: &mut Ctx, it: Item, ask: bool) -> Flow {
+    if (it.cat, it.id) == (13, 1) {
+        if ask && !x.texts.volume.first() {
+            m.init_cursors();
+            m.proccess = 10;
+        } else {
+            m.menu_status = 3;
+            play_ocarina(m, x);
+        }
+        return Flow::Done;
+    }
+    m.menu_status = 3;
+    use_on_kite(m, x, it)
 }
 
 /// The Sprite Ocarina taken from the bag and played on Kite.
@@ -127,6 +161,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let list = set_item_list_fit(m, x, 0);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
+            m.pointed = crate::menus::quick::of_item(x, it);
             let push = x.pad.push.bits();
             if push & 0x10 != 0 && (0..10).contains(&it.cat) {
                 x.se(SE_OK);
@@ -145,35 +180,23 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if ok {
                 x.se(SE_OK);
                 let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-                let useful = item_useful(x.texts.volume, cat, id);
                 if cat >= 0 {
-                    if useful == 0 {
-                        refuse(m, 0);
-                        return Flow::Done;
-                    }
-                    if x.world.game.area == 0 && cat != 12 && cat != 15 {
+                    match (refused(x, (cat, id)), item_useful(x.texts.volume, cat, id)) {
                         // Refused, and the help line still goes up this frame.
-                        refuse(m, 1);
-                    } else if useful == 2 {
-                        m.menu_status = 3;
-                        if cat == 13 && id == 1 {
-                            match sprite_refusal(x) {
-                                Some(wc) => {
-                                    m.wait_count = wc;
-                                    m.proccess += 1;
-                                }
-                                None if x.texts.volume.first() => play_ocarina(m, x),
-                                None => {
-                                    m.init_cursors();
-                                    m.proccess = 10;
-                                }
-                            }
+                        (Some(1), _) => refuse(m, 1),
+                        (Some(why), _) => {
+                            refuse(m, why);
                             return Flow::Done;
                         }
-                        return use_on_kite(m, x, it);
-                    } else if useful == 1 {
-                        m.change_menu_to(65);
-                        return Flow::Done;
+                        (None, 2) => {
+                            m.menu_status = 3;
+                            return use_at_once(m, x, it, true);
+                        }
+                        (None, 1) => {
+                            m.change_menu_to(65);
+                            return Flow::Done;
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -265,6 +288,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 l.select = l.index;
                 l.x = l.sx;
                 l.y = l.sy;
+                m.quick_done();
                 play_ocarina(m, x);
             }
         }
@@ -274,6 +298,9 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             l.x = l.sx;
             l.y = l.sy;
             l.disp = 4;
+            if m.quick_done() {
+                return m.close_menu(x);
+            }
             m.exception_disp = 1;
             m.menu_status = 1;
             m.init_cursors();
@@ -361,20 +388,25 @@ fn row_colour(m: &mut MenuCtrl, x: &mut Ctx, it: Item, s: usize, row: i32) -> Op
 
 /// The bag's count of 40 and, for Kite, the item box's of 99 (none on
 /// Japan's Vols. 1 and 2).
-fn counts_disp(m: &mut MenuCtrl, x: &Ctx, pc: usize, is_player: bool) {
+pub(crate) fn counts_disp(m: &mut MenuCtrl, x: &mut Ctx, pc: usize, is_player: bool) {
+    if x.texts.volume.early() {
+        return;
+    }
+    let room = if is_player { storage::room(x) } else { None };
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
     m.font.set_alpha(m.alpha);
     let mut count = |dx: f32, n: i32, of: i32| {
         m.font.dx = dx;
         m.font.dy = 56.0;
-        make_num(&mut m.font, 2, n);
+        let digits = if of > 99 { 3 } else { 2 };
+        make_num(&mut m.font, digits, n);
         m.font.make_str(&x.texts.slash);
-        make_num(&mut m.font, 2, of);
+        make_num(&mut m.font, digits, of);
     };
     count(87.0, held((0..ITEMS).map(|k| items::save_item(x.save, pc, k))), 40);
     if is_player {
-        count(159.0, held((0..99).map(|k| items::pl_item(x.save, k))), 99);
+        count(159.0, held(storage::kept(x).into_iter()), room.unwrap_or(99));
     }
 }
 
@@ -388,9 +420,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let pc = who.as_ref().map(|v| &v.1).or(x.world.player()).map_or(0, |c| x.member(c.id.into()));
     let page = m.lists[i].page;
     let list = items::item_list(&x.texts.items, x.save, pc, i32::from(page));
-    if !x.texts.volume.early() {
-        counts_disp(m, x, pc, is_player);
-    }
+    counts_disp(m, x, pc, is_player);
     let c = if m.exception_disp == 1 { 7 } else { 0 };
     for s in [&mut m.win, &mut m.kanji, &mut m.setting[0], &mut m.item_icon, &mut m.font] {
         s.set_colour(c);
@@ -432,7 +462,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         }
         let y = (row + (kanji as i32) * 8) * 20 + 112;
         m.item_icon.dx = 51.0;
-        m.item_icon.dy = from_int(y - crate::menus::shop::icon_up(x));
+        m.item_icon.dy = from_int(y - crate::menus::shop::icon_up(x.texts.volume));
         let icon = x.texts.items.item_icon(i32::from(it.cat));
         m.item_icon.make_packet(icon);
         m.setting[kanji].dx = 67.0;

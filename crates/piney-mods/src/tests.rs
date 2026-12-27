@@ -92,7 +92,7 @@ fn told(book: &mut Book, hook: &Hook) -> Vec<Action> {
 }
 
 fn entered() -> Hook {
-    Hook::DesktopEntered(DesktopEntered { first: true })
+    Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 })
 }
 
 /// A rule's saved state as text.
@@ -334,7 +334,11 @@ fn a_call_that_fails_does_nothing() {
         assert_eq!(told(&mut b, &entered()), one, "{id}");
         let before = b.clone();
         for _ in 0..2 {
-            assert_eq!(told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false })), [], "{id}: {then}");
+            assert_eq!(
+                told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 })),
+                [],
+                "{id}: {then}"
+            );
             assert_eq!(b, before, "{id}: {then}");
         }
         assert_eq!((told(&mut b, &entered()), saved(&b, id)), (one.to_vec(), json!(2)), "{id}");
@@ -433,7 +437,7 @@ fn a_fault_is_said_and_nothing_registered() {
     begins(fault("api = 1\nname = ", ""), "mod.toml: line 2: ");
     begins(
         fault("api = 1\nname = \"M\"\nrule = []", ""),
-        "mod.toml: it has no [[rule]], and the mod no textures folder",
+        "mod.toml: it has no [[rule]], and the mod no textures, sounds or text folder",
     );
     begins(fault(&rule("colour = 1"), sound), "mod.toml: line 8: unknown field `colour`");
     let setting = "[[rule.setting]]\nname = \"n\"\nlabel = \"N\"\nhelp = \"n\"\n";

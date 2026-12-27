@@ -3,7 +3,7 @@ title: piney-events, what happens in play
 status: partial
 volumes: all
 covers: crates/piney-events (Event, Observer, Events, View, journal), piney_battle::boss::Boss::own_row, the bosses' exits in piney-battle's boss/, piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
-worklog: 628
+worklog: 628, 782, 800
 ---
 
 # piney-events, what happens in play
@@ -20,10 +20,12 @@ the launcher and any tool read events without the game.
 | `Event` | `#[non_exhaustive]`, serde, tagged by `kind`: typed ids, never text |
 | `Observer` | `event(&mut self, at: Frame, e: &Event, view: &View)`, then `flush(at)` once a frame |
 | `Events` | the hub a session owns: its observers, and what the session raised outside a frame |
-| `View` | the save read-only: volume, play time, Kite's level and gold, an item's count, an event done, the volumes cleared |
+| `View` | the save read-only: volume, play time, Kite's level and gold, an item's count, an event done or over, the Data Drains done, the volumes cleared |
 | `raise(e)` | the game code's call, from anywhere |
 | `journal::Journal` | the observer writing `recent.jsonl` |
 | `journal::Tail` | the launcher's reader of it |
+
+The [achievements](achievements.md) are the second observer, beside the journal.
 
 `Frame` is the session's `ccSys.count` (frames since power-on).
 
@@ -67,12 +69,13 @@ with none is the same frame for frame (the determinism tests below).
 | `LearnedSkill { member, skill }` | piney-event `ScriptSave::add_skill` for `SaveData` | a skill put in a free slot of `skillList` (Data Drain's 2-5 as 2) |
 | `LevelUp { member, level }` | piney-battle `chara::check_level_up`, `exp::level_up_absent` | a party member's levels in the fight, an absent member's in the save |
 | `Saved { slot }` | piney-desktop `SaveSys::write` | the slot and index written without a card error |
+| `StoryEnded { event }` | piney-event `exec` `EndEvent` | the story's event is closed by its own script (`event_end`) as it plays, the first time; not by the dry run a later volume makes of the earlier ones' |
 
 `GotItem`'s sources:
 
 | `from` | raised at |
 | --- | --- |
-| `Chest`, `TrappedChest`, `Idol`, `Drop`, `Drain`, `Event` | piney-fieldui `getitem` (`GetItemMenu`'s add, and `ReplaceItemMenu`'s swap), by the menu that changed to 29: 32, 84, 85 a box; 33 a trapped box; 34, 35, 37, 43 a breakable, a virus core, a Grunty food; 67 an idol's (67 from 38) or a drain's (67 from 66); anything else (`ItemAddMenu` opening it) the story's |
+| `Chest`, `TrappedChest`, `Idol`, `TimeStatue`, `Spring`, `Drop`, `Drain`, `Event` | piney-fieldui `getitem` (`GetItemMenu`'s add, and `ReplaceItemMenu`'s swap), by the menu that changed to 29: 32, 84, 85 a box; 33 a trapped box; 34, 35, 37, 43 a breakable, a virus core, a Grunty food; 38 and 67 from 38 a Gott statue; 67 from 39 a Zeit statue, from 40 to 42 the Spring of Myst, from 66 a drain; anything else (`ItemAddMenu` opening it) the story's |
 | `Shop` | piney-fieldui `shop` `BuyMenu`'s OK |
 | `Trade` | piney-fieldui `trade` |
 | `Gift` | piney-fieldui `breeder` (the Grunty's present) |

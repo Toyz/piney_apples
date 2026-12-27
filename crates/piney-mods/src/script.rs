@@ -73,6 +73,7 @@ impl Script {
             name: kept(said.name),
             about: kept(said.about),
             on_by_default: said.on,
+            cheat: said.cheat,
             carries: said.carries,
             hooks: Vec::leak(hooks),
             settings: Vec::leak(settings),

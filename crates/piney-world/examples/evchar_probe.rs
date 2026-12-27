@@ -439,6 +439,7 @@ fn main() {
                         spc: &mut r.spc,
                         gens: &mut r.gens,
                         own: None,
+                        rules: None,
                     };
                     r.combat.frame(&mut x, &mut NoFx);
                 }

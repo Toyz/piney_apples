@@ -20,26 +20,37 @@ pub struct Desktop {
     /// `HtmlTbl`: the news headlines and their pages, up to its row titled "NULL".
     pub news: &'static [HtmlData],
     /// The mailer's `STR_YES`. Alike on every volume.
+    #[store(text)]
     pub mail_yes: &'static str,
     /// The mailer's `STR_NO`. Alike on every volume.
+    #[store(text)]
     pub mail_no: &'static str,
     /// `STR_NORES`: a mail that takes no reply. Alike on every volume.
+    #[store(text)]
     pub mail_nores: &'static str,
     /// `STR_SEND_COMP`: the reply is sent. Alike on every volume.
+    #[store(text)]
     pub mail_send_comp: &'static str,
     /// `STR_SEL_REMAIL`: choose a reply. Alike on every volume.
+    #[store(text)]
     pub mail_sel_remail: &'static str,
     /// `STR_SEND_MAIL`: send it? Alike on every volume.
+    #[store(text)]
     pub mail_send_mail: &'static str,
     /// `STR_NEWMAIL` Alike on every volume.
+    #[store(text)]
     pub mail_newmail: &'static str,
     /// `STR_MAIL`: the count's words ("You have ", " new mail.", "No new mail.", " new mails."). Alike on every volume.
+    #[store(text)]
     pub mail_count: &'static [&'static str],
     /// `STR_STR_MODE` Alike on every volume.
+    #[store(text)]
     pub audio_str_mode: &'static str,
     /// `STR_SND_MODE` Alike on every volume.
+    #[store(text)]
     pub audio_snd_mode: &'static str,
     /// `STR_STR_LOCK`: eleven lines, and seven more from Outbreak on (movies without Japanese voices).
+    #[store(text)]
     pub audio_lock: &'static [&'static str],
 }
 

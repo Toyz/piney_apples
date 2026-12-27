@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,15 +30,17 @@ pub enum Action {
     /// effect and window, one taken from the bag. At
     /// [`crate::hook::Operate`] on the target, instead of the menu; at
     /// [`crate::hook::Arrived`] at once on Kite, as a book or a tool is.
-    /// Left undone when the bag holds none or Items would not use it so.
+    /// Left undone when the bag holds none or Items would not use it so. At
+    /// [`crate::hook::Chord`] in play as [`Action::UseSkill`] uses a skill.
     UseItem { cat: i32, id: i32 },
     /// [`crate::hook::Draw`]: the frames drawn so, until the port asks
     /// again.
     Look(Look),
     /// [`crate::hook::ItemNamed`]: the name, its icon and its count drawn in
     /// this colour (r, g, b, 128 full as on the PS2), as dark as the grey it
-    /// takes the place of where the page greys the item. Of two rules' the
-    /// later rule's holds.
+    /// takes the place of where the page greys the item. At
+    /// [`crate::hook::AreaNamed`]: the area's words. Of two rules' the later
+    /// rule's holds.
     Colour([u8; 3]),
     /// [`crate::hook::MapDrawn`]: the mark at this place of its `hidden`
     /// drawn on this frame's map all the same.
@@ -45,14 +48,114 @@ pub enum Action {
     /// [`crate::hook::InfectionMoved`]: Kite's infection is this instead, 0
     /// to 100.
     Infection(i32),
+    /// [`crate::hook::ExperienceGained`]: they are given this much instead,
+    /// 0 or more.
+    Experience(i32),
+    /// [`crate::hook::ActionButton`]: the button counts as pushed on this
+    /// frame, or as not, whatever the player does.
+    Push(bool),
+    /// [`crate::hook::WallMet`]: he walks on as though the wall were not
+    /// there. Foes, people and boxes stop him all the same.
+    Pass,
+    /// Any hook: this story area on its server's Word List, as the scripts'
+    /// `gate_add` puts it there, and its three words held. Left alone when it
+    /// is on it already, or has no address on this disc.
+    ListArea(i32),
+    /// [`crate::hook::SkillsListed`]: the page lists these instead, from the
+    /// top. Nothing is learned by it, and the save stays as it is.
+    Skills(Vec<i32>),
+    /// [`crate::hook::FluteBlown`]: the player is asked which Grunty comes, as
+    /// from Mutation on.
+    AskGrunty,
+    /// [`crate::hook::FluteBlown`]: the Grunty of this kind comes, unasked, if
+    /// it is one that can.
+    Grunty(i32),
+    /// [`crate::hook::SaddleButton`]: the Grunty looks for the nearest of
+    /// these, whatever its kind, and takes Kite there if there is one.
+    Search(Sought),
+    /// Any hook: a line at the side of the screen, in The World, below those
+    /// there already.
+    Note(Note),
+    /// [`crate::hook::ItemShown`]: the item goes in without the window, and
+    /// play goes on. Left undone where there is no room for it.
+    NoWindow,
+    /// [`crate::hook::Chord`]: the two buttons are the rule's, and the game
+    /// hears nothing of them until they are let go.
+    Taken,
+    /// [`crate::hook::Chord`] in play: this skill of Kite's (a row of
+    /// `skillTbl`) used as Skills uses it once it is chosen there, without
+    /// the page. The game's reasons not to are told at the side.
+    UseSkill(i32),
+    /// Beside a use at [`crate::hook::Chord`]: no question for the target. It
+    /// goes to the one the action button is on, if it may, or to the first
+    /// the question would offer.
+    Unasked,
+    /// [`crate::hook::ButtonHeld`]: a line that says what `press` does, up
+    /// while the button is held: an item with how many the bag holds, grey
+    /// where that is none.
+    Offer { press: Button, what: Note },
+    /// [`crate::hook::StorageListed`]: Elf's Haven has room for so many kinds
+    /// of item, in place of the save's 99. What is past those the port keeps
+    /// beside the save ([`crate::haven`]). With less room than is taken,
+    /// nothing goes in and all can be taken out.
+    Room(i32),
+    /// [`crate::hook::ShopListed`]: the shop sells these instead, from the top
+    /// and at these prices. What it gives for an item stays half the game's
+    /// price.
+    Sells(Vec<Ware>),
+    /// [`crate::hook::TownsListed`]: the gate goes to these instead, from the
+    /// top. One the disc does not have is left out, and so is the one it
+    /// stands in.
+    Towns(Vec<i32>),
+    /// [`crate::hook::MusicChosen`]: this plays there instead.
+    Music(Music),
+}
+
+/// What a line at the side of the screen says.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Note {
+    /// An item: its icon, its name and, more than one, how many.
+    Item(Carried),
+    /// A skill: its name and what it costs.
+    Skill(i32),
+    Text(String),
 }
 
 /// A change to how the port draws a frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Look {
     /// What is `drawn` so fades far off into `colour` (r, g, b, 255 full),
     /// not into the fog's own.
     Fog { drawn: Drawn, colour: [u8; 3] },
+    /// The picture called `name`, as a mod's own are called
+    /// (docs/port/textures.md), drawn otherwise wherever it is drawn. Of two
+    /// rules' for one picture the later rule's holds.
+    Picture { name: String, paint: Paint },
+}
+
+/// How a picture is drawn otherwise. The default is as it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Paint {
+    /// As this other picture of its file, of its size.
+    pub instead: Option<String>,
+    /// Its colours' hue turned by so many degrees: red by 120 is green.
+    pub hue: i32,
+    /// Their saturation and lightness, in per cent of what they are.
+    pub saturation: u32,
+    pub light: u32,
+    /// Only where it plainly differs from this other picture of its file: a
+    /// coat, where that is the same person in another.
+    pub unlike: Option<String>,
+    /// Only colours whose hue lies from the first of these degrees up to the
+    /// second, round the wheel: 330 to 30 are the reds.
+    pub hues: Option<[i32; 2]>,
+}
+
+impl Default for Paint {
+    fn default() -> Paint {
+        Paint { instead: None, hue: 0, saturation: 100, light: 100, unlike: None, hues: None }
+    }
 }
 
 /// How a primitive goes onto the picture (the GS's ALPHA).

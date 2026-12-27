@@ -119,6 +119,17 @@ impl Word {
         Some(w)
     }
 
+    /// What the line is known by ([`piney_data::sound::sum`]).
+    pub(crate) fn sum(&self) -> u32 {
+        let line = &self.file.0;
+        piney_data::sound::sum(&line[..line.len().min(self.size.max(0) as usize)])
+    }
+
+    /// How many samples it has given.
+    pub(crate) fn taken(&self) -> usize {
+        self.taken as usize
+    }
+
     /// The next sample into the sound-data input, `None` once the thread
     /// has stopped the transfer.
     pub fn next_sample(&mut self) -> Option<(i16, i16)> {

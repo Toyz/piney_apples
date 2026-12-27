@@ -486,12 +486,21 @@ pub struct MenuCtrl {
     /// (piney-rules' `Action::UseItem`).
     #[serde(default)]
     pub use_instead: Option<Instead>,
+    /// Not the game's: a quick use's page as it was before it.
+    pub quick: Option<crate::menus::quick::Kept>,
+    /// Not the game's: the row under the cursor of Items or Skills.
+    pub pointed: Option<piney_rules::hook::Row>,
+    /// Not the game's: the lines at the side of the screen.
+    pub notes: Vec<crate::notes::Line>,
+    /// Not the game's: what the buttons do beside the one held, by a rule
+    /// (`Action::Offer`), up in the notes' place for this frame.
+    pub offers: Vec<(piney_rules::hook::Button, piney_rules::Note)>,
     /// A trace of calls for the harness (feature `trace`).
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
 }
 
-/// An item (category, id) used instead of a menu.
+/// An item (category, id) or a skill used instead of a menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Instead {
     /// On the target the action button opened the menu on
@@ -499,6 +508,8 @@ pub enum Instead {
     OnTarget(i32, i32),
     /// On Kite, the menu being Items ([`crate::menus::item::use_instead`]).
     AtOnce(i32, i32),
+    /// As the page would once it is chosen there ([`crate::menus::quick`]).
+    Quick(crate::menus::quick::Quick),
 }
 
 impl MenuCtrl {
@@ -641,6 +652,10 @@ impl MenuCtrl {
             chat: crate::chat_msg::ChatMsg::new(volume),
             option: Default::default(),
             use_instead: None,
+            quick: None,
+            pointed: None,
+            notes: Vec::new(),
+            offers: Vec::new(),
             #[cfg(feature = "trace")]
             trace: Vec::new(),
         }
@@ -750,6 +765,7 @@ impl MenuCtrl {
     /// One pass of `ccThMenu`: the frame's drawing.
     pub fn frame(&mut self, x: &mut Ctx) -> Vec<Draw> {
         self.draws.clear();
+        self.pointed = None;
         match self.boot {
             Boot::WaitParty => {
                 // Slot 0 seen, the loop's own breath ends this frame.

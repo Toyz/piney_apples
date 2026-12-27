@@ -2739,6 +2739,17 @@ fn to_the_goblins(s: &mut Session, pad: &mut Pad) -> usize {
 fn drain_with(
     demo: bool,
     plan: impl Fn(&Session) -> Option<i16>,
+    each: impl FnMut(&mut Session, u64, &Frame),
+) -> Option<Session> {
+    drain_by(2, demo, plan, each)
+}
+
+/// The same by drain `skill`, 2 Data Drain to 5 Drain Heart, the page's rows
+/// from the top.
+fn drain_by(
+    skill: i32,
+    demo: bool,
+    plan: impl Fn(&Session) -> Option<i16>,
     mut each: impl FnMut(&mut Session, u64, &Frame),
 ) -> Option<Session> {
     let (mut s, mut f) = story_to_field(0)?;
@@ -2829,7 +2840,7 @@ fn drain_with(
                 {
                     press(Buttons::RIGHT)
                 }
-                4 => press(go_to(0)),
+                4 => press(go_to(skill as usize - 2)),
                 // The target, the windows, the item's.
                 _ => press(Buttons::CROSS),
             }
@@ -2846,7 +2857,8 @@ fn drain_with(
         panic!()
     }
     let calls: Vec<&str> = a.calls().iter().map(|(_, c)| c.as_str()).collect();
-    assert!(calls.iter().any(|c| c.starts_with("data_drain 2")), "the rules did not run: {calls:?}");
+    let ran = format!("data_drain {skill}:");
+    assert!(calls.iter().any(|c| c.starts_with(&ran)), "the rules did not run: {calls:?}");
     let erosion = a.world().state().save.i16(piney_fieldui::menus::drain::EROSION);
     assert_ne!(erosion, erosion0, "the infection did not move");
     assert!(handed, "the drop was not handed out: {}", Mode::title(&s));
@@ -6466,8 +6478,33 @@ mod map_drawn;
 /// Coming to a place of The World, and the rule that uses an orb there.
 mod arrived;
 
+/// What the game raises for the journal, told to a rule.
+mod happened;
+
 /// What moves Kite's infection, and the rule that limits it.
 mod infection;
+
+/// What a foe felled gives, and the rule that makes it more or less.
+mod experience;
+
+/// What the Skills menu lists, and the rule that adds the later drains.
+mod later_drains;
+mod later_grunties;
+mod quick_slots;
+mod quiet_finds;
+
+/// The action button, and the rule that makes one press many.
+mod keep_attacking;
+
+/// A wall in Kite's way, and the rule that lets him through.
+mod through_walls;
+
+/// What Kite wears, by the rule and by the story.
+mod kites_outfit;
+
+/// What is left in an area as the party leaves it, and the rule that marks
+/// the ones with nothing.
+mod cleared_areas;
 
 /// The game the same at a longer draw distance.
 mod far;
@@ -6574,6 +6611,8 @@ mod mirror_world;
 mod player_logs;
 
 mod mod_textures;
+mod rounder;
+mod shops;
 mod smooth;
 /// The modern renderer against the classic one, on the same frames.
 mod two_renderers;

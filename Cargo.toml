@@ -10,6 +10,7 @@ publish = false
 [workspace.dependencies]
 piney-data = { path = "crates/piney-data" }
 piney-events = { path = "crates/piney-events" }
+piney-achievements = { path = "crates/piney-achievements" }
 piney-rules = { path = "crates/piney-rules" }
 piney-mods = { path = "crates/piney-mods" }
 piney-input = { path = "crates/piney-input" }
@@ -19,6 +20,7 @@ piney-render-classic = { path = "crates/piney-render-classic" }
 piney-render-modern = { path = "crates/piney-render-modern" }
 piney-sound = { path = "crates/piney-sound" }
 piney-sound-classic = { path = "crates/piney-sound-classic" }
+piney-sound-modern = { path = "crates/piney-sound-modern" }
 piney-desktop = { path = "crates/piney-desktop" }
 piney-mpeg = { path = "crates/piney-mpeg" }
 piney-stream = { path = "crates/piney-stream" }

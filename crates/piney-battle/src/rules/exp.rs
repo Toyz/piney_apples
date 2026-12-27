@@ -81,6 +81,16 @@ pub struct ExpGain {
     pub in_party: bool,
 }
 
+/// Who [`exp_distributor`] is about to give a share.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Earner {
+    /// What the game gives.
+    pub gain: ExpGain,
+    pub level: i16,
+    /// What they have already, of the 1000 to a level.
+    pub exp: i16,
+}
+
 /// `ccExpDistributor(level)` (gcmn 0x00571290), once per kill: the
 /// infection falls by `count % 3 + 2` (1 less in Japan's Vol. 1, gcmn
 /// 0x0051f450; not below 0), then each of the 18
@@ -88,7 +98,8 @@ pub struct ExpGain {
 /// record) unless dead or level 99, one out of the party (from the save)
 /// only when flagged in both `partyMemberFlag` and `partyMemberExp`. The
 /// enemy table's own `exp` is never read; levels are checked later
-/// (`ccSpcCheckLevelUp`). `count` is `ccSystem.count`.
+/// (`ccSpcCheckLevelUp`). `count` is `ccSystem.count`. `given` has the last
+/// word on each share: not the game's, whose share it is given.
 pub fn exp_distributor(
     t: &Tables,
     scene: &mut Scene,
@@ -96,6 +107,7 @@ pub fn exp_distributor(
     save: &mut SaveData,
     level: i16,
     count: u32,
+    given: &mut dyn FnMut(&mut SaveData, &Earner) -> i32,
 ) -> Vec<ExpGain> {
     let least = if t.volume.first() { 1 } else { 2 };
     let e = save.i16(SAVE_EROSION).wrapping_sub((count % 3 + least) as i16);
@@ -113,9 +125,10 @@ pub fn exp_distributor(
             if p.base.level >= 99 {
                 continue;
             }
-            let g = exp_for_kill(t, level, p.base.level, true);
-            p.base.exp = p.base.exp.wrapping_add(g as i16);
-            out.push(ExpGain { id: i, exp: g, in_party: true });
+            let gain = ExpGain { id: i, exp: exp_for_kill(t, level, p.base.level, true), in_party: true };
+            let exp = given(save, &Earner { gain, level: p.base.level, exp: p.base.exp });
+            p.base.exp = p.base.exp.wrapping_add(exp as i16);
+            out.push(ExpGain { exp, ..gain });
         } else {
             let bit = 1u32 << i;
             if save.i32(SAVE_PARTY_MEMBER_FLAG) as u32 & bit == 0 || save.i32(SAVE_PARTY_MEMBER_EXP) as u32 & bit == 0 {
@@ -125,11 +138,12 @@ pub fn exp_distributor(
             if p.base.level >= 99 {
                 continue;
             }
-            let g = exp_for_kill(t, level, p.base.level, false);
-            p.base.exp = p.base.exp.wrapping_add(g as i16);
+            let gain = ExpGain { id: i, exp: exp_for_kill(t, level, p.base.level, false), in_party: false };
+            let exp = given(save, &Earner { gain, level: p.base.level, exp: p.base.exp });
+            p.base.exp = p.base.exp.wrapping_add(exp as i16);
             let at = piney_data::save::by_id::spc_param(i as usize) + 0x10;
             save.set_i16(at, p.base.exp);
-            out.push(ExpGain { id: i, exp: g, in_party: false });
+            out.push(ExpGain { exp, ..gain });
         }
     }
     out

@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775
+covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800
 ---
 
 # Mods
@@ -13,8 +13,10 @@ Not the game's. A **mod** is a folder with a few text files in it that adds
 in the game and answer with something to do. They stand beside the bundled
 rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
 switch them on, and work the same way in every volume. A mod can also bring
-**textures**, pictures drawn in place of the game's own, with rules or without:
-[textures.md](textures.md).
+**textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
+**sounds**, recordings played in place of its music and voices
+([sounds.md](sounds.md)), and **texts**, the game's words in another language
+([text.md](text.md)), with rules or without.
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -73,8 +75,10 @@ of the pen is told.
 | `version`, `author`, `about` | shown over its rules; may be left out |
 
 A folder `textures` beside it holds the mod's pictures
-([textures.md](textures.md)). A mod has one `[[rule]]` or more, or none if it
-has that folder:
+([textures.md](textures.md)), a folder `sounds` its recordings
+([sounds.md](sounds.md)), a folder `text` its translations
+([text.md](text.md)). A mod has one `[[rule]]` or more, or none if it has
+one of those folders:
 
 | in a `[[rule]]` | |
 | --- | --- |
@@ -82,6 +86,7 @@ has that folder:
 | `name`, `about` | its row on the Rules page |
 | `script` | its file, in the mod's folder. Two rules may share one |
 | `on` | `true` for a rule that is on until switched off; `false` if left out |
+| `cheat` | `true` for a rule that makes the game easier than it was made to be: its row on the Rules page says that it is a cheat. `false` if left out |
 | `carries` | `true` if what it remembers goes on when a save is carried into the next volume |
 
 A rule may have settings, each a `[[rule.setting]]` under it, with a `name` (one
@@ -142,12 +147,14 @@ are not.
 
 ## The hooks
 
-What `e` has at each. [rules.md](rules.md) says of each hook exactly when it comes.
+What `e` has at each. From `foe_met` to `story_ended` they tell of what is done
+already: only `deliver` and `mark_read` do anything there, and `this.saved`
+remembers it for another hook. [rules.md](rules.md) says of each hook exactly when it comes.
 
 | hook | when | `e` |
 | --- | --- | --- |
 | `game_started` | a new game, or a save carried in from the volume before | `carried` |
-| `desktop_entered` | the desktop | `first`: from the title |
+| `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate |
 | `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
 | `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
 | `mail_replied` | a mail was answered | `mail`, `port`; `answer`, 0 or 1 |
@@ -157,8 +164,33 @@ What `e` has at each. [rules.md](rules.md) says of each hook exactly when it com
 | `statue_opened` | a room is left in which a statue was used | `key`, `statue` (`"Gott"`, `"Zeit"`, `"Spring"`), `row` |
 | `room_left` | a room of a dungeon is left | `key`, `floor`, `block`; `breakables`, a list, nothing where one was broken |
 | `dungeon_left` | the dungeon is left | `key`; `standing`, the things not touched |
+| `field_left` | a field is left | `area`; `standing`, the things not touched |
+| `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row }`; `at`, the place |
+| `protect_broken` | a foe's Protect has been broken | `foe`, `at` |
+| `foe_drained` | a foe has been Data Drained | `foe`, `at`; `got`, the items, each `{ cat, id, count }` |
+| `foe_felled` | a foe has fallen: an enemy, or a boss for good | `foe`, `at` |
+| `item_got` | Kite has got an item | `item`, `{ cat, id, count }`; `from` (`"Chest"`, `"TrappedChest"`, `"Idol"`, a Gott statue, `"TimeStatue"`, `"Spring"`, `"Shop"`, `"Drop"`, `"Trade"`, `"Gift"`, `"Drain"`, `"Event"`); `at` |
+| `item_sold` | Kite has sold a shop some of an item | `item`, `{ cat, id, count }`; `price`, what a shop asks for one; `gold`, what he got; `at` |
+| `item_given` | Kite has given a party member an item | `member`, `item`, `at` |
+| `skill_learned` | a character has learned a skill | `member`, 0 for Kite; `skill`; `at` |
+| `level_gained` | a character has gained a level | `member`, 0 for Kite; `level`, the one reached; `at` |
+| `story_ended` | an event of the story is over | `event`, its number; `at` |
 | `infection_moved` | Kite's infection went up or down | `from`, `to`, in per cent; `by`, `{ what = "Drain", skill }` or `"Felled"` |
+| `experience_gained` | a character is about to be given experience, for one foe | `member`, 0 for Kite; `in_party`; `level`; `experience`, what they have of the 1000 to the next level; `gained`, what the game gives; `by`, `{ what = "Felled", level }`, the foe's level |
+| `action_button` | the game reads the action button, every frame on which Kite is free to act | `pushed`, on this frame; `held`; `target`, nothing or `{ at, in_reach }`, `at` as `operate` has its `target`, or `{ what = "Foe", boss, row }`; `busy`, a blow of his still runs; `in_battle` |
+| `wall_met` | a wall is in Kite's way, every frame it is | `on` (`"Town"`, `"Field"`, `"Dungeon"`); `from`, where he is, `to`, where his step would end, and `instead`, where the wall makes it end, each a list of x and y; `in_battle` |
 | `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
+| `area_named` | a page of the Chaos Gate is about to write an area's words, every frame | `menu`, `area` |
+| `skills_listed` | a page of a character's skills is up, every frame: Kite's Skills menu, or the one that asks a party member for a skill | `member`, 0 for Kite; `page` (`"Attack"`, `"Magic"`, `"Recovery"`, `"Strengthen"`, `"Weaken"`, `"Drain"`); `skills`, what it lists; `learned`, all they have; `drained`, how many Data Drains Kite has done |
+| `storage_listed` | a page is up that tells what Elf's Haven keeps, or how many kinds of it, every frame | `kept`, all of it, each `{ cat, id, count }`; `room`, how many kinds the game has room for |
+| `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"` or `"Magic"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
+| `towns_listed` | a Chaos Gate's list of the other Root Towns is up, or the gate looks whether it has any, every frame | `here`, the town it stands in; `towns`, those it goes to, from the top; `on_disc`, how many the disc has, by number: 0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine alone, 5 Lia Fail; `ended`, whether this volume's story is over |
+| `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ Town = { town, crisis } }`, `{ Field = { kind, weather, piros } }`, `{ Dungeon = { kind, piros } }` or `{ Story = area }`; `silent`, whether the disc has none |
+| `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
+| `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
+| `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
+| `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }` |
+| `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on`, as `chord` has it |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -173,10 +205,12 @@ word:
   `"StairsDown"`. A mark's `what` is only there for a thing: ask
   `mark.what == "Thing"` in Lua, `type_of(mark) == "map"` in Rhai.
 - **A thing**: `object` is `"Portal"` or `"Gimmick"` (a chest, a food, a statue);
-  `row` tells which; `at` is where, x and y, each read with `coord`:
+  `row` tells which, for a gimmick 0 a chest, 1 a chest with a trap, 20 a spring,
+  38 to 43 a Gott statue and 44 a Zeit statue; `at` is where, x and y, each read with `coord`:
   `coord(thing.at[1])`.
 - **A target**: `{ what = "Object", kind, row, trap }`, `{ what = "Member", value }`,
-  `{ what = "Npc", value }` or `{ what = "Other", value }`. A `kind` is `"Box"`,
+  `{ what = "Npc", value }`, `{ what = "Foe", boss, row }` or
+  `{ what = "Other", value }`. A `kind` is `"Box"`,
   `"TrappedBox"`, `"Breakable"`, `"TrappedBreakable"`, `"Symbol"`, `"VirusCrystal"`,
   `"Statue"`, `"TimeStatue"`, `"Spring"` or `"Food"`.
 - **An item**: `cat` (0 to 5 weapons, 6 to 9 head, body, hands and legs, 13 tools),
@@ -193,22 +227,46 @@ the log says so.
 
 | function | at | what it does |
 | --- | --- | --- |
-| `use_item(cat, id)` | `operate`, `arrived` | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there |
+| `use_item(cat, id)` | `operate`, `arrived`, `chord` in play | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there. At a chord as `use_skill` |
+| `use_skill(n)` | `chord` in play | Kite uses this skill as from the Skills menu, which does not open: the game asks for the target. Why it cannot be used is told at the side |
+| `unasked()` | `chord`, beside a use | nobody is asked for the target: the one the action button is on, or the first there is |
+| `taken()` | `chord` | the game hears nothing of the two buttons. A use does this too; with neither, both do what they do in the game |
+| `offer(button, text)` | `button_held` | a line that says what this face button does, up while the shoulder button is held |
+| `offer_item(button, cat, id)` | `button_held` | the same with an item's icon and name, and how many the bag has; grey when it has none |
+| `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
-| `colour({ r, g, b })` | `item_named` | the name in this colour; 128 is full |
+| `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
 | `infection(n)` | `infection_moved` | the infection is `n` instead, 0 to 100 |
+| `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |
+| `push(on)` | `action_button` | the button counts as pushed on this frame (`true`) or as not (`false`) |
+| `pass()` | `wall_met` | the wall does not stop him on this frame |
+| `skills(list)` | `skills_listed` | the page lists these skills instead, at most 20. Kite can use what is listed, if he has the SP; a party member says no to a skill they have not learned |
+| `room(kinds)` | `storage_listed` | Elf's Haven has room for so many kinds of item, not 99. What is past 99 is kept beside the save, and can be taken out with the mod gone too |
+| `sells(list)` | `shop_listed` | the shop sells these instead, each `{ cat, id, price }`: to add to what it has, add to `e.sells` and hand it over. A shop still gives half the game's price for an item |
+| `towns(list)` | `towns_listed` | the gate goes to these towns instead, by their numbers: to add to what it has, add to `e.towns` and hand it over. One the disc does not have is left out |
+| `music(whose)` | `music_chosen` | this plays there instead, given as `e.music` is: `music({ Town = { town = 0, crisis = false } })` is Mac Anu's. For a recording of your own, see [sounds.md](sounds.md) |
+| `ask_grunty()` | `flute_blown` | the player is asked which Grunty comes, by the list the later games open |
+| `call_grunty(kind)` | `flute_blown` | the Grunty of this kind comes, if it can, and nobody is asked |
+| `search(what)` | `saddle_button` | the Grunty takes Kite to the nearest `"Food"`, `"Dungeon"` or `"Portal"`, or says that there is none |
+| `no_window()` | `item_shown` | the item goes in without the window and play goes on. Nothing happens when `room` is false: the game asks what to throw away, or says that he has enough |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
+| `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
+| `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
+| `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds. It shows in The World, and one written before that waits; the last five are kept |
+| `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
+| `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
 
 **A mail** is `{ title, from, text }`, and may have `photo`, the sender's
 (below), `read = true` to come already read, `order` (`"last"`, `"first"`,
 `{ before = n }` or `{ after = n }`, by the game's mail numbers) and up to two
 `replies`, each `{ title, from, text }`. `key` is the rule's own name for it; a
 mail with a key delivered before does not come twice. The text is broken into
-lines for you, 34 characters each; `#Y` begins yellow, `#R` red, `#G` green, `#B`
+lines for you, 34 characters each (20 on a Japanese disc, whose letters are all as
+wide as a kanji); `#Y` begins yellow, `#R` red, `#G` green, `#B`
 blue, `#W` ends it, and `#0` is the character's name. All rules together have
 room for 137 mails in a save.
 

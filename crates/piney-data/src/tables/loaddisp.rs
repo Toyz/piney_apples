@@ -9,7 +9,9 @@ use crate::world::{Server, Town};
 /// A town's loading card: its two lines (`townNameTbl`'s first two `char *`; the display does not read the third).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct TownCard {
+    #[store(text)]
     pub name: &'static str,
+    #[store(text)]
     pub sub: &'static str,
 }
 
@@ -21,6 +23,7 @@ pub struct LoadDisp {
     /// `serverNameTbl` (0x00311770): the server's symbol (Shift-JIS).
     pub symbol: &'static [&'static str],
     /// "Server" (0x00353f98), after the symbol. Alike on every volume.
+    #[store(text)]
     pub server: &'static str,
 }
 

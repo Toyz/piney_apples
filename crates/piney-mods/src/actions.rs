@@ -5,7 +5,8 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use piney_rules::{Action, Breakable, Drawn, Look, MailText, Order, Reply};
+use piney_rules::hook::Carried;
+use piney_rules::{Action, Breakable, Drawn, Look, MailText, Note, Order, Paint, Reply};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
@@ -72,7 +73,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
-pub(crate) const FUNCTIONS: [Function; 9] = [
+pub(crate) const FUNCTIONS: [Function; 32] = [
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -119,9 +120,59 @@ pub(crate) const FUNCTIONS: [Function; 9] = [
         place: false,
         action: |v| of::<(Drawn, _)>(v).map(|(drawn, colour)| Action::Look(Look::Fog { drawn, colour })),
     },
+    Function {
+        name: "picture",
+        takes: 2,
+        place: false,
+        action: |v| of::<(_, Paint)>(v).map(|(name, paint)| Action::Look(Look::Picture { name, paint })),
+    },
     Function { name: "colour", takes: 1, place: false, action: |v| of(v).map(|(c,)| Action::Colour(c)) },
     Function { name: "reveal", takes: 1, place: true, action: |v| of(v).map(|(place,)| Action::Reveal(place)) },
     Function { name: "infection", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Infection(n)) },
+    Function { name: "experience", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Experience(n)) },
+    Function { name: "pass", takes: 0, place: false, action: |_| Ok(Action::Pass) },
+    Function { name: "push", takes: 1, place: false, action: |v| of(v).map(|(pushed,)| Action::Push(pushed)) },
+    Function { name: "list_area", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::ListArea(n)) },
+    Function { name: "sells", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Sells(all)) },
+    Function { name: "towns", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Towns(all)) },
+    Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
+    Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
+    Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
+    Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
+    Function { name: "call_grunty", takes: 1, place: false, action: |v| of(v).map(|(kind,)| Action::Grunty(kind)) },
+    Function { name: "search", takes: 1, place: false, action: |v| of(v).map(|(what,)| Action::Search(what)) },
+    Function { name: "note", takes: 1, place: false, action: |v| of(v).map(|(text,)| Action::Note(Note::Text(text))) },
+    Function {
+        name: "note_item",
+        takes: 3,
+        place: false,
+        action: |v| of(v).map(|(cat, id, count)| Action::Note(Note::Item(Carried { cat, id, count }))),
+    },
+    Function { name: "note_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Note(Note::Skill(n))) },
+    Function { name: "no_window", takes: 0, place: false, action: |_| Ok(Action::NoWindow) },
+    Function { name: "taken", takes: 0, place: false, action: |_| Ok(Action::Taken) },
+    Function { name: "use_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::UseSkill(n)) },
+    Function { name: "unasked", takes: 0, place: false, action: |_| Ok(Action::Unasked) },
+    Function {
+        name: "offer",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(press, text)| Action::Offer { press, what: Note::Text(text) }),
+    },
+    Function {
+        name: "offer_item",
+        takes: 3,
+        place: false,
+        action: |v| {
+            of(v).map(|(press, cat, id)| Action::Offer { press, what: Note::Item(Carried { cat, id, count: 1 }) })
+        },
+    },
+    Function {
+        name: "offer_skill",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(press, n)| Action::Offer { press, what: Note::Skill(n) }),
+    },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -247,6 +298,7 @@ fn wide(s: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use piney_rules::hook::{Button, Music, Sought};
     use serde_json::json;
 
     use super::*;
@@ -261,9 +313,32 @@ mod tests {
             Action::MarkRead { .. } => "mark_read",
             Action::UseItem { .. } => "use_item",
             Action::Look(Look::Fog { .. }) => "fade",
+            Action::Look(Look::Picture { .. }) => "picture",
             Action::Colour(_) => "colour",
             Action::Reveal(_) => "reveal",
             Action::Infection(_) => "infection",
+            Action::Experience(_) => "experience",
+            Action::Push(_) => "push",
+            Action::Pass => "pass",
+            Action::Skills(_) => "skills",
+            Action::Room(_) => "room",
+            Action::Sells(_) => "sells",
+            Action::Towns(_) => "towns",
+            Action::Music(_) => "music",
+            Action::ListArea(_) => "list_area",
+            Action::AskGrunty => "ask_grunty",
+            Action::Grunty(_) => "call_grunty",
+            Action::Search(_) => "search",
+            Action::Note(Note::Text(_)) => "note",
+            Action::Note(Note::Item(_)) => "note_item",
+            Action::Note(Note::Skill(_)) => "note_skill",
+            Action::NoWindow => "no_window",
+            Action::Taken => "taken",
+            Action::UseSkill(_) => "use_skill",
+            Action::Unasked => "unasked",
+            Action::Offer { what: Note::Text(_), .. } => "offer",
+            Action::Offer { what: Note::Item(_), .. } => "offer_item",
+            Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
         })
@@ -289,9 +364,40 @@ mod tests {
         assert_eq!(does("use_item", json!([13, 2])), Ok(Action::UseItem { cat: 13, id: 2 }));
         let fog = Look::Fog { drawn: Drawn::Added, colour: [0, 0, 0] };
         assert_eq!(does("fade", json!(["Added", [0, 0, 0]])), Ok(Action::Look(fog)));
+        let paint = Paint { hue: 120, unlike: Some("TEX_ctu1bodyc1".into()), ..Paint::default() };
+        let picture = Look::Picture { name: "TEX_ctu1body".into(), paint };
+        let given = json!(["TEX_ctu1body", { "hue": 120, "unlike": "TEX_ctu1bodyc1" }]);
+        assert_eq!(does("picture", given), Ok(Action::Look(picture)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
         assert_eq!(does("reveal", json!([3])), Ok(Action::Reveal(3)));
         assert_eq!(does("infection", json!([99])), Ok(Action::Infection(99)));
+        assert_eq!(does("experience", json!([260])), Ok(Action::Experience(260)));
+        assert_eq!(does("push", json!([true])), Ok(Action::Push(true)));
+        assert_eq!(does("pass", json!([])), Ok(Action::Pass));
+        assert_eq!(does("list_area", json!([36])), Ok(Action::ListArea(36)));
+        assert_eq!(does("no_window", json!([])), Ok(Action::NoWindow));
+        assert_eq!(does("note", json!(["Hello"])), Ok(Action::Note(Note::Text("Hello".into()))));
+        let two = Carried { cat: 13, id: 4, count: 2 };
+        assert_eq!(does("note_item", json!([13, 4, 2])), Ok(Action::Note(Note::Item(two))));
+        assert_eq!(does("note_skill", json!([30])), Ok(Action::Note(Note::Skill(30))));
+        assert_eq!(does("taken", json!([])), Ok(Action::Taken));
+        assert_eq!(does("use_skill", json!([30])), Ok(Action::UseSkill(30)));
+        assert_eq!(does("unasked", json!([])), Ok(Action::Unasked));
+        let offer = |press, what| Ok(Action::Offer { press, what });
+        assert_eq!(does("offer", json!(["Cross", "Hi"])), offer(Button::Cross, Note::Text("Hi".into())));
+        let one = Carried { count: 1, ..two };
+        assert_eq!(does("offer_item", json!(["Square", 13, 4])), offer(Button::Square, Note::Item(one)));
+        assert_eq!(does("offer_skill", json!(["Circle", 30])), offer(Button::Circle, Note::Skill(30)));
+        assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
+        assert_eq!(does("room", json!([300])), Ok(Action::Room(300)));
+        let ware = piney_rules::hook::Ware { cat: 1, id: 9, price: 500 };
+        assert_eq!(does("sells", json!([[{"cat": 1, "id": 9, "price": 500}]])), Ok(Action::Sells(vec![ware])));
+        assert_eq!(does("towns", json!([[4, 5]])), Ok(Action::Towns(vec![4, 5])));
+        let net_slum = Action::Music(Music::Town { town: 4, crisis: false });
+        assert_eq!(does("music", json!([{ "Town": { "town": 4, "crisis": false } }])), Ok(net_slum));
+        assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
+        assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
+        assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

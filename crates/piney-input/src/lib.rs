@@ -12,6 +12,7 @@
 use std::ops::{BitAnd, BitOr, BitOrAssign, Not};
 
 pub mod actuator;
+pub mod chord;
 pub mod repeat;
 
 /// Button bits as `ccPad.direct` holds them.
@@ -269,6 +270,35 @@ impl Pad {
             self.repeat_cnt = 0;
         }
         self.direct = now;
+    }
+
+    /// Not the game's: the pad as though `buttons` were not touched.
+    #[must_use]
+    pub fn without(&self, buttons: Buttons) -> Pad {
+        /// The button of each place of `pow`.
+        const POW: [Buttons; 12] = [
+            Buttons::RIGHT,
+            Buttons::LEFT,
+            Buttons::UP,
+            Buttons::DOWN,
+            Buttons::TRIANGLE,
+            Buttons::CIRCLE,
+            Buttons::CROSS,
+            Buttons::SQUARE,
+            Buttons::L1,
+            Buttons::R1,
+            Buttons::L2,
+            Buttons::R2,
+        ];
+        let left = |b: Buttons| b & !buttons;
+        Pad {
+            direct: left(self.direct),
+            push: left(self.push),
+            unpush: left(self.unpush),
+            repeat: left(self.repeat),
+            pow: std::array::from_fn(|k| if buttons.contains(POW[k]) { 0 } else { self.pow[k] }),
+            ..*self
+        }
     }
 }
 

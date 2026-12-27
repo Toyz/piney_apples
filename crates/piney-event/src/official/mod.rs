@@ -13,6 +13,7 @@ pub mod locate;
 use piney_data::le::Le;
 use piney_data::sound::number;
 use piney_data::volume::PerVolume;
+use piney_data::words::{Place, Room, Step, Words};
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
@@ -707,8 +708,36 @@ pub fn events(iso: &mut piney_data::iso::Iso) -> Result<Arc<[Event]>> {
     if let Some(read) = slot.get() {
         return Ok(read.clone());
     }
-    let read = read_events(iso)?;
+    let mut read = read_events(iso)?;
+    if let Some(words) = piney_data::words::of(v) {
+        said(&mut read, &*words);
+    }
     Ok(slot.get_or_init(|| read.into()).clone())
+}
+
+/// The messages of `events` said in `words`: a speaker's name, and the lines
+/// of a message, which its window has room for three of.
+pub fn said(events: &mut [Event], words: &dyn Words) {
+    for e in events {
+        for (table, messages) in [("messages", &mut e.messages), ("parody", &mut e.parody)] {
+            for (n, m) in messages.iter_mut().enumerate() {
+                let say = |field, room, bytes: &[u8]| {
+                    let place = [Step::Name("event"), Step::Row(e.number.into()), Step::Name(table), Step::Row(n)];
+                    let text = crate::text::read(bytes).filter(|t| !t.trim().is_empty())?;
+                    crate::text::write(&words.say(&Place([&place[..], &[Step::Name(field)]].concat()), room, &text)?)
+                };
+                if let Some(name) = &mut m.name
+                    && let Some(own) = say("name", Room::Line, &name.0)
+                {
+                    name.0 = own;
+                }
+                let lines: Vec<&[u8]> = m.lines.iter().map(GameText::as_bytes).collect();
+                if let Some(own) = say("lines", Room::Lines(3), &lines.join(&b'\n')) {
+                    m.lines = own.split(|&b| b == b'\n').take(3).map(|l| GameText(l.to_vec())).collect();
+                }
+            }
+        }
+    }
 }
 
 /// [`events`]' read, not kept: the disc's [`EVENTS_FILE`], else its

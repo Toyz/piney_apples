@@ -53,7 +53,7 @@ pub fn version() -> String {
 const HELP: &str = "\
 piney-apples                 the launcher's window
 piney-apples --add-disc ISO  the disc checked and remembered (repeatable), then the window
-piney-apples --page NAME     the window on library, database, saves, rules, settings, help or licenses
+piney-apples --page NAME     the window on library, database, achievements, saves, rules, settings, help or licenses
 piney-apples --status        each volume's state and whether a rebuild is due
 piney-apples --build         the remembered discs built, the progress printed
 piney-apples --start N [-- GAME ARGS]  volume N played as its Play does, waited for: 1-4, or infection-jp, mutation-jp, outbreak-jp, quarantine-jp

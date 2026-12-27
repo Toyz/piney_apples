@@ -10,6 +10,7 @@ publish.workspace = true
 serde.workspace = true
 piney-data.workspace = true
 cpal = "0.18.2"
+symphonia = { version = "0.6.1", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 tracing.workspace = true
 
 [dev-dependencies]

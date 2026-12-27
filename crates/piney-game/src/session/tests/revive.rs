@@ -100,7 +100,7 @@ fn felled_beside_a_mimic(s: &mut Session, who: usize) -> Option<usize> {
 fn resurrect(s: &mut Session, who: usize) {
     let w = area(s).world_mut();
     let kite = w.combat().kite.unwrap();
-    for st in w.use_item(who, RESURRECT, 0) {
+    for st in w.use_item(who, RESURRECT, None) {
         w.item_step(&st, kite, who);
     }
 }

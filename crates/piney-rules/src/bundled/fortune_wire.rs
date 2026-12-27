@@ -20,6 +20,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Fortune Wire at hand",
     about: "opening a trapped chest with a Fortune Wire in the bag uses the wire first, so the trap does not go off",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::Operate],
     settings: &[],

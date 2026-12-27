@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use piney_data::archive::Archive;
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::fieldui::{self, FieldMenuElement};
+use piney_data::tables::loaddisp;
 use piney_data::tables::sjis::encode;
 use piney_data::volume::{Revision, Volume};
 use piney_event::ir::Message;
@@ -160,6 +161,8 @@ pub struct Texts {
     /// `gtTownMenuStr`'s servers, `serverStr`'s symbols.
     pub gt_new_str0: Vec<Vec<u8>>,
     pub gt_town_str: Vec<Vec<u8>>,
+    /// `townNameTbl`: each town's loading card, its two lines.
+    pub town_cards: Vec<[Vec<u8>; 2]>,
     pub server_str: Vec<Vec<u8>>,
     /// `gtMenuInfo` ("Warp to"), `gtTownMenuWarn`, `gtListMenuWarn`.
     pub gt_menu_info: Vec<u8>,
@@ -455,6 +458,7 @@ impl Texts {
             gt_new_str1: t.gt_new_str1.iter().map(|&s| text(s)).collect(),
             gt_new_str0: all(t.gt_new_str0),
             gt_town_str: all(t.gt_town_str),
+            town_cards: loaddisp::of(volume).card.iter().map(|c| [encode(c.name), encode(c.sub)]).collect(),
             server_str: all(t.server_str),
             gt_menu_info: encode(t.gt_menu_info),
             gt_town_warn: encode(t.gt_town_warn),

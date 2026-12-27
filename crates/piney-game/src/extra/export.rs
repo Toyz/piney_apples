@@ -13,11 +13,13 @@ use piney_data::ccs::Ccs;
 use piney_render::{Shown, pictures_of};
 
 /// How many files are read at a time.
-const THREADS: usize = 4;
+pub(super) const THREADS: usize = 4;
 
 /// What an export did.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Exported {
+    /// Of what: "textures".
+    pub what: &'static str,
     pub written: usize,
     /// Files of those names there before, left as they were: they may have
     /// been worked on.
@@ -26,7 +28,7 @@ pub struct Exported {
 
 impl std::fmt::Display for Exported {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} textures written", self.written)?;
+        write!(f, "{} {} written", self.written, self.what)?;
         if self.kept > 0 {
             write!(f, ", {} there already and left alone", self.kept)?;
         }
@@ -57,7 +59,7 @@ fn into(dir: &Path, all: impl FnOnce(Do) -> Result<(), String>) -> Result<Export
         (if write(dir, &p)? { &written } else { &kept }).fetch_add(1, Ordering::Relaxed);
         Ok(())
     })?;
-    Ok(Exported { written: written.into_inner(), kept: kept.into_inner() })
+    Ok(Exported { what: "textures", written: written.into_inner(), kept: kept.into_inner() })
 }
 
 /// The pictures of `discs`, each once.
@@ -104,10 +106,14 @@ pub(super) fn each_of(archive: &Archive, seen: &Mutex<Seen>, what: Do) -> Result
 
 /// `p` into its file, unless there is one.
 fn write(dir: &Path, p: &Shown) -> Result<bool, String> {
-    let path = dir.join(p.file_name());
+    put(&dir.join(p.file_name()), || p.png())
+}
+
+/// What `made` gives into the file at `path`, unless there is one.
+pub(super) fn put(path: &Path, made: impl FnOnce() -> Vec<u8>) -> Result<bool, String> {
     let fault = |e: std::io::Error| format!("{}: {e}", path.display());
-    match std::fs::File::create_new(&path) {
-        Ok(mut f) => f.write_all(&p.png()).map(|()| true).map_err(fault),
+    match std::fs::File::create_new(path) {
+        Ok(mut f) => f.write_all(&made()).map(|()| true).map_err(fault),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(false),
         Err(e) => Err(fault(e)),
     }

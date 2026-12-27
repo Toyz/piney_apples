@@ -161,7 +161,11 @@ impl Vm {
             // --- Flags ----------------------------------------------------------------------
             Op::EndEvent { grp } => {
                 let g = if grp < 0 { n } else { grp as i32 };
+                let over = host.save().flags(g) & (CLOSED | DONE) != 0;
                 host.save().update_flags(g, |f| f | CLOSED | if grp == -2 { DONE } else { 0 });
+                if let (true, false, Ok(event)) = (play, over, u16::try_from(g)) {
+                    piney_events::raise(piney_events::Event::StoryEnded { event });
+                }
             }
             Op::SetBlock { num } => {
                 if num >= 30 {
@@ -1289,10 +1293,8 @@ fn deliver<H: Host + ?Sized>(host: &mut H, play: bool, mail: i16, volume: piney_
 fn gate_add<H: Host + ?Sized>(host: &mut H, area: i16) {
     let info = host.story_area(area).unwrap_or_default();
     let s = host.save();
-    s.set_gate_list(info.server, area as i32);
-    for w in info.words {
-        s.set_list_bit(off::WORD_LIST, 15, w.unwrap_or(0));
-    }
+    s.set_gate_list(info.server, area);
+    info.words.into_iter().filter_map(|w| usize::try_from(w.unwrap_or(0)).ok()).for_each(|w| s.set_word(w, true));
 }
 
 #[cfg(test)]

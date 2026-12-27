@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use piney_data::save::{EVENT_DONE, SaveData, by_id, offset};
+use piney_data::save::{EVENT_CLOSED, EVENT_DONE, SaveData, by_id, offset};
 
 use crate::{Item, Volume};
 
@@ -61,6 +61,17 @@ impl<'a> View<'a> {
     /// Whether story event `n` is done (`eventFlag[n]`'s done bit).
     pub fn event_done(&self, n: usize) -> Option<bool> {
         Some(self.save?.event_flag(n) & EVENT_DONE != 0)
+    }
+
+    /// Whether story event `n` is over: closed by its script, or done, which a
+    /// closed one is from the next scene on.
+    pub fn event_over(&self, n: usize) -> Option<bool> {
+        Some(self.save?.event_flag(n) & (EVENT_DONE | EVENT_CLOSED) != 0)
+    }
+
+    /// The Data Drains Kite has done (`drainCount`).
+    pub fn drains(&self) -> Option<i32> {
+        Some(self.save?.drain_count().into())
     }
 
     /// The volumes cleared (`clearFlag`).

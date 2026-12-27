@@ -7,7 +7,7 @@
 //! names a link, with the console line that gives it and Copy. A volume's
 //! reference is read once, on a thread. The drawing is in [`view`].
 
-mod recent;
+pub(super) mod recent;
 mod view;
 
 use std::collections::{HashMap, HashSet};

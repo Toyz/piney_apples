@@ -6,6 +6,12 @@ service bolted on. This plan grows the sketch in plans/modern.md ("Built on
 defs and systems: achievements") and plans/game-events.md ("Later
 observers").
 
+**Built** (2026-12-26, [docs/port/achievements.md](../docs/port/achievements.md)):
+steps 1 and 2 below, for all four volumes, simpler than sketched here. There is
+one observer and one list, `achievements.json`, and no `Set` or `Ledger` trait: a
+second kind of set or list brings them when it comes. What is left is
+RetroAchievements: steps 3 and 4.
+
 ## The rule it keeps
 
 Achievements only observe. They read the frame's events and read-only

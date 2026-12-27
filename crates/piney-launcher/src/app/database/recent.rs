@@ -213,6 +213,8 @@ fn say(c: &Codex, lakes: &mut Lakes<'_>, e: &Event, area: Option<Place>) -> Opti
         Source::Chest => " from a treasure box",
         Source::TrappedChest => " from a trapped box",
         Source::Idol => " from a Gott statue",
+        Source::TimeStatue => " from a Zeit statue",
+        Source::Spring => " from a Spring of Myst",
         Source::Shop => " at a shop",
         Source::Drop => " from a broken object",
         Source::Trade => " in a trade",
@@ -265,6 +267,10 @@ fn say(c: &Codex, lakes: &mut Lakes<'_>, e: &Event, area: Option<Place>) -> Opti
             }
             v.push(text(from(*s)));
             v
+        }
+        Event::Sold { item: i, n, gold, .. } => {
+            let many = if *n > 1 { format!(" x{n}") } else { String::new() };
+            vec![text("Sold "), item(c, *i), text(format!("{many} for {gold} GP"))]
         }
         Event::Gave { member: m, item: i } => vec![text("Gave "), item(c, *i), text(" to "), member(c, *m)],
         Event::LearnedSkill { member: 0, skill } => vec![text("Learned "), c.skill_link(*skill)],

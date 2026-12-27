@@ -1034,6 +1034,7 @@ mod tests {
         name: "Mail log",
         about: "a test's: every mail read, kept",
         on_by_default: false,
+        cheat: false,
         carries: false,
         hooks: &[piney_rules::HookKind::MailRead],
         settings: &[],
@@ -1425,6 +1426,47 @@ mod tests {
         assert_eq!(run(49), 0, "not below 50");
     }
 
+    /// Pictures of the port's own two mails on Japan's Infection, for the eye:
+    /// `$PINEY_SHOTS/mail-N.png`.
+    #[test]
+    #[ignore]
+    fn port_mail_shots() {
+        use piney_rules::hook::{DesktopEntered, Hook, MailSent};
+        let dir = std::env::var("PINEY_SHOTS").expect("PINEY_SHOTS");
+        let iso = crate::check_image("infection-jp");
+        if !iso.exists() {
+            eprintln!("infection-jp.iso not present; skipped");
+            return;
+        }
+        let archive = Arc::new(Archive::new(Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap()).unwrap());
+        let mut state = SaveState::fresh();
+        let mut config = piney_rules::Config::default();
+        config.apply_line("rule unlisted_areas on").unwrap();
+        state.rules.configure(&config);
+        let volume = piney_data::volume::Volume::InfJp;
+        state.rules.tell(volume, &Hook::MailSent(MailSent { mail: 4, play: true }), &mut state.save);
+        state.rules.tell(volume, &Hook::DesktopEntered(DesktopEntered { first: true, areas: 1 }), &mut state.save);
+        let mut mode = DesktopMode::new(iso, archive.clone(), state, false, None, false).unwrap();
+        let mut gs = crate::render::headless(archive).unwrap();
+        let mut pad = Pad::default();
+        // The mailer, past its notice, the newest mail; back, down, the next, and
+        // down it.
+        let (o, x, d) = (Buttons::CIRCLE, Buttons::CROSS, Buttons::DOWN);
+        let presses =
+            [(200, x), (300, x), (400, x), (500, x), (620, o), (700, d), (730, x), (840, d), (850, d), (860, d)];
+        for f in 0..900 {
+            let buttons = presses.iter().find(|p| p.0 == f).map_or(Buttons::NONE, |p| p.1);
+            pad.read(&Raw { buttons, ..Raw::default() });
+            let frame = mode.step(&pad);
+            if f % 40 == 39 && f > 300 {
+                gs.render(&frame);
+                let (w, h) = gs.target_size();
+                let png = piney_data::png::encode(w, h, &gs.read_back());
+                std::fs::write(format!("{dir}/mail-{f:03}.png"), png).unwrap();
+            }
+        }
+    }
+
     /// A new game on the desktop, the scripts running: event 1 delivers
     /// mails 4, 5 and 320 and locks every icon but the mailer; trying NEWS
     /// is refused; reading the three mails releases the locks.
@@ -1567,7 +1609,7 @@ mod tests {
         let (x, o, down) = (Buttons::CROSS, Buttons::CIRCLE, Buttons::DOWN);
         press(&mut mode, x, &|_| true);
         // The session's word as the desktop comes up.
-        let entered = piney_rules::hook::DesktopEntered { first: true };
+        let entered = piney_rules::hook::DesktopEntered { first: true, areas: 0 };
         mode.tell_rules(piney_data::volume::Volume::Inf, &piney_rules::Hook::DesktopEntered(entered));
         let slot = |mode: &DesktopMode, key: &str| {
             let Stage::Play(d) = &mode.stage else { unreachable!() };

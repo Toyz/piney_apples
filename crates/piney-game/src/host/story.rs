@@ -27,12 +27,7 @@ pub fn from_tables(t: &AreaTables) -> HashMap<i16, StoryArea> {
         if out.contains_key(&code) {
             continue;
         }
-        let mut area = StoryArea { server: e.server, ..StoryArea::default() };
-        for (k, w) in e.words.iter().enumerate() {
-            if let Some(text) = w {
-                area.words[k] = t.words.iter().find(|x| x.slot == k && x.text == *text).map(|x| x.id);
-            }
-        }
+        let mut area = StoryArea { server: e.server, words: t.word_ids(e), ..StoryArea::default() };
         for (j, item) in area.protect_items.iter_mut().enumerate() {
             *item = (e.protect[2 * j], e.protect[2 * j + 1]);
         }

@@ -38,6 +38,8 @@ use crate::host::field_host::{FieldState, MENU_LAYER, STATUS_WORLD};
 use crate::mode::world::Setup;
 use crate::mode::{Event, Mode, SceneTo};
 
+mod chords;
+mod music;
 mod ride;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
@@ -132,6 +134,11 @@ pub struct AreaMode {
     /// A Fairy's Orb's `WORLD_MAN::ShowMap` still to finish: called once a
     /// frame, before the menu task, until it is done.
     map_showing: bool,
+    /// Not the game's: the rules' chords.
+    heard: chords::Heard,
+    /// Not the game's: the town whose music a rule has play here, and whether
+    /// it is the crisis's.
+    borrowed: Option<(i32, bool)>,
 }
 
 /// A battle character as the HUD reads it (`ccChar`, its base and its
@@ -343,6 +350,8 @@ impl AreaMode {
             events,
             leaving: None,
             unported: None,
+            heard: chords::Heard::default(),
+            borrowed: None,
             area_level: 0,
             book_stream: false,
             cover_palette: None,
@@ -1214,28 +1223,13 @@ impl AreaMode {
     /// instead goes to the menu task, which uses it only when the bag
     /// holds one and the item is for that target.
     fn rules_operate(&mut self, menu: u16, who: CharId) {
-        use piney_rules::hook::{ObjectKind, Operate, Target, Trap};
+        use piney_rules::hook::Operate;
         use piney_rules::{Action, Hook, HookKind};
         if !self.world.state().rules.listening(HookKind::Operate) {
             return;
         }
-        let target = match who {
-            CharId::Member(code) => Target::Member(code),
-            CharId::Npc(code) => Target::Npc(code),
-            _ => {
-                let flags = self.world.char_info(who).map_or(0, |c| c.flags);
-                match (ObjectKind::of_flags(flags), self.world.scene_index(who)) {
-                    (Some(kind), Some(i)) => {
-                        let c = self.world.combat();
-                        let row = c.ctrl.entry_obj(i).map_or(-1, |o| o.gim_id);
-                        let trapped = matches!(kind, ObjectKind::TrappedBox | ObjectKind::TrappedBreakable);
-                        let trap = trapped.then(|| Trap::of_skill(c.scene.chars[i].skill_id));
-                        Target::Object { kind, row, trap }
-                    }
-                    _ => Target::Other(flags),
-                }
-            }
-        };
+        let flags = self.world.char_info(who).map_or(0, |c| c.flags);
+        let target = piney_world::rules::target(self.world.combat(), who, flags);
         let volume = self.world.volume();
         let state = self.world.state_mut();
         let actions = state.rules.hook(volume, &Hook::Operate(Operate { target, menu }), &mut state.save);
@@ -1283,7 +1277,7 @@ impl AreaMode {
 
     /// `ccUseItemRequest(plw, target, code, arg)` from the menus: its rules
     /// on the world now, its steps for the menu task.
-    fn use_item(&mut self, target: u32, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
+    fn use_item(&mut self, target: u32, code: i32, arg: Option<i32>) -> Vec<piney_battle::rules::item::Step> {
         let (Some(t), Some(k)) = (handle_index(&self.world, target), self.world.combat().kite) else {
             return Vec::new();
         };
@@ -1415,10 +1409,10 @@ impl AreaMode {
             for r in self.ui.take_requests() {
                 match r {
                     piney_fieldui::Request::UseItem { target, code } if self.ui.item_asked() => {
-                        asked = Some((target, code, 0));
+                        asked = Some((target, code, None));
                     }
                     piney_fieldui::Request::UseItemArg { target, code, arg } if self.ui.item_asked() => {
-                        asked = Some((target, code, arg));
+                        asked = Some((target, code, Some(arg)));
                     }
                     r => self.menu_request(r),
                 }
@@ -1970,6 +1964,7 @@ impl Mode for AreaMode {
 
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
+        let pad = &self.rules_chords(pad);
         self.st.pad = *pad;
         self.st.frame = self.frames;
         // The area's tasks gone (ccDeleteAllThread): only ccThGameOver.
@@ -2024,6 +2019,7 @@ impl Mode for AreaMode {
         }
         if !self.asleep && self.setup != Setup::Left && self.leaving.is_none() {
             self.rules_arrived();
+            self.rules_use();
         }
         if self.world.take_pl_attack() {
             self.ui.ctrl.pl_attack = 1;
@@ -2318,7 +2314,7 @@ impl Mode for AreaMode {
                         area_prev: scene.area_prev,
                     };
                     if let Some(ctx) = piney_sound::setup_context(&music) {
-                        out.push(Event::SqLoad(ctx));
+                        out.push(Event::SqLoad(self.rules_music(ctx, scene.area_prev)));
                     }
                 }
                 Request::GameStart => out.push(Event::GameStart),
@@ -2328,10 +2324,11 @@ impl Mode for AreaMode {
                 // town sequence 0).
                 Request::Game(GameRequest::BgmCtrl) => {
                     let save = &self.world.state().save;
+                    let (town, crisis) = self.borrowed.unwrap_or((scene.town, save.u8(offset::CRISIS) == 1));
                     out.push(Event::BgmCtrl(piney_sound::BgmWorld {
                         scene_replaced: scene.changed(),
-                        town: scene.town,
-                        crisis: save.u8(offset::CRISIS) == 1,
+                        town,
+                        crisis,
                         dt_bgm: i32::from(save.u8(offset::DT_BGM) as i8),
                     }));
                 }
@@ -2741,8 +2738,8 @@ impl HostWorld for World {
         World::player_skill_busy(self)
     }
 
-    fn player_skill_step(&mut self, push: u32, m: &mut piney_battle::evparty::SkillMenu) {
-        World::player_skill_step(self, push, m);
+    fn player_skill_step(&mut self, pad: &Pad, m: &mut piney_battle::evparty::SkillMenu) {
+        World::player_skill_step(self, pad, m);
     }
 
     fn player_skill_end(&mut self, m: &mut piney_battle::evparty::SkillMenu) -> bool {

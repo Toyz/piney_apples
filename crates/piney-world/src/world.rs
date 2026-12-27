@@ -1452,7 +1452,7 @@ impl World {
     }
 
     /// Where the scene is, as the rules are told it.
-    fn rules_place(&self) -> Option<piney_rules::hook::Place> {
+    pub fn rules_place(&self) -> Option<piney_rules::hook::Place> {
         use crate::area::kind;
         use piney_rules::hook::{AreaKey, Place};
         let s = self.carry.scene;
@@ -1467,14 +1467,21 @@ impl World {
 
     /// The party is somewhere else than when the player last could act, and
     /// the player can: the place, and the one before. Kept whether or not a
-    /// rule listens, so one switched on hears of the next.
+    /// rule listens, so one switched on hears of the next. Not on the frame a
+    /// change of scene is asked for, whose scene is the next one's already.
     pub fn take_arrival(&mut self) -> Option<(piney_rules::hook::Place, Option<piney_rules::hook::Place>)> {
-        const PERSONAL: i32 = 11;
-        let at = self.rules_place().filter(|_| self.targeting.free)?;
-        if self.carry.rule_place == Some(at) || !self.carry.state.may_operate(self.volume, PERSONAL) {
+        let at = self.rules_place().filter(|_| self.may_open_menu())?;
+        if self.carry.rule_place == Some(at) {
             return None;
         }
         Some((at, self.carry.rule_place.replace(at)))
+    }
+
+    /// Not the game's: whether the player could open PERSONAL, as
+    /// `ccThGameCtrl` last found it and the events hold it now.
+    pub fn may_open_menu(&self) -> bool {
+        const PERSONAL: i32 = 11;
+        self.targeting.free && !self.scene_change_asked() && self.carry.state.may_operate(self.volume, PERSONAL)
     }
 
     /// The rules' hooks as a dungeon's room is set up: which dungeon and
@@ -1578,10 +1585,27 @@ impl World {
             Some(crate::carry::AreaFile { stem: core.file.stem.clone(), written: core.written.clone() });
         self.carry.world_man = self.world_man_out();
         self.carry.camera = self.camera.statics();
+        self.rules_leave_field();
         self.keep_entries();
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
         carry
+    }
+
+    /// The rules' hook as a field the player could act in is left for
+    /// another scene: what still stands of what its setters placed.
+    fn rules_leave_field(&mut self) {
+        use piney_rules::hook::{FieldLeft, Place};
+        use piney_rules::{Hook, HookKind};
+        let s = self.carry.scene;
+        let Some(Place::Field { area }) = self.carry.rule_place else { return };
+        let left = (s.area_prev, s.field_prev) == (crate::area::kind::FIELD, area.field) && s.changed();
+        if !left || !self.combat.started || !self.carry.state.rules.listening(HookKind::FieldLeft) {
+            return;
+        }
+        let hook = Hook::FieldLeft(FieldLeft { area, standing: crate::rules::standing(&self.combat.ctrl) });
+        let state = &mut self.carry.state;
+        state.rules.tell(self.volume, &hook, &mut state.save);
     }
 
     /// One game frame.
@@ -1750,11 +1774,12 @@ impl World {
             cands.push(cmnd(CharId::Scene(i), i));
         }
         cast.cmnds(kc.pos, &mut cands);
-        let pushed = |at: usize, default: u16| {
-            let b = self.carry.state.save.i16(at) as u16;
-            let b = if b == 0 { default } else { b };
-            pad.push.bits() & u32::from(b) != 0
+        let assigned = |at: usize, default: u16| match self.carry.state.save.i16(at) as u16 {
+            0 => u32::from(default),
+            b => u32::from(b),
         };
+        let pushed = |at: usize, default: u16| pad.push.bits() & assigned(at, default) != 0;
+        let action_held = pad.direct.bits() & assigned(offset::ASSIGN_PAD_ACTION, crate::DEFAULT_ACTION) != 0;
         let m = self.menu_view;
         let kite_cond = talk::Cond::from_shorts(&kc.cond.v);
         let input = talk::Input {
@@ -1824,6 +1849,7 @@ impl World {
             area: self.carry.scene.area,
             kite: k,
             volume: self.volume,
+            action_held,
         };
         let out = self.targeting.frame(&leader, &mut cands, &input, &battle, &mut game, &mut host);
         self.combat.battle = game;
@@ -2082,12 +2108,15 @@ impl World {
     /// menus, the save's count already down: the item's rules on the scene
     /// now, and the whole use as steps in the game's order, which the menu
     /// plays (its windows and waits) and hands back one at a time
-    /// ([`World::item_step`]). Nothing without Kite.
-    pub fn use_item(&mut self, target: usize, code: i32, arg: i32) -> Vec<piney_battle::rules::item::Step> {
+    /// ([`World::item_step`]). Nothing without Kite. `arg` is the flute's
+    /// Grunty, where the menu chose it: Japan's Vols. 1 and 2, whose flute
+    /// picks from the pens here, find it alone in them.
+    pub fn use_item(&mut self, target: usize, code: i32, arg: Option<i32>) -> Vec<piney_battle::rules::item::Step> {
         let Some(k) = self.combat.kite else { return Vec::new() };
         let parody = self.carry.state.save.u8(0x842b) != 0;
-        let grunties = self.pg_adult();
-        self.combat.use_item(&mut self.carry.state.main.gens, (k, target), (code, arg), parody, grunties)
+        let grunties = arg.map_or_else(|| self.pg_adult(), |kind| [Some(kind), None, None]);
+        let code = (code, arg.unwrap_or(0));
+        self.combat.use_item(&mut self.carry.state.main.gens, (k, target), code, parody, grunties)
     }
 
     /// The members' item uses since the last call (their AI's
@@ -2585,14 +2614,22 @@ impl World {
     /// One frame of `player_skill`: with no skill of Kite's running
     /// (`ccSkillCheck(plw)` 0), the pad's push against the save's confirm
     /// button (+0x840e) sets `plAttack` and asks `ccSkillRequest(plw,
-    /// cmndTarget, 1)`.
-    pub fn player_skill_step(&mut self, push: u32, menu: &mut piney_battle::evparty::SkillMenu) {
+    /// cmndTarget, 1)`. The rules are asked of that button too.
+    pub fn player_skill_step(&mut self, pad: &Pad, menu: &mut piney_battle::evparty::SkillMenu) {
         let c = &self.combat;
         let Some(k) = c.kite else { return };
         let act = c.scene.chars[k].spc_char.act_num;
         let check = c.skills.borrow().check(&c.data.t, &c.scene, k, act);
-        let ok = self.carry.state.save.i16(offset::ASSIGN_PAD_ACTION + 0xa);
-        let step = piney_battle::evparty::player_skill_step(check, push, ok);
+        let ok = self.carry.state.save.i16(offset::ASSIGN_PAD_OK);
+        let button = i32::from(ok) as u32;
+        let press = crate::rules::Press {
+            pushed: pad.push.bits() & button != 0,
+            held: pad.direct.bits() & button != 0,
+            target: self.targeting.target.and_then(|t| Some((t, c.scene.chars[c.scene_of(t)?].ty() as u32))),
+            in_battle: c.battle.in_battle != 0,
+        };
+        let pushed = crate::rules::action_button(&self.combat, &mut self.carry.state, press);
+        let step = piney_battle::evparty::player_skill_step(check, if pushed { button } else { 0 }, ok);
         if piney_battle::evparty::player_skill_apply(menu, step) {
             let t = self.command_target();
             self.combat.skill_request(&mut self.carry.state.main.gens, k, t, 1);
@@ -2979,6 +3016,7 @@ impl World {
         // on the one registry and party, as in a town.
         let before = self.carry.gcmn.spcs.party();
         x.spcs = Some(&mut self.carry.gcmn.spcs);
+        x.rules = Some(&mut self.carry.state.rules);
         let first = self.combat.shows.len();
         let done = self.combat.frame_to_entry(&mut x);
         drop(x);
@@ -2995,6 +3033,7 @@ impl World {
             );
             x.spcs = Some(&mut self.carry.gcmn.spcs);
             x.own = Some(&*cast);
+            x.rules = Some(&mut self.carry.state.rules);
             self.combat.frame_from_entry(&mut x, self.fx.tasks(), done);
             drop(x);
             if self.infection() != infection {
@@ -3489,9 +3528,16 @@ impl World {
                         fog: a.ch.blend.into(),
                         ..BodyLook::new(ee::f(a.alpha), lights)
                     };
-                    draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |layers| {
-                        a.ch.body.draw_char(layers, to_screen, &a.ch.play, a.ch.pos, a.ch.dirc, &look)
-                    });
+                    let mut draw = || {
+                        draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |layers| {
+                            a.ch.body.draw_char(layers, to_screen, &a.ch.play, a.ch.pos, a.ch.dirc, &look)
+                        })
+                    };
+                    if let Look::Gimmick(row @ (0 | 1)) = a.look {
+                        piney_desktop::draw::shadow::sample::with_chest((who as u32, row, a.ch.pos), draw);
+                    } else {
+                        draw();
+                    }
                 }
             }
         }
@@ -4430,6 +4476,8 @@ struct CtrlHost<'a> {
     area: i32,
     kite: usize,
     volume: piney_data::volume::Volume,
+    /// The action button is down.
+    action_held: bool,
 }
 
 impl talk::Host for CtrlHost<'_> {
@@ -4444,6 +4492,13 @@ impl talk::Host for CtrlHost<'_> {
     fn skill_request(&mut self, who: CharId) {
         let t = self.combat.scene_of(who);
         self.combat.skill_request(&mut self.save.main.gens, self.kite, t, 1);
+    }
+    fn action_button(&mut self, pushed: bool, target: Option<(CharId, u32)>, in_battle: bool) -> bool {
+        if !self.save.may_operate(self.volume, 9) {
+            return pushed;
+        }
+        let press = crate::rules::Press { pushed, held: self.action_held, target, in_battle };
+        crate::rules::action_button(self.combat, self.save, press)
     }
     fn recovery(&mut self) {
         let mut reqs = std::mem::take(&mut self.combat.recovery);
@@ -4518,6 +4573,7 @@ fn tasks<'a>(
         spc,
         gens,
         own: None,
+        rules: None,
     }
 }
 

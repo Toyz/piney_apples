@@ -65,6 +65,10 @@ pub trait Renderer {
         self.canvas_mut().set_smooth_far(on);
     }
 
+    /// Not the game's: bodies drawn with curved triangles
+    /// (docs/port/renderers.md), by a renderer that can.
+    fn set_rounder(&mut self, _on: bool) {}
+
     /// Not the game's: `pictures` in place of its textures
     /// (docs/port/textures.md).
     fn set_pictures(&mut self, pictures: Pictures) {

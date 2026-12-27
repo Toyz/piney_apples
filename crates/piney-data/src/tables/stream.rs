@@ -47,6 +47,7 @@ pub struct HitRots {
 /// A text an effect task puts up: its four lines, or none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::store::Load, crate::store::Store)]
 pub struct TaskText {
+    #[store(lines)]
     pub lines: Option<&'static [&'static str]>,
 }
 
@@ -110,6 +111,7 @@ pub struct Stream {
     /// `eventObjTbl_0710` (MUT main 0x00366e30): the opening's (`Func_str0710`) cues, up to its end row; none on Infection.
     pub opening_events: &'static [EventObj],
     /// The opening's texts (`Func_str0710`'s cues 700 and 710), each normal then Parody Mode's; none on Infection.
+    #[store(text)]
     pub opening_text: [Option<&'static str>; 4],
     /// `Func_str1070`'s part creators' blocks (MUT main 0x00321c00); none on Infection.
     pub part_params_1070: &'static [PartParam1070],

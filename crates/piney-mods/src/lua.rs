@@ -112,7 +112,7 @@ fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
                 plain.push(value(v, 0, &mut noted.held().room).map_err(mlua::Error::runtime)?);
             }
             // Lua counts a list from 1.
-            if let (true, Some(place)) = (f.place, plain[0].as_u64()) {
+            if let (true, Some(place)) = (f.place, plain.first().and_then(|v| v.as_u64())) {
                 plain[0] = place.checked_sub(1).ok_or_else(|| mlua::Error::runtime("a list begins at 1"))?.into();
             }
             f.call(&noted, plain).or_else(error)

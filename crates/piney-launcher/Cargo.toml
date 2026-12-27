@@ -1,6 +1,6 @@
 [package]
 name = "piney-launcher"
-version = "0.1.17"
+version = "0.1.18"
 description = "piney-apples: the player's program, one portable executable holding the launcher, the builder and the game."
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ name = "piney-apples"
 path = "src/main.rs"
 
 [dependencies]
+piney-achievements.workspace = true
 piney-battle = { path = "../piney-battle" }
 piney-build = { path = "../piney-build" }
 piney-codex = { path = "../piney-codex" }

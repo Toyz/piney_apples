@@ -15,6 +15,7 @@ use piney_data::volume::{Region, Revision, Volume};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
+use crate::flute::{self, Comes};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, open_info2, pers};
 use crate::menus::system::extract_menu;
@@ -186,6 +187,11 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
             let me = x.world.player().map_or(0, |p| p.handle);
             if x.texts.volume.early() {
+                if (it.cat, it.id) == (15, GRUNTY_FLUTE)
+                    && let Some(comes) = flute::blown(x)
+                {
+                    return ruled_flute(m, x, i, comes);
+                }
                 // Any key item used shuts the menu.
                 crate::menus::useitem::call(m, x, me, it.code(), crate::menus::useitem::Resume::Shut);
                 return Flow::Done;
@@ -204,7 +210,6 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             // proccess 12.
             crate::menus::useitem::call(m, x, me, it.code(), crate::menus::useitem::Resume::KeyItem);
         }
-        20 if x.texts.pers.grunty_select.is_some() => return grunty_list(m, x, i),
         30 => return grunty_select(m, x),
         31 if m.menu_status == 0 => {
             // Cancel: the key items' list back as it was.
@@ -219,6 +224,12 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if m.menu_status != 0 {
                 return Flow::Done;
             }
+            if let Some(comes) = flute::blown(x) {
+                return ruled_flute(m, x, i, comes);
+            }
+            if x.texts.pers.grunty_select.is_some() {
+                return grunty_list(m, x, i);
+            }
             let roll = m.rng.rand(&mut x.save.main.gens.rand);
             let Some(found) = grunty_called(&x.world.pg_adult, roll) else {
                 let w = x.texts.pers.grunty_warn.clone();
@@ -227,11 +238,7 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.proccess += 1;
                 return Flow::Done;
             };
-            // ccUseItemRequest(plw, plw, 0xf0031, n): the ride, then the
-            // menu shuts.
-            let me = x.world.player().map_or(0, |p| p.handle);
-            crate::menus::useitem::call_arg(m, x, me, 0xf_0031, found, crate::menus::useitem::Resume::Shut);
-            return Flow::Done;
+            return ride(m, x, found);
         }
         21 | 11 => {
             if check(m, x) {
@@ -269,14 +276,28 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     Flow::Done
 }
 
+/// The flute as a rule has it ([`flute::blown`]): the later volumes' list, or
+/// this Grunty.
+fn ruled_flute(m: &mut MenuCtrl, x: &mut Ctx, i: usize, comes: Comes) -> Flow {
+    match comes {
+        Comes::Asked => grunty_list(m, x, i),
+        Comes::Kind(kind) => ride(m, x, kind),
+    }
+}
+
+/// `ccUseItemRequest(plw, plw, 0xf0031, kind)`: the ride, then the menu
+/// shuts.
+fn ride(m: &mut MenuCtrl, x: &mut Ctx, kind: i32) -> Flow {
+    let me = x.world.player().map_or(0, |p| p.handle);
+    crate::menus::useitem::call_arg(m, x, me, 0xf_0031, kind, crate::menus::useitem::Resume::Shut);
+    Flow::Done
+}
+
 /// From Mutation the Grunty Flute lists the Grunties callable here
 /// (proccess 20, MUT gcmn 0x0054e7ac): their names (`ccGetNpcParam(145 +
 /// n)`) in the key items' window (disp 7), its select and rows kept in
 /// `temp[0]` and `temp[1]`; with none, Infection's warning.
 fn grunty_list(m: &mut MenuCtrl, x: &mut Ctx, i: usize) -> Flow {
-    if m.menu_status != 0 {
-        return Flow::Done;
-    }
     let mut buf = Vec::new();
     let mut n = 0;
     for g in x.world.pg_adult.iter().flatten() {
@@ -329,7 +350,7 @@ fn grunty_select(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.proccess = if ok { 35 } else { 31 };
         }
         None => {
-            let h = x.texts.pers.grunty_select.clone().unwrap_or_default();
+            let h = flute::help(x);
             let names = x.save.names();
             m.msg.disp_msg(0x100, None, [Some(&h[0]), Some(&h[1]), None], &names);
         }
@@ -338,16 +359,13 @@ fn grunty_select(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 }
 
 /// Proccess 35 (MUT gcmn 0x0054eb70): the list back, then the chosen
-/// Grunty called (`ccUseItemRequest(plw, plw, 0xf0031, n)`) and the menu
-/// shut as Infection's random call does.
+/// Grunty called and the menu shut as Infection's random call does.
 fn grunty_call(m: &mut MenuCtrl, x: &mut Ctx, i: usize) -> Flow {
     restore_list(m, i);
     let at = m.lists[i].select.max(0) as usize;
     let found = x.world.pg_adult.iter().flatten().nth(at).copied().unwrap_or(-1);
     m.lists[i].select = m.temp[0] as i16;
-    let me = x.world.player().map_or(0, |p| p.handle);
-    crate::menus::useitem::call_arg(m, x, me, 0xf_0031, found, crate::menus::useitem::Resume::Shut);
-    Flow::Done
+    ride(m, x, found)
 }
 
 /// A Ryu Book's fade back in (0x00530208): a frame drawn and breathed

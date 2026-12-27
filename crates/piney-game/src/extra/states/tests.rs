@@ -503,7 +503,7 @@ fn the_sound_restores() {
     let parted = first.iter().zip(&again).position(|(a, b)| a != b);
     assert_eq!(parted, None, "the sound parted at frame {:?}", parted.map(|p| 600 + p));
     let mut changed = snap;
-    let spu = &mut changed.audio.as_mut().unwrap().engine_mut().spu;
+    let spu = &mut changed.audio.as_mut().unwrap().engine_mut().spu.spu;
     spu.master.0 = spu.master.0.wrapping_sub(0x400);
     run.restore(changed);
     let other = run.play(600, 300, &still);
@@ -518,7 +518,7 @@ fn the_sound_restores() {
     let parted = first.iter().zip(&disk).position(|(a, b)| a != b);
     assert_eq!(parted, None, "the sound from disk parted at frame {:?}", parted.map(|p| 600 + p));
     let mut changed = file::load(&path, &here, into(archive, &iso)).unwrap();
-    let spu = &mut changed.audio.as_mut().unwrap().engine_mut().spu;
+    let spu = &mut changed.audio.as_mut().unwrap().engine_mut().spu.spu;
     spu.master.0 = spu.master.0.wrapping_sub(0x400);
     run.restore(changed);
     let other = run.play(600, 300, &still);

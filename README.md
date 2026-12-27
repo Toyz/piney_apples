@@ -1,8 +1,8 @@
 # piney apples
 
-> **Steam Deck · [Play Orbit](deck/orbit/START-HERE.txt) · [Latest findings](deck/orbit/README.md) · [Timeline and roadmap](deck/TIMELINE.md) · [Project philosophy](PHILOSOPHY.md)**
+> **Steam Deck · [Play Ripple](deck/ripple/START-HERE.txt) · [Latest findings](deck/ripple/README.md) · [Timeline and roadmap](deck/TIMELINE.md) · [Project philosophy](PHILOSOPHY.md)**
 >
-> **December 25, 2026** — Orbit 1 tests town camera recovery and dungeon glow motion at 3×. Add `NoLog` to either Orbit launcher to play without recording. Upstream through Toyz 72ece41. The releases in the upstream instructions below are separate.
+> **December 26, 2026** — Ripple 1 tests canal motion, chest shadows and monster portal sparks on Toyz 6e01630. Both launchers retain Anchor’s dust and buff improvements. [Linux kit](https://github.com/MisterCletus/piney_apples/tree/ripple-1-linux) · Use `NoLog` to play without recording. The release instructions below cover upstream.
 
 A native port of the four .hack games for the PlayStation 2 (CyberConnect2 /
 Bandai, 2002-2003): .hack//Infection, .hack//Mutation, .hack//Outbreak and
@@ -105,6 +105,13 @@ where, gifts, level ups, saves), each a link to its row: a foe opens
 Enemies, an item Items, an area Keywords with the floor you were on marked
 in its tables of enemies and treasure. The game writes this to
 `recent.jsonl` in its folder (the newest 2000 entries).
+
+The **Achievements** page lists the port's own achievements and which of them
+you have: the story's bosses and endings, and what you do in The World in any
+part (chests, statues, Data Drains, gifts, levels). The game keeps them as you
+play, in `achievements.json` in its folder. It says nothing on the screen when
+you earn one unless you turn on **Settings**, **Achievement notices** (or
+`achievement_notices on` in the console).
 
 ## Steam Deck
 
@@ -306,9 +313,11 @@ bar; Tab completes a command and its arguments.
 On a console the game softens the picture for an interlaced TV, mixing each
 line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
-other settings (render scale, picture shape, HUD size, minimap size, draw
-distance, smooth far textures, textures of mods, sharper textures, vsync, the frame rate cap) are on the Settings page too. The
-console changes them for the run only: `deflicker on`, `render_scale N` (1
+other settings (the renderer, rounder characters, render scale, picture
+shape, HUD size, minimap size, draw distance, smooth far textures, textures
+of mods, sharper textures, vsync, the frame rate cap), the sound quality and
+the sounds of mods are on the Settings page too. The console changes all but the renderer, for the run only:
+`deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
 to 1, a share of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
@@ -316,9 +325,15 @@ game is the same) and `fullscreen on`; `settings` lists them all as the run
 has them. The game itself runs at its own rate whatever these are. A render
 scale past the window's own size smooths the picture's edges, and
 `smooth_far_textures on` calms the shimmer of far floors and walls.
+`rounder_characters on` draws people and monsters with curved surfaces in
+place of flat ones; only the Modern renderer does (**Settings**, **Renderer**,
+or `--renderer modern`).
 `mod_textures off` shows the game's own textures where a mod has others, and
 `enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
-clean.
+clean. `sound modern` plays the same music, effects and voices with the treble
+the PS2's sound chip takes off, and turns the loudest passages down where the
+chip cuts them off; `sound classic` is the PS2's. `mod_sounds off` plays the
+game's own music and voices where a mod has others.
 
 ## Saves, settings and logs
 
@@ -353,9 +368,9 @@ it, delete both.
   `piney-apples-data/settings.toml`, and each part's Option menu changes
   the same values.
 - **Rules**: the port's optional rules, each with a switch and a line
-  saying what it changes: Dungeons remember, Helba's mail, Fortune Wire at
-  hand. Off plays as the PS2 game did; a change takes effect the next time
-  a game starts. The rules of your mods are listed under them (**Open mods
+  saying what it changes, such as Dungeons remember, Helba's mail or Fortune
+  Wire at hand. Off plays as the PS2 game did; a change takes effect the next
+  time a game starts. The rules of your mods are listed under them (**Open mods
   folder**).
 - **Logs**: each game, build and launcher run writes a log to
   `piney-apples-data/logs` (Logs and help, **Open logs folder**).
@@ -566,7 +581,12 @@ them and build on them. You do not have to patch a binary.
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:
-  [docs/port/textures.md](docs/port/textures.md).
+  [docs/port/textures.md](docs/port/textures.md). And it can bring sounds,
+  recordings (FLAC, Ogg, MP3 or WAV) played in place of the game's music and
+  voices; `--export-music` and `--export-voices` write yours out:
+  [docs/port/sounds.md](docs/port/sounds.md). Or it can translate the game:
+  `--export-text` writes all it says into files that translators' tools read:
+  [docs/port/text.md](docs/port/text.md).
 - **Fortune Wire at hand** (the Rules page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
@@ -590,6 +610,57 @@ them and build on them. You do not have to patch a binary.
 - **Infection limit** (the Rules page; off by default). Data Drain raises
   the infection as ever but never past 99 %, or a lower limit you set, so
   SYSTEM ERROR never ends the game.
+- **Keep attacking** (the Rules page; off by default). Kite goes on attacking
+  the foe in his reach while the attack button is held. By its option one
+  press starts it, and the next one or the end of the fight stops it.
+- **Cleared areas** (the Rules page; off by default). The Chaos Gate writes
+  an area's words in green once you have opened every chest in its dungeon,
+  on one visit or over several, and beaten its boss. Its options count the
+  magic portals too, and show the areas with something left in orange.
+- **Unlisted areas** (the Rules page; off by default). Sixteen areas have
+  words that no mail, no board and no one in the games ever tells. Once you
+  have been through a Chaos Gate a mail from Helba arrives, and reading it puts
+  those your servers can reach on the Word List.
+- **Later Grunties** (the Rules page; off by default). The Grunty Flute asks
+  which of your Grunties comes, as from Mutation on, in Infection too. And in
+  Infection and Mutation, Triangle in the saddle sends a Grunty to the nearest
+  food, dungeon or magic portal, whichever its kind has a nose for, as from
+  Outbreak on. Each has a switch of its own.
+- **Quiet finds** (the Rules page; off by default). What a chest, a jar or a
+  Data Drain gives is told by a line at the side of the screen, with the item's
+  icon, and play goes on; the games stop there and wait for the button. A full
+  bag still asks. By its option the story's gifts are told so too.
+- **Quick slots** (the Rules page; off by default). Sixteen places for items
+  and skills: hold L1, R1, L2 or R2 and press a face button. Do that over a row
+  of the Items or the Skills menu to put it there, again to take it away, and in
+  play to use it. The slots of the button you hold are shown at the side, and by
+  its option nothing asks for the target.
+- **More room at Elf's Haven** (the Rules page; off by default). It keeps 300
+  kinds of item, or 150 to 950, where the game stops at 99. A PS2 save has places
+  for 99, so what is past them is kept in the port's own file beside the save
+  (`dhdataNN.rules`): take that file along when you copy a save by hand.
+- **Shops sell what you sold** (the Rules page, under Cheats; off by default).
+  Sell a shop anything, and from then on the shop for its kind has it in every
+  town, as many as you like, for three times its price or what you set.
+- **Back to Lia Fail** (the Rules page; off by default). Quarantine's disc has a
+  sixth Root Town, which the story shows for one scene and never opens again.
+  With the rule the Chaos Gates go there once the story is over, or always, by
+  its option, and the areas can be reached from its own gate. The disc has no
+  music for it: choose which town's plays there, or none.
+- **Kite's outfit** (the Rules page; off by default). Kite wears the green he
+  begins in all through the game, or the red one from the start, on the field
+  and in the menus. Its options turn the outfit to any colour. The films stay
+  as they are.
+- **Experience** (the Rules page, under Cheats; off by default). Every foe
+  felled gives twice the experience, or anything from none to ten times as
+  much, by its setting.
+- **Walk through walls** (the Rules page, under Cheats; off by default). No
+  wall stops Kite, in towns, fields and dungeons.
+- **Kite's later drains** (the Rules page, under Cheats; off by default).
+  Drain Arc, 2128 Drain and Drain Heart, which Kite's bracelet grows into in
+  Mutation, Outbreak and Quarantine, are there in every volume, each with a
+  switch of its own: from the start, or after as many drains as those volumes
+  ask.
 - **A viewer** (`piney-viewer`) for every scene on the discs: models,
   animations, towns as they are assembled, and any dungeon or field from
   its seed. `--anime mag2` starts on an animation by part of its name, and
@@ -634,12 +705,14 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-fieldui` | the field's menus and HUD |
 | `piney-sound` | the game's sound up to the SPU2's registers: sound effects and the sequenced music through ports of the IOP's MIDI sequencer and hardware synthesizer, `BGM.BIN`'s streams and the voices, the `AudioBackend` trait; cpal output or headless WAV |
 | `piney-sound-classic` | the backend that plays those registers as the SPU2 does, mixing at 48 kHz |
+| `piney-sound-modern` | the SPU2's voices heard clearer: band-limited interpolation, volumes that slide, a limiter in place of clipping; not the default (`--sound modern`) |
 | `piney-desktop` | the ALTIMIT desktop (`DESKTOP.PRG`) as a state machine: the opening, the main screen, the mailer, News, Accessory, Audio and Data (saving to a memory card), the event scripts' message windows and the START menu |
 | `piney-demo` | the title screen (`DEMO.PRG`) as a state machine: the memory-card check, the logo movies and intro stream, the menu (New Game, Load, Option), and New Game's hand-off to the desktop |
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
 | `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
-| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the bundled "Dungeons remember", Helba's mail, "Fortune Wire at hand" and "Glows fade in fog" |
+| `piney-achievements` | the port's own achievements: sets of them as data, asked after each thing that happens in play, and the player's list of those earned |
+| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the twenty-one bundled ones |
 | `piney-stream` | the in-engine cut scenes (`ccRequestLoadStream`): a stream's files read from `STREAM/*.BIN`, its scenes built and played frame by frame as the game's `InitScene` / `DecodeFrameSection` do them, pad in, draw list and PCM out |
 | `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |
 | `piney-build` | one game from your discs: the disc images' files cut into chunks, each kept once and zstd-compressed, into a build `piney-game` finds by itself; the port's data generated from the discs into it |
@@ -731,7 +804,7 @@ says `no port data of version N ... run piney-build again` is remade by
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
 `--render-scale N`, `--hud-scale N`, `--draw-distance N`,
-`--smooth-far-textures`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
+`--smooth-far-textures`, `--renderer modern`, `--rounder-characters`, `--sound modern`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
 lists them, from the same table the Settings page reads).
 `--import-card PATH` copies PCSX2's saves onto the card.
 

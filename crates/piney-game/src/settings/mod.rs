@@ -105,6 +105,8 @@ pub struct Display {
     /// The window's size out of fullscreen, in logical pixels.
     pub window: (u32, u32),
     pub renderer: Renderer,
+    /// Not the game's: bodies with curved triangles, on Modern.
+    pub rounder: bool,
     pub render_scale: u32,
     pub shape: PictureShape,
     pub vsync: bool,
@@ -297,6 +299,11 @@ impl Settings {
         self.get(Key::MainVolume).as_int() as i16
     }
 
+    /// Whether the sound is made the modern way ([`Key::Sound`]).
+    pub fn modern_sound(&self) -> bool {
+        self.get(Key::Sound) == Value::Int(1)
+    }
+
     /// The disc's speed between areas, when above 0 (`crate::extra::dvd`).
     pub fn disc_speed(&self) -> Option<f64> {
         Some(self.get(Key::DiscSpeed).as_float()).filter(|&v| v > 0.0)
@@ -311,6 +318,7 @@ impl Settings {
                 Value::Int(1) => Renderer::Modern,
                 _ => Renderer::Classic,
             },
+            rounder: self.get(Key::Rounder).as_bool(),
             render_scale: int(Key::RenderScale),
             shape: match self.get(Key::PictureShape) {
                 Value::Int(1) => PictureShape::Stretched,

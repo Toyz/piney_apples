@@ -19,6 +19,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Fairy's Orb on arrival",
     about: "entering a field or a dungeon's floor uses a Fairy's Orb from the bag, if its map has anything left to show",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::Arrived],
     settings: &[

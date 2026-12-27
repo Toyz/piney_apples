@@ -58,7 +58,7 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit};
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
-use piney_data::volume::Revision;
+use piney_data::volume::{Revision, Volume};
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::body::Body;
@@ -167,6 +167,43 @@ pub struct Tasks<'a> {
     /// [`crate::world::CharId::Npc`]'s handle (None where the area keeps
     /// none).
     pub own: Option<&'a dyn crate::world::cast::Cast>,
+    /// The player's rules, asked where a wall is in Kite's way, of the
+    /// experience a foe gives and of Triangle in the saddle. None where there are none (the fights'
+    /// harnesses).
+    pub rules: Option<&'a mut piney_rules::Book>,
+}
+
+/// What the rules have the character `e` given for a foe of `level` felled.
+fn rules_experience(
+    book: &mut piney_rules::Book,
+    volume: Volume,
+    save: &mut SaveData,
+    e: &exp::Earner,
+    level: i16,
+) -> i32 {
+    use piney_rules::hook::{EarnedBy, ExperienceGained};
+    use piney_rules::{Action, Hook, HookKind};
+    let mut given = e.gain.exp;
+    if !book.listening(HookKind::ExperienceGained) {
+        return given;
+    }
+    let hook = Hook::ExperienceGained(ExperienceGained {
+        member: e.gain.id,
+        in_party: e.gain.in_party,
+        level: e.level.into(),
+        experience: e.exp.into(),
+        gained: given,
+        by: EarnedBy::Felled { level: level.into() },
+    });
+    for a in book.hook(volume, &hook, save) {
+        match a {
+            // The game keeps it in 16 bits, and looks for new levels only
+            // after all of a frame's foes.
+            Action::Experience(n) => given = n.clamp(0, i32::from(i16::MAX) - i32::from(e.exp.max(0))),
+            a => tracing::warn!("{a:?} is not taken at ExperienceGained"),
+        }
+    }
+    given
 }
 
 /// What the field's effects (`ccThEffect`, `ccThParticle`, which live
@@ -1288,6 +1325,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: x.tint,
+            rules: None,
         };
         // The entry control's context over the stage, made again around
         // each NPC entry, whose class takes the character list itself.
@@ -1568,6 +1606,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: x.tint,
+            rules: None,
         };
         let mut cx = entry::Cx {
             t: &d.t,
@@ -1781,6 +1820,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: x.tint,
+            rules: x.rules.as_deref_mut(),
         };
         // SetPathFindingMap: the room's window of the 2D map into buf.
         if x.path_map {
@@ -1839,7 +1879,9 @@ impl Combat {
             push: x.pad.push,
             pow_r: x.pad.pow_r,
         };
-        let seek = if self.ride.main_on && self.data.volume.after_inf() {
+        let search =
+            stage.rules.as_deref_mut().and_then(|b| crate::rules::saddle_button(b, x.save, &self.ride, pad.push, area));
+        let seek = if self.ride.looking(search) {
             ride::SeekView::of(&self.ctrl, &self.scene, x.wm.event, x.dungeon, x.save.name().to_vec())
         } else {
             ride::SeekView::default()
@@ -1851,7 +1893,7 @@ impl Combat {
             &mut self.crew,
             kite_i,
             &mut x.gens.rand,
-            ride::RideReads { pad, seek: &seek },
+            ride::RideReads { pad, search, seek: &seek },
         );
         if dismount {
             ride::exit_town(&mut self.ride, &mut stage, &mut self.scene, &mut self.crew, &self.members, kite_i);
@@ -2327,7 +2369,12 @@ impl Combat {
             }
         }
         for level in exps {
-            for g in exp::exp_distributor(t, &mut self.scene, &party, x.save, level, x.count) {
+            let rules = &mut x.rules;
+            let mut given = |save: &mut SaveData, e: &exp::Earner| match rules {
+                Some(book) => rules_experience(book, t.volume, save, e, level),
+                None => e.gain.exp,
+            };
+            for g in exp::exp_distributor(t, &mut self.scene, &party, x.save, level, x.count, &mut given) {
                 self.shows.push(Show::Exp(g));
             }
         }
@@ -2830,6 +2877,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: self.tint,
+            rules: None,
         };
         let EvPlaces { positions, town_marker, npc_pos } = places;
         let mut out = Vec::new();
@@ -2911,6 +2959,7 @@ impl Combat {
             party: self.party,
             parody: self.parody,
             tint: self.tint,
+            rules: None,
         };
         let mut ctx = party::ai::Ctx {
             t,

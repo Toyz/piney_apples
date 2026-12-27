@@ -16,6 +16,7 @@ pub static MANIFEST: Manifest = Manifest {
     name: "Portals shown",
     about: "a field's map shows its magic portals without a Fairy's Orb",
     on_by_default: false,
+    cheat: false,
     carries: false,
     hooks: &[HookKind::MapDrawn],
     settings: &[Setting {

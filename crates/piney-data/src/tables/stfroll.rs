@@ -11,6 +11,7 @@ use crate::volume::Volume;
 pub struct StfRollLine {
     pub x: f32,
     pub y: f32,
+    #[store(text)]
     pub text: Option<&'static str>,
 }
 

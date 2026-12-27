@@ -27,6 +27,65 @@ fn between(a: &Mat4, b: &Mat4) -> Option<Mat4> {
     Some(m.to_cols_array_2d())
 }
 
+pub(super) fn is_water(cmd: &Cmd) -> bool {
+    matches!(cmd, Cmd::Model(m) if m.file.eq_ignore_ascii_case("wat1"))
+}
+
+// Mac Anu uses a 0.005 repeat per tick scroll, quantised to 1 or 2
+// 1/256 units. The two copies advance on opposite axes. Water zero
+// uses edited vertices and its own reflection, never manufacture those.
+fn scroll(a: [u8; 2], b: [u8; 2]) -> Option<(usize, u8)> {
+    match [b[0].wrapping_sub(a[0]), b[1].wrapping_sub(a[1])] {
+        [n @ 1..=2, 0] => Some((0, n)),
+        [0, n @ 1..=2] => Some((1, n)),
+        _ => None,
+    }
+}
+pub(super) fn water(old: &Frame, mid: &mut Frame, show: bool) -> [usize; 3] {
+    let mut counts = [0; 3];
+    for cmd in mid.cmds.iter_mut().filter(|cmd| is_water(cmd)) {
+        let Cmd::Model(m) = cmd else { continue };
+        counts[0] += 1;
+        if m.mmats.is_empty() || m.edits.is_some() {
+            continue;
+        }
+        let mut matches = old.cmds.iter().filter_map(|c| {
+            let Cmd::Model(a) = c else { return None };
+            if !compatible(a, m) || a.edits.is_some() {
+                return None;
+            }
+            let step = scroll(a.mmats[0].uv_row, m.mmats[0].uv_row)?;
+            a.mmats
+                .iter()
+                .zip(&m.mmats)
+                .all(|(x, y)| x.wrap == y.wrap && scroll(x.uv_row, y.uv_row) == Some(step))
+                .then_some(step)
+        });
+        let Some((axis, delta)) = matches.next() else { continue };
+        if matches.next().is_some() {
+            continue;
+        }
+        counts[1] += 1;
+        if show {
+            for mm in &mut m.mmats {
+                mm.uv_row[axis] = mm.uv_row[axis].wrapping_sub(1);
+                mm.uv_half[axis] = delta == 1;
+            }
+            counts[2] += 1;
+        }
+    }
+    counts
+}
+
+#[test]
+fn water_wrap_is_forward_only_and_single_axis() {
+    assert_eq!(scroll([255, 0], [0, 0]), Some((0, 1)));
+    assert_eq!(scroll([0, 255], [0, 1]), Some((1, 2)));
+    for b in [[0, 0], [1, 1], [255, 0], [3, 0]] {
+        assert_eq!(scroll([0, 0], b), None);
+    }
+}
+
 fn compatible(a: &ModelDraw, b: &ModelDraw) -> bool {
     a.file == b.file
         && a.model == b.model
@@ -585,6 +644,35 @@ mod tests {
     }
     fn scene(cmds: Vec<Cmd>) -> Frame {
         Frame { cmds, ..Frame::new() }
+    }
+    #[test]
+    fn only_scroll_wat1_and_reject_ambiguous_rows() {
+        let make = |uv, file: &str| {
+            let mut cmd = draw(1, 0.);
+            let Cmd::Model(m) = &mut cmd else { unreachable!() };
+            m.file = file.into();
+            m.mmats.push(piney_render::MmatDraw {
+                index: 0,
+                alpha: 1.,
+                alpha_ref: 0,
+                wrap: piney_render::Wrap::Repeat,
+                uv_row: uv,
+                uv_half: [false; 2],
+            });
+            cmd
+        };
+        let old = scene(vec![make([255, 0], "wat1")]);
+        let mut mid = scene(vec![make([0, 0], "wat1"), make([0, 0], "fixture")]);
+        let original = mid.clone();
+        assert_eq!(water(&old, &mut mid, false), [1, 1, 0]);
+        assert_eq!(mid, original);
+        let twice = scene(vec![old.cmds[0].clone(), old.cmds[0].clone()]);
+        assert_eq!(water(&twice, &mut mid, true), [1, 0, 0]);
+        assert_eq!(water(&old, &mut mid, true), [1, 1, 1]);
+        let Cmd::Model(m) = &mid.cmds[0] else { unreachable!() };
+        assert_eq!(m.mmats[0].uv_row, [255, 0]);
+        assert_eq!(m.mmats[0].uv_half, [true, false]);
+        assert_eq!(mid.cmds[1], original.cmds[1]);
     }
     #[test]
     fn projection_and_bones_move_halfway_without_mutating_either_game_frame() {
