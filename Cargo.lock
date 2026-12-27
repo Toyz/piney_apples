@@ -4870,6 +4870,7 @@ name = "piney-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "glam",
  "piney-data",
  "png",
  "pollster 1.0.1",

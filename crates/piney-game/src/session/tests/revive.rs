@@ -21,23 +21,28 @@ const LYING: i16 = 10;
 /// Story 19's save (Mia's and Elk's addresses given) in story area 14's
 /// field with Mia and Elk in the party, once the field plays.
 pub(super) fn field_with_mia_and_elk() -> Option<Session> {
+    field_with([MIA, ELK])
+}
+
+/// The same with these two.
+pub(super) fn field_with(members: [i32; 2]) -> Option<Session> {
     let iso = crate::check_image("infection");
     let mut s = story_session_on("infection", 19, |start| {
         let save = &mut start.state.save;
         for at in [offset::PARTY_MEMBER_FLAG, offset::PARTY_MEMBER_CALL] {
-            save.set_i32(at, save.i32(at) | 1 << MIA | 1 << ELK);
+            save.set_i32(at, save.i32(at) | members.iter().fold(0, |m, who| m | 1 << who));
         }
         let mut scene = piney_world::area::Scene::first_log_in(volume_of(&iso), save);
         scene.change_scene(SceneTarget::field(scene.town, 14), save);
         let wm = crate::mode::area::story_world_man(&mut Iso::open(&iso).unwrap(), 14, false).ok();
-        let spcs = Some(crate::mode::start::party_of(&[MIA, ELK]));
+        let spcs = Some(crate::mode::start::party_of(&members));
         start.at = Resume::World(Box::new(InWorld { scene, world_man: wm, spcs }));
     })?;
     for _ in 0..1200 {
         if let Stage::Area(a) = &mut s.stage
             && !a.in_town()
             && matches!(a.world().phase(), piney_world::Phase::Play(n) if n > 60)
-            && a.world().combat().who(MIA).is_some()
+            && a.world().combat().who(members[0]).is_some()
         {
             // The fights below as they go from the game's rand() at 1,
             // whatever the set-up drew before.
@@ -46,7 +51,7 @@ pub(super) fn field_with_mia_and_elk() -> Option<Session> {
         }
         step(&mut s, 1);
     }
-    panic!("no field with Mia: {}", Mode::title(&s));
+    panic!("no field with {members:?}: {}", Mode::title(&s));
 }
 
 pub(super) fn step(s: &mut Session, n: u32) {

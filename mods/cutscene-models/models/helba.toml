@@ -1,0 +1,9 @@
+file = "str0610e"
+models = [
+    "MDL_chelbodh", "MDL_chelhedn0", "MDL_chelfl00", "MDL_chelfl11",
+    "MDL_chelfl12", "MDL_chelfl13", "MDL_chelfl14", "MDL_chelfr00",
+    "MDL_chelfr11", "MDL_chelfr12", "MDL_chelfr13", "MDL_chelfr14",
+]
+
+[pictures]
+TEX_wm2body = "TEX_chelbodh"

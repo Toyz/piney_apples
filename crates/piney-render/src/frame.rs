@@ -64,6 +64,9 @@ pub struct Looks {
     pub fog: [Option<[u8; 3]>; 4],
     /// The textures drawn otherwise.
     pub paints: crate::Paints,
+    /// The models drawn as another: a figure's name ([`crate::Figures`]) by
+    /// the file's, or by the file's and the model's (`w011+MDL_w011`).
+    pub models: std::collections::BTreeMap<String, String>,
 }
 
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.

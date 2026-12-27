@@ -122,6 +122,9 @@ impl Session {
                         let Paint { instead, hue, saturation, light, unlike, hues } = paint;
                         paints.insert(name, piney_render::Paint { instead, hue, saturation, light, unlike, hues });
                     }
+                    Action::Look(Look::Model { name, instead }) => {
+                        looks.models.insert(name, instead);
+                    }
                     a => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }
             }

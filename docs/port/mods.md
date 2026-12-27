@@ -2,7 +2,7 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
+covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
 worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808
 ---
 
@@ -14,6 +14,7 @@ in the game and answer with something to do. They stand beside the bundled
 rules ([rules.md](rules.md)) on the launcher's Rules page, off until you
 switch them on, and work the same way in every volume. A mod can also bring
 **textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
+**models**, others in place of the game's own ([models.md](models.md)),
 **sounds**, recordings played in place of its music and voices
 ([sounds.md](sounds.md)), **texts**, the game's words in another language
 ([text.md](text.md)), and changes to the game's **tables**, the numbers and lists it
@@ -352,6 +353,7 @@ the log says so.
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
+| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), or as one model of a file (`"w011+MDL_w011"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
 | `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |

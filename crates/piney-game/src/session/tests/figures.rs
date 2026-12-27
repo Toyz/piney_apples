@@ -1,0 +1,141 @@
+//! Not the game's: the models of mods (docs/port/models.md), the program's own
+//! mod Cut scene models first. `PINEY_SHOTS=DIR` keeps the pictures.
+
+use piney_data::volume::Volume;
+use piney_render::{Cmd, Frame, Renderer};
+
+use super::party_call::mac_anu_with;
+use super::*;
+use crate::render::Kind;
+use crate::settings::Display;
+
+const MIA: i32 = 1;
+const BALMUNG: i32 = 6;
+const ELK: i32 = 10;
+const BLACK_ROSE: i32 = 15;
+const HELBA: i32 = 17;
+
+/// `frame` with the mod as `lines` have it.
+fn drawn(s: &mut Session, gs: &mut dyn Renderer, frame: &Frame, lines: &[&str], name: &str) -> Vec<u8> {
+    for l in lines {
+        s.console(&format!("rule cutscene_models {l}"));
+    }
+    area15::wait(s, 1);
+    gs.set_looks(Mode::looks(s));
+    // Nothing first: a frame may blend in the picture before it.
+    gs.render(&Frame::new());
+    gs.render(frame);
+    let (w, h) = gs.target_size();
+    let rgba = gs.read_back();
+    if let Ok(out) = std::env::var("PINEY_SHOTS") {
+        let name = format!("figure-{}-{name}.png", s.env.volume.dir());
+        std::fs::write(std::path::Path::new(&out).join(name), piney_data::png::encode(w, h, &rgba)).unwrap();
+    }
+    rgba
+}
+
+fn apart(a: &[u8], b: &[u8]) -> usize {
+    a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).filter(|(a, b)| a != b).count()
+}
+
+/// How often `frame` draws a model of each of `files`.
+fn times<const N: usize>(frame: &Frame, files: [&str; N]) -> [usize; N] {
+    files.map(|f| frame.cmds.iter().filter(|c| matches!(c, Cmd::Model(m) if m.file == f)).count())
+}
+
+/// On every disc each of the six is drawn as the finer model while its switch
+/// is on, by both renderers, and the picture is the game's to the byte with
+/// the rule off, and with the mods' models off in the settings.
+#[test]
+fn the_cut_scenes_models_are_drawn_in_play() {
+    crate::test_mods::load();
+    let parties = [([BLACK_ROSE, BALMUNG], ["chb1body", "cbu1body"]), ([MIA, ELK], ["cbu3body", "cwm1body"])];
+    for volume in Volume::PLAYED {
+        for (members, files) in parties.into_iter().chain([([HELBA, MIA], ["cwm2body", "cbu3body"])]) {
+            let Some(mut s) = mac_anu_with(volume.dir(), &members) else { continue };
+            let frame = area15::hold_frame(&mut s, 128, 255, 60);
+            let there = times(&frame, files);
+            assert!(there.iter().all(|&n| n > 0), "{volume:?}: {files:?} drawn {there:?} times");
+            for (kind, called) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
+                let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
+                let gs = gs.as_mut();
+                gs.set_scale(2);
+                let [none, all] = [false, true].map(|mod_models| {
+                    let screen = Display { mod_models, ..crate::settings::Settings::default().display() };
+                    crate::figures::figures(&screen, true, &s.env.iso, &s.env.archive, s.env.volume)
+                });
+                let shot = |s: &mut Session, gs: &mut dyn Renderer, lines: &[&str], n: &str| {
+                    drawn(s, gs, &frame, lines, &format!("{}-{called}-{n}", files[0]))
+                };
+                let game = shot(&mut s, gs, &["off"], "game");
+                gs.set_figures(all);
+                assert!(shot(&mut s, gs, &["off"], "off") == game, "{volume:?} {called}: with the rule off");
+                let fine = shot(&mut s, gs, &["on"], "fine");
+                println!("{volume:?} {files:?} {called}: {} pixels apart", apart(&game, &fine));
+                assert!(apart(&game, &fine) > 2000, "{volume:?} {called}: {} apart", apart(&game, &fine));
+                gs.set_figures(none);
+                assert!(shot(&mut s, gs, &["on"], "none") == game, "{volume:?} {called}: with no models of mods");
+            }
+        }
+    }
+}
+
+/// Kite's outfit goes for the finer Kite as for the game's: green or red, and
+/// in another colour, where the two differ and nowhere else. Infection begins
+/// with him in green, Quarantine in red.
+#[test]
+fn the_finer_kite_wears_what_the_rule_says() {
+    crate::test_mods::load();
+    for volume in [Volume::Inf, Volume::Qua] {
+        let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
+        let frame = area15::hold_frame(&mut s, 128, 128, 200);
+        let Ok(mut gs) = Kind::Classic.headless(s.env.archive.clone()) else { return };
+        let gs = gs.as_mut();
+        let screen = crate::settings::Settings::default().display();
+        gs.set_figures(crate::figures::figures(&screen, true, &s.env.iso, &s.env.archive, s.env.volume));
+        s.console("rule cutscene_models on");
+        let mut worn = |lines: &[&str]| {
+            for l in ["off", "outfit green", "hue 0"].iter().chain(lines) {
+                s.console(&format!("rule kites_outfit {l}"));
+            }
+            drawn(&mut s, gs, &frame, &["on"], &format!("outfit-{}", lines.join("-").replace(' ', "-")))
+        };
+        let story = worn(&[]);
+        let (green, red) = (worn(&["on"]), worn(&["on", "outfit red"]));
+        assert!(story == if volume == Volume::Inf { green.clone() } else { red.clone() }, "{volume:?}");
+        assert!(apart(&green, &red) > 1000, "{volume:?}: {} pixels of an outfit", apart(&green, &red));
+        let blue = worn(&["on", "outfit red", "hue 240"]);
+        let pixels = |p: &[u8]| p.as_chunks::<4>().0.to_vec();
+        let (g, r, b) = (pixels(&green), pixels(&red), pixels(&blue));
+        let turned: Vec<_> = (0..r.len()).filter(|&i| b[i] != r[i]).collect();
+        let outside = turned.iter().filter(|&&i| g[i] == r[i]).count();
+        let bluer = turned.iter().filter(|&&i| b[i][2] > r[i][2] && b[i][0] < r[i][0]).count();
+        println!("{volume:?}: {} turned, {outside} outside, {bluer} bluer", turned.len());
+        assert!(turned.len() > 1000 && outside * 50 < turned.len(), "{volume:?}: {} turned, {outside}", turned.len());
+        assert!(bluer * 10 > turned.len() * 9, "{volume:?}: {bluer} bluer of {}", turned.len());
+    }
+}
+
+/// Not a check: the six in a field, each frame as the game has it and with the
+/// mod, to look at. `PINEY_SHOTS` says where to.
+#[test]
+#[ignore = "pictures"]
+fn the_six_in_a_field() {
+    crate::test_mods::load();
+    for (members, called) in [([BLACK_ROSE, BALMUNG], "rose"), ([MIA, ELK], "mia"), ([HELBA, MIA], "helba")] {
+        let Some(mut s) = super::revive::field_with(members) else { return };
+        let Ok(mut gs) = Kind::Modern.headless(s.env.archive.clone()) else { return };
+        let gs = gs.as_mut();
+        gs.set_scale(4);
+        let screen = crate::settings::Settings::default().display();
+        gs.set_figures(crate::figures::figures(&screen, true, &s.env.iso, &s.env.archive, s.env.volume));
+        for (n, (lx, ly, frames)) in
+            [(128, 255, 25), (200, 200, 20), (128, 128, 40), (128, 0, 30)].into_iter().enumerate()
+        {
+            let frame = area15::hold_frame(&mut s, lx, ly, frames);
+            for on in ["off", "on"] {
+                drawn(&mut s, gs, &frame, &[on], &format!("field-{called}-{n}-{on}"));
+            }
+        }
+    }
+}

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-824 entries: audio 67, battle 216, build 81, content 17, decomp 48, disc 10, engine 97, format 24, iop 4, render 176, save 42, script 96, test 333, tooling 107, ui 192, video 21, volumes 170, world 248. 244 entries still have open questions - [listed below](#still-open).
+825 entries: audio 67, battle 216, build 81, content 18, decomp 48, disc 10, engine 97, format 24, iop 4, render 177, save 42, script 96, test 333, tooling 108, ui 192, video 21, volumes 170, world 248. 245 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -794,7 +794,7 @@ The [reference](docs/README.md) says what is true now.
 | 780 | [Walls as a rule hook: walking through them (#96)](worklog/0780-walls-as-a-rule-hook-walking-through-them-96.md) | 2026-12-26 | world, battle, engine |
 | 781 | [Kite's outfit as a rule: a look that recolours any picture (#104)](worklog/0781-kite-s-outfit-as-a-rule-a-look-that-recolours-any-picture.md) | 2026-12-26 | render, ui, content |
 | 782 | [Cleared areas shown at the gate, and what happens in play as hooks (#95)](worklog/0782-cleared-areas-shown-at-the-gate-and-what-happens-in-play-as.md) | 2026-12-26 | engine, ui, world |
-| 783 | [Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) | 2026-12-26 | render |
+| 783 | [Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) - *corrected by [825](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md)* | 2026-12-26 | render |
 | 784 | [The device's sound callback without a lock: the mixer rendered ahead on a thread of its own](worklog/0784-the-device-s-sound-callback-without-a-lock-the-mixer.md) | 2026-12-26 | audio |
 | 785 | [The sound made two ways: a modern backend that hears the SPU2's voices clearer](worklog/0785-the-sound-made-two-ways-a-modern-backend-that-hears-the.md) | 2026-12-26 | audio, engine |
 | 786 | [Sounds in a mod: music and voices of its own in the game's place](worklog/0786-sounds-in-a-mod-music-and-voices-of-its-own-in-the-game-s.md) | 2026-12-26 | audio, tooling |
@@ -836,9 +836,11 @@ The [reference](docs/README.md) says what is true now.
 | 822 | [Foes, skills and equipment a mod adds to the tables, each like one of the game's](worklog/0822-foes-skills-and-equipment-a-mod-adds-to-the-tables-each.md) | 2026-12-27 | battle, script, format |
 | 823 | [What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) | 2026-12-27 | ui, script |
 | 824 | [Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) | 2026-12-27 | audio, script, tooling |
+| 825 | [The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) | 2026-12-27 | render, content, tooling |
 
 ## Still open
 
+- [825. The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) - whether Tsukasa's model in the American discs' str3010e can stand for Quarantine's cwm5body, which needs hands of its...
 - [824. Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) - how a town sounds with several people's balloons voiced at once, which takes a mod with recordings to hear
 - [823. What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) - whether players want the caps in the look of the game's own buttons rather than a key's
 - [820. What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) - whether a foe that backs off and is wedged between others should give up after a time on Japan's Vol.

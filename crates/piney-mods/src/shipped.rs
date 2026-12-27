@@ -17,12 +17,19 @@ macro_rules! given {
 }
 
 /// Each by its id.
-pub(crate) const ALL: [(&str, Given); 1] = [(
-    "cheats",
-    given!("cheats": "cheats.lua" "japanese.lua" "mod.toml" "names.lua" "pages/go.lua" "pages/here.lua"
-        "pages/items.lua" "pages/party.lua" "pages/rules.lua" "pages/top.lua" "pages/who.lua" "pages/words.lua"
-        "say.lua" "words.lua"),
-)];
+pub(crate) const ALL: [(&str, Given); 2] = [
+    (
+        "cheats",
+        given!("cheats": "cheats.lua" "japanese.lua" "mod.toml" "names.lua" "pages/go.lua" "pages/here.lua"
+            "pages/items.lua" "pages/party.lua" "pages/rules.lua" "pages/top.lua" "pages/who.lua" "pages/words.lua"
+            "say.lua" "words.lua"),
+    ),
+    (
+        "cutscene-models",
+        given!("cutscene-models": "mod.toml" "models.lua" "models/balmung.toml" "models/blackrose.toml"
+            "models/elk.toml" "models/helba.toml" "models/kite.toml" "models/mia.toml"),
+    ),
+];
 
 static LOADED: OnceLock<Vec<Mod>> = OnceLock::new();
 

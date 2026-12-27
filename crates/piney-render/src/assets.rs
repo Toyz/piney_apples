@@ -1,6 +1,7 @@
 //! What frames refer to by name: `DATA.BIN` members, read once and kept.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
@@ -24,16 +25,27 @@ pub struct File {
     pub models: HashMap<u32, Model>,
     pub textures: Vec<Texture>,
     pub cluts: HashMap<u32, Clut>,
+    /// A figure's: which picture of the game's each of its own stands for.
+    pub(crate) like: BTreeMap<String, String>,
 }
 
 impl File {
+    /// A member's bytes read as one.
+    pub fn read(bytes: Vec<u8>) -> piney_data::Result<File> {
+        let ccs = Ccs::parse(bytes)?;
+        let scene = Scene::read(&ccs)?;
+        let models = model::models(&ccs)?.into_iter().map(|m| (m.object, m)).collect();
+        let (textures, cluts) = texture::read(&ccs)?;
+        Ok(File { ccs, scene, models, textures, cluts, like: BTreeMap::new() })
+    }
+
     pub fn texture(&self, object: u32) -> Option<&Texture> {
         self.textures.iter().find(|t| t.object == object)
     }
 
     /// What the picture of texture `texture` through palette `clut` is
     /// called.
-    fn picture(&self, texture: u32, clut: u32) -> Option<String> {
+    pub(crate) fn picture(&self, texture: u32, clut: u32) -> Option<String> {
         let name = |object: u32| self.ccs.objects.get(object as usize).map(|o| o.name.as_str());
         Some(picture_name(name(texture)?, name(clut)?))
     }
@@ -44,12 +56,30 @@ impl File {
         let of = self.texture(texture)?;
         let like = |t: &&Texture| (t.width(0), t.height(0)) == (of.width(0), of.height(0));
         let pairs = self.textures.iter().filter(like).flat_map(|t| self.cluts.keys().map(|&c| (t.object, c)));
-        // Two palettes may give one name: the lower, whatever the map's order.
-        let found = pairs.filter(|&(t, c)| self.picture(t, c).is_some_and(|n| n == name)).min();
+        // Several may have one name, a texture through another's palette too:
+        // the one through its own, then the lowest, whatever the map's order.
+        let own = |t: u32, c: u32| self.texture(t).is_some_and(|t| t.clut == c);
+        let named = pairs.filter(|&(t, c)| self.picture(t, c).is_some_and(|n| n == name));
+        let found = named.min_by_key(|&(t, c)| (!own(t, c), t, c));
         if found.is_none() {
             tracing::warn!("no picture {name} of that size beside {:?}", self.picture(texture, of.clut));
         }
         found
+    }
+
+    /// What `paints` say of its picture `name`: of it by its own name, or of
+    /// the one of the game's it stands for, whose others are then its own.
+    fn paint_of<'a>(&self, paints: &'a Paints, name: &str) -> Option<Cow<'a, Paint>> {
+        if let Some(p) = paints.get(name) {
+            return Some(Cow::Borrowed(p));
+        }
+        let paint = paints.get(self.like.get(name)?)?;
+        let own = |game: &String| {
+            let mine = self.like.iter().find(|(_, of)| *of == game);
+            mine.map_or_else(|| game.clone(), |(mine, _)| mine.clone())
+        };
+        let (instead, unlike) = (paint.instead.as_ref().map(own), paint.unlike.as_ref().map(own));
+        Some(Cow::Owned(Paint { instead, unlike, ..paint.clone() }))
     }
 
     /// The levels of `texture` painted as `p` says; left as they are when
@@ -105,6 +135,9 @@ pub struct Assets {
     /// plays.
     overlay: Option<Arc<Archive>>,
     files: HashMap<String, Option<Arc<File>>>,
+    /// Not the game's: the files of figures ([`crate::Figure`]), by names no
+    /// member has.
+    figures: HashMap<String, Arc<File>>,
     /// The overlay's files, read on a thread since it was set: a stream's
     /// models are first drawn well into it (Skeith's in stream 5 at frame
     /// 1834), and reading their file then held that frame 135 ms.
@@ -115,15 +148,6 @@ pub struct Assets {
     paints: Paints,
 }
 
-/// A member's bytes read as a file.
-fn read_file(bytes: Vec<u8>) -> piney_data::Result<File> {
-    let ccs = Ccs::parse(bytes)?;
-    let scene = Scene::read(&ccs)?;
-    let models = model::models(&ccs)?.into_iter().map(|m| (m.object, m)).collect();
-    let (textures, cluts) = texture::read(&ccs)?;
-    Ok(File { ccs, scene, models, textures, cluts })
-}
-
 /// Every member of `archive` read in order on a thread, sent as it is
 /// read; the thread stops when the receiver is gone. Members that do not
 /// read are left to [`Assets::file`], which says so.
@@ -132,7 +156,7 @@ fn warm(archive: Arc<Archive>) -> Receiver<(String, Arc<File>)> {
     std::thread::spawn(move || {
         for m in archive.members() {
             let stem = m.stem();
-            let Ok(f) = archive.inflate_named(&stem).and_then(read_file) else { continue };
+            let Ok(f) = archive.inflate_named(&stem).and_then(File::read) else { continue };
             if tx.send((stem, Arc::new(f))).is_err() {
                 break;
             }
@@ -147,6 +171,7 @@ impl Assets {
             archive,
             overlay: None,
             files: HashMap::new(),
+            figures: HashMap::new(),
             warm: None,
             pictures: Pictures::default(),
             paints: Paints::default(),
@@ -164,6 +189,16 @@ impl Assets {
         self.overlay = None;
         self.warm = None;
         self.files.clear();
+        self.figures.clear();
+    }
+
+    /// `file` under `name`, or none under any name from here on.
+    pub(crate) fn set_figure(&mut self, name: String, file: Arc<File>) {
+        self.figures.insert(name, file);
+    }
+
+    pub(crate) fn forget_figures(&mut self) {
+        self.figures.clear();
     }
 
     /// Look members up in `overlay` first; true when that changed what is
@@ -193,9 +228,9 @@ impl Assets {
 
     /// The texture and the palette of `f` drawn for `texture` and `clut`,
     /// and how: the rules' word on that picture.
-    fn painted(&self, f: &File, texture: u32, clut: u32) -> (u32, u32, Option<&Paint>) {
-        let paint = (!self.paints.is_empty()).then(|| self.paints.get(&f.picture(texture, clut)?)).flatten();
-        let instead = paint.and_then(|p| f.beside(texture, p.instead.as_ref()?));
+    fn painted(&self, f: &File, texture: u32, clut: u32) -> (u32, u32, Option<Cow<'_, Paint>>) {
+        let paint = (!self.paints.is_empty()).then(|| f.paint_of(&self.paints, &f.picture(texture, clut)?)).flatten();
+        let instead = paint.as_ref().and_then(|p| f.beside(texture, p.instead.as_ref()?));
         let (texture, clut) = instead.unwrap_or((texture, clut));
         (texture, clut, paint)
     }
@@ -219,7 +254,7 @@ impl Assets {
             let f = self.file(stem)?;
             let (texture, clut, paint) = self.painted(&f, texture, clut);
             // The checksum is of the disc's own colours.
-            let own = paint.is_some_and(Paint::recolours).then(|| f.levels(texture, clut, false)).flatten();
+            let own = paint.is_some_and(|p| p.recolours()).then(|| f.levels(texture, clut, false)).flatten();
             let crc = texture::crc(own.as_ref().map_or(texels, |(.., own)| &own[0]), image.width);
             if let Some(path) = packs.find(&f.picture(texture, clut)?, crc) {
                 return Some(Stand::Picture(path.clone()));
@@ -235,6 +270,9 @@ impl Assets {
 
     /// The member `stem`, or None when it is missing or does not read.
     pub fn file(&mut self, stem: &str) -> Option<Arc<File>> {
+        if let Some(f) = self.figures.get(stem) {
+            return Some(f.clone());
+        }
         if let Some(rx) = &self.warm {
             while let Ok((name, f)) = rx.try_recv() {
                 self.files.entry(name).or_insert(Some(f));
@@ -248,7 +286,7 @@ impl Assets {
                 Some(Ok(b)) => b,
                 _ => self.archive.inflate_named(stem)?,
             };
-            read_file(bytes)
+            File::read(bytes)
         })();
         let file = match file {
             Ok(f) => Some(Arc::new(f)),
@@ -275,7 +313,7 @@ impl Assets {
         let f = self.file(stem)?;
         let (texture, clut, paint) = self.painted(&f, texture, clut);
         let (width, height, mut levels) = f.levels(texture, clut, smaller)?;
-        if let Some(p) = paint {
+        if let Some(p) = &paint {
             f.paint(p, texture, &mut levels);
         }
         if smaller {

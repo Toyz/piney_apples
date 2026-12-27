@@ -94,7 +94,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 81] = [
+pub(crate) const FUNCTIONS: [Function; 82] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -169,6 +169,12 @@ pub(crate) const FUNCTIONS: [Function; 81] = [
         takes: 2,
         place: false,
         action: |v| of::<(_, Paint)>(v).map(|(name, paint)| Action::Look(Look::Picture { name, paint })),
+    },
+    Function {
+        name: "model",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(name, instead)| Action::Look(Look::Model { name, instead })),
     },
     Function { name: "colour", takes: 1, place: false, action: |v| of(v).map(|(c,)| Action::Colour(c)) },
     Function { name: "reveal", takes: 1, place: true, action: |v| of(v).map(|(place,)| Action::Reveal(place)) },
@@ -427,6 +433,7 @@ mod tests {
             Action::UseItem { .. } => "use_item",
             Action::Look(Look::Fog { .. }) => "fade",
             Action::Look(Look::Picture { .. }) => "picture",
+            Action::Look(Look::Model { .. }) => "model",
             Action::Colour(_) => "colour",
             Action::Reveal(_) => "reveal",
             Action::Infection(_) => "infection",
@@ -536,6 +543,8 @@ mod tests {
         let picture = Look::Picture { name: "TEX_ctu1body".into(), paint };
         let given = json!(["TEX_ctu1body", { "hue": 120, "unlike": "TEX_ctu1bodyc1" }]);
         assert_eq!(does("picture", given), Ok(Action::Look(picture)));
+        let model = Look::Model { name: "ctu1body".into(), instead: "kite".into() };
+        assert_eq!(does("model", json!(["ctu1body", "kite"])), Ok(Action::Look(model)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
         assert_eq!(does("reveal", json!([3])), Ok(Action::Reveal(3)));
         assert_eq!(does("infection", json!([99])), Ok(Action::Infection(99)));

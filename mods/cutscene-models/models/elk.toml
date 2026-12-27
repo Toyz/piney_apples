@@ -1,0 +1,9 @@
+file = "str0350e"
+models = [
+    "MDL_celkbodh", "MDL_celkhedn0", "MDL_celkhndl00", "MDL_celkhndl11",
+    "MDL_celkhndl12", "MDL_celkhndl13", "MDL_celkhndl14", "MDL_celkhnd11",
+    "MDL_celkhnd12", "MDL_celkhnd13", "MDL_celkhnd14", "MDL_celkhndr00",
+]
+
+[pictures]
+TEX_wm1body = "TEX_celkbodh"

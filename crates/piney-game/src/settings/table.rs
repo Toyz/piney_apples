@@ -48,7 +48,6 @@ impl Section {
 pub enum Key {
     Fullscreen,
     Renderer,
-    Rounder,
     RenderScale,
     PictureShape,
     HudScale,
@@ -56,6 +55,7 @@ pub enum Key {
     DrawDistance,
     SmoothFar,
     ModTextures,
+    ModModels,
     EnlargeTextures,
     Vsync,
     FpsCap,
@@ -480,18 +480,6 @@ pub const TABLE: [Setting; 87] = [
         "What draws the picture: Classic, or Modern, the same picture with more of the work left to the graphics card.",
     )
     .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])]),
-    // Not the game's: its triangles are flat.
-    Setting::new(
-        Key::Rounder,
-        "rounder_characters",
-        Section::Display,
-        Switch,
-        OFF,
-        "Rounder characters",
-        "Draw people and monsters with curved surfaces in place of flat ones, so an arm or a face shows fewer corners. Only the Modern renderer does.",
-    )
-    .flags(&[Flag::Set("--rounder-characters", ON)])
-    .live(),
     Setting::new(
         Key::RenderScale,
         "render_scale",
@@ -572,6 +560,18 @@ pub const TABLE: [Setting; 87] = [
         "Draw the pictures the mods in the mods folder bring in place of the game's own textures.",
     )
     .flags(&[Flag::Set("--no-mod-textures", OFF)])
+    .live(),
+    // Not the game's.
+    Setting::new(
+        Key::ModModels,
+        "mod_models",
+        Section::Display,
+        Switch,
+        ON,
+        "Models of mods",
+        "Draw the shapes the mods in the mods folder bring in place of the game's own models.",
+    )
+    .flags(&[Flag::Set("--no-mod-models", OFF)])
     .live(),
     // Not the game's.
     Setting::new(

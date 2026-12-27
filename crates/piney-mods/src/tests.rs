@@ -24,6 +24,7 @@ use crate::questions::{Known, QUESTIONS};
 
 mod cheats;
 mod files;
+mod models;
 mod tables;
 mod world;
 
@@ -87,6 +88,7 @@ fn examples() {
             folders,
             [
                 "cheats",
+                "cutscene-models",
                 "dungeon-log",
                 "foe-health",
                 "last-portal",

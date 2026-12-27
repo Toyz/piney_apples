@@ -1,0 +1,11 @@
+file = "str0610e"
+models = [
+    "MDL_ckitbod1h", "MDL_ckithedn0", "MDL_ckithl11", "MDL_ckithl12",
+    "MDL_ckithl13", "MDL_ckithl14", "MDL_ckithl15", "MDL_ckithr11",
+    "MDL_ckithr12", "MDL_ckithr13", "MDL_ckithr14", "MDL_ckithr15",
+]
+
+[pictures]
+TEX_ctu1body = "TEX_ckitbodh"
+# The green he begins in, which another scene has.
+TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"

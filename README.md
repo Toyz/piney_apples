@@ -314,9 +314,9 @@ bar; Tab completes a command and its arguments.
 On a console the game softens the picture for an interlaced TV, mixing each
 line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
-other settings (the renderer, rounder characters, render scale, picture
-shape, HUD size, minimap size, draw distance, smooth far textures, textures
-of mods, sharper textures, vsync, the frame rate cap), the sound quality and
+other settings (the renderer, render scale, picture shape, HUD size, minimap
+size, draw distance, smooth far textures, textures and models of mods, sharper
+textures, vsync, the frame rate cap), the sound quality and
 the sounds of mods are on the Settings page too. The console changes all but the renderer, for the run only:
 `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
@@ -326,10 +326,8 @@ game is the same) and `fullscreen on`; `settings` lists them all as the run
 has them. The game itself runs at its own rate whatever these are. A render
 scale past the window's own size smooths the picture's edges, and
 `smooth_far_textures on` calms the shimmer of far floors and walls.
-`rounder_characters on` draws people and monsters with curved surfaces in
-place of flat ones; only the Modern renderer does (**Settings**, **Renderer**,
-or `--renderer modern`).
-`mod_textures off` shows the game's own textures where a mod has others, and
+`mod_textures off` shows the game's own textures where a mod has others,
+`mod_models off` its own models, and
 `enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
 clean. `sound modern` plays the same music, effects and voices with the treble
 the PS2's sound chip takes off, and turns the loudest passages down where the
@@ -680,6 +678,11 @@ them and build on them. You do not have to patch a binary.
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay
   as they are.
+- **Cut scene models** (the Rules page; off by default). Kite, BlackRose,
+  Balmung, Mia, Elk and Helba look in play as they do in the cut scenes, which
+  have finer models of them: five to eight times the triangles, with fingers and
+  a face. Each has a switch. It is a mod, and any mod can have the game's models
+  drawn as others: [docs/port/models.md](docs/port/models.md).
 - **Experience** (the Rules page, under Cheats; off by default). Every foe
   felled gives twice the experience, or anything from none to ten times as
   much, by its setting.
@@ -833,7 +836,7 @@ says `no port data of version N ... run piney-build again` is remade by
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,
 `--render-scale N`, `--hud-scale N`, `--draw-distance N`,
-`--smooth-far-textures`, `--renderer modern`, `--rounder-characters`, `--sound modern`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
+`--smooth-far-textures`, `--renderer modern`, `--sound modern`, `--no-vsync`, `--fps-cap N`, `--deflicker`, `--dvd [SPEED]` and `--voice en|jp` (`--help`
 lists them, from the same table the Settings page reads).
 `--import-card PATH` copies PCSX2's saves onto the card.
 

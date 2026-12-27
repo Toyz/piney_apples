@@ -1,0 +1,431 @@
+//! Not the game's: a model of the game's drawn as another
+//! (docs/port/models.md). A figure hangs on the bones the game moves its own
+//! model by, found by their names; what it has beside them, a head apart or
+//! fingers, stays where it is on the bone it is on.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
+
+use glam::{Mat4, Vec3};
+use piney_data::ccs::Ccs;
+use piney_data::scene::Transform;
+
+use crate::assets::File;
+use crate::{Lights, MmatDraw, ModelDraw, Wrap, clut_of};
+
+/// Texture flag bit: CLAMP rather than REPEAT.
+const TEX_FLAG_CLAMP: u8 = 0x10;
+
+/// The shapes that may stand for the game's, and how one is made.
+#[derive(Clone, Default)]
+pub struct Figures {
+    /// Every name [`Figures::make`] knows. One that is a file of the game's
+    /// (`ctu1body`), or a model of one (`w011+MDL_w011`), stands for it; the
+    /// rest wait for a rule to name them ([`crate::Looks::models`]).
+    pub names: Arc<HashSet<String>>,
+    /// The figure of that name, read when it is first drawn, on a thread. What
+    /// is wrong with one is its own to log.
+    pub make: Option<Arc<dyn Fn(&str) -> Option<Figure> + Send + Sync>>,
+    /// A frame waits for the figures it draws, for a shot; or draws the
+    /// game's own until one is made.
+    pub waits: bool,
+}
+
+/// Where objects stand on what they are on, by their names and the files they
+/// were made in: a scene has several called `OBJ_t0 head`.
+#[derive(Default)]
+pub struct Places(HashMap<(String, String), Transform>);
+
+impl Places {
+    /// `places` of the objects of `c`.
+    pub fn of(c: &Ccs, places: &HashMap<u32, Transform>) -> Places {
+        Places(places.iter().filter_map(|(&o, &t)| Some((name_and_file(c, o)?, t))).collect())
+    }
+
+    /// Where `object` of `c` is on what it is on.
+    fn at(&self, c: &Ccs, object: u32) -> Mat4 {
+        name_and_file(c, object).and_then(|key| self.0.get(&key)).map_or(Mat4::IDENTITY, Transform::matrix)
+    }
+}
+
+fn name_and_file(c: &Ccs, object: u32) -> Option<(String, String)> {
+    Some((c.object_name(object)?.to_string(), c.object_file(object)?.to_string()))
+}
+
+/// A picture of a figure's, and which of the game's it stands for: while the
+/// game's model shows that one, and in what a rule says of it.
+pub struct Likeness {
+    /// The game's ([`crate::picture_name`]).
+    pub of: String,
+    /// The figure's own.
+    pub picture: String,
+    /// The file it is in, if not the figure's.
+    pub file: Option<Arc<File>>,
+}
+
+/// A shape in a model's place.
+pub struct Figure {
+    /// What the frames call its file, which no file of the game's is called.
+    name: String,
+    file: Arc<File>,
+    /// Its clump's nodes, as a body's meshes count them, then what else its
+    /// pieces are on.
+    bones: Vec<Bone>,
+    /// How many of `bones` are the clump's.
+    nodes: usize,
+    /// The bones, each after the one it is on.
+    order: Vec<usize>,
+    pieces: Vec<Piece>,
+    /// Its textures, by the pictures of the game's they stand for.
+    pictures: BTreeMap<String, u32>,
+}
+
+struct Bone {
+    name: String,
+    on: Option<usize>,
+    /// Where it is on that one, when nothing moves it.
+    place: Mat4,
+}
+
+/// One of its models: a body, moved by the bones, or a rigid one on a bone.
+struct Piece {
+    model: u32,
+    on: Option<usize>,
+    meshes: Vec<Mesh>,
+}
+
+/// What the packets of a mesh carry of its material.
+struct Mesh {
+    index: u32,
+    transparency: f32,
+    alpha_ref: u8,
+    wrap: Wrap,
+}
+
+impl Mesh {
+    /// Those of a model of `file`, the last first, as the game sends them.
+    fn all(file: &File, model: u32) -> Vec<Mesh> {
+        let of = |(index, mm): (usize, &piney_data::model::Mmat)| {
+            let material = mm.material.and_then(|o| file.scene.materials.get(&o));
+            let texture = material.and_then(|m| file.texture(m.texture));
+            let clamp = texture.is_some_and(|t| t.flag & TEX_FLAG_CLAMP != 0);
+            Mesh {
+                index: index as u32,
+                transparency: material.map_or(1.0, |m| m.transparency),
+                alpha_ref: texture.map_or(0, |t| t.aref),
+                wrap: if clamp { Wrap::Clamp } else { Wrap::Repeat },
+            }
+        };
+        file.models[&model].mmats.iter().enumerate().rev().map(of).collect()
+    }
+}
+
+/// Which of the drawn model's nodes moves each bone of a figure.
+pub(crate) struct Fit(Vec<Option<Moved>>);
+
+#[derive(Clone, Copy)]
+enum Moved {
+    /// By this node, and so much larger along its three axes: the game draws
+    /// Balmung's wings short and stretches their bones.
+    Node(usize, Vec3),
+    /// By the model itself: a rigid one's own place.
+    Whole,
+}
+
+/// The part of the body an object is, whichever body: `l thigh` for
+/// `OBJ_t0 l thigh` and `OBJ_t2 l thigh`, nothing for the root `OBJ_t0`.
+/// Another's is its whole name.
+fn joint(name: &str) -> &str {
+    let of_a_body = name.strip_prefix("OBJ_t").filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+    of_a_body.map_or(name, |rest| rest.split_once(' ').map_or("", |(_, part)| part))
+}
+
+impl Figure {
+    /// `name`, the models `parts` of `file` on its bones, which stand as
+    /// `places` says, in `pictures` where the game's model changes its own.
+    pub fn new(
+        name: &str,
+        mut file: File,
+        places: &Places,
+        parts: &[String],
+        pictures: Vec<Likeness>,
+    ) -> Result<Figure, String> {
+        let model = |name: &String| -> Result<u32, String> {
+            let found = file.ccs.find_object(name).filter(|m| file.models.contains_key(m));
+            found.ok_or_else(|| format!("no model {name}"))
+        };
+        let models = parts.iter().map(model).collect::<Result<Vec<_>, _>>()?;
+        let mut bodies = models.iter().copied().filter(|m| file.models[m].bends());
+        let body = bodies.next();
+        if bodies.next().is_some() {
+            return Err("more than one body, a model that bends at its bones".into());
+        }
+        let first = body.or(models.first().copied()).ok_or("no models")?;
+        let (objects, nodes) = hung_on(&file, first, &models);
+        let at = |object: u32| objects.iter().position(|&o| o == object);
+        let bones: Vec<Bone> = objects
+            .iter()
+            .map(|&o| Bone {
+                name: file.ccs.object_name(o).unwrap_or_default().to_string(),
+                on: file.scene.parent.get(&o).and_then(|&p| at(p)),
+                place: places.at(&file.ccs, o),
+            })
+            .collect();
+        let piece = |&model: &u32| {
+            let on = file.scene.model_owner.get(&model).and_then(|&o| at(o));
+            Piece { model, on: on.filter(|_| Some(model) != body), meshes: Mesh::all(&file, model) }
+        };
+        let pieces = models.iter().map(piece).collect();
+        let mut textures = BTreeMap::new();
+        for Likeness { of, picture, file: from } in pictures {
+            textures.insert(of.clone(), take_texture(&mut file, from.as_deref(), &picture)?);
+            file.like.insert(picture, of);
+        }
+        keep_only(&mut file, &models, &textures);
+        let (name, order) = (format!("{name} (a mod's)"), in_order(&bones));
+        Ok(Figure { name, file: Arc::new(file), nodes, order, bones, pieces, pictures: textures })
+    }
+
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(crate) fn file(&self) -> &Arc<File> {
+        &self.file
+    }
+
+    /// Its bones on those of the model `model` of `file`; None where nothing
+    /// of it would move.
+    pub(crate) fn fit(&self, file: &File, model: u32) -> Option<Fit> {
+        if !file.models.get(&model)?.bends() {
+            let whole = self.pieces.first().map(|p| p.on);
+            let of = |i| (whole == Some(Some(i))).then_some(Moved::Whole);
+            return Some(Fit((0..self.bones.len()).map(of).collect()));
+        }
+        let owner = file.scene.model_owner.get(&model)?;
+        let nodes = file.scene.clump_of(*owner)?;
+        let names: Vec<&str> = nodes.iter().map(|&o| file.ccs.object_name(o).unwrap_or_default()).collect();
+        let first = file.scene.animes.first().and_then(|a| file.scene.anime_frame0(&file.ccs, a).ok());
+        let game = |o: u32| -> Option<(Mat4, u32)> {
+            let place = first.as_ref()?.get(&o).map_or(Mat4::IDENTITY, Transform::matrix);
+            Some((place, file.scene.parent.get(&o).copied().filter(|&p| p != 0)?))
+        };
+        let own = |i: usize| Some((self.bones[i].place, self.bones[i].on?));
+        let node = |(i, b): (usize, &Bone)| {
+            let same = names.iter().position(|n| *n == b.name);
+            let k = same.or_else(|| names.iter().position(|n| joint(n) == joint(&b.name)))?;
+            Some(Moved::Node(k, size(i, own) / size(nodes[k], game)))
+        };
+        let fit: Vec<_> = self.bones.iter().enumerate().map(node).collect();
+        fit.iter().any(Option::is_some).then_some(Fit(fit))
+    }
+
+    /// The textures it is drawn with while the game draws its model as
+    /// `shown`, by their materials: None for a picture nothing is said of,
+    /// when the model is better left alone.
+    pub(crate) fn worn(&self, shown: &Shown) -> Option<Vec<(u32, u32)>> {
+        let Shown::Other { own, instead } = shown else { return Some(Vec::new()) };
+        let (from, to) = (self.pictures.get(own)?, *self.pictures.get(instead)?);
+        let materials = self.file.scene.materials.iter().filter(|(_, m)| m.texture == *from);
+        Some(materials.map(|(&m, _)| (m, to)).collect())
+    }
+
+    /// What is drawn in the place of `m`.
+    pub(crate) fn drawn(&self, m: &ModelDraw, fit: &Fit, worn: &[(u32, u32)]) -> Vec<ModelDraw> {
+        let screen = Mat4::from_cols_array_2d(&m.to_screen);
+        let mut bones = vec![screen; self.bones.len()];
+        for &i in &self.order {
+            let b = &self.bones[i];
+            let node = |k: usize| m.nodes.get(k).map(Mat4::from_cols_array_2d);
+            bones[i] = match fit.0[i] {
+                Some(Moved::Node(k, larger)) => node(k).unwrap_or(screen) * Mat4::from_scale(larger),
+                Some(Moved::Whole) => screen,
+                None => b.on.map_or(screen, |on| bones[on]) * b.place,
+            };
+        }
+        let alpha = m.mmats.first().map_or(1.0, |d| d.alpha);
+        let mmat = |mesh: &Mesh| {
+            let alpha = alpha * mesh.transparency;
+            let alpha_ref = (f32::from(mesh.alpha_ref) * alpha) as u8;
+            MmatDraw { index: mesh.index, alpha, alpha_ref, wrap: mesh.wrap, uv_row: [0, 0] }
+        };
+        let piece = |p: &Piece| {
+            let to_screen = p.on.map_or(screen, |i| bones[i]);
+            let nodes = if p.on.is_none() { &bones[..self.nodes] } else { &[] };
+            ModelDraw {
+                file: self.name.clone(),
+                model: p.model,
+                to_screen: to_screen.to_cols_array_2d(),
+                nodes: nodes.iter().map(Mat4::to_cols_array_2d).collect(),
+                mmats: p.meshes.iter().map(mmat).collect(),
+                state: m.state.clone(),
+                tex: m.tex,
+                clut_swaps: Vec::new(),
+                tex_swaps: worn.to_vec(),
+                fog: m.fog,
+                depth_fog: m.depth_fog,
+                lights: m.lights.map(|l| turned(l, to_screen.inverse() * screen)),
+                morph: Vec::new(),
+                reject_outside: m.reject_outside,
+                div_z: m.div_z,
+                edits: None,
+                finer: None,
+            }
+        };
+        self.pieces.iter().map(piece).collect()
+    }
+}
+
+/// The picture a model of the game's is drawn with.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Shown {
+    Own,
+    Other { own: String, instead: String },
+}
+
+impl Shown {
+    /// `m`'s, a model of `file`: by the first mesh it draws.
+    pub(crate) fn of(file: &File, m: &ModelDraw) -> Shown {
+        if m.clut_swaps.is_empty() && m.tex_swaps.is_empty() {
+            return Shown::Own;
+        }
+        let picture = || -> Option<(String, String)> {
+            let mm = file.models.get(&m.model)?.mmats.get(m.mmats.first()?.index as usize)?;
+            let own = file.scene.materials.get(&mm.material?)?.texture;
+            let texture = m.tex_swaps.iter().find(|(from, _)| Some(*from) == mm.material).map_or(own, |s| s.1);
+            let clut = clut_of(&m.clut_swaps, mm.material, file.texture(texture)?.clut);
+            Some((file.picture(own, file.texture(own)?.clut)?, file.picture(texture, clut)?))
+        };
+        match picture() {
+            Some((own, instead)) if own != instead => Shown::Other { own, instead },
+            _ => Shown::Own,
+        }
+    }
+}
+
+/// The objects `models` of `file` hang on: the clump `first` is in, which has
+/// so many, then those of the rest that are not in it, with what they are on.
+fn hung_on(file: &File, first: u32, models: &[u32]) -> (Vec<u32>, usize) {
+    let owner = |m: &u32| file.scene.model_owner.get(m).copied();
+    let clump = owner(&first).and_then(|o| file.scene.clump_of(o)).unwrap_or_default();
+    let mut objects = clump.to_vec();
+    for mut o in models.iter().filter_map(owner) {
+        while o != 0 && !objects.contains(&o) {
+            objects.push(o);
+            o = file.scene.parent.get(&o).copied().unwrap_or(0);
+        }
+    }
+    (objects, clump.len())
+}
+
+/// How long a unit along each axis of `bone` is, by `on`: where a bone is on
+/// the next, and which that is; None at the root, whose own size is not asked.
+fn size<B: Copy>(bone: B, on: impl Fn(B) -> Option<(Mat4, B)>) -> Vec3 {
+    let (mut all, mut at) = (Mat4::IDENTITY, bone);
+    // No skeleton is a tenth as deep; a ring in a file ends here.
+    for _ in 0..256 {
+        let Some((place, next)) = on(at) else { break };
+        (all, at) = (place * all, next);
+    }
+    let long = |axis: glam::Vec4| Some(axis.truncate().length()).filter(|l| *l > 1e-3).unwrap_or(1.0);
+    // What rounding leaves of one is one.
+    Vec3::new(long(all.x_axis), long(all.y_axis), long(all.z_axis))
+        .map(|l| if (l - 1.0).abs() < 0.01 { 1.0 } else { l })
+}
+
+/// `lights` of one space for another, `to` taking the first to it.
+fn turned(lights: Lights, to: Mat4) -> Lights {
+    let dirs = lights.dirs.map(|d| to.transform_vector3(Vec3::from(d)).normalize_or_zero().to_array());
+    Lights { dirs, ..lights }
+}
+
+/// The bones, each after the one it is on.
+fn in_order(bones: &[Bone]) -> Vec<usize> {
+    let deep = |mut i: usize| {
+        let mut n = 0;
+        while let Some(on) = bones[i].on.filter(|_| n < bones.len()) {
+            (i, n) = (on, n + 1);
+        }
+        n
+    };
+    let mut order: Vec<usize> = (0..bones.len()).collect();
+    order.sort_by_key(|&i| deep(i));
+    order
+}
+
+/// The texture whose own picture is called `name`, of `file`, or of `from` and
+/// put into it with its palette.
+fn take_texture(file: &mut File, from: Option<&File>, name: &str) -> Result<u32, String> {
+    let find = |f: &File| f.textures.iter().find(|t| f.picture(t.object, t.clut).is_some_and(|n| n == name)).cloned();
+    let none = || format!("no picture {name}");
+    let Some(from) = from else { return find(file).map(|t| t.object).ok_or_else(none) };
+    let texture = find(from).ok_or_else(none)?;
+    let palette = from.cluts.get(&texture.clut).ok_or_else(none)?.clone();
+    let mut named = |o: u32| file.ccs.add_object(from.ccs.object_name(o).unwrap_or_default());
+    let (object, clut) = (named(texture.object), named(texture.clut));
+    file.textures.push(piney_data::texture::Texture { object, clut, ..texture });
+    file.cluts.insert(clut, piney_data::texture::Clut { object: clut, ..palette });
+    Ok(object)
+}
+
+/// `file` without what `models` do not draw: a scene's has everybody in it.
+fn keep_only(file: &mut File, models: &[u32], pictures: &BTreeMap<String, u32>) {
+    file.models.retain(|m, _| models.contains(m));
+    let materials = file.models.values().flat_map(|m| &m.mmats).filter_map(|mm| mm.material);
+    let drawn = materials.filter_map(|m| Some(file.scene.materials.get(&m)?.texture));
+    let textures: HashSet<u32> = drawn.chain(pictures.values().copied()).collect();
+    file.textures.retain(|t| textures.contains(&t.object));
+    let palettes: HashSet<u32> = file.textures.iter().map(|t| t.clut).collect();
+    file.cluts.retain(|c, _| palettes.contains(c));
+    file.ccs.data = Vec::new();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_joint_is_the_same_on_every_body() {
+        assert_eq!(joint("OBJ_t0 l thigh"), "l thigh");
+        assert_eq!(joint("OBJ_t2 l thigh"), "l thigh");
+        assert_eq!((joint("OBJ_t0"), joint("OBJ_t0hel")), ("", ""));
+        // Not a body's: whole, and never another's.
+        assert_eq!(joint("OBJ_tail 01"), "OBJ_tail 01");
+        assert_eq!(joint("DMY_marker01"), "DMY_marker01");
+    }
+
+    #[test]
+    fn a_bone_comes_after_the_one_it_is_on() {
+        let bone = |on| Bone { name: String::new(), on, place: Mat4::IDENTITY };
+        let bones = [bone(Some(2)), bone(None), bone(Some(1)), bone(Some(0))];
+        assert_eq!(in_order(&bones), [1, 2, 0, 3]);
+        // Two on each other end all the same.
+        assert_eq!(in_order(&[bone(Some(1)), bone(Some(0))]).len(), 2);
+    }
+
+    /// Turned and moved it stays as large; a bone stretched and the next one
+    /// drawn in again, as the game has Balmung's wings.
+    #[test]
+    fn a_bone_is_as_large_as_all_it_is_on_makes_it() {
+        let turn = Mat4::from_rotation_x(0.7) * Mat4::from_translation(Vec3::new(3.0, 1.0, 0.0));
+        let long = turn * Mat4::from_scale(Vec3::new(1.0, 5.5, 1.0));
+        let places = [turn, long, Mat4::from_scale(Vec3::new(1.0, 1.0 / 5.5, 1.0)), turn];
+        let on = |i: usize| (i > 0).then(|| (places[i], i - 1));
+        assert_eq!(size(0, on), Vec3::ONE);
+        assert!((size(1, on) - Vec3::new(1.0, 5.5, 1.0)).length() < 1e-4);
+        assert_eq!((size(2, on), size(3, on)), (Vec3::ONE, Vec3::ONE));
+    }
+
+    #[test]
+    fn lights_turn_with_the_part_they_fall_on() {
+        let lights =
+            Lights { dirs: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0; 3]], colours: [[1.0; 3]; 3], ambient: [0.0; 3] };
+        let to = Mat4::from_scale(Vec3::splat(2.0)) * Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2);
+        let near = |a: [f32; 3], b: [f32; 3]| (Vec3::from(a) - Vec3::from(b)).length() < 1e-6;
+        let dirs = turned(lights, to).dirs;
+        assert!(
+            near(dirs[0], [0.0, 1.0, 0.0]) && near(dirs[1], [-1.0, 0.0, 0.0]) && near(dirs[2], [0.0; 3]),
+            "{dirs:?}"
+        );
+    }
+}

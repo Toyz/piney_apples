@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use piney_data::model::Model;
 
+use super::figures::Dressed;
 use super::pixel::{Carried, Params, PipeKey, fog_word};
 use super::textures::{TexKey, Textures, sampler_index, smooth_sampler};
 use crate::assets::File;
@@ -196,13 +197,16 @@ pub(super) struct Resolver<'c> {
 }
 
 impl Resolver<'_> {
-    pub fn steps<'a>(&mut self, frame: &'a Frame) -> Vec<Step<'a, Draw<'a>>> {
+    pub fn steps<'a>(&mut self, frame: &'a Frame, dressed: &'a Dressed) -> Vec<Step<'a, Draw<'a>>> {
         let mut steps = Vec::with_capacity(frame.cmds.len());
-        for cmd in &frame.cmds {
+        for (i, cmd) in frame.cmds.iter().enumerate() {
             match cmd {
                 Cmd::Prim(p) => self.prim(p, &mut steps),
                 Cmd::Shadow(sh) => steps.push(Step::Shadow(sh)),
-                Cmd::Model(m) => self.model(m, &mut steps),
+                Cmd::Model(m) => match dressed.get(&i) {
+                    Some(models) => models.iter().for_each(|m| self.model(m, &mut steps)),
+                    None => self.model(m, &mut steps),
+                },
             }
         }
         steps

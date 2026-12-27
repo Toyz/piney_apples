@@ -92,7 +92,8 @@ impl Renderer for Gs {
         if self.canvas.gpu().lost() {
             return;
         }
-        let steps = self.canvas.steps(frame);
+        let dressed = self.canvas.dress(frame);
+        let steps = self.canvas.steps(frame, &dressed);
         let screen = Screen {
             width: f32::from(frame.width.max(1)),
             height: f32::from(frame.height.max(1)),

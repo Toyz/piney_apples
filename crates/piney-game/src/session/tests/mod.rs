@@ -6481,6 +6481,7 @@ mod arrived;
 
 /// What the game raises for the journal, told to a rule.
 mod fights;
+mod figures;
 mod happened;
 
 /// What moves Kite's infection, and the rule that limits it.
@@ -6634,7 +6635,6 @@ mod player_logs;
 
 mod gifts;
 mod mod_textures;
-mod rounder;
 mod shops;
 mod smooth;
 /// The modern renderer against the classic one, on the same frames.

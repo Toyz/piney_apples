@@ -1,0 +1,9 @@
+file = "str0301e"
+models = [
+    "MDL_crosbodh", "MDL_croshedn0", "MDL_crosfl00", "MDL_crosfl01",
+    "MDL_crosfl02", "MDL_crosfr00", "MDL_crosfr01", "MDL_crosfr02",
+    "MDL_croskosi1",
+]
+
+[pictures]
+TEX_chb1body = "TEX_crosbodyh"

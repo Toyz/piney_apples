@@ -236,6 +236,7 @@ impl Launcher {
                 m.textures.is_some(),
                 "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).",
             ),
+            (!m.models.is_empty(), "Brings models of its own, drawn while Models of mods is on (Settings, Display)."),
             (m.sounds.is_some(), "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound)."),
             (!m.tables.is_empty(), "Changes numbers of the game's own."),
             (m.text.is_some(), "Brings a translation, shown while Texts of mods is on (Settings, Gameplay)."),

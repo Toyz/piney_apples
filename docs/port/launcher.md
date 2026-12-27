@@ -461,7 +461,6 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | --- | --- | --- | --- | --- |
 | `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
 | `renderer` | Display | 0 classic, 1 modern ([renderers.md](renderers.md)) | 0 | `--renderer classic` or `modern` |
-| `rounder_characters` | Display | `true` or `false`; Modern alone draws them | false | `--rounder-characters` |
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `picture_shape` | Display | 0 4:3, 1 stretched, 2 wide ([widescreen.md](widescreen.md)) | 0 | `--picture-shape 4:3`, `stretched` or `wide` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
@@ -469,6 +468,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `draw_distance` | Display | 1 to 3 by 0.05 | 1 | `--draw-distance N` |
 | `smooth_far_textures` | Display | `true` or `false` | false | `--smooth-far-textures` |
 | `mod_textures` | Display | `true` or `false` | true | `--no-mod-textures` |
+| `mod_models` | Display | `true` or `false` ([models.md](models.md)) | true | `--no-mod-models` |
 | `enlarge_textures` | Display | 0 off, 1 twice the size, 2 four times | 0 | `--enlarge-textures off`, `2x` or `4x` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
 | `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
@@ -573,7 +573,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
+`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `mod_models`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

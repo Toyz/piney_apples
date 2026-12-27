@@ -110,6 +110,11 @@ fn lanes(w: f32) -> [i16; 3] {
 }
 
 impl Model {
+    /// Whether it is a body: its vertices follow the nodes of its clump.
+    pub fn bends(&self) -> bool {
+        self.mmats.iter().any(|mm| matches!(mm.kind, Kind::Bone | Kind::Skin))
+    }
+
     /// World units per stored position unit.
     pub fn unit(&self) -> f32 {
         self.scale / 4096.0

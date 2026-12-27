@@ -12,13 +12,13 @@ use std::sync::{Arc, OnceLock};
 use serde_json::Value;
 
 use crate::manifest::LARGEST;
-use crate::{Fault, SOUNDS, TABLES, TEXT, TEXTURES};
+use crate::{Fault, MODELS, SOUNDS, TABLES, TEXT, TEXTURES};
 
 /// The endings of the files a script may use.
 const ENDINGS: [&str; 6] = ["lua", "luau", "rhai", "toml", "json", "txt"];
 
 /// The folders at the top that hold something else.
-const OTHERS: [&str; 4] = [TEXTURES, SOUNDS, TEXT, TABLES];
+const OTHERS: [&str; 5] = [TEXTURES, SOUNDS, TEXT, TABLES, MODELS];
 
 /// How many files a mod may have for its scripts, and how large all are.
 const MANY: usize = 1000;

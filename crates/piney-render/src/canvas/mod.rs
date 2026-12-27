@@ -3,6 +3,7 @@
 //! commands here ([`Canvas::steps`]), works out their vertices its own way,
 //! and draws them in order ([`Canvas::draw`]).
 
+mod figures;
 mod pictures;
 pub mod pixel;
 mod resolve;
@@ -13,11 +14,12 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 
+pub use figures::Dressed;
 pub use pictures::read_png;
 pub use resolve::{Call, Draw, Shape, Step, Written};
 pub use textures::{TexKey, Textures};
 
-use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Picture, Pictures};
+use crate::{Assets, Figures, Frame, Gpu, GpuHeap, Looks, Memory, Picture, Pictures};
 use pixel::{DEPTH_FORMAT, TARGET_FORMAT};
 use resolve::{FrameCopy, Resolver};
 
@@ -50,6 +52,8 @@ pub struct Canvas {
     /// Not the GS's: how the rules want the frames drawn
     /// ([`crate::Renderer::set_looks`]).
     looks: Looks,
+    /// Not the game's: what stands for its models.
+    wardrobe: figures::Wardrobe,
 }
 
 impl Canvas {
@@ -64,6 +68,7 @@ impl Canvas {
             wider: 1.0,
             scale: 1,
             looks: Looks::default(),
+            wardrobe: figures::Wardrobe::default(),
             assets,
             gpu,
         }
@@ -74,7 +79,8 @@ impl Canvas {
         let none = Assets::new(self.assets.archive().clone());
         let assets = std::mem::replace(&mut self.assets, none);
         let smooth_far = self.textures.smooth_far();
-        *self = Canvas { scale: self.scale, looks: std::mem::take(&mut self.looks), ..Canvas::new(gpu, assets) };
+        let (looks, wardrobe) = (std::mem::take(&mut self.looks), std::mem::take(&mut self.wardrobe));
+        *self = Canvas { scale: self.scale, looks, wardrobe, ..Canvas::new(gpu, assets) };
         self.textures.set_smooth_far(smooth_far);
     }
 
@@ -111,10 +117,26 @@ impl Canvas {
             self.assets.set_paints(looks.paints.clone());
             self.textures.forget_pictures();
         }
+        if looks.models != self.looks.models {
+            self.wardrobe.choose(looks.models.clone());
+        }
         self.looks = looks;
     }
 
+    pub fn set_figures(&mut self, figures: Figures) {
+        self.assets.forget_figures();
+        self.wardrobe.set(figures);
+        self.textures.forget_files();
+    }
+
+    /// What stands for `frame`'s models, to go with it into
+    /// [`Canvas::steps`].
+    pub fn dress(&mut self, frame: &Frame) -> Dressed {
+        self.wardrobe.dress(&mut self.assets, frame)
+    }
+
     pub fn set_archive(&mut self, archive: Arc<Archive>) {
+        self.wardrobe.set(Figures::default());
         self.assets.set_archive(archive);
         self.textures.forget_files();
     }
@@ -129,8 +151,8 @@ impl Canvas {
     }
 
     /// Begin `frame`: the frame buffer at its size, its uploads sent, and
-    /// its commands resolved, first to last.
-    pub fn steps<'a>(&mut self, frame: &'a Frame) -> Vec<Step<'a, Draw<'a>>> {
+    /// its commands resolved, first to last, what is `dressed` as that.
+    pub fn steps<'a>(&mut self, frame: &'a Frame, dressed: &'a Dressed) -> Vec<Step<'a, Draw<'a>>> {
         let size = (u32::from(frame.width.max(1)), u32::from(frame.height.max(1)));
         let (width, height) = (size.0 * self.scale, size.1 * self.scale);
         if (width, height) != (self.target.width, self.target.height) {
@@ -151,7 +173,7 @@ impl Canvas {
             uploads,
             copies: Vec::new(),
         };
-        let steps = resolver.steps(frame);
+        let steps = resolver.steps(frame, dressed);
         self.copies = resolver.copies;
         steps
     }

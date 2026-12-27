@@ -7,7 +7,7 @@ use std::sync::Arc;
 use piney_data::archive::Archive;
 
 use crate::canvas::Canvas;
-use crate::{Frame, Gpu, Looks, Pictures};
+use crate::{Figures, Frame, Gpu, Looks, Pictures};
 
 /// A way of drawing the game's frames, over a [`Canvas`].
 /// `piney-render-classic` works their vertices out as the GS was given them,
@@ -71,14 +71,16 @@ pub trait Renderer {
         self.canvas_mut().set_smooth_far(on);
     }
 
-    /// Not the game's: bodies drawn with curved triangles
-    /// (docs/port/renderers.md), by a renderer that can.
-    fn set_rounder(&mut self, _on: bool) {}
-
     /// Not the game's: `pictures` in place of its textures
     /// (docs/port/textures.md).
     fn set_pictures(&mut self, pictures: Pictures) {
         self.canvas_mut().set_pictures(pictures);
+    }
+
+    /// Not the game's: `figures` in place of its models
+    /// (docs/port/models.md).
+    fn set_figures(&mut self, figures: Figures) {
+        self.canvas_mut().set_figures(figures);
     }
 
     /// How the rules want the frames from here on drawn
@@ -87,7 +89,8 @@ pub trait Renderer {
         self.canvas_mut().set_looks(looks);
     }
 
-    /// Another disc's `DATA.BIN`: what was read from the old one is dropped.
+    /// Another disc's `DATA.BIN`: what was read from the old one is dropped,
+    /// the figures with it.
     fn set_archive(&mut self, archive: Arc<Archive>) {
         self.canvas_mut().set_archive(archive);
     }

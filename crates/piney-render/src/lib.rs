@@ -16,6 +16,8 @@ pub mod buffer;
 #[cfg(feature = "gpu")]
 pub mod canvas;
 mod enlarge;
+#[cfg(feature = "gpu")]
+mod figure;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
@@ -31,6 +33,8 @@ pub use assets::Assets;
 #[cfg(feature = "gpu")]
 pub use canvas::read_png;
 pub use enlarge::enlarged;
+#[cfg(feature = "gpu")]
+pub use figure::{Figure, Figures, Likeness, Places};
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};

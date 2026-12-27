@@ -1,0 +1,47 @@
+api = 1
+name = "Cut scene models"
+version = "1.0"
+author = "piney apples"
+about = "Six of the game's people as its cut scenes have them, with five to eight times the triangles. The models are the disc's own; the files here only name them."
+
+[[rule]]
+id = "cutscene_models"
+name = "Cut scene models"
+about = "Kite, BlackRose, Balmung, Mia, Elk and Helba are drawn in play as the finer models of the cut scenes"
+script = "models.lua"
+
+[[rule.setting]]
+name = "kite"
+label = "Kite"
+help = "draw Kite as the cut scenes do"
+switch = true
+
+[[rule.setting]]
+name = "blackrose"
+label = "BlackRose"
+help = "draw BlackRose as the cut scenes do"
+switch = true
+
+[[rule.setting]]
+name = "balmung"
+label = "Balmung"
+help = "draw Balmung as the cut scenes do"
+switch = true
+
+[[rule.setting]]
+name = "mia"
+label = "Mia"
+help = "draw Mia as the cut scenes do"
+switch = true
+
+[[rule.setting]]
+name = "elk"
+label = "Elk"
+help = "draw Elk as the cut scenes do"
+switch = true
+
+[[rule.setting]]
+name = "helba"
+label = "Helba"
+help = "draw Helba as the cut scenes do"
+switch = true

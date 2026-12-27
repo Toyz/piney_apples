@@ -20,6 +20,7 @@ mod foes;
 mod lua;
 mod manifest;
 mod menus;
+mod models;
 mod packed;
 mod placing;
 mod questions;
@@ -44,6 +45,7 @@ use std::sync::{Arc, OnceLock};
 
 pub use fault::Fault;
 use files::Files;
+pub use models::{Models, Recipe};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};
@@ -68,6 +70,9 @@ pub const TEXT: &str = "text";
 
 /// The folder in it for its changes to the game's tables.
 pub const TABLES: &str = "tables";
+
+/// The folder in it for shapes the game's models are drawn as.
+pub const MODELS: &str = "models";
 
 /// A mod of the mods folder, loaded or not.
 #[derive(Debug, Default)]
@@ -95,6 +100,9 @@ pub struct Mod {
     pub text: Option<PathBuf>,
     /// Its changes to the game's tables (docs/port/tables.md), likewise.
     pub tables: Tables,
+    /// The shapes it has for the game's models (docs/port/models.md),
+    /// likewise.
+    pub models: Models,
     /// Switched off ([`switch`]): nothing of it is loaded.
     pub off: bool,
     pub fault: Option<Fault>,
@@ -127,6 +135,9 @@ impl std::fmt::Display for Mod {
                 }
                 if !self.tables.is_empty() {
                     write!(f, ", tables")?;
+                }
+                if !self.models.is_empty() {
+                    write!(f, ", models")?;
                 }
                 Ok(())
             }
@@ -270,8 +281,12 @@ impl Reading {
             };
             let brings = [TEXTURES, SOUNDS, TEXT].map(folder);
             let tables = folder(TABLES).map(|dir| Tables::read(&dir)).transpose()?.unwrap_or_default();
-            let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && !own.has_scripts();
-            if said.rule.is_empty() && nothing {
+            let models = match &at {
+                Source::Folder(_) => folder(MODELS).map(|dir| models::read(&dir)).transpose()?.unwrap_or_default(),
+                Source::Given(files) => models::given(files)?,
+            };
+            let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && models.is_empty();
+            if said.rule.is_empty() && nothing && !own.has_scripts() {
                 return Err(Fault::Empty);
             }
             let rules = said.rule.into_iter().map(|r| script::Script::of(&at, &own, r));
@@ -279,13 +294,13 @@ impl Reading {
             let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _));
             let rules = rules.collect::<Result<Vec<&'static dyn Rule>, Fault>>()?;
             piney_rules::register_all(&rules)?;
-            Ok((rules.iter().map(|r| r.manifest()).collect(), brings, tables, own))
+            Ok((rules.iter().map(|r| r.manifest()).collect(), brings, tables, models, own))
         };
         match made() {
-            Ok((rules, [textures, sounds, text], tables, own)) => {
+            Ok((rules, [textures, sounds, text], tables, models, own)) => {
                 files.insert(m.id.clone(), own);
                 (m.rules, m.textures, m.sounds, m.text) = (rules, textures, sounds, text);
-                m.tables = tables;
+                (m.tables, m.models) = (tables, models);
             }
             Err(fault) => m.fault = Some(fault),
         }

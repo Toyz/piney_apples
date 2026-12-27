@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod extra;
+mod figures;
 mod host;
 mod mode;
 mod render;
@@ -343,11 +344,6 @@ impl App {
                     renderer.set_smooth_far(self.screen.smooth_far);
                 }
             }
-            Key::Rounder => {
-                if let Some(renderer) = &mut self.renderer {
-                    renderer.set_rounder(self.screen.rounder);
-                }
-            }
             Key::Sound => {
                 if let Some(audio) = &self.audio {
                     audio.set_modern(self.run.modern_sound());
@@ -367,6 +363,12 @@ impl App {
             Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_pictures(render::pictures(&self.screen, false));
+                }
+            }
+            Key::ModModels => {
+                let figures = self.figures();
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_figures(figures);
                 }
             }
             Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
@@ -578,6 +580,10 @@ impl App {
         self.apply_rules();
         self.listen();
         self.iso = path;
+        let figures = self.figures();
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_figures(figures);
+        }
         self.options = options;
         self.launching = false;
         // Another disc: its volume's states, and nothing to rewind to.
@@ -1056,6 +1062,7 @@ impl App {
         surface.configure(&device, &config);
         let presenter = Presenter::new(&device, config.format);
         let gpu = Gpu::new(device, queue);
+        let figures = self.figures();
         match &mut self.renderer {
             Some(renderer) => renderer.renew(gpu),
             None => {
@@ -1063,8 +1070,8 @@ impl App {
                 let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
                 renderer.set_scale(self.screen.render_scale);
                 renderer.set_smooth_far(self.screen.smooth_far);
-                renderer.set_rounder(self.screen.rounder);
                 renderer.set_pictures(render::pictures(&self.screen, false));
+                renderer.set_figures(figures);
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -1087,6 +1094,11 @@ impl App {
                 self.exit = true;
             }
         }
+    }
+
+    /// The mods' shapes for the models of the disc that plays.
+    fn figures(&self) -> piney_render::Figures {
+        figures::figures(&self.screen, false, &self.iso, &self.archive, self.volume)
     }
 
     /// The HUD and the picture's margins in the window as it is.
@@ -2286,8 +2298,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         renderer.set_smooth_far(display.smooth_far);
-        renderer.set_rounder(display.rounder);
         renderer.set_pictures(render::pictures(&display, true));
+        renderer.set_figures(figures::figures(&display, true, &iso, &archive, volume));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         mode.set_hands(&extra::hands::of(&settings::keys::bindings(&run)));
@@ -2526,6 +2538,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 }) {
                     Ok(b) => {
                         renderer.set_archive(b.archive.clone());
+                        renderer.set_figures(figures::figures(&display, true, &path, &b.archive, b.volume));
                         mode = b.mode;
                         println!("launcher: {} at frame {}", b.volume.title(), f + 1);
                     }

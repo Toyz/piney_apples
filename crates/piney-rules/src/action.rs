@@ -313,6 +313,11 @@ pub enum Look {
     /// (docs/port/textures.md), drawn otherwise wherever it is drawn. Of two
     /// rules' for one picture the later rule's holds.
     Picture { name: String, paint: Paint },
+    /// What the game draws as its model `name` is drawn as the shape `instead`
+    /// of a mod's (docs/port/models.md): a whole file's by the file's name, or
+    /// one of its models by both (`w011+MDL_w011`). Of two rules' for one the
+    /// later rule's holds.
+    Model { name: String, instead: String },
 }
 
 /// How a picture is drawn otherwise. The default is as it is.

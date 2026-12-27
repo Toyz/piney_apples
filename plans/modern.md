@@ -123,15 +123,15 @@ game depends only on the cores; which backend runs is a setting.
    projected ones, better lighting, post effects (bloom, colour grading),
    all off in Classic. (Glows in fog are already a rule, `glows_fade`,
    on the `Draw` hook, GH 107.)
-8. **The finest models there are** (asked for 2026-12-23). The discs hold
-   one model a character, the same in the fields, the cut scenes and on all
-   four discs; the only lighter copies are Mac Anu's `MDL_obj_02lod` and
+8. **The finest models there are** (asked for 2026-12-23). The cut scenes
+   have finer models of six people than play has, on every disc: a mod the
+   program brings draws them in play (done, worklog 825, GH 105), which took
+   the place of curved triangles (worklog 783). Mac Anu has lighter copies,
+   `MDL_obj_02lod` and
    `MDL_obj_05lod` (3,879 and 1,062 triangles for 6,777 and 3,676), drawn
    when the camera is well north of them, the gate one arrives at included.
    Modern draws the full ones at any distance (done, worklog 717).
-   Modern can also draw the bodies rounder than their models (done,
-   worklog 783, GH 105): curved triangles from the stored normals, a
-   setting. Left: replacement models in a texture pack's way.
+   Left: a mod's own models, made in Blender (plans/modding.md, step 7).
 
 ## Sound
 

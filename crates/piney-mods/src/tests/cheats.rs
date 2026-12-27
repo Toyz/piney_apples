@@ -23,9 +23,14 @@ fn the_program_has_the_folders_files() {
     for (id, given) in shipped::ALL {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods").join(id);
         let on_disk = Files::read(&dir, id.into(), Vec::new()).unwrap();
-        let names: Vec<_> = given.iter().map(|f| f.0).collect();
+        let folder = dir.join(crate::MODELS);
+        let models = if folder.is_dir() { crate::models::read(&folder).unwrap() } else { crate::Models::new() };
+        assert_eq!(models, crate::models::given(given).unwrap(), "mods/{id}, its models");
+        // A model is none of a script's files.
+        let scripts: Vec<_> = given.iter().filter(|f| !f.0.ends_with(".toml") || !f.0.contains('/')).collect();
+        let names: Vec<_> = scripts.iter().map(|f| f.0).collect();
         assert_eq!(on_disk.names().collect::<Vec<_>>(), names, "mods/{id}, by name");
-        assert!(given.iter().all(|(name, text)| on_disk.own(name) == Some(text)));
+        assert!(scripts.iter().all(|(name, text)| on_disk.own(name) == Some(text)));
     }
 }
 
