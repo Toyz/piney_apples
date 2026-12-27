@@ -11,7 +11,8 @@ use std::sync::Arc;
 
 use piney_battle::enemy::entry::DifficultyIn;
 use piney_data::archive::Archive;
-use piney_data::area::{AreaFlags, AreaTables, EventAreaInfo};
+use piney_data::area::plan::Own;
+use piney_data::area::{AreaFlags, AreaTables, EventAreaInfo, WordAttrs};
 use piney_data::field::Look;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::Volume;
@@ -427,6 +428,10 @@ pub struct WorldMan {
     /// The others' `ccThGameCtrl` reads the save's each scene.
     #[serde(default)]
     pub map_modes: crate::map::MapModes,
+    /// The port's: what a rule had the area made with (piney-rules'
+    /// `AreaMade`). None of a story area's.
+    #[serde(default)]
+    pub own: Own,
 }
 
 /// Whether the crisis (`saveData.crisis`) hacks every field and dungeon of
@@ -508,7 +513,7 @@ impl WorldMan {
             protect: tables.is_protect_area(code.event, code.flag71),
             level_max: code.level_max as u32,
             room_max: code.room_max as u32,
-            hack: hack_flag(tables.volume, flags, info),
+            hack: code.own.hack(hack_flag(tables.volume, flags, info)),
             field_model: info.map_or(0, |i| i.model),
             dungeon_type: [dt[0], dt[1], 0],
             words: [code.a, code.b, code.c],
@@ -523,6 +528,7 @@ impl WorldMan {
             entry_flag: [false; 3],
             warp_flag: false,
             map_modes: Default::default(),
+            own: code.own,
         }
     }
 
@@ -561,10 +567,12 @@ impl WorldMan {
     /// one with a map of its own, which `GO` leaves unread.
     pub fn with_event_number(&self, tables: &AreaTables, n: i32, flags: AreaFlags) -> WorldMan {
         let info = tables.event_area_info(n, flags.flag71).filter(|_| n != 0);
+        let own = self.own_in(n);
         WorldMan {
             event: n,
             protect: tables.is_protect_area(n, flags.flag71),
-            hack: hack_flag(tables.volume, flags, info.filter(|i| i.model == 0)),
+            hack: own.hack(hack_flag(tables.volume, flags, info.filter(|i| i.model == 0))),
+            own,
             field_model: info.map_or(0, |i| i.model),
             ev_enemy: info.map_or(255, |i| i.enemy),
             ..*self
@@ -575,13 +583,36 @@ impl WorldMan {
     /// area's, whatever map its field has.
     pub fn in_dungeon(self, tables: &AreaTables, n: i32, flags: AreaFlags) -> WorldMan {
         let info = tables.event_area_info(n, flags.flag71).filter(|_| n != 0);
-        WorldMan { hack: hack_flag(tables.volume, flags, info), ..self }
+        let own = self.own_in(n);
+        WorldMan { hack: own.hack(hack_flag(tables.volume, flags, info)), own, ..self }
     }
 
     /// The hack flag as `GO(1)` leaves it where `Quit` kept the field: no
     /// row read, though the field it takes up again keeps its own.
     pub fn in_kept_field(self, volume: Volume, flags: AreaFlags) -> WorldMan {
-        WorldMan { hack: hack_flag(volume, flags, None), ..self }
+        WorldMan { hack: self.own.hack(hack_flag(volume, flags, None)), ..self }
+    }
+
+    /// What a rule had made of it, as the story area `n` stands there: of one
+    /// (`n` not 0) nothing.
+    fn own_in(&self, n: i32) -> Own {
+        if n == 0 { self.own } else { Own::default() }
+    }
+
+    /// The merged `WORDPARAM` (+0x158) again, but for `dungeonSize`, which
+    /// went into the floors and the rooms.
+    pub fn attrs(&self) -> WordAttrs {
+        WordAttrs {
+            field_type: self.field_type.cast_signed(),
+            dungeon_size: 0,
+            weather: self.weather.cast_signed(),
+            ground: self.ground.cast_signed(),
+            object: self.object.cast_signed(),
+            area_level: self.area_level,
+            enemy_ofs: self.enemy_ofs,
+            item_ofs: self.item_ofs,
+            circle_ofs: self.circle_ofs,
+        }
     }
 
     /// `WORLD_MAN::GetFieldType()`'s def, None past the table.

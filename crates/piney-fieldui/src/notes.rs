@@ -39,7 +39,7 @@ const END: i32 = 8;
 const ICON: i32 = 18;
 /// What a button's picture takes with its gap.
 const BUTTON: i32 = 20;
-/// The widest a text may be: longer ones lose their end.
+/// The widest a text may be: a longer one goes on in the next line.
 const WIDEST: i32 = 320;
 /// `ccSpriteColorTable` rows: the party's balloons, and their text.
 const COL_WINDOW: usize = 1;
@@ -62,8 +62,14 @@ pub struct Line {
 /// menu's layer. Under a menu, and while the world stands still, they wait.
 pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     for note in x.save.rules.take_notes() {
-        let line = written(m.menu, x, &note);
-        put(m, line);
+        let lines = match note {
+            Note::Text(s) => broken(&s, |s| text_width(x, s) <= WIDEST).map(Note::Text).collect(),
+            other => vec![other],
+        };
+        for note in lines {
+            let line = written(m.menu, x, &note);
+            put(m, line);
+        }
     }
     if m.still != 0 || m.bg_alpha != 0 || !m.offers.is_empty() {
         return;
@@ -101,6 +107,28 @@ fn put(m: &mut MenuCtrl, line: Line) {
 pub(crate) fn tell(m: &mut MenuCtrl, x: &Ctx, text: Vec<u8>) {
     let width = str_width(x.fonts, &text, Kt::SmallProportional, &x.save.names());
     put(m, Line { button: None, icon: None, text, width, rgb: row(COL_TEXT), left: FRAMES });
+}
+
+/// How wide the port's own `text` is here.
+fn text_width(x: &Ctx, text: &str) -> i32 {
+    str_width(x.fonts, &own_line(x.texts.volume, text), Kt::SmallProportional, &x.save.names())
+}
+
+/// `text` in at most `MOST` lines that fit, each ended at a space where it
+/// has one.
+fn broken(text: &str, fits: impl Fn(&str) -> bool) -> impl Iterator<Item = String> {
+    let mut rest = text.trim();
+    std::iter::from_fn(move || {
+        let first = rest.chars().next()?.len_utf8();
+        let ends = rest.char_indices().map(|(i, c)| i + c.len_utf8());
+        let most = ends.take_while(|&i| fits(&rest[..i])).last().unwrap_or(first);
+        let whole = most == rest.len() || rest[most..].starts_with(' ');
+        let end = if whole { most } else { rest[..most].rfind(' ').unwrap_or(most) };
+        let (line, after) = rest.split_at(end);
+        rest = after.trim_start();
+        Some(line.trim_end().to_owned())
+    })
+    .take(MOST)
 }
 
 /// Row `n` of `ccSpriteColorTable`.
@@ -152,7 +180,7 @@ fn written(menu: i16, x: &mut Ctx, note: &Note) -> Line {
         }
         Note::Text(s) => {
             let mut s = s.clone();
-            while wide(&own_line(v, &s)) > WIDEST {
+            while text_width(x, &s) > WIDEST {
                 s.pop();
             }
             (None, own_line(v, &s), row(COL_TEXT))
@@ -255,5 +283,18 @@ mod tests {
         };
         assert!(alpha(FRAMES - 1) < alpha(FRAMES - 3) && alpha(1) < alpha(5));
         assert_eq!((alpha(FRAMES - COMES), alpha(GOES)), (72, 72));
+    }
+
+    #[test]
+    fn a_long_text_goes_on_in_the_next_line() {
+        let lines = |text: &str| broken(text, |s| s.chars().count() <= 10).collect::<Vec<_>>();
+        assert_eq!(lines("Hi there."), ["Hi there."]);
+        assert_eq!(lines("There is something in it."), ["There is", "something", "in it."]);
+        assert_eq!(lines("ten and ab cd"), ["ten and ab", "cd"]);
+        assert_eq!(lines("雪の中に何かがいるようだ"), ["雪の中に何かがいるよ", "うだ"]);
+        assert_eq!(lines("Llanfairpwllgwyngyll"), ["Llanfairpw", "llgwyngyll"]);
+        assert_eq!(lines("  "), [""; 0]);
+        assert_eq!(lines(&"word ".repeat(40)).len(), MOST);
+        assert_eq!(broken("ab", |_| false).collect::<Vec<_>>(), ["a", "b"]);
     }
 }

@@ -290,7 +290,7 @@ impl Index {
     /// lake's 30 its food).
     pub(crate) fn foods(&mut self, k: &crate::keywords::Keywords) {
         for kind in FieldKind::ALL {
-            self.source(kind.food(), Source::FieldFood { kind });
+            self.source(crate::keywords::food_of(kind), Source::FieldFood { kind });
             self.source(Some(k.dungeon_food(kind)), Source::DungeonFood { under: kind, odds: 20 });
             self.source(Some(ItemId::of_food(GOLDEN_EGG)), Source::DungeonFood { under: kind, odds: 10 });
         }

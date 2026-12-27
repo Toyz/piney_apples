@@ -94,7 +94,8 @@ fn examples() {
                 "second-wind",
                 "small-quest",
                 "supplies",
-                "tougher-foes"
+                "tougher-foes",
+                "white-devil"
             ]
         );
         for m in &mods {

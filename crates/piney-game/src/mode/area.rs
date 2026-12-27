@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::area::AreaFlags;
+use piney_data::area::{AreaCode, AreaFlags, AreaTables, EvArea, Go};
 use piney_data::iso::Iso;
 use piney_data::names;
 use piney_data::save::offset;
@@ -327,6 +327,7 @@ impl AreaMode {
         let scene = world.scene();
         // Area Information (menu 87): the words WORLD_MAN holds.
         ui.set_area_words(world.world_man().words, scene.server, world.state());
+        ui.ctrl.generated.attrs = world.world_man().attrs();
         let stories = if vm.is_some() {
             crate::host::story::from_tables(piney_data::area::AreaTables::of(volume))
         } else {
@@ -2797,12 +2798,16 @@ pub fn ev_area_world_man(
     server: i32,
     save: &piney_data::save::SaveData,
 ) -> Result<Option<WorldMan>, String> {
-    use piney_data::area::EvArea;
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let tables = area_tables(&mut disc)?;
     let flags = AreaFlags::of(tables, save);
+    let code = ev_area_code(tables, n, server, flags)?;
+    Ok(code.map(|code| WorldMan::from_code(&code, tables, flags)))
+}
+
+fn ev_area_code(tables: &AreaTables, n: i32, server: i32, flags: AreaFlags) -> Result<Option<AreaCode>, String> {
     match piney_data::area::ev_area(tables, n, server, flags.flag71) {
-        EvArea::Generated(code) => Ok(Some(WorldMan::from_code(&code, tables, flags))),
+        EvArea::Generated(code) => Ok(Some(code)),
         EvArea::Number(_) => Ok(None),
         EvArea::Missing => Err(format!("area {n}: its words are not in the tables")),
     }
@@ -2821,39 +2826,37 @@ pub fn ev_area_number(
     Ok(wm.with_event_number(tables, n, AreaFlags::of(tables, save)))
 }
 
-/// `SimGenerateCode`'s mark on `state.field_rand` (`AreaCode::field_rand`):
-/// of the gate's `words`, or (`words` None) of story area `n`'s past 13 as
-/// instruction 118 `area n` makes it; `n` 1-13 make nothing. On `server`.
-pub fn sim_field_rand(iso: &Path, words: Option<[i32; 3]>, n: i32, server: i32, state: &mut SaveState) {
-    use piney_data::area::{EvArea, ev_area, flag71, sim_generate_code};
-    let Ok(tables) = crate::open_disc(iso).map_err(|e| e.to_string()).and_then(|mut d| area_tables(&mut d)) else {
-        return;
-    };
-    let f71 = flag71(&state.save);
-    let code = match words {
-        Some([a, b, c]) => sim_generate_code(tables, a, b, c, server, f71),
-        None => match ev_area(tables, n, server, f71) {
-            EvArea::Generated(code) => Some(code),
-            _ => None,
-        },
-    };
-    if let Some(code) = code {
-        state.main.field_rand = code.field_rand(state.main.field_rand);
-    }
+/// What `SimGenerateCode` made on `server`, taken up by `state`: `fieldrand`
+/// where it left it, the area as the rules have it (piney-rules' `AreaMade`),
+/// and the change of scene to it.
+fn made(tables: &AreaTables, code: &AreaCode, server: i32, state: &mut SaveState) -> (WorldMan, Go) {
+    state.main.field_rand = code.field_rand(state.main.field_rand);
+    let code = state.rules.area_made(tables.volume, *code, server, &mut state.save);
+    (WorldMan::from_code(&code, tables, AreaFlags::of(tables, &state.save)), code.go())
 }
 
-/// `WORLD_MAN::SetGenerateCode(a, b, c)` on `server` with `save`'s flags:
-/// the area and the change of scene to it.
+/// `WORLD_MAN::SetGenerateCode(a, b, c)` on `server`: the area and the
+/// change of scene to it.
 pub fn set_generate_code(
     iso: &Path,
     words: [i32; 3],
     server: i32,
-    save: &piney_data::save::SaveData,
-) -> Result<(WorldMan, piney_data::area::Go), String> {
+    state: &mut SaveState,
+) -> Result<(WorldMan, Go), String> {
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let tables = area_tables(&mut disc)?;
-    WorldMan::set_generate_code(tables, words, server, save)
-        .ok_or(format!("the words {words:?} are not all in their tables"))
+    let [a, b, c] = words;
+    let code = piney_data::area::sim_generate_code(tables, a, b, c, server, piney_data::area::flag71(&state.save));
+    let code = code.ok_or(format!("the words {words:?} are not all in their tables"))?;
+    Ok(made(tables, &code, server, state))
+}
+
+/// [`ev_area_world_man`] in play: what it makes taken up by `state`.
+pub fn ev_area(iso: &Path, n: i32, server: i32, state: &mut SaveState) -> Result<Option<WorldMan>, String> {
+    let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
+    let tables = area_tables(&mut disc)?;
+    let code = ev_area_code(tables, n, server, AreaFlags::of(tables, &state.save))?;
+    Ok(code.map(|code| made(tables, &code, server, state).0))
 }
 
 /// `ccMenuCtrl::GateoutMenu`'s end (menu 10, confirmed): back to the

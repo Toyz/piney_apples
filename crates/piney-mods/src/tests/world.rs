@@ -1,6 +1,11 @@
 //! The example mods of what a portal brings out and of someone to meet.
 
-use piney_rules::hook::{Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source, SpotEntered};
+use piney_data::area::{AreaFlags, AreaTables};
+use piney_data::store::Table;
+use piney_rules::area::{FieldKind, Weather};
+use piney_rules::hook::{
+    AreaMade, Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source, SpotEntered,
+};
 use piney_rules::put::{Errand, Monster, Point, Put, Spot, What};
 
 use super::*;
@@ -99,4 +104,46 @@ fn scout_asks_for_company() {
     for at in [town(0), field] {
         assert_eq!(on(&mut b, arrives(at)), nothing);
     }
+}
+
+/// The example of an address: a mail tells of it, it is an area of the mod's,
+/// and what waits there is as strong as Kite.
+#[test]
+fn white_devil_has_a_place_of_its_own() {
+    examples();
+    if !has_tables(Volume::Inf) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let mut save = SaveData::new();
+    init(&mut save);
+    save.set_i16(by_id::spc_param(0) + offset::SPC_LEVEL, 21);
+    let mut b = book("white_devil", &[]);
+    let there = AreaKey { server: 0, words: [10, 24, 31], field: 0 };
+    let made = |area| {
+        let code = piney_data::area::sim_generate_code(AreaTables::of(Volume::Inf), 10, 24, 31, 0, false).unwrap();
+        let plan = code.plan(AreaTables::of(Volume::Inf), AreaFlags::default()).unwrap();
+        Hook::AreaMade(AreaMade { area, plan })
+    };
+    let asked = b.hook(Volume::Inf, &made(there), &mut save);
+    let [Action::MakeArea(wish)] = &asked[..] else { panic!("{asked:?}") };
+    assert_eq!((wish.field, wish.weather, wish.level), (Some(FieldKind::Ice), Some(Weather::HeavySnow), Some(2)));
+    assert_eq!(b.hook(Volume::Inf, &made(AreaKey { server: 1, ..there }), &mut save), []);
+
+    let arrives = |at| Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() });
+    let field = arrives(Place::Field { area: there });
+    assert_eq!(b.hook(Volume::Inf, &field, &mut save), []);
+    assert_eq!(b.take_puts(), [], "nobody has told him yet");
+    assert_eq!(b.hook(Volume::Inf, &arrives(Place::Town { server: 0, town: 0 }), &mut save), []);
+    assert!(there.words.iter().all(|&n| save.word(n as usize)));
+    b.hook(Volume::Inf, &field, &mut save);
+    let puts = b.take_puts();
+    let [(_, Put { what: What::Foe(foe), .. })] = &puts[..] else { panic!("{puts:?}") };
+    assert_eq!((foe.row, foe.own.level, foe.own.who.as_str()), (24, Some(23), "devil"));
+    let foe = Foe { row: 24, rule: Some("white_devil".into()), who: Some("devil".into()), ..Foe::default() };
+    let pos = Some(Point { x: 1, y: 2 });
+    b.hook(Volume::Inf, &Hook::FoeFelled(FoeFelled { foe: Foe { pos, ..foe }, at: None }), &mut save);
+    assert_eq!(b.take_puts().len(), 1, "what it leaves");
+    b.hook(Volume::Inf, &field, &mut save);
+    assert_eq!(b.take_puts(), [], "once");
 }

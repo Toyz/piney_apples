@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod action;
+mod areas;
 mod book;
 pub mod bundled;
 mod character;
@@ -34,6 +35,7 @@ pub use character::{Character, Worn};
 pub use error::RuleError;
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
+pub use piney_data::area::plan as area;
 pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
 pub use put::{Circle, Met, Point, Stand};

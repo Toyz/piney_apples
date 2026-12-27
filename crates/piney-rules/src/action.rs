@@ -2,6 +2,7 @@
 //! hook's point. An action a hook does not take is left undone with a
 //! warning in the log (docs/port/rules.md lists which hook takes which).
 
+use piney_data::area::plan::Wish;
 use piney_data::save::Stat;
 use serde::{Deserialize, Serialize};
 
@@ -195,6 +196,9 @@ pub enum Action {
     Make(Traits),
     /// [`crate::hook::FoesChosen`]: these rows are the area's.
     Foes(Vec<i32>),
+    /// [`crate::hook::AreaMade`]: the area is made with this, the rest as its
+    /// words have it. Of one of the story's areas only the sky.
+    MakeArea(Wish),
     /// [`crate::hook::ItemShown`]: this item (category, number) in its place.
     Instead([i32; 2]),
 }

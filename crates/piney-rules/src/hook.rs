@@ -5,6 +5,7 @@
 //! Rust. New hooks are added as new variants; a rule names the ones it
 //! listens to in its manifest.
 
+use piney_data::area::plan::Plan;
 pub use piney_events::Source;
 use serde::{Deserialize, Serialize};
 
@@ -103,6 +104,7 @@ hooks! {
     PortalOpened,
     SpotEntered,
     SpotLeft,
+    AreaMade,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -1113,6 +1115,16 @@ pub struct MenuAnswered {
     /// The value of the row chosen; null when the player went back.
     pub value: serde_json::Value,
     pub at: Option<Place>,
+}
+
+/// Three keywords are made into an area, before anything of it is there: as
+/// the Chaos Gate shows it, again as the party goes there, and as the story
+/// names one of its own by its words. So a rule may hear of one that is never
+/// gone to, and of one twice. Action: [`crate::Action::MakeArea`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreaMade {
+    pub area: AreaKey,
+    pub plan: Plan,
 }
 
 /// A field or a floor of a dungeon is being set up, and the rows of `enemyTbl`

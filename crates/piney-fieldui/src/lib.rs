@@ -893,7 +893,8 @@ impl FieldUi {
     /// simulations overwrite it, as they do `WORLD_MAN` in the game).
     pub fn set_area_words(&mut self, ids: [i32; 3], server: i32, save: &SaveState) {
         let flag71 = (save.save.i32(0x5bc0 + 4) as u32 >> 30) & 1 != 0;
-        self.ctrl.generated = self.texts.words.generate(ids, server, flag71);
+        let code = self.texts.words.generate(ids, server, flag71);
+        self.ctrl.generated = code.as_ref().map_or_else(|| words::Generated::nowhere(ids), words::Generated::from);
     }
 
     /// `ccMenuCtrl::AddSpcItem(ch, cat, id, num, 0)` (gcmn 0x00527950), as

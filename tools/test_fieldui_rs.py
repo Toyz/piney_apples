@@ -321,7 +321,7 @@ class Scenario:
         self.area_item = None     # (field attr, event area, area level, item ofs, floor, field)
         self.watch = []           # (offset, length): save bytes compared after every frame
         self.extra = []           # probe lines a scenario of another test file adds
-        self.area_words = None    # the area's keywords, SimGenerateCode'd into WORLD_MAN
+        self.area_words = None    # the area's keywords (A, B, C), SimGenerateCode'd into WORLD_MAN
         self.rng = 0              # rand()'s value (the menu's too)
         self.randlog = False      # each rand() an event in its frame
         self.online = []          # g_entCtrl's NPC list: each entry's entParam.id (an npcTbl row)
@@ -2398,7 +2398,7 @@ class FieldUiAgainstGame(unittest.TestCase):
         for seed in range(1, 11):
             rnd = random.Random(seed)
             sc = Scenario(420)
-            sc.area_words = (3, 105, 208)
+            sc.area_words = (3, 105, 31)
             self.battle(sc, sp=rnd.choice((5, 25, 60)))
             sc.sorted[rnd.randrange(5)].pp = 20
             self.items(sc, [(10, 0, 3), (10, 18, 1), (13, 0, 1), (11, 0, 2), (12, 0, 1), (14, 3, 1), (6, 5, 1),

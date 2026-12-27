@@ -270,6 +270,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `screen_drawn` | the display is about to be drawn in The World, every frame | `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"` or the name of the menu, of which no other mod is told; `at`, the place |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
+| `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
 | `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
 | `spot_entered` | the player has come into the circle round a spot or a person of this mod's own. No other mod is told | `who`, its name for them; `at`: [spots.md](spots.md) |
@@ -338,6 +339,7 @@ the log says so.
 | `foes(rows)` | `foes_chosen` | the area's foes are drawn from these rows instead ([encounters.md](encounters.md)) |
 | `bring(foes)` | `portal_opened` | the portal brings out these foes, eight at most, or none. Each is a row or a table with what is its own ([foes.md](foes.md)) |
 | `make_foe({ .. })` | `foe_met` | the foe that has come gets another name, size, colour, HP and more ([foes.md](foes.md#a-foe-the-game-brings)) |
+| `make_area({ .. })` | `area_made` | the area has this field, sky, level, dungeon and more ([areas.md](areas.md#what-can-be-made)) |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |
 | `draw_text{ }` | `screen_drawn` | a text in the game's letters ([what the five take](screen.md#what-can-be-drawn)) |
@@ -382,7 +384,7 @@ the log says so.
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
-| `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds. It shows in The World, and one written before that waits; the last five are kept |
+| `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
 

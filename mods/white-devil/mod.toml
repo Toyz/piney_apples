@@ -1,0 +1,11 @@
+api = 1
+name = "The White Devil"
+version = "1.0"
+author = "piney apples"
+about = "Three keywords that lead to a place of their own: an area as a mod wants it made, what waits there, and the mail that tells of it."
+
+[[rule]]
+id = "white_devil"
+name = "The White Devil"
+about = "a mail tells of an address where it is always night, and of what walks there"
+script = "devil.lua"

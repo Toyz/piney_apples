@@ -62,9 +62,8 @@ impl Session {
         match self.pending.take() {
             Some(SceneTo::Words(words)) => {
                 let server = self.carry.scene.server;
-                match crate::mode::area::set_generate_code(&self.env.iso, words, server, &state.save) {
+                match crate::mode::area::set_generate_code(&self.env.iso, words, server, &mut state) {
                     Ok((wm, go)) => {
-                        crate::mode::area::sim_field_rand(&self.env.iso, Some(words), 0, server, &mut state);
                         self.carry.world_man = wm.keeping_own(&self.carry.world_man);
                         self.carry.scene.go(go, &mut state.save);
                     }
@@ -117,9 +116,7 @@ impl Session {
         // draw comes between.
         if let Some((n, _)) = c.area {
             let server = self.carry.scene.server;
-            crate::mode::area::sim_field_rand(&self.env.iso, None, i32::from(n), server, state);
-            let save = &mut state.save;
-            match crate::mode::area::ev_area_world_man(&self.env.iso, i32::from(n), server, save) {
+            match crate::mode::area::ev_area(&self.env.iso, i32::from(n), server, state) {
                 // SimGenerateCode frees nothing: the scene's set-up runs
                 // Quit.
                 Ok(Some(wm)) => self.carry.world_man = wm.keeping_own(&self.carry.world_man),
@@ -128,7 +125,12 @@ impl Session {
                 // and flags). For 1-13 WORLD_MAN::Quit runs first on the
                 // scene as it is, unless in a town (INF main 0x001b0500).
                 Ok(None) => {
-                    match crate::mode::area::ev_area_number(&self.env.iso, i32::from(n), &self.carry.world_man, save) {
+                    match crate::mode::area::ev_area_number(
+                        &self.env.iso,
+                        i32::from(n),
+                        &self.carry.world_man,
+                        &state.save,
+                    ) {
                         Ok(wm) => {
                             if (1..=13).contains(&n) && self.carry.scene.area != piney_world::area::kind::TOWN {
                                 self.carry.quit_maps();

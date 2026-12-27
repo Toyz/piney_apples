@@ -975,6 +975,7 @@ impl DungeonArea {
         // dungeon 0 clears isEventArea.
         let floor_count = tables.edit_floor_count(event_area) as usize;
         let types = tables.types.types(world_man.field_type, event_area, world_man.hack as i32, flags.healed);
+        let types = world_man.own.types(types);
         let dtype = types[code.min(1)];
         let def = DungeonDef::of(dtype).ok_or_else(|| Error::NotFound(format!("dungeon type {dtype}")))?;
         let server = scene.server.max(0) as u32;
@@ -2955,6 +2956,51 @@ mod tests {
             let lakes: Vec<usize> = boxes(4).collect();
             assert!(lakes.contains(&0) && lakes.iter().any(|&n| n > 3), "{disc}: {lakes:?}");
             assert!(boxes(0).all(|n| n > 6), "{disc}");
+        }
+    }
+
+    /// Not the game's: any look a rule asks for (piney-rules' `MakeArea`)
+    /// under every field on every server, each room of it built.
+    #[test]
+    fn a_rule_may_have_any_look_under_any_field() {
+        use piney_data::area::plan::Own;
+        for (volume, disc) in Volume::PLAYED.into_iter().map(|v| (v, v.dir())) {
+            let Some(archive) = crate::town::tests::archive_of(disc) else { continue };
+            let tables = dungeon::tables_of(volume);
+            let mut seen = std::collections::HashSet::new();
+            for (server, field_type) in (0..volume.root_towns().min(5)).flat_map(|s| (0..11u32).map(move |f| (s, f))) {
+                let tc = tables.tex_clut(server.cast_unsigned(), field_type);
+                for kind in (0..8u8).filter(|&k| seen.insert((field_type == 4, tc.clut_type, tc.tex_type, k))) {
+                    let own = Own { dungeon: Some(kind), corrupted: None };
+                    let seed = u32::from(kind) * 7919 + field_type;
+                    let wm = WorldMan {
+                        own,
+                        field_type,
+                        dungeon_seed: [seed; 3],
+                        level_max: 1 + seed % 5,
+                        room_max: 3 + seed % 9,
+                        ..WorldMan::default()
+                    };
+                    let mut scene = Scene::init(volume);
+                    (scene.area, scene.server, scene.dungeon) = (2, server, i32::from(field_type == 4));
+                    let mut rng = dungeon::Rng::new(0);
+                    let made =
+                        DungeonArea::new_banned(&archive, volume, &wm, &scene, NO_BANS, AreaFlags::default(), &mut rng);
+                    let mut d =
+                        made.unwrap_or_else(|e| panic!("{disc} server {server} field {field_type} look {kind}: {e}"));
+                    assert_eq!((d.dtype, d.floors.len() as u32), (kind, wm.level_max), "{disc}");
+                    let made: Vec<(usize, usize)> = (0..d.floors.len())
+                        .flat_map(|f| (0..15).map(move |i| (f, i)))
+                        .filter(|&(f, i)| d.slot(f, i).is_some_and(|s| s.made))
+                        .collect();
+                    let sym = d.tables.symroom[usize::from(kind)];
+                    let statues = made.iter().filter(|&&(f, i)| d.slot(f, i).is_some_and(|s| s.model == Some(sym)));
+                    assert_eq!(statues.count(), 1, "{disc} server {server} field {field_type} look {kind}: the statue");
+                    for (floor, room) in made {
+                        d.set_room(floor, room, &mut rng);
+                    }
+                }
+            }
         }
     }
 
