@@ -26,6 +26,7 @@ pub mod panel;
 pub mod render;
 pub mod skills;
 pub mod spr;
+pub mod storage;
 pub mod tables;
 pub mod talk;
 pub mod window;

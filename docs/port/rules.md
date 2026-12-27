@@ -2,15 +2,15 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note), piney_rules::book (Book, State, Json, Legacy), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796
+covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, StorageListed, Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note), piney_rules::book (Book, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796, 797
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Eighteen
+actions, and the port keeps its state for it. `crates/piney-rules`. Nineteen
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
@@ -37,9 +37,10 @@ Grunties** (issue #87: the flute asks which Grunty comes on the discs where one
 comes at random, and Triangle in the saddle sends it to a food, the dungeon or a
 portal on those before Outbreak; off by default), **Quiet finds** (issue #87:
 what a chest, a pickup or a Data Drain gives, and by its option a scene, is told
-by a line at the side of the screen and nothing stops; off by default) and
+by a line at the side of the screen and nothing stops; off by default),
 **Quick slots** (issue #87: sixteen items and skills on a face button with a
-shoulder button held; off by default).
+shoulder button held; off by default) and **More room at Elf's Haven** (issue
+#92: 300 kinds of item kept there, or 150 to 950, not 99; off by default).
 Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:
 [mods.md](mods.md). Views and state go in, state and actions come out,
 and nothing is shared.
@@ -134,6 +135,7 @@ script's function has (`HookKind::name`: `dungeon_entered`).
 | `MapDrawn` | a town's, a field's or a dungeon's map is about to be drawn, each frame out of battle while the player has it on (`Area::rules_map_drawn`) | which map; the marks it leaves out (`AreaMap::map_hidden`): a field's portals until an orb is spent there, and on a dungeon's floor the portals, gimmicks and stairs the map would mark if their rooms had been entered. A town's leaves out nothing | `Reveal` |
 | `Arrived` | the party has come to another town, field or dungeon floor, on the first frame there on which the player could open PERSONAL (`World::take_arrival`): `ccThGameCtrl` past the test of its button (`Targeting::free`: no menu up, none asked for, the menus not banned, Kite not held or down) and operation 11 open. Once for each coming: another room of the floor, or a scene set up again in the same place, is none. Nor is the frame that asks for a change of scene, on which `ccGame` has the next place already | the place (`Place`: a town; a field, by its `AreaKey`, the server, the three words and `game.field`; a dungeon's floor, with its area's key) and the one before (none on logging in); the marks its map leaves out, as `MapDrawn` has them, whether or not the player has the map on; what Kite carries (`Carried`: category, id, count), key items aside | `UseItem` |
 | `SkillsListed` | a page of a character's skills is made (`SetSkillList`), each frame it is up (`piney_fieldui::skills::listed`): Kite's Skills menu (4) and the TARGET menu after it, or the menu that asks a member of the party for a skill (72) | whose (`member`, by `spcTbl` code); the page (`SkillPage`); the skills it lists, from the top; all they have learned; how many Data Drains Kite has done (`drainCount`) | `Skills` |
+| `StorageListed` | a page that tells what Elf's Haven keeps, or how many kinds of it, is up, each frame (`piney_fieldui::storage::room`): Store Items (54) and Withdraw Items (55), and on the discs that count it at the top of their item pages Kite's Items (5) and the shops' Buy (52) and Sell (51) | all it keeps, in the order it is listed in; how many kinds the game has room for, 99 |
 | `FluteBlown` | Kite blows the Grunty Flute in a field where a Grunty he raised can come (`piney_fieldui::flute::blown`), once, before the game picks one or asks. Not where the game refuses the flute, nor with no Grunty grown on this server | the kinds that can come, pen by pen (`ccPgAdultCheck`, 0 to 8); whether this disc's flute asks the player (Mutation's on, and Japan's Vol. 3 on) | `AskGrunty`, `Grunty` |
 | `SaddleButton` | Triangle is pushed on a Grunty's back in a field while it looks for nothing (`piney_world::rules::saddle_button`), before the ride's own frame, on every disc | its kind (0 to 8); what that kind has a nose for in the later volumes (`Sought`: `Food`, `Dungeon`, `Portal`; on a disc without the table, Mutation's); whether the game has it look by itself (Outbreak's on, and Japan's Vol. 3 on) | `Search` |
 | `ItemShown` | the game is about to stop and tell of an item in a window (`GetItemMenu`, menu 29, `piney_fieldui::menus::getitem`), before the item goes in: a chest's, a trapped one's, a statue's, a breakable's, a virus core's, a food's, a Data Drain's, a scene's. Once for each item. While a rule listens, the stop those menus make first waits for the answer, so there is none when the window stays shut | the item (`Carried`); from where (`Source`); whether there is `room` for it: a place in the bag, and fewer than 99 of it | `NoWindow` |
@@ -199,6 +201,7 @@ each one a function, or its tests do not build):
 | `Colour([r, g, b])` | `ItemNamed`, `AreaNamed` | the name, its icon and its count, or the area's words, in that colour, 128 full. Where the list greys the item the colour is brought down to the grey's brightness, so it still looks out of use |
 | `Reveal(place)` | `MapDrawn` | the mark at that place of `hidden` drawn on this frame's map as the map draws its own. An unseen room itself is no mark: `DUNGEON::ShowMap` builds a room to scan it, with draws from `fieldrand` |
 | `Skills(rows)` | `SkillsListed` | the page lists these rows of `skillTbl` instead, at most 20; a row the disc does not have is left out. Nothing is learned and nothing saved. What is listed can be used as any other: Kite by his SP and the skill's own tests; a member asked for one they have not learned says that they cannot (`Party::check_skill_list`) |
+| `Room(kinds)` | `StorageListed` | Elf's Haven has room for so many kinds of item, fewer or more than the 99, of each up to 99 as before; below |
 | `AskGrunty` | `FluteBlown` | the player is asked, by the list the later volumes' flute opens; its help line is the port's own words on a disc that has none. Cancel goes back to the key items |
 | `Grunty(kind)` | `FluteBlown` | the Grunty of that kind comes, unasked; left undone when none of that kind can |
 | `Search(what)` | `SaddleButton` | the Grunty looks for the nearest of these, whatever its kind, says so and takes Kite there, by the game's own search ([grunty-ride.md](../engine/grunty-ride.md#the-search-in-a-field)); with none about it says that. The stick, Triangle and standing still do what they do from Outbreak on |
@@ -243,6 +246,23 @@ the same bytes in and out, and the save state needs no type per rule.
 **A new game** clears every rule's state; **CONVERT** keeps the states
 of the rules that carry (`Book::carried`), less what was under way.
 
+### Elf's Haven past the save's 99
+
+`Room` lets the storage have more kinds than `plItemList` has places. What is
+past them is no rule's state but the book's own (`Book::beside`,
+`piney_rules::haven`), so that no rule, and no two of them, can lose a player's
+items:
+
+- the save's places are filled first. When one comes free, taken out here or by
+  the save editor, the first item beside the save, in the game's own order,
+  moves into it. A save taken to a PS2 has the 99 it can hold.
+- the pages of Elf's Haven, their counts and the Ryu Book's Item List read both
+  as one list, in the order `AddItem` sorts by.
+- `Room` is asked for what goes in only. With the rule off nothing more goes in
+  past the 99, and all that is there can be taken out.
+- it goes with the save in the sidecar (`haven`), a new game clears it, and
+  CONVERT carries it whatever the rules' `carries` say.
+
 ### The sidecar
 
 Beside the card's slot file `dhdataNN` the save writes `dhdataNN.rules`,
@@ -251,11 +271,13 @@ one file for every rule:
 ```json
 { "format": 2, "slot": "<blake3 of the slot file>",
   "rules": { "old_worlds": { "saved": null, "mails": [ ... ] },
-             "dungeons_remember": { "saved": { "dungeons": [ ... ] }, "mails": [] } } }
+             "dungeons_remember": { "saved": { "dungeons": [ ... ] }, "mails": [] } },
+  "haven": [ { "cat": 9, "id": 50, "count": 2 } ] }
 ```
 
-A rule with nothing saved and no mail is left out; with none left the
-file is removed, so a player with no rule keeping anything gets none.
+A rule with nothing saved and no mail is left out, and so is `haven` with
+nothing in it; with neither the file is removed, so a player with no rule
+keeping anything gets none.
 One file per slot, not one per rule: the card's moves (import, the save
 editor, its undo, the pad log's card) handle one name beside a slot
 already, and a rule added later needs nothing from them. A load takes the

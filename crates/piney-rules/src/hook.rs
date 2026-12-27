@@ -84,6 +84,7 @@ hooks! {
     ItemShown,
     Chord,
     ButtonHeld,
+    StorageListed,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -852,6 +853,18 @@ pub struct ButtonHeld {
     pub button: Button,
     /// None in play.
     pub on: Option<Row>,
+}
+
+/// A page is up that tells what Elf's Haven keeps, or how many kinds of it:
+/// Store Items and Withdraw Items, and Kite's Items and the shop's Sell, which
+/// count it at their top (not on Japan's Vols. 1 and 2). Each frame. Action:
+/// [`crate::Action::Room`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StorageListed {
+    /// All it keeps, in the order it is listed in.
+    pub kept: Vec<Carried>,
+    /// How many kinds the game has room for.
+    pub room: i32,
 }
 
 #[cfg(test)]

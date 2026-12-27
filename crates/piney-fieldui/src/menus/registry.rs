@@ -17,6 +17,7 @@ use crate::menus::flag_race::wallpaper;
 use crate::menus::system::{extract_menu, item_rows};
 use crate::names::Names;
 use crate::spr::{Grid, font_type, slot_rows};
+use crate::storage;
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -115,7 +116,7 @@ fn take(x: &mut Ctx, cat: i32, id: i32, n: &mut i32) {
 fn count(x: &mut Ctx, cat: i32, c: &mut Counts) {
     let Some(shelf) = Shelf::of(cat).filter(|s| s.ids > 0) else { return };
     let bag = entries(x, by_id::item_list(0), 40);
-    let haven = entries(x, offset::PL_ITEM_LIST, 99);
+    let haven: Vec<(i32, i32)> = storage::kept(x).iter().map(|it| (it.cat.into(), it.id.into())).collect();
     let imp = |x: &Ctx, k: usize| x.save.save.u8(offset::IMP_ITEM_LIST + k) as i8;
     match cat {
         -2 => {

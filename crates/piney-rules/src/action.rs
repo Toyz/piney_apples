@@ -94,6 +94,11 @@ pub enum Action {
     /// while the button is held: an item with how many the bag holds, grey
     /// where that is none.
     Offer { press: Button, what: Note },
+    /// [`crate::hook::StorageListed`]: Elf's Haven has room for so many kinds
+    /// of item, in place of the save's 99. What is past those the port keeps
+    /// beside the save ([`crate::haven`]). With less room than is taken,
+    /// nothing goes in and all can be taken out.
+    Room(i32),
 }
 
 /// What a line at the side of the screen says.

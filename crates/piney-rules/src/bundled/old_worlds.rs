@@ -214,7 +214,7 @@ mod tests {
         let mut kept = save();
         kept.new_mail(511);
         let mut b = Book::default();
-        b.loaded(Default::default(), None, &kept);
+        b.loaded(Default::default(), &kept);
         b.hook(Volume::Out, &started(true), &mut kept);
         assert_eq!((order(&kept), kept.mail(511)), (vec![511], 1), "carried as it was");
     }

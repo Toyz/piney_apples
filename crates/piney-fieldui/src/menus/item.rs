@@ -19,6 +19,7 @@ use crate::menus::skill::tab_frame;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::names::Names;
 use crate::spr::{Grid, font_type, make_num, slot_rows};
+use crate::storage;
 use crate::window::set_type;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -387,20 +388,25 @@ fn row_colour(m: &mut MenuCtrl, x: &mut Ctx, it: Item, s: usize, row: i32) -> Op
 
 /// The bag's count of 40 and, for Kite, the item box's of 99 (none on
 /// Japan's Vols. 1 and 2).
-fn counts_disp(m: &mut MenuCtrl, x: &Ctx, pc: usize, is_player: bool) {
+pub(crate) fn counts_disp(m: &mut MenuCtrl, x: &mut Ctx, pc: usize, is_player: bool) {
+    if x.texts.volume.early() {
+        return;
+    }
+    let room = if is_player { storage::room(x) } else { None };
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
     m.font.set_alpha(m.alpha);
     let mut count = |dx: f32, n: i32, of: i32| {
         m.font.dx = dx;
         m.font.dy = 56.0;
-        make_num(&mut m.font, 2, n);
+        let digits = if of > 99 { 3 } else { 2 };
+        make_num(&mut m.font, digits, n);
         m.font.make_str(&x.texts.slash);
-        make_num(&mut m.font, 2, of);
+        make_num(&mut m.font, digits, of);
     };
     count(87.0, held((0..ITEMS).map(|k| items::save_item(x.save, pc, k))), 40);
     if is_player {
-        count(159.0, held((0..99).map(|k| items::pl_item(x.save, k))), 99);
+        count(159.0, held(storage::kept(x).into_iter()), room.unwrap_or(99));
     }
 }
 
@@ -414,9 +420,7 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let pc = who.as_ref().map(|v| &v.1).or(x.world.player()).map_or(0, |c| x.member(c.id.into()));
     let page = m.lists[i].page;
     let list = items::item_list(&x.texts.items, x.save, pc, i32::from(page));
-    if !x.texts.volume.early() {
-        counts_disp(m, x, pc, is_player);
-    }
+    counts_disp(m, x, pc, is_player);
     let c = if m.exception_disp == 1 { 7 } else { 0 };
     for s in [&mut m.win, &mut m.kanji, &mut m.setting[0], &mut m.item_icon, &mut m.font] {
         s.set_colour(c);

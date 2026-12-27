@@ -14,9 +14,10 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note};
+use crate::haven::Beside;
 use crate::hook::{Hook, HookKind};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
-use crate::{Config, Cx, Rule};
+use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
 /// does it, unless it is already.
@@ -145,6 +146,8 @@ pub struct Book {
     config: Config,
     states: BTreeMap<String, State>,
     notes: Vec<Note>,
+    /// What Elf's Haven keeps past the save's own places.
+    pub beside: Beside,
 }
 
 /// The lines kept for the side of the screen while nothing draws them.
@@ -287,10 +290,12 @@ impl Book {
     pub fn new_game(&mut self) {
         self.states.clear();
         self.notes.clear();
+        self.beside = Beside::default();
     }
 
     /// A save carried in from the volume before (CONVERT): what the rules
-    /// that carry keep with it stays, the rest begins again.
+    /// that carry keep with it stays, and what Elf's Haven has beside it; the
+    /// rest begins again.
     pub fn carried(&mut self) {
         let carries = |id: &str| crate::find(id).is_some_and(|r| r.manifest().carries);
         self.states.retain(|id, _| carries(id));
@@ -299,12 +304,13 @@ impl Book {
         }
     }
 
-    /// A save loaded: the rules' states as `kept` holds them (the slot's
-    /// sidecar, none when it had none), nothing under way, and an older
-    /// port's data offered to the rules ([`Legacy`]; the unclaimed port
-    /// slots worked out here from `save`).
-    pub fn loaded(&mut self, kept: BTreeMap<String, State>, no_cheese: Option<serde_json::Value>, save: &SaveData) {
-        self.states = kept;
+    /// A save loaded: the rules' states as the slot's sidecar holds them
+    /// (empty when it had none), nothing under way, and an older port's data
+    /// offered to the rules ([`Legacy`]; the unclaimed port slots worked out
+    /// here from `save`).
+    pub fn loaded(&mut self, read: sidecar::Read, save: &SaveData) {
+        let sidecar::Read { states, beside, no_cheese } = read;
+        (self.states, self.beside) = (states, beside);
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
         if no_cheese.is_none() && unclaimed.is_empty() {
@@ -335,8 +341,15 @@ impl Book {
         self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n))
     }
 
+    /// The sidecar for the slot file `slot`; None when nothing is kept with
+    /// the save.
+    pub fn sidecar(&self, slot: &[u8]) -> Option<Vec<u8>> {
+        let kept = self.kept();
+        (!kept.is_empty() || !self.beside.is_empty()).then(|| sidecar::write(&kept, &self.beside, slot))
+    }
+
     /// The rules' states that go with a save, by id; empty when no rule
-    /// keeps anything (no sidecar then).
+    /// keeps anything.
     pub fn kept(&self) -> BTreeMap<&str, &State> {
         self.states.iter().filter(|(_, s)| !s.is_empty()).map(|(id, s)| (id.as_str(), s)).collect()
     }
@@ -469,13 +482,13 @@ pub(crate) mod tests {
         let mut s = save();
         s.new_mail(511);
         let mut book = Book::default();
-        book.loaded(BTreeMap::new(), None, &s);
+        book.loaded(sidecar::Read::default(), &s);
         let (id, text) = book.mail(511).expect("claimed");
         assert_eq!((id.rule.as_str(), id.key.as_str(), text.title.as_str()), ("old_worlds", "helba", "Old Worlds"));
         // Claimed already: the next load leaves it.
-        let kept: BTreeMap<String, State> = book.kept().into_iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
+        let side = sidecar::Side::Rules(book.sidecar(s.bytes()).unwrap());
         let mut again = Book::default();
-        again.loaded(kept, None, &s);
+        again.loaded(sidecar::read(&side, s.bytes()).unwrap(), &s);
         assert_eq!(again.kept(), book.kept());
     }
 }
