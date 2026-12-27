@@ -11,6 +11,7 @@ use piney_desktop::eef::{add, div, from_int, mul, sub, to_int};
 use piney_rules::screen::Piece;
 
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
+use crate::menus::own;
 use crate::overlay::{placed, placed_since};
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
@@ -651,7 +652,11 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
                 fr,
             );
         }
-        if m.reverse_head & (1 << r) != 0 {
+        let row = r + m.scrolled();
+        if own::list_row(m, x, row, ry + 20 * r, [rx, rx + 14 * w]) {
+            continue;
+        }
+        if m.reverse_head & (1 << row) != 0 {
             m.kanji.set_colour(0);
         } else {
             m.kanji.set_colour(7);
@@ -660,7 +665,7 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
         let kx = if l.disp == 8 || l.disp == 10 { rx + 14 } else { rx };
         m.kanji.dx = from_int(kx);
         m.kanji.dy = from_int(ry + 20 * r);
-        m.kanji.make_packet(r);
+        m.kanji.make_packet(row);
     }
 }
 

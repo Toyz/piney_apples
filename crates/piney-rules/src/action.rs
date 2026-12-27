@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
+use crate::menu::{Menu, Row};
 use crate::screen::{Drawing, Piece};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +149,14 @@ pub enum Action {
     /// [`crate::hook::ScreenDrawn`]: this part of the game's display so much
     /// further right and down for the frame.
     MovePiece { piece: Piece, by: [i32; 2] },
+    /// Any hook: this menu, once the player could open PERSONAL, and the
+    /// answer to [`crate::hook::MenuAnswered`]. Asked for there, it comes in
+    /// the place of the one just answered. Of one name a rule has one waiting,
+    /// the last; more than eight in all do not wait.
+    Menu(Menu),
+    /// [`crate::hook::MenuOpened`]: this row below those of the list, the
+    /// answer to [`crate::hook::MenuAnswered`].
+    AddRow(Row),
 }
 
 /// What a line at the side of the screen says.

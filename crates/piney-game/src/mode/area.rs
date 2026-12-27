@@ -897,6 +897,7 @@ impl AreaMode {
             party,
             party_id,
             lead: c.party.lead,
+            place: self.world.rules_place(),
             target,
             target_prev,
             sorted,
@@ -2025,6 +2026,7 @@ impl Mode for AreaMode {
         if !self.asleep && self.setup != Setup::Left && self.leaving.is_none() {
             self.rules_arrived();
             self.rules_use();
+            self.rules_menu();
         }
         if self.world.take_pl_attack() {
             self.ui.ctrl.pl_attack = 1;

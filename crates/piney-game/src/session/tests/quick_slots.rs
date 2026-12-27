@@ -17,7 +17,7 @@ const TARGET: i16 = 65;
 /// The Health Drink.
 const DRINK: (i32, i32) = (10, 0);
 
-fn menus(s: &Session) -> &MenuCtrl {
+pub(super) fn menus(s: &Session) -> &MenuCtrl {
     &area(s).ui().ctrl
 }
 
@@ -29,7 +29,7 @@ fn area_mut(s: &mut Session) -> &mut crate::mode::area::AreaMode {
 }
 
 /// The buttons down for `n` frames; the first frame's requests heard.
-fn down(s: &mut Session, pad: &mut Pad, buttons: Buttons, n: u32) {
+pub(super) fn down(s: &mut Session, pad: &mut Pad, buttons: Buttons, n: u32) {
     for _ in 0..n {
         pad.read(&raw(buttons, 128));
         s.step(pad);
@@ -45,7 +45,7 @@ fn chord(s: &mut Session, pad: &mut Pad, hold: Buttons, press: Buttons) {
 }
 
 /// Until `done`, with nothing pressed.
-fn until(s: &mut Session, pad: &mut Pad, what: &str, done: impl Fn(&Session) -> bool) {
+pub(super) fn until(s: &mut Session, pad: &mut Pad, what: &str, done: impl Fn(&Session) -> bool) {
     for _ in 0..200 {
         if done(s) {
             return;
@@ -59,7 +59,7 @@ fn drinks(s: &Session) -> i32 {
     bag::get_item_num(&nc::world(s).state().save, 0, DRINK.0, DRINK.1)
 }
 
-fn plays(s: &Session) -> bool {
+pub(super) fn plays(s: &Session) -> bool {
     menus(s).menu == -1 && nc::world(s).may_open_menu()
 }
 

@@ -75,6 +75,19 @@ impl AreaMode {
         }
     }
 
+    /// The menu a rule has asked for, as soon as the player could open
+    /// PERSONAL.
+    pub(super) fn rules_menu(&mut self) {
+        let plays = self.ui.menu_type() == -1 && self.ui.ctrl.open_req < 0 && !self.world.pg_ride();
+        if plays
+            && self.world.may_open_menu()
+            && let Some(asked) = self.world.state_mut().rules.take_menu()
+        {
+            self.ui.open_own(asked);
+            self.world.wait_for_menu();
+        }
+    }
+
     /// What the rules have done about a hook.
     pub(super) fn told(&mut self, hook: &Hook) -> Vec<Action> {
         let volume = self.world.volume();

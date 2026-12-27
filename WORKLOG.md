@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-808 entries: audio 64, battle 211, build 81, content 16, decomp 48, disc 10, engine 95, format 23, iop 4, render 175, save 42, script 84, test 333, tooling 105, ui 185, video 21, volumes 170, world 237. 237 entries still have open questions - [listed below](#still-open).
+809 entries: audio 64, battle 211, build 81, content 17, decomp 48, disc 10, engine 95, format 23, iop 4, render 175, save 42, script 84, test 333, tooling 105, ui 186, video 21, volumes 170, world 237. 238 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -820,9 +820,11 @@ The [reference](docs/README.md) says what is true now.
 | 806 | [Mods of several files](worklog/0806-mods-of-several-files.md) | 2026-12-26 | script, tooling |
 | 807 | [Mods change the game's tables](worklog/0807-mods-change-the-game-s-tables.md) | 2026-12-27 | format, script, tooling |
 | 808 | [A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) | 2026-12-27 | ui, render, content |
+| 809 | [Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) | 2026-12-27 | ui, content |
 
 ## Still open
 
+- [809. Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) - whether players want such a menu on the desktop too, where none comes up now
 - [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured
 - [804. Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) - whether players want the hum of a map's object with the ambience
 - [803. The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) - which render scale the player of #110 has, and whether the prompt is smooth for them now

@@ -12,6 +12,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde_json::Value;
 
 use crate::drawing;
+use crate::menus;
 use crate::questions::Known;
 use crate::room::Room;
 
@@ -85,7 +86,9 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 47] = [
+pub(crate) const FUNCTIONS: [Function; 49] = [
+    Function { name: "menu", takes: 1, place: false, action: menus::menu },
+    Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
     Function { name: "remove", takes: 1, place: false, action: |v| of(v).map(|(handle,)| Action::Remove(handle)) },
     Function {
         name: "breakables",
@@ -409,6 +412,8 @@ mod tests {
                 Figure::Picture(_) => "draw_picture",
             },
             Action::HidePiece(_) => "hide_piece",
+            Action::Menu(_) => "menu",
+            Action::AddRow(_) => "add_row",
             Action::MovePiece { .. } => "move_piece",
             // A migration's, of the port's own older data.
             Action::Claim { .. } => return None,
@@ -494,6 +499,8 @@ mod tests {
         assert!(matches!(does("draw_text", text), Ok(Action::Show(_))));
         assert!(matches!(does("draw_picture", given(json!({ "w": 1, "h": 1, "picture": "p" }))), Ok(Action::Show(_))));
         assert_eq!(does("hide_piece", json!(["FoeBars"])), Ok(Action::HidePiece(Piece::FoeBars)));
+        assert!(matches!(does("menu", json!([{ "name": "a", "rows": ["Yes"] }])), Ok(Action::Menu(_))));
+        assert!(matches!(does("add_row", json!([{ "text": "Ask" }])), Ok(Action::AddRow(_))));
         let moved = Action::MovePiece { piece: Piece::Map, by: [0, 40] };
         assert_eq!(does("move_piece", json!(["Map", 0, 40])), Ok(moved));
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });

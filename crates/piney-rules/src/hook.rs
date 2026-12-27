@@ -9,6 +9,7 @@ pub use piney_events::Source;
 use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
+use crate::menu::List;
 
 /// The hooks, each listed once: its kind, the variant that carries its view
 /// (the structure of the same name) and the name a script's function has.
@@ -96,6 +97,8 @@ hooks! {
     TownsListed,
     MusicChosen,
     ScreenDrawn,
+    MenuOpened,
+    MenuAnswered,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -1054,6 +1057,25 @@ pub struct ScreenDrawn {
     /// Everyone and everything near that has a place on the screen or beside
     /// it: the party first, then the rest from the nearest.
     pub seen: Vec<Seen>,
+}
+
+/// One of the game's lists comes up, from play or back from one of its pages.
+/// Action: [`crate::Action::AddRow`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MenuOpened {
+    pub list: List,
+    pub at: Option<Place>,
+}
+
+/// The player's answer to a menu of the rule's own ([`crate::Action::Menu`])
+/// or OK on a row it put in one of the game's lists. Told to that rule alone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MenuAnswered {
+    /// The menu's name, a list's by [`List::name`].
+    pub menu: String,
+    /// The value of the row chosen; null when the player went back.
+    pub value: serde_json::Value,
+    pub at: Option<Place>,
 }
 
 /// One of those on the screen.

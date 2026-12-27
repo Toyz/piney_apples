@@ -9,10 +9,11 @@ use piney_data::store::has_tables;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::hook::{
     AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, FightEnded, ItemUsed, MailRead, Map, MapDrawn,
-    Mark, Member, Object, Place, ScreenDrawn, Seen, Target, Thing,
+    Mark, Member, MenuAnswered, Object, Place, ScreenDrawn, Seen, Target, Thing,
 };
+use piney_rules::menu::{List, Menu};
 use piney_rules::screen::{Figure, Piece};
-use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Stat, Volume};
+use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Note, Stat, Volume};
 use serde_json::{Value, json};
 
 use super::*;
@@ -80,7 +81,16 @@ fn examples() {
         let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
         assert_eq!(
             folders,
-            ["dungeon-log", "foe-health", "map-portals", "orb-keeper", "second-wind", "small-quest", "tougher-foes"]
+            [
+                "dungeon-log",
+                "foe-health",
+                "map-portals",
+                "orb-keeper",
+                "second-wind",
+                "small-quest",
+                "supplies",
+                "tougher-foes"
+            ]
         );
         for m in &mods {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
@@ -254,6 +264,42 @@ fn foe_health_draws_a_bar_over_each_foe() {
     assert_eq!(drawn(&[], false), [far, close].concat());
     assert_eq!(drawn(&["far off".into(), "numbers off".into()], false), close[..2]);
     assert!(drawn(&[], true).is_empty());
+}
+
+/// The example shop: a row in PERSONAL outside the towns, a list where what
+/// is too dear is grey, and a drink bought with the list up again.
+#[test]
+fn supplies_sells_from_afar() {
+    examples();
+    if !has_tables(Volume::Inf) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let (mut b, mut save) = (book("supplies", &[]), SaveData::new());
+    init(&mut save);
+    let gold = by_id::spc_param(0) + offset::SPC_GOLD;
+    save.set_i32(gold, 500);
+    let at = |place| b.rows(Volume::Inf, List::Personal, Some(place), &mut save).len();
+    let places = [Place::Town { server: 0, town: 0 }, Place::Field { area: AREA }];
+    assert_eq!(places.map(at), [0, 1]);
+    let mut answer = |menu: &str, value| {
+        let a = MenuAnswered { menu: menu.into(), value, at: None };
+        b.answer(Volume::Inf, "supplies", a, &mut save);
+        b.settle(&mut save);
+        (b.take_menu().map(|m| m.menu), b.take_notes(), save.i32(gold))
+    };
+
+    let (shelf, _, _) = answer("Personal", json!("Supplies"));
+    let shelf = shelf.expect("the list");
+    assert_eq!((shelf.title.as_str(), shelf.rows.len()), ("SUPPLIES", 7));
+    let row = |m: &Menu, k: usize| (m.rows[k].right.clone(), m.rows[k].grey);
+    assert_eq!([row(&shelf, 0), row(&shelf, 1)], [("150 GP".into(), false), ("750 GP".into(), true)]);
+
+    let drink = Note::Item(Carried { cat: 10, id: 0, count: 1 });
+    let (again, notes, left) = answer("shelf", json!(1));
+    assert_eq!((again.expect("the list again").select.text(), notes, left), ("1", vec![drink], 350));
+    assert_eq!(answer("shelf", json!(null)), (None, Vec::new(), 350));
+    assert_eq!(bag::get_item_num(&save, 0, 10, 0), 1);
 }
 
 /// The whole of the small quest: asked, too poor, solved in the starting

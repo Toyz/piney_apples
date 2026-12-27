@@ -528,6 +528,8 @@ pub struct MenuCtrl {
     pub offers: Vec<(piney_rules::hook::Button, piney_rules::Note)>,
     /// Not the game's: what the rules have of this frame's screen.
     pub screen: piney_rules::screen::Screen,
+    /// Not the game's: the rules' own menus and rows.
+    pub own: crate::menus::own::Own,
     /// A trace of calls for the harness (feature `trace`).
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
@@ -686,6 +688,7 @@ impl MenuCtrl {
             option: Default::default(),
             use_instead: None,
             quick: None,
+            own: crate::menus::own::Own::default(),
             pointed: None,
             notes: Vec::new(),
             offers: Vec::new(),

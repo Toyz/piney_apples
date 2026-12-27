@@ -18,7 +18,8 @@ switch them on, and work the same way in every volume. A mod can also bring
 ([sounds.md](sounds.md)), **texts**, the game's words in another language
 ([text.md](text.md)), and changes to the game's **tables**, the numbers and lists it
 is made of ([tables.md](tables.md)), with rules or without. And its rules can draw on
-the **screen** and rearrange the game's display ([screen.md](screen.md)).
+the **screen** and rearrange the game's display ([screen.md](screen.md)), and ask the
+player something in **menus** of their own ([menus.md](menus.md)).
 
 A script is written in **Lua** (a file ending in `.lua`) or in
 **[Rhai](https://rhai.rs)** (`.rhai`). Both are told the same things and can
@@ -60,14 +61,15 @@ end
 3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
    and play.
 
-Seven more are in the repository's [mods/](../../mods) folder, to read or to
+Eight more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail) **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
-reads them) and **Foe health** (a bar and numbers drawn over every foe).
+reads them), **Foe health** (a bar and numbers drawn over every foe) and **Supplies**
+(a shop in PERSONAL: a mod's own menus).
 
 ## The manifest
 
@@ -214,7 +216,7 @@ as it is, without being unpacked by hand; the port does that itself, into
 ## The hooks
 
 What `e` has at each. From `fight_began` to `story_ended` they tell of what is done
-already: only `deliver` and `mark_read` do anything there, and `this.saved`
+already: only what can be done anywhere does anything there, and `this.saved`
 remembers it for another hook. [rules.md](rules.md) says of each hook exactly when it comes.
 
 | hook | when | `e` |
@@ -263,6 +265,8 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
 | `screen_drawn` | the display is about to be drawn in The World, every frame | `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
+| `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages | `list`, `"Personal"` or `"Options"`; `at`, the place |
+| `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
 
@@ -332,6 +336,8 @@ the log says so.
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
+| `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)) |
+| `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |

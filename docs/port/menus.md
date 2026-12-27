@@ -1,0 +1,109 @@
+---
+title: A mod's own menus
+status: solid
+volumes: all
+covers: piney_rules::menu (Menu, Row, Asked, Added, List), piney_rules::hook (MenuOpened, MenuAnswered), the actions Menu and AddRow, piney_rules::Book (take_menu, rows, answer), piney_mods::menus (menu, add_row), piney_fieldui::menus::own, AreaMode::rules_menu, mods/supplies
+worklog: 809
+---
+
+# A mod's own menus
+
+Not the game's. A [mod](mods.md) can ask the player something: a list opens in the
+game's window with the game's cursor and sounds, the world stands still under it,
+and the answer comes back to the script. It can put rows of its own in PERSONAL and
+OPTION, so that the player finds what it does.
+
+## A question
+
+```lua
+-- Each time a spring is opened: is it worth a coin?
+function operate(e)
+    if e.target.kind == "Spring" then
+        menu({ name = "coin", text = "Throw a coin into the water?", rows = { "Yes", "No" } })
+    end
+end
+
+function menu_answered(e)
+    if e.menu == "coin" and e.value == "Yes" then
+        give_gold(-1)
+        note("The water glitters.")
+    end
+end
+```
+
+`menu{ }` may be called at any hook. The menu comes up as soon as the player could
+open PERSONAL: not in a scene of the story, not over another menu, and on the desktop
+not before they are back in The World. Until then it waits, and up to eight can wait. One
+of the same `name` takes the place of the one that waits.
+
+## `menu{ }`
+
+One table:
+
+| field | when left out |
+| --- | --- |
+| `name` | what the answer calls it |
+| `title` | none. On the window's frame, in capital letters: letters, digits and spaces are all it has |
+| `text` | nothing. In the window at the foot of the screen, three lines of about 38 letters, 19 on a Japanese disc, broken between words or where there is a `\n` |
+| `rows` | none: the text alone, until the player pushes OK |
+| `select` | the first row. The `value` of the row the cursor begins on |
+
+A row is a text, or a table where it is more:
+
+| field | when left out |
+| --- | --- |
+| `text` | |
+| `right` | nothing. What stands at the window's right edge: a price, a count |
+| `help` | the menu's `text`. What the window at the foot of the screen says while the cursor is on the row |
+| `icon` | none. The picture the menus have beside an item of this category |
+| `grey` | `false`. Drawn grey, and OK on it only buzzes |
+| `value` | its `text`. What the answer has: any plain value, a number, a text or a table |
+
+Ten rows are in the window at once and longer lists scroll, up to 256 rows. The
+window is as wide as its widest row, and at most as wide as the one at the foot of the
+screen; a longer text is cut. That is some 50 letters, and 29 on a Japanese disc, whose
+letters are all of one width.
+
+## The answer
+
+`menu_answered` is told **to the mod that asked** and to no other: `menu`, the name;
+`value`, the chosen row's, or nothing when the player went back; and `at`, the place.
+
+A `menu{ }` called there opens in place of the one that was up, so a list can lead to
+another, or come back after something was bought with the cursor where it was
+(`select = e.value`). With none called the menu closes.
+
+## A row in PERSONAL
+
+```lua
+function menu_opened(e)
+    if e.list == "Personal" and e.at.what ~= "Town" then
+        add_row({ text = "Supplies", help = "Buy from afar, for half as much again." })
+    end
+end
+
+function menu_answered(e)
+    if e.menu == "Personal" then
+        menu({ name = "shelf", title = "Supplies", rows = shelf() })
+    end
+end
+```
+
+`menu_opened` comes each time PERSONAL or OPTION does, also on the way back from one
+of its pages: `list`, `"Personal"` or `"Options"`, and `at`, the place. `add_row{ }` puts
+a row below the game's. It takes a row's table, all of it. The answer comes to
+`menu_answered` with the list's name as `menu`. A menu it opens goes back to the list
+when the player does, as the game's pages do; with none opened, the list closes.
+
+[mods/supplies](../../mods/supplies) is a whole one.
+
+## For the port
+
+A menu of a mod's own is menu 100 or 101 of `ccMenuCtrl`, past the game's 92:
+`piney_fieldui::menus::own` handles and draws both. One that follows another has the
+other number, so that the first fades out before it comes. No list of the game's is
+touched by it. The rows in PERSONAL and OPTION lengthen that list until it next comes up.
+What waits, what is up and where its cursor is are in the save states.
+
+A rule of the port's own does the same with `Action::Menu` and `Action::AddRow`
+([rules.md](rules.md)).

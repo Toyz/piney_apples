@@ -1,0 +1,71 @@
+//! Menus of the rules' own in the game's windows ([`crate::Action::Menu`],
+//! docs/port/menus.md), and the rows they put in the game's lists.
+
+use serde::{Deserialize, Serialize};
+
+use crate::book::Json;
+
+/// A list for the player to choose from, the world standing still under it.
+/// With no rows it is its text alone, until OK.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Menu {
+    /// What [`crate::hook::MenuAnswered`] calls it.
+    pub name: String,
+    /// On the window's frame: capital letters, digits and spaces.
+    pub title: String,
+    /// In the window at the foot of the screen, while the row under the
+    /// cursor has nothing to say there.
+    pub text: String,
+    pub rows: Vec<Row>,
+    /// The cursor begins on the row of this value, or else on the first.
+    pub select: Json,
+}
+
+/// A row of a list.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Row {
+    pub text: String,
+    /// At the window's right edge: a price, a count.
+    pub right: String,
+    /// In the window at the foot of the screen, while the cursor is on it.
+    pub help: String,
+    /// The picture of an item's category before its text.
+    pub icon: Option<i32>,
+    /// Drawn grey, and OK on it only buzzes.
+    pub grey: bool,
+    /// What the answer hands back.
+    pub value: Json,
+}
+
+/// A menu asked for, and the rule that asked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Asked {
+    pub by: String,
+    pub menu: Menu,
+}
+
+/// A row put in one of the game's lists, and the rule whose it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Added {
+    pub by: String,
+    pub row: Row,
+}
+
+/// The game's lists a rule may put rows in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum List {
+    /// PERSONAL, in a town, a field or a dungeon.
+    Personal,
+    /// OPTION.
+    Options,
+}
+
+impl List {
+    /// What [`crate::hook::MenuAnswered`] calls it.
+    pub fn name(self) -> &'static str {
+        match self {
+            List::Personal => "Personal",
+            List::Options => "Options",
+        }
+    }
+}

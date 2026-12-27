@@ -15,6 +15,7 @@ mod fault;
 mod files;
 mod lua;
 mod manifest;
+mod menus;
 mod packed;
 mod questions;
 mod rhai;

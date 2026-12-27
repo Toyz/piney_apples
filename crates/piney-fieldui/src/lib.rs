@@ -818,6 +818,12 @@ impl FieldUi {
         true
     }
 
+    /// Not the game's: a rule's own menu ([`menus::own`]), the game having none
+    /// up and none asked for.
+    pub fn open_own(&mut self, asked: piney_rules::menu::Asked) {
+        self.ctrl.ask_own(asked);
+    }
+
     /// `Host::open_menu`, the event's `menu num=` (`ccEvent::Execute`
     /// 0x001b1e68): `openReqNum = num`, `mode = 1`, `firstTime = 1`. With
     /// `mode` 1, `OpenMenu` neither puts the other tasks to sleep nor

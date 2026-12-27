@@ -4,7 +4,7 @@
 //! rewind keep it with the game; its saved part goes in the slot's sidecar
 //! ([`crate::sidecar`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use piney_data::area::AreaTables;
 use piney_data::save::{GOLD_MAX, KEY_ITEMS, SaveData, Stat, bag, by_id, offset};
@@ -15,8 +15,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note};
 use crate::haven::Beside;
-use crate::hook::{Carried, Hook, HookKind};
+use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
+use crate::menu::{Added, Asked, List};
 use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -58,6 +59,12 @@ pub struct Json(String);
 impl Default for Json {
     fn default() -> Self {
         Json("null".into())
+    }
+}
+
+impl From<&serde_json::Value> for Json {
+    fn from(v: &serde_json::Value) -> Json {
+        Json(v.to_string())
     }
 }
 
@@ -168,6 +175,10 @@ pub struct Book {
     cures: Vec<Cure>,
     /// What goes into characters' records with the next frame.
     gains: Vec<Gain>,
+    /// The menus asked for that have not come up yet, the first first.
+    menus: VecDeque<Asked>,
+    /// The rows given at the [`MenuOpened`] under way.
+    rows: Vec<Added>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
@@ -199,6 +210,8 @@ enum Gain {
 
 /// The lines kept for the side of the screen while nothing draws them.
 const NOTES: usize = 5;
+/// The menus that wait.
+const MENUS: usize = 8;
 
 impl Book {
     /// The switches and settings the session holds, taken each frame.
@@ -209,6 +222,7 @@ impl Book {
             if self.lead.by.take_if(|id| !on(id)).is_some() {
                 self.lead.asked = Some(0);
             }
+            self.menus.retain(|m| on(&m.by));
         }
     }
 
@@ -264,6 +278,38 @@ impl Book {
         std::mem::take(&mut self.cures)
     }
 
+    /// The rules' next menu, out of those that wait.
+    pub fn take_menu(&mut self) -> Option<Asked> {
+        self.menus.pop_front()
+    }
+
+    fn ask(&mut self, asked: Asked) {
+        let same = |m: &&mut Asked| (&m.by, &m.menu.name) == (&asked.by, &asked.menu.name);
+        if let Some(waiting) = self.menus.iter_mut().find(same) {
+            *waiting = asked;
+        } else if self.menus.len() < MENUS {
+            self.menus.push_back(asked);
+        } else {
+            tracing::warn!("rule {}: {MENUS} menus wait already, and {} is not asked", asked.by, asked.menu.name);
+        }
+    }
+
+    /// `list` comes up: the rows the rules put in it.
+    pub fn rows(&mut self, volume: Volume, list: List, at: Option<Place>, save: &mut SaveData) -> Vec<Added> {
+        self.tell(volume, &Hook::MenuOpened(MenuOpened { list, at }), save);
+        std::mem::take(&mut self.rows)
+    }
+
+    /// The player's answer to `menu`, told to the rule `by` whose it is, or
+    /// whose row was chosen: null for back.
+    pub fn answer(&mut self, volume: Volume, by: &str, answer: MenuAnswered, save: &mut SaveData) {
+        let hook = Hook::MenuAnswered(answer);
+        let whose = self.reached(hook.kind()).filter(|r| r.manifest().id == by).collect();
+        for a in self.told(whose, volume, &hook, save) {
+            tracing::warn!("{a:?} is not taken at MenuAnswered");
+        }
+    }
+
     /// The lines the rules have written since the last call, oldest first.
     pub fn take_notes(&mut self) -> Vec<Note> {
         std::mem::take(&mut self.notes)
@@ -283,7 +329,11 @@ impl Book {
     /// rest are handed back for the hook's point. No rule reached, nothing
     /// changes.
     pub fn hook(&mut self, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
-        let rules: Vec<&'static dyn Rule> = self.reached(hook.kind()).collect();
+        let rules = self.reached(hook.kind()).collect();
+        self.told(rules, volume, hook, save)
+    }
+
+    fn told(&mut self, rules: Vec<&'static dyn Rule>, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
         let mut out = Vec::new();
         for rule in rules {
             let m = rule.manifest();
@@ -302,6 +352,10 @@ impl Book {
                     }
                     Some(Action::Lead(id)) => {
                         self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
+                    }
+                    Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
+                    Some(Action::AddRow(row)) if hook.kind() == HookKind::MenuOpened => {
+                        self.rows.push(Added { by: m.id.to_string(), row });
                     }
                     Some(a) => out.push(a),
                     None => {}
@@ -393,6 +447,7 @@ impl Book {
         self.lead = Lead::default();
         self.cures.clear();
         self.gains.clear();
+        self.menus.clear();
         self.beside = Beside::default();
     }
 
@@ -414,6 +469,7 @@ impl Book {
     pub fn loaded(&mut self, read: sidecar::Read, save: &SaveData) {
         let sidecar::Read { states, beside, no_cheese } = read;
         (self.states, self.beside) = (states, beside);
+        self.menus.clear();
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
         if no_cheese.is_none() && unclaimed.is_empty() {

@@ -208,6 +208,8 @@ pub struct World {
     pub party_id: [i32; 3],
     /// Not the game's: the slot of the member under the pad, 0 Kite.
     pub lead: usize,
+    /// Not the game's: where this is, as the rules are told it.
+    pub place: Option<piney_rules::hook::Place>,
     /// `cmndTarget` when `ccCheckTarget` passes it.
     pub target: Option<CharInfo>,
     /// `cmndTargetPrev` when `ccCheckTarget` returns 1 for it.
