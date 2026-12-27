@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-803 entries: audio 63, battle 211, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 174, save 41, script 81, test 333, tooling 103, ui 184, video 21, volumes 170, world 237. 235 entries still have open questions - [listed below](#still-open).
+804 entries: audio 64, battle 211, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 174, save 41, script 81, test 333, tooling 103, ui 184, video 21, volumes 170, world 237. 236 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -815,9 +815,11 @@ The [reference](docs/README.md) says what is true now.
 | 801 | [Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) | 2026-12-26 | battle, world, ui |
 | 802 | [Hooks for a fight's begin and end and for one of the party falling and getting up, and healing as an action](worklog/0802-hooks-for-a-fight-s-begin-and-end-and-for-one-of-the-party.md) | 2026-12-26 | battle, tooling |
 | 803 | [The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) | 2026-12-26 | ui, render |
+| 804 | [Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) | 2026-12-26 | audio |
 
 ## Still open
 
+- [804. Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) - whether players want the hum of a map's object with the ambience
 - [803. The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) - which render scale the player of #110 has, and whether the prompt is smooth for them now
 - [801. Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) - whether the switch feels right in play: the camera goes to the next one's back in one frame, and a player may want it...
 - [796. Quick slots: items and skills on a shoulder button and a face button together](worklog/0796-quick-slots-items-and-skills-on-a-shoulder-button-and-a.md) - whether a third of a second is the right line between a tap and a hold on a real pad, which only play will tell

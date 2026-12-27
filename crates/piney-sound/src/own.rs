@@ -102,6 +102,11 @@ fn files_in(dir: &Path, deep: u32) -> HashMap<u32, PathBuf> {
     found
 }
 
+/// The input's volumes as what a sample is multiplied by.
+fn sides(volume: (u16, u16)) -> [f32; 2] {
+    [volume.0, volume.1].map(|v| f32::from(v) / 32768.0)
+}
+
 /// The recordings playing in the game's sounds' places.
 #[derive(Clone, Default)]
 pub(crate) struct Own {
@@ -175,8 +180,15 @@ impl Own {
         let recording = self.from.as_ref().and_then(|from| from.find(sum()));
         self.input = recording.map(|r| {
             let game = loops.then_some(Turn { from: 0, back: None });
-            (Tape::new(r, game, at, true), [volume.0, volume.1].map(|v| f32::from(v) / 32768.0))
+            (Tape::new(r, game, at, true), sides(volume))
         });
+    }
+
+    /// What the input streams at another volume.
+    pub(crate) fn stream_volume(&mut self, volume: (u16, u16)) {
+        if let Some((_, v)) = &mut self.input {
+            *v = sides(volume);
+        }
     }
 
     pub(crate) fn stream_stop(&mut self) {
@@ -188,14 +200,14 @@ impl Own {
         self.input.as_ref().is_some_and(|(t, _)| t.stands())
     }
 
-    /// The next sample of all of them, the music at its ports' volumes (0 to
-    /// 256).
-    pub(crate) fn sample(&mut self, port_volume: impl Fn(usize) -> f32) -> [f32; 2] {
+    /// The next sample of all of them, each sequencer's music at its `volume`
+    /// (0 to 256).
+    pub(crate) fn sample(&mut self, volume: impl Fn(usize) -> f32) -> [f32; 2] {
         let mut out = [0.0; 2];
         let Some(from) = &self.from else { return out };
         for (n, tape) in self.music.iter_mut().enumerate() {
             let Some(tape) = tape.as_mut().filter(|t| t.running) else { continue };
-            let volume = port_volume(n + 1) / 256.0;
+            let volume = volume(n) / 256.0;
             for (o, s) in out.iter_mut().zip(tape.next(from.waits)) {
                 *o += s * volume;
             }

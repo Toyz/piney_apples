@@ -10,11 +10,12 @@ use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
 use piney_data::volume::Volume;
 
 use crate::AudioBackend;
-use crate::driver::{Command, Driver, VoiceCmd};
+use crate::driver::{Command, Driver, VOICE_VOL, VoiceCmd};
 use crate::hsyn::Synth;
 use crate::midi::Sequencer;
 use crate::own::{Own, Recordings, track_sum};
 use crate::seword::Word;
+use crate::share::Share;
 use crate::{MUSIC_SPU_BASE, RATE, SE_SPU_ADDR, TICK_US};
 
 /// Samples playing into the sound-data input.
@@ -76,8 +77,28 @@ pub struct Engine<B> {
     /// The player's own sounds in place of the game's; no save state's.
     #[serde(skip)]
     pub(crate) own: Own,
+    /// How much of the voice lines and of the ambience the player wants;
+    /// no save state's.
+    #[serde(skip)]
+    pub(crate) shares: Shares,
+    /// Each sequencer's sequence is ambience ([`SndData::is_ambience`]).
+    ambient: [bool; 3],
     clock: Ticker,
     pub ticks: u64,
+}
+
+/// Not the game's, which has no volume for either.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Shares {
+    pub(crate) voices: Share,
+    pub(crate) ambience: Share,
+}
+
+impl Shares {
+    /// Of a sequence, which is ambience or music.
+    fn sequence(&self, ambient: bool) -> Share {
+        if ambient { self.ambience } else { Share::ALL }
+    }
 }
 
 /// SNDBASE's tick against the 48 kHz output: time towards the next tick,
@@ -126,6 +147,8 @@ impl<B: AudioBackend> Engine<B> {
             music: None,
             input: None,
             own: Own::default(),
+            shares: Shares::default(),
+            ambient: [false; 3],
             clock: Ticker::default(),
             ticks: 0,
         }
@@ -157,7 +180,7 @@ impl<B: AudioBackend> Engine<B> {
                     }
                     self.stop_all();
                 }
-                Command::Seq(i) => self.set_seq(i),
+                Command::Seq(i) => self.set_seq(snd, i),
                 Command::Play(n) => {
                     self.seq[n].play();
                     self.play_flag[n] = true;
@@ -205,6 +228,18 @@ impl<B: AudioBackend> Engine<B> {
         }
     }
 
+    /// As much of the voice lines and the ambience from now on, what plays
+    /// too.
+    pub(crate) fn set_shares(&mut self, to: Shares) {
+        self.shares = to;
+        self.driver.ambience = to.ambience;
+        if let Some(Input::Voice(_)) = self.input {
+            let volume = to.voices.of_sides(VOICE_VOL);
+            self.spu.set_input_volume(volume.0, volume.1);
+            self.own.stream_volume(volume);
+        }
+    }
+
     pub(crate) fn recordings(&self) -> Option<&Arc<Recordings>> {
         self.own.from()
     }
@@ -233,13 +268,14 @@ impl<B: AudioBackend> Engine<B> {
     /// `wordPlay` (SEWORDS 0x2c74): refused while channel 0 has a file open
     /// (a line or a `BGM.BIN` track), or when the file cannot be opened or
     /// preloaded; else the line streams from the next sample, the input
-    /// volume set from `vol` (`BgmStart`'s `BgmSetVolumeDirect`).
+    /// volume set from `vol` (`BgmStart`'s `BgmSetVolumeDirect`), as much of
+    /// it as the player asked for.
     fn word_play(&mut self, v: &VoiceCmd, data: Option<KeyedSync<voice::Line>>) {
         if self.input.is_some() {
             return;
         }
         let Some(w) = data.and_then(|d| Word::open(d, v.size)) else { return };
-        let volume = ((v.vol >> 16) as u16, v.vol as u16);
+        let volume = self.shares.voices.of_sides(v.vol);
         self.spu.set_input_volume(volume.0, volume.1);
         self.own.stream(|| w.sum(), volume, 0, false);
         self.input = Some(Input::Voice(w));
@@ -297,13 +333,14 @@ impl<B: AudioBackend> Engine<B> {
     /// `ccSndCmd(0x9051 + i)`, `(0xa1 + i, 0x2010)`, `(0x40 + i)`: port
     /// `i + 1` gets the bank (priority 0x10, 32 voices), sequencer `i` the
     /// sequence (`ccSetSq`).
-    fn set_seq(&mut self, i: usize) {
+    fn set_seq(&mut self, snd: &SndData, i: usize) {
         let Some(bank) = self.music.clone() else { return };
         let at = MUSIC_SPU_BASE + self.tables.commse[2];
         self.synth.load(i + 1, bank.clone(), at);
         self.synth.set_attr(i + 1, 0x2010);
         if let Some(sq) = bank.sequence(i) {
             self.seq[i].load(sq, i);
+            self.ambient[i] = snd.is_ambience(sq);
             self.own.load(i, &self.seq[i]);
         }
     }
@@ -331,7 +368,11 @@ impl<B: AudioBackend> Engine<B> {
                 self.synth.input(p + 1, &m);
             }
         }
-        self.synth.unheard = std::array::from_fn(|port| port > 0 && self.own.stands_for(port - 1));
+        self.synth.heard = std::array::from_fn(|port| match port.checked_sub(1) {
+            Some(n) if self.own.stands_for(n) => Share::NONE,
+            Some(n) => self.shares.sequence(self.ambient[n]),
+            None => Share::ALL,
+        });
         self.synth.tick(&mut self.spu);
         self.ticks += 1;
     }
@@ -346,7 +387,8 @@ impl<B: AudioBackend> Engine<B> {
             if self.own.stands_for_the_input() {
                 input = (0, 0);
             }
-            let own = self.own.sample(|port| self.synth.volume(port) as f32);
+            let share = |n: usize| self.shares.sequence(self.ambient[n]);
+            let own = self.own.sample(|n| share(n).of(self.synth.volume(n + 1)) as f32);
             let (l, r) = self.spu.sample(input, own);
             frame[0] = l;
             frame[1] = r;

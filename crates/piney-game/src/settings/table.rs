@@ -67,6 +67,8 @@ pub enum Key {
     MainVolume,
     SeVolume,
     BgmVolume,
+    VoiceVolume,
+    AmbienceVolume,
     SoundOutput,
     Sound,
     ModSounds,
@@ -455,7 +457,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 85] = [
+pub const TABLE: [Setting; 87] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -677,6 +679,30 @@ pub const TABLE: [Setting; 85] = [
     .saved(offset::SE_VOL, Width::Short),
     Setting::new(Key::BgmVolume, "bgm_volume", Section::Sound, Volume, I(VOLUME_MAX), "Music", "The background music.")
         .saved(offset::BGM_VOL, Width::Short),
+    // Not the game's: it plays every line at one volume, and most of
+    // the ambience with the music.
+    Setting::new(
+        Key::VoiceVolume,
+        "voice_volume",
+        Section::Sound,
+        Volume,
+        I(VOLUME_MAX),
+        "Voices",
+        "What people say. A movie's voices are part of its sound and stay as they are.",
+    )
+    .flags(&[Flag::Takes("--voice-volume", "N")])
+    .live(),
+    Setting::new(
+        Key::AmbienceVolume,
+        "ambience_volume",
+        Section::Sound,
+        Volume,
+        I(VOLUME_MAX),
+        "Ambience",
+        "Wind, rain, a field at night, a town's water, the tone of a corrupted place.",
+    )
+    .flags(&[Flag::Takes("--ambience-volume", "N")])
+    .live(),
     Setting::new(
         Key::SoundOutput,
         "sound_output",

@@ -331,6 +331,12 @@ impl App {
                     audio.set_modern(self.run.modern_sound());
                 }
             }
+            Key::VoiceVolume | Key::AmbienceVolume => {
+                if let Some(audio) = &self.audio {
+                    let [voices, ambience] = self.run.sound_shares();
+                    audio.set_shares(voices, ambience);
+                }
+            }
             Key::ModSounds => {
                 if let Some(audio) = &self.audio {
                     audio.set_recordings(recordings(&self.run));
@@ -1580,6 +1586,8 @@ fn open_audio(path: &std::path::Path, run: &settings::Settings) -> Option<Audio>
     match Audio::open(path) {
         Ok(a) => {
             a.set_modern(run.modern_sound());
+            let [voices, ambience] = run.sound_shares();
+            a.set_shares(voices, ambience);
             a.set_recordings(recordings(run));
             if a.is_silent() {
                 tracing::warn!("no sound: {}", a.silent_reason.as_deref().unwrap_or("no output device"));

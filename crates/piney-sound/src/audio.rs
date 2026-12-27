@@ -13,10 +13,11 @@ use piney_data::sound::{BankKey, BgmPcm, SndData, Tables, voice};
 use piney_data::volume::Revision;
 
 use crate::driver::{self, Command, Driver, SqContext, VoiceCmd};
-use crate::engine::{Engine, Input, Samples, Stream};
+use crate::engine::{Engine, Input, Samples, Shares, Stream};
 use crate::mixer::{Hold, Mixer, Pace, lock};
 use crate::own::{Recordings, track_sum};
 use crate::se3d::{self, Listener, NoteSe};
+use crate::share::Share;
 use crate::{AudioBackend, Error, Result, output, scene, seword, stream};
 
 /// The locked mixer seen as the game's engine.
@@ -146,6 +147,13 @@ impl<B: AudioBackend> Audio<B> {
     /// ([`AudioBackend::set_modern`]).
     pub fn set_modern(&self, on: bool) {
         lock(&self.mixer).set_modern(on);
+    }
+
+    /// How much of the voice lines and of the ambience (the wind, the rain, a
+    /// town's water) the player wants from now on, which the game has no
+    /// volumes for.
+    pub fn set_shares(&self, voices: Share, ambience: Share) {
+        lock(&self.mixer).engine.set_shares(Shares { voices, ambience });
     }
 
     /// A player's own sounds in place of the game's from now on, those that

@@ -476,6 +476,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `screen_x`, `screen_y` | Display | -48 to 48 by 3, -16 to 16 by 1 | 0 | |
 | `window_width`, `window_height` | (not shown) | 320 to 16384 logical pixels | 960, 720 | `--window-width N`, `--window-height N` |
 | `main_volume`, `se_volume`, `bgm_volume` | Sound | 0 to 256 by 8 (the Sound page's 32 steps) | 256 | |
+| `voice_volume`, `ambience_volume` | Sound | 0 to 256 by 8 ([sound.md](../engine/sound.md#voices-and-ambience-by-volumes-of-their-own)) | 256 | `--voice-volume N`, `--ambience-volume N` |
 | `sound_output` | Sound | 1 stereo, 0 mono | 1 | |
 | `sound` | Sound | 0 classic, 1 modern ([sound.md](../engine/sound.md#modern-sound)) | 0 | `--sound classic` or `modern` |
 | `mod_sounds` | Sound | `true` or `false` ([sounds.md](sounds.md)) | true | `--no-mod-sounds` |
@@ -572,7 +573,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `sound`, `mod_sounds`, `achievement_notices`, the four
+`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

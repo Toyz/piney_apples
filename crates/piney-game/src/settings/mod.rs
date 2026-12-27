@@ -19,6 +19,7 @@ use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 
 use piney_controls::keyboard::Keycap;
+use piney_sound::Share;
 
 pub use crate::render::Kind as Renderer;
 pub use table::{Control, Key, Kind, Section, Setting, TABLE, Value};
@@ -297,6 +298,12 @@ impl Settings {
     /// The main volume (`mainVol`).
     pub fn main_volume(&self) -> i16 {
         self.get(Key::MainVolume).as_int() as i16
+    }
+
+    /// How much of the voice lines and of the ambience is wanted
+    /// ([`Key::VoiceVolume`], [`Key::AmbienceVolume`]).
+    pub fn sound_shares(&self) -> [Share; 2] {
+        [Key::VoiceVolume, Key::AmbienceVolume].map(|k| Share::new(self.get(k).as_int()))
     }
 
     /// Whether the sound is made the modern way ([`Key::Sound`]).

@@ -485,6 +485,17 @@ impl SndData {
         self.load(info)
     }
 
+    /// Whether `sq` is a place's own sound and no music: a bank's third
+    /// sequence is one to four held notes, the wind, the rain, a field's
+    /// night, a corrupted place's tone. Two scenes' banks (`sqDataStream` 4
+    /// and 13) have one of those second.
+    pub fn is_ambience(&self, sq: &Sq) -> bool {
+        self.banks.iter().any(|b| {
+            let third = b.sequence_offset(2).filter(|_| b.sq_sizes[2] == sq.data.len());
+            third.is_some_and(|at| self.data.get(at..at + sq.data.len()) == Some(&sq.data[..]))
+        })
+    }
+
     /// The bank `key` names: what the sound loads, and what a save state's
     /// load builds again ([`crate::keyed`]).
     pub fn bank(&self, key: &BankKey) -> Result<Bank> {

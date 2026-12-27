@@ -329,7 +329,9 @@ or `--renderer modern`).
 clean. `sound modern` plays the same music, effects and voices with the treble
 the PS2's sound chip takes off, and turns the loudest passages down where the
 chip cuts them off; `sound classic` is the PS2's. `mod_sounds off` plays the
-game's own music and voices where a mod has others.
+game's own music and voices where a mod has others. `voice_volume N` and
+`ambience_volume N` (0 to 256) are for the voices and for the wind, rain and
+other sounds of a place, which the game's own Sound page has no volumes for.
 
 ## Saves, settings and logs
 

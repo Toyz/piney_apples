@@ -146,7 +146,7 @@ game depends only on the cores; which backend runs is a setting.
    whole in 11 to 31 ms the few times one starts.
 3. **A modern mixer.** Done (worklog 785): a band-limited kernel in place of
    the SPU2's Gaussian table and to the device's own rate, a limiter on the
-   master. Left: volumes of their own for voices and ambience.
+   master. Voices and ambience have volumes of their own (worklog 804).
    A mod can bring music and voices of its own (worklog 786,
    docs/port/sounds.md). Left: single samples in place of the sound
    effects'.

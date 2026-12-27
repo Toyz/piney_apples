@@ -9,6 +9,7 @@ use piney_data::tables::voice::{VoiceData, VoiceTable};
 use piney_data::volume::{Game, Revision, Volume};
 
 use crate::se3d::{self, Listener, V4};
+use crate::share::Share;
 
 /// `ccSound`'s state that matters to what is heard.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -128,6 +129,10 @@ pub struct Driver {
     /// `ccSnd +0x132`: Mac Anu's canals play (`waterTest`); cleared by the
     /// constructor and `ccSndBgmCtrl` in Mac Anu.
     pub water_loop: bool,
+    /// Not the game's: how much of the canals the player wants, which are a
+    /// sound effect; no save state's.
+    #[serde(skip)]
+    pub ambience: Share,
     /// `ccSnd +0x108`: `bgmChurch` has started its music, or `bgmBreed`'s
     /// breeder tune is on; cleared with the rest of `free[4]` by the loads
     /// of [`Pick::clears_scene`].
@@ -581,6 +586,7 @@ impl Driver {
             loop_id: [-1; 8],
             tobj_loop: false,
             water_loop: false,
+            ambience: Share::ALL,
             scene_bgm: false,
             church_block: 0,
             breeder: None,

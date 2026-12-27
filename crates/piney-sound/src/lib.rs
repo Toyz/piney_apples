@@ -28,6 +28,7 @@ pub mod se3d;
 #[rustfmt::skip]
 pub mod setbl;
 pub mod seword;
+mod share;
 pub mod sinc;
 pub mod stream;
 pub mod wav;
@@ -40,6 +41,7 @@ pub use engine::Engine;
 pub use mixer::{Hold, Mixer, Pace};
 pub use piney_data::Error;
 pub use se3d::{Listener, NoteSe};
+pub use share::Share;
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// The rate everything is mixed at.

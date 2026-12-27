@@ -702,6 +702,7 @@ mod tests {
             c.commands,
             [
                 "achievement_notices",
+                "ambience_volume",
                 "deflicker",
                 "draw_distance",
                 "enlarge_textures",
@@ -747,6 +748,7 @@ mod tests {
                 "state_slot_previous_key",
                 "story",
                 "version",
+                "voice_volume",
                 "vsync"
             ]
         );
