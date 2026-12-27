@@ -10,6 +10,7 @@
 use piney_data::keyed::Keyed;
 use piney_render::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
 
+use crate::draw::signs::Signs;
 use crate::draw::view::{LayerView, XYOFFSET_X, XYOFFSET_Y};
 use piney_data::keyed::{self, Disc, OwnKey, Source};
 use piney_data::tables::kanji;
@@ -183,6 +184,7 @@ impl Fonts {
 
     /// The string as `ccKanji::Disp`'s first pass leaves it.
     pub fn expand(&self, raw: &[u8], names: &Names) -> Vec<u8> {
+        let raw = &names.signs.told(raw, self.region());
         match self.lettering {
             Lettering::Latin(_) => expand(raw, names),
             Lettering::Japanese(_) => japan::expand(raw, names),
@@ -364,16 +366,19 @@ fn pad(raw: &[u8]) -> Vec<u8> {
     s
 }
 
-/// The two names `#0` and `#1` expand to (`ccSaveData.plName`, `plRealName`).
+/// The two names `#0` and `#1` expand to (`ccSaveData.plName`, `plRealName`),
+/// and, not the game's, the words for its buttons' signs ([`Signs`]).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Names {
     pub name: Vec<u8>,
     pub real: Vec<u8>,
+    #[serde(skip)]
+    pub signs: Signs,
 }
 
 impl Default for Names {
     fn default() -> Self {
-        Names { name: b"Kite".to_vec(), real: b"Player".to_vec() }
+        Names { name: b"Kite".to_vec(), real: b"Player".to_vec(), signs: Signs::default() }
     }
 }
 
@@ -504,6 +509,7 @@ pub fn str_separate(buf: &[u8], n: usize) -> usize {
 /// `ccKanjiStrWidth(m, kt)` (0x0015f2a0) in pixels; on the Japanese discs,
 /// which have no such function, `ccKanjiStrlen`'s cells of one width.
 pub fn str_width(fonts: &Fonts, raw: &[u8], kt: Kt, names: &Names) -> i32 {
+    let raw = &names.signs.told(raw, fonts.region());
     match &fonts.lettering {
         Lettering::Latin(latin) => latin.str_width(raw, kt, names),
         Lettering::Japanese(sheets) => (sheets.str_len(raw, names) * japan::Sheets::cell(kt.small()).0) as i32,
@@ -514,6 +520,7 @@ pub fn str_width(fonts: &Fonts, raw: &[u8], kt: Kt, names: &Names) -> i32 {
 /// the names they stand for, other `#` escapes as none, `%%` and `%#` as
 /// one, other `%` pairs as none.
 pub fn str_len(v: Volume, s: &[u8], names: &Names) -> i32 {
+    let s = &names.signs.told(s, v.region());
     if v.region() == Region::Japan {
         return japan::str_len(kanji::of(v).extended_font, s, names) as i32;
     }

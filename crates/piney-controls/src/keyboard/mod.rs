@@ -55,6 +55,11 @@ impl Keyboard {
         self.down(Some(k))
     }
 
+    /// Whether any key of the pad's is held.
+    pub fn in_use(&self) -> bool {
+        !self.buttons().is_empty() || self.left_stick().is_some() || self.right_stick().is_some()
+    }
+
     pub fn buttons(&self) -> Buttons {
         self.binds.buttons.iter().filter(|(k, _)| self.down(*k)).fold(Buttons::NONE, |b, &(_, bits)| b | bits)
     }

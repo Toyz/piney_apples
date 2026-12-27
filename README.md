@@ -595,7 +595,9 @@ them and build on them. You do not have to patch a binary.
   [things to sell or trade](docs/port/counters.md), [foes](docs/port/foes.md) with names
   and numbers of their own, [spots](docs/port/spots.md) to find, whole
   [areas](docs/port/areas.md) behind three keywords, and the
-  [fog and light](docs/port/air.md) and [music](docs/port/music.md) of a place.
+  [fog and light](docs/port/air.md) and [music](docs/port/music.md) of a place. The
+  buttons in the game's texts and windows can be shown as
+  [the keys you play with](docs/port/buttons.md), or as anything else.
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:

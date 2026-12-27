@@ -390,6 +390,7 @@ the log says so.
 | `play_music({ place, battle })` | anywhere | recordings of the mod's own are the music of the place and of its battles until it is left, `play_music("cave")` one of them all through, `play_music({})` the game's own ([music.md](music.md)) |
 | `play_sound(sound)` | anywhere | a recording of the mod's own by its name, or a sound effect of the game's by its number, is heard; as a table also how loud, where from and whether it goes on and on ([music.md](music.md#sounds)) |
 | `stop_sound(name)` | anywhere | the recording of this name is not heard any more |
+| `show_button(button, how)` | anywhere | wherever the game shows this button of the pad, `"Cross"`, `"Circle"`, `"Square"`, `"Triangle"`, `"L1"`, `"R1"`, `"L2"` or `"R2"`, it is shown so from here on: `{ key = true }` as the key the player has for it, `{ text = "Act" }`, a picture, or `{}` for the game's own ([buttons.md](buttons.md)) |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |

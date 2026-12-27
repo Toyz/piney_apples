@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn names_come_in_and_half_width_goes_out() {
-        let n = Names { name: b"\x83J\x83C\x83g".to_vec(), real: b"\x82\xa0".to_vec() };
+        let n = Names { name: b"\x83J\x83C\x83g".to_vec(), real: b"\x82\xa0".to_vec(), ..Names::default() };
         assert_eq!(expand(b"#0#1", &n), b"\x83J\x83C\x83g\x82\xa0");
         assert_eq!(expand(b"A#R\x82\xa0%A", &n), b"\x81\xa0#R\x82\xa0%A");
     }

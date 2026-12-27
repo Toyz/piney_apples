@@ -68,7 +68,7 @@ pub fn has(c: char) -> bool {
 }
 
 /// The glyph a two-byte code draws, if it is one of these letters'.
-pub(super) fn glyph(code: u16) -> Option<usize> {
+pub(in crate::draw) fn glyph(code: u16) -> Option<usize> {
     CODES.binary_search(&code).ok().map(|n| FIRST_GLYPH + n)
 }
 

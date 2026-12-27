@@ -117,6 +117,10 @@ pub struct Session {
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
+    /// Not the game's: the player's controls ([`Mode::set_hands`]), kept in
+    /// no state: what the rules have the buttons shown as is told of them
+    /// each frame.
+    hands: piney_rules::sign::Hands,
     /// Not the game's: what the rules have switched and set themselves, for
     /// the program to keep ([`Session::take_rule_lines`]).
     rule_lines: Vec<String>,
@@ -314,6 +318,7 @@ impl Session {
             hud: crate::mode::Hud::default(),
             wide: false,
             rules: piney_rules::Config::default(),
+            hands: Default::default(),
             rule_lines: Vec::new(),
             looks: piney_render::Looks::default(),
             looks_asked: None,
@@ -740,6 +745,10 @@ impl Mode for Session {
 
     fn set_rules(&mut self, config: &piney_rules::Config) {
         self.rules.clone_from(config);
+    }
+
+    fn set_hands(&mut self, hands: &piney_rules::sign::Hands) {
+        self.hands.clone_from(hands);
     }
 
     fn looks(&self) -> piney_render::Looks {

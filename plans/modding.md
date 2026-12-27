@@ -38,7 +38,7 @@ to come, in the order it is built. One worklog entry a step.
    Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own** (worklog 809). A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
-6. **The world** (worklog 810, 813 to 820). What a portal brings out, what a chest holds, which
+6. **The world** (worklog 810, 813 to 822). What a portal brings out, what a chest holds, which
    foes an area has; a foe, a chest or a portal put somewhere in a field or a dungeon;
    people of a mod's own, in towns too: a look, the story's characters' as well, a name,
    lines to say, a choice to answer, goods to sell and trades to make;
@@ -59,11 +59,10 @@ to come, in the order it is built. One worklog entry a step.
    in the game's console as it happens, not in the log alone; a line can be a warning
    (`print` is always one of information), and a table is printed with what is in it.
 
-A step of its own beside these: **what a button is shown as.** A mod asks which key the
-player has for a button of the pad and which of the two was used last, and has it drawn
-as a key's cap with a text or as a picture of its own, in the windows (`DispButton`, the
-menus' sheet) and within texts (`%5` to `%8`, the font's) alike. The port brings no such
-mod.
+A step of its own beside these, done: **what a button is shown as**
+([buttons.md](../docs/port/buttons.md)). A mod says, for each button of the pad, that it is
+shown as the key the player has for it, as words or as a picture of its own, and whether
+only while the keyboard or a pad is played with. The port brings no such mod.
 
 Another: **voices for lines that have none**, asked for by a player for the people in
 the Root Towns. A mod's `sounds` stand for recordings the game has; a walking PC's line

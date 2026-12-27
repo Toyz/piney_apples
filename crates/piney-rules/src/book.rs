@@ -16,10 +16,11 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Action, Note, Way};
 use crate::air::Air;
 use crate::haven::Beside;
-use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
+use crate::hook::{Button, Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
+use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
 use crate::{Config, Cx, Rule, sidecar};
 
@@ -185,6 +186,8 @@ pub struct Book {
     /// What is heard there again and again, and which rule wants it.
     lasting: Vec<(String, Sound)>,
     cries: Vec<Cry>,
+    /// What the buttons are shown as, and the rule that asked for each.
+    signs: BTreeMap<Button, (String, Shown)>,
     way: Option<Way>,
     /// Rule lines for the switches, not taken yet.
     lines: Vec<String>,
@@ -271,6 +274,7 @@ impl Book {
             self.air.take_if(|(by, _)| !on(by));
             self.tune.take_if(|(by, _)| !on(by));
             self.lasting.retain(|(by, _)| on(by));
+            self.signs.retain(|_, (by, _)| on(by));
         }
     }
 
@@ -346,6 +350,13 @@ impl Book {
     /// The place's music as a rule has it ([`Action::PlayMusic`]).
     pub fn tune(&self) -> Tune {
         self.tune.as_ref().map_or_else(Tune::default, |(_, tune)| tune.clone())
+    }
+
+    /// What a rule has `button` shown as with the player's controls as they
+    /// are ([`Action::ShowButton`]); None for the game's own sign.
+    pub fn sign(&self, button: Button, hands: &Hands) -> Option<&Shown> {
+        let (_, shown) = self.signs.get(&button)?;
+        shown.with.is_none_or(|with| with == hands.used).then_some(shown)
     }
 
     /// The sounds that go on and on, each with its rule.
@@ -574,6 +585,13 @@ impl Book {
                     }
                     Some(Action::PlayMusic(tune)) => {
                         self.tune = (tune != Tune::default()).then(|| (m.id.to_string(), tune));
+                    }
+                    Some(Action::ShowButton(button, shown)) => {
+                        if shown == Shown::default() {
+                            self.signs.remove(&button);
+                        } else {
+                            self.signs.insert(button, (m.id.to_string(), shown));
+                        }
                     }
                     Some(Action::PlaySound(sound)) if self.cries.len() + self.lasting.len() < PUTS => {
                         self.sound(m.id, sound);

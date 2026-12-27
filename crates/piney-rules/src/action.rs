@@ -14,6 +14,7 @@ use crate::menu::{Menu, Row};
 use crate::put::{Errand, Monster, Put, Traits, What};
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
+use crate::sign::Shown;
 use crate::sound::{Sound, Tune};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,6 +236,9 @@ pub enum Action {
     PlaySound(Sound),
     /// Any hook: the mod's recording of this name is not to be heard any more.
     StopSound(String),
+    /// Any hook: wherever the game shows this button it is shown as that, until
+    /// a rule says otherwise or the rule is off; the default is the game's own.
+    ShowButton(Button, Shown),
     /// Any hook: every foe here loses so much HP, as by a blow of Kite's.
     HarmFoes(i32),
     /// Any hook: every foe's Protect is broken for a minute.

@@ -9,6 +9,7 @@
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::slots;
+use piney_rules::hook::Button;
 use piney_rules::screen::Piece;
 
 /// Which of `ccMenuCtrl`'s sprites (and the globals it draws with).
@@ -182,6 +183,8 @@ pub struct Packet {
     /// Not the game's: the part of the display it is of, which a rule may
     /// move or leave out ([`crate::overlay`]).
     pub piece: Option<Piece>,
+    /// Likewise the button it is the sign of, or half of it.
+    pub button: Option<Button>,
 }
 
 /// A `ccSprite` (or `ccMenuWindow`, `ccKanji`, `ccFont`) as the menu sets
@@ -221,6 +224,7 @@ pub struct Spr {
     /// Given to each packet made ([`Anchor`]), and the part it is of.
     pub anchor: Anchor,
     pub piece: Option<Piece>,
+    pub button: Option<Button>,
 }
 
 impl Spr {
@@ -252,6 +256,7 @@ impl Spr {
             shadow: false,
             anchor: Anchor::NONE,
             piece: None,
+            button: None,
         }
     }
 
@@ -303,6 +308,7 @@ impl Spr {
             shadow: self.shadow,
             anchor: self.anchor,
             piece: self.piece,
+            button: self.button,
         }
     }
 

@@ -329,6 +329,10 @@ pub trait Mode {
     /// (docs/port/rules.md), handed to the game every frame.
     fn set_rules(&mut self, _config: &piney_rules::Config) {}
 
+    /// Not the game's: the player's controls, for the rules that show a
+    /// button as its key (docs/port/buttons.md).
+    fn set_hands(&mut self, _hands: &piney_rules::sign::Hands) {}
+
     /// Not the game's: how the rules want its frames drawn (the `Draw`
     /// hook), for the GS ([`piney_render::Renderer::set_looks`]).
     fn looks(&self) -> piney_render::Looks {

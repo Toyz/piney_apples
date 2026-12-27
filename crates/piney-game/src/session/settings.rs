@@ -3,6 +3,7 @@
 
 use super::*;
 use piney_desktop::SaveState;
+use piney_desktop::draw::signs::Signs;
 use piney_rules::hook::{Draw, Stage as DrawStage};
 use piney_rules::{Action, Drawn, Hook, HookKind, Look, Paint};
 
@@ -45,14 +46,16 @@ impl Session {
     }
 
     /// Not the game's: the rules' switches and settings, what they have given
-    /// since the last frame and `--voice`, into every save state the stage holds (the title's demo keeps only
-    /// a book; its stream is told the voice as it starts).
+    /// since the last frame, the buttons' signs and `--voice`, into every save
+    /// state the stage holds (the title's demo keeps only a book; its stream
+    /// is told the voice as it starts).
     pub(super) fn configure_states(&mut self) {
-        let (c, voice) = (&self.rules, self.options.voice);
+        let (c, voice, hands, volume) = (&self.rules, self.options.voice, &self.hands, self.env.volume);
         let set = |s: &mut SaveState| {
             s.rules.configure(c);
             s.rules.settle(&mut s.save);
             s.voice = voice;
+            s.signs = Signs::of(&s.rules, hands, volume);
         };
         match &mut self.stage {
             Stage::Title(t) => {

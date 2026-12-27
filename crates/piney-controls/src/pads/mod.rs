@@ -195,6 +195,19 @@ impl Pads {
         self.chosen.map_or(Buttons::NONE, |c| c.input.tapped)
     }
 
+    /// Whether there is a pad to read, as of the last poll.
+    pub fn any(&self) -> bool {
+        self.chosen.is_some()
+    }
+
+    /// Whether the read pad has a button held or a stick pushed well out: one
+    /// that only drifts does not count.
+    pub fn in_use(&self) -> bool {
+        self.chosen.is_some_and(|c| {
+            !c.input.buttons.is_empty() || !c.input.tapped.is_empty() || c.input.axes.iter().any(|a| a.abs() > 0.5)
+        })
+    }
+
     /// gilrs's events drained, its connections noted, its pads' readings.
     fn gilrs_seen(&mut self) -> Vec<Seen> {
         let Some(gilrs) = &mut self.gilrs else { return Vec::new() };

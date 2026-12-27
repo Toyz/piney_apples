@@ -21,6 +21,7 @@ use crate::placing;
 use crate::questions::Known;
 use crate::room::Room;
 use crate::rules;
+use crate::signs;
 use crate::sounds;
 
 /// How many actions a call may ask for.
@@ -93,7 +94,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 80] = [
+pub(crate) const FUNCTIONS: [Function; 81] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -113,6 +114,7 @@ pub(crate) const FUNCTIONS: [Function; 80] = [
     Function { name: "play_music", takes: 1, place: false, action: sounds::play_music },
     Function { name: "play_sound", takes: 1, place: false, action: sounds::play_sound },
     Function { name: "stop_sound", takes: 1, place: false, action: |v| of(v).map(|(name,)| Action::StopSound(name)) },
+    Function { name: "show_button", takes: 2, place: false, action: signs::show_button },
     Function { name: "make_area", takes: 1, place: false, action: areas::make },
     Function { name: "foes", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Foes(rows)) },
     Function { name: "instead", takes: 2, place: false, action: |v| of(v).map(Action::Instead) },
@@ -407,6 +409,7 @@ mod tests {
     use piney_rules::menu::{Menu, Page};
     use piney_rules::put::{Errand, Monster, Person, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
+    use piney_rules::sign::Shown;
     use piney_rules::sound::{Sound, Source, Tune};
     use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
@@ -454,6 +457,7 @@ mod tests {
             Action::PlayMusic(_) => "play_music",
             Action::PlaySound(_) => "play_sound",
             Action::StopSound(_) => "stop_sound",
+            Action::ShowButton(..) => "show_button",
             Action::GiveExperience { .. } => "give_experience",
             Action::GiveAddress(_) => "give_address",
             Action::Join(_) => "join",
@@ -566,6 +570,8 @@ mod tests {
         let bell = Sound { what: Source::Own("bell".into()), volume: 100, from: None, reach: 3000, loops: false };
         assert_eq!(does("play_sound", json!(["bell"])), Ok(Action::PlaySound(bell)));
         assert_eq!(does("stop_sound", json!(["bell"])), Ok(Action::StopSound("bell".into())));
+        let key = Shown { key: true, ..Shown::default() };
+        assert_eq!(does("show_button", json!(["Cross", { "key": true }])), Ok(Action::ShowButton(Button::Cross, key)));
         assert_eq!(does("give_experience", json!([2, 1500])), Ok(Action::GiveExperience { member: 2, by: 1500 }));
         assert_eq!(does("give_address", json!([5])), Ok(Action::GiveAddress(5)));
         assert_eq!(does("join", json!([5])), Ok(Action::Join(5)));

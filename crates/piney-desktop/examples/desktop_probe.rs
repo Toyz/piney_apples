@@ -336,7 +336,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut acces = Accessory::new(&assets)?;
     let mut audio = Audio::new(&assets, &save)?;
     let mut msg = MsgWindow::of(assets.volume);
-    let msg_names = Names { name: b"Kite".to_vec(), real: Vec::new() };
+    let msg_names = Names { name: b"Kite".to_vec(), real: Vec::new(), ..Names::default() };
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
     while let Some(line) = lines.next() {

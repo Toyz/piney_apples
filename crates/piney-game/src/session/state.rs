@@ -279,6 +279,7 @@ impl Session {
             hud: _,
             wide: _,
             rules: _,
+            hands: _,
             rule_lines: _,
             looks: _,
             looks_asked: _,

@@ -129,6 +129,10 @@ struct App {
     keyboard: piney_controls::Keyboard,
     /// The gamepads, gilrs's and our HID reader's as one ([`piney_controls::read`]).
     pads: piney_controls::Pads,
+    /// The keys and which of the two is played with, for the rules' signs of
+    /// buttons; whether anything has been pressed yet.
+    hands: piney_rules::sign::Hands,
+    hands_seen: bool,
     /// The mouse as the camera, and the player's sensitivity settings.
     mouse_camera: piney_controls::MouseCamera,
     tuning: piney_controls::Tuning,
@@ -859,6 +863,7 @@ impl App {
                 &self.tuning,
                 logging.then_some(&mut line),
             );
+            extra::hands::see(&mut self.hands, &mut self.hands_seen, &self.keyboard, &self.pads);
             for n in self.pads.take_notes() {
                 tracing::info!("{n}");
             }
@@ -945,6 +950,7 @@ impl App {
                     )
                 });
             }
+            self.mode.set_hands(&self.hands);
             let frame = self.mode.step(&self.pad);
             self.keep_rules();
             if let Some(renderer) = &mut self.renderer {
@@ -2277,6 +2283,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         renderer.set_pictures(render::pictures(&display, true));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
+        mode.set_hands(&extra::hands::of(&settings::keys::bindings(&run)));
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {
@@ -2586,6 +2593,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         win: None,
         display: event_loop.owned_display_handle(),
         instance: None,
+        hands: extra::hands::of(&bindings),
+        hands_seen: false,
         keyboard: piney_controls::Keyboard::new(bindings),
         pads,
         mouse_camera,

@@ -7,6 +7,7 @@
 //! `mailOrderList`, `webnewsList`, `assignPADok` / `assignPADcancel` and
 //! `parodyFlag` (their offsets are in docs/formats/save.md).
 
+use crate::draw::signs::Signs as ButtonSigns;
 use crate::draw::statics::{AmbientStatics, ExeStatics, MoveTex};
 use piney_data::operate;
 pub use piney_data::save::{InitText, MAIL_SLOTS, MAX_WAVE_NUM, ORIGINAL_WALL_1, SaveData, offset};
@@ -84,6 +85,10 @@ pub struct SaveState {
     /// save's own Voiceover option (None: the save's).
     #[serde(default)]
     pub voice: Option<bool>,
+    /// Not the game's: what the rules have the pad's buttons shown as, told
+    /// before each frame ([`ButtonSigns::of`]).
+    #[serde(skip)]
+    pub signs: ButtonSigns,
 }
 
 /// What the game keeps in main's own image and bss (its generators and
@@ -186,6 +191,7 @@ impl SaveState {
             gcmn: GcmnData::FILE,
             rules: Default::default(),
             voice: None,
+            signs: ButtonSigns::default(),
         }
     }
 
@@ -251,9 +257,13 @@ impl SaveState {
         self.save.parody()
     }
 
-    /// `#0` and `#1`.
+    /// `#0` and `#1`, and what the buttons' signs are written as.
     pub fn names(&self) -> crate::draw::kanji::Names {
-        crate::draw::kanji::Names { name: self.save.name().to_vec(), real: self.save.real_name().to_vec() }
+        crate::draw::kanji::Names {
+            name: self.save.name().to_vec(),
+            real: self.save.real_name().to_vec(),
+            signs: self.signs.clone(),
+        }
     }
 
     pub fn mail(&self, n: usize) -> MailState {

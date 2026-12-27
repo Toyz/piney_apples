@@ -32,6 +32,7 @@ use crate::assets::{FONT_FILE, read_fonts};
 use crate::draw::anm::Ctx;
 use crate::draw::cursor::bar_fade;
 use crate::draw::kanji::{Fonts, Kanji, Kt, Names};
+use crate::draw::own;
 use crate::draw::sprite::Sprite;
 use crate::draw::view::{LayerView, View};
 use crate::eef;
@@ -1356,7 +1357,7 @@ impl NameEntry {
         let bars = (state.save.i16(spc + SPC_MAX_HP), state.save.i16(spc + SPC_MAX_SP));
         self.draw_cur(&mut ctx);
         self.kanji_draw(&mut ctx, &names);
-        self.draw_window(&mut ctx, bars, count);
+        self.draw_window(&mut ctx, &names, bars, count);
         ctx.finish()
     }
 
@@ -1673,7 +1674,7 @@ impl NameEntry {
     /// `DrawWindow` (0x00415ed0): the windows of the screen, the frame round
     /// the name being entered and the face panel, then the two window
     /// sprites sent.
-    fn draw_window(&mut self, ctx: &mut Ctx, bars: (i16, i16), count: u32) {
+    fn draw_window(&mut self, ctx: &mut Ctx, names: &Names, bars: (i16, i16), count: u32) {
         let view = self.view;
         self.windows.grid(grid::TYPE_1);
         self.waku.grid(grid::TYPE_1);
@@ -1713,10 +1714,17 @@ impl NameEntry {
                 w.square(27, 2, &view);
                 if region::japan(l.volume) && !l.kanji.open {
                     let (x, y) = pos::MODE;
-                    w.at(fi(x - 20), fi(y - 7));
-                    w.shoulder_button(frame::Shoulder::L1, count, &view);
-                    w.at(fi(x + 384), fi(y - 7));
-                    w.shoulder_button(frame::Shoulder::R1, count, &view);
+                    for (button, x) in [(frame::Shoulder::L1, x - 20), (frame::Shoulder::R1, x + 384)] {
+                        // Not the game's: it as a rule has it.
+                        if let Some(sign) = names.signs.get(button.of_the_pad()) {
+                            let on = own::On { layer: LAYER, view: &view, at: [fi(x), fi(y - 7)], half: 16.0 };
+                            let looks = (frame::pulse(count), l.alphas.windows.clamp(0, 128) as u8);
+                            own::button(ctx, &self.fonts, names, sign, on, looks);
+                            continue;
+                        }
+                        w.at(fi(x), fi(y - 7));
+                        w.shoulder_button(button, count, &view);
+                    }
                 }
                 let k = &mut self.waku;
                 k.grid(grid::WAKU);

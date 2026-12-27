@@ -26,6 +26,7 @@ pub mod put;
 pub mod screen;
 mod setting;
 pub mod sidecar;
+pub mod sign;
 pub mod sound;
 
 use std::collections::BTreeMap;

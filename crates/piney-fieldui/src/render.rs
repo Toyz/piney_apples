@@ -5,16 +5,19 @@
 //! Every send goes to the front of the layer (`ccSprite::SendPacket`
 //! prepends), so the last sent is drawn first.
 
+use std::borrow::Cow;
+
 use piney_data::archive::Archive;
 use piney_data::names;
 use piney_desktop::draw::anm::Ctx as DrawCtx;
 use piney_desktop::draw::anm::TextRun;
 use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
+use piney_desktop::draw::own;
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::{LayerView, View};
 use piney_desktop::event::message::{MENU_LAYER, WindowTexture, menu_view};
-use piney_render::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, Vertex};
-use piney_rules::screen::{Part, Picture};
+use piney_render::{Frame, TexRef};
+use piney_rules::hook::Button;
 
 use crate::ctrl::Draw;
 use crate::spr::{Obj, Packet};
@@ -196,40 +199,35 @@ fn send_flipped(s: &Sprite, packets: &[Packet], view: &LayerView, ctx: &mut Draw
     ctx.layers.prepend(MENU_LAYER, group);
 }
 
-/// Not the game's: a box of one colour.
-fn flat([x, y]: [f32; 2], [w, h]: [f32; 2], rgba: [u8; 4], view: &LayerView) -> Cmd {
-    let corner = |(x, y)| {
-        let (x, y) = view.apply(x, y);
-        let (x, y) = LayerView::pixel(x, y);
-        Vertex { x, y, z: 0, u: 0.0, v: 0.0, rgba: Rgba(rgba) }
-    };
-    let mut state = DrawState::sprite(Blend::MIX, None);
-    state.scissor = view.scissor;
-    let verts = [(x, y), (x, y + h), (x + w, y), (x + w, y + h)].map(corner).to_vec();
-    Cmd::Prim(Prim { kind: PrimKind::Strip, gouraud: false, state, verts })
-}
-
-/// Not the game's: a mod's own picture as a sprite of one cell, turned about
-/// its middle.
-fn picture(p: &Picture, [x, y]: [f32; 2], [w, h]: [f32; 2], rgba: [u8; 4]) -> Sprite {
-    /// What a picture drawn whole is counted as, whatever it is.
-    const WHOLE: Part = Part { of: [256; 2], at: [0; 2], size: [256; 2] };
-    let sized = |v: i32| v.clamp(1, 1 << 14);
-    let part = p.part.unwrap_or(WHOLE);
-    let [across, down] = part.of.map(sized);
-    let tex = TexRef::Picture { name: p.name.clone(), width: across as u16, height: down as u16 };
-    let mut s = Sprite::mask(MENU_LAYER, tex, down, 1);
-    s.colour = rgba;
-    (s.dx, s.dy, s.sx, s.sy) = (x, y, w, h);
-    let [left, top] = [part.at[0].clamp(0, across), part.at[1].clamp(0, down)];
-    (s.wu, s.wv) = (left * 16, top * 16);
-    (s.su, s.sv) = (part.size[0].clamp(0, across - left), part.size[1].clamp(0, down - top));
-    if p.turn % 360 != 0 {
-        (s.cx, s.cy) = (-w / 2.0, -h / 2.0);
-        (s.dx, s.dy) = (x + w / 2.0, y + h / 2.0);
-        s.rot = Some(-((p.turn % 360) as f32).to_radians());
+/// Not the game's: the buttons among `packets` a rule shows as something
+/// else drawn so, and the packets left. The two halves of a shoulder button
+/// stand about one place.
+fn signed<'a>(
+    ctx: &mut DrawCtx,
+    fonts: &Fonts,
+    names: &Names,
+    packets: &'a [Packet],
+    view: &LayerView,
+) -> Cow<'a, [Packet]> {
+    let sign = |p: &Packet| p.button.and_then(|b| names.signs.get(b));
+    if !packets.iter().any(|p| sign(p).is_some()) {
+        return packets.into();
     }
-    s
+    let mut drawn = None;
+    let mut left = Vec::with_capacity(packets.len());
+    for p in packets {
+        let Some(own) = sign(p) else {
+            left.push(p.clone());
+            continue;
+        };
+        if drawn.replace((p.button, p.dx, p.dy)) != Some((p.button, p.dx, p.dy)) {
+            let half =
+                if matches!(p.button, Some(Button::L1 | Button::L2 | Button::R1 | Button::R2)) { 16.0 } else { 8.0 };
+            let on = own::On { layer: layer(p.obj), view, at: [p.dx, p.dy], half };
+            own::button(ctx, fonts, names, own, on, (p.sx / 16.0, p.rgba[3]));
+        }
+    }
+    left.into()
 }
 
 /// Not the game's: how large the HUD is ([`crate::FieldUi::hud_scale`]) and
@@ -268,6 +266,7 @@ pub fn draw(
                 let mut s = Sprite::mask(layer(first.obj), tex.tex.clone(), tex.tex_h, 4096);
                 s.alpha_blend = blend(first.obj);
                 let view = view_of(first.obj, &view);
+                let packets = &*signed(ctx, fonts, names, packets, &view);
                 if packets.iter().any(|p| p.flip_v) {
                     send_flipped(&s, packets, &view, ctx, hud);
                     continue;
@@ -290,9 +289,9 @@ pub fn draw(
                     a.draw_on(ctx, l, &v);
                 }
             }
-            Draw::Flat { at, size, rgba } => ctx.layers.prepend(MENU_LAYER, vec![flat(*at, *size, *rgba, &view)]),
+            Draw::Flat { at, size, rgba } => ctx.layers.prepend(MENU_LAYER, vec![own::flat(*at, *size, *rgba, &view)]),
             Draw::Picture { at, size, rgba, picture: p } => {
-                let mut s = picture(p, *at, *size, *rgba);
+                let mut s = own::picture(MENU_LAYER, p, *at, *size, *rgba);
                 s.make_packet(0, &view);
                 s.send(&mut ctx.layers);
             }

@@ -2,7 +2,7 @@
 //! ([`console`]), the pad log ([`padlog`]), save states ([`states`]),
 //! rewind ([`rewind`]), fast-forward ([`fast`]) and the redraw's catch-up
 //! ([`catch_up`]), the disc's timing ([`dvd`]), fullscreen ([`fullscreen`]),
-//! the quit prompt ([`quit`]), the port's messages ([`logging`]), animated
+//! the quit prompt ([`quit`]), the player's controls ([`hands`]), the port's messages ([`logging`]), animated
 //! shots ([`webp`]), the textures as pictures ([`export`]), the sounds as
 //! recordings ([`sounds`]), the texts and the tables as files ([`texts`],
 //! [`tables`]) and the achievements ([`earned`]).
@@ -15,6 +15,7 @@ pub mod earned;
 pub mod export;
 pub mod fast;
 pub mod fullscreen;
+pub mod hands;
 pub mod logging;
 pub mod padlog;
 pub mod po;

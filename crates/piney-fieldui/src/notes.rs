@@ -9,6 +9,7 @@ use piney_data::tables::kanji;
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::written::{own_line, own_words};
 use piney_desktop::draw::kanji::{Kt, dec2sjis, str_width};
+use piney_desktop::draw::own;
 use piney_rules::Note;
 use piney_rules::hook::Button;
 
@@ -17,7 +18,7 @@ use crate::ctrl::{Ctx, Draw, MenuCtrl};
 use crate::menus::shop::icon_up;
 use crate::names::Names;
 use crate::spr::{Grid, Obj, Spr};
-use crate::window::disp_button;
+use crate::window::{BUTTONS, disp_button};
 
 /// How long a line stands, and how long it takes to come and to go.
 const FRAMES: i16 = 120;
@@ -38,7 +39,8 @@ const RIGHT: i32 = 500;
 const END: i32 = 8;
 const ICON: i32 = 18;
 /// What a button's picture takes with its gap.
-const BUTTON: i32 = 20;
+const BUTTON: i32 = 16 + GAP;
+const GAP: i32 = 4;
 /// The widest a text may be: a longer one goes on in the next line.
 const WIDEST: i32 = 320;
 /// `ccSpriteColorTable` rows: the party's balloons, and their text.
@@ -50,7 +52,8 @@ const COL_GREY: usize = 0;
 /// A line that is up.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Line {
-    button: Option<Button>,
+    /// An offer's, and what its picture takes with the gap.
+    button: Option<(Button, i32)>,
     pub icon: Option<i32>,
     pub text: Vec<u8>,
     width: i32,
@@ -153,8 +156,10 @@ fn offered(menu: i16, x: &mut Ctx, press: Button, what: &Note) -> Line {
     if !at_hand {
         line.rgb = row(COL_GREY);
     }
+    let names = x.save.names();
+    let sign = names.signs.get(press).map(|own| own::wide(x.fonts, &names, own).ceil() as i32 + GAP);
     // Neither coming nor going.
-    Line { button: Some(press), left: FRAMES - COMES, ..line }
+    Line { button: Some((press, sign.unwrap_or(BUTTON))), left: FRAMES - COMES, ..line }
 }
 
 fn written(menu: i16, x: &mut Ctx, note: &Note) -> Line {
@@ -220,15 +225,15 @@ fn draw(draws: &mut Vec<Draw>, volume: Volume, line: &Line, (right, y): (i32, i3
         s.make_packet(icon);
         draws.push(Draw::Send(s.take()));
     }
-    if let Some(button) = line.button {
-        left -= BUTTON;
+    if let Some((button, wide)) = line.button {
+        left -= wide;
         // Its picture, at the size it has at rest: at the top of its pulse.
         const REST: u32 = 24;
         let mut s = Spr::new(volume, Obj::MenuWindow, 2);
         s.set_alpha(share(128));
-        s.dx = (left + 8) as f32;
+        s.dx = (left + wide - GAP - 8) as f32;
         s.dy = (y + HEIGHT / 2) as f32;
-        disp_button(&mut s, picture(button), REST, 1);
+        disp_button(&mut s, BUTTONS.iter().position(|&b| b == button).unwrap_or(0) as i32, REST, 1);
         draws.push(Draw::Send(s.take()));
     }
     let mut w = window(volume);
@@ -244,20 +249,6 @@ fn draw(draws: &mut Vec<Draw>, volume: Volume, line: &Line, (right, y): (i32, i3
         }
     }
     draws.push(Draw::Send(w.take()));
-}
-
-/// `DispButton`'s picture of a button.
-fn picture(b: Button) -> i32 {
-    match b {
-        Button::Circle => 0,
-        Button::Triangle => 1,
-        Button::Square => 2,
-        Button::Cross => 3,
-        Button::L1 => 4,
-        Button::L2 => 5,
-        Button::R1 => 6,
-        Button::R2 => 7,
-    }
 }
 
 #[cfg(test)]

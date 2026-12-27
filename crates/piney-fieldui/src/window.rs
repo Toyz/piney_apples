@@ -9,6 +9,7 @@
 
 use piney_desktop::draw::cursor::bar_fade;
 use piney_desktop::eef::{add, div, from_int, mul, sub};
+use piney_rules::hook::Button;
 
 use crate::spr::Grid;
 use crate::spr::Spr;
@@ -351,6 +352,10 @@ pub fn disp_square_tag(s: &mut Spr, w: i32, h: i32, n: i32, m: i32, sn: i32) {
     disp_line(s, 2, 0, &row(BOTTOM, w));
 }
 
+/// The buttons [`disp_button`] has a picture of, by its number.
+pub const BUTTONS: [Button; 8] =
+    [Button::Circle, Button::Triangle, Button::Square, Button::Cross, Button::L1, Button::L2, Button::R1, Button::R2];
+
 /// `DispButton(bn)` (0x001b9ca0): a pad button's picture at (dx, dy),
 /// pulsing with `ccSys.count`: scale `1 + (128 - b) / 300`, b rising from
 /// 16 to 128 and back over 48 frames (24 at frame rate 2).
@@ -363,6 +368,7 @@ pub fn disp_button(s: &mut Spr, bn: i32, count: u32, frame_rate: u32) {
     let b = piney_desktop::eef::to_int(add(16.0, div(mul(112.0, t), half)));
     let scale = add(div(sub(128.0, from_int(b)), 300.0), 1.0);
     let (x, y) = (s.dx, s.dy);
+    s.button = BUTTONS.get(bn as usize).copied();
     let cell = |s: &mut Spr, ty: i32, cx: f32, cy: f32, code: i32| {
         s.dx = x;
         s.dy = y;
@@ -386,6 +392,7 @@ pub fn disp_button(s: &mut Spr, bn: i32, count: u32, frame_rate: u32) {
         10..=13 => cell(s, 1, -7.0, -8.0, 24 + (bn - 10)),
         _ => {}
     }
+    s.button = None;
     s.cx = 0.0;
     s.cy = 0.0;
 }

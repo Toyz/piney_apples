@@ -8,11 +8,12 @@ use piney_data::save::{SaveData, bag, by_id, offset};
 use piney_data::store::has_tables;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::hook::{
-    AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, FightEnded, ItemUsed, MailRead, Map, MapDrawn,
-    Mark, Member, MenuAnswered, Object, Place, ScreenDrawn, Seen, Target, Thing,
+    AreaKey, Arrived, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightEnded, ItemUsed, MailRead,
+    Map, MapDrawn, Mark, Member, MenuAnswered, Object, Place, ScreenDrawn, Seen, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::screen::{Figure, Piece};
+use piney_rules::sign::{Hands, Used};
 use piney_rules::{Action, Book, Config, Deed, Hook, HookKind, Note, Stat, Volume};
 use serde_json::{Value, json};
 
@@ -483,13 +484,15 @@ fn the_page_has_every_hook_and_function() {
 }
 
 /// The first script on the pages about music and about the air does what they
-/// say it does, on a dungeon's floor and nowhere else.
+/// say it does, on a dungeon's floor and nowhere else; the one about buttons
+/// while the keyboard is played with.
 #[test]
 fn the_pages_scripts_work() {
     let f = Folder::new();
     let first = |page: &'static str| page.split("```lua\n").nth(1).unwrap().split("```").next().unwrap();
     f.rule("page_music", "lua", first(include_str!("../../../docs/port/music.md")))
         .rule("page_air", "lua", first(include_str!("../../../docs/port/air.md")))
+        .rule("page_buttons", "lua", first(include_str!("../../../docs/port/buttons.md")))
         .sound();
     for (at, does) in [(Place::Floor { area: AREA, dungeon: 0, floor: 1 }, true), (Place::Field { area: AREA }, false)]
     {
@@ -500,6 +503,13 @@ fn the_pages_scripts_work() {
             book
         });
         assert_eq!((music.tune().battle.is_some(), air.air().has_fog()), (does, does), "{at:?}");
+    }
+    let mut buttons = book("page_buttons", &[]);
+    told(&mut buttons, &Hook::Draw(Draw { stage: Stage::Title }));
+    for used in [Used::Keyboard, Used::Pad] {
+        let hands = Hands { used, ..Hands::default() };
+        let keys = Button::ALL.map(|b| buttons.sign(b, &hands).is_some_and(|shown| shown.key));
+        assert_eq!(keys, [used == Used::Keyboard; 8]);
     }
 }
 

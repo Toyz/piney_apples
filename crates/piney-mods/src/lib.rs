@@ -28,6 +28,7 @@ mod room;
 mod rules;
 mod script;
 mod shipped;
+mod signs;
 mod sounds;
 mod switches;
 mod tables;

@@ -151,7 +151,7 @@ impl Subtitles {
             volume,
             records,
             volume.region() == Region::Japan || save.u8(offset::STR_WIN_MODE) != 0,
-            Names { name: save.name().to_vec(), real: save.real_name().to_vec() },
+            Names { name: save.name().to_vec(), real: save.real_name().to_vec(), ..Names::default() },
         )))
     }
 

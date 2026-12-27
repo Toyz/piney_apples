@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-822 entries: audio 66, battle 216, build 81, content 17, decomp 48, disc 10, engine 97, format 24, iop 4, render 176, save 42, script 94, test 333, tooling 106, ui 191, video 21, volumes 170, world 248. 242 entries still have open questions - [listed below](#still-open).
+823 entries: audio 66, battle 216, build 81, content 17, decomp 48, disc 10, engine 97, format 24, iop 4, render 176, save 42, script 95, test 333, tooling 106, ui 192, video 21, volumes 170, world 248. 243 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -834,9 +834,11 @@ The [reference](docs/README.md) says what is true now.
 | 820 | [What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) | 2026-12-27 | battle, world, script |
 | 821 | [A mod's music and air through a dungeon's doors, and nothing said without a mod](worklog/0821-a-mod-s-music-and-air-through-a-dungeon-s-doors-and-nothing.md) | 2026-12-27 | audio, world, script |
 | 822 | [Foes, skills and equipment a mod adds to the tables, each like one of the game's](worklog/0822-foes-skills-and-equipment-a-mod-adds-to-the-tables-each.md) | 2026-12-27 | battle, script, format |
+| 823 | [What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) | 2026-12-27 | ui, script |
 
 ## Still open
 
+- [823. What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) - whether players want the caps in the look of the game's own buttons rather than a key's
 - [820. What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) - whether a foe that backs off and is wedged between others should give up after a time on Japan's Vol.
 - [819. The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) - whether players want a mod's shop to buy from Kite as well, which the game's Sell page would do
 - [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
