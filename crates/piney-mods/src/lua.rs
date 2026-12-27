@@ -1,8 +1,10 @@
 //! Scripts in Lua: Luau, which can stop a script at every loop and call and
 //! whose tables keep one order from run to run. A rule has an interpreter of
 //! its own; each call runs the script anew in an empty environment over the
-//! read-only libraries, so what it sets is gone afterwards.
+//! read-only libraries, so what it sets is gone afterwards. So does each
+//! module it requires, once a call.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -11,6 +13,7 @@ use mlua::{Function, Lua, LuaOptions, StdLib, Table, VmState};
 use serde_json::{Map, Value};
 
 use crate::actions::{FUNCTIONS, Noted};
+use crate::files::Files;
 use crate::questions::{Known, QUESTIONS};
 use crate::room::Room;
 use crate::script::{Compiled, Done, STEPS};
@@ -28,8 +31,8 @@ struct Script {
     lua: Lua,
     /// The script itself, which defines its functions.
     chunk: Function,
-    /// What a call's environment falls back on: the libraries.
-    libraries: Table,
+    /// The mod's files, to look in first.
+    files: Arc<Files>,
     functions: Vec<String>,
     noted: Noted,
     steps: Arc<AtomicU32>,
@@ -37,7 +40,32 @@ struct Script {
     turn: Mutex<()>,
 }
 
-pub(crate) fn compile(rule: &'static str, file: &str, text: &str, this: &Value) -> Result<Box<dyn Compiled>, String> {
+/// What an interpreter keeps of the modules and data its script has asked for.
+struct Modules {
+    /// The mod the rule is of.
+    root: Arc<Files>,
+    /// What an environment falls back on: the libraries.
+    libraries: Table,
+    /// Each module, compiled at the first call that wants it.
+    chunks: HashMap<String, Function>,
+    /// Each file of data, read-only: the same table for every call.
+    data: HashMap<String, mlua::Value>,
+    /// What each module gave in the call under way; None while it runs.
+    given: HashMap<String, Option<mlua::Value>>,
+    /// The call's `this`.
+    this: mlua::Value,
+}
+
+/// The endings `require` tries.
+const LUA: [&str; 2] = ["lua", "luau"];
+
+pub(crate) fn compile(
+    rule: &'static str,
+    files: &Arc<Files>,
+    file: &str,
+    text: &str,
+    this: &Value,
+) -> Result<Box<dyn Compiled>, String> {
     let noted = Noted::default();
     let made = || -> mlua::Result<Script> {
         let lua = Lua::new_with(
@@ -56,22 +84,23 @@ pub(crate) fn compile(rule: &'static str, file: &str, text: &str, this: &Value) 
         });
         open(&lua, rule, &noted)?;
         lua.sandbox(true)?;
-        let placed = |e| match e {
-            mlua::Error::SyntaxError { message, .. } => {
-                mlua::Error::runtime(format!("{file}:{}", message.trim_start_matches(':')))
-            }
-            e => e,
-        };
-        let code = Compiler::new().compile(text).map_err(placed)?;
-        let chunk = lua.load(code).set_mode(ChunkMode::Binary).set_name(format!("={file}")).into_function()?;
+        let chunk = chunk(&lua, file, text)?;
         let libraries = lua.create_table()?;
         libraries.raw_set("__index", lua.globals())?;
         libraries.raw_set("__metatable", false)?;
         libraries.set_readonly(true);
+        lua.set_app_data(Modules {
+            root: files.clone(),
+            libraries,
+            chunks: HashMap::new(),
+            data: HashMap::new(),
+            given: HashMap::new(),
+            this: mlua::Value::Nil,
+        });
         let mut script = Script {
             lua,
             chunk,
-            libraries,
+            files: files.clone(),
             functions: Vec::new(),
             noted: noted.clone(),
             steps,
@@ -89,6 +118,89 @@ pub(crate) fn compile(rule: &'static str, file: &str, text: &str, this: &Value) 
     let script = made().map_err(|e| said(&e))?;
     script.noted.take();
     Ok(Box::new(script))
+}
+
+/// The code `text` of the file `name`, a function of its own.
+fn chunk(lua: &Lua, name: &str, text: &str) -> mlua::Result<Function> {
+    let code = Compiler::new().compile(text).map_err(|e| match e {
+        mlua::Error::SyntaxError { message, .. } => {
+            mlua::Error::runtime(format!("{name}:{}", message.trim_start_matches(':')))
+        }
+        e => e,
+    })?;
+    lua.load(code).set_mode(ChunkMode::Binary).set_name(format!("={name}")).into_function()
+}
+
+/// An environment with nothing set in it but `this` and the ways to `files`,
+/// the files of the mod whose script it is for.
+fn environment(lua: &Lua, files: &Arc<Files>, this: mlua::Value) -> mlua::Result<Table> {
+    let env = lua.create_table()?;
+    env.set_metatable(Some(modules(lua).libraries.clone()))?;
+    env.raw_set("this", this)?;
+    let of = files.clone();
+    env.raw_set("require", lua.create_function(move |lua, name: String| require(lua, &of, &name))?)?;
+    let of = files.clone();
+    env.raw_set("read", lua.create_function(move |lua, name: String| read(lua, &of, &name))?)?;
+    Ok(env)
+}
+
+fn modules(lua: &Lua) -> mlua::AppDataRefMut<'_, Modules> {
+    lua.app_data_mut::<Modules>().expect("set as the interpreter is made")
+}
+
+/// What the module `name` of `files` gives back, run once a call.
+fn require(lua: &Lua, files: &Arc<Files>, name: &str) -> mlua::Result<mlua::Value> {
+    let root = modules(lua).root.clone();
+    let found = files.find(&root, name, &LUA).map_err(mlua::Error::runtime)?;
+    let had = modules(lua).given.insert(found.name.clone(), None);
+    match had {
+        Some(Some(given)) => {
+            modules(lua).given.insert(found.name, Some(given.clone()));
+            return Ok(given);
+        }
+        Some(None) => return Err(mlua::Error::runtime(format!("{} requires itself", found.name))),
+        None => {}
+    }
+    let known = modules(lua).chunks.get(&found.name).cloned();
+    let code = match known {
+        Some(code) => code,
+        None => {
+            let code = chunk(lua, &found.name, found.text())?;
+            modules(lua).chunks.insert(found.name.clone(), code.clone());
+            code
+        }
+    };
+    let this = modules(lua).this.clone();
+    code.set_environment(environment(lua, found.of, this)?)?;
+    let given = code.call::<mlua::Value>(())?;
+    if given.is_nil() {
+        return Err(mlua::Error::runtime(format!("{} gives nothing back: a module ends with return", found.name)));
+    }
+    modules(lua).given.insert(found.name, Some(given.clone()));
+    Ok(given)
+}
+
+/// What the file of data `name` says, not to be changed: it is there for the
+/// calls to come too.
+fn read(lua: &Lua, files: &Arc<Files>, name: &str) -> mlua::Result<mlua::Value> {
+    let root = modules(lua).root.clone();
+    let (name, data) = files.data(&root, name).map_err(mlua::Error::runtime)?;
+    if let Some(had) = modules(lua).data.get(&name) {
+        return Ok(had.clone());
+    }
+    let made = plain(lua, data)?;
+    freeze(&made)?;
+    modules(lua).data.insert(name, made.clone());
+    Ok(made)
+}
+
+fn freeze(v: &mlua::Value) -> mlua::Result<()> {
+    let mlua::Value::Table(t) = v else { return Ok(()) };
+    for pair in t.pairs::<mlua::Value, mlua::Value>() {
+        freeze(&pair?.1)?;
+    }
+    t.set_readonly(true);
+    Ok(())
 }
 
 /// The script's own functions and `print` put beside the libraries, and what
@@ -144,9 +256,13 @@ impl Script {
     /// it leaves its functions in.
     fn run(&self, this: &Value) -> mlua::Result<Table> {
         self.steps.store(0, Ordering::Relaxed);
-        let env = self.lua.create_table()?;
-        env.set_metatable(Some(self.libraries.clone()))?;
-        env.raw_set("this", plain(&self.lua, this)?)?;
+        let this = plain(&self.lua, this)?;
+        {
+            let mut modules = modules(&self.lua);
+            modules.given.clear();
+            modules.this = this.clone();
+        }
+        let env = environment(&self.lua, &self.files, this)?;
         self.chunk.set_environment(env.clone())?;
         self.chunk.call::<()>(())?;
         Ok(env)

@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, loaded, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805
+covers: crates/piney-mods (load, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806
 ---
 
 # Mods
@@ -63,7 +63,8 @@ copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail) **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
-the right place, and what is given for it).
+the right place, and what is given for it: a mod of several files, whose quests are
+a list in one of them).
 
 ## The manifest
 
@@ -74,13 +75,16 @@ of the pen is told.
 | --- | --- |
 | `api` | `1`: what this page describes. A mod for a later one is refused |
 | `name` | the mod's |
+| `id` | what other mods call it: letters, digits, `-` and `_`. Its folder's name if left out |
+| `needs` | the ids of the mods it does not work without, `["words-library"]`. It is loaded after them, and not at all without them |
+| `after` | the ids of those it is loaded after where they are there |
 | `version`, `author`, `about` | shown over its rules; may be left out |
 
 A folder `textures` beside it holds the mod's pictures
 ([textures.md](textures.md)), a folder `sounds` its recordings
 ([sounds.md](sounds.md)), a folder `text` its translations
 ([text.md](text.md)). A mod has one `[[rule]]` or more, or none if it has
-one of those folders:
+one of those folders, or scripts for other mods to use:
 
 | in a `[[rule]]` | |
 | --- | --- |
@@ -143,9 +147,65 @@ what the rule remembers stays as it was; why is in the log, once
 | a constant for all functions | `local ORB = 2` at the top | `const ORB = 2;` at the top, then `global::ORB` |
 | a name a table does not have | `nil` | a fault |
 
-In Lua `io`, `os`, `require`, `load`, `coroutine`, `math.random` and the like are not
-there; `string`, `table`, `math`, `bit32` and `utf8` are. In Rhai `import` and `eval`
-are not.
+In Lua `io`, `os`, `load`, `coroutine`, `math.random` and the like are not
+there; `string`, `table`, `math`, `bit32` and `utf8` are. In Rhai `eval` is
+not.
+
+## A mod of several files
+
+A script can be in **parts**. `lib/place.lua` in the mod's folder:
+
+```lua
+local place = {}
+function place.is_field(at) return at ~= nil and at.what == "Field" end
+return place
+```
+
+and in the rule's script, or in another part:
+
+```lua
+local place = require("lib/place")
+
+function item_used(e)
+    if place.is_field(e.at) then note("Outside, then.") end
+end
+```
+
+A file is named from the mod's folder on, its ending left out if you like. In Rhai it
+is `import "lib/place" as place;` at the top and `place::is_field(e.at)` in a
+function; what a part shares are its functions and its `export const`.
+
+**Data** goes in files of its own, `.toml`, `.json` or `.txt`: `read("foes.toml")` is
+what one says as a table or a list, a `.txt` as text. It cannot be changed: what is
+to be remembered goes in `this.saved`.
+
+```toml
+# foes.toml
+[[foe]]
+row = 12
+line = "It has seen you."
+```
+
+```lua
+local FOES = read("foes.toml").foe
+
+function foe_met(e)
+    for _, foe in FOES do
+        if e.foe.row == foe.row and not e.foe.boss then note(foe.line) end
+    end
+end
+```
+
+**Another mod's** files are there too, for a mod that has it among its `needs`:
+`require("@words-library/more")`, `read("@words-library/list.toml")`, by the other's
+`id`. So a mod can be nothing but parts for others.
+
+All of these files are read as the game starts, at most 1 MB each, 16 MB and 1000
+files to a mod. A file or a folder whose name begins with a dot is left alone.
+
+**To hand a mod to others**, pack its folder as a `.zip`. It goes into the mods folder
+as it is, without being unpacked by hand; the port does that itself, into
+`.unpacked` beside it, and again when the zip is replaced.
 
 ## The hooks
 
@@ -318,8 +378,8 @@ room for 137 mails in a save.
 
 ## Order, and what cannot be loaded
 
-Mods are read in the order of their folders' names, and a mod's rules in its
-manifest's. At a hook the bundled rules come first, then the mods' in that
+Mods are read in the order of their folders' names, each after those it `needs`
+or goes `after`, and a mod's rules in its manifest's. At a hook the bundled rules come first, then the mods' in that
 order; where two rules answer with the same action (a name's colour), the later
 one holds. To change the order, rename the folder: `10-colours`, `20-more-colours`.
 
@@ -327,8 +387,13 @@ A mod with anything wrong in it is not loaded at all, none of its rules. The
 Rules page says which and why, and so does the log: a line of the manifest, a line of
 the script, a rule whose id another has already.
 
-The settings of a mod that is taken away stay in `settings.toml`, and what it
-remembered stays with the save, for when it comes back. Its mails stay too.
+Each mod has a **switch** of its own on the Rules page. Off, nothing of it is loaded,
+its textures, sounds and texts neither, from the next start of a game on; those that
+need it are not loaded then either, and say so. Which are off is in the file `.off` in
+the mods folder.
+
+The settings of a mod that is taken away or switched off stay in `settings.toml`, and
+what it remembered stays with the save, for when it comes back. Its mails stay too.
 
 ## Trying one out
 
@@ -353,6 +418,9 @@ settings. A mod's rules are registered all or none (`register_all`).
   nothing more to do: the hooks are listed once, in `piney_rules::hook`.
 - **`actions.rs`** has a function for each `Action`; a new action without one
   does not build its test.
+- **`files.rs`** has the files of a mod its scripts may use, read once as it is loaded:
+  a script never touches the disk, and an answer cannot change while the program
+  runs. **`packed.rs`** unpacks a zip, whole or not at all, nothing outside its folder.
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
   copy of the save made for the call.
 - **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put

@@ -1,15 +1,20 @@
 //! Scripts in Rhai. Its functions see nothing outside them but `this` and,
 //! by `global::NAME`, the constants the script begins with.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rhai::module_resolvers::DummyModuleResolver;
 use rhai::packages::{Package, StandardPackage};
-use rhai::{AST, CallFnOptions, Dynamic, Engine, EvalAltResult, Scope};
+use rhai::{
+    AST, CallFnOptions, Dynamic, Engine, EvalAltResult, Module, ModuleResolver, NativeCallContext, Position, Scope,
+    Shared,
+};
 use serde_json::Value;
 
 use crate::actions::{self, FUNCTIONS, Noted};
+use crate::files::Files;
 use crate::questions::{Known, QUESTIONS};
 use crate::room::{Room, TEXT, VALUES};
 use crate::script::{Compiled, Done, STEPS};
@@ -41,11 +46,17 @@ struct Running {
 }
 
 /// `this` is a call's only: nothing of a script runs before one.
-pub(crate) fn compile(rule: &'static str, file: &str, text: &str, _this: &Value) -> Result<Box<dyn Compiled>, String> {
+pub(crate) fn compile(
+    rule: &'static str,
+    files: &Arc<Files>,
+    file: &str,
+    text: &str,
+    _this: &Value,
+) -> Result<Box<dyn Compiled>, String> {
     let ((calls, asked), (answer, answers)) = (channel::<Call>(), channel());
     let (tell, told) = channel();
-    let (file, text) = (file.to_string(), text.to_string());
-    let run = move || match Running::new(rule, file, &text) {
+    let (files, file, text) = (files.clone(), file.to_string(), text.to_string());
+    let run = move || match Running::new(rule, &files, file, &text) {
         Ok((script, functions)) => {
             let _ = tell.send(Ok(functions));
             while let Ok((name, view, this, known)) = asked.recv() {
@@ -76,10 +87,10 @@ impl Compiled for Script {
     }
 }
 
-fn engine(rule: &'static str, noted: &Noted) -> Engine {
+fn engine(rule: &'static str, files: &Arc<Files>, noted: &Noted) -> Engine {
     let mut e = Engine::new_raw();
     StandardPackage::new().register_into_engine(&mut e);
-    e.set_module_resolver(DummyModuleResolver::new());
+    e.set_module_resolver(Modules { root: files.clone(), made: RefCell::default() });
     e.disable_symbol("eval");
     e.set_strict_variables(true);
     e.set_fail_on_invalid_map_property(true);
@@ -97,6 +108,11 @@ fn engine(rule: &'static str, noted: &Noted) -> Engine {
     e.register_fn("sleep", |_: i64| no_wait());
     e.register_fn("sleep", |_: f64| no_wait());
     e.register_fn("coord", |bits: i64| f64::from(f32::from_bits(bits as u32)));
+    let root = files.clone();
+    e.register_fn("read", move |cx: NativeCallContext<'_>, name: &str| -> Result<Dynamic, Box<EvalAltResult>> {
+        let from = root.whose(cx.call_source().unwrap_or_default());
+        rhai::serde::to_dynamic(from.data(&root, name)?.1)
+    });
     for f in &FUNCTIONS {
         let noted = noted.clone();
         with(&mut e, f.name, f.takes, move |given| {
@@ -113,6 +129,45 @@ fn engine(rule: &'static str, noted: &Noted) -> Engine {
         });
     }
     e
+}
+
+/// The other scripts a script imports, by their places in the mod's folder.
+struct Modules {
+    root: Arc<Files>,
+    /// Each once made: its functions, and constants that stay as they are.
+    /// None while it is being made.
+    made: RefCell<HashMap<String, Option<Shared<Module>>>>,
+}
+
+impl ModuleResolver for Modules {
+    fn resolve(
+        &self,
+        engine: &Engine,
+        source: Option<&str>,
+        path: &str,
+        _at: Position,
+    ) -> Result<Shared<Module>, Box<EvalAltResult>> {
+        let from = self.root.whose(source.unwrap_or_default());
+        let found = from.find(&self.root, path, &["rhai"])?;
+        let had = self.made.borrow().get(&found.name).cloned();
+        match had {
+            Some(Some(made)) => return Ok(made),
+            Some(None) => return Err(format!("{} imports itself", found.name).into()),
+            None => _ = self.made.borrow_mut().insert(found.name.clone(), None),
+        }
+        let made = || {
+            let mut ast = engine.compile(found.text()).map_err(|e| format!("{}: {e}", found.name))?;
+            ast.set_source(found.name.as_str());
+            Module::eval_ast_as_new(Scope::new(), &ast, engine)
+        };
+        let made = made().map(Shared::new);
+        let mut all = self.made.borrow_mut();
+        match &made {
+            Ok(m) => _ = all.insert(found.name, Some(m.clone())),
+            Err(_) => _ = all.remove(&found.name),
+        }
+        made
+    }
 }
 
 /// Function `name` of `takes` values given to the engine, which goes by how
@@ -165,10 +220,11 @@ fn plain(v: &Dynamic, deep: usize, room: &mut Room) -> Result<Value, String> {
 
 impl Running {
     /// The script read, and the names of its functions.
-    fn new(rule: &'static str, file: String, text: &str) -> Result<(Running, Vec<String>), String> {
+    fn new(rule: &'static str, files: &Arc<Files>, file: String, text: &str) -> Result<(Running, Vec<String>), String> {
         let noted = Noted::default();
-        let engine = engine(rule, &noted);
-        let ast = engine.compile(text).map_err(|e| format!("{file}: {e}"))?;
+        let engine = engine(rule, files, &noted);
+        let mut ast = engine.compile(text).map_err(|e| format!("{file}: {e}"))?;
+        ast.set_source(file.as_str());
         let mut functions = Vec::new();
         for f in ast.iter_functions() {
             let hook = piney_rules::HookKind::ALL.iter().any(|k| k.name() == f.name);

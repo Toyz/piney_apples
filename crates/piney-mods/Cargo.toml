@@ -17,6 +17,8 @@ rhai = { version = "1.27.0", default-features = false, features = ["std", "serde
 serde.workspace = true
 serde_json = "1.0.151"
 toml = "1.2.3"
+# A mod handed round as one file.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
 tracing.workspace = true
 
 [lints]

@@ -59,6 +59,9 @@ impl Launcher {
         b.push(Block::Mods);
         for (n, m) in (0..=u8::MAX).zip(piney_mods::loaded()) {
             b.push(Block::Mod(n));
+            if self.mods_off.contains(&m.id) {
+                continue;
+            }
             let place = |r: &&Manifest| all.iter().position(|a| a.id == r.id);
             m.rules.iter().filter_map(place).for_each(|i| rule(&mut b, i));
         }
@@ -70,6 +73,7 @@ impl Launcher {
             Block::RulesNote if !self.options.rules_default() => vec![Target::RulesReset],
             Block::Rule(i) => vec![Target::Rule(i)],
             Block::RuleSetting(i, j) => vec![Target::RuleSetting(i, j)],
+            Block::Mod(i) => vec![Target::Mod(i)],
             // A console's shell has no file manager.
             Block::Mods if !game_mode() => vec![Target::AddPack, Target::OpenMods],
             _ => vec![],
@@ -116,6 +120,21 @@ impl Launcher {
         if let Err(e) = stored {
             self.banner = banner(Tone::Bad, format!("The rule could not be saved: {e}"));
         }
+    }
+
+    /// Mod `i` switched on or off, or to what it is not (None).
+    pub(super) fn switch_mod(&mut self, i: u8, on: Option<bool>) {
+        let Some(m) = piney_mods::loaded().get(usize::from(i)).filter(|_| self.game_free()) else { return };
+        let on = on.unwrap_or_else(|| self.mods_off.contains(&m.id));
+        if let Err(e) = piney_mods::switch(&self.places.mods(), &m.id, on) {
+            self.banner = banner(Tone::Bad, format!("The mod's switch could not be saved: {e}"));
+            return;
+        }
+        if on {
+            self.mods_off.remove(&m.id)
+        } else {
+            self.mods_off.insert(m.id.clone())
+        };
     }
 
     /// A click that sets `t` to `v`; None while the game runs.
@@ -201,6 +220,53 @@ impl Launcher {
             .into_any_element()
     }
 
+    /// A mod over its rules: its name and version, who made it, its line or why
+    /// it is not loaded, and its switch.
+    pub(super) fn mod_row(&self, i: u8, cx: &mut Context<Self>) -> AnyElement {
+        let Some(m) = piney_mods::loaded().get(usize::from(i)) else { return div().into_any_element() };
+        let off = self.mods_off.contains(&m.id);
+        let by = if m.author.is_empty() { String::new() } else { format!("by {}", m.author) };
+        let (line, colour) = mod_line(m, off);
+        let small = |text: String| div().text_size(px(13.)).text_color(theme::muted_light()).child(text);
+        let brings = [
+            (
+                m.textures.is_some(),
+                "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).",
+            ),
+            (m.sounds.is_some(), "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound)."),
+            (m.text.is_some(), "Brings a translation, shown while Texts of mods is on (Settings, Gameplay)."),
+        ];
+        let words = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap_0p5()
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap_2()
+                    .child(div().text_size(px(16.)).child(m.name.clone()))
+                    .child(small(m.version.clone()))
+                    .child(small(by)),
+            )
+            .when(!line.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(colour).child(line)))
+            .children(brings.into_iter().filter(|b| b.0 && !off).map(|b| small(b.1.into())));
+        let t = Target::Mod(i);
+        div()
+            .flex()
+            .items_center()
+            .gap_6()
+            .mt_2()
+            .px_4()
+            .border_2()
+            .border_color(if self.lit(t) { theme::focus() } else { theme::clear() })
+            .child(words)
+            .child(self.switch(t, !off, self.game_free(), cx))
+            .into_any_element()
+    }
+
     /// A rule's row: its name, its line, its switch.
     pub(super) fn rule_row(&self, i: u8, cx: &mut Context<Self>) -> AnyElement {
         let Some(m) = manifest(i) else { return panel().into_any_element() };
@@ -270,45 +336,16 @@ pub(super) fn cheats_heading() -> AnyElement {
         .into_any_element()
 }
 
-/// A mod over its rules: its name and version, who made it, its line; or
-/// why it is not loaded.
-pub(super) fn mod_row(i: u8) -> AnyElement {
-    let Some(m) = piney_mods::loaded().get(usize::from(i)) else { return div().into_any_element() };
-    let by = if m.author.is_empty() { String::new() } else { format!("by {}", m.author) };
-    let (line, colour) = match &m.fault {
-        Some(fault) => (format!("Not loaded: {}", sentence_end(&fault.to_string())), theme::warn()),
-        None => (m.about.clone(), theme::muted_light()),
+/// What a mod's row says under its name.
+fn mod_line(m: &piney_mods::Mod, off: bool) -> (String, gpui::Rgba) {
+    let line = match &m.fault {
+        // Read as the launcher started: its rules are known from the next.
+        _ if m.off && !off => "On in the next game. Its rules show here the next time piney apples starts.".into(),
+        _ if off => m.about.clone(),
+        Some(fault) => return (format!("Not loaded: {}", sentence_end(&fault.to_string())), theme::warn()),
+        None => m.about.clone(),
     };
-    div()
-        .flex()
-        .flex_col()
-        .gap_0p5()
-        .mt_2()
-        .px_1()
-        .pb_1()
-        .child(
-            div()
-                .flex()
-                .items_baseline()
-                .gap_2()
-                .child(div().text_size(px(16.)).child(m.name.clone()))
-                .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(m.version.clone()))
-                .child(div().text_size(px(13.)).text_color(theme::muted_light()).child(by)),
-        )
-        .when(!line.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(colour).child(line)))
-        .when(m.textures.is_some(), |d| {
-            let where_set = "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).";
-            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
-        })
-        .when(m.sounds.is_some(), |d| {
-            let where_set = "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound).";
-            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
-        })
-        .when(m.text.is_some(), |d| {
-            let where_set = "Brings a translation, shown while Texts of mods is on (Settings, Gameplay).";
-            d.child(div().text_size(px(13.)).text_color(theme::muted_light()).child(where_set))
-        })
-        .into_any_element()
+    (line, theme::muted_light())
 }
 
 #[cfg(test)]

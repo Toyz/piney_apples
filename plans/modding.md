@@ -23,7 +23,7 @@ to come, in the order it is built. One worklog entry a step.
 
 1. **Give, take and ask** (worklog 805). Items, gold, stats, keywords; questions
    about the save; the hook for an item used.
-2. **Mods of several files.** A script in parts (`require` in Lua, `import` in
+2. **Mods of several files** (worklog 806). A script in parts (`require` in Lua, `import` in
    Rhai) within the mod's folder; tables of the mod's own (`read("foes.toml")`, TOML
    or JSON); what a mod needs of another (`needs`) and goes after (`after`); a mod
    as one `.zip` in the folder; each mod with a switch of its own on the Rules page.

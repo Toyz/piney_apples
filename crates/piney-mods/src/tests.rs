@@ -18,6 +18,8 @@ use super::*;
 use crate::actions::FUNCTIONS;
 use crate::questions::{Known, QUESTIONS};
 
+mod files;
+
 /// A mods folder of a test's own, gone with it.
 struct Folder(PathBuf);
 
@@ -261,8 +263,8 @@ fn both_languages_have_every_function() {
         let lua = format!("function arrived(e) {name}({}) end", given("nil"));
         let rhai = format!("fn arrived(e) {{ {name}({}); }}", given("()"));
         for said in [
-            crate::lua::compile("t", "s.lua", &lua, &Value::Null),
-            crate::rhai::compile("t", "s.rhai", &rhai, &Value::Null),
+            crate::lua::compile("t", &Default::default(), "s.lua", &lua, &Value::Null),
+            crate::rhai::compile("t", &Default::default(), "s.rhai", &rhai, &Value::Null),
         ] {
             let this = json!({ "saved": null, "run": null });
             match said.unwrap().call("arrived", Value::Null, this, known().into()) {
@@ -442,7 +444,7 @@ fn nothing_else_is_in_reach() {
         "looks_round",
         "lua",
         "function desktop_entered(e)
-            this.saved = { io, os, debug, package, require, load, loadstring, dofile, loadfile, getfenv, setfenv, _G,
+            this.saved = { io, os, debug, package, load, loadstring, dofile, loadfile, getfenv, setfenv, _G,
                 collectgarbage, gcinfo, newproxy, coroutine, math.random, math.randomseed }
         end",
     )
@@ -551,7 +553,8 @@ fn a_slip_is_placed() {
     let this = json!({ "on": true, "game": 1, "region": "America", "settings": {}, "saved": null, "run": null });
     let said = |ending: &str, text: &str| {
         let compile = if ending == "lua" { lua::compile } else { rhai::compile };
-        let script = compile("a_slip", &format!("s.{ending}"), text, &this).map_err(|e| format!("compile: {e}"));
+        let script = compile("a_slip", &Default::default(), &format!("s.{ending}"), text, &this)
+            .map_err(|e| format!("compile: {e}"));
         script
             .and_then(|s| s.call("desktop_entered", json!({ "first": true }), this.clone(), known().into()))
             .err()
@@ -616,8 +619,8 @@ fn a_fault_is_said_and_nothing_registered() {
     );
     begins(fault("api = 1\nname = ", ""), "mod.toml: line 2: ");
     begins(
-        fault("api = 1\nname = \"M\"\nrule = []", ""),
-        "mod.toml: it has no [[rule]], and the mod no textures, sounds or text folder",
+        fault("api = 1\nname = \"M\"\nid = \"a mod\"", ""),
+        "mod.toml: its id, \"a mod\", is letters, digits, - and _ only",
     );
     begins(fault(&rule("colour = 1"), sound), "mod.toml: line 8: unknown field `colour`");
     let setting = "[[rule.setting]]\nname = \"n\"\nlabel = \"N\"\nhelp = \"n\"\n";
@@ -639,6 +642,8 @@ fn a_fault_is_said_and_nothing_registered() {
     let f = Folder::new();
     f.put("m/readme.txt", "").put(".hidden/readme.txt", "").put("loose.txt", "");
     begins(f.fault(), "it has no mod.toml");
+    f.put("m/mod.toml", "api = 1\nname = \"M\"\nrule = []");
+    begins(f.fault(), "it has nothing in it: ");
     assert!(piney_rules::find("faulty").is_none());
 }
 

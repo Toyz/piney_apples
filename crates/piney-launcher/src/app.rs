@@ -19,6 +19,7 @@ mod widgets;
 
 pub(crate) use import::time_text;
 
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -225,10 +226,11 @@ enum Target {
     /// The Saves page: the pad's presses go to its own model.
     SaveEditor,
     /// The Rules page: a rule's switch, one of its own settings (rule,
-    /// setting, by their places), Reset to defaults, a texture pack made a
-    /// mod of, and the mods' folder.
+    /// setting, by their places), a mod's switch, Reset to defaults, a texture
+    /// pack made a mod of, and the mods' folder.
     Rule(u8),
     RuleSetting(u8, u8),
+    Mod(u8),
     RulesReset,
     AddPack,
     OpenMods,
@@ -406,6 +408,8 @@ pub struct Launcher {
     importer: Option<Importer>,
     /// The Saves page's part, slot and the save being edited.
     save_page: SavePage,
+    /// The mods switched off, by their ids.
+    mods_off: BTreeSet<String>,
     scroll: ScrollHandle,
     /// The Settings section last jumped to, and the page's scroll that
     /// put it at the top: it stays marked until the page moves.
@@ -498,6 +502,7 @@ impl Launcher {
             finder: None,
             importer: None,
             save_page: SavePage::default(),
+            mods_off: BTreeSet::new(),
             scroll: ScrollHandle::new(),
             jumped: None,
             side_scroll: ScrollHandle::new(),
@@ -507,6 +512,7 @@ impl Launcher {
             _pad_poll: pad_poll,
         };
         me.note(&format!("piney-apples {}, data folder {}", crate::version(), me.places.root.display()));
+        me.mods_off = piney_mods::switched_off(&me.places.mods());
         for m in piney_mods::loaded() {
             me.note(&m.to_string());
         }
@@ -1368,6 +1374,7 @@ impl Launcher {
             },
             Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
             Target::Rule(_) | Target::RuleSetting(..) => self.change_rule(t, None),
+            Target::Mod(i) => self.switch_mod(i, None),
             Target::RulesReset => self.reset_rules(),
             Target::AddPack if self.pack_can_be_added() => self.system_dialog(Dialog::TexturePack, cx),
             Target::AddPack => {}
@@ -1965,7 +1972,7 @@ impl Launcher {
             Block::RuleSetting(i, j) => self.rule_setting_row(i, j, cx),
             Block::Cheats => rules_page::cheats_heading(),
             Block::Mods => self.mods_heading(cx),
-            Block::Mod(i) => rules_page::mod_row(i),
+            Block::Mod(i) => self.mod_row(i, cx),
             Block::LicNote
             | Block::LicShares
             | Block::LicSearch

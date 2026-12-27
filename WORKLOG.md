@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-805 entries: audio 64, battle 211, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 174, save 42, script 82, test 333, tooling 103, ui 184, video 21, volumes 170, world 237. 236 entries still have open questions - [listed below](#still-open).
+806 entries: audio 64, battle 211, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 174, save 42, script 83, test 333, tooling 104, ui 184, video 21, volumes 170, world 237. 236 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -817,6 +817,7 @@ The [reference](docs/README.md) says what is true now.
 | 803 | [The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) | 2026-12-26 | ui, render |
 | 804 | [Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) | 2026-12-26 | audio |
 | 805 | [Mods give, take and ask](worklog/0805-mods-give-take-and-ask.md) | 2026-12-26 | script, save |
+| 806 | [Mods of several files](worklog/0806-mods-of-several-files.md) | 2026-12-26 | script, tooling |
 
 ## Still open
 

@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use piney_rules::{Action, Cx, Hook, HookKind, Manifest, Rule, State, Value as Set, Volume};
 use serde_json::{Map, Value, json};
 
+use crate::files::Files;
 use crate::manifest::{SaidRule, kept, text_of};
 use crate::questions::Known;
 use crate::view::view;
@@ -52,7 +53,7 @@ pub(crate) struct Script {
 
 impl Script {
     /// The rule `said` of the mod in `dir`.
-    pub(crate) fn of(dir: &Path, said: SaidRule) -> Result<Script, Fault> {
+    pub(crate) fn of(dir: &Path, files: &Arc<Files>, said: SaidRule) -> Result<Script, Fault> {
         let file = said.script;
         let compile = match Path::new(&file).extension().and_then(|e| e.to_str()) {
             Some("lua" | "luau") => lua::compile,
@@ -63,7 +64,7 @@ impl Script {
         let settings = said.setting.into_iter().map(|s| s.kept(id)).collect::<Result<Vec<_>, _>>()?;
         let defaults = settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
         let this = this(said.on, Volume::Inf, &defaults, &State::default());
-        let compiled = compile(id, &file, &text_of(dir, &file)?, &this).map_err(Fault::Script)?;
+        let compiled = compile(id, files, &file, &text_of(dir, &file)?, &this).map_err(Fault::Script)?;
         let has = |k: &HookKind| compiled.functions().contains(&k.name());
         let hooks: Vec<HookKind> = HookKind::ALL.iter().copied().filter(has).collect();
         if hooks.is_empty() {

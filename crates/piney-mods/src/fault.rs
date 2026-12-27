@@ -4,7 +4,7 @@ use std::fmt;
 
 use piney_rules::RuleError;
 
-use crate::{API, MANIFEST};
+use crate::{API, MANIFEST, SOUNDS, TABLES, TEXT, TEXTURES};
 
 #[derive(Debug)]
 pub enum Fault {
@@ -28,6 +28,18 @@ pub enum Fault {
     NoHook { file: String },
     /// A rule the registry refuses.
     Rule(RuleError),
+    /// Nothing in it that this program knows.
+    Empty,
+    /// More files for its scripts than it may have.
+    Many(usize),
+    /// Another mod has its id.
+    Twice(String),
+    /// A mod it needs that is not there, is switched off or has a fault.
+    Needs(String),
+    /// It and others each want to come after the other.
+    Round,
+    /// A packed mod that cannot be unpacked.
+    Packed(String),
 }
 
 impl From<RuleError> for Fault {
@@ -57,6 +69,16 @@ impl fmt::Display for Fault {
                 write!(f, "{file} has a function for none of the hooks ({})", hooks.join(", "))
             }
             Fault::Rule(e) => write!(f, "{e}"),
+            Fault::Empty => write!(
+                f,
+                "it has nothing in it: no [[rule]] in {MANIFEST}, no folder {TEXTURES}, {SOUNDS}, {TEXT} or {TABLES}, \
+                 and no script for other mods"
+            ),
+            Fault::Many(most) => write!(f, "it has more than {most} files for its scripts"),
+            Fault::Twice(id) => write!(f, "another mod is called {id} already"),
+            Fault::Needs(id) => write!(f, "it needs the mod {id}, which is not there or not loaded"),
+            Fault::Round => write!(f, "it and another mod each want to come after the other"),
+            Fault::Packed(why) => write!(f, "it cannot be unpacked: {why}"),
         }
     }
 }

@@ -7,7 +7,7 @@ use std::path::{Component, Path};
 use piney_rules::{Choice, Kind, Setting};
 use serde::Deserialize;
 
-use crate::{API, Fault, MANIFEST, SOUNDS, TEXT, TEXTURES};
+use crate::{API, Fault, MANIFEST};
 
 /// The largest a manifest or a script may be.
 pub(crate) const LARGEST: u64 = 1 << 20;
@@ -16,6 +16,8 @@ pub(crate) const LARGEST: u64 = 1 << 20;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Said {
     api: u32,
+    /// What other mods call it; its folder's name if it says none.
+    pub id: Option<String>,
     pub name: String,
     #[serde(default)]
     pub version: String,
@@ -23,6 +25,12 @@ pub(crate) struct Said {
     pub author: String,
     #[serde(default)]
     pub about: String,
+    /// The mods it does not work without, by their ids.
+    #[serde(default)]
+    pub needs: Vec<String>,
+    /// Those it comes after where they are there.
+    #[serde(default)]
+    pub after: Vec<String>,
     #[serde(default)]
     pub rule: Vec<SaidRule>,
 }
@@ -102,10 +110,9 @@ pub(crate) fn read(dir: &Path) -> Result<Said, Fault> {
     if said.api == 0 {
         return Err(Fault::Manifest(format!("api is {API}, not 0")));
     }
-    if said.rule.is_empty() && ![TEXTURES, SOUNDS, TEXT].iter().any(|own| dir.join(own).is_dir()) {
-        return Err(Fault::Manifest(format!(
-            "it has no [[rule]], and the mod no {TEXTURES}, {SOUNDS} or {TEXT} folder"
-        )));
+    let word = |id: &String| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c));
+    if let Some(id) = said.id.as_ref().filter(|id| !word(id)) {
+        return Err(Fault::Manifest(format!("its id, {id:?}, is letters, digits, - and _ only")));
     }
     Ok(said)
 }

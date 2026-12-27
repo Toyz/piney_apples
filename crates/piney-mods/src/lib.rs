@@ -11,23 +11,29 @@
 
 mod actions;
 mod fault;
+mod files;
 mod lua;
 mod manifest;
+mod packed;
 mod questions;
 mod rhai;
 mod room;
 mod script;
+mod switches;
 mod view;
 
 #[cfg(test)]
 mod tests;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 pub use fault::Fault;
+use files::Files;
 use piney_rules::{Manifest, Rule};
+pub use switches::{switch, switched_off};
 
 /// What scripts are written against: the hooks' views, `this` and the
 /// actions. A mod names the one it was made for (`api` in its manifest);
@@ -46,11 +52,17 @@ pub const SOUNDS: &str = "sounds";
 /// The folder in it for translation files, in place of the game's texts.
 pub const TEXT: &str = "text";
 
+/// The folder in it for its changes to the game's tables.
+pub const TABLES: &str = "tables";
+
 /// A mod of the mods folder, loaded or not.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Mod {
-    /// Its folder's name, by which mods are ordered.
+    /// Its folder's name, or its packed file's without the ending: by it mods
+    /// are ordered.
     pub folder: String,
+    /// What other mods and its switch know it by.
+    pub id: String,
     /// What its manifest says; its folder's name for one that cannot be read.
     pub name: String,
     pub version: String,
@@ -67,6 +79,8 @@ pub struct Mod {
     /// Its folder of translation files for the game's texts
     /// (docs/port/text.md), likewise.
     pub text: Option<PathBuf>,
+    /// Switched off ([`switch`]): nothing of it is loaded.
+    pub off: bool,
     pub fault: Option<Fault>,
 }
 
@@ -75,6 +89,7 @@ impl std::fmt::Display for Mod {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let Mod { folder, name, version, .. } = self;
         match &self.fault {
+            _ if self.off => write!(f, "mod {folder} is switched off"),
             Some(fault) => write!(f, "mod {folder} is not loaded: {fault}"),
             None => {
                 write!(f, "mod {folder}: {name} {version}")?;
@@ -99,9 +114,10 @@ impl std::fmt::Display for Mod {
 
 static LOADED: OnceLock<Vec<Mod>> = OnceLock::new();
 
-/// The mods of `dir`, read and their rules registered, in their folders'
-/// order (so a hook reaches them in it): once for a run of the program,
-/// before anything asks which rules there are.
+/// The mods of `dir`, read and their rules registered, in the order of their
+/// folders' names but each after those it needs (so a hook reaches them in
+/// it): once for a run of the program, before anything asks which rules there
+/// are.
 pub fn load(dir: &Path) -> &'static [Mod] {
     LOADED.get_or_init(|| {
         let mods = all_of(dir);
@@ -136,46 +152,106 @@ pub fn for_textures(dir: &Path, name: &str, about: &str) -> std::io::Result<Path
     Ok(folder)
 }
 
-/// The folders of `dir`, each read and registered. A folder whose name
-/// begins with a dot is left alone.
+/// The mods of `dir`, folders and packed ones, each read and its rules
+/// registered. A name that begins with a dot is left alone.
 fn all_of(dir: &Path) -> Vec<Mod> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
-    let mut folders: Vec<String> = entries
-        .filter_map(|e| e.ok().filter(|e| e.path().is_dir())?.file_name().into_string().ok())
-        .filter(|name| !name.starts_with('.'))
-        .collect();
-    folders.sort();
-    folders.into_iter().map(|name| one(&dir.join(&name), name)).collect()
+    let named = |e: std::fs::DirEntry| e.file_name().into_string().ok().filter(|n| !n.starts_with('.'));
+    let names: Vec<String> = entries.filter_map(|e| named(e.ok()?)).collect();
+    let folders = names.iter().filter(|n| dir.join(n).is_dir()).map(|n| (n.clone(), Ok(dir.join(n))));
+    let mut all: Vec<_> = folders.chain(packed::unpacked(dir, &names)).collect();
+    all.sort_by(|a, b| a.0.cmp(&b.0));
+    let off = switched_off(dir);
+    let read = all.into_iter().map(|(folder, at)| Reading::of(folder, at, &off)).collect();
+    let mut files = BTreeMap::new();
+    let mut mods: Vec<Mod> = Vec::new();
+    for r in in_order(read) {
+        let twice = mods.iter().any(|m| m.id == r.m.id);
+        mods.push(r.loaded(&mut files, twice));
+    }
+    mods
 }
 
-/// The mod in `dir`: all of its rules registered, or none and why.
-fn one(dir: &Path, folder: String) -> Mod {
-    let mut m = Mod {
-        name: folder.clone(),
-        folder,
-        version: String::new(),
-        author: String::new(),
-        about: String::new(),
-        rules: Vec::new(),
-        textures: None,
-        sounds: None,
-        text: None,
-        fault: None,
-    };
-    let read = manifest::read(dir).and_then(|said| {
-        (m.name, m.version, m.author, m.about) = (said.name, said.version, said.author, said.about);
-        let rules = said.rule.into_iter().map(|r| script::Script::of(dir, r)).collect::<Result<Vec<_>, _>>()?;
-        // A rule is for as long as the program runs, as the bundled ones are.
-        let rules: Vec<&'static dyn Rule> = rules.into_iter().map(|r| &*Box::leak(Box::new(r)) as _).collect();
-        piney_rules::register_all(&rules)?;
-        Ok(rules.iter().map(|r| r.manifest()).collect())
-    });
-    match read {
-        Ok(rules) => {
-            let own = |folder| Some(dir.join(folder)).filter(|d| d.is_dir());
-            (m.rules, m.textures, m.sounds, m.text) = (rules, own(TEXTURES), own(SOUNDS), own(TEXT));
-        }
-        Err(fault) => m.fault = Some(fault),
+/// A mod whose manifest is read and no more.
+struct Reading {
+    m: Mod,
+    dir: PathBuf,
+    said: Option<manifest::Said>,
+}
+
+impl Reading {
+    fn of(folder: String, at: Result<PathBuf, Fault>, off: &BTreeSet<String>) -> Reading {
+        let mut m = Mod { id: folder.clone(), name: folder.clone(), folder, ..Mod::default() };
+        let dir = at.as_ref().cloned().unwrap_or_default();
+        let said = match at.and_then(|dir| manifest::read(&dir)) {
+            Ok(mut said) => {
+                let take = std::mem::take::<String>;
+                (m.name, m.version) = (take(&mut said.name), take(&mut said.version));
+                (m.author, m.about) = (take(&mut said.author), take(&mut said.about));
+                m.id = said.id.take().unwrap_or(m.id);
+                Some(said)
+            }
+            Err(fault) => {
+                m.fault = Some(fault);
+                None
+            }
+        };
+        m.off = off.contains(&m.id);
+        Reading { m, dir, said }
     }
-    m
+
+    /// The mods it is to come after, by their ids.
+    fn waits_for(&self) -> impl Iterator<Item = &String> {
+        self.said.iter().flat_map(|s| s.needs.iter().chain(&s.after))
+    }
+
+    /// The mod with all of its rules registered, or none and why. `files` has
+    /// those of the mods before it, and is given its own.
+    fn loaded(self, files: &mut BTreeMap<String, Arc<Files>>, twice: bool) -> Mod {
+        let Reading { mut m, dir, said } = self;
+        let Some(said) = said.filter(|_| !m.off && m.fault.is_none()) else { return m };
+        let made = || -> Result<_, Fault> {
+            if twice {
+                return Err(Fault::Twice(m.id.clone()));
+            }
+            let of = |id: &String| files.get(id).cloned().ok_or_else(|| Fault::Needs(id.clone()));
+            let needs = said.needs.iter().map(of).collect::<Result<_, _>>()?;
+            let own = Arc::new(Files::read(&dir, m.id.clone(), needs)?);
+            let brings = [TEXTURES, SOUNDS, TEXT].map(|own| Some(dir.join(own)).filter(|d| d.is_dir()));
+            if said.rule.is_empty() && brings.iter().all(Option::is_none) && !own.has_scripts() {
+                return Err(Fault::Empty);
+            }
+            let rules = said.rule.into_iter().map(|r| script::Script::of(&dir, &own, r));
+            // A rule is for as long as the program runs, as the bundled ones are.
+            let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _));
+            let rules = rules.collect::<Result<Vec<&'static dyn Rule>, Fault>>()?;
+            piney_rules::register_all(&rules)?;
+            Ok((rules.iter().map(|r| r.manifest()).collect(), brings, own))
+        };
+        match made() {
+            Ok((rules, [textures, sounds, text], own)) => {
+                files.insert(m.id.clone(), own);
+                (m.rules, m.textures, m.sounds, m.text) = (rules, textures, sounds, text);
+            }
+            Err(fault) => m.fault = Some(fault),
+        }
+        m
+    }
+}
+
+/// `all`, in the order given but each after those it waits for. Those that
+/// wait for each other come last, and are told so.
+fn in_order(mut all: Vec<Reading>) -> Vec<Reading> {
+    let mut out: Vec<Reading> = Vec::new();
+    while !all.is_empty() {
+        let still = |id: &String, but: usize| all.iter().enumerate().any(|(i, r)| i != but && r.m.id == *id);
+        let next = (0..all.len()).find(|&i| !all[i].waits_for().any(|id| still(id, i)));
+        let Some(next) = next else {
+            all.iter_mut().filter(|r| !r.m.off).for_each(|r| r.m.fault = Some(Fault::Round));
+            out.append(&mut all);
+            break;
+        };
+        out.push(all.remove(next));
+    }
+    out
 }
