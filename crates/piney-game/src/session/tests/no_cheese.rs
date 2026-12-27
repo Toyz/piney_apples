@@ -231,7 +231,9 @@ impl Drive {
     pub fn step(&mut self, s: &mut Session) {
         self.pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
         let frame = s.step(&self.pad);
-        let events = s.take_events();
+        let mut events = s.take_events();
+        // The recording of a line, asked for whether a mod has one or not.
+        events.retain(|e| !matches!(e, Event::Brought(piney_sound::brought::Order::Voice { .. })));
         let h = &mut self.hundred;
         h.update(Mode::title(s).as_bytes());
         h.update(format!("{events:?}").as_bytes());

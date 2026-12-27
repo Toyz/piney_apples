@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use piney_data::sound::tables_of;
 use piney_data::volume::Volume;
-use piney_sound::brought::Order;
+use piney_sound::brought::{Order, Voice};
 use piney_sound::own::Recordings;
 use piney_sound::{BgmWorld, Share, SqContext, flac};
 use piney_sound_classic::Audio;
@@ -201,23 +201,31 @@ fn asked_for_in_each_place() {
     assert!(is == 6 && (at - 1.0).abs() < 0.02, "{is} at {at}");
 }
 
+/// A field with its music and its wind unheard, and the effects half as loud.
+fn quiet(iso: &Path, from: &Arc<Recordings>) -> Audio {
+    let audio = place(iso, FIELD, from);
+    audio.set_volumes(256, 128, 0);
+    run(&audio, 1.0);
+    assert!(run(&audio, 0.1).iter().all(|&s| s == 0));
+    audio
+}
+
+/// Both sides after so many `seconds`.
+fn last(audio: &Audio, seconds: f64) -> [i16; 2] {
+    let pcm = run(audio, seconds);
+    [pcm[pcm.len() - 2], pcm[pcm.len() - 1]]
+}
+
+#[track_caller]
+fn near([l, r]: [i16; 2], [a, b]: [i16; 2]) {
+    assert!((l - a).abs() < 8 && (r - b).abs() < 8, "{l}, {r}");
+}
+
 #[test]
 fn over_the_rest() {
     let Some(iso) = iso_path() else { return };
     let from = recordings("sounds");
-    let quiet = || {
-        let audio = place(&iso, FIELD, &from);
-        audio.set_volumes(256, 128, 0);
-        run(&audio, 1.0);
-        assert!(run(&audio, 0.1).iter().all(|&s| s == 0));
-        audio
-    };
-    let last = |audio: &Audio, seconds: f64| {
-        let pcm = run(audio, seconds);
-        [pcm[pcm.len() - 2], pcm[pcm.len() - 1]]
-    };
-    let near = |[l, r]: [i16; 2], [a, b]: [i16; 2]| assert!((l - a).abs() < 8 && (r - b).abs() < 8, "{l}, {r}");
-    let audio = quiet();
+    let audio = quiet(&iso, &from);
     let bell = |sides| Order::Once("Bell".into(), sides);
     audio.order(bell([256, 64]));
     near(last(&audio, 0.2), [4000, 1000]);
@@ -245,8 +253,72 @@ fn over_the_rest() {
     near(last(&audio, 0.2), [0, 0]);
 
     // One no mod has is silence.
-    let audio = quiet();
+    let audio = quiet(&iso, &from);
     audio.order(Order::Once("nothing".into(), [256; 2]));
     audio.order(music(Some("nothing"), None));
     near(last(&audio, 0.2), [0, 0]);
+}
+
+/// Who speaks in the window is heard as loud as the game's voices, one at a
+/// time, until it goes on; who speaks elsewhere is not cut short by them.
+#[test]
+fn a_voice_at_a_time() {
+    let Some(iso) = iso_path() else { return };
+    let dir = std::env::temp_dir().join(format!("piney-brought-voices-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let of = [("Keeper.0000002a", 4000, 2.0), ("0000002b", -4000, 2.0), ("chime", 2000, 0.5)];
+    for (name, level, seconds) in of {
+        let pcm = vec![level; (seconds * 96_000.0) as usize];
+        std::fs::write(dir.join(format!("{name}.flac")), flac::encode(&pcm, 2, &[])).unwrap();
+    }
+    let mut from = Recordings::of([&dir]);
+    from.waits = true;
+    let audio = quiet(&iso, &Arc::new(from));
+    let line = |sums, window| Order::Voice { what: Voice::Line(sums), sides: [256, 128], window };
+    // `VOICE_VOL`, whatever the effects are at.
+    let loud = |n: f32| [n, n / 2.0].map(|n| (n * 0x6fff as f32 / 32768.0) as i16);
+    let silence = [0, 0];
+
+    // The first of the two there is; the next takes its place, though no mod
+    // has one for it.
+    audio.order(line([0x2a, 0x2b], true));
+    near(last(&audio, 0.2), loud(4000.0));
+    audio.order(line([1, 0x2b], true));
+    near(last(&audio, 0.2), loud(-4000.0));
+    audio.order(line([1, 2], true));
+    near(last(&audio, 0.2), silence);
+
+    // A rule's own, and one from somewhere, which goes on.
+    let state = audio.snapshot();
+    audio.order(line([0x2a, 1], false));
+    let chime = Voice::Named("Chime.ogg".into());
+    audio.order(Order::Voice { what: chime, sides: [256, 128], window: true });
+    near(last(&audio, 0.2), loud(6000.0));
+    let both = audio.snapshot();
+    audio.order(Order::Quiet);
+    near(last(&audio, 0.2), loud(4000.0));
+    audio.restore(both).unwrap();
+    near(last(&audio, 0.1), loud(6000.0));
+    audio.order(Order::Stop("chime.ogg".into()));
+    near(last(&audio, 0.2), loud(4000.0));
+    // The player wants no voices.
+    audio.set_shares(Share::NONE, Share::NONE);
+    near(last(&audio, 0.2), silence);
+    audio.restore(state).unwrap();
+    near(last(&audio, 0.1), silence);
+
+    // The game asks for a voice of its own, or for none any more.
+    audio.set_shares(Share::ALL, Share::NONE);
+    for stop in [true, false] {
+        audio.order(line([0x2a, 1], true));
+        near(last(&audio, 0.2), loud(4000.0));
+        if stop {
+            audio.voice_stop();
+            near(last(&audio, 0.2), silence);
+        } else {
+            assert!(audio.voice(1, 0), "event 1 has a voice");
+            let pcm = run(&audio, 0.2);
+            assert!(pcm[pcm.len() - 200..].iter().any(|&s| s != pcm[pcm.len() - 1]), "the recording goes on");
+        }
+    }
 }

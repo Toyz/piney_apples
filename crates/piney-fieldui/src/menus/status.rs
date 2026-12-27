@@ -970,6 +970,8 @@ pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Some(p) => {
                 let p = p.clone();
                 m.msg.change(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), None], &names);
+                // Its name stands over it, and it says nothing.
+                m.msg.take_said();
             }
             None => m.msg.change(0x100, None, [None, None, None], &names),
         }

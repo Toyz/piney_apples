@@ -17,7 +17,7 @@ use crate::assets::read_fonts;
 use crate::draw::anm::Ctx;
 use crate::draw::kanji::{Fonts, Names};
 use crate::draw::view::View;
-use crate::event::message::{MessageKind, MsgWindow, WindowTexture, render};
+use crate::event::message::{MessageKind, MsgWindow, Said, WindowTexture, render};
 use crate::save::SaveState;
 use crate::{FRAME_RATE, Request};
 
@@ -137,6 +137,12 @@ impl SetupScreen {
     pub fn update(&mut self, state: &SaveState) {
         self.names = state.names();
         self.ok = state.ok();
+    }
+
+    /// Not the game's: what someone has begun to say in the window
+    /// ([`MsgWindow::take_said`]).
+    pub fn take_said(&mut self) -> Option<Said> {
+        self.msg.as_mut()?.take_said()
     }
 
     /// Sounds and voice stops the window asked for since the last call.

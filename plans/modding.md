@@ -64,18 +64,12 @@ A step of its own beside these, done: **what a button is shown as**
 shown as the key the player has for it, as words or as a picture of its own, and whether
 only while the keyboard or a pad is played with. The port brings no such mod.
 
-Another: **voices for lines that have none**, asked for by a player for the people in
-the Root Towns. A mod's `sounds` stand for recordings the game has; a walking PC's line
-has none (`TalkMenu` opens it with voice group -1, where the few who speak have theirs by
-`ccCheckVoiceGrp`). Two parts:
-
-- a recording for a line of text: named after the line as it is on the disc, so that it
-  goes with a translation too, played as that window opens and ended as it closes or
-  goes on. For all that is said in a window: people in town, merchants, the party's talk,
-  an event's messages without a voice. The tools write the list to record from, each line
-  with its speaker and the name its file needs.
-- a hook for a line said (who, which, where), at which `play_sound` can play whatever the
-  rule wants heard with it; and a way to have that as loud as the player has the voices.
+Another, done: **voices for lines that have none** ([voices.md](../docs/port/voices.md)),
+asked for by a player for the people in the Root Towns. A recording for a line of text is
+named after the line as it is on the disc, so that it goes with a translation too. It is
+heard as the window or the balloon with the line opens. `--export-lines` writes the list to
+record from. A script is told of each line (`line_said`) and can have a sound be as loud as
+the voices.
 
 After these: drawing and menus on the desktop and the title screen, which have
 none of steps 4 and 5, and the parts of the game's own pages (Items, Status,

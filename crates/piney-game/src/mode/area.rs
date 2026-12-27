@@ -1411,6 +1411,7 @@ impl AreaMode {
         // its steps back to the task, which goes on this frame.
         loop {
             let mut asked = None;
+            let before = self.events.len();
             for r in self.ui.take_requests() {
                 match r {
                     piney_fieldui::Request::UseItem { target, code } if self.ui.item_asked() => {
@@ -1422,6 +1423,7 @@ impl AreaMode {
                     r => self.menu_request(r),
                 }
             }
+            self.window_said(before);
             let Some((target, code, arg)) = asked else { break };
             let steps = self.use_item(target, code, arg);
             let (ui, count) = (&mut self.ui, self.world.count());
@@ -2258,10 +2260,13 @@ impl Mode for AreaMode {
             if let Some(f) = self.ui.setup_frame(pad) {
                 frame = f;
             }
+            let before = self.events.len();
             for r in self.ui.take_requests() {
                 self.menu_request(r);
             }
+            self.window_said(before);
         }
+        self.balloons_said();
         // A stream holds the screen: a menu's movie or the gate hack's,
         // else the scripts'. Over StreamMenu's are the menu's fade and the
         // screen's flashes, all this frame has with the world hidden.
@@ -3073,9 +3078,11 @@ pub(crate) fn party_chats(world: &World, ui: &mut FieldUi, shows: &[piney_world:
     let names = world.state().names();
     for s in shows {
         match s {
-            Show::Chat(w, text) => {
-                let Some(id) = world.combat().scene.chars.get(*w).map(|c| c.id()) else { continue };
-                ui.open_chat((1 << 24) | u32::from(id as u16), text, &names);
+            Show::Chat { who, text, row } => {
+                let Some(id) = world.combat().scene.chars.get(*who).map(|c| c.id()) else { continue };
+                let over = (1 << 24) | u32::from(id as u16);
+                ui.open_chat(over, text, &names);
+                ui.chat_was(over, row);
             }
             Show::Ride(piney_battle::party::ride::Out::Chat(text)) => ui.open_chat(CharId::Ride.handle(), text, &names),
             _ => {}

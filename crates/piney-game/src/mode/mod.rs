@@ -8,6 +8,7 @@
 pub mod area;
 pub mod desktop;
 pub mod gameover;
+pub(crate) mod heard;
 pub mod launcher;
 pub mod loose;
 pub mod start;
@@ -17,6 +18,7 @@ pub mod world;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::sound::voice::Choice;
 use piney_input::{Buttons, Pad};
 use piney_render::Assets;
 use piney_render::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
@@ -42,17 +44,10 @@ pub fn display_offset(save: &piney_data::save::SaveData) -> Event {
     Event::DisplayOffset { x: i32::from(save.i16(offset::SCREEN_X)), y: i32::from(save.i16(offset::SCREEN_Y)) }
 }
 
-/// What the sound driver reads of the save for a voice request: the
-/// Voiceover option ([`voice_english`]), Parody Mode, and `talkNum` by
-/// `charTbl` row (0-17 in `ccSaveData`, 18-20 in the extension).
+/// What the sound driver reads of the save for a voice request.
 pub fn voice_options(state: &piney_desktop::SaveState) -> Event {
-    let save = &state.save;
-    let talk_num = std::array::from_fn(|id| save.u8(piney_data::save::by_id::talk_num(id)) as i8);
-    Event::VoiceOptions {
-        english: voice_english(save, state.voice),
-        parody: save.u8(piney_data::save::offset::PARODY_FLAG) != 0,
-        talk_num,
-    }
+    let Choice { english, parody, talk_num } = heard::voice_choice(state);
+    Event::VoiceOptions { english, parody, talk_num }
 }
 
 /// `ccSndEvRequest(cmd, p0, p1, p2)` (0x0017de80), the event instruction

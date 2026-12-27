@@ -5,7 +5,8 @@
 //! the quit prompt ([`quit`]), the player's controls ([`hands`]), the port's messages ([`logging`]), animated
 //! shots ([`webp`]), the textures as pictures ([`export`]), the sounds as
 //! recordings ([`sounds`]), the texts and the tables as files ([`texts`],
-//! [`tables`]) and the achievements ([`earned`]).
+//! [`tables`]), a list of what is said ([`lines`]) and the achievements
+//! ([`earned`]).
 
 pub mod catch_up;
 pub mod console;
@@ -16,6 +17,7 @@ pub mod export;
 pub mod fast;
 pub mod fullscreen;
 pub mod hands;
+pub mod lines;
 pub mod logging;
 pub mod padlog;
 pub mod po;

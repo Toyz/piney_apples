@@ -16,7 +16,7 @@ use piney_data::iso::Iso;
 use piney_data::keyed::KeyedSync;
 use piney_data::save::{SaveData, offset};
 use piney_desktop::card::FilesCard;
-use piney_desktop::event::message::MessageKind as Window;
+use piney_desktop::event::message::{MessageKind as Window, Said};
 use piney_desktop::event::name_entry::NameEntry;
 use piney_desktop::event::setup::SetupScreen;
 use piney_desktop::{Desktop, Request, SaveState};
@@ -28,6 +28,7 @@ use piney_toppage::TopPage;
 
 use crate::host::story::Announcements;
 use crate::host::stream::{FileList, Place as StreamPlace, StreamPlayer};
+use crate::mode::heard::{self, How};
 use crate::mode::{Event, Mode};
 
 /// `game.status` on the desktop.
@@ -187,6 +188,18 @@ impl Bridge<'_> {
     fn state_mut(&mut self) -> &mut SaveState {
         self.target.state_mut()
     }
+
+    /// Not the game's: a line begins, whose voice was the last thing asked
+    /// for (docs/port/voices.md).
+    fn said(&mut self, said: &Said) {
+        let Some(volume) = self.st.announcements.as_ref().map(|a| a.volume) else { return };
+        let state = self.target.state_mut();
+        let voiced = heard::voiced(volume, state, self.st.events.last().map_or(&[], std::slice::from_ref));
+        let sums = heard::told(state, volume, said, How { voiced, balloon: false });
+        if !voiced {
+            self.st.events.push(heard::in_the_window(sums));
+        }
+    }
 }
 
 impl Target<'_> {
@@ -254,6 +267,11 @@ impl Host for Bridge<'_> {
         let name = record.and_then(|m| m.name.as_ref()).map(|n| n.as_bytes());
         let lines: Vec<&[u8]> = record.map_or(Vec::new(), |m| m.lines.iter().map(|l| l.as_bytes()).collect());
         let emode = record.map_or(0, |m| m.mode);
+        if !matches!(call.kind, MessageKind::Info | MessageKind::InfoNow)
+            && let Some(said) = Said::new(emode, name, &lines)
+        {
+            self.said(&said);
+        }
         let window = match call.kind {
             MessageKind::Info => Window::Info,
             MessageKind::InfoNow => Window::InfoNow,
@@ -979,6 +997,9 @@ impl Mode for DesktopMode {
                     r => out.extend(event(&r)),
                 }
             }
+        }
+        if let Some(state) = self.save_state_mut() {
+            heard::cries(&mut state.rules, &mut out);
         }
         out
     }

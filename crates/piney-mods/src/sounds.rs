@@ -2,16 +2,12 @@
 
 use piney_rules::Action;
 use piney_rules::put::Point;
-use piney_rules::sound::{Origin, Sound, Source, Tune};
+use piney_rules::sound::{Origin, REACH, Sound, Source, Tune};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::{Error, Value};
 
 use crate::drawing::Near;
-
-/// How far a sound that comes from somewhere is heard where the script does
-/// not say.
-const REACH: Near = Near(3000);
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -58,7 +54,7 @@ fn as_it_is() -> Near {
 }
 
 fn reach() -> Near {
-    REACH
+    Near(REACH)
 }
 
 #[derive(Deserialize)]
@@ -73,14 +69,18 @@ struct Given {
     reach: Near,
     #[serde(default)]
     loops: bool,
+    #[serde(default)]
+    voice: bool,
 }
 
 pub(crate) fn play_sound(given: Value) -> Result<Action, Error> {
     let (given,): (Value,) = serde_json::from_value(given)?;
     let given = if given.is_object() { given } else { serde_json::json!({ "sound": given }) };
-    let Given { sound, volume, at, reach, loops } = serde_json::from_value(given)?;
+    let Given { sound, volume, at, reach, loops, voice } = serde_json::from_value(given)?;
     let what = match sound {
+        _ if voice && loops => return Err(Error::custom("a voice speaks once")),
         Named::Own(name) => Source::Own(name),
+        Named::Game(_) if voice => return Err(Error::custom("a sound effect of the game's is no voice")),
         Named::Game(_) if loops => return Err(Error::custom("a sound effect of the game's plays once")),
         Named::Game(n) => Source::Game(n.0),
     };
@@ -88,7 +88,8 @@ pub(crate) fn play_sound(given: Value) -> Result<Action, Error> {
         From::With(who) => Origin::With(who),
         From::At { x, y } => Origin::At(Point { x: x.0, y: y.0 }),
     });
-    Ok(Action::PlaySound(Sound { what, volume: volume.0.clamp(0, 200), from, reach: reach.0.max(1), loops }))
+    let (volume, reach) = (volume.0.clamp(0, 200), reach.0.max(1));
+    Ok(Action::PlaySound(Sound { what, volume, from, reach, loops, voice }))
 }
 
 #[cfg(test)]
@@ -111,7 +112,14 @@ mod tests {
 
     #[test]
     fn a_sound_is_a_name_or_a_table() {
-        let bell = Sound { what: Source::Own("bell".into()), volume: 100, from: None, reach: 3000, loops: false };
+        let bell = Sound {
+            what: Source::Own("bell".into()),
+            volume: 100,
+            from: None,
+            reach: 3000,
+            loops: false,
+            voice: false,
+        };
         assert_eq!(play_sound(json!(["bell"])).unwrap(), Action::PlaySound(bell.clone()));
         assert_eq!(
             play_sound(json!([12])).unwrap(),
@@ -125,7 +133,12 @@ mod tests {
         let at = Some(Origin::At(Point { x: 10, y: -4 }));
         assert_eq!(from(json!({ "x": 10.4, "y": -4 })), Action::PlaySound(Sound { from: at, ..far.clone() }));
         let with = Some(Origin::With("rena".into()));
-        assert_eq!(from(json!("rena")), Action::PlaySound(Sound { from: with, ..far }));
+        assert_eq!(from(json!("rena")), Action::PlaySound(Sound { from: with, ..far.clone() }));
+        let voice = Action::PlaySound(Sound { voice: true, loops: false, volume: 100, reach: 3000, ..far });
+        assert_eq!(play_sound(json!([{ "sound": "bell", "voice": true }])).unwrap(), voice);
+        for wrong in [json!({ "sound": 12, "voice": true }), json!({ "sound": "bell", "voice": true, "loops": true })] {
+            assert!(play_sound(json!([wrong])).is_err());
+        }
         assert!(play_sound(json!([{ "sound": 12, "loops": true }])).is_err());
         assert!(play_sound(json!([{ "sound": "bell", "loud": 3 }])).is_err());
     }

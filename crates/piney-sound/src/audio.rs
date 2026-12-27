@@ -491,20 +491,27 @@ impl<B: AudioBackend> Audio<B> {
     /// A message window opening: `ccEvVoiceRequest(event, msg)`. The line
     /// is sent on the next [`Audio::frame`] and plays unless channel 0 is
     /// still streaming (the previous line, if nothing stopped it). True
-    /// when the event's table has a line for the message.
+    /// when the event's table has a line for the message, which then a mod's
+    /// voice makes way for.
     pub fn voice(&self, event: i32, msg: i32) -> bool {
         let mut e = self.engine();
         if event == piney_data::sound::voice::FOOD_GROUP {
             // ccVoicePgFood's own request.
             return e.driver.food_voice_request(msg);
         }
-        e.driver.voice_request(event, msg)
+        let asked = e.driver.voice_request(event, msg);
+        if asked {
+            e.order(Order::Quiet);
+        }
+        asked
     }
 
     /// `ccEvVoiceStop()`: on the next [`Audio::frame`], stop channel 0 -
     /// the voice, or a `BGM.BIN` track.
     pub fn voice_stop(&self) {
-        self.engine().driver.voice_stop();
+        let mut e = self.engine();
+        e.driver.voice_stop();
+        e.order(Order::Quiet);
     }
 
     /// `ccWordsPlay(sid, ch)`: a skill's name queued for the sound task

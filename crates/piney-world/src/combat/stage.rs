@@ -83,8 +83,9 @@ pub enum Show {
     Rule(Event),
     /// A party member's chat balloon: `ccAI::ChatMessageSender`'s
     /// `ccChatMsg::OpenChat(body, text)` over the member (its scene index)
-    /// with the text its last line left ([`piney_battle::party::chat`]).
-    Chat(usize, Vec<u8>),
+    /// with the text its last line left ([`piney_battle::party::chat`]), and
+    /// that line as its table has it.
+    Chat { who: usize, text: Vec<u8>, row: Vec<u8> },
     /// `effSkillStart(who, sid, a, b)` as a skill request starts it.
     SkillStart { who: usize, sid: i32, a: i32, b: i32 },
     /// A member's `ccSpcChar::StartArmsEffect`:
@@ -708,10 +709,10 @@ impl Runtime for Stage<'_> {
         match call {
             Call::Chat { me, msg } => p.ctx(self).chat_line(me, msg),
             Call::ChatMessageSender { me } => {
-                let body = p.crew.ais.get(&me).map_or(me, |a| a.body);
-                let opened = p.ctx(self).chat_sender(me);
-                if let Some(text) = opened {
-                    self.shows.push(Show::Chat(body, text));
+                let ai = p.crew.ais.get(&me);
+                let (who, row) = ai.map_or((me, Vec::new()), |a| (a.body, a.chat_row.clone()));
+                if let Some(text) = p.ctx(self).chat_sender(me) {
+                    self.shows.push(Show::Chat { who, text, row });
                 }
                 0
             }

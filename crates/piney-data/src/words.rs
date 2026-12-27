@@ -28,6 +28,11 @@ pub trait Words: Send + Sync {
     /// leaves the game's. The answer is written as the tables are: every
     /// character one `tables::sjis::encode` knows.
     fn say(&self, place: &Place, room: Room, text: &str) -> Option<String>;
+
+    /// The game's text that [`Words::say`] has answered with `said`.
+    fn meant(&self, _said: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The words in use, by volume.
@@ -42,6 +47,19 @@ pub fn use_words(v: Volume, words: Arc<dyn Words>) {
 /// The words in use for volume `v`.
 pub fn of(v: Volume) -> Option<Arc<dyn Words>> {
     WORDS.lock().unwrap()[v].clone()
+}
+
+/// A text of volume `v` as its disc has it, whatever words are in use.
+pub fn on_the_disc(v: Volume, said: String) -> String {
+    of(v).and_then(|words| words.meant(&said)).unwrap_or(said)
+}
+
+/// What a recording of a line is named after (docs/port/voices.md): the
+/// CRC-32 of the words, behind the speaker's name and a line of its own
+/// where someone is named.
+pub fn line_sum(speaker: Option<&str>, text: &str) -> u32 {
+    let named = speaker.map(|name| format!("{name}\n{text}"));
+    crate::sound::sum(named.as_deref().unwrap_or(text).as_bytes())
 }
 
 /// One step on the way to a text.

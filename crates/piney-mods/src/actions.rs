@@ -567,7 +567,14 @@ mod tests {
         assert_eq!(does("air", json!([{ "far": 900 }])), Ok(Action::Air(foggy)));
         let cave = Tune { place: Some("cave".into()), battle: None };
         assert_eq!(does("play_music", json!([{ "place": "cave" }])), Ok(Action::PlayMusic(cave)));
-        let bell = Sound { what: Source::Own("bell".into()), volume: 100, from: None, reach: 3000, loops: false };
+        let bell = Sound {
+            what: Source::Own("bell".into()),
+            volume: 100,
+            from: None,
+            reach: 3000,
+            loops: false,
+            voice: false,
+        };
         assert_eq!(does("play_sound", json!(["bell"])), Ok(Action::PlaySound(bell)));
         assert_eq!(does("stop_sound", json!(["bell"])), Ok(Action::StopSound("bell".into())));
         let key = Shown { key: true, ..Shown::default() };

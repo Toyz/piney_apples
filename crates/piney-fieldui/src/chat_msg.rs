@@ -8,6 +8,7 @@
 
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::{Fonts, Kt, Names, str_width};
+use piney_desktop::event::message::Said;
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
@@ -63,6 +64,9 @@ pub struct ChatMsg {
     /// +0x00 `window`: `SetPrim(48, 0)`, cells 14 x 16 from (0, 336) of
     /// `menuIcon`'s texture, 4 a row, alpha 96.
     pub window: Spr,
+    /// Not the game's: who has said what since it was last asked.
+    #[serde(skip)]
+    said: Vec<(u32, Said)>,
 }
 
 /// The balloons' `window`.
@@ -81,7 +85,13 @@ impl ChatMsg {
         for s in &mut slots {
             s.scope[3] = HEIGHT;
         }
-        ChatMsg { slots, window }
+        ChatMsg { slots, window, said: Vec::new() }
+    }
+
+    /// The balloons opened since the last call, each with its speaker's
+    /// handle.
+    pub fn take_said(&mut self) -> Vec<(u32, Said)> {
+        std::mem::take(&mut self.said)
     }
 
     /// `ccChatMsg::OpenChat(ch, text)` (0x001a67c0).
@@ -95,6 +105,15 @@ impl ChatMsg {
             s.cf = CHAT_FRAMES;
             s.cn = str_width(fonts, &s.text, Kt::SmallProportional, names) as i16;
             s.who = who;
+            self.said.extend(Said::new(0, None, &[&text[..end]]).map(|said| (who, said)));
+        }
+    }
+
+    /// Not the game's: `who`'s balloon, the last opened, before a name went
+    /// into its text.
+    pub fn was(&mut self, who: u32, row: &[u8]) {
+        if let Some((_, said)) = self.said.last_mut().filter(|(by, _)| *by == who) {
+            said.row = Some(row.to_vec());
         }
     }
 

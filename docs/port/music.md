@@ -75,6 +75,7 @@ play_sound(12)
 | `volume` | in a hundred of what it is, 100 without it, 200 at the most. The game's effects have their own |
 | `at` | where it comes from: `{ x, y }`, or the `who` of a [person, a spot](people.md) or a [foe](foes.md) of the rule's, whom it goes along with. It is louder the nearer the one under the pad is, and on the side of the screen it is on. Without it, it is everywhere |
 | `reach` | how far from there it can be heard, 3,000 without it. Kite is 160 high and some 1,000 from the camera |
+| `voice` | it is spoken: as loud as the player has the voices, not the effects. Without an `at` it is the voice of who speaks in the window, one at a time, and ends as the window goes on ([voices.md](voices.md#from-a-script)). Not for one that goes on and on, nor for the game's effects |
 | `loops` | again and again: until `stop_sound`, the place is left or the rule is switched off; one with an `at`, until the room is left. Called for one that plays, it changes what is said of it and does not begin again |
 
 `stop_sound("waterfall")` ends every one of that name, within a moment.
@@ -82,8 +83,9 @@ play_sound(12)
 Of those that play once, 24 are heard at a time, and the oldest makes way. The ones that go
 on and the ones asked for in a frame are 32 at most, all mods' together. They are as loud as
 the player has the sound effects, and nothing is heard of them where **Settings**, **Sounds
-of mods** is off. A name no mod has is told of in the log, once. What is asked for on the
-desktop is heard on the next arrival in The World.
+of mods** is off. A name no mod has is told of in the log, once. On the desktop, and in the
+top page of the board, there is no place for a sound to come from: what has an `at` is not heard
+there, and what goes on begins on the next arrival in The World.
 
 A save state has the music and the sounds that go on, each where it was.
 

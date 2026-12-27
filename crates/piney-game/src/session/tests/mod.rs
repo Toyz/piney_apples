@@ -6539,6 +6539,7 @@ mod data_bug;
 
 /// Issue #51: out of a dungeon by the Sprite Ocarina or the stairs.
 mod ocarina;
+mod voices;
 mod warp_doors;
 
 /// Issue #49: a foe's immunity in its target window.

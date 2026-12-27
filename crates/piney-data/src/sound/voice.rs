@@ -9,6 +9,7 @@
 
 use crate::iso::Iso;
 use crate::le::Le;
+use crate::tables::voice::{Voice, VoiceData, VoiceTable};
 use crate::{Error, Result};
 
 /// The event number the port's runtime gives `ccVoicePgFood(food)` (main
@@ -18,6 +19,76 @@ use crate::{Error, Result};
 /// group: `Driver::voice_request` plays nothing for it);
 /// `piney_sound::Audio::voice` sends it to `Driver::food_voice_request`.
 pub const FOOD_GROUP: i32 = -100;
+
+/// What of the save picks a line's table: `saveData.voice` (true for
+/// English), `saveData.parodyFlag` and `talkNum` by `charTbl` row.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Choice {
+    pub english: bool,
+    pub parody: bool,
+    pub talk_num: [i8; 21],
+}
+
+/// A row and the `voiceFile` it is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pick {
+    pub file: i32,
+    /// None past the table's rows. One with `ofs` -1 is no line either.
+    pub row: Option<VoiceData>,
+}
+
+impl Pick {
+    pub fn is_line(&self) -> bool {
+        self.row.is_some_and(|r| r.ofs != -1)
+    }
+
+    fn of(file: i32, rows: &[VoiceData], msg: i32) -> Pick {
+        Pick { file, row: usize::try_from(msg).ok().and_then(|m| rows.get(m)).copied() }
+    }
+
+    fn in_table(t: &VoiceTable, msg: i32, c: &Choice) -> Pick {
+        Pick::of(t.file, if c.english { t.en } else { t.jp }, msg)
+    }
+}
+
+impl Voice {
+    /// What `ccEvVoiceRequest(event, msg)` picks (`ccVoiceRequest(event, msg)`
+    /// for an event below -1); None where the code has no table for it.
+    pub fn pick(&self, event: i32, msg: i32, c: &Choice) -> Option<Pick> {
+        match event {
+            ..-1 => self.pick_field(event, msg, c),
+            _ => self.pick_event(usize::try_from(event).ok()?, msg, c),
+        }
+    }
+
+    /// `ccVoicePgFood(food)`'s ([`FOOD_GROUP`]).
+    pub fn pick_food(&self, food: i32, c: &Choice) -> Pick {
+        Pick::in_table(&self.food, food, c)
+    }
+
+    fn pick_event(&self, event: usize, msg: i32, c: &Choice) -> Option<Pick> {
+        let section = self.events.get(event / 100)?;
+        let sub = event % 100;
+        let b = match sub {
+            0..50 if c.parody => section.parody,
+            0..50 => section.main,
+            _ => section.side,
+        }?;
+        let table = b.en.filter(|_| c.english).unwrap_or(b.jp);
+        let rows = table.get(sub % 50).copied().flatten();
+        Some(rows.map_or(Pick { file: b.file, row: None }, |rows| Pick::of(b.file, rows, msg)))
+    }
+
+    /// The field's: English when `saveData.voice` is set, no Parody test. From
+    /// Mutation on, English messages in a group's `alt` range take
+    /// `MIAE.BIN`'s rows while `talkNum[talk]` is set.
+    fn pick_field(&self, group: i32, msg: i32, c: &Choice) -> Option<Pick> {
+        let g = self.field.iter().find(|g| g.group == group)?;
+        let told = |talk| usize::try_from(talk).ok().and_then(|t| c.talk_num.get(t)).is_some_and(|&t| t != 0);
+        let alt = g.alt.filter(|a| c.english && (a.first..a.end).contains(&msg) && told(a.talk));
+        Some(alt.map_or_else(|| Pick::in_table(&g.table, msg, c), |a| Pick::of(a.file, a.rows, msg + a.add)))
+    }
+}
 
 /// A line's samples: its `size` bytes as 16-bit little-endian, as
 /// `tools/sound.py export-voices` writes them.

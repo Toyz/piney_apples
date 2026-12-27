@@ -667,6 +667,8 @@ pub struct Ai {
     /// +0x24: the text [`Ctx::chat_line`] left for `ChatMessageSender`
     /// (80 bytes in the game).
     pub chat_text: Vec<u8>,
+    /// Not the game's: that text as its table has it, before a name went in.
+    pub chat_row: Vec<u8>,
     // navi: the rest of the member's ccNavi.
     /// `navi` (+0xf0): the navigation ([`crate::party::navi::Navi`]); its
     /// `finishFlag` is [`Ai::navi_finish`].
@@ -762,6 +764,7 @@ impl Ai {
             navi_finish: 1,
             sys_msg: AiEntry::default(),
             chat_text: Vec::new(),
+            chat_row: Vec::new(),
             // navi
             navi: crate::party::navi::Navi::new(),
         }

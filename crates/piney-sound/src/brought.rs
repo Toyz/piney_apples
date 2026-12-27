@@ -22,8 +22,28 @@ pub enum Order {
     /// All that are to go on and on.
     Lasting(Vec<(String, Sides)>),
     Once(String, Sides),
-    /// Whatever of [`Order::Once`] goes by this name.
+    /// Whatever of [`Order::Once`] and [`Order::Voice`] goes by this name.
     Stop(String),
+    /// Once, as loud as the player has the voices. Where it is the voice of
+    /// who speaks in the `window` it takes the place of the last such, and
+    /// [`Order::Quiet`] ends it.
+    Voice {
+        what: Voice,
+        sides: Sides,
+        window: bool,
+    },
+    /// The window goes on, or the game has a voice for what is said now.
+    Quiet,
+}
+
+/// What is spoken.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Voice {
+    /// The recording of this name.
+    Named(String),
+    /// A line's: the first there is by these sums
+    /// (`piney_data::words::line_sum`).
+    Line([u32; 2]),
 }
 
 /// What the game's music is doing, for a mod's to do in its place.
@@ -45,6 +65,8 @@ pub(crate) struct Stage {
     /// The player's volumes.
     pub(crate) music: i32,
     pub(crate) effects: i32,
+    /// How loud a voice line of the game's is, 0x8000 full.
+    pub(crate) voices: u16,
 }
 
 /// Each of [`Order::Music`].
@@ -123,13 +145,21 @@ struct Sound {
     now: [f32; 2],
     /// It dies away and is gone.
     ends: bool,
+    /// As loud as the voices, not the effects.
+    voice: bool,
 }
 
 impl Sound {
     fn new(name: &str, sides: Sides, lasts: bool, from: Option<&Arc<Recordings>>) -> Sound {
         let mut reel = Reel::new(name, lasts, from);
         reel.runs = true;
-        Sound { reel, sides, now: [0.0; 2], ends: false }
+        Sound { reel, sides, now: [0.0; 2], ends: false, voice: false }
+    }
+
+    /// Heard from its first sample on, everything as loud as `volume`.
+    fn at_once(mut self, volume: f32) -> Sound {
+        self.now = self.sides.map(|s| f32::from(s) / 256.0 * volume);
+        self
     }
 
     /// Its next sample, everything as loud as `volume`.
@@ -161,10 +191,13 @@ pub(crate) struct Brought {
     hushed: [bool; 2],
     lasting: Vec<Sound>,
     once: Vec<Sound>,
-    /// How loud the player has the sound effects, and how loud that leaves
-    /// what goes on and on.
+    /// Who speaks in the window.
+    window: Option<Sound>,
+    /// How loud the player has the sound effects, how loud that leaves what
+    /// goes on and on, and how loud the voices are.
     effects: f32,
     lasts: f32,
+    voices: f32,
 }
 
 impl Brought {
@@ -190,29 +223,56 @@ impl Brought {
                 self.lasting.extend(new);
             }
             Order::Once(name, sides) => {
-                if self.once.len() == ONCE {
-                    self.once.remove(0);
-                }
-                let mut sound = Sound::new(&name, sides, false, from);
-                sound.now = sides.map(|s| f32::from(s) / 256.0 * self.effects);
-                self.once.push(sound);
+                self.play(Sound::new(&name, sides, false, from).at_once(self.effects));
             }
             Order::Stop(name) => {
-                let named = self.once.iter_mut().filter(|s| s.reel.name.eq_ignore_ascii_case(&name));
-                named.for_each(|s| s.ends = true);
+                let named = |s: &&mut Sound| s.reel.name.eq_ignore_ascii_case(&name);
+                self.once.iter_mut().chain(&mut self.window).filter(named).for_each(|s| s.ends = true);
             }
+            Order::Voice { what, sides, window } => {
+                if window {
+                    self.quiet();
+                }
+                let name = match what {
+                    Voice::Named(name) => Some(name),
+                    Voice::Line(sums) => from.and_then(|f| sums.into_iter().find_map(|sum| f.line(sum))),
+                };
+                let Some(name) = name else { return };
+                let sound = Sound { voice: true, ..Sound::new(&name, sides, false, from) }.at_once(self.voices);
+                if window {
+                    self.window = Some(sound);
+                } else {
+                    self.play(sound);
+                }
+            }
+            Order::Quiet => self.quiet(),
+        }
+    }
+
+    fn play(&mut self, sound: Sound) {
+        if self.once.len() == ONCE {
+            self.once.remove(0);
+        }
+        self.once.push(sound);
+    }
+
+    /// Who speaks in the window is silent, within a moment.
+    fn quiet(&mut self) {
+        if let Some(said) = self.window.take() {
+            self.play(Sound { ends: true, ..said });
         }
     }
 
     /// The recordings are `from` here from now on.
     pub(crate) fn set(&mut self, from: Option<&Arc<Recordings>>) {
-        let sounds = self.lasting.iter_mut().chain(&mut self.once).map(|s| &mut s.reel);
+        let sounds = self.lasting.iter_mut().chain(&mut self.once).chain(&mut self.window).map(|s| &mut s.reel);
         self.music.iter_mut().flatten().chain(sounds).for_each(|r| r.find(from));
     }
 
     /// The game has silenced all it plays.
     pub(crate) fn all_off(&mut self) {
         self.once.clear();
+        self.window = None;
     }
 
     fn stands(&self, part: Part) -> bool {
@@ -237,10 +297,12 @@ impl Brought {
     pub(crate) fn tick(&mut self, s: &Stage) {
         self.effects = s.effects as f32 / 256.0;
         self.lasts = if s.here { self.effects } else { 0.0 };
+        self.voices = f32::from(s.voices) / 32768.0;
         self.lasting.retain(|s| !s.ends || !s.is_over());
         self.once.retain(|s| !s.is_over());
+        self.window.take_if(|s| s.is_over());
         self.music_tick(s);
-        let sounds = self.lasting.iter_mut().chain(&mut self.once).map(|s| &mut s.reel);
+        let sounds = self.lasting.iter_mut().chain(&mut self.once).chain(&mut self.window).map(|s| &mut s.reel);
         for r in self.music.iter_mut().flatten().chain(sounds) {
             r.at = r.tape.as_ref().map_or(r.at, |t| t.at);
         }
@@ -295,7 +357,9 @@ impl Brought {
             }
         }
         let lasting = self.lasting.iter_mut().map(|s| (s, self.lasts));
-        for (sound, volume) in lasting.chain(self.once.iter_mut().map(|s| (s, self.effects))) {
+        let once = self.once.iter_mut().chain(&mut self.window);
+        let once = once.map(|s| if s.voice { (s, self.voices) } else { (s, self.effects) });
+        for (sound, volume) in lasting.chain(once) {
             let next = sound.next(volume, waits);
             out = [out[0] + next[0], out[1] + next[1]];
         }

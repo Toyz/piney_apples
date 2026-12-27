@@ -258,6 +258,7 @@ impl<B: AudioBackend> Engine<B> {
             riding: d.riding,
             music: d.bgm_vol,
             effects: d.se_vol,
+            voices: self.shares.voices.of_sides(VOICE_VOL).0,
         }
     }
 

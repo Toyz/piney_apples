@@ -26,7 +26,14 @@ pub struct Sound {
     /// Again and again, until it is stopped, the place is left or the rule
     /// goes off.
     pub loops: bool,
+    /// A recording as loud as the player has the voices. From nowhere, it is
+    /// the voice of who speaks in the window: there is one at a time, and it
+    /// ends as the window goes on.
+    pub voice: bool,
 }
+
+/// How far a sound that comes from somewhere is heard, where nothing says.
+pub const REACH: i32 = 3000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Source {

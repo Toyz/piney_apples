@@ -47,7 +47,8 @@ touched, and one mod serves every volume, in either
 a game runs from its console (`mod_sounds off`).
 
 A recording that stands for nothing of the game's can lie in the same folder under any
-other name, for a script of the mod to play ([music.md](music.md)).
+other name, for a script of the mod to play ([music.md](music.md)). And what the game has no
+voice for at all, the townspeople's talk above all, can be given one: [voices.md](voices.md).
 
 Give away your own work, not the game's: an exported file is Bandai's music, and
 a new recording of a tune still has the tune's author.

@@ -40,6 +40,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::SaveState;
 use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::event::message::Said;
 use piney_desktop::event::setup::SetupScreen;
 use piney_input::Pad;
 use piney_render::Frame;
@@ -542,11 +543,26 @@ impl FieldUi {
         self.ctrl.drain_num = count.min(17) as i32;
     }
 
-    /// The answer to [`Request::StreamMenu`]: its stream has ended.
     /// `ccChatMsg::OpenChat(ch, text)`: a chat balloon over the character
     /// with handle `who` ([`CharInfo::handle`]) for two seconds.
     pub fn open_chat(&mut self, who: u32, text: &[u8], names: &piney_desktop::draw::kanji::Names) {
         self.ctrl.chat.open(who, text, &self.fonts, names);
+    }
+
+    /// Not the game's: the text of the balloon just opened over `who` as its
+    /// table has it, before the game put a name into it.
+    pub fn chat_was(&mut self, who: u32, row: &[u8]) {
+        self.ctrl.chat.was(who, row);
+    }
+
+    /// Not the game's: what was said in the window since the last call.
+    pub fn take_said(&mut self) -> Option<Said> {
+        self.ctrl.msg.take_said().or_else(|| self.setup.take_said())
+    }
+
+    /// The same of the balloons, each with its speaker's handle.
+    pub fn take_balloons(&mut self) -> Vec<(u32, Said)> {
+        self.ctrl.chat.take_said()
     }
 
     /// `ccChatMsg::CloseChat()`: every balloon down.

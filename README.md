@@ -604,7 +604,9 @@ them and build on them. You do not have to patch a binary.
   [docs/port/textures.md](docs/port/textures.md). And it can bring sounds,
   recordings (FLAC, Ogg, MP3 or WAV) played in place of the game's music and
   voices; `--export-music` and `--export-voices` write yours out:
-  [docs/port/sounds.md](docs/port/sounds.md). Or it can translate the game:
+  [docs/port/sounds.md](docs/port/sounds.md). The people in the towns, who have no
+  voices, can be given some: `--export-lines` writes the list to record from:
+  [docs/port/voices.md](docs/port/voices.md). Or it can translate the game:
   `--export-text` writes all it says into files that translators' tools read:
   [docs/port/text.md](docs/port/text.md). Or it can change what the game is made of,
   what a foe has and an item costs and a shop sells: `--export-tables` writes all

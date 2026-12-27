@@ -72,9 +72,25 @@ impl Recordings {
         path.map(|p| self.open(p))
     }
 
-    /// The one called `name`, with its ending or without, being read.
+    /// What the one for the line that sums to `sum` can be had by, if there
+    /// is one. The log names each line asked for, as [`Self::find`] does the
+    /// sounds.
+    pub(crate) fn line(&self, sum: u32) -> Option<String> {
+        let own = self.files.get(&sum)?;
+        tracing::debug!("line {sum:08x}: {}", own.display());
+        Some(format!("{sum:08x}"))
+    }
+
+    /// The one called `name`, with its ending or without, or a line's by its
+    /// sum, being read.
     pub(crate) fn named(&self, name: &str) -> Option<Arc<Recording>> {
         let path = self.named.get(&name_of(Path::new(name)).unwrap_or_else(|| name.to_lowercase()));
+        // Not among those kept, which are music for the most part.
+        if path.is_none()
+            && let Some(line) = sum_in(name).and_then(|sum| self.files.get(&sum))
+        {
+            return Some(Recording::open(line));
+        }
         if path.is_none() && self.missing.lock().unwrap_or_else(PoisonError::into_inner).insert(name.into()) {
             tracing::warn!("no mod has a sound called {name}");
         }
@@ -97,13 +113,17 @@ fn is_sound(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| ENDINGS.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
+/// Eight digits, as a sum is written.
+fn sum_in(s: &str) -> Option<u32> {
+    (s.len() == 8).then(|| u32::from_str_radix(s, 16).ok()).flatten()
+}
+
 /// A sound file's name before its ending: what it is called, and the sum it is
 /// called after, if it is (`town-1.386221d5.ogg`, `386221d5.ogg`).
 fn called(path: &Path) -> Option<(&str, Option<u32>)> {
     let stem = path.file_stem().filter(|_| is_sound(path))?.to_str()?;
-    let sum = |s: &str| (s.len() == 8).then(|| u32::from_str_radix(s, 16).ok()).flatten();
     let (name, last) = stem.rsplit_once('.').unwrap_or((stem, stem));
-    Some(sum(last).map_or((stem, None), |n| (name, Some(n))))
+    Some(sum_in(last).map_or((stem, None), |n| (name, Some(n))))
 }
 
 fn sum_of(path: &Path) -> Option<u32> {

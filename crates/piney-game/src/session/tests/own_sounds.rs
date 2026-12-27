@@ -37,7 +37,7 @@ static MANIFEST: Manifest = Manifest {
 };
 
 fn once(what: Source) -> Sound {
-    Sound { what, volume: 100, from: None, reach: 3000, loops: false }
+    Sound { what, volume: 100, from: None, reach: 3000, loops: false, voice: false }
 }
 
 impl Rule for Band {

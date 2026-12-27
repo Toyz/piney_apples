@@ -64,7 +64,7 @@ pub struct Announcements {
     /// (`tables::world::book`).
     book: [Vec<u8>; 4],
     /// The disc's volume, whose lists [`List`] reads.
-    volume: piney_data::volume::Volume,
+    pub volume: piney_data::volume::Volume,
     /// `spcNameList` (main .bss 0x00387840, `char[17][24]`) as `NewGame`
     /// fills it: members 1-17's names from `charTbl` (DEMO.PRG), where the
     /// save's `spcParam[pc]` name pointers point.

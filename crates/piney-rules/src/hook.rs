@@ -105,6 +105,7 @@ hooks! {
     SpotEntered,
     SpotLeft,
     AreaMade,
+    LineSaid,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -756,6 +757,24 @@ pub struct SpotEntered {
 pub struct SpotLeft {
     pub who: String,
     pub at: Option<Place>,
+}
+
+/// Someone has begun to say something: a window of speech has opened or gone
+/// on, or there is a balloon over a head. A help text or a piece of
+/// information is not said. Mail actions, with
+/// [`crate::Action::PlaySound`] for a voice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineSaid {
+    /// By name, as it is shown; None where nobody is named.
+    pub speaker: Option<String>,
+    /// As it is shown, its lines parted by a line feed, with the game's codes.
+    pub text: String,
+    /// What a recording of it is named after, in whatever words it is shown.
+    pub line: String,
+    /// The game has a voice for it.
+    pub voiced: bool,
+    /// Over a head, not in the window.
+    pub balloon: bool,
 }
 
 /// The battle mode has come on: a foe is near. Mail actions.

@@ -204,6 +204,9 @@ impl Mode for TopPageMode {
             }
         }
         out.append(&mut self.st.events);
+        if let Some(state) = self.state_mut() {
+            crate::mode::heard::cries(&mut state.rules, &mut out);
+        }
         out
     }
 

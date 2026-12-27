@@ -470,6 +470,7 @@ impl Ctx<'_> {
         let text = modify(width, &line, &leader, a1, a2, a3, &none);
         if let Some(a) = self.crew.ais.get_mut(&me) {
             a.chat_text = text;
+            a.chat_row = line;
             a.chat_request = true;
         }
     }
