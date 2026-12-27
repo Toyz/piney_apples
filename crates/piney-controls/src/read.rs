@@ -50,7 +50,17 @@ fn combine(keyboard: &Keyboard, pad: Option<Raw>, mouse: Option<(u8, u8)>, tunin
     if let Some(stick) = keyboard.right_stick() {
         (raw.rx, raw.ry) = key_push(stick, tuning.right_keys);
     }
+    raw.ly = off_level(raw.lx, raw.ly);
+    raw.ry = off_level(raw.rx, raw.ry);
     raw
+}
+
+/// `y`, or a step up from it for a stick pushed exactly level: the game reads
+/// that as down (`SetAnalogStick`, INF main 0x00102464, has a y of 128 give
+/// direction 0). A DualShock 2 hardly ever stands there; a key, the mouse and
+/// a pad with its dead zone cut out do.
+fn off_level(x: u8, y: u8) -> u8 {
+    if x != 128 && y == 128 { 127 } else { y }
 }
 
 /// Buttons by name, for scripted presses: `cross`, `circle`, `square`,
@@ -68,7 +78,7 @@ mod tests {
     use crate::keyboard::us_keycap;
 
     /// The report as it was before the tuning: the pad, the keys' sticks
-    /// all the way over it.
+    /// all the way over it, neither exactly level.
     fn untuned(keyboard: &Keyboard, pad: Option<Raw>) -> Raw {
         let mut raw = Raw { buttons: keyboard.buttons(), ..Raw::default() };
         if let Some(pad) = pad {
@@ -80,7 +90,33 @@ mod tests {
         if let Some((x, y)) = keyboard.right_stick() {
             (raw.rx, raw.ry) = (x, y);
         }
+        (raw.ly, raw.ry) = (off_level(raw.lx, raw.ly), off_level(raw.rx, raw.ry));
         raw
+    }
+
+    /// Left and right are left and right to the game, by the keys, the mouse
+    /// and a pad alike.
+    #[test]
+    fn a_level_push_is_not_down() {
+        let tuning = Tuning { left_keys: 0.7, ..Tuning::default() };
+        let turned = |raw: &Raw| {
+            let mut pad = piney_input::Pad::default();
+            pad.read(raw);
+            [(pad.dirc_l, pad.pow_l), (pad.dirc_r, pad.pow_r)]
+        };
+        let level = |(dirc, pow): (f32, u8), side: f32| {
+            assert!(pow > 0 && (dirc - side * std::f32::consts::FRAC_PI_2).abs() < 0.02, "{dirc} {pow}");
+        };
+        for (code, x, side) in [(KeyCode::KeyJ, 0, 1.0), (KeyCode::KeyL, 255, -1.0)] {
+            let mut keys = Keyboard::default();
+            keys.key(PhysicalKey::Code(code), us_keycap(code), true);
+            level(turned(&combine(&keys, None, None, &tuning))[1], side);
+            let pad = Raw { analog: true, lx: x, ly: 128, rx: 128, ry: 128, ..Raw::default() };
+            let both = turned(&combine(&Keyboard::default(), Some(pad), Some((x, 128)), &tuning));
+            both.into_iter().for_each(|stick| level(stick, side));
+        }
+        let still = Raw { analog: true, lx: 128, ly: 128, rx: 140, ry: 128, ..Raw::default() };
+        assert_eq!(turned(&combine(&Keyboard::default(), Some(still), None, &tuning)), [(0.0, 0); 2]);
     }
 
     /// With the default tuning and the mouse camera off, every report is
@@ -119,7 +155,7 @@ mod tests {
         let pad = Raw { lx: 255, ly: 128, rx: 130, ry: 126, ..Raw::default() };
         let keys = Keyboard::default();
         let raw = combine(&keys, Some(pad), None, &tuning);
-        assert_eq!((raw.lx, raw.ly, raw.rx, raw.ry), (192, 128, 128, 128));
+        assert_eq!((raw.lx, raw.ly, raw.rx, raw.ry), (192, 127, 128, 128));
         let raw = combine(&keys, Some(pad), Some((200, 100)), &tuning);
         assert_eq!((raw.rx, raw.ry), (200, 100), "the mouse over the pad's stick");
         let mut keys = Keyboard::default();
