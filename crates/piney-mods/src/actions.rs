@@ -405,7 +405,7 @@ mod tests {
     use piney_rules::area::Wish;
     use piney_rules::hook::{Button, Music, Sought};
     use piney_rules::menu::{Menu, Page};
-    use piney_rules::put::{Errand, Person, Put, Site, Spot, Traits, What};
+    use piney_rules::put::{Errand, Monster, Person, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::sound::{Sound, Source, Tune};
     use piney_rules::{Stat, Value as Kept};
@@ -614,7 +614,7 @@ mod tests {
         assert!(matches!(does("add_row", json!([{ "text": "Ask" }])), Ok(Action::AddRow(_))));
         let ahead = |what| Ok(Action::Put(Put { what, at: Spot::Ahead { by: 300, aside: -40 } }));
         let at = json!({ "ahead": 300, "aside": -40 });
-        assert_eq!(does("put_foe", json!([12, at])), ahead(What::Foe(12.into())));
+        assert_eq!(does("put_foe", json!([12, at])), ahead(Monster::from(12).into()));
         let chest = json!([{ "item": [10, 4], "trapped": true }, at]);
         assert_eq!(does("put_chest", chest), ahead(What::Chest { item: Some([10, 4]), trapped: true }));
         assert_eq!(

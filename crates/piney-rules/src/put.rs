@@ -12,7 +12,7 @@ pub struct Put {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum What {
-    Foe(Monster),
+    Foe(Box<Monster>),
     /// A treasure box, holding this item (category, number) or what the game
     /// draws for one.
     Chest {
@@ -38,6 +38,12 @@ pub struct Monster {
 impl From<i32> for Monster {
     fn from(row: i32) -> Monster {
         Monster { row, own: Traits::default() }
+    }
+}
+
+impl From<Monster> for What {
+    fn from(foe: Monster) -> What {
+        What::Foe(Box::new(foe))
     }
 }
 
@@ -68,6 +74,50 @@ pub struct Traits {
     /// What Data Drain makes of it (category, number): one to three, from the
     /// likeliest to the rarest.
     pub gives: Vec<[i32; 2]>,
+    pub habits: Habits,
+}
+
+/// How a foe goes about things, and what it does to one. What is left out
+/// stays as its row has it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Habits {
+    /// In percent of its row's.
+    pub speed: Option<i32>,
+    /// From how far it goes for someone; never at 0.
+    pub sees: Option<i32>,
+    /// How far from where it came it follows them.
+    pub roams: Option<i32>,
+    /// How far from them it stands to attack.
+    pub stands: Option<i32>,
+    /// The frames between its attacks, at least.
+    pub pause: Option<i32>,
+    pub prefers: Option<Prefers>,
+    /// The numbers of the skills it casts, at most two.
+    pub spells: Option<Vec<i32>>,
+    /// How strong its blows are and how sure, as a skill's are.
+    pub power: Option<i32>,
+    pub accuracy: Option<i32>,
+    pub element: Option<Element>,
+}
+
+/// Whom of the party a foe goes for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Prefers {
+    Nearest,
+    LeastHp,
+    LowestLevel,
+}
+
+/// What a foe's blows are of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Element {
+    Plain,
+    Earth,
+    Water,
+    Fire,
+    Wood,
+    Thunder,
+    Darkness,
 }
 
 /// The physical or the magical four of [`Traits`], as in

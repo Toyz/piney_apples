@@ -687,8 +687,8 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
             fx.arms_particles(h, cref(*who), *a, *b, *row);
         }
         Show::Enemy(e, enemy::motion::Call::Rule(enemy::ai::Out::SkillStart(Some(r)))) => {
-            let ene_id = h.w.foes.get(*e).and_then(Option::as_ref).map_or(-1, |f| f.ene_id);
-            if let Some(p) = r.get(h.w.t, ene_id) {
+            let foe = h.w.foes.get(*e).and_then(Option::as_ref);
+            if let Some(p) = foe.and_then(|foe| r.get(h.w.t, foe)) {
                 let normal = matches!(r, enemy::ai::SkillRef::Table(1));
                 fx.skill_start_param(h, cref(*e), p.ty, normal, 0, 0);
             }

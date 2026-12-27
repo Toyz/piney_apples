@@ -68,7 +68,7 @@ pub fn condition_skills(t: &Tables, foes: &[Option<Enemy>], n: usize) -> Vec<i32
             let k = usize::try_from(e.skill_num).unwrap_or(0).min(e.skill_list.len());
             e.skill_list[..k]
                 .iter()
-                .filter(|s| s.ski_param.and_then(|p| p.get(t, e.ene_id)).is_some_and(|p| p.ty & 0x20000 != 0))
+                .filter(|s| s.ski_param.and_then(|p| p.get(t, e)).is_some_and(|p| p.ty & 0x20000 != 0))
                 .count() as i32
         })
         .collect()

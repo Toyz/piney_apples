@@ -239,7 +239,7 @@ each one a function, or its tests do not build):
 | `Put(put)` | any hook | a foe, a treasure box or a portal in the field or the dungeon's room the player is in, or a person or a spot there or in a town, on the next frame of play ([encounters.md](encounters.md), [people.md](people.md), [spots.md](spots.md)); at most 32 wait, and none once the place is left |
 | `Send { who, errand }` | any hook | a person of the rule's own walks or runs somewhere (`Errand`), or leaves; a spot is gone; at most 32 wait |
 | `Bring(foes)` | `PortalOpened` | these foes (`Monster`: a row and its `Traits`), eight at most, come out in the place of what it held |
-| `Make(traits)` | `FoeMet` | the foe that has come has this name, size, colour and these numbers ([foes.md](foes.md)); not a boss |
+| `Make(traits)` | `FoeMet` | the foe that has come has this name, size and colour, these numbers, spells and blows ([foes.md](foes.md)); not a boss |
 | `MakeArea(wish)` | `AreaMade` | the area is made with these (`Wish`), each kept to what the game has, the rest as the words have it ([areas.md](areas.md)). Of a story area only the sky |
 | `Foes(rows)` | `FoesChosen` | the area's portals draw from these; a row the disc does not have is left out, and with none left they are the game's |
 | `Instead(item)` | `ItemShown` | this item, (category, number), in its place |

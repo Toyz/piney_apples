@@ -1,10 +1,14 @@
 //! Not the game's: what a rule of the player's makes of an enemy
 //! (docs/port/foes.md): another name, size, colour and other numbers than its
-//! row of `enemyTbl` has. The row's class, its clips, attacks and thinking stay.
+//! row of `enemyTbl` has, another pace and sight, other spells and blows. The
+//! row's class and its clips stay.
 
 use crate::chara::Char;
-use crate::geom::{F, ONE, div, mul};
-use crate::param::Elm;
+use crate::enemy::ai::{self, Enemy};
+use crate::geom::{F, ONE, div, k, mul};
+use crate::param::{Elm, SkillParam, ThinkParam};
+use crate::rules::skill::bits;
+use crate::tables::Tables;
 
 /// The most HP a foe is given: a heal of 9999 still fits the game's halfword.
 pub const MOST_HP: i16 = 22_000;
@@ -20,6 +24,7 @@ pub struct Own {
     pub size: Option<F>,
     pub tint: Option<Tint>,
     pub numbers: Numbers,
+    pub habits: Habits,
 }
 
 /// `SetFogBlend`'s values: a colour (red in the low byte) and how much of it,
@@ -44,9 +49,117 @@ pub struct Numbers {
     pub item: Option<[i32; 3]>,
 }
 
-/// `f` with what `own` has in place of its own; what a rule has made of it
-/// before stays where `own` says nothing. HP and SP stay full if they were.
-pub fn make(ch: &mut Char, own: Own) {
+/// How it goes about things, and its blows; None is its row's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Habits {
+    /// How many times its row's speed.
+    pub speed: Option<F>,
+    pub view_range: Option<F>,
+    /// How far from its spawn point it goes.
+    pub area: Option<F>,
+    /// `atkRangeC`: from how far it attacks.
+    pub atk_range: Option<F>,
+    pub attack_delay: Option<i32>,
+    pub target_type: Option<i32>,
+    /// The `skillTbl` numbers of its two spells, 0 for none.
+    pub mag: Option<[i32; 2]>,
+    pub atk: Option<i16>,
+    pub hit: Option<i16>,
+    /// The place of its blows' element among the six, None in it for none.
+    pub element: Option<Option<u8>>,
+}
+
+/// What an enemy goes by in the place of its row's thinking and skills once a
+/// rule has changed any of them.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Ways {
+    pub think: ThinkParam,
+    pub mag: [i32; 2],
+    /// `atc0`, `atc1`, `ski0` and `ski1`.
+    blows: [SkillParam; 4],
+    /// The clip it casts with, where its row has none for a spell.
+    pub casts_with: Option<i16>,
+}
+
+/// Where a foe that casts backs off and where it closes in again, in the
+/// distance it attacks from: a Grand Mage's.
+const CLOSE: f32 = 0.55;
+const NEAR: f32 = 0.8;
+/// How much of its element a blow has that had none: every row's.
+const MUCH: i16 = 10;
+
+impl Ways {
+    fn of(t: &Tables, e: &Enemy) -> Ways {
+        let row = &t.enemies[e.ene_id as usize];
+        let [[a, b], [c, d]] = [row.atc.clone(), row.ski.clone()];
+        Ways { think: ai::think(t, e), mag: row.mag, blows: [a, b, c, d], casts_with: None }
+    }
+
+    /// The blow or the skill of its own in slot `k` of the skill list.
+    pub fn blow(&self, k: usize) -> Option<&SkillParam> {
+        self.blows.get(match k {
+            0 | 1 => k,
+            4 | 5 => k - 2,
+            _ => return None,
+        })
+    }
+
+    fn think(&mut self, row: &ThinkParam, h: &Habits) {
+        let p = &mut self.think;
+        if let Some(by) = h.speed {
+            p.max_spd = mul(row.max_spd, by);
+            // Its feet keep up, but for a clip that has one pace.
+            if row.anm_spd != ONE {
+                p.anm_spd = mul(row.anm_spd, by);
+            }
+        }
+        if let Some(area) = h.area {
+            (p.area, p.territory) = (area, mul(area, div(row.territory, row.area)));
+        }
+        if let Some(far) = h.atk_range {
+            (p.atk_range_a, p.atk_range_b, p.atk_range_c) = (mul(far, k(CLOSE)), mul(far, k(NEAR)), far);
+        }
+        p.view_range = h.view_range.unwrap_or(p.view_range);
+        p.attack_delay = h.attack_delay.unwrap_or(p.attack_delay);
+        p.target_type = h.target_type.unwrap_or(p.target_type);
+    }
+
+    fn strike(&mut self, h: &Habits) {
+        for blow in self.blows.iter_mut().filter(|b| b.ty != -1) {
+            blow.atk = h.atk.unwrap_or(blow.atk);
+            blow.hit = h.hit.unwrap_or(blow.hit);
+            let Some(element) = h.element else { continue };
+            let much = blow.attr.into_iter().max().filter(|&n| n > 0).unwrap_or(MUCH);
+            blow.attr = std::array::from_fn(|i| if element == Some(i as u8) { much } else { 0 });
+            blow.ty = blow.ty & !bits::ELEMENTS | element.map_or(0, |i| 4 << i);
+        }
+    }
+}
+
+/// `e` with the ways `h` gives it.
+fn accustom(t: &Tables, e: &mut Enemy, h: &Habits) {
+    let row = &t.enemies[e.ene_id as usize];
+    let mut ways = e.ways.take().unwrap_or_else(|| Box::new(Ways::of(t, e)));
+    ways.think(&row.think, h);
+    ways.strike(h);
+    let Some(mag) = h.mag else {
+        e.ways = Some(ways);
+        return;
+    };
+    let mut clips = ai::anim_slots(row).unwrap_or_default();
+    (ways.mag, ways.casts_with) = (mag, (!clips[2]).then_some(0));
+    (clips[2], clips[3]) = (true, true);
+    e.ways = Some(ways);
+    ai::init_skill_list(t, e, clips);
+}
+
+/// Foe `ch`, `e` with what `own` has in place of its own; what a rule has made
+/// of it before stays where `own` says nothing. HP and SP stay full if they
+/// were.
+pub fn make(t: &Tables, (ch, e): (&mut Char, Option<&mut Enemy>), own: Own) {
+    if let Some(e) = e.filter(|_| own.habits != Habits::default()) {
+        accustom(t, e, &own.habits);
+    }
     let Some(f) = ch.foe_state_mut() else { return };
     let was = f.own.take().map(|o| *o).unwrap_or_default();
     let (n, row) = (own.numbers, &mut f.row);
@@ -76,6 +189,7 @@ pub fn make(ch: &mut Char, own: Own) {
         size: own.size.or(was.size),
         tint: own.tint.or(was.tint),
         numbers: n,
+        habits: own.habits,
     }));
     for ((now, most), max) in [(&mut ch.hp, &mut ch.max_hp), (&mut ch.sp, &mut ch.max_sp)].into_iter().zip(max) {
         *now = if *now == *most { max } else { (*now).min(max) };
@@ -100,15 +214,17 @@ mod tests {
         let mut numbers = Numbers { hp: Some(900), level: Some(12), ..Numbers::default() };
         numbers.elm[elm::P_ATK] = Some(80);
         let name = Some("Old Goblin".to_string());
-        let old = Own { rule: "hunt".into(), who: "old".into(), name, size: Some(2f32.to_bits()), tint: None, numbers };
-        make(&mut ch, old);
+        let size = Some(2f32.to_bits());
+        let old = Own { rule: "hunt".into(), who: "old".into(), name, size, numbers, ..Own::default() };
+        let t = Tables::default();
+        make(&t, (&mut ch, None), old);
         let base = |ch: &Char| [ch.base().height, ch.base().width].map(f32::from_bits);
         assert_eq!((base(&ch), ch.level()), ([360.0, 120.0], 12));
         assert_eq!((ch.hp, ch.max_hp, ch.sp, ch.real()[elm::P_ATK]), (900, 900, 15, 80));
 
         // Smaller again, hurt, and by another rule that gives it no name.
         ch.hp = 400;
-        make(&mut ch, Own { rule: "imps".into(), size: Some(0.5f32.to_bits()), ..Own::default() });
+        make(&t, (&mut ch, None), Own { rule: "imps".into(), size: Some(0.5f32.to_bits()), ..Own::default() });
         let own = ch.foe_state().unwrap().own.as_ref().unwrap();
         assert_eq!((own.rule.as_str(), own.who.as_str(), own.name.as_deref()), ("imps", "old", Some("Old Goblin")));
         assert_eq!((base(&ch), ch.hp, ch.max_hp), ([90.0, 30.0], 400, 900));

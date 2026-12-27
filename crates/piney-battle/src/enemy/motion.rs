@@ -734,7 +734,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     }
 
     fn think(&self, me: usize) -> crate::param::ThinkParam {
-        self.ai.t.enemies[self.en(me).ene_id as usize].think
+        ai::think(self.ai.t, self.en(me))
     }
 
     fn size(&self, me: usize) -> i32 {
@@ -1183,21 +1183,23 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 let category = self.data.category(race);
                 self.call(me, Call::Sound { param: n.param, category });
             }
+            // Not the game's: a spell cast with a blow's clip starts, once,
+            // where the blow would land.
+            0x8003 | 0x8005 if self.en(me).casts_with().is_some() => {
+                if n.event == 0x8005 && self.en(me).skill_target.is_some() {
+                    self.start_skill(me);
+                    self.e(me).skill_target = None;
+                }
+            }
             0x8005 => {
                 let hit = self.ai.affect_skill(me);
                 self.flush(me);
                 if let Some((target, skill)) = hit {
-                    let sk = skill.get(self.ai.t, self.en(me).ene_id).cloned().unwrap_or_default();
+                    let sk = skill.get(self.ai.t, self.en(me)).cloned().unwrap_or_default();
                     self.skill_damage(me, target, &sk);
                 }
             }
-            0x8003 => {
-                let used = self.ai.start_skill(me);
-                self.flush(me);
-                if let SkillUse::Request { target, sid } = used {
-                    self.call(me, Call::SkillRequest { target, sid });
-                }
-            }
+            0x8003 => self.start_skill(me),
             0x8002 => {
                 let pos = self.ai.scene.chars[me].pos;
                 if self.w.shake_range(pos) && n.param <= 2 {
@@ -1207,6 +1209,15 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             _ => {}
         }
         self.race_note(me, n);
+    }
+
+    /// The attack starts ([`Ai::start_skill`]), a spell requested.
+    fn start_skill(&mut self, me: usize) {
+        let used = self.ai.start_skill(me);
+        self.flush(me);
+        if let SkillUse::Request { target, sid } = used {
+            self.call(me, Call::SkillRequest { target, sid });
+        }
     }
 
     /// The race's `note(note)`: `ccEnemyG::note` (0x00449240),
@@ -3118,8 +3129,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// (`ccSkillCheckTypeAttribute(skillParam->type)`, 0 without one).
     fn weapon_at(&self, me: usize) -> WeaponAt {
         let e = self.en(me);
-        let attr =
-            e.skill_param.and_then(|r| r.get(self.ai.t, e.ene_id)).map_or(0, |s| skill::check_type_attribute(s.ty));
+        let attr = e.skill_param.and_then(|r| r.get(self.ai.t, e)).map_or(0, |s| skill::check_type_attribute(s.ty));
         WeaponAt { disp_sw: e.disp_sw, act_num: e.act_num, act_cnt: e.act_cnt, atk_num: e.atk_num, attr }
     }
 

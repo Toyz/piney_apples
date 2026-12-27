@@ -71,7 +71,7 @@ impl Rule for Hunt {
                 let two = vec![Monster { row: GOBLIN, own }, GOBLIN.into()];
                 return vec![
                     Action::Unharmed { member: 0, on: true },
-                    put(What::Foe(old()), ahead(600, 0)),
+                    put(old().into(), ahead(600, 0)),
                     put(What::Portal(Some(two)), ahead(700, -500)),
                 ];
             }

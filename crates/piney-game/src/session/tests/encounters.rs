@@ -64,7 +64,7 @@ impl Rule for Wilds {
                 let Point { x, y } = cx.stands[0].at;
                 let put = |what, at| Action::Put(Put { what, at });
                 vec![
-                    put(What::Foe(GOBLIN.into()), Spot::Ahead { by: AHEAD, aside: 300 }),
+                    put(Monster::from(GOBLIN).into(), Spot::Ahead { by: AHEAD, aside: 300 }),
                     put(What::Chest { item: Some(DRINK), trapped: false }, Spot::At(Point { x: x + 150, y })),
                     put(What::Portal(None), Spot::Ahead { by: AHEAD, aside: -300 }),
                 ]

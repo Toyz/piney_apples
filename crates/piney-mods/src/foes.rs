@@ -2,7 +2,7 @@
 //! table with that and what is its own about it (docs/port/foes.md).
 
 use piney_rules::Action;
-use piney_rules::put::{Monster, Powers, Tint, Traits};
+use piney_rules::put::{Element, Habits, Monster, Powers, Prefers, Tint, Traits};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::{Error, Value};
@@ -47,6 +47,30 @@ struct Given {
     body: Option<Near>,
     #[serde(default)]
     gives: Vec<[i32; 2]>,
+    #[serde(default)]
+    speed: Option<Near>,
+    #[serde(default)]
+    sees: Option<Near>,
+    #[serde(default)]
+    roams: Option<Near>,
+    #[serde(default)]
+    stands: Option<Near>,
+    #[serde(default)]
+    pause: Option<Near>,
+    #[serde(default)]
+    prefers: Option<Prefers>,
+    #[serde(default)]
+    spells: Option<Vec<i32>>,
+    #[serde(default)]
+    blows: Blows,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct Blows {
+    power: Option<Near>,
+    accuracy: Option<Near>,
+    element: Option<Element>,
 }
 
 /// The same four words as an item's `adds` have.
@@ -78,7 +102,22 @@ impl Given {
         if self.depth.is_some() && self.colour.is_none() {
             return Err(Error::custom("a depth without a colour"));
         }
+        if let Some(n) = self.spells.as_ref().map(Vec::len).filter(|&n| n > 2) {
+            return Err(Error::custom(format!("{n} spells: a foe has at most 2")));
+        }
         let depth = whole(self.depth).unwrap_or(DEPTH);
+        let habits = Habits {
+            speed: whole(self.speed),
+            sees: whole(self.sees),
+            roams: whole(self.roams),
+            stands: whole(self.stands),
+            pause: whole(self.pause),
+            prefers: self.prefers,
+            spells: self.spells,
+            power: whole(self.blows.power),
+            accuracy: whole(self.blows.accuracy),
+            element: self.blows.element,
+        };
         Ok(Traits {
             rule: String::new(),
             who: self.who,
@@ -95,6 +134,7 @@ impl Given {
             mind: whole(self.mind),
             body: whole(self.body),
             gives: self.gives,
+            habits,
         })
     }
 }
@@ -132,8 +172,18 @@ mod tests {
         assert_eq!(monster(json!(130)).unwrap(), Monster::from(130));
         let old = monster(json!({
             "row": 130, "who": "old", "name": "Old Goblin", "size": 150, "colour": [200, 40.4, 300],
-            "hp": 900.5, "physical": { "attack": 90 }, "gives": [[10, 5]],
+            "hp": 900.5, "physical": { "attack": 90 }, "gives": [[10, 5]], "speed": 150, "sees": 0,
+            "prefers": "LeastHp", "spells": [193], "blows": { "power": 80, "element": "Fire" },
         }));
+        let habits = Habits {
+            speed: Some(150),
+            sees: Some(0),
+            prefers: Some(Prefers::LeastHp),
+            spells: Some(vec![193]),
+            power: Some(80),
+            element: Some(Element::Fire),
+            ..Habits::default()
+        };
         let own = Traits {
             who: "old".into(),
             name: Some("Old Goblin".into()),
@@ -142,6 +192,7 @@ mod tests {
             hp: Some(901),
             physical: Powers { attack: Some(90), ..Powers::default() },
             gives: vec![[10, 5]],
+            habits,
             ..Traits::default()
         };
         assert_eq!(old.unwrap(), Monster { row: 130, own });
@@ -157,6 +208,8 @@ mod tests {
             "gives 4 items: a foe has at most 3"
         );
         assert_eq!(why(json!({ "row": 1, "depth": 50 })), "a depth without a colour");
+        assert_eq!(why(json!({ "row": 1, "spells": [193, 150, 156] })), "3 spells: a foe has at most 2");
+        assert!(why(json!({ "row": 1, "blows": { "element": "Ice" } })).starts_with("unknown variant `Ice`"));
         assert_eq!(make(json!([{ "row": 1 }])).unwrap_err().to_string(), "the foe that has come keeps its row");
     }
 }

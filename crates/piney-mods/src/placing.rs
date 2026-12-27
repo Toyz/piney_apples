@@ -42,7 +42,7 @@ fn put<T: DeserializeOwned>(given: Value, what: impl Fn(T) -> Result<What, Error
 }
 
 pub(crate) fn foe(given: Value) -> Result<Action, Error> {
-    put(given, |foe| monster(foe).map(What::Foe))
+    put(given, |foe| monster(foe).map(What::from))
 }
 
 #[derive(Deserialize)]

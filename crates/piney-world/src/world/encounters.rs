@@ -7,12 +7,14 @@ use piney_battle::chara::Char;
 use piney_battle::enemy::ai::EntryParam;
 use piney_battle::enemy::entry::{self, Comes, EventRegistry, Kind, MAGIC_CIRCLE};
 use piney_battle::enemy::motion::WALL_MASK;
-use piney_battle::enemy::own::{self, MOST_HP, Numbers, Own};
+use piney_battle::enemy::own::{self, Habits, MOST_HP, Numbers, Own};
 use piney_battle::geom::MINUS_ONE;
 use piney_battle::party::kite::{MapBounds, w2p_pos};
+use piney_battle::rules::skill::bits::MAGIC;
+use piney_battle::tables::Tables;
 use piney_events::Raised;
 use piney_rules::hook::{Foe, FoesChosen, Holds, Place, PortalOpened};
-use piney_rules::put::{Monster, Powers, Put, Spot, Traits, What};
+use piney_rules::put::{self, Monster, Powers, Put, Spot, Traits, What};
 use piney_rules::{Action, Hook, HookKind, Met, Point, Stand, happened};
 
 use super::{Scene, World, kind};
@@ -24,6 +26,12 @@ const ROUND: usize = 8;
 
 /// How small and how large a foe can be made, in percent.
 const SIZES: [i32; 2] = [20, 500];
+/// The same of how fast.
+const PACES: [i32; 2] = [10, 500];
+/// As far as from one side of a field to the other and back, and the frames a
+/// foe waits at most.
+const FAR: i32 = 48_000;
+const LONG: i32 = 9_000;
 
 /// The rows a rule has the portals of `scene` draw from, None the game's.
 pub(super) fn foes_chosen(
@@ -60,8 +68,37 @@ fn there_is(data: &BattleData, row: i32) -> bool {
     has
 }
 
+/// What a rule has said of how a foe is to go about things.
+fn habits(tables: &Tables, h: &put::Habits) -> Habits {
+    let float = |n: Option<i32>, high: i32| n.map(|n| (n.clamp(0, high) as f32).to_bits());
+    let strong = |n: Option<i32>| n.map(|n| n.clamp(0, 999) as i16);
+    let spell = |&n: &i32| {
+        let is = tables.skill(n).is_some_and(|s| s.ty & MAGIC != 0);
+        if !is {
+            tracing::warn!("{n} is not a spell");
+        }
+        is
+    };
+    let spells = |all: &Vec<i32>| {
+        let mut all = all.iter().copied().filter(spell);
+        std::array::from_fn(|_| all.next().unwrap_or(0))
+    };
+    Habits {
+        speed: h.speed.map(|percent| (percent.clamp(PACES[0], PACES[1]) as f32 / 100.0).to_bits()),
+        view_range: float(h.sees, FAR),
+        area: float(h.roams, FAR),
+        atk_range: float(h.stands, FAR),
+        attack_delay: h.pause.map(|n| n.clamp(0, LONG)),
+        target_type: h.prefers.map(|p| p as i32),
+        mag: h.spells.as_ref().map(spells),
+        atk: strong(h.power),
+        hit: strong(h.accuracy),
+        element: h.element.map(|e| (e as u8).checked_sub(1)),
+    }
+}
+
 /// What a rule has said of a foe, kept to what the game's numbers can be.
-fn own(t: &Traits) -> Own {
+fn own(tables: &Tables, t: &Traits) -> Own {
     let within = |n: Option<i32>, low: i16, high: i16| n.map(|n| n.clamp(low.into(), high.into()) as i16);
     let four = |p: Powers| [p.attack, p.defence, p.accuracy, p.evasion];
     let elements = t.elements.map_or([None; 6], |e| e.map(Some));
@@ -86,6 +123,7 @@ fn own(t: &Traits) -> Own {
             elm: std::array::from_fn(|k| within(elm[k], 0, 999)),
             item,
         },
+        habits: habits(tables, &t.habits),
     }
 }
 
@@ -110,6 +148,14 @@ pub(super) fn units(pos: V4) -> Point {
 /// `p` as high as `by`.
 fn high(p: Point, by: V4) -> V4 {
     [from_int(p.x), from_int(p.y), by[2], ONE]
+}
+
+impl Combat {
+    /// The foe of scene index `i` with what is a rule's own.
+    fn make_foe(&mut self, i: usize, own: Own) {
+        let foe = self.foes.get_mut(i).and_then(Option::as_mut);
+        own::make(&self.data.t, (&mut self.scene.chars[i], foe), own);
+    }
 }
 
 impl World {
@@ -217,7 +263,8 @@ impl World {
             for a in state.rules.hook(self.volume, &hook, &mut state.save) {
                 match (a, &hook, r.foe) {
                     (Action::Make(t), Hook::FoeMet(m), Some(i)) if !m.foe.boss => {
-                        own::make(&mut self.combat.scene.chars[i], own(&t));
+                        let own = own(&self.combat.data.t, &t);
+                        self.combat.make_foe(i, own);
                     }
                     (a, ..) => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }
@@ -238,7 +285,7 @@ impl World {
     fn foes(&mut self, foes: &[Monster]) -> Vec<Comes> {
         let data = &self.combat.data;
         let here = foes.iter().filter(|f| there_is(data, f.row)).take(ROUND);
-        let mut here: Vec<Comes> = here.map(|f| Comes { row: f.row, own: own(&f.own) }).collect();
+        let mut here: Vec<Comes> = here.map(|f| Comes { row: f.row, own: own(&data.t, &f.own) }).collect();
         let mut files = crate::chara::foe::Files::new(self.archive.clone());
         let looks = &mut self.combat.cast.looks;
         looks.add_enemies(&mut files, data, &here.iter().map(|f| f.row).collect::<Vec<_>>());
@@ -287,7 +334,7 @@ impl World {
         let portal = matches!(put.what, What::Portal(_));
         let made = if portal { self.combat.ctrl.list(Kind::Circle).pop()? } else { made? };
         if let Some(own) = alone {
-            own::make(&mut self.combat.scene.chars[made], own);
+            self.combat.make_foe(made, own);
         }
         if let Some(mc) = self.combat.ctrl.circle_mut(made) {
             (mc.ruled.put, mc.ruled.brings) = (true, brings);

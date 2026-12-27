@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-819 entries: audio 65, battle 214, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 176, save 42, script 91, test 333, tooling 106, ui 191, video 21, volumes 170, world 246. 241 entries still have open questions - [listed below](#still-open).
+820 entries: audio 65, battle 215, build 81, content 17, decomp 48, disc 10, engine 97, format 23, iop 4, render 176, save 42, script 92, test 333, tooling 106, ui 191, video 21, volumes 170, world 247. 242 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -831,9 +831,11 @@ The [reference](docs/README.md) says what is true now.
 | 817 | [Fog, sky and light of a place as a mod wants them](worklog/0817-fog-sky-and-light-of-a-place-as-a-mod-wants-them.md) | 2026-12-27 | world, render, script |
 | 818 | [Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) | 2026-12-27 | audio, script, world |
 | 819 | [The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) | 2026-12-27 | ui, world, script |
+| 820 | [What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) | 2026-12-27 | battle, world, script |
 
 ## Still open
 
+- [820. What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) - whether a foe that backs off and is wedged between others should give up after a time on Japan's Vol.
 - [819. The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) - whether players want a mod's shop to buy from Kite as well, which the game's Sell page would do
 - [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
 - [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.

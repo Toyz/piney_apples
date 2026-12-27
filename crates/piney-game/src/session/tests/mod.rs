@@ -6497,6 +6497,9 @@ mod own_air;
 mod own_areas;
 mod own_counters;
 mod own_foes;
+
+/// What a foe can do as a rule has it.
+mod foe_habits;
 mod own_menus;
 mod own_sounds;
 mod people;

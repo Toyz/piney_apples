@@ -2,15 +2,16 @@
 title: Foes of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Monster, Traits, Powers, Tint), piney_rules::hook (Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained), the actions Make, Put and Bring, piney_rules::happened, piney_events (Raised, raise_of), piney_mods::foes, piney_battle::enemy::own (Own, Numbers, Tint, make), piney_battle::enemy::entry (Comes), World::rules_happened, mods/last-portal
-worklog: 815
+covers: piney_rules::put (Monster, Traits, Powers, Habits, Tint), piney_rules::hook (Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained), the actions Make, Put and Bring, piney_rules::happened, piney_events (Raised, raise_of), piney_mods::foes, piney_battle::enemy::own (Own, Numbers, Habits, Ways, Tint, make), piney_battle::enemy::entry (Comes), World::rules_happened, mods/last-portal
+worklog: 815, 820
 ---
 
 # Foes of a mod's own
 
 Not the game's. A [mod](mods.md) can make a foe of its own out of one the game has: with
-a name, a size, a colour, a level and other numbers, and with something else to drain
-from it. It is told by name when that one falls, and where.
+a name, a size, a colour, a level and other numbers, with another pace, other spells and
+other blows, and with something else to drain from it. It is told by name when that one
+falls, and where.
 
 ```lua
 function arrived(e)
@@ -45,7 +46,7 @@ Wherever a mod names a foe, for `put_foe`, in the list for `bring` and in `foes`
 
 | field | when left out |
 | --- | --- |
-| `row` | needed: the foe it is made from. How it looks and moves, its attacks and its thinking are that row's |
+| `row` | needed: the foe it is made from. How it looks and moves is that row's |
 | `who` | none. What the mod calls it, to know it by later. Several may have the same |
 | `name` | the row's. The one over it and in the window |
 | `size` | `100`, percent of the row's, from 20 to 500. What it can be hit at and how near it has to come grow with it |
@@ -57,6 +58,37 @@ Wherever a mod names a foe, for `put_foe`, in the list for `bring` and in `foes`
 | `elements` | the row's: six numbers, for earth, water, fire, wood, thunder and darkness |
 | `mind`, `body` | the row's: what it resists conditions with |
 | `gives` | the row's three. What Data Drain makes of it, one to three items from the likeliest to the rarest, each `{ cat, id }` |
+
+How it goes about things has more of them:
+
+| field | when left out |
+| --- | --- |
+| `speed` | `100`, percent of the row's, from 10 to 500 |
+| `sees` | the row's, `6000` for most. From how far it goes for someone. At `0` it minds nobody, not even one who hits it |
+| `roams` | the row's, `10000` for most. How far it follows someone from where it came, before it turns back |
+| `stands` | the row's, `400` for most, `2000` for those who cast. The distance it attacks from: farther off it comes nearer, much closer it backs away |
+| `pause` | the row's, `60` for most. The frames between its attacks, 30 to a second, and 8 more for every foe about |
+| `prefers` | the row's. Whom it goes for: `"Nearest"`, `"LeastHp"` or `"LowestLevel"` |
+| `spells` | the row's. Up to two, by their numbers in `battle.skills`, 150 and up; `{}` for none |
+| `blows` | the row's. A table with any of `power` and `accuracy`, up to 999, and `element`: `"Earth"`, `"Water"`, `"Fire"`, `"Wood"`, `"Thunder"`, `"Darkness"` or `"Plain"` |
+
+```lua
+-- Keeps away and heals the others.
+put_foe({ row = 130, who = "healer", name = "Goblin Healer", colour = { 90, 200, 120 },
+          spells = { 151, 193 }, sp = 400, stands = 1500, pause = 90 }, { ahead = 1500 })
+```
+
+**Spells** go as they do for the game's own casters. A healing one (150 to 155) is cast as
+soon as a foe within its range has less than half its HP, Rip Maen (180) for one that has
+fallen, one that strengthens on a foe that has not got it, one that weakens on whoever of
+the party is the easiest to take, and one that hurts at the one it fights, 2,000 off at
+most. Each costs its SP, of which a foe gets a fiftieth back in a second: a Goblin's 15
+are for one Gan Don, so give it `sp`. How much a spell hurts goes by `magical.attack`. A foe
+whose row has no gesture for a spell casts it with its blow. Goblin Tag's goblins (rows 131
+to 135) do nothing but run on Japan's Infection, whatever they are given.
+
+**Blows** are the foe's own attacks, all of them. `power` and `accuracy` are added to what
+`physical` has, as a skill's are: a Goblin's blows have 10 and 150.
 
 The numbers of the row are there to start from:
 `game_table("battle.enemies.130.param")` has `max_hp`, and its `base` the `level`.
@@ -113,6 +145,13 @@ game's own colour, of a blow or of a condition, goes before it.
 
 `piney_events::raise_of` notes which foe of the scene an event is about. The journal and
 the achievements are not told that.
+
+What a foe goes by is its row's (`ccEnemyThinkParam`, `mag0` and `mag1`, `atc0` to `ski1`),
+read in `piney_battle::enemy::ai`. With any of it changed the enemy has `Ways` of its own,
+the whole of it with the changes in, and `think`, the skill list and `SkillRef::get` read
+that instead. `speed` is in the pace of its steps too, so that its feet do not slide. For a
+row with no clip in the places of the two spells the clip is that of `atc0`, and the spell
+starts where that has the blow land (its note 0x8005).
 
 A rule of the port's own has `Action::Make`, `What::Foe` and `Action::Bring`
 ([rules.md](rules.md)).

@@ -1894,7 +1894,7 @@ impl EntryCtrl {
             ep.pos[2] = cx.world.land(ep.pos, 0x2000_0002);
             (ep.id, ep.param[3]) = (*row, i);
             let who = self.entry_enemy(cx, seam, &ep);
-            own::make(&mut cx.scene.chars[who], own.clone());
+            own::make(cx.t, (&mut cx.scene.chars[who], cx.foes[who].as_mut()), own.clone());
         }
     }
 
@@ -3012,7 +3012,8 @@ impl Seam for EnemySeam<'_> {
                     if let Some(n) = ctrl.entry_object_n(cx, self, &mut ep, 1) {
                         // A rule still knows the one it was.
                         if let Some(Own { rule, who, .. }) = own.map(|o| *o) {
-                            own::make(&mut cx.scene.chars[n], Own { rule, who, ..Own::default() });
+                            let foe = (&mut cx.scene.chars[n], cx.foes[n].as_mut());
+                            own::make(cx.t, foe, Own { rule, who, ..Own::default() });
                         }
                         if let Some(e) = cx.foes.get_mut(n).and_then(Option::as_mut) {
                             e.transparency = ONE;

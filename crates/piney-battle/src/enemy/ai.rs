@@ -12,6 +12,7 @@ use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 
 use crate::chara::{self, Char, Env};
+use crate::enemy::own::Ways;
 use crate::event::Event;
 use crate::geom::{HALF_PI, MINUS_ONE, ONE, get_dirc, get_dist, rad_disperse, rand_f};
 use crate::param::{EnemyTable, SkillParam, ThinkParam, cond, ty};
@@ -90,19 +91,19 @@ pub enum SkillRef {
 }
 
 impl SkillRef {
-    pub fn get(self, t: &Tables, ene_id: i32) -> Option<&SkillParam> {
-        match self {
-            SkillRef::Table(sid) => t.skill(sid),
-            SkillRef::Row(k) => {
-                let row = usize::try_from(ene_id).ok().and_then(|i| t.enemies.get(i))?;
-                match k {
-                    0 => Some(&row.atc[0]),
-                    1 => Some(&row.atc[1]),
-                    4 => Some(&row.ski[0]),
-                    5 => Some(&row.ski[1]),
-                    _ => None,
-                }
-            }
+    /// The skill, for enemy `e`.
+    pub fn get<'a>(self, t: &'a Tables, e: &'a Enemy) -> Option<&'a SkillParam> {
+        let k = match self {
+            SkillRef::Table(sid) => return t.skill(sid),
+            SkillRef::Row(k) => usize::from(k),
+        };
+        if let Some(ways) = &e.ways {
+            return ways.blow(k);
+        }
+        let row = usize::try_from(e.ene_id).ok().and_then(|i| t.enemies.get(i))?;
+        match k {
+            0 | 1 => row.atc.get(k),
+            _ => row.ski.get(k.checked_sub(4)?),
         }
     }
 }
@@ -286,6 +287,8 @@ pub struct Enemy {
     /// `ccEnemyL`'s `+0x390`: four `ccRandS` its constructor draws (for
     /// the type 3's colours).
     pub l_rand: [i16; 4],
+    /// Not the game's: what a rule has made of its row's thinking and skills.
+    pub ways: Option<Box<Ways>>,
     /// The model's world matrix (`ccChar.anm`'s `ccCoord` +0): what the
     /// last draw of the enemy left (`_SetLWMatrix` from the matrix
     /// `dispEnemy` set), zero before one.
@@ -372,8 +375,16 @@ impl Default for Enemy {
             breath: false,
             spin: 0,
             l_rand: [0; 4],
+            ways: None,
             anm_lw: [[0; 4]; 4],
         }
+    }
+}
+
+impl Enemy {
+    /// Not the game's: the clip of a blow, where it casts a spell with that.
+    pub fn casts_with(&self) -> Option<i16> {
+        self.ways.as_ref().filter(|_| matches!(self.atk_num, 2 | 3))?.casts_with
     }
 }
 
@@ -636,7 +647,10 @@ fn row<'t>(t: &'t Tables, e: &Enemy) -> &'t EnemyTable {
 /// goblin of volume 3 or 4 had `checkGold` write 50000 into its row's
 /// `area`, `territory` and `viewRange` when it was made (and every goblin
 /// of a row has that row's volume).
-fn think(t: &Tables, e: &Enemy) -> ThinkParam {
+pub(super) fn think(t: &Tables, e: &Enemy) -> ThinkParam {
+    if let Some(ways) = &e.ways {
+        return ways.think;
+    }
     let mut p = row(t, e).think;
     if t.volume.early() {
         return p;
@@ -647,6 +661,11 @@ fn think(t: &Tables, e: &Enemy) -> ThinkParam {
         p.view_range = GOLD_RANGE;
     }
     p
+}
+
+/// Its spells: the row's `mag0` and `mag1`.
+fn spells(t: &Tables, e: &Enemy) -> [i32; 2] {
+    e.ways.as_ref().map_or(row(t, e).mag, |ways| ways.mag)
 }
 
 /// 50000, `checkGold`'s ranges.
@@ -741,13 +760,13 @@ pub fn clear_skill_list(e: &mut Enemy) {
 /// Vol. 1 (`makeSkillList`) notes the slot alone, and has no shares.
 pub fn init_skill_list(t: &Tables, e: &mut Enemy, anm: [bool; 6]) {
     e.skill_num = 0;
-    let r = row(t, e);
+    let (r, spells) = (row(t, e), spells(t, e));
     for (i, &has_anm) in anm.iter().enumerate() {
         let (sid, sp, ok) = match i {
             0 | 1 => (-1, SkillRef::Row(i as u8), r.atc[i].ty != -1),
             4 | 5 => (-1, SkillRef::Row(i as u8), r.ski[i - 4].ty != -1),
             _ => {
-                let m = r.mag[i - 2];
+                let m = spells[i - 2];
                 (m, SkillRef::Table(m), m != 0)
             }
         };
@@ -1172,12 +1191,12 @@ fn check_skill_list(cx: &mut Cx, e: &mut Enemy) -> i32 {
                 sp = if cx.early() { Some(SkillRef::Row(s.atk_id as u8)) } else { s.ski_param };
             }
             2 | 3 => {
-                sid = if cx.early() { row(cx.t, e).mag[s.atk_id as usize - 2] } else { i32::from(s.ski_id) };
+                sid = if cx.early() { spells(cx.t, e)[s.atk_id as usize - 2] } else { i32::from(s.ski_id) };
                 sp = Some(SkillRef::Table(sid));
             }
             _ => {}
         }
-        let Some(sk) = sp.and_then(|r| r.get(cx.t, e.ene_id)).cloned() else {
+        let Some(sk) = sp.and_then(|r| r.get(cx.t, e)).cloned() else {
             e.skill_list[i].atk_flag = false;
             continue;
         };
@@ -1216,8 +1235,8 @@ fn take_skill(e: &mut Enemy, i: usize) {
     e.skill_id = i32::from(s.ski_id);
     e.skill_param = s.ski_param;
     e.skill_target = s.ski_target;
-    e.anm_num = i16::from(s.atk_id);
     e.atk_num = i16::from(s.atk_id);
+    e.anm_num = e.casts_with().unwrap_or(e.atk_num);
 }
 
 /// The first slot, if it is usable, on the current target: what a charmed
@@ -1412,7 +1431,7 @@ fn start_skill(cx: &mut Cx, e: &mut Enemy) -> SkillUse {
     match e.atk_num {
         2 | 3 => SkillUse::Request { target: e.skill_target, sid: e.skill_id },
         4 | 5 => {
-            let sk = e.skill_param.and_then(|r| r.get(cx.t, e.ene_id)).cloned().unwrap_or_default();
+            let sk = e.skill_param.and_then(|r| r.get(cx.t, e)).cloned().unwrap_or_default();
             SkillUse::Cost { paid: skill::cost_consume(&mut cx.scene.chars[cx.me], &sk) }
         }
         _ => SkillUse::None,
@@ -1431,7 +1450,7 @@ fn affect_skill(cx: &Cx, e: &Enemy) -> Option<(usize, SkillRef)> {
         return None;
     }
     let r = e.skill_param?;
-    let sk = r.get(cx.t, e.ene_id)?;
+    let sk = r.get(cx.t, e)?;
     skill::range_check(sk, e.target_dist).then_some((t, r))
 }
 
@@ -1944,7 +1963,7 @@ fn default_think(cx: &mut Cx, e: &mut Enemy) {
             }
             e.act_cnt = e.act_cnt.wrapping_add(1);
             if (e.atk_num == 4 || e.atk_num == 5)
-                && let Some(sk) = e.skill_param.and_then(|r| r.get(cx.t, e.ene_id))
+                && let Some(sk) = e.skill_param.and_then(|r| r.get(cx.t, e))
                 && skill::range_check(sk, e.target_dist)
             {
                 // From Mutation on the skill's own target is held.
