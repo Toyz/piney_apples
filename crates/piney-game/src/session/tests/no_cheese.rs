@@ -127,19 +127,19 @@ pub(super) fn in_field(s: &Session, n: u32) -> bool {
     }
 }
 
-/// The world of a field or dungeon.
+/// The world of the place the session is in.
 pub(super) fn world_mut(s: &mut Session) -> &mut piney_world::world::World {
     let title = Mode::title(s);
     match &mut s.stage {
-        Stage::Area(a) if !a.in_town() => a.world_mut(),
-        _ => panic!("not in a field or dungeon: {title}"),
+        Stage::Area(a) => a.world_mut(),
+        _ => panic!("not in The World: {title}"),
     }
 }
 
 pub(super) fn world(s: &Session) -> &piney_world::world::World {
     match &s.stage {
-        Stage::Area(a) if !a.in_town() => a.world(),
-        _ => panic!("not in a field or dungeon: {}", Mode::title(s)),
+        Stage::Area(a) => a.world(),
+        _ => panic!("not in The World: {}", Mode::title(s)),
     }
 }
 

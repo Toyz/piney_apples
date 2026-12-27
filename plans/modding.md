@@ -37,11 +37,11 @@ to come, in the order it is built. One worklog entry a step.
    Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own** (worklog 809). A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
-6. **The world** (worklog 810). What a portal brings out, what a chest holds, which foes
-   an area has; a foe, a chest or a portal put somewhere in a field or a dungeon. Still to
-   come here, a step each:
-   - people of a mod's own, in towns too: a look, a name, lines to say, a choice to
-     answer, a trade;
+6. **The world** (worklog 810, 813). What a portal brings out, what a chest holds, which
+   foes an area has; a foe, a chest or a portal put somewhere in a field or a dungeon;
+   people of a mod's own, in towns too: a look, a name, lines to say, a choice to answer.
+   Still to come here, a step each:
+   - the looks of the story's characters for a person, and a trade with one;
    - spots: a circle on the ground that a rule is told of as the player comes in and goes
      out, and things to examine with the action button;
    - what stands about: a map's own objects put, moved and taken away;

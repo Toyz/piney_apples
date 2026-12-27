@@ -61,7 +61,7 @@ end
 3. Start piney apples again. **Trap saver** is on the Rules page; switch it on
    and play.
 
-Ten more are in the repository's [mods/](../../mods) folder, to read or to
+Eleven more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -70,7 +70,8 @@ the right place, and what is given for it: a mod of several files, whose quests 
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
 reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
-field's last portal, and a book where it stood) and **Cheats** ([cheats.md](cheats.md)),
+field's last portal, and a book where it stood), **Scout** (someone in Mac Anu who asks for
+company and shows the way: [people.md](people.md)) and **Cheats** ([cheats.md](cheats.md)),
 the largest: the one mod that the port brings itself, in two languages.
 
 ## The manifest
@@ -289,7 +290,8 @@ word:
   38 to 43 a Gott statue and 44 a Zeit statue; `at` is where, x and y, each read with `coord`:
   `coord(thing.at[1])`.
 - **A target**: `{ what = "Object", kind, row, trap }`, `{ what = "Member", value }`,
-  `{ what = "Npc", value }`, `{ what = "Foe", boss, row }` or
+  `{ what = "Npc", value }`, `{ what = "Person", rule, who }` for someone a mod has put
+  there ([people.md](people.md)), `{ what = "Foe", boss, row }` or
   `{ what = "Other", value }`. A `kind` is `"Box"`,
   `"TrappedBox"`, `"Breakable"`, `"TrappedBreakable"`, `"Symbol"`, `"VirusCrystal"`,
   `"Statue"`, `"TimeStatue"`, `"Spring"` or `"Food"`.
@@ -311,6 +313,7 @@ the log says so.
 | `use_skill(n)` | `chord` in play | Kite uses this skill as from the Skills menu, which does not open: the game asks for the target. Why it cannot be used is told at the side |
 | `unasked()` | `chord`, beside a use | nobody is asked for the target: the one the action button is on, or the first there is |
 | `taken()` | `chord` | the game hears nothing of the two buttons. A use does this too; with neither, both do what they do in the game |
+| the same | `operate` | the game's menu for it stays shut |
 | `offer(button, text)` | `button_held` | a line that says what this face button does, up while the shoulder button is held |
 | `offer_item(button, cat, id)` | `button_held` | the same with an item's icon and name, and how many the bag has; grey when it has none |
 | `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
@@ -348,6 +351,11 @@ the log says so.
 | `put_foe(row, place)` | anywhere | a foe in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
+| `put_person({ who, name, look, says, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
+| `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
+| `run_to(who, place)` | anywhere | the same, running |
+| `send_away(who)` | anywhere | they leave, as through the Chaos Gate |
+| `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
@@ -389,7 +397,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `gold()` | Kite's gold |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
 | `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
-| `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite; nothing for one who is not there, or before play has begun in a place |
+| `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |

@@ -40,7 +40,7 @@ fn rank(n: &Npc) -> u8 {
         Npc::Merchant(_) => 1,
         Npc::Dog(_) => 2,
         Npc::Grunty(_) => 3,
-        Npc::Pc(_) => 4,
+        Npc::Pc(_) | Npc::Person(_) => 4,
     }
 }
 

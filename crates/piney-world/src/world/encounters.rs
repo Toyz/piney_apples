@@ -1,6 +1,7 @@
 //! Not the game's: what the rules have a say in where foes are met
 //! (docs/port/encounters.md): the rows an area's portals draw from, what a
-//! portal brings out, and the foes, chests and portals of the rules' own.
+//! portal brings out, and the foes, chests, portals and people of the rules'
+//! own.
 
 use piney_battle::enemy::ai::EntryParam;
 use piney_battle::enemy::entry::{self, EventRegistry, Kind, MAGIC_CIRCLE};
@@ -8,7 +9,7 @@ use piney_battle::enemy::motion::WALL_MASK;
 use piney_battle::geom::MINUS_ONE;
 use piney_rules::hook::{FoesChosen, Holds, Place, PortalOpened};
 use piney_rules::put::{Put, Spot, What};
-use piney_rules::{Action, Hook, HookKind, Point, Stand};
+use piney_rules::{Action, Hook, HookKind, Met, Point, Stand};
 
 use super::{Scene, World, kind};
 use crate::combat::{BattleData, Combat};
@@ -79,12 +80,30 @@ impl World {
             .zip(party.ids)
             .filter_map(|(&who, member)| Some(Stand { member, at: units(self.combat.scene.chars[who?].pos) }));
         self.carry.state.rules.stands = stands.collect();
+        let people = self.cast.npcs().into_iter().flat_map(|n| n.people());
+        self.carry.state.rules.people =
+            people.map(|p| Met { rule: p.rule.clone(), who: p.who.clone(), at: units(p.pc.core.ch.pos) }).collect();
         self.rules_portals();
-        for put in self.carry.state.rules.take_puts() {
-            if self.put(&put).is_none() {
+        for (rule, put) in self.carry.state.rules.take_puts() {
+            let done = match &put.what {
+                What::Person(p) => {
+                    let at = self.spot(put.at);
+                    self.put_person(rule, p, at, self.to_player(at))
+                }
+                _ => self.put(&put).is_some(),
+            };
+            if !done {
                 tracing::warn!("{put:?}: not to be put here");
             }
         }
+        self.rules_people();
+    }
+
+    /// The heading at `from` that looks at the player.
+    fn to_player(&self, from: V4) -> V4 {
+        let to = self.player().pos();
+        let [dx, dy] = [0, 1].map(|k| f32::from_bits(to[k]) - f32::from_bits(from[k]));
+        [0, 0, dx.atan2(-dy).to_bits(), ONE]
     }
 
     fn rules_portals(&mut self) {
@@ -147,9 +166,7 @@ impl World {
             land: -1,
             ..entry::entry_param_clear()
         };
-        let to = self.player().pos();
-        let [dx, dy] = [0, 1].map(|k| f32::from_bits(to[k]) - f32::from_bits(ep.pos[k]));
-        ep.dirc = [0, 0, dx.atan2(-dy).to_bits(), ONE];
+        ep.dirc = self.to_player(ep.pos);
         let mut brings = None;
         match &put.what {
             What::Foe(row) => {
@@ -163,6 +180,7 @@ impl World {
                 (ep.ty, ep.id) = (1, MAGIC_CIRCLE);
                 brings = foes.clone().map(|rows| self.foes(rows));
             }
+            What::Person(_) => return None,
         }
         let made = self.with_tasks(|c, x| c.entry_object_n(x, &mut ep, 1));
         // A portal is on its own list, and none is handed back.
@@ -175,7 +193,7 @@ impl World {
     }
 
     /// The point `at`, at the player's height.
-    fn spot(&mut self, at: Spot) -> V4 {
+    pub(super) fn spot(&mut self, at: Spot) -> V4 {
         let player = self.player();
         let (pos, (sin, cos)) = (player.pos(), f32::from_bits(player.dirc()[2]).sin_cos());
         let [ahead, aside] = match at {

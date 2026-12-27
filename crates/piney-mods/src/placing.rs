@@ -1,11 +1,14 @@
-//! What a script puts in the world: `put_foe`, `put_chest` and `put_portal`,
-//! each with the thing and then the place, `{ x, y }` or `{ ahead, aside }`.
+//! What a script puts in the world: `put_foe`, `put_chest`, `put_portal` and
+//! `put_person`, each with the thing and then the place, `{ x, y }` or
+//! `{ ahead, aside }`; and where it sends people of its own.
 
 use piney_rules::Action;
-use piney_rules::put::{Point, Put, Spot, What};
+use piney_rules::put::{Errand, Person, Point, Put, Spot, What};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::{Error, Value};
+
+use crate::menus::Says;
 
 /// Whole or not, as a script's sums come out.
 #[derive(Deserialize)]
@@ -63,6 +66,47 @@ struct Portal {
 
 pub(crate) fn portal(given: Value) -> Result<Action, Error> {
     put(given, |p: Portal| What::Portal(p.foes))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Someone {
+    who: String,
+    #[serde(default)]
+    name: String,
+    look: i32,
+    #[serde(default)]
+    says: Says,
+    #[serde(default)]
+    arrives: bool,
+}
+
+pub(crate) fn person(given: Value) -> Result<Action, Error> {
+    let (p, at): (Someone, Value) = serde_json::from_value(given)?;
+    if p.who.is_empty() {
+        return Err(Error::custom("a person needs a `who` to be known by"));
+    }
+    let person = Person { who: p.who, name: p.name, look: p.look, says: p.says.texts()?, arrives: p.arrives };
+    Ok(Action::Put(Put { what: What::Person(person), at: spot(at)? }))
+}
+
+/// `who` sent to a place, as `errand` has it.
+fn send(given: Value, errand: impl Fn(Spot) -> Errand) -> Result<Action, Error> {
+    let (who, at) = serde_json::from_value(given)?;
+    Ok(Action::Send { who, errand: errand(spot(at)?) })
+}
+
+pub(crate) fn walk(given: Value) -> Result<Action, Error> {
+    send(given, Errand::Walk)
+}
+
+pub(crate) fn run(given: Value) -> Result<Action, Error> {
+    send(given, Errand::Run)
+}
+
+pub(crate) fn send_away(given: Value) -> Result<Action, Error> {
+    let (who,) = serde_json::from_value(given)?;
+    Ok(Action::Send { who, errand: Errand::Leave })
 }
 
 #[cfg(test)]

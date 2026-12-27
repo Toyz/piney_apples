@@ -44,8 +44,10 @@ One table:
 | --- | --- |
 | `name` | what the answer calls it |
 | `title` | none. On the window's frame, in capital letters: letters, digits and spaces are all it has |
+| `speaker` | none. The name over what is said first |
+| `says` | nothing. What someone says before the list comes: a text, or a list of them ([people.md](people.md#when-they-are-spoken-to)) |
 | `text` | nothing. In the window at the foot of the screen, three lines of about 38 letters, 19 on a Japanese disc, broken between words or where there is a `\n` |
-| `rows` | none: the text alone, until the player pushes OK |
+| `rows` | none: what is said and the text alone, until the player pushes OK |
 | `select` | the first row. The `value` of the row the cursor begins on |
 
 A row is a text, or a table where it is more:

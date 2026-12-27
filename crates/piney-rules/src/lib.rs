@@ -36,7 +36,7 @@ pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
 pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
-pub use put::{Point, Stand};
+pub use put::{Met, Point, Stand};
 use serde::{Deserialize, Serialize};
 pub use setting::{Choice, Kind, Setting, Value};
 
@@ -209,6 +209,8 @@ pub struct Cx<'a> {
     /// place is played in.
     pub party: &'a [i32],
     pub stands: &'a [Stand],
+    /// Where the people the rules have put here stand.
+    pub people: &'a [Met],
     manifest: &'static Manifest,
     config: &'a Config,
 }

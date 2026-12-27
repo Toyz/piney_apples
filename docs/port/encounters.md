@@ -59,6 +59,8 @@ They come some two seconds later, as the game's do.
 | `put_chest({ item, trapped }, place)` | a treasure box. `item`, `{ cat, id }`: what is in it, drawn as the game does when left out. `trapped = true` for the trapped kind |
 | `put_portal({ foes }, place)` | a closed portal, which opens as the player comes near. `foes`: the rows it holds, drawn as the game does when left out |
 
+People are put there the same way: [people.md](people.md).
+
 They can be called at any hook. What is asked for appears on the next frame of play, in
 the field or the room the player is in by then, facing the player. There is nothing to put
 in a town, and the log says so. It is gone when the player leaves the field or the

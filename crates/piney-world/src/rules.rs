@@ -18,13 +18,20 @@ use piney_rules::{Action, Book, Hook, HookKind};
 use crate::combat::Combat;
 use crate::combat::ride::Riding;
 use crate::ee::V4;
+use crate::systems::npcs::Npcs;
 use crate::world::CharId;
 
-/// What `who` is to a rule, its base type `flags` given.
-pub fn target(c: &Combat, who: CharId, flags: u32) -> Target {
+/// What `who` is to a rule, its base type `flags` given; `npcs` the area's
+/// list of them.
+pub fn target(c: &Combat, npcs: Option<&Npcs>, who: CharId, flags: u32) -> Target {
     let i = match who {
         CharId::Member(code) => return Target::Member(code),
-        CharId::Npc(code) => return Target::Npc(code),
+        CharId::Npc(code) => {
+            return match npcs.and_then(|n| n.person(code)) {
+                Some(p) => Target::Person { rule: p.rule.clone(), who: p.who.clone() },
+                None => Target::Npc(code),
+            };
+        }
         _ => c.scene_of(who),
     };
     match (ObjectKind::of_flags(flags), i) {
@@ -52,13 +59,13 @@ pub(crate) struct Press {
 }
 
 /// Whether the button counts as pushed, by the rules' `ActionButton` hook.
-pub(crate) fn action_button(c: &Combat, state: &mut SaveState, p: Press) -> bool {
+pub(crate) fn action_button(c: &Combat, npcs: Option<&Npcs>, state: &mut SaveState, p: Press) -> bool {
     let (Some(kite), true) = (c.kite, state.rules.listening(HookKind::ActionButton)) else { return p.pushed };
     let t = &c.data.t;
     let act = c.scene.chars[kite].spc_char.act_num;
     let aim = |(who, flags)| {
         let in_reach = c.scene_of(who).is_some_and(|i| flow::in_reach(t.volume, &c.scene, kite, i));
-        Aim { at: target(c, who, flags), in_reach }
+        Aim { at: target(c, npcs, who, flags), in_reach }
     };
     let hook = Hook::ActionButton(ActionButton {
         pushed: p.pushed,

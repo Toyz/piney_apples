@@ -18,7 +18,10 @@ const TARGET: i16 = 65;
 const DRINK: (i32, i32) = (10, 0);
 
 pub(super) fn menus(s: &Session) -> &MenuCtrl {
-    &area(s).ui().ctrl
+    match &s.stage {
+        Stage::Area(a) => &a.ui().ctrl,
+        _ => panic!("not in The World: {}", Mode::title(s)),
+    }
 }
 
 fn area_mut(s: &mut Session) -> &mut crate::mode::area::AreaMode {

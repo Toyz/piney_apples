@@ -585,7 +585,7 @@ them and build on them. You do not have to patch a binary.
   folder beside the program: a script is told when something happens in the
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
-  [docs/port/mods.md](docs/port/mods.md); ten to start from: [mods/](mods).
+  [docs/port/mods.md](docs/port/mods.md); eleven to start from: [mods/](mods).
   They can draw on the screen too, and move or hide parts of the game's display:
   [docs/port/screen.md](docs/port/screen.md). And they can have menus of their own
   and rows in PERSONAL: [docs/port/menus.md](docs/port/menus.md). They can choose an

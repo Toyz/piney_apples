@@ -44,7 +44,14 @@ fn first() -> Menu {
     rows[1] = Row { grey: true, right: "50%".into(), icon: Some(10), ..rows[1].clone() };
     rows[2].value = Json::from(&json!("more"));
     let text = "A text that is too long for a line of the window at the foot of the screen.";
-    Menu { name: "first".into(), title: "FIRST 1".into(), text: text.into(), rows, select: Json::from(&json!(0)) }
+    Menu {
+        name: "first".into(),
+        title: "FIRST 1".into(),
+        text: text.into(),
+        rows,
+        select: Json::from(&json!(0)),
+        ..Menu::default()
+    }
 }
 
 fn second() -> Menu {

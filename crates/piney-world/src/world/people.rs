@@ -1,0 +1,183 @@
+//! Not the game's: the people the rules put in a town, a field or a dungeon
+//! (docs/port/people.md). Each is a `ccRtownPC` as an event places one, in its
+//! event mode: they stand, walk where they are sent and go as one of the
+//! game's does.
+
+use piney_battle::geom::get_dirc;
+use piney_data::keyed::Shared;
+use piney_data::{Error, Result};
+use piney_desktop::draw::kanji::written::own_line;
+use piney_rules::put::{self, Errand};
+
+use super::cast::Cast;
+use super::{World, kind};
+use crate::chara::body::{Body, TRALL};
+use crate::chara::npc::{NpcRow, TYPE_PC};
+use crate::ee::{V4, rad2deg};
+use crate::hit::Hits;
+use crate::systems::npcs::{Npc, NpcCtx};
+use crate::town::merchant;
+use crate::town::pc::{self, Origin, PcModel, RtownPc, TownPcs};
+
+/// Their ids, past every row of `npcTbl`: this and up.
+const FIRST: i16 = 0x4000;
+
+/// `evActNum`'s acts ([`RtownPc::command`]).
+const WALKS: i16 = -2;
+const RUNS: i16 = -1;
+const STANDS: i16 = 2;
+const ARRIVES: i16 = 3;
+const LEAVES: i16 = 5;
+/// The frames [`LEAVES`] takes after the fade began.
+const LEFT: i32 = 141;
+/// `grotSpd` of a turn to someone, as `npc_face`'s 1.
+const TURN: i16 = 64;
+
+/// Someone of a rule's own.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct Person {
+    pub pc: RtownPc,
+    /// The name over them, as the disc's texts are written.
+    pub name: Vec<u8>,
+    /// The rule that put them here, and what it calls them.
+    pub rule: String,
+    pub who: String,
+    /// What they say where the rule leaves it to them.
+    pub says: Vec<String>,
+}
+
+impl Person {
+    fn act(&mut self, act: i16) {
+        (self.pc.ev_act_num, self.pc.ev_act_process) = (act, 0);
+    }
+
+    /// A frame of theirs. They are not among those of whom the game shows ten
+    /// at most (`eventMng+0x18`).
+    pub(crate) fn step(&mut self, cx: &mut NpcCtx, t: &mut TownPcs) {
+        let shown = t.shown;
+        let here = self.pc.ev_act_num == ARRIVES && self.pc.ev_act_process == 2;
+        self.pc.step(cx, t);
+        t.shown = shown;
+        // An event has its next word for them then; a rule may have none.
+        if here {
+            self.act(STANDS);
+        }
+    }
+
+    /// Whether they have gone, and are to be taken off the list.
+    pub(crate) fn gone(&self) -> bool {
+        self.pc.ev_act_num == LEAVES && self.pc.ev_act_process == 1 && self.pc.core.acts.cnt > LEFT
+    }
+
+    fn leaves(&self) -> bool {
+        self.pc.ev_act_num == LEAVES
+    }
+
+    /// Spoken to: they stop and turn to the player at `at`.
+    fn attend(&mut self, at: V4) {
+        self.act(STANDS);
+        let entry = &mut self.pc.core.entry;
+        (entry.grot_deg, entry.grot_spd) = (rad2deg(get_dirc(self.pc.core.ch.pos, at)), TURN);
+    }
+}
+
+/// The looks of `npcTbl` row `row`: a player character's of the towns with
+/// what they carry, or a merchant's.
+fn model(w: &World, tables: &pc::Tables, row: &NpcRow) -> Result<PcModel> {
+    if tables.ccs_names.contains(&row.stem()) {
+        return pc::load_model(&w.archive, &mut pc::Files::new(), tables, row);
+    }
+    let body = Shared::new(Body::read(&w.archive, &row.stem(), TRALL)?);
+    Ok(PcModel { body, ccs_type: -1, weapons: Vec::new(), tex_swap: None })
+}
+
+/// A merchant's clip at rest, for standing, walking and running alike.
+fn rests(row: usize) -> Option<Vec<String>> {
+    let town = merchant::TOWN_ROWS.iter().position(|rows| rows.contains(&row)).unwrap_or_default();
+    let [rest, ..] = merchant::anm_tbl(row as i32, town as i32)?;
+    Some(vec![rest.to_string(); 3])
+}
+
+/// `person` of `rule`'s made at `at`, looking at the player, and on the cast's
+/// list; the one of that name before them gone.
+fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, [at, dirc]: [V4; 2]) -> Result<()> {
+    let (volume, scene, player) = (w.volume, w.carry.scene, w.player().pos());
+    let npcs = c.npcs_mut().ok_or_else(|| Error::NotFound("a place for people".into()))?;
+    let look = usize::try_from(person.look).map_err(|_| Error::NotFound(format!("npcTbl row {}", person.look)))?;
+    let mut row = NpcRow::of(volume, look)?;
+    let core = w.area.core();
+    let town = npcs.pcs_or(|| match scene.area {
+        kind::TOWN => TownPcs::new(volume, scene.town, &core.file),
+        area => TownPcs::outside(volume, area, scene.town),
+    })?;
+    let model = model(w, &town.tables, &row)?;
+    npcs.drop_person(&rule, &person.who, &mut w.area.core_mut().hits);
+    let id = (FIRST..).find(|&id| npcs.get(id.into()).is_none()).unwrap_or(FIRST);
+    (row.id, row.flags, row.msg) = (id, TYPE_PC, 0);
+    row.name.clone_from(&person.name);
+    let town = npcs.pcs_mut().ok_or_else(|| Error::NotFound("the walking PCs' state".into()))?;
+    // Their bodies' ids are apart from the town's own, who are counted.
+    let placed = std::mem::replace(&mut town.placed, id as u32);
+    let (hits, cc) = (&mut w.area.core_mut().hits, &mut w.carry.state.main.gens.cc);
+    let made = RtownPc::place_as(town, &row, &model, Origin::Event, player, hits, cc);
+    town.placed = placed;
+    let mut pc = made?;
+    if model.ccs_type < 0 {
+        pc.anm_tbl = rests(look).unwrap_or_default();
+    }
+    (pc.core.ch.pos, pc.core.ch.dirc) = (at, dirc);
+    pc.ev_act_num = if person.arrives { ARRIVES } else { STANDS };
+    let name = own_line(volume, &person.name);
+    let (who, says) = (person.who.clone(), person.says.clone());
+    npcs.push(Npc::Person(Box::new(Person { pc, name, rule, who, says })));
+    Ok(())
+}
+
+impl World {
+    /// `person` of `rule`'s put at `at`, looking `dirc`'s way.
+    pub(super) fn put_person(&mut self, rule: String, person: &put::Person, at: V4, dirc: V4) -> bool {
+        let who = person.who.clone();
+        let made = self.with_cast(|c, w| enter(c, w, rule, person, [at, dirc]));
+        made.inspect_err(|e| tracing::warn!("{who}, of look {}: {e}", person.look)).is_ok()
+    }
+
+    /// The people here do what their rules have asked of them; those whose
+    /// rule is off go.
+    pub(super) fn rules_people(&mut self) {
+        for s in self.carry.state.rules.take_sent() {
+            let (act, to) = match s.errand {
+                Errand::Walk(to) => (WALKS, Some(self.spot(to))),
+                Errand::Run(to) => (RUNS, Some(self.spot(to))),
+                Errand::Leave => (LEAVES, None),
+            };
+            let Some(p) = self.cast.npcs_mut().and_then(|n| n.person_mut(&s.by, &s.who)) else {
+                tracing::warn!("rule {}: {} is not here", s.by, s.who);
+                continue;
+            };
+            p.act(act);
+            p.pc.ev_next_pos = to.unwrap_or(p.pc.ev_next_pos);
+        }
+        let Some(npcs) = self.cast.npcs_mut() else { return };
+        for p in npcs.people_mut().filter(|p| !p.leaves() && !self.carry.state.rules.is_on(&p.rule)) {
+            p.act(LEAVES);
+        }
+    }
+
+    /// The one `id` names, if they are a rule's.
+    pub fn person(&self, id: i32) -> Option<&Person> {
+        self.cast.npcs()?.person(id)
+    }
+
+    /// The one `id` names stops and turns to the player who speaks to them.
+    pub fn person_attends(&mut self, id: i32) {
+        let at = self.player().pos();
+        if let Some(Npc::Person(p)) = self.cast.npcs_mut().and_then(|n| n.get_mut(id)) {
+            p.attend(at);
+        }
+    }
+}
+
+/// A person's body off the character list, as they go.
+pub(crate) fn off(p: &mut Person, hits: &mut Hits) {
+    hits.set_hit_sw(&mut p.pc.core.ch.hit, false);
+}

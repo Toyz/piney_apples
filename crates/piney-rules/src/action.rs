@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Menu, Row};
-use crate::put::Put;
+use crate::put::{Errand, Put};
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 
@@ -85,7 +85,8 @@ pub enum Action {
     /// play goes on. Left undone where there is no room for it.
     NoWindow,
     /// [`crate::hook::Chord`]: the two buttons are the rule's, and the game
-    /// hears nothing of them until they are let go.
+    /// hears nothing of them until they are let go. [`crate::hook::Operate`]:
+    /// the menu it would open stays shut, and one the rule asks for comes.
     Taken,
     /// [`crate::hook::Chord`] in play: this skill of Kite's (a row of
     /// `skillTbl`) used as Skills uses it once it is chosen there, without
@@ -160,8 +161,10 @@ pub enum Action {
     /// answer to [`crate::hook::MenuAnswered`].
     AddRow(Row),
     /// Any hook: this in the field or the dungeon's room the player is in, on
-    /// the next frame of play. Gone when they leave it.
+    /// the next frame of play; a person in a town too. Gone when they leave it.
     Put(Put),
+    /// Any hook: someone the rule has put here goes there, or away.
+    Send { who: String, errand: Errand },
     /// Any hook: so much more experience for this character, 0 Kite. Each
     /// thousand is a level, on their next frame in a field or a dungeon.
     GiveExperience { member: i32, by: i32 },

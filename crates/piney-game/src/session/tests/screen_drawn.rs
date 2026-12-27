@@ -177,7 +177,7 @@ fn a_rule_draws_hides_and_moves_and_nothing_else_changes() {
     let told = told.expect("told");
     assert!(matches!(told.at, Some(piney_rules::hook::Place::Field { .. })), "{told:?}");
     assert_eq!((told.margin, told.scale, told.menu, told.event), (0, 100, false, false));
-    let who: Vec<_> = told.seen.iter().map(|p| p.who).collect();
+    let who: Vec<_> = told.seen.iter().map(|p| p.who.clone()).collect();
     assert_eq!(who[..3], [0, 1, 10].map(Target::Member), "{told:?}");
     let goblin = told.seen.iter().find(|p| p.who == Target::Foe { boss: false, row: GOBLIN }).expect("the goblin");
     assert!(goblin.hp > 0 && goblin.hp == goblin.max_hp && !goblin.name.is_empty(), "{goblin:?}");

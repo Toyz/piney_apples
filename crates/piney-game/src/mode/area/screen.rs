@@ -46,7 +46,7 @@ impl AreaMode {
         let party: Vec<(u32, Seen)> = party.map(|(c, id)| (c.handle, seen(Target::Member(id), c))).collect();
         let who = |c: &CharInfo| {
             let id = self.world.command_sorted().iter().find(|x| x.0.handle() == c.handle)?.0;
-            Some(seen(piney_world::rules::target(self.world.combat(), id, c.types), c))
+            Some(seen(self.world.rules_target(id), c))
         };
         let others = w.sorted.iter().filter(|c| party.iter().all(|p| p.0 != c.handle)).filter_map(who);
         let others: Vec<Seen> = others.collect();

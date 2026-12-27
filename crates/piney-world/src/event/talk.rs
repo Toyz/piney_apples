@@ -1076,6 +1076,9 @@ pub enum TalkRequest {
     /// (the Chaos Gate's 28, a party member's 21, an administrator's 23,
     /// ...).
     Menu { menu: u16, who: CharId },
+    /// Not the game's: someone a rule has put there
+    /// ([`crate::world::people::Person`]).
+    Person { id: i32 },
     /// Talking to a character an event took over (`add_target`): the event
     /// runs instead of a menu (`ccEvent::CheckOperate(9)`).
     Event { who: CharId },

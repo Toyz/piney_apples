@@ -1,0 +1,11 @@
+api = 1
+name = "Scout"
+version = "1.0"
+author = "piney apples"
+about = "Someone in Mac Anu who has found something in a field and wants company: a mod's own person, who talks, asks, walks and leaves."
+
+[[rule]]
+id = "scout"
+name = "Scout"
+about = "someone in Mac Anu asks for company, and shows the way in the next field"
+script = "scout.lua"

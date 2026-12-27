@@ -12,9 +12,9 @@ use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
 use piney_rules::hook::Carried;
-use piney_rules::{Character, Config, SaveData, Stand, Volume};
-use serde::Serialize;
+use piney_rules::{Character, Config, Met, SaveData, Stand, Volume};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::room::VALUES;
@@ -26,7 +26,17 @@ pub(crate) struct Known {
     pub save: SaveData,
     pub party: Vec<i32>,
     pub stands: Vec<Stand>,
+    /// Where the people the rule has put here stand.
+    pub people: Vec<Met>,
     pub config: Config,
+}
+
+/// Whose place is asked for: one of the party, or someone of the rule's own.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a member's number or a person's name")]
+enum Whose {
+    Member(i32),
+    Person(String),
 }
 
 /// A script's function for a question.
@@ -64,7 +74,12 @@ pub(crate) const QUESTIONS: [Question; 12] = [
     Question {
         name: "position",
         takes: 1,
-        answer: |k, v| on(v, |(member,): (i32,)| k.stands.iter().find(|s| s.member == member).map(|s| s.at)),
+        answer: |k, v| {
+            on(v, |(whose,)| match whose {
+                Whose::Member(m) => k.stands.iter().find(|s| s.member == m).map(|s| s.at),
+                Whose::Person(who) => k.people.iter().find(|p| p.who == who).map(|p| p.at),
+            })
+        },
     },
     Question {
         name: "has_word",

@@ -10,7 +10,8 @@ use crate::book::Json;
 /// may give it more as it comes up.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Menu {
-    /// What [`crate::hook::MenuAnswered`] calls it.
+    /// What [`crate::hook::MenuAnswered`] calls it; one with none is not
+    /// answered.
     pub name: String,
     /// On the window's frame: capital letters, digits and spaces.
     pub title: String,
@@ -20,6 +21,17 @@ pub struct Menu {
     pub rows: Vec<Row>,
     /// The cursor begins on the row of this value, or else on the first.
     pub select: Json,
+    /// What someone says before the list comes, or alone.
+    pub speech: Speech,
+}
+
+/// Someone speaking, in the game's window for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Speech {
+    /// The name over what they say.
+    pub speaker: String,
+    /// One after the other, each in as many windows as it takes.
+    pub says: Vec<String>,
 }
 
 /// A row of a list.

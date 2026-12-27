@@ -40,7 +40,7 @@ impl Rule for Patron {
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
         let Hook::ItemUsed(used) = hook else { return Vec::new() };
         let had = piney_rules::Character::of(cx.volume, cx.save, 0).map(|c| c.gold);
-        state.set_saved(&(*used, had));
+        state.set_saved(&(used.clone(), had));
         vec![
             Action::GiveItem { member: MIA, item: BOOK },
             Action::TakeItem { member: 0, item: Carried { count: 2, ..DRINK } },
@@ -108,7 +108,7 @@ fn gifts_hold_in_the_field() {
     s.tell_rules(&raised);
     let told = area(&mut s).world().state().rules.state(PATRON).map(State::saved::<Option<(ItemUsed, Option<i32>)>>);
     let Some(Some((used, had))) = told else { panic!("not told") };
-    assert_eq!((used.member, used.item, used.on, had), (0, DRINK, Some(Target::Member(MIA)), Some(gold)));
+    assert_eq!((used.member, used.item, used.on.clone(), had), (0, DRINK, Some(Target::Member(MIA)), Some(gold)));
     assert!(matches!(used.at, Some(piney_rules::hook::Place::Field { .. })), "{used:?}");
 
     step(&mut s, 60);

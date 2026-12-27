@@ -39,7 +39,7 @@ use crate::field::area::FieldArea;
 use crate::field::def::FieldDef;
 use crate::hit::Hits;
 use crate::sprite::{EffSprite, EffState};
-use crate::systems::npcs::NpcCast;
+use crate::systems::npcs::{Npc, NpcCast, Npcs};
 use crate::systems::{Carried, MapEvent, Signal};
 use crate::town::AnimDraw;
 use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
@@ -49,6 +49,7 @@ mod char_id;
 mod deeds;
 mod encounters;
 mod lights;
+pub mod people;
 mod ride;
 
 pub use char_id::CharId;
@@ -1882,6 +1883,7 @@ impl World {
             kite: k,
             volume: self.volume,
             action_held,
+            npcs: cast.npcs(),
         };
         let out = self.targeting.frame(&leader, &mut cands, &input, &battle, &mut game, &mut host);
         self.combat.battle = game;
@@ -1908,6 +1910,7 @@ impl World {
                 };
                 self.talks.push(match (event, a.menu, npc, talk::Shop::of(a.flags)) {
                     (true, ..) => talk::TalkRequest::Event { who: a.who },
+                    (_, _, Some((id, Npc::Person(_))), _) => talk::TalkRequest::Person { id },
                     (_, 22, Some((code, n)), _) => {
                         let (msg, line) = match n.talk_line() {
                             Some((m, l)) => (m, Some(l)),
@@ -2496,6 +2499,12 @@ impl World {
         }
     }
 
+    /// What `id` is to a rule.
+    pub fn rules_target(&self, id: CharId) -> piney_rules::hook::Target {
+        let flags = self.char_info(id).map_or(0, |c| c.flags);
+        crate::rules::target(&self.combat, self.cast.npcs(), id, flags)
+    }
+
     /// What the HUD shows of `id` beside its place: its name (a party
     /// member's from `charTbl`, anyone else's from its base), its base's
     /// type flags and height, and a party member's `ccSpcParam` in the
@@ -2651,7 +2660,7 @@ impl World {
             target: self.targeting.target.and_then(|t| Some((t, c.scene.chars[c.scene_of(t)?].ty() as u32))),
             in_battle: c.battle.in_battle != 0,
         };
-        let pushed = crate::rules::action_button(&self.combat, &mut self.carry.state, press);
+        let pushed = crate::rules::action_button(&self.combat, self.cast.npcs(), &mut self.carry.state, press);
         let step = piney_battle::evparty::player_skill_step(check, if pushed { button } else { 0 }, ok);
         if piney_battle::evparty::player_skill_apply(menu, step) {
             let t = self.command_target();
@@ -4478,6 +4487,8 @@ struct CtrlHost<'a> {
     volume: piney_data::volume::Volume,
     /// The action button is down.
     action_held: bool,
+    /// The area's own characters, for what a rule is told of the target.
+    npcs: Option<&'a Npcs>,
 }
 
 impl talk::Host for CtrlHost<'_> {
@@ -4498,7 +4509,7 @@ impl talk::Host for CtrlHost<'_> {
             return pushed;
         }
         let press = crate::rules::Press { pushed, held: self.action_held, target, in_battle };
-        crate::rules::action_button(self.combat, self.save, press)
+        crate::rules::action_button(self.combat, self.npcs, self.save, press)
     }
     fn recovery(&mut self) {
         let mut reqs = std::mem::take(&mut self.combat.recovery);

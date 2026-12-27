@@ -1,7 +1,7 @@
 //! A script's own menus: `menu` and `add_row` take one table each, a row of
-//! which is a text or a table.
+//! which is a text or a table; `say` is a menu of someone speaking alone.
 
-use piney_rules::menu::{Menu, Row};
+use piney_rules::menu::{Menu, Row, Speech};
 use piney_rules::{Action, Json};
 use serde::Deserialize;
 use serde::de::Error as _;
@@ -10,10 +10,43 @@ use serde_json::{Error, Value};
 /// The rows a menu may have.
 const ROWS: usize = 256;
 
+/// The texts someone may say at once.
+const SAYS: usize = 64;
+
+/// What someone says: one text, or a list of them.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "what is said is a text or a list of texts")]
+pub(crate) enum Says {
+    One(String),
+    All(Vec<String>),
+}
+
+impl Default for Says {
+    fn default() -> Says {
+        Says::All(Vec::new())
+    }
+}
+
+impl Says {
+    pub(crate) fn texts(self) -> Result<Vec<String>, Error> {
+        match self {
+            Says::One(text) => Ok(vec![text]),
+            Says::All(all) if all.len() > SAYS => {
+                Err(Error::custom(format!("{} texts: at most {SAYS} are said at once", all.len())))
+            }
+            Says::All(all) => Ok(all),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Asked {
     name: String,
+    #[serde(default)]
+    speaker: String,
+    #[serde(default)]
+    says: Says,
     #[serde(default)]
     title: String,
     #[serde(default)]
@@ -57,7 +90,17 @@ pub(crate) fn menu(given: Value) -> Result<Action, Error> {
     }
     let rows: Vec<Row> = a.rows.into_iter().map(row).collect::<Result<_, _>>()?;
     let title = a.title.to_uppercase();
-    Ok(Action::Menu(Menu { name: a.name, title, text: a.text, rows, select: Json::from(&a.select) }))
+    let speech = Speech { speaker: a.speaker, says: a.says.texts()? };
+    Ok(Action::Menu(Menu { name: a.name, title, text: a.text, rows, select: Json::from(&a.select), speech }))
+}
+
+pub(crate) fn say(given: Value) -> Result<Action, Error> {
+    let (speaker, says): (String, Says) = serde_json::from_value(given)?;
+    let says = says.texts()?;
+    if says.is_empty() {
+        return Err(Error::custom("nothing to say"));
+    }
+    Ok(Action::Menu(Menu { speech: Speech { speaker, says }, ..Menu::default() }))
 }
 
 pub(crate) fn add_row(given: Value) -> Result<Action, Error> {
@@ -87,5 +130,21 @@ mod tests {
         assert_eq!(why(json!({ "name": "a", "rows": [{ "help": "?" }] })), "a row with no text");
         assert!(why(json!({ "name": "a", "row": [] })).contains("unknown field `row`"));
         assert!(menu(json!([{ "name": "a", "text": "Only this." }])).is_ok());
+        let said = |v: Value| say(json!(["Rena", v])).unwrap_err().to_string();
+        assert_eq!(said(json!([])), "nothing to say");
+        assert_eq!(said(json!(3)), "what is said is a text or a list of texts");
+        assert_eq!(said(json!(vec!["a"; 65])), "65 texts: at most 64 are said at once");
+    }
+
+    #[test]
+    fn someone_speaks_alone_or_before_a_list() {
+        let speech = |a: Result<Action, Error>| match a.unwrap() {
+            Action::Menu(m) => (m.name, m.speech.speaker, m.speech.says),
+            a => panic!("{a:?}"),
+        };
+        let one = ("".to_string(), "Rena".to_string(), vec!["Hi.".to_string()]);
+        assert_eq!(speech(say(json!(["Rena", "Hi."]))), one);
+        let asked = json!([{ "name": "ask", "speaker": "Rena", "says": ["Hi.", "Well?"], "rows": ["Yes"] }]);
+        assert_eq!(speech(menu(asked)), ("ask".into(), one.1, vec!["Hi.".into(), "Well?".into()]));
     }
 }

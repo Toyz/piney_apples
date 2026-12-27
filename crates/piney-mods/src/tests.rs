@@ -90,6 +90,7 @@ fn examples() {
                 "last-portal",
                 "map-portals",
                 "orb-keeper",
+                "scout",
                 "second-wind",
                 "small-quest",
                 "supplies",
@@ -442,6 +443,7 @@ fn known() -> Known {
         save: SaveData::new(),
         party: vec![0, 1],
         stands: Vec::new(),
+        people: Vec::new(),
         config: Config::none_on(),
     }
 }

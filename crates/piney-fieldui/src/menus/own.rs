@@ -1,6 +1,9 @@
 //! Not the game's: a menu of a rule's own (piney-rules' `Action::Menu`,
-//! docs/port/menus.md), a list in the game's window with the help below it,
-//! and the rows the rules put under the game's in PERSONAL and OPTION.
+//! docs/port/menus.md), someone speaking and then a list in the game's window
+//! with the help below it, and the rows the rules put under the game's in
+//! PERSONAL and OPTION.
+
+use std::collections::VecDeque;
 
 use piney_data::volume::Region;
 use piney_desktop::draw::kanji::written::own_line;
@@ -40,6 +43,12 @@ const MOST: usize = 256;
 /// How wide a line of the help may be, and how many there are.
 const HELP: i32 = WIDEST * CELL - GAP;
 const LINES: usize = 3;
+/// `proccess` once the menu is up: someone speaks, then the list.
+const SPEAKS: i16 = 1;
+const LISTS: i16 = 2;
+/// A speech record's `emode`: the window stays for the next, or closes.
+const MORE: i32 = 2;
+const LAST: i32 = 0;
 /// `ccSpriteColorTable`'s rows of a page's text, and of what cannot be used.
 const COL_TEXT: usize = 7;
 const COL_GREY: usize = 0;
@@ -67,6 +76,8 @@ struct Up {
     cursor: Cursor,
     /// The window's width in cells.
     cells: i32,
+    /// What is still to be said, a window each.
+    says: VecDeque<Vec<String>>,
 }
 
 /// Where the cursor is, and the first row in the window.
@@ -112,7 +123,11 @@ impl Up {
         // The title has a cell at each end, and the frame two of its own.
         let title = title(&asked.menu.title).len() as i32 + 2;
         let cells = cells(x, rows).max(title).clamp(NARROWEST, WIDEST);
-        Up { cursor: Cursor::at(on, rows.len()), asked, from, cells }
+        let says = asked.menu.speech.says.iter().flat_map(|s| {
+            let lines = wrapped(s, usize::MAX, |s| fits_help(x, s));
+            lines.chunks(LINES).map(<[String]>::to_vec).collect::<Vec<_>>()
+        });
+        Up { cursor: Cursor::at(on, rows.len()), says: says.collect(), asked, from, cells }
     }
 
     fn row(&self) -> Option<&Row> {
@@ -159,10 +174,17 @@ pub fn own_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         next.asked.menu.rows.truncate(MOST);
         m.own.up = Some(Up::new(next, x));
         x.req.push(Request::TargetFix(true));
-        x.change_target(None);
-        m.bg_status = 1;
-        m.exception_disp = 1;
-        m.proccess = 1;
+        if !speaks(m, x, true) {
+            lists(m, x);
+        }
+    } else if m.proccess == SPEAKS {
+        if m.msg_check(x) && !speaks(m, x, false) {
+            if m.own.up.as_ref().is_some_and(|up| up.asked.menu.rows.is_empty() && up.asked.menu.text.is_empty()) {
+                return answered(m, x, true);
+            }
+            lists(m, x);
+        }
+        return Flow::Done;
     } else if let Some(up) = &mut m.own.up {
         if up.cursor.go(x.pad.repeat.bits(), up.asked.menu.rows.len()) {
             x.se(SE_MOVE);
@@ -183,6 +205,34 @@ pub fn own_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let text = m.own.up.as_ref().map(|up| up.help().to_string()).unwrap_or_default();
     say(m, x, &text);
     Flow::Done
+}
+
+/// The next window of what is said; false where all of it has been.
+fn speaks(m: &mut MenuCtrl, x: &Ctx, first: bool) -> bool {
+    let Some(up) = &mut m.own.up else { return false };
+    let Some(says) = up.says.pop_front() else { return false };
+    let emode = if up.says.is_empty() { LAST } else { MORE };
+    let name = line(x, &up.asked.menu.speech.speaker);
+    let name = Some(&name[..]).filter(|n| !n.is_empty());
+    let says: Vec<Vec<u8>> = says.iter().map(|s| line(x, s)).collect();
+    let lines = std::array::from_fn(|k| says.get(k).map(Vec::as_slice));
+    let names = x.save.names();
+    if first {
+        m.msg.open(emode, name, lines, &names);
+        m.talk.chain = None;
+    } else {
+        m.msg.change(emode, name, lines, &names);
+    }
+    m.proccess = SPEAKS;
+    true
+}
+
+/// The list comes up, what is behind it dimmed.
+fn lists(m: &mut MenuCtrl, x: &mut Ctx) {
+    x.change_target(None);
+    m.bg_status = 1;
+    m.exception_disp = 1;
+    m.proccess = LISTS;
 }
 
 /// The help fades in again, as `Select` has it: never on Japan's discs.
@@ -249,13 +299,16 @@ fn say(m: &mut MenuCtrl, x: &mut Ctx, text: &str) {
     if text.is_empty() {
         return;
     }
-    let lines = wrapped(text, |s| {
-        let kt = Kt::LargeProportional;
-        str_width(x.fonts, &line(x, s), kt, &x.save.names()) <= HELP
-    });
+    let lines = wrapped(text, LINES, |s| fits_help(x, s));
     let [a, b, c] = std::array::from_fn(|k| lines.get(k).map(|l| line(x, l)).unwrap_or_default());
     let names = x.save.names();
     m.msg.disp_msg(0x100, None, [Some(&a), Some(&b), Some(&c)], &names);
+}
+
+/// Whether `s` is no longer than a line of the window at the foot of the
+/// screen.
+fn fits_help(x: &Ctx, s: &str) -> bool {
+    str_width(x.fonts, &line(x, s), Kt::LargeProportional, &x.save.names()) <= HELP
 }
 
 /// How many bytes of `s` fit from its start: all, where not one letter does.
@@ -265,8 +318,8 @@ fn fitting(s: &str, fits: impl Fn(&str) -> bool) -> usize {
 }
 
 /// `text` as lines that fit, broken between words, or within one that does
-/// not fit by itself; what is past the last line is left out.
-fn wrapped(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
+/// not fit by itself; what is past the `most` lines is left out.
+fn wrapped(text: &str, most: usize, fits: impl Fn(&str) -> bool) -> Vec<String> {
     let mut out = Vec::new();
     for part in text.lines() {
         let mut rest = part.trim_end();
@@ -276,11 +329,11 @@ fn wrapped(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
             let broken = if whole { end } else { rest[..end].rfind(' ').unwrap_or(end) };
             out.push(rest[..broken].to_string());
             rest = rest[broken..].trim_start();
-            if rest.is_empty() || out.len() == LINES {
+            if rest.is_empty() || out.len() == most {
                 break;
             }
         }
-        if out.len() == LINES {
+        if out.len() == most {
             break;
         }
     }
@@ -289,7 +342,8 @@ fn wrapped(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
 
 /// The list's window and what is in it. What is sent first is on top.
 pub fn own_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
-    let Some(up) = m.own.up.clone().filter(|up| !up.asked.menu.rows.is_empty()) else { return };
+    let listed = m.proccess == LISTS || m.menu_status == 3;
+    let Some(up) = m.own.up.clone().filter(|up| listed && !up.asked.menu.rows.is_empty()) else { return };
     let rows = &up.asked.menu.rows;
     let shown = rows.len().min(SHOWN);
     let title = title(&up.asked.menu.title);
@@ -468,11 +522,15 @@ mod tests {
     #[test]
     fn lines_break_between_words() {
         let ten = |s: &str| s.chars().count() <= 10;
-        assert_eq!(wrapped("One two three four", ten), ["One two", "three four"]);
-        assert_eq!(wrapped("abcdefghijklmn op", ten), ["abcdefghij", "klmn op"]);
+        assert_eq!(wrapped("One two three four", LINES, ten), ["One two", "three four"]);
+        assert_eq!(wrapped("abcdefghijklmn op", LINES, ten), ["abcdefghij", "klmn op"]);
         assert_eq!([fitting("abcdefghijkl", ten), fitting("ab", ten), fitting("ab", |_| false)], [10, 2, 2]);
-        assert_eq!(wrapped("a\n\nb\nc", ten), ["a", "", "b"]);
-        assert_eq!(wrapped("One two th four five six seven eight", ten), ["One two th", "four five", "six seven"]);
+        assert_eq!(wrapped("a\n\nb\nc", LINES, ten), ["a", "", "b"]);
+        assert_eq!(
+            wrapped("One two th four five six seven eight", LINES, ten),
+            ["One two th", "four five", "six seven"]
+        );
+        assert_eq!(wrapped("a\nb\nc\nd", usize::MAX, ten).len(), 4);
     }
 
     #[test]

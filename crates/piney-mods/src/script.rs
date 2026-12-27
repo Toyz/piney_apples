@@ -137,6 +137,7 @@ impl Rule for Script {
             save: cx.save.clone(),
             party: cx.party.to_vec(),
             stands: cx.stands.to_vec(),
+            people: cx.people.iter().filter(|p| p.rule == self.manifest.id).cloned().collect(),
             config: cx.config().clone(),
         });
         let done = view(hook)

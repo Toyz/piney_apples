@@ -358,7 +358,7 @@ impl ObjectKind {
 }
 
 /// What the action button is on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Target {
     /// A field object: its kind, its gimmick row, and its trap when it is
@@ -368,6 +368,9 @@ pub enum Target {
     Member(i32),
     /// A town's or a field's NPC (by `npcTbl` code).
     Npc(i32),
+    /// Someone a rule has put there ([`crate::put::Person`]): the rule, and
+    /// what it calls them.
+    Person { rule: String, who: String },
     /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss.
     Foe { boss: bool, row: i32 },
     /// Anything else, by its base type flags.
@@ -376,8 +379,9 @@ pub enum Target {
 
 /// The action button on a target (`ccEvent::CheckOperate(9)` passed, no
 /// event takes it), before the menu it opens: `menu` that menu
-/// (`openReqNum`). Action: [`crate::Action::UseItem`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// (`openReqNum`), 0 where the game has none for it. Actions:
+/// [`crate::Action::UseItem`] and [`crate::Action::Taken`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Operate {
     pub target: Target,
     pub menu: u16,
@@ -635,7 +639,7 @@ pub struct ExperienceGained {
 }
 
 /// What Kite's command target is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Aim {
     pub at: Target,
     /// A blow of his from where he stands lands on it.
@@ -646,7 +650,7 @@ pub struct Aim {
 /// Kite is his own master and free to act (no menu up, no skill running that
 /// bars one, not down or held, operation 9 open), and each frame an event
 /// waits for the player's blows. Action: [`crate::Action::Push`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionButton {
     /// Pushed on this frame, which is what the game goes by.
     pub pushed: bool,
@@ -772,7 +776,7 @@ pub struct ItemSold {
 
 /// Someone of the party has used an item: Kite from his menus, by a quick slot
 /// or by a rule, a member on their own or when asked. Mail actions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemUsed {
     /// Who used it, by `spcTbl` code.
     pub member: i32,

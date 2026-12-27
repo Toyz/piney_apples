@@ -18,7 +18,7 @@ use crate::haven::Beside;
 use crate::hook::{Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Row};
-use crate::put::{Put, Stand};
+use crate::put::{Errand, Met, Put, Stand};
 use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -185,12 +185,16 @@ pub struct Book {
     menus: VecDeque<Asked>,
     /// The rows given at the [`MenuOpened`] under way.
     rows: Vec<Added>,
-    /// What is to be put in the world.
-    puts: Vec<Put>,
+    /// What is to be put in the world, and the rule that asked for it.
+    puts: Vec<(String, Put)>,
+    /// What the people of a rule's own are to do.
+    sent: Vec<Sent>,
     /// Who is in the party, told each frame in The World.
     pub party: Vec<i32>,
     /// Where they stand, told each frame of play.
     pub stands: Vec<Stand>,
+    /// Where the people of the rules' own do, told as often.
+    pub people: Vec<Met>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
@@ -214,6 +218,14 @@ pub enum Deed {
     Part(i32),
     HarmFoes(i32),
     BreakProtects,
+}
+
+/// An errand ([`Action::Send`]) and the rule whose person it is for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    pub by: String,
+    pub who: String,
+    pub errand: Errand,
 }
 
 /// A change of a character's record a rule asked for. A frame of The World
@@ -326,13 +338,26 @@ impl Book {
     /// and what was still to be put there is not.
     pub fn nowhere(&mut self) {
         self.puts.clear();
+        self.sent.clear();
         self.stands.clear();
+        self.people.clear();
         self.way = None;
     }
 
-    /// What the rules have asked to be put in the world since the last call.
-    pub fn take_puts(&mut self) -> Vec<Put> {
+    /// What the rules have asked to be put in the world since the last call,
+    /// each with the rule that asked.
+    pub fn take_puts(&mut self) -> Vec<(String, Put)> {
         std::mem::take(&mut self.puts)
+    }
+
+    /// Where the rules have sent people of their own since the last call.
+    pub fn take_sent(&mut self) -> Vec<Sent> {
+        std::mem::take(&mut self.sent)
+    }
+
+    /// Whether a menu waits.
+    pub fn asks(&self) -> bool {
+        !self.menus.is_empty()
     }
 
     /// The rules' next menu, out of those that wait.
@@ -340,8 +365,11 @@ impl Book {
         self.menus.pop_front()
     }
 
-    fn ask(&mut self, asked: Asked) {
-        let same = |m: &&mut Asked| (&m.by, &m.menu.name) == (&asked.by, &asked.menu.name);
+    /// A menu that waits to come up, in the place of its rule's other of its
+    /// name.
+    pub fn ask(&mut self, asked: Asked) {
+        let named = !asked.menu.name.is_empty();
+        let same = |m: &&mut Asked| named && (&m.by, &m.menu.name) == (&asked.by, &asked.menu.name);
         if let Some(waiting) = self.menus.iter_mut().find(same) {
             *waiting = asked;
         } else if self.menus.len() < MENUS {
@@ -365,9 +393,16 @@ impl Book {
     }
 
     /// The player's answer to `menu`, told to the rule `by` whose it is, or
-    /// whose row was chosen: null for back.
+    /// whose row was chosen: null for back. A menu with no name is not told of.
     pub fn answer(&mut self, volume: Volume, by: &str, answer: MenuAnswered, save: &mut SaveData) {
-        self.tell_one(volume, by, &Hook::MenuAnswered(answer), save);
+        if !answer.menu.is_empty() {
+            self.tell_one(volume, by, &Hook::MenuAnswered(answer), save);
+        }
+    }
+
+    /// Whether rule `id` is there and on.
+    pub fn is_on(&self, id: &str) -> bool {
+        crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()))
     }
 
     /// A hook for the rule `by` alone, whose point takes no action itself.
@@ -411,6 +446,7 @@ impl Book {
                 save,
                 party: &self.party,
                 stands: &self.stands,
+                people: &self.people,
                 manifest: m,
                 config: &self.config,
             };
@@ -450,8 +486,12 @@ impl Book {
                     Some(Action::Lead(id)) => {
                         self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
                     }
-                    Some(Action::Put(put)) if self.puts.len() < PUTS => self.puts.push(put),
+                    Some(Action::Put(put)) if self.puts.len() < PUTS => self.puts.push((m.id.to_string(), put)),
                     Some(Action::Put(_)) => tracing::warn!("rule {}: {PUTS} things wait to be put already", m.id),
+                    Some(Action::Send { who, errand }) if self.sent.len() < PUTS => {
+                        self.sent.push(Sent { by: m.id.to_string(), who, errand });
+                    }
+                    Some(Action::Send { who, .. }) => tracing::warn!("rule {}: {who} is sent too often", m.id),
                     Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
                     Some(Action::AddRow(row)) if hook.kind() == HookKind::MenuOpened => {
                         self.rows.push(Added { by: m.id.to_string(), row });
@@ -561,6 +601,7 @@ impl Book {
         self.gains.clear();
         self.menus.clear();
         self.puts.clear();
+        self.sent.clear();
         self.way = None;
     }
 

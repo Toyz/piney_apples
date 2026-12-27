@@ -6494,6 +6494,7 @@ mod encounters;
 mod later_drains;
 mod later_grunties;
 mod own_menus;
+mod people;
 mod quick_slots;
 mod quiet_finds;
 

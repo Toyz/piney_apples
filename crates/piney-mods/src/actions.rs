@@ -88,12 +88,17 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 66] = [
+pub(crate) const FUNCTIONS: [Function; 71] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
+    Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
     Function { name: "put_foe", takes: 2, place: false, action: placing::foe },
     Function { name: "put_chest", takes: 2, place: false, action: placing::chest },
     Function { name: "put_portal", takes: 2, place: false, action: placing::portal },
+    Function { name: "put_person", takes: 2, place: false, action: placing::person },
+    Function { name: "walk_to", takes: 2, place: false, action: placing::walk },
+    Function { name: "run_to", takes: 2, place: false, action: placing::run },
+    Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
     Function { name: "bring", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Bring(rows)) },
     Function { name: "foes", takes: 1, place: false, action: |v| of(v).map(|(rows,)| Action::Foes(rows)) },
     Function { name: "instead", takes: 2, place: false, action: |v| of(v).map(Action::Instead) },
@@ -383,7 +388,7 @@ fn wide(s: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use piney_rules::hook::{Button, Music, Sought};
-    use piney_rules::put::{Put, Spot, What};
+    use piney_rules::put::{Errand, Person, Put, Spot, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
@@ -453,6 +458,7 @@ mod tests {
                 Figure::Picture(_) => "draw_picture",
             },
             Action::HidePiece(_) => "hide_piece",
+            Action::Menu(m) if m.name.is_empty() => "say",
             Action::Menu(_) => "menu",
             Action::AddRow(_) => "add_row",
             Action::MovePiece { .. } => "move_piece",
@@ -460,6 +466,12 @@ mod tests {
                 What::Foe(_) => "put_foe",
                 What::Chest { .. } => "put_chest",
                 What::Portal(_) => "put_portal",
+                What::Person(_) => "put_person",
+            },
+            Action::Send { errand, .. } => match errand {
+                Errand::Walk(_) => "walk_to",
+                Errand::Run(_) => "run_to",
+                Errand::Leave => "send_away",
             },
             Action::Bring(_) => "bring",
             Action::Foes(_) => "foes",
@@ -572,6 +584,15 @@ mod tests {
         let chest = json!([{ "item": [10, 4], "trapped": true }, at]);
         assert_eq!(does("put_chest", chest), ahead(What::Chest { item: Some([10, 4]), trapped: true }));
         assert_eq!(does("put_portal", json!([{ "foes": [12, 12] }, at])), ahead(What::Portal(Some(vec![12, 12]))));
+        let rena = Person { who: "rena".into(), look: 40, says: vec!["Hi.".into()], ..Person::default() };
+        let given = json!([{ "who": "rena", "look": 40, "says": "Hi." }, at]);
+        assert_eq!(does("put_person", given), ahead(What::Person(rena)));
+        let send = |errand| Ok(Action::Send { who: "rena".into(), errand });
+        let there = Spot::Ahead { by: 300, aside: -40 };
+        assert_eq!(does("walk_to", json!(["rena", at])), send(Errand::Walk(there)));
+        assert_eq!(does("run_to", json!(["rena", at])), send(Errand::Run(there)));
+        assert_eq!(does("send_away", json!(["rena"])), send(Errand::Leave));
+        assert!(matches!(does("say", json!(["Rena", ["Hi.", "Bye."]])), Ok(Action::Menu(_))));
         assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
         assert_eq!(does("foes", json!([[3, 4]])), Ok(Action::Foes(vec![3, 4])));
         assert_eq!(does("instead", json!([10, 4])), Ok(Action::Instead([10, 4])));

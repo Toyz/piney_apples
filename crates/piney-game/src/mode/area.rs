@@ -240,6 +240,16 @@ fn cast_info(w: &World, id: CharId) -> Option<piney_fieldui::CharInfo> {
     })
 }
 
+/// The menu a merchant's shop is.
+fn shop_menu(shop: talk::Shop) -> u16 {
+    use talk::Shop;
+    match shop {
+        Shop::Recorder => 25,
+        Shop::Fairy => 26,
+        Shop::Weapon | Shop::Item | Shop::Magic => 24,
+    }
+}
+
 /// A member's item use (its AI's `ccUseItemRequest`) being played: the
 /// steps its rules left, and the frames left of a wait.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -1101,7 +1111,6 @@ impl AreaMode {
         // member (21), an administrator (23), a breeder (27), a dog (44), a
         // Grunty (45 grown, 46 young).
         use piney_fieldui::talk::{Speaker, TalkTarget};
-        use talk::Shop;
         let spoken_to = match t {
             TalkRequest::Talk { npc, .. } | TalkRequest::Shop { npc, .. } => Some(CharId::Npc(npc)),
             TalkRequest::Menu { menu: 21 | 23 | 27 | 44 | 45 | 46, who } => Some(who),
@@ -1115,8 +1124,16 @@ impl AreaMode {
         if let Some((who, speaker)) = speaker {
             self.ui.talk_to(Some(TalkTarget { handle: who.handle(), who: speaker }));
         }
-        if let TalkRequest::Menu { menu, who } = &t {
-            self.rules_operate(*menu, *who);
+        let on = match t {
+            TalkRequest::Menu { menu, who } => Some((menu, who)),
+            TalkRequest::Talk { npc, .. } => Some((22, CharId::Npc(npc))),
+            TalkRequest::Shop { npc, shop, .. } => Some((shop_menu(shop), CharId::Npc(npc))),
+            TalkRequest::Person { id } => Some((0, CharId::Npc(id))),
+            _ => None,
+        };
+        if on.is_some_and(|(menu, who)| self.rules_operate(menu, who)) {
+            self.rules_talk();
+            return;
         }
         let area = self.world.scene().area;
         // openReqNum, mode, firstTime.
@@ -1130,15 +1147,9 @@ impl AreaMode {
             TalkRequest::Open { menu } => open(menu, 0),
             TalkRequest::ClearAttack => c.pl_attack = 0,
             TalkRequest::Talk { .. } => open(22, 1),
-            TalkRequest::Shop { shop, .. } => open(
-                match shop {
-                    Shop::Recorder => 25,
-                    Shop::Fairy => 26,
-                    Shop::Weapon | Shop::Item | Shop::Magic => 24,
-                },
-                1,
-            ),
+            TalkRequest::Shop { shop, .. } => open(shop_menu(shop) as i16, 1),
             TalkRequest::Menu { menu, .. } => open(menu as i16, talk::action_mode(menu, area)),
+            TalkRequest::Person { id } => self.meet(id),
             // CheckOperate(9) refused it: no menu; the event task sees the
             // operation and the character next frame (operateSet,
             // operateTarget), as it sees ccThGameCtrl's call after its own
@@ -1182,26 +1193,57 @@ impl AreaMode {
     /// Not the game's: the rules' `Operate` hook as the action button opens
     /// `menu` on `who` (docs/port/rules.md); an item a rule asks to use
     /// instead goes to the menu task, which uses it only when the bag
-    /// holds one and the item is for that target.
-    fn rules_operate(&mut self, menu: u16, who: CharId) {
+    /// holds one and the item is for that target. True where a rule has taken
+    /// it, and no menu of the game's is to come.
+    fn rules_operate(&mut self, menu: u16, who: CharId) -> bool {
         use piney_rules::hook::Operate;
         use piney_rules::{Action, Hook, HookKind};
         if !self.world.state().rules.listening(HookKind::Operate) {
-            return;
+            return false;
         }
-        let flags = self.world.char_info(who).map_or(0, |c| c.flags);
-        let target = piney_world::rules::target(self.world.combat(), who, flags);
-        let volume = self.world.volume();
-        let state = self.world.state_mut();
-        let actions = state.rules.hook(volume, &Hook::Operate(Operate { target, menu }), &mut state.save);
-        for a in actions {
+        let target = self.world.rules_target(who);
+        let mut taken = false;
+        for a in self.told(&Hook::Operate(Operate { target, menu })) {
             match a {
                 Action::UseItem { cat, id } => {
                     self.ui.ctrl.use_instead = Some(piney_fieldui::ctrl::Instead::OnTarget(cat, id));
                 }
+                Action::Taken => taken = true,
                 a => tracing::warn!("{a:?} is not taken at Operate"),
             }
         }
+        taken
+    }
+
+    /// The menu a rule has asked for in the place of the game's, or none.
+    fn rules_talk(&mut self) {
+        match self.world.state_mut().rules.take_menu() {
+            Some(asked) => self.ui.open_own(asked),
+            None => self.world.close_menu(),
+        }
+    }
+
+    /// Someone of a rule's own is spoken to: what the rule has asked for at
+    /// the button, or else what they have to say.
+    fn meet(&mut self, id: i32) {
+        use piney_rules::menu::{Asked, Menu, Speech};
+        self.world.person_attends(id);
+        let speech = self.world.person(id).filter(|p| !p.says.is_empty()).map(|p| Asked {
+            by: p.rule.clone(),
+            menu: Menu {
+                speech: Speech { speaker: p.pc.core.row.name.clone(), says: p.says.clone() },
+                ..Menu::default()
+            },
+        });
+        let rules = &mut self.world.state_mut().rules;
+        if !rules.asks()
+            && let Some(speech) = speech
+        {
+            rules.ask(speech);
+        }
+        self.rules_talk();
+        // As with a townsman, the world goes on.
+        self.ui.ctrl.mode = 1;
     }
 
     /// Not the game's: the rules' `Arrived` hook on the first frame the
