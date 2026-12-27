@@ -1,9 +1,11 @@
 //! Menus of the rules' own in the game's windows ([`crate::Action::Menu`],
-//! docs/port/menus.md), and the rows they put in the game's lists.
+//! docs/port/menus.md), their goods on the game's Buy and Trade pages
+//! (docs/port/counters.md), and the rows they put in the game's lists.
 
 use serde::{Deserialize, Serialize};
 
 use crate::book::Json;
+use crate::hook::{Carried, Ware};
 
 /// A list for the player to choose from, the world standing still under it.
 /// With no rows it is its text alone, until OK. [`crate::hook::MenuOpened`]
@@ -23,6 +25,40 @@ pub struct Menu {
     pub select: Json,
     /// What someone says before the list comes, or alone.
     pub speech: Speech,
+    pub page: Page,
+}
+
+/// What a [`Menu`] shows the player.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Page {
+    /// Its rows, or its text alone.
+    #[default]
+    Rows,
+    /// The game's Buy page with these to sell, one with a price below 0 for
+    /// what the game asks. Each time something is bought is an answer, a
+    /// [`Sold`].
+    Shop(Vec<Ware>),
+    /// The game's Trade pages with these to be had. A trade is an answer, its
+    /// [`Swap::value`], and the page's end.
+    Trade(Vec<Swap>),
+}
+
+/// Something to be had for up to three others.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Swap {
+    pub gives: Carried,
+    pub wants: Vec<Carried>,
+    /// What the answer hands back.
+    pub value: Json,
+}
+
+/// What was bought of a [`Page::Shop`], and for how much in all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sold {
+    pub cat: i32,
+    pub id: i32,
+    pub count: i32,
+    pub price: i32,
 }
 
 /// Someone speaking, in the game's window for it.

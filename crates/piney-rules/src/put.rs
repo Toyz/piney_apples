@@ -96,15 +96,36 @@ pub struct Person {
     pub who: String,
     /// The name the player sees.
     pub name: String,
-    /// Whose looks they have: a row of the game's table of the people in the
-    /// towns (`battle.npcs`).
-    pub look: i32,
+    pub look: Likeness,
     /// What they say to the player where no rule does anything about it.
     pub says: Vec<String>,
     /// They come as through the Chaos Gate, and do not just stand there.
     pub arrives: bool,
     /// How near is with them ([`crate::hook::SpotEntered`]); 0, never.
     pub radius: i32,
+}
+
+/// Whose looks a person has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Likeness {
+    /// A row's of the game's table of the people in the towns
+    /// (`battle.npcs`).
+    Row(i32),
+    /// One of the party's, with the weapon they have by now: 0 is Kite, 15
+    /// BlackRose.
+    Member(i32),
+}
+
+impl Default for Likeness {
+    fn default() -> Likeness {
+        Likeness::Row(0)
+    }
+}
+
+impl From<i32> for Likeness {
+    fn from(row: i32) -> Likeness {
+        Likeness::Row(row)
+    }
 }
 
 /// A place on the ground of a rule's own, which nothing marks.

@@ -91,7 +91,8 @@ pub(crate) fn menu(given: Value) -> Result<Action, Error> {
     let rows: Vec<Row> = a.rows.into_iter().map(row).collect::<Result<_, _>>()?;
     let title = a.title.to_uppercase();
     let speech = Speech { speaker: a.speaker, says: a.says.texts()? };
-    Ok(Action::Menu(Menu { name: a.name, title, text: a.text, rows, select: Json::from(&a.select), speech }))
+    let select = Json::from(&a.select);
+    Ok(Action::Menu(Menu { name: a.name, title, text: a.text, rows, select, speech, ..Menu::default() }))
 }
 
 pub(crate) fn say(given: Value) -> Result<Action, Error> {

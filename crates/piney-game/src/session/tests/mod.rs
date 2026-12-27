@@ -6495,6 +6495,7 @@ mod later_drains;
 mod later_grunties;
 mod own_air;
 mod own_areas;
+mod own_counters;
 mod own_foes;
 mod own_menus;
 mod own_sounds;

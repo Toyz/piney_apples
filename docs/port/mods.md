@@ -259,7 +259,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `area_named` | a page of the Chaos Gate is about to write an area's words, every frame | `menu`, `area` |
 | `skills_listed` | a page of a character's skills is up, every frame: Kite's Skills menu, or the one that asks a party member for a skill | `member`, 0 for Kite; `page` (`"Attack"`, `"Magic"`, `"Recovery"`, `"Strengthen"`, `"Weaken"`, `"Drain"`); `skills`, what it lists; `learned`, all they have; `drained`, how many Data Drains Kite has done |
 | `storage_listed` | a page is up that tells what Elf's Haven keeps, or how many kinds of it, every frame | `kept`, all of it, each `{ cat, id, count }`; `room`, how many kinds the game has room for |
-| `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"` or `"Magic"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
+| `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"`, `"Magic"` or, for a mod's, `"Own"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
 | `towns_listed` | a Chaos Gate's list of the other Root Towns is up, or the gate looks whether it has any, every frame | `here`, the town it stands in; `towns`, those it goes to, from the top; `on_disc`, how many the disc has, by number: 0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine alone, 5 Lia Fail; `ended`, whether this volume's story is over |
 | `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ Town = { town, crisis } }`, `{ Field = { kind, weather, piros } }`, `{ Dungeon = { kind, piros } }` or `{ Story = area }`; `silent`, whether the disc has none |
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
@@ -328,7 +328,7 @@ the log says so.
 | `pass()` | `wall_met` | the wall does not stop him on this frame |
 | `skills(list)` | `skills_listed` | the page lists these skills instead, at most 20. Kite can use what is listed, if he has the SP; a party member says no to a skill they have not learned |
 | `room(kinds)` | `storage_listed` | Elf's Haven has room for so many kinds of item, not 99. What is past 99 is kept beside the save, and can be taken out with the mod gone too |
-| `sells(list)` | `shop_listed` | the shop sells these instead, each `{ cat, id, price }`: to add to what it has, add to `e.sells` and hand it over. A shop still gives half the game's price for an item |
+| `sells(list)` | `shop_listed` | the shop sells these instead, each `{ cat, id, price }`, a price below 0 being the game's: to add to what it has, add to `e.sells` and hand it over. A shop still gives half the game's price for an item |
 | `towns(list)` | `towns_listed` | the gate goes to these towns instead, by their numbers: to add to what it has, add to `e.towns` and hand it over. One the disc does not have is left out |
 | `music(whose)` | `music_chosen` | this plays there instead, given as `e.music` is: `music({ Town = { town = 0, crisis = false } })` is Mac Anu's. For a recording of your own, see [sounds.md](sounds.md) |
 | `ask_grunty()` | `flute_blown` | the player is asked which Grunty comes, by the list the later games open |
@@ -362,6 +362,8 @@ the log says so.
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
 | `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
+| `shop{ }` | anywhere | the page the game's shops sell on, with goods and prices of the mod's own; what is bought comes to `menu_answered` ([counters.md](counters.md)) |
+| `trade{ }` | anywhere | the game's Trade pages, each offer for up to three other items; the trade made comes to `menu_answered` ([counters.md](counters.md#trades)) |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |

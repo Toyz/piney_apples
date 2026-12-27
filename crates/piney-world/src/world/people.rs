@@ -6,14 +6,15 @@
 
 use piney_battle::geom::get_dirc;
 use piney_data::keyed::Shared;
+use piney_data::tables::newgame;
 use piney_data::{Error, Result};
 use piney_desktop::draw::kanji::written::own_line;
-use piney_rules::put::{self, Circle, Errand};
+use piney_rules::put::{self, Circle, Errand, Likeness};
 
 use super::cast::Cast;
 use super::encounters::units;
 use super::{World, kind};
-use crate::chara::body::{Body, TRALL};
+use crate::chara::body::{Body, TRALL, weapon_of};
 use crate::chara::npc::{NpcRow, TYPE_PC};
 use crate::ee::{V4, add, rad2deg, sub};
 use crate::hit::Hits;
@@ -34,9 +35,12 @@ const HIDDEN: i16 = 6;
 /// The frames [`LEAVES`] takes after the fade began.
 const LEFT: i32 = 141;
 /// Whose body a spot has, unseen, and how high it is: the cursor points at
-/// the middle of it.
+/// the middle of it. One of the party's looks are written on a copy of this
+/// row too.
 const ANYONE: i32 = 30;
 const LOW: f32 = 60.0;
+/// How much of a clip's name says whose it is: `ANM_ctu1`.
+const STEM: usize = 8;
 /// A treasure box's type flag, for which the button's help is "Investigate".
 const EXAMINED: u32 = 0x4000;
 /// `grotSpd` of a turn to someone, as `npc_face`'s 1.
@@ -92,21 +96,61 @@ impl Person {
     }
 }
 
-/// The looks of `npcTbl` row `row`: a player character's of the towns with
-/// what they carry, or a merchant's.
-fn model(w: &World, tables: &pc::Tables, row: &NpcRow) -> Result<PcModel> {
-    if tables.ccs_names.contains(&row.stem()) {
-        return pc::load_model(&w.archive, &mut pc::Files::new(), tables, row);
+/// The row `look` is of, or for one of the party a row like it: their file and
+/// their size (`charTbl`).
+fn row_of(w: &World, look: Likeness) -> Result<NpcRow> {
+    let none = |what: &str, n: i32| Error::NotFound(format!("{what} {n}"));
+    match look {
+        Likeness::Row(n) => NpcRow::of(w.volume, usize::try_from(n).map_err(|_| none("npcTbl row", n))?),
+        Likeness::Member(n) => {
+            let who = usize::try_from(n).ok().and_then(|n| newgame::of(w.volume).chars.get(n));
+            let base = &who.ok_or_else(|| none("charTbl row", n))?.base;
+            let (height, width) = (base.height.to_bits(), base.width.to_bits());
+            let file = base.ccsname.unwrap_or_default().to_string();
+            Ok(NpcRow { height, width, file, clut: String::new(), ..NpcRow::of(w.volume, ANYONE as usize)? })
+        }
     }
-    let body = Shared::new(Body::read(&w.archive, &row.stem(), TRALL)?);
-    Ok(PcModel { body, ccs_type: -1, weapons: Vec::new(), tex_swap: None })
 }
 
-/// A merchant's clip at rest, for standing, walking and running alike.
-fn rests(row: usize) -> Option<Vec<String>> {
-    let town = merchant::TOWN_ROWS.iter().position(|rows| rows.contains(&row)).unwrap_or_default();
-    let [rest, ..] = merchant::anm_tbl(row as i32, town as i32)?;
-    Some(vec![rest.to_string(); 3])
+/// The looks of `row`: a player character's of the towns with what they carry,
+/// a merchant's, or one of the party's with the weapon they have by now.
+fn model(w: &World, tables: &pc::Tables, look: Likeness, row: &NpcRow) -> Result<PcModel> {
+    if matches!(look, Likeness::Row(_)) && tables.ccs_names.contains(&row.stem()) {
+        return pc::load_model(&w.archive, &mut pc::Files::new(), tables, row);
+    }
+    let mut body = Body::read(&w.archive, &row.stem(), TRALL)?;
+    if let Likeness::Member(n) = look
+        && let Some((weapon, job)) = weapon_of(&w.combat.data.t, &w.carry.state.save, n)
+    {
+        body.equip_weapon(&w.archive, &weapon, job);
+    }
+    Ok(PcModel { body: Shared::new(body), ccs_type: -1, weapons: Vec::new(), tex_swap: None })
+}
+
+/// Standing, walking and running for someone who has one clip for all three, as
+/// the merchants and the story's characters do, since no event has them walk;
+/// or whose table names one their file has not got (.hack//SIGN's on America's
+/// Infection). The characters' files have the clips.
+fn clips(body: &Body, stand: &str) -> Vec<String> {
+    let has = |clip: &String| body.anim(clip).is_some();
+    let of = |what: &str| stand.get(..STEM).map(|whose| format!("{whose}{what}")).filter(has);
+    let still = Some(stand.to_string()).filter(has).or_else(|| ["nut4", "nut2"].into_iter().find_map(of));
+    let still = still.unwrap_or_default();
+    let walk = of("wal0").unwrap_or_else(|| still.clone());
+    let run = of("run0").unwrap_or_else(|| walk.clone());
+    vec![still, walk, run]
+}
+
+/// The clip at rest of someone who is not among the towns' player characters:
+/// a merchant's, or a member's at ease in a town.
+fn rest(look: Likeness, row: &NpcRow) -> Option<String> {
+    match look {
+        Likeness::Row(n) => {
+            let town = merchant::TOWN_ROWS.iter().position(|rows| rows.contains(&(n as usize))).unwrap_or_default();
+            merchant::anm_tbl(n, town as i32).map(|[rest, ..]| rest.to_string())
+        }
+        Likeness::Member(_) => Some(format!("ANM_{}nut2", row.stem().get(..4)?)),
+    }
 }
 
 /// `person` of `rule`'s made at `at`, looking at the player, and on the cast's
@@ -114,14 +158,14 @@ fn rests(row: usize) -> Option<Vec<String>> {
 fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at: V4, dirc: Option<V4>) -> Result<()> {
     let (volume, scene, player) = (w.volume, w.carry.scene, w.player().pos());
     let npcs = c.npcs_mut().ok_or_else(|| Error::NotFound("a place for people".into()))?;
-    let look = usize::try_from(person.look).map_err(|_| Error::NotFound(format!("npcTbl row {}", person.look)))?;
-    let mut row = NpcRow::of(volume, look)?;
+    let mut row = row_of(w, person.look)?;
     let core = w.area.core();
     let town = npcs.pcs_or(|| match scene.area {
         kind::TOWN => TownPcs::new(volume, scene.town, &core.file),
         area => TownPcs::outside(volume, area, scene.town),
     })?;
-    let model = model(w, &town.tables, &row)?;
+    let model = model(w, &town.tables, person.look, &row)?;
+    let rest = rest(person.look, &row).filter(|_| model.ccs_type < 0);
     npcs.drop_person(&rule, &person.who, &mut w.area.core_mut().hits);
     let id = (FIRST..).find(|&id| npcs.get(id.into()).is_none()).unwrap_or(FIRST);
     let spot = dirc.is_none();
@@ -137,8 +181,10 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at
     let made = RtownPc::place_as(town, &row, &model, Origin::Event, player, hits, cc);
     town.placed = placed;
     let mut pc = made?;
-    if model.ccs_type < 0 {
-        pc.anm_tbl = rests(look).unwrap_or_default();
+    let stand = rest.or_else(|| pc.anm_tbl.first().cloned()).unwrap_or_default();
+    let lacks = |clip: &String| *clip == stand || model.body.anim(clip).is_none();
+    if pc.anm_tbl.iter().all(lacks) || model.body.anim(&stand).is_none() {
+        pc.anm_tbl = clips(&model.body, &stand);
     }
     (pc.core.ch.pos, pc.core.ch.dirc) = (at, dirc.unwrap_or(pc.core.ch.dirc));
     pc.ev_act_num = match (spot, person.arrives) {
@@ -164,7 +210,7 @@ impl World {
         let who = person.who.clone();
         self.circle(&rule, &who, at, person.radius);
         let made = self.with_cast(|c, w| enter(c, w, rule, person, at, dirc));
-        made.inspect_err(|e| tracing::warn!("{who}, of look {}: {e}", person.look)).is_ok()
+        made.inspect_err(|e| tracing::warn!("{who}, of look {:?}: {e}", person.look)).is_ok()
     }
 
     /// `site` of `rule`'s at `at`: with a name, on the command list.
@@ -174,7 +220,7 @@ impl World {
             return true;
         }
         let put::Site { who, radius, name, says } = site.clone();
-        self.put_person(rule, &put::Person { who, name, look: ANYONE, says, arrives: false, radius }, at, None)
+        self.put_person(rule, &put::Person { who, name, look: ANYONE.into(), says, arrives: false, radius }, at, None)
     }
 
     fn circle(&mut self, rule: &str, who: &str, at: V4, radius: i32) {

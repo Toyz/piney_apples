@@ -3,7 +3,7 @@ title: A mod's own menus
 status: solid
 volumes: all
 covers: piney_rules::menu (Menu, Row, Asked, Added, List), piney_rules::hook (MenuOpened, MenuAnswered), the actions Menu and AddRow, piney_rules::Book (take_menu, rows, answer), piney_mods::menus (menu, add_row), piney_fieldui::menus::own, AreaMode::rules_menu, mods/supplies
-worklog: 809
+worklog: 809, 819
 ---
 
 # A mod's own menus
@@ -49,6 +49,9 @@ One table:
 | `text` | nothing. In the window at the foot of the screen, three lines of about 38 letters, 19 on a Japanese disc, broken between words or where there is a `\n` |
 | `rows` | none: what is said and the text alone, until the player pushes OK |
 | `select` | the first row. The `value` of the row the cursor begins on |
+
+For goods and prices in place of rows there are `shop{ }` and `trade{ }`, the game's own
+pages for it: [counters.md](counters.md).
 
 A row is a text, or a table where it is more:
 

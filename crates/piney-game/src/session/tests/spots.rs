@@ -51,7 +51,7 @@ impl Rule for Keeper {
                 let well = Site { who: "well".into(), radius: 250, ..Site::default() };
                 let says = vec!["It is cold.".into()];
                 let stone = Site { who: "stone".into(), name: "Old stone".into(), says, ..Site::default() };
-                let runner = Person { who: "runner".into(), look: 41, radius: 150, ..Person::default() };
+                let runner = Person { who: "runner".into(), look: 41.into(), radius: 150, ..Person::default() };
                 state.set_saved(&Vec::<String>::new());
                 return vec![
                     put(What::Spot(well), WELL, 0),

@@ -1012,6 +1012,8 @@ pub enum Shop {
     Arms,
     /// Scrolls.
     Magic,
+    /// Not the game's: a rule's own ([`crate::menu::Page::Shop`]).
+    Own,
 }
 
 /// Something a shop sells, and what it asks for one.

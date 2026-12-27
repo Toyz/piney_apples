@@ -43,7 +43,7 @@ fn person(arrives: bool) -> Person {
     let long = "A text that is a good deal longer than the three lines a window of the game has room for, \
                 so that it goes on in the one that comes after it, where the rest of it is to be read.";
     let says = vec![long.to_string(), "That is all.".into()];
-    Person { who: WHO.into(), name: "Rena".into(), look: 41, says, arrives, ..Person::default() }
+    Person { who: WHO.into(), name: "Rena".into(), look: 41.into(), says, arrives, ..Person::default() }
 }
 
 fn row(text: &str) -> Row {
@@ -104,7 +104,7 @@ fn at(s: &Session) -> Option<Point> {
 }
 
 /// The action button on them.
-fn meet(s: &mut Session, pad: &mut Pad, disc: &str) {
+pub(super) fn meet(s: &mut Session, pad: &mut Pad, disc: &str) {
     let v = volume_of(&s.env.iso);
     until(s, pad, "they are not the target", |s| {
         let id = nc::world(s).command_target_id();
@@ -287,7 +287,7 @@ fn scout(s: &Session) -> Option<Point> {
 }
 
 /// Kite put before what stands at `to`, looking at it.
-fn step_up(s: &mut Session, pad: &mut Pad, to: Point) {
+pub(super) fn step_up(s: &mut Session, pad: &mut Pad, to: Point) {
     use piney_event::host::PcCommand;
     let world = nc::world_mut(s);
     let z = (f32::from_bits(world.player().pos()[2]) / 10.0) as i16;

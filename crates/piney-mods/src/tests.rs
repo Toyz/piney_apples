@@ -90,6 +90,7 @@ fn examples() {
                 "last-portal",
                 "map-portals",
                 "orb-keeper",
+                "peddler",
                 "scout",
                 "second-wind",
                 "small-quest",

@@ -3,7 +3,7 @@
 //! `{ ahead, aside }`; and where it sends people of its own.
 
 use piney_rules::Action;
-use piney_rules::put::{Errand, Person, Point, Put, Site, Spot, What};
+use piney_rules::put::{Errand, Likeness, Person, Point, Put, Site, Spot, What};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::{Error, Value};
@@ -73,12 +73,34 @@ pub(crate) fn portal(given: Value) -> Result<Action, Error> {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged, expecting = "a look is a row of battle.npcs, or { member = n }")]
+enum Looks {
+    Row(i32),
+    Of(OfMember),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OfMember {
+    member: i32,
+}
+
+impl From<Looks> for Likeness {
+    fn from(given: Looks) -> Likeness {
+        match given {
+            Looks::Row(row) => Likeness::Row(row),
+            Looks::Of(OfMember { member }) => Likeness::Member(member),
+        }
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Someone {
     who: String,
     #[serde(default)]
     name: String,
-    look: i32,
+    look: Looks,
     #[serde(default)]
     says: Says,
     #[serde(default)]
@@ -93,7 +115,7 @@ pub(crate) fn person(given: Value) -> Result<Action, Error> {
         return Err(Error::custom("a person needs a `who` to be known by"));
     }
     let Someone { who, name, look, says, arrives, radius } = p;
-    let person = Person { who, name, look, says: says.texts()?, arrives, radius };
+    let person = Person { who, name, look: look.into(), says: says.texts()?, arrives, radius };
     Ok(Action::Put(Put { what: What::Person(person), at: spot(at)? }))
 }
 
@@ -153,6 +175,18 @@ mod tests {
         for bad in [json!({ "x": 1 }), json!({ "x": 1, "y": 1, "ahead": 1 }), json!({ "aside": 5 }), json!([])] {
             assert_eq!(spot(bad).unwrap_err().to_string(), "a place is { x, y } or { ahead, aside }");
         }
+    }
+
+    #[test]
+    fn a_look_is_a_townsmans_or_a_members() {
+        let look = |look: Value| match person(json!([{ "who": "a", "look": look }, { "ahead": 1 }])) {
+            Ok(Action::Put(Put { what: What::Person(p), .. })) => Ok(p.look),
+            Ok(a) => panic!("{a:?}"),
+            Err(e) => Err(e.to_string()),
+        };
+        assert_eq!(look(json!(41)), Ok(Likeness::Row(41)));
+        assert_eq!(look(json!({ "member": 15 })), Ok(Likeness::Member(15)));
+        assert_eq!(look(json!("BlackRose")), Err("a look is a row of battle.npcs, or { member = n }".into()));
     }
 
     /// An empty table of a script's is an empty list here.

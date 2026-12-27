@@ -585,12 +585,17 @@ them and build on them. You do not have to patch a binary.
   folder beside the program: a script is told when something happens in the
   game and answers with something to do. They work in every volume, and with
   save states and the rewind. How to write one, with every hook and action:
-  [docs/port/mods.md](docs/port/mods.md); eleven to start from: [mods/](mods).
+  [docs/port/mods.md](docs/port/mods.md); thirteen to start from: [mods/](mods).
   They can draw on the screen too, and move or hide parts of the game's display:
   [docs/port/screen.md](docs/port/screen.md). And they can have menus of their own
   and rows in PERSONAL: [docs/port/menus.md](docs/port/menus.md). They can choose an
   area's foes and what a portal brings out, and put foes, chests and portals of their
-  own in the world: [docs/port/encounters.md](docs/port/encounters.md).
+  own in the world: [docs/port/encounters.md](docs/port/encounters.md). There can be
+  [people](docs/port/people.md) of a mod's own to talk to, with
+  [things to sell or trade](docs/port/counters.md), [foes](docs/port/foes.md) with names
+  and numbers of their own, [spots](docs/port/spots.md) to find, whole
+  [areas](docs/port/areas.md) behind three keywords, and the
+  [fog and light](docs/port/air.md) and [music](docs/port/music.md) of a place.
   A mod can also bring textures, PNG files of any size drawn in place of the
   game's own; `--export-textures` writes yours out to begin from, and
   `--convert-textures` makes a mod of a texture pack for PCSX2:

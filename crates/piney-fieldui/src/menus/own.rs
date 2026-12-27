@@ -1,6 +1,7 @@
 //! Not the game's: a menu of a rule's own (piney-rules' `Action::Menu`,
 //! docs/port/menus.md), someone speaking and then a list in the game's window
-//! with the help below it, and the rows the rules put under the game's in
+//! with the help below it, or the game's Buy or Trade page with the rule's goods
+//! (docs/port/counters.md), and the rows the rules put under the game's in
 //! PERSONAL and OPTION.
 
 use std::collections::VecDeque;
@@ -10,14 +11,16 @@ use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::kanji::{Kt, str_width};
 use piney_desktop::eef::from_int;
 use piney_rules::hook::MenuAnswered;
-use piney_rules::menu::{Added, Asked, List, Menu, Row};
+use piney_rules::menu::{Added, Asked, List, Menu, Page, Row};
 use piney_rules::{HookKind, Json};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, Flow, MENU_OPTION, MenuCtrl, SE_BACK, SE_BUZZ, SE_MOVE, SE_OK};
 use crate::menus::shop::icon_up;
+use crate::menus::{shop, trade};
 use crate::spr::{Grid, Obj, Spr};
 use crate::tables::MenuList;
+use crate::talk;
 use crate::window::{SelectBox, disp_square, disp_square_sb};
 
 /// The numbers such a menu goes by, past any of the game's. One that follows
@@ -168,9 +171,15 @@ fn cells<'a>(x: &Ctx, rows: impl IntoIterator<Item = &'a Row>) -> i32 {
 /// A menu's handler, once a frame.
 pub fn own_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     if m.proccess == 0 {
-        let Some(mut next) = m.own.next.take() else { return m.close_menu(x) };
-        let more = x.save.rules.rows_of(x.texts.volume, &next.asked, x.world.place, &mut x.save.save);
-        next.asked.menu.rows.extend(more);
+        let Some(mut next) = m.own.next.take() else {
+            // The player has left the game's page.
+            let paged = m.own.up.as_ref().is_some_and(|up| up.asked.menu.page != Page::Rows);
+            return if paged { answered(m, x, false) } else { m.close_menu(x) };
+        };
+        if next.asked.menu.page == Page::Rows {
+            let more = x.save.rules.rows_of(x.texts.volume, &next.asked, x.world.place, &mut x.save.save);
+            next.asked.menu.rows.extend(more);
+        }
         next.asked.menu.rows.truncate(MOST);
         m.own.up = Some(Up::new(next, x));
         x.req.push(Request::TargetFix(true));
@@ -179,7 +188,8 @@ pub fn own_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
     } else if m.proccess == SPEAKS {
         if m.msg_check(x) && !speaks(m, x, false) {
-            if m.own.up.as_ref().is_some_and(|up| up.asked.menu.rows.is_empty() && up.asked.menu.text.is_empty()) {
+            let menu = m.own.up.as_ref().map(|up| &up.asked.menu);
+            if menu.is_some_and(|m| m.page == Page::Rows && m.rows.is_empty() && m.text.is_empty()) {
                 return answered(m, x, true);
             }
             lists(m, x);
@@ -227,9 +237,21 @@ fn speaks(m: &mut MenuCtrl, x: &Ctx, first: bool) -> bool {
     true
 }
 
-/// The list comes up, what is behind it dimmed.
+/// The list comes up, what is behind it dimmed, or the game's page.
 fn lists(m: &mut MenuCtrl, x: &mut Ctx) {
     x.change_target(None);
+    let page = match m.own.up.as_ref().map(|up| &up.asked.menu.page) {
+        Some(Page::Shop(_)) => Some(shop::BUY),
+        Some(Page::Trade(_)) => Some(trade::TRADE),
+        _ => None,
+    };
+    if let Some(page) = page {
+        if m.still == 0 {
+            talk::sleep_all(m, x);
+        }
+        m.change_menu_to(page);
+        return;
+    }
     m.bg_status = 1;
     m.exception_disp = 1;
     m.proccess = LISTS;
@@ -253,6 +275,10 @@ fn answered(m: &mut MenuCtrl, x: &mut Ctx, ok: bool) -> Flow {
         return Flow::Done;
     }
     if !ok && from >= 0 {
+        // The game's pages wake the world as they go.
+        if m.mode == 0 && m.still == 0 {
+            talk::sleep_all(m, x);
+        }
         m.back_to_prev(from);
         return Flow::Done;
     }
@@ -263,6 +289,13 @@ fn answered(m: &mut MenuCtrl, x: &mut Ctx, ok: bool) -> Flow {
 fn tell(x: &mut Ctx, by: &str, menu: &str, value: &Json) {
     let answer = MenuAnswered { menu: menu.to_string(), value: value.get(), at: x.world.place };
     x.save.rules.answer(x.texts.volume, by, answer, &mut x.save.save);
+}
+
+/// Something was bought or traded on the game's page of the rule's.
+pub(crate) fn dealt(m: &MenuCtrl, x: &mut Ctx, value: &Json) {
+    if let Some(up) = &m.own.up {
+        tell(x, &up.asked.by, &up.asked.menu.name, value);
+    }
 }
 
 /// The rules' next menu, if one waits, in this one's place.
@@ -283,6 +316,13 @@ impl MenuCtrl {
     pub fn own_up(&self) -> Option<(&Menu, usize)> {
         let up = self.own.up.as_ref().filter(|_| MENUS.contains(&self.menu))?;
         Some((&up.asked.menu, up.cursor.on))
+    }
+
+    /// The rule's menu that the game's `page` is up for.
+    pub(crate) fn own_page(&self, page: i16) -> Option<&Menu> {
+        let from = self.lists[self.list_at(page)].prev;
+        let menu = &self.own.up.as_ref().filter(|_| MENUS.contains(&from))?.asked.menu;
+        (menu.page != Page::Rows).then_some(menu)
     }
 
     /// A rule's menu asked for, the game having none up.

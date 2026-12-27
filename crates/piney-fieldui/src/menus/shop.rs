@@ -26,8 +26,11 @@ use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::draw::kanji::slots::push_slot;
 use piney_rules::hook::{Shop, ShopListed, Ware};
-use piney_rules::{Action, Hook, HookKind};
+use piney_rules::menu::{Page, Sold};
+use piney_rules::{Action, Hook, HookKind, Json};
 
+/// `BuyMenu`'s number.
+pub const BUY: i16 = 52;
 pub const STOCK: usize = 24;
 pub const SERVERS: usize = 5;
 /// `saveData.spcParam[0].base.gold` (+0x749c): the player's money
@@ -133,6 +136,9 @@ pub fn gold(x: &Ctx) -> i32 {
 
 /// The shop the list came from, by its `index` (the merchant's type).
 fn shop(m: &MenuCtrl) -> Shop {
+    if m.own_page(BUY).is_some() {
+        return Shop::Own;
+    }
     let prev = m.list_at(m.lists[m.cur()].prev);
     match m.lists[prev].index {
         t if t & 0x100 != 0 => Shop::Arms,
@@ -141,34 +147,47 @@ fn shop(m: &MenuCtrl) -> Shop {
     }
 }
 
-/// What the shop the list came from sells: its stock on `game.server`, or
-/// what a rule has it sell (piney-rules' `ShopListed` hook).
+/// What the shop the list came from sells: its stock on `game.server` or a
+/// rule's own, or what a rule has it sell (piney-rules' `ShopListed` hook).
 fn wares(m: &MenuCtrl, x: &mut Ctx) -> Vec<Ware> {
     let (shop, server) = (shop(m), x.world.game.server);
-    let s = &x.texts.talk.shop;
-    let lists = match shop {
-        Shop::Arms => &s.equip_stock,
-        Shop::Magic => &s.magic_stock,
-        Shop::Items => &s.item_stock,
+    let mut sells = match m.own_page(BUY).map(|menu| &menu.page) {
+        Some(Page::Shop(own)) => own.iter().filter_map(|w| fair(x, w)).collect(),
+        _ => stock(x, shop, server),
     };
-    let last = bitem::stock_end(x.texts.volume);
-    let stock = lists.get(server.clamp(0, SERVERS as i32 - 1) as usize).into_iter().flatten();
-    let codes = stock.copied().take(STOCK).take_while(|&c| !last(c)).map(split);
-    let mut sells: Vec<Ware> = codes.map(|(cat, id)| Ware { cat, id, price: price(x, cat, id) }).collect();
     if x.save.rules.listening(HookKind::ShopListed) {
         let hook = Hook::ShopListed(ShopListed { shop, server, sells: sells.clone() });
         for a in x.save.rules.hook(x.texts.volume, &hook, &mut x.save.save) {
             match a {
-                Action::Sells(all) => {
-                    let known = |w: &Ware| x.texts.items.item(w.cat, w.id).is_some();
-                    let fair = |w: Ware| Ware { price: w.price.clamp(0, GOLD_MAX), ..w };
-                    sells = all.into_iter().filter(known).map(fair).take(i16::MAX as usize).collect();
-                }
+                Action::Sells(all) => sells = all.iter().filter_map(|w| fair(x, w)).collect(),
                 a => tracing::warn!("{a:?} is not taken at ShopListed"),
             }
         }
+        sells.truncate(i16::MAX as usize);
     }
     sells
+}
+
+/// A rule's ware as the page has it: none the disc does not have, and for no
+/// more than Kite can carry; the game's price for one below 0.
+fn fair(x: &Ctx, w: &Ware) -> Option<Ware> {
+    x.texts.items.item(w.cat, w.id)?;
+    let asks = if w.price < 0 { price(x, w.cat, w.id) } else { w.price };
+    Some(Ware { price: asks.min(GOLD_MAX), ..*w })
+}
+
+/// The stock of the game's `shop` on `server`.
+fn stock(x: &Ctx, shop: Shop, server: i32) -> Vec<Ware> {
+    let s = &x.texts.talk.shop;
+    let lists = match shop {
+        Shop::Arms => &s.equip_stock,
+        Shop::Magic => &s.magic_stock,
+        Shop::Items | Shop::Own => &s.item_stock,
+    };
+    let last = bitem::stock_end(x.texts.volume);
+    let stock = lists.get(server.clamp(0, SERVERS as i32 - 1) as usize).into_iter().flatten();
+    let codes = stock.copied().take(STOCK).take_while(|&c| !last(c)).map(split);
+    codes.map(|(cat, id)| Ware { cat, id, price: price(x, cat, id) }).collect()
 }
 
 fn code(w: &Ware) -> i32 {
@@ -287,8 +306,10 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let key = x.pushed_key();
             if key == x.save.cancel() {
-                let prev = x.target_prev.clone();
-                x.change_target(prev.as_ref());
+                if m.own_page(BUY).is_none() {
+                    let prev = x.target_prev.clone();
+                    x.change_target(prev.as_ref());
+                }
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::BuyCancel));
@@ -362,11 +383,17 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 if m.lists[i].select != 1 {
                     let (cat, id) = split(code);
                     let n = i32::from(m.wait_count);
-                    let left = gold(x).wrapping_sub(asks(m.lists[i].index).wrapping_mul(n)).min(GOLD_MAX);
+                    let sum = asks(m.lists[i].index).wrapping_mul(n);
+                    let left = gold(x).wrapping_sub(sum).min(GOLD_MAX);
                     x.save.save.set_i32(GOLD, left);
                     let order = x.texts.talk.shop.order;
                     bitem::add_item(&mut x.save.save, &order, 0, cat, id, n);
                     crate::items::got(cat, id, n, piney_events::Source::Shop);
+                    if m.own_page(BUY).is_some() {
+                        let mut sold = Json::default();
+                        sold.set(&Sold { cat, id, count: n, price: sum });
+                        crate::menus::own::dealt(m, x, &sold);
+                    }
                 }
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -466,8 +493,6 @@ pub(crate) fn icon_up(v: Volume) -> i32 {
 pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let i = m.cur();
     let l = m.lists[i].clone();
-    let prev = m.list_at(l.prev);
-    let shop_type = m.lists[prev].index;
     let a = m.alpha;
     counts_disp(m, x, 0, true);
     let wares = wares(m, x);
@@ -520,12 +545,13 @@ pub fn buy_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         SelectBox { x: 39.0, y: from_int((i32::from(l.select) - i32::from(l.dy)) * 20 + 112), w, sn, alpha: a, df },
         fr,
     );
-    let tag = if shop_type & 0x100 != 0 {
-        4
-    } else if shop_type & 0x800 != 0 {
-        1
-    } else {
-        0
+    let all = |of: fn(&i32) -> bool| !wares.is_empty() && wares.iter().all(|w| of(&w.cat));
+    let tag = match shop(m) {
+        Shop::Arms => 4,
+        Shop::Magic => 1,
+        Shop::Own if all(|cat| (0..10).contains(cat)) => 4,
+        Shop::Own if all(|&cat| cat == 11) => 1,
+        Shop::Items | Shop::Own => 0,
     };
     let t = x.texts.item_tags.get(tag).cloned().unwrap_or_default();
     extract_menu(m, t);

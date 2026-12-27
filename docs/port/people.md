@@ -3,15 +3,15 @@ title: People of a mod's own
 status: solid
 volumes: all
 covers: piney_rules::put (Person, Errand, Met), piney_rules::menu (Speech), the actions Put of a person and Send, piney_rules::Book (take_puts, take_sent, people), piney_mods::placing (person, walk, run, send_away), piney_mods::menus (say), piney_world::world::people, World::put_person, World::rules_people, AreaMode::meet, mods/scout
-worklog: 813
+worklog: 813, 819
 ---
 
 # People of a mod's own
 
 Not the game's. A [mod](mods.md) can put someone in a town, a field or a dungeon: with
-the looks of one of the people of the Root Towns and a name of their own. The player
-speaks to them as to anyone, and they say what the mod has them say, ask something, walk
-off or leave.
+the looks of one of the people of the Root Towns or of the story and a name of their own.
+The player speaks to them as to anyone, and they say what the mod has them say, ask
+something, sell or trade, walk off or leave.
 
 ## Someone to meet
 
@@ -36,7 +36,7 @@ play, looking at Kite. A place is `{ x, y }` or `{ ahead, aside }`, as for a che
 | --- | --- |
 | `who` | what the mod calls them. Another person of the same `who` takes the place of the one who is there |
 | `name` | none. What the player sees over them |
-| `look` | whose looks they have: a row of the game's table of the people in the towns, below |
+| `look` | whose looks they have: a row of the game's table of the people in the towns, or one of the party's, below |
 | `says` | nothing. What they say when they are spoken to: a text, or a list of them |
 | `radius` | `0`, none. The mod is told as Kite comes within so much of them, wherever they go, and as he leaves: `spot_entered` and `spot_left` ([spots.md](spots.md)) |
 | `arrives` | `false`: they are there at once. `true`: they come as through the Chaos Gate, fading in, from Mutation on in its rings of light |
@@ -48,6 +48,17 @@ rule is switched off.
 **Looks.** Rows 30 to 99 of `battle.npcs` are the player characters who walk about in the
 towns, with what they carry on them. 0 to 29 are those who stand there: shopkeepers,
 breeders, Elf's Haven, the recorder. These rows are the same on every disc.
+
+`{ member = 15 }` is one of the party's looks, with the weapon they have by now: 0 Kite, 1 Mia,
+2 Orca, 3 Marlo, 4 Sanjuro, 5 Nuke Usagimaru, 6 Balmung, 7 Moonstone, 8 Piros, 9 Wiseman,
+10 Elk, 11 Natsume, 12 Rachel, 13 Gardenia, 14 Terajima Ryoko, 15 BlackRose, 16 Mistral,
+17 Helba, and from America's Mutation and Japan's Vol. 4 on 18 Tsukasa, 19 Subaru and 20 Sora.
+These are the numbers the party goes by everywhere. They need not have joined. The real one
+may stand beside them: that is for the mod to see to.
+
+Aura is rows 136 and 137, and on every disc but Japan's Vol. 1 the cast of .hack//SIGN is
+rows 159 to 167.
+
 `game_table("battle.npcs.*.param.base.name")` lists their names.
 
 ## When they are spoken to
@@ -62,6 +73,7 @@ the script asks for there comes in the place of `says`:
 - `say(speaker, says)` has them say something else.
 - `menu{ }` with `speaker` and `says` has them speak first and then ask
   ([menus.md](menus.md#menu)). The answer comes to `menu_answered`.
+- `shop{ }` and `trade{ }` have them sell and trade ([counters.md](counters.md)).
 
 ```lua
 function operate(e)
@@ -105,7 +117,11 @@ knows its rule (`piney_world::world::people::Person`), and does what an event ha
 people do: `evActNum` -2 walks, -1 runs, 2 stands, 3 arrives, 5 leaves. They are on the
 place's list of NPCs, in a dungeon too, with ids from 0x4000 on, past every row of
 `npcTbl`, and are not counted among the ten townspeople the game shows at most. A
-merchant's body has no steps and slides along in its clip at rest.
+merchant's body has no steps and slides along in its clip at rest. The game's own rows of
+the story's characters (128 to 135, 168 to 174) have one clip for all three too, since no
+event has them walk; their files hold the steps, and the port plays those. A member's looks
+are a row made for them: `charTbl`'s file and size, `nut2`, `wal0` and `run0`, and the weapon
+of `spcParam`.
 
 They are in save states, with all that is on that list. In a save of the game they are
 not: to load one is to arrive, and `arrived` puts them there again.

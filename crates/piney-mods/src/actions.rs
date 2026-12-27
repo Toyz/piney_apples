@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use crate::air;
 use crate::areas;
+use crate::counters;
 use crate::drawing;
 use crate::foes;
 use crate::menus;
@@ -92,9 +93,11 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 78] = [
+pub(crate) const FUNCTIONS: [Function; 80] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
+    Function { name: "shop", takes: 1, place: false, action: counters::shop },
+    Function { name: "trade", takes: 1, place: false, action: counters::trade },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
     Function { name: "put_foe", takes: 2, place: false, action: placing::foe },
     Function { name: "put_chest", takes: 2, place: false, action: placing::chest },
@@ -401,6 +404,7 @@ mod tests {
     use piney_rules::Air;
     use piney_rules::area::Wish;
     use piney_rules::hook::{Button, Music, Sought};
+    use piney_rules::menu::{Menu, Page};
     use piney_rules::put::{Errand, Person, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::sound::{Sound, Source, Tune};
@@ -476,6 +480,8 @@ mod tests {
                 Figure::Picture(_) => "draw_picture",
             },
             Action::HidePiece(_) => "hide_piece",
+            Action::Menu(Menu { page: Page::Shop(_), .. }) => "shop",
+            Action::Menu(Menu { page: Page::Trade(_), .. }) => "trade",
             Action::Menu(m) if m.name.is_empty() => "say",
             Action::Menu(_) => "menu",
             Action::AddRow(_) => "add_row",
@@ -615,7 +621,7 @@ mod tests {
             does("put_portal", json!([{ "foes": [12, 12] }, at])),
             ahead(What::Portal(Some(vec![12.into(), 12.into()])))
         );
-        let rena = Person { who: "rena".into(), look: 40, says: vec!["Hi.".into()], ..Person::default() };
+        let rena = Person { who: "rena".into(), look: 40.into(), says: vec!["Hi.".into()], ..Person::default() };
         let given = json!([{ "who": "rena", "look": 40, "says": "Hi." }, at]);
         assert_eq!(does("put_person", given), ahead(What::Person(rena)));
         let well = Site { who: "well".into(), radius: 200, ..Site::default() };
@@ -628,6 +634,8 @@ mod tests {
         assert_eq!(does("run_to", json!(["rena", at])), send(Errand::Run(there)));
         assert_eq!(does("send_away", json!(["rena"])), send(Errand::Leave));
         assert!(matches!(does("say", json!(["Rena", ["Hi.", "Bye."]])), Ok(Action::Menu(_))));
+        assert!(matches!(does("shop", json!([{ "sells": [[10, 5]] }])), Ok(Action::Menu(_))));
+        assert!(matches!(does("trade", json!([{ "offers": [{ "gives": [10, 5] }] }])), Ok(Action::Menu(_))));
         assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
         let bigger = Traits { size: Some(200), ..Traits::default() };
         assert_eq!(does("make_foe", json!([{ "size": 200 }])), Ok(Action::Make(bigger)));
