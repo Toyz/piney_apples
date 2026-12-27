@@ -112,6 +112,10 @@ mod tests {
             name: name.into(),
             leads: k == leads,
             can_lead: can[k],
+            hp: 50,
+            max_hp: 50,
+            sp: 10,
+            max_sp: 10,
         };
         who.into_iter().enumerate().map(member).collect()
     }

@@ -1966,7 +1966,7 @@ impl Mode for AreaMode {
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
         let pad = &self.rules_chords(pad);
-        self.world.rules_lead();
+        self.world.rules_party();
         self.st.pad = *pad;
         self.st.frame = self.frames;
         // The area's tasks gone (ccDeleteAllThread): only ccThGameOver.

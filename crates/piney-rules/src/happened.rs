@@ -5,12 +5,16 @@
 use piney_events::{Event, Foe as Raised, Item};
 
 use crate::hook::{
-    Carried, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, ItemSold, LevelGained, Place,
-    ProtectBroken, SkillLearned, StoryEnded,
+    Carried, FightBegan, FightEnded, Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGiven, ItemGot, ItemSold,
+    LevelGained, Member, MemberFell, MemberRevived, Place, ProtectBroken, SkillLearned, StoryEnded,
 };
 
 /// The hooks [`hook`] makes.
-pub const HOOKS: [HookKind; 10] = [
+pub const HOOKS: [HookKind; 14] = [
+    HookKind::FightBegan,
+    HookKind::FightEnded,
+    HookKind::MemberFell,
+    HookKind::MemberRevived,
     HookKind::FoeMet,
     HookKind::FoeFelled,
     HookKind::ProtectBroken,
@@ -23,10 +27,20 @@ pub const HOOKS: [HookKind; 10] = [
     HookKind::StoryEnded,
 ];
 
-/// The hook of an event at `at`; None where the rules have one of their own
-/// (the party come to a place) or nothing to do with it (the game saved).
-pub fn hook(event: &Event, at: Option<Place>) -> Option<Hook> {
+/// The hook of an event at `at` with this `party`; None where the rules have
+/// one of their own (the party come to a place) or nothing to do with it (the
+/// game saved).
+pub fn hook(event: &Event, at: Option<Place>, party: &[Member]) -> Option<Hook> {
+    let party = || party.to_vec();
     Some(match *event {
+        Event::FightBegan => Hook::FightBegan(FightBegan { party: party(), at }),
+        Event::FightEnded => Hook::FightEnded(FightEnded { party: party(), at }),
+        Event::MemberFell { member, by } => {
+            Hook::MemberFell(MemberFell { member: member.into(), by: by.map(Foe::from), party: party(), at })
+        }
+        Event::MemberRevived { member } => {
+            Hook::MemberRevived(MemberRevived { member: member.into(), party: party(), at })
+        }
         Event::Fought { foe } => Hook::FoeMet(FoeMet { foe: foe.into(), at }),
         Event::Defeated { foe } => Hook::FoeFelled(FoeFelled { foe: foe.into(), at }),
         Event::ProtectBroken { foe } => Hook::ProtectBroken(ProtectBroken { foe: foe.into(), at }),
@@ -74,6 +88,10 @@ mod tests {
     fn the_events_make_the_hooks_listed() {
         let (foe, item) = (Raised::Boss(3), Item { category: 13, id: 2 });
         let events = [
+            Event::FightBegan,
+            Event::FightEnded,
+            Event::MemberFell { member: 1, by: Some(foe) },
+            Event::MemberRevived { member: 1 },
             Event::Fought { foe },
             Event::Defeated { foe },
             Event::ProtectBroken { foe },
@@ -86,7 +104,7 @@ mod tests {
             Event::StoryEnded { event: 31 },
             Event::Saved { slot: 1 },
         ];
-        let made: Vec<Hook> = events.iter().filter_map(|e| hook(e, None)).collect();
+        let made: Vec<Hook> = events.iter().filter_map(|e| hook(e, None, &[])).collect();
         assert_eq!(made.iter().map(Hook::kind).collect::<Vec<_>>(), HOOKS);
         let two = Carried { cat: 13, id: 2, count: 2 };
         assert!(made.contains(&Hook::ItemGot(ItemGot { item: two, from: Source::Chest, at: None })));

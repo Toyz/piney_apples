@@ -237,7 +237,13 @@ impl InBattle {
             return;
         }
         self.cnt = 60;
-        self.in_battle = if self.in_battle == 1 && v == 0 { 2 } else { v };
+        let fought = self.in_battle == 1;
+        if v == 1 {
+            piney_events::raise(piney_events::Event::FightBegan);
+        } else if fought {
+            piney_events::raise(piney_events::Event::FightEnded);
+        }
+        self.in_battle = if fought && v == 0 { 2 } else { v };
     }
 
     /// The event instruction `battle_ready` (0x001b23a8):

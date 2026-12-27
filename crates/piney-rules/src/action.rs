@@ -115,6 +115,13 @@ pub enum Action {
     /// himself when an event begins, they fall or leave, he mounts a Grunty,
     /// or the rule that asked is turned off.
     Lead(i32),
+    /// Any hook: this one of the party, by the character's number, gets so
+    /// much HP and SP back, shown as a healing's, up to what they have at
+    /// most. Not in a town, nor for one who is down.
+    Heal { member: i32, hp: i32, sp: i32 },
+    /// Any hook: this one of the party, who is down, is brought back as by a
+    /// Resurrect. Not in a town.
+    Revive(i32),
 }
 
 /// What a line at the side of the screen says.

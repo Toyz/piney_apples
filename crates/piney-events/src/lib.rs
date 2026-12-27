@@ -112,6 +112,16 @@ pub enum Event {
     Entered { place: Place, floor: Option<Floor> },
     /// Another floor of the same dungeon.
     FloorChanged { floor: Floor },
+    /// The battle mode is on (`ccGame::SetInBattle`): a foe is near.
+    FightBegan,
+    /// It is off again, the foes felled or left behind. Not told where the
+    /// party leaves the place in the middle of a fight.
+    FightEnded,
+    /// One of the party is down, by a blow of `by` or by none (a poison, an
+    /// event).
+    MemberFell { member: u8, by: Option<Foe> },
+    /// One of the party who was down is brought back.
+    MemberRevived { member: u8 },
     /// A foe came into the fight: an enemy's entry, a boss's start.
     Fought { foe: Foe },
     /// An enemy's death (`ccExpDistributor`'s call), or a boss's exit with
@@ -156,6 +166,10 @@ mod tests {
             Event::Entered { place: Place::Town(Town::MacAnu), floor: None },
             Event::Entered { place: Place::Story(15), floor: None },
             Event::FloorChanged { floor: Floor { dungeon: 0, floor: 1 } },
+            Event::FightBegan,
+            Event::FightEnded,
+            Event::MemberFell { member: 1, by: Some(Foe::Enemy(12)) },
+            Event::MemberRevived { member: 1 },
             Event::Fought { foe: Foe::Enemy(12) },
             Event::Defeated { foe: Foe::Boss(3) },
             Event::ProtectBroken { foe: Foe::Enemy(40) },

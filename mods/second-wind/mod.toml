@@ -1,0 +1,23 @@
+api = 1
+name = "Second wind"
+version = "1.0"
+author = "piney apples"
+about = "The party gets its breath back after a fight: a rule on what happens in one, and on who is there."
+
+[[rule]]
+id = "second_wind"
+name = "Second wind"
+about = "after a fight, everyone who is up gets some of their HP and SP back"
+script = "wind.lua"
+
+[[rule.setting]]
+name = "share"
+label = "How much"
+help = "of the most they can have, in per cent"
+number = { default = 20, from = 5, to = 100, step = 5 }
+
+[[rule.setting]]
+name = "raise"
+label = "Raise the fallen"
+help = "whoever is down gets up as well"
+switch = false

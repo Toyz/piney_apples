@@ -23,6 +23,7 @@ use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::view::View;
 use piney_input::Pad;
 use piney_render::Frame;
+use piney_rules::Cure;
 
 use crate::area::SceneTarget;
 use crate::area::{AreaMap, Corruption, Disp, EnterCx, Exit, Scene, WorldMan, kind};
@@ -1203,20 +1204,44 @@ impl World {
             0 => piney_data::tables::sjis::decode(self.carry.state.save.name()),
             id => piney_data::tables::sjis::decode(&self.char_name(id)),
         };
-        let up = |w: usize| self.combat.scene.chars[w].cond[piney_battle::param::cond::DEAD] == 0;
         let of = |slot: usize| {
+            let c = &self.combat.scene.chars[party.members[slot]?];
             Some(piney_rules::hook::Member {
                 id: party.ids[slot],
                 name: name(party.ids[slot]),
                 leads: slot == party.lead,
-                can_lead: self.lead_moves() && up(party.members[slot]?),
+                can_lead: self.lead_moves() && !c.dead(),
+                hp: c.hp.into(),
+                max_hp: c.max_hp.into(),
+                sp: c.sp.into(),
+                max_sp: c.max_sp.into(),
             })
         };
         (0..party.ids.len()).filter_map(of).collect()
     }
 
-    /// Whom a rule asked for (`piney_rules::Action::Lead`) under the pad.
-    pub fn rules_lead(&mut self) {
+    /// What the rules asked for the party (`piney_rules::Action::Lead`,
+    /// `Heal`, `Revive`): the affects are the game's own, by no one.
+    pub fn rules_party(&mut self) {
+        /// `EntryAffect`'s HP gain, SP gain and revival.
+        const HP: i16 = 7;
+        const SP: i16 = 8;
+        const REVIVAL: i16 = 20;
+        for cure in self.carry.state.rules.take_cures() {
+            let (Cure::Heal { member, .. } | Cure::Revive(member)) = cure;
+            let party = &self.combat.party;
+            let who = party.ids.iter().position(|&id| id == member).and_then(|slot| party.members[slot]);
+            let Some(who) = who.filter(|_| self.carry.scene.area != kind::TOWN) else { continue };
+            match (cure, self.combat.scene.chars[who].dead()) {
+                (Cure::Heal { hp, sp, .. }, false) => {
+                    for (kind, n) in [(HP, hp), (SP, sp)].into_iter().filter(|g| g.1 > 0) {
+                        self.entry_affect(who, None, kind, [n.min(9999) as i16, 0, 0]);
+                    }
+                }
+                (Cure::Revive(_), true) => self.entry_affect(who, None, REVIVAL, [0; 3]),
+                _ => {}
+            }
+        }
         let Some(id) = self.carry.state.rules.take_lead() else { return };
         let slot = self.combat.party.ids.iter().position(|&i| i == id);
         if !slot.is_some_and(|slot| self.set_lead(slot)) {

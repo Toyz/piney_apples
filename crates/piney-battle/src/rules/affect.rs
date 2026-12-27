@@ -6,7 +6,7 @@
 //! (0x0059ac50) for Kite. A combat loop applies the [`Event::Affect`]s a rule
 //! returns, in order, with [`apply`]. The kinds are in docs/engine/battle.md.
 
-use crate::chara::{AffectFunc, Char, spc_flag};
+use crate::chara::{AffectFunc, Char, foe_of, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
@@ -337,6 +337,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
         (a.ty, a.param[0], a.param[1])
     };
     let by_info = by.map(|i| (scene.chars[i].ty(), scene.chars[i].id(), scene.listed(i)));
+    let foe = by.and_then(|i| foe_of(&scene.chars[i]));
     let slot = ctx.party.slot_of(i32::from(scene.chars[on].id()));
     let running = (ctx.skill_check)(on);
     let ch = &mut scene.chars[on];
@@ -416,6 +417,9 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 ch.skill_id = 0;
                 ch.spc_char.arms_effect_sw = 0;
                 ch.cond[cond::DEAD] = 2;
+                if let Ok(member) = u8::try_from(ch.id()) {
+                    piney_events::raise(piney_events::Event::MemberFell { member, by: foe });
+                }
                 ch.spc_char.cnt = 90;
                 ch.spc_char.hit_enabled = false;
                 ev.push(Event::HitDisable(me));
@@ -491,6 +495,9 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 ch.skill_id = 0;
                 ch.skill_status = 0;
                 ch.cond[cond::DEAD] = 5;
+                if let Ok(member) = u8::try_from(ch.id()) {
+                    piney_events::raise(piney_events::Event::MemberRevived { member });
+                }
                 ch.spc_char.hit_enabled = true;
                 ev.push(Event::HitEnable(me));
                 ch.spc_char.cnt = 0;

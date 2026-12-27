@@ -6,9 +6,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use piney_data::save::SaveData;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
-use piney_rules::hook::{AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, Map, MapDrawn, Mark};
+use piney_rules::hook::{
+    AreaKey, Arrived, Carried, DesktopEntered, DungeonKey, DungeonLeft, FightEnded, Map, MapDrawn, Mark, Member,
+};
 use piney_rules::hook::{Object, Place, Thing};
-use piney_rules::{Action, Book, Config, Hook, HookKind, Volume};
+use piney_rules::{Action, Book, Config, Cure, Hook, HookKind, Volume};
 use serde_json::{Value, json};
 
 use super::*;
@@ -69,7 +71,7 @@ fn examples() {
     ONCE.call_once(|| {
         let mods = all_of(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods"));
         let folders: Vec<_> = mods.iter().map(|m| m.folder.as_str()).collect();
-        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper"]);
+        assert_eq!(folders, ["dungeon-log", "map-portals", "orb-keeper", "second-wind"]);
         for m in &mods {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
@@ -170,6 +172,31 @@ fn dungeon_log_counts_and_writes() {
     let (slot, mail) = b.mails().next().unwrap();
     assert_eq!((slot, mail.lines[1].as_str()), (511, "You have come out of #Y5 dungeons#W so"));
     assert_eq!((save.mail(511), saved(&b, "dungeon_log")), (1, json!({ "left": 5, "told": 5 })));
+}
+
+#[test]
+fn second_wind_heals_who_is_up_and_raises_if_told() {
+    examples();
+    let member = |id, hp, max_hp, max_sp| Member {
+        id,
+        name: String::new(),
+        leads: id == 0,
+        can_lead: hp > 0,
+        hp,
+        max_hp,
+        sp: 0,
+        max_sp,
+    };
+    let party = vec![member(0, 12, 63, 13), member(1, 0, 150, 25)];
+    let ended = Hook::FightEnded(FightEnded { party, at: None });
+    let cures = |lines: &[String]| {
+        let mut b = book("second_wind", lines);
+        assert!(told(&mut b, &ended).is_empty());
+        b.take_cures()
+    };
+    assert_eq!(cures(&[]), [Cure::Heal { member: 0, hp: 13, sp: 3 }]);
+    let both = [Cure::Heal { member: 0, hp: 32, sp: 7 }, Cure::Revive(1)];
+    assert_eq!(cures(&["share 50".into(), "raise on".into()]), both);
 }
 
 /// The page modders read names every hook and every function.

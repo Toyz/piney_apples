@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 use std::sync::{PoisonError, RwLock};
 
 pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint};
-pub use book::{Book, Json, Legacy, State};
+pub use book::{Book, Cure, Json, Legacy, State};
 pub use error::RuleError;
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};

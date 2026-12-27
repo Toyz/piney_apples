@@ -6479,6 +6479,7 @@ mod map_drawn;
 mod arrived;
 
 /// What the game raises for the journal, told to a rule.
+mod fights;
 mod happened;
 
 /// What moves Kite's infection, and the rule that limits it.

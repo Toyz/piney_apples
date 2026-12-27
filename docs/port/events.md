@@ -3,7 +3,7 @@ title: piney-events, what happens in play
 status: partial
 volumes: all
 covers: crates/piney-events (Event, Observer, Events, View, journal), piney_battle::boss::Boss::own_row, the bosses' exits in piney-battle's boss/, piney_game's Session (step, tell_scene, place), piney_game::Mode::listeners, piney_data::home::Places::recent, the raise points in piney-battle, piney-event, piney-desktop, piney-fieldui and piney-world, recent.jsonl
-worklog: 628, 782, 800
+worklog: 628, 782, 800, 802
 ---
 
 # piney-events, what happens in play
@@ -60,6 +60,9 @@ with none is the same frame for frame (the determinism tests below).
 | `VolumeStarted { volume }` | piney-game `Session::bare` | power-on (held until the first frame) |
 | `Entered { place, floor }` | piney-game `Session::enter_world` (`tell_scene`) | `ccSetupGameCtrl` sets up a scene that `Scene::changed` calls new |
 | `FloorChanged { floor }` | the same | a set-up of the same dungeon on another `ccGame.floor` (a room of the same floor says nothing) |
+| `FightBegan`, `FightEnded` | piney-world `InBattle::set` | `ccGame.inBattle` goes to 1, and from 1 to 0 (2 for the frames after a fight). A scene left in the middle of a fight raises no end |
+| `MemberFell { member, by }` | piney-battle `affect::spc_influence` | Kite or a party member goes down: a blow or a poison that leaves no HP, unless a level waits; `by` the foe, none for a poison's |
+| `MemberRevived { member }` | the same, affect 20 | one who was down is brought back: Resurrect, a Spring of Myst, an event |
 | `Fought { foe }` | piney-battle `EntryCtrl::entry_enemy`; piney-world `Combat::start_boss` and the boss frame's `Out::Remade` | an enemy's entry (a portal's, a placed one, a drained form's); a boss's start as its constructor made it; Corbenik's second form made on the first's character |
 | `Defeated { foe }` | piney-battle `enemy_ai` `check_enemy`'s death, beside `Out::Exp`; piney-world `Combat`'s boss frame | the enemy's `ccExpDistributor` call (not a drain's kill record); a boss's exit from its death (act 14), but not Corbenik's second form's |
 | `ProtectBroken { foe }` | piney-battle `damage::protect` | the gauge full and broken (`effProtect(.., 0, ..)`) |

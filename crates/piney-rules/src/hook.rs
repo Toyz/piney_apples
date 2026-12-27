@@ -68,6 +68,10 @@ hooks! {
     ExperienceGained,
     ActionButton,
     WallMet,
+    FightBegan,
+    FightEnded,
+    MemberFell,
+    MemberRevived,
     FoeMet,
     FoeFelled,
     ProtectBroken,
@@ -713,6 +717,41 @@ pub struct ItemGot {
     pub at: Option<Place>,
 }
 
+/// The battle mode has come on: a foe is near. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FightBegan {
+    /// Kite and those with him, in the order of their panels.
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// It is off again, the foes felled or left behind. Not told where the party
+/// leaves the place in the middle of a fight. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FightEnded {
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// One of the party is down. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberFell {
+    /// The character's number, 0 Kite.
+    pub member: i32,
+    /// Whose blow it was; None for a poison's or an event's.
+    pub by: Option<Foe>,
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// One of the party who was down is brought back. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberRevived {
+    pub member: i32,
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
 /// Kite has sold a shop some of an item. Mail actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemSold {
@@ -865,6 +904,10 @@ pub struct Member {
     pub leads: bool,
     /// It could, now: they are up, in a field or a dungeon, with no event on.
     pub can_lead: bool,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub sp: i32,
+    pub max_sp: i32,
 }
 
 /// A face button is pressed while a shoulder button is held: in play, where

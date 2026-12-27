@@ -147,6 +147,8 @@ pub struct Book {
     states: BTreeMap<String, State>,
     notes: Vec<Note>,
     lead: Lead,
+    /// The healings asked for and not taken yet.
+    cures: Vec<Cure>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
@@ -158,6 +160,13 @@ struct Lead {
     asked: Option<i32>,
     /// The rule that last asked for another than Kite.
     by: Option<String>,
+}
+
+/// A healing a rule asked for, by the character's number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Cure {
+    Heal { member: i32, hp: i32, sp: i32 },
+    Revive(i32),
 }
 
 /// The lines kept for the side of the screen while nothing draws them.
@@ -208,6 +217,11 @@ impl Book {
         self.reached(kind).next().is_some()
     }
 
+    /// The healings the rules have asked for since the last call, in order.
+    pub fn take_cures(&mut self) -> Vec<Cure> {
+        std::mem::take(&mut self.cures)
+    }
+
     /// The lines the rules have written since the last call, oldest first.
     pub fn take_notes(&mut self) -> Vec<Note> {
         std::mem::take(&mut self.notes)
@@ -237,6 +251,8 @@ impl Book {
             for a in actions {
                 match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
                     Some(Action::Note(n)) => self.write(n),
+                    Some(Action::Heal { member, hp, sp }) => self.cures.push(Cure::Heal { member, hp, sp }),
+                    Some(Action::Revive(member)) => self.cures.push(Cure::Revive(member)),
                     Some(Action::Lead(id)) => {
                         self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
                     }
@@ -314,6 +330,7 @@ impl Book {
         self.states.clear();
         self.notes.clear();
         self.lead = Lead::default();
+        self.cures.clear();
         self.beside = Beside::default();
     }
 

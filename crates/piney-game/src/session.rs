@@ -411,9 +411,12 @@ impl Session {
     fn tell_rules(&mut self, raised: &[piney_events::Event]) {
         let volume = self.env.volume;
         let Stage::Area(a) = &mut self.stage else { return };
-        let at = a.world().rules_place();
+        if raised.is_empty() {
+            return;
+        }
+        let (at, party) = (a.world().rules_place(), a.world().party_members());
         let state = a.world_mut().state_mut();
-        for hook in raised.iter().filter_map(|e| piney_rules::happened::hook(e, at)) {
+        for hook in raised.iter().filter_map(|e| piney_rules::happened::hook(e, at, &party)) {
             state.rules.tell(volume, &hook, &mut state.save);
         }
     }

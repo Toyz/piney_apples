@@ -2,7 +2,7 @@
 title: The lead, another of the party under the pad
 status: solid
 volumes: all
-covers: piney_battle::party::lead (Stick, by_pad, steer, moved, camera, break_something, attack_cancel), piney_battle::rules::exp::Party (lead, leader, played, led), piney_world World::set_lead, World::player, World::party_members, World::rules_lead, Combat::set_lead, piney_fieldui World::played, World::name_colour, piney_rules::bundled::take_the_lead
+covers: piney_battle::party::lead (Stick, by_pad, steer, moved, camera, break_something, attack_cancel), piney_battle::rules::exp::Party (lead, leader, played, led), piney_world World::set_lead, World::player, World::party_members, World::rules_party, Combat::set_lead, piney_fieldui World::played, World::name_colour, piney_rules::bundled::take_the_lead
 worklog: 801
 ---
 

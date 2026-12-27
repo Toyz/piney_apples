@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-801 entries: audio 63, battle 210, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 41, script 81, test 333, tooling 102, ui 183, video 21, volumes 170, world 237. 234 entries still have open questions - [listed below](#still-open).
+802 entries: audio 63, battle 211, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 41, script 81, test 333, tooling 103, ui 183, video 21, volumes 170, world 237. 234 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -813,6 +813,7 @@ The [reference](docs/README.md) says what is true now.
 | 799 | [Back to Lia Fail: hooks on the gate's towns and on a place's music](worklog/0799-back-to-lia-fail-hooks-on-the-gate-s-towns-and-on-a-place-s.md) | 2026-12-26 | world, ui, audio |
 | 800 | [Achievements, the port's own: sets as data, a list and a page](worklog/0800-achievements-the-port-s-own-sets-as-data-a-list-and-a-page.md) | 2026-12-26 | ui, script, save |
 | 801 | [Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) | 2026-12-26 | battle, world, ui |
+| 802 | [Hooks for a fight's begin and end and for one of the party falling and getting up, and healing as an action](worklog/0802-hooks-for-a-fight-s-begin-and-end-and-for-one-of-the-party.md) | 2026-12-26 | battle, tooling |
 
 ## Still open
 
