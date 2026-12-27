@@ -27,6 +27,9 @@ pub struct File {
     pub cluts: HashMap<u32, Clut>,
     /// A figure's: which picture of the game's each of its own stands for.
     pub(crate) like: BTreeMap<String, String>,
+    /// A figure's: the textures that are pictures of a mod's own, which have
+    /// no palette and no levels.
+    pub(crate) own: HashMap<u32, Image>,
 }
 
 impl File {
@@ -36,7 +39,7 @@ impl File {
         let scene = Scene::read(&ccs)?;
         let models = model::models(&ccs)?.into_iter().map(|m| (m.object, m)).collect();
         let (textures, cluts) = texture::read(&ccs)?;
-        Ok(File { ccs, scene, models, textures, cluts, like: BTreeMap::new() })
+        Ok(File { ccs, scene, models, textures, cluts, like: BTreeMap::new(), own: HashMap::new() })
     }
 
     pub fn texture(&self, object: u32) -> Option<&Texture> {
@@ -50,11 +53,16 @@ impl File {
         Some(picture_name(name(texture)?, name(clut)?))
     }
 
+    /// How large texture `t` is.
+    fn size(&self, t: &Texture) -> (u32, u32) {
+        self.own.get(&t.object).map_or((t.width(0), t.height(0)), |i| (i.width, i.height))
+    }
+
     /// The texture and the palette of the picture called `name`, if it has
     /// the size of `texture`.
     fn beside(&self, texture: u32, name: &str) -> Option<(u32, u32)> {
         let of = self.texture(texture)?;
-        let like = |t: &&Texture| (t.width(0), t.height(0)) == (of.width(0), of.height(0));
+        let like = |t: &&Texture| self.size(t) == self.size(of);
         let pairs = self.textures.iter().filter(like).flat_map(|t| self.cluts.keys().map(|&c| (t.object, c)));
         // Several may have one name, a texture through another's palette too:
         // the one through its own, then the lowest, whatever the map's order.
@@ -96,7 +104,10 @@ impl File {
     }
 
     /// Its levels: the first alone, or all the file has.
-    fn levels(&self, texture: u32, clut: u32, all: bool) -> Option<(u32, u32, Vec<Vec<u8>>)> {
+    pub(crate) fn levels(&self, texture: u32, clut: u32, all: bool) -> Option<(u32, u32, Vec<Vec<u8>>)> {
+        if let Some(own) = self.own.get(&texture) {
+            return Some((own.width, own.height, vec![own.rgba.clone()]));
+        }
         let t = self.texture(texture)?;
         let c = self.cluts.get(&clut).or_else(|| self.cluts.get(&t.clut))?;
         let many = if all { t.levels.len() } else { 1 };
@@ -268,6 +279,11 @@ impl Assets {
         Some(Stand::Larger { texels: hasher.finish(), doublings })
     }
 
+    /// Whether `texture` of `stem` is a mod's own picture, read smoothly.
+    pub(crate) fn is_own(&mut self, stem: &str, texture: u32) -> bool {
+        self.file(stem).is_some_and(|f| f.own.contains_key(&texture))
+    }
+
     /// The member `stem`, or None when it is missing or does not read.
     pub fn file(&mut self, stem: &str) -> Option<Arc<File>> {
         if let Some(f) = self.figures.get(stem) {
@@ -312,6 +328,7 @@ impl Assets {
     pub fn image(&mut self, stem: &str, texture: u32, clut: u32, smaller: bool) -> Option<Image> {
         let f = self.file(stem)?;
         let (texture, clut, paint) = self.painted(&f, texture, clut);
+        let smaller = smaller || f.own.contains_key(&texture);
         let (width, height, mut levels) = f.levels(texture, clut, smaller)?;
         if let Some(p) = &paint {
             f.paint(p, texture, &mut levels);

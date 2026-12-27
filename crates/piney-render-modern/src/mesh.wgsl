@@ -8,7 +8,7 @@ struct Vertex {
     // Signed bytes, 64 = 1.
     normal: u32,
     rgba: u32,
-    // S and T, 256 a texture.
+    // S and T, 256 a texture; FINE, signed and 8192.
     st: u32,
 };
 // One of a skin vertex's bones: the vertex and its normal in the bone's space.
@@ -61,6 +61,7 @@ const LIT: u32 = 4u;
 const REJECT_OUTSIDE: u32 = 8u;
 const COLOURED: u32 = 16u;
 const WRITTEN: u32 = 32u;
+const FINE: u32 = 64u;
 
 // The GS's primitive space, and the view's w range (convert.rs).
 const PRIM_SPACE: f32 = 4096.0;
@@ -172,6 +173,9 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> VOut {
     let z = q.z * Z_UNIT;
     o.pos = vec4<f32>(clip_xy(q.xy, q.w), select(z, clamp(z, 0.0, q.w), whole), q.w);
     o.uv = vec2<f32>(f32(v.st & 0xffffu), f32(v.st >> 16u)) / 256.0 + m.uv_row;
+    if ((m.flags & FINE) != 0u) {
+        o.uv = vec2<f32>(f32(i32(v.st << 16u) >> 16u), f32(i32(v.st) >> 16u)) / 8192.0 + m.uv_row;
+    }
     if ((m.flags & LIT) != 0u) {
         let normal = facing(m, v);
         var c = object.ambient.xyz;

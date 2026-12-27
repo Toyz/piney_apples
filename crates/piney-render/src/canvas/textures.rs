@@ -42,6 +42,8 @@ struct GpuTex {
     /// [`Textures::pictures`]. The draws' coordinates stay in this one's
     /// size.
     stand: Option<Stand>,
+    /// Not the game's: a picture of a mod's model, with all its levels.
+    smooth: bool,
 }
 
 impl GpuTex {
@@ -174,7 +176,9 @@ impl Textures {
     pub(super) fn model_sampler(&self, key: Option<&TexKey>, filter: Filter, wrap: Wrap) -> usize {
         match key {
             Some(TexKey::Ccs { .. }) if self.smooth_far && filter == Filter::Linear => smooth_sampler(wrap),
-            Some(key) if self.doubled(key).is_some() => smooth_sampler(wrap),
+            Some(key) if self.doubled(key).is_some() || self.held.get(key).is_some_and(|t| t.smooth) => {
+                smooth_sampler(wrap)
+            }
             _ => sampler_index(filter, wrap),
         }
     }
@@ -253,7 +257,8 @@ impl Textures {
             return None;
         };
         let stand = assets.stand(file, *texture, *clut, &img);
-        let t = GpuTex { stand: stand.clone(), ..filled(gpu, &self.layout, &self.samplers, &img) };
+        let smooth = assets.is_own(file, *texture);
+        let t = GpuTex { stand: stand.clone(), smooth, ..filled(gpu, &self.layout, &self.samplers, &img) };
         let size = t.size();
         self.held.insert(key.clone(), t);
         if let Some(stand) = stand {
@@ -513,5 +518,5 @@ fn bound(
             })
         })
         .collect();
-    GpuTex { texture, groups, last_used: 0, stand: None }
+    GpuTex { texture, groups, last_used: 0, stand: None, smooth: false }
 }

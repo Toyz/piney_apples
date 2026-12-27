@@ -27,6 +27,10 @@ mod paint;
 mod present;
 #[cfg(feature = "gpu")]
 mod renderer;
+#[cfg(feature = "gpu")]
+mod rest;
+#[cfg(feature = "gpu")]
+mod shape;
 mod wide;
 
 pub use assets::Assets;
@@ -44,4 +48,6 @@ pub use paint::{Paint, Paints};
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]
 pub use renderer::{GpuHeap, Memory, Picture, Renderer};
+#[cfg(feature = "gpu")]
+pub use shape::shape_of;
 pub use wide::{MAX_MARGIN, margin_of};

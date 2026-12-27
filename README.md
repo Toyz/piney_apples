@@ -608,7 +608,10 @@ them and build on them. You do not have to patch a binary.
   `--export-text` writes all it says into files that translators' tools read:
   [docs/port/text.md](docs/port/text.md). Or it can change what the game is made of,
   what a foe has and an item costs and a shop sells: `--export-tables` writes all
-  of it out to look up: [docs/port/tables.md](docs/port/tables.md).
+  of it out to look up: [docs/port/tables.md](docs/port/tables.md). Or it can bring
+  models made in Blender, a character, a monster or a sword drawn in place of the
+  game's, on its bones: `--export-models` writes yours out as `.glb` files to begin
+  from: [docs/port/models.md](docs/port/models.md).
 - **Fortune Wire at hand** (the Mods page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest
@@ -728,6 +731,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-input` | the pad as `ccPad::Read` reads it: held, pressed, released, repeat, the stick as a direction |
 | `piney-controls` | the host's controls as the PS2 pad: the gamepads as one source (gilrs's pads, its own HID reading of Sony's, the report descriptor parsed, and its own XInput reading of Windows's Xbox-type pads, merged so one pad seen twice is one, through a guard that counts only movement from where a control rests), the keyboard through its bindings, the rumble |
 | `piney-render` | what the game asks to be drawn: one frame as it hands it to the GS (primitives, model draws, run-time textures, blend and test state), the files it names, and the `Renderer` trait |
+| `piney-glb` | models as `.glb` files, the binary glTF that Blender and others read and write: bones, meshes, materials and pictures both ways, for mods |
 | `piney-render-classic` | the renderer that draws those frames as the GS does, on wgpu, in the game's 512 x 448 frame buffer |
 | `piney-render-modern` | the renderer that keeps the meshes on the graphics card and runs VU1's programs there, for the same picture; not yet the default (`--renderer modern`) |
 | `piney-game` | the game from power-on: the title with its movies and intro stream, New Game, the desktop with the game's own event scripts, the Root Towns, fields and dungeons, their cut scenes, voices and sound; modes on the game's own frame clock, pad or keyboard in, GS frames out |

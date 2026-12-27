@@ -6,15 +6,16 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use glam::{Mat4, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 use piney_data::ccs::Ccs;
 use piney_data::scene::Transform;
 
 use crate::assets::File;
+use crate::rest::{rest, turn_of};
 use crate::{Lights, MmatDraw, ModelDraw, Wrap, clut_of};
 
 /// Texture flag bit: CLAMP rather than REPEAT.
-const TEX_FLAG_CLAMP: u8 = 0x10;
+pub(crate) const TEX_FLAG_CLAMP: u8 = 0x10;
 
 /// Makes the figure of a name; None logged what is wrong with it.
 type Make = dyn Fn(&str) -> Option<Figure> + Send + Sync;
@@ -23,7 +24,7 @@ type Make = dyn Fn(&str) -> Option<Figure> + Send + Sync;
 #[derive(Clone, Default)]
 pub struct Figures {
     /// Every name [`Figures::make`] knows. One that is a file of the game's
-    /// (`ctu1body`), or a model of one (`w011+MDL_w011`), stands for it; the
+    /// (`ctu1body`), or a model of one (`cw1hsw00+MDL_cw1hsw00`), stands for it; the
     /// rest wait for a rule to name them ([`crate::Looks::models`]).
     pub names: Arc<HashSet<String>>,
     /// The figure of that name, read when it is first drawn, on a thread. What
@@ -81,24 +82,28 @@ pub struct Figure {
     pieces: Vec<Piece>,
     /// Its textures, by the pictures of the game's they stand for.
     pictures: BTreeMap<String, u32>,
+    /// A mod's own ([`Figure::of`]): what it is drawn as is known by its bones
+    /// and the body's, both at rest, and not by their spaces, which are its
+    /// own.
+    at_rest: bool,
 }
 
-struct Bone {
-    name: String,
-    on: Option<usize>,
+pub(crate) struct Bone {
+    pub name: String,
+    pub on: Option<usize>,
     /// Where it is on that one, when nothing moves it.
-    place: Mat4,
+    pub place: Mat4,
 }
 
 /// One of its models: a body, moved by the bones, or a rigid one on a bone.
-struct Piece {
-    model: u32,
-    on: Option<usize>,
-    meshes: Vec<Mesh>,
+pub(crate) struct Piece {
+    pub model: u32,
+    pub on: Option<usize>,
+    pub meshes: Vec<Mesh>,
 }
 
 /// What the packets of a mesh carry of its material.
-struct Mesh {
+pub(crate) struct Mesh {
     index: u32,
     transparency: f32,
     alpha_ref: u8,
@@ -107,7 +112,7 @@ struct Mesh {
 
 impl Mesh {
     /// Those of a model of `file`, the last first, as the game sends them.
-    fn all(file: &File, model: u32) -> Vec<Mesh> {
+    pub fn all(file: &File, model: u32) -> Vec<Mesh> {
         let of = |(index, mm): (usize, &piney_data::model::Mmat)| {
             let material = mm.material.and_then(|o| file.scene.materials.get(&o));
             let texture = material.and_then(|m| file.texture(m.texture));
@@ -128,9 +133,8 @@ pub(crate) struct Fit(Vec<Option<Moved>>);
 
 #[derive(Clone, Copy)]
 enum Moved {
-    /// By this node, and so much larger along its three axes: the game draws
-    /// Balmung's wings short and stretches their bones.
-    Node(usize, Vec3),
+    /// By this node, in whose space its own is so.
+    Node(usize, Mat4),
     /// By the model itself: a rigid one's own place.
     Whole,
 }
@@ -185,8 +189,21 @@ impl Figure {
             file.like.insert(picture, of);
         }
         keep_only(&mut file, &models, &textures);
-        let (name, order) = (format!("{name} (a mod's)"), in_order(&bones));
-        Ok(Figure { name, file: Arc::new(file), nodes, order, bones, pieces, pictures: textures })
+        Ok(Figure::made(name, file, bones, nodes, pieces, textures, false))
+    }
+
+    pub(crate) fn made(
+        name: &str,
+        file: File,
+        bones: Vec<Bone>,
+        nodes: usize,
+        pieces: Vec<Piece>,
+        pictures: BTreeMap<String, u32>,
+        at_rest: bool,
+    ) -> Figure {
+        let order = in_order(&bones.iter().map(|b| b.on).collect::<Vec<_>>());
+        let name = format!("{name} (a mod's)");
+        Figure { name, file: Arc::new(file), bones, nodes, order, pieces, pictures, at_rest }
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -208,6 +225,14 @@ impl Figure {
         let owner = file.scene.model_owner.get(&model)?;
         let nodes = file.scene.clump_of(*owner)?;
         let names: Vec<&str> = nodes.iter().map(|&o| file.ccs.object_name(o).unwrap_or_default()).collect();
+        let node_of = |b: &Bone| {
+            let same = names.iter().position(|n| *n == b.name);
+            same.or_else(|| names.iter().position(|n| joint(n) == joint(&b.name)))
+        };
+        if self.at_rest {
+            let on: Vec<_> = self.bones.iter().map(node_of).collect();
+            return on.iter().any(Option::is_some).then(|| self.fit_at_rest(&on, &rest(file, model)?)).flatten();
+        }
         let first = file.scene.animes.first().and_then(|a| file.scene.anime_frame0(&file.ccs, a).ok());
         let game = |o: u32| -> Option<(Mat4, u32)> {
             let place = first.as_ref()?.get(&o).map_or(Mat4::IDENTITY, Transform::matrix);
@@ -215,37 +240,68 @@ impl Figure {
         };
         let own = |i: usize| Some((self.bones[i].place, self.bones[i].on?));
         let node = |(i, b): (usize, &Bone)| {
-            let same = names.iter().position(|n| *n == b.name);
-            let k = same.or_else(|| names.iter().position(|n| joint(n) == joint(&b.name)))?;
-            Some(Moved::Node(k, size(i, own) / size(nodes[k], game)))
+            let k = node_of(b)?;
+            // The game draws Balmung's wings short and stretches their bones.
+            Some(Moved::Node(k, Mat4::from_scale(size(i, own) / size(nodes[k], game))))
         };
         let fit: Vec<_> = self.bones.iter().enumerate().map(node).collect();
         fit.iter().any(Option::is_some).then_some(Fit(fit))
     }
 
+    /// Its bones on those of a body that `body` has at rest, each on the one
+    /// `on` says. The joints are the body's: so a bone's space is its own
+    /// turned, by what is between the two at rest.
+    fn fit_at_rest(&self, on: &[Option<usize>], body: &[Mat4]) -> Option<Fit> {
+        let mut own = vec![Mat4::IDENTITY; self.bones.len()];
+        for &i in &self.order {
+            own[i] = self.bones[i].on.map_or(Mat4::IDENTITY, |on| own[on]) * self.bones[i].place;
+        }
+        let turn = |(i, k): (usize, &Option<usize>)| {
+            Some((turn_of(*body.get((*k)?)?).inverse() * turn_of(own[i])).normalize())
+        };
+        let mut turns: Vec<Option<Quat>> = on.iter().enumerate().map(turn).collect();
+        like_ours(&mut turns);
+        let moved = |(k, turn): (&Option<usize>, Option<Quat>)| {
+            let (k, turn) = (*k.as_ref()?, turn?);
+            // What the body's bone does beside turning, undone.
+            let size = Mat3::from_quat(turn_of(body[k]).inverse()) * Mat3::from_mat4(body[k]);
+            Some(Moved::Node(k, Mat4::from_mat3(size.inverse() * Mat3::from_quat(turn))))
+        };
+        Some(Fit(on.iter().zip(turns).map(moved).collect()))
+    }
+
     /// The textures it is drawn with while the game draws its model as
-    /// `shown`, by their materials: None for a picture nothing is said of,
-    /// when the model is better left alone.
+    /// `shown`, by their materials. Where nothing is said of a picture, a
+    /// mod's own model keeps its own, and one of the disc's is better left
+    /// alone: None.
     pub(crate) fn worn(&self, shown: &Shown) -> Option<Vec<(u32, u32)>> {
         let Shown::Other { own, instead } = shown else { return Some(Vec::new()) };
-        let (from, to) = (self.pictures.get(own)?, *self.pictures.get(instead)?);
+        let (Some(from), Some(&to)) = (self.pictures.get(own), self.pictures.get(instead)) else {
+            return self.at_rest.then(Vec::new);
+        };
         let materials = self.file.scene.materials.iter().filter(|(_, m)| m.texture == *from);
         Some(materials.map(|(&m, _)| (m, to)).collect())
+    }
+
+    /// Its bones where the model is at `whole` and the nodes of its body at
+    /// `node`.
+    pub(crate) fn moved(&self, whole: Mat4, node: impl Fn(usize) -> Option<Mat4>, fit: &Fit) -> Vec<Mat4> {
+        let mut bones = vec![whole; self.bones.len()];
+        for &i in &self.order {
+            let b = &self.bones[i];
+            bones[i] = match fit.0[i] {
+                Some(Moved::Node(k, own)) => node(k).unwrap_or(whole) * own,
+                Some(Moved::Whole) => whole,
+                None => b.on.map_or(whole, |on| bones[on]) * b.place,
+            };
+        }
+        bones
     }
 
     /// What is drawn in the place of `m`.
     pub(crate) fn drawn(&self, m: &ModelDraw, fit: &Fit, worn: &[(u32, u32)]) -> Vec<ModelDraw> {
         let screen = Mat4::from_cols_array_2d(&m.to_screen);
-        let mut bones = vec![screen; self.bones.len()];
-        for &i in &self.order {
-            let b = &self.bones[i];
-            let node = |k: usize| m.nodes.get(k).map(Mat4::from_cols_array_2d);
-            bones[i] = match fit.0[i] {
-                Some(Moved::Node(k, larger)) => node(k).unwrap_or(screen) * Mat4::from_scale(larger),
-                Some(Moved::Whole) => screen,
-                None => b.on.map_or(screen, |on| bones[on]) * b.place,
-            };
-        }
+        let bones = self.moved(screen, |k| m.nodes.get(k).map(Mat4::from_cols_array_2d), fit);
         let alpha = m.mmats.first().map_or(1.0, |d| d.alpha);
         let mmat = |mesh: &Mesh| {
             let alpha = alpha * mesh.transparency;
@@ -342,11 +398,34 @@ fn turned(lights: Lights, to: Mat4) -> Lights {
     Lights { dirs, ..lights }
 }
 
-/// The bones, each after the one it is on.
-fn in_order(bones: &[Bone]) -> Vec<usize> {
+/// The turns of a skeleton that is the body's with its bones' axes named
+/// another way (glTF has them along Y, the game along X) are all of right
+/// angles, but for what a body of another volume differs by at rest: that is
+/// taken out. Another skeleton's are left as they are.
+fn like_ours(turns: &mut [Option<Quat>]) {
+    let nearest = |t: Quat| right_turns().max_by(|a, b| a.dot(t).abs().total_cmp(&b.dot(t).abs())).unwrap_or(t);
+    let mut far: Vec<f32> = turns.iter().flatten().map(|t| t.angle_between(nearest(*t))).collect();
+    far.sort_by(f32::total_cmp);
+    if far.get(far.len() / 2).is_some_and(|middle| *middle < OURS) {
+        turns.iter_mut().flatten().for_each(|t| *t = nearest(*t));
+    }
+}
+
+/// How far from right angles the bones of our skeleton may be, half of them.
+const OURS: f32 = 3.0 * std::f32::consts::PI / 180.0;
+
+/// The 24 turns that put axes on axes.
+fn right_turns() -> impl Iterator<Item = Quat> {
+    let axes = [Vec3::X, Vec3::Y, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Y, Vec3::NEG_Z];
+    let pairs = axes.into_iter().flat_map(move |x| axes.into_iter().map(move |y| (x, y)));
+    pairs.filter(|(x, y)| x.dot(*y) == 0.0).map(|(x, y)| Quat::from_mat3(&Mat3::from_cols(x, y, x.cross(y))))
+}
+
+/// The bones that are `on` these, each after the one it is on.
+pub(crate) fn in_order(bones: &[Option<usize>]) -> Vec<usize> {
     let deep = |mut i: usize| {
         let mut n = 0;
-        while let Some(on) = bones[i].on.filter(|_| n < bones.len()) {
+        while let Some(on) = bones[i].filter(|_| n < bones.len()) {
             (i, n) = (on, n + 1);
         }
         n
@@ -399,11 +478,25 @@ mod tests {
 
     #[test]
     fn a_bone_comes_after_the_one_it_is_on() {
-        let bone = |on| Bone { name: String::new(), on, place: Mat4::IDENTITY };
-        let bones = [bone(Some(2)), bone(None), bone(Some(1)), bone(Some(0))];
-        assert_eq!(in_order(&bones), [1, 2, 0, 3]);
+        assert_eq!(in_order(&[Some(2), None, Some(1), Some(0)]), [1, 2, 0, 3]);
         // Two on each other end all the same.
-        assert_eq!(in_order(&[bone(Some(1)), bone(Some(0))]).len(), 2);
+        assert_eq!(in_order(&[Some(1), Some(0)]).len(), 2);
+    }
+
+    /// A skeleton that is the body's but for how its axes are named, and a
+    /// little: by right angles. One that stands another way: as it is.
+    #[test]
+    fn our_skeleton_turns_by_right_angles() {
+        assert_eq!(right_turns().count(), 24);
+        let named = Quat::from_mat3(&Mat3::from_cols(Vec3::NEG_Y, Vec3::X, Vec3::Z));
+        let off = |angle: f32| named * Quat::from_axis_angle(Vec3::new(0.6, 0.0, 0.8), angle);
+        let mut ours = [Some(off(0.01)), None, Some(off(0.0)), Some(off(0.3)), Some(off(-0.02))];
+        like_ours(&mut ours);
+        assert!(ours.iter().flatten().all(|t| t.abs_diff_eq(named, 1e-6) || t.abs_diff_eq(-named, 1e-6)), "{ours:?}");
+        let mut others = [Some(off(0.3)), Some(off(0.01)), Some(off(0.5))];
+        let before = others;
+        like_ours(&mut others);
+        assert_eq!(others, before);
     }
 
     /// Turned and moved it stays as large; a bone stretched and the next one

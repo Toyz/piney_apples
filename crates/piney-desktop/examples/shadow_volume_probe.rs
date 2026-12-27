@@ -71,19 +71,7 @@ impl Arg for Shape {
         let (n, t) = <(usize, usize)>::take(w, radix)?;
         let positions = (0..n).map(|_| <[i16; 3]>::take(w, radix)).collect::<Result<_, _>>()?;
         let triangles = (0..t).map(|_| <[u32; 3]>::take(w, radix)).collect::<Result<_, _>>()?;
-        Ok(Shape(Mmat {
-            kind: Kind::Shadow,
-            name: None,
-            material: None,
-            slot: None,
-            positions,
-            normals: Vec::new(),
-            flags: Vec::new(),
-            colours: Vec::new(),
-            uvs: Vec::new(),
-            skin: Vec::new(),
-            triangles,
-        }))
+        Ok(Shape(Mmat { positions, triangles, ..Mmat::new(Kind::Shadow) }))
     }
 }
 

@@ -42,6 +42,7 @@ pub mod flag {
     pub const REJECT_OUTSIDE: u32 = 8;
     pub const COLOURED: u32 = 16;
     pub const WRITTEN: u32 = 32;
+    pub const FINE: u32 = 64;
 }
 
 /// Where a mesh is in the buffers.
@@ -203,7 +204,8 @@ impl Meshes {
             Kind::Bone => flag::BONE,
             Kind::Skin => flag::SKIN,
             Kind::Rigid | Kind::Shadow => 0,
-        } | if mm.colours.is_empty() { 0 } else { flag::COLOURED };
+        } | if mm.colours.is_empty() { 0 } else { flag::COLOURED }
+            | if mm.fine { flag::FINE } else { 0 };
         Some(Place {
             first_corner: self.corners.append(gpu, &corners),
             corners: corners.len() as u32,
@@ -234,7 +236,7 @@ fn vertices(model: &Model, mm: &Mmat, written: &Written) -> Vec<Vertex> {
     let body = matches!(mm.kind, Kind::Bone | Kind::Skin);
     let uvs = written.uvs.as_ref().unwrap_or(&mm.uvs);
     // Decode_Mmat02 keeps a body's STs to 12 bits.
-    let st = |i: usize| uvs.get(i).map_or([0; 2], |&st| if body { st.map(|c| c & 0xfff) } else { st });
+    let st = |i: usize| uvs.get(i).map_or([0; 2], |&st| if body && !mm.fine { st.map(|c| c & 0xfff) } else { st });
     if mm.kind == Kind::Skin {
         let mut first = 0;
         let vertex = |(i, entries): (usize, &Vec<_>)| {

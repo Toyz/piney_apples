@@ -65,7 +65,7 @@ pub struct Looks {
     /// The textures drawn otherwise.
     pub paints: crate::Paints,
     /// The models drawn as another: a figure's name ([`crate::Figures`]) by
-    /// the file's, or by the file's and the model's (`w011+MDL_w011`).
+    /// the file's, or by the file's and the model's (`cw1hsw00+MDL_cw1hsw00`).
     pub models: std::collections::BTreeMap<String, String>,
 }
 

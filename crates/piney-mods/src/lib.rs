@@ -46,7 +46,7 @@ use std::sync::{Arc, OnceLock};
 
 pub use fault::Fault;
 use files::Files;
-pub use models::{Models, Recipe};
+pub use models::{Models, Picture, Recipe, Shape};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};

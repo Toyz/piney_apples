@@ -13,6 +13,7 @@ piney-events = { path = "crates/piney-events" }
 piney-achievements = { path = "crates/piney-achievements" }
 piney-rules = { path = "crates/piney-rules" }
 piney-mods = { path = "crates/piney-mods" }
+piney-glb = { path = "crates/piney-glb" }
 piney-input = { path = "crates/piney-input" }
 piney-controls = { path = "crates/piney-controls" }
 piney-render = { path = "crates/piney-render" }

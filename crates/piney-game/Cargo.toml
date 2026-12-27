@@ -23,6 +23,7 @@ piney-events.workspace = true
 piney-achievements.workspace = true
 piney-rules.workspace = true
 piney-mods.workspace = true
+piney-glb.workspace = true
 piney-demo = { path = "../piney-demo" }
 piney-desktop.workspace = true
 piney-event = { path = "../piney-event" }

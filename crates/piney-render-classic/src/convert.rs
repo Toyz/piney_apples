@@ -318,14 +318,11 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
     let row = [f32::from(draw.uv_row[0]) / 256.0, f32::from(draw.uv_row[1]) / 256.0];
     let fog_f = |q: Vec4| depth_fog.map_or(0.0, |d| d.at(q.w));
     let mut out = Vec::with_capacity(mm.triangles.len() * 3);
-    // Bone and skin ST as Decode_Mmat02 sends them.
-    let uv_of =
-        |st: [u16; 2]| if matches!(mm.kind, Kind::Bone | Kind::Skin) { model::body_uv(st) } else { model::uv(st) };
     let uvs = input.uvs.unwrap_or(&mm.uvs);
     let vertex = |i: usize| ClipVertex {
         q: qs[i],
         uv: uvs.get(i).map_or(row, |&st| {
-            let uv = uv_of(st);
+            let uv = mm.uv(st);
             [uv[0] + row[0], uv[1] + row[1]]
         }),
         colour: colours[i],
@@ -357,7 +354,7 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
         }
         for &i in tri {
             let i = i as usize;
-            let uv = uvs.get(i).map_or([0.0, 0.0], |&st| uv_of(st));
+            let uv = uvs.get(i).map_or([0.0, 0.0], |&st| mm.uv(st));
             out.push(GVertex {
                 clip: screen.clip_3d(qs[i]),
                 uv: [uv[0] + row[0], uv[1] + row[1]],

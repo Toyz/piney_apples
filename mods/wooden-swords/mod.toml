@@ -1,0 +1,11 @@
+api = 1
+name = "Wooden swords"
+version = "1.0"
+author = "piney apples"
+about = "Twin blades of wood: three models made in Blender, none of them the game's."
+
+[[rule]]
+id = "wooden_swords"
+name = "Wooden swords"
+about = "every pair of twin blades is drawn as practice blades of wood, and cuts as it did"
+script = "swords.lua"

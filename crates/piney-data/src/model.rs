@@ -56,13 +56,16 @@ pub struct Mmat {
     /// Rigid unlit models only.
     pub colours: Vec<[u8; 4]>,
     pub uvs: Vec<[u16; 2]>,
+    /// Not the game's: `uvs` are signed and 8192 a repeat, for a picture
+    /// larger than any on the discs.
+    pub fine: bool,
     /// Skin: the weighted entries of each vertex.
     pub skin: Vec<Vec<SkinEntry>>,
     pub triangles: Vec<[u32; 3]>,
 }
 
 impl Mmat {
-    fn new(kind: Kind) -> Self {
+    pub fn new(kind: Kind) -> Self {
         Mmat {
             kind,
             name: None,
@@ -73,6 +76,7 @@ impl Mmat {
             flags: Vec::new(),
             colours: Vec::new(),
             uvs: Vec::new(),
+            fine: false,
             skin: Vec::new(),
             triangles: Vec::new(),
         }
@@ -238,6 +242,20 @@ impl VertexBox {
         Vec3::new(f32::from_bits(self.centre[0]), f32::from_bits(self.centre[1]), f32::from_bits(self.centre[2]))
     }
 }
+
+impl Mmat {
+    /// One of its STs in repeats.
+    pub fn uv(&self, st: [u16; 2]) -> [f32; 2] {
+        match self.kind {
+            _ if self.fine => st.map(|c| f32::from(c as i16) / FINE),
+            Kind::Bone | Kind::Skin => body_uv(st),
+            Kind::Rigid | Kind::Shadow => uv(st),
+        }
+    }
+}
+
+/// A repeat in the STs of a [`Mmat::fine`] one.
+pub const FINE: f32 = 8192.0;
 
 pub fn normal(n: [i8; 3]) -> Vec3 {
     Vec3::new(n[0] as f32, n[1] as f32, n[2] as f32) / 64.0

@@ -54,10 +54,12 @@ to come, in the order it is built. One worklog entry a step.
    - what waits on a dungeon's last floor: the statue, its chest, a boss of the mod's own.
 7. **Models, and files of the disc.** Begun ([models.md](../docs/port/models.md)): a mod
    can have a model of the game's drawn as another on the disc, on the same bones, and
-   the program brings one that does so with the cut scenes' finer people. Still to come
-   here, a step each:
-   - a model of the mod's own, a `.glb` made in Blender, and `--export-models`, which
-     writes the game's with their skeletons as `.glb` to begin from;
+   the program brings one that does so with the cut scenes' finer people; or as one of
+   the mod's own, a `.glb` made in Blender, and `--export-models` writes the game's
+   with their skeletons to begin from. Still to come here, a step each:
+   - the finer people of the cut scenes written out too, whose heads and hands are
+     models of their own;
+   - a model beside the game's instead of in its place: a hat, wings;
    - any other file of `DATA.BIN` in a mod's own version by its name (maps, animations).
 8. **Making one.** Scripts read again while the game runs; a mod begun from a template;
    the names for an editor's completion. What a script prints and where it fails shown

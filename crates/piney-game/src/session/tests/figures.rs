@@ -1,8 +1,13 @@
 //! Not the game's: the models of mods (docs/port/models.md), the program's own
 //! mod Cut scene models first. `PINEY_SHOTS=DIR` keeps the pictures.
 
+use std::collections::HashMap;
+use std::path::Path;
+
 use piney_data::volume::Volume;
-use piney_render::{Cmd, Frame, Renderer};
+use piney_mods::{Models, Recipe, Shape};
+use piney_render::assets::File;
+use piney_render::{Cmd, Figure, Figures, Frame, Renderer};
 
 use super::party_call::mac_anu_with;
 use super::*;
@@ -113,6 +118,89 @@ fn the_finer_kite_wears_what_the_rule_says() {
         println!("{volume:?}: {} turned, {outside} outside, {bluer} bluer", turned.len());
         assert!(turned.len() > 1000 && outside * 50 < turned.len(), "{volume:?}: {} turned, {outside}", turned.len());
         assert!(bluer * 10 > turned.len() * 9, "{volume:?}: {bluer} bluer of {}", turned.len());
+    }
+}
+
+/// The example mod with models of its own, on every disc: Kite's blades are
+/// of its wood while its rule is on, swords or knives, and nothing else is
+/// another.
+#[test]
+fn twin_blades_are_wooden_swords() {
+    crate::test_mods::load();
+    // From the mod itself: the tests' copy of it is gone by now.
+    let models = Path::new(crate::test_mods::EXAMPLES).join("wooden-swords/models");
+    let own = |side: &str| {
+        let shape = Shape::Own(models.join(format!("{side}.glb")));
+        (side.to_string(), Recipe { shape, pictures: [].into() })
+    };
+    let models: Models = ["left", "right", "knife"].map(own).into();
+    for volume in Volume::PLAYED {
+        let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
+        let frame = area15::hold_frame(&mut s, 128, 128, 60);
+        let blades =
+            |c: &&Cmd| matches!(c, Cmd::Model(m) if m.file.starts_with("cwdhsw") || m.file.starts_with("cwdhkn"));
+        assert_eq!(frame.cmds.iter().filter(blades).count(), 2, "{volume:?}");
+        for (kind, called) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
+            let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
+            let gs = gs.as_mut();
+            gs.set_scale(2);
+            gs.set_figures(crate::figures::of(models.clone(), true, &s.env.iso, &s.env.archive, s.env.volume));
+            let mut shot = |on: &str| {
+                s.console(&format!("rule wooden_swords {on}"));
+                drawn(&mut s, gs, &frame, &["off"], &format!("{called}-wooden-{on}"))
+            };
+            let (game, wooden) = (shot("off"), shot("on"));
+            let apart = apart(&game, &wooden);
+            println!("{volume:?} {called}: {apart} pixels apart");
+            assert!((300..20_000).contains(&apart), "{volume:?} {called}: {apart}");
+            assert!(shot("off") == game, "{volume:?} {called}: off again");
+        }
+    }
+}
+
+/// The models of `files` as `--export-models` writes them and a mod has them
+/// back; those of the folder `PINEY_MODELS`, as Blender has written them again.
+fn back(s: &Session, files: &[&str]) -> Figures {
+    let glb = |stem: &&str| {
+        let file = File::read(s.env.archive.inflate_named(stem).unwrap()).unwrap();
+        let body = file.models.iter().find(|(_, m)| m.bends()).map(|(&o, _)| o).unwrap();
+        let shape = piney_render::shape_of(&file, body).unwrap();
+        let through = std::env::var("PINEY_MODELS").map(|dir| std::fs::read(format!("{dir}/{stem}.glb")).unwrap());
+        (stem.to_string(), through.unwrap_or_else(|_| piney_glb::write(&shape)))
+    };
+    let made: HashMap<String, Vec<u8>> = files.iter().map(glb).collect();
+    let names = Arc::new(made.keys().cloned().collect());
+    let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[]).unwrap());
+    Figures { names, make: Some(Arc::new(make)), waits: true }
+}
+
+/// A model written out for its author to work on and brought back untouched is
+/// the game's to the eye, by both renderers: at the edges a pixel goes to the
+/// one or the other, and no more.
+#[test]
+fn a_model_comes_back_as_it_was() {
+    let parties = [([BLACK_ROSE, BALMUNG], ["chb1body", "cbu1body"]), ([MIA, ELK], ["cbu3body", "cwm1body"])];
+    for volume in Volume::PLAYED {
+        for (members, files) in parties {
+            let Some(mut s) = mac_anu_with(volume.dir(), &members) else { continue };
+            let frame = area15::hold_frame(&mut s, 128, 255, 60);
+            let there = times(&frame, files);
+            assert!(there.iter().all(|&n| n > 0), "{volume:?}: {files:?} drawn {there:?} times");
+            let own = back(&s, &["ctu1body", files[0], files[1]]);
+            for (kind, called) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
+                let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
+                let gs = gs.as_mut();
+                gs.set_scale(2);
+                let game = drawn(&mut s, gs, &frame, &[], &format!("{}-{called}-out", files[0]));
+                gs.set_figures(own.clone());
+                let same = drawn(&mut s, gs, &frame, &[], &format!("{}-{called}-back", files[0]));
+                let far = |(a, b): (&[u8; 4], &[u8; 4])| a.iter().zip(b).any(|(a, b)| a.abs_diff(*b) > 24);
+                let pixels = game.as_chunks::<4>().0.iter().zip(same.as_chunks::<4>().0);
+                let far = pixels.filter(|p| far(*p)).count();
+                println!("{volume:?} {files:?} {called}: {} apart, {far} far", apart(&game, &same));
+                assert!((1..1000).contains(&far), "{volume:?} {called}: {far} pixels are others");
+            }
+        }
     }
 }
 

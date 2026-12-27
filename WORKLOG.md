@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-827 entries: audio 67, battle 216, build 81, content 18, decomp 48, disc 10, engine 97, format 24, iop 4, render 178, save 42, script 97, test 333, tooling 109, ui 194, video 21, volumes 170, world 248. 247 entries still have open questions - [listed below](#still-open).
+828 entries: audio 67, battle 216, build 81, content 19, decomp 48, disc 10, engine 97, format 24, iop 4, render 179, save 42, script 97, test 333, tooling 110, ui 194, video 21, volumes 170, world 248. 248 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -839,9 +839,11 @@ The [reference](docs/README.md) says what is true now.
 | 825 | [The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) | 2026-12-27 | render, content, tooling |
 | 826 | [Icons of a mod's own](worklog/0826-icons-of-a-mod-s-own.md) | 2026-12-27 | ui, script, render |
 | 827 | [The launcher's rules are mods, one switch each](worklog/0827-the-launcher-s-rules-are-mods-one-switch-each.md) | 2026-12-27 | ui, tooling |
+| 828 | [Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) | 2026-12-27 | render, content, tooling |
 
 ## Still open
 
+- [828. Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) - whether players want a model with proportions of its own, whose joints lie elsewhere than the game's; what the game...
 - [827. The launcher's rules are mods, one switch each](worklog/0827-the-launcher-s-rules-are-mods-one-switch-each.md) - whether players miss a way to see every setting at once, as the old page had them.
 - [826. Icons of a mod's own](worklog/0826-icons-of-a-mod-s-own.md) - whether players want a face of their own elsewhere too: beside a post on the board, or for Kite in an answer to a mail
 - [825. The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) - whether Tsukasa's model in the American discs' str3010e can stand for Quarantine's cwm5body, which needs hands of its...

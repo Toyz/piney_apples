@@ -1,0 +1,15 @@
+[package]
+name = "piney-glb"
+version = "0.1.0"
+description = "Shapes in glTF's binary form (.glb), as Blender reads and writes them: bones, meshes on them, materials and pictures, read into plain lists and written from them."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+serde_json = "1.0.151"
+
+[lints]
+workspace = true

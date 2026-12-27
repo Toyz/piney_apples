@@ -324,7 +324,7 @@ pub enum Look {
     Picture { name: String, paint: Paint },
     /// What the game draws as its model `name` is drawn as the shape `instead`
     /// of a mod's (docs/port/models.md): a whole file's by the file's name, or
-    /// one of its models by both (`w011+MDL_w011`). Of two rules' for one the
+    /// one of its models by both (`cw1hsw00+MDL_cw1hsw00`). Of two rules' for one the
     /// later rule's holds.
     Model { name: String, instead: String },
 }

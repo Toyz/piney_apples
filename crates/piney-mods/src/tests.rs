@@ -101,7 +101,8 @@ fn examples() {
                 "small-quest",
                 "supplies",
                 "tougher-foes",
-                "white-devil"
+                "white-devil",
+                "wooden-swords"
             ]
         );
         for m in &mods {

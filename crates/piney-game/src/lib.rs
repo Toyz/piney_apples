@@ -19,8 +19,8 @@ mod sound;
 
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
-    catch_up, console, convert, dvd, earned, export, fast, fullscreen, lines, logging, padlog, quit, rewind, sounds,
-    states, tables, texts, webp,
+    catch_up, console, convert, dvd, earned, export, fast, fullscreen, lines, logging, models, padlog, quit, rewind,
+    sounds, states, tables, texts, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::{Path, PathBuf};
@@ -1809,6 +1809,7 @@ enum Make {
     Text(PathBuf),
     Lines(PathBuf),
     Tables(PathBuf),
+    Models(PathBuf),
     Converted(PathBuf),
 }
 
@@ -1823,6 +1824,7 @@ impl Make {
             Make::Text(dir) => texts::export(discs, dir),
             Make::Lines(dir) => lines::export(discs, dir, run.get(Key::Voice).as_bool()),
             Make::Tables(dir) => tables::export(discs, dir),
+            Make::Models(dir) => models::export(discs, dir),
             Make::Converted(pack) => {
                 let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
                 let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
@@ -1835,6 +1837,7 @@ impl Make {
         | Make::Text(dir)
         | Make::Lines(dir)
         | Make::Tables(dir)
+        | Make::Models(dir)
         | Make::Converted(dir)) = self;
         Ok((dir, done?.to_string()))
     }
@@ -1946,6 +1949,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--export-text" => making = args.next().map(|dir| Make::Text(dir.into())),
             "--export-lines" => making = args.next().map(|dir| Make::Lines(dir.into())),
             "--export-tables" => making = args.next().map(|dir| Make::Tables(dir.into())),
+            "--export-models" => making = args.next().map(|dir| Make::Models(dir.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -1998,6 +2002,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--export-tables DIR: the numbers, switches and names of the game's tables as TOML files in DIR, a folder a disc, then done; a file there already is left alone"
+                );
+                println!(
+                    "--export-models DIR: the characters, monsters, weapons and other models of the discs as .glb files in DIR, which Blender opens, under the names a mod's own would have, then done; files there already are left alone"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(

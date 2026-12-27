@@ -1,17 +1,18 @@
 ---
-title: Models of a mod's, and the cut scenes' in play
+title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
-covers: piney_mods::models (Models, Recipe), piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look::Model, piney_render::Looks::models, the mod_models setting row, mods/cutscene-models
-worklog: 825
+covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look::Model, piney_render::Looks::models, the mod_models setting row, mods/cutscene-models, mods/wooden-swords
+worklog: 825, 828
 ---
 
-# Models of a mod's, and the cut scenes' in play
+# Models of a mod's, made in Blender or the cut scenes'
 
 Not the game's. A [mod](mods.md) can have a character, a monster or a weapon
-drawn as another model: the one the game's cut scenes have, or any other on the
-disc. It moves as the game moves its own, on the same bones, with the same
-weapon in the hand; nothing but the picture changes. Both renderers draw it.
+drawn as another model: one of the author's own, made in Blender or any program
+that writes glTF, the one the game's cut scenes have, or any other on the disc. It
+moves as the game moves its own, on the same bones, with the same weapon in the
+hand; nothing but the picture changes. Both renderers draw it.
 
 ## Cut scene models
 
@@ -37,10 +38,85 @@ rule Kite's outfit ([rules.md](rules.md)) goes for this model as for the other. 
 cut scenes move the lips and blink by swapping heads; in play the face is still,
 as the game's own is.
 
-## One of your own
+## One made in Blender
+
+1. Write the game's models out, to begin from:
+
+   ```
+   piney-apples --start 1 -- --export-models my-models
+   ```
+
+   `my-models` has every character and monster that bends at its bones, 176 of them on
+   Infection, on its skeleton and with its pictures: `ctu1body.glb` is Kite. The folder
+   `parts` in it has what does not bend, 7,462 of them: weapons, chests, portals, pieces
+   of the towns. `piney-game --iso infection.iso --export-models my-models` does one
+   disc. They are the game's: work on them, and do not hand them on.
+2. In Blender, **File**, **Import**, **glTF 2.0**. Kite is 1.6 m high and stands on the
+   ground. Change what you like, or put a model of your own on the skeleton.
+3. **File**, **Export**, **glTF 2.0**, as **glTF Binary (.glb)** and without
+   compression, under the same name, into the folder `models` of a mod:
+
+   ```
+   models/ctu1body.glb
+   mod.toml
+   ```
+
+   ```toml
+   api = 1
+   name = "My Kite"
+   ```
+
+That is a whole mod. A `.glb` is drawn in place of what the game calls so: `ctu1body`
+is the body in that file, `cwdhsw02+MDL_cwdhsw02l` one rigid model of a file, here the
+left one of a pair of blades. `mods/wooden-swords` is an example with nothing of the
+game's in it: wood for every pair of twin blades.
+
+What holds for a model that bends:
+
+- **Its bones are found by their names.** Leave those as they are, `OBJ_t0 l thigh` and
+  the rest; `.001` after one does no harm. How a bone is turned does not matter, and one
+  the game's body does not have stays as it stands on the one it is on.
+- **The joints are the game's**, since what it holds and where it steps are too. Fit
+  the model to the skeleton and not the skeleton to the model; a child's body on Kite's
+  bones is drawn out to them. And leave the skeleton in the pose it came in as its
+  rest pose.
+- **Every part is on a bone**: by its weights, or an object put on a bone whole.
+- It has 256 bones at most. Its own animations and shape keys are not read.
+
+And for any model:
+
+- A material's colour, its picture (PNG or JPEG, up to 8192 a side), whether it is cut
+  out or blended by its alpha and whether the picture repeats are what counts. Light,
+  fog and colour are the game's own, so metal, roughness and glow are not read. Both
+  sides of a face are seen.
+- A picture may repeat as often as you like over a mesh, but six times at most over one
+  triangle: cut a large floor up.
+- A rigid one goes where the game puts its own: a sword has its grip where the other
+  has it.
+- The file is 64 MB at most. The shadow on the ground stays that of the game's.
+
+When the game shows a body in another picture, Kite in green, a foe in the colour of
+its stronger kind, the shape changes to its own picture of that name if it has one,
+and stays as it is if not. The exported file has them all, but Blender writes no picture
+that is on no material. So put it beside the model, and say what it stands for in a file
+of the same name ending in `.toml`:
+
+```toml
+# models/ctu1body.toml
+file = "ctu1body.glb"
+
+[pictures]
+TEX_ctu1bodyc1 = "green.png"
+```
+
+`file` may be any `.glb` of the folder, so that several shapes can be made of one. What is
+wrong with a model is in the log (`piney-apples-data/logs`), and the game draws its own.
+
+## One of the disc's
 
 A file in the folder `models` of a mod is a **shape**, called by its name without
-the ending. This is all there is to a mod that draws Orca as Balmung:
+the ending. One ending in `.toml` can also be made of the disc's own models. This is all
+there is to a mod that draws Orca as Balmung:
 
 ```
 models/cbu4body.toml
@@ -56,7 +132,7 @@ models = ["MDL_cbu1body"]
 A shape called as one of the game's files is drawn in place of the body in it,
 wherever the game draws that, and the parts beside the body in that file
 (Balmung's shoulder plates) are left out. Called as a file and a model of it, with
-a `+` between, it takes the place of that model alone: `w011+MDL_w011.toml` is a
+a `+` between, it takes the place of that model alone: `cw1hsw00+MDL_cw1hsw00.toml` is a
 sword's.
 
 | key | what it says |
@@ -111,6 +187,28 @@ game runs (`mod_models off` in its console).
   whose bones stretch them 5.6 times.
 - The game draws its body in commands of some meshes each: the figure is drawn by
   the one with the body's first, and the others draw nothing.
+- `piney-glb` reads and writes `.glb` as a `Shape`: bones at rest, meshes, materials,
+  pictures, metres with Y up. It knows nothing of the game. At rest is where a skin's
+  bind matrices put its bones, not where the file's nodes stand, which may be a pose.
+- The disc has no pose at rest, only animations. `piney_render::rest` finds it: a
+  vertex on two bones is kept in the space of each, and at rest both have it in one
+  place. Each bone is turned from the one it is on until what they share meets; one that
+  shares nothing keeps the turn its animations agree on most.
+- `piney_render::shape` makes a `Shape` of a body at rest, with the rigid parts on its
+  bones, and a `Figure` of a `Shape`. The figure's vertices are kept in its bones' spaces
+  as the game's are. A bone's space is the game's node's turned by what lies between the
+  two at rest; if that is a turn by right angles for most, as for our own skeleton in
+  whichever way a program names its axes, it is taken as exactly that.
+- Texture coordinates of such a mesh are finer than the game's 4096 to a repeat and
+  signed (`Mmat::fine`, 8192), and its pictures are RGBA with levels of their own
+  (`File::own`).
+
+`every_body_stands_as_it_did` writes all 176 bodies of Infection out, reads them back
+and poses both in the first frame of each of their animations: of 3.9 million vertices
+half are within 0.003 of where the game has them, and 99 % within 1.5, of Kite's 160.
+What is off is on two bones, whose two places the file has as one.
+`a_model_comes_back_as_it_was` holds the pictures of six people on every disc to it, and with
+`PINEY_MODELS` a folder of what Blender wrote instead.
 
 `the_cut_scenes_models_are_drawn_in_play` draws all six on every disc with both
 renderers, and holds the picture to be the game's, byte for byte, with the rule off.

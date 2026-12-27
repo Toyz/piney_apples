@@ -4763,6 +4763,7 @@ dependencies = [
  "piney-event",
  "piney-events",
  "piney-fieldui",
+ "piney-glb",
  "piney-input",
  "piney-mods",
  "piney-mpeg",
@@ -4797,6 +4798,15 @@ dependencies = [
  "memchr",
  "piney-data",
  "piney-eemu",
+ "serde_json",
+]
+
+[[package]]
+name = "piney-glb"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "serde",
  "serde_json",
 ]
 
@@ -4872,11 +4882,13 @@ dependencies = [
  "bytemuck",
  "glam",
  "piney-data",
+ "piney-glb",
  "png",
  "pollster 1.0.1",
  "serde",
  "tracing",
  "wgpu",
+ "zune-jpeg",
 ]
 
 [[package]]
