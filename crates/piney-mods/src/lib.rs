@@ -13,6 +13,7 @@ mod actions;
 mod air;
 mod areas;
 mod counters;
+pub mod disc;
 mod drawing;
 mod fault;
 mod files;
@@ -22,6 +23,7 @@ mod manifest;
 mod menus;
 mod models;
 mod packed;
+pub mod patch;
 mod placing;
 mod questions;
 mod rhai;
@@ -44,6 +46,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
+use disc::Disc;
+pub use disc::with_versions;
 pub use fault::Fault;
 use files::Files;
 pub use models::{Models, Picture, Recipe, Shape};
@@ -74,6 +78,9 @@ pub const TABLES: &str = "tables";
 
 /// The folder in it for shapes the game's models are drawn as.
 pub const MODELS: &str = "models";
+
+/// The folder in it for its own versions of the disc's files.
+pub const DISC: &str = "disc";
 
 /// The picture of it, a PNG of at most [`ICON_SIDE`] a side and
 /// [`ICON_BYTES`].
@@ -112,6 +119,8 @@ pub struct Mod {
     /// The shapes it has for the game's models (docs/port/models.md),
     /// likewise.
     pub models: Models,
+    /// Its versions of the disc's files (docs/port/files.md), likewise.
+    pub disc: Disc,
     /// Switched off ([`switch`]): nothing of it is loaded, though
     /// [`load_to_show`] has its rules.
     pub off: bool,
@@ -148,6 +157,9 @@ impl std::fmt::Display for Mod {
                 }
                 if !self.models.is_empty() {
                     write!(f, ", models")?;
+                }
+                if !self.disc.is_empty() {
+                    write!(f, ", files of the disc")?;
                 }
                 Ok(())
             }
@@ -337,7 +349,9 @@ impl Reading {
                 Source::Folder(_) => folder(MODELS).map(|dir| models::read(&dir)).transpose()?.unwrap_or_default(),
                 Source::Given(files) => models::given(files)?,
             };
-            let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && models.is_empty();
+            let disc = folder(DISC).map(|dir| Disc::read(&dir)).transpose()?.unwrap_or_default();
+            let nothing =
+                brings.iter().all(Option::is_none) && tables.is_empty() && models.is_empty() && disc.is_empty();
             if said.rule.is_empty() && nothing && !own.has_scripts() {
                 return Err(Fault::Empty);
             }
@@ -346,13 +360,13 @@ impl Reading {
             let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _));
             let rules = rules.collect::<Result<Vec<&'static dyn Rule>, Fault>>()?;
             piney_rules::register_all(&rules)?;
-            Ok((rules.iter().map(|r| r.manifest()).collect(), brings, tables, models, own))
+            Ok((rules.iter().map(|r| r.manifest()).collect(), brings, (tables, models, disc), own))
         };
         match made() {
-            Ok((rules, [textures, sounds, text], tables, models, own)) => {
+            Ok((rules, [textures, sounds, text], changes, own)) => {
                 files.insert(m.id.clone(), own);
                 (m.rules, m.textures, m.sounds, m.text) = (rules, textures, sounds, text);
-                (m.tables, m.models) = (tables, models);
+                (m.tables, m.models, m.disc) = changes;
             }
             Err(fault) => m.fault = Some(fault),
         }

@@ -13,6 +13,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io::Read;
+use std::sync::Arc;
 
 use flate2::read::GzDecoder;
 
@@ -98,11 +99,19 @@ pub struct MemberAt {
     pub name: String,
 }
 
+/// Files read in place of an archive's own: a mod's.
+pub trait Versions: Send + Sync {
+    /// What the file `stem` is read as, `game` the disc's own of it; None
+    /// where it is that.
+    fn of(&self, stem: &str, game: &[u8]) -> Option<Vec<u8>>;
+}
+
 #[derive(Clone)]
 pub struct Archive {
     data: Vec<u8>,
     members: Vec<Member>,
     origin: Origin,
+    versions: Option<Arc<dyn Versions>>,
 }
 
 impl Archive {
@@ -176,7 +185,12 @@ impl Archive {
             }
             members.push(Member { index: i, offset: o, length: end - o, name, mtime });
         }
-        Ok(Archive { data, members, origin })
+        Ok(Archive { data, members, origin, versions: None })
+    }
+
+    /// The archive with `versions` in place of its files from here on.
+    pub fn with_versions(self, versions: Arc<dyn Versions>) -> Archive {
+        Archive { versions: Some(versions), ..self }
     }
 
     pub fn members(&self) -> &[Member] {
@@ -189,6 +203,7 @@ impl Archive {
         self.members.iter().find(|m| m.name.eq_ignore_ascii_case(&want) || m.stem() == want)
     }
 
+    /// The file `m`, as it is on the disc or in the version that stands for it.
     pub fn inflate(&self, m: &Member) -> Result<Vec<u8>> {
         RECORDING.with(|r| {
             if let Some(r) = r.borrow_mut().as_mut() {
@@ -201,7 +216,7 @@ impl Archive {
         // The reader grows the buffer by doubling; what it is kept as (a
         // CCSF file's bytes, a stream's scene of 70 MB) holds only the file.
         out.shrink_to_fit();
-        Ok(out)
+        Ok(self.versions.as_ref().and_then(|v| v.of(&m.stem(), &out)).unwrap_or(out))
     }
 
     pub fn inflate_named(&self, name: &str) -> Result<Vec<u8>> {

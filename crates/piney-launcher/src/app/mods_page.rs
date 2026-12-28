@@ -589,6 +589,7 @@ fn brings(m: &Mod) -> impl Iterator<Item = &'static str> {
         (!m.models.is_empty(), "Brings models of its own, drawn while Models of mods is on (Settings, Display)."),
         (m.sounds.is_some(), "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound)."),
         (!m.tables.is_empty(), "Changes numbers of the game's own."),
+        (!m.disc.is_empty(), "Brings its own versions of files of the disc."),
         (m.text.is_some(), "Brings a translation, shown while Texts of mods is on (Settings, Gameplay)."),
     ]
     .into_iter()

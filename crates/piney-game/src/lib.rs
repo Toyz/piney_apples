@@ -20,8 +20,8 @@ mod sound;
 use crate::extra::frame_cap::FrameCap;
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
-    catch_up, console, convert, dvd, earned, export, fast, fullscreen, lines, logging, models, padlog, quit, rewind,
-    sounds, states, tables, texts, webp,
+    catch_up, console, convert, dvd, earned, export, fast, files, fullscreen, lines, logging, models, padlog, quit,
+    rewind, sounds, states, tables, texts, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::{Path, PathBuf};
@@ -1589,7 +1589,11 @@ fn boot(o: &Options) -> Result<Booted, String> {
     let mut disc = crate::open_disc(&o.iso).map_err(|e| e.to_string())?;
     let volume = piney_data::volume::of_disc(&mut disc).map_err(|e| e.to_string())?;
     let data = disc.read_path("DATA/DATA.BIN").map_err(|e| e.to_string())?;
-    let archive = Arc::new(Archive::new(data).map_err(|e| e.to_string())?);
+    let archive = Arc::new(piney_mods::with_versions(
+        Archive::new(data).map_err(|e| e.to_string())?,
+        piney_mods::loaded(),
+        volume,
+    ));
     let mut assets = Assets::new(archive.clone());
     let mode = make_mode("game", &mut assets, o)?;
     Ok(Booted { archive, volume, mode })
@@ -1808,6 +1812,8 @@ enum Make {
     Lines(PathBuf),
     Tables(PathBuf),
     Models(PathBuf),
+    Files(PathBuf),
+    Patches(PathBuf),
     Converted(PathBuf),
 }
 
@@ -1823,6 +1829,8 @@ impl Make {
             Make::Lines(dir) => lines::export(discs, dir, run.get(Key::Voice).as_bool()),
             Make::Tables(dir) => tables::export(discs, dir),
             Make::Models(dir) => models::export(discs, dir),
+            Make::Files(dir) => files::export(discs, dir),
+            Make::Patches(of) => files::patches(discs, of),
             Make::Converted(pack) => {
                 let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
                 let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
@@ -1836,6 +1844,8 @@ impl Make {
         | Make::Lines(dir)
         | Make::Tables(dir)
         | Make::Models(dir)
+        | Make::Files(dir)
+        | Make::Patches(dir)
         | Make::Converted(dir)) = self;
         Ok((dir, done?.to_string()))
     }
@@ -1948,6 +1958,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--export-lines" => making = args.next().map(|dir| Make::Lines(dir.into())),
             "--export-tables" => making = args.next().map(|dir| Make::Tables(dir.into())),
             "--export-models" => making = args.next().map(|dir| Make::Models(dir.into())),
+            "--export-files" => making = args.next().map(|dir| Make::Files(dir.into())),
+            "--make-patches" => making = args.next().map(|of| Make::Patches(of.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -2003,6 +2015,12 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 );
                 println!(
                     "--export-models DIR: the characters, monsters, weapons and other models of the discs as .glb files in DIR, which Blender opens, under the names a mod's own would have, then done; files there already are left alone"
+                );
+                println!(
+                    "--export-files DIR: the scene files of the discs' DATA.BIN (.ccs) in DIR, one that differs from disc to disc in a folder of each, then done; files there already are left alone"
+                );
+                println!(
+                    "--make-patches MOD: for each .ccs in the folder disc of the mod in the folder MOD, a patch to the game's file (.bps) beside it, which is what to hand on, then done"
                 );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
@@ -2192,7 +2210,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     };
     let archive = match Archive::new(data) {
-        Ok(a) => Arc::new(a),
+        Ok(a) => Arc::new(piney_mods::with_versions(a, piney_mods::loaded(), volume)),
         Err(e) => {
             tracing::error!("{}: DATA/DATA.BIN: {e}", iso.display());
             return ExitCode::from(1);

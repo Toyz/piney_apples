@@ -612,7 +612,9 @@ them and build on them. You do not have to patch a binary.
   of it out to look up: [docs/port/tables.md](docs/port/tables.md). Or it can bring
   models made in Blender, a character, a monster or a sword drawn in place of the
   game's, or a hat for one, on its bones: `--export-models` writes yours out as
-  `.glb` files to begin from: [docs/port/models.md](docs/port/models.md).
+  `.glb` files to begin from: [docs/port/models.md](docs/port/models.md). Or any
+  other scene file of the disc in its own version, a map or an animation, handed on
+  as a small patch: [docs/port/files.md](docs/port/files.md).
 - **Fortune Wire at hand** (the Mods page; off by default). The action
   button on a trapped chest with a Fortune Wire in the bag uses the wire
   first, as the Items menu would, so the trap never goes off; the chest

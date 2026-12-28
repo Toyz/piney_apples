@@ -653,7 +653,7 @@ There are three parts:
   its own view says that it is one.
 
 A mod's own view has the mod's picture, what it says of itself, what it brings beside
-its rules (textures, models, sounds, tables, a translation), its switch, the way to
+its rules (textures, models, sounds, tables, files of the disc, a translation), its switch, the way to
 its folder, and its settings, a row each: a switch, a number between two arrows, or a
 choice's names side by side, by the widgets of the Settings page. Left and Right step
 one, A goes round, a click sets it. While the mod is off they are quieter, and can be set

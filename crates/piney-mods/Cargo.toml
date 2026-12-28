@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 piney-data.workspace = true
 piney-rules.workspace = true
+flate2.workspace = true
 # Luau: Lua with read-only libraries, a call back from every loop to stop a
 # script that never ends, and tables that keep one order from run to run.
 mlua = { version = "0.12.3", default-features = false, features = ["luau", "send"] }

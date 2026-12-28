@@ -18,8 +18,9 @@ every volume. A mod can also bring
 ([models.md](models.md)),
 **sounds**, recordings played in place of its music and voices
 ([sounds.md](sounds.md)), **texts**, the game's words in another language
-([text.md](text.md)), and changes to the game's **tables**, the numbers and lists it
-is made of ([tables.md](tables.md)), with rules or without. And its rules can draw on
+([text.md](text.md)), changes to the game's **tables**, the numbers and lists it
+is made of ([tables.md](tables.md)), and any scene file of the **disc** in a version of its
+own, a map or an animation ([files.md](files.md)), with rules or without. And its rules can draw on
 the **screen** and rearrange the game's display ([screen.md](screen.md)), and ask the
 player something in **menus** of their own ([menus.md](menus.md)). The small pictures beside
 mails, items and rows can be the mod's own too ([icons.md](icons.md)).
@@ -63,7 +64,7 @@ end
 
 3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
 
-Seventeen more are in the repository's [mods/](../../mods) folder, to read or to
+Eighteen more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -78,7 +79,8 @@ model of their own, who asks riddles: the same page), **Peddler** (a shop and tr
 mod's own: [counters.md](counters.md)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
 swords** and **Straw hats** (models made in Blender, in the game's place and beside it:
-[models.md](models.md)). Two the port brings itself: **Cut scene models**, which draws
+[models.md](models.md)), **Backwards gate** (a file of the disc, by a patch:
+[files.md](files.md)). Two the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, and **Cheats** ([cheats.md](cheats.md)), the
 largest, in two languages.
 
@@ -100,7 +102,8 @@ A folder `textures` beside it holds the mod's pictures
 ([textures.md](textures.md)), a folder `sounds` its recordings
 ([sounds.md](sounds.md)), a folder `text` its translations
 ([text.md](text.md)), a folder `tables` what it changes in the game's tables
-([tables.md](tables.md)). A file `icon.png` is shown beside its name on the Mods page
+([tables.md](tables.md)), a folder `models` models ([models.md](models.md)), a folder
+`disc` files of the disc in the mod's own version ([files.md](files.md)). A file `icon.png` is shown beside its name on the Mods page
 ([icons.md](icons.md#the-mods)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders, or scripts for other mods to use:
 
@@ -467,7 +470,7 @@ Mods page says which and why, and so does the log: a line of the manifest, a lin
 the script, a rule whose id another has already.
 
 Each mod has one **switch** on the Mods page. Off, nothing of it is loaded,
-its textures, sounds, texts and tables neither, from the next start of a game on; those that
+its textures, sounds, texts, tables and files of the disc neither, from the next start of a game on; those that
 need it are not loaded then either, and say so. Which are off is in the file `.off` in
 the mods folder. A mod with several rules has a switch for each in its own view as well:
 with all of them off the mod's shows off too, and switching it on switches them all on.
@@ -504,6 +507,8 @@ settings. A mod's rules are registered all or none (`register_all`).
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
   copy of the save made for the call, and from the tables.
 - **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).
+- **`disc.rs`** has the files of the `disc` folder, each looked over as the game reads the
+  one it stands for (`piney_data::archive::Versions`), and **`patch.rs`** the patches.
 - **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put
   back after a call that went well.
 - **`lua.rs`**, **`rhai.rs`** are the two languages behind one trait (`Compiled`).

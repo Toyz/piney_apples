@@ -23,6 +23,7 @@ use crate::actions::FUNCTIONS;
 use crate::questions::{Known, QUESTIONS};
 
 mod cheats;
+mod disc;
 mod files;
 mod models;
 mod tables;
@@ -88,6 +89,7 @@ fn examples() {
         assert_eq!(
             folders,
             [
+                "backwards-gate",
                 "cheats",
                 "cutscene-models",
                 "dungeon-log",

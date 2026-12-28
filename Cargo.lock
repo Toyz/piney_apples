@@ -4750,6 +4750,7 @@ version = "0.1.0"
 dependencies = [
  "bcdec_rs",
  "blake3",
+ "flate2",
  "glam",
  "piney-achievements",
  "piney-battle",
@@ -4849,6 +4850,7 @@ dependencies = [
 name = "piney-mods"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "mlua",
  "piney-data",
  "piney-rules",

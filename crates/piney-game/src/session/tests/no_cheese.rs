@@ -728,6 +728,11 @@ fn the_memory_survives_a_save_and_a_load() {
 /// The game's state written to a state file and loaded into a new run
 /// (`crate::extra::states`): the session that comes out of it.
 pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
+    through_a_state_into(iso, s, name, crate::extra::states::tests::archive_of(iso))
+}
+
+/// [`through_a_state_file`] into a run that has `archive`.
+pub(super) fn through_a_state_into(iso: &Path, s: Session, name: &str, archive: Arc<Archive>) -> Session {
     use crate::extra::states::{file, tests as st};
     let mut r = st::Run::new(Box::new(s), None);
     r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
@@ -736,7 +741,6 @@ pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Sessio
     let path = st::state_dir().join(format!("{name}.state"));
     file::save(&path, &snap, &here).unwrap();
     drop(r);
-    let archive = st::archive_of(iso);
     let mut fresh = st::Run::new(st::mode(iso, &archive, "game", false), None);
     fresh.restore(file::load(&path, &here, st::into(archive.clone(), iso)).unwrap());
     let s = fresh.mode.session().expect("a session");

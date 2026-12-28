@@ -52,14 +52,15 @@ to come, in the order it is built. One worklog entry a step.
    - what stands about: a map's own objects put, moved and taken away;
    - a boss's numbers, which each of its forms takes anew;
    - what waits on a dungeon's last floor: the statue, its chest, a boss of the mod's own.
-7. **Models, and files of the disc.** Begun ([models.md](../docs/port/models.md)): a mod
+7. **Models, and files of the disc** ([models.md](../docs/port/models.md)): a mod
    can have a model of the game's drawn as another on the disc, on the same bones, and
    the program brings one that does so with the cut scenes' finer people; or as one of
    the mod's own, a `.glb` made in Blender, and `--export-models` writes the game's
    with their skeletons to begin from; or beside it, on its bones: a hat, a pair of wings.
-   A person or a foe of the mod's own can have one that nobody else gets.
-   Still to come here: any other file of `DATA.BIN` in a mod's own version by its name
-   (maps, animations).
+   A person or a foe of the mod's own can have one that nobody else gets. And any scene
+   file of `DATA.BIN` can be a mod's own version ([files.md](../docs/port/files.md)): a map, an
+   animation, handed on as a patch.
+   Still to come here: the cut scenes' files.
 8. **Making one.** Scripts read again while the game runs; a mod begun from a template;
    the names for an editor's completion. What a script prints and where it fails shown
    in the game's console as it happens, not in the log alone; a line can be a warning
