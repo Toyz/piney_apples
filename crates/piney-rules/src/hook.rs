@@ -1033,12 +1033,51 @@ pub enum Button {
     Square,
 }
 
-/// The row under the cursor of the Items or the Skills page.
+/// The row under the cursor of the Items or the Skills page, or of CHAT's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Row {
     /// An item, and whether the page would use it at all.
-    Item { item: Carried, usable: bool },
+    Item {
+        item: Carried,
+        usable: bool,
+    },
     /// A skill, a row of `skillTbl`.
+    Skill(i32),
+    Order(PartyOrder),
+}
+
+/// An order to those who are with Kite, as the CHAT menu gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartyOrder {
+    /// Whom it is for, by the character's number; None: all of them.
+    pub to: Option<i32>,
+    pub order: Command,
+}
+
+/// What they are told, in the order of the menu's pages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Command {
+    Skills,
+    FirstAid,
+    Weaken,
+    Strengthen,
+    NoSkills,
+    Attack,
+    Magic,
+    Ocarina,
+    /// The four strategies.
+    WonderBattle,
+    UnionBattle,
+    /// In a town, to gather.
+    FollowMe,
+    Recover,
+    /// In a town.
+    Scatter,
+    /// In a fight: to attack this foe, to come, to stay where they are.
+    Target,
+    Assemble,
+    Standby,
+    /// To use this skill, a row of `skillTbl`.
     Skill(i32),
 }
 
@@ -1059,9 +1098,10 @@ pub struct Member {
 }
 
 /// A face button is pressed while a shoulder button is held: in play, where
-/// PERSONAL could be opened, or over a row of the Items or the Skills page.
+/// PERSONAL could be opened, or over a [`Row`] of a page.
 /// Actions: [`crate::Action::Taken`], and in play [`crate::Action::UseItem`],
-/// [`crate::Action::UseSkill`] and [`crate::Action::Unasked`]. With none of
+/// [`crate::Action::UseSkill`], [`crate::Action::OrderParty`] and
+/// [`crate::Action::Unasked`]. With none of
 /// them both buttons do what they do in the game. While a rule listens, what a
 /// shoulder does at its push it does as it is let go.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

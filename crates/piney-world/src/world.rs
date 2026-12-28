@@ -1529,6 +1529,13 @@ impl World {
         self.targeting.free && !self.scene_change_asked() && self.carry.state.may_operate(self.volume, PERSONAL)
     }
 
+    /// Not the game's: the same for CHAT, which Kite may open while he can do
+    /// nothing else.
+    pub fn may_open_chat(&self) -> bool {
+        const CHAT: i32 = 10;
+        self.targeting.heeds && !self.scene_change_asked() && self.carry.state.may_operate(self.volume, CHAT)
+    }
+
     /// The rules' hooks as a dungeon's room is set up: which dungeon and
     /// room for the view and for the hooks as it is left
     /// ([`crate::rules::Room`]); the view itself is finished by the entry
@@ -1754,6 +1761,7 @@ impl World {
     pub fn step_game_ctrl(&mut self, pad: &Pad) {
         self.targeting.map_test = false;
         self.targeting.free = false;
+        self.targeting.heeds = false;
         if let Phase::Play(f) = self.phase
             && f >= 1
             && !self.asleep

@@ -11,9 +11,9 @@ use piney_data::store::{Table, has_tables};
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::harm::{Fighter, Side};
 use piney_rules::hook::{
-    AreaKey, Arrived, BlowLanded, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
+    AreaKey, Arrived, BlowLanded, Button, Carried, Command, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
     FightEnded, Foe, FoeMet, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Page,
-    Place, ScreenDrawn, Seen, Stage, Target, Thing,
+    PartyOrder, Place, ScreenDrawn, Seen, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::put::{Might, Powers};
@@ -115,6 +115,7 @@ fn examples() {
                 "sharp-edges",
                 "signposts",
                 "small-quest",
+                "standing-orders",
                 "straw-hats",
                 "supplies",
                 "tougher-foes",
@@ -128,6 +129,15 @@ fn examples() {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
     });
+}
+
+/// The rule set again as `lines` of the settings have it.
+fn set(b: &mut Book, id: &str, lines: &[&str]) {
+    let mut config = Config::none_on();
+    for l in lines {
+        config.apply_line(&format!("rule {id} {l}")).unwrap();
+    }
+    b.configure(&config);
 }
 
 /// A book with rule `id` on and its `lines` given. The examples are there
@@ -368,25 +378,54 @@ fn sharp_edges_shares_the_harm_of_both_sides() {
     examples();
     let arrived = Hook::Arrived(Arrived { at: Place::Field { area: AREA }, from: None, hidden: vec![], bag: vec![] });
     let began = Hook::FightBegan(FightBegan { party: Vec::new(), at: None });
-    let set = |b: &mut Book, lines: &[&str]| {
-        let mut config = Config::none_on();
-        for l in lines {
-            config.apply_line(&format!("rule sharp_edges {l}")).unwrap();
-        }
-        b.configure(&config);
-    };
     let shares = |b: &Book| b.shares().map(|s| (s.by, s.on, s.percent)).collect::<Vec<_>>();
     let (us, them, poison) = (Side::Party, Side::Foes, Side::Poison);
     // What is as in the game is not kept.
     let mut b = book("sharp_edges", &["poison off".into()]);
     assert_eq!(told(&mut b, &arrived), []);
     assert_eq!(shares(&b), [(us, them, 200), (them, us, 200), (poison, us, 0)]);
-    set(&mut b, &["on", "foes 50", "party 100"]);
+    set(&mut b, "sharp_edges", &["on", "foes 50", "party 100"]);
     assert_eq!(told(&mut b, &began), []);
     assert_eq!(shares(&b), [(them, us, 50)]);
     // Nor what a rule has said that is off.
-    set(&mut b, &["off"]);
+    set(&mut b, "sharp_edges", &["off"]);
     assert_eq!(shares(&b), []);
+}
+
+/// The party is told what to do as a fight begins, and to heal once in it when
+/// one of them is badly hurt; Kite alone tells nobody.
+#[test]
+fn standing_orders_tell_the_party() {
+    examples();
+    let mut b = book("standing_orders", &["begin magic".into(), "hurt 50".into()]);
+    let mut save = SaveData::new();
+    let mut said = |hook: &Hook| {
+        assert_eq!(b.hook(Volume::Inf, hook, &mut save), []);
+        std::iter::from_fn(|| b.take_order()).collect::<Vec<_>>()
+    };
+    let one =
+        |id| Member { id, name: String::new(), leads: id == 0, can_lead: true, hp: 9, max_hp: 9, sp: 0, max_sp: 0 };
+    let began =
+        |party: &[i32]| Hook::FightBegan(FightBegan { party: party.iter().copied().map(one).collect(), at: None });
+    let blow = |on, left| {
+        let hp = left + 9;
+        Hook::BlowLanded(BlowLanded { by: None, on, poison: false, amount: Some(9), hp, max_hp: 100, at: None })
+    };
+    let order = |order| vec![PartyOrder { to: None, order }];
+    assert_eq!(said(&began(&[0])), []);
+    assert_eq!(said(&blow(Target::Member(0), 10)), []);
+    assert_eq!(said(&began(&[0, 1])), order(Command::Magic));
+    assert_eq!(said(&blow(Target::Member(1), 51)), []);
+    assert_eq!(said(&blow(Target::Member(1), 0)), []);
+    assert_eq!(said(&blow(Target::Foe { boss: false, row: 6, rule: None, who: None }, 5)), []);
+    assert_eq!(said(&blow(Target::Member(1), 50)), order(Command::FirstAid));
+    assert_eq!(said(&blow(Target::Member(0), 10)), [], "once a fight");
+    assert_eq!(said(&began(&[0, 1])), order(Command::Magic));
+    assert_eq!(said(&blow(Target::Member(0), 10)), order(Command::FirstAid));
+    // What waits goes with its rule.
+    assert_eq!(b.hook(Volume::Inf, &began(&[0, 1]), &mut save), []);
+    set(&mut b, "standing_orders", &["off"]);
+    assert_eq!(b.take_order(), None);
 }
 
 /// A foe pays for its blow on one of the party; nobody for a miss, a poison, a

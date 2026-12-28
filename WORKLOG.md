@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-848 entries: audio 67, battle 218, build 82, content 23, decomp 48, disc 10, engine 97, format 25, iop 4, render 189, save 42, script 109, test 335, tooling 115, ui 199, video 21, volumes 170, world 253. 260 entries still have open questions - [listed below](#still-open).
+849 entries: audio 67, battle 218, build 82, content 23, decomp 48, disc 10, engine 97, format 25, iop 4, render 189, save 42, script 109, test 335, tooling 116, ui 200, video 21, volumes 170, world 254. 261 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -860,9 +860,11 @@ The [reference](docs/README.md) says what is true now.
 | 846 | [A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) | 2026-12-28 | script, ui |
 | 847 | [A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) | 2026-12-28 | script, ui |
 | 848 | [A look for armour: a mod's model on whoever has the piece on](worklog/0848-a-look-for-armour-a-mod-s-model-on-whoever-has-the-piece-on.md) | 2026-12-28 | render, content, script |
+| 849 | [Orders to the party without the CHAT menu](worklog/0849-orders-to-the-party-without-the-chat-menu.md) | 2026-12-28 | ui, world, tooling |
 
 ## Still open
 
+- [849. Orders to the party without the CHAT menu](worklog/0849-orders-to-the-party-without-the-chat-menu.md) - whether players want the orders the menus do not offer, any of them for one member and a skill for everyone, on the...
 - [847. A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) - whether anybody wants a shop on the desktop, which has none of the game's to go by.
 - [846. A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) - whether scripts want to move or hide parts of the desktop's own pages, as they can those of The World's display.
 - [845. A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) - whether a player wants to decide over a single blow before it lands, as for a critical hit of a mod's own, which this...

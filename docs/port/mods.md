@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849
 ---
 
 # Mods
@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-four more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-five more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -81,7 +81,8 @@ a list in one of them), **Tougher foes** (the game's tables changed, and a rule 
 reads them), **Desk card** (how far Kite has come, drawn on the desktop:
 [screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
-both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Supplies**
+both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Standing orders** (the party
+told what to do as a fight begins, and to heal: [orders.md](orders.md)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Travel notes** (the areas one has been to, out of
 the START button's menu on the desktop: [menus.md](menus.md#on-the-desktop)), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Guardian** (a foe of its own before a dungeon's
@@ -302,7 +303,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
-| `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
+| `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items, the Skills or the CHAT menu, a member's own orders and their skills | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, `{ what = "Skill", value }` or `{ what = "Order", to, order }` ([orders.md](orders.md)); `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
 | `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, the START button's menu on the desktop or the title page, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"`, `"System"` or the name of the menu, of which no other mod is told; `at`, the place, nothing outside The World |
@@ -352,12 +353,14 @@ the log says so.
 | --- | --- | --- |
 | `use_item(cat, id)` | `operate`, `arrived`, `chord` in play | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there. At a chord as `use_skill` |
 | `use_skill(n)` | `chord` in play | Kite uses this skill as from the Skills menu, which does not open: the game asks for the target. Why it cannot be used is told at the side |
+| `order_party{ }` | anywhere | those with Kite, or one of them, are told what to do, as from the CHAT menu ([orders.md](orders.md)). At `chord` in play it is a use as the two above |
 | `unasked()` | `chord`, beside a use | nobody is asked for the target: the one the action button is on, or the first there is |
 | `taken()` | `chord`, `operate` | at `chord` the game hears nothing of the two buttons; a use does this too, and with neither both do what they do in the game. At `operate` the menu it would open stays shut: a chest or a statue that is not to be opened yet |
 | the same | `operate` | the game's menu for it stays shut |
 | `offer(button, text)` | `button_held` | a line that says what this face button does, up while the shoulder button is held |
 | `offer_item(button, cat, id)` | `button_held` | the same with an item's icon and name, and how many the bag has; grey when it has none |
 | `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
+| `offer_order(button, order)` | `button_held` | the same with an order to the party in Kite's words; grey when it could not be given now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
 | `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
 | `icon(picture)` | `item_named` | this picture beside the name, one of the mod's own by its name or the game's for a category of items by its number ([icons.md](icons.md)) |
@@ -440,6 +443,7 @@ the log says so.
 | `note_icon(picture, text)` | anywhere | the same, with a picture before it, named as `icon`'s |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
+| `note_order(order)` | anywhere | the same, with an order to the party in Kite's words ([orders.md](orders.md)) |
 
 ## What a script can ask
 

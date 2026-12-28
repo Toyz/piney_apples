@@ -1,7 +1,7 @@
-//! "Quick slots" (issue #87): sixteen places for an item or a skill, one for
-//! each face button with each shoulder button held. A place is filled over a
-//! row of the Items or the Skills page and used in play, both with the same
-//! two buttons.
+//! "Quick slots" (issue #87): sixteen places for an item, a skill or an order
+//! to the party, one for each face button with each shoulder button held. A
+//! place is filled over a row of the Items, the Skills or the CHAT pages and
+//! used in play, both with the same two buttons.
 
 use std::collections::BTreeMap;
 
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note};
 use crate::book::State;
-use crate::hook::{Button, Carried, Hook, HookKind, Row};
+use crate::hook::{Button, Carried, Hook, HookKind, PartyOrder, Row};
 use crate::{Cx, Kind, Manifest, Rule, Setting};
 
 pub const ID: &str = "quick_slots";
@@ -17,7 +17,7 @@ pub const ID: &str = "quick_slots";
 pub static MANIFEST: Manifest = Manifest {
     id: ID,
     name: "Quick slots",
-    about: "Items and skills on a shoulder button and a face button together",
+    about: "Items, skills and orders to the party on a shoulder button and a face button together",
     on_by_default: false,
     cheat: false,
     carries: true,
@@ -46,6 +46,7 @@ const FACES: [Button; 4] = [Button::Triangle, Button::Circle, Button::Cross, But
 enum Held {
     Item(i32, i32),
     Skill(i32),
+    Order(PartyOrder),
 }
 
 /// The slots of each shoulder button, in the order of [`FACES`].
@@ -89,6 +90,7 @@ impl Rule for QuickSlots {
                     let used = match held {
                         Held::Item(cat, id) => Action::UseItem { cat, id },
                         Held::Skill(n) => Action::UseSkill(n),
+                        Held::Order(o) => Action::OrderParty(o),
                     };
                     let unasked = (!cx.switch("ask")).then_some(Action::Unasked);
                     std::iter::once(used).chain(unasked).collect()
@@ -98,6 +100,7 @@ impl Rule for QuickSlots {
                         Row::Item { item, usable: true } => Some(Held::Item(item.cat, item.id)),
                         Row::Item { usable: false, .. } => None,
                         Row::Skill(n) => Some(Held::Skill(n)),
+                        Row::Order(o) => Some(Held::Order(o)),
                     };
                     if let Some(held) = held {
                         slots.turn(c.hold, c.press, held);
@@ -111,6 +114,7 @@ impl Rule for QuickSlots {
                     let what = match held {
                         Some(Held::Item(cat, id)) => Note::Item(Carried { cat, id, count: 1 }),
                         Some(Held::Skill(n)) => Note::Skill(n),
+                        Some(Held::Order(o)) => Note::Order(o),
                         // Over a page, where one is filled, the free are told too.
                         None if b.on.is_some() => Note::Text("-".into()),
                         None => return None,
@@ -127,7 +131,7 @@ impl Rule for QuickSlots {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hook::{ButtonHeld, Chord};
+    use crate::hook::{ButtonHeld, Chord, Command};
     use crate::{Book, Config, Volume};
     use piney_data::save::SaveData;
 
@@ -168,6 +172,19 @@ mod tests {
         let sword = Row::Item { item: Carried { cat: 0, id: 1, count: 1 }, usable: false };
         assert_eq!(chord(&mut b, Button::R1, Button::Square, Some(sword)), [Action::Taken]);
         assert_eq!(chord(&mut b, Button::R1, Button::Square, None), []);
+    }
+
+    #[test]
+    fn an_order_has_a_slot_as_an_item_has() {
+        let mia = PartyOrder { to: Some(1), order: Command::Skill(30) };
+        let all = PartyOrder { to: None, order: Command::Skills };
+        let mut b = book(&["ask off"]);
+        for (press, order) in [(Button::Cross, mia), (Button::Circle, all)] {
+            assert_eq!(chord(&mut b, Button::R1, press, Some(Row::Order(order))), [Action::Taken]);
+            assert_eq!(chord(&mut b, Button::R1, press, None), [Action::OrderParty(order), Action::Unasked]);
+        }
+        let offer = |press, order| Action::Offer { press, what: Note::Order(order) };
+        assert_eq!(held(&mut b, Button::R1, None), [offer(Button::Circle, all), offer(Button::Cross, mia)]);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::air::Air;
 
 use crate::harm::{Fighter, Share};
-use crate::hook::{Button, Carried, Music, Sought, Ware};
+use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Icon, Menu, Row};
 use crate::put::{Errand, Might, Monster, Put, Traits, What};
@@ -116,6 +116,12 @@ pub enum Action {
     /// `skillTbl`) used as Skills uses it once it is chosen there, without
     /// the page. The game's reasons not to are told at the side.
     UseSkill(i32),
+    /// Any hook: an order given to those with Kite, and his line with it, as
+    /// from CHAT without the menu: as soon as he could open that. At
+    /// [`crate::hook::Chord`] in play at once, and the game asks for the
+    /// target of one that has a target. Its reasons not to are told at the
+    /// side.
+    OrderParty(PartyOrder),
     /// Beside a use at [`crate::hook::Chord`]: no question for the target. It
     /// goes to the one the action button is on, if it may, or to the first
     /// the question would offer.
@@ -326,6 +332,8 @@ pub enum Note {
     Item(Carried),
     /// A skill: its name and what it costs.
     Skill(i32),
+    /// An order: whom it is for and the game's words for it.
+    Order(PartyOrder),
     Text(String),
     /// A text with a picture before it.
     Pictured {

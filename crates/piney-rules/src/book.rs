@@ -18,7 +18,9 @@ use crate::action::{Action, Note, Way};
 use crate::air::Air;
 use crate::harm::Share;
 use crate::haven::Beside;
-use crate::hook::{Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
+use crate::hook::{
+    Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, PartyOrder, Place, SpotEntered, SpotLeft,
+};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Page, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
@@ -202,6 +204,9 @@ pub struct Book {
     gains: Vec<Gain>,
     /// The menus asked for that have not come up yet, the first first.
     menus: VecDeque<Asked>,
+    /// The orders to the party that have not been given yet, likewise, and
+    /// the rule each is of.
+    orders: VecDeque<(String, PartyOrder)>,
     /// The rows given at the [`MenuOpened`] under way.
     rows: Vec<Added>,
     /// What is to be put in the world, and the rule that asked for it.
@@ -273,6 +278,8 @@ enum Gain {
 const NOTES: usize = 5;
 /// The menus that wait.
 const MENUS: usize = 8;
+/// The orders to the party that wait to be given.
+const ORDERS: usize = 8;
 /// The things put in one frame.
 const PUTS: usize = 32;
 
@@ -293,6 +300,7 @@ impl Book {
             self.lead.asked = Some(0);
         }
         self.menus.retain(|m| on(&m.by));
+        self.orders.retain(|(by, _)| on(by));
         self.unharmed.retain(|_, by| on(by));
         self.shares.retain(|(by, _)| on(by));
         self.air.take_if(|(by, _)| !on(by));
@@ -517,6 +525,11 @@ impl Book {
         self.menus.pop_front()
     }
 
+    /// The rules' next order to the party.
+    pub fn take_order(&mut self) -> Option<PartyOrder> {
+        self.orders.pop_front().map(|(_, order)| order)
+    }
+
     /// Whether one of them needs no more than a window: the pages for goods are
     /// The World's.
     pub fn has_list(&self) -> bool {
@@ -694,6 +707,14 @@ impl Book {
                     }
                     Some(Action::Send { who, .. }) => tracing::warn!("rule {}: {who} is sent too often", m.id),
                     Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
+                    // At a chord it is a use, for the port to ask about.
+                    Some(Action::OrderParty(o)) if hook.kind() != HookKind::Chord => {
+                        if self.orders.len() < ORDERS {
+                            self.orders.push_back((m.id.to_string(), o));
+                        } else {
+                            tracing::warn!("rule {}: {ORDERS} orders wait already, and {o:?} is not given", m.id);
+                        }
+                    }
                     Some(Action::AddRow(row)) if hook.kind() == HookKind::MenuOpened => {
                         self.rows.push(Added { by: m.id.to_string(), row });
                     }
@@ -802,6 +823,7 @@ impl Book {
         self.shares.clear();
         self.gains.clear();
         self.menus.clear();
+        self.orders.clear();
         self.puts.clear();
         self.sent.clear();
         self.way = None;

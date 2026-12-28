@@ -525,7 +525,7 @@ pub struct MenuCtrl {
     pub use_instead: Option<Instead>,
     /// Not the game's: a quick use's page as it was before it.
     pub quick: Option<crate::menus::quick::Kept>,
-    /// Not the game's: the row under the cursor of Items or Skills.
+    /// Not the game's: the row under the cursor of Items, Skills or CHAT's.
     pub pointed: Option<piney_rules::hook::Row>,
     /// Not the game's: the lines at the side of the screen.
     pub notes: Vec<crate::notes::Line>,

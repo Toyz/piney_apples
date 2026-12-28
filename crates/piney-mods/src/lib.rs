@@ -26,6 +26,7 @@ mod manifest;
 mod menus;
 mod models;
 mod names;
+mod orders;
 mod packed;
 pub mod patch;
 mod placing;

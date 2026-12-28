@@ -86,6 +86,10 @@ heard as the window or the balloon with the line opens. `--export-lines` writes 
 record from. A script is told of each line (`line_said`) and can have a sound be as loud as
 the voices.
 
+Another, done: **orders to the party** ([orders.md](../docs/port/orders.md)), asked for by a
+player on the quick slots: what CHAT tells those with Kite, on two buttons and from a script
+(`order_party`), given by the code CHAT itself gives it with.
+
 The desktop and The World's title page have both too, step 4's drawings since worklog 846
 and step 5's menus since worklog 847.
 

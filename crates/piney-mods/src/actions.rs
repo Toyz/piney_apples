@@ -18,6 +18,7 @@ use crate::drawing;
 use crate::foes;
 use crate::harm;
 use crate::menus::{self, Picked};
+use crate::orders::order;
 use crate::placing;
 use crate::questions::Known;
 use crate::room::Room;
@@ -110,7 +111,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 89] = [
+pub(crate) const FUNCTIONS: [Function; 92] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -294,9 +295,21 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
         action: |v| of(v).map(|(cat, id, count)| Action::Note(Note::Item(Carried { cat, id, count }))),
     },
     Function { name: "note_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Note(Note::Skill(n))) },
+    Function {
+        name: "note_order",
+        takes: 1,
+        place: false,
+        action: |v| of(v).and_then(|(o,)| order(o)).map(|o| Action::Note(Note::Order(o))),
+    },
     Function { name: "no_window", takes: 0, place: false, action: |_| Ok(Action::NoWindow) },
     Function { name: "taken", takes: 0, place: false, action: |_| Ok(Action::Taken) },
     Function { name: "use_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::UseSkill(n)) },
+    Function {
+        name: "order_party",
+        takes: 1,
+        place: false,
+        action: |v| of(v).and_then(|(o,)| order(o)).map(Action::OrderParty),
+    },
     Function { name: "unasked", takes: 0, place: false, action: |_| Ok(Action::Unasked) },
     Function {
         name: "offer",
@@ -317,6 +330,15 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
         takes: 2,
         place: false,
         action: |v| of(v).map(|(press, n)| Action::Offer { press, what: Note::Skill(n) }),
+    },
+    Function {
+        name: "offer_order",
+        takes: 2,
+        place: false,
+        action: |v| {
+            let (press, given) = of(v)?;
+            Ok(Action::Offer { press, what: Note::Order(order(given)?) })
+        },
     },
     Function { name: "draw_text", takes: 1, place: false, action: drawing::text },
     Function { name: "draw_box", takes: 1, place: false, action: drawing::flat },
@@ -470,7 +492,7 @@ mod tests {
     use piney_rules::Air;
     use piney_rules::area::Wish;
     use piney_rules::harm::{Fighter, Share, Side};
-    use piney_rules::hook::{Button, Music, Sought};
+    use piney_rules::hook::{Button, Command, Music, PartyOrder, Row, Sought};
     use piney_rules::menu::{Icon, Menu, Page};
     use piney_rules::put::{Errand, Might, Monster, Person, Powers, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
@@ -514,9 +536,11 @@ mod tests {
             Action::Note(Note::Pictured { .. }) => "note_icon",
             Action::Note(Note::Item(_)) => "note_item",
             Action::Note(Note::Skill(_)) => "note_skill",
+            Action::Note(Note::Order(_)) => "note_order",
             Action::NoWindow => "no_window",
             Action::Taken => "taken",
             Action::UseSkill(_) => "use_skill",
+            Action::OrderParty(_) => "order_party",
             Action::Unasked => "unasked",
             Action::Lead(_) => "lead",
             Action::Heal { .. } => "heal",
@@ -546,6 +570,7 @@ mod tests {
             Action::Offer { what: Note::Text(_) | Note::Pictured { .. }, .. } => "offer",
             Action::Offer { what: Note::Item(_), .. } => "offer_item",
             Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
+            Action::Offer { what: Note::Order(_), .. } => "offer_order",
             Action::Show(d) => match &d.what {
                 Figure::Text { .. } => "draw_text",
                 Figure::Box(_) => "draw_box",
@@ -632,6 +657,25 @@ mod tests {
         assert_eq!(does("taken", json!([])), Ok(Action::Taken));
         assert_eq!(does("use_skill", json!([30])), Ok(Action::UseSkill(30)));
         assert_eq!(does("unasked", json!([])), Ok(Action::Unasked));
+        let magic = PartyOrder { to: Some(1), order: Command::Skill(30) };
+        let scatter = PartyOrder { to: None, order: Command::Scatter };
+        assert_eq!(does("order_party", json!([{ "to": 1, "skill": 30 }])), Ok(Action::OrderParty(magic)));
+        assert_eq!(does("order_party", json!([{ "order": "Scatter" }])), Ok(Action::OrderParty(scatter)));
+        // A row of a page as a hook's view has it.
+        for order in [magic, scatter] {
+            let row = crate::view::view(&Row::Order(order)).unwrap();
+            assert_eq!(does("order_party", json!([row])), Ok(Action::OrderParty(order)));
+        }
+        assert_eq!(does("note_order", json!([{ "order": "Scatter" }])), Ok(Action::Note(Note::Order(scatter))));
+        for (wrong, why) in [
+            (json!([{ "to": 1 }]), "either the name"),
+            (json!([{ "order": "Scatter", "skill": 30 }]), "either the name"),
+            (json!([{ "order": "Run" }]), "unknown variant `Run`"),
+            (json!([{ "whom": 1, "order": "Scatter" }]), "unknown field `whom`"),
+        ] {
+            let e = does("order_party", wrong).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        }
         assert_eq!(does("lead", json!([3])), Ok(Action::Lead(3)));
         let potion = Carried { cat: 10, id: 0, count: 3 };
         assert_eq!(does("give_item", json!([2, 10, 0, 3])), Ok(Action::GiveItem { member: 2, item: potion }));
@@ -684,6 +728,8 @@ mod tests {
         let one = Carried { count: 1, ..two };
         assert_eq!(does("offer_item", json!(["Square", 13, 4])), offer(Button::Square, Note::Item(one)));
         assert_eq!(does("offer_skill", json!(["Circle", 30])), offer(Button::Circle, Note::Skill(30)));
+        let told = json!(["Circle", { "to": 1, "skill": 30 }]);
+        assert_eq!(does("offer_order", told), offer(Button::Circle, Note::Order(magic)));
         assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         assert_eq!(does("room", json!([300])), Ok(Action::Room(300)));
         let ware = piney_rules::hook::Ware { cat: 1, id: 9, price: 500 };

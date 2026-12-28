@@ -24,7 +24,7 @@ pub(super) fn menus(s: &Session) -> &MenuCtrl {
     }
 }
 
-fn area_mut(s: &mut Session) -> &mut crate::mode::area::AreaMode {
+pub(super) fn area_mut(s: &mut Session) -> &mut crate::mode::area::AreaMode {
     match &mut s.stage {
         Stage::Area(a) => a,
         _ => panic!("not in The World"),
@@ -41,7 +41,7 @@ pub(super) fn down(s: &mut Session, pad: &mut Pad, buttons: Buttons, n: u32) {
 }
 
 /// `press` pushed while `hold` is down, and both let go.
-fn chord(s: &mut Session, pad: &mut Pad, hold: Buttons, press: Buttons) {
+pub(super) fn chord(s: &mut Session, pad: &mut Pad, hold: Buttons, press: Buttons) {
     down(s, pad, hold, 3);
     down(s, pad, hold | press, 2);
     down(s, pad, Buttons::NONE, 1);
@@ -67,7 +67,7 @@ pub(super) fn plays(s: &Session) -> bool {
 }
 
 /// The page `menu` opened as from PERSONAL, the cursor on its first row.
-fn open(s: &mut Session, pad: &mut Pad, menu: i16) -> Row {
+pub(super) fn open(s: &mut Session, pad: &mut Pad, menu: i16) -> Row {
     let a = area_mut(s);
     a.ui_mut().open_menu(menu);
     a.world_mut().wait_for_menu();

@@ -658,11 +658,12 @@ them and build on them. You do not have to patch a binary.
   Data Drain gives is told by a line at the side of the screen, with the item's
   icon, and play goes on; the games stop there and wait for the button. A full
   bag still asks. By its option the story's gifts are told so too.
-- **Quick slots** (the Mods page; off by default). Sixteen places for items
-  and skills: hold L1, R1, L2 or R2 and press a face button. Do that over a row
-  of the Items or the Skills menu to put it there, again to take it away, and in
-  play to use it. The slots of the button you hold are shown at the side, and by
-  its option nothing asks for the target.
+- **Quick slots** (the Mods page; off by default). Sixteen places for items,
+  skills and orders to the party: hold L1, R1, L2 or R2 and press a face
+  button. Do that over a row of the Items or the Skills menu, of CHAT or of a
+  member's own skills to put it there, again to take it away, and in play to
+  use it. The slots of the button you hold are shown at the side, and by its
+  option nothing asks for the target.
 - **More room at Elf's Haven** (the Mods page; off by default). It keeps 300
   kinds of item, or 150 to 950, where the game stops at 99. A PS2 save has places
   for 99, so what is past them is kept in the port's own file beside the save

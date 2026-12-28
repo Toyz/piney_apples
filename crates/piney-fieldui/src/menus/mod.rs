@@ -24,6 +24,7 @@ pub mod leave;
 pub mod merchant;
 pub mod objects;
 pub mod option;
+pub(crate) mod order;
 pub mod own;
 pub mod party;
 pub mod party_menus;

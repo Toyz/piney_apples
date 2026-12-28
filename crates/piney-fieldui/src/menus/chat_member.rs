@@ -13,11 +13,13 @@ use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, flat_dist};
 use crate::menus::chat::shut;
+use crate::menus::order;
 use crate::menus::skill::set_skill_list_fit;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::world::CharInfo;
 use piney_data::volume::{Region, Revision};
 use piney_desktop::draw::kanji::slots::push_slot;
+use piney_rules::hook::{Command, PartyOrder, Row};
 
 /// The `chatMember`th filled slot of 1 and 2 and its index (0 or 1); not
 /// found, the loop leaves slot 2 (filled or not) and index -1.
@@ -34,7 +36,7 @@ fn member_of(m: &MenuCtrl, x: &Ctx) -> (Option<CharInfo>, i32) {
 }
 
 /// A piece of a text list, empty past its end.
-fn piece(v: &[Vec<u8>], k: usize) -> Vec<u8> {
+pub(super) fn piece(v: &[Vec<u8>], k: usize) -> Vec<u8> {
     v.get(k).cloned().unwrap_or_default()
 }
 
@@ -93,11 +95,11 @@ fn open_list(m: &mut MenuCtrl, menu: i16) {
 
 /// A row of 71: its `chatMenuStr` piece, its `chatAction`, its
 /// `chatMenuHelp`, and whether a member without HP is refused it.
-struct Order {
-    label: usize,
-    action: i16,
+pub(super) struct Order {
+    pub label: usize,
+    pub action: i16,
     help: i32,
-    living: bool,
+    pub living: bool,
 }
 
 const SKILL: Order = Order { label: 13, action: 5, help: 13, living: true };
@@ -120,6 +122,28 @@ fn orders(x: &Ctx) -> &'static [Order] {
         _ if fight => &[SKILL, EQUIPMENT, FIRST_AID, TARGET, ASSEMBLE, STANDBY],
         _ => &[SKILL, EQUIPMENT, FIRST_AID],
     }
+}
+
+/// Those a rule may give in the member's place, but for the skill, which has
+/// a page of its own.
+const GIVEN: [(&Order, Command); 4] = [
+    (&FIRST_AID, Command::FirstAid),
+    (&TARGET, Command::Target),
+    (&ASSEMBLE, Command::Assemble),
+    (&STANDBY, Command::Standby),
+];
+
+/// The row of a member's own orders one is.
+pub(super) fn own(order: Command) -> Option<&'static Order> {
+    match order {
+        Command::Skill(_) => Some(&SKILL),
+        _ => GIVEN.iter().find(|(_, c)| *c == order).map(|(o, _)| *o),
+    }
+}
+
+/// One of them under the cursor, for a rule.
+fn pointed(member: Option<&CharInfo>, order: Command) -> Option<Row> {
+    member.map(|c| Row::Order(PartyOrder { to: Some(c.id.into()), order }))
 }
 
 /// The row under the cursor.
@@ -163,6 +187,9 @@ pub fn chat_menu1(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         1 => {
             // Select(0, 0, 1): a3 is still the 1 the dispatch compared.
             m.select(0, 0, true, x);
+            m.pointed = order_at(x, m.lists[i].select)
+                .and_then(|o| GIVEN.iter().find(|(g, _)| g.action == o.action))
+                .and_then(|&(_, order)| pointed(member.as_ref(), order));
             let (cancel, ok) = keys(x);
             if cancel {
                 m.back_to_list();
@@ -329,6 +356,7 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Flow::Done
         }
         1 => {
+            let theirs = member.is_some();
             let c = member.unwrap_or_default();
             let pc = c.id.max(0) as usize;
             let old_page = m.lists[i].page;
@@ -340,6 +368,7 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = set_skill_list_fit(m, x, pc);
             let (cancel, ok) = keys(x);
             let sel = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
+            m.pointed = pointed((theirs && sel >= 0).then_some(&c), Command::Skill(sel.into()));
             if cancel {
                 m.back_to_list();
                 return Flow::Done;
@@ -404,9 +433,9 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
 
 /// 73's candidates: the party for a skill that goes to allies, else the
 /// enemies in reach and in view.
-fn candidates(m: &MenuCtrl, x: &Ctx) -> Vec<CharInfo> {
+pub(super) fn candidates(x: &Ctx, skill: i16) -> Vec<CharInfo> {
     let w = &x.world;
-    let skill = i32::from(m.chat_mem[2]);
+    let skill = i32::from(skill);
     let mut out = Vec::new();
     let ally = skill >= 0 && x.texts.items.skill(skill).is_some_and(|p| p.target_type & 3 != 0);
     if ally {
@@ -464,22 +493,28 @@ fn sub_targets(m: &mut MenuCtrl, x: &Ctx) {
     }
 }
 
-/// The player's line after the member's name and its comma: `None` for an
-/// order that names nobody. Kite goes unnamed as a skill's target, the
-/// member is "yourself"; Japanese names the target first, English the verb.
-fn spoken(m: &MenuCtrl, x: &Ctx, member: Option<&CharInfo>, target: Option<&CharInfo>) -> Option<Vec<u8>> {
+/// The player's line for `chatAction` with `chatSkill` after the member's name
+/// and its comma: `None` for an order that names nobody. Kite goes unnamed as
+/// a skill's target, as does no one, and the member is "yourself"; Japanese
+/// names the target first, English the verb.
+pub(super) fn spoken(
+    x: &Ctx,
+    (action, skill): (i16, i16),
+    member: Option<&CharInfo>,
+    target: Option<&CharInfo>,
+) -> Option<Vec<u8>> {
     let t = &x.texts;
     let act = |k: usize| piece(&t.chat_action, k);
     let japan = t.volume.region() == Region::Japan;
     let name = target.map(|c| c.name.clone()).unwrap_or_default();
     let is = |c: Option<&CharInfo>| target.zip(c).is_some_and(|(t, c)| t.handle == c.handle);
-    let line = match m.chat_mem[1] {
+    let line = match action {
         11 if japan => [name, act(1)].concat(),
         11 => [act(1), name, act(10)].concat(),
         5 => {
-            let skill = t.items.skill(i32::from(m.chat_mem[2])).map(|p| p.name.clone()).unwrap_or_default();
+            let skill = t.items.skill(i32::from(skill)).map(|p| p.name.clone()).unwrap_or_default();
             let on = if is(member) { act(2) } else { name };
-            match (is(x.world.party[0].as_ref()), japan) {
+            match (target.is_none() || is(x.world.party[0].as_ref()), japan) {
                 (true, true) => [skill, act(4)].concat(),
                 (false, true) => [on, act(3), skill, act(4)].concat(),
                 (true, false) => [act(4), skill, act(10)].concat(),
@@ -495,7 +530,7 @@ fn spoken(m: &MenuCtrl, x: &Ctx, member: Option<&CharInfo>, target: Option<&Char
 pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let i = m.cur();
     let (member, _) = member_of(m, x);
-    let cands = candidates(m, x);
+    let cands = candidates(x, m.chat_mem[2]);
     match m.proccess {
         0 => {
             let l = &mut m.lists[i];
@@ -519,6 +554,9 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         1 => {}
         10 => {
             if checked(m, x) {
+                if m.quick_done() {
+                    return m.close_menu(x);
+                }
                 m.back_to_list();
             }
             return Flow::Done;
@@ -547,12 +585,23 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     let (cancel, ok) = keys(x);
     if cancel {
         x.change_target(None);
+        if m.quick_done() {
+            return m.close_menu(x);
+        }
         m.bg_status = 1;
         m.back_to_list();
         return Flow::Done;
     }
     if ok {
         let target = cands.get(sel).cloned();
+        if let Some(o) = m.quick_order() {
+            if let Ok(to) = order::whom(x, o) {
+                order::give(m, x, o, &to, target.as_ref());
+            }
+            x.change_target(None);
+            m.quick_done();
+            return m.close_menu(x);
+        }
         let t = &x.texts;
         let mut line = Vec::new();
         if let Some(c) = &member {
@@ -565,7 +614,7 @@ pub fn chat_menu3(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             line.extend_from_slice(&c.name);
         }
         line.extend_from_slice(&piece(&t.chat_action, 0));
-        if let Some(rest) = spoken(m, x, member.as_ref(), target.as_ref()) {
+        if let Some(rest) = spoken(x, (m.chat_mem[1], m.chat_mem[2]), member.as_ref(), target.as_ref()) {
             line.extend_from_slice(&rest);
             crate::chat_msg::open_player(m, x, line);
         }
