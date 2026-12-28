@@ -3,11 +3,12 @@
 //! `{ ahead, aside }`; and where it sends people of its own.
 
 use piney_rules::Action;
-use piney_rules::put::{Errand, Likeness, Person, Point, Put, Site, Solid, Spot, Thing, What};
+use piney_rules::put::{Errand, Lamp, Likeness, Person, Point, Put, Site, Solid, Spot, Thing, What};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::{Error, Value};
 
+use crate::drawing::Near;
 use crate::foes::monster;
 use crate::menus::Says;
 
@@ -147,6 +148,51 @@ struct Somewhere {
     far: bool,
     #[serde(default)]
     solid: Option<InTheWay>,
+    #[serde(default)]
+    shines: Shines,
+}
+
+/// One lamp or a list of them.
+#[derive(Default, Deserialize)]
+#[serde(untagged, expecting = "`shines` is { colour, reach, x, y, up }, or a list of such")]
+enum Shines {
+    #[default]
+    Nothing,
+    One(Shining),
+    All(Vec<Shining>),
+}
+
+impl Shines {
+    fn lamps(self) -> Vec<Lamp> {
+        match self {
+            Shines::Nothing => Vec::new(),
+            Shines::One(lamp) => vec![lamp.into()],
+            Shines::All(lamps) => lamps.into_iter().map(Lamp::from).collect(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shining {
+    #[serde(alias = "color")]
+    colour: [Near; 3],
+    #[serde(default)]
+    reach: Option<Near>,
+    #[serde(default)]
+    x: Option<Near>,
+    #[serde(default)]
+    y: Option<Near>,
+    #[serde(default)]
+    up: Option<Near>,
+}
+
+impl From<Shining> for Lamp {
+    fn from(given: Shining) -> Lamp {
+        let colour = given.colour.map(|n| n.0.clamp(0, 255) as u8);
+        let [x, y, up] = [given.x, given.y, given.up].map(|n| n.map_or(0, |n| n.0));
+        Lamp { colour, reach: given.reach.map(|n| n.0), x, y, up }
+    }
 }
 
 #[derive(Deserialize)]
@@ -166,8 +212,9 @@ pub(crate) fn site(given: Value) -> Result<Action, Error> {
     if s.who.is_empty() {
         return Err(Error::custom("a spot needs a `who` to be known by"));
     }
-    let Somewhere { who, radius, name, says, model, turn, size, unseen, far, solid } = s;
+    let Somewhere { who, radius, name, says, model, turn, size, unseen, far, solid, shines } = s;
     let whole = |n: f64| n.round() as i32;
+    let shines = shines.lamps();
     let solid = solid.and_then(|solid| match solid {
         InTheWay::Round(n) => Some(whole(n)).filter(|&n| n > 0).map(Solid::Round),
         InTheWay::As(Its::Shape) => Some(Solid::Shaped),
@@ -175,8 +222,11 @@ pub(crate) fn site(given: Value) -> Result<Action, Error> {
     if model.is_none() && solid == Some(Solid::Shaped) {
         return Err(Error::custom("the shape that is solid is a `model`'s"));
     }
-    if radius <= 0 && solid.is_none() && name.is_empty() && model.is_none() {
-        return Err(Error::custom("a spot has a radius, a name, a model or is solid"));
+    if radius <= 0 && solid.is_none() && name.is_empty() && model.is_none() && shines.is_empty() {
+        return Err(Error::custom("a spot has a radius, a name, a model, shines or is solid"));
+    }
+    if shines.iter().any(|lamp| lamp.reach.is_some_and(|reach| reach < 1)) {
+        return Err(Error::custom("the `reach` of what shines is 1 and up, or left out for everywhere"));
     }
     if model.is_none() && (turn.is_some() || size.is_some() || unseen || far) {
         return Err(Error::custom("`turn`, `size`, `unseen` and `far` are a model's"));
@@ -185,7 +235,7 @@ pub(crate) fn site(given: Value) -> Result<Action, Error> {
         return Err(Error::custom("a `size` is in per cent, 1 and up"));
     }
     let thing = |model| Thing { model, turn: turn.map(whole), size: size.map(whole), unseen, far };
-    let site = Site { who, radius, name, says: says.texts()?, solid, thing: model.map(thing) };
+    let site = Site { who, radius, name, says: says.texts()?, solid, thing: model.map(thing), shines };
     Ok(Action::Put(Put { what: What::Spot(site), at: spot(at)? }))
 }
 
@@ -255,14 +305,26 @@ mod tests {
         assert_eq!(of(hill), Ok((Some(Solid::Shaped), Some(unseen))));
         let tower = Thing { model: "tower".into(), far: true, ..Thing::default() };
         assert_eq!(of(json!({ "who": "a", "model": "tower", "far": true })), Ok((None, Some(tower))));
+        let moon = put(json!({ "who": "a", "shines": { "colour": [200, 220, 255], "up": 90 } }));
+        let moonlight = Lamp { colour: [200, 220, 255], reach: None, x: 0, y: 0, up: 90 };
+        assert_eq!(moon.unwrap().shines, [moonlight]);
+        let two = json!([{ "color": [300, 0, 0], "reach": 80.4, "x": -50 }, { "colour": [200, 220, 255], "up": 90 }]);
+        let red = Lamp { colour: [255, 0, 0], reach: Some(80), x: -50, y: 0, up: 0 };
+        let street = json!({ "who": "a", "model": "street", "shines": two });
+        assert_eq!(put(street).unwrap().shines, [red, moonlight]);
         assert_eq!(of(json!({ "who": "a", "radius": 5, "solid": 0 })), Ok((None, None)));
         assert_eq!(of(json!({ "who": "a", "solid": 80 })), Ok((Some(Solid::Round(80)), None)));
         for (bad, why) in [
-            (json!({ "who": "a" }), "a spot has a radius, a name, a model or is solid"),
+            (json!({ "who": "a" }), "a spot has a radius, a name, a model, shines or is solid"),
             (json!({ "who": "a", "radius": 5, "turn": 9 }), "`turn`, `size`, `unseen` and `far` are a model's"),
             (json!({ "who": "a", "solid": "Shape" }), "the shape that is solid is a `model`'s"),
             (json!({ "who": "a", "solid": "Round" }), "`solid` is how far round it, or \"Shape\""),
             (json!({ "who": "a", "model": "post", "size": 0 }), "a `size` is in per cent, 1 and up"),
+            (
+                json!({ "who": "a", "shines": { "colour": [9, 9, 9], "reach": 0 } }),
+                "the `reach` of what shines is 1 and up, or left out for everywhere",
+            ),
+            (json!({ "who": "a", "shines": 5 }), "`shines` is { colour, reach, x, y, up }, or a list of such"),
         ] {
             assert_eq!(of(bad).unwrap_err(), why);
         }

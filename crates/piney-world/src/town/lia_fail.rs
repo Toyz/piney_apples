@@ -2,7 +2,7 @@
 //! which no symbol names. Its constructor (QUA gcmn 0x004ec350) is the sixth
 //! case of `WORLD_MAN::GO(0)`'s town switch; its `Draw` (0x004ecde0) and the
 //! rest come through its vtable (0x002785e0). Three static models, five
-//! clumps (`CMP_sr6met1`, `_bac1`, `_cro1`-`3`) and one distant light; no
+//! clumps (`CMP_sr6met1`, `_bac1`, `_cro1`-`3`) and one light; no
 //! minimap (its `DrawMap`, 0x004ecdd0, returns at once).
 //! docs/engine/root-towns.md.
 //! It is the green hill the omega gate opens on once, in event 301; Helba
@@ -24,8 +24,11 @@ use crate::systems::statics::ModelsDef;
 use crate::systems::{DRAW_BG, Hook, Kind, PASSES, Step, SystemDef};
 use crate::town::{BASE_TOWN, FogParams, TownDef};
 
-/// The light animation and its one light (gp 0x00279038: type 0, a
-/// distant light `WORLD_MAN::SetLightDirection` takes).
+/// The light animation and its one light (gp 0x00279038: type 0, the row
+/// `WORLD_MAN::SetLightDirection` takes). Its record is a direct light's
+/// (0x0605): a round beam from (0, 2650.8, 2500), 23 degrees off upright, down
+/// on the plaza, full to 2,300 from its middle and gone at 2,500. Nobody would
+/// be lit beyond.
 pub const LIGHT_ANIM: &str = names::ANM_SR6TOWN1A;
 pub const LIGHTS: [(i32, &str); 1] = [(0, names::LGT_SR6LIG1)];
 /// `DrawBG`'s clumps: the first on `bgLayer[0]` (-100), the three crosses

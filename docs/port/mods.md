@@ -415,7 +415,7 @@ the log says so.
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `put_person({ who, name, look, model, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
-| `put_spot({ who, radius, name, says, model, turn, size, unseen, far, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too; `solid = "Shape"` makes ground, stairs and walls of it ([spots.md](spots.md)) |
+| `put_spot({ who, radius, name, says, model, turn, size, unseen, far, solid, shines }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too; `solid = "Shape"` makes ground, stairs and walls of it, `shines` a lamp ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |

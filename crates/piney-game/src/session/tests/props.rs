@@ -12,7 +12,7 @@ use piney_render::{Cmd, Figures, Frame};
 use piney_rules::Point;
 use piney_rules::ground::Ground;
 use piney_rules::hook::Target;
-use piney_rules::put::{Likeness, Person, Put, Site, Solid, Spot, Thing, What};
+use piney_rules::put::{Lamp, Likeness, Person, Put, Site, Solid, Spot, Thing, What};
 use piney_world::shape::{Face, Solids};
 
 use super::figures::drawn;
@@ -515,6 +515,68 @@ fn a_signpost_shows_the_way() {
 
 /// A field goes round: what stands past its one edge is before the eyes of who
 /// comes to its other, a thing and a person alike, and in his way.
+/// The red light on Kite in `frame`, which no light of the game's is.
+fn red(frame: &Frame) -> f32 {
+    let lit = frame.cmds.iter().filter_map(|c| match c {
+        Cmd::Model(m) if m.file.starts_with("ctu1") => m.lights.as_ref(),
+        _ => None,
+    });
+    lit.flat_map(|l| l.colours).filter(|[_, g, b]| (*g, *b) == (0.0, 0.0)).map(|[r, ..]| r).fold(0.0, f32::max)
+}
+
+fn lamp(who: &str, reach: Option<i32>, by: i32) -> Put {
+    let shines = vec![Lamp { colour: [255, 0, 0], reach, x: 0, y: 0, up: 200 }];
+    let what = What::Spot(Site { who: who.into(), shines, ..Site::default() });
+    Put { what, at: Spot::Ahead { by, aside: 0 } }
+}
+
+/// A spot shines on who is within its reach, less the farther they are, and
+/// without one on everybody, as bright as it is anywhere.
+fn lit(mut s: Session, called: &str) {
+    drill(&mut s);
+    let mut pad = Pad::default();
+    assert_eq!(red(&area15::hold_frame(&mut s, 128, 128, 3)), 0.0, "{called}");
+    ask(&mut s, &vec![lamp("lamp", Some(1000), 300)]);
+    until(&mut s, &mut pad, "no lamp", |s| at(s, "lamp").is_some());
+    let near = red(&area15::hold_frame(&mut s, 128, 128, 3));
+    assert!((0.5..1.8).contains(&near), "{called}: {near}");
+
+    let iso = s.env.iso.clone();
+    let mut s = nc::through_a_state_file(&iso, s, &format!("lamp-{called}"));
+    drill(&mut s);
+    let after = red(&area15::hold_frame(&mut s, 128, 128, 3));
+    assert!((after - near).abs() < 0.05, "{called}: {after} and not {near}");
+
+    let was = at(&s, "lamp");
+    ask(&mut s, &vec![lamp("lamp", Some(200), 600)]);
+    until(&mut s, &mut pad, "it has not moved", |s| at(s, "lamp") != was);
+    assert_eq!(red(&area15::hold_frame(&mut s, 128, 128, 3)), 0.0, "{called}: out of its reach");
+    ask(&mut s, &vec![lamp("moon", None, 1500)]);
+    until(&mut s, &mut pad, "no moon", |s| at(s, "moon").is_some());
+    assert_eq!(red(&area15::hold_frame(&mut s, 128, 128, 3)), 2.0, "{called}: everywhere");
+
+    // One that looks at Kite from 400 away has its lamp as far before it: over him.
+    let thing = Thing { model: BLADE.into(), turn: Some(90), size: Some(50), ..Thing::default() };
+    let shines = vec![Lamp { colour: [255, 0, 0], reach: Some(500), x: 0, y: -800, up: 100 }];
+    let what = What::Spot(Site { who: "moon".into(), thing: Some(thing), shines, ..Site::default() });
+    let kite = nc::world(&s).player().pos().map(f32::from_bits);
+    ask(&mut s, &vec![Put { what, at: Spot::At(Point::on(kite[0] as i32 - 400, kite[1] as i32)) }]);
+    until(&mut s, &mut pad, "no blade", |s| at(s, "moon").is_some_and(|p| (p.x - kite[0] as i32 + 400).abs() < 2));
+    let turned = red(&area15::hold_frame(&mut s, 128, 128, 3));
+    assert!(turned > 1.2, "{called}: {turned} right under it");
+    s.console("rule drill off");
+    assert_eq!(red(&area15::hold_frame(&mut s, 128, 128, 3)), 0.0, "{called}: it is off");
+}
+
+#[test]
+fn a_lamp_shines_on_who_is_near() {
+    for volume in Volume::PLAYED {
+        let Some((mut s, _)) = new_game_in_field(volume.dir()) else { continue };
+        until(&mut s, &mut Pad::default(), "not in play", plays);
+        lit(s, volume.dir());
+    }
+}
+
 #[test]
 fn they_are_seen_over_the_edge() {
     let Some((mut s, _)) = new_game_in_field("infection") else { return };

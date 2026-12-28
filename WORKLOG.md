@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-862 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 194, save 42, script 118, test 335, tooling 117, ui 203, video 21, volumes 170, world 259. 268 entries still have open questions - [listed below](#still-open).
+863 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 194, save 42, script 119, test 335, tooling 117, ui 203, video 21, volumes 170, world 260. 269 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -874,9 +874,11 @@ The [reference](docs/README.md) says what is true now.
 | 860 | [The fog on a mod's own models is worked out in each pixel](worklog/0860-the-fog-on-a-mod-s-own-models-is-worked-out-in-each-pixel.md) | 2026-12-28 | render |
 | 861 | [A place is told as it is made, and what a mod makes of all of it is seen from everywhere](worklog/0861-a-place-is-told-as-it-is-made-and-what-a-mod-makes-of-all.md) | 2026-12-28 | world, render, script |
 | 862 | [Mods that find each other, call each other and send word to each other](worklog/0862-mods-that-find-each-other-call-each-other-and-send-word-to.md) | 2026-12-28 | script |
+| 863 | [Lamps of a mod's own, and the beam that lights Lia Fail](worklog/0863-lamps-of-a-mod-s-own-and-the-beam-that-lights-lia-fail.md) | 2026-12-28 | world, script |
 
 ## Still open
 
+- [863. Lamps of a mod's own, and the beam that lights Lia Fail](worklog/0863-lamps-of-a-mod-s-own-and-the-beam-that-lights-lia-fail.md) - whether a model's own lights (glTF's KHR_lights_punctual) should be read as its lamps, so that they are placed in...
 - [859. Player characters who walk a town of a mod's own, and what they have to trade](worklog/0859-player-characters-who-walk-a-town-of-a-mod-s-own-and-what.md) (2 questions) - whether scripts want lines of their own in the walkers' balloons
 - [857. Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) - whether the loading card should drop its "Server" as well: that is one word for all of them, and the town's name is on...
 - [856. Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) - whether anybody wants a body that bends painted at its corners.

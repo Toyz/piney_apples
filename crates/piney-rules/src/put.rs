@@ -215,6 +215,20 @@ pub struct Site {
     pub solid: Option<Solid>,
     /// What stands there.
     pub thing: Option<Thing>,
+    pub shines: Vec<Lamp>,
+}
+
+/// A light a [`Site`] throws on who and what is near.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lamp {
+    pub colour: [u8; 3],
+    /// How far; None, to everyone in the place, and as bright everywhere.
+    pub reach: Option<i32>,
+    /// How far from the place it is, and how high over it; of a [`Thing`], as
+    /// its model was made, turned and as large as it is.
+    pub x: i32,
+    pub y: i32,
+    pub up: i32,
 }
 
 /// What of a [`Site`] is in the way.

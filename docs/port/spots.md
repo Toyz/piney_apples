@@ -2,8 +2,8 @@
 title: Spots and things of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::scenery (Landmark, near), the action ClearScenery, FieldArea::scenery, FieldArea::clear, piney_rules::put (Site, Solid, Thing, Point, Circle), piney_rules::ground, piney_world::shape, Hits::own, piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
-worklog: 814, 835, 839, 851
+covers: piney_rules::scenery (Landmark, near), the action ClearScenery, FieldArea::scenery, FieldArea::clear, piney_rules::put (Site, Solid, Thing, Lamp, Point, Circle), piney_rules::ground, piney_world::shape, Hits::own, piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
+worklog: 814, 835, 839, 851, 863
 ---
 
 # Spots and things of a mod's own
@@ -45,8 +45,9 @@ the one stands who is there.
 | `says` | nothing. What is to be read then: a text, or a list of them |
 | `solid` | `0`: everyone goes through it. Else nobody comes nearer to it than this; or `"Shape"`, [below](#solid-by-its-shape) |
 | `model`, `turn`, `size`, `unseen` | nothing. What stands there, [below](#something-that-stands-there) |
+| `shines` | nothing. What light it throws, [below](#a-light) |
 
-A spot has at least one of a radius, a name, a model and something solid.
+A spot has at least one of a radius, a name, a model, a light and something solid.
 
 The two hooks are told **to the mod whose spot it is** and to no other: `who`, and `at`,
 the place. Where the player is in it already as it is put there, that counts as coming
@@ -122,6 +123,30 @@ about and look.
 
 `mods/signposts` is the whole of an example: a signpost in every field, with its model,
 turned to the dungeon by `entrance()`, which tells where that is.
+
+## A light
+
+```lua
+put_spot({ who = "lantern", model = "lantern",
+           shines = { colour = { 120, 220, 255 }, reach = 800, up = 170 } }, { x = 900, y = -1400 })
+put_spot({ who = "moon", shines = { colour = { 150, 160, 200 } } }, { x = 0, y = 9600, z = 3600 })
+```
+
+What `shines` lights everyone near, people, foes and Kite, and the mod's own things but
+for what is `Unlit` ([models.md](models.md)): from its side, and less the farther they are
+from it. With a model or without; whoever wants a flicker puts it again on each frame.
+A list of them is a whole street's.
+
+| of `shines` | |
+| --- | --- |
+| `colour` | `{ r, g, b }`, each 0 to 255: how bright it is at the lamp. A town's own daylight is white, 255 of each |
+| `reach` | how far it goes, as `radius` counts. Left out, it goes everywhere in the place and is as bright all over: a sun or a moon, which shines from where it is put |
+| `x`, `y`, `up` | how far from the place the lamp is, and how high over it; 0 left out. With a `model` they are counted as in it, 100 to a metre of Blender's, its front to -y, and turn and grow with it |
+
+**No more than three lights fall on anyone**, as on a PlayStation 2: the game's own first, then
+a mod's in the order they were put, and those for everywhere last. The land has its light
+painted on it, and so have the houses, and this does not reach them; nor is there a shadow of
+it. The light a place has already can be dimmed or coloured with [`air`](air.md).
 
 ## Solid by its shape
 
@@ -250,6 +275,10 @@ and the canvas puts the figure there once it is made, or nothing. What is solid 
 the hidden one's own body on the list of characters (`ccCharHit`), as wide as it says, so
 that whatever is pushed off a person is pushed off it: Kite, the party, foes, a Grunty
 that is ridden and the people of a town.
+
+What shines is an omni light more in the group the characters are lit by
+(`LightSources`), of the game's own kind (`ccOmniLight`) and its arithmetic: priority 0 as
+the towns' lamps have, or -2 without a reach, under a distant light's -1.
 
 What is solid by its shape is a `HitModel` more, made as the game makes one of a town's Hit
 chunk (`ccSetHitData`), on a list of its own (`Hits::own`), since a field makes the game's

@@ -153,7 +153,10 @@ ROOTTOWN06()  0x004ec350: town06; SetFog(1500, 10000, 0, 75, 0x00f0c080)
               clip 100,000); the clumps CMP_sr6met1 (+0x1ac),
               CMP_sr6bac1, _cro1, _cro2, _cro3 (+0x264..+0x270), each
               SetFogSw(0); the lights from ANM_sr6town1a: one,
-              LGT_sr6lig1, a distant light (SetLightDirection); BLT_bg,
+              LGT_sr6lig1 (SetLightDirection's), whose record is a
+              direct light's: a white beam from (0, 2650.8, 2500), 23
+              degrees off upright, full to 2,300 round its middle and gone
+              at 2,500: it lights the plaza and nothing beyond; BLT_bg,
               _obj, _obj2, _floor
 Draw()        0x004ecde0 (vtable 0x002785e0): DrawBG; on objLayer
               DrawObj2 (type 3), DrawObj (type 2), DrawFloor (type 1),

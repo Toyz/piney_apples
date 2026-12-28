@@ -8,11 +8,12 @@
 use piney_battle::geom::get_dirc;
 use piney_battle::party::kite::{fw2lw, w2p_pos};
 use piney_data::keyed::{Shared, Source};
+use piney_data::light::{Falloff, Light};
 use piney_data::tables::newgame;
 use piney_data::{Error, Result};
 use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::layers::Layers;
-use piney_rules::put::{self, Circle, Errand, Likeness, Solid, Thing};
+use piney_rules::put::{self, Circle, Errand, Lamp, Likeness, Solid, Thing};
 
 use super::cast::Cast;
 use super::encounters::units;
@@ -73,6 +74,7 @@ pub struct Person {
     /// What stands at a spot, and what of it is in the way.
     pub thing: Option<Thing>,
     pub solid: Option<Solid>,
+    pub shines: Vec<Lamp>,
 }
 
 /// What the body is for that is put somewhere.
@@ -121,8 +123,7 @@ impl Person {
         let whole = far || self.solid == Some(Solid::Shaped);
         let (layer, alpha) = if whole { (OBJ_LAYER, 1.0) } else { (CHAR_LAYER, ee::f(ch.alpha)) };
         if let Some(thing) = self.thing.as_ref().filter(|thing| (whole || ch.drawn) && !thing.unseen) {
-            let size = thing.size.unwrap_or(100) as f32 / 100.0;
-            let world = root(ch.pos, ch.dirc) * glam::Mat4::from_scale(glam::Vec3::splat(size));
+            let world = self.stands(thing);
             let shaded = ch.hit_attribute & SHADED != 0;
             let look = BodyLook { shaded, fog: ch.blend.into(), ..BodyLook::new(alpha, lights) };
             draw::alone(&mut Target { layers, layer, to_screen }, &thing.model, world, &look);
@@ -131,6 +132,28 @@ impl Person {
             return;
         }
         layers.in_shape(&ch.body.file.stem, self.model.as_deref(), |layers| ch.draw(layers, to_screen, lights));
+    }
+
+    /// Where its model stands, and as large as it is.
+    fn stands(&self, thing: &Thing) -> glam::Mat4 {
+        let (ch, size) = (&self.pc.core.ch, thing.size.unwrap_or(100) as f32 / 100.0);
+        root(ch.pos, ch.dirc) * glam::Mat4::from_scale(glam::Vec3::splat(size))
+    }
+
+    /// The lights of a spot that shines: omni lights as the towns' lamps are,
+    /// and those for everywhere after all others, as a distant light is, since
+    /// no more than three fall on anyone.
+    pub(crate) fn lights(&self) -> impl Iterator<Item = Light> {
+        let on_the_map = || glam::Mat4::from_translation(glam::Vec4::from(self.pc.core.ch.pos.map(ee::f)).truncate());
+        let from = self.thing.as_ref().map_or_else(on_the_map, |thing| self.stands(thing));
+        self.shines.iter().map(move |lamp| {
+            let at = from.transform_point3(glam::IVec3::new(lamp.x, lamp.y, lamp.up).as_vec3());
+            let colour = lamp.colour.map(|c| (f32::from(c) / 255.0).to_bits());
+            let far = Falloff::new(0, lamp.reach.map_or(0, ee::from_int));
+            let at = at.extend(1.0).to_array().map(f32::to_bits);
+            let light = Light::omni(at, [colour[0], colour[1], colour[2], 0], ONE, far);
+            if lamp.reach.is_some() { light } else { Light { priority: -2, ..light } }
+        })
     }
 
     fn leaves(&self) -> bool {
@@ -216,13 +239,13 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, mu
     let hits = &mut w.area.core_mut().hits;
     npcs.drop_person(&rule, &person.who, hits);
     let id = (FIRST..).find(|&id| npcs.get(id.into()).is_none()).unwrap_or(FIRST);
-    let (spot, solid, thing) = match whom {
-        As::Someone(_) => (false, None, None),
+    let (spot, solid, thing, shines) = match whom {
+        As::Someone(_) => (false, None, None, Vec::new()),
         As::Spot { site, held } => {
             if !held {
                 at[2] = hits.land(at, LAND_MASK);
             }
-            (true, site.solid, site.thing.as_ref())
+            (true, site.solid, site.thing.as_ref(), site.shines.clone())
         }
     };
     (row.id, row.flags, row.msg) = (id, if spot { EXAMINED } else { TYPE_PC }, 0);
@@ -268,7 +291,7 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, mu
     };
     let name = own_line(volume, &person.name);
     let put::Person { who, says, model, .. } = person.clone();
-    let mut person = Box::new(Person { pc, name, rule, who, says, spot, model, thing: thing.cloned(), solid });
+    let mut person = Box::new(Person { pc, name, rule, who, says, spot, model, thing: thing.cloned(), solid, shines });
     if spot {
         let hits = &mut w.area.core_mut().hits;
         off(&mut person, hits);
@@ -301,7 +324,7 @@ impl World {
     /// `site` of `rule`'s at `at`, or `held` there on the ground under it:
     /// with a name, on the command list.
     pub(super) fn put_site(&mut self, rule: String, site: &put::Site, at: V4, held: bool) -> bool {
-        if site.name.is_empty() && site.solid.is_none() && site.thing.is_none() {
+        if site.name.is_empty() && site.solid.is_none() && site.thing.is_none() && site.shines.is_empty() {
             self.circle(&rule, &site.who, at, site.radius);
             if let Some(npcs) = self.cast.npcs_mut() {
                 npcs.drop_person(&rule, &site.who, &mut self.area.core_mut().hits);

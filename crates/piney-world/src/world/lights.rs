@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use piney_battle::gimmick::prim::OmniLight;
 use piney_data::light::Light;
 
+use super::people::Person;
 use super::{World, omni_light, symbol_light};
 use crate::combat::lights::{GimmickLights, WalkLights};
 use crate::town::TownLights;
@@ -29,6 +30,8 @@ pub(crate) struct LightSources {
     boss_fx: Vec<Light>,
     /// The boss's own (Macha's light ball).
     boss: Option<OmniLight>,
+    /// Not the game's: what of the rules' spots shines, after all of them.
+    rules: Vec<Light>,
 }
 
 impl LightSources {
@@ -55,6 +58,7 @@ impl LightSources {
         if let Some(o) = &self.boss {
             l.lights.insert(0, omni_light(o));
         }
+        l.lights.extend(self.rules.iter().copied());
         Cow::Owned(l)
     }
 
@@ -150,6 +154,7 @@ impl World {
             own,
             boss_fx: self.fx.lights(),
             boss: self.combat.boss.as_ref().and_then(|r| r.light),
+            rules: self.cast.npcs().into_iter().flat_map(|npcs| npcs.people().flat_map(Person::lights)).collect(),
         }
     }
 }
