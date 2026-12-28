@@ -12,7 +12,7 @@ use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
 use piney_rules::hook::Carried;
-use piney_rules::{Character, Config, Met, SaveData, Stand, Volume};
+use piney_rules::{Character, Config, Met, Point, SaveData, Stand, Volume};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -28,6 +28,7 @@ pub(crate) struct Known {
     pub stands: Vec<Stand>,
     /// Where the people the rule has put here stand.
     pub people: Vec<Met>,
+    pub entrance: Option<Point>,
     pub config: Config,
 }
 
@@ -54,7 +55,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 12] = [
+pub(crate) const QUESTIONS: [Question; 13] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -81,6 +82,7 @@ pub(crate) const QUESTIONS: [Question; 12] = [
             })
         },
     },
+    Question { name: "entrance", takes: 0, answer: |k, _| serde_json::to_value(k.entrance) },
     Question {
         name: "has_word",
         takes: 1,

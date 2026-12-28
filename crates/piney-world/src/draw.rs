@@ -15,6 +15,8 @@ use piney_desktop::draw::shadow::Prelude;
 use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
 use piney_render::{Cmd, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
+use crate::chara::body::BodyLook;
+use crate::chara::kite::light_matrix;
 use crate::ee::V4;
 
 /// `WORLD_MAN::GO`'s layers (priorities): the sky and background below,
@@ -199,6 +201,51 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
     }
     if !sorted.is_empty() {
         layers.sorted(layer, sort_key(&m, info.centre()), make(sorted));
+    }
+}
+
+/// Not the game's: the model `name` of a mod's by itself at `world`, whose
+/// file the port reads only as it draws it.
+pub fn alone(t: &mut Target, name: &str, world: Mat4, look: &BodyLook) {
+    if look.alpha < MIN_TRANSPARENCY {
+        return;
+    }
+    let translucent = look.alpha < OPAQUE_TRANSPARENCY;
+    let to_screen = t.to_screen * world;
+    let (fog, depth_fog) = match look.fog {
+        Fogging::Const(f) | Fogging::Sky(f) => (Some(f), None),
+        Fogging::Depth(d) => (None, Some(d)),
+        Fogging::None => (None, look.lights.depth_fog()),
+    };
+    // Every mesh of the figure is drawn at the first of the game's model.
+    let alpha = if translucent { look.alpha } else { 1.0 };
+    let all = MmatDraw { index: 0, alpha, alpha_ref: 0, wrap: Wrap::Repeat, uv_row: [0, 0] };
+    // Light has a direction, and what it falls on no size.
+    let turned = Mat4::from_quat(world.to_scale_rotation_translation().1);
+    let cmd = Cmd::Model(Box::new(ModelDraw {
+        file: String::new(),
+        model: 0,
+        to_screen: to_screen.to_cols_array_2d(),
+        nodes: Vec::new(),
+        mmats: vec![all],
+        state: model_state(0),
+        tex: TexParams { func: TexFunc::Modulate, use_alpha: true, filter: Filter::Linear },
+        clut_swaps: Vec::new(),
+        tex_swaps: Vec::new(),
+        fog,
+        depth_fog,
+        lights: Some(light_matrix(look.lights, turned, look.shaded)),
+        morph: Vec::new(),
+        reject_outside: false,
+        div_z: piney_render::DIV_Z,
+        edits: None,
+        finer: None,
+        shape: Some(name.to_string()),
+    }));
+    if translucent {
+        t.layers.sorted(t.layer, sort_key(&to_screen, Some(Vec3::ZERO)), cmd);
+    } else {
+        t.layers.prepend(t.layer, vec![cmd]);
     }
 }
 

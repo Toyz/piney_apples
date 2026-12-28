@@ -680,7 +680,8 @@ pub const MODEL_Z_SCALE: f32 = 16.0;
 /// packet pair per mmat, in [`ModelDraw::mmats`] order.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ModelDraw {
-    /// The `DATA.BIN` member (stem) holding the model and its textures.
+    /// The `DATA.BIN` member (stem) holding the model and its textures; empty
+    /// where nothing of the disc's is drawn ([`ModelDraw::alone`]).
     pub file: String,
     /// The MDL_ object in that file.
     pub model: u32,
@@ -748,6 +749,12 @@ pub struct ModelDraw {
 }
 
 impl ModelDraw {
+    /// The figure that is drawn by itself, and for no model of the game's:
+    /// what stands about of a mod's own.
+    pub fn alone(&self) -> Option<&str> {
+        self.shape.as_deref().filter(|_| self.file.is_empty())
+    }
+
     /// The model for a renderer that need not save triangles: the full one
     /// where the game drew its light copy. A copy the EE wrote over stays, as
     /// what it wrote is that one's.

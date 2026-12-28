@@ -3,7 +3,7 @@ title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
 covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833
+worklog: 825, 828, 829, 830, 831, 833, 835
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -116,6 +116,27 @@ TEX_ctu1bodyc1 = "green.png"
 
 `file` may be any `.glb` of the folder, so that several shapes can be made of one. What is
 wrong with a model is in the log (`piney-apples-data/logs`), and the game draws its own.
+
+## A thing that stands somewhere
+
+`put_spot({ who = "post", model = "signpost" }, place)` puts a shape into the world by
+itself, where the game has nothing: [spots.md](spots.md#something-that-stands-there). For
+that it needs no name of the game's. A `.glb` stands on the place as it stands on Blender's
+grid: the origin is the place and what is solid is round it, its front is -Y, and a metre is
+100 of the game's units, so that Kite is 1.6 high. Bones it need not have; if it has any
+it stands as they rest.
+
+One of the game's own goes too, by a file that names it: a weapon, a part of a town, a
+chair out of a cut scene:
+
+```toml
+# models/blade.toml
+file = "cwdhsw02"
+models = ["MDL_cwdhsw02l"]
+```
+
+As such a one was made to stand somewhere on its own map, it is put with its middle over
+the place and its lowest point on the ground.
 
 ## A hat, a pair of wings
 

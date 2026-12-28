@@ -217,6 +217,8 @@ pub struct Cx<'a> {
     pub stands: &'a [Stand],
     /// Where the people the rules have put here stand.
     pub people: &'a [Met],
+    /// The way into the field's dungeon; none where there is no such thing.
+    pub entrance: Option<Point>,
     manifest: &'static Manifest,
     config: &'a Config,
 }

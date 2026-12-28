@@ -17,6 +17,7 @@ use piney_rules::hook::{Foe, FoesChosen, Holds, Place, PortalOpened};
 use piney_rules::put::{self, Monster, Powers, Put, Spot, Traits, What};
 use piney_rules::{Action, Hook, HookKind, Met, Point, Stand, happened};
 
+use super::people::Person;
 use super::{Scene, World, kind};
 use crate::combat::{BattleData, Combat};
 use crate::ee::{ONE, V4, add, from_int, to_int};
@@ -170,15 +171,15 @@ impl World {
             .zip(party.ids)
             .filter_map(|(&who, member)| Some(Stand { member, at: units(self.combat.scene.chars[who?].pos) }));
         self.carry.state.rules.stands = stands.collect();
-        let people = self.cast.npcs().into_iter().flat_map(|n| n.people());
-        self.carry.state.rules.people =
-            people.map(|p| Met { rule: p.rule.clone(), who: p.who.clone(), at: units(p.pc.core.ch.pos) }).collect();
+        let met = |p: &Person| Met { rule: p.rule.clone(), who: p.who.clone(), at: units(p.pc.core.ch.pos) };
+        self.carry.state.rules.people = self.people().map(met).collect();
+        self.carry.state.rules.entrance = self.area.dungeon_pos().map(units);
         self.rules_portals();
         for (rule, put) in self.carry.state.rules.take_puts() {
             let done = match &put.what {
                 What::Person(p) => {
                     let at = self.spot(put.at);
-                    self.put_person(rule, p, at, Some(self.to_player(at)))
+                    self.put_person(rule, p, at)
                 }
                 What::Spot(site) => {
                     let at = self.spot(put.at);
@@ -214,7 +215,7 @@ impl World {
     }
 
     /// The heading at `from` that looks at the player.
-    fn to_player(&self, from: V4) -> V4 {
+    pub(super) fn to_player(&self, from: V4) -> V4 {
         let [dx, dy, ..] = self.way_to(from).map(|v| -f32::from_bits(v));
         [0, 0, dx.atan2(-dy).to_bits(), ONE]
     }
@@ -354,7 +355,7 @@ impl World {
             let (rule, known) = crate::rules::known(ch);
             !ch.dead() && rule.as_deref() == Some(by) && known.as_deref() == Some(who)
         };
-        let person = self.cast.npcs().and_then(|n| n.people().find(|p| p.rule == by && p.who == who));
+        let person = self.people().find(|p| p.rule == by && p.who == who);
         let foe = || self.combat.scene.chars.iter().find(|ch| foe(ch)).map(|ch| ch.pos);
         let spot = || self.carry.state.rules.circle(by, who).map(|c| self.ground(c.at));
         person.map(|p| p.pc.core.ch.pos).or_else(foe).or_else(spot)

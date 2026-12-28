@@ -3,7 +3,7 @@
 //! `{ ahead, aside }`; and where it sends people of its own.
 
 use piney_rules::Action;
-use piney_rules::put::{Errand, Likeness, Person, Point, Put, Site, Spot, What};
+use piney_rules::put::{Errand, Likeness, Person, Point, Put, Site, Spot, Thing, What};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Error as _};
 use serde_json::{Error, Value};
@@ -131,6 +131,14 @@ struct Somewhere {
     name: String,
     #[serde(default)]
     says: Says,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    turn: Option<f64>,
+    #[serde(default)]
+    size: Option<f64>,
+    #[serde(default)]
+    solid: f64,
 }
 
 pub(crate) fn site(given: Value) -> Result<Action, Error> {
@@ -138,10 +146,20 @@ pub(crate) fn site(given: Value) -> Result<Action, Error> {
     if s.who.is_empty() {
         return Err(Error::custom("a spot needs a `who` to be known by"));
     }
-    if s.radius <= 0 && s.name.is_empty() {
-        return Err(Error::custom("a spot has a radius, a name or both"));
+    let Somewhere { who, radius, name, says, model, turn, size, solid } = s;
+    let whole = |n: f64| n.round() as i32;
+    let solid = whole(solid);
+    if radius <= 0 && solid <= 0 && name.is_empty() && model.is_none() {
+        return Err(Error::custom("a spot has a radius, a name, a model or is solid"));
     }
-    let site = Site { who: s.who, radius: s.radius, name: s.name, says: s.says.texts()? };
+    if model.is_none() && (turn.is_some() || size.is_some()) {
+        return Err(Error::custom("`turn` and `size` are a model's"));
+    }
+    if size.is_some_and(|size| size.is_nan() || size < 1.0) {
+        return Err(Error::custom("a `size` is in per cent, 1 and up"));
+    }
+    let thing = |model| Thing { model, turn: turn.map(whole), size: size.map(whole) };
+    let site = Site { who, radius, name, says: says.texts()?, solid, thing: model.map(thing) };
     Ok(Action::Put(Put { what: What::Spot(site), at: spot(at)? }))
 }
 
@@ -189,6 +207,29 @@ mod tests {
         assert_eq!(look(json!(41)), Ok(Likeness::Row(41)));
         assert_eq!(look(json!({ "member": 15 })), Ok(Likeness::Member(15)));
         assert_eq!(look(json!("BlackRose")), Err("a look is a row of battle.npcs, or { member = n }".into()));
+    }
+
+    #[test]
+    fn a_spot_is_known_by_something() {
+        let put = |s: Value| match site(json!([s, { "ahead": 1 }])) {
+            Ok(Action::Put(Put { what: What::Spot(s), .. })) => Ok(s),
+            Ok(a) => panic!("{a:?}"),
+            Err(e) => Err(e.to_string()),
+        };
+        let thing = |turn, size| Some(Thing { model: "post".into(), turn, size });
+        let of = |s: Value| put(s).map(|s| (s.solid, s.thing));
+        assert_eq!(of(json!({ "who": "a", "model": "post" })), Ok((0, thing(None, None))));
+        let all = json!({ "who": "a", "model": "post", "turn": -90.4, "size": 149.6, "solid": 25 });
+        assert_eq!(of(all), Ok((25, thing(Some(-90), Some(150)))));
+        assert_eq!(of(json!({ "who": "a", "radius": 5 })), Ok((0, None)));
+        assert_eq!(of(json!({ "who": "a", "solid": 80 })), Ok((80, None)));
+        for (bad, why) in [
+            (json!({ "who": "a" }), "a spot has a radius, a name, a model or is solid"),
+            (json!({ "who": "a", "radius": 5, "turn": 9 }), "`turn` and `size` are a model's"),
+            (json!({ "who": "a", "model": "post", "size": 0 }), "a `size` is in per cent, 1 and up"),
+        ] {
+            assert_eq!(of(bad).unwrap_err(), why);
+        }
     }
 
     /// An empty table of a script's is an empty list here.

@@ -592,8 +592,8 @@ them and build on them. You do not have to patch a binary.
   [people](docs/port/people.md) of a mod's own to talk to, with the looks of
   someone in the game or a model of their own, and with
   [things to sell or trade](docs/port/counters.md), [foes](docs/port/foes.md) with names
-  and numbers of their own, [spots](docs/port/spots.md) to find, whole
-  [areas](docs/port/areas.md) behind three keywords, and the
+  and numbers of their own, [spots](docs/port/spots.md) to find and models of their
+  own standing there, whole [areas](docs/port/areas.md) behind three keywords, and the
   [fog and light](docs/port/air.md) and [music](docs/port/music.md) of a place. The
   buttons in the game's texts and windows can be shown as
   [the keys you play with](docs/port/buttons.md), or as anything else.

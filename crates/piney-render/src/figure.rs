@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use piney_data::ccs::Ccs;
+use piney_data::model::Kind;
 use piney_data::scene::Transform;
 
 use crate::assets::File;
@@ -105,6 +106,15 @@ pub(crate) struct Piece {
     pub model: u32,
     pub on: Option<usize>,
     pub meshes: Vec<Mesh>,
+    /// Its vertices have colours of their own, and no light falls on it.
+    painted: bool,
+}
+
+impl Piece {
+    pub fn of(file: &File, model: u32, on: Option<usize>) -> Piece {
+        let painted = file.models[&model].mmats.iter().any(|mm| !mm.colours.is_empty());
+        Piece { model, on, meshes: Mesh::all(file, model), painted }
+    }
 }
 
 /// What the packets of a mesh carry of its material.
@@ -143,8 +153,8 @@ enum Moved {
     /// As by this node, but its joint is where the figure has it on the bone
     /// it is on.
     Turned(usize, Mat4),
-    /// By the model itself: a rigid one's own place.
-    Whole,
+    /// By the model itself, in whose space it stands so.
+    Still(Mat4),
 }
 
 /// The part of the body an object is, whichever body: `l thigh` for
@@ -188,7 +198,7 @@ impl Figure {
             .collect();
         let piece = |&model: &u32| {
             let on = file.scene.model_owner.get(&model).and_then(|&o| at(o));
-            Piece { model, on: on.filter(|_| Some(model) != body), meshes: Mesh::all(&file, model) }
+            Piece::of(&file, model, on.filter(|_| Some(model) != body))
         };
         let pieces = models.iter().map(piece).collect();
         let mut textures = BTreeMap::new();
@@ -246,7 +256,7 @@ impl Figure {
     pub(crate) fn fit(&self, file: &File, model: u32) -> Option<Fit> {
         if !file.models.get(&model)?.bends() {
             let whole = self.pieces.first().map(|p| p.on);
-            let of = |i| (whole == Some(Some(i))).then_some(Moved::Whole);
+            let of = |i| (whole == Some(Some(i))).then_some(Moved::Still(Mat4::IDENTITY));
             return Some(Fit((0..self.bones.len()).map(of).collect()));
         }
         let owner = file.scene.model_owner.get(&model)?;
@@ -302,10 +312,7 @@ impl Figure {
     /// `on` says. The joints are the body's: so a bone's space is its own
     /// turned, by what is between the two at rest.
     fn fit_at_rest(&self, on: &[Option<usize>], body: &[Mat4]) -> Option<Fit> {
-        let mut own = vec![Mat4::IDENTITY; self.bones.len()];
-        for &i in &self.order {
-            own[i] = self.bones[i].on.map_or(Mat4::IDENTITY, |on| own[on]) * self.bones[i].place;
-        }
+        let own = self.stands();
         let turn = |(i, k): (usize, &Option<usize>)| {
             Some((turn_of(*body.get((*k)?)?).inverse() * turn_of(own[i])).normalize())
         };
@@ -318,6 +325,44 @@ impl Figure {
             Some(Moved::Node(k, Mat4::from_mat3(size.inverse() * Mat3::from_quat(turn))))
         };
         Some(Fit(on.iter().zip(turns).map(moved).collect()))
+    }
+
+    /// Its bones as nothing moves them.
+    fn stands(&self) -> Vec<Mat4> {
+        let mut own = vec![Mat4::IDENTITY; self.bones.len()];
+        for &i in &self.order {
+            own[i] = self.bones[i].on.map_or(Mat4::IDENTITY, |on| own[on]) * self.bones[i].place;
+        }
+        own
+    }
+
+    /// Its bones where it stands by itself: a mod's own as it was made, and
+    /// one of the disc's, which stood somewhere on its map, with its middle
+    /// over the place and its lowest point on the ground.
+    pub(crate) fn alone(&self) -> Fit {
+        let own = self.stands();
+        let back = if self.at_rest { Vec3::ZERO } else { -self.foot(&own) };
+        let there = Mat4::from_translation(back);
+        Fit(own.into_iter().map(|at| Some(Moved::Still(there * at))).collect())
+    }
+
+    /// The middle of the lowest side of the box round it, its bones at `own`.
+    fn foot(&self, own: &[Mat4]) -> Vec3 {
+        let at = |bone: usize| own.get(bone).copied().unwrap_or(Mat4::IDENTITY);
+        let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        let mut has = |p: Vec3| (low, high) = (low.min(p), high.max(p));
+        for piece in &self.pieces {
+            let model = &self.file.models[&piece.model];
+            for mm in model.mmats.iter().filter(|mm| mm.kind != Kind::Shadow) {
+                for e in mm.skin.iter().filter_map(|on| on.iter().max_by_key(|e| e.weight)) {
+                    has(at(usize::from(e.slot)).transform_point3(model.body_position(e.position)));
+                }
+                let bone = mm.slot.map(|slot| slot as usize).or(piece.on);
+                let place = |&p| if mm.kind == Kind::Bone { model.body_position(p) } else { model.position(p) };
+                mm.positions.iter().map(place).for_each(|p| has(bone.map_or(p, |b| at(b).transform_point3(p))));
+            }
+        }
+        if low.is_finite() { ((low + high) / 2.0).with_z(low.z) } else { Vec3::ZERO }
     }
 
     /// The textures it is drawn with while the game draws its model as
@@ -340,7 +385,8 @@ impl Figure {
     pub(crate) fn moved(&self, whole: Mat4, node: impl Fn(usize) -> Option<Mat4>, fit: &Fit) -> Vec<Mat4> {
         let known = |fit: &Option<Moved>| match fit {
             Some(Moved::Node(k, own) | Moved::Turned(k, own)) => node(*k).unwrap_or(whole) * *own,
-            Some(Moved::Whole) | None => whole,
+            Some(Moved::Still(own)) => whole * *own,
+            None => whole,
         };
         let mut bones: Vec<Mat4> = fit.0.iter().map(known).collect();
         for &i in self.order.iter().filter(|&&i| matches!(fit.0[i], Some(Moved::Turned(..)))) {
@@ -387,7 +433,7 @@ impl Figure {
                 tex_swaps: worn.to_vec(),
                 fog: m.fog,
                 depth_fog: m.depth_fog,
-                lights: m.lights.map(|l| turned(l, to_screen.inverse() * screen)),
+                lights: m.lights.filter(|_| !p.painted).map(|l| turned(l, to_screen.inverse() * screen)),
                 morph: Vec::new(),
                 reject_outside: m.reject_outside,
                 div_z: m.div_z,
@@ -551,11 +597,8 @@ mod tests {
         assert_eq!(in_order(&[Some(1), Some(0)]).len(), 2);
     }
 
-    /// A strip on three bones of which the body has the outer two: the middle
-    /// one goes where they do, on a screen too, and between them where they
-    /// part.
-    #[test]
-    fn a_bone_the_body_has_not_goes_with_those_beside_it() {
+    /// A strip 0.5 m high whose foot is 0.5 m over the ground, on three bones.
+    fn strip() -> Figure {
         use piney_glb::{Bone, Mesh, Shape, Vertex};
         let rest = |x: f32| Mat4::from_translation(Vec3::new(x, 1.0, 0.0));
         let bone = |(name, x): (&str, f32)| Bone { name: name.into(), on: None, rest: rest(x) };
@@ -568,7 +611,38 @@ mod tests {
         let triangles = (0..10).map(|i| [i, i + 1, i + 2]).collect();
         let mesh = Mesh { name: "strip".into(), material: None, vertices, triangles };
         let shape = Shape { bones, meshes: vec![mesh], ..Shape::default() };
-        let figure = Figure::of("strip", &shape, &[]).unwrap();
+        Figure::of("strip", &shape, &[]).unwrap()
+    }
+
+    /// By itself a mod's own stands as it was made, and one of the disc's with
+    /// its middle over the place and on the ground, wherever its map had it.
+    #[test]
+    fn a_figure_stands_by_itself() {
+        let place = Mat4::from_translation(Vec3::new(700.0, -300.0, 40.0)) * Mat4::from_rotation_z(0.8);
+        let box_of = |figure: &Figure| {
+            let bones = figure.moved(place, |_| None, &figure.alone());
+            let model = &figure.file.models[&figure.pieces[0].model];
+            let on_place = |e: &piney_data::model::SkinEntry| {
+                let at = bones[usize::from(e.slot)].transform_point3(model.body_position(e.position));
+                place.inverse().transform_point3(at)
+            };
+            let all = model.mmats.iter().flat_map(|mm| &mm.skin).map(|on| on_place(&on[0]));
+            all.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), p| (low.min(p), high.max(p)))
+        };
+        let mut figure = strip();
+        let (low, high) = box_of(&figure);
+        assert!((low.z - 50.0).abs() < 0.1 && (high.z - 100.0).abs() < 0.1, "{low} to {high}");
+        figure.at_rest = false;
+        let (low, high) = box_of(&figure);
+        assert!(low.z.abs() < 0.1 && (high.z - 50.0).abs() < 0.1, "{low} to {high}");
+        assert!((low + high).truncate().length() < 0.1, "{low} to {high}");
+    }
+
+    /// Of the strip's bones the body has the outer two: the middle one goes
+    /// where they do, on a screen too, and between them where they part.
+    #[test]
+    fn a_bone_the_body_has_not_goes_with_those_beside_it() {
+        let figure = strip();
         let fit = Fit(vec![Some(Moved::Node(0, Mat4::IDENTITY)), Some(Moved::Node(1, Mat4::IDENTITY)), None]);
         let places: Vec<Mat4> = figure.bones.iter().map(|b| b.place).collect();
         let screen = glam::camera::rh::proj::directx::perspective(0.9, 1.3, 10.0, 9000.0)

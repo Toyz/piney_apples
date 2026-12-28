@@ -55,7 +55,7 @@ fn without(frame: &Frame, them: bool) -> Frame {
 
 /// Both renderers draw `frame` with `figures`, and only what has a shape
 /// otherwise than without them.
-fn looked_at(s: &mut Session, frame: &Frame, figures: &Figures, called: &str) {
+pub(super) fn looked_at(s: &mut Session, frame: &Frame, figures: &Figures, called: &str) {
     for (kind, by) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
         let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
         let gs = gs.as_mut();

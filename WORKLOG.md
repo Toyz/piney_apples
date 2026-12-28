@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-834 entries: audio 67, battle 216, build 81, content 21, decomp 48, disc 10, engine 97, format 25, iop 4, render 184, save 42, script 98, test 333, tooling 112, ui 195, video 21, volumes 170, world 250. 250 entries still have open questions - [listed below](#still-open).
+835 entries: audio 67, battle 216, build 81, content 21, decomp 48, disc 10, engine 97, format 25, iop 4, render 185, save 42, script 99, test 333, tooling 112, ui 195, video 21, volumes 170, world 251. 251 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -846,9 +846,11 @@ The [reference](docs/README.md) says what is true now.
 | 832 | [The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) | 2026-12-27 | ui, render |
 | 833 | [The finer Kite's shoes and the finer Mia's ears](worklog/0833-the-finer-kite-s-shoes-and-the-finer-mia-s-ears.md) | 2026-12-27 | render |
 | 834 | [A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) | 2026-12-27 | format, tooling, world |
+| 835 | [Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) | 2026-12-27 | world, render, script |
 
 ## Still open
 
+- [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now
 - [834. A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) - whether players want the cut scenes' files (STREAM/*.BIN) in a version of their own as well
 - [832. The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) - what a player on Linux saw whose game ran as without a cap, whatever was set (issue 111)
 - [828. Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) - whether players want a model with proportions of its own, whose joints lie elsewhere than the game's; what the game...

@@ -7,7 +7,7 @@ use piney_rules::area::{FieldKind, Weather};
 use piney_rules::hook::{
     AreaMade, Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source, SpotEntered,
 };
-use piney_rules::put::{Errand, Monster, Point, Put, Spot, What};
+use piney_rules::put::{Errand, Monster, Point, Put, Spot, Stand, Thing, What};
 
 use super::*;
 
@@ -203,4 +203,35 @@ fn white_devil_has_a_place_of_its_own() {
     assert_eq!(b.take_puts().len(), 1, "what it leaves");
     b.hook(Volume::Inf, &field, &mut save);
     assert_eq!(b.take_puts(), [], "once");
+}
+
+/// The example of a thing that stands somewhere: turned along the shorter way
+/// round the field to its dungeon, and not there where that is near.
+#[test]
+fn signposts_point_to_the_dungeon() {
+    examples();
+    let mut b = book("signposts", &[]);
+    let arrived = |at| Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() });
+    let mut post = |kite: [i32; 2], dungeon: Option<[i32; 2]>| {
+        let point = |[x, y]: [i32; 2]| Point { x, y };
+        b.stands = vec![Stand { member: 0, at: point(kite) }];
+        b.entrance = dungeon.map(point);
+        assert_eq!(told(&mut b, &arrived(Place::Field { area: AREA })), []);
+        let puts = b.take_puts().into_iter().map(|(_, put)| put);
+        puts.map(|put| match put {
+            Put { what: What::Spot(s), at: Spot::Ahead { by: 350, aside: 130 } } => {
+                (s.thing.unwrap(), s.solid, s.says.concat())
+            }
+            put => panic!("{put:?}"),
+        })
+        .next()
+    };
+    let thing = |turn| Thing { model: "signpost".into(), turn: Some(turn), size: None };
+    let says = |paces: i32| format!("To the dungeon: {paces} paces.");
+    assert_eq!(post([0, 0], Some([7000, 0])), Some((thing(90), 20, says(100))));
+    assert_eq!(post([500, 100], Some([500, -13900])), Some((thing(0), 20, says(200))));
+    // Over the edge of the field, as that is nearer.
+    assert_eq!(post([20000, 0], Some([-21000, 0])), Some((thing(90), 20, says(100))));
+    assert_eq!(post([0, 0], Some([1000, 1000])), None);
+    assert_eq!(post([0, 0], None), None);
 }

@@ -2,7 +2,8 @@
 //! (docs/port/people.md), and what can be examined there
 //! (docs/port/spots.md). Each is a `ccRtownPC` as an event places one, in its
 //! event mode: they stand, walk where they are sent and go as one of the
-//! game's does. A spot is one who is hidden and in nobody's way.
+//! game's does. A spot is one who is hidden and in nobody's way, but for what
+//! of a mod's stands there in their place.
 
 use piney_battle::geom::get_dirc;
 use piney_data::keyed::Shared;
@@ -10,16 +11,18 @@ use piney_data::tables::newgame;
 use piney_data::{Error, Result};
 use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::layers::Layers;
-use piney_rules::put::{self, Circle, Errand, Likeness};
+use piney_rules::put::{self, Circle, Errand, Likeness, Thing};
 
 use super::cast::Cast;
 use super::encounters::units;
 use super::{World, kind};
-use crate::chara::body::{Body, TRALL, weapon_of};
+use crate::chara::body::{Body, BodyLook, TRALL, root, weapon_of};
+use crate::chara::char::SHADED;
 use crate::chara::npc::{NpcRow, TYPE_PC};
-use crate::ee::{V4, add, rad2deg, sub};
+use crate::draw::{self, CHAR_LAYER, Target};
+use crate::ee::{self, ONE, V4, add, rad2deg, sub};
 use crate::hit::Hits;
-use crate::systems::npcs::{Npc, NpcCtx};
+use crate::systems::npcs::{Npc, NpcCtx, Npcs};
 use crate::town::pc::{self, Origin, PcModel, RtownPc, TownPcs};
 use crate::town::{TownLights, merchant};
 
@@ -33,6 +36,9 @@ const STANDS: i16 = 2;
 const ARRIVES: i16 = 3;
 const LEAVES: i16 = 5;
 const HIDDEN: i16 = 6;
+/// The kind of a chest's body (`gimmickTbl`): everyone goes round one, where
+/// those of the party an AI moves walk through a townsperson.
+const CHEST: u32 = 0x4000;
 /// The frames [`LEAVES`] takes after the fade began.
 const LEFT: i32 = 141;
 /// Whose body a spot has, unseen, and how high it is: the cursor points at
@@ -62,6 +68,17 @@ pub struct Person {
     pub spot: bool,
     /// The shape of a mod's they are drawn as, on the bones of their look.
     pub model: Option<String>,
+    /// What stands at a spot.
+    pub thing: Option<Thing>,
+}
+
+/// What the body is for that is put somewhere.
+#[derive(Clone, Copy)]
+enum As<'a> {
+    /// Someone, who looks this way.
+    Someone(V4),
+    /// A spot, how much of it is solid and what stands there.
+    Spot(i32, Option<&'a Thing>),
 }
 
 impl Person {
@@ -76,6 +93,13 @@ impl Person {
         let here = self.pc.ev_act_num == ARRIVES && self.pc.ev_act_process == 2;
         self.pc.step(cx, t);
         t.shown = shown;
+        // Hidden as they are, the thing in their place is seen, and to the
+        // side of the camera too: it may be larger than anyone.
+        if self.thing.is_some() {
+            let ch = &mut self.pc.core.ch;
+            ch.set_transparency = ONE;
+            ch.fade(cx.cams, cx.player);
+        }
         // An event has its next word for them then; a rule may have none.
         if here {
             self.act(STANDS);
@@ -89,6 +113,16 @@ impl Person {
 
     pub(crate) fn draw(&self, layers: &mut Layers, to_screen: glam::Mat4, lights: &TownLights) {
         let ch = &self.pc.core.ch;
+        if let Some(thing) = self.thing.as_ref().filter(|_| ch.drawn) {
+            let size = thing.size.unwrap_or(100) as f32 / 100.0;
+            let world = root(ch.pos, ch.dirc) * glam::Mat4::from_scale(glam::Vec3::splat(size));
+            let shaded = ch.hit_attribute & SHADED != 0;
+            let look = BodyLook { shaded, fog: ch.blend.into(), ..BodyLook::new(ee::f(ch.alpha), lights) };
+            draw::alone(&mut Target { layers, layer: CHAR_LAYER, to_screen }, &thing.model, world, &look);
+        }
+        if self.spot {
+            return;
+        }
         layers.in_shape(&ch.body.file.stem, self.model.as_deref(), |layers| ch.draw(layers, to_screen, lights));
     }
 
@@ -161,9 +195,9 @@ fn rest(look: Likeness, row: &NpcRow) -> Option<String> {
     }
 }
 
-/// `person` of `rule`'s made at `at`, looking at the player, and on the cast's
-/// list; the one of that name before them gone.
-fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at: V4, dirc: Option<V4>) -> Result<()> {
+/// `person` of `rule`'s made at `at` and on the cast's list; the one of that
+/// name before them gone.
+fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at: V4, whom: As) -> Result<()> {
     let (volume, scene, player) = (w.volume, w.carry.scene, w.player().pos());
     let npcs = c.npcs_mut().ok_or_else(|| Error::NotFound("a place for people".into()))?;
     let mut row = row_of(w, person.look)?;
@@ -176,7 +210,10 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at
     let rest = rest(person.look, &row).filter(|_| model.ccs_type < 0);
     npcs.drop_person(&rule, &person.who, &mut w.area.core_mut().hits);
     let id = (FIRST..).find(|&id| npcs.get(id.into()).is_none()).unwrap_or(FIRST);
-    let spot = dirc.is_none();
+    let (spot, solid, thing) = match whom {
+        As::Someone(_) => (false, 0, None),
+        As::Spot(solid, thing) => (true, solid, thing),
+    };
     (row.id, row.flags, row.msg) = (id, if spot { EXAMINED } else { TYPE_PC }, 0);
     if spot {
         row.height = LOW.to_bits();
@@ -194,7 +231,20 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at
     if pc.anm_tbl.iter().all(lacks) || model.body.anim(&stand).is_none() {
         pc.anm_tbl = clips(&model.body, &stand);
     }
-    (pc.core.ch.pos, pc.core.ch.dirc) = (at, dirc.unwrap_or(pc.core.ch.dirc));
+    pc.core.ch.pos = at;
+    match whom {
+        As::Someone(dirc) => pc.core.ch.dirc = dirc,
+        As::Spot(_, thing) => {
+            // The game hides one, their body too, as this begins at 0.
+            (pc.ev_act_process, pc.transrate) = (1, 0);
+            let turn = thing.and_then(|thing| thing.turn);
+            pc.core.ch.dirc = turn.map_or_else(|| w.to_player(at), heading);
+        }
+    }
+    if solid > 0 {
+        let solid = ee::from_int(solid);
+        (pc.core.ch.width, pc.core.ch.hit.radius) = (solid, solid);
+    }
     pc.ev_act_num = match (spot, person.arrives) {
         (true, _) => HIDDEN,
         (false, true) => ARRIVES,
@@ -202,9 +252,16 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at
     };
     let name = own_line(volume, &person.name);
     let put::Person { who, says, model, .. } = person.clone();
-    let mut person = Box::new(Person { pc, name, rule, who, says, spot, model });
+    let mut person = Box::new(Person { pc, name, rule, who, says, spot, model, thing: thing.cloned() });
     if spot {
-        off(&mut person, &mut w.area.core_mut().hits);
+        let hits = &mut w.area.core_mut().hits;
+        off(&mut person, hits);
+        // One hidden never takes the step that has the body follow.
+        let hit = &mut person.pc.core.ch.hit;
+        (hit.pos, hit.kind) = (at, CHEST);
+        hits.set_hit_sw(hit, solid > 0);
+    }
+    if spot && !person.name.is_empty() {
         person.pc.core.entry.entry_cmnd();
     }
     npcs.push(Npc::Person(person));
@@ -212,24 +269,30 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at
 }
 
 impl World {
-    /// `person` of `rule`'s put at `at`, looking `dirc`'s way; a spot looks
-    /// nowhere.
-    pub(super) fn put_person(&mut self, rule: String, person: &put::Person, at: V4, dirc: Option<V4>) -> bool {
+    /// `person` of `rule`'s put at `at`, looking at the player.
+    pub(super) fn put_person(&mut self, rule: String, person: &put::Person, at: V4) -> bool {
+        self.put_as(rule, person, at, As::Someone(self.to_player(at)))
+    }
+
+    fn put_as(&mut self, rule: String, person: &put::Person, at: V4, whom: As) -> bool {
         let who = person.who.clone();
         self.circle(&rule, &who, at, person.radius);
-        let made = self.with_cast(|c, w| enter(c, w, rule, person, at, dirc));
+        let made = self.with_cast(|c, w| enter(c, w, rule, person, at, whom));
         made.inspect_err(|e| tracing::warn!("{who}, of look {:?}: {e}", person.look)).is_ok()
     }
 
     /// `site` of `rule`'s at `at`: with a name, on the command list.
     pub(super) fn put_site(&mut self, rule: String, site: &put::Site, at: V4) -> bool {
-        if site.name.is_empty() {
+        if site.name.is_empty() && site.solid <= 0 && site.thing.is_none() {
             self.circle(&rule, &site.who, at, site.radius);
+            if let Some(npcs) = self.cast.npcs_mut() {
+                npcs.drop_person(&rule, &site.who, &mut self.area.core_mut().hits);
+            }
             return true;
         }
-        let put::Site { who, radius, name, says } = site.clone();
-        let look = ANYONE.into();
-        self.put_person(rule, &put::Person { who, name, look, says, radius, ..put::Person::default() }, at, None)
+        let put::Site { who, radius, name, says, solid, thing } = site.clone();
+        let nobody = put::Person { who, name, look: ANYONE.into(), says, radius, ..put::Person::default() };
+        self.put_as(rule, &nobody, at, As::Spot(solid, thing.as_ref()))
     }
 
     fn circle(&mut self, rule: &str, who: &str, at: V4, radius: i32) {
@@ -287,6 +350,11 @@ impl World {
         }
     }
 
+    /// Everyone and everything of a rule's own that is here.
+    pub fn people(&self) -> impl Iterator<Item = &Person> {
+        self.cast.npcs().into_iter().flat_map(Npcs::people)
+    }
+
     /// The one `id` names, if they are a rule's.
     pub fn person(&self, id: i32) -> Option<&Person> {
         self.cast.npcs()?.person(id)
@@ -302,6 +370,12 @@ impl World {
             p.attend(at);
         }
     }
+}
+
+/// The `dirc` of a heading in degrees.
+fn heading(degrees: i32) -> V4 {
+    let turn = (degrees as f32).to_radians();
+    [0, 0, turn.sin().atan2(turn.cos()).to_bits(), ONE]
 }
 
 /// A person's body off the character list, as they go.

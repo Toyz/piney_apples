@@ -183,7 +183,8 @@ impl From<i32> for Likeness {
     }
 }
 
-/// A place on the ground of a rule's own, which nothing marks.
+/// A place on the ground of a rule's own, which nothing marks but its
+/// [`Thing`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Site {
     /// What the rule calls it, among its people's names.
@@ -196,6 +197,21 @@ pub struct Site {
     pub name: String,
     /// What is to be read then where no rule does anything about it.
     pub says: Vec<String>,
+    /// Nobody comes nearer to it than so much; 0, they go through it.
+    pub solid: i32,
+    /// What stands there.
+    pub thing: Option<Thing>,
+}
+
+/// A model of a mod's that stands somewhere by itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Thing {
+    pub model: String,
+    /// Where its front looks, in degrees: 0 is along -y, 90 along x. Left out,
+    /// to the player as it is put.
+    pub turn: Option<i32>,
+    /// In percent of what it was made.
+    pub size: Option<i32>,
 }
 
 /// What a person of a rule's own is asked to do ([`crate::Action::Send`]).

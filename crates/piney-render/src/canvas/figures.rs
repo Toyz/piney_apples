@@ -47,10 +47,21 @@ impl Wardrobe {
 
     /// What the figures put in the place of `frame`'s models.
     pub fn dress(&mut self, assets: &mut Assets, frame: &Frame) -> Dressed {
-        if self.given.make.is_none() {
-            return Dressed::new();
-        }
-        models_of(frame).filter_map(|(i, m)| Some((i, self.instead(assets, m)?))).collect()
+        let any = self.given.make.is_some();
+        let mut of = |m: &ModelDraw| match m.alone() {
+            Some(name) => Some(self.alone(assets, name, m)),
+            None if any => self.instead(assets, m),
+            None => None,
+        };
+        models_of(frame).filter_map(|(i, m)| Some((i, of(m)?))).collect()
+    }
+
+    /// The figure `name` by itself; nothing until it is made.
+    fn alone(&mut self, assets: &mut Assets, name: &str, m: &ModelDraw) -> Vec<ModelDraw> {
+        let Some(figure) = self.figure(assets, name) else { return Vec::new() };
+        let key = (name.to_string(), String::new(), 0);
+        let fit = self.fits.entry(key).or_insert_with(|| Some(Arc::new(figure.alone())));
+        fit.as_ref().map(|fit| figure.drawn(m, fit, &[])).unwrap_or_default()
     }
 
     /// The figures beside `frame`'s models put into what is `dressed`: after

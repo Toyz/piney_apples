@@ -207,6 +207,8 @@ pub struct Book {
     pub stands: Vec<Stand>,
     /// Where the people of the rules' own do, told as often.
     pub people: Vec<Met>,
+    /// Where the field's dungeon is, told as often.
+    pub entrance: Option<Point>,
     /// The circles the player is told of.
     circles: Vec<Circle>,
     /// What Elf's Haven keeps past the save's own places.
@@ -403,6 +405,7 @@ impl Book {
         self.sent.clear();
         self.stands.clear();
         self.people.clear();
+        self.entrance = None;
         self.circles.clear();
         self.lasting.retain(|(_, sound)| sound.from.is_none());
         self.cries.clear();
@@ -559,6 +562,7 @@ impl Book {
                 party: &self.party,
                 stands: &self.stands,
                 people: &self.people,
+                entrance: self.entrance,
                 manifest: m,
                 config: &self.config,
             };

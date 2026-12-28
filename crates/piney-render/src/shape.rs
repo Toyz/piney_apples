@@ -14,7 +14,7 @@ use piney_data::texture::{Clut, Texture, flip_rows};
 use piney_glb as glb;
 
 use crate::assets::{File, Image};
-use crate::figure::{Bone, Mesh, Piece, TEX_FLAG_CLAMP};
+use crate::figure::{Bone, Piece, TEX_FLAG_CLAMP};
 use crate::rest::{rest, turn_of};
 use crate::{Figure, Likeness};
 
@@ -78,7 +78,7 @@ impl Figure {
             alike.entry(whole_name(&p.name).to_string()).or_insert(texture);
         }
         let (bones, nodes) = (bones.collect(), shape.bones.len());
-        let piece = Piece { model, on: None, meshes: Mesh::all(&file, model) };
+        let piece = Piece::of(&file, model, None);
         Ok(Figure::made(name, file, bones, nodes, vec![piece], alike, true))
     }
 }

@@ -101,6 +101,7 @@ fn examples() {
                 "scarecrow",
                 "scout",
                 "second-wind",
+                "signposts",
                 "small-quest",
                 "straw-hats",
                 "supplies",
@@ -465,6 +466,7 @@ fn known() -> Known {
         party: vec![0, 1],
         stands: Vec::new(),
         people: Vec::new(),
+        entrance: None,
         config: Config::none_on(),
     }
 }

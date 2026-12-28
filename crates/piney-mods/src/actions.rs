@@ -692,7 +692,7 @@ mod tests {
         let well = Site { who: "well".into(), radius: 200, ..Site::default() };
         assert_eq!(does("put_spot", json!([{ "who": "well", "radius": 200 }, at])), ahead(What::Spot(well)));
         let why = does("put_spot", json!([{ "who": "well" }, at])).unwrap_err();
-        assert_eq!(why, "put_spot: a spot has a radius, a name or both");
+        assert_eq!(why, "put_spot: a spot has a radius, a name, a model or is solid");
         let send = |errand| Ok(Action::Send { who: "rena".into(), errand });
         let there = Spot::Ahead { by: 300, aside: -40 };
         assert_eq!(does("walk_to", json!(["rena", at])), send(Errand::Walk(there)));

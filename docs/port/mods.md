@@ -64,7 +64,7 @@ end
 
 3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
 
-Eighteen more are in the repository's [mods/](../../mods) folder, to read or to
+Nineteen more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -76,7 +76,8 @@ reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies
 field's last portal, and a book where it falls), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
 model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
-mod's own: [counters.md](counters.md)), **The White Devil** (three keywords that lead to
+mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
+points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
 swords** and **Straw hats** (models made in Blender, in the game's place and beside it:
 [models.md](models.md)), **Backwards gate** (a file of the disc, by a patch:
@@ -373,7 +374,7 @@ the log says so.
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `put_person({ who, name, look, model, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
-| `put_spot({ who, radius, name, says }, place)` | anywhere | a place to come to, or something to examine, in a town too ([spots.md](spots.md)) |
+| `put_spot({ who, radius, name, says, model, turn, size, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
@@ -428,6 +429,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
 | `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
 | `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
+| `entrance()` | where the dungeon of the field is that the party is in, `{ x, y }`; nothing elsewhere, or where there is none |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |
