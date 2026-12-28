@@ -13,6 +13,7 @@ use crate::chara::{self, Char, Env, cmod, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{F, ONE, V4, add, atan2f, cosf, div, fptoui, from_int, le, lt, mul, neg, sinf, sub};
 use crate::heal::rested;
+use crate::pace;
 use crate::param::{AiParam, cond};
 use crate::party::ai::SysMsg;
 use crate::party::ai::{Call, Chat, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
@@ -974,6 +975,7 @@ impl Frame<'_> {
             act::WALK if self.first() => 256,
             act::RUN => fptoui(mul(F_256, mul(mul(F_1_375, s.speed_rate), sv))) as u16,
             act::WALK => fptoui(mul(F_256, mul(s.speed_rate, sv))) as u16,
+            act::ATTACK | act::ATTACK2 => pace::step(&self.scene, me, 256),
             _ => 256,
         };
         let done = self.world.anim_forward(me, AnmSlot::Main, step);

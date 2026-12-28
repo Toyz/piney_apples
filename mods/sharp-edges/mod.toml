@@ -28,6 +28,12 @@ label = "Poison"
 help = "off, it takes nothing"
 switch = true
 
+[[rule.setting]]
+name = "pace"
+label = "The party's pace"
+help = "how fast a blow is swung, in per cent of the game"
+number = { default = 100, from = 50, to = 200, step = 5 }
+
 [[rule]]
 id = "thorns"
 name = "Thorns"

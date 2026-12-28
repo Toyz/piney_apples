@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Action, Note, Way};
 use crate::air::Air;
 use crate::carry::{self, Limit, Room};
-use crate::harm::Share;
+use crate::harm::{Pace, Share};
 use crate::haven::Beside;
 use crate::healing;
 use crate::hook::{
@@ -206,6 +206,7 @@ pub struct Book {
     shares: Vec<(String, Share)>,
     /// How much healing, likewise.
     healing: Vec<(String, healing::Share)>,
+    paces: Vec<(String, Pace)>,
     /// How much of an item anyone can carry, and the rule that says so.
     limits: Vec<(String, Limit)>,
     /// The air of the place, and the rule that asked for it.
@@ -350,6 +351,7 @@ impl Book {
         self.unharmed.retain(|_, by| on(by));
         self.shares.retain(|(by, _)| on(by));
         self.healing.retain(|(by, _)| on(by));
+        self.paces.retain(|(by, _)| on(by));
         self.limits.retain(|(by, _)| on(by));
         self.settings.retain(|id, _| on(id));
         self.air.take_if(|(by, _)| !on(by));
@@ -450,6 +452,11 @@ impl Book {
     /// How much healing ([`Action::ScaleHealing`]).
     pub fn healing(&self) -> impl Iterator<Item = &healing::Share> {
         self.healing.iter().map(|(_, share)| share)
+    }
+
+    /// How fast attacks are swung ([`Action::ScalePace`]).
+    pub fn paces(&self) -> impl Iterator<Item = &Pace> {
+        self.paces.iter().map(|(_, pace)| pace)
     }
 
     /// The room `member` has for item `id` of `cat`: the game's own, or less
@@ -827,6 +834,10 @@ impl Book {
                 self.healing.retain(|(by, had)| by != rule || !had.is_of(&s));
                 self.healing.extend((s.percent != 100).then(|| (rule.to_string(), s)));
             }
+            Some(Action::ScalePace(p)) => {
+                self.paces.retain(|(by, had)| by != rule || had.who != p.who);
+                self.paces.extend((p.percent != 100).then(|| (rule.to_string(), p)));
+            }
             Some(Action::CarryLimit(l)) => {
                 self.limits.retain(|(by, had)| by != rule || !had.is_of(&l));
                 self.limits.extend(l.most.is_some().then(|| (rule.to_string(), l)));
@@ -983,6 +994,7 @@ impl Book {
         self.unharmed.clear();
         self.shares.clear();
         self.healing.clear();
+        self.paces.clear();
         self.limits.clear();
         self.settings.clear();
         self.gains.clear();

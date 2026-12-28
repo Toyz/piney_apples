@@ -13,6 +13,7 @@ use piney_data::volume::{Revision, Volume};
 use crate::chara::{Char, Env, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{self, F, ONE, PI, V4, VF0, add, div, from_int, le, lt, mul, neg, sub};
+use crate::pace;
 use crate::param::cond;
 use crate::party::ai::SysMsg;
 use crate::party::ai::{self, Call, Crew, Game, Runtime, Spc};
@@ -940,6 +941,7 @@ pub fn anim_ctrl(cx: &mut Cx, me: usize) {
         act::RUN | act::WALK if first => spd(ONE),
         act::RUN => spd(0x3fb0_0000),
         act::WALK => spd(0x3f8c_cccd),
+        act::ATTACK1 | act::ATTACK2 => pace::step(cx.scene, me, 256),
         _ => 256,
     };
     let step = cx.p.frame_spd;
@@ -1066,7 +1068,7 @@ fn skill_state(cx: &mut Cx, me: usize) {
             if cx.cond(me, cond::DEAD) != 0 {
                 cx.skill_request(me, None, 0);
                 cx.ch(me).spc_char.attack = 0;
-            } else if cx.act(me) < 5 && cx.spc(me).atk_anm_cnt >= 50 {
+            } else if cx.act(me) < 5 && cx.spc(me).atk_anm_cnt >= pace::wait(cx.scene, me, 50) {
                 cx.ch(me).spc_char.attack = 4;
             }
         } else if attack == 4 && cx.act(me) < 7 {

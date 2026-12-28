@@ -8,6 +8,7 @@ use crate::chara::{Char, Param, ParamAt};
 use crate::harm::Harm;
 use crate::heal::Care;
 use crate::might::Might;
+use crate::pace::Pace;
 use crate::rules::skill::SkillUse;
 
 /// The characters and the lists, by index into `chars`.
@@ -27,6 +28,9 @@ pub struct Scene {
     /// Likewise the healing.
     #[serde(skip)]
     pub care: Box<Care>,
+    /// And how fast attacks are swung.
+    #[serde(skip)]
+    pub paces: Vec<Pace>,
     /// The skills used, while a rule listens.
     #[serde(skip)]
     pub uses: Option<Vec<SkillUse>>,

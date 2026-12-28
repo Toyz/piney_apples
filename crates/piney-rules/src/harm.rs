@@ -24,6 +24,14 @@ pub struct Share {
     pub percent: i32,
 }
 
+/// The blows of a plain attack of `who`'s are swung so many per cent as fast as
+/// the game has them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pace {
+    pub who: Side,
+    pub percent: i32,
+}
+
 /// One of the two a blow has to do with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

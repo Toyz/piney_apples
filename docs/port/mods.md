@@ -439,6 +439,7 @@ the log says so.
 | `part(member)` | anywhere | they leave the party |
 | `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
 | `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
+| `scale_pace({ who, percent })` | anywhere | plain attacks of `"Party"`, `"Foes"`, a character by number or everybody are swung so much faster or slower, from 25 to 400 ([blows.md](blows.md#how-fast-it-is-swung)) |
 | `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
 | `scale_healing({ by, on, from, pool, percent })` | anywhere | healing gives so much of what the game says, until told otherwise: `by` and `on` as above, `from` and `pool` as `healed` has them, or `"Time"`, the SP that comes back by itself; each left out for any ([healing.md](healing.md#how-much-is-healed)) |
 | `carry_limit({ member, cat, id, cats, together, most })` | anywhere | nobody, or this one, is given more than `most` of an item, of each item of a category or of several together, until told otherwise; what they have stays ([carrying.md](carrying.md)) |

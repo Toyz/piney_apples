@@ -3,16 +3,21 @@
 //! a poison, of a chest's trap and of a boss.
 
 use std::sync::Once;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 use piney_battle::boss::defs;
-use piney_rules::harm::{Fighter, Share, Side};
+use piney_battle::enemy::ai::act;
+use piney_battle::party::kite::act as swing;
+use piney_rules::harm::{Fighter, Pace, Share, Side};
 use piney_rules::hook::{BlowLanded, HookKind, ObjectKind, Target, Trap};
+use piney_rules::put::Habits;
 use piney_rules::{Action, Cx, Hook, Manifest, Rule, State};
 
 use super::arena;
+use super::foe_habits::{drill, foe, put};
 use super::no_cheese as nc;
 use super::quick_slots::{down, plays, until};
-use super::ride::new_game_in_field;
+use super::ride::{field_with_party, new_game_in_field};
 use super::*;
 
 const GOBLIN: i32 = 130;
@@ -184,4 +189,72 @@ fn a_boss_is_struck_and_strikes_as_told() {
     });
     eprintln!("{} frames, {ours} blows of the party's, {its} of its own", p.frames);
     assert!(p.ended_at.is_some() && ours > 20 && its > 5, "{ours} and {its}");
+}
+
+/// Has everybody swing at [`BEAT`] per cent of the game's pace.
+struct Metronome;
+
+static BEAT: AtomicI32 = AtomicI32::new(100);
+
+static METRONOME: Manifest = Manifest { id: "metronome", name: "Metronome", ..MANIFEST };
+
+impl Rule for Metronome {
+    fn manifest(&self) -> &'static Manifest {
+        &METRONOME
+    }
+
+    fn hook(&self, _: &Cx<'_>, hook: &Hook, _: &mut State) -> Vec<Action> {
+        let Hook::ScreenDrawn(_) = hook else { return Vec::new() };
+        let percent = BEAT.load(Ordering::Relaxed);
+        vec![
+            Action::ScalePace(Pace { who: Side::Any, percent }),
+            // Nobody is to fall before the last swing.
+            Action::ScaleHarm(Share { by: Side::Any, on: Side::Any, percent: 1 }),
+        ]
+    }
+}
+
+/// The frames Kite, Mia and a Goblin take over the longest of their swings.
+fn swings(disc: &str, percent: i32) -> Option<[i32; 3]> {
+    let (mut s, _) = field_with_party(disc, &[1])?;
+    let mut pad = Pad::default();
+    until(&mut s, &mut pad, "not in play", plays);
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| piney_rules::register(&Metronome).expect("the toy rule"));
+    BEAT.store(percent, Ordering::Relaxed);
+    s.console("rule metronome on");
+    drill(&mut s);
+    put(&mut s, &mut pad, &[(GOBLIN, Habits::default(), [200, 0])]);
+    let (mut run, mut most) = ([0; 3], [0; 3]);
+    for _ in 0..1200 {
+        // On Quarantine it falls before the time is up, little as it is harmed.
+        let Some((who, ..)) = foe(&s, 0) else { break };
+        let c = nc::world(&s).combat();
+        let party = [0, 1].map(|id| c.scene.chars[c.who(id).expect("there")].spc_char.act_num);
+        let blow = |a| matches!(a, swing::ATTACK1 | swing::ATTACK2).then_some(a);
+        let at_it = [blow(party[0]), blow(party[1]), (foe(&s, 0)?.2.act_num == act::ATTACK).then_some(act::ATTACK)];
+        for k in 0..3 {
+            // The second swing follows the first in the same frame.
+            run[k] = if at_it[k].is_some() { run[k] + 1 } else { 0 };
+            most[k] = most[k].max(run[k]);
+        }
+        if party[0] < 5 {
+            nc::world_mut(&mut s).player_skill_request(Some(who), 1);
+        }
+        down(&mut s, &mut pad, Buttons::NONE, 1);
+    }
+    s.console("rule metronome off");
+    Some(most)
+}
+
+#[test]
+fn attacks_are_swung_at_the_pace_of_a_rule() {
+    for disc in ["infection", "quarantine", "infection-jp"] {
+        let Some(own) = swings(disc, 100) else { continue };
+        let fast = swings(disc, 200).unwrap();
+        println!("{disc}: {own:?} frames as the game has it, {fast:?} at twice the pace");
+        for (own, fast) in own.into_iter().zip(fast) {
+            assert!(own > 10 && (2 * fast - own).abs() <= 6, "{disc}: {own} and {fast}");
+        }
+    }
 }

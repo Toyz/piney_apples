@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::air::Air;
 use crate::book::Json;
 use crate::carry::Limit;
-use crate::harm::{Fighter, Share};
+use crate::harm::{Fighter, Pace, Share};
 use crate::healing;
 use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
 use crate::mail::MailText;
@@ -294,6 +294,8 @@ pub enum Action {
     /// Any hook: harm is so much of what the game says it is, until the rule
     /// says otherwise of the same two or is off. Of several that fit all count.
     ScaleHarm(Share),
+    /// Any hook: the blows of plain attacks are swung faster or slower, likewise.
+    ScalePace(Pace),
     /// Any hook: healing is, likewise.
     ScaleHealing(healing::Share),
     /// Any hook: nobody is given more of an item than this, until the rule

@@ -128,7 +128,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 97] = [
+pub(crate) const FUNCTIONS: [Function; 98] = [
     Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
@@ -149,6 +149,7 @@ pub(crate) const FUNCTIONS: [Function; 97] = [
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
     Function { name: "scale_foe", takes: 1, place: false, action: foes::scale },
     Function { name: "scale_harm", takes: 1, place: false, action: harm::scale },
+    Function { name: "scale_pace", takes: 1, place: false, action: harm::pace },
     Function { name: "harm", takes: 2, place: false, action: harm::harm },
     Function { name: "scale_healing", takes: 1, place: false, action: healing::scale },
     Function { name: "carry_limit", takes: 1, place: false, action: limits::limit },
@@ -624,6 +625,7 @@ mod tests {
             Action::Make(_) => "make_foe",
             Action::Scale(_) => "scale_foe",
             Action::ScaleHarm(_) => "scale_harm",
+            Action::ScalePace(_) => "scale_pace",
             Action::Harm { .. } => "harm",
             Action::ScaleHealing(_) => "scale_healing",
             Action::CarryLimit(_) => "carry_limit",
@@ -825,6 +827,7 @@ mod tests {
         let half = Share { by: Side::Foes, on: Side::Member(0), percent: 50 };
         assert_eq!(does("scale_harm", json!([{ "by": "Foes", "on": 0, "percent": 50 }])), Ok(Action::ScaleHarm(half)));
         assert_eq!(does("harm", json!(["by", 12.6])), Ok(Action::Harm { whom: Fighter::By, hp: 13 }));
+        assert!(matches!(does("scale_pace", json!([{ "percent": 50 }])), Ok(Action::ScalePace(_))));
         assert!(matches!(does("scale_healing", json!([{ "percent": 50 }])), Ok(Action::ScaleHealing(_))));
         assert_eq!(does("walkers", json!([{}])), Ok(Action::Walkers(Walkers { count: 16, ..Walkers::default() })));
         let pen = json!({ "x": 0, "y": 0 });

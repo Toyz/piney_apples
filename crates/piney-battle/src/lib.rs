@@ -22,6 +22,7 @@ pub mod harm;
 pub mod heal;
 pub mod marker;
 pub mod might;
+pub mod pace;
 pub mod param;
 pub mod party;
 pub mod rand;

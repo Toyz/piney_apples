@@ -274,6 +274,7 @@ each one a function, or its tests do not build):
 | `Part(id)` | any hook | out of it (`ccParty::DelMember`); in a field the body stays where it is, as when the scripts do it |
 | `Unharmed { member, on }` | any hook | kept at the most HP and SP after every frame, and got up by the game's revival where one frame's blows were more (`World::keep_well`, the console's `god` for the whole party). Until it is taken back or the rule is off; not in the save |
 | `ScaleHarm(share)` | any hook | what one side does to the other is so many per cent of what the game says, from 0 to 1,000 ([blows.md](blows.md#how-much-harm-is-done)). Until the rule says otherwise of the same two or is off; not in the save |
+| `ScalePace(pace)` | any hook | the plain attacks of one side, or of one character, are played at so many per cent of the game's speed, from 25 to 400 ([blows.md](blows.md#how-fast-it-is-swung)). Until the rule says otherwise of the same ones or is off |
 | `ScaleHealing(share)` | any hook | likewise what is healed, by whose doing it is, who gets it, where it is from and whether it is HP or SP ([healing.md](healing.md#how-much-is-healed)) |
 | `CarryLimit(limit)` | any hook | nobody is given more of an item than this, or of a category's each or all together ([carrying.md](carrying.md)). Until the rule says otherwise of the same goods and the same one, or is off; not in the save |
 | `Harm { whom, hp }` | `BlowLanded` | `EntryAffect` 1 of so much on the one whose blow it was or the one it met, by the other |

@@ -19,6 +19,7 @@ use crate::enemy::weapon::WeaponAt;
 use crate::event::{Event, Events, Who};
 use crate::geom::*;
 use crate::heal::rested;
+use crate::pace;
 use crate::param::{SkillParam, cond, ty};
 use crate::rand::Rng;
 use crate::rules::BattleCx;
@@ -1124,6 +1125,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             let step = self.clip_step(me);
             (step, step)
         };
+        let swung = |step| if self.en(me).act_num == act::ATTACK { pace::step(self.ai.scene, me, step) } else { step };
+        let (step, second) = (swung(step), swung(second));
         let frame = self.w.anim_frame(me, AnmSlot::Main);
         self.e(me).frame_num = frame;
         let ended = self.w.anim_forward(me, AnmSlot::Main, step);
