@@ -10,6 +10,7 @@ pub use piney_events::Source;
 use serde::de::{self, Deserializer, Visitor, value};
 use serde::{Deserialize, Serialize};
 
+use crate::healing::{Origin, Pool};
 use crate::mail::MailId;
 use crate::put::Point;
 
@@ -113,6 +114,8 @@ hooks! {
     FightBegan,
     FightEnded,
     BlowLanded,
+    SkillUsed,
+    Healed,
     MemberFell,
     MemberRevived,
     FoeMet,
@@ -865,6 +868,44 @@ pub struct BlowLanded {
     /// The HP it found, and the most they can have.
     pub hp: i32,
     pub max_hp: i32,
+    pub at: Option<Place>,
+}
+
+/// Someone in a fight begins a skill of their own, an art or a spell: not a
+/// plain blow, an item's nor a Data Drain. Told at the end of the frame,
+/// before the blows of it. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillUsed {
+    pub by: Target,
+    /// Whom it is aimed at; None where it is at nobody.
+    pub on: Option<Target>,
+    pub skill: i32,
+    /// The page of the Skills menu it is on.
+    pub page: SkillPage,
+    /// Whether it gives HP back.
+    pub heals: bool,
+    /// The SP it takes.
+    pub cost: i32,
+    pub at: Option<Place>,
+}
+
+/// Someone has been given HP or SP, by a skill, an item or a blow of their
+/// own; told at the end of the frame, in order, after its blows. Not what a
+/// rule did itself, nor the SP that comes back by itself. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Healed {
+    /// Whose doing it was: they themselves, for a regeneration.
+    pub by: Option<Target>,
+    pub on: Target,
+    pub from: Origin,
+    /// The skill it was by, an item's too.
+    pub skill: Option<i32>,
+    pub pool: Pool,
+    /// The number the game shows.
+    pub amount: i32,
+    /// The HP or the SP it found, and the most they can have.
+    pub had: i32,
+    pub most: i32,
     pub at: Option<Place>,
 }
 

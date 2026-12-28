@@ -13,9 +13,9 @@ use super::deeds::MOST;
 /// `EntryAffect`'s kind for a blow.
 const DAMAGE: i16 = 1;
 /// How much of the game's harm there can be, in percent.
-const SHARES: [i32; 2] = [0, 1000];
+pub(super) const SHARES: [i32; 2] = [0, 1000];
 
-fn side(s: Side) -> harm::Side {
+pub(super) fn side(s: Side) -> harm::Side {
     match s {
         Side::Any => harm::Side::Any,
         Side::Party => harm::Side::Party,

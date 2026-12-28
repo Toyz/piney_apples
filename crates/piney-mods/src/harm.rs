@@ -21,17 +21,18 @@ struct Given {
     percent: Near,
 }
 
-/// A character's number, one of the names, or nothing for anybody.
-fn side(field: &str, given: Value) -> Result<Side, Error> {
+/// A character's number, one of the names, or nothing for anybody; a poison's
+/// where it may be one.
+pub(crate) fn side(field: &str, given: Value, may_poison: bool) -> Result<Side, Error> {
     match given {
         Value::Null => Ok(Side::Any),
         Value::Number(_) => serde_json::from_value(given).map(|n: Near| Side::Member(n.0)),
         given => match given.as_str() {
             Some("Party") => Ok(Side::Party),
             Some("Foes") => Ok(Side::Foes),
-            Some("Poison") if field == "by" => Ok(Side::Poison),
+            Some("Poison") if may_poison => Ok(Side::Poison),
             _ => {
-                let poison = if field == "by" { ", \"Poison\"" } else { "" };
+                let poison = if may_poison { ", \"Poison\"" } else { "" };
                 let known = format!("\"Party\", \"Foes\"{poison} or a character's number");
                 Err(Error::custom(format!("`{field}` is {given}: it is {known}")))
             }
@@ -39,13 +40,18 @@ fn side(field: &str, given: Value) -> Result<Side, Error> {
     }
 }
 
-pub(crate) fn scale(given: Value) -> Result<Action, Error> {
-    let (g,): (Given,) = serde_json::from_value(given)?;
-    let percent = g.percent.0;
+pub(crate) fn percent(given: Near) -> Result<i32, Error> {
+    let percent = given.0;
     if !(0..=MOST).contains(&percent) {
         return Err(Error::custom(format!("{percent} per cent: it is 0 to {MOST}")));
     }
-    Ok(Action::ScaleHarm(Share { by: side("by", g.by)?, on: side("on", g.on)?, percent }))
+    Ok(percent)
+}
+
+pub(crate) fn scale(given: Value) -> Result<Action, Error> {
+    let (g,): (Given,) = serde_json::from_value(given)?;
+    let (by, on) = (side("by", g.by, true)?, side("on", g.on, false)?);
+    Ok(Action::ScaleHarm(Share { by, on, percent: percent(g.percent)? }))
 }
 
 pub(crate) fn harm(given: Value) -> Result<Action, Error> {

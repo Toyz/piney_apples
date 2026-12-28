@@ -1657,6 +1657,7 @@ pub fn calc_real(cx: &mut Cx, me: usize, flag: i32) {
 /// `CheckSpRegeneSpeed()` (0x0059f380) is asked at the natural SP.
 pub fn condition_time_count(cx: &mut Cx, me: usize) {
     use crate::chara::cmod;
+    use crate::heal::rested;
     let env = *cx.env;
     let ch = &mut cx.scene.chars[me];
     if let Some((temp, time)) = ch.temp_time_mut() {
@@ -1721,13 +1722,15 @@ pub fn condition_time_count(cx: &mut Cx, me: usize) {
                 (false, false) => 33,
             };
             if tick {
-                c.sp = c.sp.wrapping_add(at_least_1(max_sp / div));
+                let sp = at_least_1(max_sp / div);
+                c.sp = c.sp.wrapping_add(rested(&cx.scene.care, c, sp));
             }
             if c.sp > c.max_sp {
                 c.sp = c.max_sp;
             }
         } else if tick {
-            c.sp = c.sp.wrapping_add(at_least_1(max_sp / 50));
+            let sp = at_least_1(max_sp / 50);
+            c.sp = c.sp.wrapping_add(rested(&cx.scene.care, c, sp));
             if c.sp > c.max_sp {
                 c.sp = c.max_sp;
             }

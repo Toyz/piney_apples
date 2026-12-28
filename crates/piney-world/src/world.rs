@@ -49,6 +49,7 @@ mod char_id;
 mod deeds;
 mod encounters;
 mod harm;
+mod healing;
 mod lights;
 pub mod people;
 mod ride;

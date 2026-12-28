@@ -20,7 +20,9 @@ use crate::boss::{
 };
 use crate::boss::{Part, Parts};
 use crate::geom::{self, HALF_PI, NEG_HALF_PI, ONE, PI, V4, get_dirc, rand_f, wrap_hi, wrap_lo};
+use crate::heal;
 use crate::param::cond;
+use crate::rules::affect::Affect;
 use crate::rules::item;
 use crate::rules::skill::SkillCall;
 
@@ -1641,10 +1643,16 @@ fn self_affects(b: &mut BossBase, x: &mut Second, cx: &mut Cx, from: usize, targ
             cx.scene.chars[me].cond[cond::HOLD] = 1;
             continue;
         }
+        // Not the game's: as the rules have it.
+        let mut given = Affect { by, kind, p };
+        let healing = heal::given(cx.scene, me, cx.t.volume.first(), &mut given);
+        if let Some(told) = &mut cx.scene.care.healings {
+            told.extend(healing);
+        }
         let a = &mut cx.scene.chars[me].affect;
         a.person = by;
         a.ty = kind;
-        a.param = p;
+        a.param = given.p;
         affect(b, x, cx);
     }
 }

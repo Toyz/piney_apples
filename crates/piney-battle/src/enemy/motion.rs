@@ -18,6 +18,7 @@ use crate::enemy::blocks::InfoRef;
 use crate::enemy::weapon::WeaponAt;
 use crate::event::{Event, Events, Who};
 use crate::geom::*;
+use crate::heal::rested;
 use crate::param::{SkillParam, cond, ty};
 use crate::rand::Rng;
 use crate::rules::BattleCx;
@@ -3418,7 +3419,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         }
         let ch = &mut self.ai.scene.chars[me];
         if ch.cond[cond::CURSE] == 0 && self.env.count.is_multiple_of(60) {
-            ch.sp = ch.sp.wrapping_add(at_least_1(i32::from(ch.max_sp) / 50));
+            let sp = at_least_1(i32::from(ch.max_sp) / 50);
+            ch.sp = ch.sp.wrapping_add(rested(&self.ai.scene.care, ch, sp));
             if ch.sp > ch.max_sp {
                 ch.sp = ch.max_sp;
             }

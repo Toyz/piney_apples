@@ -6487,6 +6487,7 @@ mod figures;
 /// The blows of a fight told to a rule, and how much harm it has them do.
 mod blows;
 mod happened;
+mod healing;
 
 /// What moves Kite's infection, and the rule that limits it.
 mod infection;

@@ -18,6 +18,7 @@ use crate::action::{Action, Note, Way};
 use crate::air::Air;
 use crate::harm::Share;
 use crate::haven::Beside;
+use crate::healing;
 use crate::hook::{
     Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, PartyOrder, Place, SpotEntered, SpotLeft,
 };
@@ -186,6 +187,8 @@ pub struct Book {
     unharmed: BTreeMap<i32, String>,
     /// How much harm is done, and the rule that has it so.
     shares: Vec<(String, Share)>,
+    /// How much healing, likewise.
+    healing: Vec<(String, healing::Share)>,
     /// The air of the place, and the rule that asked for it.
     air: Option<(String, Air)>,
     /// Its music, likewise.
@@ -303,6 +306,7 @@ impl Book {
         self.orders.retain(|(by, _)| on(by));
         self.unharmed.retain(|_, by| on(by));
         self.shares.retain(|(by, _)| on(by));
+        self.healing.retain(|(by, _)| on(by));
         self.air.take_if(|(by, _)| !on(by));
         self.tune.take_if(|(by, _)| !on(by));
         self.cleared.retain(|_, by| on(by));
@@ -376,6 +380,11 @@ impl Book {
     /// How much harm the rules have done ([`Action::ScaleHarm`]).
     pub fn shares(&self) -> impl Iterator<Item = &Share> {
         self.shares.iter().map(|(_, share)| share)
+    }
+
+    /// How much healing ([`Action::ScaleHealing`]).
+    pub fn healing(&self) -> impl Iterator<Item = &healing::Share> {
+        self.healing.iter().map(|(_, share)| share)
     }
 
     /// The place's air as a rule has it ([`Action::Air`]); the default is the
@@ -658,6 +667,10 @@ impl Book {
                         self.shares.retain(|(by, had)| by != m.id || (had.by, had.on) != (s.by, s.on));
                         self.shares.extend((s.percent != 100).then(|| (m.id.to_string(), s)));
                     }
+                    Some(Action::ScaleHealing(s)) => {
+                        self.healing.retain(|(by, had)| by != m.id || !had.is_of(&s));
+                        self.healing.extend((s.percent != 100).then(|| (m.id.to_string(), s)));
+                    }
                     Some(Action::Air(air)) => {
                         self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
                     }
@@ -821,6 +834,7 @@ impl Book {
         self.deeds.clear();
         self.unharmed.clear();
         self.shares.clear();
+        self.healing.clear();
         self.gains.clear();
         self.menus.clear();
         self.orders.clear();

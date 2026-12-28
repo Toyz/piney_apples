@@ -17,6 +17,7 @@ use crate::counters;
 use crate::drawing;
 use crate::foes;
 use crate::harm;
+use crate::healing;
 use crate::menus::{self, Picked};
 use crate::orders::order;
 use crate::placing;
@@ -111,7 +112,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 92] = [
+pub(crate) const FUNCTIONS: [Function; 93] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -130,6 +131,7 @@ pub(crate) const FUNCTIONS: [Function; 92] = [
     Function { name: "scale_foe", takes: 1, place: false, action: foes::scale },
     Function { name: "scale_harm", takes: 1, place: false, action: harm::scale },
     Function { name: "harm", takes: 2, place: false, action: harm::harm },
+    Function { name: "scale_healing", takes: 1, place: false, action: healing::scale },
     Function { name: "air", takes: 1, place: false, action: air::air },
     Function {
         name: "clear_scenery",
@@ -602,6 +604,7 @@ mod tests {
             Action::Scale(_) => "scale_foe",
             Action::ScaleHarm(_) => "scale_harm",
             Action::Harm { .. } => "harm",
+            Action::ScaleHealing(_) => "scale_healing",
             Action::MakeArea(_) => "make_area",
             Action::Foes(_) => "foes",
             Action::Instead(_) => "instead",
@@ -790,6 +793,7 @@ mod tests {
         let half = Share { by: Side::Foes, on: Side::Member(0), percent: 50 };
         assert_eq!(does("scale_harm", json!([{ "by": "Foes", "on": 0, "percent": 50 }])), Ok(Action::ScaleHarm(half)));
         assert_eq!(does("harm", json!(["by", 12.6])), Ok(Action::Harm { whom: Fighter::By, hp: 13 }));
+        assert!(matches!(does("scale_healing", json!([{ "percent": 50 }])), Ok(Action::ScaleHealing(_))));
         let higher = Wish { level: Some(5), ..Wish::default() };
         assert_eq!(does("make_area", json!([{ "level": 5 }])), Ok(Action::MakeArea(higher)));
         assert_eq!(does("foes", json!([[3, 4]])), Ok(Action::Foes(vec![3, 4])));

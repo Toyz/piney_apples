@@ -68,9 +68,12 @@ impl World {
 
     fn heal(&mut self, member: i32, hp: i32, sp: i32) {
         let Some(who) = self.fighter(member).filter(|&w| !self.combat.dead(w)) else { return };
+        // As much as was said, and nothing to tell a rule of.
+        self.combat.scene.harm.own = true;
         for (kind, n) in [(HP, hp), (SP, sp)].into_iter().filter(|g| g.1 > 0) {
             self.entry_affect(who, None, kind, [n.min(MOST) as i16, 0, 0]);
         }
+        self.combat.scene.harm.own = false;
     }
 
     /// `id` into the party whatever the story says. In a Root Town they join

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::air::Air;
 
 use crate::harm::{Fighter, Share};
+use crate::healing;
 use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Icon, Menu, Row};
@@ -269,6 +270,8 @@ pub enum Action {
     /// Any hook: harm is so much of what the game says it is, until the rule
     /// says otherwise of the same two or is off. Of several that fit all count.
     ScaleHarm(Share),
+    /// Any hook: healing is, likewise.
+    ScaleHealing(healing::Share),
     /// Any hook: every foe's Protect is broken for a minute.
     BreakProtects,
     /// Any hook: the party goes there, as soon as the player could open

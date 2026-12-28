@@ -10,10 +10,11 @@ use piney_data::save::{SaveData, bag, by_id, offset};
 use piney_data::store::{Table, has_tables};
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::harm::{Fighter, Side};
+use piney_rules::healing::{Origin, Pool, Share};
 use piney_rules::hook::{
     AreaKey, Arrived, BlowLanded, Button, Carried, Command, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
-    FightEnded, Foe, FoeMet, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Page,
-    PartyOrder, Place, ScreenDrawn, Seen, Stage, Target, Thing,
+    FightEnded, Foe, FoeMet, Healed, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object,
+    Page, PartyOrder, Place, ScreenDrawn, Seen, SkillPage, SkillUsed, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::put::{Might, Powers};
@@ -122,6 +123,7 @@ fn examples() {
                 "supplies",
                 "tougher-foes",
                 "travel-notes",
+                "weary-healing",
                 "white-devil",
                 "woodcutter",
                 "wooden-swords"
@@ -446,6 +448,64 @@ fn thorns_hurt_the_foe_that_hits() {
     assert_eq!(blow(Some(foe()), Target::Member(0), None), []);
     assert_eq!(blow(None, Target::Member(0), Some(31)), []);
     assert_eq!(blow(Some(Target::Member(0)), foe(), Some(31)), []);
+}
+
+/// Each healing spell of the party's leaves the next one weaker, and no other
+/// skill does; what is left goes from the field to its dungeon, and all of it
+/// is there again in another field.
+#[test]
+fn healing_grows_weary() {
+    examples();
+    let mut b = book("weary_healing", &["step 25".into(), "least 40".into()]);
+    let mut save = SaveData::new();
+    let mut left = |hook: &Hook| {
+        assert_eq!(b.hook(Volume::Inf, hook, &mut save), []);
+        let shares: Vec<_> = b.healing().copied().collect();
+        assert!(shares.len() < 2, "{shares:?}");
+        let notes = b.take_notes();
+        (shares.first().map_or(100, |s| s.percent), notes.first().cloned())
+    };
+    let arrived = |at| Hook::Arrived(Arrived { at, from: None, hidden: vec![], bag: vec![] });
+    let used = |by, heals| {
+        let (skill, page) = (if heals { 150 } else { 178 }, SkillPage::Recovery);
+        Hook::SkillUsed(SkillUsed { by, on: None, skill, page, heals, cost: 10, at: None })
+    };
+    let (kite, mia) = (Target::Member(0), Target::Member(1));
+    let foe = Target::Foe { boss: false, row: 6, rule: None, who: None };
+    let note = |n| Some(Note::Text(format!("Healing spells: {n} %")));
+    assert_eq!(left(&arrived(Place::Field { area: AREA })), (100, None));
+    assert_eq!(left(&used(kite.clone(), true)), (100, None), "the first is as in the game");
+    assert_eq!(left(&used(foe, true)), (100, None));
+    assert_eq!(left(&used(kite.clone(), false)), (100, None));
+    assert_eq!(left(&used(mia, true)), (75, note(75)));
+    assert_eq!(left(&arrived(Place::Floor { area: AREA, dungeon: 0, floor: 1 })), (50, None));
+    assert_eq!(left(&used(kite.clone(), true)), (50, note(50)));
+    assert_eq!(left(&used(kite.clone(), true)), (40, note(40)), "never under what is set");
+    let other = AreaKey { words: [1, 2, 3], ..AREA };
+    assert_eq!(left(&arrived(Place::Field { area: other })), (100, None));
+    assert_eq!(left(&used(kite, true)), (100, None));
+    let share = Share { by: Side::Party, on: Side::Any, from: Some(Origin::Spell), pool: None, percent: 40 };
+    assert_ne!(b.healing().next(), Some(&share), "none is left of what was said before");
+}
+
+/// What a healing gives over the most one can have goes to the others.
+#[test]
+fn nothing_of_a_healing_is_spilt() {
+    examples();
+    let given = |party: &[i32], from, pool, had| {
+        let mut b = book("nothing_spilt", &[]);
+        b.party = party.to_vec();
+        let (by, on, at) = (Some(Target::Member(0)), Target::Member(1), None);
+        let healed = Healed { by, on, from, skill: None, pool, amount: 150, had, most: 200, at };
+        assert_eq!(told(&mut b, &Hook::Healed(healed)), []);
+        b.take_deeds()
+    };
+    let heal = |member, hp, sp| Deed::Heal { member, hp, sp };
+    assert_eq!(given(&[0, 1, 4], Origin::Spell, Pool::Hp, 130), [heal(0, 40, 0), heal(4, 40, 0)]);
+    assert_eq!(given(&[0, 1], Origin::Item, Pool::Sp, 130), [heal(0, 0, 80)]);
+    assert_eq!(given(&[0, 1], Origin::Item, Pool::Hp, 50), []);
+    assert_eq!(given(&[0, 1], Origin::Regeneration, Pool::Hp, 190), []);
+    assert_eq!(given(&[1], Origin::Spell, Pool::Hp, 130), []);
 }
 
 /// A bar for each foe in sight, the nearest last and so on top, and none in a

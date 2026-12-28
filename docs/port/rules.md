@@ -179,6 +179,8 @@ All take the mail actions, and those of any hook.
 | `FightBegan` | `FightBegan`: the battle mode comes on (`ccGame::SetInBattle`, which waits 60 frames between two changes) | `party`, Kite and those with him as the frame leaves them (`Member`) |
 | `FightEnded` | `FightEnded`: it goes off, the foes felled or left behind. Not where the party leaves the place in the middle of a fight | `party` |
 | `BlowLanded` | not an event's: `EntryAffect` 1 and 3 as they land, the port's own and a rule's left out, told before the frame's events ([blows.md](blows.md)) | whose blow and whom it met, each a `Target`; whether it was a poison's; the amount, none for a miss; the HP it found |
+| `SkillUsed` | not an event's: `_ccSkillRequest` with a skill that is no plain blow, of a character's own or of a boss's; told as `BlowLanded` is, before it ([healing.md](healing.md)) | whose and at whom, each a `Target`; the skill, its page of the Skills menu, whether it heals, its SP |
+| `Healed` | not an event's: `EntryAffect` 7 to 10 as they land, a rule's own left out, told after the blows | whose doing and who got it, each a `Target`; where from (`Origin`); the skill; HP or SP (`Pool`), how much, what it found and the most there can be |
 | `MemberFell` | `MemberFell`: one of the party, Kite too, goes down (`dead` 2) | who; the foe whose blow it was, none for a poison's or an event's; `party` |
 | `MemberRevived` | `MemberRevived`: one who was down is brought back (`dead` 5) | who; `party` |
 | `FoeMet` | `Fought`: an enemy's entry, a boss's start and each later form's | the foe (`Foe`: a boss or not, its row of `bossTbl` or `enemyTbl`, the rule that has made it and what that calls it, where it is). Takes `Make` and `Scale` |
@@ -265,6 +267,7 @@ each one a function, or its tests do not build):
 | `Part(id)` | any hook | out of it (`ccParty::DelMember`); in a field the body stays where it is, as when the scripts do it |
 | `Unharmed { member, on }` | any hook | kept at the most HP and SP after every frame, and got up by the game's revival where one frame's blows were more (`World::keep_well`, the console's `god` for the whole party). Until it is taken back or the rule is off; not in the save |
 | `ScaleHarm(share)` | any hook | what one side does to the other is so many per cent of what the game says, from 0 to 1,000 ([blows.md](blows.md#how-much-harm-is-done)). Until the rule says otherwise of the same two or is off; not in the save |
+| `ScaleHealing(share)` | any hook | likewise what is healed, by whose doing it is, who gets it, where it is from and whether it is HP or SP ([healing.md](healing.md#how-much-is-healed)) |
 | `Harm { whom, hp }` | `BlowLanded` | `EntryAffect` 1 of so much on the one whose blow it was or the one it met, by the other |
 | `HarmFoes(hp)` | any hook | `EntryAffect` 1 of so much from Kite to every foe standing, 9999 at most |
 | `BreakProtects` | any hook | every foe's `pp` 0 for 1800 frames, with what a breaking hit raises |

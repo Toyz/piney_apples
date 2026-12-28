@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-seven more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-eight more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -83,7 +83,8 @@ reads them), **Desk card** (how far Kite has come, drawn on the desktop:
 piece of armor would change, beside every list that has some:
 [screen.md](screen.md#beside-a-page-of-the-games)), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
-both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Standing orders** (the party
+both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Weary healing** (healing spells that
+each leave the next one weaker, and nothing of a healing lost: [healing.md](healing.md)), **Standing orders** (the party
 told what to do as a fight begins, and to heal: [orders.md](orders.md)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Travel notes** (the areas one has been to, out of
 the START button's menu on the desktop: [menus.md](menus.md#on-the-desktop)), **Last portal** (a stronger foe out of a
@@ -279,6 +280,8 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `fight_began` | the battle mode comes on: a foe is near | `party`, as `chord` has it; `at`, the place |
 | `fight_ended` | it goes off, the foes felled or left behind; not when the party leaves the place in the middle of a fight | `party`, `at` |
 | `blow_landed` | a blow has landed on somebody or missed them, or a poison has taken HP | `by`, whose it was, and `on`, whom it met, as `operate` has its target; `poison`; `amount`, nothing for a miss; `hp`, `max_hp`; `at` ([blows.md](blows.md#a-blow-that-has-landed)) |
+| `skill_used` | someone in a fight begins a skill of their own, an art or a spell: not a plain blow, an item's nor a Data Drain | `by`, whose it is, and `on`, whom it is aimed at, as `operate` has its target; `skill`; `page`, as `skills_listed` has it; `heals`, whether it gives HP back; `cost`, its SP; `at` ([healing.md](healing.md#a-skill-that-is-used)) |
+| `healed` | someone has been given HP or SP, by a spell, an item or a blow of their own | `by`, whose doing it was, and `on`, who got it, as `operate` has its target; `from`, `"Spell"`, `"Item"`, `"Regeneration"`, `"Drain"` or `"Element"`; `skill`, the one it was by; `pool`, `"Hp"` or `"Sp"`; `amount`; `had`, `most`; `at` ([healing.md](healing.md#somebody-has-been-healed)) |
 | `member_fell` | one of the party is down | `member`, 0 for Kite; `by`, the foe whose blow it was, nothing for a poison's or an event's; `party`, `at` |
 | `member_revived` | one of the party who was down is brought back | `member`, `party`, `at` |
 | `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row, rule, who, pos }` ([foes.md](foes.md#how-it-is-told)); `at` |
@@ -427,6 +430,7 @@ the log says so.
 | `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
 | `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
 | `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
+| `scale_healing({ by, on, from, pool, percent })` | anywhere | healing gives so much of what the game says, until told otherwise: `by` and `on` as above, `from` and `pool` as `healed` has them, or `"Time"`, the SP that comes back by itself; each left out for any ([healing.md](healing.md#how-much-is-healed)) |
 | `harm_foes(hp)` | anywhere | every foe here loses so much HP, as by a blow of Kite's: those it fells give what they give |
 | `break_protects()` | anywhere | every foe's Protect is broken for a minute, so that Data Drain takes them |
 | `go_town(n)` | anywhere | the party goes to this Root Town, 0 to 4, as soon as the player could open PERSONAL |

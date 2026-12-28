@@ -21,6 +21,7 @@ pub mod ground;
 pub mod happened;
 pub mod harm;
 pub mod haven;
+pub mod healing;
 pub mod hook;
 pub mod mail;
 pub mod menu;
