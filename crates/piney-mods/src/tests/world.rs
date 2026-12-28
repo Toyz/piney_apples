@@ -130,12 +130,14 @@ fn scarecrow_pays_for_an_answer() {
     let puts = b.take_puts();
     let [(_, Put { what: What::Person(p), .. })] = &puts[..] else { panic!("{puts:?}") };
     assert_eq!((p.name.as_str(), p.model.as_deref()), ("Old Straw", Some("scarecrow")));
-    if has_tables(Volume::Inf) {
-        // As docs/port/people.md has it.
-        let file = vec![json!("battle.npcs.35.entry.file_list.name")];
-        let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
-        assert_eq!((p.look, table.ask(Some(&known()), file)), (35.into(), Ok(json!("CTWIT.CCS"))));
+    if !has_tables(Volume::Inf) {
+        eprintln!("skipped from here on: no tables");
+        return;
     }
+    // As docs/port/people.md has it.
+    let file = vec![json!("battle.npcs.35.entry.file_list.name")];
+    let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
+    assert_eq!((p.look, table.ask(Some(&known()), file)), (35.into(), Ok(json!("CTWIT.CCS"))));
 
     let button = || {
         let target = Target::Person { rule: "scarecrow".into(), who: "straw".into() };
