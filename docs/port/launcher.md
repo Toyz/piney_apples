@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Mods page: app/mods_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800, 827, 838
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800, 827, 838, 841
 ---
 
 # piney-apples, the player's launcher
@@ -650,7 +650,8 @@ There are three parts:
 
 - **Yours**, the mods of the player's mods folder ([mods.md](mods.md)), read as the
   launcher starts, with **Open mods folder** (`piney-apples-data/mods`, made when it is
-  not there) and **Add PCSX2 texture pack**. A mod that could not be loaded says "Not
+  not there), **New mod**, which begins one there and opens its folder
+  ([mods.md](mods.md#a-first-mod)), and **Add PCSX2 texture pack**. A mod that could not be loaded says "Not
   loaded:" and why in place of its line.
 - **Bundled**, the rules the port brings and **Cut scene models**
   ([models.md](models.md#cut-scene-models)).

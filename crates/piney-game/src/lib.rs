@@ -1888,6 +1888,33 @@ impl Make {
     }
 }
 
+/// What there is to do for one who makes a mod, with no disc.
+enum Begun {
+    Mod(String, piney_mods::Language),
+    Names(PathBuf),
+}
+
+impl Begun {
+    /// Done, `mods` the command line's mods folder: what it says.
+    fn done(self, mods: Option<PathBuf>) -> Result<String, String> {
+        match self {
+            Begun::Mod(name, language) => {
+                let dir = mods.or_else(|| Some(piney_data::home::places()?.mods()));
+                let dir = dir.ok_or("there is no folder for mods")?;
+                let of = piney_mods::begin(&dir, &name, language).map_err(|e| format!("{}: {e}", dir.display()))?;
+                Ok(format!("begun: {}", of.display()))
+            }
+            Begun::Names(of) if !of.join(piney_mods::MANIFEST).is_file() => {
+                Err(format!("{}: no {} there", of.display(), piney_mods::MANIFEST))
+            }
+            Begun::Names(of) => {
+                piney_mods::write_names(&of).map_err(|e| format!("{}: {e}", of.display()))?;
+                Ok(format!("written: the names in {}", of.display()))
+            }
+        }
+    }
+}
+
 /// A pad log's first lines: the build, then the gamepads.
 fn log_header(pads: &piney_controls::Pads) -> String {
     format!("{}\n{}", launcher::version(), pads.describe())
@@ -1916,6 +1943,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut pad_log: Option<String> = None;
     let mut mods: Option<PathBuf> = None;
     let mut making: Option<Make> = None;
+    let mut begun: Option<Begun> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -1997,6 +2025,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--export-models" => making = args.next().map(|dir| Make::Models(dir.into())),
             "--export-files" => making = args.next().map(|dir| Make::Files(dir.into())),
             "--make-patches" => making = args.next().map(|of| Make::Patches(of.into())),
+            "--new-mod" => begun = args.next().map(|name| Begun::Mod(name, piney_mods::Language::Lua)),
+            "--new-rhai-mod" => begun = args.next().map(|name| Begun::Mod(name, piney_mods::Language::Rhai)),
+            "--mod-names" => begun = args.next().map(|of| Begun::Names(of.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -2059,6 +2090,12 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!(
                     "--make-patches MOD: for each .ccs in the folder disc of the mod in the folder MOD, a patch to the game's file (.bps) beside it, which is what to hand on, then done"
                 );
+                println!(
+                    "--new-mod NAME: a mod called so begun in the mods folder (--mods DIR another): a manifest, a script in Lua that does a little and the names an editor completes, then done; --new-rhai-mod NAME: its script in Rhai"
+                );
+                println!(
+                    "--mod-names MOD: this version's names for an editor put into the folder MOD of a mod in Lua, then done"
+                );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
                     "--webp OUT.webp [--webp-from F] [--webp-every N] [--webp-quality Q]: the frames from F on (every Nth, lossy at Q, 80) as one animated WebP; runs headless like --shot (--shot OUT.webp does the same); a loose stream with no --frames records once through"
@@ -2080,6 +2117,18 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 return ExitCode::from(2);
             }
         }
+    }
+    if let Some(begun) = begun {
+        return match begun.done(mods) {
+            Ok(said) => {
+                println!("{said}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     // A build of the discs (piney-build): which disc, or the launcher.
     let mut launch: Option<(PathBuf, launcher::Discs)> = None;

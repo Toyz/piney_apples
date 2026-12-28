@@ -65,8 +65,9 @@ to come, in the order it is built. One worklog entry a step.
 8. **Making one.** Done: scripts are read again while the game runs, by the console's
    `mods reload` or by themselves once saved (`mods watch`); what a script prints and
    where it fails is shown in the game's console as it happens, a line can be a
-   warning (`warn`), and a table is printed with what is in it. Next: a mod begun from
-   a template, and the names for an editor's completion.
+   warning (`warn`), and a table is printed with what is in it. A mod is begun from a
+   template (**New mod** on the Mods page, `--new-mod`), and the names for an editor's
+   completion are made from [mods.md](../docs/port/mods.md) itself.
 
 A step of its own beside these, done: **what a button is shown as**
 ([buttons.md](../docs/port/buttons.md)). A mod says, for each button of the pad, that it is

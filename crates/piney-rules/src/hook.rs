@@ -7,6 +7,7 @@
 
 use piney_data::area::plan::Plan;
 pub use piney_events::Source;
+use serde::de::{self, Deserializer, Visitor, value};
 use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
@@ -32,6 +33,13 @@ macro_rules! hooks {
                     $(HookKind::$hook => stringify!($hook),)+
                 })
             }
+
+            /// What its view has in it, by name.
+            pub fn fields(self) -> &'static [&'static str] {
+                match self {
+                    $(HookKind::$hook => fields_of::<$hook>(),)+
+                }
+            }
         }
 
         /// A hook and its view.
@@ -49,6 +57,38 @@ macro_rules! hooks {
             }
         }
     };
+}
+
+/// The names of the fields of `T`, which is what it asks for to be made of.
+fn fields_of<'de, T: Deserialize<'de>>() -> &'static [&'static str] {
+    struct Asked<'a>(&'a mut &'static [&'static str]);
+
+    impl<'de> Deserializer<'de> for Asked<'_> {
+        type Error = value::Error;
+
+        fn deserialize_struct<V: Visitor<'de>>(
+            self,
+            _: &'static str,
+            fields: &'static [&'static str],
+            of: V,
+        ) -> Result<V::Value, value::Error> {
+            *self.0 = fields;
+            self.deserialize_any(of)
+        }
+
+        fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, value::Error> {
+            Err(de::Error::custom("asked, and given nothing"))
+        }
+
+        serde::forward_to_deserialize_any! {
+            bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option unit
+            unit_struct newtype_struct seq tuple tuple_struct map enum identifier ignored_any
+        }
+    }
+
+    let mut fields: &'static [&'static str] = &[];
+    let _ = T::deserialize(Asked(&mut fields));
+    fields
 }
 
 hooks! {

@@ -241,6 +241,7 @@ enum Target {
     RulesReset,
     AddPack,
     OpenMods,
+    NewMod,
     /// The Licenses page: a licence's share, the search box, the list, the
     /// chosen project's source and a piece of its licence.
     LicShare(u8),
@@ -1400,6 +1401,7 @@ impl Launcher {
             Target::AddPack if self.pack_can_be_added() => self.system_dialog(Dialog::TexturePack, cx),
             Target::AddPack => {}
             Target::OpenMods => open_folder(&self.places.mods(), cx),
+            Target::NewMod => self.new_mod(cx),
             Target::Clear(k) if settings_page::is_button(k) => self.bind(k, Value::Button(None)),
             Target::Clear(k) => self.bind(k, Value::Key(None)),
             Target::Reset(_) | Target::ConfirmReset(_) | Target::CancelReset => self.answer_reset(t),

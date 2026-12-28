@@ -154,7 +154,7 @@ impl Launcher {
             Block::Rule(i) => vec![Target::Rule(i)],
             Block::RuleSetting(i, j) => vec![Target::RuleSetting(i, j)],
             // A console's shell has no file manager.
-            Block::ModsPart(Part::Own) if !game_mode() => vec![Target::AddPack, Target::OpenMods],
+            Block::ModsPart(Part::Own) if !game_mode() => vec![Target::AddPack, Target::NewMod, Target::OpenMods],
             _ => vec![],
         }
     }
@@ -244,6 +244,20 @@ impl Launcher {
         let mods = self.places.mods();
         let own = w.of().map(|m| mods.join(&m.folder)).filter(|d| d.is_dir());
         open_folder(&own.unwrap_or(mods), cx);
+    }
+
+    /// A mod begun for the player to write, and its folder opened.
+    pub(super) fn new_mod(&mut self, cx: &mut Context<Self>) {
+        match piney_mods::begin(&self.places.mods(), "My mod", piney_mods::Language::Lua) {
+            Ok(folder) => {
+                let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.note(&format!("mod {name} begun"));
+                let text = format!("{name} is begun in the mods folder. It is here when piney apples starts again.");
+                self.say_of_pack(Tone::Good, text);
+                open_folder(&folder, cx);
+            }
+            Err(e) => self.say_of_pack(Tone::Bad, format!("A mod could not be begun: {e}.")),
+        }
     }
 
     /// `w`'s settings back to their defaults; its switches stay.
@@ -369,7 +383,8 @@ impl Launcher {
             let free = self.pack_can_be_added();
             let pack = self.small_button(Target::AddPack, "Add PCSX2 texture pack", Look::Secondary, free, cx);
             let folder = self.small_button(Target::OpenMods, "Open mods folder", Look::Secondary, true, cx);
-            div().flex().flex_none().gap_2().child(pack).child(folder)
+            let new = self.small_button(Target::NewMod, "New mod", Look::Secondary, true, cx);
+            div().flex().flex_none().gap_2().child(pack).child(new).child(folder)
         });
         div()
             .flex()

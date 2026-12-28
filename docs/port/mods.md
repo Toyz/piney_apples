@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, load_to_show, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840
+covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841
 ---
 
 # Mods
@@ -63,6 +63,13 @@ end
 ```
 
 3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
+
+**Begun for you.** **New mod** on the same page does the first two steps: a folder
+`my-mod` with a manifest and a short script in Lua, every part of them explained, that
+counts the places the player comes to. It opens the folder; change what is in it as
+you like, the name and the rule's `id` first.
+`piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
+`--new-rhai-mod` in its place one in Rhai.
 
 Twenty more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
@@ -519,6 +526,25 @@ screen (`mods watch off` ends it).
 A replay (`--replay`) has the scripts as they are when it begins. A bug report's pad
 log holds the rules' switches and settings, not the mods: send the mod with it.
 
+### In an editor
+
+A mod begun as above in Lua has the port's **names** with it, in `.names/piney.lua`:
+every hook with what its `e` has, every function with what it takes and does, and
+`this`. Open the mod's folder in an editor with the
+[Lua language server](https://luals.github.io) (in Visual Studio Code the extension
+"Lua" by sumneko). It completes them as you type, shows what this page says of each, and
+marks a name that is not there. `.luarc.json` beside it is what the server is told of the
+port's Lua.
+
+- For `e`, a line over the hook says which it is: `---@param e Arrived` over
+  `function arrived(e)`, the hook's name written so.
+- `piney-apples --start 1 -- --mod-names FOLDER` puts the names into the folder of a mod that has none,
+  or those of a later version into one that has.
+- The server knows Lua and not all of Luau: `x = if a then b else c` is marked as a
+  fault there and is none in the game.
+- They are for the editor alone. The game leaves the folder be, as it does every name
+  that begins with a dot, and a mod can be handed round without it.
+
 ## For the port
 
 `crates/piney-mods` is one more host behind `piney_rules::Rule`. `load` reads the
@@ -535,6 +561,8 @@ settings. A mod's rules are registered all or none (`register_all`).
   a script never touches the disk, and an answer changes only when the player has the
   mods read again. **`packed.rs`** unpacks a zip, whole or not at all, nothing outside
   its folder.
+- **`names.rs`** makes the names for an editor from this page's own tables, and asks each
+  hook's view what is in it (`HookKind::fields`); **`begun.rs`** begins a mod.
 - **`again.rs`** reads them again: a mod whose files differ from those in use is made
   whole before its rules take the place of the old in the registry
   (`piney_rules::replace`), so a fault changes nothing. The old scripts stay in memory

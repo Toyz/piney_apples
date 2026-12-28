@@ -1,0 +1,23 @@
+# What this mod is. Everything that can stand in this file, and everything a
+# script can do, is on this page:
+# https://github.com/Toyz/piney_apples/blob/main/docs/port/mods.md
+api = 1
+name = {NAME}
+version = "0.1"
+author = ""
+about = "Counts the places you come to."
+
+# A rule is a script and its settings. The id is one word that no other rule
+# has; a save remembers the rule by it, so do not change it later.
+[[rule]]
+id = "{ID}"
+name = {NAME}
+about = "Counts the places you come to."
+script = "{ID}.{ENDING}"
+
+# A setting has a row on the launcher's Mods page.
+[[rule.setting]]
+name = "say"
+label = "Say it on the screen"
+help = "A line at the right of the screen at every place."
+switch = true
