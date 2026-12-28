@@ -127,6 +127,9 @@ fn the_cut_scenes_models_have_a_switch_each() {
 /// pair. Its own weapon is in no table here.
 #[test]
 fn the_wooden_swords_are_for_both_hands() {
+    if !piney_data::store::has_tables(Volume::Inf) {
+        return;
+    }
     let mut b = book("wooden_swords", &["every_pair on".into()]);
     let hook = Hook::Draw(Draw { stage: Stage::Area });
     let of = |a| match a {
