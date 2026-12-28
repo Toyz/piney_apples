@@ -360,6 +360,7 @@ over, the young one after.
 | 1 Dun Loireag | `DMY_marker34`, `35`, `36` | 5, 10, 20, 30 |
 | 2 | `DMY_marker27`, `26`, `30` | 7, 15, 25, 40 |
 | 3 | `DMY_marker118`, `119`, `120` | 7, 15, 25, 40 |
+| 4, from Mutation on | `DMY_marker01`, `02`, `03` | 7, 15, 25, 40 |
 
 `ccPGuso::ccPGuso` (0x0050ac00, pgbreed.cpp, 0x330 bytes over
 `ccGimmick`) loads the entry's stream (`cdogboda`; `cdogbodb`, the next

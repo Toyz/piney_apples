@@ -312,6 +312,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"`, `"Magic"` or, for a mod's, `"Own"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
 | `towns_listed` | a Chaos Gate's list of the other Root Towns is up, or the gate looks whether it has any, every frame | `here`, the town it stands in; `towns`, those it goes to, from the top; `on_disc`, how many the disc has, by number: 0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine alone, 5 Lia Fail; `ended`, whether this volume's story is over |
 | `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ what = "Town", town, crisis }`, `{ what = "Field", kind, weather, piros }`, `{ what = "Dungeon", kind, piros }` or `{ what = "Story", value }`, a story area; `silent`, whether the disc has none |
+| `grunty_fed` | a young Grunty has eaten, on a ranch of the game's or of a mod's own | `food`, 26 to 41 among the key items, and `count`; what it is by it: `level`, 0 to 3 young and 4 grown up, `grew`, whether that is more than before, and `size`, `smell`, `crooked`, `cruel`, `iq`, `pure`; grown up, its `kind`, 0 to 8, and `runs`, whether the ranch has one of them and it runs away; `ranch`, the mod's own (`rule`, `who`), or nothing; `at` (a place) |
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
@@ -420,6 +421,7 @@ the log says so.
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
 | `walkers{ }` | anywhere | the player characters who walk about this town go over ways of the mod's own, in and out by a gate of its own too, with what it gives them to trade ([walkers.md](walkers.md)); `walkers({})`: nobody does |
+| `ranch{ }` | anywhere | in this town, which has none of the game's, a young Grunty walks about and can be fed until it has grown up ([ranches.md](ranches.md)) |
 | `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
 | `shop{ }` | anywhere | the page the game's shops sell on, with goods and prices of the mod's own; what is bought comes to `menu_answered` ([counters.md](counters.md)) |
 | `trade{ }` | anywhere | the game's Trade pages, each offer for up to three other items; the trade made comes to `menu_answered` ([counters.md](counters.md#trades)) |

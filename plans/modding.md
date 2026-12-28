@@ -104,12 +104,18 @@ Fail as a town to live in ([lia-fail.md](lia-fail.md)), which a mod's own keywor
 town of one's own follow. A tool to do all this with a mouse comes after it
 ([toolset.md](toolset.md)).
 
+Another, done: **mods that know of each other**
+([mods-together.md](../docs/port/mods-together.md)). A script asks which mods are there and
+in what version, calls what another rule offers and gets its answer, whichever of the two
+languages each is in, and sends word that any mod may listen to.
+
+Another, done: **what a town lives by**. Players who walk ways of the mod's own
+([walkers.md](../docs/port/walkers.md)), lamps that light who stands near them
+([spots.md](../docs/port/spots.md)), and a young Grunty to raise
+([ranches.md](../docs/port/ranches.md)).
+
 To come next:
 
-- **Mods that know of each other.** A mod can need another (`needs`) and use its parts
-  (`require("@other/part")`). It cannot ask which mods are there and in what version, call a
-  function another rule offers and get its answer, whichever of the two languages each is in,
-  or send word that any mod may listen to.
 - **What a fork had to change the engine for.** A balance pass should be a mod. Most of one
   can be already: the experience a level takes and a foe gives, more of it for foes felled one
   after another or for a place cleared of its portals, less for going round the same area, a

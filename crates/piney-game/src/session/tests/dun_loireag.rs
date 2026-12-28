@@ -26,7 +26,7 @@ fn disc() -> Option<(PathBuf, Arc<Archive>)> {
     Some((iso, archive))
 }
 
-fn still(buttons: Buttons) -> Raw {
+pub(super) fn still(buttons: Buttons) -> Raw {
     Raw { buttons, analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() }
 }
 
@@ -488,7 +488,7 @@ fn a_dogs_talk_line_draws_the_towns_ccrand() {
 }
 
 /// The young Grunty's state: (code, pos, act, growthNum, dmylevel).
-fn grunties(s: &Session) -> Vec<(i32, [f32; 4], i32, i8, i16)> {
+pub(super) fn grunties(s: &Session) -> Vec<(i32, [f32; 4], i32, i8, i16)> {
     let Stage::Area(w) = &s.stage else { panic!("left the town") };
     if !w.in_town() {
         panic!("left the town")
@@ -503,7 +503,7 @@ fn grunties(s: &Session) -> Vec<(i32, [f32; 4], i32, i8, i16)> {
 /// Kite put 150 south of the Grunty `code`, facing north, until it is the
 /// command target; then the action button, until menu `menu` opens. The
 /// frame count it took.
-fn open_grunty(s: &mut Session, pad: &mut Pad, code: i32, menu: i32) -> Option<u64> {
+pub(super) fn open_grunty(s: &mut Session, pad: &mut Pad, code: i32, menu: i32) -> Option<u64> {
     use piney_event::host::PcCommand;
     for f in 0..600u64 {
         let Stage::Area(w) = &mut s.stage else { panic!("left the town") };
@@ -514,7 +514,8 @@ fn open_grunty(s: &mut Session, pad: &mut Pad, code: i32, menu: i32) -> Option<u
             return Some(f);
         }
         let target = w.world().command_target_id();
-        let b = if target == Some(CharId::Npc(code)) && f.is_multiple_of(4) { Buttons::CROSS } else { Buttons::NONE };
+        let ok = Buttons(u32::from(w.world().state().save.assign_pad_ok()));
+        let b = if target == Some(CharId::Npc(code)) && f.is_multiple_of(4) { ok } else { Buttons::NONE };
         if target != Some(CharId::Npc(code)) {
             let g = town_cast(w.world()).npcs().grunty(code).expect("the Grunty");
             let p = g.core.ch.pos.map(f32::from_bits);
@@ -683,7 +684,7 @@ fn a_grown_grunty_talks_and_trades_as_its_kind() {
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
     state.save.set_u8(offset::LAST_TOWN, 1);
     state.save.set_u8(0x0cfc + 26, 3);
-    let rec = piney_world::grunty::SAVE_GROWTH + 0x18;
+    let rec = piney_data::save::offset::GROWTH + piney_data::save::offset::GROWTH_SIZE;
     state.save.set_i16(rec, 3);
     state.save.set_i16(rec + 2, 28);
     let scene = piney_world::area::Scene::first_log_in(volume_of(&iso), &mut state.save);

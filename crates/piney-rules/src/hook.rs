@@ -103,6 +103,7 @@ hooks! {
     MailSent,
     MailRead,
     MailReplied,
+    GruntyFed,
     Operate,
     Draw,
     ItemNamed,
@@ -1051,6 +1052,39 @@ pub struct SkillsListed {
     pub drained: i32,
 }
 
+/// A young Grunty has eaten, on one of the game's ranches or a rule's own, and
+/// this is what it is by it. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GruntyFed {
+    /// Whose ranch, if it is a rule's.
+    pub ranch: Option<RanchId>,
+    /// The food's number among the key items, 26 to 41, and how many of it.
+    pub food: i32,
+    pub count: i32,
+    /// 0 to 3 young, 4 grown up.
+    pub level: i32,
+    /// Whether it is more than before the meal.
+    pub grew: bool,
+    pub size: i32,
+    pub smell: i32,
+    pub crooked: i32,
+    pub cruel: i32,
+    pub iq: i32,
+    pub pure: i32,
+    /// Grown up: its kind, 0 to 8, in the order of the Grunties' names.
+    pub kind: Option<i32>,
+    /// Grown up into one the ranch has already: it runs away.
+    pub runs: bool,
+    pub at: Option<Place>,
+}
+
+/// A ranch of a rule's own ([`crate::ranch::Ranch`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RanchId {
+    pub rule: String,
+    pub who: String,
+}
+
 /// Kite blows the Grunty Flute in a field where a Grunty he has raised can
 /// come. Kinds are 0 to 8, in the order of the Grunties' names. Actions:
 /// [`crate::Action::AskGrunty`], [`crate::Action::Grunty`].
@@ -1467,7 +1501,7 @@ mod tests {
     #[test]
     fn a_hook_goes_by_its_name_in_small_letters() {
         let names: Vec<String> = HookKind::ALL.iter().map(|k| k.name()).collect();
-        assert_eq!((names[0].as_str(), names[11].as_str()), ("dungeon_entered", "draw"));
+        assert_eq!([HookKind::DungeonEntered, HookKind::Draw].map(HookKind::name), ["dungeon_entered", "draw"]);
         assert!(names.iter().enumerate().all(|(i, n)| !names[..i].contains(n)));
     }
 }

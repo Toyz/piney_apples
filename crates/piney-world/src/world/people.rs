@@ -422,7 +422,7 @@ impl World {
 }
 
 /// The `dirc` of a heading in degrees.
-fn heading(degrees: i32) -> V4 {
+pub(super) fn heading(degrees: i32) -> V4 {
     let turn = (degrees as f32).to_radians();
     [0, 0, turn.sin().atan2(turn.cos()).to_bits(), ONE]
 }

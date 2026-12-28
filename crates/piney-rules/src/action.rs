@@ -15,6 +15,7 @@ use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Icon, Menu, Row};
 use crate::put::{Errand, Might, Monster, Put, Traits, What};
+use crate::ranch::Ranch;
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 use crate::sign::Shown;
@@ -239,6 +240,9 @@ pub enum Action {
     /// Any hook: these walk about the town the player is in, and nobody else
     /// of the game's player characters, until they leave it.
     Walkers(Walkers),
+    /// Any hook: this ranch in the town the player is in, which has none of
+    /// the game's, until they leave it; what lives there is kept.
+    Ranch(Box<Ranch>),
     /// Any hook: so much more experience for this character, 0 Kite. Each
     /// thousand is a level, on their next frame in a field or a dungeon.
     GiveExperience {

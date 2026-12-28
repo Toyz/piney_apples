@@ -28,6 +28,7 @@ pub mod mail;
 pub mod menu;
 mod others;
 pub mod put;
+pub mod ranch;
 pub mod scenery;
 pub mod screen;
 mod setting;

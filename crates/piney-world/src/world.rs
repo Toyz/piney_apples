@@ -52,6 +52,7 @@ mod harm;
 mod healing;
 mod lights;
 pub mod people;
+mod ranch;
 mod ride;
 mod walkers;
 

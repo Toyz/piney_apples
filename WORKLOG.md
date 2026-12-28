@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-863 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 194, save 42, script 119, test 335, tooling 117, ui 203, video 21, volumes 170, world 260. 269 entries still have open questions - [listed below](#still-open).
+864 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 194, save 43, script 120, test 335, tooling 117, ui 203, video 21, volumes 170, world 261. 270 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -875,9 +875,11 @@ The [reference](docs/README.md) says what is true now.
 | 861 | [A place is told as it is made, and what a mod makes of all of it is seen from everywhere](worklog/0861-a-place-is-told-as-it-is-made-and-what-a-mod-makes-of-all.md) | 2026-12-28 | world, render, script |
 | 862 | [Mods that find each other, call each other and send word to each other](worklog/0862-mods-that-find-each-other-call-each-other-and-send-word-to.md) | 2026-12-28 | script |
 | 863 | [Lamps of a mod's own, and the beam that lights Lia Fail](worklog/0863-lamps-of-a-mod-s-own-and-the-beam-that-lights-lia-fail.md) | 2026-12-28 | world, script |
+| 864 | [A ranch of a mod's own](worklog/0864-a-ranch-of-a-mod-s-own.md) | 2026-12-28 | world, script, save |
 
 ## Still open
 
+- [864. A ranch of a mod's own](worklog/0864-a-ranch-of-a-mod-s-own.md) - whether anyone wants the Flag Race on such a ranch, or a mix of kinds that no town of the game has.
 - [863. Lamps of a mod's own, and the beam that lights Lia Fail](worklog/0863-lamps-of-a-mod-s-own-and-the-beam-that-lights-lia-fail.md) - whether a model's own lights (glTF's KHR_lights_punctual) should be read as its lamps, so that they are placed in...
 - [859. Player characters who walk a town of a mod's own, and what they have to trade](worklog/0859-player-characters-who-walk-a-town-of-a-mod-s-own-and-what.md) (2 questions) - whether scripts want lines of their own in the walkers' balloons
 - [857. Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) - whether the loading card should drop its "Server" as well: that is one word for all of them, and the town's name is on...

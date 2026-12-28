@@ -33,6 +33,7 @@ mod packed;
 pub mod patch;
 mod placing;
 mod questions;
+mod ranch;
 mod rhai;
 mod room;
 mod rules;

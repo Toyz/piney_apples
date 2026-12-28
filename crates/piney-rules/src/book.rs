@@ -27,6 +27,7 @@ use crate::hook::{
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Page, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
+use crate::ranch::{Herd, Ranch};
 use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
@@ -123,6 +124,8 @@ pub struct State {
     saved: Json,
     run: Json,
     mails: Vec<PortMail>,
+    /// What lives on its ranches, by its names for them.
+    herds: BTreeMap<String, Herd>,
 }
 
 impl State {
@@ -159,7 +162,7 @@ impl State {
     }
 
     fn is_empty(&self) -> bool {
-        self.saved.is_null() && self.mails.is_empty()
+        self.saved.is_null() && self.mails.is_empty() && self.herds.is_empty()
     }
 
     /// What it keeps with the save and what only while the game runs.
@@ -167,12 +170,12 @@ impl State {
         (self.saved.clone(), self.run.clone())
     }
 
-    pub(crate) fn kept(&self) -> (&Json, &[PortMail]) {
-        (&self.saved, &self.mails)
+    pub(crate) fn kept(&self) -> (&Json, &[PortMail], &BTreeMap<String, Herd>) {
+        (&self.saved, &self.mails, &self.herds)
     }
 
-    pub(crate) fn of_kept(saved: Json, mails: Vec<PortMail>) -> State {
-        State { saved, run: Json::default(), mails }
+    pub(crate) fn of_kept(saved: Json, mails: Vec<PortMail>, herds: BTreeMap<String, Herd>) -> State {
+        State { saved, run: Json::default(), mails, herds }
     }
 }
 
@@ -234,6 +237,8 @@ pub struct Book {
     sent: Vec<Sent>,
     /// Who is to walk about the town, likewise.
     walkers: Option<(String, Walkers)>,
+    /// The ranch that is to be in the town, likewise.
+    ranch: Option<(String, Ranch)>,
     /// The word the rules have sent, told on before the hook is over.
     #[serde(skip)]
     signals: VecDeque<SignalSent>,
@@ -520,6 +525,7 @@ impl Book {
         self.puts.clear();
         self.sent.clear();
         self.walkers = None;
+        self.ranch = None;
         self.stands.clear();
         self.people.clear();
         self.place = None;
@@ -557,6 +563,28 @@ impl Book {
     /// rule that asked last.
     pub fn take_walkers(&mut self) -> Option<(String, Walkers)> {
         self.walkers.take()
+    }
+
+    /// The ranch the rules have asked for since the last call, with the rule
+    /// that asked last.
+    pub fn take_ranch(&mut self) -> Option<(String, Ranch)> {
+        self.ranch.take()
+    }
+
+    /// What lives on the ranch rule `id` calls `who`.
+    pub fn herd(&self, id: &str, who: &str) -> Option<&Herd> {
+        self.state(id)?.herds.get(who)
+    }
+
+    pub fn keep_herd(&mut self, id: &str, who: &str, herd: Herd) {
+        self.state_mut(id).herds.insert(who.to_string(), herd);
+    }
+
+    /// The grown Grunties of the rules' ranches the Flute calls on `server`, by
+    /// their kinds.
+    pub fn grown_on(&self, server: i32) -> impl Iterator<Item = i32> {
+        let on = self.states.iter().filter(|(id, _)| self.is_on(id));
+        on.flat_map(|(_, s)| s.herds.values()).filter(move |h| h.server == server).flat_map(|h| h.kinds())
     }
 
     /// The circle rule `by` calls `who`.
@@ -851,6 +879,7 @@ impl Book {
                 self.sent.push(Sent { by: rule.to_string(), who, errand });
             }
             Some(Action::Walkers(all)) => self.walkers = Some((rule.to_string(), all)),
+            Some(Action::Ranch(ranch)) => self.ranch = Some((rule.to_string(), *ranch)),
             Some(Action::Send { who, .. }) => tracing::warn!("rule {rule}: {who} is sent too often"),
             Some(Action::Menu(menu)) => self.ask(Asked { by: rule.to_string(), menu }),
             // At a chord it is a use, for the port to ask about.
@@ -962,6 +991,7 @@ impl Book {
         self.puts.clear();
         self.sent.clear();
         self.walkers = None;
+        self.ranch = None;
         self.way = None;
     }
 

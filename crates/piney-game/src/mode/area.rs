@@ -902,6 +902,7 @@ impl AreaMode {
                 food_num: g.food_num,
                 chat_flag: g.chat_flag,
                 food_mode: g.food_mode,
+                own: g.own,
             }),
             // ccSpcManager.registry[registryNum]: PartyInMenu calls a member
             // only while fewer than five are loaded or when it is one of
@@ -1542,7 +1543,7 @@ impl AreaMode {
                 E::ChatClose => self.ui.close_chat(),
                 // Carried out by the world (its line as NpcEvent::Line, the
                 // listener as Show::Ear); off the lists (its own flag).
-                E::Chat(_) | E::Ear(_) | E::Player { .. } | E::Dropped | E::Debug(_) => {}
+                E::Chat(_) | E::Ear(_) | E::Player { .. } | E::Dropped | E::Debug(_) | E::Fed(_) => {}
             }
         }
     }

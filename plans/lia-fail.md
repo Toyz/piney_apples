@@ -42,9 +42,9 @@ One worklog entry a step.
 
    People who say something and trade, players who come and go by the gate over ways of the
    town's own ([walkers.md](../docs/port/walkers.md)), and areas behind the new keywords.
-   In the east a **ranch** with a stable and paddocks: a young Grunty to raise, as in Dun
-   Loireag. The save has five growth records (`+0x2194`), one a town, and Lia Fail is the
-   sixth: its own has to be kept beside the save, as a rule's state is.
+   In the east a **ranch** with a stable and paddocks: a young Grunty to raise, as in Net
+   Slum ([ranches.md](../docs/port/ranches.md)). What becomes of it is kept beside the save,
+   whose five growth records (`+0x2194`) are the other towns'.
 
    The **moon** is a flat card of the disc's, 1,200 to each side and close behind the summit,
    which shows from there and from the new south. It gets a body: a ball of rock with real

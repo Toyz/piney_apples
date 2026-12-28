@@ -35,10 +35,20 @@ impl World {
     }
 
     /// `ccPgAdultCheck(game.server, k)` for the three pens: the kind of the
-    /// grown Grunty the flute can call from each, None for none.
+    /// grown Grunty the flute can call from each, None for none; and where a
+    /// pen is empty one from a rule's ranch, which is not the game's.
     pub fn pg_adult(&self) -> [Option<i32>; 3] {
-        let server = self.carry.scene.server;
-        std::array::from_fn(|k| Some(ride::adult_check(&self.carry.state.save, server, k as i32)).filter(|&n| n >= 0))
+        let (server, state) = (self.carry.scene.server, &self.carry.state);
+        let mut pens =
+            std::array::from_fn(|k| Some(ride::adult_check(&state.save, server, k as i32)).filter(|&n| n >= 0));
+        for kind in state.rules.grown_on(server) {
+            if !pens.contains(&Some(kind))
+                && let Some(pen) = pens.iter_mut().find(|pen| pen.is_none())
+            {
+                *pen = Some(kind);
+            }
+        }
+        pens
     }
 
     /// `ccPuccigusoStart(kind)`'s first slice (gcmn 0x005109c0): nothing

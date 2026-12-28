@@ -1,11 +1,12 @@
 //! The rules' sidecar beside a card's slot file: `dhdataNN.rules`, JSON,
 //! the blake3 hash of the slot file it was written beside and each rule's
-//! saved state and mails by id, and what Elf's Haven has beside the save
-//! ([`crate::haven`]). One file per slot for every rule: one hash check, one
-//! file for an import, a backup, the save editor and its undo to carry. A load takes it only when the hash is the slot's, so a slot
-//! written since by anything else (another program, a copy of the slot
-//! alone) is not given another save's rules. 0.1.13 wrote the no-cheese
-//! mode's own, `dhdataNN.nocheese`: read still, migrated on the next save.
+//! saved state, mails and ranches by id, and what Elf's Haven has beside the
+//! save ([`crate::haven`]). One file per slot for every rule: one hash check,
+//! one file for an import, a backup, the save editor and its undo to carry. A
+//! load takes it only when the hash is the slot's, so a slot written since by
+//! anything else (another program, a copy of the slot alone) is not given
+//! another save's rules. 0.1.13 wrote the no-cheese mode's own,
+//! `dhdataNN.nocheese`: read still, migrated on the next save.
 
 use std::collections::BTreeMap;
 
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::book::{Json, State};
 use crate::haven::Beside;
 use crate::mail::PortMail;
+use crate::ranch::Herd;
 
 /// The sidecar's extension.
 pub const EXT: &str = "rules";
@@ -56,6 +58,8 @@ struct Kept {
     saved: serde_json::Value,
     #[serde(default)]
     mails: Vec<PortMail>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    herds: BTreeMap<String, Herd>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -85,8 +89,8 @@ pub fn write(kept: &BTreeMap<&str, &State>, haven: &Beside, slot: &[u8]) -> Vec<
     let rules = kept
         .iter()
         .map(|(id, s)| {
-            let (saved, mails) = s.kept();
-            (id.to_string(), Kept { saved: saved.value(), mails: mails.to_vec() })
+            let (saved, mails, herds) = s.kept();
+            (id.to_string(), Kept { saved: saved.value(), mails: mails.to_vec(), herds: herds.clone() })
         })
         .collect();
     pretty(&File { format: FORMAT, slot: hash(slot), rules, haven: haven.clone() })
@@ -111,7 +115,7 @@ pub fn read(side: &Side, slot: &[u8]) -> Option<Read> {
                 states: f
                     .rules
                     .into_iter()
-                    .map(|(id, k)| (id, State::of_kept(Json::of_value(&k.saved), k.mails)))
+                    .map(|(id, k)| (id, State::of_kept(Json::of_value(&k.saved), k.mails, k.herds)))
                     .collect(),
                 beside: f.haven,
                 no_cheese: None,

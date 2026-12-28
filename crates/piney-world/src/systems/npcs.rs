@@ -183,6 +183,8 @@ pub struct Npcs {
     grunty_tables: Option<piney_data::keyed::Keyed<grunty::Tables>>,
     /// What the list's tasks asked since the last take, by NPC, in order.
     events: Vec<(i32, NpcEvent)>,
+    /// Not the game's: what the Grunties among them have eaten, for the rules.
+    meals: Vec<(i32, grunty::Meal)>,
 }
 
 /// What making a town's NPCs takes: the disc's files, the character list
@@ -321,6 +323,22 @@ impl Npcs {
         }
     }
 
+    /// The Grunties of a rule's ranch off the list at once.
+    pub(crate) fn drop_ranch(&mut self, hits: &mut Hits) {
+        self.list.retain_mut(|n| {
+            let Npc::Grunty(g) = n else { return true };
+            if g.own.is_some() {
+                hits.set_hit_sw(&mut g.core.ch.hit, false);
+            }
+            g.own.is_none()
+        });
+    }
+
+    /// The meals since the last take, each with who had it.
+    pub(crate) fn take_meals(&mut self) -> Vec<(i32, grunty::Meal)> {
+        std::mem::take(&mut self.meals)
+    }
+
     /// The Grunty named `id`.
     pub fn grunty(&self, id: i32) -> Option<&Grunty> {
         self.grunties().find(|g| g.core.id() == id)
@@ -446,6 +464,7 @@ impl Npcs {
                 GruntyEvent::Player { pos, dirc_z } => put = Some((pos, dirc_z)),
                 GruntyEvent::Ear(ear) => self.events.push((id, NpcEvent::Ear(ear))),
                 GruntyEvent::Debug(_) => {}
+                GruntyEvent::Fed(meal) => self.meals.push((id, meal)),
                 GruntyEvent::Chat(k) => {
                     let text = self.grunty_tables.as_ref().and_then(|t| t.chat.get(k).cloned()).unwrap_or_default();
                     self.events.push((id, NpcEvent::Line(text)));

@@ -6604,6 +6604,7 @@ mod npc_list;
 /// Issue #62: every town's Grunty ranch plays the breeder's tune.
 mod ranch_music;
 
+mod ranch;
 /// Kite walked through a town round its walls and people.
 mod town_walk;
 mod walkers;

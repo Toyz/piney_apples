@@ -23,6 +23,7 @@ use crate::menus::{self, Picked};
 use crate::orders::order;
 use crate::placing;
 use crate::questions::Known;
+use crate::ranch;
 use crate::room::Room;
 use crate::rules;
 use crate::signs;
@@ -127,7 +128,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 96] = [
+pub(crate) const FUNCTIONS: [Function; 97] = [
     Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
@@ -143,6 +144,7 @@ pub(crate) const FUNCTIONS: [Function; 96] = [
     Function { name: "run_to", takes: 2, place: false, action: placing::run },
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
     Function { name: "walkers", takes: 1, place: false, action: walkers::walkers },
+    Function { name: "ranch", takes: 1, place: false, action: ranch::ranch },
     Function { name: "bring", takes: 1, place: false, action: foes::bring },
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
     Function { name: "scale_foe", takes: 1, place: false, action: foes::scale },
@@ -626,6 +628,7 @@ mod tests {
             Action::ScaleHealing(_) => "scale_healing",
             Action::CarryLimit(_) => "carry_limit",
             Action::Walkers(_) => "walkers",
+            Action::Ranch(_) => "ranch",
             Action::Signal { .. } => "signal",
             Action::MakeArea(_) => "make_area",
             Action::Foes(_) => "foes",
@@ -824,6 +827,9 @@ mod tests {
         assert_eq!(does("harm", json!(["by", 12.6])), Ok(Action::Harm { whom: Fighter::By, hp: 13 }));
         assert!(matches!(does("scale_healing", json!([{ "percent": 50 }])), Ok(Action::ScaleHealing(_))));
         assert_eq!(does("walkers", json!([{}])), Ok(Action::Walkers(Walkers { count: 16, ..Walkers::default() })));
+        let pen = json!({ "x": 0, "y": 0 });
+        let ranch = json!([{ "route": [pen, pen], "stalls": [pen, pen, pen], "feeding": pen }]);
+        assert!(matches!(does("ranch", ranch), Ok(Action::Ranch(_))));
         assert!(matches!(does("carry_limit", json!([{ "cat": 10, "most": 5 }])), Ok(Action::CarryLimit(_))));
         let higher = Wish { level: Some(5), ..Wish::default() };
         assert_eq!(does("make_area", json!([{ "level": 5 }])), Ok(Action::MakeArea(higher)));
