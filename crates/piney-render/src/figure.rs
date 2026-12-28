@@ -140,6 +140,9 @@ pub(crate) struct Fit(Vec<Option<Moved>>);
 enum Moved {
     /// By this node, in whose space its own is so.
     Node(usize, Mat4),
+    /// As by this node, but its joint is where the figure has it on the bone
+    /// it is on.
+    Turned(usize, Mat4),
     /// By the model itself: a rigid one's own place.
     Whole,
 }
@@ -263,10 +266,33 @@ impl Figure {
             Some((place, file.scene.parent.get(&o).copied().filter(|&p| p != 0)?))
         };
         let own = |i: usize| Some((self.bones[i].place, self.bones[i].on?));
+        // What its hands, feet and head are on is where the body's is, for what
+        // they hold, touch and wear. All else hangs on it as on its own
+        // skeleton: the ears of the finer Mia are lower on her head.
+        let mut reach = HashSet::new();
+        for i in (0..self.bones.len()).filter(|&i| REACH.iter().any(|end| joint(&self.bones[i].name).ends_with(end))) {
+            let mut at = Some(i);
+            while let Some(i) = at.filter(|&i| reach.insert(i)) {
+                at = self.bones[i].on;
+            }
+        }
+        // Its toes are on the ground where the body's are, and its ankle as far
+        // over them as its own shoe has it: the finer Kite's is lower.
+        let ankle = |i: usize| -> Option<Vec3> {
+            let toes = self.bones.iter().find(|b| b.on == Some(i) && joint(&b.name).ends_with("toe0"))?;
+            let theirs = game(nodes[node_of(toes)?])?.0;
+            Some((theirs.w_axis - toes.place.w_axis).truncate())
+        };
         let node = |(i, b): (usize, &Bone)| {
             let k = node_of(b)?;
             // The game draws Balmung's wings short and stretches their bones.
-            Some(Moved::Node(k, Mat4::from_scale(size(i, own) / size(nodes[k], game))))
+            let size = Mat4::from_scale(size(i, own) / size(nodes[k], game));
+            let loose = b.on.is_some_and(|on| node_of(&self.bones[on]).is_some()) && !reach.contains(&i);
+            Some(if loose {
+                Moved::Turned(k, size)
+            } else {
+                Moved::Node(k, Mat4::from_translation(ankle(i).unwrap_or_default()) * size)
+            })
         };
         let fit: Vec<_> = self.bones.iter().enumerate().map(node).collect();
         fit.iter().any(Option::is_some).then_some(Fit(fit))
@@ -313,10 +339,15 @@ impl Figure {
     /// the finer Balmung's feathers does with the rows beside it.
     pub(crate) fn moved(&self, whole: Mat4, node: impl Fn(usize) -> Option<Mat4>, fit: &Fit) -> Vec<Mat4> {
         let known = |fit: &Option<Moved>| match fit {
-            Some(Moved::Node(k, own)) => node(*k).unwrap_or(whole) * *own,
+            Some(Moved::Node(k, own) | Moved::Turned(k, own)) => node(*k).unwrap_or(whole) * *own,
             Some(Moved::Whole) | None => whole,
         };
         let mut bones: Vec<Mat4> = fit.0.iter().map(known).collect();
+        for &i in self.order.iter().filter(|&&i| matches!(fit.0[i], Some(Moved::Turned(..)))) {
+            if let Some(on) = self.bones[i].on {
+                bones[i].w_axis = bones[on] * self.bones[i].place.w_axis;
+            }
+        }
         // `whole` may be a screen's, where nothing is as long as it is.
         let back = whole.as_dmat4().inverse();
         for &i in self.order.iter().filter(|&&i| fit.0[i].is_none()) {
@@ -444,6 +475,9 @@ fn like_ours(turns: &mut [Option<Quat>]) {
         turns.iter_mut().flatten().for_each(|t| *t = nearest(*t));
     }
 }
+
+/// The ends of a body that hold, touch and wear something.
+const REACH: [&str; 4] = ["hand", "foot", "toe0", "head"];
 
 /// How far from right angles the bones of our skeleton may be, half of them.
 const OURS: f32 = 3.0 * std::f32::consts::PI / 180.0;

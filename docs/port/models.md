@@ -3,7 +3,7 @@ title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
 covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
-worklog: 825, 828, 829, 830, 831
+worklog: 825, 828, 829, 830, 831, 833
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -243,6 +243,10 @@ game runs (`mod_models off` in its console).
   shares nothing keeps the turn its animations agree on most. The whole is then turned to
   have its thighs side by side and put in the middle: how the root stands is the stance of
   an animation, up to 59 degrees round.
+- A finer body has the playing one's joints down to the hands, the feet and the head, for
+  what those hold, touch and wear. The ankle is as far over the toes as in its own skeleton
+  (Kite's, Balmung's and Helba's are lower), and what hangs loose, ears, hair, belts, wings
+  and fingers, is where it has it, turned as the body's.
 - A finer body has no animation in play to find its rest by. `Figure::shape` writes it as it
   is drawn on the game's body at rest, so that it comes back as exactly that.
 - `piney_render::shape` makes a `Shape` of a body at rest, with the rigid parts on its

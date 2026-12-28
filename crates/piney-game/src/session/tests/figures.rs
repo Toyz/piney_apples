@@ -267,6 +267,49 @@ fn a_model_comes_back_as_it_was() {
     }
 }
 
+/// A finer one's ankle is as far over the ground as its own shoe has it, not
+/// the body's: with that the heels of these two were off the ground, and their
+/// shoes bent down to it. And the ears of the finer Mia begin in her head: on
+/// the body's joints they stood 3.5 cm over it.
+#[test]
+fn the_finer_ones_have_shoes_and_ears_of_their_own() {
+    crate::test_mods::load();
+    for volume in Volume::PLAYED {
+        let Some(iso) = crate::testing::check_disc(volume) else { continue };
+        let mut disc = Iso::open(&iso).unwrap();
+        let archive = Arc::new(Archive::new(disc.read_path("DATA/DATA.BIN").unwrap()).unwrap());
+        let finer = crate::figures::finer(&iso, &archive, volume);
+        let of = |name: &str| &finer.iter().find(|(body, _)| body == name).expect("a finer one").1;
+        // How low what a bone moves alone comes, and how high, in metres.
+        let reach = |shape: &piney_glb::Shape, bone: usize| {
+            let vertices = shape.meshes.iter().flat_map(|m| &m.vertices);
+            let its = vertices.filter(|v| v.on.iter().any(|&(b, much)| b == bone && much > 0.99));
+            let heights: Vec<f32> = its.map(|v| v.place.y).collect();
+            let of = |pick: fn(f32, f32) -> f32| heights.iter().copied().reduce(pick).expect("some of it");
+            [of(f32::min), of(f32::max)]
+        };
+        for name in ["ctu1body", "cbu1body"] {
+            let shape = of(name);
+            for side in ["l", "r"] {
+                let [heel, toes] = ["foot", "toe0"].map(|part| {
+                    let bone = shape.bones.iter().position(|b| b.name.ends_with(&format!(" {side} {part}")));
+                    reach(shape, bone.expect("the bone"))[0]
+                });
+                assert!((heel - toes).abs() < 0.01, "{volume:?} {name} {side}: {heel}, {toes}");
+            }
+        }
+        let mia = of("cbu3body");
+        let head = mia.bones.iter().position(|b| b.name.ends_with(" head")).expect("a head");
+        let on_it = (0..mia.bones.len()).filter(|&i| mia.bones[i].on == Some(head));
+        let ears: Vec<usize> = on_it.filter(|&i| mia.bones[i].name.ends_with(['1', '2'])).collect();
+        assert_eq!(ears.len(), 2);
+        for ear in ears {
+            let ([low, _], [_, top]) = (reach(mia, ear), reach(mia, head));
+            assert!(low < top, "{volume:?} {}: {low} over {top}", mia.bones[ear].name);
+        }
+    }
+}
+
 /// Not a check: the six in a field, each frame as the game has it and with the
 /// mod, to look at. `PINEY_SHOTS` says where to.
 #[test]
