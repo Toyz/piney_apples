@@ -276,18 +276,24 @@ impl Book {
     pub fn configure(&mut self, config: &Config) {
         if self.config != *config {
             self.config = config.clone();
-            let on = |id: &String| crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()));
-            if self.lead.by.take_if(|id| !on(id)).is_some() {
-                self.lead.asked = Some(0);
-            }
-            self.menus.retain(|m| on(&m.by));
-            self.unharmed.retain(|_, by| on(by));
-            self.air.take_if(|(by, _)| !on(by));
-            self.tune.take_if(|(by, _)| !on(by));
-            self.cleared.retain(|_, by| on(by));
-            self.lasting.retain(|(by, _)| on(by));
-            self.signs.retain(|_, (by, _)| on(by));
+            self.rules_replaced();
         }
+    }
+
+    /// Other rules may be in the registry, or on: what holds for one that is
+    /// not any more goes.
+    pub fn rules_replaced(&mut self) {
+        let on = |id: &String| crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()));
+        if self.lead.by.take_if(|id| !on(id)).is_some() {
+            self.lead.asked = Some(0);
+        }
+        self.menus.retain(|m| on(&m.by));
+        self.unharmed.retain(|_, by| on(by));
+        self.air.take_if(|(by, _)| !on(by));
+        self.tune.take_if(|(by, _)| !on(by));
+        self.cleared.retain(|_, by| on(by));
+        self.lasting.retain(|(by, _)| on(by));
+        self.signs.retain(|_, (by, _)| on(by));
     }
 
     /// The gold and the lasting numbers the rules have given since the last

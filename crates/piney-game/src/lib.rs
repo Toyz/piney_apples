@@ -90,7 +90,8 @@ state_load [N]  put the game back as slot N kept it, this run or an earlier one;
 state_slot [N]  choose the save state slot (F6 and F7 step it)
 rewind_to F  put the game back as the rewind kept it after frame F (what letting go of the rewind does, kept in a pad log)
 rules  every rule that may change play: on or off, its settings, what it does
-rule ID [on|off]  a rule on or off for this run (a bundled one's Settings row); rule ID SETTING VALUE sets one of its own";
+rule ID [on|off]  a rule on or off for this run (a bundled one's Settings row); rule ID SETTING VALUE sets one of its own
+mods [reload|watch] [on|off]  for making a mod: reload reads the mods' scripts again while the game runs, watch does so by itself when one is saved";
 
 /// The window's console commands with the settings' live ones.
 fn window_help() -> String {
@@ -198,6 +199,8 @@ struct App {
     mute: bool,
     /// The launcher is up: no volume is playing yet.
     launching: bool,
+    /// Whether the mods' scripts have changed, for `mods watch`.
+    watch: Option<piney_mods::Watch>,
 }
 
 impl App {
@@ -235,6 +238,9 @@ impl App {
         }
         if let Some(&("rule" | "rules")) = w.first() {
             return self.rule_line(line);
+        }
+        if let ["mods", "watch", rest @ ..] = w.as_slice() {
+            return self.watch_mods(rest.first() != Some(&"off"));
         }
         if w.first() == Some(&"import_card") {
             let Some(src) = line.split_once(' ').map(|(_, p)| p.trim()).filter(|p| !p.is_empty()) else {
@@ -319,6 +325,36 @@ impl App {
                 }
                 Err(e) => e.to_string(),
             },
+        }
+    }
+
+    /// The console's `mods watch`: the mods' files looked at from here on,
+    /// or no more.
+    fn watch_mods(&mut self, on: bool) -> String {
+        self.watch = None;
+        if !on {
+            return "mods watch off".into();
+        }
+        match piney_mods::Watch::begin() {
+            Ok(Some(watch)) => {
+                self.watch = Some(watch);
+                "mods watch on: a script is read again when it is saved".into()
+            }
+            Ok(None) => "this run has no mods folder".into(),
+            Err(e) => format!("mods watch: {e}"),
+        }
+    }
+
+    /// The mods read again if one has changed: told in the console and at the
+    /// side of the screen. A replay keeps those it began with.
+    fn see_mods(&mut self) {
+        if self.launching || !self.replay.is_empty() || !self.watch.as_ref().is_some_and(piney_mods::Watch::changed) {
+            return;
+        }
+        let said = self.console_line("mods reload");
+        self.console.say(&said);
+        if let Some(s) = self.mode.session() {
+            s.note(format!("Mods: {said}"));
         }
     }
 
@@ -874,6 +910,7 @@ impl App {
             for n in self.pads.take_notes() {
                 tracing::info!("{n}");
             }
+            self.see_mods();
             for l in logging::take_for_console() {
                 self.console.say(&l);
             }
@@ -2676,6 +2713,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         options,
         mute,
         launching,
+        watch: None,
     };
     app.mode.set_hud(app.hud());
     app.apply_rules();

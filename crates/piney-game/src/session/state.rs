@@ -283,6 +283,7 @@ impl Session {
             rule_lines: _,
             looks: _,
             looks_asked: _,
+            replaced: _,
             sys_frames,
             logos_played,
             settings_path: _,

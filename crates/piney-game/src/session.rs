@@ -128,6 +128,8 @@ pub struct Session {
     /// and rules it was asked for ([`piney_rules::hook::Draw`]).
     looks: piney_render::Looks,
     looks_asked: Option<(piney_rules::hook::Stage, piney_rules::Config)>,
+    /// Not the game's: the mods were read again since the last frame.
+    replaced: bool,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
     /// every frame from power-on. A town's `ccInitRand` draws the walking
     /// PCs' generator that many times, so each arrival has its own PCs.
@@ -322,6 +324,7 @@ impl Session {
             rule_lines: Vec::new(),
             looks: piney_render::Looks::default(),
             looks_asked: None,
+            replaced: false,
             sys_frames: 0,
             logos_played: 0,
             settings_path: None,

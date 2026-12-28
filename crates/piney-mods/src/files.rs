@@ -1,13 +1,14 @@
 //! A mod's own files that its scripts may use: other scripts, and data in
 //! TOML, JSON or plain text. All are read once, as the mod is loaded, so a
-//! script never touches the disk and finds the same ones as long as the
-//! program runs. A file is named from the mod's folder on, with `/` between
+//! script never touches the disk and finds the same ones until the player has
+//! the mods read again. A file is named from the mod's folder on, with `/` between
 //! folders (`lib/words.lua`), one of a mod it needs with that mod's id before
 //! it (`@library/words.lua`).
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+use std::time::SystemTime;
 
 use serde_json::Value;
 
@@ -61,10 +62,34 @@ impl<'a> Found<'a> {
 impl Files {
     /// The files in `dir`, the folder of the mod `id`, which needs `needs`.
     pub fn read(dir: &Path, id: String, needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
-        let mut files = Files { id, own: BTreeMap::new(), needs };
+        let mut own = BTreeMap::new();
         let mut room = ALL;
-        files.folder(dir, "", 0, &mut room)?;
-        Ok(files)
+        walk(dir, "", 0, &mut |full, path| {
+            let size = path.metadata().map_err(|e| fault(&full, e))?.len();
+            room = room.checked_sub(size).filter(|_| size <= LARGEST).ok_or(Fault::Large { file: full.clone() })?;
+            if own.len() == MANY {
+                return Err(Fault::Many(MANY));
+            }
+            let text = std::fs::read_to_string(path).map_err(|e| fault(&full, e))?;
+            own.insert(full, File { text, data: OnceLock::new() });
+            Ok(())
+        })?;
+        Ok(Files { id, own, needs })
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Whether a script would find the same in `other`: the same files, and the
+    /// very ones of the mods needed.
+    pub fn same(&self, other: &Files) -> bool {
+        let one = |((a, x), (b, y)): ((&String, &File), (&String, &File))| a == b && x.text == y.text;
+        self.id == other.id
+            && self.needs.len() == other.needs.len()
+            && self.needs.iter().zip(&other.needs).all(|(a, b)| Arc::ptr_eq(a, b))
+            && self.own.len() == other.own.len()
+            && self.own.iter().zip(&other.own).all(one)
     }
 
     /// Those of the mod `id` that are in the program: `given`, by their names.
@@ -88,37 +113,6 @@ impl Files {
     /// mod's.
     pub fn has_scripts(&self) -> bool {
         self.own.keys().any(|name| ["lua", "luau", "rhai"].contains(&ending(name)))
-    }
-
-    fn folder(&mut self, dir: &Path, under: &str, deep: usize, room: &mut u64) -> Result<(), Fault> {
-        let fault = |file: &str, why| Fault::File { file: file.into(), why };
-        for entry in std::fs::read_dir(dir).map_err(|e| fault(under, e))? {
-            let entry = entry.map_err(|e| fault(under, e))?;
-            // A name that is no text has no script that could write it.
-            let Ok(name) = entry.file_name().into_string() else { continue };
-            if name.starts_with('.') {
-                continue;
-            }
-            let path = entry.path();
-            let full = format!("{under}{name}");
-            if path.is_dir() {
-                if deep < DEEP && !(deep == 0 && OTHERS.contains(&name.as_str())) {
-                    self.folder(&path, &format!("{full}/"), deep + 1, room)?;
-                }
-                continue;
-            }
-            if !ENDINGS.contains(&ending(&name)) {
-                continue;
-            }
-            let size = path.metadata().map_err(|e| fault(&full, e))?.len();
-            *room = room.checked_sub(size).filter(|_| size <= LARGEST).ok_or(Fault::Large { file: full.clone() })?;
-            if self.own.len() == MANY {
-                return Err(Fault::Many(MANY));
-            }
-            let text = std::fs::read_to_string(&path).map_err(|e| fault(&full, e))?;
-            self.own.insert(full, File { text, data: OnceLock::new() });
-        }
-        Ok(())
     }
 
     /// The mod whose file `name` is, as [`Found::name`] has it: this one's or
@@ -157,6 +151,62 @@ impl Files {
         let data = found.file.data.get_or_init(|| parsed(&found.name, &found.file.text));
         data.as_ref().map(|v| (found.name, v)).map_err(String::clone)
     }
+}
+
+fn fault(file: &str, why: std::io::Error) -> Fault {
+    Fault::File { file: file.into(), why }
+}
+
+/// `each` given every file in the mod's folder `dir` that a script may use, by
+/// its name and its path. `under` and `deep` say where in the folder it is.
+fn walk(
+    dir: &Path,
+    under: &str,
+    deep: usize,
+    each: &mut dyn FnMut(String, &Path) -> Result<(), Fault>,
+) -> Result<(), Fault> {
+    for entry in std::fs::read_dir(dir).map_err(|e| fault(under, e))? {
+        let entry = entry.map_err(|e| fault(under, e))?;
+        // A name that is no text has no script that could write it.
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        let full = format!("{under}{name}");
+        if path.is_dir() {
+            if deep < DEEP && !(deep == 0 && OTHERS.contains(&name.as_str())) {
+                walk(&path, &format!("{full}/"), deep + 1, each)?;
+            }
+        } else if ENDINGS.contains(&ending(&name)) {
+            each(full, &path)?;
+        }
+    }
+    Ok(())
+}
+
+/// How large each file is and when it was last written, of the mods folder
+/// `dir`: the packed mods, and what the scripts of the others may use.
+pub(crate) fn stamps(dir: &Path) -> BTreeMap<PathBuf, (u64, Option<SystemTime>)> {
+    let mut all = BTreeMap::new();
+    let mut stamp = |path: &Path| {
+        if let Ok(about) = path.metadata() {
+            all.insert(path.to_path_buf(), (about.len(), about.modified().ok()));
+        }
+    };
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    for path in entries.filter(|e| !e.file_name().as_encoded_bytes().starts_with(b".")).map(|e| e.path()) {
+        if path.is_dir() {
+            // A folder that cannot be read whole counts for what was read.
+            let _ = walk(&path, "", 0, &mut |_, file| {
+                stamp(file);
+                Ok(())
+            });
+        } else {
+            stamp(&path);
+        }
+    }
+    all
 }
 
 fn ending(name: &str) -> &str {

@@ -5,7 +5,7 @@ use super::*;
 use piney_desktop::SaveState;
 use piney_desktop::draw::signs::Signs;
 use piney_rules::hook::{Draw, Stage as DrawStage};
-use piney_rules::{Action, Drawn, Hook, HookKind, Look, Paint};
+use piney_rules::{Action, Drawn, Hook, HookKind, Look, Note, Paint};
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -51,8 +51,12 @@ impl Session {
     /// is told the voice as it starts).
     pub(super) fn configure_states(&mut self) {
         let (c, voice, hands, volume) = (&self.rules, self.options.voice, &self.hands, self.env.volume);
+        let replaced = std::mem::take(&mut self.replaced);
         let set = |s: &mut SaveState| {
             s.rules.configure(c);
+            if replaced {
+                s.rules.rules_replaced();
+            }
             s.rules.settle(&mut s.save);
             s.voice = voice;
             s.signs = Signs::of(&s.rules, hands, volume);
@@ -61,6 +65,7 @@ impl Session {
             Stage::Title(t) => {
                 set(&mut t.state);
                 t.demo.rules_mut().configure(c);
+                t.demo.rules_mut().rules_replaced();
             }
             Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(set),
             Stage::TopPage(t) => t.state_mut().into_iter().for_each(set),
@@ -86,6 +91,20 @@ impl Session {
     /// console's `rule` lines.
     pub fn take_rule_lines(&mut self) -> Vec<String> {
         std::mem::take(&mut self.rule_lines)
+    }
+
+    /// Not the game's: a line at the side of the screen, in The World.
+    pub fn note(&mut self, text: String) {
+        if let Stage::Area(a) = &mut self.stage {
+            a.world_mut().state_mut().rules.write(Note::Text(text));
+        }
+    }
+
+    /// Other rules are in the registry now: every book is to look at them, and
+    /// they are asked anew what they draw.
+    pub(super) fn rules_replaced(&mut self) {
+        self.replaced = true;
+        self.looks_asked = None;
     }
 
     /// Not the game's: the [`Draw`] hook asked at each new stage and when

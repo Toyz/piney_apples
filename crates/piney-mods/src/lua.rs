@@ -16,7 +16,7 @@ use crate::actions::{FUNCTIONS, Noted};
 use crate::files::Files;
 use crate::questions::{Known, QUESTIONS};
 use crate::room::Room;
-use crate::script::{Compiled, Done, STEPS};
+use crate::script::{Compiled, Done, LINE, Print, STEPS};
 
 /// The most memory a rule's interpreter may hold.
 const MEMORY: usize = 16 << 20;
@@ -203,7 +203,7 @@ fn freeze(v: &mlua::Value) -> mlua::Result<()> {
     Ok(())
 }
 
-/// The script's own functions and `print` put beside the libraries, and what
+/// The script's own functions, `print` and `warn` put beside the libraries, and what
 /// it may not have taken out.
 fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
     let globals = lua.globals();
@@ -235,12 +235,80 @@ fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
         globals.raw_set(q.name, ask)?;
     }
     globals.raw_set("coord", lua.create_function(|_, bits: u32| Ok(f32::from_bits(bits)))?)?;
-    let print = lua.create_function(move |_, said: mlua::Variadic<mlua::Value>| {
-        let words = said.iter().map(mlua::Value::to_string).collect::<mlua::Result<Vec<_>>>()?;
-        crate::script::print(rule, &words.join(" "));
-        Ok(())
-    })?;
-    globals.raw_set("print", print)
+    for (name, print) in [("print", Print::Print), ("warn", Print::Warn)] {
+        let call = lua.create_function(move |_, given: mlua::Variadic<mlua::Value>| {
+            let mut said = String::new();
+            for (i, v) in given.iter().enumerate() {
+                said.push_str(if i == 0 { "" } else { " " });
+                match v {
+                    mlua::Value::String(s) => said.push_str(&s.to_string_lossy()),
+                    v => written(v, 0, &mut said)?,
+                }
+            }
+            print.line(rule, &said);
+            Ok(())
+        })?;
+        globals.raw_set(name, call)?;
+    }
+    Ok(())
+}
+
+/// How deep in tables a line goes.
+const SHOWN: usize = 8;
+
+/// `v` as a script would write it at the end of `out`, a table with what is in
+/// it: its list first, then its names in order. It ends where a line does.
+pub(crate) fn written(v: &mlua::Value, deep: usize, out: &mut String) -> mlua::Result<()> {
+    let t = match v {
+        mlua::Value::Table(t) => t,
+        mlua::Value::String(s) => {
+            out.push_str(&format!("{:?}", s.to_string_lossy()));
+            return Ok(());
+        }
+        v => {
+            out.push_str(&v.to_string()?);
+            return Ok(());
+        }
+    };
+    // One that says itself how it is written.
+    if t.metatable().is_some_and(|m| m.contains_key("__tostring").unwrap_or(false)) {
+        out.push_str(&v.to_string()?);
+        return Ok(());
+    }
+    if deep == SHOWN {
+        out.push_str("{ ... }");
+        return Ok(());
+    }
+    let list = t.raw_len();
+    let mut all: Vec<(String, mlua::Value)> = Vec::new();
+    for i in 1..=list.min(LINE) {
+        all.push((String::new(), t.raw_get(i)?));
+    }
+    let mut names = Vec::new();
+    for pair in t.pairs::<mlua::Value, mlua::Value>() {
+        let (key, v) = pair?;
+        if place(&key).is_some_and(|n| (1..=list).contains(&n)) {
+            continue;
+        }
+        let name = match &key {
+            mlua::Value::String(s) => format!("{} = ", s.to_string_lossy()),
+            key => format!("[{}] = ", key.to_string()?),
+        };
+        names.push((name, v));
+    }
+    names.sort_by(|a, b| a.0.cmp(&b.0));
+    all.append(&mut names);
+    let start = out.len();
+    for (name, v) in all {
+        if out.len() > LINE {
+            break;
+        }
+        out.push_str(if out.len() == start { "{ " } else { ", " });
+        out.push_str(&name);
+        written(&v, deep + 1, out)?;
+    }
+    out.push_str(if out.len() == start { "{}" } else { " }" });
+    Ok(())
 }
 
 /// What the script `given` a function that takes so many, as plain values.
@@ -356,18 +424,22 @@ fn number(n: f64) -> Result<Value, String> {
     serde_json::Number::from_f64(n).map(Value::Number).ok_or_else(|| format!("{n} is no number to keep"))
 }
 
+/// Which place of a list a table's key is.
+fn place(key: &mlua::Value) -> Option<usize> {
+    match key {
+        mlua::Value::Integer(n) => usize::try_from(*n).ok(),
+        mlua::Value::Number(n) if n.fract() == 0.0 && *n >= 1.0 => Some(*n as usize),
+        _ => None,
+    }
+}
+
 fn table(t: &Table, deep: usize, room: &mut Room) -> Result<Value, String> {
     let count = t.raw_len();
     let (mut list, mut fields) = (vec![Value::Null; count], Map::new());
     for pair in t.pairs::<mlua::Value, mlua::Value>() {
         let (k, v) = pair.map_err(|e| said(&e))?;
         let v = value(&v, deep + 1, room)?;
-        let place = match &k {
-            mlua::Value::Integer(n) => usize::try_from(*n).ok(),
-            mlua::Value::Number(n) if n.fract() == 0.0 && *n >= 1.0 => Some(*n as usize),
-            _ => None,
-        };
-        match (&k, place) {
+        match (&k, place(&k)) {
             (_, Some(n)) if (1..=count).contains(&n) => list[n - 1] = v,
             (mlua::Value::String(s), _) => {
                 let key = room.text(&s.to_str().map_err(|_| "a key that is not UTF-8")?)?;

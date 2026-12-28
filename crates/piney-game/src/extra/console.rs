@@ -721,6 +721,7 @@ mod tests {
                 "mod_models",
                 "mod_sounds",
                 "mod_textures",
+                "mods",
                 "pad_log",
                 "pads",
                 "picture_shape",

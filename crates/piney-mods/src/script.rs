@@ -18,7 +18,7 @@ use crate::files::Files;
 use crate::manifest::{SaidRule, text_of};
 use crate::questions::Known;
 use crate::view::view;
-use crate::{Fault, Source, lua, rhai};
+use crate::{Fault, SAYS, Source, lua, rhai};
 
 /// How much a call may do before it is stopped: a loop's round or a call in
 /// Lua, an operation in Rhai.
@@ -89,7 +89,7 @@ impl Script {
         let why = short(why, 300);
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         if told.len() < TOLD && told.insert(why.clone()) {
-            tracing::warn!("rule {}: {} at {}: {why}", self.manifest.id, self.file, hook.name());
+            tracing::warn!(target: SAYS, "rule {}: {} at {}: {why}", self.manifest.id, self.file, hook.name());
         }
     }
 }
@@ -150,22 +150,47 @@ impl Rule for Script {
     }
 }
 
-/// The first `most` letters of `s`.
+/// The first `most` letters of `s`, and a sign that there are more.
 fn short(s: &str, most: usize) -> String {
-    s.chars().take(most).collect()
+    match s.char_indices().nth(most) {
+        Some((end, _)) => format!("{} ...", &s[..end]),
+        None => s.into(),
+    }
 }
 
-/// How many lines scripts may print in a run of the program, and how long
-/// one may be.
+/// How many lines scripts may print before the mods are read again, and how
+/// long one may be.
 const PRINTED: u32 = 2000;
-const LINE: usize = 1000;
+pub(crate) const LINE: usize = 2000;
 
-/// What a script prints, in the log.
-pub(crate) fn print(rule: &str, said: &str) {
-    static LINES: AtomicU32 = AtomicU32::new(0);
-    match LINES.fetch_add(1, Ordering::Relaxed) {
-        n if n < PRINTED => tracing::info!("rule {rule} prints: {}", short(said, LINE)),
-        PRINTED => tracing::warn!("the scripts have printed {PRINTED} lines; no more are shown"),
-        _ => {}
+static LINES: AtomicU32 = AtomicU32::new(0);
+
+/// A script's functions for a line in the log.
+#[derive(Clone, Copy)]
+pub(crate) enum Print {
+    Print,
+    Warn,
+}
+
+impl Print {
+    pub(crate) fn line(self, rule: &str, said: &str) {
+        match LINES.fetch_add(1, Ordering::Relaxed) {
+            n if n < PRINTED => {
+                let said = short(said, LINE);
+                match self {
+                    Print::Print => tracing::info!(target: SAYS, "rule {rule}: {said}"),
+                    Print::Warn => tracing::warn!(target: SAYS, "rule {rule}: {said}"),
+                }
+            }
+            PRINTED => {
+                tracing::warn!(target: SAYS, "the scripts have printed {PRINTED} lines; no more are shown");
+            }
+            _ => {}
+        }
     }
+}
+
+/// The scripts may print as many lines again.
+pub(crate) fn print_afresh() {
+    LINES.store(0, Ordering::Relaxed);
 }

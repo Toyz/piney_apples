@@ -6,6 +6,14 @@ use piney_data::save::bag;
 use super::*;
 
 impl Session {
+    /// The mods' scripts read again, the rules in play being the new ones from
+    /// the next frame on.
+    fn mods_reload(&mut self) -> String {
+        let again = piney_mods::reload();
+        self.rules_replaced();
+        again.to_string()
+    }
+
     /// A debug console line ([`crate::extra::console`]).
     pub(super) fn console_line(&mut self, line: &str) -> String {
         use piney_event::ScriptSave;
@@ -45,6 +53,12 @@ impl Session {
         }
         if cmd == "rule" {
             return self.rules.apply_line(line).unwrap_or_else(|e| e.to_string());
+        }
+        if cmd == "mods" {
+            return match w.get(1) {
+                Some(&"reload") => self.mods_reload(),
+                _ => "mods reload or mods watch [on|off]".into(),
+            };
         }
         if cmd == "gate" {
             return self.gate(w.get(1..).unwrap_or_default().join(" ").as_str());

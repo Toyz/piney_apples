@@ -17,7 +17,7 @@ use crate::actions::{self, FUNCTIONS, Noted};
 use crate::files::Files;
 use crate::questions::{Known, QUESTIONS};
 use crate::room::{Room, TEXT, VALUES};
-use crate::script::{Compiled, Done, STEPS};
+use crate::script::{Compiled, Done, Print, STEPS};
 
 /// Rhai goes down into a list in a list by calling itself, and one may be as
 /// deep as it may have elements (`VALUES`): more than the game's own stack
@@ -101,8 +101,9 @@ fn engine(rule: &'static str, files: &Arc<Files>, noted: &Noted) -> Engine {
     e.set_max_array_size(VALUES);
     e.set_max_map_size(VALUES);
     e.set_max_string_size(TEXT);
-    e.on_print(move |said| crate::script::print(rule, said));
-    e.on_debug(move |said, _, _| crate::script::print(rule, said));
+    e.on_print(move |said| Print::Print.line(rule, said));
+    e.on_debug(move |said, _, _| Print::Print.line(rule, said));
+    e.register_fn("warn", move |said: Dynamic| Print::Warn.line(rule, &said.to_string()));
     // The standard `sleep` holds the game up and is one step: here it is a
     // fault. A function given to the engine goes before a package's.
     e.register_fn("sleep", |_: i64| no_wait());

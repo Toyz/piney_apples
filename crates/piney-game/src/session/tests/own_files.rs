@@ -20,7 +20,9 @@ use crate::extra::states::tests as st;
 /// The archive of `iso` with the mod's file in it.
 fn with_the_mod(iso: &Path, v: Volume) -> Archive {
     let dir = Path::new(crate::test_mods::EXAMPLES).join("backwards-gate/disc");
-    let mods = [Mod { folder: "backwards-gate".into(), disc: Disc::read(&dir).unwrap(), ..Mod::default() }];
+    let mut gate = Mod::default();
+    (gate.folder, gate.disc) = ("backwards-gate".into(), Disc::read(&dir).unwrap());
+    let mods = [gate];
     piney_mods::with_versions((*st::archive_of(iso)).clone(), &mods, v)
 }
 

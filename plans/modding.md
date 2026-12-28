@@ -62,10 +62,11 @@ to come, in the order it is built. One worklog entry a step.
    file of `DATA.BIN` can be a mod's own version ([files.md](../docs/port/files.md)): a map, an
    animation, handed on as a patch.
    Still to come here: the cut scenes' files.
-8. **Making one.** Scripts read again while the game runs; a mod begun from a template;
-   the names for an editor's completion. What a script prints and where it fails shown
-   in the game's console as it happens, not in the log alone; a line can be a warning
-   (`print` is always one of information), and a table is printed with what is in it.
+8. **Making one.** Done: scripts are read again while the game runs, by the console's
+   `mods reload` or by themselves once saved (`mods watch`); what a script prints and
+   where it fails is shown in the game's console as it happens, a line can be a
+   warning (`warn`), and a table is printed with what is in it. Next: a mod begun from
+   a template, and the names for an editor's completion.
 
 A step of its own beside these, done: **what a button is shown as**
 ([buttons.md](../docs/port/buttons.md)). A mod says, for each button of the pad, that it is

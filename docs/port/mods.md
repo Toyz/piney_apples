@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840
 ---
 
 # Mods
@@ -157,8 +157,14 @@ a mod: they take what the rule remembers with them.
 A script can do nothing but what is on this page. It cannot open a file, run
 another program, use the network, read the clock or throw dice. One that never
 ends, or fills the memory, is stopped. A call that fails does nothing at all, and
-what the rule remembers stays as it was; why is in the log, once
-(`piney-apples-data/logs`), with the file and the line. `print` writes there too.
+what the rule remembers stays as it was; why is said once, with the file and the
+line, in the game's console (the key above Tab) and in the log
+(`piney-apples-data/logs`).
+
+**`print(...)`** writes a line there too, and **`warn(...)`** one that is marked as a
+warning. Either takes anything: a table is written with what is in it, so
+`print(e)` shows all that a hook tells. Lua takes several things at once, Rhai one.
+A line ends after 2000 letters, and after 2000 lines no more are shown.
 
 ### Lua and Rhai
 
@@ -225,7 +231,7 @@ end
 `require("@words-library/more")`, `read("@words-library/list.toml")`, by the other's
 `id`. So a mod can be nothing but parts for others.
 
-All of these files are read as the game starts, at most 1 MB each, 16 MB and 1000
+All of these files are read as the game starts (and see [Trying one out](#trying-one-out)), at most 1 MB each, 16 MB and 1000
 files to a mod. A file or a folder whose name begins with a dot is left alone.
 
 **To hand a mod to others**, pack its folder as a `.zip`. It goes into the mods folder
@@ -491,11 +497,27 @@ what it remembered stays with the save, for when it comes back. Its mails stay t
 `piney-game --mods DIR` reads another folder, and
 `piney-apples --start 1 -- --mods DIR` does so for one start. In the game the
 console (the key above Tab) lists the rules with `rules`, and `rule ID on` or
-`rule ID SETTING VALUE` sets one at once, for this run; a call that fails says so
-there. A changed script is read when the game starts.
+`rule ID SETTING VALUE` sets one at once, for this run; what scripts print and the
+calls that fail are shown there.
 
-A bug report's pad log holds the rules' switches and settings, not the mods:
-send the mod with it.
+A script can be changed **while the game runs**. `mods reload` at the console reads
+the mods' scripts and their data files again; `mods watch` does so by itself from
+then on, within a second of a file being saved, and says so at the side of the
+screen (`mods watch off` ends it).
+
+- Only a mod whose files have changed is read, and those that need it. Its
+  `[[rule]]`s are read anew as well: a rule or a setting can be added or taken out.
+- Where there is a fault it is said, and the mod stays as it was until it is mended.
+  The rules of a mod that had one as the game started, or was not in the folder yet,
+  are there from then on.
+- What the rule remembers, `this.saved` and `this.run`, stays, and so does what it has
+  put into the world: a script that does something in `arrived` does it at the next
+  arrival.
+- Pictures, sounds, texts, tables, models and files of the disc are read only as the
+  game starts. A mod switched off or taken away stays until then.
+
+A replay (`--replay`) has the scripts as they are when it begins. A bug report's pad
+log holds the rules' switches and settings, not the mods: send the mod with it.
 
 ## For the port
 
@@ -510,8 +532,13 @@ settings. A mod's rules are registered all or none (`register_all`).
 - **`actions.rs`** has a function for each `Action`; a new action without one
   does not build its test.
 - **`files.rs`** has the files of a mod its scripts may use, read once as it is loaded:
-  a script never touches the disk, and an answer cannot change while the program
-  runs. **`packed.rs`** unpacks a zip, whole or not at all, nothing outside its folder.
+  a script never touches the disk, and an answer changes only when the player has the
+  mods read again. **`packed.rs`** unpacks a zip, whole or not at all, nothing outside
+  its folder.
+- **`again.rs`** reads them again: a mod whose files differ from those in use is made
+  whole before its rules take the place of the old in the registry
+  (`piney_rules::replace`), so a fault changes nothing. The old scripts stay in memory
+  until the game ends, as every rule does.
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
   copy of the save made for the call, and from the tables.
 - **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).

@@ -6645,6 +6645,7 @@ mod player_logs;
 
 mod gifts;
 mod mod_textures;
+mod mods_again;
 mod shops;
 mod smooth;
 /// The modern renderer against the classic one, on the same frames.
