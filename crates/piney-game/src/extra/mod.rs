@@ -15,6 +15,7 @@ pub mod dvd;
 pub mod earned;
 pub mod export;
 pub mod fast;
+pub mod frame_cap;
 pub mod fullscreen;
 pub mod hands;
 pub mod lines;

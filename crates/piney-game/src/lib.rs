@@ -17,6 +17,7 @@ mod session;
 pub mod settings;
 mod sound;
 
+use crate::extra::frame_cap::FrameCap;
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
     catch_up, console, convert, dvd, earned, export, fast, fullscreen, lines, logging, models, padlog, quit, rewind,
@@ -117,8 +118,8 @@ struct App {
     settings_path: Option<PathBuf>,
     /// The window's size out of fullscreen as it is now (logical pixels).
     window_size: (u32, u32),
-    /// When the last picture was shown, for the cap.
-    presented: Instant,
+    /// When the next picture may begin, by the cap.
+    next_picture: FrameCap,
     /// Held until the window's device exists.
     assets: Option<Assets>,
     renderer: Option<Box<dyn Renderer>>,
@@ -1282,11 +1283,11 @@ impl ApplicationHandler for App {
                 MouseScrollDelta::PixelDelta(p) => (p.y / 40.0) as f32,
             }),
             WindowEvent::RedrawRequested => {
+                self.next_picture.begin(self.screen.fps_cap, Instant::now());
                 self.renew_lost_device();
                 self.tick();
                 self.hold_pointer();
                 self.present();
-                self.presented = Instant::now();
                 if self.exit {
                     event_loop.exit();
                 }
@@ -1307,12 +1308,9 @@ impl ApplicationHandler for App {
 
     /// The next picture: at once, or with `fps_cap` when its time comes.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if self.screen.fps_cap > 0 {
-            let next = self.presented + std::time::Duration::from_secs_f64(1.0 / f64::from(self.screen.fps_cap));
-            if Instant::now() < next {
-                event_loop.set_control_flow(ControlFlow::WaitUntil(next));
-                return;
-            }
+        if let Some(next) = self.next_picture.wait(self.screen.fps_cap, Instant::now()) {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+            return;
         }
         event_loop.set_control_flow(ControlFlow::Poll);
         if let Some(w) = &self.win {
@@ -2613,7 +2611,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         screen: display,
         settings_path,
         window_size: display.window,
-        presented: Instant::now(),
+        next_picture: FrameCap::new(Instant::now()),
         assets: Some(assets),
         renderer: None,
         adapter: None,
