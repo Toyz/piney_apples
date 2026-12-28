@@ -2,7 +2,7 @@
 title: Textures of your own, and sharper ones
 status: solid
 volumes: all
-covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::Paint (a rule's recolouring), piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
+covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::Paint (a rule's recolouring), piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures, piney-texpack
 worklog: 775, 776, 777, 781, 788
 ---
 
@@ -134,6 +134,44 @@ picture is a texture made larger, with its colours nearly as they were.
   several signs on it can smear one over the edge of the next.
 
 Ask its maker before you give a converted pack away.
+
+## Sharper by an AI upscale
+
+Real-ESRGAN, run over the game's own textures, invents plausible extra detail a
+plain enlarge cannot — faces, lettering and fine patterns come out sharper, not
+just smoother. Unlike [above](#sharper-without-a-mod) it does make something up,
+so some textures (small UI art, mostly) are better left at their own size, and
+every one is worth a look once it is done.
+
+1. Export the game's textures, same as for a mod of your own
+   ([above](#a-first-one)):
+
+   ```
+   piney-apples --start 1 -- --export-textures my-textures
+   ```
+
+2. Get `realesrgan-ncnn-vulkan` ([Real-ESRGAN's
+   releases](https://github.com/xinntao/Real-ESRGAN/releases)), then either run
+   it yourself over every PNG in `my-textures` in place, or let `piney-texpack`
+   drive it and lay the result out as a mod in one step:
+
+   ```
+   piney-texpack my-textures /path/to/realesrgan-ncnn-vulkan realesrgan-x4plus 2 sharper-textures
+   ```
+
+   `piney-texpack` leaves out textures under 32 pixels a side and the desktop,
+   window, controller-settings and font art, the same ones `--export-textures`
+   wrote but Real-ESRGAN (a photo/anime model, and blind to the pixel-cell
+   offsets the game's own code reads some of that art by) would only make
+   worse. `sharper-textures` comes out as a complete mod, `mod.toml` and all:
+   copy it into the mods folder and start the game again.
+3. By hand, or to upscale with something other than `realesrgan-ncnn-vulkan`,
+   skip `piney-texpack` and make the mod yourself, as [above](#a-first-one):
+   upscale `my-textures`' PNGs in place with whatever you like, then copy the
+   folder into a mod's own as its `textures`.
+
+Credit: [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause)
+and its ncnn-Vulkan build.
 
 ## When one does not show
 

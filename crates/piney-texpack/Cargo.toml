@@ -1,0 +1,10 @@
+[package]
+name = "piney-texpack"
+version = "0.1.0"
+description = "A folder from --export-textures run through Real-ESRGAN and packed as a mod (docs/port/textures.md): a tool for whoever wants sharper textures by an AI upscale, not something the port runs itself."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
