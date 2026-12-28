@@ -2,15 +2,16 @@
 title: A mod's own display
 status: solid
 volumes: all
-covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/foe-health
-worklog: 808
+covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen, Page), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, Session::rules_screen, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/foe-health, mods/desk-card
+worklog: 808, 846
 ---
 
 # A mod's own display
 
-Not the game's. A [mod](mods.md) can draw on the screen in The World, and it can move
-or leave out the parts of the display the game draws there: a foe's HP in numbers,
-a clock of a quest, a map further down, no panels at all for a picture.
+Not the game's. A [mod](mods.md) can draw on the screen, in The World, on the desktop
+and on the title, and it can move or leave out the parts of the display the game draws
+in The World: a foe's HP in numbers, a clock of a quest, a map further down, no panels
+at all for a picture.
 
 ## A first one
 
@@ -24,12 +25,33 @@ function screen_drawn(e)
 end
 ```
 
-`screen_drawn` comes for every frame the display is drawn in, 30 a second. **What a
-script draws is there for that one frame**, so it is drawn again at the next, and
-what is no longer drawn is gone. Nothing has to be taken away.
+`screen_drawn` comes for every frame: 30 a second in The World, 60 on the desktop and the
+title. **What a script draws is there for that one frame**, so it is drawn again at the
+next, and what is no longer drawn is gone. Nothing has to be taken away.
 
 [mods/foe-health](../../mods/foe-health) is a whole one: a bar with a picture of its
 own and numbers over every foe, in the place of the game's bars.
+
+## On the desktop and the title
+
+`screen_drawn` is told there too, and `stage` says where the game is. `menu` is always true
+there, so a script that returns at `e.menu`, as the one above does, has nothing to do with
+them. One that is meant for them asks for the stage:
+
+```lua
+-- A crest of the mod's own in a corner of the title.
+function screen_drawn(e)
+    if e.stage == "Title" and not e.event then
+        draw_picture({ picture = "my_crest", x = 16, y = 16, w = 64, h = 64 })
+    end
+end
+```
+
+What is drawn there lies over the whole picture, a page and its windows too; only a fade
+goes over it. There is no display to move or hide, and `behind` puts a thing under the rest
+of the scripts' drawings only.
+
+[mods/desk-card](../../mods/desk-card) draws how far Kite has come on the desktop.
 
 ## Where things are
 
@@ -45,11 +67,13 @@ Places and sizes may be fractions; they are taken to the nearest whole.
 
 | | |
 | --- | --- |
-| `at` | the place, as `arrived` has it |
+| `stage` | where the game is: `"Area"` in The World, `"Desktop"`, `"TopPage"` for The World's title page, where one logs in, and `"Title"` |
+| `page` | what is open on the desktop, `"Mailer"`, `"News"`, `"Accessory"`, `"Audio"` or `"Data"`, on the title page `"Board"`, and on both `"System"` for the menu of the START button. Nothing when none is, and in The World |
+| `at` | the place, as `arrived` has it. Nothing outside The World |
 | `margin` | how far the picture goes on past each side, 0 on a 4:3 screen |
 | `scale` | how large the player has the game's display (**HUD size**), in per cent |
-| `menu` | a menu, a window or a question of the game's is up |
-| `event` | a scene of the story has the screen |
+| `menu` | a menu, a window or a question of the game's is up. Always true outside The World |
+| `event` | a scene of the story has the screen, or a movie. On the desktop also what it begins with, and the window of someone who speaks; on the title all that comes before its menu |
 | `in_battle` | |
 | `party` | Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }` |
 | `target` | the one the action button is on, as those in `seen`, or nothing |
@@ -146,6 +170,12 @@ anchor) and gives it to each packet. `overlay::placed` moves or drops them as th
 sent, so every sprite's state goes on as in the game. The map and the flying numbers
 have layers of their own: the map is moved after it is drawn (`MapState::moved`), or
 drawn into a frame nobody sees.
+
+Outside The World there is no field display to draw with. `Session::rules_screen` fires the
+hook once the stage's frame is made, and `overlay::Paper` draws what the rules want with the
+menu's window, its icons and the volume's fonts, which it reads at the first drawing. It
+goes into the frame before the last commands that cover the whole picture with one colour:
+those are the fades.
 
 `TexRef::Picture` is the renderer's: `Packs::find` by the name, read by the `Makers`
 beside the game, no draw until it is there. Its size is the one the draw tells

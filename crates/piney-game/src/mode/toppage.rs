@@ -12,6 +12,8 @@ use piney_desktop::SaveState;
 use piney_event::vm::Vm;
 use piney_input::Pad;
 use piney_render::Frame;
+use piney_rules::hook::Page;
+use piney_toppage::control::{MODE_BBS, MODE_ENTER};
 use piney_toppage::{Request, TopPage};
 
 use crate::mode::desktop::{self, Bridge, HostState, Target};
@@ -103,7 +105,15 @@ impl TopPageMode {
         self.state_mut().map(|s| &mut s.save)
     }
 
-    /// Leave the board: the save and the event task, for the next mode.
+    /// Not the game's: what a rule is told of the screen, as on the desktop
+    /// ([`super::desktop::DesktopMode::screen`]).
+    pub(crate) fn screen(&self) -> (Option<Page>, bool) {
+        let Some(p) = &self.page else { return (None, true) };
+        let mode = p.control().mode;
+        let page = if p.menu().is_open() { Some(Page::System) } else { (mode == MODE_BBS).then_some(Page::Board) };
+        (page, mode == MODE_ENTER || self.st.stream.is_some() || p.menu().msg.window_status != 0)
+    }
+
     /// The page, while there is one.
     #[cfg(test)]
     pub(crate) fn page(&self) -> Option<&TopPage> {
@@ -128,6 +138,7 @@ impl TopPageMode {
         self.vm.as_ref().is_some_and(|v| v.playing().is_some())
     }
 
+    /// Leave the board: the save and the event task, for the next mode.
     pub fn leave(self) -> (SaveState, Option<Vm>) {
         let TopPageMode { page, save, mut vm, .. } = self;
         if let Some(vm) = &mut vm {

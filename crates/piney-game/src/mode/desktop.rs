@@ -788,6 +788,15 @@ impl DesktopMode {
         }
     }
 
+    /// Not the game's: what a rule is told of the screen: the page that is
+    /// open, and whether the desktop's opening, the story, a movie or the name
+    /// entry has it.
+    pub(crate) fn screen(&self) -> (Option<piney_rules::hook::Page>, bool) {
+        let Stage::Play(d) = &self.stage else { return (None, true) };
+        let plays = d.is_opening() || self.movie.is_some() || self.st.stream.is_some();
+        (d.page(), plays || d.menu().msg.window_status != 0)
+    }
+
     /// Not the game's: a hook the desktop's set-up tells the rules.
     pub fn tell_rules(&mut self, volume: piney_data::volume::Volume, hook: &piney_rules::Hook) {
         if let Some(s) = self.save_state_mut() {

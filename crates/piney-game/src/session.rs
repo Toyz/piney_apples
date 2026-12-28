@@ -29,6 +29,7 @@ use piney_data::store::Table;
 
 mod console;
 mod loading;
+mod screen;
 mod settings;
 mod state;
 mod title;
@@ -154,6 +155,9 @@ pub struct Session {
     last_shown: Option<Frame>,
     /// `fontSys` and the volume's two pause texts, made at the first pause.
     pause_font: Option<(piney_desktop::draw::sprite::Sprite, [Vec<u8>; 2])>,
+    /// Not the game's: what the rules' drawings are made with outside The
+    /// World, read at the first.
+    paper: Option<piney_fieldui::overlay::Paper>,
     /// Not the game's: whoever listens to what happens in play
     /// (piney-events), told at each frame's end.
     listeners: piney_events::Events,
@@ -335,6 +339,7 @@ impl Session {
             game_fade: Default::default(),
             last_shown: None,
             pause_font: None,
+            paper: None,
             listeners,
         }
     }
@@ -695,6 +700,7 @@ impl Session {
         // unseen: a door's ChangeBlock has already put Kite in the next
         // block, the church's nave).
         let mut frame = frame;
+        self.rules_screen(&mut frame);
         if self.leaving.is_none() {
             self.wide = matches!(&self.stage, Stage::Area(a) if a.own_frame());
         }

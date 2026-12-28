@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846
 ---
 
 # Mods
@@ -78,7 +78,8 @@ remembers, and writes mail), **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
-reads them), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
+reads them), **Desk card** (how far Kite has come, drawn on the desktop:
+[screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
 both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
@@ -301,7 +302,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
 | `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
-| `screen_drawn` | the display is about to be drawn in The World, every frame | `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
+| `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"` or the name of the menu, of which no other mod is told; `at`, the place |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |

@@ -2,15 +2,22 @@
 //! ([`piney_rules::screen`], docs/port/rules.md), made of what the menu's
 //! layer is made of, and the parts of the display they move or leave out.
 
+use piney_data::archive::Archive;
+use piney_data::names::TEX_XICON00;
 use piney_data::volume::Volume;
+use piney_desktop::draw::anm::Ctx;
 use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::kanji::{Fonts, Kt, Names, str_width};
+use piney_desktop::draw::view::View;
+use piney_desktop::event::message::WindowTexture;
+use piney_render::Frame;
 use piney_rules::menu::Icon;
 use piney_rules::screen::{Align, Drawing, Figure, Piece, Screen};
 
 use crate::ctrl::Draw;
 use crate::icon;
 use crate::items::ItemTables;
+use crate::render::{self, Fit, Textures};
 use crate::spr::{Obj, Packet, Spr};
 use crate::window::{BOTTOM, MIDDLE, TOP, set_type};
 
@@ -25,6 +32,41 @@ pub struct Set<'a> {
     pub items: &'a ItemTables,
     pub fonts: &'a Fonts,
     pub names: &'a Names,
+}
+
+/// What the rules' drawings are made with where there is no display of The
+/// World's: on the title, the desktop and The World's title page.
+pub struct Paper {
+    volume: Volume,
+    items: ItemTables,
+    fonts: Fonts,
+    textures: Textures,
+}
+
+impl Paper {
+    pub fn read(volume: Volume, archive: &Archive) -> piney_data::Result<Paper> {
+        let textures = Textures {
+            window: WindowTexture::read(archive),
+            icon: WindowTexture::read_named(archive, "xwindow", TEX_XICON00),
+            ..Textures::default()
+        };
+        let items = ItemTables::of(volume, &piney_battle::Tables::of(volume));
+        Ok(Paper { volume, items, fonts: piney_desktop::assets::read_fonts(volume, archive)?, textures })
+    }
+
+    /// `all` over `frame`, the first `under` of its commands: what comes after
+    /// them stays on top.
+    pub fn draw(&self, all: &[Drawing], names: &Names, frame: &mut Frame, under: usize) {
+        let set = Set { volume: self.volume, items: &self.items, fonts: &self.fonts, names };
+        let mut ctx = Ctx::new(View::default());
+        // Its texts are numbered after those there are.
+        ctx.uploads = std::mem::take(&mut frame.uploads);
+        let fit = Fit { scale: 1.0, margin: 0 };
+        render::draw(&drawn(all, set), &self.textures, &self.fonts, names, &[-1; 4], &mut ctx, fit);
+        let own = ctx.finish();
+        frame.uploads = own.uploads;
+        frame.cmds.splice(under..under, own.cmds);
+    }
 }
 
 /// `all` as draws, the first of them on top: the last of `all`.

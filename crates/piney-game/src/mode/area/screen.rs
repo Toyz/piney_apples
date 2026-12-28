@@ -4,7 +4,7 @@
 use piney_data::tables::sjis;
 use piney_fieldui::spr::Packet;
 use piney_fieldui::{CharInfo, World};
-use piney_rules::hook::{ScreenDrawn, Seen, Target};
+use piney_rules::hook::{ScreenDrawn, Seen, Stage, Target};
 use piney_rules::screen::{Piece, Screen};
 use piney_rules::{Action, Hook, HookKind};
 
@@ -51,6 +51,8 @@ impl AreaMode {
         let others = w.sorted.iter().filter(|c| party.iter().all(|p| p.0 != c.handle)).filter_map(who);
         let others: Vec<Seen> = others.collect();
         ScreenDrawn {
+            stage: Stage::Area,
+            page: None,
             at: self.world.rules_place(),
             margin: self.ui.ctrl.margin.into(),
             scale: (self.ui.hud_scale * 100.0).round() as i32,

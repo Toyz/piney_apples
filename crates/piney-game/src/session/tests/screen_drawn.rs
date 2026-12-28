@@ -1,12 +1,13 @@
 //! Not the game's: the rules' `ScreenDrawn` hook (docs/port/screen.md) in
 //! story area 14's field with Mia, Elk and a goblin. Two sessions go side by
 //! side, one with a toy rule on, and what differs in their frames is what the
-//! rule asked for and nothing else. `PINEY_SHOTS=DIR` keeps a picture.
+//! rule asked for and nothing else. And the same on the title, the desktop and
+//! The World's title page. `PINEY_SHOTS=DIR` keeps pictures.
 
 use std::sync::Once;
 
 use piney_render::{Cmd, Frame, Prim};
-use piney_rules::hook::{HookKind, ScreenDrawn, Target};
+use piney_rules::hook::{HookKind, Page, ScreenDrawn, Stage as Shown, Target};
 use piney_rules::screen::{Align, Drawing, Figure, Piece};
 use piney_rules::{Action, Choice, Cx, Hook, Kind, Manifest, Rule, Setting, State};
 
@@ -121,6 +122,22 @@ fn differ<'a>(a: &'a Frame, b: &'a Frame) -> [Vec<(&'a Prim, Option<&'a piney_re
     [gone, left]
 }
 
+fn painter(s: &mut Session) {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| piney_rules::register(&Painter).expect("the toy rule"));
+    s.console("rule painter on");
+}
+
+/// `f` as a picture called `name`, where `PINEY_SHOTS` names a folder.
+fn keep(s: &Session, f: &Frame, name: &str) {
+    let Ok(dir) = std::env::var("PINEY_SHOTS") else { return };
+    let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
+    gs.render(f);
+    let (w, h) = gs.target_size();
+    let to = std::path::Path::new(&dir).join(format!("{name}.png"));
+    std::fs::write(to, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
+}
+
 fn frame(s: &mut Session) -> Frame {
     let mut pad = Pad::default();
     pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
@@ -131,10 +148,8 @@ fn frame(s: &mut Session) -> Frame {
 
 #[test]
 fn a_rule_draws_hides_and_moves_and_nothing_else_changes() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| piney_rules::register(&Painter).expect("the toy rule"));
     let (Some(mut plain), Some(mut s)) = (field_with_mia_and_elk(), field_with_mia_and_elk()) else { return };
-    s.console("rule painter on");
+    painter(&mut s);
     for s in [&mut plain, &mut s] {
         // The story has the map come later in this field.
         area(s).ui_mut().map_on();
@@ -193,12 +208,138 @@ fn a_rule_draws_hides_and_moves_and_nothing_else_changes() {
     let flat = new.iter().find(|p| p.0.state.texture.is_none()).expect("the box");
     let corners = [flat.0.verts[0], flat.0.verts[3]].map(|v| (v.x.round(), v.y.round(), v.rgba.0));
     assert_eq!(corners, [(210.0, 110.0), (250.0, 120.0)].map(|(x, y)| (x, y, [9, 99, 119, 96])));
-    if let Ok(dir) = std::env::var("PINEY_SHOTS") {
-        let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
-        gs.render(&b);
-        let (w, h) = gs.target_size();
-        let to = std::path::Path::new(&dir).join("screen_drawn.png");
-        std::fs::write(to, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
+    keep(&s, &b, "screen_drawn");
+}
+
+/// The rules' book of the stage before The World.
+fn book(s: &mut Session) -> &piney_rules::Book {
+    match &mut s.stage {
+        Stage::Title(t) => &t.state.rules,
+        Stage::Desktop(d) => &d.save_state_mut().expect("its save").rules,
+        Stage::TopPage(t) => &t.state_mut().expect("its save").rules,
+        Stage::Area(_) | Stage::Gone => panic!("in The World"),
+    }
+}
+
+/// From the title to The World's title page, two sessions side by side: silent
+/// the rule changes no frame, and what it draws is there and nothing else.
+#[test]
+fn a_rule_draws_on_the_title_and_the_desktop() {
+    for disc in ["infection", "outbreak", "quarantine-jp"] {
+        let start = || Some((session_on(disc, false, Some(empty_card()))?, Pad::default()));
+        let (Some(mut plain), Some(mut s)) = (start(), start()) else { continue };
+        let volume = s.0.env.volume;
+        let (ok, back) = (confirm(volume), cancel(volume));
+        painter(&mut s.0);
+        let look = |plain: &mut (Session, Pad), s: &mut (Session, Pad), stage: Shown, page: Option<Page>| {
+            let at = format!("{disc}, {stage:?}, {page:?}");
+            s.0.console("rule painter does nothing");
+            let [gone, new] = differ(&frame(&mut plain.0), &frame(&mut s.0)).map(|d| d.len());
+            assert_eq!([gone, new], [0, 0], "{at}: told and silent, it changes the frame");
+            let told: Option<ScreenDrawn> = book(&mut s.0).state(PAINTER).expect("told").saved();
+            let told = told.expect("told");
+            assert_eq!((told.stage, told.page, told.event), (stage, page, false), "{at}");
+            assert!(told.at.is_none() && told.menu && told.seen.is_empty() && told.party.is_empty(), "{told:?}");
+            // The frame's own pieces of the display are not there to hide.
+            s.0.console("rule painter does hides");
+            let [gone, new] = differ(&frame(&mut plain.0), &frame(&mut s.0)).map(|d| d.len());
+            assert_eq!([gone, new], [0, 0], "{at}");
+            s.0.console("rule painter does draws");
+            let (a, b) = (frame(&mut plain.0), frame(&mut s.0));
+            let [gone, new] = differ(&a, &b);
+            assert_eq!((gone.len(), new.len()), (0, 9 + 1 + 2 * 2 + 1), "{at}");
+            keep(&s.0, &b, &format!("drawn-{disc}-{stage:?}-{page:?}"));
+        };
+
+        for (s, pad) in [&mut plain, &mut s] {
+            to_menu(s, pad, drop);
+            run(s, pad, 0..20, &[]);
+        }
+        look(&mut plain, &mut s, Shown::Title, None);
+
+        for (s, pad) in [&mut plain, &mut s] {
+            run(s, pad, 0..40, &[(10, Buttons::UP), (20, ok)]);
+            while title(s).is_some() {
+                press(s, pad, Buttons::NONE);
+            }
+            settle(s, pad);
+            run(s, pad, 0..425, &[]);
+        }
+        look(&mut plain, &mut s, Shown::Desktop, None);
+
+        // The mailer, on which the cursor begins.
+        for (s, pad) in [&mut plain, &mut s] {
+            tap(s, pad, ok);
+            run(s, pad, 0..40, &[]);
+        }
+        look(&mut plain, &mut s, Shown::Desktop, Some(Page::Mailer));
+        for (s, pad) in [&mut plain, &mut s] {
+            tap(s, pad, back);
+            run(s, pad, 0..40, &[]);
+            tap(s, pad, Buttons::START);
+            run(s, pad, 0..30, &[]);
+        }
+        look(&mut plain, &mut s, Shown::Desktop, Some(Page::System));
+        for (s, pad) in [&mut plain, &mut s] {
+            tap(s, pad, back);
+            run(s, pad, 0..30, &[]);
+            tap(s, pad, Buttons::UP);
+            run(s, pad, 0..20, &[]);
+            tap(s, pad, ok);
+        }
+
+        // On the way out the fade is over what the rule draws.
+        run(&mut plain.0, &mut plain.1, 0..12, &[]);
+        run(&mut s.0, &mut s.1, 0..11, &[]);
+        let f = frame(&mut s.0);
+        let is_box = |c: &Cmd| matches!(c, Cmd::Prim(p) if p.verts.iter().any(|v| v.rgba.0 == [9, 99, 119, 96]));
+        let shown = f.cmds.iter().rposition(is_box).expect("drawn");
+        let Some(Cmd::Prim(fade)) = f.cmds.last() else { panic!("{disc}: no fade") };
+        assert!(shown + 1 < f.cmds.len() && fade.state.texture.is_none() && fade.verts[0].rgba.0[3] > 20, "{fade:?}");
+
+        for (s, pad) in [&mut plain, &mut s] {
+            let mut n = 0;
+            while !matches!(s.stage, Stage::TopPage(_)) {
+                press(s, pad, Buttons::NONE);
+                n += 1;
+                assert!(n < 200, "{disc}: no title page: {}", Mode::title(s));
+            }
+            run(s, pad, 0..3, &[]);
+            tap(s, pad, back);
+            run(s, pad, 0..40, &[]);
+        }
+        look(&mut plain, &mut s, Shown::TopPage, None);
+        for (s, pad) in [&mut plain, &mut s] {
+            tap(s, pad, Buttons::DOWN);
+            run(s, pad, 0..10, &[]);
+            tap(s, pad, ok);
+            run(s, pad, 0..60, &[]);
+        }
+        look(&mut plain, &mut s, Shown::TopPage, Some(Page::Board));
+    }
+}
+
+/// Not a check: the example mod of `mods/desk-card` on the desktop, in either
+/// corner.
+#[test]
+#[ignore = "pictures to look at, of PINEY_SHOTS"]
+fn the_desk_card() {
+    crate::test_mods::load();
+    for disc in ["infection", "quarantine-jp"] {
+        let Some(mut s) = session_on(disc, false, Some(empty_card())) else { continue };
+        let mut pad = Pad::default();
+        s.console("rule desk_card on");
+        new_game(&mut s, &mut pad);
+        settle(&mut s, &mut pad);
+        run(&mut s, &mut pad, 0..425, &[]);
+        if let Some(save) = s.save_mut() {
+            save.set_i32(piney_data::save::by_id::spc_param(0) + offset::SPC_GOLD, 12_345);
+        }
+        for corner in ["lower", "upper"] {
+            s.console(&format!("rule desk_card corner {corner}"));
+            let f = frame(&mut s);
+            keep(&s, &f, &format!("desk_card-{disc}-{corner}"));
+        }
     }
 }
 

@@ -294,6 +294,7 @@ impl Session {
             game_fade,
             last_shown,
             pause_font: _,
+            paper: _,
             listeners: _,
         } = self;
         SessionView {

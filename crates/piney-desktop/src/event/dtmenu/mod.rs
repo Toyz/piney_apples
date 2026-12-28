@@ -635,6 +635,12 @@ impl DtMenu {
         self.msg.close();
     }
 
+    /// Not the game's: whether the START button's menu or a page of it is up,
+    /// one that opens or closes too.
+    pub fn is_open(&self) -> bool {
+        [self.menu, self.menu_next].iter().any(|&m| m != -1 && m != MENU_FADE)
+    }
+
     /// `CheckMenuType` (0x0016a8e0).
     pub fn check_menu_type(&self) -> i32 {
         if self.menu == self.menu_next { i32::from(self.menu) } else { MENU_CHANGING }

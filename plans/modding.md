@@ -85,8 +85,8 @@ heard as the window or the balloon with the line opens. `--export-lines` writes 
 record from. A script is told of each line (`line_said`) and can have a sound be as loud as
 the voices.
 
-After these: drawing and menus on the desktop and the title screen, which have
-none of steps 4 and 5, and the parts of the game's own pages (Items, Status,
+After these: menus on the desktop, which has none of step 5 (it has step 4's drawings, as
+the title does, since worklog 846), and the parts of the game's own pages (Items, Status,
 Equipment, the shops) to move and hide as those of the display are.
 
 Scripts of the story's events are a step of their own once these stand

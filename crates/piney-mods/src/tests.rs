@@ -11,8 +11,8 @@ use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::harm::{Fighter, Side};
 use piney_rules::hook::{
     AreaKey, Arrived, BlowLanded, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
-    FightEnded, Foe, FoeMet, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Place,
-    ScreenDrawn, Seen, Stage, Target, Thing,
+    FightEnded, Foe, FoeMet, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Page,
+    Place, ScreenDrawn, Seen, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::put::{Might, Powers};
@@ -98,6 +98,7 @@ fn examples() {
                 "backwards-gate",
                 "cheats",
                 "cutscene-models",
+                "desk-card",
                 "dungeon-log",
                 "foe-health",
                 "guardian",
@@ -267,6 +268,45 @@ fn how_hard_scales_each_foe_that_comes() {
     assert_eq!(met(true, &["bosses off".into()]), []);
 }
 
+/// The card is on the bare desktop alone, in its corner, as wide as the disc's
+/// letters need.
+#[test]
+fn desk_card_keeps_to_the_bare_desktop() {
+    let screen = |stage, page, event| {
+        Hook::ScreenDrawn(ScreenDrawn {
+            stage,
+            page,
+            at: None,
+            margin: 0,
+            scale: 100,
+            menu: true,
+            event,
+            in_battle: false,
+            party: Vec::new(),
+            target: None,
+            seen: Vec::new(),
+        })
+    };
+    let mut book = book("desk_card", &["corner upper".into()]);
+    for (stage, page, event) in [
+        (Stage::Title, None, false),
+        (Stage::Desktop, Some(Page::Mailer), false),
+        (Stage::Desktop, None, true),
+        (Stage::TopPage, None, false),
+        (Stage::Area, None, false),
+    ] {
+        assert_eq!(told(&mut book, &screen(stage, page, event)), [], "{stage:?}, {page:?}");
+    }
+    let mut save = SaveData::new();
+    for (volume, left) in [(Volume::Inf, 512 - 156 - 16), (Volume::InfJp, 512 - 200 - 16)] {
+        let all = book.hook(volume, &screen(Stage::Desktop, None, false), &mut save);
+        // The window, two lines of a name and a number, the bar and its share.
+        assert_eq!(all.len(), 1 + 2 * 2 + 2, "{all:?}");
+        let Action::Show(card) = &all[0] else { panic!("{:?}", all[0]) };
+        assert_eq!(card.at, [left, 24]);
+    }
+}
+
 /// What stands of the harm is what the settings say, and is said again as a
 /// fight begins.
 #[test]
@@ -330,6 +370,8 @@ fn foe_health_draws_a_bar_over_each_foe() {
         let (at, target) = (None, Some(near.clone()));
         let party = Vec::new();
         Hook::ScreenDrawn(ScreenDrawn {
+            stage: Stage::Area,
+            page: None,
             at,
             margin: 0,
             scale: 100,

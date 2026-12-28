@@ -1167,20 +1167,38 @@ pub struct MusicChosen {
     pub silent: bool,
 }
 
-/// The display is about to be drawn in The World: each frame. Actions:
-/// [`crate::Action::Show`], [`crate::Action::HidePiece`] and
-/// [`crate::Action::MovePiece`].
+/// What is open on the desktop, or on The World's title page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Page {
+    Mailer,
+    News,
+    Accessory,
+    Audio,
+    Data,
+    /// The title page's message board.
+    Board,
+    /// The menu of the START button, and the pages it leads to.
+    System,
+}
+
+/// The picture is about to be shown, each frame: in The World with the
+/// game's display, on the title and the desktop as it is. Actions:
+/// [`crate::Action::Show`] and, for the display of The World,
+/// [`crate::Action::HidePiece`] and [`crate::Action::MovePiece`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScreenDrawn {
+    pub stage: Stage,
+    pub page: Option<Page>,
     pub at: Option<Place>,
     /// How far the picture goes on past each side of the display's 512
     /// ([`crate::screen`]): 0 on a screen of the game's own shape.
     pub margin: i32,
     /// How large the player has the game's display, in per cent.
     pub scale: i32,
-    /// A menu, a window or a question of the game's is up.
+    /// A menu, a window or a question of the game's is up. Outside The World
+    /// the whole screen is one.
     pub menu: bool,
-    /// An event has the screen.
+    /// An event has the screen, or a movie.
     pub event: bool,
     pub in_battle: bool,
     pub party: Vec<Member>,
