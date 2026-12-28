@@ -177,7 +177,7 @@ first sets it. That is what makes save states, the rewind and replays work with
 a mod: they take what the rule remembers with them.
 
 A script can do nothing but what is on this page. It cannot open a file, run
-another program, use the network, read the clock or throw dice. One that never
+another program, use the network, read the computer's clock or throw dice. One that never
 ends, or fills the memory, is stopped. A call that fails does nothing at all, and
 what the rule remembers stays as it was; why is said once, with the file and the
 line, in the game's console (the key above Tab) and in the log
@@ -406,6 +406,7 @@ the log says so.
 | `draw_picture{ }` | `screen_drawn` | a picture of the mod's own |
 | `hide_piece(name)` | `screen_drawn` | this part of the game's display, or the page that is up, is not drawn on this frame ([their names](screen.md#the-games-own-parts)) |
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
+| `size_piece(name, percent)` | `screen_drawn` | it is drawn so much smaller or larger, in its own corner ([screen.md](screen.md#the-games-own-parts)) |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`) or as a weapon by its row (`"weapon2.77"`), or a body with a piece of armour on (`"body.12+ctu1body"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
@@ -479,6 +480,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `room_for(member, cat, id)` | how many more of an item they can be given: what is left of the game's 99, or of a `carry_limit` ([carrying.md](carrying.md#whether-there-is-room)) |
 | `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
+| `play_time()` | how long the player has played, in seconds with their fractions, as the save counts it: on in every menu and scene, up to 999 hours, 59 minutes and 59 seconds. For what is to last a while, keep what it said and take that from what it says now |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
 | `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings, offers }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
 | `mods()` | the mods in use by their ids, the port's own too: `{ name, version, rules }` each, `rules` a list of ids ([mods-together.md](mods-together.md#which-there-are)) |

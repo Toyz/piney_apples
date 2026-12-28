@@ -128,7 +128,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 98] = [
+pub(crate) const FUNCTIONS: [Function; 99] = [
     Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
@@ -375,6 +375,7 @@ pub(crate) const FUNCTIONS: [Function; 98] = [
         place: false,
         action: |v| of(v).map(|(piece, dx, dy)| Action::MovePiece { piece, by: [dx, dy] }),
     },
+    Function { name: "size_piece", takes: 2, place: false, action: drawing::size },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -609,6 +610,7 @@ mod tests {
             Action::Menu(_) => "menu",
             Action::AddRow(_) => "add_row",
             Action::MovePiece { .. } => "move_piece",
+            Action::SizePiece { .. } => "size_piece",
             Action::Put(p) => match p.what {
                 What::Foe(_) => "put_foe",
                 What::Chest { .. } => "put_chest",
@@ -840,6 +842,10 @@ mod tests {
         assert_eq!(does("instead", json!([10, 4])), Ok(Action::Instead([10, 4])));
         let moved = Action::MovePiece { piece: Piece::Map, by: [0, 40] };
         assert_eq!(does("move_piece", json!(["Map", 0, 40])), Ok(moved));
+        assert_eq!(does("size_piece", json!(["Map", 75])), Ok(Action::SizePiece { piece: Piece::Map, percent: 75 }));
+        let why = does("size_piece", json!(["Names", 75])).unwrap_err();
+        assert!(why.starts_with("size_piece: Names has no size to give: it is Party, Target,"), "{why}");
+        assert_eq!(does("size_piece", json!(["Map", 5])).unwrap_err(), "size_piece: 5 per cent: it is 25 to 300");
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

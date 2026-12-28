@@ -86,7 +86,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 20] = [
+pub(crate) const QUESTIONS: [Question; 21] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -113,6 +113,8 @@ pub(crate) const QUESTIONS: [Question; 20] = [
         answer: |k, v| on(v, |(member,)| Character::of(k.volume, &k.save, member)),
     },
     Question { name: "gold", takes: 0, answer: |k, _| Ok(Character::of(k.volume, &k.save, 0).map(|c| c.gold).into()) },
+    // In seconds; the save counts sixtieths.
+    Question { name: "play_time", takes: 0, answer: |k, _| Ok((f64::from(k.save.play_time()) / 60.0).into()) },
     Question { name: "party", takes: 0, answer: |k, _| serde_json::to_value(&k.party) },
     Question { name: "rules", takes: 0, answer: |k, _| serde_json::to_value(rules::rules(&k.config)) },
     Question { name: "mods", takes: 0, answer: |_, _| serde_json::to_value(again::mods()) },

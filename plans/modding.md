@@ -119,9 +119,10 @@ To come next:
 - **What a fork had to change the engine for.** A balance pass should be a mod. Most of one
   can be already: the experience a level takes and a foe gives, more of it for foes felled one
   after another or for a place cleared of its portals, less for going round the same area, a
-  share for those who stay behind. Not yet: how fast an act is played (a blow, a spell, the
-  pause after it), a part of the display smaller or larger and not only elsewhere, the turning
-  of the camera, and a time to count by.
+  share for those who stay behind. Since then: how fast a plain attack is swung, with the pause
+  after it (`scale_pace`), a part of the display smaller or larger (`size_piece`) and a time to
+  count by (`play_time`). Not yet: the turning of the camera, and the pace of the arts, whose
+  lights and blows are timed by themselves.
 
 Scripts of the story's events are a step of their own once these stand
 ([event-language.md](event-language.md)).

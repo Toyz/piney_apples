@@ -48,6 +48,7 @@ static MANIFEST: Manifest = Manifest {
             Choice { name: "draws", label: "" },
             Choice { name: "hides", label: "" },
             Choice { name: "moves", label: "" },
+            Choice { name: "sizes", label: "" },
             Choice { name: "hides_the_page", label: "" },
             Choice { name: "moves_the_page", label: "" },
         ]),
@@ -76,6 +77,7 @@ impl Rule for Painter {
             ],
             "hides" => vec![Action::HidePiece(Piece::Party), Action::HidePiece(Piece::Map)],
             "moves" => vec![Action::MovePiece { piece: Piece::Map, by: MOVED }],
+            "sizes" => [Piece::Map, Piece::Party].map(|piece| Action::SizePiece { piece, percent: 50 }).into(),
             "hides_the_page" => PAGE.map(Action::HidePiece).into(),
             "moves_the_page" => PAGE.map(|piece| Action::MovePiece { piece, by: PAGE_MOVED }).into(),
             _ => Vec::new(),
@@ -135,6 +137,17 @@ fn differ<'a>(a: &'a Frame, b: &'a Frame) -> [Vec<(&'a Prim, Option<&'a piney_re
     [gone, left]
 }
 
+/// Whether `half` is `whole` drawn half as large in its corner: the map's at
+/// the top right, the panels' at the bottom left.
+fn halved(whole: &Prim, half: &Prim) -> bool {
+    let near = |x: f32, was: f32, corner: f32| (x - (corner + was) / 2.0).abs() < 1.0;
+    let mut both = whole.verts.iter().zip(&half.verts);
+    [[512.0, 0.0], [0.0, 448.0]]
+        .into_iter()
+        .any(|[x, y]| both.clone().all(|(was, is)| near(is.x, was.x, x) && near(is.y, was.y, y)))
+        && both.next().is_some()
+}
+
 fn painter(s: &mut Session) {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| piney_rules::register(&Painter).expect("the toy rule"));
@@ -179,6 +192,16 @@ fn a_rule_draws_hides_and_moves_and_nothing_else_changes() {
     assert!(map.len() > 3 && map.len() == moved.len(), "{} {}", map.len(), moved.len());
     let by = MOVED.map(|v| v as f32);
     assert!(map.iter().all(|p| moved.iter().any(|q| same(*q, *p, by))), "not all of it is moved alike");
+
+    // Half as large: as many primitives, each half as far from its corner.
+    s.console("rule painter does sizes");
+    let (a, b) = (frame(&mut plain), frame(&mut s));
+    keep(&s, &b, "screen_sized");
+    let [whole, half] = differ(&a, &b);
+    assert!(whole.len() > map.len() + 12 && whole.len() == half.len(), "{} {}", whole.len(), half.len());
+    for ((was, _), (is, _)) in whole.into_iter().zip(half) {
+        assert!(halved(was, is), "{:?}\nand {:?}", was.verts, is.verts);
+    }
 
     // Hidden: the map and the panels are not there, and are back at once.
     s.console("rule painter does hides");

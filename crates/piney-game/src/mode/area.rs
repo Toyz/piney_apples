@@ -2196,7 +2196,8 @@ impl Mode for AreaMode {
             let moved = self.ui.ctrl.screen.piece(piney_rules::screen::Piece::Map);
             let map_ctx = if self.world_hidden || moved.is_none() { &mut unseen } else { &mut ctx };
             self.map_st.moved = moved.unwrap_or_default();
-            self.map_st.hud_scale = self.ui.hud_scale * self.ui.minimap_scale;
+            let size = self.ui.ctrl.screen.size(piney_rules::screen::Piece::Map);
+            self.map_st.hud_scale = self.ui.hud_scale * self.ui.minimap_scale * size;
             let (area, statics, signs) = self.world.map_parts();
             let mut f = piney_world::area::MapFrame {
                 st: &mut self.map_st,

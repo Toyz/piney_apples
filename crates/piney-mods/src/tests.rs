@@ -724,7 +724,7 @@ fn a_script_asks_and_gives() {
                 bag: bag(0), many: item_count(0, 13, 2), core: item_count(0, 15, 3), gold: gold(),
                 orca: [orca.address, orca.stats.max_hp, orca.worn], nobody: character(99) == (),
                 word: word(\"Quiet\"), text: word_text(23), none: word(\"Loud\") == (), held: has_word(5),
-                over: event_over(31),
+                over: event_over(31), time: play_time(),
             };
             give_item(2, 10, 0, 5); give_item(0, 15, 3, 1); take_item(0, 13, 2, 3); take_item(0, 13, 0, 9);
             give_item(0, 15, 9999, 1); give_item(99, 10, 0, 1); give_item(0, 10, 0, -1);
@@ -740,6 +740,7 @@ fn a_script_asks_and_gives() {
     bag::add_item(&mut save, &order, 0, 15, 3, 2);
     save.set_i32(by_id::spc_param(0) + offset::SPC_GOLD, 500);
     save.set_word(5, true);
+    save.set_play_time(90 * 60 + 15);
     save.set_event_flag(31, piney_data::save::EVENT_DONE);
     save.raise(2, Stat::MaxHp, 100);
     save.set_party_member_flag(1 << 2);
@@ -749,7 +750,7 @@ fn a_script_asks_and_gives() {
     let told = json!({
         "bag": [{ "cat": 13, "id": 2, "count": 4 }], "many": 4, "core": 2, "gold": 500,
         "orca": [true, 100, [{ "cat": 1, "id": 0 }]], "nobody": true, "word": 5, "text": "Silent", "none": true,
-        "held": true, "over": true,
+        "held": true, "over": true, "time": 90.25,
     });
     assert_eq!(said, told);
     let has = |save: &SaveData, who, cat, id| bag::get_item_num(save, who, cat, id);

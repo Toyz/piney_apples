@@ -20,7 +20,7 @@ use piney_render::{Frame, TexRef};
 use piney_rules::hook::Button;
 
 use crate::ctrl::Draw;
-use crate::spr::{Obj, Packet};
+use crate::spr::{Obj, Packet, shrink};
 use crate::tables::Texts;
 
 /// The textures the menu's sprites cut their cells from.
@@ -123,23 +123,13 @@ fn blend(obj: Obj) -> usize {
     }
 }
 
-/// Not the game's: one axis of a packet under the HUD scale `k` about its
-/// anchor `a`: (position, size, offset), the offset folded into the
-/// position. At `k` 1, or with no anchor, the packet's own.
-fn shrink(a: Option<f32>, k: f32, d: f32, size: f32, c: f32) -> (f32, f32, f32) {
-    match a {
-        Some(a) if k != 1.0 => (a + k * (d + c - a), size * k, 0.0),
-        _ => (d, size, c),
-    }
-}
-
 /// One packet through a sprite: a cell, or a string of cells; `k` the HUD
 /// scale ([`crate::spr::Anchor`]).
 fn packet(s: &mut Sprite, p: &Packet, view: &LayerView, k: f32) {
     s.nudge = p.anchor.nudge(view.margin);
     let (dx, sx, cx) = shrink(p.anchor.x, k, p.dx, p.sx, p.cx);
     let (dy, sy, cy) = shrink(p.anchor.y, k, p.dy, p.sy, p.cy);
-    let pulled = |a: Option<f32>| if a.is_some() && k != 1.0 { 0.5 } else { 0.0 };
+    let pulled = |a: Option<f32>| if a.is_some() && (k != 1.0 || p.resized) { 0.5 } else { 0.0 };
     s.uv_inset = [pulled(p.anchor.x), pulled(p.anchor.y)];
     s.wu = p.wu;
     s.wv = p.wv;

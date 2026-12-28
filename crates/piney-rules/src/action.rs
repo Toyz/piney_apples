@@ -221,6 +221,12 @@ pub enum Action {
         piece: Piece,
         by: [i32; 2],
     },
+    /// [`crate::hook::ScreenDrawn`]: this one of [`Piece::SIZED`] so many per
+    /// cent as large for the frame, in the corner it stands in.
+    SizePiece {
+        piece: Piece,
+        percent: i32,
+    },
     /// Any hook: this menu, once the player could open PERSONAL, and the
     /// answer to [`crate::hook::MenuAnswered`]. Asked for there, it comes in
     /// the place of the one just answered. Of one name a rule has one waiting,

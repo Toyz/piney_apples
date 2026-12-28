@@ -161,6 +161,7 @@ four times as large, for a large window.
 | --- | --- |
 | `hide_piece(name)` | this part is not drawn on this frame |
 | `move_piece(name, dx, dy)` | it is drawn so much further right and down; what two scripts say adds up |
+| `size_piece(name, percent)` | it is drawn so large, from 25 to 300 per cent of what the player has set, and stays at its corner or its edge of the screen. For `"Party"`, `"Target"`, `"Battle"`, `"NewMail"`, `"Gauge"` and `"Map"`; the others are over what they are of, or a window written for its size |
 
 | name | what it is |
 | --- | --- |

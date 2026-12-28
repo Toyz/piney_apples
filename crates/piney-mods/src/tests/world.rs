@@ -377,6 +377,7 @@ fn scenery_is_asked_for() {
     assert_eq!(saved(&b, "axe"), near);
     let mut from_0 = near[0].clone();
     from_0["away"] = json!(20.0);
+    from_0["at"]["z"] = json!(null);
     assert_eq!(saved(&b, "axe_too"), json!([from_0]));
     assert_eq!(b.cleared().collect::<Vec<_>>(), [4, 5, 6]);
     told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 0, ended: false }));

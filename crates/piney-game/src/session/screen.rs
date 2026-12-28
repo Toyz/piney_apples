@@ -72,7 +72,7 @@ impl Session {
                     }
                 }
                 // The World's display, which is not here.
-                Action::HidePiece(_) | Action::MovePiece { .. } => {}
+                Action::HidePiece(_) | Action::MovePiece { .. } | Action::SizePiece { .. } => {}
                 a => tracing::warn!("{a:?} is not taken at ScreenDrawn"),
             }
         }

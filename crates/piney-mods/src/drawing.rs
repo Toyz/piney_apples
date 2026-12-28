@@ -2,7 +2,7 @@
 //! whose places and sizes may be fractions, taken to the nearest whole.
 
 use piney_rules::Action;
-use piney_rules::screen::{Align, Drawing, Figure, Part, Picture};
+use piney_rules::screen::{Align, Drawing, Figure, Part, Picture, Piece};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::{Error, Value};
@@ -123,6 +123,20 @@ pub(crate) fn picture(given: Value) -> Result<Action, Error> {
     }
     let turn = t.turn.map_or(0, |n| n.0);
     Ok(t.drawn(Figure::Picture(Picture { name: t.picture.clone(), size: [t.w.0, t.h.0], part, turn })))
+}
+
+/// A part of the game's display smaller or larger.
+pub(crate) fn size(given: Value) -> Result<Action, Error> {
+    let (piece, Near(percent)): (Piece, Near) = serde_json::from_value(given)?;
+    if !Piece::SIZED.contains(&piece) {
+        let known = Piece::SIZED.map(|p| format!("{p:?}")).join(", ");
+        return Err(Error::custom(format!("{piece:?} has no size to give: it is {known}")));
+    }
+    let [from, to] = Piece::SIZES;
+    if !(from..=to).contains(&percent) {
+        return Err(Error::custom(format!("{percent} per cent: it is {from} to {to}")));
+    }
+    Ok(Action::SizePiece { piece, percent })
 }
 
 #[cfg(test)]

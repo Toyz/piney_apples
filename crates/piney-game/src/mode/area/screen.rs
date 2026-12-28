@@ -36,6 +36,7 @@ impl AreaMode {
                 }
                 Action::HidePiece(piece) => screen.hide(piece),
                 Action::MovePiece { piece, by } => screen.shift(piece, by),
+                Action::SizePiece { piece, percent } => screen.resize(piece, percent),
                 a => tracing::warn!("{a:?} is not taken at ScreenDrawn"),
             }
         }
