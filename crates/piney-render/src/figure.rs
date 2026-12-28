@@ -23,11 +23,14 @@ type Make = dyn Fn(&str) -> Option<Figure> + Send + Sync;
 /// The shapes that may stand for the game's, and how one is made.
 #[derive(Clone, Default)]
 pub struct Figures {
-    /// Every name [`Figures::make`] knows. One that is a file of the game's
-    /// (`ctu1body`), or a model of one (`cw1hsw00+MDL_cw1hsw00`), stands for it; the
-    /// rest wait for a rule to name them ([`crate::Looks::models`]).
+    /// The names of those that stand for the file of the game's called so
+    /// (`ctu1body`), or for a model of one (`cw1hsw00+MDL_cw1hsw00`). One that is
+    /// neither waits for a rule to name it ([`crate::Looks::models`]).
     pub names: Arc<HashSet<String>>,
-    /// The figure of that name, read when it is first drawn, on a thread. What
+    /// The names of those that are drawn beside a file's body or a model, by
+    /// that.
+    pub beside: Arc<BTreeMap<String, Vec<String>>>,
+    /// The figure of a name, read when it is first drawn, on a thread. What
     /// is wrong with one is its own to log.
     pub make: Option<Arc<Make>>,
     /// A frame waits for the figures it draws, for a shot; or draws the

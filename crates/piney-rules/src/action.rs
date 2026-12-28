@@ -327,6 +327,10 @@ pub enum Look {
     /// one of its models by both (`cw1hsw00+MDL_cw1hsw00`). Of two rules' for one the
     /// later rule's holds.
     Model { name: String, instead: String },
+    /// The shape `shape` of a mod's is drawn beside what the game draws as its
+    /// model `name`, on the same bones: a hat, a pair of wings. All that the
+    /// rules ask for are.
+    Beside { name: String, shape: String },
 }
 
 /// How a picture is drawn otherwise. The default is as it is.

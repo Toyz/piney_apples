@@ -2,8 +2,8 @@
 title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
-covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look::Model, piney_render::Looks::models, the mod_models setting row, mods/cutscene-models, mods/wooden-swords
-worklog: 825, 828, 829
+covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
+worklog: 825, 828, 829, 830
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -12,7 +12,8 @@ Not the game's. A [mod](mods.md) can have a character, a monster or a weapon
 drawn as another model: one of the author's own, made in Blender or any program
 that writes glTF, the one the game's cut scenes have, or any other on the disc. It
 moves as the game moves its own, on the same bones, with the same weapon in the
-hand; nothing but the picture changes. Both renderers draw it.
+hand; nothing but the picture changes. Both renderers draw it. Or a model is drawn
+[beside the game's](#a-hat-a-pair-of-wings) and leaves it as it is: a hat, a pair of wings.
 
 ## Cut scene models
 
@@ -116,6 +117,28 @@ TEX_ctu1bodyc1 = "green.png"
 `file` may be any `.glb` of the folder, so that several shapes can be made of one. What is
 wrong with a model is in the log (`piney-apples-data/logs`), and the game draws its own.
 
+## A hat, a pair of wings
+
+A shape that says what it is `on` is in nobody's place. It is drawn beside each of the
+game's models it names, on their bones, and they are drawn as ever:
+
+```toml
+# models/straw-hat.toml
+file = "straw-hat.glb"
+on = ["ctu1body", "chb1body"]
+```
+
+`mods/straw-hats` is that, for everybody who can be in the party and wears no helmet. Its
+`.glb` has a skeleton of one bone, `OBJ_t0 head`, and the hat on it: a shape needs only the
+bones it is on, and the number in the name is of no matter. To make one, import a body
+`--export-models` wrote, put the new object on its skeleton, throw the body away and
+export; or make a bone of that name where the joint is. It goes with the bone as it would
+at rest, so one hat sits right on all heads: the joint is some 0.2 m under the top of each.
+
+It stays with a body that another shape stands for, the cut scenes' Kite too, and is
+drawn once however many mods name the body. A thing `on` a rigid model, a ribbon on
+`cw1hsw00+MDL_cw1hsw00`, needs no bones: it goes where the model goes.
+
 ## One of the disc's
 
 A file in the folder `models` of a mod is a **shape**, called by its name without
@@ -143,6 +166,7 @@ sword's.
 | --- | --- |
 | `file` | the file of the disc the models are in: one of `DATA.BIN`, without its ending (`ctu1body`), or a scene's (`str0610e`) |
 | `models` | their names, as the file has them. One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
+| `on` | the files and models of the game's it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
 | `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
 
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where
@@ -168,7 +192,9 @@ function draw()
 end
 ```
 
-is drawn as `models/kite.toml` while that switch is on. A rule's word goes before a
+is drawn as `models/kite.toml` while that switch is on. `wear("ctu1body", "straw-hat")` has a
+shape worn in the same way, without an `on`, and every one that is asked for is: so a hat
+can be a switch, or what is found in a chest. A rule's word goes before a
 shape's own name, and the shapes of the mods folder before the program's own.
 **Settings**, **Models of mods** switches all of them off and on, at once while a
 game runs (`mod_models off` in its console).
@@ -185,6 +211,9 @@ game runs (`mod_models off` in its console).
 - `Canvas::dress` puts figures in the place of a frame's `ModelDraw`s, before either
   renderer looks at them, so both draw them as any other model. The frame itself,
   what the rules see and what a state keeps stay the game's.
+- One worn (`Figures::beside`, `Looks::beside`) goes after what stands for the model, or
+  after the model itself, in the same place of the frame, and asks for no picture of the
+  game's: it is what it is, whatever the body shows.
 - A figure's body is given the matrices of the bones the game gave its own; a rigid
   part gets its bone's, and the lights turned into its own space.
 - A bone the game's body has not is put, each frame, where the vertices it shares with the
@@ -222,6 +251,9 @@ What is off is on two bones, whose two places the file has as one.
 `a_model_comes_back_as_it_was` holds the pictures of five people on every disc to it, the
 game's and the finer ones, and with `PINEY_MODELS` and `PINEY_FINER` folders of what Blender
 wrote instead.
+
+`a_hat_is_worn_beside_the_body` puts the hats on, on every disc with both renderers: on those
+named and on nobody else, on the finer bodies as on the game's.
 
 `the_cut_scenes_models_are_drawn_in_play` draws all six on every disc with both
 renderers, and holds the picture to be the game's, byte for byte, with the rule off.

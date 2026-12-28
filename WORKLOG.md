@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-829 entries: audio 67, battle 216, build 81, content 20, decomp 48, disc 10, engine 97, format 24, iop 4, render 180, save 42, script 97, test 333, tooling 111, ui 194, video 21, volumes 170, world 248. 248 entries still have open questions - [listed below](#still-open).
+830 entries: audio 67, battle 216, build 81, content 21, decomp 48, disc 10, engine 97, format 24, iop 4, render 181, save 42, script 97, test 333, tooling 111, ui 194, video 21, volumes 170, world 248. 248 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -841,6 +841,7 @@ The [reference](docs/README.md) says what is true now.
 | 827 | [The launcher's rules are mods, one switch each](worklog/0827-the-launcher-s-rules-are-mods-one-switch-each.md) | 2026-12-27 | ui, tooling |
 | 828 | [Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) | 2026-12-27 | render, content, tooling |
 | 829 | [The cut scenes' finer people written out for Blender](worklog/0829-the-cut-scenes-finer-people-written-out-for-blender.md) | 2026-12-27 | render, content, tooling |
+| 830 | [A hat for a body: models beside the game's](worklog/0830-a-hat-for-a-body-models-beside-the-game-s.md) | 2026-12-27 | render, content |
 
 ## Still open
 

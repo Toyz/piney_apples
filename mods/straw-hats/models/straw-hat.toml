@@ -1,0 +1,8 @@
+file = "straw-hat.glb"
+# The bodies it is worn on: everybody who can be in the party but those in a
+# helmet or a hat of their own.
+on = [
+    "ctu1body", "ctu2body", "ctu3body", "chb1body", "cbu1body", "cbu3body",
+    "cbu4body", "cbu5body", "cha1body", "cha2body", "cla1body", "cla2body",
+    "cwm1body", "cwm3body", "cwm4body",
+]

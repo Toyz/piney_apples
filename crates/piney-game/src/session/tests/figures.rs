@@ -131,7 +131,7 @@ fn twin_blades_are_wooden_swords() {
     let models = Path::new(crate::test_mods::EXAMPLES).join("wooden-swords/models");
     let own = |side: &str| {
         let shape = Shape::Own(models.join(format!("{side}.glb")));
-        (side.to_string(), Recipe { shape, pictures: [].into() })
+        (side.to_string(), Recipe { shape, pictures: [].into(), on: Vec::new() })
     };
     let models: Models = ["left", "right", "knife"].map(own).into();
     for volume in Volume::PLAYED {
@@ -158,6 +158,47 @@ fn twin_blades_are_wooden_swords() {
     }
 }
 
+/// The example mod's hat, on every disc with both renderers: on the heads of
+/// those it names and on nobody else's, on the finer bodies' of the cut scenes
+/// too, and beside a body that is drawn as it was.
+#[test]
+fn a_hat_is_worn_beside_the_body() {
+    crate::test_mods::load();
+    let hats = piney_mods::loaded().iter().find(|m| m.id == "straw-hats").unwrap();
+    let hat = |on: &[String]| {
+        // From the mod itself: the tests' copy of it is gone by now.
+        let own = Path::new(crate::test_mods::EXAMPLES).join("straw-hats/models/straw-hat.glb");
+        let recipe = Recipe { shape: Shape::Own(own), pictures: [].into(), on: on.to_vec() };
+        ("straw-hat".to_string(), recipe)
+    };
+    let worn = &hats.models["straw-hat"].on;
+    assert!(worn.iter().any(|on| on == "ctu1body") && worn.iter().all(|on| on != "cbu2body"));
+    for volume in Volume::PLAYED {
+        let Some(mut s) = mac_anu_with(volume.dir(), &[BLACK_ROSE, BALMUNG]) else { continue };
+        let frame = area15::hold_frame(&mut s, 128, 255, 60);
+        for (kind, called) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
+            let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
+            let gs = gs.as_mut();
+            gs.set_scale(2);
+            let mut shot = |on: Option<&[String]>, rule: &str, name: &str| {
+                let shipped = piney_mods::shipped().iter().chain(piney_mods::loaded());
+                let shapes = shipped.flat_map(|m| m.models.clone()).filter(|(name, _)| name != "straw-hat");
+                let all: Models = shapes.chain(on.map(hat)).collect();
+                gs.set_figures(crate::figures::of(all, true, &s.env.iso, &s.env.archive, s.env.volume));
+                drawn(&mut s, gs, &frame, &[rule], &format!("{called}-hat-{name}"))
+            };
+            let bare = shot(None, "off", "none");
+            let (all, kites) = (shot(Some(worn), "off", "all"), shot(Some(&["ctu1body".into()]), "off", "kites"));
+            let (three, one) = (apart(&bare, &all), apart(&bare, &kites));
+            println!("{volume:?} {called}: {three} pixels of hats, {one} of Kite's");
+            assert!(one > 500 && three > one + 500, "{volume:?} {called}: {three} pixels of hats, {one} of Kite's");
+            assert!(shot(Some(&["cbu2body".into()]), "off", "nobodys") == bare, "{volume:?} {called}: on another");
+            let (fine, both) = (shot(None, "on", "fine"), shot(Some(worn), "on", "fine-all"));
+            assert!(apart(&fine, &both) > 1000, "{volume:?} {called}: {} on the finer", apart(&fine, &both));
+        }
+    }
+}
+
 /// The bodies of `files` as `--export-models` makes them.
 fn bodies(s: &Session, files: &[&str]) -> Vec<(String, piney_glb::Shape)> {
     let shape = |stem: &&str| {
@@ -178,7 +219,7 @@ fn back(shapes: Vec<(String, piney_glb::Shape)>, variable: &str) -> Figures {
     let made: HashMap<String, Vec<u8>> = shapes.into_iter().map(glb).collect();
     let names = Arc::new(made.keys().cloned().collect());
     let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[]).unwrap());
-    Figures { names, make: Some(Arc::new(make)), waits: true }
+    Figures { names, make: Some(Arc::new(make)), waits: true, ..Figures::default() }
 }
 
 /// A model written out for its author to work on and brought back untouched is

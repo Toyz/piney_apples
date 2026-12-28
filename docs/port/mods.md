@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830
 ---
 
 # Mods
@@ -63,7 +63,7 @@ end
 
 3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
 
-Eleven more are in the repository's [mods/](../../mods) folder, to read or to
+Sixteen more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -73,8 +73,13 @@ a list in one of them), **Tougher foes** (the game's tables changed, and a rule 
 reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Scout** (someone in Mac Anu who asks for
-company and shows the way: [people.md](people.md)) and **Cheats** ([cheats.md](cheats.md)),
-the largest: the one mod that the port brings itself, in two languages.
+company and shows the way: [people.md](people.md)), **Peddler** (a shop and trades of a
+mod's own: [counters.md](counters.md)), **The White Devil** (three keywords that lead to
+a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
+swords** and **Straw hats** (models made in Blender, in the game's place and beside it:
+[models.md](models.md)). Two the port brings itself: **Cut scene models**, which draws
+six people as the cut scenes have them, and **Cheats** ([cheats.md](cheats.md)), the
+largest, in two languages.
 
 ## The manifest
 
@@ -357,6 +362,7 @@ the log says so.
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
 | `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), or as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
+| `wear(name, shape)` | `draw` | the shape `shape` of the mod's folder `models` is drawn beside what the game draws so called, on its bones: a hat, a pair of wings. All that are asked for are ([models.md](models.md#a-hat-a-pair-of-wings)) |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
 | `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |

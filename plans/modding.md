@@ -56,9 +56,9 @@ to come, in the order it is built. One worklog entry a step.
    can have a model of the game's drawn as another on the disc, on the same bones, and
    the program brings one that does so with the cut scenes' finer people; or as one of
    the mod's own, a `.glb` made in Blender, and `--export-models` writes the game's
-   with their skeletons to begin from. Still to come here, a step each:
-   - a model beside the game's instead of in its place: a hat, wings;
-   - any other file of `DATA.BIN` in a mod's own version by its name (maps, animations).
+   with their skeletons to begin from; or beside it, on its bones: a hat, a pair of wings.
+   Still to come here: any other file of `DATA.BIN` in a mod's own version by its name
+   (maps, animations).
 8. **Making one.** Scripts read again while the game runs; a mod begun from a template;
    the names for an editor's completion. What a script prints and where it fails shown
    in the game's console as it happens, not in the log alone; a line can be a warning

@@ -117,8 +117,8 @@ impl Canvas {
             self.assets.set_paints(looks.paints.clone());
             self.textures.forget_pictures();
         }
-        if looks.models != self.looks.models {
-            self.wardrobe.choose(looks.models.clone());
+        if (&looks.models, &looks.beside) != (&self.looks.models, &self.looks.beside) {
+            self.wardrobe.choose(looks.models.clone(), looks.beside.clone());
         }
         self.looks = looks;
     }
@@ -140,6 +140,7 @@ impl Canvas {
                 dressed.insert(i, vec![self.pictured(m, name)]);
             }
         }
+        self.wardrobe.add_beside(&mut self.assets, frame, &mut dressed);
         dressed
     }
 

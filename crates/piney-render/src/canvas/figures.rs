@@ -26,6 +26,8 @@ pub(super) struct Wardrobe {
     given: Figures,
     /// What the rules want in a model's place, by the names of both.
     chosen: BTreeMap<String, String>,
+    /// What they want beside one, by the name of that.
+    worn: BTreeMap<String, Vec<String>>,
     made: HashMap<String, Made>,
     /// A figure's bones on a model's, by the figure, the model's file and the
     /// model.
@@ -35,23 +37,60 @@ pub(super) struct Wardrobe {
 impl Wardrobe {
     /// Other figures from here on; those made are forgotten.
     pub fn set(&mut self, given: Figures) {
-        *self = Wardrobe { given, chosen: std::mem::take(&mut self.chosen), ..Wardrobe::default() };
+        let (chosen, worn) = (std::mem::take(&mut self.chosen), std::mem::take(&mut self.worn));
+        *self = Wardrobe { given, chosen, worn, ..Wardrobe::default() };
     }
 
-    pub fn choose(&mut self, chosen: BTreeMap<String, String>) {
-        self.chosen = chosen;
+    pub fn choose(&mut self, chosen: BTreeMap<String, String>, worn: BTreeMap<String, Vec<String>>) {
+        (self.chosen, self.worn) = (chosen, worn);
     }
 
     /// What the figures put in the place of `frame`'s models.
     pub fn dress(&mut self, assets: &mut Assets, frame: &Frame) -> Dressed {
-        if self.given.names.is_empty() {
+        if self.given.names.is_empty() && self.chosen.is_empty() {
             return Dressed::new();
         }
-        let models = frame.cmds.iter().enumerate().filter_map(|(i, c)| match c {
-            Cmd::Model(m) => Some((i, m)),
-            _ => None,
-        });
-        models.filter_map(|(i, m)| Some((i, self.instead(assets, m)?))).collect()
+        models_of(frame).filter_map(|(i, m)| Some((i, self.instead(assets, m)?))).collect()
+    }
+
+    /// The figures beside `frame`'s models put into what is `dressed`: after
+    /// what stands for the model, or after itself.
+    pub fn add_beside(&mut self, assets: &mut Assets, frame: &Frame, dressed: &mut Dressed) {
+        if self.given.beside.is_empty() && self.worn.is_empty() {
+            return;
+        }
+        for (i, m) in models_of(frame) {
+            let beside = self.beside(assets, m);
+            if !beside.is_empty() {
+                dressed.entry(i).or_insert_with(|| vec![m.clone()]).extend(beside);
+            }
+        }
+    }
+
+    /// What is drawn beside `m`.
+    fn beside(&mut self, assets: &mut Assets, m: &ModelDraw) -> Vec<ModelDraw> {
+        let all = || self.given.beside.keys().chain(self.worn.keys());
+        if !all().any(|name| name.split('+').next() == Some(&m.file)) {
+            return Vec::new();
+        }
+        let Some(file) = assets.file(&m.file) else { return Vec::new() };
+        let alone = file.ccs.object_name(m.model).map(|model| format!("{}+{model}", m.file));
+        let of = |name: &str| {
+            let given = self.given.beside.get(name).into_iter().chain(self.worn.get(name));
+            given.flatten().cloned().collect::<Vec<_>>()
+        };
+        let mut names = if begins(&file, m, true) { of(&m.file) } else { Vec::new() };
+        names.extend(alone.filter(|_| begins(&file, m, false)).map(|name| of(&name)).unwrap_or_default());
+        let mut drawn = Vec::new();
+        for name in names {
+            let Some(figure) = self.figure(assets, &name) else { continue };
+            // It is what it is, whatever the model beside it shows.
+            let worn = figure.worn(&Shown::of(&file, m)).unwrap_or_default();
+            if let Some(fit) = self.fit(&figure, &name, &file, m) {
+                drawn.extend(figure.drawn(m, &fit, &worn));
+            }
+        }
+        drawn
     }
 
     /// What stands for `m`; None: itself.
@@ -69,19 +108,23 @@ impl Wardrobe {
         let worn = figure.worn(&Shown::of(&file, m))?;
         // A file's figure stands for all of it, the parts beside a body too;
         // and it is drawn once, however many commands the meshes take.
-        let first = whole_model(&file).filter(|_| all_of_it).unwrap_or(m.model);
-        if m.model != first || m.mmats.iter().all(|d| d.index != 0) {
+        if !begins(&file, m, all_of_it) {
             return Some(Vec::new());
         }
-        let key = (name, m.file.clone(), m.model);
+        Some(figure.drawn(m, &*self.fit(&figure, &name, &file, m)?, &worn))
+    }
+
+    /// The bones of the figure `name` on those of `m`, a model of `file`.
+    fn fit(&mut self, figure: &Figure, name: &str, file: &File, m: &ModelDraw) -> Option<Arc<Fit>> {
+        let key = (name.to_string(), m.file.clone(), m.model);
         let fit = self.fits.entry(key).or_insert_with_key(|(name, stem, model)| {
-            let fit = figure.fit(&file, *model).map(Arc::new);
+            let fit = figure.fit(file, *model).map(Arc::new);
             if fit.is_none() {
                 tracing::warn!("the model {name} has none of the bones of {stem}");
             }
             fit
         });
-        Some(figure.drawn(m, fit.as_ref()?, &worn))
+        fit.clone()
     }
 
     /// What stands for the file or the model called `name`.
@@ -117,6 +160,20 @@ impl Wardrobe {
         }
         if let Made::Here(figure) = made { Some(figure.clone()) } else { None }
     }
+}
+
+fn models_of(frame: &Frame) -> impl Iterator<Item = (usize, &ModelDraw)> {
+    frame.cmds.iter().enumerate().filter_map(|(i, c)| match c {
+        Cmd::Model(m) => Some((i, &**m)),
+        _ => None,
+    })
+}
+
+/// Whether what goes with a model of `file`, or with `all_of_it`, is drawn at
+/// `m`: once, however many commands the meshes take.
+fn begins(file: &File, m: &ModelDraw, all_of_it: bool) -> bool {
+    let first = whole_model(file).filter(|_| all_of_it).unwrap_or(m.model);
+    m.model == first && m.mmats.iter().any(|d| d.index == 0)
 }
 
 /// The model of `file` a figure takes the place of: the body, or in a file

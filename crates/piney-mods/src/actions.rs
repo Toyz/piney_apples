@@ -94,7 +94,7 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 84] = [
+pub(crate) const FUNCTIONS: [Function; 85] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -180,6 +180,12 @@ pub(crate) const FUNCTIONS: [Function; 84] = [
         takes: 2,
         place: false,
         action: |v| of(v).map(|(name, instead)| Action::Look(Look::Model { name, instead })),
+    },
+    Function {
+        name: "wear",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(name, shape)| Action::Look(Look::Beside { name, shape })),
     },
     Function { name: "colour", takes: 1, place: false, action: |v| of(v).map(|(c,)| Action::Colour(c)) },
     Function { name: "icon", takes: 1, place: false, action: |v| of::<(Picked,)>(v)?.0.icon().map(Action::Icon) },
@@ -461,6 +467,7 @@ mod tests {
             Action::Look(Look::Fog { .. }) => "fade",
             Action::Look(Look::Picture { .. }) => "picture",
             Action::Look(Look::Model { .. }) => "model",
+            Action::Look(Look::Beside { .. }) => "wear",
             Action::Colour(_) => "colour",
             Action::Icon(_) => "icon",
             Action::Reveal(_) => "reveal",
@@ -574,6 +581,8 @@ mod tests {
         assert_eq!(does("picture", given), Ok(Action::Look(picture)));
         let model = Look::Model { name: "ctu1body".into(), instead: "kite".into() };
         assert_eq!(does("model", json!(["ctu1body", "kite"])), Ok(Action::Look(model)));
+        let hat = Look::Beside { name: "ctu1body".into(), shape: "hat".into() };
+        assert_eq!(does("wear", json!(["ctu1body", "hat"])), Ok(Action::Look(hat)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
         assert_eq!(does("icon", json!([12])), Ok(Action::Icon(Icon::Item(12))));
         assert_eq!(does("icon", json!(["blade"])), Ok(Action::Icon(Icon::Picture("blade".into()))));

@@ -70,16 +70,20 @@ pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(
 
 impl Disc {
     fn figures(self, models: Models, waits: bool) -> Figures {
-        let names = Arc::new(models.keys().cloned().collect());
+        let names = Arc::new(models.iter().filter(|(_, r)| r.on.is_empty()).map(|(name, _)| name.clone()).collect());
+        let mut beside: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (name, recipe) in &models {
+            recipe.on.iter().for_each(|on| beside.entry(on.clone()).or_default().push(name.clone()));
+        }
         let make = move |name: &str| {
             let made = self.figure(&models, name);
             made.map_err(|why| tracing::warn!("the model {name}: {why}")).ok()
         };
-        Figures { names, make: Some(Arc::new(make)), waits }
+        Figures { names, beside: Arc::new(beside), make: Some(Arc::new(make)), waits }
     }
 
     fn figure(&self, models: &Models, name: &str) -> Result<Figure, String> {
-        let Recipe { shape, pictures } = models.get(name).ok_or("no mod has it")?;
+        let Recipe { shape, pictures, on: _ } = models.get(name).ok_or("no mod has it")?;
         let (file, models) = match shape {
             Shape::Disc { file, models } => (file, models),
             Shape::Own(path) => return made(name, path, pictures),

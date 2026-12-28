@@ -125,6 +125,12 @@ impl Session {
                     Action::Look(Look::Model { name, instead }) => {
                         looks.models.insert(name, instead);
                     }
+                    Action::Look(Look::Beside { name, shape }) => {
+                        let shapes = looks.beside.entry(name).or_default();
+                        if !shapes.contains(&shape) {
+                            shapes.push(shape);
+                        }
+                    }
                     a => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }
             }

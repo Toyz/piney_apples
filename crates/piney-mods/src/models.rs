@@ -26,6 +26,9 @@ pub struct Recipe {
     /// model changes its own, and where a rule paints one. Another file's is
     /// `str0130e+TEX_ckitbodh2`.
     pub pictures: BTreeMap<String, Picture>,
+    /// What it is drawn beside, not in the place of anything: the game's files
+    /// and models by the names a shape in their place would have.
+    pub on: Vec<String>,
 }
 
 /// Where a shape's models are.
@@ -55,6 +58,8 @@ struct Said {
     models: Vec<String>,
     #[serde(default)]
     pictures: BTreeMap<String, String>,
+    #[serde(default)]
+    on: Vec<String>,
 }
 
 /// The shapes in the folder `dir`.
@@ -65,7 +70,7 @@ pub(crate) fn read(dir: &Path) -> Result<Models, Fault> {
         let entry = entry.map_err(|e| fault("", e))?;
         let Ok(file) = entry.file_name().into_string() else { continue };
         if let Some(name) = name_of(&file, MADE) {
-            let recipe = Recipe { shape: Shape::Own(own(dir, &file)?), pictures: BTreeMap::new() };
+            let recipe = Recipe { shape: Shape::Own(own(dir, &file)?), pictures: BTreeMap::new(), on: Vec::new() };
             made.insert(name.to_string(), recipe);
         }
         let Some(name) = name_of(&file, ".toml") else { continue };
@@ -130,5 +135,5 @@ fn parsed(file: &str, text: &str, dir: Option<&Path>) -> Result<Recipe, Fault> {
         Ok((of, picture))
     };
     let pictures = said.pictures.into_iter().map(picture).collect::<Result<_, Fault>>()?;
-    Ok(Recipe { shape, pictures })
+    Ok(Recipe { shape, pictures, on: said.on })
 }

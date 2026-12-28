@@ -99,6 +99,7 @@ fn examples() {
                 "scout",
                 "second-wind",
                 "small-quest",
+                "straw-hats",
                 "supplies",
                 "tougher-foes",
                 "white-devil",

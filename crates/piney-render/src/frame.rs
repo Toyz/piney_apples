@@ -9,6 +9,7 @@
 use piney_data::archive::FileKey;
 use piney_data::field::ee;
 use piney_data::keyed::{Disc, Keyed, Source};
+use std::collections::BTreeMap;
 
 /// One frame for the GS.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -66,7 +67,9 @@ pub struct Looks {
     pub paints: crate::Paints,
     /// The models drawn as another: a figure's name ([`crate::Figures`]) by
     /// the file's, or by the file's and the model's (`cw1hsw00+MDL_cw1hsw00`).
-    pub models: std::collections::BTreeMap<String, String>,
+    pub models: BTreeMap<String, String>,
+    /// The figures drawn beside a model, by the same names.
+    pub beside: BTreeMap<String, Vec<String>>,
 }
 
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.
