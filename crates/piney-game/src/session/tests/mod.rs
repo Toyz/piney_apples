@@ -6482,6 +6482,9 @@ mod arrived;
 /// What the game raises for the journal, told to a rule.
 mod fights;
 mod figures;
+
+/// The blows of a fight told to a rule, and how much harm it has them do.
+mod blows;
 mod happened;
 
 /// What moves Kite's infection, and the rule that limits it.

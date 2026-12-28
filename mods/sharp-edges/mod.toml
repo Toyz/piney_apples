@@ -1,0 +1,41 @@
+api = 1
+name = "Sharp edges"
+version = "1.0"
+author = "piney apples"
+about = "Blows that count for more, on both sides, and a party that costs a foe something to hit: how much harm is done, and what comes of it."
+
+[[rule]]
+id = "sharp_edges"
+name = "Sharp edges"
+about = "the party and the foes do more harm to each other, or less"
+script = "edges.lua"
+
+[[rule.setting]]
+name = "party"
+label = "The party's blows"
+help = "on foes, in per cent of the harm they do in the game"
+number = { default = 200, from = 0, to = 500, step = 25 }
+
+[[rule.setting]]
+name = "foes"
+label = "The foes' blows"
+help = "on the party, in per cent of the harm they do in the game"
+number = { default = 200, from = 0, to = 500, step = 25 }
+
+[[rule.setting]]
+name = "poison"
+label = "Poison"
+help = "off, it takes nothing"
+switch = true
+
+[[rule]]
+id = "thorns"
+name = "Thorns"
+about = "a foe that hits one of the party is hurt by it"
+script = "thorns.rhai"
+
+[[rule.setting]]
+name = "share"
+label = "How much"
+help = "in per cent of what its blow did"
+number = { default = 25, from = 5, to = 100, step = 5 }

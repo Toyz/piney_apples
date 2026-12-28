@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-844 entries: audio 67, battle 217, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 105, test 335, tooling 115, ui 197, video 21, volumes 170, world 253. 259 entries still have open questions - [listed below](#still-open).
+845 entries: audio 67, battle 218, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 106, test 335, tooling 115, ui 197, video 21, volumes 170, world 253. 260 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -856,9 +856,11 @@ The [reference](docs/README.md) says what is true now.
 | 842 | [How strong a foe is, and a boss in each of its forms](worklog/0842-how-strong-a-foe-is-and-a-boss-in-each-of-its-forms.md) | 2026-12-28 | battle, script |
 | 843 | [Where a dungeon's statue is, and a guardian before it](worklog/0843-where-a-dungeon-s-statue-is-and-a-guardian-before-it.md) | 2026-12-28 | script, world |
 | 844 | [Letters of a mod's own, and the text drawn sharper](worklog/0844-letters-of-a-mod-s-own-and-the-text-drawn-sharper.md) | 2026-12-28 | render, ui |
+| 845 | [A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) | 2026-12-28 | battle, script |
 
 ## Still open
 
+- [845. A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) - whether a player wants to decide over a single blow before it lands, as for a critical hit of a mod's own, which this...
 - [844. Letters of a mod's own, and the text drawn sharper](worklog/0844-letters-of-a-mod-s-own-and-the-text-drawn-sharper.md) (2 questions) - how it looks on a player's screen with a whole set of letters drawn for it: ours was made from a font by a script
 - [843. Where a dungeon's statue is, and a guardian before it](worklog/0843-where-a-dungeon-s-statue-is-and-a-guardian-before-it.md) - whether anybody wants the same for a Zeit statue or a lake's spring.
 - [842. How strong a foe is, and a boss in each of its forms](worklog/0842-how-strong-a-foe-is-and-a-boss-in-each-of-its-forms.md) - whether players want more HP than a halfword holds, which would have to be less damage taken instead.

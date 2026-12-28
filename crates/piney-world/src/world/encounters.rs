@@ -209,6 +209,7 @@ impl World {
         {
             self.carry.state.rules.scenery = field.scenery().into();
         }
+        self.rules_harm();
         self.rules_portals();
         for (rule, put) in self.carry.state.rules.take_puts() {
             let done = match &put.what {
@@ -289,6 +290,7 @@ impl World {
     /// What was `raised` in a frame of play told to the rules, in the order it
     /// was. A foe that has come is what one of them makes of it.
     pub fn rules_happened(&mut self, raised: &[Raised]) {
+        self.rules_blows();
         if raised.is_empty() {
             return;
         }

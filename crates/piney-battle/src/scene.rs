@@ -5,6 +5,7 @@
 //! party's or the foes' list in its order.
 
 use crate::chara::{Char, Param, ParamAt};
+use crate::harm::Harm;
 use crate::might::Might;
 
 /// The characters and the lists, by index into `chars`.
@@ -17,6 +18,10 @@ pub struct Scene {
     /// Not the game's: how strong a rule has the boss be, with its forms and
     /// its parts.
     pub bosses: Box<Might>,
+    /// Not the game's either: how much harm a rule has done here, and to
+    /// whom. The rules say it anew every frame.
+    #[serde(skip)]
+    pub harm: Box<Harm>,
 }
 
 impl Scene {

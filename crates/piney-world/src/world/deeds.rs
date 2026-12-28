@@ -13,13 +13,12 @@ use super::{World, kind};
 use crate::combat::Show;
 
 /// `EntryAffect`'s kinds.
-const DAMAGE: i16 = 1;
 const HP: i16 = 7;
 const SP: i16 = 8;
 const REVIVAL: i16 = 20;
 
 /// The most HP and SP there are.
-const MOST: i32 = 9999;
+pub(super) const MOST: i32 = 9999;
 
 /// The frames a broken Protect stays so here: a minute.
 const BROKEN: i16 = 1800;
@@ -104,7 +103,7 @@ impl World {
         let Some(kite) = c.kite.filter(|_| hp > 0) else { return 0 };
         let foes: Vec<usize> = c.enemies().into_iter().filter(|&e| !c.dead(e)).collect();
         for &e in &foes {
-            self.entry_affect(e, Some(kite), DAMAGE, [hp.min(MOST) as i16, 0, 0]);
+            self.harm(Some(e), Some(kite), hp);
         }
         foes.len()
     }

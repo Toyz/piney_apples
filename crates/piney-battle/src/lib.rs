@@ -18,6 +18,7 @@ pub mod event;
 pub mod evparty;
 pub mod geom;
 pub mod gimmick;
+pub mod harm;
 pub mod marker;
 pub mod might;
 pub mod param;

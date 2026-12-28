@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::air::Air;
 
+use crate::harm::{Fighter, Share};
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Icon, Menu, Row};
@@ -253,6 +254,15 @@ pub enum Action {
     ShowButton(Button, Shown),
     /// Any hook: every foe here loses so much HP, as by a blow of Kite's.
     HarmFoes(i32),
+    /// [`crate::hook::BlowLanded`]: one of the two loses so much HP, as by a
+    /// blow of the other's.
+    Harm {
+        whom: Fighter,
+        hp: i32,
+    },
+    /// Any hook: harm is so much of what the game says it is, until the rule
+    /// says otherwise of the same two or is off. Of several that fit all count.
+    ScaleHarm(Share),
     /// Any hook: every foe's Protect is broken for a minute.
     BreakProtects,
     /// Any hook: the party goes there, as soon as the player could open

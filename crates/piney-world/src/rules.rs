@@ -35,15 +35,21 @@ pub fn target(c: &Combat, npcs: Option<&Npcs>, who: CharId, flags: u32) -> Targe
         }
         _ => c.scene_of(who),
     };
-    match (ObjectKind::of_flags(flags), i) {
-        (Some(kind), Some(i)) => {
+    i.map_or(Target::Other(flags), |i| of_scene(c, i, flags))
+}
+
+/// The one of scene index `i`, of these type flags, as a rule is told of it.
+pub(crate) fn of_scene(c: &Combat, i: usize, flags: u32) -> Target {
+    let ch = &c.scene.chars[i];
+    match ObjectKind::of_flags(flags) {
+        Some(kind) => {
             let row = c.ctrl.entry_obj(i).map_or(-1, |o| o.gim_id);
             let trapped = matches!(kind, ObjectKind::TrappedBox | ObjectKind::TrappedBreakable);
-            let trap = trapped.then(|| Trap::of_skill(c.scene.chars[i].skill_id));
+            let trap = trapped.then(|| Trap::of_skill(ch.skill_id));
             Target::Object { kind, row, trap }
         }
-        (None, Some(i)) if flags & crate::event::talk::flags::ENEMY != 0 => {
-            let ch = &c.scene.chars[i];
+        None if ch.is_pc() => Target::Member(ch.id().into()),
+        None if flags & crate::event::talk::flags::ENEMY != 0 => {
             let (rule, who) = known(ch);
             Target::Foe { boss: flags & ty::BOSS as u32 != 0, row: ch.id().into(), rule, who }
         }

@@ -8,10 +8,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use piney_data::save::{SaveData, bag, by_id, offset};
 use piney_data::store::has_tables;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
+use piney_rules::harm::{Fighter, Side};
 use piney_rules::hook::{
-    AreaKey, Arrived, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightEnded, Foe, FoeMet,
-    ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Place, ScreenDrawn, Seen, Stage,
-    Target, Thing,
+    AreaKey, Arrived, BlowLanded, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
+    FightEnded, Foe, FoeMet, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Place,
+    ScreenDrawn, Seen, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::put::{Might, Powers};
@@ -108,6 +109,7 @@ fn examples() {
                 "scarecrow",
                 "scout",
                 "second-wind",
+                "sharp-edges",
                 "signposts",
                 "small-quest",
                 "straw-hats",
@@ -263,6 +265,50 @@ fn how_hard_scales_each_foe_that_comes() {
     assert_eq!(met(false, &[]), might(150, 125));
     assert_eq!(met(true, &["hp 50".into(), "attack 25".into()]), might(50, 25));
     assert_eq!(met(true, &["bosses off".into()]), []);
+}
+
+/// What stands of the harm is what the settings say, and is said again as a
+/// fight begins.
+#[test]
+fn sharp_edges_shares_the_harm_of_both_sides() {
+    examples();
+    let arrived = Hook::Arrived(Arrived { at: Place::Field { area: AREA }, from: None, hidden: vec![], bag: vec![] });
+    let began = Hook::FightBegan(FightBegan { party: Vec::new(), at: None });
+    let set = |b: &mut Book, lines: &[&str]| {
+        let mut config = Config::none_on();
+        for l in lines {
+            config.apply_line(&format!("rule sharp_edges {l}")).unwrap();
+        }
+        b.configure(&config);
+    };
+    let shares = |b: &Book| b.shares().map(|s| (s.by, s.on, s.percent)).collect::<Vec<_>>();
+    let (us, them, poison) = (Side::Party, Side::Foes, Side::Poison);
+    // What is as in the game is not kept.
+    let mut b = book("sharp_edges", &["poison off".into()]);
+    assert_eq!(told(&mut b, &arrived), []);
+    assert_eq!(shares(&b), [(us, them, 200), (them, us, 200), (poison, us, 0)]);
+    set(&mut b, &["on", "foes 50", "party 100"]);
+    assert_eq!(told(&mut b, &began), []);
+    assert_eq!(shares(&b), [(them, us, 50)]);
+    // Nor what a rule has said that is off.
+    set(&mut b, &["off"]);
+    assert_eq!(shares(&b), []);
+}
+
+/// A foe pays for its blow on one of the party; nobody for a miss, a poison, a
+/// trap or a blow of the party's.
+#[test]
+fn thorns_hurt_the_foe_that_hits() {
+    examples();
+    let foe = || Target::Foe { boss: false, row: 6, rule: None, who: None };
+    let blow = |by, on, amount| {
+        let hook = BlowLanded { by, on, poison: false, amount, hp: 90, max_hp: 100, at: None };
+        told(&mut book("thorns", &["share 50".into()]), &Hook::BlowLanded(hook))
+    };
+    assert_eq!(blow(Some(foe()), Target::Member(0), Some(31)), [Action::Harm { whom: Fighter::By, hp: 15 }]);
+    assert_eq!(blow(Some(foe()), Target::Member(0), None), []);
+    assert_eq!(blow(None, Target::Member(0), Some(31)), []);
+    assert_eq!(blow(Some(Target::Member(0)), foe(), Some(31)), []);
 }
 
 /// A bar for each foe in sight, the nearest last and so on top, and none in a

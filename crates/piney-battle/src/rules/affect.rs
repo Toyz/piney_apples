@@ -8,6 +8,7 @@
 
 use crate::chara::{AffectFunc, Char, foe_of, spc_flag};
 use crate::event::{Event, Events, Who};
+use crate::harm;
 use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
@@ -60,10 +61,12 @@ pub fn entry_affect(
     rng: &mut dyn Rng,
     ev: &mut Events,
 ) {
-    let Affect { by, kind, p } = a;
     if !scene.listed(on) {
         return;
     }
+    // Not the game's: so much of it as a rule has it.
+    let given = harm::shared(scene, on, a);
+    let Affect { by, kind, p } = given;
     let ch = &mut scene.chars[on];
     if ch.ty() & ty::FOE != 0 && ch.affect.ty == 13 {
         return;
@@ -101,7 +104,8 @@ pub fn entry_affect(
     if a.mask & (1 << (kind & 31)) != 0 {
         return;
     }
-    match ch.affect.func {
+    harm::landed(scene, on, given);
+    match scene.chars[on].affect.func {
         AffectFunc::Enemy => enemy_influence(t, scene, on, ev),
         AffectFunc::Fellow => fellow_influence(scene, ctx, on, rng, ev),
         AffectFunc::Player => player_influence(scene, ctx, on, rng, ev),

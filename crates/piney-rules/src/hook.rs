@@ -112,6 +112,7 @@ hooks! {
     WallMet,
     FightBegan,
     FightEnded,
+    BlowLanded,
     MemberFell,
     MemberRevived,
     FoeMet,
@@ -416,7 +417,7 @@ impl ObjectKind {
     }
 }
 
-/// What the action button is on.
+/// What the action button is on, whose blow it was, whom somebody aims at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Target {
@@ -845,6 +846,25 @@ pub struct FightBegan {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FightEnded {
     pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// A blow has landed on somebody or missed them, or a poison has taken some of
+/// their HP; told at the end of the frame, in order, before the falls it leads
+/// to. Not what a rule did itself. Actions: [`crate::Action::Harm`] and mail
+/// actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlowLanded {
+    /// Whose it was: a character's, a foe's or a trapped thing's; None for a
+    /// poison's.
+    pub by: Option<Target>,
+    pub on: Target,
+    pub poison: bool,
+    /// The number the game shows; None for a miss.
+    pub amount: Option<i32>,
+    /// The HP it found, and the most they can have.
+    pub hp: i32,
+    pub max_hp: i32,
     pub at: Option<Place>,
 }
 

@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845
 ---
 
 # Mods
@@ -79,7 +79,8 @@ the party healed after it) and **Small quest** (a riddle by mail, an item used i
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
 reads them), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
-boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Supplies**
+boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
+both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Guardian** (a foe of its own before a dungeon's
 statue, which stays shut until it falls:
@@ -270,6 +271,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `field_left` | a field is left | `area`; `standing`, the things not touched |
 | `fight_began` | the battle mode comes on: a foe is near | `party`, as `chord` has it; `at`, the place |
 | `fight_ended` | it goes off, the foes felled or left behind; not when the party leaves the place in the middle of a fight | `party`, `at` |
+| `blow_landed` | a blow has landed on somebody or missed them, or a poison has taken HP | `by`, whose it was, and `on`, whom it met, as `operate` has its target; `poison`; `amount`, nothing for a miss; `hp`, `max_hp`; `at` ([blows.md](blows.md#a-blow-that-has-landed)) |
 | `member_fell` | one of the party is down | `member`, 0 for Kite; `by`, the foe whose blow it was, nothing for a poison's or an event's; `party`, `at` |
 | `member_revived` | one of the party who was down is brought back | `member`, `party`, `at` |
 | `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row, rule, who, pos }` ([foes.md](foes.md#how-it-is-told)); `at` |
@@ -414,6 +416,8 @@ the log says so.
 | `join(member)` | anywhere | they join the party, whatever the story says: in a town at once, elsewhere with the next place. Nothing happens where three are in it already. Kite has their address then |
 | `part(member)` | anywhere | they leave the party |
 | `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
+| `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
+| `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
 | `harm_foes(hp)` | anywhere | every foe here loses so much HP, as by a blow of Kite's: those it fells give what they give |
 | `break_protects()` | anywhere | every foe's Protect is broken for a minute, so that Data Drain takes them |
 | `go_town(n)` | anywhere | the party goes to this Root Town, 0 to 4, as soon as the player could open PERSONAL |

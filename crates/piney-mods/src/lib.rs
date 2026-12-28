@@ -20,6 +20,7 @@ mod drawing;
 mod fault;
 mod files;
 mod foes;
+mod harm;
 mod lua;
 mod manifest;
 mod menus;

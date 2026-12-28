@@ -18,6 +18,7 @@ pub mod bundled;
 mod character;
 mod error;
 pub mod happened;
+pub mod harm;
 pub mod haven;
 pub mod hook;
 pub mod mail;
