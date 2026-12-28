@@ -232,6 +232,20 @@ impl Statue {
     }
 }
 
+/// The statue of the dungeon the party is in, in whichever room of it; where
+/// there are two, the one in the party's room if one is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Idol {
+    pub kind: Statue,
+    pub floor: i32,
+    pub block: i32,
+    pub at: Point,
+    /// The way it looks, in degrees, as [`crate::put::Thing`] has it.
+    pub turn: i32,
+    /// Whether somebody has opened it since the dungeon was entered.
+    pub opened: bool,
+}
+
 /// A dungeon entered from outside: `WORLD_MAN::EntryGimmick`'s setters ran
 /// (`SetItemBox`, `SetMagicCircle`, `SetIDOL`, every draw made). What kind
 /// of dungeon (a story one, a lake's, the statue its idol slot makes, if

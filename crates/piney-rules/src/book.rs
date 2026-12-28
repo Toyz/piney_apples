@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Action, Note, Way};
 use crate::air::Air;
 use crate::haven::Beside;
-use crate::hook::{Button, Carried, Hook, HookKind, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
+use crate::hook::{Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
@@ -215,6 +215,8 @@ pub struct Book {
     pub place: Option<Place>,
     /// Where the field's dungeon is, likewise.
     pub entrance: Option<Point>,
+    /// The dungeon's statue, as often, and before a room of it is told of.
+    pub idol: Option<Idol>,
     /// What the game has standing in the field, told once it is played in.
     #[serde(skip)]
     pub scenery: Arc<[Landmark]>,
@@ -429,6 +431,7 @@ impl Book {
         self.people.clear();
         self.place = None;
         self.entrance = None;
+        self.idol = None;
         self.scenery = Arc::default();
         self.circles.clear();
         self.lasting.retain(|(_, sound)| sound.from.is_none());
@@ -589,6 +592,7 @@ impl Book {
                 people: &self.people,
                 place: self.place,
                 entrance: self.entrance,
+                idol: self.idol,
                 scenery: &self.scenery,
                 manifest: m,
                 config: &self.config,

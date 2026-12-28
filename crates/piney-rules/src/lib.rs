@@ -224,6 +224,8 @@ pub struct Cx<'a> {
     pub place: Option<hook::Place>,
     /// The way into the field's dungeon; none where there is no such thing.
     pub entrance: Option<Point>,
+    /// The statue of the dungeon; none elsewhere, nor in one without.
+    pub idol: Option<hook::Idol>,
     /// What the game has standing in the field; none anywhere else.
     pub scenery: &'a Arc<[Landmark]>,
     manifest: &'static Manifest,

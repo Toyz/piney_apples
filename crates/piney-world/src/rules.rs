@@ -11,7 +11,7 @@ use piney_battle::rules::flow;
 use piney_data::save::SaveData;
 use piney_desktop::SaveState;
 use piney_rules::hook::{
-    self, ActionButton, Aim, DungeonKey, Object, ObjectKind, SaddleButton, Statue, Target, Thing, Trap,
+    self, ActionButton, Aim, DungeonKey, Idol, Object, ObjectKind, SaddleButton, Statue, Target, Thing, Trap,
 };
 use piney_rules::{Action, Book, Hook, HookKind};
 
@@ -19,7 +19,7 @@ use crate::combat::Combat;
 use crate::combat::ride::Riding;
 use crate::ee::V4;
 use crate::systems::npcs::Npcs;
-use crate::world::CharId;
+use crate::world::{CharId, units};
 
 /// What `who` is to a rule, its base type `flags` given; `npcs` the area's
 /// list of them.
@@ -176,16 +176,33 @@ pub fn standing(ctrl: &EntryCtrl) -> Vec<Thing> {
         .collect()
 }
 
-/// The statues on the lists opened (`ItemIdolMenu`'s `EntryAffect(.., 11)`
-/// takes one to act 1, then 2): each one's kind and row.
+/// The statues on the lists.
+fn statues(ctrl: &EntryCtrl) -> impl Iterator<Item = (Statue, &EntryObj)> {
+    ctrl.list(Kind::Gimmick).into_iter().filter_map(|who| match ctrl.objs.get(who) {
+        Some(Obj::Gimmick(o)) => Statue::of_row(o.ent.id).map(|kind| (kind, &**o)),
+        _ => None,
+    })
+}
+
+/// Whether statue `o` has been opened: `ItemIdolMenu`'s `EntryAffect(.., 11)`
+/// takes one to act 1, then 2.
+fn is_open(o: &EntryObj) -> bool {
+    o.act_num != 0
+}
+
+/// The statues on the lists opened: each one's kind and row.
 pub fn opened_statues(ctrl: &EntryCtrl) -> Vec<(Statue, i32)> {
-    ctrl.list(Kind::Gimmick)
-        .into_iter()
-        .filter_map(|who| match ctrl.objs.get(who) {
-            Some(Obj::Gimmick(o)) if o.act_num != 0 => Statue::of_row(o.ent.id).map(|s| (s, o.ent.id)),
-            _ => None,
-        })
-        .collect()
+    statues(ctrl).filter(|(_, o)| is_open(o)).map(|(kind, o)| (kind, o.ent.id)).collect()
+}
+
+/// The dungeon's statue; of two, which one dungeon on the discs has, the one in
+/// this room, or the first.
+pub fn idol(ctrl: &EntryCtrl) -> Option<Idol> {
+    let here = |(_, o): &(_, &EntryObj)| (o.ent.floor, o.ent.block) == (ctrl.floor, ctrl.block);
+    let (kind, o) = statues(ctrl).find(here).or_else(|| statues(ctrl).next())?;
+    let turn = f32::from_bits(o.ent.dirc[2]).to_degrees().round() as i32;
+    let (floor, block, at) = (o.ent.floor, o.ent.block, units(o.ent.pos));
+    Some(Idol { kind, floor, block, at, turn: turn.rem_euclid(360), opened: is_open(o) })
 }
 
 /// The room's breakables as it is left: each dummy's row while one of the

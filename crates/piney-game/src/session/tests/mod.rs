@@ -6513,6 +6513,7 @@ mod own_menus;
 mod own_models;
 mod own_signs;
 mod own_sounds;
+mod own_statue;
 mod own_weapon;
 mod people;
 mod quick_slots;

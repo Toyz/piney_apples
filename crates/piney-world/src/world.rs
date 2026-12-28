@@ -54,6 +54,7 @@ mod ride;
 
 pub use char_id::CharId;
 pub use deeds::Joined;
+pub(crate) use encounters::units;
 pub use lights::CastLights;
 
 /// The event's `entry[16]` and `entryMc[16]` (`eventMng` +0x80, +0x100).

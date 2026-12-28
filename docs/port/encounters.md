@@ -2,8 +2,8 @@
 title: Foes, chests and portals of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, mods/last-portal
-worklog: 810
+covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, piney_rules::hook::Idol, piney_world::rules::idol, mods/last-portal, mods/guardian
+worklog: 810, 843
 ---
 
 # Foes, chests and portals of a mod's own
@@ -65,7 +65,7 @@ People are put there the same way, and spots: [people.md](people.md), [spots.md]
 They can be called at any hook. What is asked for appears on the next frame of play, in
 the field or the room the player is in by then, facing the player. There is nothing to put
 in a town, and the log says so. It is gone when the player leaves the field or the
-floor.
+room; `dungeon_entered` is told of each room come into, to put it there again.
 
 **A place** is one of two:
 
@@ -79,6 +79,43 @@ floor.
 Kite is 160 high and 45 wide in these units. The ground there is found. A field is round:
 who walks 48,000 over its edge is where they were, and a place past the edge is the one at
 the other side. A person, a spot and a sound are as far off as the shorter way.
+
+## What waits at the statue
+
+A dungeon may have a statue: a Gott statue, a Zeit statue or a lake's Spring of Myst. `statue()`
+answers, in whichever room the player is, with
+
+| field | |
+| --- | --- |
+| `kind` | `"Gott"`, `"Zeit"` or `"Spring"` |
+| `floor`, `block` | the room it is in, as `dungeon_entered` counts them. A Gott and a Zeit statue are on the last floor |
+| `at` | its place, `{ x, y }` |
+| `turn` | the way it looks, in degrees, 0 along -y and 90 along x: as `put_spot` has it |
+| `opened` | whether it has been opened since the dungeon was entered |
+
+and with nothing in a dungeon without one, or anywhere else. It can be asked at
+`dungeon_entered` already. One dungeon of the story's has two, that of area 69 on Japan's
+Infection: there it is the one in the player's room, or else the first.
+
+```lua
+-- A Goblin stands at every statue that is still shut.
+function dungeon_entered(e)
+    local it = statue()
+    if it and it.floor == e.floor and it.block == e.block and not it.opened then
+        put_foe(130, it.at)
+    end
+end
+```
+
+With that a mod can have the end of a dungeon its own way:
+
+- **A guardian.** `put_foe` with a foe of the mod's own, a large one, before it.
+- **Shut until then.** `taken()` at `operate`, with `e.target.kind == "Statue"`: its menu does
+  not open.
+- **Another prize.** `instead(cat, id)` at `item_shown`, whose `from` is `"Idol"`.
+- **More beside it.** `put_chest`, once the guardian has fallen (`foe_felled`).
+
+[mods/guardian](../../mods/guardian) does the first two and the last.
 
 ## Another item in a chest
 

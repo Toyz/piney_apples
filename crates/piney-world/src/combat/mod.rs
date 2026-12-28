@@ -1435,6 +1435,7 @@ impl Combat {
                     f.placed = made.iter().enumerate().map(handle).collect();
                 }
                 let mut removed = Vec::new();
+                rules.idol = crate::rules::idol(&self.ctrl);
                 for a in rules.hook(cx.st.volume, &Hook::DungeonEntered(view), &mut *cx.save) {
                     match a {
                         Action::Remove(h) => match made.get(h as usize) {

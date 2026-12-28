@@ -800,6 +800,8 @@ is off the screen, which America's leave out; the picture is the same.
   row is picked, by the frame counter and not by `rand()`.
 - **A barrel** holds something one time in six, America one in three.
 - **A statue** gives one item, America up to three.
+- **Area 69's dungeon has two**, in rooms 3 and 4 of its last floor (`D0491_room`). On
+  every later disc room 4 is an ordinary one.
 - **The party** says nothing about a chest.
 - **A full bag** asks nothing: OK on an item swaps it for the new one, cancel
   leaves the new one.

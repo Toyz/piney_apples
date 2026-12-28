@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-one more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -81,7 +81,9 @@ a list in one of them), **Tougher foes** (the game's tables changed, and a rule 
 reads them), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
-field's last portal, and a book where it falls), **Scout** (someone in Mac Anu who asks for
+field's last portal, and a book where it falls), **Guardian** (a foe of its own before a dungeon's
+statue, which stays shut until it falls:
+[encounters.md](encounters.md#what-waits-at-the-statue)), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
 model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
 mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
@@ -450,6 +452,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
 | `place()` | where the party is, as `at` of `arrived` has it: `{ what = "Town", server, town }`, `{ what = "Field", area }` or `{ what = "Floor", area, dungeon, floor }`; nothing on the desktop, or before play has begun there |
 | `entrance()` | where the dungeon of the field is that the party is in, `{ x, y }`; nothing elsewhere, or where there is none |
+| `statue()` | the statue of the dungeon the party is in, from any of its rooms: `{ kind, floor, block, at, turn, opened }`; nothing elsewhere, or where there is none ([encounters.md](encounters.md#what-waits-at-the-statue)) |
 | `scenery(at, within)` | the trees, rocks, huts and the like that the game has in the field, no further than `within` from `at`, an `{ x, y }`: a list of `{ id, kind, model, at, away }`, the nearest first; an empty one anywhere else ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |

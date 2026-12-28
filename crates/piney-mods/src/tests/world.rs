@@ -50,6 +50,55 @@ fn last_portal_leaves_a_book() {
     assert_eq!(b.take_puts(), [("last_portal".to_string(), Put { what: book, at: Spot::At(pos) })]);
 }
 
+/// The example of a dungeon's statue: a foe before it in its own room, whenever
+/// that is come into, and the statue shut until the foe falls.
+#[test]
+fn a_guardian_stands_before_the_statue() {
+    use piney_rules::hook::{DungeonEntered, DungeonKey, Fresh, Idol, ObjectKind, Statue};
+    examples();
+    if !has_tables(Volume::Inf) {
+        eprintln!("skipped: no tables");
+        return;
+    }
+    let mut b = book("guardian", &["stronger 4".into()]);
+    let idol =
+        Idol { kind: Statue::Gott, floor: 2, block: 5, at: Point { x: 10_000, y: 20_000 }, turn: 90, opened: false };
+    let at = Place::Floor { area: AREA, dungeon: 0, floor: 2 };
+    let comes = |b: &mut Book, block, story: Option<bool>| {
+        b.next_room();
+        b.idol = Some(idol);
+        let chosen = Hook::FoesChosen(FoesChosen { at, level: 1, foes: vec![130] });
+        assert_eq!(told(b, &chosen), []);
+        let fresh = story.map(|story| Fresh { story, lake: false, statue: Some(Statue::Gott), placed: Vec::new() });
+        let key = DungeonKey { server: 0, words: AREA.words, dungeon: 0, seed: 7 };
+        let entered = DungeonEntered { key, field: 0, floor: 2, block, fresh, breakables: 0 };
+        assert_eq!(told(b, &Hook::DungeonEntered(entered)), []);
+        b.take_puts().into_iter().map(|(_, put)| put).collect::<Vec<_>>()
+    };
+    let statue = Target::Object { kind: ObjectKind::Statue, row: 38, trap: None };
+    let button = Hook::Operate(Operate { target: statue, menu: 38 });
+
+    assert_eq!(comes(&mut b, 5, Some(true)), [], "the story's");
+    assert_eq!(told(&mut b, &button), []);
+    assert_eq!(comes(&mut b, 1, Some(false)), [], "another room");
+    for _ in 0..2 {
+        let puts = comes(&mut b, 5, None);
+        let [Put { what: What::Foe(foe), at: Spot::At(Point { x: 10_900, y: 20_000 }) }] = &puts[..] else {
+            panic!("{puts:?}")
+        };
+        assert_eq!((foe.own.rule.as_str(), foe.own.who.as_str()), ("guardian", "stone"));
+        assert_eq!(told(&mut b, &button), [Action::Taken]);
+    }
+
+    let foe = Foe { rule: Some("guardian".into()), who: Some("stone".into()), ..Foe::default() };
+    assert_eq!(told(&mut b, &Hook::FoeFelled(FoeFelled { foe, at: Some(at) })), []);
+    let chests = b.take_puts().into_iter().map(|(_, put)| put).collect::<Vec<_>>();
+    let chest = |y| Put { what: What::Chest { item: None, trapped: false }, at: Spot::At(Point { x: 10_000, y }) };
+    assert_eq!(chests, [chest(20_500), chest(19_500)]);
+    assert_eq!(told(&mut b, &button), []);
+    assert_eq!(comes(&mut b, 5, None), [], "felled");
+}
+
 /// The example of a person: asks for company in Mac Anu, shows the way to a
 /// chest in the next field, and is gone for good once it is open.
 #[test]

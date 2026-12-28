@@ -11,7 +11,7 @@ use piney_data::edits::Node;
 use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
-use piney_rules::hook::{Carried, Place};
+use piney_rules::hook::{Carried, Idol, Place};
 use piney_rules::scenery::{self, Landmark};
 use piney_rules::{Character, Config, Met, Point, SaveData, Stand, Volume};
 use serde::de::DeserializeOwned;
@@ -32,6 +32,7 @@ pub(crate) struct Known {
     pub people: Vec<Met>,
     pub place: Option<Place>,
     pub entrance: Option<Point>,
+    pub idol: Option<Idol>,
     pub scenery: Arc<[Landmark]>,
     pub config: Config,
 }
@@ -69,7 +70,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 15] = [
+pub(crate) const QUESTIONS: [Question; 16] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -98,6 +99,7 @@ pub(crate) const QUESTIONS: [Question; 15] = [
     },
     Question { name: "place", takes: 0, answer: |k, _| view(&k.place) },
     Question { name: "entrance", takes: 0, answer: |k, _| serde_json::to_value(k.entrance) },
+    Question { name: "statue", takes: 0, answer: |k, _| serde_json::to_value(k.idol) },
     Question {
         name: "scenery",
         takes: 2,

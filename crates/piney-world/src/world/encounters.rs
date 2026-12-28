@@ -162,7 +162,7 @@ fn holds(c: &Combat, who: usize) -> Option<Holds> {
     })
 }
 
-pub(super) fn units(pos: V4) -> Point {
+pub(crate) fn units(pos: V4) -> Point {
     Point { x: to_int(pos[0]), y: to_int(pos[1]) }
 }
 
@@ -203,6 +203,7 @@ impl World {
         self.carry.state.rules.people = self.people().map(met).collect();
         self.carry.state.rules.place = self.rules_place();
         self.carry.state.rules.entrance = self.area.dungeon_pos().map(units);
+        self.carry.state.rules.idol = crate::rules::idol(&self.combat.ctrl);
         if let Some(field) = self.area.get::<FieldArea>()
             && self.carry.state.rules.scenery.is_empty()
         {

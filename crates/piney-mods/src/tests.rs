@@ -99,6 +99,7 @@ fn examples() {
                 "cutscene-models",
                 "dungeon-log",
                 "foe-health",
+                "guardian",
                 "how-hard",
                 "last-portal",
                 "map-portals",
@@ -493,6 +494,7 @@ fn known() -> Known {
         people: Vec::new(),
         place: None,
         entrance: None,
+        idol: None,
         scenery: Arc::default(),
         config: Config::none_on(),
     }

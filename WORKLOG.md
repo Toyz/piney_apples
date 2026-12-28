@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-842 entries: audio 67, battle 217, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 187, save 42, script 104, test 335, tooling 115, ui 196, video 21, volumes 170, world 252. 257 entries still have open questions - [listed below](#still-open).
+843 entries: audio 67, battle 217, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 187, save 42, script 105, test 335, tooling 115, ui 196, video 21, volumes 170, world 253. 258 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -854,9 +854,11 @@ The [reference](docs/README.md) says what is true now.
 | 840 | [A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) | 2026-12-28 | script, tooling |
 | 841 | [A mod begun for its maker, and the names for an editor](worklog/0841-a-mod-begun-for-its-maker-and-the-names-for-an-editor.md) | 2026-12-28 | script, tooling, ui |
 | 842 | [How strong a foe is, and a boss in each of its forms](worklog/0842-how-strong-a-foe-is-and-a-boss-in-each-of-its-forms.md) | 2026-12-28 | battle, script |
+| 843 | [Where a dungeon's statue is, and a guardian before it](worklog/0843-where-a-dungeon-s-statue-is-and-a-guardian-before-it.md) | 2026-12-28 | script, world |
 
 ## Still open
 
+- [843. Where a dungeon's statue is, and a guardian before it](worklog/0843-where-a-dungeon-s-statue-is-and-a-guardian-before-it.md) - whether anybody wants the same for a Zeit statue or a lake's spring.
 - [842. How strong a foe is, and a boss in each of its forms](worklog/0842-how-strong-a-foe-is-and-a-boss-in-each-of-its-forms.md) - whether players want more HP than a halfword holds, which would have to be less damage taken instead.
 - [841. A mod begun for its maker, and the names for an editor](worklog/0841-a-mod-begun-for-its-maker-and-the-names-for-an-editor.md) (2 questions) - whether anybody writes Rhai in an editor that could read such names
 - [840. A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) - whether anybody wants pictures, sounds or tables read again as well

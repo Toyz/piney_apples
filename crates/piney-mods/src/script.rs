@@ -130,6 +130,7 @@ impl Rule for Script {
             people: cx.people.iter().filter(|p| p.rule == self.manifest.id).cloned().collect(),
             place: cx.place,
             entrance: cx.entrance,
+            idol: cx.idol,
             scenery: Arc::clone(cx.scenery),
             config: cx.config().clone(),
         });

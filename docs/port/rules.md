@@ -296,7 +296,10 @@ bag and the keywords are in no such copy.
 
 `Cx::save` is the save as the hook finds it, to read; `Character::of` puts a
 character's record in plain words: level, experience, gold, the 18 numbers and what
-they have on.
+they have on. Beside it `Cx` has where everyone is: the `party` and where each `stands`,
+the rules' own `people`, the `place`, the way into the field's dungeon (`entrance`), what
+stands in the field (`scenery`), and the dungeon's statue (`idol`), told each frame of
+play and, for a room, before `DungeonEntered`.
 
 ## State
 

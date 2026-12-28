@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use piney_data::archive::Archive;
 use piney_data::dungeon::{self, Dummies, Gim, Params, Tables};
 use piney_data::iso::Iso;
+use piney_data::store::has_tables;
 use piney_data::volume::Volume;
 
 /// Infection's dungeon tables.
@@ -82,4 +83,23 @@ fn first_story_dungeon() {
     assert_eq!(s.edit.name, "D0001_room");
     assert_eq!(s.floors.iter().map(|f| f.rooms.len()).collect::<Vec<_>>(), [5, 5]);
     assert_eq!((s.floors[0].up, s.floors[0].down), (0, Some(4)));
+}
+
+/// `SetIDOL` makes one for each room of a statue's: a story's dungeon has one
+/// at most, on its last floor, but for Japan's Vol. 1 in area 69 with two there.
+#[test]
+fn a_storys_dungeon_has_one_statue_at_most() {
+    const STATUE_ROOM: i32 = 14;
+    for v in Volume::PLAYED.into_iter().filter(|&v| has_tables(v)) {
+        let mut with = 0;
+        for e in dungeon::tables_of(v).edit {
+            let rooms = || e.rooms.iter().filter(|r| r.floor < 10);
+            let last = rooms().map(|r| r.floor).max();
+            let statues: Vec<_> = rooms().filter(|r| r.room_type == STATUE_ROOM).map(|r| Some(r.floor)).collect();
+            let most = if v.first() && e.event == 69 { 2 } else { 1 };
+            assert!(statues.len() <= most && statues.iter().all(|&f| f == last), "{v}: {}: {statues:?}", e.name);
+            with += usize::from(!statues.is_empty());
+        }
+        println!("{v}: {with} of {}", dungeon::tables_of(v).edit.len());
+    }
 }
