@@ -61,15 +61,21 @@ impl Session {
             s.voice = voice;
             s.signs = Signs::of(&s.rules, hands, volume);
         };
+        // The one played with, and not the copies of it that wait: what a rule
+        // does as it is told is done once.
+        let played = |s: &mut SaveState| {
+            set(s);
+            s.rules.tell_settings(volume, &mut s.save);
+        };
         match &mut self.stage {
             Stage::Title(t) => {
                 set(&mut t.state);
                 t.demo.rules_mut().configure(c);
                 t.demo.rules_mut().rules_replaced();
             }
-            Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(set),
-            Stage::TopPage(t) => t.state_mut().into_iter().for_each(set),
-            Stage::Area(a) => set(a.world_mut().state_mut()),
+            Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(played),
+            Stage::TopPage(t) => t.state_mut().into_iter().for_each(played),
+            Stage::Area(a) => played(a.world_mut().state_mut()),
             Stage::Gone => {}
         }
         set(&mut self.carry.state);

@@ -132,6 +132,7 @@ impl Rule for Script {
             entrance: cx.entrance,
             idol: cx.idol,
             scenery: Arc::clone(cx.scenery),
+            limits: cx.limits.to_vec(),
             config: cx.config().clone(),
         });
         let done = view(hook)

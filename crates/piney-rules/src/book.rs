@@ -16,11 +16,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Note, Way};
 use crate::air::Air;
+use crate::carry::{self, Limit, Room};
 use crate::harm::Share;
 use crate::haven::Beside;
 use crate::healing;
 use crate::hook::{
-    Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, PartyOrder, Place, SpotEntered, SpotLeft,
+    Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, PartyOrder, Place, SettingsChanged, SpotEntered,
+    SpotLeft,
 };
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Page, Row};
@@ -28,7 +30,7 @@ use crate::put::{Circle, Errand, Met, Point, Put, Stand};
 use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
-use crate::{Config, Cx, Rule, sidecar};
+use crate::{Config, Cx, Rule, Value, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
 /// does it, unless it is already.
@@ -178,6 +180,9 @@ pub struct Legacy {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Book {
     config: Config,
+    /// The settings each rule has been told it has
+    /// ([`crate::hook::SettingsChanged`]).
+    settings: BTreeMap<String, BTreeMap<String, Value>>,
     states: BTreeMap<String, State>,
     notes: Vec<Note>,
     lead: Lead,
@@ -189,6 +194,8 @@ pub struct Book {
     shares: Vec<(String, Share)>,
     /// How much healing, likewise.
     healing: Vec<(String, healing::Share)>,
+    /// How much of an item anyone can carry, and the rule that says so.
+    limits: Vec<(String, Limit)>,
     /// The air of the place, and the rule that asked for it.
     air: Option<(String, Air)>,
     /// Its music, likewise.
@@ -291,13 +298,19 @@ impl Book {
     pub fn configure(&mut self, config: &Config) {
         if self.config != *config {
             self.config = config.clone();
-            self.rules_replaced();
+            self.drop_those_off();
         }
     }
 
-    /// Other rules may be in the registry, or on: what holds for one that is
-    /// not any more goes.
+    /// Other rules may be in the registry, and those that are on are told of
+    /// their settings anew.
     pub fn rules_replaced(&mut self) {
+        self.settings.clear();
+        self.drop_those_off();
+    }
+
+    /// What holds for a rule that is not on any more goes.
+    fn drop_those_off(&mut self) {
         let on = |id: &String| crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()));
         if self.lead.by.take_if(|id| !on(id)).is_some() {
             self.lead.asked = Some(0);
@@ -307,6 +320,8 @@ impl Book {
         self.unharmed.retain(|_, by| on(by));
         self.shares.retain(|(by, _)| on(by));
         self.healing.retain(|(by, _)| on(by));
+        self.limits.retain(|(by, _)| on(by));
+        self.settings.retain(|id, _| on(id));
         self.air.take_if(|(by, _)| !on(by));
         self.tune.take_if(|(by, _)| !on(by));
         self.cleared.retain(|_, by| on(by));
@@ -330,6 +345,21 @@ impl Book {
                     save.set_i16(at, now.clamp(0, i32::from(i16::MAX)) as i16);
                 }
                 Gain::Infection(n) => save.set_i16(offset::EROSION, n.clamp(0, 100) as i16),
+            }
+        }
+    }
+
+    /// The rules told of their settings where those are not the ones they were
+    /// told of before: each frame, after [`Book::configure`].
+    pub fn tell_settings(&mut self, volume: Volume, save: &mut SaveData) {
+        let on: Vec<_> =
+            self.reached(HookKind::SettingsChanged).map(|r| r.manifest()).filter(|m| self.config.is_on(m)).collect();
+        for m in on {
+            let now: BTreeMap<_, _> =
+                m.settings.iter().map(|s| (s.name.to_string(), self.config.value(m, s))).collect();
+            if self.settings.get(m.id) != Some(&now) {
+                let first = self.settings.insert(m.id.to_string(), now).is_none();
+                self.tell_one(volume, m.id, &Hook::SettingsChanged(SettingsChanged { first }), save);
             }
         }
     }
@@ -385,6 +415,12 @@ impl Book {
     /// How much healing ([`Action::ScaleHealing`]).
     pub fn healing(&self) -> impl Iterator<Item = &healing::Share> {
         self.healing.iter().map(|(_, share)| share)
+    }
+
+    /// The room `member` has for item `id` of `cat`: the game's own, or less
+    /// where the rules say so ([`Action::CarryLimit`]).
+    pub fn room_for(&self, save: &SaveData, member: i32, cat: i32, id: i32) -> Room {
+        carry::room(&self.limits, save, (member, cat, id))
     }
 
     /// The place's air as a rule has it ([`Action::Air`]); the default is the
@@ -642,6 +678,7 @@ impl Book {
                 entrance: self.entrance,
                 idol: self.idol,
                 scenery: &self.scenery,
+                limits: &self.limits,
                 manifest: m,
                 config: &self.config,
             };
@@ -670,6 +707,10 @@ impl Book {
                     Some(Action::ScaleHealing(s)) => {
                         self.healing.retain(|(by, had)| by != m.id || !had.is_of(&s));
                         self.healing.extend((s.percent != 100).then(|| (m.id.to_string(), s)));
+                    }
+                    Some(Action::CarryLimit(l)) => {
+                        self.limits.retain(|(by, had)| by != m.id || !had.is_of(&l));
+                        self.limits.extend(l.most.is_some().then(|| (m.id.to_string(), l)));
                     }
                     Some(Action::Air(air)) => {
                         self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
@@ -835,6 +876,8 @@ impl Book {
         self.unharmed.clear();
         self.shares.clear();
         self.healing.clear();
+        self.limits.clear();
+        self.settings.clear();
         self.gains.clear();
         self.menus.clear();
         self.orders.clear();
@@ -928,6 +971,7 @@ impl State {
 pub(crate) mod tests {
     use super::*;
     use crate::action::{Breakable, Order};
+    use crate::carry::Goods;
     use crate::hook::{DesktopEntered, GameStarted};
     use crate::menu::Menu;
     use crate::{Kind, Manifest, Setting};
@@ -944,7 +988,7 @@ pub(crate) mod tests {
         on_by_default: false,
         cheat: false,
         carries: false,
-        hooks: &[HookKind::DesktopEntered, HookKind::GameStarted],
+        hooks: &[HookKind::DesktopEntered, HookKind::GameStarted, HookKind::SettingsChanged],
         settings: &[Setting {
             name: "read",
             label: "Mail comes read",
@@ -969,6 +1013,13 @@ pub(crate) mod tests {
                     let read = cx.switch("read");
                     let mail = MailText { title: "Toy".into(), ..MailText::default() };
                     vec![Action::Deliver { key: "hello".into(), mail, read, order: Order::Last }]
+                }
+                Hook::SettingsChanged(told) => {
+                    let mut told_so_far: Vec<(bool, bool)> = state.run();
+                    told_so_far.push((told.first, cx.switch("read")));
+                    state.set_run(&told_so_far);
+                    let most = cx.switch("read").then_some(20);
+                    vec![Action::CarryLimit(Limit { member: None, of: Goods::Item { cat: 10, id: 0 }, most })]
                 }
                 _ => Vec::new(),
             }
@@ -1026,6 +1077,30 @@ pub(crate) mod tests {
         // A new game forgets it all; the switches stay.
         book.new_game();
         assert!(book.kept().is_empty() && book.config().is_on(&TOY));
+    }
+
+    /// A rule is told of its settings as it comes on and when one of them
+    /// changes, once each; what it has said holds until it says otherwise or is
+    /// off.
+    #[test]
+    fn a_rule_is_told_of_its_settings() {
+        registered();
+        let (mut book, mut config, mut s) = (Book::default(), Config::default(), save());
+        let mut line = |book: &mut Book, line: &str| {
+            config.apply_line(line).unwrap();
+            for _ in 0..3 {
+                book.configure(&config);
+                book.tell_settings(Volume::Inf, &mut s);
+            }
+            (book.state("toy_book").map(State::run::<Vec<(bool, bool)>>), book.room_for(&s, 0, 10, 0).most)
+        };
+        assert_eq!(line(&mut book, "rule toy_book on"), (Some(vec![(true, false)]), 99));
+        assert_eq!(line(&mut book, "rule toy_book read on"), (Some(vec![(true, false), (false, true)]), 20));
+        assert_eq!(line(&mut book, "rule toy_book off").1, 99);
+        let again = vec![(true, false), (false, true), (true, true)];
+        assert_eq!(line(&mut book, "rule toy_book on"), (Some(again), 20));
+        book.new_game();
+        assert_eq!(line(&mut book, "rule toy_book on"), (Some(vec![(true, true)]), 20));
     }
 
     /// Outside The World a page of goods waits, and what is behind it does not.

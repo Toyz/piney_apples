@@ -11,6 +11,7 @@ use piney_data::edits::Node;
 use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
+use piney_rules::carry::{self, Limit};
 use piney_rules::hook::{Carried, Idol, Place};
 use piney_rules::scenery::{self, Landmark};
 use piney_rules::{Character, Config, Met, Point, SaveData, Stand, Volume};
@@ -34,6 +35,7 @@ pub(crate) struct Known {
     pub entrance: Option<Point>,
     pub idol: Option<Idol>,
     pub scenery: Arc<[Landmark]>,
+    pub limits: Vec<(String, Limit)>,
     pub config: Config,
 }
 
@@ -70,13 +72,25 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 16] = [
+pub(crate) const QUESTIONS: [Question; 17] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
         takes: 3,
         answer: |k, v| {
             on(v, |(member, cat, id)| if k.has(member) { bag::get_item_num(&k.save, member, cat, id) } else { 0 })
+        },
+    },
+    Question {
+        name: "room_for",
+        takes: 3,
+        answer: |k, v| {
+            on(
+                v,
+                |(member, cat, id)| {
+                    if k.has(member) { carry::room(&k.limits, &k.save, (member, cat, id)).left.max(0) } else { 0 }
+                },
+            )
         },
     },
     Question {

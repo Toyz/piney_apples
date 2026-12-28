@@ -347,11 +347,15 @@ pub enum Restock {
 }
 
 impl Restock {
-    /// Into the save; `server` is the scene's, `rand` newlib's.
-    pub fn apply(self, save: &mut SaveData, volume: piney_data::volume::Volume, server: i32, rand: &mut crate::Rand) {
+    /// Into the save; `server` is the scene's. The members' kit goes as far as
+    /// the port's rules let them carry it.
+    pub fn apply(self, state: &mut piney_desktop::SaveState, volume: Volume, server: i32) {
         use piney_battle::rules::restock::{set_spc_item_town, set_trade_item_town};
+        let piney_desktop::SaveState { save, rules, main, .. } = state;
+        let rand = &mut main.gens.rand;
         if self == Restock::KitAndTrades {
-            set_spc_item_town(save, volume);
+            let room = |save: &SaveData, member, (cat, id)| rules.room_for(save, member, cat, id).left;
+            set_spc_item_town(save, volume, room);
         }
         if self != Restock::Nothing {
             set_trade_item_town(save, volume, server, &mut || rand.rand());

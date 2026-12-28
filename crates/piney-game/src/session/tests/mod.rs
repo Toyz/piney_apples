@@ -6371,6 +6371,9 @@ mod dressing;
 /// A generated field's gimmicks (`WORLD_MAN::EntryGimmick`).
 mod field_gims;
 
+/// How much of an item anyone can carry.
+mod carrying;
+
 /// The chat balloons: Mac Anu's walking players.
 mod chat;
 

@@ -98,6 +98,7 @@ hooks! {
     RoomLeft,
     DungeonLeft,
     GameStarted,
+    SettingsChanged,
     DesktopEntered,
     MailSent,
     MailRead,
@@ -311,6 +312,15 @@ pub struct DungeonLeft {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameStarted {
     pub carried: bool,
+}
+
+/// The rule is on and its settings are others than it was last told of:
+/// `first` where it was not on before, or the game has only now been begun or
+/// loaded. In the first frame of a stage that has a save, and what holds until
+/// it is taken back, a [`crate::Action::CarryLimit`], is best said here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettingsChanged {
+    pub first: bool,
 }
 
 /// The desktop set up (`ccSetupDesktop`); `first` when it comes from the
@@ -1431,7 +1441,7 @@ mod tests {
     #[test]
     fn a_hook_goes_by_its_name_in_small_letters() {
         let names: Vec<String> = HookKind::ALL.iter().map(|k| k.name()).collect();
-        assert_eq!((names[0].as_str(), names[10].as_str()), ("dungeon_entered", "draw"));
+        assert_eq!((names[0].as_str(), names[11].as_str()), ("dungeon_entered", "draw"));
         assert!(names.iter().enumerate().all(|(i, n)| !names[..i].contains(n)));
     }
 }

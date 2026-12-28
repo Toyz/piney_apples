@@ -18,6 +18,7 @@ use crate::menus::item::counts_disp;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::under;
 use crate::names::Names;
+use crate::room::{self, GAMES, Room};
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::storage;
 use crate::talk::{self, MenuTail};
@@ -305,8 +306,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             if key == x.save.ok() && code >= 0 {
                 m.exception_disp = 2;
-                let n = bitem::get_item_num(&x.save.save, 0, cat, id);
-                m.wait_count = if n >= 99 { 0 } else { 1 };
+                m.wait_count = if room::room_for(x, 0, cat, id).left <= 0 { 0 } else { 1 };
                 m.init_cursors();
                 m.proccess += 1;
             }
@@ -315,7 +315,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         2 => {
             let code = at(m.lists[i].select);
             let (cat, id) = split(code);
-            let room = 99 - bitem::get_item_num(&x.save.save, 0, cat, id);
+            let room = room::room_for(x, 0, cat, id).left;
             if room > 0 {
                 count_keys(m, x, room);
             } else {
@@ -399,6 +399,11 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let h = x.texts.talk.shop.buy_help[k].clone();
             if k == 2 {
                 open_info(m, x, [Some(&h[0]), None, None]);
+            } else if k == 4 {
+                let (cat, id) = split(at(m.lists[i].select));
+                let most = room::room_for(x, 0, cat, id).most;
+                let h = h.map(|line| room::refusal(&line, most));
+                open_info(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
             } else {
                 open_info(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
             }
@@ -800,6 +805,14 @@ fn other_num(x: &Ctx, h: Haven, cat: i32, id: i32) -> i32 {
     }
 }
 
+/// The room the other side has for more of an item it holds.
+fn other_room(x: &Ctx, h: Haven, cat: i32, id: i32) -> Room {
+    match h {
+        Haven::Store => Room { left: GAMES - storage::count(x, cat, id), most: GAMES },
+        Haven::Withdraw => room::room_for(x, 0, cat, id),
+    }
+}
+
 fn other_slot(x: &mut Ctx, h: Haven) -> bool {
     match h {
         Haven::Store => storage::has_place(x),
@@ -818,9 +831,8 @@ fn grey_full(m: &mut MenuCtrl, x: &mut Ctx, h: Haven, list: &[Item]) {
         if e.cat < 0 || e.id < 0 || e.num <= 0 {
             continue;
         }
-        let n = other_num(x, h, i32::from(e.cat), i32::from(e.id));
-        let full = if n > 0 { n >= 99 } else { !slot };
-        if full {
+        let (cat, id) = (i32::from(e.cat), i32::from(e.id));
+        if other_room(x, h, cat, id).left <= 0 || !slot && other_num(x, h, cat, id) <= 0 {
             m.reverse_head |= 1u32.wrapping_shl((row - dy) as u32);
         }
     }
@@ -891,7 +903,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                         m.proccess = 10;
                         return Flow::Done;
                     }
-                    if other_num(x, h, cat, id) >= 99 {
+                    if other_room(x, h, cat, id).left <= 0 {
                         m.menu_status = 3;
                         m.wait_count = 3;
                         m.proccess = 10;
@@ -907,7 +919,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         2 => {
             let list = haven_list(m, x, h, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            let room = 99 - other_num(x, h, i32::from(it.cat), i32::from(it.id));
+            let room = other_room(x, h, i32::from(it.cat), i32::from(it.id)).left;
             let most = i32::from(it.num).min(room);
             haven_count_keys(m, x, most);
             let key = x.pushed_key();
@@ -990,7 +1002,13 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         }
         10 if m.menu_status == 0 => {
             let k = i32::from(m.wait_count).clamp(0, help.len() as i32 - 1) as usize;
-            let l = help[k].clone();
+            let mut l = help[k].clone();
+            if h == Haven::Withdraw && k == 3 {
+                let list = haven_list(m, x, h, false);
+                let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
+                let most = other_room(x, h, i32::from(it.cat), i32::from(it.id)).most;
+                l = l.map(|line| room::refusal(&line, most));
+            }
             // Store Items shows two lines alone, the Japanese discs the
             // third of "99 of it there" too.
             let two = h == Haven::Store && (!x.texts.volume.japan() || k == 2);

@@ -108,6 +108,7 @@ fn examples() {
                 "guardian",
                 "how-hard",
                 "last-portal",
+                "light-bags",
                 "lookout",
                 "map-portals",
                 "orb-keeper",
@@ -488,6 +489,30 @@ fn healing_grows_weary() {
     assert_ne!(b.healing().next(), Some(&share), "none is left of what was said before");
 }
 
+/// So much of each thing is carried, by everybody or by Kite alone, from the
+/// moment the rule is on or set otherwise.
+#[test]
+fn bags_are_light() {
+    examples();
+    let mut save = SaveData::new();
+    init(&mut save);
+    let mut b = book("light_bags", &["potions 7".into()]);
+    let mut most = |b: &mut Book, line: Option<&str>| {
+        if let Some(line) = line {
+            let mut config = b.config().clone();
+            config.apply_line(line).unwrap();
+            b.configure(&config);
+        }
+        b.tell_settings(Volume::Inf, &mut save);
+        let of = [(0, 10, 0), (0, 10, 1), (1, 10, 23), (2, 11, 4), (1, 3, 8), (0, 12, 0)];
+        of.map(|(member, cat, id)| b.room_for(&save, member, cat, id).most)
+    };
+    assert_eq!(most(&mut b, None), [20, 7, 5, 10, 20, 99]);
+    assert_eq!(most(&mut b, Some("rule light_bags drinks 3")), [3, 7, 5, 10, 20, 99]);
+    assert_eq!(most(&mut b, Some("rule light_bags party off")), [3, 7, 99, 99, 99, 99]);
+    assert_eq!(most(&mut b, Some("rule light_bags off")), [99; 6]);
+}
+
 /// What a healing gives over the most one can have goes to the others.
 #[test]
 fn nothing_of_a_healing_is_spilt() {
@@ -743,6 +768,7 @@ fn known() -> Known {
         entrance: None,
         idol: None,
         scenery: Arc::default(),
+        limits: Vec::new(),
         config: Config::none_on(),
     }
 }

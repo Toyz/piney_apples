@@ -27,6 +27,7 @@ pub mod notes;
 pub mod overlay;
 pub mod panel;
 pub mod render;
+pub mod room;
 pub mod skills;
 pub mod spr;
 pub mod storage;

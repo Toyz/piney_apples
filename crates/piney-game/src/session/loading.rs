@@ -148,7 +148,7 @@ impl Session {
         match crate::open_disc(&self.env.iso).and_then(|mut d| d.volume()) {
             Ok(v) => {
                 let scene = &self.carry.scene;
-                scene.restock(v).apply(&mut state.save, v, scene.server, &mut state.main.gens.rand);
+                scene.restock(v).apply(state, v, scene.server);
             }
             Err(e) => tracing::warn!("the restock: {e}"),
         }

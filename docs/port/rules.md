@@ -130,6 +130,7 @@ script's function has (`HookKind::name`: `dungeon_entered`).
 | `DungeonLeft` | as the dungeon is left (after the room's) | the key, every placed object still standing (on the lists, not owned, at rest) | none |
 | `FieldLeft` | a field in which the player could act is left for its dungeon, a town or a scene of the story (`World::leave`) | the area (`AreaKey`), every portal, food and symbol its setters placed that still stands. They place it all again, in the same places, as the field is next entered | mail |
 | `GameStarted` | the title's New Game, or CONVERT's `ConvGame` (and `--mode world`'s new game) | `carried` | mail |
+| `SettingsChanged` | the first frame of the desktop, the title page or The World with the rule on and its settings others than the save's book last told it (`Book::tell_settings`): as the rule comes on, after a new game, a load, `mods reload`, and with each change | `first`: it was not on before, as far as this play goes | what any hook takes |
 | `DesktopEntered` | the desktop set up, from the title or back from The World | `first`: from the title; `areas`: how many times the player has gone to an area by a Chaos Gate (`areaCount`) | mail |
 | `MailSent` | the event VM's `mail_add` (`NewMail` / `ReadNewMail`), right after the game's own delivery | the mail number, whether it was sent unread | mail |
 | `MailRead` | the mailer closes a mail it showed and marks it read (`pre_mode` 7; a mail that waits for a reply is never marked read: it is replied) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
@@ -268,6 +269,7 @@ each one a function, or its tests do not build):
 | `Unharmed { member, on }` | any hook | kept at the most HP and SP after every frame, and got up by the game's revival where one frame's blows were more (`World::keep_well`, the console's `god` for the whole party). Until it is taken back or the rule is off; not in the save |
 | `ScaleHarm(share)` | any hook | what one side does to the other is so many per cent of what the game says, from 0 to 1,000 ([blows.md](blows.md#how-much-harm-is-done)). Until the rule says otherwise of the same two or is off; not in the save |
 | `ScaleHealing(share)` | any hook | likewise what is healed, by whose doing it is, who gets it, where it is from and whether it is HP or SP ([healing.md](healing.md#how-much-is-healed)) |
+| `CarryLimit(limit)` | any hook | nobody is given more of an item than this, or of a category's each or all together ([carrying.md](carrying.md)). Until the rule says otherwise of the same goods and the same one, or is off; not in the save |
 | `Harm { whom, hp }` | `BlowLanded` | `EntryAffect` 1 of so much on the one whose blow it was or the one it met, by the other |
 | `HarmFoes(hp)` | any hook | `EntryAffect` 1 of so much from Kite to every foe standing, 9999 at most |
 | `BreakProtects` | any hook | every foe's `pp` 0 for 1800 frames, with what a breaking hit raises |

@@ -7,7 +7,7 @@ use piney_data::save::Stat;
 use serde::{Deserialize, Serialize};
 
 use crate::air::Air;
-
+use crate::carry::Limit;
 use crate::harm::{Fighter, Share};
 use crate::healing;
 use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
@@ -272,6 +272,9 @@ pub enum Action {
     ScaleHarm(Share),
     /// Any hook: healing is, likewise.
     ScaleHealing(healing::Share),
+    /// Any hook: nobody is given more of an item than this, until the rule
+    /// says otherwise of the same items or is off. The tightest limit counts.
+    CarryLimit(Limit),
     /// Any hook: every foe's Protect is broken for a minute.
     BreakProtects,
     /// Any hook: the party goes there, as soon as the player could open

@@ -75,8 +75,9 @@ fn kept_for_good(volume: Volume, member: i32, e: ItemList) -> bool {
 /// and `partyMemberCall`) sells the cheapest of what he carries past 20
 /// (half its price a piece, his gold capped at 9,999,999), then buys his
 /// `spcDefaultItemList` row back up to its counts at full price (his gold
-/// down to 0 at most).
-pub fn set_spc_item_town(save: &mut SaveData, volume: Volume) {
+/// down to 0 at most). `room` is how many more of an item (category, row) a
+/// member may have, where a rule of the port's keeps that under the game's 99.
+pub fn set_spc_item_town(save: &mut SaveData, volume: Volume, room: impl Fn(&SaveData, i32, (i32, i32)) -> i32) {
     let order = category_order(volume);
     let known = save.i32(offset::PARTY_MEMBER_FLAG) & save.i32(offset::PARTY_MEMBER_CALL);
     let rows = battle::of(volume).spc_default_items;
@@ -105,7 +106,7 @@ pub fn set_spc_item_town(save: &mut SaveData, volume: Volume) {
         }
         for d in kit.iter().filter(|d| d.category >= 0) {
             let (cat, id) = (i32::from(d.category), i32::from(d.id));
-            let short = i32::from(d.num) - get_item_num(save, m, cat, id);
+            let short = (i32::from(d.num) - get_item_num(save, m, cat, id)).min(room(save, m, (cat, id)));
             let cost = if short > 0 {
                 add_item(save, &order, m, cat, id, short);
                 short.wrapping_mul(item_price(volume, cat, id))
@@ -198,6 +199,8 @@ mod tests {
 
     const ORCA: usize = 2;
     const EMPTY: ItemList = ItemList { id: -1, category: -1, num: 0 };
+    /// Nobody has more to say than the game.
+    const NO_LIMIT: fn(&SaveData, i32, (i32, i32)) -> i32 = |_, _, _| 99;
 
     /// A save with Orca's address known and his list empty but `items`.
     fn save_with(items: &[ItemList]) -> SaveData {
@@ -230,7 +233,7 @@ mod tests {
         let mut save = save_with(&items);
         let gold = by_id::spc_param(ORCA) + offset::SPC_GOLD;
         save.set_i32(gold, 100_000);
-        set_spc_item_town(&mut save, v);
+        set_spc_item_town(&mut save, v, NO_LIMIT);
         let price = |e: &ItemList| item_price(v, i32::from(e.category), i32::from(e.id));
         let mut sold: Vec<&ItemList> = extra.iter().collect();
         sold.sort_by_key(|e| (price(e), std::cmp::Reverse(e.id)));
@@ -257,7 +260,7 @@ mod tests {
         let mut save = save_with(&[]);
         save.set_i32(offset::PARTY_MEMBER_CALL, 0);
         let before = save.clone();
-        set_spc_item_town(&mut save, Volume::Inf);
+        set_spc_item_town(&mut save, Volume::Inf, NO_LIMIT);
         assert!(save == before);
     }
 
@@ -314,7 +317,7 @@ mod tests {
                     put(&mut save, by_id::item_list(member) + 4 * k, EMPTY);
                 }
             }
-            set_spc_item_town(&mut save, v);
+            set_spc_item_town(&mut save, v, NO_LIMIT);
             for (member, kit) in rows.iter().enumerate().skip(1) {
                 for e in kit.iter().filter(|e| e.category >= 0) {
                     let n = get_item_num(&save, member as i32, i32::from(e.category), i32::from(e.id));

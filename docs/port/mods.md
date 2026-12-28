@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-eight more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-nine more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -84,7 +84,8 @@ piece of armor would change, beside every list that has some:
 [screen.md](screen.md#beside-a-page-of-the-games)), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
 both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Weary healing** (healing spells that
-each leave the next one weaker, and nothing of a healing lost: [healing.md](healing.md)), **Standing orders** (the party
+each leave the next one weaker, and nothing of a healing lost: [healing.md](healing.md)), **Light bags** (a limit
+on the drinks, the scrolls and the equipment one carries: [carrying.md](carrying.md)), **Standing orders** (the party
 told what to do as a fight begins, and to heal: [orders.md](orders.md)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Travel notes** (the areas one has been to, out of
 the START button's menu on the desktop: [menus.md](menus.md#on-the-desktop)), **Last portal** (a stronger foe out of a
@@ -266,6 +267,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | hook | when | `e` |
 | --- | --- | --- |
 | `game_started` | a new game, or a save carried in from the volume before | `carried` |
+| `settings_changed` | the rule has come on, a game has been begun or loaded with it on, or one of its settings is another than it was last told of: the place for what holds until it is taken back | `first`, false where only a setting has changed |
 | `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate |
 | `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
 | `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
@@ -431,6 +433,7 @@ the log says so.
 | `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
 | `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
 | `scale_healing({ by, on, from, pool, percent })` | anywhere | healing gives so much of what the game says, until told otherwise: `by` and `on` as above, `from` and `pool` as `healed` has them, or `"Time"`, the SP that comes back by itself; each left out for any ([healing.md](healing.md#how-much-is-healed)) |
+| `carry_limit({ member, cat, id, cats, together, most })` | anywhere | nobody, or this one, is given more than `most` of an item, of each item of a category or of several together, until told otherwise; what they have stays ([carrying.md](carrying.md)) |
 | `harm_foes(hp)` | anywhere | every foe here loses so much HP, as by a blow of Kite's: those it fells give what they give |
 | `break_protects()` | anywhere | every foe's Protect is broken for a minute, so that Data Drain takes them |
 | `go_town(n)` | anywhere | the party goes to this Root Town, 0 to 4, as soon as the player could open PERSONAL |
@@ -463,6 +466,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | --- | --- |
 | `bag(member)` | what a character carries, a list of `{ cat, id, count }`, without the key items |
 | `item_count(member, cat, id)` | how many of an item they carry; `cat` 15 for a key item |
+| `room_for(member, cat, id)` | how many more of an item they can be given: what is left of the game's 99, or of a `carry_limit` ([carrying.md](carrying.md#whether-there-is-room)) |
 | `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |

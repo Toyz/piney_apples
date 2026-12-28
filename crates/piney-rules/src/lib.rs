@@ -15,6 +15,7 @@ mod air;
 mod areas;
 mod book;
 pub mod bundled;
+pub mod carry;
 mod character;
 mod error;
 pub mod ground;
@@ -231,6 +232,8 @@ pub struct Cx<'a> {
     pub idol: Option<hook::Idol>,
     /// What the game has standing in the field; none anywhere else.
     pub scenery: &'a Arc<[Landmark]>,
+    /// How much of an item anyone can carry, as every rule has it.
+    pub limits: &'a [(String, carry::Limit)],
     manifest: &'static Manifest,
     config: &'a Config,
 }
@@ -241,6 +244,11 @@ impl Cx<'_> {
         let v = self.config.setting(self.manifest, name);
         debug_assert!(v.is_some(), "{} has no setting {name}", self.manifest.id);
         v
+    }
+
+    /// The room `member` has for item `id` of `cat`.
+    pub fn room_for(&self, member: i32, cat: i32, id: i32) -> carry::Room {
+        carry::room(self.limits, self.save, (member, cat, id))
     }
 
     /// The switches and settings of every rule.

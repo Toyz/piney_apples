@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-852 entries: audio 67, battle 219, build 82, content 23, decomp 48, disc 10, engine 97, format 25, iop 4, render 190, save 42, script 111, test 335, tooling 117, ui 201, video 21, volumes 170, world 255. 263 entries still have open questions - [listed below](#still-open).
+853 entries: audio 67, battle 219, build 82, content 24, decomp 48, disc 10, engine 97, format 25, iop 4, render 190, save 42, script 112, test 335, tooling 117, ui 202, video 21, volumes 170, world 255. 264 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -864,9 +864,11 @@ The [reference](docs/README.md) says what is true now.
 | 850 | [Scripts are told what a page of the game's has its cursor on](worklog/0850-scripts-are-told-what-a-page-of-the-game-s-has-its-cursor-on.md) | 2026-12-28 | ui, tooling |
 | 851 | [A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) | 2026-12-28 | world, script, render |
 | 852 | [Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) | 2026-12-28 | battle, script |
+| 853 | [How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) | 2026-12-28 | ui, script, content |
 
 ## Still open
 
+- [853. How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) - whether players would rather have what is over a limit sent to Elf's Haven than left behind, as the game leaves the...
 - [852. Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) - whether a rule wants to decide over a single healing before it lands, as it does over all of a kind.
 - [851. A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) - whether a mod wants more than 32 triangles felt at once.
 - [850. Scripts are told what a page of the game's has its cursor on](worklog/0850-scripts-are-told-what-a-page-of-the-game-s-has-its-cursor-on.md) - whether scripts want the desktop's own pages told and moved the same way: the mailer's letter, the News' article.

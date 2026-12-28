@@ -24,6 +24,7 @@ use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after, tell_done};
 use crate::menus::under;
 use crate::names::Names;
+use crate::room::{self, Room};
 use crate::spr::{Grid, Spr, font_type, make_num, set_clm, slot_rows};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
@@ -752,7 +753,11 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         21 | 31 | 41 => refusal_check(m, x),
         40 => {
-            let h = help(x, i32::from(m.wait_count));
+            let mut h = help(x, i32::from(m.wait_count));
+            if m.wait_count == 5 {
+                let most = room_after(x, &m.talk.drain_item, &m.talk.temp).most;
+                h = h.map(|line| room::refusal(&line, most));
+            }
             if h[2].first().copied().unwrap_or(0) != 0 {
                 refusal(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
             } else {
@@ -879,13 +884,22 @@ fn offer_more(m: &mut MenuCtrl, it: Item) -> bool {
     }
 }
 
+/// The room Kite has for what he is given once what he gives is gone.
+fn room_after(x: &Ctx, d: &[i32], n: &[i32]) -> Room {
+    let mut save = x.save.save.clone();
+    for (&code, &count) in d.iter().zip(n).take(4).skip(1).filter(|&(&code, _)| code >= 0) {
+        bitem::del_item(&mut save, 0, code >> 16, code & 0xffff, count);
+    }
+    x.save.rules.room_for(&save, 0, d[0] >> 16, d[0] & 0xffff)
+}
+
 /// TradeSubMenu's `proccess 6` (0x00550674): the trade.
 fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
     let i = m.cur();
     let (d, n) = (m.talk.drain_item, m.talk.temp);
     let held = |x: &Ctx, c: i32| bitem::get_item_num(&x.save.save, 0, c >> 16, c & 0xffff);
     let (h0, h1, h2, h3) = (held(x, d[0]), held(x, d[1]), held(x, d[2]), held(x, d[3]));
-    if h0.wrapping_add(n[0]) >= 100 {
+    if h0.wrapping_add(n[0]) >= 100 || room_after(x, &d, &n).left < n[0] {
         m.lists[i].index = 0;
         m.wait_count = 5;
         m.proccess = 40;

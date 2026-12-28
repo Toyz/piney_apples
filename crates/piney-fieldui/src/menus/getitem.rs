@@ -16,6 +16,7 @@ use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, SE_OPEN};
 use crate::items::{self, Item};
 use crate::menus::system::extract_menu;
 use crate::menus::under;
+use crate::room;
 
 /// `saveData.itemBoxCount` (+0x7440).
 pub const ITEM_BOX_COUNT: usize = 0x7440;
@@ -61,6 +62,13 @@ fn name_of(x: &Ctx, code: i32) -> Vec<u8> {
 fn line(x: &Ctx, k: usize, code: i32, tail: &[u8]) -> Vec<u8> {
     let text = x.texts.get_item_str.get(k).map_or(&[][..], Vec::as_slice);
     crate::menus::about(x, text, &name_of(x, code), tail)
+}
+
+/// "You already have 99" of the item, or as many as a rule lets Kite have.
+fn enough(x: &Ctx, code: i32) -> Vec<u8> {
+    let most = room::room_for(x, 0, code >> 16, code & 0xffff).most;
+    let text = x.texts.get_item_str.get(1).map_or_else(Vec::new, |s| room::refusal(s, most));
+    crate::menus::about(x, &text, &name_of(x, code), &x.texts.gi_dot)
 }
 
 fn info(m: &mut MenuCtrl, x: &Ctx, a: &[u8], b: Option<&[u8]>, open: bool) {
@@ -110,17 +118,20 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, from_box: bool) -> Flow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Room {
     Yes,
-    /// There are 99 of it.
+    /// There are 99 of it, or as many as a rule allows.
     Enough,
     /// The bag has no place left.
     Full,
 }
 
-fn room(x: &Ctx, code: i32) -> Room {
+/// What the story gives is under the game's own limit alone.
+fn room(m: &MenuCtrl, x: &Ctx, code: i32) -> Room {
     let (cat, id) = (code >> 16, code & 0xffff);
-    let key_item = cat == 15;
-    let n = bag::get_item_num(&x.save.save, 0, if key_item { bag::IMPORTANT } else { cat }, id);
-    if n >= 99 {
+    let key_item = cat == bag::IMPORTANT;
+    let n = bag::get_item_num(&x.save.save, 0, cat, id);
+    let story = source(m) == piney_events::Source::Event;
+    let left = if story { room::GAMES - n } else { room::room_for(x, 0, cat, id).left };
+    if left <= 0 {
         Room::Enough
     } else if key_item || n > 0 || bag::get_item_slot(&x.save.save, 0) >= 0 {
         Room::Yes
@@ -139,7 +150,7 @@ fn unshown(m: &mut MenuCtrl, x: &mut Ctx, code: i32) -> bool {
     }
     let from = source(m);
     let item = Carried { cat: code >> 16, id: code & 0xffff, count: 1 };
-    let mut fits = room(x, code) == Room::Yes;
+    let mut fits = room(m, x, code) == Room::Yes;
     let shown = Hook::ItemShown(ItemShown { item, from, room: fits });
     let mut window = true;
     for a in x.save.rules.hook(x.texts.volume, &shown, &mut x.save.save) {
@@ -147,7 +158,7 @@ fn unshown(m: &mut MenuCtrl, x: &mut Ctx, code: i32) -> bool {
             Action::NoWindow => window = false,
             Action::Instead([cat, id]) if x.texts.items.has(cat, id) => {
                 m.item_num = cat << 16 | id;
-                fits = room(x, m.item_num) == Room::Yes;
+                fits = room(m, x, m.item_num) == Room::Yes;
             }
             Action::Instead([cat, id]) => tracing::warn!("there is no item {cat}:{id}"),
             a => tracing::warn!("{a:?} is not taken at ItemShown"),
@@ -206,7 +217,7 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.proccess += 1;
             }
         }
-        3 => match room(x, code) {
+        3 => match room(m, x, code) {
             Room::Yes => {
                 add_item(m, x, code, 1);
                 m.msg.close();
@@ -218,7 +229,7 @@ pub fn get_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         },
         4 => return leave(m, x, true),
         10 => {
-            let t = line(x, 1, code, &x.texts.gi_dot.clone());
+            let t = enough(x, code);
             info(m, x, &t, None, false);
             m.wait_count = 0;
             m.cursor.init(false);

@@ -990,7 +990,7 @@ fn answer(req: Req, tables: &mut Tables, saved: &mut HashMap<usize, SkillParam>,
             let before = save.clone();
             let mut rng = Rand(seed);
             if kit {
-                restock::set_spc_item_town(&mut save, tables.volume);
+                restock::set_spc_item_town(&mut save, tables.volume, |_, _, _| 99);
             } else {
                 restock::set_trade_item_town(&mut save, tables.volume, server, &mut || rng.rand());
             }
