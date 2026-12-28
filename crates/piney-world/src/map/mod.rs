@@ -341,6 +341,7 @@ pub(crate) fn field_minimap(fa: &mut crate::field::area::FieldArea, f: &mut crat
             fountain: f.ents.fountain,
             circles: &mut f.ents.circles,
             shown: &f.ents.shown,
+            cleared: &fa.cleared,
         };
         st.last = map.draw(&mut inp, &mut f.statics.pulses.world);
     }

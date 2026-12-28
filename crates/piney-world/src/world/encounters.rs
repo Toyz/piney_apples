@@ -21,6 +21,7 @@ use super::people::Person;
 use super::{Scene, World, kind};
 use crate::combat::{BattleData, Combat};
 use crate::ee::{ONE, V4, add, from_int, to_int};
+use crate::field::area::FieldArea;
 
 /// The foes that stand round one portal.
 const ROUND: usize = 8;
@@ -173,7 +174,13 @@ impl World {
         self.carry.state.rules.stands = stands.collect();
         let met = |p: &Person| Met { rule: p.rule.clone(), who: p.who.clone(), at: units(p.pc.core.ch.pos) };
         self.carry.state.rules.people = self.people().map(met).collect();
+        self.carry.state.rules.place = self.rules_place();
         self.carry.state.rules.entrance = self.area.dungeon_pos().map(units);
+        if let Some(field) = self.area.get::<FieldArea>()
+            && self.carry.state.rules.scenery.is_empty()
+        {
+            self.carry.state.rules.scenery = field.scenery().into();
+        }
         self.rules_portals();
         for (rule, put) in self.carry.state.rules.take_puts() {
             let done = match &put.what {

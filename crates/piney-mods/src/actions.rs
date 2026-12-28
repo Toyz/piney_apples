@@ -91,10 +91,25 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
+/// One number, or a list of them.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a number or a list of them")]
+enum Numbers {
+    One(usize),
+    All(Vec<usize>),
+}
+
+fn all_of(n: Numbers) -> Vec<usize> {
+    match n {
+        Numbers::One(n) => vec![n],
+        Numbers::All(all) => all,
+    }
+}
+
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 85] = [
+pub(crate) const FUNCTIONS: [Function; 86] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -111,6 +126,12 @@ pub(crate) const FUNCTIONS: [Function; 85] = [
     Function { name: "bring", takes: 1, place: false, action: foes::bring },
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
     Function { name: "air", takes: 1, place: false, action: air::air },
+    Function {
+        name: "clear_scenery",
+        takes: 2,
+        place: false,
+        action: |v| of(v).map(|(which, gone)| Action::ClearScenery { which: all_of(which), gone }),
+    },
     Function { name: "play_music", takes: 1, place: false, action: sounds::play_music },
     Function { name: "play_sound", takes: 1, place: false, action: sounds::play_sound },
     Function { name: "stop_sound", takes: 1, place: false, action: |v| of(v).map(|(name,)| Action::StopSound(name)) },
@@ -500,6 +521,7 @@ mod tests {
             Action::PlayMusic(_) => "play_music",
             Action::PlaySound(_) => "play_sound",
             Action::StopSound(_) => "stop_sound",
+            Action::ClearScenery { .. } => "clear_scenery",
             Action::ShowButton(..) => "show_button",
             Action::GiveExperience { .. } => "give_experience",
             Action::GiveAddress(_) => "give_address",
@@ -616,6 +638,10 @@ mod tests {
         assert_eq!(does("unharmed", json!([0, true])), Ok(Action::Unharmed { member: 0, on: true }));
         let foggy = Air { far: Some(900), ..Air::default() };
         assert_eq!(does("air", json!([{ "far": 900 }])), Ok(Action::Air(foggy)));
+        let gone = |which: &[usize]| Ok(Action::ClearScenery { which: which.to_vec(), gone: true });
+        assert_eq!(does("clear_scenery", json!([7, true])), gone(&[7]));
+        assert_eq!(does("clear_scenery", json!([[7, 9], true])), gone(&[7, 9]));
+        assert_eq!(does("clear_scenery", json!([[], true])), gone(&[]));
         let cave = Tune { place: Some("cave".into()), battle: None };
         assert_eq!(does("play_music", json!([{ "place": "cave" }])), Ok(Action::PlayMusic(cave)));
         let bell = Sound {

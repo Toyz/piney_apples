@@ -38,19 +38,19 @@ to come, in the order it is built. One worklog entry a step.
    Parts of the game's own display hidden or moved.
 5. **Menus of a mod's own** (worklog 809). A list or a question in the game's windows, opened from
    any hook, the answer told to a hook; a row of its own in PERSONAL.
-6. **The world** (worklog 810, 813 to 822, 835). What a portal brings out, what a chest holds, which
+6. **The world** (worklog 810, 813 to 822, 835, 839). What a portal brings out, what a chest holds, which
    foes an area has; a foe, a chest or a portal put somewhere in a field or a dungeon;
    people of a mod's own, in towns too: a look, the story's characters' as well, a name,
    lines to say, a choice to answer, goods to sell and trades to make;
    spots a rule is told of as the player comes and goes, things to examine, and things of the
-   mod's own that stand about, solid or not; a foe of a
+   mod's own that stand about, solid or not; the game's own trees and huts told of and
+   cleared away; a foe of a
    mod's own name, size, colour, numbers and spoils, with a pace, a sight, spells and
    blows of its own, and where one fell; what three
    keywords make: the kind of field, its weather and time, its level and its dungeon; the
    fog of a place, its sky and the light on who stands there; music of the mod's own for a
    place and its battles, and sounds it plays when it wants, from where it wants.
    Still to come here, a step each:
-   - what the game has standing about, told and taken away with its walls;
    - a boss's numbers, which each of its forms takes anew;
    - what waits on a dungeon's last floor: the statue, its chest, a boss of the mod's own.
 7. **Models, and files of the disc** ([models.md](../docs/port/models.md)): a mod

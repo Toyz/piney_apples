@@ -7,6 +7,8 @@
 //! the EE's arithmetic ([`crate::ee`]); `tools/test_world_rs.py` runs the
 //! game's own functions beside it (docs/engine/field-game.md).
 
+use std::collections::BTreeSet;
+
 use piney_battle::world::CharHit;
 use piney_data::keyed::{Disc, Keyed, Source};
 use piney_data::le::Le;
@@ -291,14 +293,19 @@ pub enum Heights {
     /// `DUNGEON::GetHeight` (gcmn 0x005cf030): 0 everywhere.
     Flat,
     /// `WORLD::GetHeight` over a generated field.
-    Field(Keyed<piney_data::field::Field>),
+    Field {
+        field: Keyed<piney_data::field::Field>,
+        /// Not the game's: the chips whose ground lies open where the game
+        /// hides it under a thing, that thing being cleared away.
+        laid: BTreeSet<[u32; 2]>,
+    },
 }
 
 impl Heights {
     pub fn height(&self, x: F, y: F) -> F {
         match self {
             Heights::Flat => 0,
-            Heights::Field(f) => f.get_height(x, y),
+            Heights::Field { field, laid } => field.height_laid(laid, x, y),
         }
     }
 }

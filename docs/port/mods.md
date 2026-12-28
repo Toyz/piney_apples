@@ -64,7 +64,7 @@ end
 
 3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
 
-Nineteen more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -77,7 +77,9 @@ field's last portal, and a book where it falls), **Scout** (someone in Mac Anu w
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
 model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
 mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
-points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **The White Devil** (three keywords that lead to
+points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **Woodcutter** (trees and rocks of a
+field cut down with two buttons, for good if one likes, in Rhai:
+[the same page](spots.md#what-the-game-has-standing-in-a-field)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
 swords** (a weapon of a mod's own, with its numbers, its skill and its look:
 [models.md](models.md#a-weapon-with-a-look-of-its-own)), **Straw hats** (a model made in
@@ -407,6 +409,7 @@ the log says so.
 | `air({ .. })` | anywhere | the fog, the sky and the light of the place are these until it is left, `air({})` the game's own ([air.md](air.md)) |
 | `play_music({ place, battle })` | anywhere | recordings of the mod's own are the music of the place and of its battles until it is left, `play_music("cave")` one of them all through, `play_music({})` the game's own ([music.md](music.md)) |
 | `play_sound(sound)` | anywhere | a recording of the mod's own by its name, or a sound effect of the game's by its number, is heard; as a table also how loud, where from and whether it goes on and on ([music.md](music.md#sounds)) |
+| `clear_scenery(which, gone)` | anywhere | these of the game's things standing in a field, one number of `scenery` or a list of them, are gone with their walls, or with `false` back; until the field is left ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
 | `stop_sound(name)` | anywhere | the recording of this name is not heard any more |
 | `show_button(button, how)` | anywhere | wherever the game shows this button of the pad, `"Cross"`, `"Circle"`, `"Square"`, `"Triangle"`, `"L1"`, `"R1"`, `"L2"` or `"R2"`, it is shown so from here on: `{ key = true }` as the key the player has for it, `{ text = "Act" }`, a picture, or `{}` for the game's own ([buttons.md](buttons.md)) |
 | `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
@@ -430,7 +433,9 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
 | `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
 | `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
+| `place()` | where the party is, as `at` of `arrived` has it: `{ what = "Town", server, town }`, `{ what = "Field", area }` or `{ what = "Floor", area, dungeon, floor }`; nothing on the desktop, or before play has begun there |
 | `entrance()` | where the dungeon of the field is that the party is in, `{ x, y }`; nothing elsewhere, or where there is none |
+| `scenery(at, within)` | the trees, rocks, huts and the like that the game has in the field, no further than `within` from `at`, an `{ x, y }`: a list of `{ id, kind, model, at, away }`, the nearest first; an empty one anywhere else ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |

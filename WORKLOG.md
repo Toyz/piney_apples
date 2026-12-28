@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-838 entries: audio 67, battle 216, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 187, save 42, script 100, test 335, tooling 113, ui 195, video 21, volumes 170, world 251. 253 entries still have open questions - [listed below](#still-open).
+839 entries: audio 67, battle 216, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 187, save 42, script 101, test 335, tooling 113, ui 195, video 21, volumes 170, world 252. 254 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -850,9 +850,11 @@ The [reference](docs/README.md) says what is true now.
 | 836 | [Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) | 2026-12-27 | render, test |
 | 837 | [A weapon of a mod's own, whole: its row, its skill, its numbers and its look](worklog/0837-a-weapon-of-a-mod-s-own-whole-its-row-its-skill-its-numbers.md) | 2026-12-27 | render, content, script |
 | 838 | [Tables of another version are told by a digest, not by a number](worklog/0838-tables-of-another-version-are-told-by-a-digest-not-by-a.md) | 2026-12-27 | build, tooling, test |
+| 839 | [What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) | 2026-12-28 | world, script |
 
 ## Still open
 
+- [839. What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) - whether players want a town's or a dungeon's walls cleared too, for which each would need a floor of its own
 - [837. A weapon of a mod's own, whole: its row, its skill, its numbers and its look](worklog/0837-a-weapon-of-a-mod-s-own-whole-its-row-its-skill-its-numbers.md) - whether players want the same for armour, which the game never shows on anyone
 - [836. Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) - why the floor of Macha's arena still speckles between the two renderers under a spell's light (3,436 pixels of one...
 - [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now

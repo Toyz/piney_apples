@@ -233,6 +233,14 @@ pub enum Action {
     /// The fog, the sky and the light of the place are these, until it is
     /// left or a rule says otherwise; the default is the game's own.
     Air(Air),
+    /// Any hook: these of the game's things standing in the field, by their
+    /// [`Landmark::id`](crate::scenery::Landmark::id), are gone, neither seen
+    /// nor in the way, or are there again; until the field is left or the rule
+    /// is off.
+    ClearScenery {
+        which: Vec<usize>,
+        gone: bool,
+    },
     /// Any hook: these play in place of the place's own music and of its
     /// battles', until it is left or a rule says otherwise; the default is the
     /// game's own.

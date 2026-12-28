@@ -1,0 +1,23 @@
+api = 1
+name = "Woodcutter"
+version = "1.0"
+author = "piney apples"
+about = "Kite brings down the tree, the rock or the hut he stands at: what the game has standing in a field, asked for and cleared away."
+
+[[rule]]
+id = "woodcutter"
+name = "Woodcutter"
+about = "L2 and the square button beside a tree, a rock or a hut of a field bring it down; every third has a Health Drink in it"
+script = "axe.rhai"
+
+[[rule.setting]]
+name = "for_good"
+label = "For good"
+help = "off, it stands there again when Kite comes back"
+switch = true
+
+[[rule.setting]]
+name = "reach"
+label = "Reach"
+help = "how far off its middle can be: Kite's hand is on a hut's wall at 600"
+number = { default = 650, from = 200, to = 1200, step = 50 }

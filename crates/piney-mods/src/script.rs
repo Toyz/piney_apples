@@ -128,7 +128,9 @@ impl Rule for Script {
             party: cx.party.to_vec(),
             stands: cx.stands.to_vec(),
             people: cx.people.iter().filter(|p| p.rule == self.manifest.id).cloned().collect(),
+            place: cx.place,
             entrance: cx.entrance,
+            scenery: Arc::clone(cx.scenery),
             config: cx.config().clone(),
         });
         let done = view(hook)

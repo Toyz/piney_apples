@@ -7,6 +7,8 @@
 //! code it uses is modelled with the FPU's rules ([`ee`]), an inference; the
 //! rest is the EE's own arithmetic, checked bit for bit by `tools/test_field.py`.
 
+use std::collections::BTreeSet;
+
 use super::ee::{self, bits};
 use super::{CHIPS, Cover, Field, Look, MAP, MeshCell, Tables};
 use crate::cc::PI;
@@ -365,6 +367,18 @@ impl Field {
     pub fn get_height(&self, x: u32, y: u32) -> u32 {
         let chips = Chips { check: &self.check, check3: &self.check3, mnt: &self.mnt };
         get_height(&self.map, &chips, x, y)
+    }
+
+    /// Not the game's: the same with the ground of the chips `laid` there,
+    /// hidden or not.
+    pub fn height_laid(&self, laid: &BTreeSet<[u32; 2]>, x: u32, y: u32) -> u32 {
+        let chip = [x, y].map(|v| u32::try_from(ee::to_int(ee::div(v, CELL)) / 2));
+        match chip {
+            [Ok(cx), Ok(cy)] if laid.contains(&[cx, cy]) => {
+                get_height(&self.map, &Chips { check: &[], check3: &[], mnt: &[] }, x, y)
+            }
+            _ => self.get_height(x, y),
+        }
     }
 
     /// `FIELD::InitQuad`'s two normalised face normals per quad `[x][y]`:

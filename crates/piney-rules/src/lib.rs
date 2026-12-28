@@ -23,6 +23,7 @@ pub mod hook;
 pub mod mail;
 pub mod menu;
 pub mod put;
+pub mod scenery;
 pub mod screen;
 mod setting;
 pub mod sidecar;
@@ -30,7 +31,7 @@ pub mod sign;
 pub mod sound;
 
 use std::collections::BTreeMap;
-use std::sync::{PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint, Way};
 pub use air::Air;
@@ -43,6 +44,7 @@ pub use piney_data::area::plan as area;
 pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
 pub use put::{Circle, Met, Point, Stand};
+use scenery::Landmark;
 use serde::{Deserialize, Serialize};
 pub use setting::{Choice, Kind, Setting, Value};
 
@@ -217,8 +219,13 @@ pub struct Cx<'a> {
     pub stands: &'a [Stand],
     /// Where the people the rules have put here stand.
     pub people: &'a [Met],
+    /// The town, the field or the floor the party is in; none on the desktop and
+    /// before play begins.
+    pub place: Option<hook::Place>,
     /// The way into the field's dungeon; none where there is no such thing.
     pub entrance: Option<Point>,
+    /// What the game has standing in the field; none anywhere else.
+    pub scenery: &'a Arc<[Landmark]>,
     manifest: &'static Manifest,
     config: &'a Config,
 }

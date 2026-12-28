@@ -2,6 +2,7 @@
 //! rules they copy, and what a script cannot do.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use piney_data::save::{SaveData, bag, by_id, offset};
@@ -107,6 +108,7 @@ fn examples() {
                 "supplies",
                 "tougher-foes",
                 "white-devil",
+                "woodcutter",
                 "wooden-swords"
             ]
         );
@@ -466,7 +468,9 @@ fn known() -> Known {
         party: vec![0, 1],
         stands: Vec::new(),
         people: Vec::new(),
+        place: None,
         entrance: None,
+        scenery: Arc::default(),
         config: Config::none_on(),
     }
 }

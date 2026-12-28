@@ -2,8 +2,8 @@
 title: Spots and things of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Site, Thing, Circle), piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
-worklog: 814, 835
+covers: piney_rules::scenery (Landmark, near), the action ClearScenery, FieldArea::scenery, FieldArea::clear, piney_rules::put (Site, Thing, Circle), piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
+worklog: 814, 835, 839
 ---
 
 # Spots and things of a mod's own
@@ -115,11 +115,51 @@ with `send_away`, and is gone when the player leaves, as every spot is: put it
 at `arrived`.
 
 Where the game already has something, a wall, a stall, a tree, it stands inside it: walk
-about and look. What the game itself has standing about is changed as any model is, by
-`model("town01+MDL_...", "instead")`, and its walls stay.
+about and look.
 
 `mods/signposts` is the whole of an example: a signpost in every field, with its model,
 turned to the dungeon by `entrance()`, which tells where that is.
+
+## What the game has standing in a field
+
+A field has about a hundred trees, rocks, huts and larger things on its ground. `scenery`
+tells of them, and `clear_scenery` takes them away, with their walls:
+
+```lua
+function arrived(e)
+    local kite = position(0)
+    if e.at.what ~= "Field" or not kite then return end
+    local trees = {}
+    for _, it in scenery(kite, 2500) do
+        if it.kind == "Tree" then table.insert(trees, it.id) end
+    end
+    clear_scenery(trees, true)
+end
+```
+
+`scenery(at, within)` is a list, the nearest first, of all whose middle is no further than
+`within` from `at`; a field goes round, and that is counted over its edges too. `within =
+35000` is the whole field.
+
+| of each | |
+| --- | --- |
+| `id` | its number, for `clear_scenery`: the same whenever this area is made |
+| `kind` | one of the game's own four: `"Tree"`, which one walks through; `"Base"`, what grows or stands in the smallest places; `"Sub"`, huts and rocks; `"Key"`, the largest |
+| `at`, `away` | where its middle is, and how far that is. At the wall of a hut or a larger thing Kite is up to 600 from its middle |
+| `model` | what it is drawn with, as `model("...", "instead")` takes it ([models.md](models.md)): to have another in its place, its walls the old one's |
+
+What is cleared is gone from the map in the corner as well, and the ground is whole where
+it was. It stays away until the field is left, also on the way through a save state; so ask
+at `arrived`. `clear_scenery(ids, false)` brings it back, as switching the rule off does.
+The way into the dungeon and a lake are not in the list and do not go. What the game has
+laid at such a thing stays without it: food for a Grunty, one of the stones that are
+touched, a fire.
+
+A town's or a dungeon's walls are few and large models, the ground in one with them, and
+are not to be cleared; a model of a mod's own can stand for one ([models.md](models.md)).
+
+`mods/woodcutter` is an example in Rhai: L2 and the square button beside a tree or a hut
+bring it down, and it is still gone when Kite comes back to the field.
 
 ## For the port
 

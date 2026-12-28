@@ -6519,6 +6519,7 @@ mod spots;
 
 /// Things of a mod's own that stand about.
 mod props;
+mod scenery;
 
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;

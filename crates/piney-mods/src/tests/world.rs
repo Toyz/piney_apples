@@ -235,3 +235,87 @@ fn signposts_point_to_the_dungeon() {
     assert_eq!(post([0, 0], Some([1000, 1000])), None);
     assert_eq!(post([0, 0], None), None);
 }
+
+/// The example `mods/woodcutter`: what is nearest goes and is remembered with
+/// its field, and the buttons are the game's with none near.
+#[test]
+fn the_woodcutter_cuts_for_good() {
+    use piney_rules::hook::{Button, Chord};
+    use piney_rules::scenery::{Kind, Landmark};
+    let mut b = book("woodcutter", &[]);
+    let landmark =
+        |id: usize| Landmark { id, kind: Kind::Tree, at: Point { x: 2000 * id as i32, y: 0 }, model: String::new() };
+    let come = |b: &mut Book, at| {
+        b.nowhere();
+        b.scenery = (0..6).map(landmark).collect();
+        b.place = Some(at);
+        told(b, &Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() }));
+    };
+    let cut = |b: &mut Book, x| {
+        b.stands = vec![Stand { member: 0, at: Point { x, y: 150 } }];
+        let press = Button::Square;
+        told(b, &Hook::Chord(Chord { hold: Button::L2, press, on: None, party: Vec::new() }))
+    };
+    let field = Place::Field { area: AREA };
+    come(&mut b, field);
+    assert_eq!(cut(&mut b, 4100), [Action::Taken]);
+    assert_eq!(cut(&mut b, 5000), [], "nothing is by");
+    assert_eq!(cut(&mut b, 8000), [Action::Taken]);
+    assert_eq!(b.cleared().collect::<Vec<_>>(), [2, 4]);
+
+    come(&mut b, Place::Town { server: 0, town: 1 });
+    assert_eq!(b.cleared().count(), 0);
+    come(&mut b, field);
+    assert_eq!(b.cleared().collect::<Vec<_>>(), [2, 4]);
+    let mut off = Config::none_on();
+    for l in ["rule woodcutter on", "rule woodcutter for_good off"] {
+        off.apply_line(l).unwrap();
+    }
+    b.configure(&off);
+    come(&mut b, field);
+    assert_eq!(b.cleared().count(), 0, "it has grown back");
+}
+
+/// `scenery` answers in both languages, the nearest first, and only what is
+/// asked for goes; another rule's clearing stays when one takes its own back.
+#[test]
+fn scenery_is_asked_for() {
+    use piney_rules::scenery::{Kind, Landmark};
+    let f = Folder::new();
+    f.rule(
+        "axe",
+        "lua",
+        "function desktop_entered(e)
+            local near = scenery({ x = 47990, y = 0 }, 200)
+            this.saved = near
+            clear_scenery(near[1].id, true)
+            clear_scenery({}, true)
+        end",
+    )
+    .rule(
+        "axe_too",
+        "rhai",
+        "fn desktop_entered(e) { this.saved = scenery(#{ x: 0, y: 0 }, 50); clear_scenery([5, 6], e.first); }",
+    );
+    f.sound();
+    let mut b = book("axe", &[]);
+    let mut on = Config::none_on();
+    for l in ["rule axe on", "rule axe_too on"] {
+        on.apply_line(l).unwrap();
+    }
+    b.configure(&on);
+    let landmark = |id, kind, x| Landmark { id, kind, at: Point { x, y: 0 }, model: "fld+MDL_tree".into() };
+    b.scenery = [landmark(3, Kind::Tree, 100), landmark(4, Kind::Sub, 47_980), landmark(5, Kind::Key, 900)].into();
+    assert_eq!(told(&mut b, &entered()), []);
+    let near = json!([
+        { "id": 4, "kind": "Sub", "model": "fld+MDL_tree", "at": { "x": 47_980, "y": 0 }, "away": 10 },
+        { "id": 3, "kind": "Tree", "model": "fld+MDL_tree", "at": { "x": 100, "y": 0 }, "away": 110 },
+    ]);
+    assert_eq!(saved(&b, "axe"), near);
+    let mut from_0 = near[0].clone();
+    from_0["away"] = json!(20.0);
+    assert_eq!(saved(&b, "axe_too"), json!([from_0]));
+    assert_eq!(b.cleared().collect::<Vec<_>>(), [4, 5, 6]);
+    told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 0 }));
+    assert_eq!(b.cleared().collect::<Vec<_>>(), [4]);
+}

@@ -5,6 +5,7 @@
 //! ([`crate::sidecar`]).
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use piney_data::area::AreaTables;
 use piney_data::save::{GOLD_MAX, KEY_ITEMS, SaveData, Stat, bag, by_id, offset};
@@ -20,6 +21,7 @@ use crate::hook::{Button, Carried, Hook, HookKind, MenuAnswered, MenuOpened, Pla
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
+use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
 use crate::{Config, Cx, Rule, sidecar};
@@ -183,6 +185,8 @@ pub struct Book {
     air: Option<(String, Air)>,
     /// Its music, likewise.
     tune: Option<(String, Tune)>,
+    /// What of its [`Book::scenery`] is not there, and the rule that asked.
+    cleared: BTreeMap<usize, String>,
     /// What is heard there again and again, and which rule wants it.
     lasting: Vec<(String, Sound)>,
     cries: Vec<Cry>,
@@ -207,8 +211,13 @@ pub struct Book {
     pub stands: Vec<Stand>,
     /// Where the people of the rules' own do, told as often.
     pub people: Vec<Met>,
-    /// Where the field's dungeon is, told as often.
+    /// Where the party is, told as often.
+    pub place: Option<Place>,
+    /// Where the field's dungeon is, likewise.
     pub entrance: Option<Point>,
+    /// What the game has standing in the field, told once it is played in.
+    #[serde(skip)]
+    pub scenery: Arc<[Landmark]>,
     /// The circles the player is told of.
     circles: Vec<Circle>,
     /// What Elf's Haven keeps past the save's own places.
@@ -275,6 +284,7 @@ impl Book {
             self.unharmed.retain(|_, by| on(by));
             self.air.take_if(|(by, _)| !on(by));
             self.tune.take_if(|(by, _)| !on(by));
+            self.cleared.retain(|_, by| on(by));
             self.lasting.retain(|(by, _)| on(by));
             self.signs.retain(|_, (by, _)| on(by));
         }
@@ -349,6 +359,12 @@ impl Book {
         self.air.as_ref().map_or_else(Air::default, |(_, air)| *air)
     }
 
+    /// The numbers of the scenery the rules have cleared away
+    /// ([`Action::ClearScenery`]), in order.
+    pub fn cleared(&self) -> impl Iterator<Item = usize> + '_ {
+        self.cleared.keys().copied()
+    }
+
     /// The place's music as a rule has it ([`Action::PlayMusic`]).
     pub fn tune(&self) -> Tune {
         self.tune.as_ref().map_or_else(Tune::default, |(_, tune)| tune.clone())
@@ -405,7 +421,9 @@ impl Book {
         self.sent.clear();
         self.stands.clear();
         self.people.clear();
+        self.place = None;
         self.entrance = None;
+        self.scenery = Arc::default();
         self.circles.clear();
         self.lasting.retain(|(_, sound)| sound.from.is_none());
         self.cries.clear();
@@ -418,6 +436,7 @@ impl Book {
         self.next_room();
         self.air = None;
         self.tune = None;
+        self.cleared.clear();
         self.lasting.clear();
     }
 
@@ -562,7 +581,9 @@ impl Book {
                 party: &self.party,
                 stands: &self.stands,
                 people: &self.people,
+                place: self.place,
                 entrance: self.entrance,
+                scenery: &self.scenery,
                 manifest: m,
                 config: &self.config,
             };
@@ -586,6 +607,12 @@ impl Book {
                     }
                     Some(Action::Air(air)) => {
                         self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
+                    }
+                    Some(Action::ClearScenery { which, gone: true }) => {
+                        self.cleared.extend(which.into_iter().map(|id| (id, m.id.to_string())));
+                    }
+                    Some(Action::ClearScenery { which, gone: false }) => {
+                        self.cleared.retain(|id, _| !which.contains(id));
                     }
                     Some(Action::PlayMusic(tune)) => {
                         self.tune = (tune != Tune::default()).then(|| (m.id.to_string(), tune));

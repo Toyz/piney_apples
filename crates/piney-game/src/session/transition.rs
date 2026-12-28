@@ -74,6 +74,7 @@ impl Session {
             // The scene holds the change it made.
             Some(SceneTo::Made(_)) | None => {}
         }
+        self.carry.rules_leave(&mut state.rules);
         self.stage = self.world_stage(state, vm, true)?;
         if let Stage::Area(a) = &mut self.stage {
             a.ui_mut().set_globals(globals);

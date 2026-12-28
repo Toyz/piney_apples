@@ -80,6 +80,18 @@ fn event_registry(
     }
 }
 
+impl Carry {
+    /// The scene and the words are the next place's now, some of them set only
+    /// once the last World was left ([`World::leave`]): what the rules have
+    /// done to that place ends if this is another.
+    pub fn rules_leave(&mut self, rules: &mut piney_rules::Book) {
+        if !self.rule_away && self.rule_place.is_some() && self.rule_place != place(&self.scene, &self.world_man) {
+            rules.nowhere();
+            self.rule_away = true;
+        }
+    }
+}
+
 /// Where `scene` is, as the rules are told it.
 fn place(s: &Scene, wm: &WorldMan) -> Option<piney_rules::hook::Place> {
     use piney_rules::hook::{AreaKey, Place};
@@ -1679,6 +1691,9 @@ impl World {
     /// a town's Flag Race fades on.
     pub fn step_into_with(&mut self, pad: &Pad, ctx: &mut Ctx, fades: &mut dyn crate::grunty::race::RaceHost) {
         self.area.core_mut().lights.air = self.carry.state.rules.air();
+        if let Some(field) = self.area.get_mut::<FieldArea>() {
+            field.clear(self.carry.state.rules.cleared());
+        }
         match self.phase {
             Phase::FadeOut(k) => {
                 piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, k, FADE_FRAMES);

@@ -9,7 +9,7 @@
 //! background are the field type's systems ([`crate::field::def::FieldDef`]).
 
 use piney_data::keyed::Keyed;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
@@ -23,6 +23,8 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 use piney_render::VertexEdits;
+use piney_rules::Point;
+use piney_rules::scenery::Landmark;
 
 use crate::area::{AreaCore, Corruption};
 use crate::chara::pose::Play;
@@ -30,7 +32,7 @@ use crate::draw::{self, Draw, FLOOR_LAYER, Fogging, OBJ_LAYER, OBJ2_LAYER, REF_L
 use crate::ee::{self, F, ONE, V4};
 use crate::field::ambient::Weather;
 use crate::field::def::FieldDef;
-use crate::hit::{HitModel, Hits};
+use crate::hit::{Heights, HitModel, Hits};
 use crate::map::{Entries, MapModes, Mark};
 use crate::sprite::EffSprite;
 use crate::systems::{
@@ -118,6 +120,8 @@ pub struct FieldArea {
     fobj2: Vec<usize>,
     /// `fobj[x][y]`.
     fobj: HashMap<(u32, u32), usize>,
+    /// Not the game's: those a rule has cleared away.
+    pub(crate) cleared: BTreeSet<usize>,
     /// `WORLD.ofs_x`, `ofs_y`: the centre the chips are drawn round.
     pub ofs: [F; 2],
     /// Every object's own `ccModelHit`s (one per model of it with a Hit
@@ -404,7 +408,7 @@ impl FieldArea {
             ..TownLights::default()
         };
 
-        let heights = crate::hit::Heights::Field(field.clone());
+        let heights = Heights::Field { field: field.clone(), laid: BTreeSet::new() };
         let hits = Hits {
             volume,
             area: 1,
@@ -427,6 +431,7 @@ impl FieldArea {
             objects,
             fobj2,
             fobj,
+            cleared: BTreeSet::new(),
             ofs: [0, 0],
             model_hits,
             list: Vec::new(),
@@ -519,6 +524,50 @@ impl FieldArea {
         self.rebuild_hits();
     }
 
+    /// Whether a rule can clear a thing of this kind away: not the dungeon's
+    /// entrance, nor a lake, which is the ground it lies in.
+    fn stands(kind: Kind) -> bool {
+        !matches!(kind, Kind::Entrance | Kind::Lake)
+    }
+
+    /// Not the game's: every object that [`FieldArea::stands`], for the rules.
+    pub fn scenery(&self) -> Vec<Landmark> {
+        let file = &self.core.file;
+        let model = |o: &FieldObject| {
+            let hit = &self.model_hits[*o.hits.first()?];
+            Some(format!("{}+{}", file.stem, file.ccs.object_name(hit.parent)?))
+        };
+        let told = |(id, o): (usize, &FieldObject)| Landmark {
+            id,
+            kind: o.kind,
+            at: Point { x: ee::to_int(o.wp[0]), y: ee::to_int(o.wp[1]) },
+            model: model(o).unwrap_or_default(),
+        };
+        self.objects.iter().enumerate().filter(|(_, o)| Self::stands(o.kind)).map(told).collect()
+    }
+
+    /// Not the game's: the objects of these numbers are not there, neither
+    /// drawn nor in the way, nor on the map, and the ground is whole there.
+    pub fn clear(&mut self, gone: impl Iterator<Item = usize>) {
+        let known = |k: &usize| self.objects.get(*k).is_some_and(|o| Self::stands(o.kind));
+        let gone: BTreeSet<usize> = gone.filter(known).collect();
+        if gone == self.cleared {
+            return;
+        }
+        let hits: HashSet<usize> = gone.iter().flat_map(|&k| self.objects[k].hits.iter().copied()).collect();
+        self.list.retain(|h| !hits.contains(h));
+        // The ground the game hides under a thing it has levelled a site for.
+        let laid = gone.iter().map(|&k| &self.field.objects[k]).flat_map(|o| {
+            let chip = move |i| [o.x + i % o.w, o.y + i / o.w];
+            (0..o.w * o.h).map(chip)
+        });
+        if let Some(Heights::Field { laid: open, .. }) = &mut self.core.hits.heights {
+            *open = laid.collect();
+        }
+        self.cleared = gone;
+        self.rebuild_hits();
+    }
+
     /// The collision world's model list as the `ccModelHit` list stands.
     fn rebuild_hits(&mut self) {
         self.core.hits.models = self.list.iter().map(|&h| self.model_hits[h].clone()).collect();
@@ -541,6 +590,11 @@ impl FieldArea {
                 *v = ee::add(*v, ee::sub(SIZE, 0));
             }
         }
+    }
+
+    /// The `FOBJECT` of a chip.
+    fn fobj_at(&self, chip: (u32, u32)) -> Option<usize> {
+        self.fobj.get(&chip).copied().filter(|k| !self.cleared.contains(k))
     }
 
     /// The chip the centre is in (`fptosi(ofs / 1200)`).
@@ -648,7 +702,7 @@ impl FieldArea {
         let mut drawn = Vec::new();
         for i in 0..self.fobj2.len() {
             let k = self.fobj2[i];
-            if matches!(obj2_type(self.objects[k].kind), 0 | 1 | 6) {
+            if matches!(obj2_type(self.objects[k].kind), 0 | 1 | 6) || self.cleared.contains(&k) {
                 continue;
             }
             self.fobject2_step(k, player);
@@ -657,7 +711,7 @@ impl FieldArea {
             }
         }
         for (x, y) in self.window() {
-            if let Some(&k) = self.fobj.get(&(x, y)) {
+            if let Some(k) = self.fobj_at((x, y)) {
                 self.hit_disable(k);
                 self.fobject_step(k, player);
                 drawn.push((k, OBJ_LAYER));
@@ -668,7 +722,7 @@ impl FieldArea {
         if self.core.lights.reach > 1.0 {
             let own: HashSet<_> = self.window().into_iter().collect();
             for c in self.drawn_window().into_iter().filter(|c| !own.contains(c)) {
-                if let Some(&k) = self.fobj.get(&c) {
+                if let Some(k) = self.fobj_at(c) {
                     self.fobject_place(k, player);
                     drawn.push((k, OBJ_LAYER));
                 }
@@ -676,7 +730,7 @@ impl FieldArea {
         }
         for i in 0..self.fobj2.len() {
             let k = self.fobj2[i];
-            if !matches!(obj2_type(self.objects[k].kind), 0 | 1) {
+            if !matches!(obj2_type(self.objects[k].kind), 0 | 1) || self.cleared.contains(&k) {
                 continue;
             }
             self.fobject2_step(k, player);
@@ -802,11 +856,15 @@ impl FieldArea {
         };
         let window = self.drawn_window();
         let shown: HashSet<_> = window.iter().copied().collect();
+        let laid = match &self.core.hits.heights {
+            Some(Heights::Field { laid, .. }) => Some(laid),
+            _ => None,
+        };
         if let Some(model) = self.ground_model {
             for &(x, y) in &window {
                 let i = (x * field::CHIPS as u32 + y) as usize;
                 let t = &self.scene.tiles[i];
-                if !t.visible {
+                if !t.visible && !laid.is_some_and(|l| l.contains(&t.chip)) {
                     continue;
                 }
                 let (pos, d) = Self::nearest(t.pos, player);

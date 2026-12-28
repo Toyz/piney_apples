@@ -4,14 +4,15 @@
 //! done once it is over, and no answer has it yet.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::area::AreaTables;
 use piney_data::edits::Node;
 use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
-use piney_rules::hook::Carried;
+use piney_rules::hook::{Carried, Place};
+use piney_rules::scenery::{self, Landmark};
 use piney_rules::{Character, Config, Met, Point, SaveData, Stand, Volume};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,7 @@ use serde_json::Value;
 
 use crate::room::VALUES;
 use crate::rules;
+use crate::view::view;
 
 /// What the answers are from.
 pub(crate) struct Known {
@@ -28,7 +30,9 @@ pub(crate) struct Known {
     pub stands: Vec<Stand>,
     /// Where the people the rule has put here stand.
     pub people: Vec<Met>,
+    pub place: Option<Place>,
     pub entrance: Option<Point>,
+    pub scenery: Arc<[Landmark]>,
     pub config: Config,
 }
 
@@ -38,6 +42,16 @@ pub(crate) struct Known {
 enum Whose {
     Member(i32),
     Person(String),
+}
+
+/// A [`Landmark`] and how far it is.
+#[derive(Serialize)]
+struct Near<'a> {
+    id: usize,
+    kind: scenery::Kind,
+    at: Point,
+    model: &'a str,
+    away: f64,
 }
 
 /// A script's function for a question.
@@ -55,7 +69,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 13] = [
+pub(crate) const QUESTIONS: [Question; 15] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -82,7 +96,20 @@ pub(crate) const QUESTIONS: [Question; 13] = [
             })
         },
     },
+    Question { name: "place", takes: 0, answer: |k, _| view(&k.place) },
     Question { name: "entrance", takes: 0, answer: |k, _| serde_json::to_value(k.entrance) },
+    Question {
+        name: "scenery",
+        takes: 2,
+        answer: |k, v| {
+            on(v, |(at, within)| {
+                let near = scenery::near(&k.scenery, at, within);
+                near.into_iter()
+                    .map(|(away, &Landmark { id, kind, at, ref model })| Near { id, kind, at, model, away })
+                    .collect::<Vec<_>>()
+            })
+        },
+    },
     Question {
         name: "has_word",
         takes: 1,
