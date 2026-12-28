@@ -6516,6 +6516,7 @@ mod added_rows;
 mod desk_menus;
 /// What a foe can do as a rule has it.
 mod foe_habits;
+mod named_rows;
 mod own_menus;
 
 mod own_armour;

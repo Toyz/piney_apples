@@ -114,6 +114,10 @@ Another, done: **what a town lives by**. Players who walk ways of the mod's own
 ([spots.md](../docs/port/spots.md)), and a young Grunty to raise
 ([ranches.md](../docs/port/ranches.md)).
 
+Another, done: **rows by a name** ([tables.md](../docs/port/tables.md#a-row-by-a-name)). Keywords,
+items, equipment and skills that several mods add beside one another, and a save that keeps
+them whichever of the mods are on.
+
 To come next:
 
 - **What a fork had to change the engine for.** A balance pass should be a mod. Most of one

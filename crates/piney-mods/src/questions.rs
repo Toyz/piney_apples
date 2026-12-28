@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::area::AreaTables;
-use piney_data::edits::Node;
+use piney_data::edits::{self, Node};
 use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
@@ -86,7 +86,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 21] = [
+pub(crate) const QUESTIONS: [Question; 22] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -185,6 +185,11 @@ pub(crate) const QUESTIONS: [Question; 21] = [
         },
     },
     Question {
+        name: "row",
+        takes: 1,
+        answer: |k, v| on(v, |(place,): (String,)| edits::names(k.volume).get(&place).copied()),
+    },
+    Question {
         name: "event_over",
         takes: 1,
         answer: |k, v| on(v, |(n,): (usize,)| n < EVENT_FLAGS && k.save.event_flag(n) & EVENT_DONE != 0),
@@ -195,7 +200,8 @@ pub(crate) const QUESTIONS: [Question; 21] = [
 /// changes in them; past a `*`, what stands there in each row. None for a
 /// place there is not.
 fn table(v: Volume, place: &str) -> Result<Value, String> {
-    let (group, place) = place.split_once('.').unwrap_or((place, ""));
+    let place = &edits::numbered(v, place);
+    let (group, place) = place.split_once('.').unwrap_or((place.as_str(), ""));
     let Some(all) = group_of(v, group)? else { return Ok(Value::Null) };
     let keys: Vec<&str> = place.split('.').filter(|k| !k.is_empty()).collect();
     let mut room = VALUES;

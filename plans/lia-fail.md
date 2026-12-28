@@ -27,9 +27,9 @@ One worklog entry a step.
    Gadelica's 58, and what stands in Lia Fail 119). A new house that is lit as a person is looks
    wrong beside them, so a mod's can be painted too.
 4. **Keywords of a mod's own.** The words are a table and the save has room for 480, the disc
-   uses 305. What is missing: a check that the gate, the record and the mail with an address
-   take such a word, a rule for two mods with the same number, and what a save does when the
-   mod is gone.
+   uses 305. A new one has a name and no number
+   ([tables.md](../docs/port/tables.md#a-row-by-a-name)), so that it goes with other mods' and a save
+   keeps it. The town's own are told by the people who live there.
 5. **The city.** A whole town made in Blender on and round what is there, in its style, not a
    few stalls. First all of it in plain blocks, walked through and shown to the user, and only
    then in detail, a quarter at a time:

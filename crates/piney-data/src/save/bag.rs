@@ -4,6 +4,7 @@
 //! Data Drain) goes through [`add_item`], which sorts by the disc's own
 //! table ([`category_order`]).
 
+use super::rows::NOWHERE;
 use super::{BAG_SLOTS, FULL, SIZE, STORAGE_SLOTS, SaveData, offset};
 use crate::volume::Volume;
 
@@ -141,6 +142,12 @@ fn add_to_list(save: &mut SaveData, list: List, order: &CategoryOrder, cat: i32,
             if let Some(j) = (0..n).find(|&j| get(save, at + 4 * j).id < 0) {
                 put(save, at + 4 * j, Slot { id: best as i16, cat: c as i8, num: count });
             }
+        }
+    }
+    // Not the game's: after them what is of a mod that is not there now.
+    for s in tmp.into_iter().filter(|s| i32::from(s.id) >= NOWHERE) {
+        if let Some(j) = (0..n).find(|&j| get(save, at + 4 * j).id < 0) {
+            put(save, at + 4 * j, s);
         }
     }
 }

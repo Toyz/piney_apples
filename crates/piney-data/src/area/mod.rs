@@ -9,9 +9,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::dungeon;
 use crate::store::{Load, Store, Table};
-use crate::volume::{Game, Volume};
+use crate::volume::{Game, Volume, fnv1a64};
+use crate::{dungeon, edits};
 
 pub mod plan;
 
@@ -257,6 +257,21 @@ impl AreaTables {
         )
     }
 
+    /// What the generator's draws begin from: the code of the three words'
+    /// numbers. A word a mod has added by a name has one of that name's here,
+    /// since its own can be another with other mods in use, and the area it
+    /// makes is to be the same.
+    fn seed(&self, words: [&WordParam; 3]) -> u32 {
+        /// As many as every disc has.
+        const GAMES: i32 = 299;
+        let named = |id: i32| edits::name_of(self.volume, "area.words", usize::try_from(id).ok()?);
+        let number = |id| match Some(id).filter(|&id| id >= GAMES).and_then(named) {
+            Some(name) => 1000 + (fnv1a64(name.as_bytes()) >> 44) as i32,
+            None => id,
+        };
+        code_of(words.map(|w| number(w.id))) as u32
+    }
+
     /// `WORLD_MAN::GetWordParamFromEvCode(code, part)` (0x001a29a0): the
     /// word of slot `part` whose text is the story area's word `part`; the
     /// area is [`AreaTables::event_area_info`]'s. `None` where the game
@@ -448,6 +463,11 @@ pub fn clamp_weather(field_type: i32, weather: i32) -> i32 {
     }
 }
 
+/// Three words' numbers as the one they are kept and drawn from by.
+fn code_of([a, b, c]: [i32; 3]) -> i32 {
+    a.wrapping_mul(1_000_000).wrapping_add(b.wrapping_mul(1000)).wrapping_add(c)
+}
+
 /// `WORLD_MAN::SimGenerateCode(a, b, c)` (0x0019e5c0) on `server`
 /// (`ccGame.server`), with `flag71` the save flag area 71 reads
 /// (`saveData+0x5bc0` bit 62). `None` where a word ID is not in its slot's
@@ -456,8 +476,8 @@ pub fn sim_generate_code(t: &AreaTables, a: i32, b: i32, c: i32, server: i32, fl
     let wa = t.word(0, a)?;
     let wb = t.word(1, b)?;
     let wc = t.word(2, c)?;
-    let code = wa.id.wrapping_mul(1_000_000).wrapping_add(wb.id.wrapping_mul(1000)).wrapping_add(wc.id);
-    let mut rng = dungeon::Rng::new(code as u32);
+    let code = code_of([wa.id, wb.id, wc.id]);
+    let mut rng = dungeon::Rng::new(t.seed([wa, wb, wc]));
     let field_seed = rng.advance();
     let dungeon_seed = [rng.advance(), rng.advance(), rng.advance()];
 

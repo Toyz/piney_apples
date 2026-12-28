@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-866 entries: audio 67, battle 220, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 194, save 43, script 122, test 335, tooling 117, ui 204, video 21, volumes 170, world 261. 272 entries still have open questions - [listed below](#still-open).
+867 entries: audio 67, battle 220, build 82, content 27, decomp 48, disc 10, engine 97, format 26, iop 4, render 194, save 44, script 123, test 335, tooling 117, ui 204, video 21, volumes 170, world 261. 273 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -878,9 +878,11 @@ The [reference](docs/README.md) says what is true now.
 | 864 | [A ranch of a mod's own](worklog/0864-a-ranch-of-a-mod-s-own.md) | 2026-12-28 | world, script, save |
 | 865 | [How fast an attack is swung](worklog/0865-how-fast-an-attack-is-swung.md) | 2026-12-28 | battle, script |
 | 866 | [Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) | 2026-12-28 | ui, script |
+| 867 | [Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) | 2026-12-28 | format, save, script |
 
 ## Still open
 
+- [867. Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) - whether what a rule saves for itself should have its rows' numbers put right as well.
 - [866. Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) - whether anyone wants a size for the names and life bars over the figures.
 - [865. How fast an attack is swung](worklog/0865-how-fast-an-attack-is-swung.md) - whether anyone wants the arts and the bosses faster as well.
 - [864. A ranch of a mod's own](worklog/0864-a-ranch-of-a-mod-s-own.md) - whether anyone wants the Flag Race on such a ranch, or a mix of kinds that no town of the game has.

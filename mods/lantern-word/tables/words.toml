@@ -1,0 +1,19 @@
+# One more keyword. Its row has a name and no number, so that it goes together
+# with whatever other mods add (docs/port/tables.md).
+[area.words.lantern]
+text = "Lantern-Lit"
+slot = 1  # 0, 1, 2: the first, the second or the third word of an address
+group = 1 # 1 to 4: which of the lists of its place it is in
+pri = 910 # where two of the three words say the same thing, the higher has it
+
+# What it makes of an area: 255 is nothing, and 0 for the size.
+[area.words.lantern.attrs]
+field_type = 255
+dungeon_size = 0
+weather = 255
+ground = 255
+object = 255
+area_level = 255
+enemy_ofs = 255
+item_ofs = 6   # better chests
+circle_ofs = 2 # many portals

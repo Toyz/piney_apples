@@ -67,7 +67,7 @@ impl Rule for Atlas {
 }
 
 /// To the gate's question about the newest address of Warp History.
-fn asked(s: &mut Session, pad: &mut Pad, disc: &str) {
+pub(super) fn asked(s: &mut Session, pad: &mut Pad, disc: &str) {
     let v = volume_of(&s.env.iso);
     open(s, pad, WARP_HISTORY, 2);
     down(s, pad, confirm(v), 1);

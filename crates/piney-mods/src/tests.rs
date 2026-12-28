@@ -110,6 +110,7 @@ fn examples() {
                 "foe-health",
                 "guardian",
                 "how-hard",
+                "lantern-word",
                 "last-portal",
                 "lia-fail",
                 "light-bags",

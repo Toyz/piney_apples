@@ -8,7 +8,8 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use piney_data::area::AreaTables;
-use piney_data::save::{GOLD_MAX, KEY_ITEMS, SaveData, Stat, bag, by_id, offset};
+use piney_data::edits;
+use piney_data::save::{GOLD_MAX, KEY_ITEMS, Rows, SaveData, Stat, bag, by_id, offset};
 use piney_data::store::Table;
 use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
@@ -114,6 +115,39 @@ impl Json {
     pub(crate) fn of_value(v: &serde_json::Value) -> Json {
         Json(v.to_string())
     }
+
+    /// Whether it names an area by three `words` with one of those `moved`.
+    pub(crate) fn has_any(&self, moved: &BTreeMap<i32, i32>) -> bool {
+        let as_it_is = Json::of_value(&self.value());
+        let mut other = as_it_is.clone();
+        other.move_words(moved);
+        other != as_it_is
+    }
+
+    /// Whatever area it names by its three `words`, by the numbers they have
+    /// now.
+    fn move_words(&mut self, moved: &BTreeMap<i32, i32>) {
+        fn below(value: &mut serde_json::Value, moved: &BTreeMap<i32, i32>) {
+            match value {
+                serde_json::Value::Array(all) => all.iter_mut().for_each(|v| below(v, moved)),
+                serde_json::Value::Object(all) => all.iter_mut().for_each(|(key, v)| match v.as_array_mut() {
+                    Some(words) if key == "words" && words.len() == 3 => {
+                        for word in words {
+                            let now = word.as_i64().and_then(|n| moved.get(&i32::try_from(n).ok()?));
+                            *word = now.map_or_else(|| word.take(), |&now| now.into());
+                        }
+                    }
+                    _ => below(v, moved),
+                }),
+                _ => {}
+            }
+        }
+        if !moved.is_empty() && !self.is_null() {
+            let mut value = self.value();
+            below(&mut value, moved);
+            *self = Json::of_value(&value);
+        }
+    }
 }
 
 /// A rule's state: what it keeps with the save (the sidecar), what it
@@ -172,6 +206,12 @@ impl State {
 
     pub(crate) fn kept(&self) -> (&Json, &[PortMail], &BTreeMap<String, Herd>) {
         (&self.saved, &self.mails, &self.herds)
+    }
+
+    /// What it keeps with the save, by the numbers the keywords `moved` have
+    /// now.
+    pub(crate) fn move_words(&mut self, moved: &BTreeMap<i32, i32>) {
+        self.saved.move_words(moved);
     }
 
     pub(crate) fn of_kept(saved: Json, mails: Vec<PortMail>, herds: BTreeMap<String, Herd>) -> State {
@@ -262,6 +302,8 @@ pub struct Book {
     circles: Vec<Circle>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
+    /// What the save has of rows whose mod is not there.
+    gone: Rows,
 }
 
 /// Who the rules have the pad drive ([`Action::Lead`]).
@@ -1021,10 +1063,11 @@ impl Book {
     /// A save loaded: the rules' states as the slot's sidecar holds them
     /// (empty when it had none), nothing under way, and an older port's data
     /// offered to the rules ([`Legacy`]; the unclaimed port slots worked out
-    /// here from `save`).
-    pub fn loaded(&mut self, read: sidecar::Read, save: &SaveData) {
-        let sidecar::Read { states, beside, no_cheese } = read;
-        (self.states, self.beside) = (states, beside);
+    /// here from `save`). It is played as volume `v`, whose mods' rows may have
+    /// other numbers than as it was written ([`Rows`]).
+    pub fn loaded(&mut self, v: Volume, read: sidecar::Read, save: &mut SaveData) {
+        let sidecar::Read { states, beside, no_cheese, rows } = read.put_right(save, edits::names(v));
+        (self.states, self.beside, self.gone) = (states, beside, rows);
         self.drop_asked();
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
@@ -1056,11 +1099,10 @@ impl Book {
         self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n))
     }
 
-    /// The sidecar for the slot file `slot`; None when nothing is kept with
-    /// the save.
-    pub fn sidecar(&self, slot: &[u8]) -> Option<Vec<u8>> {
-        let kept = self.kept();
-        (!kept.is_empty() || !self.beside.is_empty()).then(|| sidecar::write(&kept, &self.beside, slot))
+    /// The sidecar for volume `v`'s slot file `slot`; None when nothing is
+    /// kept with the save.
+    pub fn sidecar(&self, v: Volume, slot: &[u8]) -> Option<Vec<u8>> {
+        sidecar::write(&self.kept(), &self.beside, &self.gone, edits::names(v), slot)
     }
 
     /// The rules' states that go with a save, by id; empty when no rule
@@ -1237,13 +1279,14 @@ pub(crate) mod tests {
         let mut s = save();
         s.new_mail(511);
         let mut book = Book::default();
-        book.loaded(sidecar::Read::default(), &s);
+        book.loaded(Volume::Inf, sidecar::Read::default(), &mut s);
         let (id, text) = book.mail(511).expect("claimed");
         assert_eq!((id.rule.as_str(), id.key.as_str(), text.title.as_str()), ("old_worlds", "helba", "Old Worlds"));
         // Claimed already: the next load leaves it.
-        let side = sidecar::Side::Rules(book.sidecar(s.bytes()).unwrap());
+        let side = sidecar::Side::Rules(book.sidecar(Volume::Inf, s.bytes()).unwrap());
         let mut again = Book::default();
-        again.loaded(sidecar::read(&side, s.bytes()).unwrap(), &s);
+        let read = sidecar::read(&side, s.bytes()).unwrap();
+        again.loaded(Volume::Inf, read, &mut s);
         assert_eq!(again.kept(), book.kept());
     }
 }

@@ -739,7 +739,9 @@ fn read_by<T: Table>(mut r: Reader) -> Result<(Reader, T)> {
 
 /// See [`seen`].
 fn see<T: Table>(v: Volume, changed: bool) -> Result<Node> {
-    let mut r = reader::<T>(v)?.with_edits(NAMES[T::ID], edits::of(v).filter(|_| changed));
+    // Not asked for unless wanted: they are numbered by what the disc has.
+    let edit = if changed { edits::of(v) } else { None };
+    let mut r = reader::<T>(v)?.with_edits(NAMES[T::ID], edit);
     r.seen = Some(vec![Node::Nothing]);
     let (r, _) = read_by::<T>(r)?;
     Ok(r.seen.and_then(|mut s| s.pop()).unwrap_or_default())

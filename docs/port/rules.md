@@ -367,12 +367,19 @@ one file for every rule:
 { "format": 2, "slot": "<blake3 of the slot file>",
   "rules": { "old_worlds": { "saved": null, "mails": [ ... ] },
              "dungeons_remember": { "saved": { "dungeons": [ ... ] }, "mails": [] } },
-  "haven": [ { "cat": 9, "id": 50, "count": 2 } ] }
+  "haven": [ { "cat": 9, "id": 50, "count": 2 } ],
+  "rows": { "numbers": { "area.words.lantern": 305 }, "kept": {} } }
 ```
 
-A rule with nothing saved and no mail is left out, and so is `haven` with
-nothing in it; with neither the file is removed, so a player with no rule
-keeping anything gets none.
+`rows` has the numbers that the rows [mods add by a name](tables.md#a-row-by-a-name)
+had as the save was written, those alone that the save, the Haven or a rule's `words` have, and
+what it had of those whose mod is gone (`kept`). A load puts them right before a rule is asked anything, three
+`words` in what a rule has saved with them; whatever else a rule saves of such a
+row it has to save by its name.
+
+A rule with nothing saved and no mail is left out, and so are `haven` and
+`rows` with nothing in them; with none of the three the file is removed, so a player
+with no rule keeping anything gets none.
 One file per slot, not one per rule: the card's moves (import, the save
 editor, its undo, the pad log's card) handle one name beside a slot
 already, and a rule added later needs nothing from them. A load takes the
@@ -391,7 +398,7 @@ both names.
 | a save over the slot | written for the new bytes, or removed (with any `.nocheese`) |
 | a whole save directory imported | comes with it; the replaced one goes to the backup |
 | a lone slot imported | the source's beside it comes along; the one it replaces is backed up and removed |
-| the save editor | backed up with the slot, then bound to the edited bytes |
+| the save editor | backed up with the slot, then bound to the edited bytes; the save is shown and written with the rows' present numbers |
 | the editor's undo | put back from the backup (removed if there was none) |
 | a pad log's card | recorded with the slot files |
 | CONVERT | the previous volume's, read for the rules that carry |

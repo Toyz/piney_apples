@@ -601,7 +601,7 @@ impl SavePage {
         match card::read_save(card, v, slot) {
             Ok(bytes) => {
                 self.note = None;
-                let beside = card::kept_beside(card, v, slot, &bytes);
+                let beside = card::kept_beside(card, v, slot);
                 self.stage = Stage::Loading { slot, bytes, beside };
                 if self.rules.contains_key(&v) {
                     self.open_loaded();

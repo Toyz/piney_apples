@@ -101,7 +101,8 @@ field cut down with two buttons, for good if one likes, in Rhai:
 [the same page](spots.md#what-the-game-has-standing-in-a-field)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
 swords** (a weapon of a mod's own, with its numbers, its skill and its look:
-[models.md](models.md#a-weapon-with-a-look-of-its-own)), **Buckler** (a round shield, a piece of armour that
+[models.md](models.md#a-weapon-with-a-look-of-its-own)), **A word of its own** (a keyword that is on no
+disc: [tables.md](tables.md#a-row-by-a-name)), **Buckler** (a round shield, a piece of armour that
 is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
 Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
 [files.md](files.md)). Three the port brings itself: **Cut scene models**, which draws
@@ -494,8 +495,9 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |
+| `row(place)` | the number of a row that a mod's tables have added by a name, as `row("area.words.lantern")`; nothing when no mod in use has added it. It is another with other mods in use, so ask each time and keep the name ([tables.md](tables.md#a-row-by-a-name)) |
 | `event_over(n)` | whether an event of the story is over, by its number |
-| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. `*` is every row: `game_table("battle.enemies.*.param.base")` is a list of that part of each. [tables.md](tables.md) has the places; 10,000 values at once are the most |
+| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. `*` is every row: `game_table("battle.enemies.*.param.base")` is a list of that part of each. [tables.md](tables.md) has the places, and a row with a name is there by it; 10,000 values at once are the most |
 
 ## A mail
 

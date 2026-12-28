@@ -4,7 +4,7 @@
 //! registers what Kite holds, wears and keeps at Elf's Haven, and once
 //! every item is in it gives the desktop items and the NPC goes.
 
-use piney_data::save::{by_id, ext, registry_row};
+use piney_data::save::{bag, by_id, ext, registry_row};
 use piney_input::{Buttons, Raw};
 use piney_world::world::CharId;
 
@@ -139,8 +139,17 @@ fn item_list(s: &mut Session, pad: &mut Pad, done: impl Fn(&Session) -> bool) {
 /// the NPC's list. Before the port the list (90) shut at once.
 #[test]
 fn the_event_npc_registers_the_bag() {
-    let bag = [(0, 3), (10, 5), (14, 2), (11, 8), (0, 70)];
+    // The last is a mod's that is in no table.
+    let bag = [(0, 3), (10, 5), (14, 2), (11, 8), (0, 70), (9, 0x7000)];
     let Some(mut s) = dun_loireag(&bag, false, &[]) else { return };
+    // And a mod's drink after the disc's 24, put in the last place by hand, as
+    // the bag has none for what is not in the tables. The list has the tools
+    // after the drinks: none is held here.
+    let save = &mut super::town06::area_mut(&mut s).world_mut().state_mut().save;
+    (0..3).for_each(|id| bag::del_item(save, 0, 13, id, 99));
+    let last = by_id::item_list(0) + 4 * 39;
+    save.set_i16(last, 24);
+    [(2, 10), (3, 1)].into_iter().for_each(|(at, n)| save.set_u8(last + at, n));
     let mut pad = Pad::default();
     assert!(speak_to_event_npc(&mut s, &mut pad), "the Event NPC's list did not open");
     item_list(&mut s, &mut pad, |s| menu(s) == (MENU_ITEMS, 2, 41));
@@ -150,6 +159,7 @@ fn the_event_npc_registers_the_bag() {
     }
     // Past the weapons' listed ids: left out.
     assert!(!save.registered(0, 70), "(0, 70) registered");
+    assert_eq!((save.i16(last), save.registered(-2, 24)), (24, false), "a mod's drink registered as the first tool");
     let c = &world(&s).ui().ctrl;
     assert!(c.talk.temp[0] >= 4 && c.talk.temp[1] == 758, "the count: {:?}", &c.talk.temp[..2]);
     press(&mut s, &mut pad, Buttons::CIRCLE);

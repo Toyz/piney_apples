@@ -6,6 +6,8 @@
 //! elsewhere has all it can hold. It belongs to no rule: with the rule off
 //! nothing more goes in, and what is here can still be taken out.
 
+use std::collections::BTreeMap;
+
 use piney_data::save::bag::{self, CategoryOrder};
 use piney_data::save::{STORAGE_SLOTS, SaveData, Stock};
 use serde::{Deserialize, Serialize};
@@ -39,6 +41,19 @@ impl Beside {
     /// How many kinds.
     pub fn kinds(&self) -> usize {
         self.0.len()
+    }
+
+    /// The items that have got other numbers, by those.
+    pub(crate) fn move_items(&mut self, moved: &BTreeMap<(i32, i32), i32>) {
+        for c in &mut self.0 {
+            c.id = moved.get(&(c.cat, c.id)).copied().unwrap_or(c.id);
+        }
+    }
+
+    /// Whether one of the items `moved` is here, each by its category and its
+    /// number.
+    pub(crate) fn has_any(&self, moved: &BTreeMap<(i32, i32), i32>) -> bool {
+        self.0.iter().any(|c| moved.contains_key(&(c.cat, c.id)))
     }
 
     fn at(&self, cat: i32, id: i32) -> Option<usize> {
