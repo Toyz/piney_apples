@@ -1140,6 +1140,7 @@ pub(super) fn rebirth(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx
 /// `bossTbl` row 15 as the rebirth left it: `maxHP` 9999.
 pub(super) fn apply_row15(x: &Kyvia, cx: &mut Cx, who: usize) {
     if let Some(hp) = x.row15_hp {
+        let hp = cx.boss_hp(hp);
         let ch = &mut cx.scene.chars[who];
         ch.max_hp = hp;
         ch.hp = hp;

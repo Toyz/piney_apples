@@ -291,7 +291,7 @@ fn set_def_mode(x: &mut Tarvos, cx: &mut Cx, d: i32) {
     x.def_mode = d;
     match d {
         0 | 1 => {
-            let Some(r) = cx.t.bosses.get(GUARD_ROWS[d as usize]).cloned() else { return };
+            let Some(r) = cx.boss_row(GUARD_ROWS[d as usize]) else { return };
             let elm = r.elm;
             if let Some(f) = cx.scene.chars[me].foe_state_mut() {
                 f.row = r;
@@ -517,8 +517,9 @@ fn on_drain(b: &mut BossBase, x: &mut Tarvos, cx: &mut Cx) {
     b.cheat_hp = 0;
     b.change_action(cx, act::EPITAPH, 3, true);
     set_def_mode(x, cx, 2);
-    cx.scene.chars[me].hp = EPITAPH_HP;
-    cx.scene.chars[me].max_hp = EPITAPH_HP;
+    let hp = cx.boss_hp(EPITAPH_HP);
+    cx.scene.chars[me].hp = hp;
+    cx.scene.chars[me].max_hp = hp;
     set_pattern_mode(b, x, cx, 2);
     b.move_spd = 0;
     if let Some(id) = x.eff_aura.take()

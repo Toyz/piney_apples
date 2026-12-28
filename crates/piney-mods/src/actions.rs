@@ -109,7 +109,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 86] = [
+pub(crate) const FUNCTIONS: [Function; 87] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -125,6 +125,7 @@ pub(crate) const FUNCTIONS: [Function; 86] = [
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
     Function { name: "bring", takes: 1, place: false, action: foes::bring },
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
+    Function { name: "scale_foe", takes: 1, place: false, action: foes::scale },
     Function { name: "air", takes: 1, place: false, action: air::air },
     Function {
         name: "clear_scenery",
@@ -467,7 +468,7 @@ mod tests {
     use piney_rules::area::Wish;
     use piney_rules::hook::{Button, Music, Sought};
     use piney_rules::menu::{Icon, Menu, Page};
-    use piney_rules::put::{Errand, Monster, Person, Put, Site, Spot, Traits, What};
+    use piney_rules::put::{Errand, Might, Monster, Person, Powers, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::sign::Shown;
     use piney_rules::sound::{Sound, Source, Tune};
@@ -569,6 +570,7 @@ mod tests {
             },
             Action::Bring(_) => "bring",
             Action::Make(_) => "make_foe",
+            Action::Scale(_) => "scale_foe",
             Action::MakeArea(_) => "make_area",
             Action::Foes(_) => "foes",
             Action::Instead(_) => "instead",
@@ -730,6 +732,9 @@ mod tests {
         assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
         let bigger = Traits { size: Some(200), ..Traits::default() };
         assert_eq!(does("make_foe", json!([{ "size": 200 }])), Ok(Action::Make(bigger)));
+        let physical = Powers { attack: Some(80), ..Powers::default() };
+        let weaker = Might { hp: Some(50), physical, ..Might::default() };
+        assert_eq!(does("scale_foe", json!([{ "hp": 50, "physical": { "attack": 80 } }])), Ok(Action::Scale(weaker)));
         let higher = Wish { level: Some(5), ..Wish::default() };
         assert_eq!(does("make_area", json!([{ "level": 5 }])), Ok(Action::MakeArea(higher)));
         assert_eq!(does("foes", json!([[3, 4]])), Ok(Action::Foes(vec![3, 4])));

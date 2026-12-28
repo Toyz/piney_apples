@@ -744,7 +744,7 @@ pub struct Foe {
 /// A foe has come into a fight: an enemy as it is put there, a boss as its
 /// fight begins, and each later form of it. Mail actions, as at every hook
 /// from here on: what each tells of has been done, and is in the save. And
-/// [`crate::Action::Make`].
+/// [`crate::Action::Make`] and [`crate::Action::Scale`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoeMet {
     pub foe: Foe,

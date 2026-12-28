@@ -9,10 +9,12 @@ use piney_data::save::{SaveData, bag, by_id, offset};
 use piney_data::store::has_tables;
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::hook::{
-    AreaKey, Arrived, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightEnded, ItemUsed, LineSaid,
-    MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Place, ScreenDrawn, Seen, Stage, Target, Thing,
+    AreaKey, Arrived, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightEnded, Foe, FoeMet,
+    ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Place, ScreenDrawn, Seen, Stage,
+    Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
+use piney_rules::put::{Might, Powers};
 use piney_rules::screen::{Figure, Piece};
 use piney_rules::sign::{Hands, Used};
 use piney_rules::sound::{Cry, Sound};
@@ -97,6 +99,7 @@ fn examples() {
                 "cutscene-models",
                 "dungeon-log",
                 "foe-health",
+                "how-hard",
                 "last-portal",
                 "map-portals",
                 "orb-keeper",
@@ -241,6 +244,24 @@ fn second_wind_heals_who_is_up_and_raises_if_told() {
     assert_eq!(cures(&[]), [Deed::Heal { member: 0, hp: 13, sp: 3 }]);
     let both = [Deed::Heal { member: 0, hp: 32, sp: 7 }, Deed::Revive(1)];
     assert_eq!(cures(&["share 50".into(), "raise on".into()]), both);
+}
+
+/// Every foe, and a boss where the player wants them so too.
+#[test]
+fn how_hard_scales_each_foe_that_comes() {
+    examples();
+    let met = |boss, lines: &[String]| {
+        let hook = Hook::FoeMet(FoeMet { foe: Foe { boss, row: 6, ..Foe::default() }, at: None });
+        told(&mut book("how_hard", lines), &hook)
+    };
+    let power = |percent| Powers { attack: Some(percent), ..Powers::default() };
+    let might = |hp, attack| {
+        let (physical, magical) = (power(attack), power(attack));
+        [Action::Scale(Might { hp: Some(hp), protect: Some(hp), physical, magical, ..Might::default() })]
+    };
+    assert_eq!(met(false, &[]), might(150, 125));
+    assert_eq!(met(true, &["hp 50".into(), "attack 25".into()]), might(50, 25));
+    assert_eq!(met(true, &["bosses off".into()]), []);
 }
 
 /// A bar for each foe in sight, the nearest last and so on top, and none in a

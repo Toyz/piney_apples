@@ -356,7 +356,7 @@ impl Slave {
     /// `ccBoss02Slave::ccBoss02Slave` (0x0049c310) and `SetMaster(boss,
     /// k)`: a bare `ccBoss` of `bossTbl` row 10, not drawn, exited.
     fn new(cx: &mut Cx, k: i32) -> Slave {
-        let row = cx.t.bosses.get(SLAVE_ROW).cloned().unwrap_or_default();
+        let row = cx.boss_row(SLAVE_ROW).unwrap_or_default();
         let mut ch = crate::chara::Char::foe(row);
         ch.condition_num = -1;
         ch.affect.func = AffectFunc::None;
@@ -783,7 +783,7 @@ fn action_decision(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
     let me = cx.me;
     if x.epitaph_flg == 0 {
         let (pp, count) = cx.scene.param(me).map_or((0, 0), |p| (p.pp, p.pp_count));
-        let max = f64::from(cx.t.bosses.get(1).map_or(0, |r| r.max_pp));
+        let max = f64::from(cx.boss_max_pp(1));
         if count == 0 && 0.2 * max >= f64::from(pp) {
             if x.now_mode != 0 {
                 x.no = -1;
@@ -1520,7 +1520,7 @@ fn skill_attack(b: &mut BossBase, x: &mut Innis, cx: &mut Cx) {
 /// `ccRand` drawn and dropped; the cinema, act 5.
 fn enemy_attack(b: &mut BossBase, _x: &mut Innis, cx: &mut Cx) {
     let me = cx.me;
-    let max = i32::from(cx.t.bosses.get(1).map_or(0, |r| r.max_pp)) / 2;
+    let max = i32::from(cx.boss_max_pp(1)) / 2;
     let pp = i32::from(cx.scene.param(me).map_or(0, |p| p.pp));
     if pp >= max {
         let _ = cx.cc.rand();

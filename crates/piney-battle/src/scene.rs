@@ -5,6 +5,7 @@
 //! party's or the foes' list in its order.
 
 use crate::chara::{Char, Param, ParamAt};
+use crate::might::Might;
 
 /// The characters and the lists, by index into `chars`.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -13,6 +14,9 @@ pub struct Scene {
     pub pc_list: Vec<usize>,
     pub ene_list: Vec<usize>,
     pub obj_list: Vec<usize>,
+    /// Not the game's: how strong a rule has the boss be, with its forms and
+    /// its parts.
+    pub bosses: Box<Might>,
 }
 
 impl Scene {

@@ -3,12 +3,14 @@
 //! portal brings out, and the foes, chests, portals and people of the rules'
 //! own.
 
+use piney_battle::boss;
 use piney_battle::chara::Char;
 use piney_battle::enemy::ai::EntryParam;
 use piney_battle::enemy::entry::{self, Comes, EventRegistry, Kind, MAGIC_CIRCLE};
 use piney_battle::enemy::motion::WALL_MASK;
 use piney_battle::enemy::own::{self, Habits, MOST_HP, Numbers, Own};
 use piney_battle::geom::MINUS_ONE;
+use piney_battle::might::Might;
 use piney_battle::party::kite::{MapBounds, w2p_pos};
 use piney_battle::rules::skill::bits::MAGIC;
 use piney_battle::tables::Tables;
@@ -30,6 +32,8 @@ const ROUND: usize = 8;
 const SIZES: [i32; 2] = [20, 500];
 /// The same of how fast.
 const PACES: [i32; 2] = [10, 500];
+/// And of how strong.
+const STRENGTHS: [i32; 2] = [1, 1000];
 /// As far as from one side of a field to the other and back, and the frames a
 /// foe waits at most.
 const FAR: i32 = 48_000;
@@ -130,6 +134,20 @@ fn own(tables: &Tables, t: &Traits) -> Own {
     }
 }
 
+/// What a rule has said of how strong a foe is, in percent.
+fn might(m: &put::Might) -> Might {
+    let part = |n: Option<i32>| n.map_or(100, |n| n.clamp(STRENGTHS[0], STRENGTHS[1]));
+    let four = |p: Powers| [p.attack, p.defence, p.accuracy, p.evasion];
+    let elm = [&four(m.physical)[..], &four(m.magical), &[None; 6], &[m.mind, m.body]].concat();
+    Might {
+        level: part(m.level),
+        hp: part(m.hp),
+        sp: part(m.sp),
+        protect: part(m.protect),
+        elm: std::array::from_fn(|k| part(elm[k])),
+    }
+}
+
 /// What circle `who` has been set to give, by its entry's `param`.
 fn holds(c: &Combat, who: usize) -> Option<Holds> {
     let mc = c.ctrl.circle(who)?;
@@ -158,6 +176,15 @@ impl Combat {
     fn make_foe(&mut self, i: usize, own: Own) {
         let foe = self.foes.get_mut(i).and_then(Option::as_mut);
         own::make(&self.data.t, (&mut self.scene.chars[i], foe), own);
+    }
+
+    /// The foe of scene index `i`, just met, as strong as `by` has it.
+    fn scale_foe(&mut self, i: usize, by: Might) {
+        if self.scene.chars[i].is_boss() {
+            boss::strengthen(&mut self.scene, i, by);
+        } else {
+            by.lay_on(&mut self.scene.chars[i]);
+        }
     }
 }
 
@@ -275,6 +302,7 @@ impl World {
                         let own = own(&self.combat.data.t, &t);
                         self.combat.make_foe(i, own);
                     }
+                    (Action::Scale(m), Hook::FoeMet(_), Some(i)) => self.combat.scale_foe(i, might(&m)),
                     (a, ..) => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }
             }

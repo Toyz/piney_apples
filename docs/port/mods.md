@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842
 ---
 
 # Mods
@@ -78,7 +78,8 @@ remembers, and writes mail), **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
-reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies**
+reads them), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
+boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
@@ -345,7 +346,7 @@ the log says so.
 | `use_item(cat, id)` | `operate`, `arrived`, `chord` in play | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there. At a chord as `use_skill` |
 | `use_skill(n)` | `chord` in play | Kite uses this skill as from the Skills menu, which does not open: the game asks for the target. Why it cannot be used is told at the side |
 | `unasked()` | `chord`, beside a use | nobody is asked for the target: the one the action button is on, or the first there is |
-| `taken()` | `chord` | the game hears nothing of the two buttons. A use does this too; with neither, both do what they do in the game |
+| `taken()` | `chord`, `operate` | at `chord` the game hears nothing of the two buttons; a use does this too, and with neither both do what they do in the game. At `operate` the menu it would open stays shut: a chest or a statue that is not to be opened yet |
 | the same | `operate` | the game's menu for it stays shut |
 | `offer(button, text)` | `button_held` | a line that says what this face button does, up while the shoulder button is held |
 | `offer_item(button, cat, id)` | `button_held` | the same with an item's icon and name, and how many the bag has; grey when it has none |
@@ -370,6 +371,7 @@ the log says so.
 | `foes(rows)` | `foes_chosen` | the area's foes are drawn from these rows instead ([encounters.md](encounters.md)) |
 | `bring(foes)` | `portal_opened` | the portal brings out these foes, eight at most, or none. Each is a row or a table with what is its own ([foes.md](foes.md)) |
 | `make_foe({ .. })` | `foe_met` | the foe that has come gets another name, size, colour, HP and more ([foes.md](foes.md#a-foe-the-game-brings)) |
+| `scale_foe({ .. })` | `foe_met` | the foe that has come, a boss too, has so many per cent of its HP, Protect, attack and more ([foes.md](foes.md#how-strong-it-is)) |
 | `make_area({ .. })` | `area_made` | the area has this field, sky, level, dungeon and more ([areas.md](areas.md#what-can-be-made)) |
 | `remove(handle)` | `dungeon_entered` | an object of `e.fresh.placed` taken away |
 | `breakables(list)` | `dungeon_entered` | the room's jars and boxes, one by one: `"game"` as the game has it, `"broken"` for none, or a row |

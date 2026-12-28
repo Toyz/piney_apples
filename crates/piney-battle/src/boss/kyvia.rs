@@ -26,6 +26,7 @@ use super::systems::{BossSystem, Hook, Others, Systems};
 use super::{AfterImageParams, Anm, BodyDraw, Boss, BossBase, Cx, EffKind, Fx, Out, Output, PassMode, VF0};
 use crate::boss::{Follow, Part};
 use crate::param::cond;
+use crate::scene::Scene;
 
 type F = u32;
 
@@ -203,6 +204,29 @@ impl Table {
             Table::MissileSmoke => "MissileSmoke",
             Table::BurstSmoke => "BurstSmoke",
         }
+    }
+}
+
+impl Kyvia {
+    /// The first core's `max_hp`, and the parts of it at which it breaks up.
+    fn count_core(&mut self, max_hp: i16) {
+        self.max_hp = max_hp.into();
+        self.switch_hp = self.max_hp / if self.fight == Fight::First { 4 } else { 5 };
+    }
+}
+
+/// Not the game's: a rule has had its say in how strong the boss is, after its
+/// constructor and the first core's have copied that core's HP.
+pub(super) fn strengthened(boss: &mut Boss, scene: &mut Scene) {
+    let Some((x, mut o)) = boss.systems.split::<Kyvia>() else { return };
+    let Some(core) = o.take::<SlaveCore>() else { return };
+    let core = &mut scene.chars[core.me];
+    let max_hp = core.max_hp;
+    x.count_core(max_hp);
+    if let Some(b) = core.foe_state_mut().and_then(|f| f.boss.as_mut())
+        && let Some((own, _)) = b.systems.split::<Core>()
+    {
+        own.dmg_count = max_hp.into();
     }
 }
 
@@ -528,7 +552,7 @@ pub(crate) fn set_base_param(cx: &mut Cx, who: usize, row: usize) {
 /// row's stats, no buffs, the gauge empty), the base, HP and SP full, the
 /// conditions cleared and alive.
 pub(crate) fn set_base_param_of(cx: &mut Cx, who: usize, row: usize, owner: usize) {
-    let Some(r) = cx.t.bosses.get(row).cloned() else { return };
+    let Some(r) = cx.boss_row(row) else { return };
     if owner == who {
         cx.scene.own_param(who);
     } else {
@@ -553,7 +577,7 @@ pub(crate) fn set_base_param_of(cx: &mut Cx, who: usize, row: usize, owner: usiz
 /// A part's character: a boss of `row`, no condition, its affects its
 /// class's, on no command list.
 pub(crate) fn new_char(cx: &mut Cx, row: usize) -> usize {
-    let r = cx.t.bosses.get(row).cloned().unwrap_or_default();
+    let r = cx.boss_row(row).unwrap_or_default();
     let mut ch = crate::chara::Char::foe(r);
     ch.condition_num = -1;
     ch.affect.func = crate::chara::AffectFunc::Boss;
@@ -714,11 +738,7 @@ pub fn new(cx: &mut Cx, fight: Fight) -> Boss {
     let lv = fight.level();
     let core_me = new_char(cx, 32 + 2 * (lv as usize - 1));
     self::core::new(cx, core_me, me, lv).put(cx);
-    x.max_hp = i32::from(cx.scene.chars[core_me].max_hp);
-    x.switch_hp = match fight {
-        Fight::First => x.max_hp / 4,
-        _ => x.max_hp / 5,
-    };
+    x.count_core(cx.scene.chars[core_me].max_hp);
     x.hp_proccess = 0;
     x.thunder = fight.later().then(thunder::Thunder::default);
     x.waits = fight == Fight::Third || fight == Fight::Second && cx.volume() == Volume::OutJp;
@@ -2406,4 +2426,4 @@ fn manager_pass(b: &mut BossBase, x: &mut Kyvia, t: &mut Tree, cx: &mut Cx) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

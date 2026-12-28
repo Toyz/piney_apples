@@ -133,6 +133,20 @@ pub struct Powers {
     pub evasion: Option<i32>,
 }
 
+/// How strong a foe is, in percent of what it has. What is left out stays.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Might {
+    pub level: Option<i32>,
+    pub hp: Option<i32>,
+    pub sp: Option<i32>,
+    pub protect: Option<i32>,
+    pub physical: Powers,
+    pub magical: Powers,
+    pub mind: Option<i32>,
+    pub body: Option<i32>,
+}
+
 /// A colour laid over a foe, and how much of it, in percent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tint {

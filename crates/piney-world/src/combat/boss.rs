@@ -434,6 +434,7 @@ impl Combat {
         let d = self.data.clone();
         let Some(kite) = self.kite else { return };
         let Some(row) = d.t.bosses.get(code as usize).cloned() else { return };
+        *self.scene.bosses = piney_battle::might::Might::default();
         let mut ch = piney_battle::Char::foe(row);
         // ccChar::ccChar: no condition (conditionNum -1).
         ch.condition_num = -1;

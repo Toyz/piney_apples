@@ -2,7 +2,7 @@
 //! table with that and what is its own about it (docs/port/foes.md).
 
 use piney_rules::Action;
-use piney_rules::put::{Element, Habits, Monster, Powers, Prefers, Tint, Traits};
+use piney_rules::put::{Element, Habits, Might, Monster, Powers, Prefers, Tint, Traits};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::{Error, Value};
@@ -65,6 +65,20 @@ struct Given {
     spells: Option<Vec<i32>>,
     #[serde(default)]
     blows: Blows,
+}
+
+/// The same words, each in percent of what the foe has.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct Shares {
+    level: Option<Near>,
+    hp: Option<Near>,
+    sp: Option<Near>,
+    protect: Option<Near>,
+    physical: Four,
+    magical: Four,
+    mind: Option<Near>,
+    body: Option<Near>,
 }
 
 #[derive(Default, Deserialize)]
@@ -162,6 +176,13 @@ pub(crate) fn make(given: Value) -> Result<Action, Error> {
         return Err(Error::custom("the foe that has come keeps its row"));
     }
     given.traits().map(Action::Make)
+}
+
+pub(crate) fn scale(given: Value) -> Result<Action, Error> {
+    let (s,): (Shares,) = serde_json::from_value(given)?;
+    let [level, hp, sp, protect, mind, body] = [s.level, s.hp, s.sp, s.protect, s.mind, s.body].map(whole);
+    let (physical, magical) = (s.physical.into(), s.magical.into());
+    Ok(Action::Scale(Might { level, hp, sp, protect, physical, magical, mind, body }))
 }
 
 #[cfg(test)]

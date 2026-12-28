@@ -2,8 +2,8 @@
 title: Foes of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Monster, Traits, Powers, Habits, Tint), piney_rules::hook (Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained), the actions Make, Put and Bring, piney_rules::happened, piney_events (Raised, raise_of), piney_mods::foes, piney_battle::enemy::own (Own, Numbers, Habits, Ways, Tint, make), piney_battle::enemy::entry (Comes), World::rules_happened, mods/last-portal
-worklog: 815, 820, 831
+covers: piney_rules::put (Monster, Traits, Might, Powers, Habits, Tint), piney_rules::hook (Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained), the actions Make, Scale, Put and Bring, piney_rules::happened, piney_events (Raised, raise_of), piney_mods::foes, piney_battle::enemy::own (Own, Numbers, Habits, Ways, Tint, make), piney_battle::enemy::entry (Comes), piney_battle::might, piney_battle::boss::strengthen, Scene::bosses, World::rules_happened, mods/last-portal, mods/how-hard
+worklog: 815, 820, 831, 842
 ---
 
 # Foes of a mod's own
@@ -113,6 +113,45 @@ end
 A mod's own foes are told of there too, with their `who`. What `make_foe` leaves out stays
 as it was. It does nothing to a boss.
 
+## How strong it is
+
+`scale_foe`, at `foe_met` too, takes per cent of what the foe has, from 1 to 1,000. It works
+on every foe, a mod's own as well, and on a boss:
+
+```lua
+-- Bosses take twice as long, and hit half as hard again.
+function foe_met(e)
+    if e.foe.boss then
+        scale_foe({ hp = 200, protect = 200, physical = { attack = 150 }, magical = { attack = 150 } })
+    end
+end
+```
+
+It has `level`, `hp`, `sp`, `protect`, `physical`, `magical`, `mind` and `body` as `make_foe`
+has them; what is left out stays. What two rules say of one foe is both: 200 and 50 per cent
+are its own again.
+
+A boss has more numbers than one row. It takes others as it changes, some of them written in
+its code, and its parts have their own. All those are scaled for as long as it is there: a
+Phase before its drain and after it, Magus's leaves, Cubia with its cores and Gomoras through
+every turn. A form the game tells of with a `foe_met` of its own, as Corbenik's second and
+third, begins with the game's numbers again, and the script is asked again.
+
+| | the most it comes to |
+| --- | --- |
+| `hp` | 22,000, or what it has in the game where that is more |
+| `protect` | 25,000 |
+| `level` | 99, which every boss has |
+| the powers, `mind`, `body` | 9,990 |
+
+The first form of a Phase has 30,000 HP in the game, and is not meant to lose them: its
+`protect` is what makes it last, and after the drain its `hp`. What a blow does goes by the
+square of the foe's `attack` and the blow's own strength together
+([battle.md](../engine/battle.md)). A foe that is drained has the numbers of the one it turns
+into, as they are.
+
+[mods/how-hard](../../mods/how-hard) has a setting for each.
+
 ## How it is told
 
 `foe_met`, `protect_broken`, `foe_drained`, `foe_felled`, and `by` at `member_fell`, have
@@ -137,6 +176,13 @@ others. It is in the save states.
 
 ## For the port
 
+`Scale` writes into the foe's copy of its row, and a boss's part of it is kept in
+`Scene::bosses`: `SetBaseParam`, `GetMaxPP` and the numbers in a boss's code (4,500 HP for a
+drained Skeith) go through that. The rule is told once the boss's constructor is through, so
+`boss::strengthen` also puts right what Cubia has counted of its core's HP by then; that every
+boss of every disc is then as if its rows had been so is a test's
+(`a_stronger_boss_is_one_of_stronger_rows`).
+
 `Foe::own` of the character holds what is not its row's; the numbers are written into its
 own copy of the row (`ccEnemyParamData`), which is what the battle reads. The size is in
 the base's height and width and in the matrix `dispEnemy` builds, so that what hangs on
@@ -154,5 +200,5 @@ that instead. `speed` is in the pace of its steps too, so that its feet do not s
 row with no clip in the places of the two spells the clip is that of `atc0`, and the spell
 starts where that has the blow land (its note 0x8005).
 
-A rule of the port's own has `Action::Make`, `What::Foe` and `Action::Bring`
+A rule of the port's own has `Action::Make`, `Action::Scale`, `What::Foe` and `Action::Bring`
 ([rules.md](rules.md)).

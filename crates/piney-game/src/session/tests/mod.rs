@@ -6500,6 +6500,8 @@ mod own_counters;
 mod own_files;
 mod own_foes;
 mod own_icons;
+/// How strong a rule has a foe be, and a boss in each of its forms.
+mod own_might;
 
 /// Foes, skills and equipment a mod has added to the tables.
 mod added_rows;

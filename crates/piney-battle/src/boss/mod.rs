@@ -21,6 +21,7 @@ pub mod magus;
 pub mod output;
 mod part;
 pub mod skeith;
+mod strength;
 pub mod systems;
 pub mod tarvos;
 
@@ -37,7 +38,7 @@ use crate::chara::{self, Env};
 use crate::enemy::ai::{World, search_near_person};
 use crate::event::{Event, Events, Who};
 use crate::geom::{self, NEG_HALF_PI, ONE, PI, TWO_PI, V4, get_dirc, rand_f};
-use crate::param::{SkillParam, cond};
+use crate::param::{FoeRow, SkillParam, cond};
 use crate::rand::Rng;
 use crate::rules::damage::{self, Roll};
 use crate::rules::exp::Party;
@@ -48,6 +49,7 @@ use crate::world::CharHit;
 pub use defs::BossDef;
 pub use output::{AnmLayer, Blend, BodyDraw, Figure, Follow, Output, PicFile, Picture, Root, Spot, Trail};
 pub use part::{Part, Parts};
+pub use strength::strengthen;
 use systems::patterns::{BaseActs, Patterns, base_change_next_pattern, base_exec_pattern_index, word};
 pub use systems::{Hook, Kind, Step, System, SystemKind, Systems};
 
@@ -1247,6 +1249,22 @@ impl<'a> Cx<'a> {
 
     fn dead(&self, c: usize) -> bool {
         self.scene.chars[c].cond[cond::DEAD] != 0
+    }
+
+    /// `ccGetBossParam(row)`, as strong as a rule has the boss.
+    pub(crate) fn boss_row(&self, row: usize) -> Option<FoeRow> {
+        Some(self.scene.bosses.of_row(self.t.bosses.get(row)?.clone()))
+    }
+
+    /// `bossTbl[row].maxPP`, as large as a rule has it; 0 for a row there is
+    /// not.
+    pub(crate) fn boss_max_pp(&self, row: usize) -> i16 {
+        self.t.bosses.get(row).map_or(0, |r| self.scene.bosses.of_protect(r.max_pp))
+    }
+
+    /// The HP a boss's class gives it, by a number of its own.
+    pub(crate) fn boss_hp(&self, hp: i16) -> i16 {
+        self.scene.bosses.of_hp(hp)
     }
 
     /// The disc's volume.

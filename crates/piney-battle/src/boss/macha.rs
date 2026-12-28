@@ -1143,8 +1143,9 @@ fn on_dead(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
 fn on_drain(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     let me = cx.me;
     b.cheat_hp = 0;
-    cx.scene.chars[me].hp = EPITAPH_HP;
-    cx.scene.chars[me].max_hp = EPITAPH_HP;
+    let hp = cx.boss_hp(EPITAPH_HP);
+    cx.scene.chars[me].hp = hp;
+    cx.scene.chars[me].max_hp = hp;
     set_pattern_mode(b, x, cx, 3);
     b.change_action(cx, act::EPITAPH, 3, true);
     b.move_spd = 0;
@@ -1302,7 +1303,7 @@ fn affect(b: &mut BossBase, x: &mut Macha, cx: &mut Cx) {
     cx.scene.chars[me].hp = h;
     let pp = cx.scene.param(me).map_or(0, |p| p.pp);
     let id = usize::try_from(cx.scene.chars[me].id()).unwrap_or(0);
-    let max = cx.t.bosses.get(id).map_or(0, |r| r.max_pp);
+    let max = cx.boss_max_pp(id);
     if pp < max >> 1 || x.pat_mode != 0 {
         return;
     }

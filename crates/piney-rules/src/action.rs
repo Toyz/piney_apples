@@ -11,7 +11,7 @@ use crate::air::Air;
 use crate::hook::{Button, Carried, Music, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Icon, Menu, Row};
-use crate::put::{Errand, Monster, Put, Traits, What};
+use crate::put::{Errand, Might, Monster, Put, Traits, What};
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 use crate::sign::Shown;
@@ -270,6 +270,10 @@ pub enum Action {
     Bring(Vec<Monster>),
     /// [`crate::hook::FoeMet`]: the foe that has come is this. Not a boss.
     Make(Traits),
+    /// [`crate::hook::FoeMet`]: the foe that has come is this strong; a boss
+    /// with its parts, and whatever row it takes until it is met in another
+    /// form or gone.
+    Scale(Might),
     /// [`crate::hook::FoesChosen`]: these rows are the area's.
     Foes(Vec<i32>),
     /// [`crate::hook::AreaMade`]: the area is made with this, the rest as its
