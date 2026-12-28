@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-860 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 193, save 42, script 116, test 335, tooling 117, ui 203, video 21, volumes 170, world 258. 268 entries still have open questions - [listed below](#still-open).
+861 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 194, save 42, script 117, test 335, tooling 117, ui 203, video 21, volumes 170, world 259. 268 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -872,6 +872,7 @@ The [reference](docs/README.md) says what is true now.
 | 858 | [Where a mod's ground may be left, and a bridge over the end of a floor](worklog/0858-where-a-mod-s-ground-may-be-left-and-a-bridge-over-the-end.md) | 2026-12-28 | world, script |
 | 859 | [Player characters who walk a town of a mod's own, and what they have to trade](worklog/0859-player-characters-who-walk-a-town-of-a-mod-s-own-and-what.md) | 2026-12-28 | world, script |
 | 860 | [The fog on a mod's own models is worked out in each pixel](worklog/0860-the-fog-on-a-mod-s-own-models-is-worked-out-in-each-pixel.md) | 2026-12-28 | render |
+| 861 | [A place is told as it is made, and what a mod makes of all of it is seen from everywhere](worklog/0861-a-place-is-told-as-it-is-made-and-what-a-mod-makes-of-all.md) | 2026-12-28 | world, render, script |
 
 ## Still open
 

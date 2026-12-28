@@ -208,6 +208,7 @@ impl World {
         {
             self.carry.state.rules.scenery = field.scenery().into();
         }
+        self.rules_place_made();
         self.rules_harm();
         self.rules_healing();
         self.rules_portals();

@@ -58,7 +58,7 @@ pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(
     let on = piney_rules::all().iter().map(|r| (r.manifest().id.to_string(), true)).collect();
     let mut rules = Book::default();
     rules.configure(&Config { on, ..Config::default() });
-    let hook = Hook::Draw(Draw { stage: Stage::Area });
+    let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
     let looks = rules.hook(volume, &hook, &mut SaveData::new());
     let disc = Disc { iso: Some(iso.to_path_buf()), archive: archive.clone(), volume };
     let shape = |body: &str, name: &str| {

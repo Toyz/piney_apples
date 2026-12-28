@@ -397,6 +397,11 @@ impl Book {
         })
     }
 
+    /// The rules a hook of `kind` reaches, by their names, with what each keeps.
+    pub fn hearing(&self, kind: HookKind) -> impl Iterator<Item = (&'static str, Option<&State>)> {
+        self.reached(kind).map(|r| r.manifest().id).map(|id| (id, self.states.get(id)))
+    }
+
     /// Whether a hook of `kind` reaches any rule: when none, the hook's
     /// point need not build its view.
     pub fn listening(&self, kind: HookKind) -> bool {

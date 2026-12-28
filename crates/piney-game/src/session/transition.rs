@@ -104,7 +104,7 @@ impl Session {
         self.carry.quit_maps();
         self.carry.resident = Default::default();
         // The next log in is an arrival.
-        self.carry.rule_place = None;
+        (self.carry.rule_place, self.carry.rule_made) = (None, None);
         left.0.rules.nowhere();
         left
     }

@@ -76,7 +76,7 @@ fn it_has_a_ground() {
         asked(&mut b, &Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() }));
         b.take_puts().into_iter().map(|(_, put)| put).collect::<Vec<_>>()
     };
-    let thing = Thing { model: "lia-fail".into(), turn: Some(0), size: None, unseen: true };
+    let thing = Thing { model: "lia-fail".into(), turn: Some(0), unseen: true, ..Thing::default() };
     let site = Site { who: "ground".into(), solid: Some(Solid::Shaped), thing: Some(thing), ..Site::default() };
     let at = Spot::At(Point { x: 0, y: 0, z: Some(0) });
     assert_eq!(come(4, LIA_FAIL), [Put { what: What::Spot(site), at }]);

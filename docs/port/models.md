@@ -302,7 +302,9 @@ function draw()
 end
 ```
 
-is drawn as `models/kite.toml` while that switch is on. `wear("ctu1body", "straw-hat")` has a
+is drawn as `models/kite.toml` while that switch is on. The game asks again where it may be answered
+otherwise: in another place, which `e.at` has, or once something in `this.saved` or `this.run`
+has changed. `wear("ctu1body", "straw-hat")` has a
 shape worn in the same way, without an `on`, and every one that is asked for is: so a hat
 can be a switch, or what is found in a chest. Both take the name of a
 [weapon](#a-weapon-with-a-look-of-its-own) or a [piece of armour](#armour-that-is-seen) as

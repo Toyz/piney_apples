@@ -117,7 +117,8 @@ impl Person {
     pub(crate) fn draw(&self, layers: &mut Layers, to_screen: glam::Mat4, lights: &TownLights) {
         let ch = &self.pc.core.ch;
         // What one stands on is there from everywhere, before who stands on it.
-        let whole = self.solid == Some(Solid::Shaped);
+        let far = self.thing.as_ref().is_some_and(|thing| thing.far);
+        let whole = far || self.solid == Some(Solid::Shaped);
         let (layer, alpha) = if whole { (OBJ_LAYER, 1.0) } else { (CHAR_LAYER, ee::f(ch.alpha)) };
         if let Some(thing) = self.thing.as_ref().filter(|thing| (whole || ch.drawn) && !thing.unseen) {
             let size = thing.size.unwrap_or(100) as f32 / 100.0;

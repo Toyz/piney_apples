@@ -50,7 +50,7 @@ mod tests {
     #[test]
     fn the_draw_hook_asks_for_fading_glows_only_with_the_rule_on() {
         let mut book = Book::default();
-        let draw = Hook::Draw(Draw { stage: Stage::Area });
+        let draw = Hook::Draw(Draw { stage: Stage::Area, at: None });
         let mut save = piney_data::save::SaveData::new();
         assert!(!book.listening(HookKind::Draw), "off by default");
         assert!(book.hook(Volume::Qua, &draw, &mut save).is_empty());

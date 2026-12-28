@@ -273,6 +273,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
 | `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
 | `mail_replied` | a mail was answered | `mail`, `port`; `answer`, 0 or 1 |
+| `place_made` | another town, field or dungeon floor is there and nothing of it has been seen yet, so what a rule puts there now has been there all along. `arrived` comes later, when the party can act | `at` (a place) |
 | `arrived` | the party has come to another town, field or dungeon floor and can act | `at`, `from` (places; `from` is nothing after logging in); `hidden`, the marks the map there leaves out; `bag`, a list of `{ cat, id, count }` |
 | `operate` | the action button on something, before its menu | `target`, `menu` |
 | `dungeon_entered` | a room of a dungeon is set up | `key`, `field`, `floor`, `block`; `breakables`, how many; `fresh`, only on coming in from outside: `story`, `lake`, `statue`, `placed`, a list of `{ handle, thing }` |
@@ -324,7 +325,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `spot_left` | they have left it again | `who`, `at` |
 | `line_said` | someone begins to say something: a window of speech opens or goes on, or a balloon opens over a head. Not a help text, nor a window that tells of something | `speaker`, by name; `text`; `line`, what a recording of it is named after; `voiced`, whether the game has a voice for it; `balloon`: [voices.md](voices.md) |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
-| `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
+| `draw` | the game asks how to draw: at each new screen and in each new place, when a switch or a setting changes, and when `this.saved` or `this.run` of a rule with this hook has | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`); `at`, in `"Area"` the place, as `arrived` has it |
 
 A value that may be of several kinds has its kind at `what`, unless it is only a
 word:
@@ -411,7 +412,7 @@ the log says so.
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `put_person({ who, name, look, model, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
-| `put_spot({ who, radius, name, says, model, turn, size, unseen, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too; `solid = "Shape"` makes ground, stairs and walls of it ([spots.md](spots.md)) |
+| `put_spot({ who, radius, name, says, model, turn, size, unseen, far, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too; `solid = "Shape"` makes ground, stairs and walls of it ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |

@@ -144,6 +144,8 @@ struct Somewhere {
     #[serde(default)]
     unseen: bool,
     #[serde(default)]
+    far: bool,
+    #[serde(default)]
     solid: Option<InTheWay>,
 }
 
@@ -164,7 +166,7 @@ pub(crate) fn site(given: Value) -> Result<Action, Error> {
     if s.who.is_empty() {
         return Err(Error::custom("a spot needs a `who` to be known by"));
     }
-    let Somewhere { who, radius, name, says, model, turn, size, unseen, solid } = s;
+    let Somewhere { who, radius, name, says, model, turn, size, unseen, far, solid } = s;
     let whole = |n: f64| n.round() as i32;
     let solid = solid.and_then(|solid| match solid {
         InTheWay::Round(n) => Some(whole(n)).filter(|&n| n > 0).map(Solid::Round),
@@ -176,13 +178,13 @@ pub(crate) fn site(given: Value) -> Result<Action, Error> {
     if radius <= 0 && solid.is_none() && name.is_empty() && model.is_none() {
         return Err(Error::custom("a spot has a radius, a name, a model or is solid"));
     }
-    if model.is_none() && (turn.is_some() || size.is_some() || unseen) {
-        return Err(Error::custom("`turn`, `size` and `unseen` are a model's"));
+    if model.is_none() && (turn.is_some() || size.is_some() || unseen || far) {
+        return Err(Error::custom("`turn`, `size`, `unseen` and `far` are a model's"));
     }
     if size.is_some_and(|size| size.is_nan() || size < 1.0) {
         return Err(Error::custom("a `size` is in per cent, 1 and up"));
     }
-    let thing = |model| Thing { model, turn: turn.map(whole), size: size.map(whole), unseen };
+    let thing = |model| Thing { model, turn: turn.map(whole), size: size.map(whole), unseen, far };
     let site = Site { who, radius, name, says: says.texts()?, solid, thing: model.map(thing) };
     Ok(Action::Put(Put { what: What::Spot(site), at: spot(at)? }))
 }
@@ -243,7 +245,7 @@ mod tests {
             Ok(a) => panic!("{a:?}"),
             Err(e) => Err(e.to_string()),
         };
-        let thing = |turn, size| Some(Thing { model: "post".into(), turn, size, unseen: false });
+        let thing = |turn, size| Some(Thing { model: "post".into(), turn, size, ..Thing::default() });
         let of = |s: Value| put(s).map(|s| (s.solid, s.thing));
         assert_eq!(of(json!({ "who": "a", "model": "post" })), Ok((None, thing(None, None))));
         let all = json!({ "who": "a", "model": "post", "turn": -90.4, "size": 149.6, "solid": 25 });
@@ -251,11 +253,13 @@ mod tests {
         let hill = json!({ "who": "a", "model": "hill", "solid": "Shape", "unseen": true });
         let unseen = Thing { model: "hill".into(), unseen: true, ..Thing::default() };
         assert_eq!(of(hill), Ok((Some(Solid::Shaped), Some(unseen))));
+        let tower = Thing { model: "tower".into(), far: true, ..Thing::default() };
+        assert_eq!(of(json!({ "who": "a", "model": "tower", "far": true })), Ok((None, Some(tower))));
         assert_eq!(of(json!({ "who": "a", "radius": 5, "solid": 0 })), Ok((None, None)));
         assert_eq!(of(json!({ "who": "a", "solid": 80 })), Ok((Some(Solid::Round(80)), None)));
         for (bad, why) in [
             (json!({ "who": "a" }), "a spot has a radius, a name, a model or is solid"),
-            (json!({ "who": "a", "radius": 5, "turn": 9 }), "`turn`, `size` and `unseen` are a model's"),
+            (json!({ "who": "a", "radius": 5, "turn": 9 }), "`turn`, `size`, `unseen` and `far` are a model's"),
             (json!({ "who": "a", "solid": "Shape" }), "the shape that is solid is a `model`'s"),
             (json!({ "who": "a", "solid": "Round" }), "`solid` is how far round it, or \"Shape\""),
             (json!({ "who": "a", "model": "post", "size": 0 }), "a `size` is in per cent, 1 and up"),

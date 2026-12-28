@@ -98,7 +98,7 @@ fn the_cut_scenes_models_have_a_switch_each() {
     let asked = |lines: &[&str]| -> Vec<(String, String)> {
         let lines: Vec<_> = lines.iter().map(|l| l.to_string()).collect();
         let mut b = book("cutscene_models", &lines);
-        let hook = Hook::Draw(Draw { stage: Stage::Area });
+        let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
         let of = |a| match a {
             Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),
             a => panic!("{a:?}"),
@@ -128,7 +128,7 @@ fn the_wooden_swords_are_for_both_hands() {
         return;
     }
     let mut b = book("wooden_swords", &["every_pair on".into()]);
-    let hook = Hook::Draw(Draw { stage: Stage::Area });
+    let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
     let of = |a| match a {
         Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),
         a => panic!("{a:?}"),

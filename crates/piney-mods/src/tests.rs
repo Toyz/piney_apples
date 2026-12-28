@@ -826,7 +826,7 @@ fn the_pages_scripts_work() {
         assert_eq!((music.tune().battle.is_some(), air.air().has_fog()), (does, does), "{at:?}");
     }
     let mut buttons = book("page_buttons", &[]);
-    told(&mut buttons, &Hook::Draw(Draw { stage: Stage::Title }));
+    told(&mut buttons, &Hook::Draw(Draw { stage: Stage::Title, at: None }));
     for used in [Used::Keyboard, Used::Pad] {
         let hands = Hands { used, ..Hands::default() };
         let keys = Button::ALL.map(|b| buttons.sign(b, &hands).is_some_and(|shown| shown.key));

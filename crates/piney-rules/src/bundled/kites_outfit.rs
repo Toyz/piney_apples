@@ -104,7 +104,11 @@ mod tests {
             config.apply_line(&format!("rule kites_outfit {l}")).unwrap();
         }
         book.configure(&config);
-        let looks = book.hook(volume, &Hook::Draw(Draw { stage: Stage::Area }), &mut piney_data::save::SaveData::new());
+        let looks = book.hook(
+            volume,
+            &Hook::Draw(Draw { stage: Stage::Area, at: None }),
+            &mut piney_data::save::SaveData::new(),
+        );
         let of = |a| {
             let Action::Look(Look::Picture { name, paint }) = a else { panic!("{a:?}") };
             assert_eq!((paint.hue, paint.saturation, paint.light), (0, 100, 100));

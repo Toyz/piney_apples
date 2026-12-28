@@ -107,6 +107,7 @@ hooks! {
     Draw,
     ItemNamed,
     MapDrawn,
+    PlaceMade,
     Arrived,
     InfectionMoved,
     ExperienceGained,
@@ -476,12 +477,14 @@ pub enum Stage {
     Area,
 }
 
-/// The port asks how the frames are drawn: at each new stage, and when
-/// the rules change. Action: [`crate::Action::Look`]; with none, the GS's
-/// own drawing.
+/// The port asks how the frames are drawn: at each new stage and in each new
+/// place, and when the rules change or what one that hears this keeps. Action:
+/// [`crate::Action::Look`]; with none, the GS's own drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draw {
     pub stage: Stage,
+    /// Where in The World; None elsewhere.
+    pub at: Option<Place>,
 }
 
 /// An item, with what the game's tables have of it.
@@ -653,6 +656,15 @@ pub struct Carried {
     pub cat: i32,
     pub id: i32,
     pub count: i32,
+}
+
+/// Another place of The World is there, and nothing of it has been seen yet:
+/// what is put there now has been there all along. Its [`Arrived`] is to come,
+/// if the player gets to act there. Once for each coming, not for each room of
+/// a floor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaceMade {
+    pub at: Place,
 }
 
 /// The party has come to another place, and this is the first frame there on

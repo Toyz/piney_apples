@@ -101,13 +101,14 @@ end
 `model` is the name of a shape in the mod's folder `models`, made in Blender or one of
 the game's own ([models.md](models.md#a-thing-that-stands-somewhere)). It is lit and in
 the fog as a person there is, and goes pale as one does where the camera comes close or
-it is far off.
+is more than some 4,000 units from the place it was put at.
 
 | field | when left out |
 | --- | --- |
 | `turn` | to the player as it is put. Where its front looks, in degrees: 0 is down the map, along -y, 90 to the right, along x |
 | `size` | `100`: as large as it was made, in per cent |
 | `unseen` | `false`. It is not drawn, and only `solid` |
+| `far` | `false`. It is seen from everywhere and never pale, as the houses of a town are; what is `solid = "Shape"` is so by itself |
 
 A number for `solid` is a ring round the middle, whatever stands there. Kite's
 middle stays another 45 away from it, 72 as he runs. With a name the thing is

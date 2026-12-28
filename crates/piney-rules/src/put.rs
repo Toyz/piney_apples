@@ -238,6 +238,9 @@ pub struct Thing {
     pub size: Option<i32>,
     /// It is not drawn, and only solid.
     pub unseen: bool,
+    /// It is seen from everywhere, as a town's houses are, and does not fade as
+    /// everyone does.
+    pub far: bool,
 }
 
 /// What a person of a rule's own is asked to do ([`crate::Action::Send`]).

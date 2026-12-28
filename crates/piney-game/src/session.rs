@@ -125,10 +125,10 @@ pub struct Session {
     /// Not the game's: what the rules have switched and set themselves, for
     /// the program to keep ([`Session::take_rule_lines`]).
     rule_lines: Vec<String>,
-    /// Not the game's: how the rules want the frames drawn, and the stage
-    /// and rules it was asked for ([`piney_rules::hook::Draw`]).
+    /// Not the game's: how the rules want the frames drawn, and what they were
+    /// asked of ([`piney_rules::hook::Draw`]).
     looks: piney_render::Looks,
-    looks_asked: Option<(piney_rules::hook::Stage, piney_rules::Config)>,
+    looks_asked: Option<settings::Asked>,
     /// Not the game's: the mods were read again since the last frame.
     replaced: bool,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to

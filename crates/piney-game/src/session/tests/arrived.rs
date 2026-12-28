@@ -1,12 +1,13 @@
 //! Not the game's: the rules' `Arrived` hook (docs/port/rules.md), told once
 //! for each town, field and dungeon floor the party comes to, as soon as the
-//! player can act there, and the bundled rule Fairy's Orb on arrival on it.
-//! A toy rule writes the arrivals down in its state.
+//! player can act there, and the bundled rule Fairy's Orb on arrival on it;
+//! and `PlaceMade`, told before it, and `Draw`, asked in each. A toy rule
+//! writes them down in its state.
 
 use std::sync::Once;
 
 use piney_data::save::bag;
-use piney_rules::hook::{Arrived, Hook, HookKind, Place};
+use piney_rules::hook::{Arrived, Draw, Hook, HookKind, Place};
 use piney_rules::{Action, Config, Cx, Manifest, Rule, State};
 
 use super::no_cheese::{self as nc, Drive};
@@ -22,11 +23,19 @@ static MANIFEST: Manifest = Manifest {
     on_by_default: false,
     cheat: false,
     carries: false,
-    hooks: &[HookKind::Arrived],
+    hooks: &[HookKind::Arrived, HookKind::PlaceMade, HookKind::Draw],
     settings: &[],
 };
 
 struct Arrivals;
+
+/// What it has heard, and of `Draw` how many arrivals it had heard of then.
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Heard {
+    arrived: Vec<Arrived>,
+    made: Vec<Place>,
+    asked: Vec<(Option<Place>, usize)>,
+}
 
 impl Rule for Arrivals {
     fn manifest(&self) -> &'static Manifest {
@@ -34,11 +43,17 @@ impl Rule for Arrivals {
     }
 
     fn hook(&self, _: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
-        if let Hook::Arrived(a) = hook {
-            let mut told = state.saved::<Vec<Arrived>>();
-            told.push(a.clone());
-            state.set_saved(&told);
+        let mut heard = state.saved::<Heard>();
+        match hook {
+            Hook::Arrived(a) => {
+                assert_eq!(heard.made.last(), Some(&a.at), "made before it is come to");
+                heard.arrived.push(a.clone());
+            }
+            Hook::PlaceMade(p) => heard.made.push(p.at),
+            Hook::Draw(Draw { at, .. }) => heard.asked.push((*at, heard.arrived.len())),
+            _ => {}
         }
+        state.set_saved(&heard);
         Vec::new()
     }
 }
@@ -59,8 +74,12 @@ fn world_of(s: &Session) -> &piney_world::World {
     a.world()
 }
 
-fn told(s: &Session) -> Vec<Arrived> {
+fn heard(s: &Session) -> Heard {
     world_of(s).state().rules.state(ARRIVALS).map(|r| r.saved()).unwrap_or_default()
+}
+
+fn told(s: &Session) -> Vec<Arrived> {
+    heard(s).arrived
 }
 
 /// Kite's bag emptied but for `n` Fairy's Orbs.
@@ -153,6 +172,16 @@ fn each_floor_once(disc: &str) {
     let (Place::Field { area: field }, Place::Floor { area, .. }) = (out.at, back.at) else { panic!("{out:?}") };
     assert_eq!((field, told(&s).len()), (area, 4), "{disc}: the dungeon's own field");
     assert!(!out.hidden.is_empty() && orbs(&s) == 3, "{disc}: an orb in the field come back to");
+
+    // Each was there before it was come to, once, and how it is drawn asked
+    // as it was, and again when what the rule kept was no longer the same.
+    let Heard { arrived, made, asked } = heard(&s);
+    let came: Vec<Place> = arrived.iter().map(|a| a.at).collect();
+    assert_eq!(made, came, "{disc}");
+    let mut in_the_world: Vec<_> = asked.into_iter().filter_map(|(at, before)| Some((at?, before))).collect();
+    in_the_world.dedup();
+    let twice = came.iter().enumerate().flat_map(|(n, &at)| [(at, n), (at, n + 1)]);
+    assert!(in_the_world.iter().copied().eq(twice), "{disc}: {in_the_world:?}");
 }
 
 /// A field out of the gate: one orb, its portals on the map, the bag down

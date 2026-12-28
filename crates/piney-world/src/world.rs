@@ -92,6 +92,7 @@ impl Carry {
         if !self.rule_away && self.rule_place.is_some() && self.rule_place != place(&self.scene, &self.world_man) {
             rules.nowhere();
             self.rule_away = true;
+            self.rule_made = None;
         }
     }
 }
@@ -1512,6 +1513,19 @@ impl World {
         Some((at, self.carry.rule_place.replace(at)))
     }
 
+    /// The rules' hook as another place is there, before any of it is drawn;
+    /// but not on a place's last frame, whose scene is the next one's already.
+    fn rules_place_made(&mut self) {
+        use piney_rules::Hook;
+        use piney_rules::hook::PlaceMade;
+        let Some(at) = self.rules_place().filter(|_| !self.scene_change_asked()) else { return };
+        if self.has_arrived() || self.carry.rule_made.replace(at) == Some(at) {
+            return;
+        }
+        let state = &mut self.carry.state;
+        state.rules.tell(self.volume, &Hook::PlaceMade(PlaceMade { at }), &mut state.save);
+    }
+
     /// Whether the rules have been told of the place the party is in
     /// ([`World::take_arrival`]).
     pub fn has_arrived(&self) -> bool {
@@ -1643,6 +1657,7 @@ impl World {
         } else {
             self.carry.state.rules.nowhere();
             self.carry.rule_away = true;
+            self.carry.rule_made = None;
         }
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
