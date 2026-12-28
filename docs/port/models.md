@@ -276,6 +276,7 @@ sword's.
 | `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
 | `[ground]` | what is solid of it where a thing is so [by its shape](spots.md#solid-by-its-shape), by the names of its materials |
 | `fenced` | `true`: nobody goes over the edges of what is solid of it [into nothing](spots.md#solid-by-its-shape) |
+| `gaps` | where it is not fenced, a list of `{ x, y, within }` |
 | `in_place` | `true`: a thing of the disc's is as far from where it is put as it is from the middle of its own map, and not with its middle there |
 
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where

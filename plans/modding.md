@@ -104,5 +104,18 @@ Fail as a town to live in ([lia-fail.md](lia-fail.md)), which a mod's own keywor
 town of one's own follow. A tool to do all this with a mouse comes after it
 ([toolset.md](toolset.md)).
 
+To come next:
+
+- **Mods that know of each other.** A mod can need another (`needs`) and use its parts
+  (`require("@other/part")`). It cannot ask which mods are there and in what version, call a
+  function another rule offers and get its answer, whichever of the two languages each is in,
+  or send word that any mod may listen to.
+- **What a fork had to change the engine for.** A balance pass should be a mod. Most of one
+  can be already: the experience a level takes and a foe gives, more of it for foes felled one
+  after another or for a place cleared of its portals, less for going round the same area, a
+  share for those who stay behind. Not yet: how fast an act is played (a blow, a spell, the
+  pause after it), a part of the display smaller or larger and not only elsewhere, the turning
+  of the camera, and a time to count by.
+
 Scripts of the story's events are a step of their own once these stand
 ([event-language.md](event-language.md)).

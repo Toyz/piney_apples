@@ -95,7 +95,7 @@ pub(crate) fn solids_of(name: &str, recipe: &Recipe, from: &Source) -> Result<So
     };
     let ground = |of: &str| recipe.ground.get(of).copied().unwrap_or_else(|| Ground::named(of));
     let faces = piney_render::triangles(&shape).filter_map(|(at, of)| Some(Face { at, ground: ground(of)? }));
-    Ok(Solids { faces: faces.collect(), fenced: recipe.fenced })
+    Ok(Solids { faces: faces.collect(), fenced: recipe.fenced, gaps: recipe.gaps.clone() })
 }
 
 fn read_shape(path: &Path) -> Result<piney_glb::Shape, String> {

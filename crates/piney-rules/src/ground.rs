@@ -1,6 +1,8 @@
 //! What a mod's model is where one walks on it or against it
 //! (docs/port/spots.md, "Solid by its shape").
 
+use serde::Deserialize;
+
 /// What a triangle of a model that is solid is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Ground {
@@ -21,6 +23,28 @@ pub enum Kind {
     Sand,
     Snow,
     Wood,
+}
+
+/// A place where a model's fence has a gap, for another thing's floor to begin
+/// there: `within` so much of `x` and `y`, from where the model is put.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gap {
+    pub x: i32,
+    pub y: i32,
+    pub within: i32,
+}
+
+impl Gap {
+    /// The gap of a model `size` percent of what it was made.
+    pub fn sized(self, size: i32) -> Gap {
+        let [x, y, within] = [self.x, self.y, self.within].map(|n| n.saturating_mul(size) / 100);
+        Gap { x, y, within }
+    }
+
+    pub fn has(self, x: f32, y: f32) -> bool {
+        (x - self.x as f32).hypot(y - self.y as f32) <= self.within as f32
+    }
 }
 
 /// What `name` says, and the words of it that say nothing here.

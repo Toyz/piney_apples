@@ -172,8 +172,10 @@ models = ["MDL_sr6flo1"]
 A place of its own, a terrace in the sky or a whole town, ends somewhere, and who goes on
 from there walks on air. With `fenced = true` in its recipe nobody does: where a floor ends
 and there is no other within 105 above and 1,000 below, a wall stands that nobody sees and
-the camera looks past, 300 high. Leave it out for a thing that stands on a town's ground or a
-field's, whose stairs end there too.
+the camera looks past, 300 high, or as high as the next floor over it: who goes over a bridge
+does not feel the fence of the bank under it. Leave it out for a thing that stands on a town's
+ground or a field's, whose stairs end there too. Where another thing's floor begins at the edge,
+the fence has gaps: `gaps = [{ x = 0, y = -1200, within = 220 }]`, from where the thing is put.
 
 Up to 8,192 triangles can be solid; a mod that shows more has a plainer shape for that,
 `unseen`, in the same place. No more than 32 of them are felt at once, so a rock of a

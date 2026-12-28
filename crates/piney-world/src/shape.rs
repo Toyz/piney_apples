@@ -10,7 +10,7 @@ use piney_data::keyed::{Keyed, Source};
 use piney_data::volume::Volume;
 use piney_data::vu0::{invers, pos_rot_zyx};
 use piney_data::{Error, Result};
-use piney_rules::ground::{Ground, Kind};
+use piney_rules::ground::{Gap, Ground, Kind};
 
 use crate::chara::char::SHADED;
 use crate::ee::{F, V4, le, lt};
@@ -35,11 +35,13 @@ pub struct Solids {
     /// Nobody goes over the edges of its floors where they end over nothing:
     /// a wall that is not seen stands there.
     pub fenced: bool,
+    /// But not where one of these is.
+    pub gaps: Vec<Gap>,
 }
 
 impl From<Vec<Face>> for Solids {
     fn from(faces: Vec<Face>) -> Solids {
-        Solids { faces, fenced: false }
+        Solids { faces, fenced: false, gaps: Vec::new() }
     }
 }
 
@@ -81,7 +83,7 @@ pub(crate) fn polygons(from: &Source, volume: Volume, name: &str, size: i32) -> 
     made.map_err(|why| Error::Format(format!("the model {name}: {why}")))
 }
 
-fn solid(volume: Volume, Solids { faces, fenced }: &Solids, size: i32) -> std::result::Result<HitPolys, String> {
+fn solid(volume: Volume, Solids { faces, fenced, gaps }: &Solids, size: i32) -> std::result::Result<HitPolys, String> {
     if faces.len() > MOST {
         return Err(format!("it has {} triangles, and {MOST} are the most that can be solid", faces.len()));
     }
@@ -95,21 +97,25 @@ fn solid(volume: Volume, Solids { faces, fenced }: &Solids, size: i32) -> std::r
         let floors: Vec<_> = faces.iter().zip(&made).filter(|(_, m)| m.att & FLOOR != 0).map(|(f, _)| f.at).collect();
         // The camera is not kept in by what is not seen.
         let ground = Ground { rail: true, ..Ground::default() };
-        made.extend(fence(&floors).into_iter().filter_map(|at| polygon(volume, &Face { at, ground })));
+        let gaps: Vec<_> = gaps.iter().map(|gap| gap.sized(size)).collect();
+        made.extend(fence(&floors, &gaps).into_iter().filter_map(|at| polygon(volume, &Face { at, ground })));
     }
     Ok(made.into())
 }
 
 /// How high a fence is.
 const FENCE: f32 = 300.0;
+/// How much over one's feet a floor may be to be landed on.
+const STEP: f32 = 105.0;
 /// An edge is gone along in pieces of no more than twice this, and looked over
 /// so far out.
 const PIECE: f32 = 25.0;
 const OVER: f32 = 4.0;
 
 /// The walls, their fronts inwards, where one of `floors` ends and nobody who
-/// goes on would land on another.
-fn fence(floors: &[[Vec3; 3]]) -> Vec<[Vec3; 3]> {
+/// goes on would land on another, `gaps` left out. Under a floor, a bridge's,
+/// one ends there: it is in nobody's way on that.
+fn fence(floors: &[[Vec3; 3]], gaps: &[Gap]) -> Vec<[Vec3; 3]> {
     let key = |p: Vec3| p.round().as_ivec3();
     let edges = || floors.iter().flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)]);
     let shared: HashSet<_> = edges().map(|(p, q)| (key(p), key(q))).collect();
@@ -120,11 +126,15 @@ fn fence(floors: &[[Vec3; 3]]) -> Vec<[Vec3; 3]> {
         let Some(out) = (-(q - p).truncate().perp()).try_normalize() else { continue };
         let n = ((q - p).length() / PIECE).floor().max(1.0) as usize;
         let along = |k: f32| p.lerp(q, k / n as f32);
-        let open: Vec<usize> =
-            (0..n).filter(|&k| !below.lands(along(k as f32 + 0.5) + (out * OVER).extend(0.0))).collect();
-        for run in open.chunk_by(|a, b| a + 1 == *b) {
-            let (a, b) = (along(run[0] as f32), along((run[0] + run.len()) as f32));
-            let up = Vec3::Z * FENCE;
+        let ends = |k: usize| {
+            let [from, at, to] = [0.0, 0.5, 1.0].map(|on| along(k as f32 + on));
+            let open = !below.lands(at + (out * OVER).extend(0.0)) && !gaps.iter().any(|gap| gap.has(at.x, at.y));
+            open.then(|| (k, [from, at, to].map(|p| below.over(p)).into_iter().fold(FENCE, f32::min)))
+        };
+        let open: Vec<(usize, f32)> = (0..n).filter_map(ends).collect();
+        for run in open.chunk_by(|a, b| a.0 + 1 == b.0 && a.1 == b.1) {
+            let (from, high) = run[0];
+            let (a, b, up) = (along(from as f32), along((from + run.len()) as f32), Vec3::Z * high);
             fence.extend([[a, a + up, b + up], [a, b + up, b]]);
         }
     }
@@ -162,8 +172,18 @@ impl Floors<'_> {
     /// Whether one lands on any at `p`: from 105 above to 1000 below, as
     /// [`crate::hit::Hits::land`] has it.
     fn lands(&self, p: Vec3) -> bool {
-        let here = self.squares.get(&square(p.truncate(), self.side)).into_iter().flatten();
-        here.filter_map(|&i| height(&self.all[i], p.truncate())).any(|z| (p.z - 1000.0..=p.z + 105.0).contains(&z))
+        self.at(p.truncate()).any(|z| (p.z - 1000.0..=p.z + STEP).contains(&z))
+    }
+
+    /// How far over `p` the next is that is no step up from there.
+    fn over(&self, p: Vec3) -> f32 {
+        self.at(p.truncate()).map(|z| z - p.z).filter(|&up| up > STEP).fold(f32::INFINITY, f32::min)
+    }
+
+    /// How high those at `p` are there.
+    fn at(&self, p: Vec2) -> impl Iterator<Item = f32> {
+        let here = self.squares.get(&square(p, self.side)).into_iter().flatten();
+        here.filter_map(move |&i| height(&self.all[i], p))
     }
 }
 
@@ -314,7 +334,7 @@ mod tests {
         let high = floor([0., 100.], [200., 200.], 50.0);
         let under = floor([200., 150.], [400., 300.], -900.0);
         let floors = [low, high, under].concat();
-        let made = fence(&floors);
+        let made = fence(&floors, &[]);
         // The walls whose every corner is over `p` to `q` or beyond it.
         let on = |at: &[Vec3; 3], [p, q]: [[f32; 2]; 2]| {
             at.iter().all(|v| {
@@ -341,9 +361,15 @@ mod tests {
             assert!(inside(middle.truncate() + front.truncate() * 5.0), "{at:?} looks outwards");
         }
 
+        // With a gap at a corner the wall ends short of that.
+        let short = fence(&floors, &[Gap { x: 200, y: 150, within: 30 }]);
+        let side: Vec<_> = short.iter().filter(|at| at[0].z > 0.0 && on(at, [[200., 100.], [200., 200.]])).collect();
+        assert_eq!(side.len(), 2);
+        assert!(side.iter().flat_map(|at| at.iter()).all(|v| (100.0..=125.0).contains(&v.y)), "{side:?}");
+
         // One who goes against it stays; the camera does not feel it.
-        let fenced =
-            Solids { fenced: true, faces: floors.iter().map(|&at| Face { at, ground: Ground::default() }).collect() };
+        let faces: Vec<_> = floors.iter().map(|&at| Face { at, ground: Ground::default() }).collect();
+        let fenced = Solids { fenced: true, ..faces.into() };
         for (made, holds) in [(fenced.clone(), true), (fenced.faces.into(), false)] {
             let key = HitKey::Shape { volume: Volume::Inf, name: format!("fence {holds}"), size: 100 };
             let polys = Keyed::with(key, solid(Volume::Inf, &made, 100).unwrap());
@@ -354,6 +380,33 @@ mod tests {
             let camera = h.sphere(&mut [0; 4], at(100.0, 20.0, 95.0), ee::k(45.0), CAMERA_MASK, 1, false);
             assert!(camera.is_none());
         }
+    }
+
+    /// A bridge 150 over the end of a floor: the fence there is no higher, and
+    /// who goes over the bridge does not feel it.
+    #[test]
+    fn a_fence_ends_under_a_bridge() {
+        let floor = |[x0, y0]: [f32; 2], [x1, y1]: [f32; 2], z: f32| {
+            let [a, b, c, d] = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(|(x, y)| Vec3::new(x, y, z));
+            [[a, b, c], [a, c, d]]
+        };
+        let floors = [floor([-400., 0.], [400., 400.], 0.0), floor([-100., -400.], [100., 400.], 150.0)].concat();
+        let edge = |v: &Vec3| v.y == 0.0;
+        let walls: Vec<_> = fence(&floors, &[]).into_iter().filter(|at| at.iter().all(edge)).collect();
+        let high = |x: f32| {
+            let over = walls.iter().filter(|at| at.iter().any(|v| v.x <= x) && at.iter().any(|v| v.x >= x));
+            over.flatten().map(|v| v.z).fold(0.0, f32::max)
+        };
+        assert_eq!([-300.0, 10.0, 300.0].map(high), [300.0, 150.0, 300.0]);
+
+        let faces = floors.iter().map(|&at| Face { at, ground: Ground::default() }).collect::<Vec<_>>();
+        let made = solid(Volume::Inf, &Solids { fenced: true, ..faces.into() }, 100).unwrap();
+        let key = HitKey::Shape { volume: Volume::Inf, name: "bridge".into(), size: 100 };
+        let own = vec![placed(Keyed::with(key, made), [at(0.0, 0.0, 0.0), ee::VF0], 7)];
+        let mut h = Hits { own, ..Hits::new(Volume::Inf, Vec::new()) };
+        let mut stops =
+            |z: f32| h.sphere(&mut [0; 4], at(0.0, 20.0, z + 95.0), ee::k(72.0), WALL_MASK, 1, false).is_some();
+        assert_eq!([0.0, 150.0].map(&mut stops), [true, false]);
     }
 
     /// Over a field's edge it is there from either side, and where the ground

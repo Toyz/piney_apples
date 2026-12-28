@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-857 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 192, save 42, script 114, test 335, tooling 117, ui 203, video 21, volumes 170, world 256. 267 entries still have open questions - [listed below](#still-open).
+858 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 192, save 42, script 115, test 335, tooling 117, ui 203, video 21, volumes 170, world 257. 267 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -869,6 +869,7 @@ The [reference](docs/README.md) says what is true now.
 | 855 | [A mod's own model wears a picture of the disc's](worklog/0855-a-mod-s-own-model-wears-a-picture-of-the-disc-s.md) | 2026-12-28 | render, content |
 | 856 | [Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) | 2026-12-28 | render |
 | 857 | [Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) | 2026-12-28 | script, ui, content |
+| 858 | [Where a mod's ground may be left, and a bridge over the end of a floor](worklog/0858-where-a-mod-s-ground-may-be-left-and-a-bridge-over-the-end.md) | 2026-12-28 | world, script |
 
 ## Still open
 

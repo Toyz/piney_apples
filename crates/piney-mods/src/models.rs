@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use piney_rules::ground::Ground;
+use piney_rules::ground::{Gap, Ground};
 use serde::Deserialize;
 
 use crate::manifest::LARGEST;
@@ -32,6 +32,8 @@ pub struct Recipe {
     pub ground: BTreeMap<String, Option<Ground>>,
     /// Where it is solid, nobody goes over an edge of it into nothing.
     pub fenced: bool,
+    /// Where it is not fenced for all that.
+    pub gaps: Vec<Gap>,
     /// One of the disc's, by itself, is where its own map has it, seen from
     /// where it is put, and not with its middle there.
     pub in_place: bool,
@@ -44,7 +46,7 @@ impl Recipe {
     /// `shape` as it is.
     pub fn of(shape: Shape) -> Recipe {
         let (pictures, ground) = (BTreeMap::new(), BTreeMap::new());
-        Recipe { shape, pictures, ground, fenced: false, in_place: false, on: Vec::new() }
+        Recipe { shape, pictures, ground, fenced: false, gaps: Vec::new(), in_place: false, on: Vec::new() }
     }
 }
 
@@ -79,6 +81,8 @@ struct Said {
     ground: BTreeMap<String, String>,
     #[serde(default)]
     fenced: bool,
+    #[serde(default)]
+    gaps: Vec<Gap>,
     #[serde(default)]
     in_place: bool,
     #[serde(default)]
@@ -160,6 +164,9 @@ fn parsed(file: &str, text: &str, dir: Option<&Path>) -> Result<Recipe, Fault> {
     let pictures = said.pictures.into_iter().map(picture).collect::<Result<_, Fault>>()?;
     let ground = said.ground.into_iter().map(|(of, text)| Ok((of, Ground::said(&text).map_err(|why| fault(1, &why))?)));
     let ground = ground.collect::<Result<_, Fault>>()?;
-    let Said { fenced, in_place, on, .. } = said;
-    Ok(Recipe { shape, pictures, ground, fenced, in_place, on })
+    if !said.fenced && !said.gaps.is_empty() {
+        return Err(fault(1, "its gaps are in a fence, and it has none: fenced = true"));
+    }
+    let Said { fenced, gaps, in_place, on, .. } = said;
+    Ok(Recipe { shape, pictures, ground, fenced, gaps, in_place, on })
 }
