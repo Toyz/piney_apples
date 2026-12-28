@@ -119,7 +119,7 @@ of the pen is told.
 | `api` | `1`: what this page describes. A mod for a later one is refused |
 | `name` | the mod's |
 | `id` | what other mods call it: letters, digits, `-` and `_`. Its folder's name if left out |
-| `needs` | the ids of the mods it does not work without, `["words-library"]`. It is loaded after them, and not at all without them |
+| `needs` | the ids of the mods it does not work without, `["words-library"]`, or with the version it wants at the least, `["words-library >= 1.2"]`. It is loaded after them, and not at all without them ([mods-together.md](mods-together.md#needing-another)) |
 | `after` | the ids of those it is loaded after where they are there |
 | `version`, `author`, `about` | shown with its name; may be left out |
 
@@ -140,6 +140,7 @@ one of those folders, or scripts for other mods to use:
 | `on` | `false` for a rule that is off until the player switches it on. A mod put into the mods folder is on otherwise |
 | `cheat` | `true` for a rule that makes the game easier than it was made to be: the mod's own view says that it is a cheat. `false` if left out |
 | `carries` | `true` if what it remembers goes on when a save is carried into the next volume |
+| `offers` | the functions of its script that other mods' rules may call, `["price_of"]` ([mods-together.md](mods-together.md#calling-another)) |
 
 A rule may have settings, each a `[[rule.setting]]` under it, with a `name` (one
 word), a `label` and a line of `help` for the page, and one of these:
@@ -250,7 +251,8 @@ end
 
 **Another mod's** files are there too, for a mod that has it among its `needs`:
 `require("@words-library/more")`, `read("@words-library/list.toml")`, by the other's
-`id`. So a mod can be nothing but parts for others.
+`id`. So a mod can be nothing but parts for others. To ask something of another's rule
+while the game runs, see [mods-together.md](mods-together.md).
 
 All of these files are read as the game starts (and see [Trying one out](#trying-one-out)), at most 1 MB each, 16 MB and 1000
 files to a mod. A file or a folder whose name begins with a dot is left alone.
@@ -324,6 +326,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `spot_entered` | the player has come into the circle round a spot or a person of this mod's own. No other mod is told | `who`, its name for them; `at`: [spots.md](spots.md) |
 | `spot_left` | they have left it again | `who`, `at` |
 | `line_said` | someone begins to say something: a window of speech opens or goes on, or a balloon opens over a head. Not a help text, nor a window that tells of something | `speaker`, by name; `text`; `line`, what a recording of it is named after; `voiced`, whether the game has a voice for it; `balloon`: [voices.md](voices.md) |
+| `signal_sent` | another rule has sent word with `signal`, at a hook that is over now. The sender itself is not told | `from`, the rule's id; `name`, `value`, as it gave them: [mods-together.md](mods-together.md#sending-word) |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
 | `draw` | the game asks how to draw: at each new screen and in each new place, when a switch or a setting changes, and when `this.saved` or `this.run` of a rule with this hook has | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`); `at`, in `"Area"` the place, as `arrived` has it |
 
@@ -443,6 +446,7 @@ the log says so.
 | `go_area(a, b, c)` | anywhere | likewise to the area these three keywords, by their numbers, make on the server they are on |
 | `switch_rule(id, on)` | anywhere | a rule switched on or off, the port's or a mod's, from the next frame on and as the launcher's Mods page would keep it |
 | `set_rule(id, name, value)` | anywhere | a setting of a rule, likewise: `true` or `false`, a whole number, or a choice's name |
+| `signal(name, value)` | anywhere | every other rule that listens is told this word at `signal_sent`, once the hook is over ([mods-together.md](mods-together.md#sending-word)) |
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
@@ -473,7 +477,10 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
-| `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
+| `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings, offers }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
+| `mods()` | the mods in use by their ids, the port's own too: `{ name, version, rules }` each, `rules` a list of ids ([mods-together.md](mods-together.md#which-there-are)) |
+| `offers(rule, name)` | whether that rule, by its id, is on and has a function of this name for others |
+| `call_rule(rule, name, given)` | what that function answers to `given`. What it does is done with this call's own actions ([mods-together.md](mods-together.md#calling-another)) |
 | `position(member)` | where one of the party stands, `{ x, y, z }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
 | `place()` | where the party is, as `at` of `arrived` has it: `{ what = "Town", server, town }`, `{ what = "Field", area }` or `{ what = "Floor", area, dungeon, floor }`; nothing on the desktop, or before play has begun there |
 | `entrance()` | where the dungeon of the field is that the party is in, `{ x, y, z }`; nothing elsewhere, or where there is none |
@@ -598,7 +605,8 @@ settings. A mod's rules are registered all or none (`register_all`).
   (`piney_rules::replace`), so a fault changes nothing. The old scripts stay in memory
   until the game ends, as every rule does.
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
-  copy of the save made for the call, and from the tables.
+  copy of the save made for the call, and from the tables; and by another rule, for
+  `call_rule`.
 - **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).
 - **`disc.rs`** has the files of the `disc` folder, each looked over as the game reads the
   one it stands for (`piney_data::archive::Versions`), and **`patch.rs`** the patches.

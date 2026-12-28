@@ -22,7 +22,7 @@ fn rows(b: &mut Book, v: Volume, asked: &piney_rules::menu::Asked, save: &mut Sa
 fn the_program_has_the_folders_files() {
     for (id, given) in shipped::ALL {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mods").join(id);
-        let on_disk = Files::read(&dir, id.into(), Vec::new()).unwrap();
+        let on_disk = Files::read(&dir, [id, ""].map(String::from), Vec::new()).unwrap();
         let folder = dir.join(crate::MODELS);
         let models = if folder.is_dir() { crate::models::read(&folder).unwrap() } else { crate::Models::new() };
         assert_eq!(models, crate::models::given(given).unwrap(), "mods/{id}, its models");

@@ -31,10 +31,7 @@ fn last_portal_leaves_a_book() {
     let brought = told(&mut b, &opens(1, Holds::Chance));
     let [Action::Bring(foes)] = &brought[..] else { panic!("nothing brought") };
     let [Monster { row, own }] = &foes[..] else { panic!("{foes:?}") };
-    let table = |field: &str| {
-        let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
-        table.ask(Some(&known()), vec![json!(format!("battle.enemies.{row}.param.{field}"))]).unwrap()
-    };
+    let table = |field: &str| game_table(&format!("battle.enemies.{row}.param.{field}"));
     let [level, name, hp] = ["base.level", "base.name", "max_hp"].map(table);
     assert_eq!((level, own.hp.map(i64::from)), (json!(5), hp.as_i64().map(|hp| hp * 2)));
     assert_eq!((own.rule.as_str(), own.name.clone()), ("last_portal", name.as_str().map(|n| format!("Old {n}"))));
@@ -183,9 +180,8 @@ fn scarecrow_pays_for_an_answer() {
         return;
     }
     // As docs/port/people.md has it.
-    let file = vec![json!("battle.npcs.35.entry.file_list.name")];
-    let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
-    assert_eq!((p.look, table.ask(Some(&known()), file)), (35.into(), Ok(json!("CTWIT.CCS"))));
+    let file = game_table("battle.npcs.35.entry.file_list.name");
+    assert_eq!((p.look, file), (35.into(), json!("CTWIT.CCS")));
 
     let button = || {
         let target = Target::Person { rule: "scarecrow".into(), who: "straw".into() };

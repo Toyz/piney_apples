@@ -3,8 +3,9 @@
 //! one can be copied to the mods folder and changed.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
+use std::sync::{Arc, LazyLock, OnceLock};
 
+use crate::files::Files;
 use crate::{Mod, Reading, Source, loaded};
 
 /// A mod's files, each by its name from the mod's folder on, in order.
@@ -50,6 +51,19 @@ pub(crate) fn of(id: &str, files: Given) -> Mod {
         tracing::error!("{m}");
     }
     m
+}
+
+/// The files of each whose id is not among `theirs`, for the player's mods
+/// that need it.
+pub(crate) fn files(theirs: &BTreeSet<&str>) -> BTreeMap<String, Arc<Files>> {
+    static FILES: LazyLock<Vec<Arc<Files>>> = LazyLock::new(|| {
+        let files = |(id, files): (&str, Given)| {
+            let version = Source::Given(files).said().map(|said| said.version).unwrap_or_default();
+            Arc::new(Files::given(files, [id.into(), version]))
+        };
+        ALL.into_iter().map(files).collect()
+    });
+    FILES.iter().filter(|f| !theirs.contains(f.id())).map(|f| (f.id().into(), f.clone())).collect()
 }
 
 /// What [`load_shipped`] found; nothing before it.

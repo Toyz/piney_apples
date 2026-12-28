@@ -13,8 +13,8 @@ use piney_rules::harm::{Fighter, Side};
 use piney_rules::healing::{Origin, Pool, Share};
 use piney_rules::hook::{
     AreaKey, Arrived, BlowLanded, Button, Carried, Command, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
-    FightEnded, Foe, FoeMet, Healed, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object,
-    Page, PartyOrder, Place, ScreenDrawn, Seen, SkillPage, SkillUsed, Stage, Target, Thing,
+    FightEnded, Foe, FoeFelled, FoeMet, Healed, ItemSold, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member,
+    MenuAnswered, Object, Page, PartyOrder, Place, ScreenDrawn, Seen, SkillPage, SkillUsed, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::put::{Might, Powers};
@@ -25,8 +25,9 @@ use piney_rules::{Action, Book, Config, Deed, Hook, HookKind, Note, Stat, Volume
 use serde_json::{Value, json};
 
 use super::*;
-use crate::actions::FUNCTIONS;
+use crate::actions::{FUNCTIONS, Noted};
 use crate::questions::{Known, QUESTIONS};
+use crate::script::Call;
 
 mod again;
 mod begun;
@@ -35,6 +36,7 @@ mod disc;
 mod files;
 mod lia_fail;
 mod models;
+mod others;
 mod tables;
 mod world;
 
@@ -696,7 +698,7 @@ fn both_languages_have_every_function() {
             crate::rhai::compile("t", &Default::default(), "s.rhai", &rhai, &Value::Null),
         ] {
             let this = json!({ "saved": null, "run": null });
-            match said.unwrap().call("arrived", Value::Null, this, known().into()) {
+            match said.unwrap().call(call("arrived", Value::Null, this)) {
                 Ok(_) => assert_eq!(takes, 0, "{name} takes nothing for a value"),
                 Err(why) => assert!(why.contains(&format!("{name}: ")), "{name}: {why}"),
             }
@@ -762,6 +764,8 @@ fn a_script_asks_and_gives() {
 /// Nothing to ask about.
 fn known() -> Known {
     Known {
+        rule: piney_rules::all()[0].manifest(),
+        on: true,
         volume: Volume::Inf,
         save: SaveData::new(),
         party: vec![0, 1],
@@ -773,7 +777,22 @@ fn known() -> Known {
         scenery: Arc::default(),
         limits: Vec::new(),
         config: Config::none_on(),
+        others: Arc::default(),
+        done: Default::default(),
     }
+}
+
+/// A hook's function `name` called with nothing to ask about.
+fn call(name: &str, given: Value, this: Value) -> Call {
+    Call { name: name.into(), given, this, known: known().into(), answers: false }
+}
+
+/// What a script is told of `place` in Infection's tables.
+fn game_table(place: &str) -> Value {
+    let noted = Noted::default();
+    noted.begin(known().into());
+    let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
+    table.ask(&noted, vec![json!(place)]).unwrap()
 }
 
 /// Nobody has anything on and no list holds a thing, as in a new game.
@@ -1036,10 +1055,7 @@ fn a_slip_is_placed() {
         let compile = if ending == "lua" { lua::compile } else { rhai::compile };
         let script = compile("a_slip", &Default::default(), &format!("s.{ending}"), text, &this)
             .map_err(|e| format!("compile: {e}"));
-        script
-            .and_then(|s| s.call("desktop_entered", json!({ "first": true }), this.clone(), known().into()))
-            .err()
-            .unwrap()
+        script.and_then(|s| s.call(call("desktop_entered", json!({ "first": true }), this.clone()))).err().unwrap()
     };
     let e = said("lua", "function desktop_entered(e)\n  local x = e.last.part\nend");
     assert!(e.starts_with("s.lua:2: "), "{e}");

@@ -21,8 +21,8 @@ use crate::harm::Share;
 use crate::haven::Beside;
 use crate::healing;
 use crate::hook::{
-    Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, PartyOrder, Place, SettingsChanged, SpotEntered,
-    SpotLeft,
+    Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, PartyOrder, Place, SettingsChanged, SignalSent,
+    SpotEntered, SpotLeft,
 };
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
 use crate::menu::{Added, Asked, List, Page, Row};
@@ -31,7 +31,7 @@ use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
 use crate::walkers::Walkers;
-use crate::{Config, Cx, Rule, Value, sidecar};
+use crate::{Config, Cx, Others, Rule, Value, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
 /// does it, unless it is already.
@@ -162,6 +162,11 @@ impl State {
         self.saved.is_null() && self.mails.is_empty()
     }
 
+    /// What it keeps with the save and what only while the game runs.
+    pub(crate) fn values(&self) -> (Json, Json) {
+        (self.saved.clone(), self.run.clone())
+    }
+
     pub(crate) fn kept(&self) -> (&Json, &[PortMail]) {
         (&self.saved, &self.mails)
     }
@@ -229,6 +234,9 @@ pub struct Book {
     sent: Vec<Sent>,
     /// Who is to walk about the town, likewise.
     walkers: Option<(String, Walkers)>,
+    /// The word the rules have sent, told on before the hook is over.
+    #[serde(skip)]
+    signals: VecDeque<SignalSent>,
     /// Who is in the party, told each frame in The World.
     pub party: Vec<i32>,
     /// Where they stand, told each frame of play.
@@ -257,6 +265,15 @@ struct Lead {
     asked: Option<i32>,
     /// The rule that last asked for another than Kite.
     by: Option<String>,
+}
+
+/// The hook whose actions are carried out.
+struct Doing<'a> {
+    volume: Volume,
+    kind: HookKind,
+    save: &'a mut SaveData,
+    /// What is left for the hook's point.
+    out: Vec<Action>,
 }
 
 /// Something a rule has done to the party, by the character's number, or to
@@ -298,6 +315,8 @@ const MENUS: usize = 8;
 const ORDERS: usize = 8;
 /// The things put in one frame.
 const PUTS: usize = 32;
+/// The words the rules may send each other over one hook.
+const SIGNALS: usize = 32;
 
 impl Book {
     /// The switches and settings the session holds, taken each frame.
@@ -681,14 +700,52 @@ impl Book {
         self.told(rules, volume, hook, save)
     }
 
+    /// Told to `rules`, and the word they send told on. What is left for the
+    /// hook's point is handed back.
     fn told(&mut self, rules: Vec<&'static dyn Rule>, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
-        let mut out = Vec::new();
+        let out = self.told_to(rules, volume, hook, save);
+        let mut sent = 0;
+        while let Some(signal) = self.signals.pop_front() {
+            sent += 1;
+            if sent > SIGNALS {
+                tracing::warn!(
+                    "rule {}: {} is not sent, after {SIGNALS} signals at one hook",
+                    signal.from,
+                    signal.name
+                );
+                self.signals.clear();
+                break;
+            }
+            let listening = self.reached(HookKind::SignalSent).filter(|r| r.manifest().id != signal.from).collect();
+            for a in self.told_to(listening, volume, &Hook::SignalSent(signal), save) {
+                tracing::warn!("{a:?} is not taken at {:?}", HookKind::SignalSent);
+            }
+        }
+        out
+    }
+
+    fn told_to(
+        &mut self,
+        rules: Vec<&'static dyn Rule>,
+        volume: Volume,
+        hook: &Hook,
+        save: &mut SaveData,
+    ) -> Vec<Action> {
+        if rules.is_empty() {
+            return Vec::new();
+        }
+        let offering: Vec<_> =
+            crate::all().into_iter().filter(|r| !r.offers().is_empty()).map(|r| r.manifest().id).collect();
+        let mut doing = Doing { volume, kind: hook.kind(), save, out: Vec::new() };
         for rule in rules {
             let m = rule.manifest();
+            let states = offering.iter().filter_map(|&id| Some((id.to_string(), self.states.get(id)?.clone())));
+            let others = Arc::new(Others::of(m.id, states.collect()));
+            let mut state = self.states.remove(m.id).unwrap_or_default();
             let cx = Cx {
                 volume,
                 on: self.config.is_on(m),
-                save,
+                save: doing.save,
                 party: &self.party,
                 stands: &self.stands,
                 people: &self.people,
@@ -697,107 +754,119 @@ impl Book {
                 idol: self.idol,
                 scenery: &self.scenery,
                 limits: &self.limits,
+                others: &others,
                 manifest: m,
                 config: &self.config,
             };
-            let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
-            let known = |member: i32| usize::try_from(member).ok().filter(|&m| m < volume.characters());
-            for a in actions {
-                match Self::own_action((volume, m.id), &mut state, &self.states, a.signed(m.id), save) {
-                    Some(Action::Note(n)) => self.write(n),
-                    Some(Action::Heal { member, hp, sp }) => self.deeds.push(Deed::Heal { member, hp, sp }),
-                    Some(Action::Revive(member)) => self.deeds.push(Deed::Revive(member)),
-                    Some(Action::Join(id)) if id > 0 => self.deeds.extend(known(id).map(|_| Deed::Join(id))),
-                    Some(Action::Part(id)) if id > 0 => self.deeds.push(Deed::Part(id)),
-                    Some(Action::HarmFoes(hp)) => self.deeds.push(Deed::HarmFoes(hp)),
-                    Some(Action::BreakProtects) => self.deeds.push(Deed::BreakProtects),
-                    Some(Action::Unharmed { member, on: true }) => {
-                        self.unharmed.insert(member, m.id.to_string());
-                    }
-                    Some(Action::Unharmed { member, on: false }) => {
-                        self.unharmed.remove(&member);
-                    }
-                    Some(Action::ScaleHarm(s)) => {
-                        self.shares.retain(|(by, had)| by != m.id || (had.by, had.on) != (s.by, s.on));
-                        self.shares.extend((s.percent != 100).then(|| (m.id.to_string(), s)));
-                    }
-                    Some(Action::ScaleHealing(s)) => {
-                        self.healing.retain(|(by, had)| by != m.id || !had.is_of(&s));
-                        self.healing.extend((s.percent != 100).then(|| (m.id.to_string(), s)));
-                    }
-                    Some(Action::CarryLimit(l)) => {
-                        self.limits.retain(|(by, had)| by != m.id || !had.is_of(&l));
-                        self.limits.extend(l.most.is_some().then(|| (m.id.to_string(), l)));
-                    }
-                    Some(Action::Air(air)) => {
-                        self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
-                    }
-                    Some(Action::ClearScenery { which, gone: true }) => {
-                        self.cleared.extend(which.into_iter().map(|id| (id, m.id.to_string())));
-                    }
-                    Some(Action::ClearScenery { which, gone: false }) => {
-                        self.cleared.retain(|id, _| !which.contains(id));
-                    }
-                    Some(Action::PlayMusic(tune)) => {
-                        self.tune = (tune != Tune::default()).then(|| (m.id.to_string(), tune));
-                    }
-                    Some(Action::ShowButton(button, shown)) => {
-                        if shown == Shown::default() {
-                            self.signs.remove(&button);
-                        } else {
-                            self.signs.insert(button, (m.id.to_string(), shown));
-                        }
-                    }
-                    Some(Action::PlaySound(sound)) if self.cries.len() + self.lasting.len() < PUTS => {
-                        self.sound(m.id, sound);
-                    }
-                    Some(Action::PlaySound(_)) => tracing::warn!("rule {}: {PUTS} sounds play already", m.id),
-                    Some(Action::StopSound(name)) => self.hush(name),
-                    Some(Action::Go(way)) => self.way = Some(way),
-                    Some(Action::SetRule { id, setting, to }) => {
-                        let setting = setting.map_or_else(String::new, |s| format!(" {s}"));
-                        self.lines.push(format!("rule {id}{setting} {to}"));
-                    }
-                    Some(Action::GiveExperience { member, by }) => {
-                        self.gains.extend(known(member).map(|member| Gain::Experience { member, by }));
-                    }
-                    Some(Action::Infection(n)) if hook.kind() != HookKind::InfectionMoved => {
-                        self.gains.push(Gain::Infection(n));
-                    }
-                    Some(Action::Gold(n)) => self.gains.push(Gain::Gold(n)),
-                    Some(Action::Raise { member, stat, by }) => {
-                        self.gains.extend(known(member).map(|member| Gain::Stat { member, stat, by }));
-                    }
-                    Some(Action::Lead(id)) => {
-                        self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
-                    }
-                    Some(Action::Put(put)) if self.puts.len() < PUTS => self.puts.push((m.id.to_string(), put)),
-                    Some(Action::Put(_)) => tracing::warn!("rule {}: {PUTS} things wait to be put already", m.id),
-                    Some(Action::Send { who, errand }) if self.sent.len() < PUTS => {
-                        self.sent.push(Sent { by: m.id.to_string(), who, errand });
-                    }
-                    Some(Action::Walkers(all)) => self.walkers = Some((m.id.to_string(), all)),
-                    Some(Action::Send { who, .. }) => tracing::warn!("rule {}: {who} is sent too often", m.id),
-                    Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
-                    // At a chord it is a use, for the port to ask about.
-                    Some(Action::OrderParty(o)) if hook.kind() != HookKind::Chord => {
-                        if self.orders.len() < ORDERS {
-                            self.orders.push_back((m.id.to_string(), o));
-                        } else {
-                            tracing::warn!("rule {}: {ORDERS} orders wait already, and {o:?} is not given", m.id);
-                        }
-                    }
-                    Some(Action::AddRow(row)) if hook.kind() == HookKind::MenuOpened => {
-                        self.rows.push(Added { by: m.id.to_string(), row });
-                    }
-                    Some(a) => out.push(a),
-                    None => {}
+            self.states.insert(m.id.to_string(), state);
+            actions.into_iter().for_each(|a| self.act(m.id, a, &mut doing));
+        }
+        doing.out
+    }
+
+    /// `rule`'s action carried out, or left for the hook's point.
+    fn act(&mut self, rule: &str, a: Action, doing: &mut Doing<'_>) {
+        let volume = doing.volume;
+        let known = |member: i32| usize::try_from(member).ok().filter(|&m| m < volume.characters());
+        match self.own_action((volume, rule), a.signed(rule), doing.save) {
+            Some(Action::As { rule: called, saved, run, does }) => {
+                let state = self.state_mut(&called);
+                (state.saved, state.run) = (saved, run);
+                does.into_iter().for_each(|a| self.act(&called, a, doing));
+            }
+            Some(Action::Signal { name, value }) => {
+                self.signals.push_back(SignalSent { from: rule.to_string(), name, value });
+            }
+            Some(Action::Note(n)) => self.write(n),
+            Some(Action::Heal { member, hp, sp }) => self.deeds.push(Deed::Heal { member, hp, sp }),
+            Some(Action::Revive(member)) => self.deeds.push(Deed::Revive(member)),
+            Some(Action::Join(id)) if id > 0 => self.deeds.extend(known(id).map(|_| Deed::Join(id))),
+            Some(Action::Part(id)) if id > 0 => self.deeds.push(Deed::Part(id)),
+            Some(Action::HarmFoes(hp)) => self.deeds.push(Deed::HarmFoes(hp)),
+            Some(Action::BreakProtects) => self.deeds.push(Deed::BreakProtects),
+            Some(Action::Unharmed { member, on: true }) => {
+                self.unharmed.insert(member, rule.to_string());
+            }
+            Some(Action::Unharmed { member, on: false }) => {
+                self.unharmed.remove(&member);
+            }
+            Some(Action::ScaleHarm(s)) => {
+                self.shares.retain(|(by, had)| by != rule || (had.by, had.on) != (s.by, s.on));
+                self.shares.extend((s.percent != 100).then(|| (rule.to_string(), s)));
+            }
+            Some(Action::ScaleHealing(s)) => {
+                self.healing.retain(|(by, had)| by != rule || !had.is_of(&s));
+                self.healing.extend((s.percent != 100).then(|| (rule.to_string(), s)));
+            }
+            Some(Action::CarryLimit(l)) => {
+                self.limits.retain(|(by, had)| by != rule || !had.is_of(&l));
+                self.limits.extend(l.most.is_some().then(|| (rule.to_string(), l)));
+            }
+            Some(Action::Air(air)) => {
+                self.air = (air != Air::default()).then(|| (rule.to_string(), air));
+            }
+            Some(Action::ClearScenery { which, gone: true }) => {
+                self.cleared.extend(which.into_iter().map(|id| (id, rule.to_string())));
+            }
+            Some(Action::ClearScenery { which, gone: false }) => {
+                self.cleared.retain(|id, _| !which.contains(id));
+            }
+            Some(Action::PlayMusic(tune)) => {
+                self.tune = (tune != Tune::default()).then(|| (rule.to_string(), tune));
+            }
+            Some(Action::ShowButton(button, shown)) => {
+                if shown == Shown::default() {
+                    self.signs.remove(&button);
+                } else {
+                    self.signs.insert(button, (rule.to_string(), shown));
                 }
             }
-            self.states.insert(m.id.to_string(), state);
+            Some(Action::PlaySound(sound)) if self.cries.len() + self.lasting.len() < PUTS => {
+                self.sound(rule, sound);
+            }
+            Some(Action::PlaySound(_)) => tracing::warn!("rule {rule}: {PUTS} sounds play already"),
+            Some(Action::StopSound(name)) => self.hush(name),
+            Some(Action::Go(way)) => self.way = Some(way),
+            Some(Action::SetRule { id, setting, to }) => {
+                let setting = setting.map_or_else(String::new, |s| format!(" {s}"));
+                self.lines.push(format!("rule {id}{setting} {to}"));
+            }
+            Some(Action::GiveExperience { member, by }) => {
+                self.gains.extend(known(member).map(|member| Gain::Experience { member, by }));
+            }
+            Some(Action::Infection(n)) if doing.kind != HookKind::InfectionMoved => {
+                self.gains.push(Gain::Infection(n));
+            }
+            Some(Action::Gold(n)) => self.gains.push(Gain::Gold(n)),
+            Some(Action::Raise { member, stat, by }) => {
+                self.gains.extend(known(member).map(|member| Gain::Stat { member, stat, by }));
+            }
+            Some(Action::Lead(id)) => {
+                self.lead = Lead { asked: Some(id), by: (id != 0).then(|| rule.to_string()) };
+            }
+            Some(Action::Put(put)) if self.puts.len() < PUTS => self.puts.push((rule.to_string(), put)),
+            Some(Action::Put(_)) => tracing::warn!("rule {rule}: {PUTS} things wait to be put already"),
+            Some(Action::Send { who, errand }) if self.sent.len() < PUTS => {
+                self.sent.push(Sent { by: rule.to_string(), who, errand });
+            }
+            Some(Action::Walkers(all)) => self.walkers = Some((rule.to_string(), all)),
+            Some(Action::Send { who, .. }) => tracing::warn!("rule {rule}: {who} is sent too often"),
+            Some(Action::Menu(menu)) => self.ask(Asked { by: rule.to_string(), menu }),
+            // At a chord it is a use, for the port to ask about.
+            Some(Action::OrderParty(o)) if doing.kind != HookKind::Chord => {
+                if self.orders.len() < ORDERS {
+                    self.orders.push_back((rule.to_string(), o));
+                } else {
+                    tracing::warn!("rule {rule}: {ORDERS} orders wait already, and {o:?} is not given");
+                }
+            }
+            Some(Action::AddRow(row)) if doing.kind == HookKind::MenuOpened => {
+                self.rows.push(Added { by: rule.to_string(), row });
+            }
+            Some(a) => doing.out.push(a),
+            None => {}
         }
-        out
     }
 
     /// A hook whose point takes the mail actions only: any other is left
@@ -810,31 +879,21 @@ impl Book {
 
     /// An action any hook takes, of rule `id`, carried out on `save`; any
     /// other handed back.
-    fn own_action(
-        (volume, id): (Volume, &str),
-        state: &mut State,
-        others: &BTreeMap<String, State>,
-        a: Action,
-        save: &mut SaveData,
-    ) -> Option<Action> {
+    fn own_action(&mut self, (volume, id): (Volume, &str), a: Action, save: &mut SaveData) -> Option<Action> {
         match a {
             Action::Deliver { key, mail, read, order } => {
-                let slot = match state.mails.iter_mut().find(|m| m.key == key) {
+                let slot = match self.state_mut(id).mails.iter_mut().find(|m| m.key == key) {
                     Some(m) => {
                         m.mail = mail;
                         m.slot
                     }
                     None => {
-                        let taken = |n: u16| {
-                            mail::used(save, n)
-                                || state.mail_slot_taken(n)
-                                || others.values().any(|s| s.mails.iter().any(|m| m.slot == n))
-                        };
-                        let Some(slot) = PORT_SLOTS.rev().find(|&n| !taken(n)) else {
+                        let free = |&n: &u16| !mail::used(save, n) && !self.slot_mapped(n);
+                        let Some(slot) = PORT_SLOTS.rev().find(free) else {
                             tracing::warn!("rule {id}: no port mail slot left for {key}");
                             return None;
                         };
-                        state.mails.push(PortMail { key, slot, mail });
+                        self.state_mut(id).mails.push(PortMail { key, slot, mail });
                         slot
                     }
                 };
@@ -842,7 +901,7 @@ impl Book {
                 None
             }
             Action::MarkRead { key } => {
-                match state.mail_slot(&key) {
+                match self.state(id).and_then(|s| s.mail_slot(&key)) {
                     Some(slot) => mail::mark_read(save, slot),
                     None => tracing::warn!("rule {id}: no mail {key} to mark read"),
                 }
@@ -978,12 +1037,6 @@ impl Book {
     /// Every rule's mail by slot.
     pub fn mails(&self) -> impl Iterator<Item = (u16, &MailText)> {
         self.states.values().flat_map(|s| s.mails.iter().map(|m| (m.slot, &m.mail)))
-    }
-}
-
-impl State {
-    fn mail_slot_taken(&self, n: u16) -> bool {
-        self.mails.iter().any(|m| m.slot == n)
     }
 }
 

@@ -14,9 +14,9 @@ use serde_json::{Map, Value};
 
 use crate::actions::{FUNCTIONS, Noted};
 use crate::files::Files;
-use crate::questions::{Known, QUESTIONS};
+use crate::questions::QUESTIONS;
 use crate::room::Room;
-use crate::script::{Compiled, Done, LINE, Print, STEPS};
+use crate::script::{Call, Compiled, Done, LINE, Print, STEPS};
 
 /// The most memory a rule's interpreter may hold.
 const MEMORY: usize = 16 << 20;
@@ -229,8 +229,7 @@ fn open(lua: &Lua, rule: &'static str, noted: &Noted) -> mlua::Result<()> {
         let noted = noted.clone();
         let ask = lua.create_function(move |lua, given: mlua::Variadic<mlua::Value>| {
             let given = taken(q.name, q.takes, &given, &noted)?;
-            let known = noted.held().known.clone();
-            plain(lua, &q.ask(known.as_deref(), given).map_err(mlua::Error::runtime)?)
+            plain(lua, &q.ask(&noted, given).map_err(mlua::Error::runtime)?)
         })?;
         globals.raw_set(q.name, ask)?;
     }
@@ -342,22 +341,28 @@ impl Compiled for Script {
         &self.functions
     }
 
-    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Result<Done, String> {
+    fn call(&self, Call { name, given, this, known, answers }: Call) -> Result<Done, String> {
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         self.noted.begin(known);
-        let called = || -> mlua::Result<Table> {
+        let called = || -> mlua::Result<(Table, mlua::Value)> {
             let env = self.run(&this)?;
             // Held here: the script may give its `this` another table.
             let own: Table = env.raw_get("this")?;
-            env.raw_get::<Function>(name)?.call::<()>(plain(&self.lua, &view)?)?;
-            Ok(own)
+            let answer = env.raw_get::<Function>(name)?.call(plain(&self.lua, &given)?)?;
+            Ok((own, answer))
         };
-        let own = called().map_err(|e| said(&e))?;
+        let (own, answer) = called().map_err(|e| said(&e))?;
         let kept = |key: &str| {
             let v = own.raw_get::<mlua::Value>(key).map_err(|e| said(&e))?;
             value(&v, 0, &mut self.noted.held().room).map_err(|e| format!("this.{key}: {e}"))
         };
-        Ok(Done { saved: kept("saved")?, run: kept("run")?, actions: self.noted.take() })
+        let (saved, run) = (kept("saved")?, kept("run")?);
+        let answer = if answers {
+            value(&answer, 0, &mut self.noted.held().room).map_err(|e| format!("its answer: {e}"))?
+        } else {
+            Value::Null
+        };
+        Ok(Done { saved, run, answer, actions: self.noted.take() })
     }
 }
 

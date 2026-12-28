@@ -32,6 +32,7 @@ const DEEP: usize = 8;
 #[derive(Debug, Default)]
 pub(crate) struct Files {
     id: String,
+    version: String,
     own: BTreeMap<String, File>,
     /// Those of the mods it needs.
     needs: Vec<Arc<Files>>,
@@ -61,7 +62,7 @@ impl<'a> Found<'a> {
 
 impl Files {
     /// The files in `dir`, the folder of the mod `id`, which needs `needs`.
-    pub fn read(dir: &Path, id: String, needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
+    pub fn read(dir: &Path, [id, version]: [String; 2], needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
         let mut own = BTreeMap::new();
         let mut room = ALL;
         walk(dir, "", 0, &mut |full, path| {
@@ -74,11 +75,16 @@ impl Files {
             own.insert(full, File { text, data: OnceLock::new() });
             Ok(())
         })?;
-        Ok(Files { id, own, needs })
+        Ok(Files { id, version, own, needs })
     }
 
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// The mod's version, as it says it.
+    pub fn version(&self) -> &str {
+        &self.version
     }
 
     /// Whether a script would find the same in `other`: the same files, and the
@@ -93,9 +99,9 @@ impl Files {
     }
 
     /// Those of the mod `id` that are in the program: `given`, by their names.
-    pub fn given(given: crate::shipped::Given, id: String) -> Files {
+    pub fn given(given: crate::shipped::Given, [id, version]: [String; 2]) -> Files {
         let file = |&(name, text): &(&str, &str)| (name.into(), File { text: text.into(), data: OnceLock::new() });
-        Files { id, own: given.iter().map(file).collect(), needs: Vec::new() }
+        Files { id, version, own: given.iter().map(file).collect(), needs: Vec::new() }
     }
 
     /// Its own files' names, in order.

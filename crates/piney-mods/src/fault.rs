@@ -36,6 +36,8 @@ pub enum Fault {
     Twice(String),
     /// A mod it needs that is not there, is switched off or has a fault.
     Needs(String),
+    /// One it needs that is of an earlier version than it wants.
+    Older { id: String, least: String, has: String },
     /// It and others each want to come after the other.
     Round,
     /// A file of its changes to the game's tables that is not one: where, and
@@ -84,6 +86,10 @@ impl fmt::Display for Fault {
             Fault::Many(most) => write!(f, "it has more than {most} files for its scripts"),
             Fault::Twice(id) => write!(f, "another mod is called {id} already"),
             Fault::Needs(id) => write!(f, "it needs the mod {id}, which is not there or not loaded"),
+            Fault::Older { id, least, has } => {
+                write!(f, "it needs the mod {id} from version {least} on, and there is ")?;
+                f.write_str(if has.is_empty() { "one that says no version" } else { has })
+            }
             Fault::Round => write!(f, "it and another mod each want to come after the other"),
             Fault::Packed(why) => write!(f, "it cannot be unpacked: {why}"),
         }

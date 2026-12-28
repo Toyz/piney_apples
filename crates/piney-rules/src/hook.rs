@@ -152,6 +152,7 @@ hooks! {
     SpotLeft,
     AreaMade,
     LineSaid,
+    SignalSent,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -858,6 +859,17 @@ pub struct LineSaid {
     pub voiced: bool,
     /// Over a head, not in the window.
     pub balloon: bool,
+}
+
+/// Another rule has sent word ([`crate::Action::Signal`]), at a hook that is
+/// over now. Every rule that listens has it but the one it is from. Mail
+/// actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignalSent {
+    pub from: String,
+    /// What it calls it, and what goes with it: the two are the sender's own.
+    pub name: String,
+    pub value: serde_json::Value,
 }
 
 /// The battle mode has come on: a foe is near. Mail actions.

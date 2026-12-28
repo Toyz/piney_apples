@@ -63,7 +63,7 @@ impl Noted {
         std::mem::take(&mut *self.held()).actions
     }
 
-    fn add(&self, a: Action) -> Result<(), String> {
+    pub fn add(&self, a: Action) -> Result<(), String> {
         let actions = &mut self.held().actions;
         if actions.len() == MOST {
             return Err(format!("more than {MOST} actions"));
@@ -104,6 +104,11 @@ fn music(given: Value) -> Result<Action, serde_json::Error> {
     of(variant(whose)).map(Action::Music)
 }
 
+fn signal(given: Value) -> Result<Action, serde_json::Error> {
+    let (name, value) = of(given)?;
+    Ok(Action::Signal { name, value })
+}
+
 /// One number, or a list of them.
 #[derive(Deserialize)]
 #[serde(untagged, expecting = "a number or a list of them")]
@@ -122,7 +127,8 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 95] = [
+pub(crate) const FUNCTIONS: [Function; 96] = [
+    Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -620,11 +626,13 @@ mod tests {
             Action::ScaleHealing(_) => "scale_healing",
             Action::CarryLimit(_) => "carry_limit",
             Action::Walkers(_) => "walkers",
+            Action::Signal { .. } => "signal",
             Action::MakeArea(_) => "make_area",
             Action::Foes(_) => "foes",
             Action::Instead(_) => "instead",
-            // A migration's, of the port's own older data.
-            Action::Claim { .. } => return None,
+            // A question's (`call_rule`), and a migration's, of the port's own
+            // older data.
+            Action::As { .. } | Action::Claim { .. } => return None,
         })
     }
 
@@ -642,6 +650,8 @@ mod tests {
     #[test]
     fn every_function_does_its_action() {
         assert_eq!(does("remove", json!([7])), Ok(Action::Remove(7)));
+        let word = Action::Signal { name: "robbed".into(), value: json!({ "gold": 5 }) };
+        assert_eq!(does("signal", json!(["robbed", { "gold": 5 }])), Ok(word));
         let all = vec![Breakable::Game, Breakable::Broken, Breakable::Stands(41)];
         assert_eq!(does("breakables", json!([["game", "broken", 41]])), Ok(Action::Breakables(all)));
         assert_eq!(does("mark_read", json!(["hello"])), Ok(Action::MarkRead { key: "hello".into() }));

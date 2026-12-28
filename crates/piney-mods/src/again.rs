@@ -10,18 +10,50 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::files::{Files, stamps};
-use crate::{Fault, LOADED, Made, Mod, Reading, SAYS, readings, script};
+use serde::Serialize;
 
-/// What of each mod the rules in use were made of, by its folder's name.
+use crate::files::{Files, stamps};
+use crate::{Fault, LOADED, Made, Mod, Reading, SAYS, loaded, readings, script, shipped};
+
+/// The mods folder's as they are in use; None until [`reload`] is first called,
+/// when they are as they were loaded.
+static IN_USE: Mutex<Option<InUse>> = Mutex::new(None);
+
+/// What of each mod the rules in use were made of.
 #[derive(Default)]
-pub(crate) struct InUse(BTreeMap<String, Used>);
+pub(crate) struct InUse {
+    /// By its folder's name.
+    mods: BTreeMap<String, Used>,
+    /// The files of those the program brings, for the mods that need them.
+    brought: BTreeMap<String, Arc<Files>>,
+}
 
 #[derive(Default)]
 struct Used {
     /// None for a mod that had a fault.
     files: Option<Arc<Files>>,
+    name: String,
     rules: Vec<&'static str>,
+}
+
+/// A mod, for a script that asks which there are.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Told {
+    pub name: String,
+    pub version: String,
+    /// Its rules' ids.
+    pub rules: Vec<&'static str>,
+}
+
+/// Every mod in use, the program's own too, by its id.
+pub(crate) fn mods() -> BTreeMap<String, Told> {
+    let in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut all = match &*in_use {
+        Some(in_use) => in_use.told(),
+        None => InUse::of(loaded()).told(),
+    };
+    all.extend(InUse::of(shipped()).told());
+    all
 }
 
 /// What [`reload`] did: how many mods it read, and how many it found a fault
@@ -49,7 +81,6 @@ impl fmt::Display for Again {
 /// fault. What was read and every fault is said in the log ([`SAYS`]). A mod
 /// switched off or taken away since the start is left as it is.
 pub fn reload() -> Again {
-    static IN_USE: Mutex<Option<InUse>> = Mutex::new(None);
     let Some((dir, mods)) = LOADED.get() else { return Again::default() };
     let mut in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
     script::print_afresh();
@@ -58,8 +89,24 @@ pub fn reload() -> Again {
 
 impl InUse {
     pub fn of(mods: &[Mod]) -> InUse {
-        let used = |m: &Mod| Used { files: m.files.clone(), rules: m.rules.iter().map(|r| r.id).collect() };
-        InUse(mods.iter().map(|m| (m.folder.clone(), used(m))).collect())
+        let used = |m: &Mod| Used {
+            files: m.files.clone(),
+            name: m.name.clone(),
+            rules: m.rules.iter().map(|r| r.id).collect(),
+        };
+        InUse {
+            mods: mods.iter().map(|m| (m.folder.clone(), used(m))).collect(),
+            brought: shipped::files(&mods.iter().map(|m| m.id.as_str()).collect()),
+        }
+    }
+
+    pub fn told(&self) -> BTreeMap<String, Told> {
+        let told = |u: &Used| {
+            let files = u.files.as_ref()?;
+            let told = Told { name: u.name.clone(), version: files.version().into(), rules: u.rules.clone() };
+            Some((files.id().into(), told))
+        };
+        self.mods.values().filter_map(told).collect()
     }
 
     pub fn read(&mut self, dir: &Path) -> Again {
@@ -79,7 +126,7 @@ impl InUse {
                 }
                 Err(fault) => {
                     again.faults += 1;
-                    let had = self.0.get(&folder).is_some_and(|u| u.files.is_some());
+                    let had = self.mods.get(&folder).is_some_and(|u| u.files.is_some());
                     let so = if had { "is as it was" } else { "is not loaded" };
                     tracing::warn!(target: SAYS, "mod {folder} {so}: {fault}");
                 }
@@ -99,17 +146,18 @@ impl InUse {
             return Err(Fault::Twice(m.id));
         }
         // Those before it are the new ones by now, or the old if they stay.
-        let of = |id: &String| self.0.values().find_map(|u| u.files.as_ref().filter(|f| f.id() == id)).cloned();
-        let files = at.files(&m.id, &said.needs, of)?;
+        let theirs = |id: &str| self.mods.values().find_map(|u| u.files.as_ref().filter(|f| f.id() == id));
+        let files = at.files(&m, &said.needs, |id| theirs(id).or_else(|| self.brought.get(id)).cloned())?;
         // A script may be where `Files` does not look, and is not compared.
         let whole = said.rule.iter().all(|r| files.own(&r.script).is_some());
-        let had = self.0.entry(m.folder).or_default();
+        let had = self.mods.entry(m.folder).or_default();
         if whole && had.files.as_ref().is_some_and(|f| f.same(&files)) {
             return Ok(false);
         }
         let made = Made::of(said, &at, files)?;
         piney_rules::replace(&had.rules, &made.rules)?;
-        *had = Used { files: Some(made.files), rules: made.rules.iter().map(|r| r.manifest().id).collect() };
+        let rules = made.rules.iter().map(|r| r.manifest().id).collect();
+        *had = Used { files: Some(made.files), name: m.name, rules };
         Ok(true)
     }
 }

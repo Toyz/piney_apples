@@ -32,6 +32,20 @@ pub(crate) struct Done {
     pub actions: Vec<Action>,
     pub saved: Value,
     pub run: Value,
+    /// What it gave back, if that was asked for.
+    pub answer: Value,
+}
+
+/// A function to be called.
+pub(crate) struct Call {
+    pub name: String,
+    /// A hook's view, or what another rule hands over.
+    pub given: Value,
+    pub this: Value,
+    /// What it may ask about.
+    pub known: Arc<Known>,
+    /// Its answer is wanted.
+    pub answers: bool,
 }
 
 /// A script compiled, in one of the languages.
@@ -39,13 +53,13 @@ pub(crate) trait Compiled: Send + Sync {
     /// The names of the functions it has.
     fn functions(&self) -> &[String];
 
-    /// Its function `name` called with `view`, `this` in its reach and
-    /// `known` to ask about. An error is one line for the script's author.
-    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Result<Done, String>;
+    /// One of them called. An error is one line for the script's author.
+    fn call(&self, call: Call) -> Result<Done, String>;
 }
 
 pub(crate) struct Script {
     manifest: &'static Manifest,
+    offers: Vec<String>,
     file: String,
     compiled: Box<dyn Compiled>,
     /// The faults said already: a hook may come every frame.
@@ -61,6 +75,7 @@ impl Script {
             Some("rhai") => rhai::compile,
             _ => return Err(Fault::Language(file)),
         };
+        let offers = std::mem::take(&mut said.offers);
         let manifest = said.kept(matches!(at, Source::Folder(_)))?;
         let defaults = manifest.settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
         let this = this(manifest.on_by_default, Volume::Inf, &defaults, &State::default());
@@ -72,11 +87,20 @@ impl Script {
         let compiled = compile(manifest.id, files, &file, &text, &this).map_err(Fault::Script)?;
         let has = |k: &HookKind| compiled.functions().contains(&k.name());
         let hooks: Vec<HookKind> = HookKind::ALL.iter().copied().filter(has).collect();
-        if hooks.is_empty() {
+        for name in &offers {
+            let rule = manifest.id;
+            if HookKind::ALL.iter().any(|k| k.name() == *name) {
+                return Err(Fault::Manifest(format!("{rule} cannot offer {name}, a hook's function")));
+            }
+            if !compiled.functions().contains(name) {
+                return Err(Fault::Script(format!("{file} has no function {name} of one value, which {rule} offers")));
+            }
+        }
+        if hooks.is_empty() && offers.is_empty() {
             return Err(Fault::NoHook { file });
         }
         manifest.hooks = Vec::leak(hooks);
-        Ok(Script { manifest, file, compiled, told: Mutex::default() })
+        Ok(Script { manifest, offers, file, compiled, told: Mutex::default() })
     }
 
     fn this(&self, cx: &Cx<'_>, state: &State) -> Value {
@@ -84,12 +108,29 @@ impl Script {
         this(cx.on, cx.volume, &settings.collect(), state)
     }
 
-    /// `why` in the log, once.
-    fn tell(&self, hook: HookKind, why: &str) {
+    /// Its function `name` called with `given`, and its state kept. One that
+    /// fails leaves that as it was and has asked for nothing.
+    fn call(
+        &self,
+        cx: &Cx<'_>,
+        (name, given): (&str, Value),
+        answers: bool,
+        state: &mut State,
+    ) -> Result<Done, String> {
+        let known = Arc::new(Known::of(cx));
+        let call = Call { name: name.into(), given, this: self.this(cx, state), known, answers };
+        let done = self.compiled.call(call).inspect_err(|why| self.tell(name, why))?;
+        state.set_saved(&done.saved);
+        state.set_run(&done.run);
+        Ok(done)
+    }
+
+    /// `why` the function `name` failed in the log, once.
+    fn tell(&self, name: &str, why: &str) {
         let why = short(why, 300);
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         if told.len() < TOLD && told.insert(why.clone()) {
-            tracing::warn!(target: SAYS, "rule {}: {} at {}: {why}", self.manifest.id, self.file, hook.name());
+            tracing::warn!(target: SAYS, "rule {}: {} at {name}: {why}", self.manifest.id, self.file);
         }
     }
 }
@@ -119,36 +160,29 @@ impl Rule for Script {
         self.manifest
     }
 
-    /// A call that fails leaves its state as it was and asks for nothing.
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
-        let kind = hook.kind();
-        let known = Arc::new(Known {
-            volume: cx.volume,
-            save: cx.save.clone(),
-            party: cx.party.to_vec(),
-            stands: cx.stands.to_vec(),
-            people: cx.people.iter().filter(|p| p.rule == self.manifest.id).cloned().collect(),
-            place: cx.place,
-            entrance: cx.entrance,
-            idol: cx.idol,
-            scenery: Arc::clone(cx.scenery),
-            limits: cx.limits.to_vec(),
-            config: cx.config().clone(),
-        });
-        let done = view(hook)
-            .map_err(|e| e.to_string())
-            .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state), known));
-        match done {
-            Ok(done) => {
-                state.set_saved(&done.saved);
-                state.set_run(&done.run);
-                done.actions
-            }
-            Err(why) => {
-                self.tell(kind, &why);
+        let name = hook.kind().name();
+        match view(hook) {
+            Ok(view) => self.call(cx, (&name, view), false, state).map(|done| done.actions).unwrap_or_default(),
+            Err(e) => {
+                self.tell(&name, &e.to_string());
                 Vec::new()
             }
         }
+    }
+
+    fn offers(&self) -> &[String] {
+        &self.offers
+    }
+
+    fn answer(
+        &self,
+        cx: &Cx<'_>,
+        name: &str,
+        given: &Value,
+        state: &mut State,
+    ) -> Result<(Value, Vec<Action>), String> {
+        self.call(cx, (name, given.clone()), true, state).map(|done| (done.answer, done.actions))
     }
 }
 

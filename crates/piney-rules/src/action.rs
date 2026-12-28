@@ -7,6 +7,7 @@ use piney_data::save::Stat;
 use serde::{Deserialize, Serialize};
 
 use crate::air::Air;
+use crate::book::Json;
 use crate::carry::Limit;
 use crate::harm::{Fighter, Share};
 use crate::healing;
@@ -42,6 +43,21 @@ pub enum Action {
     /// Any hook: the rule's mail `key` marked read, if it is unread.
     MarkRead {
         key: String,
+    },
+    /// Any hook: word `name`, with `value`, to every rule that listens for
+    /// word ([`crate::hook::SignalSent`]) but the one that sends it, once the
+    /// hook is over.
+    Signal {
+        name: String,
+        value: serde_json::Value,
+    },
+    /// Any hook: what another rule did as this one called it
+    /// ([`crate::Others::call`]): its state then, and actions of its own.
+    As {
+        rule: String,
+        saved: Json,
+        run: Json,
+        does: Vec<Action>,
     },
     /// [`crate::Rule::migrate`] only: a mail an older port left in the
     /// port's slots made the rule's mail `key`, with its text.

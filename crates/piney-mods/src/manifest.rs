@@ -25,14 +25,61 @@ pub(crate) struct Said {
     pub author: String,
     #[serde(default)]
     pub about: String,
-    /// The mods it does not work without, by their ids.
+    /// The mods it does not work without.
     #[serde(default)]
-    pub needs: Vec<String>,
+    pub needs: Vec<Need>,
     /// Those it comes after where they are there.
     #[serde(default)]
     pub after: Vec<String>,
     #[serde(default)]
     pub rule: Vec<SaidRule>,
+}
+
+/// A mod another needs, and the version it wants at the least: `bank`, or
+/// `bank >= 1.2`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
+pub(crate) struct Need {
+    pub id: String,
+    pub least: Option<String>,
+}
+
+impl TryFrom<String> for Need {
+    type Error = String;
+
+    fn try_from(said: String) -> Result<Need, String> {
+        let (id, least) = match said.split_once(">=") {
+            Some((id, least)) => (id.trim(), Some(least.trim())),
+            None => (&said[..], None),
+        };
+        let number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+        if id.contains(['<', '>', '=']) || least.is_some_and(|v| !v.split('.').all(number)) {
+            return Err(format!("{said:?} is neither a mod's id nor one with a version, \"its-id >= 1.2\""));
+        }
+        Ok(Need { id: id.into(), least: least.map(Into::into) })
+    }
+}
+
+/// A mod's version by its numbers: 1.10 is later than 1.9, and 1.2.0 is 1.2.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Version(Vec<u64>);
+
+impl Version {
+    /// The numbers `said` begins with. `1.2-beta` is 1.2, and one that begins
+    /// with none is before every other.
+    pub fn of(said: &str) -> Version {
+        let mut all = Vec::new();
+        for part in said.trim_start_matches('v').split('.') {
+            let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
+            let Ok(n) = part[..part.len() - rest.len()].parse() else { break };
+            all.push(n);
+            if !rest.is_empty() {
+                break;
+            }
+        }
+        all.truncate(all.iter().rposition(|&n| n != 0).map_or(0, |last| last + 1));
+        Version(all)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -51,6 +98,9 @@ pub(crate) struct SaidRule {
     /// Its saved state goes on into the next volume.
     #[serde(default)]
     pub carries: bool,
+    /// The functions of its script that other rules may call.
+    #[serde(default)]
+    pub offers: Vec<String>,
     #[serde(default)]
     pub setting: Vec<SaidSetting>,
 }

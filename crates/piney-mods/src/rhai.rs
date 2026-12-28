@@ -15,9 +15,9 @@ use serde_json::Value;
 
 use crate::actions::{self, FUNCTIONS, Noted};
 use crate::files::Files;
-use crate::questions::{Known, QUESTIONS};
+use crate::questions::QUESTIONS;
 use crate::room::{Room, TEXT, VALUES};
-use crate::script::{Compiled, Done, Print, STEPS};
+use crate::script::{Call, Compiled, Done, Print, STEPS};
 
 /// Rhai goes down into a list in a list by calling itself, and one may be as
 /// deep as it may have elements (`VALUES`): more than the game's own stack
@@ -31,9 +31,6 @@ struct Script {
     /// Its calls and their answers, one at a time.
     line: Mutex<(Sender<Call>, Receiver<Answer>)>,
 }
-
-/// A hook's function by its name, the view, `this` and what it may ask about.
-type Call = (String, Value, Value, Arc<Known>);
 
 type Answer = Result<Done, String>;
 
@@ -59,8 +56,8 @@ pub(crate) fn compile(
     let run = move || match Running::new(rule, &files, file, &text) {
         Ok((script, functions)) => {
             let _ = tell.send(Ok(functions));
-            while let Ok((name, view, this, known)) = asked.recv() {
-                if answer.send(script.call(&name, &view, &this, known)).is_err() {
+            while let Ok(call) = asked.recv() {
+                if answer.send(script.call(call)).is_err() {
                     break;
                 }
             }
@@ -80,9 +77,9 @@ impl Compiled for Script {
         &self.functions
     }
 
-    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Answer {
+    fn call(&self, call: Call) -> Answer {
         let line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-        line.0.send((name.into(), view, this, known)).map_err(|_| FAILED)?;
+        line.0.send(call).map_err(|_| FAILED)?;
         line.1.recv().map_err(|_| FAILED)?
     }
 }
@@ -125,8 +122,7 @@ fn engine(rule: &'static str, files: &Arc<Files>, noted: &Noted) -> Engine {
         let noted = noted.clone();
         with(&mut e, q.name, q.takes, move |given| {
             let plain = given.iter().map(|v| plain(v, 0, &mut noted.held().room)).collect::<Result<_, _>>()?;
-            let known = noted.held().known.clone();
-            rhai::serde::to_dynamic(q.ask(known.as_deref(), plain)?).map_err(|e| e.to_string())
+            rhai::serde::to_dynamic(q.ask(&noted, plain)?).map_err(|e| e.to_string())
         });
     }
     e
@@ -220,7 +216,7 @@ fn plain(v: &Dynamic, deep: usize, room: &mut Room) -> Result<Value, String> {
 }
 
 impl Running {
-    /// The script read, and the names of its functions.
+    /// The script read, and the names of its functions of one value.
     fn new(rule: &'static str, files: &Arc<Files>, file: String, text: &str) -> Result<(Running, Vec<String>), String> {
         let noted = Noted::default();
         let engine = engine(rule, files, &noted);
@@ -232,29 +228,36 @@ impl Running {
             if hook && f.params.len() != 1 {
                 return Err(format!("{file}: fn {} takes one value, what happened", f.name));
             }
-            functions.push(f.name.to_string());
+            if f.params.len() == 1 {
+                functions.push(f.name.to_string());
+            }
         }
         Ok((Running { engine, ast, file, noted }, functions))
     }
 
-    fn call(&self, name: &str, view: &Value, this: &Value, known: Arc<Known>) -> Answer {
+    fn call(&self, Call { name, given, this, known, answers }: Call) -> Answer {
         self.noted.begin(known);
         let dynamic = |v: &Value| rhai::serde::to_dynamic(v).map_err(|e| e.to_string());
-        let mut own = dynamic(this)?;
+        let mut own = dynamic(&this)?;
         let options = CallFnOptions::new().bind_this_ptr(&mut own);
-        let view = dynamic(view)?;
-        // What it answers is not looked at: a last line without its `;` is
-        // no fault.
-        let _answer = self
+        let given = dynamic(&given)?;
+        let answer = self
             .engine
-            .call_fn_with_options::<Dynamic>(options, &mut Scope::new(), &self.ast, name, (view,))
+            .call_fn_with_options::<Dynamic>(options, &mut Scope::new(), &self.ast, name, (given,))
             .map_err(|e| format!("{}: {}", self.file, one_line(&e)))?;
         let own = own.as_map_ref().map_err(|t| format!("this is {t} now, not a table"))?;
         let kept = |key: &str| {
             let v = own.get(key).map_or(Ok(Value::Null), |v| plain(v, 0, &mut self.noted.held().room));
             v.map_err(|e| format!("this.{key}: {e}"))
         };
-        Ok(Done { saved: kept("saved")?, run: kept("run")?, actions: self.noted.take() })
+        let (saved, run) = (kept("saved")?, kept("run")?);
+        // A hook's is not looked at: a last line without its `;` is no fault.
+        let answer = if answers {
+            plain(&answer, 0, &mut self.noted.held().room).map_err(|e| format!("its answer: {e}"))?
+        } else {
+            Value::Null
+        };
+        Ok(Done { saved, run, answer, actions: self.noted.take() })
     }
 }
 

@@ -60,6 +60,7 @@ use disc::Disc;
 pub use disc::with_versions;
 pub use fault::Fault;
 use files::Files;
+use manifest::{Need, Version};
 pub use models::{Models, Picture, Recipe, Shape};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
@@ -251,10 +252,12 @@ fn readings(dir: &Path) -> Vec<Reading> {
 
 /// The mods of `dir`, each read and its rules registered.
 fn all_of(dir: &Path, to_show: bool) -> Vec<Mod> {
-    let mut files = BTreeMap::new();
+    let readings = readings(dir);
+    // One may need a mod the program brings, unless there is another by its id.
+    let mut files = shipped::files(&readings.iter().map(|r| r.m.id.as_str()).collect());
     let mut mods: Vec<Mod> = Vec::new();
     let mut off = Vec::new();
-    for mut r in readings(dir) {
+    for mut r in readings {
         let twice = mods.iter().any(|m| m.id == r.m.id);
         if let Some(said) = r.said.as_mut().filter(|_| to_show && r.m.off && !twice) {
             off.push((mods.len(), std::mem::take(&mut said.rule)));
@@ -299,19 +302,24 @@ impl Source {
         fits.then_some(path)
     }
 
-    /// The files the scripts of the mod `id` have, and those of the mods it
+    /// The files the scripts of the mod `m` have, and those of the mods it
     /// `needs`, which `of` finds by their ids.
-    fn files(
-        &self,
-        id: &str,
-        needs: &[String],
-        of: impl Fn(&String) -> Option<Arc<Files>>,
-    ) -> Result<Arc<Files>, Fault> {
-        let of = |id: &String| of(id).ok_or_else(|| Fault::Needs(id.clone()));
+    fn files(&self, m: &Mod, needs: &[Need], of: impl Fn(&str) -> Option<Arc<Files>>) -> Result<Arc<Files>, Fault> {
+        let of = |Need { id, least }: &Need| {
+            let files = of(id).ok_or_else(|| Fault::Needs(id.clone()))?;
+            let has = files.version();
+            match least {
+                Some(least) if Version::of(has) < Version::of(least) => {
+                    Err(Fault::Older { id: id.clone(), least: least.clone(), has: has.into() })
+                }
+                _ => Ok(files),
+            }
+        };
         let needs = needs.iter().map(of).collect::<Result<_, _>>()?;
+        let about = [&m.id, &m.version].map(String::clone);
         Ok(Arc::new(match self {
-            Source::Folder(dir) => Files::read(dir, id.into(), needs)?,
-            Source::Given(files) => Files::given(files, id.into()),
+            Source::Folder(dir) => Files::read(dir, about, needs)?,
+            Source::Given(files) => Files::given(files, about),
         }))
     }
 }
@@ -355,7 +363,7 @@ impl Reading {
 
     /// The mods it is to come after, by their ids.
     fn waits_for(&self) -> impl Iterator<Item = &String> {
-        self.said.iter().flat_map(|s| s.needs.iter().chain(&s.after))
+        self.said.iter().flat_map(|s| s.needs.iter().map(|n| &n.id).chain(&s.after))
     }
 
     /// The mod with all of its rules registered, or none and why. `files` has
@@ -367,7 +375,7 @@ impl Reading {
             if twice {
                 return Err(Fault::Twice(m.id.clone()));
             }
-            let own = at.files(&m.id, &said.needs, |id| files.get(id).cloned())?;
+            let own = at.files(&m, &said.needs, |id| files.get(id).cloned())?;
             let made = Made::of(said, &at, own)?;
             piney_rules::register_all(&made.rules)?;
             Ok(made)
