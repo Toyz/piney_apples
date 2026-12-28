@@ -45,7 +45,7 @@ fn table_u32(i: usize) -> u32 {
 }
 
 /// Sends a sprite's queue.
-fn send(m: &mut MenuCtrl, obj: Obj) {
+pub(crate) fn send(m: &mut MenuCtrl, obj: Obj) {
     let (packets, text) = {
         let (s, text) = sprite_mut(m, obj);
         (s.take(), text)

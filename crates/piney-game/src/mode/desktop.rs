@@ -29,6 +29,7 @@ use piney_toppage::TopPage;
 use crate::host::story::Announcements;
 use crate::host::stream::{FileList, Place as StreamPlace, StreamPlayer};
 use crate::mode::heard::{self, How};
+use crate::mode::rules_menus::RulesMenus;
 use crate::mode::{Event, Mode};
 
 /// `game.status` on the desktop.
@@ -110,6 +111,8 @@ pub(crate) struct HostState {
     /// The scripts' `overlay 3` loaded GCMN.PRG since the session last
     /// looked ([`crate::mode::Mode::take_gcmn_load`]).
     pub(crate) gcmn_loaded: bool,
+    /// Not the game's: the rules' menus and lines.
+    pub(crate) own: RulesMenus,
 }
 
 impl HostState {
@@ -793,8 +796,7 @@ impl DesktopMode {
     /// entry has it.
     pub(crate) fn screen(&self) -> (Option<piney_rules::hook::Page>, bool) {
         let Stage::Play(d) = &self.stage else { return (None, true) };
-        let plays = d.is_opening() || self.movie.is_some() || self.st.stream.is_some();
-        (d.page(), plays || d.menu().msg.window_status != 0)
+        (d.page(), busy(d) || self.movie.is_some() || self.st.stream.is_some())
     }
 
     /// Not the game's: a hook the desktop's set-up tells the rules.
@@ -831,6 +833,21 @@ impl DesktopMode {
             Stage::Gone => SaveState::fresh(),
         };
         (state, vm)
+    }
+
+    /// The field's menus run beside it, once the rules have had something.
+    #[cfg(test)]
+    pub(crate) fn rules_desk(&self) -> Option<&piney_fieldui::desk::Desk> {
+        self.st.own.desk()
+    }
+
+    /// The START button's menu and the save, once the desktop runs.
+    #[cfg(test)]
+    pub(crate) fn rules_menus(&mut self) -> Option<(&mut piney_desktop::event::dtmenu::DtMenu, &mut SaveState)> {
+        match &mut self.stage {
+            Stage::Play(d) => Some(d.rules_menus()),
+            _ => None,
+        }
     }
 
     /// Whether the setup is over and the desktop runs.
@@ -904,6 +921,11 @@ pub fn event(r: &Request) -> Option<Event> {
     }
 }
 
+/// Whether the desktop's opening has it, or someone who speaks.
+fn busy(d: &Desktop) -> bool {
+    d.is_opening() || d.menu().msg.window_status != 0
+}
+
 impl Mode for DesktopMode {
     /// The cursor blink and the staff roll's `srand` read it.
     fn set_sys_frames(&mut self, n: u32) {
@@ -967,7 +989,13 @@ impl Mode for DesktopMode {
                 if let Some(f) = self.st.stream_frame.take() {
                     break 'play f;
                 }
-                desktop.step(pad)
+                let mut frame = desktop.step(pad);
+                // The staff roll has the screen to itself.
+                if !desktop.staff_roll_running() {
+                    let shows = (desktop.frame_rate(), busy(desktop));
+                    self.st.rules_menus(desktop.rules_menus(), pad, shows, &mut frame);
+                }
+                frame
             }
             _ => self.setup_frame(pad).unwrap_or_else(|e| {
                 tracing::warn!("{e}");

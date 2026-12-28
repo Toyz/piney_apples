@@ -9,37 +9,32 @@ use std::collections::VecDeque;
 use piney_data::volume::Region;
 use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::draw::kanji::{Kt, str_width};
+use piney_desktop::draw::rows::{self, CELL, GAP, ICON, ROW, SHOWN};
 use piney_desktop::eef::from_int;
+use piney_desktop::event::dtmenu::Listed;
 use piney_rules::hook::MenuAnswered;
 use piney_rules::menu::{Added, Asked, List, Menu, Page, Row};
 use piney_rules::{HookKind, Json};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, Flow, MENU_OPTION, MenuCtrl, SE_BACK, SE_BUZZ, SE_MOVE, SE_OK};
+use crate::disp::send;
 use crate::menus::{shop, trade};
 use crate::spr::Obj;
 use crate::tables::MenuList;
-use crate::window::{SelectBox, disp_square, disp_square_sb};
+use crate::window::{SelectBox, disp_scroll_bar, disp_square, disp_square_sb, set_type};
 use crate::{icon, talk};
 
 /// The numbers such a menu goes by, past any of the game's. One that follows
 /// another takes the other number: the first closes, then it opens.
 pub const MENUS: [i16; 2] = [100, 101];
 
-/// The rows a list has room for above the help.
-const SHOWN: usize = 10;
-/// A row's height, and what an icon takes with its gap.
-const ROW: i32 = 20;
-const ICON: i32 = 18;
 /// The window's place, PERSONAL's, and its rows' first.
 const AT: (i32, i32) = (39, 96);
 const FIRST: (i32, i32) = (53, 112);
-/// The window's cells, 14 wide: the fewest, and as many as the help's.
-const CELL: i32 = 14;
+/// The window's cells: the fewest, and as many as the help's.
 const NARROWEST: i32 = 8;
 const WIDEST: i32 = 29;
-/// The least between a row's text and what stands at its right.
-const GAP: i32 = 14;
 /// The rows such a menu may have.
 const MOST: usize = 256;
 /// How wide a line of the help may be, and how many there are.
@@ -62,6 +57,8 @@ pub struct Own {
     up: Option<Up>,
     next: Option<Next>,
     added: Option<InList>,
+    /// The one that was up closes for good: whether the player went back.
+    left: Option<bool>,
 }
 
 /// A menu to come up, and the game's list it is opened from, -1 none.
@@ -159,12 +156,7 @@ fn width(x: &Ctx, line: &[u8]) -> i32 {
 
 /// The cells `rows` take across.
 fn cells<'a>(x: &Ctx, rows: impl IntoIterator<Item = &'a Row>) -> i32 {
-    let wide = |s: &str| width(x, &line(x, s));
-    let across = rows.into_iter().map(|r| {
-        let right = if r.right.is_empty() { 0 } else { GAP + wide(&r.right) };
-        wide(&r.text) + right + if r.icon.is_some() { ICON } else { 0 }
-    });
-    (across.max().unwrap_or(0) + CELL - 1) / CELL
+    rows::cells(x.texts.volume, x.fonts, &x.save.names(), rows)
 }
 
 /// A menu's handler, once a frame.
@@ -182,9 +174,10 @@ pub fn own_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         next.asked.menu.rows.truncate(MOST);
         m.own.up = Some(Up::new(next, x));
         x.req.push(Request::TargetFix(true));
-        if !speaks(m, x, true) {
-            lists(m, x);
+        if speaks(m, x, true) {
+            return Flow::Done;
         }
+        lists(m, x);
     } else if m.proccess == SPEAKS {
         if m.msg_check(x) && !speaks(m, x, false) {
             let menu = m.own.up.as_ref().map(|up| &up.asked.menu);
@@ -251,7 +244,10 @@ fn lists(m: &mut MenuCtrl, x: &mut Ctx) {
         m.change_menu_to(page);
         return;
     }
-    m.bg_status = 1;
+    // Elsewhere the START button's menu has the dim.
+    if x.in_the_world() {
+        m.bg_status = 1;
+    }
     m.exception_disp = 1;
     m.proccess = LISTS;
 }
@@ -281,6 +277,7 @@ fn answered(m: &mut MenuCtrl, x: &mut Ctx, ok: bool) -> Flow {
         m.back_to_prev(from);
         return Flow::Done;
     }
+    m.own.left = Some(!ok);
     m.close_menu(x)
 }
 
@@ -299,7 +296,8 @@ pub(crate) fn dealt(m: &MenuCtrl, x: &mut Ctx, value: &Json) {
 
 /// The rules' next menu, if one waits, in this one's place.
 fn follow(m: &mut MenuCtrl, x: &mut Ctx, from: i16) -> bool {
-    let Some(asked) = x.save.rules.take_menu() else { return false };
+    let next = if x.in_the_world() { x.save.rules.take_menu() } else { x.save.rules.take_list() };
+    let Some(asked) = next else { return false };
     m.own.next = Some(Next { asked, from });
     m.menu_next = if m.menu == MENUS[0] { MENUS[1] } else { MENUS[0] };
     m.menu_status = 3;
@@ -327,9 +325,15 @@ impl MenuCtrl {
     /// A rule's menu asked for, the game having none up.
     pub(crate) fn ask_own(&mut self, asked: Asked) {
         self.own.next = Some(Next { asked, from: -1 });
+        self.own.left = None;
         self.open_req = MENUS[0];
         self.mode = 0;
         self.first_time = 1;
+    }
+
+    /// Whether the player went back, once the last of the rules' menus closes.
+    pub(crate) fn own_left(&self) -> Option<bool> {
+        self.own.left
     }
 }
 
@@ -546,6 +550,36 @@ pub(crate) fn list_help(m: &mut MenuCtrl, x: &mut Ctx) -> bool {
     let Some(help) = m.added_row().map(|r| r.row.help.clone()) else { return false };
     say(m, x, &help);
     true
+}
+
+/// The rules' rows in the START button's list, over the window the stage has
+/// for it, and the bar at its side where it does not show them all.
+pub(crate) fn listed(m: &mut MenuCtrl, x: &mut Ctx, l: &Listed) {
+    let [left, first] = l.at;
+    let kept = std::mem::replace(&mut m.kanji_alpha, l.alpha.into());
+    for (n, added) in (l.above..).zip(l.rows).filter(|(n, _)| (l.top..l.top + l.shown).contains(n)) {
+        draw(m, x, &added.row, first + ROW * (n - l.top), [left, left + l.cells * CELL]);
+    }
+    m.kanji_alpha = kept;
+    if l.shown < l.all {
+        (m.win.dx, m.win.dy) = (from_int(left - CELL), from_int(first - 16));
+        // As the last bar leaves it, its cells are a bar's.
+        set_type(&mut m.win, 1);
+        m.win.set_colour(COL_TEXT);
+        m.win.set_alpha(l.alpha.into());
+        // Its frame is a cell wider than its rows.
+        disp_scroll_bar(&mut m.win, l.cells + 1, l.shown, l.top, l.all);
+        send(m, Obj::MenuWindow);
+    }
+}
+
+/// The help of the one under the cursor, which may have `moved` there.
+pub(crate) fn listed_help(m: &mut MenuCtrl, x: &mut Ctx, l: &Listed, moved: bool) {
+    let Some(on) = l.on else { return };
+    if moved {
+        help_again(m);
+    }
+    say(m, x, &l.rows[on].row.help);
 }
 
 #[cfg(test)]

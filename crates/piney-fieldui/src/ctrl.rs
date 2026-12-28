@@ -256,6 +256,12 @@ impl Ctx<'_> {
         id.clamp(0, self.texts.volume.characters() as i32 - 1) as usize
     }
 
+    /// Not the game's: whether this is The World's menu, or a rule's on the
+    /// desktop ([`crate::desk`]).
+    pub fn in_the_world(&self) -> bool {
+        self.world.game.status != 0
+    }
+
     pub fn se(&mut self, n: i32) {
         self.req.push(Request::Se(n));
     }

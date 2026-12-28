@@ -13,6 +13,7 @@
 pub mod book;
 pub mod chat_msg;
 pub mod ctrl;
+pub mod desk;
 pub mod dfcomp;
 pub mod disp;
 pub mod flute;

@@ -68,7 +68,7 @@ Places and sizes may be fractions; they are taken to the nearest whole.
 | | |
 | --- | --- |
 | `stage` | where the game is: `"Area"` in The World, `"Desktop"`, `"TopPage"` for The World's title page, where one logs in, and `"Title"` |
-| `page` | what is open on the desktop, `"Mailer"`, `"News"`, `"Accessory"`, `"Audio"` or `"Data"`, on the title page `"Board"`, and on both `"System"` for the menu of the START button. Nothing when none is, and in The World |
+| `page` | what is open on the desktop, `"Mailer"`, `"News"`, `"Accessory"`, `"Audio"` or `"Data"`, on the title page `"Board"`, and on both `"System"` for the menu of the START button and a mod's own menus. Nothing when none is, and in The World |
 | `at` | the place, as `arrived` has it. Nothing outside The World |
 | `margin` | how far the picture goes on past each side, 0 on a 4:3 screen |
 | `scale` | how large the player has the game's display (**HUD size**), in per cent |

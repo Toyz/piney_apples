@@ -455,6 +455,7 @@ impl Desktop {
             2 if self.data.save_sys.running => self.data.save_task(&self.save),
             _ => {}
         }
+        self.menu.let_rules(!self.is_opening() && self.phase != Phase::Left);
         {
             let names = self.save.names();
             let mut x = MenuCtx {
@@ -571,6 +572,12 @@ impl Desktop {
     /// The menu task, for inspection.
     pub fn menu(&self) -> &DtMenu {
         &self.menu
+    }
+
+    /// Not the game's: the menu task and the save, for the rules' menus that the
+    /// runtime runs beside it.
+    pub fn rules_menus(&mut self) -> (&mut DtMenu, &mut SaveState) {
+        (&mut self.menu, &mut self.save)
     }
 
     /// The desktop task's pass (`ccThDesktop` between breaths).

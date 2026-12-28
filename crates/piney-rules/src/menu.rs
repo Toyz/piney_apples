@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::book::Json;
 use crate::hook::{Carried, Ware};
 
-/// A list for the player to choose from, the world standing still under it.
+/// A list for the player to choose from, all else standing still under it.
 /// With no rows it is its text alone, until OK. [`crate::hook::MenuOpened`]
 /// may give it more as it comes up.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,6 +116,8 @@ pub enum List {
     Personal,
     /// OPTION.
     Options,
+    /// The START button's, on the desktop and The World's title page.
+    System,
 }
 
 impl List {
@@ -124,6 +126,7 @@ impl List {
         match self {
             List::Personal => "Personal",
             List::Options => "Options",
+            List::System => "System",
         }
     }
 }

@@ -11,6 +11,7 @@ pub mod gameover;
 pub(crate) mod heard;
 pub mod launcher;
 pub mod loose;
+mod rules_menus;
 pub mod start;
 pub mod toppage;
 pub mod world;

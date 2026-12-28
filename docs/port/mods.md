@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847
 ---
 
 # Mods
@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-one more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-two more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -82,7 +82,8 @@ reads them), **Desk card** (how far Kite has come, drawn on the desktop:
 [screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
 both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Supplies**
-(a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
+(a shop in PERSONAL: a mod's own menus), **Travel notes** (the areas one has been to, out of
+the START button's menu on the desktop: [menus.md](menus.md#on-the-desktop)), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Guardian** (a foe of its own before a dungeon's
 statue, which stays shut until it falls:
 [encounters.md](encounters.md#what-waits-at-the-statue)), **Scout** (someone in Mac Anu who asks for
@@ -303,7 +304,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
 | `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
-| `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"` or the name of the menu, of which no other mod is told; `at`, the place |
+| `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, the START button's menu on the desktop or the title page, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"`, `"System"` or the name of the menu, of which no other mod is told; `at`, the place, nothing outside The World |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
@@ -434,7 +435,7 @@ the log says so.
 | `clear_scenery(which, gone)` | anywhere | these of the game's things standing in a field, one number of `scenery` or a list of them, are gone with their walls, or with `false` back; until the field is left ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
 | `stop_sound(name)` | anywhere | the recording of this name is not heard any more |
 | `show_button(button, how)` | anywhere | wherever the game shows this button of the pad, `"Cross"`, `"Circle"`, `"Square"`, `"Triangle"`, `"L1"`, `"R1"`, `"L2"` or `"R2"`, it is shown so from here on: `{ key = true }` as the key the player has for it, `{ text = "Act" }`, a picture, or `{}` for the game's own ([buttons.md](buttons.md)) |
-| `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, and one written before that waits; the last five are kept |
+| `note(text)` | anywhere | a line at the right of the screen, below the map, for four seconds; a long text goes on in the next, five at most. It shows in The World, on the desktop and on the title page; under a menu and in a scene of the story it waits, and the last five are kept |
 | `note_icon(picture, text)` | anywhere | the same, with a picture before it, named as `icon`'s |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |

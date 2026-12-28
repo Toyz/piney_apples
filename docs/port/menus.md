@@ -2,16 +2,17 @@
 title: A mod's own menus
 status: solid
 volumes: all
-covers: piney_rules::menu (Menu, Row, Asked, Added, List), piney_rules::hook (MenuOpened, MenuAnswered), the actions Menu and AddRow, piney_rules::Book (take_menu, rows, answer), piney_mods::menus (menu, add_row), piney_fieldui::menus::own, AreaMode::rules_menu, mods/supplies
-worklog: 809, 819
+covers: piney_rules::menu (Menu, Row, Asked, Added, List), piney_rules::hook (MenuOpened, MenuAnswered), the actions Menu and AddRow, piney_rules::Book (take_menu, take_list, rows, answer), piney_mods::menus (menu, add_row), piney_fieldui::menus::own, piney_fieldui::desk, piney_desktop::event::dtmenu::own, AreaMode::rules_menu, HostState::rules_menus, mods/supplies, mods/travel-notes
+worklog: 809, 819, 847
 ---
 
 # A mod's own menus
 
 Not the game's. A [mod](mods.md) can ask the player something: a list opens in the
 game's window with the game's cursor and sounds, the world stands still under it,
-and the answer comes back to the script. It can put rows of its own in PERSONAL and
-OPTION, so that the player finds what it does.
+and the answer comes back to the script. It can put rows of its own in PERSONAL, in
+OPTION and in the START button's menu on the desktop, so that the player finds what it
+does.
 
 ## A question
 
@@ -32,9 +33,9 @@ end
 ```
 
 `menu{ }` may be called at any hook. The menu comes up as soon as the player could
-open PERSONAL: not in a scene of the story, not over another menu, and on the desktop
-not before they are back in The World. Until then it waits, and up to eight can wait. One
-of the same `name` takes the place of the one that waits.
+open PERSONAL, or on the desktop and the title page of The World the START button's menu:
+not in a scene of the story and not over another menu. Until then it waits, and up to
+eight can wait. One of the same `name` takes the place of the one that waits.
 
 ## `menu{ }`
 
@@ -51,7 +52,8 @@ One table:
 | `select` | the first row. The `value` of the row the cursor begins on |
 
 For goods and prices in place of rows there are `shop{ }` and `trade{ }`, the game's own
-pages for it: [counters.md](counters.md).
+pages for it: [counters.md](counters.md). These two wait for The World, wherever they are
+asked for.
 
 A row is a text, or a table where it is more:
 
@@ -72,7 +74,8 @@ letters are all of one width.
 ## The answer
 
 `menu_answered` is told **to the mod that asked** and to no other: `menu`, the name;
-`value`, the chosen row's, or nothing when the player went back; and `at`, the place.
+`value`, the chosen row's, or nothing when the player went back; and `at`, the place, or
+nothing outside The World.
 
 A `menu{ }` called there opens in place of the one that was up, so a list can lead to
 another, or come back after something was bought with the cursor where it was
@@ -127,6 +130,28 @@ when the player does, as the game's pages do; with none opened, the list closes.
 
 [mods/supplies](../../mods/supplies) is a whole one.
 
+## On the desktop
+
+The same goes for the menu of the START button, on the desktop and on the title page of
+The World: its name is `"System"`, and `at` is nothing there.
+
+```lua
+function menu_opened(e)
+    if e.menu == "System" then
+        add_row({ text = "Travel notes", help = "The areas you have been to." })
+    end
+end
+```
+
+The game's list has no more rows than fit, so with the mods' it shows ten and scrolls,
+and it is as wide as the widest. The help stands in a window at the foot of the screen;
+the game's own rows have none there. A menu that a row opens goes back to the list when the
+player does, and one asked for at `desktop_entered` comes up as soon as the desktop has
+begun.
+
+[mods/travel-notes](../../mods/travel-notes) keeps the areas the player has been to
+and has them listed there.
+
 ## For the port
 
 A menu of a mod's own is menu 100 or 101 of `ccMenuCtrl`, past the game's 92:
@@ -134,6 +159,12 @@ A menu of a mod's own is menu 100 or 101 of `ccMenuCtrl`, past the game's 92:
 other number, so that the first fades out before it comes. No list of the game's is
 touched by it. The rows in PERSONAL and OPTION lengthen that list until it next comes up.
 What waits, what is up and where its cursor is are in the save states.
+
+The desktop's program and the title page's have no such menus, only `ccDtMenu`. There
+these are drawn and handled by the same code, on a `ccMenuCtrl` of the port's own
+(`piney_fieldui::desk::Desk`) that runs beside the page at The World's 30 a second, and
+is made when it is first needed. `ccDtMenu` is in a menu 14 meanwhile, one past its own,
+in which the page rests as it does under the START button's list.
 
 A rule of the port's own does the same with `Action::Menu` and `Action::AddRow`
 ([rules.md](rules.md)).

@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use piney_data::area::AreaTables;
 use piney_data::save::{SaveData, bag, by_id, offset};
-use piney_data::store::has_tables;
+use piney_data::store::{Table, has_tables};
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::harm::{Fighter, Side};
 use piney_rules::hook::{
@@ -116,6 +117,7 @@ fn examples() {
                 "straw-hats",
                 "supplies",
                 "tougher-foes",
+                "travel-notes",
                 "white-devil",
                 "woodcutter",
                 "wooden-swords"
@@ -305,6 +307,57 @@ fn desk_card_keeps_to_the_bare_desktop() {
         let Action::Show(card) = &all[0] else { panic!("{:?}", all[0]) };
         assert_eq!(card.at, [left, 24]);
     }
+}
+
+/// Areas are kept with the last one first and each once, and the START button's
+/// menu leads to them; a crossed out one is gone, and an empty list has no row.
+#[test]
+fn travel_notes_are_read_on_the_desktop() {
+    examples();
+    if !has_tables(Volume::Inf) {
+        return;
+    }
+    let (mut b, mut save) = (book("travel_notes", &["keep 5".into()]), SaveData::new());
+    let area = |n: i32| AreaKey { server: 1, words: [n, 24, 31], field: 0 };
+    let come = |b: &mut Book, save: &mut SaveData, n, from| {
+        let hook = Hook::Arrived(Arrived { at: Place::Field { area: area(n) }, from, hidden: vec![], bag: vec![] });
+        assert_eq!(b.hook(Volume::Inf, &hook, save), []);
+    };
+    assert!(b.rows(Volume::Inf, List::System, None, &mut save).is_empty());
+    for n in [10, 11, 12, 13, 14, 15, 11] {
+        come(&mut b, &mut save, n, None);
+    }
+    come(&mut b, &mut save, 11, Some(Place::Floor { area: area(11), dungeon: 0, floor: 0 }));
+
+    let answer = |b: &mut Book, save: &mut SaveData, menu: &str, value: Value| {
+        let hook = MenuAnswered { menu: menu.into(), value, at: None };
+        b.answer(Volume::Inf, "travel_notes", hook, save);
+        b.take_list().map(|a| a.menu)
+    };
+    let row = b.rows(Volume::Inf, List::System, None, &mut save).remove(0).row;
+    let first = answer(&mut b, &mut save, "System", row.value.get()).unwrap();
+    let word = |n| AreaTables::of(Volume::Inf).words.iter().find(|w| w.id == n).unwrap().text;
+    let rows: Vec<_> = first.rows.iter().map(|r| (r.text.split(' ').next().unwrap(), &r.right[..])).collect();
+    let words = [11, 15, 14, 13, 12].map(|n| word(n).split(' ').next().unwrap());
+    assert_eq!(rows, words.map(|w| (w, "Theta")));
+    assert!(first.rows[0].help.contains("2 times") && first.rows[1].help.contains("once"));
+
+    // The second one is asked about and crossed out: the cursor stays there.
+    let sure = answer(&mut b, &mut save, "notes", first.rows[1].value.get()).unwrap();
+    assert!(sure.text.starts_with(word(15)) && sure.rows.len() == 2, "{sure:?}");
+    let kept = answer(&mut b, &mut save, "forget", sure.rows[0].value.get()).unwrap();
+    assert_eq!((kept.rows.len(), kept.select.get()), (5, json!(2)));
+    let mut list = answer(&mut b, &mut save, "forget", sure.rows[1].value.get()).unwrap();
+    assert_eq!((list.rows.len(), list.select.get()), (4, json!(2)));
+    assert_eq!(list.rows[1].text, first.rows[2].text);
+    assert!(answer(&mut b, &mut save, "notes", Value::Null).is_none());
+    while !list.rows.is_empty() {
+        let sure = answer(&mut b, &mut save, "notes", json!(1)).unwrap();
+        let Some(next) = answer(&mut b, &mut save, "forget", sure.rows[1].value.get()) else { break };
+        assert_eq!(next.rows.len() + 1, list.rows.len());
+        list = next;
+    }
+    assert!(b.rows(Volume::Inf, List::System, None, &mut save).is_empty());
 }
 
 /// What stands of the harm is what the settings say, and is said again as a

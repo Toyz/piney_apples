@@ -111,13 +111,25 @@ impl TopPageMode {
         let Some(p) = &self.page else { return (None, true) };
         let mode = p.control().mode;
         let page = if p.menu().is_open() { Some(Page::System) } else { (mode == MODE_BBS).then_some(Page::Board) };
-        (page, mode == MODE_ENTER || self.st.stream.is_some() || p.menu().msg.window_status != 0)
+        (page, busy(p) || self.st.stream.is_some())
     }
 
     /// The page, while there is one.
     #[cfg(test)]
     pub(crate) fn page(&self) -> Option<&TopPage> {
         self.page.as_deref()
+    }
+
+    /// The field's menus run beside it, once the rules have had something.
+    #[cfg(test)]
+    pub(crate) fn rules_desk(&self) -> Option<&piney_fieldui::desk::Desk> {
+        self.st.own.desk()
+    }
+
+    /// The START button's menu and the save, once there is the page.
+    #[cfg(test)]
+    pub(crate) fn rules_menus(&mut self) -> Option<(&mut piney_desktop::event::dtmenu::DtMenu, &mut SaveState)> {
+        self.page.as_deref_mut().map(TopPage::rules_menus)
     }
 
     /// Whether the scripts play a stream over the board.
@@ -159,6 +171,11 @@ impl TopPageMode {
     }
 }
 
+/// Whether the page is still coming, or someone speaks.
+fn busy(p: &TopPage) -> bool {
+    p.control().mode == MODE_ENTER || p.menu().msg.window_status != 0
+}
+
 impl Mode for TopPageMode {
     /// `ccSetupToppage` returned to the mother task, its
     /// `ccEnableThEvent(4)` made.
@@ -189,7 +206,12 @@ impl Mode for TopPageMode {
         }
         let frame = match self.st.stream_frame.take() {
             Some(f) => f,
-            None => page.step(pad),
+            None => {
+                let mut frame = page.step(pad);
+                let shows = (page.frame_rate(), busy(page));
+                self.st.rules_menus(page.rules_menus(), pad, shows, &mut frame);
+                frame
+            }
         };
         self.flush();
         frame

@@ -20,7 +20,7 @@ use crate::harm::Share;
 use crate::haven::Beside;
 use crate::hook::{Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
-use crate::menu::{Added, Asked, List, Row};
+use crate::menu::{Added, Asked, List, Page, Row};
 use crate::put::{Circle, Errand, Met, Point, Put, Stand};
 use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
@@ -517,6 +517,18 @@ impl Book {
         self.menus.pop_front()
     }
 
+    /// Whether one of them needs no more than a window: the pages for goods are
+    /// The World's.
+    pub fn has_list(&self) -> bool {
+        self.menus.iter().any(|m| m.menu.page == Page::Rows)
+    }
+
+    /// The next of those.
+    pub fn take_list(&mut self) -> Option<Asked> {
+        let at = self.menus.iter().position(|m| m.menu.page == Page::Rows)?;
+        self.menus.remove(at)
+    }
+
     /// A menu that waits to come up, in the place of its rule's other of its
     /// name.
     pub fn ask(&mut self, asked: Asked) {
@@ -563,6 +575,11 @@ impl Book {
         for a in self.told(whose, volume, hook, save) {
             tracing::warn!("{a:?} is not taken at {:?}", hook.kind());
         }
+    }
+
+    /// Whether a line of theirs waits to be shown.
+    pub fn has_notes(&self) -> bool {
+        !self.notes.is_empty()
     }
 
     /// The lines the rules have written since the last call, oldest first.
@@ -876,6 +893,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::action::{Breakable, Order};
     use crate::hook::{DesktopEntered, GameStarted};
+    use crate::menu::Menu;
     use crate::{Kind, Manifest, Setting};
 
     /// A rule of the tests' own: at each desktop entry it counts (saved)
@@ -972,6 +990,19 @@ pub(crate) mod tests {
         // A new game forgets it all; the switches stay.
         book.new_game();
         assert!(book.kept().is_empty() && book.config().is_on(&TOY));
+    }
+
+    /// Outside The World a page of goods waits, and what is behind it does not.
+    #[test]
+    fn goods_wait_for_the_world() {
+        let mut book = Book::default();
+        for (name, page) in [("shop", Page::Shop(Vec::new())), ("list", Page::Rows), ("more", Page::Rows)] {
+            let menu = Menu { name: name.into(), page, ..Menu::default() };
+            book.ask(Asked { by: "toy_book".into(), menu });
+        }
+        let lists: Vec<_> = std::iter::from_fn(|| book.take_list()).map(|a| a.menu.name).collect();
+        assert_eq!((&lists[..], book.has_list()), (&["list".into(), "more".into()][..], false));
+        assert_eq!(book.take_menu().map(|a| a.menu.name).as_deref(), Some("shop"));
     }
 
     #[test]

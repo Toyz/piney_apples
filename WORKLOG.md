@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-846 entries: audio 67, battle 218, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 107, test 335, tooling 115, ui 198, video 21, volumes 170, world 253. 261 entries still have open questions - [listed below](#still-open).
+847 entries: audio 67, battle 218, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 108, test 335, tooling 115, ui 199, video 21, volumes 170, world 253. 261 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -858,9 +858,11 @@ The [reference](docs/README.md) says what is true now.
 | 844 | [Letters of a mod's own, and the text drawn sharper](worklog/0844-letters-of-a-mod-s-own-and-the-text-drawn-sharper.md) | 2026-12-28 | render, ui |
 | 845 | [A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) | 2026-12-28 | battle, script |
 | 846 | [A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) | 2026-12-28 | script, ui |
+| 847 | [A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) | 2026-12-28 | script, ui |
 
 ## Still open
 
+- [847. A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) - whether anybody wants a shop on the desktop, which has none of the game's to go by.
 - [846. A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) - whether scripts want to move or hide parts of the desktop's own pages, as they can those of The World's display.
 - [845. A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) - whether a player wants to decide over a single blow before it lands, as for a critical hit of a mod's own, which this...
 - [844. Letters of a mod's own, and the text drawn sharper](worklog/0844-letters-of-a-mod-s-own-and-the-text-drawn-sharper.md) (2 questions) - how it looks on a player's screen with a whole set of letters drawn for it: ours was made from a font by a script
@@ -884,7 +886,6 @@ The [reference](docs/README.md) says what is true now.
 - [819. The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) - whether players want a mod's shop to buy from Kite as well, which the game's Sell page would do
 - [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
 - [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.
-- [809. Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) - whether players want such a menu on the desktop too, where none comes up now
 - [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured
 - [804. Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) - whether players want the hum of a map's object with the ambience
 - [803. The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) - which render scale the player of #110 has, and whether the prompt is smooth for them now

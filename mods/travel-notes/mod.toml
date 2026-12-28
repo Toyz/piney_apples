@@ -1,0 +1,17 @@
+api = 1
+name = "Travel notes"
+version = "1.0"
+author = "piney apples"
+about = "The areas Kite has been to, read on the desktop: a mod's own row and menus in the START button's menu."
+
+[[rule]]
+id = "travel_notes"
+name = "Travel notes"
+about = "The areas Kite has been to, in the START button's menu on the desktop"
+script = "notes.lua"
+
+[[rule.setting]]
+name = "keep"
+label = "Areas"
+help = "How many are kept, the last ones."
+number = { default = 20, from = 5, to = 100, step = 5 }
