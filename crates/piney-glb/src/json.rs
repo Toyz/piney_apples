@@ -77,6 +77,15 @@ pub struct Material {
     pub pbr_metallic_roughness: Surface,
     pub alpha_mode: Option<String>,
     pub alpha_cutoff: Option<f32>,
+    pub extensions: MaterialExtensions,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct MaterialExtensions {
+    /// There, and with nothing in it, where no light falls on the material.
+    #[serde(rename = "KHR_materials_unlit")]
+    pub unlit: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(Default, Deserialize)]

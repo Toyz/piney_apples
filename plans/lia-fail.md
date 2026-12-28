@@ -22,11 +22,15 @@ One worklog entry a step.
 2. **The disc's pictures on a mod's model.** A material that names a picture of the game's is
    drawn with it, so that a new wall is of the same stone as the old one and no picture is
    handed on.
-3. **Keywords of a mod's own.** The words are a table and the save has room for 480, the disc
+3. **Light painted on it.** The towns' houses are not lit: their light is painted at the
+   corners (128 is the picture as it is; Mac Anu's are 66 on average, Dun Loireag's 94, Carmina
+   Gadelica's 58, and what stands in Lia Fail 119). A new house that is lit as a person is looks
+   wrong beside them, so a mod's can be painted too.
+4. **Keywords of a mod's own.** The words are a table and the save has room for 480, the disc
    uses 305. What is missing: a check that the gate, the record and the mail with an address
    take such a word, a rule for two mods with the same number, and what a save does when the
    mod is gone.
-4. **The city.** A whole town made in Blender on and round what is there, in its style, not a
+5. **The city.** A whole town made in Blender on and round what is there, in its style, not a
    few stalls. First all of it in plain blocks, walked through and shown to the user, and only
    then in detail, a quarter at a time:
    - the **plaza**: weapon, item and magic shop, Elf's Haven and the Recorder round the gate;
@@ -43,7 +47,7 @@ One worklog entry a step.
    craters, painted by us in the colours of the disc's picture (dark above, black bands with
    glowing edges, pale where it is lit from below), farther off and larger, so that it is as
    big from the plaza as the card is.
-5. **How it opens.** After the end a mail from CC Corp: the server is stabilized, its Root Town
+6. **How it opens.** After the end a mail from CC Corp: the server is stabilized, its Root Town
    is open again. From then on the gates list it. With the setting "always" it is open at once.
 
 ## What the city is made of

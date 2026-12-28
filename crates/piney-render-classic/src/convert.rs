@@ -281,7 +281,11 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
                 for (dir, col) in l.dirs.iter().zip(&l.colours) {
                     c += Vec3::from(*col) * 0.5 * Vec3::from(*dir).dot(n).max(0.0);
                 }
-                let c = (c * 128.0).min(Vec3::splat(128.0));
+                let mut c = (c * 128.0).min(Vec3::splat(128.0));
+                // Not the game's, which has one or the other: a mod's own.
+                if let Some(&[r, g, b, _]) = mm.colours.get(i).filter(|_| mm.fine) {
+                    c *= Vec3::new(r.into(), g.into(), b.into()) / 128.0;
+                }
                 [c.x, c.y, c.z, (128.0 * t).trunc()]
             }
             None => match colours_edited.unwrap_or(&mm.colours).get(i) {

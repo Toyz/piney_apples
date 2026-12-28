@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Cursor;
+use std::sync::Arc;
 
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3, Vec4};
 use piney_data::ccs::Ccs;
@@ -14,7 +15,7 @@ use piney_data::texture::{Clut, Texture, flip_rows};
 use piney_glb as glb;
 
 use crate::assets::{File, Image};
-use crate::figure::{Bone, Piece, TEX_FLAG_CLAMP};
+use crate::figure::{Bone, Piece, TEX_FLAG_CLAMP, Worn, take_texture};
 use crate::rest::{rest, turn_of};
 use crate::{Figure, Likeness};
 
@@ -36,8 +37,9 @@ fn along() -> Mat3 {
 
 impl Figure {
     /// `shape`, called `name`, its pictures where the game's model changes its
-    /// own: those named here, and each that is called as the game's is.
-    pub fn of(name: &str, shape: &glb::Shape, pictures: &[Likeness]) -> Result<Figure, String> {
+    /// own: those named here, and each that is called as the game's is. The
+    /// materials of `worn` are drawn with the disc's.
+    pub fn of(name: &str, shape: &glb::Shape, pictures: &[Likeness], worn: &[Worn]) -> Result<Figure, String> {
         if shape.bones.len() > usize::from(u8::MAX) + 1 {
             return Err(format!("it has {} bones, and 256 are the most", shape.bones.len()));
         }
@@ -54,7 +56,7 @@ impl Figure {
             on: b.on,
             place: b.on.map_or(*r, |on| rest[on].inverse() * *r),
         });
-        let (mut file, looks) = with_pictures(shape)?;
+        let (mut file, looks) = with_pictures(shape, worn)?;
         let model = file.ccs.add_object(&format!("MDL_{name}"));
         let from: Vec<Mat4> = rest.iter().map(Mat4::inverse).collect();
         let meshes = shape.meshes.iter().map(|m| Placed::of(m, &from, to_game)).collect::<Result<Vec<_>, _>>()?;
@@ -62,7 +64,13 @@ impl Figure {
         // What a stored whole number stands for: the furthest is the largest.
         let scale = far * 4096.0 / 32767.0;
         let kind = if shape.bones.is_empty() { Kind::Rigid } else { Kind::Skin };
-        let mmats = shape.meshes.iter().zip(&meshes).map(|(m, p)| p.mmat(m, kind, scale, &looks.materials));
+        // One in a colour alone may have a UV map with anything in it.
+        let plain = |m: &glb::Mesh| {
+            let material = m.material.and_then(|at| shape.materials.get(at));
+            material.is_none_or(|of| of.picture.is_none() && !worn.iter().any(|w| w.material == of.name))
+        };
+        let mmats = shape.meshes.iter().zip(&meshes);
+        let mmats = mmats.map(|(m, p)| p.mmat(m, Laid::of(m, plain(m))?, (kind, scale), &looks.materials));
         let mmats = mmats.collect::<Result<Vec<_>, _>>()?;
         let mtype = if kind == Kind::Skin { 4 } else { 0 };
         let whole = Model { offset: 0, end: 0, object: model, scale, mtype, flag: 0, zoffs: 0, mmats };
@@ -78,15 +86,31 @@ impl Figure {
             alike.entry(whole_name(&p.name).to_string()).or_insert(texture);
         }
         let (bones, nodes) = (bones.collect(), shape.bones.len());
-        let piece = Piece::of(&file, model, None);
-        Ok(Figure::made(name, file, bones, nodes, vec![piece], alike, true))
+        let of = |mesh: usize| shape.materials.get(shape.meshes[mesh].material?);
+        let pieces = Piece::own(&file, model, |mesh| of(mesh).is_some_and(unlit));
+        Ok(Figure::made(name, file, bones, nodes, pieces, alike, true))
     }
 }
 
-/// A bone's name without the `.001` Blender gives the second of a name.
+/// A name without the `.001` Blender gives the second of it.
 fn whole_name(name: &str) -> &str {
     let number = |n: &str| n.len() == 3 && n.bytes().all(|b| b.is_ascii_digit());
     name.rsplit_once('.').filter(|(_, n)| number(n)).map_or(name, |(name, _)| name)
+}
+
+/// The file and the picture of the disc's the material called `name` is drawn
+/// with, if it says so: `town02+TEX_sr2obj_3`, and other words after it.
+pub fn disc_picture(name: &str) -> Option<(&str, &str)> {
+    let words = whole_name(name).split_whitespace();
+    words
+        .filter_map(|word| word.split_once('+'))
+        .find(|(file, picture)| !file.is_empty() && picture.starts_with("TEX_"))
+}
+
+/// Whether no light falls on `m`: its file says so, or its name has the word
+/// `Unlit`, since Blender writes no material as such a one with its picture.
+fn unlit(m: &glb::Material) -> bool {
+    m.unlit || m.name.split(|c: char| !c.is_alphanumeric()).any(|word| word.eq_ignore_ascii_case("unlit"))
 }
 
 fn picture_of(file: &File, texture: u32) -> String {
@@ -122,10 +146,9 @@ impl Placed {
         Ok(Placed { places })
     }
 
-    fn mmat(&self, m: &glb::Mesh, kind: Kind, scale: f32, materials: &[u32]) -> Result<Mmat, String> {
+    fn mmat(&self, m: &glb::Mesh, laid: Laid, (kind, scale): (Kind, f32), materials: &[u32]) -> Result<Mmat, String> {
         let mut mm = Mmat::new(kind);
         mm.material = m.material.and_then(|m| materials.get(m)).copied();
-        let laid = Laid::of(m)?;
         (mm.fine, mm.uvs, mm.triangles) = (true, laid.sts, laid.triangles);
         let places = laid.vertices.iter().map(|&i| &self.places[i]);
         let place = |p: Vec3| (p * 4096.0 / scale).round().to_array().map(|c| c as i16);
@@ -140,6 +163,7 @@ impl Placed {
             mm.skin = places.map(|on| on.iter().map(entry).collect()).collect();
         } else {
             (mm.positions, mm.normals) = places.flatten().map(|p| (place(p.1), normal(p.2))).unzip();
+            mm.colours = laid.vertices.iter().filter_map(|&i| m.colours.get(i)).map(|&c| kept_colour(c)).collect();
         }
         Ok(mm)
     }
@@ -155,8 +179,9 @@ struct Laid {
 }
 
 impl Laid {
-    fn of(m: &glb::Mesh) -> Result<Laid, String> {
-        let up = |i: usize| Vec2::new(m.vertices[i].st[0], 1.0 - m.vertices[i].st[1]);
+    /// Of `m`, which is `plain` where it has no picture.
+    fn of(m: &glb::Mesh, plain: bool) -> Result<Laid, String> {
+        let up = |i: usize| if plain { Vec2::ZERO } else { Vec2::new(m.vertices[i].st[0], 1.0 - m.vertices[i].st[1]) };
         // What moves the middle of these to within half a repeat of 0.
         let middle = |all: &mut dyn Iterator<Item = usize>| {
             let of = all.map(up).map(|st| (st, st)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)));
@@ -207,8 +232,9 @@ struct Looks {
     pictures: Vec<u32>,
 }
 
-/// A file with the materials of `shape` and its pictures and nothing else.
-fn with_pictures(shape: &glb::Shape) -> Result<(File, Looks), String> {
+/// A file with the materials of `shape` and its pictures, those that are
+/// `worn` with the disc's, and nothing else.
+fn with_pictures(shape: &glb::Shape, worn: &[Worn]) -> Result<(File, Looks), String> {
     let mut file = File {
         ccs: Ccs::empty(),
         scene: Scene::default(),
@@ -223,7 +249,21 @@ fn with_pictures(shape: &glb::Shape) -> Result<(File, Looks), String> {
     let read = |p: &glb::Picture| read(p).map_err(|e| format!("the picture {}: {e}", p.name));
     let pictures = shape.pictures.iter().map(read).collect::<Result<Vec<_>, _>>()?;
     let mut looks = Looks { materials: Vec::new(), pictures: vec![0; pictures.len()] };
+    let mut taken: HashMap<(&str, *const File), u32> = HashMap::new();
     for m in &shape.materials {
+        if let Some(Worn { picture, file: from, .. }) = worn.iter().find(|w| w.material == m.name) {
+            let key = (picture.as_str(), Arc::as_ptr(from));
+            let there = taken.get(&key).copied();
+            match there.map_or_else(|| take_texture(&mut file, Some(from), picture), Ok) {
+                Ok(texture) => {
+                    taken.insert(key, texture);
+                    looks.materials.push(add_material(&mut file, m, texture));
+                    continue;
+                }
+                // It is drawn as it looks without.
+                Err(why) => tracing::warn!("the material {}: {why}", m.name),
+            }
+        }
         let name = m.picture.map_or(&m.name, |p| &shape.pictures[p].name);
         // The least the alpha may be, 128 all of it, as the game's are.
         let aref = match m.alpha {
@@ -236,10 +276,7 @@ fn with_pictures(shape: &glb::Shape) -> Result<(File, Looks), String> {
         if let Some(first) = m.picture.map(|p| &mut looks.pictures[p]).filter(|t| **t == 0) {
             *first = texture;
         }
-        let material = file.ccs.add_object(&format!("MAT_{}", m.name));
-        let transparency = if m.alpha == glb::Alpha::Unused { 1.0 } else { m.colour.w };
-        file.scene.materials.insert(material, Material { texture, transparency, crop_u: 0, crop_v: 0 });
-        looks.materials.push(material);
+        looks.materials.push(add_material(&mut file, m, texture));
     }
     // One no material has may be changed to.
     for (i, p) in shape.pictures.iter().enumerate().filter(|(i, _)| looks.pictures[*i] == 0).collect::<Vec<_>>() {
@@ -248,6 +285,14 @@ fn with_pictures(shape: &glb::Shape) -> Result<(File, Looks), String> {
         looks.pictures[i] = add_texture(&mut file, &p.name, Image { width, height, levels: 1, rgba }, 1, false);
     }
     Ok((file, looks))
+}
+
+/// `m` into `file` with `texture`: which it is.
+fn add_material(file: &mut File, m: &glb::Material, texture: u32) -> u32 {
+    let material = file.ccs.add_object(&format!("MAT_{}", m.name));
+    let transparency = if m.alpha == glb::Alpha::Unused { 1.0 } else { m.colour.w };
+    file.scene.materials.insert(material, Material { texture, transparency, crop_u: 0, crop_v: 0 });
+    material
 }
 
 /// `image` into `file` as a texture called `name`: which it is.
@@ -281,8 +326,27 @@ fn painted(m: &glb::Material, image: Option<&(u32, u32, Vec<u8>)>) -> Image {
 /// A material's colour as it is seen: glTF has it by the light it gives, its
 /// pictures and the game's textures as a screen shows them.
 fn shown(colour: Vec4) -> [f32; 3] {
-    let curve = |c: f32| if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
     colour.truncate().clamp(Vec3::ZERO, Vec3::ONE).map(curve).to_array()
+}
+
+/// The light `c` as a screen shows it, 1 for 1, and back.
+fn curve(c: f32) -> f32 {
+    if c <= 0.003_130_8 { c.max(0.0) * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+}
+
+fn uncurved(c: f32) -> f32 {
+    if c <= 0.040_45 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+}
+
+/// A corner's colour as the game keeps one, 128 for 1.
+fn kept_colour(c: Vec4) -> [u8; 4] {
+    (c.truncate().map(curve).extend(c.w) * 128.0).round().to_array().map(|c| c as u8)
+}
+
+/// One of the game's as glTF has it.
+fn given_colour(c: [u8; 4]) -> Vec4 {
+    let [r, g, b, a] = c.map(|c| f32::from(c) / 128.0);
+    Vec3::new(r, g, b).map(uncurved).extend(a)
 }
 
 /// A picture as its width, its height and RGBA8, top row first.
@@ -401,8 +465,8 @@ fn shaped(file: &File, models: &[u32], nodes: &[u32], bones: &[Mat4], low: f32) 
 struct Look<'a> {
     file: &'a File,
     shape: glb::Shape,
-    /// The shape's, by the file's.
-    materials: HashMap<u32, usize>,
+    /// The shape's, by the file's and whether no light falls on it.
+    materials: HashMap<(u32, bool), usize>,
 }
 
 impl Look<'_> {
@@ -462,22 +526,25 @@ impl Look<'_> {
             if triangles.is_empty() {
                 continue;
             }
-            let material = mm.material.and_then(|m| self.material(m));
+            // The game lights none whose corners have colours.
+            let colours: Vec<Vec4> = mm.colours.iter().map(|&c| given_colour(c)).collect();
+            let material = mm.material.and_then(|m| self.material(m, !colours.is_empty()));
             let of_it = self.shape.meshes[first..].iter_mut().find(|mesh| mesh.material == material);
             if let Some(mesh) = of_it {
                 let there = mesh.vertices.len() as u32;
                 mesh.vertices.extend(vertices);
+                mesh.colours.extend(colours);
                 mesh.triangles.extend(triangles.into_iter().map(|t| t.map(|i| i + there)));
                 continue;
             }
             let name = self.file.ccs.object_name(model).unwrap_or_default().to_string();
-            self.shape.meshes.push(glb::Mesh { name, material, vertices, triangles });
+            self.shape.meshes.push(glb::Mesh { name, material, vertices, colours, triangles });
         }
     }
 
     /// The material `m` of the file, its picture with it.
-    fn material(&mut self, m: u32) -> Option<usize> {
-        if let Some(&there) = self.materials.get(&m) {
+    fn material(&mut self, m: u32, unlit: bool) -> Option<usize> {
+        if let Some(&there) = self.materials.get(&(m, unlit)) {
             return Some(there);
         }
         let of = self.file.scene.materials.get(&m)?;
@@ -509,8 +576,9 @@ impl Look<'_> {
             colour: Vec4::new(1.0, 1.0, 1.0, of.transparency),
             alpha,
             clamps: [texture.flag & TEX_FLAG_CLAMP != 0; 2],
+            unlit,
         });
-        self.materials.insert(m, self.shape.materials.len() - 1);
+        self.materials.insert((m, unlit), self.shape.materials.len() - 1);
         Some(self.shape.materials.len() - 1)
     }
 }
@@ -522,7 +590,7 @@ mod tests {
     fn mesh(sts: &[[f32; 2]], triangles: &[[u32; 3]]) -> glb::Mesh {
         let vertex = |&st: &[f32; 2]| glb::Vertex { place: Vec3::ZERO, normal: Vec3::Z, st, on: Vec::new() };
         let vertices = sts.iter().map(vertex).collect();
-        glb::Mesh { name: "floor".into(), material: None, vertices, triangles: triangles.to_vec() }
+        glb::Mesh { name: "floor".into(), vertices, triangles: triangles.to_vec(), ..glb::Mesh::default() }
     }
 
     /// Each triangle has the piece of its picture it had, whole repeats off.
@@ -533,7 +601,7 @@ mod tests {
         let many =
             mesh(&[across(3.0), across(40.0), across(-9.0)].concat(), &[[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 2, 1]]);
         for m in [few, many] {
-            let laid = Laid::of(&m).unwrap();
+            let laid = Laid::of(&m, false).unwrap();
             assert_eq!((laid.vertices.len(), laid.triangles.len()), (m.vertices.len(), m.triangles.len()));
             for (t, was) in laid.triangles.iter().zip(&m.triangles) {
                 let at = |i: u32| Vec2::from(laid.sts[i as usize].map(|c| f32::from(c as i16) / FINE));
@@ -547,8 +615,29 @@ mod tests {
             }
         }
         let far = mesh(&[[0.0, 0.0], [20.0, 0.0], [0.0, 1.0]], &[[0, 1, 2]]);
-        let why = Laid::of(&far).err().unwrap();
+        assert!(Laid::of(&far, true).is_ok_and(|l| l.sts[0] == l.sts[1]), "no picture, and nowhere in it");
+        let why = Laid::of(&far, false).err().unwrap();
         assert_eq!(why, "a triangle of the mesh floor has its picture more than 6 times across");
+    }
+
+    #[test]
+    fn a_name_says_that_no_light_falls_on_it() {
+        let of = |name: &str, unlit| {
+            let (name, colour, alpha) = (name.to_string(), Vec4::ONE, glb::Alpha::Unused);
+            glb::Material { name, picture: None, colour, alpha, clamps: [false; 2], unlit }
+        };
+        assert!(["Unlit", "town01+TEX_sr1roa1 unlit.001", "wall_UNLIT"].iter().all(|name| unlit(&of(name, false))));
+        assert!(unlit(&of("wall", true)));
+        assert!(["", "Sunlit wall", "unlit2"].iter().all(|name| !unlit(&of(name, false))));
+    }
+
+    /// The game's colours come back as they were, 128 being 1 in both.
+    #[test]
+    fn a_corners_colour_is_what_it_was() {
+        assert_eq!(given_colour([128; 4]), Vec4::ONE);
+        for c in 0..=255 {
+            assert_eq!(kept_colour(given_colour([c, 255 - c, 128, c])), [c, 255 - c, 128, c]);
+        }
     }
 
     /// Blender keeps a photograph what it was: a JPEG.
@@ -576,6 +665,16 @@ mod tests {
         assert_eq!(whole_name("v1.25"), "v1.25");
     }
 
+    #[test]
+    fn a_material_names_a_picture_of_the_discs() {
+        let cloth = Some(("town02", "TEX_sr2obj_3"));
+        assert_eq!(disc_picture("town02+TEX_sr2obj_3"), cloth);
+        assert_eq!(disc_picture("Awning town02+TEX_sr2obj_3 Wood.002"), cloth);
+        for name in ["", "Wood", "TEX_sr2obj_3", "+TEX_sr2obj_3", "red+white"] {
+            assert_eq!(disc_picture(name), None, "{name}");
+        }
+    }
+
     /// Every body of the disc `PINEY_ISO` written out and read back, in the
     /// first pose of each of its animations: how far each vertex is from where
     /// the game has it, in the game's units (Kite is 160 high).
@@ -589,7 +688,7 @@ mod tests {
             let Ok(file) = archive.inflate(m).and_then(File::read) else { continue };
             let Some(body) = file.models.iter().filter(|(_, m)| m.bends()).map(|(&o, _)| o).min() else { continue };
             let shape = piney_glb::read(&piney_glb::write(&shape_of(&file, body).unwrap())).unwrap();
-            let figure = Figure::of(&m.stem(), &shape, &[]).unwrap();
+            let figure = Figure::of(&m.stem(), &shape, &[], &[]).unwrap();
             let fit = figure.fit(&file, body).unwrap();
             let nodes = file.scene.clump_of(file.scene.model_owner[&body]).unwrap();
             let on: Vec<_> =

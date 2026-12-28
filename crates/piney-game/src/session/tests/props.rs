@@ -3,6 +3,8 @@
 //! and gone; and the example mod of one.
 //! `PINEY_SHOTS=DIR` keeps the pictures.
 
+use std::collections::BTreeSet;
+
 use piney_event::host::PcCommand;
 use piney_input::Buttons;
 use piney_mods::{Models, Recipe, Shape};
@@ -13,6 +15,7 @@ use piney_rules::hook::Target;
 use piney_rules::put::{Likeness, Person, Put, Site, Solid, Spot, Thing, What};
 use piney_world::shape::{Face, Solids};
 
+use super::figures::drawn;
 use super::foe_habits::{ask, drill};
 use super::no_cheese as nc;
 use super::own_menus::shot;
@@ -22,6 +25,7 @@ use super::people::step_up;
 use super::quick_slots::{down, menus, plays, until};
 use super::ride::new_game_in_field;
 use super::*;
+use crate::render::Kind;
 
 /// The example's signpost, and as big a blade as nobody has.
 const POST: &str = "signpost";
@@ -213,6 +217,128 @@ fn one_goes_up_the_steps_of_a_thing() {
         area15::hold_frame(&mut s, 128, 128, 30);
         assert_eq!((height(&s), at(&s, STEPS)), (ground, None), "{called}: after its rule");
     }
+}
+
+/// A wall 4 m wide and 2 high, a half of each material: `colour`, or what its
+/// name says.
+fn wall(materials: [&str; 2], colour: glam::Vec4) -> piney_glb::Shape {
+    use piney_glb::{Alpha, Material, Mesh, Shape, Vertex};
+    let half = |(k, x): (usize, f32)| {
+        let corner = |[s, t]: [f32; 2]| {
+            let place = glam::vec3(x + 2.0 * s, 2.0 * (1.0 - t), 0.0);
+            Vertex { place, normal: glam::Vec3::Z, st: [s, t], on: Vec::new() }
+        };
+        let vertices = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]].map(corner).into();
+        let triangles = vec![[0, 1, 2], [0, 2, 3]];
+        Mesh { name: format!("half {k}"), material: Some(k), vertices, triangles, ..Mesh::default() }
+    };
+    let material = |name: &str| Material {
+        name: name.into(),
+        picture: None,
+        colour,
+        alpha: Alpha::Unused,
+        clamps: [false; 2],
+        unlit: false,
+    };
+    Shape {
+        meshes: [(0, -2.0), (1, 0.0)].map(half).into(),
+        materials: materials.map(material).into(),
+        ..Shape::default()
+    }
+}
+
+/// Kite some way down the street, off the gate's light, before the model
+/// `wall`.
+fn before_the_wall(s: &mut Session) -> Frame {
+    area15::hold_frame(s, 128, 0, 110);
+    drill(s);
+    area15::wait(s, 150);
+    ask(s, &vec![stands("wall", "", "wall", 0, [330, 0])]);
+    until(s, &mut Pad::default(), "no wall", |s| at(s, "wall").is_some());
+    area15::hold_frame(s, 128, 128, 3)
+}
+
+/// The pixels of `frame` that `figures` draw otherwise than nothing does, by
+/// each renderer.
+fn seen(s: &mut Session, frame: &Frame, figures: &Figures, called: &str) -> Vec<(&'static str, Vec<[u8; 3]>)> {
+    let mut all = Vec::new();
+    for (kind, by) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
+        let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { break };
+        let [with, without] = [figures.clone(), Figures::default()].map(|f| {
+            let which = if f.make.is_some() { "with" } else { "without" };
+            gs.set_figures(f);
+            drawn(s, gs.as_mut(), frame, &["off"], &format!("{called}-{which}-{by}"))
+        });
+        let both = with.as_chunks::<4>().0.iter().zip(without.as_chunks::<4>().0);
+        all.push((by, both.filter(|(a, b)| a != b).map(|(&[r, g, b, _], _)| [r, g, b]).collect()));
+    }
+    all
+}
+
+/// A material of a mod's own model that names a picture of the disc's is drawn
+/// with that; one whose file the disc has not is in its own colour.
+#[test]
+fn a_wall_wears_a_picture_of_the_discs() {
+    let file = std::env::temp_dir().join(format!("piney-wall-{}.glb", std::process::id()));
+    let red = glam::vec4(1.0, 0.0, 0.0, 1.0);
+    let shape = wall(["Street town01+TEX_sr1roa1 Unlit Stone.001", "town99+TEX_none Unlit"], red);
+    std::fs::write(&file, piney_glb::write(&shape)).unwrap();
+    for volume in Volume::PLAYED {
+        let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
+        let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file.clone())))].into();
+        let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, volume);
+        let figure = figures.make.as_ref().unwrap()("wall").expect("a figure");
+        let shape = figure.by_itself().expect("a shape");
+        let town = s.env.archive.inflate_named("town01").unwrap();
+        let theirs = piney_render::pictures_of(&piney_data::ccs::Ccs::parse(town).unwrap()).unwrap();
+        let cobbles = theirs.iter().find(|p| p.name == "TEX_sr1roa1").expect("the town's cobbles");
+        let ours = |k: usize| &shape.pictures[shape.materials[k].picture.unwrap()];
+        assert_eq!(ours(0).name, "TEX_sr1roa1", "{volume}");
+        assert!(ours(0).data == cobbles.png(), "{volume}: the picture is another");
+        assert_eq!(ours(1).data, piney_data::png::encode(1, 1, &[255, 0, 0, 255]), "{volume}: its own colour");
+
+        let frame = before_the_wall(&mut s);
+        assert_eq!(things(&frame), ["wall"], "{volume}");
+        if volume != Volume::Inf {
+            continue;
+        }
+        looked_at(&mut s, &frame, &figures, "wall");
+        for (by, pixels) in seen(&mut s, &frame, &figures, "worn") {
+            let (red, others): (Vec<&[u8; 3]>, Vec<&[u8; 3]>) =
+                pixels.iter().partition(|[r, g, b]| *r > 250 && g.max(b) < &4);
+            let (red, others) = (red.len(), BTreeSet::from_iter(others));
+            println!("{by}: {red} pixels of {} are red, the others of {} colours", pixels.len(), others.len());
+            assert!(red > 1000 && pixels.len() - red > 1000, "{by}: {red} of {}", pixels.len());
+            assert!(others.len() > 100, "{by}: the cobbles in {} colours", others.len());
+        }
+    }
+    std::fs::remove_file(&file).unwrap();
+}
+
+/// What is painted at a wall's corners is seen as it is where no light falls
+/// on it, as on the town's own houses, and by the town's light where it does.
+#[test]
+fn a_wall_is_painted_with_light() {
+    let Some(mut s) = mac_anu_with("infection", &[]) else { return };
+    let mut shape = wall(["Paint Unlit.001", "Paint"], glam::Vec4::ONE);
+    // Half of the red a screen has, and all the green.
+    let paint = [glam::vec4(0.214_041, 0.0, 0.0, 1.0), glam::vec4(0.0, 1.0, 0.0, 1.0)];
+    for (mesh, colour) in shape.meshes.iter_mut().zip(paint) {
+        mesh.colours = vec![colour; mesh.vertices.len()];
+    }
+    let file = std::env::temp_dir().join(format!("piney-paint-{}.glb", std::process::id()));
+    std::fs::write(&file, piney_glb::write(&shape)).unwrap();
+    let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file.clone())))].into();
+    let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, Volume::Inf);
+    let frame = before_the_wall(&mut s);
+    for (by, pixels) in seen(&mut s, &frame, &figures, "paint") {
+        let many = |of: &dyn Fn([u8; 3]) -> bool| pixels.iter().filter(|&&p| of(p)).count();
+        let unlit = many(&|[r, g, b]| r.abs_diff(127) < 3 && [g, b] == [0, 0]);
+        let lit = many(&|[r, g, b]| [r, b] == [0, 0] && (30..=255).contains(&g));
+        println!("{by}: {unlit} pixels as painted, {lit} by the town's light");
+        assert!(unlit > 1000 && lit > 1000, "{by}: {unlit} and {lit} pixels");
+    }
+    std::fs::remove_file(&file).unwrap();
 }
 
 /// Kite walks to `to` for at most `n` frames, whichever way the camera looks:

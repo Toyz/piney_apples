@@ -95,6 +95,22 @@ And for any model:
   sides of a face are seen.
 - A picture may repeat as often as you like over a mesh, but six times at most over one
   triangle: cut a large floor up.
+- A material can have one of the game's own pictures, read from the player's disc: name the
+  file and the picture with a `+` between, `town01+TEX_sr1roa1` for the cobbles of Mac Anu,
+  and other words beside it if you like (`town01+TEX_sr1roa1 Stone`). So a new house is of
+  the same stone as the old ones, a texture pack changes both, and no picture of the game's
+  is in your mod: write the model out with **Images** set to **None**. `--export-textures DIR`
+  writes them to work with ([textures.md](textures.md)). Where the disc has not that
+  file, as another volume's may not, the material's own colour or picture is seen.
+- **Light can be painted on**, as the game's own houses have theirs: at the corners, and no
+  other light falls on them. Yours is lit as people are, unless its material has the word
+  `Unlit` in its name (`town01+TEX_sr1roa1 Unlit`) or is of the kind glTF calls so
+  (`KHR_materials_unlit`). What is painted at the corners, a Color Attribute in Blender,
+  is times the picture, lit or not: in the Shader Editor multiply the picture's colour by
+  the attribute's (**Mix Color**, **Multiply**) into the material's Base Color, or Blender
+  leaves it out. White is the picture as it is. A house beside the game's wants the walls
+  in the shade at about half, as those of Mac Anu are. On a body that bends the
+  corners' colours are not drawn.
 - A rigid one goes where the game puts its own: a sword has its grip where the other
   has it.
 - The file is 64 MB at most. The shadow on the ground stays that of the game's.

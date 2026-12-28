@@ -44,6 +44,9 @@ pub struct Mesh {
     pub name: String,
     pub material: Option<usize>,
     pub vertices: Vec<Vertex>,
+    /// What its material is painted over with at each vertex, times its own
+    /// colour; none where it is not.
+    pub colours: Vec<Vec4>,
     pub triangles: Vec<[u32; 3]>,
 }
 
@@ -68,6 +71,8 @@ pub struct Material {
     pub alpha: Alpha,
     /// The picture ends at its edges rather than begin again, across and down.
     pub clamps: [bool; 2],
+    /// No light falls on it: it is seen as it is painted.
+    pub unlit: bool,
 }
 
 /// What a picture's alpha does.

@@ -262,14 +262,21 @@ impl Reader<'_> {
         if vertices.iter().any(|v| !v.place.is_finite() || !v.st.iter().all(|c| c.is_finite())) {
             return fault("a vertex of it is nowhere");
         }
-        Ok(Mesh { name: name.to_string(), material: p.material, vertices, triangles })
+        let colours = p.attributes.get("COLOR_0").map(|&a| self.colours(a)).transpose()?.unwrap_or_default();
+        if !colours.is_empty() && colours.len() != vertices.len() {
+            return fault("not every vertex of it has a colour");
+        }
+        Ok(Mesh { name: name.to_string(), material: p.material, vertices, colours, triangles })
     }
 
-    /// Where its vertices are in its material's picture.
+    /// Where its vertices are in its material's picture; by its first UV map
+    /// where that has none, as it may be given one yet.
     fn sts(&self, p: &Primitive) -> Result<Vec<[f32; 2]>, Fault> {
         let material = p.material.and_then(|m| self.gltf.materials.get(m));
         let picture = material.and_then(|m| m.pbr_metallic_roughness.base_color_texture.as_ref());
-        let Some(picture) = picture else { return Ok(Vec::new()) };
+        let Some(picture) = picture else {
+            return p.attributes.get("TEXCOORD_0").map_or(Ok(Vec::new()), |&a| self.floats::<2>(a));
+        };
         let moved = picture.extensions.transform.as_ref();
         let set = moved.and_then(|t| t.tex_coord).unwrap_or(picture.tex_coord);
         let Some(&a) = p.attributes.get(&format!("TEXCOORD_{set}")) else {
@@ -283,6 +290,14 @@ impl Reader<'_> {
             }
         }
         Ok(sts)
+    }
+
+    /// The colours in accessor `a`, with an alpha or without.
+    fn colours(&self, a: usize) -> Result<Vec<Vec4>, Fault> {
+        if self.accessor(a)?.shape == "VEC3" {
+            return Ok(self.floats::<3>(a)?.into_iter().map(|c| Vec3::from(c).extend(1.0)).collect());
+        }
+        Ok(self.floats::<4>(a)?.into_iter().map(Vec4::from).collect())
     }
 
     /// The joints of each vertex that move it, 1 in all.
@@ -318,6 +333,7 @@ impl Reader<'_> {
                 _ => Alpha::Unused,
             },
             clamps: sampler.map_or([false; 2], |s| [s.wrap_s, s.wrap_t].map(|w| w == json::CLAMP)),
+            unlit: m.extensions.unlit.is_some(),
         })
     }
 

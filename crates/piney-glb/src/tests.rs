@@ -24,22 +24,25 @@ fn arm() -> Shape {
             vertex([0.4, 1.3, 0.1], [1.0, 0.25], &[(0, 0.75), (1, 0.25)]),
             vertex([0.6, 1.5, 0.0], [0.5, 1.0], &[(1, 1.0)]),
         ],
+        colours: vec![Vec4::ONE, Vec4::new(0.5, 0.25, 0.125, 1.0), Vec4::ZERO],
         triangles: vec![[0, 1, 2], [2, 1, 0]],
     };
-    let hand = Mesh {
+    let mut hand = Mesh {
         name: "hand".into(),
         material: Some(1),
         vertices: [[0.7, 1.6, 0.0], [0.8, 1.6, 0.0], [0.7, 1.7, 0.0]]
             .map(|p| vertex(p, [0.0; 2], &[(1, 1.0)]))
             .to_vec(),
-        triangles: vec![[0, 1, 2]],
+        ..Mesh::default()
     };
+    hand.triangles.push([0, 1, 2]);
     let material = |name: &str, picture, alpha, clamps| Material {
         name: name.into(),
         picture,
         colour: Vec4::new(1.0, 0.5, 0.25, 1.0),
         alpha,
         clamps,
+        unlit: picture.is_none(),
     };
     Shape {
         bones: vec![bone("upper", None, upper), bone("lower", Some(0), lower)],
@@ -62,6 +65,7 @@ fn same(a: &Shape, b: &Shape) {
     }
     for (a, b) in a.meshes.iter().zip(&b.meshes) {
         assert_eq!((&a.name, a.material, &a.triangles), (&b.name, b.material, &b.triangles));
+        assert_eq!(a.colours, b.colours);
         assert_eq!(a.vertices.len(), b.vertices.len());
         for (a, b) in a.vertices.iter().zip(&b.vertices) {
             assert!(a.place.abs_diff_eq(b.place, 1e-5) && a.normal.abs_diff_eq(b.normal, 1e-5), "{a:?} {b:?}");
@@ -135,6 +139,15 @@ fn a_picture_may_be_moved_on_its_material() {
     let st = read(&moved).unwrap().meshes[0].vertices[1].st;
     // (1, 0.25) scaled is (2, 0.25), turned (0.25, -2).
     assert!((st[0] - 0.75).abs() < 1e-5 && (st[1] + 2.0).abs() < 1e-5, "{st:?}");
+}
+
+#[test]
+fn a_uv_map_is_there_without_a_picture() {
+    let bare = changed(&arm(), |g| {
+        g["materials"][0]["pbrMetallicRoughness"].as_object_mut().unwrap().remove("baseColorTexture");
+    });
+    let of = |bytes: &[u8]| read(bytes).unwrap().meshes[0].vertices.iter().map(|v| v.st).collect::<Vec<_>>();
+    assert_eq!(of(&bare), of(&write(&arm())));
 }
 
 #[test]

@@ -12,6 +12,9 @@ const FLOATS: u32 = 5126;
 const WHOLE: u32 = 5125;
 const HALVES: u32 = 5123;
 
+/// What a material no light falls on says so by.
+const UNLIT: &str = "KHR_materials_unlit";
+
 /// `shape` as a file. A mesh's vertices are on four bones each at most, the
 /// ones that move them most: more is not read by everyone.
 pub fn write(shape: &Shape) -> Vec<u8> {
@@ -63,6 +66,9 @@ pub fn write(shape: &Shape) -> Vec<u8> {
     }
     gltf["scenes"] = json!([{ "nodes": roots }]);
     gltf["nodes"] = nodes.into();
+    if materials.iter().any(|m| m.unlit) {
+        gltf["extensionsUsed"] = json!([UNLIT]);
+    }
     if !materials.is_empty() {
         let (materials, textures, samplers) = surfaces(materials);
         gltf["materials"] = materials.into();
@@ -109,6 +115,9 @@ fn surfaces(materials: &[Material]) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
             Alpha::Unused => {}
             Alpha::Cut(at) => (material["alphaMode"], material["alphaCutoff"]) = (json!("MASK"), json!(at)),
             Alpha::Blends => material["alphaMode"] = json!("BLEND"),
+        }
+        if m.unlit {
+            material["extensions"] = json!({ UNLIT: {} });
         }
         made.push(material);
     }
@@ -179,6 +188,10 @@ impl Data {
             "NORMAL": self.floats(&all(m, |v| v.normal.to_array()), "VEC3", ARRAY),
             "TEXCOORD_0": self.floats(&all(m, |v| v.st), "VEC2", ARRAY),
         });
+        if !m.colours.is_empty() {
+            let colours: Vec<f32> = m.colours.iter().flat_map(|c| c.to_array()).collect();
+            attributes["COLOR_0"] = json!(self.floats(&colours, "VEC4", ARRAY));
+        }
         if on_bones {
             let four: Vec<[(usize, f32); 4]> = m.vertices.iter().map(four).collect();
             let joints: Vec<u8> = four.iter().flatten().flat_map(|&(b, _)| (b as u16).to_le_bytes()).collect();

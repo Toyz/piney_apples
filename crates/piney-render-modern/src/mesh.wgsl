@@ -180,7 +180,12 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> VOut {
         for (var l = 0u; l < 3u; l++) {
             c += object.colours[l].xyz * 0.5 * max(dot(object.dirs[l].xyz, normal), 0.0);
         }
-        o.colour = vec4<f32>(min(c * 128.0, vec3<f32>(128.0)), trunc(128.0 * m.alpha));
+        var lit = min(c * 128.0, vec3<f32>(128.0));
+        // Not the game's, which has one or the other: a mod's own.
+        if ((m.flags & FINE) != 0u && (m.flags & COLOURED) != 0u) {
+            lit *= floor(unpack4x8unorm(v.rgba).rgb * 255.0 + 0.5) / 128.0;
+        }
+        o.colour = vec4<f32>(lit, trunc(128.0 * m.alpha));
     } else if ((m.flags & COLOURED) != 0u) {
         let c = floor(unpack4x8unorm(v.rgba) * 255.0 + 0.5);
         o.colour = vec4<f32>(c.rgb, trunc(c.a * m.alpha));

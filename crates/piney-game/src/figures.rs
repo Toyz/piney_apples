@@ -14,7 +14,7 @@ use piney_data::scene::Scene;
 use piney_data::volume::Volume;
 use piney_mods::{Models, Picture, Recipe, Shape};
 use piney_render::assets::File;
-use piney_render::{Figure, Figures, Likeness, Places};
+use piney_render::{Figure, Figures, Likeness, Places, Worn};
 use piney_rules::ground::Ground;
 use piney_rules::hook::{Draw, Stage};
 use piney_rules::{Action, Book, Config, Hook, Look};
@@ -124,7 +124,7 @@ impl<A: Deref<Target = Archive>> Disc<A> {
         let Recipe { shape, pictures, in_place, .. } = models.get(name).ok_or("no mod has it")?;
         let (file, models) = match shape {
             Shape::Disc { file, models } => (file, models),
-            Shape::Own(path) => return made(name, path, pictures),
+            Shape::Own(path) => return made(name, path, pictures, |file| self.file(file)),
         };
         let pictures = pictures.iter().filter_map(|(of, picture)| match picture {
             Picture::Named(name) => Some((of, name)),
@@ -172,8 +172,14 @@ impl<A: Deref<Target = Archive>> Disc<A> {
     }
 }
 
-/// The figure `name` of a mod's own model at `path`.
-fn made(name: &str, path: &Path, pictures: &BTreeMap<String, Picture>) -> Result<Figure, String> {
+/// The figure `name` of a mod's own model at `path`, whose materials may have
+/// pictures of the disc's: `file` reads one of its files.
+fn made(
+    name: &str,
+    path: &Path,
+    pictures: &BTreeMap<String, Picture>,
+    file: impl Fn(&str) -> Result<File, String>,
+) -> Result<Figure, String> {
     let mut shape = read_shape(path)?;
     let mut alike = Vec::new();
     for (of, picture) in pictures {
@@ -192,7 +198,19 @@ fn made(name: &str, path: &Path, pictures: &BTreeMap<String, Picture>) -> Result
         };
         alike.push(Likeness { of: of.clone(), picture, file: None });
     }
-    Figure::of(name, &shape, &alike)
+    let mut files: BTreeMap<&str, Option<Arc<File>>> = BTreeMap::new();
+    let mut worn = Vec::new();
+    for m in &shape.materials {
+        let Some((of, picture)) = piney_render::disc_picture(&m.name) else { continue };
+        let from = files.entry(of).or_insert_with(|| {
+            // Another volume's disc may not have it.
+            let read = file(of).map_err(|why| tracing::warn!("the model {name}, its material {}: {why}", m.name));
+            read.ok().map(Arc::new)
+        });
+        let worn_by = |file| Worn { material: m.name.clone(), picture: picture.to_string(), file };
+        worn.extend(from.clone().map(worn_by));
+    }
+    Figure::of(name, &shape, &alike, &worn)
 }
 
 #[cfg(test)]
@@ -214,21 +232,22 @@ mod tests {
         };
         let mesh = piney_glb::Mesh {
             name: "sign".into(),
-            material: None,
             vertices: vec![vertex(0.0, 0.0), vertex(1.0, 0.0), vertex(0.0, 1.0)],
             triangles: vec![[0, 1, 2]],
+            ..piney_glb::Mesh::default()
         };
         let shape = piney_glb::Shape { meshes: vec![mesh], ..piney_glb::Shape::default() };
         std::fs::write(&glb, piney_glb::write(&shape)).unwrap();
         let png = dir.join("green.png");
         std::fs::write(&png, piney_data::png::encode(1, 1, &[0, 255, 0, 255])).unwrap();
-        let why = |picture: Picture| made("ctu1body", &glb, &[("TEX_a".to_string(), picture)].into()).err();
+        let none = |file: &str| Err(format!("no file {file}"));
+        let why = |picture: Picture| made("ctu1body", &glb, &[("TEX_a".to_string(), picture)].into(), none).err();
         assert_eq!(why(Picture::Own(png)), None);
         assert_eq!(why(Picture::Named("TEX_b".into())).unwrap(), "no picture TEX_b");
         std::fs::write(&glb, "none").unwrap();
-        let none = made("ctu1body", &glb, &BTreeMap::new()).err().unwrap();
+        let broken = made("ctu1body", &glb, &BTreeMap::new(), none).err().unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(none, format!("{}: it is no .glb file", glb.display()));
+        assert_eq!(broken, format!("{}: it is no .glb file", glb.display()));
     }
 
     /// The hill of Lia Fail is solid where the town draws it: behind the gate,

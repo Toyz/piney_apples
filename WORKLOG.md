@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-854 entries: audio 67, battle 219, build 82, content 25, decomp 48, disc 10, engine 97, format 25, iop 4, render 190, save 42, script 113, test 335, tooling 117, ui 202, video 21, volumes 170, world 256. 265 entries still have open questions - [listed below](#still-open).
+856 entries: audio 67, battle 219, build 82, content 26, decomp 48, disc 10, engine 97, format 25, iop 4, render 192, save 42, script 113, test 335, tooling 117, ui 202, video 21, volumes 170, world 256. 266 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -866,9 +866,12 @@ The [reference](docs/README.md) says what is true now.
 | 852 | [Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) | 2026-12-28 | battle, script |
 | 853 | [How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) | 2026-12-28 | ui, script, content |
 | 854 | [All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) | 2026-12-28 | world, script, content |
+| 855 | [A mod's own model wears a picture of the disc's](worklog/0855-a-mod-s-own-model-wears-a-picture-of-the-disc-s.md) | 2026-12-28 | render, content |
+| 856 | [Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) | 2026-12-28 | render |
 
 ## Still open
 
+- [856. Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) - whether anybody wants a body that bends painted at its corners.
 - [854. All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) (2 questions) - whether a tree's trunk should be in the way: it shares a picture with the leaves, and one walks through both
 - [853. How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) - whether players would rather have what is over a limit sent to Elf's Haven than left behind, as the game leaves the...
 - [852. Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) - whether a rule wants to decide over a single healing before it lands, as it does over all of a kind.

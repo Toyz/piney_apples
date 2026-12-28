@@ -42,7 +42,7 @@ pub use assets::Assets;
 pub use canvas::read_png;
 pub use enlarge::enlarged;
 #[cfg(feature = "gpu")]
-pub use figure::{Figure, Figures, Likeness, Places};
+pub use figure::{Figure, Figures, Likeness, Places, Worn};
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
@@ -53,5 +53,5 @@ pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]
 pub use renderer::{GpuHeap, Memory, Picture, Renderer};
 #[cfg(feature = "gpu")]
-pub use shape::{shape_of, triangles};
+pub use shape::{disc_picture, shape_of, triangles};
 pub use wide::{MAX_MARGIN, margin_of};

@@ -71,6 +71,15 @@ pub struct Likeness {
     pub file: Option<Arc<File>>,
 }
 
+/// A picture of the disc's a material of a mod's own model is drawn with.
+pub struct Worn {
+    /// The material, by its name.
+    pub material: String,
+    /// The picture's name in `file` ([`crate::picture_name`]).
+    pub picture: String,
+    pub file: Arc<File>,
+}
+
 /// A shape in a model's place.
 pub struct Figure {
     /// What the frames call its file, which no file of the game's is called.
@@ -108,7 +117,8 @@ pub(crate) struct Piece {
     pub model: u32,
     pub on: Option<usize>,
     pub meshes: Vec<Mesh>,
-    /// Its vertices have colours of their own, and no light falls on it.
+    /// No light falls on it: a piece of the disc's whose vertices have colours
+    /// of their own, or what a mod's author has it so.
     painted: bool,
 }
 
@@ -116,6 +126,15 @@ impl Piece {
     pub fn of(file: &File, model: u32, on: Option<usize>) -> Piece {
         let painted = file.models[&model].mmats.iter().any(|mm| !mm.colours.is_empty());
         Piece { model, on, meshes: Mesh::all(file, model), painted }
+    }
+
+    /// `model`, the whole of a mod's own shape: what light falls on, then what
+    /// it does not, as `unlit` says of each of its meshes.
+    pub fn own(file: &File, model: u32, unlit: impl Fn(usize) -> bool) -> Vec<Piece> {
+        let (painted, lit): (Vec<_>, Vec<_>) =
+            Mesh::all(file, model).into_iter().partition(|m| unlit(m.index as usize));
+        let there = [(lit, false), (painted, true)].into_iter().filter(|(meshes, _)| !meshes.is_empty());
+        there.map(|(meshes, painted)| Piece { model, on: None, meshes, painted }).collect()
     }
 }
 
@@ -247,7 +266,8 @@ impl Figure {
     /// The objects of its file its bones are, for one of the disc's, and the
     /// models on them.
     pub(crate) fn hung(&self) -> Option<(Vec<u32>, Vec<u32>)> {
-        let models: Vec<u32> = self.pieces.iter().map(|p| p.model).collect();
+        let mut models: Vec<u32> = self.pieces.iter().map(|p| p.model).collect();
+        models.dedup();
         let body = models.iter().copied().find(|m| self.file.models[m].bends());
         let (objects, _) = hung_on(&self.file, body.or(models.first().copied())?, &models);
         (objects.len() == self.bones.len()).then_some((objects, models))
@@ -563,7 +583,7 @@ pub(crate) fn in_order(bones: &[Option<usize>]) -> Vec<usize> {
 
 /// The texture whose own picture is called `name`, of `file`, or of `from` and
 /// put into it with its palette.
-fn take_texture(file: &mut File, from: Option<&File>, name: &str) -> Result<u32, String> {
+pub(crate) fn take_texture(file: &mut File, from: Option<&File>, name: &str) -> Result<u32, String> {
     let find = |f: &File| f.textures.iter().find(|t| f.picture(t.object, t.clut).is_some_and(|n| n == name)).cloned();
     let none = || format!("no picture {name}");
     let Some(from) = from else { return find(file).map(|t| t.object).ok_or_else(none) };
@@ -621,9 +641,9 @@ mod tests {
         };
         let vertices: Vec<Vertex> = (0..6).flat_map(|i| [(i, 0), (i, 1)]).map(vertex).collect();
         let triangles = (0..10).map(|i| [i, i + 1, i + 2]).collect();
-        let mesh = Mesh { name: "strip".into(), material: None, vertices, triangles };
+        let mesh = Mesh { name: "strip".into(), vertices, triangles, ..Mesh::default() };
         let shape = Shape { bones, meshes: vec![mesh], ..Shape::default() };
-        Figure::of("strip", &shape, &[]).unwrap()
+        Figure::of("strip", &shape, &[], &[]).unwrap()
     }
 
     /// By itself a mod's own stands as it was made, and one of the disc's with

@@ -181,7 +181,7 @@ pub(super) fn back(shapes: Vec<(String, piney_glb::Shape)>, variable: &str) -> F
     };
     let made: HashMap<String, Vec<u8>> = shapes.into_iter().map(glb).collect();
     let names = Arc::new(made.keys().cloned().collect());
-    let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[]).unwrap());
+    let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[], &[]).unwrap());
     Figures { names, make: Some(Arc::new(make)), waits: true, ..Figures::default() }
 }
 
