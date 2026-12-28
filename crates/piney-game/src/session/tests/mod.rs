@@ -6606,6 +6606,7 @@ mod ranch_music;
 
 /// Kite walked through a town round its walls and people.
 mod town_walk;
+mod walkers;
 
 /// From Mutation on, the Event NPC's Item List (menus 90 and 91).
 mod item_list;

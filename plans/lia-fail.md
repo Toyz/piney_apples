@@ -40,7 +40,11 @@ One worklog entry a step.
    - the **south**, over a bridge from the plaza: land the disc does not have, with a quarter
      of its own.
 
-   People who say something and trade, a Grunty perhaps, and areas behind the new keywords.
+   People who say something and trade, players who come and go by the gate over ways of the
+   town's own ([walkers.md](../docs/port/walkers.md)), and areas behind the new keywords.
+   In the east a **ranch** with a stable and paddocks: a young Grunty to raise, as in Dun
+   Loireag. The save has five growth records (`+0x2194`), one a town, and Lia Fail is the
+   sixth: its own has to be kept beside the save, as a rule's state is.
 
    The **moon** is a flat card of the disc's, 1,200 to each side and close behind the summit,
    which shows from there and from the new south. It gets a body: a ball of rock with real
@@ -67,6 +71,17 @@ triangles, was looked at on 2026-12-28.
 - **Streets** Mac Anu's cobbles (`TEX_sr1roa1`), **stalls and signs** Dun Loireag's cloths
   with the shops' signs on them (`TEX_sr2obj_3`), its planks and crates (`TEX_sr2obj_4`,
   `TEX_sr2obj_2`), **cliffs** Carmina Gade's rock (`TEX_sr3flo1`).
+
+**How large it all is** was wrong in that draft, and one sees it at once beside Kite, who is
+160 high. Measured on the disc's towns, by how long a picture lies on their models: Mac
+Anu's cobbles 1,209 (the draft had 420), its shingles 907 (346), Dun Loireag's cloths 1,179 (366),
+its crates 830 (194), Lia Fail's own walls 335 and grass 834. A doorway is 235 high, a tent in Dun
+Loireag 552, a house of some 600 to 800 across. The disc's hill cannot be walked up as it is:
+it is a stage set, built smaller towards the top so that it looks higher from the plaza. Its
+lanterns are 71, 64, 60, 51 and 36 wide from the first to the last, a storey of its towers 335
+below and 256 on the slope, a standing stone 300 by the gate and 150 on the summit. So the city
+has a hill of its own, in the place of the disc's (`MDL_sr6obj1`): two streets round it at 450
+and 900, the ring of stones at 1,400, the same size all the way up.
 
 A picture of another town's is named with its file. The disc's sky ends at the ground, so
 that from the summit and the bridge one looks past its edge: under it goes a floor of dark

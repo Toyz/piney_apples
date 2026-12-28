@@ -30,6 +30,7 @@ use crate::put::{Circle, Errand, Met, Point, Put, Stand};
 use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
+use crate::walkers::Walkers;
 use crate::{Config, Cx, Rule, Value, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -226,6 +227,8 @@ pub struct Book {
     puts: Vec<(String, Put)>,
     /// What the people of a rule's own are to do.
     sent: Vec<Sent>,
+    /// Who is to walk about the town, likewise.
+    walkers: Option<(String, Walkers)>,
     /// Who is in the party, told each frame in The World.
     pub party: Vec<i32>,
     /// Where they stand, told each frame of play.
@@ -492,6 +495,7 @@ impl Book {
     pub fn next_room(&mut self) {
         self.puts.clear();
         self.sent.clear();
+        self.walkers = None;
         self.stands.clear();
         self.people.clear();
         self.place = None;
@@ -523,6 +527,12 @@ impl Book {
     /// Where the rules have sent people of their own since the last call.
     pub fn take_sent(&mut self) -> Vec<Sent> {
         std::mem::take(&mut self.sent)
+    }
+
+    /// Who the rules have walk about the town since the last call, with the
+    /// rule that asked last.
+    pub fn take_walkers(&mut self) -> Option<(String, Walkers)> {
+        self.walkers.take()
     }
 
     /// The circle rule `by` calls `who`.
@@ -762,6 +772,7 @@ impl Book {
                     Some(Action::Send { who, errand }) if self.sent.len() < PUTS => {
                         self.sent.push(Sent { by: m.id.to_string(), who, errand });
                     }
+                    Some(Action::Walkers(all)) => self.walkers = Some((m.id.to_string(), all)),
                     Some(Action::Send { who, .. }) => tracing::warn!("rule {}: {who} is sent too often", m.id),
                     Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
                     // At a chord it is a use, for the port to ask about.
@@ -886,6 +897,7 @@ impl Book {
         self.orders.clear();
         self.puts.clear();
         self.sent.clear();
+        self.walkers = None;
         self.way = None;
     }
 

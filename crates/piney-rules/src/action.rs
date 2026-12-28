@@ -18,6 +18,7 @@ use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 use crate::sign::Shown;
 use crate::sound::{Sound, Tune};
+use crate::walkers::Walkers;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
@@ -219,6 +220,9 @@ pub enum Action {
         who: String,
         errand: Errand,
     },
+    /// Any hook: these walk about the town the player is in, and nobody else
+    /// of the game's player characters, until they leave it.
+    Walkers(Walkers),
     /// Any hook: so much more experience for this character, 0 Kite. Each
     /// thousand is a level, on their next frame in a field or a dungeon.
     GiveExperience {

@@ -229,6 +229,7 @@ impl World {
             }
         }
         self.rules_people();
+        self.rules_walkers();
         // Who comes near them is told of in this frame.
         self.rules_met();
         let (bounds, player, at) = (self.bounds(), self.player().pos(), self.rules_place());

@@ -33,6 +33,7 @@ mod setting;
 pub mod sidecar;
 pub mod sign;
 pub mod sound;
+pub mod walkers;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};

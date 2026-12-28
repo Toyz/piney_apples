@@ -415,6 +415,7 @@ the log says so.
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
+| `walkers{ }` | anywhere | the player characters who walk about this town go over ways of the mod's own, in and out by a gate of its own too, with what it gives them to trade ([walkers.md](walkers.md)); `walkers({})`: nobody does |
 | `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
 | `shop{ }` | anywhere | the page the game's shops sell on, with goods and prices of the mod's own; what is bought comes to `menu_answered` ([counters.md](counters.md)) |
 | `trade{ }` | anywhere | the game's Trade pages, each offer for up to three other items; the trade made comes to `menu_answered` ([counters.md](counters.md#trades)) |

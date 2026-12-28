@@ -28,6 +28,7 @@ pub mod party;
 #[doc(alias = "ccRtownPC")]
 #[doc(alias = "rtownpc")]
 pub mod pc;
+pub mod ways;
 
 use std::collections::HashMap;
 use std::sync::Arc;

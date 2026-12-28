@@ -11,7 +11,7 @@ use piney_data::tables::types::ItemList;
 use piney_data::tables::{battle, fieldui, newgame};
 use piney_data::volume::Volume;
 
-use crate::rules::item::{add_item, category_order, del_item, get_item_num};
+use crate::rules::item::{add_item, category_order, del_item, get_item_num, npc_trade_row};
 
 /// A member's list holds this many before `SetSpcItemTown` sells.
 const KEPT: usize = 20;
@@ -22,10 +22,20 @@ const NPC_TRADES: usize = 15;
 /// `ccGetItemPrice(cat, id)` (main 0x00178eb0): equipment (0-9) and items
 /// (10-15) by their rows' price; 0 past the categories or a table.
 pub fn item_price(volume: Volume, cat: i32, id: i32) -> i32 {
+    listed_price(volume, cat, id).unwrap_or(0)
+}
+
+/// Whether the trade page can offer it: something the disc has, and no key
+/// item (category 15).
+pub fn can_be_traded(volume: Volume, cat: i32, id: i32) -> bool {
+    cat != 15 && listed_price(volume, cat, id).is_some()
+}
+
+fn listed_price(volume: Volume, cat: i32, id: i32) -> Option<i32> {
     let b = battle::of(volume);
-    let row = usize::try_from(id).ok();
-    let equip = |t: &[piney_data::tables::types::EquipmentParam]| row.and_then(|r| t.get(r)).map_or(0, |e| e.price);
-    let item = |t: &[piney_data::tables::types::ItemParam]| row.and_then(|r| t.get(r)).map_or(0, |e| e.price);
+    let row = usize::try_from(id).ok()?;
+    let equip = |t: &[piney_data::tables::types::EquipmentParam]| t.get(row).map(|e| e.price);
+    let item = |t: &[piney_data::tables::types::ItemParam]| t.get(row).map(|e| e.price);
     match cat {
         0 => equip(b.weapon1),
         1 => equip(b.weapon2),
@@ -43,7 +53,7 @@ pub fn item_price(volume: Volume, cat: i32, id: i32) -> i32 {
         13 => item(b.item_x),
         14 => item(b.item_t),
         15 => item(b.item_e),
-        _ => 0,
+        _ => None,
     }
 }
 
@@ -146,6 +156,16 @@ pub fn set_trade_item_town(save: &mut SaveData, volume: Volume, server: i32, ran
         if !listed {
             put(save, list + 4 * NPC_TRADES, ItemList { id, category: cat as i8, num: 1 });
         }
+    }
+}
+
+/// Not the game's: `item` where the town's own pick goes, for the player
+/// character `id` (`npcTbl`). The trading PCs, 66-79, have no list in the save
+/// and keep their three. It is there until it is traded or the game picks again.
+pub fn put_town_pick(save: &mut SaveData, volume: Volume, id: i32, item: ItemList) {
+    let row = usize::try_from(npc_trade_row(volume, id)).ok();
+    if let Some(k) = row.filter(|&k| k < newgame::of(volume).npc_trade.len() && !(66..80).contains(&id)) {
+        put(save, by_id::npc_trade_list(k) + 4 * NPC_TRADES, item);
     }
 }
 

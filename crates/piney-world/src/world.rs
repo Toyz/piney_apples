@@ -53,6 +53,7 @@ mod healing;
 mod lights;
 pub mod people;
 mod ride;
+mod walkers;
 
 pub use char_id::CharId;
 pub use deeds::Joined;

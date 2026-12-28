@@ -20,7 +20,7 @@ const WANTS: usize = 3;
 /// `{ cat, id }` or `{ cat, id, count }` as a list, or a table.
 #[derive(Deserialize)]
 #[serde(untagged, expecting = "an item is { cat, id }, with a count after it if there are more")]
-enum Item {
+pub(crate) enum Item {
     One([i32; 2]),
     Many([i32; 3]),
     Table(Carried),

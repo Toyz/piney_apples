@@ -20,10 +20,11 @@ use piney_desktop::assets::SceneFile;
 use crate::chara::body::{Body, TRALL};
 use crate::chara::char::{Char, check_camera_deg, w2p};
 use crate::chara::navi::{Navi, NaviMap};
-use crate::chara::npc::{Core, NpcRow};
+use crate::chara::npc::{Acts, Core, NpcRow};
 use crate::ee::{self, F, ONE, V4, add, deg2rad, dot, get_dist3d, lt, mul, rad2deg, sinf, sqrtf_on, sub};
 use crate::hit::{self, Hits, WALL_MASK};
 use crate::systems::npcs::{NpcCast, NpcCtx};
+use crate::town::ways::Ways;
 use piney_battle::geom::{get_dirc, get_dirc_chg, get_dirc0, set_dirc};
 use piney_battle::rand::{Genrand, Rng as _};
 use piney_event::host::NpcCommand;
@@ -208,6 +209,12 @@ impl Pool {
         let fewer = usize::try_from(server).ok().and_then(|k| tables.fewer.get(k)).copied().unwrap_or(0);
         Pool { extra, fewer }
     }
+
+    /// Every row there is in it.
+    pub(crate) fn rows(&self) -> impl Iterator<Item = i32> {
+        let open = self.extra.iter().filter(|(_, open)| *open);
+        piney_data::world::WALKING_PCS.chain(open.map(|&(row, _)| row.into()))
+    }
 }
 
 /// `ccRegisterRandomNpc(reserved)` (main 0x001b7660; MUT 0x001ccdf0) in a
@@ -293,6 +300,9 @@ pub struct TownPcs {
     /// From Mutation on, `ccSnd +0x13a`: the Flag Race is on (the world's,
     /// each frame).
     pub race_hold: bool,
+    /// Not the game's: a rule's ways, for those with a marker in the place of
+    /// the game's own.
+    pub ways: Option<Ways>,
 }
 
 impl TownPcs {
@@ -320,6 +330,7 @@ impl TownPcs {
             talk_flag: false,
             placed: 0,
             race_hold: false,
+            ways: None,
         })
     }
 
@@ -340,6 +351,7 @@ impl TownPcs {
             talk_flag: false,
             placed: 0,
             race_hold: false,
+            ways: None,
         })
     }
 
@@ -371,8 +383,60 @@ impl TownPcs {
         false
     }
 
-    fn landmark(&self, num: i8, into: &mut V4) {
-        if let Some(p) = self.map.landmark_pos(i32::from(num)) {
+    /// The rule's ways for the PC of `marker`: an event's or a SEARCH PC,
+    /// which has none, keeps to the game's.
+    fn ways_of(&self, marker: i32) -> Option<&Ways> {
+        self.ways.as_ref().filter(|_| marker >= 0)
+    }
+
+    fn map_of(&self, marker: i32) -> &NaviMap {
+        self.ways_of(marker).map_or(&self.map, |ways| &ways.map)
+    }
+
+    /// `markPosTbl[marker]` in this town.
+    fn mark_pos(&self, marker: i32) -> [i8; 4] {
+        let Ok(marker) = usize::try_from(marker) else { return [0; 4] };
+        match &self.ways {
+            Some(ways) => ways.slots.get(marker).copied(),
+            None => self.tables.mark_pos.get(marker).and_then(|m| m.get(self.town as usize)).copied(),
+        }
+        .unwrap_or([0; 4])
+    }
+
+    /// Whether one who has come to `mark` goes out by a gate there. Japan's
+    /// Vol. 1 does not ask for Mac Anu.
+    fn leaves_at(&self, marker: i32, mark: i8) -> bool {
+        match self.ways_of(marker) {
+            Some(ways) => ways.gates.contains(&mark),
+            None => mark == GATE_LANDMARK && (self.town == 0 || self.tables.first),
+        }
+    }
+
+    /// The shop at `mark`: where it is, and which.
+    fn shop_at(&self, marker: i32, mark: i8) -> Option<(V4, i16)> {
+        if let Some(ways) = self.ways_of(marker) {
+            return ways.shops.iter().find(|s| s.0 == mark).map(|&(_, at, shop)| (at, shop));
+        }
+        let row = self.tables.merchan_num.get(self.town as usize)?;
+        let k = row.iter().position(|&m| m == mark)?;
+        Some((self.merchants[k].unwrap_or([0, 0, 0, ONE]), k as i16))
+    }
+
+    /// Not the game's: a gate of a rule's that Kite, at `player`, has near
+    /// enough for somebody to be seen at it, if fewer are than may be.
+    fn gate_near(&self, marker: i32, player: V4, cc: &mut Genrand) -> Option<i8> {
+        let Ways { map, gates, .. } = self.ways_of(marker)?;
+        let near = |m: &i8| map.landmark_pos((*m).into()).is_some_and(|p| lt(get_dist3d(map.volume, p, player), SHOW));
+        let gates: Vec<i8> = gates.iter().copied().filter(near).collect();
+        if gates.is_empty() || self.shown >= MAX_SHOWN {
+            return None;
+        }
+        Some(gates[cc.rand().unsigned_abs() as usize % gates.len()])
+    }
+
+    /// Where the PC of `marker` has landmark `num`.
+    fn landmark(&self, marker: i32, num: i8, into: &mut V4) {
+        if let Some(p) = self.map_of(marker).landmark_pos(i32::from(num)) {
             *into = p;
         }
     }
@@ -476,7 +540,7 @@ impl Search {
         let mark_pos = *marks.get(usize::try_from(stage).ok()?)?;
         let (mut pos, mut dirc) = (ee::VF0, ee::VF0);
         if stage < 5 {
-            town.landmark(mark_pos[0], &mut pos);
+            town.landmark(-1, mark_pos[0], &mut pos);
         } else {
             let name = town.tables.search_dummies.get(usize::try_from(mark_pos[0]).ok()?)?;
             let (p, r) = crate::event::dummy_in(file, name)?;
@@ -576,14 +640,9 @@ impl RtownPc {
         };
         // ccEntryParamClear: pos and dirc (0, 0, 0, 1).
         let mut pos = ee::VF0;
-        let mark_pos = usize::try_from(marker)
-            .ok()
-            .and_then(|m| t.tables.mark_pos.get(m))
-            .and_then(|m| m.get(t.town as usize))
-            .copied()
-            .unwrap_or([0; 4]);
+        let mark_pos = t.mark_pos(marker);
         if marker >= 0 {
-            t.landmark(mark_pos[0], &mut pos);
+            t.landmark(marker, mark_pos[0], &mut pos);
         }
         let mut dirc = ee::VF0;
         if let Origin::Search(s) = origin {
@@ -675,7 +734,7 @@ impl RtownPc {
                 let a = deg2rad(((marker << 14) & 0xffff) as u16 as i16);
                 let p = &mut pc.core.ch.pos;
                 *p = ee::ahead(*p, 0x4348_0000, a);
-                t.landmark(mark_pos[0], &mut pc.next_pos);
+                t.landmark(marker, mark_pos[0], &mut pc.next_pos);
                 pc.think_type = 1;
                 pc.chat_gp = (i16::from(mark_pos[2]), i16::from(mark_pos[3]));
                 if let Some(c) = t.chat_cnt.get_mut(pc.chat_gp.0 as usize) {
@@ -801,12 +860,14 @@ impl RtownPc {
     fn normal_mode(&mut self, ctx: &mut NpcCtx, t: &mut TownPcs) -> bool {
         match self.core.acts.num {
             0 => {
-                if t.shown < MAX_SHOWN {
+                if let Some(gate) = t.gate_near(self.npc_num, ctx.player, ctx.cc) {
+                    self.come_by(gate, ctx, t);
+                } else if t.shown < MAX_SHOWN {
                     let d = self.pos_p_len();
                     self.dist = d;
                     if lt(d, SHOW) {
                         self.core.acts.num = 1;
-                        t.landmark(self.mark_pos[0], &mut self.core.ch.pos);
+                        t.landmark(self.npc_num, self.mark_pos[0], &mut self.core.ch.pos);
                         self.change_route(t, false, ctx.hits, ctx.cc);
                     }
                 }
@@ -835,7 +896,7 @@ impl RtownPc {
             }
             6 => {
                 let mut goal = [0; 4];
-                t.landmark(self.target_num, &mut goal);
+                t.landmark(self.npc_num, self.target_num, &mut goal);
                 self.route_search(t, goal, ctx.hits);
                 self.navi.landmark += 1;
                 self.destination(t);
@@ -1022,7 +1083,7 @@ impl RtownPc {
                     self.dist = d;
                     if lt(d, SHOW) {
                         self.core.acts.num = 1;
-                        t.landmark(self.mark_pos[0], &mut self.core.ch.pos);
+                        t.landmark(self.npc_num, self.mark_pos[0], &mut self.core.ch.pos);
                         self.change_route(t, false, ctx.hits, ctx.cc);
                     }
                 }
@@ -1068,7 +1129,7 @@ impl RtownPc {
             4 => self.shop_visit(ctx, t),
             6 => {
                 let mut goal = [0; 4];
-                t.landmark(self.target_num, &mut goal);
+                t.landmark(self.npc_num, self.target_num, &mut goal);
                 self.route_search(t, goal, ctx.hits);
                 self.navi.landmark += 1;
                 self.destination(t);
@@ -1193,12 +1254,23 @@ impl RtownPc {
         false
     }
 
+    /// Not the game's: one who was out of sight comes into the town by `gate`,
+    /// after a while, as one who has gone out comes back.
+    fn come_by(&mut self, gate: i8, ctx: &mut NpcCtx, t: &TownPcs) {
+        const LATE: i32 = 0x1ff;
+        t.landmark(self.npc_num, gate, &mut self.core.ch.pos);
+        (self.target_num, self.target_num_old) = (gate, gate);
+        self.change_route(t, true, ctx.hits, ctx.cc);
+        self.transrate = 0;
+        self.core.acts = Acts { num: 7, process: 3, cnt: -(ctx.cc.rand() & LATE) };
+    }
+
     fn route_search(&mut self, t: &TownPcs, goal: V4, hits: &mut Hits) {
-        self.navi.route_search(&t.map, self.core.ch.pos, goal, hits);
+        self.navi.route_search(t.map_of(self.npc_num), self.core.ch.pos, goal, hits);
     }
 
     fn destination(&mut self, t: &TownPcs) {
-        self.navi.destination(&t.map, &mut self.next_pos);
+        self.navi.destination(t.map_of(self.npc_num), &mut self.next_pos);
     }
 
     /// `ccRtownPC::move` (0x005077f0).
@@ -1250,8 +1322,7 @@ impl RtownPc {
                     self.core.acts.num = 4;
                     self.core.acts.process = 0;
                     self.pos_cnt = 0;
-                    // Japan's Vol. 1 does not ask for Mac Anu.
-                    if self.target_num == GATE_LANDMARK && (t.town == 0 || t.tables.first) {
+                    if t.leaves_at(self.npc_num, self.target_num) {
                         self.core.acts.num = 7;
                     }
                 }
@@ -1268,8 +1339,10 @@ impl RtownPc {
                 self.pos_cnt = 0;
                 self.change_route_flag = 1;
                 // On Japan's Vol. 1 one turned back four times over gives
-                // up: gone where it stands, still counted as shown.
-                if t.tables.first {
+                // up: gone where it stands, still counted as shown. A rule's
+                // turns back as on the later discs, or in time nobody would
+                // be let in.
+                if t.tables.first && t.ways_of(self.npc_num).is_none() {
                     if self.change_route_cnt >= 4 {
                         self.core.entry.delete_cmnd_list();
                         self.core.acts.num = 1;
@@ -1292,14 +1365,11 @@ impl RtownPc {
     /// heading to its dummy and the shop (which Japan's Vol. 1 does not
     /// note).
     fn what_shop(&mut self, t: &TownPcs) -> bool {
-        let row = t.tables.merchan_num.get(t.town as usize).copied().unwrap_or([-1; 5]);
-        let k = row.iter().position(|&m| m == self.target_num);
         self.shop_num = -1;
-        let Some(k) = k else { return false };
-        let dummy = t.merchants[k].unwrap_or([0, 0, 0, ONE]);
+        let Some((dummy, shop)) = t.shop_at(self.npc_num, self.target_num) else { return false };
         self.merchan_deg = get_dirc0(self.core.ch.pos, dummy);
         if !t.tables.first {
-            self.shop_num = k as i16;
+            self.shop_num = shop;
         }
         true
     }
@@ -1319,7 +1389,7 @@ impl RtownPc {
         self.target_num_start = self.target_num_old;
         self.target_num_old = self.target_num;
         let mut goal = [0; 4];
-        t.landmark(self.target_num, &mut goal);
+        t.landmark(self.npc_num, self.target_num, &mut goal);
         self.route_search(t, goal, hits);
         if skip_first {
             self.navi.landmark += 1;
@@ -1332,7 +1402,7 @@ impl RtownPc {
     fn return_route(&mut self, t: &TownPcs, hits: &mut Hits) {
         self.navi.finish = 1;
         let mut goal = [0; 4];
-        t.landmark(self.target_num_start, &mut goal);
+        t.landmark(self.npc_num, self.target_num_start, &mut goal);
         self.target_num = self.target_num_start;
         self.target_num_start = self.target_num_old;
         self.target_num_old = self.target_num;

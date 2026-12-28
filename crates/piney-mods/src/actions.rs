@@ -28,6 +28,7 @@ use crate::rules;
 use crate::signs;
 use crate::sounds;
 use crate::view::variant;
+use crate::walkers;
 
 /// How many actions a call may ask for.
 const MOST: usize = 4096;
@@ -121,7 +122,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 94] = [
+pub(crate) const FUNCTIONS: [Function; 95] = [
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
@@ -135,6 +136,7 @@ pub(crate) const FUNCTIONS: [Function; 94] = [
     Function { name: "walk_to", takes: 2, place: false, action: placing::walk },
     Function { name: "run_to", takes: 2, place: false, action: placing::run },
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
+    Function { name: "walkers", takes: 1, place: false, action: walkers::walkers },
     Function { name: "bring", takes: 1, place: false, action: foes::bring },
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
     Function { name: "scale_foe", takes: 1, place: false, action: foes::scale },
@@ -510,6 +512,7 @@ mod tests {
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::sign::Shown;
     use piney_rules::sound::{Sound, Source, Tune};
+    use piney_rules::walkers::Walkers;
     use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
 
@@ -616,6 +619,7 @@ mod tests {
             Action::Harm { .. } => "harm",
             Action::ScaleHealing(_) => "scale_healing",
             Action::CarryLimit(_) => "carry_limit",
+            Action::Walkers(_) => "walkers",
             Action::MakeArea(_) => "make_area",
             Action::Foes(_) => "foes",
             Action::Instead(_) => "instead",
@@ -809,6 +813,7 @@ mod tests {
         assert_eq!(does("scale_harm", json!([{ "by": "Foes", "on": 0, "percent": 50 }])), Ok(Action::ScaleHarm(half)));
         assert_eq!(does("harm", json!(["by", 12.6])), Ok(Action::Harm { whom: Fighter::By, hp: 13 }));
         assert!(matches!(does("scale_healing", json!([{ "percent": 50 }])), Ok(Action::ScaleHealing(_))));
+        assert_eq!(does("walkers", json!([{}])), Ok(Action::Walkers(Walkers { count: 16, ..Walkers::default() })));
         assert!(matches!(does("carry_limit", json!([{ "cat": 10, "most": 5 }])), Ok(Action::CarryLimit(_))));
         let higher = Wish { level: Some(5), ..Wish::default() };
         assert_eq!(does("make_area", json!([{ "level": 5 }])), Ok(Action::MakeArea(higher)));

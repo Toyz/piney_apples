@@ -44,6 +44,7 @@ mod sounds;
 mod switches;
 mod tables;
 mod view;
+mod walkers;
 
 #[cfg(test)]
 mod tests;

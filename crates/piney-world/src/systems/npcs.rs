@@ -303,6 +303,24 @@ impl Npcs {
         }
     }
 
+    /// The PCs who walk about the town off the list at once, but not one an
+    /// event has placed.
+    pub(crate) fn drop_walkers(&mut self, hits: &mut Hits) {
+        let mut shown = 0;
+        self.list.retain_mut(|n| {
+            let Npc::Pc(p) = n else { return true };
+            let stays = p.think_mode != 0 || p.search;
+            if !stays {
+                hits.set_hit_sw(&mut p.core.ch.hit, false);
+                shown += i32::from(p.core.entry.listed);
+            }
+            stays
+        });
+        if let Some(t) = self.pcs.as_mut() {
+            t.shown -= shown;
+        }
+    }
+
     /// The Grunty named `id`.
     pub fn grunty(&self, id: i32) -> Option<&Grunty> {
         self.grunties().find(|g| g.core.id() == id)

@@ -16,6 +16,8 @@ use crate::hit::Hits;
 /// A route's end marks: 254 before the first landmark, 255 after the last.
 pub const START: u8 = 254;
 pub const END: u8 = 255;
+/// How many places `ccNavi::route` has.
+const ROUTE: usize = 48;
 /// `ccNaviSearchNearLandmark`: nothing further than 10000 (xy), or 301 in z.
 const NEAR_MAX: F = 0x461c_4000;
 /// `SearchRouteMainLineLink`'s and `CheckMainLineLink`'s "no route" 50000.
@@ -44,6 +46,9 @@ pub struct NaviMap {
     pub marks: Vec<Landmark>,
     /// `naviMainLineTbl`, by line number (0 is empty).
     pub lines: Vec<Vec<u8>>,
+    /// Not the game's: the marks straight ways lead to from each, on a map a
+    /// rule has laid ([`crate::town::ways`]); empty on the game's.
+    pub links: Vec<Vec<u8>>,
 }
 
 impl NaviMap {
@@ -76,7 +81,7 @@ impl NaviMap {
             .iter()
             .map(|l| l.map_or_else(Vec::new, <[u8]>::to_vec))
             .collect();
-        Ok(NaviMap { volume, num, marks, lines })
+        Ok(NaviMap { volume, num, marks, lines, links: Vec::new() })
     }
 
     /// `naviMapPtr[i]`, a blank landmark outside the table.
@@ -112,6 +117,43 @@ impl NaviMap {
             }
         }
         idx
+    }
+
+    /// Not the game's: on a rule's own map the shortest route over its links,
+    /// with its marks at both ends; the nearest are looked for in all three
+    /// directions. None on the game's.
+    pub(crate) fn own_route(&self, start: V4, goal: V4) -> Option<(Vec<u8>, [i32; 2])> {
+        if self.links.len() < 2 {
+            return None;
+        }
+        let place = |k: usize| glam::Vec4::from(self.marks[k].pos.map(f32::from_bits)).truncate();
+        let nearest = |p: V4| {
+            let p = glam::Vec4::from(p.map(f32::from_bits)).truncate();
+            let away = |&k: &usize| place(k).distance(p);
+            (1..self.links.len()).min_by(|a, b| away(a).total_cmp(&away(b))).unwrap_or(1)
+        };
+        let [from, to] = [start, goal].map(nearest);
+        // How far each mark is from the goal, and the next on the way there.
+        let mut ways = vec![(f32::INFINITY, to); self.links.len()];
+        ways[to].0 = 0.0;
+        let mut open: Vec<usize> = (1..self.links.len()).collect();
+        while let Some(at) = (0..open.len()).min_by(|&a, &b| ways[open[a]].0.total_cmp(&ways[open[b]].0)) {
+            let k = open.swap_remove(at);
+            for next in self.links[k].iter().map(|&n| usize::from(n)) {
+                let far = ways[k].0 + place(k).distance(place(next));
+                if far < ways[next].0 {
+                    ways[next] = (far, k);
+                }
+            }
+        }
+        let mut route = vec![START, from as u8];
+        let mut k = from;
+        while k != to && ways[k].0.is_finite() && route.len() < ROUTE - 1 {
+            k = ways[k].1;
+            route.push(k as u8);
+        }
+        route.push(END);
+        Some((route, [from, to].map(|k| k as i32)))
     }
 
     /// `ccNavi::CheckDistMainLine(ml, sjct, gjct)` (0x00514410): the length
@@ -397,13 +439,13 @@ pub struct Navi {
     pub dirc: F,
     /// +0x2e `route[48]`.
     #[serde(with = "piney_data::keyed::array")]
-    pub route: [u8; 48],
+    pub route: [u8; ROUTE],
 }
 
 impl Default for Navi {
     /// `ccNavi::ccNavi` (0x00513610) outside a dungeon.
     fn default() -> Self {
-        Navi { goal_pos: ee::VF0, name: -1, finish: 1, step: 0, landmark: 0, dist: 0, dirc: 0, route: [0; 48] }
+        Navi { goal_pos: ee::VF0, name: -1, finish: 1, step: 0, landmark: 0, dist: 0, dirc: 0, route: [0; ROUTE] }
     }
 }
 
@@ -415,6 +457,10 @@ impl Navi {
     /// Japan's Vol. 1 looks from 75 above, goes by the landmark only when
     /// something does stand between, and always returns true.
     pub fn route_search(&mut self, map: &NaviMap, start: V4, goal: V4, hits: &mut Hits) -> bool {
+        if let Some((route, ends)) = map.own_route(start, goal) {
+            self.lay(map, &route, ends, [0; 4], [start, goal]);
+            return true;
+        }
         let first = map.volume.revision() == Revision::InfJp;
         let mut ret = true;
         let s0 = map.search_near(start);
@@ -422,7 +468,7 @@ impl Navi {
         // sp176 before it is set from a landmark: the line check's distance
         // in x when the two are the same landmark, else stack.
         let mut to_first: V4 = [0; 4];
-        let mut rt: Vec<u8> = Vec::with_capacity(48);
+        let mut rt: Vec<u8> = Vec::with_capacity(ROUTE);
         if s0 == s1 {
             let (mut a, mut b) = (start, goal);
             let up = if first { 0x4296_0000 } else { 0x4316_0000 };
@@ -459,8 +505,15 @@ impl Navi {
                 optimize(&mut rt);
             }
         }
-        self.route = [0; 48];
-        for (d, s) in self.route.iter_mut().zip(&rt) {
+        self.lay(map, &rt, [s0, s1], to_first, [start, goal]);
+        ret
+    }
+
+    /// The route `rt` between the marks `s0` and `s1`, begun; `to_first` is
+    /// what stands for the first of them where it is none.
+    fn lay(&mut self, map: &NaviMap, rt: &[u8], [s0, s1]: [i32; 2], mut to_first: V4, [start, goal]: [V4; 2]) {
+        self.route = [0; ROUTE];
+        for (d, s) in self.route.iter_mut().zip(rt) {
             *d = *s;
         }
         self.name = map.mark(s1).name as i16;
@@ -480,7 +533,6 @@ impl Navi {
         self.dirc = ee::atan2f(d[0], ee::mul(MINUS_ONE, d[1]));
         self.landmark = 1;
         self.goal_pos = goal;
-        ret
     }
 
     /// `ccNavi::GetDestination(p)` in a town: the landmark being walked to
