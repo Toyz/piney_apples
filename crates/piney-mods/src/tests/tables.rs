@@ -17,14 +17,41 @@ fn changes(mods: &[Mod], v: Volume) -> Edit {
 }
 
 /// A mod may be nothing but its tables; a file in a disc's folder is that
-/// disc's alone.
+/// disc's alone, one in a region's for that region's discs.
 #[test]
 fn tables_alone_are_a_mod() {
     let f = Folder::new();
     f.put("prices/mod.toml", PLAIN).put("prices/tables/infection/a.toml", "[battle.item_r.0]\nprice = 1\n");
+    f.put("prices/tables/japan/a.toml", "[battle.item_r.0]\nprice = 2\n");
     let mods = f.sound();
     assert_eq!(mods[0].to_string(), "mod prices: Prices, tables");
-    assert!(changes(&mods, Volume::Mut).is_empty() && !changes(&mods, Volume::Inf).is_empty());
+    for v in Volume::PLAYED {
+        assert_eq!(changes(&mods, v).is_empty(), !v.japan() && v != Volume::Inf, "{v}");
+    }
+}
+
+/// The example names every town the gate lists, on every disc: the signs stay,
+/// and "Server" is on no row.
+#[test]
+fn the_gate_names_the_towns() {
+    examples();
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../mods/town-names/tables");
+    let tables = Tables::read(&dir).unwrap();
+    for v in Volume::PLAYED.into_iter().filter(|v| has_tables(*v)) {
+        let own = piney_data::tables::fieldui::of(v);
+        let mut edit = Edit::default();
+        tables.put(v, "town-names", &mut edit);
+        // No other test asks for the menus' words with the changes.
+        piney_data::edits::use_edits(v, edit);
+        let changed = seen(v, "fieldui", true).unwrap().unwrap();
+        piney_data::edits::use_edits(v, Edit::default());
+        for (i, (was, sign)) in own.gt_town_str.iter().zip(own.server_str).enumerate() {
+            let row = changed.at("gt_town_str").and_then(|rows| rows.at(&i.to_string())).unwrap();
+            let piney_data::edits::Node::Text(row) = row else { panic!("{v}: {row:?}") };
+            assert!(row.contains(sign) && row != was, "{v}: {row}");
+            assert!(!row.contains(v.region().pick("Server", "サーバー")), "{v}: {row}");
+        }
+    }
 }
 
 /// What is wrong with a file is told as the mod is loaded.
@@ -38,8 +65,12 @@ fn a_slip_in_a_table_is_told() {
             "tables/a.toml: there is no table battles; there are area, battle",
         ),
         ("a.toml", "[battle]\nexp_calc = [1, 2, 2020-01-01]\n", "tables/a.toml: battle.exp_calc.2 is a date"),
-        ("infektion/a.toml", "", "tables/infektion: a folder in tables is a disc's: infection, mutation"),
-        ("infection/more/a.toml", "", "tables/infection/more: a folder in tables is a disc's"),
+        (
+            "infektion/a.toml",
+            "",
+            "tables/infektion: a folder in tables is a region's or a disc's: america, japan, infection, mutation",
+        ),
+        ("infection/more/a.toml", "", "tables/infection/more: a folder in tables is a region's or a disc's"),
     ];
     for (file, text, why) in slips {
         let f = Folder::new();

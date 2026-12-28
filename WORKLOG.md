@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-856 entries: audio 67, battle 219, build 82, content 26, decomp 48, disc 10, engine 97, format 25, iop 4, render 192, save 42, script 113, test 335, tooling 117, ui 202, video 21, volumes 170, world 256. 266 entries still have open questions - [listed below](#still-open).
+857 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 192, save 42, script 114, test 335, tooling 117, ui 203, video 21, volumes 170, world 256. 267 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -868,9 +868,11 @@ The [reference](docs/README.md) says what is true now.
 | 854 | [All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) | 2026-12-28 | world, script, content |
 | 855 | [A mod's own model wears a picture of the disc's](worklog/0855-a-mod-s-own-model-wears-a-picture-of-the-disc-s.md) | 2026-12-28 | render, content |
 | 856 | [Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) | 2026-12-28 | render |
+| 857 | [Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) | 2026-12-28 | script, ui, content |
 
 ## Still open
 
+- [857. Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) - whether the loading card should drop its "Server" as well: that is one word for all of them, and the town's name is on...
 - [856. Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) - whether anybody wants a body that bends painted at its corners.
 - [854. All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) (2 questions) - whether a tree's trunk should be in the way: it shares a picture with the leaves, and one walks through both
 - [853. How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) - whether players would rather have what is over a limit sent to Elf's Haven than left behind, as the game leaves the...

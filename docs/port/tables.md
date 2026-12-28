@@ -163,7 +163,9 @@ puts it ([foes.md](foes.md)).
 
 **For one disc alone** put the file in a folder of its name, `tables/quarantine/foes.toml`.
 It goes before what the mod says for all of them. The Japanese discs are discs of their
-own, `quarantine-jp`. Rows are not the same everywhere: row 30 of a list may be another
+own, `quarantine-jp`. For **all of one region** the folder is `tables/america` or
+`tables/japan`, as in the example **Town names** ([mods/town-names](../../mods/town-names)),
+nothing but tables: the Chaos Gate lists the Root Towns by their names. Rows are not the same everywhere: row 30 of a list may be another
 thing on another disc, or not there, and a list may end sooner (`item_r` ends at 23, on
 Japan's Infection at 22). Look it up in each export you mean it for.
 

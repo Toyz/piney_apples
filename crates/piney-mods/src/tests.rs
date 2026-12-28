@@ -125,6 +125,7 @@ fn examples() {
                 "straw-hats",
                 "supplies",
                 "tougher-foes",
+                "town-names",
                 "travel-notes",
                 "weary-healing",
                 "white-devil",

@@ -1,0 +1,4 @@
+# The gate's list of the other Root Towns, from the first server to the last.
+# The fifth is Net Slum, which stands on the server that was Lia Fail's.
+[fieldui]
+gt_town_str = [" Δ Mac Anu", " Θ Dun Loireag", " Λ Carmina Gadelica", " Σ Fort Ouph", " Ω Net Slum"]

@@ -1,12 +1,13 @@
 //! A mod's changes to the game's tables: TOML files in its `tables` folder,
 //! whose tables and keys are the places of [`piney_data::edits`]. A file in a
-//! folder with a disc's name in it (`tables/infection`) is for that disc alone.
+//! folder with a disc's name in it (`tables/infection`) is for that disc alone,
+//! one in a region's (`tables/japan`) for the discs of that region.
 
 use std::path::Path;
 
 use piney_data::edits::{self, Edit, Said};
 use piney_data::tables::NAMES;
-use piney_data::volume::Volume;
+use piney_data::volume::{Region, Volume};
 use toml::{Table, Value};
 
 use crate::{Fault, TABLES};
@@ -14,16 +15,40 @@ use crate::{Fault, TABLES};
 /// The largest one file may be: the export's own, of a whole group, fit.
 const LARGEST: u64 = 16 << 20;
 
+/// The discs a file is for.
+#[derive(Clone, Copy, Debug)]
+enum Discs {
+    All,
+    Of(Region),
+    One(Volume),
+}
+
+impl Discs {
+    /// Those with a folder of their own and its name, the wider first.
+    fn own() -> impl Iterator<Item = (Discs, &'static str)> {
+        let regions = Region::ALL.map(|r| (Discs::Of(r), r.pick("america", "japan")));
+        regions.into_iter().chain(Volume::PLAYED.map(|v| (Discs::One(v), v.dir())))
+    }
+
+    fn has(self, v: Volume) -> bool {
+        match self {
+            Discs::All => true,
+            Discs::Of(region) => region == v.region(),
+            Discs::One(own) => own == v,
+        }
+    }
+}
+
 /// What one file changes.
 #[derive(Debug)]
 struct File {
-    /// Its one disc; None for all.
-    volume: Option<Volume>,
+    discs: Discs,
     name: String,
     said: Table,
 }
 
-/// What a mod changes, a disc's own files last, so they go before the others.
+/// What a mod changes, a disc's own files last and a region's next to them, so
+/// they go before the others.
 #[derive(Debug, Default)]
 pub struct Tables(Vec<File>);
 
@@ -32,18 +57,18 @@ impl Tables {
     pub fn read(dir: &Path) -> Result<Tables, Fault> {
         let mut all = Tables::default();
         if dir.is_dir() {
-            all.folder(dir, TABLES, None)?;
-            for v in Volume::PLAYED {
-                let own = dir.join(v.dir());
+            all.folder(dir, TABLES, Discs::All)?;
+            for (discs, name) in Discs::own() {
+                let own = dir.join(name);
                 if own.is_dir() {
-                    all.folder(&own, &format!("{TABLES}/{}", v.dir()), Some(v))?;
+                    all.folder(&own, &format!("{TABLES}/{name}"), discs)?;
                 }
             }
         }
         Ok(all)
     }
 
-    fn folder(&mut self, dir: &Path, name: &str, volume: Option<Volume>) -> Result<(), Fault> {
+    fn folder(&mut self, dir: &Path, name: &str, discs: Discs) -> Result<(), Fault> {
         let fault = |file: &str, why| Fault::File { file: file.into(), why };
         let mut files = Vec::new();
         for entry in std::fs::read_dir(dir).map_err(|e| fault(name, e))? {
@@ -51,9 +76,12 @@ impl Tables {
             let Some(own) = path.file_name().and_then(|n| n.to_str()).filter(|n| !n.starts_with('.')) else { continue };
             let file = format!("{name}/{own}");
             if path.is_dir() {
-                if volume.is_some() || !Volume::PLAYED.iter().any(|v| v.dir() == own) {
-                    let all: Vec<&str> = Volume::PLAYED.iter().map(|v| v.dir()).collect();
-                    return Err(Fault::Table(format!("{file}: a folder in {TABLES} is a disc's: {}", all.join(", "))));
+                if !matches!(discs, Discs::All) || !Discs::own().any(|(_, name)| name == own) {
+                    let all: Vec<&str> = Discs::own().map(|(_, name)| name).collect();
+                    return Err(Fault::Table(format!(
+                        "{file}: a folder in {TABLES} is a region's or a disc's: {}",
+                        all.join(", ")
+                    )));
                 }
             } else if own.ends_with(".toml") {
                 files.push((file, path));
@@ -70,7 +98,7 @@ impl Tables {
                 Fault::Table(format!("{name}:{line}: {}", e.message()))
             })?;
             sound(&said).map_err(|why| Fault::Table(format!("{name}: {why}")))?;
-            self.0.push(File { volume, name, said });
+            self.0.push(File { discs, name, said });
         }
         Ok(())
     }
@@ -82,7 +110,7 @@ impl Tables {
     /// Its changes for `v` put into `edit`, over those there. `whose` is told
     /// with what does not fit.
     pub fn put(&self, v: Volume, whose: &str, edit: &mut Edit) {
-        for f in self.0.iter().filter(|f| f.volume.is_none_or(|own| own == v)) {
+        for f in self.0.iter().filter(|f| f.discs.has(v)) {
             let from = format!("mod {whose}, {}", f.name);
             f.said.iter().for_each(|(k, value)| say(edit.at(k), k.clone(), value, &from));
         }
