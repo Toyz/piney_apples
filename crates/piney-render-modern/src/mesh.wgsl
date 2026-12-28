@@ -195,7 +195,10 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> VOut {
     o.params = select(m.params | NEAR_CUT, m.params, whole);
     o.fog = m.fog;
     let f = object.depth_fog;
-    o.fog_f = trunc(clamp(clamp(f.y + f.x * q.w, f.z, f.w), 0.0, 255.0)) * q.w;
+    o.fog_f = f.y + f.x * q.w;
+    if ((m.params & EVEN_FOG) == 0u) {
+        o.fog_f = trunc(clamp(clamp(o.fog_f, f.z, f.w), 0.0, 255.0)) * q.w;
+    }
     o.region = m.region;
     return o;
 }

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use piney_data::model::Model;
 
 use super::figures::Dressed;
-use super::pixel::{Carried, Params, PipeKey, fog_word};
+use super::pixel::{Carried, Params, PipeKey, fog_ends, fog_word};
 use super::textures::{TexKey, Textures, sampler_index, smooth_sampler};
 use crate::assets::File;
 use crate::{
@@ -357,6 +357,10 @@ impl Resolver<'_> {
                 let (bits, word) = region(tex, m.tex.filter, d.wrap);
                 params.0 |= bits;
                 region_word = word;
+            }
+            if let (Some(fog), None, true, 0) = (&m.depth_fog, m.fog, mm.fine, region_word) {
+                params.0 |= Params::EVEN_FOG;
+                region_word = fog_ends(fog);
             }
             let mut pipe = PipeKey { blend: m.state.blend, test: m.state.depth.test, write: m.state.depth.write };
             let fb_only = fb_only(&mut pipe, test);

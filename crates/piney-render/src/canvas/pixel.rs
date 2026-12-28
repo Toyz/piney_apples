@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use crate::{AlphaTest, Blend, BlendAlpha, BlendColour, Fog, Gpu, TexFunc, ZTest};
+use crate::{AlphaTest, Blend, BlendAlpha, BlendColour, DepthFog, Fog, Gpu, TexFunc, ZTest};
 
 /// The frame buffer's format: 8-bit channels in the art's own gamma.
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -17,7 +17,7 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// fog's F each vertex's own, 21 REGION_REPEAT, 22 a scaled copy of the
 /// frame, 23 and 24 a point-sampled one, 25 cut at the near plane (a vertex
 /// stage's own to set), 26 and 27 a picture for an unfiltered texture, 28-29
-/// how often it was doubled.
+/// how often it was doubled, 30 the fog's F each pixel's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Params(pub u32);
 
@@ -46,6 +46,12 @@ impl Params {
     /// a texel at a sheet's seam have some of its neighbour, and its mean
     /// only together: they are read from its middle.
     pub const DOUBLED: u32 = 28;
+    /// With [`Params::DEPTH_FOG`], and not the GS's: `VOut.fog_f` is F by the
+    /// pixel's own depth, not times w, and `VOut.region` has the least and the
+    /// most it may be ([`fog_ends`]). A triangle of a mod's model may be as
+    /// long as a street, and F straight across the screen from its corners is
+    /// nothing like the depth between them.
+    pub const EVEN_FOG: u32 = 1 << 30;
 
     /// The same, with a failing alpha test discarding the pixel: the first
     /// pass of an FB_ONLY draw, colour and Z.
@@ -83,7 +89,14 @@ pub struct Carried {
     /// [`Params::SAMPLED`]: the smaller copy's width in bits 0-15, its height
     /// in 16-31. With [`Params::WITHIN`]: the first and the last of the
     /// texture's 256 columns and rows, a byte each: left, top, right, bottom.
+    /// With [`Params::EVEN_FOG`]: [`fog_ends`]'s.
     pub region: u32,
+}
+
+/// The least and the most of `fog`'s F, a byte each.
+pub fn fog_ends(fog: &DepthFog) -> u32 {
+    let [min, max] = [fog.min, fog.max].map(|f| f.clamp(0.0, 255.0) as u32);
+    max << 8 | min
 }
 
 /// The fog word of `VOut.fog`.

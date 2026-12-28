@@ -24,6 +24,9 @@ struct FOut {
 
 // A triangle VU1 cuts at the view's near plane, w = 8, sent whole.
 const NEAR_CUT: u32 = 1u << 25u;
+// Not the GS's: `fog_f` is F by the pixel's own depth, the region word its
+// least and its most, a byte each.
+const EVEN_FOG: u32 = 1u << 30u;
 
 @fragment
 fn fs(i: VOut) -> FOut {
@@ -136,7 +139,10 @@ fn fs(i: VOut) -> FOut {
         // The fog stage: (Cs * F + FOGCOL * (0xff - F)) >> 8.
         // Bit 20: each vertex's F, interpolated as the GS does; a constant one
         // stays exact, as the alpha does.
-        let across = floor(i.fog_f * i.pos.w + 1.0 / 32.0);
+        var across = floor(i.fog_f * i.pos.w + 1.0 / 32.0);
+        if ((p & EVEN_FOG) != 0u) {
+            across = clamp(floor(i.fog_f + 1.0 / 32.0), f32(i.region & 255u), f32((i.region >> 8u) & 255u));
+        }
         let f = select(f32((i.fog >> 24u) & 255u), across, (p & (1u << 20u)) != 0u);
         let fc = vec3<f32>(f32(i.fog & 255u), f32((i.fog >> 8u) & 255u), f32((i.fog >> 16u) & 255u)) / 255.0;
         rgb = (rgb * f + fc * (255.0 - f)) / 256.0;

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-859 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 192, save 42, script 116, test 335, tooling 117, ui 203, video 21, volumes 170, world 258. 268 entries still have open questions - [listed below](#still-open).
+860 entries: audio 67, battle 219, build 82, content 27, decomp 48, disc 10, engine 97, format 25, iop 4, render 193, save 42, script 116, test 335, tooling 117, ui 203, video 21, volumes 170, world 258. 268 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -871,6 +871,7 @@ The [reference](docs/README.md) says what is true now.
 | 857 | [Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) | 2026-12-28 | script, ui, content |
 | 858 | [Where a mod's ground may be left, and a bridge over the end of a floor](worklog/0858-where-a-mod-s-ground-may-be-left-and-a-bridge-over-the-end.md) | 2026-12-28 | world, script |
 | 859 | [Player characters who walk a town of a mod's own, and what they have to trade](worklog/0859-player-characters-who-walk-a-town-of-a-mod-s-own-and-what.md) | 2026-12-28 | world, script |
+| 860 | [The fog on a mod's own models is worked out in each pixel](worklog/0860-the-fog-on-a-mod-s-own-models-is-worked-out-in-each-pixel.md) | 2026-12-28 | render |
 
 ## Still open
 

@@ -341,6 +341,69 @@ fn a_wall_is_painted_with_light() {
     std::fs::remove_file(&file).unwrap();
 }
 
+/// A floor of `cuts` squares each way, 80 m wide, 3 m over the ground it is put
+/// on.
+fn floor(cuts: u16) -> piney_glb::Shape {
+    let mut shape = wall(["Floor Unlit", "Nothing"], glam::vec4(1.0, 0.0, 0.0, 1.0));
+    shape.meshes.truncate(1);
+    let step = 80.0 / f32::from(cuts);
+    let across = cuts + 1;
+    let corner = |k: u16| {
+        let [x, z] = [k % across, k / across].map(|n| f32::from(n) * step - 40.0);
+        piney_glb::Vertex { place: glam::vec3(x, 3.0, z), normal: glam::Vec3::Y, st: [0.0; 2], on: Vec::new() }
+    };
+    let square = |k: u16| {
+        let [a, b] = [k, k + across].map(u32::from);
+        [[a, b, b + 1], [a, b + 1, a + 1]]
+    };
+    let floor = &mut shape.meshes[0];
+    floor.vertices = (0..across * across).map(corner).collect();
+    floor.triangles = (0..cuts * across).filter(|k| k % across < cuts).flat_map(square).collect();
+    shape
+}
+
+/// A floor of two triangles that pass under the camera lies in the same fog as
+/// one cut into small ones.
+#[test]
+fn a_floor_of_two_triangles_lies_in_the_fog() {
+    let Some(mut s) = mac_anu_with("infection", &[]) else { return };
+    let file = |cuts: u16| std::env::temp_dir().join(format!("piney-floor-{cuts}-{}.glb", std::process::id()));
+    let frame = before_the_wall(&mut s);
+    let seen_with = |s: &mut Session, cuts: u16| {
+        std::fs::write(file(cuts), piney_glb::write(&floor(cuts))).unwrap();
+        let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file(cuts))))].into();
+        let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, Volume::Inf);
+        seen(s, &frame, &figures, &format!("floor-{cuts}"))
+    };
+    let [whole, cut] = [1, 160].map(|cuts| seen_with(&mut s, cuts));
+    for ((by, whole), (_, cut)) in whole.iter().zip(&cut) {
+        let shades = |of: &[[u8; 3]]| -> BTreeSet<u8> { of.iter().map(|p| p[0]).collect() };
+        // As many pixels of every shade, from the nearest to the farthest.
+        let sorted = |of: &[[u8; 3]]| {
+            let mut all = of.to_vec();
+            all.sort_unstable();
+            all
+        };
+        let [a, b] = [whole, cut].map(|p| sorted(p));
+        println!(
+            "{by}: {} and {} pixels in {} and {} shades",
+            a.len(),
+            b.len(),
+            shades(whole).len(),
+            shades(cut).len()
+        );
+        assert!(a.len() > 10_000 && a.len().abs_diff(b.len()) < a.len() / 100, "{by}: {} and {}", a.len(), b.len());
+        assert!(shades(cut).len() > 10, "{by}: no fog to speak of");
+        for k in (0..100).map(|k| k * a.len().min(b.len()) / 100) {
+            let far = (0..3).map(|c| a[k][c].abs_diff(b[k][c])).max().unwrap();
+            assert!(far < 6, "{by}: {:?} and {:?} at {k} of {}", a[k], b[k], a.len());
+        }
+    }
+    for cuts in [1, 160] {
+        std::fs::remove_file(file(cuts)).unwrap();
+    }
+}
+
 /// Kite walks to `to` for at most `n` frames, whichever way the camera looks:
 /// the stick turns by what his last step was off by.
 pub(super) fn walk_to(s: &mut Session, to: [f32; 2], n: u32) {

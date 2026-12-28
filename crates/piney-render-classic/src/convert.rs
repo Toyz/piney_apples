@@ -6,7 +6,7 @@ use glam::{Mat3, Mat4, Vec2, Vec3, Vec4};
 use piney_data::model::{self, Kind, Model};
 use piney_render::assets::File;
 use piney_render::canvas::Written;
-use piney_render::canvas::pixel::Carried;
+use piney_render::canvas::pixel::{Carried, Params};
 use piney_render::near::{Edge, Fate, NEAR_W};
 use piney_render::{MmatDraw, ModelDraw, Prim, PrimKind, Rgba};
 
@@ -27,7 +27,8 @@ pub struct GVertex {
     /// `Params::FOG` is set.
     pub fog: u32,
     /// With `Params::DEPTH_FOG`: this vertex's F (VU1's fog by depth),
-    /// which the shader interpolates in place of the word's.
+    /// which the shader interpolates in place of the word's; with
+    /// `Params::EVEN_FOG` before it is held between its ends.
     pub fog_f: f32,
     /// With `Params::REGION`: REGION_REPEAT's MINU/MINV in bits 0-15
     /// and MAXU/MAXV in 16-31 (the same both ways). With
@@ -296,7 +297,8 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
         .collect();
     let size = Vec2::new(screen.width, screen.height);
     let row = [f32::from(draw.uv_row[0]) / 256.0, f32::from(draw.uv_row[1]) / 256.0];
-    let fog_f = |q: Vec4| depth_fog.map_or(0.0, |d| d.at(q.w));
+    let even = params.0 & Params::EVEN_FOG != 0;
+    let fog_f = |q: Vec4| depth_fog.map_or(0.0, |d| if even { d.b + d.a * q.w } else { d.at(q.w) });
     let mut out = Vec::with_capacity(mm.triangles.len() * 3);
     let uvs = input.uvs.unwrap_or(&mm.uvs);
     let vertex = |i: usize| ClipVertex {
