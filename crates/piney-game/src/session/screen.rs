@@ -50,6 +50,8 @@ impl Session {
         let hook = Hook::ScreenDrawn(ScreenDrawn {
             stage,
             page,
+            on: None,
+            whose: None,
             at: None,
             margin: 0,
             scale: 100,

@@ -160,6 +160,7 @@ pub(crate) fn placed_since(screen: &Screen, piece: Piece, draws: &mut Vec<Draw>,
         match d {
             Draw::Send(packets) => packets.iter_mut().for_each(|p| (p.dx, p.dy) = (p.dx + x, p.dy + y)),
             Draw::Text { dx, dy, .. } => (*dx, *dy) = (*dx + x, *dy + y),
+            Draw::Msg(parts) => parts.iter_mut().for_each(|p| p.shift([x, y])),
             _ => {}
         }
     }

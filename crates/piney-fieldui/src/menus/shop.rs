@@ -16,6 +16,7 @@ use crate::items::{self, Item};
 use crate::menus::about_some;
 use crate::menus::item::counts_disp;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::menus::under;
 use crate::names::Names;
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::storage;
@@ -109,7 +110,7 @@ impl MenuTail for Tail {
                 m.wait_count = 0;
                 m.init_cursors();
                 let code = wares(m, x).get(m.lists[i].select.max(0) as usize).map_or(-1, code);
-                item_help(m, x, code);
+                under::item(m, x, Item::from_code(code));
                 None
             }
             Tail::SellCancel => {
@@ -202,18 +203,6 @@ fn split(code: i32) -> (i32, i32) {
 /// `ccGetItemPrice(cat, id)` (main 0x00178eb0).
 pub fn price(x: &Ctx, cat: i32, id: i32) -> i32 {
     x.texts.items.item(cat, id).map_or(0, |p| p.price)
-}
-
-/// `DispMsg({0x100, name, comment}, 0)` for an item, or an empty one.
-fn item_help(m: &mut MenuCtrl, x: &mut Ctx, code: i32) {
-    let names = x.save.names();
-    if code < 0 {
-        m.msg.disp_msg(0x100, None, [None, None, None], &names);
-        return;
-    }
-    let (cat, id) = split(code);
-    let p = x.texts.items.item(cat, id).cloned().unwrap_or_default();
-    m.msg.disp_msg(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])], &names);
 }
 
 /// `DispMsg({0x100, 0, lines}, 0)`.
@@ -321,7 +310,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.init_cursors();
                 m.proccess += 1;
             }
-            item_help(m, x, code);
+            under::item(m, x, Item::from_code(code));
         }
         2 => {
             let code = at(m.lists[i].select);
@@ -679,8 +668,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     m.proccess += 1;
                 }
             }
-            let code = if it.cat >= 0 && it.id >= 0 { it.code() } else { -1 };
-            item_help(m, x, code);
+            under::item(m, x, it);
         }
         2 => {
             let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
@@ -914,8 +902,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                     m.proccess += 1;
                 }
             }
-            let code = if it.cat >= 0 && it.id >= 0 { it.code() } else { -1 };
-            item_help(m, x, code);
+            under::item(m, x, it);
         }
         2 => {
             let list = haven_list(m, x, h, false);

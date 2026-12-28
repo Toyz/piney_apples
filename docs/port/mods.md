@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850
 ---
 
 # Mods
@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-five more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-six more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -79,7 +79,9 @@ the party healed after it) and **Small quest** (a riddle by mail, an item used i
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
 reads them), **Desk card** (how far Kite has come, drawn on the desktop:
-[screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
+[screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **Appraiser** (what a weapon or a
+piece of armor would change, beside every list that has some:
+[screen.md](screen.md#beside-a-page-of-the-games)), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
 both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Standing orders** (the party
 told what to do as a fight begins, and to heal: [orders.md](orders.md)), **Supplies**
@@ -305,7 +307,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
 | `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items, the Skills or the CHAT menu, a member's own orders and their skills | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, `{ what = "Skill", value }` or `{ what = "Order", to, order }` ([orders.md](orders.md)); `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
-| `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
+| `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `on`, `whose`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, the START button's menu on the desktop or the title page, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"`, `"System"` or the name of the menu, of which no other mod is told; `at`, the place, nothing outside The World |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |
@@ -390,7 +392,7 @@ the log says so.
 | `draw_window{ }` | `screen_drawn` | the frame of the game's own windows |
 | `draw_icon{ }` | `screen_drawn` | the picture the menus have beside an item |
 | `draw_picture{ }` | `screen_drawn` | a picture of the mod's own |
-| `hide_piece(name)` | `screen_drawn` | this part of the game's display is not drawn on this frame ([their names](screen.md#the-games-own-parts)) |
+| `hide_piece(name)` | `screen_drawn` | this part of the game's display, or the page that is up, is not drawn on this frame ([their names](screen.md#the-games-own-parts)) |
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |

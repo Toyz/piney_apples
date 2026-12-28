@@ -1033,7 +1033,7 @@ pub enum Button {
     Square,
 }
 
-/// The row under the cursor of the Items or the Skills page, or of CHAT's.
+/// The row under the cursor of a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Row {
     /// An item, and whether the page would use it at all.
@@ -1207,7 +1207,8 @@ pub struct MusicChosen {
     pub silent: bool,
 }
 
-/// What is open on the desktop, or on The World's title page.
+/// What is open on the desktop, on The World's title page or in The World, by
+/// what one does there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Page {
     Mailer,
@@ -1219,6 +1220,53 @@ pub enum Page {
     Board,
     /// The menu of the START button, and the pages it leads to.
     System,
+    // The World's, from here on: PERSONAL and what it leads to.
+    Personal,
+    Skills,
+    Items,
+    KeyItems,
+    /// The bag's page to throw things away.
+    Discard,
+    Equipment,
+    /// A piece of equipment by itself, from any page that lists it.
+    Details,
+    Status,
+    Party,
+    /// Gate Out, Log Out, and the way out of a field.
+    Leave,
+    Options,
+    /// CHAT, a member's own orders and their skills among them.
+    Chat,
+    /// Whom an item or a skill is for.
+    Target,
+    DataDrain,
+    /// Someone's list: to talk, to trade.
+    Talk,
+    /// A merchant's, the Recorder's, Elf's Haven's.
+    Merchant,
+    Buy,
+    Sell,
+    Deposit,
+    Withdraw,
+    Trade,
+    Gift,
+    /// The Recorder's own.
+    Save,
+    /// The breeders', their food and their races.
+    Ranch,
+    /// A stray dog, or a Grunty in a town.
+    Grunty,
+    /// The Chaos Gate and its lists.
+    Gate,
+    /// A chest, a statue, and what comes out of them or of a Data Drain.
+    Found,
+    /// Anything else in a field or a dungeon that is opened, broken or read.
+    Object,
+    Spring,
+    /// What the Event NPC keeps the list of.
+    ItemList,
+    /// A menu of a rule's own.
+    Own,
 }
 
 /// The picture is about to be shown, each frame: in The World with the
@@ -1229,6 +1277,10 @@ pub enum Page {
 pub struct ScreenDrawn {
     pub stage: Stage,
     pub page: Option<Page>,
+    /// What that page has its cursor on, where it is an item, a skill or an
+    /// order, and whose page it is, where it is one character's. The World's.
+    pub on: Option<Row>,
+    pub whose: Option<i32>,
     pub at: Option<Place>,
     /// How far the picture goes on past each side of the display's 512
     /// ([`crate::screen`]): 0 on a screen of the game's own shape.

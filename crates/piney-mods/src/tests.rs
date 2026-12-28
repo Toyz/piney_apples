@@ -96,6 +96,7 @@ fn examples() {
         assert_eq!(
             folders,
             [
+                "appraiser",
                 "backwards-gate",
                 "buckler",
                 "cheats",
@@ -289,6 +290,8 @@ fn desk_card_keeps_to_the_bare_desktop() {
         Hook::ScreenDrawn(ScreenDrawn {
             stage,
             page,
+            on: None,
+            whose: None,
             at: None,
             margin: 0,
             scale: 100,
@@ -465,6 +468,8 @@ fn foe_health_draws_a_bar_over_each_foe() {
         Hook::ScreenDrawn(ScreenDrawn {
             stage: Stage::Area,
             page: None,
+            on: None,
+            whose: None,
             at,
             margin: 0,
             scale: 100,

@@ -52,7 +52,9 @@ impl AreaMode {
         let others: Vec<Seen> = others.collect();
         ScreenDrawn {
             stage: Stage::Area,
-            page: None,
+            page: self.ui.ctrl.page(),
+            on: self.ui.ctrl.under_cursor(),
+            whose: self.ui.ctrl.whose(w),
             at: self.world.rules_place(),
             margin: self.ui.ctrl.margin.into(),
             scale: (self.ui.hud_scale * 100.0).round() as i32,

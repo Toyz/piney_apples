@@ -18,6 +18,7 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::about_some;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
+use crate::menus::under;
 use crate::menus::{equip, merchant};
 use crate::spr::{make_num, slot_rows};
 use crate::talk::{self, MenuTail, TalkReq, Then};
@@ -821,7 +822,7 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     m.proccess += 1;
                 }
             }
-            item_help(m, x, it);
+            under::item(m, x, it);
         }
         2 => {
             let it = bag_item(m, x, m.lists[i].select);
@@ -1199,18 +1200,6 @@ fn present_tail(m: &mut MenuCtrl, t: PresentTail, x: &mut Ctx) -> Option<Cont> {
             None
         }
     }
-}
-
-/// `DispMsg({0x100, name, comment}, 0)` for the item under the cursor, or
-/// an empty one.
-fn item_help(m: &mut MenuCtrl, x: &mut Ctx, it: Item) {
-    let names = x.save.names();
-    if it.cat < 0 || it.id < 0 {
-        m.msg.disp_msg(0x100, None, [None, None, None], &names);
-        return;
-    }
-    let p = x.texts.items.item(i32::from(it.cat), i32::from(it.id)).cloned().unwrap_or_default();
-    m.msg.disp_msg(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])], &names);
 }
 
 /// `PresentMenuDisp` (gcmn 0x00555020): the Items page (`ItemMenuDisp`),

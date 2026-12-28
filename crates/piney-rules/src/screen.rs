@@ -96,6 +96,11 @@ pub enum Piece {
     Chat,
     /// The port's own lines at the side.
     Notes,
+    /// The menu that is up, its list or its page.
+    Page,
+    /// The window at the foot of the screen: a page's help, a question, and
+    /// what someone says.
+    Message,
 }
 
 /// What the rules want of a frame's screen, put together from their actions.

@@ -16,6 +16,7 @@ use crate::menus::chat::shut;
 use crate::menus::order;
 use crate::menus::skill::set_skill_list_fit;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::menus::under;
 use crate::world::CharInfo;
 use piney_data::volume::{Region, Revision};
 use piney_desktop::draw::kanji::slots::push_slot;
@@ -368,7 +369,6 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let list = set_skill_list_fit(m, x, pc);
             let (cancel, ok) = keys(x);
             let sel = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
-            m.pointed = pointed((theirs && sel >= 0).then_some(&c), Command::Skill(sel.into()));
             if cancel {
                 m.back_to_list();
                 return Flow::Done;
@@ -385,19 +385,8 @@ pub fn chat_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     return Flow::Done;
                 }
             }
-            let names = x.save.names();
-            match x.texts.items.skill(i32::from(sel)).filter(|_| sel >= 0) {
-                Some(p) => {
-                    let p = p.clone();
-                    m.msg.disp_msg(
-                        0x100,
-                        Some(&p.name),
-                        [Some(&p.help[0]), Some(&p.help[1]), Some(&p.help[2])],
-                        &names,
-                    );
-                }
-                None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
-            }
+            under::skill(m, x, sel);
+            m.pointed = pointed((theirs && sel >= 0).then_some(&c), Command::Skill(sel.into()));
             Flow::Done
         }
         10 => {

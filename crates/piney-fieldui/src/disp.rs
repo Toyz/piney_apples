@@ -231,13 +231,14 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     m.win.set_alpha(m.alpha);
     set_type(&mut m.win, 1);
     // Not the game's: which part of the display each draws.
-    set_piece(m, None, Anchor::NONE);
+    set_piece(m, Piece::Page, Anchor::NONE);
     if m.exception_disp != 0 {
         crate::menus::exception_disp(m, x);
     }
     if m.alpha != 0 {
         list_window(m, x, menu_idx, target.as_ref());
     }
+    set_piece(m, None, Anchor::NONE);
     // The dim.
     fade(&mut m.bg_status, &mut m.bg_alpha, 15, 104);
     if m.bg_alpha != 0 {
@@ -277,7 +278,7 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
         if m.alpha == 0 {
             set_piece(m, Piece::Target, Anchor::TOP_LEFT);
         } else {
-            set_piece(m, None, Anchor::NONE);
+            set_piece(m, Piece::Page, Anchor::NONE);
         }
         target_window(m, x, t);
     }
@@ -298,7 +299,9 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     set_piece(m, None, Anchor::NONE);
     // ccMsg->Disp.
     let draws = m.msg.disp(x.frame_rate);
+    let from = m.draws.len();
     m.draws.push(Draw::Msg(draws));
+    placed_since(&m.screen, Piece::Message, &mut m.draws, from);
     // menuFade->SendPacket: each element up, then counted on.
     for (c0, c1, cnt, tcnt) in m.menu_fade.advance() {
         m.draws.push(Draw::Fade { c0, c1, cnt, tcnt });

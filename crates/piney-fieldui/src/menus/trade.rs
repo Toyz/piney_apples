@@ -22,6 +22,7 @@ use crate::menus::about;
 use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after, tell_done};
+use crate::menus::under;
 use crate::names::Names;
 use crate::spr::{Grid, Spr, font_type, make_num, set_clm, slot_rows};
 use crate::talk::{self, MenuTail, Then};
@@ -435,18 +436,6 @@ fn help(x: &Ctx, k: i32) -> [Vec<u8>; 3] {
     usize::try_from(k).ok().and_then(|k| x.texts.talk.trade.help.get(k)).cloned().unwrap_or_default()
 }
 
-/// `DispMsg({0x100, name, comment}, 0)` for the item under the cursor, all
-/// lines null when its category or row is negative.
-fn item_help(m: &mut MenuCtrl, x: &Ctx, it: Item) {
-    let names = x.save.names();
-    if it.cat < 0 || it.id < 0 {
-        m.msg.disp_msg(0x100, None, [None, None, None], &names);
-        return;
-    }
-    let p = x.texts.items.item(i32::from(it.cat), i32::from(it.id)).cloned().unwrap_or_default();
-    m.msg.disp_msg(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])], &names);
-}
-
 /// A refusal's window: the dim in, the other tasks asleep, the help's
 /// lines (0x0054f020 and its copies).
 fn refusal(m: &mut MenuCtrl, x: &mut Ctx, lines: [Option<&[u8]>; 3]) {
@@ -625,7 +614,7 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
     if t.own() {
         own_help(m, x, t, slot_at(slots, m.talk.temp[4]))
     } else {
-        item_help(m, x, it)
+        under::item(m, x, it)
     }
     Flow::Done
 }
@@ -644,8 +633,9 @@ fn own_help(m: &mut MenuCtrl, x: &Ctx, t: &Trader, k: i32) {
         })
         .collect();
     if wants.is_empty() {
-        return item_help(m, x, it);
+        return under::item(m, x, it);
     }
+    m.pointed = super::quick::of_item(x, it);
     let name = x.texts.items.item_name(it.cat.into(), it.id.into());
     let names = x.save.names();
     m.msg.disp_msg(0x100, Some(&name), std::array::from_fn(|k| wants.get(k).map(Vec::as_slice)), &names);
@@ -808,7 +798,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
             }
             offer_more(m, it);
         }
-        item_help(m, x, it);
+        under::item(m, x, it);
         return Flow::Done;
     }
     // The keys from the pad's repeat, OK over cancel.
@@ -843,7 +833,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
             x.se(SE_OK);
         }
     }
-    item_help(m, x, it);
+    under::item(m, x, it);
     Flow::Done
 }
 

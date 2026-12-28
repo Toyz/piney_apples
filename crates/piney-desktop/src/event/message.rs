@@ -96,6 +96,16 @@ pub enum MsgDraw {
     Send,
 }
 
+impl MsgDraw {
+    /// Not the game's: so much further right and down.
+    pub fn shift(&mut self, [x, y]: [f32; 2]) {
+        match self {
+            MsgDraw::Cell { dx, dy, .. } | MsgDraw::Text { dx, dy, .. } => (*dx, *dy) = (*dx + x, *dy + y),
+            MsgDraw::Send => {}
+        }
+    }
+}
+
 /// Not the game's: a line as it is said, for those who listen
 /// (docs/port/voices.md): who by, where they are named, and the words, their
 /// lines parted by a line feed.

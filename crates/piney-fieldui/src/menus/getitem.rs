@@ -15,6 +15,7 @@ use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK, SE_OPEN};
 use crate::items::{self, Item};
 use crate::menus::system::extract_menu;
+use crate::menus::under;
 
 /// `saveData.itemBoxCount` (+0x7440).
 pub const ITEM_BOX_COUNT: usize = 0x7440;
@@ -438,19 +439,7 @@ pub fn replace_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 _ => {}
             }
-            let names = x.save.names();
-            match x.texts.items.item(i32::from(it.cat), i32::from(it.id)).filter(|_| it.cat >= 0 && it.id >= 0) {
-                Some(p) => {
-                    let p = p.clone();
-                    m.msg.disp_msg(
-                        0x100,
-                        Some(&p.name),
-                        [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])],
-                        &names,
-                    );
-                }
-                None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
-            }
+            under::item(m, x, it);
         }
         2 | 4 => {
             if m.menu_status == 0 {

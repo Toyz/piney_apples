@@ -14,7 +14,7 @@ use piney_data::save::by_id;
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
-use crate::items;
+use crate::items::{self, Item};
 use crate::menus::personal::check;
 use crate::menus::status::{
     SPC_EQUIPMENT, SPC_JOB, beff_disp, grid_cell, icon_rise, page_drop, page_help, param_disp, skill_disp, skill_list,
@@ -675,6 +675,7 @@ pub fn equipment_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         let l = m.lists[i].clone();
         let item = if l.select >= 0 { cand(&p, l.select) } else { p.worn };
         help(m, x, id, p.cat, item);
+        m.pointed = super::quick::of_item(x, Item::from_code((p.cat << 16) | item));
     }
     Flow::Done
 }

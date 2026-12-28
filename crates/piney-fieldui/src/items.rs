@@ -164,6 +164,11 @@ impl Item {
     pub fn code(self) -> i32 {
         (i32::from(self.cat) << 16) | i32::from(self.id as u16)
     }
+
+    /// The item of such a code, without a count; none for one below 0.
+    pub fn from_code(code: i32) -> Item {
+        if code < 0 { Item::NONE } else { Item { cat: (code >> 16) as i8, id: code as i16, num: 0 } }
+    }
 }
 
 /// `saveData.itemList[pc][k]` (`GetItemList`, MUT main 0x0017a9d0:

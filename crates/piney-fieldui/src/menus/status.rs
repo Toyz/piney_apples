@@ -13,6 +13,7 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::equip;
 use crate::menus::personal::key;
+use crate::menus::under;
 use crate::names::Names;
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
@@ -765,19 +766,7 @@ pub fn item_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.back_to_prev(prev);
                 return Flow::Done;
             }
-            let names = x.save.names();
-            match x.texts.items.item(i32::from(it.cat), i32::from(it.id)).filter(|_| it.cat >= 0 && it.id >= 0) {
-                Some(p) => {
-                    let p = p.clone();
-                    m.msg.disp_msg(
-                        0x100,
-                        Some(&p.name),
-                        [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])],
-                        &names,
-                    );
-                }
-                None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
-            }
+            under::item(m, x, it);
         }
         _ => {}
     }
@@ -947,6 +936,7 @@ pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.exception_disp = 1;
             m.lists[i].sx = 0;
             m.lists[i].sy = 0;
+            m.pointed = super::quick::of_item(x, Item::from_code(m.item_num));
             moved = 1;
             m.proccess += 1;
         }

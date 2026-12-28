@@ -93,8 +93,10 @@ player on the quick slots: what CHAT tells those with Kite, on two buttons and f
 The desktop and The World's title page have both too, step 4's drawings since worklog 846
 and step 5's menus since worklog 847.
 
-After these: the parts of the game's own pages (Items, Status, Equipment, the shops, the
-desktop's) to move and hide as those of the display are.
+Another, done: **the game's own pages** ([screen.md](../docs/port/screen.md)). A script is
+told which page is up in The World, what its cursor is on and whose it is, and can move or
+hide the page and the window at the foot of the screen. The desktop's own pages can be
+drawn over, not moved.
 
 Scripts of the story's events are a step of their own once these stand
 ([event-language.md](event-language.md)).

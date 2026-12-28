@@ -1,0 +1,11 @@
+api = 1
+name = "Appraiser"
+version = "1.0"
+author = "piney apples"
+about = "Beside every list of the game's that has weapons or armor: what the piece under the cursor would change against the one worn. At a merchant's, in a trade, in the bag, at Elf's Haven."
+
+[[rule]]
+id = "appraiser"
+name = "Appraiser"
+about = "in every list with weapons or armor, what the piece under the cursor would change"
+script = "appraiser.lua"
