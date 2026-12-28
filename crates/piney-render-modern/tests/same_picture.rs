@@ -96,6 +96,7 @@ fn everything() -> Frame {
         format: UploadFormat::Psmct32,
         pixels: pixels.collect(),
         clut: None,
+        text: Default::default(),
     });
     let texture = |tex, filter, wrap| Some(TexState { tex, func: TexFunc::Modulate, use_alpha: true, filter, wrap });
     let plain = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, None) };

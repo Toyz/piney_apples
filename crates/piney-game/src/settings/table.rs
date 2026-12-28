@@ -581,7 +581,7 @@ pub const TABLE: [Setting; 87] = [
         Choice { picks: &[pick(0, "Off"), pick(1, "2x"), pick(2, "4x")], other: Other::AsFirst },
         I(0),
         "Sharper textures",
-        "Draw the game's textures at two or four times their size, their edges kept clean. A new place takes a few seconds to come to it.",
+        "Draw the game's textures and its text at two or four times their size, their edges kept clean. A new place takes a few seconds to come to it.",
     )
     .flags(&[Flag::Words("--enlarge-textures", &[("off", I(0)), ("2x", I(1)), ("4x", I(2))])])
     .live(),

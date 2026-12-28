@@ -251,6 +251,16 @@ impl Assets {
         self.pictures.waits
     }
 
+    /// How often a texture without a picture is doubled.
+    pub(crate) fn doublings(&self) -> u32 {
+        self.pictures.doublings
+    }
+
+    /// Whether anything may be drawn in place of the game's.
+    pub(crate) fn has_pictures(&self) -> bool {
+        self.pictures.doublings > 0 || !self.pictures.packs.is_empty()
+    }
+
     /// The mods' own picture of this name.
     pub(crate) fn picture(&self, name: &str) -> Option<Stand> {
         self.pictures.packs.find(name, 0).cloned().map(Stand::Picture)

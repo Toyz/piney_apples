@@ -526,6 +526,7 @@ impl FieldMap {
             format: UploadFormat::Psmt8,
             pixels: self.pixels.clone(),
             clut: Some(self.clut.clone()),
+            text: Default::default(),
         }
     }
 

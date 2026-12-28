@@ -8,6 +8,7 @@
 //! cells of one size ([`japan`]). A run is drawn alike.
 
 use piney_data::keyed::Keyed;
+use piney_render::letters::{Letter, Line, Text};
 use piney_render::{Blend, Colours, DrawState, Prim, PrimKind, Rgba, TexRef, TexState, Upload, UploadFormat, Vertex};
 
 use crate::draw::signs::Signs;
@@ -18,6 +19,7 @@ use piney_data::volume::{Region, Volume};
 
 pub mod japan;
 pub mod letters;
+mod sheets;
 pub mod slots;
 pub mod written;
 
@@ -617,15 +619,15 @@ impl Latin {
 
 /// `ccKanji::Extract` (0x0015d490) over an expanded string: rasterise into
 /// `tex` (128 x th texels, 4-bit, VRAM order). Returns the glyphs extracted
-/// (ccKanji.clm).
-pub fn extract(fonts: &Fonts, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) -> usize {
+/// and where each is, one that is nowhere 0 wide.
+fn extract(fonts: &Fonts, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) -> Vec<Letter> {
     match &fonts.lettering {
         Lettering::Latin(latin) => extract_latin(latin, strn, kt, th, tex),
         Lettering::Japanese(sheets) => sheets.extract(strn, kt.small(), th, tex),
     }
 }
 
-fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) -> usize {
+fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) -> Vec<Letter> {
     let f = kt.face();
     let rows = f.ch as i32;
     let lines = th as i32 / rows;
@@ -635,7 +637,8 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
     let tw = TEX_W as i32;
     let len = tex.len() as i32;
     let s = pad(strn);
-    let (mut i, mut c, mut l, mut aflp, mut clm) = (0usize, 0i32, 0i32, 0i32, 0usize);
+    let (mut i, mut c, mut l, mut aflp) = (0usize, 0i32, 0i32, 0i32);
+    let mut letters = Vec::new();
     let mut last_face: Option<Face> = None;
 
     let row0 = |l: i32| base + (lines - l) * rows * tw - tw;
@@ -682,6 +685,14 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
         last_face = Some(f);
         let afi = fonts.trim(kt, g);
         let src = Latin::glyph_src(f, g);
+        // Its lowest row, and its left as far as it is shown.
+        let y = base / tw + (lines - l - 1) * rows;
+        let mut letter = Letter { sign: g as u16, x: 0, y: y as u16, wide: 0 };
+        let mut at = |x: i32, wide: i32| {
+            if y >= 0 && x >= 0 && x + wide <= 2 * tw {
+                (letter.x, letter.wide) = (x as u16, wide.clamp(0, f.cw as i32) as u16);
+            }
+        };
         if kt.proportional() {
             let dst = row0(l) + c * cwb - c_div(aflp, 2);
             let afo = c_div(f.cw as i32 + 1 - afi, 2);
@@ -691,6 +702,7 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
             // 0 is the bottom line's bottom row).
             let wild = dst - (rows - 1) * tw < 0 || dst + afo > len;
             if !wild {
+                at(c * f.cw as i32 - aflp, f.cw as i32 - afi);
                 for r in 0..rows {
                     let d = dst - r * tw;
                     let sr = |j: i32| fonts.byte(f, src + r as usize * f.stride + j as usize);
@@ -716,6 +728,7 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
         } else {
             let dst = row0(l) + c * cwb;
             let afo = c_div(afi, 4);
+            at(c * f.cw as i32 + 2 * afo.max(0), f.cw as i32 - 2 * afo.max(0));
             for r in 0..rows {
                 let sr = src + r as usize * f.stride;
                 let d = dst - r * tw;
@@ -729,7 +742,7 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
                 }
             }
         }
-        clm += 1;
+        letters.push(letter);
         c += 1;
         if c >= per_row as i32 {
             if kt.proportional() {
@@ -739,7 +752,7 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
             c = 0;
             l += 1;
             if l >= lines {
-                return clm;
+                return letters;
             }
         }
     }
@@ -749,7 +762,7 @@ fn extract_latin(fonts: &Latin, strn: &[u8], kt: Kt, th: usize, tex: &mut [u8]) 
     {
         tail(tex, c, l, aflp, face);
     }
-    clm
+    letters
 }
 
 /// One SPRITE MakePacketStr emits, in GS 12.4 units (x, y include the
@@ -784,7 +797,9 @@ pub struct Kanji {
     pub shadow: bool,
     /// The rasterised text, 64 bytes a row.
     pub tex: Vec<u8>,
-    pub clm: usize,
+    /// The glyphs in it, `clm` of them, and the size of their cells.
+    pub letters: Vec<Letter>,
+    cell: (u16, u16),
     // Per-run sprite fields.
     sx: f32,
     sy: f32,
@@ -816,7 +831,8 @@ impl Kanji {
             alpha_blend: 0,
             shadow: CTRL_KANJI & 0x10 != 0,
             tex: vec![0; TEX_W * th],
-            clm: 0,
+            letters: Vec::new(),
+            cell: (0, 0),
             sx: 0.0,
             sy: 0.0,
             su: 0,
@@ -874,6 +890,13 @@ impl Kanji {
         self.dx += self.sx;
     }
 
+    /// `Extract` of an expanded string as `kt` has it.
+    pub fn write(&mut self, fonts: &Fonts, strn: &[u8], kt: Kt) {
+        let (w, h, _) = fonts.cell(kt);
+        self.cell = (w as u16, h as u16);
+        self.letters = extract(fonts, strn, kt, self.th, &mut self.tex);
+    }
+
     /// `ccKanji::Disp(str, c)` (0x0015e380): draw at most `c` glyphs (all
     /// when negative). Rasterises into [`Kanji::tex`] and returns the quads.
     pub fn disp(&mut self, fonts: &Fonts, raw: &[u8], c: i32, screen: &LayerView, names: &Names) -> Vec<Quad> {
@@ -881,10 +904,9 @@ impl Kanji {
             return Vec::new();
         }
         let strn = fonts.expand(raw, names);
-        let mut tex = std::mem::take(&mut self.tex);
-        self.clm = extract(fonts, &strn, self.kt, self.th, &mut tex);
-        self.tex = tex;
-        let c = if c < 0 || c as usize > self.clm { self.clm } else { c as usize };
+        self.write(fonts, &strn, self.kt);
+        let clm = self.letters.len();
+        let c = if c < 0 || c as usize > clm { clm } else { c as usize };
         let kt = self.kt;
         let (_, ch, per_row) = fonts.cell(kt);
         let ch = ch as i32;
@@ -975,6 +997,7 @@ impl Kanji {
             format: UploadFormat::Psmt4,
             pixels: self.tex.clone(),
             clut: fonts.palette.clone(),
+            text: Text(Some(Line { cell: self.cell, letters: self.letters.clone() })),
         }
     }
 }

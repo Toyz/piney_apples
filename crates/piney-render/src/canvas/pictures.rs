@@ -87,8 +87,10 @@ pub(super) fn laid(m: &ModelDraw, model: &Model) -> Option<ModelDraw> {
     Some(ModelDraw { edits, mmats, ..m.clone() })
 }
 
-/// How many threads make them.
-const MAKERS: usize = 3;
+/// How many threads make them, and how many the letters of its text, which
+/// are not to wait behind an area's hundreds of textures.
+pub(super) const MAKERS: usize = 3;
+pub(super) const OF_TEXT: usize = 2;
 
 type Made = (Stand, Image);
 
@@ -100,10 +102,10 @@ pub(super) struct Makers {
 }
 
 impl Makers {
-    pub fn new() -> Makers {
+    pub fn new(threads: usize) -> Makers {
         let ((ask, asked), (back, done)) = (channel::<Made>(), channel());
         let asked = Arc::new(Mutex::new(asked));
-        for _ in 0..MAKERS {
+        for _ in 0..threads {
             let (asked, back) = (Arc::clone(&asked), back.clone());
             std::thread::spawn(move || {
                 loop {

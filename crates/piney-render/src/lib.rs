@@ -21,6 +21,9 @@ mod figure;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
+// What a line of text says is the frame's, the rest what draws it.
+#[cfg_attr(not(feature = "gpu"), expect(dead_code))]
+pub mod letters;
 pub mod near;
 mod packs;
 mod paint;

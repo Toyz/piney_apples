@@ -8,6 +8,8 @@ use piney_data::tables::kanji::Extended;
 use piney_data::tables::{fonts, kanji};
 use piney_data::volume::Volume;
 
+use piney_render::letters::Letter;
+
 use super::{Names, Step, TEX_TEXELS, TEX_W, pad};
 
 /// Texels across a cell of each size, and texel rows down it.
@@ -18,9 +20,11 @@ const LARGE: (usize, usize) = (20, 20);
 const NO_CHARACTER: u16 = 0x81a0;
 /// The glyph `Extract` draws for one it still meets.
 const HALF_WIDTH_GLYPH: usize = 96;
+/// Where the numbers of the second sheet's cells begin among a font's.
+const SECOND: u16 = 4096;
 /// The sheets' background, two texels of the palette's clear colour (its
 /// first is solid white, unlike America's).
-const CLEAR: u8 = 0x11;
+pub(super) const CLEAR: u8 = 0x11;
 /// `■` in JIS, for a code outside the sheet.
 const OUTSIDE: i64 = 0x2223;
 
@@ -166,6 +170,12 @@ impl Sheets {
         }
     }
 
+    /// Both sheets of a size, and the first page of 256 cells of each.
+    pub(super) fn cells(&self, small: bool) -> Vec<(u16, Vec<u8>)> {
+        let (first, second) = if small { (self.kf14x16, self.kfa14x16) } else { (self.kf20x20, self.kfa20x20) };
+        vec![(0, first.to_vec()), (SECOND / 256, second.to_vec())]
+    }
+
     /// Texels across and down a cell.
     pub(super) fn cell(small: bool) -> (usize, usize) {
         if small { SMALL } else { LARGE }
@@ -193,14 +203,15 @@ impl Sheets {
 
     /// `Extract`: each character's cell copied into the texture, `th` rows
     /// of 128 texels at 4 bits, from its top line down (the rows are
-    /// stored bottom-up). Returns the cells copied. The game leaves what no
-    /// cell covers, two texels of a menu's row, as the memory came; here it
-    /// is clear.
-    pub(super) fn extract(&self, strn: &[u8], small: bool, th: usize, tex: &mut [u8]) -> usize {
+    /// stored bottom-up). Returns where each is, those of the second sheet
+    /// numbered from [`SECOND`]. The game leaves what no cell covers, two
+    /// texels of a menu's row, as the memory came; here it is clear.
+    pub(super) fn extract(&self, strn: &[u8], small: bool, th: usize, tex: &mut [u8]) -> Vec<Letter> {
         let (w, h) = Sheets::cell(small);
         let (per_row, lines, wide) = (usize::from(TEX_TEXELS) / w, th / h, w / 2);
-        let (first, second) = if small { (self.kf14x16, self.kfa14x16) } else { (self.kf20x20, self.kfa20x20) };
-        let mut glyphs: Vec<(&[u8], i64)> = Vec::new();
+        let (first, more) = if small { (self.kf14x16, self.kfa14x16) } else { (self.kf20x20, self.kfa20x20) };
+        // Whether each is of the second sheet, and which.
+        let mut glyphs: Vec<(bool, i64)> = Vec::new();
         let s = pad(strn);
         let mut i = 0;
         while s[i] != 0 {
@@ -210,23 +221,28 @@ impl Sheets {
                 b'#' => {}
                 b'%' => {
                     if let Some(e) = sheet_row(lo).and_then(|row| self.extended.get(row)) {
-                        glyphs.extend(e.glyphs.iter().take(e.cells as usize).map(|&g| (second, i64::from(g))));
+                        glyphs.extend(e.glyphs.iter().take(e.cells as usize).map(|&g| (true, i64::from(g))));
                     }
                 }
                 hi if half_width(hi) => {
                     i -= 1;
-                    glyphs.push((first, HALF_WIDTH_GLYPH as i64));
+                    glyphs.push((false, HALF_WIDTH_GLYPH as i64));
                 }
-                hi => glyphs.push((first, glyph(hi, lo))),
+                hi => glyphs.push((false, glyph(hi, lo))),
             }
         }
         glyphs.truncate(per_row * lines.max(1));
         tex.fill(CLEAR);
-        for (n, &(sheet, g)) in glyphs.iter().enumerate() {
+        let mut letters = Vec::with_capacity(glyphs.len());
+        for (n, &(second, g)) in glyphs.iter().enumerate() {
+            let sheet = if second { more } else { first };
             let (line, column) = (n / per_row, n % per_row);
             // The large cells leave the texture's last eight rows alone.
             let bottom = if small { 0 } else { 8 };
             let top = bottom + lines.saturating_sub(line) * h;
+            let sign = g as u16 + if second { SECOND } else { 0 };
+            let shown = if top >= h { w as u16 } else { 0 };
+            letters.push(Letter { sign, x: (column * w) as u16, y: top.saturating_sub(h) as u16, wide: shown });
             for r in 0..h {
                 let from = (g >> 4) * (h * wide * 16) as i64 + (g & 15) * wide as i64 + (r * wide * 16) as i64;
                 let row = usize::try_from(from).ok().and_then(|at| sheet.get(at..at + wide));
@@ -237,7 +253,7 @@ impl Sheets {
                 }
             }
         }
-        glyphs.len()
+        letters
     }
 }
 
@@ -372,7 +388,7 @@ mod tests {
         assert_eq!(s.str_len(b"\x82\xa0%A#R%0", &n), 1 + 5 + 1);
         assert_eq!(s.steps(b"\x82\xa0%A#R%0", true).len(), 1 + 5 + 1 + 1);
         let mut tex = vec![0; TEX_W * 32];
-        assert_eq!(s.extract(b"\x82\xa0%A#R%0", true, 32, &mut tex), 7);
+        assert_eq!(s.extract(b"\x82\xa0%A#R%0", true, 32, &mut tex).len(), 7);
         // The seven cells are on the upper line, stored in the last rows.
         assert!(tex[TEX_W * 16..].iter().any(|&b| b != CLEAR) && tex[..TEX_W * 16].iter().all(|&b| b == CLEAR));
     }

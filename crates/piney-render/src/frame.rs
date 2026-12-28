@@ -11,6 +11,7 @@ use piney_data::field::ee;
 use piney_data::keyed::{Disc, Keyed, Source};
 use std::collections::BTreeMap;
 
+use crate::letters::Text;
 use crate::near::Edge;
 
 /// One frame for the GS.
@@ -438,6 +439,8 @@ pub struct Upload {
     pub pixels: Vec<u8>,
     /// The palette, 16 or 256 entries: a disc texture's, shared.
     pub clut: Option<Keyed<Colours>>,
+    /// Not the game's: which letters it is a picture of.
+    pub text: Text,
 }
 
 impl Upload {

@@ -328,8 +328,8 @@ scale past the window's own size smooths the picture's edges, and
 `smooth_far_textures on` calms the shimmer of far floors and walls.
 `mod_textures off` shows the game's own textures where a mod has others,
 `mod_models off` its own models, and
-`enlarge_textures 2x` (or `4x`) draws the game's own larger, their edges kept
-clean. `sound modern` plays the same music, effects and voices with the treble
+`enlarge_textures 2x` (or `4x`) draws the game's own and its text larger, their
+edges kept clean. `sound modern` plays the same music, effects and voices with the treble
 the PS2's sound chip takes off, and turns the loudest passages down where the
 chip cuts them off; `sound classic` is the PS2's. `mod_sounds off` plays the
 game's own music and voices where a mod has others. `voice_volume N` and

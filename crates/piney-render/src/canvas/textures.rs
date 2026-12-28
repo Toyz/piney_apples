@@ -4,12 +4,14 @@
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 
 use wgpu::util::DeviceExt;
 
-use super::pictures::{self, Makers};
+use super::pictures::{self, MAKERS, Makers, OF_TEXT};
 use super::pixel::TARGET_FORMAT;
 use crate::assets::{Image, Stand};
+use crate::letters::{Letters, Line, Sheet, Text, sheet_name};
 use crate::{Assets, Filter, Gpu, Upload, Wrap};
 
 /// What a texture is known by: a file's texture through a palette, or a
@@ -30,6 +32,18 @@ pub enum TexKey {
     Kept,
     /// A mod's own picture ([`crate::TexRef::Picture`]), by its name.
     Picture(String),
+    /// Not the game's: the lines of text in an upload, larger.
+    Letters(u64),
+}
+
+/// The part of a line's picture its letters are in, larger.
+struct Lines {
+    doublings: u32,
+    /// Its rows in the game's picture.
+    rows: Range<u32>,
+    /// Whether some of it is a mod's.
+    drawn: bool,
+    texture: GpuTex,
 }
 
 struct GpuTex {
@@ -110,8 +124,15 @@ pub struct Textures {
     pictures: HashMap<Stand, Option<GpuTex>>,
     /// Those of them the mods draw themselves, by their names.
     own: HashMap<String, Stand>,
-    /// What makes them, from the first on.
+    /// The lines of text drawn larger, by their upload's hash, and what
+    /// with.
+    lines: HashMap<u64, Lines>,
+    letters: Letters,
+    /// The mods' sheets of letters that are being read.
+    sheets: HashMap<Stand, Sheet>,
+    /// What makes the pictures, from the first on, and what the letters.
     makers: Option<Makers>,
+    writers: Option<Makers>,
 }
 
 impl Textures {
@@ -156,7 +177,11 @@ impl Textures {
             frame_no: 0,
             pictures: HashMap::new(),
             own: HashMap::new(),
+            lines: HashMap::new(),
+            letters: Letters::default(),
+            sheets: HashMap::new(),
             makers: None,
+            writers: None,
         }
     }
 
@@ -186,8 +211,10 @@ impl Textures {
     /// How often the picture in `key`'s place is `key` doubled, 0 for a
     /// mod's. It is read by a [`smooth_sampler`]. None without one.
     pub(super) fn doubled(&self, key: &TexKey) -> Option<u32> {
-        if matches!(key, TexKey::Picture(_)) {
-            return Some(0);
+        match key {
+            TexKey::Picture(_) => return Some(0),
+            TexKey::Letters(line) => return self.lines.get(line).map(|l| if l.drawn { 0 } else { l.doublings }),
+            _ => {}
         }
         let t = self.held.get(key)?;
         self.picture(t)?;
@@ -210,15 +237,21 @@ impl Textures {
     /// A new frame's run-time textures, by the ids its commands name them
     /// with. Those it did not upload go: big ones at once, the rest once
     /// unused for [`UPLOAD_KEEP`] frames.
-    pub(super) fn take_uploads(&mut self, gpu: &Gpu, uploads: &[Upload]) -> HashMap<u32, TexKey> {
+    pub(super) fn take_uploads(&mut self, gpu: &Gpu, assets: &Assets, uploads: &[Upload]) -> HashMap<u32, TexKey> {
         self.frame_no += 1;
         self.take_pictures(gpu);
+        self.take_letters();
         let now = self.frame_no;
         let mut named = HashMap::new();
+        if assets.has_pictures() {
+            uploads.iter().filter_map(|u| u.text.0.as_ref()).for_each(|text| self.ask_letters(assets, text));
+        }
         for u in uploads {
             let mut hasher = DefaultHasher::new();
             u.hash(&mut hasher);
-            let key = TexKey::Upload(hasher.finish());
+            let hash = hasher.finish();
+            self.write(gpu, assets, hash, u);
+            let key = TexKey::Upload(hash);
             let (layout, samplers) = (&self.layout, &self.samplers);
             let held = self.held.entry(key.clone()).or_insert_with(|| {
                 let img = crate::assets::upload_image(u);
@@ -231,7 +264,68 @@ impl Textures {
             let big = t.texels() >= BIG_UPLOAD;
             !matches!(k, TexKey::Upload(_)) || t.last_used == now || (!big && now - t.last_used < UPLOAD_KEEP)
         });
+        self.lines.retain(|_, l| now - l.texture.last_used < UPLOAD_KEEP);
         named
+    }
+
+    /// The mods' sheets with the letters of `text`, asked for the first time.
+    /// One that is read has all lines written again, so that a frame that
+    /// waits for them asks for all of its own before it writes any.
+    fn ask_letters(&mut self, assets: &Assets, text: &Line) {
+        for sheet in self.letters.new_sheets(text) {
+            let Some(stand) = assets.picture(&sheet_name(sheet.0, sheet.1)) else { continue };
+            // Read from its file alone, of no texture.
+            let of = Image { width: 0, height: 0, levels: 1, rgba: Vec::new() };
+            match for_text(&mut self.writers, assets, &stand, of) {
+                Some(image) => self.take_sheet(&stand, sheet, image),
+                None => drop(self.sheets.insert(stand, sheet)),
+            }
+        }
+    }
+
+    /// `u`, a line of text by the hash `line`, larger, where it is to be.
+    fn write(&mut self, gpu: &Gpu, assets: &Assets, line: u64, u: &Upload) {
+        let Text(Some(text)) = &u.text else { return };
+        if let Some(kept) = self.lines.get_mut(&line) {
+            kept.texture.last_used = self.frame_no;
+            return;
+        }
+        if self.letters.size(text, assets.doublings()).is_none() {
+            return;
+        }
+        let small = crate::assets::upload_image(u);
+        let make = |stand: &Stand, image| for_text(&mut self.writers, assets, stand, image);
+        if let Some(large) = self.letters.written(&small, text, assets.doublings(), make) {
+            let texture = self.pictured(gpu, &large.image);
+            let rows = large.first..large.first + large.rows;
+            self.lines.insert(line, Lines { doublings: large.doublings, rows, drawn: large.drawn, texture });
+        }
+    }
+
+    /// A mod's sheet of letters read: every line is to be written again.
+    fn take_sheet(&mut self, stand: &Stand, sheet: Sheet, image: Image) {
+        match self.letters.take(sheet, image) {
+            Ok(()) => self.lines.clear(),
+            Err(e) => tracing::warn!("{stand:?}: {e}"),
+        }
+    }
+
+    /// The letters made since the last frame, and the sheets read.
+    fn take_letters(&mut self) {
+        while let Some((stand, image)) = self.writers.as_ref().and_then(Makers::next) {
+            match self.sheets.remove(&stand) {
+                Some(sheet) => self.take_sheet(&stand, sheet, image),
+                None => self.letters.take_own(stand, image),
+            }
+        }
+    }
+
+    /// The larger picture of `upload`'s rows, all those from `first` to
+    /// `last`, and which it has, where there is one.
+    pub(super) fn lines(&self, upload: &TexKey, first: f32, last: f32) -> Option<(TexKey, Range<u32>)> {
+        let TexKey::Upload(line) = upload else { return None };
+        let rows = self.lines.get(line)?.rows.clone();
+        (first >= rows.start as f32 && last <= rows.end as f32).then_some((TexKey::Letters(*line), rows))
     }
 
     /// A kept texture's size, a file's uploaded on first use; None where
@@ -246,6 +340,11 @@ impl Textures {
         }
         if self.missing.contains(key) {
             return None;
+        }
+        if let TexKey::Letters(line) = key {
+            let l = self.lines.get(line)?;
+            let (width, height) = l.texture.size();
+            return Some((width >> l.doublings, height >> l.doublings));
         }
         if let TexKey::Picture(name) = key {
             return self.pictures.get(self.own.get(name)?)?.as_ref().map(GpuTex::size);
@@ -297,7 +396,7 @@ impl Textures {
         if assets.waits_for_pictures() {
             return pictures::made(stand, &image).map(|image| self.pictured(gpu, &image));
         }
-        self.makers.get_or_insert_with(Makers::new).ask(stand.clone(), image);
+        self.makers.get_or_insert_with(|| Makers::new(MAKERS)).ask(stand.clone(), image);
         None
     }
 
@@ -342,7 +441,10 @@ impl Textures {
     pub(super) fn forget_pictures(&mut self) {
         self.pictures.clear();
         self.own.clear();
-        self.makers = None;
+        self.lines.clear();
+        self.letters = Letters::default();
+        self.sheets.clear();
+        (self.makers, self.writers) = (None, None);
         self.forget_files();
     }
 
@@ -354,6 +456,7 @@ impl Textures {
             TexKey::Previous => self.previous.as_ref(),
             TexKey::Kept => self.kept.as_ref(),
             TexKey::Picture(name) => self.pictures.get(self.own.get(name)?)?.as_ref(),
+            TexKey::Letters(line) => self.lines.get(line).map(|l| &l.texture),
             _ => self.held.get(key).map(|t| self.picture(t).filter(|_| sampler >= SMOOTH).unwrap_or(t)),
         });
         &tex.unwrap_or(&self.white).groups[sampler]
@@ -424,9 +527,20 @@ impl Textures {
             .chain(&self.copies)
             .chain(&self.previous)
             .chain(pictures)
+            .chain(self.lines.values().map(|l| &l.texture))
             .map(GpuTex::texels)
             .sum::<u64>()
     }
+}
+
+/// `stand`, a letter or a sheet of them, made of `image`: now where a frame
+/// waits for it, else by `writers`.
+fn for_text(writers: &mut Option<Makers>, assets: &Assets, stand: &Stand, image: Image) -> Option<Image> {
+    if assets.waits_for_pictures() {
+        return pictures::made(stand, &image);
+    }
+    writers.get_or_insert_with(|| Makers::new(OF_TEXT)).ask(stand.clone(), image);
+    None
 }
 
 fn texture_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {

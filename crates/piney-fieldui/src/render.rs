@@ -11,7 +11,7 @@ use piney_data::archive::Archive;
 use piney_data::names;
 use piney_desktop::draw::anm::Ctx as DrawCtx;
 use piney_desktop::draw::anm::TextRun;
-use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
+use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
 use piney_desktop::draw::own;
 use piney_desktop::draw::sprite::Sprite;
 use piney_desktop::draw::view::{LayerView, View};
@@ -321,7 +321,7 @@ pub fn draw(
                 let mut k = Kanji::init(3, 24);
                 let strn = fonts.expand(text, names);
                 let kt = if *kt == 3 { Kt::LargeFixed } else { Kt::SmallProportional };
-                k.clm = extract(fonts, &strn, kt, k.th, &mut k.tex);
+                k.write(fonts, &strn, kt);
                 let id = ctx.uploads.len() as u32;
                 ctx.uploads.push(k.upload(id, fonts));
                 let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 4096);

@@ -16,7 +16,7 @@ use crate::card::savesys::{INFO_COUNT, SaveDataInfo, SaveSys};
 use crate::draw::anm::Ctx;
 use crate::draw::cursor::bar_fade;
 use crate::draw::kanji::slots::{push_slot, row_width, slots};
-use crate::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
+use crate::draw::kanji::{Fonts, Kanji, Kt, Names};
 use crate::draw::sprite::Sprite;
 use crate::draw::{fade, font};
 use crate::event::message::{MENU_LAYER, MessageKind, MsgWindow, WindowTexture, menu_view, render};
@@ -1516,7 +1516,7 @@ impl DtMenu {
             let rows = self.rows.clone().unwrap_or_default();
             let mut k = Kanji::init(3, 24);
             let strn = fonts.expand(&rows, names);
-            k.clm = extract(fonts, &strn, Kt::SmallProportional, k.th, &mut k.tex);
+            k.write(fonts, &strn, Kt::SmallProportional);
             let id = ctx.uploads.len() as u32;
             ctx.uploads.push(k.upload(id, fonts));
             let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 24);
@@ -1541,7 +1541,7 @@ impl DtMenu {
             }
             let mut k = Kanji::init(3, 32);
             let strn = fonts.expand(rows, names);
-            k.clm = extract(fonts, &strn, Kt::SmallProportional, k.th, &mut k.tex);
+            k.write(fonts, &strn, Kt::SmallProportional);
             let id = ctx.uploads.len() as u32;
             ctx.uploads.push(k.upload(id, fonts));
             let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 32);

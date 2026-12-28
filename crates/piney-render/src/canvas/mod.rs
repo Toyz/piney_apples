@@ -176,7 +176,7 @@ impl Canvas {
         }
         self.field_mode = frame.field_mode;
         self.wider = f32::from(frame.width) / f32::from(crate::SCREEN_WIDTH);
-        let uploads = self.textures.take_uploads(&self.gpu, &frame.uploads);
+        let uploads = self.textures.take_uploads(&self.gpu, &self.assets, &frame.uploads);
         if !frame.reads(&crate::TexRef::Kept) {
             self.textures.forget_kept();
         }

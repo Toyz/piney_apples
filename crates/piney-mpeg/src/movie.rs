@@ -208,6 +208,7 @@ pub fn draw(picture: &Picture) -> Frame {
         format: UploadFormat::Psmct32,
         pixels: picture.to_rgba(),
         clut: None,
+        text: Default::default(),
     });
     let state = DrawState {
         blend: None,

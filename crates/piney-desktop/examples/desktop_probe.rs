@@ -893,7 +893,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 slots::push_slot(volume, &mut slot, &bytes);
                 println!(
                     "{{\"clm\":{},\"tex\":\"{hexs}\",\"quads\":[{}],\"len\":{},\"slot\":\"{}\"}}",
-                    k.clm,
+                    k.letters.len(),
                     q.join(","),
                     str_len(volume, &bytes, &Names::default()),
                     slot.iter().map(|b| format!("{b:02x}")).collect::<String>()
