@@ -121,43 +121,6 @@ fn the_finer_kite_wears_what_the_rule_says() {
     }
 }
 
-/// The example mod with models of its own, on every disc: Kite's blades are
-/// of its wood while its rule is on, swords or knives, and nothing else is
-/// another.
-#[test]
-fn twin_blades_are_wooden_swords() {
-    crate::test_mods::load();
-    // From the mod itself: the tests' copy of it is gone by now.
-    let models = Path::new(crate::test_mods::EXAMPLES).join("wooden-swords/models");
-    let own = |side: &str| {
-        let shape = Shape::Own(models.join(format!("{side}.glb")));
-        (side.to_string(), Recipe { shape, pictures: [].into(), on: Vec::new() })
-    };
-    let models: Models = ["left", "right", "knife"].map(own).into();
-    for volume in Volume::PLAYED {
-        let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
-        let frame = area15::hold_frame(&mut s, 128, 128, 60);
-        let blades =
-            |c: &&Cmd| matches!(c, Cmd::Model(m) if m.file.starts_with("cwdhsw") || m.file.starts_with("cwdhkn"));
-        assert_eq!(frame.cmds.iter().filter(blades).count(), 2, "{volume:?}");
-        for (kind, called) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
-            let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
-            let gs = gs.as_mut();
-            gs.set_scale(2);
-            gs.set_figures(crate::figures::of(models.clone(), true, &s.env.iso, &s.env.archive, s.env.volume));
-            let mut shot = |on: &str| {
-                s.console(&format!("rule wooden_swords {on}"));
-                drawn(&mut s, gs, &frame, &["off"], &format!("{called}-wooden-{on}"))
-            };
-            let (game, wooden) = (shot("off"), shot("on"));
-            let apart = apart(&game, &wooden);
-            println!("{volume:?} {called}: {apart} pixels apart");
-            assert!((300..20_000).contains(&apart), "{volume:?} {called}: {apart}");
-            assert!(shot("off") == game, "{volume:?} {called}: off again");
-        }
-    }
-}
-
 /// The example mod's hat, on every disc with both renderers: on the heads of
 /// those it names and on nobody else's, on the finer bodies' of the cut scenes
 /// too, and beside a body that is drawn as it was.

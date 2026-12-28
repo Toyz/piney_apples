@@ -5318,11 +5318,11 @@ fn a_members_new_equipment_stays() {
     // A blade of another file: ChangeEquip's ChangeWeapon hangs it on
     // his hands.
     let t = &a.world().combat().data.t;
-    let (now, _) = piney_world::chara::body::weapon_of(t, &a.world().state().save, 0).expect("Kite's blades");
+    let now = piney_world::chara::body::weapon_of(t, &a.world().state().save, 0).expect("Kite's blades");
     let (i, other) = (0..64)
         .find_map(|i| {
             let n = String::from_utf8(t.job_weapon(0, i)?.ccsname.clone()).ok()?;
-            (!n.is_empty() && n != now).then_some((i, n))
+            (!n.is_empty() && n != now.file).then_some((i, n))
         })
         .expect("another blade");
     k.equipment[4] = i as i16;
@@ -6511,6 +6511,7 @@ mod own_menus;
 mod own_models;
 mod own_signs;
 mod own_sounds;
+mod own_weapon;
 mod people;
 mod quick_slots;
 mod quiet_finds;

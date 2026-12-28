@@ -36,8 +36,8 @@ impl Combat {
         let body = match Body::read(archive, file, TRALL) {
             Ok(mut b) => {
                 // ccPlayer::ccPlayer's EquipWeapon.
-                if let Some((w, job)) = crate::chara::body::weapon_of(&self.data.t, save, id) {
-                    b.equip_weapon(archive, &w, job);
+                if let Some(w) = crate::chara::body::weapon_of(&self.data.t, save, id) {
+                    b.equip_weapon(archive, &w);
                 }
                 piney_data::keyed::Shared::new(b)
             }
@@ -89,14 +89,14 @@ impl Combat {
     /// `ccSPC::ChangeWeapon` on member `id`: the weapon the save's record
     /// has on its model's hands.
     pub fn change_member_weapon(&mut self, archive: &Arc<Archive>, save: &piney_data::save::SaveData, id: i32) {
-        let Some((w, job)) = crate::chara::body::weapon_of(&self.data.t, save, id) else { return };
+        let Some(w) = crate::chara::body::weapon_of(&self.data.t, save, id) else { return };
         if let Some(a) = self.member_actor_mut(id) {
             let mut b = (*a.ch.body).clone();
-            if b.equip_weapon(archive, &w, job) {
+            if b.equip_weapon(archive, &w) {
                 a.ch.body = piney_data::keyed::Shared::new(b);
                 // EquipWeapon's dummies of the new file; the trails kept.
                 if let Some(arms) = a.weapon.as_mut() {
-                    arms.equip(&a.ch.body, job);
+                    arms.equip(&a.ch.body, w.job);
                 }
             }
         }

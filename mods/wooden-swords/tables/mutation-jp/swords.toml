@@ -1,0 +1,17 @@
+# The list ends at 80 here.
+[battle.weapon1.81]
+like = 0 # Amateur Blades, whose hold and trail it has
+name = "木双剣・ボクトウ"
+skill_id = [304, 150, -1] # Splinter Waltz, Repth
+price = 100
+str = ["Ｌｖ１：双剣士専用の武器", "稽古用の木剣。とげに注意", "△ボタン：ステータスを見る"]
+elm.attribute = { soil = -50, wind = 50 } # shown as 5: the tables have tenths; wind is Wood
+elm.battle_ability = { p_atk = 30, p_hit = 90, p_eva = 50 }
+
+[battle.skills.304] # the list ends at 303 on every disc
+like = 15 # Orchid Dance
+name = "木端円舞"
+cost = 12
+atk = 70
+level = 1
+str = ["Ｌｖ．１双剣技：物理：木属性：単体攻撃", "木片を散らして舞う", ""]

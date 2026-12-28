@@ -65,7 +65,7 @@ const WILD_SETTING: &str = "[[rule.setting]]\nname = \"row\"\nlabel = \"row\"\nh
 /// The example mods, where they are kept.
 pub(crate) const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods");
 
-fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {
         let e = e?.path();

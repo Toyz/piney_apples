@@ -79,8 +79,9 @@ model of their own, who asks riddles: the same page), **Peddler** (a shop and tr
 mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
 points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
-swords** and **Straw hats** (models made in Blender, in the game's place and beside it:
-[models.md](models.md)), **Backwards gate** (a file of the disc, by a patch:
+swords** (a weapon of a mod's own, with its numbers, its skill and its look:
+[models.md](models.md#a-weapon-with-a-look-of-its-own)), **Straw hats** (a model made in
+Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
 [files.md](files.md)). Two the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, and **Cheats** ([cheats.md](cheats.md)), the
 largest, in two languages.
@@ -366,7 +367,7 @@ the log says so.
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
-| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), or as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
+| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`) or as a weapon by its row (`"weapon2.77"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
 | `wear(name, shape)` | `draw` | the shape `shape` of the mod's folder `models` is drawn beside what the game draws so called, on its bones: a hat, a pair of wings. All that are asked for are ([models.md](models.md#a-hat-a-pair-of-wings)) |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |

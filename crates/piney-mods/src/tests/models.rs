@@ -123,10 +123,11 @@ fn the_cut_scenes_models_have_a_switch_each() {
     assert_eq!(asked(&["kite off", "elk off"]), [&all[..3], &all[5..]].concat());
 }
 
-/// The example with models of its own: both hands of every pair.
+/// The example with models of its own: with its switch on, both hands of every
+/// pair. Its own weapon is in no table here.
 #[test]
 fn the_wooden_swords_are_for_both_hands() {
-    let mut b = book("wooden_swords", &[]);
+    let mut b = book("wooden_swords", &["every_pair on".into()]);
     let hook = Hook::Draw(Draw { stage: Stage::Area });
     let of = |a| match a {
         Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),

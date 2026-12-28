@@ -197,7 +197,11 @@ fn targets(s: &Session) -> Option<Targets> {
 /// The frame as the fixtures hash it: its `Debug` text, without the fields a
 /// renderer was given since that are not the game's.
 fn drawn(frame: &piney_render::Frame) -> String {
-    format!("{frame:?}").replace(", finer: None", "").replace(", shape: None", "")
+    let text = format!("{frame:?}").replace(", finer: None", "").replace(", shape: None", "");
+    // The last field of a model, which a weapon has.
+    let mut parts = text.split(", item: ");
+    let first = parts.next().unwrap_or_default().to_string();
+    parts.fold(first, |all, part| all + part.find(" }").map_or(part, |end| &part[end..]))
 }
 
 /// A frame driver: the pad still, every event routed to the sound from

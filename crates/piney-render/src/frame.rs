@@ -748,6 +748,9 @@ pub struct ModelDraw {
     /// Not the game's: the figure ([`crate::Figures`]) this one is drawn as,
     /// whatever others of its file are: someone of a mod's own.
     pub shape: Option<String>,
+    /// Not the game's: what a mod may call it by beside its file, the place
+    /// in the game's tables of what a character holds (`weapon1.82`).
+    pub item: Option<String>,
 }
 
 impl ModelDraw {

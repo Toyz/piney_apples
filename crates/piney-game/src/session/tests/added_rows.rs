@@ -79,11 +79,11 @@ fn with_the_mod() {
     piney_mods::use_tables();
 }
 
-/// The ignored test `name` of these in a run of its own.
-fn alone(name: &str) {
-    let name = format!("{}::{name}", module_path!().split_once("::").unwrap().1);
+/// The ignored test `test`, by its whole path, in a run of its own.
+pub(super) fn alone(test: &str) {
+    let (_, name) = test.split_once("::").unwrap();
     let mut run = Command::new(std::env::current_exe().unwrap());
-    let out = run.args(["--exact", &name, "--ignored", "--nocapture"]).output().unwrap();
+    let out = run.args(["--exact", name, "--ignored", "--nocapture"]).output().unwrap();
     let said = [out.stdout, out.stderr].map(|o| String::from_utf8_lossy(&o).into_owned()).concat();
     assert!(out.status.success() && said.contains("1 passed"), "{said}");
     eprintln!("{}", said.lines().filter(|l| l.starts_with("added: ")).collect::<Vec<_>>().join("\n"));
@@ -244,6 +244,6 @@ fn in_a_members_hands() {
 
 #[test]
 fn a_mods_rows_are_like_the_games() {
-    alone("in_a_field");
-    alone("in_a_members_hands");
+    alone(concat!(module_path!(), "::in_a_field"));
+    alone(concat!(module_path!(), "::in_a_members_hands"));
 }

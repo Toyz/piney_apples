@@ -3,7 +3,7 @@ title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
 covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833, 835
+worklog: 825, 828, 829, 830, 831, 833, 835, 837
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -72,8 +72,7 @@ as the game's own is.
 
 That is a whole mod. A `.glb` is drawn in place of what the game calls so: `ctu1body`
 is the body in that file, `cwdhsw02+MDL_cwdhsw02l` one rigid model of a file, here the
-left one of a pair of blades. `mods/wooden-swords` is an example with nothing of the
-game's in it: wood for every pair of twin blades.
+left one of a pair of blades.
 
 What holds for a model that bends:
 
@@ -167,6 +166,30 @@ A person or a foe of a mod's own can have a shape that nobody else gets:
 ([people.md](people.md#a-model-of-their-own), [foes.md](foes.md#what-can-be-its-own)).
 Give the shape a name that is none of the game's files', or it stands for that one too.
 
+## A weapon with a look of its own
+
+Many weapons of the game share a file: the Basic Sword is `cw1hsw00`, and so are six
+others. So what one of the party holds goes by its place in the game's tables as well,
+`weapon2.0` for the first of the swords, and that goes before the file's name. With a row
+of your own for it ([tables.md](tables.md)) that is a weapon nobody has seen:
+
+```toml
+# tables/infection/sword.toml
+[battle.weapon2.77] # the list ends at 76
+like = 0            # Basic Sword
+name = "Glass Sword"
+```
+
+and `models/weapon2.77.glb`. The game's file, here `cw1hsw00`, is still where the trail of
+a blow comes from, so choose one of about the same length. A pair of twin blades is two
+models of one file, and each hand has a name: `weapon1.82+MDL_cwdhsw02l.glb` and
+`weapon1.82+MDL_cwdhsw02r.glb`.
+
+A row has another number on another disc. `mods/wooden-swords` shows how one mod serves all
+eight: its rule looks for the row and asks for the look of it (`model`, below). It is a pair
+of practice swords made in Blender, with their numbers, a skill of their own and the rule
+that gives them to Kite. With **Every pair of wood** on, all twin blades look like them.
+
 ## One of the disc's
 
 A file in the folder `models` of a mod is a **shape**, called by its name without
@@ -242,6 +265,8 @@ game runs (`mod_models off` in its console).
 - Someone's own (`ModelDraw::shape`) is said by the draw itself, for the models of the
   body's file: `Layers::in_shape` around a person's or a foe's draw. It goes before what
   the rules and the mods have for the file.
+- A weapon's place in the tables is `ModelDraw::item`, which `Body::equip_weapon` gives its
+  models from `chara::body::Weapon`; the wardrobe (`names_of`) asks for it before the file.
 - One worn (`Figures::beside`, `Looks::beside`) goes after what stands for the model, or
   after the model itself, in the same place of the frame, and asks for no picture of the
   game's: it is what it is, whatever the body shows.

@@ -162,9 +162,9 @@ fn model(w: &World, tables: &pc::Tables, look: Likeness, row: &NpcRow) -> Result
     }
     let mut body = Body::read(&w.archive, &row.stem(), TRALL)?;
     if let Likeness::Member(n) = look
-        && let Some((weapon, job)) = weapon_of(&w.combat.data.t, &w.carry.state.save, n)
+        && let Some(weapon) = weapon_of(&w.combat.data.t, &w.carry.state.save, n)
     {
-        body.equip_weapon(&w.archive, &weapon, job);
+        body.equip_weapon(&w.archive, &weapon);
     }
     Ok(PcModel { body: Shared::new(body), ccs_type: -1, weapons: Vec::new(), tex_swap: None })
 }

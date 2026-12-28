@@ -149,7 +149,7 @@ fn a_rules_picture_is_where_the_game_has_its_icon() {
 }
 
 /// A page open by itself, whatever step it stands at.
-fn open_page(s: &mut Session, pad: &mut Pad, page: i16) {
+pub(super) fn open_page(s: &mut Session, pad: &mut Pad, page: i16) {
     area_mut(s).ui_mut().open_menu(page);
     area_mut(s).world_mut().wait_for_menu();
     until(s, pad, "no page", |s| {

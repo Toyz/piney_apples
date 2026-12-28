@@ -597,7 +597,7 @@ impl World {
         let data = piney_data::keyed::Keyed::made_by(iso.volume()?, |_| crate::combat::BattleData::read(iso))?;
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
         let kite = match crate::chara::body::weapon_of(&data.t, &carry.state.save, 0) {
-            Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
+            Some(w) => KiteModel::read_armed(&archive, &w)?,
             None => KiteModel::read(&archive)?,
         };
         let mut combat = Combat::new(data.clone());
@@ -853,10 +853,8 @@ impl World {
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
                     // ccPlayer::ccPlayer's EquipWeapon.
-                    if let Some((w, job)) =
-                        crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id)
-                    {
-                        b.equip_weapon(&self.archive, &w, job);
+                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) {
+                        b.equip_weapon(&self.archive, &w);
                     }
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
@@ -886,10 +884,8 @@ impl World {
             let Some(file) = self.char_files.get(r.id as usize).cloned() else { continue };
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    if let Some((w, job)) =
-                        crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id)
-                    {
-                        b.equip_weapon(&self.archive, &w, job);
+                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id) {
+                        b.equip_weapon(&self.archive, &w);
                     }
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
@@ -2312,7 +2308,7 @@ impl World {
         if !(0..=5).contains(&cat) {
             return;
         }
-        let Some((w, job)) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
+        let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
             return;
         };
         if id == 0 {
@@ -2321,11 +2317,11 @@ impl World {
         let Some(who) = self.combat.who(id) else { return };
         if let Some(a) = self.combat.cast.actors.get_mut(&who) {
             let mut b = (*a.ch.body).clone();
-            if b.equip_weapon(&self.archive, &w, job) {
+            if b.equip_weapon(&self.archive, &w) {
                 a.ch.body = piney_data::keyed::Shared::new(b);
                 // EquipWeapon's dummies of the new file; the trails kept.
                 if let Some(arms) = a.weapon.as_mut() {
-                    arms.equip(&a.ch.body, job);
+                    arms.equip(&a.ch.body, w.job);
                 }
             }
         }

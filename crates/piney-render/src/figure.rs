@@ -440,6 +440,7 @@ impl Figure {
                 edits: None,
                 finer: None,
                 shape: None,
+                item: None,
             }
         };
         self.pieces.iter().map(piece).collect()

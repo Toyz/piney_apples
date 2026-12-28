@@ -81,17 +81,22 @@ impl Wardrobe {
     /// What is drawn beside `m`.
     fn beside(&mut self, assets: &mut Assets, m: &ModelDraw) -> Vec<ModelDraw> {
         let all = || self.given.beside.keys().chain(self.worn.keys());
-        if !all().any(|name| name.split('+').next() == Some(&m.file)) {
+        if !all().any(|name| names_of(m).any(|n| name.split('+').next() == Some(n))) {
             return Vec::new();
         }
         let Some(file) = assets.file(&m.file) else { return Vec::new() };
-        let alone = file.ccs.object_name(m.model).map(|model| format!("{}+{model}", m.file));
+        let model = file.ccs.object_name(m.model);
         let of = |name: &str| {
             let given = self.given.beside.get(name).into_iter().chain(self.worn.get(name));
             given.flatten().cloned().collect::<Vec<_>>()
         };
-        let mut names = if begins(&file, m, true) { of(&m.file) } else { Vec::new() };
-        names.extend(alone.filter(|_| begins(&file, m, false)).map(|name| of(&name)).unwrap_or_default());
+        let mut names = Vec::new();
+        if begins(&file, m, true) {
+            names.extend(names_of(m).flat_map(&of));
+        }
+        if let Some(model) = model.filter(|_| begins(&file, m, false)) {
+            names.extend(names_of(m).flat_map(|name| of(&format!("{name}+{model}"))));
+        }
         let mut drawn = Vec::new();
         for name in names {
             let Some(figure) = self.figure(assets, &name) else { continue };
@@ -106,15 +111,13 @@ impl Wardrobe {
 
     /// What stands for `m`; None: itself.
     fn instead(&mut self, assets: &mut Assets, m: &ModelDraw) -> Option<Vec<ModelDraw>> {
-        let whole = m.shape.as_deref().or_else(|| self.named(&m.file)).map(str::to_string);
-        let all_of_it = whole.is_some();
         // One model alone goes by its own name, which takes its file to know.
-        if whole.is_none() && !self.names_a_model_of(&m.file) {
+        let asked = |name| self.named(name).is_some() || self.names_a_model_of(name);
+        if m.shape.is_none() && !names_of(m).any(asked) {
             return None;
         }
         let file = assets.file(&m.file)?;
-        let alone = || self.named(&format!("{}+{}", m.file, file.ccs.object_name(m.model)?)).map(str::to_string);
-        let name = whole.or_else(alone)?;
+        let (name, all_of_it) = self.asked_for(&file, m)?;
         let figure = self.figure(assets, &name)?;
         let worn = figure.worn(&Shown::of(&file, m));
         // One of its own is that whatever the model shows.
@@ -138,6 +141,19 @@ impl Wardrobe {
             fit
         });
         fit.clone()
+    }
+
+    /// The figure asked for in the place of `m`, a model of `file`, and
+    /// whether it is in that of the whole file: its own first, then what
+    /// goes by its item, then by its file.
+    fn asked_for(&self, file: &File, m: &ModelDraw) -> Option<(String, bool)> {
+        let model = file.ccs.object_name(m.model);
+        let by_name = |name: &str| {
+            let one = || self.named(&format!("{name}+{}", model?)).map(|figure| (figure, false));
+            self.named(name).map(|figure| (figure, true)).or_else(one)
+        };
+        let found = m.shape.as_deref().map(|shape| (shape, true)).or_else(|| names_of(m).find_map(by_name));
+        found.map(|(figure, all_of_it)| (figure.to_string(), all_of_it))
     }
 
     /// What stands for the file or the model called `name`.
@@ -173,6 +189,11 @@ impl Wardrobe {
         }
         if let Made::Here(figure) = made { Some(figure.clone()) } else { None }
     }
+}
+
+/// What a mod may call what `m` is of: the item it is, and its file.
+fn names_of(m: &ModelDraw) -> impl Iterator<Item = &str> {
+    m.item.as_deref().into_iter().chain([&*m.file])
 }
 
 fn models_of(frame: &Frame) -> impl Iterator<Item = (usize, &ModelDraw)> {

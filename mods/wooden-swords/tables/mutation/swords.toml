@@ -1,0 +1,17 @@
+# The list ends at 82 here.
+[battle.weapon1.83]
+like = 0 # Amateur Blades, whose hold and trail it has
+name = "Wooden Swords"
+skill_id = [304, 150, -1] # Splinter Waltz, Repth
+price = 100
+str = ["Lv. 1: Weapon for Twin Blade.", "Two practice swords of oak. Mind the splinters.", "△ button: view status of weapon."]
+elm.attribute = { soil = -50, wind = 50 } # shown as 5: the tables have tenths; wind is Wood
+elm.battle_ability = { p_atk = 30, p_hit = 90, p_eva = 50 }
+
+[battle.skills.304] # the list ends at 303 on every disc
+like = 15 # Orchid Dance
+name = "Splinter Waltz"
+cost = 12
+atk = 70
+level = 1
+str = ["Lv. 1 P: S: Wood: Twin", "A dance that leaves splinters.", ""]

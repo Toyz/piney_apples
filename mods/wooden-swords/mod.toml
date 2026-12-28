@@ -1,11 +1,17 @@
 api = 1
 name = "Wooden swords"
-version = "1.0"
+version = "2.0"
 author = "piney apples"
-about = "Twin blades of wood: three models made in Blender, none of them the game's."
+about = "A pair of practice swords for Kite: a weapon the game does not have, with numbers, a skill and a look of its own. The models were made in Blender, none of them the game's."
 
 [[rule]]
 id = "wooden_swords"
 name = "Wooden swords"
-about = "every pair of twin blades is drawn as practice blades of wood, and cuts as it did"
+about = "Kite is given a pair of wooden practice swords, with a skill of their own"
 script = "swords.lua"
+
+[[rule.setting]]
+name = "every_pair"
+label = "Every pair of wood"
+help = "all twin blades are drawn as wooden ones, and cut as they did"
+switch = false

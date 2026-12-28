@@ -119,13 +119,15 @@ pub struct ModelOpts<'a> {
     pub blend: Option<u8>,
     /// The model this one is a light copy of ([`ModelDraw::finer`]).
     pub finer: Option<u32>,
+    /// [`ModelDraw::item`].
+    pub item: Option<&'a str>,
 }
 
 /// `ccObj::Draw` / `ccModel::Draw` into the target's layer: the opaque
 /// mmats as one command at the front of the layer, the translucent ones in
 /// its sorted group; each list in reverse mmat order.
 pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
-    let ModelOpts { edits, fog, tex_swaps, blend, finer } = *o;
+    let ModelOpts { edits, fog, tex_swaps, blend, finer, item } = *o;
     let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
     if d.alpha < MIN_TRANSPARENCY {
         return;
@@ -194,6 +196,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             edits: edits.cloned(),
             finer,
             shape: shape.clone(),
+            item: item.map(String::from),
         }))
     };
     if !opaque.is_empty() {
@@ -241,6 +244,7 @@ pub fn alone(t: &mut Target, name: &str, world: Mat4, look: &BodyLook) {
         edits: None,
         finer: None,
         shape: Some(name.to_string()),
+        item: None,
     }));
     if translucent {
         t.layers.sorted(t.layer, sort_key(&to_screen, Some(Vec3::ZERO)), cmd);
