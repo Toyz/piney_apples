@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3, Vec4};
+use piney_data::keyed::SharedSync;
 use piney_desktop::assets::{SceneFile, TEX_FLAG_CLAMP, TEX_FLAG_SORTED};
 use piney_desktop::draw::anm::{MIN_TRANSPARENCY, OPAQUE_TRANSPARENCY, model_state, sort_key};
 use piney_desktop::draw::layers::Layers;
@@ -109,7 +110,7 @@ pub struct Target<'a> {
 pub struct ModelOpts<'a> {
     /// The vertex data the EE rewrote in the model (a field's ground
     /// tiles, its objects' lit colours).
-    pub edits: Option<&'a piney_data::keyed::SharedSync<piney_render::VertexEdits>>,
+    pub edits: Option<&'a SharedSync<piney_render::VertexEdits>>,
     pub fog: Fogging,
     /// Materials drawn with other textures (`ccClump::ChangeTex`: (MAT_,
     /// TEX_)).
@@ -121,13 +122,15 @@ pub struct ModelOpts<'a> {
     pub finer: Option<u32>,
     /// [`ModelDraw::item`].
     pub item: Option<&'a str>,
+    /// [`ModelDraw::wears`].
+    pub wears: Option<&'a SharedSync<Vec<String>>>,
 }
 
 /// `ccObj::Draw` / `ccModel::Draw` into the target's layer: the opaque
 /// mmats as one command at the front of the layer, the translucent ones in
 /// its sorted group; each list in reverse mmat order.
 pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
-    let ModelOpts { edits, fog, tex_swaps, blend, finer, item } = *o;
+    let ModelOpts { edits, fog, tex_swaps, blend, finer, item, wears } = *o;
     let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
     if d.alpha < MIN_TRANSPARENCY {
         return;
@@ -197,6 +200,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             finer,
             shape: shape.clone(),
             item: item.map(String::from),
+            wears: wears.cloned(),
         }))
     };
     if !opaque.is_empty() {
@@ -245,6 +249,7 @@ pub fn alone(t: &mut Target, name: &str, world: Mat4, look: &BodyLook) {
         finer: None,
         shape: Some(name.to_string()),
         item: None,
+        wears: None,
     }));
     if translucent {
         t.layers.sorted(t.layer, sort_key(&to_screen, Some(Vec3::ZERO)), cmd);

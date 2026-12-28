@@ -97,6 +97,7 @@ fn examples() {
             folders,
             [
                 "backwards-gate",
+                "buckler",
                 "cheats",
                 "cutscene-models",
                 "desk-card",

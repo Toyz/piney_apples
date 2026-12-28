@@ -609,11 +609,7 @@ impl World {
         // ccGetStartPositions: WORLD_MAN::SetCharPosition in the area.
         let (pos, rot, starts) = area.start(&scene);
         let data = piney_data::keyed::Keyed::made_by(iso.volume()?, |_| crate::combat::BattleData::read(iso))?;
-        // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
-        let kite = match crate::chara::body::weapon_of(&data.t, &carry.state.save, 0) {
-            Some(w) => KiteModel::read_armed(&archive, &w)?,
-            None => KiteModel::read(&archive)?,
-        };
+        let kite = KiteModel::equipped(&archive, &data.t, &carry.state.save)?;
         let mut combat = Combat::new(data.clone());
         // The looks the entry control's enemies and portals may take: the
         // rows ccRegisterDifficultyEnemy registers (with their drained
@@ -866,10 +862,7 @@ impl World {
             let at = starts[slot - 1];
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    // ccPlayer::ccPlayer's EquipWeapon.
-                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) {
-                        b.equip_weapon(&self.archive, &w);
-                    }
+                    b.equip(&self.archive, &self.combat.data.t, &self.carry.state.save, id);
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
                     let spawn = MemberSpawn {
@@ -898,9 +891,7 @@ impl World {
             let Some(file) = self.char_files.get(r.id as usize).cloned() else { continue };
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id) {
-                        b.equip_weapon(&self.archive, &w);
-                    }
+                    b.equip(&self.archive, &self.combat.data.t, &self.carry.state.save, r.id);
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
                     let spawn = MemberSpawn {
@@ -2320,27 +2311,25 @@ impl World {
     /// the six jobs' kinds) goes through `ChangeWeapon`, which hangs the
     /// record's weapon file on the character's hands; the armour's
     /// `ChangeHelmet`, `ChangeArmor`, `ChangeGlove` and `ChangeBoots` show
-    /// nothing.
+    /// nothing, and only a mod may ([`Body::wears`]).
     pub fn change_equip(&mut self, id: i32, cat: i32) {
-        if !(0..=5).contains(&cat) {
-            return;
-        }
-        let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
-            return;
-        };
+        let (t, save) = (&self.combat.data.t, &self.carry.state.save);
+        let weapon = crate::chara::body::weapon_of(t, save, id).filter(|_| (0..=5).contains(&cat));
         if id == 0 {
-            self.kite.arm(&self.archive, &w);
+            self.kite.body.wear(t, save, id);
+            if let Some(w) = &weapon {
+                self.kite.arm(&self.archive, w);
+            }
         }
         let Some(who) = self.combat.who(id) else { return };
-        if let Some(a) = self.combat.cast.actors.get_mut(&who) {
-            let mut b = (*a.ch.body).clone();
-            if b.equip_weapon(&self.archive, &w) {
-                a.ch.body = piney_data::keyed::Shared::new(b);
-                // EquipWeapon's dummies of the new file; the trails kept.
-                if let Some(arms) = a.weapon.as_mut() {
-                    arms.equip(&a.ch.body, w.job);
-                }
-            }
+        let Some(a) = self.combat.cast.actors.get_mut(&who) else { return };
+        let mut b = (*a.ch.body).clone();
+        b.wear(t, save, id);
+        let hung = weapon.filter(|w| b.equip_weapon(&self.archive, w));
+        a.ch.body = piney_data::keyed::Shared::new(b);
+        // EquipWeapon's dummies of the new file; the trails kept.
+        if let Some((w, arms)) = hung.zip(a.weapon.as_mut()) {
+            arms.equip(&a.ch.body, w.job);
         }
     }
 

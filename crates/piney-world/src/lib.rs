@@ -198,11 +198,7 @@ impl World {
         })?);
         combat.town_nav =
             Some(crate::combat::stage::TownNavData::read(volume, town_no as usize, &town.core.file, &mut combat.keep)?);
-        // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
-        let kite = match crate::chara::body::weapon_of(&combat.data.t, &carry.state.save, 0) {
-            Some(w) => Kite::read_armed(&archive, &w)?,
-            None => Kite::read(&archive)?,
-        };
+        let kite = Kite::equipped(&archive, &combat.data.t, &carry.state.save)?;
         // Kite's charTbl row as the save holds it (spcParam[0]).
         let (pos, rot, starts) = town.start(&scene);
         let start = (pos, [0, 0, rot, 0]);

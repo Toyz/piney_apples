@@ -58,6 +58,7 @@ to come, in the order it is built. One worklog entry a step.
    the program brings one that does so with the cut scenes' finer people; or as one of
    the mod's own, a `.glb` made in Blender, and `--export-models` writes the game's
    with their skeletons to begin from; or beside it, on its bones: a hat, a pair of wings.
+   Armour, which the game shows of nobody, is seen on whoever wears it once a mod has a model for it.
    A person or a foe of the mod's own can have one that nobody else gets. And any scene
    file of `DATA.BIN` can be a mod's own version ([files.md](../docs/port/files.md)): a map, an
    animation, handed on as a patch.

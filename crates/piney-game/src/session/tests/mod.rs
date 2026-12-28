@@ -6513,6 +6513,7 @@ mod desk_menus;
 mod foe_habits;
 mod own_menus;
 
+mod own_armour;
 /// People and foes with models nobody else has.
 mod own_models;
 mod own_signs;

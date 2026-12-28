@@ -2,8 +2,8 @@
 title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
-covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833, 835, 837
+covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/buckler, mods/straw-hats
+worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -190,6 +190,41 @@ eight: its rule looks for the row and asks for the look of it (`model`, below). 
 of practice swords made in Blender, with their numbers, a skill of their own and the rule
 that gives them to Kite. With **Every pair of wood** on, all twin blades look like them.
 
+## Armour that is seen
+
+The game shows no armour: the numbers change, and Kite looks as he did. A mod can show it.
+Each piece one of the party has on goes by its place in the tables, as a weapon does:
+`head.12`, `body.3`, `arm.67`, `leg.0`, in the lists `battle.head`, `battle.body`,
+`battle.arm` (the hands') and `battle.leg` ([tables.md](tables.md)).
+
+As there is nothing to take the place of, a model called so is drawn beside whoever wears
+the piece, on their bones, as a [hat](#a-hat-a-pair-of-wings) is: `models/arm.67.glb` is a
+whole shield. It comes and goes as the piece is put on and taken off, on Kite and on
+everybody else in the party. For several pieces that look alike, say so in a recipe:
+
+```toml
+# models/kettle-hat.toml
+file = "kettle-hat.glb"
+on = ["head.4", "head.5", "head.21"]
+```
+
+A piece that changes how somebody looks altogether, a suit of plate or a robe, stands in the
+place of their body while they have it on. That is a model for each body, called as both:
+`models/body.12+ctu1body.glb` is Kite in it, `body.12+chb1body.glb` BlackRose. Whoever has
+none looks as ever. Where two pieces would each have a body of its own, the body armour's
+holds, then the head's, the hands' and the legs'; and any of them goes before a model of the
+body itself, the cut scenes' Kite too. `on = ["head.4+cbu4body"]` is a helmet beside Orca alone, for a
+head the common one does not fit. What is for one body goes before what is for everybody:
+Orca has that helmet on, and not `models/head.4.glb` as well.
+
+`mods/buckler` has a row at the end of the hands' list on every disc, which the game never
+had, a round shield made in Blender on one bone, `OBJ_t0 l forearm`, and the rule that gives
+one to Kite. Its number is not the same on every disc, so the rule finds the row by its name
+and asks for the look of it: `wear("arm." .. n, "buckler")`, [below](#asked-for-by-a-script).
+
+The people of the towns wear nothing the tables know. Someone of a mod's who looks like a
+member ([people.md](people.md)) has on what that member has.
+
 ## One of the disc's
 
 A file in the folder `models` of a mod is a **shape**, called by its name without
@@ -217,7 +252,7 @@ sword's.
 | --- | --- |
 | `file` | the file of the disc the models are in: one of `DATA.BIN`, without its ending (`ctu1body`), or a scene's (`str0610e`) |
 | `models` | their names, as the file has them. One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
-| `on` | the files and models of the game's it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
+| `on` | the files and models of the game's, or the pieces of armour, it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
 | `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
 
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where
@@ -245,7 +280,9 @@ end
 
 is drawn as `models/kite.toml` while that switch is on. `wear("ctu1body", "straw-hat")` has a
 shape worn in the same way, without an `on`, and every one that is asked for is: so a hat
-can be a switch, or what is found in a chest. A rule's word goes before a
+can be a switch, or what is found in a chest. Both take the name of a
+[weapon](#a-weapon-with-a-look-of-its-own) or a [piece of armour](#armour-that-is-seen) as
+well. A rule's word goes before a
 shape's own name, and the shapes of the mods folder before the program's own.
 **Settings**, **Models of mods** switches all of them off and on, at once while a
 game runs (`mod_models off` in its console).
@@ -267,6 +304,11 @@ game runs (`mod_models off` in its console).
   the rules and the mods have for the file.
 - A weapon's place in the tables is `ModelDraw::item`, which `Body::equip_weapon` gives its
   models from `chara::body::Weapon`; the wardrobe (`names_of`) asks for it before the file.
+- What somebody wears is `ModelDraw::wears`, on the models of the body's own file.
+  `Body::equip` reads it from the save with the weapon as a character is made, and
+  `World::change_equip` as the Equipment menu or a gift changes it. The wardrobe asks for
+  each piece with the body's file (`names_of`) before the file; a piece alone
+  (`pieces_of`) is only ever beside.
 - One worn (`Figures::beside`, `Looks::beside`) goes after what stands for the model, or
   after the model itself, in the same place of the frame, and asks for no picture of the
   game's: it is what it is, whatever the body shows.
@@ -314,6 +356,9 @@ wrote instead.
 
 `a_hat_is_worn_beside_the_body` puts the hats on, on every disc with both renderers: on those
 named and on nobody else, on the finer bodies as on the game's.
+
+`armour_of_a_mods_is_seen` puts the buckler on in the Equipment menu, on every disc with both
+renderers: by its rule, by its name and in Kite's place, and not with another piece on.
 
 `the_cut_scenes_models_are_drawn_in_play` draws all six on every disc with both
 renderers, and holds the picture to be the game's, byte for byte, with the rule off.

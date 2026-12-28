@@ -16,7 +16,7 @@ use piney_rules::put::{self, Circle, Errand, Likeness, Thing};
 use super::cast::Cast;
 use super::encounters::units;
 use super::{World, kind};
-use crate::chara::body::{Body, BodyLook, TRALL, root, weapon_of};
+use crate::chara::body::{Body, BodyLook, TRALL, root};
 use crate::chara::char::SHADED;
 use crate::chara::npc::{NpcRow, TYPE_PC};
 use crate::draw::{self, CHAR_LAYER, Target};
@@ -161,10 +161,8 @@ fn model(w: &World, tables: &pc::Tables, look: Likeness, row: &NpcRow) -> Result
         return pc::load_model(&w.archive, &mut pc::Files::new(), tables, row);
     }
     let mut body = Body::read(&w.archive, &row.stem(), TRALL)?;
-    if let Likeness::Member(n) = look
-        && let Some(weapon) = weapon_of(&w.combat.data.t, &w.carry.state.save, n)
-    {
-        body.equip_weapon(&w.archive, &weapon);
+    if let Likeness::Member(n) = look {
+        body.equip(&w.archive, &w.combat.data.t, &w.carry.state.save, n);
     }
     Ok(PcModel { body: Shared::new(body), ccs_type: -1, weapons: Vec::new(), tex_swap: None })
 }

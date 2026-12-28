@@ -754,7 +754,13 @@ pub struct ModelDraw {
     /// Not the game's: what a mod may call it by beside its file, the place
     /// in the game's tables of what a character holds (`weapon1.82`).
     pub item: Option<String>,
+    /// Not the game's: the armour whoever has this body wears, each piece by
+    /// its place in the tables (`arm.30`), the body's first.
+    pub wears: Wears,
 }
+
+/// The pieces of [`ModelDraw::wears`]; None: none, or nobody's.
+pub type Wears = Option<piney_data::keyed::SharedSync<Vec<String>>>;
 
 impl ModelDraw {
     /// What becomes of a triangle of it that is not wholly in view.

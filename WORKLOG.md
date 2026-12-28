@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-847 entries: audio 67, battle 218, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 108, test 335, tooling 115, ui 199, video 21, volumes 170, world 253. 261 entries still have open questions - [listed below](#still-open).
+848 entries: audio 67, battle 218, build 82, content 23, decomp 48, disc 10, engine 97, format 25, iop 4, render 189, save 42, script 109, test 335, tooling 115, ui 199, video 21, volumes 170, world 253. 260 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -859,6 +859,7 @@ The [reference](docs/README.md) says what is true now.
 | 845 | [A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) | 2026-12-28 | battle, script |
 | 846 | [A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) | 2026-12-28 | script, ui |
 | 847 | [A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) | 2026-12-28 | script, ui |
+| 848 | [A look for armour: a mod's model on whoever has the piece on](worklog/0848-a-look-for-armour-a-mod-s-model-on-whoever-has-the-piece-on.md) | 2026-12-28 | render, content, script |
 
 ## Still open
 
@@ -871,7 +872,6 @@ The [reference](docs/README.md) says what is true now.
 - [841. A mod begun for its maker, and the names for an editor](worklog/0841-a-mod-begun-for-its-maker-and-the-names-for-an-editor.md) (2 questions) - whether anybody writes Rhai in an editor that could read such names
 - [840. A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) - whether anybody wants pictures, sounds or tables read again as well
 - [839. What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) - whether players want a town's or a dungeon's walls cleared too, for which each would need a floor of its own
-- [837. A weapon of a mod's own, whole: its row, its skill, its numbers and its look](worklog/0837-a-weapon-of-a-mod-s-own-whole-its-row-its-skill-its-numbers.md) - whether players want the same for armour, which the game never shows on anyone
 - [836. Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) - why the floor of Macha's arena still speckles between the two renderers under a spell's light (3,436 pixels of one...
 - [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now
 - [834. A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) - whether players want the cut scenes' files (STREAM/*.BIN) in a version of their own as well

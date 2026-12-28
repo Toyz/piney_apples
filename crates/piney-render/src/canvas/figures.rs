@@ -1,6 +1,7 @@
 //! The figures that stand for models of the game's ([`crate::Figure`]): made
 //! on threads as they are first drawn, and put into the frames.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -67,10 +68,8 @@ impl Wardrobe {
     /// The figures beside `frame`'s models put into what is `dressed`: after
     /// what stands for the model, or after itself.
     pub fn add_beside(&mut self, assets: &mut Assets, frame: &Frame, dressed: &mut Dressed) {
-        if self.given.beside.is_empty() && self.worn.is_empty() {
-            return;
-        }
-        for (i, m) in models_of(frame) {
+        let any = !self.given.beside.is_empty() || !self.worn.is_empty();
+        for (i, m) in models_of(frame).filter(|(_, m)| any || m.wears.is_some()) {
             let beside = self.beside(assets, m);
             if !beside.is_empty() {
                 dressed.entry(i).or_insert_with(|| vec![m.clone()]).extend(beside);
@@ -80,8 +79,11 @@ impl Wardrobe {
 
     /// What is drawn beside `m`.
     fn beside(&mut self, assets: &mut Assets, m: &ModelDraw) -> Vec<ModelDraw> {
-        let all = || self.given.beside.keys().chain(self.worn.keys());
-        if !all().any(|name| names_of(m).any(|n| name.split('+').next() == Some(n))) {
+        let asked = |name: &str| {
+            let of = |on: &String| on.strip_prefix(name).is_some_and(|rest| rest.is_empty() || rest.starts_with('+'));
+            self.given.beside.keys().chain(self.worn.keys()).any(of)
+        };
+        if !(pieces_of(m).any(|p| asked(p) || self.named(p).is_some()) || names_of(m).any(|name| asked(&name))) {
             return Vec::new();
         }
         let Some(file) = assets.file(&m.file) else { return Vec::new() };
@@ -92,7 +94,15 @@ impl Wardrobe {
         };
         let mut names = Vec::new();
         if begins(&file, m, true) {
-            names.extend(names_of(m).flat_map(&of));
+            // What is called as a piece of armour alone is in no model's
+            // place; what is for this body alone goes before it.
+            let on_this = |piece: &&str| {
+                let name = on_body(piece, m);
+                self.named(&name).is_some() || !of(&name).is_empty()
+            };
+            let common = pieces_of(m).filter(|piece| !on_this(piece));
+            names.extend(common.flat_map(|p| of(p).into_iter().chain(self.named(p).map(String::from))));
+            names.extend(names_of(m).flat_map(|name| of(&name)));
         }
         if let Some(model) = model.filter(|_| begins(&file, m, false)) {
             names.extend(names_of(m).flat_map(|name| of(&format!("{name}+{model}"))));
@@ -112,7 +122,7 @@ impl Wardrobe {
     /// What stands for `m`; None: itself.
     fn instead(&mut self, assets: &mut Assets, m: &ModelDraw) -> Option<Vec<ModelDraw>> {
         // One model alone goes by its own name, which takes its file to know.
-        let asked = |name| self.named(name).is_some() || self.names_a_model_of(name);
+        let asked = |name: Cow<str>| self.named(&name).is_some() || self.names_a_model_of(&name);
         if m.shape.is_none() && !names_of(m).any(asked) {
             return None;
         }
@@ -152,7 +162,8 @@ impl Wardrobe {
             let one = || self.named(&format!("{name}+{}", model?)).map(|figure| (figure, false));
             self.named(name).map(|figure| (figure, true)).or_else(one)
         };
-        let found = m.shape.as_deref().map(|shape| (shape, true)).or_else(|| names_of(m).find_map(by_name));
+        let found = m.shape.as_deref().map(|shape| (shape, true));
+        let found = found.or_else(|| names_of(m).find_map(|name| by_name(&name)));
         found.map(|(figure, all_of_it)| (figure.to_string(), all_of_it))
     }
 
@@ -191,9 +202,21 @@ impl Wardrobe {
     }
 }
 
-/// What a mod may call what `m` is of: the item it is, and its file.
-fn names_of(m: &ModelDraw) -> impl Iterator<Item = &str> {
-    m.item.as_deref().into_iter().chain([&*m.file])
+/// What a mod may call what `m` is of: the item it is, its file on whoever
+/// wears a piece of armour (`body.12+ctu1body`), and its file.
+fn names_of(m: &ModelDraw) -> impl Iterator<Item = Cow<'_, str>> {
+    let on_wearer = pieces_of(m).map(|piece| on_body(piece, m).into());
+    m.item.as_deref().map(Cow::Borrowed).into_iter().chain(on_wearer).chain([m.file.as_str().into()])
+}
+
+/// The name of `piece` as the one whose body `m` is wears it.
+fn on_body(piece: &str, m: &ModelDraw) -> String {
+    format!("{piece}+{}", m.file)
+}
+
+/// The pieces of armour whoever `m` is of has on.
+fn pieces_of(m: &ModelDraw) -> impl Iterator<Item = &str> {
+    m.wears.iter().flat_map(|pieces| pieces.iter()).map(String::as_str)
 }
 
 fn models_of(frame: &Frame) -> impl Iterator<Item = (usize, &ModelDraw)> {

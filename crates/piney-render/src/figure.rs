@@ -441,6 +441,7 @@ impl Figure {
                 finer: None,
                 shape: None,
                 item: None,
+                wears: None,
             }
         };
         self.pieces.iter().map(piece).collect()

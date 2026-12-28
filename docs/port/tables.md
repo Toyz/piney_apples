@@ -3,7 +3,7 @@ title: The game's numbers and lists in your own version
 status: solid
 volumes: all
 covers: piney_data::edits (Edit, Said, Node, use_edits, made_like), piney_data::store (seen, Reader::under, Reader::part, Reader::variant, Reader::kind, Reader::fixed), the store mark fixed of piney-derive, piney_gen::shown (fixed), piney_mods::tables (Tables, use_tables), piney_mods::Mod::tables, piney_battle::Tables (skill_like, enemy_like, heals), piney_effect Spell::look, the question game_table of piney_mods, piney_game::extra::tables (--export-tables), mods/tougher-foes
-worklog: 807, 822, 837
+worklog: 807, 822, 837, 848
 ---
 
 # The game's numbers and lists in your own version
@@ -145,7 +145,7 @@ does, which goblin runs for Goblin Tag. For an added row it goes by the one the 
 | --- | --- | --- |
 | a foe | name, level, numbers, spoils, sight and pace, blows and spells | its kind, how it moves and fights, what a Data Drain makes of it; felled, it counts as one of those |
 | a skill | name, help, cost, range, power, the element of its blow | what it does (a heal, a cure, a condition), how it looks and sounds, what is said of it |
-| equipment | name, help, numbers, price, its three skills, its model: one of the disc's (`ccsname`) or [one of your own](models.md#a-weapon-with-a-look-of-its-own) | nothing |
+| equipment | name, help, numbers, price, its three skills, its model: one of the disc's (`ccsname`) or [one of your own](models.md#a-weapon-with-a-look-of-its-own); armour is [seen](models.md#armour-that-is-seen) if you give it a model | nothing |
 
 What equipment brings is in tenths: `p_atk = 30` is the 3 that Status shows for it. In
 `elm.battle_ability` it is the blows and spells (`p_hit` is the accuracy of a blow, `m_eva`
