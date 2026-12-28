@@ -171,7 +171,9 @@ fn a_mod_of_the_folder_is_on() {
     f.rule("on_off", "lua", "function desktop_entered(e) end");
     let off = std::fs::read_to_string(f.0.join("on_off/mod.toml")).unwrap();
     let unsaid = off.replace("on_off", "on_unsaid").replace("on = false\n", "");
-    f.put("on_unsaid/mod.toml", &unsaid).put("on_unsaid/s.lua", "function desktop_entered(e) end");
+    // On in the books of the tests beside this one too, so it waits for what
+    // none of them has happen.
+    f.put("on_unsaid/mod.toml", &unsaid).put("on_unsaid/s.lua", "function story_ended(e) end");
     let on: Vec<_> = f.sound().iter().map(|m| (m.rules[0].id, m.rules[0].on_by_default)).collect();
     assert_eq!(on, [("on_off", false), ("on_unsaid", true)]);
 }

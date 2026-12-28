@@ -20,6 +20,7 @@ pub mod fonts;
 pub mod game;
 pub mod kanji;
 pub mod loaddisp;
+pub mod made;
 pub mod mail;
 pub mod nameentry;
 pub mod newgame;

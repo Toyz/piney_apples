@@ -34,9 +34,10 @@ of the build (its `.disc` manifest). They are chunked into `chunks.pak`
 like the disc's own files, so what the four volumes share is kept once,
 and read through `Iso::read_path` as any disc file is.
 
-- `PINEY/VERSION`: `piney_data::pack::DATA_VERSION`. The game refuses (or
-  remakes) data of another version; it is bumped whenever a producer's
-  output changes.
+- `PINEY/VERSION`: `piney_data::pack::DATA_VERSION` and the digest of the
+  volume's tables (`tables::made::MADE`). The game refuses (or remakes) data
+  of another version. `piney-gen gen` writes the digests; the number is
+  raised when another producer's output changes.
 - `PINEY/EVENTS.EVS`: the event scripts and messages in their text form.
 - `PINEY/TABLES/<group>.bin`: each generator group's values in the
   generated types' own shape (`piney_data::store::Load`: numbers

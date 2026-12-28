@@ -770,7 +770,10 @@ cargo test --workspace      # the checks; the disc tests need the images under w
 ```
 
 For the checks and the tools, put your disc images in `originals/`
-and extract them under `work/` (both are ignored by git).
+and extract them under `work/` (both are ignored by git), then make their
+tables with `cargo run --release -p piney-gen -- gen`: of the discs that are
+there, all eight or fewer. After a `git pull` that changes the tables the
+checks say so, and the same command makes them again.
 [docs/](docs/README.md) is the reference: what the formats are and how the
 engine works, with an honesty status on every page.
 [WORKLOG.md](WORKLOG.md) is how each piece was worked out.
@@ -838,7 +841,7 @@ on Windows, `~/Library/Application Support/piney/game` on macOS
 already in. Saves go to `memcard/slot1` and the options to `settings.toml`
 beside `game`. `piney-game --iso path/to/infection.iso` plays one image
 without a build. After `git pull` and `cargo build --release`, a game that
-says `no port data of version N ... run piney-build again` is remade by
+says `no port data of this version ... run piney-build again` is remade by
 `target/release/piney-build` with **no arguments**, from the discs already
 in it. `piney-game` takes the settings' flags too, each for that run only
 over `settings.toml` and never written back: `--fullscreen`, `--windowed`,

@@ -13,13 +13,14 @@
 //! ([`crate::words`]), and any value as a mod has it ([`crate::edits`]).
 
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::edits::{self, Here, Node, Said};
 use crate::le::Le;
+use crate::tables::made::MADE;
 use crate::tables::{GROUPS, NAMES, sjis};
-use crate::volume::{PerVolume, Volume};
+use crate::volume::{PerVolume, Volume, fnv1a64};
 use crate::words::{self, Place, Room, Shown, Step, Words};
 use crate::{Error, Result, format_err};
 
@@ -46,6 +47,17 @@ pub fn to_bytes<T: Store + ?Sized>(value: &T) -> Vec<u8> {
     let mut out = Vec::new();
     value.store(&mut out);
     out
+}
+
+/// A volume's tables as one number, each group's file given by its name;
+/// None when one is missing. The number of what `piney-gen` makes of each
+/// disc is [`MADE`], and tables of another are another version's.
+pub fn digest(mut file: impl FnMut(&str) -> Option<Vec<u8>>) -> Option<u64> {
+    let mut all = Vec::with_capacity(8 * GROUPS);
+    for name in NAMES {
+        all.extend(fnv1a64(&file(name)?).to_le_bytes());
+    }
+    Some(fnv1a64(&all))
 }
 
 /// A group's bytes, kept for the run (the `&'static` text and slices the
@@ -641,6 +653,25 @@ pub fn work_tables(v: Volume) -> PathBuf {
     work().join("data").join(crate::pack::disc_name(v).trim_end_matches(".disc")).join("TABLES")
 }
 
+/// The version of the tools' copy in `dir` ([`work_tables`]): beside the
+/// tables, as on a disc.
+pub fn work_version(dir: &Path) -> PathBuf {
+    dir.with_file_name("VERSION")
+}
+
+/// That the tools' copy in `dir` is what this version makes of volume `v`'s
+/// disc: tables of another would be read as nonsense, or as wrong values.
+pub fn work_is_current(dir: &Path, v: Volume) -> Result<()> {
+    let text = std::fs::read_to_string(work_version(dir)).ok();
+    if !dir.is_dir() || text.is_some_and(|t| t.trim() == crate::pack::version_text(MADE[v])) {
+        return Ok(());
+    }
+    format_err(format!(
+        "{}: {v}'s tables here were made by another version of the port: make them again with `cargo run --release -p piney-gen -- gen`",
+        dir.display()
+    ))
+}
+
 /// The tools' and checks' image of a volume's disc (`work/NAME/NAME.iso`),
 /// there or not: its executable holds what the tables leave out (the
 /// event scripts).
@@ -658,6 +689,7 @@ fn bytes(v: Volume, name: &str) -> Result<Vec<u8>> {
             read.map_err(|e| Error::NotFound(format!("{} {path}: {e}", d.display())))
         }
         Some(Source::Work(dir)) => {
+            work_is_current(&dir, v)?;
             let file = dir.join(format!("{name}.bin"));
             std::fs::read(&file).map_err(|e| {
                 Error::NotFound(format!(
@@ -822,6 +854,7 @@ mod tests {
 
         let mut checked = 0;
         for v in Volume::PLAYED {
+            work_is_current(&work_tables(v), v).unwrap();
             for (id, name) in NAMES.iter().enumerate() {
                 let Ok(bytes) = std::fs::read(work_tables(v).join(format!("{name}.bin"))) else { continue };
                 let buf: &'static [u8] = Box::leak(bytes.into_boxed_slice());
@@ -837,6 +870,36 @@ mod tests {
         if checked == 0 {
             eprintln!("skipped: no tables");
         }
+    }
+
+    /// Tables another version made are not read: what is wrong is said, not
+    /// what their bytes would give (issue 113).
+    #[test]
+    fn tables_of_another_version_are_named() {
+        let dir = std::env::current_exe().unwrap().with_file_name("piney-data-other-version").join("TABLES");
+        std::fs::create_dir_all(&dir).unwrap();
+        let said = |text: &str| {
+            std::fs::write(work_version(&dir), text).unwrap();
+            work_is_current(&dir, Volume::Mut).map_err(|e| e.to_string())
+        };
+        let own = crate::pack::version_text(MADE[Volume::Mut]);
+        assert_eq!(said(&format!("{own}\n")), Ok(()));
+        for other in ["37", "", &crate::pack::version_text(MADE[Volume::Mut] ^ 1)] {
+            assert!(said(other).unwrap_err().contains("piney-gen -- gen"), "{other}");
+        }
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+        assert!(work_is_current(&dir, Volume::Mut).is_ok(), "none there is no other version's");
+    }
+
+    /// Every table counts, and so does its place.
+    #[test]
+    fn a_digest_is_of_every_table() {
+        let of = |changed: &str| digest(|name| Some(if name == changed { vec![1] } else { vec![] }));
+        let mut seen: Vec<u64> = NAMES.iter().chain([&"none"]).map(|n| of(n).unwrap()).collect();
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), GROUPS + 1);
+        assert_eq!(digest(|name| (name != "field").then(Vec::new)), None);
     }
 
     /// The shared values are a volume's own, read once.

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use crate::context::Gen;
 use crate::program::Program;
 
-pub use piney_data::volume::{Game, Region, Revision, Volume};
+pub use piney_data::volume::{Game, PerVolume, Region, Revision, Volume};
 
 /// The volumes the generator reads: the ones the port plays, and the
 /// Japanese ones whose tables are found.
@@ -41,6 +41,11 @@ pub fn work_tables(v: Volume) -> PathBuf {
 
 pub fn elf_path(v: Volume) -> PathBuf {
     root().join("work").join(v.dir()).join("disc").join(v.executable())
+}
+
+/// Whether `work/` has the volume's disc, and the one its names come from.
+pub fn is_there(v: Volume) -> bool {
+    [v, donor(v)].into_iter().all(|v| elf_path(v).is_file())
 }
 
 /// A volume's executable with an overlay (or none) loaded, and the run it

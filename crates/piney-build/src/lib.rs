@@ -16,7 +16,8 @@ pub mod stamp;
 use std::path::Path;
 
 use piney_data::iso::Iso;
-use piney_data::pack::{self, DATA_VERSION, VERSION_FILE};
+use piney_data::pack::{self, VERSION_FILE};
+use piney_data::tables::made::MADE;
 use piney_data::volume::Volume;
 
 /// A run of the generator: the discs it reads each volume's files from
@@ -34,7 +35,7 @@ pub fn port_files(cx: &Gen, disc: &mut Iso) -> Result<Vec<(String, Vec<u8>)>, St
     let v = disc.volume().map_err(|e| e.to_string())?;
     let off = piney_event::official::load_iso(disc).map_err(|e| format!("{v}'s scripts: {e}"))?;
     let mut files = vec![
-        (VERSION_FILE.to_string(), format!("{DATA_VERSION}\n").into_bytes()),
+        (VERSION_FILE.to_string(), format!("{}\n", pack::version_text(MADE[v])).into_bytes()),
         (
             piney_event::official::EVENTS_FILE.to_string(),
             piney_event::official::events_text(v, &off.events).into_bytes(),

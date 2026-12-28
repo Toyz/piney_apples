@@ -2135,9 +2135,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         let ready = crate::open_disc(path).map(|mut d| piney_data::pack::has_port_data(&mut d)).unwrap_or(false);
         if !ready {
             tracing::error!(
-                "{}: no port data of version {} (a build made before it): run piney-build again",
-                path.display(),
-                piney_data::pack::DATA_VERSION
+                "{}: no port data of this version (a build another version made): run piney-build again",
+                path.display()
             );
             return ExitCode::from(1);
         }

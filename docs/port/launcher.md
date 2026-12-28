@@ -3,7 +3,7 @@ title: piney-apples, the player's launcher
 status: solid
 volumes: all
 covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Mods page: app/mods_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800, 827
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800, 827, 838
 ---
 
 # piney-apples, the player's launcher
@@ -166,15 +166,22 @@ other.
 
 ```
 # What this build was made with (piney-build); another version remakes it.
-data = 36
+data = 37
 pack = 2
 disc = 1 SLUS_202.67 2598567936 9349383e707e0cad
+made = 1 86ff8d51106efde5
 ```
 
 `data` is `pack::DATA_VERSION`, the port data's format. `pack` is
 `pack::VERSION`, the chunk file's. Each `disc` line is a volume number, a
 boot file, the image's length in bytes and `GCMN.PRG`'s FNV-1a 64 in hex.
-A disc kept from an earlier build keeps its earlier line.
+A disc kept from an earlier build keeps its earlier line. Each `made` line is
+a volume number and the digest of the tables this version makes of its disc
+(`tables::made::MADE`, which `piney-gen gen` writes): tables of another shape
+or with other values make the build another version's with no number raised by
+hand. `PINEY/VERSION` on each disc says the same, as `37 86ff8d51106efde5`. A
+build up to 0.1.18 has neither; the digest is then taken of the tables in it,
+so one that is right stays as it is.
 
 ## The cards
 
@@ -187,7 +194,7 @@ start, the build's `.disc` files and the stamp:
 | disc moved | an image given, not built, and the file is gone or is no longer that volume |
 | needs Infection's disc too | a later volume given, with neither Infection's image nor its build present (the later volumes' data is made with Infection's executable); of Japan's only Vol. 4, which needs Vol. 3's |
 | ready to build | an image given and found, not built |
-| needs rebuild | built, but the stamp is missing or of other formats, or the image given is not the one built |
+| needs rebuild | built, but the stamp is missing, of other formats or of other tables, or the image given is not the one built |
 | ready | built, with a current stamp naming this disc |
 
 A built volume plays from the build whether or not its image is still

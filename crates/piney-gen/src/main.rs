@@ -1,15 +1,20 @@
 //! The table generator: each group of the manifest read out of the four discs'
 //! executables (and their overlays) and written as a typed Rust module under
 //! `crates/piney-data/src/tables` (`plans/volumes.md`, "The generator").
-//! Commands: `gen [--group G] [--check]` writes or checks the tables, `show
+//! Commands: `gen [--group G] [--check]` writes or checks the tables of the
+//! discs that are there, `show
 //! GROUP [--volume V] [--full]` prints a group, `carry [--volume V] [--check]` makes a
 //! later volume's carry, `syms [--volume V] [--check]` carries the symbols,
 //! `places --volume V [--check]` finds a Japanese volume's tables.
 #![forbid(unsafe_code)]
 
+use std::path::Path;
 use std::process::ExitCode;
 
+use piney_data::tables::made::MADE;
+use piney_data::{pack, store};
 use piney_gen::context::Gen;
+use piney_gen::manifest::Group;
 use piney_gen::volume::{self, Region, Volume};
 use piney_gen::{carry, dwarf, japan, render, syms};
 
@@ -47,6 +52,87 @@ fn formatted(text: Result<String, String>) -> Result<String, String> {
     text.and_then(|t| render::rustfmt(&t))
 }
 
+/// `gen`: each group's types into the repository and its values into the
+/// tools' copy, of the volumes whose discs are there; with `check` only
+/// compared. Whether all was current. The types are of all eight discs
+/// together, so without one of them they stay as they are.
+fn tables(cx: &Gen, groups: &[Group], only: Option<&str>, check: bool) -> Result<bool, String> {
+    let here: Vec<Volume> = volume::READ.into_iter().filter(|&v| volume::is_there(v)).collect();
+    if here.is_empty() {
+        return Err(format!("no disc to read: {} is not there", volume::elf_path(Volume::Inf).display()));
+    }
+    let every = here.len() == volume::READ.len();
+    if !every {
+        let named: Vec<&str> = here.iter().map(|v| v.name()).collect();
+        eprintln!("the discs in work/ are {}: their tables are made, the types stay as they are", named.join(", "));
+    }
+    // One group made again among others of another version would be told
+    // from them by nothing.
+    if only.is_some() && !check {
+        for &v in &here {
+            store::work_is_current(&volume::work_tables(v), v).map_err(|e| e.to_string())?;
+        }
+    }
+    let out = volume::root().join("crates/piney-data/src/tables");
+    let mut current = true;
+    let mut put = |text: String, file: &Path| -> Result<(), String> {
+        current &= render::write_or_check(&text, file, check)?;
+        Ok(())
+    };
+    let mut data_current = true;
+    let mut keep = |bytes: &[u8], file: &Path| -> Result<(), String> {
+        data_current &= write_bytes_or_check(bytes, file, check)?;
+        Ok(())
+    };
+    // Every group read before a file is written: one run names each fault.
+    let wanted = || groups.iter().filter(|g| only.is_none_or(|o| o == g.name));
+    let faults: Vec<String> = wanted().flat_map(|g| here.iter().map(|&v| cx.extract(g, v).err())).flatten().collect();
+    if !faults.is_empty() {
+        return Err(faults.join("\n"));
+    }
+    for g in wanted() {
+        if every {
+            put(formatted(render::render(cx, g))?, &out.join(format!("{}.rs", g.name)))?;
+        }
+        // The group's values: the tools' and checks' copy.
+        for &v in &here {
+            let bytes = piney_gen::data::group_bytes(cx, g, v)?;
+            keep(&bytes, &volume::work_tables(v).join(format!("{}.bin", g.name)))?;
+        }
+    }
+    // The placement groups' values (piney-data's own types).
+    for g in piney_gen::placement::GROUPS.iter().filter(|g| only.is_none_or(|o| o == g.name)) {
+        for &v in &here {
+            let made = (g.make)(cx, v).map_err(|e| format!("{} ({}): {e}", g.name, v.tag()))?;
+            let Some(bytes) = made else { continue };
+            keep(&bytes, &volume::work_tables(v).join(format!("{}.bin", g.name)))?;
+        }
+    }
+    if every && only.is_none() {
+        put(formatted(Ok(render::mod_rs(groups)))?, &out.join("mod.rs"))?;
+        put(formatted(render::types_rs(cx, groups))?, &out.join("types.rs"))?;
+        // Every group rendered: the characters they use are all known.
+        put(formatted(render::sjis_rs(cx))?, &out.join("sjis.rs"))?;
+        // The game's classes, beside the tables.
+        let src = volume::root().join("crates/piney-data/src");
+        put(formatted(piney_gen::classes::render(cx))?, &src.join("classes.rs"))?;
+        put(formatted(piney_gen::names::render(cx))?, &src.join("names.rs"))?;
+    }
+    // What each volume's tables are told by, in the program and beside them.
+    let mut made = MADE;
+    for &v in &here {
+        let dir = volume::work_tables(v);
+        let file = |name: &str| std::fs::read(dir.join(format!("{name}.bin"))).ok();
+        made[v] = store::digest(file).ok_or_else(|| format!("{}: not every table is there", dir.display()))?;
+        if made[v] != MADE[v] {
+            eprintln!("{v}'s tables are others than this version's: data made before is made again");
+        }
+        keep(format!("{}\n", pack::version_text(made[v])).as_bytes(), &store::work_version(&dir))?;
+    }
+    put(formatted(Ok(render::made_rs(&made)))?, &out.join("made.rs"))?;
+    Ok(current && data_current)
+}
+
 fn run(cx: &Gen) -> Result<ExitCode, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let groups = cx.groups()?;
@@ -79,54 +165,7 @@ fn run(cx: &Gen) -> Result<ExitCode, String> {
                     _ => return Err(USAGE.into()),
                 }
             }
-            let out = volume::root().join("crates/piney-data/src/tables");
-            let mut current = true;
-            let mut data_current = true;
-            let mut put = |text: String, file: &str| -> Result<(), String> {
-                current &= render::write_or_check(&text, &out.join(file), check)?;
-                Ok(())
-            };
-            // Every group read before a file is written: one run names each
-            // fault.
-            let wanted = || groups.iter().filter(|g| only.as_deref().is_none_or(|o| o == g.name));
-            let faults: Vec<String> =
-                wanted().flat_map(|g| volume::READ.map(|v| cx.extract(g, v).err())).flatten().collect();
-            if !faults.is_empty() {
-                return Err(faults.join("\n"));
-            }
-            for g in wanted() {
-                put(formatted(render::render(cx, g))?, &format!("{}.rs", g.name))?;
-                // The group's values: the tools' and checks' copy.
-                for v in volume::READ {
-                    let bytes = piney_gen::data::group_bytes(cx, g, v)?;
-                    let file = volume::work_tables(v).join(format!("{}.bin", g.name));
-                    data_current &= write_bytes_or_check(&bytes, &file, check)?;
-                }
-            }
-            // The placement groups' values (piney-data's own types).
-            for g in piney_gen::placement::GROUPS {
-                if only.as_deref().is_some_and(|o| o != g.name) {
-                    continue;
-                }
-                for v in volume::READ {
-                    let made = (g.make)(cx, v).map_err(|e| format!("{} ({}): {e}", g.name, v.tag()))?;
-                    let Some(bytes) = made else { continue };
-                    let file = volume::work_tables(v).join(format!("{}.bin", g.name));
-                    data_current &= write_bytes_or_check(&bytes, &file, check)?;
-                }
-            }
-            if only.is_none() {
-                put(formatted(Ok(render::mod_rs(&groups)))?, "mod.rs")?;
-                put(formatted(render::types_rs(cx, &groups))?, "types.rs")?;
-                // Every group rendered: the characters they use are all known.
-                put(formatted(render::sjis_rs(cx))?, "sjis.rs")?;
-                // The game's classes, beside the tables.
-                let file = volume::root().join("crates/piney-data/src/classes.rs");
-                current &= render::write_or_check(&formatted(piney_gen::classes::render(cx))?, &file, check)?;
-                let file = volume::root().join("crates/piney-data/src/names.rs");
-                current &= render::write_or_check(&formatted(piney_gen::names::render(cx))?, &file, check)?;
-            }
-            Ok(if current && data_current { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+            Ok(if tables(cx, &groups, only.as_deref(), check)? { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
         Some("global") => {
             // Infection's DWARF: each global's type, and its struct's members.

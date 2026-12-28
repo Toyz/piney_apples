@@ -16,10 +16,11 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::iso::Entry;
+use crate::iso::{Entry, Iso};
 use crate::le::{Le, Reader, room};
+use crate::tables::made::MADE;
 use crate::volume::Volume;
-use crate::{Error, Result, format_err};
+use crate::{Error, Result, format_err, store};
 
 pub const PAK_NAME: &str = "chunks.pak";
 pub const PAK_MAGIC: &[u8; 8] = b"PINEYPAK";
@@ -332,18 +333,39 @@ impl PackDisc {
 /// takes from the disc, made once by the build (or, for a disc image, into
 /// [`crate::home::image_data`]), under this directory.
 pub const PORT_DIR: &str = "PINEY";
-/// Which version of the port's data a disc's `PINEY/` holds: raised
-/// whenever what a producer writes changes, so older data is made again.
+/// Which version of the port's data a disc's `PINEY/` holds, but for the
+/// tables, which [`MADE`] tells apart by itself: raised whenever what
+/// another producer writes changes (the event scripts' text), so older data
+/// is made again.
 pub const DATA_VERSION: u32 = 37;
-/// The file holding [`DATA_VERSION`], as text.
+/// The file saying which version the data is ([`version_text`]).
 pub const VERSION_FILE: &str = "PINEY/VERSION";
 
+/// [`DATA_VERSION`] and the tables' [`digest`](store::digest), as
+/// [`VERSION_FILE`] has them.
+pub fn version_text(tables: u64) -> String {
+    format!("{DATA_VERSION} {tables:016x}")
+}
+
 /// Whether `iso`'s port data is there and of this version.
-pub fn has_port_data(iso: &mut crate::iso::Iso) -> bool {
-    iso.read_path(VERSION_FILE)
-        .ok()
-        .and_then(|b| String::from_utf8(b).ok())
-        .is_some_and(|t| t.trim().parse::<u32>().ok() == Some(DATA_VERSION))
+pub fn has_port_data(iso: &mut Iso) -> bool {
+    let (Ok(v), Ok(text)) = (iso.volume(), iso.read_path(VERSION_FILE)) else { return false };
+    String::from_utf8(text).is_ok_and(|text| is_current(&text, v, || tables_digest(iso)))
+}
+
+/// Whether `text` is [`VERSION_FILE`]'s of the data this version makes of
+/// volume `v`. Up to 0.1.18 it was [`DATA_VERSION`] alone, for tables of
+/// more than one shape (issue 113): those there are asked, by `tables`.
+fn is_current(text: &str, v: Volume, tables: impl FnOnce() -> Option<u64>) -> bool {
+    match text.trim() {
+        text if text == DATA_VERSION.to_string() => tables() == Some(MADE[v]),
+        text => text == version_text(MADE[v]),
+    }
+}
+
+/// The [`digest`](store::digest) of the tables on `iso`.
+pub fn tables_digest(iso: &mut Iso) -> Option<u64> {
+    store::digest(|name| iso.read_path(&format!("{}/{name}.bin", store::TABLES_DIR)).ok())
 }
 
 /// The volumes a build directory holds, with their `.disc` paths.
@@ -354,6 +376,23 @@ pub fn volumes_in(dir: &Path) -> Vec<(Volume, PathBuf)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tables of another shape or other values are another version's though
+    /// [`DATA_VERSION`] stays; data from before the digest was said is told
+    /// by the tables themselves (issue 113).
+    #[test]
+    fn data_is_told_by_its_tables() {
+        let v = Volume::Inf;
+        let unasked = || panic!("the text says it");
+        assert!(is_current(&format!("{}\n", version_text(MADE[v])), v, unasked));
+        assert!(!is_current(&version_text(MADE[v] ^ 1), v, unasked));
+        assert!(!is_current("36\n", v, unasked));
+        assert!(!is_current("", v, unasked));
+        let old = format!("{DATA_VERSION}\n");
+        assert!(is_current(&old, v, || Some(MADE[v])));
+        assert!(!is_current(&old, v, || Some(MADE[v] ^ 1)));
+        assert!(!is_current(&old, v, || None));
+    }
 
     fn entry(path: &str, size: u32, dir: bool) -> Entry {
         Entry { path: path.into(), lba: 100, size, dir }
