@@ -2248,7 +2248,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             piney_mods::use_tables();
         }
         piney_mods::load_shipped();
-        piney_world::shape::read_by(figures::faces);
+        piney_world::shape::read_by(figures::solids);
     }
     // Each volume's tables come from its disc's port data.
     for path in &playing {

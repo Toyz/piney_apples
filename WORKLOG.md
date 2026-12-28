@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-853 entries: audio 67, battle 219, build 82, content 24, decomp 48, disc 10, engine 97, format 25, iop 4, render 190, save 42, script 112, test 335, tooling 117, ui 202, video 21, volumes 170, world 255. 264 entries still have open questions - [listed below](#still-open).
+854 entries: audio 67, battle 219, build 82, content 25, decomp 48, disc 10, engine 97, format 25, iop 4, render 190, save 42, script 113, test 335, tooling 117, ui 202, video 21, volumes 170, world 256. 265 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -865,9 +865,11 @@ The [reference](docs/README.md) says what is true now.
 | 851 | [A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) | 2026-12-28 | world, script, render |
 | 852 | [Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) | 2026-12-28 | battle, script |
 | 853 | [How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) | 2026-12-28 | ui, script, content |
+| 854 | [All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) | 2026-12-28 | world, script, content |
 
 ## Still open
 
+- [854. All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) (2 questions) - whether a tree's trunk should be in the way: it shares a picture with the leaves, and one walks through both
 - [853. How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) - whether players would rather have what is over a limit sent to Elf's Haven than left behind, as the game leaves the...
 - [852. Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) - whether a rule wants to decide over a single healing before it lands, as it does over all of a kind.
 - [851. A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) - whether a mod wants more than 32 triangles felt at once.

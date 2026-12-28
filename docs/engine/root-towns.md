@@ -185,8 +185,8 @@ How the game gets there and what it reads:
   reaches town 5's own gate or its departure stream.
 
 **A visit that is not the story's** exists in the port alone: a rule may have the
-gate go to town 5 (`TownsListed`, [rules.md](../port/rules.md); the bundled Back
-to Lia Fail). `eventStatus[51]` is clear then, and for such a visit the port gives
+gate go to town 5 (`TownsListed`, [rules.md](../port/rules.md); the mod Back
+to Lia Fail, `mods/lia-fail`). `eventStatus[51]` is clear then, and for such a visit the port gives
 what the game leaves unset (`town::lia_fail::off_the_story`): Kite stands where
 block 8 puts him, (0, 300) with his back to the gate, and `game.server` is 4, Net
 Slum's, where `ChangeScene` would make it 5, a server with no gate lists (there
@@ -194,6 +194,12 @@ are five of each, 0 to 4). The areas go from this gate as from Net Slum's, and
 Gate Out comes back to it, for `game.town` stays 5. A log out there writes 4 to
 `lastTown`: a PS2 that loaded a 5 would log in on server 5, whose Warp History
 (+0x50ac + 5 * 80) is the words the player holds (`wordList`, +0x523c).
+
+The town has no ground but the square under its plaza (`HIT_sr6hit`, two triangles,
+1,000 to each side of the gate at height 0), and no wall: the scene needs no more. The
+mod gives it one, its own `MDL_sr6flo1` and `MDL_sr6obj1` without the leaves
+([spots.md](../port/spots.md#solid-by-its-shape)): from the gate all of it can be
+walked to, the long stair (y 1,090 on) and the ring on the hill 1,216 up with it.
 
 ## The scroll statics
 

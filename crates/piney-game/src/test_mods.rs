@@ -83,10 +83,13 @@ pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// The mods read and their rules registered, once for every test of the run.
-/// Their folder is gone after it.
+/// Their folder is gone after it. What a script does wrong and what is not to
+/// be put where it asks is a warning, and shown with the test.
 pub(crate) fn load() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
+        let warnings = tracing_subscriber::fmt().with_max_level(tracing::Level::WARN).with_ansi(false);
+        let _ = warnings.with_test_writer().try_init();
         let dir = std::env::temp_dir().join(format!("piney-game-mods-{}", std::process::id()));
         copy(Path::new(EXAMPLES), &dir).unwrap();
         // Off, as the bundled rules are, until a test switches one on.

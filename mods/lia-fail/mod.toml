@@ -1,0 +1,33 @@
+api = 1
+name = "Back to Lia Fail"
+version = "1.0"
+author = "piney apples"
+about = "Quarantine's sixth Root Town, which its story shows for one scene and never opens again: the Chaos Gates go there, and one can walk all of it, up the long stair to the ring on the hill."
+
+[[rule]]
+id = "lia_fail"
+name = "Back to Lia Fail"
+about = "on Quarantine the Chaos Gates go to the Lia Fail its story shows only once, and one can walk all of it"
+script = "lia-fail.lua"
+
+[[rule.setting]]
+name = "when"
+label = "When"
+help = "once the story is over, or from the start"
+choice = [
+    { name = "after_the_end", label = "After the end" },
+    { name = "always", label = "Always" },
+]
+
+[[rule.setting]]
+name = "music"
+label = "Music"
+help = "the disc has none for Lia Fail; the music of this town plays there"
+choice = [
+    { name = "net_slum", label = "Net Slum" },
+    { name = "fort_ouph", label = "Fort Ouph" },
+    { name = "carmina_gadelica", label = "Carmina Gadelica" },
+    { name = "dun_loireag", label = "Dun Loireag" },
+    { name = "mac_anu", label = "Mac Anu" },
+    { name = "none", label = "None" },
+]

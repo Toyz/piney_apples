@@ -17,7 +17,7 @@ macro_rules! given {
 }
 
 /// Each by its id.
-pub(crate) const ALL: [(&str, Given); 2] = [
+pub(crate) const ALL: [(&str, Given); 3] = [
     (
         "cheats",
         given!("cheats": "cheats.lua" "japanese.lua" "mod.toml" "names.lua" "pages/go.lua" "pages/here.lua"
@@ -29,6 +29,7 @@ pub(crate) const ALL: [(&str, Given); 2] = [
         given!("cutscene-models": "mod.toml" "models.lua" "models/balmung.toml" "models/blackrose.toml"
             "models/elk.toml" "models/helba.toml" "models/kite.toml" "models/mia.toml"),
     ),
+    ("lia-fail", given!("lia-fail": "letter.lua" "lia-fail.lua" "mod.toml" "models/lia-fail.toml")),
 ];
 
 static LOADED: OnceLock<Vec<Mod>> = OnceLock::new();

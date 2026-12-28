@@ -18,7 +18,7 @@ use piney_render::{Figure, Figures, Likeness, Places};
 use piney_rules::ground::Ground;
 use piney_rules::hook::{Draw, Stage};
 use piney_rules::{Action, Book, Config, Hook, Look};
-use piney_world::shape::Face;
+use piney_world::shape::{Face, Solids};
 
 use crate::settings::Display;
 
@@ -74,15 +74,15 @@ pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(
 }
 
 /// What of the model the mods call `name` is solid.
-pub(crate) fn faces(name: &str, from: &Source) -> Result<Vec<Face>, String> {
+pub(crate) fn solids(name: &str, from: &Source) -> Result<Solids, String> {
     let mods = piney_mods::shipped().iter().chain(piney_mods::loaded());
     let recipe = mods.rev().find_map(|m| m.models.get_key_value(name));
     let (name, recipe) = recipe.ok_or("no mod has it")?;
-    faces_of(name, recipe, from)
+    solids_of(name, recipe, from)
 }
 
 /// What of `recipe`, called `name`, is solid.
-pub(crate) fn faces_of(name: &str, recipe: &Recipe, from: &Source) -> Result<Vec<Face>, String> {
+pub(crate) fn solids_of(name: &str, recipe: &Recipe, from: &Source) -> Result<Solids, String> {
     let shape = match &recipe.shape {
         Shape::Own(path) => read_shape(path)?,
         Shape::Disc { .. } => {
@@ -94,7 +94,8 @@ pub(crate) fn faces_of(name: &str, recipe: &Recipe, from: &Source) -> Result<Vec
         }
     };
     let ground = |of: &str| recipe.ground.get(of).copied().unwrap_or_else(|| Ground::named(of));
-    Ok(piney_render::triangles(&shape).filter_map(|(at, of)| Some(Face { at, ground: ground(of)? })).collect())
+    let faces = piney_render::triangles(&shape).filter_map(|(at, of)| Some(Face { at, ground: ground(of)? }));
+    Ok(Solids { faces: faces.collect(), fenced: recipe.fenced })
 }
 
 fn read_shape(path: &Path) -> Result<piney_glb::Shape, String> {
@@ -120,7 +121,7 @@ impl Disc<Arc<Archive>> {
 
 impl<A: Deref<Target = Archive>> Disc<A> {
     fn figure(&self, models: &Models, name: &str) -> Result<Figure, String> {
-        let Recipe { shape, pictures, .. } = models.get(name).ok_or("no mod has it")?;
+        let Recipe { shape, pictures, in_place, .. } = models.get(name).ok_or("no mod has it")?;
         let (file, models) = match shape {
             Shape::Disc { file, models } => (file, models),
             Shape::Own(path) => return made(name, path, pictures),
@@ -139,7 +140,8 @@ impl<A: Deref<Target = Archive>> Disc<A> {
         let pictures = pictures.collect::<Result<Vec<_>, String>>()?;
         let read = self.file(file)?;
         let places = self.places(file, &read)?;
-        Figure::new(name, read, &places, models, pictures)
+        let figure = Figure::new(name, read, &places, models, pictures)?;
+        Ok(if *in_place { figure.in_place() } else { figure })
     }
 
     fn scene_file(&self, name: &str, most: Option<usize>) -> Result<Vec<u8>, String> {
@@ -227,5 +229,21 @@ mod tests {
         let none = made("ctu1body", &glb, &BTreeMap::new()).err().unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(none, format!("{}: it is no .glb file", glb.display()));
+    }
+
+    /// The hill of Lia Fail is solid where the town draws it: behind the gate,
+    /// which is at 0, and the plaza round that.
+    #[test]
+    fn the_ground_of_lia_fail_is_where_it_is_drawn() {
+        let Some(iso) = crate::testing::check_disc(Volume::Qua) else { return };
+        crate::test_mods::load();
+        let archive = piney_data::iso::Iso::open(&iso).unwrap().read_path("DATA/DATA.BIN").unwrap();
+        let archive = Archive::new(archive).unwrap();
+        let made = solids("lia-fail", &Source::new(&archive, Volume::Qua)).unwrap();
+        let all = || made.faces.iter().flat_map(|f| f.at);
+        let (low, high) = (all().reduce(glam::Vec3::min).unwrap(), all().reduce(glam::Vec3::max).unwrap());
+        let is = |p: glam::Vec3, x: f32, y: f32| (p.x - x).abs() < 5.0 && (p.y - y).abs() < 5.0;
+        assert!(is(low, -2359.0, -1200.0) && is(high, 2625.0, 4136.0), "{low} to {high}");
+        assert!(made.fenced && low.z.abs() < 0.1 && high.z > 1200.0, "{low} to {high}");
     }
 }

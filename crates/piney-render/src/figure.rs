@@ -92,6 +92,8 @@ pub struct Figure {
     /// and the body's, both at rest, and not by their spaces, which are its
     /// own.
     at_rest: bool,
+    /// By itself it is where its own map has it ([`Figure::in_place`]).
+    in_place: bool,
 }
 
 pub(crate) struct Bone {
@@ -224,7 +226,14 @@ impl Figure {
         let mut seams = body.map_or_else(Vec::new, |body| seams(body, nodes));
         seams.resize(bones.len(), Vec::new());
         let name = format!("{name} (a mod's)");
-        Figure { name, file: Arc::new(file), bones, nodes, order, seams, pieces, pictures, at_rest }
+        let file = Arc::new(file);
+        Figure { name, file, bones, nodes, order, seams, pieces, pictures, at_rest, in_place: false }
+    }
+
+    /// One of the disc's that is not put with its middle over a place, but as
+    /// far from it as it is from the middle of its own map.
+    pub fn in_place(self) -> Figure {
+        Figure { in_place: true, ..self }
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -338,10 +347,11 @@ impl Figure {
 
     /// Its bones where it stands by itself: a mod's own as it was made, and
     /// one of the disc's, which stood somewhere on its map, with its middle
-    /// over the place and its lowest point on the ground.
+    /// over the place and its lowest point on the ground, unless it is to stay
+    /// [in its own](Figure::in_place).
     pub(crate) fn alone(&self) -> Fit {
         let own = self.stands();
-        let back = if self.at_rest { Vec3::ZERO } else { -self.foot(&own) };
+        let back = if self.at_rest || self.in_place { Vec3::ZERO } else { -self.foot(&own) };
         let there = Mat4::from_translation(back);
         Fit(own.into_iter().map(|at| Some(Moved::Still(there * at))).collect())
     }
@@ -638,6 +648,8 @@ mod tests {
         let (low, high) = box_of(&figure);
         assert!(low.z.abs() < 0.1 && (high.z - 50.0).abs() < 0.1, "{low} to {high}");
         assert!((low + high).truncate().length() < 0.1, "{low} to {high}");
+        let (stays, _) = box_of(&figure.in_place());
+        assert!((stays.z - 50.0).abs() < 0.1, "{stays}: as its map has it");
     }
 
     /// Of the strip's bones the body has the outer two: the middle one goes

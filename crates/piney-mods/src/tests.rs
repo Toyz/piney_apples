@@ -33,6 +33,7 @@ mod begun;
 mod cheats;
 mod disc;
 mod files;
+mod lia_fail;
 mod models;
 mod tables;
 mod world;
@@ -108,6 +109,7 @@ fn examples() {
                 "guardian",
                 "how-hard",
                 "last-portal",
+                "lia-fail",
                 "light-bags",
                 "lookout",
                 "map-portals",
@@ -163,7 +165,7 @@ fn told(book: &mut Book, hook: &Hook) -> Vec<Action> {
 }
 
 fn entered() -> Hook {
-    Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 })
+    Hook::DesktopEntered(DesktopEntered { first: true, areas: 0, ended: false })
 }
 
 /// A rule's saved state as text.
@@ -644,9 +646,9 @@ fn small_quest_is_played_to_its_end() {
         assert_eq!(b.hook(v, &hook, save), []);
         b.settle(save);
     };
-    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: true, areas: 2 }));
+    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: true, areas: 2, ended: false }));
     assert_eq!(b.mails().count(), 0);
-    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 }));
+    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: false, areas: 3, ended: false }));
     assert!([5, 23, 37].into_iter().all(|w| save.word(w)));
     let mail = b.mails().next().unwrap().1;
     assert_eq!(mail.lines[1..3], ["There is a field called", "#YQuiet Silent Fertile Land#W."]);
@@ -992,7 +994,7 @@ fn a_call_that_fails_does_nothing() {
         let before = b.clone();
         for _ in 0..2 {
             assert_eq!(
-                told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 })),
+                told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 3, ended: false })),
                 [],
                 "{id}: {then}"
             );

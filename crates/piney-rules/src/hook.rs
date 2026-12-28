@@ -330,6 +330,8 @@ pub struct DesktopEntered {
     pub first: bool,
     /// How many times the player has gone to an area by a Chaos Gate.
     pub areas: i32,
+    /// This volume's story is over.
+    pub ended: bool,
 }
 
 /// The game's scripts sent mail `mail` (`mail`, `mail_vol`), right after

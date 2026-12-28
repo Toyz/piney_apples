@@ -1,0 +1,11 @@
+# The plaza, and the hill with all that stands on it, of the town's own file.
+file = "town06"
+models = ["MDL_sr6flo1", "MDL_sr6obj1"]
+in_place = true
+# Off the plaza and off the hill there is nothing.
+fenced = true
+
+[ground]
+"TEX_sr6obj_4" = "Grass"
+# The leaves.
+"TEX_sr6obj_7" = "Nothing"

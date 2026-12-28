@@ -30,6 +30,11 @@ pub struct Recipe {
     /// What is solid of it that is of the material called so, None for nothing
     /// ([`Ground`]); what is not said, the material's name says.
     pub ground: BTreeMap<String, Option<Ground>>,
+    /// Where it is solid, nobody goes over an edge of it into nothing.
+    pub fenced: bool,
+    /// One of the disc's, by itself, is where its own map has it, seen from
+    /// where it is put, and not with its middle there.
+    pub in_place: bool,
     /// What it is drawn beside, not in the place of anything: the game's files
     /// and models by the names a shape in their place would have.
     pub on: Vec<String>,
@@ -38,7 +43,8 @@ pub struct Recipe {
 impl Recipe {
     /// `shape` as it is.
     pub fn of(shape: Shape) -> Recipe {
-        Recipe { shape, pictures: BTreeMap::new(), ground: BTreeMap::new(), on: Vec::new() }
+        let (pictures, ground) = (BTreeMap::new(), BTreeMap::new());
+        Recipe { shape, pictures, ground, fenced: false, in_place: false, on: Vec::new() }
     }
 }
 
@@ -71,6 +77,10 @@ struct Said {
     pictures: BTreeMap<String, String>,
     #[serde(default)]
     ground: BTreeMap<String, String>,
+    #[serde(default)]
+    fenced: bool,
+    #[serde(default)]
+    in_place: bool,
     #[serde(default)]
     on: Vec<String>,
 }
@@ -149,5 +159,7 @@ fn parsed(file: &str, text: &str, dir: Option<&Path>) -> Result<Recipe, Fault> {
     };
     let pictures = said.pictures.into_iter().map(picture).collect::<Result<_, Fault>>()?;
     let ground = said.ground.into_iter().map(|(of, text)| Ok((of, Ground::said(&text).map_err(|why| fault(1, &why))?)));
-    Ok(Recipe { shape, pictures, ground: ground.collect::<Result<_, Fault>>()?, on: said.on })
+    let ground = ground.collect::<Result<_, Fault>>()?;
+    let Said { fenced, in_place, on, .. } = said;
+    Ok(Recipe { shape, pictures, ground, fenced, in_place, on })
 }

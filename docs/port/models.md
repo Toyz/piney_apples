@@ -136,7 +136,10 @@ models = ["MDL_cwdhsw02l"]
 ```
 
 As such a one was made to stand somewhere on its own map, it is put with its middle over
-the place and its lowest point on the ground.
+the place and its lowest point on the ground. A piece of a town or a dungeon that is to be
+where it is there has `in_place = true` in its recipe, and is put at `{ x = 0, y = 0, z = 0 }`
+with `turn = 0`: so [mods/lia-fail](../../mods/lia-fail) has the hill of its town, unseen, under
+the one that is drawn.
 
 ## A hat, a pair of wings
 
@@ -256,6 +259,8 @@ sword's.
 | `on` | the files and models of the game's, or the pieces of armour, it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
 | `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
 | `[ground]` | what is solid of it where a thing is so [by its shape](spots.md#solid-by-its-shape), by the names of its materials |
+| `fenced` | `true`: nobody goes over the edges of what is solid of it [into nothing](spots.md#solid-by-its-shape) |
+| `in_place` | `true`: a thing of the disc's is as far from where it is put as it is from the middle of its own map, and not with its middle there |
 
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where
 `OBJ_t0 l thigh` would, whatever the number. A bone the game's model does not have

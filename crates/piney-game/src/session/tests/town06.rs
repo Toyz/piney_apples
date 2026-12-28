@@ -8,11 +8,15 @@ use piney_fieldui::MenuCtrl;
 use piney_input::Buttons;
 use piney_sound::SqContext;
 use piney_world::area::kind;
+use piney_world::hit::LAND_MASK;
 
+use super::no_cheese as nc;
+use super::props::{height, read_solid, walk_to};
 use super::ride::{new_game_in_field, raw};
 use super::survey::{StoryPilot, event_flag};
 use super::*;
 use crate::mode::area::AreaMode;
+use crate::render::Kind;
 
 #[test]
 fn event_301_goes_through_town_5() {
@@ -147,12 +151,14 @@ fn listed(s: &mut Session, pad: &mut Pad, v: Volume) -> i16 {
     n
 }
 
-/// Not the game's: by the bundled rule Back to Lia Fail the gate goes there
+/// Not the game's: by the mod Back to Lia Fail the gate goes there
 /// once the story is over. Kite stands before its gate on Net Slum's server,
 /// with Net Slum's music; a field has him back there, and a log out leaves
 /// Net Slum in the save.
 #[test]
 fn a_rule_goes_back_to_lia_fail() {
+    read_solid();
+    crate::test_mods::load();
     for disc in ["quarantine", "quarantine-jp"] {
         let Some((mut s, mut pad, v)) = in_fort_ouph(disc, false) else { continue };
         s.console("rule lia_fail on");
@@ -206,20 +212,66 @@ fn a_rule_goes_back_to_lia_fail() {
     }
 }
 
-/// The gate's page with Lia Fail chosen, the question, and the town, to
-/// `$PINEY_SHOTS`.
+/// Whether there is a floor at Kite's feet: where there is none, all that is
+/// asked for has the height one asks from.
+fn on_a_floor(s: &mut Session) -> bool {
+    let world = area_mut(s).world_mut();
+    let mut at = world.kite().pos();
+    let feet = f32::from_bits(at[2]);
+    at[2] = (feet + 20.0).to_bits();
+    let floor = f32::from_bits(world.area_mut().core_mut().hits.land(at, LAND_MASK));
+    (floor - feet).abs() < 1.0
+}
+
+/// By the same mod all of the town can be walked: from the gate up the long
+/// stair to the ring on the hill, and from there whichever way, but not off it.
+#[test]
+fn all_of_lia_fail_can_be_walked() {
+    read_solid();
+    crate::test_mods::load();
+    for disc in ["quarantine", "quarantine-jp"] {
+        let Some((mut s, mut pad, _)) = in_fort_ouph(disc, true) else { continue };
+        s.console("rule lia_fail on");
+        area_mut(&mut s).world_mut().change_area(kind::TOWN, 5);
+        arrive(&mut s, &mut pad, (kind::TOWN, 5, 4));
+        assert!(height(&s).abs() < 0.01, "{disc}: the plaza is {} up", height(&s));
+        walk_to(&mut s, [0.0, 1000.0], 90);
+        walk_to(&mut s, [0.0, 3400.0], 200);
+        println!("{disc}: at the ring he is {} up", height(&s));
+        assert!(height(&s) > 1000.0 && on_a_floor(&mut s), "{disc}: {} up", height(&s));
+        // From there straight on, each way until something stops him, round the
+        // compass and back over the middle of the hill.
+        for k in 0..8 {
+            let turn = k as f32 * std::f32::consts::FRAC_PI_4;
+            walk_to(&mut s, [5000.0 * turn.sin(), 3000.0 + 5000.0 * turn.cos()], 150);
+            let at = area(&s).world().kite().pos().map(f32::from_bits);
+            println!("{disc}: {k} of 8 to {at:?}");
+            assert!(on_a_floor(&mut s), "{disc}: {k} of 8 has him off it at {at:?}");
+        }
+        s.console("rule lia_fail off");
+        down(&mut s, &mut pad, Buttons::NONE, 30);
+        assert!(nc::world(&s).people().next().is_none(), "{disc}: the ground goes with the mod");
+    }
+}
+
+/// The gate's page with Lia Fail chosen, the question, the town and its hill,
+/// to `$PINEY_SHOTS`.
 #[test]
 #[ignore]
 fn lia_fail_shots() {
     let Ok(dir) = std::env::var("PINEY_SHOTS") else { return };
+    read_solid();
+    crate::test_mods::load();
     std::fs::create_dir_all(&dir).unwrap();
     for disc in ["quarantine", "quarantine-jp"] {
         let Some((mut s, mut pad, v)) = in_fort_ouph(disc, true) else { continue };
         s.console("rule lia_fail on");
-        let mut g = crate::render::headless(s.env.archive.clone()).unwrap();
+        let mut g = Kind::Modern.headless(s.env.archive.clone()).unwrap();
+        g.set_scale(3);
         let mut shot = |s: &mut Session, pad: &mut Pad, name: &str| {
             pad.read(&raw(Buttons::NONE, 128));
             let frame = s.step(pad);
+            println!("{disc} {name}: he is at {:?}", nc::world(s).player().pos().map(f32::from_bits));
             g.set_overlay(Mode::archive(s));
             g.render(&frame);
             let (w, h) = g.target_size();
@@ -235,5 +287,11 @@ fn lia_fail_shots() {
         down(&mut s, &mut pad, confirm(v), 1);
         arrive(&mut s, &mut pad, (kind::TOWN, 5, 4));
         shot(&mut s, &mut pad, "there");
+        for (name, to) in [("foot", [0.0, 1000.0]), ("stair", [0.0, 2300.0]), ("ring", [0.0, 3400.0])] {
+            walk_to(&mut s, to, 200);
+            shot(&mut s, &mut pad, name);
+        }
+        walk_to(&mut s, [0.0, 0.0], 60);
+        shot(&mut s, &mut pad, "down");
     }
 }

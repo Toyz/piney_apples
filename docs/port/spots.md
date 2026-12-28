@@ -169,6 +169,12 @@ models = ["MDL_sr6flo1"]
 "TEX_sr6flo_1" = "Grass"
 ```
 
+A place of its own, a terrace in the sky or a whole town, ends somewhere, and who goes on
+from there walks on air. With `fenced = true` in its recipe nobody does: where a floor ends
+and there is no other within 105 above and 1,000 below, a wall stands that nobody sees and
+the camera looks past, 300 high. Leave it out for a thing that stands on a town's ground or a
+field's, whose stairs end there too.
+
 Up to 8,192 triangles can be solid; a mod that shows more has a plainer shape for that,
 `unseen`, in the same place. No more than 32 of them are felt at once, so a rock of a
 thousand tiny faces is a worse wall than one of twenty. One that has to be exactly somewhere,
@@ -181,6 +187,8 @@ the ground below.
 
 `mods/lookout` is the example, a wooden lookout in every field with a stair to go up and a
 chest on its deck: `position("lookout")` says how high the ground is it stands on.
+`mods/lia-fail` has a town of the disc's own for one to walk on, which the disc has only
+drawn.
 
 ## What the game has standing in a field
 

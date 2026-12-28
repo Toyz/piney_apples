@@ -27,6 +27,7 @@ use crate::room::Room;
 use crate::rules;
 use crate::signs;
 use crate::sounds;
+use crate::view::variant;
 
 /// How many actions a call may ask for.
 const MOST: usize = 4096;
@@ -93,6 +94,13 @@ impl Function {
 /// `given` as what the function takes.
 fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
+}
+
+/// Whose music, as `e.music` is or with its kind for a name:
+/// `{ Town = { .. } }`.
+fn music(given: Value) -> Result<Action, serde_json::Error> {
+    let (whose,): (Value,) = of(given)?;
+    of(variant(whose)).map(Action::Music)
 }
 
 /// One number, or a list of them.
@@ -276,7 +284,7 @@ pub(crate) const FUNCTIONS: [Function; 94] = [
     Function { name: "go_area", takes: 3, place: false, action: |v| of(v).map(|w| Action::Go(Way::Area(w))) },
     Function { name: "switch_rule", takes: 2, place: false, action: rules::switch },
     Function { name: "set_rule", takes: 3, place: false, action: rules::set },
-    Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
+    Function { name: "music", takes: 1, place: false, action: music },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
     Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
@@ -741,8 +749,12 @@ mod tests {
         let ware = piney_rules::hook::Ware { cat: 1, id: 9, price: 500 };
         assert_eq!(does("sells", json!([[{"cat": 1, "id": 9, "price": 500}]])), Ok(Action::Sells(vec![ware])));
         assert_eq!(does("towns", json!([[4, 5]])), Ok(Action::Towns(vec![4, 5])));
-        let net_slum = Action::Music(Music::Town { town: 4, crisis: false });
-        assert_eq!(does("music", json!([{ "Town": { "town": 4, "crisis": false } }])), Ok(net_slum));
+        let net_slum = Music::Town { town: 4, crisis: false };
+        let viewed = crate::view::view(&net_slum).unwrap();
+        for whose in [json!({ "Town": { "town": 4, "crisis": false } }), viewed] {
+            assert_eq!(does("music", json!([whose])), Ok(Action::Music(net_slum)));
+        }
+        assert_eq!(does("music", json!([{ "what": "Story", "value": 3 }])), Ok(Action::Music(Music::Story(3))));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
         assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));

@@ -88,6 +88,9 @@ impl Json {
     /// The value as `T`; T's default for nothing (or text that is not a
     /// `T`, said in the log).
     pub fn get<T: DeserializeOwned + Default>(&self) -> T {
+        if self.is_null() {
+            return T::default();
+        }
         serde_json::from_str(&self.0).unwrap_or_else(|e| {
             tracing::warn!("a rule's state is not what it reads: {e}");
             T::default()
@@ -1060,7 +1063,7 @@ pub(crate) mod tests {
         config.apply_line("rule old_worlds off").unwrap();
         book.configure(&config);
         let mut s = save();
-        let entered = Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 });
+        let entered = Hook::DesktopEntered(DesktopEntered { first: true, areas: 0, ended: false });
         assert_eq!(book.hook(Volume::Inf, &entered, &mut s), [Action::Breakables(vec![Breakable::Broken])]);
         book.hook(Volume::Inf, &entered, &mut s);
         assert_eq!(book.state("toy_book").unwrap().saved::<u32>(), 2);

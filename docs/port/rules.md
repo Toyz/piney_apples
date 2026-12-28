@@ -10,7 +10,7 @@ worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 7
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Twenty-two
+actions, and the port keeps its state for it. `crates/piney-rules`. Twenty-one
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
@@ -42,9 +42,7 @@ by a line at the side of the screen and nothing stops; off by default),
 face button with a shoulder button held; off by default), **More room at Elf's Haven** (issue
 #92: 300 kinds of item kept there, or 150 to 950, not 99; off by default),
 **Shops sell what you sold** (issue #92: what Kite sells to a shop can be bought
-again, as many as he likes, for three times its price; a cheat, off by default),
-**Back to Lia Fail** (issue #103: Quarantine's Chaos Gates go to the town its
-story shows once, after the end or always, with a town's music; off by default)
+again, as many as he likes, for three times its price; a cheat, off by default)
 and **Take the lead** (issue #90: two buttons put the next of the party under the
 pad, and Kite fights on his own, [party-lead.md](party-lead.md); off by default).
 Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:

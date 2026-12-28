@@ -673,9 +673,10 @@ them and build on them. You do not have to patch a binary.
   town, as many as you like, for three times its price or what you set.
 - **Back to Lia Fail** (the Mods page; off by default). Quarantine's disc has a
   sixth Root Town, which the story shows for one scene and never opens again.
-  With the rule the Chaos Gates go there once the story is over, or always, by
-  its option, and the areas can be reached from its own gate. The disc has no
-  music for it: choose which town's plays there, or none.
+  With this the Chaos Gates go there once the story is over, or always, by its
+  option, and CC Corporation writes to say so. The areas can be reached from its
+  own gate, and all of it can be walked, up the long stair to the ring on the
+  hill. The disc has no music for it: choose which town's plays there, or none.
 - **Take the lead** (the Mods page; off by default). Hold L2 and press Triangle
   in a field or a dungeon to play as the next of your party: you walk, fight and
   use their skills, and Kite follows and fights on his own. The name of the one
@@ -752,7 +753,7 @@ The port is a Cargo workspace under [`crates/`](crates/):
 | `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
 | `piney-achievements` | the port's own achievements: sets of them as data, asked after each thing that happens in play, and the player's list of those earned |
-| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the twenty-two bundled ones |
+| `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the twenty-one bundled ones |
 | `piney-stream` | the in-engine cut scenes (`ccRequestLoadStream`): a stream's files read from `STREAM/*.BIN`, its scenes built and played frame by frame as the game's `InitScene` / `DecodeFrameSection` do them, pad in, draw list and PCM out |
 | `piney-launcher` | `piney-apples`, the player's program: a GPUI window over the builder and the game, one portable executable that keeps everything beside itself |
 | `piney-build` | one game from your discs: the disc images' files cut into chunks, each kept once and zstd-compressed, into a build `piney-game` finds by itself; the port's data generated from the discs into it |

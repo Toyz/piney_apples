@@ -639,7 +639,7 @@ mod tests {
         let name = |w: &Which| w.of().map_or_else(|| manifest(w.rules()[0]).unwrap().name.into(), |m| m.name.clone());
         let (rules, cheats) = (Part::Ports.mods(), Part::Cheats.mods());
         assert!(rules.iter().all(|w| !w.cheats()) && cheats.iter().all(|w| w.cheats()));
-        assert_eq!(rules.last().map(name).as_deref(), Some("Cut scene models"));
+        assert_eq!(rules.last().map(name).as_deref(), Some("Back to Lia Fail"));
         assert_eq!(cheats.first().map(name).as_deref(), Some("Cheats in PERSONAL"));
         assert!(piney_mods::shipped().iter().flat_map(|m| &m.rules).all(|r| !r.on_by_default));
         assert_eq!(rules.len() + cheats.len(), piney_rules::bundled::ALL.len() + piney_mods::shipped().len());

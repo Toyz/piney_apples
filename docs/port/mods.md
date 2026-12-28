@@ -104,9 +104,10 @@ swords** (a weapon of a mod's own, with its numbers, its skill and its look:
 [models.md](models.md#a-weapon-with-a-look-of-its-own)), **Buckler** (a round shield, a piece of armour that
 is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
 Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
-[files.md](files.md)). Two the port brings itself: **Cut scene models**, which draws
-six people as the cut scenes have them, and **Cheats** ([cheats.md](cheats.md)), the
-largest, in two languages.
+[files.md](files.md)). Three the port brings itself: **Cut scene models**, which draws
+six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
+gates with a ground to walk on ([spots.md](spots.md#solid-by-its-shape)), and **Cheats**
+([cheats.md](cheats.md)), the largest, in two languages.
 
 ## The manifest
 
@@ -268,7 +269,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | --- | --- | --- |
 | `game_started` | a new game, or a save carried in from the volume before | `carried` |
 | `settings_changed` | the rule has come on, a game has been begun or loaded with it on, or one of its settings is another than it was last told of: the place for what holds until it is taken back | `first`, false where only a setting has changed |
-| `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate |
+| `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate; `ended`, whether this volume's story is over |
 | `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
 | `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
 | `mail_replied` | a mail was answered | `mail`, `port`; `answer`, 0 or 1 |
@@ -307,7 +308,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `storage_listed` | a page is up that tells what Elf's Haven keeps, or how many kinds of it, every frame | `kept`, all of it, each `{ cat, id, count }`; `room`, how many kinds the game has room for |
 | `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"`, `"Magic"` or, for a mod's, `"Own"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
 | `towns_listed` | a Chaos Gate's list of the other Root Towns is up, or the gate looks whether it has any, every frame | `here`, the town it stands in; `towns`, those it goes to, from the top; `on_disc`, how many the disc has, by number: 0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine alone, 5 Lia Fail; `ended`, whether this volume's story is over |
-| `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ Town = { town, crisis } }`, `{ Field = { kind, weather, piros } }`, `{ Dungeon = { kind, piros } }` or `{ Story = area }`; `silent`, whether the disc has none |
+| `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ what = "Town", town, crisis }`, `{ what = "Field", kind, weather, piros }`, `{ what = "Dungeon", kind, piros }` or `{ what = "Story", value }`, a story area; `silent`, whether the disc has none |
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
@@ -380,7 +381,7 @@ the log says so.
 | `room(kinds)` | `storage_listed` | Elf's Haven has room for so many kinds of item, not 99. What is past 99 is kept beside the save, and can be taken out with the mod gone too |
 | `sells(list)` | `shop_listed` | the shop sells these instead, each `{ cat, id, price }`, a price below 0 being the game's: to add to what it has, add to `e.sells` and hand it over. A shop still gives half the game's price for an item |
 | `towns(list)` | `towns_listed` | the gate goes to these towns instead, by their numbers: to add to what it has, add to `e.towns` and hand it over. One the disc does not have is left out |
-| `music(whose)` | `music_chosen` | this plays there instead, given as `e.music` is: `music({ Town = { town = 0, crisis = false } })` is Mac Anu's. For a recording of your own, see [sounds.md](sounds.md) |
+| `music(whose)` | `music_chosen` | this plays there instead, given as `e.music` is: `music({ what = "Town", town = 0, crisis = false })` is Mac Anu's. For a recording of your own, see [sounds.md](sounds.md) |
 | `ask_grunty()` | `flute_blown` | the player is asked which Grunty comes, by the list the later games open |
 | `call_grunty(kind)` | `flute_blown` | the Grunty of this kind comes, if it can, and nobody is asked |
 | `search(what)` | `saddle_button` | the Grunty takes Kite to the nearest `"Food"`, `"Dungeon"` or `"Portal"`, or says that there is none |

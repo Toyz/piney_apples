@@ -1503,7 +1503,11 @@ mod tests {
         state.rules.configure(&config);
         let volume = piney_data::volume::Volume::InfJp;
         state.rules.tell(volume, &Hook::MailSent(MailSent { mail: 4, play: true }), &mut state.save);
-        state.rules.tell(volume, &Hook::DesktopEntered(DesktopEntered { first: true, areas: 1 }), &mut state.save);
+        state.rules.tell(
+            volume,
+            &Hook::DesktopEntered(DesktopEntered { first: true, areas: 1, ended: false }),
+            &mut state.save,
+        );
         let mut mode = DesktopMode::new(iso, archive.clone(), state, false, None, false).unwrap();
         let mut gs = crate::render::headless(archive).unwrap();
         let mut pad = Pad::default();
@@ -1667,7 +1671,7 @@ mod tests {
         let (x, o, down) = (Buttons::CROSS, Buttons::CIRCLE, Buttons::DOWN);
         press(&mut mode, x, &|_| true);
         // The session's word as the desktop comes up.
-        let entered = piney_rules::hook::DesktopEntered { first: true, areas: 0 };
+        let entered = piney_rules::hook::DesktopEntered { first: true, areas: 0, ended: false };
         mode.tell_rules(piney_data::volume::Volume::Inf, &piney_rules::Hook::DesktopEntered(entered));
         let slot = |mode: &DesktopMode, key: &str| {
             let Stage::Play(d) = &mode.stage else { unreachable!() };

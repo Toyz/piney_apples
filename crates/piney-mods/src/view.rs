@@ -21,6 +21,23 @@ pub(crate) fn view(v: &impl Serialize) -> Result<Value, Error> {
     v.serialize(View)
 }
 
+/// A variant as a view has it, the way serde reads one: `{ what = "Town", .. }`
+/// is `{ Town = { .. } }`. Anything else stays what it is.
+pub(crate) fn variant(viewed: Value) -> Value {
+    let Value::Object(mut fields) = viewed else { return viewed };
+    match fields.remove(WHAT) {
+        Some(Value::String(name)) => {
+            let inside = fields.remove(VALUE).unwrap_or(Value::Object(fields));
+            Value::Object(Map::from_iter([(name, inside)]))
+        }
+        Some(other) => {
+            fields.insert(WHAT.into(), other);
+            Value::Object(fields)
+        }
+        None => Value::Object(fields),
+    }
+}
+
 struct View;
 
 /// A table under way: a structure's, a map's or a variant's.

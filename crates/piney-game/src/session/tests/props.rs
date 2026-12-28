@@ -11,7 +11,7 @@ use piney_rules::Point;
 use piney_rules::ground::Ground;
 use piney_rules::hook::Target;
 use piney_rules::put::{Likeness, Person, Put, Site, Solid, Spot, Thing, What};
-use piney_world::shape::Face;
+use piney_world::shape::{Face, Solids};
 
 use super::foe_habits::{ask, drill};
 use super::no_cheese as nc;
@@ -140,10 +140,15 @@ const STEP: f32 = 20.0;
 const WIDE: f32 = 200.0;
 const WALL: f32 = 480.0;
 
-fn solid_of(name: &str, from: &piney_data::keyed::Source) -> Result<Vec<Face>, String> {
-    if name != STEPS {
-        return crate::figures::faces_of(name, &Recipe::of(crate::test_mods::shape(name)), from);
+fn solid_of(name: &str, from: &piney_data::keyed::Source) -> Result<Solids, String> {
+    match name {
+        STEPS => Ok(steps().into()),
+        "lookout" => crate::figures::solids_of(name, &Recipe::of(crate::test_mods::shape(name)), from),
+        _ => crate::figures::solids(name, from),
     }
+}
+
+fn steps() -> Vec<Face> {
     let side = |a: [f32; 2], b: [f32; 2]| {
         let v = |x: f32, [y, z]: [f32; 2]| glam::vec3(x, y, z);
         let [p, q, r, s] = [v(-WIDE, a), v(WIDE, a), v(WIDE, b), v(-WIDE, b)];
@@ -154,7 +159,7 @@ fn solid_of(name: &str, from: &piney_data::keyed::Source) -> Result<Vec<Face>, S
         let far = if z + STEP < DECK { y + 30.0 } else { WALL };
         [side([y, z], [y, z + STEP]), side([y, z + STEP], [far, z + STEP])]
     });
-    Ok(steps.chain([side([WALL, DECK], [WALL, 400.0])]).flatten().collect())
+    steps.chain([side([WALL, DECK], [WALL, 400.0])]).flatten().collect()
 }
 
 pub(super) fn read_solid() {
@@ -162,7 +167,7 @@ pub(super) fn read_solid() {
     ONCE.call_once(|| piney_world::shape::read_by(solid_of));
 }
 
-fn height(s: &Session) -> f32 {
+pub(super) fn height(s: &Session) -> f32 {
     f32::from_bits(nc::world(s).player().pos()[2])
 }
 
@@ -212,7 +217,7 @@ fn one_goes_up_the_steps_of_a_thing() {
 
 /// Kite walks to `to` for at most `n` frames, whichever way the camera looks:
 /// the stick turns by what his last step was off by.
-fn walk_to(s: &mut Session, to: [f32; 2], n: u32) {
+pub(super) fn walk_to(s: &mut Session, to: [f32; 2], n: u32) {
     use std::f32::consts::{PI, TAU};
     let here = |s: &Session| nc::world(s).player().pos().map(f32::from_bits);
     let mut stick = 0.0_f32;
