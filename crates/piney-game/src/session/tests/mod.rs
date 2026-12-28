@@ -6505,6 +6505,9 @@ mod added_rows;
 /// What a foe can do as a rule has it.
 mod foe_habits;
 mod own_menus;
+
+/// People and foes with models nobody else has.
+mod own_models;
 mod own_signs;
 mod own_sounds;
 mod people;

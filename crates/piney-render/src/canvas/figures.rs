@@ -47,7 +47,7 @@ impl Wardrobe {
 
     /// What the figures put in the place of `frame`'s models.
     pub fn dress(&mut self, assets: &mut Assets, frame: &Frame) -> Dressed {
-        if self.given.names.is_empty() && self.chosen.is_empty() {
+        if self.given.make.is_none() {
             return Dressed::new();
         }
         models_of(frame).filter_map(|(i, m)| Some((i, self.instead(assets, m)?))).collect()
@@ -95,7 +95,7 @@ impl Wardrobe {
 
     /// What stands for `m`; None: itself.
     fn instead(&mut self, assets: &mut Assets, m: &ModelDraw) -> Option<Vec<ModelDraw>> {
-        let whole = self.named(&m.file).map(str::to_string);
+        let whole = m.shape.as_deref().or_else(|| self.named(&m.file)).map(str::to_string);
         let all_of_it = whole.is_some();
         // One model alone goes by its own name, which takes its file to know.
         if whole.is_none() && !self.names_a_model_of(&m.file) {
@@ -105,7 +105,9 @@ impl Wardrobe {
         let alone = || self.named(&format!("{}+{}", m.file, file.ccs.object_name(m.model)?)).map(str::to_string);
         let name = whole.or_else(alone)?;
         let figure = self.figure(assets, &name)?;
-        let worn = figure.worn(&Shown::of(&file, m))?;
+        let worn = figure.worn(&Shown::of(&file, m));
+        // One of its own is that whatever the model shows.
+        let worn = if m.shape.is_some() { worn.unwrap_or_default() } else { worn? };
         // A file's figure stands for all of it, the parts beside a body too;
         // and it is drawn once, however many commands the meshes take.
         if !begins(&file, m, all_of_it) {

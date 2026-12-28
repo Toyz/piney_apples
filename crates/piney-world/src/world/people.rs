@@ -9,6 +9,7 @@ use piney_data::keyed::Shared;
 use piney_data::tables::newgame;
 use piney_data::{Error, Result};
 use piney_desktop::draw::kanji::written::own_line;
+use piney_desktop::draw::layers::Layers;
 use piney_rules::put::{self, Circle, Errand, Likeness};
 
 use super::cast::Cast;
@@ -19,8 +20,8 @@ use crate::chara::npc::{NpcRow, TYPE_PC};
 use crate::ee::{V4, add, rad2deg, sub};
 use crate::hit::Hits;
 use crate::systems::npcs::{Npc, NpcCtx};
-use crate::town::merchant;
 use crate::town::pc::{self, Origin, PcModel, RtownPc, TownPcs};
+use crate::town::{TownLights, merchant};
 
 /// Their ids, past every row of `npcTbl`: this and up.
 const FIRST: i16 = 0x4000;
@@ -59,6 +60,8 @@ pub struct Person {
     pub says: Vec<String>,
     /// A spot, to be examined and not spoken to.
     pub spot: bool,
+    /// The shape of a mod's they are drawn as, on the bones of their look.
+    pub model: Option<String>,
 }
 
 impl Person {
@@ -82,6 +85,11 @@ impl Person {
     /// Whether they have gone, and are to be taken off the list.
     pub(crate) fn gone(&self) -> bool {
         self.pc.ev_act_num == LEAVES && self.pc.ev_act_process == 1 && self.pc.core.acts.cnt > LEFT
+    }
+
+    pub(crate) fn draw(&self, layers: &mut Layers, to_screen: glam::Mat4, lights: &TownLights) {
+        let ch = &self.pc.core.ch;
+        layers.in_shape(&ch.body.file.stem, self.model.as_deref(), |layers| ch.draw(layers, to_screen, lights));
     }
 
     fn leaves(&self) -> bool {
@@ -193,8 +201,8 @@ fn enter(c: &mut dyn Cast, w: &mut World, rule: String, person: &put::Person, at
         (false, false) => STANDS,
     };
     let name = own_line(volume, &person.name);
-    let (who, says) = (person.who.clone(), person.says.clone());
-    let mut person = Box::new(Person { pc, name, rule, who, says, spot });
+    let put::Person { who, says, model, .. } = person.clone();
+    let mut person = Box::new(Person { pc, name, rule, who, says, spot, model });
     if spot {
         off(&mut person, &mut w.area.core_mut().hits);
         person.pc.core.entry.entry_cmnd();
@@ -220,7 +228,8 @@ impl World {
             return true;
         }
         let put::Site { who, radius, name, says } = site.clone();
-        self.put_person(rule, &put::Person { who, name, look: ANYONE.into(), says, arrives: false, radius }, at, None)
+        let look = ANYONE.into();
+        self.put_person(rule, &put::Person { who, name, look, says, radius, ..put::Person::default() }, at, None)
     }
 
     fn circle(&mut self, rule: &str, who: &str, at: V4, radius: i32) {

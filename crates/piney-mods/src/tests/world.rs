@@ -1,6 +1,7 @@
 //! The example mods of what a portal brings out and of someone to meet.
 
 use piney_data::area::{AreaFlags, AreaTables};
+use piney_data::save::bag;
 use piney_data::store::Table;
 use piney_rules::area::{FieldKind, Weather};
 use piney_rules::hook::{
@@ -103,6 +104,60 @@ fn scout_asks_for_company() {
     assert_eq!(on(&mut b, got(Source::Chest)).2, [Errand::Leave]);
     for at in [town(0), field] {
         assert_eq!(on(&mut b, arrives(at)), nothing);
+    }
+}
+
+/// The example of someone with a model of their own: in one field of four,
+/// paying once for each riddle, and gone at a wrong answer.
+#[test]
+fn scarecrow_pays_for_an_answer() {
+    examples();
+    let mut save = SaveData::new();
+    init(&mut save);
+    let mut b = book("scarecrow", &[]);
+    let mut on = |b: &mut Book, hook: Hook| {
+        assert_eq!(b.hook(Volume::Inf, &hook, &mut save), [], "{:?}", hook.kind());
+        let sent = b.take_sent().into_iter().map(|s| s.errand).collect::<Vec<_>>();
+        (b.take_menu().map(|m| m.menu), sent, b.take_notes())
+    };
+    let arrives = |words| {
+        let at = Place::Field { area: AreaKey { words, ..AREA } };
+        Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() })
+    };
+    on(&mut b, arrives([3, 5, 9]));
+    assert_eq!(b.take_puts(), []);
+    on(&mut b, arrives([3, 5, 8]));
+    let puts = b.take_puts();
+    let [(_, Put { what: What::Person(p), .. })] = &puts[..] else { panic!("{puts:?}") };
+    assert_eq!((p.name.as_str(), p.model.as_deref()), ("Old Straw", Some("scarecrow")));
+    if has_tables(Volume::Inf) {
+        // As docs/port/people.md has it.
+        let file = vec![json!("battle.npcs.35.entry.file_list.name")];
+        let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
+        assert_eq!((p.look, table.ask(Some(&known()), file)), (35.into(), Ok(json!("CTWIT.CCS"))));
+    }
+
+    let button = || {
+        let target = Target::Person { rule: "scarecrow".into(), who: "straw".into() };
+        Hook::Operate(Operate { target, menu: 0 })
+    };
+    let answer = |v| Hook::MenuAnswered(MenuAnswered { menu: "riddle".into(), value: v, at: None });
+    let gifts = [("The Chaos Gate", [10, 0, 3]), ("A Magic Portal", [10, 5, 1]), ("A Grunty", [13, 2, 2])];
+    for (right, [cat, id, count]) in gifts {
+        let menu = on(&mut b, button()).0.expect("a riddle");
+        let rows: Vec<&str> = menu.rows.iter().map(|r| r.text.as_str()).collect();
+        assert!(menu.speech.speaker == "Old Straw" && rows.contains(&right), "{rows:?}");
+        let wrong = rows.iter().find(|r| **r != right).unwrap();
+        let (said, sent, notes) = on(&mut b, answer(json!(wrong)));
+        assert_eq!((said.is_some(), &sent[..], notes), (true, &[Errand::Leave][..], Vec::new()));
+        assert_eq!(on(&mut b, answer(Value::Null)), (None, Vec::new(), Vec::new()));
+        // Noted, and in the bag.
+        let (_, sent, notes) = on(&mut b, answer(json!(right)));
+        assert_eq!((sent, notes), (Vec::new(), vec![Note::Item(Carried { cat, id, count })]));
+    }
+    assert!(on(&mut b, button()).0.is_some_and(|m| m.rows.is_empty()), "a word, and no riddle");
+    for (_, [cat, id, count]) in gifts {
+        assert_eq!(bag::get_item_num(&save, 0, cat, id), count);
     }
 }
 

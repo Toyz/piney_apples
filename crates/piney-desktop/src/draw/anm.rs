@@ -622,6 +622,7 @@ fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: 
             div_z: piney_render::DIV_Z,
             edits: edits.clone(),
             finer: None,
+            shape: None,
         }))
     };
     if !opaque.is_empty() {

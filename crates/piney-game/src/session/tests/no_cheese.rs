@@ -197,7 +197,7 @@ fn targets(s: &Session) -> Option<Targets> {
 /// The frame as the fixtures hash it: its `Debug` text, without the fields a
 /// renderer was given since that are not the game's.
 fn drawn(frame: &piney_render::Frame) -> String {
-    format!("{frame:?}").replace(", finer: None", "")
+    format!("{frame:?}").replace(", finer: None", "").replace(", shape: None", "")
 }
 
 /// A frame driver: the pad still, every event routed to the sound from

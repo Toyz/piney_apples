@@ -111,6 +111,7 @@ fn own(tables: &Tables, t: &Traits) -> Own {
         who: t.who.clone(),
         name: t.name.clone(),
         size: t.size.map(|percent| (percent.clamp(SIZES[0], SIZES[1]) as f32 / 100.0).to_bits()),
+        model: t.model.clone(),
         tint: t.tint.map(|t| own::Tint {
             rate: (t.depth.clamp(0, 100) as f32).to_bits(),
             colour: u32::from_le_bytes([t.colour[0], t.colour[1], t.colour[2], 0]),

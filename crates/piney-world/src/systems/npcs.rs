@@ -168,7 +168,8 @@ impl Npc {
         match self {
             Npc::Merchant(m) => m.draw(layers, to_screen, lights),
             Npc::Grunty(g) => g.draw(layers, to_screen, lights),
-            Npc::Pc(_) | Npc::Dog(_) | Npc::Person(_) => self.core().ch.draw(layers, to_screen, lights),
+            Npc::Pc(_) | Npc::Dog(_) => self.core().ch.draw(layers, to_screen, lights),
+            Npc::Person(p) => p.draw(layers, to_screen, lights),
         }
     }
 }

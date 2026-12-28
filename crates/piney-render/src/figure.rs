@@ -362,6 +362,7 @@ impl Figure {
                 div_z: m.div_z,
                 edits: None,
                 finer: None,
+                shape: None,
             }
         };
         self.pieces.iter().map(piece).collect()

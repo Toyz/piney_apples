@@ -37,6 +37,8 @@ pub struct Layers {
     /// into them as they draw, and each packet's pass joins its layer at
     /// [`Layers::flatten`] (`SetShadowPacketAll`, at the frame's end).
     pub shadows: crate::draw::shadow::Shadows,
+    /// A file and the shape its models are drawn as ([`Layers::in_shape`]).
+    shape: Option<[String; 2]>,
 }
 
 impl Layers {
@@ -54,6 +56,20 @@ impl Layers {
         if !group.is_empty() {
             self.layers.entry(pri).or_default().older.push(group);
         }
+    }
+
+    /// Not the game's: what `f` draws of the models of `file` drawn as the
+    /// figure `shape` ([`piney_render::ModelDraw::shape`]), if there is one.
+    pub fn in_shape<R>(&mut self, file: &str, shape: Option<&str>, f: impl FnOnce(&mut Layers) -> R) -> R {
+        self.shape = shape.map(|shape| [file, shape].map(String::from));
+        let r = f(self);
+        self.shape = None;
+        r
+    }
+
+    /// The figure a model of `file` is drawn as now.
+    pub fn shape_of(&self, file: &str) -> Option<String> {
+        self.shape.as_ref().filter(|[of, _]| of == file).map(|[_, shape]| shape.clone())
     }
 
     /// Not the game's: how many groups each layer has in front now, for

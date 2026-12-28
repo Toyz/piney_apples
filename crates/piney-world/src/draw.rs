@@ -154,6 +154,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
     // one (`mc_DrawTriSFast`) clips triangles near the camera; the lit
     // (`mc_DrawTriLC`) and the bone and skin ones drop them.
     let reject_outside = d.lights.is_some() || !d.nodes.is_empty();
+    let shape = layers.shape_of(&d.file.stem);
     let nodes: Vec<[[f32; 4]; 4]> = d.nodes.iter().map(|n| (to_screen * *n).to_cols_array_2d()).collect();
     let make = |mmats: Vec<MmatDraw>| {
         Cmd::Model(Box::new(ModelDraw {
@@ -190,6 +191,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             div_z: piney_render::DIV_Z,
             edits: edits.cloned(),
             finer,
+            shape: shape.clone(),
         }))
     };
     if !opaque.is_empty() {

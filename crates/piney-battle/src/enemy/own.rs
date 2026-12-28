@@ -22,6 +22,8 @@ pub struct Own {
     pub name: Option<String>,
     /// How many times its row's size.
     pub size: Option<F>,
+    /// The shape of a mod's it is drawn as.
+    pub model: Option<String>,
     pub tint: Option<Tint>,
     pub numbers: Numbers,
     pub habits: Habits,
@@ -197,6 +199,7 @@ pub fn make(t: &Tables, (ch, e): (&mut Char, Option<&mut Enemy>), own: Own) {
         who: if own.who.is_empty() { was.who } else { own.who },
         name: own.name.or(was.name),
         size: own.size.or(was.size),
+        model: own.model.or(was.model),
         tint: own.tint.or(was.tint),
         numbers: n,
         habits: own.habits,
@@ -225,18 +228,21 @@ mod tests {
         numbers.elm[elm::P_ATK] = Some(80);
         let name = Some("Old Goblin".to_string());
         let size = Some(2f32.to_bits());
-        let old = Own { rule: "hunt".into(), who: "old".into(), name, size, numbers, ..Own::default() };
+        let model = Some("old".to_string());
+        let old = Own { rule: "hunt".into(), who: "old".into(), name, size, model, numbers, ..Own::default() };
         let t = Tables::default();
         make(&t, (&mut ch, None), old);
         let base = |ch: &Char| [ch.base().height, ch.base().width].map(f32::from_bits);
         assert_eq!((base(&ch), ch.level()), ([360.0, 120.0], 12));
         assert_eq!((ch.hp, ch.max_hp, ch.sp, ch.real()[elm::P_ATK]), (900, 900, 15, 80));
 
-        // Smaller again, hurt, and by another rule that gives it no name.
+        // Smaller again, hurt, and by another rule that gives it no name and
+        // no model.
         ch.hp = 400;
         make(&t, (&mut ch, None), Own { rule: "imps".into(), size: Some(0.5f32.to_bits()), ..Own::default() });
         let own = ch.foe_state().unwrap().own.as_ref().unwrap();
         assert_eq!((own.rule.as_str(), own.who.as_str(), own.name.as_deref()), ("imps", "old", Some("Old Goblin")));
+        assert_eq!(own.model.as_deref(), Some("old"));
         assert_eq!((base(&ch), ch.hp, ch.max_hp), ([90.0, 30.0], 400, 900));
         assert_eq!(ch.foe_state().unwrap().row.item, [1, 2, 3]);
     }

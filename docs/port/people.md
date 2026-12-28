@@ -3,13 +3,14 @@ title: People of a mod's own
 status: solid
 volumes: all
 covers: piney_rules::put (Person, Errand, Met), piney_rules::menu (Speech), the actions Put of a person and Send, piney_rules::Book (take_puts, take_sent, people), piney_mods::placing (person, walk, run, send_away), piney_mods::menus (say), piney_world::world::people, World::put_person, World::rules_people, AreaMode::meet, mods/scout
-worklog: 813, 819
+worklog: 813, 819, 831
 ---
 
 # People of a mod's own
 
 Not the game's. A [mod](mods.md) can put someone in a town, a field or a dungeon: with
-the looks of one of the people of the Root Towns or of the story and a name of their own.
+the looks of one of the people of the Root Towns or of the story, or with a model made in
+Blender that nobody else has, and a name of their own.
 The player speaks to them as to anyone, and they say what the mod has them say, ask
 something, sell or trade, walk off or leave.
 
@@ -37,6 +38,7 @@ play, looking at Kite. A place is `{ x, y }` or `{ ahead, aside }`, as for a che
 | `who` | what the mod calls them. Another person of the same `who` takes the place of the one who is there |
 | `name` | none. What the player sees over them |
 | `look` | whose looks they have: a row of the game's table of the people in the towns, or one of the party's, below |
+| `model` | none. A shape of the mod's own that they have on the bones of that look, [below](#a-model-of-their-own) |
 | `says` | nothing. What they say when they are spoken to: a text, or a list of them |
 | `radius` | `0`, none. The mod is told as Kite comes within so much of them, wherever they go, and as he leaves: `spot_entered` and `spot_left` ([spots.md](spots.md)) |
 | `arrives` | `false`: they are there at once. `true`: they come as through the Chaos Gate, fading in, from Mutation on in its rings of light |
@@ -60,6 +62,28 @@ Aura is rows 136 and 137, and on every disc but Japan's Vol. 1 the cast of .hack
 rows 159 to 167.
 
 `game_table("battle.npcs.*.param.base.name")` lists their names.
+
+## A model of their own
+
+```lua
+put_person({ who = "straw", name = "Old Straw", look = 35, model = "scarecrow" }, { ahead = 500 })
+```
+
+`model` is a shape out of a mod's folder `models` by its name, here `models/scarecrow.glb`:
+[models.md](models.md#one-made-in-blender) says how one is made. It is on them alone. The
+others who have the look of row 35 keep it, and so does the one of the party whose looks
+they borrow.
+
+How they stand and walk is the look's, and so is what they carry. So choose a look
+that moves as they should, and put the shape on its bones: the file of a look is
+`game_table("battle.npcs.35.entry.file_list.name")`, here `CTWIT.CCS`, and `--export-models`
+has written it out as `ctwit.glb`. Rows 35, 75 and 89, who are of that file, go about with
+empty hands, and so do those who stand in the towns.
+
+Until the shape is read, a moment after they come, and with **Models of mods** off in the
+settings, they have the look.
+
+[mods/scarecrow](../../mods/scarecrow) is one: a scarecrow in the fields who asks riddles.
 
 ## When they are spoken to
 

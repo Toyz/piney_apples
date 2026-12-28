@@ -96,6 +96,7 @@ fn examples() {
                 "map-portals",
                 "orb-keeper",
                 "peddler",
+                "scarecrow",
                 "scout",
                 "second-wind",
                 "small-quest",

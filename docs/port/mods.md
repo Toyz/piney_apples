@@ -63,7 +63,7 @@ end
 
 3. Start piney apples again. **Trap saver** is on the Mods page, and on: play.
 
-Sixteen more are in the repository's [mods/](../../mods) folder, to read or to
+Seventeen more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -73,7 +73,8 @@ a list in one of them), **Tougher foes** (the game's tables changed, and a rule 
 reads them), **Foe health** (a bar and numbers drawn over every foe), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Scout** (someone in Mac Anu who asks for
-company and shows the way: [people.md](people.md)), **Peddler** (a shop and trades of a
+company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
+model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
 mod's own: [counters.md](counters.md)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
 swords** and **Straw hats** (models made in Blender, in the game's place and beside it:
@@ -368,7 +369,7 @@ the log says so.
 | `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
-| `put_person({ who, name, look, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
+| `put_person({ who, name, look, model, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
 | `put_spot({ who, radius, name, says }, place)` | anywhere | a place to come to, or something to examine, in a town too ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |

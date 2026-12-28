@@ -3,7 +3,7 @@ title: Foes of a mod's own
 status: solid
 volumes: all
 covers: piney_rules::put (Monster, Traits, Powers, Habits, Tint), piney_rules::hook (Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained), the actions Make, Put and Bring, piney_rules::happened, piney_events (Raised, raise_of), piney_mods::foes, piney_battle::enemy::own (Own, Numbers, Habits, Ways, Tint, make), piney_battle::enemy::entry (Comes), World::rules_happened, mods/last-portal
-worklog: 815, 820
+worklog: 815, 820, 831
 ---
 
 # Foes of a mod's own
@@ -50,6 +50,7 @@ Wherever a mod names a foe, for `put_foe`, in the list for `bring` and in `foes`
 | `who` | none. What the mod calls it, to know it by later. Several may have the same |
 | `name` | the row's. The one over it and in the window |
 | `size` | `100`, percent of the row's, from 20 to 500. What it can be hit at and how near it has to come grow with it |
+| `model` | the row's. A shape of the mod's own by its name in the folder `models`, on the bones of the row's, for this foe alone ([people.md](people.md#a-model-of-their-own)). What a Data Drain makes of it looks as the game has it |
 | `colour`, `depth` | none. A colour laid over it, `{ red, green, blue }` up to 255, and how much of it in percent, `40` when only the colour is given |
 | `level` | the row's; 1 to 99. The experience goes by it |
 | `hp`, `sp` | the row's; 22000 HP at most |

@@ -102,6 +102,8 @@ struct Someone {
     name: String,
     look: Looks,
     #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
     says: Says,
     #[serde(default)]
     arrives: bool,
@@ -114,8 +116,8 @@ pub(crate) fn person(given: Value) -> Result<Action, Error> {
     if p.who.is_empty() {
         return Err(Error::custom("a person needs a `who` to be known by"));
     }
-    let Someone { who, name, look, says, arrives, radius } = p;
-    let person = Person { who, name, look: look.into(), says: says.texts()?, arrives, radius };
+    let Someone { who, name, look, model, says, arrives, radius } = p;
+    let person = Person { who, name, look: look.into(), model, says: says.texts()?, arrives, radius };
     Ok(Action::Put(Put { what: What::Person(person), at: spot(at)? }))
 }
 

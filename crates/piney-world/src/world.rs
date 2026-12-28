@@ -2129,7 +2129,13 @@ impl World {
         let c = &self.combat;
         let row = c.foes.get(target)?.as_ref()?.ent.id;
         let look = c.cast.looks.enemy(row)?.clone();
-        Some(crate::chara::foe::DrainEnemy::new(look, self.volume))
+        let model = self.foe_model(target).map(str::to_string);
+        Some(crate::chara::foe::DrainEnemy::new(look, model, self.volume))
+    }
+
+    /// Not the game's: the shape of a mod's that the foe `who` is drawn as.
+    fn foe_model(&self, who: usize) -> Option<&str> {
+        self.combat.scene.chars.get(who)?.foe_state()?.own.as_ref()?.model.as_deref()
     }
 
     /// `StreamMenu`'s `ccThStrParty`: the party members in the slots
@@ -3494,8 +3500,9 @@ impl World {
                         l.draw_second(&mut ctx.layers, to_screen, play2, m2, *alpha2, lights);
                     }
                     if let (Some(l), Some(how)) = (looks.enemy(row), &a.how) {
+                        let foe = |layers: &mut _| l.draw(layers, to_screen, &a.ch.play, m, how, lights);
                         draw::shadow_env(&mut ctx.layers, how.shadow_alpha, how.shadow_length, |layers| {
-                            l.draw(layers, to_screen, &a.ch.play, m, how, lights)
+                            layers.in_shape(l.stem(), self.foe_model(who), foe)
                         });
                     }
                 }

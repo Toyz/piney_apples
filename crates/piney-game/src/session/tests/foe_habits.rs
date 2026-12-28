@@ -60,9 +60,13 @@ pub(super) fn put(s: &mut Session, pad: &mut Pad, wishes: &[Wish]) {
         let own = Traits { who, sp: Some(200), hp: Some(2000), habits: habits.clone(), ..Traits::default() };
         Put { what: Monster { row: *row, own }.into(), at: Spot::Ahead { by: *by, aside: *aside } }
     };
-    let all: Vec<Put> = wishes.iter().enumerate().map(one).collect();
-    nc::world_mut(s).state_mut().rules.state_mut(DRILL).set_saved(&all);
+    ask(s, &wishes.iter().enumerate().map(one).collect());
     until(s, pad, "they do not come", |s| (0..wishes.len()).all(|n| foe(s, n).is_some()));
+}
+
+/// All of `these` put there with the next frame.
+pub(super) fn ask(s: &mut Session, these: &Vec<Put>) {
+    nc::world_mut(s).state_mut().rules.state_mut(DRILL).set_saved(these);
 }
 
 /// The foe called `n`: its place in the scene, its character and itself.
@@ -99,13 +103,18 @@ pub(super) fn clear(s: &mut Session, pad: &mut Pad, n: usize) {
 }
 
 pub(super) fn begin(disc: &str) -> Option<(Session, Pad)> {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| piney_rules::register(&Drill).expect("the toy rule"));
     let (mut s, _) = new_game_in_field(disc)?;
     let mut pad = Pad::default();
     until(&mut s, &mut pad, "not in play", plays);
-    s.console("rule drill on");
+    drill(&mut s);
     Some((s, pad))
+}
+
+/// The rule on in `s`.
+pub(super) fn drill(s: &mut Session) {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| piney_rules::register(&Drill).expect("the toy rule"));
+    s.console("rule drill on");
 }
 
 fn off(ch: &Char, from: [u32; 4]) -> f32 {

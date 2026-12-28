@@ -742,6 +742,9 @@ pub struct ModelDraw {
     /// finer ([`ModelDraw::finest`]). Left out of what the no-cheese walk's
     /// fixtures hash, as any new field of a frame's must be.
     pub finer: Option<u32>,
+    /// Not the game's: the figure ([`crate::Figures`]) this one is drawn as,
+    /// whatever others of its file are: someone of a mod's own.
+    pub shape: Option<String>,
 }
 
 impl ModelDraw {

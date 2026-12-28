@@ -59,6 +59,8 @@ pub struct Traits {
     pub name: Option<String>,
     /// In percent of its row's.
     pub size: Option<i32>,
+    /// The shape of a mod's it has, on the bones of its row's model.
+    pub model: Option<String>,
     pub tint: Option<Tint>,
     pub level: Option<i32>,
     pub hp: Option<i32>,
@@ -147,6 +149,9 @@ pub struct Person {
     /// The name the player sees.
     pub name: String,
     pub look: Likeness,
+    /// The shape of a mod's (docs/port/models.md) that they have on the bones
+    /// of that look, and nobody else of it has.
+    pub model: Option<String>,
     /// What they say to the player where no rule does anything about it.
     pub says: Vec<String>,
     /// They come as through the Chaos Gate, and do not just stand there.

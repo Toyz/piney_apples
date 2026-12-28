@@ -23,6 +23,8 @@ struct Given {
     name: Option<String>,
     #[serde(default)]
     size: Option<Near>,
+    #[serde(default)]
+    model: Option<String>,
     #[serde(default, alias = "color")]
     colour: Option<[Near; 3]>,
     #[serde(default)]
@@ -123,6 +125,7 @@ impl Given {
             who: self.who,
             name: self.name,
             size: whole(self.size),
+            model: self.model,
             tint: self.colour.map(|c| Tint { colour: c.map(Near::byte), depth }),
             level: whole(self.level),
             hp: whole(self.hp),
@@ -171,7 +174,7 @@ mod tests {
     fn a_foe_is_a_number_or_a_table() {
         assert_eq!(monster(json!(130)).unwrap(), Monster::from(130));
         let old = monster(json!({
-            "row": 130, "who": "old", "name": "Old Goblin", "size": 150, "colour": [200, 40.4, 300],
+            "row": 130, "who": "old", "name": "Old Goblin", "size": 150, "model": "old", "colour": [200, 40.4, 300],
             "hp": 900.5, "physical": { "attack": 90 }, "gives": [[10, 5]], "speed": 150, "sees": 0,
             "prefers": "LeastHp", "spells": [193], "blows": { "power": 80, "element": "Fire" },
         }));
@@ -188,6 +191,7 @@ mod tests {
             who: "old".into(),
             name: Some("Old Goblin".into()),
             size: Some(150),
+            model: Some("old".into()),
             tint: Some(Tint { colour: [200, 40, 255], depth: DEPTH }),
             hp: Some(901),
             physical: Powers { attack: Some(90), ..Powers::default() },

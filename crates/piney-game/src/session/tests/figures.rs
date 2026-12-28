@@ -21,7 +21,7 @@ const BLACK_ROSE: i32 = 15;
 const HELBA: i32 = 17;
 
 /// `frame` with the mod as `lines` have it.
-fn drawn(s: &mut Session, gs: &mut dyn Renderer, frame: &Frame, lines: &[&str], name: &str) -> Vec<u8> {
+pub(super) fn drawn(s: &mut Session, gs: &mut dyn Renderer, frame: &Frame, lines: &[&str], name: &str) -> Vec<u8> {
     for l in lines {
         s.console(&format!("rule cutscene_models {l}"));
     }
@@ -39,7 +39,7 @@ fn drawn(s: &mut Session, gs: &mut dyn Renderer, frame: &Frame, lines: &[&str], 
     rgba
 }
 
-fn apart(a: &[u8], b: &[u8]) -> usize {
+pub(super) fn apart(a: &[u8], b: &[u8]) -> usize {
     a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).filter(|(a, b)| a != b).count()
 }
 
@@ -200,7 +200,7 @@ fn a_hat_is_worn_beside_the_body() {
 }
 
 /// The bodies of `files` as `--export-models` makes them.
-fn bodies(s: &Session, files: &[&str]) -> Vec<(String, piney_glb::Shape)> {
+pub(super) fn bodies(s: &Session, files: &[&str]) -> Vec<(String, piney_glb::Shape)> {
     let shape = |stem: &&str| {
         let file = File::read(s.env.archive.inflate_named(stem).unwrap()).unwrap();
         let body = file.models.iter().find(|(_, m)| m.bends()).map(|(&o, _)| o).unwrap();
@@ -211,7 +211,7 @@ fn bodies(s: &Session, files: &[&str]) -> Vec<(String, piney_glb::Shape)> {
 
 /// `shapes` as `--export-models` writes them and a mod has them back; or those
 /// of the folder `variable` names, as Blender has written them again.
-fn back(shapes: Vec<(String, piney_glb::Shape)>, variable: &str) -> Figures {
+pub(super) fn back(shapes: Vec<(String, piney_glb::Shape)>, variable: &str) -> Figures {
     let glb = |(stem, shape): (String, piney_glb::Shape)| {
         let through = std::env::var(variable).map(|dir| std::fs::read(format!("{dir}/{stem}.glb")).unwrap());
         (stem, through.unwrap_or_else(|_| piney_glb::write(&shape)))

@@ -685,8 +685,9 @@ mod tests {
             does("put_portal", json!([{ "foes": [12, 12] }, at])),
             ahead(What::Portal(Some(vec![12.into(), 12.into()])))
         );
-        let rena = Person { who: "rena".into(), look: 40.into(), says: vec!["Hi.".into()], ..Person::default() };
-        let given = json!([{ "who": "rena", "look": 40, "says": "Hi." }, at]);
+        let (who, model) = ("rena".to_string(), Some("own".to_string()));
+        let rena = Person { who, look: 40.into(), model, says: vec!["Hi.".into()], ..Person::default() };
+        let given = json!([{ "who": "rena", "look": 40, "model": "own", "says": "Hi." }, at]);
         assert_eq!(does("put_person", given), ahead(What::Person(rena)));
         let well = Site { who: "well".into(), radius: 200, ..Site::default() };
         assert_eq!(does("put_spot", json!([{ "who": "well", "radius": 200 }, at])), ahead(What::Spot(well)));

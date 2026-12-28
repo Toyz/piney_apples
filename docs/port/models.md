@@ -3,7 +3,7 @@ title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
 covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
-worklog: 825, 828, 829, 830
+worklog: 825, 828, 829, 830, 831
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -139,6 +139,13 @@ It stays with a body that another shape stands for, the cut scenes' Kite too, an
 drawn once however many mods name the body. A thing `on` a rigid model, a ribbon on
 `cw1hsw00+MDL_cw1hsw00`, needs no bones: it goes where the model goes.
 
+## For one alone
+
+A person or a foe of a mod's own can have a shape that nobody else gets:
+`put_person{ model = "scarecrow" }`, `put_foe{ model = "chief" }`
+([people.md](people.md#a-model-of-their-own), [foes.md](foes.md#what-can-be-its-own)).
+Give the shape a name that is none of the game's files', or it stands for that one too.
+
 ## One of the disc's
 
 A file in the folder `models` of a mod is a **shape**, called by its name without
@@ -211,6 +218,9 @@ game runs (`mod_models off` in its console).
 - `Canvas::dress` puts figures in the place of a frame's `ModelDraw`s, before either
   renderer looks at them, so both draw them as any other model. The frame itself,
   what the rules see and what a state keeps stay the game's.
+- Someone's own (`ModelDraw::shape`) is said by the draw itself, for the models of the
+  body's file: `Layers::in_shape` around a person's or a foe's draw. It goes before what
+  the rules and the mods have for the file.
 - One worn (`Figures::beside`, `Looks::beside`) goes after what stands for the model, or
   after the model itself, in the same place of the frame, and asks for no picture of the
   game's: it is what it is, whatever the body shows.

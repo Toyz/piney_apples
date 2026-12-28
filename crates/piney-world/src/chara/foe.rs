@@ -415,6 +415,8 @@ impl EnemyLook {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DrainEnemy {
     look: EnemyLook,
+    /// Not the game's: the shape of a mod's it is drawn as.
+    model: Option<String>,
     play: Option<Play>,
     second: Option<Play>,
     pub state: i32,
@@ -429,11 +431,11 @@ pub const DRAIN_ENEMY_OFF: u32 = 229;
 
 impl DrainEnemy {
     /// The task's start: its animation slot 6 at frame 0.
-    pub fn new(look: EnemyLook, volume: Volume) -> DrainEnemy {
+    pub fn new(look: EnemyLook, model: Option<String>, volume: Volume) -> DrainEnemy {
         let clip = look.clip(6).to_string();
         let play = look.play(&clip);
         let second = look.play_second(&clip);
-        DrainEnemy { look, play, second, state: i32::from(volume.early()) }
+        DrainEnemy { look, model, play, second, state: i32::from(volume.early()) }
     }
 
     /// The menu task's switch on the stream's frame (`ccGetStreamFrame`,
@@ -473,14 +475,10 @@ impl DrainEnemy {
         }
         if let Some(p) = &mut self.play {
             p.forward(&self.look.model.body.file);
-            self.look.model.draw_with(
-                &mut Target { layers: &mut *layers, layer, to_screen },
-                p,
-                root,
-                1.0,
-                Some(lights),
-                draw::Fogging::None,
-            );
+            layers.in_shape(self.look.stem(), self.model.as_deref(), |layers| {
+                let mut t = Target { layers, layer, to_screen };
+                self.look.model.draw_with(&mut t, p, root, 1.0, Some(lights), draw::Fogging::None);
+            });
         }
     }
 }
