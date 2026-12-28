@@ -53,5 +53,5 @@ pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]
 pub use renderer::{GpuHeap, Memory, Picture, Renderer};
 #[cfg(feature = "gpu")]
-pub use shape::shape_of;
+pub use shape::{shape_of, triangles};
 pub use wide::{MAX_MARGIN, margin_of};

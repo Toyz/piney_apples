@@ -3,7 +3,7 @@ title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
 covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/buckler, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848
+worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848, 851
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -123,7 +123,8 @@ itself, where the game has nothing: [spots.md](spots.md#something-that-stands-th
 that it needs no name of the game's. A `.glb` stands on the place as it stands on Blender's
 grid: the origin is the place and what is solid is round it, its front is -Y, and a metre is
 100 of the game's units, so that Kite is 1.6 high. Bones it need not have; if it has any
-it stands as they rest.
+it stands as they rest. One can walk on it and up its stairs, too
+([spots.md](spots.md#solid-by-its-shape)).
 
 One of the game's own goes too, by a file that names it: a weapon, a part of a town, a
 chair out of a cut scene:
@@ -254,6 +255,7 @@ sword's.
 | `models` | their names, as the file has them. One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
 | `on` | the files and models of the game's, or the pieces of armour, it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
 | `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
+| `[ground]` | what is solid of it where a thing is so [by its shape](spots.md#solid-by-its-shape), by the names of its materials |
 
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where
 `OBJ_t0 l thigh` would, whatever the number. A bone the game's model does not have

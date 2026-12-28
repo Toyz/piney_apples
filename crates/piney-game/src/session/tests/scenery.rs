@@ -67,7 +67,7 @@ fn scenery(s: &Session) -> Vec<Landmark> {
 
 fn kite(s: &Session) -> Point {
     let [x, y, ..] = nc::world(s).player().pos().map(|v| f32::from_bits(v) as i32);
-    Point { x, y }
+    Point::on(x, y)
 }
 
 /// How high the ground is in its middle: -500 where the game has hidden it.

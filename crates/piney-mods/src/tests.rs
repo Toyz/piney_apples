@@ -107,6 +107,7 @@ fn examples() {
                 "guardian",
                 "how-hard",
                 "last-portal",
+                "lookout",
                 "map-portals",
                 "orb-keeper",
                 "peddler",

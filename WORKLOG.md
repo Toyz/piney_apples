@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-850 entries: audio 67, battle 218, build 82, content 23, decomp 48, disc 10, engine 97, format 25, iop 4, render 189, save 42, script 109, test 335, tooling 117, ui 201, video 21, volumes 170, world 254. 262 entries still have open questions - [listed below](#still-open).
+851 entries: audio 67, battle 218, build 82, content 23, decomp 48, disc 10, engine 97, format 25, iop 4, render 190, save 42, script 110, test 335, tooling 117, ui 201, video 21, volumes 170, world 255. 262 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -862,9 +862,11 @@ The [reference](docs/README.md) says what is true now.
 | 848 | [A look for armour: a mod's model on whoever has the piece on](worklog/0848-a-look-for-armour-a-mod-s-model-on-whoever-has-the-piece-on.md) | 2026-12-28 | render, content, script |
 | 849 | [Orders to the party without the CHAT menu](worklog/0849-orders-to-the-party-without-the-chat-menu.md) | 2026-12-28 | ui, world, tooling |
 | 850 | [Scripts are told what a page of the game's has its cursor on](worklog/0850-scripts-are-told-what-a-page-of-the-game-s-has-its-cursor-on.md) | 2026-12-28 | ui, tooling |
+| 851 | [A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) | 2026-12-28 | world, script, render |
 
 ## Still open
 
+- [851. A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) - whether a mod wants more than 32 triangles felt at once.
 - [850. Scripts are told what a page of the game's has its cursor on](worklog/0850-scripts-are-told-what-a-page-of-the-game-s-has-its-cursor-on.md) - whether scripts want the desktop's own pages told and moved the same way: the mailer's letter, the News' article.
 - [849. Orders to the party without the CHAT menu](worklog/0849-orders-to-the-party-without-the-chat-menu.md) - whether players want the orders the menus do not offer, any of them for one member and a skill for everyone, on the...
 - [847. A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) - whether anybody wants a shop on the desktop, which has none of the game's to go by.
@@ -877,7 +879,6 @@ The [reference](docs/README.md) says what is true now.
 - [840. A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) - whether anybody wants pictures, sounds or tables read again as well
 - [839. What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) - whether players want a town's or a dungeon's walls cleared too, for which each would need a floor of its own
 - [836. Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) - why the floor of Macha's arena still speckles between the two renderers under a spell's light (3,436 pixels of one...
-- [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now
 - [834. A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) - whether players want the cut scenes' files (STREAM/*.BIN) in a version of their own as well
 - [832. The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) - what a player on Linux saw whose game ran as without a cap, whatever was set (issue 111)
 - [828. Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) - whether players want a model with proportions of its own, whose joints lie elsewhere than the game's; what the game...

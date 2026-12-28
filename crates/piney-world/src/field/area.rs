@@ -23,7 +23,6 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 use piney_render::VertexEdits;
-use piney_rules::Point;
 use piney_rules::scenery::Landmark;
 
 use crate::area::{AreaCore, Corruption};
@@ -540,7 +539,7 @@ impl FieldArea {
         let told = |(id, o): (usize, &FieldObject)| Landmark {
             id,
             kind: o.kind,
-            at: Point { x: ee::to_int(o.wp[0]), y: ee::to_int(o.wp[1]) },
+            at: crate::world::units(o.wp),
             model: model(o).unwrap_or_default(),
         };
         self.objects.iter().enumerate().filter(|(_, o)| Self::stands(o.kind)).map(told).collect()

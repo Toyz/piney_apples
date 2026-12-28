@@ -163,12 +163,12 @@ fn holds(c: &Combat, who: usize) -> Option<Holds> {
 }
 
 pub(crate) fn units(pos: V4) -> Point {
-    Point { x: to_int(pos[0]), y: to_int(pos[1]) }
+    Point { x: to_int(pos[0]), y: to_int(pos[1]), z: Some(to_int(pos[2])) }
 }
 
-/// `p` as high as `by`.
+/// `p`, as high as `by` where it does not say.
 fn high(p: Point, by: V4) -> V4 {
-    [from_int(p.x), from_int(p.y), by[2], ONE]
+    [from_int(p.x), from_int(p.y), p.z.map_or(by[2], from_int), ONE]
 }
 
 impl Combat {
@@ -199,8 +199,7 @@ impl World {
             .zip(party.ids)
             .filter_map(|(&who, member)| Some(Stand { member, at: units(self.combat.scene.chars[who?].pos) }));
         self.carry.state.rules.stands = stands.collect();
-        let met = |p: &Person| Met { rule: p.rule.clone(), who: p.who.clone(), at: units(p.pc.core.ch.pos) };
-        self.carry.state.rules.people = self.people().map(met).collect();
+        self.rules_met();
         self.carry.state.rules.place = self.rules_place();
         self.carry.state.rules.entrance = self.area.dungeon_pos().map(units);
         self.carry.state.rules.idol = crate::rules::idol(&self.combat.ctrl);
@@ -219,7 +218,8 @@ impl World {
                 }
                 What::Spot(site) => {
                     let at = self.spot(put.at);
-                    self.put_site(rule, site, at)
+                    let held = matches!(put.at, Spot::At(Point { z: Some(_), .. }));
+                    self.put_site(rule, site, at, held)
                 }
                 _ => self.put(&put).is_some(),
             };
@@ -228,13 +228,23 @@ impl World {
             }
         }
         self.rules_people();
+        // Who comes near them is told of in this frame.
+        self.rules_met();
         let (bounds, player, at) = (self.bounds(), self.player().pos(), self.rules_place());
         let way = |p| units(w2p_pos(&bounds, player, high(p, player)).0);
         let piney_desktop::SaveState { rules, save, .. } = &mut self.carry.state;
         rules.tread(self.volume, way, at, save);
     }
 
-    fn bounds(&self) -> MapBounds {
+    /// Where the people and the things of the rules' own are, on the map.
+    fn rules_met(&mut self) {
+        let hits = &self.area.core().hits;
+        let met =
+            |p: &Person| Met { rule: p.rule.clone(), who: p.who.clone(), at: units(hits.w2m(p.pc.core.ch.pos).0) };
+        self.carry.state.rules.people = self.people().map(met).collect();
+    }
+
+    pub(super) fn bounds(&self) -> MapBounds {
         Combat::bounds(self.carry.scene.area, &self.area.core().hits)
     }
 

@@ -27,6 +27,7 @@ pub mod grunty;
 pub mod hit;
 pub mod map;
 pub mod rules;
+pub mod shape;
 pub mod sky;
 pub mod sprite;
 pub mod story_map;

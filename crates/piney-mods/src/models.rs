@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use piney_rules::ground::Ground;
 use serde::Deserialize;
 
 use crate::manifest::LARGEST;
@@ -26,9 +27,19 @@ pub struct Recipe {
     /// model changes its own, and where a rule paints one. Another file's is
     /// `str0130e+TEX_ckitbodh2`.
     pub pictures: BTreeMap<String, Picture>,
+    /// What is solid of it that is of the material called so, None for nothing
+    /// ([`Ground`]); what is not said, the material's name says.
+    pub ground: BTreeMap<String, Option<Ground>>,
     /// What it is drawn beside, not in the place of anything: the game's files
     /// and models by the names a shape in their place would have.
     pub on: Vec<String>,
+}
+
+impl Recipe {
+    /// `shape` as it is.
+    pub fn of(shape: Shape) -> Recipe {
+        Recipe { shape, pictures: BTreeMap::new(), ground: BTreeMap::new(), on: Vec::new() }
+    }
 }
 
 /// Where a shape's models are.
@@ -59,6 +70,8 @@ struct Said {
     #[serde(default)]
     pictures: BTreeMap<String, String>,
     #[serde(default)]
+    ground: BTreeMap<String, String>,
+    #[serde(default)]
     on: Vec<String>,
 }
 
@@ -70,7 +83,7 @@ pub(crate) fn read(dir: &Path) -> Result<Models, Fault> {
         let entry = entry.map_err(|e| fault("", e))?;
         let Ok(file) = entry.file_name().into_string() else { continue };
         if let Some(name) = name_of(&file, MADE) {
-            let recipe = Recipe { shape: Shape::Own(own(dir, &file)?), pictures: BTreeMap::new(), on: Vec::new() };
+            let recipe = Recipe::of(Shape::Own(own(dir, &file)?));
             made.insert(name.to_string(), recipe);
         }
         let Some(name) = name_of(&file, ".toml") else { continue };
@@ -135,5 +148,6 @@ fn parsed(file: &str, text: &str, dir: Option<&Path>) -> Result<Recipe, Fault> {
         Ok((of, picture))
     };
     let pictures = said.pictures.into_iter().map(picture).collect::<Result<_, Fault>>()?;
-    Ok(Recipe { shape, pictures, on: said.on })
+    let ground = said.ground.into_iter().map(|(of, text)| Ok((of, Ground::said(&text).map_err(|why| fault(1, &why))?)));
+    Ok(Recipe { shape, pictures, ground: ground.collect::<Result<_, Fault>>()?, on: said.on })
 }

@@ -94,7 +94,7 @@ impl Rule for Cellar {
 
     fn hook(&self, _: &Cx<'_>, hook: &Hook, _: &mut State) -> Vec<Action> {
         let Hook::Arrived(Arrived { at: Place::Floor { floor: 0, .. }, .. }) = hook else { return Vec::new() };
-        let from = Some(Origin::At(Point { x: 1000, y: 1000 }));
+        let from = Some(Origin::At(Point::on(1000, 1000)));
         let on = |name: &str, from| Sound { from, loops: true, ..once(Source::Own(name.into())) };
         vec![
             Action::PlayMusic(Tune { place: Some("cave".into()), battle: None }),

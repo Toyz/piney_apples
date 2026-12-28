@@ -98,5 +98,11 @@ told which page is up in The World, what its cursor is on and whose it is, and c
 hide the page and the window at the foot of the screen. The desktop's own pages can be
 drawn over, not moved.
 
+Another, done: **things that are solid by their shape** ([spots.md](../docs/port/spots.md)):
+one goes up a mod's stair, over its bridge and into its house. It is the first step to Lia
+Fail as a town to live in ([lia-fail.md](lia-fail.md)), which a mod's own keywords and a
+town of one's own follow. A tool to do all this with a mouse comes after it
+([toolset.md](toolset.md)).
+
 Scripts of the story's events are a step of their own once these stand
 ([event-language.md](event-language.md)).

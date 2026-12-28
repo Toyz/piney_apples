@@ -71,7 +71,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-six more are in the repository's [mods/](../../mods) folder, to read or to
+Twenty-seven more are in the repository's [mods/](../../mods) folder, to read or to
 copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -93,7 +93,8 @@ statue, which stays shut until it falls:
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
 model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
 mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
-points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **Woodcutter** (trees and rocks of a
+points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **Lookouts** (a wooden
+lookout in every field, whose stair one goes up to a chest: [the same page](spots.md#solid-by-its-shape)), **Woodcutter** (trees and rocks of a
 field cut down with two buttons, for good if one likes, in Rhai:
 [the same page](spots.md#what-the-game-has-standing-in-a-field)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
@@ -312,7 +313,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
-| `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
+| `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y, z }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
 | `spot_entered` | the player has come into the circle round a spot or a person of this mod's own. No other mod is told | `who`, its name for them; `at`: [spots.md](spots.md) |
 | `spot_left` | they have left it again | `who`, `at` |
 | `line_said` | someone begins to say something: a window of speech opens or goes on, or a balloon opens over a head. Not a help text, nor a window that tells of something | `speaker`, by name; `text`; `line`, what a recording of it is named after; `voiced`, whether the game has a voice for it; `balloon`: [voices.md](voices.md) |
@@ -400,11 +401,11 @@ the log says so.
 | `wear(name, shape)` | `draw` | the shape `shape` of the mod's folder `models` is drawn beside what the game draws so called, on its bones: a hat, a pair of wings; or on whoever wears a piece of armour, by its row (`"arm.67"`, [models.md](models.md#armour-that-is-seen)). All that are asked for are ([models.md](models.md#a-hat-a-pair-of-wings)) |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
-| `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
+| `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }`, `{ x, y, z }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `put_person({ who, name, look, model, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
-| `put_spot({ who, radius, name, says, model, turn, size, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too ([spots.md](spots.md)) |
+| `put_spot({ who, radius, name, says, model, turn, size, unseen, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too; `solid = "Shape"` makes ground, stairs and walls of it ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
@@ -462,9 +463,9 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `gold()` | Kite's gold |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
 | `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
-| `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
+| `position(member)` | where one of the party stands, `{ x, y, z }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
 | `place()` | where the party is, as `at` of `arrived` has it: `{ what = "Town", server, town }`, `{ what = "Field", area }` or `{ what = "Floor", area, dungeon, floor }`; nothing on the desktop, or before play has begun there |
-| `entrance()` | where the dungeon of the field is that the party is in, `{ x, y }`; nothing elsewhere, or where there is none |
+| `entrance()` | where the dungeon of the field is that the party is in, `{ x, y, z }`; nothing elsewhere, or where there is none |
 | `statue()` | the statue of the dungeon the party is in, from any of its rooms: `{ kind, floor, block, at, turn, opened }`; nothing elsewhere, or where there is none ([encounters.md](encounters.md#what-waits-at-the-statue)) |
 | `scenery(at, within)` | the trees, rocks, huts and the like that the game has in the field, no further than `within` from `at`, an `{ x, y }`: a list of `{ id, kind, model, at, away }`, the nearest first; an empty one anywhere else ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
 | `has_word(n)` | whether Kite has a keyword |

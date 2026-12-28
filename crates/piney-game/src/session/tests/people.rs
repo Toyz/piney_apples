@@ -96,21 +96,29 @@ fn host() {
     ONCE.call_once(|| piney_rules::register(&Host).expect("the toy rule"));
 }
 
-/// Where they stand, as the rules are told, and None where nobody is.
+/// Where they stand on the map, as the rules are told, and None where nobody
+/// is. How high is left out: one who comes settles on the ground.
 fn at(s: &Session) -> Option<Point> {
     let people = &nc::world(s).state().rules.people;
     assert!(people.len() < 2 && people.iter().all(|p| (p.rule.as_str(), p.who.as_str()) == (HOST, WHO)));
-    people.first().map(|p| p.at)
+    people.first().map(|p| Point::on(p.at.x, p.at.y))
 }
 
-/// The action button on them.
+/// The action button on them, and once more where a foe came by on that very
+/// frame: nobody is a target while a fight is on.
 pub(super) fn meet(s: &mut Session, pad: &mut Pad, disc: &str) {
     let v = volume_of(&s.env.iso);
-    until(s, pad, "they are not the target", |s| {
+    let fights = |s: &Session| nc::world(s).combat().battle.in_battle != 0;
+    let there = |s: &Session| {
         let id = nc::world(s).command_target_id();
         id.is_some_and(|id| matches!(nc::world(s).rules_target(id), Target::Person { .. }))
-    });
+    };
+    until(s, pad, "they are not the target", there);
     down(s, pad, confirm(v), 1);
+    if fights(s) {
+        until(s, pad, "the fight goes on", |s| !fights(s) && there(s));
+        down(s, pad, confirm(v), 1);
+    }
     until(s, pad, disc, |s| menus(s).msg.window_status != 0);
 }
 
@@ -346,7 +354,7 @@ fn the_scout_shows_the_way() {
     let c = nc::world(&s).combat();
     let off = |p: Point| (p.x - there.x).abs() + (p.y - there.y).abs();
     let place = |who: usize| c.scene.chars[who].pos.map(|v| f32::from_bits(v) as i32);
-    let boxes = c.ctrl.list(Kind::Gimmick).into_iter().map(place).map(|[x, y, ..]| Point { x, y });
+    let boxes = c.ctrl.list(Kind::Gimmick).into_iter().map(place).map(|[x, y, ..]| Point::on(x, y));
     let chest = boxes.min_by_key(|&p| off(p)).expect("a box");
     assert!(off(chest) < 400, "{chest:?}, the scout at {there:?}");
     step_up(&mut s, &mut pad, chest);

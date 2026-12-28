@@ -211,10 +211,20 @@ pub struct Site {
     pub name: String,
     /// What is to be read then where no rule does anything about it.
     pub says: Vec<String>,
-    /// Nobody comes nearer to it than so much; 0, they go through it.
-    pub solid: i32,
+    /// How far one comes; None, they go through it.
+    pub solid: Option<Solid>,
     /// What stands there.
     pub thing: Option<Thing>,
+}
+
+/// What of a [`Site`] is in the way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Solid {
+    /// Nobody comes nearer to it than so much.
+    Round(i32),
+    /// What its [`Thing`] is made of: they walk on its floors, up its stairs
+    /// and against its walls.
+    Shaped,
 }
 
 /// A model of a mod's that stands somewhere by itself.
@@ -226,6 +236,8 @@ pub struct Thing {
     pub turn: Option<i32>,
     /// In percent of what it was made.
     pub size: Option<i32>,
+    /// It is not drawn, and only solid.
+    pub unseen: bool,
 }
 
 /// What a person of a rule's own is asked to do ([`crate::Action::Send`]).
@@ -239,11 +251,21 @@ pub enum Errand {
     Leave,
 }
 
-/// A place on the ground, in the units the map counts in.
+/// A place, in the units the map counts in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Point {
     pub x: i32,
     pub y: i32,
+    /// How high; None, on the ground there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<i32>,
+}
+
+impl Point {
+    /// The ground at `x`, `y`.
+    pub const fn on(x: i32, y: i32) -> Point {
+        Point { x, y, z: None }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

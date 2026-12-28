@@ -131,7 +131,7 @@ fn a_hat_is_worn_beside_the_body() {
     let hat = |on: &[String]| {
         // From the mod itself: the tests' copy of it is gone by now.
         let own = Path::new(crate::test_mods::EXAMPLES).join("straw-hats/models/straw-hat.glb");
-        let recipe = Recipe { shape: Shape::Own(own), pictures: [].into(), on: on.to_vec() };
+        let recipe = Recipe { on: on.to_vec(), ..Recipe::of(Shape::Own(own)) };
         ("straw-hat".to_string(), recipe)
     };
     let worn = &hats.models["straw-hat"].on;

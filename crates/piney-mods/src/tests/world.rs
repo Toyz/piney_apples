@@ -7,7 +7,7 @@ use piney_rules::area::{FieldKind, Weather};
 use piney_rules::hook::{
     AreaMade, Foe, FoeFelled, FoesChosen, Holds, ItemGot, Operate, PortalOpened, Source, SpotEntered,
 };
-use piney_rules::put::{Errand, Monster, Point, Put, Spot, Stand, Thing, What};
+use piney_rules::put::{Errand, Met, Monster, Point, Put, Solid, Spot, Stand, Thing, What};
 
 use super::*;
 
@@ -24,7 +24,7 @@ fn last_portal_leaves_a_book() {
     let (mut b, at) = (book("last_portal", &["stronger 4".into()]), Place::Field { area: AREA });
     let set_up = Hook::FoesChosen(FoesChosen { at, level: 1, foes: vec![130] });
     assert_eq!(told(&mut b, &set_up), []);
-    let pos = Point { x: 400, y: -250 };
+    let pos = Point::on(400, -250);
     let opens = |left, holds| Hook::PortalOpened(PortalOpened { at: Some(at), pos, holds, left });
     assert_eq!(told(&mut b, &opens(2, Holds::Chance)), []);
     assert_eq!(told(&mut b, &opens(1, Holds::Foes { rows: vec![130] })), []);
@@ -61,8 +61,7 @@ fn a_guardian_stands_before_the_statue() {
         return;
     }
     let mut b = book("guardian", &["stronger 4".into()]);
-    let idol =
-        Idol { kind: Statue::Gott, floor: 2, block: 5, at: Point { x: 10_000, y: 20_000 }, turn: 90, opened: false };
+    let idol = Idol { kind: Statue::Gott, floor: 2, block: 5, at: Point::on(10_000, 20_000), turn: 90, opened: false };
     let at = Place::Floor { area: AREA, dungeon: 0, floor: 2 };
     let comes = |b: &mut Book, block, story: Option<bool>| {
         b.next_room();
@@ -83,7 +82,7 @@ fn a_guardian_stands_before_the_statue() {
     assert_eq!(comes(&mut b, 1, Some(false)), [], "another room");
     for _ in 0..2 {
         let puts = comes(&mut b, 5, None);
-        let [Put { what: What::Foe(foe), at: Spot::At(Point { x: 10_900, y: 20_000 }) }] = &puts[..] else {
+        let [Put { what: What::Foe(foe), at: Spot::At(Point { x: 10_900, y: 20_000, z: None }) }] = &puts[..] else {
             panic!("{puts:?}")
         };
         assert_eq!((foe.own.rule.as_str(), foe.own.who.as_str()), ("guardian", "stone"));
@@ -93,7 +92,7 @@ fn a_guardian_stands_before_the_statue() {
     let foe = Foe { rule: Some("guardian".into()), who: Some("stone".into()), ..Foe::default() };
     assert_eq!(told(&mut b, &Hook::FoeFelled(FoeFelled { foe, at: Some(at) })), []);
     let chests = b.take_puts().into_iter().map(|(_, put)| put).collect::<Vec<_>>();
-    let chest = |y| Put { what: What::Chest { item: None, trapped: false }, at: Spot::At(Point { x: 10_000, y }) };
+    let chest = |y| Put { what: What::Chest { item: None, trapped: false }, at: Spot::At(Point::on(10_000, y)) };
     assert_eq!(chests, [chest(20_500), chest(19_500)]);
     assert_eq!(told(&mut b, &button), []);
     assert_eq!(comes(&mut b, 5, None), [], "felled");
@@ -247,7 +246,7 @@ fn white_devil_has_a_place_of_its_own() {
     let [(_, Put { what: What::Foe(foe), .. })] = &puts[..] else { panic!("{puts:?}") };
     assert_eq!((foe.row, foe.own.level, foe.own.who.as_str()), (24, Some(23), "devil"));
     let foe = Foe { row: 24, rule: Some("white_devil".into()), who: Some("devil".into()), ..Foe::default() };
-    let pos = Some(Point { x: 1, y: 2 });
+    let pos = Some(Point::on(1, 2));
     b.hook(Volume::Inf, &Hook::FoeFelled(FoeFelled { foe: Foe { pos, ..foe }, at: None }), &mut save);
     assert_eq!(b.take_puts().len(), 1, "what it leaves");
     b.hook(Volume::Inf, &field, &mut save);
@@ -262,27 +261,46 @@ fn signposts_point_to_the_dungeon() {
     let mut b = book("signposts", &[]);
     let arrived = |at| Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() });
     let mut post = |kite: [i32; 2], dungeon: Option<[i32; 2]>| {
-        let point = |[x, y]: [i32; 2]| Point { x, y };
+        let point = |[x, y]: [i32; 2]| Point::on(x, y);
         b.stands = vec![Stand { member: 0, at: point(kite) }];
         b.entrance = dungeon.map(point);
         assert_eq!(told(&mut b, &arrived(Place::Field { area: AREA })), []);
         let puts = b.take_puts().into_iter().map(|(_, put)| put);
         puts.map(|put| match put {
             Put { what: What::Spot(s), at: Spot::Ahead { by: 350, aside: 130 } } => {
-                (s.thing.unwrap(), s.solid, s.says.concat())
+                (s.thing.unwrap(), s.solid == Some(Solid::Round(20)), s.says.concat())
             }
             put => panic!("{put:?}"),
         })
         .next()
     };
-    let thing = |turn| Thing { model: "signpost".into(), turn: Some(turn), size: None };
+    let thing = |turn| Thing { model: "signpost".into(), turn: Some(turn), ..Thing::default() };
     let says = |paces: i32| format!("To the dungeon: {paces} paces.");
-    assert_eq!(post([0, 0], Some([7000, 0])), Some((thing(90), 20, says(100))));
-    assert_eq!(post([500, 100], Some([500, -13900])), Some((thing(0), 20, says(200))));
+    assert_eq!(post([0, 0], Some([7000, 0])), Some((thing(90), true, says(100))));
+    assert_eq!(post([500, 100], Some([500, -13900])), Some((thing(0), true, says(200))));
     // Over the edge of the field, as that is nearer.
-    assert_eq!(post([20000, 0], Some([-21000, 0])), Some((thing(90), 20, says(100))));
+    assert_eq!(post([20000, 0], Some([-21000, 0])), Some((thing(90), true, says(100))));
     assert_eq!(post([0, 0], Some([1000, 1000])), None);
     assert_eq!(post([0, 0], None), None);
+}
+
+/// The example `mods/lookout`: its chest comes once a field, on its deck.
+#[test]
+fn a_lookout_has_one_chest() {
+    use piney_rules::hook::SpotEntered;
+    let mut b = book("lookout", &[]);
+    let at = Place::Field { area: AREA };
+    let arrived = Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() });
+    assert_eq!(told(&mut b, &arrived), []);
+    let [(_, Put { what: What::Spot(s), at: Spot::Ahead { .. } })] = &b.take_puts()[..] else { panic!("no lookout") };
+    assert_eq!((s.solid, &s.thing.as_ref().unwrap().model[..]), (Some(Solid::Shaped), "lookout"));
+    let foot = Point { z: Some(-30), ..Point::on(1000, 2000) };
+    b.people = vec![Met { rule: "lookout".into(), who: "lookout".into(), at: foot }];
+    let come = Hook::SpotEntered(SpotEntered { who: "lookout".into(), at: Some(at) });
+    assert_eq!(told(&mut b, &come), []);
+    let chest = Put { what: What::Chest { item: None, trapped: false }, at: Spot::At(Point { z: Some(210), ..foot }) };
+    assert_eq!(b.take_puts(), [("lookout".to_string(), chest)]);
+    assert_eq!((told(&mut b, &come), b.take_puts()), (vec![], vec![]));
 }
 
 /// The example `mods/woodcutter`: what is nearest goes and is remembered with
@@ -293,7 +311,7 @@ fn the_woodcutter_cuts_for_good() {
     use piney_rules::scenery::{Kind, Landmark};
     let mut b = book("woodcutter", &[]);
     let landmark =
-        |id: usize| Landmark { id, kind: Kind::Tree, at: Point { x: 2000 * id as i32, y: 0 }, model: String::new() };
+        |id: usize| Landmark { id, kind: Kind::Tree, at: Point::on(2000 * id as i32, 0), model: String::new() };
     let come = |b: &mut Book, at| {
         b.nowhere();
         b.scenery = (0..6).map(landmark).collect();
@@ -301,7 +319,7 @@ fn the_woodcutter_cuts_for_good() {
         told(b, &Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() }));
     };
     let cut = |b: &mut Book, x| {
-        b.stands = vec![Stand { member: 0, at: Point { x, y: 150 } }];
+        b.stands = vec![Stand { member: 0, at: Point::on(x, 150) }];
         let press = Button::Square;
         told(b, &Hook::Chord(Chord { hold: Button::L2, press, on: None, party: Vec::new() }))
     };
@@ -353,7 +371,7 @@ fn scenery_is_asked_for() {
         on.apply_line(l).unwrap();
     }
     b.configure(&on);
-    let landmark = |id, kind, x| Landmark { id, kind, at: Point { x, y: 0 }, model: "fld+MDL_tree".into() };
+    let landmark = |id, kind, x| Landmark { id, kind, at: Point::on(x, 0), model: "fld+MDL_tree".into() };
     b.scenery = [landmark(3, Kind::Tree, 100), landmark(4, Kind::Sub, 47_980), landmark(5, Kind::Key, 900)].into();
     assert_eq!(told(&mut b, &entered()), []);
     let near = json!([

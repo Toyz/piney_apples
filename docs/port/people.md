@@ -3,7 +3,7 @@ title: People of a mod's own
 status: solid
 volumes: all
 covers: piney_rules::put (Person, Errand, Met), piney_rules::menu (Speech), the actions Put of a person and Send, piney_rules::Book (take_puts, take_sent, people), piney_mods::placing (person, walk, run, send_away), piney_mods::menus (say), piney_world::world::people, World::put_person, World::rules_people, AreaMode::meet, mods/scout
-worklog: 813, 819, 831
+worklog: 813, 819, 831, 851
 ---
 
 # People of a mod's own
@@ -30,7 +30,7 @@ end
 ```
 
 `put_person(person, place)` may be called at any hook. They appear on the next frame of
-play, looking at Kite. A place is `{ x, y }` or `{ ahead, aside }`, as for a chest
+play, looking at Kite. A place is `{ x, y }`, `{ x, y, z }` or `{ ahead, aside }`, as for a chest
 ([encounters.md](encounters.md#putting-something-there)).
 
 | field | when left out |
@@ -126,7 +126,7 @@ merchant or a townsman can say something of the mod's instead.
 | `run_to(who, place)` | the same, running |
 | `send_away(who)` | they leave, as through the Chaos Gate, and are gone |
 
-`position("scout")` is where they are, `{ x, y }`, and nothing where they are not; for the
+`position("scout")` is where they are, `{ x, y, z }`, and nothing where they are not; for the
 party it takes a number ([mods.md](mods.md#what-a-script-can-ask)). So a script can see
 that they have come somewhere. Spoken to on their way they
 stop, and go on only when they are sent again.

@@ -46,7 +46,12 @@ enum Named {
 #[serde(untagged)]
 enum From {
     With(String),
-    At { x: Near, y: Near },
+    At {
+        x: Near,
+        y: Near,
+        #[serde(default)]
+        z: Option<Near>,
+    },
 }
 
 fn as_it_is() -> Near {
@@ -86,7 +91,7 @@ pub(crate) fn play_sound(given: Value) -> Result<Action, Error> {
     };
     let from = at.map(|at| match at {
         From::With(who) => Origin::With(who),
-        From::At { x, y } => Origin::At(Point { x: x.0, y: y.0 }),
+        From::At { x, y, z } => Origin::At(Point { x: x.0, y: y.0, z: z.map(|z| z.0) }),
     });
     let (volume, reach) = (volume.0.clamp(0, 200), reach.0.max(1));
     Ok(Action::PlaySound(Sound { what, volume, from, reach, loops, voice }))
@@ -130,8 +135,10 @@ mod tests {
             play_sound(given).unwrap()
         };
         let far = Sound { volume: 50, reach: 800, loops: true, ..bell };
-        let at = Some(Origin::At(Point { x: 10, y: -4 }));
-        assert_eq!(from(json!({ "x": 10.4, "y": -4 })), Action::PlaySound(Sound { from: at, ..far.clone() }));
+        for (z, at) in [(json!(null), Point::on(10, -4)), (json!(300), Point { z: Some(300), ..Point::on(10, -4) })] {
+            let sound = Sound { from: Some(Origin::At(at)), ..far.clone() };
+            assert_eq!(from(json!({ "x": 10.4, "y": -4, "z": z })), Action::PlaySound(sound));
+        }
         let with = Some(Origin::With("rena".into()));
         assert_eq!(from(json!("rena")), Action::PlaySound(Sound { from: with, ..far.clone() }));
         let voice = Action::PlaySound(Sound { voice: true, loops: false, volume: 100, reach: 3000, ..far });

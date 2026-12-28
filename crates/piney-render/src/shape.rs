@@ -317,7 +317,7 @@ pub fn shape_of(file: &File, model: u32) -> Option<glb::Shape> {
         models = file.models.keys().copied().filter(on).collect();
         models.sort_unstable();
     }
-    let mut shape = shaped(file, &models, nodes, bones);
+    let mut shape = shaped(file, &models, nodes, bones, feet(bones));
     // What the game changes a body to, green for a Kite in red: none of its
     // meshes shows it.
     let others = if bones.is_empty() { Vec::new() } else { crate::pictures_of(&file.ccs).unwrap_or_default() };
@@ -330,6 +330,15 @@ pub fn shape_of(file: &File, model: u32) -> Option<glb::Shape> {
 }
 
 impl Figure {
+    /// A figure of the disc's models as a shape: as it stands by itself
+    /// ([`crate::ModelDraw::alone`]).
+    pub fn by_itself(&self) -> Option<glb::Shape> {
+        let bones = self.moved(Mat4::IDENTITY, |_| None, &self.alone());
+        let (objects, models) = self.hung()?;
+        let shape = shaped(self.file(), &models, &objects, &bones, 0.0);
+        (!shape.meshes.is_empty()).then_some(shape)
+    }
+
     /// A figure of the disc's models as a shape: at rest as the body of
     /// `like`, a file of the game's, and so to be drawn in its place as this
     /// is; its pictures called as those of the game's they stand for.
@@ -339,7 +348,7 @@ impl Figure {
         let bones = self.moved(Mat4::IDENTITY, |k| rest.get(k).copied(), &fit);
         let file = self.file();
         let (objects, models) = self.hung()?;
-        let mut shape = shaped(file, &models, &objects, &bones);
+        let mut shape = shaped(file, &models, &objects, &bones, feet(&bones));
         for (name, texture) in self.others(&shape) {
             let (width, height, levels) = file.levels(texture, file.texture(texture)?.clut, false)?;
             let mut rgba = levels.into_iter().next()?;
@@ -351,14 +360,27 @@ impl Figure {
     }
 }
 
+/// The triangles of `shape` in the game's units and axes, each with the name
+/// of its material.
+pub fn triangles(shape: &glb::Shape) -> impl Iterator<Item = ([Vec3; 3], &str)> {
+    let to_game = upright().transpose() * METRE;
+    shape.meshes.iter().flat_map(move |m| {
+        let of = m.material.and_then(|of| shape.materials.get(of)).map_or("", |of| &of.name[..]);
+        let place = move |i: u32| Some(to_game * m.vertices.get(i as usize)?.place);
+        m.triangles.iter().filter_map(move |&[a, b, c]| Some(([place(a)?, place(b)?, place(c)?], of)))
+    })
+}
+
+/// Where the feet of a body with `bones` are: on the ground, where a program
+/// shows it.
+fn feet(bones: &[Mat4]) -> f32 {
+    bones.iter().map(|m| m.w_axis.z).reduce(f32::min).unwrap_or(0.0)
+}
+
 /// `models` of `file` as a shape on the objects `nodes`, whose `bones` stand
-/// so; or as they are, on none.
-fn shaped(file: &File, models: &[u32], nodes: &[u32], bones: &[Mat4]) -> glb::Shape {
-    let to_shape = Mat4::from_mat3(upright() / METRE);
-    // Where a body at rest is on the ground is where a program shows it.
-    let least = |m: &Mat4| m.w_axis.z;
-    let feet = bones.iter().map(least).reduce(f32::min).unwrap_or(0.0);
-    let to_shape = to_shape * Mat4::from_translation(Vec3::NEG_Z * feet);
+/// so; or as they are, on none. What is `low` high is on its ground.
+fn shaped(file: &File, models: &[u32], nodes: &[u32], bones: &[Mat4], low: f32) -> glb::Shape {
+    let to_shape = Mat4::from_mat3(upright() / METRE) * Mat4::from_translation(Vec3::NEG_Z * low);
     let mut shape = glb::Shape::default();
     for (i, rest) in bones.iter().enumerate() {
         let turn = Quat::from_mat3(&upright()) * turn_of(*rest) * Quat::from_mat3(&along());

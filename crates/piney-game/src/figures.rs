@@ -2,19 +2,23 @@
 //! is on the player's own disc as the renderer first draws each.
 
 use std::collections::BTreeMap;
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
+use piney_data::keyed::Source;
 use piney_data::save::SaveData;
 use piney_data::scene::Scene;
 use piney_data::volume::Volume;
 use piney_mods::{Models, Picture, Recipe, Shape};
 use piney_render::assets::File;
 use piney_render::{Figure, Figures, Likeness, Places};
+use piney_rules::ground::Ground;
 use piney_rules::hook::{Draw, Stage};
 use piney_rules::{Action, Book, Config, Hook, Look};
+use piney_world::shape::Face;
 
 use crate::settings::Display;
 
@@ -22,9 +26,10 @@ use crate::settings::Display;
 const FIRST_FRAME: usize = 1 << 20;
 
 /// The disc the shapes are read from.
-struct Disc {
-    iso: PathBuf,
-    archive: Arc<Archive>,
+struct Disc<A> {
+    /// None where only the members of `DATA.BIN` are at hand.
+    iso: Option<PathBuf>,
+    archive: A,
     volume: Volume,
 }
 
@@ -41,7 +46,7 @@ pub(crate) fn figures(screen: &Display, waits: bool, iso: &Path, archive: &Arc<A
 
 /// `models` in place of those of the game on the disc at `iso`.
 pub(crate) fn of(models: Models, waits: bool, iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Figures {
-    Disc { iso: iso.to_path_buf(), archive: archive.clone(), volume }.figures(models, waits)
+    Disc { iso: Some(iso.to_path_buf()), archive: archive.clone(), volume }.figures(models, waits)
 }
 
 /// The finer models of the disc at `iso` that the program's own mods draw in
@@ -55,7 +60,7 @@ pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(
     rules.configure(&Config { on, ..Config::default() });
     let hook = Hook::Draw(Draw { stage: Stage::Area });
     let looks = rules.hook(volume, &hook, &mut SaveData::new());
-    let disc = Disc { iso: iso.to_path_buf(), archive: archive.clone(), volume };
+    let disc = Disc { iso: Some(iso.to_path_buf()), archive: archive.clone(), volume };
     let shape = |body: &str, name: &str| {
         let figure = disc.figure(&models, name)?;
         figure.shape(&disc.file(body)?).ok_or_else(|| format!("it is not on the bones of {body}"))
@@ -68,7 +73,37 @@ pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(
     finer.collect()
 }
 
-impl Disc {
+/// What of the model the mods call `name` is solid.
+pub(crate) fn faces(name: &str, from: &Source) -> Result<Vec<Face>, String> {
+    let mods = piney_mods::shipped().iter().chain(piney_mods::loaded());
+    let recipe = mods.rev().find_map(|m| m.models.get_key_value(name));
+    let (name, recipe) = recipe.ok_or("no mod has it")?;
+    faces_of(name, recipe, from)
+}
+
+/// What of `recipe`, called `name`, is solid.
+pub(crate) fn faces_of(name: &str, recipe: &Recipe, from: &Source) -> Result<Vec<Face>, String> {
+    let shape = match &recipe.shape {
+        Shape::Own(path) => read_shape(path)?,
+        Shape::Disc { .. } => {
+            let disc = Disc { iso: from.disc.map(Path::to_path_buf), archive: from.archive, volume: from.volume };
+            // How it looks is nothing to this.
+            let bare = Recipe { pictures: BTreeMap::new(), ..recipe.clone() };
+            let figure = disc.figure(&[(name.to_string(), bare)].into(), name)?;
+            figure.by_itself().ok_or("it draws nothing")?
+        }
+    };
+    let ground = |of: &str| recipe.ground.get(of).copied().unwrap_or_else(|| Ground::named(of));
+    Ok(piney_render::triangles(&shape).filter_map(|(at, of)| Some(Face { at, ground: ground(of)? })).collect())
+}
+
+fn read_shape(path: &Path) -> Result<piney_glb::Shape, String> {
+    let fault = |e: String| format!("{}: {e}", path.display());
+    let bytes = std::fs::read(path).map_err(|e| fault(e.to_string()))?;
+    piney_glb::read(&bytes).map_err(|e| fault(e.to_string()))
+}
+
+impl Disc<Arc<Archive>> {
     fn figures(self, models: Models, waits: bool) -> Figures {
         let names = Arc::new(models.iter().filter(|(_, r)| r.on.is_empty()).map(|(name, _)| name.clone()).collect());
         let mut beside: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -81,9 +116,11 @@ impl Disc {
         };
         Figures { names, beside: Arc::new(beside), make: Some(Arc::new(make)), waits }
     }
+}
 
+impl<A: Deref<Target = Archive>> Disc<A> {
     fn figure(&self, models: &Models, name: &str) -> Result<Figure, String> {
-        let Recipe { shape, pictures, on: _ } = models.get(name).ok_or("no mod has it")?;
+        let Recipe { shape, pictures, .. } = models.get(name).ok_or("no mod has it")?;
         let (file, models) = match shape {
             Shape::Disc { file, models } => (file, models),
             Shape::Own(path) => return made(name, path, pictures),
@@ -106,7 +143,8 @@ impl Disc {
     }
 
     fn scene_file(&self, name: &str, most: Option<usize>) -> Result<Vec<u8>, String> {
-        let mut iso = crate::open_disc(&self.iso).map_err(|e| e.to_string())?;
+        let iso = self.iso.as_ref().ok_or("it is in no file a solid thing can be of")?;
+        let mut iso = crate::open_disc(iso).map_err(|e| e.to_string())?;
         piney_stream::load::by_name(&mut iso, self.volume, name, most).map_err(|e| e.to_string())
     }
 
@@ -134,8 +172,7 @@ impl Disc {
 
 /// The figure `name` of a mod's own model at `path`.
 fn made(name: &str, path: &Path, pictures: &BTreeMap<String, Picture>) -> Result<Figure, String> {
-    let read = |path: &Path| std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()));
-    let mut shape = piney_glb::read(&read(path)?).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut shape = read_shape(path)?;
     let mut alike = Vec::new();
     for (of, picture) in pictures {
         let picture = match picture {
@@ -146,7 +183,7 @@ fn made(name: &str, path: &Path, pictures: &BTreeMap<String, Picture>) -> Result
                 shape.pictures.push(piney_glb::Picture {
                     name: name.clone(),
                     kind: piney_glb::Kind::Png,
-                    data: read(path)?,
+                    data: std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?,
                 });
                 name
             }

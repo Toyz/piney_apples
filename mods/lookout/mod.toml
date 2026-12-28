@@ -1,0 +1,11 @@
+api = 1
+name = "Lookouts"
+version = "1.0"
+author = "piney apples"
+about = "A wooden lookout in every field, with a stair Kite goes up and a chest at the top: a thing of a mod's own that is solid by its shape, made in Blender, none of it the game's."
+
+[[rule]]
+id = "lookout"
+name = "Lookouts"
+about = "a wooden lookout stands in every field, with a chest at the top of its stair"
+script = "lookout.lua"

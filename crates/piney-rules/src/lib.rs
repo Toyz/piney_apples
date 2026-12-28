@@ -17,6 +17,7 @@ mod book;
 pub mod bundled;
 mod character;
 mod error;
+pub mod ground;
 pub mod happened;
 pub mod harm;
 pub mod haven;

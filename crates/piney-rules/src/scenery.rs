@@ -43,9 +43,9 @@ mod tests {
 
     #[test]
     fn a_field_goes_round() {
-        let tree = |id, x, y| Landmark { id, kind: Kind::Tree, at: Point { x, y }, model: String::new() };
+        let tree = |id, x, y| Landmark { id, kind: Kind::Tree, at: Point::on(x, y), model: String::new() };
         let all = [tree(0, 1000, 0), tree(1, 47_900, 47_900), tree(2, 24_000, 24_000), tree(3, 0, 300)];
-        let ids = |x, y, within| near(&all, Point { x, y }, within).iter().map(|n| n.1.id).collect::<Vec<_>>();
+        let ids = |x, y, within| near(&all, Point::on(x, y), within).iter().map(|n| n.1.id).collect::<Vec<_>>();
         assert_eq!(ids(0, 0, 1000.0), [1, 3, 0]);
         assert_eq!(ids(47_000, 47_000, 1300.0), [1]);
         assert_eq!(ids(0, 0, f64::MAX).len(), 4);

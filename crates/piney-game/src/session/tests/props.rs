@@ -3,15 +3,15 @@
 //! and gone; and the example mod of one.
 //! `PINEY_SHOTS=DIR` keeps the pictures.
 
-use std::path::Path;
-
 use piney_event::host::PcCommand;
 use piney_input::Buttons;
 use piney_mods::{Models, Recipe, Shape};
 use piney_render::{Cmd, Figures, Frame};
 use piney_rules::Point;
+use piney_rules::ground::Ground;
 use piney_rules::hook::Target;
-use piney_rules::put::{Likeness, Person, Put, Site, Spot, Thing, What};
+use piney_rules::put::{Likeness, Person, Put, Site, Solid, Spot, Thing, What};
+use piney_world::shape::Face;
 
 use super::foe_habits::{ask, drill};
 use super::no_cheese as nc;
@@ -30,16 +30,19 @@ const BLADE: &str = "blade";
 const KITE: f32 = 72.5;
 
 fn models_of_mods(s: &Session) -> Figures {
-    let post = Shape::Own(Path::new(crate::test_mods::EXAMPLES).join("signposts/models/signpost.glb"));
+    let post = crate::test_mods::shape("signpost");
     let blade = Shape::Disc { file: "cwdhsw02".into(), models: vec!["MDL_cwdhsw02l".into()] };
-    let of = |shape| Recipe { shape, pictures: [].into(), on: Vec::new() };
-    let models: Models = [(POST.to_string(), of(post)), (BLADE.to_string(), of(blade))].into();
+    let of = |shape| Recipe::of(shape);
+    let lookout = crate::test_mods::shape("lookout");
+    let models = [(POST.to_string(), of(post)), (BLADE.to_string(), of(blade)), ("lookout".to_string(), of(lookout))];
+    let models: Models = models.into();
     crate::figures::of(models, true, &s.env.iso, &s.env.archive, s.env.volume)
 }
 
 fn stands(who: &str, name: &str, model: &str, solid: i32, [by, aside]: [i32; 2]) -> Put {
     let size = (model == BLADE).then_some(300);
-    let thing = Some(Thing { model: model.into(), turn: None, size });
+    let thing = Some(Thing { model: model.into(), size, ..Thing::default() });
+    let solid = (solid > 0).then_some(Solid::Round(solid));
     let what = What::Spot(Site { who: who.into(), name: name.into(), solid, thing, ..Site::default() });
     Put { what, at: Spot::Ahead { by, aside } }
 }
@@ -62,10 +65,15 @@ fn pointed_at(s: &Session) -> bool {
     id.is_some_and(|id| matches!(nc::world(s).rules_target(id), Target::Spot { who, .. } if who == "post"))
 }
 
+/// From one place to another, the shorter way: a field goes round.
+fn round(d: f32) -> f32 {
+    (d + 24000.0).rem_euclid(48000.0) - 24000.0
+}
+
 /// How far Kite is from `p`.
 fn off(s: &Session, p: Point) -> f32 {
     let kite = nc::world(s).player().pos().map(f32::from_bits);
-    (kite[0] - p.x as f32).hypot(kite[1] - p.y as f32)
+    round(kite[0] - p.x as f32).hypot(round(kite[1] - p.y as f32))
 }
 
 /// How near Kite comes to `p`, who walks on for `n` frames.
@@ -124,6 +132,158 @@ fn a_thing_stands_where_it_is_put() {
     }
 }
 
+/// Steps of 20 to a deck 120 high with a wall behind it, going up the way one
+/// comes who has them before him; and another thing by its own name.
+const STEPS: &str = "steps";
+const DECK: f32 = 120.0;
+const STEP: f32 = 20.0;
+const WIDE: f32 = 200.0;
+const WALL: f32 = 480.0;
+
+fn solid_of(name: &str, from: &piney_data::keyed::Source) -> Result<Vec<Face>, String> {
+    if name != STEPS {
+        return crate::figures::faces_of(name, &Recipe::of(crate::test_mods::shape(name)), from);
+    }
+    let side = |a: [f32; 2], b: [f32; 2]| {
+        let v = |x: f32, [y, z]: [f32; 2]| glam::vec3(x, y, z);
+        let [p, q, r, s] = [v(-WIDE, a), v(WIDE, a), v(WIDE, b), v(-WIDE, b)];
+        [[p, q, r], [p, r, s]].map(|at| Face { at, ground: Ground::named("Wood").unwrap() })
+    };
+    let steps = (0..(DECK / STEP) as i32).map(|i| [i as f32 * 30.0, i as f32 * STEP]);
+    let steps = steps.flat_map(|[y, z]| {
+        let far = if z + STEP < DECK { y + 30.0 } else { WALL };
+        [side([y, z], [y, z + STEP]), side([y, z + STEP], [far, z + STEP])]
+    });
+    Ok(steps.chain([side([WALL, DECK], [WALL, 400.0])]).flatten().collect())
+}
+
+pub(super) fn read_solid() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| piney_world::shape::read_by(solid_of));
+}
+
+fn height(s: &Session) -> f32 {
+    f32::from_bits(nc::world(s).player().pos()[2])
+}
+
+/// What is solid by its shape has steps to go up and a wall that holds, is the
+/// same after a save state, and goes with its rule.
+#[test]
+fn one_goes_up_the_steps_of_a_thing() {
+    read_solid();
+    for volume in Volume::PLAYED {
+        let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
+        let (called, mut pad) = (volume.dir(), Pad::default());
+        drill(&mut s);
+        area15::wait(&mut s, 150);
+        let ground = height(&s);
+        let thing = Some(Thing { model: STEPS.into(), unseen: true, ..Thing::default() });
+        let what = What::Spot(Site { who: STEPS.into(), solid: Some(Solid::Shaped), thing, ..Site::default() });
+        ask(&mut s, &vec![Put { what, at: Spot::Ahead { by: 200, aside: 0 } }]);
+        until(&mut s, &mut pad, "no steps", |s| at(s, STEPS).is_some());
+        let steps = at(&s, STEPS).unwrap();
+        let mut way: Vec<[f32; 2]> = Vec::new();
+        for _ in 0..90 {
+            let frame = area15::hold_frame(&mut s, 128, 0, 1);
+            assert_eq!(things(&frame), [""; 0], "{called}: it is seen");
+            way.push([off(&s, steps), height(&s) - ground]);
+        }
+        let last = *way.last().unwrap();
+        println!("{called}: he comes to {last:?}");
+        assert!((last[1] - DECK).abs() < 1.0, "{called}: {way:?}");
+        assert!((WALL - KITE - 5.0..WALL - 40.0).contains(&last[0]), "{called}: {way:?}");
+        assert!(way.iter().any(|[_, z]| (1.0..DECK - 1.0).contains(z)), "{called}: {way:?}");
+        let on = match nc::world(&s).player() {
+            piney_world::world::Kite::Built(kite) => kite.spc.hit_attribute,
+            piney_world::world::Kite::Starting { .. } => 0,
+        };
+        assert_eq!(on & 0x00f0_f0f0, 0x0070_c0e0, "{called}: on wood");
+
+        let iso = s.env.iso.clone();
+        let mut s = nc::through_a_state_file(&iso, s, &format!("steps-{called}"));
+        drill(&mut s);
+        area15::hold_frame(&mut s, 128, 128, 5);
+        assert!((height(&s) - ground - DECK).abs() < 1.0, "{called}: after a state");
+        s.console("rule drill off");
+        area15::hold_frame(&mut s, 128, 128, 30);
+        assert_eq!((height(&s), at(&s, STEPS)), (ground, None), "{called}: after its rule");
+    }
+}
+
+/// Kite walks to `to` for at most `n` frames, whichever way the camera looks:
+/// the stick turns by what his last step was off by.
+fn walk_to(s: &mut Session, to: [f32; 2], n: u32) {
+    use std::f32::consts::{PI, TAU};
+    let here = |s: &Session| nc::world(s).player().pos().map(f32::from_bits);
+    let mut stick = 0.0_f32;
+    for _ in 0..n {
+        let [x, y, ..] = here(s);
+        let [far, up] = [to[0] - x, to[1] - y].map(round);
+        if far.hypot(up) < 40.0 {
+            break;
+        }
+        let [lx, ly] = [128.0 + 127.0 * stick.sin(), 128.0 - 127.0 * stick.cos()].map(|v| v as u8);
+        area15::hold_frame(s, lx, ly, 1);
+        let now = here(s);
+        let step = [now[0] - x, now[1] - y].map(round);
+        if step[0].hypot(step[1]) > 1.0 {
+            let off = far.atan2(up) - step[0].atan2(step[1]);
+            stick += 0.3 * ((off + PI).rem_euclid(TAU) - PI);
+        }
+    }
+}
+
+/// The example mod `mods/lookout`, played: Kite goes round to its stair and up
+/// to the chest on its deck, and its rails keep him there.
+#[test]
+fn a_lookout_is_climbed() {
+    read_solid();
+    crate::test_mods::load();
+    let Some((mut s, _)) = new_game_in_field("infection") else { return };
+    let mut pad = Pad::default();
+    until(&mut s, &mut pad, "not in play", plays);
+    s.console("rule lookout on");
+    s.console("god");
+    let piney_rules::hook::Place::Field { area } = nc::world(&s).rules_place().expect("a place") else {
+        panic!("no field")
+    };
+    let [a, b, c] = area.words;
+    assert!(s.console_line(&format!("gate {} {b} {c}", a + 1)).starts_with("to "));
+    until(&mut s, &mut pad, "no lookout", |s| at(s, "lookout").is_some());
+    let tower = at(&s, "lookout").unwrap();
+    let low = tower.z.expect("how high it stands") as f32;
+    let person = nc::world(&s).people().find(|p| p.who == "lookout").expect("the lookout");
+    let turn = f32::from_bits(person.pc.core.ch.dirc[2]);
+    let front = |by: f32| [tower.x as f32 + by * turn.sin(), tower.y as f32 - by * turn.cos()];
+    let figures = models_of_mods(&s);
+    let frame = area15::hold_frame(&mut s, 128, 128, 5);
+    looked_at(&mut s, &frame, &figures, "lookout-far");
+    walk_to(&mut s, front(1300.0), 400);
+    walk_to(&mut s, front(1000.0), 40);
+    let frame = area15::hold_frame(&mut s, 128, 128, 5);
+    assert_eq!(things(&frame), ["lookout"]);
+    looked_at(&mut s, &frame, &figures, "lookout");
+    walk_to(&mut s, front(0.0), 400);
+    let up = height(&s) - low;
+    println!("on the deck he is {up} up, {} from its middle", off(&s, tower));
+    // The chest has the middle.
+    assert!((up - 240.0).abs() < 1.0 && off(&s, tower) < 130.0, "{up} up, {} from its middle", off(&s, tower));
+    let frame = area15::hold_frame(&mut s, 128, 128, 5);
+    looked_at(&mut s, &frame, &figures, "lookout-deck");
+    let on_the_deck = |t: &nc::Thing| (f32::from_bits(t.at[2]) - low - 240.0).abs() < 1.0;
+    let chest = nc::things(&s).iter().filter(|t| on_the_deck(t)).count();
+    assert_eq!(chest, 1, "the chest on the deck");
+
+    // Over the rail nobody goes, be it at the back or at a side.
+    s.console("kill");
+    let aside = |by: f32| [tower.x as f32 + by * turn.cos(), tower.y as f32 + by * turn.sin()];
+    for to in [aside(-500.0), aside(500.0)] {
+        walk_to(&mut s, to, 90);
+        println!("at its rail he is {} from its middle", off(&s, tower));
+        assert!((height(&s) - low - 240.0).abs() < 1.0, "{} up at its rail", height(&s) - low);
+    }
+}
+
 /// The example mod `mods/signposts`, played: who comes into a field finds one
 /// that is turned to the dungeon.
 #[test]
@@ -141,8 +301,8 @@ fn a_signpost_shows_the_way() {
     until(&mut s, &mut pad, "no signpost", |s| at(s, "post").is_some());
     let dungeon = nc::world(&s).state().rules.entrance.expect("the dungeon");
     let post = at(&s, "post").unwrap();
-    let round = |d: i32| (d as f32 + 24000.0).rem_euclid(48000.0) - 24000.0;
-    let way = round(dungeon.x - post.x).atan2(-round(dungeon.y - post.y)).to_degrees();
+    let [x, y] = [dungeon.x - post.x, dungeon.y - post.y].map(|d| round(d as f32));
+    let way = x.atan2(-y).to_degrees();
     let person = nc::world(&s).people().find(|p| p.who == "post").expect("the post");
     let turn = f32::from_bits(person.pc.core.ch.dirc[2]).to_degrees();
     let apart = (turn - way + 180.0).rem_euclid(360.0) - 180.0;
@@ -160,30 +320,41 @@ fn a_signpost_shows_the_way() {
 }
 
 /// A field goes round: what stands past its one edge is before the eyes of who
-/// comes to its other, a thing and a person alike.
+/// comes to its other, a thing and a person alike, and in his way.
 #[test]
 fn they_are_seen_over_the_edge() {
     let Some((mut s, _)) = new_game_in_field("infection") else { return };
     let mut pad = Pad::default();
     until(&mut s, &mut pad, "not in play", plays);
     drill(&mut s);
+    let figures = models_of_mods(&s);
+    // He looks down the map, along -y, and stands close to that edge.
     let bounds = nc::world(&s).area().core().hits.bounds.expect("a field's bounds").map(f32::from_bits);
     let kite = nc::world(&s).player().pos().map(f32::from_bits);
-    let [x, y, z] = [bounds[2] - 150.0, kite[1], kite[2]].map(|v| (v / 10.0) as i16);
+    let [x, y, z] = [kite[0], bounds[1] + 150.0, kite[2]].map(|v| (v / 10.0) as i16);
     nc::world_mut(&mut s).pc_command(PcCommand::Put { pc: 0, x, y, z });
     down(&mut s, &mut pad, Buttons::NONE, 5);
-    let over = |by: f32| Spot::At(Point { x: (bounds[0] + by) as i32, y: kite[1] as i32 });
+    let over = |aside: i32| Spot::At(Point::on(kite[0] as i32 + aside, bounds[3] as i32 - 250));
     let who = Person { who: "one".into(), look: Likeness::Member(15), ..Person::default() };
-    let thing = Put { at: over(200.0), ..stands("post", "", POST, 0, [0, 0]) };
-    ask(&mut s, &vec![thing, Put { what: What::Person(who), at: over(300.0) }]);
+    let thing = Put { at: over(0), ..stands("post", "", POST, 90, [0, 0]) };
+    ask(&mut s, &vec![thing, Put { what: What::Person(who), at: over(160) }]);
     until(&mut s, &mut pad, "they do not come", |s| nc::world(s).state().rules.people.len() == 2);
     let frame = area15::hold_frame(&mut s, 128, 128, 5);
-    let far = |of: &dyn Fn(&piney_render::ModelDraw) -> bool| {
+    looked_at(&mut s, &frame, &figures, "props-over-the-edge");
+    // How far aside in the picture, and how deep.
+    let place = |of: &dyn Fn(&piney_render::ModelDraw) -> bool| {
         let model = frame.cmds.iter().find_map(|c| if let Cmd::Model(m) = c { of(m).then_some(m) } else { None });
-        // How deep in the picture, before or behind the eye.
-        model.map(|m| m.nodes.first().unwrap_or(&m.to_screen)[3][3].abs())
+        let [x, _, _, w] = model.map(|m| m.nodes.first().unwrap_or(&m.to_screen)[3]).expect("it is drawn");
+        [x / w, w]
     };
-    let [post, one] = [far(&|m| m.alone().is_some()), far(&|m| m.file == "chb1body")];
-    println!("the post {post:?} deep, the person {one:?}");
-    assert!(post.is_some_and(|w| w < 3000.0) && one.is_some_and(|w| w < 3000.0), "{post:?} and {one:?}");
+    let [post, one] = [place(&|m| m.alone().is_some()), place(&|m| m.file == "chb1body")];
+    println!("the post {post:?}, the person {one:?}");
+    assert!([post, one].iter().all(|[_, w]| (1.0..3000.0).contains(w)), "{post:?} and {one:?}");
+    assert!((post[0] - one[0]).abs() < 200.0, "{post:?} and {one:?}");
+
+    // Told of, they are on the map; and nobody walks through the post.
+    let there = at(&s, "post").unwrap();
+    assert_eq!([there.x, there.y], [kite[0] as i32, bounds[3] as i32 - 250]);
+    let near = nearest(&mut s, there, 40);
+    assert!((near - 90.0 - KITE).abs() < 10.0, "{near} from its middle");
 }

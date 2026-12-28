@@ -98,7 +98,7 @@ mod tests {
     fn the_events_make_the_hooks_listed() {
         let (foe, item) = (Raised::Boss(3), Item { category: 13, id: 2 });
         let (rule, who) = (Some("hunt".to_string()), Some("old".to_string()));
-        let pos = Some(Point { x: 5, y: -8 });
+        let pos = Some(Point::on(5, -8));
         let known = Foe { boss: true, row: 2, rule: rule.clone(), who: who.clone(), pos };
         let events = [
             Event::FightBegan,

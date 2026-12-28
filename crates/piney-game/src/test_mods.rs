@@ -65,6 +65,13 @@ const WILD_SETTING: &str = "[[rule.setting]]\nname = \"row\"\nlabel = \"row\"\nh
 /// The example mods, where they are kept.
 pub(crate) const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods");
 
+/// The model `name` of one of the examples.
+pub(crate) fn shape(name: &str) -> piney_mods::Shape {
+    let file = format!("models/{name}.glb");
+    let mods = std::fs::read_dir(EXAMPLES).unwrap().map(|e| e.unwrap().path().join(&file));
+    piney_mods::Shape::Own(mods.into_iter().find(|path| path.exists()).unwrap_or_else(|| panic!("no {file}")))
+}
+
 pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {

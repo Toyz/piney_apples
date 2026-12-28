@@ -189,7 +189,7 @@ fn the_scarecrow_asks_riddles() {
 
     // From the mod itself: the tests' copy of it is gone by now.
     let shape = Shape::Own(Path::new(crate::test_mods::EXAMPLES).join("scarecrow/models/scarecrow.glb"));
-    let recipe = Recipe { shape, pictures: [].into(), on: Vec::new() };
+    let recipe = Recipe::of(shape);
     let models = [("scarecrow".to_string(), recipe)].into();
     let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, s.env.volume);
     // Ahead of them as they arrive, and so in the picture.
