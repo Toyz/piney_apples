@@ -3,7 +3,7 @@
 //! as it is, in the middle of a wider buffer: every coordinate moves right by
 //! the margin, and only what covers the whole picture grows.
 
-use crate::{Cmd, Depth, Frame, Mat4, ModelDraw, Prim, SCREEN_WIDTH, Scissor, TexRef, TexState, Vertex};
+use crate::{CUT_ALL, Cmd, Depth, Frame, Mat4, ModelDraw, Prim, SCREEN_WIDTH, Scissor, TexRef, TexState, Vertex};
 
 /// How wide a margin may be: 21:9 and a little more.
 pub const MAX_MARGIN: u16 = 208;
@@ -108,7 +108,7 @@ impl Widen {
         // VU1 drops a triangle with a corner outside its space, which leaves
         // holes by the edges of the 512 columns and more past them: here it
         // is cut instead.
-        m.div_z = f32::MAX;
+        m.div_z = CUT_ALL;
     }
 
     /// x / w moved right by the margin, for a matrix of columns.

@@ -11,6 +11,8 @@ use piney_data::field::ee;
 use piney_data::keyed::{Disc, Keyed, Source};
 use std::collections::BTreeMap;
 
+use crate::near::Edge;
+
 /// One frame for the GS.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
@@ -669,6 +671,8 @@ pub type Mat4 = [[f32; 4]; 4];
 /// `view.divZ` as `ccLayer::Init` sets it (`ccSetStreamDemoThread` sets it
 /// again): see [`ModelDraw::div_z`].
 pub const DIV_Z: f32 = 1000.0;
+/// Not the game's: a [`ModelDraw::div_z`] with which every triangle is cut.
+pub const CUT_ALL: f32 = f32::MAX;
 
 /// VU1 writes a model vertex's XYZ with `ftoi4` after the divide by w
 /// (`docs/engine/render.md`): its GS Z is 16 times `z / w`, on the same
@@ -726,14 +730,12 @@ pub struct ModelDraw {
     /// file and their weights, blended into the rigid positions
     /// (`piney_data::model::Model::morph`). Empty: none.
     pub morph: Vec<(u32, f32)>,
-    /// VU1 rejects a triangle when any of its vertices falls outside the GS
-    /// primitive space (0..4095 before the offset) or the view's w range;
-    /// the renderer should drop those triangles whole rather than clip them.
+    /// VU1's lit, bone and skin programs draw it: they drop a triangle that
+    /// is not wholly in view ([`ModelDraw::edge`]).
     pub reject_outside: bool,
     /// The view's `divZ` (+0x25c, [`DIV_Z`] unless a stream's task set
-    /// another): the unlit rigid program cuts a triangle that is not wholly
-    /// inside at the near plane when its last vertex is nearer than this,
-    /// and drops it otherwise.
+    /// another), by which the unlit rigid program cuts such a triangle or
+    /// drops it ([`near::Edge::Nearer`](crate::near::Edge::Nearer)).
     pub div_z: f32,
     /// Vertex data the EE rewrote in the model's own packets before this
     /// draw; None: the model as the file has it.
@@ -749,6 +751,15 @@ pub struct ModelDraw {
 }
 
 impl ModelDraw {
+    /// What becomes of a triangle of it that is not wholly in view.
+    pub fn edge(&self) -> Edge {
+        match self.div_z {
+            _ if self.reject_outside => Edge::Drop,
+            CUT_ALL => Edge::Cut,
+            div_z => Edge::Nearer(div_z),
+        }
+    }
+
     /// The figure that is drawn by itself, and for no model of the game's:
     /// what stands about of a mod's own.
     pub fn alone(&self) -> Option<&str> {

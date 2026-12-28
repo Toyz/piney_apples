@@ -24,7 +24,7 @@ pub struct Params(pub u32);
 impl Params {
     /// PRIM.FGE: the fog stage runs.
     pub const FOG: u32 = 1 << 18;
-    /// F from `VOut.fog_f`, interpolated.
+    /// F from `VOut.fog_f`, which is times w.
     pub const DEPTH_FOG: u32 = 1 << 20;
     /// The texel at `(texel & MIN) | MAX` of `VOut.region`, unfiltered.
     pub const REGION: u32 = 1 << 21;

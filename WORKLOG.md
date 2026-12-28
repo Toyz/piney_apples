@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-835 entries: audio 67, battle 216, build 81, content 21, decomp 48, disc 10, engine 97, format 25, iop 4, render 185, save 42, script 99, test 333, tooling 112, ui 195, video 21, volumes 170, world 251. 251 entries still have open questions - [listed below](#still-open).
+836 entries: audio 67, battle 216, build 81, content 21, decomp 48, disc 10, engine 97, format 25, iop 4, render 186, save 42, script 99, test 334, tooling 112, ui 195, video 21, volumes 170, world 251. 252 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -847,9 +847,11 @@ The [reference](docs/README.md) says what is true now.
 | 833 | [The finer Kite's shoes and the finer Mia's ears](worklog/0833-the-finer-kite-s-shoes-and-the-finer-mia-s-ears.md) | 2026-12-27 | render |
 | 834 | [A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) | 2026-12-27 | format, tooling, world |
 | 835 | [Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) | 2026-12-27 | world, render, script |
+| 836 | [Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) | 2026-12-27 | render, test |
 
 ## Still open
 
+- [836. Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) - why the floor of Macha's arena still speckles between the two renderers under a spell's light (3,436 pixels of one...
 - [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now
 - [834. A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) - whether players want the cut scenes' files (STREAM/*.BIN) in a version of their own as well
 - [832. The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) - what a player on Linux saw whose game ran as without a cap, whatever was set (issue 111)
@@ -1099,5 +1101,5 @@ The [reference](docs/README.md) says what is true now.
 - [286. Open questions after the triage: battle](worklog/0286-open-questions-after-the-triage-battle.md) (50 questions) - (volumes) #21: whether ccRegisterDifficultyEnemy matches on the other volumes; read on all four (#275), never run in...
 - [285. Open questions after the triage: towns, fields and dungeons](worklog/0285-open-questions-after-the-triage-towns-fields-and-dungeons.md) (53 questions) - (volumes) #206: where Mutation's and Outbreak's idolItemList44 is; neither candidate reads like Infection's.
 - [284. Open questions after the triage: the effects and the streams' effect tasks](worklog/0284-open-questions-after-the-triage-the-effects-and-the-streams.md) (50 questions) - (volumes) #280, #281: Outbreak's and Quarantine's sqrt.s in the distance fade and their one-ulp float differences...
-- [283. Open questions after the triage: the draw path](worklog/0283-open-questions-after-the-triage-the-draw-path.md) (56 questions) - #17: the DMA order of the matrix, material and model packets (docs/engine/render.md Unknown).
+- [283. Open questions after the triage: the draw path](worklog/0283-open-questions-after-the-triage-the-draw-path.md) (55 questions) - #17: the DMA order of the matrix, material and model packets (docs/engine/render.md Unknown).
 - [282. Open questions after the triage: the disc, the formats, the engine core and the tools](worklog/0282-open-questions-after-the-triage-the-disc-the-formats-the.md) (43 questions) - #4: the EE encodings the game never uses (the debug and performance-counter moves, rsqrt.s, max.s/min.s, vrnext/vrget...

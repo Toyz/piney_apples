@@ -18,6 +18,7 @@ use piney_data::archive::Archive;
 use piney_render::buffer::Growing;
 use piney_render::canvas::pixel::{Carried, PipeKey, Stage};
 use piney_render::canvas::{Call, Canvas, Shape, Step};
+use piney_render::near::Edge;
 use piney_render::{Assets, DepthFog, Figures, Frame, Gpu, GpuError, Lights, Memory, ModelDraw, PrimKind, Renderer};
 
 use meshes::{Meshes, Place, Vertex, flag};
@@ -155,7 +156,11 @@ impl<'a> Gathered<'a> {
     fn mesh(&mut self, m: &'a ModelDraw, d: &piney_render::MmatDraw, place: Place, carried: Carried) -> Geometry {
         let matrices = self.object(m);
         let lit = if m.lights.is_some() { flag::LIT } else { 0 };
-        let reject = if m.reject_outside { flag::REJECT_OUTSIDE } else { 0 };
+        let (edge, div_z) = match m.edge() {
+            Edge::Drop => (flag::REJECT_OUTSIDE, 0.0),
+            Edge::Nearer(div_z) => (0, div_z),
+            Edge::Cut => (flag::CUT, 0.0),
+        };
         self.meshes.push(MeshRecord {
             first_corner: place.first_corner,
             first_vertex: place.first_vertex,
@@ -164,13 +169,13 @@ impl<'a> Gathered<'a> {
             nodes: m.nodes.len() as u32,
             slot: place.slot,
             object: self.objects.len() as u32 - 1,
-            flags: place.flags | lit | reject,
+            flags: place.flags | lit | edge,
             params: carried.params.0,
             fog: carried.fog,
             region: carried.region,
             alpha: d.alpha,
             uv_row: d.uv_row.map(|v| f32::from(v) / 256.0),
-            div_z: m.div_z,
+            div_z,
             pad: 0.0,
         });
         Geometry::Mesh { record: self.meshes.len() as u32 - 1, vertices: place.corners }

@@ -43,6 +43,7 @@ pub mod flag {
     pub const COLOURED: u32 = 16;
     pub const WRITTEN: u32 = 32;
     pub const FINE: u32 = 64;
+    pub const CUT: u32 = 128;
 }
 
 /// Where a mesh is in the buffers.

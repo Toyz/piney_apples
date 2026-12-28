@@ -21,6 +21,7 @@ mod figure;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
+pub mod near;
 mod packs;
 mod paint;
 #[cfg(feature = "gpu")]

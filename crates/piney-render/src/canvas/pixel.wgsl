@@ -10,7 +10,10 @@ struct VOut {
     @location(1) colour: vec4<f32>,
     @location(2) @interpolate(flat) params: u32,
     @location(3) @interpolate(flat) fog: u32,
-    @location(4) @interpolate(linear) fog_f: f32,
+    // F times w. Over w again in the pixel it runs straight across the
+    // screen, as the GS has it. `@interpolate(linear)` is to do that too, and
+    // Mesa's CPU driver blackens triangles the screen's edge cuts with it.
+    @location(4) fog_f: f32,
     @location(5) @interpolate(flat) region: u32,
 };
 
@@ -131,8 +134,10 @@ fn fs(i: VOut) -> FOut {
     rgb = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
     if ((p & (1u << 18u)) != 0u) {
         // The fog stage: (Cs * F + FOGCOL * (0xff - F)) >> 8.
-        // Bit 20: each vertex's F, interpolated as the GS does.
-        let f = select(f32((i.fog >> 24u) & 255u), floor(i.fog_f), (p & (1u << 20u)) != 0u);
+        // Bit 20: each vertex's F, interpolated as the GS does; a constant one
+        // stays exact, as the alpha does.
+        let across = floor(i.fog_f * i.pos.w + 1.0 / 32.0);
+        let f = select(f32((i.fog >> 24u) & 255u), across, (p & (1u << 20u)) != 0u);
         let fc = vec3<f32>(f32(i.fog & 255u), f32((i.fog >> 8u) & 255u), f32((i.fog >> 16u) & 255u)) / 255.0;
         rgb = (rgb * f + fc * (255.0 - f)) / 256.0;
     }

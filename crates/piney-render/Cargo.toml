@@ -9,10 +9,10 @@ publish.workspace = true
 [features]
 # What draws the frames: the renderer trait, the GPU device, the canvas and the
 # window's presenter. The crates that only build frames leave it off.
-gpu = ["dep:glam", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:png", "dep:piney-glb", "dep:zune-jpeg"]
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:png", "dep:piney-glb", "dep:zune-jpeg"]
 
 [dependencies]
-glam = { workspace = true, optional = true }
+glam.workspace = true
 piney-data.workspace = true
 serde.workspace = true
 tracing.workspace = true

@@ -1625,8 +1625,8 @@ and the port matches every step.
 
 - VU1's clip at the view's `divZ` (1000; 500 after stream 5's cue 12; 2000
   and 3000 in stream 15) is modelled for the unlit rigid program's
-  triangles (cut at the near plane when the last vertex is nearer than
-  `divZ`, else dropped); no picture of a close-up was compared.
+  triangles as the program run has it ([render.md](render.md)); no picture
+  of a close-up was compared.
 - The lights' priority order is checked against the game in streams 15
   and 6 only. In streams 3, 5, 7, 8, 10, 11 and 16 it also changes which
   three lights a model gets, and those pictures are not compared.

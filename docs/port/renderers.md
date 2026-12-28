@@ -2,8 +2,8 @@
 title: The two renderers, Classic and Modern
 status: partial
 volumes: all
-covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer setting row, session::tests::two_renderers, session::tests::frame_times
-worklog: 706, 716, 717, 769, 770, 771, 775, 776, 783, 803
+covers: piney_render::Renderer, piney_render::ModelDraw::finest, piney_render::canvas (Canvas, Step, Draw, Shape, Call, Written, Textures, shadow), piney_render::canvas::pixel (Stage, PipeKey, Params, Carried, pixel.wgsl), piney_render::near (Edge), piney_render::buffer::Growing, piney-render-classic (Gs, convert), piney-render-modern (Modern, Meshes, mesh.wgsl, prim.wgsl), piney_game::render::Kind, the renderer setting row, session::tests::two_renderers, session::tests::frame_times
+worklog: 706, 716, 717, 769, 770, 771, 775, 776, 783, 803, 836
 ---
 
 # The two renderers, Classic and Modern
@@ -163,7 +163,7 @@ drawn by both:
 | | pixels off, of 229,376 |
 | --- | --- |
 | median of a scene | 0 to 18 |
-| most in any picture | 253 (0.11%, Mac Anu) |
+| most in any picture | 253 (0.11%, Mac Anu); 3,436 in one of Macha's arena, whose floor speckles under a spell's light |
 
 Two things differ, and both renderers are as right as each other in them:
 
@@ -172,11 +172,11 @@ Two things differ, and both renderers are as right as each other in them:
 - two surfaces at one depth, such as the ornaments on the towns' gates, which
   speckle in both, each in its own pattern.
 
-Mesa's CPU driver (lavapipe) adds one of its own. It interpolates `fog_f`,
-which is `@interpolate(linear)`, wrongly on some triangles the screen's edge
-cuts, and paints them black, not the same ones for both renderers. The table
-was made with `perspective` in its place. The shader keeps `linear`: that is
-how the GS interpolates F.
+The GS interpolates F, the fog's share, straight across the screen, as
+`@interpolate(linear)` does. Mesa's CPU driver (lavapipe) gets that wrong on some
+triangles the screen's edge cuts and paints them black, not the same ones for both
+renderers. So a vertex hands on F times its w, and the pixel divides by the w there:
+the same line, by the interpolation every driver has right.
 
 ## What a frame costs the CPU
 

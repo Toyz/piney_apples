@@ -62,9 +62,12 @@ const REJECT_OUTSIDE: u32 = 8u;
 const COLOURED: u32 = 16u;
 const WRITTEN: u32 = 32u;
 const FINE: u32 = 64u;
+const CUT: u32 = 128u;
 
-// The GS's primitive space, and the view's w range (convert.rs).
-const PRIM_SPACE: f32 = 4096.0;
+// The GS's primitive space, the frame in the middle of it, and the view's w
+// range (piney-render's near.rs).
+const SPACE: f32 = 4095.0;
+const MIDDLE: f32 = 2048.0;
 const NEAR_W: f32 = 8.0;
 const FAR_W: f32 = 1048576.0;
 // VU1's ftoi4 of z / w.
@@ -134,13 +137,9 @@ fn facing(m: Mesh, v: Vertex) -> vec3<f32> {
     return n;
 }
 
-fn inside(m: Mesh, q: vec4<f32>) -> bool {
-    let p = q.xy / q.w + vec2<f32>(PRIM_SPACE / 2.0) - screen.size / 2.0;
-    let in_space = all(p >= vec2<f32>(0.0)) && all(p < vec2<f32>(PRIM_SPACE));
-    if ((m.flags & REJECT_OUTSIDE) != 0u) {
-        return q.w > 0.0 && in_space;
-    }
-    return q.w > NEAR_W && q.w < FAR_W && in_space;
+fn inside(q: vec4<f32>) -> bool {
+    let p = q.xy / q.w + vec2<f32>(MIDDLE) - screen.size / 2.0;
+    return q.w > NEAR_W && q.w < FAR_W && all(p > vec2<f32>(0.0)) && all(p < vec2<f32>(SPACE));
 }
 
 @vertex
@@ -155,14 +154,13 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> VOut {
         place(m, vertex(m, ids.z)),
     );
     var o: VOut;
-    let whole = inside(m, qs[0]) && inside(m, qs[1]) && inside(m, qs[2]);
-    if (!whole) {
-        // The lit and skinned programs drop a triangle not wholly inside. The
-        // unlit one cuts it at NEAR_W when its last strip vertex is nearer
-        // than div_z, which the pixel stage does, and drops it otherwise.
+    let within = vec3<bool>(inside(qs[0]), inside(qs[1]), inside(qs[2]));
+    let whole = all(within);
+    if (!whole && (m.flags & CUT) == 0u) {
+        // `Edge::fate`. What is not dropped the pixel stage cuts at NEAR_W.
         let last = max(ids.x, max(ids.y, ids.z));
         let last_w = select(select(qs[2].w, qs[1].w, ids.y == last), qs[0].w, ids.x == last);
-        if ((m.flags & REJECT_OUTSIDE) != 0u || last_w >= m.div_z) {
+        if ((m.flags & REJECT_OUTSIDE) != 0u || !any(within) || last_w >= m.div_z) {
             o.pos = vec4<f32>(2.0, 2.0, 2.0, 1.0);
             return o;
         }
@@ -192,7 +190,7 @@ fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32) -> VOut {
     o.params = select(m.params | NEAR_CUT, m.params, whole);
     o.fog = m.fog;
     let f = object.depth_fog;
-    o.fog_f = trunc(clamp(clamp(f.y + f.x * q.w, f.z, f.w), 0.0, 255.0));
+    o.fog_f = trunc(clamp(clamp(f.y + f.x * q.w, f.z, f.w), 0.0, 255.0)) * q.w;
     o.region = m.region;
     return o;
 }
