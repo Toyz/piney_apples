@@ -18,7 +18,7 @@ const ROOM: (i32, i32) = (0, 1);
 
 /// A new game put in area 16's dungeon (`ChangeScene(2, .., 16, 0, 0, 0)`)
 /// with the console `before` frames past power-on.
-fn in_giants_dungeon(before: u32) -> Option<Session> {
+pub(super) fn in_giants_dungeon(before: u32) -> Option<Session> {
     let (iso, archive) = disc()?;
     let mut d = Iso::open(&iso).unwrap();
     let mut state = crate::mode::world::new_game_state(&mut d).unwrap();
@@ -57,7 +57,7 @@ fn step_to_init_rand(s: &mut Session) -> u32 {
 }
 
 /// Steps until the world plays in `room`.
-fn play_in(s: &mut Session, room: (i32, i32)) {
+pub(super) fn play_in(s: &mut Session, room: (i32, i32)) {
     for _ in 0..600 {
         if playing(s).is_some_and(|w| (w.scene().floor, w.scene().block) == room) {
             return;

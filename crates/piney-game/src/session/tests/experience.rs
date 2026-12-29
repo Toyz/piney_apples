@@ -4,12 +4,15 @@
 
 use std::sync::Once;
 
+use piney_battle::rules::exp::{SAVE_PARTY_MEMBER_EXP, SAVE_PARTY_MEMBER_FLAG};
 use piney_rules::hook::{EarnedBy, ExperienceGained, Hook, HookKind};
 use piney_rules::{Action, Config, Cx, Manifest, Rule, State};
 
 use super::*;
 
 const GAINS: &str = "experience_gains";
+/// Mia, who is not with them but earns.
+const AWAY: i32 = 1;
 
 static MANIFEST: Manifest = Manifest {
     id: GAINS,
@@ -75,6 +78,10 @@ fn felled(rules: &[&str]) -> Option<Felled> {
     let foes = to_the_goblins(&mut s, &mut pad);
     {
         let Stage::Area(a) = &mut s.stage else { panic!("left the field") };
+        let save = &mut a.world_mut().state_mut().save;
+        for flags in [SAVE_PARTY_MEMBER_FLAG, SAVE_PARTY_MEMBER_EXP] {
+            save.set_i32(flags, save.i32(flags) | 1 << AWAY);
+        }
         let c = a.world_mut().combat_mut();
         c.scene.chars.iter_mut().filter_map(|ch| ch.spc_mut()).for_each(|p| p.base.exp = 500);
     }
@@ -94,7 +101,8 @@ fn felled(rules: &[&str]) -> Option<Felled> {
 }
 
 /// Kite and Orca are told of once for each goblin, and get what the game
-/// gives; with the rule on so much of it, levels and all; with 0 % none.
+/// gives; with the rule on so much of it, levels and all; with 0 % none. Who is
+/// not with them gets 60 % of the whole, which is told too.
 #[test]
 fn foes_felled_give_so_much_of_it() {
     let Some(game) = felled(&[]) else { return };
@@ -102,11 +110,15 @@ fn foes_felled_give_so_much_of_it() {
     for &(id, gained) in &game.gained {
         let told: Vec<_> = game.told.iter().filter(|g| g.member == id).collect();
         assert_eq!(told.len(), game.foes, "one for each goblin: {told:?}");
-        assert!(
-            told.iter().all(|g| g.in_party && g.gained > 0 && matches!(g.by, EarnedBy::Felled { level } if level > 0))
-        );
+        assert!(told.iter().all(|g| g.in_party
+            && g.gained > 0
+            && g.full == g.gained
+            && matches!(g.by, EarnedBy::Felled { level } if level > 0)));
         assert_eq!(told.iter().map(|g| g.gained).sum::<i32>(), gained, "{told:?}");
     }
+    let away: Vec<_> = game.told.iter().filter(|g| !g.in_party).collect();
+    assert_eq!(away.len(), game.foes, "{away:?}");
+    assert!(away.iter().all(|g| g.member == AWAY && g.full > 0 && g.gained == g.full * 60 / 100), "{away:?}");
     let much = felled(&["rule experience on", "rule experience percent 1000"]).unwrap();
     assert_eq!(much.gained, game.gained.iter().map(|&(id, n)| (id, n * 10)).collect::<Vec<_>>());
     assert_eq!((game.levels, much.levels), (0, 1), "{:?}", much.gained);

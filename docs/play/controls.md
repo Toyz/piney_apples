@@ -54,7 +54,8 @@ its own sensitivity and an invert option; the pointer is held and hidden
 while the game has the window, and let go for the console, the quit
 prompt (Escape) or another window. **Invert camera Y** turns the right
 stick's up and down round, with a switch for the third person and one for
-the eye view (L2). At their defaults these change nothing.
+the eye view (L2). The mouse turns with it, and its own invert option turns
+it back. At their defaults these change nothing.
 
 ## Fast-forward
 

@@ -413,7 +413,9 @@ impl App {
                 }
             }
             Key::InvertCameraY | Key::InvertEyeViewY => self.mode.set_camera_turn(self.camera_turn()),
-            Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::MinimapAlone | Key::DrawDistance => self.mode.set_hud(self.hud()),
+            Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::MinimapAlone | Key::DrawDistance => {
+                self.mode.set_hud(self.hud())
+            }
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }

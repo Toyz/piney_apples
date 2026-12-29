@@ -2,8 +2,8 @@
 title: Foes, chests and portals of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, piney_rules::hook::Idol, piney_world::rules::idol, mods/last-portal, mods/guardian
-worklog: 810, 843
+covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, AreaCleared, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, piney_rules::hook::Idol, piney_world::rules::idol, mods/last-portal, mods/guardian
+worklog: 810, 843, 883
 ---
 
 # Foes, chests and portals of a mod's own
@@ -46,11 +46,15 @@ open:
 | `at` | the place |
 | `pos` | where it stands, `{ x, y, z }`: `z` is how high |
 | `holds` | `"Chance"`: drawn as it opens, foes of the area's or one time in eight a chest. `{ what = "Foes", rows }` and `{ what = "Thing", row }`: the story's, or a mod's |
-| `left` | how many portals the field or the room has, this one with them. 1 is the last |
+| `left` | how many portals there still are in the field, or in the dungeon with all its floors, this one with them. 1 is the last |
 
 `bring(foes)` has it bring out these foes, eight at most, and `bring({})` none. Each is a
 row, or a table with one and what is its own: a name, a size, more HP ([foes.md](foes.md)).
 They come some two seconds later, as the game's do.
+
+`area_cleared` is told once, with `at`, as the last of them has opened and the game says so
+across the screen. What came out of it is still to be fought: a mod that rewards all of it
+waits for `fight_ended`, or where it was a chest for `field_left` or `dungeon_left`.
 
 ## Putting something there
 

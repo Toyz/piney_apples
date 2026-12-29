@@ -790,10 +790,8 @@ pub const TABLE: [Setting; 90] = [
         "Behind Kite, or through his eyes. L2 switches it in the game.",
     )
     .saved(offset::CAMERA_MODE, Width::Byte),
-    // Not the game's: none of the four schemes set `rev_ud`, so a type B
-    // scheme's pitch and a type A scheme's zoom never invert. Third person
-    // and the eye view (L2) are separate switches, since a player can want
-    // one inverted and not the other ([`piney_world::camera::Turn`]).
+    // Not the game's: its four schemes never turn up and down round
+    // ([`piney_world::camera::Turn`]).
     Setting::new(
         Key::InvertCameraY,
         "invert_camera_y",
@@ -801,7 +799,7 @@ pub const TABLE: [Setting; 90] = [
         Switch,
         OFF,
         "Invert camera Y (3rd person)",
-        "Flips the right stick's up and down behind Kite: a type B scheme's pitch, a type A scheme's zoom.",
+        "Behind Kite, the right stick's up and down the other way round, and the mouse's: the tilt with controls B, the zoom with A.",
     )
     .live(),
     Setting::new(
@@ -811,7 +809,7 @@ pub const TABLE: [Setting; 90] = [
         Switch,
         OFF,
         "Invert camera Y (1st person)",
-        "Flips the right stick's up and down for the eye view (L2) alone.",
+        "Through Kite's eyes (L2), the right stick's up and down the other way round, and the mouse's.",
     )
     .live(),
     Setting::new(

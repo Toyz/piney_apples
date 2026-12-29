@@ -729,10 +729,8 @@ pub struct ExperienceGained {
     pub experience: i32,
     /// What the game gives.
     pub gained: i32,
-    /// What `gained` would be in the party, before a member out of it has
-    /// its share cut (the game's own fixed 60%): lets a rule compute its
-    /// own share from the full amount, rather than scale a share already
-    /// cut by the fixed percent.
+    /// What it gives one of their level who is in the party. Out of it they
+    /// get 60 % of that.
     pub full: i32,
     pub by: EarnedBy,
 }
@@ -1450,11 +1448,9 @@ pub struct AreaMade {
     pub plan: Plan,
 }
 
-/// Every portal (or chest a portal's trap guards) of a field or a dungeon's
-/// current room is opened: the engine's own `AreaCleared`, which already
-/// drives the "all portals open" banner. Fires once, the frame after the
-/// last one opens. Nothing is taken from it: a rule that wants to add up
-/// what the visit was worth has [`ExperienceGained`] for that.
+/// The last portal of a field, or of a dungeon with all its floors, has opened
+/// and is gone: the frame after the game puts up "all portals open". What came
+/// out of it is still to be fought. Nothing is taken from it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AreaCleared {
     pub at: Option<Place>,
@@ -1479,7 +1475,8 @@ pub struct PortalOpened {
     pub at: Option<Place>,
     pub pos: Point,
     pub holds: Holds,
-    /// The portals of the field or the dungeon's room with this one.
+    /// The portals of the field, or of the dungeon with all its floors, with
+    /// this one.
     pub left: usize,
 }
 

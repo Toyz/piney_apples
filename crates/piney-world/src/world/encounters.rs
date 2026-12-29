@@ -272,8 +272,7 @@ impl World {
         [0, 0, dx.atan2(-dy).to_bits(), ONE]
     }
 
-    /// The rules told of every portal of the room being open, the frame after
-    /// the combat saw the last one open.
+    /// The rules told that the last portal has opened, the frame after it has.
     fn rules_cleared(&mut self) {
         if !std::mem::take(&mut self.combat.area_cleared) || !self.carry.state.rules.listening(HookKind::AreaCleared) {
             return;

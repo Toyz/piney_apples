@@ -182,9 +182,6 @@ fn rules_experience(book: &mut piney_rules::Book, t: &Tables, save: &mut SaveDat
     if !book.listening(HookKind::ExperienceGained) {
         return given;
     }
-    // What this would be in the party, before a member out of it has its
-    // share cut: lets a rule compute its own share from the full amount,
-    // rather than scale a share already cut by the game's own fixed percent.
     let full = if e.gain.in_party { given } else { exp::exp_for_kill(t, level, e.level, true) };
     let hook = Hook::ExperienceGained(ExperienceGained {
         member: e.gain.id,
@@ -528,8 +525,8 @@ pub struct Combat {
     stored: Vec<(i32, SpcParam)>,
     pub cast: Cast,
     pub shows: Vec<Show>,
-    /// Every portal of the room opened in a frame the rules have not yet been
-    /// told of ([`World::rules_cleared`]).
+    /// Not the game's: its last portal has opened, which the rules are still to
+    /// be told of (`World::rules_cleared`).
     pub area_cleared: bool,
     /// The chat lines rules raised outside a member's frame (a hit's, an
     /// affect's), run by [`Combat::drain_chats`] where the frame has what
@@ -2463,13 +2460,7 @@ impl Combat {
                 self.shows.push(Show::Exp(g));
             }
         }
-        // Every portal of the current room opened (`entry::Out::AreaCleared`,
-        // pushed into `self.shows` by `frame_to_entry` earlier this same
-        // frame): the same moment the "all portals open" banner uses. The
-        // rules are told of it by the world, which knows the place.
-        if self.shows.iter().any(|s| matches!(s, Show::Entry(entry::Out::AreaCleared))) {
-            self.area_cleared = true;
-        }
+        self.area_cleared |= self.shows[first_show..].iter().any(|s| matches!(s, Show::Entry(entry::Out::AreaCleared)));
         // The party's weapon trails as their frames drew them.
         self.arms_shown(first_show);
         // What the characters' frames asked of their condition effects.
