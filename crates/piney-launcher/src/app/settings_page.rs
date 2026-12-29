@@ -524,8 +524,8 @@ impl Launcher {
         self.row(
             Some(Target::TextureUpscale),
             "Upscale textures with AI (Real-ESRGAN)",
-            "Redraws Infection's shared UI and font art larger, once, with Real-ESRGAN (downloaded the first \
-             time), installed as a mod. Your discs and the game's own files are never changed; needs a Vulkan \
+            "Redraws every built disc's textures larger, once, with Real-ESRGAN (downloaded the first time), \
+             installed as a mod. Your discs and the game's own files are never changed; needs a Vulkan \
              graphics card.",
             control,
         )
@@ -581,10 +581,12 @@ impl Launcher {
                     .child(format!("{n}x")),
             )
             .child(arrow(true, cx));
-        // Re-running does not need a full disc rebuild (it only needs
-        // Infection's disc, already known), so it can go right away.
-        let can_now =
-            enabled && !self.busy() && self.upscale_job.is_none() && self.library.disc(Volume::Inf).is_some();
+        // Re-running does not need a full disc rebuild (only whichever
+        // discs are already known), so it can go right away.
+        let can_now = enabled
+            && !self.busy()
+            && self.upscale_job.is_none()
+            && Volume::ALL.into_iter().any(|v| self.library.disc(v).is_some());
         let row = div()
             .flex()
             .items_center()

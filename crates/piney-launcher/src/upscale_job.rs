@@ -1,12 +1,12 @@
 //! Not the game's: the texture upscale's own job, run when Settings' Upscale
 //! now is pressed. Ensures Real-ESRGAN (downloading it first if needed),
-//! exports Infection's textures (`--start 1 -- --export-textures`, so a
-//! build of it is wanted first), runs `piney-texpack` over them and installs
+//! exports every built disc's textures in turn (`--start N --
+//! --export-textures`, one disc built already wanted) into one shared
+//! folder — a texture's name is its own checksum, so discs sharing art
+//! (the engine Mutation on shares with Infection, say) merge without
+//! collisions — then runs `piney-texpack` once over all of it and installs
 //! its own mod straight into the mods folder, overwriting one of the same
 //! name there already (an earlier upscale, at another factor).
-//!
-//! Scope for now: the Infection disc only, the one with the bulk of the
-//! shared UI/font art.
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -16,6 +16,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use piney_data::home::Places;
+use piney_data::volume::Volume;
 
 use crate::job::Outcome;
 
@@ -41,25 +42,32 @@ pub struct UpscaleJob {
 }
 
 impl UpscaleJob {
-    /// Started: ensures Real-ESRGAN, exports Infection's textures, runs
-    /// `piney-texpack` over them and installs the mod it makes — all on a
-    /// thread of its own so the window keeps drawing while it does.
-    /// `program` is the launcher's own path (`--start` re-runs it);
-    /// `texpack_bin` is `piney-texpack`'s own, kept beside it. `scale` is
-    /// Config's texture upscale factor (2-4).
-    pub fn start(program: PathBuf, texpack_bin: PathBuf, places: Places, scale: u32) -> UpscaleJob {
+    /// Started: ensures Real-ESRGAN, exports every disc in `discs`'s
+    /// textures, runs `piney-texpack` over all of it and installs the mod
+    /// it makes — all on a thread of its own so the window keeps drawing
+    /// while it does. `program` is the launcher's own path (`--start`
+    /// re-runs it); `texpack_bin` is `piney-texpack`'s own, kept beside it.
+    /// `scale` is Config's texture upscale factor (2-4).
+    pub fn start(program: PathBuf, texpack_bin: PathBuf, places: Places, scale: u32, discs: Vec<Volume>) -> UpscaleJob {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let thread = {
             let shared = shared.clone();
             std::thread::Builder::new()
                 .name("texture-upscale".into())
-                .spawn(move || Self::run(&program, &texpack_bin, &places, scale, &shared))
+                .spawn(move || Self::run(&program, &texpack_bin, &places, scale, &discs, &shared))
                 .ok()
         };
         UpscaleJob { shared, thread }
     }
 
-    fn run(program: &std::path::Path, texpack_bin: &std::path::Path, places: &Places, scale: u32, shared: &Arc<Mutex<Shared>>) {
+    fn run(
+        program: &std::path::Path,
+        texpack_bin: &std::path::Path,
+        places: &Places,
+        scale: u32,
+        discs: &[Volume],
+        shared: &Arc<Mutex<Shared>>,
+    ) {
         let say = |text: &str| {
             if let Ok(mut s) = shared.lock() {
                 s.line = text.to_string();
@@ -86,23 +94,25 @@ impl UpscaleJob {
             return fail(format!("{}: {e}", textures_dir.display()));
         }
 
-        say("Exporting Infection's textures...");
-        let export = Command::new(program)
-            .args(["--start", "1", "--", "--export-textures"])
-            .arg(&textures_dir)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .stdin(Stdio::null())
-            .status();
-        match export {
-            Ok(status) if status.success() => {}
-            Ok(status) => {
-                let _ = std::fs::remove_dir_all(&scratch);
-                return fail(format!("exporting textures: {status} (is Infection built?)"));
-            }
-            Err(e) => {
-                let _ = std::fs::remove_dir_all(&scratch);
-                return fail(format!("could not export textures: {e}"));
+        for (i, disc) in discs.iter().enumerate() {
+            say(&format!("Exporting {}'s textures ({}/{})...", disc.name(), i + 1, discs.len()));
+            let export = Command::new(program)
+                .args(["--start", &disc.id().to_string(), "--", "--export-textures"])
+                .arg(&textures_dir)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .stdin(Stdio::null())
+                .status();
+            match export {
+                Ok(status) if status.success() => {}
+                Ok(status) => {
+                    let _ = std::fs::remove_dir_all(&scratch);
+                    return fail(format!("exporting {}'s textures: {status}", disc.name()));
+                }
+                Err(e) => {
+                    let _ = std::fs::remove_dir_all(&scratch);
+                    return fail(format!("could not export {}'s textures: {e}", disc.name()));
+                }
             }
         }
 

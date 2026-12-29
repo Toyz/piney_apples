@@ -797,9 +797,8 @@ impl Launcher {
         }
     }
 
-    /// Not the game's: a texture upscale of Infection's disc (the shared
-    /// UI/font art; every volume's own textures is later work), if
-    /// `piney-texpack` is beside this program and Infection is built.
+    /// Not the game's: a texture upscale of every disc that is built (IMOQ,
+    /// whichever regions), if `piney-texpack` is beside this program.
     fn start_texture_upscale(&mut self) {
         let exe_suffix = if cfg!(windows) { ".exe" } else { "" };
         let texpack_bin = self.program.with_file_name(format!("piney-texpack{exe_suffix}"));
@@ -807,10 +806,20 @@ impl Launcher {
             self.note(&format!("texture upscale: no {} beside the program, skipped", texpack_bin.display()));
             return;
         }
+        let discs: Vec<Volume> = Volume::ALL.into_iter().filter(|v| self.library.disc(*v).is_some()).collect();
+        if discs.is_empty() {
+            self.note("texture upscale: no disc built yet, skipped");
+            return;
+        }
         self.note("texture upscale: started");
         let scale = self.config.texture_upscale_scale;
-        self.upscale_job =
-            Some(crate::upscale_job::UpscaleJob::start(self.program.clone(), texpack_bin, self.places.clone(), scale));
+        self.upscale_job = Some(crate::upscale_job::UpscaleJob::start(
+            self.program.clone(),
+            texpack_bin,
+            self.places.clone(),
+            scale,
+            discs,
+        ));
     }
 
     /// A region's one build, the shown region's first: every disc found, the
