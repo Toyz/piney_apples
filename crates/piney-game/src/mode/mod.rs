@@ -325,6 +325,11 @@ pub trait Mode {
     /// (docs/port/rules.md), handed to the game every frame.
     fn set_rules(&mut self, _config: &piney_rules::Config) {}
 
+    /// Not the game's: `Key::InvertCameraY`'s and `Key::InvertEyeViewY`'s
+    /// switches, handed to the game every frame
+    /// (`piney_world::camera::Camera::set_turn`).
+    fn set_camera_turn(&mut self, _turn: piney_world::camera::Turn) {}
+
     /// Not the game's: the player's controls, for the rules that show a
     /// button as its key (docs/port/buttons.md).
     fn set_hands(&mut self, _hands: &piney_rules::sign::Hands) {}

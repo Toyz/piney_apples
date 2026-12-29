@@ -52,8 +52,9 @@ than 100% walks) and how fast the right stick's keys turn the camera.
 **Mouse camera** (off by default) turns the camera with the mouse, with
 its own sensitivity and an invert option; the pointer is held and hidden
 while the game has the window, and let go for the console, the quit
-prompt (Escape) or another window. At their defaults these change
-nothing.
+prompt (Escape) or another window. **Invert camera Y** turns the right
+stick's up and down round, with a switch for the third person and one for
+the eye view (L2). At their defaults these change nothing.
 
 ## Fast-forward
 

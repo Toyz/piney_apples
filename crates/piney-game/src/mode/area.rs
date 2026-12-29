@@ -1954,6 +1954,10 @@ impl Mode for AreaMode {
         self.world.set_count(frames);
     }
 
+    fn set_camera_turn(&mut self, turn: piney_world::camera::Turn) {
+        self.world.set_camera_turn(turn);
+    }
+
     /// `ccSetupGameCtrl` returned to the mother task: `ccEnableThEvent(4)`
     /// made and its fade in over (INF main 0x00169538-0x0016957c, the
     /// frame of its `ccSndBgmCtrl`).

@@ -1404,7 +1404,13 @@ impl World {
     /// `setCameraCtrlType(t)` (0x001611a0) from OPTION's Controller page:
     /// the field camera's scheme (A-1, A-2, B-1, B-2).
     pub fn set_camera_type(&mut self, t: i32) {
-        self.camera.scheme = Scheme::new(t);
+        self.camera.set_scheme(t);
+    }
+
+    /// Not the game's: `Key::InvertCameraY` and `Key::InvertEyeViewY`
+    /// ([`Camera::set_turn`]), handed to the world every frame.
+    pub fn set_camera_turn(&mut self, turn: crate::camera::Turn) {
+        self.camera.set_turn(turn);
     }
 
     /// `WORLD_MAN::RoomSelect(floor, block)` (main 0x0019dca0; the events' `room`

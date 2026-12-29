@@ -495,6 +495,8 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `field_camera` | Controls | 3 follow, 1 eye view | 3 | |
 | `left_stick_sensitivity`, `right_stick_sensitivity` | Controls | 0.25 to 2 by 0.05 (shown as %) | 1 | |
 | `left_stick_deadzone`, `right_stick_deadzone` | Controls | 0 to 0.5 by 0.05 | 0 | |
+| `invert_camera_y` | Controls | `true` or `false`: the 3rd person camera alone | false | |
+| `invert_eye_view_y` | Controls | `true` or `false`: the eye view (L2) alone | false | |
 | `mouse_camera`, `mouse_invert_y` | Controls | `true` or `false` | false | |
 | `mouse_sensitivity` | Controls | 0.1 to 4 by 0.1 | 1 | |
 | `fast_forward_mode` | Controls | 0 hold, 1 toggle | 0 | |
@@ -582,7 +584,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `minimap_alone`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `mod_models`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
+`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `minimap_alone`, `draw_distance`, `invert_camera_y`, `invert_eye_view_y`, `smooth_far_textures`, `mod_textures`, `mod_models`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no

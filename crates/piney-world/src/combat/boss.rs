@@ -1463,4 +1463,16 @@ mod tests {
         let elsewhere = BossLook::load(&a, fidchell, piney_data::volume::Volume::Out, 3).unwrap();
         assert!(elsewhere.skill_names.is_empty());
     }
+
+    /// Not the game's: the boss's camera turns by the field camera's scheme,
+    /// so Invert camera Y reaches it as it does everything else.
+    #[test]
+    fn the_boss_camera_has_the_third_persons_switch() {
+        use crate::camera::{Camera, Turn};
+        let mut camera = Camera::new(piney_data::volume::Volume::Inf, [0, 0, 0, ONE], [0; 4], 3, Default::default());
+        camera.set_turn(Turn { third_person: true, eye_view: false });
+        assert!(take_cams(&mut camera).borrow().scheme.rev_ud);
+        camera.set_turn(Turn::default());
+        assert!(!take_cams(&mut camera).borrow().scheme.rev_ud);
+    }
 }

@@ -94,6 +94,17 @@ pub fn breeder_view(volume: piney_data::volume::Volume, server: i32) -> Option<M
     Some(MerchantView::Breeder { view: at(w.breeder_cam_view), pos: at(w.breeder_cam_pos) })
 }
 
+/// Not the game's: which of the camera's two views have the right stick's up
+/// and down inverted, apart since a player can want one and not the other
+/// ([`Camera::set_turn`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Turn {
+    /// Behind Kite: a type B scheme's pitch, a type A scheme's zoom.
+    pub third_person: bool,
+    /// The eye view (L2).
+    pub eye_view: bool,
+}
+
 /// camera.cpp's state: `tcam` and the globals beside it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Camera {
@@ -110,6 +121,10 @@ pub struct Camera {
     /// While set L2 does nothing and the eye view does not turn.
     pub puppet_show: bool,
     pub scheme: Scheme,
+    /// Not the game's: [`Camera::set_turn`]. The third person's half of it is
+    /// already in `scheme.rev_ud`, which every reader of the scheme sees.
+    #[serde(default)]
+    turn: Turn,
     /// `ccCam.matrix` after the last `cameraSet`: world to view.
     pub world_view: [V4; 4],
     /// `ccView.world_screen`: world to GS primitive coordinates.
@@ -226,6 +241,24 @@ pub struct CameraStatics {
 }
 
 impl Camera {
+    /// Not the game's: invert the stick's up and down as `turn` says. None of
+    /// the four schemes sets `rev_ud`, so the third person's half is put in
+    /// the scheme itself, where everything that turns the camera reads it
+    /// (`pos_calc`, the tutorial's and the bosses' cameras); only the eye
+    /// view, which is not the scheme's, keeps a flag of its own. Whatever
+    /// the scheme is set to afterwards ([`Camera::set_scheme`]) has it.
+    pub fn set_turn(&mut self, turn: Turn) {
+        self.scheme.rev_ud ^= self.turn.third_person != turn.third_person;
+        self.turn = turn;
+    }
+
+    /// `setCameraCtrlType`: the scheme of control type `t`, with the third
+    /// person's switch in it ([`Camera::set_turn`]).
+    pub fn set_scheme(&mut self, t: i32) {
+        self.scheme = Scheme::new(t);
+        self.scheme.rev_ud ^= self.turn.third_person;
+    }
+
     /// [`Camera::set_up`] on a fresh boot's statics (all zero).
     pub fn new(volume: Volume, start_pos: V4, start_dirc: V4, camera_mode: i8, scheme: Scheme) -> Self {
         Camera::set_up(volume, &CameraStatics::default(), false, start_pos, start_dirc, camera_mode, scheme)
@@ -278,6 +311,7 @@ impl Camera {
             type_lock: false,
             puppet_show: false,
             scheme,
+            turn: Turn::default(),
             world_view: [[0; 4]; 4],
             world_screen: [[0; 4]; 4],
             shake: Shake::default(),
@@ -676,7 +710,9 @@ impl Camera {
                 aside = -a;
             }
         }
-        let up = turned(if self.scheme.rev_ud && first { k(-1.5) } else { k(1.5) }, cosf);
+        // The scheme's own `rev_ud`, without the third person's switch.
+        let rev_ud = self.scheme.rev_ud ^ self.turn.third_person;
+        let up = turned(if (rev_ud && first) ^ self.turn.eye_view { k(-1.5) } else { k(1.5) }, cosf);
         let c = self.list.cam_mut(CamId::Field);
         let dz = rad2deg(c.rot2[2]).wrapping_add(aside);
         let dx = within_eye_pitch(rad2deg(c.rot2[0]).wrapping_sub(up));
@@ -701,7 +737,14 @@ impl Camera {
             a = by_shoulders(pad);
         }
         dz = dz.wrapping_add(a);
-        dx = dx.wrapping_add(to_int(mul(from_int(i32::from(pad.pow_r)), mul(ONE, cosf(pad.dirc_r)))) as i16);
+        // Not the game's: `cameraSetEyeLevel` never checked `rev_ud` here
+        // (none of the four schemes set it), so the eye view's switch is the
+        // only thing that can flip this.
+        let mut db = to_int(mul(from_int(i32::from(pad.pow_r)), mul(ONE, cosf(pad.dirc_r)))) as i16;
+        if self.turn.eye_view {
+            db = db.wrapping_neg();
+        }
+        dx = dx.wrapping_add(db);
         dx = within_eye_pitch(dx);
         rot[2] = deg2rad(dz);
         rot[0] = deg2rad(dx);
@@ -885,5 +928,83 @@ mod tests {
         frame(&mut c, CamPad { pow_r: 255, dirc_r: 0, ..CamPad::default() });
         assert_eq!(c.list.cam(CamId::Field).dist, 0x4484_6666);
         assert_eq!(c.list.cam(CamId::Field).pos, [0x4444_c614, 0xc4d8_8dc7, 0x43a1_80b9, ONE]);
+    }
+
+    /// The camera after `frames` frames of the right stick held down its y
+    /// (`dirc_r` 0), as it reads: the follow camera's distance and pitch, or
+    /// the eye view's pitch.
+    fn held(scheme: i32, mode: i8, turn: Turn, frames: u32) -> (f32, f32) {
+        let sp = [k(1500.5), k(-2500.25), k(30.0), ONE];
+        let sd = [0, 0, k(0.7), 0];
+        let mut c = Camera::new(piney_data::volume::Volume::Inf, sp, sd, mode, Scheme::new(scheme));
+        c.set_turn(turn);
+        let head = [sp[0], sp[1], add(sp[2], k(140.0)), ONE];
+        let pad = CamPad { pow_r: 255, dirc_r: 0, ..CamPad::default() };
+        let (mut mode, mut rot) = (mode, [0; 4]);
+        for _ in 0..frames {
+            c.main(&pad, 0, sd[2], true, false, &mut mode);
+            c.pos_calc(head, &pad, 0, false, &mut NoHits);
+            if mode == 1 {
+                c.eye_level(head, &mut rot, &pad);
+            }
+            c.set(sp);
+        }
+        let cam = c.list.active();
+        // The eye view turns the player's own angle, not the camera's.
+        if mode == 1 { (0.0, f32::from_bits(rot[0])) } else { (f32::from_bits(cam.dist), f32::from_bits(cam.rot[0])) }
+    }
+
+    /// Not the game's: the stick held for a few frames goes the opposite way
+    /// with a view's switch on, in the third person for a type A scheme (the
+    /// zoom) and a type B one (the pitch), and in the eye view (the pitch);
+    /// and a view's switch does not reach the other.
+    #[test]
+    fn the_switches_turn_the_stick_the_other_way() {
+        let (off, third, eye) = (
+            Turn::default(),
+            Turn { third_person: true, eye_view: false },
+            Turn { third_person: false, eye_view: true },
+        );
+        let moved = |(d, p): (f32, f32), (d0, p0): (f32, f32)| (d - d0, p - p0);
+        // Type A (scheme 1): the stick zooms.
+        let rest = held(1, 3, off, 0);
+        let (zoom, _) = moved(held(1, 3, off, 6), rest);
+        let (zoomed, _) = moved(held(1, 3, third, 6), rest);
+        assert!(zoom != 0.0 && zoom * zoomed < 0.0, "type A: {zoom} then {zoomed}");
+        assert_eq!(held(1, 3, eye, 6), held(1, 3, off, 6), "the eye view's switch is not the third person's");
+        // Type B (scheme 3): the stick tilts.
+        let rest = held(3, 3, off, 0);
+        let (_, tilt) = moved(held(3, 3, off, 6), rest);
+        let (_, tilted) = moved(held(3, 3, third, 6), rest);
+        assert!(tilt != 0.0 && tilt * tilted < 0.0, "type B: {tilt} then {tilted}");
+        assert_eq!(held(3, 3, eye, 6), held(3, 3, off, 6), "the eye view's switch is not the third person's");
+        // The eye view (L2's, mode 1), of either type.
+        for scheme in [1, 3] {
+            let rest = held(scheme, 1, off, 0);
+            let (_, look) = moved(held(scheme, 1, off, 6), rest);
+            let (_, looked) = moved(held(scheme, 1, eye, 6), rest);
+            assert!(look != 0.0 && look * looked < 0.0, "eye view, scheme {scheme}: {look} then {looked}");
+            assert_eq!(
+                held(scheme, 1, third, 6),
+                held(scheme, 1, off, 6),
+                "the third person's switch is not the eye's"
+            );
+        }
+    }
+
+    /// A scheme chosen afterwards (OPTION's Controller page) keeps the third
+    /// person's switch, and switching it off puts the scheme back as it was.
+    #[test]
+    fn the_scheme_keeps_the_third_persons_switch() {
+        let sd = [0, 0, k(0.7), 0];
+        let mut c = Camera::new(piney_data::volume::Volume::Inf, [0, 0, 0, ONE], sd, 3, Scheme::new(0));
+        c.set_turn(Turn { third_person: true, eye_view: true });
+        assert!(c.scheme.rev_ud);
+        c.set_scheme(3);
+        assert!(c.scheme.rev_ud);
+        c.set_turn(Turn { third_person: true, eye_view: false });
+        assert!(c.scheme.rev_ud, "the same switch is not flipped twice");
+        c.set_turn(Turn::default());
+        assert_eq!(c.scheme, Scheme::new(3));
     }
 }
