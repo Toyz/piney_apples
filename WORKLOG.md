@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-874 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 44, script 126, test 335, tooling 120, ui 207, video 21, volumes 170, world 264. 278 entries still have open questions - [listed below](#still-open).
+875 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 44, script 126, test 335, tooling 121, ui 207, video 21, volumes 170, world 264. 278 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -886,6 +886,7 @@ The [reference](docs/README.md) says what is true now.
 | 872 | [The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) | 2026-12-28 | content, build |
 | 873 | [A window to see the world and point at it, for making mods](worklog/0873-a-window-to-see-the-world-and-point-at-it-for-making-mods.md) | 2026-12-29 | tooling, ui, engine |
 | 874 | [Movements of a mod's own, made in Blender or another person's](worklog/0874-movements-of-a-mod-s-own-made-in-blender-or-another-person-s.md) | 2026-12-29 | tooling, engine, render |
+| 875 | [The modding guide is a part of the site](worklog/0875-the-modding-guide-is-a-part-of-the-site.md) | 2026-12-29 | tooling |
 
 ## Still open
 
