@@ -15,8 +15,8 @@ were, what you did and what the PS2 game does there.
 A recording is the most useful thing you can send. Open the console (F1),
 type `pad_log`, play until the bug shows, then `pad_log stop`, and attach
 the log and the `.card` folder it wrote (zipped). The maintainer can
-replay your run frame for frame. The README's
-[Reporting a bug](README.md#reporting-a-bug) has the details.
+replay your run frame for frame.
+[Reporting a bug](docs/play/trouble.md#reporting-a-bug) has the details.
 
 Never attach disc images, the game's executables or files taken from the
 discs.
@@ -79,8 +79,8 @@ a Windows build of the launcher on every pull request.
 Many tests read the games themselves and skip when the discs are not
 there, as on CI. To run them, put your own disc images in `originals/`
 and extract them under `work/` (both ignored by git), then run `cargo run
---release -p piney-gen -- gen` to make their tables; the README's
-[For developers](README.md#for-developers) section explains the layout. A
+--release -p piney-gen -- gen` to make their tables;
+[Running and checking](docs/port/building.md#running-and-checking) has the commands. A
 change to what the tables hold is made with the same command, which also
 writes `crates/piney-data/src/tables/made.rs`: commit that, so that every
 build made before is made again.
@@ -98,8 +98,8 @@ four volumes before merging.
   able to explain any line of it.
 
 The project's worklog (`worklog/`, how each piece was found out) is kept
-with [cairns](https://github.com/Toyz/cairns); the README's
-[For developers](README.md#for-developers) section says how to install it.
+with [cairns](https://github.com/Toyz/cairns);
+[Running and checking](docs/port/building.md#running-and-checking) says how to install it.
 If your change finds something new about the game, put the evidence in
 the pull request, or add an entry with `cairns new` after rebasing on
 `main`. Never number an entry by hand or edit `WORKLOG.md`: cairns writes

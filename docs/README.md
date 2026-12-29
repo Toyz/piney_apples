@@ -12,6 +12,20 @@ nobody has knocked down yet. `volumes` says which games the page has been
 checked against: `INF`, `MUT`, `OUT`, `QUA`, the Japanese `INFJ`,
 `MUTJ`, `OUTJ`, `QUAJ`, or `all`.
 
+## Playing
+
+The player's manual: discs, controls, saves, what the port adds, and what to do when something goes wrong.
+
+| Page | Status | Volumes | Covers |
+| --- | --- | --- | --- |
+| [Controls, picture and sound](play/controls.md) | solid | all | the keys and pads, fast-forward, save states, rewind, the console, and the settings for picture and sound |
+| [The Database and the achievements](play/database.md) | solid | all | the launcher's Database page (items, keywords, skills, enemies, characters, trades, recent) and its Achievements page |
+| [Which discs work](play/discs.md) | solid | all | the four North American and four Japanese discs, and what the launcher says of any other |
+| [What the port adds](play/extras.md) | solid | all | the rules and mods that come with the port, and what else it does that the games do not |
+| [Saves, settings and updates](play/saves.md) | solid | all | piney-apples-data, the memory card, the Settings and Mods pages, the import from PCSX2, the Saves page, updating |
+| [On the Steam Deck](play/steam-deck.md) | solid | all | the AppImage on the Steam Deck: Desktop Mode, Game Mode, Find discs, --start, the grips |
+| [When something goes wrong](play/trouble.md) | solid | all | reporting a bug, pad_log recordings, what to try first, what Linux needs |
+
 ## The discs
 
 File systems, boot, and what sits where on each DVD.
@@ -116,6 +130,7 @@ How the port's own programs are put together: the player's launcher, its build a
 | [Fog and light as a mod wants them](port/air.md) | solid | all | piney_rules::Air, the action Air, Book::air, piney_mods::air, piney_world::town::TownLights (air, depth_of, aired, over_sky, behind, coloured) |
 | [Areas as a mod wants them](port/areas.md) | solid | all | piney_data::area::plan (Plan, Wish, Own, FieldKind, Weather, Time), piney_rules::hook (AreaMade), the action MakeArea, Book::area_made, piney_mods::areas, WorldMan::own, mods/white-devil |
 | [Blows, and the harm they do](port/blows.md) | solid | all | piney_rules::harm (Side, Share, Pace, Fighter), piney_rules::hook (BlowLanded), the actions ScaleHarm, ScalePace and Harm, piney_battle::harm (Harm, Blow, Share, Side), piney_battle::pace, piney_world::world::harm, piney_mods::harm, mods/sharp-edges |
+| [Building it, and how the workspace is laid out](port/building.md) | solid | all | the Cargo workspace under crates/, building from source on every system, piney-build and piney-game, the checks, the worklog's tool |
 | [Buttons shown as a mod wants them](port/buttons.md) | solid | all | piney_rules::sign, the action ShowButton, Book::sign, piney_mods::signs, piney_desktop::draw::signs (Signs), piney_desktop::draw::own (button), piney_game::extra::hands |
 | [How much is carried](port/carrying.md) | solid | all | piney_rules::carry (Limit, Goods, Room, room), the action CarryLimit, Cx::room_for, piney_rules::hook (SettingsChanged), piney_fieldui::room (room_for, refusal), piney_mods::limits, mods/light-bags |
 | [Cheats, the mod the port brings](port/cheats.md) | solid | all | mods/cheats, piney_mods::shipped (ALL, load_shipped, shipped), the actions Unharmed, GiveExperience, GiveAddress, Join, Part, HarmFoes, BreakProtects, Go and SetRule, piney_rules::Book (take_deeds, is_unharmed, take_way, take_lines, party, rows_of), piney_world::world::deeds (World::deed, join, keep_well), AreaMode::rules_deeds, rules_go, invite, Session::take_rule_lines |
