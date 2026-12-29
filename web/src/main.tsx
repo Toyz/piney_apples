@@ -9,6 +9,7 @@ import "./apps/news";
 import "./apps/accessory";
 import "./apps/verification";
 import "./apps/data-app";
+import "./apps/modding";
 
 // Ensure <loom-outlet> is referenced and registered before app.start().
 void LoomOutlet;
@@ -16,6 +17,6 @@ void LoomOutlet;
 // Palette CSS custom properties on :root.
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, t.$sheetFor(":root")];
 
-// Clean path history routing: /, /world, /mailer, /news, /accessory, /audio, /data/:vol.
+// Clean path history routing: /, /world, /mailer, /news, /accessory, /audio, /data/:vol, /modding/:page.
 app.use(new LoomRouter({ mode: "history" }));
 app.start();

@@ -3,7 +3,7 @@ import { isReducedMotion, reducedMotion } from "../data";
 import type { AppId } from "../desktop/apps";
 
 /**
- * Real-time 3D faceted + wireframe geometric icons for the 6 IMOQ ALTIMIT apps.
+ * Real-time 3D faceted + wireframe geometric icons for the ALTIMIT apps.
  * One shared requestAnimationFrame loop drives all mounted icons cleanly at 60fps
  * with painter's-algorithm depth sorting, directional facet lighting, and smooth
  * roll (idle) <-> sele (selected/active) interpolation.
@@ -257,6 +257,19 @@ function buildData(angle: number, boost: number): Scene {
   return transformScene({ faces, lines: [] }, (p) => rotX(rotY(p, angle), 0.44));
 }
 
+/** 7. Modding: seven cubes of a block, and the eighth, another's, on its way into its corner. */
+function buildModding(angle: number, bobPhase: number, boost: number): Scene {
+  const away = 0.17 - boost * 0.12 + (isReducedMotion() ? 0 : Math.sin(bobPhase) * 0.05);
+  const faces: Face[] = [];
+  for (let i = 0; i < 8; i++) {
+    const at = [i & 1, i & 2, i & 4].map((b) => (b ? 0.33 : -0.33));
+    const own = i === 7;
+    const [x, y, z] = at.map((c) => (own ? c + away : c));
+    faces.push(...boxFaces(x, y, z, 0.6, 0.6, 0.6, own ? "#e8a848" : "#5b45a0", own ? "#fff0cf" : "#d3c4ff", own ? 0.96 : 0.86));
+  }
+  return transformScene({ faces, lines: [] }, (p) => rotX(rotY(p, angle), 0.5));
+}
+
 function buildScene(kind: AppId, angle: number, pulsePhase: number, bobPhase: number, boost: number): Scene {
   switch (kind) {
     case "world": return buildWorld(angle);
@@ -265,6 +278,7 @@ function buildScene(kind: AppId, angle: number, pulsePhase: number, bobPhase: nu
     case "accessory": return buildAccessory(angle);
     case "verification": return buildVerification(angle, pulsePhase);
     case "data": return buildData(angle, boost);
+    case "modding": return buildModding(angle, bobPhase, boost);
   }
 }
 
@@ -297,6 +311,7 @@ const SEED_OFFSET: Record<AppId, number> = {
   accessory: 3.0,
   verification: 4.1,
   data: 5.2,
+  modding: 0.8,
 };
 
 @component("pa-icon3d")

@@ -129,7 +129,7 @@ end
 ```
 
 `item_shown` is told of an item the player is about to be shown
-([mods.md](mods.md#what-a-script-can-hear)); `instead(cat, id)` gives another. The window
+([mods.md](mods.md#the-hooks)); `instead(cat, id)` gives another. The window
 shows that one. One the disc does not have changes nothing.
 
 [mods/last-portal](../../mods/last-portal) has a stronger foe come out of a field's last

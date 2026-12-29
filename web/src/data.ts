@@ -179,8 +179,8 @@ export const FEATURES: Feature[] = [
     text: "Look up items, Chaos Gate keywords, dungeon floors, enemies, Data Drains, Spring of Myst ladders and PC trades straight from your build.",
   },
   {
-    title: "Rules, off until you want them",
-    text: "Changes to play live in rules you switch on. Left off, it behaves like the PS2 game.",
+    title: "Mods, and rules to switch on",
+    text: "Mods bring people, places, models, music and scripts in Lua or Rhai: the guide is in Modding. With all of it off it behaves like the PS2 game.",
   },
 ];
 

@@ -1,18 +1,19 @@
 /**
- * The six classic IMOQ ALTIMIT OS applications, mapped to piney apples:
+ * The six classic IMOQ ALTIMIT OS applications, mapped to piney apples, and one more:
  * 1. The World    -> Download, Launcher tour & Quick Start
  * 2. Mailer       -> Welcome, setup guides & GitHub releases
  * 3. News         -> The live cairns engineering worklog
  * 4. Accessory    -> Live 3D wallpaper studio, theme, scanlines & chimes
  * 5. Verification -> Parity harnesses, engine specs, cairns reference & open unknowns
  * 6. Data         -> The 4 playable volumes (Infection, Mutation, Outbreak, Quarantine)
+ * 7. Modding      -> The guide for people who make mods, and the example mods
  *
  * Interactive 3D sidebar icons live in `parts/icon3d.tsx`.
  * `icon()` renders a crisp, subtly animated 2D geometric vector twin of each 3D sculpture
  * for every window's header bar (keyframes live in `desktop/desktop.tsx` and respect reduced-motion).
  */
 
-export type AppId = "world" | "mailer" | "news" | "accessory" | "verification" | "data";
+export type AppId = "world" | "mailer" | "news" | "accessory" | "verification" | "data" | "modding";
 
 export interface AppSpec {
   id: AppId;
@@ -102,6 +103,15 @@ const dataIcon = () => (
   </svg>
 );
 
+const moddingIcon = () => (
+  <svg class="win-ico ico-modding" viewBox="0 0 28 28" aria-hidden="true">
+    <polygon points="14,9.6 23,14.4 23,20.4 14,25.4 5,20.4 5,14.4" fill="#35265e" fill-opacity="0.85" stroke="#c9b6ff" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="5,14.4 14,19.4 23,14.4" fill="none" stroke="#c9b6ff" stroke-width="0.95" stroke-opacity="0.7" />
+    <line x1={14} y1={19.4} x2={14} y2={25.4} stroke="#c9b6ff" stroke-width="0.95" stroke-opacity="0.7" />
+    <polygon class="p-part" points="14,2.6 19.4,5.6 19.4,9.4 14,12.4 8.6,9.4 8.6,5.6" fill="#e8a848" fill-opacity="0.95" stroke="#fff0cf" stroke-width="1.1" stroke-linejoin="round" />
+  </svg>
+);
+
 export const APP_LIST: AppSpec[] = [
   {
     id: "world",
@@ -169,6 +179,17 @@ export const APP_LIST: AppSpec[] = [
     color: "#e06478",
     icon: dataIcon,
   },
+  {
+    id: "modding",
+    index: 6,
+    label: "Modding",
+    title: "Modding",
+    subtitle: "the guide to making mods",
+    summary: "Make mods for piney apples: scripts in Lua or Rhai, models from Blender, places, people, foes, music and menus.",
+    path: "/modding",
+    color: "#a88af5",
+    icon: moddingIcon,
+  },
 ];
 
 export const APPS = Object.fromEntries(APP_LIST.map((a) => [a.id, a])) as Record<AppId, AppSpec>;
@@ -179,5 +200,6 @@ export function appForPath(path: string): AppId {
   if (clean === "/" || clean === "/world") return "world";
   if (clean === "/audio") return "verification";
   if (clean === "/data" || clean.startsWith("/data/")) return "data";
+  if (clean === "/modding" || clean.startsWith("/modding/")) return "modding";
   return APP_LIST.find((a) => a.path === clean)?.id ?? "world";
 }
