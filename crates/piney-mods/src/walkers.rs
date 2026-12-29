@@ -133,7 +133,7 @@ mod tests {
 
     use super::*;
 
-    fn said(given: Value) -> String {
+    fn said(given: &Value) -> String {
         walkers(json!([given])).unwrap_err().to_string()
     }
 
@@ -165,16 +165,16 @@ mod tests {
     #[test]
     fn a_slip_is_told_in_words() {
         let at = json!({ "x": 0, "y": 0 });
-        assert_eq!(said(json!({ "count": 17 })), "17 walkers: a town has at most 16");
+        assert_eq!(said(&json!({ "count": 17 })), "17 walkers: a town has at most 16");
         let ways = |ways| json!({ "places": { "a": at, "b": at }, "ways": ways });
-        assert_eq!(said(ways(json!([["a", "c"]]))), "a way to c, which is no place");
-        assert_eq!(said(ways(json!([["a"]]))), "a way is the names of two places or more, in a list");
+        assert_eq!(said(&ways(json!([["a", "c"]]))), "a way to c, which is no place");
+        assert_eq!(said(&ways(json!([["a"]]))), "a way is the names of two places or more, in a list");
         let shop = json!({ "x": 0, "y": 0, "shop": "items" });
-        assert_eq!(said(json!({ "places": { "a": shop } })), "a: a shop has shop, looks and no other does");
+        assert_eq!(said(&json!({ "places": { "a": shop } })), "a: a shop has shop, looks and no other does");
         let talk = json!({ "x": 0, "y": 0, "does": "talk" });
-        assert_eq!(said(json!({ "places": { "a": talk, "b": talk } })), "two places to talk: a town has one");
+        assert_eq!(said(&json!({ "places": { "a": talk, "b": talk } })), "two places to talk: a town has one");
         assert!(
-            said(json!({ "places": { "a": { "x": 0, "y": 0, "does": "fly" } } })).contains("unknown variant `fly`")
+            said(&json!({ "places": { "a": { "x": 0, "y": 0, "does": "fly" } } })).contains("unknown variant `fly`")
         );
     }
 }

@@ -458,6 +458,7 @@ the log says so.
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
 | `air({ .. })` | anywhere | the fog, the sky and the light of the place are these until it is left, `air({})` the game's own ([air.md](air.md)) |
+| `town_map({ .. })` | anywhere | the map of the town they are in is this picture of the mod's own with these signs, until it is left, `town_map({})` the town's own again ([town-maps.md](town-maps.md)) |
 | `play_music({ place, battle })` | anywhere | recordings of the mod's own are the music of the place and of its battles until it is left, `play_music("cave")` one of them all through, `play_music({})` the game's own ([music.md](music.md)) |
 | `play_sound(sound)` | anywhere | a recording of the mod's own by its name, or a sound effect of the game's by its number, is heard; as a table also how loud, where from and whether it goes on and on ([music.md](music.md#sounds)) |
 | `clear_scenery(which, gone)` | anywhere | these of the game's things standing in a field, one number of `scenery` or a list of them, are gone with their walls, or with `false` back; until the field is left ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |

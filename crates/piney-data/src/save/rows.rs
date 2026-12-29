@@ -276,7 +276,7 @@ mod tests {
             (SKILL, 306),
             ("area.words.a", 305),
         ]);
-        let mut rows = as_written.clone();
+        let mut rows = as_written;
         let moved = rows.put_right(&mut save, &second);
         assert_eq!((moved.items[&(10, 24)], moved.words[&305]), (25, 307));
         assert_eq!(told(&save, [307, 292]), ([25, 25, 83, 306], 307_100_200, true, 3));

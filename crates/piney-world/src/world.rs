@@ -1771,6 +1771,9 @@ impl World {
         if let Some(field) = self.area.get_mut::<FieldArea>() {
             field.clear(self.carry.state.rules.cleared());
         }
+        if let Some(town) = self.area.get_mut::<crate::Town>() {
+            town.give_map(&self.archive, self.volume, self.carry.state.rules.town_map());
+        }
         match self.phase {
             Phase::FadeOut(k) => {
                 piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, k, FADE_FRAMES);

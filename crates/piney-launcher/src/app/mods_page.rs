@@ -600,7 +600,10 @@ fn tile(card: &Card, side: f32) -> gpui::Div {
 /// What a mod has beside its rules, a line each.
 fn brings(m: &Mod) -> impl Iterator<Item = &'static str> {
     [
-        (m.textures.is_some(), "Brings textures of its own, drawn while Textures of mods is on (Settings, Display)."),
+        (
+            m.textures.is_some() || !m.pictures.is_empty(),
+            "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).",
+        ),
         (!m.models.is_empty(), "Brings models of its own, drawn while Models of mods is on (Settings, Display)."),
         (m.sounds.is_some(), "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound)."),
         (!m.tables.is_empty(), "Changes numbers of the game's own."),

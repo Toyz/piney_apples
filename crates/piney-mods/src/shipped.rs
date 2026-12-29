@@ -9,7 +9,7 @@ use crate::files::Files;
 use crate::{Mod, Reading, Source, loaded};
 
 /// A mod's files, each by its name from the mod's folder on, in order: its
-/// scripts, its models and its tables.
+/// scripts, its models, its tables and its pictures.
 pub(crate) type Given = &'static [(&'static str, &'static [u8])];
 
 macro_rules! given {
@@ -38,11 +38,11 @@ pub(crate) const ALL: [(&str, Given); 3] = [
     ),
     (
         "lia-fail",
-        given!("lia-fail": "city/layout.lua" "city/people.lua" "city/shops.lua" "city/town.lua" "city/words.lua"
+        given!("lia-fail": "LICENSE-ART.txt" "city/layout.lua" "city/people.lua" "city/shops.lua" "city/town.lua" "city/words.lua"
             "letter.lua" "lia-fail.lua" "mod.toml" "models/lia-deep.glb" "models/lia-fail.toml" "models/lia-moon.glb"
             "models/lia-plaza.glb" "models/lia-ranch.glb" "models/lia-slopes.glb" "models/lia-south.glb"
             "models/lia-ways.glb" "models/lia-ways.toml" "tables/quarantine-jp/words.toml"
-            "tables/quarantine/words.toml"),
+            "tables/quarantine/words.toml" "textures/lia-grunty.png" "textures/lia-map.png"),
     ),
 ];
 
@@ -56,6 +56,11 @@ pub fn load_shipped() -> &'static [Mod] {
         let own = ALL.into_iter().filter(|(id, _)| !theirs.contains(id));
         own.map(|(id, files)| of(id, files)).collect()
     })
+}
+
+/// Those of `files` that are pictures.
+pub(crate) fn pictures(files: Given) -> Vec<(&'static str, &'static [u8])> {
+    files.iter().filter(|(name, _)| crate::in_folder(name, crate::TEXTURES)).copied().collect()
 }
 
 pub(crate) fn of(id: &str, files: Given) -> Mod {

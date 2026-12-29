@@ -48,9 +48,13 @@ fn the_program_has_the_folders_files() {
         assert!(models.keys().eq(own.keys()), "mods/{id}, its models");
         let (tables, own) = (Tables::read(&dir.join(TABLES)).unwrap(), Tables::given(given).unwrap());
         assert_eq!(format!("{tables:?}"), format!("{own:?}"), "mods/{id}, its tables");
-        let not = [crate::TEXTURES, crate::SOUNDS, crate::TEXT, crate::DISC, crate::ICON];
+        let not = [crate::SOUNDS, crate::TEXT, crate::DISC, crate::ICON];
         let top = |name: &'static str| name.split('/').next().unwrap();
         assert!(!given.iter().any(|f| not.contains(&top(f.0))), "mods/{id}");
+        // Its pictures are drawn by their names and take no texture's place.
+        let pictures = shipped::pictures(given);
+        assert_eq!(pictures.len(), given.iter().filter(|f| top(f.0) == crate::TEXTURES).count(), "mods/{id}");
+        assert!(pictures.iter().all(|f| f.0.matches('/').count() == 1 && !f.0.contains("TEX_")), "mods/{id}");
     }
 }
 

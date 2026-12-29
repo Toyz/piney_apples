@@ -6405,6 +6405,7 @@ mod side_events;
 mod play_time;
 
 /// Back in a town from a field: faces, kit and trade lists.
+mod town_maps;
 mod town_return;
 
 /// Issues #16 and #67: members who leave by an event's `pc_act 5`.

@@ -109,4 +109,6 @@ both, and `cairns check` must pass.
 
 The code is dual-licensed under MIT or Apache-2.0. By sending a
 contribution you agree it is licensed the same way, as the README's
-[License](README.md#license) section says.
+[License](README.md#license) section says. A change to the models or pictures
+of the city of Lia Fail is under their own license,
+[LICENSE-ART.txt](mods/lia-fail/LICENSE-ART.txt).

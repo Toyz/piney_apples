@@ -42,12 +42,14 @@ use piney_data::volume::{Game, Revision, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_rules::Air;
+use piney_rules::town_map::TownMap;
 
 use crate::area::{AreaCore, AreaMap, Disp, MapFrame};
 use crate::camera::Sight;
 use crate::chara::pose::Play;
 use crate::draw::{self, Draw};
 use crate::ee::{self, F, ONE, V4};
+use crate::map::given::GivenMap;
 use crate::map::town::MinimapDef;
 use crate::systems::{BuildCx, Carried, DrawCx, Drawn, Request, Step, SystemDef, Systems};
 use crate::systems::{MapEvent, MapView, StepCx};
@@ -528,6 +530,8 @@ pub struct Town {
     start: (V4, V4),
     /// Its `DrawMap`'s minimap ([`AreaMap::setup_map`]).
     map: Option<Box<crate::map::town::TownMap>>,
+    /// Not the game's: the one a rule has in its place ([`Town::give_map`]).
+    given: Option<Box<GivenMap>>,
     systems: Systems,
     /// The last `Draw`'s pieces, the offsets its scrolls wrote into the
     /// file's materials, and the effects and sounds its steps started since
@@ -576,7 +580,7 @@ impl Town {
         let systems = Systems::build(def.systems, &mut cx)?;
         let rows = systems.rows(&core.file);
         let start = def.start.unwrap_or(([0; 4], [0; 4]));
-        Ok(Town { def, core, start, map: None, systems, frame: Vec::new(), rows, events: Vec::new() })
+        Ok(Town { def, core, start, map: None, given: None, systems, frame: Vec::new(), rows, events: Vec::new() })
     }
 
     /// `StartPos` as the scene before left it: Kite's start where the def
@@ -585,6 +589,14 @@ impl Town {
     pub fn keep_start(&mut self, before: (V4, V4)) {
         if self.def.start.is_none() {
             self.start = before;
+        }
+    }
+
+    /// Not the game's: this map, which a rule has asked for, or none and the
+    /// town's own again.
+    pub fn give_map(&mut self, archive: &Arc<Archive>, volume: Volume, plan: Option<&TownMap>) {
+        if self.given.as_ref().map(|m| &m.plan) != plan {
+            self.given = plan.map(|plan| Box::new(GivenMap::open(archive, volume, plan.clone())));
         }
     }
 
@@ -681,8 +693,10 @@ impl AreaMap for Town {
 
     /// `ROOTTOWN0n::DrawMap`.
     fn minimap(&mut self, f: &mut MapFrame) -> bool {
-        if let Some(map) = self.map.as_mut() {
-            crate::map::town_minimap(map, f);
+        match (&mut self.given, &mut self.map) {
+            (Some(given), _) => crate::map::given_minimap(given, f),
+            (None, Some(map)) => crate::map::town_minimap(map, f),
+            (None, None) => {}
         }
         false
     }
@@ -693,7 +707,7 @@ impl AreaMap for Town {
         _: &crate::map::Entries,
         _: V4,
     ) -> Option<Vec<crate::map::Mark>> {
-        (self.map.is_some() && modes.town != 1).then(Vec::new)
+        ((self.map.is_some() || self.given.is_some()) && modes.town != 1).then(Vec::new)
     }
 }
 

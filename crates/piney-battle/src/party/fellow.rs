@@ -975,7 +975,7 @@ impl Frame<'_> {
             act::WALK if self.first() => 256,
             act::RUN => fptoui(mul(F_256, mul(mul(F_1_375, s.speed_rate), sv))) as u16,
             act::WALK => fptoui(mul(F_256, mul(s.speed_rate, sv))) as u16,
-            act::ATTACK | act::ATTACK2 => pace::step(&self.scene, me, 256),
+            act::ATTACK | act::ATTACK2 => pace::step(self.scene, me, 256),
             _ => 256,
         };
         let done = self.world.anim_forward(me, AnmSlot::Main, step);

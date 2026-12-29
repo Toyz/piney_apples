@@ -46,7 +46,7 @@ pub use figure::{Figure, Figures, Likeness, Places, Worn};
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
-pub use packs::{Packs, Pictures, Shown, picture_name, pictures_of};
+pub use packs::{Given, Packs, Pictures, Shown, picture_name, pictures_of};
 pub use paint::{Paint, Paints};
 #[cfg(feature = "gpu")]
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};

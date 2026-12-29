@@ -35,6 +35,7 @@ mod setting;
 pub mod sidecar;
 pub mod sign;
 pub mod sound;
+pub mod town_map;
 pub mod walkers;
 
 use std::collections::BTreeMap;

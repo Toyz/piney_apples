@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-870 entries: audio 67, battle 220, build 82, content 28, decomp 48, disc 10, engine 97, format 26, iop 4, render 196, save 44, script 125, test 335, tooling 118, ui 205, video 21, volumes 170, world 263. 275 entries still have open questions - [listed below](#still-open).
+872 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 97, format 26, iop 4, render 197, save 44, script 126, test 335, tooling 118, ui 206, video 21, volumes 170, world 264. 277 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -882,9 +882,13 @@ The [reference](docs/README.md) says what is true now.
 | 868 | [The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) | 2026-12-28 | script, ui |
 | 869 | [Lia Fail is a city](worklog/0869-lia-fail-is-a-city.md) | 2026-12-28 | world, script, content, render |
 | 870 | [A flying eye, and what is solid shown](worklog/0870-a-flying-eye-and-what-is-solid-shown.md) | 2026-12-28 | world, tooling, render |
+| 871 | [A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) | 2026-12-28 | world, script, render, ui |
+| 872 | [The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) | 2026-12-28 | content, build |
 
 ## Still open
 
+- [872. The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) - how far copyright protects models that an AI agent made to a person's directions; it differs from country to country...
+- [871. A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) - whether a mod wants a map for a field or a dungeon of its own as well.
 - [870. A flying eye, and what is solid shown](worklog/0870-a-flying-eye-and-what-is-solid-shown.md) - whether who makes mods wants round bodies (people, chests, foes) shown as well as faces.
 - [869. Lia Fail is a city](worklog/0869-lia-fail-is-a-city.md) (2 questions) - how the Japanese lines of the city read to a native reader
 - [868. The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) - whether a mod wants the pages behind a target too, the Chaos Gate's above all

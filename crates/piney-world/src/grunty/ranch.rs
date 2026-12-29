@@ -66,7 +66,10 @@ mod tests {
 
     #[test]
     fn the_feeding_place_is_turned_as_a_whole() {
-        let Ok(tables) = Tables::of(Volume::Inf) else { return };
+        if !piney_data::store::has_tables(Volume::Inf) {
+            return;
+        }
+        let tables = Tables::of(Volume::Inf).unwrap();
         let there = tables.feeding(0);
         let turn = get_dirc0(there.inu, there.player);
         let near = |a: V4, b: V4| {

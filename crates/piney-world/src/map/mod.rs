@@ -9,6 +9,7 @@
 
 pub mod dungeon;
 pub mod field;
+pub mod given;
 pub mod sprite;
 pub mod town;
 
@@ -187,13 +188,26 @@ impl MapState {
 /// `ROOTTOWN01::DrawMap` for a frame of the town's `ccThFieldDisp`: drawn
 /// with the player where he stands while awake, else the last frame again.
 pub(crate) fn town_minimap(map: &mut town::TownMap, f: &mut crate::area::MapFrame) {
-    let st = &mut *f.st;
     if f.awake {
-        let input = town::Input { mode: st.modes.town, alpha: st.alpha, pos: f.pos, dirc: f.dirc, race: f.ents.racers };
-        st.last = map.draw(&input, &mut f.statics.pulses.towns[map.def.pulse], f.signs);
+        let r = &mut f.statics.pulses.towns[map.def.pulse];
+        f.st.last = map.draw(&town_input(f.st, f.ents, (f.pos, f.dirc)), r, f.signs);
     }
     let place = |spr: u8| map.place(spr).cloned();
-    render(&st.last, &place, &|_| None, None, f.ctx);
+    render(&f.st.last, &place, &|_| None, None, f.ctx);
+}
+
+/// Not the game's: the same of the map a rule has for the town.
+pub(crate) fn given_minimap(map: &mut given::GivenMap, f: &mut crate::area::MapFrame) {
+    if f.awake {
+        f.st.last = map.draw(&town_input(f.st, f.ents, (f.pos, f.dirc)));
+    }
+    let place = |spr: u8| map.place(spr).cloned();
+    render(&f.st.last, &place, &|_| None, None, f.ctx);
+}
+
+/// What a town's map reads of the world this frame.
+fn town_input(st: &MapState, ents: &Entries, (pos, dirc): (ee::V4, ee::V4)) -> town::Input {
+    town::Input { mode: st.modes.town, alpha: st.alpha, pos, dirc, race: ents.racers }
 }
 
 /// Not the game's: everything drawn since `mark` shrunk by the HUD scale

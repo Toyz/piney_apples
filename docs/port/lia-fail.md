@@ -3,7 +3,7 @@ title: A town made by a mod - the city of Lia Fail
 status: solid
 volumes: QUA
 covers: mods/lia-fail, piney_rules::Look::Model
-worklog: 854, 869
+worklog: 854, 869, 871, 872
 ---
 
 # A town made by a mod - the city of Lia Fail
@@ -32,6 +32,9 @@ gear of level 90 and up, but for what the game has only one of.
 Five people know a keyword each, and so does the keeper of the Magic Shop. Three of the
 words are one address: Crownless Roaring Ring of Fal. Something stands there.
 
+The disc has no map for the town. The city's is a plan on old paper like the other towns',
+with seven signs, the last a Noble Grunty's face at the ranch ([town-maps.md](town-maps.md)).
+
 The setting **The town** leaves it as the disc has it: the plaza and the hill, with a ground
 to walk on.
 
@@ -52,6 +55,8 @@ to walk on.
 - **Shops** are people with a [menu](menus.md) of two rows that open the game's pages
   ([counters.md](counters.md)), what they sell being what the last server's shops do
   (`game_table("fieldui.item_shop.4.*")`).
+- **The map** is a picture painted by a program from the city's own models, looked at from
+  straight above, and `town_map` at `place_made`.
 - **Names** come from the disc (`battle.npcs`, `fieldui.elements`), and what is said is
   there in both languages.
 - **Keywords**, and the weapon at the end of them, are rows by a name
@@ -62,6 +67,17 @@ The script is in parts: `lia-fail.lua` has the hooks and the settings, `city/tow
 is put where, `city/people.lua` who lives there, `city/shops.lua` the counters,
 `city/words.lua` the keywords and the stone, `city/layout.lua` the places and the lanterns in
 the models' own measures.
+
+## Its license
+
+The models and the two pictures are not under the project's MIT or Apache-2.0 license. They may
+be used in piney apples, in its forks and in mods for either, with credit, and nowhere else:
+[LICENSE-ART.txt](../../mods/lia-fail/LICENSE-ART.txt), which the program has in it too and shows
+on its Licenses page. Each model says so in itself, in the field glTF has for it
+(`asset.copyright`). The scripts and tables are free to take, so a town of your own can start
+from them.
+
+## What holds it
 
 `session/tests/lia_fail.rs` walks it on both discs, opens every counter, has the keywords told
 and goes where they lead.

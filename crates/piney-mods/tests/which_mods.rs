@@ -36,8 +36,8 @@ fn a_script_is_told_which_mods_there_are() {
         book.state("looks").unwrap().saved()
     };
     let mods = told();
-    let ids: Vec<&String> = mods.as_object().unwrap().keys().collect();
-    assert_eq!(ids, ["cheats", "cutscene-models", "lia-fail", "looker"], "those in use and no other");
+    let ids: std::collections::BTreeSet<_> = mods.as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(ids, ["cheats", "cutscene-models", "lia-fail", "looker"].into(), "those in use and no other");
     assert_eq!(mods["looker"], json!({ "name": "One that looks", "version": "1.2", "rules": ["looks"] }));
     assert_eq!(mods["cheats"]["rules"], json!(["cheats"]));
 

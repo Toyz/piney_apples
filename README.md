@@ -596,7 +596,8 @@ them and build on them. You do not have to patch a binary.
   [things to sell or trade](docs/port/counters.md), [foes](docs/port/foes.md) with names
   and numbers of their own, [spots](docs/port/spots.md) to find and models of their
   own standing there, whole [areas](docs/port/areas.md) behind three keywords, and the
-  [fog and light](docs/port/air.md) and [music](docs/port/music.md) of a place. The
+  [fog and light](docs/port/air.md) and [music](docs/port/music.md) of a place, and a
+  town can have [a map of its own](docs/port/town-maps.md). The
   buttons in the game's texts and windows can be shown as
   [the keys you play with](docs/port/buttons.md), or as anything else.
   A mod can also bring textures, PNG files of any size drawn in place of the
@@ -679,9 +680,9 @@ them and build on them. You do not have to patch a binary.
   option, and CC Corporation writes to say so. It is a whole city: two streets
   round the hill and a stone gate on top of it, a market over the bridge, all the
   shops, a Grunty Ranch, players who come and go with the best gear of the
-  game, and people who know keywords no disc has. Or have it as the disc does, an
-  empty plaza and a hill to walk up. The disc has no music for it: choose which
-  town's plays there, or none.
+  game, people who know keywords no disc has, and a map like the other towns'.
+  Or have it as the disc does, an empty plaza and a hill to walk up. The disc has
+  no music for it: choose which town's plays there, or none.
 - **Take the lead** (the Mods page; off by default). Hold L2 and press Triangle
   in a field or a dungeon to play as the next of your party: you walk, fight and
   use their skills, and Kite follows and fights on his own. The name of the one
@@ -918,7 +919,13 @@ submitted for inclusion in this work by you, as defined in the Apache-2.0
 license, shall be dual licensed as above, without any additional terms or
 conditions.
 
-The license covers this repository's own code and writing only. The games
+One part is not under them: the 3D models and pictures made for the city of
+Lia Fail, in [mods/lia-fail](mods/lia-fail). They may be used in piney apples,
+its forks and mods for them, with credit, and nowhere else:
+[LICENSE-ART.txt](mods/lia-fail/LICENSE-ART.txt). The mod's scripts and tables
+are under the licenses above.
+
+These licenses cover this repository's own work only. The games
 themselves, their data, text, art, sound and code, belong to their owners
 and are not covered by it. .hack is a trademark of its owners; this project
 is not affiliated with or endorsed by CyberConnect2 or Bandai Namco.

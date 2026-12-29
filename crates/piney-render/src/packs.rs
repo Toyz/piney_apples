@@ -2,6 +2,8 @@
 //! (docs/port/textures.md): what one is called, and which there are.
 
 use std::collections::HashMap;
+use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -89,6 +91,36 @@ pub struct Pictures {
 #[derive(Debug, Default)]
 pub struct Packs {
     mods: Vec<HashMap<String, Arc<Path>>>,
+    /// Those of the mods the program brings: drawn by their names alone, never
+    /// in the place of a texture, which need not be looked at for them.
+    given: HashMap<String, Given>,
+}
+
+/// A PNG in the program itself: the same one is at the same place.
+#[derive(Clone, Copy)]
+pub struct Given {
+    pub name: &'static str,
+    pub png: &'static [u8],
+}
+
+impl PartialEq for Given {
+    fn eq(&self, other: &Given) -> bool {
+        std::ptr::eq(self.png, other.png)
+    }
+}
+
+impl Eq for Given {}
+
+impl Hash for Given {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        self.png.as_ptr().hash(h);
+    }
+}
+
+impl fmt::Debug for Given {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name)
+    }
 }
 
 impl Packs {
@@ -100,7 +132,13 @@ impl Packs {
             pictures_in(dir.as_ref(), 8, &mut found);
             found
         });
-        Packs { mods: mods.collect() }
+        Packs { mods: mods.collect(), given: HashMap::new() }
+    }
+
+    /// With these of the program's own, which the player's go before.
+    pub fn over(mut self, given: impl IntoIterator<Item = Given>) -> Packs {
+        self.given.extend(given.into_iter().filter_map(|g| Some((called(Path::new(g.name))?, g))));
+        self
     }
 
     /// How many pictures there are.
@@ -120,6 +158,11 @@ impl Packs {
         let exact = format!("{name}.{crc:08x}");
         self.mods.iter().rev().find_map(|m| m.get(&exact).or_else(|| m.get(&name)))
     }
+
+    /// The program's own picture called `name`.
+    pub fn given(&self, name: &str) -> Option<Given> {
+        self.given.get(&name.to_lowercase()).copied()
+    }
 }
 
 /// The `.png` files under `dir` into `found`, by their names in lower case
@@ -133,12 +176,16 @@ fn pictures_in(dir: &Path, deep: u32, found: &mut HashMap<String, Arc<Path>>) {
             if deep > 0 {
                 pictures_in(&path, deep - 1, found);
             }
-        } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"))
-            && let Some(name) = path.file_stem().and_then(|s| s.to_str())
-        {
-            found.entry(name.to_lowercase()).or_insert_with(|| path.into());
+        } else if let Some(name) = called(&path) {
+            found.entry(name).or_insert_with(|| path.into());
         }
     }
+}
+
+/// What the picture in the file `path` is known by, if it is one.
+fn called(path: &Path) -> Option<String> {
+    let png = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    path.file_stem().filter(|_| png)?.to_str().map(str::to_lowercase)
 }
 
 #[cfg(test)]
@@ -201,5 +248,15 @@ mod tests {
         assert_eq!(found("TEX_door", 43).as_deref(), Some("tex_DOOR.png"));
         assert_eq!(found("TEX_floor", 42), None);
         assert!(Packs::of([Path::new("/no/such/folder")]).is_empty());
+    }
+
+    /// One the program brings is drawn by its name and stands for no texture;
+    /// a player's of that name is found before it.
+    #[test]
+    fn the_programs_own_pictures_are_only_drawn_by_name() {
+        let given = ["textures/maps/Isle.png", "textures/isle.txt"].map(|name| Given { name, png: b"isle" });
+        let p = Packs::default().over(given);
+        assert_eq!(p.given("isle").map(|g| g.name), Some("textures/maps/Isle.png"));
+        assert_eq!((p.find("isle", 0), p.is_empty()), (None, true));
     }
 }

@@ -20,6 +20,7 @@ use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 use crate::sign::Shown;
 use crate::sound::{Sound, Tune};
+use crate::town_map::TownMap;
 use crate::walkers::Walkers;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -249,6 +250,10 @@ pub enum Action {
     /// Any hook: this ranch in the town the player is in, which has none of
     /// the game's, until they leave it; what lives there is kept.
     Ranch(Box<Ranch>),
+    /// Any hook: the Root Town the player is in has this map, one that has none
+    /// and one of the game's in the place of its own, until it is left, the rule
+    /// is off or a rule says otherwise; None is the game's own.
+    TownMap(Option<Box<TownMap>>),
     /// Any hook: so much more experience for this character, 0 Kite. Each
     /// thousand is a level, on their next frame in a field or a dungeon.
     GiveExperience {

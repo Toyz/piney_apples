@@ -44,6 +44,7 @@ mod signs;
 mod sounds;
 mod switches;
 mod tables;
+mod town_map;
 mod view;
 mod walkers;
 
@@ -124,6 +125,9 @@ pub struct Mod {
     /// Its folder of pictures for the game's textures (docs/port/textures.md),
     /// if it has one and is sound.
     pub textures: Option<PathBuf>,
+    /// The pictures of one the program brings, by their files' names in it: its
+    /// scripts draw them, and they stand for none of the game's textures.
+    pub pictures: Vec<(&'static str, &'static [u8])>,
     /// Its folder of recordings for the game's sounds (docs/port/sounds.md),
     /// likewise.
     pub sounds: Option<PathBuf>,
@@ -161,7 +165,7 @@ impl std::fmt::Display for Mod {
                     let rules: Vec<_> = self.rules.iter().map(|r| r.id).collect();
                     write!(f, ", rules: {}", rules.join(", "))?;
                 }
-                if self.textures.is_some() {
+                if self.textures.is_some() || !self.pictures.is_empty() {
                     write!(f, ", textures")?;
                 }
                 if self.sounds.is_some() {
@@ -382,11 +386,11 @@ impl Reading {
             Ok(made)
         };
         match made() {
-            Ok(Made { files: own, rules, brings: [textures, sounds, text], tables, models, disc }) => {
+            Ok(Made { files: own, rules, brings: [textures, sounds, text], pictures, tables, models, disc }) => {
                 files.insert(m.id.clone(), own.clone());
                 m.files = Some(own);
                 m.rules = rules.iter().map(|r| r.manifest()).collect();
-                (m.textures, m.sounds, m.text) = (textures, sounds, text);
+                (m.textures, m.pictures, m.sounds, m.text) = (textures, pictures, sounds, text);
                 (m.tables, m.models, m.disc) = (tables, models, disc);
             }
             Err(fault) => m.fault = Some(fault),
@@ -395,12 +399,18 @@ impl Reading {
     }
 }
 
+/// Whether the file `name` of a mod is one of its `folder`'s.
+fn in_folder(name: &str, folder: &str) -> bool {
+    name.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'))
+}
+
 /// All a mod brings, read and found sound; nothing of it is in use yet.
 struct Made {
     files: Arc<Files>,
     rules: Vec<&'static dyn Rule>,
     /// Its folders of [`TEXTURES`], [`SOUNDS`] and [`TEXT`].
     brings: [Option<PathBuf>; 3],
+    pictures: Vec<(&'static str, &'static [u8])>,
     tables: Tables,
     models: Models,
     disc: Disc,
@@ -414,6 +424,10 @@ impl Made {
             Source::Given(_) => None,
         };
         let brings = [TEXTURES, SOUNDS, TEXT].map(folder);
+        let pictures = match at {
+            Source::Folder(_) => Vec::new(),
+            Source::Given(files) => shipped::pictures(files),
+        };
         let (tables, models) = match at {
             Source::Folder(dir) => (Tables::read(&dir.join(TABLES))?, models::read(&dir.join(MODELS))?),
             Source::Given(files) => (Tables::given(files)?, models::given(files)?),
@@ -426,7 +440,7 @@ impl Made {
         let rules = said.rule.into_iter().map(|r| script::Script::of(at, &files, r));
         // A rule is for as long as the program runs, as the bundled ones are.
         let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _)).collect::<Result<_, Fault>>()?;
-        Ok(Made { files, rules, brings, tables, models, disc })
+        Ok(Made { files, rules, brings, pictures, tables, models, disc })
     }
 }
 

@@ -127,6 +127,59 @@ fn its_recorder_is_in_sight() {
     assert!((way.turn - from.turn).abs() < 0.4, "{} off the middle", way.turn - from.turn);
 }
 
+/// Its map is its mod's: the picture under the arrow, the right way up in the
+/// very pixels, and the signs of the places round him.
+#[test]
+#[ignore = "a run of its own: lia_fail_is_a_city"]
+fn its_map_is_drawn() {
+    use super::town_maps::{TALL, balloons, cell, over, own, paper, pixels};
+    for disc in ["quarantine", "quarantine-jp"] {
+        let Some((mut s, mut pad, _)) = in_the_city(disc) else { continue };
+        for (name, to, top, signs) in
+            [("gate", [0, 300, 0], 41, 5), ("market", [0, -4700, -60], 96, 7), ("hill", [0, 5400, 1400], 0, 2)]
+        {
+            put(&mut s, &mut pad, to);
+            // The signs that are left behind take 32 frames to go.
+            down(&mut s, &mut pad, Buttons::NONE, 40);
+            let f = s.step(&pad);
+            let map = cell(&f).unwrap_or_else(|| panic!("{disc}: no map by the {name}"));
+            assert_eq!(own(map), Some("lia-map"), "{disc}");
+            assert_eq!(map.verts[0].v.round(), (256 - top) as f32, "{disc}: by the {name}");
+            assert_eq!(balloons(&f).len(), signs, "{disc}: by the {name}");
+            pixels(&s, &f, &format!("{disc}-map-{name}"), |rgba, w, scale| {
+                // Where nothing lies over it: the margin, the deep, the land and the streets.
+                let (paper, wide) = paper(include_bytes!("../../../../../mods/lia-fail/textures/lia-map.png"));
+                let (mut far, mut looked) = (Vec::new(), 0);
+                for (x, y) in (0..28).flat_map(|i| (0..32).map(move |j| (2 + 5 * i, 2 + 5 * j))) {
+                    // The middle of the texel, on the frame's lines.
+                    let [across, down] = [340.5 + x as f32, (36.5 + y as f32) * TALL];
+                    let near = |r: &[f32; 4]| (r[0]..=r[2]).contains(&across) && (r[1]..=r[3]).contains(&down);
+                    if over(&f).iter().any(near) {
+                        continue;
+                    }
+                    looked += 1;
+                    let want = paper(x, top + y);
+                    let [across, down] = [across, down].map(|n| (n * scale as f32) as i32);
+                    let at = (down * w + across) as usize * 4;
+                    let off = (0..3).map(|c| i32::from(rgba[at + c]).abs_diff(want[c])).max().unwrap();
+                    far.extend((want[3] == 255 && off > 40).then_some((x, y, off)));
+                }
+                assert!(looked > 80 && wide > 0, "{disc}: by the {name}: only {looked}");
+                assert!(far.len() * 40 < looked, "{disc}: by the {name}, of {looked}: {far:?}");
+            });
+        }
+
+        // The map button, and the rule.
+        push(&mut s, &mut pad, Buttons::SELECT);
+        assert!(cell(&s.step(&pad)).is_none(), "{disc}: switched off");
+        push(&mut s, &mut pad, Buttons::SELECT);
+        assert!(cell(&s.step(&pad)).is_some(), "{disc}: and on again");
+        s.console("rule lia_fail off");
+        down(&mut s, &mut pad, Buttons::NONE, 2);
+        assert!(cell(&s.step(&pad)).is_none(), "{disc}: the disc has none");
+    }
+}
+
 /// Every keeper opens what they keep by the action button, across the counter.
 #[test]
 #[ignore = "a run of its own: lia_fail_is_a_city"]
@@ -265,6 +318,7 @@ fn lia_fail_is_a_city() {
     for part in [
         "a_city_stands_round_the_plaza",
         "its_recorder_is_in_sight",
+        "its_map_is_drawn",
         "its_counters_are_open",
         "its_people_tell_of_keywords",
     ] {

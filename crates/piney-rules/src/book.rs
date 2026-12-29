@@ -32,6 +32,7 @@ use crate::ranch::{Herd, Ranch};
 use crate::scenery::Landmark;
 use crate::sign::{Hands, Shown};
 use crate::sound::{Cry, Sound, Source, Tune};
+use crate::town_map::TownMap;
 use crate::walkers::Walkers;
 use crate::{Config, Cx, Others, Rule, Value, sidecar};
 
@@ -251,6 +252,8 @@ pub struct Book {
     limits: Vec<(String, Limit)>,
     /// The air of the place, and the rule that asked for it.
     air: Option<(String, Air)>,
+    /// The town's map, likewise.
+    town_map: Option<(String, Box<TownMap>)>,
     /// Its music, likewise.
     tune: Option<(String, Tune)>,
     /// What of its [`Book::scenery`] is not there, and the rule that asked.
@@ -397,6 +400,7 @@ impl Book {
         self.limits.retain(|(by, _)| on(by));
         self.settings.retain(|id, _| on(id));
         self.air.take_if(|(by, _)| !on(by));
+        self.town_map.take_if(|(by, _)| !on(by));
         self.tune.take_if(|(by, _)| !on(by));
         self.cleared.retain(|_, by| on(by));
         self.lasting.retain(|(by, _)| on(by));
@@ -513,6 +517,11 @@ impl Book {
         self.air.as_ref().map_or_else(Air::default, |(_, air)| *air)
     }
 
+    /// The town's map as a rule has it ([`Action::TownMap`]), if one does.
+    pub fn town_map(&self) -> Option<&TownMap> {
+        self.town_map.as_ref().map(|(_, map)| &**map)
+    }
+
     /// The numbers of the scenery the rules have cleared away
     /// ([`Action::ClearScenery`]), in order.
     pub fn cleared(&self) -> impl Iterator<Item = usize> + '_ {
@@ -592,6 +601,7 @@ impl Book {
     pub fn nowhere(&mut self) {
         self.next_room();
         self.air = None;
+        self.town_map = None;
         self.tune = None;
         self.cleared.clear();
         self.lasting.clear();
@@ -887,6 +897,7 @@ impl Book {
             Some(Action::Air(air)) => {
                 self.air = (air != Air::default()).then(|| (rule.to_string(), air));
             }
+            Some(Action::TownMap(map)) => self.town_map = map.map(|map| (rule.to_string(), map)),
             Some(Action::ClearScenery { which, gone: true }) => {
                 self.cleared.extend(which.into_iter().map(|id| (id, rule.to_string())));
             }

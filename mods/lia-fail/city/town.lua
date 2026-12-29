@@ -22,6 +22,24 @@ local RANCH = {
     feeding = { x = 4400, y = -4560, turn = 0 },
 }
 
+-- Its map, in the look of the other towns': the picture is painted after the
+-- city's own models, seen from above. What is sold in two places has its sign at
+-- the one where the others leave room for it.
+local MAP = {
+    picture = "lia-map",
+    scale = 1.12,
+    middle = { 61, 125 },
+    signs = {
+        { x = 0, y = 0, shows = "Gate", side = "Right" },
+        { x = -338, y = -382, shows = "Recorder", side = "Left" },
+        { x = -722, y = -748, shows = "Haven", side = "Left", below = true },
+        { x = 722, y = -748, shows = "Items", side = "Right", below = true },
+        { x = -918, y = -5768, shows = "Magic", side = "Left", below = true },
+        { x = 918, y = -5768, shows = "Weapons", side = "Right", below = true },
+        { x = 4650, y = -5300, picture = "lia-grunty" },
+    },
+}
+
 -- There is no server after this one: who walks here is as good as done, and has
 -- the gear to trade. By category, the rows of level 90 and up; what there is one
 -- of in the game is left out.
@@ -87,6 +105,7 @@ function town.build()
         put_person({ who = "grunty" .. n, look = g[1], says = "..." }, { x = g[2], y = g[3], z = 0 })
     end
     ranch(RANCH)
+    town_map(MAP)
     walkers({ count = 16, who = players(), places = layout.places, ways = layout.ways, offers = best() })
 
     -- The disc's own lamp lights the plaza and no further.

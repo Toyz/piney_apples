@@ -3,7 +3,7 @@
 //! frame waits for one.
 
 use std::fs::File;
-use std::io::{BufRead, BufReader, Seek};
+use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -64,6 +64,7 @@ pub(super) fn made(stand: &Stand, image: &Image) -> Option<Image> {
             let read = File::open(path).map_err(Into::into).and_then(|f| read(BufReader::new(f)));
             read.map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()
         }
+        Stand::Given(g) => read(Cursor::new(g.png)).map_err(|e| tracing::warn!("{g:?}: {e}")).ok(),
     }
 }
 
@@ -135,8 +136,6 @@ impl Makers {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
-
     use super::*;
 
     /// A picture comes with its bottom row first and all its levels.
