@@ -9,6 +9,7 @@
 
 use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
+use piney_data::save::offset::SPC_JOB;
 use piney_data::tables::fieldui;
 use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::written::own_line;
@@ -421,10 +422,9 @@ impl GiftOrder {
 }
 
 /// `ccSpcParam` fields: `base.gold` (+0x14), `equipment` (+0xc8: head,
-/// body, arm, leg, weapon, shield), `job` (+0xd8), `friendship` (+0xda).
+/// body, arm, leg, weapon, shield), `friendship` (+0xda).
 pub const SPC_GOLD: usize = 0x14;
 pub const SPC_EQUIPMENT: usize = 0xc8;
-pub const SPC_JOB: usize = 0xd8;
 pub const SPC_FRIENDSHIP: usize = 0xda;
 /// The most gold anyone holds.
 const GOLD_MAX: i32 = 9_999_999;

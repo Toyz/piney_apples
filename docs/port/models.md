@@ -190,9 +190,10 @@ end
 The rule is switched on, and the class chosen, on the Mods page. To see it work before anything is
 modelled, let the disc's own people stand in: `models/heavy-blade.toml` with `file = "chb1body"`
 and `models = ["MDL_chb1body"]` is BlackRose. What he fights with is still the Twin Blade's: his
-class decides the weapons and the armour he can wear, and no rule changes it yet. A weapon can be
-given another look ([below](#a-weapon-with-a-look-of-its-own)), and his swings can be a Heavy
-Blade's ([moves.md](moves.md#another-persons)), if not by a rule.
+class decides the weapons and the armour he can wear, which `set_class` changes
+([classes.md](classes.md)), and `move_as` has his swings a Heavy Blade's
+([moves.md](moves.md#sets-chosen-while-the-game-runs)). With `character(0).class` in place of the
+setting he is dressed as what he is.
 
 ## A thing that stands somewhere
 

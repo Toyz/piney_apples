@@ -9,15 +9,15 @@
 
 use piney_battle::Tables;
 use piney_battle::rules::item::{self as bitem, CategoryOrder};
+use piney_data::save::offset::SPC_JOB;
 use piney_data::save::{SaveData, offset};
 use piney_data::volume::{Game, Volume};
 use piney_desktop::SaveState;
 
 use crate::menus::equip::{self, EquipRaw};
 
-/// `ccSpcParam.equipment[6]` and `job`, from the record's start.
+/// `ccSpcParam.equipment[6]`, from the record's start.
 const SPC_EQUIPMENT: usize = 0xc8;
-const SPC_JOB: usize = 0xd8;
 /// `ccSpcParam.base.level` (a short here: `InitSpcParam` stores it with
 /// `sh`).
 const SPC_LEVEL: usize = 0x0e;

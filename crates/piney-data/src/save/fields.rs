@@ -93,6 +93,41 @@ impl Stat {
     }
 }
 
+/// A character's class (`ccSpcParam.job`), which says what weapons they bear,
+/// each class those of the category of its number, and how heavy an armour.
+/// The game gives it for good.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    TwinBlade,
+    Blademaster,
+    HeavyBlade,
+    HeavyAxeman,
+    LongArm,
+    Wavemaster,
+}
+
+impl Class {
+    pub const ALL: [Class; 6] = [
+        Class::TwinBlade,
+        Class::Blademaster,
+        Class::HeavyBlade,
+        Class::HeavyAxeman,
+        Class::LongArm,
+        Class::Wavemaster,
+    ];
+
+    /// The game's number for it.
+    pub fn job(self) -> i16 {
+        self as i16
+    }
+
+    /// The class of the game's number `job`.
+    pub fn of(job: i16) -> Option<Class> {
+        Class::ALL.into_iter().find(|c| c.job() == job)
+    }
+}
+
 /// The most gold a character holds.
 pub const GOLD_MAX: i32 = 9_999_999;
 
@@ -140,6 +175,11 @@ impl SaveData {
         let range = stat.range();
         let v = self.stat(id, stat).saturating_add(n).clamp(*range.start(), *range.end());
         self.set_i16(super::by_id::spc_param(id) + stat.at(), v as i16);
+    }
+
+    /// Character `id`'s class; None for a number that is none.
+    pub fn class(&self, id: usize) -> Option<Class> {
+        Class::of(self.i16(super::by_id::spc_param(id) + offset::SPC_JOB))
     }
 
     /// `plcol`: Kite wears the bracelet (Data Drain).

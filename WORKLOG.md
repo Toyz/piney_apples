@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-882 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 46, script 128, test 335, tooling 122, ui 209, video 22, volumes 170, world 265. 279 entries still have open questions - [listed below](#still-open).
+883 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 47, script 129, test 335, tooling 122, ui 209, video 22, volumes 170, world 266. 279 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -893,6 +893,7 @@ The [reference](docs/README.md) says what is true now.
 | 879 | [The toolset's console, readable](worklog/0879-the-toolset-s-console-readable.md) | 2026-12-29 | tooling, ui |
 | 880 | [A movement chosen by a script while the game runs](worklog/0880-a-movement-chosen-by-a-script-while-the-game-runs.md) | 2026-12-29 | script, world, content |
 | 881 | [The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) | 2026-12-29 | video |
+| 882 | [A character's class changed in play, by a mod](worklog/0882-a-character-s-class-changed-in-play-by-a-mod.md) | 2026-12-29 | script, save, world |
 | 884 | [The D-Bus library's two advisories](worklog/0884-the-d-bus-library-s-two-advisories.md) | 2026-12-29 | build |
 
 ## Still open

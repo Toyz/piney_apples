@@ -1,8 +1,9 @@
 use std::path::Path;
 
-use piney_data::save::SaveData;
-use piney_rules::hook::SettingsChanged;
-use piney_rules::{Hook, Kind, Volume};
+use piney_data::save::{Class, InitText, SaveData, bag, by_id, offset};
+use piney_rules::hook::{MenuAnswered, SettingsChanged};
+use piney_rules::menu::List;
+use piney_rules::{Book, Hook, Kind, Volume};
 
 use super::{Folder, book, examples};
 use crate::{Of, all_of, moves};
@@ -66,4 +67,55 @@ fn each_of_the_other_schools_is_a_set() {
     b.hook(Volume::Inf, &Hook::SettingsChanged(SettingsChanged { first: true }), &mut SaveData::new());
     b.configure(&piney_rules::Config::none_on());
     assert_eq!(b.moves_as(0), None);
+}
+
+/// Its other rule: from the row in PERSONAL he is made one of a class and
+/// moves as one, with what he had in his hands as one before, if he has it
+/// still; with no room in the bag he is left alone. As a game is loaded he
+/// moves as what he is.
+#[test]
+fn a_row_in_personal_makes_him_one_of_another_class() {
+    examples();
+    const ID: &str = "change_of_class";
+    let v = Volume::Inf;
+    if !piney_data::store::has_tables(v) {
+        return;
+    }
+    let (mut b, mut save) = (book(ID, &[]), SaveData::boot(&InitText::default()));
+    let order = bag::category_order(v);
+    let answer = |b: &mut Book, save: &mut SaveData, menu: &str, value| {
+        b.answer(v, ID, MenuAnswered { menu: menu.into(), value, at: None }, save);
+        b.take_menu().map(|a| a.menu)
+    };
+    let row = b.rows(v, List::Personal, None, &mut save).remove(0).row;
+    let list = answer(&mut b, &mut save, "Personal", row.value.get()).unwrap();
+    let grey: Vec<_> = list.rows.iter().map(|r| r.grey).collect();
+    assert_eq!(grey, [true, false, false, false, false, false], "a Twin Blade already");
+
+    let class_at = by_id::spc_param(0) + offset::SPC_JOB;
+    let pick = |b: &mut Book, save: &mut SaveData, n: usize| {
+        assert!(answer(b, save, "class", list.rows[n].value.get()).is_none());
+        let (class, weapon) = b.take_classes().remove(&0)?;
+        save.set_i16(class_at, class.job());
+        Some((class, weapon))
+    };
+    assert_eq!(pick(&mut b, &mut save, 2), Some((Class::HeavyBlade, None)));
+    assert_eq!(b.moves_as(0), Some("heavy_blade"));
+    let blades = 7;
+    b.state_mut(ID).set_saved(&serde_json::json!({ "twin_blade": blades }));
+    assert_eq!(pick(&mut b, &mut save, 0), Some((Class::TwinBlade, None)), "he has them no more");
+    assert_eq!(b.moves_as(0), None);
+    pick(&mut b, &mut save, 5).unwrap();
+    assert_eq!(b.moves_as(0), None, "a Wavemaster");
+    b.state_mut(ID).set_saved(&serde_json::json!({ "twin_blade": blades }));
+    bag::add_item(&mut save, &order, 0, 0, blades, 1);
+    assert_eq!(pick(&mut b, &mut save, 0), Some((Class::TwinBlade, Some(blades))));
+
+    save.set_i16(class_at, Class::LongArm.job());
+    b.hook(v, &Hook::SettingsChanged(SettingsChanged { first: true }), &mut save);
+    assert_eq!(b.moves_as(0), Some("long_arm"));
+    (0..40).for_each(|row| bag::add_item(&mut save, &order, 0, 11, row, 1));
+    assert_eq!(pick(&mut b, &mut save, 0), None);
+    assert_eq!(b.moves_as(0), Some("long_arm"));
+    assert_eq!(b.take_notes().len(), 1, "no room");
 }

@@ -16,7 +16,7 @@ mod fields;
 mod growth;
 mod init;
 mod rows;
-pub use fields::{BAG_SLOTS, GOLD_MAX, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stat, Stock, WORD_BITS};
+pub use fields::{BAG_SLOTS, Class, GOLD_MAX, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stat, Stock, WORD_BITS};
 pub use growth::Growth;
 pub use init::{ASSIGN_PAD_DEFAULT, InitText, MAX_WAVE_NUM, ORIGINAL_WALL_1, SoundLevels};
 pub use rows::{Moved, Rows, is_a_mods};
@@ -219,6 +219,7 @@ pub mod offset {
     /// `spcParam[i].base.gold` (int) and `.friendship` (short), from the record's start.
     pub const SPC_EXPERIENCE: usize = 0x10;
     pub const SPC_GOLD: usize = 0x14;
+    pub const SPC_JOB: usize = 0xd8;
     pub const SPC_FRIENDSHIP: usize = 0xda;
     /// `spcParam[i].base.level` (char), from the record's start.
     pub const SPC_LEVEL: usize = 0x0e;

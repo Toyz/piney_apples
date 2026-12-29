@@ -108,9 +108,8 @@ impl Function<'_> {
             {
                 "number"
             }
-            "button" | "drawn" | "id" | "key" | "name" | "rule" | "shape" | "speaker" | "stat" | "text" | "who" => {
-                "string"
-            }
+            "button" | "class" | "drawn" | "id" | "key" | "name" | "rule" | "shape" | "speaker" | "stat" | "text"
+            | "who" => "string",
             "gone" | "on" => "boolean",
             _ => "any",
         }

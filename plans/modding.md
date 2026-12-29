@@ -123,11 +123,13 @@ Another, done: **movements** ([moves.md](../docs/port/moves.md)). `--export-mode
 each body moves, a mod gives one made in Blender back, and a line of text has somebody move as
 somebody else. A mod can have several sets of them, and a script says who moves by which.
 
+Another, done: **another class** ([classes.md](../docs/port/classes.md)). A script makes Kite a Heavy
+Blade while the game runs, with its weapons, its armour and its arts, and himself again.
+
 To come next:
 
-- **A class in play.** With a body and movements for each class, both chosen by a script, what is
-  left is the class itself, by which the weapons, the armour and the arts go. And a word on where
-  in a movement the steps and the blow are, for one that is not timed as the game's.
+- **The steps and the blow of a movement.** A word on where in it they are, for one that is not timed
+  as the game's.
 
 - **What a fork had to change the engine for.** A balance pass should be a mod. Most of one
   can be already: the experience a level takes and a foe gives, more of it for foes felled one

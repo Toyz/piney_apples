@@ -11,14 +11,15 @@ use piney_battle::chara::add_elm;
 pub use piney_battle::param::job_weapon;
 use piney_battle::param::{Elm, SpcParam};
 use piney_data::save::by_id;
+use piney_data::save::offset::SPC_JOB;
 
 use crate::Request;
 use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::personal::check;
 use crate::menus::status::{
-    SPC_EQUIPMENT, SPC_JOB, beff_disp, grid_cell, icon_rise, page_drop, page_help, param_disp, skill_disp, skill_list,
-    spc_i16, spc_real,
+    SPC_EQUIPMENT, beff_disp, grid_cell, icon_rise, page_drop, page_help, param_disp, skill_disp, skill_list, spc_i16,
+    spc_real,
 };
 use crate::menus::system::extract_menu;
 use crate::names::Names;
@@ -95,6 +96,17 @@ impl EquipRaw {
             return self.before.get(c).copied();
         }
         self.rows.get(c)?.get(usize::try_from(id).ok()?).copied()
+    }
+
+    /// Whether the category has a row `id`.
+    pub fn has(&self, cat: i32, id: i32) -> bool {
+        id >= 0 && self.row(cat, id).is_some()
+    }
+
+    /// The category's first row no heavier than `most`.
+    pub fn first(&self, cat: i32, most: i16) -> Option<i32> {
+        let rows = self.rows.get(usize::try_from(cat).ok()?)?;
+        rows.iter().position(|r| r.level <= most).map(|k| k as i32)
     }
 
     /// `level` (+0x38).
@@ -200,6 +212,20 @@ pub fn del_skill(list: &mut [i16; 20], skill: i16) {
     }
 }
 
+/// The skills of the piece worn in the category's slot, which no other piece
+/// worn carries, dropped: each the first place it is in.
+pub(crate) fn drop_skills(raw: &EquipRaw, eq: &[i16; 6], skills: &mut [i16; 20], cat: i32, job: i16) {
+    let old = slot(cat).map_or(-1, |s| i32::from(eq[s]));
+    let gone = raw.skills(cat, old).map(|s| if check_skill_count(raw, eq, s, job) < 2 { s } else { -1 });
+    for s in gone {
+        if s != -1
+            && let Some(p) = skills.iter_mut().find(|v| **v == s)
+        {
+            *p = -1;
+        }
+    }
+}
+
 /// `ccChangeEquipment(equipment, skills, category, id, spc)`: the old
 /// piece's skills no other piece worn carries dropped (each the first place
 /// it is in), the piece put on (-1: none changed), its skills added; the
@@ -209,15 +235,7 @@ pub fn del_skill(list: &mut [i16; 20], skill: i16) {
 pub fn change_equipment(raw: &EquipRaw, eq: &mut [i16; 6], skills: &mut [i16; 20], cat: i32, id: i32, job: i16) {
     let mut id = id;
     if id != -1 {
-        let old = slot(cat).map_or(-1, |s| i32::from(eq[s]));
-        let gone = raw.skills(cat, old).map(|s| if check_skill_count(raw, eq, s, job) < 2 { s } else { -1 });
-        for s in gone {
-            if s != -1
-                && let Some(p) = skills.iter_mut().find(|v| **v == s)
-            {
-                *p = -1;
-            }
-        }
+        drop_skills(raw, eq, skills, cat, job);
         if let Some(s) = slot(cat) {
             eq[s] = id as i16;
         }

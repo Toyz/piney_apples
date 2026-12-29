@@ -3,6 +3,7 @@
 //! a change of place is the mode's.
 
 use piney_data::world::Town;
+use piney_fieldui::class;
 use piney_rules::{Deed, Way};
 use piney_world::area::kind;
 use piney_world::world::Joined;
@@ -32,6 +33,21 @@ impl AreaMode {
             self.set_menu_face(j.slot, id);
         }
         joined
+    }
+
+    /// Those a rule has of another class made so, as soon as the player could
+    /// open PERSONAL, where the game has them change what they wear.
+    pub(super) fn rules_classes(&mut self) {
+        if !self.may_open() {
+            return;
+        }
+        for (member, (class, weapon)) in self.world.state_mut().rules.take_classes() {
+            let texts = &self.ui.texts().pers;
+            match class::change(texts, self.world.state_mut(), member as usize, class, weapon) {
+                Ok(()) => self.world.change_equip(member, class.job().into()),
+                Err(why) => tracing::warn!("character {member} is made no {class:?}: {why}"),
+            }
+        }
     }
 
     /// Where a rule wants the party, as soon as the player could open

@@ -55,6 +55,7 @@ const GROUPS: { name: string; pages: Entry[] }[] = [
     name: "Play",
     pages: [
       ["blows", "Blows", "Who does how much harm, and how fast they swing."],
+      ["classes", "Classes", "Make Kite a Heavy Blade while the game runs, and himself again."],
       ["healing", "Healing", "What spells and items give back."],
       ["orders", "Orders", "Tell the party what to do."],
       ["carrying", "Carrying", "How much of what goes in a bag."],

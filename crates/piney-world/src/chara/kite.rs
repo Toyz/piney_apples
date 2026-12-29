@@ -73,8 +73,7 @@ impl Kite {
         Ok(kite)
     }
 
-    /// With the blades `weapon` (`EquipWeapon`'s job 0: its file's `r` and
-    /// `l` models on the hands).
+    /// With `weapon` in his hands.
     fn read_armed(archive: &Arc<Archive>, weapon: &Weapon) -> Result<Kite> {
         let file = SceneFile::read(archive, BODY)?;
         let (c, sc) = (&file.ccs, &file.scene);
@@ -91,21 +90,19 @@ impl Kite {
         Ok(kite)
     }
 
-    /// `EquipWeapon`'s job 0 with `weapon`: its file's `r` and `l` models on
-    /// his hands, in place of the blades he held (as
-    /// `ccSPC::ChangeWeapon` hangs a new weapon). Nothing changes when the
-    /// file cannot be read.
+    /// `EquipWeapon` with `weapon`: its file's models on his hands, in place
+    /// of the blades he held (as `ccSPC::ChangeWeapon` hangs a new weapon).
+    /// Nothing changes when the file cannot be read.
     pub fn arm(&mut self, archive: &Arc<Archive>, weapon: &Weapon) {
-        let stem = &weapon.file;
-        let hands_of = [(names::OBJ_T0_R_HAND, format!("MDL_{stem}r")), (names::OBJ_T0_L_HAND, format!("MDL_{stem}l"))];
-        let Ok(w) = SceneFile::read(archive, stem) else { return };
+        let Ok(w) = SceneFile::read(archive, &weapon.file) else { return };
         // GetObjAdrsF searches the clump's nodes. The file also has an
         // object of each node's name in every animation (ExtObj copies,
         // ANM_ctu1atc0's first), which nothing poses: a blade hung on one
         // of those stands at his feet.
         let c = &self.file.ccs;
         let node = |name: &str| self.nodes.iter().copied().find(|&o| c.object_name(o) == Some(name));
-        self.hands = hands_of.iter().filter_map(|(obj, mdl)| Some((node(obj)?, w.ccs.find_object(mdl)?))).collect();
+        let hung = weapon.models().into_iter();
+        self.hands = hung.filter_map(|(obj, mdl)| Some((node(obj)?, w.ccs.find_object(&mdl)?))).collect();
         self.body.equip_weapon(archive, weapon);
         self.weapon = Some(w);
     }

@@ -108,7 +108,8 @@ disc: [tables.md](tables.md#a-row-by-a-name)), **Buckler** (a round shield, a pi
 is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
 Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Good manners** (Kite
 bows, by a movement made in Blender: [moves.md](moves.md)), **Other schools** (Kite moves as one of another
-class, by a setting: [the same page](moves.md#sets-chosen-while-the-game-runs)), **Backwards gate** (a file of the disc, by a patch:
+class, by a setting: [the same page](moves.md#sets-chosen-while-the-game-runs); or is made one, from
+PERSONAL: [classes.md](classes.md)), **Backwards gate** (a file of the disc, by a patch:
 [files.md](files.md)), **Town names** (the Chaos Gate's rows with the towns' own names: the game's
 words changed and no script, [tables.md](tables.md)). Three the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
@@ -448,6 +449,7 @@ the log says so.
 | `part(member)` | anywhere | they leave the party |
 | `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
 | `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
+| `set_class(member, class, weapon)` | anywhere | this character is of this class from now on, in the save: `"twin_blade"`, `"blademaster"`, `"heavy_blade"`, `"heavy_axeman"`, `"long_arm"` or `"wavemaster"`, with the weapon of this row of its list, or with `nil` the best of it they carry ([classes.md](classes.md)) |
 | `move_as(member, set)` | anywhere | this character moves by a set of movements of a mod's, a folder in its `moves`, until `move_as(member, nil)` or the rule is off ([moves.md](moves.md#sets-chosen-while-the-game-runs)). It is not in the save: say it at `settings_changed` |
 | `scale_pace({ who, percent })` | anywhere | plain attacks of `"Party"`, `"Foes"`, a character by number or everybody are swung so much faster or slower, from 25 to 400 ([blows.md](blows.md#how-fast-it-is-swung)) |
 | `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
@@ -488,7 +490,7 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `bag(member)` | what a character carries, a list of `{ cat, id, count }`, without the key items |
 | `item_count(member, cat, id)` | how many of an item they carry; `cat` 15 for a key item |
 | `room_for(member, cat, id)` | how many more of an item they can be given: what is left of the game's 99, or of a `carry_limit` ([carrying.md](carrying.md#whether-there-is-room)) |
-| `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
+| `character(member)` | `{ id, address, class, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `class`, by the names `set_class` takes; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
 | `play_time()` | how long the player has played, in seconds with their fractions, as the save counts it: on in every menu and scene, up to 999 hours, 59 minutes and 59 seconds. For what is to last a while, keep what it said and take that from what it says now |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |

@@ -54,7 +54,7 @@ fn ran(s: &mut Session, n: u32) -> Ran {
 }
 
 /// `s` kept as the state `name`, to be loaded with whatever mods there are.
-fn kept(iso: &Path, s: Session, name: &str) -> PathBuf {
+pub(super) fn kept(iso: &Path, s: Session, name: &str) -> PathBuf {
     let mut r = st::Run::new(Box::new(s), None);
     r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
     let path = st::state_dir().join(format!("own_moves_{name}.state"));
@@ -62,7 +62,7 @@ fn kept(iso: &Path, s: Session, name: &str) -> PathBuf {
     path
 }
 
-fn loaded(iso: &Path, state: &Path, archive: &Arc<Archive>) -> st::Run {
+pub(super) fn loaded(iso: &Path, state: &Path, archive: &Arc<Archive>) -> st::Run {
     let mut r = st::Run::new(st::mode(iso, archive, "game", false), None);
     let here = file::Here::of(iso).unwrap();
     r.restore(file::load(state, &here, st::into(archive.clone(), iso)).unwrap());

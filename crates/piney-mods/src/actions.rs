@@ -130,7 +130,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 102] = [
+pub(crate) const FUNCTIONS: [Function; 103] = [
     Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
@@ -288,6 +288,12 @@ pub(crate) const FUNCTIONS: [Function; 102] = [
         action: |v| of(v).map(|(member, on)| Action::Unharmed { member, on }),
     },
     Function { name: "move_as", takes: 2, place: false, action: moves::move_as },
+    Function {
+        name: "set_class",
+        takes: 3,
+        place: false,
+        action: |v| of(v).map(|(member, class, weapon)| Action::SetClass { member, class, weapon }),
+    },
     Function {
         name: "give_experience",
         takes: 2,
@@ -549,7 +555,7 @@ mod tests {
     use piney_rules::sign::Shown;
     use piney_rules::sound::{Sound, Source, Tune};
     use piney_rules::walkers::Walkers;
-    use piney_rules::{Stat, Value as Kept};
+    use piney_rules::{Class, Stat, Value as Kept};
     use serde_json::json;
 
     use super::*;
@@ -598,6 +604,7 @@ mod tests {
             Action::Revive(_) => "revive",
             Action::Unharmed { .. } => "unharmed",
             Action::MoveAs { .. } => "move_as",
+            Action::SetClass { .. } => "set_class",
             Action::Air(_) => "air",
             Action::PlayMusic(_) => "play_music",
             Action::PlaySound(_) => "play_sound",
@@ -760,6 +767,10 @@ mod tests {
         let sword = |set: Option<&str>| Ok(Action::MoveAs { member: 0, set: set.map(String::from) });
         assert_eq!(does("move_as", json!([0, "Sword"])), sword(Some("sword")), "as its folder is called");
         assert_eq!(does("move_as", json!([0, null])), sword(None));
+        let axe = |weapon| Ok(Action::SetClass { member: 0, class: Class::HeavyAxeman, weapon });
+        assert_eq!(does("set_class", json!([0, "heavy_axeman", null])), axe(None));
+        assert_eq!(does("set_class", json!([0, "heavy_axeman", 12])), axe(Some(12)));
+        assert!(does("set_class", json!([0, "dancer", null])).unwrap_err().contains("unknown variant `dancer`"));
         let foggy = Air { far: Some(900), ..Air::default() };
         assert_eq!(does("air", json!([{ "far": 900 }])), Ok(Action::Air(foggy)));
         let gone = |which: &[usize]| Ok(Action::ClearScenery { which: which.to_vec(), gone: true });

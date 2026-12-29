@@ -158,11 +158,11 @@ speak of one character the last to speak has it.
   earlier's. A name no mod has is told in the log, with those there are.
 - A state kept while a set was on goes on with the mod gone.
 
-What he wears, the weapons he can hold and his arts are his class's still, and a rule cannot
-change that yet.
+What he wears, the weapons he can hold and his arts are his class's still, which a rule can change
+as well: [classes.md](classes.md).
 
 `mods/other-schools` has four sets and one setting: Kite moves as a Heavy Blade, a Blademaster, a
-Heavy Axeman or a Long Arm.
+Heavy Axeman or a Long Arm. Its other rule makes him one.
 
 ## For the port
 

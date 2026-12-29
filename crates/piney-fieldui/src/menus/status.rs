@@ -21,6 +21,7 @@ use crate::spr::{Grid, font_type, make_signed_num, set_clm, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_line_h, disp_line_v, disp_square, disp_target, set_type};
 use crate::world::CharInfo;
 use piney_data::save::by_id;
+use piney_data::save::offset::SPC_JOB;
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::slots::push_slot;
 
@@ -30,7 +31,6 @@ pub const SPC_SIZE: usize = 0xdc;
 /// `ccSpcParam` members.
 pub const SPC_REAL: usize = 0x48;
 pub const SPC_EQUIPMENT: usize = 0xc8;
-pub const SPC_JOB: usize = 0xd8;
 
 /// The `page`-th filled party slot and its character; none (the loop's
 /// last slot) as the game leaves it.

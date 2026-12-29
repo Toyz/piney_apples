@@ -47,6 +47,18 @@ impl Weapon {
     fn item(&self) -> String {
         format!("weapon{}.{}", self.job + 1, self.row)
     }
+
+    /// The hands it hangs on and the model of its file on each, by its class:
+    /// job 0's two blades `r` on the right and `l` on the left, job 3's one
+    /// model on the left, every other job's on the right.
+    pub fn models(&self) -> Vec<(&'static str, String)> {
+        let hands: &[_] = match self.job {
+            0 => &[(names::OBJ_T0_R_HAND, "r"), (names::OBJ_T0_L_HAND, "l")],
+            3 => &[(names::OBJ_T0_L_HAND, "")],
+            _ => &[(names::OBJ_T0_R_HAND, "")],
+        };
+        hands.iter().map(|&(hand, side)| (hand, format!("MDL_{}{side}", self.file))).collect()
+    }
 }
 
 /// Member `id`'s weapon as `ccAddRequestFileListEquip` (gcmn 0x005a14b0)
@@ -257,20 +269,15 @@ impl Body {
     /// calls it: the models of the weapon file `weapon` (`ccMakeModelName`:
     /// `MDL_` and the file's name, then `r`, `l` or nothing) on the hands
     /// (`ccPlayer`'s +0x12c `OBJ_t0 l hand`, +0x130 `OBJ_t0 r hand`) by
-    /// job: job 0's two blades `r` on the right and `l` on the left, job
-    /// 3's one model on the left, every other job's on the right. False
-    /// when the file cannot be read.
+    /// job ([`Weapon::models`]). False when the file cannot be read.
+    /// Not the game's, where nobody's class changes: what the weapon before
+    /// had in the other hand goes.
     pub fn equip_weapon(&mut self, archive: &Arc<Archive>, weapon: &Weapon) -> bool {
-        const L: &str = names::OBJ_T0_L_HAND;
-        const R: &str = names::OBJ_T0_R_HAND;
         let Ok(file) = SceneFile::read(archive, &weapon.file) else { return false };
-        let hands: &[(&str, &str)] = match weapon.job {
-            0 => &[(R, "r"), (L, "l")],
-            3 => &[(L, "")],
-            _ => &[(R, "")],
-        };
-        for (hand, side) in hands {
-            self.attach(hand, file.clone(), &format!("MDL_{}{side}", weapon.file), Some(weapon.item()));
+        let hands = [names::OBJ_T0_R_HAND, names::OBJ_T0_L_HAND].map(|hand| self.node(hand));
+        self.attached.retain(|a| !hands.contains(&Some(a.node)));
+        for (hand, model) in weapon.models() {
+            self.attach(hand, file.clone(), &model, Some(weapon.item()));
         }
         true
     }

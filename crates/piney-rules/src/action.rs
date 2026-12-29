@@ -3,7 +3,7 @@
 //! warning in the log (docs/port/rules.md lists which hook takes which).
 
 use piney_data::area::plan::Wish;
-use piney_data::save::Stat;
+use piney_data::save::{Class, Stat};
 use serde::{Deserialize, Serialize};
 
 use crate::air::Air;
@@ -279,6 +279,16 @@ pub enum Action {
     MoveAs {
         member: i32,
         set: Option<String>,
+    },
+    /// Any hook: this character is of this class from now on, in the save, once
+    /// the player could open PERSONAL. In their hands is `weapon`, a row of its
+    /// list, or with none the best they have in the bag, else its first; armour
+    /// too heavy for it is changed likewise. What they had on goes into the bag,
+    /// and where that has no room for it nothing is changed.
+    SetClass {
+        member: i32,
+        class: Class,
+        weapon: Option<i32>,
     },
     /// The fog, the sky and the light of the place are these, until it is
     /// left or a rule says otherwise; the default is the game's own.

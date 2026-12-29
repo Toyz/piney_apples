@@ -50,7 +50,7 @@ pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
 pub use others::Others;
 pub use piney_data::area::plan as area;
-pub use piney_data::save::{SaveData, Stat};
+pub use piney_data::save::{Class, SaveData, Stat};
 pub use piney_data::volume::Volume;
 pub use put::{Circle, Met, Point, Stand};
 use scenery::Landmark;

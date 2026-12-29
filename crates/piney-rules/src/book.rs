@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use piney_data::area::AreaTables;
 use piney_data::edits;
-use piney_data::save::{GOLD_MAX, KEY_ITEMS, Rows, SaveData, Stat, bag, by_id, offset};
+use piney_data::save::{Class, GOLD_MAX, KEY_ITEMS, Rows, SaveData, Stat, bag, by_id, offset};
 use piney_data::store::Table;
 use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
@@ -245,6 +245,9 @@ pub struct Book {
     unharmed: BTreeMap<i32, String>,
     /// Those who move by a set of a mod's, by the rule that asked for it.
     moves: BTreeMap<i32, (String, String)>,
+    /// Those who are to be of another class, and with which weapon
+    /// ([`Action::SetClass`]).
+    classes: BTreeMap<i32, (Class, Option<i32>)>,
     /// How much harm is done, and the rule that has it so.
     shares: Vec<(String, Share)>,
     /// How much healing, likewise.
@@ -496,6 +499,12 @@ impl Book {
     /// The set of movements character `member` goes by ([`Action::MoveAs`]).
     pub fn moves_as(&self, member: i32) -> Option<&str> {
         self.moves.get(&member).map(|(_, set)| set.as_str())
+    }
+
+    /// Those the rules have of another class since the last call, each with the
+    /// weapon asked for.
+    pub fn take_classes(&mut self) -> BTreeMap<i32, (Class, Option<i32>)> {
+        std::mem::take(&mut self.classes)
     }
 
     /// How much harm the rules have done ([`Action::ScaleHarm`]).
@@ -892,6 +901,9 @@ impl Book {
             Some(Action::MoveAs { member, set: None }) => {
                 self.moves.remove(&member);
             }
+            Some(Action::SetClass { member, class, weapon }) => {
+                self.classes.extend(known(member).map(|_| (member, (class, weapon))));
+            }
             Some(Action::ScaleHarm(s)) => {
                 self.shares.retain(|(by, had)| by != rule || (had.by, had.on) != (s.by, s.on));
                 self.shares.extend((s.percent != 100).then(|| (rule.to_string(), s)));
@@ -1060,6 +1072,7 @@ impl Book {
         self.deeds.clear();
         self.unharmed.clear();
         self.moves.clear();
+        self.classes.clear();
         self.shares.clear();
         self.healing.clear();
         self.paces.clear();

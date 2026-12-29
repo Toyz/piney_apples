@@ -52,9 +52,12 @@ pub struct Arms {
 
 impl Arms {
     /// `EquipWeapon`'s dummies and lattices for `job`, from the file of
-    /// the model hung on `body`'s hands (none: no dummies).
+    /// the model hung on `body`'s hands (none: no dummies). Not the game's,
+    /// where nobody's class changes: nothing of another job's is left.
     pub fn equip(&mut self, body: &Body, job: i16) {
-        self.job = job;
+        if self.job != job {
+            *self = Arms { job, ..Arms::default() };
+        }
         let hands = [body.node(R_HAND), body.node(L_HAND)];
         let file = body.attached.iter().find(|a| hands.contains(&Some(a.node))).map(|a| a.file.clone());
         let dummy = |k: usize| -> Option<Vec4> {

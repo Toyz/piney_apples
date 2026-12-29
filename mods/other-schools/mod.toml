@@ -1,8 +1,8 @@
 api = 1
 name = "Other schools"
-version = "1.0"
+version = "1.1"
 author = "piney apples"
-about = "Kite moves as another class does, chosen while the game runs: movements of the game's own in sets, and one function."
+about = "Kite moves as another class does, or is made one of it, chosen while the game runs: movements of the game's own in sets, and two functions."
 
 [[rule]]
 id = "other_schools"
@@ -20,3 +20,9 @@ choice = [
     { name = "heavy_axeman", label = "Heavy Axeman" },
     { name = "long_arm", label = "Long Arm" },
 ]
+
+[[rule]]
+id = "change_of_class"
+name = "Change of class"
+about = "a row in PERSONAL makes Kite a Heavy Blade or whatever else, with its weapons, armor and arts, and himself again; he stays what he is with the rule off"
+script = "class.lua"

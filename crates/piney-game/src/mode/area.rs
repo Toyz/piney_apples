@@ -2033,6 +2033,7 @@ impl Mode for AreaMode {
             self.rules_use();
             self.rules_order();
             self.rules_menu();
+            self.rules_classes();
             self.rules_sounds();
             self.rules_go();
         }

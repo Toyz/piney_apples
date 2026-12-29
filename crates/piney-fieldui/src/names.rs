@@ -4,6 +4,7 @@
 //! (piney-rules' `ItemNamed` and `AreaNamed` hooks, docs/port/rules.md).
 
 use piney_battle::param::Elm;
+use piney_data::save::offset::SPC_JOB;
 use piney_data::tables::kanji;
 use piney_rules::hook::{Adds, AreaKey, AreaNamed, Item, ItemNamed, Power, Wearer};
 use piney_rules::menu::Icon;
@@ -13,7 +14,7 @@ use crate::ctrl::{Ctx, MenuCtrl};
 use crate::icon;
 use crate::items::{self, ITEMS};
 use crate::menus::equip::{equipment_num, job_weapon};
-use crate::menus::status::{SPC_JOB, spc_i16};
+use crate::menus::status::spc_i16;
 
 /// `ccSpriteColorTable`'s greys, in which a list writes what is of no use
 /// there.

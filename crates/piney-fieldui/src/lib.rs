@@ -12,6 +12,7 @@
 
 pub mod book;
 pub mod chat_msg;
+pub mod class;
 pub mod ctrl;
 pub mod desk;
 pub mod dfcomp;
