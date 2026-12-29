@@ -3,7 +3,7 @@ title: How much is carried
 status: solid
 volumes: all
 covers: piney_rules::carry (Limit, Goods, Room, room), the action CarryLimit, Cx::room_for, piney_rules::hook (SettingsChanged), piney_fieldui::room (room_for, refusal), piney_mods::limits, mods/light-bags
-worklog: 853
+worklog: 853, 877
 ---
 
 # How much is carried
@@ -51,7 +51,7 @@ Wherever the game looks at its 99, and in the game's own words, with the limit's
 | a shop | no more can be chosen than there is room for |
 | Elf's Haven | likewise as things are withdrawn. It keeps 99 of a thing itself, as ever |
 | a trade | not made where Kite would have too many after it: what he gives makes room for what he gets |
-| a gift | the member takes as many as they have room for, and none where they have too many. A book is read at once, and always taken |
+| a gift | the member takes as many as the limit has room for, and none where they have too many. The game's own 99 keeps nothing back: what is past it is sold for them. A book is read at once, and always taken |
 | the others' own supplies | they buy no more than the limit as they come back to a town |
 
 A member who trades for more than they can carry sells the rest in a town, as the game has it with

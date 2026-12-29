@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-878 entries: audio 67, battle 220, build 84, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 126, test 335, tooling 121, ui 207, video 22, volumes 170, world 264. 279 entries still have open questions - [listed below](#still-open).
+879 entries: audio 67, battle 220, build 84, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 127, test 335, tooling 121, ui 208, video 22, volumes 170, world 264. 279 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -888,6 +888,7 @@ The [reference](docs/README.md) says what is true now.
 | 874 | [Movements of a mod's own, made in Blender or another person's](worklog/0874-movements-of-a-mod-s-own-made-in-blender-or-another-person-s.md) | 2026-12-29 | tooling, engine, render |
 | 875 | [The modding guide is a part of the site](worklog/0875-the-modding-guide-is-a-part-of-the-site.md) | 2026-12-29 | tooling |
 | 876 | [The bag drops what the game drops](worklog/0876-the-bag-drops-what-the-game-drops.md) | 2026-12-29 | save |
+| 877 | [A gift past 99 is sold, as in the game](worklog/0877-a-gift-past-99-is-sold-as-in-the-game.md) | 2026-12-29 | ui, script |
 | 881 | [The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) | 2026-12-29 | video |
 | 884 | [The D-Bus library's two advisories](worklog/0884-the-d-bus-library-s-two-advisories.md) | 2026-12-29 | build |
 
