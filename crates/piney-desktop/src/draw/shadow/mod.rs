@@ -38,6 +38,8 @@ struct Cast {
     /// Render provenance only, discarded on load.
     #[serde(skip)]
     chest: Option<sample::Chest>,
+    #[serde(skip)]
+    owner: Option<sample::Owner>,
     mesh: KeyedSync<ShadowMesh>,
     setup: Setup,
 }
@@ -243,7 +245,10 @@ impl Shadows {
             th: pk.height.trailing_zeros() as u8,
         };
         if let Some(setup) = draw(mesh, &v, &p, alpha_blend(), &mut self.vf21) {
-            pk.add(self.alpha.min(128), Cast { chest: sample::CHEST.get(), mesh: mesh.clone(), setup });
+            pk.add(
+                self.alpha.min(128),
+                Cast { owner: sample::OWNER.get(), chest: sample::CHEST.get(), mesh: mesh.clone(), setup },
+            );
         }
     }
 
@@ -283,7 +288,7 @@ mod tests {
             offset: [0; 2],
         };
         let key = piney_data::shadow::ShadowKey { file: Default::default(), object: 0 };
-        Cast { chest: None, mesh: KeyedSync::made_by(key, |_| Ok(ShadowMesh::default())).unwrap(), setup }
+        Cast { owner: None, chest: None, mesh: KeyedSync::made_by(key, |_| Ok(ShadowMesh::default())).unwrap(), setup }
     }
 
     /// `GetPacketList`: one group per alpha, kept in descending alpha; the
@@ -378,7 +383,7 @@ mod tests {
             let mut setup = setup;
             setup.m[3][0] = k(f32::from_bits(setup.m[3][0]) + delta * 500.);
             for _ in 0..copies {
-                packet.add(128, Cast { chest: None, mesh: data.clone(), setup });
+                packet.add(128, Cast { owner: None, chest: None, mesh: data.clone(), setup });
             }
             let pass = sample::take(&mut packet, [0., 0., 512., 448.], &mut Vu1Carry::default(), 0x48).unwrap();
             let mut frame = piney_render::Frame::new();
@@ -396,6 +401,22 @@ mod tests {
         let mut duplicate = history.capture(|| make(10., 2));
         assert_eq!(history.apply(&new, &mut duplicate).ambiguous, 2);
         assert_eq!(duplicate, make(10., 2));
+        let mut owned = ShadowPacket::new(2, 256, 256, 48);
+        for id in 0..2 {
+            owned.add(
+                128,
+                Cast { owner: Some(sample::Owner::Enemy(id, 12, false)), chest: None, mesh: data.clone(), setup },
+            );
+        }
+        let target = &owned.groups[0].casts[0];
+        assert!(sample::single(&owned, target, true, false).is_none());
+        assert!(sample::single(&owned, target, true, true).is_some());
+        let mut dead = target.clone();
+        dead.owner = Some(sample::Owner::Enemy(0, 12, true));
+        assert!(sample::single(&owned, &dead, true, true).is_none());
+        let duplicate = target.clone();
+        owned.add(128, duplicate.clone());
+        assert!(sample::single(&owned, &duplicate, true, true).is_none());
         let mut absent = make(12., 1);
         assert_eq!(history.apply(&new, &mut absent).unpaired, 1);
         assert_eq!(absent, make(12., 1));
@@ -408,7 +429,7 @@ mod tests {
                 let mut setup = setup;
                 setup.m[3][0] = k(f32::from_bits(setup.m[3][0]) + delta * 500.);
                 let chest = Some((id, 0, [id, 0, 0, u32::from(moved && id == 1)]));
-                packet.add(128, Cast { chest, mesh: data.clone(), setup });
+                packet.add(128, Cast { owner: None, chest, mesh: data.clone(), setup });
             }
             let pass = sample::take(&mut packet, [0., 0., 512., 448.], &mut Vu1Carry::default(), 0x48).unwrap();
             let mut frame = piney_render::Frame::new();

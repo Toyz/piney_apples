@@ -96,14 +96,18 @@ impl EffSprites {
         if !lamp && !snow {
             crate::deck::anchor::ambient(s);
         }
-        if lamp || snow {
+        if lamp || snow || s.cloud_slot.is_some() {
             // Mirror Eff::render's packet and sorting exactly. A culled flake
             // still consumes its place in the source batch.
             let packet = e
                 .packet(assets, s.pattern, cam)
                 .and_then(|p| p.gs.map(|g| (f32::from_bits(p.key), g.prim(&assets.files[e.file].stem))));
             let captured = packet.as_ref().map(|(_, prim)| prim);
-            if lamp {
+            if let Some(slot) = s.cloud_slot {
+                if let Some(p) = captured {
+                    crate::deck::anchor::cloud(slot, s, p);
+                }
+            } else if lamp {
                 crate::deck::glow::remember(s, captured)
             } else {
                 crate::deck::snow::remember(s, captured)

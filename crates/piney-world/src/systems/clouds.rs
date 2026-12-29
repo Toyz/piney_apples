@@ -85,6 +85,7 @@ impl MapSystem for Clouds {
         let c = self.clouds.get(k)?;
         let (pattern, pos) = (c.pattern as u16, c.pos);
         Some(Request::Sprite(EffSprite {
+            cloud_slot: Some(k),
             scale: [c.eff.scale_x, c.eff.scale_y],
             rotate: c.eff.rotate,
             transparency: c.eff.transparency,

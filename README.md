@@ -1,8 +1,8 @@
 # piney apples
 
-> **Steam Deck · [Play Prism](deck/prism/START-HERE.txt) · [60 FPS measurements and test plan](deck/prism/README.md) · [Timeline and roadmap](deck/TIMELINE.md) · [Project philosophy](PHILOSOPHY.md)**
+> **Steam Deck · [Play Ember](deck/ember/START-HERE.txt) · [60 FPS measurements and test plan](deck/ember/README.md) · [Timeline and roadmap](deck/TIMELINE.md) · [Project philosophy](PHILOSOPHY.md)**
 >
-> **December 29, 2026** — Prism 1 tests speech bubbles, water and pickup sparkles on Toyz b65cc60. [Linux kit](https://github.com/MisterCletus/piney_apples/tree/prism-1-linux) · Download that branch as a ZIP, extract it and run `bash Unpack-Prism.sh`. The instructions below cover upstream.
+> **December 29, 2026** — Ember 1 tests shadow owners, smoke and drifting clouds on Toyz b65cc60. [Linux kit](https://github.com/MisterCletus/piney_apples/tree/ember-1-linux) · Download that branch as a ZIP, extract it and run `bash Unpack-Ember.sh`. The instructions below cover upstream.
 
 A native port of the four .hack games for the PlayStation 2 (CyberConnect2 /
 Bandai, 2002-2003): .hack//Infection, .hack//Mutation, .hack//Outbreak and

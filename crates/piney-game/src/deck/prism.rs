@@ -6,6 +6,8 @@ use piney_render::{Cmd, Frame, Prim, TexRef, VertexEdits};
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Options {
     pub smooth: bool,
+    pub owners: bool,
+    pub ember: bool,
     pub reflection: bool,
     pub fine: bool,
 }

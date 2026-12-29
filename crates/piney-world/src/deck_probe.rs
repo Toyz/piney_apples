@@ -366,3 +366,21 @@ mod tests {
         assert!(end().pattern.is_none());
     }
 }
+
+type Observer = fn(usize, i16, &piney_render::Prim);
+thread_local! {static MASK:Cell<Option<Observer>>=const{Cell::new(None)};}
+pub fn with_masks<R>(observer: Observer, f: impl FnOnce() -> R) -> R {
+    struct Reset(Option<Observer>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            MASK.set(self.0);
+        }
+    }
+    let _reset = Reset(MASK.replace(Some(observer)));
+    f()
+}
+pub(crate) fn mask(slot: usize, layer: i16, p: &piney_render::Prim) {
+    if let Some(f) = MASK.get() {
+        f(slot, layer, p)
+    }
+}

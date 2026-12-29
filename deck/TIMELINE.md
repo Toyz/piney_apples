@@ -2,11 +2,17 @@
 
 **December 29, 2026 · US .hack//Infection · 3× render scale**
 
-[Prism test and measurements](prism/README.md) · [Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
+[Ember test and measurements](ember/README.md) · [Prism test and measurements](prism/README.md) · [Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
 
 The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3× to 1× looked worse and felt about the same. The Stride Control run had **zero missed presentation slots in normal-speed field play**, yet the tester could still see occasional judder. The photo measured Gamescope output. The traces measure the application's submissions. They answer different questions.
 
-## What we kept
+## Ember 1 · December 29
+
+- **Kept from Prism** — bubble and pickup smoothing, Start + Select history and 512×512 canal sampling in both launchers. Reflection timing is off by default after the FineOnly comparison.
+- **Testing** — identify shadow owners, distinguish death transitions, move smoke and clouds on intermediate frames, and compare a separate higher-resolution shadow buffer. [Test plan and counters](ember/README.md).
+- **Still open** — verify repeated enemies and NPCs on Deck, distinguish fades from mismatched shadows, isolate unknown death sprites, and confirm pacing at the display.
+
+## What we kept through Prism
 
 | Current status | What that means in the two Prism launchers |
 |---|---|

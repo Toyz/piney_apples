@@ -1,0 +1,38 @@
+Piney Deck • Ember 1 • US Infection • Linux x86-64
+December 29, 2026
+
+Extract PineyDeck-Ember60-Linux.tar.gz into a fresh folder.
+For the GitHub branch ZIP, extract the ZIP first and run
+    bash Unpack-Ember.sh
+
+Open PineyDeckEmber in Dolphin. Right-click inside, open a terminal and run
+
+    bash PlayEmber.sh Wide
+
+Keep your own prepared game data and earlier profiles in place. The first
+launch copies one earlier test card, preferring Prism. Both new launchers
+use that separate Ember copy. The original card stays where it was.
+
+Start + Select opens history. Release both. B closes. Remove any Steam Input
+mapping of that combination to Escape first. L3 + D-pad Up or F4 also work.
+
+One useful run
+  1. Circle the three NPCs in Mac Anu. Pan past their feet and the canal.
+  2. Fight similar enemies together. Watch dust at impact and shadows as
+     they fall. Hold still briefly, then turn toward the same spot.
+  3. In a dungeon, repeat at a corpse, chest or lamp. Check a drifting
+     puff in the field if one appears.
+
+Double-tap fast-forward just AFTER each issue. Resume normal speed.
+Quit normally within 15 minutes of entering play. Send the new ZIP beside
+PlayEmber.sh and a short note for each marker in order. If there is no ZIP,
+zip only that run's folder under results. Keep private, saves and game data local.
+
+Optional repeat commands
+    bash PlayControl.sh Wide            Prism with FineOnly water
+    bash PlayEmber.sh Wide FineShadows  Double shadow buffer dimensions
+    bash PlayEmber.sh Wide OwnersOnly   Only new shadow matching
+    bash PlayEmber.sh Wide SmokeOnly    Only new smoke and clouds
+    bash PlayEmber.sh Wide NoLog        Play without performance logging
+
+Omit Wide for 4:3. The default is 3x render scale. See README.md for details.

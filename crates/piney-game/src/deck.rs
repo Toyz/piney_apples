@@ -195,12 +195,25 @@ impl History {
         if self.3.anchor_mode != Pivot::Off && self.7.has_samples() {
             let mode = self.3.anchor_mode;
             match &mut result {
-                Ok((mid, ..)) => self.3.anchors = self.7.sample_prism(mid, mode, self.3.ripple, self.3.prism.smooth),
+                Ok((mid, ..)) => {
+                    self.3.anchors =
+                        self.7.sample_ember(mid, mode, self.3.ripple, self.3.prism.smooth, self.3.prism.ember)
+                }
                 Err("unchanged") => {
                     let mut mid = new.clone();
-                    let c = self.7.sample_prism(&mut mid, mode, self.3.ripple, self.3.prism.smooth);
+                    let c = self.7.sample_ember(&mut mid, mode, self.3.ripple, self.3.prism.smooth, self.3.prism.ember);
                     self.3.anchors = c;
-                    if c.paw[2] + c.status[2] + c.cursor[2] + c.ring[2] + c.pickup[2] + c.bubble[2] > 0 {
+                    if c.paw[2]
+                        + c.status[2]
+                        + c.cursor[2]
+                        + c.ring[2]
+                        + c.pickup[2]
+                        + c.bubble[2]
+                        + c.smoke[2]
+                        + c.cloud[2]
+                        + c.mist[2]
+                        > 0
+                    {
                         result = Ok((mid, 0, self.3.locked, 0));
                     }
                 }

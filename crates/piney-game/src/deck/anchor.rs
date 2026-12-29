@@ -19,6 +19,11 @@ pub(crate) struct Counts {
     pub field_fx: [usize; 3],
     pub field_change: [usize; 3],
     pub paw: [usize; 3],
+    pub smoke: [usize; 3],
+    pub cloud: [usize; 3],
+    pub mist: [usize; 3],
+    pub trail: [usize; 8],
+    pub unknown: [usize; 4],
     pub ring: [usize; 3],
     pub water: [usize; 3],
     pub circles: usize,
@@ -34,6 +39,9 @@ pub(crate) struct Counts {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
+    Smoke,
+    Cloud([u32; 4]),
+    Mist,
     Paw,
     Pickup,
     Status,
@@ -46,17 +54,28 @@ struct Id {
     kind: Kind,
 }
 impl Id {
-    fn key(self) -> (Option<usize>, u32) {
+    fn key(self) -> (Option<usize>, u32, u8) {
         (
             match self.kind {
                 Kind::Ring { owner, .. } => Some(owner),
                 _ => None,
             },
             self.number,
+            match self.kind {
+                Kind::Cloud(_) => 1,
+                Kind::Mist => 2,
+                _ => 0,
+            },
         )
     }
     fn follows(self, a: Self) -> bool {
         let mut expected = a;
+        if let (Kind::Cloud(old), Kind::Cloud(new)) = (a.kind, self.kind) {
+            if !(0..3).all(|k| (f32::from_bits(old[k]) - f32::from_bits(new[k])).abs() <= 128.) {
+                return false;
+            }
+            expected.kind = self.kind;
+        }
         if let Kind::Ring { age, .. } = &mut expected.kind {
             let Some(next) = age.checked_add(1) else { return false };
             *age = next;
@@ -97,6 +116,20 @@ pub fn ambient(s: &piney_world::sprite::EffSprite) {
 }
 thread_local! {static CAP:RefCell<Option<Capture>>=const{RefCell::new(None)};}
 // Observe the actual generator slot before depth sorting loses its identity.
+fn weather(number: usize, kind: Kind, generator: u32, layer: i16, prim: &Prim) {
+    CAP.with_borrow_mut(|cap| {
+        if let Some(c) = cap {
+            let id = Id { number: number as u32, generator, kind };
+            c.samples.push(Stamp { id, layer, file: 0, chunk: 0, prim: prim.clone() });
+        }
+    });
+}
+pub fn cloud(slot: usize, s: &piney_world::sprite::EffSprite, p: &Prim) {
+    weather(slot, Kind::Cloud(s.pos), u32::from(s.pattern), s.layer, p);
+}
+fn mask(slot: usize, layer: i16, prim: &Prim) {
+    weather(slot, Kind::Mist, 0, layer, prim);
+}
 pub fn circle() {
     CAP.with_borrow_mut(|c| {
         if let Some(c) = c {
@@ -152,7 +185,9 @@ pub fn step<'a>(
         fx.step_particles(host);
         return;
     }
+    let smoke = fx.particles.statics[0];
     let paw = fx.particles.statics[1];
+    let mut other = [None; 4];
     // Row 94 is shared by foods, chests and other open effects. Keep
     // generation identity even when the spawning object has disappeared.
     let pickups: Vec<_> = fx
@@ -185,11 +220,18 @@ pub fn step<'a>(
         let Some(generator) = g else { return };
         let kind = if Some(generator) == paw {
             Kind::Paw
+        } else if Some(generator) == smoke {
+            Kind::Smoke
         } else if pickups.contains(&generator) {
             Kind::Pickup
         } else if status.contains(&generator) {
             Kind::Status
         } else {
+            if !other.contains(&Some(generator))
+                && let Some(v) = other.iter_mut().find(|v| v.is_none())
+            {
+                *v = Some(generator);
+            }
             return;
         };
         if ids.len() <= idx {
@@ -197,7 +239,28 @@ pub fn step<'a>(
         }
         ids[idx] = Some(Id { number, generator, kind });
     });
-    CAP.with_borrow_mut(|v| v.as_mut().unwrap().ids = ids);
+    CAP.with_borrow_mut(|v| {
+        let c = v.as_mut().unwrap();
+        c.ids = ids;
+        // Ages are source ticks, not redraws. The four generator rows are
+        // a bounded sample for investigating unidentified battle sprites.
+        for (slot, g) in c.counts.unknown.iter_mut().zip(other) {
+            if let Some(id) = g
+                && let Some(src) = fx.particles.gens.iter().chain(&fx.particles.dead).find(|x| x.sn == id)
+            {
+                *slot = src.row + 1;
+            }
+        }
+        if smoke.is_some() {
+            for p in fx.particles.slots.iter().filter(|p| p.tex_id >= 0 && p.gene == smoke) {
+                let t = &mut c.counts.trail;
+                t[4] += 1;
+                t[5] = t[5].max(p.age.max(0) as usize);
+                t[6] = t[6].max(p.life_time.max(0) as usize);
+                t[7] += usize::from(p.fade_flag == 2);
+            }
+        }
+    });
 }
 pub fn draw(fx: &Effects, layers: &mut piney_desktop::draw::layers::Layers, camera: &Camera) {
     CAP.with_borrow_mut(|v| {
@@ -243,8 +306,22 @@ impl Frames {
         next.samples.clear();
         next.counts = Counts::default();
         CAP.set(Some(next));
-        let ((frame, cursor), bubbles) = piney_fieldui::bubble_sample::capture(|| cursor_sample::capture(step));
+        let ((frame, cursor), bubbles) = piney_fieldui::bubble_sample::capture(|| {
+            cursor_sample::capture(|| piney_world::deck_probe::with_masks(mask, step))
+        });
         self.old = std::mem::replace(&mut self.new, CAP.take().unwrap_or_default());
+        // Visibility changes include culling. They are not spawn/kill events.
+        let visible = |c: &Capture| {
+            c.samples
+                .iter()
+                .filter(|s| s.id.kind == Kind::Smoke)
+                .map(|s| (s.id.number, s.id.generator))
+                .collect::<std::collections::HashSet<_>>()
+        };
+        let prev = visible(&self.old);
+        let next = visible(&self.new);
+        self.new.counts.trail[0] = next.difference(&prev).count();
+        self.new.counts.trail[1] = prev.difference(&next).count();
         self.new.cursor = cursor;
         self.new.bubbles = bubbles;
         for (key, value) in &self.new.sources {
@@ -279,7 +356,11 @@ impl Frames {
     pub fn sample(&self, frame: &mut Frame, mode: Pivot, ripple: bool) -> Counts {
         self.sample_prism(frame, mode, ripple, false)
     }
+    #[cfg(test)]
     pub fn sample_prism(&self, frame: &mut Frame, mode: Pivot, ripple: bool, prism: bool) -> Counts {
+        self.sample_ember(frame, mode, ripple, prism, false)
+    }
+    pub fn sample_ember(&self, frame: &mut Frame, mode: Pivot, ripple: bool, prism: bool, ember: bool) -> Counts {
         let mut c = self.new.counts;
         if !self.has_samples() {
             return c;
@@ -309,6 +390,9 @@ impl Frames {
             }
             for b in &self.new.samples {
                 let stats = match b.id.kind {
+                    Kind::Smoke => &mut c.smoke,
+                    Kind::Cloud(_) => &mut c.cloud,
+                    Kind::Mist => &mut c.mist,
                     Kind::Paw => &mut c.paw,
                     Kind::Pickup => &mut c.pickup,
                     Kind::Status => &mut c.status,
@@ -321,7 +405,11 @@ impl Frames {
                     || a.layer != b.layer
                     || a.file != b.file
                     || a.chunk != b.chunk
-                    || !compatible(&a.prim, &b.prim)
+                    || !(if b.id.kind == Kind::Mist {
+                        mask_pair(&a.prim, &b.prim)
+                    } else {
+                        compatible(&a.prim, &b.prim)
+                    })
                 {
                     continue;
                 }
@@ -335,10 +423,20 @@ impl Frames {
                     continue;
                 }
                 stats[1] += 1;
+                if b.id.kind == Kind::Smoke {
+                    c.trail[2] +=
+                        usize::from(a.prim.verts.iter().zip(&b.prim.verts).any(|(x, y)| x.x != y.x || x.y != y.y));
+                    c.trail[3] +=
+                        usize::from(a.prim.verts.iter().zip(&b.prim.verts).any(|(x, y)| x.rgba.0[3] != y.rgba.0[3]));
+                }
+                if !ember && matches!(b.id.kind, Kind::Smoke | Kind::Cloud(_) | Kind::Mist) {
+                    continue;
+                }
                 if show && (ripple || !matches!(b.id.kind, Kind::Ring { .. })) && (prism || b.id.kind != Kind::Pickup) {
                     // Keep the newest UV cell, color and blend. Pickup sparks and foot dust fade
                     // between samples. Status pulses still have their authored timing.
-                    let fade = matches!(b.id.kind, Kind::Paw | Kind::Pickup);
+                    let fade =
+                        matches!(b.id.kind, Kind::Paw | Kind::Pickup | Kind::Smoke | Kind::Cloud(_) | Kind::Mist);
                     for (v, u) in p.verts.iter_mut().zip(&a.prim.verts) {
                         v.x = v.x.midpoint(u.x);
                         v.y = v.y.midpoint(u.y);
@@ -363,6 +461,18 @@ impl Frames {
 }
 fn origin(p: &Prim) -> Option<(u32, u32, u32)> {
     p.verts.first().map(|v| (v.x.to_bits(), v.y.to_bits(), v.z))
+}
+// Smoke2d moves 20..39 pixels right and -10..9 vertically.
+// Skip a wrap, disappearance, texture swap or a new bank of puffs.
+fn mask_pair(a: &Prim, b: &Prim) -> bool {
+    a.kind == piney_render::PrimKind::Sprite
+        && b.kind == a.kind
+        && a.state == b.state
+        && a.verts.len() == 2
+        && b.verts.len() == 2
+        && a.verts.iter().zip(&b.verts).all(|(x, y)| {
+            (19.5..=39.5).contains(&(y.x - x.x)) && (x.y - y.y).abs() <= 11. && x.rgba.0[3] != 0 && y.rgba.0[3] != 0
+        })
 }
 fn compatible(a: &Prim, b: &Prim) -> bool {
     a.kind==b.kind && a.state.texture==b.state.texture && a.state.blend==b.state.blend
@@ -463,6 +573,43 @@ mod tests {
     fn first(f: &Frame, i: usize) -> Vertex {
         let Cmd::Prim(p) = &f.cmds[i] else { unreachable!() };
         p.verts[0]
+    }
+    #[test]
+    fn ember_separates_smoke_and_clouds_from_reused_slots() {
+        let mut h = Frames::default();
+        h.old.samples = vec![stamp(40., 32, 1, Kind::Smoke), stamp(72., 20, 1, Kind::Cloud([0; 4]))];
+        h.new.samples = vec![stamp(48., 64, 1, Kind::Smoke), stamp(82., 20, 1, Kind::Cloud([2.0f32.to_bits(); 4]))];
+        let mut f = Frame::new();
+        f.cmds = h.new.samples.iter().map(|s| Cmd::Prim(s.prim.clone())).collect();
+        let control = f.clone();
+        let c = h.sample_ember(&mut f, Pivot::Show, true, true, false);
+        assert_eq!(c.smoke, [1, 1, 0]);
+        assert_eq!(f, control);
+        let c = h.sample_ember(&mut f, Pivot::Show, true, true, true);
+        assert_eq!(c.smoke, [1, 1, 1]);
+        assert_eq!(c.cloud, [1, 1, 1]);
+        assert_eq!(first(&f, 0).x, 44.);
+        assert_eq!(first(&f, 0).rgba.0[3], 48);
+        assert_eq!(first(&f, 1).x, 77.);
+        h.old.samples[0].id.generator += 1;
+        h.old.samples[1].id.kind = Kind::Cloud([9000.0f32.to_bits(); 4]);
+        let mut f = control.clone();
+        let c = h.sample_ember(&mut f, Pivot::Show, true, true, true);
+        assert_eq!(c.smoke, [1, 0, 0]);
+        assert_eq!(c.cloud, [1, 0, 0]);
+        assert_eq!(f, control);
+    }
+    #[test]
+    fn drifting_masks_reject_wraps_and_cuts() {
+        let mask = |x, alpha| {
+            let mut p = quad(x, alpha);
+            p.kind = piney_render::PrimKind::Sprite;
+            p.verts.truncate(2);
+            p
+        };
+        assert!(mask_pair(&mask(1., 32), &mask(21., 32)));
+        assert!(!mask_pair(&mask(504., 32), &mask(-4., 32)));
+        assert!(!mask_pair(&mask(1., 32), &mask(21., 0)));
     }
     #[test]
     fn particles_pair_by_serial_even_after_sort_and_leave_a_cast_alone() {

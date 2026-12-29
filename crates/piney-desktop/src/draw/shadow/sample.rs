@@ -7,6 +7,39 @@ use std::cell::RefCell;
 
 // A field entry slot can be recycled. Match the row and exact source
 // position as well. The common mesh alone cannot distinguish nearby boxes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    Enemy(usize, i32, bool),
+    Npc(i32),
+    Object(usize, i32, [u32; 4]),
+    Party(usize, i32),
+}
+impl Owner {
+    fn bucket(self) -> usize {
+        match self {
+            Self::Enemy(_, _, false) => 0,
+            Self::Enemy(_, _, true) => 1,
+            Self::Npc(_) => 2,
+            Self::Object(..) => 3,
+            Self::Party(..) => 4,
+        }
+    }
+}
+thread_local! {
+    pub(super) static OWNER: std::cell::Cell<Option<Owner>> = const {std::cell::Cell::new(None)};
+}
+/// Never persist IDs in saves. Restore the enclosing owner on every exit.
+#[must_use]
+pub struct Scope(Option<Owner>);
+impl Drop for Scope {
+    fn drop(&mut self) {
+        OWNER.set(self.0)
+    }
+}
+pub fn scope(id: Option<Owner>) -> Scope {
+    Scope(OWNER.replace(id))
+}
+
 pub type Chest = (u32, i32, [u32; 4]);
 thread_local! {
     pub(super) static CHEST: std::cell::Cell<Option<Chest>> = const { std::cell::Cell::new(None) };
@@ -56,6 +89,9 @@ pub struct History {
 #[derive(Default, Clone, Copy)]
 pub struct Stats {
     pub casts: usize,
+    /// Live foes, dying foes, NPCs, objects, party, untagged. Each row
+    /// records total, missing/duplicate, alpha mismatch, unsafe, static, rebuilt.
+    pub owners: [[usize; 6]; 6],
     pub boxes: [usize; 3],
     pub rebuilt: usize,
     pub unchanged: usize,
@@ -110,14 +146,17 @@ fn setup(a: &Setup, b: &Setup) -> Option<Setup> {
     })
 }
 
-fn single<'a>(packet: &'a ShadowPacket, target: &Cast, ripple: bool) -> Option<(u8, &'a Cast)> {
-    unique(
-        packet
-            .groups
-            .iter()
-            .flat_map(|g| g.casts.iter().map(move |c| (g.alpha, c)))
-            .filter(|(_, c)| c.mesh.key() == target.mesh.key() && (!ripple || c.chest == target.chest)),
-    )
+pub(super) fn single<'a>(
+    packet: &'a ShadowPacket,
+    target: &Cast,
+    ripple: bool,
+    owners: bool,
+) -> Option<(u8, &'a Cast)> {
+    unique(packet.groups.iter().flat_map(|g| g.casts.iter().map(move |c| (g.alpha, c))).filter(|(_, c)| {
+        c.mesh.key() == target.mesh.key()
+            && (!ripple || c.chest == target.chest)
+            && (!owners || c.owner == target.owner)
+    }))
 }
 
 impl History {
@@ -152,6 +191,9 @@ impl History {
         self.sample(old, mid, false)
     }
     pub fn sample(&self, old: &Frame, mid: &mut Frame, ripple: bool) -> Stats {
+        self.ember(old, mid, ripple, false)
+    }
+    pub fn ember(&self, old: &Frame, mid: &mut Frame, ripple: bool, owners: bool) -> Stats {
         let mut stats = Stats::default();
         for cmd in &mut mid.cmds {
             let Cmd::Shadow(out) = cmd else { continue };
@@ -178,28 +220,35 @@ impl History {
             for group in &mut packet.groups {
                 for cast in &mut group.casts {
                     stats.casts += 1;
+                    let row = &mut stats.owners[cast.owner.map_or(5, Owner::bucket)];
+                    row[0] += 1;
                     let chest = usize::from(cast.chest.is_some());
                     stats.boxes[0] += chest;
-                    let Some((alpha, last)) =
-                        single(&a.packet, cast, ripple).filter(|_| single(&b.packet, cast, ripple).is_some())
+                    let Some((alpha, last)) = single(&a.packet, cast, ripple, owners)
+                        .filter(|_| single(&b.packet, cast, ripple, owners).is_some())
                     else {
+                        row[1] += 1;
                         stats.ambiguous += 1;
                         continue;
                     };
                     stats.boxes[1] += chest;
                     if alpha != group.alpha {
+                        row[2] += 1;
                         stats.rejected += 1;
                         continue;
                     }
                     if last.setup == cast.setup {
+                        row[4] += 1;
                         stats.unchanged += 1;
                         continue;
                     }
                     if let Some(m) = setup(&last.setup, &cast.setup) {
                         cast.setup = m;
+                        row[5] += 1;
                         stats.rebuilt += 1;
                         stats.boxes[2] += chest;
                     } else {
+                        row[3] += 1;
                         stats.rejected += 1;
                     }
                 }

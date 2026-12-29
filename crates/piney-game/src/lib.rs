@@ -1237,7 +1237,8 @@ impl App {
                 && let Some((old, _)) = self.undrawn.pair()
             {
                 let started = Instant::now();
-                self.deck.history.3.shadow = self.deck.history.5.sample(old, mid, self.deck.ripple);
+                self.deck.history.3.shadow =
+                    self.deck.history.5.ember(old, mid, self.deck.ripple, self.deck.prism.owners);
                 self.deck.history.3.shadow_us = started.elapsed().as_micros() as u64;
             }
             if let (Some(t), Some(trace)) = (begin, &mut self.redraw_trace) {
@@ -2366,6 +2367,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--deck-models" => deck.models = true,
             "--deck-town" => deck.town = true,
             "--deck-journal" => journal.enabled = true,
+            "--deck-owners" => deck.prism.owners = true,
+            "--deck-ember" => deck.prism.ember = true,
             "--deck-prism" => deck.prism.smooth = true,
             "--deck-water-time" => deck.prism.reflection = true,
             "--deck-water-fine" => deck.prism.fine = true,
@@ -2483,7 +2486,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--deck-models: recover nearby animated models in world space");
                 println!("--deck-town: extend Return to cleared town contacts");
                 println!(
-                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  History with Start + Select, L3 + Up or F4\n--deck-prism  Smooth bubble groups and pickup particles\n--deck-water-time  Half-step canal coordinates\n--deck-water-fine  Sample the canal image at 512x512\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  History with Start + Select, L3 + Up or F4\n--deck-ember  Interpolate smoke, clouds and drifting masks\n--deck-owners  Require matching shadow owners\n--deck-prism  Smooth bubble groups and pickup particles\n--deck-water-time  Half-step canal coordinates\n--deck-water-fine  Sample the canal image at 512x512\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
                 );
                 println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
                 println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");

@@ -493,7 +493,8 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
         Request::Masks { layer, tex, puffs } if !puffs.is_empty() => {
             let mut sp = piney_desktop::draw::sprite::Sprite::mask(*layer, tex.tex.clone(), tex.tex_h, 64);
             sp.colour = [0x80, 0x80, 0x80, 0x60];
-            for &[alpha, x, y] in puffs.iter() {
+            for (slot, &[alpha, x, y]) in puffs.iter().enumerate() {
+                let start = sp.queued_len();
                 sp.transp = crate::ee::f(alpha);
                 sp.cx = 0.0;
                 sp.cy = 0.0;
@@ -507,6 +508,9 @@ pub fn paint(layers: &mut Layers, to_screen: Mat4, r: &Request, sprites: &mut Ve
                 sp.wv = 0;
                 sp.wi = 1;
                 sp.make_packet(0, &piney_desktop::draw::view::LayerView::default_layer());
+                if let Some(prim) = sp.queued_packets().get(start) {
+                    crate::deck_probe::mask(slot, *layer, prim);
+                }
             }
             sp.send(layers);
         }

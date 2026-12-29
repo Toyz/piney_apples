@@ -12,6 +12,9 @@ use crate::ee::{F, ONE, V4};
 /// scale, turn and transparency, its colour (+0x2c) where the code sets it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EffSprite {
+    /// Source slot before sorting and visibility culling, only for presentation.
+    #[serde(skip)]
+    pub cloud_slot: Option<usize>,
     #[serde(with = "piney_data::keyed::name")]
     pub file: piney_data::keyed::Name,
     #[serde(with = "piney_data::keyed::name")]
@@ -31,7 +34,19 @@ impl EffSprite {
     /// `eff` of `file` at `pos`, `pattern`, on `layer` in `state`: scale
     /// 1, no turn, opaque, its own colour.
     pub fn new(file: &'static str, eff: &'static str, pos: V4, pattern: u16, layer: i16, state: EffState) -> EffSprite {
-        EffSprite { file, eff, pos, pattern, layer, scale: [ONE; 2], rotate: 0, transparency: ONE, colour: None, state }
+        EffSprite {
+            cloud_slot: None,
+            file,
+            eff,
+            pos,
+            pattern,
+            layer,
+            scale: [ONE; 2],
+            rotate: 0,
+            transparency: ONE,
+            colour: None,
+            state,
+        }
     }
 }
 
