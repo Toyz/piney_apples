@@ -310,7 +310,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `level_gained` | a character has gained a level | `member`, 0 for Kite; `level`, the one reached; `at` |
 | `story_ended` | an event of the story is over | `event`, its number; `at` |
 | `infection_moved` | Kite's infection went up or down | `from`, `to`, in per cent; `by`, `{ what = "Drain", skill }` or `"Felled"` |
-| `experience_gained` | a character is about to be given experience, for one foe | `member`, 0 for Kite; `in_party`; `level`; `experience`, what they have of the 1000 to the next level; `gained`, what the game gives; `by`, `{ what = "Felled", level }`, the foe's level |
+| `experience_gained` | a character is about to be given experience, for one foe | `member`, 0 for Kite; `in_party`; `level`; `experience`, what they have of the 1000 to the next level; `gained`, what the game gives; `full`, what `gained` would be in the party, before a member out of it has its share cut; `by`, `{ what = "Felled", level }`, the foe's level |
 | `action_button` | the game reads the action button, every frame on which Kite is free to act | `pushed`, on this frame; `held`; `target`, nothing or `{ at, in_reach }`, `at` as `operate` has its `target`, or `{ what = "Foe", boss, row }`; `busy`, a blow of his still runs; `in_battle` |
 | `wall_met` | a wall is in Kite's way, every frame it is | `on` (`"Town"`, `"Field"`, `"Dungeon"`); `from`, where he is, `to`, where his step would end, and `instead`, where the wall makes it end, each a list of x and y; `in_battle` |
 | `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
@@ -332,6 +332,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
 | `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y, z }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
+| `area_cleared` | every portal of a field or a dungeon's current room, and every chest a trap guards, is open: the frame the last one is | `at`, the place |
 | `spot_entered` | the player has come into the circle round a spot or a person of this mod's own. No other mod is told | `who`, its name for them; `at`: [spots.md](spots.md) |
 | `spot_left` | they have left it again | `who`, `at` |
 | `line_said` | someone begins to say something: a window of speech opens or goes on, or a balloon opens over a head. Not a help text, nor a window that tells of something | `speaker`, by name; `text`; `line`, what a recording of it is named after; `voiced`, whether the game has a voice for it; `balloon`: [voices.md](voices.md) |

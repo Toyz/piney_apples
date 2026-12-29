@@ -154,6 +154,7 @@ hooks! {
     AreaMade,
     LineSaid,
     SignalSent,
+    AreaCleared,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -728,6 +729,11 @@ pub struct ExperienceGained {
     pub experience: i32,
     /// What the game gives.
     pub gained: i32,
+    /// What `gained` would be in the party, before a member out of it has
+    /// its share cut (the game's own fixed 60%): lets a rule compute its
+    /// own share from the full amount, rather than scale a share already
+    /// cut by the fixed percent.
+    pub full: i32,
     pub by: EarnedBy,
 }
 
@@ -1442,6 +1448,16 @@ pub struct MenuAnswered {
 pub struct AreaMade {
     pub area: AreaKey,
     pub plan: Plan,
+}
+
+/// Every portal (or chest a portal's trap guards) of a field or a dungeon's
+/// current room is opened: the engine's own `AreaCleared`, which already
+/// drives the "all portals open" banner. Fires once, the frame after the
+/// last one opens. Nothing is taken from it: a rule that wants to add up
+/// what the visit was worth has [`ExperienceGained`] for that.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreaCleared {
+    pub at: Option<Place>,
 }
 
 /// A field or a floor of a dungeon is being set up, and the rows of `enemyTbl`
