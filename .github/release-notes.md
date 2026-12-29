@@ -5,6 +5,7 @@ piney apples VERSION: a native port of the four .hack games for the PlayStation 
 - Windows 10 or 11: `piney-apples-VERSION-windows-x86_64.zip`. Unzip it anywhere you can write and run `piney-apples.exe`.
 - Linux, Steam Deck included: `piney-apples-VERSION-x86_64.AppImage`. Make it executable and run it.
 - Linux, as a plain program: `piney-apples-VERSION-linux-x86_64.tar.gz`. Unpack it anywhere you can write and run `piney-apples`.
+- Example mods, for any system and not needed to play: `piney-apples-mods-VERSION.zip`. Copy the folders you want into `piney-apples-data/mods`; its `README.txt` has the steps.
 
 The program keeps everything it makes (the game, your saves, settings and logs) in a `piney-apples-data` folder beside itself. To update, replace the program and keep that folder; it remakes the game by itself.
 

@@ -25,6 +25,8 @@ the file for your system (all 64-bit):
 - **Windows 10 or 11**: `piney-apples-VERSION-windows-x86_64.zip`
 - **Linux and the Steam Deck**: `piney-apples-VERSION-x86_64.AppImage`
 - **Linux, as a plain program**: `piney-apples-VERSION-linux-x86_64.tar.gz`
+- **Example mods**, for any system: `piney-apples-mods-VERSION.zip`. It is not
+  needed to play; what to do with it is in its `README.txt`
 
 macOS has no download yet; it builds from source
 ([below](#building-from-source)).

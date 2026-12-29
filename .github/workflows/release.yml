@@ -1,7 +1,8 @@
 # piney-apples, the player's program, built for Windows (a zip) and Linux
-# (a tar.gz and an AppImage) and attached to a DRAFT release: the
-# maintainer reads it and publishes it by hand. Each file gets a signed
-# build attestation: that this workflow made it, and from which commit.
+# (a tar.gz and an AppImage), and the example mods (a zip), attached to
+# a DRAFT release: the maintainer reads it and publishes it by hand. Each
+# file gets a signed build attestation: that this workflow made it, and
+# from which commit.
 # A `v*` tag starts it, or a run by hand naming the tag; the tag must be
 # piney-launcher's version.
 # Linux is built on Ubuntu 22.04 so its glibc reaches older systems.
@@ -103,6 +104,10 @@ jobs:
             appimage-tools/appimagetool appimage-tools/runtime
           test -x "piney-apples-$VER-x86_64.AppImage"
 
+      - name: The example mods (Linux)
+        if: runner.os == 'Linux'
+        run: bash .github/mods-zip.sh "$VER" .
+
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -126,6 +131,7 @@ jobs:
           path: |
             piney-apples-*-${{ matrix.platform }}.*
             piney-apples-*-x86_64.AppImage
+            piney-apples-mods-*.zip
           if-no-files-found: error
 
   draft:
@@ -159,7 +165,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls dist
-          test "$(ls dist | wc -l)" -eq 3
+          test "$(ls dist | wc -l)" -eq 4
           sed "s/VERSION/${TAG#v}/g" .github/release-notes.md > notes.md
           if draft=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null); then
             if [ "$draft" != "true" ]; then
