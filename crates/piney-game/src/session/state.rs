@@ -295,6 +295,7 @@ impl Session {
             last_shown,
             pause_font: _,
             paper: _,
+            flight: _,
             listeners: _,
         } = self;
         SessionView {

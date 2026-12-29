@@ -6514,6 +6514,7 @@ mod own_might;
 /// Foes, skills and equipment a mod has added to the tables.
 mod added_rows;
 mod desk_menus;
+mod fly;
 /// What a foe can do as a rule has it.
 mod foe_habits;
 mod named_rows;

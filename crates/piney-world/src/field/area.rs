@@ -1125,8 +1125,14 @@ impl crate::area::AreaMap for FieldArea {
     /// centre, TOBJ's start once, the weather and background, their sprites.
     fn disp(&mut self, cx: &mut crate::area::Disp) {
         self.core.lights.reach = cx.camera.list.reach();
+        let mut v = MapView::of(cx.camera, cx.player, cx.odd);
         self.ofs = self.core.hits.center;
-        let v = MapView::of(cx.camera, cx.player, cx.odd);
+        // Not the game's: the land is round the eye that flies over it.
+        if v.cams.is_aside() {
+            v.player = v.eye();
+            let (at, _) = self.core.hits.w2m(v.player);
+            self.ofs = [at[0], at[1]];
+        }
         self.draw(cx.layers, cx.to_screen, v.player, v.eye(), cx.awake);
         cx.events.extend(self.take_made());
         let events = self.step(&v, cx.awake, Some(&mut *cx.cc), &mut cx.carried);

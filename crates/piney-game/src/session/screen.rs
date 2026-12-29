@@ -80,17 +80,23 @@ impl Session {
             return;
         }
         let names = state.names();
-        if self.paper.is_none() {
-            match Paper::read(self.env.volume, &self.env.archive) {
-                Ok(p) => self.paper = Some(p),
-                Err(e) => return tracing::warn!("the rules' drawings: {e}"),
-            }
-        }
-        let Some(paper) = &self.paper else { return };
         let under = before_fades(frame);
         // What is to be behind the display is behind the rest of theirs.
         let all: Vec<_> = screen.under.into_iter().chain(screen.over).collect();
-        paper.draw(&all, &names, frame, under);
+        if let Some(paper) = self.paper() {
+            paper.draw(&all, &names, frame, under);
+        }
+    }
+
+    /// What anything is written on a finished picture with, read once.
+    pub(super) fn paper(&mut self) -> Option<&Paper> {
+        if self.paper.is_none() {
+            match Paper::read(self.env.volume, &self.env.archive) {
+                Ok(p) => self.paper = Some(p),
+                Err(e) => tracing::warn!("nothing can be written on the picture: {e}"),
+            }
+        }
+        self.paper.as_ref()
     }
 }
 

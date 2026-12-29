@@ -35,6 +35,7 @@ use crate::combat::{self, Arrival, BattleData, Combat, KiteBody, Look, MemberSpa
 use crate::dungeon::DungeonArea;
 use crate::ee::{self, F, ONE, V4};
 use crate::event::talk;
+use crate::eye::Eye;
 use crate::field::area::FieldArea;
 use crate::field::def::FieldDef;
 use crate::hit::Hits;
@@ -294,6 +295,12 @@ pub struct World {
     pub(crate) noise: bool,
     /// `ccSys+0x358` at the set-up's `ccInitRand` ([`crate::Arrival`]).
     pub(crate) rand_count: u32,
+    /// Not the game's: the eye all is seen by in the camera's place while one
+    /// is open, and whether what is solid is shown ([`crate::eye`]).
+    #[serde(skip)]
+    eye: Option<Eye>,
+    #[serde(skip)]
+    solids: bool,
 }
 
 /// Kite as the world reads him ([`World::kite`]).
@@ -428,6 +435,8 @@ impl World {
             cast: cast::Lineup::Battle(Box::default()),
             noise: false,
             rand_count: 0,
+            eye: None,
+            solids: false,
         }
     }
 
@@ -697,6 +706,8 @@ impl World {
             cast: cast::Lineup::Battle(Box::default()),
             noise: false,
             rand_count,
+            eye: None,
+            solids: false,
         })
     }
 
@@ -1222,6 +1233,54 @@ impl World {
 
     pub fn camera(&self) -> &Camera {
         &self.camera
+    }
+
+    /// Not the game's: all is seen by `eye` from the next frame on, or by the
+    /// camera again. In a field it stays on Kite's side of the map's edge.
+    pub fn see_by(&mut self, eye: Option<Eye>) {
+        let lead = self.player().pos();
+        self.eye = eye.map(|e| {
+            let at = self.beside(crate::eye::raw(e.at), lead);
+            Eye { at: crate::eye::point(at), ..e }
+        });
+        self.camera.list.set_aside(self.eye.map(|e| [e.at, e.at + e.ahead() * 100.0].map(crate::eye::raw)));
+    }
+
+    /// Not the game's: whether what is solid is laid over the picture.
+    pub fn show_solids(&mut self, on: bool) {
+        self.solids = on;
+    }
+
+    /// The eye all is seen by: the open one, else where the camera is.
+    pub fn eye(&self) -> Eye {
+        self.eye.unwrap_or_else(|| {
+            let cam = self.camera.list.active();
+            let lead = self.player().pos();
+            let [at, to] = [cam.pos, cam.view].map(|p| crate::eye::point(self.beside(p, lead)));
+            Eye::between(at, to)
+        })
+    }
+
+    /// Not the game's: the one under the pad set down at a point, as the
+    /// events' `pc_put` does, with the land round him at once.
+    pub fn set_down(&mut self, at: glam::Vec3) {
+        let hits = &mut self.area.core_mut().hits;
+        let (at, _) = hits.w2m(crate::eye::raw(at));
+        if self.combat.put_lead(at) {
+            hits.centre_on(at);
+        }
+    }
+
+    /// A point as a script names it: on the map, in whole units.
+    pub fn on_the_map(&self, at: glam::Vec3) -> [i32; 3] {
+        let ([x, y, z, _], _) = self.area.core().hits.w2m(crate::eye::raw(at));
+        [x, y, z].map(|v| f32::from_bits(v).round() as i32)
+    }
+
+    /// The solid point straight ahead of [`World::eye`].
+    pub fn looked_at(&self) -> Option<crate::eye::Seen> {
+        let eye = self.eye();
+        crate::eye::seen(&eye, &self.area.core().hits.faces(eye.at))
     }
 
     /// The area `GO` made.
@@ -1869,7 +1928,7 @@ impl World {
         let input = talk::Input {
             pow_l: pad.pow_l,
             // checkCameraType(): activeCamPtr->type.
-            eye: self.camera.list.active().kind == crate::camera::kind::EYE,
+            eye: self.eye_view(),
             action: pushed(offset::ASSIGN_PAD_ACTION, crate::DEFAULT_ACTION),
             personal: pushed(offset::ASSIGN_PAD_ACTION + 2, B::TRIANGLE.bits() as u16),
             chat: pushed(offset::ASSIGN_PAD_ACTION + 4, B::SQUARE.bits() as u16),
@@ -2923,7 +2982,16 @@ impl World {
                 self.enter_place();
             }
         }
+        // Not the game's: an open eye's own matrices, whoever made the last.
+        if let Some(eye) = self.eye {
+            self.camera.set(crate::eye::raw(eye.at));
+        }
         let to_screen = draw::screen(&self.camera.world_screen);
+        if self.solids {
+            let eye = self.eye();
+            let shown = crate::eye::drawn(&self.area.core().hits.faces(eye.at), &eye, to_screen);
+            ctx.layers.prepend(draw::EFF_LAYER, shown.into_iter().collect());
+        }
         // WORLD_MAN::GO's shadow packets, the area's distant light their
         // direction (SetLightDirection, copied at GO), sysLayer's view.
         ctx.layers.shadows = draw::go_shadows(&self.area.core().lights, self.camera.sight());

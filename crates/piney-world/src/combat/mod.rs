@@ -1285,6 +1285,14 @@ impl Combat {
         if self.party.lead == 0 { 0 } else { self.party.ids[self.party.lead] }
     }
 
+    /// Not the game's: the one under the pad stands at `at` now; false while
+    /// nobody is built.
+    pub(crate) fn put_lead(&mut self, at: V4) -> bool {
+        let Some(lead) = self.party.played(self.kite) else { return false };
+        self.scene.chars[lead].pos = at;
+        true
+    }
+
     /// The scene index of registered character `id`.
     pub fn who(&self, id: i32) -> Option<usize> {
         self.members.iter().find(|m| m.0 == id).map(|m| m.1)

@@ -352,6 +352,15 @@ impl Heights {
             Heights::Field { field, laid } => field.height_laid(laid, x, y),
         }
     }
+
+    /// Not the game's: the two triangles of the ground in a cell of the map;
+    /// none where there is nothing but a floor, or it is hidden.
+    pub fn ground_in(&self, [x, y]: [i32; 2]) -> Option<[[[F; 3]; 3]; 2]> {
+        match self {
+            Heights::Flat => None,
+            Heights::Field { field, laid } => field.ground_in(laid, x, y),
+        }
+    }
 }
 
 fn is_zero3(v: &V4) -> bool {

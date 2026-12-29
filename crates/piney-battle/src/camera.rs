@@ -206,6 +206,10 @@ pub struct CamList {
     /// every frame, so it is not the save's to keep.
     #[serde(skip, default = "reach_one")]
     reach: f32,
+    /// Not the game's: an eye of the port's own that all is seen and heard by
+    /// in the active one's place, while the game's cameras go on as they would.
+    #[serde(skip)]
+    aside: Option<Cam>,
 }
 
 /// The reach before the port's first frame sets it: the game's own.
@@ -222,6 +226,7 @@ impl Default for CamList {
             id: CamId::default(),
             volume: Volume::default(),
             reach: 1.0,
+            aside: None,
         }
     }
 }
@@ -230,7 +235,7 @@ impl CamList {
     /// `ccThCamera`'s set-up (0x00160610): `changeCamera(1)`, `tcam` as
     /// made, and `ecam` and `bcam` copied from it (0x00160730-0x00160990).
     pub fn new(volume: Volume, tcam: Cam) -> Self {
-        CamList { bcam: tcam.clone(), ecam: tcam.clone(), tcam, id: CamId::Field, volume, reach: 1.0 }
+        CamList { bcam: tcam.clone(), ecam: tcam.clone(), tcam, id: CamId::Field, volume, reach: 1.0, aside: None }
     }
 
     pub fn volume(&self) -> Volume {
@@ -276,8 +281,29 @@ impl CamList {
         self.id = n;
     }
 
+    /// Not the game's: whatever is seen from now on is by an eye at `at` that
+    /// looks to `to`, or by the game's own camera again.
+    pub fn set_aside(&mut self, eye: Option<[V4; 2]>) {
+        self.aside = eye.map(|[pos, view]| {
+            let mut eye = Cam { pos, view, kind: kind::FOLLOW, ..Cam::default() };
+            eye.rot = self.turn_of(&eye, [0; 4]);
+            eye.deg = [eye.rot[2], eye.rot[0]].map(rad2deg);
+            eye
+        });
+    }
+
+    /// Not the game's: whether that is so.
+    pub fn is_aside(&self) -> bool {
+        self.aside.is_some()
+    }
+
     /// `activeCamPtr`: `cameraList[camID]`.
     pub fn active(&self) -> &Cam {
+        self.aside.as_ref().unwrap_or(self.driven())
+    }
+
+    /// The game's active one, whatever is seen by: what its own steps go by.
+    pub fn driven(&self) -> &Cam {
         self.cam(self.id)
     }
 
@@ -287,7 +313,7 @@ impl CamList {
 
     /// `checkCameraType()` (0x00160cb0): `activeCamPtr->type`.
     pub fn kind(&self) -> i32 {
-        self.active().kind
+        self.driven().kind
     }
 
     /// `cameraGetRot(out, n)` (0x00161610): for camera 1 `tcam.rot`, all
@@ -326,7 +352,10 @@ impl CamList {
     /// The turn from the eye to the point looked at: `sceVu0SubVector`, z
     /// zeroed, `sqrtf(InnerProduct)`, two `atan2f`s.
     fn rot_of(&self, n: CamId, out: V4) -> V4 {
-        let c = self.cam(n);
+        self.turn_of(self.cam(n), out)
+    }
+
+    fn turn_of(&self, c: &Cam, out: V4) -> V4 {
         let mut d = vsub(c.view, c.pos);
         d[2] = 0;
         let h = piney_data::libm::sqrtf_on(self.volume, dot(d, d));

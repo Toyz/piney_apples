@@ -553,6 +553,10 @@ console (the key above Tab) lists the rules with `rules`, and `rule ID on` or
 `rule ID SETTING VALUE` sets one at once, for this run; what scripts print and the
 calls that fail are shown there.
 
+**Where something is** need not be found out by standing on it: `fly` at the console opens
+an eye that flies through the place by the pad and tells the numbers of whatever it looks
+at, and `solids` shows its floors and walls ([eye.md](eye.md)).
+
 A script can be changed **while the game runs**. `mods reload` at the console reads
 the mods' scripts and their data files again; `mods watch` does so by itself from
 then on, within a second of a file being saved, and says so at the side of the

@@ -19,12 +19,14 @@ for, and is written down here as it is met.
 ## What was tedious
 
 - **Where something is.** A place is found by standing on it and printing `position(0)`.
-  The toolset shows it under the pointer.
+  The console's `fly` shows it under a mark now ([eye.md](../docs/port/eye.md), worklog 870);
+  the toolset shows it under the pointer.
 - **What is on top of what.** A chest on a lookout's deck needs the lookout's place, which
   a script knows only once it stands, and the deck's height, which only Blender knows.
   Things are put on things there, and the program does the sum.
 - **What is solid.** Nothing shows it: whether a stair holds is found by walking up it. The
-  toolset draws floors, walls and what the camera passes in colours over the picture.
+  console's `solids` draws floors, walls and what the camera passes in colours over the
+  picture; it found in minutes that Lia Fail's Recorder stood behind a stone.
 - **A model again.** Scripts are read again as they are saved, a model only at the next
   start.
 - **A whole place.** The city of Lia Fail was laid out by a program of 450 lines that writes
@@ -42,8 +44,11 @@ for, and is written down here as it is met.
 - **What a counter reaches.** One speaks to somebody no farther off than 300 and the widths of
   both: a keeper too far behind the counter cannot be spoken to, and nothing says why.
 
-## The first step, when it is its turn
+## The first step
 
-The viewer's scene and a fly camera in a page of its own, with the solid ground shown and
-the pointer's place under it: useful by itself to who writes scripts by hand, and what
-everything else stands on.
+In the game itself, and there: the eye that flies, the solid ground shown, the place under
+the mark written as a script has it, and somebody set down there.
+
+Next is the same in a window of the launcher's, with a pointer instead of a pad: the program
+runs a session without a window, and its frames are shown on a page. What stands there is in a
+list beside the picture, by the mod that put it.

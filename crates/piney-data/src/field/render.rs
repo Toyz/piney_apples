@@ -381,6 +381,19 @@ impl Field {
         }
     }
 
+    /// Not the game's: the two triangles [`Self::height_laid`] looks at in cell
+    /// (x, y) of the map, as float bits; none where the ground is hidden.
+    pub fn ground_in(&self, laid: &BTreeSet<[u32; 2]>, x: i32, y: i32) -> Option<[[[u32; 3]; 3]; 2]> {
+        let chips = Chips { check: &self.check, check3: &self.check3, mnt: &self.mnt };
+        let is_laid = laid.contains(&[x / 2, y / 2].map(i32::cast_unsigned));
+        if chips.hidden(x / 2, y / 2) && !is_laid {
+            return None;
+        }
+        let [on, across] = [x, y].map(|v| ee::mul(CELL, ee::from_int(v)));
+        let corner = |(tx, ty, dx, dy)| [ee::add(on, tx), ee::add(across, ty), cell_height(&self.map, x + dx, y + dy)];
+        Some(TRIANGLES.map(|t| t.map(corner)))
+    }
+
     /// `FIELD::InitQuad`'s two normalised face normals per quad `[x][y]`:
     /// face 0 of corners (x, y+1), (x, y), (x+1, y+1), face 1 of (x+1, y),
     /// (x+1, y+1), (x, y+1).

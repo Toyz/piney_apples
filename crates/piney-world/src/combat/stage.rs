@@ -798,7 +798,7 @@ impl KiteWorld for Stage<'_> {
         }
     }
     fn camera_type(&mut self) -> i32 {
-        self.camera.list.active().kind
+        self.camera.list.kind()
     }
     fn camera_id(&mut self) -> crate::camera::CamId {
         self.camera.list.id()
@@ -807,7 +807,7 @@ impl KiteWorld for Stage<'_> {
         self.camera.list.rot()
     }
     fn camera_reset(&mut self) -> Option<BF> {
-        let a = self.camera.list.active();
+        let a = self.camera.list.driven();
         a.reset_flag.then_some(a.reset_dirc)
     }
     fn clear_camera_reset(&mut self) {

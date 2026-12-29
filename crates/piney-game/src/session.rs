@@ -28,6 +28,7 @@ use crate::mode::{Event, Mode, SceneTo};
 use piney_data::store::Table;
 
 mod console;
+mod fly;
 mod loading;
 mod screen;
 mod settings;
@@ -107,6 +108,8 @@ pub struct Session {
     hold: u32,
     /// The console's `god`: the party at full HP and SP every frame.
     god: bool,
+    /// The console's `fly` and `solids`.
+    flight: fly::Flight,
     /// The console's `items`: the volume's reference, built at the first.
     codex: Option<piney_codex::Codex>,
     /// Not the game's: the HUD's size ([`Mode::set_hud`]), handed to the
@@ -320,6 +323,7 @@ impl Session {
             options: SessionOptions { voice: crate::mode::voice_given(volume, None), ..Default::default() },
             hold: 0,
             god: false,
+            flight: fly::Flight::default(),
             codex: None,
             hud: crate::mode::Hud::default(),
             wide: false,
@@ -772,8 +776,10 @@ impl Mode for Session {
     /// to the rules (nothing collected when no one does).
     fn step(&mut self, pad: &Pad) -> Frame {
         self.configure_states();
+        let pad = &self.flown(pad);
         let listening = self.listeners.listen(self.rules_hear());
         let mut frame = self.frame(pad);
+        self.flight_written(&mut frame);
         if self.wide {
             frame.widen(self.hud.margin);
         }

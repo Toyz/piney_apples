@@ -307,7 +307,8 @@ rests, so it does not hold a direction by itself. Escape or the window's close b
 quit, with the game, its picture and its sound, stopped while it asks;
 F1 or `` ` `` opens the console (`help` lists its commands; `items TEXT`
 finds the ids `item CAT ID [N]` takes, by name; `gate A B C` warps to
-three keywords' area). Its
+three keywords' area; `fly` lets you fly through the place you are in and
+`solids` shows its floors and walls, [docs/port/eye.md](docs/port/eye.md)). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 
@@ -552,7 +553,8 @@ them and build on them. You do not have to patch a binary.
   memory card serves all four parts. It opens on the four-part selector
   that Outbreak's disc carries but never uses.
 - **Every Root Town from any disc.** The console's `town N` reaches Mac
-  Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Net Slum from any part.
+  Anu, Dun Loireag, Carmina Gadelica, Fort Ouph and Net Slum from any part,
+  and on Quarantine Lia Fail as well.
 - **Cheats by the pad.** Switch on **Cheats in PERSONAL** on the launcher's Mods page
   and the PERSONAL menu has a row for them: god mode, any item, gold, levels, anyone in
   the party, keywords, foes and boxes put before Kite, and the way to any town or

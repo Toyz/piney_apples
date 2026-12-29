@@ -22,6 +22,7 @@ pub mod draw;
 pub mod dungeon;
 pub mod ee;
 pub mod event;
+pub mod eye;
 pub mod field;
 pub mod grunty;
 pub mod hit;
