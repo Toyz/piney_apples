@@ -48,6 +48,7 @@ use crate::sound::Audio;
 
 pub use extra::stage;
 pub use launcher::{BUILD, version};
+pub use session::{Command, commands};
 
 /// A disc as the game opens it: its data files, never its boot executable
 /// ([`Iso::without_executable`]).

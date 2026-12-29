@@ -5,17 +5,19 @@
 mod world;
 
 use std::cell::Cell;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Bounds, ClipboardItem, Context, Corners, FocusHandle, KeyDownEvent, KeyUpEvent,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Task,
-    Window, canvas, div, prelude::*, px, size,
+    AnyElement, App, Bounds, ClipboardItem, Context, Corners, FocusHandle, FontWeight, KeyDownEvent, KeyUpEvent,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent,
+    ScrollHandle, SharedString, Task, Window, canvas, div, point, prelude::*, px, size,
 };
 use piney_data::home::Places;
 use piney_data::volume::Volume;
+use piney_game::Command;
 use piney_game::stage::{Here, Under};
 use piney_rules::hook::Target;
 
@@ -37,6 +39,8 @@ const TURN: f32 = 0.0035;
 const STILL: f32 = 4.0;
 /// How wide the column beside the picture is.
 const COLUMN: f32 = 340.0;
+/// How wide the first column of an answer is that has two.
+const LEFT: f32 = 104.0;
 /// How many places and answers are kept in it.
 const KEPT: usize = 12;
 
@@ -57,6 +61,13 @@ enum Tab {
 
 const TABS: [(Tab, &str); 4] =
     [(Tab::Here, "Here"), (Tab::Places, "Places"), (Tab::Go, "Go"), (Tab::Console, "Console")];
+
+/// A line the console was given, and what it said to it.
+#[derive(Clone, PartialEq)]
+struct Said {
+    line: String,
+    answer: String,
+}
 
 /// The pointer pressed on the picture.
 struct Drag {
@@ -83,17 +94,23 @@ pub struct Toolset {
     asked: Option<Instant>,
     /// The places clicked at, the newest first.
     taken: Vec<String>,
-    /// What the console said, the newest first.
-    said: Vec<String>,
-    /// The line being typed, and whether the keys go there.
+    /// What the console said, the newest first, and the lines it has still to
+    /// answer, in their order.
+    said: Vec<Said>,
+    unanswered: VecDeque<String>,
+    /// The line being typed, whether the keys go there, and which of `said` it
+    /// was taken from.
     line: String,
     typing: bool,
+    back: Option<usize>,
+    /// How far the column's page is scrolled.
+    scroll: ScrollHandle,
     keys: FocusHandle,
     _look: Task<()>,
 }
 
 /// `new` before the others of `all`, once, and no more than are kept.
-fn first(all: &mut Vec<String>, new: String) {
+fn first<T: PartialEq>(all: &mut Vec<T>, new: T) {
     all.retain(|old| *old != new);
     all.insert(0, new);
     all.truncate(KEPT);
@@ -148,6 +165,37 @@ fn by_mod(here: &[Here]) -> Vec<(Option<&str>, Vec<&Here>)> {
     all.into_iter().map(|((_, rule), of)| (rule, of)).collect()
 }
 
+/// The commands `line` may become, or the one whose arguments it has begun.
+fn fitting(line: &str) -> Vec<&'static Command> {
+    let begun = |c: &&Command| line.strip_prefix(c.name).is_some_and(|rest| rest.starts_with(' '));
+    piney_game::commands().filter(|c| c.name.starts_with(line) || begun(c)).collect()
+}
+
+/// `c` typed, as far as nothing is left to choose.
+fn typed(c: &Command) -> String {
+    if c.args.is_empty() { c.name.into() } else { format!("{} ", c.name) }
+}
+
+/// `line` with the rest of the command it can only become, or as far as those
+/// it can become agree.
+fn completed(line: &str) -> Option<String> {
+    let all = fitting(line);
+    let (one, others) = all.split_first().filter(|(one, _)| line.len() <= one.name.len())?;
+    let alike =
+        |n: usize, c: &&Command| one.name.bytes().zip(c.name.bytes()).take(n).take_while(|(a, b)| a == b).count();
+    let n = others.iter().fold(one.name.len(), alike);
+    Some(if others.is_empty() { typed(one) } else { one.name[..n].into() })
+}
+
+/// A line of an answer in the two columns it has, if it has them: a run of
+/// spaces is between them.
+fn columns(line: &str) -> (&str, Option<&str>) {
+    match line.split_once("  ") {
+        Some((left, right)) if !left.is_empty() && !right.trim().is_empty() => (left, Some(right.trim())),
+        _ => (line.trim(), None),
+    }
+}
+
 /// Which way a key flies: ahead, to the right and up.
 fn way(key: &str) -> Option<[f32; 3]> {
     Some(match key {
@@ -169,8 +217,22 @@ fn within(b: Bounds<Pixels>) -> Bounds<Pixels> {
     Bounds::centered_at(b.center(), of)
 }
 
-fn quiet(text: String) -> gpui::Div {
-    div().text_size(px(13.)).text_color(theme::muted_light()).child(text)
+fn quiet(text: impl Into<SharedString>) -> gpui::Div {
+    div().text_size(px(13.)).text_color(theme::muted_light()).child(text.into())
+}
+
+/// A line the console was given with its answer under it.
+fn answered(said: &Said) -> gpui::Div {
+    let lines = said.answer.lines().map(|l| match columns(l) {
+        (left, Some(right)) => div()
+            .flex()
+            .gap_3()
+            .child(div().flex_none().w(px(LEFT)).text_size(px(13.)).child(left.to_string()))
+            .child(quiet(right.to_string()).flex_1().min_w_0()),
+        (all, None) => quiet(all.to_string()),
+    });
+    let line = div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(said.line.clone());
+    div().flex().flex_col().gap_1().px_3().pb_3().border_b_1().border_color(theme::line()).child(line).children(lines)
 }
 
 /// Where in `b` a point is, 0 to 1 across and down.
@@ -211,8 +273,11 @@ impl Toolset {
             asked: None,
             taken: Vec::new(),
             said: Vec::new(),
+            unanswered: VecDeque::new(),
             line: String::new(),
             typing: false,
+            back: None,
+            scroll: ScrollHandle::new(),
             keys,
             _look: look,
         }
@@ -227,7 +292,8 @@ impl Toolset {
             world.ask_here();
         }
         for answer in answers {
-            first(&mut self.said, answer);
+            let line = self.unanswered.pop_front().unwrap_or_default();
+            first(&mut self.said, Said { line, answer });
         }
         if let Some(here) = here {
             self.here = here;
@@ -249,6 +315,7 @@ impl Toolset {
     fn again(&mut self, cx: &mut Context<Self>) {
         (self.solids, self.drag) = (false, None);
         self.held.clear();
+        self.unanswered.clear();
         // The one before ends first: they would share the program's folder.
         self.world = Err(String::new());
         self.world = World::start(&self.program, &self.places, self.volume).map_err(|e| e.to_string());
@@ -258,7 +325,42 @@ impl Toolset {
     fn say(&mut self, line: &str) {
         if let Ok(world) = &self.world {
             world.say(line);
+            self.unanswered.push_back(line.into());
         }
+    }
+
+    /// The typed line said, its answer to be seen; `help` has the commands
+    /// again.
+    fn enter(&mut self) {
+        let line = std::mem::take(&mut self.line);
+        self.back = None;
+        match line.trim() {
+            "" => {}
+            "help" => self.said.clear(),
+            line => self.say(line),
+        }
+        self.to_the_top();
+    }
+
+    /// The line said before the one that is there, or after it.
+    fn recall(&mut self, before: bool) {
+        self.back = match self.back {
+            None => before.then_some(0),
+            Some(n) if before => Some(n + 1),
+            Some(n) => n.checked_sub(1),
+        }
+        .map(|n| n.min(self.said.len().saturating_sub(1)));
+        self.line = self.back.and_then(|n| self.said.get(n)).map(|s| s.line.clone()).unwrap_or_default();
+    }
+
+    fn to_the_top(&self) {
+        self.scroll.set_offset(point(px(0.), px(0.)));
+    }
+
+    /// The keys go to the console's line from here on.
+    fn type_in(&mut self) {
+        self.typing = true;
+        self.let_go();
     }
 
     fn let_go(&mut self) {
@@ -281,12 +383,18 @@ impl Toolset {
         if self.typing {
             match key {
                 "escape" => self.typing = false,
-                "enter" => {
-                    let line = std::mem::take(&mut self.line);
-                    self.say(line.trim());
+                "enter" => self.enter(),
+                "up" | "down" => self.recall(key == "up"),
+                "tab" => {
+                    if let Some(line) = completed(&self.line) {
+                        self.line = line;
+                    }
                 }
                 _ => {
-                    widgets::type_into(&mut self.line, true, key, e.keystroke.key_char.as_deref());
+                    if widgets::type_into(&mut self.line, true, key, e.keystroke.key_char.as_deref()) {
+                        self.back = None;
+                        self.to_the_top();
+                    }
                 }
             }
             cx.notify();
@@ -408,6 +516,9 @@ impl Toolset {
         let tabs = TABS.map(|(tab, label)| {
             let open = cx.listener(move |this, _, _, cx| {
                 this.tab = tab;
+                this.typing = tab == Tab::Console;
+                this.let_go();
+                this.to_the_top();
                 cx.notify();
             });
             part(label, label, self.tab == tab, Box::new(open))
@@ -430,7 +541,8 @@ impl Toolset {
             .child(line(what))
             .child(line(at))
             .child(div().py_2().child(solids))
-            .child(widgets::tabs(tabs.into()));
+            .child(widgets::tabs(tabs.into()))
+            .children((self.tab == Tab::Console).then(|| self.console_line(cx)));
         div()
             .w(px(COLUMN))
             .flex_none()
@@ -441,7 +553,17 @@ impl Toolset {
             .border_color(theme::line())
             .child(above)
             .child(
-                div().id("page").flex_1().min_h_0().flex().flex_col().gap_2().p_4().overflow_y_scroll().children(page),
+                div()
+                    .id("page")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .p_4()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .children(page),
             )
             .into_any_element()
     }
@@ -470,7 +592,7 @@ impl Toolset {
 
     fn places_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let hint = "Click in the picture: the place under the pointer is put on the clipboard, and kept here.";
-        let hint = self.taken.is_empty().then(|| quiet(hint.into()).into_any_element());
+        let hint = self.taken.is_empty().then(|| quiet(hint).into_any_element());
         let taken = self.taken.iter().enumerate().map(|(n, place)| {
             let again = place.clone();
             let copy = cx.listener(move |this, _, _, cx| this.take(again.clone(), cx));
@@ -507,16 +629,67 @@ impl Toolset {
         rows
     }
 
-    fn console_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let typed = cx.listener(|this, _, _, cx| {
-            this.typing = true;
-            this.let_go();
+    /// Where the console's lines are typed, above what is scrolled.
+    fn console_line(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let on = cx.listener(|this, _, _, cx| {
+            this.type_in();
             cx.notify();
         });
-        let hint = "gate, rule, help";
-        let line = div().flex().child(widgets::search_box("line", &self.line, hint, self.typing, Box::new(typed)));
-        let said = self.said.iter().map(|s| quiet(s.clone()).into_any_element());
-        std::iter::once(line.into_any_element()).chain(said).collect()
+        let line = widgets::search_box("line", &self.line, "Type a command", self.typing, Box::new(on));
+        div().flex().pt_3().child(line)
+    }
+
+    /// What was said last and every command there is, or while a line is typed
+    /// those it may become.
+    fn console_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let commands = fitting(&self.line);
+        let alone = commands.len() == 1;
+        let mut rows = Vec::new();
+        if self.line.is_empty() && !self.said.is_empty() {
+            rows.push(widgets::heading("Answers").into_any_element());
+            rows.extend(self.said.iter().map(|s| answered(s).into_any_element()));
+        }
+        rows.push(widgets::heading("Commands").into_any_element());
+        if commands.is_empty() {
+            rows.push(quiet("None begins like that.").px_3().into_any_element());
+        }
+        let commands = commands.into_iter().map(|c| self.command(c, alone, cx));
+        rows.push(div().flex().flex_col().children(commands).into_any_element());
+        rows
+    }
+
+    /// A command's row, with all there is to know of it when it is the one
+    /// chosen; a click says it, or types it where there is more to say.
+    fn command(&self, c: &'static Command, alone: bool, cx: &mut Context<Self>) -> AnyElement {
+        let choose = cx.listener(move |this, _, _, cx| {
+            this.line = typed(c);
+            if c.args.is_empty() {
+                this.enter();
+            } else {
+                this.type_in();
+            }
+            cx.notify();
+        });
+        let name = div()
+            .flex()
+            .gap_2()
+            .text_size(px(14.))
+            .child(c.name)
+            .child(div().text_color(theme::muted_light()).child(c.args));
+        div()
+            .id(c.name)
+            .w_full()
+            .flex_none()
+            .px_3()
+            .py_1p5()
+            .rounded_md()
+            .cursor_pointer()
+            .hover(|d| d.bg(theme::hover()))
+            .child(name)
+            .child(quiet(c.about))
+            .children((alone && !c.more.is_empty()).then(|| quiet(c.more)))
+            .on_click(choose)
+            .into_any_element()
     }
 
     fn solid(&mut self, on: bool) {
@@ -558,8 +731,6 @@ impl Render for Toolset {
 
 #[cfg(test)]
 mod tests {
-    use gpui::point;
-
     use super::*;
 
     fn bounds(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
@@ -581,6 +752,28 @@ mod tests {
         (0..20).for_each(|n| first(&mut all, n.to_string()));
         first(&mut all, "15".into());
         assert_eq!((all.len(), &all[..3]), (KEPT, &["15", "19", "18"].map(String::from)[..]));
+    }
+
+    #[test]
+    fn a_line_becomes_a_command() {
+        let names = |line| fitting(line).into_iter().map(|c| c.name).collect::<Vec<_>>();
+        assert_eq!(names("").len(), piney_game::commands().count());
+        assert_eq!(names("item"), ["item", "items"]);
+        assert_eq!(names("item 1"), ["item"]);
+        assert_eq!(names("mods r"), ["mods reload"]);
+        assert!(names("nothing").is_empty());
+        assert_eq!(completed("got"), None);
+        assert_eq!(completed("ga").as_deref(), Some("gate "));
+        assert_eq!(completed("ru").as_deref(), Some("rule"));
+        assert_eq!(completed("h").as_deref(), Some("heal"));
+        assert_eq!(completed("gate Hidden"), None);
+    }
+
+    #[test]
+    fn an_answer_has_its_columns() {
+        assert_eq!(columns("item 1 23         Sword (5 GP)"), ("item 1 23", Some("Sword (5 GP)")));
+        assert_eq!(columns("  as the game says it"), ("as the game says it", None));
+        assert_eq!(columns("to LiaFail"), ("to LiaFail", None));
     }
 
     #[test]

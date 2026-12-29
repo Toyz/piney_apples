@@ -36,6 +36,7 @@ mod state;
 mod title;
 mod transition;
 
+pub use console::{Command, commands};
 #[cfg(test)]
 use console::{ITEMS_SHOWN, items_answer};
 pub use state::{SessionState, SessionView};

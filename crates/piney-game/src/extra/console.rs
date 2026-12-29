@@ -754,6 +754,7 @@ mod tests {
             ]
         );
         assert!(crate::window_help().lines().all(|l| l.contains("  ")));
+        assert!(crate::commands().all(|c| c.to_string().contains("  ")));
         c.line = "ve".into();
         c.cursor = 2;
         c.complete();

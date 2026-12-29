@@ -1,9 +1,89 @@
 //! Not the game's: the console's game commands (`help` lists them): items,
 //! gold, healing and `god`, the Chaos Gate's warp, the party, flags, `where`.
 
+use std::fmt;
+
 use piney_data::save::bag;
 
 use super::*;
+
+/// A command of the console's, as `help` and the toolset's window list it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Command {
+    pub name: &'static str,
+    /// What follows it; what is in brackets can be left out.
+    pub args: &'static str,
+    pub about: &'static str,
+    /// More to know of it: its numbers, or where it works.
+    pub more: &'static str,
+}
+
+/// A line of `help`: the command, two spaces or more, what it does.
+impl fmt::Display for Command {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:<17} {}", format!("{} {}", self.name, self.args), self.about)?;
+        if self.more.is_empty() { Ok(()) } else { write!(f, " ({})", self.more) }
+    }
+}
+
+const fn command(name: &'static str, args: &'static str, about: &'static str, more: &'static str) -> Command {
+    Command { name, args, about, more }
+}
+
+const COMMANDS: [Command; 20] = [
+    command("item", "CAT ID [N]", "gives Kite an item", "category 15 is the key items; items finds the numbers"),
+    command(
+        "items",
+        "[TEXT]",
+        "finds an item's CAT and ID",
+        "by name, by CAT ID or by category, 0-15; alone it lists the categories",
+    ),
+    command("core", "LETTER [N]", "gives Kite virus cores", "A-Z"),
+    command("gold", "N", "gives Kite N gold", ""),
+    command("heal", "", "fills the party's HP and SP", "in a field or dungeon"),
+    command("god", "", "keeps the party's HP and SP full", "and gets the fallen up; on / off"),
+    command("kill", "", "fells every enemy here", "in a field or dungeon"),
+    command("protect", "", "breaks every enemy's protect", "for 60 seconds, for a Data Drain"),
+    command(
+        "gate",
+        "A B C",
+        "warps to an area of this server",
+        "its three keywords or their ids, as the Chaos Gate does",
+    ),
+    command(
+        "town",
+        "N",
+        "warps to a Root Town",
+        "0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum; 5 Lia Fail on Quarantine",
+    ),
+    command("infection", "N", "sets the bracelet's infection", "0-100"),
+    command("address", "ID", "gives Kite a member's address", "call them with PERSONAL > Party"),
+    command(
+        "invite_party",
+        "ID",
+        "puts a character into the party",
+        "whatever the story says; in a town now, at the gate, in a field with the next area",
+    ),
+    command("lead", "N", "puts a member under your pad", "1 or 2, and 0 for Kite again; in a field or dungeon"),
+    command("exp", "N", "gives each member N experience", "in a field or dungeon; 1000 a level"),
+    command("flag", "N [VALUE]", "shows event N's flag", "a hex VALUE sets it"),
+    command("time", "", "shows the play time", ""),
+    command("where", "", "shows where the game is", ""),
+    command("fly", "", "flies an eye through the place", "by the pad, and tells what it looks at; on / off"),
+    command("solids", "", "shows what is solid", "laid over the picture; on / off"),
+];
+
+/// Those the game's own window answers itself, and a session without one here.
+const WITHOUT_A_WINDOW: [Command; 3] = [
+    command("rules", "", "lists the rules that change play", "on or off, their settings, what they do"),
+    command("rule", "ID [on|off]", "turns a rule on or off", "for this run; rule ID SETTING VALUE sets one of its own"),
+    command("mods reload", "", "reads the mods' scripts again", ""),
+];
+
+/// The commands of a game that is played for another program ([`crate::stage`]).
+pub fn commands() -> impl Iterator<Item = &'static Command> {
+    COMMANDS.iter().chain(&WITHOUT_A_WINDOW)
+}
 
 impl Session {
     /// The mods' scripts read again, the rules in play being the new ones from
@@ -21,29 +101,7 @@ impl Session {
         let num = |i: usize| w.get(i).and_then(|s| s.parse::<i32>().ok());
         let Some(&cmd) = w.first() else { return String::new() };
         if cmd == "help" {
-            return [
-                "item CAT ID [N]   an item to Kite (15 key items)",
-                "items [TEXT]      the ids item takes: by name, by CAT ID, or a category 0-15 (no TEXT: the categories)",
-                "core LETTER [N]   virus cores (A-Z)",
-                "gold N            Kite's gold, plus N",
-                "heal              the party at full HP/SP (field)",
-                "god               the party kept at full HP/SP, the fallen got up (on / off)",
-                "kill              every enemy here felled by Kite",
-                "protect           every enemy's protect broken (Data Drain)",
-                "gate A B C        the Chaos Gate's warp to the area of three keywords (or their ids) on this server",
-                "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum; 5 Lia Fail on Quarantine)",
-                "infection N       the bracelet's infection (0-100)",
-                "address ID        a member's address (call them: PERSONAL > Party)",
-                "invite_party ID   a character into the party whatever the story says (a town: now, at the gate; a field: with the next area)",
-                "lead N            the party's member N under the pad, Kite on his own (0 Kite again; field)",
-                "exp N             N experience to each member in a field or dungeon (1000 a level)",
-                "flag N [VALUE]    event N's flag (hex VALUE sets it)",
-                "time              the play time",
-                "where             where the game is",
-                "fly               an eye that flies by the pad and tells the place it looks at (on / off)",
-                "solids            what is solid, laid over the picture (on / off)",
-            ]
-            .join("\n");
+            return COMMANDS.map(|c| c.to_string()).join("\n");
         }
         if cmd == "where" {
             return Mode::title(self);
