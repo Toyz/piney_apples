@@ -2,11 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use glam::Mat4;
+use glam::{Mat4, Quat, Vec3};
 use serde_json::{Value, json};
 
 use crate::json::{CLAMP, TRIANGLES};
-use crate::{Alpha, Kind, Material, Mesh, Shape, Vertex};
+use crate::moves::RATE;
+use crate::{Alpha, Bone, Kind, Material, Mesh, Move, Shape, Vertex};
 
 const FLOATS: u32 = 5126;
 const WHOLE: u32 = 5125;
@@ -18,16 +19,21 @@ const UNLIT: &str = "KHR_materials_unlit";
 /// `shape` as a file. A mesh's vertices are on four bones each at most, the
 /// ones that move them most: more is not read by everyone.
 pub fn write(shape: &Shape) -> Vec<u8> {
+    write_moving(shape, &[])
+}
+
+/// `shape` and what its bones do in `moves` as a file.
+pub fn write_moving(shape: &Shape, moves: &[Move]) -> Vec<u8> {
     let mut data = Data::default();
     let Shape { bones, meshes, materials, pictures } = shape;
     // The scene's nodes: the bones, then the meshes, then the skeleton.
     let children = |of: usize| (0..bones.len()).filter(|&b| bones[b].on == Some(of)).collect::<Vec<_>>();
     let mut nodes: Vec<Value> = Vec::new();
+    let rest: Vec<Mat4> = bones.iter().map(|b| b.rest).collect();
     for (i, b) in bones.iter().enumerate() {
-        let on = b.on.map_or(Mat4::IDENTITY, |on| bones[on].rest);
-        let (scale, turn, place) = (on.inverse() * b.rest).to_scale_rotation_translation();
+        let (scale, turn, place) = local(bones, &rest, i);
         let mut node = json!({ "name": b.name, "translation": place.to_array(), "rotation": turn.to_array() });
-        if !scale.abs_diff_eq(glam::Vec3::ONE, 1e-4) {
+        if !scale.abs_diff_eq(Vec3::ONE, 1e-4) {
             node["scale"] = json!(scale.to_array());
         }
         nodes.push(with(node, "children", &children(i)));
@@ -86,9 +92,19 @@ pub fn write(shape: &Shape) -> Vec<u8> {
         });
         gltf["images"] = images.collect::<Vec<_>>().into();
     }
+    if !moves.is_empty() {
+        gltf["animations"] = moves.iter().map(|m| data.moved(bones, &rest, m)).collect::<Vec<_>>().into();
+    }
     (gltf["accessors"], gltf["bufferViews"]) = (data.accessors.into(), data.views.into());
     gltf["buffers"] = json!([{ "byteLength": data.bytes.len() }]);
     file(&gltf, &data.bytes)
+}
+
+/// The size, turn and place of bone `i` on the one it is on, all of them being
+/// at `world`.
+fn local(bones: &[Bone], world: &[Mat4], i: usize) -> (Vec3, Quat, Vec3) {
+    let on = bones[i].on.map_or(Mat4::IDENTITY, |on| world[on]);
+    (on.inverse() * world[i]).to_scale_rotation_translation()
 }
 
 /// `node` with a list, which may not be an empty one.
@@ -162,12 +178,56 @@ impl Data {
         let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
         let view = self.view(&bytes, target);
         let each = match shape {
+            "SCALAR" => 1,
             "VEC2" => 2,
             "VEC3" => 3,
             "VEC4" => 4,
             _ => 16,
         };
         self.accessor(view, FLOATS, shape, numbers.len() / each)
+    }
+
+    /// `m`, of bones at `rest`, as an animation: of each bone what is not as it
+    /// is at rest, one key where it is the same throughout.
+    fn moved(&mut self, bones: &[Bone], rest: &[Mat4], m: &Move) -> Value {
+        let (mut channels, mut samplers) = (Vec::new(), Vec::new());
+        let times: Vec<f32> = (0..m.frames.len()).map(|i| i as f32 / RATE).collect();
+        let (all, first) = (self.times(&times), self.times(&times[..1.min(times.len())]));
+        for i in 0..bones.len() {
+            let (size, turn, place) = local(bones, rest, i);
+            let mut keys = [Vec::new(), Vec::new(), Vec::new()];
+            let mut last = turn;
+            for world in &m.frames {
+                let (size, turn, place) = local(bones, world, i);
+                // The same turn the way the last was said.
+                last = if last.dot(turn) < 0.0 { -turn } else { turn };
+                keys[0].extend(place.to_array());
+                keys[1].extend(last.to_array());
+                keys[2].extend(size.to_array());
+            }
+            let still = [&place.to_array()[..], &turn.to_array(), &size.to_array()];
+            let what = [("translation", "VEC3"), ("rotation", "VEC4"), ("scale", "VEC3")];
+            for ((keys, still), (path, shape)) in keys.iter().zip(still).zip(what) {
+                let like = |k: &[f32], as_: &[f32]| k.iter().zip(as_).all(|(a, b)| (a - b).abs() < 1e-6);
+                let same = |as_: &[f32]| keys.chunks_exact(as_.len()).all(|k| like(k, as_));
+                if same(still) {
+                    continue;
+                }
+                let one = same(&keys[..still.len()]);
+                let (input, keys) = if one { (first, &keys[..still.len()]) } else { (all, &keys[..]) };
+                let output = self.floats(keys, shape, None);
+                channels.push(json!({ "sampler": samplers.len(), "target": { "node": i, "path": path } }));
+                samplers.push(json!({ "input": input, "output": output, "interpolation": "LINEAR" }));
+            }
+        }
+        json!({ "name": m.name, "channels": channels, "samplers": samplers })
+    }
+
+    fn times(&mut self, times: &[f32]) -> usize {
+        let made = self.floats(times, "SCALAR", None);
+        (self.accessors[made]["min"], self.accessors[made]["max"]) =
+            (json!([times.first().unwrap_or(&0.0)]), json!([times.last().unwrap_or(&0.0)]));
+        made
     }
 
     fn mesh(&mut self, m: &Mesh, on_bones: bool) -> Value {
@@ -179,8 +239,8 @@ impl Data {
         }
         let place = self.floats(&all(m, |v| v.place.to_array()), "VEC3", ARRAY);
         let place_of = |v: &Vertex| v.place;
-        let least = m.vertices.iter().map(place_of).reduce(glam::Vec3::min).unwrap_or_default();
-        let most = m.vertices.iter().map(place_of).reduce(glam::Vec3::max).unwrap_or_default();
+        let least = m.vertices.iter().map(place_of).reduce(Vec3::min).unwrap_or_default();
+        let most = m.vertices.iter().map(place_of).reduce(Vec3::max).unwrap_or_default();
         (self.accessors[place]["min"], self.accessors[place]["max"]) =
             (json!(least.to_array()), json!(most.to_array()));
         let mut attributes = json!({

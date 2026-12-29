@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::archive::Archive;
 use piney_render::assets::File;
-use piney_render::shape_of;
+use piney_render::{Body, shape_of};
 
 use super::export::{Exported, THREADS, put};
 
@@ -63,7 +63,7 @@ fn each_of(archive: &Archive, seen: &Mutex<HashSet<String>>, what: Do) -> Result
             let Ok(file) = archive.inflate(m).and_then(File::read) else { continue };
             for (name, model) in named(&file, &stem) {
                 if let Some(shape) = shape_of(&file, model) {
-                    what(&name, &|| piney_glb::write(&shape))?;
+                    what(&name, &|| written(&file, model, &shape))?;
                 }
             }
         }
@@ -73,6 +73,12 @@ fn each_of(archive: &Archive, seen: &Mutex<HashSet<String>>, what: Do) -> Result
         let threads: Vec<_> = (0..THREADS).map(|_| s.spawn(work)).collect();
         threads.into_iter().try_for_each(|t| t.join().unwrap_or_else(|_| Err("a file could not be read".into())))
     })
+}
+
+/// `shape`, the model `model` of `file`, as a `.glb`: a body with how it moves.
+fn written(file: &File, model: u32, shape: &piney_glb::Shape) -> Vec<u8> {
+    let body = Body::of(file).filter(|body| body.model() == model);
+    piney_glb::write_moving(shape, &body.map(|body| body.moves()).unwrap_or_default())
 }
 
 /// The models of the file `stem` that go by a name of their own: its body by

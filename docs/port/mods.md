@@ -15,7 +15,8 @@ rules ([rules.md](rules.md)) on the launcher's Mods page, and work the same way 
 every volume. A mod can also bring
 **textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
 **models**, made in Blender or taken from the cut scenes, in place of the game's own
-([models.md](models.md)),
+([models.md](models.md)), **movements** for the game's bodies, made there too or somebody
+else's ([moves.md](moves.md)),
 **sounds**, recordings played in place of its music and voices
 ([sounds.md](sounds.md)), **texts**, the game's words in another language
 ([text.md](text.md)), changes to the game's **tables**, the numbers and lists it
@@ -71,7 +72,7 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Thirty-two more are in the repository's [mods/](../../mods) folder and, from 0.1.19 on, beside
+Thirty-three more are in the repository's [mods/](../../mods) folder and, from 0.1.19 on, beside
 each release as `piney-apples-mods-VERSION.zip`, to read or to copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
@@ -105,7 +106,8 @@ swords** (a weapon of a mod's own, with its numbers, its skill and its look:
 [models.md](models.md#a-weapon-with-a-look-of-its-own)), **A word of its own** (a keyword that is on no
 disc: [tables.md](tables.md#a-row-by-a-name)), **Buckler** (a round shield, a piece of armour that
 is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
-Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
+Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Good manners** (Kite
+bows, by a movement made in Blender: [moves.md](moves.md)), **Backwards gate** (a file of the disc, by a patch:
 [files.md](files.md)), **Town names** (the Chaos Gate's rows with the towns' own names: the game's
 words changed and no script, [tables.md](tables.md)). Three the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
@@ -131,7 +133,8 @@ A folder `textures` beside it holds the mod's pictures
 ([sounds.md](sounds.md)), a folder `text` its translations
 ([text.md](text.md)), a folder `tables` what it changes in the game's tables
 ([tables.md](tables.md)), a folder `models` models ([models.md](models.md)), a folder
-`disc` files of the disc in the mod's own version ([files.md](files.md)). A file `icon.png` is shown beside its name on the Mods page
+`moves` movements ([moves.md](moves.md)), a folder `disc` files of the disc in the mod's
+own version ([files.md](files.md)). A file `icon.png` is shown beside its name on the Mods page
 ([icons.md](icons.md#the-mods)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders, or scripts for other mods to use:
 
@@ -624,6 +627,7 @@ settings. A mod's rules are registered all or none (`register_all`).
   copy of the save made for the call, and from the tables; and by another rule, for
   `call_rule`.
 - **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).
+- **`moves.rs`** reads the `moves` folder; `piney_game::moves` makes the clips of it.
 - **`disc.rs`** has the files of the `disc` folder, each looked over as the game reads the
   one it stands for (`piney_data::archive::Versions`), and **`patch.rs`** the patches.
 - **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put

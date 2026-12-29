@@ -108,6 +108,7 @@ fn examples() {
                 "desk-card",
                 "dungeon-log",
                 "foe-health",
+                "good-manners",
                 "guardian",
                 "how-hard",
                 "lantern-word",

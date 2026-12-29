@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use flate2::read::GzDecoder;
 use piney_data::anim::Animation;
-use piney_data::archive::{Archive, Versions};
+use piney_data::archive::{Archive, Others, Versions};
 use piney_data::ccs::{Ccs, FRAME, HEADER, INDEX, SETUP};
 use piney_data::scene::Scene;
 use piney_data::volume::Volume;
@@ -211,7 +211,7 @@ impl All {
 }
 
 impl Versions for All {
-    fn of(&self, stem: &str, game: &[u8]) -> Option<Vec<u8>> {
+    fn of(&self, stem: &str, game: &[u8], _: &Others) -> Option<Vec<u8>> {
         self.0.get(stem)?.iter().filter(|v| !v.refused.load(Ordering::Relaxed)).find_map(|v| match v.of.of(game) {
             Ok(own) => Some(own),
             Err(why) => {

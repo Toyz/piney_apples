@@ -620,7 +620,9 @@ them and build on them. You do not have to patch a binary.
   of it out to look up: [docs/port/tables.md](docs/port/tables.md). Or it can bring
   models made in Blender, a character, a monster or a sword drawn in place of the
   game's, or a hat for one, on its bones: `--export-models` writes yours out as
-  `.glb` files to begin from: [docs/port/models.md](docs/port/models.md). Or any
+  `.glb` files to begin from, with their movements: [docs/port/models.md](docs/port/models.md).
+  Those can be made anew, or be another person's:
+  [docs/port/moves.md](docs/port/moves.md). Or any
   other scene file of the disc in its own version, a map or an animation, handed on
   as a small patch: [docs/port/files.md](docs/port/files.md).
 - **Fortune Wire at hand** (the Mods page; off by default). The action

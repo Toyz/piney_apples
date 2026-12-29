@@ -6524,6 +6524,7 @@ mod own_menus;
 mod own_armour;
 /// People and foes with models nobody else has.
 mod own_models;
+mod own_moves;
 mod own_pages;
 mod own_signs;
 mod own_sounds;

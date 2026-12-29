@@ -24,6 +24,8 @@ pub mod gpu;
 // What a line of text says is the frame's, the rest what draws it.
 #[cfg_attr(not(feature = "gpu"), expect(dead_code))]
 pub mod letters;
+#[cfg(feature = "gpu")]
+mod moves;
 pub mod near;
 mod packs;
 mod paint;
@@ -46,6 +48,8 @@ pub use figure::{Figure, Figures, Likeness, Places, Worn};
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
+#[cfg(feature = "gpu")]
+pub use moves::Body;
 pub use packs::{Given, Packs, Pictures, Shown, picture_name, pictures_of};
 pub use paint::{Paint, Paints};
 #[cfg(feature = "gpu")]

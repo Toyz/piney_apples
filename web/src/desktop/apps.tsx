@@ -185,7 +185,7 @@ export const APP_LIST: AppSpec[] = [
     label: "Modding",
     title: "Modding",
     subtitle: "the guide to making mods",
-    summary: "Make mods for piney apples: scripts in Lua or Rhai, models from Blender, places, people, foes, music and menus.",
+    summary: "Make mods for piney apples: scripts in Lua or Rhai, models and movements from Blender, places, people, foes, music and menus.",
     path: "/modding",
     color: "#a88af5",
     icon: moddingIcon,

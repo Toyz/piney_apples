@@ -85,8 +85,8 @@ What holds for a model that bends:
   bones is drawn out to them. And leave the skeleton in the pose it came in as its
   rest pose.
 - **Every part is on a bone**: by its weights, or an object put on a bone whole.
-- It has 256 bones at most. Its own animations and shape keys are not read:
-  [how it moves](#how-it-moves) is the game's.
+- It has 256 bones at most. Its shape keys are not read, and its animations are only from the
+  folder `moves` ([how it moves](#how-it-moves)).
 
 And for any model:
 
@@ -137,39 +137,12 @@ wrong with a model is in the log (`piney-apples-data/logs`), and the game draws 
 
 There is nothing to animate. A model that bends goes on the skeleton it was exported with and
 does whatever the game has that body do, each bone by its name: Kite's runs, swings, casts and
-falls as Kite does. An animation made in Blender is left out of it, and does no harm in the file.
+falls as Kite does. The game's movements are in the exported file as well; what a file in the
+folder `models` has of them is not read, and does no harm there.
 
-These are the movements in Kite's file, each called `ANM_ctu1` and what is below:
-
-| | when |
-| --- | --- |
-| `nut0`, `nut1` | he stands in a field or a dungeon, and what he does when he has stood a while |
-| `nut2`, `nut3`, `nut4` | the same in a town |
-| `run0`, `wal0` | running, walking |
-| `atc0`, `atc1` | the two swings of the plain attack |
-| `mag0`, `mag1` | spells |
-| `ski2`, `ski3`, `ski4` | the arts, by their kind |
-| `dmg0`, `dmg1`, `dwn0` | hurt, hurt badly, falling |
-| `hac4b` | the bracelet |
-| `dgn0`, `dgn1`, `dgr0`, `dgw0` | on a Grunty: standing, standing a while, running, walking |
-
-Everybody who can be in the party has the first seventeen in a file of their own
-(`ANM_cbu4atc0` is Orca's first swing), but for the Wavemasters, who have `mag2` and `mag3` and no
-arts. The bracelet and the Grunty are Kite's alone. All eighteen have the same 25 bones, and
-some have more, for hair, a cape or wings.
-
-| class | files |
-| --- | --- |
-| Twin Blade | `ctu1body` (Kite) to `ctu3body` |
-| Blademaster | `cbu1body` to `cbu5body` |
-| Heavy Blade | `chb1body`, `chb2body` |
-| Heavy Axeman | `cha1body`, `cha2body` |
-| Long Arm | `cla1body`, `cla2body` |
-| Wavemaster | `cwm1body` to `cwm4body` |
-
-So a blow lands when it always did, whatever the model looks like. A movement can be changed
-only the long way, in a version of the whole file ([files.md](files.md)), for which there is no
-editor. Movements out of a `.glb`, and one person's for another, are not there yet.
+To have somebody move otherwise is the other half: [moves.md](moves.md). There is the list of
+all movements and of the eighteen bodies of the party, how one of them is made in Blender, and
+how one person moves as another.
 
 ## A look for every class
 
@@ -218,7 +191,8 @@ The rule is switched on, and the class chosen, on the Mods page. To see it work 
 modelled, let the disc's own people stand in: `models/heavy-blade.toml` with `file = "chb1body"`
 and `models = ["MDL_chb1body"]` is BlackRose. What he fights with is still the Twin Blade's: his
 class decides the weapons and the armour he can wear, and no rule changes it yet. A weapon can be
-given another look ([below](#a-weapon-with-a-look-of-its-own)).
+given another look ([below](#a-weapon-with-a-look-of-its-own)), and his swings can be a Heavy
+Blade's ([moves.md](moves.md#another-persons)), if not by a rule.
 
 ## A thing that stands somewhere
 

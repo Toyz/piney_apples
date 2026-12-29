@@ -496,8 +496,8 @@ export class ModdingApp extends LoomElement {
         <header>
           <h1>Make a mod</h1>
           <p class="says">
-            A mod is a folder with a few text files in it. It can bring new people, places, foes, models, music
-            and menus into all four volumes, and scripts in Lua or Rhai that say what happens.
+            A mod is a folder with a few text files in it. It can bring new people, places, foes, models,
+            movements, music and menus into all four volumes, and scripts in Lua or Rhai that say what happens.
           </p>
         </header>
         <div>

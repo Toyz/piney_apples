@@ -19,6 +19,7 @@ pub struct Gltf {
     pub accessors: Vec<Accessor>,
     pub buffer_views: Vec<View>,
     pub buffers: Vec<Buffer>,
+    pub animations: Vec<Animation>,
 }
 
 #[derive(Default, Deserialize)]
@@ -183,4 +184,33 @@ pub struct View {
 #[derive(Deserialize)]
 pub struct Buffer {
     pub uri: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct Animation {
+    pub name: String,
+    pub channels: Vec<Channel>,
+    pub samplers: Vec<Keys>,
+}
+
+#[derive(Deserialize)]
+pub struct Channel {
+    pub sampler: usize,
+    pub target: Target,
+}
+
+/// What of which node a channel moves; no node where an extension says it.
+#[derive(Deserialize)]
+pub struct Target {
+    pub node: Option<usize>,
+    pub path: String,
+}
+
+/// An animation's sampler: the accessors of its keys' times and values.
+#[derive(Deserialize)]
+pub struct Keys {
+    pub input: usize,
+    pub output: usize,
+    pub interpolation: Option<String>,
 }

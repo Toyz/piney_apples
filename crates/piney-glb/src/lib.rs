@@ -1,12 +1,14 @@
 //! A shape in glTF 2.0's binary form, a `.glb` as Blender reads and writes it
 //! (docs/port/models.md): its bones, its meshes on them, their materials and
-//! pictures. Of the rest of glTF, lights, cameras, animations and shape keys,
-//! nothing is kept. All lengths are glTF's: metres, Y up.
+//! pictures; and beside it the movements of its bones. Of the rest of glTF,
+//! lights, cameras and shape keys, nothing is kept. All lengths are glTF's:
+//! metres, Y up.
 // A library reports through its caller, never on stdout.
 #![deny(clippy::print_stdout)]
 #![forbid(unsafe_code)]
 
 mod json;
+mod moves;
 mod read;
 mod write;
 
@@ -15,8 +17,9 @@ mod tests;
 
 use glam::{Mat4, Vec3, Vec4};
 
+pub use moves::{Move, Moves, read_moves};
 pub use read::{Fault, read};
-pub use write::write;
+pub use write::{write, write_moving};
 
 /// What a file holds, all of it at rest: as it is modelled, before anything
 /// moves its bones.

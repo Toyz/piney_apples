@@ -11,7 +11,7 @@ use crate::{Alpha, Bone, Kind, Material, Mesh, Picture, Shape, Vertex};
 
 /// Why a file is no shape, a line for whoever made it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fault(String);
+pub struct Fault(pub(crate) String);
 
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -21,7 +21,7 @@ impl fmt::Display for Fault {
 
 impl std::error::Error for Fault {}
 
-fn fault<T>(why: impl Into<String>) -> Result<T, Fault> {
+pub(crate) fn fault<T>(why: impl Into<String>) -> Result<T, Fault> {
     Err(Fault(why.into()))
 }
 
@@ -33,13 +33,18 @@ const HARMLESS: [&str; 2] = ["KHR_texture_transform", "KHR_materials_"];
 
 /// The shape in the file `bytes`.
 pub fn read(bytes: &[u8]) -> Result<Shape, Fault> {
+    opened(bytes, |r| r.shape())
+}
+
+/// What `of` makes of the file `bytes`.
+pub(crate) fn opened<T>(bytes: &[u8], of: impl FnOnce(Reader) -> Result<T, Fault>) -> Result<T, Fault> {
     let (text, bin) = chunks(bytes)?;
     let gltf: Gltf = serde_json::from_slice(text).map_err(|e| Fault(format!("its JSON: {e}")))?;
     let asks = gltf.extensions_required.iter().find(|e| !HARMLESS.iter().any(|h| e.starts_with(h)));
     if let Some(e) = asks {
         return fault(format!("it needs {e}: export it without compression"));
     }
-    Reader { gltf: &gltf, bin, world: placed(&gltf)? }.shape()
+    of(Reader { gltf: &gltf, bin, world: placed(&gltf)? })
 }
 
 /// The JSON and the binary part.
@@ -68,7 +73,7 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(*bytes.get(at..)?.first_chunk()?))
 }
 
-fn local(n: &Node) -> Mat4 {
+pub(crate) fn local(n: &Node) -> Mat4 {
     n.matrix.map_or_else(
         || {
             Mat4::from_scale_rotation_translation(
@@ -83,9 +88,9 @@ fn local(n: &Node) -> Mat4 {
 
 /// A node of the scene: what it is on, and where it is.
 #[derive(Clone, Copy)]
-struct Placed {
-    on: Option<usize>,
-    world: Mat4,
+pub(crate) struct Placed {
+    pub on: Option<usize>,
+    pub world: Mat4,
 }
 
 /// The nodes of the file's scene; None for one that is not in it.
@@ -104,18 +109,18 @@ fn placed(gltf: &Gltf) -> Result<Vec<Option<Placed>>, Fault> {
     Ok(all)
 }
 
-struct Reader<'a> {
-    gltf: &'a Gltf,
+pub(crate) struct Reader<'a> {
+    pub gltf: &'a Gltf,
     bin: &'a [u8],
-    world: Vec<Option<Placed>>,
+    pub world: Vec<Option<Placed>>,
 }
 
 /// The bones, and what of the file each is.
 #[derive(Default)]
-struct Bones {
-    all: Vec<Bone>,
+pub(crate) struct Bones {
+    pub all: Vec<Bone>,
     /// By the node.
-    of: HashMap<usize, usize>,
+    pub of: HashMap<usize, usize>,
     /// Each skin's: from its meshes' space to the shape's by each joint.
     skins: Vec<Vec<Mat4>>,
 }
@@ -148,7 +153,7 @@ impl Reader<'_> {
 
     /// The joints of its skins. At rest is as they were bound, whatever pose
     /// the file's nodes are in.
-    fn bones(&self) -> Result<Bones, Fault> {
+    pub fn bones(&self) -> Result<Bones, Fault> {
         let mut bones = Bones::default();
         for skin in &self.gltf.skins {
             let bound = match skin.inverse_bind_matrices {
@@ -185,7 +190,7 @@ impl Reader<'_> {
     }
 
     /// The nodes node `n` is on, from the next to the last.
-    fn over(&self, n: usize) -> impl Iterator<Item = usize> {
+    pub fn over(&self, n: usize) -> impl Iterator<Item = usize> {
         std::iter::successors(self.world[n].and_then(|p| p.on), |&n| self.world[n].and_then(|p| p.on))
     }
 
@@ -401,7 +406,7 @@ impl Reader<'_> {
         self.gltf.accessors.get(a).ok_or_else(|| Fault(format!("it has no accessor {a}")))
     }
 
-    fn floats<const N: usize>(&self, a: usize) -> Result<Vec<[f32; N]>, Fault> {
+    pub fn floats<const N: usize>(&self, a: usize) -> Result<Vec<[f32; N]>, Fault> {
         let a = self.accessor(a)?;
         // A whole number stands for a part of 1.
         let part = |n: f32, most: f32| if a.normalized { (n / most).max(-1.0) } else { n };

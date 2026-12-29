@@ -12,6 +12,7 @@ mod extra;
 mod figures;
 mod host;
 mod mode;
+mod moves;
 mod render;
 mod session;
 pub mod settings;
@@ -1623,15 +1624,18 @@ struct Booted {
     mode: Box<dyn Mode>,
 }
 
+/// `archive`, of the disc `volume`, with what the mods have in place of its
+/// files and how they have the bodies in them move.
+fn with_mods(archive: Archive, volume: piney_data::volume::Volume) -> Archive {
+    let mods = piney_mods::loaded();
+    moves::with_moves(piney_mods::with_versions(archive, mods, volume), mods)
+}
+
 fn boot(o: &Options) -> Result<Booted, String> {
     let mut disc = crate::open_disc(&o.iso).map_err(|e| e.to_string())?;
     let volume = piney_data::volume::of_disc(&mut disc).map_err(|e| e.to_string())?;
     let data = disc.read_path("DATA/DATA.BIN").map_err(|e| e.to_string())?;
-    let archive = Arc::new(piney_mods::with_versions(
-        Archive::new(data).map_err(|e| e.to_string())?,
-        piney_mods::loaded(),
-        volume,
-    ));
+    let archive = Arc::new(with_mods(Archive::new(data).map_err(|e| e.to_string())?, volume));
     let mut assets = Assets::new(archive.clone());
     let mode = make_mode("game", &mut assets, o)?;
     Ok(Booted { archive, volume, mode })
@@ -2300,7 +2304,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     };
     let archive = match Archive::new(data) {
-        Ok(a) => Arc::new(piney_mods::with_versions(a, piney_mods::loaded(), volume)),
+        Ok(a) => Arc::new(with_mods(a, volume)),
         Err(e) => {
             tracing::error!("{}: DATA/DATA.BIN: {e}", iso.display());
             return ExitCode::from(1);

@@ -437,28 +437,39 @@ pub fn triangles(shape: &glb::Shape) -> impl Iterator<Item = ([Vec3; 3], Option<
 
 /// Where the feet of a body with `bones` are: on the ground, where a program
 /// shows it.
-fn feet(bones: &[Mat4]) -> f32 {
+pub(crate) fn feet(bones: &[Mat4]) -> f32 {
     bones.iter().map(|m| m.w_axis.z).reduce(f32::min).unwrap_or(0.0)
 }
 
 /// `models` of `file` as a shape on the objects `nodes`, whose `bones` stand
 /// so; or as they are, on none. What is `low` high is on its ground.
 fn shaped(file: &File, models: &[u32], nodes: &[u32], bones: &[Mat4], low: f32) -> glb::Shape {
-    let to_shape = Mat4::from_mat3(upright() / METRE) * Mat4::from_translation(Vec3::NEG_Z * low);
-    let mut shape = glb::Shape::default();
-    for (i, rest) in bones.iter().enumerate() {
-        let turn = Quat::from_mat3(&upright()) * turn_of(*rest) * Quat::from_mat3(&along());
-        shape.bones.push(glb::Bone {
-            name: file.ccs.object_name(nodes[i]).unwrap_or_default().to_string(),
-            on: file.scene.parent.get(&nodes[i]).and_then(|p| nodes.iter().position(|n| n == p)),
-            rest: Mat4::from_rotation_translation(turn, to_shape.transform_point3(rest.w_axis.truncate())),
-        });
-    }
+    let to_shape = to_shape(low);
+    let shape = glb::Shape { bones: skeleton(file, nodes, bones, low), ..glb::Shape::default() };
     let mut look = Look { file, shape, materials: HashMap::new() };
     for &m in models {
         look.model(m, nodes, bones, to_shape);
     }
     look.shape
+}
+
+/// From the game's space to a shape's, what is `low` high there being on its
+/// ground.
+pub(crate) fn to_shape(low: f32) -> Mat4 {
+    Mat4::from_mat3(upright() / METRE) * Mat4::from_translation(Vec3::NEG_Z * low)
+}
+
+/// The objects `nodes` of `file` as a shape's bones, where they are at `bones`.
+pub(crate) fn skeleton(file: &File, nodes: &[u32], bones: &[Mat4], low: f32) -> Vec<glb::Bone> {
+    let bone = |(&node, rest): (&u32, &Mat4)| {
+        let turn = Quat::from_mat3(&upright()) * turn_of(*rest) * Quat::from_mat3(&along());
+        glb::Bone {
+            name: file.ccs.object_name(node).unwrap_or_default().to_string(),
+            on: file.scene.parent.get(&node).and_then(|p| nodes.iter().position(|n| n == p)),
+            rest: Mat4::from_rotation_translation(turn, to_shape(low).transform_point3(rest.w_axis.truncate())),
+        }
+    };
+    nodes.iter().zip(bones).map(bone).collect()
 }
 
 /// A shape as it is put together from a file.

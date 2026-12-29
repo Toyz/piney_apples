@@ -27,6 +27,7 @@ mod lua;
 mod manifest;
 mod menus;
 mod models;
+mod moves;
 mod names;
 mod orders;
 mod packed;
@@ -64,6 +65,7 @@ pub use fault::Fault;
 use files::Files;
 use manifest::{Need, Version};
 pub use models::{Models, OwnFile, Picture, Recipe, Shape};
+pub use moves::{Moves, Of, OwnMoves};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};
@@ -95,6 +97,9 @@ pub const TABLES: &str = "tables";
 
 /// The folder in it for shapes the game's models are drawn as.
 pub const MODELS: &str = "models";
+
+/// The folder in it for movements in place of the game's.
+pub const MOVES: &str = "moves";
 
 /// The folder in it for its own versions of the disc's files.
 pub const DISC: &str = "disc";
@@ -139,6 +144,8 @@ pub struct Mod {
     /// The shapes it has for the game's models (docs/port/models.md),
     /// likewise.
     pub models: Models,
+    /// How it has the game's bodies move (docs/port/moves.md), likewise.
+    pub moves: Moves,
     /// Its versions of the disc's files (docs/port/files.md), likewise.
     pub disc: Disc,
     /// Switched off ([`switch`]): nothing of it is loaded, though
@@ -179,6 +186,9 @@ impl std::fmt::Display for Mod {
                 }
                 if !self.models.is_empty() {
                     write!(f, ", models")?;
+                }
+                if !self.moves.is_empty() {
+                    write!(f, ", movements")?;
                 }
                 if !self.disc.is_empty() {
                     write!(f, ", files of the disc")?;
@@ -386,12 +396,12 @@ impl Reading {
             Ok(made)
         };
         match made() {
-            Ok(Made { files: own, rules, brings: [textures, sounds, text], pictures, tables, models, disc }) => {
+            Ok(Made { files: own, rules, brings: [textures, sounds, text], pictures, tables, models, moves, disc }) => {
                 files.insert(m.id.clone(), own.clone());
                 m.files = Some(own);
                 m.rules = rules.iter().map(|r| r.manifest()).collect();
                 (m.textures, m.pictures, m.sounds, m.text) = (textures, pictures, sounds, text);
-                (m.tables, m.models, m.disc) = (tables, models, disc);
+                (m.tables, m.models, m.moves, m.disc) = (tables, models, moves, disc);
             }
             Err(fault) => m.fault = Some(fault),
         }
@@ -413,6 +423,7 @@ struct Made {
     pictures: Vec<(&'static str, &'static [u8])>,
     tables: Tables,
     models: Models,
+    moves: Moves,
     disc: Disc,
 }
 
@@ -433,14 +444,16 @@ impl Made {
             Source::Given(files) => (Tables::given(files)?, models::given(files)?),
         };
         let disc = folder(DISC).map(|dir| Disc::read(&dir)).transpose()?.unwrap_or_default();
-        let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && models.is_empty() && disc.is_empty();
+        let moves = folder(MOVES).map(|dir| moves::read(&dir)).transpose()?.unwrap_or_default();
+        let none = [tables.is_empty(), models.is_empty(), moves.is_empty(), disc.is_empty()];
+        let nothing = brings.iter().all(Option::is_none) && none == [true; 4];
         if said.rule.is_empty() && nothing && !files.has_scripts() {
             return Err(Fault::Empty);
         }
         let rules = said.rule.into_iter().map(|r| script::Script::of(at, &files, r));
         // A rule is for as long as the program runs, as the bundled ones are.
         let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _)).collect::<Result<_, Fault>>()?;
-        Ok(Made { files, rules, brings, pictures, tables, models, disc })
+        Ok(Made { files, rules, brings, pictures, tables, models, moves, disc })
     }
 }
 

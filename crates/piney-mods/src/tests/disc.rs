@@ -99,7 +99,7 @@ fn a_file_is_read_in_the_last_mods_version() {
     let mods = f.sound();
     assert_eq!(mods[0].to_string(), "mod a: Files, files of the disc");
 
-    let read = |of: &All, stem| piney_data::archive::Versions::of(of, stem, &game);
+    let read = |of: &All, stem| piney_data::archive::Versions::of(of, stem, &game, &|_| None);
     let (inf, mut_) = (All::of(&mods, Volume::Inf), All::of(&mods, Volume::Mut));
     for _ in 0..2 {
         assert_eq!(read(&inf, "field"), Some(own(1)), "the patch is broken");
