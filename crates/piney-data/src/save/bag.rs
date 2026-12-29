@@ -51,6 +51,17 @@ struct Slot {
     num: i8,
 }
 
+impl Slot {
+    /// Whether it is a mod's item whose mod is not there now, as
+    /// [`super::Rows::put_right`] leaves one: of a category the bag has, by a
+    /// number that is in no table, and as many as a slot can hold.
+    fn waits(self, order: &CategoryOrder) -> bool {
+        i32::from(self.id) >= NOWHERE
+            && order.iter().any(|&(cat, _)| cat == i16::from(self.cat))
+            && (1..=99).contains(&self.num)
+    }
+}
+
 const EMPTY: Slot = Slot { id: -1, cat: -1, num: 0 };
 
 fn get(save: &SaveData, at: usize) -> Slot {
@@ -144,8 +155,9 @@ fn add_to_list(save: &mut SaveData, list: List, order: &CategoryOrder, cat: i32,
             }
         }
     }
-    // Not the game's: after them what is of a mod that is not there now.
-    for s in tmp.into_iter().filter(|s| i32::from(s.id) >= NOWHERE) {
+    // Not the game's: after them what is of a mod that is not there now. The
+    // game never has such a row; what else is in no list it drops.
+    for s in tmp.into_iter().filter(|s| s.waits(order)) {
         if let Some(j) = (0..n).find(|&j| get(save, at + 4 * j).id < 0) {
             put(save, at + 4 * j, s);
         }
@@ -362,6 +374,31 @@ mod tests {
         assert_eq!(slots(&save, 0), [(0, 10, 1), (82, 0, 1)]);
         add_item(&mut save, &ORDER, 0, 10, 0, 1);
         assert_eq!(slots(&save, 0), [(0, 10, 2)]);
+    }
+
+    /// What is in no list goes with the next item, as in the game, but for a
+    /// mod's item that waits for its mod: that is last, in the bag and the
+    /// storage.
+    #[test]
+    fn what_waits_for_its_mod_stays() {
+        let waits = Slot { id: NOWHERE as i16 + 2, cat: 10, num: 2 };
+        let junk = [
+            Slot { id: 0x7dfa, cat: 0x70, num: 5 },
+            Slot { id: 0x7dfa, cat: 15, num: 5 },
+            Slot { num: -35, ..waits },
+            Slot { num: 0, ..waits },
+            Slot { id: 24, ..waits },
+        ];
+        let mut save = empty_lists();
+        for (at, n) in [(list_at(0).unwrap(), BAG_SLOTS), (offset::PL_ITEM_LIST, STORAGE_SLOTS)] {
+            (0..n).for_each(|k| put(&mut save, at + 4 * k, EMPTY));
+            junk.into_iter().chain([waits]).enumerate().for_each(|(k, s)| put(&mut save, at + 4 * k, s));
+        }
+        add_item(&mut save, &ORDER, 0, 11, 5, 3);
+        add_pl_item(&mut save, &ORDER, 11, 5, 3);
+        assert_eq!(slots(&save, 0), [(5, 11, 3), (waits.id, 10, 2)]);
+        let kept = [0, 1, 2].map(|k| get(&save, offset::PL_ITEM_LIST + 4 * k));
+        assert_eq!(kept.map(|s| (s.id, s.cat, s.num)), [(5, 11, 3), (waits.id, 10, 2), (-1, -1, 0)]);
     }
 
     /// The discs' own tables: Infection's rows, and from Japan's Vol. 3 on
