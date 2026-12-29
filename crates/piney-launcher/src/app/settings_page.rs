@@ -10,7 +10,7 @@
 
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString,
-    div, point, prelude::*, px,
+    div, point, prelude::*, px, relative,
 };
 use piney_controls::{Keycap, PadButton};
 use piney_data::volume::Volume;
@@ -585,12 +585,41 @@ impl Launcher {
         // Infection's disc, already known), so it can go right away.
         let can_now =
             enabled && !self.busy() && self.upscale_job.is_none() && self.library.disc(Volume::Inf).is_some();
-        let control = div()
+        let row = div()
             .flex()
             .items_center()
             .gap_2()
             .child(stepper)
-            .child(self.small_button(Target::TextureUpscaleNow, "Upscale now", Look::Secondary, can_now, cx))
+            .child(self.small_button(Target::TextureUpscaleNow, "Upscale now", Look::Secondary, can_now, cx));
+        // Not the game's: a running upscale's own progress, done / total
+        // textures, the same bar the disc build's own view uses.
+        let progress = self.upscale_job.as_ref().and_then(|j| j.snapshot().progress);
+        let control = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(row)
+            .children(progress.map(|(done, total)| {
+                let fraction = if total == 0 { 0.0 } else { done as f32 / total as f32 };
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .h(px(6.))
+                            .w(px(290.))
+                            .rounded_sm()
+                            .bg(theme::faint())
+                            .child(div().h_full().rounded_sm().w(relative(fraction)).bg(theme::accent())),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(theme::muted_light())
+                            .child(format!("{done} / {total}")),
+                    )
+            }))
             .into_any_element();
         self.row(
             Some(Target::TextureUpscaleScale),

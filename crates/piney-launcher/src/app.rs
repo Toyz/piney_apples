@@ -710,7 +710,10 @@ impl Launcher {
                 self.auto_rebuild(&Region::ALL[next..]);
             }
         }
-        // Not the game's: a Real-ESRGAN texture upscale running.
+        // Not the game's: a Real-ESRGAN texture upscale running. Its own
+        // `changed`, not folded into the build job's: an upscale can run
+        // with no build of its own going, and still wants its bar to move
+        // every tick on its own.
         if let Some(outcome) = self.upscale_job.as_mut().and_then(crate::upscale_job::UpscaleJob::finished) {
             self.upscale_job = None;
             self.banner = match &outcome {
@@ -718,11 +721,13 @@ impl Launcher {
                 Outcome::Cancelled => None,
                 Outcome::Failed(e) => banner(Tone::Bad, format!("Texture upscale failed: {e}")),
             };
+            changed = true;
         } else if let Some(job) = &self.upscale_job {
             let line = job.snapshot().line;
             if !line.is_empty() {
                 self.banner = banner(Tone::Note, line);
             }
+            changed = true;
         }
         changed |= self.poll_pack();
         match &mut self.game {

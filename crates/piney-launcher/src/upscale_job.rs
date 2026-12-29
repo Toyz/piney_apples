@@ -28,6 +28,9 @@ const MOD_ID: &str = "sharper-textures";
 pub struct Shared {
     /// The account's last line.
     pub line: String,
+    /// Textures upscaled so far, and the total, for a progress bar; None
+    /// before the total is known or once Installing begins.
+    pub progress: Option<(usize, usize)>,
     pub outcome: Option<Outcome>,
 }
 
@@ -150,7 +153,10 @@ impl UpscaleJob {
                 Ok(None) => {
                     if let Some(total) = *total.lock().unwrap_or_else(|e| e.into_inner()) {
                         let done = std::fs::read_dir(&out_textures).map(|d| d.count()).unwrap_or(0);
-                        say(&format!("Upscaling: {done} / {total} textures"));
+                        if let Ok(mut s) = shared.lock() {
+                            s.line = format!("Upscaling: {done} / {total} textures");
+                            s.progress = Some((done, total));
+                        }
                     }
                     std::thread::sleep(Duration::from_millis(500));
                 }
@@ -176,7 +182,10 @@ impl UpscaleJob {
             }
         }
 
-        say("Installing as a mod...");
+        if let Ok(mut s) = shared.lock() {
+            s.line = "Installing as a mod...".to_string();
+            s.progress = None;
+        }
         let installed = places.mods().join(MOD_ID);
         let result = std::fs::remove_dir_all(&installed)
             .or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
