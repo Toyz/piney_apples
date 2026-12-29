@@ -25,8 +25,8 @@ it, delete both.
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
 - **Settings**: the Settings page has a section each for Display
-  (fullscreen, render scale, picture shape, HUD size, minimap size, draw
-  distance, vsync, the frame rate cap, TV softening, the picture's
+  (fullscreen, render scale, picture shape, HUD size, minimap size (a share of the
+  HUD's, or its own), draw distance, vsync, the frame rate cap, TV softening, the picture's
   position), Sound (the volumes, stereo or mono, the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the

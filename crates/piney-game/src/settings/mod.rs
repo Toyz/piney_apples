@@ -114,6 +114,9 @@ pub struct Display {
     pub hud_scale: f32,
     /// The minimap's share of the HUD's size.
     pub minimap_scale: f32,
+    /// Not the game's: `minimap_scale` is the minimap's own size, not its
+    /// share of the HUD's ([`Display::hud`]).
+    pub minimap_alone: bool,
     pub deflicker: bool,
     /// Not the game's: the draw distance multiplier, 1 the game's own.
     pub draw_distance: f32,
@@ -128,18 +131,15 @@ pub struct Display {
 
 impl Display {
     /// The HUD's size, the minimap's share of it and the picture's margin in
-    /// a window of `width` by `height`, as the game takes them.
+    /// a window of `width` by `height`, as the game takes them. With the
+    /// minimap alone, its share is what makes `minimap_scale` its own size.
     pub fn hud(&self, (width, height): (u32, u32)) -> crate::mode::Hud {
         let margin = match self.shape {
             PictureShape::Wide => piney_render::margin_of(width, height),
             PictureShape::Original | PictureShape::Stretched => 0,
         };
-        crate::mode::Hud {
-            scale: self.hud_scale,
-            minimap: self.minimap_scale,
-            margin,
-            draw_distance: self.draw_distance,
-        }
+        let minimap = if self.minimap_alone { self.minimap_scale / self.hud_scale } else { self.minimap_scale };
+        crate::mode::Hud { scale: self.hud_scale, minimap, margin, draw_distance: self.draw_distance }
     }
 
     /// How the picture is laid on the window.
@@ -334,6 +334,7 @@ impl Settings {
             fps_cap: int(Key::FpsCap),
             hud_scale: self.get(Key::HudScale).as_float() as f32,
             minimap_scale: self.get(Key::MinimapScale).as_float() as f32,
+            minimap_alone: self.get(Key::MinimapAlone).as_bool(),
             deflicker: self.get(Key::Deflicker).as_bool(),
             draw_distance: self.get(Key::DrawDistance).as_float() as f32,
             smooth_far: self.get(Key::SmoothFar).as_bool(),

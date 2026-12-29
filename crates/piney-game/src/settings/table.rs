@@ -52,6 +52,7 @@ pub enum Key {
     PictureShape,
     HudScale,
     MinimapScale,
+    MinimapAlone,
     DrawDistance,
     SmoothFar,
     ModTextures,
@@ -457,7 +458,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 87] = [
+pub const TABLE: [Setting; 88] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -523,6 +524,19 @@ pub const TABLE: [Setting; 87] = [
         "The map in the top right corner, as a share of the HUD size, so it can be smaller than the party's panels.",
     )
     .flags(&[Flag::Takes("--minimap-scale", "N")])
+    .live(),
+    // Not the game's: the minimap's size is its own, not a share of the HUD's
+    // ([`crate::settings::Display::hud`]).
+    Setting::new(
+        Key::MinimapAlone,
+        "minimap_alone",
+        Section::Display,
+        Switch,
+        OFF,
+        "Minimap alone",
+        "The minimap's size is its own, not a share of the HUD size.",
+    )
+    .flags(&[Flag::Set("--minimap-alone", ON)])
     .live(),
 
     // Not the game's: the visibility distances' multiplier.
