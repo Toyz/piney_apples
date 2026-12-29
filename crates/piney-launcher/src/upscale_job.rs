@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use piney_data::home::Places;
 
@@ -55,13 +56,13 @@ impl UpscaleJob {
         UpscaleJob { shared, thread }
     }
 
-    fn run(program: &std::path::Path, texpack_bin: &std::path::Path, places: &Places, scale: u32, shared: &Mutex<Shared>) {
+    fn run(program: &std::path::Path, texpack_bin: &std::path::Path, places: &Places, scale: u32, shared: &Arc<Mutex<Shared>>) {
         let say = |text: &str| {
             if let Ok(mut s) = shared.lock() {
                 s.line = text.to_string();
             }
         };
-        let fail = |shared: &Mutex<Shared>, msg: String| {
+        let fail = |msg: String| {
             if let Ok(mut s) = shared.lock() {
                 s.outcome = Some(Outcome::Failed(msg));
             }
@@ -72,14 +73,14 @@ impl UpscaleJob {
         let dir = crate::realesrgan::dir(places);
         let engine = match crate::realesrgan::ensure(&dir, &mut say_mut) {
             Ok(p) => p,
-            Err(e) => return fail(shared, e),
+            Err(e) => return fail(e),
         };
 
         let scratch = std::env::temp_dir().join(format!("piney-upscale-{}", std::process::id()));
         let textures_dir = scratch.join("textures");
         let mod_dir = scratch.join("mod");
         if let Err(e) = std::fs::create_dir_all(&textures_dir) {
-            return fail(shared, format!("{}: {e}", textures_dir.display()));
+            return fail(format!("{}: {e}", textures_dir.display()));
         }
 
         say("Exporting Infection's textures...");
@@ -94,15 +95,16 @@ impl UpscaleJob {
             Ok(status) if status.success() => {}
             Ok(status) => {
                 let _ = std::fs::remove_dir_all(&scratch);
-                return fail(shared, format!("exporting textures: {status} (is Infection built?)"));
+                return fail(format!("exporting textures: {status} (is Infection built?)"));
             }
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&scratch);
-                return fail(shared, format!("could not export textures: {e}"));
+                return fail(format!("could not export textures: {e}"));
             }
         }
 
         say(&format!("Upscaling textures ({scale}x, this can take a while)..."));
+        let out_textures = mod_dir.join("textures");
         let mut cmd = Command::new(texpack_bin);
         cmd.arg(&textures_dir)
             .arg(&engine)
@@ -117,26 +119,60 @@ impl UpscaleJob {
             Ok(c) => c,
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&scratch);
-                return fail(shared, format!("could not run piney-texpack: {e}"));
+                return fail(format!("could not run piney-texpack: {e}"));
             }
         };
-        if let Some(stdout) = child.stdout.take() {
-            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if let Ok(mut s) = shared.lock() {
-                    s.line = line;
+        // `piney-texpack`'s first line is "N textures to upscale, M
+        // skipped..."; read on a thread of its own, each holding its own
+        // `Arc` clone (no borrowed references crossing the thread
+        // boundary), so the main one is free to poll `out_textures`'s own
+        // file count against it, for a live "done / total" instead of one
+        // static line for the whole run.
+        let total: Arc<Mutex<Option<usize>>> = Arc::new(Mutex::new(None));
+        let reader = child.stdout.take().map(|stdout| {
+            let (total, shared) = (total.clone(), shared.clone());
+            std::thread::spawn(move || {
+                for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                    if let Ok(mut t) = total.lock()
+                        && t.is_none()
+                    {
+                        *t = line.split_whitespace().next().and_then(|n| n.parse().ok());
+                    }
+                    if let Ok(mut s) = shared.lock() {
+                        s.line = line;
+                    }
+                }
+            })
+        });
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) => {
+                    if let Some(total) = *total.lock().unwrap_or_else(|e| e.into_inner()) {
+                        let done = std::fs::read_dir(&out_textures).map(|d| d.count()).unwrap_or(0);
+                        say(&format!("Upscaling: {done} / {total} textures"));
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                Err(e) => {
+                    let _ = std::fs::remove_dir_all(&scratch);
+                    return fail(format!("waiting on piney-texpack: {e}"));
                 }
             }
+        }
+        if let Some(r) = reader {
+            let _ = r.join();
         }
         let status = child.wait();
         match status {
             Ok(s) if s.success() => {}
             Ok(s) => {
                 let _ = std::fs::remove_dir_all(&scratch);
-                return fail(shared, format!("piney-texpack exited with {s}"));
+                return fail(format!("piney-texpack exited with {s}"));
             }
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&scratch);
-                return fail(shared, format!("waiting on piney-texpack: {e}"));
+                return fail(format!("waiting on piney-texpack: {e}"));
             }
         }
 
@@ -153,7 +189,7 @@ impl UpscaleJob {
                     s.outcome = Some(Outcome::Done);
                 }
             }
-            Err(e) => fail(shared, format!("installing the mod: {e}")),
+            Err(e) => fail(format!("installing the mod: {e}")),
         }
     }
 
