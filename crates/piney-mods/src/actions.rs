@@ -128,12 +128,13 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 99] = [
+pub(crate) const FUNCTIONS: [Function; 100] = [
     Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
     Function { name: "trade", takes: 1, place: false, action: counters::trade },
+    Function { name: "open_page", takes: 1, place: false, action: counters::open_page },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
     Function { name: "put_foe", takes: 2, place: false, action: placing::foe },
     Function { name: "put_chest", takes: 2, place: false, action: placing::chest },
@@ -606,6 +607,7 @@ mod tests {
             Action::HidePiece(_) => "hide_piece",
             Action::Menu(Menu { page: Page::Shop(_), .. }) => "shop",
             Action::Menu(Menu { page: Page::Trade(_), .. }) => "trade",
+            Action::Menu(Menu { page: Page::Counter(_), .. }) => "open_page",
             Action::Menu(m) if m.name.is_empty() => "say",
             Action::Menu(_) => "menu",
             Action::AddRow(_) => "add_row",
@@ -820,6 +822,7 @@ mod tests {
         assert!(matches!(does("say", json!(["Rena", ["Hi.", "Bye."]])), Ok(Action::Menu(_))));
         assert!(matches!(does("shop", json!([{ "sells": [[10, 5]] }])), Ok(Action::Menu(_))));
         assert!(matches!(does("trade", json!([{ "offers": [{ "gives": [10, 5] }] }])), Ok(Action::Menu(_))));
+        assert!(matches!(does("open_page", json!([{ "page": "Save" }])), Ok(Action::Menu(_))));
         assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
         let bigger = Traits { size: Some(200), ..Traits::default() };
         assert_eq!(does("make_foe", json!([{ "size": 200 }])), Ok(Action::Make(bigger)));

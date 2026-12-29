@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-867 entries: audio 67, battle 220, build 82, content 27, decomp 48, disc 10, engine 97, format 26, iop 4, render 194, save 44, script 123, test 335, tooling 117, ui 204, video 21, volumes 170, world 261. 273 entries still have open questions - [listed below](#still-open).
+868 entries: audio 67, battle 220, build 82, content 27, decomp 48, disc 10, engine 97, format 26, iop 4, render 194, save 44, script 124, test 335, tooling 117, ui 205, video 21, volumes 170, world 261. 273 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -879,9 +879,11 @@ The [reference](docs/README.md) says what is true now.
 | 865 | [How fast an attack is swung](worklog/0865-how-fast-an-attack-is-swung.md) | 2026-12-28 | battle, script |
 | 866 | [Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) | 2026-12-28 | ui, script |
 | 867 | [Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) | 2026-12-28 | format, save, script |
+| 868 | [The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) | 2026-12-28 | script, ui |
 
 ## Still open
 
+- [868. The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) - whether a mod wants the pages behind a target too, the Chaos Gate's above all
 - [867. Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) - whether what a rule saves for itself should have its rows' numbers put right as well.
 - [866. Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) - whether anyone wants a size for the names and life bars over the figures.
 - [865. How fast an attack is swung](worklog/0865-how-fast-an-attack-is-swung.md) - whether anyone wants the arts and the bosses faster as well.
@@ -915,7 +917,6 @@ The [reference](docs/README.md) says what is true now.
 - [824. Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) - how a town sounds with several people's balloons voiced at once, which takes a mod with recordings to hear
 - [823. What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) - whether players want the caps in the look of the game's own buttons rather than a key's
 - [820. What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) - whether a foe that backs off and is wedged between others should give up after a time on Japan's Vol.
-- [819. The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) - whether players want a mod's shop to buy from Kite as well, which the game's Sell page would do
 - [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
 - [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.
 - [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured

@@ -1,9 +1,9 @@
-//! A script's goods on the game's Buy and Trade pages: `shop` and `trade`, a
-//! table each, with what someone says before them as `menu` has it
-//! (docs/port/counters.md).
+//! A script's goods on the game's Buy and Trade pages, `shop` and `trade`, and
+//! the game's other counters, `open_page`: a table each, with what someone says
+//! before them as `menu` has it (docs/port/counters.md).
 
 use piney_rules::hook::{Carried, Ware};
-use piney_rules::menu::{Menu, Page, Speech, Swap};
+use piney_rules::menu::{Counter, Menu, Page, Speech, Swap};
 use piney_rules::{Action, Json};
 use serde::Deserialize;
 use serde::de::Error as _;
@@ -88,6 +88,18 @@ struct Trade {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Open {
+    page: Counter,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    speaker: String,
+    #[serde(default)]
+    says: Says,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Offer {
     gives: Item,
     #[serde(default)]
@@ -130,6 +142,11 @@ pub(crate) fn trade(given: Value) -> Result<Action, Error> {
     }
     let offers = t.offers.into_iter().enumerate().map(swap).collect::<Result<_, _>>()?;
     page(t.name, t.speaker, t.says, Page::Trade(offers))
+}
+
+pub(crate) fn open_page(given: Value) -> Result<Action, Error> {
+    let (o,): (Open,) = serde_json::from_value(given)?;
+    page(o.name, o.speaker, o.says, Page::Counter(o.page))
 }
 
 #[cfg(test)]

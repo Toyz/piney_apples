@@ -21,6 +21,8 @@ use crate::talk::{self, MenuTail};
 use crate::window::{SelectBox, disp_square, set_type};
 use piney_desktop::draw::kanji::slots::{push_slot, slot_bytes, slots};
 
+/// The menu's number.
+pub const SAVE: i16 = 53;
 /// gcmn's ":" and "999:59:59".
 pub const STR_COLON: &[u8] = b":";
 pub const STR_MAX_TIME: &[u8] = b"999:59:59";
@@ -219,8 +221,7 @@ pub fn record_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         101 if m.menu_status == 0 => {
             m.exception_disp = 0;
-            let prev = x.target_prev.clone();
-            x.change_target(prev.as_ref());
+            m.target_again(x);
             x.req.push(Request::WakeAll);
             crate::disp::disp(m, x);
             return talk::breathed(talk::Tail::page(Tail::Closed));

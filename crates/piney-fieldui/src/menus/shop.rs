@@ -15,6 +15,7 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::about_some;
 use crate::menus::item::counts_disp;
+use crate::menus::own;
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::under;
 use crate::names::Names;
@@ -27,12 +28,15 @@ use piney_data::save::STORAGE_SLOTS;
 use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::draw::kanji::slots::push_slot;
-use piney_rules::hook::{Shop, ShopListed, Ware};
+use piney_rules::hook::{Carried, Shop, ShopListed, Ware};
 use piney_rules::menu::{Page, Sold};
-use piney_rules::{Action, Hook, HookKind, Json};
+use piney_rules::{Action, Hook, HookKind};
 
-/// `BuyMenu`'s number.
+/// The menus' numbers.
+pub const SELL: i16 = 51;
 pub const BUY: i16 = 52;
+pub const DEPOSIT: i16 = 54;
+pub const WITHDRAW: i16 = 55;
 pub const STOCK: usize = 24;
 pub const SERVERS: usize = 5;
 /// `saveData.spcParam[0].base.gold` (+0x749c): the player's money
@@ -296,10 +300,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let key = x.pushed_key();
             if key == x.save.cancel() {
-                if m.own_page(BUY).is_none() {
-                    let prev = x.target_prev.clone();
-                    x.change_target(prev.as_ref());
-                }
+                m.target_again(x);
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::BuyCancel));
@@ -378,11 +379,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     let order = x.texts.talk.shop.order;
                     bitem::add_item(&mut x.save.save, &order, 0, cat, id, n);
                     crate::items::got(cat, id, n, piney_events::Source::Shop);
-                    if m.own_page(BUY).is_some() {
-                        let mut sold = Json::default();
-                        sold.set(&Sold { cat, id, count: n, price: sum });
-                        crate::menus::own::dealt(m, x, &sold);
-                    }
+                    own::passed(m, x, &Sold { cat, id, count: n, price: sum });
                 }
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -659,8 +656,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.init_cursors();
-                let prev = x.target_prev.clone();
-                x.change_target(prev.as_ref());
+                m.target_again(x);
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::SellCancel));
@@ -735,6 +731,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     x.save.save.set_i32(GOLD, has);
                     bitem::del_item(&mut x.save.save, 0, cat, id, n);
                     items::sold(cat, id, n, price, has.wrapping_sub(had));
+                    own::passed(m, x, &Sold { cat, id, count: n, price: has.wrapping_sub(had) });
                 }
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -887,8 +884,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.init_cursors();
-                let prev = x.target_prev.clone();
-                x.change_target(prev.as_ref());
+                m.target_again(x);
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::SellCancel));
@@ -984,6 +980,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                             storage::del(x, cat, id, n);
                         }
                     }
+                    own::passed(m, x, &Carried { cat, id, count: n });
                 }
                 m.menu_status = 3;
                 m.proccess += 1;

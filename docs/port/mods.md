@@ -93,7 +93,8 @@ field's last portal, and a book where it falls), **Guardian** (a foe of its own 
 statue, which stays shut until it falls:
 [encounters.md](encounters.md#what-waits-at-the-statue)), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
-model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
+model of their own, who asks riddles: the same page), **Pocket Haven** (Elf's Haven and the
+Recorder's Save in PERSONAL: [counters.md](counters.md#the-games-own-counters)), **Peddler** (a shop and trades of a
 mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
 points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **Lookouts** (a wooden
 lookout in every field, whose stair one goes up to a chest: [the same page](spots.md#solid-by-its-shape)), **Woodcutter** (trees and rocks of a
@@ -427,6 +428,7 @@ the log says so.
 | `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
 | `shop{ }` | anywhere | the page the game's shops sell on, with goods and prices of the mod's own; what is bought comes to `menu_answered` ([counters.md](counters.md)) |
 | `trade{ }` | anywhere | the game's Trade pages, each offer for up to three other items; the trade made comes to `menu_answered` ([counters.md](counters.md#trades)) |
+| `open_page{ }` | anywhere | one of the pages behind the game's own counters: to sell, to keep things at Elf's Haven and take them out, to save ([counters.md](counters.md#the-games-own-counters)) |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |

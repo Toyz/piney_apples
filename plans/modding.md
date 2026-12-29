@@ -111,8 +111,9 @@ languages each is in, and sends word that any mod may listen to.
 
 Another, done: **what a town lives by**. Players who walk ways of the mod's own
 ([walkers.md](../docs/port/walkers.md)), lamps that light who stands near them
-([spots.md](../docs/port/spots.md)), and a young Grunty to raise
-([ranches.md](../docs/port/ranches.md)).
+([spots.md](../docs/port/spots.md)), a young Grunty to raise
+([ranches.md](../docs/port/ranches.md)), and keepers with the game's own counters: to sell,
+to keep things at Elf's Haven, to save ([counters.md](../docs/port/counters.md)).
 
 Another, done: **rows by a name** ([tables.md](../docs/port/tables.md#a-row-by-a-name)). Keywords,
 items, equipment and skills that several mods add beside one another, and a save that keeps

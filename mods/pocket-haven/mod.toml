@@ -1,0 +1,18 @@
+api = 1
+name = "Pocket Haven"
+version = "1.0"
+author = "piney apples"
+about = "Elf's Haven's storage and the Recorder's Save in the PERSONAL menu, in any town, field or dungeon."
+
+[[rule]]
+id = "pocket_haven"
+name = "Pocket Haven"
+about = "PERSONAL leads to Elf's Haven's storage and to the Recorder's Save, wherever Kite is"
+script = "haven.lua"
+cheat = true
+
+[[rule.setting]]
+name = "save"
+label = "Save as well"
+help = "a save loads on the desktop, as it does from a town"
+switch = true

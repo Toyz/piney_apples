@@ -41,6 +41,21 @@ pub enum Page {
     /// The game's Trade pages with these to be had. A trade is an answer, its
     /// [`Swap::value`], and the page's end.
     Trade(Vec<Swap>),
+    /// One of the pages behind the game's own counters, as it is there.
+    Counter(Counter),
+}
+
+/// What a merchant's, Elf's Haven's or the Recorder's list leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Counter {
+    /// Kite sells: each time an answer, a [`Sold`].
+    Sell,
+    /// From his bag to Elf's Haven: each time a [`Carried`].
+    Deposit,
+    /// And back, likewise.
+    Withdraw,
+    /// The Recorder's.
+    Save,
 }
 
 /// Something to be had for up to three others.
@@ -52,7 +67,8 @@ pub struct Swap {
     pub value: Json,
 }
 
-/// What was bought of a [`Page::Shop`], and for how much in all.
+/// What was bought of a [`Page::Shop`] or sold at a [`Counter::Sell`], and for
+/// how much in all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sold {
     pub cat: i32,

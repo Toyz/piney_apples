@@ -2,7 +2,7 @@
 title: A mod's own shop and trades
 status: solid
 volumes: all
-covers: piney_rules::menu (Page, Swap, Sold), piney_mods::counters (shop, trade), piney_fieldui::menus::own (own_page, dealt), piney_fieldui::menus::shop (wares), piney_fieldui::menus::trade (Trader::of_rule), mods/peddler
+covers: piney_rules::menu (Page, Counter, Swap, Sold), piney_mods::counters (shop, trade, open_page), piney_fieldui::menus::own (own_page, passed, dealt), piney_fieldui::menus::shop (wares), piney_fieldui::menus::trade (Trader::of_rule), mods/peddler, mods/pocket-haven
 worklog: 819
 ---
 
@@ -10,7 +10,9 @@ worklog: 819
 
 Not the game's. A [mod](mods.md) can open the page the game's shops sell on with goods and
 prices of its own, and the pages on which Kite trades with a player character, with what it
-gives and what it asks for. They look and work as the game's do, on every disc.
+gives and what it asks for. It can open the game's other counters too: where Kite sells,
+where Elf's Haven keeps his things and where the Recorder saves. They look and work as the
+game's do, on every disc.
 
 ```lua
 function operate(e)
@@ -72,6 +74,29 @@ An offer is there again the next time the script gives it. To have one only once
 An item the disc does not have is not shown, nor a trade that has one in it. Key items
 cannot be traded, as in the game.
 
+## The game's own counters
+
+```lua
+open_page({ page = "Deposit", speaker = "Marl", says = "I will look after it." })
+```
+
+| field of `open_page{ }` | |
+| --- | --- |
+| `page` | `"Sell"`; `"Deposit"` and `"Withdraw"`, Elf's Haven's Store Items and Withdraw Items; `"Save"`, the Recorder's |
+| `name`, `speaker`, `says` | as for a shop |
+
+The page is the game's, with what Kite has and what is kept for him; nothing of it is the mod's
+to say. `menu_answered` is told of everything that is sold, as of what is bought in a shop (`price` is
+what Kite got), and of everything put in or taken out, a table of `cat`, `id` and `count`;
+and with no value as the player leaves. That a game was saved is not told.
+
+A page is opened for one errand. A keeper who offers several has a [menu](menus.md) with a row
+for each, and opens the page in `menu_answered`; the game's own names of them are
+`game_table("fieldui.elements.54.name")` and the like (51 to sell, 53 to save, 54 and 55 for Elf's
+Haven; 49, 51, 52 and 53 on Japan's discs), in the disc's language. [mods/pocket-haven](../../mods/pocket-haven) puts three such
+rows into PERSONAL, so that things can be kept and a game saved in the middle of a dungeon. The
+save is the one a Recorder writes: it loads on the desktop.
+
 ## In the port
 
 A shop and a trade are menus (`Action::Menu`) with a `page` that is not their own rows. The
@@ -82,9 +107,14 @@ opened from there. `own_page` is how the two know: `BuyMenu` takes its stock fro
 of the merchant's (`wares`), and `TradeMenu` its trader, whose offers are written as the
 fourteen trading characters' are (`tpcTradeList`: one item for up to three).
 
+The other counters (`Page::Counter`) are the game's `SellMenu` (51), `RecordMenu` (53),
+`ItemDepositMenu` (54) and `ItemDrawMenu` (55), opened the same way. Each has the one it was
+opened on for the target again as it closes; for a rule's there is nobody (`target_again`).
+
 What the game does with the one it trades with, the count of trades and the offer taken off
 their list, is left out: there is nobody it could be about. The world stands still behind
 the pages, also where someone of the rule's was spoken to with the world going on.
 
 `session/tests/own_counters.rs` buys, trades and leaves by the buttons on four discs,
-and plays mods/peddler in a town.
+and plays mods/peddler in a town. `own_pages.rs` keeps things, takes them out and saves by the
+rows of mods/pocket-haven in a field, and sells to a rule.

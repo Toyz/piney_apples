@@ -118,6 +118,7 @@ fn examples() {
                 "map-portals",
                 "orb-keeper",
                 "peddler",
+                "pocket-haven",
                 "scarecrow",
                 "scout",
                 "second-wind",
