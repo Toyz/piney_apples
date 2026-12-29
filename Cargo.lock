@@ -4841,9 +4841,11 @@ dependencies = [
  "pollster 1.0.1",
  "semver",
  "serde_json",
+ "sha2",
  "wgpu",
  "windows-sys 0.61.2",
  "zed-reqwest",
+ "zip",
 ]
 
 [[package]]

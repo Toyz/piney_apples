@@ -204,6 +204,13 @@ enum Target {
     UpdateSkip,
     /// The update check on or off.
     UpdateCheck,
+    /// Not the game's: whether the texture upscale row's controls are
+    /// enabled.
+    TextureUpscale,
+    /// Not the game's: how many times larger (2-4) it makes each texture.
+    TextureUpscaleScale,
+    /// Not the game's: runs the texture upscale now.
+    TextureUpscaleNow,
     KeepBuilding,
     StopAndClose,
     /// The Database page: a volume, a tab, the filter, the keywords'
@@ -273,6 +280,9 @@ enum Block {
     Heading(Group),
     Setting(Key),
     UpdateCheck,
+    /// Not the game's.
+    TextureUpscale,
+    TextureUpscaleScale,
     Saves,
     SavesMove,
     ImportSaves,
@@ -378,6 +388,8 @@ pub struct Launcher {
     pack: Option<Converting>,
     /// What came of the last.
     pack_done: Option<Banner>,
+    /// Not the game's: a Real-ESRGAN texture upscale running.
+    upscale_job: Option<crate::upscale_job::UpscaleJob>,
     options: Options,
     saves_move: Option<SavesMove>,
     /// The section whose Reset to defaults is asking.
@@ -489,6 +501,7 @@ impl Launcher {
             game,
             pack: None,
             pack_done: None,
+            upscale_job: None,
             options,
             saves_move: None,
             confirm_reset: None,
@@ -697,6 +710,20 @@ impl Launcher {
                 self.auto_rebuild(&Region::ALL[next..]);
             }
         }
+        // Not the game's: a Real-ESRGAN texture upscale running.
+        if let Some(outcome) = self.upscale_job.as_mut().and_then(crate::upscale_job::UpscaleJob::finished) {
+            self.upscale_job = None;
+            self.banner = match &outcome {
+                Outcome::Done => banner(Tone::Good, "Textures upscaled. Turn the mod on from the Mods page."),
+                Outcome::Cancelled => None,
+                Outcome::Failed(e) => banner(Tone::Bad, format!("Texture upscale failed: {e}")),
+            };
+        } else if let Some(job) = &self.upscale_job {
+            let line = job.snapshot().line;
+            if !line.is_empty() {
+                self.banner = banner(Tone::Note, line);
+            }
+        }
         changed |= self.poll_pack();
         match &mut self.game {
             Some(Game::Ours(p)) => {
@@ -763,6 +790,22 @@ impl Launcher {
             }
             Err(e) => self.failed = Some((format!("the build could not start: {e}"), PathBuf::new())),
         }
+    }
+
+    /// Not the game's: a texture upscale of Infection's disc (the shared
+    /// UI/font art; every volume's own textures is later work), if
+    /// `piney-texpack` is beside this program and Infection is built.
+    fn start_texture_upscale(&mut self) {
+        let exe_suffix = if cfg!(windows) { ".exe" } else { "" };
+        let texpack_bin = self.program.with_file_name(format!("piney-texpack{exe_suffix}"));
+        if !texpack_bin.exists() {
+            self.note(&format!("texture upscale: no {} beside the program, skipped", texpack_bin.display()));
+            return;
+        }
+        self.note("texture upscale: started");
+        let scale = self.config.texture_upscale_scale;
+        self.upscale_job =
+            Some(crate::upscale_job::UpscaleJob::start(self.program.clone(), texpack_bin, self.places.clone(), scale));
     }
 
     /// A region's one build, the shown region's first: every disc found, the
@@ -1097,6 +1140,8 @@ impl Launcher {
             Block::Setting(k) => vec![Target::Setting(k)],
             Block::Update => vec![Target::UpdateGet, Target::UpdateSkip],
             Block::UpdateCheck => vec![Target::UpdateCheck],
+            Block::TextureUpscale => vec![Target::TextureUpscale],
+            Block::TextureUpscaleScale => vec![Target::TextureUpscaleScale, Target::TextureUpscaleNow],
             Block::Saves if game_mode() => vec![Target::ResetSaves],
             Block::Saves => vec![Target::ChangeSaves, Target::OpenSaves, Target::ResetSaves],
             Block::ImportSaves => vec![Target::Import(None)],
@@ -1387,7 +1432,11 @@ impl Launcher {
                 Some((_, true)) => self.system_dialog(Dialog::Discs, cx),
                 _ => {}
             },
-            Target::Setting(_) | Target::UpdateCheck => self.change_option(t, None),
+            Target::Setting(_) | Target::UpdateCheck | Target::TextureUpscale | Target::TextureUpscaleScale => {
+                self.change_option(t, None);
+            }
+            Target::TextureUpscaleNow if !self.busy() && self.upscale_job.is_none() => self.start_texture_upscale(),
+            Target::TextureUpscaleNow => {}
             Target::Rule(_) | Target::RuleSetting(..) => self.change_rule(t, None),
             Target::OpenMod(w) => self.open_mod(w),
             Target::SwitchMod(w) => self.switch_mod(w),
@@ -1969,6 +2018,8 @@ impl Launcher {
             Block::Setting(k) => self.setting_row(k, cx),
             Block::Update => self.update_view(cx),
             Block::UpdateCheck => self.update_check_row(cx),
+            Block::TextureUpscale => self.texture_upscale_row(cx),
+            Block::TextureUpscaleScale => self.texture_upscale_scale_row(cx),
             Block::Saves => self.saves_view(cx),
             Block::SavesMove => self.saves_move_view(cx),
             Block::ImportSaves => self.import_row(cx),

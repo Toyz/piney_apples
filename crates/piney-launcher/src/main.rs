@@ -21,12 +21,14 @@ mod motif;
 mod nav;
 mod options;
 mod pcsx2;
+mod realesrgan;
 mod report;
 mod save_edit;
 #[cfg(test)]
 mod spdx;
 mod theme;
 mod update;
+mod upscale_job;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

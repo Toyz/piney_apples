@@ -13,6 +13,7 @@ use gpui::{
     div, point, prelude::*, px,
 };
 use piney_controls::{Keycap, PadButton};
+use piney_data::volume::Volume;
 use piney_game::settings::{Control, Key, Kind, Section, Setting, Value};
 use piney_input::Buttons;
 
@@ -68,7 +69,11 @@ pub(super) fn pad_binding(binding: Option<Key>, pressed: Buttons) -> Option<(Key
 pub(super) fn steps(t: Target) -> bool {
     match t {
         Target::Setting(k) => !is_binding(k),
-        Target::UpdateCheck | Target::Rule(_) | Target::RuleSetting(..) => true,
+        Target::UpdateCheck
+        | Target::TextureUpscale
+        | Target::TextureUpscaleScale
+        | Target::Rule(_)
+        | Target::RuleSetting(..) => true,
         _ => false,
     }
 }
@@ -114,7 +119,16 @@ impl Launcher {
         for g in Group::all() {
             b.push(Block::Heading(g));
             match g {
-                Group::Game(section) => b.extend(section.settings().map(|s| Block::Setting(s.key))),
+                Group::Game(section) => {
+                    b.extend(section.settings().map(|s| Block::Setting(s.key)));
+                    // Not the game's: the texture upscale rows belong with
+                    // the game's own Display settings, not tucked into
+                    // Updates.
+                    if section == Section::Display {
+                        b.push(Block::TextureUpscale);
+                        b.push(Block::TextureUpscaleScale);
+                    }
+                }
                 Group::Saves => {
                     b.push(Block::Saves);
                     b.extend(self.saves_move.is_some().then_some(Block::SavesMove));
@@ -258,6 +272,29 @@ impl Launcher {
                 let on = step.unwrap_or(!self.config.check_for_updates);
                 if on != self.config.check_for_updates {
                     self.config.check_for_updates = on;
+                    self.store_config();
+                }
+                Ok(())
+            }
+            // Not the game's.
+            Target::TextureUpscale => {
+                let on = step.unwrap_or(!self.config.texture_upscale);
+                if on != self.config.texture_upscale {
+                    self.config.texture_upscale = on;
+                    self.store_config();
+                }
+                Ok(())
+            }
+            Target::TextureUpscaleScale => {
+                let at = self.config.texture_upscale_scale;
+                let next = match step {
+                    Some(up) if up => (at + 1).min(4),
+                    Some(_) => at.saturating_sub(1).max(2),
+                    // A plain click/A press cycles 2 -> 3 -> 4 -> 2.
+                    None => if at >= 4 { 2 } else { at + 1 },
+                };
+                if next != at {
+                    self.config.texture_upscale_scale = next;
                     self.store_config();
                 }
                 Ok(())
@@ -478,6 +515,90 @@ impl Launcher {
             .py_0p5()
             .text_size(px(13.))
             .into_any_element()
+    }
+
+    /// Not the game's: the texture upscale row, changeable any time (it
+    /// only acts once Upscale now is pressed).
+    pub(super) fn texture_upscale_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let control = self.switch(Target::TextureUpscale, self.config.texture_upscale, true, cx);
+        self.row(
+            Some(Target::TextureUpscale),
+            "Upscale textures with AI (Real-ESRGAN)",
+            "Redraws Infection's shared UI and font art larger, once, with Real-ESRGAN (downloaded the first \
+             time), installed as a mod. Your discs and the game's own files are never changed; needs a Vulkan \
+             graphics card.",
+            control,
+        )
+    }
+
+    /// Not the game's: how many times larger (2x-4x) the texture upscale
+    /// option makes each texture, a step at a time; off (greyed out)
+    /// unless the upscale itself is on. Only acts once Upscale now is
+    /// pressed.
+    pub(super) fn texture_upscale_scale_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let n = self.config.texture_upscale_scale;
+        let enabled = self.config.texture_upscale;
+        let arrow = |up: bool, cx: &mut Context<Self>| {
+            let can = enabled && if up { n < 4 } else { n > 2 };
+            div()
+                .id(SharedString::from(format!("texture-upscale-scale-{up}")))
+                .w(px(30.))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(16.))
+                .text_color(if can { theme::ink_light() } else { theme::muted_light() })
+                .child(if up { ">" } else { "<" })
+                .when(can, |d| {
+                    d.cursor_pointer().hover(|h| h.bg(theme::hover())).on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.change_option(Target::TextureUpscaleScale, Some(up));
+                            cx.notify();
+                        },
+                    ))
+                })
+        };
+        let stepper = div()
+            .flex()
+            .items_center()
+            .h(px(30.))
+            .rounded_md()
+            .border_1()
+            .border_color(theme::line_strong())
+            .overflow_hidden()
+            .when(!enabled, |d| d.opacity(0.5))
+            .child(arrow(false, cx))
+            .child(
+                div()
+                    .w(px(60.))
+                    .flex()
+                    .justify_center()
+                    .border_l_1()
+                    .border_r_1()
+                    .border_color(theme::line())
+                    .text_size(px(14.))
+                    .child(format!("{n}x")),
+            )
+            .child(arrow(true, cx));
+        // Re-running does not need a full disc rebuild (it only needs
+        // Infection's disc, already known), so it can go right away.
+        let can_now =
+            enabled && !self.busy() && self.upscale_job.is_none() && self.library.disc(Volume::Inf).is_some();
+        let control = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(stepper)
+            .child(self.small_button(Target::TextureUpscaleNow, "Upscale now", Look::Secondary, can_now, cx))
+            .into_any_element();
+        self.row(
+            Some(Target::TextureUpscaleScale),
+            "Texture upscale factor",
+            "How many times larger each texture becomes (2x sharper but lighter, 4x sharpest but more VRAM \
+             and a slower upscale). Changing it only acts once you press Upscale now again.",
+            control,
+        )
     }
 
     /// A row of the game's table.

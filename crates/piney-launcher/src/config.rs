@@ -18,6 +18,12 @@ const SKIP_VERSION: &str = "skip_version";
 const REGION: &str = "region";
 /// [`REGION`]'s word for Japan; America is the default.
 const JAPAN: &str = "japan";
+/// Not the game's: a Real-ESRGAN upscale, by `UpscaleJob`
+/// (`app::settings_page`'s texture upscale row).
+const TEXTURE_UPSCALE: &str = "texture_upscale";
+const TEXTURE_UPSCALE_SCALE: &str = "texture_upscale_scale";
+/// [`TEXTURE_UPSCALE_SCALE`]'s allowed range.
+pub const UPSCALE_SCALES: std::ops::RangeInclusive<u32> = 2..=4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
@@ -30,11 +36,23 @@ pub struct Config {
     /// Whose discs the Library shows, when the player has more than one
     /// region's.
     pub region: Region,
+    /// Not the game's: whether the texture upscale row's controls are
+    /// enabled (the upscale itself still wants its own "Upscale now").
+    pub texture_upscale: bool,
+    /// Not the game's: Real-ESRGAN's own `-s`, 2 to 4.
+    pub texture_upscale_scale: u32,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { save_folder: None, check_for_updates: true, skip_version: None, region: Region::America }
+        Config {
+            save_folder: None,
+            check_for_updates: true,
+            skip_version: None,
+            region: Region::America,
+            texture_upscale: false,
+            texture_upscale_scale: *UPSCALE_SCALES.start(),
+        }
     }
 }
 
@@ -60,6 +78,11 @@ impl Config {
                 Some(JAPAN) => Region::Japan,
                 _ => Region::America,
             },
+            texture_upscale: value(TEXTURE_UPSCALE).is_some_and(|v| v == "true"),
+            texture_upscale_scale: value(TEXTURE_UPSCALE_SCALE)
+                .and_then(|v| v.parse().ok())
+                .filter(|n| UPSCALE_SCALES.contains(n))
+                .unwrap_or(*UPSCALE_SCALES.start()),
         }
     }
 
@@ -76,6 +99,12 @@ impl Config {
         }
         if self.region == Region::Japan {
             t.push_str(&format!("{REGION} = {}\n", quote(JAPAN)));
+        }
+        if self.texture_upscale {
+            t.push_str(&format!("{TEXTURE_UPSCALE} = true\n"));
+        }
+        if self.texture_upscale_scale != *UPSCALE_SCALES.start() {
+            t.push_str(&format!("{TEXTURE_UPSCALE_SCALE} = {}\n", self.texture_upscale_scale));
         }
         t
     }

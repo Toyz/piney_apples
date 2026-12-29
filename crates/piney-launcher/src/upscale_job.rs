@@ -1,0 +1,188 @@
+//! Not the game's: the texture upscale's own job, run when Settings' Upscale
+//! now is pressed. Ensures Real-ESRGAN (downloading it first if needed),
+//! exports Infection's textures (`--start 1 -- --export-textures`, so a
+//! build of it is wanted first), runs `piney-texpack` over them and installs
+//! its own mod straight into the mods folder, overwriting one of the same
+//! name there already (an earlier upscale, at another factor).
+//!
+//! Scope for now: the Infection disc only, the one with the bulk of the
+//! shared UI/font art.
+
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use piney_data::home::Places;
+
+use crate::job::Outcome;
+
+/// The mod's own name and id, installed under the mods folder.
+const MOD_NAME: &str = "Sharper textures";
+const MOD_ID: &str = "sharper-textures";
+
+/// What the window reads of a running texture upscale.
+#[derive(Clone, Debug, Default)]
+pub struct Shared {
+    /// The account's last line.
+    pub line: String,
+    pub outcome: Option<Outcome>,
+}
+
+/// A texture upscale running on a thread of its own.
+pub struct UpscaleJob {
+    shared: Arc<Mutex<Shared>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl UpscaleJob {
+    /// Started: ensures Real-ESRGAN, exports Infection's textures, runs
+    /// `piney-texpack` over them and installs the mod it makes — all on a
+    /// thread of its own so the window keeps drawing while it does.
+    /// `program` is the launcher's own path (`--start` re-runs it);
+    /// `texpack_bin` is `piney-texpack`'s own, kept beside it. `scale` is
+    /// Config's texture upscale factor (2-4).
+    pub fn start(program: PathBuf, texpack_bin: PathBuf, places: Places, scale: u32) -> UpscaleJob {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let thread = {
+            let shared = shared.clone();
+            std::thread::Builder::new()
+                .name("texture-upscale".into())
+                .spawn(move || Self::run(&program, &texpack_bin, &places, scale, &shared))
+                .ok()
+        };
+        UpscaleJob { shared, thread }
+    }
+
+    fn run(program: &std::path::Path, texpack_bin: &std::path::Path, places: &Places, scale: u32, shared: &Mutex<Shared>) {
+        let say = |text: &str| {
+            if let Ok(mut s) = shared.lock() {
+                s.line = text.to_string();
+            }
+        };
+        let fail = |shared: &Mutex<Shared>, msg: String| {
+            if let Ok(mut s) = shared.lock() {
+                s.outcome = Some(Outcome::Failed(msg));
+            }
+        };
+
+        say("Finding Real-ESRGAN...");
+        let mut say_mut = say;
+        let dir = crate::realesrgan::dir(places);
+        let engine = match crate::realesrgan::ensure(&dir, &mut say_mut) {
+            Ok(p) => p,
+            Err(e) => return fail(shared, e),
+        };
+
+        let scratch = std::env::temp_dir().join(format!("piney-upscale-{}", std::process::id()));
+        let textures_dir = scratch.join("textures");
+        let mod_dir = scratch.join("mod");
+        if let Err(e) = std::fs::create_dir_all(&textures_dir) {
+            return fail(shared, format!("{}: {e}", textures_dir.display()));
+        }
+
+        say("Exporting Infection's textures...");
+        let export = Command::new(program)
+            .args(["--start", "1", "--", "--export-textures"])
+            .arg(&textures_dir)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .stdin(Stdio::null())
+            .status();
+        match export {
+            Ok(status) if status.success() => {}
+            Ok(status) => {
+                let _ = std::fs::remove_dir_all(&scratch);
+                return fail(shared, format!("exporting textures: {status} (is Infection built?)"));
+            }
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&scratch);
+                return fail(shared, format!("could not export textures: {e}"));
+            }
+        }
+
+        say(&format!("Upscaling textures ({scale}x, this can take a while)..."));
+        let mut cmd = Command::new(texpack_bin);
+        cmd.arg(&textures_dir)
+            .arg(&engine)
+            .args(["realesrgan-x4plus", &scale.to_string()])
+            .arg(&mod_dir)
+            .args(["--name", MOD_NAME])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .stdin(Stdio::null());
+        let child = cmd.spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&scratch);
+                return fail(shared, format!("could not run piney-texpack: {e}"));
+            }
+        };
+        if let Some(stdout) = child.stdout.take() {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if let Ok(mut s) = shared.lock() {
+                    s.line = line;
+                }
+            }
+        }
+        let status = child.wait();
+        match status {
+            Ok(s) if s.success() => {}
+            Ok(s) => {
+                let _ = std::fs::remove_dir_all(&scratch);
+                return fail(shared, format!("piney-texpack exited with {s}"));
+            }
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&scratch);
+                return fail(shared, format!("waiting on piney-texpack: {e}"));
+            }
+        }
+
+        say("Installing as a mod...");
+        let installed = places.mods().join(MOD_ID);
+        let result = std::fs::remove_dir_all(&installed)
+            .or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+            .and_then(|()| std::fs::create_dir_all(places.mods()))
+            .and_then(|()| copy_dir(&mod_dir, &installed));
+        let _ = std::fs::remove_dir_all(&scratch);
+        match result {
+            Ok(()) => {
+                if let Ok(mut s) = shared.lock() {
+                    s.outcome = Some(Outcome::Done);
+                }
+            }
+            Err(e) => fail(shared, format!("installing the mod: {e}")),
+        }
+    }
+
+    /// The upscale as it stands.
+    pub fn snapshot(&self) -> Shared {
+        self.shared.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Its outcome, once: joins the thread the first time it is seen.
+    pub fn finished(&mut self) -> Option<Outcome> {
+        let outcome = self.shared.lock().ok()?.outcome.clone()?;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+        Some(outcome)
+    }
+}
+
+/// `from`'s files and folders copied into `to`, made first.
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let dest = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &dest)?;
+        } else {
+            std::fs::copy(entry.path(), &dest)?;
+        }
+    }
+    Ok(())
+}
