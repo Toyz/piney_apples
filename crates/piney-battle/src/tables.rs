@@ -43,6 +43,11 @@ pub struct Tables {
     /// where the battle code changed after Infection).
     pub volume: Volume,
     pub skills: Vec<SkillParam>,
+    /// Not the game's: which of its skills each of these is made like, where
+    /// a mod has said anything of them, and the same of the enemies
+    /// ([`piney_data::edits::made_like`]).
+    pub skill_likes: &'static [usize],
+    pub enemy_likes: &'static [usize],
     pub boss_skills: Vec<SkillParam>,
     pub enemies: Vec<EnemyTable>,
     pub bosses: Vec<FoeRow>,
@@ -146,6 +151,8 @@ impl Tables {
         Ok(Tables {
             volume,
             skills: skills(b.skills),
+            skill_likes: piney_data::edits::made_like(volume, "battle", "skills"),
+            enemy_likes: piney_data::edits::made_like(volume, "battle", "enemies"),
             boss_skills: skills(b.boss_skills),
             enemies: with_base_forms(b.enemies.iter().map(EnemyTable::of).collect()),
             bosses: b.bosses.iter().map(FoeRow::of_boss).collect(),
@@ -201,6 +208,23 @@ impl Tables {
         usize::try_from(id).ok().and_then(|i| self.skills.get(i))
     }
 
+    /// Not the game's: the skill of the game's that `sid` is made like, which
+    /// is what the code goes by that tells skills apart by their number.
+    pub fn skill_like(&self, sid: i32) -> i32 {
+        like(self.skill_likes, sid)
+    }
+
+    /// The same of an enemy's row.
+    pub fn enemy_like(&self, id: i32) -> i32 {
+        like(self.enemy_likes, id)
+    }
+
+    /// The HP healing skill `sid` gives by its `atk`, which none of the
+    /// game's has; those give what their number says.
+    pub fn heals(&self, sid: i32) -> Option<i16> {
+        self.skill(sid).map(|s| s.atk).filter(|&n| n > 0)
+    }
+
     /// The skill an `EntryAffect` names to its target (`param[1]`): `sid`,
     /// and none (0) in Japan's Vol. 1.
     pub fn told(&self, sid: i32) -> i16 {
@@ -249,6 +273,10 @@ impl Tables {
     pub fn check_drain_enemy(&self, eid: i32) -> bool {
         check_drain_enemy(&self.race_num, eid)
     }
+}
+
+fn like(likes: &[usize], row: i32) -> i32 {
+    usize::try_from(row).ok().and_then(|i| likes.get(i)).map_or(row, |&k| k as i32)
 }
 
 /// `ccCheckDrainEnemy(eid)` on `ccRaceTable`'s counts (`raceNum`): row

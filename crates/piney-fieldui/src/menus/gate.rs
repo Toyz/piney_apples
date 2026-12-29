@@ -9,6 +9,7 @@
 //! Japan's Vols. 1 and 2 do otherwise in docs/engine/japanese-vol1.md and
 //! docs/engine/japanese-vol2.md.
 
+use piney_data::area::{WordAttrs, field_attr};
 use piney_desktop::eef::{add, div, from_int, mul};
 
 use crate::Request;
@@ -20,7 +21,7 @@ use crate::names::area_colour;
 use crate::spr::{Grid, Obj, font_type, make_num, slot_rows};
 use crate::tables::Texts;
 use crate::window::{SelectBox, disp_square, disp_square_sb, set_type};
-use crate::words::{UNSET, Word, field_attr};
+use crate::words::{Generated, UNSET, Word};
 use piney_desktop::draw::kanji::Kt;
 use piney_desktop::draw::kanji::slots::push_slot;
 use piney_rules::hook::TownsListed;
@@ -156,7 +157,11 @@ fn address(x: &Ctx, ids: [i32; 3]) -> Vec<u8> {
 
 fn generate(m: &mut MenuCtrl, x: &mut Ctx, ids: [i32; 3]) {
     let flag71 = (x.save.save.i32(FLAG71 + 4) as u32 >> 30) & 1 != 0;
-    m.generated = x.texts.words.generate(ids, x.world.game.server, flag71);
+    let server = x.world.game.server;
+    m.generated = x.texts.words.generate(ids, server, flag71).map_or(Generated::nowhere(ids), |code| {
+        let save = &mut *x.save;
+        Generated::from(&save.rules.area_made(x.texts.volume, code, server, &mut save.save))
+    });
     // SimGenerateCode reseeds the game's one fieldrand: the town's or
     // field's draws go on from there.
     x.req.push(Request::FieldSeed(m.generated.seed));
@@ -1140,7 +1145,8 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         extract_menu(m, buf);
     } else {
         let g = m.generated.clone();
-        let attr = field_attr(g.base.field_type(), g.base.weather());
+        let WordAttrs { field_type, weather, area_level, enemy_ofs, .. } = g.attrs;
+        let attr = field_attr(field_type, weather);
         let piece = |k: i32| t.gt_new_str0.get(k.max(0) as usize).cloned().unwrap_or_default();
         let mut buf = piece(0);
         for k in 1..4 {
@@ -1203,10 +1209,10 @@ pub fn new_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let mut lv = gm.area_level;
         if !info || lv <= 0 || gm.area == 0 {
             let (kind, rank) = if g.event == 0 {
-                (attr, g.base.enemy_ofs() + (g.base.area_level() - 1) * 25 + 10)
+                (attr, enemy_ofs + (area_level - 1) * 25 + 10)
             } else {
                 let e = t.words.event(g.event).map_or(UNSET, |e| e.enemy);
-                let r = if e != UNSET { e } else { g.base.enemy_ofs() + (g.base.area_level() - 1) * 25 + 10 };
+                let r = if e != UNSET { e } else { enemy_ofs + (area_level - 1) * 25 + 10 };
                 (6, r.max(0))
             };
             lv = t.words.analyze_enemies(gm.server, kind, rank);

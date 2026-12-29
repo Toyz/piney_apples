@@ -1,0 +1,17 @@
+api = 1
+name = "The last portal"
+version = "1.0"
+author = "piney apples"
+about = "Something larger waits in the last portal of a field: a rule on what a portal brings out, a foe of its own, and what that leaves."
+
+[[rule]]
+id = "last_portal"
+name = "The last portal"
+about = "the last portal of a field brings out a larger, stronger foe, and a book lies where it falls"
+script = "portal.lua"
+
+[[rule.setting]]
+name = "stronger"
+label = "How much stronger"
+help = "the most levels it is above the field's"
+number = { default = 5, from = 1, to = 30, step = 1 }

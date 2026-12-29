@@ -683,14 +683,14 @@ pub fn item_list_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         let (ic, iid) = item_of(cat, id);
         push_slot(x.texts.volume, &mut buf, &items.item_name(ic, iid));
         let c = if x.save.save.registered(cat, id) { 7 } else { 0 };
-        let rgb = names.colour(x, (ic, iid), c);
-        (m.setting[kanji].rgb, m.item_icon.rgb) = (rgb, rgb);
+        let shown = names.shown(x, (ic, iid), c);
+        (m.setting[kanji].rgb, m.item_icon.rgb) = (shown.rgb, shown.rgb);
         m.setting[kanji].set_alpha(ka);
         m.item_icon.set_alpha(ka);
         let y = from_int((row + 8 * kanji as i32) * 20 + 112);
         if ic != 15 {
             (m.item_icon.dx, m.item_icon.dy) = (51.0, y);
-            m.item_icon.make_packet(items.item_icon(ic));
+            shown.beside(m, x, items.item_icon(ic));
         }
         (m.setting[kanji].dx, m.setting[kanji].dy) = (67.0, y);
         m.setting[kanji].make_packet(row);

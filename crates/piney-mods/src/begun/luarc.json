@@ -1,0 +1,14 @@
+{
+  "runtime.version": "Lua 5.2",
+  "runtime.nonstandardSymbol": ["+=", "-=", "*=", "/=", "//=", "%=", "^=", "`", "continue"],
+  "runtime.builtin": {
+    "utf8": "enable",
+    "coroutine": "disable",
+    "debug": "disable",
+    "io": "disable",
+    "os": "disable"
+  },
+  "type.weakNilCheck": true,
+  "workspace.library": [".names"],
+  "diagnostics.disable": ["deprecated"]
+}

@@ -680,7 +680,7 @@ pub fn fountain_menu_disp2(m: &mut MenuCtrl, x: &mut Ctx) {
                 fr,
             );
         }
-        let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), 7);
+        let rgb = names.shown(x, (i32::from(it.cat), i32::from(it.id)), 7).rgb;
         (m.kanji.rgb, m.font.rgb) = (rgb, rgb);
         m.font.set_alpha(a);
         m.font.dx = 161.0;

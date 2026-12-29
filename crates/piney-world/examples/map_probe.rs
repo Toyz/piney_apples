@@ -7,6 +7,7 @@
 //! corners `MakePacketStr` writes, null when culled) or `["text", spr, bytes,
 //! dx, dy, rgba, transp]`.
 
+use std::collections::BTreeSet;
 use std::io::BufRead;
 
 use std::sync::Arc;
@@ -295,6 +296,7 @@ fn main() {
                     fountain,
                     circles: &mut circles,
                     shown: &[],
+                    cleared: &BTreeSet::new(),
                 };
                 let o = m.draw(&mut inp, &mut statics.pulses.world);
                 let m = fmap.as_ref().unwrap();

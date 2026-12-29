@@ -3,7 +3,7 @@
 //! as it is, in the middle of a wider buffer: every coordinate moves right by
 //! the margin, and only what covers the whole picture grows.
 
-use crate::{Cmd, Depth, Frame, Mat4, ModelDraw, Prim, SCREEN_WIDTH, Scissor, TexRef, TexState, Vertex};
+use crate::{CUT_ALL, Cmd, Depth, Frame, Mat4, ModelDraw, Prim, SCREEN_WIDTH, Scissor, TexRef, TexState, Vertex};
 
 /// How wide a margin may be: 21:9 and a little more.
 pub const MAX_MARGIN: u16 = 208;
@@ -86,7 +86,7 @@ impl Widen {
     /// texel coordinates count.
     fn texture(self, t: &mut TexState) -> Texels {
         match &mut t.tex {
-            TexRef::PreviousFrame => Texels::Picture,
+            TexRef::PreviousFrame | TexRef::Kept => Texels::Picture,
             TexRef::FrameBuffer { x: 0, width, .. } if *width == self.from => {
                 *width = self.to();
                 Texels::Picture
@@ -96,7 +96,7 @@ impl Widen {
                 Texels::Own
             }
             &mut (TexRef::ScaledFrame { width, .. } | TexRef::SampledFrame { width, .. }) => Texels::Copy(width.into()),
-            TexRef::Ccs { .. } | TexRef::Upload(_) => Texels::Own,
+            TexRef::Ccs { .. } | TexRef::Upload(_) | TexRef::Picture { .. } => Texels::Own,
         }
     }
 
@@ -108,7 +108,7 @@ impl Widen {
         // VU1 drops a triangle with a corner outside its space, which leaves
         // holes by the edges of the 512 columns and more past them: here it
         // is cut instead.
-        m.div_z = f32::MAX;
+        m.div_z = CUT_ALL;
     }
 
     /// x / w moved right by the margin, for a matrix of columns.

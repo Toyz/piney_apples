@@ -5,17 +5,20 @@
 //! Nothing else a script sets outlasts the call: the game's save states, the
 //! rewind and a replay know of no state but the port's.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_rules::{Action, Cx, Hook, HookKind, Manifest, Rule, State, Value as Set, Volume};
 use serde_json::{Map, Value, json};
 
-use crate::manifest::{SaidRule, kept, text_of};
+use crate::files::Files;
+use crate::manifest::{SaidRule, text_of};
+use crate::questions::Known;
 use crate::view::view;
-use crate::{Fault, lua, rhai};
+use crate::{Fault, SAYS, Source, lua, rhai};
 
 /// How much a call may do before it is stopped: a loop's round or a call in
 /// Lua, an operation in Rhai.
@@ -36,9 +39,9 @@ pub(crate) trait Compiled: Send + Sync {
     /// The names of the functions it has.
     fn functions(&self) -> &[String];
 
-    /// Its function `name` called with `view`, `this` in its reach. An error
-    /// is one line for the script's author.
-    fn call(&self, name: &str, view: Value, this: Value) -> Result<Done, String>;
+    /// Its function `name` called with `view`, `this` in its reach and
+    /// `known` to ask about. An error is one line for the script's author.
+    fn call(&self, name: &str, view: Value, this: Value, known: Arc<Known>) -> Result<Done, String>;
 }
 
 pub(crate) struct Script {
@@ -50,35 +53,30 @@ pub(crate) struct Script {
 }
 
 impl Script {
-    /// The rule `said` of the mod in `dir`.
-    pub(crate) fn of(dir: &Path, said: SaidRule) -> Result<Script, Fault> {
-        let file = said.script;
+    /// The rule `said` of the mod `at`, whose files are `files`.
+    pub(crate) fn of(at: &Source, files: &Arc<Files>, mut said: SaidRule) -> Result<Script, Fault> {
+        let file = std::mem::take(&mut said.script);
         let compile = match Path::new(&file).extension().and_then(|e| e.to_str()) {
             Some("lua" | "luau") => lua::compile,
             Some("rhai") => rhai::compile,
             _ => return Err(Fault::Language(file)),
         };
-        let id = kept(said.id);
-        let settings = said.setting.into_iter().map(|s| s.kept(id)).collect::<Result<Vec<_>, _>>()?;
-        let defaults = settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
-        let this = this(said.on, Volume::Inf, &defaults, &State::default());
-        let compiled = compile(id, &file, &text_of(dir, &file)?, &this).map_err(Fault::Script)?;
+        let manifest = said.kept(matches!(at, Source::Folder(_)))?;
+        let defaults = manifest.settings.iter().map(|s| (s.name.into(), set(s.kind.default_value()))).collect();
+        let this = this(manifest.on_by_default, Volume::Inf, &defaults, &State::default());
+        // A script may be where [`Files`] does not look: the folder has it.
+        let text = match (files.own(&file), at) {
+            (None, Source::Folder(dir)) => text_of(dir, &file)?.into(),
+            (own, _) => Cow::Borrowed(own.unwrap_or_default()),
+        };
+        let compiled = compile(manifest.id, files, &file, &text, &this).map_err(Fault::Script)?;
         let has = |k: &HookKind| compiled.functions().contains(&k.name());
         let hooks: Vec<HookKind> = HookKind::ALL.iter().copied().filter(has).collect();
         if hooks.is_empty() {
             return Err(Fault::NoHook { file });
         }
-        let manifest = Manifest {
-            id,
-            name: kept(said.name),
-            about: kept(said.about),
-            on_by_default: said.on,
-            cheat: said.cheat,
-            carries: said.carries,
-            hooks: Vec::leak(hooks),
-            settings: Vec::leak(settings),
-        };
-        Ok(Script { manifest: Box::leak(Box::new(manifest)), file, compiled, told: Mutex::default() })
+        manifest.hooks = Vec::leak(hooks);
+        Ok(Script { manifest, file, compiled, told: Mutex::default() })
     }
 
     fn this(&self, cx: &Cx<'_>, state: &State) -> Value {
@@ -91,7 +89,7 @@ impl Script {
         let why = short(why, 300);
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         if told.len() < TOLD && told.insert(why.clone()) {
-            tracing::warn!("rule {}: {} at {}: {why}", self.manifest.id, self.file, hook.name());
+            tracing::warn!(target: SAYS, "rule {}: {} at {}: {why}", self.manifest.id, self.file, hook.name());
         }
     }
 }
@@ -124,9 +122,21 @@ impl Rule for Script {
     /// A call that fails leaves its state as it was and asks for nothing.
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action> {
         let kind = hook.kind();
+        let known = Arc::new(Known {
+            volume: cx.volume,
+            save: cx.save.clone(),
+            party: cx.party.to_vec(),
+            stands: cx.stands.to_vec(),
+            people: cx.people.iter().filter(|p| p.rule == self.manifest.id).cloned().collect(),
+            place: cx.place,
+            entrance: cx.entrance,
+            idol: cx.idol,
+            scenery: Arc::clone(cx.scenery),
+            config: cx.config().clone(),
+        });
         let done = view(hook)
             .map_err(|e| e.to_string())
-            .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state)));
+            .and_then(|v| self.compiled.call(&kind.name(), v, self.this(cx, state), known));
         match done {
             Ok(done) => {
                 state.set_saved(&done.saved);
@@ -141,22 +151,47 @@ impl Rule for Script {
     }
 }
 
-/// The first `most` letters of `s`.
+/// The first `most` letters of `s`, and a sign that there are more.
 fn short(s: &str, most: usize) -> String {
-    s.chars().take(most).collect()
+    match s.char_indices().nth(most) {
+        Some((end, _)) => format!("{} ...", &s[..end]),
+        None => s.into(),
+    }
 }
 
-/// How many lines scripts may print in a run of the program, and how long
-/// one may be.
+/// How many lines scripts may print before the mods are read again, and how
+/// long one may be.
 const PRINTED: u32 = 2000;
-const LINE: usize = 1000;
+pub(crate) const LINE: usize = 2000;
 
-/// What a script prints, in the log.
-pub(crate) fn print(rule: &str, said: &str) {
-    static LINES: AtomicU32 = AtomicU32::new(0);
-    match LINES.fetch_add(1, Ordering::Relaxed) {
-        n if n < PRINTED => tracing::info!("rule {rule} prints: {}", short(said, LINE)),
-        PRINTED => tracing::warn!("the scripts have printed {PRINTED} lines; no more are shown"),
-        _ => {}
+static LINES: AtomicU32 = AtomicU32::new(0);
+
+/// A script's functions for a line in the log.
+#[derive(Clone, Copy)]
+pub(crate) enum Print {
+    Print,
+    Warn,
+}
+
+impl Print {
+    pub(crate) fn line(self, rule: &str, said: &str) {
+        match LINES.fetch_add(1, Ordering::Relaxed) {
+            n if n < PRINTED => {
+                let said = short(said, LINE);
+                match self {
+                    Print::Print => tracing::info!(target: SAYS, "rule {rule}: {said}"),
+                    Print::Warn => tracing::warn!(target: SAYS, "rule {rule}: {said}"),
+                }
+            }
+            PRINTED => {
+                tracing::warn!(target: SAYS, "the scripts have printed {PRINTED} lines; no more are shown");
+            }
+            _ => {}
+        }
     }
+}
+
+/// The scripts may print as many lines again.
+pub(crate) fn print_afresh() {
+    LINES.store(0, Ordering::Relaxed);
 }

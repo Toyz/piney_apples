@@ -1,0 +1,11 @@
+api = 1
+name = "Peddler"
+version = "1.0"
+author = "piney apples"
+about = "A peddler in Mac Anu and Dun Loireag with goods the shops do not have, for gold or for something in return: a mod's own shop and trades."
+
+[[rule]]
+id = "peddler"
+name = "Peddler"
+about = "a peddler in the first two Root Towns sells and trades"
+script = "peddler.lua"

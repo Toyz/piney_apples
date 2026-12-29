@@ -8,6 +8,7 @@
 
 use piney_battle::enemy::entry::{self, EnemyLists};
 use piney_battle::rules::exp::AreaInfo;
+pub use piney_data::area::plan::FieldKind;
 use piney_data::area::{self, AreaCode, AreaFlags, AreaTables, UNSET, WordAttrs};
 use piney_data::field;
 use piney_data::volume::Volume;
@@ -37,65 +38,9 @@ impl Slot {
     }
 }
 
-/// The kinds of field (`fieldType` 0-10), named for what stands in them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum FieldKind {
-    /// Molten ground under black mountains.
-    Lava,
-    /// Burnt ground, giant axes and helmets stuck in it.
-    Battlefield,
-    Cactus,
-    Desert,
-    /// No field: the gate leads into the woods round a lake.
-    Lake,
-    Snow,
-    Ice,
-    /// Bare ground among broken walls hung with banners.
-    Ruins,
-    Badlands,
-    Autumn,
-    Meadow,
-}
-
-impl FieldKind {
-    pub const ALL: [FieldKind; 11] = [
-        FieldKind::Lava,
-        FieldKind::Battlefield,
-        FieldKind::Cactus,
-        FieldKind::Desert,
-        FieldKind::Lake,
-        FieldKind::Snow,
-        FieldKind::Ice,
-        FieldKind::Ruins,
-        FieldKind::Badlands,
-        FieldKind::Autumn,
-        FieldKind::Meadow,
-    ];
-
-    pub fn of(field_type: i32) -> Option<FieldKind> {
-        FieldKind::ALL.get(usize::try_from(field_type).ok()?).copied()
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            FieldKind::Lava => "lava field",
-            FieldKind::Battlefield => "scorched battlefield",
-            FieldKind::Cactus => "cactus land",
-            FieldKind::Desert => "desert",
-            FieldKind::Lake => "forest lake",
-            FieldKind::Snow => "snowfield",
-            FieldKind::Ice => "ice field",
-            FieldKind::Ruins => "ruined fortress",
-            FieldKind::Badlands => "red badlands",
-            FieldKind::Autumn => "autumn wood",
-            FieldKind::Meadow => "green meadow",
-        }
-    }
-
-    /// The food `WORLD::SetFood` lays in it (none for the lake).
-    pub fn food(self) -> Option<ItemId> {
-        (self != FieldKind::Lake).then(|| ItemId::of_food(entry::field_food(self as i32)))
-    }
+/// The food `WORLD::SetFood` lays in a field (none for the lake).
+pub fn food_of(field: FieldKind) -> Option<ItemId> {
+    (field != FieldKind::Lake).then(|| ItemId::of_food(entry::field_food(field as i32)))
 }
 
 /// What a word pins of the area (`WORDPARAM +0x0c .. +0x2c`).
@@ -489,7 +434,7 @@ impl Keywords {
             protect: t.is_protect_area(code.event, false),
             skip_init: false,
         });
-        let field_food = FieldKind::of(a.field_type).filter(|_| !story_map).and_then(FieldKind::food);
+        let field_food = FieldKind::of(a.field_type).filter(|_| !story_map).and_then(food_of);
         let foods = Foods {
             field: field_food,
             lake: (!has_field && piney_data::dungeon::is_lake(types[0])).then(lake_food),

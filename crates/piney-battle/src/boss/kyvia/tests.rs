@@ -17,13 +17,13 @@ use std::cell::RefCell;
 /// Kyvia over Kite and a member on its volume's tables, the disc at the
 /// origin and the body 3000 off it.
 #[derive(Clone)]
-struct Bout {
+pub(in crate::boss) struct Bout {
     cams: std::cell::RefCell<crate::boss::Cams>,
     volume: Volume,
     t: Tables,
-    scene: Scene,
+    pub scene: Scene,
     party: Party,
-    me: usize,
+    pub me: usize,
     rand: Rand,
     cc: RefCell<Genrand>,
     count: u32,
@@ -46,42 +46,44 @@ fn fight() -> Option<Bout> {
 
 /// The fight `which` on `volume`'s tables.
 fn bout(volume: Volume, which: Fight) -> Option<Bout> {
-    if !piney_data::store::work_tables(volume).join("combat.bin").is_file() {
-        return None;
-    }
-    let t = Tables::of(volume);
-    let mut scene = Scene::default();
-    let kite = scene.add(pc(7, 0, 0.0), 0);
-    let member = scene.add(pc(6, 1, 300.0), 0);
-    let mut ch = Char::foe(t.bosses[which.row()].clone());
-    ch.condition_num = -1;
-    ch.affect.func = AffectFunc::Boss;
-    let me = scene.add(ch, 3);
-    let party = Party { members: [Some(kite), Some(member), None], ids: [0, 1, -1], num: 2 };
-    let disc = DiscView {
-        moving: true,
-        prev_pos: [0, 0, 0, ONE],
-        marker: [0, 0x453b_8000, 0x4348_0000, ONE],
-        ..DiscView::default()
-    };
-    let mut f = Bout {
-        cams: std::cell::RefCell::new(crate::boss::Cams::at_rest(volume)),
-        volume,
-        t,
-        scene,
-        party,
-        me,
-        rand: Rand(7),
-        cc: RefCell::new(Genrand::seeded(4357)),
-        count: 0,
-        disc,
-    };
-    let b = f.with_cx(|cx| new(cx, which));
-    f.scene.chars[me].foe_state_mut().unwrap().boss = Some(Box::new(b));
-    Some(f)
+    let made = piney_data::store::work_tables(volume).join("combat.bin").is_file();
+    made.then(|| Bout::of(Tables::of(volume), volume, which.row(), |cx| new(cx, which)))
 }
 
 impl Bout {
+    /// The boss `make` makes, of `row`.
+    pub fn of(t: Tables, volume: Volume, row: usize, make: impl FnOnce(&mut Cx) -> Boss) -> Bout {
+        let mut scene = Scene::default();
+        let kite = scene.add(pc(7, 0, 0.0), 0);
+        let member = scene.add(pc(6, 1, 300.0), 0);
+        let mut ch = Char::foe(t.bosses[row].clone());
+        ch.condition_num = -1;
+        ch.affect.func = AffectFunc::Boss;
+        let me = scene.add(ch, 3);
+        let party = Party { members: [Some(kite), Some(member), None], ids: [0, 1, -1], num: 2, lead: 0 };
+        let disc = DiscView {
+            moving: true,
+            prev_pos: [0, 0, 0, ONE],
+            marker: [0, 0x453b_8000, 0x4348_0000, ONE],
+            ..DiscView::default()
+        };
+        let mut f = Bout {
+            cams: std::cell::RefCell::new(crate::boss::Cams::at_rest(volume)),
+            volume,
+            t,
+            scene,
+            party,
+            me,
+            rand: Rand(7),
+            cc: RefCell::new(Genrand::seeded(4357)),
+            count: 0,
+            disc,
+        };
+        let b = f.with_cx(make);
+        f.scene.chars[me].foe_state_mut().unwrap().boss = Some(Box::new(b));
+        f
+    }
+
     fn with_cx<R>(&mut self, run: impl FnOnce(&mut Cx) -> R) -> R {
         let clip = |_: &str| Some((60, false));
         let env = Env { count: self.count, menu_type: -1, ..Env::default() };
@@ -112,7 +114,7 @@ impl Bout {
     }
 
     /// A frame of the body (the manager's pass and `Main`): what it asked.
-    fn frame(&mut self) -> Vec<Out> {
+    pub fn frame(&mut self) -> Vec<Out> {
         self.count += 1;
         let me = self.me;
         let mut b = self.scene.chars[me].foe_state_mut().unwrap().boss.take().unwrap();
@@ -123,6 +125,20 @@ impl Bout {
         });
         self.scene.chars[me].foe_state_mut().unwrap().boss = Some(b);
         out
+    }
+
+    /// `EntryAffect(on, Kite, kind, p...)` between frames: what it raised.
+    pub fn affect(&mut self, on: usize, kind: i16, p: [i16; 3]) -> Events {
+        let clip = |_: &str| Some((60, false));
+        let env = Env { count: 1, menu_type: -1, ..Env::default() };
+        let check = |_: usize| 0;
+        let benv = BossEnv { t: &self.t, clips: &clip, env: &env, game_over: false, cc: &self.cc, cams: &self.cams };
+        let actx =
+            AffectCtx { party: &self.party, menu: true, skill_check: &check, boss: Some(&benv), volume: self.volume };
+        let mut ev = Events::new();
+        let given = affect::Affect { by: self.party.members[0], kind, p };
+        affect::entry_affect(&self.t, &mut self.scene, &actx, on, given, &mut self.rand, &mut ev);
+        ev
     }
 
     fn kyvia(&self) -> &Kyvia {
@@ -228,24 +244,9 @@ fn a_hit_on_the_core_shows_its_resistance() {
         f.frame();
     }
     let core = f.core_me();
-    let kite = f.party.members[0];
     let hp = f.scene.chars[core].hp;
-    let clip = |_: &str| Some((60, false));
-    let env = Env { count: 1, menu_type: -1, ..Env::default() };
-    let check = |_: usize| 0;
-    let benv = BossEnv { t: &f.t, clips: &clip, env: &env, game_over: false, cc: &f.cc, cams: &f.cams };
-    let actx = AffectCtx { party: &f.party, menu: true, skill_check: &check, boss: Some(&benv), volume: Volume::Mut };
-    let mut ev = Events::new();
     // A normal attack (skill 1): physical, which attribute 0 resists.
-    affect::entry_affect(
-        &f.t,
-        &mut f.scene,
-        &actx,
-        core,
-        affect::Affect { by: kite, kind: 1, p: [100, 1, 0] },
-        &mut f.rand,
-        &mut ev,
-    );
+    let ev = f.affect(core, 1, [100, 1, 0]);
     assert_eq!(f.scene.chars[core].hp, hp - 100);
     let b = f.part(core);
     assert_eq!(b.base.act_num, core::act::DAMAGE);

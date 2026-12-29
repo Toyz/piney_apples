@@ -539,7 +539,7 @@ pub(crate) fn text_width(fonts: &Fonts, s: &[u8], scale: u32) -> u32 {
 
 /// `s` in pieces no wider than `room` pixels: broken at its spaces (which
 /// are dropped at a break), a word wider than `room` at its letters.
-fn wrap(fonts: &Fonts, s: &[u8], room: u32, scale: u32) -> Vec<Vec<u8>> {
+pub(crate) fn wrap(fonts: &Fonts, s: &[u8], room: u32, scale: u32) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     let mut row: Vec<u8> = Vec::new();
     let mut w = 0;
@@ -702,6 +702,7 @@ mod tests {
             c.commands,
             [
                 "achievement_notices",
+                "ambience_volume",
                 "deflicker",
                 "draw_distance",
                 "enlarge_textures",
@@ -717,8 +718,10 @@ mod tests {
                 "load_state_key",
                 "memory",
                 "minimap_scale",
+                "mod_models",
                 "mod_sounds",
                 "mod_textures",
+                "mods",
                 "pad_log",
                 "pads",
                 "picture_shape",
@@ -729,7 +732,6 @@ mod tests {
                 "rewind_memory",
                 "rewind_seconds",
                 "rewind_to",
-                "rounder_characters",
                 "rule",
                 "rules",
                 "save_state_button",
@@ -747,6 +749,7 @@ mod tests {
                 "state_slot_previous_key",
                 "story",
                 "version",
+                "voice_volume",
                 "vsync"
             ]
         );

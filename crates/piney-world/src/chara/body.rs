@@ -27,20 +27,34 @@ use crate::town::TownLights;
 /// The skeleton every playable and non-playable character file carries.
 pub const TRALL: &str = names::CMP_TRALL;
 
-/// Member `id`'s weapon file and job as `ccAddRequestFileListEquip`
-/// (gcmn 0x005a14b0) finds them for [`Body::equip_weapon`]:
-/// `saveData.spcParam[id]`'s job (+0xd8) and weapon (+0xd0) through
-/// `ccGetJobWeaponParam`, its `ccsname`.
-pub fn weapon_of(
-    t: &piney_battle::tables::Tables,
-    save: &piney_data::save::SaveData,
-    id: i32,
-) -> Option<(String, i16)> {
+/// A weapon somebody holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Weapon {
+    /// The scene file of its models, the table's `ccsname`.
+    pub file: String,
+    /// Whose it is, 0 to 5, and its row in that job's table.
+    pub job: i16,
+    pub row: i16,
+}
+
+impl Weapon {
+    /// The name a mod has for it: its place in the tables
+    /// ([`piney_render::ModelDraw::item`]).
+    fn item(&self) -> String {
+        format!("weapon{}.{}", self.job + 1, self.row)
+    }
+}
+
+/// Member `id`'s weapon as `ccAddRequestFileListEquip` (gcmn 0x005a14b0)
+/// finds it for [`Body::equip_weapon`]: `saveData.spcParam[id]`'s job (+0xd8)
+/// and weapon (+0xd0) through `ccGetJobWeaponParam`.
+pub fn weapon_of(t: &piney_battle::tables::Tables, save: &piney_data::save::SaveData, id: i32) -> Option<Weapon> {
     let id = usize::try_from(id).ok().filter(|&i| i < t.chars.len())?;
     let p = piney_battle::param::SpcParam::from_save(save, id);
-    let w = t.job_weapon(i32::from(p.job), i32::from(p.equipment[4]))?;
-    let name = String::from_utf8(w.ccsname.clone()).ok().filter(|s| !s.is_empty())?;
-    Some((name, p.job))
+    let (job, row) = (p.job, p.equipment[4]);
+    let w = t.job_weapon(i32::from(job), i32::from(row))?;
+    let file = String::from_utf8(w.ccsname.clone()).ok().filter(|s| !s.is_empty())?;
+    Some(Weapon { file, job, row })
 }
 
 /// How a body is drawn ([`Body::draw`]): its transparency and lights, and
@@ -80,6 +94,9 @@ pub struct Attached {
     pub node: u32,
     pub file: Keyed<SceneFile>,
     pub model: u32,
+    /// Not the game's: what a mod may call it by, beside its file
+    /// ([`piney_render::ModelDraw::item`]).
+    pub item: Option<String>,
 }
 
 /// A character's clump and what is hung on it.
@@ -201,11 +218,11 @@ impl Body {
     }
 
     /// `ccObj::SetModel` of `model` from `file` on the node `node`: true
-    /// when both exist.
-    pub fn attach(&mut self, node: &str, file: Keyed<SceneFile>, model: &str) -> bool {
+    /// when both exist. `item` is what it is of the game's tables.
+    pub fn attach(&mut self, node: &str, file: Keyed<SceneFile>, model: &str, item: Option<String>) -> bool {
         let (Some(n), Some(m)) = (self.node(node), file.ccs.find_object(model)) else { return false };
         self.attached.retain(|a| a.node != n);
-        self.attached.push(Attached { node: n, file, model: m });
+        self.attached.push(Attached { node: n, file, model: m, item });
         true
     }
 
@@ -216,21 +233,17 @@ impl Body {
     /// job: job 0's two blades `r` on the right and `l` on the left, job
     /// 3's one model on the left, every other job's on the right. False
     /// when the file cannot be read.
-    pub fn equip_weapon(&mut self, archive: &Arc<Archive>, weapon: &str, job: i16) -> bool {
+    pub fn equip_weapon(&mut self, archive: &Arc<Archive>, weapon: &Weapon) -> bool {
         const L: &str = names::OBJ_T0_L_HAND;
         const R: &str = names::OBJ_T0_R_HAND;
-        let Ok(file) = SceneFile::read(archive, weapon) else { return false };
-        match job {
-            0 => {
-                self.attach(R, file.clone(), &format!("MDL_{weapon}r"));
-                self.attach(L, file, &format!("MDL_{weapon}l"));
-            }
-            3 => {
-                self.attach(L, file, &format!("MDL_{weapon}"));
-            }
-            _ => {
-                self.attach(R, file, &format!("MDL_{weapon}"));
-            }
+        let Ok(file) = SceneFile::read(archive, &weapon.file) else { return false };
+        let hands: &[(&str, &str)] = match weapon.job {
+            0 => &[(R, "r"), (L, "l")],
+            3 => &[(L, "")],
+            _ => &[(R, "")],
+        };
+        for (hand, side) in hands {
+            self.attach(hand, file.clone(), &format!("MDL_{}{side}", weapon.file), Some(weapon.item()));
         }
         true
     }
@@ -343,7 +356,8 @@ impl Body {
             };
             // ChangeTex is the body's clump's: attached models keep theirs.
             let swaps: &[(u32, u32)] = if k.is_some() { &[] } else { &self.tex_swaps };
-            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend, ..Default::default() });
+            let item = k.and_then(|k| self.attached[k].item.as_deref());
+            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend, item, ..Default::default() });
         }
         // The shadow models: the instances', and each attached model's own
         // object's, at the node it rides.

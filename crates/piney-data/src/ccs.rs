@@ -217,6 +217,14 @@ impl Ccs {
         self.by_name.get(name).copied()
     }
 
+    /// Not the game's: another object, for what is read from another file.
+    pub fn add_object(&mut self, name: &str) -> u32 {
+        let index = self.objects.len() as u32;
+        self.objects.push(Object { name: name.to_string(), file: 0 });
+        self.by_name.entry(name.to_string()).or_insert(index);
+        index
+    }
+
     /// The object named `name` (`ccStream::GetChunkAdrsF`), as an id.
     pub fn obj(&self, name: &str) -> Option<ObjId> {
         self.find_object(name).and_then(ObjId::new)

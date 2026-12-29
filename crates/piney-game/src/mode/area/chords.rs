@@ -54,7 +54,7 @@ impl AreaMode {
             heard = heard.without(c.hold | c.press);
         }
         if let Some(button) = self.heard.chords.held().and_then(button) {
-            let hook = Hook::ButtonHeld(ButtonHeld { button, on });
+            let hook = Hook::ButtonHeld(ButtonHeld { button, on, party: self.world.party_members() });
             for a in self.told(&hook) {
                 match a {
                     Action::Offer { press, what } => self.ui.ctrl.offers.push((press, what)),
@@ -71,6 +71,23 @@ impl AreaMode {
         if let Some(q) = self.heard.asked.take()
             && self.ui.use_quick(q)
         {
+            self.world.wait_for_menu();
+        }
+    }
+
+    /// Whether the player could open PERSONAL now.
+    pub(super) fn may_open(&self) -> bool {
+        let plays = self.ui.menu_type() == -1 && self.ui.ctrl.open_req < 0 && !self.world.pg_ride();
+        plays && self.world.may_open_menu()
+    }
+
+    /// The menu a rule has asked for, as soon as the player could open
+    /// PERSONAL.
+    pub(super) fn rules_menu(&mut self) {
+        if self.may_open()
+            && let Some(asked) = self.world.state_mut().rules.take_menu()
+        {
+            self.ui.open_own(asked);
             self.world.wait_for_menu();
         }
     }
@@ -107,7 +124,8 @@ impl AreaMode {
     fn rules_chord(&mut self, c: Chord, on: Option<Row>) -> bool {
         let (Some(hold), Some(press)) = (button(c.hold), button(c.press)) else { return false };
         let (mut taken, mut what, mut ask) = (false, None, true);
-        for a in self.told(&Hook::Chord(hook::Chord { hold, press, on })) {
+        let party = self.world.party_members();
+        for a in self.told(&Hook::Chord(hook::Chord { hold, press, on, party })) {
             match a {
                 Action::Taken => taken = true,
                 Action::Unasked => ask = false,

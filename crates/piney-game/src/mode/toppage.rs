@@ -12,6 +12,8 @@ use piney_desktop::SaveState;
 use piney_event::vm::Vm;
 use piney_input::Pad;
 use piney_render::Frame;
+use piney_rules::hook::Page;
+use piney_toppage::control::{MODE_BBS, MODE_ENTER};
 use piney_toppage::{Request, TopPage};
 
 use crate::mode::desktop::{self, Bridge, HostState, Target};
@@ -103,11 +105,31 @@ impl TopPageMode {
         self.state_mut().map(|s| &mut s.save)
     }
 
-    /// Leave the board: the save and the event task, for the next mode.
+    /// Not the game's: what a rule is told of the screen, as on the desktop
+    /// ([`super::desktop::DesktopMode::screen`]).
+    pub(crate) fn screen(&self) -> (Option<Page>, bool) {
+        let Some(p) = &self.page else { return (None, true) };
+        let mode = p.control().mode;
+        let page = if p.menu().is_open() { Some(Page::System) } else { (mode == MODE_BBS).then_some(Page::Board) };
+        (page, busy(p) || self.st.stream.is_some())
+    }
+
     /// The page, while there is one.
     #[cfg(test)]
     pub(crate) fn page(&self) -> Option<&TopPage> {
         self.page.as_deref()
+    }
+
+    /// The field's menus run beside it, once the rules have had something.
+    #[cfg(test)]
+    pub(crate) fn rules_desk(&self) -> Option<&piney_fieldui::desk::Desk> {
+        self.st.own.desk()
+    }
+
+    /// The START button's menu and the save, once there is the page.
+    #[cfg(test)]
+    pub(crate) fn rules_menus(&mut self) -> Option<(&mut piney_desktop::event::dtmenu::DtMenu, &mut SaveState)> {
+        self.page.as_deref_mut().map(TopPage::rules_menus)
     }
 
     /// Whether the scripts play a stream over the board.
@@ -128,6 +150,7 @@ impl TopPageMode {
         self.vm.as_ref().is_some_and(|v| v.playing().is_some())
     }
 
+    /// Leave the board: the save and the event task, for the next mode.
     pub fn leave(self) -> (SaveState, Option<Vm>) {
         let TopPageMode { page, save, mut vm, .. } = self;
         if let Some(vm) = &mut vm {
@@ -146,6 +169,11 @@ impl TopPageMode {
             tracing::debug!("{line}");
         }
     }
+}
+
+/// Whether the page is still coming, or someone speaks.
+fn busy(p: &TopPage) -> bool {
+    p.control().mode == MODE_ENTER || p.menu().msg.window_status != 0
 }
 
 impl Mode for TopPageMode {
@@ -178,7 +206,12 @@ impl Mode for TopPageMode {
         }
         let frame = match self.st.stream_frame.take() {
             Some(f) => f,
-            None => page.step(pad),
+            None => {
+                let mut frame = page.step(pad);
+                let shows = (page.frame_rate(), busy(page));
+                self.st.rules_menus(page.rules_menus(), pad, shows, &mut frame);
+                frame
+            }
         };
         self.flush();
         frame
@@ -204,6 +237,9 @@ impl Mode for TopPageMode {
             }
         }
         out.append(&mut self.st.events);
+        if let Some(state) = self.state_mut() {
+            crate::mode::heard::cries(&mut state.rules, &mut out);
+        }
         out
     }
 

@@ -28,6 +28,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_input::Pad;
 use piney_render::Frame;
+use piney_rules::hook::Page as Opened;
 
 pub use save::{GcmnData, InitText, MailState, MainMemory, SIGN_TABLES, SaveState, Signs, TownSigns};
 pub use statics::{
@@ -454,6 +455,7 @@ impl Desktop {
             2 if self.data.save_sys.running => self.data.save_task(&self.save),
             _ => {}
         }
+        self.menu.let_rules(!self.is_opening() && self.phase != Phase::Left);
         {
             let names = self.save.names();
             let mut x = MenuCtx {
@@ -546,9 +548,36 @@ impl Desktop {
         self.menu.forbid = on;
     }
 
+    /// Not the game's: the pictures the desktop begins with are still going.
+    pub fn is_opening(&self) -> bool {
+        matches!(self.phase, Phase::Setup | Phase::OpeningStart | Phase::Opening)
+    }
+
+    /// Not the game's: what a rule is told is open.
+    pub fn page(&self) -> Option<Opened> {
+        if self.menu.is_open() {
+            return Some(Opened::System);
+        }
+        let Phase::Mode(icon) = self.phase else { return None };
+        match icon {
+            Icon::World => None,
+            Icon::Mail => Some(Opened::Mailer),
+            Icon::News => Some(Opened::News),
+            Icon::Wallpaper => Some(Opened::Accessory),
+            Icon::Audio => Some(Opened::Audio),
+            Icon::Data => Some(Opened::Data),
+        }
+    }
+
     /// The menu task, for inspection.
     pub fn menu(&self) -> &DtMenu {
         &self.menu
+    }
+
+    /// Not the game's: the menu task and the save, for the rules' menus that the
+    /// runtime runs beside it.
+    pub fn rules_menus(&mut self) -> (&mut DtMenu, &mut SaveState) {
+        (&mut self.menu, &mut self.save)
     }
 
     /// The desktop task's pass (`ccThDesktop` between breaths).

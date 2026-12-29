@@ -1,0 +1,4 @@
+# For Quarantine alone, whose fights are long as they are. What a disc's own
+# folder says goes before what is said for all of them.
+[battle.enemies.all.param]
+max_hp = "125%"

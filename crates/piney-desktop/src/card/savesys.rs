@@ -849,7 +849,10 @@ mod tests {
         hub.attach(Box::new(Quiet));
         let frame = hub.listen(false);
         save_to(&root, Volume::Mut, 2, &SaveData::new());
-        assert_eq!(frame.finish(), vec![piney_events::Event::Saved { slot: 2 }]);
+        assert_eq!(
+            frame.finish().into_iter().map(|r| r.event).collect::<Vec<_>>(),
+            vec![piney_events::Event::Saved { slot: 2 }]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

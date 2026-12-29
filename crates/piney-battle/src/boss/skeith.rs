@@ -644,13 +644,13 @@ fn affect(b: &mut BossBase, s: &mut Skeith, cx: &mut Cx) {
     b.base_affect(cx);
     let t = cx.scene.chars[me].affect.ty;
     if t == 21 && !cx.first() {
+        let hp = cx.boss_hp(4500);
         let ch = &mut cx.scene.chars[me];
-        ch.hp = 4500;
-        ch.max_hp = 4500;
+        (ch.hp, ch.max_hp) = (hp, hp);
     } else if (t == 1 || t == 3) && s.pat_mode == 0 {
         let pp = cx.scene.param(me).map_or(0, |p| p.pp);
         let id = usize::try_from(cx.scene.chars[me].id()).unwrap_or(0);
-        let max = cx.t.bosses.get(id).map_or(0, |r| r.max_pp);
+        let max = cx.boss_max_pp(id);
         if pp >= max >> 1 {
             b.set_pattern_tbl(Tbl::Super);
             let tbl = words(Tbl::Super);

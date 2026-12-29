@@ -2,8 +2,8 @@
 title: piney-apples, the player's launcher
 status: solid
 volumes: all
-covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Rules page: app/rules_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
-worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800
+covers: crates/piney-launcher (piney-apples, its AppImage, its Database page and its Recent tab, its Achievements page: app/achievements_page.rs, its Saves page: app/saves.rs and save_edit.rs, its Mods page: app/mods_page.rs and packs.rs), piney_desktop::card::read_save, rewrite_slot and restore_slot, piney_data::save's typed fields (save/fields.rs), piney_data::home, piney_build::build, piney_build::disc, piney_build::stamp, piney_game::run, piney_game::settings (the settings' table, settings.toml, the flags), piney_game's fullscreen, piney_game::settings::keys (the Keyboard rows), piney-controls as the launcher reads it, the save import (piney_desktop::card::import, import_moves, preview, preview_moves, offered, slots and holds; the launcher's pcsx2.rs and app/import.rs), the build's stamp.txt, the data folder's discs.txt, launcher.toml, playing.lock, building.lock, recent.jsonl and logs/
+worklog: 618, 619, 621, 623, 624, 625, 626, 627, 628, 630, 631, 632, 633, 634, 636, 637, 641, 642, 643, 644, 654, 711, 712, 749, 751, 756, 761, 766, 767, 768, 769, 774, 777, 778, 783, 785, 800, 827, 838, 841
 ---
 
 # piney-apples, the player's launcher
@@ -166,15 +166,22 @@ other.
 
 ```
 # What this build was made with (piney-build); another version remakes it.
-data = 36
+data = 37
 pack = 2
 disc = 1 SLUS_202.67 2598567936 9349383e707e0cad
+made = 1 86ff8d51106efde5
 ```
 
 `data` is `pack::DATA_VERSION`, the port data's format. `pack` is
 `pack::VERSION`, the chunk file's. Each `disc` line is a volume number, a
 boot file, the image's length in bytes and `GCMN.PRG`'s FNV-1a 64 in hex.
-A disc kept from an earlier build keeps its earlier line.
+A disc kept from an earlier build keeps its earlier line. Each `made` line is
+a volume number and the digest of the tables this version makes of its disc
+(`tables::made::MADE`, which `piney-gen gen` writes): tables of another shape
+or with other values make the build another version's with no number raised by
+hand. `PINEY/VERSION` on each disc says the same, as `37 86ff8d51106efde5`. A
+build up to 0.1.18 has neither; the digest is then taken of the tables in it,
+so one that is right stays as it is.
 
 ## The cards
 
@@ -187,7 +194,7 @@ start, the build's `.disc` files and the stamp:
 | disc moved | an image given, not built, and the file is gone or is no longer that volume |
 | needs Infection's disc too | a later volume given, with neither Infection's image nor its build present (the later volumes' data is made with Infection's executable); of Japan's only Vol. 4, which needs Vol. 3's |
 | ready to build | an image given and found, not built |
-| needs rebuild | built, but the stamp is missing or of other formats, or the image given is not the one built |
+| needs rebuild | built, but the stamp is missing, of other formats or of other tables, or the image given is not the one built |
 | ready | built, with a current stamp naming this disc |
 
 A built volume plays from the build whether or not its image is still
@@ -461,7 +468,6 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | --- | --- | --- | --- | --- |
 | `fullscreen` | Display | `true` or `false` | false; true in Game Mode | `--fullscreen`, `--windowed` |
 | `renderer` | Display | 0 classic, 1 modern ([renderers.md](renderers.md)) | 0 | `--renderer classic` or `modern` |
-| `rounder_characters` | Display | `true` or `false`; Modern alone draws them | false | `--rounder-characters` |
 | `render_scale` | Display | 1 to 8 | 1 | `--render-scale N` |
 | `picture_shape` | Display | 0 4:3, 1 stretched, 2 wide ([widescreen.md](widescreen.md)) | 0 | `--picture-shape 4:3`, `stretched` or `wide` |
 | `hud_scale` | Display | 0.5 to 1 by 0.05 | 1 | `--hud-scale N` |
@@ -469,6 +475,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `draw_distance` | Display | 1 to 3 by 0.05 | 1 | `--draw-distance N` |
 | `smooth_far_textures` | Display | `true` or `false` | false | `--smooth-far-textures` |
 | `mod_textures` | Display | `true` or `false` | true | `--no-mod-textures` |
+| `mod_models` | Display | `true` or `false` ([models.md](models.md)) | true | `--no-mod-models` |
 | `enlarge_textures` | Display | 0 off, 1 twice the size, 2 four times | 0 | `--enlarge-textures off`, `2x` or `4x` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
 | `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
@@ -476,6 +483,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `screen_x`, `screen_y` | Display | -48 to 48 by 3, -16 to 16 by 1 | 0 | |
 | `window_width`, `window_height` | (not shown) | 320 to 16384 logical pixels | 960, 720 | `--window-width N`, `--window-height N` |
 | `main_volume`, `se_volume`, `bgm_volume` | Sound | 0 to 256 by 8 (the Sound page's 32 steps) | 256 | |
+| `voice_volume`, `ambience_volume` | Sound | 0 to 256 by 8 ([sound.md](../engine/sound.md#voices-and-ambience-by-volumes-of-their-own)) | 256 | `--voice-volume N`, `--ambience-volume N` |
 | `sound_output` | Sound | 1 stereo, 0 mono | 1 | |
 | `sound` | Sound | 0 classic, 1 modern ([sound.md](../engine/sound.md#modern-sound)) | 0 | `--sound classic` or `modern` |
 | `mod_sounds` | Sound | `true` or `false` ([sounds.md](sounds.md)) | true | `--no-mod-sounds` |
@@ -572,7 +580,7 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`rounder_characters`, `render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `sound`, `mod_sounds`, `achievement_notices`, the four
+`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `draw_distance`, `smooth_far_textures`, `mod_textures`, `mod_models`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no
@@ -630,44 +638,61 @@ The page reads `achievements.json`, and reads it again when the game has written
 it, so it moves while the game runs. A file it cannot read is said in place of the
 count.
 
-## Rules
+## Mods
 
-The **Rules** page (`app/rules_page.rs`, `--page rules`, between Saves and
-Settings) lists every rule the game knows (`piney_rules::all()`), the bundled
-ones first, from its manifest: a row each with its name, its line
-and its switch, then, set in under it, a row per setting of its own: a switch,
-a number between two arrows, or a choice's names side by side, by the widgets of
-the Settings page. Left and Right step it, A goes round, a click sets it. While the
-rule is off its settings are quieter, and can be set all the same. They are the
-`rule.ID = on|off` and
-`rule.ID.SETTING = VALUE` lines of `settings.toml` (`Options::set_rule`,
-`set_rule_setting`, `piney_game::settings::store_rules`), which the game
-reads as it starts ([rules.md](rules.md)); a note says a change takes effect
-the next time a game starts. **Reset to defaults** (shown while any rule is
-set) takes every rule's line out. Like the game's settings the rows wait
-while a game runs. The page replaced the Gameplay rows Dungeons remember
-and Helba's mail had in 0.1.13 and 0.1.14.
+The **Mods** page (`app/mods_page.rs`, `--page mods`, between Saves and
+Settings; `--page rules`, its name up to 0.1.18, is taken too) has every rule the
+game knows and every mod, a card each: its picture or the first letter of its name,
+bright while it is on, its name, version and author, its line, how many settings it has,
+and one switch. To the player a bundled rule is a mod like any. A click on a card, or
+A on the pad, opens the mod's own view; the switch is beside it (Right on the pad).
+There are three parts:
 
-Under **Cheats** are the bundled rules that make the game easier than it was
-made to be (`Manifest::cheat`), or harder: rows like the others. A mod's says "A
-cheat." in its line and stays with its mod.
+- **Yours**, the mods of the player's mods folder ([mods.md](mods.md)), read as the
+  launcher starts, with **Open mods folder** (`piney-apples-data/mods`, made when it is
+  not there), **New mod**, which begins one there and opens its folder
+  ([mods.md](mods.md#a-first-mod)), and **Add PCSX2 texture pack**. A mod that could not be loaded says "Not
+  loaded:" and why in place of its line.
+- **Bundled**, the rules the port brings and **Cut scene models**
+  ([models.md](models.md#cut-scene-models)).
+- **Cheats**, what makes the game easier than it was made to be, or harder
+  (`Manifest::cheat`): **Cheats in PERSONAL** first, the other mod the port brings
+  ([cheats.md](cheats.md)), then the rules. A cheat of a player's own mod stays under Yours, and
+  its own view says that it is one.
 
-Under **Mods** are those of the player's mods folder ([mods.md](mods.md)),
-read as the launcher starts: **Open mods folder**
-(`piney-apples-data/mods`, made when it is not there), then each mod with its
-name, version, author and line over its rules' rows. One that brings textures
-([textures.md](textures.md)), sounds ([sounds.md](sounds.md)) or translations
-([text.md](text.md)) says so in a line of its own. A mod that could not be
-loaded says "Not loaded:" and why in their place.
+A mod's own view has the mod's picture, what it says of itself, what it brings beside
+its rules (textures, models, sounds, tables, files of the disc, a translation), its switch, the way to
+its folder, and its settings, a row each: a switch, a number between two arrows, or a
+choice's names side by side, by the widgets of the Settings page. Left and Right step
+one, A goes round, a click sets it. While the mod is off they are quieter, and can be set
+all the same. A mod of several rules has a row for each, with a switch, over its
+settings. **Reset to defaults** in it (shown while one is set) puts back its settings and
+leaves its switch. **All mods**, or B, goes back to the list, to the card it was opened from.
 
-**Add PCSX2 texture pack** beside it asks for a pack's folder and makes a mod
+The switch of a mod of the folder is two things in one (`Launcher::switch_mod`): the mod's
+own (`piney_mods::switch`, the file `.off`), without which nothing of it is loaded, and
+its rules'. It shows on while the mod is not off and one of its rules is on, or it has
+none. Switched on, it switches its rules on only if none of them was. So that one that is off
+can be shown with its settings, the launcher registers its rules from their manifests alone
+(`piney_mods::load_to_show`); the game never does.
+
+The switches and settings are the `rule.ID = on|off` and `rule.ID.SETTING = VALUE` lines
+of `settings.toml` (`Options::set_rule`, `set_rule_setting`,
+`piney_game::settings::store_rules`), which the game reads as it starts
+([rules.md](rules.md)); a note says a change takes effect the next time a game starts.
+**Reset to defaults** beside it (shown while any rule is set) takes every rule's line
+out. Like the game's settings the switches wait while a game runs.
+
+**Add PCSX2 texture pack** asks for a pack's folder and makes a mod
 of it ([textures.md](textures.md#a-pack-made-for-pcsx2)); a folder dropped on the
 page does the same. The game's process does it (`job::Converting`: game mode with
 `--convert-textures`), with the build of the region shown. How far it is stands
-under the heading, read from its log, and then what it did or why it did not.
+under the heading Yours, read from its log, and then what it did or why it did not.
 Play and the build wait until it is done, and the Library page says so.
 
-![The Rules page: the rules with their switches, and Upgrade hints' three settings under it, going by stats, the pad's focus on Lesser pieces too](../images/launcher/rules.png)
+![The Mods page: a card for each mod with its switch, small quest and map portals under Yours](../images/launcher/mods.png)
+
+![A mod's own view: Upgrade hints with its three settings](../images/launcher/mod.png)
 
 ## Importing PCSX2 saves
 

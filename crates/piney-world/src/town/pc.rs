@@ -524,7 +524,7 @@ pub fn load_model(archive: &Arc<Archive>, files: &mut Files, tables: &Tables, ro
     let mut weapons = Vec::new();
     for (hand, wfile, model) in tables.weapons(ccs_type, i32::from(row.id)) {
         let Ok(w) = file(archive, files, &wfile.to_ascii_lowercase()) else { continue };
-        if body.attach(hand, w, &model) {
+        if body.attach(hand, w, &model, None) {
             weapons.push((hand.to_string(), model));
         }
     }

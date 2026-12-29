@@ -127,7 +127,7 @@ pub fn convergence_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
                     cx.spells.runs[k].elm = convergence_element_generate(cx, k, attr, s.level);
                     return;
                 }
-                let ty = cx.spells.data.skill_type(s.id);
+                let ty = s.look(&cx.spells.data);
                 cx.spells.runs[k].eff_ptr[0] = eff_skill_charge_object(ctrl, cx, t, ty, s.level);
                 cx.raise(Event::Sound3d { se: 63, pos: tpos });
             } else {

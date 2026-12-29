@@ -34,6 +34,14 @@ pub fn set_skill_list_fit(m: &mut MenuCtrl, x: &mut Ctx, pc: usize) -> [i16; SKI
     list
 }
 
+/// Whose skills Skills lists: Kite's, or the member's who leads.
+fn whose(x: &Ctx) -> usize {
+    match x.world.lead {
+        0 => 0,
+        _ => x.world.played().map_or(0, |c| x.member(c.id.into())),
+    }
+}
+
 /// Why Skills would not use a skill.
 pub(crate) enum No {
     /// With this row of its help.
@@ -46,7 +54,7 @@ pub(crate) enum No {
 pub(crate) fn refused(x: &mut Ctx, sel: i16) -> Option<No> {
     let first = x.texts.volume.first();
     let cost = x.texts.items.skill(i32::from(sel)).map_or(0, |p| p.cost);
-    let sp = x.world.player().map_or(0, |p| p.sp);
+    let sp = x.world.played().map_or(0, |p| p.sp);
     if x.world.game.area == 0 {
         Some(No::Help(0))
     } else if i32::from(sp) < cost {
@@ -76,7 +84,8 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             x.req.push(crate::Request::TargetFix(true));
             x.change_target(None);
             m.exception_disp = 1;
-            if x.save.save.u8(PLCOL) == 0 {
+            // Data Drain is Kite's alone.
+            if x.save.save.u8(PLCOL) == 0 || x.world.lead != 0 {
                 m.lists[i].page_num = 5;
             } else {
                 m.lists[i].page_num = 6;
@@ -90,7 +99,8 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             if l.page < 0 {
                 l.page = 0;
             }
-            set_skill_list_fit(m, x, 0);
+            let pc = whose(x);
+            set_skill_list_fit(m, x, pc);
             m.proccess += 1;
         }
         1 => {
@@ -101,7 +111,8 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.kanji_alpha = -24;
                 drain_page_status(m);
             }
-            let list = set_skill_list_fit(m, x, 0);
+            let pc = whose(x);
+            let list = set_skill_list_fit(m, x, pc);
             let cancel = x.pushed_cancel();
             let ok = !cancel && x.pushed_ok();
             if cancel {
@@ -250,7 +261,7 @@ pub fn tab_frame(m: &mut MenuCtrl, x: &Ctx, tag: &[u8], item_page: bool) {
 /// `SkillMenuDisp`.
 pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     let i = m.cur();
-    let who = if m.menu == 72 { chat_member(m, x) } else { x.world.player().cloned() };
+    let who = if m.menu == 72 { chat_member(m, x) } else { x.world.played().cloned() };
     set_type(&mut m.win, 1);
     let c = page_colour(m);
     m.win.set_colour(c);
@@ -294,7 +305,7 @@ pub fn skill_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.reverse_head &= !bit;
         } else {
             m.reverse_head |= bit;
-            if m.menu == 72 && skill != 180 {
+            if m.menu == 72 && p.like != 180 {
                 let pg = m.lists[i].page;
                 if x.world.game.in_battle != 0 || !(pg == 0 || pg == 1 || pg == 4) {
                     m.reverse_head &= !bit;

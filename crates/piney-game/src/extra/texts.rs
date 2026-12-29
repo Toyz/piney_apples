@@ -90,8 +90,17 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
 
 /// The texts for a volume, whose font they are written in.
 pub struct Translated {
-    pub texts: Arc<Texts>,
-    pub volume: Volume,
+    texts: Arc<Texts>,
+    volume: Volume,
+    /// The game's texts by what was said for them, as a window has it. Of two
+    /// that are said alike the first asked about.
+    meant: Mutex<HashMap<String, String>>,
+}
+
+impl Translated {
+    pub fn new(texts: Arc<Texts>, volume: Volume) -> Translated {
+        Translated { texts, volume, meant: Mutex::default() }
+    }
 }
 
 impl Words for Translated {
@@ -113,7 +122,18 @@ impl Words for Translated {
                 tracing::warn!("{}: the game's font has no {}", said.at, String::from_iter(lost));
             }
         }
+        if room != Room::Page {
+            // What there is no room for is not shown.
+            let shown = own.match_indices('\n').nth(most - 1).map_or(&own[..], |(at, _)| &own[..at]);
+            let [shown, text] = [shown, text].map(|t| t.trim_end_matches('\n'));
+            let mut meant = self.meant.lock().unwrap_or_else(PoisonError::into_inner);
+            meant.entry(shown.into()).or_insert_with(|| text.into());
+        }
         Some(own)
+    }
+
+    fn meant(&self, said: &str) -> Option<String> {
+        self.meant.lock().unwrap_or_else(PoisonError::into_inner).get(said).cloned()
     }
 }
 
@@ -214,8 +234,7 @@ impl Words for Gather {
     fn say(&self, place: &Place, room: Room, text: &str) -> Option<String> {
         // A text without a letter needs no other words, and the American
         // discs still hold some of Japan's, which their font cannot draw.
-        let japans = |c| matches!(c, '\u{3041}'..='\u{9fff}');
-        if !text.chars().any(char::is_alphabetic) || self.region == Region::America && text.contains(japans) {
+        if !text.chars().any(char::is_alphabetic) || self.region == Region::America && text.contains(is_japans) {
             return None;
         }
         let place = place.to_string();
@@ -243,6 +262,11 @@ impl Words for Gather {
         }
         None
     }
+}
+
+/// A letter of Japan's.
+pub(super) fn is_japans(c: char) -> bool {
+    matches!(c, '\u{3041}'..='\u{9fff}')
 }
 
 /// The less room of two.
@@ -274,7 +298,7 @@ mod tests {
     }
 
     fn say(t: Texts, volume: Volume, place: &[&'static str], room: Room, text: &str) -> Option<String> {
-        Translated { texts: Arc::new(t), volume }.say(&at(place), room, text)
+        Translated::new(Arc::new(t), volume).say(&at(place), room, text)
     }
 
     /// The closest place wins, whatever order the file has; without one for
@@ -308,6 +332,25 @@ mod tests {
         t.add(Path::new("b.po"), po::read("msgid \"a\"\nmsgstr \"second\"").unwrap());
         assert_eq!(t.len(), 2);
         assert_eq!(say(t, Volume::Inf, &["x"], Room::Line, "a").as_deref(), Some("second"));
+    }
+
+    /// What a line says is found again from what a window shows of it: as many
+    /// lines as it has room for, and none that is empty at the end.
+    #[test]
+    fn what_was_said_is_known() {
+        const FILE: &str = "msgid \"Hi\\nthere\"\nmsgstr \"Salut\\ntoi\\n!\\nencore\"\n\
+            msgid \"Yes\"\nmsgstr \"Ja\"\nmsgid \"Yeah\"\nmsgstr \"Ja\"\n";
+        let t = Translated::new(Arc::new(texts(FILE)), Volume::Inf);
+        for (room, text) in [(Room::Lines(3), "Hi\nthere\n"), (Room::Lines(3), "Hi\nthere")] {
+            t.say(&at(&["event", "1"]), room, text);
+        }
+        for text in ["Yes", "Yeah"] {
+            assert_eq!(t.say(&at(&["world"]), Room::Line, text).as_deref(), Some("Ja"));
+        }
+        assert_eq!(t.meant("Salut\ntoi\n!").as_deref(), Some("Hi\nthere"));
+        assert_eq!(t.meant("Salut\ntoi\n!\nencore"), None);
+        assert_eq!(t.meant("Ja").as_deref(), Some("Yes"));
+        assert_eq!(t.meant("Yes"), None);
     }
 
     /// Each region's font has its own letters: what one lacks is written as
@@ -377,7 +420,11 @@ mod tests {
                 entries[0].text = text.into();
                 let mut texts = Texts::default();
                 texts.add(Path::new("a.po"), entries);
-                let said = Translated { texts: Arc::new(texts), volume: self.volume }.say(place, room, text);
+                let said = Translated::new(Arc::new(texts), self.volume).say(place, room, text);
+                // The tables' texts are read back from what the game draws.
+                if place.0[0] != Step::Name("event") {
+                    assert_eq!(text::read(&sjis::encode(text)).as_deref(), Some(text), "{place}");
+                }
                 assert_eq!(said.as_deref(), Some(text), "{place}");
                 *self.asked.lock().unwrap() += 1;
                 said

@@ -9,6 +9,10 @@
 use piney_data::archive::FileKey;
 use piney_data::field::ee;
 use piney_data::keyed::{Disc, Keyed, Source};
+use std::collections::BTreeMap;
+
+use crate::letters::Text;
+use crate::near::Edge;
 
 /// One frame for the GS.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -64,6 +68,11 @@ pub struct Looks {
     pub fog: [Option<[u8; 3]>; 4],
     /// The textures drawn otherwise.
     pub paints: crate::Paints,
+    /// The models drawn as another: a figure's name ([`crate::Figures`]) by
+    /// the file's, or by the file's and the model's (`cw1hsw00+MDL_cw1hsw00`).
+    pub models: BTreeMap<String, String>,
+    /// The figures drawn beside a model, by the same names.
+    pub beside: BTreeMap<String, Vec<String>>,
 }
 
 /// `ccSystem::SetScreenMode(512, 448, 0)` from `ccSystem::Init`.
@@ -78,9 +87,13 @@ impl Frame {
     /// Whether a command samples the frame before this one as it was left
     /// ([`TexRef::PreviousFrame`]).
     pub fn reads_previous(&self) -> bool {
-        self.cmds.iter().any(
-            |c| matches!(c, Cmd::Prim(p) if p.state.texture.as_ref().is_some_and(|t| t.tex == TexRef::PreviousFrame)),
-        )
+        self.reads(&TexRef::PreviousFrame)
+    }
+
+    /// Whether a command draws `tex` over the screen.
+    pub(crate) fn reads(&self, tex: &TexRef) -> bool {
+        let reads = |p: &Prim| p.state.texture.as_ref().is_some_and(|t| t.tex == *tex);
+        self.cmds.iter().any(|c| matches!(c, Cmd::Prim(p) if reads(p)))
     }
 }
 
@@ -355,6 +368,14 @@ pub enum TexRef {
     /// declares it 512 x 512 and reads past row 447 into the next VRAM; here
     /// it ends at the frame buffer's last row.
     PreviousFrame,
+    /// Not the GS's: a picture of a mod's own, by its name among
+    /// [`Packs`](crate::Packs), counted as `width` x `height` texels whatever
+    /// size it has. Nothing is drawn until it is read, or where there is none.
+    Picture { name: String, width: u16, height: u16 },
+    /// Not the GS's: the picture [`Renderer::keep`](crate::Renderer::keep)
+    /// put aside, [`Frame::width`] x [`Frame::height`] whatever size it is
+    /// drawn at. Nothing is drawn when there is none.
+    Kept,
     /// The whole frame buffer as it is when this command starts drawing,
     /// resampled into a `width` x `height` texture as a context-2 GS strip
     /// draws it (`ccBufferSampling::MakePacket` with a texture of its own,
@@ -418,6 +439,8 @@ pub struct Upload {
     pub pixels: Vec<u8>,
     /// The palette, 16 or 256 entries: a disc texture's, shared.
     pub clut: Option<Keyed<Colours>>,
+    /// Not the game's: which letters it is a picture of.
+    pub text: Text,
 }
 
 impl Upload {
@@ -651,6 +674,8 @@ pub type Mat4 = [[f32; 4]; 4];
 /// `view.divZ` as `ccLayer::Init` sets it (`ccSetStreamDemoThread` sets it
 /// again): see [`ModelDraw::div_z`].
 pub const DIV_Z: f32 = 1000.0;
+/// Not the game's: a [`ModelDraw::div_z`] with which every triangle is cut.
+pub const CUT_ALL: f32 = f32::MAX;
 
 /// VU1 writes a model vertex's XYZ with `ftoi4` after the divide by w
 /// (`docs/engine/render.md`): its GS Z is 16 times `z / w`, on the same
@@ -662,7 +687,8 @@ pub const MODEL_Z_SCALE: f32 = 16.0;
 /// packet pair per mmat, in [`ModelDraw::mmats`] order.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ModelDraw {
-    /// The `DATA.BIN` member (stem) holding the model and its textures.
+    /// The `DATA.BIN` member (stem) holding the model and its textures; empty
+    /// where nothing of the disc's is drawn ([`ModelDraw::alone`]).
     pub file: String,
     /// The MDL_ object in that file.
     pub model: u32,
@@ -707,14 +733,12 @@ pub struct ModelDraw {
     /// file and their weights, blended into the rigid positions
     /// (`piney_data::model::Model::morph`). Empty: none.
     pub morph: Vec<(u32, f32)>,
-    /// VU1 rejects a triangle when any of its vertices falls outside the GS
-    /// primitive space (0..4095 before the offset) or the view's w range;
-    /// the renderer should drop those triangles whole rather than clip them.
+    /// VU1's lit, bone and skin programs draw it: they drop a triangle that
+    /// is not wholly in view ([`ModelDraw::edge`]).
     pub reject_outside: bool,
     /// The view's `divZ` (+0x25c, [`DIV_Z`] unless a stream's task set
-    /// another): the unlit rigid program cuts a triangle that is not wholly
-    /// inside at the near plane when its last vertex is nearer than this,
-    /// and drops it otherwise.
+    /// another), by which the unlit rigid program cuts such a triangle or
+    /// drops it ([`near::Edge::Nearer`](crate::near::Edge::Nearer)).
     pub div_z: f32,
     /// Vertex data the EE rewrote in the model's own packets before this
     /// draw; None: the model as the file has it.
@@ -724,9 +748,30 @@ pub struct ModelDraw {
     /// finer ([`ModelDraw::finest`]). Left out of what the no-cheese walk's
     /// fixtures hash, as any new field of a frame's must be.
     pub finer: Option<u32>,
+    /// Not the game's: the figure ([`crate::Figures`]) this one is drawn as,
+    /// whatever others of its file are: someone of a mod's own.
+    pub shape: Option<String>,
+    /// Not the game's: what a mod may call it by beside its file, the place
+    /// in the game's tables of what a character holds (`weapon1.82`).
+    pub item: Option<String>,
 }
 
 impl ModelDraw {
+    /// What becomes of a triangle of it that is not wholly in view.
+    pub fn edge(&self) -> Edge {
+        match self.div_z {
+            _ if self.reject_outside => Edge::Drop,
+            CUT_ALL => Edge::Cut,
+            div_z => Edge::Nearer(div_z),
+        }
+    }
+
+    /// The figure that is drawn by itself, and for no model of the game's:
+    /// what stands about of a mod's own.
+    pub fn alone(&self) -> Option<&str> {
+        self.shape.as_deref().filter(|_| self.file.is_empty())
+    }
+
     /// The model for a renderer that need not save triangles: the full one
     /// where the game drew its light copy. A copy the EE wrote over stays, as
     /// what it wrote is that one's.
@@ -762,7 +807,9 @@ pub struct VertexEdits {
     /// the frame buffer as [`TexRef::FrameBuffer`] says, copied when the
     /// model's command starts drawing (the game's
     /// `ccLayer::MakePacketDrawBuffTrans` copy into the texture the water
-    /// was given).
+    /// was given). A mod's own picture is laid whole over the part of its
+    /// texture the mesh has; until it is read, or where there is none, the
+    /// model is drawn as it is.
     pub tex: Option<TexRef>,
 }
 

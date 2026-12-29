@@ -29,6 +29,7 @@ use piney_data::store::Table;
 
 mod console;
 mod loading;
+mod screen;
 mod settings;
 mod state;
 mod title;
@@ -117,10 +118,19 @@ pub struct Session {
     /// Not the game's: the rules' switches and settings ([`Mode::set_rules`]),
     /// handed to the stage's save state every frame.
     rules: piney_rules::Config,
+    /// Not the game's: the player's controls ([`Mode::set_hands`]), kept in
+    /// no state: what the rules have the buttons shown as is told of them
+    /// each frame.
+    hands: piney_rules::sign::Hands,
+    /// Not the game's: what the rules have switched and set themselves, for
+    /// the program to keep ([`Session::take_rule_lines`]).
+    rule_lines: Vec<String>,
     /// Not the game's: how the rules want the frames drawn, and the stage
     /// and rules it was asked for ([`piney_rules::hook::Draw`]).
     looks: piney_render::Looks,
     looks_asked: Option<(piney_rules::hook::Stage, piney_rules::Config)>,
+    /// Not the game's: the mods were read again since the last frame.
+    replaced: bool,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
     /// every frame from power-on. A town's `ccInitRand` draws the walking
     /// PCs' generator that many times, so each arrival has its own PCs.
@@ -145,6 +155,9 @@ pub struct Session {
     last_shown: Option<Frame>,
     /// `fontSys` and the volume's two pause texts, made at the first pause.
     pause_font: Option<(piney_desktop::draw::sprite::Sprite, [Vec<u8>; 2])>,
+    /// Not the game's: what the rules' drawings are made with outside The
+    /// World, read at the first.
+    paper: Option<piney_fieldui::overlay::Paper>,
     /// Not the game's: whoever listens to what happens in play
     /// (piney-events), told at each frame's end.
     listeners: piney_events::Events,
@@ -311,8 +324,11 @@ impl Session {
             hud: crate::mode::Hud::default(),
             wide: false,
             rules: piney_rules::Config::default(),
+            hands: Default::default(),
+            rule_lines: Vec::new(),
             looks: piney_render::Looks::default(),
             looks_asked: None,
+            replaced: false,
             sys_frames: 0,
             logos_played: 0,
             settings_path: None,
@@ -323,6 +339,7 @@ impl Session {
             game_fade: Default::default(),
             last_shown: None,
             pause_font: None,
+            paper: None,
             listeners,
         }
     }
@@ -384,7 +401,7 @@ impl Session {
 
     /// The frame's events (those the session held, then `raised`) told to
     /// whoever listens, with the save the stage holds.
-    fn tell(&mut self, raised: &[piney_events::Event]) {
+    fn tell(&mut self, raised: &[piney_events::Raised]) {
         let Session { listeners, stage, env: ModeEnv { volume, .. }, sys_frames, .. } = self;
         let stage: &Stage = stage;
         let save = move || match stage {
@@ -406,15 +423,10 @@ impl Session {
         piney_rules::happened::HOOKS.into_iter().any(|k| rules.listening(k))
     }
 
-    /// What was `raised` in a frame of The World told to the rules, in the
-    /// order it was.
-    fn tell_rules(&mut self, raised: &[piney_events::Event]) {
-        let volume = self.env.volume;
-        let Stage::Area(a) = &mut self.stage else { return };
-        let at = a.world().rules_place();
-        let state = a.world_mut().state_mut();
-        for hook in raised.iter().filter_map(|e| piney_rules::happened::hook(e, at)) {
-            state.rules.tell(volume, &hook, &mut state.save);
+    /// What was `raised` in a frame of The World told to the rules.
+    fn tell_rules(&mut self, raised: &[piney_events::Raised]) {
+        if let Stage::Area(a) = &mut self.stage {
+            a.world_mut().rules_happened(raised);
         }
     }
 
@@ -649,10 +661,7 @@ impl Session {
             }
             Stage::Area(a) => {
                 let frame = a.step(pad);
-                if self.god {
-                    a.revive_party();
-                    a.heal_party();
-                }
+                a.world_mut().keep_well(self.god);
                 let events = a.take_events();
                 change = self.world_events(events);
                 frame
@@ -691,6 +700,7 @@ impl Session {
         // unseen: a door's ChangeBlock has already put Kite in the next
         // block, the church's nave).
         let mut frame = frame;
+        self.rules_screen(&mut frame);
         if self.leaving.is_none() {
             self.wide = matches!(&self.stage, Stage::Area(a) if a.own_frame());
         }
@@ -746,6 +756,10 @@ impl Mode for Session {
         self.rules.clone_from(config);
     }
 
+    fn set_hands(&mut self, hands: &piney_rules::sign::Hands) {
+        self.hands.clone_from(hands);
+    }
+
     fn looks(&self) -> piney_render::Looks {
         self.looks.clone()
     }
@@ -766,6 +780,7 @@ impl Mode for Session {
         let raised = listening.finish();
         self.tell(&raised);
         self.tell_rules(&raised);
+        self.rules_set();
         frame
     }
 

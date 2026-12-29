@@ -10,7 +10,10 @@
 use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
 use piney_data::volume::Region;
+use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::eef::{add, from_int, sub};
+use piney_rules::hook::Carried;
+use piney_rules::menu::{Menu, Page, Swap};
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
@@ -25,6 +28,8 @@ use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
 use piney_desktop::draw::kanji::slots::push_slot;
 
+/// `TradeMenu`'s number.
+pub const TRADE: i16 = 48;
 /// `presentMenuHelp`'s lines of a member's use of what it got.
 const EQUIPPED: u32 = 4;
 const USED: u32 = 5;
@@ -109,12 +114,15 @@ impl MenuTail for Tail {
 }
 
 /// Where a trader's offers are.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 enum Offers {
     /// 16 entries at a save offset (`spcTradeList`, `npcTradeList`).
     Save(i64),
     /// A trading PC's three trades: its row of `tpcTradeList`.
     Tpc(usize),
+    /// Not the game's: a rule's own trades, what each gives and the three it
+    /// wants.
+    Own(Vec<[Item; 4]>),
     /// A character of neither kind: the game reads the list from a stale
     /// register; the port offers nothing.
     #[default]
@@ -122,7 +130,7 @@ enum Offers {
 }
 
 /// `cmndTargetPrev` as the pages read it.
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default)]
 struct Trader {
     handle: u32,
     types: u32,
@@ -133,8 +141,37 @@ struct Trader {
 
 impl Trader {
     fn trading(&self) -> bool {
-        matches!(self.offers, Offers::Tpc(_))
+        matches!(self.offers, Offers::Tpc(_) | Offers::Own(_))
     }
+
+    fn own(&self) -> bool {
+        matches!(self.offers, Offers::Own(_))
+    }
+
+    /// A rule's, whose menu the page is up for.
+    fn of_rule(m: &MenuCtrl, x: &Ctx, menu: &Menu) -> Trader {
+        let swaps = if let Page::Trade(swaps) = &menu.page { &swaps[..] } else { &[] };
+        let name = if menu.speech.speaker.is_empty() {
+            talk::prev_base(m, x).map(|b| b.name).unwrap_or_default()
+        } else {
+            own_line(x.texts.volume, &menu.speech.speaker)
+        };
+        let offers = Offers::Own(swaps.iter().map(|s| own_trade(x, s)).collect());
+        Trader { name, offers, ..Trader::default() }
+    }
+}
+
+/// A rule's trade as a trading PC's is written; none where the disc does not
+/// have something of it, or it is a key item, which the pages leave out.
+fn own_trade(x: &Ctx, swap: &Swap) -> [Item; 4] {
+    let item = |c: &Carried| {
+        x.texts.items.item(c.cat, c.id)?;
+        let it = Item { id: c.id as i16, cat: c.cat as i8, num: c.count.clamp(1, 99) as i8 };
+        listed(it).then_some(it)
+    };
+    let all: Option<Vec<Item>> = std::iter::once(&swap.gives).chain(&swap.wants).map(item).collect();
+    let all = all.unwrap_or_default();
+    std::array::from_fn(|k| all.get(k).copied().unwrap_or(Item::NONE))
 }
 
 /// The trader's row of `npcTradeList` and `npcTradeRateTbl`.
@@ -163,6 +200,9 @@ fn npc_list(x: &Ctx, id: i32) -> i64 {
 
 /// `cmndTargetPrev`, `None` when there is none.
 fn trader(m: &MenuCtrl, x: &Ctx) -> Option<Trader> {
+    if let Some(menu) = m.own_page(TRADE) {
+        return Some(Trader::of_rule(m, x, menu));
+    }
     let prev = x.target_prev.as_ref()?;
     let base = talk::prev_base(m, x).unwrap_or_default();
     let (types, id) = (base.types, i32::from(base.id));
@@ -194,19 +234,27 @@ fn tpc_item(x: &Ctx, row: usize, k: i32, slot: i32) -> Item {
     it.map_or(Item::NONE, |i| Item { id: i.id, cat: i.category, num: i.num })
 }
 
+/// The same of a rule's.
+fn own_item(all: &[[Item; 4]], k: i32, slot: i32) -> Item {
+    let at = |k: i32| usize::try_from(k).ok();
+    at(k).and_then(|k| all.get(k)?.get(at(slot)?)).copied().unwrap_or(Item::NONE)
+}
+
 /// The trader's offer `k` (a trading PC's: what trade `k` gives).
 fn offer(x: &Ctx, t: &Trader, k: i32) -> Item {
-    match t.offers {
+    match &t.offers {
         Offers::Save(at) => save_item_at(x, at + 4 * i64::from(k)),
-        Offers::Tpc(row) => tpc_item(x, row, k, 0),
+        Offers::Tpc(row) => tpc_item(x, *row, k, 0),
+        Offers::Own(all) => own_item(all, k, 0),
         Offers::None => Item::NONE,
     }
 }
 
 /// What a trading PC's trade `k` wants, `w` 0-2.
 fn wanted(x: &Ctx, t: &Trader, k: i32, w: i32) -> Item {
-    match t.offers {
-        Offers::Tpc(row) => tpc_item(x, row, k, 1 + w),
+    match &t.offers {
+        Offers::Tpc(row) => tpc_item(x, *row, k, 1 + w),
+        Offers::Own(all) => own_item(all, k, 1 + w),
         _ => Item::NONE,
     }
 }
@@ -227,7 +275,7 @@ fn offer_slots(x: &Ctx, t: &Trader) -> ([i16; 16], i32) {
     let mut out = [-1i16; 16];
     let mut n = 0usize;
     for k in 0..16 {
-        let take = if t.trading() {
+        let take = if let Offers::Tpc(_) = t.offers {
             k < 3 && listed(offer(x, t, k)) && trade_open(x, t.id, k)
         } else {
             listed(offer(x, t, k))
@@ -443,8 +491,10 @@ fn leave(m: &mut MenuCtrl, x: &mut Ctx, sub: bool) -> Flow {
     m.bg_status = 3;
     m.lists[i].index = 0;
     m.exception_disp = 0;
-    let prev = x.target_prev.clone();
-    x.change_target(prev.as_ref());
+    if m.own_page(TRADE).is_none() {
+        let prev = x.target_prev.clone();
+        x.change_target(prev.as_ref());
+    }
     if m.mode == 1 && m.still == 1 {
         x.req.push(Request::WakeAll);
         crate::disp::disp(m, x);
@@ -572,8 +622,33 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
             return Flow::Done;
         }
     }
-    item_help(m, x, it);
+    if t.own() {
+        own_help(m, x, t, slot_at(slots, m.talk.temp[4]))
+    } else {
+        item_help(m, x, it)
+    }
     Flow::Done
+}
+
+/// What trade `k` of a rule's asks for, a line each under the item's name:
+/// a trading PC has said it before, in Talk.
+fn own_help(m: &mut MenuCtrl, x: &Ctx, t: &Trader, k: i32) {
+    let it = offer(x, t, k);
+    let wants: Vec<Vec<u8>> = (0..3)
+        .map(|w| wanted(x, t, k, w))
+        .filter(|&w| listed(w))
+        .map(|w| {
+            let mut s = x.texts.items.item_name(w.cat.into(), w.id.into());
+            s.extend(own_line(x.texts.volume, &format!(" x{}", w.num)));
+            s
+        })
+        .collect();
+    if wants.is_empty() {
+        return item_help(m, x, it);
+    }
+    let name = x.texts.items.item_name(it.cat.into(), it.id.into());
+    let names = x.save.names();
+    m.msg.disp_msg(0x100, Some(&name), std::array::from_fn(|k| wants.get(k).map(Vec::as_slice)), &names);
 }
 
 /// `TradeSubMenu` (gcmn 0x0054f4b0, menu 49).
@@ -844,11 +919,19 @@ fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
     bitem::add_item(&mut x.save.save, &order, 0, d[0] >> 16, d[0] & 0xffff, n[0]);
     crate::items::got(d[0] >> 16, d[0] & 0xffff, n[0], piney_events::Source::Trade);
     x.se(SE_TRADE);
-    add_trade_count(x, t.types, t.id);
-    talk::affect(x, t.handle, 0);
-    // The trade off the trader's list.
     let k = slot_at(slots, n[4]);
-    if t.types & 4 != 0 {
+    if !t.own() {
+        add_trade_count(x, t.types, t.id);
+        talk::affect(x, t.handle, 0);
+    }
+    // The trade off the trader's list.
+    if t.own() {
+        if let Some(Page::Trade(swaps)) = m.own_page(TRADE).map(|menu| &menu.page)
+            && let Some(swap) = usize::try_from(k).ok().and_then(|k| swaps.get(k))
+        {
+            crate::menus::own::dealt(m, x, &swap.value);
+        }
+    } else if t.types & 4 != 0 {
         del_trade_list(x, spc_list(x, t.id) + 4 * i64::from(k));
     } else if t.types & 0x0200_0018 != 0 {
         if !t.trading() {
@@ -1205,8 +1288,8 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             push_slot(x.texts.volume, &mut buf, &items.item_name(cat, id));
             let c = if m.exception_disp != 1 { 0 } else { 7 };
-            let rgb = names.colour(x, (cat, id), c);
-            (m.setting[1].rgb, m.item_icon.rgb, m.font.rgb) = (rgb, rgb, rgb);
+            let shown = names.shown(x, (cat, id), c);
+            (m.setting[1].rgb, m.item_icon.rgb, m.font.rgb) = (shown.rgb, shown.rgb, shown.rgb);
             m.setting[1].set_alpha(a);
             m.setting[1].dx = 52.0;
             m.setting[1].dy = y;
@@ -1214,7 +1297,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.item_icon.set_alpha(a);
             m.item_icon.dx = 36.0;
             m.item_icon.dy = sub(y, up);
-            m.item_icon.make_packet(items.item_icon(cat));
+            shown.beside(m, x, items.item_icon(cat));
             m.font.set_alpha(a);
             m.font.dx = 174.0;
             m.font.dy = from_int(144 + row * 20);
@@ -1245,8 +1328,8 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             let (cat, id) = (i32::from(it.cat), i32::from(it.id));
             push_slot(x.texts.volume, &mut buf, &items.item_name(cat, id));
             let c = if m.exception_disp != 2 { 0 } else { 7 };
-            let rgb = names.colour(x, (cat, id), c);
-            (m.setting[2].rgb, m.item_icon.rgb, m.font.rgb) = (rgb, rgb, rgb);
+            let shown = names.shown(x, (cat, id), c);
+            (m.setting[2].rgb, m.item_icon.rgb, m.font.rgb) = (shown.rgb, shown.rgb, shown.rgb);
             m.setting[2].set_alpha(a);
             m.setting[2].dx = 306.0;
             m.setting[2].dy = y;
@@ -1254,7 +1337,7 @@ pub fn trade_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.item_icon.set_alpha(a);
             m.item_icon.dx = 290.0;
             m.item_icon.dy = sub(y, up);
-            m.item_icon.make_packet(items.item_icon(cat));
+            shown.beside(m, x, items.item_icon(cat));
             m.font.set_alpha(a);
             m.font.dx = 428.0;
             m.font.dy = from_int(144 + row * 20);

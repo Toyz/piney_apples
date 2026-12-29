@@ -1,0 +1,17 @@
+api = 1
+name = "Guardian"
+version = "1.0"
+author = "piney apples"
+about = "The statue on a dungeon's last floor is guarded: a foe of the mod's own before it, which has to fall first, and what it leaves."
+
+[[rule]]
+id = "guardian"
+name = "Guardian"
+about = "a large foe stands before a dungeon's statue, which stays shut until it falls"
+script = "guardian.lua"
+
+[[rule.setting]]
+name = "stronger"
+label = "How much stronger"
+help = "the most levels it is above the dungeon's"
+number = { default = 5, from = 1, to = 30, step = 1 }

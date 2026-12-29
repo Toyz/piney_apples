@@ -51,13 +51,15 @@ pub struct Foe {
     /// A boss's own state (`ccBoss` and its class), whose `Affect` an
     /// affect on it runs ([`AffectFunc::Boss`]).
     pub boss: Option<Box<crate::boss::Boss>>,
+    /// Not the game's: what a rule has made of it.
+    pub own: Option<Box<crate::enemy::own::Own>>,
 }
 
 impl Foe {
     /// A fresh foe from its row, as `SetBaseParam` and the spawn leave it:
     /// `real` the row's stats, no buffs, an empty gauge.
     pub fn new(row: FoeRow) -> Foe {
-        Foe { param: ParamAt::Own(Param { real: row.elm, ..Param::default() }), row, boss: None }
+        Foe { param: ParamAt::Own(Param { real: row.elm, ..Param::default() }), row, boss: None, own: None }
     }
 
     /// Its block when it holds one: its own, or one lent to it
@@ -295,6 +297,13 @@ impl Char {
     /// Something else with a base (a trap's `ccCharBaseParam`).
     pub fn other(base: Base, real: Elm) -> Char {
         Char::with_body(Body::Other { base, real })
+    }
+
+    /// The name the player sees of anyone but a member of the party, in the
+    /// disc's letters: its table's, or the one a rule has given a foe.
+    pub fn shown_name(&self) -> Vec<u8> {
+        let own = self.foe_state().and_then(|f| f.own.as_ref()?.name.as_deref());
+        own.or(self.base().label).map(piney_data::tables::sjis::encode).unwrap_or_default()
     }
 
     pub fn base(&self) -> &Base {

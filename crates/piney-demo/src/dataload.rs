@@ -49,7 +49,7 @@ pub const SE_DONE: i32 = 74;
 pub const QUIET_MESSAGES: [u32; 8] = [19, 20, 21, 22, 32, 33, 36, 37];
 /// `TimeAlphaCurDraw`'s cells of `TEX_xgtcur00` (wu, wv, w, h): the
 /// question's small cursor (mode 1) and the lists' big one (mode 0);
-/// `DispButton`'s button.
+/// `DispButton`'s arrow.
 pub const CURSOR_SMALL: (i32, i32, i32, i32) = (0, 0, 13, 10);
 pub const CURSOR_BIG: (i32, i32, i32, i32) = (208, 0, 14, 11);
 pub const BUTTON: (i32, i32, i32, i32) = (448, 0, 16, 16);
@@ -406,8 +406,8 @@ impl DataControl {
         self.cur_sprite(d).colour[3] = 0x80;
     }
 
-    /// `DispButton(dx, dy)` (0x00401990): the button to acknowledge a
-    /// message, pulsing about its centre.
+    /// `DispButton(dx, dy)` (0x00401990): the arrow under a message to
+    /// acknowledge, pulsing about its centre.
     pub fn disp_button(&mut self, d: &mut Draw, bx: i32, by: i32) {
         let (c, half, full) = if d.frame_rate == 2 { (d.count % 24, 12.0, 24.0) } else { (d.count % 48, 24.0, 48.0) };
         let mut c = from_int(c as i32);

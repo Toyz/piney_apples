@@ -13,9 +13,10 @@ use std::io::Read;
 use flate2::read::GzDecoder;
 use piney_data::archive::{Archive, MemberAt, SECTOR, gzip_name, renamed};
 use piney_data::iso::Iso;
+use piney_data::volume::Volume;
 use piney_data::{Error, Result};
 
-use crate::table::{Def, Entry, Version};
+use crate::table::{Def, Entry, Version, count};
 
 /// One file of a stream, as read.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -98,6 +99,35 @@ pub fn read_in(iso: &mut Iso, path: &str, def: &Def, e: &Entry) -> Result<Member
         return Err(Error::Format(format!("{path}+0x{offset:x}: {name}, the table says {want}")));
     }
     Ok(Member { entry: e.clone(), path: path.to_string(), offset, raw, fname: name })
+}
+
+/// Not the game's: the file `name` of whichever stream reads it, inflated, or
+/// its first `most` bytes: a scene's frames are 50 MB and more.
+pub fn by_name(iso: &mut Iso, volume: Volume, name: &str, most: Option<usize>) -> Result<Vec<u8>> {
+    let versions = [Version::Japanese, Version::English];
+    let all = versions.into_iter().flat_map(|v| (0..count(volume)).filter_map(move |n| Def::read(volume, n, v).ok()));
+    let mut why = Error::NotFound(format!("no file {name}"));
+    for def in all {
+        let Some(e) = def.entries.iter().find(|e| e.name == name) else { continue };
+        match start_of(iso, &def, e, most) {
+            Ok(bytes) => return Ok(bytes),
+            Err(e) => why = e,
+        }
+    }
+    Err(why)
+}
+
+fn start_of(iso: &mut Iso, def: &Def, e: &Entry, most: Option<usize>) -> Result<Vec<u8>> {
+    let bad = |what: &dyn std::fmt::Display| Error::Format(format!("{}: {what}", e.name));
+    let archive = iso.find(def.archive().ok_or_else(|| bad(&"its archive is not on this disc"))?)?;
+    let size = e.size.max(0) as usize;
+    let raw = iso.read_at(&archive, def.offset(e), most.map_or(size, |m| m.min(size)))?;
+    let mut bytes = Vec::new();
+    match GzDecoder::new(&raw[..]).take(most.map_or(u64::MAX, |m| m as u64)).read_to_end(&mut bytes) {
+        // Read in part, it ends where its bytes do.
+        Err(e) if most.is_none() || bytes.is_empty() => Err(bad(&e)),
+        _ => Ok(bytes),
+    }
 }
 
 /// Not the game's: the records of an archive no stream table lists

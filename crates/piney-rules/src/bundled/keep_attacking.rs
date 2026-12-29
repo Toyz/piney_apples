@@ -58,12 +58,12 @@ fn go(state: &mut State, on: bool) {
 }
 
 fn foe(b: &ActionButton) -> bool {
-    b.target.is_some_and(|t| matches!(t.at, Target::Foe { .. }))
+    b.target.as_ref().is_some_and(|t| matches!(t.at, Target::Foe { .. }))
 }
 
 /// A blow can start, and the player has not asked for one.
 fn next_blow(b: &ActionButton) -> bool {
-    foe(b) && b.target.is_some_and(|t| t.in_reach) && !b.busy && !b.pushed
+    foe(b) && b.target.as_ref().is_some_and(|t| t.in_reach) && !b.busy && !b.pushed
 }
 
 /// A press on a foe starts it with the game's own blow, the next one ends it
@@ -89,7 +89,7 @@ mod tests {
     use crate::hook::{Aim, ObjectKind};
     use crate::{Book, Config, Volume};
 
-    const FOE: Target = Target::Foe { boss: false, row: 3 };
+    const FOE: Target = Target::Foe { boss: false, row: 3, rule: None, who: None };
     const NEAR: ActionButton = ActionButton {
         pushed: false,
         held: true,
@@ -109,7 +109,7 @@ mod tests {
         book.configure(&config);
         assert_eq!(book.listening(HookKind::ActionButton), lines.contains(&"on"), "off by default");
         let mut save = piney_data::save::SaveData::new();
-        let mut said = |b: &ActionButton| match book.hook(Volume::Inf, &Hook::ActionButton(*b), &mut save)[..] {
+        let mut said = |b: &ActionButton| match book.hook(Volume::Inf, &Hook::ActionButton(b.clone()), &mut save)[..] {
             [] => None,
             [Action::Push(p)] => Some(p),
             ref a => panic!("{a:?}"),
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn held_the_blows_follow_each_other() {
         let busy = ActionButton { busy: true, ..NEAR };
-        assert_eq!(says(&["on"], &[PRESS, busy, NEAR, busy, LET_GO]), [None, None, Some(true), None, None]);
+        assert_eq!(says(&["on"], &[PRESS, busy.clone(), NEAR, busy, LET_GO]), [None, None, Some(true), None, None]);
         assert_eq!(says(&[], &[PRESS, NEAR]), [None, None]);
         let far = ActionButton { target: Some(Aim { at: FOE, in_reach: false }), ..NEAR };
         let chest = Target::Object { kind: ObjectKind::Box, row: 0, trap: None };

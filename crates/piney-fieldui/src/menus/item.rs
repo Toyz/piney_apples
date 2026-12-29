@@ -456,15 +456,15 @@ pub fn item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
                 s.set_alpha(m.kanji_alpha);
             }
         }
-        let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), own.unwrap_or(c));
+        let shown = names.shown(x, (i32::from(it.cat), i32::from(it.id)), own.unwrap_or(c));
         for s in [&mut m.setting[kanji], &mut m.item_icon, &mut m.font] {
-            s.rgb = rgb;
+            s.rgb = shown.rgb;
         }
         let y = (row + (kanji as i32) * 8) * 20 + 112;
         m.item_icon.dx = 51.0;
         m.item_icon.dy = from_int(y - crate::menus::shop::icon_up(x.texts.volume));
         let icon = x.texts.items.item_icon(i32::from(it.cat));
-        m.item_icon.make_packet(icon);
+        shown.beside(m, x, icon);
         m.setting[kanji].dx = 67.0;
         m.setting[kanji].dy = from_int(y);
         m.setting[kanji].make_packet(row);

@@ -351,7 +351,7 @@ fn save_state_to(dir: &Path, volume: Volume, file: i32, state: &piney_desktop::S
 }
 
 /// The desktop's whole save state.
-fn desktop_state(s: &mut Session) -> piney_desktop::SaveState {
+pub(super) fn desktop_state(s: &mut Session) -> piney_desktop::SaveState {
     let Stage::Desktop(d) = &mut s.stage else { panic!("not on the desktop: {}", Mode::title(s)) };
     d.save_state_mut().expect("the desktop's state").clone()
 }

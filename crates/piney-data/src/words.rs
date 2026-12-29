@@ -28,6 +28,11 @@ pub trait Words: Send + Sync {
     /// leaves the game's. The answer is written as the tables are: every
     /// character one `tables::sjis::encode` knows.
     fn say(&self, place: &Place, room: Room, text: &str) -> Option<String>;
+
+    /// The game's text that [`Words::say`] has answered with `said`.
+    fn meant(&self, _said: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The words in use, by volume.
@@ -44,11 +49,42 @@ pub fn of(v: Volume) -> Option<Arc<dyn Words>> {
     WORDS.lock().unwrap()[v].clone()
 }
 
+/// A text of volume `v` as its disc has it, whatever words are in use.
+pub fn on_the_disc(v: Volume, said: String) -> String {
+    of(v).and_then(|words| words.meant(&said)).unwrap_or(said)
+}
+
+/// What a recording of a line is named after (docs/port/voices.md): the
+/// CRC-32 of the words, behind the speaker's name and a line of its own
+/// where someone is named.
+pub fn line_sum(speaker: Option<&str>, text: &str) -> u32 {
+    let named = speaker.map(|name| format!("{name}\n{text}"));
+    crate::sound::sum(named.as_deref().unwrap_or(text).as_bytes())
+}
+
 /// One step on the way to a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Name(&'static str),
     Row(usize),
+}
+
+impl fmt::Display for Step {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Step::Name(name) => f.write_str(name),
+            Step::Row(row) => write!(f, "{row}"),
+        }
+    }
+}
+
+impl Step {
+    pub(crate) fn is(self, key: &str) -> bool {
+        match self {
+            Step::Name(name) => name == key,
+            Step::Row(row) => row.to_string() == key,
+        }
+    }
 }
 
 /// Where a text is: the group's name, then the fields and rows down to it
@@ -62,10 +98,7 @@ impl fmt::Display for Place {
             if i > 0 {
                 f.write_str(".")?;
             }
-            match step {
-                Step::Name(name) => f.write_str(name)?,
-                Step::Row(row) => write!(f, "{row}")?,
-            }
+            write!(f, "{step}")?;
         }
         Ok(())
     }

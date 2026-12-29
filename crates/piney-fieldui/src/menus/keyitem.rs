@@ -509,7 +509,7 @@ pub fn important_item_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.reverse_head = if grey { m.reverse_head | bit } else { m.reverse_head & !bit };
         }
         let c = if grey { 0 } else { 7 };
-        let rgb = names.colour(x, (i32::from(it.cat), i32::from(it.id)), c);
+        let rgb = names.shown(x, (i32::from(it.cat), i32::from(it.id)), c).rgb;
         (m.setting[kanji].rgb, m.font.rgb) = (rgb, rgb);
         m.setting[kanji].set_alpha(m.kanji_alpha);
         m.font.set_alpha(m.kanji_alpha);

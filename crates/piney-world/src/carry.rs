@@ -77,6 +77,17 @@ pub struct Carry {
     /// rules' `Arrived` hook; None from leaving The World on.
     #[serde(default)]
     pub rule_place: Option<piney_rules::hook::Place>,
+    /// Not the game's: whether that place has been left since, an event's
+    /// scenes elsewhere counted: to come back to it is an arrival too.
+    #[serde(default)]
+    pub rule_away: bool,
+    /// Not the game's: the rules' music and sounds that are heard.
+    #[serde(default)]
+    pub sounds_told: piney_rules::sound::Told,
+    /// Not the game's: the character under the pad ([`crate::world::World::set_lead`]),
+    /// 0 Kite, for the next room or floor.
+    #[serde(default)]
+    pub lead: i32,
 }
 
 /// `g_entryList`: what `ccThEntryCtrlDelete` (gcmn 0x00431d10) left of the
@@ -245,6 +256,9 @@ impl Carry {
             entry_list: EntryList::default(),
             rule_room: None,
             rule_place: None,
+            rule_away: false,
+            sounds_told: Default::default(),
+            lead: 0,
         }
     }
 

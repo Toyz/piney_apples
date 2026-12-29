@@ -7,9 +7,12 @@ use std::io::{BufRead, BufReader, Seek};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use piney_data::keyed::SharedSync;
+use piney_data::model::Model;
 use piney_data::texture;
 
 use crate::assets::{Image, Stand};
+use crate::{MmatDraw, ModelDraw, VertexEdits, Wrap};
 
 /// The largest side a picture may have, which every device takes.
 const SIDE: u32 = 8192;
@@ -64,8 +67,31 @@ pub(super) fn made(stand: &Stand, image: &Image) -> Option<Image> {
     }
 }
 
-/// How many threads make them.
-const MAKERS: usize = 3;
+/// `m`, a draw of `model`, with a picture of a mod's own whole on each of its
+/// meshes, where a texture has the mesh in a part of it.
+pub(super) fn laid(m: &ModelDraw, model: &Model) -> Option<ModelDraw> {
+    let edits = m.edits.as_ref()?;
+    let mut st = Vec::new();
+    for (n, mesh) in (0..).zip(&model.mmats) {
+        let ends = |k: usize| {
+            let along = || mesh.uvs.iter().map(move |uv| uv[k]);
+            Some((along().min()?, along().max()?))
+        };
+        let (Some(u), Some(v)) = (ends(0), ends(1)) else { continue };
+        // 256 is all of a texture's width or height.
+        let whole = |at: u16, (from, to): (u16, u16)| (u32::from(at - from) * 256 / u32::from(to - from).max(1)) as u16;
+        st.extend((0..).zip(&mesh.uvs).map(|(k, uv)| (n, k, [whole(uv[0], u), whole(uv[1], v)])));
+    }
+    let edits = Some(SharedSync::new(VertexEdits { st, ..VertexEdits::clone(edits) }));
+    let mmats =
+        m.mmats.iter().map(|d| MmatDraw { wrap: Wrap::Clamp, uv_row: [0; 2], uv_half: [false; 2], ..*d }).collect();
+    Some(ModelDraw { edits, mmats, ..m.clone() })
+}
+
+/// How many threads make them, and how many the letters of its text, which
+/// are not to wait behind an area's hundreds of textures.
+pub(super) const MAKERS: usize = 3;
+pub(super) const OF_TEXT: usize = 2;
 
 type Made = (Stand, Image);
 
@@ -77,10 +103,10 @@ pub(super) struct Makers {
 }
 
 impl Makers {
-    pub fn new() -> Makers {
+    pub fn new(threads: usize) -> Makers {
         let ((ask, asked), (back, done)) = (channel::<Made>(), channel());
         let asked = Arc::new(Mutex::new(asked));
-        for _ in 0..MAKERS {
+        for _ in 0..threads {
             let (asked, back) = (Arc::clone(&asked), back.clone());
             std::thread::spawn(move || {
                 loop {

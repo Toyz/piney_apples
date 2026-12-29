@@ -1545,13 +1545,13 @@ pub(super) fn affect(b: &mut BossBase, x: &mut Fidchell, cx: &mut Cx) {
     b.base_affect(cx);
     let t = cx.scene.chars[me].affect.ty;
     if t == 21 {
+        let hp = cx.boss_hp(EPITAPH_HP);
         let ch = &mut cx.scene.chars[me];
-        ch.hp = EPITAPH_HP;
-        ch.max_hp = EPITAPH_HP;
+        (ch.hp, ch.max_hp) = (hp, hp);
     } else if (t == 1 || t == 3) && x.pat_mode == 0 {
         let pp = cx.scene.param(me).map_or(0, |p| p.pp);
         let id = usize::try_from(cx.scene.chars[me].id()).unwrap_or(0);
-        let max = cx.t.bosses.get(id).map_or(0, |r| r.max_pp);
+        let max = cx.boss_max_pp(id);
         if pp >= max >> 1 {
             b.pat_tbl = Tbl::Super;
             b.pat_index = 0;

@@ -2,6 +2,8 @@
 # everything extracted from them. None of it belongs in the repository.
 /originals
 /work
+# A mod's version of a file of the disc is the game's: only its patch (.bps) is ours.
+/mods/**/*.ccs
 
 # Build output and scratch.
 /site

@@ -1,0 +1,11 @@
+api = 1
+name = "Scarecrow"
+version = "1.0"
+author = "piney apples"
+about = "Someone in some of the fields who asks riddles and pays for the answers: a mod's own person with a model of their own, made in Blender, none of it the game's."
+
+[[rule]]
+id = "scarecrow"
+name = "Scarecrow"
+about = "a scarecrow in one field of four asks riddles, and pays for the answers"
+script = "scarecrow.lua"

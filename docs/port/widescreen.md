@@ -48,7 +48,7 @@ renderers size their buffers from `Frame::width`, so neither knows of it.
   not change: a thing in the middle is as large as at 4:3, and more is seen
   beside it. VU1 drops an unlit triangle with a corner outside its space,
   which would leave holes past the 512 columns; on a wide picture it is cut
-  at the near plane instead (`div_z`).
+  at the near plane instead (`CUT_ALL` for its `div_z`).
 - **A sprite** moves right by the margin. One without a depth test that runs
   from column 0 to 512 covers the picture (a fade, a dim, the letterbox
   bars), and is stretched to the new width.

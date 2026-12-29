@@ -681,6 +681,7 @@ impl piney_rules::Rule for PenPal {
             title: title.into(),
             from: "Helba".into(),
             photo: 17,
+            picture: None,
             lines: vec![String::new(), "A line.".into()],
             replies,
         };

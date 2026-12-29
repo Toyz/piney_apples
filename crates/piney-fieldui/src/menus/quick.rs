@@ -170,6 +170,6 @@ pub(crate) fn at_hand(x: &mut Ctx, what: &Note) -> bool {
             let sp = x.world.player().map_or(0, |p| p.sp);
             i32::from(sp) >= cost && skill_place(x, *n).is_some()
         }
-        Note::Text(_) => true,
+        Note::Text(_) | Note::Pictured { .. } => true,
     }
 }

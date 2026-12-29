@@ -1,0 +1,20 @@
+api = 1
+name = "Desk card"
+version = "1.0"
+author = "piney apples"
+about = "How far Kite has come, on the desktop: a mod can draw there, on the title and on The World's title page too."
+
+[[rule]]
+id = "desk_card"
+name = "Desk card"
+about = "Kite's level, his way to the next and his gold on the bare desktop"
+script = "card.lua"
+
+[[rule.setting]]
+name = "corner"
+label = "Where"
+help = "The corner of the desktop it is in."
+choice = [
+    { name = "lower", label = "Lower right" },
+    { name = "upper", label = "Upper right" },
+]

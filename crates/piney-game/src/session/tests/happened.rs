@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex, Once};
 
 use piney_events::{Event as Raised, Frame as At, Observer, View};
-use piney_rules::hook::{Foe, FoeDrained, FoeMet, Hook, HookKind, ItemGot, Place, Source};
+use piney_rules::hook::{Foe, FoeDrained, FoeFelled, FoeMet, Hook, HookKind, ItemGot, Place, ProtectBroken, Source};
 use piney_rules::{Action, Config, Cx, Manifest, Rule, State, happened};
 
 use super::*;
@@ -49,6 +49,25 @@ impl Observer for Heard {
     }
 }
 
+/// The hook without the party and the foe's place, which no event has.
+fn bare(mut hook: Hook) -> Hook {
+    match &mut hook {
+        Hook::FightBegan(h) => h.party.clear(),
+        Hook::FightEnded(h) => h.party.clear(),
+        Hook::MemberFell(h) => {
+            h.party.clear();
+            h.by.iter_mut().for_each(|f| f.pos = None);
+        }
+        Hook::MemberRevived(h) => h.party.clear(),
+        Hook::FoeMet(FoeMet { foe, .. })
+        | Hook::FoeFelled(FoeFelled { foe, .. })
+        | Hook::ProtectBroken(ProtectBroken { foe, .. })
+        | Hook::FoeDrained(FoeDrained { foe, .. }) => assert!(foe.pos.take().is_some(), "{foe:?}"),
+        _ => {}
+    }
+    hook
+}
+
 fn diary(s: &Session) -> Option<Vec<Hook>> {
     let Stage::Area(a) = &s.stage else { return None };
     a.world().state().rules.state(DIARY).map(State::saved)
@@ -87,8 +106,9 @@ fn a_rule_is_told_what_the_journal_hears() {
 
     let at = told.iter().find_map(|h| if let Hook::FoeMet(FoeMet { at, .. }) = h { Some(*at) } else { None });
     let Some(Some(at @ Place::Field { .. })) = at else { panic!("no foe met in the field: {told:?}") };
-    let raised: Vec<Hook> = heard.0.lock().unwrap().iter().filter_map(|e| happened::hook(e, Some(at))).collect();
-    assert_eq!(told, raised);
+    let raised =
+        heard.0.lock().unwrap().iter().filter_map(|e| happened::hook(e, Some(at), &[], None)).collect::<Vec<_>>();
+    assert_eq!(told.iter().cloned().map(bare).collect::<Vec<_>>(), raised);
 
     let kinds: Vec<HookKind> = told.iter().map(Hook::kind).collect();
     let first = |k| kinds.iter().position(|&x| x == k);

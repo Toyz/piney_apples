@@ -122,6 +122,7 @@ pub fn mail(region: Region) -> MailText {
         title: region.pick("Old Worlds", "古い世界").into(),
         from: region.pick("Helba", "ヘルバ").into(),
         photo: HELBA_PHOTO,
+        picture: None,
         lines: region.pick(LINES, LINES_JP).iter().map(|l| l.to_string()).collect(),
         replies: Vec::new(),
     }

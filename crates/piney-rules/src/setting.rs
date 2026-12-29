@@ -36,7 +36,7 @@ impl std::fmt::Display for Value {
 }
 
 /// One of a rule's own settings: its name in a settings line, its label and
-/// line of help on the Rules page, and what it takes.
+/// line of help on the Mods page, and what it takes.
 #[derive(Debug)]
 pub struct Setting {
     pub name: &'static str,

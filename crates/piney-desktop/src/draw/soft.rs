@@ -525,6 +525,8 @@ impl Canvas {
 
     fn prim(&mut self, p: &Prim, uploads: &HashMap<u32, Image>, assets: &mut Assets) {
         let img = p.state.texture.as_ref().and_then(|t| match &t.tex {
+            // A renderer's own, which the desktop has no use for.
+            TexRef::Kept | TexRef::Picture { .. } => None,
             TexRef::Upload(id) => uploads.get(id).cloned().map(Rc::new),
             TexRef::Ccs { file, texture, clut } => assets.image(file, *texture, *clut),
             &TexRef::FrameBuffer { x, y, width, height } => Some(Rc::new(self.region(x, y, width, height))),

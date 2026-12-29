@@ -325,6 +325,6 @@ mod tests {
         s.add_skill(3, 2);
         s.add_skill(3, 40);
         let learned = |skill| piney_events::Event::LearnedSkill { member: 3, skill };
-        assert_eq!(frame.finish(), vec![learned(2), learned(40)]);
+        assert_eq!(frame.finish().into_iter().map(|r| r.event).collect::<Vec<_>>(), vec![learned(2), learned(40)]);
     }
 }

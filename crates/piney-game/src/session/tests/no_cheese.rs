@@ -127,19 +127,19 @@ pub(super) fn in_field(s: &Session, n: u32) -> bool {
     }
 }
 
-/// The world of a field or dungeon.
+/// The world of the place the session is in.
 pub(super) fn world_mut(s: &mut Session) -> &mut piney_world::world::World {
     let title = Mode::title(s);
     match &mut s.stage {
-        Stage::Area(a) if !a.in_town() => a.world_mut(),
-        _ => panic!("not in a field or dungeon: {title}"),
+        Stage::Area(a) => a.world_mut(),
+        _ => panic!("not in The World: {title}"),
     }
 }
 
 pub(super) fn world(s: &Session) -> &piney_world::world::World {
     match &s.stage {
-        Stage::Area(a) if !a.in_town() => a.world(),
-        _ => panic!("not in a field or dungeon: {}", Mode::title(s)),
+        Stage::Area(a) => a.world(),
+        _ => panic!("not in The World: {}", Mode::title(s)),
     }
 }
 
@@ -197,7 +197,12 @@ fn targets(s: &Session) -> Option<Targets> {
 /// The frame as the fixtures hash it: its `Debug` text, without the fields a
 /// renderer was given since that are not the game's.
 fn drawn(frame: &piney_render::Frame) -> String {
-    format!("{frame:?}").replace(", finer: None", "")
+    let text =
+        format!("{frame:?}").replace(", finer: None", "").replace(", shape: None", "").replace(", text: Text", "");
+    // The last field of a model, which a weapon has.
+    let mut parts = text.split(", item: ");
+    let first = parts.next().unwrap_or_default().to_string();
+    parts.fold(first, |all, part| all + part.find(" }").map_or(part, |end| &part[end..]))
 }
 
 /// A frame driver: the pad still, every event routed to the sound from
@@ -231,7 +236,9 @@ impl Drive {
     pub fn step(&mut self, s: &mut Session) {
         self.pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
         let frame = s.step(&self.pad);
-        let events = s.take_events();
+        let mut events = s.take_events();
+        // The recording of a line, asked for whether a mod has one or not.
+        events.retain(|e| !matches!(e, Event::Brought(piney_sound::brought::Order::Voice { .. })));
         let h = &mut self.hundred;
         h.update(Mode::title(s).as_bytes());
         h.update(format!("{events:?}").as_bytes());
@@ -726,6 +733,11 @@ fn the_memory_survives_a_save_and_a_load() {
 /// The game's state written to a state file and loaded into a new run
 /// (`crate::extra::states`): the session that comes out of it.
 pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Session {
+    through_a_state_into(iso, s, name, crate::extra::states::tests::archive_of(iso))
+}
+
+/// [`through_a_state_file`] into a run that has `archive`.
+pub(super) fn through_a_state_into(iso: &Path, s: Session, name: &str, archive: Arc<Archive>) -> Session {
     use crate::extra::states::{file, tests as st};
     let mut r = st::Run::new(Box::new(s), None);
     r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
@@ -734,7 +746,6 @@ pub(super) fn through_a_state_file(iso: &Path, s: Session, name: &str) -> Sessio
     let path = st::state_dir().join(format!("{name}.state"));
     file::save(&path, &snap, &here).unwrap();
     drop(r);
-    let archive = st::archive_of(iso);
     let mut fresh = st::Run::new(st::mode(iso, &archive, "game", false), None);
     fresh.restore(file::load(&path, &here, st::into(archive.clone(), iso)).unwrap());
     let s = fresh.mode.session().expect("a session");

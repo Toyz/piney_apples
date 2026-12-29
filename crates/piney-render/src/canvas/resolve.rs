@@ -2,11 +2,13 @@
 //! draws with, the frame-buffer copies they ask for, and in what order.
 //! What is left to a renderer is the shapes: its vertices.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use piney_data::model::Model;
 
+use super::figures::Dressed;
 use super::pixel::{Carried, Params, PipeKey, fog_word};
 use super::textures::{TexKey, Textures, sampler_index, smooth_sampler};
 use crate::assets::File;
@@ -53,7 +55,7 @@ pub struct Draw<'a> {
 /// What a draw's vertices are made from.
 pub enum Shape<'a> {
     /// `size`: its texture's, which its texel coordinates count.
-    Prim { prim: &'a Prim, size: Option<(u32, u32)> },
+    Prim { prim: Cow<'a, Prim>, size: Option<(u32, u32)> },
     /// A mesh of `model.model` in `file`, which holds it.
     Mmat { file: Arc<File>, model: &'a ModelDraw, mmat: &'a MmatDraw },
 }
@@ -196,13 +198,16 @@ pub(super) struct Resolver<'c> {
 }
 
 impl Resolver<'_> {
-    pub fn steps<'a>(&mut self, frame: &'a Frame) -> Vec<Step<'a, Draw<'a>>> {
+    pub fn steps<'a>(&mut self, frame: &'a Frame, dressed: &'a Dressed) -> Vec<Step<'a, Draw<'a>>> {
         let mut steps = Vec::with_capacity(frame.cmds.len());
-        for cmd in &frame.cmds {
+        for (i, cmd) in frame.cmds.iter().enumerate() {
             match cmd {
                 Cmd::Prim(p) => self.prim(p, &mut steps),
                 Cmd::Shadow(sh) => steps.push(Step::Shadow(sh)),
-                Cmd::Model(m) => self.model(m, &mut steps),
+                Cmd::Model(m) => match dressed.get(&i) {
+                    Some(models) => models.iter().for_each(|m| self.model(m, &mut steps)),
+                    None => self.model(m, &mut steps),
+                },
             }
         }
         steps
@@ -218,18 +223,34 @@ impl Resolver<'_> {
 
     fn prim<'a>(&mut self, p: &'a Prim, steps: &mut Vec<Step<'a, Draw<'a>>>) {
         let texture = p.state.texture.as_ref();
+        if texture.is_some_and(|t| t.tex == TexRef::Kept) && !self.textures.keeps() {
+            return;
+        }
+        if let Some(TexRef::Picture { name, .. }) = texture.map(|t| &t.tex)
+            && !self.textures.own_picture(self.gpu, self.assets, name)
+        {
+            return;
+        }
         let key = texture.and_then(|ts| match &ts.tex {
             TexRef::Ccs { file, texture, clut } => {
                 Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
             }
             TexRef::Upload(id) => self.uploads.get(id).cloned(),
             TexRef::PreviousFrame => Some(TexKey::Previous),
+            TexRef::Kept => Some(TexKey::Kept),
+            TexRef::Picture { name, .. } => Some(TexKey::Picture(name.clone())),
             copied => self.copy(copied, steps),
         });
+        let (key, p) = match key.as_ref().and_then(|k| self.larger_text(k, p)) {
+            Some((larger, p)) => (Some(larger), Cow::Owned(p)),
+            None => (key, Cow::Borrowed(p)),
+        };
+        let texture = p.state.texture.as_ref();
         let size = match (&key, texture.map(|ts| &ts.tex)) {
             (_, Some(&TexRef::ScaledFrame { width, height } | &TexRef::SampledFrame { width, height })) => {
                 Some((u32::from(width).max(1), u32::from(height).max(1)))
             }
+            (_, Some(&TexRef::Picture { width, height, .. })) => Some((width.max(1).into(), height.max(1).into())),
             (Some(key), _) => self.texture_size(key),
             (None, _) => None,
         };
@@ -243,7 +264,7 @@ impl Resolver<'_> {
         if let (Some(t), Some(size)) = (texture.filter(|t| !matches!(t.wrap, Wrap::Region { .. })), size)
             && let Some(doubled) = tex.as_ref().and_then(|k| self.textures.doubled(k))
         {
-            let part = part(p, size);
+            let part = part(&p, size);
             // A picture's smaller levels are read from further round, and
             // would bring the opposite edge in.
             sampler = smooth_sampler(if part.is_some() { Wrap::Clamp } else { t.wrap });
@@ -265,15 +286,26 @@ impl Resolver<'_> {
         let mut pipe = PipeKey { blend: p.state.blend, test: p.state.depth.test, write: p.state.depth.write };
         let fb_only = fb_only(&mut pipe, p.state.alpha_test);
         let call = Call { pipe, tex, sampler, fix: p.state.blend.map_or(0, |b| b.fix), scissor: p.state.scissor };
-        let shape = Shape::Prim { prim: p, size };
         let carried = Carried { params, fog: fog_word(fog), region };
+        let shape = Shape::Prim { prim: p, size };
         steps.push(Step::Draw(Draw { call, carried, fb_only, shape }));
+    }
+
+    /// The lines of `p`'s text larger, if that is what `key` is, and `p` with
+    /// its texels counted from the first of their rows.
+    fn larger_text(&self, key: &TexKey, p: &Prim) -> Option<(TexKey, Prim)> {
+        let rows = p.verts.iter().map(|v| v.v);
+        let (first, last) = rows.fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
+        let (larger, rows) = self.textures.lines(key, first, last)?;
+        let mut p = p.clone();
+        p.verts.iter_mut().for_each(|v| v.v -= rows.start as f32);
+        Some((larger, p))
     }
 
     fn texture_size(&mut self, key: &TexKey) -> Option<(u32, u32)> {
         match key {
             TexKey::Copy(n) => self.copies.get(*n).map(|c| (c.width, c.height)),
-            TexKey::Previous => Some(self.size),
+            TexKey::Previous | TexKey::Kept => Some(self.size),
             _ => self.textures.size(self.gpu, self.assets, key),
         }
     }
@@ -295,6 +327,7 @@ impl Resolver<'_> {
             TexRef::Ccs { file, texture, clut } => {
                 Some(TexKey::Ccs { file: file.clone(), texture: *texture, clut: *clut })
             }
+            TexRef::Picture { name, .. } => Some(TexKey::Picture(name.clone())),
             _ => None,
         });
         for d in &m.mmats {

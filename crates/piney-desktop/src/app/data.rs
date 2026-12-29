@@ -823,8 +823,8 @@ impl Data {
         m.colour[3] = 0x80;
     }
 
-    /// `DispButton(x, y)` (0x00410430): the button to acknowledge a
-    /// message, pulsing about its centre.
+    /// `DispButton(x, y)` (0x00410430): the arrow under a message to
+    /// acknowledge, pulsing about its centre.
     fn disp_button(&mut self, x: &mut MailCtx, bx: i32, by: i32) {
         let (c, half, full) = if x.frame_rate == 2 { (x.count % 24, 12.0, 24.0) } else { (x.count % 48, 24.0, 48.0) };
         let mut c = from_int(c as i32);

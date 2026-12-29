@@ -8,8 +8,10 @@
 pub mod area;
 pub mod desktop;
 pub mod gameover;
+pub(crate) mod heard;
 pub mod launcher;
 pub mod loose;
+mod rules_menus;
 pub mod start;
 pub mod toppage;
 pub mod world;
@@ -17,6 +19,7 @@ pub mod world;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
+use piney_data::sound::voice::Choice;
 use piney_input::{Buttons, Pad};
 use piney_render::Assets;
 use piney_render::{Blend, Cmd, DrawState, Frame, Prim, PrimKind, Rgba, TexRef, TexState, Vertex};
@@ -42,17 +45,10 @@ pub fn display_offset(save: &piney_data::save::SaveData) -> Event {
     Event::DisplayOffset { x: i32::from(save.i16(offset::SCREEN_X)), y: i32::from(save.i16(offset::SCREEN_Y)) }
 }
 
-/// What the sound driver reads of the save for a voice request: the
-/// Voiceover option ([`voice_english`]), Parody Mode, and `talkNum` by
-/// `charTbl` row (0-17 in `ccSaveData`, 18-20 in the extension).
+/// What the sound driver reads of the save for a voice request.
 pub fn voice_options(state: &piney_desktop::SaveState) -> Event {
-    let save = &state.save;
-    let talk_num = std::array::from_fn(|id| save.u8(piney_data::save::by_id::talk_num(id)) as i8);
-    Event::VoiceOptions {
-        english: voice_english(save, state.voice),
-        parody: save.u8(piney_data::save::offset::PARODY_FLAG) != 0,
-        talk_num,
-    }
+    let Choice { english, parody, talk_num } = heard::voice_choice(state);
+    Event::VoiceOptions { english, parody, talk_num }
 }
 
 /// `ccSndEvRequest(cmd, p0, p1, p2)` (0x0017de80), the event instruction
@@ -198,6 +194,8 @@ pub enum Event {
     },
     /// `ccSndSQLoad(context)`: a mode's sequence bank.
     SqLoad(piney_sound::SqContext),
+    /// Not the game's: what the mods want heard (docs/port/music.md).
+    Brought(piney_sound::brought::Order),
     /// `ccSndBgmCtrl()`: the loaded bank's music for the area
     /// (`crate::sound::Audio::bgm_ctrl`).
     BgmCtrl(piney_sound::BgmWorld),
@@ -355,6 +353,10 @@ pub trait Mode {
     /// Not the game's: the rules' switches and settings
     /// (docs/port/rules.md), handed to the game every frame.
     fn set_rules(&mut self, _config: &piney_rules::Config) {}
+
+    /// Not the game's: the player's controls, for the rules that show a
+    /// button as its key (docs/port/buttons.md).
+    fn set_hands(&mut self, _hands: &piney_rules::sign::Hands) {}
 
     /// Not the game's: how the rules want its frames drawn (the `Draw`
     /// hook), for the GS ([`piney_render::Renderer::set_looks`]).

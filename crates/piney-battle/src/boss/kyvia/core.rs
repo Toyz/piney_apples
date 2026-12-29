@@ -207,13 +207,15 @@ fn set_core_base_param(cx: &mut Cx, x: &mut Core, me: usize, lv: i16, attr: i32)
     }
     set_base_param(cx, me, row);
     if lv != 5 && x.row_hp != 0 {
+        let of_row = cx.t.bosses.get(row).map_or(0, |r| r.max_hp);
+        let hp = cx.boss_hp(of_row.wrapping_add(x.row_hp));
         let ch = &mut cx.scene.chars[me];
-        ch.max_hp = ch.max_hp.wrapping_add(x.row_hp);
-        ch.hp = ch.max_hp;
+        (ch.hp, ch.max_hp) = (hp, hp);
     }
     if lv == 5
         && let Some(hp) = x.row15_hp
     {
+        let hp = cx.boss_hp(hp);
         let ch = &mut cx.scene.chars[me];
         ch.max_hp = hp;
         ch.hp = hp;

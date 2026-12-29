@@ -1,0 +1,17 @@
+api = 1
+name = "Supplies"
+version = "1.0"
+author = "piney apples"
+about = "A row in PERSONAL that sells drinks and scrolls outside the towns: a mod's own menus."
+
+[[rule]]
+id = "supplies"
+name = "Supplies"
+about = "PERSONAL has a row that sells drinks and scrolls outside the towns, dearer than the shops do"
+script = "supplies.lua"
+
+[[rule.setting]]
+name = "dearer"
+label = "Dearer by"
+help = "than in a shop, in per cent"
+number = { default = 50, from = 0, to = 400, step = 10 }

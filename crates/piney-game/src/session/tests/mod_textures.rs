@@ -1,7 +1,8 @@
 //! What is drawn in the textures' place (docs/port/textures.md), on frames
 //! of the game: its own textures exported and brought back as a mod's make
 //! its picture again, others are seen all over, and without them nothing is
-//! left of them; and its own enlarged. `PINEY_SHOTS=DIR` keeps the pictures.
+//! left of them; and its own enlarged. The same for its letters.
+//! `PINEY_SHOTS=DIR` keeps the pictures.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,7 +13,11 @@ use piney_data::ccs::Ccs;
 use piney_data::texture;
 use piney_render::{Packs, Pictures, Renderer, enlarged};
 
+use super::own_menus::{push, up};
+use super::quick_slots::{down, plays, until};
+use super::ride::new_game_in_field;
 use super::smooth::frame_of;
+use super::*;
 use crate::extra::export;
 use crate::render::Kind;
 
@@ -24,8 +29,8 @@ struct Folders {
 }
 
 impl Folders {
-    fn new() -> Folders {
-        let dir = std::env::temp_dir().join(format!("piney-mod-textures-{}", std::process::id()));
+    fn new(of: &str) -> Folders {
+        let dir = std::env::temp_dir().join(format!("piney-mod-{of}-{}", std::process::id()));
         let (own, green) = (dir.join("own"), dir.join("green"));
         std::fs::create_dir_all(&own).unwrap();
         std::fs::create_dir_all(&green).unwrap();
@@ -104,7 +109,7 @@ fn the_games_own_textures_brought_back_make_its_picture() {
     for (name, off, others) in [("dungeon", 1.5, 0.15), ("carmina-gadelica", 3.5, 0.01)] {
         let Some((archive, overlay, frame)) = frame_of(name, 10) else { return };
         let folders = folders.get_or_insert_with(|| {
-            let new = Folders::new();
+            let new = Folders::new("textures");
             let done = export::archive(&archive, &new.own).unwrap();
             assert!(done.written > 4000 && done.kept == 0, "{done}");
             new.paint();
@@ -232,4 +237,136 @@ fn an_enlarged_texture_is_close_to_the_real_one() {
     }
     println!("{} textures: straight {was:.2} dB, enlarged {is:.2} dB", all.len());
     assert!(all.len() > 40 && is > was + 1.0, "{} textures: {was} dB, {is} dB", all.len());
+}
+
+/// A frame of `disc` with PERSONAL up, which has both sizes of letters: its
+/// rows and the line that helps.
+fn personal(disc: &str) -> Option<(Session, piney_render::Frame)> {
+    let (mut s, _) = new_game_in_field(disc)?;
+    let mut pad = Pad::default();
+    until(&mut s, &mut pad, "not in play", plays);
+    push(&mut s, &mut pad, Buttons::TRIANGLE);
+    until(&mut s, &mut pad, "no PERSONAL", |s| up(s, piney_fieldui::ctrl::MENU_PERSONAL_FIELD));
+    down(&mut s, &mut pad, Buttons::NONE, 30);
+    let f = s.step(&pad);
+    Some((s, f))
+}
+
+/// Where `frame` has a line of text, left, top, right and bottom, and how high
+/// its letters' cells are.
+fn lines(frame: &piney_render::Frame) -> Vec<([f32; 4], u16)> {
+    let high = |id: u32| Some(frame.uploads.iter().find(|u| u.id == id)?.text.0.as_ref()?.cell.1);
+    let lines = frame.cmds.iter().filter_map(|c| {
+        let piney_render::Cmd::Prim(p) = c else { return None };
+        let piney_render::TexRef::Upload(id) = p.state.texture.as_ref()?.tex else { return None };
+        let [a, b] = p.verts[..] else { return None };
+        Some(([a.x, a.y, b.x, b.y].map(|n| n.max(0.0)), high(id)?))
+    });
+    lines.collect()
+}
+
+/// Both sizes of letters on both regions' discs: the game's own sheets brought
+/// back write its text again, and painted green they write every line in green
+/// and change nothing beside the lines. Enlarged it is the same text.
+#[test]
+fn the_text_is_written_with_a_mods_letters() {
+    for disc in ["infection", "outbreak", "infection-jp", "quarantine-jp"] {
+        let Some((s, frame)) = personal(disc) else { continue };
+        let folders = Folders::new(&format!("letters-{disc}"));
+        let fonts = piney_desktop::assets::read_fonts(volume_of(&s.env.iso), &s.env.archive).unwrap();
+        let done = export::letters(&fonts, &folders.own).unwrap();
+        assert!(done.written >= 4 && done.kept == 0, "{done}");
+        folders.paint();
+        // And sheets with nothing on them.
+        let blank = folders.dir.join("blank");
+        std::fs::create_dir_all(&blank).unwrap();
+        for (name, sheet) in fonts.sheets() {
+            let (w, h) = (u32::from(sheet.width), u32::from(sheet.height));
+            let clear = piney_data::png::encode(w, h, &vec![0; (w * h * 4) as usize]);
+            std::fs::write(blank.join(format!("{name}.png")), clear).unwrap();
+        }
+        let lines = lines(&frame);
+        assert!([16, 20].iter().all(|high| lines.iter().any(|l| l.1 == *high)), "{disc}: {lines:?}");
+        for kind in [Kind::Classic, Kind::Modern] {
+            let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
+            let gs = gs.as_mut();
+            let name = format!("letters-{disc}");
+            // At twice the size, as the font's lines are 448 / 384 as high here.
+            gs.set_scale(2);
+            let (game, _) = shot(gs, &frame, Pictures::default());
+            let (own, _) = shot(gs, &frame, of(&folders.own));
+            let (green, _) = shot(gs, &frame, of(&folders.green));
+            let (none, _) = shot(gs, &frame, of(&blank));
+            let doubled = Pictures { doublings: 1, ..Pictures::default() };
+            let (large, _) = shot(gs, &frame, doubled.clone());
+            keep(gs, &name, kind, &[("game", &game), ("own", &own), ("green", &green)]);
+            let (w, h) = gs.target_size();
+            let (w, h) = (w as usize, h as usize);
+            let texel = |of: &[u8], x: usize, y: usize| {
+                let at = (y * w + x) * 4;
+                [of[at], of[at + 1], of[at + 2]]
+            };
+            let on = |at: &[f32; 4]| at.map(|n| (n * 2.0) as usize);
+            for (at, _) in &lines {
+                let [left, top, right, bottom] = on(at);
+                let places = (top..bottom.min(h)).flat_map(|y| (left..right.min(w)).map(move |x| (x, y)));
+                // The map's name lies under the shade of a menu.
+                let is_green = |&(x, y): &(usize, usize)| {
+                    let [r, g, b] = texel(&green, x, y);
+                    g > r.max(b).saturating_add(15)
+                };
+                let n = places.clone().filter(is_green).count();
+                assert!(n > 80, "{name}, {kind:?}: {n} green pixels in the line at {at:?}");
+                let off = |of: &[u8]| {
+                    let off = |(x, y)| {
+                        let (a, b) = (texel(&game, x, y), texel(of, x, y));
+                        a.iter().zip(b).map(|(a, b)| u32::from(a.abs_diff(b))).sum::<u32>()
+                    };
+                    f64::from(places.clone().map(off).sum::<u32>()) / (3 * places.clone().count()) as f64
+                };
+                let (own, large, none) = (off(&own), off(&large), off(&none));
+                println!("{name}, {kind:?}, {at:?}: {own:.1}, {large:.1} and {none:.1} off");
+                // The game draws a small line of n texels in n - 1 pixels. Read
+                // unfiltered each is a texel and the last is left out; read
+                // smoothly the line's end comes a pixel to the left.
+                let near = none * 0.7;
+                assert!(own < near && large < near, "{name}, {kind:?}: {own}, {large}, {none}");
+            }
+            let beside = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|&(x, y)| {
+                // The shadow is a pixel to the right and down.
+                let covers = |at: &[f32; 4]| {
+                    let [a, b, c, d] = on(at);
+                    (a..=c + 2).contains(&x) && (b..=d + 2).contains(&y)
+                };
+                !lines.iter().any(|(at, _)| covers(at))
+            });
+            let other = beside.filter(|&(x, y)| texel(&game, x, y) != texel(&green, x, y)).count();
+            assert_eq!(other, 0, "{name}, {kind:?}: something else is another");
+
+            // Made beside the game: its own letters until the others are there.
+            for (pictures, wanted) in [(of(&folders.green), &green), (doubled, &large)] {
+                gs.set_pictures(pictures);
+                gs.render(&piney_render::Frame::new());
+                gs.render(&frame);
+                assert!(gs.read_back() == game, "{name}, {kind:?}: a frame waited for its letters");
+                let begun = Instant::now();
+                while gs.read_back() != *wanted {
+                    assert!(begun.elapsed() < Duration::from_secs(60), "{name}, {kind:?}: the letters never came");
+                    std::thread::sleep(Duration::from_millis(5));
+                    gs.render(&piney_render::Frame::new());
+                    gs.render(&frame);
+                }
+                println!("{name}, {kind:?}: there after {:?}", begun.elapsed());
+            }
+            if std::env::var("PINEY_SHOTS").is_ok() {
+                gs.set_scale(4);
+                for (doublings, what) in [(0, "large-0"), (1, "large-1"), (2, "large-2")] {
+                    let (rgba, _) = shot(gs, &frame, Pictures { doublings, ..Pictures::default() });
+                    keep(gs, &name, kind, &[(what, &rgba)]);
+                }
+                gs.set_scale(2);
+            }
+            assert!(shot(gs, &frame, Pictures::default()) == (game, 0), "{name}, {kind:?}: something is left of them");
+        }
+    }
 }

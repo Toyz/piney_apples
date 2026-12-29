@@ -4,10 +4,10 @@
 
 use std::path::{Component, Path};
 
-use piney_rules::{Choice, Kind, Setting};
+use piney_rules::{Choice, Kind, Manifest, Setting};
 use serde::Deserialize;
 
-use crate::{API, Fault, MANIFEST, SOUNDS, TEXT, TEXTURES};
+use crate::{API, Fault, MANIFEST};
 
 /// The largest a manifest or a script may be.
 pub(crate) const LARGEST: u64 = 1 << 20;
@@ -16,6 +16,8 @@ pub(crate) const LARGEST: u64 = 1 << 20;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Said {
     api: u32,
+    /// What other mods call it; its folder's name if it says none.
+    pub id: Option<String>,
     pub name: String,
     #[serde(default)]
     pub version: String,
@@ -23,6 +25,12 @@ pub(crate) struct Said {
     pub author: String,
     #[serde(default)]
     pub about: String,
+    /// The mods it does not work without, by their ids.
+    #[serde(default)]
+    pub needs: Vec<String>,
+    /// Those it comes after where they are there.
+    #[serde(default)]
+    pub after: Vec<String>,
     #[serde(default)]
     pub rule: Vec<SaidRule>,
 }
@@ -34,9 +42,9 @@ pub(crate) struct SaidRule {
     pub name: String,
     pub about: String,
     pub script: String,
-    /// On until the player says otherwise.
-    #[serde(default)]
-    pub on: bool,
+    /// On until the player says otherwise: so a mod put into the folder is,
+    /// if it says nothing.
+    pub on: Option<bool>,
     /// It makes the game easier than it was made.
     #[serde(default)]
     pub cheat: bool,
@@ -88,24 +96,27 @@ struct SaidApi {
 
 /// The manifest of the mod in `dir`.
 pub(crate) fn read(dir: &Path) -> Result<Said, Fault> {
-    let text = text_of(dir, MANIFEST)?;
+    parsed(&text_of(dir, MANIFEST)?)
+}
+
+/// What the manifest `text` says.
+pub(crate) fn parsed(text: &str) -> Result<Said, Fault> {
     let fault = |e: toml::de::Error| {
         let line = e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1);
         let at = line.map(|n| format!("line {n}: ")).unwrap_or_default();
         Fault::Manifest(format!("{at}{}", e.message()))
     };
-    let api: SaidApi = toml::from_str(&text).map_err(fault)?;
+    let api: SaidApi = toml::from_str(text).map_err(fault)?;
     if api.api > API {
         return Err(Fault::Newer(api.api));
     }
-    let said: Said = toml::from_str(&text).map_err(fault)?;
+    let said: Said = toml::from_str(text).map_err(fault)?;
     if said.api == 0 {
         return Err(Fault::Manifest(format!("api is {API}, not 0")));
     }
-    if said.rule.is_empty() && ![TEXTURES, SOUNDS, TEXT].iter().any(|own| dir.join(own).is_dir()) {
-        return Err(Fault::Manifest(format!(
-            "it has no [[rule]], and the mod no {TEXTURES}, {SOUNDS} or {TEXT} folder"
-        )));
+    let word = |id: &String| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c));
+    if let Some(id) = said.id.as_ref().filter(|id| !word(id)) {
+        return Err(Fault::Manifest(format!("its id, {id:?}, is letters, digits, - and _ only")));
     }
     Ok(said)
 }
@@ -127,6 +138,25 @@ pub(crate) fn text_of(dir: &Path, file: &str) -> Result<String, Fault> {
 /// Text the registry holds for as long as the program runs.
 pub(crate) fn kept(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
+}
+
+impl SaidRule {
+    /// What the registry is told of it, its hooks still to be found; `folder`
+    /// if its mod is one of the player's folder.
+    pub(crate) fn kept(self, folder: bool) -> Result<&'static mut Manifest, Fault> {
+        let id = kept(self.id);
+        let settings = self.setting.into_iter().map(|s| s.kept(id)).collect::<Result<Vec<_>, _>>()?;
+        Ok(Box::leak(Box::new(Manifest {
+            id,
+            name: kept(self.name),
+            about: kept(self.about),
+            on_by_default: self.on.unwrap_or(folder),
+            cheat: self.cheat,
+            carries: self.carries,
+            hooks: &[],
+            settings: Vec::leak(settings),
+        })))
+    }
 }
 
 impl SaidSetting {

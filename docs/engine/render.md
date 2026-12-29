@@ -3,7 +3,7 @@ title: The model draw path and VU1 microcode
 status: partial
 volumes: INF
 covers: INF SLUS_202.67:0x001dac80-0x001de790 VU1 microcode, 0x0014a600 Decode_Mmat02 (the bone and skin packets), 0x0013f860 ccModel::DrawBoneType, 0x001de790-0x001dea80 VU0 microcode, 0x0013eab0 ccModel::Draw, 0x0013e350 ccSetMatrixPacket, 0x0013e6c0 ccSetMaterialPacket, 0x0013e130 ccSetModelPacket, 0x0013e9e0 _ccCheckBoundingBoxEx, 0x00108260 ccLayer::Init
-worklog: 10, 17, 244, 484, 613, 614, 759, 770
+worklog: 10, 17, 244, 484, 613, 614, 759, 770, 836
 ---
 
 # The model draw path and VU1 microcode
@@ -217,20 +217,20 @@ No back-face culling. Three layers:
 1. **Object**: VU0 `mc0_CheckBoundingBox` - 0 skip (all corners outside one
    plane), 1 wholly inside (fast program), 2 partly inside (careful program).
 2. **Triangle reject** in `mc_DrawTriLC`, `mc_DrawTriSFast` and every bone
-   and skin program: a triangle is drawn only when all three vertices are
-   inside `clipMin`/`clipMax` in x, y and w. `ccLayer::Init` sets those to
-   (0, 0, -, 8) and (4095, 4095, -, 2^20): the whole GS primitive space.
+   and skin program: a vertex is inside when `clipMin` < (x / w, y / w, w) <
+   `clipMax`, strictly, and a triangle is drawn as it is when all three are.
+   `ccLayer::Init` sets the two to (0, 0, -, 8) and (4095, 4095, -, 2^20): the
+   whole GS primitive space. The lit, the bone and the skin programs drop any
+   other.
 3. **Clipping** only in `mc_DrawTriSFast` (0x0fe, unlit rigid models partly
-   inside): a triangle that is not wholly inside, not at a strip start, and
-   whose last vertex has w below `view.divZ` is marked; after the batch is
-   kicked, `mc_ScissorTriPolyXYZ` (0x1b4) copies each marked triangle in
+   inside): of the triangles that are not wholly inside, one is cut when at
+   least one of its vertices is inside and the w of its last one in the strip
+   is below `view.divZ`; any other is dropped. The cut ones are marked and,
+   after the batch is kicked, `mc_ScissorTriPolyXYZ` (0x1b4) copies each in
    its homogeneous (undivided) form and cuts it with `mc_ScissorTriPoly`
    (Sutherland-Hodgman) against six planes - z, y, x at `vf30` and at
    `vf31` - then divides and sends the polygon as a fan; the strip's last
-   two vertices are re-sent. Any other triangle that is not wholly inside is
-   dropped. The inside test is strict: `clipMin` < (x / w, y / w, w) <
-   `clipMax`, from `suba vf13 - v` and `suba v - vf14` and the MAC sign
-   flags (mask 0xd0) of the three vertices ANDed.
+   two vertices are re-sent.
 
    The values: `divZ` is `vf16.x`, which `ccSetMaterialPacket` loads from
    `view + 0x25c` (0x0013e96c); `ccLayer::Init` (0x00108260) sets it to
@@ -240,14 +240,15 @@ No back-face culling. Three layers:
    (-bbMin.x, -bbMin.y, z at w = bbMax.w over -bbMax.w, -1), `vf31` =
    (bbMax.x, bbMax.y, z at w = bbMin.w over bbMin.w, 1), so the cut is at
    the GS primitive space's edges, the near plane w = 8 and the far one
-   w = 2^20. A floor or wall the camera is pressed against therefore still
-   draws up to the near plane, while the lit and skinned programs drop
-   such triangles.
+   w = 2^20. So a floor or wall the camera is pressed against is drawn up to
+   the near plane only where a corner of it is in view and its last one near.
+   In 60 pictures of 20 scenes, towns, fields, dungeons and bosses, that never
+   left a hole.
 
-   `piney-render-classic` (`convert::mmat`) does the same for a `ModelDraw` with
-   `reject_outside` false: wholly inside, drawn; otherwise cut at w = 8 when
-   the last strip vertex is nearer than 1000 (the screen edges left to the
-   rasteriser), else dropped.
+   `tools/test_near_rs.py` runs both programs on strips that cross the edges
+   and compares what they send with the port's `Edge::fate`
+   (`piney_render::near`), by which both renderers go. The port cuts at w = 8
+   and leaves the space's own edges to the rasteriser.
 
 ## Unknown
 

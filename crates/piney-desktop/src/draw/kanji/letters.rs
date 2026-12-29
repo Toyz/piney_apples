@@ -68,7 +68,7 @@ pub fn has(c: char) -> bool {
 }
 
 /// The glyph a two-byte code draws, if it is one of these letters'.
-pub(super) fn glyph(code: u16) -> Option<usize> {
+pub(in crate::draw) fn glyph(code: u16) -> Option<usize> {
     CODES.binary_search(&code).ok().map(|n| FIRST_GLYPH + n)
 }
 
@@ -511,7 +511,7 @@ mod tests {
             assert_eq!(wide("éàçñ", kt), wide("eacn", kt), "an accent takes no room");
             assert_eq!((wide("Жа", kt), wide("рус", kt)), (zhe + wide("a", kt), wide("pyc", kt)));
             let mut tex = vec![0; TEX_W * 128];
-            assert_eq!(extract(&fonts, &raw, kt, 128, &mut tex), 6);
+            assert_eq!(extract(&fonts, &raw, kt, 128, &mut tex).len(), 6);
         }
         assert!(wide("ï", Kt::SmallProportional) > wide("i", Kt::SmallProportional));
     }

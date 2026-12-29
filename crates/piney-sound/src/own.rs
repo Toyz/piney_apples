@@ -3,7 +3,7 @@
 //! ([`Recordings`]) and those that play ([`Own`]). The game's own go on
 //! unheard, so nothing it asks about them changes.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -24,12 +24,17 @@ pub fn track_sum(track: &BgmPcm) -> u32 {
     piney_data::sound::sum(&bytes)
 }
 
-/// A player's own sounds, by the sums of those they stand for.
+/// A player's own sounds, by the sums of those they stand for and by their
+/// names.
 #[derive(Default)]
 pub struct Recordings {
     files: HashMap<u32, PathBuf>,
+    /// In lower case, without a sum and the ending.
+    named: HashMap<String, PathBuf>,
+    /// Names there is no file for, each told of once.
+    missing: Mutex<HashSet<String>>,
     /// The last asked for, the newest last.
-    kept: Mutex<Vec<(u32, Arc<Recording>)>>,
+    kept: Mutex<Vec<(PathBuf, Arc<Recording>)>>,
     /// Rendering waits for a file to be read, so it is the same every time.
     pub waits: bool,
 }
@@ -37,19 +42,23 @@ pub struct Recordings {
 impl Recordings {
     /// The sound files under `dirs`, a later folder's before an earlier's.
     pub fn of(dirs: impl IntoIterator<Item = impl AsRef<Path>>) -> Recordings {
-        let mut files = HashMap::new();
+        let (mut files, mut named) = (HashMap::new(), HashMap::new());
         for dir in dirs {
-            files.extend(files_in(dir.as_ref(), 8));
+            let found = files_in(dir.as_ref(), 8);
+            // Of two alike in one folder the first counts.
+            files.extend(found.iter().rev().filter_map(|p| Some((sum_of(p)?, p.clone()))));
+            named.extend(found.into_iter().rev().filter_map(|p| Some((name_of(&p)?, p))));
         }
-        Recordings { files, ..Recordings::default() }
+        Recordings { files, named, ..Recordings::default() }
     }
 
+    /// How many files there are.
     pub fn len(&self) -> usize {
-        self.files.len()
+        self.named.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty()
+        self.named.is_empty()
     }
 
     /// The one for the sound that sums to `sum`, being read. The log names
@@ -60,46 +69,88 @@ impl Recordings {
             Some(own) => tracing::debug!("sound {sum:08x}: {}", own.display()),
             None => tracing::debug!("sound {sum:08x}: the game's"),
         }
-        let path = path?;
+        path.map(|p| self.open(p))
+    }
+
+    /// What the one for the line that sums to `sum` can be had by, if there
+    /// is one. The log names each line asked for, as [`Self::find`] does the
+    /// sounds.
+    pub(crate) fn line(&self, sum: u32) -> Option<String> {
+        let own = self.files.get(&sum)?;
+        tracing::debug!("line {sum:08x}: {}", own.display());
+        Some(format!("{sum:08x}"))
+    }
+
+    /// The one called `name`, with its ending or without, or a line's by its
+    /// sum, being read.
+    pub(crate) fn named(&self, name: &str) -> Option<Arc<Recording>> {
+        let path = self.named.get(&name_of(Path::new(name)).unwrap_or_else(|| name.to_lowercase()));
+        // Not among those kept, which are music for the most part.
+        if path.is_none()
+            && let Some(line) = sum_in(name).and_then(|sum| self.files.get(&sum))
+        {
+            return Some(Recording::open(line));
+        }
+        if path.is_none() && self.missing.lock().unwrap_or_else(PoisonError::into_inner).insert(name.into()) {
+            tracing::warn!("no mod has a sound called {name}");
+        }
+        path.map(|p| self.open(p))
+    }
+
+    fn open(&self, path: &Path) -> Arc<Recording> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let had = kept.iter().position(|(s, _)| *s == sum).map(|n| kept.remove(n).1);
+        let had = kept.iter().position(|(p, _)| *p == path).map(|n| kept.remove(n).1);
         let recording = had.unwrap_or_else(|| Recording::open(path));
         if kept.len() >= KEPT {
             kept.remove(0);
         }
-        kept.push((sum, recording.clone()));
-        Some(recording)
+        kept.push((path.into(), recording.clone()));
+        recording
     }
 }
 
-/// The sum a file is called after: `town-1.386221d5.ogg`, `386221d5.ogg`.
-fn sum_of(path: &Path) -> Option<u32> {
-    let ending = path.extension()?.to_str()?;
-    let name = path.file_stem()?.to_str()?;
-    let sum = name.rsplit('.').next()?;
-    let known = ENDINGS.iter().any(|e| ending.eq_ignore_ascii_case(e)) && sum.len() == 8;
-    known.then(|| u32::from_str_radix(sum, 16).ok()).flatten()
+fn is_sound(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| ENDINGS.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// The sound files under `dir`; of two alike the first in the order of their
-/// paths.
-fn files_in(dir: &Path, deep: u32) -> HashMap<u32, PathBuf> {
-    let mut found = HashMap::new();
-    let Ok(entries) = std::fs::read_dir(dir) else { return found };
+/// Eight digits, as a sum is written.
+fn sum_in(s: &str) -> Option<u32> {
+    (s.len() == 8).then(|| u32::from_str_radix(s, 16).ok()).flatten()
+}
+
+/// A sound file's name before its ending: what it is called, and the sum it is
+/// called after, if it is (`town-1.386221d5.ogg`, `386221d5.ogg`).
+fn called(path: &Path) -> Option<(&str, Option<u32>)> {
+    let stem = path.file_stem().filter(|_| is_sound(path))?.to_str()?;
+    let (name, last) = stem.rsplit_once('.').unwrap_or((stem, stem));
+    Some(sum_in(last).map_or((stem, None), |n| (name, Some(n))))
+}
+
+fn sum_of(path: &Path) -> Option<u32> {
+    called(path)?.1
+}
+
+/// What a script calls it by.
+fn name_of(path: &Path) -> Option<String> {
+    Some(called(path)?.0.to_lowercase())
+}
+
+/// The sound files under `dir`, in the order of their paths.
+fn files_in(dir: &Path, deep: u32) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut paths: Vec<PathBuf> = entries.filter_map(|e| Some(e.ok()?.path())).collect();
     paths.sort();
-    for path in paths {
-        if path.is_dir() {
-            if deep > 0 {
-                for (sum, path) in files_in(&path, deep - 1) {
-                    found.entry(sum).or_insert(path);
-                }
-            }
-        } else if let Some(sum) = sum_of(&path) {
-            found.entry(sum).or_insert(path);
-        }
-    }
-    found
+    let found = paths.into_iter().flat_map(|path| match path.is_dir() {
+        true if deep > 0 => files_in(&path, deep - 1),
+        false if is_sound(&path) => vec![path],
+        _ => Vec::new(),
+    });
+    found.collect()
+}
+
+/// The input's volumes as what a sample is multiplied by.
+fn sides(volume: (u16, u16)) -> [f32; 2] {
+    [volume.0, volume.1].map(|v| f32::from(v) / 32768.0)
 }
 
 /// The recordings playing in the game's sounds' places.
@@ -116,6 +167,10 @@ pub(crate) struct Own {
 impl Own {
     pub(crate) fn from(&self) -> Option<&Arc<Recordings>> {
         self.from.as_ref()
+    }
+
+    pub(crate) fn waits(&self) -> bool {
+        self.from.as_ref().is_some_and(|f| f.waits)
     }
 
     /// `from` from now on, the sequencers and the input as they stand: what
@@ -175,8 +230,15 @@ impl Own {
         let recording = self.from.as_ref().and_then(|from| from.find(sum()));
         self.input = recording.map(|r| {
             let game = loops.then_some(Turn { from: 0, back: None });
-            (Tape::new(r, game, at, true), [volume.0, volume.1].map(|v| f32::from(v) / 32768.0))
+            (Tape::new(r, game, at, true), sides(volume))
         });
+    }
+
+    /// What the input streams at another volume.
+    pub(crate) fn stream_volume(&mut self, volume: (u16, u16)) {
+        if let Some((_, v)) = &mut self.input {
+            *v = sides(volume);
+        }
     }
 
     pub(crate) fn stream_stop(&mut self) {
@@ -188,14 +250,14 @@ impl Own {
         self.input.as_ref().is_some_and(|(t, _)| t.stands())
     }
 
-    /// The next sample of all of them, the music at its ports' volumes (0 to
-    /// 256).
-    pub(crate) fn sample(&mut self, port_volume: impl Fn(usize) -> f32) -> [f32; 2] {
+    /// The next sample of all of them, each sequencer's music at its `volume`
+    /// (0 to 256).
+    pub(crate) fn sample(&mut self, volume: impl Fn(usize) -> f32) -> [f32; 2] {
         let mut out = [0.0; 2];
         let Some(from) = &self.from else { return out };
         for (n, tape) in self.music.iter_mut().enumerate() {
             let Some(tape) = tape.as_mut().filter(|t| t.running) else { continue };
-            let volume = port_volume(n + 1) / 256.0;
+            let volume = volume(n) / 256.0;
             for (o, s) in out.iter_mut().zip(tape.next(from.waits)) {
                 *o += s * volume;
             }
@@ -225,6 +287,19 @@ mod tests {
             ("town-1.386221g5.ogg", None),
         ] {
             assert_eq!(sum_of(Path::new(name)), sum, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_file_has_a_name_without_it() {
+        for (file, name) in [
+            ("sounds/Howl.OGG", Some("howl")),
+            ("town-1.386221d5.ogg", Some("town-1")),
+            ("386221d5.flac", Some("386221d5")),
+            ("my own. really.mp3", Some("my own. really")),
+            ("notes.txt", None),
+        ] {
+            assert_eq!(name_of(Path::new(file)).as_deref(), name, "{file}");
         }
     }
 }

@@ -8,8 +8,11 @@
 
 use piney_data::tables::kanji;
 use piney_desktop::eef::{add, div, from_int, mul, sub, to_int};
+use piney_rules::screen::Piece;
 
 use crate::ctrl::{Ctx, Draw, MenuCtrl};
+use crate::menus::own;
+use crate::overlay::{placed, placed_since};
 use crate::panel::FacePanel;
 use crate::panel::face_panel;
 use crate::spr::{Anchor, Grid, Obj, Spr, font_type, make_num, slot_rows};
@@ -42,11 +45,12 @@ fn table_u32(i: usize) -> u32 {
 }
 
 /// Sends a sprite's queue.
-fn send(m: &mut MenuCtrl, obj: Obj) {
+pub(crate) fn send(m: &mut MenuCtrl, obj: Obj) {
     let (packets, text) = {
         let (s, text) = sprite_mut(m, obj);
         (s.take(), text)
     };
+    let packets = placed(&m.screen, packets);
     if matches!(obj, Obj::MenuKanji | Obj::MenuKanjiPr | Obj::NameKanji | Obj::NameKanjiPr | Obj::Setting(_)) {
         let kt = match obj {
             Obj::Setting(k) => m.setting_kt.get(k as usize).copied().unwrap_or(0),
@@ -59,9 +63,11 @@ fn send(m: &mut MenuCtrl, obj: Obj) {
     }
 }
 
-/// Not the game's: the HUD scale's anchor ([`crate::spr::Anchor`]) for
-/// every packet the menu's sprites make from now on.
-fn set_anchor(m: &mut MenuCtrl, a: Anchor) {
+/// Not the game's: what the menu's sprites draw from now on is `piece` of the
+/// display, and shrinks toward `a` under the HUD scale
+/// ([`crate::spr::Anchor`]).
+fn set_piece(m: &mut MenuCtrl, piece: impl Into<Option<Piece>>, a: Anchor) {
+    let piece = piece.into();
     for s in [
         &mut m.win,
         &mut m.win_pr,
@@ -81,10 +87,10 @@ fn set_anchor(m: &mut MenuCtrl, a: Anchor) {
         &mut m.protect_spr,
         &mut m.mask,
     ] {
-        s.anchor = a;
+        (s.piece, s.anchor) = (piece, a);
     }
     for s in m.setting.iter_mut().chain(m.faces.iter_mut()) {
-        s.anchor = a;
+        (s.piece, s.anchor) = (piece, a);
     }
 }
 
@@ -224,8 +230,8 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     m.win.set_alpha(m.alpha);
     set_type(&mut m.win, 1);
-    // Not the game's: the HUD scale's anchors, by what each part draws.
-    set_anchor(m, Anchor::NONE);
+    // Not the game's: which part of the display each draws.
+    set_piece(m, None, Anchor::NONE);
     if m.exception_disp != 0 {
         crate::menus::exception_disp(m, x);
     }
@@ -256,32 +262,40 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.drain_alpha = 0;
     }
     if m.drain_alpha != 0 {
-        set_anchor(m, Anchor::TOP_RIGHT);
+        set_piece(m, Piece::Gauge, Anchor::TOP_RIGHT);
         drain_gauge(m, x);
-        set_anchor(m, Anchor::NONE);
     }
+    set_piece(m, Piece::Names, Anchor::NONE);
     name_texts(m, x, target.as_ref());
+    set_piece(m, Piece::Cursor, Anchor::NONE);
     target_cursor(m, x, target.as_ref());
     if m.target_alpha != 0
         && let Some(t) = target.as_ref()
     {
         // Over an open menu it is the head of the menu's list: they stay
         // together, at the size and place the game gives them.
-        set_anchor(m, if m.alpha == 0 { Anchor::TOP_LEFT } else { Anchor::NONE });
+        if m.alpha == 0 {
+            set_piece(m, Piece::Target, Anchor::TOP_LEFT);
+        } else {
+            set_piece(m, None, Anchor::NONE);
+        }
         target_window(m, x, t);
     }
-    set_anchor(m, Anchor::BOTTOM_LEFT);
+    set_piece(m, Piece::Party, Anchor::BOTTOM_LEFT);
     panels(m, x);
-    set_anchor(m, Anchor::NONE);
     if !x.world.game_over {
+        set_piece(m, Piece::FoeBars, Anchor::NONE);
+        // The mark beside a bar.
+        m.protect_spr.piece = Some(Piece::Protect);
         enemy_bars(m, x);
     }
+    set_piece(m, Piece::Protect, Anchor::NONE);
     protect_marks(m, x);
-    set_anchor(m, Anchor::TOP_BAND);
+    set_piece(m, Piece::Battle, Anchor::TOP_BAND);
     banner(m, x, blink);
-    set_anchor(m, Anchor::TOP_LEFT);
+    set_piece(m, Piece::NewMail, Anchor::TOP_LEFT);
     new_mail(m, x);
-    set_anchor(m, Anchor::NONE);
+    set_piece(m, None, Anchor::NONE);
     // ccMsg->Disp.
     let draws = m.msg.disp(x.frame_rate);
     m.draws.push(Draw::Msg(draws));
@@ -290,7 +304,9 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.draws.push(Draw::Fade { c0, c1, cnt, tcnt });
     }
     // Not the game's, and so above all of it.
+    let from = m.draws.len();
     crate::notes::offers(m, x);
+    placed_since(&m.screen, Piece::Notes, &mut m.draws, from);
     // The sends, in Disp's order (each put at the front of the layer).
     for o in [Obj::MenuKanjiPr, Obj::NameKanjiPr, Obj::MenuFont, Obj::MenuWindowPr, Obj::MenuKanji, Obj::NameKanji] {
         send(m, o);
@@ -315,7 +331,9 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     }
     // ccChat->Disp(still): the chat balloons.
     let player = x.world.party[0].as_ref().map(|c| c.handle);
+    let from = m.draws.len();
     m.chat.disp(m.still != 0, &x.world.chat_at, player, &mut m.draws);
+    placed_since(&m.screen, Piece::Chat, &mut m.draws, from);
     for o in [Obj::FlyFont, Obj::MenuProtect, Obj::EneLife] {
         send(m, o);
     }
@@ -324,7 +342,9 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
     if !cmds.is_empty() {
         m.draws.push(Draw::Noiz(cmds));
     }
+    let from = m.draws.len();
     crate::notes::disp(m, x);
+    placed_since(&m.screen, Piece::Notes, &mut m.draws, from);
 }
 
 /// A call on the menu's noise (`ccNoiz`, +0xe8): traced, and sound 94
@@ -632,7 +652,11 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
                 fr,
             );
         }
-        if m.reverse_head & (1 << r) != 0 {
+        let row = r + m.scrolled();
+        if own::list_row(m, x, row, ry + 20 * r, [rx, rx + 14 * w]) {
+            continue;
+        }
+        if m.reverse_head & (1 << row) != 0 {
             m.kanji.set_colour(0);
         } else {
             m.kanji.set_colour(7);
@@ -641,7 +665,7 @@ fn list_window(m: &mut MenuCtrl, x: &mut Ctx, idx: usize, target: Option<&CharIn
         let kx = if l.disp == 8 || l.disp == 10 { rx + 14 } else { rx };
         m.kanji.dx = from_int(kx);
         m.kanji.dy = from_int(ry + 20 * r);
-        m.kanji.make_packet(r);
+        m.kanji.make_packet(row);
     }
 }
 

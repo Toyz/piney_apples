@@ -186,7 +186,7 @@ fn read_world(t: &mut Toks) -> Result<W, Error> {
     }
     let members = t.arg::<[Ix; 3]>()?.map(|m| m.0);
     let ids: [i32; 3] = t.arg()?;
-    roster.party = Party { members, ids, num: t.arg::<i32>()? };
+    roster.party = Party { members, ids, num: t.arg::<i32>()?, lead: 0 };
     let n = t.arg::<usize>()?;
     let mut scene = Scene::default();
     let mut crew = Crew::of(crate::probe_volume());

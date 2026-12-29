@@ -165,13 +165,16 @@ pub struct MapState {
     /// moves right by to stay in its corner.
     #[serde(skip)]
     pub margin: u16,
+    /// Not the game's: how far a rule has the map moved, across and down.
+    #[serde(skip)]
+    pub moved: [f32; 2],
 }
 
 impl MapState {
     /// `ccThGameCtrl`'s set-up with `modes` ([`crate::World::map_modes`]);
     /// the alpha 0 until the field UI sets it.
     pub fn new(modes: MapModes) -> MapState {
-        MapState { modes, alpha: 0, last: Vec::new(), hud_scale: 1.0, margin: 0 }
+        MapState { modes, alpha: 0, last: Vec::new(), hud_scale: 1.0, margin: 0, moved: [0.0; 2] }
     }
 
     /// `WORLD_MAN::SetMapAlpha(a)` (main 0x001a3b70), the field UI's
@@ -195,8 +198,8 @@ pub(crate) fn town_minimap(map: &mut town::TownMap, f: &mut crate::area::MapFram
 
 /// Not the game's: everything drawn since `mark` shrunk by the HUD scale
 /// `k` toward the screen's top right, where the map stands, and moved to
-/// that corner of a picture `margin` columns wider.
-fn hud_corner(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32, margin: u16) {
+/// that corner of a picture `margin` columns wider, and by `moved`.
+fn hud_corner(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32, margin: u16, moved: [f32; 2]) {
     if k != 1.0 {
         ctx.layers.map_since(mark, |c| shrink_toward(c, k, [512.0, 0.0]));
     }
@@ -208,6 +211,20 @@ fn hud_corner(ctx: &mut Ctx, mark: &[(i16, usize)], k: f32, margin: u16) {
             p.state.scissor.x1 += margin;
         });
     }
+    if moved != [0.0; 2] {
+        ctx.layers.map_since(mark, |c| shift(c, moved));
+    }
+}
+
+/// Not the game's: a drawn primitive moved by so many of the frame's pixels,
+/// what it is cut to with it.
+fn shift(c: &mut piney_render::Cmd, [dx, dy]: [f32; 2]) {
+    let piney_render::Cmd::Prim(p) = c else { return };
+    p.verts.iter_mut().for_each(|v| (v.x, v.y) = (v.x + dx, v.y + dy));
+    let along = |v: u16, d: f32| (f32::from(v) + d).clamp(0.0, 4095.0) as u16;
+    let s = &mut p.state.scissor;
+    (s.x0, s.x1) = (along(s.x0, dx), along(s.x1, dx));
+    (s.y0, s.y1) = (along(s.y0, dy), along(s.y1, dy));
 }
 
 /// Not the game's: a drawn primitive shrunk by `k` toward `at` (frame
@@ -302,7 +319,7 @@ pub fn show_field_map(map: &mut field::FieldMap, field_model: i32) -> bool {
 pub fn area_frame(area: &mut dyn crate::area::AreaMap, f: &mut crate::area::MapFrame) -> bool {
     let mark = f.ctx.layers.mark();
     let status = area.minimap(f);
-    hud_corner(f.ctx, &mark, f.st.hud_scale, f.st.margin);
+    hud_corner(f.ctx, &mark, f.st.hud_scale, f.st.margin, f.st.moved);
     status
 }
 
@@ -324,6 +341,7 @@ pub(crate) fn field_minimap(fa: &mut crate::field::area::FieldArea, f: &mut crat
             fountain: f.ents.fountain,
             circles: &mut f.ents.circles,
             shown: &f.ents.shown,
+            cleared: &fa.cleared,
         };
         st.last = map.draw(&mut inp, &mut f.statics.pulses.world);
     }

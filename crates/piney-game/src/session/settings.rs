@@ -3,8 +3,9 @@
 
 use super::*;
 use piney_desktop::SaveState;
+use piney_desktop::draw::signs::Signs;
 use piney_rules::hook::{Draw, Stage as DrawStage};
-use piney_rules::{Action, Drawn, Hook, HookKind, Look, Paint};
+use piney_rules::{Action, Drawn, Hook, HookKind, Look, Note, Paint};
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -44,19 +45,27 @@ impl Session {
         }
     }
 
-    /// Not the game's: the rules' switches and settings, and `--voice`,
-    /// into every save state the stage holds (the title's demo keeps only
-    /// a book; its stream is told the voice as it starts).
+    /// Not the game's: the rules' switches and settings, what they have given
+    /// since the last frame, the buttons' signs and `--voice`, into every save
+    /// state the stage holds (the title's demo keeps only a book; its stream
+    /// is told the voice as it starts).
     pub(super) fn configure_states(&mut self) {
-        let (c, voice) = (&self.rules, self.options.voice);
+        let (c, voice, hands, volume) = (&self.rules, self.options.voice, &self.hands, self.env.volume);
+        let replaced = std::mem::take(&mut self.replaced);
         let set = |s: &mut SaveState| {
             s.rules.configure(c);
+            if replaced {
+                s.rules.rules_replaced();
+            }
+            s.rules.settle(&mut s.save);
             s.voice = voice;
+            s.signs = Signs::of(&s.rules, hands, volume);
         };
         match &mut self.stage {
             Stage::Title(t) => {
                 set(&mut t.state);
                 t.demo.rules_mut().configure(c);
+                t.demo.rules_mut().rules_replaced();
             }
             Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(set),
             Stage::TopPage(t) => t.state_mut().into_iter().for_each(set),
@@ -64,6 +73,38 @@ impl Session {
             Stage::Gone => {}
         }
         set(&mut self.carry.state);
+    }
+
+    /// Not the game's: the switches and settings the rules have asked for in
+    /// The World, set for the frames from here on.
+    pub(super) fn rules_set(&mut self) {
+        let Stage::Area(a) = &mut self.stage else { return };
+        for line in a.world_mut().state_mut().rules.take_lines() {
+            match self.rules.apply_line(&line) {
+                Ok(said) => self.rule_lines.push(said),
+                Err(e) => tracing::warn!("{line}: {e}"),
+            }
+        }
+    }
+
+    /// What the rules have switched and set since the last call, as the
+    /// console's `rule` lines.
+    pub fn take_rule_lines(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.rule_lines)
+    }
+
+    /// Not the game's: a line at the side of the screen, in The World.
+    pub fn note(&mut self, text: String) {
+        if let Stage::Area(a) = &mut self.stage {
+            a.world_mut().state_mut().rules.write(Note::Text(text));
+        }
+    }
+
+    /// Other rules are in the registry now: every book is to look at them, and
+    /// they are asked anew what they draw.
+    pub(super) fn rules_replaced(&mut self) {
+        self.replaced = true;
+        self.looks_asked = None;
     }
 
     /// Not the game's: the [`Draw`] hook asked at each new stage and when
@@ -99,6 +140,15 @@ impl Session {
                     Action::Look(Look::Picture { name, paint }) => {
                         let Paint { instead, hue, saturation, light, unlike, hues } = paint;
                         paints.insert(name, piney_render::Paint { instead, hue, saturation, light, unlike, hues });
+                    }
+                    Action::Look(Look::Model { name, instead }) => {
+                        looks.models.insert(name, instead);
+                    }
+                    Action::Look(Look::Beside { name, shape }) => {
+                        let shapes = looks.beside.entry(name).or_default();
+                        if !shapes.contains(&shape) {
+                            shapes.push(shape);
+                        }
                     }
                     a => tracing::warn!("{a:?} is not taken at {:?}", hook.kind()),
                 }

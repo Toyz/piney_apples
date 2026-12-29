@@ -40,6 +40,7 @@ use piney_data::light::{AnimLight, Light};
 use piney_data::volume::{Game, Revision, Volume};
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
+use piney_rules::Air;
 
 use crate::area::{AreaCore, AreaMap, Disp, MapFrame};
 use crate::camera::Sight;
@@ -72,18 +73,40 @@ fn reach_one() -> f32 {
 }
 
 impl FogParams {
-    /// VU1's fog by depth as this `SetFog` leaves `ccDrawEnv`. Not the
-    /// game's: the port's draw distance moves `near` and `far` out with
-    /// it, the rates and the colour the fog's own.
-    pub fn depth(&self, reach: f32) -> piney_render::DepthFog {
-        let (near, far) = if reach == 1.0 { (self.near, self.far) } else { (self.near * reach, self.far * reach) };
-        piney_render::DepthFog::set_fog(near, far, self.near_rate, self.far_rate, self.colour)
+    /// VU1's fog by depth as this `SetFog` leaves `ccDrawEnv`.
+    pub fn depth(&self) -> piney_render::DepthFog {
+        piney_render::DepthFog::set_fog(self.near, self.far, self.near_rate, self.far_rate, self.colour)
+    }
+
+    /// Not the game's: `near` and `far` moved out with the port's draw
+    /// distance, the rates and the colour the fog's own.
+    fn moved_out(self, reach: f32) -> FogParams {
+        if reach == 1.0 { self } else { FogParams { near: self.near * reach, far: self.far * reach, ..self } }
+    }
+
+    /// Not the game's: with what a rule has of its own in it.
+    fn aired(self, air: &Air) -> FogParams {
+        let share = |own: Option<i32>, games: f32| own.map_or(games, |n| n.clamp(0, 100) as f32);
+        let away = |own: Option<i32>, games: f32| own.map_or(games, |n| n.clamp(-FARTHEST, FARTHEST) as f32);
+        let near = away(air.near, self.near);
+        FogParams {
+            near,
+            far: away(air.far, self.far).max(near + 1.0),
+            near_rate: share(air.least, self.near_rate),
+            far_rate: share(air.most, self.far_rate),
+            colour: air.colour.unwrap_or(self.colour),
+        }
     }
 }
 
+/// The farthest a rule's fog goes.
+const FARTHEST: i32 = 100_000;
+/// What a rule's fog begins from in a place that has none.
+const NO_FOG: FogParams = FogParams { near: 1000.0, far: 10000.0, near_rate: 0.0, far_rate: 80.0, colour: [0; 3] };
+
 /// The light group a draw environment holds (`ccDrawEnv`'s group at +0x80,
 /// its ambient at +0x30) and the fog it draws with.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TownLights {
     /// The ambient (`SetAmbient`; w unused).
     pub ambient: V4,
@@ -106,12 +129,65 @@ pub struct TownLights {
     /// 1 the game unchanged, so it is not the save's to keep).
     #[serde(skip, default = "reach_one")]
     pub reach: f32,
+    /// Not the game's: what a rule has of its own in the place's air, taken
+    /// from the rules every frame.
+    #[serde(skip)]
+    pub air: Air,
+}
+
+impl Default for TownLights {
+    fn default() -> TownLights {
+        TownLights {
+            ambient: [0; 4],
+            lights: Vec::new(),
+            objects: Vec::new(),
+            fog: None,
+            volume: Volume::default(),
+            reach: 1.0,
+            air: Air::default(),
+        }
+    }
 }
 
 impl TownLights {
     /// [`TownLights::fog`] as VU1 fogs a model by depth.
     pub fn depth_fog(&self) -> Option<piney_render::DepthFog> {
-        self.fog.map(|f| f.depth(self.reach))
+        self.depth_of(self.fog)
+    }
+
+    /// `fog` as VU1 fogs a model of this place by depth.
+    pub fn depth_of(&self, fog: Option<FogParams>) -> Option<piney_render::DepthFog> {
+        self.aired(fog.map(|f| f.moved_out(self.reach))).map(|f| f.depth())
+    }
+
+    /// `fog` with what a rule has of its own in it.
+    pub fn aired(&self, fog: Option<FogParams>) -> Option<FogParams> {
+        if self.air.has_fog() { Some(fog.unwrap_or(NO_FOG).aired(&self.air)) } else { fog }
+    }
+
+    /// What lies over the sky: nothing in the game, a rule's fog where it
+    /// says how much.
+    pub fn over_sky(&self) -> Option<piney_render::Fog> {
+        let share = self.air.sky?.clamp(0, 100);
+        let colour = self.aired(self.fog).map_or([0; 3], |f| f.colour);
+        Some(piney_render::Fog { f: (255 - 255 * share / 100) as u8, colour })
+    }
+
+    /// `ccSys.bgColor`, `clear`, with the same over it.
+    pub fn behind(&self, clear: [u8; 3]) -> [u8; 3] {
+        let Some(fog) = self.over_sky() else { return clear };
+        let (f, rest) = (u32::from(fog.f), 255 - u32::from(fog.f));
+        std::array::from_fn(|k| ((u32::from(clear[k]) * f + u32::from(fog.colour[k]) * rest) / 255) as u8)
+    }
+
+    /// `lit` in a rule's light.
+    pub(crate) fn coloured(&self, mut lit: piney_render::Lights) -> piney_render::Lights {
+        if let Some(by) = self.air.light {
+            for of in lit.colours.iter_mut().chain([&mut lit.ambient]) {
+                of.iter_mut().zip(by).for_each(|(c, by)| *c *= f32::from(by) / 128.0);
+            }
+        }
+        lit
     }
 }
 
@@ -193,14 +269,7 @@ pub(crate) fn read_lights(file: &SceneFile, anim: usize, table: &[(i32, &str)], 
             out.push(l.at(256, &piney_data::vu0::UNIT));
         }
     }
-    Ok(TownLights {
-        ambient: ambient.unwrap_or([0; 4]),
-        lights: out,
-        fog: None,
-        volume,
-        objects: Vec::new(),
-        reach: 1.0,
-    })
+    Ok(TownLights { ambient: ambient.unwrap_or([0; 4]), lights: out, fog: None, volume, ..TownLights::default() })
 }
 
 /// A clump's models as `ccClump::Draw` draws them: each node's own
@@ -560,7 +629,7 @@ impl Town {
     /// The town's `SetFog` as VU1 fogs its buildings and objects (the sky,
     /// clouds and water have `SetFogSw(0)`).
     pub fn depth_fog(&self) -> draw::Fogging {
-        draw::Fogging::Depth(self.def.fog.depth(self.core.lights.reach))
+        self.core.lights.depth_of(Some(self.def.fog)).into()
     }
 }
 
@@ -727,6 +796,27 @@ impl piney_data::keyed::Static for TownDef {
 pub(crate) mod tests {
     use super::*;
     use piney_data::names;
+
+    /// The draw distance moves the game's fog out, not a rule's; what a rule
+    /// leaves out is the place's, and a place without a fog can have one.
+    #[test]
+    fn a_rules_fog_lies_over_the_places() {
+        let games = FogParams { near: 1000.0, far: 7500.0, near_rate: 0.0, far_rate: 85.0, colour: [0x70, 0x48, 0x14] };
+        let mut l = TownLights { fog: Some(games), reach: 2.0, ..TownLights::default() };
+        let out = |near, far, most, colour| Some(piney_render::DepthFog::set_fog(near, far, 0.0, most, colour));
+        assert_eq!(l.depth_fog(), out(2000.0, 15000.0, 85.0, games.colour));
+        assert_eq!((l.over_sky(), l.behind([1, 2, 3])), (None, [1, 2, 3]));
+        l.air = Air { far: Some(3000), most: Some(300), ..Air::default() };
+        assert_eq!(l.depth_fog(), out(2000.0, 3000.0, 100.0, games.colour));
+        l.air.near = Some(5000);
+        assert_eq!(l.depth_fog(), out(5000.0, 5001.0, 100.0, games.colour), "never the wrong way round");
+        l.air = Air { colour: Some([200, 100, 0]), sky: Some(100), ..Air::default() };
+        assert_eq!(l.depth_of(None), out(1000.0, 10000.0, 80.0, [200, 100, 0]));
+        assert_eq!(l.over_sky(), Some(piney_render::Fog { f: 0, colour: [200, 100, 0] }));
+        assert_eq!(l.behind([1, 2, 3]), [200, 100, 0]);
+        l.air = Air { light: Some([128, 0, 255]), ..Air::default() };
+        assert_eq!(l.depth_of(None), None, "the light alone brings no fog");
+    }
 
     #[test]
     fn root_is_translated_rotation() {

@@ -193,6 +193,25 @@ impl Scene {
         self.clumps.iter().find(|(_, nodes)| nodes.contains(&obj)).map(|(_, n)| n.as_slice())
     }
 
+    /// Where a scene's first frames put each object: its first F_Obj record
+    /// (`DecodeF_Obj`: u32 object, u32 flag, the transform), an ExtObj's for
+    /// the object it drives. Of a file cut short, what is there.
+    pub fn first_places(&self, c: &Ccs) -> HashMap<u32, Transform> {
+        let d = &c.data;
+        let mut places = HashMap::new();
+        for ch in c.walk().chunks.iter().filter(|ch| ch.in_frames && ch.kind == ccs::F_OBJ) {
+            let q = ch.payload();
+            let v3 = |at: usize| -> Result<Vec3> {
+                Ok(Vec3::new(d.try_le::<f32>(at)?, d.try_le::<f32>(at + 4)?, d.try_le::<f32>(at + 8)?))
+            };
+            let read = || Ok::<_, crate::Error>((d.try_le::<u32>(q)?, v3(q + 8)?, v3(q + 20)?, v3(q + 32)?));
+            let Ok((object, pos, rot, scale)) = read() else { continue };
+            let object = self.ext.get(&object).copied().unwrap_or(object);
+            places.entry(object).or_insert(Transform { pos, rot, scale });
+        }
+        places
+    }
+
     /// Object transforms at frame 0 of an Anime chunk: each object record's
     /// (0x0102) position, rotation (degrees) and scale controllers, a keyed one
     /// holding its first value before its first key (`ccAnmCtrlFVec3_SetCtrl`

@@ -5,15 +5,19 @@
 //! Every send goes to the front of the layer (`ccSprite::SendPacket`
 //! prepends), so the last sent is drawn first.
 
+use std::borrow::Cow;
+
 use piney_data::archive::Archive;
 use piney_data::names;
 use piney_desktop::draw::anm::Ctx as DrawCtx;
 use piney_desktop::draw::anm::TextRun;
-use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
+use piney_desktop::draw::kanji::{Fonts, Kanji, Kt, Names};
+use piney_desktop::draw::own;
 use piney_desktop::draw::sprite::Sprite;
-use piney_desktop::draw::view::View;
+use piney_desktop::draw::view::{LayerView, View};
 use piney_desktop::event::message::{MENU_LAYER, WindowTexture, menu_view};
 use piney_render::{Frame, TexRef};
+use piney_rules::hook::Button;
 
 use crate::ctrl::Draw;
 use crate::spr::{Obj, Packet};
@@ -105,11 +109,9 @@ fn layer(obj: Obj) -> i16 {
 /// (`ccLayer::Init(n, NULL)`: `SetFrame(0, 0, 512, 384, 256, 192, 1, 1)`),
 /// `fontInit`'s `fontLayer` (the global `font`) and the gate hack's mask
 /// layer 128.
-fn view_of(obj: Obj, menu: &piney_desktop::draw::view::LayerView) -> piney_desktop::draw::view::LayerView {
+fn view_of(obj: Obj, menu: &LayerView) -> LayerView {
     match obj {
-        Obj::SysFont | Obj::HackMask => {
-            piney_desktop::draw::view::LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0).with_margin(menu.margin)
-        }
+        Obj::SysFont | Obj::HackMask => LayerView::frame(0.0, 0.0, 512.0, 384.0, 1.0, 1.0).with_margin(menu.margin),
         _ => *menu,
     }
 }
@@ -133,7 +135,7 @@ fn shrink(a: Option<f32>, k: f32, d: f32, size: f32, c: f32) -> (f32, f32, f32) 
 
 /// One packet through a sprite: a cell, or a string of cells; `k` the HUD
 /// scale ([`crate::spr::Anchor`]).
-fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::draw::view::LayerView, k: f32) {
+fn packet(s: &mut Sprite, p: &Packet, view: &LayerView, k: f32) {
     s.nudge = p.anchor.nudge(view.margin);
     let (dx, sx, cx) = shrink(p.anchor.x, k, p.dx, p.sx, p.cx);
     let (dy, sy, cy) = shrink(p.anchor.y, k, p.dy, p.sy, p.cy);
@@ -175,13 +177,7 @@ fn packet(s: &mut Sprite, p: &Packet, view: &piney_desktop::draw::view::LayerVie
 /// `MakePacketStr` does by swapping the quad's two V rows): each packet
 /// made alone, its SPRITE's V swapped when flipped, all sent as the one
 /// group `SendPacket` makes.
-fn send_flipped(
-    s: &Sprite,
-    packets: &[Packet],
-    view: &piney_desktop::draw::view::LayerView,
-    ctx: &mut DrawCtx,
-    k: f32,
-) {
+fn send_flipped(s: &Sprite, packets: &[Packet], view: &LayerView, ctx: &mut DrawCtx, k: f32) {
     let mut group = Vec::new();
     for p in packets {
         let mut one = s.clone();
@@ -201,6 +197,37 @@ fn send_flipped(
         }
     }
     ctx.layers.prepend(MENU_LAYER, group);
+}
+
+/// Not the game's: the buttons among `packets` a rule shows as something
+/// else drawn so, and the packets left. The two halves of a shoulder button
+/// stand about one place.
+fn signed<'a>(
+    ctx: &mut DrawCtx,
+    fonts: &Fonts,
+    names: &Names,
+    packets: &'a [Packet],
+    view: &LayerView,
+) -> Cow<'a, [Packet]> {
+    let sign = |p: &Packet| p.button.and_then(|b| names.signs.get(b));
+    if !packets.iter().any(|p| sign(p).is_some()) {
+        return packets.into();
+    }
+    let mut drawn = None;
+    let mut left = Vec::with_capacity(packets.len());
+    for p in packets {
+        let Some(own) = sign(p) else {
+            left.push(p.clone());
+            continue;
+        };
+        if drawn.replace((p.button, p.dx, p.dy)) != Some((p.button, p.dx, p.dy)) {
+            let half =
+                if matches!(p.button, Some(Button::L1 | Button::L2 | Button::R1 | Button::R2)) { 16.0 } else { 8.0 };
+            let on = own::On { layer: layer(p.obj), view, at: [p.dx, p.dy], half };
+            own::button(ctx, fonts, names, own, on, (p.sx / 16.0, p.rgba[3]));
+        }
+    }
+    left.into()
 }
 
 /// Not the game's: how large the HUD is ([`crate::FieldUi::hud_scale`]) and
@@ -239,6 +266,7 @@ pub fn draw(
                 let mut s = Sprite::mask(layer(first.obj), tex.tex.clone(), tex.tex_h, 4096);
                 s.alpha_blend = blend(first.obj);
                 let view = view_of(first.obj, &view);
+                let packets = &*signed(ctx, fonts, names, packets, &view);
                 if packets.iter().any(|p| p.flip_v) {
                     send_flipped(&s, packets, &view, ctx, hud);
                     continue;
@@ -263,6 +291,12 @@ pub fn draw(
                 for a in [&h.crystals, &h.frame, &h.comp].into_iter().flatten() {
                     a.draw_on(ctx, l, &v);
                 }
+            }
+            Draw::Flat { at, size, rgba } => ctx.layers.prepend(MENU_LAYER, vec![own::flat(*at, *size, *rgba, &view)]),
+            Draw::Picture { at, size, rgba, picture: p } => {
+                let mut s = own::picture(MENU_LAYER, p, *at, *size, *rgba);
+                s.make_packet(0, &view);
+                s.send(&mut ctx.layers);
             }
             Draw::Noiz(cmds) => ctx.layers.prepend(piney_desktop::draw::noiz::NOIZ_LAYER, cmds.clone()),
             Draw::Fade { c0, c1, cnt, tcnt } => {
@@ -290,7 +324,7 @@ pub fn draw(
                 let mut k = Kanji::init(3, 24);
                 let strn = fonts.expand(text, names);
                 let kt = if *kt == 3 { Kt::LargeFixed } else { Kt::SmallProportional };
-                k.clm = extract(fonts, &strn, kt, k.th, &mut k.tex);
+                k.write(fonts, &strn, kt);
                 let id = ctx.uploads.len() as u32;
                 ctx.uploads.push(k.upload(id, fonts));
                 let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 4096);

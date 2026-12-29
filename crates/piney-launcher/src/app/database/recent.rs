@@ -277,6 +277,15 @@ fn say(c: &Codex, lakes: &mut Lakes<'_>, e: &Event, area: Option<Place>) -> Opti
         Event::LearnedSkill { member: m, skill } => vec![member(c, *m), text(" learned "), c.skill_link(*skill)],
         Event::LevelUp { member: 0, level } => vec![text(format!("Reached level {level}"))],
         Event::LevelUp { member: m, level } => vec![member(c, *m), text(format!(" reached level {level}"))],
+        Event::MemberFell { member: m, by } => {
+            let mut v = if *m == 0 { vec![text("Fell")] } else { vec![member(c, *m), text(" fell")] };
+            if let Some(f) = by {
+                v.extend([text(" to "), foe(c, *f)]);
+            }
+            v
+        }
+        Event::MemberRevived { member: 0 } => vec![text("Was revived")],
+        Event::MemberRevived { member: m } => vec![member(c, *m), text(" was revived")],
         Event::Saved { .. } => vec![text("Saved the game")],
         _ => return None,
     };

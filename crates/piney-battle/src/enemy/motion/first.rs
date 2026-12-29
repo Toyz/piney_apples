@@ -101,7 +101,7 @@ const CRAB: Gait = Gait { chase: Pace(K_0_03, K_0_02, ONE), ..BEAST };
 /// copy that still asks for the bats' row.
 const BAT: Gait = Gait {
     lunge: Some(Lunge {
-        who: |e| e.ene_id == 89,
+        who: |e| e.like == 89,
         faces: false,
         runs: |e, _| far(e, 48, K_200),
         speed: |_| K_30,
@@ -138,9 +138,9 @@ const fn rush(who: fn(&Enemy) -> bool) -> Gait {
 /// `ccEnemyE::action` (0x004217b0).
 const ROCK: Gait = rush(|e| e.ene_type == 0);
 /// `ccEnemyF::action` (0x00422270).
-const FISH: Gait = rush(|e| e.ene_id == 116);
+const FISH: Gait = rush(|e| e.like == 116);
 /// `ccEnemyV::action` (0x004298d0).
-const VEHICLE: Gait = rush(|e| e.ene_id == 267);
+const VEHICLE: Gait = rush(|e| e.like == 267);
 
 /// `ccEnemyG::moveEG` (0x00422f80).
 const GOBLIN: Gait = Gait {
@@ -164,7 +164,7 @@ const HOUND: Gait = Gait {
     home: (half, Pace(K_0_06, K_0_1, ONE)),
     attack: Pace(K_0_125, K_0_3, 0),
     lunge: Some(Lunge {
-        who: |e| e.ene_id == 184,
+        who: |e| e.like == 184,
         faces: true,
         runs: |e, _| far(e, 32, K_200),
         speed: |_| K_40,
@@ -177,7 +177,7 @@ const HOUND: Gait = Gait {
 /// `ccEnemyP::action` (0x00427040).
 const PLANT: Gait = Gait {
     lunge: Some(Lunge {
-        who: |e| e.ene_id == 218,
+        who: |e| e.like == 218,
         faces: false,
         runs: |e, _| e.atk_cnt < 16,
         speed: |_| K_40,
@@ -198,7 +198,7 @@ const MENHIR: Gait = Gait {
     stop: Pace(K_0_08, K_0_2, 0),
     halt: K_0_2,
     lunge: Some(Lunge {
-        who: |e| e.ene_id == 178,
+        who: |e| e.like == 178,
         faces: true,
         runs: |e, _| far(e, 24, K_250),
         speed: |_| K_40,
@@ -231,7 +231,7 @@ const DRAGON: Gait = Gait {
 /// `ccEnemyU::moveEU` (0x00428e50).
 const UNDEAD: Gait = Gait {
     lunge: Some(Lunge {
-        who: |e| e.ene_id == 245,
+        who: |e| e.like == 245,
         faces: true,
         runs: |e, tp| far(e, 32, tp.atk_range_a),
         speed: |e| mul(K_1_5, e.max_spd),
@@ -581,7 +581,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 }
                 None => {
                     // The empty chest leans in before it turns.
-                    if e.ene_id == 239 {
+                    if e.like == 239 {
                         follow_by(e, to, K_30, Pace(K_0_2, K_0_3, 0));
                     }
                     follow_by(e, to, 0, g.attack);

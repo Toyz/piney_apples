@@ -237,7 +237,13 @@ impl InBattle {
             return;
         }
         self.cnt = 60;
-        self.in_battle = if self.in_battle == 1 && v == 0 { 2 } else { v };
+        let fought = self.in_battle == 1;
+        if v == 1 {
+            piney_events::raise(piney_events::Event::FightBegan);
+        } else if fought {
+            piney_events::raise(piney_events::Event::FightEnded);
+        }
+        self.in_battle = if fought && v == 0 { 2 } else { v };
     }
 
     /// The event instruction `battle_ready` (0x001b23a8):
@@ -1070,6 +1076,9 @@ pub enum TalkRequest {
     /// (the Chaos Gate's 28, a party member's 21, an administrator's 23,
     /// ...).
     Menu { menu: u16, who: CharId },
+    /// Not the game's: someone a rule has put there
+    /// ([`crate::world::people::Person`]).
+    Person { id: i32 },
     /// Talking to a character an event took over (`add_target`): the event
     /// runs instead of a menu (`ccEvent::CheckOperate(9)`).
     Event { who: CharId },

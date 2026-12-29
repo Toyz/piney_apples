@@ -7,6 +7,7 @@
 //! map x runs right to left (column 79 - x) and y top to bottom
 //! (docs/engine/map.md).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
@@ -63,6 +64,8 @@ impl Icon {
 /// height cell `mx`, `my`, `wp`, and its icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Obj {
+    /// Its place among the field's objects.
+    pub id: usize,
     pub kind: u32,
     pub idx: i32,
     pub mx: i32,
@@ -98,6 +101,8 @@ pub struct Input<'a> {
     pub circles: &'a mut [Circle],
     /// Not the game's: portals drawn without `map_flag`, a rule's.
     pub shown: &'a [Mark],
+    /// Not the game's: the objects a rule has cleared away, by [`Obj::id`].
+    pub cleared: &'a BTreeSet<usize>,
 }
 
 /// `WORLD`'s map.
@@ -171,7 +176,7 @@ impl FieldMap {
         let mut water = 0;
         let mut dungeon = [0; 2];
         let mut grid: Vec<Option<Obj>> = vec![None; 40 * 40];
-        for o in &field.objects {
+        for (id, o) in field.objects.iter().enumerate() {
             let icon = match o.kind {
                 Kind::Key => table(w.key_icons, o.index)?,
                 Kind::Sub => table(w.sub_icons, o.index)?,
@@ -179,7 +184,8 @@ impl FieldMap {
                 Kind::Tree => table(w.tree_icons, o.index)?,
                 Kind::Entrance | Kind::Lake => None,
             };
-            let obj = Obj { kind: o.kind.number(), idx: o.index as i32, mx: o.cell[0], my: o.cell[1], wp: o.pos, icon };
+            let obj =
+                Obj { id, kind: o.kind.number(), idx: o.index as i32, mx: o.cell[0], my: o.cell[1], wp: o.pos, icon };
             match o.kind {
                 Kind::Base | Kind::Tree => grid[(o.x as usize % 40) * 40 + o.y as usize % 40] = Some(obj),
                 _ => {
@@ -284,8 +290,8 @@ impl FieldMap {
         let g = Grid { mode: inp.mode, subx, suby, xpos, ypos, pos: inp.pos, first: self.first };
         self.heights(&g);
         if inp.mode == 0 {
-            self.key_objects(&g);
-            self.sub_objects(&g);
+            self.key_objects(&g, inp.cleared);
+            self.sub_objects(&g, inp.cleared);
         }
         if !NO_DUNGEON.contains(&inp.event_area) {
             self.dungeon_icon(&g);
@@ -364,8 +370,8 @@ impl FieldMap {
 
     /// `DrawKeyObjectOnMiniMap` (0x005a1b60): `fobj2[]`'s key (type 1) and
     /// sub (type 2) objects.
-    fn key_objects(&mut self, g: &Grid) {
-        for o in &self.fobj2 {
+    fn key_objects(&mut self, g: &Grid, cleared: &BTreeSet<usize>) {
+        for o in self.fobj2.iter().filter(|o| !cleared.contains(&o.id)) {
             if let (1 | 2, Some(icon)) = (o.kind, o.icon) {
                 Self::icon(&mut self.spr[0], g, o, &icon);
             }
@@ -374,8 +380,8 @@ impl FieldMap {
 
     /// `DrawSubObjectOnMiniMap` (0x005a1ff0): `fobj[x][y]`'s base (type 3)
     /// and tree (type 4) objects.
-    fn sub_objects(&mut self, g: &Grid) {
-        for o in &self.fobj {
+    fn sub_objects(&mut self, g: &Grid, cleared: &BTreeSet<usize>) {
+        for o in self.fobj.iter().filter(|o| !cleared.contains(&o.id)) {
             if let (3 | 4, Some(icon)) = (o.kind, o.icon) {
                 Self::icon(&mut self.spr[0], g, o, &icon);
             }
@@ -520,6 +526,7 @@ impl FieldMap {
             format: UploadFormat::Psmt8,
             pixels: self.pixels.clone(),
             clut: Some(self.clut.clone()),
+            text: Default::default(),
         }
     }
 

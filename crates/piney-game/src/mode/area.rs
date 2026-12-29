@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use piney_data::archive::Archive;
-use piney_data::area::AreaFlags;
+use piney_data::area::{AreaCode, AreaFlags, AreaTables, EvArea, Go};
 use piney_data::iso::Iso;
 use piney_data::names;
 use piney_data::save::offset;
@@ -39,8 +39,11 @@ use crate::mode::world::Setup;
 use crate::mode::{Event, Mode, SceneTo};
 
 mod chords;
+mod deeds;
 mod music;
 mod ride;
+mod screen;
+mod sounds;
 
 /// The world as a state holds it, with its effects beside it: [`World`]
 /// leaves its `FieldFx` out (they are this crate's [`crate::host::fx::AreaFx`]),
@@ -151,11 +154,7 @@ fn char_info(w: &World, who: usize, names: &dyn Fn(i32) -> Vec<u8>) -> Option<pi
     let base = ch.base();
     let pc = ch.is_pc();
     let handle = c.char_id(who).handle();
-    let name = if pc {
-        names(i32::from(ch.id()))
-    } else {
-        base.label.map(piney_data::tables::sjis::encode).unwrap_or_default()
-    };
+    let name = if pc { names(i32::from(ch.id())) } else { ch.shown_name() };
     let g = w.hud_geometry(who).unwrap_or_default();
     let (ability, elements) = match c.scene.temp_time(who) {
         Some((temp, _)) => (
@@ -236,6 +235,16 @@ fn cast_info(w: &World, id: CharId) -> Option<piney_fieldui::CharInfo> {
         cmnd_dist: w.command_sorted().iter().find(|s| s.0 == id).map_or(0.0, |s| f32::from_bits(s.1)),
         ..Default::default()
     })
+}
+
+/// The menu a merchant's shop is.
+fn shop_menu(shop: talk::Shop) -> u16 {
+    use talk::Shop;
+    match shop {
+        Shop::Recorder => 25,
+        Shop::Fairy => 26,
+        Shop::Weapon | Shop::Item | Shop::Magic => 24,
+    }
 }
 
 /// A member's item use (its AI's `ccUseItemRequest`) being played: the
@@ -319,6 +328,7 @@ impl AreaMode {
         let scene = world.scene();
         // Area Information (menu 87): the words WORLD_MAN holds.
         ui.set_area_words(world.world_man().words, scene.server, world.state());
+        ui.ctrl.generated.attrs = world.world_man().attrs();
         let stories = if vm.is_some() {
             crate::host::story::from_tables(piney_data::area::AreaTables::of(volume))
         } else {
@@ -415,29 +425,6 @@ impl AreaMode {
         &self.world
     }
 
-    /// The debug console's `heal`.
-    pub fn heal_party(&mut self) -> usize {
-        self.world.heal_party()
-    }
-
-    /// The console's god: the fallen members got up.
-    pub fn revive_party(&mut self) {
-        self.world.revive_party();
-    }
-
-    /// The console's `kill`: each enemy standing takes `EntryAffect(1,
-    /// 9999)` from Kite, as a hit that fells it (its exp and drops as the
-    /// game gives them). The number hit.
-    pub fn kill_enemies(&mut self) -> usize {
-        let c = self.world.combat();
-        let Some(k) = c.kite else { return 0 };
-        let foes: Vec<usize> = c.enemies().into_iter().filter(|&e| !c.dead(e)).collect();
-        for &e in &foes {
-            self.world.entry_affect(e, Some(k), 1, [9999, 0, 0]);
-        }
-        foes.len()
-    }
-
     /// The console's `exp N`: `n` experience to each member in the field,
     /// Kite too; `CheckLevelUp` makes each 1000 a level on the member's next
     /// frame, as a fight's exp does. The number given.
@@ -452,27 +439,6 @@ impl AreaMode {
             }
         }
         given
-    }
-
-    /// The console's `protect`: each enemy's protect broken for 60 seconds
-    /// (`ppCount` 1800 frames), so Data Drain takes it. The number broken.
-    pub fn break_protects(&mut self) -> usize {
-        use piney_battle::event::{Event as Rule, Who};
-        use piney_world::combat::Show;
-        let c = self.world.combat_mut();
-        let mut n = 0;
-        for e in c.enemies() {
-            if let Some(f) = c.scene.param_mut(e) {
-                f.pp_count = 1800;
-                f.pp = 0;
-                n += 1;
-                // What a breaking hit raises (`CalcBattleDamage`): the
-                // effect, the sound and the protect marks.
-                c.shows.push(Show::Rule(Rule::Protect { on: Who::Char(e), broken: 0, kind: -1 }));
-                c.shows.push(Show::Rule(Rule::SetProtect { state: 0, on: Who::Char(e) }));
-            }
-        }
-        n
     }
 
     /// The save, for the game's events' view.
@@ -872,9 +838,9 @@ impl AreaMode {
         let seen = self.world.seen();
         let scene = self.world.scene();
         let vm = self.vm.as_ref();
-        let kite = c.kite;
+        let played = c.party.played(c.kite);
         let player_skill =
-            kite.map_or(0, |k| c.skills.borrow().check(&c.data.t, &c.scene, k, c.scene.chars[k].spc_char.act_num));
+            played.map_or(0, |k| c.skills.borrow().check(&c.data.t, &c.scene, k, c.scene.chars[k].spc_char.act_num));
         let wm = self.world.world_man();
         piney_fieldui::World {
             game: piney_fieldui::Game {
@@ -895,12 +861,14 @@ impl AreaMode {
             },
             party,
             party_id,
+            lead: c.party.lead,
+            place: self.world.rules_place(),
             target,
             target_prev,
             sorted,
-            player_dead: kite.is_some_and(|k| c.dead(k)),
+            player_dead: played.is_some_and(|k| c.dead(k)),
             player_skill,
-            player_attacking: kite.is_some_and(|k| c.scene.chars[k].spc_char.attack != 0),
+            player_attacking: played.is_some_and(|k| c.scene.chars[k].spc_char.attack != 0),
             pc_chain: chain(&c.scene.pc_list),
             ene_chain: chain(&c.scene.ene_list),
             obj_chain,
@@ -1001,6 +969,7 @@ impl AreaMode {
             make_signed_num(&mut font, 2, i64::from(*n));
         }
         let packets = font.take();
+        let packets = self.placed_numbers(packets);
         if !packets.is_empty() && !self.world_hidden {
             self.ui.send_font(packets, self.world.state(), ctx);
         }
@@ -1140,7 +1109,6 @@ impl AreaMode {
         // member (21), an administrator (23), a breeder (27), a dog (44), a
         // Grunty (45 grown, 46 young).
         use piney_fieldui::talk::{Speaker, TalkTarget};
-        use talk::Shop;
         let spoken_to = match t {
             TalkRequest::Talk { npc, .. } | TalkRequest::Shop { npc, .. } => Some(CharId::Npc(npc)),
             TalkRequest::Menu { menu: 21 | 23 | 27 | 44 | 45 | 46, who } => Some(who),
@@ -1154,8 +1122,16 @@ impl AreaMode {
         if let Some((who, speaker)) = speaker {
             self.ui.talk_to(Some(TalkTarget { handle: who.handle(), who: speaker }));
         }
-        if let TalkRequest::Menu { menu, who } = &t {
-            self.rules_operate(*menu, *who);
+        let on = match t {
+            TalkRequest::Menu { menu, who } => Some((menu, who)),
+            TalkRequest::Talk { npc, .. } => Some((22, CharId::Npc(npc))),
+            TalkRequest::Shop { npc, shop, .. } => Some((shop_menu(shop), CharId::Npc(npc))),
+            TalkRequest::Person { id } => Some((0, CharId::Npc(id))),
+            _ => None,
+        };
+        if on.is_some_and(|(menu, who)| self.rules_operate(menu, who)) {
+            self.rules_talk();
+            return;
         }
         let area = self.world.scene().area;
         // openReqNum, mode, firstTime.
@@ -1169,15 +1145,9 @@ impl AreaMode {
             TalkRequest::Open { menu } => open(menu, 0),
             TalkRequest::ClearAttack => c.pl_attack = 0,
             TalkRequest::Talk { .. } => open(22, 1),
-            TalkRequest::Shop { shop, .. } => open(
-                match shop {
-                    Shop::Recorder => 25,
-                    Shop::Fairy => 26,
-                    Shop::Weapon | Shop::Item | Shop::Magic => 24,
-                },
-                1,
-            ),
+            TalkRequest::Shop { shop, .. } => open(shop_menu(shop) as i16, 1),
             TalkRequest::Menu { menu, .. } => open(menu as i16, talk::action_mode(menu, area)),
+            TalkRequest::Person { id } => self.meet(id),
             // CheckOperate(9) refused it: no menu; the event task sees the
             // operation and the character next frame (operateSet,
             // operateTarget), as it sees ccThGameCtrl's call after its own
@@ -1200,7 +1170,7 @@ impl AreaMode {
         if !self.world.state().rules.listening(HookKind::MapDrawn) {
             return;
         }
-        let pos = self.world.kite().pos();
+        let pos = self.world.player().pos();
         let Some(left_out) = self.world.area().map_hidden(&self.map_st.modes, ents, pos) else { return };
         let map = match self.world.scene().area {
             area::kind::TOWN => Map::Town,
@@ -1221,26 +1191,60 @@ impl AreaMode {
     /// Not the game's: the rules' `Operate` hook as the action button opens
     /// `menu` on `who` (docs/port/rules.md); an item a rule asks to use
     /// instead goes to the menu task, which uses it only when the bag
-    /// holds one and the item is for that target.
-    fn rules_operate(&mut self, menu: u16, who: CharId) {
+    /// holds one and the item is for that target. True where a rule has taken
+    /// it, and no menu of the game's is to come.
+    fn rules_operate(&mut self, menu: u16, who: CharId) -> bool {
         use piney_rules::hook::Operate;
         use piney_rules::{Action, Hook, HookKind};
         if !self.world.state().rules.listening(HookKind::Operate) {
-            return;
+            return false;
         }
-        let flags = self.world.char_info(who).map_or(0, |c| c.flags);
-        let target = piney_world::rules::target(self.world.combat(), who, flags);
-        let volume = self.world.volume();
-        let state = self.world.state_mut();
-        let actions = state.rules.hook(volume, &Hook::Operate(Operate { target, menu }), &mut state.save);
-        for a in actions {
+        let target = self.world.rules_target(who);
+        let mut taken = false;
+        for a in self.told(&Hook::Operate(Operate { target, menu })) {
             match a {
                 Action::UseItem { cat, id } => {
                     self.ui.ctrl.use_instead = Some(piney_fieldui::ctrl::Instead::OnTarget(cat, id));
                 }
+                Action::Taken => taken = true,
                 a => tracing::warn!("{a:?} is not taken at Operate"),
             }
         }
+        taken
+    }
+
+    /// The menu a rule has asked for in the place of the game's, or none.
+    fn rules_talk(&mut self) {
+        match self.world.state_mut().rules.take_menu() {
+            Some(asked) => self.ui.open_own(asked),
+            None => self.world.close_menu(),
+        }
+    }
+
+    /// Someone of a rule's own is spoken to: what the rule has asked for at
+    /// the button, or else what they have to say.
+    fn meet(&mut self, id: i32) {
+        use piney_rules::menu::{Asked, Menu, Speech};
+        self.world.person_attends(id);
+        let speech = self.world.person(id).filter(|p| !p.says.is_empty()).map(|p| Asked {
+            by: p.rule.clone(),
+            menu: Menu {
+                speech: Speech {
+                    speaker: if p.spot { String::new() } else { p.pc.core.row.name.clone() },
+                    says: p.says.clone(),
+                },
+                ..Menu::default()
+            },
+        });
+        let rules = &mut self.world.state_mut().rules;
+        if !rules.asks()
+            && let Some(speech) = speech
+        {
+            rules.ask(speech);
+        }
+        self.rules_talk();
+        // As with a townsman, the world goes on.
+        self.ui.ctrl.mode = 1;
     }
 
     /// Not the game's: the rules' `Arrived` hook on the first frame the
@@ -1255,7 +1259,7 @@ impl AreaMode {
         if !self.world.state().rules.listening(HookKind::Arrived) {
             return;
         }
-        let (ents, pos) = (self.world.map_entries(), self.world.kite().pos());
+        let (ents, pos) = (self.world.map_entries(), self.world.player().pos());
         let left_out = self.world.area().map_hidden(&MapModes::default(), &ents, pos).unwrap_or_default();
         let hidden = left_out.into_iter().map(|m| ents.told(m)).collect();
         let (volume, area) = (self.world.volume(), self.world.scene().area);
@@ -1399,6 +1403,7 @@ impl AreaMode {
             let names = |id: i32| if id == 0 { save.save.name().to_vec() } else { self.world.char_name(id) };
             self.ui.ctrl.dummy_target = char_info(&self.world, i, &names);
         }
+        self.rules_screen(&w);
         // The menus draw from the game's one rand(), as the world left it.
         let (ui, count) = (&mut self.ui, self.world.count());
         ui.step_into(pad, &w, self.world.state_mut(), count, ctx);
@@ -1406,6 +1411,7 @@ impl AreaMode {
         // its steps back to the task, which goes on this frame.
         loop {
             let mut asked = None;
+            let before = self.events.len();
             for r in self.ui.take_requests() {
                 match r {
                     piney_fieldui::Request::UseItem { target, code } if self.ui.item_asked() => {
@@ -1417,6 +1423,7 @@ impl AreaMode {
                     r => self.menu_request(r),
                 }
             }
+            self.window_said(before);
             let Some((target, code, arg)) = asked else { break };
             let steps = self.use_item(target, code, arg);
             let (ui, count) = (&mut self.ui, self.world.count());
@@ -1965,6 +1972,8 @@ impl Mode for AreaMode {
     fn step(&mut self, pad: &Pad) -> Frame {
         self.frames += 1;
         let pad = &self.rules_chords(pad);
+        self.rules_deeds();
+        self.world.rules_lead();
         self.st.pad = *pad;
         self.st.frame = self.frames;
         // The area's tasks gone (ccDeleteAllThread): only ccThGameOver.
@@ -2018,8 +2027,12 @@ impl Mode for AreaMode {
             self.talk(t);
         }
         if !self.asleep && self.setup != Setup::Left && self.leaving.is_none() {
+            self.world.rules_encounters();
             self.rules_arrived();
             self.rules_use();
+            self.rules_menu();
+            self.rules_sounds();
+            self.rules_go();
         }
         if self.world.take_pl_attack() {
             self.ui.ctrl.pl_attack = 1;
@@ -2148,7 +2161,7 @@ impl Mode for AreaMode {
         let breeder = file.ccs.find_object(names::DMY_MERCHANT6).and_then(|o| file.scene.dummies.get(&o));
         let scene_sound = piney_sound::scene::SceneInput {
             camera: Some(self.world.camera().list.active().pos),
-            kite: self.world.kite().pos(),
+            kite: self.world.player().pos(),
             block: scene.block,
             town: self.world.town_type(),
             breeder: breeder.map(|d| [d.pos.x.to_bits(), d.pos.y.to_bits(), d.pos.z.to_bits(), 0x3f80_0000]),
@@ -2163,7 +2176,7 @@ impl Mode for AreaMode {
             // ccThFieldDisp's DrawMap (a town's ROOTTOWN0n::Draw, WORLD::Draw
             // -> DrawMiniMap, DUNGEON::Draw -> MakeMiniMap), after ccThMenu
             // has set this frame's alpha.
-            let (pos, dirc) = (self.world.kite().pos(), self.world.kite().dirc());
+            let (pos, dirc) = (self.world.player().pos(), self.world.player().dirc());
             let scene = self.world.scene();
             let mut ents = self.world.map_entries();
             // ccThFieldDisp sleeps from the frame a door or the stairs ask
@@ -2175,9 +2188,12 @@ impl Mode for AreaMode {
                 self.rules_map_drawn(&mut ents);
             }
             let fonts = self.fonts.as_ref();
-            // Hidden with the world (Data Drain's black and its movie).
+            // Hidden with the world (Data Drain's black and its movie), or by
+            // a rule.
             let mut unseen = Ctx::new(View::default());
-            let map_ctx = if self.world_hidden { &mut unseen } else { &mut ctx };
+            let moved = self.ui.ctrl.screen.piece(piney_rules::screen::Piece::Map);
+            let map_ctx = if self.world_hidden || moved.is_none() { &mut unseen } else { &mut ctx };
+            self.map_st.moved = moved.unwrap_or_default();
             self.map_st.hud_scale = self.ui.hud_scale * self.ui.minimap_scale;
             let (area, statics, signs) = self.world.map_parts();
             let mut f = piney_world::area::MapFrame {
@@ -2244,10 +2260,13 @@ impl Mode for AreaMode {
             if let Some(f) = self.ui.setup_frame(pad) {
                 frame = f;
             }
+            let before = self.events.len();
             for r in self.ui.take_requests() {
                 self.menu_request(r);
             }
+            self.window_said(before);
         }
+        self.balloons_said();
         // A stream holds the screen: a menu's movie or the gate hack's,
         // else the scripts'. Over StreamMenu's are the menu's fade and the
         // screen's flashes, all this frame has with the world hidden.
@@ -2315,6 +2334,7 @@ impl Mode for AreaMode {
                     };
                     if let Some(ctx) = piney_sound::setup_context(&music) {
                         out.push(Event::SqLoad(self.rules_music(ctx, scene.area_prev)));
+                        *self.world.sounds_told() = Default::default();
                     }
                 }
                 Request::GameStart => out.push(Event::GameStart),
@@ -2384,7 +2404,7 @@ impl Mode for AreaMode {
             Phase::Play(n) => format!("play {n}"),
         };
         // Positions and speeds are EE float bits.
-        let p = self.world.kite().pos().map(f32::from_bits);
+        let p = self.world.player().pos().map(f32::from_bits);
         let s = self.world.scene();
         let place = match piney_world::town::TownDef::of(s.town, self.world.volume()) {
             Some(d) if s.area == piney_world::area::kind::TOWN => d.name.to_string(),
@@ -2786,12 +2806,16 @@ pub fn ev_area_world_man(
     server: i32,
     save: &piney_data::save::SaveData,
 ) -> Result<Option<WorldMan>, String> {
-    use piney_data::area::EvArea;
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let tables = area_tables(&mut disc)?;
     let flags = AreaFlags::of(tables, save);
+    let code = ev_area_code(tables, n, server, flags)?;
+    Ok(code.map(|code| WorldMan::from_code(&code, tables, flags)))
+}
+
+fn ev_area_code(tables: &AreaTables, n: i32, server: i32, flags: AreaFlags) -> Result<Option<AreaCode>, String> {
     match piney_data::area::ev_area(tables, n, server, flags.flag71) {
-        EvArea::Generated(code) => Ok(Some(WorldMan::from_code(&code, tables, flags))),
+        EvArea::Generated(code) => Ok(Some(code)),
         EvArea::Number(_) => Ok(None),
         EvArea::Missing => Err(format!("area {n}: its words are not in the tables")),
     }
@@ -2810,39 +2834,37 @@ pub fn ev_area_number(
     Ok(wm.with_event_number(tables, n, AreaFlags::of(tables, save)))
 }
 
-/// `SimGenerateCode`'s mark on `state.field_rand` (`AreaCode::field_rand`):
-/// of the gate's `words`, or (`words` None) of story area `n`'s past 13 as
-/// instruction 118 `area n` makes it; `n` 1-13 make nothing. On `server`.
-pub fn sim_field_rand(iso: &Path, words: Option<[i32; 3]>, n: i32, server: i32, state: &mut SaveState) {
-    use piney_data::area::{EvArea, ev_area, flag71, sim_generate_code};
-    let Ok(tables) = crate::open_disc(iso).map_err(|e| e.to_string()).and_then(|mut d| area_tables(&mut d)) else {
-        return;
-    };
-    let f71 = flag71(&state.save);
-    let code = match words {
-        Some([a, b, c]) => sim_generate_code(tables, a, b, c, server, f71),
-        None => match ev_area(tables, n, server, f71) {
-            EvArea::Generated(code) => Some(code),
-            _ => None,
-        },
-    };
-    if let Some(code) = code {
-        state.main.field_rand = code.field_rand(state.main.field_rand);
-    }
+/// What `SimGenerateCode` made on `server`, taken up by `state`: `fieldrand`
+/// where it left it, the area as the rules have it (piney-rules' `AreaMade`),
+/// and the change of scene to it.
+fn made(tables: &AreaTables, code: &AreaCode, server: i32, state: &mut SaveState) -> (WorldMan, Go) {
+    state.main.field_rand = code.field_rand(state.main.field_rand);
+    let code = state.rules.area_made(tables.volume, *code, server, &mut state.save);
+    (WorldMan::from_code(&code, tables, AreaFlags::of(tables, &state.save)), code.go())
 }
 
-/// `WORLD_MAN::SetGenerateCode(a, b, c)` on `server` with `save`'s flags:
-/// the area and the change of scene to it.
+/// `WORLD_MAN::SetGenerateCode(a, b, c)` on `server`: the area and the
+/// change of scene to it.
 pub fn set_generate_code(
     iso: &Path,
     words: [i32; 3],
     server: i32,
-    save: &piney_data::save::SaveData,
-) -> Result<(WorldMan, piney_data::area::Go), String> {
+    state: &mut SaveState,
+) -> Result<(WorldMan, Go), String> {
     let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
     let tables = area_tables(&mut disc)?;
-    WorldMan::set_generate_code(tables, words, server, save)
-        .ok_or(format!("the words {words:?} are not all in their tables"))
+    let [a, b, c] = words;
+    let code = piney_data::area::sim_generate_code(tables, a, b, c, server, piney_data::area::flag71(&state.save));
+    let code = code.ok_or(format!("the words {words:?} are not all in their tables"))?;
+    Ok(made(tables, &code, server, state))
+}
+
+/// [`ev_area_world_man`] in play: what it makes taken up by `state`.
+pub fn ev_area(iso: &Path, n: i32, server: i32, state: &mut SaveState) -> Result<Option<WorldMan>, String> {
+    let mut disc = crate::open_disc(iso).map_err(|e| format!("{}: {e}", iso.display()))?;
+    let tables = area_tables(&mut disc)?;
+    let code = ev_area_code(tables, n, server, AreaFlags::of(tables, &state.save))?;
+    Ok(code.map(|code| made(tables, &code, server, state).0))
 }
 
 /// `ccMenuCtrl::GateoutMenu`'s end (menu 10, confirmed): back to the
@@ -2980,7 +3002,7 @@ pub(crate) fn show_sounds(
                         event_running: w.camera().puppet_show,
                         char_type: base.ty as u32,
                         char_id: base.id,
-                        sid: *sid,
+                        sid: c.data.t.skill_like(*sid),
                         type_bit: c.data.t.skill(*sid).is_some_and(|p| p.ty & 1 != 0),
                     });
                 }
@@ -3056,9 +3078,11 @@ pub(crate) fn party_chats(world: &World, ui: &mut FieldUi, shows: &[piney_world:
     let names = world.state().names();
     for s in shows {
         match s {
-            Show::Chat(w, text) => {
-                let Some(id) = world.combat().scene.chars.get(*w).map(|c| c.id()) else { continue };
-                ui.open_chat((1 << 24) | u32::from(id as u16), text, &names);
+            Show::Chat { who, text, row } => {
+                let Some(id) = world.combat().scene.chars.get(*who).map(|c| c.id()) else { continue };
+                let over = (1 << 24) | u32::from(id as u16);
+                ui.open_chat(over, text, &names);
+                ui.chat_was(over, row);
             }
             Show::Ride(piney_battle::party::ride::Out::Chat(text)) => ui.open_chat(CharId::Ride.handle(), text, &names),
             _ => {}

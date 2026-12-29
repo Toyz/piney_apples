@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-800 entries: audio 63, battle 209, build 81, content 15, decomp 48, disc 10, engine 95, format 22, iop 4, render 173, save 41, script 81, test 333, tooling 102, ui 182, video 21, volumes 170, world 236. 233 entries still have open questions - [listed below](#still-open).
+847 entries: audio 67, battle 218, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 108, test 335, tooling 115, ui 199, video 21, volumes 170, world 253. 261 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -794,7 +794,7 @@ The [reference](docs/README.md) says what is true now.
 | 780 | [Walls as a rule hook: walking through them (#96)](worklog/0780-walls-as-a-rule-hook-walking-through-them-96.md) | 2026-12-26 | world, battle, engine |
 | 781 | [Kite's outfit as a rule: a look that recolours any picture (#104)](worklog/0781-kite-s-outfit-as-a-rule-a-look-that-recolours-any-picture.md) | 2026-12-26 | render, ui, content |
 | 782 | [Cleared areas shown at the gate, and what happens in play as hooks (#95)](worklog/0782-cleared-areas-shown-at-the-gate-and-what-happens-in-play-as.md) | 2026-12-26 | engine, ui, world |
-| 783 | [Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) | 2026-12-26 | render |
+| 783 | [Rounder characters in Modern, curved from the models' own normals](worklog/0783-rounder-characters-in-modern-curved-from-the-models-own.md) - *corrected by [825](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md)* | 2026-12-26 | render |
 | 784 | [The device's sound callback without a lock: the mixer rendered ahead on a thread of its own](worklog/0784-the-device-s-sound-callback-without-a-lock-the-mixer.md) | 2026-12-26 | audio |
 | 785 | [The sound made two ways: a modern backend that hears the SPU2's voices clearer](worklog/0785-the-sound-made-two-ways-a-modern-backend-that-hears-the.md) | 2026-12-26 | audio, engine |
 | 786 | [Sounds in a mod: music and voices of its own in the game's place](worklog/0786-sounds-in-a-mod-music-and-voices-of-its-own-in-the-game-s.md) | 2026-12-26 | audio, tooling |
@@ -812,9 +812,84 @@ The [reference](docs/README.md) says what is true now.
 | 798 | [Shops sell what you sold: hooks on a shop's shelf and on a sale](worklog/0798-shops-sell-what-you-sold-hooks-on-a-shop-s-shelf-and-on-a.md) | 2026-12-26 | ui, save |
 | 799 | [Back to Lia Fail: hooks on the gate's towns and on a place's music](worklog/0799-back-to-lia-fail-hooks-on-the-gate-s-towns-and-on-a-place-s.md) | 2026-12-26 | world, ui, audio |
 | 800 | [Achievements, the port's own: sets as data, a list and a page](worklog/0800-achievements-the-port-s-own-sets-as-data-a-list-and-a-page.md) | 2026-12-26 | ui, script, save |
+| 801 | [Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) | 2026-12-26 | battle, world, ui |
+| 802 | [Hooks for a fight's begin and end and for one of the party falling and getting up, and healing as an action](worklog/0802-hooks-for-a-fight-s-begin-and-end-and-for-one-of-the-party.md) | 2026-12-26 | battle, tooling |
+| 803 | [The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) | 2026-12-26 | ui, render |
+| 804 | [Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) | 2026-12-26 | audio |
+| 805 | [Mods give, take and ask](worklog/0805-mods-give-take-and-ask.md) | 2026-12-26 | script, save |
+| 806 | [Mods of several files](worklog/0806-mods-of-several-files.md) | 2026-12-26 | script, tooling |
+| 807 | [Mods change the game's tables](worklog/0807-mods-change-the-game-s-tables.md) | 2026-12-27 | format, script, tooling |
+| 808 | [A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) | 2026-12-27 | ui, render, content |
+| 809 | [Menus of a mod's own, and its rows in PERSONAL and OPTION](worklog/0809-menus-of-a-mod-s-own-and-its-rows-in-personal-and-option.md) | 2026-12-27 | ui, content |
+| 810 | [A rule chooses an area's foes, what a portal brings out, and puts things in the world](worklog/0810-a-rule-chooses-an-area-s-foes-what-a-portal-brings-out-and.md) | 2026-12-27 | world, battle, engine |
+| 811 | [A stick pushed exactly level is down to the game: keys and the mouse stand a step off it](worklog/0811-a-stick-pushed-exactly-level-is-down-to-the-game-keys-and.md) | 2026-12-27 | ui, engine |
+| 812 | [A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) | 2026-12-27 | ui, world, battle, tooling |
+| 813 | [People of a mod's own, in towns, fields and dungeons](worklog/0813-people-of-a-mod-s-own-in-towns-fields-and-dungeons.md) | 2026-12-27 | world, script, ui |
+| 814 | [Spots of a mod's own, to come to and to examine](worklog/0814-spots-of-a-mod-s-own-to-come-to-and-to-examine.md) | 2026-12-27 | world, script |
+| 815 | [Foes of a mod's own: name, size, colour, numbers and spoils](worklog/0815-foes-of-a-mod-s-own-name-size-colour-numbers-and-spoils.md) | 2026-12-27 | battle, script, world |
+| 816 | [Areas as a mod wants them: a hook as an address is made into an area](worklog/0816-areas-as-a-mod-wants-them-a-hook-as-an-address-is-made-into.md) | 2026-12-27 | world, script, ui |
+| 817 | [Fog, sky and light of a place as a mod wants them](worklog/0817-fog-sky-and-light-of-a-place-as-a-mod-wants-them.md) | 2026-12-27 | world, render, script |
+| 818 | [Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) | 2026-12-27 | audio, script, world |
+| 819 | [The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) | 2026-12-27 | ui, world, script |
+| 820 | [What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) | 2026-12-27 | battle, world, script |
+| 821 | [A mod's music and air through a dungeon's doors, and nothing said without a mod](worklog/0821-a-mod-s-music-and-air-through-a-dungeon-s-doors-and-nothing.md) | 2026-12-27 | audio, world, script |
+| 822 | [Foes, skills and equipment a mod adds to the tables, each like one of the game's](worklog/0822-foes-skills-and-equipment-a-mod-adds-to-the-tables-each.md) | 2026-12-27 | battle, script, format |
+| 823 | [What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) | 2026-12-27 | ui, script |
+| 824 | [Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) | 2026-12-27 | audio, script, tooling |
+| 825 | [The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) | 2026-12-27 | render, content, tooling |
+| 826 | [Icons of a mod's own](worklog/0826-icons-of-a-mod-s-own.md) | 2026-12-27 | ui, script, render |
+| 827 | [The launcher's rules are mods, one switch each](worklog/0827-the-launcher-s-rules-are-mods-one-switch-each.md) | 2026-12-27 | ui, tooling |
+| 828 | [Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) | 2026-12-27 | render, content, tooling |
+| 829 | [The cut scenes' finer people written out for Blender](worklog/0829-the-cut-scenes-finer-people-written-out-for-blender.md) | 2026-12-27 | render, content, tooling |
+| 830 | [A hat for a body: models beside the game's](worklog/0830-a-hat-for-a-body-models-beside-the-game-s.md) | 2026-12-27 | render, content |
+| 831 | [A model for one alone: a mod's own person or foe](worklog/0831-a-model-for-one-alone-a-mod-s-own-person-or-foe.md) | 2026-12-27 | render, world, script |
+| 832 | [The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) | 2026-12-27 | ui, render |
+| 833 | [The finer Kite's shoes and the finer Mia's ears](worklog/0833-the-finer-kite-s-shoes-and-the-finer-mia-s-ears.md) | 2026-12-27 | render |
+| 834 | [A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) | 2026-12-27 | format, tooling, world |
+| 835 | [Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) | 2026-12-27 | world, render, script |
+| 836 | [Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) | 2026-12-27 | render, test |
+| 837 | [A weapon of a mod's own, whole: its row, its skill, its numbers and its look](worklog/0837-a-weapon-of-a-mod-s-own-whole-its-row-its-skill-its-numbers.md) | 2026-12-27 | render, content, script |
+| 838 | [Tables of another version are told by a digest, not by a number](worklog/0838-tables-of-another-version-are-told-by-a-digest-not-by-a.md) | 2026-12-27 | build, tooling, test |
+| 839 | [What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) | 2026-12-28 | world, script |
+| 840 | [A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) | 2026-12-28 | script, tooling |
+| 841 | [A mod begun for its maker, and the names for an editor](worklog/0841-a-mod-begun-for-its-maker-and-the-names-for-an-editor.md) | 2026-12-28 | script, tooling, ui |
+| 842 | [How strong a foe is, and a boss in each of its forms](worklog/0842-how-strong-a-foe-is-and-a-boss-in-each-of-its-forms.md) | 2026-12-28 | battle, script |
+| 843 | [Where a dungeon's statue is, and a guardian before it](worklog/0843-where-a-dungeon-s-statue-is-and-a-guardian-before-it.md) | 2026-12-28 | script, world |
+| 844 | [Letters of a mod's own, and the text drawn sharper](worklog/0844-letters-of-a-mod-s-own-and-the-text-drawn-sharper.md) | 2026-12-28 | render, ui |
+| 845 | [A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) | 2026-12-28 | battle, script |
+| 846 | [A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) | 2026-12-28 | script, ui |
+| 847 | [A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) | 2026-12-28 | script, ui |
 
 ## Still open
 
+- [847. A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) - whether anybody wants a shop on the desktop, which has none of the game's to go by.
+- [846. A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) - whether scripts want to move or hide parts of the desktop's own pages, as they can those of The World's display.
+- [845. A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) - whether a player wants to decide over a single blow before it lands, as for a critical hit of a mod's own, which this...
+- [844. Letters of a mod's own, and the text drawn sharper](worklog/0844-letters-of-a-mod-s-own-and-the-text-drawn-sharper.md) (2 questions) - how it looks on a player's screen with a whole set of letters drawn for it: ours was made from a font by a script
+- [843. Where a dungeon's statue is, and a guardian before it](worklog/0843-where-a-dungeon-s-statue-is-and-a-guardian-before-it.md) - whether anybody wants the same for a Zeit statue or a lake's spring.
+- [842. How strong a foe is, and a boss in each of its forms](worklog/0842-how-strong-a-foe-is-and-a-boss-in-each-of-its-forms.md) - whether players want more HP than a halfword holds, which would have to be less damage taken instead.
+- [841. A mod begun for its maker, and the names for an editor](worklog/0841-a-mod-begun-for-its-maker-and-the-names-for-an-editor.md) (2 questions) - whether anybody writes Rhai in an editor that could read such names
+- [840. A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) - whether anybody wants pictures, sounds or tables read again as well
+- [839. What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) - whether players want a town's or a dungeon's walls cleared too, for which each would need a floor of its own
+- [837. A weapon of a mod's own, whole: its row, its skill, its numbers and its look](worklog/0837-a-weapon-of-a-mod-s-own-whole-its-row-its-skill-its-numbers.md) - whether players want the same for armour, which the game never shows on anyone
+- [836. Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) - why the floor of Macha's arena still speckles between the two renderers under a spell's light (3,436 pixels of one...
+- [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now
+- [834. A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) - whether players want the cut scenes' files (STREAM/*.BIN) in a version of their own as well
+- [832. The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) - what a player on Linux saw whose game ran as without a cap, whatever was set (issue 111)
+- [828. Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) - whether players want a model with proportions of its own, whose joints lie elsewhere than the game's; what the game...
+- [827. The launcher's rules are mods, one switch each](worklog/0827-the-launcher-s-rules-are-mods-one-switch-each.md) - whether players miss a way to see every setting at once, as the old page had them.
+- [826. Icons of a mod's own](worklog/0826-icons-of-a-mod-s-own.md) - whether players want a face of their own elsewhere too: beside a post on the board, or for Kite in an answer to a mail
+- [825. The cut scenes' models in play, as a mod](worklog/0825-the-cut-scenes-models-in-play-as-a-mod.md) - whether Tsukasa's model in the American discs' str3010e can stand for Quarantine's cwm5body, which needs hands of its...
+- [824. Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) - how a town sounds with several people's balloons voiced at once, which takes a mod with recordings to hear
+- [823. What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) - whether players want the caps in the look of the game's own buttons rather than a key's
+- [820. What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) - whether a foe that backs off and is wedged between others should give up after a time on Japan's Vol.
+- [819. The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) - whether players want a mod's shop to buy from Kite as well, which the game's Sell page would do
+- [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
+- [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.
+- [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured
+- [804. Volumes of their own for voices and ambience, and what the ambience is](worklog/0804-volumes-of-their-own-for-voices-and-ambience-and-what-the.md) - whether players want the hum of a map's object with the ambience
+- [803. The quit prompt copied and summed the whole picture every frame: the renderer keeps it now (#110)](worklog/0803-the-quit-prompt-copied-and-summed-the-whole-picture-every.md) - which render scale the player of #110 has, and whether the prompt is smooth for them now
+- [801. Take the lead: another of the party under the pad, Kite on the game's own AI](worklog/0801-take-the-lead-another-of-the-party-under-the-pad-kite-on.md) - whether the switch feels right in play: the camera goes to the next one's back in one frame, and a player may want it...
 - [796. Quick slots: items and skills on a shoulder button and a face button together](worklog/0796-quick-slots-items-and-skills-on-a-shoulder-button-and-a.md) - whether a third of a second is the right line between a tap and a hold on a real pad, which only play will tell
 - [795. The port's own mails on a Japanese disc: boxes, and Japanese words for them](worklog/0795-the-port-s-own-mails-on-a-japanese-disc-boxes-and-japanese.md) - how the two mails read to a native reader
 - [794. Quiet finds: a chest tells at the side, and play goes on](worklog/0794-quiet-finds-a-chest-tells-at-the-side-and-play-goes-on.md) - whether four seconds is long enough to read a line in a fight, which only play will tell
@@ -1046,5 +1121,5 @@ The [reference](docs/README.md) says what is true now.
 - [286. Open questions after the triage: battle](worklog/0286-open-questions-after-the-triage-battle.md) (50 questions) - (volumes) #21: whether ccRegisterDifficultyEnemy matches on the other volumes; read on all four (#275), never run in...
 - [285. Open questions after the triage: towns, fields and dungeons](worklog/0285-open-questions-after-the-triage-towns-fields-and-dungeons.md) (53 questions) - (volumes) #206: where Mutation's and Outbreak's idolItemList44 is; neither candidate reads like Infection's.
 - [284. Open questions after the triage: the effects and the streams' effect tasks](worklog/0284-open-questions-after-the-triage-the-effects-and-the-streams.md) (50 questions) - (volumes) #280, #281: Outbreak's and Quarantine's sqrt.s in the distance fade and their one-ulp float differences...
-- [283. Open questions after the triage: the draw path](worklog/0283-open-questions-after-the-triage-the-draw-path.md) (56 questions) - #17: the DMA order of the matrix, material and model packets (docs/engine/render.md Unknown).
+- [283. Open questions after the triage: the draw path](worklog/0283-open-questions-after-the-triage-the-draw-path.md) (55 questions) - #17: the DMA order of the matrix, material and model packets (docs/engine/render.md Unknown).
 - [282. Open questions after the triage: the disc, the formats, the engine core and the tools](worklog/0282-open-questions-after-the-triage-the-disc-the-formats-the.md) (43 questions) - #4: the EE encodings the game never uses (the debug and performance-counter moves, rsqrt.s, max.s/min.s, vrnext/vrget...

@@ -16,21 +16,33 @@ pub mod buffer;
 #[cfg(feature = "gpu")]
 pub mod canvas;
 mod enlarge;
+#[cfg(feature = "gpu")]
+mod figure;
 pub mod frame;
 #[cfg(feature = "gpu")]
 pub mod gpu;
+// What a line of text says is the frame's, the rest what draws it.
+#[cfg_attr(not(feature = "gpu"), expect(dead_code))]
+pub mod letters;
+pub mod near;
 mod packs;
 mod paint;
 #[cfg(feature = "gpu")]
 mod present;
 #[cfg(feature = "gpu")]
 mod renderer;
+#[cfg(feature = "gpu")]
+mod rest;
+#[cfg(feature = "gpu")]
+mod shape;
 mod wide;
 
 pub use assets::Assets;
 #[cfg(feature = "gpu")]
 pub use canvas::read_png;
 pub use enlarge::enlarged;
+#[cfg(feature = "gpu")]
+pub use figure::{Figure, Figures, Likeness, Places};
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
@@ -40,4 +52,6 @@ pub use paint::{Paint, Paints};
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]
 pub use renderer::{GpuHeap, Memory, Picture, Renderer};
+#[cfg(feature = "gpu")]
+pub use shape::shape_of;
 pub use wide::{MAX_MARGIN, margin_of};

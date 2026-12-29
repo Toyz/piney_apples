@@ -94,10 +94,10 @@ fn on_report_affect(b: &mut BossBase, x: &mut G<'_>, from: usize, cx: &mut Cx) {
             for br in x.brothers.iter().take(2) {
                 crate::boss::kyvia::set_base_param_of(cx, br.me, ROW, me);
             }
+            let hp = cx.boss_hp(6000);
             for c in [me, x.brothers[0].me, x.brothers[1].me] {
                 let ch = &mut cx.scene.chars[c];
-                ch.hp = 6000;
-                ch.max_hp = 6000;
+                (ch.hp, ch.max_hp) = (hp, hp);
                 if let Some(p) = cx.scene.param_mut(c) {
                     p.pp = -1;
                     p.pp_count = 0;
@@ -135,7 +135,7 @@ fn on_report_affect(b: &mut BossBase, x: &mut G<'_>, from: usize, cx: &mut Cx) {
             share_hp(x, me, cx, h);
             // `GetPP() >= GetMaxPP() / 2`: the Super table, once.
             let gp = cx.scene.param(me).map_or(0, |p| p.pp);
-            let max = cx.t.bosses.get(ROW).map_or(0, |r| r.max_pp);
+            let max = cx.boss_max_pp(ROW);
             if x.own.pat_mode == 0 && gp >= max >> 1 {
                 b.set_pattern_tbl(Tbl::Super);
                 x.own.pat_mode = 1;

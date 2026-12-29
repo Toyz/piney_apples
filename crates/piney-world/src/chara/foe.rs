@@ -309,7 +309,7 @@ impl EnemyLook {
         if !clut.is_empty() {
             model.change_clut(MAT_CLUT, &String::from_utf8_lossy(&clut))?;
         }
-        if Kind::of_row(t, ene_id) == Kind::G && G_CLUT_ROWS.contains(&ene_id) {
+        if Kind::of_row(t, ene_id) == Kind::G && G_CLUT_ROWS.contains(&t.enemy_like(ene_id)) {
             model.change_clut(G_MAT, G_CLUT)?;
         }
         // initEnemyCCS: the second model's shadow off.
@@ -415,6 +415,8 @@ impl EnemyLook {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct DrainEnemy {
     look: EnemyLook,
+    /// Not the game's: the shape of a mod's it is drawn as.
+    model: Option<String>,
     play: Option<Play>,
     second: Option<Play>,
     pub state: i32,
@@ -429,11 +431,11 @@ pub const DRAIN_ENEMY_OFF: u32 = 229;
 
 impl DrainEnemy {
     /// The task's start: its animation slot 6 at frame 0.
-    pub fn new(look: EnemyLook, volume: Volume) -> DrainEnemy {
+    pub fn new(look: EnemyLook, model: Option<String>, volume: Volume) -> DrainEnemy {
         let clip = look.clip(6).to_string();
         let play = look.play(&clip);
         let second = look.play_second(&clip);
-        DrainEnemy { look, play, second, state: i32::from(volume.early()) }
+        DrainEnemy { look, model, play, second, state: i32::from(volume.early()) }
     }
 
     /// The menu task's switch on the stream's frame (`ccGetStreamFrame`,
@@ -473,14 +475,10 @@ impl DrainEnemy {
         }
         if let Some(p) = &mut self.play {
             p.forward(&self.look.model.body.file);
-            self.look.model.draw_with(
-                &mut Target { layers: &mut *layers, layer, to_screen },
-                p,
-                root,
-                1.0,
-                Some(lights),
-                draw::Fogging::None,
-            );
+            layers.in_shape(self.look.stem(), self.model.as_deref(), |layers| {
+                let mut t = Target { layers, layer, to_screen };
+                self.look.model.draw_with(&mut t, p, root, 1.0, Some(lights), draw::Fogging::None);
+            });
         }
     }
 }
@@ -690,7 +688,15 @@ pub fn char_draw(
         trans_dist,
         hit_attribute,
     };
-    char_draw_parts(&p, &mut ch.affect, camera)
+    let mut how = char_draw_parts(&p, &mut ch.affect, camera);
+    // Not the game's: a colour of a rule's giving, where the game has none.
+    if let Some(tint) = ch.foe_state().and_then(|f| f.own.as_ref()?.tint)
+        && how.blend == FogBlend::default()
+        && matches!(p.dead, 0 | 1)
+    {
+        how.blend = FogBlend { rate: tint.rate, colour: tint.colour };
+    }
+    how
 }
 
 // the magic portal ----------------------------------------------------------------------

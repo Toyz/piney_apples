@@ -12,11 +12,13 @@ use piney_data::pcm::Pcm;
 use piney_data::sound::{BankKey, BgmPcm, SndData, Tables, voice};
 use piney_data::volume::Revision;
 
+use crate::brought::Order;
 use crate::driver::{self, Command, Driver, SqContext, VoiceCmd};
-use crate::engine::{Engine, Input, Samples, Stream};
+use crate::engine::{Engine, Input, Samples, Shares, Stream};
 use crate::mixer::{Hold, Mixer, Pace, lock};
 use crate::own::{Recordings, track_sum};
 use crate::se3d::{self, Listener, NoteSe};
+use crate::share::Share;
 use crate::{AudioBackend, Error, Result, output, scene, seword, stream};
 
 /// The locked mixer seen as the game's engine.
@@ -148,10 +150,23 @@ impl<B: AudioBackend> Audio<B> {
         lock(&self.mixer).set_modern(on);
     }
 
+    /// How much of the voice lines and of the ambience (the wind, the rain, a
+    /// town's water) the player wants from now on, which the game has no
+    /// volumes for.
+    pub fn set_shares(&self, voices: Share, ambience: Share) {
+        lock(&self.mixer).engine.set_shares(Shares { voices, ambience });
+    }
+
     /// A player's own sounds in place of the game's from now on, those that
     /// play now too; [`Recordings::default`] for none.
     pub fn set_recordings(&self, from: Arc<Recordings>) {
         lock(&self.mixer).engine.set_recordings(Some(from));
+    }
+
+    /// What a mod asks for of its own sounds: music for the place, and what is
+    /// heard over the rest.
+    pub fn order(&self, order: Order) {
+        self.engine().order(order);
     }
 
     fn run<R>(&self, f: impl FnOnce(&mut Driver, &Tables, &mut Vec<Command>) -> R) -> R {
@@ -476,20 +491,27 @@ impl<B: AudioBackend> Audio<B> {
     /// A message window opening: `ccEvVoiceRequest(event, msg)`. The line
     /// is sent on the next [`Audio::frame`] and plays unless channel 0 is
     /// still streaming (the previous line, if nothing stopped it). True
-    /// when the event's table has a line for the message.
+    /// when the event's table has a line for the message, which then a mod's
+    /// voice makes way for.
     pub fn voice(&self, event: i32, msg: i32) -> bool {
         let mut e = self.engine();
         if event == piney_data::sound::voice::FOOD_GROUP {
             // ccVoicePgFood's own request.
             return e.driver.food_voice_request(msg);
         }
-        e.driver.voice_request(event, msg)
+        let asked = e.driver.voice_request(event, msg);
+        if asked {
+            e.order(Order::Quiet);
+        }
+        asked
     }
 
     /// `ccEvVoiceStop()`: on the next [`Audio::frame`], stop channel 0 -
     /// the voice, or a `BGM.BIN` track.
     pub fn voice_stop(&self) {
-        self.engine().driver.voice_stop();
+        let mut e = self.engine();
+        e.driver.voice_stop();
+        e.order(Order::Quiet);
     }
 
     /// `ccWordsPlay(sid, ch)`: a skill's name queued for the sound task

@@ -5318,11 +5318,11 @@ fn a_members_new_equipment_stays() {
     // A blade of another file: ChangeEquip's ChangeWeapon hangs it on
     // his hands.
     let t = &a.world().combat().data.t;
-    let (now, _) = piney_world::chara::body::weapon_of(t, &a.world().state().save, 0).expect("Kite's blades");
+    let now = piney_world::chara::body::weapon_of(t, &a.world().state().save, 0).expect("Kite's blades");
     let (i, other) = (0..64)
         .find_map(|i| {
             let n = String::from_utf8(t.job_weapon(0, i)?.ccsname.clone()).ok()?;
-            (!n.is_empty() && n != now).then_some((i, n))
+            (!n.is_empty() && n != now.file).then_some((i, n))
         })
         .expect("another blade");
     k.equipment[4] = i as i16;
@@ -6363,6 +6363,7 @@ mod shrine;
 
 /// Issue #12: the boxes' bodies in story area 18's dungeon.
 mod boxes;
+mod cheats;
 
 /// The dungeon rooms' dressing in Δ and Θ random dungeons.
 mod dressing;
@@ -6479,6 +6480,11 @@ mod map_drawn;
 mod arrived;
 
 /// What the game raises for the journal, told to a rule.
+mod fights;
+mod figures;
+
+/// The blows of a fight told to a rule, and how much harm it has them do.
+mod blows;
 mod happened;
 
 /// What moves Kite's infection, and the rule that limits it.
@@ -6487,14 +6493,46 @@ mod infection;
 /// What a foe felled gives, and the rule that makes it more or less.
 mod experience;
 
+mod encounters;
 /// What the Skills menu lists, and the rule that adds the later drains.
 mod later_drains;
 mod later_grunties;
+mod own_air;
+mod own_areas;
+mod own_counters;
+mod own_files;
+mod own_foes;
+mod own_icons;
+/// How strong a rule has a foe be, and a boss in each of its forms.
+mod own_might;
+
+/// Foes, skills and equipment a mod has added to the tables.
+mod added_rows;
+mod desk_menus;
+/// What a foe can do as a rule has it.
+mod foe_habits;
+mod own_menus;
+
+/// People and foes with models nobody else has.
+mod own_models;
+mod own_signs;
+mod own_sounds;
+mod own_statue;
+mod own_weapon;
+mod people;
 mod quick_slots;
 mod quiet_finds;
+mod spots;
+
+/// Things of a mod's own that stand about.
+mod props;
+mod scenery;
 
 /// The action button, and the rule that makes one press many.
 mod keep_attacking;
+
+/// A member of the party under the pad, Kite on his own AI.
+mod party_lead;
 
 /// A wall in Kite's way, and the rule that lets him through.
 mod through_walls;
@@ -6519,6 +6557,7 @@ mod data_bug;
 
 /// Issue #51: out of a dungeon by the Sprite Ocarina or the stairs.
 mod ocarina;
+mod voices;
 mod warp_doors;
 
 /// Issue #49: a foe's immunity in its target window.
@@ -6532,6 +6571,7 @@ mod field_shots;
 
 /// Issue #50: Ryu Book III's "Online" for the people in town.
 mod ryu_book_online;
+mod screen_drawn;
 
 /// Issue #61: each Ryu Book's cover on every volume.
 mod ryu_book_covers;
@@ -6610,8 +6650,9 @@ mod mirror_world;
 /// Players' pad logs replayed (issues #78-#80), a diagnostic.
 mod player_logs;
 
+mod gifts;
 mod mod_textures;
-mod rounder;
+mod mods_again;
 mod shops;
 mod smooth;
 /// The modern renderer against the classic one, on the same frames.
@@ -6626,6 +6667,7 @@ mod listening;
 mod cure_sound;
 
 /// The quit prompt holding the game's picture and sound.
+mod quit_picture;
 mod quit_sound;
 
 /// Issue #77: Mac Anu's frame times, a diagnostic.

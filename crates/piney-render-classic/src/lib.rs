@@ -92,7 +92,8 @@ impl Renderer for Gs {
         if self.canvas.gpu().lost() {
             return;
         }
-        let steps = self.canvas.steps(frame);
+        let dressed = self.canvas.dress(frame);
+        let steps = self.canvas.steps(frame, &dressed);
         let screen = Screen {
             width: f32::from(frame.width.max(1)),
             height: f32::from(frame.height.max(1)),
@@ -427,6 +428,7 @@ mod tests {
             format: piney_render::UploadFormat::Psmct32,
             pixels: vec![n; 640 * 448 * 4],
             clut: None,
+            text: Default::default(),
         };
         let line = piney_render::Upload {
             id: 2,
@@ -435,6 +437,7 @@ mod tests {
             format: piney_render::UploadFormat::Psmct32,
             pixels: vec![0x80; 16 * 16 * 4],
             clut: None,
+            text: Default::default(),
         };
         let uploads = |gs: &Gs| gs.canvas.textures().held().1;
         let mut frame = Frame::new();
@@ -464,6 +467,7 @@ mod tests {
             format: piney_render::UploadFormat::Psmct32,
             pixels: vec![n; 640 * 448 * 4],
             clut: None,
+            text: Default::default(),
         };
         let mut frame = Frame::new();
         let mut run = |gs: &mut Gs, frames: std::ops::Range<u32>| {

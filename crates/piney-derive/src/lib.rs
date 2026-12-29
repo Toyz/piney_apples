@@ -14,6 +14,9 @@
 //! a mod's words for it (`piney_data::words`): `#[store(text)]` a line, or a
 //! list of them; `#[store(lines)]` a list that is one text, of as many lines;
 //! `#[store(lines = n)]` of at most `n`; `#[store(page)]` of any number.
+//!
+//! `#[store(fixed)]` marks a list the port reads as so many rows and no other
+//! number: a mod changes its rows (`piney_data::edits`), not how many.
 
 mod command;
 
@@ -37,6 +40,7 @@ struct Opts {
     cast: Option<Type>,
     /// The room of a text a player reads (`piney_data::words::Room`).
     room: Option<TokenStream>,
+    fixed: bool,
 }
 
 fn opts(attrs: &[syn::Attribute]) -> syn::Result<Opts> {
@@ -59,8 +63,10 @@ fn opts(attrs: &[syn::Attribute]) -> syn::Result<Opts> {
                 o.room = Some(quote!(Lines(#most)));
             } else if m.path.is_ident("page") {
                 o.room = Some(quote!(Page));
+            } else if m.path.is_ident("fixed") {
+                o.fixed = true;
             } else {
-                return Err(m.error("expected name, u8, u32, tag = n, as = T, text, lines, lines = n or page"));
+                return Err(m.error("expected name, u8, u32, tag = n, as = T, text, lines, lines = n, page or fixed"));
             }
             Ok(())
         })?;
@@ -68,7 +74,7 @@ fn opts(attrs: &[syn::Attribute]) -> syn::Result<Opts> {
     Ok(o)
 }
 
-/// A field read, and written from `value` (a binding to it).
+/// A field read, as a `Result`, and written from `value` (a binding to it).
 fn field(f: &syn::Field, value: &Ident) -> syn::Result<(TokenStream, TokenStream)> {
     let o = opts(&f.attrs)?;
     let (read, write) = match o.cast {
@@ -85,17 +91,19 @@ fn field(f: &syn::Field, value: &Ident) -> syn::Result<(TokenStream, TokenStream
         Some(room) => quote!(#read.map(|v| r.say(v, ::piney_data::words::Room::#room))),
         None => read,
     };
+    let read = if o.fixed { quote!({ r.fixed(); #read }) } else { read };
     // A text's place is the names and rows down to it.
     let read = match f.ident.as_ref().map(Ident::to_string) {
-        Some(name) => quote!(r.under(::piney_data::words::Step::Name(#name), |r| #read)?),
-        None => quote!(#read?),
+        Some(name) => quote!(r.under(::piney_data::words::Step::Name(#name), |r| #read)),
+        None => read,
     };
     Ok((read, write))
 }
 
 /// `fs` as the constructor reading them in order, the pattern binding them
-/// (`f0`, `f1` ..), and the statements writing them from those bindings.
-fn fields(path: TokenStream, fs: &Fields) -> syn::Result<(TokenStream, TokenStream, TokenStream)> {
+/// (`f0`, `f1` ..), and the statements writing them from those bindings. One
+/// without a name goes by its place; a struct's only one is the struct.
+fn fields(path: TokenStream, fs: &Fields, variant: bool) -> syn::Result<(TokenStream, TokenStream, TokenStream)> {
     let mut reads = Vec::new();
     let mut names = Vec::new();
     let mut writes = Vec::new();
@@ -105,11 +113,15 @@ fn fields(path: TokenStream, fs: &Fields) -> syn::Result<(TokenStream, TokenStre
         writes.push(write);
         match &f.ident {
             Some(n) => {
-                reads.push(quote!(#n: #read));
+                reads.push(quote!(#n: #read?));
                 names.push(quote!(#n: #b));
             }
             None => {
-                reads.push(read);
+                reads.push(if variant || fs.len() > 1 {
+                    quote!(r.part(::piney_data::words::Step::Row(#i), |r| #read)?)
+                } else {
+                    quote!(#read?)
+                });
                 names.push(quote!(#b));
             }
         }
@@ -152,31 +164,54 @@ fn load_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     let name = &input.ident;
     let what = name.to_string();
     let body = match &input.data {
-        Data::Struct(s) => fields(quote!(#name), &s.fields)?.0,
+        Data::Struct(s) => fields(quote!(#name), &s.fields, false)?.0,
         Data::Enum(e) => {
             let mut arms = Vec::new();
             match tag_kind(input)? {
                 Tag::Name => {
-                    for v in &e.variants {
+                    let mut names = Vec::new();
+                    for (i, v) in (0u64..).zip(&e.variants) {
                         let (vn, s) = (&v.ident, v.ident.to_string());
-                        arms.push(quote!(#s => #name::#vn,));
+                        names.push(quote!((#s, #i)));
+                        arms.push(quote!(#i => #name::#vn,));
                     }
                     quote! {
-                        match <&str as ::piney_data::store::Load>::load(r)? {
-                            #(#arms)*
-                            other => return Err(r.bad(#what, other)),
+                        {
+                            const NAMES: &[(&str, u64)] = &[#(#names),*];
+                            let own = r.plain::<&str>()?;
+                            let Some(own) = NAMES.iter().find(|n| n.0 == own) else {
+                                return Err(r.bad(#what, own));
+                            };
+                            match r.variant(own.1, NAMES) {
+                                #(#arms)*
+                                other => return Err(r.bad(#what, other)),
+                            }
                         }
                     }
                 }
                 Tag::Num(t) => {
+                    let bare = e.variants.iter().all(|v| v.fields.is_empty());
+                    let mut names = Vec::new();
                     for (v, tag) in e.variants.iter().zip(tags(e)?) {
-                        let vn = &v.ident;
-                        let (read, ..) = fields(quote!(#name::#vn), &v.fields)?;
-                        let lit = proc_macro2::Literal::u64_unsuffixed(tag);
-                        arms.push(quote!(#lit => #read,));
+                        let (vn, s) = (&v.ident, v.ident.to_string());
+                        let (read, ..) = fields(quote!(#name::#vn), &v.fields, true)?;
+                        names.push(quote!((#s, #tag)));
+                        arms.push(if bare { quote!(#tag => #read,) } else { quote!(#tag => { r.kind(#s); #read }) });
                     }
+                    let tag = quote!(u64::from(r.plain::<#t>()?));
+                    let tag = if bare {
+                        quote! {{
+                            let own = #tag;
+                            if [#(#names),*].iter().all(|n: &(&str, u64)| n.1 != own) {
+                                return Err(r.bad(#what, own));
+                            }
+                            r.variant(own, &[#(#names),*])
+                        }}
+                    } else {
+                        tag
+                    };
                     quote! {
-                        match <#t as ::piney_data::store::Load>::load(r)? {
+                        match #tag {
                             #(#arms)*
                             other => return Err(r.bad(#what, other)),
                         }
@@ -200,7 +235,7 @@ fn store_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
     let name = &input.ident;
     let body = match &input.data {
         Data::Struct(s) => {
-            let (_, pat, writes) = fields(quote!(#name), &s.fields)?;
+            let (_, pat, writes) = fields(quote!(#name), &s.fields, false)?;
             quote! { let #pat = self; #writes }
         }
         Data::Enum(e) => {
@@ -212,7 +247,7 @@ fn store_impl(input: &DeriveInput) -> syn::Result<TokenStream> {
             };
             for (v, tag) in e.variants.iter().zip(tags) {
                 let vn = &v.ident;
-                let (_, pat, writes) = fields(quote!(#name::#vn), &v.fields)?;
+                let (_, pat, writes) = fields(quote!(#name::#vn), &v.fields, true)?;
                 let head = match &kind {
                     Tag::Name => {
                         let s = vn.to_string();

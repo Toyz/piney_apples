@@ -596,7 +596,7 @@ class PersonalAgainstGame(unittest.TestCase):
                 sc.party[0] = base.Char(0x100, 1, 0, 120, 60, 120, 60, b"Kite")
             else:
                 sc.game = (1, 0, 0, 0)
-                sc.area_words = (3, 105, 208)
+                sc.area_words = (3, 105, 31)
             sc.town = 2
             self.key_items(sc, {0: 1, 44: 2, 48: 1, 49: 1, 50: 1, 273: 1, 281: 1})
             for f in range(10, 600, 90):
@@ -651,7 +651,7 @@ class PersonalAgainstGame(unittest.TestCase):
     def test_area_info(self):
         # Area Information in a field and a dungeon: the area's keywords on
         # the gate's page; cancel back.
-        for what, area, words in (("field", 1, (3, 105, 208)), ("dungeon", 2, (10, 120, 230))):
+        for what, area, words in (("field", 1, (3, 105, 31)), ("dungeon", 2, (10, 230, 31))):
             sc = Scenario(90)
             self.party(sc, 2)
             sc.game = (area, 0, 0, 0)

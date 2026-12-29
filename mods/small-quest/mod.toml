@@ -1,0 +1,12 @@
+api = 1
+name = "Small quest"
+version = "1.0"
+author = "piney apples"
+about = "A riddle by mail, a field to solve it in and something for whoever does: what a rule can ask about, take and give."
+
+[[rule]]
+id = "small_quest"
+name = "Small quest"
+about = "a mail with a riddle comes at the desktop; its answer is out in a field"
+script = "quest.lua"
+carries = true

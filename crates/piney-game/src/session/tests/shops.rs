@@ -44,7 +44,7 @@ fn until(s: &mut Session, pad: &mut Pad, what: &str, done: impl Fn(&Session) -> 
 
 /// The page `menu` of a shop for arms or of Elf's Haven open at its equipment,
 /// the cursor on the row `select`.
-fn open(s: &mut Session, pad: &mut Pad, menu: i16, select: i16) {
+pub(super) fn open(s: &mut Session, pad: &mut Pad, menu: i16, select: i16) {
     let Stage::Area(a) = &mut s.stage else { panic!("not in The World") };
     let lists = &mut a.ui_mut().ctrl.lists;
     // A page opened by itself takes the first list for its merchant's, whose

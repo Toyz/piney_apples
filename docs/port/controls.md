@@ -3,7 +3,7 @@ title: piney-controls, the host's controls as the PS2 pad
 status: partial
 volumes: all
 covers: crates/piney-controls (pads: Pads, the HID descriptor parser and layout, the HID reader, the XInput reader, the mapping lines, the guard, the merge, the PS2 bytes; keyboard: Keycap, Bindings; PadButton (the port's pad rows' buttons, by name), Keyboard, winit's events; read, button, Rumble; tuning; mouse), piney_game::settings::tuning, piney_game::settings::keys, piney_launcher::nav::Pads, piney_game::fast (fast-forward), piney_sound::Pace
-worklog: 630, 631, 632, 633, 635, 636, 638, 644, 654
+worklog: 630, 631, 632, 633, 635, 636, 638, 644, 654, 811
 ---
 
 # piney-controls, the host's controls as the PS2 pad
@@ -244,6 +244,7 @@ window losing the focus lets go of every key.
 pad's Raw (after the guard)   sticks through Tuning.left / Tuning.right
 mouse camera                  its right stick over the pad's, while it moves or settles
 stick keys                    over both, pushed Tuning.left_keys / right_keys of the way
+level                         127 for a y of 128 on a stick that is not at rest
 buttons                       the keys' and the pad's together
 ```
 
@@ -251,7 +252,14 @@ All of it is on the host side, before the game's pad: the pad log records
 the `Raw` the game got, so a replay is exact whatever the settings were.
 With the defaults every byte is what it was before the settings existed
 (`the_defaults_change_no_byte` compares every stick byte, with keys and
-without, against the earlier composition).
+without, against the earlier composition), but for the next.
+
+**Exactly level is down to the game.** `SetAnalogStick` (INF SLUS_202.67:0x00102464)
+takes a y byte of 128 for direction 0, which is down, whatever the x says. A
+DualShock 2 is hardly ever there; a key to the left or right, a mouse moved sideways
+and a pad with a dead zone are. `off_level` gives such a stick a y of 127, a step up,
+so that J and L turn the camera and Kite walks to the side
+(`a_level_push_is_not_down`).
 
 **A stick** (`tuning::Stick`): its two bytes less 128 are the push. Inside
 the dead zone (a circle, `deadzone` x 128 across, so a diagonal counts as

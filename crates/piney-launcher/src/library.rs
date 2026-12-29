@@ -84,7 +84,7 @@ pub fn state(
         _ => None,
     });
     if built {
-        let made_from = stamp.filter(|s| s.is_current()).and_then(|s| s.disc(v));
+        let made_from = stamp.filter(|s| s.is_current(v)).and_then(|s| s.disc(v));
         return match (made_from, found) {
             (None, _) => State::NeedsRebuild(Why::OtherVersion),
             (Some(was), Some(now)) if was != now => State::NeedsRebuild(Why::OtherDisc),

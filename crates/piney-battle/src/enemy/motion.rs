@@ -734,7 +734,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     }
 
     fn think(&self, me: usize) -> crate::param::ThinkParam {
-        self.ai.t.enemies[self.en(me).ene_id as usize].think
+        ai::think(self.ai.t, self.en(me))
     }
 
     fn size(&self, me: usize) -> i32 {
@@ -1183,21 +1183,23 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 let category = self.data.category(race);
                 self.call(me, Call::Sound { param: n.param, category });
             }
+            // Not the game's: a spell cast with a blow's clip starts, once,
+            // where the blow would land.
+            0x8003 | 0x8005 if self.en(me).casts_with().is_some() => {
+                if n.event == 0x8005 && self.en(me).skill_target.is_some() {
+                    self.start_skill(me);
+                    self.e(me).skill_target = None;
+                }
+            }
             0x8005 => {
                 let hit = self.ai.affect_skill(me);
                 self.flush(me);
                 if let Some((target, skill)) = hit {
-                    let sk = skill.get(self.ai.t, self.en(me).ene_id).cloned().unwrap_or_default();
+                    let sk = skill.get(self.ai.t, self.en(me)).cloned().unwrap_or_default();
                     self.skill_damage(me, target, &sk);
                 }
             }
-            0x8003 => {
-                let used = self.ai.start_skill(me);
-                self.flush(me);
-                if let SkillUse::Request { target, sid } = used {
-                    self.call(me, Call::SkillRequest { target, sid });
-                }
-            }
+            0x8003 => self.start_skill(me),
             0x8002 => {
                 let pos = self.ai.scene.chars[me].pos;
                 if self.w.shake_range(pos) && n.param <= 2 {
@@ -1207,6 +1209,15 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             _ => {}
         }
         self.race_note(me, n);
+    }
+
+    /// The attack starts ([`Ai::start_skill`]), a spell requested.
+    fn start_skill(&mut self, me: usize) {
+        let used = self.ai.start_skill(me);
+        self.flush(me);
+        if let SkillUse::Request { target, sid } = used {
+            self.call(me, Call::SkillRequest { target, sid });
+        }
     }
 
     /// The race's `note(note)`: `ccEnemyG::note` (0x00449240),
@@ -1254,9 +1265,14 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
         let e = self.en(me);
         let m1 = rot_matrix_z(&UNIT, deg2rad(-16384));
         let v = apply(&m1, [e.yoffs, 0, 0, ONE]);
-        let mat = rot_matrix(&UNIT, e.dirc);
+        let mut mat = rot_matrix(&UNIT, e.dirc);
+        let ch = &self.ai.scene.chars[me];
+        // Not the game's: a size of a rule's giving.
+        if let Some(size) = ch.foe_state().and_then(|f| f.own.as_ref()?.size) {
+            mat[..3].iter_mut().flatten().for_each(|x| *x = mul(*x, size));
+        }
         let off = apply(&mat, v);
-        let mut at = vadd(self.ai.scene.chars[me].pos, off);
+        let mut at = vadd(ch.pos, off);
         at[3] = ONE;
         trans_matrix(&mat, at)
     }
@@ -1713,7 +1729,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 218 {
+                    if e.like == 218 {
                         let spd = if e.atk_cnt < 16 { K_40 } else { 0 };
                         let td = e.target_dirc;
                         act_follow(e, td, K_0_08, spd, K_0_3, 0);
@@ -1810,7 +1826,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 184 {
+                    if e.like == 184 {
                         if e.atk_cnt == 0 {
                             e.mdirc[2] = e.target_dirc;
                             e.dirc[2] = e.target_dirc;
@@ -1878,7 +1894,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 267 {
+                    if e.like == 267 {
                         Self::lunge(e, K_0_125, K_0_1);
                     } else {
                         follow(e, Head::Target, K_0_08, stand, K_0_3, 0);
@@ -2250,7 +2266,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 116 {
+                    if e.like == 116 {
                         Self::lunge(e, K_0_125, K_0_1);
                     } else {
                         follow(e, Head::Target, K_0_08, stand, K_0_3, 0);
@@ -2312,7 +2328,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 self.attack_count(me);
                 let e = self.e(me);
                 if e.target_flag {
-                    if e.ene_id == 178 {
+                    if e.like == 178 {
                         if e.atk_cnt == 0 {
                             e.mdirc[2] = e.target_dirc;
                             e.dirc[2] = e.target_dirc;
@@ -2413,7 +2429,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             6 if tf => {
                 let range = self.think(me).atk_range_a;
                 let e = self.e(me);
-                if e.ene_id == 245 {
+                if e.like == 245 {
                     if e.atk_cnt == 0 {
                         e.mdirc[2] = e.target_dirc;
                         e.dirc[2] = e.target_dirc;
@@ -2432,7 +2448,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// Row 245 floats at 80, by 30.
     fn bob_eu(&mut self, me: usize) {
         let e = self.e(me);
-        if e.ene_id == 245 {
+        if e.like == 245 {
             let attacks = matches!(e.atk_num, 0 | 1);
             bob(e, (K_80, K_30), K_0_08, attacks);
         }
@@ -2563,7 +2579,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// Row 89 (Bat)'s attack in `moveED` (and, never reached, `moveES`):
     /// for 48 frames while the target is beyond 200 it flies at 30.
     fn bat_attack(e: &mut Enemy) {
-        let spd = if e.ene_id == 89 && e.atk_cnt < 48 && !le(e.target_dist, K_200) { K_30 } else { 0 };
+        let spd = if e.like == 89 && e.atk_cnt < 48 && !le(e.target_dist, K_200) { K_30 } else { 0 };
         follow_at(e, K_0_08, spd, K_0_3);
     }
 
@@ -2861,7 +2877,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
                 let e = self.e(me);
                 if e.target_flag {
                     // The empty chest leans in before it turns.
-                    if early && e.ene_id == 239 {
+                    if early && e.like == 239 {
                         follow_at(e, K_0_2, K_30, K_0_3);
                     }
                     follow(e, Head::Target, K_0_125, stand, K_0_3, 0);
@@ -3113,8 +3129,7 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
     /// (`ccSkillCheckTypeAttribute(skillParam->type)`, 0 without one).
     fn weapon_at(&self, me: usize) -> WeaponAt {
         let e = self.en(me);
-        let attr =
-            e.skill_param.and_then(|r| r.get(self.ai.t, e.ene_id)).map_or(0, |s| skill::check_type_attribute(s.ty));
+        let attr = e.skill_param.and_then(|r| r.get(self.ai.t, e)).map_or(0, |s| skill::check_type_attribute(s.ty));
         WeaponAt { disp_sw: e.disp_sw, act_num: e.act_num, act_cnt: e.act_cnt, atk_num: e.atk_num, attr }
     }
 
@@ -3489,7 +3504,8 @@ impl<W: MotionWorld + ?Sized> Motion<'_, '_, W> {
             return Begin::Continue;
         }
         let ene_id = self.en(me).ene_id;
-        self.call(me, Call::Rule(Out::KillRecord { ene_id }));
+        let like = self.en(me).like;
+        self.call(me, Call::Rule(Out::KillRecord { ene_id: like }));
         ai::clear_condition_enemy(&mut self.ai.scene.chars[me], &mut self.ai.out);
         self.flush(me);
         if !self.en(me).cmnd_flag {

@@ -165,7 +165,7 @@ impl Follow<'_> {
     /// Kite, while he is on the lists; Japan's Vols. 1 and 2 do not look
     /// there.
     fn leader(&self, scene: &Scene) -> Option<usize> {
-        self.party.members[0].filter(|&p| self.early() || scene.listed(p))
+        self.party.leader().filter(|&p| self.early() || scene.listed(p))
     }
 
     /// `ccNavi::PathFindingInDungeon(from, to)` (gcmn 0x005148e0) of the
@@ -420,7 +420,7 @@ impl Follow<'_> {
         if scene.chars[body].skill_id < 2 && crew.ais[&key].detour_cnt <= 0 {
             spc(crew, body).dirc = dir;
         }
-        let kite = self.party.members[0];
+        let kite = self.party.leader();
         let first = self.first();
         if crew.ais[&key].mode == 2 {
             if spc(crew, body).move_flag {

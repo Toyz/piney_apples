@@ -53,7 +53,7 @@ fn a_data_bug_is_drawn_and_not_beaten_by_damage() {
         assert_ne!(c.scene.chars[who].spc_char.enemy_flags & piney_battle::chara::enemy_flag::VIRUS, 0);
         hp.push(c.scene.chars[who].hp);
         if hp.len().is_multiple_of(20) && drawn > 0 {
-            a.kill_enemies();
+            a.world_mut().harm_foes(9999);
             hits += 1;
         }
     }

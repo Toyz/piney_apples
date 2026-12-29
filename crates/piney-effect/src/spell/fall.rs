@@ -109,7 +109,7 @@ pub fn fall_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
         match s.target {
             Some(t) if cx.host.check_target(t) => {
                 crate::effect::tornado::eff_magic_attack_sign(cx, t, attr);
-                if cx.spells.data.skill_type(s.id) & 0x10 != 0 {
+                if s.look(&cx.spells.data) & 0x10 != 0 {
                     pfx::start_particle_effect(cx, t, 38);
                 }
             }
@@ -194,7 +194,7 @@ pub fn fall_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
             target: s.target,
             pos: aim,
             ttype: s.t_type,
-            sid: s.id,
+            sid: s.sid,
         });
     }
     let s = cx.spells.runs[k].clone();
@@ -763,14 +763,14 @@ pub(crate) fn damage2_of(cx: &mut Cx, key: u32) {
         target: s.target,
         pos: s.t_pos,
         ttype: s.t_type,
-        sid: s.id,
+        sid: s.sid,
     });
 }
 
 /// `ccSkillDamage(creator, pos, tType, ID)` of a spell.
 fn damage_at(cx: &mut Cx, key: u32, pos: V4) {
     if let Some(s) = cx.spells.get(key).cloned() {
-        cx.raise(Event::SkillDamageAt { attacker: s.creator, pos, ttype: s.t_type, sid: s.id });
+        cx.raise(Event::SkillDamageAt { attacker: s.creator, pos, ttype: s.t_type, sid: s.sid });
     }
 }
 

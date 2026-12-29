@@ -11,25 +11,41 @@
 #![forbid(unsafe_code)]
 
 mod action;
+mod air;
+mod areas;
 mod book;
 pub mod bundled;
+mod character;
 mod error;
 pub mod happened;
+pub mod harm;
 pub mod haven;
 pub mod hook;
 pub mod mail;
+pub mod menu;
+pub mod put;
+pub mod scenery;
+pub mod screen;
 mod setting;
 pub mod sidecar;
+pub mod sign;
+pub mod sound;
 
 use std::collections::BTreeMap;
-use std::sync::{PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
-pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint};
-pub use book::{Book, Json, Legacy, State};
+pub use action::{Action, Breakable, Drawn, Look, Note, Order, Paint, Way};
+pub use air::Air;
+pub use book::{Book, Deed, Json, Legacy, State};
+pub use character::{Character, Worn};
 pub use error::RuleError;
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
+pub use piney_data::area::plan as area;
+pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
+pub use put::{Circle, Met, Point, Stand};
+use scenery::Landmark;
 use serde::{Deserialize, Serialize};
 pub use setting::{Choice, Kind, Setting, Value};
 
@@ -95,6 +111,16 @@ impl Config {
     pub fn value(&self, m: &Manifest, s: &Setting) -> Value {
         let given = self.settings.get(m.id).and_then(|of| of.get(s.name)).filter(|v| s.kind.takes(v));
         given.cloned().unwrap_or_else(|| s.kind.default_value())
+    }
+
+    /// The name and the value a settings file has for what `line` sets: a
+    /// rule line as [`Config::apply_line`] takes it.
+    pub fn kept(line: &str) -> Option<(String, String)> {
+        match line.split_whitespace().collect::<Vec<_>>()[..] {
+            ["rule", id, v] => Some((format!("rule.{id}"), v.into())),
+            ["rule", id, name, v] => Some((format!("rule.{id}.{name}"), v.into())),
+            _ => None,
+        }
     }
 
     /// The console's and the pad log's line for rule `id`'s switch.
@@ -181,10 +207,28 @@ impl Config {
 
 /// What a rule sees beside a hook's view: the volume, whether it is on
 /// (a rule off still hears the hooks while it has something under way,
-/// [`State::running`]) and its settings.
+/// [`State::running`]), the save and its settings.
 pub struct Cx<'a> {
     pub volume: Volume,
     pub on: bool,
+    /// The player's save as it is now. What a rule asks for it gives by an
+    /// action, never by a hand of its own.
+    pub save: &'a SaveData,
+    /// Who is in the party, Kite first, and where each stands; none before a
+    /// place is played in.
+    pub party: &'a [i32],
+    pub stands: &'a [Stand],
+    /// Where the people the rules have put here stand.
+    pub people: &'a [Met],
+    /// The town, the field or the floor the party is in; none on the desktop and
+    /// before play begins.
+    pub place: Option<hook::Place>,
+    /// The way into the field's dungeon; none where there is no such thing.
+    pub entrance: Option<Point>,
+    /// The statue of the dungeon; none elsewhere, nor in one without.
+    pub idol: Option<hook::Idol>,
+    /// What the game has standing in the field; none anywhere else.
+    pub scenery: &'a Arc<[Landmark]>,
     manifest: &'static Manifest,
     config: &'a Config,
 }
@@ -195,6 +239,11 @@ impl Cx<'_> {
         let v = self.config.setting(self.manifest, name);
         debug_assert!(v.is_some(), "{} has no setting {name}", self.manifest.id);
         v
+    }
+
+    /// The switches and settings of every rule.
+    pub fn config(&self) -> &Config {
+        self.config
     }
 
     /// Whether the switch `name` is on.
@@ -243,8 +292,17 @@ pub fn register(rule: &'static dyn Rule) -> Result<(), RuleError> {
 /// Rules added to the registry in this order, or none of them: refused when
 /// an id is taken or is no word, or a setting could not be set.
 pub fn register_all(rules: &[&'static dyn Rule]) -> Result<(), RuleError> {
+    replace(&[], rules)
+}
+
+/// `rules` in the place of the registered ones with the ids `were`, at the
+/// end if there are none, or nothing changed: refused as [`register_all`] is.
+/// What a book remembers for an id stays; see [`Book::rules_replaced`].
+pub fn replace(were: &[&str], rules: &[&'static dyn Rule]) -> Result<(), RuleError> {
     let mut registered = REGISTERED.write().unwrap_or_else(PoisonError::into_inner);
-    let mut ids: Vec<&str> = bundled::ALL.iter().chain(registered.iter()).map(|r| r.manifest().id).collect();
+    let goes = |r: &&'static dyn Rule| were.contains(&r.manifest().id);
+    let stay = bundled::ALL.iter().chain(registered.iter().filter(|r| !goes(r)));
+    let mut ids: Vec<&str> = stay.map(|r| r.manifest().id).collect();
     for m in rules.iter().map(|r| r.manifest()) {
         m.check()?;
         if ids.contains(&m.id) {
@@ -252,7 +310,9 @@ pub fn register_all(rules: &[&'static dyn Rule]) -> Result<(), RuleError> {
         }
         ids.push(m.id);
     }
-    registered.extend(rules);
+    let at = registered.iter().position(goes).unwrap_or(registered.len());
+    registered.retain(|r| !goes(r));
+    registered.splice(at..at, rules.iter().copied());
     Ok(())
 }
 
@@ -307,6 +367,56 @@ mod tests {
         // A value it no longer takes, from an older file: the default.
         c.settings.get_mut("upgrade_hints").unwrap().insert("by".into(), Value::Int(3));
         assert_eq!(c.setting(hints, "by"), Some(Value::Word("level".into())));
+    }
+
+    /// A rule put in another's place is reached where that was, and what the
+    /// old one had asked for goes once a book is told.
+    #[test]
+    fn rules_take_the_place_of_others() {
+        struct Named(Manifest);
+        impl Rule for Named {
+            fn manifest(&self) -> &'static Manifest {
+                Box::leak(Box::new(Manifest { ..self.0 }))
+            }
+            fn hook(&self, _: &Cx<'_>, _: &Hook, _: &mut State) -> Vec<Action> {
+                vec![Action::Air(Air { near: Some(1), ..Air::default() })]
+            }
+        }
+        let named = |id| -> &'static dyn Rule {
+            let hooks = &[HookKind::StoryEnded];
+            let m = Manifest {
+                id,
+                name: id,
+                about: id,
+                on_by_default: false,
+                cheat: false,
+                carries: false,
+                hooks,
+                settings: &[],
+            };
+            Box::leak(Box::new(Named(m)))
+        };
+        let ours = || ids().into_iter().filter(|id| id.starts_with("place_")).collect::<Vec<_>>();
+        register_all(&["place_a", "place_b", "place_c"].map(named)).unwrap();
+        replace(&["place_b"], &["place_d", "place_b"].map(named)).unwrap();
+        assert_eq!(ours(), ["place_a", "place_d", "place_b", "place_c"]);
+        for taken in ["place_a", "old_worlds"] {
+            assert!(matches!(replace(&["place_b"], &[named(taken)]), Err(RuleError::Taken(_))), "{taken}");
+        }
+        assert_eq!(ours().len(), 4, "refused, and nothing changed");
+
+        let (mut book, mut config) = (Book::default(), Config::none_on());
+        config.apply_line("rule place_b on").unwrap();
+        book.configure(&config);
+        let ended = Hook::StoryEnded(hook::StoryEnded { event: 1, at: None });
+        book.hook(Volume::Inf, &ended, &mut piney_data::save::SaveData::new());
+        assert_ne!(book.air(), Air::default());
+        replace(&["place_b"], &[named("place_b")]).unwrap();
+        book.rules_replaced();
+        assert_ne!(book.air(), Air::default(), "it is still there");
+        replace(&["place_a", "place_b", "place_c", "place_d"], &[]).unwrap();
+        book.rules_replaced();
+        assert_eq!((book.air(), ours()), (Air::default(), vec![]));
     }
 
     #[test]

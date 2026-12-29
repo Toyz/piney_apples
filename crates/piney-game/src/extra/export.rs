@@ -10,6 +10,9 @@ use std::sync::{Mutex, PoisonError};
 
 use piney_data::archive::Archive;
 use piney_data::ccs::Ccs;
+use piney_desktop::assets::read_fonts;
+use piney_desktop::draw::kanji::Fonts;
+use piney_render::assets::{Image, upload_image};
 use piney_render::{Shown, pictures_of};
 
 /// How many files are read at a time.
@@ -39,7 +42,34 @@ impl std::fmt::Display for Exported {
 /// The textures of `discs` into `dir`: the game's files' and the cut scenes'
 /// own, each picture once.
 pub fn textures(discs: &[PathBuf], dir: &Path) -> Result<Exported, String> {
-    into(dir, |put| each(discs, put))
+    let mut done = into(dir, |put| each(discs, put))?;
+    let mut regions = Vec::new();
+    for path in discs {
+        let fault = |e: piney_data::Error| format!("{}: {e}", path.display());
+        let mut disc = crate::open_disc(path).map_err(fault)?;
+        let volume = disc.volume().map_err(fault)?;
+        // Every disc of a region has the same letters.
+        if !regions.contains(&volume.region()) {
+            regions.push(volume.region());
+            let archive = Archive::new(disc.read_path("DATA/DATA.BIN").map_err(fault)?).map_err(fault)?;
+            let new = letters(&read_fonts(volume, &archive).map_err(fault)?, dir)?;
+            (done.written, done.kept) = (done.written + new.written, done.kept + new.kept);
+        }
+    }
+    Ok(done)
+}
+
+/// The sheets of `fonts` into `dir`. They are no textures of the disc's, so
+/// that they are known by their names alone.
+pub fn letters(fonts: &Fonts, dir: &Path) -> Result<Exported, String> {
+    let mut done = Exported { what: "textures", written: 0, kept: 0 };
+    for (name, sheet) in fonts.sheets() {
+        let path = dir.join(format!("{name}.png"));
+        let Image { width, height, rgba, .. } = upload_image(&sheet);
+        let new = put(&path, || Shown { name, width, height, rgba, crc: 0 }.png())?;
+        *(if new { &mut done.written } else { &mut done.kept }) += 1;
+    }
+    Ok(done)
 }
 
 /// Those of `archive` alone.

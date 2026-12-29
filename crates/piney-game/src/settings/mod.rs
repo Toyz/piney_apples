@@ -19,6 +19,7 @@ use piney_data::save::SaveData;
 use piney_data::volume::Volume;
 
 use piney_controls::keyboard::Keycap;
+use piney_sound::Share;
 
 pub use crate::render::Kind as Renderer;
 pub use table::{Control, Key, Kind, Section, Setting, TABLE, Value};
@@ -105,8 +106,6 @@ pub struct Display {
     /// The window's size out of fullscreen, in logical pixels.
     pub window: (u32, u32),
     pub renderer: Renderer,
-    /// Not the game's: bodies with curved triangles, on Modern.
-    pub rounder: bool,
     pub render_scale: u32,
     pub shape: PictureShape,
     pub vsync: bool,
@@ -122,6 +121,7 @@ pub struct Display {
     pub smooth_far: bool,
     /// Not the game's: the mods' pictures in its textures' place.
     pub mod_textures: bool,
+    pub mod_models: bool,
     /// Not the game's: how often a texture without one is doubled in size.
     pub enlarge_textures: u32,
 }
@@ -299,6 +299,12 @@ impl Settings {
         self.get(Key::MainVolume).as_int() as i16
     }
 
+    /// How much of the voice lines and of the ambience is wanted
+    /// ([`Key::VoiceVolume`], [`Key::AmbienceVolume`]).
+    pub fn sound_shares(&self) -> [Share; 2] {
+        [Key::VoiceVolume, Key::AmbienceVolume].map(|k| Share::new(self.get(k).as_int()))
+    }
+
     /// Whether the sound is made the modern way ([`Key::Sound`]).
     pub fn modern_sound(&self) -> bool {
         self.get(Key::Sound) == Value::Int(1)
@@ -318,7 +324,6 @@ impl Settings {
                 Value::Int(1) => Renderer::Modern,
                 _ => Renderer::Classic,
             },
-            rounder: self.get(Key::Rounder).as_bool(),
             render_scale: int(Key::RenderScale),
             shape: match self.get(Key::PictureShape) {
                 Value::Int(1) => PictureShape::Stretched,
@@ -333,6 +338,7 @@ impl Settings {
             draw_distance: self.get(Key::DrawDistance).as_float() as f32,
             smooth_far: self.get(Key::SmoothFar).as_bool(),
             mod_textures: self.get(Key::ModTextures).as_bool(),
+            mod_models: self.get(Key::ModModels).as_bool(),
             enlarge_textures: match self.get(Key::EnlargeTextures) {
                 Value::Int(n) => n.clamp(0, 2) as u32,
                 _ => 0,
@@ -449,7 +455,7 @@ fn text(old: &str, changes: &[(Key, Option<Value>)], rule_changes: &[(String, Op
         }
     }
     if !rules.is_empty() {
-        out.push_str("\n# Rules (the launcher's Rules page; docs/port/rules.md)\n");
+        out.push_str("\n# Rules (the launcher's Mods page; docs/port/rules.md)\n");
         for (_, l) in rules {
             out.push_str(&l);
             out.push('\n');

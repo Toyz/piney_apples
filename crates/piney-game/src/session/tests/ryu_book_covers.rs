@@ -15,12 +15,12 @@ use super::ride::raw;
 use super::*;
 use crate::testing::check_disc;
 
-fn in_town(s: &Session) -> bool {
+pub(super) fn in_town(s: &Session) -> bool {
     matches!(&s.stage, Stage::Area(w) if w.in_town() && matches!(w.world().phase(), piney_world::Phase::Play(n) if n > 30))
 }
 
 /// A new game's town on `v`, playing.
-fn town(v: Volume) -> Option<Session> {
+pub(super) fn town(v: Volume) -> Option<Session> {
     use crate::session::tests::area15::{hold, start};
     let iso = check_disc(v)?;
     let mut d = Iso::open(&iso).unwrap();

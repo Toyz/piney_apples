@@ -17,7 +17,7 @@ fn vs(v: VIn) -> VOut {
     o.colour = v.colour;
     o.params = v.params;
     o.fog = v.fog;
-    o.fog_f = v.fog_f;
+    o.fog_f = v.fog_f * o.pos.w;
     o.region = v.region;
     return o;
 }

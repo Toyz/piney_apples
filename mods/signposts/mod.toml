@@ -1,0 +1,11 @@
+api = 1
+name = "Signposts"
+version = "1.0"
+author = "piney apples"
+about = "A signpost where one comes into a field, whose arm points to the dungeon: a thing of a mod's own that stands in the world, made in Blender, none of it the game's."
+
+[[rule]]
+id = "signposts"
+name = "Signposts"
+about = "a signpost where one comes into a field points to its dungeon"
+script = "signposts.lua"

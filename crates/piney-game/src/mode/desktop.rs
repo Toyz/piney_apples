@@ -16,7 +16,7 @@ use piney_data::iso::Iso;
 use piney_data::keyed::KeyedSync;
 use piney_data::save::{SaveData, offset};
 use piney_desktop::card::FilesCard;
-use piney_desktop::event::message::MessageKind as Window;
+use piney_desktop::event::message::{MessageKind as Window, Said};
 use piney_desktop::event::name_entry::NameEntry;
 use piney_desktop::event::setup::SetupScreen;
 use piney_desktop::{Desktop, Request, SaveState};
@@ -28,6 +28,8 @@ use piney_toppage::TopPage;
 
 use crate::host::story::Announcements;
 use crate::host::stream::{FileList, Place as StreamPlace, StreamPlayer};
+use crate::mode::heard::{self, How};
+use crate::mode::rules_menus::RulesMenus;
 use crate::mode::{Event, Mode};
 
 /// `game.status` on the desktop.
@@ -109,6 +111,8 @@ pub(crate) struct HostState {
     /// The scripts' `overlay 3` loaded GCMN.PRG since the session last
     /// looked ([`crate::mode::Mode::take_gcmn_load`]).
     pub(crate) gcmn_loaded: bool,
+    /// Not the game's: the rules' menus and lines.
+    pub(crate) own: RulesMenus,
 }
 
 impl HostState {
@@ -187,6 +191,18 @@ impl Bridge<'_> {
     fn state_mut(&mut self) -> &mut SaveState {
         self.target.state_mut()
     }
+
+    /// Not the game's: a line begins, whose voice was the last thing asked
+    /// for (docs/port/voices.md).
+    fn said(&mut self, said: &Said) {
+        let Some(volume) = self.st.announcements.as_ref().map(|a| a.volume) else { return };
+        let state = self.target.state_mut();
+        let voiced = heard::voiced(volume, state, self.st.events.last().map_or(&[], std::slice::from_ref));
+        let sums = heard::told(state, volume, said, How { voiced, balloon: false });
+        if !voiced {
+            self.st.events.push(heard::in_the_window(sums));
+        }
+    }
 }
 
 impl Target<'_> {
@@ -254,6 +270,11 @@ impl Host for Bridge<'_> {
         let name = record.and_then(|m| m.name.as_ref()).map(|n| n.as_bytes());
         let lines: Vec<&[u8]> = record.map_or(Vec::new(), |m| m.lines.iter().map(|l| l.as_bytes()).collect());
         let emode = record.map_or(0, |m| m.mode);
+        if !matches!(call.kind, MessageKind::Info | MessageKind::InfoNow)
+            && let Some(said) = Said::new(emode, name, &lines)
+        {
+            self.said(&said);
+        }
         let window = match call.kind {
             MessageKind::Info => Window::Info,
             MessageKind::InfoNow => Window::InfoNow,
@@ -770,6 +791,14 @@ impl DesktopMode {
         }
     }
 
+    /// Not the game's: what a rule is told of the screen: the page that is
+    /// open, and whether the desktop's opening, the story, a movie or the name
+    /// entry has it.
+    pub(crate) fn screen(&self) -> (Option<piney_rules::hook::Page>, bool) {
+        let Stage::Play(d) = &self.stage else { return (None, true) };
+        (d.page(), busy(d) || self.movie.is_some() || self.st.stream.is_some())
+    }
+
     /// Not the game's: a hook the desktop's set-up tells the rules.
     pub fn tell_rules(&mut self, volume: piney_data::volume::Volume, hook: &piney_rules::Hook) {
         if let Some(s) = self.save_state_mut() {
@@ -804,6 +833,21 @@ impl DesktopMode {
             Stage::Gone => SaveState::fresh(),
         };
         (state, vm)
+    }
+
+    /// The field's menus run beside it, once the rules have had something.
+    #[cfg(test)]
+    pub(crate) fn rules_desk(&self) -> Option<&piney_fieldui::desk::Desk> {
+        self.st.own.desk()
+    }
+
+    /// The START button's menu and the save, once the desktop runs.
+    #[cfg(test)]
+    pub(crate) fn rules_menus(&mut self) -> Option<(&mut piney_desktop::event::dtmenu::DtMenu, &mut SaveState)> {
+        match &mut self.stage {
+            Stage::Play(d) => Some(d.rules_menus()),
+            _ => None,
+        }
     }
 
     /// Whether the setup is over and the desktop runs.
@@ -877,6 +921,11 @@ pub fn event(r: &Request) -> Option<Event> {
     }
 }
 
+/// Whether the desktop's opening has it, or someone who speaks.
+fn busy(d: &Desktop) -> bool {
+    d.is_opening() || d.menu().msg.window_status != 0
+}
+
 impl Mode for DesktopMode {
     /// The cursor blink and the staff roll's `srand` read it.
     fn set_sys_frames(&mut self, n: u32) {
@@ -940,7 +989,13 @@ impl Mode for DesktopMode {
                 if let Some(f) = self.st.stream_frame.take() {
                     break 'play f;
                 }
-                desktop.step(pad)
+                let mut frame = desktop.step(pad);
+                // The staff roll has the screen to itself.
+                if !desktop.staff_roll_running() {
+                    let shows = (desktop.frame_rate(), busy(desktop));
+                    self.st.rules_menus(desktop.rules_menus(), pad, shows, &mut frame);
+                }
+                frame
             }
             _ => self.setup_frame(pad).unwrap_or_else(|e| {
                 tracing::warn!("{e}");
@@ -979,6 +1034,9 @@ impl Mode for DesktopMode {
                     r => out.extend(event(&r)),
                 }
             }
+        }
+        if let Some(state) = self.save_state_mut() {
+            heard::cries(&mut state.rules, &mut out);
         }
         out
     }

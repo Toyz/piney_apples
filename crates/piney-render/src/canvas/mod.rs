@@ -3,6 +3,7 @@
 //! commands here ([`Canvas::steps`]), works out their vertices its own way,
 //! and draws them in order ([`Canvas::draw`]).
 
+mod figures;
 mod pictures;
 pub mod pixel;
 mod resolve;
@@ -13,11 +14,12 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 
+pub use figures::Dressed;
 pub use pictures::read_png;
 pub use resolve::{Call, Draw, Shape, Step, Written};
 pub use textures::{TexKey, Textures, UploadStats, sampler_index};
 
-use crate::{Assets, Frame, Gpu, GpuHeap, Looks, Memory, Picture, Pictures};
+use crate::{Assets, Cmd, Figures, Frame, Gpu, GpuHeap, Looks, Memory, ModelDraw, Picture, Pictures, TexRef};
 use pixel::{DEPTH_FORMAT, TARGET_FORMAT};
 use resolve::{FrameCopy, Resolver};
 
@@ -51,6 +53,8 @@ pub struct Canvas {
     /// Not the GS's: how the rules want the frames drawn
     /// ([`crate::Renderer::set_looks`]).
     looks: Looks,
+    /// Not the game's: what stands for its models.
+    wardrobe: figures::Wardrobe,
 }
 
 impl Canvas {
@@ -66,6 +70,7 @@ impl Canvas {
             wider: 1.0,
             scale: 1,
             looks: Looks::default(),
+            wardrobe: figures::Wardrobe::default(),
             assets,
             gpu,
         }
@@ -76,7 +81,8 @@ impl Canvas {
         let none = Assets::new(self.assets.archive().clone());
         let assets = std::mem::replace(&mut self.assets, none);
         let smooth_far = self.textures.smooth_far();
-        *self = Canvas { scale: self.scale, looks: std::mem::take(&mut self.looks), ..Canvas::new(gpu, assets) };
+        let (looks, wardrobe) = (std::mem::take(&mut self.looks), std::mem::take(&mut self.wardrobe));
+        *self = Canvas { scale: self.scale, looks, wardrobe, ..Canvas::new(gpu, assets) };
         self.textures.set_smooth_far(smooth_far);
     }
 
@@ -113,10 +119,42 @@ impl Canvas {
             self.assets.set_paints(looks.paints.clone());
             self.textures.forget_pictures();
         }
+        if (&looks.models, &looks.beside) != (&self.looks.models, &self.looks.beside) {
+            self.wardrobe.choose(looks.models.clone(), looks.beside.clone());
+        }
         self.looks = looks;
     }
 
+    pub fn set_figures(&mut self, figures: Figures) {
+        self.assets.forget_figures();
+        self.wardrobe.set(figures);
+        self.textures.forget_files();
+    }
+
+    /// What stands for `frame`'s models, to go with it into
+    /// [`Canvas::steps`].
+    pub fn dress(&mut self, frame: &Frame) -> Dressed {
+        let mut dressed = self.wardrobe.dress(&mut self.assets, frame);
+        for (i, c) in frame.cmds.iter().enumerate() {
+            if let Cmd::Model(m) = c
+                && let Some(TexRef::Picture { name, .. }) = m.edits.as_ref().and_then(|e| e.tex.as_ref())
+            {
+                dressed.insert(i, vec![self.pictured(m, name)]);
+            }
+        }
+        self.wardrobe.add_beside(&mut self.assets, frame, &mut dressed);
+        dressed
+    }
+
+    /// `m` with the mods' own picture `name` on it, or as the game has it.
+    fn pictured(&mut self, m: &ModelDraw, name: &str) -> ModelDraw {
+        let there = self.textures.own_picture(&self.gpu, &self.assets, name);
+        let laid = there.then(|| pictures::laid(m, self.assets.file(&m.file)?.models.get(&m.model)?)).flatten();
+        laid.unwrap_or_else(|| ModelDraw { edits: None, ..m.clone() })
+    }
+
     pub fn set_archive(&mut self, archive: Arc<Archive>) {
+        self.wardrobe.set(Figures::default());
         self.assets.set_archive(archive);
         self.textures.forget_files();
     }
@@ -131,8 +169,8 @@ impl Canvas {
     }
 
     /// Begin `frame`: the frame buffer at its size, its uploads sent, and
-    /// its commands resolved, first to last.
-    pub fn steps<'a>(&mut self, frame: &'a Frame) -> Vec<Step<'a, Draw<'a>>> {
+    /// its commands resolved, first to last, what is `dressed` as that.
+    pub fn steps<'a>(&mut self, frame: &'a Frame, dressed: &'a Dressed) -> Vec<Step<'a, Draw<'a>>> {
         let size = (u32::from(frame.width.max(1)), u32::from(frame.height.max(1)));
         let (width, height) = (size.0 * self.scale, size.1 * self.scale);
         if (width, height) != (self.target.width, self.target.height) {
@@ -140,7 +178,10 @@ impl Canvas {
         }
         self.field_mode = frame.field_mode;
         self.wider = f32::from(frame.width) / f32::from(crate::SCREEN_WIDTH);
-        let uploads = self.textures.take_uploads(&self.gpu, &frame.uploads);
+        let uploads = self.textures.take_uploads(&self.gpu, &self.assets, &frame.uploads);
+        if !frame.reads(&crate::TexRef::Kept) {
+            self.textures.forget_kept();
+        }
         let mut resolver = Resolver {
             gpu: &self.gpu,
             assets: &mut self.assets,
@@ -150,7 +191,7 @@ impl Canvas {
             uploads,
             copies: Vec::new(),
         };
-        let steps = resolver.steps(frame);
+        let steps = resolver.steps(frame, dressed);
         self.copies = resolver.copies;
         steps
     }
@@ -274,6 +315,18 @@ impl Canvas {
 
     pub fn picture(&self) -> Picture<'_> {
         Picture { view: &self.target.view, field_mode: self.field_mode, wider: self.wider }
+    }
+
+    /// The picture put aside, for the frames from here on to draw as
+    /// [`TexRef::Kept`](crate::TexRef::Kept); it goes with the first that
+    /// does not. It stays on the GPU: as an upload it would be up to 78 MB
+    /// for every one of them to copy and sum.
+    pub fn keep(&mut self) {
+        let (width, height) = self.target_size();
+        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        let to = self.textures.keep(&self.gpu, (width, height));
+        copy_region(&mut encoder, &self.target.color, to, 0, 0, width, height);
+        self.gpu.queue.submit([encoder.finish()]);
     }
 
     pub fn target_size(&self) -> (u32, u32) {

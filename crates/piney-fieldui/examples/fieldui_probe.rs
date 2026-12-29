@@ -1051,8 +1051,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 *kt as i32
                             )),
                             Draw::Fade { c0, c1, cnt, tcnt } => ev.push(format!("[\"fade\",{c0},{c1},{cnt},{tcnt}]")),
-                            // The gate hack's animations are in the trace.
-                            Draw::Hack(_) | Draw::Noiz(_) => {}
+                            // The gate hack's animations are in the trace;
+                            // the last two are a mod's, not the game's.
+                            Draw::Hack(_) | Draw::Noiz(_) | Draw::Flat { .. } | Draw::Picture { .. } => {}
                             Draw::Msg(ms) => {
                                 for x in ms {
                                     match x {

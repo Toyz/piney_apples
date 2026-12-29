@@ -1,6 +1,8 @@
 //! The `ccMenuWindow` pieces only Japan's name entry draws: a frame with
 //! tabs over it, a scroll bar and the shoulder buttons' pictures.
 
+use piney_rules::hook::Button;
+
 use super::{Spr, grid};
 use crate::FRAME_RATE;
 use crate::draw::view::LayerView;
@@ -11,6 +13,26 @@ use crate::eef::{add, div, from_int, lt, mul, sub, to_int};
 pub enum Shoulder {
     L1 = 32,
     R1 = 36,
+}
+
+impl Shoulder {
+    pub fn of_the_pad(self) -> Button {
+        match self {
+            Shoulder::L1 => Button::L1,
+            Shoulder::R1 => Button::R1,
+        }
+    }
+}
+
+/// How large `DispButton` draws at `ccSys.count`: between its own size and
+/// three eighths more.
+pub fn pulse(count: u32) -> f32 {
+    let period = if FRAME_RATE == 2 { 24 } else { 48 };
+    let (full, half) = (from_int(period), from_int(period / 2));
+    let t = from_int((count % period as u32) as i32);
+    let t = if lt(t, half) { t } else { sub(full, t) };
+    let level = to_int(add(16.0, div(mul(112.0, t), half)));
+    add(div(sub(128.0, from_int(level)), 300.0), 1.0)
 }
 
 /// Cells side by side of one grid: the code and how many cells wide.
@@ -81,15 +103,9 @@ impl Spr {
     }
 
     /// `DispButton(4)` and `DispButton(6)` (INFJ main 0x001b1800): L1 or R1
-    /// in two cells about (dx, dy), pulsing with `ccSys.count` between its
-    /// own size and three eighths more.
+    /// in two cells about (dx, dy), as large as [`pulse`] has it.
     pub fn shoulder_button(&mut self, button: Shoulder, count: u32, view: &LayerView) {
-        let period = if FRAME_RATE == 2 { 24 } else { 48 };
-        let (full, half) = (from_int(period), from_int(period / 2));
-        let t = from_int((count % period as u32) as i32);
-        let t = if lt(t, half) { t } else { sub(full, t) };
-        let level = to_int(add(16.0, div(mul(112.0, t), half)));
-        let scale = add(div(sub(128.0, from_int(level)), 300.0), 1.0);
+        let scale = pulse(count);
         let (x, y) = (self.s.dx, self.s.dy);
         self.grid(grid::TYPE_2);
         for (code, cx) in (button as u8..).zip([-16.0, 0.0]) {

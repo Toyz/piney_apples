@@ -14,7 +14,7 @@ mod hub;
 pub mod journal;
 mod view;
 
-pub use hub::{Events, Listening, Observer, listening, raise};
+pub use hub::{Events, Listening, Observer, Raised, listening, raise, raise_of};
 pub use piney_data::volume::Volume;
 pub use piney_data::world::{Server, Town};
 use serde::{Deserialize, Serialize};
@@ -100,6 +100,13 @@ pub enum Source {
     Event,
 }
 
+/// On whom an item was used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum On {
+    Member(u8),
+    Foe(Foe),
+}
+
 /// Something that happened in play.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
@@ -112,6 +119,16 @@ pub enum Event {
     Entered { place: Place, floor: Option<Floor> },
     /// Another floor of the same dungeon.
     FloorChanged { floor: Floor },
+    /// The battle mode is on (`ccGame::SetInBattle`): a foe is near.
+    FightBegan,
+    /// It is off again, the foes felled or left behind. Not told where the
+    /// party leaves the place in the middle of a fight.
+    FightEnded,
+    /// One of the party is down, by a blow of `by` or by none (a poison, an
+    /// event).
+    MemberFell { member: u8, by: Option<Foe> },
+    /// One of the party who was down is brought back.
+    MemberRevived { member: u8 },
     /// A foe came into the fight: an enemy's entry, a boss's start.
     Fought { foe: Foe },
     /// An enemy's death (`ccExpDistributor`'s call), or a boss's exit with
@@ -126,6 +143,9 @@ pub enum Event {
     /// `n` of an item out of Kite's bag to a merchant (`SellMenu`), for `gold`
     /// in all; `price` is what a shop asks for one.
     Sold { item: Item, n: u16, price: i32, gold: i32 },
+    /// Someone of the party used an item (`ccUseItemRequest`), on whom; None
+    /// on a thing.
+    UsedItem { member: u8, item: Item, on: Option<On> },
     /// A gift to a party member (`PresentMenu`).
     Gave { member: u8, item: Item },
     /// A skill into a character's skill list (`ccSaveData::AddSkill`).
@@ -156,11 +176,17 @@ mod tests {
             Event::Entered { place: Place::Town(Town::MacAnu), floor: None },
             Event::Entered { place: Place::Story(15), floor: None },
             Event::FloorChanged { floor: Floor { dungeon: 0, floor: 1 } },
+            Event::FightBegan,
+            Event::FightEnded,
+            Event::MemberFell { member: 1, by: Some(Foe::Enemy(12)) },
+            Event::MemberRevived { member: 1 },
             Event::Fought { foe: Foe::Enemy(12) },
             Event::Defeated { foe: Foe::Boss(3) },
             Event::ProtectBroken { foe: Foe::Enemy(40) },
             Event::Drained { foe: Foe::Enemy(40), got: vec![Item { category: 10, id: 2 }] },
             Event::GotItem { item: Item { category: 15, id: 9 }, n: 1, from: Source::TrappedChest },
+            Event::UsedItem { member: 0, item: Item { category: 10, id: 0 }, on: Some(On::Member(2)) },
+            Event::UsedItem { member: 1, item: Item { category: 11, id: 3 }, on: Some(On::Foe(Foe::Enemy(12))) },
             Event::Gave { member: 2, item: Item { category: 12, id: 4 } },
             Event::LearnedSkill { member: 0, skill: 2 },
             Event::LevelUp { member: 0, level: 12 },

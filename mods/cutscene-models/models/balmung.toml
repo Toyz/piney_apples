@@ -1,0 +1,8 @@
+file = "str0610e"
+models = [
+    "MDL_cbalbod1", "MDL_cvalhedn0", "MDL_cbalfl01", "MDL_cbalfl02",
+    "MDL_cbalfr01", "MDL_cbalshe0",
+]
+
+[pictures]
+TEX_cbu1body = "TEX_cbalbodh"

@@ -13,16 +13,19 @@
 pub mod book;
 pub mod chat_msg;
 pub mod ctrl;
+pub mod desk;
 pub mod cursor_sample;
 pub mod dfcomp;
 pub mod disp;
 pub mod flute;
+mod icon;
 pub mod items;
 pub mod menus;
 pub mod message;
 pub mod names;
 pub mod newgame;
 pub mod notes;
+pub mod overlay;
 pub mod panel;
 pub mod render;
 pub mod skills;
@@ -40,6 +43,7 @@ use piney_data::archive::Archive;
 use piney_data::iso::Iso;
 use piney_desktop::SaveState;
 use piney_desktop::draw::kanji::Fonts;
+use piney_desktop::event::message::Said;
 use piney_desktop::event::setup::SetupScreen;
 use piney_input::Pad;
 use piney_render::Frame;
@@ -510,6 +514,12 @@ impl FieldUi {
                 self.df_comp = None;
             }
         }
+        // Not the game's: the rules' own, over all of it and under it.
+        let names = save.names();
+        let set =
+            overlay::Set { volume: self.texts.volume, items: &self.texts.items, fonts: &self.fonts, names: &names };
+        self.draws.splice(0..0, overlay::drawn(&self.ctrl.screen.over, set));
+        self.draws.extend(overlay::drawn(&self.ctrl.screen.under, set));
     }
 
     /// `ccStartThread(ccThDfComp, 33, 4096)`: an area's last magic portal
@@ -536,11 +546,26 @@ impl FieldUi {
         self.ctrl.drain_num = count.min(17) as i32;
     }
 
-    /// The answer to [`Request::StreamMenu`]: its stream has ended.
     /// `ccChatMsg::OpenChat(ch, text)`: a chat balloon over the character
     /// with handle `who` ([`CharInfo::handle`]) for two seconds.
     pub fn open_chat(&mut self, who: u32, text: &[u8], names: &piney_desktop::draw::kanji::Names) {
         self.ctrl.chat.open(who, text, &self.fonts, names);
+    }
+
+    /// Not the game's: the text of the balloon just opened over `who` as its
+    /// table has it, before the game put a name into it.
+    pub fn chat_was(&mut self, who: u32, row: &[u8]) {
+        self.ctrl.chat.was(who, row);
+    }
+
+    /// Not the game's: what was said in the window since the last call.
+    pub fn take_said(&mut self) -> Option<Said> {
+        self.ctrl.msg.take_said().or_else(|| self.setup.take_said())
+    }
+
+    /// The same of the balloons, each with its speaker's handle.
+    pub fn take_balloons(&mut self) -> Vec<(u32, Said)> {
+        self.ctrl.chat.take_said()
     }
 
     /// `ccChatMsg::CloseChat()`: every balloon down.
@@ -812,6 +837,12 @@ impl FieldUi {
         true
     }
 
+    /// Not the game's: a rule's own menu ([`menus::own`]), the game having none
+    /// up and none asked for.
+    pub fn open_own(&mut self, asked: piney_rules::menu::Asked) {
+        self.ctrl.ask_own(asked);
+    }
+
     /// `Host::open_menu`, the event's `menu num=` (`ccEvent::Execute`
     /// 0x001b1e68): `openReqNum = num`, `mode = 1`, `firstTime = 1`. With
     /// `mode` 1, `OpenMenu` neither puts the other tasks to sleep nor
@@ -881,7 +912,8 @@ impl FieldUi {
     /// simulations overwrite it, as they do `WORLD_MAN` in the game).
     pub fn set_area_words(&mut self, ids: [i32; 3], server: i32, save: &SaveState) {
         let flag71 = (save.save.i32(0x5bc0 + 4) as u32 >> 30) & 1 != 0;
-        self.ctrl.generated = self.texts.words.generate(ids, server, flag71);
+        let code = self.texts.words.generate(ids, server, flag71);
+        self.ctrl.generated = code.as_ref().map_or_else(|| words::Generated::nowhere(ids), words::Generated::from);
     }
 
     /// `ccMenuCtrl::AddSpcItem(ch, cat, id, num, 0)` (gcmn 0x00527950), as

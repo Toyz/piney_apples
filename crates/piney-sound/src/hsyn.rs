@@ -12,6 +12,7 @@ use piney_data::sound::hd::{Program, Sample, Split, Vag};
 use piney_data::sound::{Bank, Hd};
 
 use crate::regs::Regs;
+use crate::share::Share;
 
 const M32: i64 = 0xffff_ffff;
 
@@ -898,10 +899,10 @@ pub struct Synth {
     noise: [u32; 2],
     reclaim_ok: bool,
     ports: Vec<Port>,
-    /// Ports whose voices play unheard, a recording in their place
-    /// ([`crate::own`]).
+    /// How much of each port's volume its voices play at: nothing with a
+    /// recording in their place ([`crate::own`]), else the player's share.
     #[serde(skip)]
-    pub(crate) unheard: [bool; 4],
+    pub(crate) heard: [Share; 4],
     /// `sceHSyn_SetOutputMode(0)`: no pan.
     pub mono: bool,
     rng: Rng,
@@ -945,7 +946,7 @@ impl Synth {
             noise: [0; 2],
             reclaim_ok: true,
             ports: (0..4).map(|p| if p == 0 { Port::new(0x40, 16) } else { Port::new(0x10, 32) }).collect(),
-            unheard: [false; 4],
+            heard: [Share::ALL; 4],
             mono: false,
             rng: Rng(0x02CE_E9D7),
         }
@@ -977,7 +978,7 @@ impl Synth {
 
     /// The volume a port's voices are played at.
     fn heard_volume(&self, port: usize) -> i64 {
-        if self.unheard[port] { 0 } else { self.ports[port].volume }
+        self.heard[port].of(self.ports[port].volume)
     }
 
     /// MIDI bytes for a port's input buffer, parsed at the next tick.

@@ -1,0 +1,9 @@
+file = "str0350e"
+models = [
+    "MDL_cmiabodh", "MDL_cmiahedn0", "MDL_cmiahl00", "MDL_cmiahl01",
+    "MDL_cmiahl02", "MDL_cmiahl03", "MDL_cmiahl04", "MDL_cmiahr00",
+    "MDL_cmiahr01", "MDL_cmiahr02", "MDL_cmiahr03", "MDL_cmiahr04",
+]
+
+[pictures]
+TEX_cmiybody = "TEX_cmiabodh"

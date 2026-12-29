@@ -1,14 +1,14 @@
 # Steam Deck progress
 
-**December 26, 2026 · US .hack//Infection · 3× render scale**
+**December 28, 2026 · US .hack//Infection · 3× render scale**
 
-[Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
+[Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
 
 The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3× to 1× looked worse and felt about the same. The Stride Control run had **zero missed presentation slots in normal-speed field play**, yet the tester could still see occasional judder. The photo measured Gamescope output. The traces measure the application's submissions. They answer different questions.
 
 ## What we kept
 
-| Current status | What that means in the two Ripple kit Play launchers |
+| Current status | What that means in the two Journal launchers |
 |---|---|
 | **Shared since Paced** | Toyz’s Modern renderer at 3× by default, original district detail, FIFO, guarded in-between poses and a timed handoff to the display. The game keeps its own simulation rate. |
 | **Shared since Clock** | Camera arcs for matched scenery, steady deadlines through fixed-speed fast-forward and recovery, and interpolation for supported snow. |
@@ -18,7 +18,8 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 | **Shared in Orbit** | Both use camera recovery outdoors and in dungeons. They record up to 15 minutes unless launched with `NoLog`. Both accept `Wide` for the upstream wide view. |
 | **Shared since Anchor** | Town camera recovery and dungeon glow sampling from Orbit. |
 | **Shared in Ripple** | Both launchers sample foot dust and overhead status sprites. |
-| **Experiment** | PlayRipple adds Mac Anu canal scrolling, chest identity for shadow rebuilding and portal spark positioning. This kit’s Control keeps Anchor on the same upstream base. |
+| **Shared in Journal** | Both retain Ripple's canal motion, chest shadow pairing and portal sparks for comparison. |
+| **Experiment** | PlayJournal captures dialogue and bubbles. PlayControl uses the same upstream revision and rendering without history. |
 
 “Shared” applies to the current Deck comparison kit. Older shortcuts preserve earlier choices. A regular upstream launch does not enable these experiments.
 
@@ -43,6 +44,7 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 | Dec 25 | [Orbit / Control](orbit/README.md) | Merged Toyz through 72ece41, including native widescreen. Isolated town recovery and dungeon glows by area. | **Awaiting Deck testing.** |
 | Dec 26 | [Anchor](anchor/README.md) | Dust stopped flickering and overhead conditions looked aligned. Ten skills were recorded under the menu context. | Keep dust and buff sampling. Include menu-labelled skill playback in the summary. |
 | Dec 26 | [Ripple](ripple/README.md) | All 20 marker windows had zero missed normal-speed field slots. The final three turns involved sharp camera contact changes. | Compare water, chest shadows and portal sparks on Toyz 6e01630. Keep the original collision checks. |
+| Dec 28 | [Journal](journal/README.md) | Ripple Wide field report noted smoother speech bubbles and less visible pop-in. The last dungeon turn still hit a camera distance change. | Keep the same camera guards and test the new history on Toyz 6fc8aeb. |
 
 ## Ripple roadmap · December 26
 
@@ -59,8 +61,6 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 5. **Shadows.** In 3× Return, 553,395 of 592,990 paired shadow casts were rebuilt. The [field shadow packet](../crates/piney-desktop/src/draw/shadow/mod.rs) uses a 256×256 buffer. The 2× capture also reported 256×256. Investigate a separate resolution experiment after profiling close-ups. Retain the current filtering, timing and resolution tonight.
 6. **Terrain.** All 1,120 outdoor selection changes in 3× Return occurred during measured movement. Probe opacity separately from membership before changing draw distance or preloading. Keep display timing, higher-detail models and upstream review as separate work items.
 
-## Future quality of life
+## Message history · proposed December 25, first test December 28
 
-**In-game message log · proposed December 25, 2026.** Add a player-accessible **Log** menu inspired by Final Fantasy XIV’s chat history. Let players scroll back through messages, dialogue, chat bubbles and system notices in the order they appeared, with a simulated in-world timestamp and the speaker or source when available. Include brief text that disappears before the player can finish reading it.
-
-Decide later how the clock behaves during fast-forward and whether history carries across play sessions. This is a separate idea for after the frame-pacing work.
+Journal 1 keeps 512 dialogue and bubble events with simulated timestamps. Verify speaker names, repeated lines, controller navigation and audio resume in Mac Anu. Consider system messages, mail, localization and opt-in persistence separately. No transcripts go into performance reports.

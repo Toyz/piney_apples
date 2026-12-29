@@ -39,17 +39,23 @@ use crate::field::area::FieldArea;
 use crate::field::def::FieldDef;
 use crate::hit::Hits;
 use crate::sprite::{EffSprite, EffState};
-use crate::systems::npcs::NpcCast;
+use crate::systems::npcs::{Npc, NpcCast, Npcs};
 use crate::systems::{Carried, MapEvent, Signal};
 use crate::town::AnimDraw;
 use crate::{FADE_FRAMES, FRAME_RATE, HOLD_FRAMES, Phase, draw};
 
 pub mod cast;
 mod char_id;
+mod deeds;
+mod encounters;
+mod harm;
 mod lights;
+pub mod people;
 mod ride;
 
 pub use char_id::CharId;
+pub use deeds::Joined;
+pub(crate) use encounters::units;
 pub use lights::CastLights;
 
 /// The event's `entry[16]` and `entryMc[16]` (`eventMng` +0x80, +0x100).
@@ -63,6 +69,7 @@ fn event_registry(
     wm: &WorldMan,
     scene: &Scene,
     entries: Option<&EventEntries>,
+    ruled: Option<Vec<i32>>,
 ) -> EventRegistry {
     let d = wm.difficulty_in(scene.area, scene.server, scene.field, scene.dungeon, scene.floor);
     let (en, mc) = entries.map_or_else(Default::default, |(en, mc)| (en.to_vec(), mc.to_vec()));
@@ -71,6 +78,31 @@ fn event_registry(
         difficulty: piney_battle::enemy::entry::difficulty(volume, &d),
         entries: en,
         entries_mc: mc,
+        ruled,
+    }
+}
+
+impl Carry {
+    /// The scene and the words are the next place's now, some of them set only
+    /// once the last World was left ([`World::leave`]): what the rules have
+    /// done to that place ends if this is another.
+    pub fn rules_leave(&mut self, rules: &mut piney_rules::Book) {
+        if !self.rule_away && self.rule_place.is_some() && self.rule_place != place(&self.scene, &self.world_man) {
+            rules.nowhere();
+            self.rule_away = true;
+        }
+    }
+}
+
+/// Where `scene` is, as the rules are told it.
+fn place(s: &Scene, wm: &WorldMan) -> Option<piney_rules::hook::Place> {
+    use piney_rules::hook::{AreaKey, Place};
+    let area = AreaKey { server: s.server, words: wm.words, field: s.field };
+    match s.area {
+        kind::TOWN => Some(Place::Town { server: s.server, town: s.town }),
+        kind::FIELD => Some(Place::Field { area }),
+        kind::DUNGEON => Some(Place::Floor { area, dungeon: s.dungeon, floor: s.floor }),
+        _ => None,
     }
 }
 
@@ -232,6 +264,8 @@ pub struct World {
     /// The event's `entry[16]` and `entryMc[16]` as `ccRegisterEventMng(0)`
     /// read them (the set-up's first pass), None with no event.
     pub(crate) registry_entries: Option<Box<EventEntries>>,
+    /// Not the game's: the rows a rule has the portals here draw from.
+    ruled_foes: Option<Vec<i32>>,
     /// `ccRegisterRandomNpc`'s walking PCs by slot as the last
     /// `ccRegisterEventMng(0)` in a Root Town drew them (`eventMng` +0x20),
     /// for `ccEntryEventMng` to place.
@@ -380,6 +414,7 @@ impl World {
             loading: false,
             rebooted: false,
             registry_entries: None,
+            ruled_foes: None,
             random_npcs: None,
             voices_off: false,
             path_map: false,
@@ -576,14 +611,16 @@ impl World {
         let data = piney_data::keyed::Keyed::made_by(iso.volume()?, |_| crate::combat::BattleData::read(iso))?;
         // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
         let kite = match crate::chara::body::weapon_of(&data.t, &carry.state.save, 0) {
-            Some((w, _)) => KiteModel::read_armed(&archive, &w)?,
+            Some(w) => KiteModel::read_armed(&archive, &w)?,
             None => KiteModel::read(&archive)?,
         };
         let mut combat = Combat::new(data.clone());
         // The looks the entry control's enemies and portals may take: the
         // rows ccRegisterDifficultyEnemy registers (with their drained
         // forms) and the magic portal.
-        let registry = event_registry(volume, &world_man, &scene, None);
+        let mut registry = event_registry(volume, &world_man, &scene, None, None);
+        let here = (place(&scene, &world_man), world_man.area_level);
+        registry.ruled = encounters::foes_chosen(&data, &registry, here, &mut carry.state);
         combat.cast.looks = load_looks(&archive, &data, &registered(&data, &registry));
         // EFF_xmagpat1's patNum, which the portal's sparks wrap at.
         combat.part_pats = combat.cast.looks.circle.as_ref().map_or(0, |c| c.pat_num);
@@ -650,6 +687,7 @@ impl World {
             loading: false,
             rebooted: false,
             registry_entries: None,
+            ruled_foes: registry.ruled,
             random_npcs: None,
             voices_off: false,
             path_map: true,
@@ -829,10 +867,8 @@ impl World {
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
                     // ccPlayer::ccPlayer's EquipWeapon.
-                    if let Some((w, job)) =
-                        crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id)
-                    {
-                        b.equip_weapon(&self.archive, &w, job);
+                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) {
+                        b.equip_weapon(&self.archive, &w);
                     }
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
@@ -862,10 +898,8 @@ impl World {
             let Some(file) = self.char_files.get(r.id as usize).cloned() else { continue };
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    if let Some((w, job)) =
-                        crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id)
-                    {
-                        b.equip_weapon(&self.archive, &w, job);
+                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id) {
+                        b.equip_weapon(&self.archive, &w);
                     }
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
@@ -896,54 +930,16 @@ impl World {
         }
         self.carry.gcmn.spcs.set_party();
         self.combat.set_party(self.carry.gcmn.spcs.party());
+        // Not the game's: whoever led in the last room leads in this one.
+        let led = self.combat.party.ids.iter().position(|&id| id > 0 && id == self.carry.lead);
+        if let Some(slot) = led.filter(|_| self.lead_moves()) {
+            self.combat.set_lead(slot);
+        }
     }
 
     /// The fights.
     pub fn combat(&self) -> &Combat {
         &self.combat
-    }
-
-    /// The debug console's `heal`: Kite and the members at their full HP
-    /// and SP (the dead left down). The members counted.
-    pub fn heal_party(&mut self) -> usize {
-        let mut n = 0;
-        for &(_, w) in &self.combat.members {
-            if let Some(ch) = self.combat.scene.chars.get_mut(w)
-                && ch.hp > 0
-            {
-                ch.hp = ch.max_hp;
-                ch.sp = ch.max_sp;
-                n += 1;
-            }
-        }
-        n
-    }
-
-    /// Not the game's: the console's god gets a fallen member up (affect 20,
-    /// the game's revive: condition 5 and its 78 frames), his HP back. Kite
-    /// too, by a member standing (a hit past his HP in one frame fells him
-    /// before the god's heal, and a ghost has no body to stop him).
-    pub fn revive_party(&mut self) {
-        let kite = self.combat.kite;
-        let members: Vec<usize> = self.combat.members.iter().map(|&(_, w)| w).collect();
-        let down = |c: &Combat, w: usize| {
-            c.scene
-                .chars
-                .get(w)
-                .is_some_and(|ch| ch.hp <= 0 && !matches!(ch.cond[piney_battle::param::cond::DEAD], 0 | 5))
-        };
-        let fallen: Vec<usize> = members.iter().copied().filter(|&w| down(&self.combat, w)).collect();
-        for w in fallen {
-            let by = if Some(w) == kite {
-                members.iter().copied().find(|&m| m != w && !down(&self.combat, m))
-            } else {
-                kite
-            };
-            self.entry_affect(w, by, 20, [0; 3]);
-            if let Some(ch) = self.combat.scene.chars.get_mut(w) {
-                ch.hp = ch.max_hp;
-            }
-        }
     }
 
     pub fn combat_mut(&mut self) -> &mut Combat {
@@ -1169,6 +1165,60 @@ impl World {
         Kite::of(&self.combat, self.start())
     }
 
+    /// The one under the pad, whom the camera, the map and the ways on ask
+    /// for: Kite, unless another member leads ([`World::set_lead`]).
+    pub fn player(&self) -> Kite<'_> {
+        let c = &self.combat;
+        match c.party.leader().filter(|_| c.party.lead != 0).and_then(|w| c.member_ref(w)) {
+            Some(m) => Kite::Built(m),
+            None => self.kite(),
+        }
+    }
+
+    /// Not the game's: the member of the party's `slot` under the pad, 0
+    /// Kite (plans/party-control.md). In a field or a dungeon alone, with no
+    /// event on; false where it is not to be had.
+    pub fn set_lead(&mut self, slot: usize) -> bool {
+        (slot == 0 || self.lead_moves()) && self.combat.set_lead(slot)
+    }
+
+    fn lead_moves(&self) -> bool {
+        self.carry.scene.area != kind::TOWN && !self.camera.puppet_show
+    }
+
+    /// The party as the rules see it (`piney_rules::hook::Member`), in the
+    /// order of the panels.
+    pub fn party_members(&self) -> Vec<piney_rules::hook::Member> {
+        let party = &self.combat.party;
+        let name = |id: i32| match id {
+            0 => piney_data::tables::sjis::decode(self.carry.state.save.name()),
+            id => piney_data::tables::sjis::decode(&self.char_name(id)),
+        };
+        let of = |slot: usize| {
+            let c = &self.combat.scene.chars[party.members[slot]?];
+            Some(piney_rules::hook::Member {
+                id: party.ids[slot],
+                name: name(party.ids[slot]),
+                leads: slot == party.lead,
+                can_lead: self.lead_moves() && !c.dead(),
+                hp: c.hp.into(),
+                max_hp: c.max_hp.into(),
+                sp: c.sp.into(),
+                max_sp: c.max_sp.into(),
+            })
+        };
+        (0..party.ids.len()).filter_map(of).collect()
+    }
+
+    /// Whom a rule asked to have under the pad (`piney_rules::Action::Lead`).
+    pub fn rules_lead(&mut self) {
+        let Some(id) = self.carry.state.rules.take_lead() else { return };
+        let slot = self.combat.party.ids.iter().position(|&i| i == id);
+        if !slot.is_some_and(|slot| self.set_lead(slot)) {
+            tracing::debug!("character {id} cannot lead");
+        }
+    }
+
     /// Not the game's: columns the picture shows past each side of its 512
     /// ([`crate::camera::Sight::margin`]).
     pub fn set_margin(&mut self, margin: u16) {
@@ -1306,7 +1356,7 @@ impl World {
         let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
         let mut cx = EnterCx {
-            player: self.kite().pos(),
+            player: self.player().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.carry.state.save,
@@ -1334,7 +1384,7 @@ impl World {
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
         let model = self.carry.world_man.field_model;
         let mut cx = EnterCx {
-            player: self.kite().pos(),
+            player: self.player().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.carry.state.save,
@@ -1365,7 +1415,7 @@ impl World {
         let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
         let clear = |f: i32, b: i32| room_clear(ctrl, foes, f, b);
         let mut cx = EnterCx {
-            player: self.kite().pos(),
+            player: self.player().pos(),
             scene: &self.carry.scene,
             clear: &clear,
             save: &mut self.carry.state.save,
@@ -1453,16 +1503,7 @@ impl World {
 
     /// Where the scene is, as the rules are told it.
     pub fn rules_place(&self) -> Option<piney_rules::hook::Place> {
-        use crate::area::kind;
-        use piney_rules::hook::{AreaKey, Place};
-        let s = self.carry.scene;
-        let area = AreaKey { server: s.server, words: self.carry.world_man.words, field: s.field };
-        match s.area {
-            kind::TOWN => Some(Place::Town { server: s.server, town: s.town }),
-            kind::FIELD => Some(Place::Field { area }),
-            kind::DUNGEON => Some(Place::Floor { area, dungeon: s.dungeon, floor: s.floor }),
-            _ => None,
-        }
+        place(&self.carry.scene, &self.carry.world_man)
     }
 
     /// The party is somewhere else than when the player last could act, and
@@ -1471,10 +1512,23 @@ impl World {
     /// change of scene is asked for, whose scene is the next one's already.
     pub fn take_arrival(&mut self) -> Option<(piney_rules::hook::Place, Option<piney_rules::hook::Place>)> {
         let at = self.rules_place().filter(|_| self.may_open_menu())?;
-        if self.carry.rule_place == Some(at) {
+        if self.has_arrived() {
             return None;
         }
+        self.carry.rule_away = false;
         Some((at, self.carry.rule_place.replace(at)))
+    }
+
+    /// Whether the rules have been told of the place the party is in
+    /// ([`World::take_arrival`]).
+    pub fn has_arrived(&self) -> bool {
+        let at = self.carry.rule_place;
+        at.is_some() && !self.carry.rule_away && at == self.rules_place()
+    }
+
+    /// What the sound has been told last of the rules' music and sounds.
+    pub fn sounds_told(&mut self) -> &mut piney_rules::sound::Told {
+        &mut self.carry.sounds_told
     }
 
     /// Not the game's: whether the player could open PERSONAL, as
@@ -1521,17 +1575,22 @@ impl World {
     /// is in, as `EntryObject` makes it (tests and tools; see
     /// [`combat::Combat::entry_gimmick`]): its scene index.
     pub fn entry_gimmick(&mut self, id: i32, pos: V4, dirc: V4) -> Option<usize> {
+        self.with_tasks(|c, x| c.entry_gimmick(x, id, pos, dirc))
+    }
+
+    /// `f` with the battle and the tasks' view of the world, outside the
+    /// frame's own order and with no button pushed.
+    fn with_tasks<R>(&mut self, f: impl FnOnce(&mut Combat, &mut combat::Tasks) -> R) -> R {
         let info = self.task_info();
-        let cpad = CamPad::default();
         let mut x = tasks(
             &mut *self.area,
             &mut self.camera,
             (&mut self.carry.state.save, &mut self.carry.state.main.gens),
             (&mut self.carry.blur, &mut self.carry.spc),
-            cpad,
+            CamPad::default(),
             &info,
         );
-        self.combat.entry_gimmick(&mut x, id, pos, dirc)
+        f(&mut self.combat, &mut x)
     }
 
     /// An enemy of `enemyTbl` row `row` put at `pos` facing `dirc` in the
@@ -1559,16 +1618,7 @@ impl World {
         ep.block = s.block;
         ep.ent_root = 0;
         ep.param[2] = 0;
-        let info = self.task_info();
-        let mut x = tasks(
-            &mut *self.area,
-            &mut self.camera,
-            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            (&mut self.carry.blur, &mut self.carry.spc),
-            CamPad::default(),
-            &info,
-        );
-        self.combat.entry_object(&mut x, &mut ep)
+        self.with_tasks(|c, x| c.entry_object(x, &mut ep))
     }
 
     /// The World left for another set-up (`ccDeleteAllThread` in each):
@@ -1587,6 +1637,13 @@ impl World {
         self.carry.camera = self.camera.statics();
         self.rules_leave_field();
         self.keep_entries();
+        // The scene is the next one's already.
+        if self.has_arrived() {
+            self.carry.state.rules.next_room();
+        } else {
+            self.carry.state.rules.nowhere();
+            self.carry.rule_away = true;
+        }
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
         carry
@@ -1620,7 +1677,8 @@ impl World {
     /// `ccSys.bgColor` (+0x18) as the area leaves it: a dungeon's fog
     /// colour (`DUNGEON::SetFog`); a field's sky covers the frame.
     pub fn set_clear(&self, frame: &mut Frame) {
-        if let Some([r, g, b]) = self.area.clear() {
+        if let Some(clear) = self.area.clear() {
+            let [r, g, b] = self.area.core().lights.behind(clear);
             frame.clear = piney_render::Rgba([r, g, b, 0x80]);
         }
     }
@@ -1634,6 +1692,10 @@ impl World {
     /// [`World::step_into`] with the menu's fader (`EntryFade` ..), which
     /// a town's Flag Race fades on.
     pub fn step_into_with(&mut self, pad: &Pad, ctx: &mut Ctx, fades: &mut dyn crate::grunty::race::RaceHost) {
+        self.area.core_mut().lights.air = self.carry.state.rules.air();
+        if let Some(field) = self.area.get_mut::<FieldArea>() {
+            field.clear(self.carry.state.rules.cleared());
+        }
         match self.phase {
             Phase::FadeOut(k) => {
                 piney_desktop::draw::fade::draw_older(ctx, draw::FADE_LAYER, 0, 0x8000_0000, k, FADE_FRAMES);
@@ -1747,9 +1809,10 @@ impl World {
         use piney_battle::param::cond;
         use piney_input::Buttons as B;
         let c = &self.combat;
-        let Some(k) = c.kite else { return };
+        // The one under the pad: `plw`, unless another member leads.
+        let Some(k) = c.party.played(c.kite) else { return };
         let kc = &c.scene.chars[k];
-        let dirc = c.kite_ref().map_or([0; 4], |k| k.spc.dirc);
+        let dirc = c.member_ref(k).map_or([0; 4], |k| k.spc.dirc);
         let leader = talk::Leader { volume: self.volume, pos_p: [0, 0, kc.pos[2], ONE], dirc, width: kc.base().width };
         // The three command lists in order, Kite apart: the party's by
         // charTbl row, the enemies' and the others' by scene index.
@@ -1766,6 +1829,10 @@ impl World {
         for (n, &i) in c.scene.pc_list.iter().enumerate() {
             if i == k {
                 at = n;
+                continue;
+            }
+            // Kite following is no one's target.
+            if Some(i) == c.kite {
                 continue;
             }
             cands.push(cmnd(CharId::Member(i32::from(c.scene.chars[i].id())), i));
@@ -1850,6 +1917,7 @@ impl World {
             kite: k,
             volume: self.volume,
             action_held,
+            npcs: cast.npcs(),
         };
         let out = self.targeting.frame(&leader, &mut cands, &input, &battle, &mut game, &mut host);
         self.combat.battle = game;
@@ -1876,6 +1944,7 @@ impl World {
                 };
                 self.talks.push(match (event, a.menu, npc, talk::Shop::of(a.flags)) {
                     (true, ..) => talk::TalkRequest::Event { who: a.who },
+                    (_, _, Some((id, Npc::Person(_))), _) => talk::TalkRequest::Person { id },
                     (_, 22, Some((code, n)), _) => {
                         let (msg, line) = match n.talk_line() {
                             Some((m, l)) => (m, Some(l)),
@@ -1998,7 +2067,7 @@ impl World {
 
     /// `ccSkillRequest(plw, target, sid)` from the menus.
     pub fn player_skill_request(&mut self, target: Option<usize>, sid: i32) {
-        if let Some(k) = self.combat.kite {
+        if let Some(k) = self.combat.party.played(self.combat.kite) {
             self.combat.skill_request(&mut self.carry.state.main.gens, k, target, sid);
         }
     }
@@ -2073,7 +2142,13 @@ impl World {
         let c = &self.combat;
         let row = c.foes.get(target)?.as_ref()?.ent.id;
         let look = c.cast.looks.enemy(row)?.clone();
-        Some(crate::chara::foe::DrainEnemy::new(look, self.volume))
+        let model = self.foe_model(target).map(str::to_string);
+        Some(crate::chara::foe::DrainEnemy::new(look, model, self.volume))
+    }
+
+    /// Not the game's: the shape of a mod's that the foe `who` is drawn as.
+    fn foe_model(&self, who: usize) -> Option<&str> {
+        self.combat.scene.chars.get(who)?.foe_state()?.own.as_ref()?.model.as_deref()
     }
 
     /// `StreamMenu`'s `ccThStrParty`: the party members in the slots
@@ -2250,7 +2325,7 @@ impl World {
         if !(0..=5).contains(&cat) {
             return;
         }
-        let Some((w, job)) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
+        let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
             return;
         };
         if id == 0 {
@@ -2259,11 +2334,11 @@ impl World {
         let Some(who) = self.combat.who(id) else { return };
         if let Some(a) = self.combat.cast.actors.get_mut(&who) {
             let mut b = (*a.ch.body).clone();
-            if b.equip_weapon(&self.archive, &w, job) {
+            if b.equip_weapon(&self.archive, &w) {
                 a.ch.body = piney_data::keyed::Shared::new(b);
                 // EquipWeapon's dummies of the new file; the trails kept.
                 if let Some(arms) = a.weapon.as_mut() {
-                    arms.equip(&a.ch.body, job);
+                    arms.equip(&a.ch.body, w.job);
                 }
             }
         }
@@ -2303,7 +2378,7 @@ impl World {
         let c = self.combat.scene.chars.get(who)?;
         let hits = &self.area.core().hits;
         let bounds = Combat::bounds(self.carry.scene.area, hits);
-        let player = self.kite().pos();
+        let player = self.player().pos();
         // The copy nearest the player (ccTransPosFW2LW).
         let pos = piney_battle::party::kite::fw2lw(&bounds, player, c.pos);
         let h = c.base().height;
@@ -2412,7 +2487,7 @@ impl World {
     pub fn char_place(&self, id: CharId) -> Option<(V4, F)> {
         let near = |p: V4| {
             let bounds = Combat::bounds(self.carry.scene.area, &self.area.core().hits);
-            piney_battle::party::kite::fw2lw(&bounds, self.kite().pos(), p)
+            piney_battle::party::kite::fw2lw(&bounds, self.player().pos(), p)
         };
         match id {
             CharId::Member(_) | CharId::Scene(_) => {
@@ -2464,6 +2539,12 @@ impl World {
         }
     }
 
+    /// What `id` is to a rule.
+    pub fn rules_target(&self, id: CharId) -> piney_rules::hook::Target {
+        let flags = self.char_info(id).map_or(0, |c| c.flags);
+        crate::rules::target(&self.combat, self.cast.npcs(), id, flags)
+    }
+
     /// What the HUD shows of `id` beside its place: its name (a party
     /// member's from `charTbl`, anyone else's from its base), its base's
     /// type flags and height, and a party member's `ccSpcParam` in the
@@ -2479,8 +2560,7 @@ impl World {
             }
             CharId::Scene(w) => {
                 let ch = scene(w)?;
-                let name = ch.base().label.map(piney_data::tables::sjis::encode).unwrap_or_default();
-                (name, ch.ty() as u32, None)
+                (ch.shown_name(), ch.ty() as u32, None)
             }
             CharId::Ride => return None,
             CharId::Npc(_) | CharId::Object(_) => {
@@ -2565,16 +2645,7 @@ impl World {
         ep.area_num = self.carry.scene.dungeon;
         ep.param[1] = item;
         ep.param[2] = trap;
-        let info = self.task_info();
-        let mut x = tasks(
-            &mut *self.area,
-            &mut self.camera,
-            (&mut self.carry.state.save, &mut self.carry.state.main.gens),
-            (&mut self.carry.blur, &mut self.carry.spc),
-            CamPad::default(),
-            &info,
-        );
-        self.combat.entry_object(&mut x, &mut ep)
+        self.with_tasks(|c, x| c.entry_object(x, &mut ep))
     }
 
     /// `enemy_put enemy posnum` (case 74, main 0x001af028): the enemy
@@ -2628,7 +2699,7 @@ impl World {
             target: self.targeting.target.and_then(|t| Some((t, c.scene.chars[c.scene_of(t)?].ty() as u32))),
             in_battle: c.battle.in_battle != 0,
         };
-        let pushed = crate::rules::action_button(&self.combat, &mut self.carry.state, press);
+        let pushed = crate::rules::action_button(&self.combat, self.cast.npcs(), &mut self.carry.state, press);
         let step = piney_battle::evparty::player_skill_step(check, if pushed { button } else { 0 }, ok);
         if piney_battle::evparty::player_skill_apply(menu, step) {
             let t = self.command_target();
@@ -2817,7 +2888,7 @@ impl World {
             self.ev_hold_task();
             // ccThCamera (40): cameraMain with Kite's heading.
             let mut mode = self.carry.state.save.u8(offset::CAMERA_MODE) as i8;
-            let heading = self.kite().dirc()[2];
+            let heading = self.player().dirc()[2];
             let wiped = self.combat.annihilated();
             let cancel = self.carry.state.save.assign_pad_cancel();
             // An open menu keeps L2 from the camera, but in the saddle from
@@ -2832,6 +2903,7 @@ impl World {
             // ccThSpc .. ccThParticle: the battle's tasks, the cast's at the
             // entry control's slot.
             self.with_cast(|c, w| w.combat_frame(&cpad, c, fades));
+            self.carry.lead = self.combat.led_by();
             if std::mem::take(&mut self.combat.enter) {
                 self.enter_place();
             }
@@ -2848,14 +2920,15 @@ impl World {
         // WORLD_MAN::GO's shadow packets, the area's distant light their
         // direction (SetLightDirection, copied at GO), sysLayer's view.
         ctx.layers.shadows = draw::go_shadows(&self.area.core().lights, self.camera.sight());
-        self.fx.set_fog(self.area.core().lights.fog);
+        let lights = &self.area.core().lights;
+        self.fx.set_fog(lights.aired(lights.fog));
         self.draw_cast(ctx, to_screen, awake);
         self.with_fx_view(|fx, view| fx.draw(view, ctx));
         // ccThFieldDisp (96): WORLD::Draw or DUNGEON::Draw - drawn from the
         // tasks' second frame; what they step (and the hit list a field's
         // passes leave) only while awake.
         if drawn {
-            let player = self.kite().pos();
+            let player = self.player().pos();
             // A story map's message closed, for its scene while awake.
             let message_closed = awake && std::mem::take(&mut self.story_message_closed);
             let (ctrl, foes) = (&self.combat.ctrl, &self.combat.foes);
@@ -3097,7 +3170,7 @@ impl World {
             // An event's NPC: its row made as its class onto the cast's
             // NPC list, with the walking PCs' state outside the towns.
             let (archive, volume, scene, player) =
-                (self.archive.clone(), self.volume, self.carry.scene, self.kite().pos());
+                (self.archive.clone(), self.volume, self.carry.scene, self.player().pos());
             let mut files = crate::town::pc::Files::new();
             let mut npcs = cast.npcs_mut();
             let mut npc = |hits: &mut crate::hit::Hits, cc: &mut piney_battle::rand::Genrand, e: [i16; 4], at| {
@@ -3174,8 +3247,8 @@ impl World {
     pub fn player_distance(&self, pos: V4) -> F {
         let b = Combat::bounds(self.carry.scene.area, &self.area.core().hits);
         let c = &self.combat;
-        let kite = c.kite.and_then(|k| c.scene.chars.get(k));
-        let p = kite.map_or(self.kite().pos(), |k| k.pos);
+        let kite = c.party.played(c.kite).and_then(|k| c.scene.chars.get(k));
+        let p = kite.map_or(self.player().pos(), |k| k.pos);
         let at = piney_battle::party::kite::w2p_pos(&b, p, pos).0;
         piney_data::cc::get_dist(self.volume, at, kite.map_or([0, 0, p[2], ONE], |k| k.pos_p))
     }
@@ -3321,7 +3394,8 @@ impl World {
 
     /// What `ccRegisterEventMng(0)` reads for its enemy rows in this scene.
     fn event_registry(&self) -> EventRegistry {
-        event_registry(self.volume, &self.carry.world_man, &self.carry.scene, self.registry_entries.as_deref())
+        let (scene, entries) = (&self.carry.scene, self.registry_entries.as_deref());
+        event_registry(self.volume, &self.carry.world_man, scene, entries, self.ruled_foes.clone())
     }
 
     /// `ccEntryEventMng`'s step for an entry the cast places itself.
@@ -3377,7 +3451,7 @@ impl World {
                     return;
                 }
             };
-        let center = self.area.boss_centre().unwrap_or(self.kite().pos());
+        let center = self.area.boss_centre().unwrap_or(self.player().pos());
         let disc = self.area.report().disc.unwrap_or_default();
         let env = piney_battle::chara::Env {
             count: self.count,
@@ -3457,8 +3531,9 @@ impl World {
                         l.draw_second(&mut ctx.layers, to_screen, play2, m2, *alpha2, lights);
                     }
                     if let (Some(l), Some(how)) = (looks.enemy(row), &a.how) {
+                        let foe = |layers: &mut _| l.draw(layers, to_screen, &a.ch.play, m, how, lights);
                         draw::shadow_env(&mut ctx.layers, how.shadow_alpha, how.shadow_length, |layers| {
-                            l.draw(layers, to_screen, &a.ch.play, m, how, lights)
+                            layers.in_shape(l.stem(), self.foe_model(who), foe)
                         });
                     }
                 }
@@ -4478,6 +4553,8 @@ struct CtrlHost<'a> {
     volume: piney_data::volume::Volume,
     /// The action button is down.
     action_held: bool,
+    /// The area's own characters, for what a rule is told of the target.
+    npcs: Option<&'a Npcs>,
 }
 
 impl talk::Host for CtrlHost<'_> {
@@ -4498,7 +4575,7 @@ impl talk::Host for CtrlHost<'_> {
             return pushed;
         }
         let press = crate::rules::Press { pushed, held: self.action_held, target, in_battle };
-        crate::rules::action_button(self.combat, self.save, press)
+        crate::rules::action_button(self.combat, self.npcs, self.save, press)
     }
     fn recovery(&mut self) {
         let mut reqs = std::mem::take(&mut self.combat.recovery);

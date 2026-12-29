@@ -148,7 +148,9 @@ manifest is `src/manifest.rs`. It was first written in Python
 (`tools/static.py`, 2026-09-26) and moved to Rust the next day, with
 byte-identical output:
 
-- `piney-gen gen [--group G]` writes `crates/piney-data/src/tables`;
+- `piney-gen gen [--group G]` writes `crates/piney-data/src/tables` and the
+  tools' copy of the values, `work/data`; without all eight discs, the values
+  of those that are there and their digests in `tables/made.rs`;
 - `--check` fails on any difference;
 - `piney-gen show GROUP --volume V` prints what a group reads.
 

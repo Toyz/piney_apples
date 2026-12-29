@@ -29,7 +29,7 @@ serves every volume.
    is not in `mutation.po` again. The four American discs have 15,495 texts,
    10,120 of them in Infection's file. A file that is there already is left as
    it is, so one you have worked on is safe.
-2. Make a folder in the mods folder (the launcher's **Rules** page, **Open mods
+2. Make a folder in the mods folder (the launcher's **Mods** page, **Open mods
    folder**), `french`, with a `mod.toml`:
 
    ```toml

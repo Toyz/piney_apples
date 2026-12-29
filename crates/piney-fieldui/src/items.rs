@@ -42,6 +42,8 @@ pub struct SkillParam {
     pub kind: u32,
     /// +0x34 `str`: the help, three lines.
     pub help: [Vec<u8>; 3],
+    /// The skill of the game's a mod's is made like, itself for the rest.
+    pub like: i32,
 }
 
 /// `ccItemParam` (0x14 bytes), or an equipment row's name, price (+0x40)
@@ -77,7 +79,8 @@ impl ItemTables {
         let skills = t
             .skills
             .iter()
-            .map(|s| SkillParam {
+            .zip(0..)
+            .map(|(s, sid)| SkillParam {
                 name: s.name.clone(),
                 trigger_range: f32::from_bits(s.trigger_range),
                 target_range: f32::from_bits(s.target_range),
@@ -85,6 +88,7 @@ impl ItemTables {
                 cost: s.cost,
                 kind: s.ty as u32,
                 help: three(&s.str),
+                like: t.skill_like(sid),
             })
             .collect();
         let equip = |e: &piney_battle::param::EquipParam| ItemParam {
@@ -116,6 +120,11 @@ impl ItemTables {
         usize::try_from(i).ok().and_then(|i| self.skills.get(i))
     }
 
+    /// Whether the skill is Rip Maen, for one who has fallen.
+    pub fn revives(&self, skill: i32) -> bool {
+        self.skill(skill).is_some_and(|p| p.like == 180)
+    }
+
     /// `ccGetItemParam` / `ccGetEquipParam` by category and row.
     pub fn item(&self, cat: i32, id: i32) -> Option<&ItemParam> {
         let c = usize::try_from(cat).ok()?;
@@ -126,6 +135,11 @@ impl ItemTables {
     /// `ccGetItemName(cat, id)`: empty past the tables.
     pub fn item_name(&self, cat: i32, id: i32) -> Vec<u8> {
         self.item(cat, id).map(|p| p.name.clone()).unwrap_or_default()
+    }
+
+    /// Whether there is such an item.
+    pub fn has(&self, cat: i32, id: i32) -> bool {
+        self.item(cat, id).is_some()
     }
 
     /// `ccGetItemIcon(cat, id)`.
@@ -206,9 +220,9 @@ pub fn skill_list(t: &ItemTables, save: &SaveState, pc: usize, page: i32) -> [i1
         if s < 0 {
             continue;
         }
-        let kind = t.skill(i32::from(s)).map(|p| p.kind).unwrap_or(0);
+        let (kind, like) = t.skill(i32::from(s)).map_or((0, 0), |p| (p.kind, p.like));
         let drain = (2..6).contains(&s);
-        let revive = (178..181).contains(&s);
+        let revive = (178..181).contains(&like);
         let take = match page {
             0 => kind & 1 != 0,
             1 => kind & 2 != 0 && kind & 0x70000 == 0 && !drain,
@@ -295,7 +309,7 @@ pub fn check_skill_useful(t: &ItemTables, w: &World, skill: i32, drain_off: bool
     }
     let Some(p) = t.skill(skill) else { return false };
     if p.target_type & 3 != 0 {
-        return w.party.iter().flatten().any(|c| skill != 180 || (c.condition[0] != 0 && c.condition[0] != 5));
+        return w.party.iter().flatten().any(|c| p.like != 180 || (c.condition[0] != 0 && c.condition[0] != 5));
     }
     w.sorted.iter().any(|c| {
         p.target_type & c.types != 0

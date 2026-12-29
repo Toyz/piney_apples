@@ -228,7 +228,7 @@ impl Walker {
             });
             let playing = matches!(w.phase(), piney_world::Phase::Play(n) if n > 12);
             let c = w.combat();
-            match (c.kite, w.area().kind()) {
+            match (c.party.played(c.kite), w.area().kind()) {
                 (Some(k), MapKind::Dungeon(d)) if playing && banned != Some(true) && a.ui().menu_type() == -1 => {
                     let p = c.scene.chars[k].pos.map(f32::from_bits);
                     let cam_z = f32::from_bits(w.camera().list.rot()[2]);
@@ -825,7 +825,7 @@ fn in_story_dungeon(n: i32, town: i32, area: i32, played: u64, room: (i32, i32))
 
 /// Event 29's start in story area 26's dungeon (Dun Loireag's server),
 /// blocks 0-12 (the desktop, the town, the field) played.
-fn in_area_26(room: (i32, i32)) -> Option<Session> {
+pub(super) fn in_area_26(room: (i32, i32)) -> Option<Session> {
     in_story_dungeon(29, 1, 26, 0x1fff, room)
 }
 

@@ -15,6 +15,8 @@ use piney_desktop::draw::shadow::Prelude;
 use piney_desktop::draw::view::{XYOFFSET_X, XYOFFSET_Y};
 use piney_render::{Cmd, Filter, Lights, MmatDraw, ModelDraw, TexFunc, TexParams, Wrap};
 
+use crate::chara::body::BodyLook;
+use crate::chara::kite::light_matrix;
 use crate::ee::V4;
 
 /// `WORLD_MAN::GO`'s layers (priorities): the sky and background below,
@@ -51,11 +53,21 @@ pub enum Fogging {
     None,
     Const(piney_render::Fog),
     Depth(piney_render::DepthFog),
+    /// Not the game's: a rule's fog over the sky, with one coefficient. A
+    /// layer that adds its light to what is behind it, or takes some away,
+    /// goes out in it and has none of its colour.
+    Sky(piney_render::Fog),
 }
 
 impl From<Option<piney_render::Fog>> for Fogging {
     fn from(f: Option<piney_render::Fog>) -> Fogging {
         f.map_or(Fogging::None, Fogging::Const)
+    }
+}
+
+impl From<Option<piney_render::DepthFog>> for Fogging {
+    fn from(d: Option<piney_render::DepthFog>) -> Fogging {
+        d.map_or(Fogging::None, Fogging::Depth)
     }
 }
 
@@ -107,13 +119,15 @@ pub struct ModelOpts<'a> {
     pub blend: Option<u8>,
     /// The model this one is a light copy of ([`ModelDraw::finer`]).
     pub finer: Option<u32>,
+    /// [`ModelDraw::item`].
+    pub item: Option<&'a str>,
 }
 
 /// `ccObj::Draw` / `ccModel::Draw` into the target's layer: the opaque
 /// mmats as one command at the front of the layer, the translucent ones in
 /// its sorted group; each list in reverse mmat order.
 pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
-    let ModelOpts { edits, fog, tex_swaps, blend, finer } = *o;
+    let ModelOpts { edits, fog, tex_swaps, blend, finer, item } = *o;
     let (layers, layer, to_screen) = (&mut *t.layers, t.layer, t.to_screen);
     if d.alpha < MIN_TRANSPARENCY {
         return;
@@ -145,6 +159,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
     // one (`mc_DrawTriSFast`) clips triangles near the camera; the lit
     // (`mc_DrawTriLC`) and the bone and skin ones drop them.
     let reject_outside = d.lights.is_some() || !d.nodes.is_empty();
+    let shape = layers.shape_of(&d.file.stem);
     let nodes: Vec<[[f32; 4]; 4]> = d.nodes.iter().map(|n| (to_screen * *n).to_cols_array_2d()).collect();
     let make = |mmats: Vec<MmatDraw>| {
         Cmd::Model(Box::new(ModelDraw {
@@ -167,6 +182,8 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             tex_swaps: tex_swaps.to_vec(),
             fog: match fog {
                 Fogging::Const(f) => Some(f),
+                Fogging::Sky(f) if blend_type != 0 => Some(piney_render::Fog { colour: [0; 3], ..f }),
+                Fogging::Sky(f) => Some(f),
                 _ => None,
             },
             depth_fog: match fog {
@@ -179,6 +196,8 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             div_z: piney_render::DIV_Z,
             edits: edits.cloned(),
             finer,
+            shape: shape.clone(),
+            item: item.map(String::from),
         }))
     };
     if !opaque.is_empty() {
@@ -186,6 +205,52 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
     }
     if !sorted.is_empty() {
         layers.sorted(layer, sort_key(&m, info.centre()), make(sorted));
+    }
+}
+
+/// Not the game's: the model `name` of a mod's by itself at `world`, whose
+/// file the port reads only as it draws it.
+pub fn alone(t: &mut Target, name: &str, world: Mat4, look: &BodyLook) {
+    if look.alpha < MIN_TRANSPARENCY {
+        return;
+    }
+    let translucent = look.alpha < OPAQUE_TRANSPARENCY;
+    let to_screen = t.to_screen * world;
+    let (fog, depth_fog) = match look.fog {
+        Fogging::Const(f) | Fogging::Sky(f) => (Some(f), None),
+        Fogging::Depth(d) => (None, Some(d)),
+        Fogging::None => (None, look.lights.depth_fog()),
+    };
+    // Every mesh of the figure is drawn at the first of the game's model.
+    let alpha = if translucent { look.alpha } else { 1.0 };
+    let all = MmatDraw { index: 0, alpha, alpha_ref: 0, wrap: Wrap::Repeat, uv_row: [0, 0], uv_half: [false; 2] };
+    // Light has a direction, and what it falls on no size.
+    let turned = Mat4::from_quat(world.to_scale_rotation_translation().1);
+    let cmd = Cmd::Model(Box::new(ModelDraw {
+        file: String::new(),
+        model: 0,
+        to_screen: to_screen.to_cols_array_2d(),
+        nodes: Vec::new(),
+        mmats: vec![all],
+        state: model_state(0),
+        tex: TexParams { func: TexFunc::Modulate, use_alpha: true, filter: Filter::Linear },
+        clut_swaps: Vec::new(),
+        tex_swaps: Vec::new(),
+        fog,
+        depth_fog,
+        lights: Some(light_matrix(look.lights, turned, look.shaded)),
+        morph: Vec::new(),
+        reject_outside: false,
+        div_z: piney_render::DIV_Z,
+        edits: None,
+        finer: None,
+        shape: Some(name.to_string()),
+        item: None,
+    }));
+    if translucent {
+        t.layers.sorted(t.layer, sort_key(&to_screen, Some(Vec3::ZERO)), cmd);
+    } else {
+        t.layers.prepend(t.layer, vec![cmd]);
     }
 }
 

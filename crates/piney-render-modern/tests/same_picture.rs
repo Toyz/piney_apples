@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_render::{
-    AlphaFail, AlphaTest, Assets, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Frame, Prim, PrimKind, Renderer,
-    Rgba, Scissor, TexFunc, TexRef, TexState, Upload, UploadFormat, Vertex, Wrap, ZTest,
+    AlphaFail, AlphaTest, Assets, Blend, Cmd, Compare, Depth, DrawState, Filter, Fog, Frame, Packs, Pictures, Prim,
+    PrimKind, Renderer, Rgba, Scissor, TexFunc, TexRef, TexState, Upload, UploadFormat, Vertex, Wrap, ZTest,
 };
 use piney_render_classic::Gs;
 use piney_render_modern::Modern;
@@ -22,6 +22,43 @@ fn both() -> Option<[Box<dyn Renderer>; 2]> {
             None
         }
     }
+}
+
+/// A mod's own picture ([`TexRef::Picture`]): red over blue, 8 x 16 and
+/// counted as 4 x 4, whole and its lower half alone. Nothing is drawn for a
+/// name there is none of, nor before it is read.
+#[test]
+fn a_mods_own_picture() {
+    let Some(both) = both() else { return };
+    let dir = std::env::temp_dir().join(format!("piney-own-picture-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let rows = [[255, 0, 0, 255], [0, 0, 255, 255]].map(|c| c.repeat(8 * 8));
+    std::fs::write(dir.join("Own_Frame.png"), piney_data::png::encode(8, 16, &rows.concat())).unwrap();
+    let pictures = |waits| Pictures { packs: Arc::new(Packs::of([&dir])), doublings: 0, waits };
+    // As a sprite reads it: its first row is the picture's last.
+    let sprite = |name: &str, x: f32, top: f32| {
+        let tex = TexRef::Picture { name: name.into(), width: 4, height: 4 };
+        let state = DrawState::sprite(Blend::MIX, Some(TexState::modulate(tex)));
+        let v = |x, y, u, v| Vertex { x, y, z: 0, u, v, rgba: Rgba::NEUTRAL };
+        let verts = vec![v(x, 10.0, 0.0, 4.0 - top), v(x + 40.0, 50.0, 4.0, 0.0)];
+        Cmd::Prim(Prim { kind: PrimKind::Sprite, gouraud: false, state, verts })
+    };
+    let mut frame = Frame::new();
+    frame.cmds = vec![sprite("own_frame", 10.0, 0.0), sprite("own_frame", 110.0, 2.0), sprite("other", 210.0, 0.0)];
+    for mut gs in both {
+        let mut colours = |waits| {
+            gs.set_pictures(pictures(waits));
+            gs.render(&Frame::new());
+            gs.render(&frame);
+            let (w, rgba) = (gs.target_size().0 as usize, gs.read_back());
+            let at = |x: usize, y: usize| <[u8; 3]>::try_from(&rgba[(y * w + x) * 4..][..3]).unwrap();
+            [at(30, 15), at(30, 45), at(130, 15), at(130, 45), at(230, 30)]
+        };
+        let (red, blue, none) = ([255, 0, 0], [0, 0, 255], [0; 3]);
+        assert_eq!(colours(false), [none; 5]);
+        assert_eq!(colours(true), [red, blue, blue, blue, none]);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 const COLOURS: [Rgba; 5] = [
@@ -59,6 +96,7 @@ fn everything() -> Frame {
         format: UploadFormat::Psmct32,
         pixels: pixels.collect(),
         clut: None,
+        text: Default::default(),
     });
     let texture = |tex, filter, wrap| Some(TexState { tex, func: TexFunc::Modulate, use_alpha: true, filter, wrap });
     let plain = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, None) };
@@ -139,4 +177,40 @@ fn the_previous_frame_is_the_same_picture() {
         g.read_back()
     });
     assert!(apart(&classic, &modern) <= 1);
+}
+
+/// A picture put aside, drawn over the screen by later frames: the same to
+/// the byte at any scale, as long as each frame draws it.
+#[test]
+fn a_kept_picture_comes_back() {
+    let Some(mut both) = both() else { return };
+    let kept = TexState {
+        tex: TexRef::Kept,
+        func: TexFunc::Decal,
+        use_alpha: false,
+        filter: Filter::Nearest,
+        wrap: Wrap::Clamp,
+    };
+    let state = DrawState { blend: None, ..DrawState::sprite(Blend::MIX, Some(kept)) };
+    for scale in [1, 2, 3] {
+        let half = 0.5 / scale as f32;
+        let v = |x, y| Vertex { x, y, u: x + half, v: y + half, rgba: Rgba::NEUTRAL, ..Default::default() };
+        let mut over = Frame::new();
+        over.cmds.push(prim(PrimKind::Sprite, false, &state, vec![v(0.0, 0.0), v(512.0, 448.0)]));
+        for g in &mut both {
+            g.set_scale(scale);
+            g.render(&everything());
+            let picture = g.read_back();
+            g.keep();
+            for _ in 0..3 {
+                g.render(&over);
+                assert!(g.read_back() == picture, "at scale {scale}");
+            }
+            // A frame without it, and it is gone: nothing is drawn.
+            g.render(&Frame::new());
+            let nothing = g.read_back();
+            g.render(&over);
+            assert!(g.read_back() == nothing);
+        }
+    }
 }

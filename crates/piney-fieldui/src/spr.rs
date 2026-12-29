@@ -9,6 +9,8 @@
 use piney_data::tables::kanji;
 use piney_data::volume::Volume;
 use piney_desktop::draw::kanji::slots;
+use piney_rules::hook::Button;
+use piney_rules::screen::Piece;
 
 /// Which of `ccMenuCtrl`'s sprites (and the globals it draws with).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -178,6 +180,11 @@ pub struct Packet {
     /// ctrl 0x10: a dark copy a unit right and down.
     pub shadow: bool,
     pub anchor: Anchor,
+    /// Not the game's: the part of the display it is of, which a rule may
+    /// move or leave out ([`crate::overlay`]).
+    pub piece: Option<Piece>,
+    /// Likewise the button it is the sign of, or half of it.
+    pub button: Option<Button>,
 }
 
 /// A `ccSprite` (or `ccMenuWindow`, `ccKanji`, `ccFont`) as the menu sets
@@ -214,8 +221,10 @@ pub struct Spr {
     pub vcol: Option<[[u8; 3]; 4]>,
     /// ctrl 0x10 (the gate screens set it on the font and leave it).
     pub shadow: bool,
-    /// Given to each packet made ([`Anchor`]).
+    /// Given to each packet made ([`Anchor`]), and the part it is of.
     pub anchor: Anchor,
+    pub piece: Option<Piece>,
+    pub button: Option<Button>,
 }
 
 impl Spr {
@@ -246,6 +255,8 @@ impl Spr {
             vcol: None,
             shadow: false,
             anchor: Anchor::NONE,
+            piece: None,
+            button: None,
         }
     }
 
@@ -296,6 +307,8 @@ impl Spr {
             vcol: self.vcol.map(|v| v.map(|c| [c[0], c[1], c[2], self.alpha as u8])),
             shadow: self.shadow,
             anchor: self.anchor,
+            piece: self.piece,
+            button: self.button,
         }
     }
 

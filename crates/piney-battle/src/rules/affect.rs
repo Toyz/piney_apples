@@ -6,8 +6,9 @@
 //! (0x0059ac50) for Kite. A combat loop applies the [`Event::Affect`]s a rule
 //! returns, in order, with [`apply`]. The kinds are in docs/engine/battle.md.
 
-use crate::chara::{AffectFunc, Char, spc_flag};
+use crate::chara::{AffectFunc, Char, foe_of, spc_flag};
 use crate::event::{Event, Events, Who};
+use crate::harm;
 use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
@@ -60,10 +61,12 @@ pub fn entry_affect(
     rng: &mut dyn Rng,
     ev: &mut Events,
 ) {
-    let Affect { by, kind, p } = a;
     if !scene.listed(on) {
         return;
     }
+    // Not the game's: so much of it as a rule has it.
+    let given = harm::shared(scene, on, a);
+    let Affect { by, kind, p } = given;
     let ch = &mut scene.chars[on];
     if ch.ty() & ty::FOE != 0 && ch.affect.ty == 13 {
         return;
@@ -101,7 +104,8 @@ pub fn entry_affect(
     if a.mask & (1 << (kind & 31)) != 0 {
         return;
     }
-    match ch.affect.func {
+    harm::landed(scene, on, given);
+    match scene.chars[on].affect.func {
         AffectFunc::Enemy => enemy_influence(t, scene, on, ev),
         AffectFunc::Fellow => fellow_influence(scene, ctx, on, rng, ev),
         AffectFunc::Player => player_influence(scene, ctx, on, rng, ev),
@@ -337,6 +341,7 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
         (a.ty, a.param[0], a.param[1])
     };
     let by_info = by.map(|i| (scene.chars[i].ty(), scene.chars[i].id(), scene.listed(i)));
+    let foe = by.and_then(|i| foe_of(&scene.chars[i]));
     let slot = ctx.party.slot_of(i32::from(scene.chars[on].id()));
     let running = (ctx.skill_check)(on);
     let ch = &mut scene.chars[on];
@@ -416,6 +421,9 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 ch.skill_id = 0;
                 ch.spc_char.arms_effect_sw = 0;
                 ch.cond[cond::DEAD] = 2;
+                if let Ok(member) = u8::try_from(ch.id()) {
+                    piney_events::raise_of(by, piney_events::Event::MemberFell { member, by: foe });
+                }
                 ch.spc_char.cnt = 90;
                 ch.spc_char.hit_enabled = false;
                 ev.push(Event::HitDisable(me));
@@ -491,6 +499,9 @@ fn spc_influence(scene: &mut Scene, ctx: &AffectCtx, on: usize, who_is: Kind, rn
                 ch.skill_id = 0;
                 ch.skill_status = 0;
                 ch.cond[cond::DEAD] = 5;
+                if let Ok(member) = u8::try_from(ch.id()) {
+                    piney_events::raise(piney_events::Event::MemberRevived { member });
+                }
                 ch.spc_char.hit_enabled = true;
                 ev.push(Event::HitEnable(me));
                 ch.spc_char.cnt = 0;

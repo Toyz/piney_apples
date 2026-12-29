@@ -683,7 +683,7 @@ pub fn init_enemy(cx: &mut Cx, ent: &EntryParam, who: usize) -> (Char, Enemy) {
 /// A gold goblin's hoard and kind by its row and type.
 fn hoard(e: &mut Enemy) {
     const VOLUME: [i16; 27] = [1, 1, 2, 2, 3, 3, 4, 4, 0, 1, 2, 3, 4, 0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 1, 2, 3, 4];
-    let idx = e.ene_id - 131;
+    let idx = e.like - 131;
     if let Some(&v) = usize::try_from(idx).ok().and_then(|i| VOLUME.get(i))
         && v != 0
     {
@@ -750,11 +750,11 @@ pub fn construct(cx: &mut Cx, race: i32, ent: &EntryParam, who: usize) -> Option
     let r = ctor_of(race)?;
     let first = cx.t.volume.first();
     let early = cx.t.volume.early();
-    if race == 14 && (203..=206).contains(&ent.id) && !early {
+    if race == 14 && (203..=206).contains(&cx.t.enemy_like(ent.id)) && !early {
         return None;
     }
     let (ch, mut e) = init_enemy(cx, ent, who);
-    let id = e.ene_id;
+    let id = e.like;
     if race == 10 && (154..158).contains(&id) {
         cx.out.push(Out::Clut { who });
     }

@@ -1151,7 +1151,7 @@ fn on_setup_barrier(b: &mut BossBase, x: &mut Second, cx: &mut Cx) {
 /// The barrier's stats: `base` row 48 (its `Exdefense` 256, written into
 /// the table) and its elements copied into the boss's `param`.
 fn barrier_stats(cx: &mut Cx, me: usize) {
-    let Some(mut r) = cx.t.bosses.get(BARRIER_ROW).cloned() else { return };
+    let Some(mut r) = cx.boss_row(BARRIER_ROW) else { return };
     r.exdefense = 256;
     if let Some(p) = cx.scene.param_mut(me) {
         p.real = r.elm;

@@ -43,8 +43,11 @@ pub struct Spell {
     pub key: u32,
     /// Not the game's: still on `SkillEntryTop` (`ccSkillEntryCheck`).
     pub live: bool,
-    /// +0x00 `ID`.
+    /// +0x00 `ID`, which the systems tell the spells apart by.
     pub id: i32,
+    /// Not the game's: the skill its blows are by, another than `id` for a
+    /// mod's, which looks like the one it is made like.
+    pub sid: i32,
     /// +0x0c `type` (bits 0-3: 0 the caster's own skill, 1 an item's, 2 an
     /// item through the caster), `endFlag` (bits 4-5: 0 running, 1 over, -1
     /// cancelled), +0x0d `holdFlag` (bit 0).
@@ -111,6 +114,7 @@ impl Spell {
             key,
             live: true,
             id,
+            sid: id,
             stype: 0,
             status: 0,
             hold: false,
@@ -154,7 +158,21 @@ impl Spell {
 
     /// `this->param->type & 0xfc`: the spell's element bit.
     pub fn attr(&self, data: &SpellData) -> i32 {
-        data.skill_type(self.id) & 0xfc
+        self.look(data) & 0xfc
+    }
+
+    /// `this->param->type` as the pictures go by it: 193 to 288 are of the
+    /// element their places say, as on every disc, whatever a mod has made of
+    /// their blows; each system has pictures for some of the six alone.
+    pub fn look(&self, data: &SpellData) -> i32 {
+        use attr::*;
+        const FOURS: [i32; 24] = [
+            SOIL, SOIL, SOIL, SOIL, WATER, WATER, WATER, WATER, FIRE, FIRE, FIRE, FIRE, WIND, WIND, WIND, WIND,
+            THUNDER, THUNDER, THUNDER, THUNDER, DARK, DARK, DARK, DARK,
+        ];
+        let ty = data.skill_type(self.id);
+        let four = usize::try_from(self.id - 193).ok().and_then(|i| FOURS.get(i / 4));
+        four.map_or(ty, |element| ty & !0xfc | element)
     }
 
     /// Where the systems' sounds, damage and effects go: `tPos` (the
@@ -186,6 +204,7 @@ impl Spell {
 pub struct SpellData {
     /// `skillTbl[id].type` (+0x2c).
     pub skill_types: Vec<i32>,
+    skill_likes: &'static [usize],
     /// `TornadoSystem`'s `sndcode` (gcmn 0x00651920): the rings' sound by
     /// level.
     pub tornado_se: [i32; 4],
@@ -246,6 +265,7 @@ impl SpellData {
         let t = piney_data::tables::effect::of(volume);
         SpellData {
             skill_types: piney_data::tables::battle::of(volume).skills.iter().map(|s| s.kind).collect(),
+            skill_likes: piney_data::edits::made_like(volume, "battle", "skills"),
             tornado_se: first(t.tornado_se),
             rings: tornado::RingTables::read(volume),
             thunder: thunder::ThunderTables::read(volume),
@@ -274,6 +294,12 @@ impl SpellData {
         let n = usize::try_from(assets.texture(n as i32)).ok()?;
         let (ccs, name) = self.particle_ccs_anm.get(n)?;
         assets.find(ccs, name)
+    }
+
+    /// The skill of the game's that `sid` is made like
+    /// ([`piney_data::edits::made_like`]).
+    pub fn like(&self, sid: i32) -> i32 {
+        usize::try_from(sid).ok().and_then(|i| self.skill_likes.get(i)).map_or(sid, |&k| k as i32)
     }
 
     /// `ccGetSkillParam(sid)->type`.
@@ -345,7 +371,8 @@ impl Effects {
         creator: Option<CharRef>,
         target: Option<CharRef>,
     ) {
-        let mut s = Spell::new(key, sid);
+        let mut s = Spell::new(key, self.spells.data.like(sid));
+        s.sid = sid;
         s.stype = stype;
         s.creator = creator;
         s.target = target;
@@ -363,7 +390,7 @@ impl Effects {
             }
             s.t_type = host.char_type(t);
         }
-        s.skill_type = self.spells.data.skill_type(sid);
+        s.skill_type = s.look(&self.spells.data);
         if let Some(i) = self.spells.index(key) {
             self.spells.runs.remove(i);
         }
@@ -437,12 +464,12 @@ pub fn noise(cx: &mut Cx, bs: i32) {
 
 /// `ccSkillDamage(creator, target, ccGetSkillParam(ID), &acFlag, ID)`.
 pub(crate) fn damage(cx: &mut Cx, s: &Spell) {
-    cx.raise(Event::SkillDamage { spell: s.key, attacker: s.creator, target: s.target, sid: s.id });
+    cx.raise(Event::SkillDamage { spell: s.key, attacker: s.creator, target: s.target, sid: s.sid });
 }
 
 /// `ccSkillDamage(creator, pos, tType, ccGetSkillParam(ID), ID)`.
 fn damage_at(cx: &mut Cx, s: &Spell, pos: V4) {
-    cx.raise(Event::SkillDamageAt { attacker: s.creator, pos, ttype: s.t_type, sid: s.id });
+    cx.raise(Event::SkillDamageAt { attacker: s.creator, pos, ttype: s.t_type, sid: s.sid });
 }
 
 /// `ccSkill::TornadoSystem` (gcmn 0x00577540): level = id - (196 soil, 208

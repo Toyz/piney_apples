@@ -7,9 +7,13 @@
 //! into the build by `piney-gen` ([`AreaTables::of`]); `tools/areas.py` is the
 //! reference, and `tools/test_area_rs.py` holds the port to the game's code.
 
+use serde::{Deserialize, Serialize};
+
 use crate::dungeon;
 use crate::store::{Load, Store, Table};
 use crate::volume::{Game, Volume};
+
+pub mod plan;
 
 /// `sizeof(WORDPARAM)`.
 pub const WORDPARAM_SIZE: u32 = 0x30;
@@ -44,7 +48,7 @@ pub struct WordParam {
 /// `WORDPARAM +0x0c .. +0x2c`: what a word pins ([`UNSET`] where it pins
 /// nothing; `dungeon_size` 0), and what the generator leaves in
 /// `*WORLD_MAN.wordparam`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Load, Store)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Load, Store, Serialize, Deserialize)]
 pub struct WordAttrs {
     pub field_type: i32,
     pub dungeon_size: i32,
@@ -272,7 +276,7 @@ impl Table for AreaTables {
 /// What `WORLD_MAN::SimGenerateCode` leaves behind: the `WORLD_MAN` fields,
 /// the merged `WORDPARAM` it writes through `WORLD_MAN.wordparam`, and the
 /// RNG globals.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AreaCode {
     /// `WORLD_MAN.A`, `B`, `C` (+0x14c .. +0x154): the three word IDs.
     pub a: i32,
@@ -304,6 +308,8 @@ pub struct AreaCode {
     pub randcnt: u32,
     /// The save flag area 71 read as it was made ([`flag71`]).
     pub flag71: bool,
+    /// The port's: what a rule had made otherwise.
+    pub own: plan::Own,
 }
 
 impl AreaCode {
@@ -318,7 +324,7 @@ impl AreaCode {
         let flag =
             if self.event != 0 { tables.event_area_info(self.event, self.flag71).map_or(0, |e| e.flag) } else { 0 };
         let rule = tables.dungeon_rule();
-        rule.types(self.attrs.field_type as u32, self.event, flag, rule.save_flag_in(flags))
+        self.own.types(rule.types(self.attrs.field_type as u32, self.event, flag, rule.save_flag_in(flags)))
     }
 
     /// `game.field` for this area in `ccGame::ChangeScene` terms: the story
@@ -531,6 +537,7 @@ pub fn sim_generate_code(t: &AreaTables, a: i32, b: i32, c: i32, server: i32, fl
         seed: rng.seed,
         randcnt: rng.count,
         flag71,
+        own: plan::Own::default(),
     })
 }
 

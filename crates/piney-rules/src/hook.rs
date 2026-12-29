@@ -5,10 +5,13 @@
 //! Rust. New hooks are added as new variants; a rule names the ones it
 //! listens to in its manifest.
 
+use piney_data::area::plan::Plan;
 pub use piney_events::Source;
+use serde::de::{self, Deserializer, Visitor, value};
 use serde::{Deserialize, Serialize};
 
 use crate::mail::MailId;
+use crate::put::Point;
 
 /// The hooks, each listed once: its kind, the variant that carries its view
 /// (the structure of the same name) and the name a script's function has.
@@ -30,6 +33,13 @@ macro_rules! hooks {
                     $(HookKind::$hook => stringify!($hook),)+
                 })
             }
+
+            /// What its view has in it, by name.
+            pub fn fields(self) -> &'static [&'static str] {
+                match self {
+                    $(HookKind::$hook => fields_of::<$hook>(),)+
+                }
+            }
         }
 
         /// A hook and its view.
@@ -47,6 +57,38 @@ macro_rules! hooks {
             }
         }
     };
+}
+
+/// The names of the fields of `T`, which is what it asks for to be made of.
+fn fields_of<'de, T: Deserialize<'de>>() -> &'static [&'static str] {
+    struct Asked<'a>(&'a mut &'static [&'static str]);
+
+    impl<'de> Deserializer<'de> for Asked<'_> {
+        type Error = value::Error;
+
+        fn deserialize_struct<V: Visitor<'de>>(
+            self,
+            _: &'static str,
+            fields: &'static [&'static str],
+            of: V,
+        ) -> Result<V::Value, value::Error> {
+            *self.0 = fields;
+            self.deserialize_any(of)
+        }
+
+        fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, value::Error> {
+            Err(de::Error::custom("asked, and given nothing"))
+        }
+
+        serde::forward_to_deserialize_any! {
+            bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option unit
+            unit_struct newtype_struct seq tuple tuple_struct map enum identifier ignored_any
+        }
+    }
+
+    let mut fields: &'static [&'static str] = &[];
+    let _ = T::deserialize(Asked(&mut fields));
+    fields
 }
 
 hooks! {
@@ -68,12 +110,18 @@ hooks! {
     ExperienceGained,
     ActionButton,
     WallMet,
+    FightBegan,
+    FightEnded,
+    BlowLanded,
+    MemberFell,
+    MemberRevived,
     FoeMet,
     FoeFelled,
     ProtectBroken,
     FoeDrained,
     ItemGot,
     ItemSold,
+    ItemUsed,
     ItemGiven,
     SkillLearned,
     LevelGained,
@@ -90,6 +138,15 @@ hooks! {
     ShopListed,
     TownsListed,
     MusicChosen,
+    ScreenDrawn,
+    MenuOpened,
+    MenuAnswered,
+    FoesChosen,
+    PortalOpened,
+    SpotEntered,
+    SpotLeft,
+    AreaMade,
+    LineSaid,
 }
 
 /// `DungeonEntered` as `dungeon_entered`.
@@ -174,6 +231,20 @@ impl Statue {
             _ => None,
         }
     }
+}
+
+/// The statue of the dungeon the party is in, in whichever room of it; where
+/// there are two, the one in the party's room if one is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Idol {
+    pub kind: Statue,
+    pub floor: i32,
+    pub block: i32,
+    pub at: Point,
+    /// The way it looks, in degrees, as [`crate::put::Thing`] has it.
+    pub turn: i32,
+    /// Whether somebody has opened it since the dungeon was entered.
+    pub opened: bool,
 }
 
 /// A dungeon entered from outside: `WORLD_MAN::EntryGimmick`'s setters ran
@@ -346,8 +417,8 @@ impl ObjectKind {
     }
 }
 
-/// What the action button is on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What the action button is on, whose blow it was, whom somebody aims at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Target {
     /// A field object: its kind, its gimmick row, and its trap when it is
@@ -357,16 +428,23 @@ pub enum Target {
     Member(i32),
     /// A town's or a field's NPC (by `npcTbl` code).
     Npc(i32),
-    /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss.
-    Foe { boss: bool, row: i32 },
+    /// Someone a rule has put there ([`crate::put::Person`]): the rule, and
+    /// what it calls them.
+    Person { rule: String, who: String },
+    /// A spot a rule has put there ([`crate::put::Site`]), likewise.
+    Spot { rule: String, who: String },
+    /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss, and what
+    /// a rule calls it ([`Foe`]).
+    Foe { boss: bool, row: i32, rule: Option<String>, who: Option<String> },
     /// Anything else, by its base type flags.
     Other(u32),
 }
 
 /// The action button on a target (`ccEvent::CheckOperate(9)` passed, no
 /// event takes it), before the menu it opens: `menu` that menu
-/// (`openReqNum`). Action: [`crate::Action::UseItem`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// (`openReqNum`), 0 where the game has none for it. Actions:
+/// [`crate::Action::UseItem`] and [`crate::Action::Taken`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Operate {
     pub target: Target,
     pub menu: u16,
@@ -452,7 +530,8 @@ impl Wearer {
 }
 
 /// A list of the field's menus is about to draw an item's name, as it does
-/// every frame. Action: [`crate::Action::Colour`]; with none, the game's.
+/// every frame. Actions: [`crate::Action::Colour`], [`crate::Action::Icon`];
+/// with none, the game's.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemNamed {
     /// The menu, by the game's number (docs/engine/field-ui.md, "Every menu
@@ -624,7 +703,7 @@ pub struct ExperienceGained {
 }
 
 /// What Kite's command target is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Aim {
     pub at: Target,
     /// A blow of his from where he stands lands on it.
@@ -635,7 +714,7 @@ pub struct Aim {
 /// Kite is his own master and free to act (no menu up, no skill running that
 /// bars one, not down or held, operation 9 open), and each frame an event
 /// waits for the player's blows. Action: [`crate::Action::Push`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionButton {
     /// Pushed on this frame, which is what the game goes by.
     pub pushed: bool,
@@ -665,16 +744,23 @@ pub struct WallMet {
 
 /// A foe, by its row of `enemyTbl`, or of `bossTbl` for a boss (each form
 /// of one has its own).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Foe {
     pub boss: bool,
     pub row: i32,
+    /// The rule that has put it there or made it what it is, and what that
+    /// calls it ([`crate::put::Traits`]).
+    pub rule: Option<String>,
+    pub who: Option<String>,
+    /// Where it is at the frame's end.
+    pub pos: Option<Point>,
 }
 
 /// A foe has come into a fight: an enemy as it is put there, a boss as its
 /// fight begins, and each later form of it. Mail actions, as at every hook
-/// from here on: what each tells of has been done, and is in the save.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// from here on: what each tells of has been done, and is in the save. And
+/// [`crate::Action::Make`] and [`crate::Action::Scale`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoeMet {
     pub foe: Foe,
     pub at: Option<Place>,
@@ -682,7 +768,7 @@ pub struct FoeMet {
 
 /// A foe has fallen: an enemy at the end of its death, a boss as it leaves
 /// with no HP (its last form only). Mail actions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoeFelled {
     pub foe: Foe,
     pub at: Option<Place>,
@@ -690,7 +776,7 @@ pub struct FoeFelled {
 
 /// A foe's Protect has been broken: Data Drain works on it now. Mail
 /// actions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProtectBroken {
     pub foe: Foe,
     pub at: Option<Place>,
@@ -713,6 +799,94 @@ pub struct ItemGot {
     pub at: Option<Place>,
 }
 
+/// The player has come into the circle round a spot or a person of the
+/// rule's own; no other rule is told. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpotEntered {
+    /// What the rule calls it ([`crate::put::Site`], [`crate::put::Person`]).
+    pub who: String,
+    pub at: Option<Place>,
+}
+
+/// The player has left it again, but not the place it is in. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpotLeft {
+    pub who: String,
+    pub at: Option<Place>,
+}
+
+/// Someone has begun to say something: a window of speech has opened or gone
+/// on, or there is a balloon over a head. A help text or a piece of
+/// information is not said. Mail actions, with
+/// [`crate::Action::PlaySound`] for a voice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineSaid {
+    /// By name, as it is shown; None where nobody is named.
+    pub speaker: Option<String>,
+    /// As it is shown, its lines parted by a line feed, with the game's codes.
+    pub text: String,
+    /// What a recording of it is named after, in whatever words it is shown.
+    pub line: String,
+    /// The game has a voice for it.
+    pub voiced: bool,
+    /// Over a head, not in the window.
+    pub balloon: bool,
+}
+
+/// The battle mode has come on: a foe is near. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FightBegan {
+    /// Kite and those with him, in the order of their panels.
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// It is off again, the foes felled or left behind. Not told where the party
+/// leaves the place in the middle of a fight. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FightEnded {
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// A blow has landed on somebody or missed them, or a poison has taken some of
+/// their HP; told at the end of the frame, in order, before the falls it leads
+/// to. Not what a rule did itself. Actions: [`crate::Action::Harm`] and mail
+/// actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlowLanded {
+    /// Whose it was: a character's, a foe's or a trapped thing's; None for a
+    /// poison's.
+    pub by: Option<Target>,
+    pub on: Target,
+    pub poison: bool,
+    /// The number the game shows; None for a miss.
+    pub amount: Option<i32>,
+    /// The HP it found, and the most they can have.
+    pub hp: i32,
+    pub max_hp: i32,
+    pub at: Option<Place>,
+}
+
+/// One of the party is down. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberFell {
+    /// The character's number, 0 Kite.
+    pub member: i32,
+    /// Whose blow it was; None for a poison's or an event's.
+    pub by: Option<Foe>,
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
+/// One of the party who was down is brought back. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemberRevived {
+    pub member: i32,
+    pub party: Vec<Member>,
+    pub at: Option<Place>,
+}
+
 /// Kite has sold a shop some of an item. Mail actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemSold {
@@ -721,6 +895,19 @@ pub struct ItemSold {
     pub price: i32,
     /// What he got for all of them.
     pub gold: i32,
+    pub at: Option<Place>,
+}
+
+/// Someone of the party has used an item: Kite from his menus, by a quick slot
+/// or by a rule, a member on their own or when asked. Mail actions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemUsed {
+    /// Who used it, by `spcTbl` code.
+    pub member: i32,
+    pub item: Carried,
+    /// On whom: a member of the party, themselves too, or a foe; None on a
+    /// thing.
+    pub on: Option<Target>,
     pub at: Option<Place>,
 }
 
@@ -823,7 +1010,7 @@ pub struct SaddleButton {
 
 /// The game is about to stop and tell in a window of an item Kite gets, which
 /// goes in as the window is shut. Actions: [`crate::Action::NoWindow`],
-/// [`crate::Action::Note`].
+/// [`crate::Action::Instead`], [`crate::Action::Note`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemShown {
     pub item: Carried,
@@ -855,28 +1042,48 @@ pub enum Row {
     Skill(i32),
 }
 
+/// One of the party.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Member {
+    /// The character's number, 0 Kite.
+    pub id: i32,
+    pub name: String,
+    /// The pad drives them ([`crate::Action::Lead`]): Kite, in the game.
+    pub leads: bool,
+    /// It could, now: they are up, in a field or a dungeon, with no event on.
+    pub can_lead: bool,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub sp: i32,
+    pub max_sp: i32,
+}
+
 /// A face button is pressed while a shoulder button is held: in play, where
 /// PERSONAL could be opened, or over a row of the Items or the Skills page.
 /// Actions: [`crate::Action::Taken`], and in play [`crate::Action::UseItem`],
 /// [`crate::Action::UseSkill`] and [`crate::Action::Unasked`]. With none of
 /// them both buttons do what they do in the game. While a rule listens, what a
 /// shoulder does at its push it does as it is let go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Chord {
     pub hold: Button,
     pub press: Button,
     /// None in play.
     pub on: Option<Row>,
+    /// Kite and those with him, in the order of their panels.
+    pub party: Vec<Member>,
 }
 
 /// A shoulder button is held by itself for longer than a tap, where a
 /// [`Chord`] could be made with it: each frame. Action:
 /// [`crate::Action::Offer`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ButtonHeld {
     pub button: Button,
     /// None in play.
     pub on: Option<Row>,
+    /// As at [`Chord`].
+    pub party: Vec<Member>,
 }
 
 /// A page is up that tells what Elf's Haven keeps, or how many kinds of it:
@@ -899,6 +1106,8 @@ pub enum Shop {
     Arms,
     /// Scrolls.
     Magic,
+    /// Not the game's: a rule's own ([`crate::menu::Page::Shop`]).
+    Own,
 }
 
 /// Something a shop sells, and what it asks for one.
@@ -956,6 +1165,130 @@ pub struct MusicChosen {
     pub music: Music,
     /// The disc has none for it.
     pub silent: bool,
+}
+
+/// What is open on the desktop, or on The World's title page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Page {
+    Mailer,
+    News,
+    Accessory,
+    Audio,
+    Data,
+    /// The title page's message board.
+    Board,
+    /// The menu of the START button, and the pages it leads to.
+    System,
+}
+
+/// The picture is about to be shown, each frame: in The World with the
+/// game's display, on the title and the desktop as it is. Actions:
+/// [`crate::Action::Show`] and, for the display of The World,
+/// [`crate::Action::HidePiece`] and [`crate::Action::MovePiece`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenDrawn {
+    pub stage: Stage,
+    pub page: Option<Page>,
+    pub at: Option<Place>,
+    /// How far the picture goes on past each side of the display's 512
+    /// ([`crate::screen`]): 0 on a screen of the game's own shape.
+    pub margin: i32,
+    /// How large the player has the game's display, in per cent.
+    pub scale: i32,
+    /// A menu, a window or a question of the game's is up. Outside The World
+    /// the whole screen is one.
+    pub menu: bool,
+    /// An event has the screen, or a movie.
+    pub event: bool,
+    pub in_battle: bool,
+    pub party: Vec<Member>,
+    /// The one the action button is on.
+    pub target: Option<Seen>,
+    /// Everyone and everything near that has a place on the screen or beside
+    /// it: the party first, then the rest from the nearest.
+    pub seen: Vec<Seen>,
+}
+
+/// One of the game's lists comes up, from play or back from one of its pages;
+/// or a menu of the rule's own ([`crate::Action::Menu`]), which is told to that
+/// rule alone. What it had asked for before is done by then, so rows given here
+/// show it. Action: [`crate::Action::AddRow`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MenuOpened {
+    /// The menu's name, a list's by [`crate::menu::List::name`].
+    pub menu: String,
+    pub at: Option<Place>,
+}
+
+/// The player's answer to a menu of the rule's own ([`crate::Action::Menu`])
+/// or OK on a row it put in one of the game's lists. Told to that rule alone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MenuAnswered {
+    /// The menu's name, a list's by [`crate::menu::List::name`].
+    pub menu: String,
+    /// The value of the row chosen; null when the player went back.
+    pub value: serde_json::Value,
+    pub at: Option<Place>,
+}
+
+/// Three keywords are made into an area, before anything of it is there: as
+/// the Chaos Gate shows it, again as the party goes there, and as the story
+/// names one of its own by its words. So a rule may hear of one that is never
+/// gone to, and of one twice. Action: [`crate::Action::MakeArea`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreaMade {
+    pub area: AreaKey,
+    pub plan: Plan,
+}
+
+/// A field or a floor of a dungeon is being set up, and the rows of `enemyTbl`
+/// its portals draw from are chosen: three by the level and the element of the
+/// place, or by the story's area. The story's own foes there are not among
+/// them. Action: [`crate::Action::Foes`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoesChosen {
+    pub at: Place,
+    /// The area's level.
+    pub level: i32,
+    pub foes: Vec<i32>,
+}
+
+/// A portal begins to open: the player has come near. What it holds comes out
+/// some two seconds later. Action: [`crate::Action::Bring`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortalOpened {
+    pub at: Option<Place>,
+    pub pos: Point,
+    pub holds: Holds,
+    /// The portals of the field or the dungeon's room with this one.
+    pub left: usize,
+}
+
+/// What a portal holds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Holds {
+    /// Drawn as it opens: foes of the area's, or one time in eight a chest.
+    Chance,
+    /// The story's or a rule's.
+    Foes {
+        rows: Vec<i32>,
+    },
+    Thing {
+        row: i32,
+    },
+}
+
+/// One of those on the screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seen {
+    pub who: Target,
+    /// Empty for what has none.
+    pub name: String,
+    pub hp: i32,
+    pub max_hp: i32,
+    /// The point over its head where a foe's life bar stands, or None out of
+    /// sight.
+    pub over: Option<[i32; 2]>,
 }
 
 #[cfg(test)]

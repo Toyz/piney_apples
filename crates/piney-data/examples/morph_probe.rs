@@ -9,19 +9,7 @@ use piney_data::model::{Kind, Mmat, Model};
 use piney_probe::{Arg, Error, Radix, Words};
 
 fn model(scale: f32, positions: Vec<[i16; 3]>) -> Model {
-    let mmat = Mmat {
-        kind: Kind::Rigid,
-        name: None,
-        material: None,
-        slot: None,
-        positions,
-        normals: Vec::new(),
-        flags: Vec::new(),
-        colours: Vec::new(),
-        uvs: Vec::new(),
-        skin: Vec::new(),
-        triangles: Vec::new(),
-    };
+    let mmat = Mmat { positions, ..Mmat::new(Kind::Rigid) };
     Model { offset: 0, end: 0, object: 0, scale, mtype: 0, flag: 0, zoffs: 0, mmats: vec![mmat] }
 }
 

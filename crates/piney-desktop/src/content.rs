@@ -61,6 +61,7 @@ pub static NO_MAIL: Mail = Mail {
     title: Vec::new(),
     from: Vec::new(),
     from_no: 0,
+    own_photo: None,
     lines: Vec::new(),
     one_res: None,
     two_res: None,
@@ -107,6 +108,7 @@ pub fn port_mail(v: Volume, n: u16, m: &piney_rules::MailText) -> Mail {
         title: own_words(v, &m.title),
         from: own_words(v, &m.from),
         from_no: m.photo,
+        own_photo: m.picture.clone(),
         lines: rule_lines(v, &m.lines),
         one_res: m.replies.first().map(reply),
         two_res: m.replies.get(1).map(reply),
@@ -284,6 +286,8 @@ pub struct Mail {
     pub title: Vec<u8>,
     pub from: Vec<u8>,
     pub from_no: i32,
+    /// Not the game's: a mod's picture in the photo's place.
+    pub own_photo: Option<String>,
     pub lines: Vec<Vec<u8>>,
     /// The two replies `__sinit_mailtbl.cpp` copies in from `ReMail`.
     pub one_res: Option<ReMail>,
@@ -327,6 +331,7 @@ pub fn mail(v: Volume, i: usize, parody: bool) -> Mail {
         title: text(m.title),
         from: text(m.from),
         from_no: m.from_no,
+        own_photo: None,
         lines: m.sentence.iter().map(|l| encode(l)).collect(),
         one_res: one.map(|k| remail(v, k as usize, parody)),
         two_res: two.map(|k| remail(v, k as usize, parody)),
@@ -335,6 +340,7 @@ pub fn mail(v: Volume, i: usize, parody: bool) -> Mail {
 
 #[cfg(test)]
 mod tests {
+    use piney_data::store::has_tables;
     use piney_data::volume::Region;
     use piney_rules::MailText;
     use piney_rules::bundled::{old_worlds, unlisted_areas};
@@ -346,7 +352,12 @@ mod tests {
     /// has.
     #[test]
     fn the_ports_mails_suit_the_disc() {
-        for v in [Volume::InfJp, Volume::QuaJp] {
+        let discs = [Volume::InfJp, Volume::QuaJp];
+        if !discs.into_iter().all(has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
+        for v in discs {
             for m in [old_worlds::mail(Region::Japan), unlisted_areas::mail(Region::Japan)] {
                 for t in m.lines.iter().chain([&m.title, &m.from]) {
                     assert_eq!(written(t, "", v, Letters::Lines).1, [], "{v}: {t}");
@@ -360,9 +371,12 @@ mod tests {
     /// broken at a space; on America's it is as it was written.
     #[test]
     fn a_mail_in_english_is_broken_for_japans_letters() {
+        if ![Volume::Inf, Volume::InfJp].into_iter().all(has_tables) {
+            eprintln!("skipped: no tables");
+            return;
+        }
         let line = "held together by #YBIOS dumps#W,";
-        let m =
-            MailText { title: "Old".into(), from: "Helba".into(), photo: 0, lines: vec![line.into()], replies: vec![] };
+        let m = MailText { title: "Old".into(), from: "Helba".into(), lines: vec![line.into()], ..MailText::default() };
         assert_eq!(port_mail(Volume::Inf, 500, &m).lines, [encode(line)]);
         let wide = ["held together by", "#YBIOS dumps#W,"].map(|l| own_words(Volume::InfJp, l));
         assert_eq!(port_mail(Volume::InfJp, 500, &m).lines, wide);

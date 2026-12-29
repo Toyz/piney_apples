@@ -175,7 +175,7 @@ fn area_66s_last_door_leads_to_the_arena() {
                 if a.in_town() {
                     unreachable!()
                 }
-                a.kill_enemies();
+                a.world_mut().harm_foes(9999);
             }
         }
         assert!(arena, "{disc}: field 67 is not EVENTAREA05");

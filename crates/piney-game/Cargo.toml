@@ -23,6 +23,7 @@ piney-events.workspace = true
 piney-achievements.workspace = true
 piney-rules.workspace = true
 piney-mods.workspace = true
+piney-glb.workspace = true
 piney-demo = { path = "../piney-demo" }
 piney-desktop.workspace = true
 piney-event = { path = "../piney-event" }
@@ -51,6 +52,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+flate2.workspace = true
 serde_json = "1.0.151"
 
 # The thread's CPU time, for the frame measurement.

@@ -90,6 +90,8 @@ fn compatible(a: &ModelDraw, b: &ModelDraw) -> bool {
     a.file == b.file
         && a.model == b.model
         && a.finer == b.finer
+        && a.shape == b.shape
+        && a.item == b.item
         && a.nodes.len() == b.nodes.len()
         && a.mmats.iter().map(|m| m.index).eq(b.mmats.iter().map(|m| m.index))
         && a.state.scissor == b.state.scissor
@@ -640,6 +642,8 @@ mod tests {
             div_z: 1000.0,
             edits: None,
             finer: Some(42),
+            shape: None,
+            item: None,
         }))
     }
     fn scene(cmds: Vec<Cmd>) -> Frame {
@@ -980,6 +984,17 @@ mod tests {
         assert!(screen(M::from_cols_array_2d(&mid.to_screen), point).distance(expected) < 0.02);
         assert!(half_camera((a, turn(1.0))).is_none());
         assert!(half_camera((a, b * M::from_scale(Vec3::splat(1.25)))).is_none());
+    }
+
+    #[test]
+    fn do_not_blend_replaced_figures_or_equipment() {
+        let Cmd::Model(a) = draw(1, 0.0) else { unreachable!() };
+        let mut b = a.clone();
+        b.shape = Some("replacement".into());
+        assert!(!super::compatible(&a, &b));
+        b.shape = None;
+        b.item = Some("weapon1.82".into());
+        assert!(!super::compatible(&a, &b));
     }
 
     #[test]

@@ -4,19 +4,27 @@
 //! rewind keep it with the game; its saved part goes in the slot's sidecar
 //! ([`crate::sidecar`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use piney_data::area::AreaTables;
-use piney_data::save::SaveData;
+use piney_data::save::{GOLD_MAX, KEY_ITEMS, SaveData, Stat, bag, by_id, offset};
 use piney_data::store::Table;
 use piney_data::volume::Volume;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Action, Note};
+use crate::action::{Action, Note, Way};
+use crate::air::Air;
+use crate::harm::Share;
 use crate::haven::Beside;
-use crate::hook::{Hook, HookKind};
+use crate::hook::{Button, Carried, Hook, HookKind, Idol, MenuAnswered, MenuOpened, Place, SpotEntered, SpotLeft};
 use crate::mail::{self, MailId, MailText, PORT_SLOTS, PortMail};
+use crate::menu::{Added, Asked, List, Page, Row};
+use crate::put::{Circle, Errand, Met, Point, Put, Stand};
+use crate::scenery::Landmark;
+use crate::sign::{Hands, Shown};
+use crate::sound::{Cry, Sound, Source, Tune};
 use crate::{Config, Cx, Rule, sidecar};
 
 /// [`Action::ListArea`]: story area `n` listed as the scripts' `gate_add`
@@ -32,6 +40,23 @@ fn list_area(volume: Volume, n: i32, save: &mut SaveData) {
     }
 }
 
+/// [`Action::GiveItem`] and [`Action::TakeItem`], by the game's own hands.
+/// An item the disc does not have is dropped as the bag is put in order; a key
+/// item's number has no such check, and is held to the list's length here.
+fn hand(volume: Volume, save: &mut SaveData, member: i32, item: Carried, give: bool) {
+    let Carried { cat, id, count } = item;
+    let there = usize::try_from(member).is_ok_and(|m| m < volume.characters());
+    let listed = cat != bag::IMPORTANT || (0..KEY_ITEMS as i32).contains(&id);
+    if !there || !listed || id < 0 || count < 1 {
+        return;
+    }
+    if give {
+        bag::add_item(save, &bag::category_order(volume), member, cat, id, count);
+    } else if bag::get_item_num(save, member, cat, id) >= count {
+        bag::del_item(save, member, cat, id, count);
+    }
+}
+
 /// A value as JSON text: a rule's state, whatever its shape (a host
 /// outside Rust hands JSON in and out). `null` is nothing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +66,12 @@ pub struct Json(String);
 impl Default for Json {
     fn default() -> Self {
         Json("null".into())
+    }
+}
+
+impl From<&serde_json::Value> for Json {
+    fn from(v: &serde_json::Value) -> Json {
+        Json(v.to_string())
     }
 }
 
@@ -146,19 +177,155 @@ pub struct Book {
     config: Config,
     states: BTreeMap<String, State>,
     notes: Vec<Note>,
+    lead: Lead,
+    /// What is to be done to the party and to the foes, and not taken yet.
+    deeds: Vec<Deed>,
+    /// Those kept from harm, and the rule that asked for it.
+    unharmed: BTreeMap<i32, String>,
+    /// How much harm is done, and the rule that has it so.
+    shares: Vec<(String, Share)>,
+    /// The air of the place, and the rule that asked for it.
+    air: Option<(String, Air)>,
+    /// Its music, likewise.
+    tune: Option<(String, Tune)>,
+    /// What of its [`Book::scenery`] is not there, and the rule that asked.
+    cleared: BTreeMap<usize, String>,
+    /// What is heard there again and again, and which rule wants it.
+    lasting: Vec<(String, Sound)>,
+    cries: Vec<Cry>,
+    /// What the buttons are shown as, and the rule that asked for each.
+    signs: BTreeMap<Button, (String, Shown)>,
+    way: Option<Way>,
+    /// Rule lines for the switches, not taken yet.
+    lines: Vec<String>,
+    /// What goes into characters' records with the next frame.
+    gains: Vec<Gain>,
+    /// The menus asked for that have not come up yet, the first first.
+    menus: VecDeque<Asked>,
+    /// The rows given at the [`MenuOpened`] under way.
+    rows: Vec<Added>,
+    /// What is to be put in the world, and the rule that asked for it.
+    puts: Vec<(String, Put)>,
+    /// What the people of a rule's own are to do.
+    sent: Vec<Sent>,
+    /// Who is in the party, told each frame in The World.
+    pub party: Vec<i32>,
+    /// Where they stand, told each frame of play.
+    pub stands: Vec<Stand>,
+    /// Where the people of the rules' own do, told as often.
+    pub people: Vec<Met>,
+    /// Where the party is, told as often.
+    pub place: Option<Place>,
+    /// Where the field's dungeon is, likewise.
+    pub entrance: Option<Point>,
+    /// The dungeon's statue, as often, and before a room of it is told of.
+    pub idol: Option<Idol>,
+    /// What the game has standing in the field, told once it is played in.
+    #[serde(skip)]
+    pub scenery: Arc<[Landmark]>,
+    /// The circles the player is told of.
+    circles: Vec<Circle>,
     /// What Elf's Haven keeps past the save's own places.
     pub beside: Beside,
 }
 
+/// Who the rules have the pad drive ([`Action::Lead`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Lead {
+    /// Asked for and not taken yet: the character's number.
+    asked: Option<i32>,
+    /// The rule that last asked for another than Kite.
+    by: Option<String>,
+}
+
+/// Something a rule has done to the party, by the character's number, or to
+/// the foes ([`Action`] has the same names).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Deed {
+    Heal { member: i32, hp: i32, sp: i32 },
+    Revive(i32),
+    Join(i32),
+    Part(i32),
+    HarmFoes(i32),
+    BreakProtects,
+}
+
+/// An errand ([`Action::Send`]) and the rule whose person it is for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    pub by: String,
+    pub who: String,
+    pub errand: Errand,
+}
+
+/// A change of a character's record a rule asked for. A frame of The World
+/// works on records of its own and writes them back at its end, so it waits
+/// for the next one's beginning ([`Book::settle`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Gain {
+    Gold(i32),
+    Stat { member: usize, stat: Stat, by: i32 },
+    Experience { member: usize, by: i32 },
+    Infection(i32),
+}
+
 /// The lines kept for the side of the screen while nothing draws them.
 const NOTES: usize = 5;
+/// The menus that wait.
+const MENUS: usize = 8;
+/// The things put in one frame.
+const PUTS: usize = 32;
 
 impl Book {
     /// The switches and settings the session holds, taken each frame.
     pub fn configure(&mut self, config: &Config) {
         if self.config != *config {
             self.config = config.clone();
+            self.rules_replaced();
         }
+    }
+
+    /// Other rules may be in the registry, or on: what holds for one that is
+    /// not any more goes.
+    pub fn rules_replaced(&mut self) {
+        let on = |id: &String| crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()));
+        if self.lead.by.take_if(|id| !on(id)).is_some() {
+            self.lead.asked = Some(0);
+        }
+        self.menus.retain(|m| on(&m.by));
+        self.unharmed.retain(|_, by| on(by));
+        self.shares.retain(|(by, _)| on(by));
+        self.air.take_if(|(by, _)| !on(by));
+        self.tune.take_if(|(by, _)| !on(by));
+        self.cleared.retain(|_, by| on(by));
+        self.lasting.retain(|(by, _)| on(by));
+        self.signs.retain(|_, (by, _)| on(by));
+    }
+
+    /// The gold and the lasting numbers the rules have given since the last
+    /// call, put into the save: before each frame, wherever the game is.
+    pub fn settle(&mut self, save: &mut SaveData) {
+        for gain in self.gains.drain(..) {
+            match gain {
+                Gain::Gold(n) => {
+                    let at = by_id::spc_param(0) + offset::SPC_GOLD;
+                    save.set_i32(at, save.i32(at).saturating_add(n).clamp(0, GOLD_MAX));
+                }
+                Gain::Stat { member, stat, by } => save.raise(member, stat, by),
+                Gain::Experience { member, by } => {
+                    let at = by_id::spc_param(member) + offset::SPC_EXPERIENCE;
+                    let now = i32::from(save.i16(at)).saturating_add(by);
+                    save.set_i16(at, now.clamp(0, i32::from(i16::MAX)) as i16);
+                }
+                Gain::Infection(n) => save.set_i16(offset::EROSION, n.clamp(0, 100) as i16),
+            }
+        }
+    }
+
+    /// Whom the rules want under the pad since the last call, by the
+    /// character's number.
+    pub fn take_lead(&mut self) -> Option<i32> {
+        self.lead.asked.take()
     }
 
     pub fn config(&self) -> &Config {
@@ -188,6 +355,233 @@ impl Book {
         self.reached(kind).next().is_some()
     }
 
+    /// What the rules have asked to be done since the last call, in order.
+    pub fn take_deeds(&mut self) -> Vec<Deed> {
+        std::mem::take(&mut self.deeds)
+    }
+
+    /// Whether character `member` is kept from harm ([`Action::Unharmed`]).
+    pub fn is_unharmed(&self, member: i32) -> bool {
+        self.unharmed.contains_key(&member)
+    }
+
+    /// How much harm the rules have done ([`Action::ScaleHarm`]).
+    pub fn shares(&self) -> impl Iterator<Item = &Share> {
+        self.shares.iter().map(|(_, share)| share)
+    }
+
+    /// The place's air as a rule has it ([`Action::Air`]); the default is the
+    /// game's own.
+    pub fn air(&self) -> Air {
+        self.air.as_ref().map_or_else(Air::default, |(_, air)| *air)
+    }
+
+    /// The numbers of the scenery the rules have cleared away
+    /// ([`Action::ClearScenery`]), in order.
+    pub fn cleared(&self) -> impl Iterator<Item = usize> + '_ {
+        self.cleared.keys().copied()
+    }
+
+    /// The place's music as a rule has it ([`Action::PlayMusic`]).
+    pub fn tune(&self) -> Tune {
+        self.tune.as_ref().map_or_else(Tune::default, |(_, tune)| tune.clone())
+    }
+
+    /// What a rule has `button` shown as with the player's controls as they
+    /// are ([`Action::ShowButton`]); None for the game's own sign.
+    pub fn sign(&self, button: Button, hands: &Hands) -> Option<&Shown> {
+        let (_, shown) = self.signs.get(&button)?;
+        shown.with.is_none_or(|with| with == hands.used).then_some(shown)
+    }
+
+    /// The sounds that go on and on, each with its rule.
+    pub fn lasting(&self) -> &[(String, Sound)] {
+        &self.lasting
+    }
+
+    /// The others the rules have asked for since the last call.
+    pub fn take_cries(&mut self) -> Vec<Cry> {
+        std::mem::take(&mut self.cries)
+    }
+
+    /// `sound` of rule `by`'s in the place of the one of its name.
+    fn sound(&mut self, by: &str, sound: Sound) {
+        if !sound.loops {
+            self.cries.push(Cry::Play(by.to_string(), sound));
+            return;
+        }
+        self.lasting.retain(|(_, s)| s.what != sound.what);
+        self.lasting.push((by.to_string(), sound));
+    }
+
+    fn hush(&mut self, name: String) {
+        self.lasting.retain(|(_, s)| !matches!(&s.what, Source::Own(n) if *n == name));
+        self.cries.push(Cry::Stop(name));
+    }
+
+    /// Where the rules want the party since the last call.
+    pub fn take_way(&mut self) -> Option<Way> {
+        self.way.take()
+    }
+
+    /// The rule lines the rules have asked for since the last call
+    /// ([`Config::apply_line`]).
+    pub fn take_lines(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.lines)
+    }
+
+    /// Another room of the floor: nobody stands anywhere until it is played
+    /// in, what was still to be put there is not, and what is heard from
+    /// somewhere stays behind.
+    pub fn next_room(&mut self) {
+        self.puts.clear();
+        self.sent.clear();
+        self.stands.clear();
+        self.people.clear();
+        self.place = None;
+        self.entrance = None;
+        self.idol = None;
+        self.scenery = Arc::default();
+        self.circles.clear();
+        self.lasting.retain(|(_, sound)| sound.from.is_none());
+        self.cries.clear();
+        self.way = None;
+    }
+
+    /// The place is left, and with its last room all that the rules have made
+    /// of it.
+    pub fn nowhere(&mut self) {
+        self.next_room();
+        self.air = None;
+        self.tune = None;
+        self.cleared.clear();
+        self.lasting.clear();
+    }
+
+    /// What the rules have asked to be put in the world since the last call,
+    /// each with the rule that asked.
+    pub fn take_puts(&mut self) -> Vec<(String, Put)> {
+        std::mem::take(&mut self.puts)
+    }
+
+    /// Where the rules have sent people of their own since the last call.
+    pub fn take_sent(&mut self) -> Vec<Sent> {
+        std::mem::take(&mut self.sent)
+    }
+
+    /// The circle rule `by` calls `who`.
+    pub fn circle(&self, by: &str, who: &str) -> Option<&Circle> {
+        self.circles.iter().find(|c| (&c.by[..], &c.who[..]) == (by, who))
+    }
+
+    /// A circle of a rule's, in the place of the one of that name.
+    pub fn draw_circle(&mut self, circle: Circle) {
+        self.drop_circle(&circle.by, &circle.who);
+        self.circles.push(circle);
+    }
+
+    /// The circle `by` calls `who` gone.
+    pub fn drop_circle(&mut self, by: &str, who: &str) {
+        self.circles.retain(|c| (&c.by[..], &c.who[..]) != (by, who));
+    }
+
+    /// The player is somewhere, `way` from there to a point: told to the
+    /// rules whose circles they have come into or left. One round a person
+    /// goes with them.
+    pub fn tread(&mut self, volume: Volume, way: impl Fn(Point) -> Point, at: Option<Place>, save: &mut SaveData) {
+        let config = &self.config;
+        self.circles.retain(|c| crate::find(&c.by).is_some_and(|r| config.is_on(r.manifest())));
+        let mut crossed = Vec::new();
+        for c in &mut self.circles {
+            let person = self.people.iter().find(|p| (&p.rule, &p.who) == (&c.by, &c.who));
+            c.at = person.map_or(c.at, |p| p.at);
+            if c.inside != c.reaches(way(c.at)) {
+                c.inside = !c.inside;
+                crossed.push(c.clone());
+            }
+        }
+        for Circle { by, who, inside, .. } in crossed {
+            let hook =
+                if inside { Hook::SpotEntered(SpotEntered { who, at }) } else { Hook::SpotLeft(SpotLeft { who, at }) };
+            self.tell_one(volume, &by, &hook, save);
+        }
+    }
+
+    /// Whether a menu waits.
+    pub fn asks(&self) -> bool {
+        !self.menus.is_empty()
+    }
+
+    /// The rules' next menu, out of those that wait.
+    pub fn take_menu(&mut self) -> Option<Asked> {
+        self.menus.pop_front()
+    }
+
+    /// Whether one of them needs no more than a window: the pages for goods are
+    /// The World's.
+    pub fn has_list(&self) -> bool {
+        self.menus.iter().any(|m| m.menu.page == Page::Rows)
+    }
+
+    /// The next of those.
+    pub fn take_list(&mut self) -> Option<Asked> {
+        let at = self.menus.iter().position(|m| m.menu.page == Page::Rows)?;
+        self.menus.remove(at)
+    }
+
+    /// A menu that waits to come up, in the place of its rule's other of its
+    /// name.
+    pub fn ask(&mut self, asked: Asked) {
+        let named = !asked.menu.name.is_empty();
+        let same = |m: &&mut Asked| named && (&m.by, &m.menu.name) == (&asked.by, &asked.menu.name);
+        if let Some(waiting) = self.menus.iter_mut().find(same) {
+            *waiting = asked;
+        } else if self.menus.len() < MENUS {
+            self.menus.push_back(asked);
+        } else {
+            tracing::warn!("rule {}: {MENUS} menus wait already, and {} is not asked", asked.by, asked.menu.name);
+        }
+    }
+
+    /// `list` comes up: the rows the rules put in it.
+    pub fn rows(&mut self, volume: Volume, list: List, at: Option<Place>, save: &mut SaveData) -> Vec<Added> {
+        self.tell(volume, &Hook::MenuOpened(MenuOpened { menu: list.name().into(), at }), save);
+        std::mem::take(&mut self.rows)
+    }
+
+    /// The menu `asked` comes up: the rows its rule has for it only now.
+    pub fn rows_of(&mut self, volume: Volume, asked: &Asked, at: Option<Place>, save: &mut SaveData) -> Vec<Row> {
+        let hook = Hook::MenuOpened(MenuOpened { menu: asked.menu.name.clone(), at });
+        self.tell_one(volume, &asked.by, &hook, save);
+        std::mem::take(&mut self.rows).into_iter().map(|a| a.row).collect()
+    }
+
+    /// The player's answer to `menu`, told to the rule `by` whose it is, or
+    /// whose row was chosen: null for back. A menu with no name is not told of.
+    pub fn answer(&mut self, volume: Volume, by: &str, answer: MenuAnswered, save: &mut SaveData) {
+        if !answer.menu.is_empty() {
+            self.tell_one(volume, by, &Hook::MenuAnswered(answer), save);
+        }
+    }
+
+    /// Whether rule `id` is there and on.
+    pub fn is_on(&self, id: &str) -> bool {
+        crate::find(id).is_some_and(|r| self.config.is_on(r.manifest()))
+    }
+
+    /// A hook for the rule `by` alone, whose point takes no action itself.
+    fn tell_one(&mut self, volume: Volume, by: &str, hook: &Hook, save: &mut SaveData) {
+        let whose = self.reached(hook.kind()).filter(|r| r.manifest().id == by).collect();
+        for a in self.told(whose, volume, hook, save) {
+            tracing::warn!("{a:?} is not taken at {:?}", hook.kind());
+        }
+    }
+
+    /// Whether a line of theirs waits to be shown.
+    pub fn has_notes(&self) -> bool {
+        !self.notes.is_empty()
+    }
+
     /// The lines the rules have written since the last call, oldest first.
     pub fn take_notes(&mut self) -> Vec<Note> {
         std::mem::take(&mut self.notes)
@@ -207,16 +601,102 @@ impl Book {
     /// rest are handed back for the hook's point. No rule reached, nothing
     /// changes.
     pub fn hook(&mut self, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
-        let rules: Vec<&'static dyn Rule> = self.reached(hook.kind()).collect();
+        let rules = self.reached(hook.kind()).collect();
+        self.told(rules, volume, hook, save)
+    }
+
+    fn told(&mut self, rules: Vec<&'static dyn Rule>, volume: Volume, hook: &Hook, save: &mut SaveData) -> Vec<Action> {
         let mut out = Vec::new();
         for rule in rules {
             let m = rule.manifest();
-            let cx = Cx { volume, on: self.config.is_on(m), manifest: m, config: &self.config };
+            let cx = Cx {
+                volume,
+                on: self.config.is_on(m),
+                save,
+                party: &self.party,
+                stands: &self.stands,
+                people: &self.people,
+                place: self.place,
+                entrance: self.entrance,
+                idol: self.idol,
+                scenery: &self.scenery,
+                manifest: m,
+                config: &self.config,
+            };
             let mut state = self.states.remove(m.id).unwrap_or_default();
             let actions = rule.hook(&cx, hook, &mut state);
+            let known = |member: i32| usize::try_from(member).ok().filter(|&m| m < volume.characters());
             for a in actions {
-                match Self::own_action((volume, m.id), &mut state, &self.states, a, save) {
+                match Self::own_action((volume, m.id), &mut state, &self.states, a.signed(m.id), save) {
                     Some(Action::Note(n)) => self.write(n),
+                    Some(Action::Heal { member, hp, sp }) => self.deeds.push(Deed::Heal { member, hp, sp }),
+                    Some(Action::Revive(member)) => self.deeds.push(Deed::Revive(member)),
+                    Some(Action::Join(id)) if id > 0 => self.deeds.extend(known(id).map(|_| Deed::Join(id))),
+                    Some(Action::Part(id)) if id > 0 => self.deeds.push(Deed::Part(id)),
+                    Some(Action::HarmFoes(hp)) => self.deeds.push(Deed::HarmFoes(hp)),
+                    Some(Action::BreakProtects) => self.deeds.push(Deed::BreakProtects),
+                    Some(Action::Unharmed { member, on: true }) => {
+                        self.unharmed.insert(member, m.id.to_string());
+                    }
+                    Some(Action::Unharmed { member, on: false }) => {
+                        self.unharmed.remove(&member);
+                    }
+                    Some(Action::ScaleHarm(s)) => {
+                        self.shares.retain(|(by, had)| by != m.id || (had.by, had.on) != (s.by, s.on));
+                        self.shares.extend((s.percent != 100).then(|| (m.id.to_string(), s)));
+                    }
+                    Some(Action::Air(air)) => {
+                        self.air = (air != Air::default()).then(|| (m.id.to_string(), air));
+                    }
+                    Some(Action::ClearScenery { which, gone: true }) => {
+                        self.cleared.extend(which.into_iter().map(|id| (id, m.id.to_string())));
+                    }
+                    Some(Action::ClearScenery { which, gone: false }) => {
+                        self.cleared.retain(|id, _| !which.contains(id));
+                    }
+                    Some(Action::PlayMusic(tune)) => {
+                        self.tune = (tune != Tune::default()).then(|| (m.id.to_string(), tune));
+                    }
+                    Some(Action::ShowButton(button, shown)) => {
+                        if shown == Shown::default() {
+                            self.signs.remove(&button);
+                        } else {
+                            self.signs.insert(button, (m.id.to_string(), shown));
+                        }
+                    }
+                    Some(Action::PlaySound(sound)) if self.cries.len() + self.lasting.len() < PUTS => {
+                        self.sound(m.id, sound);
+                    }
+                    Some(Action::PlaySound(_)) => tracing::warn!("rule {}: {PUTS} sounds play already", m.id),
+                    Some(Action::StopSound(name)) => self.hush(name),
+                    Some(Action::Go(way)) => self.way = Some(way),
+                    Some(Action::SetRule { id, setting, to }) => {
+                        let setting = setting.map_or_else(String::new, |s| format!(" {s}"));
+                        self.lines.push(format!("rule {id}{setting} {to}"));
+                    }
+                    Some(Action::GiveExperience { member, by }) => {
+                        self.gains.extend(known(member).map(|member| Gain::Experience { member, by }));
+                    }
+                    Some(Action::Infection(n)) if hook.kind() != HookKind::InfectionMoved => {
+                        self.gains.push(Gain::Infection(n));
+                    }
+                    Some(Action::Gold(n)) => self.gains.push(Gain::Gold(n)),
+                    Some(Action::Raise { member, stat, by }) => {
+                        self.gains.extend(known(member).map(|member| Gain::Stat { member, stat, by }));
+                    }
+                    Some(Action::Lead(id)) => {
+                        self.lead = Lead { asked: Some(id), by: (id != 0).then(|| m.id.to_string()) };
+                    }
+                    Some(Action::Put(put)) if self.puts.len() < PUTS => self.puts.push((m.id.to_string(), put)),
+                    Some(Action::Put(_)) => tracing::warn!("rule {}: {PUTS} things wait to be put already", m.id),
+                    Some(Action::Send { who, errand }) if self.sent.len() < PUTS => {
+                        self.sent.push(Sent { by: m.id.to_string(), who, errand });
+                    }
+                    Some(Action::Send { who, .. }) => tracing::warn!("rule {}: {who} is sent too often", m.id),
+                    Some(Action::Menu(menu)) => self.ask(Asked { by: m.id.to_string(), menu }),
+                    Some(Action::AddRow(row)) if hook.kind() == HookKind::MenuOpened => {
+                        self.rows.push(Added { by: m.id.to_string(), row });
+                    }
                     Some(a) => out.push(a),
                     None => {}
                 }
@@ -278,6 +758,26 @@ impl Book {
                 list_area(volume, n, save);
                 None
             }
+            Action::GiveAddress(n) => {
+                if let Some(id) = usize::try_from(n).ok().filter(|id| (1..volume.characters()).contains(id)) {
+                    save.add_party_member(id);
+                }
+                None
+            }
+            Action::GiveItem { member, item } => {
+                hand(volume, save, member, item, true);
+                None
+            }
+            Action::TakeItem { member, item } => {
+                hand(volume, save, member, item, false);
+                None
+            }
+            Action::GiveWord(n) => {
+                if AreaTables::of(volume).words.iter().any(|w| w.id == n) {
+                    save.set_word(n as usize, true);
+                }
+                None
+            }
             Action::Claim { .. } => {
                 tracing::warn!("rule {id}: a claim is a migration's only");
                 None
@@ -290,7 +790,21 @@ impl Book {
     pub fn new_game(&mut self) {
         self.states.clear();
         self.notes.clear();
+        self.lead = Lead::default();
         self.beside = Beside::default();
+        self.drop_asked();
+    }
+
+    /// What was asked for in another play, dropped.
+    fn drop_asked(&mut self) {
+        self.deeds.clear();
+        self.unharmed.clear();
+        self.shares.clear();
+        self.gains.clear();
+        self.menus.clear();
+        self.puts.clear();
+        self.sent.clear();
+        self.way = None;
     }
 
     /// A save carried in from the volume before (CONVERT): what the rules
@@ -311,6 +825,7 @@ impl Book {
     pub fn loaded(&mut self, read: sidecar::Read, save: &SaveData) {
         let sidecar::Read { states, beside, no_cheese } = read;
         (self.states, self.beside) = (states, beside);
+        self.drop_asked();
         let mapped = |n: u16| self.states.values().any(|s| s.mails.iter().any(|m| m.slot == n));
         let unclaimed: Vec<u16> = PORT_SLOTS.filter(|&n| mail::used(save, n) && !mapped(n)).collect();
         if no_cheese.is_none() && unclaimed.is_empty() {
@@ -378,6 +893,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::action::{Breakable, Order};
     use crate::hook::{DesktopEntered, GameStarted};
+    use crate::menu::Menu;
     use crate::{Kind, Manifest, Setting};
 
     /// A rule of the tests' own: at each desktop entry it counts (saved)
@@ -474,6 +990,19 @@ pub(crate) mod tests {
         // A new game forgets it all; the switches stay.
         book.new_game();
         assert!(book.kept().is_empty() && book.config().is_on(&TOY));
+    }
+
+    /// Outside The World a page of goods waits, and what is behind it does not.
+    #[test]
+    fn goods_wait_for_the_world() {
+        let mut book = Book::default();
+        for (name, page) in [("shop", Page::Shop(Vec::new())), ("list", Page::Rows), ("more", Page::Rows)] {
+            let menu = Menu { name: name.into(), page, ..Menu::default() };
+            book.ask(Asked { by: "toy_book".into(), menu });
+        }
+        let lists: Vec<_> = std::iter::from_fn(|| book.take_list()).map(|a| a.menu.name).collect();
+        assert_eq!((&lists[..], book.has_list()), (&["list".into(), "more".into()][..], false));
+        assert_eq!(book.take_menu().map(|a| a.menu.name).as_deref(), Some("shop"));
     }
 
     #[test]

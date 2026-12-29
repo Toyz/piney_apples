@@ -1,0 +1,23 @@
+api = 1
+name = "Foe health"
+version = "1.0"
+author = "piney apples"
+about = "A bar with numbers over every foe, in the place of the game's: what a mod can draw on the screen."
+
+[[rule]]
+id = "foe_health"
+name = "Foe health"
+about = "a foe's HP over its head in a bar of its own, and in numbers"
+script = "health.lua"
+
+[[rule.setting]]
+name = "numbers"
+label = "Numbers"
+help = "The HP it has left, under the bar."
+switch = true
+
+[[rule.setting]]
+name = "far"
+label = "Every foe"
+help = "Or only the one the action button is on."
+switch = true

@@ -2,6 +2,7 @@
 //! A target is measured from the previous slot, never from the end of a draw.
 pub(crate) mod anchor;
 pub(crate) mod glow;
+pub(crate) mod journal;
 mod pose;
 pub(crate) mod snow;
 

@@ -138,6 +138,7 @@ pub struct FieldUi {
     /// `cheatHpStr`: the digits for 5-digit HP. Alike on every volume.
     pub cheat_hp: &'static str,
     /// `panelFlashTbl`: the panel flash's grey steps. Alike on every volume.
+    #[store(fixed)]
     pub panel_flash: &'static [u32],
     /// `menuFaceCcsList`: per `charTbl` row, then Kite before the bracelet.
     pub faces: &'static [MenuFace],
@@ -222,6 +223,7 @@ pub struct FieldUi {
     #[store(text)]
     pub gt_area_info: &'static str,
     /// `ccGetGtNewColor`'s colours. Alike on every volume.
+    #[store(fixed)]
     pub gt_new_colours: &'static [i32],
     /// From Mutation on, the story areas the gate refuses while the bracelet is off, and Kite's line (None on Infection).
     pub gate_refusal: Option<GateRefusal>,
@@ -387,6 +389,7 @@ pub struct FieldUi {
     /// The Controller picture's texture. Alike on every volume.
     pub control_tex: &'static str,
     /// `timeIdolItem`: the items for the places gained. Alike on every volume.
+    #[store(fixed)]
     pub time_idol_item: &'static [i32],
     /// `getSkillMenuStr`'s first piece. Alike on every volume.
     #[store(text)]
@@ -409,6 +412,7 @@ pub struct FieldUi {
     /// The fountains' elements: 80 each, by fountain.
     pub fe_tbl: &'static [&'static [i16]],
     /// `f_limitTbl`: how many count, by server (+ 10 from level 4, + 5 for category 2). Alike on every volume.
+    #[store(fixed)]
     pub f_limit: &'static [i16],
     /// `tpcTalkStr`: the pieces of a trading PC's offer, two and in Japan three. Alike on every volume.
     #[store(text)]
@@ -441,6 +445,7 @@ pub struct FieldUi {
     /// `MagicShopItemList`
     pub magic_shop: &'static [&'static [i32]],
     /// `SetPlItemList`'s page table. Alike on every volume.
+    #[store(fixed)]
     pub pl_item_pages: &'static [i32],
     /// `breederMenuStr`: the breeder's rows (from Japan's Vol. 3 on also Flag Race and Rankings).
     #[store(text)]

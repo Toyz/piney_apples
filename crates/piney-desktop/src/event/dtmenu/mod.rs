@@ -16,7 +16,7 @@ use crate::card::savesys::{INFO_COUNT, SaveDataInfo, SaveSys};
 use crate::draw::anm::Ctx;
 use crate::draw::cursor::bar_fade;
 use crate::draw::kanji::slots::{push_slot, row_width, slots};
-use crate::draw::kanji::{Fonts, Kanji, Kt, Names, extract};
+use crate::draw::kanji::{Fonts, Kanji, Kt, Names};
 use crate::draw::sprite::Sprite;
 use crate::draw::{fade, font};
 use crate::event::message::{MENU_LAYER, MessageKind, MsgWindow, WindowTexture, menu_view, render};
@@ -24,7 +24,10 @@ use crate::save::{SaveState, offset};
 use crate::{Request, Se};
 use piney_data::tables::kanji;
 
+mod own;
 mod save;
+
+pub use own::{Listed, MENU_OWN};
 
 /// `CheckMenuType` while a menu opens or closes.
 pub const MENU_CHANGING: i32 = 12;
@@ -520,6 +523,8 @@ pub struct DtMenu {
     /// The disc's (`volumeNum`): clear data of it or later shows as such.
     volume: Volume,
     pictures: Pictures,
+    /// Not the game's: the rules' rows and menus.
+    own: own::Own,
     /// What the menu did this frame, for `tools/test_desktop_menu_rs.py`.
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
@@ -608,6 +613,7 @@ impl DtMenu {
             save_records: [SaveDataInfo::default(); INFO_COUNT],
             volume,
             pictures,
+            own: own::Own::default(),
             #[cfg(feature = "trace")]
             trace: Vec::new(),
         }
@@ -635,6 +641,12 @@ impl DtMenu {
         self.msg.close();
     }
 
+    /// Not the game's: whether the START button's menu or a page of it is up,
+    /// one that opens or closes too.
+    pub fn is_open(&self) -> bool {
+        [self.menu, self.menu_next].iter().any(|&m| m != -1 && m != MENU_FADE)
+    }
+
     /// `CheckMenuType` (0x0016a8e0).
     pub fn check_menu_type(&self) -> i32 {
         if self.menu == self.menu_next { i32::from(self.menu) } else { MENU_CHANGING }
@@ -658,7 +670,8 @@ impl DtMenu {
                 self.asleep = true;
                 self.still = true;
             }
-            if n != MENU_FADE || self.volume == Volume::InfJp {
+            // A rule's menu has the sound of its own window.
+            if n != MENU_OWN && (n != MENU_FADE || self.volume == Volume::InfJp) {
                 req.push(Request::Se(SE_OPEN));
             }
         }
@@ -710,6 +723,7 @@ impl DtMenu {
             self.cursor.init(true);
         }
         match self.check_menu_type() {
+            -1 if self.own_waits(x) => {}
             -1 => self.start_check(x),
             0 | 1 => self.system_menu(x),
             2 => self.controller(x),
@@ -720,6 +734,7 @@ impl DtMenu {
             7 => self.fade_menu(),
             8 => self.save_sel_menu(x),
             9 => self.save_menu(x),
+            m if m == i32::from(MENU_OWN) => self.own_menu(x),
             _ => {}
         }
     }
@@ -836,11 +851,24 @@ impl DtMenu {
         }
     }
 
+    /// The option list closes: once its dim is out, where it has one.
+    fn leave_list(&mut self) {
+        if self.fade.is_some() {
+            self.undim();
+            self.proccess = 2;
+        } else {
+            self.close_all();
+        }
+    }
+
     /// `SystemMenu` (0x0016aeb0), menu 0: the option list.
     fn system_menu(&mut self, x: &mut MenuCtx) {
         let m = self.menu as usize;
         match self.proccess {
             0 => {
+                if self.menu == MENU_SYSTEM {
+                    self.own_rows(x);
+                }
                 let mut buf = Vec::new();
                 for &it in &self.lists[m].items {
                     let name = self.lists.get(it as usize).map_or(&[][..], |l| &l.name[..]);
@@ -863,15 +891,13 @@ impl DtMenu {
             }
             1 => {
                 self.select(x);
+                if self.own_row_pushed(x) {
+                    return;
+                }
                 match self.key(x) {
                     Some(false) => {
                         self.cursor.init(true);
-                        if self.fade.is_some() {
-                            self.undim();
-                            self.proccess = 2;
-                        } else {
-                            self.close_all();
-                        }
+                        self.leave_list();
                     }
                     Some(true) => {
                         self.cursor.init(true);
@@ -1244,6 +1270,7 @@ impl DtMenu {
             }
         }
         if self.alpha != 0 {
+            self.own.measure(self.volume, fonts, names);
             self.draw_list(&mut f);
         }
         let draws = self.msg.disp(frame_rate);
@@ -1284,25 +1311,32 @@ impl DtMenu {
             _ => return,
         };
         let a = self.alpha;
+        // Longer and wider where the rules have rows in it, which are drawn by
+        // the runtime.
+        let (top, shown, width) =
+            if self.menu == MENU_SYSTEM { self.own.window(&l) } else { (0, l.count.max(0), l.width) };
         if l.disp != 5 {
             let title = if l.title.is_empty() { None } else { Some(&l.title[..]) };
-            for c in square_cells(wx, wy, i32::from(l.width), i32::from(l.count), title, a) {
+            for c in square_cells(wx, wy, i32::from(width), i32::from(shown), title, a) {
                 f.win.push((c, Some(C_WHITE)));
             }
         }
-        for i in 0..l.count.max(0) {
+        for (k, i) in (top..top + shown).enumerate() {
+            let k = k as f32;
             let mut colour = C_WHITE;
             if i == l.select {
                 if l.disp != 5 {
                     // The cursor keeps the 20 pitch.
-                    self.cursor_cells(f, wx, ry + f32::from(20 * i), i32::from(l.width), l.select);
+                    self.cursor_cells(f, wx, ry + 20.0 * k, i32::from(width), l.select);
                 }
                 if self.title {
                     colour = C_TITLE_CHOSEN;
                 }
             }
-            let y = if self.title { ry + TITLE_ROW_PITCH * f32::from(i) } else { ry + f32::from(20 * i) };
-            f.rows.push((i as u8, rx, y, colour));
+            let y = ry + if self.title { TITLE_ROW_PITCH } else { 20.0 } * k;
+            if self.menu != MENU_SYSTEM || usize::from(i as u16) < l.items.len() {
+                f.rows.push((i as u8, rx, y, colour));
+            }
         }
     }
 
@@ -1516,7 +1550,7 @@ impl DtMenu {
             let rows = self.rows.clone().unwrap_or_default();
             let mut k = Kanji::init(3, 24);
             let strn = fonts.expand(&rows, names);
-            k.clm = extract(fonts, &strn, Kt::SmallProportional, k.th, &mut k.tex);
+            k.write(fonts, &strn, Kt::SmallProportional);
             let id = ctx.uploads.len() as u32;
             ctx.uploads.push(k.upload(id, fonts));
             let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 24);
@@ -1541,7 +1575,7 @@ impl DtMenu {
             }
             let mut k = Kanji::init(3, 32);
             let strn = fonts.expand(rows, names);
-            k.clm = extract(fonts, &strn, Kt::SmallProportional, k.th, &mut k.tex);
+            k.write(fonts, &strn, Kt::SmallProportional);
             let id = ctx.uploads.len() as u32;
             ctx.uploads.push(k.upload(id, fonts));
             let mut s = Sprite::mask(MENU_LAYER, TexRef::Upload(id), k.th as i32, 32);

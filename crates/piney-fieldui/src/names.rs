@@ -1,13 +1,16 @@
 //! Not the game's: the colours of the items' names in the menus' lists and of
-//! the areas' words on the Chaos Gate's pages, which the rules may give
+//! the areas' words on the Chaos Gate's pages, and the pictures beside the
+//! items', which the rules may give
 //! (piney-rules' `ItemNamed` and `AreaNamed` hooks, docs/port/rules.md).
 
 use piney_battle::param::Elm;
 use piney_data::tables::kanji;
 use piney_rules::hook::{Adds, AreaKey, AreaNamed, Item, ItemNamed, Power, Wearer};
+use piney_rules::menu::Icon;
 use piney_rules::{Action, Hook, HookKind};
 
-use crate::ctrl::Ctx;
+use crate::ctrl::{Ctx, MenuCtrl};
+use crate::icon;
 use crate::items::{self, ITEMS};
 use crate::menus::equip::{equipment_num, job_weapon};
 use crate::menus::status::{SPC_JOB, spc_i16};
@@ -23,6 +26,27 @@ pub struct Names {
     worn: bool,
     wearers: Vec<Wearer>,
     bag: Vec<Item>,
+}
+
+/// How a name is shown: its colour, and the rule's picture beside it.
+pub struct Shown {
+    pub rgb: [u8; 3],
+    pub icon: Option<Icon>,
+}
+
+impl Shown {
+    /// The picture beside the name, where `m.item_icon` stands: `code` of the
+    /// game's, or the rule's.
+    pub fn beside(&self, m: &mut MenuCtrl, x: &Ctx, code: i32) {
+        match &self.icon {
+            None => m.item_icon.make_packet(code),
+            Some(Icon::Item(category)) => m.item_icon.make_packet(x.texts.items.item_icon(*category)),
+            Some(Icon::Picture(name)) => {
+                let s = &m.item_icon;
+                m.draws.push(icon::own(name, [s.dx, s.dy], s.rgb, s.alpha));
+            }
+        }
+    }
 }
 
 impl Names {
@@ -50,12 +74,13 @@ impl Names {
         Names { menu: menu.into(), member, worn, wearers, bag }
     }
 
-    /// The colour to write `(cat, id)` in: a rule's, or the list's own,
-    /// which is row `own` of `ccSpriteColorTable`.
-    pub fn colour(&self, x: &mut Ctx, (cat, id): (i32, i32), own: usize) -> [u8; 3] {
+    /// How to show `(cat, id)`: a rule's way, or the list's own colour,
+    /// which is row `own` of `ccSpriteColorTable`, and the game's picture.
+    pub fn shown(&self, x: &mut Ctx, (cat, id): (i32, i32), own: usize) -> Shown {
         let [r, g, b, _] = kanji::shared().sprite_color_table[own];
+        let mut shown = Shown { rgb: [r, g, b], icon: None };
         if id < 0 || !x.save.rules.listening(HookKind::ItemNamed) {
-            return [r, g, b];
+            return shown;
         }
         let greyed = GREYS.contains(&own);
         let named = ItemNamed {
@@ -67,14 +92,14 @@ impl Names {
             wearers: self.wearers.clone(),
             bag: self.bag.clone(),
         };
-        let mut colour = [r, g, b];
         for a in x.save.rules.hook(x.texts.volume, &Hook::ItemNamed(named), &mut x.save.save) {
             match a {
-                Action::Colour(rgb) => colour = if greyed { dimmed(rgb, r) } else { rgb },
+                Action::Colour(rgb) => shown.rgb = if greyed { dimmed(rgb, r) } else { rgb },
+                Action::Icon(icon) => shown.icon = Some(icon),
                 a => tracing::warn!("{a:?} is not taken at ItemNamed"),
             }
         }
-        colour
+        shown
     }
 }
 

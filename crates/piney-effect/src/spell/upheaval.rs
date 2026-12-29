@@ -155,7 +155,7 @@ pub fn upheaval_system(ctrl: &mut EffectCtrl, cx: &mut Cx, k: usize) {
             target: s.target,
             pos: aim,
             ttype: s.t_type,
-            sid: s.id,
+            sid: s.sid,
         });
         cx.raise(Event::Sound3dNote { se: 56, pos: aim, note: 67 });
         if check_camera_shake_range(cx, aim) {

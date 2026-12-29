@@ -195,7 +195,7 @@ pub fn skill_useful(t: &Tables, scene: &Scene, party: &Party, sorted: &[SortEntr
     if sk.target_type & 3 != 0 {
         return party.members.iter().flatten().any(|&m| {
             let d = scene.chars[m].cond[cond::DEAD];
-            sid != skill::RESURRECT || (d != 0 && d != 5)
+            t.skill_like(sid) != skill::RESURRECT || (d != 0 && d != 5)
         });
     }
     for e in sorted {
@@ -642,6 +642,14 @@ pub struct ItemCx<'a> {
     pub rng: &'a mut dyn Rng,
 }
 
+/// On whom, for whoever listens.
+fn used_on(ch: &Char) -> Option<piney_events::On> {
+    if ch.ty() & ty::PC != 0 {
+        return u8::try_from(ch.id()).ok().map(piney_events::On::Member);
+    }
+    crate::chara::foe_of(ch).map(piney_events::On::Foe)
+}
+
 /// `ccUseItemRequest(cp, tp, code, pn)` (gcmn 0x0057aa80): `cp` uses item
 /// `code` on `tp`; `pn` is the kind of Grunty the flute calls (0-8, else
 /// 0; Japan's Vols. 1 and 2 pick it here instead). Applies the item's effects
@@ -654,6 +662,10 @@ pub fn use_item_request(cx: &mut ItemCx, cp: usize, tp: usize, code: i32, pn: i3
     let mut out = Vec::new();
     if code < 0 {
         return out;
+    }
+    if let (Ok(member), Some(item)) = (u8::try_from(scene.chars[cp].id()), piney_events::Item::of_code(code)) {
+        let on = used_on(&scene.chars[tp]);
+        piney_events::raise_of(tp, piney_events::Event::UsedItem { member, item, on });
     }
     let by_player = env.player == Some(cp);
     if by_player {

@@ -993,8 +993,9 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
                 for md in &m.mmats {
                     // Only the lit colours are wanted, and they come from
                     // the normals and the lights: the positions are shrunk
-                    // so that every triangle lies inside the GS space and
-                    // comes back (the lit program keeps whole triangles).
+                    // and put 100 off, so that every triangle lies inside
+                    // the view and comes back (the lit program keeps whole
+                    // triangles).
                     let v = piney_render_classic::convert::mmat(
                         model,
                         md,
@@ -1002,11 +1003,10 @@ fn lit(iso_path: &str, archive: &Arc<Archive>, frames: &[i64]) -> Result<String,
                             morphed: None,
                             colours: None,
                             uvs: None,
-                            to_screen: Mat4::from_scale(glam::Vec3::splat(1.0 / 4096.0)),
+                            to_screen: Mat4::from_diagonal(glam::Vec3::splat(100.0 / 4096.0).extend(100.0)),
                             nodes: &[],
                             lights: Some(l),
-                            reject_outside: true,
-                            div_z: piney_render::DIV_Z,
+                            edge: piney_render::near::Edge::Drop,
                             screen,
                             carried: Carried::default(),
                             depth_fog: None,

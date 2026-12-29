@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use piney_data::archive::Archive;
 use piney_data::save::{SaveData, offset};
+use piney_data::tables::sjis;
 use piney_data::{Error, Result};
 use piney_desktop::draw::layers::Layers;
 
@@ -26,6 +27,7 @@ use crate::town::merchant::{self, Merchant, SysopEvent};
 use crate::town::pc::{self, PcEvent, RtownPc, TownPcs};
 use crate::world::CharId;
 use crate::world::cast::Own;
+use crate::world::people::{self, Person};
 use piney_battle::rand::Genrand;
 use piney_event::host::NpcCommand;
 
@@ -53,13 +55,15 @@ pub struct NpcCtx<'a> {
 }
 
 /// One NPC: the class `npcTbl[row].entry.func` made (`ccEntryRtownMerchant`,
-/// `ccEntryRtownPC`, `ccEntryDog`, `ccEntryChibiGuso`).
+/// `ccEntryRtownPC`, `ccEntryDog`, `ccEntryChibiGuso`), or one a rule has
+/// put here.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Npc {
     Merchant(Box<Merchant>),
     Pc(Box<RtownPc>),
     Dog(Box<Dog>),
     Grunty(Box<Grunty>),
+    Person(Box<Person>),
 }
 
 /// What an NPC's frame asked of the game, by class; a grown Grunty's line
@@ -83,6 +87,7 @@ impl Npc {
             Npc::Pc(p) => &p.core,
             Npc::Dog(d) => &d.core,
             Npc::Grunty(g) => &g.core,
+            Npc::Person(p) => &p.pc.core,
         }
     }
 
@@ -92,6 +97,7 @@ impl Npc {
             Npc::Pc(p) => &mut p.core,
             Npc::Dog(d) => &mut d.core,
             Npc::Grunty(g) => &mut g.core,
+            Npc::Person(p) => &mut p.pc.core,
         }
     }
 
@@ -130,6 +136,7 @@ impl Npc {
             }
             Npc::Dog(d) => d.action(cmd),
             Npc::Grunty(g) => g.affect(cmd, a1, a2, cc, kite_dirc, cams),
+            Npc::Person(_) => {}
         }
     }
 
@@ -140,7 +147,7 @@ impl Npc {
         match self {
             Npc::Merchant(m) => m.talk_line(),
             Npc::Pc(p) => p.talk_line(),
-            Npc::Dog(_) | Npc::Grunty(_) => None,
+            Npc::Dog(_) | Npc::Grunty(_) | Npc::Person(_) => None,
         }
     }
 
@@ -152,7 +159,7 @@ impl Npc {
         match self {
             Npc::Merchant(m) => m.command(c, marker, target),
             Npc::Pc(p) => p.command(c, marker, target),
-            Npc::Dog(_) | Npc::Grunty(_) => false,
+            Npc::Dog(_) | Npc::Grunty(_) | Npc::Person(_) => false,
         }
     }
 
@@ -162,6 +169,7 @@ impl Npc {
             Npc::Merchant(m) => m.draw(layers, to_screen, lights),
             Npc::Grunty(g) => g.draw(layers, to_screen, lights),
             Npc::Pc(_) | Npc::Dog(_) => self.core().ch.draw(layers, to_screen, lights),
+            Npc::Person(p) => p.draw(layers, to_screen, lights),
         }
     }
 }
@@ -268,6 +276,33 @@ impl Npcs {
         self.list.iter().filter_map(|n| if let Npc::Grunty(g) = n { Some(g.as_ref()) } else { None })
     }
 
+    /// The rules' people on the list.
+    pub fn people(&self) -> impl Iterator<Item = &Person> {
+        self.list.iter().filter_map(|n| if let Npc::Person(p) = n { Some(p.as_ref()) } else { None })
+    }
+
+    pub(crate) fn people_mut(&mut self) -> impl Iterator<Item = &mut Person> {
+        self.list.iter_mut().filter_map(|n| if let Npc::Person(p) = n { Some(p.as_mut()) } else { None })
+    }
+
+    pub fn person(&self, id: i32) -> Option<&Person> {
+        self.people().find(|p| p.pc.core.id() == id)
+    }
+
+    /// The one `rule` calls `who`.
+    pub(crate) fn person_mut(&mut self, rule: &str, who: &str) -> Option<&mut Person> {
+        self.people_mut().find(|p| p.rule == rule && p.who == who)
+    }
+
+    /// The one `rule` calls `who` off the list at once.
+    pub(crate) fn drop_person(&mut self, rule: &str, who: &str, hits: &mut Hits) {
+        if let Some(p) = self.person_mut(rule, who) {
+            people::off(p, hits);
+            let id = p.pc.core.id();
+            self.list.retain(|n| n.id() != id);
+        }
+    }
+
     /// The Grunty named `id`.
     pub fn grunty(&self, id: i32) -> Option<&Grunty> {
         self.grunties().find(|g| g.core.id() == id)
@@ -344,6 +379,13 @@ impl Npcs {
                         self.events.extend(p.events.iter().map(|&e| (id, NpcEvent::Pc(e))));
                     }
                     false
+                }
+                Npc::Person(p) => {
+                    if let Some(t) = self.pcs.as_mut() {
+                        p.step(ctx, t);
+                        self.events.extend(p.pc.events.iter().map(|&e| (id, NpcEvent::Pc(e))));
+                    }
+                    p.gone()
                 }
                 Npc::Dog(d) => {
                     d.step(ctx);
@@ -442,7 +484,8 @@ impl Npcs {
     }
 
     /// The NPC named `id` as the world reads its `ccChar`: its place, its
-    /// base's height, type flags and name (a Grunty's as it has grown).
+    /// base's height, type flags and name (a Grunty's as it has grown), as
+    /// the disc's texts are written.
     pub fn own(&self, id: i32) -> Option<Own> {
         let n = self.get(id)?;
         let c = n.core();
@@ -450,7 +493,10 @@ impl Npcs {
             pos: c.ch.pos,
             height: c.ch.height,
             flags: c.row.flags,
-            name: Some(c.row.name.clone().into_bytes()),
+            name: Some(match n {
+                Npc::Person(p) => p.name.clone(),
+                _ => sjis::encode(&c.row.name),
+            }),
             listed: n.listed(),
         })
     }

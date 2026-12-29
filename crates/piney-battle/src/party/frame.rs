@@ -140,7 +140,7 @@ mod tests {
         let t = Tables::default();
         let mut save = SaveData::new();
         save.set_u8(SAVE_OPERATION, 9);
-        let party = Party { members: [Some(0), Some(1), None], ids: [0, 2, -1], num: 2 };
+        let party = Party { members: [Some(0), Some(1), None], ids: [0, 2, -1], num: 2, lead: 0 };
         let mut s = SpcThread::default();
         s.start(&save, 0);
         assert_eq!(s.party_strategy, 2);

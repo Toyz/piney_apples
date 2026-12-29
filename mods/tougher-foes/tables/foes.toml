@@ -1,0 +1,3 @@
+# "all" is every row of a list, and 150% is of what the game has there.
+[battle.enemies.all.param]
+max_hp = "150%"

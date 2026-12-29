@@ -48,7 +48,6 @@ impl Section {
 pub enum Key {
     Fullscreen,
     Renderer,
-    Rounder,
     RenderScale,
     PictureShape,
     HudScale,
@@ -56,6 +55,7 @@ pub enum Key {
     DrawDistance,
     SmoothFar,
     ModTextures,
+    ModModels,
     EnlargeTextures,
     Vsync,
     FpsCap,
@@ -67,6 +67,8 @@ pub enum Key {
     MainVolume,
     SeVolume,
     BgmVolume,
+    VoiceVolume,
+    AmbienceVolume,
     SoundOutput,
     Sound,
     ModSounds,
@@ -455,7 +457,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 85] = [
+pub const TABLE: [Setting; 87] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -478,18 +480,6 @@ pub const TABLE: [Setting; 85] = [
         "What draws the picture: Classic, or Modern, the same picture with more of the work left to the graphics card.",
     )
     .flags(&[Flag::Words("--renderer", &[("classic", I(0)), ("modern", I(1))])]),
-    // Not the game's: its triangles are flat.
-    Setting::new(
-        Key::Rounder,
-        "rounder_characters",
-        Section::Display,
-        Switch,
-        OFF,
-        "Rounder characters",
-        "Draw people and monsters with curved surfaces in place of flat ones, so an arm or a face shows fewer corners. Only the Modern renderer does.",
-    )
-    .flags(&[Flag::Set("--rounder-characters", ON)])
-    .live(),
     Setting::new(
         Key::RenderScale,
         "render_scale",
@@ -573,13 +563,25 @@ pub const TABLE: [Setting; 85] = [
     .live(),
     // Not the game's.
     Setting::new(
+        Key::ModModels,
+        "mod_models",
+        Section::Display,
+        Switch,
+        ON,
+        "Models of mods",
+        "Draw the shapes the mods in the mods folder bring in place of the game's own models.",
+    )
+    .flags(&[Flag::Set("--no-mod-models", OFF)])
+    .live(),
+    // Not the game's.
+    Setting::new(
         Key::EnlargeTextures,
         "enlarge_textures",
         Section::Display,
         Choice { picks: &[pick(0, "Off"), pick(1, "2x"), pick(2, "4x")], other: Other::AsFirst },
         I(0),
         "Sharper textures",
-        "Draw the game's textures at two or four times their size, their edges kept clean. A new place takes a few seconds to come to it.",
+        "Draw the game's textures and its text at two or four times their size, their edges kept clean. A new place takes a few seconds to come to it.",
     )
     .flags(&[Flag::Words("--enlarge-textures", &[("off", I(0)), ("2x", I(1)), ("4x", I(2))])])
     .live(),
@@ -613,7 +615,7 @@ pub const TABLE: [Setting; 85] = [
         },
         I(0),
         "Frame rate cap",
-        "At most this many pictures a second. The game itself always runs at its own speed.",
+        "The most pictures a second the window shows. It adds none: the game makes 60 a second on the desktop and 30 in The World, as on the PS2.",
     )
     .flags(&[Flag::Takes("--fps-cap", "N")])
     .live(),
@@ -677,6 +679,30 @@ pub const TABLE: [Setting; 85] = [
     .saved(offset::SE_VOL, Width::Short),
     Setting::new(Key::BgmVolume, "bgm_volume", Section::Sound, Volume, I(VOLUME_MAX), "Music", "The background music.")
         .saved(offset::BGM_VOL, Width::Short),
+    // Not the game's: it plays every line at one volume, and most of
+    // the ambience with the music.
+    Setting::new(
+        Key::VoiceVolume,
+        "voice_volume",
+        Section::Sound,
+        Volume,
+        I(VOLUME_MAX),
+        "Voices",
+        "What people say. A movie's voices are part of its sound and stay as they are.",
+    )
+    .flags(&[Flag::Takes("--voice-volume", "N")])
+    .live(),
+    Setting::new(
+        Key::AmbienceVolume,
+        "ambience_volume",
+        Section::Sound,
+        Volume,
+        I(VOLUME_MAX),
+        "Ambience",
+        "Wind, rain, a field at night, a town's water, the tone of a corrupted place.",
+    )
+    .flags(&[Flag::Takes("--ambience-volume", "N")])
+    .live(),
     Setting::new(
         Key::SoundOutput,
         "sound_output",

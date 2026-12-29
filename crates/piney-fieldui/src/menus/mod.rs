@@ -24,6 +24,7 @@ pub mod leave;
 pub mod merchant;
 pub mod objects;
 pub mod option;
+pub mod own;
 pub mod party;
 pub mod party_menus;
 pub mod personal;
@@ -179,10 +180,11 @@ pub static MENUS: &[MenuDef] = &[
     MenuDef::new(&[89], breeder::rankings_menu).disp(breeder::rankings_menu_disp),
     MenuDef::new(&[90], registry::event_npc_menu),
     MenuDef::new(&[91], registry::item_list_menu).disp(registry::item_list_menu_disp),
+    MenuDef::new(&own::MENUS, own::own_menu).disp(own::own_menu_disp),
 ];
 
 /// The highest menu number, plus one.
-const MENU_COUNT: usize = 92;
+const MENU_COUNT: usize = 102;
 
 static BY_ID: std::sync::LazyLock<[Option<&'static MenuDef>; MENU_COUNT]> = std::sync::LazyLock::new(|| {
     let mut by = [None; MENU_COUNT];

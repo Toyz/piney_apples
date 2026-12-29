@@ -103,12 +103,15 @@ pub struct Battle {
     /// `LevelUpParamTbl`, by character (21 from Mutation on).
     pub level_up: &'static [LevelUpTbl],
     /// `expCalcTbl`, by level difference + 10. Alike on every volume.
+    #[store(fixed)]
     pub exp_calc: &'static [i16],
     /// `ccEntryRaceTbl`: `enemyTbl` in groups of `raceNum` rows. Alike on every volume.
     pub races: &'static [EnemyRace],
     /// `dataDrainErosionTbl`: a Data Drain's side effect by infection / 25. Alike on every volume.
+    #[store(fixed)]
     pub drain_erosion: &'static [[i32; 16]],
     /// `ccSaveData::AddLvErosion`'s `erosionTbl`. Alike on every volume.
+    #[store(fixed)]
     pub erosion: &'static [i32],
     /// `spcDefaultItemList` (21 from Mutation on)
     pub spc_default_items: &'static [[ItemList; 10]],
@@ -119,24 +122,32 @@ pub struct Battle {
     /// `spcAIParam`: a member's; the last three are Quarantine's.
     pub ai_params: &'static [AIParam],
     /// `spcDebuffPriorityType` Alike on every volume.
+    #[store(fixed)]
     pub debuff_priority: &'static [[i16; 9]],
     /// `spcBuffPriorityType` Alike on every volume.
+    #[store(fixed)]
     pub buff_priority: &'static [[i16; 5]],
     /// `debuffTableIndex`
     pub debuff_table_index: &'static [i16],
     /// `buffTableIndex`
     pub buff_table_index: &'static [i16],
     /// The debuffs' ability skills. Alike on every volume.
+    #[store(fixed)]
     pub debuff_skill_ability: &'static [i16],
     /// The debuffs' attribute skills. Alike on every volume.
+    #[store(fixed)]
     pub debuff_skill_attribute: &'static [i16],
     /// The buffs' ability skills. Alike on every volume.
+    #[store(fixed)]
     pub buff_skill_ability: &'static [i16],
     /// The buffs' attribute skills. Alike on every volume.
+    #[store(fixed)]
     pub buff_skill_attribute: &'static [i16],
     /// `ccGetItemIcon(cat, id)` by category: each case of its jump table is `li $v0, icon` (or 0). Alike on every volume.
+    #[store(fixed)]
     pub item_icons: &'static [i32],
     /// `SetItemList`'s page to category: -1 the usable items, -2 the equipment, else the category. Alike on every volume.
+    #[store(fixed)]
     pub item_pages: &'static [i32],
 }
 

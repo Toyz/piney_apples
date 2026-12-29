@@ -176,7 +176,7 @@ pub(super) fn default_think(cx: &mut Cx, e: &mut Enemy) {
         }
         act::ATTACK => {
             if (e.atk_num == 4 || e.atk_num == 5)
-                && let Some(sk) = e.skill_param.and_then(|r| r.get(cx.t, e.ene_id))
+                && let Some(sk) = e.skill_param.and_then(|r| r.get(cx.t, e))
                 && skill::range_check(sk, e.target_dist)
             {
                 cx.out.push(Out::Hold { target: e.target });

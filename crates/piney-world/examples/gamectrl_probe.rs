@@ -247,7 +247,11 @@ fn main() {
                     sc.block_prev,
                 ] = v[..14].try_into().unwrap();
                 sc.game_cnt = v[14..].try_into().unwrap();
+                // The game comes to town 5 (Lia Fail) in event 301 alone, and
+                // there the scene is its own; off the story it is the port's
+                // (`town::lia_fail::off_the_story`).
                 let mut save = piney_data::save::SaveData::default();
+                save.set_event_status(51, 1);
                 for call in calls {
                     match call {
                         SceneCall::Init => sc = Scene::init(volume),

@@ -89,21 +89,52 @@ pub enum Draw {
     /// `SendPacket` of a sprite's queue.
     Send(Vec<Packet>),
     /// A `ccKanji`'s queue, with the text last `Extract`ed into it.
-    Kanji { obj: Obj, text: Vec<u8>, packets: Vec<Packet>, kt: i32 },
+    Kanji {
+        obj: Obj,
+        text: Vec<u8>,
+        packets: Vec<Packet>,
+        kt: i32,
+    },
     /// `ccMsg->Disp()`: the message window's cells and texts.
     Msg(Vec<MsgDraw>),
     /// `ccKanji::Disp(str, count, 1, 1)` on a menu kanji: text drawn at
     /// once (`count` glyphs, -1 all; `kt` the kanji's font).
-    Text { obj: Obj, text: Vec<u8>, dx: f32, dy: f32, rgba: [u8; 4], count: i32, kt: Kt },
+    Text {
+        obj: Obj,
+        text: Vec<u8>,
+        dx: f32,
+        dy: f32,
+        rgba: [u8; 4],
+        count: i32,
+        kt: Kt,
+    },
     /// `menuFade->SendPacket()`: an element of the menu's screen fader
     /// over the whole frame, `c0` to `c1` at `cnt` of `tcnt`.
-    Fade { c0: u32, c1: u32, cnt: i16, tcnt: i16 },
+    Fade {
+        c0: u32,
+        c1: u32,
+        cnt: i16,
+        tcnt: i16,
+    },
     /// `ccHackMenu::Draw`'s animations on its own layer
     /// ([`crate::menus::hack`]).
     Hack(Box<crate::menus::hack::HackDraw>),
     /// `ccNoiz::Draw` on the noise's own layer
     /// ([`piney_desktop::draw::noiz::NOIZ_LAYER`]), in the GS's order.
     Noiz(Vec<piney_render::Cmd>),
+    /// Not the game's: a box of one colour, and a mod's own picture
+    /// ([`crate::overlay`]).
+    Flat {
+        at: [f32; 2],
+        size: [f32; 2],
+        rgba: [u8; 4],
+    },
+    Picture {
+        at: [f32; 2],
+        size: [f32; 2],
+        rgba: [u8; 4],
+        picture: piney_rules::screen::Picture,
+    },
 }
 
 /// What a handler leaves for the rest of the frame.
@@ -223,6 +254,12 @@ impl Ctx<'_> {
     /// volume's (0-17, from Mutation on 0-20).
     pub fn member(&self, id: i32) -> usize {
         id.clamp(0, self.texts.volume.characters() as i32 - 1) as usize
+    }
+
+    /// Not the game's: whether this is The World's menu, or a rule's on the
+    /// desktop ([`crate::desk`]).
+    pub fn in_the_world(&self) -> bool {
+        self.world.game.status != 0
     }
 
     pub fn se(&mut self, n: i32) {
@@ -495,6 +532,10 @@ pub struct MenuCtrl {
     /// Not the game's: what the buttons do beside the one held, by a rule
     /// (`Action::Offer`), up in the notes' place for this frame.
     pub offers: Vec<(piney_rules::hook::Button, piney_rules::Note)>,
+    /// Not the game's: what the rules have of this frame's screen.
+    pub screen: piney_rules::screen::Screen,
+    /// Not the game's: the rules' own menus and rows.
+    pub own: crate::menus::own::Own,
     /// A trace of calls for the harness (feature `trace`).
     #[cfg(feature = "trace")]
     pub trace: Vec<String>,
@@ -653,9 +694,11 @@ impl MenuCtrl {
             option: Default::default(),
             use_instead: None,
             quick: None,
+            own: crate::menus::own::Own::default(),
             pointed: None,
             notes: Vec::new(),
             offers: Vec::new(),
+            screen: Default::default(),
             #[cfg(feature = "trace")]
             trace: Vec::new(),
         }

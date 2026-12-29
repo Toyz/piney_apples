@@ -78,8 +78,12 @@ a Windows build of the launcher on every pull request.
 
 Many tests read the games themselves and skip when the discs are not
 there, as on CI. To run them, put your own disc images in `originals/`
-and extract them under `work/` (both ignored by git); the README's
-[For developers](README.md#for-developers) section explains the layout.
+and extract them under `work/` (both ignored by git), then run `cargo run
+--release -p piney-gen -- gen` to make their tables; the README's
+[For developers](README.md#for-developers) section explains the layout. A
+change to what the tables hold is made with the same command, which also
+writes `crates/piney-data/src/tables/made.rs`: commit that, so that every
+build made before is made again.
 The harnesses under `tools/` (Python) compare the port with the game's
 own code run in an EE interpreter; the maintainer runs them across all
 four volumes before merging.

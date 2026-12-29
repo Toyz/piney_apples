@@ -433,15 +433,16 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     k6.set_colour(7);
     k6.set_alpha(a);
     let names = Names::of_member(x, m.menu, id, true);
-    for k in 0..5 {
+    let worn = [0, 1, 2, 3, 4].map(|k| {
         let cat = if k == 0 { equip::job_weapon(job).0 } else { k + 5 };
-        k6.rgb = names.colour(x, (cat, equip::equipment_num(x, id, cat)), 7);
+        let shown = names.shown(x, (cat, equip::equipment_num(x, id, cat)), 7);
+        k6.rgb = shown.rgb;
         k6.dx = 66.0;
         k6.dy = from_int(k * 17 + 180) + low;
         k6.make_packet(k + 1);
-    }
-    let ic = &mut m.item_icon;
-    ic.set_grid(Grid::ITEM_ICONS);
+        shown
+    });
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
     let weapon_icon = match job {
         1 => 3,
         2 => 5,
@@ -451,10 +452,11 @@ pub fn status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         _ => 0,
     };
     let icon_drop = low + icon_rise(x);
-    for (code, dy) in [(weapon_icon, 180.0), (9, 197.0), (12, 214.0), (11, 231.0), (13, 248.0)] {
-        ic.dx = 50.0;
-        ic.dy = dy + icon_drop;
-        ic.make_packet(code);
+    let icons = [(weapon_icon, 180.0), (9, 197.0), (12, 214.0), (11, 231.0), (13, 248.0)];
+    for ((code, dy), shown) in icons.into_iter().zip(worn) {
+        m.item_icon.dx = 50.0;
+        m.item_icon.dy = dy + icon_drop;
+        shown.beside(m, x, code);
     }
     // Skills, added effects, parameters.
     let skills: Vec<(i16, usize)> = skill_list(x, id).iter().map(|&s| (s, 7)).collect();
@@ -970,6 +972,8 @@ pub fn equip_status_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             Some(p) => {
                 let p = p.clone();
                 m.msg.change(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), None], &names);
+                // Its name stands over it, and it says nothing.
+                m.msg.take_said();
             }
             None => m.msg.change(0x100, None, [None, None, None], &names),
         }
@@ -1048,11 +1052,12 @@ pub fn equip_status_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     k6.dx = 66.0;
     k6.dy = 90.0;
     k6.make_packet(1);
-    let ic = &mut m.item_icon;
-    ic.set_grid(Grid::ITEM_ICONS);
-    ic.dx = 50.0;
-    ic.dy = if x.texts.volume.japan() { 90.0 } else { 88.0 };
-    ic.make_packet(x.texts.items.item_icon(m.item_num >> 16));
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
+    m.item_icon.dx = 50.0;
+    m.item_icon.dy = if x.texts.volume.japan() { 90.0 } else { 88.0 };
+    let (cat, piece) = (m.item_num >> 16, i32::from(m.item_num as i16));
+    let icon = x.texts.items.item_icon(cat);
+    Names::listed(x, m.menu).shown(x, (cat, piece), 7).beside(m, x, icon);
     let mut skills = vec![(-1i16, 7usize); 20];
     for (k, s) in skills.iter_mut().take(3).enumerate() {
         s.0 = ep.skill_id[k];

@@ -6,7 +6,7 @@
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_BUZZ, SE_OK};
-use crate::menus::check_operate;
+use crate::menus::{check_operate, own};
 use piney_desktop::draw::kanji::slots::push_slot;
 
 /// The rows of a list: each item's name in a slot.
@@ -43,8 +43,10 @@ fn no_row_6(m: &MenuCtrl, x: &Ctx) -> bool {
 pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     match m.proccess {
         0 => {
+            own::list_as_was(m);
             let rows = item_rows(m, x);
             extract_menu(m, rows);
+            own::list_opens(m, x);
             x.req.push(Request::TargetFix(true));
             x.change_target(None);
             m.bg_status = 1;
@@ -69,8 +71,9 @@ pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.reverse_head |= 0x40;
             }
             let l = m.list_mut();
-            if l.select >= l.y {
-                l.select = l.y - 1;
+            let rows = l.y.max(l.my);
+            if l.select >= rows {
+                l.select = rows - 1;
             }
             if l.select < 0 {
                 l.select = 0;
@@ -78,7 +81,15 @@ pub fn system_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.proccess += 1;
         }
         1 => {
-            m.select(0, 0, true, x);
+            if !own::list_moves(m, x) {
+                m.select(0, 0, true, x);
+            }
+            if x.pushed_ok()
+                && !x.pushed_cancel()
+                && let Some(flow) = own::list_ok(m, x)
+            {
+                return flow;
+            }
             if no_row_6(m, x) && m.list().select == 6 && x.pushed_ok() {
                 x.se(SE_BUZZ);
                 return Flow::Done;
@@ -179,7 +190,7 @@ pub fn after_change(m: &mut MenuCtrl) {
 /// The list's help line: `DispMsg({0x100, lines}, 0)` while `proccess` is
 /// below 2 (0x00528d68).
 pub fn help(m: &mut MenuCtrl, x: &mut Ctx) {
-    if m.proccess >= 2 {
+    if m.proccess >= 2 || own::list_help(m, x) {
         return;
     }
     let mut a1 = i32::from(m.list().select);

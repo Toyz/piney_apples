@@ -102,6 +102,7 @@ impl<B: AudioBackend> Mixer<B> {
     pub(crate) fn restore(&mut self, mut engine: Engine<B>) {
         engine.spu.set_modern(self.modern);
         engine.set_recordings(self.engine.recordings().cloned());
+        engine.set_shares(self.engine.shares);
         self.engine = engine;
     }
 

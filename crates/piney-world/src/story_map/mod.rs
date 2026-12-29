@@ -40,7 +40,6 @@ use piney_desktop::draw::layers::Layers;
 
 use crate::area::AreaCore;
 use crate::camera::Camera;
-use crate::draw::Fogging;
 use crate::ee::{F, ONE, V4};
 use crate::hit::{HitModel, Hits};
 use crate::sprite::EffSprite;
@@ -504,7 +503,7 @@ impl StoryArea {
             Some(l) => {
                 let names = l.table.iter().map(|n| cx.name(n).into_owned());
                 let (ambient, lights, _) = light_group(&file, &cx.name(l.anim), names, l.skip_missing)?;
-                TownLights { ambient, lights, fog: block.fog, volume, objects: Vec::new(), reach: 1.0 }
+                TownLights { ambient, lights, fog: block.fog, volume, ..TownLights::default() }
             }
             None => TownLights { fog: block.fog, volume, ..TownLights::default() },
         };
@@ -676,8 +675,8 @@ impl StoryArea {
 
     /// The last frame's pieces as generic draws, with `rows`.
     pub fn requests<'a>(&'a self, rows: &'a HashMap<u32, [u8; 2]>) -> Vec<Request<'a>> {
-        let fog = self.block_def().fog.map_or(Fogging::None, |f| Fogging::Depth(f.depth(self.core.lights.reach)));
-        let cx = DrawCx { core: &self.core, fog, rows };
+        let fog = self.core.lights.depth_of(self.block_def().fog);
+        let cx = DrawCx { core: &self.core, fog: fog.into(), rows };
         self.systems.requests(&self.frame, &cx)
     }
 

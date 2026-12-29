@@ -45,15 +45,17 @@ pub(super) fn mac_anu_with(disc: &str, members: &[i32]) -> Option<Session> {
 /// What one party call showed: Kite's line and the frames it was up, the
 /// members' lines.
 #[derive(Clone, Debug, Default)]
-struct Call {
+pub(super) struct Call {
     kite: Option<String>,
     kite_frames: u32,
     members: Vec<String>,
+    /// What it asked for.
+    pub(super) events: Vec<Event>,
 }
 
 /// CHAT (square), the `row`th order of its town page, OK; then 150 frames.
 /// `each` sees every frame from the order on.
-fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, u32)) -> Call {
+pub(super) fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, u32)) -> Call {
     let mut pad = Pad::default();
     let still = Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() };
     let mut call = Call::default();
@@ -79,7 +81,7 @@ fn party_call(s: &mut Session, row: i16, mut each: impl FnMut(&Session, &Frame, 
         };
         pad.read(&raw);
         let frame = s.step(&pad);
-        s.take_events();
+        call.events.extend(s.take_events());
         let Stage::Area(w) = &s.stage else { panic!("left the town") };
         if !w.in_town() {
             panic!("left the town")

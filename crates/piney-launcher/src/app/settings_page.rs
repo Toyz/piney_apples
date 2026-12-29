@@ -276,6 +276,10 @@ impl Launcher {
                 self.change_rule(t, step);
                 Ok(())
             }
+            Target::SwitchMod(w) => {
+                self.switch_mod(w);
+                Ok(())
+            }
             _ => Ok(()),
         };
         if let Err(e) = written {

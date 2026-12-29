@@ -54,17 +54,17 @@ fn area(s: &Session) -> &AreaMode {
     a
 }
 
-fn area_mut(s: &mut Session) -> &mut AreaMode {
+pub(super) fn area_mut(s: &mut Session) -> &mut AreaMode {
     let Stage::Area(a) = &mut s.stage else { panic!("not in The World") };
     a
 }
 
-fn menus(s: &Session) -> &MenuCtrl {
+pub(super) fn menus(s: &Session) -> &MenuCtrl {
     &area(s).ui().ctrl
 }
 
 /// `n` frames with `buttons` down, and the banks of music loaded in them.
-fn down(s: &mut Session, pad: &mut Pad, buttons: Buttons, n: u32) -> Vec<SqContext> {
+pub(super) fn down(s: &mut Session, pad: &mut Pad, buttons: Buttons, n: u32) -> Vec<SqContext> {
     let mut banks = Vec::new();
     for _ in 0..n {
         pad.read(&raw(buttons, 128));
@@ -78,7 +78,7 @@ fn down(s: &mut Session, pad: &mut Pad, buttons: Buttons, n: u32) -> Vec<SqConte
 }
 
 /// To `(area, town, server)` and in play there, with the music loaded on the way.
-fn arrive(s: &mut Session, pad: &mut Pad, want: (i32, i32, i32)) -> Vec<SqContext> {
+pub(super) fn arrive(s: &mut Session, pad: &mut Pad, want: (i32, i32, i32)) -> Vec<SqContext> {
     let mut banks = Vec::new();
     // The scene's numbers change before the place before it is gone.
     let mut left = false;
@@ -101,7 +101,7 @@ fn arrive(s: &mut Session, pad: &mut Pad, want: (i32, i32, i32)) -> Vec<SqContex
 }
 
 /// A page open by itself, past its first frames.
-fn open(s: &mut Session, pad: &mut Pad, menu: i16, step: i16) {
+pub(super) fn open(s: &mut Session, pad: &mut Pad, menu: i16, step: i16) {
     let a = area_mut(s);
     a.ui_mut().open_menu(menu);
     a.world_mut().wait_for_menu();

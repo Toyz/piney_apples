@@ -1,0 +1,29 @@
+api = 1
+name = "How hard"
+version = "1.0"
+author = "piney apples"
+about = "Every foe stronger or weaker, as the player likes, the bosses in each of their forms too: one hook and one function."
+
+[[rule]]
+id = "how_hard"
+name = "How hard"
+about = "foes have more or less HP and Protect, and hit harder or softer"
+script = "hard.lua"
+
+[[rule.setting]]
+name = "hp"
+label = "Their HP and Protect"
+help = "in per cent of what they have in the game"
+number = { default = 150, from = 25, to = 400, step = 25 }
+
+[[rule.setting]]
+name = "attack"
+label = "Their attack"
+help = "in per cent of what it is in the game"
+number = { default = 125, from = 25, to = 400, step = 25 }
+
+[[rule.setting]]
+name = "bosses"
+label = "Bosses too"
+help = "off, a boss is as the game has it"
+switch = true

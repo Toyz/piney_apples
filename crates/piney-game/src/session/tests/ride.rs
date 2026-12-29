@@ -19,7 +19,7 @@ fn give_flute(save: &mut piney_data::save::SaveData, server: i32) {
 
 /// The first word triple in the tables' order that makes a random area on
 /// `server` whose field is not a lake's (or the special types).
-fn field_words(disc: &str, server: i32) -> Option<[i32; 3]> {
+pub(super) fn field_words(disc: &str, server: i32) -> Option<[i32; 3]> {
     let iso = crate::check_image(disc);
     let mut disc = Iso::open(&iso).ok()?;
     let t = crate::mode::area::area_tables(&mut disc).unwrap();

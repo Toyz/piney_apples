@@ -10,11 +10,13 @@ use piney_data::sound::{self, Bank, BankKey, BgmPcm, SndData, Tables, voice};
 use piney_data::volume::Volume;
 
 use crate::AudioBackend;
-use crate::driver::{Command, Driver, VoiceCmd};
+use crate::brought::{Brought, Order, Stage};
+use crate::driver::{Command, Driver, VOICE_VOL, VoiceCmd};
 use crate::hsyn::Synth;
 use crate::midi::Sequencer;
 use crate::own::{Own, Recordings, track_sum};
 use crate::seword::Word;
+use crate::share::Share;
 use crate::{MUSIC_SPU_BASE, RATE, SE_SPU_ADDR, TICK_US};
 
 /// Samples playing into the sound-data input.
@@ -76,8 +78,33 @@ pub struct Engine<B> {
     /// The player's own sounds in place of the game's; no save state's.
     #[serde(skip)]
     pub(crate) own: Own,
+    /// Not the game's: the sounds of the mods' that stand for none of its.
+    brought: Brought,
+    /// How much of the voice lines and of the ambience the player wants;
+    /// no save state's.
+    #[serde(skip)]
+    pub(crate) shares: Shares,
+    /// Each sequencer's sequence is ambience ([`SndData::is_ambience`]).
+    ambient: [bool; 3],
     clock: Ticker,
     pub ticks: u64,
+}
+
+/// A Root Town's [`crate::driver::SqContext::number`].
+const TOWN: i32 = 2;
+
+/// Not the game's, which has no volume for either.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Shares {
+    pub(crate) voices: Share,
+    pub(crate) ambience: Share,
+}
+
+impl Shares {
+    /// Of a sequence, which is ambience or music.
+    fn sequence(&self, ambient: bool) -> Share {
+        if ambient { self.ambience } else { Share::ALL }
+    }
 }
 
 /// SNDBASE's tick against the 48 kHz output: time towards the next tick,
@@ -126,6 +153,9 @@ impl<B: AudioBackend> Engine<B> {
             music: None,
             input: None,
             own: Own::default(),
+            brought: Brought::default(),
+            shares: Shares::default(),
+            ambient: [false; 3],
             clock: Ticker::default(),
             ticks: 0,
         }
@@ -156,8 +186,9 @@ impl<B: AudioBackend> Engine<B> {
                         self.synth.set_volume(port, 0);
                     }
                     self.stop_all();
+                    self.brought.all_off();
                 }
-                Command::Seq(i) => self.set_seq(i),
+                Command::Seq(i) => self.set_seq(snd, i),
                 Command::Play(n) => {
                     self.seq[n].play();
                     self.play_flag[n] = true;
@@ -165,7 +196,8 @@ impl<B: AudioBackend> Engine<B> {
                 }
                 Command::Stop(n) => self.stop(n),
                 // SNDBASE only prints the context.
-                Command::Area(_) => {}
+                // A place's music is loaded next, if it has any.
+                Command::Area(_) => self.brought = Brought::default(),
                 Command::PlayType(t) => self.play_type = t,
                 Command::BgmChange => self.bgm_change(),
             }
@@ -192,6 +224,7 @@ impl<B: AudioBackend> Engine<B> {
         if same {
             return;
         }
+        self.brought.set(from.as_ref());
         self.own.set(from, &self.seq);
         let volume = self.spu.input_volume();
         match &self.input {
@@ -202,6 +235,42 @@ impl<B: AudioBackend> Engine<B> {
             }
             Some(Input::Voice(w)) => self.own.stream(|| w.sum(), volume, w.taken(), false),
             None => {}
+        }
+    }
+
+    /// What a mod has asked for ([`crate::brought`]).
+    pub(crate) fn order(&mut self, order: Order) {
+        self.brought.order(order, self.own.from());
+    }
+
+    /// The game's music as a mod's has to know it.
+    fn stage(&self) -> Stage {
+        let d = &self.driver;
+        let plays = |n: usize| (self.seq[n].playing() && !self.ambient[n]).then(|| self.synth.volume(n + 1) as i32);
+        let started = d.context == TOWN || matches!(d.play_type, 0 | 1);
+        Stage {
+            plays: [plays(0), plays(1)],
+            battles: d.battle_bank && d.sq_num >= 2,
+            has_music: d.sq_num > 0 && started,
+            here: d.game_start,
+            begun: d.bgm_started,
+            fight: d.in_battle,
+            riding: d.riding,
+            music: d.bgm_vol,
+            effects: d.se_vol,
+            voices: self.shares.voices.of_sides(VOICE_VOL).0,
+        }
+    }
+
+    /// As much of the voice lines and the ambience from now on, what plays
+    /// too.
+    pub(crate) fn set_shares(&mut self, to: Shares) {
+        self.shares = to;
+        self.driver.ambience = to.ambience;
+        if let Some(Input::Voice(_)) = self.input {
+            let volume = to.voices.of_sides(VOICE_VOL);
+            self.spu.set_input_volume(volume.0, volume.1);
+            self.own.stream_volume(volume);
         }
     }
 
@@ -233,13 +302,14 @@ impl<B: AudioBackend> Engine<B> {
     /// `wordPlay` (SEWORDS 0x2c74): refused while channel 0 has a file open
     /// (a line or a `BGM.BIN` track), or when the file cannot be opened or
     /// preloaded; else the line streams from the next sample, the input
-    /// volume set from `vol` (`BgmStart`'s `BgmSetVolumeDirect`).
+    /// volume set from `vol` (`BgmStart`'s `BgmSetVolumeDirect`), as much of
+    /// it as the player asked for.
     fn word_play(&mut self, v: &VoiceCmd, data: Option<KeyedSync<voice::Line>>) {
         if self.input.is_some() {
             return;
         }
         let Some(w) = data.and_then(|d| Word::open(d, v.size)) else { return };
-        let volume = ((v.vol >> 16) as u16, v.vol as u16);
+        let volume = self.shares.voices.of_sides(v.vol);
         self.spu.set_input_volume(volume.0, volume.1);
         self.own.stream(|| w.sum(), volume, 0, false);
         self.input = Some(Input::Voice(w));
@@ -289,6 +359,7 @@ impl<B: AudioBackend> Engine<B> {
         // sqAllStop (SNDBASE 0x2db4).
         self.stop_all();
         self.own.unload();
+        self.brought = Brought::default();
         let at = MUSIC_SPU_BASE + self.tables.commse[2];
         self.spu.load(at, bank.clone());
         self.music = Some(bank);
@@ -297,13 +368,14 @@ impl<B: AudioBackend> Engine<B> {
     /// `ccSndCmd(0x9051 + i)`, `(0xa1 + i, 0x2010)`, `(0x40 + i)`: port
     /// `i + 1` gets the bank (priority 0x10, 32 voices), sequencer `i` the
     /// sequence (`ccSetSq`).
-    fn set_seq(&mut self, i: usize) {
+    fn set_seq(&mut self, snd: &SndData, i: usize) {
         let Some(bank) = self.music.clone() else { return };
         let at = MUSIC_SPU_BASE + self.tables.commse[2];
         self.synth.load(i + 1, bank.clone(), at);
         self.synth.set_attr(i + 1, 0x2010);
         if let Some(sq) = bank.sequence(i) {
             self.seq[i].load(sq, i);
+            self.ambient[i] = snd.is_ambience(sq);
             self.own.load(i, &self.seq[i]);
         }
     }
@@ -331,7 +403,12 @@ impl<B: AudioBackend> Engine<B> {
                 self.synth.input(p + 1, &m);
             }
         }
-        self.synth.unheard = std::array::from_fn(|port| port > 0 && self.own.stands_for(port - 1));
+        self.brought.tick(&self.stage());
+        self.synth.heard = std::array::from_fn(|port| match port.checked_sub(1) {
+            Some(n) if self.own.stands_for(n) || self.brought.hushes(n) => Share::NONE,
+            Some(n) => self.shares.sequence(self.ambient[n]),
+            None => Share::ALL,
+        });
         self.synth.tick(&mut self.spu);
         self.ticks += 1;
     }
@@ -346,8 +423,11 @@ impl<B: AudioBackend> Engine<B> {
             if self.own.stands_for_the_input() {
                 input = (0, 0);
             }
-            let own = self.own.sample(|port| self.synth.volume(port) as f32);
-            let (l, r) = self.spu.sample(input, own);
+            let share = |n: usize| self.shares.sequence(self.ambient[n]);
+            let volume = |n: usize| if self.brought.hushes(n) { 0 } else { share(n).of(self.synth.volume(n + 1)) };
+            let own = self.own.sample(|n| volume(n) as f32);
+            let brought = self.brought.sample(self.own.waits());
+            let (l, r) = self.spu.sample(input, [own[0] + brought[0], own[1] + brought[1]]);
             frame[0] = l;
             frame[1] = r;
         }

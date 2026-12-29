@@ -1,0 +1,26 @@
+# The quests, one after another: each begins once the one before it is done
+# and the player has been to `areas` areas. Add another [[quest]] for more.
+
+[[quest]]
+areas = 3
+# The keywords of its field, by their numbers: Quiet Silent Fertile Land. They
+# are the same on every disc.
+words = [5, 23, 37]
+# What is to be used there, and the gold it takes.
+use = { cat = 10, id = 0 } # a Health Drink
+fee = 300
+# What it gives, and what more to one who has this on.
+gift = { cat = 12, id = 0, count = 1 }
+wearing = { cat = 0, id = 0 } # the blades Kite sets out with
+stat = "max_hp"
+by = 20
+
+title = "For a quiet traveller"
+text = """
+There is a field called
+#Y%s#W.
+
+Bring 300 GP and drink to its health there. It gives more to those who have not forgotten what they set out with."""
+poor = "The field waits. 300 GP, it said."
+more = "Kite feels sturdier."
+thanks = "It is less quiet there now."

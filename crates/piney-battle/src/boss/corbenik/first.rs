@@ -229,6 +229,8 @@ fn next_form(b: &mut BossBase, x: &First, cx: &mut Cx) -> Option<Boss> {
     cx.out(Out::Remade);
     let (kite_pos, kite_dirc) = (cx.scene.chars[kite].pos, cx.field.dirc(kite).unwrap_or_default());
     let effects = std::mem::take(&mut b.effects);
+    // A rule is told of the second form as it was of the first.
+    *cx.scene.bosses = crate::might::Might::default();
     Some(super::second::new(cx, kite_pos, kite_dirc, b.center_pos, effects))
 }
 

@@ -20,7 +20,7 @@ use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::model_lights;
 use piney_render::Lights;
 
-use crate::chara::body::Body;
+use crate::chara::body::{Body, Weapon};
 use crate::chara::motion::PLAYER_ANIM_TBL;
 use crate::chara::pose::Play;
 use crate::ee::V4;
@@ -57,13 +57,13 @@ pub struct Kite {
 impl Kite {
     /// With the Amateur Blades.
     pub fn read(archive: &Arc<Archive>) -> Result<Kite> {
-        Kite::read_armed(archive, WEAPON)
+        Kite::read_armed(archive, &Weapon { file: WEAPON.into(), job: 0, row: 0 })
     }
 
-    /// With the blades of the file `weapon` (`EquipWeapon`'s job 0: its
-    /// `r` and `l` models on the hands), the save's
+    /// With the blades `weapon` (`EquipWeapon`'s job 0: its file's `r` and
+    /// `l` models on the hands), the save's
     /// ([`crate::chara::body::weapon_of`]).
-    pub fn read_armed(archive: &Arc<Archive>, weapon: &str) -> Result<Kite> {
+    pub fn read_armed(archive: &Arc<Archive>, weapon: &Weapon) -> Result<Kite> {
         let file = SceneFile::read(archive, BODY)?;
         let (c, sc) = (&file.ccs, &file.scene);
         let clump = c.find_object(CLUMP).ok_or_else(|| Error::NotFound(CLUMP.into()))?;
@@ -79,14 +79,14 @@ impl Kite {
         Ok(kite)
     }
 
-    /// `EquipWeapon`'s job 0 with the weapon file `weapon`: its `r` and
-    /// `l` models on his hands, in place of the blades he held (as
+    /// `EquipWeapon`'s job 0 with `weapon`: its file's `r` and `l` models on
+    /// his hands, in place of the blades he held (as
     /// `ccSPC::ChangeWeapon` hangs a new weapon). Nothing changes when the
     /// file cannot be read.
-    pub fn arm(&mut self, archive: &Arc<Archive>, weapon: &str) {
-        let hands_of =
-            [(names::OBJ_T0_R_HAND, format!("MDL_{weapon}r")), (names::OBJ_T0_L_HAND, format!("MDL_{weapon}l"))];
-        let Ok(w) = SceneFile::read(archive, weapon) else { return };
+    pub fn arm(&mut self, archive: &Arc<Archive>, weapon: &Weapon) {
+        let stem = &weapon.file;
+        let hands_of = [(names::OBJ_T0_R_HAND, format!("MDL_{stem}r")), (names::OBJ_T0_L_HAND, format!("MDL_{stem}l"))];
+        let Ok(w) = SceneFile::read(archive, stem) else { return };
         // GetObjAdrsF searches the clump's nodes. The file also has an
         // object of each node's name in every animation (ExtObj copies,
         // ANM_ctu1atc0's first), which nothing poses: a blade hung on one
@@ -94,9 +94,7 @@ impl Kite {
         let c = &self.file.ccs;
         let node = |name: &str| self.nodes.iter().copied().find(|&o| c.object_name(o) == Some(name));
         self.hands = hands_of.iter().filter_map(|(obj, mdl)| Some((node(obj)?, w.ccs.find_object(mdl)?))).collect();
-        for (obj, mdl) in &hands_of {
-            self.body.attach(obj, w.clone(), mdl);
-        }
+        self.body.equip_weapon(archive, weapon);
         self.weapon = Some(w);
     }
 
@@ -162,7 +160,7 @@ pub fn light_matrix(town: &TownLights, world: Mat4, shaded: bool) -> Lights {
         _ => *l,
     };
     let group = town.objects.iter().chain(&town.lights).map(shade);
-    model_lights(town.volume, group, town.ambient, world)
+    town.coloured(model_lights(town.volume, group, town.ambient, world))
 }
 
 #[cfg(test)]

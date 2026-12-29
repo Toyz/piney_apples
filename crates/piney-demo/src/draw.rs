@@ -111,12 +111,14 @@ fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, 
             tex_swaps: Vec::new(),
             fog,
             depth_fog: None,
+            reject_outside: lights.is_some(),
             lights,
             morph: Vec::new(),
-            reject_outside: true,
             div_z: piney_render::DIV_Z,
             edits: None,
             finer: None,
+            shape: None,
+            item: None,
         }))
     };
     if !opaque.is_empty() {

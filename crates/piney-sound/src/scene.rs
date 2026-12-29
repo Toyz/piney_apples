@@ -115,7 +115,8 @@ fn water_test(d: &mut Driver, tables: &Tables, s: &SceneInput, out: &mut Vec<Com
         return;
     }
     let id = d.looptest as u8;
-    out.push(Command::Msg(vec![0xfd, 1, ch, note, id, 60, 0, 0xfd, 0, ch, note, id, vol as u8, 0]));
+    let vol = d.ambience.of(i64::from(vol)) as u8;
+    out.push(Command::Msg(vec![0xfd, 1, ch, note, id, 60, 0, 0xfd, 0, ch, note, id, vol, 0]));
 }
 
 /// `bgmChurch` (0x0017c3c0), with area 15's event bank. The first frame

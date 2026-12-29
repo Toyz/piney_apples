@@ -95,18 +95,20 @@ fn compare(c: &Case, frames: u32, every: u32, scale: u32) -> Option<(Vec<Differe
     Some((found, worst))
 }
 
-/// Mac Anu, the camera turning, is one picture to both: its canal's water,
-/// skinned and lit people, blended signs, shadows and the panels. What may
-/// differ is an edge's pixels and two surfaces at one depth; and Mesa's CPU
-/// driver blackens a triangle here and there whose fog it interpolates past
-/// the screen's edge, not the same ones for both.
+/// One picture to both, the camera turning: Mac Anu with its canal's water,
+/// skinned and lit people, blended signs, shadows and the panels, Carmina
+/// Gadelica's fog and a field's. What may differ is an edge's pixels and two
+/// surfaces at one depth. Mesa's CPU driver once blackened the triangles of a
+/// floor in one of them, a seventh of a field's picture.
 #[test]
-fn a_town_is_the_same_picture() {
-    let c = CASES.iter().find(|c| c.name == "mac-anu").unwrap();
-    let Some((found, worst)) = compare(c, 12, 4, 1) else { return };
-    assert_eq!(found.len(), 3);
-    let pixels = (worst.size.0 * worst.size.1) as usize;
-    assert!(worst.difference.pixels * 200 < pixels, "frame {}: {:?}", worst.frame, worst.difference);
+fn towns_and_fields_are_the_same_picture() {
+    for name in ["mac-anu", "carmina-gadelica", "field"] {
+        let c = CASES.iter().find(|c| c.name == name).unwrap();
+        let Some((found, worst)) = compare(c, 61, 20, 1) else { return };
+        assert_eq!(found.len(), 4);
+        let pixels = (worst.size.0 * worst.size.1) as usize;
+        assert!(worst.difference.pixels * 500 < pixels, "{name}, frame {}: {:?}", worst.frame, worst.difference);
+    }
 }
 
 /// Seen from Mac Anu's gate, where one arrives, two districts are light

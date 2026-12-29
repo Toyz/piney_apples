@@ -279,8 +279,11 @@ impl Session {
             hud: _,
             wide: _,
             rules: _,
+            hands: _,
+            rule_lines: _,
             looks: _,
             looks_asked: _,
+            replaced: _,
             sys_frames,
             logos_played,
             settings_path: _,
@@ -291,6 +294,7 @@ impl Session {
             game_fade,
             last_shown,
             pause_font: _,
+            paper: _,
             listeners: _,
         } = self;
         SessionView {

@@ -323,19 +323,7 @@ mod tests {
         // Outward-facing triangles of the unit cube.
         let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
         let triangles = quads.iter().flat_map(|q| [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]).collect();
-        let mm = Mmat {
-            kind: Kind::Shadow,
-            name: None,
-            material: None,
-            slot: None,
-            positions,
-            normals: Vec::new(),
-            flags: Vec::new(),
-            colours: Vec::new(),
-            uvs: Vec::new(),
-            skin: Vec::new(),
-            triangles,
-        };
+        let mm = Mmat { positions, triangles, ..Mmat::new(Kind::Shadow) };
         let mesh = ShadowMesh::build(&mm).expect("a closed box");
         assert_eq!(mesh.normals.len(), 6);
         assert_eq!(mesh.edges.len(), 12);

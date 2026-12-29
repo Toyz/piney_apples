@@ -10,6 +10,7 @@
 
 mod deck;
 mod extra;
+mod figures;
 mod host;
 mod mode;
 mod render;
@@ -18,10 +19,11 @@ pub mod settings;
 mod sound;
 mod town_bench;
 
+use crate::extra::frame_cap::FrameCap;
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
-    catch_up, console, convert, dvd, earned, export, fast, fullscreen, logging, padlog, quit, rewind, sounds, states,
-    texts, webp,
+    catch_up, console, convert, dvd, earned, export, fast, files, fullscreen, lines, logging, models, padlog, quit,
+    rewind, sounds, states, tables, texts, webp,
 };
 use crate::mode::{area, desktop, launcher, loose, start, world};
 use std::path::{Path, PathBuf};
@@ -90,7 +92,8 @@ state_load [N]  put the game back as slot N kept it, this run or an earlier one;
 state_slot [N]  choose the save state slot (F6 and F7 step it)
 rewind_to F  put the game back as the rewind kept it after frame F (what letting go of the rewind does, kept in a pad log)
 rules  every rule that may change play: on or off, its settings, what it does
-rule ID [on|off]  a rule on or off for this run (a bundled one's Settings row); rule ID SETTING VALUE sets one of its own";
+rule ID [on|off]  a rule on or off for this run (a bundled one's Settings row); rule ID SETTING VALUE sets one of its own
+mods [reload|watch] [on|off]  for making a mod: reload reads the mods' scripts again while the game runs, watch does so by itself when one is saved";
 
 /// The window's console commands with the settings' live ones.
 fn window_help() -> String {
@@ -118,9 +121,12 @@ struct App {
     settings_path: Option<PathBuf>,
     /// The window's size out of fullscreen as it is now (logical pixels).
     window_size: (u32, u32),
+    /// When the next picture may begin, by the cap.
+    next_picture: FrameCap,
     /// When the last picture was shown, for the cap.
     presented: Instant,
     deck: deck::Clock,
+    journal: deck::journal::Journal,
     redraw_trace: Option<town_bench::live::Trace>,
     // Once the capture fills, defer GPU readback and writing until exit.
     finished_trace: Option<town_bench::live::Trace>,
@@ -135,6 +141,10 @@ struct App {
     keyboard: piney_controls::Keyboard,
     /// The gamepads, gilrs's and our HID reader's as one ([`piney_controls::read`]).
     pads: piney_controls::Pads,
+    /// The keys and which of the two is played with, for the rules' signs of
+    /// buttons; whether anything has been pressed yet.
+    hands: piney_rules::sign::Hands,
+    hands_seen: bool,
     /// The mouse as the camera, and the player's sensitivity settings.
     mouse_camera: piney_controls::MouseCamera,
     tuning: piney_controls::Tuning,
@@ -198,6 +208,8 @@ struct App {
     mute: bool,
     /// The launcher is up: no volume is playing yet.
     launching: bool,
+    /// Whether the mods' scripts have changed, for `mods watch`.
+    watch: Option<piney_mods::Watch>,
 }
 
 impl App {
@@ -235,6 +247,9 @@ impl App {
         }
         if let Some(&("rule" | "rules")) = w.first() {
             return self.rule_line(line);
+        }
+        if let ["mods", "watch", rest @ ..] = w.as_slice() {
+            return self.watch_mods(rest.first() != Some(&"off"));
         }
         if w.first() == Some(&"import_card") {
             let Some(src) = line.split_once(' ').map(|(_, p)| p.trim()).filter(|p| !p.is_empty()) else {
@@ -286,8 +301,26 @@ impl App {
         self.rules_logged = Some(config);
     }
 
+    /// The switches and settings the rules themselves changed in the last
+    /// frame: for this run, and kept as the launcher's Mods page keeps them.
+    /// A replay's are the recorded player's, and only played.
+    fn keep_rules(&mut self) {
+        let lines = self.mode.session().map(crate::session::Session::take_rule_lines).unwrap_or_default();
+        if lines.is_empty() {
+            return;
+        }
+        for l in &lines {
+            self.rule_line(l);
+        }
+        let Some(path) = self.settings_path.as_ref().filter(|_| self.replay.is_empty()) else { return };
+        let kept = lines.iter().filter_map(|l| piney_rules::Config::kept(l)).map(|(name, v)| (name, Some(v)));
+        if let Err(e) = settings::store_rules(path, &kept.collect::<Vec<_>>()) {
+            tracing::warn!("{}: {e}", path.display());
+        }
+    }
+
     /// The console's `rules` (every rule, on or off) and `rule ID on|off`
-    /// or `rule ID SETTING VALUE`, for this run (the launcher's Rules page
+    /// or `rule ID SETTING VALUE`, for this run (the launcher's Mods page
     /// keeps them beside the settings).
     fn rule_line(&mut self, line: &str) -> String {
         let w: Vec<&str> = line.split_whitespace().collect();
@@ -301,6 +334,36 @@ impl App {
                 }
                 Err(e) => e.to_string(),
             },
+        }
+    }
+
+    /// The console's `mods watch`: the mods' files looked at from here on,
+    /// or no more.
+    fn watch_mods(&mut self, on: bool) -> String {
+        self.watch = None;
+        if !on {
+            return "mods watch off".into();
+        }
+        match piney_mods::Watch::begin() {
+            Ok(Some(watch)) => {
+                self.watch = Some(watch);
+                "mods watch on: a script is read again when it is saved".into()
+            }
+            Ok(None) => "this run has no mods folder".into(),
+            Err(e) => format!("mods watch: {e}"),
+        }
+    }
+
+    /// The mods read again if one has changed: told in the console and at the
+    /// side of the screen. A replay keeps those it began with.
+    fn see_mods(&mut self) {
+        if self.launching || !self.replay.is_empty() || !self.watch.as_ref().is_some_and(piney_mods::Watch::changed) {
+            return;
+        }
+        let said = self.console_line("mods reload");
+        self.console.say(&said);
+        if let Some(s) = self.mode.session() {
+            s.note(format!("Mods: {said}"));
         }
     }
 
@@ -327,14 +390,15 @@ impl App {
                     renderer.set_smooth_far(self.screen.smooth_far);
                 }
             }
-            Key::Rounder => {
-                if let Some(renderer) = &mut self.renderer {
-                    renderer.set_rounder(self.screen.rounder);
-                }
-            }
             Key::Sound => {
                 if let Some(audio) = &self.audio {
                     audio.set_modern(self.run.modern_sound());
+                }
+            }
+            Key::VoiceVolume | Key::AmbienceVolume => {
+                if let Some(audio) = &self.audio {
+                    let [voices, ambience] = self.run.sound_shares();
+                    audio.set_shares(voices, ambience);
                 }
             }
             Key::ModSounds => {
@@ -345,6 +409,12 @@ impl App {
             Key::ModTextures | Key::EnlargeTextures => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.set_pictures(render::pictures(&self.screen, false));
+                }
+            }
+            Key::ModModels => {
+                let figures = self.figures();
+                if let Some(renderer) = &mut self.renderer {
+                    renderer.set_figures(figures);
                 }
             }
             Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
@@ -559,6 +629,10 @@ impl App {
         self.apply_rules();
         self.listen();
         self.iso = path;
+        let figures = self.figures();
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_figures(figures);
+        }
         self.options = options;
         self.launching = false;
         // Another disc: its volume's states, and nothing to rewind to.
@@ -573,6 +647,11 @@ impl App {
     /// Without the game's fonts there is no window to ask with, and Escape
     /// quits at once.
     fn toggle_quit(&mut self) {
+        if self.journal.open {
+            self.journal.toggle(self.audio.as_ref());
+            self.keyboard.release_all();
+            return;
+        }
         if self.quit.take().is_some() {
             return;
         }
@@ -620,15 +699,12 @@ impl App {
                 a.frame();
             }
             self.keep_rewind_state(Some(&f));
-            let mut picture = None;
             if let Some(renderer) = &mut self.renderer {
                 renderer.set_overlay(self.mode.archive());
                 renderer.render(&f);
-                let (w, h) = renderer.target_size();
-                picture = Some((w as u16, h as u16, renderer.read_back()));
             }
             if let Some(q) = &mut self.quit {
-                q.hold(picture, self.audio.as_ref());
+                q.hold(self.renderer.as_deref_mut(), self.audio.as_ref());
             }
             return;
         };
@@ -831,7 +907,7 @@ impl App {
     /// Whether fast-forward runs now: not under the console or the quit
     /// prompt, which hold the game's pad and picture.
     fn fast_speed(&self) -> Option<fast::Speed> {
-        self.fast.speed().filter(|_| !self.console.open && self.quit.is_none())
+        self.fast.speed().filter(|_| !self.journal.open && !self.console.open && self.quit.is_none())
     }
 
     /// Run the game frames that are due (more of them while fast-forward
@@ -843,6 +919,7 @@ impl App {
         let speed = self.fast_speed();
         let measure = !self.deck.wait_for_field && self.redraw_trace.is_some();
         let due = self.pace.due(elapsed, rate, speed, now);
+        let mut reading = self.journal.open;
         let pending = self.undrawn.pending();
         let mut submitted = false;
         let mut steps = 0;
@@ -857,9 +934,26 @@ impl App {
                 &self.tuning,
                 logging.then_some(&mut line),
             );
+            extra::hands::see(&mut self.hands, &mut self.hands_seen, &self.keyboard, &self.pads);
             for n in self.pads.take_notes() {
                 tracing::info!("{n}");
             }
+            if self.journal.enabled {
+                let can_open = !self.console.open
+                    && self.quit.is_none()
+                    && !self.launching
+                    && self.rewinding.is_none()
+                    && self.replay.is_empty()
+                    && self.console.fonts().is_some()
+                    && self.win.as_ref().is_some_and(|w| w.config.width >= 320 && w.config.height >= 180);
+                if self.journal.pad(live.buttons, can_open, self.audio.as_ref()) {
+                    self.keyboard.release_all();
+                    reading = true;
+                    steps -= 1;
+                    break;
+                }
+            }
+            self.see_mods();
             for l in logging::take_for_console() {
                 self.console.say(&l);
             }
@@ -950,6 +1044,7 @@ impl App {
                     )
                 });
             }
+            self.mode.set_hands(&self.hands);
             let begin_step = measure.then(Instant::now);
             let returning = self.deck.return_mode != deck::Pivot::Off;
             if returning {
@@ -980,7 +1075,10 @@ impl App {
             self.deck.history.3.glow_mode = self.deck.glow_mode;
             self.deck.history.3.anchor_mode = self.deck.anchor_mode;
             self.deck.history.3.ripple = self.deck.ripple;
-            let mut frame = self.deck.history.capture(self.deck.snow, self.deck.shadows, || self.mode.step(&self.pad));
+            let mut frame = self.journal.capture(rate as u32, || {
+                self.deck.history.capture(self.deck.snow, self.deck.shadows, || self.mode.step(&self.pad))
+            });
+            self.keep_rules();
             if let (Some(t), Some(trace)) = (begin_step, &mut self.redraw_trace) {
                 trace.stages.step += t.elapsed();
             }
@@ -1035,7 +1133,8 @@ impl App {
             }
             self.keep_rewind_state(None);
         }
-        let regular = speed.is_none()
+        let regular = !reading
+            && speed.is_none()
             && self.fast_speed().is_none()
             && !self.console.open
             && self.quit.is_none()
@@ -1050,7 +1149,8 @@ impl App {
                 Some(fast::Speed::Times(_)) => "4x",
                 Some(fast::Speed::Max) => "max",
             };
-            trace.stages.context = self.mode.motion_context().err().unwrap_or("field");
+            trace.stages.context =
+                if reading { "journal" } else { self.mode.motion_context().err().unwrap_or("field") };
             if submitted && trace.stages.context == "field" {
                 trace.nearby(self.mode.deck_nearby());
                 trace.movement(self.mode.deck_movement());
@@ -1059,7 +1159,9 @@ impl App {
                 trace.movement(None);
             }
             trace.stages.snow = if self.deck.snow && submitted { self.deck.history.visible_snow() } else { 0 };
-            trace.stages.decision = if fast_this_frame {
+            trace.stages.decision = if reading {
+                "journal"
+            } else if fast_this_frame {
                 "fast"
             } else if steps == 0 {
                 if self.undrawn.pending() { "exact" } else { "repeat" }
@@ -1251,6 +1353,7 @@ impl App {
         surface.configure(&device, &config);
         let presenter = Presenter::new(&device, config.format);
         let gpu = Gpu::new(device, queue);
+        let figures = self.figures();
         if let Some(trace) = &mut self.redraw_trace {
             trace.set_device(&gpu);
         }
@@ -1261,8 +1364,8 @@ impl App {
                 let renderer = self.renderer.insert(self.screen.renderer.on(gpu, assets));
                 renderer.set_scale(self.screen.render_scale);
                 renderer.set_smooth_far(self.screen.smooth_far);
-                renderer.set_rounder(self.screen.rounder);
                 renderer.set_pictures(render::pictures(&self.screen, false));
+                renderer.set_figures(figures);
             }
         }
         Ok(Display { window, surface, config, presenter })
@@ -1287,6 +1390,11 @@ impl App {
         }
     }
 
+    /// The mods' shapes for the models of the disc that plays.
+    fn figures(&self) -> piney_render::Figures {
+        figures::figures(&self.screen, false, &self.iso, &self.archive, self.volume)
+    }
+
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
         let Some(slot) = self.deck.start(Instant::now()) else { return };
         // Wait out the title and loading screens. Once started, keep the
@@ -1297,6 +1405,7 @@ impl App {
             self.deck.wait_for_field = false;
             trace.start(self.frame_no, slot);
         }
+        self.next_picture.begin(self.screen.fps_cap, Instant::now());
         self.renew_lost_device();
         self.tick(slot);
         self.deck.schedule(slot, self.mode.frame_rate(), self.fast_speed().is_some());
@@ -1363,8 +1472,15 @@ impl App {
             }
             None => overlay,
         };
-        let commands =
-            w.presenter.present(renderer.as_ref(), &view, w.config.width, w.config.height, crtc, overlay.as_ref());
+        let log = self.console.fonts().and_then(|f| self.journal.overlay(f, w.config.width, w.config.height));
+        let commands = w.presenter.present(
+            renderer.as_ref(),
+            &view,
+            w.config.width,
+            w.config.height,
+            crtc,
+            log.or(overlay.as_ref()),
+        );
         renderer.gpu().queue.submit([commands]);
         let ready = Instant::now();
         let delay = self.deck.handoff_delay(slot, ready, self.deck.bypass_wait(speed));
@@ -1454,6 +1570,28 @@ impl ApplicationHandler for App {
                     if fullscreen::is_switch(code, self.alt) {
                         if pressed && !event.repeat {
                             self.toggle_fullscreen();
+                        }
+                        return;
+                    }
+                    if self.journal.enabled && !self.alt && (self.journal.open || code == KeyCode::F4) {
+                        if pressed && !event.repeat && (code == KeyCode::F4 || code == KeyCode::Escape) {
+                            if self.journal.open
+                                || (!self.console.open
+                                    && self.quit.is_none()
+                                    && !self.launching
+                                    && self.rewinding.is_none()
+                                    && self.replay.is_empty()
+                                    && self.console.fonts().is_some()
+                                    && self
+                                        .win
+                                        .as_ref()
+                                        .is_some_and(|w| w.config.width >= 320 && w.config.height >= 180))
+                            {
+                                self.journal.toggle(self.audio.as_ref());
+                                self.keyboard.release_all();
+                            }
+                        } else if pressed && self.journal.open {
+                            self.journal.key(code);
                         }
                         return;
                     }
@@ -1559,12 +1697,9 @@ impl ApplicationHandler for App {
             }
             return;
         }
-        if self.screen.fps_cap > 0 {
-            let next = self.presented + std::time::Duration::from_secs_f64(1.0 / f64::from(self.screen.fps_cap));
-            if Instant::now() < next {
-                event_loop.set_control_flow(ControlFlow::WaitUntil(next));
-                return;
-            }
+        if let Some(next) = self.next_picture.wait(self.screen.fps_cap, Instant::now()) {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+            return;
         }
         event_loop.set_control_flow(ControlFlow::Poll);
         if let Some(w) = &self.win {
@@ -1661,6 +1796,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
                 a.set_voice_options(*english, *parody, *talk_num)
             }
             (Event::SqLoad(ctx), Some(a)) => a.sq_load(*ctx),
+            (Event::Brought(order), Some(a)) => a.order(order.clone()),
             (Event::BgmCtrl(w), Some(a)) => {
                 a.bgm_ctrl(*w);
             }
@@ -1685,6 +1821,7 @@ fn handle(events: Vec<Event>, audio: Option<&Audio>) {
                 | Event::VoiceStop
                 | Event::VoiceOptions { .. }
                 | Event::SqLoad(_)
+                | Event::Brought(_)
                 | Event::BgmCtrl(_)
                 | Event::BgmStream(_)
                 | Event::BgmStreamStop
@@ -1847,7 +1984,11 @@ fn boot(o: &Options) -> Result<Booted, String> {
     let mut disc = crate::open_disc(&o.iso).map_err(|e| e.to_string())?;
     let volume = piney_data::volume::of_disc(&mut disc).map_err(|e| e.to_string())?;
     let data = disc.read_path("DATA/DATA.BIN").map_err(|e| e.to_string())?;
-    let archive = Arc::new(Archive::new(data).map_err(|e| e.to_string())?);
+    let archive = Arc::new(piney_mods::with_versions(
+        Archive::new(data).map_err(|e| e.to_string())?,
+        piney_mods::loaded(),
+        volume,
+    ));
     let mut assets = Assets::new(archive.clone());
     let mode = make_mode("game", &mut assets, o)?;
     Ok(Booted { archive, volume, mode })
@@ -1862,7 +2003,7 @@ fn use_texts(run: &settings::Settings) {
     }
     tracing::info!("texts of the mods' own: {}", found.len());
     for v in piney_data::volume::Volume::PLAYED {
-        piney_data::words::use_words(v, Arc::new(Translated { texts: found.clone(), volume: v }));
+        piney_data::words::use_words(v, Arc::new(Translated::new(found.clone(), v)));
     }
 }
 
@@ -1881,6 +2022,8 @@ fn open_audio(path: &std::path::Path, run: &settings::Settings) -> Option<Audio>
     match Audio::open(path) {
         Ok(a) => {
             a.set_modern(run.modern_sound());
+            let [voices, ambience] = run.sound_shares();
+            a.set_shares(voices, ambience);
             a.set_recordings(recordings(run));
             if a.is_silent() {
                 tracing::warn!("no sound: {}", a.silent_reason.as_deref().unwrap_or("no output device"));
@@ -2061,6 +2204,11 @@ enum Make {
     Music(PathBuf),
     Voices(PathBuf),
     Text(PathBuf),
+    Lines(PathBuf),
+    Tables(PathBuf),
+    Models(PathBuf),
+    Files(PathBuf),
+    Patches(PathBuf),
     Converted(PathBuf),
 }
 
@@ -2073,15 +2221,55 @@ impl Make {
             Make::Music(dir) => sounds::music(discs, dir, run.modern_sound()),
             Make::Voices(dir) => sounds::voices(discs, dir, run.get(Key::Voice).as_bool()),
             Make::Text(dir) => texts::export(discs, dir),
+            Make::Lines(dir) => lines::export(discs, dir, run.get(Key::Voice).as_bool()),
+            Make::Tables(dir) => tables::export(discs, dir),
+            Make::Models(dir) => models::export(discs, dir),
+            Make::Files(dir) => files::export(discs, dir),
+            Make::Patches(of) => files::patches(discs, of),
             Make::Converted(pack) => {
                 let mods = mods.map(Path::to_path_buf).or_else(|| Some(piney_data::home::places()?.mods()));
                 let (dir, done) = convert::pack(discs, pack, &mods.ok_or("there is no folder for mods")?)?;
                 return Ok((dir, done.to_string()));
             }
         };
-        let (Make::Textures(dir) | Make::Music(dir) | Make::Voices(dir) | Make::Text(dir) | Make::Converted(dir)) =
-            self;
+        let (Make::Textures(dir)
+        | Make::Music(dir)
+        | Make::Voices(dir)
+        | Make::Text(dir)
+        | Make::Lines(dir)
+        | Make::Tables(dir)
+        | Make::Models(dir)
+        | Make::Files(dir)
+        | Make::Patches(dir)
+        | Make::Converted(dir)) = self;
         Ok((dir, done?.to_string()))
+    }
+}
+
+/// What there is to do for one who makes a mod, with no disc.
+enum Begun {
+    Mod(String, piney_mods::Language),
+    Names(PathBuf),
+}
+
+impl Begun {
+    /// Done, `mods` the command line's mods folder: what it says.
+    fn done(self, mods: Option<PathBuf>) -> Result<String, String> {
+        match self {
+            Begun::Mod(name, language) => {
+                let dir = mods.or_else(|| Some(piney_data::home::places()?.mods()));
+                let dir = dir.ok_or("there is no folder for mods")?;
+                let of = piney_mods::begin(&dir, &name, language).map_err(|e| format!("{}: {e}", dir.display()))?;
+                Ok(format!("begun: {}", of.display()))
+            }
+            Begun::Names(of) if !of.join(piney_mods::MANIFEST).is_file() => {
+                Err(format!("{}: no {} there", of.display(), piney_mods::MANIFEST))
+            }
+            Begun::Names(of) => {
+                piney_mods::write_names(&of).map_err(|e| format!("{}: {e}", of.display()))?;
+                Ok(format!("written: the names in {}", of.display()))
+            }
+        }
     }
 }
 
@@ -2103,6 +2291,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut mode_name = String::from("game");
     let mut shot: Option<String> = None;
     let mut deck = deck::Clock::default();
+    let mut journal = deck::journal::Journal::default();
     let mut town_bench = None;
     let mut frames = 60u32;
     let mut presses = String::new();
@@ -2115,6 +2304,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut pad_log: Option<String> = None;
     let mut mods: Option<PathBuf> = None;
     let mut making: Option<Make> = None;
+    let mut begun: Option<Begun> = None;
     let mut import_card: Option<PathBuf> = None;
     let mut replay: Option<String> = None;
     let mut states_dir: Option<PathBuf> = None;
@@ -2167,6 +2357,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--deck-shadows" => deck.shadows = true,
             "--deck-models" => deck.models = true,
             "--deck-town" => deck.town = true,
+            "--deck-journal" => journal.enabled = true,
             "--deck-ripple" => deck.ripple = true,
             "--deck-anchor" => deck.anchor_mode = deck::Pivot::Show,
             "--deck-anchor-observe" => deck.anchor_mode = deck::Pivot::Observe,
@@ -2234,6 +2425,14 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--export-music" => making = args.next().map(|dir| Make::Music(dir.into())),
             "--export-voices" => making = args.next().map(|dir| Make::Voices(dir.into())),
             "--export-text" => making = args.next().map(|dir| Make::Text(dir.into())),
+            "--export-lines" => making = args.next().map(|dir| Make::Lines(dir.into())),
+            "--export-tables" => making = args.next().map(|dir| Make::Tables(dir.into())),
+            "--export-models" => making = args.next().map(|dir| Make::Models(dir.into())),
+            "--export-files" => making = args.next().map(|dir| Make::Files(dir.into())),
+            "--make-patches" => making = args.next().map(|of| Make::Patches(of.into())),
+            "--new-mod" => begun = args.next().map(|name| Begun::Mod(name, piney_mods::Language::Lua)),
+            "--new-rhai-mod" => begun = args.next().map(|name| Begun::Mod(name, piney_mods::Language::Rhai)),
+            "--mod-names" => begun = args.next().map(|of| Begun::Names(of.into())),
             "--import-card" => import_card = args.next().map(PathBuf::from),
             "--skip-name" => name_entry = false,
             "--card" => {
@@ -2272,7 +2471,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--deck-models: recover nearby animated models in world space");
                 println!("--deck-town: extend Return to cleared town contacts");
                 println!(
-                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  Open session history with L3 + Up or F4\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
                 );
                 println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
                 println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");
@@ -2308,6 +2507,27 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!(
                     "--export-text DIR: what a player reads in the game as translation files (.po) in DIR, a file a disc and each text once, then done; a file there already is left alone, its texts too"
                 );
+                println!(
+                    "--export-lines DIR: what is said in the game as a table (.csv) in DIR, a file a disc: each line, who says it, what a recording of it is called and whether the game has one, then done; a file there already is left alone"
+                );
+                println!(
+                    "--export-tables DIR: the numbers, switches and names of the game's tables as TOML files in DIR, a folder a disc, then done; a file there already is left alone"
+                );
+                println!(
+                    "--export-models DIR: the characters, monsters, weapons and other models of the discs as .glb files in DIR, which Blender opens, under the names a mod's own would have, then done; files there already are left alone"
+                );
+                println!(
+                    "--export-files DIR: the scene files of the discs' DATA.BIN (.ccs) in DIR, one that differs from disc to disc in a folder of each, then done; files there already are left alone"
+                );
+                println!(
+                    "--make-patches MOD: for each .ccs in the folder disc of the mod in the folder MOD, a patch to the game's file (.bps) beside it, which is what to hand on, then done"
+                );
+                println!(
+                    "--new-mod NAME: a mod called so begun in the mods folder (--mods DIR another): a manifest, a script in Lua that does a little and the names an editor completes, then done; --new-rhai-mod NAME: its script in Rhai"
+                );
+                println!(
+                    "--mod-names MOD: this version's names for an editor put into the folder MOD of a mod in Lua, then done"
+                );
                 println!("--quit N: with --shot, Escape's quit prompt opened at frame N (the game stops under it)");
                 println!(
                     "--webp OUT.webp [--webp-from F] [--webp-every N] [--webp-quality Q]: the frames from F on (every Nth, lossy at Q, 80) as one animated WebP; runs headless like --shot (--shot OUT.webp does the same); a loose stream with no --frames records once through"
@@ -2330,6 +2550,19 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
         }
     }
+    if let Some(begun) = begun {
+        return match begun.done(mods) {
+            Ok(said) => {
+                println!("{said}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
     if let Some((out, check)) = &town_bench {
         let scale = over.display().render_scale;
         if *check {
@@ -2436,9 +2669,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         let ready = crate::open_disc(path).map(|mut d| piney_data::pack::has_port_data(&mut d)).unwrap_or(false);
         if !ready {
             tracing::error!(
-                "{}: no port data of version {} (a build made before it): run piney-build again",
-                path.display(),
-                piney_data::pack::DATA_VERSION
+                "{}: no port data of this version (a build another version made): run piney-build again",
+                path.display()
             );
             return ExitCode::from(1);
         }
@@ -2461,7 +2693,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         if let Some(dir) = mods.clone().or_else(own) {
             piney_mods::load(&dir);
             use_texts(&run);
+            piney_mods::use_tables();
         }
+        piney_mods::load_shipped();
     }
     // Each volume's tables come from its disc's port data.
     for path in &playing {
@@ -2509,7 +2743,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     };
     let archive = match Archive::new(data) {
-        Ok(a) => Arc::new(a),
+        Ok(a) => Arc::new(piney_mods::with_versions(a, piney_mods::loaded(), volume)),
         Err(e) => {
             tracing::error!("{}: DATA/DATA.BIN: {e}", iso.display());
             return ExitCode::from(1);
@@ -2623,10 +2857,11 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         };
         renderer.set_scale(display.render_scale);
         renderer.set_smooth_far(display.smooth_far);
-        renderer.set_rounder(display.rounder);
         renderer.set_pictures(render::pictures(&display, true));
+        renderer.set_figures(figures::figures(&display, true, &iso, &archive, volume));
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
+        mode.set_hands(&extra::hands::of(&settings::keys::bindings(&run)));
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {
@@ -2839,8 +3074,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             }
             // The prompt opened this frame: this picture held under it.
             if let Some(q) = prompt.as_mut() {
-                let (w, h) = renderer.target_size();
-                q.hold(Some((w as u16, h as u16, renderer.read_back())), None);
+                q.hold(Some(renderer.as_mut()), None);
             }
             record(renderer.as_ref(), f, mode.frame_rate(), &mut recorder, &mut since);
             ran = f + 1;
@@ -2863,6 +3097,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 }) {
                     Ok(b) => {
                         renderer.set_archive(b.archive.clone());
+                        renderer.set_figures(figures::figures(&display, true, &path, &b.archive, b.volume));
                         mode = b.mode;
                         println!("launcher: {} at frame {}", b.volume.title(), f + 1);
                     }
@@ -2958,6 +3193,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         return ExitCode::from(2);
     }
     let mut app = App {
+        journal,
         mode,
         display_offset: (0, 0),
         run,
@@ -2966,6 +3202,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         screen: display,
         settings_path,
         window_size: display.window,
+        next_picture: FrameCap::new(Instant::now()),
         presented: Instant::now(),
         deck,
         redraw_trace: town_bench::live::Trace::requested(),
@@ -2976,6 +3213,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         win: None,
         display: event_loop.owned_display_handle(),
         instance: None,
+        hands: extra::hands::of(&bindings),
+        hands_seen: false,
         keyboard: piney_controls::Keyboard::new(bindings),
         pads,
         mouse_camera,
@@ -3015,6 +3254,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         options,
         mute,
         launching,
+        watch: None,
     };
     app.mode.set_hud(app.hud());
     app.apply_rules();

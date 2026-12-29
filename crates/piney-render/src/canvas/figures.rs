@@ -1,0 +1,219 @@
+//! The figures that stand for models of the game's ([`crate::Figure`]): made
+//! on threads as they are first drawn, and put into the frames.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+use piney_data::model::Kind;
+
+use crate::assets::File;
+use crate::figure::{Fit, Shown};
+use crate::{Assets, Cmd, Figure, Figures, Frame, ModelDraw};
+
+/// What is drawn in the places of a frame's commands, by their numbers.
+pub type Dressed = BTreeMap<usize, Vec<ModelDraw>>;
+
+/// A figure on its way, or here, or not to be had.
+enum Made {
+    Soon(Receiver<Option<Figure>>),
+    Here(Arc<Figure>),
+    Not,
+}
+
+#[derive(Default)]
+pub(super) struct Wardrobe {
+    given: Figures,
+    /// What the rules want in a model's place, by the names of both.
+    chosen: BTreeMap<String, String>,
+    /// What they want beside one, by the name of that.
+    worn: BTreeMap<String, Vec<String>>,
+    made: HashMap<String, Made>,
+    /// A figure's bones on a model's, by the figure, the model's file and the
+    /// model.
+    fits: HashMap<(String, String, u32), Option<Arc<Fit>>>,
+}
+
+impl Wardrobe {
+    /// Other figures from here on; those made are forgotten.
+    pub fn set(&mut self, given: Figures) {
+        let (chosen, worn) = (std::mem::take(&mut self.chosen), std::mem::take(&mut self.worn));
+        *self = Wardrobe { given, chosen, worn, ..Wardrobe::default() };
+    }
+
+    pub fn choose(&mut self, chosen: BTreeMap<String, String>, worn: BTreeMap<String, Vec<String>>) {
+        (self.chosen, self.worn) = (chosen, worn);
+    }
+
+    /// What the figures put in the place of `frame`'s models.
+    pub fn dress(&mut self, assets: &mut Assets, frame: &Frame) -> Dressed {
+        let any = self.given.make.is_some();
+        let mut of = |m: &ModelDraw| match m.alone() {
+            Some(name) => Some(self.alone(assets, name, m)),
+            None if any => self.instead(assets, m),
+            None => None,
+        };
+        models_of(frame).filter_map(|(i, m)| Some((i, of(m)?))).collect()
+    }
+
+    /// The figure `name` by itself; nothing until it is made.
+    fn alone(&mut self, assets: &mut Assets, name: &str, m: &ModelDraw) -> Vec<ModelDraw> {
+        let Some(figure) = self.figure(assets, name) else { return Vec::new() };
+        let key = (name.to_string(), String::new(), 0);
+        let fit = self.fits.entry(key).or_insert_with(|| Some(Arc::new(figure.alone())));
+        fit.as_ref().map(|fit| figure.drawn(m, fit, &[])).unwrap_or_default()
+    }
+
+    /// The figures beside `frame`'s models put into what is `dressed`: after
+    /// what stands for the model, or after itself.
+    pub fn add_beside(&mut self, assets: &mut Assets, frame: &Frame, dressed: &mut Dressed) {
+        if self.given.beside.is_empty() && self.worn.is_empty() {
+            return;
+        }
+        for (i, m) in models_of(frame) {
+            let beside = self.beside(assets, m);
+            if !beside.is_empty() {
+                dressed.entry(i).or_insert_with(|| vec![m.clone()]).extend(beside);
+            }
+        }
+    }
+
+    /// What is drawn beside `m`.
+    fn beside(&mut self, assets: &mut Assets, m: &ModelDraw) -> Vec<ModelDraw> {
+        let all = || self.given.beside.keys().chain(self.worn.keys());
+        if !all().any(|name| names_of(m).any(|n| name.split('+').next() == Some(n))) {
+            return Vec::new();
+        }
+        let Some(file) = assets.file(&m.file) else { return Vec::new() };
+        let model = file.ccs.object_name(m.model);
+        let of = |name: &str| {
+            let given = self.given.beside.get(name).into_iter().chain(self.worn.get(name));
+            given.flatten().cloned().collect::<Vec<_>>()
+        };
+        let mut names = Vec::new();
+        if begins(&file, m, true) {
+            names.extend(names_of(m).flat_map(&of));
+        }
+        if let Some(model) = model.filter(|_| begins(&file, m, false)) {
+            names.extend(names_of(m).flat_map(|name| of(&format!("{name}+{model}"))));
+        }
+        let mut drawn = Vec::new();
+        for name in names {
+            let Some(figure) = self.figure(assets, &name) else { continue };
+            // It is what it is, whatever the model beside it shows.
+            let worn = figure.worn(&Shown::of(&file, m)).unwrap_or_default();
+            if let Some(fit) = self.fit(&figure, &name, &file, m) {
+                drawn.extend(figure.drawn(m, &fit, &worn));
+            }
+        }
+        drawn
+    }
+
+    /// What stands for `m`; None: itself.
+    fn instead(&mut self, assets: &mut Assets, m: &ModelDraw) -> Option<Vec<ModelDraw>> {
+        // One model alone goes by its own name, which takes its file to know.
+        let asked = |name| self.named(name).is_some() || self.names_a_model_of(name);
+        if m.shape.is_none() && !names_of(m).any(asked) {
+            return None;
+        }
+        let file = assets.file(&m.file)?;
+        let (name, all_of_it) = self.asked_for(&file, m)?;
+        let figure = self.figure(assets, &name)?;
+        let worn = figure.worn(&Shown::of(&file, m));
+        // One of its own is that whatever the model shows.
+        let worn = if m.shape.is_some() { worn.unwrap_or_default() } else { worn? };
+        // A file's figure stands for all of it, the parts beside a body too;
+        // and it is drawn once, however many commands the meshes take.
+        if !begins(&file, m, all_of_it) {
+            return Some(Vec::new());
+        }
+        Some(figure.drawn(m, &*self.fit(&figure, &name, &file, m)?, &worn))
+    }
+
+    /// The bones of the figure `name` on those of `m`, a model of `file`.
+    fn fit(&mut self, figure: &Figure, name: &str, file: &File, m: &ModelDraw) -> Option<Arc<Fit>> {
+        let key = (name.to_string(), m.file.clone(), m.model);
+        let fit = self.fits.entry(key).or_insert_with_key(|(name, stem, model)| {
+            let fit = figure.fit(file, *model).map(Arc::new);
+            if fit.is_none() {
+                tracing::warn!("the model {name} has none of the bones of {stem}");
+            }
+            fit
+        });
+        fit.clone()
+    }
+
+    /// The figure asked for in the place of `m`, a model of `file`, and
+    /// whether it is in that of the whole file: its own first, then what
+    /// goes by its item, then by its file.
+    fn asked_for(&self, file: &File, m: &ModelDraw) -> Option<(String, bool)> {
+        let model = file.ccs.object_name(m.model);
+        let by_name = |name: &str| {
+            let one = || self.named(&format!("{name}+{}", model?)).map(|figure| (figure, false));
+            self.named(name).map(|figure| (figure, true)).or_else(one)
+        };
+        let found = m.shape.as_deref().map(|shape| (shape, true)).or_else(|| names_of(m).find_map(by_name));
+        found.map(|(figure, all_of_it)| (figure.to_string(), all_of_it))
+    }
+
+    /// What stands for the file or the model called `name`.
+    fn named(&self, name: &str) -> Option<&str> {
+        self.chosen.get(name).or_else(|| self.given.names.get(name)).map(String::as_str)
+    }
+
+    fn names_a_model_of(&self, file: &str) -> bool {
+        let of = |name: &String| name.strip_prefix(file).is_some_and(|rest| rest.starts_with('+'));
+        self.chosen.keys().any(of) || self.given.names.iter().any(of)
+    }
+
+    /// The figure called `name`, once it is made.
+    fn figure(&mut self, assets: &mut Assets, name: &str) -> Option<Arc<Figure>> {
+        if !self.made.contains_key(name) {
+            let (tx, rx) = channel();
+            let (make, name) = (self.given.make.clone()?, name.to_string());
+            self.made.insert(name.clone(), Made::Soon(rx));
+            // Nobody waits any more where the canvas is gone.
+            std::thread::spawn(move || drop(tx.send(make(&name))));
+        }
+        let made = self.made.get_mut(name)?;
+        if let Made::Soon(rx) = made {
+            let got = if self.given.waits { rx.recv().map_err(|_| TryRecvError::Disconnected) } else { rx.try_recv() };
+            match got {
+                Ok(Some(figure)) => {
+                    assets.set_figure(figure.name().to_string(), figure.file().clone());
+                    *made = Made::Here(Arc::new(figure));
+                }
+                Ok(None) | Err(TryRecvError::Disconnected) => *made = Made::Not,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        if let Made::Here(figure) = made { Some(figure.clone()) } else { None }
+    }
+}
+
+/// What a mod may call what `m` is of: the item it is, and its file.
+fn names_of(m: &ModelDraw) -> impl Iterator<Item = &str> {
+    m.item.as_deref().into_iter().chain([&*m.file])
+}
+
+fn models_of(frame: &Frame) -> impl Iterator<Item = (usize, &ModelDraw)> {
+    frame.cmds.iter().enumerate().filter_map(|(i, c)| match c {
+        Cmd::Model(m) => Some((i, &**m)),
+        _ => None,
+    })
+}
+
+/// Whether what goes with a model of `file`, or with `all_of_it`, is drawn at
+/// `m`: once, however many commands the meshes take.
+fn begins(file: &File, m: &ModelDraw, all_of_it: bool) -> bool {
+    let first = whole_model(file).filter(|_| all_of_it).unwrap_or(m.model);
+    m.model == first && m.mmats.iter().any(|d| d.index == 0)
+}
+
+/// The model of `file` a figure takes the place of: the body, or in a file
+/// of rigid ones the first.
+fn whole_model(file: &File) -> Option<u32> {
+    let drawn = || file.models.iter().filter(|(_, m)| m.mmats.iter().any(|mm| mm.kind != Kind::Shadow));
+    let body = drawn().filter(|(_, m)| m.bends()).map(|(&o, _)| o).min();
+    body.or_else(|| drawn().map(|(&o, _)| o).min())
+}

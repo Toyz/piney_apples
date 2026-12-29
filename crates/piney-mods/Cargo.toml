@@ -7,7 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+piney-data.workspace = true
 piney-rules.workspace = true
+flate2.workspace = true
 # Luau: Lua with read-only libraries, a call back from every loop to stop a
 # script that never ends, and tables that keep one order from run to run.
 mlua = { version = "0.12.3", default-features = false, features = ["luau", "send"] }
@@ -16,10 +18,9 @@ rhai = { version = "1.27.0", default-features = false, features = ["std", "serde
 serde.workspace = true
 serde_json = "1.0.151"
 toml = "1.2.3"
+# A mod handed round as one file.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
 tracing.workspace = true
-
-[dev-dependencies]
-piney-data.workspace = true
 
 [lints]
 workspace = true

@@ -481,7 +481,7 @@ fn pp_of(cx: &Cx) -> i16 {
 /// `GetMaxPP()` (0x00475540): `bossTbl[base->id].maxPP`.
 fn max_pp_of(cx: &Cx) -> i16 {
     let id = usize::try_from(cx.scene.chars[cx.me].id()).unwrap_or(0);
-    cx.t.bosses.get(id).map_or(0, |r| r.max_pp)
+    cx.boss_max_pp(id)
 }
 
 fn held(b: &BossBase, cx: &Cx) -> bool {
@@ -2074,9 +2074,9 @@ fn affect(b: &mut BossBase, x: &mut Magus, cx: &mut Cx) {
             }
         }
         21 => {
+            let hp = cx.boss_hp(4500);
             let ch = &mut cx.scene.chars[me];
-            ch.hp = 4500;
-            ch.max_hp = 4500;
+            (ch.hp, ch.max_hp) = (hp, hp);
             if let Some(p) = cx.scene.param_mut(me) {
                 p.pp = -1;
                 p.pp_count = 0;

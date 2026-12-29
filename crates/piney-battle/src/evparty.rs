@@ -811,7 +811,7 @@ mod tests {
         r.chars[0] = Some(0);
         r.ids[1] = 2;
         r.chars[1] = Some(1);
-        r.party = Party { members: [Some(0), Some(1), None], ids: [0, 2, -1], num: 2 };
+        r.party = Party { members: [Some(0), Some(1), None], ids: [0, 2, -1], num: 2, lead: 0 };
         r
     }
 

@@ -11,34 +11,57 @@ use piney_battle::rules::flow;
 use piney_data::save::SaveData;
 use piney_desktop::SaveState;
 use piney_rules::hook::{
-    self, ActionButton, Aim, DungeonKey, Object, ObjectKind, SaddleButton, Statue, Target, Thing, Trap,
+    self, ActionButton, Aim, DungeonKey, Idol, Object, ObjectKind, SaddleButton, Statue, Target, Thing, Trap,
 };
 use piney_rules::{Action, Book, Hook, HookKind};
 
 use crate::combat::Combat;
 use crate::combat::ride::Riding;
 use crate::ee::V4;
-use crate::world::CharId;
+use crate::systems::npcs::Npcs;
+use crate::world::{CharId, units};
 
-/// What `who` is to a rule, its base type `flags` given.
-pub fn target(c: &Combat, who: CharId, flags: u32) -> Target {
+/// What `who` is to a rule, its base type `flags` given; `npcs` the area's
+/// list of them.
+pub fn target(c: &Combat, npcs: Option<&Npcs>, who: CharId, flags: u32) -> Target {
     let i = match who {
         CharId::Member(code) => return Target::Member(code),
-        CharId::Npc(code) => return Target::Npc(code),
+        CharId::Npc(code) => {
+            return match npcs.and_then(|n| n.person(code)) {
+                Some(p) if p.spot => Target::Spot { rule: p.rule.clone(), who: p.who.clone() },
+                Some(p) => Target::Person { rule: p.rule.clone(), who: p.who.clone() },
+                None => Target::Npc(code),
+            };
+        }
         _ => c.scene_of(who),
     };
-    match (ObjectKind::of_flags(flags), i) {
-        (Some(kind), Some(i)) => {
+    i.map_or(Target::Other(flags), |i| of_scene(c, i, flags))
+}
+
+/// The one of scene index `i`, of these type flags, as a rule is told of it.
+pub(crate) fn of_scene(c: &Combat, i: usize, flags: u32) -> Target {
+    let ch = &c.scene.chars[i];
+    match ObjectKind::of_flags(flags) {
+        Some(kind) => {
             let row = c.ctrl.entry_obj(i).map_or(-1, |o| o.gim_id);
             let trapped = matches!(kind, ObjectKind::TrappedBox | ObjectKind::TrappedBreakable);
-            let trap = trapped.then(|| Trap::of_skill(c.scene.chars[i].skill_id));
+            let trap = trapped.then(|| Trap::of_skill(ch.skill_id));
             Target::Object { kind, row, trap }
         }
-        (None, Some(i)) if flags & crate::event::talk::flags::ENEMY != 0 => {
-            Target::Foe { boss: flags & ty::BOSS as u32 != 0, row: c.scene.chars[i].id().into() }
+        None if ch.is_pc() => Target::Member(ch.id().into()),
+        None if flags & crate::event::talk::flags::ENEMY != 0 => {
+            let (rule, who) = known(ch);
+            Target::Foe { boss: flags & ty::BOSS as u32 != 0, row: ch.id().into(), rule, who }
         }
         _ => Target::Other(flags),
     }
+}
+
+/// The rule that has made foe `ch` what it is, and what that calls it.
+pub(crate) fn known(ch: &piney_battle::chara::Char) -> (Option<String>, Option<String>) {
+    let own = ch.foe_state().and_then(|f| f.own.as_ref());
+    let who = own.map(|o| o.who.clone()).filter(|w| !w.is_empty());
+    (own.map(|o| o.rule.clone()), who)
 }
 
 /// The action button as the game tests it on a frame: [`ActionButton`]'s
@@ -52,13 +75,13 @@ pub(crate) struct Press {
 }
 
 /// Whether the button counts as pushed, by the rules' `ActionButton` hook.
-pub(crate) fn action_button(c: &Combat, state: &mut SaveState, p: Press) -> bool {
+pub(crate) fn action_button(c: &Combat, npcs: Option<&Npcs>, state: &mut SaveState, p: Press) -> bool {
     let (Some(kite), true) = (c.kite, state.rules.listening(HookKind::ActionButton)) else { return p.pushed };
     let t = &c.data.t;
     let act = c.scene.chars[kite].spc_char.act_num;
     let aim = |(who, flags)| {
         let in_reach = c.scene_of(who).is_some_and(|i| flow::in_reach(t.volume, &c.scene, kite, i));
-        Aim { at: target(c, who, flags), in_reach }
+        Aim { at: target(c, npcs, who, flags), in_reach }
     };
     let hook = Hook::ActionButton(ActionButton {
         pushed: p.pushed,
@@ -159,16 +182,33 @@ pub fn standing(ctrl: &EntryCtrl) -> Vec<Thing> {
         .collect()
 }
 
-/// The statues on the lists opened (`ItemIdolMenu`'s `EntryAffect(.., 11)`
-/// takes one to act 1, then 2): each one's kind and row.
+/// The statues on the lists.
+fn statues(ctrl: &EntryCtrl) -> impl Iterator<Item = (Statue, &EntryObj)> {
+    ctrl.list(Kind::Gimmick).into_iter().filter_map(|who| match ctrl.objs.get(who) {
+        Some(Obj::Gimmick(o)) => Statue::of_row(o.ent.id).map(|kind| (kind, &**o)),
+        _ => None,
+    })
+}
+
+/// Whether statue `o` has been opened: `ItemIdolMenu`'s `EntryAffect(.., 11)`
+/// takes one to act 1, then 2.
+fn is_open(o: &EntryObj) -> bool {
+    o.act_num != 0
+}
+
+/// The statues on the lists opened: each one's kind and row.
 pub fn opened_statues(ctrl: &EntryCtrl) -> Vec<(Statue, i32)> {
-    ctrl.list(Kind::Gimmick)
-        .into_iter()
-        .filter_map(|who| match ctrl.objs.get(who) {
-            Some(Obj::Gimmick(o)) if o.act_num != 0 => Statue::of_row(o.ent.id).map(|s| (s, o.ent.id)),
-            _ => None,
-        })
-        .collect()
+    statues(ctrl).filter(|(_, o)| is_open(o)).map(|(kind, o)| (kind, o.ent.id)).collect()
+}
+
+/// The dungeon's statue; of two, which one dungeon on the discs has, the one in
+/// this room, or the first.
+pub fn idol(ctrl: &EntryCtrl) -> Option<Idol> {
+    let here = |(_, o): &(_, &EntryObj)| (o.ent.floor, o.ent.block) == (ctrl.floor, ctrl.block);
+    let (kind, o) = statues(ctrl).find(here).or_else(|| statues(ctrl).next())?;
+    let turn = f32::from_bits(o.ent.dirc[2]).to_degrees().round() as i32;
+    let (floor, block, at) = (o.ent.floor, o.ent.block, units(o.ent.pos));
+    Some(Idol { kind, floor, block, at, turn: turn.rem_euclid(360), opened: is_open(o) })
 }
 
 /// The room's breakables as it is left: each dummy's row while one of the

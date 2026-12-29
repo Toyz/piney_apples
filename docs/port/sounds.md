@@ -29,7 +29,7 @@ touched, and one mod serves every volume, in either
    370 MB. Files that are there already are left as they are, so one you have
    worked on is safe. `--voice jp` exports the Japanese voices, `--sound modern`
    the music as that plays it.
-2. Make a folder in the mods folder (the launcher's **Rules** page, **Open mods
+2. Make a folder in the mods folder (the launcher's **Mods** page, **Open mods
    folder**), `my-town`, with a `mod.toml`:
 
    ```toml
@@ -45,6 +45,10 @@ touched, and one mod serves every volume, in either
 
 **Settings**, **Sounds of mods** switches all of them off and on, at once while
 a game runs from its console (`mod_sounds off`).
+
+A recording that stands for nothing of the game's can lie in the same folder under any
+other name, for a script of the mod to play ([music.md](music.md)). And what the game has no
+voice for at all, the townspeople's talk above all, can be given one: [voices.md](voices.md).
 
 Give away your own work, not the game's: an exported file is Bandai's music, and
 a new recording of a tune still has the tune's author.

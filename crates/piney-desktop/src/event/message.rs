@@ -96,6 +96,32 @@ pub enum MsgDraw {
     Send,
 }
 
+/// Not the game's: a line as it is said, for those who listen
+/// (docs/port/voices.md): who by, where they are named, and the words, their
+/// lines parted by a line feed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Said {
+    pub name: Option<Vec<u8>>,
+    pub text: Vec<u8>,
+    /// The text as its table has it, where the game has put names into it.
+    pub row: Option<Vec<u8>>,
+}
+
+impl Said {
+    /// None where nothing is said: there are no words, or they are a help
+    /// text, there at once (`emode` 0x100) with nobody named over it.
+    pub fn new(emode: i32, name: Option<&[u8]>, lines: &[&[u8]]) -> Option<Said> {
+        let name = name.filter(|n| !n.is_empty());
+        if emode & 0x100 != 0 && name.is_none() {
+            return None;
+        }
+        let mut text = lines.join(&b'\n');
+        let end = text.iter().rposition(|&b| b != b'\n')?;
+        text.truncate(end + 1);
+        Some(Said { name: name.map(<[u8]>::to_vec), text, row: None })
+    }
+}
+
 /// `ccMessage` and its window's page cursor.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MsgWindow {
@@ -134,6 +160,9 @@ pub struct MsgWindow {
     page_da: i16,
     /// Whose `Disp` and `SetMsg`.
     volume: Volume,
+    /// The line it was opened with or changed to since it was last asked.
+    #[serde(skip)]
+    said: Option<Said>,
 }
 
 impl MsgWindow {
@@ -162,7 +191,14 @@ impl MsgWindow {
             page_a: 0,
             page_da: 0,
             volume,
+            said: None,
         }
+    }
+
+    /// What someone has begun to say in it since the last call. Information
+    /// is not said, nor is a help text.
+    pub fn take_said(&mut self) -> Option<Said> {
+        self.said.take()
     }
 
     /// The lines (0 the name) as the window holds them.
@@ -228,6 +264,7 @@ impl MsgWindow {
         self.wait_close_cnt = 0;
         self.set_msg(emode, name, lines, names);
         (self.dx, self.dy) = SPEECH_POS;
+        self.said = Said::new(emode, name, &lines.map(Option::unwrap_or_default));
     }
 
     /// `SetMsg(data, name)` (0x001a51b0): line 0 the name (shown whole),
@@ -275,6 +312,7 @@ impl MsgWindow {
         self.open_fresh();
         self.set_msg(emode, name, lines, names);
         (self.dx, self.dy) = SPEECH_POS;
+        self.said = Said::new(emode, name, &lines.map(Option::unwrap_or_default));
     }
 
     fn open_fresh(&mut self) {
@@ -295,6 +333,7 @@ impl MsgWindow {
         self.open_fresh();
         self.set_msg_record(emode, name, text, names);
         (self.dx, self.dy) = SPEECH_POS;
+        self.said = Said::new(emode, name, text);
     }
 
     /// `Change(ccEvMsgData, name, grp, msg)` (0x001a5860): as
@@ -311,6 +350,7 @@ impl MsgWindow {
         self.wait_close_cnt = 0;
         self.set_msg_record(emode, name, text, names);
         (self.dx, self.dy) = SPEECH_POS;
+        self.said = Said::new(emode, name, text);
     }
 
     /// `SetMsg(ccEvMsgData, name)` (0x001a5580): typing starts on line 1

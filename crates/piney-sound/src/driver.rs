@@ -4,11 +4,13 @@
 //! loads and plays, the port volumes the options give, and the per-frame
 //! fades. `docs/engine/sound.md` has the rules with their addresses.
 
+use piney_data::sound::voice::{Choice, Pick as Line};
 use piney_data::sound::{SeTbl, SqLoad, SqTbl, Tables, WaveData};
-use piney_data::tables::voice::{VoiceData, VoiceTable};
+use piney_data::tables::voice::VoiceData;
 use piney_data::volume::{Game, Revision, Volume};
 
 use crate::se3d::{self, Listener, V4};
+use crate::share::Share;
 
 /// `ccSound`'s state that matters to what is heard.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -128,6 +130,10 @@ pub struct Driver {
     /// `ccSnd +0x132`: Mac Anu's canals play (`waterTest`); cleared by the
     /// constructor and `ccSndBgmCtrl` in Mac Anu.
     pub water_loop: bool,
+    /// Not the game's: how much of the canals the player wants, which are a
+    /// sound effect; no save state's.
+    #[serde(skip)]
+    pub ambience: Share,
     /// `ccSnd +0x108`: `bgmChurch` has started its music, or `bgmBreed`'s
     /// breeder tune is on; cleared with the rest of `free[4]` by the loads
     /// of [`Pick::clears_scene`].
@@ -581,6 +587,7 @@ impl Driver {
             loop_id: [-1; 8],
             tobj_loop: false,
             water_loop: false,
+            ambience: Share::ALL,
             scene_bgm: false,
             church_block: 0,
             breeder: None,
@@ -1289,30 +1296,14 @@ impl Driver {
         if event < -1 {
             return self.field_voice_request(event, msg);
         }
-        let Ok(e) = usize::try_from(event) else { return false };
-        let Some(section) = self.voice.events.get(e / 100) else { return false };
-        let sub = e % 100;
-        let branch = match sub {
-            0..50 if self.parody => section.parody,
-            0..50 => section.main,
-            _ => section.side,
-        };
-        let Some(b) = branch else { return false };
-        let table = match b.en {
-            Some(en) if self.voice_english => en,
-            _ => b.jp,
-        };
-        self.voice_file = b.file as usize;
-        let rows = table.get(sub % 50).copied().flatten();
-        let row = rows.and_then(|r| usize::try_from(msg).ok().and_then(|m| r.get(m)));
-        self.vd_request = row.copied();
-        match self.vd_request {
-            Some(r) if r.ofs != -1 => {
-                self.claim(VoiceSlot::Play);
-                true
-            }
-            _ => false,
-        }
+        let Some(pick) = self.voice.pick(event, msg, &self.choice()) else { return false };
+        self.voice_file = pick.file as usize;
+        self.voice_row(&pick)
+    }
+
+    /// What of the save a request looks at.
+    fn choice(&self) -> Choice {
+        Choice { english: self.voice_english, parody: self.parody, talk_num: self.talk_num }
     }
 
     /// `ccVoiceRequest(group, msg)` (0x0017eeb0): the field's voices, from the
@@ -1323,15 +1314,7 @@ impl Driver {
     /// `alt` range take `MIAE.BIN`'s rows while `talkNum[talk]` is set. Not
     /// ported: Mutation dropping requests while a scene loads (`ccSnd +0x139`).
     pub fn field_voice_request(&mut self, group: i32, msg: i32) -> bool {
-        let Some(g) = self.voice.field.iter().find(|g| g.group == group) else { return false };
-        if self.voice_english
-            && let Some(a) = g.alt
-            && (a.first..a.end).contains(&msg)
-            && usize::try_from(a.talk).ok().and_then(|t| self.talk_num.get(t)).is_some_and(|&t| t != 0)
-        {
-            return self.voice_row(a.rows, msg + a.add, a.file);
-        }
-        self.field_voice(&g.table, msg)
+        self.voice.pick(group, msg, &self.choice()).is_some_and(|pick| self.field_voice(&pick))
     }
 
     /// `ccVoicePgFood(food)` (0x001800e0): a Grunty food calling out (its
@@ -1339,28 +1322,25 @@ impl Driver {
     /// battle): row `food` of `voiceFoodTbl` (the English table with
     /// `saveData.voice`), `voiceFile` 18, a slot claimed.
     pub fn food_voice_request(&mut self, food: i32) -> bool {
-        self.field_voice(&self.voice.food, food)
+        self.field_voice(&self.voice.pick_food(food, &self.choice()))
     }
 
-    /// A row of a field voice table as the request.
-    fn field_voice(&mut self, t: &VoiceTable, msg: i32) -> bool {
-        let rows = if self.voice_english { t.en } else { t.jp };
-        self.voice_row(rows, msg, t.file)
-    }
-
-    /// Row `msg` of `rows` as the request, from file `file` when it is a
-    /// line.
-    fn voice_row(&mut self, rows: &[VoiceData], msg: i32, file: i32) -> bool {
-        let row = usize::try_from(msg).ok().and_then(|m| rows.get(m)).copied();
-        self.vd_request = row;
-        match row {
-            Some(r) if r.ofs != -1 => {
-                self.voice_file = file as usize;
-                self.claim(VoiceSlot::Play);
-                true
-            }
-            _ => false,
+    /// A row of a field voice table as the request, from its file when it is
+    /// a line.
+    fn field_voice(&mut self, pick: &Line) -> bool {
+        if pick.is_line() {
+            self.voice_file = pick.file as usize;
         }
+        self.voice_row(pick)
+    }
+
+    /// The row as the request; a line claims a slot.
+    fn voice_row(&mut self, pick: &Line) -> bool {
+        self.vd_request = pick.row;
+        if pick.is_line() {
+            self.claim(VoiceSlot::Play);
+        }
+        pick.is_line()
     }
 
     /// `ccWordsPlay(sid, ch)` (0x0017e290): a skill's name, queued for

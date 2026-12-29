@@ -17,6 +17,7 @@ use crate::party::ai::SysMsg;
 use crate::party::ai::{Call, Chat, Crew, Ctx, Game, Runtime, Spc, skill_check_type};
 use crate::party::collide::{FAR, Mover};
 use crate::party::follow;
+use crate::party::lead;
 use crate::rand::Rng;
 use crate::rules::BattleCx;
 use crate::rules::affect::{self, AffectCtx};
@@ -308,6 +309,9 @@ pub struct Frame<'a> {
     /// running skill a hit interrupts.
     pub menu: bool,
     pub skill_check: &'a dyn Fn(usize) -> i32,
+    /// Not the game's: the left stick, for the member who leads
+    /// ([`Party::lead`]).
+    pub stick: Option<lead::Stick>,
     /// What the frame hands to presentation, in order.
     pub out: Vec<Out>,
 }
@@ -642,6 +646,9 @@ impl Frame<'_> {
         if self.has_ai(me) && (first || !self.field.gho_flag) {
             self.brains(me);
         }
+        if lead::by_pad(self.party, self.scene, self.crew, me) {
+            lead::steer(self.stick, self.scene, self.crew, me);
+        }
         let c = &self.scene.chars[me].cond;
         if c[cond::HOLD] != 0 || c[cond::SLEEP] != 0 || c[cond::PARALYSIS] != 0 {
             let s = self.spc(me);
@@ -879,7 +886,7 @@ impl Frame<'_> {
         }
         let flat = |[x, y, ..]: V4| crate::geom::length_on(volume, [x, y, 0, ONE]);
         let d = if volume.first() {
-            let leader = self.party.members[0].filter(|&k| self.scene.listed(k));
+            let leader = self.party.leader().filter(|&k| self.scene.listed(k));
             leader.map_or(K_100000, |k| {
                 let k = &self.scene.chars[k];
                 sub(flat(crate::geom::vsub(k.pos_p, pos)), add(k.base().width, width))
@@ -1008,7 +1015,7 @@ impl Frame<'_> {
         let st = self.scene.chars[me].skill_status;
         if st & 1 != 0 {
             let sid = self.scene.chars[me].skill_id;
-            if sid != 180 && !self.first() && !self.aimed(me) {
+            if self.t.skill_like(sid.into()) != 180 && !self.first() && !self.aimed(me) {
                 self.cancel(me);
                 self.scene.chars[me].spc_char.attack = 0;
                 return;

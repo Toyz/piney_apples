@@ -2,9 +2,9 @@
 //! opens the desktop menu's own confirmation window (`ccDtMenu`'s Reset,
 //! menu 6, with the port's lines, [`piney_desktop::event::dtmenu::QUIT_INFO`]) over
 //! the game, which stands still under it, picture and sound: its last
-//! picture, read back from the GS once, is shown each frame (drawing the
-//! game again would feed the window back through `TexRef::PreviousFrame`),
-//! and its sound is held on the sample it reached ([`crate::sound::Hold`]),
+//! picture, put aside by the renderer, is shown each frame (drawing the game
+//! again would feed the window back through `TexRef::PreviousFrame`), and
+//! its sound is held on the sample it reached ([`crate::sound::Hold`]),
 //! the window's own sounds played apart. OK closes the port; Cancel or
 //! Escape goes back, a second close quits. Enter counts as OK.
 
@@ -20,8 +20,8 @@ use piney_desktop::draw::view::View;
 use piney_desktop::event::dtmenu::{DtMenu, MenuCtx, Pictures};
 use piney_input::{Buttons, Pad, Raw};
 use piney_render::{
-    AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Rgba, SCREEN_WIDTH, Scissor, TexFunc, TexRef,
-    TexState, Upload, UploadFormat, Vertex, Wrap,
+    AlphaTest, Cmd, Depth, DrawState, Filter, Frame, Prim, PrimKind, Renderer, Rgba, SCREEN_WIDTH, Scissor, TexFunc,
+    TexRef, TexState, Vertex, Wrap,
 };
 
 use crate::sound::Audio;
@@ -62,55 +62,39 @@ impl QuitPrompt {
         self.held.is_some()
     }
 
-    /// Keeps the game's last finished picture (`width` x `height` RGBA, as
-    /// the GS reads it back; None: black) to draw under the window: one
-    /// upload, 0, and one sprite over the screen, as the movie player
-    /// draws a picture. The window's uploads are numbered after it. The
-    /// game's sound, when there is any, is held from here until the prompt
-    /// goes.
-    pub fn hold(&mut self, picture: Option<(u16, u16, Vec<u8>)>, audio: Option<&Audio>) {
+    /// Keeps the game's last finished picture to draw under the window:
+    /// `renderer` puts it aside (without one: black), and one sprite over the
+    /// screen draws it, texel on pixel. The game's sound, when there is any,
+    /// is held from here until the prompt goes.
+    pub fn hold(&mut self, renderer: Option<&mut (dyn Renderer + 'static)>, audio: Option<&Audio>) {
         self.sound = audio.map(Audio::hold);
         let mut f = Frame::new();
         f.clear = Rgba::BLACK;
-        if let Some((w, h, mut rgba)) = picture {
+        if let Some(renderer) = renderer {
+            renderer.keep();
+            let (w, h) = renderer.target_size();
             // As wide as the game's was.
-            f.width = (u32::from(w) * u32::from(f.height) / u32::from(h.max(1))) as u16;
-            // PSMCT32's alpha is in GS units; DECAL without TCC ignores it.
-            for px in rgba.as_chunks_mut::<4>().0 {
-                px[3] = 0x80;
-            }
-            f.uploads.push(Upload {
-                id: 0,
-                width: w,
-                height: h,
-                format: UploadFormat::Psmct32,
-                pixels: rgba,
-                clut: None,
-            });
+            f.width = (w * u32::from(f.height) / h.max(1)) as u16;
             let state = DrawState {
                 blend: None,
                 alpha_test: AlphaTest::Off,
                 depth: Depth::NONE,
                 texture: Some(TexState {
-                    tex: TexRef::Upload(0),
+                    tex: TexRef::Kept,
                     func: TexFunc::Decal,
                     use_alpha: false,
-                    filter: Filter::Linear,
+                    filter: Filter::Nearest,
                     wrap: Wrap::Clamp,
                 }),
                 scissor: Scissor { x1: f.width - 1, ..Scissor::FULL },
                 fog: None,
             };
-            let v = |x: f32, y: f32, u: f32, v: f32| Vertex { x, y, z: 0, u, v, rgba: Rgba::NEUTRAL };
-            f.cmds.push(Cmd::Prim(Prim {
-                kind: PrimKind::Sprite,
-                gouraud: false,
-                state,
-                verts: vec![
-                    v(0.0, 0.0, 0.5, 0.5),
-                    v(f32::from(f.width), f32::from(f.height), f32::from(w) + 0.5, f32::from(h) + 0.5),
-                ],
-            }));
+            // The GS reads a pixel's corner: half a pixel on is its middle.
+            let (right, bottom) = (f32::from(f.width), f32::from(f.height));
+            let half = 0.5 * bottom / h.max(1) as f32;
+            let at = |x: f32, y: f32| Vertex { x, y, z: 0, u: x + half, v: y + half, rgba: Rgba::NEUTRAL };
+            let verts = vec![at(0.0, 0.0), at(right, bottom)];
+            f.cmds.push(Cmd::Prim(Prim { kind: PrimKind::Sprite, gouraud: false, state, verts }));
         }
         self.held = Some(f);
     }
@@ -156,13 +140,10 @@ impl QuitPrompt {
         }
     }
 
-    /// The picture: the game's kept one with the window drawn over it (its
-    /// texts' uploads after the picture's, `Ctx::disp` numbering them by
-    /// count).
+    /// The picture: the game's kept one with the window drawn over it.
     pub fn picture(&mut self, frame_rate: u32) -> Frame {
         let mut frame = self.held.clone().unwrap_or_default();
         let mut ctx = Ctx::new(View::default());
-        ctx.uploads = std::mem::take(&mut frame.uploads);
         self.menu.disp(&mut ctx, &self.fonts, &Names::default(), frame_rate);
         let mut m = ctx.finish();
         m.widen((frame.width - SCREEN_WIDTH) / 2);

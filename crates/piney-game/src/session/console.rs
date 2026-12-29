@@ -6,6 +6,14 @@ use piney_data::save::bag;
 use super::*;
 
 impl Session {
+    /// The mods' scripts read again, the rules in play being the new ones from
+    /// the next frame on.
+    fn mods_reload(&mut self) -> String {
+        let again = piney_mods::reload();
+        self.rules_replaced();
+        again.to_string()
+    }
+
     /// A debug console line ([`crate::extra::console`]).
     pub(super) fn console_line(&mut self, line: &str) -> String {
         use piney_event::ScriptSave;
@@ -27,6 +35,7 @@ impl Session {
                 "infection N       the bracelet's infection (0-100)",
                 "address ID        a member's address (call them: PERSONAL > Party)",
                 "invite_party ID   a character into the party whatever the story says (a town: now, at the gate; a field: with the next area)",
+                "lead N            the party's member N under the pad, Kite on his own (0 Kite again; field)",
                 "exp N             N experience to each member in a field or dungeon (1000 a level)",
                 "flag N [VALUE]    event N's flag (hex VALUE sets it)",
                 "time              the play time",
@@ -45,6 +54,12 @@ impl Session {
         if cmd == "rule" {
             return self.rules.apply_line(line).unwrap_or_else(|e| e.to_string());
         }
+        if cmd == "mods" {
+            return match w.get(1) {
+                Some(&"reload") => self.mods_reload(),
+                _ => "mods reload or mods watch [on|off]".into(),
+            };
+        }
         if cmd == "gate" {
             return self.gate(w.get(1..).unwrap_or_default().join(" ").as_str());
         }
@@ -53,7 +68,7 @@ impl Session {
         }
         if cmd == "heal" {
             return match &mut self.stage {
-                Stage::Area(a) => format!("healed {}", a.heal_party()),
+                Stage::Area(a) => format!("healed {}", a.world_mut().heal_party()),
                 _ => "heal works in a field or dungeon".into(),
             };
         }
@@ -63,7 +78,7 @@ impl Session {
         }
         if cmd == "kill" {
             return match &mut self.stage {
-                Stage::Area(a) => format!("{} felled", a.kill_enemies()),
+                Stage::Area(a) => format!("{} felled", a.world_mut().harm_foes(9999)),
                 _ => "kill works in a field or dungeon".into(),
             };
         }
@@ -84,6 +99,9 @@ impl Session {
         if cmd == "invite_party" {
             return self.invite_party(num(1));
         }
+        if cmd == "lead" {
+            return self.lead(num(1));
+        }
         if cmd == "exp" {
             return match (&mut self.stage, num(1).filter(|n| (1..=30000).contains(n))) {
                 (Stage::Area(a), Some(n)) => format!("{n} exp to {} members", a.give_exp(n as i16)),
@@ -93,7 +111,7 @@ impl Session {
         }
         if cmd == "protect" {
             return match &mut self.stage {
-                Stage::Area(a) => format!("{} protects broken for 60 s", a.break_protects()),
+                Stage::Area(a) => format!("{} protects broken for 60 s", a.world_mut().break_protects()),
                 _ => "protect works in a field or dungeon".into(),
             };
         }
@@ -148,8 +166,7 @@ impl Session {
             },
             "address" => match num(1).filter(|id| (1..volume.characters() as i32).contains(id)) {
                 Some(id) => {
-                    let w = save.member_word(offset::PARTY_MEMBER_FLAG) | (1 << id);
-                    save.set_member_word(offset::PARTY_MEMBER_FLAG, w);
+                    save.add_party_member(id as usize);
                     format!("member address {id}")
                 }
                 None => {
@@ -162,6 +179,21 @@ impl Session {
                 format!("play time {}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
             }
             _ => format!("unknown: {cmd} (help)"),
+        }
+    }
+
+    /// The console's `lead N`: the member in slot N of the party under the
+    /// pad (plans/party-control.md); no N tells who is.
+    fn lead(&mut self, slot: Option<i32>) -> String {
+        let Stage::Area(a) = &mut self.stage else { return "lead works in a field or dungeon".into() };
+        let slot = slot.map(|n| usize::try_from(n).unwrap_or(usize::MAX));
+        if slot.is_some_and(|n| !a.world_mut().set_lead(n)) {
+            return "lead N: 1 or 2, a member who is up, in a field or dungeon with no event on; 0 Kite".into();
+        }
+        let party = &a.world().combat().party;
+        match party.ids[party.lead] {
+            ..=0 => "Kite leads".into(),
+            id => format!("{} leads", piney_data::tables::sjis::decode(&a.world().char_name(id))),
         }
     }
 
@@ -203,45 +235,21 @@ impl Session {
         }
     }
 
-    /// The console's `invite_party ID`: `charTbl` row `id` into the party
-    /// whatever the story says, its address known too. In a Root Town it
-    /// joins at once (`ccParty::AddMember`, a character the registry does
-    /// not hold built at the Chaos Gate by `inviteSpc`); in a field or
-    /// dungeon it is registered with a slot and comes with the next area.
+    /// The console's `invite_party ID`: one of the characters into the party
+    /// whatever the story says ([`crate::mode::area::AreaMode::invite`]).
     pub(super) fn invite_party(&mut self, id: Option<i32>) -> String {
-        use piney_event::ScriptSave;
         let Some(id) = id.filter(|id| (1..=20).contains(id)) else {
             return "invite_party ID (1-20: 2 Orca, 15 BlackRose, 1 Mia, 10 Elk...)".into();
         };
-        if let Some(save) = self.save_mut() {
-            let w = save.member_word(offset::PARTY_MEMBER_FLAG) | (1 << id);
-            save.set_member_word(offset::PARTY_MEMBER_FLAG, w);
-        }
-        // ccParty::AddMember where the cast builds a newcomer (a town's
-        // Chaos Gate); elsewhere registered for the next area's Reboot.
-        let (party, slot, later) = match &mut self.stage {
-            Stage::Area(a) => {
-                let world = a.world_mut();
-                let party = world.party();
-                let (slot, later) = match party.contains(&id) {
-                    true => (-2, false),
-                    false => match world.party_add(id) {
-                        s if s >= 0 => (s, false),
-                        _ => (world.invite_next_area(id), true),
-                    },
-                };
-                if let Ok(s) = usize::try_from(slot) {
-                    a.set_menu_face(s, id);
-                }
-                (party, slot, later)
-            }
-            _ => return "invite_party works in The World (a town, field or dungeon)".into(),
+        let Stage::Area(a) = &mut self.stage else {
+            return "invite_party works in The World (a town, field or dungeon)".into();
         };
-        match slot {
-            -2 => format!("{id} is in the party already ({party:?})"),
-            s if s < 0 => format!("no room for {id}: the party is {party:?} (PERSONAL > Party to remove one)"),
-            s if later => format!("{id} in slot {s}: with the next area"),
-            s => format!("{id} in slot {s}"),
+        let party = a.world().party();
+        match a.invite(id) {
+            Some(j) if j.later => format!("{id} in slot {}: with the next area", j.slot),
+            Some(j) => format!("{id} in slot {}", j.slot),
+            None if party.contains(&id) => format!("{id} is in the party already ({party:?})"),
+            None => format!("no room for {id}: the party is {party:?} (PERSONAL > Party to remove one)"),
         }
     }
 }

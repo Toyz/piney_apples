@@ -1,15 +1,15 @@
 //! The Chaos Gate's keywords as the gate menus read them
 //! (`docs/engine/area-words.md`): the twelve `WORDPARAM` tables, the story
 //! areas (`eventAreaInfo`), and the parts of `WORLD_MAN` the menus call -
-//! `GetWordParamPtr` / `Part` / `ID`, `SimGenerateCode`, `GetFieldAttrb` -
-//! with `ccAnalyzeEnemyList` and `ccEvent::CheckAreaCode`.
+//! `GetWordParamPtr` / `Part` / `ID`, `SimGenerateCode` - with `ccAnalyzeEnemyList` and `ccEvent::CheckAreaCode`.
 //!
 //! The tables are the volume's generated ones (`piney_data::area`,
 //! `piney_data::tables::battle`'s enemy lists).
 
+use piney_data::area::{AreaCode, AreaTables, WordAttrs, sim_generate_code};
 use piney_data::store::Table;
 use piney_data::tables::sjis::encode;
-use piney_data::volume::{Game, Volume};
+use piney_data::volume::Volume;
 
 /// "Unset" in a word's fields (`dungeonSize` uses 0).
 pub const UNSET: i32 = 255;
@@ -25,21 +25,6 @@ pub struct Word {
     /// +0x0c `fieldType`, `dungeonSize`, `weather`, `ground`, `object`,
     /// `areaLevel`, `enemyOfs`, `itemOfs`, `circleOfs` (+0x2c).
     pub fields: [i32; 9],
-}
-
-impl Word {
-    pub fn field_type(&self) -> i32 {
-        self.fields[0]
-    }
-    pub fn weather(&self) -> i32 {
-        self.fields[2]
-    }
-    pub fn area_level(&self) -> i32 {
-        self.fields[5]
-    }
-    pub fn enemy_ofs(&self) -> i32 {
-        self.fields[6]
-    }
 }
 
 /// An `EVENTAREA_INFO`.
@@ -66,11 +51,24 @@ pub struct Generated {
     /// The three word IDs.
     pub ids: [i32; 3],
     /// The merged `WORDPARAM` (+0x158): the attributes of the area.
-    pub base: Word,
+    pub attrs: WordAttrs,
     /// +0x120 `eventAreaNumber`: the story area the words name, 0 none.
     pub event: i32,
     /// `fieldrand`'s `seed` afterwards: the code moved on by 13 draws.
     pub seed: u32,
+}
+
+impl Generated {
+    /// Of words no address has: the game reads its tables through NULL there.
+    pub fn nowhere(ids: [i32; 3]) -> Generated {
+        Generated { ids, ..Generated::default() }
+    }
+}
+
+impl From<&AreaCode> for Generated {
+    fn from(code: &AreaCode) -> Generated {
+        Generated { ids: [code.a, code.b, code.c], attrs: code.attrs, event: code.event, seed: code.seed }
+    }
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -187,118 +185,13 @@ impl Words {
         0
     }
 
-    /// `WORLD_MAN::SimGenerateCode(a, b, c)` (main 0x0019e5c0).
-    /// `flag71` is `saveData + 0x5bc0` bit 62.
-    pub fn generate(&self, ids: [i32; 3], server: i32, flag71: bool) -> Generated {
-        let blank = Word { fields: [UNSET, 0, UNSET, UNSET, UNSET, UNSET, UNSET, UNSET, UNSET], ..Word::default() };
-        let get = |i: i32| self.word(i).cloned().unwrap_or_else(|| blank.clone());
-        let (wa, wb, wc) = (get(ids[0]), get(ids[1]), get(ids[2]));
-        let code = (wa.id as u32)
-            .wrapping_mul(1_000_000)
-            .wrapping_add((wb.id as u32).wrapping_mul(1000))
-            .wrapping_add(wc.id as u32);
-        let mut seed = code;
-        let mut rand = || {
-            seed = seed.wrapping_mul(109).wrapping_add(1021) % 0xffff_fffe;
-            seed
-        };
-        // fieldSeed and the three dungeon seeds.
-        for _ in 0..4 {
-            rand();
-        }
-        let mut order = [wa, wb, wc];
-        for i in 1..3 {
-            let mut j = i;
-            while j > 0 && order[j].pri < order[j - 1].pri {
-                order.swap(j, j - 1);
-                j -= 1;
-            }
-        }
-        let mut base = Word { id: code as i32, ..Word::default() };
-        let ft = (rand() % 11) as i32;
-        base.fields[0] = ft;
-        base.fields[2] = clamp_weather(ft, (rand() % 10) as i32);
-        base.fields[1] = (rand() % 10) as i32 + 1;
-        base.fields[3] = (rand() % 3) as i32;
-        base.fields[4] = (rand() % 3) as i32;
-        base.fields[5] = (rand() % 5) as i32 + 1;
-        base.fields[6] = (rand() % 20) as i32 - 9;
-        base.fields[7] = (rand() % 20) as i32 - 9;
-        base.fields[8] = (rand() % 3) as i32;
-        let seed = seed;
-        let mut merged = order[0].clone();
-        merge(&mut merged, &order[1]);
-        merge(&mut merged, &order[2]);
-        merge(&mut base, &merged);
-        let event = self.event_number(ids, server);
-        if event != 0
-            && let Some(e) = self.event(event)
-        {
-            for (v, k) in [(e.circle, 8), (e.enemy, 6), (e.item, 7), (e.kind, 0), (e.bgnum, 2)] {
-                if v != UNSET {
-                    base.fields[k] = v;
-                }
-            }
-            if event == 71 && flag71 {
-                base.fields[6] = 119;
-                base.fields[7] = 119;
-            }
-            if event == 47 && self.volume.game() >= Game::Outbreak {
-                base.fields[6] = 78;
-                base.fields[7] = 122;
-            }
-        }
-        base.fields[2] = clamp_weather(base.fields[0], base.fields[2]);
-        if base.fields[1] >= 11 {
-            base.fields[1] = 1;
-        }
-        Generated { ids, base, event, seed }
+    /// `WORLD_MAN::SimGenerateCode(a, b, c)` (main 0x0019e5c0), `flag71`
+    /// `saveData + 0x5bc0` bit 62. None for words the gate has not.
+    pub fn generate(&self, ids: [i32; 3], server: i32, flag71: bool) -> Option<AreaCode> {
+        let [a, b, c] = ids;
+        sim_generate_code(AreaTables::of(self.volume), a, b, c, server, flag71)
     }
-}
 
-/// The weather a field type allows (the jump tables at 0x003555f0 and
-/// 0x003555c0).
-pub fn clamp_weather(field_type: i32, w: i32) -> i32 {
-    match field_type {
-        0..=4 => {
-            if w < 4 {
-                w
-            } else {
-                0
-            }
-        }
-        5 | 6 => match w {
-            8 => 4,
-            9 => 5,
-            w if w < 4 => w,
-            _ => 0,
-        },
-        7..=10 => {
-            if w < 8 {
-                w
-            } else {
-                0
-            }
-        }
-        _ => w,
-    }
-}
-
-/// `CopyWordParam(dst, src)` (0x0019e500): the fields `src` sets win.
-fn merge(dst: &mut Word, src: &Word) {
-    for k in [0, 2, 3, 4, 5, 6, 7, 8] {
-        if src.fields[k] != UNSET {
-            dst.fields[k] = src.fields[k];
-        }
-    }
-    if src.fields[1] != 0 {
-        dst.fields[1] = src.fields[1];
-    }
-}
-
-pub use piney_data::area::field_attr;
-
-impl Words {
     /// `ccAnalyzeEnemyList(server, type, rank)` (INF gcmn 0x0042f290;
     /// `piney_battle::enemy::entry::analyze_levels`).
     pub fn analyze_enemies(&self, server: i32, kind: i32, rank: i32) -> i32 {
@@ -337,20 +230,5 @@ impl Words {
             }
         }
         ok
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn weather_and_attr() {
-        assert_eq!(clamp_weather(2, 5), 0);
-        assert_eq!(clamp_weather(5, 8), 4);
-        assert_eq!(clamp_weather(9, 7), 7);
-        assert_eq!(field_attr(9, 5), 1);
-        assert_eq!(field_attr(10, 4), 5);
-        assert_eq!(field_attr(11, 0), 2);
     }
 }

@@ -2,15 +2,15 @@
 title: Rule hooks, the port's rules that may change play
 status: solid
 volumes: all
-covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, register, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, StorageListed, ShopListed, Shop, Ware, TownsListed, MusicChosen, Music, ItemSold, Foe, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, StoryEnded, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note), piney_rules::book (Book, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Rules page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
-worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800
+covers: piney_rules::happened, piney_rules (Rule, Manifest, Setting, Kind, Choice, Value, Config, Cx, Character, Stat, register, replace, all, find), piney_rules::hook (Hook, HookKind, DungeonKey, Thing, Placed, Fresh, Statue, Object, DungeonEntered, StatueOpened, RoomLeft, DungeonLeft, FieldLeft, AreaNamed, SkillsListed, SkillPage, FluteBlown, SaddleButton, Sought, ItemShown, Chord, ButtonHeld, Button, Row, Member, StorageListed, ShopListed, Shop, Ware, TownsListed, MusicChosen, Music, ScreenDrawn, Seen, MenuOpened, MenuAnswered, FoesChosen, PortalOpened, Holds, ItemSold, ItemUsed, Foe, FightBegan, FightEnded, BlowLanded, MemberFell, MemberRevived, FoeMet, FoeFelled, ProtectBroken, FoeDrained, ItemGot, ItemGiven, SkillLearned, LevelGained, StoryEnded, Source, GameStarted, DesktopEntered, MailSent, MailRead, MailReplied, Operate, Target, ObjectKind, Trap, Draw, Stage, ItemNamed, Item, Adds, Power, Wearer, MapDrawn, Map, Mark, Arrived, Place, AreaKey, Carried, InfectionMoved, InfectedBy, ExperienceGained, EarnedBy, ActionButton, Aim, WallMet), piney_rules::action (Action, Breakable, Order, Look, Drawn, Paint, Note, Way), piney_rules::screen, piney_rules::menu, piney_rules::put, piney_rules::book (Book, Deed, State, Json, Legacy), piney_rules::haven (Beside), piney_rules::mail (PORT_SLOTS, MailText, Reply, MailId, PortMail, deliver, mark_read), piney_rules::sidecar (Side, write, read, restamp, legacy), piney_rules::bundled (dungeons_remember, old_worlds, fortune_wire, glows_fade, upgrade_hints, portals_shown), Area::rules_operate (the Operate hook), Area::rules_map_drawn (the MapDrawn hook), AreaMode::rules_screen (the ScreenDrawn hook), Session::ask_looks (the Draw hook), piney_render::Looks, piney_render::Paint, piney_fieldui::names::Names (the ItemNamed hook), piney_fieldui::notes, piney_fieldui::menus::quick (UseSkill, and UseItem at a chord), AreaMode::rules_chords (the Chord and ButtonHeld hooks), piney_input::chord, MenuCtrl::use_instead and menus::target::use_instead (UseItem), piney_event::Host::rules, piney_world::rules, World::rules_entries and rules_leave, Combat::start_entries (the DungeonEntered hook), Mailer port mails and its MailRead and MailReplied hooks, content::port_mail, SaveSys read_rules, settings::RULE_ALIASES and store_rules, the launcher's Mods page, settings.toml rule. lines, the console's rule and rules, the pad log's rule lines
+worklog: 658, 753, 761, 763, 765, 772, 773, 774, 778, 779, 780, 781, 782, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800, 801, 802, 805, 842, 845, 846
 ---
 
 # Rule hooks
 
 Not the game's. A **rule** is a piece of the port that may change play:
 hooks at fixed points of the game hand it plain data, it answers with
-actions, and the port keeps its state for it. `crates/piney-rules`. Twenty-one
+actions, and the port keeps its state for it. `crates/piney-rules`. Twenty-two
 rules are bundled: **Dungeons remember** ([no-cheese.md](no-cheese.md),
 off by default), **Helba's mail** (Old Worlds, on by default),
 **Fortune Wire at hand** (issue #86, off by default), **Glows fade in
@@ -42,9 +42,11 @@ by a line at the side of the screen and nothing stops; off by default),
 shoulder button held; off by default), **More room at Elf's Haven** (issue
 #92: 300 kinds of item kept there, or 150 to 950, not 99; off by default),
 **Shops sell what you sold** (issue #92: what Kite sells to a shop can be bought
-again, as many as he likes, for three times its price; a cheat, off by default)
-and **Back to Lia Fail** (issue #103: Quarantine's Chaos Gates go to the town its
-story shows once, after the end or always, with a town's music; off by default).
+again, as many as he likes, for three times its price; a cheat, off by default),
+**Back to Lia Fail** (issue #103: Quarantine's Chaos Gates go to the town its
+story shows once, after the end or always, with a town's music; off by default)
+and **Take the lead** (issue #90: two buttons put the next of the party under the
+pad, and Kite fights on his own, [party-lead.md](party-lead.md); off by default).
 Those are written in Rust. A player's own are scripts in a mods folder, on the same hooks:
 [mods.md](mods.md). Views and state go in, state and actions come out,
 and nothing is shared.
@@ -78,7 +80,7 @@ A rule keeps nothing between calls; everything it remembers is its
 | `id` | the key of its state, its switch and its settings (`dungeons_remember`) |
 | `name`, `about` | for the Settings page and the console's `rules` |
 | `on_by_default` | its switch when the player has not set it |
-| `cheat` | whether it makes the game easier than it was made to be. Nothing in the port treats such a rule another way; the Rules page has them under a heading of their own and the console's `rules` says so |
+| `cheat` | whether it makes the game easier than it was made to be. Nothing in the port treats such a rule another way; the Mods page has them under a heading of their own and the console's `rules` says so |
 | `carries` | whether its state goes with a save CONVERT carries into the next volume |
 | `hooks` | the hooks it listens to; it hears no other |
 | `settings` | its own settings (below) |
@@ -133,21 +135,30 @@ script's function has (`HookKind::name`: `dungeon_entered`).
 | `MailRead` | the mailer closes a mail it showed and marks it read (`pre_mode` 7; a mail that waits for a reply is never marked read: it is replied) | its number, and whose it is when it is a rule's (`MailId`: rule, key) | mail |
 | `MailReplied` | a reply sent | the same, and the answer (0 the first, 1 the second) | mail |
 | `Draw` | the session's first frame of each stage (title, desktop, top page, The World), and the first frame after the rules change (`Session::ask_looks`) | the stage | `Look` |
-| `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; else its base type flags) and the menu (`openReqNum`) | `UseItem` |
-| `ItemNamed` | a list of the field's menus draws an item's name, each frame (`piney_fieldui::names::Names`): Items, Key Items, Discard, the full bag, a member's items, Status, Equipment, Buy, Sell, Elf's Haven, Trade, the Spring of Myst, Item List; and a `Note` of an item, once, with the menu that is up or -1 | the menu's number; the item (category, row, level, weight, price, and what it `adds` to its wearer: both attacks, defences, accuracies and evasions, the elements, mind and body); whether the list greys it; `member`, on a page of one member's equipment, and `worn`, a piece that member has on; the `wearers`, that member or the party, each with the weapon and the weight the job may wear and what is worn; Kite's `bag` | `Colour` |
+| `Operate` | the action button on a target, `CheckOperate(9)` passed and no event taking it, before the menu it opens (`Area::talk`'s `TalkRequest::Menu`) | the target (`Target`: an object by its kind (`ObjectKind`, the base type's menu: box, trapped box, breakable, symbol, statue, food ...), gimmick row and trap; a party member; an NPC; a rule's own person or spot, by the rule and its name for it; else its base type flags) and the menu (`openReqNum`), 0 on a rule's own | `UseItem`, `Taken` |
+| `ItemNamed` | a list of the field's menus draws an item's name, each frame (`piney_fieldui::names::Names`): Items, Key Items, Discard, the full bag, a member's items, Status, Equipment, Buy, Sell, Elf's Haven, Trade, the Spring of Myst, Item List; and a `Note` of an item, once, with the menu that is up or -1 | the menu's number; the item (category, row, level, weight, price, and what it `adds` to its wearer: both attacks, defences, accuracies and evasions, the elements, mind and body); whether the list greys it; `member`, on a page of one member's equipment, and `worn`, a piece that member has on; the `wearers`, that member or the party, each with the weapon and the weight the job may wear and what is worn; Kite's `bag` | `Colour`, `Icon` |
 | `AreaNamed` | a page of the Chaos Gate writes an area's three words, each frame (`piney_fieldui::names::area_colour`): the rows of the Word List and of the history, and the address at the top of the keyword screen once it has all three, so on New Keyword already while the third is chosen | the menu's number, and the area: the server, the words, and the story area they make there or 0 | `Colour` |
 | `MapDrawn` | a town's, a field's or a dungeon's map is about to be drawn, each frame out of battle while the player has it on (`Area::rules_map_drawn`) | which map; the marks it leaves out (`AreaMap::map_hidden`): a field's portals until an orb is spent there, and on a dungeon's floor the portals, gimmicks and stairs the map would mark if their rooms had been entered. A town's leaves out nothing | `Reveal` |
-| `Arrived` | the party has come to another town, field or dungeon floor, on the first frame there on which the player could open PERSONAL (`World::take_arrival`): `ccThGameCtrl` past the test of its button (`Targeting::free`: no menu up, none asked for, the menus not banned, Kite not held or down) and operation 11 open. Once for each coming: another room of the floor, or a scene set up again in the same place, is none. Nor is the frame that asks for a change of scene, on which `ccGame` has the next place already | the place (`Place`: a town; a field, by its `AreaKey`, the server, the three words and `game.field`; a dungeon's floor, with its area's key) and the one before (none on logging in); the marks its map leaves out, as `MapDrawn` has them, whether or not the player has the map on; what Kite carries (`Carried`: category, id, count), key items aside | `UseItem` |
+| `Arrived` | the party has come to another town, field or dungeon floor, on the first frame there on which the player could open PERSONAL (`World::take_arrival`): `ccThGameCtrl` past the test of its button (`Targeting::free`: no menu up, none asked for, the menus not banned, Kite not held or down) and operation 11 open. Once for each coming: another room of the floor, or a scene set up again in the same place, is none; to come back from another place is one, an event's too, in which the player never could act. Nor is the frame that asks for a change of scene, on which `ccGame` has the next place already | the place (`Place`: a town; a field, by its `AreaKey`, the server, the three words and `game.field`; a dungeon's floor, with its area's key) and the one before (none on logging in); the marks its map leaves out, as `MapDrawn` has them, whether or not the player has the map on; what Kite carries (`Carried`: category, id, count), key items aside | `UseItem` |
 | `SkillsListed` | a page of a character's skills is made (`SetSkillList`), each frame it is up (`piney_fieldui::skills::listed`): Kite's Skills menu (4) and the TARGET menu after it, or the menu that asks a member of the party for a skill (72) | whose (`member`, by `spcTbl` code); the page (`SkillPage`); the skills it lists, from the top; all they have learned; how many Data Drains Kite has done (`drainCount`) | `Skills` |
 | `StorageListed` | a page that tells what Elf's Haven keeps, or how many kinds of it, is up, each frame (`piney_fieldui::storage::room`): Store Items (54) and Withdraw Items (55), and on the discs that count it at the top of their item pages Kite's Items (5) and the shops' Buy (52) and Sell (51) | all it keeps, in the order it is listed in; how many kinds the game has room for, 99 |
-| `ShopListed` | a shop's Buy (52) is up, each frame (`menus::shop::wares`) | what it deals in (`Shop`: items, arms, magic); the server whose town it stands in; what it sells, from the top (`Ware`: an item and what it asks for one) |
+| `ShopListed` | a shop's Buy (52) is up, each frame (`menus::shop::wares`) | what it deals in (`Shop`: items, arms, magic, or a rule's own, `Menu`); the server whose town it stands in; what it sells, from the top (`Ware`: an item and what it asks for one) |
 | `TownsListed` | the Chaos Gate's list of the other Root Towns (Other Servers, 61) is up, each frame, or the gate looks whether it has any (`menus::gate::towns`) | the town it stands in; those it goes to, from the top; how many the disc has (5, on Quarantine 6), by `game.town`: 0 Mac Anu to 4 Net Slum, 5 Lia Fail; whether this volume's story is over (`clearFlag`) |
 | `MusicChosen` | a place's music is about to load (`ccSndSQLoad` in `ccSetupGameCtrl`; `AreaMode::rules_music`) | whose it is (`Music`: a town's and whether the crisis's, a field's by type and weather, a dungeon's by type, a story area's own); whether the disc has none |
+| `ScreenDrawn` | the menu task is about to draw the display (`ccMenuCtrl::Disp`; `AreaMode::rules_screen`), each frame in The World; on the title, the desktop and the title page the frame is made (`Session::rules_screen`) | the stage, and the page open there; the place; how far a wider picture goes on past the display's 512, and the HUD's size; whether a menu or a window is up, an event has the screen, a fight is on; the party; the target; everyone on `cmndSortRoot`'s chain, each with name, HP and the point their life bar stands at |
+| `MenuOpened` | PERSONAL or OPTION comes up (`SystemMenu`'s first step, `menus::own::list_opens`), from play or back from one of its pages; the START button's menu on the desktop or the title page does (`DtMenu::own_rows`); or a menu of the rule's own (`Book::rows_of`), told to it alone | its name (`List::name`: `Personal`, `Options`, `System`; the menu's own); the place, none outside The World | `AddRow` |
+| `MenuAnswered` | the player pushes OK in a menu of a rule's own or on a row of its in one of those lists, or goes back from such a menu. **Told to that rule alone** | the menu's name, a list's `Personal`, `Options` or `System`; the value of the row, null for back; the place, none outside The World | |
+| `AreaMade` | `SimGenerateCode` has made three words into an area (`Book::area_made`): as the Chaos Gate shows an address, as the party goes to one, and at the scripts' `area n` past 13. Nothing of it is there yet, and none may be; the gate and the way there each tell of it | the server, the words and the story area they make or 0; what they make (`Plan`: field, sky, level, offsets, dungeon) | `MakeArea` |
+| `FoesChosen` | a field or a floor is being made, before its foes' looks are read (`World::new`, `EventRegistry::drawn_from`); not in one whose foes are the story's alone | the place; the area's level; the rows of `enemyTbl` its portals draw from | `Foes` |
+| `PortalOpened` | a portal's act leaves 0: the player has come near (`World::rules_encounters`), once for each | the place and the point it stands at; what it holds (`Holds`: `Chance`, `Foes`, `Thing`); how many the field or the room has with it | `Bring` |
+| `SpotEntered` | the player has come into the circle round a spot or a person of the rule's own (`Book::tread`), looked at each frame of play; told to that rule alone | `who`, its name for it, and the place | mail |
+| `SpotLeft` | they have left it, the place itself not | the same | mail |
+| `LineSaid` | someone begins to say something, on the desktop, in the set-up and in The World: the speech window opens or changes (`MsgWindow::take_said`; not `ChangeInfo`'s information, nor a help text, `emode` 0x100 with nobody named), or a balloon opens (`ChatMsg::take_said`) | the speaker's name, if there is one; the text as it is shown; the sum a recording of it is named after ([voices.md](voices.md)); whether the game has a voice for it; whether it is a balloon | mail, `PlaySound` |
 | `FluteBlown` | Kite blows the Grunty Flute in a field where a Grunty he raised can come (`piney_fieldui::flute::blown`), once, before the game picks one or asks. Not where the game refuses the flute, nor with no Grunty grown on this server | the kinds that can come, pen by pen (`ccPgAdultCheck`, 0 to 8); whether this disc's flute asks the player (Mutation's on, and Japan's Vol. 3 on) | `AskGrunty`, `Grunty` |
 | `SaddleButton` | Triangle is pushed on a Grunty's back in a field while it looks for nothing (`piney_world::rules::saddle_button`), before the ride's own frame, on every disc | its kind (0 to 8); what that kind has a nose for in the later volumes (`Sought`: `Food`, `Dungeon`, `Portal`; on a disc without the table, Mutation's); whether the game has it look by itself (Outbreak's on, and Japan's Vol. 3 on) | `Search` |
 | `ItemShown` | the game is about to stop and tell of an item in a window (`GetItemMenu`, menu 29, `piney_fieldui::menus::getitem`), before the item goes in: a chest's, a trapped one's, a statue's, a breakable's, a virus core's, a food's, a Data Drain's, a scene's. Once for each item. While a rule listens, the stop those menus make first waits for the answer, so there is none when the window stays shut | the item (`Carried`); from where (`Source`); whether there is `room` for it: a place in the bag, and fewer than 99 of it | `NoWindow` |
-| `Chord` | a face button is pushed while a shoulder button is down (`AreaMode::rules_chords`), before the frame's own tasks: in play, where the player could open PERSONAL (`World::may_open_menu`, as `Arrived` tests it) and is not in the saddle, or over a row of the Items or the Skills page. The shoulder is the one pushed last | `hold` and `press` (`Button`); `on`, the row under the cursor (`Row`: `Item`, with how many and whether the page would use it at all, or `Skill`), none in play | `Taken`; in play `UseItem`, `UseSkill`, `Unasked` |
-| `ButtonHeld` | a shoulder button has been down by itself for more than 10 frames where a chord could be made, each frame | which, and `on` as at `Chord` | `Offer` |
+| `Chord` | a face button is pushed while a shoulder button is down (`AreaMode::rules_chords`), before the frame's own tasks: in play, where the player could open PERSONAL (`World::may_open_menu`, as `Arrived` tests it) and is not in the saddle, or over a row of the Items or the Skills page. The shoulder is the one pushed last | `hold` and `press` (`Button`); `on`, the row under the cursor (`Row`: `Item`, with how many and whether the page would use it at all, or `Skill`), none in play; `party`, Kite and those with him in the order of their panels (`Member`: the character's number, the name, whether the pad drives them, whether it could now, HP and SP with the most of each) | `Taken`; in play `UseItem`, `UseSkill`, `Unasked` |
+| `ButtonHeld` | a shoulder button has been down by itself for more than 10 frames where a chord could be made, each frame | which, and `on` and `party` as at `Chord` | `Offer` |
 | `InfectionMoved` | Kite's infection (`saveData.erosion`) has moved: after a Data Drain's rules, its drops picked by the game's own number and its side effect not rolled yet (`World::data_drain`), or down with the foes felled on a frame (`ccExpDistributor`) | from and to, in per cent, and by what (`InfectedBy`: a drain, with its skill, or foes felled). A drain that finds it full is told as 100 to 100 | `Infection` |
 | `ExperienceGained` | a character is about to be given experience: at a foe's fall (`ccExpDistributor`, 91 frames into it), once for each foe and each who gains any, in the order of the 18 characters. The dead, those at level 99 and those out of the party without the save's two flags are not told of, as the game passes them over | who (`member`, the character's number, 0 Kite) and whether in the party; their level and what they have of the 1000 to the next; what the game gives, 0 for a share too small; and by what (`EarnedBy`: a foe felled, with its level) | `Experience` |
 | `ActionButton` | the game reads the action button, each frame it does, pushed or not: `ccThGameCtrl` past its tests before `CheckOperate(9)` (`Targeting::frame`: no menu up, no skill running that bars it, no event leading Kite, not held or down) with operation 9 open; and an event's wait for the player's blows (`player_skill`, by the confirm button) | whether it is `pushed` on the frame, all the game goes by, and `held`; Kite's command target (`Aim`: a `Target`, a foe by its table and row, and whether a blow lands on it from where he stands: alive, and 450 on the ground to its edge, as `ccPlayer::CheckNote` measures); whether a blow of his still runs (`busy`: the game starts no other); whether the party is in a fight | `Push` |
@@ -161,16 +172,22 @@ they need no point of their own: a new event becomes a hook by a line there.
 They are told at the end of the frame, in the order raised, to a rule in The
 World (`Session::tell_rules`); each has `at`, the place, or nothing in a scene
 of the story that is none. What they tell of is done by then and in the save.
-All take the mail actions.
+All take the mail actions, and those of any hook.
 
 | hook | the event | view, besides `at` |
 | --- | --- | --- |
-| `FoeMet` | `Fought`: an enemy's entry, a boss's start and each later form's | the foe (`Foe`: a boss or not, and its row of `bossTbl` or `enemyTbl`) |
+| `FightBegan` | `FightBegan`: the battle mode comes on (`ccGame::SetInBattle`, which waits 60 frames between two changes) | `party`, Kite and those with him as the frame leaves them (`Member`) |
+| `FightEnded` | `FightEnded`: it goes off, the foes felled or left behind. Not where the party leaves the place in the middle of a fight | `party` |
+| `BlowLanded` | not an event's: `EntryAffect` 1 and 3 as they land, the port's own and a rule's left out, told before the frame's events ([blows.md](blows.md)) | whose blow and whom it met, each a `Target`; whether it was a poison's; the amount, none for a miss; the HP it found |
+| `MemberFell` | `MemberFell`: one of the party, Kite too, goes down (`dead` 2) | who; the foe whose blow it was, none for a poison's or an event's; `party` |
+| `MemberRevived` | `MemberRevived`: one who was down is brought back (`dead` 5) | who; `party` |
+| `FoeMet` | `Fought`: an enemy's entry, a boss's start and each later form's | the foe (`Foe`: a boss or not, its row of `bossTbl` or `enemyTbl`, the rule that has made it and what that calls it, where it is). Takes `Make` and `Scale` |
 | `FoeFelled` | `Defeated`: an enemy at the end of its death, a boss leaving with no HP, by its last form | the foe |
 | `ProtectBroken` | `ProtectBroken`: Data Drain works on it now | the foe |
 | `FoeDrained` | `Drained` | the foe, and what the drain gave |
 | `ItemGot` | `GotItem`: into Kite's bag or his key items | the item with its count, and from where (`Source`: a chest, a trapped one, a statue, a spring, a shop, a drop, a trade, a gift, a drain, the story) |
 | `ItemSold` | `Sold`: out of Kite's bag to a merchant | the item with its count, what a shop asks for one, and the gold he got for all |
+| `ItemUsed` | `UsedItem`: an item used (`ccUseItemRequest`), by Kite or by a member | who; the item, a count of 1; on whom (`Target`: a member or a foe), none on a thing |
 | `ItemGiven` | `Gave`: a present to a member | who, and the item |
 | `SkillLearned` | `LearnedSkill` | who, and the skill's row |
 | `LevelGained` | `LevelUp` | who, and the level reached |
@@ -198,27 +215,65 @@ each one a function, or its tests do not build):
 | `MarkRead { key }` | any hook | the rule's mail marked read when it is new or seen |
 | `Claim { slot, key, mail }` | `migrate` only | an older port's mail in a port slot taken as the rule's |
 | `ListArea(n)` | any hook | story area `n` on its server's Word List, at the top, and its three words held, as the scripts' `gate_add` does it (`SaveData::set_gate_list`). Left alone when it is on it already or the disc gives it no address |
-| `Note(Note)` | any hook | a line on the right of the screen below the map, for 120 frames of the field, four seconds: `Item`, its icon, its name and how many, in the colour `ItemNamed` gives it, `Skill`, its name and its SP, or `Text`, in the letters of [text.md](text.md), at most 320 wide. The newest is the lowest, and five fit. They are drawn with the field's interface (`piney_fieldui::notes`), so one written on the desktop waits; under a menu and while the world stands still they wait too |
+| `Note(Note)` | any hook | a line on the right of the screen below the map, for 120 frames of the field, four seconds: `Item`, its icon, its name and how many, in the colour `ItemNamed` gives it, `Skill`, its name and its SP, `Pictured`, a text after an `Icon`, or `Text`, in the letters of [text.md](text.md), at most 320 wide, a longer one broken at its spaces into as many as five lines. The newest is the lowest, and five fit. They are drawn with the field's interface (`piney_fieldui::notes`), on the desktop and the title page with that of the menus there (`piney_fieldui::desk`); under a menu, in an event and while the world stands still they wait |
+| `Air(air)` | any hook | the place has this fog, this much of it over its sky, and this light on its characters, until it is left, the rule is off, or a rule says otherwise ([air.md](air.md)); the default is the game's own |
+| `PlayMusic(tune)` | any hook | a mod's recordings in place of the place's own music and of its battles', until it is left, the rule is off, or a rule says otherwise ([music.md](music.md)); the default is the game's own |
+| `ClearScenery { which, gone }` | any hook | these of the trees, rocks and huts of the field (`Cx::scenery`, by `Landmark::id`) are neither drawn nor in the way, or are there again; until the field is left or the rule is off ([spots.md](spots.md#what-the-game-has-standing-in-a-field)). The way into the dungeon and a lake stay |
+| `PlaySound(sound)`, `StopSound(name)` | any hook | a mod's recording or a sound effect of the game's, once or on and on, from everywhere or from a point, a person, a spot or a foe ([music.md](music.md#sounds)) |
+| `ShowButton(button, shown)` | any hook | the button's sign in the texts and the windows is the player's key for it, these words or a mod's picture, at all times or while the pad or the keyboard is played with, wherever the game goes, until the rule is off or a rule says otherwise ([buttons.md](buttons.md)); the default is the game's own |
 | `UseItem { cat, id }` | `Operate` | the item used on the target in place of the menu, as Items then Target use it (`del_item`, `ccUseItemRequest`, the menu closing as an item used at once closes it); only when the bag holds one and the Target menu would list this target for it (`menus::target::candidates`), else the menu opens as ever. The menu opened is the one asked for; its handler gives way on its first frame (`MenuCtrl::use_instead`) |
 | the same | `Arrived` | the item used at once on Kite, as Items uses a book or a tool: Items opened without its window or sound (`OpenMenuNWD`), the world asleep under it, its handler giving way on its first frame to `del_item` and `ccUseItemRequest`. Left undone, and no menu opened, when the bag holds none or Items would not use it so there (`menus::item::at_once`): an item that wants a target, a key item, anything but a book in a town. Nor the Sprite Ocarina, which asks a question first |
 | the same | `Chord`, in play | as `UseSkill` |
 | `UseSkill(row)` | `Chord`, in play | a skill or an item of Kite's used as Skills and Items use the row chosen there, without the page (`menus::quick`): the page asked for without its window, its handler giving way on its first frame to the use, or to TARGET (65) where there is someone to choose; Cancel there ends it. Where the page would refuse (in a town, short of SP, a Data Drain held back, no one in reach) its help is a line at the side, as is that the bag has none left or that Kite does not have the skill now. The page's own cursor stays where it was |
 | `Unasked` | beside a use at `Chord` | no question: it goes to the target the action button is on, if TARGET would list it, else to the first on that list |
-| `Taken` | `Chord` | the two buttons are the rule's: the game hears nothing more of them until each is let go. A use does this too. With neither, both are the game's |
+| `Taken` | `Chord`, `Operate` | `Chord`: the two buttons are the rule's: the game hears nothing more of them until each is let go. A use does this too. With neither, both are the game's. `Operate`: the menu it would open stays shut, and one the rule asks for comes |
+| the same | `Operate` | the menu it would open stays shut; one the rule asks for comes |
 | `Offer { press, what }` | `ButtonHeld` | a line that says what `press` does, up on this frame: its picture and a `Note`, an item with how many the bag holds, grey when it could not be used now. They stand in the notes' place, and over a page in the map's |
-| `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_render::Looks`, which the GS reads). `Fog { drawn, colour }`: what goes onto the picture in that way (`Opaque`, `Mixed`, `Added`, `Subtracted`, by its blend) fades into `colour` and not into the scene's fog. With no `Look`, the GS's own drawing. `Picture { name, paint }`: the picture of that name, as [textures.md](textures.md#what-a-picture-is-called) names them, wherever it is drawn. `Paint`: as another picture of its file and size (`instead`); its hue turned by so many degrees, its saturation and its lightness in per cent of their own (`hue`, `saturation`, `light`); and that only where it plainly differs from another picture of its file (`unlike`), which picks a coat out of a person drawn in two; and only colours of some hues (`hues`). A mod's picture for the one shown is drawn as it is |
+| `Look(Look)` | `Draw` | the frames drawn so until the port asks again (`piney_render::Looks`, which the GS reads). `Fog { drawn, colour }`: what goes onto the picture in that way (`Opaque`, `Mixed`, `Added`, `Subtracted`, by its blend) fades into `colour` and not into the scene's fog. With no `Look`, the GS's own drawing. `Picture { name, paint }`: the picture of that name, as [textures.md](textures.md#what-a-picture-is-called) names them, wherever it is drawn. `Paint`: as another picture of its file and size (`instead`); its hue turned by so many degrees, its saturation and its lightness in per cent of their own (`hue`, `saturation`, `light`); and that only where it plainly differs from another picture of its file (`unlike`), which picks a coat out of a person drawn in two; and only colours of some hues (`hues`). A mod's picture for the one shown is drawn as it is. `Model { name, instead }`: the body of the game's file `name`, or one model of it (`cw1hsw00+MDL_cw1hsw00`), as the shape `instead` a mod has ([models.md](models.md)). `Beside { name, shape }`: such a shape beside it, on its bones, and it as ever |
 | `Colour([r, g, b])` | `ItemNamed`, `AreaNamed` | the name, its icon and its count, or the area's words, in that colour, 128 full. Where the list greys the item the colour is brought down to the grey's brightness, so it still looks out of use |
+| `Icon(icon)` | `ItemNamed` | that picture beside the name in place of the category's: `Item`, another category's, or `Picture`, a mod's own by its name ([icons.md](icons.md)), as dark as the name where the list greys it. Also on the page of one piece of equipment, and beside the piece worn at the top of Equipment, whose names keep their colour. A page with no icons, Key Items and the Spring of Myst, shows none |
 | `Reveal(place)` | `MapDrawn` | the mark at that place of `hidden` drawn on this frame's map as the map draws its own. An unseen room itself is no mark: `DUNGEON::ShowMap` builds a room to scan it, with draws from `fieldrand` |
 | `Skills(rows)` | `SkillsListed` | the page lists these rows of `skillTbl` instead, at most 20; a row the disc does not have is left out. Nothing is learned and nothing saved. What is listed can be used as any other: Kite by his SP and the skill's own tests; a member asked for one they have not learned says that they cannot (`Party::check_skill_list`) |
 | `Room(kinds)` | `StorageListed` | Elf's Haven has room for so many kinds of item, fewer or more than the 99, of each up to 99 as before; below |
-| `Sells(wares)` | `ShopListed` | the shop sells these instead, from the top and at these prices, 0 to 9999999; an item the disc does not have is left out. What it gives for an item stays half the game's price, so one sold below that can be sold again for more |
+| `Sells(wares)` | `ShopListed` | the shop sells these instead, from the top and at these prices, 0 to 9999999, or below 0 for the game's; an item the disc does not have is left out. What it gives for an item stays half the game's price, so one sold below that can be sold again for more |
 | `Towns(towns)` | `TownsListed` | the gate goes to these instead, from the top. One the disc does not have is left out, and so is the one it stands in. A town with no row in the game's page goes by the name on its loading card |
 | `Music(music)` | `MusicChosen` | this plays there instead, and starts as it does in its own place; one with no bank on the disc is silence |
+| `Show(drawing)` | `ScreenDrawn` | a text, a box, a window's frame, an icon or a mod's own picture on this frame, over the display or under it ([screen.md](screen.md)) |
+| `HidePiece(piece)`, `MovePiece { piece, by }` | `ScreenDrawn` | a part of the display left out of this frame, or drawn so much further right and down; what it does goes on |
+| `Menu(menu)` | any hook | a menu of the rule's own ([menus.md](menus.md)), or by its `page` the game's Buy or Trade page with the rule's goods ([counters.md](counters.md)), as soon as the player could open PERSONAL (`AreaMode::rules_menu`), or at `MenuAnswered` in the place of the one just answered. A rule has one of a name waiting, the last asked for; more than eight in all do not wait, and none is kept with a save |
+| `Put(put)` | any hook | a foe, a treasure box or a portal in the field or the dungeon's room the player is in, or a person, a spot or a thing that stands there or in a town, on the next frame of play ([encounters.md](encounters.md), [people.md](people.md), [spots.md](spots.md)); at most 32 wait, and none once the place is left |
+| `Send { who, errand }` | any hook | a person of the rule's own walks or runs somewhere (`Errand`), or leaves; a spot is gone; at most 32 wait |
+| `Bring(foes)` | `PortalOpened` | these foes (`Monster`: a row and its `Traits`), eight at most, come out in the place of what it held |
+| `Make(traits)` | `FoeMet` | the foe that has come has this name, size and colour, these numbers, spells and blows ([foes.md](foes.md)); not a boss |
+| `Scale(might)` | `FoeMet` | the foe that has come has so many per cent of its numbers; a boss with its parts and in each row it takes ([foes.md](foes.md#how-strong-it-is)) |
+| `MakeArea(wish)` | `AreaMade` | the area is made with these (`Wish`), each kept to what the game has, the rest as the words have it ([areas.md](areas.md)). Of a story area only the sky |
+| `Foes(rows)` | `FoesChosen` | the area's portals draw from these; a row the disc does not have is left out, and with none left they are the game's |
+| `Instead(item)` | `ItemShown` | this item, (category, number), in its place |
+| `AddRow(row)` | `MenuOpened` | a row below the list's own, until the list next comes up; at most 32 rows with the game's, and 256 in a menu of the rule's own |
+| `Lead(id)` | any hook | the pad drives this character of the party, 0 Kite, and Kite follows and fights by the party's AI ([party-lead.md](party-lead.md)); taken before the next frame's tasks (`World::rules_lead`). Left undone in a town, in an event, for one who is down or not there. Kite is back by himself when an event begins, the one who leads falls or leaves, he mounts a Grunty, or the rule that asked is turned off |
+| `Heal { member, hp, sp }` | any hook | this one of the party, by the character's number, gets so much HP and SP back, up to the most they can have: `EntryAffect` 7 and 8 by no one, so the numbers fly as a healing's; taken before the next frame's tasks (`World::rules_party`). Left undone in a town, for one who is down or not there |
+| `Revive(id)` | any hook | this one of the party, who is down, is brought back as by a Resurrect (`EntryAffect` 20) |
+| `GiveItem { member, item }` | any hook | so many of an item into a character's bag, by the game's own `add_item`: 99 of a kind at most, nothing where the bag has no place or the disc no such item. No `ItemGot` tells of it |
+| `TakeItem { member, item }` | any hook | so many out of it (`del_item`), or none at all where it holds fewer |
+| `Gold(n)` | any hook | Kite's gold raised by so much, or lowered, kept in 0 to 9999999; before the next frame |
+| `Raise { member, stat, by }` | any hook | one of a character's lasting numbers (`Stat`: the 18 of `ccSpcParam` the books and levels raise) raised by so much, or lowered: 1 to 9999 for the most HP, 0 to 999 for the others; before the next frame |
+| `GiveWord(n)` | any hook | Kite has this keyword. Left undone for one the disc does not have |
+| `GiveExperience { member, by }` | any hook | so much more in the character's `exp`, before the next frame; `CheckLevelUp` makes a level of each thousand, one a frame, where they fight |
+| `GiveAddress(id)` | any hook | the character's bits in `partyMemberFlag` and `partyMemberExp`, as the scripts' `member_add` sets them |
+| `Join(id)` | any hook | the character into the party (`World::join`): in a Root Town by `ccParty::AddMember`, one the registry does not hold built at the Chaos Gate; elsewhere registered with a slot, for the next place's set-up to build. Left undone where it is full |
+| `Part(id)` | any hook | out of it (`ccParty::DelMember`); in a field the body stays where it is, as when the scripts do it |
+| `Unharmed { member, on }` | any hook | kept at the most HP and SP after every frame, and got up by the game's revival where one frame's blows were more (`World::keep_well`, the console's `god` for the whole party). Until it is taken back or the rule is off; not in the save |
+| `ScaleHarm(share)` | any hook | what one side does to the other is so many per cent of what the game says, from 0 to 1,000 ([blows.md](blows.md#how-much-harm-is-done)). Until the rule says otherwise of the same two or is off; not in the save |
+| `Harm { whom, hp }` | `BlowLanded` | `EntryAffect` 1 of so much on the one whose blow it was or the one it met, by the other |
+| `HarmFoes(hp)` | any hook | `EntryAffect` 1 of so much from Kite to every foe standing, 9999 at most |
+| `BreakProtects` | any hook | every foe's `pp` 0 for 1800 frames, with what a breaking hit raises |
+| `Go(way)` | any hook | `Town(n)`: `ChangeArea(0, n)`, as Gate Out goes; `Area(words)`: the Chaos Gate's own way to the area three keywords make. As soon as the player could open PERSONAL (`AreaMode::rules_go`); not taken along to another place |
+| `SetRule { id, setting, to }` | any hook in The World | a rule's switch (`setting` None) or one of its settings, from the next frame on. The program keeps it in `settings.toml` beside the launcher's own, but not while it plays a pad log |
 | `AskGrunty` | `FluteBlown` | the player is asked, by the list the later volumes' flute opens; its help line is the port's own words on a disc that has none. Cancel goes back to the key items |
 | `Grunty(kind)` | `FluteBlown` | the Grunty of that kind comes, unasked; left undone when none of that kind can |
 | `Search(what)` | `SaddleButton` | the Grunty looks for the nearest of these, whatever its kind, says so and takes Kite there, by the game's own search ([grunty-ride.md](../engine/grunty-ride.md#the-search-in-a-field)); with none about it says that. The stick, Triangle and standing still do what they do from Outbreak on |
 | `NoWindow` | `ItemShown` | the item goes in at once, with the sound the window makes, and nothing stops. Left undone where there is no room for it: the game's window says that he has enough, or asks what to throw away |
-| `Infection(n)` | `InfectionMoved` | the infection is `n` instead, kept in 0 to 100. The side effect's roll and row read it from there |
+| `Infection(n)` | any hook | the infection is `n`, kept in 0 to 100, before the next frame; at `InfectionMoved` in the place of what it was going to be, and the side effect's roll and row read it from there |
 | `Experience(n)` | `ExperienceGained` | they are given `n` instead, 0 at least. The number over a member of the party shows it, none at 0, and the game's own check makes the levels of it, more than one at once if it reaches; at most what the game's 16 bits hold with what they have |
 | `Push(on)` | `ActionButton` | the button counts as pushed on this frame, or as not. What it then does is the game's: a blow, a box's menu, someone spoken to |
 | `Pass` | `WallMet` | this frame's step is the one without the wall. The ground still carries him, and where there is none under him he keeps his height; people, foes and boxes stand in his way as before |
@@ -232,9 +287,22 @@ chord was made with it. What a button does while it is down, turning the camera
 or zooming, it does from the first frame on. With no rule listening the pad is
 handed on untouched.
 
-The mail actions, `ListArea` and `Note` are carried out by the book itself at
-every hook; the others go back to the hook's point, and a point that takes none says in
+The mail actions, `ListArea`, `Note`, `Menu` and what is given or taken are taken by
+the book itself at every hook; the others go back to the hook's point, and a point that takes none says in
 the log what it left undone (`Book::tell`).
+
+**Gold and stats wait for the next frame.** They are in a character's record
+(`ccSpcParam`), of which a frame of The World has a copy of its own
+(`Combat::load_records`) that it writes over the save's as it ends. The book keeps
+such a gift until `Book::settle`, before the next frame, wherever the game is. The
+bag and the keywords are in no such copy.
+
+`Cx::save` is the save as the hook finds it, to read; `Character::of` puts a
+character's record in plain words: level, experience, gold, the 18 numbers and what
+they have on. Beside it `Cx` has where everyone is: the `party` and where each `stands`,
+the rules' own `people`, the `place`, the way into the field's dungeon (`entrance`), what
+stands in the field (`scenery`), and the dungeon's statue (`idol`), told each frame of
+play and, for a room, before `DungeonEntered`.
 
 ## State
 
@@ -315,8 +383,9 @@ both names.
 
 ## The port's mail
 
-A rule's mail is its own content (`MailText`: title, from, photo row,
-lines, up to two replies), handed to the book with `Deliver`. No rule
+A rule's mail is its own content (`MailText`: title, from, photo row or
+a mod's picture in its place ([icons.md](icons.md)), lines, up to two
+replies), handed to the book with `Deliver`. No rule
 names a mail number. The book gives each new mail key a **port slot**
 from the save's unused range, `PORT_SLOTS` = 375..512, highest first, not
 used in the save and not held by another rule's mail, and keeps the
@@ -337,9 +406,9 @@ holds (`Legacy::unclaimed`), and Old Worlds claims 511.
 
 ## Switches and settings
 
-- **The launcher's Rules page** ([launcher.md](launcher.md), Rules)
-  lists every rule from its manifest with its switch and its own
-  settings, written as the lines below. The Gameplay rows 0.1.13 and
+- **The launcher's Mods page** ([launcher.md](launcher.md), Mods)
+  has every rule from its manifest, a mod to the player, with its switch and
+  its own settings, written as the lines below. The Gameplay rows 0.1.13 and
   0.1.14 had for two rules (`no_cheese_dungeons`, `old_worlds_mail`) are
   read as their rules' lines and rewritten so
   (`piney_game::settings::RULE_ALIASES`).
@@ -376,7 +445,7 @@ with:
    no sidecar is made for it.
 3. Mail: give each mail a key of the rule's own and `Deliver` it; the
    book finds the slot. `MarkRead` by key.
-4. Add it to `bundled::ALL` (or `register` it): the Rules page, the
+4. Add it to `bundled::ALL` (or `register` it): the Mods page, the
    settings lines, the console and the pad log have it and its settings
    from the manifest.
 5. Tests: the rule's own unit tests on the book (no disc: hand it views),

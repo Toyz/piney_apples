@@ -2,11 +2,12 @@
 //! pipeline, done on the CPU. The pixel pipeline itself (texture function,
 //! alpha test, blend) is the shader's and the pipeline state's.
 
-use glam::{Mat3, Mat4, Vec3, Vec4};
+use glam::{Mat3, Mat4, Vec2, Vec3, Vec4};
 use piney_data::model::{self, Kind, Model};
 use piney_render::assets::File;
 use piney_render::canvas::Written;
 use piney_render::canvas::pixel::Carried;
+use piney_render::near::{Edge, Fate, NEAR_W};
 use piney_render::{MmatDraw, ModelDraw, Prim, PrimKind, Rgba};
 
 /// One vertex as the shader takes it.
@@ -139,17 +140,6 @@ pub fn prim(p: &Prim, tex_size: Option<(u32, u32)>, screen: Screen, carried: Car
     out
 }
 
-/// The GS's primitive coordinate space, 0..4096 in each axis before the
-/// offset. The frame buffer sits in its middle (XYOFFSET 2048 - size / 2).
-const PRIM_SPACE: f32 = 4096.0;
-
-/// The view's w range: `ccLayer::Init` (0x00108260) sets `clipMin.w` and
-/// `bboxClipMin.w` to 8, `clipMax.w` and `bboxClipMax.w` to 2^20; VU1 takes a
-/// vertex outside it as outside the view, and `mc_ScissorTriPolyXYZ` cuts at
-/// the near one.
-pub const NEAR_W: f32 = 8.0;
-pub const FAR_W: f32 = 1_048_576.0;
-
 /// One vertex of a triangle being clipped: its homogeneous frame-buffer
 /// position, texture coordinates and colour, all linear in clip space.
 #[derive(Clone, Copy)]
@@ -199,8 +189,7 @@ pub struct MmatInput<'a> {
     pub to_screen: Mat4,
     pub nodes: &'a [Mat4],
     pub lights: Option<&'a piney_render::Lights>,
-    pub reject_outside: bool,
-    pub div_z: f32,
+    pub edge: Edge,
     pub screen: Screen,
     pub carried: Carried,
     pub depth_fog: Option<&'a piney_render::DepthFog>,
@@ -218,8 +207,7 @@ pub fn model_mmat(file: &File, m: &ModelDraw, d: &MmatDraw, screen: Screen, carr
         to_screen: Mat4::from_cols_array_2d(&m.to_screen),
         nodes: &nodes,
         lights: m.lights.as_ref(),
-        reject_outside: m.reject_outside,
-        div_z: m.div_z,
+        edge: m.edge(),
         screen,
         carried,
         depth_fog: m.depth_fog.as_ref().filter(|_| m.fog.is_none()),
@@ -227,16 +215,13 @@ pub fn model_mmat(file: &File, m: &ModelDraw, d: &MmatDraw, screen: Screen, carr
     mmat(model, d, input)
 }
 
-/// One mmat of a model drawn through VU1: its triangles. With
-/// `reject_outside` (the lit and skinned programs) a triangle with a vertex
-/// outside the GS space or behind the camera is dropped whole; without it, as
-/// `mc_DrawTriSFast` (0x0fe), one not wholly inside is cut at [`NEAR_W`] when
-/// its last strip vertex has w below `div_z` ([`piney_render::ModelDraw::div_z`])
-/// and dropped otherwise. Vertex alpha is VU1's (`trunc(A * t)` unlit,
-/// `trunc(0x80 * t)` lit); texture coordinates `(S + row) / 256`.
+/// One mmat of a model drawn through VU1: its triangles, those not wholly in
+/// view cut at [`NEAR_W`] or left out as `edge` has it. Vertex alpha is VU1's
+/// (`trunc(A * t)` unlit, `trunc(0x80 * t)` lit); texture coordinates
+/// `(S + row) / 256`.
 pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
     let MmatInput { morphed, colours: colours_edited, to_screen, nodes, lights, .. } = input;
-    let MmatInput { reject_outside, div_z, screen, depth_fog, .. } = input;
+    let MmatInput { edge, screen, depth_fog, .. } = input;
     let Carried { params, fog, region } = input.carried;
     let Some(mm) = m.mmats.get(draw.index as usize) else { return Vec::new() };
     if mm.kind == Kind::Shadow || mm.triangles.is_empty() {
@@ -305,27 +290,15 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
             },
         })
         .collect();
-    let half = Vec3::new(screen.width / 2.0, screen.height / 2.0, 0.0);
-    let in_space = |q: Vec4| {
-        let (x, y) = (q.x / q.w + PRIM_SPACE / 2.0 - half.x, q.y / q.w + PRIM_SPACE / 2.0 - half.y);
-        (0.0..PRIM_SPACE).contains(&x) && (0.0..PRIM_SPACE).contains(&y)
-    };
-    // The lit and skinned programs' test (`reject_outside`), and VU1's own
-    // (`clipMin` < x, y, w < `clipMax`) for the unlit one.
-    let inside = |q: Vec4| {
-        if reject_outside { q.w > 0.0 && in_space(q) } else { q.w > NEAR_W && q.w < FAR_W && in_space(q) }
-    };
+    let size = Vec2::new(screen.width, screen.height);
     let row = [f32::from(draw.uv_row[0]) / 256.0, f32::from(draw.uv_row[1]) / 256.0];
     let fog_f = |q: Vec4| depth_fog.map_or(0.0, |d| d.at(q.w));
     let mut out = Vec::with_capacity(mm.triangles.len() * 3);
-    // Bone and skin ST as Decode_Mmat02 sends them.
-    let uv_of =
-        |st: [u16; 2]| if matches!(mm.kind, Kind::Bone | Kind::Skin) { model::body_uv(st) } else { model::uv(st) };
     let uvs = input.uvs.unwrap_or(&mm.uvs);
     let vertex = |i: usize| ClipVertex {
         q: qs[i],
         uv: uvs.get(i).map_or(row, |&st| {
-            let uv = uv_of(st);
+            let uv = mm.uv(st);
             [uv[0] + row[0], uv[1] + row[1]]
         }),
         colour: colours[i],
@@ -334,11 +307,15 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
         if tri.iter().any(|&i| i as usize >= qs.len()) {
             continue;
         }
-        if !tri.iter().all(|&i| inside(qs[i as usize])) {
-            let last = tri.iter().copied().max().unwrap_or(0) as usize;
-            if reject_outside || qs[last].w >= div_z {
-                continue;
-            }
+        // Wound either way, a triangle's vertices follow one another in the
+        // strip.
+        let mut strip = *tri;
+        strip.sort_unstable();
+        let fate = edge.fate(strip.map(|i| qs[i as usize]), size);
+        if fate == Fate::Gone {
+            continue;
+        }
+        if fate == Fate::Cut {
             let poly = clip_near(tri.map(|i| vertex(i as usize)));
             for k in 1..poly.len().saturating_sub(1) {
                 for v in [poly[0], poly[k], poly[k + 1]] {
@@ -357,7 +334,7 @@ pub fn mmat(m: &Model, draw: &MmatDraw, input: MmatInput) -> Vec<GVertex> {
         }
         for &i in tri {
             let i = i as usize;
-            let uv = uvs.get(i).map_or([0.0, 0.0], |&st| uv_of(st));
+            let uv = uvs.get(i).map_or([0.0, 0.0], |&st| mm.uv(st));
             out.push(GVertex {
                 clip: screen.clip_3d(qs[i]),
                 uv: [uv[0] + row[0], uv[1] + row[1]],

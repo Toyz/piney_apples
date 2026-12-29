@@ -14,7 +14,7 @@ use crate::{Error, Result};
 pub mod bag;
 mod fields;
 mod init;
-pub use fields::{BAG_SLOTS, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stock, WORD_BITS};
+pub use fields::{BAG_SLOTS, GOLD_MAX, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stat, Stock, WORD_BITS};
 pub use init::{ASSIGN_PAD_DEFAULT, InitText, MAX_WAVE_NUM, ORIGINAL_WALL_1, SoundLevels};
 
 /// `sizeof(ccSaveData)`: the constructor's clear loop bound, and Infection's
@@ -213,6 +213,7 @@ pub mod offset {
     pub const SPC_PARAM: usize = 0x7488;
     pub const SPC_PARAM_SIZE: usize = 0xdc;
     /// `spcParam[i].base.gold` (int) and `.friendship` (short), from the record's start.
+    pub const SPC_EXPERIENCE: usize = 0x10;
     pub const SPC_GOLD: usize = 0x14;
     pub const SPC_FRIENDSHIP: usize = 0xda;
     /// `spcParam[i].base.level` (char), from the record's start.

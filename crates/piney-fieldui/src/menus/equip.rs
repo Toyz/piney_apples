@@ -173,7 +173,7 @@ pub fn add_skill(list: &mut [i16; 20], skill: i16) {
         copy[k] = skill;
     }
     for slot in list.iter_mut() {
-        let mut low = 304;
+        let mut low = i16::MAX;
         let mut at = None;
         for (k, &v) in copy.iter().enumerate() {
             if v >= 0 && v < low {
@@ -182,7 +182,7 @@ pub fn add_skill(list: &mut [i16; 20], skill: i16) {
             }
         }
         match at {
-            Some(k) if low != 304 => {
+            Some(k) => {
                 copy[k] = -1;
                 *slot = low;
             }
@@ -811,11 +811,11 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
     k6.dx = name_x;
     k6.dy = 50.0 + low;
     k6.make_packet(4);
-    let ic = &mut m.item_icon;
-    ic.set_grid(Grid::ITEM_ICONS);
-    ic.dx = 50.0;
-    ic.dy = 50.0 + low + rise;
-    ic.make_packet(x.texts.items.item_icon(p.cat));
+    let icon = x.texts.items.item_icon(p.cat);
+    m.item_icon.set_grid(Grid::ITEM_ICONS);
+    m.item_icon.dx = 50.0;
+    m.item_icon.dy = 50.0 + low + rise;
+    Names::of_member(x, m.menu, id, true).shown(x, (p.cat, p.worn), 7).beside(m, x, icon);
     m.setting_text[6] = buf;
     if l.y < l.my {
         set_type(&mut m.win, 1);
@@ -837,7 +837,8 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         if (k as i32) < i32::from(l.dy) {
             continue;
         }
-        m.kanji.rgb = names.colour(x, (p.cat, item), 7);
+        let shown = names.shown(x, (p.cat, item), 7);
+        m.kanji.rgb = shown.rgb;
         push_slot(x.texts.volume, &mut buf, &name(item));
         let y = from_int(n * 19 + 106) + low;
         if l.index == 1 && n == i32::from(l.select) - i32::from(l.dy) {
@@ -853,7 +854,7 @@ pub fn equipment_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         m.item_icon.set_alpha(a);
         m.item_icon.dx = 50.0;
         m.item_icon.dy = y + rise;
-        m.item_icon.make_packet(x.texts.items.item_icon(p.cat));
+        shown.beside(m, x, icon);
         n += 1;
         if n >= i32::from(l.y) {
             break;

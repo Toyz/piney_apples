@@ -117,19 +117,19 @@ impl Beside {
 #[cfg(test)]
 mod tests {
     use piney_data::save::offset;
-    use piney_data::volume::Volume;
 
     use super::*;
 
     /// The Haven with `n` kinds in it, weapons by their rows, with room for
-    /// all of them.
+    /// all of them; the categories in the order of their numbers, which no
+    /// disc is needed for.
     fn filled(n: i32) -> (SaveData, Beside, CategoryOrder) {
         let (mut save, mut beside) = (SaveData::new(), Beside::default());
         for at in (0..STORAGE_SLOTS).map(|k| offset::PL_ITEM_LIST + 4 * k) {
             save.set_i16(at, -1);
             save.set_u8(at + 2, 0xff);
         }
-        let order = bag::category_order(Volume::Qua);
+        let order: CategoryOrder = std::array::from_fn(|c| (c as i16, 1000));
         for k in 0..n {
             assert!(beside.has_place(&save, Some(n)), "{k} of {n}");
             beside.add(&mut save, &order, k / 40, k % 40, 1 + k % 3);

@@ -25,13 +25,16 @@ const READ: u8 = 4;
 
 /// A mail as a rule writes it, laid out as the game's are: a blank first
 /// line, lines of at most 34 characters, `#Y` .. `#W` for yellow. `photo`
-/// is the sender's `PhotName` row; `replies`, none or two, make it a mail
-/// that waits for an answer.
+/// is the sender's `PhotName` row, shown where no mod has the `picture` that
+/// goes in its place; `replies`, none or two, make it a mail that waits for
+/// an answer.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailText {
     pub title: String,
     pub from: String,
     pub photo: i32,
+    #[serde(default)]
+    pub picture: Option<String>,
     pub lines: Vec<String>,
     pub replies: Vec<Reply>,
 }
