@@ -238,7 +238,7 @@ impl Reader {
         }
         let now = if fixed { self.here.tell_fixed(n) } else { self.here.rows(n) };
         let likes: Vec<usize> = (0..now).map(|i| self.here.like(i, n)).collect();
-        self.here.made(&likes);
+        self.here.made(&likes, n);
         let rows = likes.into_iter().enumerate().map(|(i, like)| {
             self.at = starts[like];
             self.under(Step::Row(i), T::load)

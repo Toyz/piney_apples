@@ -3,7 +3,7 @@
 //! the end of a list goes into the bag, and the game's own are as they were.
 
 use piney_data::edits::made_like;
-use piney_data::save::{SaveData, bag, by_id};
+use piney_data::save::{SaveData, bag, by_id, is_a_mods};
 use piney_data::store::has_tables;
 use piney_data::tables::battle;
 use piney_data::volume::Volume;
@@ -42,6 +42,11 @@ fn added_rows_are_there_and_an_item_goes_into_the_bag() {
         let (first, added) = (&items[0], &items[24]);
         assert_eq!((items.len(), added.name, added.skill_id), (25, Some("Cold Drink"), first.skill_id), "{v}");
         assert_eq!((first.price, added.price), (100, 150), "{v}");
+
+        // The game's last, the new one, one that is in no list, and one whose
+        // mod is gone.
+        assert_eq!([23, 24, 25, 0x7000].map(|id| is_a_mods(v, 10, id)), [false, true, false, true], "{v}");
+        assert!(!is_a_mods(v, 11, 24) && !is_a_mods(v, 99, 24) && !is_a_mods(v, 10, -1), "{v}");
 
         let mut save = SaveData::new();
         for k in 0..40 {
