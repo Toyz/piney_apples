@@ -52,7 +52,7 @@ local function stock(shop)
     local goods = {}
     for _, code in game_table("fieldui." .. shop .. ".4.*") do
         if code >= 0 then
-            table.insert(goods, { code // 65536, code % 65536 })
+            table.insert(goods, { math.floor(code / 65536), code % 65536 })
         end
     end
     return goods
@@ -74,7 +74,10 @@ local function counter(sort, says)
     local keeper = KEEPERS[sort]
     local rows = {}
     for _, page in keeper.pages do
-        local row = NAMED[page] - (if this.region == "Japan" then 2 else 0)
+        local row = NAMED[page]
+        if this.region == "Japan" then
+            row -= 2
+        end
         table.insert(rows, { text = game_table("fieldui.elements." .. row .. ".name"), value = page })
     end
     if #rows == 1 then

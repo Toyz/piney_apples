@@ -24,6 +24,6 @@ function settings_changed()
     for _, kind in KINDS do
         local most = this.settings[kind.set]
         limit(kind, 0, most)
-        limit(kind, nil, if this.settings.party then most else nil)
+        limit(kind, nil, this.settings.party and most or nil)
     end
 end

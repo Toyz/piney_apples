@@ -7,7 +7,10 @@ function menu_opened(e)
         return
     end
     for _, row in ROWS do
-        local page, number = row[1], if this.region == "Japan" then row[2] - 2 else row[2]
+        local page, number = row[1], row[2]
+        if this.region == "Japan" then
+            number -= 2
+        end
         if page ~= "Save" or this.settings.save then
             add_row({ text = game_table("fieldui.elements." .. number .. ".name"), value = page })
         end
