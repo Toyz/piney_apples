@@ -12,7 +12,7 @@ took: 1h 1m
 
 Back to Lia Fail builds a city round the plaza that the disc left empty: a hill with two
 streets and a gate for the moon, a market over a bridge, a lighthouse, a ranch, twenty-seven
-houses, eight counters, five people who live there and sixteen players who come and go.
+houses, eight stalls and a desk, five people who live there and sixteen players who come and go.
 
 Until now the mod gave the disc's town a ground (854) and nothing else. The setting **The town**
 has it as it was; the city is the first choice. The page
@@ -61,6 +61,11 @@ the first pictures the people of the city stood in the sky.
 - Every keeper stood 355 from where Kite comes to the counter. `ccCheckTargetRange` reaches 300 and
   the widths of both, some 380, and only within 1.2 of where he looks, so from a corner nobody
   answered. They stand right behind the counter now, at 235.
+- The Recorder had a stall like the others, past the ring of stones: from the gate one of the stones
+  stood before it and his scroll hung before his face, and a player asked what he was doing there. In
+  the first four of the disc's towns he has a desk of drawers with an open book on it (Dun
+  Loireag's is in `TEX_sr1sav1`). He has one like it now, beside the gate, the scroll over his
+  head (`its_recorder_is_in_sight`), and the stall is a second Elf's Haven.
 - The leaves of the disc's hill were solid and its grass was stone. A recipe names the surfaces to walk on
   by the picture on them (`TEX_sr6obj_7`), and since solid shapes went by the names of a model's
   materials (851) none of them was found: the disc's materials are called `MAT_/#37`. A

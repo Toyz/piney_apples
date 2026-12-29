@@ -109,7 +109,7 @@ return {
         ["door-guild"] = { x = -47, y = -6650, z = -60 },
         ["door-south-8"] = { x = 837, y = -6452, z = -60 },
         ["door-south-9"] = { x = 1284, y = -5872, z = -60 },
-        ["stall-1"] = { x = -472, y = -489, z = 0, shop = "records", looks = { x = -722, y = -748 } },
+        ["stall-1"] = { x = -472, y = -489, z = 0, shop = "storage", looks = { x = -722, y = -748 } },
         ["stall-2"] = { x = 472, y = -489, z = 0, shop = "items", looks = { x = 722, y = -748 } },
         ["stall-3"] = { x = 474, y = -4826, z = -60, shop = "weapons", looks = { x = 728, y = -4572 } },
         ["stall-4"] = { x = -412, y = -4772, z = -60, shop = "items", looks = { x = -634, y = -4488 } },
@@ -179,7 +179,7 @@ return {
         { "stall-8", "m-40" },
     },
     stalls = {
-        { who = "stall-1", sells = "records", x = -722, y = -748, z = 0 },
+        { who = "stall-1", sells = "storage", x = -722, y = -748, z = 0 },
         { who = "stall-2", sells = "items", x = 722, y = -748, z = 0 },
         { who = "stall-3", sells = "weapons", x = 728, y = -4572, z = -60 },
         { who = "stall-4", sells = "items", x = -634, y = -4488, z = -60 },
@@ -187,6 +187,7 @@ return {
         { who = "stall-6", sells = "storage", x = -468, y = -6218, z = -60 },
         { who = "stall-7", sells = "items", x = 468, y = -6218, z = -60 },
         { who = "stall-8", sells = "weapons", x = 918, y = -5768, z = -60 },
+        { who = "recorder", sells = "records", x = -338, y = -382, z = 0 },
     },
     lamps = {
         { -1043, -380, 0 },

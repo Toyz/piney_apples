@@ -103,6 +103,30 @@ fn a_city_stands_round_the_plaza() {
     }
 }
 
+fn is_a_keeper(who: &str) -> bool {
+    who == "recorder" || who.starts_with("stall-")
+}
+
+/// Whoever comes by the gate has the Recorder before them, nothing solid between
+/// the camera and his face.
+#[test]
+#[ignore = "a run of its own: lia_fail_is_a_city"]
+fn its_recorder_is_in_sight() {
+    use glam::Vec3;
+    use piney_world::eye::{Eye, seen};
+    let Some((mut s, mut pad, _)) = in_the_city("quarantine") else { return };
+    down(&mut s, &mut pad, Buttons::NONE, 100);
+    let at = someone(&s, "recorder");
+    let face = Vec3::new(at.x as f32, at.y as f32, at.z.unwrap_or(0) as f32 + 165.0);
+    let world = nc::world(&s);
+    let from = world.eye();
+    let way = Eye::between(from.at, face);
+    let before = seen(&way, &world.area().core().hits.faces(from.at)).map(|f| f.at.distance(from.at));
+    assert!(before.is_none_or(|d| d > face.distance(from.at)), "something is {before:?} before {from:?}");
+    // Well inside a picture that is 64 degrees wide.
+    assert!((way.turn - from.turn).abs() < 0.4, "{} off the middle", way.turn - from.turn);
+}
+
 /// Every keeper opens what they keep by the action button, across the counter.
 #[test]
 #[ignore = "a run of its own: lia_fail_is_a_city"]
@@ -110,12 +134,17 @@ fn its_counters_are_open() {
     for disc in ["quarantine", "quarantine-jp"] {
         let Some((mut s, mut pad, v)) = in_the_city(disc) else { continue };
         let keepers: Vec<_> = nc::world(&s).state().rules.people.clone();
-        let keepers: Vec<_> = keepers.into_iter().filter(|p| p.who.starts_with("stall-")).collect();
-        assert_eq!(keepers.len(), 8, "{disc}");
+        let keepers: Vec<_> = keepers.into_iter().filter(|p| is_a_keeper(&p.who)).collect();
+        assert_eq!(keepers.len(), 9, "{disc}");
         let mut opened = std::collections::BTreeSet::new();
         for k in keepers {
-            // From the front, which looks at the middle of the plaza or of the market.
-            let middle = if k.at.y > -2000 { [0, 0] } else { [0, -5300] };
+            // From the front, which looks at the middle of the plaza or of the market; the
+            // Recorder's at who comes by the gate.
+            let middle = match k.who.as_str() {
+                "recorder" => [0, 300],
+                _ if k.at.y > -2000 => [0, 0],
+                _ => [0, -5300],
+            };
             let [dx, dy] = [middle[0] - k.at.x, middle[1] - k.at.y].map(|d| d as f32);
             let far = 260.0 / dx.hypot(dy);
             let front = [k.at.x + (dx * far) as i32, k.at.y + (dy * far) as i32, k.at.z.unwrap_or(0)];
@@ -233,7 +262,12 @@ fn its_people_tell_of_keywords() {
 /// another test may have read without them.
 #[test]
 fn lia_fail_is_a_city() {
-    for part in ["a_city_stands_round_the_plaza", "its_counters_are_open", "its_people_tell_of_keywords"] {
+    for part in [
+        "a_city_stands_round_the_plaza",
+        "its_recorder_is_in_sight",
+        "its_counters_are_open",
+        "its_people_tell_of_keywords",
+    ] {
         alone(&format!("{}::{part}", module_path!()));
     }
 }

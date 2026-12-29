@@ -19,7 +19,7 @@ whoever wants to make a town: there is nothing in it another mod could not do.
 
 | | |
 | --- | --- |
-| the plaza | the disc's own, with the gate and its ring of stones. The Recorder and an Item Shop stand on it |
+| the plaza | the disc's own, with the gate and its ring of stones. Whoever comes has the Recorder's desk before them, and past the stones an Item Shop and an Elf's Haven |
 | the hill | behind the plaza, two streets round it 450 and 900 up, twelve houses, a long stair in the middle and shorter ones at the sides; at 1,400 a stone gate that the moon stands in |
 | the market | over the bridge to the south: a well, six stalls (weapons, items, magic, Elf's Haven) and nine houses |
 | the lighthouse | on an isle in the west |
