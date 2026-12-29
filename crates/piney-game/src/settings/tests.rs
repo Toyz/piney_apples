@@ -463,6 +463,23 @@ fn the_minimap_takes_a_share_of_the_hud() {
     assert_eq!(Key::MinimapScale.setting().section, Section::Display);
 }
 
+/// Not the game's: with the minimap alone, Minimap size is its own, whatever
+/// HUD size is; off, it stays a share of it.
+#[test]
+fn the_minimap_alone_is_sized_apart_from_the_hud() {
+    let mut s = Settings::default();
+    let wide = (1920, 1080);
+    s.set(Key::HudScale, Value::Float(0.6));
+    s.set(Key::MinimapScale, Value::Float(0.5));
+    assert_eq!(s.display().hud(wide), crate::mode::Hud { scale: 0.6, minimap: 0.5, margin: 0, draw_distance: 1.0 });
+    s.set(Key::MinimapAlone, Value::Bool(true));
+    // The map is drawn at the HUD's size times its share: 0.6 * (0.5 / 0.6).
+    let hud = s.display().hud(wide);
+    assert_eq!(hud.scale, 0.6);
+    assert!((hud.scale * hud.minimap - 0.5).abs() < 1e-6, "{}", hud.minimap);
+    assert_eq!(Key::MinimapAlone.setting().section, Section::Display);
+}
+
 /// Only the wide shape takes more of the scene, as much as the window has
 /// room for; the stretched one is the presenter's alone.
 #[test]

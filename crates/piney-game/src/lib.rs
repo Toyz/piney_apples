@@ -410,7 +410,7 @@ impl App {
                     renderer.set_figures(figures);
                 }
             }
-            Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
+            Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::MinimapAlone | Key::DrawDistance => self.mode.set_hud(self.hud()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
             }

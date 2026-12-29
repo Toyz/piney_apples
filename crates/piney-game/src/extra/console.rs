@@ -717,6 +717,7 @@ mod tests {
                 "load_state_button",
                 "load_state_key",
                 "memory",
+                "minimap_alone",
                 "minimap_scale",
                 "mod_models",
                 "mod_sounds",

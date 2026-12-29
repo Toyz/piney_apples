@@ -326,7 +326,8 @@ the sounds of mods are on the Settings page too. The console changes all but the
 `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
 `fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
-to 1, a share of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
+to 1, a share of the HUD size), `minimap_alone on` (its size its own, not a share
+of the HUD size), `draw_distance N` (1 to 3, only what is drawn: the
 game is the same) and `fullscreen on`; `settings` lists them all as the run
 has them. The game itself runs at its own rate whatever these are. A render
 scale past the window's own size smooths the picture's edges, and
@@ -357,7 +358,7 @@ it, delete both.
   originals stay where they are, and a folder that already holds saves is
   never overwritten. **Reset to default** goes back.
 - **Settings**: the Settings page has a section each for Display
-  (fullscreen, render scale, picture shape, HUD size, minimap size, draw
+  (fullscreen, render scale, picture shape, HUD size, minimap size (alone or as a share of the HUD's), draw
   distance, vsync, the frame rate cap, TV softening, the picture's
   position), Sound (the volumes, stereo or mono, the voices' language), Controls (vibration, the camera controls, the
   field camera, each stick's sensitivity and dead zone, the mouse camera),
