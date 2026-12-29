@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-876 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 126, test 335, tooling 121, ui 207, video 21, volumes 170, world 264. 278 entries still have open questions - [listed below](#still-open).
+877 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 126, test 335, tooling 121, ui 207, video 22, volumes 170, world 264. 279 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -888,9 +888,11 @@ The [reference](docs/README.md) says what is true now.
 | 874 | [Movements of a mod's own, made in Blender or another person's](worklog/0874-movements-of-a-mod-s-own-made-in-blender-or-another-person-s.md) | 2026-12-29 | tooling, engine, render |
 | 875 | [The modding guide is a part of the site](worklog/0875-the-modding-guide-is-a-part-of-the-site.md) | 2026-12-29 | tooling |
 | 876 | [The bag drops what the game drops](worklog/0876-the-bag-drops-what-the-game-drops.md) | 2026-12-29 | save |
+| 881 | [The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) | 2026-12-29 | video |
 
 ## Still open
 
+- [881. The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) - how the IPU itself rounds its inverse DCT, and whether it cuts the colour products as said.
 - [873. A window to see the world and point at it, for making mods](worklog/0873-a-window-to-see-the-world-and-point-at-it-for-making-mods.md) - whether what a mod has put there is to be moved by the pointer in the script itself, or whether the line to write is...
 - [872. The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) - how far copyright protects models that an AI agent made to a person's directions; it differs from country to country...
 - [871. A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) - whether a mod wants a map for a field or a dungeon of its own as well.

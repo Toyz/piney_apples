@@ -90,7 +90,7 @@ lists them, from the same table the Settings page reads).
 | `piney-desktop` | the ALTIMIT desktop (`DESKTOP.PRG`) as a state machine: the opening, the main screen, the mailer, News, Accessory, Audio and Data (saving to a memory card), the event scripts' message windows and the START menu |
 | `piney-demo` | the title screen (`DEMO.PRG`) as a state machine: the memory-card check, the logo movies and intro stream, the menu (New Game, Load, Option), and New Game's hand-off to the desktop |
 | `piney-toppage` | THE WORLD's top page: the board, the news and the log in |
-| `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture exact against ffmpeg, and the movies' SPU2-format sound |
+| `piney-mpeg` | the PSS movies: our own MPEG-2 decoder and the IPU's colour conversion, every picture within the rounding of ffmpeg's, and the movies' SPU2-format sound |
 | `piney-event` | the event scripts: our own instruction set and its text form, the scripts and messages read from the disc and converted without loss, and the interpreter checked against the game's own code |
 | `piney-achievements` | the port's own achievements: sets of them as data, asked after each thing that happens in play, and the player's list of those earned |
 | `piney-rules` | the port's rules that may change play: hooks with plain views, actions back, each rule's state kept in a sidecar beside the save, in save states and the rewind; the twenty-one bundled ones |
