@@ -76,6 +76,8 @@ pub enum Key {
     Vibration,
     ControllerType,
     FieldCamera,
+    InvertCameraY,
+    InvertEyeViewY,
     LeftStickSensitivity,
     LeftStickDeadzone,
     RightStickSensitivity,
@@ -457,7 +459,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 87] = [
+pub const TABLE: [Setting; 89] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -774,6 +776,30 @@ pub const TABLE: [Setting; 87] = [
         "Behind Kite, or through his eyes. L2 switches it in the game.",
     )
     .saved(offset::CAMERA_MODE, Width::Byte),
+    // Not the game's: none of the four schemes set `rev_ud`, so a type B
+    // scheme's pitch and a type A scheme's zoom never invert. Third person
+    // and the eye view (L2) are separate switches, since a player can want
+    // one inverted and not the other ([`piney_world::camera::Turn`]).
+    Setting::new(
+        Key::InvertCameraY,
+        "invert_camera_y",
+        Section::Controls,
+        Switch,
+        OFF,
+        "Invert camera Y (3rd person)",
+        "Flips the right stick's up and down behind Kite: a type B scheme's pitch, a type A scheme's zoom.",
+    )
+    .live(),
+    Setting::new(
+        Key::InvertEyeViewY,
+        "invert_eye_view_y",
+        Section::Controls,
+        Switch,
+        OFF,
+        "Invert camera Y (1st person)",
+        "Flips the right stick's up and down for the eye view (L2) alone.",
+    )
+    .live(),
     Setting::new(
         Key::LeftStickSensitivity,
         "left_stick_sensitivity",

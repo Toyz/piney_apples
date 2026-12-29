@@ -360,7 +360,7 @@ it, delete both.
   (fullscreen, render scale, picture shape, HUD size, minimap size, draw
   distance, vsync, the frame rate cap, TV softening, the picture's
   position), Sound (the volumes, stereo or mono, the voices' language), Controls (vibration, the camera controls, the
-  field camera, each stick's sensitivity and dead zone, the mouse camera),
+  field camera, invert camera Y for the third person and the eye view apart, each stick's sensitivity and dead zone, the mouse camera),
   Keyboard (a key for every button, how far the stick keys push), Gameplay (the movies' text, the Data Drain movie, the
   town map, the loading time between areas), Saves and Updates. Each row
   says what it does, with a switch, choices side by side, a slider or

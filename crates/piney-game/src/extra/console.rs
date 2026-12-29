@@ -714,6 +714,8 @@ mod tests {
                 "fullscreen",
                 "hud_scale",
                 "import_card",
+                "invert_camera_y",
+                "invert_eye_view_y",
                 "load_state_button",
                 "load_state_key",
                 "memory",

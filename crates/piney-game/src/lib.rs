@@ -272,6 +272,7 @@ impl App {
                     self.mode = Box::new(s);
                     self.ring.clear();
                     self.mode.set_hud(self.hud());
+                    self.mode.set_camera_turn(self.camera_turn());
                     self.apply_rules();
                     self.listen();
                     format!("story {n}")
@@ -410,6 +411,7 @@ impl App {
                     renderer.set_figures(figures);
                 }
             }
+            Key::InvertCameraY | Key::InvertEyeViewY => self.mode.set_camera_turn(self.camera_turn()),
             Key::PictureShape | Key::HudScale | Key::MinimapScale | Key::DrawDistance => self.mode.set_hud(self.hud()),
             Key::FastForwardMode | Key::FastForwardSpeed | Key::FastForwardKey | Key::FastForwardButton => {
                 self.fast.set_config(fast::Config::of(&self.run));
@@ -616,6 +618,7 @@ impl App {
         self.volume = booted.volume;
         self.mode = booted.mode;
         self.mode.set_hud(self.hud());
+        self.mode.set_camera_turn(self.camera_turn());
         self.apply_rules();
         self.listen();
         self.iso = path;
@@ -1144,6 +1147,15 @@ impl App {
     /// The HUD and the picture's margins in the window as it is.
     fn hud(&self) -> mode::Hud {
         self.screen.hud(self.win.as_ref().map_or(self.screen.window, |w| (w.config.width, w.config.height)))
+    }
+
+    /// Which views have the stick's up and down inverted, as the settings
+    /// have it.
+    fn camera_turn(&self) -> piney_world::camera::Turn {
+        piney_world::camera::Turn {
+            third_person: self.run.get(Key::InvertCameraY).as_bool(),
+            eye_view: self.run.get(Key::InvertEyeViewY).as_bool(),
+        }
     }
 
     fn present(&mut self) {
@@ -2787,6 +2799,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         watch: None,
     };
     app.mode.set_hud(app.hud());
+    app.mode.set_camera_turn(app.camera_turn());
     app.apply_rules();
     app.listen();
     // The console's lines typed, kept between runs in the build's folder.
