@@ -7,16 +7,21 @@ use piney_data::save::Stat;
 use serde::{Deserialize, Serialize};
 
 use crate::air::Air;
-
-use crate::harm::{Fighter, Share};
-use crate::hook::{Button, Carried, Music, Sought, Ware};
+use crate::book::Json;
+use crate::carry::Limit;
+use crate::harm::{Fighter, Pace, Share};
+use crate::healing;
+use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
 use crate::mail::MailText;
 use crate::menu::{Icon, Menu, Row};
 use crate::put::{Errand, Might, Monster, Put, Traits, What};
+use crate::ranch::Ranch;
 use crate::screen::{Drawing, Piece};
 use crate::setting::Value;
 use crate::sign::Shown;
 use crate::sound::{Sound, Tune};
+use crate::town_map::TownMap;
+use crate::walkers::Walkers;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
@@ -40,6 +45,21 @@ pub enum Action {
     /// Any hook: the rule's mail `key` marked read, if it is unread.
     MarkRead {
         key: String,
+    },
+    /// Any hook: word `name`, with `value`, to every rule that listens for
+    /// word ([`crate::hook::SignalSent`]) but the one that sends it, once the
+    /// hook is over.
+    Signal {
+        name: String,
+        value: serde_json::Value,
+    },
+    /// Any hook: what another rule did as this one called it
+    /// ([`crate::Others::call`]): its state then, and actions of its own.
+    As {
+        rule: String,
+        saved: Json,
+        run: Json,
+        does: Vec<Action>,
     },
     /// [`crate::Rule::migrate`] only: a mail an older port left in the
     /// port's slots made the rule's mail `key`, with its text.
@@ -116,6 +136,12 @@ pub enum Action {
     /// `skillTbl`) used as Skills uses it once it is chosen there, without
     /// the page. The game's reasons not to are told at the side.
     UseSkill(i32),
+    /// Any hook: an order given to those with Kite, and his line with it, as
+    /// from CHAT without the menu: as soon as he could open that. At
+    /// [`crate::hook::Chord`] in play at once, and the game asks for the
+    /// target of one that has a target. Its reasons not to are told at the
+    /// side.
+    OrderParty(PartyOrder),
     /// Beside a use at [`crate::hook::Chord`]: no question for the target. It
     /// goes to the one the action button is on, if it may, or to the first
     /// the question would offer.
@@ -196,6 +222,12 @@ pub enum Action {
         piece: Piece,
         by: [i32; 2],
     },
+    /// [`crate::hook::ScreenDrawn`]: this one of [`Piece::SIZED`] so many per
+    /// cent as large for the frame, in the corner it stands in.
+    SizePiece {
+        piece: Piece,
+        percent: i32,
+    },
     /// Any hook: this menu, once the player could open PERSONAL, and the
     /// answer to [`crate::hook::MenuAnswered`]. Asked for there, it comes in
     /// the place of the one just answered. Of one name a rule has one waiting,
@@ -212,6 +244,16 @@ pub enum Action {
         who: String,
         errand: Errand,
     },
+    /// Any hook: these walk about the town the player is in, and nobody else
+    /// of the game's player characters, until they leave it.
+    Walkers(Walkers),
+    /// Any hook: this ranch in the town the player is in, which has none of
+    /// the game's, until they leave it; what lives there is kept.
+    Ranch(Box<Ranch>),
+    /// Any hook: the Root Town the player is in has this map, one that has none
+    /// and one of the game's in the place of its own, until it is left, the rule
+    /// is off or a rule says otherwise; None is the game's own.
+    TownMap(Option<Box<TownMap>>),
     /// Any hook: so much more experience for this character, 0 Kite. Each
     /// thousand is a level, on their next frame in a field or a dungeon.
     GiveExperience {
@@ -263,6 +305,13 @@ pub enum Action {
     /// Any hook: harm is so much of what the game says it is, until the rule
     /// says otherwise of the same two or is off. Of several that fit all count.
     ScaleHarm(Share),
+    /// Any hook: the blows of plain attacks are swung faster or slower, likewise.
+    ScalePace(Pace),
+    /// Any hook: healing is, likewise.
+    ScaleHealing(healing::Share),
+    /// Any hook: nobody is given more of an item than this, until the rule
+    /// says otherwise of the same items or is off. The tightest limit counts.
+    CarryLimit(Limit),
     /// Any hook: every foe's Protect is broken for a minute.
     BreakProtects,
     /// Any hook: the party goes there, as soon as the player could open
@@ -326,6 +375,8 @@ pub enum Note {
     Item(Carried),
     /// A skill: its name and what it costs.
     Skill(i32),
+    /// An order: whom it is for and the game's words for it.
+    Order(PartyOrder),
     Text(String),
     /// A text with a picture before it.
     Pictured {
@@ -345,10 +396,10 @@ pub enum Look {
     /// rules' for one picture the later rule's holds.
     Picture { name: String, paint: Paint },
     /// What the game draws as its model `name` is drawn as the shape `instead`
-    /// of a mod's (docs/port/models.md): a whole file's by the file's name, or
-    /// one of its models by both (`cw1hsw00+MDL_cw1hsw00`). Of two rules' for one the
-    /// later rule's holds.
-    Model { name: String, instead: String },
+    /// of a mod's (docs/port/models.md), or with none not at all: a whole file's
+    /// by the file's name, or one of its models by both
+    /// (`cw1hsw00+MDL_cw1hsw00`). Of two rules' for one the later rule's holds.
+    Model { name: String, instead: Option<String> },
     /// The shape `shape` of a mod's is drawn beside what the game draws as its
     /// model `name`, on the same bones: a hat, a pair of wings. All that the
     /// rules ask for are.

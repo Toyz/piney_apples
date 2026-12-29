@@ -13,13 +13,13 @@ use std::time::SystemTime;
 use serde_json::Value;
 
 use crate::manifest::LARGEST;
-use crate::{DISC, Fault, MODELS, SOUNDS, TABLES, TEXT, TEXTURES};
+use crate::{DISC, Fault, MODELS, MOVES, SOUNDS, TABLES, TEXT, TEXTURES};
 
 /// The endings of the files a script may use.
 const ENDINGS: [&str; 6] = ["lua", "luau", "rhai", "toml", "json", "txt"];
 
 /// The folders at the top that hold something else.
-const OTHERS: [&str; 6] = [TEXTURES, SOUNDS, TEXT, TABLES, MODELS, DISC];
+const OTHERS: [&str; 7] = [TEXTURES, SOUNDS, TEXT, TABLES, MODELS, MOVES, DISC];
 
 /// How many files a mod may have for its scripts, and how large all are.
 const MANY: usize = 1000;
@@ -32,6 +32,7 @@ const DEEP: usize = 8;
 #[derive(Debug, Default)]
 pub(crate) struct Files {
     id: String,
+    version: String,
     own: BTreeMap<String, File>,
     /// Those of the mods it needs.
     needs: Vec<Arc<Files>>,
@@ -61,7 +62,7 @@ impl<'a> Found<'a> {
 
 impl Files {
     /// The files in `dir`, the folder of the mod `id`, which needs `needs`.
-    pub fn read(dir: &Path, id: String, needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
+    pub fn read(dir: &Path, [id, version]: [String; 2], needs: Vec<Arc<Files>>) -> Result<Files, Fault> {
         let mut own = BTreeMap::new();
         let mut room = ALL;
         walk(dir, "", 0, &mut |full, path| {
@@ -74,11 +75,16 @@ impl Files {
             own.insert(full, File { text, data: OnceLock::new() });
             Ok(())
         })?;
-        Ok(Files { id, own, needs })
+        Ok(Files { id, version, own, needs })
     }
 
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// The mod's version, as it says it.
+    pub fn version(&self) -> &str {
+        &self.version
     }
 
     /// Whether a script would find the same in `other`: the same files, and the
@@ -93,15 +99,15 @@ impl Files {
     }
 
     /// Those of the mod `id` that are in the program: `given`, by their names.
-    pub fn given(given: crate::shipped::Given, id: String) -> Files {
-        let file = |&(name, text): &(&str, &str)| (name.into(), File { text: text.into(), data: OnceLock::new() });
-        Files { id, own: given.iter().map(file).collect(), needs: Vec::new() }
-    }
-
-    /// Its own files' names, in order.
-    #[cfg(test)]
-    pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.own.keys().map(String::as_str)
+    pub fn given(given: crate::shipped::Given, [id, version]: [String; 2]) -> Files {
+        let own = given.iter().filter(|(name, _)| {
+            ENDINGS.contains(&ending(name)) && !name.split_once('/').is_some_and(|(top, _)| OTHERS.contains(&top))
+        });
+        let own = own.map(|&(name, bytes)| {
+            let text = crate::shipped::text(bytes).into();
+            (name.into(), File { text, data: OnceLock::new() })
+        });
+        Files { id, version, own: own.collect(), needs: Vec::new() }
     }
 
     /// The text of its own file `name`, if it has it by that very name.

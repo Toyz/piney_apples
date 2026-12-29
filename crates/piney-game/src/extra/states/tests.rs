@@ -1073,3 +1073,15 @@ fn a_force_generator_reads_from_an_older_state() {
     assert_eq!(postcard::to_allocvec(&Make::ForceGenerator(g)).unwrap(), old);
     assert_eq!(postcard::from_bytes::<Make>(&old).unwrap(), Make::ForceGenerator(g));
 }
+
+/// A state has its values and not their names, so a field left out where it
+/// says nothing would shift all that comes after it (worklog 866).
+#[test]
+fn a_state_leaves_no_field_out() {
+    use piney_fieldui::spr::{Obj, Spr};
+    let mut sprite = Spr::new(Volume::Inf, Obj::MenuWindow, 1);
+    sprite.make_packet(1);
+    let kept = (sprite.queue, piney_rules::Point::on(3, 4), true);
+    let bytes = postcard::to_allocvec(&kept).unwrap();
+    assert_eq!(postcard::from_bytes::<(Vec<_>, _, _)>(&bytes), Ok(kept));
+}

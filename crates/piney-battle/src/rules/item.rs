@@ -17,6 +17,7 @@ use piney_data::volume::Revision;
 
 use crate::chara::{Body, Char};
 use crate::event::{Event, Who};
+use crate::heal::{self, Origin};
 use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
@@ -482,6 +483,15 @@ pub enum Step {
     },
 }
 
+impl Step {
+    fn affect_mut(&mut self) -> Option<&mut Event> {
+        match self {
+            Step::Affect(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
 /// A book's effect: the `elm` field raised (or lowered), or maxHP/maxSP.
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 enum Up {
@@ -715,6 +725,7 @@ pub fn use_item_request(cx: &mut ItemCx, cp: usize, tp: usize, code: i32, pn: i3
                         }
                     }
                 }
+                heal::mark(scene, Origin::Item, 0, out.iter_mut().filter_map(Step::affect_mut));
             }
         }
         category::SPELL => {

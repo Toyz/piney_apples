@@ -58,6 +58,7 @@ to come, in the order it is built. One worklog entry a step.
    the program brings one that does so with the cut scenes' finer people; or as one of
    the mod's own, a `.glb` made in Blender, and `--export-models` writes the game's
    with their skeletons to begin from; or beside it, on its bones: a hat, a pair of wings.
+   Armour, which the game shows of nobody, is seen on whoever wears it once a mod has a model for it.
    A person or a foe of the mod's own can have one that nobody else gets. And any scene
    file of `DATA.BIN` can be a mod's own version ([files.md](../docs/port/files.md)): a map, an
    animation, handed on as a patch.
@@ -85,11 +86,57 @@ heard as the window or the balloon with the line opens. `--export-lines` writes 
 record from. A script is told of each line (`line_said`) and can have a sound be as loud as
 the voices.
 
+Another, done: **orders to the party** ([orders.md](../docs/port/orders.md)), asked for by a
+player on the quick slots: what CHAT tells those with Kite, on two buttons and from a script
+(`order_party`), given by the code CHAT itself gives it with.
+
 The desktop and The World's title page have both too, step 4's drawings since worklog 846
 and step 5's menus since worklog 847.
 
-After these: the parts of the game's own pages (Items, Status, Equipment, the shops, the
-desktop's) to move and hide as those of the display are.
+Another, done: **the game's own pages** ([screen.md](../docs/port/screen.md)). A script is
+told which page is up in The World, what its cursor is on and whose it is, and can move or
+hide the page and the window at the foot of the screen. The desktop's own pages can be
+drawn over, not moved.
+
+Another, done: **things that are solid by their shape** ([spots.md](../docs/port/spots.md)):
+one goes up a mod's stair, over its bridge and into its house. It is the first step to Lia
+Fail as a town to live in ([lia-fail.md](lia-fail.md)), which a mod's own keywords and a
+town of one's own follow. The tool to do all this with a mouse has begun
+([toolset.md](toolset.md)).
+
+Another, done: **mods that know of each other**
+([mods-together.md](../docs/port/mods-together.md)). A script asks which mods are there and
+in what version, calls what another rule offers and gets its answer, whichever of the two
+languages each is in, and sends word that any mod may listen to.
+
+Another, done: **what a town lives by**. Players who walk ways of the mod's own
+([walkers.md](../docs/port/walkers.md)), lamps that light who stands near them
+([spots.md](../docs/port/spots.md)), a young Grunty to raise
+([ranches.md](../docs/port/ranches.md)), and keepers with the game's own counters: to sell,
+to keep things at Elf's Haven, to save ([counters.md](../docs/port/counters.md)).
+
+Another, done: **rows by a name** ([tables.md](../docs/port/tables.md#a-row-by-a-name)). Keywords,
+items, equipment and skills that several mods add beside one another, and a save that keeps
+them whichever of the mods are on.
+
+Another, done: **movements** ([moves.md](../docs/port/moves.md)). `--export-models` writes how
+each body moves, a mod gives one made in Blender back, and a line of text has somebody move as
+somebody else.
+
+To come next:
+
+- **A class in play.** With a body for each class and movements for each, what is left is to
+  choose them while the game runs: a movement asked for by a script as a model is, and the class
+  itself, by which the weapons, the armour and the arts go. And a word on where in a movement
+  the steps and the blow are, for one that is not timed as the game's.
+
+- **What a fork had to change the engine for.** A balance pass should be a mod. Most of one
+  can be already: the experience a level takes and a foe gives, more of it for foes felled one
+  after another or for a place cleared of its portals, less for going round the same area, a
+  share for those who stay behind. Since then: how fast a plain attack is swung, with the pause
+  after it (`scale_pace`), a part of the display smaller or larger (`size_piece`) and a time to
+  count by (`play_time`). Not yet: the turning of the camera, and the pace of the arts, whose
+  lights and blows are timed by themselves.
 
 Scripts of the story's events are a step of their own once these stand
 ([event-language.md](event-language.md)).

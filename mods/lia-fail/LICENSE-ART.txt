@@ -1,0 +1,56 @@
+Lia Fail City Art License
+
+Copyright (c) 2026 helba (toyz)
+https://github.com/Toyz/piney_apples
+
+1. What it covers
+
+   "The Art" is what was made for the city of Lia Fail:
+
+   - every 3D model in mods/lia-fail/models (the .glb files), with the
+     pictures inside them;
+   - the pictures in mods/lia-fail/textures;
+   - every changed version of these, whole or in part, in any file format.
+
+   This holds for every revision of the repository that has them. The mod's
+   scripts, tables and texts are not the Art: they are under the project's
+   MIT or Apache-2.0 license, which do not cover the Art.
+
+2. Where it may be used
+
+   You may use, copy, change and share the Art, free of charge, in piney
+   apples, in forks of piney apples, and in mods that run in either, as files
+   or built into the program.
+
+   A fork is a project whose program is built from the source code of piney
+   apples. A project that only takes files or parts from it is not a fork.
+
+   The Art may not be used anywhere else: not in another game, engine or
+   program, not in a mod for one, not in a collection of models, and not for
+   sale by itself.
+   Pictures and video of piney apples or a fork running are not a use of the
+   Art in this sense, and anybody may make and share them.
+
+3. Credit
+
+   Every use must credit the Art where its users can find it, for example in
+   the README, the credits or the mod's description, with these words or
+   others that say the same:
+
+       The city of Lia Fail by Toyz, from piney apples
+       https://github.com/Toyz/piney_apples
+
+   Keep this file with every copy of the Art, and the copyright note inside
+   the models. If you changed something, say that you did.
+
+4. The rest
+
+   Any other use needs written permission from the copyright holder. These
+   rights end for whoever does not keep to this license.
+
+   The Art has no model, picture or text of the .hack games in it. Those and
+   the games' names belong to their owners, and this license gives no right
+   to them.
+
+   THE ART IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE COPYRIGHT
+   HOLDER IS NOT LIABLE FOR ANY CLAIM OR DAMAGE THAT COMES FROM ITS USE.

@@ -15,21 +15,28 @@ mod air;
 mod areas;
 mod book;
 pub mod bundled;
+pub mod carry;
 mod character;
 mod error;
+pub mod ground;
 pub mod happened;
 pub mod harm;
 pub mod haven;
+pub mod healing;
 pub mod hook;
 pub mod mail;
 pub mod menu;
+mod others;
 pub mod put;
+pub mod ranch;
 pub mod scenery;
 pub mod screen;
 mod setting;
 pub mod sidecar;
 pub mod sign;
 pub mod sound;
+pub mod town_map;
+pub mod walkers;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -41,6 +48,7 @@ pub use character::{Character, Worn};
 pub use error::RuleError;
 pub use hook::{Hook, HookKind};
 pub use mail::{MailId, MailText, Reply};
+pub use others::Others;
 pub use piney_data::area::plan as area;
 pub use piney_data::save::{SaveData, Stat};
 pub use piney_data::volume::Volume;
@@ -229,8 +237,14 @@ pub struct Cx<'a> {
     pub idol: Option<hook::Idol>,
     /// What the game has standing in the field; none anywhere else.
     pub scenery: &'a Arc<[Landmark]>,
-    manifest: &'static Manifest,
-    config: &'a Config,
+    /// How much of an item anyone can carry, as every rule has it.
+    pub limits: &'a [(String, carry::Limit)],
+    /// The other rules, to ask something of one ([`Rule::offers`]).
+    pub others: &'a Arc<Others>,
+    /// The rule's own.
+    pub manifest: &'static Manifest,
+    /// The switches and settings of every rule.
+    pub config: &'a Config,
 }
 
 impl Cx<'_> {
@@ -241,9 +255,9 @@ impl Cx<'_> {
         v
     }
 
-    /// The switches and settings of every rule.
-    pub fn config(&self) -> &Config {
-        self.config
+    /// The room `member` has for item `id` of `cat`.
+    pub fn room_for(&self, member: i32, cat: i32, id: i32) -> carry::Room {
+        carry::room(self.limits, self.save, (member, cat, id))
     }
 
     /// Whether the switch `name` is on.
@@ -272,6 +286,23 @@ pub trait Rule: Sync + Send {
 
     /// A hook it listens to: what it does about it.
     fn hook(&self, cx: &Cx<'_>, hook: &Hook, state: &mut State) -> Vec<Action>;
+
+    /// The functions it has for other rules, by name ([`Others::call`]).
+    fn offers(&self) -> &[String] {
+        &[]
+    }
+
+    /// One of those, called in the middle of another rule's hook with
+    /// `given`: its answer and what it does, or in words why it cannot.
+    fn answer(
+        &self,
+        _cx: &Cx<'_>,
+        name: &str,
+        _given: &serde_json::Value,
+        _state: &mut State,
+    ) -> Result<(serde_json::Value, Vec<Action>), String> {
+        Err(format!("there is no {name}"))
+    }
 
     /// A save loaded with an older port's data that is the rule's now
     /// ([`Legacy`]): taken into its state, or claimed ([`Action::Claim`]).

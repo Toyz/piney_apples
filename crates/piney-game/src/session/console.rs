@@ -31,7 +31,7 @@ impl Session {
                 "kill              every enemy here felled by Kite",
                 "protect           every enemy's protect broken (Data Drain)",
                 "gate A B C        the Chaos Gate's warp to the area of three keywords (or their ids) on this server",
-                "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum)",
+                "town N            to a Root Town (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum; 5 Lia Fail on Quarantine)",
                 "infection N       the bracelet's infection (0-100)",
                 "address ID        a member's address (call them: PERSONAL > Party)",
                 "invite_party ID   a character into the party whatever the story says (a town: now, at the gate; a field: with the next area)",
@@ -40,6 +40,8 @@ impl Session {
                 "flag N [VALUE]    event N's flag (hex VALUE sets it)",
                 "time              the play time",
                 "where             where the game is",
+                "fly               an eye that flies by the pad and tells the place it looks at (on / off)",
+                "solids            what is solid, laid over the picture (on / off)",
             ]
             .join("\n");
         }
@@ -84,8 +86,16 @@ impl Session {
         }
         if cmd == "town" {
             use piney_data::world::Town;
-            let Some((n, town)) = num(1).and_then(|n| Some((n, Town::from_index(n)?))) else {
-                return "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum)".into();
+            // Quarantine's disc alone has a sixth.
+            let name = |n: i32| match Town::from_index(n) {
+                Some(town) => Some(format!("{town:?}")),
+                None => (0..self.env.volume.root_towns()).contains(&n).then(|| "LiaFail".into()),
+            };
+            let Some((n, town)) = num(1).and_then(|n| Some((n, name(n)?))) else {
+                let sixth = if name(5).is_some() { ", 5 Lia Fail" } else { "" };
+                return format!(
+                    "town N (0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum{sixth})"
+                );
             };
             // As Gate Out's ChangeArea(0, town) goes: the scene's own
             // change, its event task disabled and its tasks asleep.
@@ -94,7 +104,13 @@ impl Session {
                 Stage::Area(a) => a.change_area(to, n),
                 _ => return "town works in The World (a town, field or dungeon)".into(),
             }
-            return format!("to {town:?}");
+            return format!("to {town}");
+        }
+        if cmd == "fly" {
+            return self.fly();
+        }
+        if cmd == "solids" {
+            return self.solids();
         }
         if cmd == "invite_party" {
             return self.invite_party(num(1));

@@ -17,13 +17,20 @@ use crate::counters;
 use crate::drawing;
 use crate::foes;
 use crate::harm;
+use crate::healing;
+use crate::limits;
 use crate::menus::{self, Picked};
+use crate::orders::order;
 use crate::placing;
 use crate::questions::Known;
+use crate::ranch;
 use crate::room::Room;
 use crate::rules;
 use crate::signs;
 use crate::sounds;
+use crate::town_map;
+use crate::view::variant;
+use crate::walkers;
 
 /// How many actions a call may ask for.
 const MOST: usize = 4096;
@@ -58,7 +65,7 @@ impl Noted {
         std::mem::take(&mut *self.held()).actions
     }
 
-    fn add(&self, a: Action) -> Result<(), String> {
+    pub fn add(&self, a: Action) -> Result<(), String> {
         let actions = &mut self.held().actions;
         if actions.len() == MOST {
             return Err(format!("more than {MOST} actions"));
@@ -92,6 +99,18 @@ fn of<T: DeserializeOwned>(given: Value) -> Result<T, serde_json::Error> {
     serde_json::from_value(given)
 }
 
+/// Whose music, as `e.music` is or with its kind for a name:
+/// `{ Town = { .. } }`.
+fn music(given: Value) -> Result<Action, serde_json::Error> {
+    let (whose,): (Value,) = of(given)?;
+    of(variant(whose)).map(Action::Music)
+}
+
+fn signal(given: Value) -> Result<Action, serde_json::Error> {
+    let (name, value) = of(given)?;
+    Ok(Action::Signal { name, value })
+}
+
 /// One number, or a list of them.
 #[derive(Deserialize)]
 #[serde(untagged, expecting = "a number or a list of them")]
@@ -110,11 +129,13 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 89] = [
+pub(crate) const FUNCTIONS: [Function; 101] = [
+    Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
     Function { name: "shop", takes: 1, place: false, action: counters::shop },
     Function { name: "trade", takes: 1, place: false, action: counters::trade },
+    Function { name: "open_page", takes: 1, place: false, action: counters::open_page },
     Function { name: "add_row", takes: 1, place: false, action: menus::add_row },
     Function { name: "put_foe", takes: 2, place: false, action: placing::foe },
     Function { name: "put_chest", takes: 2, place: false, action: placing::chest },
@@ -124,11 +145,17 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
     Function { name: "walk_to", takes: 2, place: false, action: placing::walk },
     Function { name: "run_to", takes: 2, place: false, action: placing::run },
     Function { name: "send_away", takes: 1, place: false, action: placing::send_away },
+    Function { name: "walkers", takes: 1, place: false, action: walkers::walkers },
+    Function { name: "ranch", takes: 1, place: false, action: ranch::ranch },
+    Function { name: "town_map", takes: 1, place: false, action: town_map::town_map },
     Function { name: "bring", takes: 1, place: false, action: foes::bring },
     Function { name: "make_foe", takes: 1, place: false, action: foes::make },
     Function { name: "scale_foe", takes: 1, place: false, action: foes::scale },
     Function { name: "scale_harm", takes: 1, place: false, action: harm::scale },
+    Function { name: "scale_pace", takes: 1, place: false, action: harm::pace },
     Function { name: "harm", takes: 2, place: false, action: harm::harm },
+    Function { name: "scale_healing", takes: 1, place: false, action: healing::scale },
+    Function { name: "carry_limit", takes: 1, place: false, action: limits::limit },
     Function { name: "air", takes: 1, place: false, action: air::air },
     Function {
         name: "clear_scenery",
@@ -204,7 +231,10 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
         name: "model",
         takes: 2,
         place: false,
-        action: |v| of(v).map(|(name, instead)| Action::Look(Look::Model { name, instead })),
+        action: |v| {
+            let (name, instead) = of::<(_, Instead)>(v)?;
+            Ok(Action::Look(Look::Model { name, instead: instead.shape()? }))
+        },
     },
     Function {
         name: "wear",
@@ -271,7 +301,7 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
     Function { name: "go_area", takes: 3, place: false, action: |v| of(v).map(|w| Action::Go(Way::Area(w))) },
     Function { name: "switch_rule", takes: 2, place: false, action: rules::switch },
     Function { name: "set_rule", takes: 3, place: false, action: rules::set },
-    Function { name: "music", takes: 1, place: false, action: |v| of(v).map(|(whose,)| Action::Music(whose)) },
+    Function { name: "music", takes: 1, place: false, action: music },
     Function { name: "room", takes: 1, place: false, action: |v| of(v).map(|(kinds,)| Action::Room(kinds)) },
     Function { name: "skills", takes: 1, place: false, action: |v| of(v).map(|(all,)| Action::Skills(all)) },
     Function { name: "ask_grunty", takes: 0, place: false, action: |_| Ok(Action::AskGrunty) },
@@ -294,9 +324,21 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
         action: |v| of(v).map(|(cat, id, count)| Action::Note(Note::Item(Carried { cat, id, count }))),
     },
     Function { name: "note_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::Note(Note::Skill(n))) },
+    Function {
+        name: "note_order",
+        takes: 1,
+        place: false,
+        action: |v| of(v).and_then(|(o,)| order(o)).map(|o| Action::Note(Note::Order(o))),
+    },
     Function { name: "no_window", takes: 0, place: false, action: |_| Ok(Action::NoWindow) },
     Function { name: "taken", takes: 0, place: false, action: |_| Ok(Action::Taken) },
     Function { name: "use_skill", takes: 1, place: false, action: |v| of(v).map(|(n,)| Action::UseSkill(n)) },
+    Function {
+        name: "order_party",
+        takes: 1,
+        place: false,
+        action: |v| of(v).and_then(|(o,)| order(o)).map(Action::OrderParty),
+    },
     Function { name: "unasked", takes: 0, place: false, action: |_| Ok(Action::Unasked) },
     Function {
         name: "offer",
@@ -318,6 +360,15 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
         place: false,
         action: |v| of(v).map(|(press, n)| Action::Offer { press, what: Note::Skill(n) }),
     },
+    Function {
+        name: "offer_order",
+        takes: 2,
+        place: false,
+        action: |v| {
+            let (press, given) = of(v)?;
+            Ok(Action::Offer { press, what: Note::Order(order(given)?) })
+        },
+    },
     Function { name: "draw_text", takes: 1, place: false, action: drawing::text },
     Function { name: "draw_box", takes: 1, place: false, action: drawing::flat },
     Function { name: "draw_window", takes: 1, place: false, action: drawing::window },
@@ -330,6 +381,7 @@ pub(crate) const FUNCTIONS: [Function; 89] = [
         place: false,
         action: |v| of(v).map(|(piece, dx, dy)| Action::MovePiece { piece, by: [dx, dy] }),
     },
+    Function { name: "size_piece", takes: 2, place: false, action: drawing::size },
 ];
 
 /// A breakable as a script says it: `"game"`, `"broken"` or the row it
@@ -388,6 +440,24 @@ const PHOTOS: std::ops::Range<i32> = 0..30;
 
 /// The photo the games' anonymous mails have: that there is none.
 const NOBODY: i32 = 18;
+
+/// What a model of the game's is drawn as.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a model is drawn as a shape of the mod's, by its name, or false for not at all")]
+enum Instead {
+    Shape(String),
+    Drawn(bool),
+}
+
+impl Instead {
+    fn shape(self) -> Result<Option<String>, serde_json::Error> {
+        match self {
+            Instead::Shape(name) => Ok(Some(name)),
+            Instead::Drawn(false) => Ok(None),
+            Instead::Drawn(true) => Err(serde_json::Error::custom("a model is drawn as it is without being asked")),
+        }
+    }
+}
 
 /// The sender's: one of the game's, or a picture of the mod's own.
 #[derive(Deserialize)]
@@ -470,12 +540,13 @@ mod tests {
     use piney_rules::Air;
     use piney_rules::area::Wish;
     use piney_rules::harm::{Fighter, Share, Side};
-    use piney_rules::hook::{Button, Music, Sought};
+    use piney_rules::hook::{Button, Command, Music, PartyOrder, Row, Sought};
     use piney_rules::menu::{Icon, Menu, Page};
     use piney_rules::put::{Errand, Might, Monster, Person, Powers, Put, Site, Spot, Traits, What};
     use piney_rules::screen::{Drawing, Figure, Piece};
     use piney_rules::sign::Shown;
     use piney_rules::sound::{Sound, Source, Tune};
+    use piney_rules::walkers::Walkers;
     use piney_rules::{Stat, Value as Kept};
     use serde_json::json;
 
@@ -514,9 +585,11 @@ mod tests {
             Action::Note(Note::Pictured { .. }) => "note_icon",
             Action::Note(Note::Item(_)) => "note_item",
             Action::Note(Note::Skill(_)) => "note_skill",
+            Action::Note(Note::Order(_)) => "note_order",
             Action::NoWindow => "no_window",
             Action::Taken => "taken",
             Action::UseSkill(_) => "use_skill",
+            Action::OrderParty(_) => "order_party",
             Action::Unasked => "unasked",
             Action::Lead(_) => "lead",
             Action::Heal { .. } => "heal",
@@ -546,6 +619,7 @@ mod tests {
             Action::Offer { what: Note::Text(_) | Note::Pictured { .. }, .. } => "offer",
             Action::Offer { what: Note::Item(_), .. } => "offer_item",
             Action::Offer { what: Note::Skill(_), .. } => "offer_skill",
+            Action::Offer { what: Note::Order(_), .. } => "offer_order",
             Action::Show(d) => match &d.what {
                 Figure::Text { .. } => "draw_text",
                 Figure::Box(_) => "draw_box",
@@ -556,10 +630,12 @@ mod tests {
             Action::HidePiece(_) => "hide_piece",
             Action::Menu(Menu { page: Page::Shop(_), .. }) => "shop",
             Action::Menu(Menu { page: Page::Trade(_), .. }) => "trade",
+            Action::Menu(Menu { page: Page::Counter(_), .. }) => "open_page",
             Action::Menu(m) if m.name.is_empty() => "say",
             Action::Menu(_) => "menu",
             Action::AddRow(_) => "add_row",
             Action::MovePiece { .. } => "move_piece",
+            Action::SizePiece { .. } => "size_piece",
             Action::Put(p) => match p.what {
                 What::Foe(_) => "put_foe",
                 What::Chest { .. } => "put_chest",
@@ -576,12 +652,20 @@ mod tests {
             Action::Make(_) => "make_foe",
             Action::Scale(_) => "scale_foe",
             Action::ScaleHarm(_) => "scale_harm",
+            Action::ScalePace(_) => "scale_pace",
             Action::Harm { .. } => "harm",
+            Action::ScaleHealing(_) => "scale_healing",
+            Action::CarryLimit(_) => "carry_limit",
+            Action::Walkers(_) => "walkers",
+            Action::Ranch(_) => "ranch",
+            Action::TownMap(_) => "town_map",
+            Action::Signal { .. } => "signal",
             Action::MakeArea(_) => "make_area",
             Action::Foes(_) => "foes",
             Action::Instead(_) => "instead",
-            // A migration's, of the port's own older data.
-            Action::Claim { .. } => return None,
+            // A question's (`call_rule`), and a migration's, of the port's own
+            // older data.
+            Action::As { .. } | Action::Claim { .. } => return None,
         })
     }
 
@@ -599,6 +683,8 @@ mod tests {
     #[test]
     fn every_function_does_its_action() {
         assert_eq!(does("remove", json!([7])), Ok(Action::Remove(7)));
+        let word = Action::Signal { name: "robbed".into(), value: json!({ "gold": 5 }) };
+        assert_eq!(does("signal", json!(["robbed", { "gold": 5 }])), Ok(word));
         let all = vec![Breakable::Game, Breakable::Broken, Breakable::Stands(41)];
         assert_eq!(does("breakables", json!([["game", "broken", 41]])), Ok(Action::Breakables(all)));
         assert_eq!(does("mark_read", json!(["hello"])), Ok(Action::MarkRead { key: "hello".into() }));
@@ -609,8 +695,13 @@ mod tests {
         let picture = Look::Picture { name: "TEX_ctu1body".into(), paint };
         let given = json!(["TEX_ctu1body", { "hue": 120, "unlike": "TEX_ctu1bodyc1" }]);
         assert_eq!(does("picture", given), Ok(Action::Look(picture)));
-        let model = Look::Model { name: "ctu1body".into(), instead: "kite".into() };
-        assert_eq!(does("model", json!(["ctu1body", "kite"])), Ok(Action::Look(model)));
+        let model = |instead: Option<&str>| {
+            let (name, instead) = ("ctu1body".into(), instead.map(String::from));
+            Ok(Action::Look(Look::Model { name, instead }))
+        };
+        assert_eq!(does("model", json!(["ctu1body", "kite"])), model(Some("kite")));
+        assert_eq!(does("model", json!(["ctu1body", false])), model(None));
+        assert!(does("model", json!(["ctu1body", true])).is_err());
         let hat = Look::Beside { name: "ctu1body".into(), shape: "hat".into() };
         assert_eq!(does("wear", json!(["ctu1body", "hat"])), Ok(Action::Look(hat)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));
@@ -632,6 +723,25 @@ mod tests {
         assert_eq!(does("taken", json!([])), Ok(Action::Taken));
         assert_eq!(does("use_skill", json!([30])), Ok(Action::UseSkill(30)));
         assert_eq!(does("unasked", json!([])), Ok(Action::Unasked));
+        let magic = PartyOrder { to: Some(1), order: Command::Skill(30) };
+        let scatter = PartyOrder { to: None, order: Command::Scatter };
+        assert_eq!(does("order_party", json!([{ "to": 1, "skill": 30 }])), Ok(Action::OrderParty(magic)));
+        assert_eq!(does("order_party", json!([{ "order": "Scatter" }])), Ok(Action::OrderParty(scatter)));
+        // A row of a page as a hook's view has it.
+        for order in [magic, scatter] {
+            let row = crate::view::view(&Row::Order(order)).unwrap();
+            assert_eq!(does("order_party", json!([row])), Ok(Action::OrderParty(order)));
+        }
+        assert_eq!(does("note_order", json!([{ "order": "Scatter" }])), Ok(Action::Note(Note::Order(scatter))));
+        for (wrong, why) in [
+            (json!([{ "to": 1 }]), "either the name"),
+            (json!([{ "order": "Scatter", "skill": 30 }]), "either the name"),
+            (json!([{ "order": "Run" }]), "unknown variant `Run`"),
+            (json!([{ "whom": 1, "order": "Scatter" }]), "unknown field `whom`"),
+        ] {
+            let e = does("order_party", wrong).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        }
         assert_eq!(does("lead", json!([3])), Ok(Action::Lead(3)));
         let potion = Carried { cat: 10, id: 0, count: 3 };
         assert_eq!(does("give_item", json!([2, 10, 0, 3])), Ok(Action::GiveItem { member: 2, item: potion }));
@@ -684,13 +794,19 @@ mod tests {
         let one = Carried { count: 1, ..two };
         assert_eq!(does("offer_item", json!(["Square", 13, 4])), offer(Button::Square, Note::Item(one)));
         assert_eq!(does("offer_skill", json!(["Circle", 30])), offer(Button::Circle, Note::Skill(30)));
+        let told = json!(["Circle", { "to": 1, "skill": 30 }]);
+        assert_eq!(does("offer_order", told), offer(Button::Circle, Note::Order(magic)));
         assert_eq!(does("skills", json!([[2, 3]])), Ok(Action::Skills(vec![2, 3])));
         assert_eq!(does("room", json!([300])), Ok(Action::Room(300)));
         let ware = piney_rules::hook::Ware { cat: 1, id: 9, price: 500 };
         assert_eq!(does("sells", json!([[{"cat": 1, "id": 9, "price": 500}]])), Ok(Action::Sells(vec![ware])));
         assert_eq!(does("towns", json!([[4, 5]])), Ok(Action::Towns(vec![4, 5])));
-        let net_slum = Action::Music(Music::Town { town: 4, crisis: false });
-        assert_eq!(does("music", json!([{ "Town": { "town": 4, "crisis": false } }])), Ok(net_slum));
+        let net_slum = Music::Town { town: 4, crisis: false };
+        let viewed = crate::view::view(&net_slum).unwrap();
+        for whose in [json!({ "Town": { "town": 4, "crisis": false } }), viewed] {
+            assert_eq!(does("music", json!([whose])), Ok(Action::Music(net_slum)));
+        }
+        assert_eq!(does("music", json!([{ "what": "Story", "value": 3 }])), Ok(Action::Music(Music::Story(3))));
         assert_eq!(does("ask_grunty", json!([])), Ok(Action::AskGrunty));
         assert_eq!(does("call_grunty", json!([4])), Ok(Action::Grunty(4)));
         assert_eq!(does("search", json!(["Portal"])), Ok(Action::Search(Sought::Portal)));
@@ -726,7 +842,7 @@ mod tests {
         let well = Site { who: "well".into(), radius: 200, ..Site::default() };
         assert_eq!(does("put_spot", json!([{ "who": "well", "radius": 200 }, at])), ahead(What::Spot(well)));
         let why = does("put_spot", json!([{ "who": "well" }, at])).unwrap_err();
-        assert_eq!(why, "put_spot: a spot has a radius, a name, a model or is solid");
+        assert_eq!(why, "put_spot: a spot has a radius, a name, a model, shines or is solid");
         let send = |errand| Ok(Action::Send { who: "rena".into(), errand });
         let there = Spot::Ahead { by: 300, aside: -40 };
         assert_eq!(does("walk_to", json!(["rena", at])), send(Errand::Walk(there)));
@@ -735,6 +851,7 @@ mod tests {
         assert!(matches!(does("say", json!(["Rena", ["Hi.", "Bye."]])), Ok(Action::Menu(_))));
         assert!(matches!(does("shop", json!([{ "sells": [[10, 5]] }])), Ok(Action::Menu(_))));
         assert!(matches!(does("trade", json!([{ "offers": [{ "gives": [10, 5] }] }])), Ok(Action::Menu(_))));
+        assert!(matches!(does("open_page", json!([{ "page": "Save" }])), Ok(Action::Menu(_))));
         assert_eq!(does("bring", json!([[]])), Ok(Action::Bring(Vec::new())));
         let bigger = Traits { size: Some(200), ..Traits::default() };
         assert_eq!(does("make_foe", json!([{ "size": 200 }])), Ok(Action::Make(bigger)));
@@ -744,12 +861,25 @@ mod tests {
         let half = Share { by: Side::Foes, on: Side::Member(0), percent: 50 };
         assert_eq!(does("scale_harm", json!([{ "by": "Foes", "on": 0, "percent": 50 }])), Ok(Action::ScaleHarm(half)));
         assert_eq!(does("harm", json!(["by", 12.6])), Ok(Action::Harm { whom: Fighter::By, hp: 13 }));
+        assert!(matches!(does("scale_pace", json!([{ "percent": 50 }])), Ok(Action::ScalePace(_))));
+        assert!(matches!(does("scale_healing", json!([{ "percent": 50 }])), Ok(Action::ScaleHealing(_))));
+        assert_eq!(does("walkers", json!([{}])), Ok(Action::Walkers(Walkers { count: 16, ..Walkers::default() })));
+        let pen = json!({ "x": 0, "y": 0 });
+        let ranch = json!([{ "route": [pen, pen], "stalls": [pen, pen, pen], "feeding": pen }]);
+        assert!(matches!(does("ranch", ranch), Ok(Action::Ranch(_))));
+        let map = json!([{ "picture": "isle", "scale": 1, "middle": [70, 128] }]);
+        assert!(matches!(does("town_map", map), Ok(Action::TownMap(Some(_)))));
+        assert!(matches!(does("carry_limit", json!([{ "cat": 10, "most": 5 }])), Ok(Action::CarryLimit(_))));
         let higher = Wish { level: Some(5), ..Wish::default() };
         assert_eq!(does("make_area", json!([{ "level": 5 }])), Ok(Action::MakeArea(higher)));
         assert_eq!(does("foes", json!([[3, 4]])), Ok(Action::Foes(vec![3, 4])));
         assert_eq!(does("instead", json!([10, 4])), Ok(Action::Instead([10, 4])));
         let moved = Action::MovePiece { piece: Piece::Map, by: [0, 40] };
         assert_eq!(does("move_piece", json!(["Map", 0, 40])), Ok(moved));
+        assert_eq!(does("size_piece", json!(["Map", 75])), Ok(Action::SizePiece { piece: Piece::Map, percent: 75 }));
+        let why = does("size_piece", json!(["Names", 75])).unwrap_err();
+        assert!(why.starts_with("size_piece: Names has no size to give: it is Party, Target,"), "{why}");
+        assert_eq!(does("size_piece", json!(["Map", 5])).unwrap_err(), "size_piece: 5 per cent: it is 25 to 300");
         let mail = json!({ "title": "Hi", "from": "A", "text": "One", "order": { "before": 5 } });
         let Ok(Action::Deliver { key, mail, read, order }) = does("deliver", json!(["hello", mail])) else { panic!() };
         assert_eq!((key.as_str(), read, order), ("hello", false, Order::Before(5)));

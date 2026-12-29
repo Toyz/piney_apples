@@ -160,7 +160,7 @@ mod tests {
     fn the_mail_comes_once_a_volume() {
         let (mut book, mut save) = book();
         let mut desktop = |v, areas, save: &mut SaveData| {
-            book.tell(v, &Hook::DesktopEntered(DesktopEntered { first: false, areas }), save);
+            book.tell(v, &Hook::DesktopEntered(DesktopEntered { first: false, areas, ended: false }), save);
             (0..MAIL_SLOTS).filter(|&i| save.mail_order(i) >= 0).count()
         };
         assert_eq!(desktop(Volume::Inf, 0, &mut save), 0, "a new game's first desktop");

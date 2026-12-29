@@ -7,34 +7,45 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use piney_data::area::AreaTables;
-use piney_data::edits::Node;
+use piney_data::edits::{self, Node};
 use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
+use piney_rules::carry::{self, Limit};
 use piney_rules::hook::{Carried, Idol, Place};
 use piney_rules::scenery::{self, Landmark};
-use piney_rules::{Character, Config, Met, Point, SaveData, Stand, Volume};
+use piney_rules::{Action, Character, Config, Cx, Manifest, Met, Others, Point, SaveData, Stand, Volume};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::actions::Noted;
+use crate::again;
 use crate::room::VALUES;
 use crate::rules;
 use crate::view::view;
 
 /// What the answers are from.
 pub(crate) struct Known {
+    /// The rule that asks, and whether it is on.
+    pub rule: &'static Manifest,
+    pub on: bool,
     pub volume: Volume,
     pub save: SaveData,
     pub party: Vec<i32>,
     pub stands: Vec<Stand>,
-    /// Where the people the rule has put here stand.
+    /// Where the people the rules have put here stand.
     pub people: Vec<Met>,
     pub place: Option<Place>,
     pub entrance: Option<Point>,
     pub idol: Option<Idol>,
     pub scenery: Arc<[Landmark]>,
+    pub limits: Vec<(String, Limit)>,
     pub config: Config,
+    pub others: Arc<Others>,
+    /// What other rules have done as it called them, not yet among its own
+    /// actions.
+    pub done: Mutex<Vec<Action>>,
 }
 
 /// Whose place is asked for: one of the party, or someone of the rule's own.
@@ -64,13 +75,18 @@ pub(crate) struct Question {
 }
 
 impl Question {
-    pub fn ask(&self, known: Option<&Known>, given: Vec<Value>) -> Result<Value, String> {
+    /// Asked in the call of `noted` with `given`.
+    pub fn ask(&self, noted: &Noted, given: Vec<Value>) -> Result<Value, String> {
+        let known = noted.held().known.clone();
         let known = known.ok_or_else(|| format!("{} can only be asked in a hook's function", self.name))?;
-        (self.answer)(known, Value::Array(given)).map_err(|e| format!("{}: {e}", self.name))
+        let answer = (self.answer)(&known, Value::Array(given)).map_err(|e| format!("{}: {e}", self.name))?;
+        let done = std::mem::take(&mut *known.done.lock().unwrap_or_else(PoisonError::into_inner));
+        done.into_iter().try_for_each(|a| noted.add(a))?;
+        Ok(answer)
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 16] = [
+pub(crate) const QUESTIONS: [Question; 22] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -80,20 +96,51 @@ pub(crate) const QUESTIONS: [Question; 16] = [
         },
     },
     Question {
+        name: "room_for",
+        takes: 3,
+        answer: |k, v| {
+            on(
+                v,
+                |(member, cat, id)| {
+                    if k.has(member) { carry::room(&k.limits, &k.save, (member, cat, id)).left.max(0) } else { 0 }
+                },
+            )
+        },
+    },
+    Question {
         name: "character",
         takes: 1,
         answer: |k, v| on(v, |(member,)| Character::of(k.volume, &k.save, member)),
     },
     Question { name: "gold", takes: 0, answer: |k, _| Ok(Character::of(k.volume, &k.save, 0).map(|c| c.gold).into()) },
+    // In seconds; the save counts sixtieths.
+    Question { name: "play_time", takes: 0, answer: |k, _| Ok((f64::from(k.save.play_time()) / 60.0).into()) },
     Question { name: "party", takes: 0, answer: |k, _| serde_json::to_value(&k.party) },
     Question { name: "rules", takes: 0, answer: |k, _| serde_json::to_value(rules::rules(&k.config)) },
+    Question { name: "mods", takes: 0, answer: |_, _| serde_json::to_value(again::mods()) },
+    Question {
+        name: "offers",
+        takes: 2,
+        answer: |k, v| on(v, |(rule, name): (String, String)| Others::offers(&k.cx(), &rule, &name)),
+    },
+    Question {
+        name: "call_rule",
+        takes: 3,
+        answer: |k, v| {
+            let (rule, name, given): (String, String, Value) = serde_json::from_value(v)?;
+            let called = k.others.call(&k.cx(), &rule, &name, &given);
+            let (answer, does) = called.map_err(serde::de::Error::custom)?;
+            k.done.lock().unwrap_or_else(PoisonError::into_inner).push(does);
+            Ok(answer)
+        },
+    },
     Question {
         name: "position",
         takes: 1,
         answer: |k, v| {
             on(v, |(whose,)| match whose {
                 Whose::Member(m) => k.stands.iter().find(|s| s.member == m).map(|s| s.at),
-                Whose::Person(who) => k.people.iter().find(|p| p.who == who).map(|p| p.at),
+                Whose::Person(who) => k.people.iter().find(|p| p.rule == k.rule.id && p.who == who).map(|p| p.at),
             })
         },
     },
@@ -138,6 +185,11 @@ pub(crate) const QUESTIONS: [Question; 16] = [
         },
     },
     Question {
+        name: "row",
+        takes: 1,
+        answer: |k, v| on(v, |(place,): (String,)| edits::names(k.volume).get(&place).copied()),
+    },
+    Question {
         name: "event_over",
         takes: 1,
         answer: |k, v| on(v, |(n,): (usize,)| n < EVENT_FLAGS && k.save.event_flag(n) & EVENT_DONE != 0),
@@ -148,7 +200,8 @@ pub(crate) const QUESTIONS: [Question; 16] = [
 /// changes in them; past a `*`, what stands there in each row. None for a
 /// place there is not.
 fn table(v: Volume, place: &str) -> Result<Value, String> {
-    let (group, place) = place.split_once('.').unwrap_or((place, ""));
+    let place = &edits::numbered(v, place);
+    let (group, place) = place.split_once('.').unwrap_or((place.as_str(), ""));
     let Some(all) = group_of(v, group)? else { return Ok(Value::Null) };
     let keys: Vec<&str> = place.split('.').filter(|k| !k.is_empty()).collect();
     let mut room = VALUES;
@@ -210,6 +263,48 @@ fn on<T: DeserializeOwned, A: Serialize>(given: Value, answer: impl Fn(T) -> A) 
 }
 
 impl Known {
+    /// What the rule at `cx` may ask about, a copy of its own: a script may
+    /// run on a thread beside.
+    pub fn of(cx: &Cx<'_>) -> Known {
+        Known {
+            rule: cx.manifest,
+            on: cx.on,
+            volume: cx.volume,
+            save: cx.save.clone(),
+            party: cx.party.to_vec(),
+            stands: cx.stands.to_vec(),
+            people: cx.people.to_vec(),
+            place: cx.place,
+            entrance: cx.entrance,
+            idol: cx.idol,
+            scenery: Arc::clone(cx.scenery),
+            limits: cx.limits.to_vec(),
+            config: cx.config.clone(),
+            others: Arc::clone(cx.others),
+            done: Mutex::default(),
+        }
+    }
+
+    /// The same again, for a rule it calls.
+    fn cx(&self) -> Cx<'_> {
+        Cx {
+            volume: self.volume,
+            on: self.on,
+            save: &self.save,
+            party: &self.party,
+            stands: &self.stands,
+            people: &self.people,
+            place: self.place,
+            entrance: self.entrance,
+            idol: self.idol,
+            scenery: &self.scenery,
+            limits: &self.limits,
+            others: &self.others,
+            manifest: self.rule,
+            config: &self.config,
+        }
+    }
+
     fn has(&self, member: i32) -> bool {
         usize::try_from(member).is_ok_and(|m| m < self.volume.characters())
     }

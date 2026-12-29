@@ -21,13 +21,13 @@ use super::quick_slots::{down, menus, plays, until};
 use super::ride::new_game_in_field;
 use super::*;
 
-const CLERK: &str = "clerk";
+pub(super) const CLERK: &str = "clerk";
 /// `TradeSubMenu`: what Kite gives.
-const GIVES: i16 = 49;
+pub(super) const GIVES: i16 = 49;
 
-const RESURRECT: (i32, i32) = (10, 5);
+pub(super) const RESURRECT: (i32, i32) = (10, 5);
 const DRINK: (i32, i32) = (10, 0);
-const DOLL: (i32, i32) = (14, 0);
+pub(super) const DOLL: (i32, i32) = (14, 0);
 /// Of no disc.
 const NOTHING: (i32, i32) = (10, 900);
 
@@ -97,18 +97,18 @@ fn said(s: &Session) -> Said {
     nc::world(s).state().rules.state(CLERK).map(State::saved::<Said>).unwrap_or_default().split_off(1)
 }
 
-fn has(s: &Session, (cat, id): (i32, i32)) -> i32 {
+pub(super) fn has(s: &Session, (cat, id): (i32, i32)) -> i32 {
     bag::get_item_num(&nc::world(s).state().save, 0, cat, id)
 }
 
 /// The game's page `menu`, ready for the buttons.
-fn page(s: &mut Session, pad: &mut Pad, disc: &str, menu: i16, step: i16) {
+pub(super) fn page(s: &mut Session, pad: &mut Pad, disc: &str, menu: i16, step: i16) {
     until(s, pad, disc, |s| up(s, menu) && menus(s).proccess == step);
     down(s, pad, Buttons::NONE, 12);
 }
 
 /// The window that is up read and shut, until the game's page `menu` is there.
-fn dismiss(s: &mut Session, pad: &mut Pad, disc: &str, menu: i16) {
+pub(super) fn dismiss(s: &mut Session, pad: &mut Pad, disc: &str, menu: i16) {
     let v = volume_of(&s.env.iso);
     for _ in 0..6 {
         down(s, pad, Buttons::NONE, 30);
@@ -122,7 +122,19 @@ fn dismiss(s: &mut Session, pad: &mut Pad, disc: &str, menu: i16) {
 
 /// On the Trade page of `offers` offers, the one at `row` taken for `count` of
 /// `item`, up to the window that says so.
-fn swapped(s: &mut Session, pad: &mut Pad, disc: &str, [offers, row]: [i16; 2], (item, count): ((i32, i32), usize)) {
+fn swapped(s: &mut Session, pad: &mut Pad, disc: &str, of: [i16; 2], given: ((i32, i32), usize)) {
+    offered(s, pad, disc, of, given);
+    until(s, pad, disc, |s| (menus(s).menu, menus(s).proccess) == (GIVES, 7));
+}
+
+/// The same up to the yes to it.
+pub(super) fn offered(
+    s: &mut Session,
+    pad: &mut Pad,
+    disc: &str,
+    [offers, row]: [i16; 2],
+    (item, count): ((i32, i32), usize),
+) {
     let v = volume_of(&s.env.iso);
     page(s, pad, disc, TRADE, 3);
     assert_eq!(menus(s).lists[TRADE as usize].my, offers, "{disc}");
@@ -147,13 +159,16 @@ fn swapped(s: &mut Session, pad: &mut Pad, disc: &str, [offers, row]: [i16; 2], 
     push(s, pad, confirm(v));
     page(s, pad, disc, GIVES, 5);
     push(s, pad, confirm(v));
-    until(s, pad, disc, |s| (menus(s).menu, menus(s).proccess) == (GIVES, 7));
+}
+
+pub(super) fn clerk() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| piney_rules::register(&Clerk).expect("the toy rule"));
 }
 
 #[test]
 fn a_rules_goods_are_on_the_games_pages() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| piney_rules::register(&Clerk).expect("the toy rule"));
+    clerk();
     for disc in ["infection", "infection-jp", "quarantine", "outbreak-jp"] {
         let Some((mut s, _)) = new_game_in_field(disc) else { continue };
         let v = volume_of(&s.env.iso);

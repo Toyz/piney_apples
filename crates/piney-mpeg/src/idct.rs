@@ -1,151 +1,109 @@
-//! The inverse DCT: an integer 8x8 IDCT in the "simple IDCT" arithmetic (rows
-//! then columns, cosines scaled by 2^14 and rounded, a 2^11 row and a 2^20
-//! column shift, a DC-only row shortcut), chosen because it gives ffmpeg's
-//! `mpeg2video` output bit for bit and meets IEEE 1180-1990 (the `ieee1180`
-//! test). The PS2's IPU (BDEC, `_decMB0` at INF SLUS_202.67:0x00113ab0) is not
-//! documented to the bit; this agrees with any IEEE 1180 IDCT within one level.
+//! The inverse DCT, worked out from its definition (ISO/IEC 13818-2, Annex A):
+//!
+//! `f(x, y) = 1/4 sum C(u) C(v) F(u, v) cos((2x + 1) u pi / 16) cos((2y + 1) v pi / 16)`
+//!
+//! with `C(0) = 1 / sqrt(2)` and 1 for the others. The rows are done, then the
+//! columns, in 2^20ths that are kept to the end, so there is one rounding, of
+//! the sample itself. The PS2's IPU does it in hardware (BDEC, `_decMB0` at INF
+//! SLUS_202.67:0x00113ab0), whose own rounding is not documented.
 
-// 2^14 sqrt(2) cos(i pi / 16), rounded; W4 is one less than the rounding.
-const W1: i32 = 22725;
-const W2: i32 = 21407;
-const W3: i32 = 19266;
-const W4: i32 = 16383;
-const W5: i32 = 12873;
-const W6: i32 = 8867;
-const W7: i32 = 4520;
-const ROW_SHIFT: u32 = 11;
-const COL_SHIFT: u32 = 20;
+/// The bits after the point, in each of the two passes.
+const POINT: u32 = 20;
+const ONE: i64 = 1 << POINT;
 
-/// One row, in place. Values are stored back as 16 bits, as the reference
-/// arithmetic does.
-#[inline]
-fn row(r: &mut [i16]) {
-    if r[1..].iter().all(|&c| c == 0) {
-        // DC only: the row is DC << 3 (wrapped to 16 bits).
-        let dc = (i32::from(r[0]) << 3) as i16;
-        r.fill(dc);
-        return;
-    }
-    let c: [i32; 8] = std::array::from_fn(|i| i32::from(r[i]));
-    let mut a0 = W4.wrapping_mul(c[0]).wrapping_add(1 << (ROW_SHIFT - 1));
-    let mut a1 = a0;
-    let mut a2 = a0;
-    let mut a3 = a0;
-    a0 = a0.wrapping_add(W2.wrapping_mul(c[2]));
-    a1 = a1.wrapping_add(W6.wrapping_mul(c[2]));
-    a2 = a2.wrapping_sub(W6.wrapping_mul(c[2]));
-    a3 = a3.wrapping_sub(W2.wrapping_mul(c[2]));
-    let mut b0 = W1.wrapping_mul(c[1]).wrapping_add(W3.wrapping_mul(c[3]));
-    let mut b1 = W3.wrapping_mul(c[1]).wrapping_sub(W7.wrapping_mul(c[3]));
-    let mut b2 = W5.wrapping_mul(c[1]).wrapping_sub(W1.wrapping_mul(c[3]));
-    let mut b3 = W7.wrapping_mul(c[1]).wrapping_sub(W5.wrapping_mul(c[3]));
-    a0 = a0.wrapping_add(W4.wrapping_mul(c[4])).wrapping_add(W6.wrapping_mul(c[6]));
-    a1 = a1.wrapping_sub(W4.wrapping_mul(c[4])).wrapping_sub(W2.wrapping_mul(c[6]));
-    a2 = a2.wrapping_sub(W4.wrapping_mul(c[4])).wrapping_add(W2.wrapping_mul(c[6]));
-    a3 = a3.wrapping_add(W4.wrapping_mul(c[4])).wrapping_sub(W6.wrapping_mul(c[6]));
-    b0 = b0.wrapping_add(W5.wrapping_mul(c[5])).wrapping_add(W7.wrapping_mul(c[7]));
-    b1 = b1.wrapping_sub(W1.wrapping_mul(c[5])).wrapping_sub(W5.wrapping_mul(c[7]));
-    b2 = b2.wrapping_add(W7.wrapping_mul(c[5])).wrapping_add(W3.wrapping_mul(c[7]));
-    b3 = b3.wrapping_add(W3.wrapping_mul(c[5])).wrapping_sub(W1.wrapping_mul(c[7]));
-    r[0] = (a0.wrapping_add(b0) >> ROW_SHIFT) as i16;
-    r[7] = (a0.wrapping_sub(b0) >> ROW_SHIFT) as i16;
-    r[1] = (a1.wrapping_add(b1) >> ROW_SHIFT) as i16;
-    r[6] = (a1.wrapping_sub(b1) >> ROW_SHIFT) as i16;
-    r[2] = (a2.wrapping_add(b2) >> ROW_SHIFT) as i16;
-    r[5] = (a2.wrapping_sub(b2) >> ROW_SHIFT) as i16;
-    r[3] = (a3.wrapping_add(b3) >> ROW_SHIFT) as i16;
-    r[4] = (a3.wrapping_sub(b3) >> ROW_SHIFT) as i16;
-}
+/// `sqrt(2) cos(k pi / 16)` for k from 1 to 7. With the root in every term the
+/// factors before the sums come to 1/8, and those of u = 0 and u = 4 are whole:
+/// a flat block is exact.
+const ROOT2_COS: [i64; 7] = [1_454_417, 1_370_031, 1_232_995, ONE, 823_861, 567_485, 289_301];
 
-/// Column `x` of the row-transformed block: the eight output samples.
-#[inline]
-fn column(b: &[i16; 64], x: usize) -> [i32; 8] {
-    let c: [i32; 8] = std::array::from_fn(|i| i32::from(b[8 * i + x]));
-    // (1 << (COL_SHIFT - 1)) / W4 = 32: the rounding, folded into the DC.
-    let mut a0 = W4.wrapping_mul(c[0] + ((1 << (COL_SHIFT - 1)) / W4));
-    let mut a1 = a0;
-    let mut a2 = a0;
-    let mut a3 = a0;
-    a0 = a0.wrapping_add(W2.wrapping_mul(c[2])).wrapping_add(W4.wrapping_mul(c[4])).wrapping_add(W6.wrapping_mul(c[6]));
-    a1 = a1.wrapping_add(W6.wrapping_mul(c[2])).wrapping_sub(W4.wrapping_mul(c[4])).wrapping_sub(W2.wrapping_mul(c[6]));
-    a2 = a2.wrapping_sub(W6.wrapping_mul(c[2])).wrapping_sub(W4.wrapping_mul(c[4])).wrapping_add(W2.wrapping_mul(c[6]));
-    a3 = a3.wrapping_sub(W2.wrapping_mul(c[2])).wrapping_add(W4.wrapping_mul(c[4])).wrapping_sub(W6.wrapping_mul(c[6]));
-    let b0 = W1
-        .wrapping_mul(c[1])
-        .wrapping_add(W3.wrapping_mul(c[3]))
-        .wrapping_add(W5.wrapping_mul(c[5]))
-        .wrapping_add(W7.wrapping_mul(c[7]));
-    let b1 = W3
-        .wrapping_mul(c[1])
-        .wrapping_sub(W7.wrapping_mul(c[3]))
-        .wrapping_sub(W1.wrapping_mul(c[5]))
-        .wrapping_sub(W5.wrapping_mul(c[7]));
-    let b2 = W5
-        .wrapping_mul(c[1])
-        .wrapping_sub(W1.wrapping_mul(c[3]))
-        .wrapping_add(W7.wrapping_mul(c[5]))
-        .wrapping_add(W3.wrapping_mul(c[7]));
-    let b3 = W7
-        .wrapping_mul(c[1])
-        .wrapping_sub(W5.wrapping_mul(c[3]))
-        .wrapping_add(W3.wrapping_mul(c[5]))
-        .wrapping_sub(W1.wrapping_mul(c[7]));
-    [
-        a0.wrapping_add(b0) >> COL_SHIFT,
-        a1.wrapping_add(b1) >> COL_SHIFT,
-        a2.wrapping_add(b2) >> COL_SHIFT,
-        a3.wrapping_add(b3) >> COL_SHIFT,
-        a3.wrapping_sub(b3) >> COL_SHIFT,
-        a2.wrapping_sub(b2) >> COL_SHIFT,
-        a1.wrapping_sub(b1) >> COL_SHIFT,
-        a0.wrapping_sub(b0) >> COL_SHIFT,
-    ]
-}
-
-fn rows(block: &mut [i16; 64]) {
-    for r in block.as_chunks_mut::<8>().0 {
-        row(r);
+/// `sqrt(2) cos(k pi / 16)` for any k that is not a multiple of 8.
+const fn root2_cos(k: usize) -> i64 {
+    match k % 32 {
+        k @ 1..=7 => ROOT2_COS[k - 1],
+        k @ 9..=15 => -ROOT2_COS[15 - k],
+        k @ 17..=23 => -ROOT2_COS[k - 17],
+        k => ROOT2_COS[31 - k],
     }
 }
 
-/// The IDCT of `block` (coefficients in natural order, row-major), clipped
-/// to 0..255 and written to the 8x8 area at `dst[at..]` with `stride`.
-pub fn put(block: &mut [i16; 64], dst: &mut [u8], at: usize, stride: usize) {
-    rows(block);
-    for x in 0..8 {
-        for (y, v) in column(block, x).into_iter().enumerate() {
-            dst[at + y * stride + x] = v.clamp(0, 255) as u8;
+/// What coefficient `u` is worth at sample `x`: `BASIS[x][u]`, for the first
+/// half of the samples. At `7 - x` an even one is worth the same and an odd one
+/// as much the other way.
+const BASIS: [[i64; 8]; 4] = {
+    let mut basis = [[ONE; 8]; 4];
+    let mut x = 0;
+    while x < 4 {
+        let mut u = 1;
+        while u < 8 {
+            basis[x][u] = root2_cos((2 * x + 1) * u);
+            u += 1;
+        }
+        x += 1;
+    }
+    basis
+};
+
+/// The eight samples of a row or a column of coefficients, `POINT` bits longer.
+#[inline]
+fn pass(c: [i64; 8]) -> [i64; 8] {
+    let mut out = [0; 8];
+    for (x, worth) in BASIS.iter().enumerate() {
+        let sum = |from: usize| (from..8).step_by(2).map(|u| worth[u] * c[u]).sum::<i64>();
+        let (even, odd) = (sum(0), sum(1));
+        (out[x], out[7 - x]) = (even + odd, even - odd);
+    }
+    out
+}
+
+/// To the nearest whole sample, a half away from zero, as the standard rounds.
+#[inline]
+fn rounded(v: i64) -> i32 {
+    const BITS: u32 = 2 * POINT + 3;
+    ((v + (1 << (BITS - 1)) - i64::from(v < 0)) >> BITS) as i32
+}
+
+/// The samples of `block` (coefficients in natural order), row by row and not
+/// clipped.
+fn samples(block: &[i16; 64]) -> [i32; 64] {
+    let mut rows = [[0; 8]; 8];
+    for (row, c) in rows.iter_mut().zip(block.as_chunks::<8>().0) {
+        // Most of a block's rows are empty.
+        if *c != [0; 8] {
+            *row = pass(c.map(i64::from));
         }
     }
-}
-
-/// The IDCT of `block` added to the 8x8 area at `dst[at..]`, clipped.
-pub fn add(block: &mut [i16; 64], dst: &mut [u8], at: usize, stride: usize) {
-    rows(block);
+    let mut out = [0; 64];
     for x in 0..8 {
-        for (y, v) in column(block, x).into_iter().enumerate() {
-            let p = &mut dst[at + y * stride + x];
-            *p = (i32::from(*p) + v).clamp(0, 255) as u8;
-        }
-    }
-}
-
-/// The IDCT of `block` without clipping: the residual samples, row-major.
-pub fn residual(block: &[i16; 64]) -> [i32; 64] {
-    let mut b = *block;
-    rows(&mut b);
-    let mut out = [0i32; 64];
-    for x in 0..8 {
-        for (y, v) in column(&b, x).into_iter().enumerate() {
-            out[y * 8 + x] = v;
+        for (y, v) in pass(rows.map(|row| row[x])).into_iter().enumerate() {
+            out[8 * y + x] = rounded(v);
         }
     }
     out
 }
 
+/// Each sample of the 8x8 area at `dst[at..]` made of what it was and the
+/// block's, clipped.
+fn over(block: &[i16; 64], dst: &mut [u8], at: usize, stride: usize, made: impl Fn(i32, i32) -> i32) {
+    for (y, row) in samples(block).as_chunks::<8>().0.iter().enumerate() {
+        for (p, &v) in dst[at + y * stride..][..8].iter_mut().zip(row) {
+            *p = made(i32::from(*p), v).clamp(0, 255) as u8;
+        }
+    }
+}
+
+/// The samples of `block` written to the 8x8 area at `dst[at..]`.
+pub fn put(block: &[i16; 64], dst: &mut [u8], at: usize, stride: usize) {
+    over(block, dst, at, stride, |_, v| v);
+}
+
+/// The samples of `block` added to the 8x8 area at `dst[at..]`.
+pub fn add(block: &[i16; 64], dst: &mut [u8], at: usize, stride: usize) {
+    over(block, dst, at, stride, |was, v| was + v);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::residual;
+    use super::samples;
 
     /// `k[x][u]` = C(u) cos((2x + 1) u pi / 16) / 2, C(0) = 1 / sqrt(2).
     fn basis() -> [[f64; 8]; 8] {
@@ -218,10 +176,12 @@ mod tests {
     /// against the reference: peak error at most 1, per-sample mean square
     /// error at most 0.06, overall at most 0.02, per-sample mean error at
     /// most 0.015 in magnitude, overall at most 0.0015; an all-zero block
-    /// gives zero. The blocks are fewer here in debug builds.
+    /// gives zero. More than it asks: hardly a sample is not the reference's.
+    /// The blocks are fewer here in debug builds.
     #[test]
     fn ieee1180() {
         let n = if cfg!(debug_assertions) { 1000 } else { 10000 };
+        let (mut wrong, mut all) = (0u64, 0u64);
         for (low, high) in [(256, 255), (5, 5), (300, 300)] {
             for sign in [1, -1] {
                 let mut g = Ieee { randx: 1 };
@@ -230,11 +190,13 @@ mod tests {
                 let mut peak = 0;
                 for _ in 0..n {
                     let block = g.block(low, high, sign);
-                    let ours = residual(&block).map(|v| v.clamp(-256, 255));
+                    let ours = samples(&block).map(|v| v.clamp(-256, 255));
                     let refr = reference(&block);
                     for i in 0..64 {
                         let e = i64::from(ours[i] - refr[i]);
                         peak = peak.max(e.abs());
+                        wrong += u64::from(e != 0);
+                        all += 1;
                         err[i] += e;
                         sq[i] += e * e;
                     }
@@ -249,6 +211,8 @@ mod tests {
                 assert!((err.iter().sum::<i64>() as f64 / (64.0 * n)).abs() <= 0.0015);
             }
         }
-        assert_eq!(residual(&[0; 64]), [0; 64]);
+        // Halves, on whose side the reference's own sums come down.
+        assert!(wrong * 10_000 < all, "{wrong} of {all} samples are not the reference's");
+        assert_eq!(samples(&[0; 64]), [0; 64]);
     }
 }

@@ -2,8 +2,8 @@
 title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
-covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833, 835, 837
+covers: piney_mods::models (Models, Recipe, Shape, OwnFile, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/buckler, mods/straw-hats
+worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848, 851, 854, 855, 856, 860, 869, 873
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -85,7 +85,8 @@ What holds for a model that bends:
   bones is drawn out to them. And leave the skeleton in the pose it came in as its
   rest pose.
 - **Every part is on a bone**: by its weights, or an object put on a bone whole.
-- It has 256 bones at most. Its own animations and shape keys are not read.
+- It has 256 bones at most. Its shape keys are not read, and its animations are only from the
+  folder `moves` ([how it moves](#how-it-moves)).
 
 And for any model:
 
@@ -95,6 +96,22 @@ And for any model:
   sides of a face are seen.
 - A picture may repeat as often as you like over a mesh, but six times at most over one
   triangle: cut a large floor up.
+- A material can have one of the game's own pictures, read from the player's disc: name the
+  file and the picture with a `+` between, `town01+TEX_sr1roa1` for the cobbles of Mac Anu,
+  and other words beside it if you like (`town01+TEX_sr1roa1 Stone`). So a new house is of
+  the same stone as the old ones, a texture pack changes both, and no picture of the game's
+  is in your mod: write the model out with **Images** set to **None**. `--export-textures DIR`
+  writes them to work with ([textures.md](textures.md)). Where the disc has not that
+  file, as another volume's may not, the material's own colour or picture is seen.
+- **Light can be painted on**, as the game's own houses have theirs: at the corners, and no
+  other light falls on them. Yours is lit as people are, unless its material has the word
+  `Unlit` in its name (`town01+TEX_sr1roa1 Unlit`) or is of the kind glTF calls so
+  (`KHR_materials_unlit`). What is painted at the corners, a Color Attribute in Blender,
+  is times the picture, lit or not: in the Shader Editor multiply the picture's colour by
+  the attribute's (**Mix Color**, **Multiply**) into the material's Base Color, or Blender
+  leaves it out. White is the picture as it is. A house beside the game's wants the walls
+  in the shade at about half, as those of Mac Anu are. On a body that bends the
+  corners' colours are not drawn.
 - A rigid one goes where the game puts its own: a sword has its grip where the other
   has it.
 - The file is 64 MB at most. The shadow on the ground stays that of the game's.
@@ -116,6 +133,67 @@ TEX_ctu1bodyc1 = "green.png"
 `file` may be any `.glb` of the folder, so that several shapes can be made of one. What is
 wrong with a model is in the log (`piney-apples-data/logs`), and the game draws its own.
 
+## How it moves
+
+There is nothing to animate. A model that bends goes on the skeleton it was exported with and
+does whatever the game has that body do, each bone by its name: Kite's runs, swings, casts and
+falls as Kite does. The game's movements are in the exported file as well; what a file in the
+folder `models` has of them is not read, and does no harm there.
+
+To have somebody move otherwise is the other half: [moves.md](moves.md). There is the list of
+all movements and of the eighteen bodies of the party, how one of them is made in Blender, and
+how one person moves as another.
+
+## A look for every class
+
+Kite as a Heavy Blade or a Wavemaster is a body for each and a rule that chooses. Put
+each on his skeleton in Blender ([above](#one-made-in-blender)) and give it a name that is none
+of the game's files':
+
+```
+models/heavy-blade.glb
+models/wavemaster.glb
+classes.lua
+mod.toml
+```
+
+```toml
+api = 1
+name = "Kite's classes"
+
+[[rule]]
+id = "kite_class"
+name = "Kite's classes"
+about = "Kite is dressed as the class you choose"
+script = "classes.lua"
+
+[[rule.setting]]
+name = "class"
+label = "Kite looks like a"
+help = "what Kite is dressed as; he fights as he always does"
+choice = [
+    { name = "twin-blade", label = "Twin Blade" },
+    { name = "heavy-blade", label = "Heavy Blade" },
+    { name = "wavemaster", label = "Wavemaster" },
+]
+```
+
+```lua
+function draw()
+    local class = this.settings.class
+    if class ~= "twin-blade" then -- as that he is the game's own
+        model("ctu1body", class)
+    end
+end
+```
+
+The rule is switched on, and the class chosen, on the Mods page. To see it work before anything is
+modelled, let the disc's own people stand in: `models/heavy-blade.toml` with `file = "chb1body"`
+and `models = ["MDL_chb1body"]` is BlackRose. What he fights with is still the Twin Blade's: his
+class decides the weapons and the armour he can wear, and no rule changes it yet. A weapon can be
+given another look ([below](#a-weapon-with-a-look-of-its-own)), and his swings can be a Heavy
+Blade's ([moves.md](moves.md#another-persons)), if not by a rule.
+
 ## A thing that stands somewhere
 
 `put_spot({ who = "post", model = "signpost" }, place)` puts a shape into the world by
@@ -123,7 +201,8 @@ itself, where the game has nothing: [spots.md](spots.md#something-that-stands-th
 that it needs no name of the game's. A `.glb` stands on the place as it stands on Blender's
 grid: the origin is the place and what is solid is round it, its front is -Y, and a metre is
 100 of the game's units, so that Kite is 1.6 high. Bones it need not have; if it has any
-it stands as they rest.
+it stands as they rest. One can walk on it and up its stairs, too
+([spots.md](spots.md#solid-by-its-shape)).
 
 One of the game's own goes too, by a file that names it: a weapon, a part of a town, a
 chair out of a cut scene:
@@ -135,7 +214,10 @@ models = ["MDL_cwdhsw02l"]
 ```
 
 As such a one was made to stand somewhere on its own map, it is put with its middle over
-the place and its lowest point on the ground.
+the place and its lowest point on the ground. A piece of a town or a dungeon that is to be
+where it is there has `in_place = true` in its recipe, and is put at `{ x = 0, y = 0, z = 0 }`
+with `turn = 0`: so [mods/lia-fail](../../mods/lia-fail) has the disc's hill, unseen, under
+the one that is drawn, where it leaves the town as the disc has it.
 
 ## A hat, a pair of wings
 
@@ -190,6 +272,41 @@ eight: its rule looks for the row and asks for the look of it (`model`, below). 
 of practice swords made in Blender, with their numbers, a skill of their own and the rule
 that gives them to Kite. With **Every pair of wood** on, all twin blades look like them.
 
+## Armour that is seen
+
+The game shows no armour: the numbers change, and Kite looks as he did. A mod can show it.
+Each piece one of the party has on goes by its place in the tables, as a weapon does:
+`head.12`, `body.3`, `arm.67`, `leg.0`, in the lists `battle.head`, `battle.body`,
+`battle.arm` (the hands') and `battle.leg` ([tables.md](tables.md)).
+
+As there is nothing to take the place of, a model called so is drawn beside whoever wears
+the piece, on their bones, as a [hat](#a-hat-a-pair-of-wings) is: `models/arm.67.glb` is a
+whole shield. It comes and goes as the piece is put on and taken off, on Kite and on
+everybody else in the party. For several pieces that look alike, say so in a recipe:
+
+```toml
+# models/kettle-hat.toml
+file = "kettle-hat.glb"
+on = ["head.4", "head.5", "head.21"]
+```
+
+A piece that changes how somebody looks altogether, a suit of plate or a robe, stands in the
+place of their body while they have it on. That is a model for each body, called as both:
+`models/body.12+ctu1body.glb` is Kite in it, `body.12+chb1body.glb` BlackRose. Whoever has
+none looks as ever. Where two pieces would each have a body of its own, the body armour's
+holds, then the head's, the hands' and the legs'; and any of them goes before a model of the
+body itself, the cut scenes' Kite too. `on = ["head.4+cbu4body"]` is a helmet beside Orca alone, for a
+head the common one does not fit. What is for one body goes before what is for everybody:
+Orca has that helmet on, and not `models/head.4.glb` as well.
+
+`mods/buckler` has a row at the end of the hands' list on every disc, which the game never
+had, a round shield made in Blender on one bone, `OBJ_t0 l forearm`, and the rule that gives
+one to Kite. Its number is not the same on every disc, so the rule finds the row by its name
+and asks for the look of it: `wear("arm." .. n, "buckler")`, [below](#asked-for-by-a-script).
+
+The people of the towns wear nothing the tables know. Someone of a mod's who looks like a
+member ([people.md](people.md)) has on what that member has.
+
 ## One of the disc's
 
 A file in the folder `models` of a mod is a **shape**, called by its name without
@@ -216,9 +333,13 @@ sword's.
 | key | what it says |
 | --- | --- |
 | `file` | the file of the disc the models are in: one of `DATA.BIN`, without its ending (`ctu1body`), or a scene's (`str0610e`) |
-| `models` | their names, as the file has them. One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
-| `on` | the files and models of the game's it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
-| `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
+| `models` | their names, as the file has them (Elk's is `MDL_wm1body` in `cwm1body`; a name that is not there gets a line in the log with those that are). One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
+| `on` | the files and models of the game's, or the pieces of armour, it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
+| `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's; where it changes to one that is not named here, the game's model is drawn. With none named at all, the shape keeps its own. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
+| `[ground]` | what is solid of it where a thing is so [by its shape](spots.md#solid-by-its-shape), by the names of its materials |
+| `fenced` | `true`: nobody goes over the edges of what is solid of it [into nothing](spots.md#solid-by-its-shape) |
+| `gaps` | where it is not fenced, a list of `{ x, y, within }` |
+| `in_place` | `true`: a thing of the disc's is as far from where it is put as it is from the middle of its own map, and not with its middle there |
 
 The shape is fitted by the names of its bones: `OBJ_t2 l thigh` goes where
 `OBJ_t0 l thigh` would, whatever the number. A bone the game's model does not have
@@ -243,9 +364,14 @@ function draw()
 end
 ```
 
-is drawn as `models/kite.toml` while that switch is on. `wear("ctu1body", "straw-hat")` has a
+is drawn as `models/kite.toml` while that switch is on, and `model("ctu1body", false)` leaves
+it out. The game asks again where it may be answered
+otherwise: in another place, which `e.at` has, or once something in `this.saved` or `this.run`
+has changed. `wear("ctu1body", "straw-hat")` has a
 shape worn in the same way, without an `on`, and every one that is asked for is: so a hat
-can be a switch, or what is found in a chest. A rule's word goes before a
+can be a switch, or what is found in a chest. Both take the name of a
+[weapon](#a-weapon-with-a-look-of-its-own) or a [piece of armour](#armour-that-is-seen) as
+well. A rule's word goes before a
 shape's own name, and the shapes of the mods folder before the program's own.
 **Settings**, **Models of mods** switches all of them off and on, at once while a
 game runs (`mod_models off` in its console).
@@ -267,6 +393,11 @@ game runs (`mod_models off` in its console).
   the rules and the mods have for the file.
 - A weapon's place in the tables is `ModelDraw::item`, which `Body::equip_weapon` gives its
   models from `chara::body::Weapon`; the wardrobe (`names_of`) asks for it before the file.
+- What somebody wears is `ModelDraw::wears`, on the models of the body's own file.
+  `Body::equip` reads it from the save with the weapon as a character is made, and
+  `World::change_equip` as the Equipment menu or a gift changes it. The wardrobe asks for
+  each piece with the body's file (`names_of`) before the file; a piece alone
+  (`pieces_of`) is only ever beside.
 - One worn (`Figures::beside`, `Looks::beside`) goes after what stands for the model, or
   after the model itself, in the same place of the frame, and asks for no picture of the
   game's: it is what it is, whatever the body shows.
@@ -314,6 +445,9 @@ wrote instead.
 
 `a_hat_is_worn_beside_the_body` puts the hats on, on every disc with both renderers: on those
 named and on nobody else, on the finer bodies as on the game's.
+
+`armour_of_a_mods_is_seen` puts the buckler on in the Equipment menu, on every disc with both
+renderers: by its rule, by its name and in Kite's place, and not with another piece on.
 
 `the_cut_scenes_models_are_drawn_in_play` draws all six on every disc with both
 renderers, and holds the picture to be the game's, byte for byte, with the rule off.

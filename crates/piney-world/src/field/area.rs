@@ -23,7 +23,6 @@ use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
 use piney_render::VertexEdits;
-use piney_rules::Point;
 use piney_rules::scenery::Landmark;
 
 use crate::area::{AreaCore, Corruption};
@@ -540,7 +539,7 @@ impl FieldArea {
         let told = |(id, o): (usize, &FieldObject)| Landmark {
             id,
             kind: o.kind,
-            at: Point { x: ee::to_int(o.wp[0]), y: ee::to_int(o.wp[1]) },
+            at: crate::world::units(o.wp),
             model: model(o).unwrap_or_default(),
         };
         self.objects.iter().enumerate().filter(|(_, o)| Self::stands(o.kind)).map(told).collect()
@@ -1129,8 +1128,14 @@ impl crate::area::AreaMap for FieldArea {
     /// centre, TOBJ's start once, the weather and background, their sprites.
     fn disp(&mut self, cx: &mut crate::area::Disp) {
         self.core.lights.reach = cx.camera.list.reach();
+        let mut v = MapView::of(cx.camera, cx.player, cx.odd);
         self.ofs = self.core.hits.center;
-        let v = MapView::of(cx.camera, cx.player, cx.odd);
+        // Not the game's: the land is round the eye that flies over it.
+        if v.cams.is_aside() {
+            v.player = v.eye();
+            let (at, _) = self.core.hits.w2m(v.player);
+            self.ofs = [at[0], at[1]];
+        }
         self.draw(cx.layers, cx.to_screen, v.player, v.eye(), cx.awake);
         cx.events.extend(self.take_made());
         let events = self.step(&v, cx.awake, Some(&mut *cx.cc), &mut cx.carried);

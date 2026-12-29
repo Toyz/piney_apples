@@ -28,12 +28,13 @@ pub enum Side {
 }
 
 impl Side {
-    fn has(self, who: &Char) -> bool {
+    /// Whether `who` is of it, or nobody.
+    pub(crate) fn fits(self, who: Option<&Char>) -> bool {
         match self {
             Side::Any => true,
-            Side::Party => who.is_pc(),
-            Side::Foes => who.is_foe(),
-            Side::Member(id) => who.is_pc() && i32::from(who.id()) == id,
+            Side::Party => who.is_some_and(Char::is_pc),
+            Side::Foes => who.is_some_and(Char::is_foe),
+            Side::Member(id) => who.is_some_and(|ch| ch.is_pc() && i32::from(ch.id()) == id),
             Side::Poison => false,
         }
     }
@@ -75,21 +76,21 @@ pub struct Harm {
 pub(crate) fn shared(scene: &Scene, on: usize, mut a: Affect) -> Affect {
     if a.p[0] > 0 && !scene.harm.own && matches!(a.kind, BLOW | POISON) {
         let by = striker(a).map(|i| &scene.chars[i]);
-        let its = |side: Side| match side {
-            Side::Any => true,
-            Side::Poison => a.kind == POISON,
-            side => by.is_some_and(|ch| side.has(ch)),
-        };
-        let shares = scene.harm.shares.iter().filter(|s| its(s.by) && s.on.has(&scene.chars[on]));
-        // The percents of all of them one on the other. A little is not
-        // nothing, unless it is to be.
-        let mut shares = shares.map(|s| i64::from(s.percent.max(0))).peekable();
-        if shares.peek().is_some() {
-            let least = |n: i64, percent: i64| (n * percent / 100).clamp(i64::from(percent > 0 && n > 0), MOST);
-            a.p[0] = shares.fold(i64::from(a.p[0]), least) as i16;
-        }
+        let its = |side: Side| side.fits(by) || side == Side::Poison && a.kind == POISON;
+        let shares = scene.harm.shares.iter().filter(|s| its(s.by) && s.on.fits(Some(&scene.chars[on])));
+        a.p[0] = part(a.p[0], shares.map(|s| s.percent));
     }
     a
+}
+
+/// `n` by all of `percents`, one on the other. A little is not nothing, unless
+/// it is to be.
+pub(crate) fn part(n: i16, percents: impl Iterator<Item = i32>) -> i16 {
+    let least = |n: i64, percent: i32| {
+        let percent = i64::from(percent.max(0));
+        (n * percent / 100).clamp(i64::from(percent > 0 && n > 0), MOST)
+    };
+    percents.fold(i64::from(n), least) as i16
 }
 
 /// `a` reaches `on`: kept for the rules that listen.

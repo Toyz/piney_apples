@@ -70,7 +70,8 @@ pub struct Looks {
     pub paints: crate::Paints,
     /// The models drawn as another: a figure's name ([`crate::Figures`]) by
     /// the file's, or by the file's and the model's (`cw1hsw00+MDL_cw1hsw00`).
-    pub models: BTreeMap<String, String>,
+    /// None: not drawn.
+    pub models: BTreeMap<String, Option<String>>,
     /// The figures drawn beside a model, by the same names.
     pub beside: BTreeMap<String, Vec<String>>,
 }
@@ -754,7 +755,13 @@ pub struct ModelDraw {
     /// Not the game's: what a mod may call it by beside its file, the place
     /// in the game's tables of what a character holds (`weapon1.82`).
     pub item: Option<String>,
+    /// Not the game's: the armour whoever has this body wears, each piece by
+    /// its place in the tables (`arm.30`), the body's first.
+    pub wears: Wears,
 }
+
+/// The pieces of [`ModelDraw::wears`]; None: none, or nobody's.
+pub type Wears = Option<piney_data::keyed::SharedSync<Vec<String>>>;
 
 impl ModelDraw {
     /// What becomes of a triangle of it that is not wholly in view.

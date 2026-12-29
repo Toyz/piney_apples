@@ -299,7 +299,7 @@ impl Textures {
         let t = self.held.get(key)?;
         self.picture(t)?;
         Some(match t.stand.as_ref()? {
-            Stand::Picture(_) => 0,
+            Stand::Picture(_) | Stand::Given(_) => 0,
             Stand::Larger { doublings, .. } => *doublings,
         })
     }

@@ -728,7 +728,7 @@ impl Race {
 /// camera's turn (its pitch and heading, no roll) from the eye, at `height`
 /// unless that is 0, facing back at the camera.
 fn before_camera(cam: &crate::camera::Camera, dist: F, height: F) -> (V4, V4) {
-    before_camera_at(cam.list.rot(), cam.list.active().pos, dist, height)
+    before_camera_at(cam.list.rot(), cam.list.driven().pos, dist, height)
 }
 
 /// 0x005ff880 on `cameraGetRot`'s `rot` and `cameraGetPos`'s `eye`.
@@ -912,7 +912,7 @@ impl crate::town::cast::TownCast {
                 }
                 Pc::SetupCam => {
                     // The field camera's place held by the event camera.
-                    let (pos, view) = (world.camera.list.active().pos, world.camera.list.active().view);
+                    let (pos, view) = (world.camera.list.driven().pos, world.camera.list.driven().view);
                     world.camera.list.change(crate::camera::CamId::Event);
                     let n = world.camera.list.id();
                     let c = world.camera.list.cam_mut(n);

@@ -11,7 +11,7 @@ use piney_data::tables::types::ItemList;
 use piney_data::tables::{battle, fieldui, newgame};
 use piney_data::volume::Volume;
 
-use crate::rules::item::{add_item, category_order, del_item, get_item_num};
+use crate::rules::item::{add_item, category_order, del_item, get_item_num, npc_trade_row};
 
 /// A member's list holds this many before `SetSpcItemTown` sells.
 const KEPT: usize = 20;
@@ -22,10 +22,20 @@ const NPC_TRADES: usize = 15;
 /// `ccGetItemPrice(cat, id)` (main 0x00178eb0): equipment (0-9) and items
 /// (10-15) by their rows' price; 0 past the categories or a table.
 pub fn item_price(volume: Volume, cat: i32, id: i32) -> i32 {
+    listed_price(volume, cat, id).unwrap_or(0)
+}
+
+/// Whether the trade page can offer it: something the disc has, and no key
+/// item (category 15).
+pub fn can_be_traded(volume: Volume, cat: i32, id: i32) -> bool {
+    cat != 15 && listed_price(volume, cat, id).is_some()
+}
+
+fn listed_price(volume: Volume, cat: i32, id: i32) -> Option<i32> {
     let b = battle::of(volume);
-    let row = usize::try_from(id).ok();
-    let equip = |t: &[piney_data::tables::types::EquipmentParam]| row.and_then(|r| t.get(r)).map_or(0, |e| e.price);
-    let item = |t: &[piney_data::tables::types::ItemParam]| row.and_then(|r| t.get(r)).map_or(0, |e| e.price);
+    let row = usize::try_from(id).ok()?;
+    let equip = |t: &[piney_data::tables::types::EquipmentParam]| t.get(row).map(|e| e.price);
+    let item = |t: &[piney_data::tables::types::ItemParam]| t.get(row).map(|e| e.price);
     match cat {
         0 => equip(b.weapon1),
         1 => equip(b.weapon2),
@@ -43,7 +53,7 @@ pub fn item_price(volume: Volume, cat: i32, id: i32) -> i32 {
         13 => item(b.item_x),
         14 => item(b.item_t),
         15 => item(b.item_e),
-        _ => 0,
+        _ => None,
     }
 }
 
@@ -75,8 +85,9 @@ fn kept_for_good(volume: Volume, member: i32, e: ItemList) -> bool {
 /// and `partyMemberCall`) sells the cheapest of what he carries past 20
 /// (half its price a piece, his gold capped at 9,999,999), then buys his
 /// `spcDefaultItemList` row back up to its counts at full price (his gold
-/// down to 0 at most).
-pub fn set_spc_item_town(save: &mut SaveData, volume: Volume) {
+/// down to 0 at most). `room` is how many more of an item (category, row) a
+/// member may have, where a rule of the port's keeps that under the game's 99.
+pub fn set_spc_item_town(save: &mut SaveData, volume: Volume, room: impl Fn(&SaveData, i32, (i32, i32)) -> i32) {
     let order = category_order(volume);
     let known = save.i32(offset::PARTY_MEMBER_FLAG) & save.i32(offset::PARTY_MEMBER_CALL);
     let rows = battle::of(volume).spc_default_items;
@@ -105,7 +116,7 @@ pub fn set_spc_item_town(save: &mut SaveData, volume: Volume) {
         }
         for d in kit.iter().filter(|d| d.category >= 0) {
             let (cat, id) = (i32::from(d.category), i32::from(d.id));
-            let short = i32::from(d.num) - get_item_num(save, m, cat, id);
+            let short = (i32::from(d.num) - get_item_num(save, m, cat, id)).min(room(save, m, (cat, id)));
             let cost = if short > 0 {
                 add_item(save, &order, m, cat, id, short);
                 short.wrapping_mul(item_price(volume, cat, id))
@@ -145,6 +156,16 @@ pub fn set_trade_item_town(save: &mut SaveData, volume: Volume, server: i32, ran
         if !listed {
             put(save, list + 4 * NPC_TRADES, ItemList { id, category: cat as i8, num: 1 });
         }
+    }
+}
+
+/// Not the game's: `item` where the town's own pick goes, for the player
+/// character `id` (`npcTbl`). The trading PCs, 66-79, have no list in the save
+/// and keep their three. It is there until it is traded or the game picks again.
+pub fn put_town_pick(save: &mut SaveData, volume: Volume, id: i32, item: ItemList) {
+    let row = usize::try_from(npc_trade_row(volume, id)).ok();
+    if let Some(k) = row.filter(|&k| k < newgame::of(volume).npc_trade.len() && !(66..80).contains(&id)) {
+        put(save, by_id::npc_trade_list(k) + 4 * NPC_TRADES, item);
     }
 }
 
@@ -198,6 +219,8 @@ mod tests {
 
     const ORCA: usize = 2;
     const EMPTY: ItemList = ItemList { id: -1, category: -1, num: 0 };
+    /// Nobody has more to say than the game.
+    const NO_LIMIT: fn(&SaveData, i32, (i32, i32)) -> i32 = |_, _, _| 99;
 
     /// A save with Orca's address known and his list empty but `items`.
     fn save_with(items: &[ItemList]) -> SaveData {
@@ -230,7 +253,7 @@ mod tests {
         let mut save = save_with(&items);
         let gold = by_id::spc_param(ORCA) + offset::SPC_GOLD;
         save.set_i32(gold, 100_000);
-        set_spc_item_town(&mut save, v);
+        set_spc_item_town(&mut save, v, NO_LIMIT);
         let price = |e: &ItemList| item_price(v, i32::from(e.category), i32::from(e.id));
         let mut sold: Vec<&ItemList> = extra.iter().collect();
         sold.sort_by_key(|e| (price(e), std::cmp::Reverse(e.id)));
@@ -257,7 +280,7 @@ mod tests {
         let mut save = save_with(&[]);
         save.set_i32(offset::PARTY_MEMBER_CALL, 0);
         let before = save.clone();
-        set_spc_item_town(&mut save, Volume::Inf);
+        set_spc_item_town(&mut save, Volume::Inf, NO_LIMIT);
         assert!(save == before);
     }
 
@@ -314,7 +337,7 @@ mod tests {
                     put(&mut save, by_id::item_list(member) + 4 * k, EMPTY);
                 }
             }
-            set_spc_item_town(&mut save, v);
+            set_spc_item_town(&mut save, v, NO_LIMIT);
             for (member, kit) in rows.iter().enumerate().skip(1) {
                 for e in kit.iter().filter(|e| e.category >= 0) {
                     let n = get_item_num(&save, member as i32, i32::from(e.category), i32::from(e.id));

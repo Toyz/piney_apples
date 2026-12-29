@@ -11,6 +11,7 @@ use piney_data::volume::{Revision, Volume};
 
 use crate::chara::{AffectFunc, Char, Env, cdiv, check_char_attribute};
 use crate::event::{Event, Events, Who};
+use crate::heal::{self, Origin};
 use crate::param::{SkillParam, cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::BattleCx;
@@ -496,6 +497,7 @@ pub fn calc_damage_in(cx: &mut BattleCx, me: usize, target: usize, sk: &SkillPar
     let att = scene.lend(me, |c| c.clone());
     let mut e = Events::new();
     let r = scene.lend(target, |tgt| calc_battle_damage(t, &att, tgt, sw, &mut **rng, env, &mut e));
+    heal::mark(scene, Origin::Drain, 0, &mut e);
     place(&mut e, me, target);
     ev.extend(e);
     r

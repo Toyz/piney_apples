@@ -33,6 +33,8 @@ const MOST: usize = 5;
 const TOP: i32 = 272;
 /// The first offer's over a menu.
 const MENU_TOP: i32 = 98;
+/// Where the offers in play end: the third panel is below.
+const PANELS: i32 = 350;
 const HEIGHT: i32 = 22;
 const STEP: i32 = 26;
 /// Where the windows end on the right.
@@ -97,7 +99,8 @@ pub fn disp(m: &mut MenuCtrl, x: &mut Ctx) {
 /// layer and so above it.
 pub fn offers(m: &mut MenuCtrl, x: &mut Ctx) {
     let right = RIGHT + i32::from(m.margin);
-    let top = if m.row().is_some() { MENU_TOP } else { TOP };
+    let high = STEP * m.offers.len() as i32;
+    let top = if m.row().is_some() { MENU_TOP } else { TOP.min(PANELS - high) };
     for (y, (press, what)) in (top..).step_by(STEP as usize).zip(m.offers.clone()) {
         let line = offered(m.menu, x, press, &what);
         draw(&mut m.draws, (x.texts.volume, &x.texts.items), &line, (right, y));
@@ -204,6 +207,7 @@ fn written(menu: i16, x: &mut Ctx, note: &Note) -> Line {
             let shown = Names::listed(x, menu).shown(x, (it.cat, it.id), COL_TEXT);
             (Some(shown.icon.unwrap_or(Icon::Item(it.cat))), text, shown.rgb)
         }
+        Note::Order(o) => (None, crate::menus::order::line(x, *o, None), row(COL_TEXT)),
         Note::Text(s) => (None, own_line(v, cut(x, s)), row(COL_TEXT)),
         Note::Pictured { icon, text } => (Some(icon.clone()), own_line(v, cut(x, text)), row(COL_TEXT)),
     };

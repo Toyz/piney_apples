@@ -625,6 +625,7 @@ fn draw_model_z(ctx: &mut Ctx, layer: i16, view: &View, file: &SceneFile, inst: 
             finer: None,
             shape: None,
             item: None,
+            wears: None,
         }))
     };
     if !opaque.is_empty() {

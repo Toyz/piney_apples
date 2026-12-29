@@ -374,7 +374,7 @@ impl SaveSys {
     fn read_rules(&self, card: &mut dyn MemoryCard, state: &mut SaveState, vol: Volume, slot: &[u8]) {
         let side = card.read_beside(self.port, self.file_index(), vol.number());
         let read = side.and_then(|s| piney_rules::sidecar::read(&s, slot)).unwrap_or_default();
-        state.rules.loaded(read, &state.save);
+        state.rules.loaded(self.volume, read, &mut state.save);
     }
 
     /// proccess 6 and 7: the load's question up, the task idle.
@@ -622,7 +622,7 @@ impl SaveSys {
                 // Not the game's: the rules' sidecar, or none when no rule
                 // keeps anything (docs/port/rules.md). The save stands
                 // whatever becomes of it.
-                let side = state.rules.sidecar(slot);
+                let side = state.rules.sidecar(self.volume, slot);
                 let _ = card.write_beside(self.port, self.file_index(), side.as_deref());
                 piney_events::raise(piney_events::Event::Saved { slot: self.file_index() as u8 });
                 0x101c

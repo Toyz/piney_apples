@@ -3,13 +3,17 @@
 //! step by step ([`crate::store::Reader::under`]): where one says something,
 //! that stands instead of what the file has. A place is the group's name,
 //! then the fields and rows down to a value (`battle.item_r.3.price`), and
-//! `all` is every row of a list. A change that does not fit its place, or has
-//! none, is told in the log and the game's value stays.
+//! `all` is every row of a list. A row that is added can have a name and no
+//! number ([`Names`]). A change that does not fit its place, or has none, is
+//! told in the log and the game's value stays.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+use crate::save::{KEY_ITEMS, WORD_BITS};
+use crate::store;
+use crate::tables::NAMES;
 use crate::volume::{PerVolume, Volume};
 use crate::words::Step;
 
@@ -17,6 +21,37 @@ use crate::words::Step;
 const EVERY: &str = "all";
 /// The row a row takes what it does not say from.
 const LIKE: &str = "like";
+
+/// What the game calls a number of a row's own, in a list where every row has
+/// one: it finds the row by that and not by where it stands.
+const NUMBERS: [&str; 3] = ["id", "code", "no"];
+/// How many rows a save has room for, of the lists where that is not many.
+const MOST: [(&str, usize); 2] = [("area.words", WORD_BITS), ("battle.item_e", KEY_ITEMS)];
+/// The lists of the item categories, by their numbers.
+pub const ITEM_LISTS: [&str; 16] = [
+    "battle.weapon1",
+    "battle.weapon2",
+    "battle.weapon3",
+    "battle.weapon4",
+    "battle.weapon5",
+    "battle.weapon6",
+    "battle.head",
+    "battle.body",
+    "battle.arm",
+    "battle.leg",
+    "battle.item_r",
+    "battle.item_d",
+    "battle.item_u",
+    "battle.item_x",
+    "battle.item_t",
+    "battle.item_e",
+];
+
+/// The numbers of the rows that have been added by a name, by their places
+/// (`battle.item_r.cold-drink`). They follow on the game's own and on those
+/// added by a number, in the order of the names, so a row's can be another
+/// with other mods in use.
+pub type Names = BTreeMap<String, usize>;
 
 /// What stands somewhere instead.
 #[derive(Clone, Debug, PartialEq)]
@@ -72,6 +107,85 @@ impl Edit {
         self.change.is_none() && self.below.is_empty() && self.rows.is_none()
     }
 
+    /// How many rows a list of `n` has: as many as it is said to be made of,
+    /// or its own and those said to follow on them.
+    fn rows(&self, n: usize) -> usize {
+        self.rows.unwrap_or_else(|| n + (n..).take_while(|i| self.below.contains_key(&i.to_string())).count())
+    }
+
+    /// Each row that has a name gets its number, and whatever names one is that
+    /// number. `disc` is a group as the disc has it.
+    fn number(&mut self, disc: impl Fn(&str) -> Option<Node>) -> Names {
+        let mut names = Names::new();
+        for (group, edit) in &mut self.below {
+            if let Some(node) = disc(group) {
+                edit.number_rows(&node, group, &mut names);
+            }
+        }
+        self.point(&names);
+        names
+    }
+
+    fn number_rows(&mut self, node: &Node, place: &str, names: &mut Names) {
+        let Node::Under(all) = node else { return };
+        let Some((Step::Row(_), last)) = all.last() else {
+            for (key, edit) in &mut self.below {
+                if let Some(node) = node.at(key) {
+                    edit.number_rows(node, &format!("{place}.{key}"), names);
+                }
+            }
+            return;
+        };
+        for (key, edit) in &mut self.below {
+            let like = edit.below.get(LIKE).and_then(|e| e.change.as_ref()).and_then(|c| match c.said {
+                Said::Whole(n) => usize::try_from(n).ok(),
+                _ => None,
+            });
+            let own = key.parse().ok().filter(|&i: &usize| i < all.len());
+            let row = own.or(like).and_then(|i| all.get(i)).map_or(last, |(_, row)| row);
+            edit.number_rows(row, &format!("{place}.{key}"), names);
+        }
+        let n = all.len();
+        let named: Vec<String> =
+            self.below.keys().filter(|k| *k != EVERY && k.parse::<usize>().is_err()).cloned().collect();
+        let most = MOST.iter().find(|m| m.0 == place).map_or(usize::MAX, |m| m.1);
+        let first = self.rows(n);
+        self.rows = self.rows.map(|n| n + named.len());
+        for (at, name) in (first..).zip(&named) {
+            let Some(row) = self.below.remove(name) else { continue };
+            if at < most {
+                self.below.insert(at.to_string(), row);
+                names.insert(format!("{place}.{name}"), at);
+            } else if let Some(c) = row.first() {
+                c.tell(&format!("a save has room for {most} of them, and they are more"));
+            }
+        }
+        let Some(own) = own_number(all).filter(|_| self.rows.is_none()) else { return };
+        for i in n..self.rows(n) {
+            let own = self.at(&i.to_string()).at(own);
+            if i >= first || own.change.is_none() {
+                own.change = Some(Change::known(Said::Whole(i as i64)));
+            }
+        }
+    }
+
+    /// A row's place where a number goes is the row's number.
+    fn point(&mut self, names: &Names) {
+        if let Some(c) = &mut self.change
+            && let Said::Text(text) = &c.said
+            && let Some(row) = row_at(text, names)
+        {
+            match row {
+                Ok(n) => c.said = Said::Whole(n),
+                Err(why) => {
+                    c.tell(&why);
+                    self.change = None;
+                }
+            }
+        }
+        self.below.values_mut().for_each(|e| e.point(names));
+    }
+
     /// What nothing was found for in `whose`, told.
     fn tell_unused(&self, whose: &str) {
         if let Some(c) = self.change.as_ref().filter(|c| !c.used.load(Ordering::Relaxed)) {
@@ -81,7 +195,45 @@ impl Edit {
     }
 }
 
+/// The field that has a number of each row's own, in any order and none
+/// twice.
+fn own_number(all: &[(Step, Node)]) -> Option<&'static str> {
+    NUMBERS.into_iter().find(|field| {
+        let mut free = vec![true; all.len()];
+        all.iter().all(|(_, row)| {
+            let Some(&Node::Whole(n)) = row.at(field) else { return false };
+            usize::try_from(n).ok().and_then(|n| free.get_mut(n)).is_some_and(std::mem::take)
+        })
+    })
+}
+
+/// The number of the row that `text` is the place of, and after `item ` the
+/// item's as a shelf has it, its category with it. None for any other text.
+fn row_at(text: &str, names: &Names) -> Option<Result<i64, String>> {
+    let (item, place) = text.strip_prefix("item ").map_or((false, text), |place| (true, place));
+    let (list, key) = place.rsplit_once('.')?;
+    let (group, _) = list.split_once('.')?;
+    if !NAMES.contains(&group) || place.contains(char::is_whitespace) {
+        return None;
+    }
+    let Some(row) = names.get(place).copied().or_else(|| key.parse().ok()) else {
+        return Some(Err(format!("there is no row {place} on this disc")));
+    };
+    let category = ITEM_LISTS.iter().position(|l| *l == list);
+    Some(match category.filter(|_| item) {
+        Some(category) => Ok((category << 16 | row) as i64),
+        None if item => Err(format!("{list} is no list of items")),
+        None => Ok(row as i64),
+    })
+}
+
 impl Change {
+    /// One that is the port's own, and nobody's to hear of.
+    fn known(said: Said) -> Change {
+        let [used, told] = [true; 2].map(AtomicBool::new);
+        Change { said, place: String::new(), from: String::new(), used, told }
+    }
+
     fn tell(&self, why: &str) {
         self.used.store(true, Ordering::Relaxed);
         if !self.told.swap(true, Ordering::Relaxed) {
@@ -90,18 +242,59 @@ impl Change {
     }
 }
 
+/// The changes of a volume, as they were given and, once any of its tables is
+/// read, with a number for each row.
+struct InUse {
+    given: Mutex<Edit>,
+    now: OnceLock<(Edit, Names)>,
+}
+
 /// The changes in use, by volume.
-static EDITS: Mutex<PerVolume<Option<&'static Edit>>> = Mutex::new(PerVolume::new([const { None }; 8]));
+static EDITS: Mutex<PerVolume<Option<&'static InUse>>> = Mutex::new(PerVolume::new([const { None }; 8]));
 
 /// `edit`, by the groups' names, for what is read of volume `v` from here on:
 /// a table already read keeps what it has.
 pub fn use_edits(v: Volume, edit: Edit) {
-    EDITS.lock().unwrap()[v] = (!edit.is_empty()).then(|| &*Box::leak(Box::new(edit)));
+    let in_use = |edit| &*Box::leak(Box::new(InUse { given: Mutex::new(edit), now: OnceLock::new() }));
+    EDITS.lock().unwrap()[v] = (!edit.is_empty()).then(|| in_use(edit));
+}
+
+fn in_use(v: Volume) -> Option<&'static (Edit, Names)> {
+    let in_use = EDITS.lock().unwrap()[v]?;
+    Some(in_use.now.get_or_init(|| {
+        let mut edit = std::mem::take(&mut *in_use.given.lock().unwrap());
+        let names = edit.number(|group| store::seen(v, group, false)?.ok());
+        (edit, names)
+    }))
 }
 
 /// The changes in use for volume `v`.
 pub(crate) fn of(v: Volume) -> Option<&'static Edit> {
-    EDITS.lock().unwrap()[v]
+    in_use(v).map(|now| &now.0)
+}
+
+/// The rows that have been added to volume `v`'s tables by a name.
+pub fn names(v: Volume) -> &'static Names {
+    static NONE: Names = Names::new();
+    in_use(v).map_or(&NONE, |now| &now.1)
+}
+
+/// What row `n` of `list` in volume `v` is called, if it was added by a name.
+pub fn name_of(v: Volume, list: &str, n: usize) -> Option<&'static str> {
+    let own = |place: &'static String| place.strip_prefix(list)?.strip_prefix('.');
+    names(v).iter().filter(|(_, at)| **at == n).find_map(|(place, _)| own(place))
+}
+
+/// `place` with a number for each row that it has by its name.
+pub fn numbered(v: Volume, place: &str) -> String {
+    let (names, mut so_far) = (names(v), String::new());
+    let number = |key: &str| {
+        so_far.push_str(key);
+        let key = names.get(&so_far).map_or_else(|| key.to_string(), usize::to_string);
+        so_far.push('.');
+        key
+    };
+    place.split('.').map(number).collect::<Vec<_>>().join(".")
 }
 
 /// Which of the game's rows each row of `list` in `group` is made like, for a
@@ -156,8 +349,7 @@ impl Here {
         }
     }
 
-    /// How many rows a list of `n` has: as many as it is said to be made of,
-    /// or its own and those said to follow on them.
+    /// [`Edit::rows`] of all that is said here.
     pub fn rows(&self, n: usize) -> usize {
         let said = |i: &usize| self.0.iter().any(|e| e.below.contains_key(&i.to_string()));
         self.0.iter().find_map(|e| e.rows).unwrap_or_else(|| n + (n..).take_while(said).count())
@@ -489,6 +681,87 @@ mod tests {
         let mut root = Edit::default();
         root.at("foes").at("chances").whole(0);
         assert_eq!(read(root).chances, [10, 20, 30]);
+    }
+
+    /// A list of `n` rows, each with its number as `field` and a price.
+    fn list(n: i64, field: &'static str) -> Node {
+        let row = |i| Node::Under(vec![(Step::Name(field), Node::Whole(i)), (Step::Name("price"), Node::Whole(100))]);
+        Node::Under((0..n).map(|i| (Step::Row(i as usize), row(i))).collect())
+    }
+
+    /// The group `battle` with the drinks, whose `field` is their number.
+    fn drinks(n: i64, field: &'static str) -> Node {
+        Node::Under(vec![(Step::Name("item_r"), list(n, field))])
+    }
+
+    fn say(root: &mut Edit, place: &str, said: Said) {
+        place.split('.').fold(root, |e, key| e.at(key)).set(said, place.into(), "t.toml".into());
+    }
+
+    fn said<'a>(root: &'a Edit, place: &str) -> Option<&'a Said> {
+        let at = place.split('.').try_fold(root, |e, key| e.below.get(key))?;
+        at.change.as_ref().map(|c| &c.said)
+    }
+
+    /// Those with a name follow on the game's and on those with a number, in
+    /// the order of the names, and a row's place is its number elsewhere.
+    #[test]
+    fn a_row_has_a_name() {
+        let mut root = Edit::default();
+        say(&mut root, "battle.item_r.tonic.price", Said::Whole(9));
+        say(&mut root, "battle.item_r.cold-drink.price", Said::Whole(5));
+        say(&mut root, "battle.item_r.3.price", Said::Whole(7));
+        say(&mut root, "battle.item_r.1.price", Said::Whole(6));
+        for (at, text) in [
+            ("shop", "item battle.item_r.cold-drink"),
+            ("row", "battle.item_r.tonic"),
+            ("own", "item battle.item_r.1"),
+            ("lost", "battle.item_r.cocoa"),
+            ("none", "item battle.skills.1"),
+            ("words", "battle.item_r.tonic is a drink."),
+            ("site", "area.net"),
+        ] {
+            say(&mut root, &format!("fieldui.{at}"), self::text(text));
+        }
+        let names = root.number(|group| (group == "battle").then(|| drinks(3, "sort")));
+        assert_eq!(names, [("battle.item_r.cold-drink".into(), 4), ("battle.item_r.tonic".into(), 5)].into());
+        assert_eq!(["1", "3", "4", "5"].map(|n| said(&root, &format!("battle.item_r.{n}.price"))), {
+            let [a, b, c, d] = [&Said::Whole(6), &Said::Whole(7), &Said::Whole(5), &Said::Whole(9)];
+            [Some(a), Some(b), Some(c), Some(d)]
+        });
+        assert!(said(&root, "battle.item_r.tonic.price").is_none());
+        let at = |key: &str| said(&root, &format!("fieldui.{key}")).cloned();
+        assert_eq!(at("shop"), Some(Said::Whole(10 << 16 | 4)));
+        assert_eq!((at("row"), at("own")), (Some(Said::Whole(5)), Some(Said::Whole(10 << 16 | 1))));
+        assert_eq!((at("lost"), at("none")), (None, None), "told, and the game's stays");
+        assert_eq!(at("words"), Some(self::text("battle.item_r.tonic is a drink.")));
+        assert_eq!(at("site"), Some(self::text("area.net")));
+    }
+
+    /// Where a row says its own number the port says it for a new one, unless
+    /// that has a number and says its own.
+    #[test]
+    fn a_new_row_has_its_own_number() {
+        for (field, own) in [("id", true), ("sort", false)] {
+            let mut root = Edit::default();
+            say(&mut root, "battle.item_r.cold-drink.price", Said::Whole(5));
+            say(&mut root, "battle.item_r.3.price", Said::Whole(7));
+            say(&mut root, "battle.item_r.4.id", Said::Whole(44));
+            root.number(|_| Some(drinks(3, field)));
+            let ids = ["2", "3", "4", "5"].map(|n| said(&root, &format!("battle.item_r.{n}.id")).cloned());
+            let own = |n| own.then_some(Said::Whole(n));
+            assert_eq!(ids, [None, own(3), Some(Said::Whole(44)), own(5)], "{field}");
+        }
+    }
+
+    /// No more key items than a save counts.
+    #[test]
+    fn a_list_has_as_many_as_a_save_has_room_for() {
+        let mut root = Edit::default();
+        ["a", "b", "c"].iter().for_each(|name| say(&mut root, &format!("battle.item_e.{name}.price"), Said::Whole(1)));
+        let all = Node::Under(vec![(Step::Name("item_e"), list(KEY_ITEMS as i64 - 2, "sort"))]);
+        let names = root.number(|_| Some(all.clone()));
+        assert!(names.into_keys().eq(["battle.item_e.a", "battle.item_e.b"]));
     }
 
     /// Every group of every disc by its places: each value is one that said at

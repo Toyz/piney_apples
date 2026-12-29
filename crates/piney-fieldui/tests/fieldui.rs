@@ -730,3 +730,164 @@ fn the_gate_colours_the_areas_cleared() {
         assert!(!address.is_empty() && address.iter().all(|&(y, c)| y < 112.0 && c == BETTER), "{menu}: {address:?}");
     }
 }
+
+/// What the rule "porter" lets anyone carry, by the test that asks.
+mod porter {
+    use std::cell::RefCell;
+    use std::sync::Once;
+
+    use piney_rules::carry::{Goods, Limit};
+    use piney_rules::{Action, Config, Cx, Hook, HookKind, Manifest, Rule, State};
+
+    use super::Run;
+
+    thread_local!(static LIMITS: RefCell<Vec<Limit>> = const { RefCell::new(Vec::new()) });
+
+    struct Porter;
+
+    static MANIFEST: Manifest = Manifest {
+        id: "porter",
+        name: "Porter",
+        about: "a test's",
+        on_by_default: false,
+        cheat: false,
+        carries: false,
+        hooks: &[HookKind::SettingsChanged],
+        settings: &[],
+    };
+
+    impl Rule for Porter {
+        fn manifest(&self) -> &'static Manifest {
+            &MANIFEST
+        }
+
+        fn hook(&self, _: &Cx<'_>, _: &Hook, _: &mut State) -> Vec<Action> {
+            LIMITS.with_borrow(|all| all.iter().cloned().map(Action::CarryLimit).collect())
+        }
+    }
+
+    /// Nobody in `r` is given more than `most` of item `id` of `cat`.
+    pub fn allows(r: &mut Run, (cat, id): (i32, i32), most: i32) {
+        static ONCE: Once = Once::new();
+        ONCE.call_once(|| piney_rules::register(&Porter).unwrap());
+        LIMITS.set(vec![Limit { member: None, of: Goods::Item { cat, id }, most: Some(most) }]);
+        let mut rules = Config::default();
+        rules.apply_line("rule porter on").unwrap();
+        r.save.rules.configure(&rules);
+        r.save.rules.tell_settings(r.ui.texts().volume, &mut r.save.save);
+    }
+}
+
+const DRINK: (i32, i32) = (10, 0);
+
+fn held(r: &Run, member: i32, (cat, id): (i32, i32)) -> i32 {
+    piney_data::save::bag::get_item_num(&r.save.save, member, cat, id)
+}
+
+/// The box with a drink in it, opened with three in the bag, up to its end;
+/// whether a window has said `line`.
+fn a_box_of_drinks(most: Option<i32>, line: &[u8]) -> Option<(i32, bool)> {
+    let mut r = Run::new()?;
+    r.world.game.in_battle = 0;
+    r.world.sorted.clear();
+    r.world.target = Some(CharInfo { handle: 0x600, types: 0x4000, item: 0xa0000, ..CharInfo::default() });
+    r.idle(2);
+    if let Some(most) = most {
+        porter::allows(&mut r, DRINK, most);
+    }
+    r.ui.open_menu(84);
+    let mut said = false;
+    for k in 0..600 {
+        r.step(if k % 9 == 8 { Buttons::CROSS } else { Buttons::NONE }, Buttons::NONE);
+        said |= (0..4).any(|n| r.ui.ctrl.msg.line(n).is_some_and(|l| l.windows(line.len()).any(|w| w == line)));
+        if k > 20 && r.menu() == -1 {
+            return Some((held(&r, 0, DRINK), said));
+        }
+    }
+    panic!("the window stays");
+}
+
+/// Not the game's: with a limit of a rule's met, a box's drink is not taken,
+/// and the game's own words for 99 say how many there may be.
+#[test]
+fn a_box_holds_more_than_one_may_carry() {
+    let Some(taken) = a_box_of_drinks(None, b"already have") else { return };
+    assert_eq!(taken, (4, false));
+    assert_eq!(a_box_of_drinks(Some(4), b"already have"), Some((4, false)));
+    assert_eq!(a_box_of_drinks(Some(3), b"already have 3 "), Some((3, true)));
+    assert_eq!(a_box_of_drinks(Some(2), b"already have 2 "), Some((3, true)), "what one has stays");
+}
+
+/// Withdraw Items with fifty drinks in the storage and three in the bag: ten
+/// more asked for at once. How many are in the bag then, and in the storage.
+fn withdrawn(most: i32) -> Option<[i32; 2]> {
+    use piney_data::save::{Stock, bag};
+    let mut r = Run::new()?;
+    r.world.game.area = 0;
+    r.world.game.in_battle = 0;
+    let (at, places) = Stock::Storage.place();
+    for k in 0..places {
+        r.save.save.set_i16(at + 4 * k, if k == 0 { 0 } else { -1 });
+        r.save.save.set_u8(at + 4 * k + 2, if k == 0 { 10 } else { 0xff });
+        r.save.save.set_u8(at + 4 * k + 3, if k == 0 { 50 } else { 0 });
+    }
+    porter::allows(&mut r, DRINK, most);
+    r.idle(2);
+    r.ui.open_menu(55);
+    r.idle(12);
+    r.press(Buttons::CROSS);
+    r.step(Buttons::NONE, Buttons::LEFT);
+    for _ in 0..3 {
+        r.press(Buttons::CROSS);
+        r.idle(12);
+    }
+    Some([held(&r, 0, DRINK), bag::get_pl_item_num(&r.save.save, 10, 0)])
+}
+
+#[test]
+fn no_more_is_withdrawn_than_one_may_carry() {
+    let Some(all) = withdrawn(99) else { return };
+    assert_eq!(all, [14, 39], "one, and ten more");
+    assert_eq!(withdrawn(5), Some([5, 48]));
+    assert_eq!(withdrawn(3), Some([3, 50]));
+}
+
+/// Kite gives Orca all three of his drinks; what they have after it.
+fn given(orcas: i32, most: i32) -> Option<[i32; 2]> {
+    use piney_data::save::{Stock, bag, by_id};
+    use piney_fieldui::talk::{Speaker, TalkTarget};
+    let mut r = Run::new()?;
+    r.world.game.in_battle = 0;
+    let (at, places) = Stock::Bag(2).place();
+    for k in 0..places {
+        r.save.save.set_i16(at + 4 * k, -1);
+        r.save.save.set_u8(at + 4 * k + 2, 0xff);
+        r.save.save.set_u8(at + 4 * k + 3, 0);
+    }
+    let order = bag::category_order(r.ui.texts().volume);
+    bag::add_item(&mut r.save.save, &order, 2, 10, 0, orcas);
+    porter::allows(&mut r, DRINK, most);
+    r.world.target_prev = r.world.party[1].clone();
+    r.ui.talk_to(Some(TalkTarget { handle: 0x101, who: Speaker::Spc(2) }));
+    // Orca's record's `id`, by which the menu knows whom it gives to.
+    r.save.save.set_i16(by_id::spc_param(2) + 0x0c, 2);
+    r.idle(2);
+    r.ui.open_menu(50);
+    r.idle(12);
+    r.press(Buttons::CROSS);
+    r.step(Buttons::NONE, Buttons::LEFT);
+    // How many, whether really, and what is said to it.
+    for _ in 0..12 {
+        r.press(Buttons::CROSS);
+        r.idle(24);
+    }
+    Some([held(&r, 0, DRINK), held(&r, 2, DRINK)])
+}
+
+#[test]
+fn no_more_is_given_than_they_may_carry() {
+    let Some(all) = given(4, 99) else { return };
+    assert_eq!(all, [0, 7]);
+    assert_eq!(given(4, 6), Some([1, 6]), "the rest stays with Kite");
+    assert_eq!(given(4, 4), Some([3, 4]));
+}

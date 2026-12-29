@@ -1,0 +1,11 @@
+api = 1
+name = "Buckler"
+version = "1.0"
+author = "piney apples"
+about = "A round shield of oak for Kite, worn on the left arm: a piece of hand armour the game does not have, and seen on whoever puts it on. The model was made in Blender, not the game's."
+
+[[rule]]
+id = "buckler"
+name = "Buckler"
+about = "Kite is given a round shield of oak, to wear as hand armour, and it is seen on the arm"
+script = "buckler.lua"

@@ -73,6 +73,8 @@ pub(crate) struct Journal {
     history: History,
     sound: Option<Hold>,
     last: B,
+    pending: B,
+    grace: u8,
     releasing: bool,
     filter: usize,
     offset: usize,
@@ -101,6 +103,7 @@ impl Journal {
         r
     }
     pub fn toggle(&mut self, audio: Option<&Audio>) {
+        self.pending = B::NONE;
         self.open = !self.open;
         self.sound = if self.open { audio.map(Audio::hold) } else { None };
         self.offset = 0;
@@ -132,12 +135,46 @@ impl Journal {
             _ => {}
         }
     }
+    // Give the second thumb two input samples. A quick solo tap must
+    // still reach the game once. Do not delay other buttons or pause play.
+    pub fn controls(&mut self, buttons: &mut B, can_open: bool, audio: Option<&Audio>) -> bool {
+        let now = *buttons;
+        let pair = B::START | B::SELECT;
+        let single = now & pair;
+        let held = self.last & pair;
+        let normal = can_open && !self.open && !self.releasing;
+        let eaten = self.pad(now, can_open, audio);
+        if eaten || !normal {
+            self.pending = B::NONE;
+            return eaten;
+        }
+        if !self.pending.is_empty() {
+            if single != self.pending {
+                *buttons |= self.pending;
+                self.pending = B::NONE;
+            } else if self.grace > 0 {
+                self.grace -= 1;
+                *buttons = now & !pair;
+            } else {
+                self.pending = B::NONE;
+            }
+        } else if held.is_empty() && !single.is_empty() && single != pair {
+            self.pending = single;
+            self.grace = 1;
+            *buttons = now & !pair;
+        }
+        false
+    }
     // Run before state/fast-forward mapping. Never pass a closing B press,
     // a page button, or the opening D-pad press through to the game.
     pub fn pad(&mut self, now: B, can_open: bool, audio: Option<&Audio>) -> bool {
         let chord = B::L3 | B::UP;
         let pressed = now & !self.last;
-        let toggle = now.contains(chord) && !self.last.contains(chord);
+        let pair = B::START | B::SELECT;
+        let toggle = (now.contains(chord) && !self.last.contains(chord))
+            || (now.contains(pair)
+                && !self.last.contains(pair)
+                && (self.open || (self.last & pair).is_empty() || !self.pending.is_empty()));
         self.last = now;
         if self.releasing {
             self.releasing = !now.is_empty();
@@ -279,6 +316,32 @@ mod tests {
         assert_eq!(j.history.lines.len(), KEEP);
         assert_eq!(j.history.lines[0].body, "2");
         assert_eq!(j.history.lines[KEEP - 1].body, (KEEP + 1).to_string());
+    }
+    #[test]
+    fn menu_chord_eats_both_buttons_and_preserves_short_solo_taps() {
+        for first in [B::START, B::SELECT] {
+            let mut j = on();
+            let mut b = first;
+            assert!(!j.controls(&mut b, true, None));
+            assert_eq!(b, B::NONE);
+            b = B::START | B::SELECT;
+            assert!(j.controls(&mut b, true, None));
+            assert!(j.open);
+            let mut j = on();
+            b = first;
+            j.controls(&mut b, true, None);
+            b = B::NONE;
+            assert!(!j.controls(&mut b, true, None));
+            assert_eq!(b, first);
+            b = B::NONE;
+            assert!(!j.controls(&mut b, true, None));
+            assert_eq!(b, B::NONE);
+            for (i, expected) in [B::NONE, B::NONE, first, first].into_iter().enumerate() {
+                b = first;
+                assert!(!j.controls(&mut b, true, None));
+                assert_eq!(b, expected, "tick {i}");
+            }
+        }
     }
     #[test]
     fn open_release_scroll_filter_close_does_not_send_cancel_to_game() {

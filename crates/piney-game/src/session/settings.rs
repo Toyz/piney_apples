@@ -5,7 +5,28 @@ use super::*;
 use piney_desktop::SaveState;
 use piney_desktop::draw::signs::Signs;
 use piney_rules::hook::{Draw, Stage as DrawStage};
-use piney_rules::{Action, Drawn, Hook, HookKind, Look, Note, Paint};
+use piney_rules::{Action, Book, Config, Drawn, Hook, HookKind, Look, Note, Paint, State};
+
+/// What the rules were asked their looks of: the hook, the switches, and what
+/// each that hears it had kept once it had answered.
+pub(super) struct Asked {
+    of: Draw,
+    rules: Config,
+    kept: Vec<(&'static str, Option<State>)>,
+}
+
+impl Asked {
+    fn of(of: Draw, rules: &Config, book: &Book) -> Asked {
+        let kept = book.hearing(HookKind::Draw).map(|(id, state)| (id, state.cloned())).collect();
+        Asked { of, rules: rules.clone(), kept }
+    }
+
+    /// Whether they would be asked the same again.
+    fn still(&self, of: Draw, rules: &Config, book: &Book) -> bool {
+        let kept = self.kept.iter().map(|(id, state)| (*id, state.as_ref()));
+        self.of == of && self.rules == *rules && kept.eq(book.hearing(HookKind::Draw))
+    }
+}
 
 impl Session {
     /// The options kept across the parts ([`crate::settings`]): in a new
@@ -61,15 +82,21 @@ impl Session {
             s.voice = voice;
             s.signs = Signs::of(&s.rules, hands, volume);
         };
+        // The one played with, and not the copies of it that wait: what a rule
+        // does as it is told is done once.
+        let played = |s: &mut SaveState| {
+            set(s);
+            s.rules.tell_settings(volume, &mut s.save);
+        };
         match &mut self.stage {
             Stage::Title(t) => {
                 set(&mut t.state);
                 t.demo.rules_mut().configure(c);
                 t.demo.rules_mut().rules_replaced();
             }
-            Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(set),
-            Stage::TopPage(t) => t.state_mut().into_iter().for_each(set),
-            Stage::Area(a) => set(a.world_mut().state_mut()),
+            Stage::Desktop(d) => d.save_state_mut().into_iter().for_each(played),
+            Stage::TopPage(t) => t.state_mut().into_iter().for_each(played),
+            Stage::Area(a) => played(a.world_mut().state_mut()),
             Stage::Gone => {}
         }
         set(&mut self.carry.state);
@@ -107,25 +134,29 @@ impl Session {
         self.looks_asked = None;
     }
 
-    /// Not the game's: the [`Draw`] hook asked at each new stage and when
-    /// the rules change, its looks kept for the frames until then.
+    /// Not the game's: the [`Draw`] hook asked where what it is asked of has
+    /// changed, its looks kept for the frames until then.
     pub(super) fn ask_looks(&mut self) {
-        let (stage, state) = match &mut self.stage {
-            Stage::Title(t) => (DrawStage::Title, Some(&mut t.state)),
-            Stage::Desktop(d) => (DrawStage::Desktop, d.save_state_mut()),
-            Stage::TopPage(t) => (DrawStage::TopPage, t.state_mut()),
-            Stage::Area(a) => (DrawStage::Area, Some(a.world_mut().state_mut())),
+        // The scene is the next one's, and the last one's picture still fades.
+        if self.leaving.is_some() {
+            return;
+        }
+        let (stage, at, state) = match &mut self.stage {
+            Stage::Title(t) => (DrawStage::Title, None, Some(&mut t.state)),
+            Stage::Desktop(d) => (DrawStage::Desktop, None, d.save_state_mut()),
+            Stage::TopPage(t) => (DrawStage::TopPage, None, t.state_mut()),
+            Stage::Area(a) => (DrawStage::Area, a.world().rules_place(), Some(a.world_mut().state_mut())),
             Stage::Gone => return,
         };
         let Some(state) = state else { return };
-        if self.looks_asked.as_ref().is_some_and(|(s, c)| *s == stage && *c == self.rules) {
+        let of = Draw { stage, at };
+        if self.looks_asked.as_ref().is_some_and(|asked| asked.still(of, &self.rules, &state.rules)) {
             return;
         }
-        self.looks_asked = Some((stage, self.rules.clone()));
         let mut looks = piney_render::Looks::default();
         let mut paints = std::collections::BTreeMap::new();
         if state.rules.listening(HookKind::Draw) {
-            let hook = Hook::Draw(Draw { stage });
+            let hook = Hook::Draw(of);
             for a in state.rules.hook(self.env.volume, &hook, &mut state.save) {
                 match a {
                     Action::Look(Look::Fog { drawn, colour }) => {
@@ -156,5 +187,6 @@ impl Session {
         }
         looks.paints = paints.into();
         self.looks = looks;
+        self.looks_asked = Some(Asked::of(of, &self.rules, &state.rules));
     }
 }

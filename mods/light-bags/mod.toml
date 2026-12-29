@@ -1,0 +1,47 @@
+api = 1
+name = "Light bags"
+version = "1.0"
+author = "piney apples"
+about = "Nobody carries 99 of a thing: a limit for the drinks and potions, for each scroll, and for all the weapons and armor together."
+
+[[rule]]
+id = "light_bags"
+name = "Light bags"
+about = "so many drinks, potions, scrolls and pieces of equipment are carried, and no more; Elf's Haven keeps the rest"
+script = "bags.lua"
+
+[[rule.setting]]
+name = "drinks"
+label = "Health Drinks"
+help = "the most of them one carries"
+number = { default = 20, from = 0, to = 99 }
+
+[[rule.setting]]
+name = "potions"
+label = "Healing Potions"
+help = "the most of them one carries"
+number = { default = 10, from = 0, to = 99 }
+
+[[rule.setting]]
+name = "recoveries"
+label = "Recovery Drinks"
+help = "the most of them one carries; Japan's Infection has none"
+number = { default = 5, from = 0, to = 99 }
+
+[[rule.setting]]
+name = "scrolls"
+label = "Of each scroll"
+help = "the most of each kind one carries"
+number = { default = 10, from = 0, to = 99 }
+
+[[rule.setting]]
+name = "gear"
+label = "Weapons and armor"
+help = "all of them together, beside what is worn"
+number = { default = 20, from = 0, to = 99 }
+
+[[rule.setting]]
+name = "party"
+label = "The others too"
+help = "and not only Kite"
+switch = true

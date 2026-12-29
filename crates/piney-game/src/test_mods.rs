@@ -62,8 +62,20 @@ function draw() fade("Opaque", { 255, 255, 255 }) end"##;
 
 const WILD_SETTING: &str = "[[rule.setting]]\nname = \"row\"\nlabel = \"row\"\nhelp = \"row\"\nnumber = { default = 0, from = -8, to = 2000 }\n";
 
+/// Those of the examples that the program brings itself: they are used as the
+/// program has them.
+const SHIPPED: [&str; 3] = ["cheats", "cutscene-models", "lia-fail"];
+
 /// The example mods, where they are kept.
 pub(crate) const EXAMPLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../mods");
+
+/// The model `name` of one of the examples.
+pub(crate) fn shape(name: &str) -> piney_mods::Shape {
+    let file = format!("models/{name}.glb");
+    let mods = std::fs::read_dir(EXAMPLES).unwrap().map(|e| e.unwrap().path().join(&file));
+    let path = mods.into_iter().find(|path| path.exists()).unwrap_or_else(|| panic!("no {file}"));
+    piney_mods::Shape::Own(path.into())
+}
 
 pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
@@ -76,12 +88,16 @@ pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// The mods read and their rules registered, once for every test of the run.
-/// Their folder is gone after it.
+/// Their folder is gone after it. What a script does wrong and what is not to
+/// be put where it asks is a warning, and shown with the test.
 pub(crate) fn load() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
+        let warnings = tracing_subscriber::fmt().with_max_level(tracing::Level::WARN).with_ansi(false);
+        let _ = warnings.with_test_writer().try_init();
         let dir = std::env::temp_dir().join(format!("piney-game-mods-{}", std::process::id()));
         copy(Path::new(EXAMPLES), &dir).unwrap();
+        SHIPPED.iter().for_each(|id| std::fs::remove_dir_all(dir.join(id)).unwrap());
         // Off, as the bundled rules are, until a test switches one on.
         for e in std::fs::read_dir(&dir).unwrap() {
             let path = e.unwrap().path().join("mod.toml");
@@ -107,6 +123,7 @@ pub(crate) fn load() {
         for m in read {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
+        assert_eq!(piney_mods::load_shipped().len(), SHIPPED.len());
         let _ = std::fs::remove_dir_all(&dir);
     });
 }

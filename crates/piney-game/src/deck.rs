@@ -4,6 +4,7 @@ pub(crate) mod anchor;
 pub(crate) mod glow;
 pub(crate) mod journal;
 mod pose;
+mod prism;
 pub(crate) mod snow;
 
 // Reuse the renderer's own scissor/position adjustment. Capture occurs
@@ -101,6 +102,7 @@ pub(crate) struct Motion {
     pub anchors: anchor::Counts,
     pub anchor_mode: Pivot,
     pub ripple: bool,
+    pub prism: prism::Options,
     pub glow_mode: Pivot,
     pub stride: Stride,
     pub enabled: bool,
@@ -152,6 +154,7 @@ impl History {
             glow_mode: self.3.glow_mode,
             anchor_mode: self.3.anchor_mode,
             ripple: self.3.ripple,
+            prism: self.3.prism,
             anchors: self.7.counts(),
             stride: Stride { mode: self.3.stride.mode, ..Default::default() },
             enabled: self.3.enabled,
@@ -192,12 +195,12 @@ impl History {
         if self.3.anchor_mode != Pivot::Off && self.7.has_samples() {
             let mode = self.3.anchor_mode;
             match &mut result {
-                Ok((mid, ..)) => self.3.anchors = self.7.sample(mid, mode, self.3.ripple),
+                Ok((mid, ..)) => self.3.anchors = self.7.sample_prism(mid, mode, self.3.ripple, self.3.prism.smooth),
                 Err("unchanged") => {
                     let mut mid = new.clone();
-                    let c = self.7.sample(&mut mid, mode, self.3.ripple);
+                    let c = self.7.sample_prism(&mut mid, mode, self.3.ripple, self.3.prism.smooth);
                     self.3.anchors = c;
-                    if c.paw[2] + c.status[2] + c.cursor[2] + c.ring[2] > 0 {
+                    if c.paw[2] + c.status[2] + c.cursor[2] + c.ring[2] + c.pickup[2] + c.bubble[2] > 0 {
                         result = Ok((mid, 0, self.3.locked, 0));
                     }
                 }
@@ -216,6 +219,11 @@ impl History {
                 }
                 _ => {}
             }
+        }
+        if let Ok((mid, ..)) = &mut result
+            && self.3.anchor_mode != Pivot::Off
+        {
+            self.3.anchors.reflect = prism::water(old, mid, self.3.prism.reflection);
         }
         result
     }
@@ -244,6 +252,7 @@ pub(crate) struct Clock {
     pub town: bool,
     pub anchor_mode: Pivot,
     pub ripple: bool,
+    pub prism: prism::Options,
     pub glow_mode: Pivot,
     pub return_mode: Pivot,
     pub previous_follow: Option<piney_world::deck_probe::Follow>,
@@ -311,6 +320,9 @@ impl Clock {
     }
 
     pub fn detail(&self, frame: &mut piney_render::Frame) {
+        if self.prism.fine {
+            prism::resolution(frame);
+        }
         if self.original_detail {
             for cmd in &mut frame.cmds {
                 if let piney_render::Cmd::Model(m) = cmd {

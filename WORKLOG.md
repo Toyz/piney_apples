@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-847 entries: audio 67, battle 218, build 82, content 22, decomp 48, disc 10, engine 97, format 25, iop 4, render 188, save 42, script 108, test 335, tooling 115, ui 199, video 21, volumes 170, world 253. 261 entries still have open questions - [listed below](#still-open).
+877 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 126, test 335, tooling 121, ui 207, video 22, volumes 170, world 264. 279 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -859,9 +859,60 @@ The [reference](docs/README.md) says what is true now.
 | 845 | [A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) | 2026-12-28 | battle, script |
 | 846 | [A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) | 2026-12-28 | script, ui |
 | 847 | [A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) | 2026-12-28 | script, ui |
+| 848 | [A look for armour: a mod's model on whoever has the piece on](worklog/0848-a-look-for-armour-a-mod-s-model-on-whoever-has-the-piece-on.md) | 2026-12-28 | render, content, script |
+| 849 | [Orders to the party without the CHAT menu](worklog/0849-orders-to-the-party-without-the-chat-menu.md) | 2026-12-28 | ui, world, tooling |
+| 850 | [Scripts are told what a page of the game's has its cursor on](worklog/0850-scripts-are-told-what-a-page-of-the-game-s-has-its-cursor-on.md) | 2026-12-28 | ui, tooling |
+| 851 | [A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) | 2026-12-28 | world, script, render |
+| 852 | [Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) | 2026-12-28 | battle, script |
+| 853 | [How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) | 2026-12-28 | ui, script, content |
+| 854 | [All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) | 2026-12-28 | world, script, content |
+| 855 | [A mod's own model wears a picture of the disc's](worklog/0855-a-mod-s-own-model-wears-a-picture-of-the-disc-s.md) | 2026-12-28 | render, content |
+| 856 | [Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) | 2026-12-28 | render |
+| 857 | [Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) | 2026-12-28 | script, ui, content |
+| 858 | [Where a mod's ground may be left, and a bridge over the end of a floor](worklog/0858-where-a-mod-s-ground-may-be-left-and-a-bridge-over-the-end.md) | 2026-12-28 | world, script |
+| 859 | [Player characters who walk a town of a mod's own, and what they have to trade](worklog/0859-player-characters-who-walk-a-town-of-a-mod-s-own-and-what.md) | 2026-12-28 | world, script |
+| 860 | [The fog on a mod's own models is worked out in each pixel](worklog/0860-the-fog-on-a-mod-s-own-models-is-worked-out-in-each-pixel.md) | 2026-12-28 | render |
+| 861 | [A place is told as it is made, and what a mod makes of all of it is seen from everywhere](worklog/0861-a-place-is-told-as-it-is-made-and-what-a-mod-makes-of-all.md) | 2026-12-28 | world, render, script |
+| 862 | [Mods that find each other, call each other and send word to each other](worklog/0862-mods-that-find-each-other-call-each-other-and-send-word-to.md) | 2026-12-28 | script |
+| 863 | [Lamps of a mod's own, and the beam that lights Lia Fail](worklog/0863-lamps-of-a-mod-s-own-and-the-beam-that-lights-lia-fail.md) | 2026-12-28 | world, script |
+| 864 | [A ranch of a mod's own](worklog/0864-a-ranch-of-a-mod-s-own.md) | 2026-12-28 | world, script, save |
+| 865 | [How fast an attack is swung](worklog/0865-how-fast-an-attack-is-swung.md) | 2026-12-28 | battle, script |
+| 866 | [Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) | 2026-12-28 | ui, script |
+| 867 | [Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) | 2026-12-28 | format, save, script |
+| 868 | [The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) | 2026-12-28 | script, ui |
+| 869 | [Lia Fail is a city](worklog/0869-lia-fail-is-a-city.md) | 2026-12-28 | world, script, content, render |
+| 870 | [A flying eye, and what is solid shown](worklog/0870-a-flying-eye-and-what-is-solid-shown.md) | 2026-12-28 | world, tooling, render |
+| 871 | [A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) | 2026-12-28 | world, script, render, ui |
+| 872 | [The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) | 2026-12-28 | content, build |
+| 873 | [A window to see the world and point at it, for making mods](worklog/0873-a-window-to-see-the-world-and-point-at-it-for-making-mods.md) | 2026-12-29 | tooling, ui, engine |
+| 874 | [Movements of a mod's own, made in Blender or another person's](worklog/0874-movements-of-a-mod-s-own-made-in-blender-or-another-person-s.md) | 2026-12-29 | tooling, engine, render |
+| 875 | [The modding guide is a part of the site](worklog/0875-the-modding-guide-is-a-part-of-the-site.md) | 2026-12-29 | tooling |
+| 876 | [The bag drops what the game drops](worklog/0876-the-bag-drops-what-the-game-drops.md) | 2026-12-29 | save |
+| 881 | [The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) | 2026-12-29 | video |
 
 ## Still open
 
+- [881. The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) - how the IPU itself rounds its inverse DCT, and whether it cuts the colour products as said.
+- [873. A window to see the world and point at it, for making mods](worklog/0873-a-window-to-see-the-world-and-point-at-it-for-making-mods.md) - whether what a mod has put there is to be moved by the pointer in the script itself, or whether the line to write is...
+- [872. The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) - how far copyright protects models that an AI agent made to a person's directions; it differs from country to country...
+- [871. A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) - whether a mod wants a map for a field or a dungeon of its own as well.
+- [870. A flying eye, and what is solid shown](worklog/0870-a-flying-eye-and-what-is-solid-shown.md) - whether who makes mods wants round bodies (people, chests, foes) shown as well as faces.
+- [869. Lia Fail is a city](worklog/0869-lia-fail-is-a-city.md) (2 questions) - how the Japanese lines of the city read to a native reader
+- [868. The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) - whether a mod wants the pages behind a target too, the Chaos Gate's above all
+- [867. Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) - whether what a rule saves for itself should have its rows' numbers put right as well.
+- [866. Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) - whether anyone wants a size for the names and life bars over the figures.
+- [865. How fast an attack is swung](worklog/0865-how-fast-an-attack-is-swung.md) - whether anyone wants the arts and the bosses faster as well.
+- [864. A ranch of a mod's own](worklog/0864-a-ranch-of-a-mod-s-own.md) - whether anyone wants the Flag Race on such a ranch, or a mix of kinds that no town of the game has.
+- [863. Lamps of a mod's own, and the beam that lights Lia Fail](worklog/0863-lamps-of-a-mod-s-own-and-the-beam-that-lights-lia-fail.md) - whether a model's own lights (glTF's KHR_lights_punctual) should be read as its lamps, so that they are placed in...
+- [859. Player characters who walk a town of a mod's own, and what they have to trade](worklog/0859-player-characters-who-walk-a-town-of-a-mod-s-own-and-what.md) (2 questions) - whether scripts want lines of their own in the walkers' balloons
+- [857. Root Towns by their names on the Chaos Gate, and tables for the discs of a region](worklog/0857-root-towns-by-their-names-on-the-chaos-gate-and-tables-for.md) - whether the loading card should drop its "Server" as well: that is one word for all of them, and the town's name is on...
+- [856. Light painted at the corners of a mod's own model, and none that falls on it](worklog/0856-light-painted-at-the-corners-of-a-mod-s-own-model-and-none.md) - whether anybody wants a body that bends painted at its corners.
+- [854. All of Lia Fail can be walked, and the way back to it is a mod](worklog/0854-all-of-lia-fail-can-be-walked-and-the-way-back-to-it-is-a.md) (2 questions) - whether a tree's trunk should be in the way: it shares a picture with the leaves, and one walks through both
+- [853. How many of an item one may carry, as a mod says, and a rule told of its settings](worklog/0853-how-many-of-an-item-one-may-carry-as-a-mod-says-and-a-rule.md) - whether players would rather have what is over a limit sent to Elf's Haven than left behind, as the game leaves the...
+- [852. Healing goes by a mod's rules too, and a mod hears of it](worklog/0852-healing-goes-by-a-mod-s-rules-too-and-a-mod-hears-of-it.md) - whether a rule wants to decide over a single healing before it lands, as it does over all of a kind.
+- [851. A thing of a mod's own is solid as its model says: floors, stairs and walls](worklog/0851-a-thing-of-a-mod-s-own-is-solid-as-its-model-says-floors.md) - whether a mod wants more than 32 triangles felt at once.
+- [850. Scripts are told what a page of the game's has its cursor on](worklog/0850-scripts-are-told-what-a-page-of-the-game-s-has-its-cursor-on.md) - whether scripts want the desktop's own pages told and moved the same way: the mailer's letter, the News' article.
+- [849. Orders to the party without the CHAT menu](worklog/0849-orders-to-the-party-without-the-chat-menu.md) - whether players want the orders the menus do not offer, any of them for one member and a skill for everyone, on the...
 - [847. A mod's menus, rows and lines on the desktop](worklog/0847-a-mod-s-menus-rows-and-lines-on-the-desktop.md) - whether anybody wants a shop on the desktop, which has none of the game's to go by.
 - [846. A mod's drawings on the desktop and the title](worklog/0846-a-mod-s-drawings-on-the-desktop-and-the-title.md) - whether scripts want to move or hide parts of the desktop's own pages, as they can those of The World's display.
 - [845. A hook for a blow that lands, and how much harm is done as a rule has it](worklog/0845-a-hook-for-a-blow-that-lands-and-how-much-harm-is-done-as-a.md) - whether a player wants to decide over a single blow before it lands, as for a critical hit of a mod's own, which this...
@@ -871,9 +922,7 @@ The [reference](docs/README.md) says what is true now.
 - [841. A mod begun for its maker, and the names for an editor](worklog/0841-a-mod-begun-for-its-maker-and-the-names-for-an-editor.md) (2 questions) - whether anybody writes Rhai in an editor that could read such names
 - [840. A mod's scripts read again while the game runs](worklog/0840-a-mod-s-scripts-read-again-while-the-game-runs.md) - whether anybody wants pictures, sounds or tables read again as well
 - [839. What the game has standing in a field: told to a mod, cleared away with its walls](worklog/0839-what-the-game-has-standing-in-a-field-told-to-a-mod-cleared.md) - whether players want a town's or a dungeon's walls cleared too, for which each would need a floor of its own
-- [837. A weapon of a mod's own, whole: its row, its skill, its numbers and its look](worklog/0837-a-weapon-of-a-mod-s-own-whole-its-row-its-skill-its-numbers.md) - whether players want the same for armour, which the game never shows on anyone
 - [836. Black wedges in our pictures were the CPU driver's fog, and VU1's edge rule run](worklog/0836-black-wedges-in-our-pictures-were-the-cpu-driver-s-fog-and.md) - why the floor of Macha's arena still speckles between the two renderers under a spell's light (3,436 pixels of one...
-- [835. Things of a mod's own standing about: props](worklog/0835-things-of-a-mod-s-own-standing-about-props.md) - whether players want what is solid of a thing to follow its shape, where it is round now
 - [834. A mod's own version of any scene file of the disc](worklog/0834-a-mod-s-own-version-of-any-scene-file-of-the-disc.md) - whether players want the cut scenes' files (STREAM/*.BIN) in a version of their own as well
 - [832. The frame rate cap is what it says](worklog/0832-the-frame-rate-cap-is-what-it-says.md) - what a player on Linux saw whose game ran as without a cap, whatever was set (issue 111)
 - [828. Models made in Blender, and the game's written out for it](worklog/0828-models-made-in-blender-and-the-game-s-written-out-for-it.md) - whether players want a model with proportions of its own, whose joints lie elsewhere than the game's; what the game...
@@ -883,7 +932,6 @@ The [reference](docs/README.md) says what is true now.
 - [824. Voices for the lines that have none](worklog/0824-voices-for-the-lines-that-have-none.md) - how a town sounds with several people's balloons voiced at once, which takes a mod with recordings to hear
 - [823. What a button is shown as, for a mod to say](worklog/0823-what-a-button-is-shown-as-for-a-mod-to-say.md) - whether players want the caps in the look of the game's own buttons rather than a key's
 - [820. What a foe of a mod's own does: its pace, sight, spells and blows](worklog/0820-what-a-foe-of-a-mod-s-own-does-its-pace-sight-spells-and.md) - whether a foe that backs off and is wedged between others should give up after a time on Japan's Vol.
-- [819. The game's shop and trades for a mod, and people who look like the party](worklog/0819-the-game-s-shop-and-trades-for-a-mod-and-people-who-look.md) - whether players want a mod's shop to buy from Kite as well, which the game's Sell page would do
 - [818. Music and sounds a mod plays](worklog/0818-music-and-sounds-a-mod-plays.md) - whether half a second is the right time for a mod's music to come and go in where the game has none, and whether its...
 - [812. A cheat menu that is a mod, and what a mod could not yet do for it](worklog/0812-a-cheat-menu-that-is-a-mod-and-what-a-mod-could-not-yet-do.md) - how the mod's Japanese lines read to a native reader.
 - [808. A mod draws on the screen and moves what the game draws there](worklog/0808-a-mod-draws-on-the-screen-and-moves-what-the-game-draws.md) - what a script costs that draws hundreds of things a frame on a slow machine: not measured

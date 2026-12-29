@@ -121,6 +121,23 @@ fn the_finer_kite_wears_what_the_rule_says() {
     }
 }
 
+/// Somebody of the disc's stands in for Kite with nothing said of pictures: in
+/// the green of his first hours too, whose picture is not his model's own.
+#[test]
+fn a_stand_in_is_drawn_whatever_kite_wears() {
+    for volume in [Volume::Inf, Volume::Qua] {
+        let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
+        let frame = area15::hold_frame(&mut s, 128, 128, 200);
+        let Ok(mut gs) = Kind::Classic.headless(s.env.archive.clone()) else { return };
+        let game = drawn(&mut s, gs.as_mut(), &frame, &[], "kite");
+        let blackrose = Shape::Disc { file: "chb1body".into(), models: vec!["MDL_chb1body".into()] };
+        let models: Models = [("ctu1body".to_string(), Recipe::of(blackrose))].into();
+        gs.set_figures(crate::figures::of(models, true, &s.env.iso, &s.env.archive, s.env.volume));
+        let stand_in = drawn(&mut s, gs.as_mut(), &frame, &[], "stand-in");
+        assert!(apart(&game, &stand_in) > 1000, "{volume:?}: {} pixels apart", apart(&game, &stand_in));
+    }
+}
+
 /// The example mod's hat, on every disc with both renderers: on the heads of
 /// those it names and on nobody else's, on the finer bodies' of the cut scenes
 /// too, and beside a body that is drawn as it was.
@@ -131,7 +148,7 @@ fn a_hat_is_worn_beside_the_body() {
     let hat = |on: &[String]| {
         // From the mod itself: the tests' copy of it is gone by now.
         let own = Path::new(crate::test_mods::EXAMPLES).join("straw-hats/models/straw-hat.glb");
-        let recipe = Recipe { shape: Shape::Own(own), pictures: [].into(), on: on.to_vec() };
+        let recipe = Recipe { on: on.to_vec(), ..Recipe::of(Shape::Own(own.into())) };
         ("straw-hat".to_string(), recipe)
     };
     let worn = &hats.models["straw-hat"].on;
@@ -181,7 +198,7 @@ pub(super) fn back(shapes: Vec<(String, piney_glb::Shape)>, variable: &str) -> F
     };
     let made: HashMap<String, Vec<u8>> = shapes.into_iter().map(glb).collect();
     let names = Arc::new(made.keys().cloned().collect());
-    let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[]).unwrap());
+    let make = move |name: &str| Some(Figure::of(name, &piney_glb::read(&made[name]).unwrap(), &[], &[]).unwrap());
     Figures { names, make: Some(Arc::new(make)), waits: true, ..Figures::default() }
 }
 

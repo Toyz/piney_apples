@@ -1,14 +1,14 @@
 # Steam Deck progress
 
-**December 28, 2026 · US .hack//Infection · 3× render scale**
+**December 29, 2026 · US .hack//Infection · 3× render scale**
 
-[Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
+[Prism test and measurements](prism/README.md) · [Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
 
 The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3× to 1× looked worse and felt about the same. The Stride Control run had **zero missed presentation slots in normal-speed field play**, yet the tester could still see occasional judder. The photo measured Gamescope output. The traces measure the application's submissions. They answer different questions.
 
 ## What we kept
 
-| Current status | What that means in the two Journal launchers |
+| Current status | What that means in the two Prism launchers |
 |---|---|
 | **Shared since Paced** | Toyz’s Modern renderer at 3× by default, original district detail, FIFO, guarded in-between poses and a timed handoff to the display. The game keeps its own simulation rate. |
 | **Shared since Clock** | Camera arcs for matched scenery, steady deadlines through fixed-speed fast-forward and recovery, and interpolation for supported snow. |
@@ -19,7 +19,8 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 | **Shared since Anchor** | Town camera recovery and dungeon glow sampling from Orbit. |
 | **Shared in Ripple** | Both launchers sample foot dust and overhead status sprites. |
 | **Shared in Journal** | Both retain Ripple's canal motion, chest shadow pairing and portal sparks for comparison. |
-| **Experiment** | PlayJournal captures dialogue and bubbles. PlayControl uses the same upstream revision and rendering without history. |
+| **Shared in Prism** | Both include Journal history, Start + Select with fallback controls, field effect counters and verified ZIP packaging when available. |
+| **Experiment** | PlayPrism tests coordinated bubble motion, row 94 sparks and two independent water changes. PlayControl keeps Journal visuals. |
 
 “Shared” applies to the current Deck comparison kit. Older shortcuts preserve earlier choices. A regular upstream launch does not enable these experiments.
 
@@ -45,6 +46,14 @@ The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3×
 | Dec 26 | [Anchor](anchor/README.md) | Dust stopped flickering and overhead conditions looked aligned. Ten skills were recorded under the menu context. | Keep dust and buff sampling. Include menu-labelled skill playback in the summary. |
 | Dec 26 | [Ripple](ripple/README.md) | All 20 marker windows had zero missed normal-speed field slots. The final three turns involved sharp camera contact changes. | Compare water, chest shadows and portal sparks on Toyz 6e01630. Keep the original collision checks. |
 | Dec 28 | [Journal](journal/README.md) | Ripple Wide field report noted smoother speech bubbles and less visible pop-in. The last dungeon turn still hit a camera distance change. | Keep the same camera guards and test the new history on Toyz 6fc8aeb. |
+| Dec 29 | [Prism](prism/README.md) | Journal history worked and audio resumed. All eight marker windows had zero missed slots. Bubbles still wiggled, water edges shimmered and pickup effects flickered. | Retain the journal in both shortcuts. Test Prism's changes on Toyz b65cc60. |
+
+## Prism roadmap · December 29
+
+1. Recheck Mac Anu on the Deck with Prism and Control. Compare bubble group matches with the observed motion. Verify Start + Select alongside solo taps.
+2. If the water edge still shimmers, compare FineOnly and TimeOnly at the same wall. Inspect depth and coverage if neither helps.
+3. Mark a food pickup, field lights and dungeon turns. Identify any effects outside the tagged paths before expanding interpolation.
+4. Confirm 60 Hz display cadence during traversal and combat. Identify the effect behind three clusters of seven previous-frame repeats in Journal and track area setup stalls separately. See the [reference measurements](prism/README.md).
 
 ## Ripple roadmap · December 26
 

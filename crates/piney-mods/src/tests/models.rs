@@ -22,7 +22,7 @@ fn a_folder_of_models_is_read() {
     let models = of(&f);
     assert_eq!(models.keys().collect::<Vec<_>>(), ["ctu1body", "cw1hsw00+MDL_cw1hsw00"]);
     let shape = Shape::Disc { file: "str0610e".into(), models: vec!["MDL_a".into(), "MDL_b".into()] };
-    assert_eq!(models["ctu1body"], Recipe { shape, pictures: [].into(), on: Vec::new() });
+    assert_eq!(models["ctu1body"], Recipe::of(shape));
     assert_eq!(models["cw1hsw00+MDL_cw1hsw00"].pictures["TEX_a"], Picture::Named("cw1hsw02+TEX_b".into()));
     assert!(all_of(&f.0, false)[0].to_string().ends_with(", models"), "{}", all_of(&f.0, false)[0]);
 }
@@ -43,13 +43,10 @@ fn a_model_made_elsewhere_is_a_shape() {
     let models = of(&f);
     let at = |name: &str| f.0.join("own/models").join(name);
     assert_eq!(models.keys().collect::<Vec<_>>(), ["cbu4body", "ctu1body"]);
-    assert_eq!(
-        models["cbu4body"],
-        Recipe { shape: Shape::Own(at("cbu4body.glb")), pictures: [].into(), on: Vec::new() }
-    );
-    let pictures = [("TEX_a", Picture::Own(at("red.png"))), ("TEX_b", Picture::Named("TEX_c".into()))];
+    assert_eq!(models["cbu4body"], Recipe::of(Shape::Own(at("cbu4body.glb").into())));
+    let pictures = [("TEX_a", Picture::Own(at("red.png").into())), ("TEX_b", Picture::Named("TEX_c".into()))];
     let pictures = pictures.map(|(of, p)| (of.to_string(), p)).into();
-    assert_eq!(models["ctu1body"], Recipe { shape: Shape::Own(at("ctu1body.glb")), pictures, on: Vec::new() });
+    assert_eq!(models["ctu1body"], Recipe { pictures, ..Recipe::of(Shape::Own(at("ctu1body.glb").into())) });
 }
 
 /// One that says what it is worn by stands in nobody's place.
@@ -60,9 +57,9 @@ fn a_hat_is_on_those_it_names() {
         .put("hat/models/straw.glb", "glb")
         .put("hat/models/straw.toml", "file = \"straw.glb\"\non = [\"ctu1body\", \"chb1body\"]\n");
     let models = of(&f);
-    let shape = Shape::Own(f.0.join("hat/models/straw.glb"));
+    let shape = Shape::Own(f.0.join("hat/models/straw.glb").into());
     let on = vec!["ctu1body".to_string(), "chb1body".to_string()];
-    assert_eq!(models, [("straw".to_string(), Recipe { shape, pictures: [].into(), on })].into());
+    assert_eq!(models, [("straw".to_string(), Recipe { on, ..Recipe::of(shape) })].into());
 }
 
 #[test]
@@ -101,9 +98,9 @@ fn the_cut_scenes_models_have_a_switch_each() {
     let asked = |lines: &[&str]| -> Vec<(String, String)> {
         let lines: Vec<_> = lines.iter().map(|l| l.to_string()).collect();
         let mut b = book("cutscene_models", &lines);
-        let hook = Hook::Draw(Draw { stage: Stage::Area });
+        let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
         let of = |a| match a {
-            Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),
+            Action::Look(piney_rules::Look::Model { name, instead: Some(instead) }) => (name, instead),
             a => panic!("{a:?}"),
         };
         let mut asked: Vec<_> = b.hook(Volume::Inf, &hook, &mut SaveData::new()).into_iter().map(of).collect();
@@ -131,9 +128,9 @@ fn the_wooden_swords_are_for_both_hands() {
         return;
     }
     let mut b = book("wooden_swords", &["every_pair on".into()]);
-    let hook = Hook::Draw(Draw { stage: Stage::Area });
+    let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
     let of = |a| match a {
-        Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),
+        Action::Look(piney_rules::Look::Model { name, instead: Some(instead) }) => (name, instead),
         a => panic!("{a:?}"),
     };
     let asked: Vec<_> = b.hook(Volume::Inf, &hook, &mut SaveData::new()).into_iter().map(of).collect();

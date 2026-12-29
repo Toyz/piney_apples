@@ -15,8 +15,11 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::about_some;
 use crate::menus::item::counts_disp;
+use crate::menus::own;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::menus::under;
 use crate::names::Names;
+use crate::room::{self, GAMES, Room};
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::storage;
 use crate::talk::{self, MenuTail};
@@ -25,12 +28,15 @@ use piney_data::save::STORAGE_SLOTS;
 use piney_data::volume::{Region, Volume};
 use piney_desktop::draw::kanji::dec2sjis;
 use piney_desktop::draw::kanji::slots::push_slot;
-use piney_rules::hook::{Shop, ShopListed, Ware};
+use piney_rules::hook::{Carried, Shop, ShopListed, Ware};
 use piney_rules::menu::{Page, Sold};
-use piney_rules::{Action, Hook, HookKind, Json};
+use piney_rules::{Action, Hook, HookKind};
 
-/// `BuyMenu`'s number.
+/// The menus' numbers.
+pub const SELL: i16 = 51;
 pub const BUY: i16 = 52;
+pub const DEPOSIT: i16 = 54;
+pub const WITHDRAW: i16 = 55;
 pub const STOCK: usize = 24;
 pub const SERVERS: usize = 5;
 /// `saveData.spcParam[0].base.gold` (+0x749c): the player's money
@@ -109,7 +115,7 @@ impl MenuTail for Tail {
                 m.wait_count = 0;
                 m.init_cursors();
                 let code = wares(m, x).get(m.lists[i].select.max(0) as usize).map_or(-1, code);
-                item_help(m, x, code);
+                under::item(m, x, Item::from_code(code));
                 None
             }
             Tail::SellCancel => {
@@ -204,18 +210,6 @@ pub fn price(x: &Ctx, cat: i32, id: i32) -> i32 {
     x.texts.items.item(cat, id).map_or(0, |p| p.price)
 }
 
-/// `DispMsg({0x100, name, comment}, 0)` for an item, or an empty one.
-fn item_help(m: &mut MenuCtrl, x: &mut Ctx, code: i32) {
-    let names = x.save.names();
-    if code < 0 {
-        m.msg.disp_msg(0x100, None, [None, None, None], &names);
-        return;
-    }
-    let (cat, id) = split(code);
-    let p = x.texts.items.item(cat, id).cloned().unwrap_or_default();
-    m.msg.disp_msg(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])], &names);
-}
-
 /// `DispMsg({0x100, 0, lines}, 0)`.
 fn help_lines(m: &mut MenuCtrl, x: &Ctx, l: &[Vec<u8>; 3]) {
     let names = x.save.names();
@@ -306,27 +300,23 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let key = x.pushed_key();
             if key == x.save.cancel() {
-                if m.own_page(BUY).is_none() {
-                    let prev = x.target_prev.clone();
-                    x.change_target(prev.as_ref());
-                }
+                m.target_again(x);
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::BuyCancel));
             }
             if key == x.save.ok() && code >= 0 {
                 m.exception_disp = 2;
-                let n = bitem::get_item_num(&x.save.save, 0, cat, id);
-                m.wait_count = if n >= 99 { 0 } else { 1 };
+                m.wait_count = if room::room_for(x, 0, cat, id).left <= 0 { 0 } else { 1 };
                 m.init_cursors();
                 m.proccess += 1;
             }
-            item_help(m, x, code);
+            under::item(m, x, Item::from_code(code));
         }
         2 => {
             let code = at(m.lists[i].select);
             let (cat, id) = split(code);
-            let room = 99 - bitem::get_item_num(&x.save.save, 0, cat, id);
+            let room = room::room_for(x, 0, cat, id).left;
             if room > 0 {
                 count_keys(m, x, room);
             } else {
@@ -389,11 +379,7 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     let order = x.texts.talk.shop.order;
                     bitem::add_item(&mut x.save.save, &order, 0, cat, id, n);
                     crate::items::got(cat, id, n, piney_events::Source::Shop);
-                    if m.own_page(BUY).is_some() {
-                        let mut sold = Json::default();
-                        sold.set(&Sold { cat, id, count: n, price: sum });
-                        crate::menus::own::dealt(m, x, &sold);
-                    }
+                    own::passed(m, x, &Sold { cat, id, count: n, price: sum });
                 }
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -410,6 +396,11 @@ pub fn buy_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let h = x.texts.talk.shop.buy_help[k].clone();
             if k == 2 {
                 open_info(m, x, [Some(&h[0]), None, None]);
+            } else if k == 4 {
+                let (cat, id) = split(at(m.lists[i].select));
+                let most = room::room_for(x, 0, cat, id).most;
+                let h = h.map(|line| room::refusal(&line, most));
+                open_info(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
             } else {
                 open_info(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
             }
@@ -665,8 +656,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.init_cursors();
-                let prev = x.target_prev.clone();
-                x.change_target(prev.as_ref());
+                m.target_again(x);
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::SellCancel));
@@ -679,8 +669,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     m.proccess += 1;
                 }
             }
-            let code = if it.cat >= 0 && it.id >= 0 { it.code() } else { -1 };
-            item_help(m, x, code);
+            under::item(m, x, it);
         }
         2 => {
             let list = items::item_list(&x.texts.items, x.save, 0, i32::from(m.lists[i].page));
@@ -742,6 +731,7 @@ pub fn sell_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     x.save.save.set_i32(GOLD, has);
                     bitem::del_item(&mut x.save.save, 0, cat, id, n);
                     items::sold(cat, id, n, price, has.wrapping_sub(had));
+                    own::passed(m, x, &Sold { cat, id, count: n, price: has.wrapping_sub(had) });
                 }
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -812,6 +802,14 @@ fn other_num(x: &Ctx, h: Haven, cat: i32, id: i32) -> i32 {
     }
 }
 
+/// The room the other side has for more of an item it holds.
+fn other_room(x: &Ctx, h: Haven, cat: i32, id: i32) -> Room {
+    match h {
+        Haven::Store => Room { left: GAMES - storage::count(x, cat, id), most: GAMES },
+        Haven::Withdraw => room::room_for(x, 0, cat, id),
+    }
+}
+
 fn other_slot(x: &mut Ctx, h: Haven) -> bool {
     match h {
         Haven::Store => storage::has_place(x),
@@ -830,9 +828,8 @@ fn grey_full(m: &mut MenuCtrl, x: &mut Ctx, h: Haven, list: &[Item]) {
         if e.cat < 0 || e.id < 0 || e.num <= 0 {
             continue;
         }
-        let n = other_num(x, h, i32::from(e.cat), i32::from(e.id));
-        let full = if n > 0 { n >= 99 } else { !slot };
-        if full {
+        let (cat, id) = (i32::from(e.cat), i32::from(e.id));
+        if other_room(x, h, cat, id).left <= 0 || !slot && other_num(x, h, cat, id) <= 0 {
             m.reverse_head |= 1u32.wrapping_shl((row - dy) as u32);
         }
     }
@@ -887,8 +884,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
             let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.init_cursors();
-                let prev = x.target_prev.clone();
-                x.change_target(prev.as_ref());
+                m.target_again(x);
                 x.req.push(Request::WakeAll);
                 crate::disp::disp(m, x);
                 return talk::breathed(talk::Tail::page(Tail::SellCancel));
@@ -903,7 +899,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                         m.proccess = 10;
                         return Flow::Done;
                     }
-                    if other_num(x, h, cat, id) >= 99 {
+                    if other_room(x, h, cat, id).left <= 0 {
                         m.menu_status = 3;
                         m.wait_count = 3;
                         m.proccess = 10;
@@ -914,13 +910,12 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                     m.proccess += 1;
                 }
             }
-            let code = if it.cat >= 0 && it.id >= 0 { it.code() } else { -1 };
-            item_help(m, x, code);
+            under::item(m, x, it);
         }
         2 => {
             let list = haven_list(m, x, h, false);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            let room = 99 - other_num(x, h, i32::from(it.cat), i32::from(it.id));
+            let room = other_room(x, h, i32::from(it.cat), i32::from(it.id)).left;
             let most = i32::from(it.num).min(room);
             haven_count_keys(m, x, most);
             let key = x.pushed_key();
@@ -985,6 +980,7 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
                             storage::del(x, cat, id, n);
                         }
                     }
+                    own::passed(m, x, &Carried { cat, id, count: n });
                 }
                 m.menu_status = 3;
                 m.proccess += 1;
@@ -1003,7 +999,13 @@ fn haven_menu(m: &mut MenuCtrl, x: &mut Ctx, h: Haven) -> Flow {
         }
         10 if m.menu_status == 0 => {
             let k = i32::from(m.wait_count).clamp(0, help.len() as i32 - 1) as usize;
-            let l = help[k].clone();
+            let mut l = help[k].clone();
+            if h == Haven::Withdraw && k == 3 {
+                let list = haven_list(m, x, h, false);
+                let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
+                let most = other_room(x, h, i32::from(it.cat), i32::from(it.id)).most;
+                l = l.map(|line| room::refusal(&line, most));
+            }
             // Store Items shows two lines alone, the Japanese discs the
             // third of "99 of it there" too.
             let two = h == Haven::Store && (!x.texts.volume.japan() || k == 2);

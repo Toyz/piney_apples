@@ -22,6 +22,7 @@ STATUS = ["solid", "partial", "guess"]
 VOLUMES = ["INF", "MUT", "OUT", "QUA", "INFJ", "MUTJ", "OUTJ", "QUAJ", "all"]
 
 SECTIONS = [
+    ("play", "Playing", "The player's manual: discs, controls, saves, what the port adds, and what to do when something goes wrong."),
     ("disc", "The discs", "File systems, boot, and what sits where on each DVD."),
     ("formats", "File formats", "The containers and record layouts."),
     ("engine", "Engine", "How the game works, subsystem by subsystem."),

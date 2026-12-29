@@ -24,6 +24,7 @@ piney-apples --page NAME         the window on library, database, achievements, 
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N (1-4, or infection-jp, mutation-jp, outbreak-jp, quarantine-jp) played as its row's Play does, waited for
+piney-apples --toolset [N]       the running world of volume N to fly through and point at (toolset.md)
 piney-apples --licenses FILE     what it is built from and each licence, written to FILE
 piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```
@@ -931,11 +932,12 @@ GitHub" opens the repository's new-issue page with the same text in its
 
 ## What a release proves
 
-`release.yml` builds the three files on GitHub's own machines and signs a
-build attestation for each (`actions/attest`): the file's sha256, the
-workflow and the commit it ran on. `gh attestation verify FILE --repo
-Toyz/piney_apples` checks a download against it; 0.1.15 and before have
-none. The signing is in the draft job, which runs nothing but GitHub's own
+`release.yml` makes four files on GitHub's own machines, the program three
+times and the example mods (`.github/mods-zip.sh`: `mods/` without those the
+program brings itself), and signs a build attestation for each
+(`actions/attest`): the file's sha256, the workflow and the commit it ran
+on. `gh attestation verify FILE --repo Toyz/piney_apples` checks a download
+against it; 0.1.15 and before have none. The signing is in the draft job, which runs nothing but GitHub's own
 actions and `gh`. The build job, which runs the dependencies' build
 scripts, can only read the repository.
 

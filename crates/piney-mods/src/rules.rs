@@ -14,6 +14,8 @@ pub(crate) struct Listed {
     cheat: bool,
     on: bool,
     settings: Vec<Set>,
+    /// The functions it has for other rules.
+    offers: Vec<String>,
 }
 
 /// A setting of a rule, and how it is set.
@@ -99,6 +101,7 @@ pub(crate) fn rules(config: &Config) -> Vec<Listed> {
             cheat: m.cheat,
             on: config.is_on(m),
             settings: m.settings.iter().map(set).collect(),
+            offers: r.offers().to_vec(),
         }
     };
     piney_rules::all().into_iter().map(listed).collect()

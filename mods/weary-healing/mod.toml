@@ -1,0 +1,35 @@
+api = 1
+name = "Weary healing"
+version = "1.0"
+author = "piney apples"
+about = "Healing spells that tire: each one the party casts in a field leaves the next one weaker. And what a healing gives over one's HP is not lost."
+
+[[rule]]
+id = "weary_healing"
+name = "Weary healing"
+about = "each healing spell of the party's leaves the next one weaker, until they come to another field"
+script = "weary.lua"
+
+[[rule.setting]]
+name = "step"
+label = "Weaker by"
+help = "for each healing spell, in per cent of what it gives in the game"
+number = { default = 1, from = 1, to = 25, step = 1 }
+
+[[rule.setting]]
+name = "least"
+label = "Never under"
+help = "in per cent of what it gives in the game"
+number = { default = 0, from = 0, to = 90, step = 10 }
+
+[[rule.setting]]
+name = "tell"
+label = "Tell how much is left"
+help = "at the side, with every healing spell"
+switch = true
+
+[[rule]]
+id = "nothing_spilt"
+name = "Nothing spilt"
+about = "what a healing spell or an item gives over one's HP or SP goes to the others of the party"
+script = "spilt.rhai"

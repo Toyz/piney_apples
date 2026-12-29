@@ -14,6 +14,7 @@ use piney_data::vu0::ONE;
 use crate::chara::Char;
 use crate::event::{Event, Events, Who};
 use crate::geom;
+use crate::heal::{self, Origin};
 use crate::param::ty;
 use crate::rand::Rng;
 use crate::rules::BattleCx;
@@ -459,7 +460,11 @@ impl SkillRun {
             let param = if t.skill_like(self.id) == 295 { self.param } else { 0 };
             let creator = self.creator.unwrap_or(usize::MAX);
             if creator != usize::MAX {
+                let so_far = ev.len();
                 skill::recovery(t, scene, creator, tg, self.id, param, ev);
+                let own = skill::is_own(scene, creator, self.stype);
+                let from = if own { Origin::Spell } else { Origin::Item };
+                heal::mark(scene, from, self.id, &mut ev[so_far..]);
             }
         }
         if let Some(c) = self.creator

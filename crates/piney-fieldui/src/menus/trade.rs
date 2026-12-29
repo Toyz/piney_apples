@@ -22,7 +22,9 @@ use crate::menus::about;
 use crate::menus::merchant::{TPC_TRADE_LIST_SW, add_trade_count};
 use crate::menus::system::{extract_menu, push_msg_requests};
 use crate::menus::talk::{Added, SpcGift, SpcItem, add_spc_item, add_spc_item_after, tell_done};
+use crate::menus::under;
 use crate::names::Names;
+use crate::room::{self, Room};
 use crate::spr::{Grid, Spr, font_type, make_num, set_clm, slot_rows};
 use crate::talk::{self, MenuTail, Then};
 use crate::window::{SelectBox, disp_square, disp_square_sb, disp_target, set_type};
@@ -435,18 +437,6 @@ fn help(x: &Ctx, k: i32) -> [Vec<u8>; 3] {
     usize::try_from(k).ok().and_then(|k| x.texts.talk.trade.help.get(k)).cloned().unwrap_or_default()
 }
 
-/// `DispMsg({0x100, name, comment}, 0)` for the item under the cursor, all
-/// lines null when its category or row is negative.
-fn item_help(m: &mut MenuCtrl, x: &Ctx, it: Item) {
-    let names = x.save.names();
-    if it.cat < 0 || it.id < 0 {
-        m.msg.disp_msg(0x100, None, [None, None, None], &names);
-        return;
-    }
-    let p = x.texts.items.item(i32::from(it.cat), i32::from(it.id)).cloned().unwrap_or_default();
-    m.msg.disp_msg(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])], &names);
-}
-
 /// A refusal's window: the dim in, the other tasks asleep, the help's
 /// lines (0x0054f020 and its copies).
 fn refusal(m: &mut MenuCtrl, x: &mut Ctx, lines: [Option<&[u8]>; 3]) {
@@ -625,7 +615,7 @@ fn offer_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) -> F
     if t.own() {
         own_help(m, x, t, slot_at(slots, m.talk.temp[4]))
     } else {
-        item_help(m, x, it)
+        under::item(m, x, it)
     }
     Flow::Done
 }
@@ -644,8 +634,9 @@ fn own_help(m: &mut MenuCtrl, x: &Ctx, t: &Trader, k: i32) {
         })
         .collect();
     if wants.is_empty() {
-        return item_help(m, x, it);
+        return under::item(m, x, it);
     }
+    m.pointed = super::quick::of_item(x, it);
     let name = x.texts.items.item_name(it.cat.into(), it.id.into());
     let names = x.save.names();
     m.msg.disp_msg(0x100, Some(&name), std::array::from_fn(|k| wants.get(k).map(Vec::as_slice)), &names);
@@ -762,7 +753,11 @@ pub fn trade_sub_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
         }
         21 | 31 | 41 => refusal_check(m, x),
         40 => {
-            let h = help(x, i32::from(m.wait_count));
+            let mut h = help(x, i32::from(m.wait_count));
+            if m.wait_count == 5 {
+                let most = room_after(x, &m.talk.drain_item, &m.talk.temp).most;
+                h = h.map(|line| room::refusal(&line, most));
+            }
             if h[2].first().copied().unwrap_or(0) != 0 {
                 refusal(m, x, [Some(&h[0]), Some(&h[1]), Some(&h[2])]);
             } else {
@@ -808,7 +803,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
             }
             offer_more(m, it);
         }
-        item_help(m, x, it);
+        under::item(m, x, it);
         return Flow::Done;
     }
     // The keys from the pad's repeat, OK over cancel.
@@ -843,7 +838,7 @@ fn give_keys(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, bag: &[i16; 40], slots: 
             x.se(SE_OK);
         }
     }
-    item_help(m, x, it);
+    under::item(m, x, it);
     Flow::Done
 }
 
@@ -889,13 +884,22 @@ fn offer_more(m: &mut MenuCtrl, it: Item) -> bool {
     }
 }
 
+/// The room Kite has for what he is given once what he gives is gone.
+fn room_after(x: &Ctx, d: &[i32], n: &[i32]) -> Room {
+    let mut save = x.save.save.clone();
+    for (&code, &count) in d.iter().zip(n).take(4).skip(1).filter(|&(&code, _)| code >= 0) {
+        bitem::del_item(&mut save, 0, code >> 16, code & 0xffff, count);
+    }
+    x.save.rules.room_for(&save, 0, d[0] >> 16, d[0] & 0xffff)
+}
+
 /// TradeSubMenu's `proccess 6` (0x00550674): the trade.
 fn trade(m: &mut MenuCtrl, x: &mut Ctx, t: &Trader, slots: &[i16; 16]) {
     let i = m.cur();
     let (d, n) = (m.talk.drain_item, m.talk.temp);
     let held = |x: &Ctx, c: i32| bitem::get_item_num(&x.save.save, 0, c >> 16, c & 0xffff);
     let (h0, h1, h2, h3) = (held(x, d[0]), held(x, d[1]), held(x, d[2]), held(x, d[3]));
-    if h0.wrapping_add(n[0]) >= 100 {
+    if h0.wrapping_add(n[0]) >= 100 || room_after(x, &d, &n).left < n[0] {
         m.lists[i].index = 0;
         m.wait_count = 5;
         m.proccess = 40;

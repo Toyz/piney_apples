@@ -632,6 +632,9 @@ pub struct Targeting {
     /// button, Kite alive, and asked for nothing: the player can act.
     #[serde(default)]
     pub free: bool,
+    /// Not the game's: the last frame came to the test of CHAT's button, past
+    /// what the events forbid. Kite may be held or down there.
+    pub heeds: bool,
     /// The last step of the game over ([`Ctrl::GameOver`]) once it began:
     /// the task has left its loop.
     pub over: Option<OverStep>,
@@ -869,6 +872,7 @@ impl Targeting {
         let mut out = Out { step: None, pl_attack: input.pl_attack, pause: None };
         self.map_test = false;
         self.free = false;
+        self.heeds = false;
         let over = match self.over {
             Some(s) => Some(s.next(leader.volume)),
             None => (annihilated(&b.party) || b.compulsion_game_over).then_some(OverStep::Close),
@@ -957,6 +961,7 @@ impl Targeting {
             out.step = Some(Ctrl::Open(menu));
             out
         };
+        self.heeds = !input.forbid || input.forbid_chat_except;
         if input.forbid {
             if input.forbid_chat_except && input.chat && host.check_operate(10) {
                 return open(self, out, 3);

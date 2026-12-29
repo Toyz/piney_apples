@@ -35,10 +35,7 @@ impl Combat {
         }
         let body = match Body::read(archive, file, TRALL) {
             Ok(mut b) => {
-                // ccPlayer::ccPlayer's EquipWeapon.
-                if let Some(w) = crate::chara::body::weapon_of(&self.data.t, save, id) {
-                    b.equip_weapon(archive, &w);
-                }
+                b.equip(archive, &self.data.t, save, id);
                 piney_data::keyed::Shared::new(b)
             }
             Err(e) => {
@@ -84,22 +81,6 @@ impl Combat {
     pub fn member_actor_mut(&mut self, id: i32) -> Option<&mut crate::combat::Actor> {
         let w = self.who(id)?;
         self.cast.get_mut(w)
-    }
-
-    /// `ccSPC::ChangeWeapon` on member `id`: the weapon the save's record
-    /// has on its model's hands.
-    pub fn change_member_weapon(&mut self, archive: &Arc<Archive>, save: &piney_data::save::SaveData, id: i32) {
-        let Some(w) = crate::chara::body::weapon_of(&self.data.t, save, id) else { return };
-        if let Some(a) = self.member_actor_mut(id) {
-            let mut b = (*a.ch.body).clone();
-            if b.equip_weapon(archive, &w) {
-                a.ch.body = piney_data::keyed::Shared::new(b);
-                // EquipWeapon's dummies of the new file; the trails kept.
-                if let Some(arms) = a.weapon.as_mut() {
-                    arms.equip(&a.ch.body, w.job);
-                }
-            }
-        }
     }
 
     /// Whether member `id` is on the party's command list.

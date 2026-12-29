@@ -3,7 +3,7 @@ title: PSS movies
 status: partial
 volumes: all
 covers: INF PSS/LOGO_B.PSS, INF PSS/LOGO_C.PSS, INF PSS/LOGO_H.PSS, INF PSS/OPENING.PSS; INF SLUS_202.67:0x00116c68 sceMpegDemuxPssRing, 0x001169e0 _type2id, 0x002f75f8 _strmap, 0x00117ac0 sceMpegGetPicture, 0x00118010 _decodeOrSkipFrame, 0x00113ab0 _decMB0, 0x00116010 _doCSC, 0x00116128 _ch3dmaCSC, 0x00119218 sceIpuInit, 0x0010ad20 ccSystem::SetScreenMode, 0x0010ad40 ccSystem::SetScreenModeMain, 0x00104a60 ccView::GetScreenClip, 0x00179590 ccSetInputVol; INF demo.prg:0x00409df0 ccDecodeMpeg, 0x00409fa0 defMain, 0x00409fe0 readMpeg, 0x0040a2b0 isAudioOK, 0x0040a340 initAll, 0x0040a680 termAll, 0x0040a940 setImageTag, 0x0040ad40 vblankHandler, 0x0040af60 handler_endimage, 0x0040afa0 startDisplay, 0x0040b000 endDisplay, 0x0040b140 pcmCallback, 0x0040b560 strFileOpen, 0x0040cd80 videoDecMain, 0x0040cdf0 decBs0, 0x0040d2c0 audioDecCreate, 0x0040d3e0 audioDecStart, 0x0040d460 audioDecReset, 0x0040d510 audioDecBeginPut, 0x0040d5e0 audioDecEndPut, 0x0040d670 audioDecIsPreset, 0x0040d690 audioDecSendToIOP, 0x0040db60 changeInputVolume; INF SLUS_202.67:0x001159c8 _markOutput, 0x00115370 _outputFrame, 0x00115b80 _dispRefImage, 0x00117888 sceMpegCreate, 0x00117bf8 sceMpegReset; MUT PSS/OPENING2.PSS; OUT PSS/OPENING3.PSS; QUA PSS/OPENING4.PSS
-worklog: 49, 245
+worklog: 49, 245, 881
 ---
 
 # PSS movies
@@ -232,9 +232,9 @@ game's CLAMP register is not set here.
 OFM 0 (RGBA32) and DTE 0 (no dither) (`_doCSC` 0x00116010 writes
 `0x70000000 | mbc`; `_ch3dmaCSC` 0x00116128 likewise), and `sceIpuInit`
 (0x00119218) sends SETTH with both thresholds 0, so alpha is 0x80
-throughout. The IPU's conversion is BT.601 studio range in fixed point
-(the EE User's Manual's IPU chapter, as PCSX2's `yuv2rgb_reference`
-transcribes it):
+throughout. The IPU's conversion is BT.601 studio range in 128ths: each
+number below is BT.601's own, rounded. That the products are cut to half
+levels and their sum rounded is how PCSX2 has the hardware, not measured:
 
 ```
 lum = (0x95  * max(0, Y - 16)) >> 6     1.1640625
@@ -293,17 +293,18 @@ The players are Infection's:
 `crates/piney-mpeg` decodes the video with its own MPEG-2 decoder (what the
 table above uses; field pictures, field and dual-prime prediction and
 concealment vectors are refused), converts with the CSC above and plays as
-described. Its IDCT is integer, in the arithmetic of ffmpeg's "simple" IDCT,
-and passes IEEE 1180-1990 (`idct::tests::ieee1180`).
+described. Its IDCT is ISO/IEC 13818-2's Annex A in 2^20ths, rounded once, when
+a sample is done, and passes IEEE 1180-1990 (`idct::tests::ieee1180`).
 
 Checked (`crates/piney-mpeg/tests/ffmpeg.rs`, against ffmpeg's `mpeg2video`
-as an outside reference): all 3,248 pictures of the four files are ffmpeg's
-`-f rawvideo -pix_fmt yuv420p` output byte for byte, in the same number and
-order. So are the later openings' 2,733, 2,630 and 2,715
-(`later_openings_match_ffmpeg_exactly`). Against ffmpeg with another IEEE 1180 IDCT (`-idct int`) the worst
-picture is 57.96 dB PSNR (OPENING; the logos 67.50 dB and better), drift over
-each group of pictures included; a guess at the size of difference the
-IPU's own IDCT makes, which is not measured. The audio is checked against the set layout read
+as an outside reference, `-f rawvideo -pix_fmt yuv420p`): the 3,248 pictures
+of the four files and the later openings' 2,733, 2,630 and 2,715 are ffmpeg's
+in the same number and order, and differ by the rounding of the two IDCTs
+alone, which adds up over a group of pictures: the worst picture is 61.47 dB
+PSNR (OPENING2; the logos 70.77 dB and better) and no sample is more than 5
+off. Against another of ffmpeg's IDCTs (`-idct int`) the worst is 58.87 dB
+and 6. That is a guess at the size of difference the IPU's own IDCT makes,
+which is not measured. The audio is checked against the set layout read
 independently from the packets.
 
 ## Notes

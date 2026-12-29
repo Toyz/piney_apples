@@ -1,0 +1,28 @@
+api = 1
+name = "Standing orders"
+version = "1.0"
+author = "piney apples"
+about = "The party knows what to do as a fight begins, and looks after its own when somebody is badly hurt: what CHAT does, without the menu."
+
+[[rule]]
+id = "standing_orders"
+name = "Standing orders"
+about = "the party is told what to do as a fight begins, and to heal when one of them is badly hurt"
+script = "orders.lua"
+
+[[rule.setting]]
+name = "begin"
+label = "As a fight begins"
+help = "what everyone with Kite is told"
+choice = [
+    { name = "skills", label = "Use skills" },
+    { name = "attack", label = "Attack" },
+    { name = "magic", label = "Magic" },
+    { name = "none", label = "No skills" },
+]
+
+[[rule.setting]]
+name = "hurt"
+label = "First aid"
+help = "called for once a fight, when somebody has no more of their HP left than this, in per cent; at 0 it never is"
+number = { default = 30, from = 0, to = 90, step = 10 }

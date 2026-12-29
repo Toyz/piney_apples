@@ -185,6 +185,27 @@ pub struct Packet {
     pub piece: Option<Piece>,
     /// Likewise the button it is the sign of, or half of it.
     pub button: Option<Button>,
+    /// Whether a rule has it another size than its picture's.
+    pub resized: bool,
+}
+
+impl Packet {
+    /// Not the game's: drawn `k` times as large about its anchor.
+    pub(crate) fn resize(&mut self, k: f32) {
+        (self.dx, self.sx, self.cx) = shrink(self.anchor.x, k, self.dx, self.sx, self.cx);
+        (self.dy, self.sy, self.cy) = shrink(self.anchor.y, k, self.dy, self.sy, self.cy);
+        self.resized |= k != 1.0;
+    }
+}
+
+/// Not the game's: one axis of a packet at `k` times its size about its
+/// anchor `a`: (position, size, offset), the offset folded into the
+/// position. At `k` 1, or with no anchor, the packet's own.
+pub(crate) fn shrink(a: Option<f32>, k: f32, d: f32, size: f32, c: f32) -> (f32, f32, f32) {
+    match a {
+        Some(a) if k != 1.0 => (a + k * (d + c - a), size * k, 0.0),
+        _ => (d, size, c),
+    }
 }
 
 /// A `ccSprite` (or `ccMenuWindow`, `ccKanji`, `ccFont`) as the menu sets
@@ -309,6 +330,7 @@ impl Spr {
             anchor: self.anchor,
             piece: self.piece,
             button: self.button,
+            resized: false,
         }
     }
 

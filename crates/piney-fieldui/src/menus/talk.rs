@@ -11,6 +11,7 @@ use piney_battle::rules::item as bitem;
 use piney_data::save::by_id;
 use piney_data::tables::fieldui;
 use piney_data::volume::{Region, Volume};
+use piney_desktop::draw::kanji::written::own_line;
 use piney_desktop::eef::from_int;
 
 use crate::Request;
@@ -18,7 +19,9 @@ use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_MOVE, SE_OK};
 use crate::items::{self, Item};
 use crate::menus::about_some;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
+use crate::menus::under;
 use crate::menus::{equip, merchant};
+use crate::room;
 use crate::spr::{make_num, slot_rows};
 use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::SelectBox;
@@ -554,20 +557,27 @@ fn add_member_gold(x: &mut Ctx, sid: i32, v: i32) {
 }
 
 /// `ccMenuCtrl::AddSpcItemSub(spc, cat, id, num)` (gcmn 0x00527d80): the
-/// item into member `sid`'s bag. Past 99 of it, the rest is sold in town
-/// (half price to the member's gold); with the bag full and none of it,
+/// item into member `sid`'s bag. Past 99 of it, or past what a rule lets them
+/// have, the rest is sold in town (half price to the member's gold); with the bag full and none of it,
 /// the cheapest thing carried goes (not the first six healing items, nor
 /// Mia's 14/10), sold in town - or, nothing cheaper, the gift itself.
-fn add_spc_item_sub(x: &mut Ctx, sid: i32, cat: i32, id: i32, num: i32) {
+fn add_spc_item_sub(x: &mut Ctx, sid: i32, cat: i32, id: i32, num: i32, story: bool) {
     let town = x.world.game.area == 0;
     let s1 = price_of(x, cat, id);
     let mut num = num;
     let n = bitem::get_item_num(&x.save.save, sid, cat, id);
-    if n != 0 && n + num >= 100 {
+    let left = if story { room::GAMES - n } else { room::room_for(x, sid, cat, id).left.max(0) };
+    let over = num - left;
+    if over > 0 {
         if town {
-            add_member_gold(x, sid, s1.wrapping_mul(n + num - 99) / 2);
+            add_member_gold(x, sid, s1.wrapping_mul(over) / 2);
         }
-    } else if bitem::get_item_slot(&x.save.save, sid) < 0 && bitem::get_item_num(&x.save.save, sid, cat, id) <= 0 {
+        num -= over;
+        if n == 0 && num == 0 {
+            return;
+        }
+    }
+    if bitem::get_item_slot(&x.save.save, sid) < 0 && bitem::get_item_num(&x.save.save, sid, cat, id) <= 0 {
         let mut s3 = if sid == 1 && cat == 14 && id == 10 { GOLD_MAX } else { s1 };
         let mut s5 = -1i32;
         for k in 0..crate::items::ITEMS {
@@ -615,6 +625,8 @@ pub struct SpcGift {
     pub ido: i32,
     /// 0 put in the bag, 1 worn, 2 used.
     pub ret: i32,
+    /// The events' own, which no rule's limit keeps out.
+    pub story: bool,
 }
 
 /// What `AddSpcItem` did this frame.
@@ -649,7 +661,7 @@ pub fn add_spc_item(m: &mut MenuCtrl, x: &mut Ctx, item: SpcItem, tf: bool) -> A
         }
         return Added::Done(2);
     }
-    let mut g = SpcGift { sid, cat, id, num, cao: -1, ido: -1, ret: 0 };
+    let mut g = SpcGift { sid, cat, id, num, cao: -1, ido: -1, ret: 0, story: !tf };
     if cat < 10 {
         let spc = spc_at(sid);
         let job = i32::from(x.save.save.i16(spc + SPC_JOB));
@@ -698,10 +710,10 @@ pub fn add_spc_item_after(x: &mut Ctx, mut g: SpcGift) -> i32 {
 
 fn add_spc_item_end(x: &mut Ctx, g: SpcGift) -> i32 {
     if g.cat >= 0 && g.id >= 0 {
-        add_spc_item_sub(x, g.sid, g.cat, g.id, g.num);
+        add_spc_item_sub(x, g.sid, g.cat, g.id, g.num, g.story);
     }
     if g.cao >= 0 && g.ido >= 0 {
-        add_spc_item_sub(x, g.sid, g.cao, g.ido, 1);
+        add_spc_item_sub(x, g.sid, g.cao, g.ido, 1, g.story);
     }
     g.ret
 }
@@ -815,17 +827,21 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 m.proccess = 10;
             } else if key == x.save.ok() {
                 m.init_cursors();
-                if it.cat >= 0 {
+                if it.cat >= 0 && member_room(m, x, it) <= 0 {
+                    m.menu_status = 3;
+                    m.proccess = 30;
+                } else if it.cat >= 0 {
                     m.exception_disp = 2;
                     m.wait_count = 1;
                     m.proccess += 1;
                 }
             }
-            item_help(m, x, it);
+            under::item(m, x, it);
         }
         2 => {
             let it = bag_item(m, x, m.lists[i].select);
-            count_keys(m, x, i32::from(it.num));
+            let most = member_room(m, x, it).min(it.num.into());
+            count_keys(m, x, most);
             let key = x.pushed_key();
             if key == x.save.cancel() {
                 m.exception_disp = 1;
@@ -1000,6 +1016,28 @@ pub fn present_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             m.msg.close();
             m.proccess = 10;
         }
+        // Not the game's: the member has all of it a rule lets them have.
+        30 if m.menu_status == 0 => {
+            let volume = x.texts.volume;
+            let full = volume.region().pick("There is no room for more of this.", "これ以上は持てないようだ。");
+            open_info(m, x, &own_line(volume, full));
+            m.proccess += 1;
+        }
+        31 => {
+            if check(m, x) != 0 {
+                m.msg.close();
+                m.wait_count = 0;
+                m.proccess += 1;
+            }
+        }
+        32 => {
+            let w = m.wait_count;
+            m.wait_count += 1;
+            if w >= 8 {
+                m.menu_status = 1;
+                m.proccess = 1;
+            }
+        }
         _ => {}
     }
     Flow::Done
@@ -1035,6 +1073,13 @@ fn asked(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     }
     m.proccess += 2;
     Flow::Done
+}
+
+/// How many of `it` the member given to may be given: a book is read at once
+/// and carried by nobody.
+fn member_room(m: &MenuCtrl, x: &Ctx, it: Item) -> i32 {
+    let (cat, id) = (i32::from(it.cat), i32::from(it.id));
+    if cat == 12 { i32::MAX } else { room::room_for(x, recipient(m, x).1, cat, id).left }
 }
 
 /// The member given to (`cmndTargetPrev`) and its id.
@@ -1199,18 +1244,6 @@ fn present_tail(m: &mut MenuCtrl, t: PresentTail, x: &mut Ctx) -> Option<Cont> {
             None
         }
     }
-}
-
-/// `DispMsg({0x100, name, comment}, 0)` for the item under the cursor, or
-/// an empty one.
-fn item_help(m: &mut MenuCtrl, x: &mut Ctx, it: Item) {
-    let names = x.save.names();
-    if it.cat < 0 || it.id < 0 {
-        m.msg.disp_msg(0x100, None, [None, None, None], &names);
-        return;
-    }
-    let p = x.texts.items.item(i32::from(it.cat), i32::from(it.id)).cloned().unwrap_or_default();
-    m.msg.disp_msg(0x100, Some(&p.name), [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])], &names);
 }
 
 /// `PresentMenuDisp` (gcmn 0x00555020): the Items page (`ItemMenuDisp`),

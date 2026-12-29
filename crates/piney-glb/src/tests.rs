@@ -24,22 +24,25 @@ fn arm() -> Shape {
             vertex([0.4, 1.3, 0.1], [1.0, 0.25], &[(0, 0.75), (1, 0.25)]),
             vertex([0.6, 1.5, 0.0], [0.5, 1.0], &[(1, 1.0)]),
         ],
+        colours: vec![Vec4::ONE, Vec4::new(0.5, 0.25, 0.125, 1.0), Vec4::ZERO],
         triangles: vec![[0, 1, 2], [2, 1, 0]],
     };
-    let hand = Mesh {
+    let mut hand = Mesh {
         name: "hand".into(),
         material: Some(1),
         vertices: [[0.7, 1.6, 0.0], [0.8, 1.6, 0.0], [0.7, 1.7, 0.0]]
             .map(|p| vertex(p, [0.0; 2], &[(1, 1.0)]))
             .to_vec(),
-        triangles: vec![[0, 1, 2]],
+        ..Mesh::default()
     };
+    hand.triangles.push([0, 1, 2]);
     let material = |name: &str, picture, alpha, clamps| Material {
         name: name.into(),
         picture,
         colour: Vec4::new(1.0, 0.5, 0.25, 1.0),
         alpha,
         clamps,
+        unlit: picture.is_none(),
     };
     Shape {
         bones: vec![bone("upper", None, upper), bone("lower", Some(0), lower)],
@@ -62,6 +65,7 @@ fn same(a: &Shape, b: &Shape) {
     }
     for (a, b) in a.meshes.iter().zip(&b.meshes) {
         assert_eq!((&a.name, a.material, &a.triangles), (&b.name, b.material, &b.triangles));
+        assert_eq!(a.colours, b.colours);
         assert_eq!(a.vertices.len(), b.vertices.len());
         for (a, b) in a.vertices.iter().zip(&b.vertices) {
             assert!(a.place.abs_diff_eq(b.place, 1e-5) && a.normal.abs_diff_eq(b.normal, 1e-5), "{a:?} {b:?}");
@@ -82,7 +86,10 @@ fn a_shape_is_written_and_read() {
 
 /// `shape` written, and its JSON as `change` leaves it.
 fn changed(shape: &Shape, change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
-    let bytes = write(shape);
+    changed_file(&write(shape), change)
+}
+
+fn changed_file(bytes: &[u8], change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     let long = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
     let mut gltf = serde_json::from_slice(&bytes[20..20 + long]).unwrap();
     change(&mut gltf);
@@ -138,6 +145,15 @@ fn a_picture_may_be_moved_on_its_material() {
 }
 
 #[test]
+fn a_uv_map_is_there_without_a_picture() {
+    let bare = changed(&arm(), |g| {
+        g["materials"][0]["pbrMetallicRoughness"].as_object_mut().unwrap().remove("baseColorTexture");
+    });
+    let of = |bytes: &[u8]| read(bytes).unwrap().meshes[0].vertices.iter().map(|v| v.st).collect::<Vec<_>>();
+    assert_eq!(of(&bare), of(&write(&arm())));
+}
+
+#[test]
 fn what_is_wrong_is_said() {
     let shape = arm();
     let why = |bytes: &[u8]| read(bytes).unwrap_err().to_string();
@@ -175,6 +191,102 @@ fn a_broken_file_is_a_fault() {
             let mut broken = bytes.clone();
             broken[at] = with;
             let _ = read(&broken);
+        }
+    }
+}
+
+/// The arm waved: the upper bone turns and moves, the lower stays on it, and
+/// is another size in the second movement.
+fn waved(shape: &Shape) -> Vec<Move> {
+    let lower = shape.bones[0].rest.inverse() * shape.bones[1].rest;
+    let at = |i: usize, size: f32| {
+        let upper = shape.bones[0].rest
+            * Mat4::from_rotation_translation(Quat::from_rotation_y(i as f32), Vec3::X * 0.01 * i as f32);
+        vec![upper, upper * lower * Mat4::from_scale(Vec3::splat(size))]
+    };
+    let of = |name: &str, count, size| Move { name: name.into(), frames: (0..count).map(|i| at(i, size)).collect() };
+    vec![of("wave", 9, 1.0), of("grown", 4, 1.5)]
+}
+
+fn as_moved(a: &[Move], b: &[Move]) {
+    assert_eq!(a.len(), b.len());
+    for (a, b) in a.iter().zip(b) {
+        assert_eq!((&a.name, a.frames.len()), (&b.name, b.frames.len()));
+        for (i, (a, b)) in a.frames.iter().zip(&b.frames).enumerate() {
+            assert!(a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.abs_diff_eq(*b, 1e-5)), "{i}: {a:?} {b:?}");
+        }
+    }
+}
+
+#[test]
+fn movements_are_written_and_read() {
+    let shape = arm();
+    let moves = waved(&shape);
+    let bytes = write_moving(&shape, &moves);
+    same(&shape, &read(&bytes).unwrap());
+    let back = read_moves(&bytes).unwrap();
+    assert_eq!(
+        back.bones.iter().map(|b| (b.name.as_str(), b.on)).collect::<Vec<_>>(),
+        [("upper", None), ("lower", Some(0))]
+    );
+    as_moved(&back.all, &moves);
+    // What does not change is one key: the lower bone's size.
+    let long = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let gltf: serde_json::Value = serde_json::from_slice(&bytes[20..20 + long]).unwrap();
+    let channels = |i: usize| gltf["animations"][i]["channels"].as_array().unwrap().len();
+    assert_eq!((channels(0), channels(1)), (2, 3));
+}
+
+/// `write_moving`'s file of the arm waved, its JSON as `change` leaves it.
+fn waved_as(change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    let shape = arm();
+    changed_file(&write_moving(&shape, &waved(&shape)), change)
+}
+
+/// A skeleton by itself, bound to no mesh, moves too, and one that begins later
+/// begins with its first key.
+#[test]
+fn a_skeleton_alone_moves() {
+    let bare = waved_as(|g| {
+        let all = g.as_object_mut().unwrap();
+        all.remove("skins");
+        all.insert("meshes".into(), serde_json::json!([]));
+        // What is left in the scene is the skeleton, over the two bones.
+        g["scenes"][0]["nodes"] = serde_json::json!([4]);
+    });
+    let back = read_moves(&bare).unwrap();
+    let names: Vec<_> = back.bones.iter().map(|b| b.name.as_str()).collect();
+    assert_eq!(names, ["upper", "lower", "Skeleton"]);
+    assert_eq!(back.bones[0].on, Some(2));
+    let shape = arm();
+    let mut moves = waved(&shape);
+    moves.iter_mut().flat_map(|m| &mut m.frames).for_each(|f| f.push(Mat4::IDENTITY));
+    as_moved(&back.all, &moves);
+    assert_eq!(read(&bare).unwrap_err().to_string(), "it has no meshes");
+}
+
+#[test]
+fn a_curve_goes_as_it_says() {
+    let kind = |kind: &str| {
+        let bytes = waved_as(|g| g["animations"][0]["samplers"][0]["interpolation"] = serde_json::json!(kind));
+        read_moves(&bytes)
+    };
+    assert!(kind("STEP").is_ok());
+    // A cubic one has three values to a key.
+    assert_eq!(kind("CUBICSPLINE").unwrap_err().to_string(), "its animation wave: its keys are not in order");
+    assert_eq!(kind("BY FOOT").unwrap_err().to_string(), "its animation wave: it goes from key to key by BY FOOT");
+    let none = waved_as(|g| g["animations"][0]["channels"] = serde_json::json!([]));
+    assert_eq!(read_moves(&none).unwrap_err().to_string(), "its animation wave: it moves nothing");
+}
+
+#[test]
+fn a_broken_movement_is_a_fault() {
+    let bytes = waved_as(|_| {});
+    for at in 0..bytes.len() {
+        for with in [0, 0xff, bytes[at] ^ 1] {
+            let mut broken = bytes.clone();
+            broken[at] = with;
+            let _ = read_moves(&broken);
         }
     }
 }

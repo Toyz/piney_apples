@@ -6371,6 +6371,9 @@ mod dressing;
 /// A generated field's gimmicks (`WORLD_MAN::EntryGimmick`).
 mod field_gims;
 
+/// How much of an item anyone can carry.
+mod carrying;
+
 /// The chat balloons: Mac Anu's walking players.
 mod chat;
 
@@ -6402,10 +6405,12 @@ mod side_events;
 mod play_time;
 
 /// Back in a town from a field: faces, kit and trade lists.
+mod town_maps;
 mod town_return;
 
 /// Issues #16 and #67: members who leave by an event's `pc_act 5`.
 mod party_leave;
+mod party_orders;
 
 /// Issue #66: a PC's fight in an event's show, its hit marks on it.
 mod show_fight;
@@ -6486,6 +6491,7 @@ mod figures;
 /// The blows of a fight told to a rule, and how much harm it has them do.
 mod blows;
 mod happened;
+mod healing;
 
 /// What moves Kite's infection, and the rule that limits it.
 mod infection;
@@ -6509,12 +6515,17 @@ mod own_might;
 /// Foes, skills and equipment a mod has added to the tables.
 mod added_rows;
 mod desk_menus;
+mod fly;
 /// What a foe can do as a rule has it.
 mod foe_habits;
+mod named_rows;
 mod own_menus;
 
+mod own_armour;
 /// People and foes with models nobody else has.
 mod own_models;
+mod own_moves;
+mod own_pages;
 mod own_signs;
 mod own_sounds;
 mod own_statue;
@@ -6598,8 +6609,10 @@ mod npc_list;
 /// Issue #62: every town's Grunty ranch plays the breeder's tune.
 mod ranch_music;
 
+mod ranch;
 /// Kite walked through a town round its walls and people.
 mod town_walk;
+mod walkers;
 
 /// From Mutation on, the Event NPC's Item List (menus 90 and 91).
 mod item_list;
@@ -6661,6 +6674,7 @@ mod wide;
 
 /// A pad log replayed with the game's events listened to and without:
 /// the same run.
+mod lia_fail;
 mod listening;
 
 /// Issue #76: the cures' sound.

@@ -1,0 +1,11 @@
+api = 1
+name = "A word of its own"
+version = "1.0"
+author = "piney apples"
+about = "A keyword that is on no disc, for the Chaos Gate: any address with it is by night. How a mod adds keywords, and items too, by a name."
+
+[[rule]]
+id = "lantern_word"
+name = "A word of its own"
+about = "a mail brings a keyword no disc has, Lantern-Lit, and wherever it leads it is night"
+script = "lantern.lua"

@@ -10,10 +10,11 @@ use piney_data::save::{SaveData, bag, by_id, offset};
 use piney_data::store::{Table, has_tables};
 use piney_rules::bundled::{orb_on_arrival, portals_shown};
 use piney_rules::harm::{Fighter, Side};
+use piney_rules::healing::{Origin, Pool, Share};
 use piney_rules::hook::{
-    AreaKey, Arrived, BlowLanded, Button, Carried, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
-    FightEnded, Foe, FoeMet, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member, MenuAnswered, Object, Page,
-    Place, ScreenDrawn, Seen, Stage, Target, Thing,
+    AreaKey, Arrived, BlowLanded, Button, Carried, Command, DesktopEntered, Draw, DungeonKey, DungeonLeft, FightBegan,
+    FightEnded, Foe, FoeFelled, FoeMet, Healed, ItemSold, ItemUsed, LineSaid, MailRead, Map, MapDrawn, Mark, Member,
+    MenuAnswered, Object, Page, PartyOrder, Place, ScreenDrawn, Seen, SkillPage, SkillUsed, Stage, Target, Thing,
 };
 use piney_rules::menu::{List, Menu};
 use piney_rules::put::{Might, Powers};
@@ -24,15 +25,18 @@ use piney_rules::{Action, Book, Config, Deed, Hook, HookKind, Note, Stat, Volume
 use serde_json::{Value, json};
 
 use super::*;
-use crate::actions::FUNCTIONS;
+use crate::actions::{FUNCTIONS, Noted};
 use crate::questions::{Known, QUESTIONS};
+use crate::script::Call;
 
 mod again;
 mod begun;
 mod cheats;
 mod disc;
 mod files;
+mod lia_fail;
 mod models;
+mod others;
 mod tables;
 mod world;
 
@@ -96,28 +100,39 @@ fn examples() {
         assert_eq!(
             folders,
             [
+                "appraiser",
                 "backwards-gate",
+                "buckler",
                 "cheats",
                 "cutscene-models",
                 "desk-card",
                 "dungeon-log",
                 "foe-health",
+                "good-manners",
                 "guardian",
                 "how-hard",
+                "lantern-word",
                 "last-portal",
+                "lia-fail",
+                "light-bags",
+                "lookout",
                 "map-portals",
                 "orb-keeper",
                 "peddler",
+                "pocket-haven",
                 "scarecrow",
                 "scout",
                 "second-wind",
                 "sharp-edges",
                 "signposts",
                 "small-quest",
+                "standing-orders",
                 "straw-hats",
                 "supplies",
                 "tougher-foes",
+                "town-names",
                 "travel-notes",
+                "weary-healing",
                 "white-devil",
                 "woodcutter",
                 "wooden-swords"
@@ -127,6 +142,15 @@ fn examples() {
             assert!(m.fault.is_none(), "{}: {}", m.folder, m.fault.as_ref().unwrap());
         }
     });
+}
+
+/// The rule set again as `lines` of the settings have it.
+fn set(b: &mut Book, id: &str, lines: &[&str]) {
+    let mut config = Config::none_on();
+    for l in lines {
+        config.apply_line(&format!("rule {id} {l}")).unwrap();
+    }
+    b.configure(&config);
 }
 
 /// A book with rule `id` on and its `lines` given. The examples are there
@@ -147,7 +171,7 @@ fn told(book: &mut Book, hook: &Hook) -> Vec<Action> {
 }
 
 fn entered() -> Hook {
-    Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 })
+    Hook::DesktopEntered(DesktopEntered { first: true, areas: 0, ended: false })
 }
 
 /// A rule's saved state as text.
@@ -278,6 +302,8 @@ fn desk_card_keeps_to_the_bare_desktop() {
         Hook::ScreenDrawn(ScreenDrawn {
             stage,
             page,
+            on: None,
+            whose: None,
             at: None,
             margin: 0,
             scale: 100,
@@ -367,25 +393,54 @@ fn sharp_edges_shares_the_harm_of_both_sides() {
     examples();
     let arrived = Hook::Arrived(Arrived { at: Place::Field { area: AREA }, from: None, hidden: vec![], bag: vec![] });
     let began = Hook::FightBegan(FightBegan { party: Vec::new(), at: None });
-    let set = |b: &mut Book, lines: &[&str]| {
-        let mut config = Config::none_on();
-        for l in lines {
-            config.apply_line(&format!("rule sharp_edges {l}")).unwrap();
-        }
-        b.configure(&config);
-    };
     let shares = |b: &Book| b.shares().map(|s| (s.by, s.on, s.percent)).collect::<Vec<_>>();
     let (us, them, poison) = (Side::Party, Side::Foes, Side::Poison);
     // What is as in the game is not kept.
     let mut b = book("sharp_edges", &["poison off".into()]);
     assert_eq!(told(&mut b, &arrived), []);
     assert_eq!(shares(&b), [(us, them, 200), (them, us, 200), (poison, us, 0)]);
-    set(&mut b, &["on", "foes 50", "party 100"]);
+    set(&mut b, "sharp_edges", &["on", "foes 50", "party 100"]);
     assert_eq!(told(&mut b, &began), []);
     assert_eq!(shares(&b), [(them, us, 50)]);
     // Nor what a rule has said that is off.
-    set(&mut b, &["off"]);
+    set(&mut b, "sharp_edges", &["off"]);
     assert_eq!(shares(&b), []);
+}
+
+/// The party is told what to do as a fight begins, and to heal once in it when
+/// one of them is badly hurt; Kite alone tells nobody.
+#[test]
+fn standing_orders_tell_the_party() {
+    examples();
+    let mut b = book("standing_orders", &["begin magic".into(), "hurt 50".into()]);
+    let mut save = SaveData::new();
+    let mut said = |hook: &Hook| {
+        assert_eq!(b.hook(Volume::Inf, hook, &mut save), []);
+        std::iter::from_fn(|| b.take_order()).collect::<Vec<_>>()
+    };
+    let one =
+        |id| Member { id, name: String::new(), leads: id == 0, can_lead: true, hp: 9, max_hp: 9, sp: 0, max_sp: 0 };
+    let began =
+        |party: &[i32]| Hook::FightBegan(FightBegan { party: party.iter().copied().map(one).collect(), at: None });
+    let blow = |on, left| {
+        let hp = left + 9;
+        Hook::BlowLanded(BlowLanded { by: None, on, poison: false, amount: Some(9), hp, max_hp: 100, at: None })
+    };
+    let order = |order| vec![PartyOrder { to: None, order }];
+    assert_eq!(said(&began(&[0])), []);
+    assert_eq!(said(&blow(Target::Member(0), 10)), []);
+    assert_eq!(said(&began(&[0, 1])), order(Command::Magic));
+    assert_eq!(said(&blow(Target::Member(1), 51)), []);
+    assert_eq!(said(&blow(Target::Member(1), 0)), []);
+    assert_eq!(said(&blow(Target::Foe { boss: false, row: 6, rule: None, who: None }, 5)), []);
+    assert_eq!(said(&blow(Target::Member(1), 50)), order(Command::FirstAid));
+    assert_eq!(said(&blow(Target::Member(0), 10)), [], "once a fight");
+    assert_eq!(said(&began(&[0, 1])), order(Command::Magic));
+    assert_eq!(said(&blow(Target::Member(0), 10)), order(Command::FirstAid));
+    // What waits goes with its rule.
+    assert_eq!(b.hook(Volume::Inf, &began(&[0, 1]), &mut save), []);
+    set(&mut b, "standing_orders", &["off"]);
+    assert_eq!(b.take_order(), None);
 }
 
 /// A foe pays for its blow on one of the party; nobody for a miss, a poison, a
@@ -402,6 +457,88 @@ fn thorns_hurt_the_foe_that_hits() {
     assert_eq!(blow(Some(foe()), Target::Member(0), None), []);
     assert_eq!(blow(None, Target::Member(0), Some(31)), []);
     assert_eq!(blow(Some(Target::Member(0)), foe(), Some(31)), []);
+}
+
+/// Each healing spell of the party's leaves the next one weaker, and no other
+/// skill does; what is left goes from the field to its dungeon, and all of it
+/// is there again in another field.
+#[test]
+fn healing_grows_weary() {
+    examples();
+    let mut b = book("weary_healing", &["step 25".into(), "least 40".into()]);
+    let mut save = SaveData::new();
+    let mut left = |hook: &Hook| {
+        assert_eq!(b.hook(Volume::Inf, hook, &mut save), []);
+        let shares: Vec<_> = b.healing().copied().collect();
+        assert!(shares.len() < 2, "{shares:?}");
+        let notes = b.take_notes();
+        (shares.first().map_or(100, |s| s.percent), notes.first().cloned())
+    };
+    let arrived = |at| Hook::Arrived(Arrived { at, from: None, hidden: vec![], bag: vec![] });
+    let used = |by, heals| {
+        let (skill, page) = (if heals { 150 } else { 178 }, SkillPage::Recovery);
+        Hook::SkillUsed(SkillUsed { by, on: None, skill, page, heals, cost: 10, at: None })
+    };
+    let (kite, mia) = (Target::Member(0), Target::Member(1));
+    let foe = Target::Foe { boss: false, row: 6, rule: None, who: None };
+    let note = |n| Some(Note::Text(format!("Healing spells: {n} %")));
+    assert_eq!(left(&arrived(Place::Field { area: AREA })), (100, None));
+    assert_eq!(left(&used(kite.clone(), true)), (100, None), "the first is as in the game");
+    assert_eq!(left(&used(foe, true)), (100, None));
+    assert_eq!(left(&used(kite.clone(), false)), (100, None));
+    assert_eq!(left(&used(mia, true)), (75, note(75)));
+    assert_eq!(left(&arrived(Place::Floor { area: AREA, dungeon: 0, floor: 1 })), (50, None));
+    assert_eq!(left(&used(kite.clone(), true)), (50, note(50)));
+    assert_eq!(left(&used(kite.clone(), true)), (40, note(40)), "never under what is set");
+    let other = AreaKey { words: [1, 2, 3], ..AREA };
+    assert_eq!(left(&arrived(Place::Field { area: other })), (100, None));
+    assert_eq!(left(&used(kite, true)), (100, None));
+    let share = Share { by: Side::Party, on: Side::Any, from: Some(Origin::Spell), pool: None, percent: 40 };
+    assert_ne!(b.healing().next(), Some(&share), "none is left of what was said before");
+}
+
+/// So much of each thing is carried, by everybody or by Kite alone, from the
+/// moment the rule is on or set otherwise.
+#[test]
+fn bags_are_light() {
+    examples();
+    let mut save = SaveData::new();
+    init(&mut save);
+    let mut b = book("light_bags", &["potions 7".into()]);
+    let mut most = |b: &mut Book, line: Option<&str>| {
+        if let Some(line) = line {
+            let mut config = b.config().clone();
+            config.apply_line(line).unwrap();
+            b.configure(&config);
+        }
+        b.tell_settings(Volume::Inf, &mut save);
+        let of = [(0, 10, 0), (0, 10, 1), (1, 10, 23), (2, 11, 4), (1, 3, 8), (0, 12, 0)];
+        of.map(|(member, cat, id)| b.room_for(&save, member, cat, id).most)
+    };
+    assert_eq!(most(&mut b, None), [20, 7, 5, 10, 20, 99]);
+    assert_eq!(most(&mut b, Some("rule light_bags drinks 3")), [3, 7, 5, 10, 20, 99]);
+    assert_eq!(most(&mut b, Some("rule light_bags party off")), [3, 7, 99, 99, 99, 99]);
+    assert_eq!(most(&mut b, Some("rule light_bags off")), [99; 6]);
+}
+
+/// What a healing gives over the most one can have goes to the others.
+#[test]
+fn nothing_of_a_healing_is_spilt() {
+    examples();
+    let given = |party: &[i32], from, pool, had| {
+        let mut b = book("nothing_spilt", &[]);
+        b.party = party.to_vec();
+        let (by, on, at) = (Some(Target::Member(0)), Target::Member(1), None);
+        let healed = Healed { by, on, from, skill: None, pool, amount: 150, had, most: 200, at };
+        assert_eq!(told(&mut b, &Hook::Healed(healed)), []);
+        b.take_deeds()
+    };
+    let heal = |member, hp, sp| Deed::Heal { member, hp, sp };
+    assert_eq!(given(&[0, 1, 4], Origin::Spell, Pool::Hp, 130), [heal(0, 40, 0), heal(4, 40, 0)]);
+    assert_eq!(given(&[0, 1], Origin::Item, Pool::Sp, 130), [heal(0, 0, 80)]);
+    assert_eq!(given(&[0, 1], Origin::Item, Pool::Hp, 50), []);
+    assert_eq!(given(&[0, 1], Origin::Regeneration, Pool::Hp, 190), []);
+    assert_eq!(given(&[1], Origin::Spell, Pool::Hp, 130), []);
 }
 
 /// A bar for each foe in sight, the nearest last and so on top, and none in a
@@ -425,6 +562,8 @@ fn foe_health_draws_a_bar_over_each_foe() {
         Hook::ScreenDrawn(ScreenDrawn {
             stage: Stage::Area,
             page: None,
+            on: None,
+            whose: None,
             at,
             margin: 0,
             scale: 100,
@@ -513,9 +652,9 @@ fn small_quest_is_played_to_its_end() {
         assert_eq!(b.hook(v, &hook, save), []);
         b.settle(save);
     };
-    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: true, areas: 2 }));
+    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: true, areas: 2, ended: false }));
     assert_eq!(b.mails().count(), 0);
-    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 }));
+    hear(&mut b, &mut save, Hook::DesktopEntered(DesktopEntered { first: false, areas: 3, ended: false }));
     assert!([5, 23, 37].into_iter().all(|w| save.word(w)));
     let mail = b.mails().next().unwrap().1;
     assert_eq!(mail.lines[1..3], ["There is a field called", "#YQuiet Silent Fertile Land#W."]);
@@ -562,7 +701,7 @@ fn both_languages_have_every_function() {
             crate::rhai::compile("t", &Default::default(), "s.rhai", &rhai, &Value::Null),
         ] {
             let this = json!({ "saved": null, "run": null });
-            match said.unwrap().call("arrived", Value::Null, this, known().into()) {
+            match said.unwrap().call(call("arrived", Value::Null, this)) {
                 Ok(_) => assert_eq!(takes, 0, "{name} takes nothing for a value"),
                 Err(why) => assert!(why.contains(&format!("{name}: ")), "{name}: {why}"),
             }
@@ -588,7 +727,7 @@ fn a_script_asks_and_gives() {
                 bag: bag(0), many: item_count(0, 13, 2), core: item_count(0, 15, 3), gold: gold(),
                 orca: [orca.address, orca.stats.max_hp, orca.worn], nobody: character(99) == (),
                 word: word(\"Quiet\"), text: word_text(23), none: word(\"Loud\") == (), held: has_word(5),
-                over: event_over(31),
+                over: event_over(31), time: play_time(),
             };
             give_item(2, 10, 0, 5); give_item(0, 15, 3, 1); take_item(0, 13, 2, 3); take_item(0, 13, 0, 9);
             give_item(0, 15, 9999, 1); give_item(99, 10, 0, 1); give_item(0, 10, 0, -1);
@@ -604,6 +743,7 @@ fn a_script_asks_and_gives() {
     bag::add_item(&mut save, &order, 0, 15, 3, 2);
     save.set_i32(by_id::spc_param(0) + offset::SPC_GOLD, 500);
     save.set_word(5, true);
+    save.set_play_time(90 * 60 + 15);
     save.set_event_flag(31, piney_data::save::EVENT_DONE);
     save.raise(2, Stat::MaxHp, 100);
     save.set_party_member_flag(1 << 2);
@@ -613,7 +753,7 @@ fn a_script_asks_and_gives() {
     let told = json!({
         "bag": [{ "cat": 13, "id": 2, "count": 4 }], "many": 4, "core": 2, "gold": 500,
         "orca": [true, 100, [{ "cat": 1, "id": 0 }]], "nobody": true, "word": 5, "text": "Silent", "none": true,
-        "held": true, "over": true,
+        "held": true, "over": true, "time": 90.25,
     });
     assert_eq!(said, told);
     let has = |save: &SaveData, who, cat, id| bag::get_item_num(save, who, cat, id);
@@ -628,6 +768,8 @@ fn a_script_asks_and_gives() {
 /// Nothing to ask about.
 fn known() -> Known {
     Known {
+        rule: piney_rules::all()[0].manifest(),
+        on: true,
         volume: Volume::Inf,
         save: SaveData::new(),
         party: vec![0, 1],
@@ -637,8 +779,24 @@ fn known() -> Known {
         entrance: None,
         idol: None,
         scenery: Arc::default(),
+        limits: Vec::new(),
         config: Config::none_on(),
+        others: Arc::default(),
+        done: Default::default(),
     }
+}
+
+/// A hook's function `name` called with nothing to ask about.
+fn call(name: &str, given: Value, this: Value) -> Call {
+    Call { name: name.into(), given, this, known: known().into(), answers: false }
+}
+
+/// What a script is told of `place` in Infection's tables.
+fn game_table(place: &str) -> Value {
+    let noted = Noted::default();
+    noted.begin(known().into());
+    let table = QUESTIONS.iter().find(|q| q.name == "game_table").unwrap();
+    table.ask(&noted, vec![json!(place)]).unwrap()
 }
 
 /// Nobody has anything on and no list holds a thing, as in a new game.
@@ -691,7 +849,7 @@ fn the_pages_scripts_work() {
         assert_eq!((music.tune().battle.is_some(), air.air().has_fog()), (does, does), "{at:?}");
     }
     let mut buttons = book("page_buttons", &[]);
-    told(&mut buttons, &Hook::Draw(Draw { stage: Stage::Title }));
+    told(&mut buttons, &Hook::Draw(Draw { stage: Stage::Title, at: None }));
     for used in [Used::Keyboard, Used::Pad] {
         let hands = Hands { used, ..Hands::default() };
         let keys = Button::ALL.map(|b| buttons.sign(b, &hands).is_some_and(|shown| shown.key));
@@ -860,7 +1018,7 @@ fn a_call_that_fails_does_nothing() {
         let before = b.clone();
         for _ in 0..2 {
             assert_eq!(
-                told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 })),
+                told(&mut b, &Hook::DesktopEntered(DesktopEntered { first: false, areas: 3, ended: false })),
                 [],
                 "{id}: {then}"
             );
@@ -901,10 +1059,7 @@ fn a_slip_is_placed() {
         let compile = if ending == "lua" { lua::compile } else { rhai::compile };
         let script = compile("a_slip", &Default::default(), &format!("s.{ending}"), text, &this)
             .map_err(|e| format!("compile: {e}"));
-        script
-            .and_then(|s| s.call("desktop_entered", json!({ "first": true }), this.clone(), known().into()))
-            .err()
-            .unwrap()
+        script.and_then(|s| s.call(call("desktop_entered", json!({ "first": true }), this.clone()))).err().unwrap()
     };
     let e = said("lua", "function desktop_entered(e)\n  local x = e.last.part\nend");
     assert!(e.starts_with("s.lua:2: "), "{e}");

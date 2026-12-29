@@ -1,8 +1,8 @@
 //! Not the game's: a menu of a rule's own (piney-rules' `Action::Menu`,
 //! docs/port/menus.md), someone speaking and then a list in the game's window
-//! with the help below it, or the game's Buy or Trade page with the rule's goods
-//! (docs/port/counters.md), and the rows the rules put under the game's in
-//! PERSONAL and OPTION.
+//! with the help below it, the game's Buy or Trade page with the rule's goods or
+//! another of its counters' as it is (docs/port/counters.md), and the rows the
+//! rules put under the game's in PERSONAL and OPTION.
 
 use std::collections::VecDeque;
 
@@ -13,13 +13,13 @@ use piney_desktop::draw::rows::{self, CELL, GAP, ICON, ROW, SHOWN};
 use piney_desktop::eef::from_int;
 use piney_desktop::event::dtmenu::Listed;
 use piney_rules::hook::MenuAnswered;
-use piney_rules::menu::{Added, Asked, List, Menu, Page, Row};
+use piney_rules::menu::{Added, Asked, Counter, List, Menu, Page, Row};
 use piney_rules::{HookKind, Json};
 
 use crate::Request;
 use crate::ctrl::{Ctx, Draw, Flow, MENU_OPTION, MenuCtrl, SE_BACK, SE_BUZZ, SE_MOVE, SE_OK};
 use crate::disp::send;
-use crate::menus::{shop, trade};
+use crate::menus::{record, shop, trade};
 use crate::spr::Obj;
 use crate::tables::MenuList;
 use crate::window::{SelectBox, disp_scroll_bar, disp_square, disp_square_sb, set_type};
@@ -235,7 +235,11 @@ fn lists(m: &mut MenuCtrl, x: &mut Ctx) {
     let page = match m.own.up.as_ref().map(|up| &up.asked.menu.page) {
         Some(Page::Shop(_)) => Some(shop::BUY),
         Some(Page::Trade(_)) => Some(trade::TRADE),
-        _ => None,
+        Some(Page::Counter(Counter::Sell)) => Some(shop::SELL),
+        Some(Page::Counter(Counter::Deposit)) => Some(shop::DEPOSIT),
+        Some(Page::Counter(Counter::Withdraw)) => Some(shop::WITHDRAW),
+        Some(Page::Counter(Counter::Save)) => Some(record::SAVE),
+        Some(Page::Rows) | None => None,
     };
     if let Some(page) = page {
         if m.still == 0 {
@@ -287,7 +291,17 @@ fn tell(x: &mut Ctx, by: &str, menu: &str, value: &Json) {
     x.save.rules.answer(x.texts.volume, by, answer, &mut x.save.save);
 }
 
-/// Something was bought or traded on the game's page of the rule's.
+/// Something has changed hands on the game's page that is up; a rule whose
+/// page it is is told.
+pub(crate) fn passed(m: &MenuCtrl, x: &mut Ctx, what: &impl serde::Serialize) {
+    if m.own_page(m.menu).is_some() {
+        let mut value = Json::default();
+        value.set(what);
+        dealt(m, x, &value);
+    }
+}
+
+/// The same with the answer as it is told.
 pub(crate) fn dealt(m: &MenuCtrl, x: &mut Ctx, value: &Json) {
     if let Some(up) = &m.own.up {
         tell(x, &up.asked.by, &up.asked.menu.name, value);
@@ -320,6 +334,15 @@ impl MenuCtrl {
         let from = self.lists[self.list_at(page)].prev;
         let menu = &self.own.up.as_ref().filter(|_| MENUS.contains(&from))?.asked.menu;
         (menu.page != Page::Rows).then_some(menu)
+    }
+
+    /// Whom the game's page that closes was opened on is the target again;
+    /// one of a rule's was opened on nobody.
+    pub(crate) fn target_again(&self, x: &mut Ctx) {
+        if self.own_page(self.menu).is_none() {
+            let prev = x.target_prev.clone();
+            x.change_target(prev.as_ref());
+        }
     }
 
     /// A rule's menu asked for, the game having none up.

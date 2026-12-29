@@ -248,6 +248,7 @@ fn draw_model(ctx: &mut Ctx, view: &View, loaded: &Loaded, scene: &Scene, at: Mo
             finer: None,
             shape: None,
             item: None,
+            wears: None,
         }))
     };
     if !opaque.is_empty() {

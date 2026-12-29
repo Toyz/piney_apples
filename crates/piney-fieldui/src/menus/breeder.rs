@@ -8,6 +8,7 @@
 //! steps are in docs/engine/field-ui.md.
 
 use piney_battle::rules::item as bitem;
+use piney_data::save::Growth;
 use piney_data::save::offset::race_record;
 use piney_data::tables::fieldui;
 use piney_data::volume::Volume;
@@ -31,9 +32,6 @@ pub const IMP_ITEM_LIST: usize = 0x0cfc;
 pub const FOODS: std::ops::Range<i32> = 26..42;
 pub const FOOD_CAT: i32 = 15;
 pub const PG_GIFT: i32 = 49;
-/// `saveData.growth[5]` (+0x2194, `GROWTH_PARAM`, 0x18 bytes, by server):
-/// level, size, smell, crooked, cruel, iq, pure ...
-pub const SAVE_GROWTH: usize = 0x2194;
 
 /// gcmn's literal ":" (`@14442`), between a time's numbers.
 pub const COLON: &[u8] = b":";
@@ -137,6 +135,14 @@ pub struct Grunty {
     /// +0x306 `chatFlag`, +0x307 `foodMode`: InuMenu's writes.
     pub chat_flag: u8,
     pub food_mode: u8,
+    /// Not the game's: its record, where that is not the town's in the save.
+    pub own: Option<Growth>,
+}
+
+/// The record the menus show: `growth[at]`, or a rule's ranch's.
+pub(super) fn record(x: &Ctx, at: i32) -> Growth {
+    let own = x.world.grunty.and_then(|g| g.own);
+    own.unwrap_or_else(|| Growth::read(&x.save.save, at))
 }
 
 /// What the pages do after a breath.
@@ -893,8 +899,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         s0.dy = from_int(k * 20 + 52);
         s0.make_packet(k);
     }
-    let server = x.world.game.server.clamp(0, 4) as usize;
-    let g = |k: usize| i32::from(x.save.save.i16(SAVE_GROWTH + 24 * server + 2 * k));
+    let stats = record(x, x.world.game.server).shown().map(i32::from);
     let rows = [52.0, 72.0, 92.0, 112.0, 132.0, 152.0];
     if m.exception_disp == 2 {
         // `foodTbl[food - 26]`: what the food does to the six stats.
@@ -911,7 +916,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
             m.font.set_alpha(a);
             m.font.dx = 434.0;
             m.font.dy = y;
-            make_signed_num(&mut m.font, 3, d.wrapping_mul(i32::from(m.wait_count)).wrapping_add(g(j + 1)));
+            make_signed_num(&mut m.font, 3, d.wrapping_mul(i32::from(m.wait_count)).wrapping_add(stats[j]));
         }
     } else {
         m.font.set_colour(7);
@@ -919,7 +924,7 @@ pub fn breeding_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         for (j, &y) in rows.iter().enumerate() {
             m.font.dx = 434.0;
             m.font.dy = y;
-            make_signed_num(&mut m.font, 3, g(j + 1));
+            make_signed_num(&mut m.font, 3, stats[j]);
         }
     }
     if m.exception_disp != 2 {

@@ -7,6 +7,7 @@
 //! the EE's arithmetic ([`crate::ee`]); `tools/test_world_rs.py` runs the
 //! game's own functions beside it (docs/engine/field-game.md).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use piney_battle::world::CharHit;
@@ -152,9 +153,15 @@ pub fn set_hit_data(volume: Volume, v: [[F; 3]; 3], attr: u32) -> Polygon {
     Polygon { min, att: (attr & 0x1fff_ffff) | class, max, d, vp, nv, dv, dvs }
 }
 
-/// A Hit chunk's triangles: disc data, held by its file and object.
+/// A model's triangles, held by what they are read from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HitPolys(Vec<Polygon>);
+
+impl From<Vec<Polygon>> for HitPolys {
+    fn from(polys: Vec<Polygon>) -> HitPolys {
+        HitPolys(polys)
+    }
+}
 
 impl std::ops::Deref for HitPolys {
     type Target = [Polygon];
@@ -164,21 +171,34 @@ impl std::ops::Deref for HitPolys {
     }
 }
 
-/// Which Hit chunk: its scene file, its object, the volume's arithmetic.
+/// Which triangles, in the volume's arithmetic.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct HitKey {
-    pub volume: Volume,
-    pub file: piney_data::archive::FileKey,
-    pub object: u32,
+pub enum HitKey {
+    /// A Hit chunk's: its scene file, its object.
+    Chunk { volume: Volume, file: piney_data::archive::FileKey, object: u32 },
+    /// Not the game's: those of the model a mod calls so, in percent of its
+    /// size ([`crate::shape`]).
+    Shape { volume: Volume, name: String, size: i32 },
 }
 
 impl Disc for HitPolys {
     type Key = HitKey;
 
     fn build(key: &HitKey, from: &Source<'_>) -> Result<HitPolys> {
-        let file = from.with_archive(&key.file.from, |a| SceneFile::read(a, &key.file.stem))?;
-        let model = HitModel::read(key.volume, &file)?.into_iter().find(|h| h.object == key.object);
-        let model = model.ok_or_else(|| Error::NotFound(format!("{}'s Hit {:#x}", key.file.stem, key.object)))?;
+        let (volume, file, object) = match key {
+            HitKey::Chunk { volume, file, object } => (*volume, file, *object),
+            // A state is loaded where the mod is gone, too: it is not there.
+            HitKey::Shape { volume, name, size } => {
+                let made = crate::shape::polygons(from, *volume, name, *size);
+                return Ok(made.unwrap_or_else(|e| {
+                    tracing::warn!("{e}");
+                    HitPolys(Vec::new())
+                }));
+            }
+        };
+        let read = from.with_archive(&file.from, |a| SceneFile::read(a, &file.stem))?;
+        let model = HitModel::read(volume, &read)?.into_iter().find(|h| h.object == object);
+        let model = model.ok_or_else(|| Error::NotFound(format!("{}'s Hit {object:#x}", file.stem)))?;
         Ok(HitPolys(model.polys.to_vec()))
     }
 }
@@ -236,7 +256,7 @@ impl HitModel {
                 }
                 q += 36 * n as usize;
             }
-            let key = HitKey { volume, file: file.file_key(), object };
+            let key = HitKey::Chunk { volume, file: file.file_key(), object };
             out.push(HitModel {
                 object,
                 parent,
@@ -250,6 +270,28 @@ impl HitModel {
             });
         }
         Ok(out)
+    }
+
+    /// Whether it is a mod's, and not on the disc.
+    fn is_own(&self) -> bool {
+        matches!(self.polys.key(), HitKey::Shape { .. })
+    }
+
+    /// It as one at `at` has it, on whose side of the edges of a map that goes
+    /// round between `bounds` it is.
+    fn beside(&self, at: V4, bounds: Option<[F; 4]>) -> Cow<'_, HitModel> {
+        let mut place = self.rm[3];
+        if let Some([minx, miny, maxx, maxy]) = bounds {
+            for (k, round) in [(0, sub(maxx, minx)), (1, sub(maxy, miny))] {
+                let laps = ee::f(div(sub(place[k], at[k]), round)).round();
+                place[k] = sub(place[k], mul(laps.to_bits(), round));
+            }
+        }
+        if place == self.rm[3] {
+            return Cow::Borrowed(self);
+        }
+        let [x, y, z, _] = self.rm;
+        Cow::Owned(HitModel { rm: [x, y, z, place], ..self.clone() })
     }
 }
 
@@ -269,6 +311,8 @@ pub struct HitResult {
     pub poly: usize,
     pub att: u32,
     pub fnv: V4,
+    /// Not the game's: it is of something of a mod's.
+    pub own: bool,
 }
 
 /// Is the box (`qmin`, `qmax`) clear of (`bmin`, `bmax`)?
@@ -308,6 +352,15 @@ impl Heights {
             Heights::Field { field, laid } => field.height_laid(laid, x, y),
         }
     }
+
+    /// Not the game's: the two triangles of the ground in a cell of the map;
+    /// none where there is nothing but a floor, or it is hidden.
+    pub fn ground_in(&self, [x, y]: [i32; 2]) -> Option<[[[F; 3]; 3]; 2]> {
+        match self {
+            Heights::Flat => None,
+            Heights::Field { field, laid } => field.ground_in(laid, x, y),
+        }
+    }
 }
 
 fn is_zero3(v: &V4) -> bool {
@@ -322,6 +375,9 @@ pub struct Hits {
     pub volume: Volume,
     /// The `ccModelHit` list (`ccModelHitTop`..`Tail`), in its order.
     pub models: Vec<HitModel>,
+    /// Not the game's: what the mods have put here that is solid by its
+    /// shape, apart from the place's own, which a field lists anew each frame.
+    pub own: Vec<HitModel>,
     /// `game.area`: 0 a town, 1 a field, 2 a dungeon.
     pub area: i32,
     /// `WORLD_MAN`'s minx, miny, maxx, maxy (+0x420..+0x42c), when the map
@@ -426,11 +482,15 @@ impl Hits {
         Line { mask, min, max, sp: s, ep: e, dv: normalize(vsub(e, s)) }
     }
 
+    /// The models a query round `at` goes over, in their order.
+    fn asked(&self, at: V4) -> impl Iterator<Item = Cow<'_, HitModel>> {
+        self.models.iter().map(Cow::Borrowed).chain(self.own.iter().map(move |m| m.beside(at, self.bounds)))
+    }
+
     /// `collisionLM` (0x00153f60) over one model.
-    fn collision_lm(&mut self, m: usize, l: &Line, mask_type: i32) {
-        let model = &self.models[m];
+    fn collision_lm(volume: Volume, model: &HitModel, l: &Line, mask_type: i32) -> Vec<HitResult> {
         if rejects(&l.min, &l.max, &model.min, &model.max) {
-            return;
+            return Vec::new();
         }
         let mut found = Vec::new();
         for (j, p) in model.polys.iter().enumerate() {
@@ -451,7 +511,7 @@ impl Hits {
             }
             // sceVu0DivVector: times the reciprocal.
             let tv = vscale(vscale(l.dv, mul(MINUS_ONE, ds)), div(ONE, dn));
-            let dist = sqrtf_on(self.volume, dot(tv, tv));
+            let dist = sqrtf_on(volume, dot(tv, tv));
             let mut hp = vadd(l.sp, tv);
             hp[3] = ONE;
             let mut cp = ee::apply(&model.rm, hp);
@@ -463,12 +523,11 @@ impl Hits {
                 poly: j,
                 att: p.att,
                 fnv: p.nv,
+                own: model.is_own(),
                 ..Default::default()
             });
         }
-        for hr in found {
-            self.record(hr);
-        }
+        found
     }
 
     /// `setNearest` (0x00153ce0): the last of the smallest distances.
@@ -488,10 +547,10 @@ impl Hits {
     /// segment, as (contact point, distance), or None.
     pub fn line(&mut self, sp: V4, ep: V4, mask: u32, mask_type: i32) -> Option<(V4, F)> {
         self.clear();
-        for m in 0..self.models.len() {
-            let l = Self::prepare_line(sp, ep, mask, &self.models[m]);
-            self.collision_lm(m, &l, mask_type);
-        }
+        let on =
+            |m: Cow<HitModel>| Self::collision_lm(self.volume, &m, &Self::prepare_line(sp, ep, mask, &m), mask_type);
+        let found: Vec<HitResult> = self.asked(sp).flat_map(on).collect();
+        found.into_iter().for_each(|hr| self.record(hr));
         if self.num == 0 {
             return None;
         }
@@ -565,7 +624,13 @@ impl Hits {
         let (mut sp, mut ep) = (mp, mp);
         sp[2] = add(sp[2], 0x42d2_0000);
         ep[2] = sub(ep[2], 0x447a_0000);
-        let hit = self.line(sp, ep, mask, 1);
+        let mut hit = self.line(sp, ep, mask, 1);
+        // Not the game's: a mod's floor may go into a field's ground, as a
+        // ramp's foot does. The highest holds there.
+        if self.area == 1 && !self.event_area && hit.is_some() && self.nearest.own {
+            let ground = self.ground_height(mp[0], mp[1]);
+            hit = hit.filter(|(cp, _)| !lt(cp[2], ground));
+        }
         let z = match hit {
             Some((cp, _)) => cp[2],
             None => mp[2],
@@ -583,6 +648,7 @@ impl Hits {
         nearest.dist = 0;
         nearest.poly = usize::MAX;
         nearest.att = self.def_se | 0x2000_0f0f;
+        nearest.own = false;
         self.nearest = nearest;
         self.results.clear();
         self.results.push(nearest);
@@ -605,10 +671,9 @@ impl Hits {
     }
 
     /// `collisionQM` (0x001545e0) over one model.
-    fn collision_qm(&mut self, m: usize, q: &Sphere, mask_type: i32) {
-        let model = &self.models[m];
+    fn collision_qm(volume: Volume, model: &HitModel, q: &Sphere, mask_type: i32) -> Vec<HitResult> {
         if rejects(&q.min, &q.max, &model.min, &model.max) {
-            return;
+            return Vec::new();
         }
         let mut found = Vec::new();
         for (j, p) in model.polys.iter().enumerate() {
@@ -653,7 +718,7 @@ impl Hits {
                     if !le(d2, q.r2) {
                         continue;
                     }
-                    let dd = sqrtf_on(self.volume, d2);
+                    let dd = sqrtf_on(volume, d2);
                     if ev != 0 && !le(dd, dist) {
                         continue;
                     }
@@ -675,7 +740,7 @@ impl Hits {
                             stop = true;
                             break;
                         }
-                        let dd = sqrtf_on(self.volume, d2);
+                        let dd = sqrtf_on(volume, d2);
                         if ev != 0 && !le(dd, dist) {
                             continue;
                         }
@@ -702,11 +767,10 @@ impl Hits {
                 poly: j,
                 att: p.att,
                 fnv: p.nv,
+                own: model.is_own(),
             });
         }
-        for hr in found {
-            self.record(hr);
-        }
+        found
     }
 
     /// `ccHitResultGrouping` (0x001552e0): results with the same face
@@ -768,10 +832,10 @@ impl Hits {
         let mut cp = pos;
         cp[3] = ONE;
         self.clear();
-        for m in 0..self.models.len() {
-            let q = Self::prepare_sphere(cp, r, mask, &self.models[m]);
-            self.collision_qm(m, &q, mask_type);
-        }
+        let on =
+            |m: Cow<HitModel>| Self::collision_qm(self.volume, &m, &Self::prepare_sphere(cp, r, mask, &m), mask_type);
+        let found: Vec<HitResult> = self.asked(cp).flat_map(on).collect();
+        found.into_iter().for_each(|hr| self.record(hr));
         let d = if self.num > 0 {
             self.set_nearest();
             Some(self.nearest.dist)

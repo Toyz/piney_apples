@@ -44,7 +44,7 @@ open:
 | field | |
 | --- | --- |
 | `at` | the place |
-| `pos` | where it stands, `{ x, y }` |
+| `pos` | where it stands, `{ x, y, z }`: `z` is how high |
 | `holds` | `"Chance"`: drawn as it opens, foes of the area's or one time in eight a chest. `{ what = "Foes", rows }` and `{ what = "Thing", row }`: the story's, or a mod's |
 | `left` | how many portals the field or the room has, this one with them. 1 is the last |
 
@@ -89,7 +89,7 @@ answers, in whichever room the player is, with
 | --- | --- |
 | `kind` | `"Gott"`, `"Zeit"` or `"Spring"` |
 | `floor`, `block` | the room it is in, as `dungeon_entered` counts them. A Gott and a Zeit statue are on the last floor |
-| `at` | its place, `{ x, y }` |
+| `at` | its place, `{ x, y, z }` |
 | `turn` | the way it looks, in degrees, 0 along -y and 90 along x: as `put_spot` has it |
 | `opened` | whether it has been opened since the dungeon was entered |
 
@@ -129,7 +129,7 @@ end
 ```
 
 `item_shown` is told of an item the player is about to be shown
-([mods.md](mods.md#what-a-script-can-hear)); `instead(cat, id)` gives another. The window
+([mods.md](mods.md#the-hooks)); `instead(cat, id)` gives another. The window
 shows that one. One the disc does not have changes nothing.
 
 [mods/last-portal](../../mods/last-portal) has a stronger foe come out of a field's last

@@ -160,7 +160,7 @@ the foe as `{ boss, row, rule, who, pos }`:
 | field | |
 | --- | --- |
 | `rule`, `who` | the rule that has made it and what that calls it. Nothing for the game's own |
-| `pos` | where it is, `{ x, y }`, a place for `put_chest` and the others |
+| `pos` | where it is, `{ x, y, z }`, a place for `put_chest` and the others |
 
 A target that is a foe (`operate`, `item_used`, the action button) has `rule` and `who`.
 Every rule hears of every foe, so one looks whether it is its own.

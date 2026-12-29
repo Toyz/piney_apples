@@ -92,7 +92,11 @@ impl EffSprites {
             e.color = c;
         }
         let lamp = crate::deck::glow::watching(s);
-        if lamp || crate::deck::snow::watching(s) {
+        let snow = crate::deck::snow::watching(s);
+        if !lamp && !snow {
+            crate::deck::anchor::ambient(s);
+        }
+        if lamp || snow {
             // Mirror Eff::render's packet and sorting exactly. A culled flake
             // still consumes its place in the source batch.
             let packet = e

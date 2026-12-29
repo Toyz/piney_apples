@@ -81,6 +81,10 @@ pub struct Carry {
     /// scenes elsewhere counted: to come back to it is an arrival too.
     #[serde(default)]
     pub rule_away: bool,
+    /// Not the game's: the place the rules were last told is made, for their
+    /// `PlaceMade` hook; None once it is left.
+    #[serde(default)]
+    pub rule_made: Option<piney_rules::hook::Place>,
     /// Not the game's: the rules' music and sounds that are heard.
     #[serde(default)]
     pub sounds_told: piney_rules::sound::Told,
@@ -256,6 +260,7 @@ impl Carry {
             entry_list: EntryList::default(),
             rule_room: None,
             rule_place: None,
+            rule_made: None,
             rule_away: false,
             sounds_told: Default::default(),
             lead: 0,

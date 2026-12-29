@@ -294,6 +294,7 @@ export class Get extends LoomElement {
 
   update() {
     const r = this.releases.latest;
+    const beta = this.releases.beta;
     const main = {
       windows: [this.plate("windows", true), this.plate("appimage", false)],
       linux: [this.plate("appimage", true), this.plate("windows", false)],
@@ -334,6 +335,7 @@ export class Get extends LoomElement {
           <a href={this.href("tar")} target="_blank" rel="noopener">Linux .tar.gz</a>
           <span class="sep">/</span>
           <a href={`${REPO}#building-from-source`} target="_blank" rel="noopener">Source</a>
+          {beta ? <><span class="sep">/</span><a href={beta.html_url} target="_blank" rel="noopener">Beta {beta.tag_name}</a></> : null}
         </div>
         {this.compact || this.noHeader ? null : (
           <p class="needs">

@@ -2,7 +2,7 @@ import { service } from "@toyz/loom";
 import { Reactive } from "@toyz/loom/store";
 
 export interface Asset { name: string; size: number; browser_download_url: string }
-export interface Release { tag_name: string; name: string; body: string; published_at: string; html_url: string; assets: Asset[] }
+export interface Release { tag_name: string; name: string; body: string; published_at: string; html_url: string; prerelease?: boolean; assets: Asset[] }
 
 const CACHE_KEY = "piney:releases:v1";
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -56,8 +56,16 @@ export class Releases {
       .catch(() => this.list.set([]));
   }
 
+  /** The newest that is finished, or the newest there is. */
   get latest(): Release | undefined {
-    return this.list.value?.[0];
+    const all = this.list.value;
+    return all?.find((r) => !r.prerelease) ?? all?.[0];
+  }
+
+  /** A beta newer than that. */
+  get beta(): Release | undefined {
+    const newest = this.list.value?.[0];
+    return newest?.prerelease && newest !== this.latest ? newest : undefined;
   }
 }
 

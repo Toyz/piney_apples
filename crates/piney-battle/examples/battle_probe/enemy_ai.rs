@@ -35,7 +35,7 @@ pub(crate) enum Req {
     /// A scene with each character's place and each foe's state, the
     /// globals, then one operation by its acting foe.
     Escene {
-        case: Rec<EScene>,
+        case: Box<Rec<EScene>>,
         op: Acting<Op>,
     },
     Eskills {
@@ -92,7 +92,7 @@ pub(crate) enum Op {
 
 pub(crate) fn handle(req: Req, tables: &mut Tables) -> String {
     match req {
-        Req::Escene { case: Rec(case), op } => scene_request(tables, case, op),
+        Req::Escene { case, op } => scene_request(tables, case.0, op),
         Req::Eskills { id, anm } => {
             let mut e = Enemy { ene_id: id, like: id, ..Enemy::default() };
             ai::clear_skill_list(&mut e);

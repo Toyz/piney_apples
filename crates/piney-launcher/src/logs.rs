@@ -18,6 +18,7 @@ pub enum Kind {
     Game,
     Build,
     Launcher,
+    Toolset,
 }
 
 impl Kind {
@@ -26,6 +27,7 @@ impl Kind {
             Kind::Game => "game",
             Kind::Build => "build",
             Kind::Launcher => "launcher",
+            Kind::Toolset => "toolset",
         }
     }
 }

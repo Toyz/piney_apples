@@ -11,13 +11,13 @@ use crate::ctrl::{Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::{self, PLCOL, SKILL_SLOTS};
 use crate::menus::check_operate;
 use crate::menus::system::push_msg_requests;
+use crate::menus::under;
 use crate::skills;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
 use crate::world::CharInfo;
 use piney_data::volume::{Game, Volume};
 use piney_desktop::draw::kanji::slots::push_slot;
-use piney_rules::hook::Row;
 
 /// The help a blocked Data Drain says: Kite's promise (2), or from
 /// `volumeNum` 4 on "Cannot use Data Drain." (3; the test is on every disc,
@@ -121,7 +121,6 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 x.se(SE_OK);
             }
             let sel = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(-1);
-            m.pointed = (sel >= 0).then(|| Row::Skill(sel.into()));
             if cancel {
                 m.drain_status = 3;
                 let prev = m.lists[i].prev;
@@ -149,19 +148,7 @@ pub fn skill_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     return Flow::Done;
                 }
             }
-            let names = x.save.names();
-            match x.texts.items.skill(i32::from(sel)).filter(|_| sel >= 0) {
-                Some(p) => {
-                    let p = p.clone();
-                    m.msg.disp_msg(
-                        0x100,
-                        Some(&p.name),
-                        [Some(&p.help[0]), Some(&p.help[1]), Some(&p.help[2])],
-                        &names,
-                    );
-                }
-                None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
-            }
+            under::skill(m, x, sel);
         }
         2 => {
             if m.menu_status == 0 {

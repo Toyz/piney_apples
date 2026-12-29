@@ -96,6 +96,21 @@ pub enum Piece {
     Chat,
     /// The port's own lines at the side.
     Notes,
+    /// The menu that is up, its list or its page.
+    Page,
+    /// The window at the foot of the screen: a page's help, a question, and
+    /// what someone says.
+    Message,
+}
+
+impl Piece {
+    /// Those that stand in a corner or at an edge of the screen, and keep to it
+    /// as they are drawn smaller or larger. The others are over what they are of,
+    /// or a window that the text in it is written for.
+    pub const SIZED: [Piece; 6] =
+        [Piece::Party, Piece::Target, Piece::Battle, Piece::NewMail, Piece::Gauge, Piece::Map];
+    /// The smallest and the largest of all the rules' together, in per cent.
+    pub const SIZES: [i32; 2] = [25, 300];
 }
 
 /// What the rules want of a frame's screen, put together from their actions.
@@ -105,6 +120,7 @@ pub struct Screen {
     pub over: Vec<Drawing>,
     pub under: Vec<Drawing>,
     pieces: Vec<(Piece, Option<[i32; 2]>)>,
+    sizes: Vec<(Piece, i32)>,
 }
 
 impl Screen {
@@ -129,6 +145,18 @@ impl Screen {
         self.pieces.push((piece, Some(by)));
     }
 
+    /// `piece` so many per cent as large, on top of what others have it.
+    pub fn resize(&mut self, piece: Piece, percent: i32) {
+        self.sizes.push((piece, percent));
+    }
+
+    /// How large `piece` is, 1 as it would be without the rules.
+    pub fn size(&self, piece: Piece) -> f32 {
+        let [least, most] = Piece::SIZES;
+        let of = self.sizes.iter().filter(|p| p.0 == piece && Piece::SIZED.contains(&piece));
+        of.fold(100, |n, &(_, percent)| (n * percent.clamp(least, most) / 100).clamp(least, most)) as f32 / 100.0
+    }
+
     /// How far `piece` is moved, across and down, or None where it is hidden.
     pub fn piece(&self, piece: Piece) -> Option<[f32; 2]> {
         let mut of = self.pieces.iter().filter(|p| p.0 == piece);
@@ -137,7 +165,7 @@ impl Screen {
 
     /// None of the game's own is touched.
     pub fn as_the_game(&self) -> bool {
-        self.pieces.is_empty()
+        self.pieces.is_empty() && self.sizes.is_empty()
     }
 }
 
@@ -156,5 +184,16 @@ mod tests {
         assert_eq!(s.piece(Piece::Map), Some([-8.0, 42.0]));
         assert_eq!(s.piece(Piece::Party), None);
         assert_eq!(s.piece(Piece::Gauge), Some([0.0; 2]));
+    }
+
+    #[test]
+    fn sizes_go_one_on_the_other() {
+        let mut s = Screen::default();
+        s.resize(Piece::Map, 200);
+        s.resize(Piece::Map, 75);
+        s.resize(Piece::Gauge, 1000);
+        s.resize(Piece::Names, 50);
+        assert_eq!([Piece::Map, Piece::Gauge, Piece::Names, Piece::Party].map(|p| s.size(p)), [1.5, 3.0, 1.0, 1.0]);
+        assert!(!s.as_the_game());
     }
 }

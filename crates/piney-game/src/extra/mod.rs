@@ -5,8 +5,8 @@
 //! the quit prompt ([`quit`]), the player's controls ([`hands`]), the port's messages ([`logging`]), animated
 //! shots ([`webp`]), the textures as pictures ([`export`]), the sounds as
 //! recordings ([`sounds`]), the texts and the tables as files ([`texts`],
-//! [`tables`]), a list of what is said ([`lines`]), the models ([`models`]) and
-//! the achievements ([`earned`]).
+//! [`tables`]), a list of what is said ([`lines`]), the models ([`models`]),
+//! the achievements ([`earned`]) and the game for another program ([`stage`]).
 
 pub mod catch_up;
 pub mod console;
@@ -27,6 +27,7 @@ pub mod po;
 pub mod quit;
 pub mod rewind;
 pub mod sounds;
+pub mod stage;
 pub mod states;
 pub mod tables;
 pub mod texts;

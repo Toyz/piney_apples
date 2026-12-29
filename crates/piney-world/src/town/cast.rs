@@ -162,6 +162,7 @@ impl crate::world::cast::Cast for TownCast {
                     food_num: g.grow.food_num,
                     chat_flag: g.chat_flag,
                     food_mode: g.food_mode,
+                    own: g.own.as_ref().map(|own| own.kept),
                 })
             }),
             race: self.race().map(|r| RaceSeen { state: r.state, rank: r.rank, running: r.running, time: r.time }),
@@ -364,32 +365,29 @@ impl TownCast {
         }
         // The grown ones are made before the record starts over, the young
         // one after.
-        let before = world.carry.state.save.clone();
+        let was = grunty::Growth::read(&world.carry.state.save, no);
         let rows = grunty::set_chibi_guso(&mut world.carry.state.save, no);
+        let g = grunty::Growth::read(&world.carry.state.save, no);
         if rows.is_empty() {
             return Ok(());
         }
         let tables = piney_data::keyed::Keyed::made_by(world.volume, |&v| grunty::Tables::of(v))?;
         let mut bodies = grunty::Bodies::load(&world.archive)?;
         let core = world.area.core_mut();
-        for (num, id) in rows.into_iter().enumerate() {
-            let mut pen = grunty::Pen {
-                archive: &world.archive,
-                tables: &tables,
-                bodies: &mut bodies,
-                town_file: &core.file,
-                save: if id < grunty::ROW_YOUNG { &before } else { &world.carry.state.save },
-                town: no,
-            };
-            let g = grunty::set_dog(&mut pen, &mut core.hits, id, num as u32)?;
-            if let Some(g) = g {
-                self.npcs.push(Npc::Grunty(Box::new(g)));
-            }
+        let mut pen = grunty::Pen {
+            archive: &world.archive,
+            tables: &tables,
+            bodies: &mut bodies,
+            ground: grunty::Ground::Town(&core.file),
+            grow: was,
+            town: no,
+        };
+        for g in grunty::set_dogs(&mut pen, &mut core.hits, &rows, [was, g])? {
+            self.npcs.push(Npc::Grunty(Box::new(g)));
         }
         self.npcs.set_grunty_tables(tables);
         // From Mutation on, a grown Grunty in each pen: the race's flags
         // (MUT gcmn 0x0052bf1c).
-        let g = grunty::Growth::read(&world.carry.state.save, no);
         if world.volume.after_inf() && g.level == 4 && g.ty.iter().all(|&t| t != 0) {
             for n in 0..3 {
                 if let Some(f) = race::Flag::new(&world.archive, world.volume, &world.area.core().file, no, n)? {

@@ -17,6 +17,7 @@ use crate::items::{self, ITEMS, Item};
 use crate::menus::check_operate;
 use crate::menus::skill::tab_frame;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::menus::under;
 use crate::names::Names;
 use crate::spr::{Grid, font_type, make_num, slot_rows};
 use crate::storage;
@@ -161,7 +162,6 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             }
             let list = set_item_list_fit(m, x, 0);
             let it = list.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            m.pointed = crate::menus::quick::of_item(x, it);
             let push = x.pad.push.bits();
             if push & 0x10 != 0 && (0..10).contains(&it.cat) {
                 x.se(SE_OK);
@@ -200,20 +200,7 @@ pub fn item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     }
                 }
             }
-            // The item's name and comment.
-            let names = x.save.names();
-            match x.texts.items.item(i32::from(it.cat), i32::from(it.id)).filter(|_| it.cat >= 0 && it.id >= 0) {
-                Some(p) => {
-                    let p = p.clone();
-                    m.msg.disp_msg(
-                        0x100,
-                        Some(&p.name),
-                        [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])],
-                        &names,
-                    );
-                }
-                None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
-            }
+            under::item(m, x, it);
         }
         2 => {
             if m.menu_status == 0 {

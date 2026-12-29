@@ -11,15 +11,16 @@
 
 use crate::Request;
 use crate::ctrl::{After, Cont, Ctx, Draw, Flow, MenuCtrl, SE_BACK, SE_OK};
-use crate::menus::check_operate;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::menus::{check_operate, order};
 use crate::spr::{Obj, slot_rows};
 use piney_desktop::draw::kanji::Kt;
 use piney_desktop::draw::kanji::slots::push_slot;
+use piney_rules::hook::{PartyOrder, Row};
 
 /// Whether the Sprite Ocarina's order shows: in a dungeon, not floors 8 or
 /// 9, not in battle, operation 14 allowed.
-fn ocarina(x: &mut Ctx) -> bool {
+pub(super) fn ocarina(x: &mut Ctx) -> bool {
     let g = x.world.game;
     g.area == 2 && g.dungeon_type != 8 && g.dungeon_type != 9 && g.in_battle == 0 && check_operate(x, 14, 1)
 }
@@ -55,15 +56,6 @@ fn report_changes(m: &MenuCtrl, x: &mut Ctx) {
             || rec(3) != c.chat[3]
         {
             x.req.push(Request::ChangeEquipReport { member: c.handle, n: 0 });
-        }
-    }
-}
-
-/// Every member (slots 1 and 2) gets the order.
-fn order_all(x: &mut Ctx, cmd: i32) {
-    for k in 1..3 {
-        if let Some(c) = &x.world.party[k] {
-            x.req.push(Request::ChatCmd { member: c.handle, cmd });
         }
     }
 }
@@ -224,8 +216,16 @@ fn open(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     Flow::Done
 }
 
+/// The order under the cursor, for every member; none on their own page.
+fn pointed(m: &MenuCtrl, x: &Ctx, town: bool) -> Option<Row> {
+    let page = if town && x.texts.volume.first() { 0 } else { m.list().page };
+    let order = order::listed(town, page, m.list().select)?;
+    Some(Row::Order(PartyOrder { to: None, order }))
+}
+
 fn keys(m: &mut MenuCtrl, x: &mut Ctx, town: bool) -> Flow {
     let i = m.cur();
+    m.pointed = pointed(m, x, town);
     let cancel = x.pushed_cancel();
     let ok = !cancel && x.pushed_ok();
     if cancel {
@@ -239,36 +239,13 @@ fn keys(m: &mut MenuCtrl, x: &mut Ctx, town: bool) -> Flow {
         return Flow::Done;
     }
     x.se(SE_OK);
-    let t = x.texts;
-    let page = if town && t.volume.first() { 0 } else { m.lists[i].page };
-    let sel = m.lists[i].select.max(0) as usize;
-    let piece = |v: &Vec<Vec<u8>>, k: usize| v.get(k).cloned().unwrap_or_default();
-    match (town, page) {
-        (true, 0) => {
-            let cmd = t.town_chat_act.get(sel).copied().unwrap_or(0);
-            order_all(x, cmd);
-            crate::chat_msg::open_player(m, x, piece(&t.chat_str, sel + 16));
-            shut(m, x)
-        }
+    if let Some(Row::Order(o)) = m.pointed {
+        let to = order::members(x);
+        order::give(m, x, o, &to, None);
+        return shut(m, x);
+    }
+    match (town, m.lists[i].page) {
         (true, 1) | (false, 2) => to_member(m, x),
-        (false, 0) => {
-            let cmd = t.bt_chat_act.get(sel).copied().unwrap_or(0);
-            order_all(x, cmd);
-            let mut line = piece(&t.chat_action, 5);
-            line.extend_from_slice(&piece(&t.chat_str, sel));
-            crate::chat_msg::open_player(m, x, line);
-            shut(m, x)
-        }
-        (false, 1) if sel < 4 => {
-            let cmd = t.bt_chat_act.get(8 + sel).copied().unwrap_or(0);
-            order_all(x, cmd);
-            let mut line = piece(&t.chat_action, 5);
-            line.extend_from_slice(&piece(&t.chat_str, sel + 8));
-            line.extend_from_slice(&piece(&t.chat_action, 6));
-            crate::chat_msg::open_player(m, x, line);
-            x.save.save.set_u8(TACTICS, cmd as u8);
-            shut(m, x)
-        }
         _ => Flow::Done,
     }
 }

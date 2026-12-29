@@ -2,8 +2,8 @@
 title: Spots and things of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::scenery (Landmark, near), the action ClearScenery, FieldArea::scenery, FieldArea::clear, piney_rules::put (Site, Thing, Circle), piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
-worklog: 814, 835, 839
+covers: piney_rules::scenery (Landmark, near), the action ClearScenery, FieldArea::scenery, FieldArea::clear, piney_rules::put (Site, Solid, Thing, Lamp, Point, Circle), piney_rules::ground, piney_world::shape, Hits::own, piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
+worklog: 814, 835, 839, 851, 854, 858, 861, 863, 869
 ---
 
 # Spots and things of a mod's own
@@ -33,7 +33,9 @@ end
 ```
 
 `put_spot(spot, place)` may be called at any hook. A place is `{ x, y }` or
-`{ ahead, aside }`, as for a chest.
+`{ ahead, aside }`, as for a chest, on the ground there; or `{ x, y, z }`, held as high as it
+says, over the ground or under it. The places a script is told have a `z` as well: how high
+the one stands who is there.
 
 | field | when left out |
 | --- | --- |
@@ -41,10 +43,11 @@ end
 | `radius` | `0`, none. How near is there: `spot_entered` is told once as the player comes within so much of it, `spot_left` as they go out again. Kite is 160 high and 45 wide in these units |
 | `name` | none. With a name it can be examined: the name and "Investigate" come up as for a chest |
 | `says` | nothing. What is to be read then: a text, or a list of them |
-| `solid` | `0`: everyone goes through it. Else nobody comes nearer to it than this |
-| `model`, `turn`, `size` | nothing. What stands there, [below](#something-that-stands-there) |
+| `solid` | `0`: everyone goes through it. Else nobody comes nearer to it than this; or `"Shape"`, [below](#solid-by-its-shape) |
+| `model`, `turn`, `size`, `unseen` | nothing. What stands there, [below](#something-that-stands-there) |
+| `shines` | nothing. What light it throws, [below](#a-light) |
 
-A spot has at least one of a radius, a name, a model and something solid.
+A spot has at least one of a radius, a name, a model, a light and something solid.
 
 The two hooks are told **to the mod whose spot it is** and to no other: `who`, and `at`,
 the place. Where the player is in it already as it is put there, that counts as coming
@@ -99,15 +102,16 @@ end
 `model` is the name of a shape in the mod's folder `models`, made in Blender or one of
 the game's own ([models.md](models.md#a-thing-that-stands-somewhere)). It is lit and in
 the fog as a person there is, and goes pale as one does where the camera comes close or
-it is far off.
+is more than some 4,000 units from the place it was put at.
 
 | field | when left out |
 | --- | --- |
 | `turn` | to the player as it is put. Where its front looks, in degrees: 0 is down the map, along -y, 90 to the right, along x |
 | `size` | `100`: as large as it was made, in per cent |
+| `unseen` | `false`. It is not drawn, and only `solid` |
+| `far` | `false`. It is seen from everywhere and never pale, as the houses of a town are; what is `solid = "Shape"` is so by itself |
 
-What is `solid` of a spot is round, whatever stands there: for something long
-put a few more in a row, with a `who` and a `solid` and nothing else. Kite's
+A number for `solid` is a ring round the middle, whatever stands there. Kite's
 middle stays another 45 away from it, 72 as he runs. With a name the thing is
 examined as above, from the edge of what is solid of it; without one it only
 stands there. To move it, put it again under the same `who`. It goes at once
@@ -119,6 +123,100 @@ about and look.
 
 `mods/signposts` is the whole of an example: a signpost in every field, with its model,
 turned to the dungeon by `entrance()`, which tells where that is.
+
+## A light
+
+```lua
+put_spot({ who = "lantern", model = "lantern",
+           shines = { colour = { 120, 220, 255 }, reach = 800, up = 170 } }, { x = 900, y = -1400 })
+put_spot({ who = "moon", shines = { colour = { 150, 160, 200 } } }, { x = 0, y = 9600, z = 3600 })
+```
+
+What `shines` lights everyone near, people, foes and Kite, and the mod's own things but
+for what is `Unlit` ([models.md](models.md)): from its side, and less the farther they are
+from it. With a model or without; whoever wants a flicker puts it again on each frame.
+A list of them is a whole street's.
+
+| of `shines` | |
+| --- | --- |
+| `colour` | `{ r, g, b }`, each 0 to 255: how bright it is at the lamp. A town's own daylight is white, 255 of each |
+| `reach` | how far it goes, as `radius` counts. Left out, it goes everywhere in the place and is as bright all over: a sun or a moon, which shines from where it is put |
+| `x`, `y`, `up` | how far from the place the lamp is, and how high over it; 0 left out. With a `model` they are counted as in it, 100 to a metre of Blender's, its front to -y, and turn and grow with it |
+
+**No more than three lights fall on anyone**, as on a PlayStation 2: the game's own first, then
+a mod's in the order they were put, and those for everywhere last. The land has its light
+painted on it, and so have the houses, and this does not reach them; nor is there a shadow of
+it. The light a place has already can be dimmed or coloured with [`air`](air.md).
+
+## Solid by its shape
+
+```lua
+function arrived(e)
+    if e.at.what == "Field" then
+        put_spot({ who = "lookout", model = "lookout", solid = "Shape" }, { ahead = 1200 })
+    end
+end
+```
+
+With `solid = "Shape"` a thing is for everyone what its model is: they walk on its floors,
+go up its stairs and ramps, walk against its walls and in under its roof. The camera stays
+on their side of its walls. So a mod can have a house to go into, a bridge, a terrace over a
+town.
+
+| of the model | |
+| --- | --- |
+| a floor | whatever is no steeper than some 50 degrees and faces up. One stands on the highest that is no more than 105 above one's feet; from an edge one is on the next floor below at once |
+| a step | up to 50 high: what is lower than that is in nobody's way. A stair can be made as it looks |
+| a wall | all that is steeper, from the side it faces. Kite's middle stays 45 from it |
+| a passage | wider than 90, or nobody fits; 140 of height is what the walls are felt in |
+
+Faces count from their front alone, as Blender shows it with Face Orientation: a sheet with
+no back holds nobody who comes from behind. A floor has to be whole, since who stands over
+a gap falls through it. A thousandth of a metre between two boards is one.
+
+The words in a material's name say what a floor is, for the sound of the steps and the dust:
+
+| word | |
+| --- | --- |
+| `Stone`, `Grass`, `Earth`, `Sand`, `Snow`, `Wood` | as the game's own of that kind; `Stone` when nothing is said |
+| `Shade` | who stands there is in the shade |
+| `Rail` | the camera looks past it, as past the towns' railings |
+| `Nothing` | it is seen and not solid: leaves, a flag, a curtain |
+
+`Dark wood Rail.001` says two of them. A recipe ([models.md](models.md)) says the same under
+`[ground]`, by the names of the materials, which for a model of the game's are its pictures':
+
+```toml
+# models/plaza.toml: a part of a town of Quarantine's, for one to walk on
+file = "town06"
+models = ["MDL_sr6flo1"]
+
+[ground]
+"TEX_sr6flo_1" = "Grass"
+```
+
+A place of its own, a terrace in the sky or a whole town, ends somewhere, and who goes on
+from there walks on air. With `fenced = true` in its recipe nobody does: where a floor ends
+and there is no other within 105 above and 1,000 below, a wall stands that nobody sees and
+the camera looks past, 300 high, or as high as the next floor over it: who goes over a bridge
+does not feel the fence of the bank under it. Leave it out for a thing that stands on a town's
+ground or a field's, whose stairs end there too. Where another thing's floor begins at the edge,
+the fence has gaps: `gaps = [{ x = 0, y = -1200, within = 220 }]`, from where the thing is put.
+
+Up to 8,192 triangles can be solid; a mod that shows more has a plainer shape for that,
+`unseen`, in the same place. No more than 32 of them are felt at once, so a rock of a
+thousand tiny faces is a worse wall than one of twenty. One that has to be exactly somewhere,
+a terrace on a town's hill, is put at `{ x, y, z }`.
+
+In a field the higher of the two holds, the thing's floor or the ground: let a stair's foot
+and a house's corners go into it, as a field is nowhere quite level. What is solid stays so
+over the field's edges, in a save state and until the thing goes; who stands on it then is on
+the ground below.
+
+`mods/lookout` is the example, a wooden lookout in every field with a stair to go up and a
+chest on its deck: `position("lookout")` says how high the ground is it stands on.
+`mods/lia-fail` walks on a town the disc has only drawn, or on a city of its own
+([lia-fail.md](lia-fail.md)).
 
 ## What the game has standing in a field
 
@@ -177,6 +275,18 @@ and the canvas puts the figure there once it is made, or nothing. What is solid 
 the hidden one's own body on the list of characters (`ccCharHit`), as wide as it says, so
 that whatever is pushed off a person is pushed off it: Kite, the party, foes, a Grunty
 that is ridden and the people of a town.
+
+What shines is an omni light more in the group the characters are lit by
+(`LightSources`), of the game's own kind (`ccOmniLight`) and its arithmetic: priority 0 as
+the towns' lamps have, or -2 without a reach, under a distant light's -1.
+
+What is solid by its shape is a `HitModel` more, made as the game makes one of a town's Hit
+chunk (`ccSetHitData`), on a list of its own (`Hits::own`), since a field makes the game's
+list anew each frame. Every query goes over both. The world asks for a model's triangles by
+its name (`piney_world::shape::read_by`) and keeps only that name and the size in a save
+state; where the mod is gone when the state is loaded, nothing is solid there and the log
+says so. It is drawn whole at any distance and before who stands on it, on the layer of a
+town's own objects.
 
 A rule of the port's own does the same with `Action::Put` of a `What::Spot`
 ([rules.md](rules.md)).

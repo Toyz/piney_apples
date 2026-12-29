@@ -600,8 +600,12 @@ fn tile(card: &Card, side: f32) -> gpui::Div {
 /// What a mod has beside its rules, a line each.
 fn brings(m: &Mod) -> impl Iterator<Item = &'static str> {
     [
-        (m.textures.is_some(), "Brings textures of its own, drawn while Textures of mods is on (Settings, Display)."),
+        (
+            m.textures.is_some() || !m.pictures.is_empty(),
+            "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).",
+        ),
         (!m.models.is_empty(), "Brings models of its own, drawn while Models of mods is on (Settings, Display)."),
+        (!m.moves.is_empty(), "Brings movements of its own."),
         (m.sounds.is_some(), "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound)."),
         (!m.tables.is_empty(), "Changes numbers of the game's own."),
         (!m.disc.is_empty(), "Brings its own versions of files of the disc."),
@@ -639,7 +643,7 @@ mod tests {
         let name = |w: &Which| w.of().map_or_else(|| manifest(w.rules()[0]).unwrap().name.into(), |m| m.name.clone());
         let (rules, cheats) = (Part::Ports.mods(), Part::Cheats.mods());
         assert!(rules.iter().all(|w| !w.cheats()) && cheats.iter().all(|w| w.cheats()));
-        assert_eq!(rules.last().map(name).as_deref(), Some("Cut scene models"));
+        assert_eq!(rules.last().map(name).as_deref(), Some("Back to Lia Fail"));
         assert_eq!(cheats.first().map(name).as_deref(), Some("Cheats in PERSONAL"));
         assert!(piney_mods::shipped().iter().flat_map(|m| &m.rules).all(|r| !r.on_by_default));
         assert_eq!(rules.len() + cheats.len(), piney_rules::bundled::ALL.len() + piney_mods::shipped().len());

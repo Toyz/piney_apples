@@ -50,6 +50,11 @@ pub(super) fn in_field() -> Option<(Session, i32)> {
 /// alone in a random field of its server, with the flute (no other key
 /// item) and a Grunty grown in pen 1.
 pub(super) fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
+    field_with_party(disc_name, &[])
+}
+
+/// The same with these in his party.
+pub(super) fn field_with_party(disc_name: &str, members: &[i32]) -> Option<(Session, i32)> {
     let iso = crate::check_image(disc_name);
     if !iso.exists() {
         eprintln!("{disc_name}.iso not present; skipped");
@@ -71,11 +76,12 @@ pub(super) fn new_game_in_field(disc_name: &str) -> Option<(Session, i32)> {
     scene.change_scene(SceneTarget::field(1, 0), save);
     scene.change_area(kind::FIELD, 0, save);
     let server = scene.server;
+    let spcs = (!members.is_empty()).then(|| crate::mode::start::party_of(members));
     let mut s = Session::bare(iso, archive, false, None, false);
     s.resume_in(
         state,
         None,
-        crate::session::Resume::World(Box::new(crate::session::InWorld { scene, world_man: Some(wm), spcs: None })),
+        crate::session::Resume::World(Box::new(crate::session::InWorld { scene, world_man: Some(wm), spcs })),
     )
     .unwrap();
     Some((s, server))

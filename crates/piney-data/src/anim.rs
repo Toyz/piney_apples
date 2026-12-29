@@ -8,6 +8,8 @@
 //! ([`Animation::passed_notes`]). The model is `docs/engine/animation.md`;
 //! `tests/anim.rs` holds the port to `tools/anim.py`, checked against the game.
 
+mod write;
+
 use crate::cc::PI;
 use std::collections::HashMap;
 
@@ -20,6 +22,8 @@ use crate::libm;
 use crate::scene::{Anime, Scene};
 use crate::vu0::{self, F, M4, ONE, UNIT, V4, mul_matrix, rot_matrix};
 use crate::{Result, format_err};
+
+pub use write::{Clip, remade, stretched};
 
 /// Time in 1/256 frames, as `ccAnm` counts it (frameNow * 256 + frameCnt).
 pub type Ticks = u32;

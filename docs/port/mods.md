@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869
 ---
 
 # Mods
@@ -15,7 +15,8 @@ rules ([rules.md](rules.md)) on the launcher's Mods page, and work the same way 
 every volume. A mod can also bring
 **textures**, pictures drawn in place of the game's own ([textures.md](textures.md)),
 **models**, made in Blender or taken from the cut scenes, in place of the game's own
-([models.md](models.md)),
+([models.md](models.md)), **movements** for the game's bodies, made there too or somebody
+else's ([moves.md](moves.md)),
 **sounds**, recordings played in place of its music and voices
 ([sounds.md](sounds.md)), **texts**, the game's words in another language
 ([text.md](text.md)), changes to the game's **tables**, the numbers and lists it
@@ -71,35 +72,47 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-two more are in the repository's [mods/](../../mods) folder, to read or to
-copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
+Thirty-three more are in the repository's [mods/](../../mods) folder and, from 0.1.19 on, beside
+each release as `piney-apples-mods-VERSION.zip`, to read or to copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
 the right place, and what is given for it: a mod of several files, whose quests are
 a list in one of them), **Tougher foes** (the game's tables changed, and a rule that
 reads them), **Desk card** (how far Kite has come, drawn on the desktop:
-[screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **How hard** (every foe and
+[screen.md](screen.md#on-the-desktop-and-the-title)), **Foe health** (a bar and numbers drawn over every foe), **Appraiser** (what a weapon or a
+piece of armor would change, beside every list that has some:
+[screen.md](screen.md#beside-a-page-of-the-games)), **How hard** (every foe and
 boss stronger or weaker: [foes.md](foes.md#how-strong-it-is)), **Sharp edges** (more harm done on
-both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Supplies**
+both sides, and a foe hurt by its own blow: [blows.md](blows.md)), **Weary healing** (healing spells that
+each leave the next one weaker, and nothing of a healing lost: [healing.md](healing.md)), **Light bags** (a limit
+on the drinks, the scrolls and the equipment one carries: [carrying.md](carrying.md)), **Standing orders** (the party
+told what to do as a fight begins, and to heal: [orders.md](orders.md)), **Supplies**
 (a shop in PERSONAL: a mod's own menus), **Travel notes** (the areas one has been to, out of
 the START button's menu on the desktop: [menus.md](menus.md#on-the-desktop)), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Guardian** (a foe of its own before a dungeon's
 statue, which stays shut until it falls:
 [encounters.md](encounters.md#what-waits-at-the-statue)), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
-model of their own, who asks riddles: the same page), **Peddler** (a shop and trades of a
+model of their own, who asks riddles: the same page), **Pocket Haven** (Elf's Haven and the
+Recorder's Save in PERSONAL: [counters.md](counters.md#the-games-own-counters)), **Peddler** (a shop and trades of a
 mod's own: [counters.md](counters.md)), **Signposts** (a thing that stands in every field and
-points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **Woodcutter** (trees and rocks of a
+points to the dungeon: [spots.md](spots.md#something-that-stands-there)), **Lookouts** (a wooden
+lookout in every field, whose stair one goes up to a chest: [the same page](spots.md#solid-by-its-shape)), **Woodcutter** (trees and rocks of a
 field cut down with two buttons, for good if one likes, in Rhai:
 [the same page](spots.md#what-the-game-has-standing-in-a-field)), **The White Devil** (three keywords that lead to
 a place of its own, and the mail that tells of it: [areas.md](areas.md)), **Wooden
 swords** (a weapon of a mod's own, with its numbers, its skill and its look:
-[models.md](models.md#a-weapon-with-a-look-of-its-own)), **Straw hats** (a model made in
-Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
-[files.md](files.md)). Two the port brings itself: **Cut scene models**, which draws
-six people as the cut scenes have them, and **Cheats** ([cheats.md](cheats.md)), the
-largest, in two languages.
+[models.md](models.md#a-weapon-with-a-look-of-its-own)), **A word of its own** (a keyword that is on no
+disc: [tables.md](tables.md#a-row-by-a-name)), **Buckler** (a round shield, a piece of armour that
+is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
+Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Good manners** (Kite
+bows, by a movement made in Blender: [moves.md](moves.md)), **Backwards gate** (a file of the disc, by a patch:
+[files.md](files.md)), **Town names** (the Chaos Gate's rows with the towns' own names: the game's
+words changed and no script, [tables.md](tables.md)). Three the port brings itself: **Cut scene models**, which draws
+six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
+gates, built by a mod from its ground to its shops ([lia-fail.md](lia-fail.md)), and **Cheats**
+([cheats.md](cheats.md)), the largest, in two languages.
 
 ## The manifest
 
@@ -111,7 +124,7 @@ of the pen is told.
 | `api` | `1`: what this page describes. A mod for a later one is refused |
 | `name` | the mod's |
 | `id` | what other mods call it: letters, digits, `-` and `_`. Its folder's name if left out |
-| `needs` | the ids of the mods it does not work without, `["words-library"]`. It is loaded after them, and not at all without them |
+| `needs` | the ids of the mods it does not work without, `["words-library"]`, or with the version it wants at the least, `["words-library >= 1.2"]`. It is loaded after them, and not at all without them ([mods-together.md](mods-together.md#needing-another)) |
 | `after` | the ids of those it is loaded after where they are there |
 | `version`, `author`, `about` | shown with its name; may be left out |
 
@@ -120,7 +133,8 @@ A folder `textures` beside it holds the mod's pictures
 ([sounds.md](sounds.md)), a folder `text` its translations
 ([text.md](text.md)), a folder `tables` what it changes in the game's tables
 ([tables.md](tables.md)), a folder `models` models ([models.md](models.md)), a folder
-`disc` files of the disc in the mod's own version ([files.md](files.md)). A file `icon.png` is shown beside its name on the Mods page
+`moves` movements ([moves.md](moves.md)), a folder `disc` files of the disc in the mod's
+own version ([files.md](files.md)). A file `icon.png` is shown beside its name on the Mods page
 ([icons.md](icons.md#the-mods)). A mod has one `[[rule]]` or more, or none if it has
 one of those folders, or scripts for other mods to use:
 
@@ -132,6 +146,7 @@ one of those folders, or scripts for other mods to use:
 | `on` | `false` for a rule that is off until the player switches it on. A mod put into the mods folder is on otherwise |
 | `cheat` | `true` for a rule that makes the game easier than it was made to be: the mod's own view says that it is a cheat. `false` if left out |
 | `carries` | `true` if what it remembers goes on when a save is carried into the next volume |
+| `offers` | the functions of its script that other mods' rules may call, `["price_of"]` ([mods-together.md](mods-together.md#calling-another)) |
 
 A rule may have settings, each a `[[rule.setting]]` under it, with a `name` (one
 word), a `label` and a line of `help` for the page, and one of these:
@@ -168,7 +183,7 @@ first sets it. That is what makes save states, the rewind and replays work with
 a mod: they take what the rule remembers with them.
 
 A script can do nothing but what is on this page. It cannot open a file, run
-another program, use the network, read the clock or throw dice. One that never
+another program, use the network, read the computer's clock or throw dice. One that never
 ends, or fills the memory, is stopped. A call that fails does nothing at all, and
 what the rule remembers stays as it was; why is said once, with the file and the
 line, in the game's console (the key above Tab) and in the log
@@ -242,7 +257,8 @@ end
 
 **Another mod's** files are there too, for a mod that has it among its `needs`:
 `require("@words-library/more")`, `read("@words-library/list.toml")`, by the other's
-`id`. So a mod can be nothing but parts for others.
+`id`. So a mod can be nothing but parts for others. To ask something of another's rule
+while the game runs, see [mods-together.md](mods-together.md).
 
 All of these files are read as the game starts (and see [Trying one out](#trying-one-out)), at most 1 MB each, 16 MB and 1000
 files to a mod. A file or a folder whose name begins with a dot is left alone.
@@ -260,10 +276,12 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | hook | when | `e` |
 | --- | --- | --- |
 | `game_started` | a new game, or a save carried in from the volume before | `carried` |
-| `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate |
+| `settings_changed` | the rule has come on, a game has been begun or loaded with it on, or one of its settings is another than it was last told of: the place for what holds until it is taken back | `first`, false where only a setting has changed |
+| `desktop_entered` | the desktop | `first`: from the title; `areas`, how many times the player has gone to an area by a Chaos Gate; `ended`, whether this volume's story is over |
 | `mail_sent` | the game sent a mail | `mail`, its number; `play`, false when it comes already read |
 | `mail_read` | a mail was read | `mail`; `port`, for a rule's mail `{ rule, key }` |
 | `mail_replied` | a mail was answered | `mail`, `port`; `answer`, 0 or 1 |
+| `place_made` | another town, field or dungeon floor is there and nothing of it has been seen yet, so what a rule puts there now has been there all along. `arrived` comes later, when the party can act | `at` (a place) |
 | `arrived` | the party has come to another town, field or dungeon floor and can act | `at`, `from` (places; `from` is nothing after logging in); `hidden`, the marks the map there leaves out; `bag`, a list of `{ cat, id, count }` |
 | `operate` | the action button on something, before its menu | `target`, `menu` |
 | `dungeon_entered` | a room of a dungeon is set up | `key`, `field`, `floor`, `block`; `breakables`, how many; `fresh`, only on coming in from outside: `story`, `lake`, `statue`, `placed`, a list of `{ handle, thing }` |
@@ -274,6 +292,8 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `fight_began` | the battle mode comes on: a foe is near | `party`, as `chord` has it; `at`, the place |
 | `fight_ended` | it goes off, the foes felled or left behind; not when the party leaves the place in the middle of a fight | `party`, `at` |
 | `blow_landed` | a blow has landed on somebody or missed them, or a poison has taken HP | `by`, whose it was, and `on`, whom it met, as `operate` has its target; `poison`; `amount`, nothing for a miss; `hp`, `max_hp`; `at` ([blows.md](blows.md#a-blow-that-has-landed)) |
+| `skill_used` | someone in a fight begins a skill of their own, an art or a spell: not a plain blow, an item's nor a Data Drain | `by`, whose it is, and `on`, whom it is aimed at, as `operate` has its target; `skill`; `page`, as `skills_listed` has it; `heals`, whether it gives HP back; `cost`, its SP; `at` ([healing.md](healing.md#a-skill-that-is-used)) |
+| `healed` | someone has been given HP or SP, by a spell, an item or a blow of their own | `by`, whose doing it was, and `on`, who got it, as `operate` has its target; `from`, `"Spell"`, `"Item"`, `"Regeneration"`, `"Drain"` or `"Element"`; `skill`, the one it was by; `pool`, `"Hp"` or `"Sp"`; `amount`; `had`, `most`; `at` ([healing.md](healing.md#somebody-has-been-healed)) |
 | `member_fell` | one of the party is down | `member`, 0 for Kite; `by`, the foe whose blow it was, nothing for a poison's or an event's; `party`, `at` |
 | `member_revived` | one of the party who was down is brought back | `member`, `party`, `at` |
 | `foe_met` | a foe has come into a fight: an enemy, a boss, a boss's next form | `foe`, `{ boss, row, rule, who, pos }` ([foes.md](foes.md#how-it-is-told)); `at` |
@@ -297,23 +317,25 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `storage_listed` | a page is up that tells what Elf's Haven keeps, or how many kinds of it, every frame | `kept`, all of it, each `{ cat, id, count }`; `room`, how many kinds the game has room for |
 | `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"`, `"Magic"` or, for a mod's, `"Own"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
 | `towns_listed` | a Chaos Gate's list of the other Root Towns is up, or the gate looks whether it has any, every frame | `here`, the town it stands in; `towns`, those it goes to, from the top; `on_disc`, how many the disc has, by number: 0 Mac Anu, 1 Dun Loireag, 2 Carmina Gadelica, 3 Fort Ouph, 4 Net Slum and, on Quarantine alone, 5 Lia Fail; `ended`, whether this volume's story is over |
-| `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ Town = { town, crisis } }`, `{ Field = { kind, weather, piros } }`, `{ Dungeon = { kind, piros } }` or `{ Story = area }`; `silent`, whether the disc has none |
+| `music_chosen` | Kite comes to a place, and its music is about to load | `music`, whose it is: `{ what = "Town", town, crisis }`, `{ what = "Field", kind, weather, piros }`, `{ what = "Dungeon", kind, piros }` or `{ what = "Story", value }`, a story area; `silent`, whether the disc has none |
+| `grunty_fed` | a young Grunty has eaten, on a ranch of the game's or of a mod's own | `food`, 26 to 41 among the key items, and `count`; what it is by it: `level`, 0 to 3 young and 4 grown up, `grew`, whether that is more than before, and `size`, `smell`, `crooked`, `cruel`, `iq`, `pure`; grown up, its `kind`, 0 to 8, and `runs`, whether the ranch has one of them and it runs away; `ranch`, the mod's own (`rule`, `who`), or nothing; `at` (a place) |
 | `flute_blown` | Kite blows the Grunty Flute where a Grunty can come | `grunties`, the kinds that can, 0 to 8; `asks`, whether this game asks the player which |
 | `saddle_button` | Triangle is pushed while riding a Grunty in a field, and it is not looking for anything | `kind`, 0 to 8; `nose`, what its kind finds in the later games: `"Food"`, `"Dungeon"` or `"Portal"`; `searches`, whether this game sends it by itself |
 | `item_shown` | the game is about to stop and show an item Kite gets in a window: from a chest, a statue, something broken, a food, a Data Drain or the story | `item`, `{ cat, id, count }`; `from`, as `item_got` has it; `room`, whether the bag takes it |
-| `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items or the Skills page | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, or `{ what = "Skill", value }`; `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
+| `chord` | a face button is pushed while a shoulder button is held: in play, or over a row of the Items, the Skills or the CHAT menu, a member's own orders and their skills | `hold`, `"L1"`, `"R1"`, `"L2"` or `"R2"`; `press`, `"Triangle"`, `"Circle"`, `"Cross"` or `"Square"`; `on`, the row, none in play: `{ what = "Item", item, usable }`, where `item` is `{ cat, id, count }`, `{ what = "Skill", value }` or `{ what = "Order", to, order }` ([orders.md](orders.md)); `party`, Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }`: whether the pad drives them, whether it could now, and `hp` 0 for one who is down |
 | `button_held` | a shoulder button is held for more than a tap, where a chord could be made, every frame | `button`; `on` and `party`, as `chord` has them |
-| `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
+| `screen_drawn` | the picture is about to be shown, every frame: in The World with its display, on the desktop, on the title | `stage`, `page`, `on`, `whose`, `at`, `margin`, `scale`, `menu`, `event`, `in_battle`, `party`, `target` and `seen`: [screen.md](screen.md#what-e-has) |
 | `menu_opened` | PERSONAL or OPTION comes up, also back from one of its pages, the START button's menu on the desktop or the title page, or a menu of this mod's own | `menu`, `"Personal"`, `"Options"`, `"System"` or the name of the menu, of which no other mod is told; `at`, the place, nothing outside The World |
 | `menu_answered` | the player answered a menu of this mod's, or chose a row of its. No other mod is told | `menu`, its name; `value`, the row's, or nothing when they went back; `at`: [menus.md](menus.md#the-answer) |
 | `area_made` | three keywords are made into an area: as the Chaos Gate shows it, and again as the party goes there | `area`, `{ server, words, field }`; `plan`, what they make: [areas.md](areas.md) |
 | `foes_chosen` | a field or a floor is set up, and the foes its portals draw from are chosen | `at`, the place; `level`, the area's; `foes`, their rows of the game's table: [encounters.md](encounters.md) |
-| `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
+| `portal_opened` | the player comes near a portal and it begins to open, once for each | `at`; `pos`, `{ x, y, z }`; `holds`, what is in it; `left`, how many there are with it: [encounters.md](encounters.md#what-a-portal-brings-out) |
 | `spot_entered` | the player has come into the circle round a spot or a person of this mod's own. No other mod is told | `who`, its name for them; `at`: [spots.md](spots.md) |
 | `spot_left` | they have left it again | `who`, `at` |
 | `line_said` | someone begins to say something: a window of speech opens or goes on, or a balloon opens over a head. Not a help text, nor a window that tells of something | `speaker`, by name; `text`; `line`, what a recording of it is named after; `voiced`, whether the game has a voice for it; `balloon`: [voices.md](voices.md) |
+| `signal_sent` | another rule has sent word with `signal`, at a hook that is over now. The sender itself is not told | `from`, the rule's id; `name`, `value`, as it gave them: [mods-together.md](mods-together.md#sending-word) |
 | `map_drawn` | the map is about to be drawn, every frame | `map` (`"Town"`, `"Field"`, `"Dungeon"`); `hidden`, the marks it leaves out |
-| `draw` | the game asks how to draw, at each new screen | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`) |
+| `draw` | the game asks how to draw: at each new screen and in each new place, when a switch or a setting changes, and when `this.saved` or `this.run` of a rule with this hook has | `stage` (`"Title"`, `"Desktop"`, `"TopPage"`, `"Area"`); `at`, in `"Area"` the place, as `arrived` has it |
 
 A value that may be of several kinds has its kind at `what`, unless it is only a
 word:
@@ -351,12 +373,14 @@ the log says so.
 | --- | --- | --- |
 | `use_item(cat, id)` | `operate`, `arrived`, `chord` in play | the item used from the bag: on the target instead of opening its menu, or on Kite. Nothing happens when the bag has none or the Items menu would not use it there. At a chord as `use_skill` |
 | `use_skill(n)` | `chord` in play | Kite uses this skill as from the Skills menu, which does not open: the game asks for the target. Why it cannot be used is told at the side |
+| `order_party{ }` | anywhere | those with Kite, or one of them, are told what to do, as from the CHAT menu ([orders.md](orders.md)). At `chord` in play it is a use as the two above |
 | `unasked()` | `chord`, beside a use | nobody is asked for the target: the one the action button is on, or the first there is |
 | `taken()` | `chord`, `operate` | at `chord` the game hears nothing of the two buttons; a use does this too, and with neither both do what they do in the game. At `operate` the menu it would open stays shut: a chest or a statue that is not to be opened yet |
 | the same | `operate` | the game's menu for it stays shut |
 | `offer(button, text)` | `button_held` | a line that says what this face button does, up while the shoulder button is held |
 | `offer_item(button, cat, id)` | `button_held` | the same with an item's icon and name, and how many the bag has; grey when it has none |
 | `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
+| `offer_order(button, order)` | `button_held` | the same with an order to the party in Kite's words; grey when it could not be given now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
 | `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
 | `icon(picture)` | `item_named` | this picture beside the name, one of the mod's own by its name or the game's for a category of items by its number ([icons.md](icons.md)) |
@@ -368,7 +392,7 @@ the log says so.
 | `room(kinds)` | `storage_listed` | Elf's Haven has room for so many kinds of item, not 99. What is past 99 is kept beside the save, and can be taken out with the mod gone too |
 | `sells(list)` | `shop_listed` | the shop sells these instead, each `{ cat, id, price }`, a price below 0 being the game's: to add to what it has, add to `e.sells` and hand it over. A shop still gives half the game's price for an item |
 | `towns(list)` | `towns_listed` | the gate goes to these towns instead, by their numbers: to add to what it has, add to `e.towns` and hand it over. One the disc does not have is left out |
-| `music(whose)` | `music_chosen` | this plays there instead, given as `e.music` is: `music({ Town = { town = 0, crisis = false } })` is Mac Anu's. For a recording of your own, see [sounds.md](sounds.md) |
+| `music(whose)` | `music_chosen` | this plays there instead, given as `e.music` is: `music({ what = "Town", town = 0, crisis = false })` is Mac Anu's. For a recording of your own, see [sounds.md](sounds.md) |
 | `ask_grunty()` | `flute_blown` | the player is asked which Grunty comes, by the list the later games open |
 | `call_grunty(kind)` | `flute_blown` | the Grunty of this kind comes, if it can, and nobody is asked |
 | `search(what)` | `saddle_button` | the Grunty takes Kite to the nearest `"Food"`, `"Dungeon"` or `"Portal"`, or says that there is none |
@@ -386,25 +410,29 @@ the log says so.
 | `draw_window{ }` | `screen_drawn` | the frame of the game's own windows |
 | `draw_icon{ }` | `screen_drawn` | the picture the menus have beside an item |
 | `draw_picture{ }` | `screen_drawn` | a picture of the mod's own |
-| `hide_piece(name)` | `screen_drawn` | this part of the game's display is not drawn on this frame ([their names](screen.md#the-games-own-parts)) |
+| `hide_piece(name)` | `screen_drawn` | this part of the game's display, or the page that is up, is not drawn on this frame ([their names](screen.md#the-games-own-parts)) |
 | `move_piece(name, dx, dy)` | `screen_drawn` | it is drawn so much further right and down |
+| `size_piece(name, percent)` | `screen_drawn` | it is drawn so much smaller or larger, in its own corner ([screen.md](screen.md#the-games-own-parts)) |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
-| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`) or as a weapon by its row (`"weapon2.77"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
-| `wear(name, shape)` | `draw` | the shape `shape` of the mod's folder `models` is drawn beside what the game draws so called, on its bones: a hat, a pair of wings. All that are asked for are ([models.md](models.md#a-hat-a-pair-of-wings)) |
+| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`) or as a weapon by its row (`"weapon2.77"`), or a body with a piece of armour on (`"body.12+ctu1body"`), is drawn as the shape `instead` of the mod's folder `models`, or with `false` not at all ([models.md](models.md)) |
+| `wear(name, shape)` | `draw` | the shape `shape` of the mod's folder `models` is drawn beside what the game draws so called, on its bones: a hat, a pair of wings; or on whoever wears a piece of armour, by its row (`"arm.67"`, [models.md](models.md#armour-that-is-seen)). All that are asked for are ([models.md](models.md#a-hat-a-pair-of-wings)) |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |
-| `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
+| `put_foe(foe, place)` | anywhere | a foe, a row or a table with what is its own ([foes.md](foes.md)), in the field or the room the player is in. `place` is `{ x, y }`, `{ x, y, z }` or `{ ahead, aside }` ([encounters.md](encounters.md#putting-something-there)) |
 | `put_chest({ item, trapped }, place)` | anywhere | a treasure box there, with this item in it |
 | `put_portal({ foes }, place)` | anywhere | a closed portal there, with these foes in it |
 | `put_person({ who, name, look, model, says, radius, arrives }, place)` | anywhere | someone to meet, in a town too ([people.md](people.md)) |
-| `put_spot({ who, radius, name, says, model, turn, size, solid }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too ([spots.md](spots.md)) |
+| `put_spot({ who, radius, name, says, model, turn, size, unseen, far, solid, shines }, place)` | anywhere | a place to come to, something to examine or a thing of the mod's own that stands there, in a town too; `solid = "Shape"` makes ground, stairs and walls of it, `shines` a lamp ([spots.md](spots.md)) |
 | `walk_to(who, place)` | anywhere | someone of the mod's own goes there on foot |
 | `run_to(who, place)` | anywhere | the same, running |
 | `send_away(who)` | anywhere | they leave, as through the Chaos Gate; a spot is gone |
+| `walkers{ }` | anywhere | the player characters who walk about this town go over ways of the mod's own, in and out by a gate of its own too, with what it gives them to trade ([walkers.md](walkers.md)); `walkers({})`: nobody does |
+| `ranch{ }` | anywhere | in this town, which has none of the game's, a young Grunty walks about and can be fed until it has grown up ([ranches.md](ranches.md)) |
 | `say(speaker, says)` | anywhere | someone says this, a text or a list of them, in the game's window for it |
 | `shop{ }` | anywhere | the page the game's shops sell on, with goods and prices of the mod's own; what is bought comes to `menu_answered` ([counters.md](counters.md)) |
 | `trade{ }` | anywhere | the game's Trade pages, each offer for up to three other items; the trade made comes to `menu_answered` ([counters.md](counters.md#trades)) |
+| `open_page{ }` | anywhere | one of the pages behind the game's own counters: to sell, to keep things at Elf's Haven and take them out, to save ([counters.md](counters.md#the-games-own-counters)) |
 | `deliver(key, mail)` | anywhere | a mail to the player, below |
 | `list_area(n)` | anywhere | story area `n` on the Word List of its server's Chaos Gate, its three words held. Nothing happens when it is on it already or has no words on this disc |
 | `mark_read(key)` | anywhere | that mail read |
@@ -419,17 +447,22 @@ the log says so.
 | `part(member)` | anywhere | they leave the party |
 | `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
 | `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
+| `scale_pace({ who, percent })` | anywhere | plain attacks of `"Party"`, `"Foes"`, a character by number or everybody are swung so much faster or slower, from 25 to 400 ([blows.md](blows.md#how-fast-it-is-swung)) |
 | `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
+| `scale_healing({ by, on, from, pool, percent })` | anywhere | healing gives so much of what the game says, until told otherwise: `by` and `on` as above, `from` and `pool` as `healed` has them, or `"Time"`, the SP that comes back by itself; each left out for any ([healing.md](healing.md#how-much-is-healed)) |
+| `carry_limit({ member, cat, id, cats, together, most })` | anywhere | nobody, or this one, is given more than `most` of an item, of each item of a category or of several together, until told otherwise; what they have stays ([carrying.md](carrying.md)) |
 | `harm_foes(hp)` | anywhere | every foe here loses so much HP, as by a blow of Kite's: those it fells give what they give |
 | `break_protects()` | anywhere | every foe's Protect is broken for a minute, so that Data Drain takes them |
 | `go_town(n)` | anywhere | the party goes to this Root Town, 0 to 4, as soon as the player could open PERSONAL |
 | `go_area(a, b, c)` | anywhere | likewise to the area these three keywords, by their numbers, make on the server they are on |
 | `switch_rule(id, on)` | anywhere | a rule switched on or off, the port's or a mod's, from the next frame on and as the launcher's Mods page would keep it |
 | `set_rule(id, name, value)` | anywhere | a setting of a rule, likewise: `true` or `false`, a whole number, or a choice's name |
+| `signal(name, value)` | anywhere | every other rule that listens is told this word at `signal_sent`, once the hook is over ([mods-together.md](mods-together.md#sending-word)) |
 | `lead(id)` | anywhere | the pad drives this character of the party, 0 Kite, and Kite follows and fights on his own. Nothing happens in a town, in an event, or for one who is down or not there |
 | `heal(id, hp, sp)` | anywhere | this one of the party, 0 Kite, gets so much HP and SP back, up to the most they can have, with the numbers a healing shows. Nothing happens in a town or for one who is down |
 | `revive(id)` | anywhere | this one of the party, who is down, gets up as from a Resurrect. Nothing happens in a town |
 | `air({ .. })` | anywhere | the fog, the sky and the light of the place are these until it is left, `air({})` the game's own ([air.md](air.md)) |
+| `town_map({ .. })` | anywhere | the map of the town they are in is this picture of the mod's own with these signs, until it is left, `town_map({})` the town's own again ([town-maps.md](town-maps.md)) |
 | `play_music({ place, battle })` | anywhere | recordings of the mod's own are the music of the place and of its battles until it is left, `play_music("cave")` one of them all through, `play_music({})` the game's own ([music.md](music.md)) |
 | `play_sound(sound)` | anywhere | a recording of the mod's own by its name, or a sound effect of the game's by its number, is heard; as a table also how loud, where from and whether it goes on and on ([music.md](music.md#sounds)) |
 | `clear_scenery(which, gone)` | anywhere | these of the game's things standing in a field, one number of `scenery` or a list of them, are gone with their walls, or with `false` back; until the field is left ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
@@ -439,6 +472,7 @@ the log says so.
 | `note_icon(picture, text)` | anywhere | the same, with a picture before it, named as `icon`'s |
 | `note_item(cat, id, count)` | anywhere | the same, with an item's icon and name, and how many when there is more than one |
 | `note_skill(n)` | anywhere | the same, with a skill's name and its SP |
+| `note_order(order)` | anywhere | the same, with an order to the party in Kite's words ([orders.md](orders.md)) |
 
 ## What a script can ask
 
@@ -451,20 +485,26 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | --- | --- |
 | `bag(member)` | what a character carries, a list of `{ cat, id, count }`, without the key items |
 | `item_count(member, cat, id)` | how many of an item they carry; `cat` 15 for a key item |
+| `room_for(member, cat, id)` | how many more of an item they can be given: what is left of the game's 99, or of a `carry_limit` ([carrying.md](carrying.md#whether-there-is-room)) |
 | `character(member)` | `{ id, address, level, experience, gold, friendship, stats, worn }`: `address`, whether Kite has their member address; `stats`, by the names `raise` takes; `worn`, a list of `{ cat, id }`, the weapon first. Nothing for one the disc does not have |
 | `gold()` | Kite's gold |
+| `play_time()` | how long the player has played, in seconds with their fractions, as the save counts it: on in every menu and scene, up to 999 hours, 59 minutes and 59 seconds. For what is to last a while, keep what it said and take that from what it says now |
 | `party()` | who is in the party, by their numbers, 0 for Kite first; one who comes with the next place too |
-| `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
-| `position(member)` | where one of the party stands, `{ x, y }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
+| `rules()` | every rule there is, the port's first, a list of `{ id, name, about, cheat, on, settings, offers }`. A setting is `{ name, label, help, kind, value }`, and by its `kind`, `"Switch"`, `"Number"` with `from`, `to` and `step`, or `"Choice"` with `choices`, a list of `{ name, label }` |
+| `mods()` | the mods in use by their ids, the port's own too: `{ name, version, rules }` each, `rules` a list of ids ([mods-together.md](mods-together.md#which-there-are)) |
+| `offers(rule, name)` | whether that rule, by its id, is on and has a function of this name for others |
+| `call_rule(rule, name, given)` | what that function answers to `given`. What it does is done with this call's own actions ([mods-together.md](mods-together.md#calling-another)) |
+| `position(member)` | where one of the party stands, `{ x, y, z }`, 0 for Kite, or by their `who` a person of the mod's own; nothing for one who is not there, or before play has begun in a place |
 | `place()` | where the party is, as `at` of `arrived` has it: `{ what = "Town", server, town }`, `{ what = "Field", area }` or `{ what = "Floor", area, dungeon, floor }`; nothing on the desktop, or before play has begun there |
-| `entrance()` | where the dungeon of the field is that the party is in, `{ x, y }`; nothing elsewhere, or where there is none |
+| `entrance()` | where the dungeon of the field is that the party is in, `{ x, y, z }`; nothing elsewhere, or where there is none |
 | `statue()` | the statue of the dungeon the party is in, from any of its rooms: `{ kind, floor, block, at, turn, opened }`; nothing elsewhere, or where there is none ([encounters.md](encounters.md#what-waits-at-the-statue)) |
 | `scenery(at, within)` | the trees, rocks, huts and the like that the game has in the field, no further than `within` from `at`, an `{ x, y }`: a list of `{ id, kind, model, at, away }`, the nearest first; an empty one anywhere else ([spots.md](spots.md#what-the-game-has-standing-in-a-field)) |
 | `has_word(n)` | whether Kite has a keyword |
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |
+| `row(place)` | the number of a row that a mod's tables have added by a name, as `row("area.words.lantern")`; nothing when no mod in use has added it. It is another with other mods in use, so ask each time and keep the name ([tables.md](tables.md#a-row-by-a-name)) |
 | `event_over(n)` | whether an event of the story is over, by its number |
-| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. `*` is every row: `game_table("battle.enemies.*.param.base")` is a list of that part of each. [tables.md](tables.md) has the places; 10,000 values at once are the most |
+| `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. `*` is every row: `game_table("battle.enemies.*.param.base")` is a list of that part of each. [tables.md](tables.md) has the places, and a row with a name is there by it; 10,000 values at once are the most |
 
 ## A mail
 
@@ -517,6 +557,11 @@ what it remembered stays with the save, for when it comes back. Its mails stay t
 console (the key above Tab) lists the rules with `rules`, and `rule ID on` or
 `rule ID SETTING VALUE` sets one at once, for this run; what scripts print and the
 calls that fail are shown there.
+
+**Where something is** need not be found out by standing on it: `fly` at the console opens
+an eye that flies through the place by the pad and tells the numbers of whatever it looks
+at, and `solids` shows its floors and walls ([eye.md](eye.md)). `piney-apples --toolset`
+does both in a window with the mouse ([toolset.md](toolset.md)).
 
 A script can be changed **while the game runs**. `mods reload` at the console reads
 the mods' scripts and their data files again; `mods watch` does so by itself from
@@ -579,8 +624,10 @@ settings. A mod's rules are registered all or none (`register_all`).
   (`piney_rules::replace`), so a fault changes nothing. The old scripts stay in memory
   until the game ends, as every rule does.
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
-  copy of the save made for the call, and from the tables.
+  copy of the save made for the call, and from the tables; and by another rule, for
+  `call_rule`.
 - **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).
+- **`moves.rs`** reads the `moves` folder; `piney_game::moves` makes the clips of it.
 - **`disc.rs`** has the files of the `disc` folder, each looked over as the game reads the
   one it stands for (`piney_data::archive::Versions`), and **`patch.rs`** the patches.
 - **`script.rs`** is the `Rule`: `this` made from `Cx` and `State`, the state put

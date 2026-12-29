@@ -13,6 +13,7 @@ use piney_data::volume::{Revision, Volume};
 use crate::chara::{Char, Env, spc_flag};
 use crate::event::{Event, Events, Who};
 use crate::geom::{self, F, ONE, PI, V4, VF0, add, div, from_int, le, lt, mul, neg, sub};
+use crate::pace;
 use crate::param::cond;
 use crate::party::ai::SysMsg;
 use crate::party::ai::{self, Call, Crew, Game, Runtime, Spc};
@@ -940,6 +941,7 @@ pub fn anim_ctrl(cx: &mut Cx, me: usize) {
         act::RUN | act::WALK if first => spd(ONE),
         act::RUN => spd(0x3fb0_0000),
         act::WALK => spd(0x3f8c_cccd),
+        act::ATTACK1 | act::ATTACK2 => pace::step(cx.scene, me, 256),
         _ => 256,
     };
     let step = cx.p.frame_spd;
@@ -1066,7 +1068,7 @@ fn skill_state(cx: &mut Cx, me: usize) {
             if cx.cond(me, cond::DEAD) != 0 {
                 cx.skill_request(me, None, 0);
                 cx.ch(me).spc_char.attack = 0;
-            } else if cx.act(me) < 5 && cx.spc(me).atk_anm_cnt >= 50 {
+            } else if cx.act(me) < 5 && cx.spc(me).atk_anm_cnt >= pace::wait(cx.scene, me, 50) {
                 cx.ch(me).spc_char.attack = 4;
             }
         } else if attack == 4 && cx.act(me) < 7 {
@@ -1657,6 +1659,7 @@ pub fn calc_real(cx: &mut Cx, me: usize, flag: i32) {
 /// `CheckSpRegeneSpeed()` (0x0059f380) is asked at the natural SP.
 pub fn condition_time_count(cx: &mut Cx, me: usize) {
     use crate::chara::cmod;
+    use crate::heal::rested;
     let env = *cx.env;
     let ch = &mut cx.scene.chars[me];
     if let Some((temp, time)) = ch.temp_time_mut() {
@@ -1721,13 +1724,15 @@ pub fn condition_time_count(cx: &mut Cx, me: usize) {
                 (false, false) => 33,
             };
             if tick {
-                c.sp = c.sp.wrapping_add(at_least_1(max_sp / div));
+                let sp = at_least_1(max_sp / div);
+                c.sp = c.sp.wrapping_add(rested(&cx.scene.care, c, sp));
             }
             if c.sp > c.max_sp {
                 c.sp = c.max_sp;
             }
         } else if tick {
-            c.sp = c.sp.wrapping_add(at_least_1(max_sp / 50));
+            let sp = at_least_1(max_sp / 50);
+            c.sp = c.sp.wrapping_add(rested(&cx.scene.care, c, sp));
             if c.sp > c.max_sp {
                 c.sp = c.max_sp;
             }

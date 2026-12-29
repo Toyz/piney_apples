@@ -19,6 +19,7 @@ use crate::flute::{self, Comes};
 use crate::items::{self, ITEMS, Item};
 use crate::menus::personal::{self, Tail, check, check_fade, delete_fade, key, open_info2, pers};
 use crate::menus::system::extract_menu;
+use crate::menus::under;
 use crate::names::Names;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::window::{SelectBox, disp_button, disp_scroll_bar, disp_square_tag, set_type};
@@ -66,25 +67,6 @@ fn important_list_fit(m: &mut MenuCtrl, x: &Ctx) -> Vec<Item> {
     let n = list.iter().filter(|it| it.cat >= 0).count() as i16;
     items::fit_list(&mut m.lists[i], n);
     list
-}
-
-/// The item's name and comment as the help line (`DispMsg` emode 0x100),
-/// or an empty one.
-fn item_help(m: &mut MenuCtrl, x: &Ctx, it: Item) {
-    let names = x.save.names();
-    let p = x.texts.items.item(i32::from(it.cat), i32::from(it.id)).filter(|_| it.cat >= 0 && it.id >= 0);
-    match p {
-        Some(p) => {
-            let p = p.clone();
-            m.msg.disp_msg(
-                0x100,
-                Some(&p.name),
-                [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])],
-                &names,
-            );
-        }
-        None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
-    }
 }
 
 fn refuse(m: &mut MenuCtrl, help: i16) {
@@ -177,7 +159,7 @@ pub fn important_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 _ => {}
             }
-            item_help(m, x, it);
+            under::item(m, x, it);
         }
         2 => {
             if m.menu_status != 0 {
@@ -600,7 +582,7 @@ pub fn throw_item_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                 }
                 None => {}
             }
-            item_help(m, x, it);
+            under::item(m, x, it);
         }
         2 => {
             let list = throw_list(m, x, false);

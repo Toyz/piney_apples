@@ -13,9 +13,13 @@ use crate::{Error, Result};
 
 pub mod bag;
 mod fields;
+mod growth;
 mod init;
+mod rows;
 pub use fields::{BAG_SLOTS, GOLD_MAX, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stat, Stock, WORD_BITS};
+pub use growth::Growth;
 pub use init::{ASSIGN_PAD_DEFAULT, InitText, MAX_WAVE_NUM, ORIGINAL_WALL_1, SoundLevels};
+pub use rows::{Moved, Rows};
 
 /// `sizeof(ccSaveData)`: the constructor's clear loop bound, and Infection's
 /// slot file size.

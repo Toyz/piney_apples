@@ -1,11 +1,16 @@
+import { highlighted } from "./code";
+import { slug } from "./sections";
+
 /**
- * DOM-only Markdown renderer (never innerHTML) for both GitHub release notes
- * in Mailer and full cairns worklog entries in Web News.
+ * DOM-only Markdown renderer (never innerHTML) for GitHub release notes in
+ * Mailer, full cairns worklog entries in Web News and the pages of the guide
+ * in Modding.
  *
  * Supports:
  * - Fenced code blocks (```lang ... ```)
  * - Headings (`##`, `###`, `####`, or standalone `**Heading**` lines)
- * - Multi-line wrapped bullet lists (`- ` / `* `) and ordered lists (`1. `)
+ * - Multi-line wrapped bullet lists (`- ` / `* `) and ordered lists (`1. `),
+ *   with paragraphs, lists and code in an item where they are indented
  * - Blockquotes (`> `)
  * - Inline `**bold**`, `*italic*`, `` `code` ``, `[text](url)` (including relative
  *   `../docs/...md` cairns doc links), bare URLs, and clickable cairns `[[N]]` /
@@ -14,6 +19,14 @@
 
 type Part = globalThis.Node | string;
 
+export interface LinkTo {
+  href: string;
+  /** What a click does, where it stays in the app. */
+  go?: () => void;
+  /** What the page is called, to be read where the text has only its file. */
+  name?: string;
+}
+
 export interface MarkdownOptions {
   /** Base URL of the cairns site for resolving relative `docs/` links and fallback entry links. */
   docsBase?: string;
@@ -21,6 +34,34 @@ export interface MarkdownOptions {
   onEntry?: (num: number) => void;
   /** Strip leading `# N. Title` and trailing `**Still unknown:**` block (handled by News header/footer). */
   stripBoilerplate?: boolean;
+  /** Where a link of the text goes instead. */
+  link?: (href: string) => LinkTo;
+  /** For a page to read: headings of three sizes that can be linked to, and code to copy. */
+  page?: boolean;
+}
+
+/** A link, in a tab of its own unless it stays in the app. */
+function anchor(raw: string, own: string, opts: MarkdownOptions): globalThis.Node {
+  const to = opts.link?.(raw);
+  const go = to?.go;
+  const text = to?.name && /^[\w-]+\.md$/.test(own) ? to.name : inline(own, opts);
+  if (!go) {
+    return (
+      <a href={to?.href ?? resolveHref(raw, opts.docsBase)} target="_blank" rel="noopener">
+        {text}
+      </a>
+    );
+  }
+  const click = (e: MouseEvent) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    go();
+  };
+  return (
+    <a href={to.href} onClick={click}>
+      {text}
+    </a>
+  );
 }
 
 function resolveHref(raw: string, docsBase?: string): string {
@@ -61,16 +102,11 @@ function inline(text: string, opts: MarkdownOptions): Part[] {
         );
       }
     } else if (m[3] !== undefined) {
-      out.push(<strong>{m[3]}</strong>);
+      out.push(<strong>{inline(m[3], opts)}</strong>);
     } else if (m[4] !== undefined) {
       out.push(<code>{m[4]}</code>);
     } else if (m[5] !== undefined) {
-      const href = resolveHref(m[6], opts.docsBase);
-      out.push(
-        <a href={href} target="_blank" rel="noopener">
-          {m[5]}
-        </a>,
-      );
+      out.push(anchor(m[6], m[5], opts));
     } else {
       out.push(
         <a href={m[7]} target="_blank" rel="noopener">
@@ -94,7 +130,63 @@ export function markdown(src: string, opts: MarkdownOptions = {}): globalThis.No
       .trim();
   }
 
-  const lines = clean.split("\n");
+  return <div class="md">{blocks(clean.split("\n"), opts, new Map())}</div>;
+}
+
+const ITEM = { ul: /^(\s*)[-*]\s+/, ol: /^(\s*)(\d+)\.\s+/ };
+
+/**
+ * The list at line `i`, and the line after it. What is indented below an item
+ * is the item's, past empty lines too.
+ */
+function list(lines: string[], i: number, kind: "ul" | "ol", opts: MarkdownOptions, seen: Seen) {
+  const mark = ITEM[kind];
+  const first = mark.exec(lines[i])!;
+  const depth = first[1].length;
+  const items: { own: string[]; by: number }[] = [];
+  for (; i < lines.length; i++) {
+    const line = lines[i];
+    const indent = /^\s*/.exec(line)![0].length;
+    const m = mark.exec(line);
+    if (m && m[1].length === depth) {
+      items.push({ own: [line.slice(m[0].length)], by: m[0].length });
+      continue;
+    }
+    const item = items[items.length - 1];
+    if (line.trim()) {
+      const other = depth === 0 && indent === 0 && /^(#{1,4}\s|```|\|)/.test(line);
+      if (other || (!item.own[item.own.length - 1].trim() && indent <= depth)) break;
+      item.own.push(line.slice(Math.min(indent, item.by)));
+      continue;
+    }
+    const next = lines.slice(i).find((l) => l.trim());
+    if (next === undefined) break;
+    const more = mark.exec(next);
+    if (/^\s*/.exec(next)![0].length <= depth && more?.[1].length !== depth) break;
+    item.own.push("");
+  }
+  const shown = items.map(({ own }) => {
+    const simple = own.every((l, n) => (n === own.length - 1 || l.trim()) && !/^\s*([-*]|\d+\.|```)(\s|\w|$)/.test(n ? l : ""));
+    return simple ? <li>{inline(own.map((l) => l.trim()).join(" ").trim(), opts)}</li> : <li>{blocks(own, opts, seen)}</li>;
+  });
+  const node = kind === "ul" ? <ul>{shown}</ul> : <ol {...{ start: first[2] }}>{shown}</ol>;
+  return { node, i };
+}
+
+/** How often each heading's address has been used. */
+type Seen = Map<string, number>;
+
+function heading(level: number, text: string, opts: MarkdownOptions, seen: Seen): globalThis.Node {
+  if (!opts.page) return <h4>{inline(text, opts)}</h4>;
+  const own = slug(text);
+  const before = seen.get(own) ?? 0;
+  seen.set(own, before + 1);
+  const id = before ? `${own}-${before}` : own;
+  const head = inline(text, opts);
+  return level <= 2 ? <h2 id={id}>{head}</h2> : level === 3 ? <h3 id={id}>{head}</h3> : <h4 id={id}>{head}</h4>;
+}
+
+function blocks(lines: string[], opts: MarkdownOptions, seen: Seen): globalThis.Node[] {
   const out: globalThis.Node[] = [];
   let i = 0;
 
@@ -108,24 +200,22 @@ export function markdown(src: string, opts: MarkdownOptions = {}): globalThis.No
     // Fenced code block
     if (/^\s*```/.test(line)) {
       const codeLines: string[] = [];
+      const language = /^\s*```(\w*)/.exec(line)![1];
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i])) {
         codeLines.push(lines[i]);
         i++;
       }
       if (i < lines.length) i++;
-      out.push(
-        <pre>
-          <code>{codeLines.join("\n")}</code>
-        </pre>,
-      );
+      const text = codeLines.join("\n");
+      out.push(opts.page ? code(text, language) : <pre><code>{text}</code></pre>);
       continue;
     }
 
     // Heading (# .. ####)
-    const hMatch = /^#{1,4}\s+(.+)$/.exec(line.trim());
+    const hMatch = /^(#{1,4})\s+(.+)$/.exec(line.trim());
     if (hMatch) {
-      out.push(<h4>{inline(hMatch[1], opts)}</h4>);
+      out.push(heading(hMatch[1].length, hMatch[2], opts, seen));
       i++;
       continue;
     }
@@ -158,8 +248,8 @@ export function markdown(src: string, opts: MarkdownOptions = {}): globalThis.No
           .trim()
           .replace(/^\|/, "")
           .replace(/\|$/, "")
-          .split("|")
-          .map((c) => c.trim());
+          .split(/(?<!\\)\|/)
+          .map((c) => c.trim().replace(/\\\|/g, "|"));
       const headers = splitRow(line);
       i += 2;
       const bodyRows: string[][] = [];
@@ -199,37 +289,12 @@ export function markdown(src: string, opts: MarkdownOptions = {}): globalThis.No
       continue;
     }
 
-    // Unordered list (supports multi-line wrapped items!)
-    if (/^\s*[-*]\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && lines[i].trim()) {
-        if (/^\s*[-*]\s+/.test(lines[i])) {
-          items.push(lines[i].replace(/^\s*[-*]\s+/, "").trim());
-        } else if (items.length) {
-          items[items.length - 1] += " " + lines[i].trim();
-        } else {
-          break;
-        }
-        i++;
-      }
-      out.push(<ul>{items.map((it) => <li>{inline(it, opts)}</li>)}</ul>);
-      continue;
-    }
-
-    // Ordered list (supports multi-line wrapped items!)
-    if (/^\s*\d+\.\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && lines[i].trim()) {
-        if (/^\s*\d+\.\s+/.test(lines[i])) {
-          items.push(lines[i].replace(/^\s*\d+\.\s+/, "").trim());
-        } else if (items.length) {
-          items[items.length - 1] += " " + lines[i].trim();
-        } else {
-          break;
-        }
-        i++;
-      }
-      out.push(<ol>{items.map((it) => <li>{inline(it, opts)}</li>)}</ol>);
+    // Lists, their items wrapped over lines or with blocks of their own
+    const kind = ITEM.ul.test(line) ? "ul" : ITEM.ol.test(line) ? "ol" : null;
+    if (kind) {
+      const { node, i: after } = list(lines, i, kind, opts, seen);
+      out.push(node);
+      i = after;
       continue;
     }
 
@@ -253,5 +318,21 @@ export function markdown(src: string, opts: MarkdownOptions = {}): globalThis.No
     }
   }
 
-  return <div class="md">{out}</div>;
+  return out;
+}
+
+/** A block of code in its language's colours, with a button that copies it. */
+function code(text: string, language: string): globalThis.Node {
+  const copy = async (e: Event) => {
+    const button = e.currentTarget as HTMLButtonElement;
+    const said = await navigator.clipboard.writeText(text).then(() => "Copied", () => "Select it and press Ctrl+C");
+    button.textContent = said;
+    setTimeout(() => (button.textContent = "Copy"), 1600);
+  };
+  return (
+    <div class="code">
+      <pre tabIndex={0}><code>{highlighted(text, language)}</code></pre>
+      <button type="button" class="copy" onClick={copy}>Copy</button>
+    </div>
+  );
 }

@@ -8,6 +8,7 @@
 //! functions (docs/engine/town02.md, "The Grunties").
 
 pub mod race;
+pub mod ranch;
 
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ use piney_battle::rand::{Genrand, Rng as _};
 use piney_data::Result;
 use piney_data::archive::Archive;
 use piney_data::names;
+pub use piney_data::save::Growth;
 use piney_data::save::SaveData;
 use piney_data::tables::world;
 use piney_data::volume::Volume;
@@ -35,8 +37,6 @@ use crate::systems::npcs::NpcCtx;
 /// `npcTbl`'s grown Grunties (145-153) and young ones (154-157).
 pub const ROW_ADULT: i32 = 145;
 pub const ROW_YOUNG: i32 = 154;
-/// `saveData.growth[5]` (+0x2194): a `GROWTH_PARAM` (0x18 bytes) a town.
-pub const SAVE_GROWTH: usize = 0x2194;
 /// `saveData.inuCount[9]` (+0x7474): how many of each grown kind.
 pub const SAVE_INU_COUNT: usize = 0x7474;
 /// `saveData.impItemList` (+0xcfc): the key items; 49 the Grunty Flute.
@@ -192,92 +192,35 @@ const K002: F = 0x3ca3_d70a; // 0.02
 const K004: F = 0x3d23_d70a; // 0.04
 const K005: F = 0x3d4c_cccd; // 0.05
 
-/// `GROWTH_PARAM`: a town's Grunty record.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Growth {
-    /// 0-3 young, 4 grown.
-    pub level: i16,
-    pub size: i16,
-    pub smell: i16,
-    pub crooked: i16,
-    pub cruel: i16,
-    pub iq: i16,
-    pub pure: i16,
-    /// The grown kinds this town has (1 each).
-    pub ty: [i16; 3],
-    /// The food it asks for, as a line (3, 5, ... 33; -1 fresh).
-    pub food_num: i32,
-}
-
-impl Growth {
-    pub fn read(save: &SaveData, town: i32) -> Growth {
-        let a = SAVE_GROWTH + 0x18 * town.clamp(0, 4) as usize;
-        let s = |k: usize| save.i16(a + 2 * k);
-        Growth {
-            level: s(0),
-            size: s(1),
-            smell: s(2),
-            crooked: s(3),
-            cruel: s(4),
-            iq: s(5),
-            pure: s(6),
-            ty: [s(7), s(8), s(9)],
-            food_num: save.i32(a + 0x14),
-        }
-    }
-
-    pub fn write(&self, save: &mut SaveData, town: i32) {
-        let a = SAVE_GROWTH + 0x18 * town.clamp(0, 4) as usize;
-        for (k, v) in [self.level, self.size, self.smell, self.crooked, self.cruel, self.iq, self.pure]
-            .into_iter()
-            .chain(self.ty)
-            .enumerate()
-        {
-            save.set_i16(a + 2 * k, v);
-        }
-        save.set_i32(a + 0x14, self.food_num);
-    }
-
-    /// smell .. pure.
-    fn stats(&self) -> [i16; 5] {
-        [self.smell, self.crooked, self.cruel, self.iq, self.pure]
-    }
-}
-
 /// `ccSetChibiGuso` (gcmn 0x0050f0b0) in `town` (area 0): the rows it
-/// places (`setDog`), in order, and the save's record as it leaves it (a
-/// grown record with a kind free starts over).
+/// places (`setDog`), in order, and the save's record as it leaves it.
 pub fn set_chibi_guso(save: &mut SaveData, town: i32) -> Vec<i32> {
-    let mut out = Vec::new();
     if town <= 0 {
-        return out;
+        return Vec::new();
     }
-    let mut g = Growth::read(save, town);
-    for (s, &t) in g.ty.iter().enumerate().take(3) {
-        if t == 0 {
-            continue;
-        }
-        if let Some(row) = piney_data::world::grown_grunty(s, town) {
-            out.push(row);
-        }
+    let was = Growth::read(save, town);
+    let (rows, now) = placed(was, town);
+    if now != was {
+        now.write(save, town);
     }
+    rows
+}
+
+/// The rows a ranch of `town`'s kinds has by record `g`, in order, and the
+/// record as it leaves it: a grown one's with a kind free starts over.
+pub fn placed(mut g: Growth, town: i32) -> (Vec<i32>, Growth) {
+    let grown = g.ty.iter().enumerate().filter(|&(_, &t)| t != 0);
+    let mut out: Vec<i32> = grown.filter_map(|(s, _)| piney_data::world::grown_grunty(s, town)).collect();
     if g.level == 4 {
         if g.ty.iter().all(|&t| t != 0) {
-            return out;
+            return (out, g);
         }
-        g.level = 0;
-        g.size = 0;
-        g.smell = 0;
-        g.crooked = 0;
-        g.cruel = 0;
-        g.iq = 0;
-        g.pure = 0;
-        g.write(save, town);
+        g = Growth { ty: g.ty, food_num: g.food_num, ..Growth::default() };
     }
     if (0..4).contains(&g.level) {
         out.push(ROW_YOUNG + i32::from(g.level));
     }
-    out
+    (out, g)
 }
 
 /// Which table and body an anm plays from.
@@ -357,6 +300,21 @@ pub enum GruntyEvent {
     Dropped,
     /// The debug line `evoActPon1`'s dead camera turn prints (`DEG :`).
     Debug(i32),
+    /// Not the game's: what a meal has made of it, for the rules.
+    Fed(Meal),
+}
+
+/// So much of a food eaten, and what the young one is by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Meal {
+    /// Of the sixteen foods.
+    pub food: i16,
+    pub num: i16,
+    pub grow: Growth,
+    /// The level it comes to with this meal, if it is another.
+    pub level: Option<i16>,
+    /// The kind it grows into, and whether the ranch has one.
+    pub grown: Option<(i32, bool)>,
 }
 
 /// One Grunty.
@@ -425,6 +383,9 @@ pub struct Grunty {
     /// +0x2d0 grow; the town whose record +0x2e8 points at.
     pub grow: Growth,
     pub town: i32,
+    /// Not the game's: the rule's ranch it is on, `town` then the one that
+    /// is like.
+    pub own: Option<Box<ranch::Own>>,
     /// +0x2ec camFlag, +0x2f0 delFlag, +0x2f4 evolevel, +0x2f8 evonum,
     /// +0x2fc evocnt, +0x300 chatcnt.
     pub cam_flag: i32,
@@ -516,6 +477,16 @@ impl Tables {
     pub fn row(&self, id: i32) -> Option<&NpcRow> {
         self.rows.get(usize::try_from(id - ROW_ADULT).ok()?)
     }
+
+    /// Where town `disc` + 1 feeds its young one.
+    pub fn feeding(&self, disc: usize) -> ranch::Feeding {
+        ranch::Feeding {
+            cam_pos: self.cam_pos[disc],
+            cam_view: self.cam_view[disc],
+            inu: self.inu_pos[disc],
+            player: self.player_pos[disc],
+        }
+    }
 }
 
 /// The position of dummy `name` in `file` (w 1), and its rotation.
@@ -572,46 +543,71 @@ fn kept(
 }
 
 /// What a town's Grunties are made from: the disc's files, their tables
-/// and models, the town's dummies, and the save whose growth they read.
+/// and models, where their places are, and the record they are made by.
 pub struct Pen<'a> {
     pub archive: &'a Arc<Archive>,
     pub tables: &'a piney_data::keyed::Keyed<Tables>,
     pub bodies: &'a mut Bodies,
-    pub town_file: &'a SceneFile,
-    pub save: &'a SaveData,
+    pub ground: Ground<'a>,
+    pub grow: Growth,
     pub town: i32,
+}
+
+/// Where a ranch has its places.
+#[derive(Clone, Copy)]
+pub enum Ground<'a> {
+    /// At the dummies in the town's file.
+    Town(&'a SceneFile),
+    /// Not the game's: where a rule says.
+    Own(&'a ranch::Own),
+}
+
+/// A place, the way one looks there and, a grown one's, its dummy.
+type Spot = (V4, V4, Option<piney_data::keyed::Name>);
+
+impl Ground<'_> {
+    fn route(self, town: i32) -> Vec<V4> {
+        match self {
+            Ground::Town(file) => route(town).iter().map(|n| dummy(file, n).map_or(ee::VF0, |d| d.0)).collect(),
+            Ground::Own(own) => own.route.clone(),
+        }
+    }
+
+    /// `setDog`'s place of row `id`: the young one at its route's first dummy,
+    /// no turn; a grown one at DMY_cdog0 (145), cdog1 (even rows) or cdog2,
+    /// with the dummy's rotation (Japan's Vol. 1 gives it no turn either).
+    fn spot(self, id: i32, town: i32, volume: Volume) -> Option<Spot> {
+        let k = if id < 146 { 0 } else { 1 + (id - 146).rem_euclid(2) as usize };
+        match (self, id >= ROW_YOUNG) {
+            (Ground::Town(file), true) => dummy(file, route(town)[0]).map(|(p, _)| (p, NO_TURN, None)),
+            (Ground::Town(file), false) => dummy(file, ADULT_SPOTS[k])
+                .map(|(p, r)| (p, if volume.first() { NO_TURN } else { r }, Some(ADULT_SPOTS[k]))),
+            (Ground::Own(own), true) => own.route.first().map(|&p| (p, NO_TURN, None)),
+            (Ground::Own(own), false) => Some((own.stalls[k].0, own.stalls[k].1, None)),
+        }
+    }
 }
 
 /// `ccEntryParam`'s heading as `setDog` clears it.
 const NO_TURN: V4 = [0, 0, 0, ONE];
 
+/// `setDog` over `rows`: the grown ones made by the record `was` before it
+/// starts over, the young one by what it is `now`.
+pub fn set_dogs(pen: &mut Pen, hits: &mut hit::Hits, rows: &[i32], [was, now]: [Growth; 2]) -> Result<Vec<Grunty>> {
+    let mut made = Vec::new();
+    for (num, &id) in rows.iter().enumerate() {
+        pen.grow = if id < ROW_YOUNG { was } else { now };
+        made.extend(set_dog(pen, hits, id, num as u32)?);
+    }
+    Ok(made)
+}
+
 /// `ccSetChibiGuso`'s `setDog(n)` (gcmn 0x0050ef10) and
 /// `ccPGuso::ccPGuso`: row `id` in `town`, its place from the town's
 /// dummies; `num` its number on the character list.
 pub fn set_dog(pen: &mut Pen, hits: &mut hit::Hits, id: i32, num: u32) -> Result<Option<Grunty>> {
-    let Pen { archive, tables, town_file, town, .. } = *pen;
-    // setDog: the young one at its route's first dummy, no turn; a grown
-    // one at DMY_cdog0 (145), cdog1 (even rows) or cdog2, with the dummy's
-    // rotation (Japan's Vol. 1 gives it no turn either).
-    let (pos, rot, spot) = if id >= ROW_YOUNG {
-        match dummy(town_file, route(town)[0]) {
-            Some((p, _)) => (p, NO_TURN, None),
-            None => return Ok(None),
-        }
-    } else {
-        let k = if id < 146 {
-            0
-        } else if (id - 146) % 2 == 0 {
-            1
-        } else {
-            2
-        };
-        match dummy(town_file, ADULT_SPOTS[k]) {
-            Some((p, _)) if tables.key().first() => (p, NO_TURN, Some(ADULT_SPOTS[k])),
-            Some((p, r)) => (p, r, Some(ADULT_SPOTS[k])),
-            None => return Ok(None),
-        }
-    };
+    let Pen { archive, tables, ground, town, .. } = *pen;
+    let Some((pos, rot, spot)) = ground.spot(id, town, *tables.key()) else { return Ok(None) };
     let Some(row) = tables.row(id).cloned() else { return Ok(None) };
     let body = pen.bodies.stem(archive, &row.stem())?;
     let mut g = Grunty::new(pen, hits, &row, &body, [pos, rot], num);
@@ -633,9 +629,8 @@ impl Grunty {
         [pos, rot]: [V4; 2],
         num: u32,
     ) -> Option<Grunty> {
-        let Pen { archive, tables, ref bodies, town_file, save, town } = *pen;
+        let Pen { archive, tables, ref bodies, ground, grow, town } = *pen;
         let id = i32::from(row.id);
-        let grow = Growth::read(save, town);
         let anm_tbl =
             if id >= ROW_YOUNG { AnmTbl::Young(grow.level) } else { AnmTbl::Adult((id - ROW_ADULT) as usize) };
         let first = anm_tbl.name(0);
@@ -701,6 +696,10 @@ impl Grunty {
             anm_tbl,
             grow,
             town,
+            own: match ground {
+                Ground::Town(_) => None,
+                Ground::Own(own) => Some(Box::new(ranch::Own { kept: grow, ..own.clone() })),
+            },
             cam_flag: 0,
             del_flag: 0,
             evolevel: 0,
@@ -726,7 +725,7 @@ impl Grunty {
             tables: tables.clone(),
         };
         if id >= ROW_YOUNG {
-            g.route = route(town).iter().map(|n| dummy(town_file, n).map_or(ee::VF0, |d| d.0)).collect();
+            g.route = ground.route(town);
             g.mark = 1;
             g.next_pos = g.route.get(1).copied().unwrap_or(pos);
             g.core.ch.dirc[2] = get_dirc(g.core.ch.pos, g.next_pos);
@@ -751,8 +750,24 @@ impl Grunty {
         Some(g)
     }
 
-    fn save_grow(&self, save: &mut SaveData) {
-        self.grow.write(save, self.town);
+    fn save_grow(&mut self, save: &mut SaveData) {
+        match &mut self.own {
+            Some(own) => own.kept = self.grow,
+            None => self.grow.write(save, self.town),
+        }
+    }
+
+    /// The record as [`Grunty::save_grow`] last left it.
+    fn kept(&self, save: &SaveData) -> Growth {
+        self.own.as_ref().map_or_else(|| Growth::read(save, self.town), |own| own.kept)
+    }
+
+    /// Where it is fed, and seen from.
+    fn feeding(&self) -> ranch::Feeding {
+        match &self.own {
+            Some(own) => own.feeding,
+            None => self.tables.feeding(self.disc_num.clamp(0, 3) as usize),
+        }
     }
 
     /// `ccChar::SetBaseParam(ccGetNpcParam(id))`.
@@ -1013,7 +1028,7 @@ impl Grunty {
             2 => self.evo_act(ctx),
             3 => {
                 self.growth_num = 0;
-                let d = self.tables.cam_view[self.disc_num.clamp(0, 3) as usize];
+                let d = self.feeding().cam_view;
                 for (c, &t) in self.cam_view.iter_mut().zip(d.iter()).take(3) {
                     *c = set_dist(*c, t, TENTH);
                 }
@@ -1145,6 +1160,9 @@ impl Grunty {
         }
         self.grow.food_num = i32::from(self.msg_num);
         self.save_grow(ctx.save);
+        let level = if grown { Some(4) } else { (self.core.acts.process == 2).then_some(self.evolevel as i16) };
+        let grown = grown.then_some((self.local_id, self.exist != 0));
+        self.events.push(GruntyEvent::Fed(Meal { food: self.food_kind, num: n, grow: self.grow, level, grown }));
     }
 
     /// paramCalc's growing up: evolevel `n`, act 6's proccess 2.
@@ -1214,17 +1232,14 @@ impl Grunty {
     /// each other; the second time the field camera back, and a grown one
     /// that ran off (evonum 7, level 4) off the command lists.
     fn fixed_camera(&mut self, player_dirc: V4, cams: &mut CamList) {
-        let d = self.disc_num.clamp(0, 3) as usize;
         if self.cam_flag == 0 {
-            self.cam_pos = self.tables.cam_pos[d];
-            self.cam_view = self.tables.cam_view[d];
+            let ranch::Feeding { cam_pos, cam_view, inu, player: pl } = self.feeding();
+            (self.cam_pos, self.cam_view) = (cam_pos, cam_view);
             cams.change(CamId::Event);
             cams.active_mut().pos = self.cam_pos;
             cams.active_mut().view = self.cam_view;
             self.cam_flag = 1;
             self.core.acts.num = 4;
-            let inu = self.tables.inu_pos[d];
-            let pl = self.tables.player_pos[d];
             self.core.ch.pos = inu;
             self.core.ch.hit.pos = inu;
             let _ = player_dirc;
@@ -1557,8 +1572,7 @@ impl Grunty {
 
     /// The camera eased back to the town's fixed view and place.
     fn ease_camera(&mut self, cams: &mut CamList) {
-        let d = self.disc_num.clamp(0, 3) as usize;
-        let (v, p) = (self.tables.cam_view[d], self.tables.cam_pos[d]);
+        let ranch::Feeding { cam_view: v, cam_pos: p, .. } = self.feeding();
         for (c, &t) in self.cam_view.iter_mut().zip(v.iter()).take(3) {
             *c = set_dist(*c, t, TENTH);
         }
@@ -1709,7 +1723,7 @@ impl Grunty {
         if let Some(k) = slot {
             self.set_base(ROW_ADULT + self.local_id);
             self.grow.ty[k] = 1;
-            if Growth::read(ctx.save, self.town).ty[k] == 1 {
+            if self.kept(ctx.save).ty[k] == 1 {
                 self.exist = 1;
             }
         }
@@ -1806,11 +1820,14 @@ impl Grunty {
                     self.msg_num = 0;
                     if self.exist != 0 {
                         self.evonum += 1;
-                        self.next_pos = if self.town == 3 && !self.tables.key().early() {
-                            [0x4553_d4a4, 0xc602_86ae, 0x4495_d052, self.next_pos[3]]
-                        } else {
-                            [0xc481_8d71, 0xc605_110a, 0x4495_d052, self.next_pos[3]]
+                        let [x, y, z] = match &self.own {
+                            Some(own) => own.runs,
+                            None if self.town == 3 && !self.tables.key().early() => {
+                                [0x4553_d4a4, 0xc602_86ae, 0x4495_d052]
+                            }
+                            None => [0xc481_8d71, 0xc605_110a, 0x4495_d052],
                         };
+                        self.next_pos = [x, y, z, self.next_pos[3]];
                         self.evocnt = 0;
                         self.change_anm(3, self.grow.level);
                     } else {

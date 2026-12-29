@@ -383,7 +383,7 @@ impl Camera {
     ) {
         let n = self.list.id();
         if annihilated {
-            if n == CamId::Field && self.list.active().kind == kind::EYE {
+            if n == CamId::Field && self.list.kind() == kind::EYE {
                 self.list.active_mut().kind = kind::FOLLOW;
             } else {
                 self.reset_turn();
@@ -396,7 +396,7 @@ impl Camera {
             Revision::MutJp => u32::from(cancel),
             _ => 0,
         };
-        let leaves = pad.push & out != 0 && self.list.active().kind == kind::EYE;
+        let leaves = pad.push & out != 0 && self.list.kind() == kind::EYE;
         if (pad.push & L2 != 0 || leaves)
             && menu_idle
             && n == CamId::Field
@@ -423,12 +423,7 @@ impl Camera {
         }
         let reset =
             (self.scheme.ctrl_type == 0 && pad.push & L1 != 0) || (self.scheme.ctrl_type == 1 && pad.push & R2 != 0);
-        if reset
-            && n != CamId::Event
-            && n != CamId::Battle
-            && self.list.active().kind == kind::FOLLOW
-            && !self.resetting
-        {
+        if reset && n != CamId::Event && n != CamId::Battle && self.list.kind() == kind::FOLLOW && !self.resetting {
             self.mem_dirc_z = rad2deg(player_dirc_z);
             self.resetting = true;
             if pad.pow_l != 0 {
@@ -443,7 +438,7 @@ impl Camera {
     /// `cameraMain`'s last part: while the active camera follows and a
     /// reset runs, `tcam` turns one step back behind the player.
     fn reset_turn(&mut self) {
-        if self.list.active().kind == kind::FOLLOW && self.resetting {
+        if self.list.kind() == kind::FOLLOW && self.resetting {
             let c = self.list.cam_mut(CamId::Field);
             let m = self.mem_dirc_z;
             let mut s = m.wrapping_sub(c.deg[0]);
@@ -594,7 +589,7 @@ impl Camera {
     /// camera that is not the eye view: [`Camera::pos_calc`] on `tcam`, but
     /// only while camera 1 is active and follows.
     pub fn set_manual(&mut self, target: V4, pad: &CamPad, area: i32, wiped: bool, hits: &mut dyn CameraHits) {
-        if self.list.id() == CamId::Field && self.list.active().kind == kind::FOLLOW {
+        if self.list.id() == CamId::Field && self.list.kind() == kind::FOLLOW {
             self.pos_calc(target, pad, area, wiped, hits);
         }
     }
@@ -740,7 +735,7 @@ impl Camera {
             [add(sub(p[0], player_pos[0]), player_pos[0]), add(sub(p[1], player_pos[1]), player_pos[1]), p[2], ONE]
         };
         let a = self.list.active();
-        let (pos, view) = if self.list.id() == CamId::Field {
+        let (pos, view) = if self.list.id() == CamId::Field && !self.list.is_aside() {
             self.shake.apply(self.list.volume(), a.pos, a.view)
         } else {
             (a.pos, a.view)

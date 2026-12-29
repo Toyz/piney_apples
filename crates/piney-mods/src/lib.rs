@@ -21,15 +21,20 @@ mod fault;
 mod files;
 mod foes;
 mod harm;
+mod healing;
+mod limits;
 mod lua;
 mod manifest;
 mod menus;
 mod models;
+mod moves;
 mod names;
+mod orders;
 mod packed;
 pub mod patch;
 mod placing;
 mod questions;
+mod ranch;
 mod rhai;
 mod room;
 mod rules;
@@ -40,7 +45,9 @@ mod signs;
 mod sounds;
 mod switches;
 mod tables;
+mod town_map;
 mod view;
+mod walkers;
 
 #[cfg(test)]
 mod tests;
@@ -56,7 +63,9 @@ use disc::Disc;
 pub use disc::with_versions;
 pub use fault::Fault;
 use files::Files;
-pub use models::{Models, Picture, Recipe, Shape};
+use manifest::{Need, Version};
+pub use models::{Models, OwnFile, Picture, Recipe, Shape};
+pub use moves::{Moves, Of, OwnMoves};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};
@@ -89,6 +98,9 @@ pub const TABLES: &str = "tables";
 /// The folder in it for shapes the game's models are drawn as.
 pub const MODELS: &str = "models";
 
+/// The folder in it for movements in place of the game's.
+pub const MOVES: &str = "moves";
+
 /// The folder in it for its own versions of the disc's files.
 pub const DISC: &str = "disc";
 
@@ -118,6 +130,9 @@ pub struct Mod {
     /// Its folder of pictures for the game's textures (docs/port/textures.md),
     /// if it has one and is sound.
     pub textures: Option<PathBuf>,
+    /// The pictures of one the program brings, by their files' names in it: its
+    /// scripts draw them, and they stand for none of the game's textures.
+    pub pictures: Vec<(&'static str, &'static [u8])>,
     /// Its folder of recordings for the game's sounds (docs/port/sounds.md),
     /// likewise.
     pub sounds: Option<PathBuf>,
@@ -129,6 +144,8 @@ pub struct Mod {
     /// The shapes it has for the game's models (docs/port/models.md),
     /// likewise.
     pub models: Models,
+    /// How it has the game's bodies move (docs/port/moves.md), likewise.
+    pub moves: Moves,
     /// Its versions of the disc's files (docs/port/files.md), likewise.
     pub disc: Disc,
     /// Switched off ([`switch`]): nothing of it is loaded, though
@@ -155,7 +172,7 @@ impl std::fmt::Display for Mod {
                     let rules: Vec<_> = self.rules.iter().map(|r| r.id).collect();
                     write!(f, ", rules: {}", rules.join(", "))?;
                 }
-                if self.textures.is_some() {
+                if self.textures.is_some() || !self.pictures.is_empty() {
                     write!(f, ", textures")?;
                 }
                 if self.sounds.is_some() {
@@ -169,6 +186,9 @@ impl std::fmt::Display for Mod {
                 }
                 if !self.models.is_empty() {
                     write!(f, ", models")?;
+                }
+                if !self.moves.is_empty() {
+                    write!(f, ", movements")?;
                 }
                 if !self.disc.is_empty() {
                     write!(f, ", files of the disc")?;
@@ -247,10 +267,12 @@ fn readings(dir: &Path) -> Vec<Reading> {
 
 /// The mods of `dir`, each read and its rules registered.
 fn all_of(dir: &Path, to_show: bool) -> Vec<Mod> {
-    let mut files = BTreeMap::new();
+    let readings = readings(dir);
+    // One may need a mod the program brings, unless there is another by its id.
+    let mut files = shipped::files(&readings.iter().map(|r| r.m.id.as_str()).collect());
     let mut mods: Vec<Mod> = Vec::new();
     let mut off = Vec::new();
-    for mut r in readings(dir) {
+    for mut r in readings {
         let twice = mods.iter().any(|m| m.id == r.m.id);
         if let Some(said) = r.said.as_mut().filter(|_| to_show && r.m.off && !twice) {
             off.push((mods.len(), std::mem::take(&mut said.rule)));
@@ -275,7 +297,7 @@ impl Source {
         match self {
             Source::Folder(dir) => manifest::read(dir),
             Source::Given(files) => {
-                let text = files.iter().find(|f| f.0 == MANIFEST).map_or("", |f| f.1);
+                let text = files.iter().find(|f| f.0 == MANIFEST).map_or("", |f| shipped::text(f.1));
                 manifest::parsed(text)
             }
         }
@@ -295,19 +317,24 @@ impl Source {
         fits.then_some(path)
     }
 
-    /// The files the scripts of the mod `id` have, and those of the mods it
+    /// The files the scripts of the mod `m` have, and those of the mods it
     /// `needs`, which `of` finds by their ids.
-    fn files(
-        &self,
-        id: &str,
-        needs: &[String],
-        of: impl Fn(&String) -> Option<Arc<Files>>,
-    ) -> Result<Arc<Files>, Fault> {
-        let of = |id: &String| of(id).ok_or_else(|| Fault::Needs(id.clone()));
+    fn files(&self, m: &Mod, needs: &[Need], of: impl Fn(&str) -> Option<Arc<Files>>) -> Result<Arc<Files>, Fault> {
+        let of = |Need { id, least }: &Need| {
+            let files = of(id).ok_or_else(|| Fault::Needs(id.clone()))?;
+            let has = files.version();
+            match least {
+                Some(least) if Version::of(has) < Version::of(least) => {
+                    Err(Fault::Older { id: id.clone(), least: least.clone(), has: has.into() })
+                }
+                _ => Ok(files),
+            }
+        };
         let needs = needs.iter().map(of).collect::<Result<_, _>>()?;
+        let about = [&m.id, &m.version].map(String::clone);
         Ok(Arc::new(match self {
-            Source::Folder(dir) => Files::read(dir, id.into(), needs)?,
-            Source::Given(files) => Files::given(files, id.into()),
+            Source::Folder(dir) => Files::read(dir, about, needs)?,
+            Source::Given(files) => Files::given(files, about),
         }))
     }
 }
@@ -351,7 +378,7 @@ impl Reading {
 
     /// The mods it is to come after, by their ids.
     fn waits_for(&self) -> impl Iterator<Item = &String> {
-        self.said.iter().flat_map(|s| s.needs.iter().chain(&s.after))
+        self.said.iter().flat_map(|s| s.needs.iter().map(|n| &n.id).chain(&s.after))
     }
 
     /// The mod with all of its rules registered, or none and why. `files` has
@@ -363,23 +390,28 @@ impl Reading {
             if twice {
                 return Err(Fault::Twice(m.id.clone()));
             }
-            let own = at.files(&m.id, &said.needs, |id| files.get(id).cloned())?;
+            let own = at.files(&m, &said.needs, |id| files.get(id).cloned())?;
             let made = Made::of(said, &at, own)?;
             piney_rules::register_all(&made.rules)?;
             Ok(made)
         };
         match made() {
-            Ok(Made { files: own, rules, brings: [textures, sounds, text], tables, models, disc }) => {
+            Ok(Made { files: own, rules, brings: [textures, sounds, text], pictures, tables, models, moves, disc }) => {
                 files.insert(m.id.clone(), own.clone());
                 m.files = Some(own);
                 m.rules = rules.iter().map(|r| r.manifest()).collect();
-                (m.textures, m.sounds, m.text) = (textures, sounds, text);
-                (m.tables, m.models, m.disc) = (tables, models, disc);
+                (m.textures, m.pictures, m.sounds, m.text) = (textures, pictures, sounds, text);
+                (m.tables, m.models, m.moves, m.disc) = (tables, models, moves, disc);
             }
             Err(fault) => m.fault = Some(fault),
         }
         m
     }
+}
+
+/// Whether the file `name` of a mod is one of its `folder`'s.
+fn in_folder(name: &str, folder: &str) -> bool {
+    name.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// All a mod brings, read and found sound; nothing of it is in use yet.
@@ -388,8 +420,10 @@ struct Made {
     rules: Vec<&'static dyn Rule>,
     /// Its folders of [`TEXTURES`], [`SOUNDS`] and [`TEXT`].
     brings: [Option<PathBuf>; 3],
+    pictures: Vec<(&'static str, &'static [u8])>,
     tables: Tables,
     models: Models,
+    moves: Moves,
     disc: Disc,
 }
 
@@ -401,20 +435,25 @@ impl Made {
             Source::Given(_) => None,
         };
         let brings = [TEXTURES, SOUNDS, TEXT].map(folder);
-        let tables = folder(TABLES).map(|dir| Tables::read(&dir)).transpose()?.unwrap_or_default();
-        let models = match at {
-            Source::Folder(_) => folder(MODELS).map(|dir| models::read(&dir)).transpose()?.unwrap_or_default(),
-            Source::Given(files) => models::given(files)?,
+        let pictures = match at {
+            Source::Folder(_) => Vec::new(),
+            Source::Given(files) => shipped::pictures(files),
+        };
+        let (tables, models) = match at {
+            Source::Folder(dir) => (Tables::read(&dir.join(TABLES))?, models::read(&dir.join(MODELS))?),
+            Source::Given(files) => (Tables::given(files)?, models::given(files)?),
         };
         let disc = folder(DISC).map(|dir| Disc::read(&dir)).transpose()?.unwrap_or_default();
-        let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && models.is_empty() && disc.is_empty();
+        let moves = folder(MOVES).map(|dir| moves::read(&dir)).transpose()?.unwrap_or_default();
+        let none = [tables.is_empty(), models.is_empty(), moves.is_empty(), disc.is_empty()];
+        let nothing = brings.iter().all(Option::is_none) && none == [true; 4];
         if said.rule.is_empty() && nothing && !files.has_scripts() {
             return Err(Fault::Empty);
         }
         let rules = said.rule.into_iter().map(|r| script::Script::of(at, &files, r));
         // A rule is for as long as the program runs, as the bundled ones are.
         let rules = rules.map(|r| Ok(&*Box::leak(Box::new(r?)) as _)).collect::<Result<_, Fault>>()?;
-        Ok(Made { files, rules, brings, tables, models, disc })
+        Ok(Made { files, rules, brings, pictures, tables, models, moves, disc })
     }
 }
 

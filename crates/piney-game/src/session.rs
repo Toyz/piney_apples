@@ -28,6 +28,7 @@ use crate::mode::{Event, Mode, SceneTo};
 use piney_data::store::Table;
 
 mod console;
+mod fly;
 mod loading;
 mod screen;
 mod settings;
@@ -107,6 +108,8 @@ pub struct Session {
     hold: u32,
     /// The console's `god`: the party at full HP and SP every frame.
     god: bool,
+    /// The console's `fly` and `solids`.
+    flight: fly::Flight,
     /// The console's `items`: the volume's reference, built at the first.
     codex: Option<piney_codex::Codex>,
     /// Not the game's: the HUD's size ([`Mode::set_hud`]), handed to the
@@ -125,10 +128,10 @@ pub struct Session {
     /// Not the game's: what the rules have switched and set themselves, for
     /// the program to keep ([`Session::take_rule_lines`]).
     rule_lines: Vec<String>,
-    /// Not the game's: how the rules want the frames drawn, and the stage
-    /// and rules it was asked for ([`piney_rules::hook::Draw`]).
+    /// Not the game's: how the rules want the frames drawn, and what they were
+    /// asked of ([`piney_rules::hook::Draw`]).
     looks: piney_render::Looks,
-    looks_asked: Option<(piney_rules::hook::Stage, piney_rules::Config)>,
+    looks_asked: Option<settings::Asked>,
     /// Not the game's: the mods were read again since the last frame.
     replaced: bool,
     /// `ccSys+0x358`, which `ccSystem::Ctrl` (main 0x0010a6bc) adds one to
@@ -320,6 +323,7 @@ impl Session {
             options: SessionOptions { voice: crate::mode::voice_given(volume, None), ..Default::default() },
             hold: 0,
             god: false,
+            flight: fly::Flight::default(),
             codex: None,
             hud: crate::mode::Hud::default(),
             wide: false,
@@ -772,8 +776,10 @@ impl Mode for Session {
     /// to the rules (nothing collected when no one does).
     fn step(&mut self, pad: &Pad) -> Frame {
         self.configure_states();
+        let pad = &self.flown(pad);
         let listening = self.listeners.listen(self.rules_hear());
         let mut frame = self.frame(pad);
+        self.flight_written(&mut frame);
         if self.wide {
             frame.widen(self.hud.margin);
         }

@@ -199,7 +199,7 @@ fn event(e: &GruntyEvent, at: &piney_battle::camera::Ear) -> Option<String> {
         GruntyEvent::Player { pos, dirc_z } => format!("[\"player\",{},{dirc_z}]", list(*pos)),
         GruntyEvent::Dropped => "[\"dropped\"]".into(),
         GruntyEvent::Debug(n) => format!("[\"debug\",{n}]"),
-        GruntyEvent::Ear(_) => return None,
+        GruntyEvent::Ear(_) | GruntyEvent::Fed(_) => return None,
     })
 }
 
@@ -247,8 +247,8 @@ fn main() {
                     archive: &archive,
                     tables: &tables,
                     bodies: &mut bodies,
-                    town_file: &tw.core.file,
-                    save: &save,
+                    ground: grunty::Ground::Town(&tw.core.file),
+                    grow: Growth::read(&save, t),
                     town: t,
                 };
                 g = grunty::set_dog(&mut pen, &mut tw.core.hits, id, 0).unwrap();

@@ -1,0 +1,49 @@
+# The keywords the people of the city tell of. In `attrs` 255 is nothing said of
+# it; for the size of the dungeon that is 0.
+[area.words.lia-crownless]
+text = "冠なき"
+slot = 0
+group = 4
+pri = 905
+attrs = { field_type = 255, dungeon_size = 0, weather = 255, ground = 255, object = 255, area_level = 5, enemy_ofs = 6, item_ofs = 255, circle_ofs = 255 }
+
+[area.words.lia-moonstruck]
+text = "狂月の"
+slot = 0
+group = 4
+pri = 905
+attrs = { field_type = 255, dungeon_size = 0, weather = 255, ground = 0, object = 0, area_level = 5, enemy_ofs = 255, item_ofs = 6, circle_ofs = 2 }
+
+[area.words.lia-roaring]
+text = "吼える"
+slot = 1
+group = 4
+pri = 906
+attrs = { field_type = 255, dungeon_size = 0, weather = 255, ground = 255, object = 255, area_level = 255, enemy_ofs = 10, item_ofs = 10, circle_ofs = 2 }
+
+[area.words.lia-weathered]
+text = "風化した"
+slot = 1
+group = 4
+pri = 906
+attrs = { field_type = 8, dungeon_size = 0, weather = 6, ground = 2, object = 2, area_level = 255, enemy_ofs = 255, item_ofs = 255, circle_ofs = 255 }
+
+[area.words.lia-ring]
+text = "ファルの環"
+slot = 2
+group = 4
+pri = 907
+attrs = { field_type = 7, dungeon_size = 11, weather = 255, ground = 255, object = 0, area_level = 255, enemy_ofs = 255, item_ofs = 255, circle_ofs = 255 }
+
+[area.words.lia-standing-stone]
+text = "立石"
+slot = 2
+group = 4
+pri = 907
+attrs = { field_type = 1, dungeon_size = 5, weather = 255, ground = 255, object = 1, area_level = 255, enemy_ofs = 255, item_ofs = 255, circle_ofs = 0 }
+
+# What the stone at 冠なき 吼える ファルの環 leaves.
+[battle.weapon1.lia-cry]
+like = 79
+name = "ファルの叫び"
+str = ["Ｌｖ９９#Yレア#W：双剣士専用の武器", "石がまことの王を呼んで叫ぶ", "△ボタン：ステータスを見る"]

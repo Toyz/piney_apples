@@ -1,0 +1,9 @@
+# The list ends at 65 here.
+[battle.arm.66]
+like = 0 # Wrist Band
+name = "オークバックラー"
+skill_id = [182, -1, -1] # Ap Vorv
+price = 200
+str = ["Ｌｖ１：腕に着ける軽装の防具", "木の板に鉄のふちの丸い盾", "△ボタン：ステータスを見る"]
+elm.tolerance = { body = 50 }
+elm.battle_ability = { p_def = 40, p_eva = -10, m_eva = 20 } # shown as 4, -1 and 2: the tables have tenths

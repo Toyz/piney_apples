@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use error::CardError;
+use piney_data::save::{Rows, SaveData};
 use piney_data::volume::{Region, Volume};
 pub use piney_rules::sidecar::Side;
 use serde::{Deserialize, Serialize};
@@ -969,18 +970,33 @@ fn byte_sum(bytes: &[u8]) -> u16 {
 }
 
 /// Not the game's: how many kinds of item Elf's Haven keeps past the places
-/// of the save in slot `slot`, whose file's bytes are `bytes`
-/// (`piney_rules::haven`).
-pub fn kept_beside(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> usize {
-    let sides = sides_at(&card.join(own_dir_name(part)).join(slot_file_name(slot)), slot);
-    let read = sides.first().and_then(|s| piney_rules::sidecar::read(s, bytes));
+/// of the save in slot `slot` (`piney_rules::haven`).
+pub fn kept_beside(card: &Path, part: Volume, slot: usize) -> usize {
+    let path = card.join(own_dir_name(part)).join(slot_file_name(slot));
+    let read = fs::read(&path).ok().and_then(|b| piney_rules::sidecar::read(sides_at(&path, slot).first()?, &b));
     read.map_or(0, |r| r.beside.kinds())
 }
 
+/// The slot file `bytes` with the mods' own rows by the numbers they have
+/// now, and those that are not there (`piney_data::save::Rows`); `side` is
+/// what lies beside it.
+fn put_right(part: Volume, side: Option<&Side>, mut bytes: Vec<u8>) -> Vec<u8> {
+    let read = side.and_then(|s| piney_rules::sidecar::read(s, &bytes)).filter(|r| !r.rows.is_empty());
+    if let Some((read, mut save)) = read.zip(SaveData::from_bytes(&bytes).ok()) {
+        read.put_right(&mut save, piney_data::edits::names(part));
+        for (to, from) in bytes.iter_mut().zip(save.record()) {
+            *to = *from;
+        }
+    }
+    bytes
+}
+
 /// Slot `slot` (0-11) of part `part` on the card directory `card`, read to
-/// be edited: the slot file as it is, when the index marks it used and its
-/// sum is the one the load checks (over the part's size, or over a longer
-/// Infection file whole, as `ccSaveSys`'s load in `savesys` takes it).
+/// be edited: the slot file, when the index marks it used and its sum is the
+/// one the load checks (over the part's size, or over a longer Infection file
+/// whole, as `ccSaveSys`'s load in `savesys` takes it). It is as it was
+/// written but for the rows of mods, which have the numbers of the mods in
+/// use now, as a load gives them.
 pub fn read_save(card: &Path, part: Volume, slot: usize) -> Result<Vec<u8>, CardError> {
     let rec = record(&card_index(card, part), slot).ok_or(CardError::Empty { part, slot })?;
     let path = card.join(own_dir_name(part)).join(slot_file_name(slot));
@@ -994,7 +1010,7 @@ pub fn read_save(card: &Path, part: Volume, slot: usize) -> Result<Vec<u8>, Card
     if !sums {
         return Err(CardError::Sum { part, slot });
     }
-    Ok(bytes)
+    Ok(put_right(part, sides_at(&path, slot).first(), bytes))
 }
 
 /// What [`rewrite_slot`] wrote: the slot's new index record, and the
@@ -1034,14 +1050,25 @@ pub fn rewrite_slot(card: &Path, part: Volume, slot: usize, bytes: &[u8]) -> Res
     // The sidecars stay the save's: bound to the new bytes.
     let old = fs::read(&slot_path).map_err(|e| err(&slot_path, e))?;
     let sides = sides_at(&slot_path, slot);
+    let now = piney_data::edits::names(part);
     fs::write(&slot_path, bytes).map_err(|e| err(&slot_path, e))?;
+    let mut stamped = false;
     for p in &side_paths {
         let side = sides.iter().find(|s| p.extension().is_some_and(|e| e == s.ext()));
-        match side.and_then(|s| piney_rules::sidecar::restamp(s, &old, bytes)) {
-            Some(s) => fs::write(p, s.bytes()).map_err(|e| err(p, e))?,
+        match side.and_then(|s| piney_rules::sidecar::restamp(s, &old, bytes, now)) {
+            Some(s) => {
+                fs::write(p, s.bytes()).map_err(|e| err(p, e))?;
+                stamped = true;
+            }
             None if p.is_file() => fs::remove_file(p).map_err(|e| err(p, e))?,
             None => {}
         }
+    }
+    // One of a mod's things can have been put in where there was none.
+    let new = || piney_rules::sidecar::write(&Default::default(), &Default::default(), &Rows::default(), now, bytes);
+    if let Some(side) = (!stamped).then(new).flatten() {
+        let p = dir.join(beside_file_name(slot));
+        fs::write(&p, side).map_err(|e| err(&p, e))?;
     }
     index[slot * INFO_SIZE..(slot + 1) * INFO_SIZE].copy_from_slice(&rec);
     fs::write(&index_path, &index).map_err(|e| err(&index_path, e))?;
@@ -1675,7 +1702,14 @@ mod tests {
         let rules = |bytes: &[u8], n: u32| {
             let mut s = piney_rules::State::default();
             s.set_saved(&n);
-            piney_rules::sidecar::write(&std::collections::BTreeMap::from([("toy", &s)]), &Default::default(), bytes)
+            piney_rules::sidecar::write(
+                &std::collections::BTreeMap::from([("toy", &s)]),
+                &Default::default(),
+                &Default::default(),
+                &Default::default(),
+                bytes,
+            )
+            .unwrap()
         };
         let side = |at: &Path, name: String| at.join(dir).join(name);
         fs::write(side(&src, beside_file_name(0)), rules(&kite, 1)).unwrap();
@@ -1699,6 +1733,60 @@ mod tests {
         assert!(c.write_beside(0, 0, Some(&rules(&kite, 3))));
         assert!(!side(&card, legacy_beside_file_name(0)).exists());
         assert!(c.write_beside(0, 0, None) && !side(&card, beside_file_name(0)).exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A mod's drink that has another number than as the slot was written: the
+    /// editor has it by the one of now, and so has the slot it writes, with a
+    /// sidecar beside it where there was none.
+    #[test]
+    fn the_editor_has_a_mods_rows_as_a_load_has_them() {
+        use piney_data::edits::{Edit, Said, names, use_edits};
+        use piney_data::save::by_id;
+        const DRINK: &str = "battle.item_r.cold-drink";
+        // Of its own, since every test here has the tables of its volume.
+        const V: Volume = Volume::InfJp;
+        if !tables(&[V]) {
+            return;
+        }
+        let mut edit = Edit::default();
+        let row = DRINK.split('.').fold(&mut edit, |e, key| e.at(key));
+        row.at("price").set(Said::Whole(1), String::new(), String::new());
+        use_edits(V, edit);
+        let now = names(V)[DRINK];
+        let root = scratch("piney-editor-rows");
+        let card = root.join("memcard").join("slot1");
+        let dir = card.join(own_dir_name(V));
+        let with = |id: usize, count| {
+            let mut save = SaveData::from_bytes(&inf_save("Kite", 34, 60)).unwrap();
+            save.set_i16(by_id::item_list(0), id as i16);
+            save.set_u8(by_id::item_list(0) + 2, 10);
+            save.set_u8(by_id::item_list(0) + 3, count);
+            save.bytes().to_vec()
+        };
+        let old = with(now + 5, 3);
+        inf_dir(&dir, &[(0, &old), (4, &with(now, 1))]);
+        fs::rename(dir.join(own_dir_name(Volume::Inf)), dir.join(own_dir_name(V))).unwrap();
+        let side = |n: usize, slot: &[u8]| {
+            let names = [(DRINK.to_string(), n), ("battle.item_r.not-his".to_string(), n + 1)].into();
+            piney_rules::sidecar::write(&Default::default(), &Default::default(), &Rows::default(), &names, slot)
+        };
+        fs::write(dir.join(beside_file_name(0)), side(now + 5, &old).unwrap()).unwrap();
+        for (slot, count) in [(0, 3), (4, 1)] {
+            assert!(read_save(&card, V, slot).unwrap() == with(now, count), "slot {slot}");
+            let edited = with(now, 9);
+            rewrite_slot(&card, V, slot, &edited).unwrap();
+            assert!(
+                read_save(&card, V, slot).unwrap() == edited
+                    && fs::read(dir.join(slot_file_name(slot))).unwrap() == edited
+            );
+            let written = fs::read(dir.join(beside_file_name(slot))).ok();
+            assert!(written == side(now, &edited), "slot {slot}");
+            // Without the drink there is nothing more to tell.
+            rewrite_slot(&card, V, slot, &with(3, 1)).unwrap();
+            assert!(!dir.join(beside_file_name(slot)).exists(), "slot {slot}");
+        }
+        use_edits(V, Edit::default());
         let _ = fs::remove_dir_all(&root);
     }
 }

@@ -101,17 +101,21 @@ pub struct MemberAt {
 
 /// Files read in place of an archive's own: a mod's.
 pub trait Versions: Send + Sync {
-    /// What the file `stem` is read as, `game` the disc's own of it; None
-    /// where it is that.
-    fn of(&self, stem: &str, game: &[u8]) -> Option<Vec<u8>>;
+    /// What the file `stem` is read as, `game` the disc's own of it or what
+    /// the versions before made of that; None where it is that. `disc` reads
+    /// another as the disc has it.
+    fn of(&self, stem: &str, game: &[u8], disc: &Others) -> Option<Vec<u8>>;
 }
+
+/// An archive's files by their names, as they are on the disc.
+pub type Others<'a> = dyn Fn(&str) -> Option<Vec<u8>> + 'a;
 
 #[derive(Clone)]
 pub struct Archive {
     data: Vec<u8>,
     members: Vec<Member>,
     origin: Origin,
-    versions: Option<Arc<dyn Versions>>,
+    versions: Vec<Arc<dyn Versions>>,
 }
 
 impl Archive {
@@ -185,12 +189,14 @@ impl Archive {
             }
             members.push(Member { index: i, offset: o, length: end - o, name, mtime });
         }
-        Ok(Archive { data, members, origin, versions: None })
+        Ok(Archive { data, members, origin, versions: Vec::new() })
     }
 
-    /// The archive with `versions` in place of its files from here on.
-    pub fn with_versions(self, versions: Arc<dyn Versions>) -> Archive {
-        Archive { versions: Some(versions), ..self }
+    /// The archive with `versions` in place of its files from here on, after
+    /// those it has.
+    pub fn with_versions(mut self, versions: Arc<dyn Versions>) -> Archive {
+        self.versions.push(versions);
+        self
     }
 
     pub fn members(&self) -> &[Member] {
@@ -210,13 +216,23 @@ impl Archive {
                 r.insert(m.name.clone(), (m.offset, m.length));
             }
         });
+        let mut out = self.unpacked(m)?;
+        let disc = |name: &str| self.unpacked(self.find(name)?).ok();
+        for versions in &self.versions {
+            out = versions.of(&m.stem(), &out, &disc).unwrap_or(out);
+        }
+        Ok(out)
+    }
+
+    /// The file `m` as it is on the disc.
+    fn unpacked(&self, m: &Member) -> Result<Vec<u8>> {
         let raw = self.data.try_slice(m.offset, m.length)?;
         let mut out = Vec::new();
         GzDecoder::new(raw).read_to_end(&mut out).map_err(|e| Error::Format(format!("{}: {e}", m.name)))?;
         // The reader grows the buffer by doubling; what it is kept as (a
         // CCSF file's bytes, a stream's scene of 70 MB) holds only the file.
         out.shrink_to_fit();
-        Ok(self.versions.as_ref().and_then(|v| v.of(&m.stem(), &out)).unwrap_or(out))
+        Ok(out)
     }
 
     pub fn inflate_named(&self, name: &str) -> Result<Vec<u8>> {

@@ -61,11 +61,11 @@ impl Rule for Wilds {
             // The first frame that anyone stands there.
             Hook::MapDrawn(_) if !heard.put && !cx.stands.is_empty() => {
                 heard.put = true;
-                let Point { x, y } = cx.stands[0].at;
+                let Point { x, y, .. } = cx.stands[0].at;
                 let put = |what, at| Action::Put(Put { what, at });
                 vec![
                     put(Monster::from(GOBLIN).into(), Spot::Ahead { by: AHEAD, aside: 300 }),
-                    put(What::Chest { item: Some(DRINK), trapped: false }, Spot::At(Point { x: x + 150, y })),
+                    put(What::Chest { item: Some(DRINK), trapped: false }, Spot::At(Point::on(x + 150, y))),
                     put(What::Portal(None), Spot::Ahead { by: AHEAD, aside: -300 }),
                 ]
             }

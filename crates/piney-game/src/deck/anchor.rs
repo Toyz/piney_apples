@@ -13,6 +13,11 @@ use std::{cell::RefCell, collections::HashMap};
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Counts {
+    pub bubble: [usize; 3],
+    pub reflect: [usize; 3],
+    pub pickup: [usize; 3],
+    pub field_fx: [usize; 3],
+    pub field_change: [usize; 3],
     pub paw: [usize; 3],
     pub ring: [usize; 3],
     pub water: [usize; 3],
@@ -30,6 +35,7 @@ pub(crate) struct Counts {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Paw,
+    Pickup,
     Status,
     Ring { owner: usize, pos: [u32; 4], status: i32, born: i16, random: u32, age: i16 },
 }
@@ -67,10 +73,27 @@ struct Stamp {
 }
 #[derive(Default)]
 struct Capture {
+    bubbles: Vec<piney_fieldui::bubble_sample::Bubble>,
+    sources: HashMap<Source, Option<(u16, u32)>>,
     ids: Vec<Option<Id>>,
     samples: Vec<Stamp>,
     cursor: Vec<Group>,
     counts: Counts,
+}
+// Compare stationary world effects only. Count requests before culling,
+// separately from particles. Ambiguous duplicates never count as matches.
+type Source = (&'static str, &'static str, [u32; 4], i16);
+pub fn ambient(s: &piney_world::sprite::EffSprite) {
+    CAP.with_borrow_mut(|slot| {
+        let Some(c) = slot else { return };
+        c.counts.field_fx[0] += 1;
+        c.counts.field_fx[1] += usize::from(s.eff.starts_with("EFF_sflenz_"));
+        c.counts.field_fx[2] += usize::from(s.eff == "EFF_o_spark_s0_");
+        c.sources
+            .entry((s.file, s.eff, s.pos, s.layer))
+            .and_modify(|v| *v = None)
+            .or_insert(Some((s.pattern, s.transparency)));
+    });
 }
 thread_local! {static CAP:RefCell<Option<Capture>>=const{RefCell::new(None)};}
 // Observe the actual generator slot before depth sorting loses its identity.
@@ -130,6 +153,16 @@ pub fn step<'a>(
         return;
     }
     let paw = fx.particles.statics[1];
+    // Row 94 is shared by foods, chests and other open effects. Keep
+    // generation identity even when the spawning object has disappeared.
+    let pickups: Vec<_> = fx
+        .particles
+        .gens
+        .iter()
+        .chain(&fx.particles.dead)
+        .filter(|g| g.row == piney_effect::effect::heal::OPEN_BOX_ROW)
+        .map(|g| g.sn)
+        .collect();
     // Most overhead sprites come from the condition's five direct emitters.
     // Stat sparks use a separate controller. Require its exact generation,
     // character and polarity as well as an ability-specific generator row.
@@ -152,6 +185,8 @@ pub fn step<'a>(
         let Some(generator) = g else { return };
         let kind = if Some(generator) == paw {
             Kind::Paw
+        } else if pickups.contains(&generator) {
+            Kind::Pickup
         } else if status.contains(&generator) {
             Kind::Status
         } else {
@@ -204,18 +239,28 @@ impl Frames {
         let _guard = Guard;
         let mut next = std::mem::take(&mut self.old);
         next.ids.clear();
+        next.sources.clear();
         next.samples.clear();
         next.counts = Counts::default();
         CAP.set(Some(next));
-        let (frame, cursor) = cursor_sample::capture(step);
+        let ((frame, cursor), bubbles) = piney_fieldui::bubble_sample::capture(|| cursor_sample::capture(step));
         self.old = std::mem::replace(&mut self.new, CAP.take().unwrap_or_default());
         self.new.cursor = cursor;
+        self.new.bubbles = bubbles;
+        for (key, value) in &self.new.sources {
+            if let (Some((a, x)), Some(Some((b, y)))) = (value, self.old.sources.get(key)) {
+                self.new.counts.field_change[0] += 1;
+                self.new.counts.field_change[1] += usize::from(a != b);
+                self.new.counts.field_change[2] += usize::from(x != y);
+            }
+        }
         super::widen_sprites(
             frame.width,
             self.new
                 .samples
                 .iter_mut()
                 .map(|x| &mut x.prim)
+                .chain(self.new.bubbles.iter_mut().flat_map(|b| b.pieces.iter_mut()))
                 .chain(self.new.cursor.iter_mut().flat_map(|g| g.pieces.iter_mut())),
         );
         frame
@@ -224,19 +269,24 @@ impl Frames {
         self.new.counts
     }
     pub fn has_samples(&self) -> bool {
-        !self.new.samples.is_empty() || !self.new.cursor.is_empty()
+        !self.new.samples.is_empty() || !self.new.cursor.is_empty() || !self.new.bubbles.is_empty()
     }
     #[cfg(test)]
     pub fn apply(&self, frame: &mut Frame, mode: Pivot) -> Counts {
         self.sample(frame, mode, false)
     }
+    #[cfg(test)]
     pub fn sample(&self, frame: &mut Frame, mode: Pivot, ripple: bool) -> Counts {
+        self.sample_prism(frame, mode, ripple, false)
+    }
+    pub fn sample_prism(&self, frame: &mut Frame, mode: Pivot, ripple: bool, prism: bool) -> Counts {
         let mut c = self.new.counts;
         if !self.has_samples() {
             return c;
         }
         let start = std::time::Instant::now();
         let show = mode == Pivot::Show;
+        c.bubble = super::prism::bubbles(frame, &self.old.bubbles, &self.new.bubbles, show && prism);
         // Keep the overhead HUD as a measured control in Anchor 1.
         cursor(frame, &self.old.cursor, &self.new.cursor, false, &mut c);
         // Only index commands once. Reject repeated origins conservatively.
@@ -260,6 +310,7 @@ impl Frames {
             for b in &self.new.samples {
                 let stats = match b.id.kind {
                     Kind::Paw => &mut c.paw,
+                    Kind::Pickup => &mut c.pickup,
                     Kind::Status => &mut c.status,
                     Kind::Ring { .. } => &mut c.ring,
                 };
@@ -284,10 +335,10 @@ impl Frames {
                     continue;
                 }
                 stats[1] += 1;
-                if show && (ripple || !matches!(b.id.kind, Kind::Ring { .. })) {
-                    // Keep the newest UV cell, color and blend. Only foot dust fades
+                if show && (ripple || !matches!(b.id.kind, Kind::Ring { .. })) && (prism || b.id.kind != Kind::Pickup) {
+                    // Keep the newest UV cell, color and blend. Pickup sparks and foot dust fade
                     // between samples. Status pulses still have their authored timing.
-                    let fade = b.id.kind == Kind::Paw;
+                    let fade = matches!(b.id.kind, Kind::Paw | Kind::Pickup);
                     for (v, u) in p.verts.iter_mut().zip(&a.prim.verts) {
                         v.x = v.x.midpoint(u.x);
                         v.y = v.y.midpoint(u.y);
@@ -464,6 +515,21 @@ mod tests {
             assert_eq!(h.sample(&mut f, Pivot::Show, false).ring[2], 0);
             assert_eq!(h.sample(&mut f, Pivot::Show, true).ring[2], usize::from(ok));
         }
+    }
+    #[test]
+    fn pickup_requires_a_continuing_particle_and_generator() {
+        let mut h = Frames::default();
+        h.old.samples.push(stamp(10., 40, 1, Kind::Pickup));
+        h.new.samples.push(stamp(20., 80, 1, Kind::Pickup));
+        let mut f = Frame::new();
+        f.cmds.push(Cmd::Prim(quad(20., 80)));
+        assert_eq!(h.sample_prism(&mut f, Pivot::Show, true, false).pickup, [1, 1, 0]);
+        h.old.samples[0].id.generator += 1;
+        assert_eq!(h.sample_prism(&mut f, Pivot::Show, true, true).pickup, [1, 0, 0]);
+        h.old.samples[0].id.generator -= 1;
+        assert_eq!(h.sample_prism(&mut f, Pivot::Show, true, true).pickup, [1, 1, 1]);
+        assert_eq!(first(&f, 0).x, 15.);
+        assert_eq!(first(&f, 0).rgba.0[3], 60);
     }
     #[test]
     fn bar_moves_as_a_unit_even_when_hp_changes() {

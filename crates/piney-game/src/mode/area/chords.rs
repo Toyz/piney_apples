@@ -1,6 +1,6 @@
 //! Not the game's: the rules' `Chord` and `ButtonHeld` hooks
 //! (docs/port/rules.md), a face button pressed while a shoulder button is
-//! held, in play or over a row of the Items or the Skills page.
+//! held, in play or over a row of a page.
 
 use piney_data::save::offset;
 use piney_fieldui::menus::quick::{Quick, What};
@@ -75,10 +75,26 @@ impl AreaMode {
         }
     }
 
+    /// Whether a menu could come up now, but for what the game has to say.
+    fn no_menu(&self) -> bool {
+        self.ui.menu_type() == -1 && self.ui.ctrl.open_req < 0 && !self.world.pg_ride()
+    }
+
     /// Whether the player could open PERSONAL now.
     pub(super) fn may_open(&self) -> bool {
-        let plays = self.ui.menu_type() == -1 && self.ui.ctrl.open_req < 0 && !self.world.pg_ride();
-        plays && self.world.may_open_menu()
+        self.no_menu() && self.world.may_open_menu()
+    }
+
+    /// An order a rule gives those with Kite, as soon as the player could open
+    /// CHAT.
+    pub(super) fn rules_order(&mut self) {
+        if self.no_menu()
+            && self.world.may_open_chat()
+            && let Some(order) = self.world.state_mut().rules.take_order()
+            && self.ui.use_quick(Quick { what: What::Order(order), ask: false, pushed: false })
+        {
+            self.world.wait_for_menu();
+        }
     }
 
     /// The menu a rule has asked for, as soon as the player could open
@@ -103,8 +119,8 @@ impl AreaMode {
         if let Some(row) = self.ui.ctrl.row() {
             return Some(Place(Some(row)));
         }
-        let plays = self.ui.menu_type() == -1 && !self.world.pg_ride() && self.world.may_open_menu();
-        plays.then_some(Place(None))
+        let plays = self.ui.menu_type() == -1 && !self.world.pg_ride();
+        (plays && (self.world.may_open_menu() || self.world.may_open_chat())).then_some(Place(None))
     }
 
     /// The shoulders that do something at their push: all on a page, which
@@ -131,10 +147,17 @@ impl AreaMode {
                 Action::Unasked => ask = false,
                 Action::UseItem { cat, id } if on.is_none() => what = Some(What::Item(cat, id)),
                 Action::UseSkill(n) if on.is_none() => what = Some(What::Skill(n)),
+                Action::OrderParty(o) if on.is_none() => what = Some(What::Order(o)),
                 a => tracing::warn!("{a:?} is not taken at this Chord"),
             }
         }
-        self.heard.asked = what.map(|what| Quick { what, ask });
-        taken || what.is_some()
+        let taken = taken || what.is_some();
+        // Kite asleep or down can still give an order, and do nothing else.
+        let may = |w: &What| match w {
+            What::Order(_) => self.world.may_open_chat(),
+            What::Item(..) | What::Skill(_) => self.world.may_open_menu(),
+        };
+        self.heard.asked = what.filter(may).map(|what| Quick { what, ask, pushed: true });
+        taken
     }
 }

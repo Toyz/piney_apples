@@ -12,6 +12,7 @@ use crate::ctrl::{After, Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
 use crate::items::Item;
 use crate::menus::getitem::sleep_others;
 use crate::menus::system::{extract_menu, push_msg_requests};
+use crate::menus::under;
 use crate::names::Names;
 use crate::spr::{font_type, make_num, slot_rows};
 use crate::talk::{self, TalkReq};
@@ -254,29 +255,10 @@ pub fn fountain_menu2(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
                     None => {}
                 }
             }
-            item_help(m, x, it);
+            under::item(m, x, it);
             Flow::Done
         }
         _ => Flow::Done,
-    }
-}
-
-/// `DispMsg`: the item's name and comment in the window (none for an
-/// empty slot).
-fn item_help(m: &mut MenuCtrl, x: &Ctx, it: Item) {
-    let names = x.save.names();
-    let p = x.texts.items.item(i32::from(it.cat), i32::from(it.id)).filter(|_| it.cat >= 0 && it.id >= 0);
-    match p {
-        Some(p) => {
-            let p = p.clone();
-            m.msg.disp_msg(
-                0x100,
-                Some(&p.name),
-                [Some(&p.comment[0]), Some(&p.comment[1]), Some(&p.comment[2])],
-                &names,
-            );
-        }
-        None => m.msg.disp_msg(0x100, None, [None, None, None], &names),
     }
 }
 
@@ -287,7 +269,7 @@ pub fn after(m: &mut MenuCtrl, t: Tail, x: &mut Ctx) {
             let bag = throwables(x);
             let i = m.cur();
             let it = bag.get(m.lists[i].select.max(0) as usize).copied().unwrap_or(Item::NONE);
-            item_help(m, x, it);
+            under::item(m, x, it);
         }
         Tail::Hold => {
             hold(m, x);

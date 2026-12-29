@@ -119,6 +119,7 @@ fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, 
             finer: None,
             shape: None,
             item: None,
+            wears: None,
         }))
     };
     if !opaque.is_empty() {

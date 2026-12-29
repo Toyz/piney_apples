@@ -4,7 +4,7 @@ use std::fmt;
 
 use piney_rules::RuleError;
 
-use crate::{API, DISC, MANIFEST, MODELS, SOUNDS, TABLES, TEXT, TEXTURES};
+use crate::{API, DISC, MANIFEST, MODELS, MOVES, SOUNDS, TABLES, TEXT, TEXTURES};
 
 #[derive(Debug)]
 pub enum Fault {
@@ -36,6 +36,8 @@ pub enum Fault {
     Twice(String),
     /// A mod it needs that is not there, is switched off or has a fault.
     Needs(String),
+    /// One it needs that is of an earlier version than it wants.
+    Older { id: String, least: String, has: String },
     /// It and others each want to come after the other.
     Round,
     /// A file of its changes to the game's tables that is not one: where, and
@@ -43,6 +45,8 @@ pub enum Fault {
     Table(String),
     /// A file of its models that is not one: where, and what.
     Model(String),
+    /// A file of its movements that is not one: where, and what.
+    Moves(String),
     /// Something in its folder for the disc's files that does not belong there.
     Disc(String),
     /// A packed mod that cannot be unpacked.
@@ -70,7 +74,9 @@ impl fmt::Display for Fault {
             }
             Fault::Outside(file) => write!(f, "{MANIFEST}: the script {file} is not in the mod's folder"),
             Fault::Language(file) => write!(f, "{MANIFEST}: the script {file} is neither .lua nor .rhai"),
-            Fault::Script(why) | Fault::Table(why) | Fault::Model(why) | Fault::Disc(why) => f.write_str(why),
+            Fault::Script(why) | Fault::Table(why) | Fault::Model(why) | Fault::Moves(why) | Fault::Disc(why) => {
+                f.write_str(why)
+            }
             Fault::NoHook { file } => {
                 let hooks: Vec<_> = piney_rules::HookKind::ALL.iter().map(|k| k.name()).collect();
                 write!(f, "{file} has a function for none of the hooks ({})", hooks.join(", "))
@@ -79,11 +85,15 @@ impl fmt::Display for Fault {
             Fault::Empty => write!(
                 f,
                 "it has nothing in it: no [[rule]] in {MANIFEST}, no folder {TEXTURES}, {SOUNDS}, {TEXT}, {TABLES}, \
-                 {MODELS} or {DISC}, and no script for other mods"
+                 {MODELS}, {MOVES} or {DISC}, and no script for other mods"
             ),
             Fault::Many(most) => write!(f, "it has more than {most} files for its scripts"),
             Fault::Twice(id) => write!(f, "another mod is called {id} already"),
             Fault::Needs(id) => write!(f, "it needs the mod {id}, which is not there or not loaded"),
+            Fault::Older { id, least, has } => {
+                write!(f, "it needs the mod {id} from version {least} on, and there is ")?;
+                f.write_str(if has.is_empty() { "one that says no version" } else { has })
+            }
             Fault::Round => write!(f, "it and another mod each want to come after the other"),
             Fault::Packed(why) => write!(f, "it cannot be unpacked: {why}"),
         }

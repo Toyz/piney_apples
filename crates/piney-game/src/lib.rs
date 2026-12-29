@@ -13,6 +13,7 @@ mod extra;
 mod figures;
 mod host;
 mod mode;
+mod moves;
 mod render;
 mod session;
 pub mod settings;
@@ -47,6 +48,7 @@ use crate::mode::{Event, Mode, TestCard};
 use crate::settings::{Key, Settings, Value};
 use crate::sound::Audio;
 
+pub use extra::stage;
 pub use launcher::{BUILD, version};
 
 /// A disc as the game opens it: its data files, never its boot executable
@@ -946,7 +948,7 @@ impl App {
                     && self.replay.is_empty()
                     && self.console.fonts().is_some()
                     && self.win.as_ref().is_some_and(|w| w.config.width >= 320 && w.config.height >= 180);
-                if self.journal.pad(live.buttons, can_open, self.audio.as_ref()) {
+                if self.journal.controls(&mut live.buttons, can_open, self.audio.as_ref()) {
                     self.keyboard.release_all();
                     reading = true;
                     steps -= 1;
@@ -1075,6 +1077,7 @@ impl App {
             self.deck.history.3.glow_mode = self.deck.glow_mode;
             self.deck.history.3.anchor_mode = self.deck.anchor_mode;
             self.deck.history.3.ripple = self.deck.ripple;
+            self.deck.history.3.prism = self.deck.prism;
             let mut frame = self.journal.capture(rate as u32, || {
                 self.deck.history.capture(self.deck.snow, self.deck.shadows, || self.mode.step(&self.pad))
             });
@@ -1980,15 +1983,18 @@ struct Booted {
     mode: Box<dyn Mode>,
 }
 
+/// `archive`, of the disc `volume`, with what the mods have in place of its
+/// files and how they have the bodies in them move.
+fn with_mods(archive: Archive, volume: piney_data::volume::Volume) -> Archive {
+    let mods = piney_mods::loaded();
+    moves::with_moves(piney_mods::with_versions(archive, mods, volume), mods)
+}
+
 fn boot(o: &Options) -> Result<Booted, String> {
     let mut disc = crate::open_disc(&o.iso).map_err(|e| e.to_string())?;
     let volume = piney_data::volume::of_disc(&mut disc).map_err(|e| e.to_string())?;
     let data = disc.read_path("DATA/DATA.BIN").map_err(|e| e.to_string())?;
-    let archive = Arc::new(piney_mods::with_versions(
-        Archive::new(data).map_err(|e| e.to_string())?,
-        piney_mods::loaded(),
-        volume,
-    ));
+    let archive = Arc::new(with_mods(Archive::new(data).map_err(|e| e.to_string())?, volume));
     let mut assets = Assets::new(archive.clone());
     let mode = make_mode("game", &mut assets, o)?;
     Ok(Booted { archive, volume, mode })
@@ -2323,6 +2329,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut args = args.into_iter().peekable();
     // `--shot` with no file after it: a headless run all the same.
     let mut shot_bare = false;
+    // For another program, by its asking ([`stage`]).
+    let mut staged = false;
     while let Some(a) = args.next() {
         match settings::cli::flag(&a, &mut args) {
             Some(Ok((key, v))) => {
@@ -2358,6 +2366,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--deck-models" => deck.models = true,
             "--deck-town" => deck.town = true,
             "--deck-journal" => journal.enabled = true,
+            "--deck-prism" => deck.prism.smooth = true,
+            "--deck-water-time" => deck.prism.reflection = true,
+            "--deck-water-fine" => deck.prism.fine = true,
             "--deck-ripple" => deck.ripple = true,
             "--deck-anchor" => deck.anchor_mode = deck::Pivot::Show,
             "--deck-anchor-observe" => deck.anchor_mode = deck::Pivot::Observe,
@@ -2418,6 +2429,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--mail" => mail = args.next().unwrap_or_default().split(',').filter_map(|m| m.parse().ok()).collect(),
             "--no-events" => scripts = false,
             "--mute" => mute = true,
+            "--stage" => staged = true,
             "--pad-log" => pad_log = args.next(),
             "--mods" => mods = args.next().map(PathBuf::from),
             "--export-textures" => making = args.next().map(|dir| Make::Textures(dir.into())),
@@ -2471,7 +2483,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--deck-models: recover nearby animated models in world space");
                 println!("--deck-town: extend Return to cleared town contacts");
                 println!(
-                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  Open session history with L3 + Up or F4\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  History with Start + Select, L3 + Up or F4\n--deck-prism  Smooth bubble groups and pickup particles\n--deck-water-time  Half-step canal coordinates\n--deck-water-fine  Sample the canal image at 512x512\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
                 );
                 println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
                 println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");
@@ -2677,7 +2689,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     // A window keeps the settings across the parts; a headless run leaves
     // the file alone and takes the defaults, under the flags.
-    let windowed = !(town_bench.is_some() || shot.is_some() || shot_bare || webp_out.is_some());
+    let windowed = !(town_bench.is_some() || shot.is_some() || shot_bare || webp_out.is_some() || staged);
     let settings_path = windowed.then(settings::path).flatten();
     let file = settings_path.as_deref().and_then(settings::Settings::load);
     let run = file.unwrap_or_default().with(&over);
@@ -2693,9 +2705,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         if let Some(dir) = mods.clone().or_else(own) {
             piney_mods::load(&dir);
             use_texts(&run);
-            piney_mods::use_tables();
         }
         piney_mods::load_shipped();
+        piney_mods::use_tables();
+        piney_world::shape::read_by(figures::solids);
     }
     // Each volume's tables come from its disc's port data.
     for path in &playing {
@@ -2743,7 +2756,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     };
     let archive = match Archive::new(data) {
-        Ok(a) => Arc::new(piney_mods::with_versions(a, piney_mods::loaded(), volume)),
+        Ok(a) => Arc::new(with_mods(a, volume)),
         Err(e) => {
             tracing::error!("{}: DATA/DATA.BIN: {e}", iso.display());
             return ExitCode::from(1);
@@ -2788,8 +2801,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // for a pad log written now or later from the console.
     let record = padlog::Record::new(card.as_deref());
     let mut assets = Assets::new(archive.clone());
+    // The toolset's world has the player's switches, and writes none.
     let rule_lines = settings_path
-        .as_deref()
+        .clone()
+        .or_else(|| staged.then(settings::path).flatten())
         .and_then(|p| std::fs::read_to_string(p).ok())
         .map(|t| settings::rule_lines(&t))
         .unwrap_or_default();
@@ -2839,7 +2854,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     if shot.as_deref().is_some_and(|s| s.to_ascii_lowercase().ends_with(".webp")) {
         webp_out = shot.take();
     }
-    if shot.is_some() || shot_bare || webp_out.is_some() {
+    if !windowed {
         let out = shot.clone().unwrap_or_default();
         let presses = match parse_presses(&presses) {
             Ok(p) => p,
@@ -2862,6 +2877,17 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         mode.set_hands(&extra::hands::of(&settings::keys::bindings(&run)));
+        if staged {
+            let (asks, answers) = (std::io::stdin().lock(), std::io::stdout());
+            return match stage::run(mode.as_mut(), renderer.as_mut(), asks, answers) {
+                // Who asks may close while a frame is on its way.
+                Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => {
+                    tracing::error!("--stage: {e}");
+                    ExitCode::FAILURE
+                }
+                _ => ExitCode::SUCCESS,
+            };
+        }
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {

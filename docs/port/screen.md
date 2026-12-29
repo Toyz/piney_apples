@@ -2,8 +2,8 @@
 title: A mod's own display
 status: solid
 volumes: all
-covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen, Page), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, Session::rules_screen, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/foe-health, mods/desk-card
-worklog: 808, 846
+covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen, Page, Row), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, Session::rules_screen, piney_fieldui::menus::under, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/appraiser, mods/foe-health, mods/desk-card
+worklog: 808, 846, 850, 866
 ---
 
 # A mod's own display
@@ -11,7 +11,8 @@ worklog: 808, 846
 Not the game's. A [mod](mods.md) can draw on the screen, in The World, on the desktop
 and on the title, and it can move or leave out the parts of the display the game draws
 in The World: a foe's HP in numbers, a clock of a quest, a map further down, no panels
-at all for a picture.
+at all for a picture. A page of the game's says what its cursor is on, so that a script
+can write beside it.
 
 ## A first one
 
@@ -68,7 +69,9 @@ Places and sizes may be fractions; they are taken to the nearest whole.
 | | |
 | --- | --- |
 | `stage` | where the game is: `"Area"` in The World, `"Desktop"`, `"TopPage"` for The World's title page, where one logs in, and `"Title"` |
-| `page` | what is open on the desktop, `"Mailer"`, `"News"`, `"Accessory"`, `"Audio"` or `"Data"`, on the title page `"Board"`, and on both `"System"` for the menu of the START button and a mod's own menus. Nothing when none is, and in The World |
+| `page` | what is open on the desktop, `"Mailer"`, `"News"`, `"Accessory"`, `"Audio"` or `"Data"`, on the title page `"Board"`, and on both `"System"` for the menu of the START button and a mod's own menus; in The World [one of these](#beside-a-page-of-the-games). Nothing when none is |
+| `on` | in The World, what that page has its cursor on, where it is an item, a skill or an order to the party: a row as `chord` has it ([mods.md](mods.md#the-hooks)). It stays while the page asks how many |
+| `whose` | in The World, whose page it is, by the character's number, where it is one character's: Items, Skills, Equipment, Status, a member's orders |
 | `at` | the place, as `arrived` has it. Nothing outside The World |
 | `margin` | how far the picture goes on past each side, 0 on a 4:3 screen |
 | `scale` | how large the player has the game's display (**HUD size**), in per cent |
@@ -81,6 +84,34 @@ Places and sizes may be fractions; they are taken to the nearest whole.
 
 **A menu is drawn under what a script draws**, and so is a line someone says. Most
 scripts want to return at once while `e.menu` or `e.event` holds, as above.
+
+## Beside a page of the game's
+
+```lua
+-- What a potion in the bag costs in a shop, in the upper right corner.
+function screen_drawn(e)
+    if e.page == "Items" and e.on and e.on.what == "Item" and e.on.item.cat == 10 then
+        local price = game_table("battle.item_r." .. e.on.item.id .. ".price")
+        draw_text({ x = 500 + e.margin, y = 100, text = price .. " GP", align = "Right" })
+    end
+end
+```
+
+`page` is there from the moment the page is until it goes. In The World it is one of:
+
+| | |
+| --- | --- |
+| PERSONAL and what it leads to | `"Personal"`, `"Items"`, `"KeyItems"`, `"Discard"` (the bag's page to throw things away), `"Skills"`, `"Equipment"`, `"Details"` (one piece by itself, from any page that lists it), `"Status"`, `"Party"`, `"Leave"` (Gate Out, Log Out), `"Options"` |
+| CHAT | `"Chat"`, a member's orders and their skills too |
+| a use | `"Target"` (whom it is for), `"DataDrain"` |
+| people | `"Talk"` (someone's list, or a town's), `"Trade"`, `"Gift"` |
+| the counters | `"Merchant"` (the list of any of them), `"Buy"`, `"Sell"`, `"Deposit"`, `"Withdraw"`, `"Save"`, `"Ranch"`, `"ItemList"` (the Event NPC's) |
+| the Chaos Gate | `"Gate"` |
+| what stands about | `"Found"` (a chest, a statue, and what comes out of them or of a Data Drain), `"Object"` (anything else opened, broken or read), `"Spring"`, `"Grunty"` |
+| a mod's own | `"Own"` |
+
+[mods/appraiser](../../mods/appraiser) draws what a weapon or a piece of armor would change
+against the one worn, beside every list that has some.
 
 ## What can be drawn
 
@@ -130,6 +161,7 @@ four times as large, for a large window.
 | --- | --- |
 | `hide_piece(name)` | this part is not drawn on this frame |
 | `move_piece(name, dx, dy)` | it is drawn so much further right and down; what two scripts say adds up |
+| `size_piece(name, percent)` | it is drawn so large, from 25 to 300 per cent of what the player has set, and stays at its corner or its edge of the screen. For `"Party"`, `"Target"`, `"Battle"`, `"NewMail"`, `"Gauge"` and `"Map"`; the others are over what they are of, or a window written for its size |
 
 | name | what it is |
 | --- | --- |
@@ -146,10 +178,12 @@ four times as large, for a large window.
 | `"Numbers"` | the numbers that fly up from a blow or a cure |
 | `"Chat"` | the balloons of what the party says |
 | `"Notes"` | the lines at the side, of the port and of rules |
+| `"Page"` | the menu that is up: its list or its page, and the window of a target it asks for |
+| `"Message"` | the window at the foot of the screen: a page's help, a question, what someone says |
 
 A part that is hidden goes on all the same: the map still turns pages at its button,
-a target is still chosen. The menus use the panels of the party to choose one of them,
-so hide those only while `e.menu` is false.
+a target is still chosen, a page that cannot be seen still hears the pad. The menus use the
+panels of the party to choose one of them, so hide those only while `e.menu` is false.
 
 ## For the port
 
@@ -170,6 +204,12 @@ anchor) and gives it to each packet. `overlay::placed` moves or drops them as th
 sent, so every sprite's state goes on as in the game. The map and the flying numbers
 have layers of their own: the map is moved after it is drawn (`MapState::moved`), or
 drawn into a frame nobody sees.
+
+What a page has its cursor on is noted where it writes the help for it: every list of items
+or skills has the name and the three lines of the one under the cursor put into the window
+at the foot, each frame, by `menus::under`, and that is the row (`MenuCtrl::pointed`). It
+is told while the page neither comes nor goes. A chord hears of it on four pages only
+(`MenuCtrl::row`).
 
 Outside The World there is no field display to draw with. `Session::rules_screen` fires the
 hook once the stage's frame is made, and `overlay::Paper` draws what the rules want with the

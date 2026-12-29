@@ -103,9 +103,15 @@ fn entries(x: &Ctx, at: usize, n: usize) -> Vec<(i32, i32)> {
     (0..n).map(|k| (i32::from(s.u8(at + 4 * k + 2) as i8), i32::from(s.i16(at + 4 * k)))).collect()
 }
 
+/// Whether item `id` of `cat` is listed and not registered. Not the game's:
+/// what a mod has added past the list's ids is not on it.
+fn is_new(x: &Ctx, cat: i32, id: i32) -> bool {
+    Shelf::of(cat).is_some_and(|s| id < s.ids) && !left_out(cat, id) && !x.save.save.registered(cat, id)
+}
+
 /// Item `id` of `cat` registered if it is listed and new; counted in `n`.
 fn take(x: &mut Ctx, cat: i32, id: i32, n: &mut i32) {
-    if !left_out(cat, id) && !x.save.save.registered(cat, id) {
+    if is_new(x, cat, id) {
         *n += 1;
         x.save.save.register(cat, id);
     }
@@ -122,7 +128,7 @@ fn count(x: &mut Ctx, cat: i32, c: &mut Counts) {
         -2 => {
             for (list, n) in [(&bag, &mut c.bag), (&haven, &mut c.haven)] {
                 for &(ic, id) in list {
-                    if ic == 10 && id >= 0 {
+                    if ic == 10 && (0..24).contains(&id) {
                         take(x, cat, id, n);
                     }
                     if ic == 13 && id >= 0 {
@@ -356,7 +362,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let worn = [(0, 0xd0), (6, 0xc8), (7, 0xca), (8, 0xcc), (9, 0xce)];
             for (cat, at) in worn {
                 let id = i32::from(x.save.save.i16(p + at));
-                if !left_out(cat, id) && !x.save.save.registered(cat, id) {
+                if is_new(x, cat, id) {
                     c.bag += 1;
                     c.registered += 1;
                     x.save.save.register(cat, id);

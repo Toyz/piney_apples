@@ -2,8 +2,8 @@
 title: Blows, and the harm they do
 status: solid
 volumes: all
-covers: piney_rules::harm (Side, Share, Fighter), piney_rules::hook (BlowLanded), the actions ScaleHarm and Harm, piney_battle::harm (Harm, Blow, Share, Side), piney_world::world::harm, piney_mods::harm, mods/sharp-edges
-worklog: 845
+covers: piney_rules::harm (Side, Share, Pace, Fighter), piney_rules::hook (BlowLanded), the actions ScaleHarm, ScalePace and Harm, piney_battle::harm (Harm, Blow, Share, Side), piney_battle::pace, piney_world::world::harm, piney_mods::harm, mods/sharp-edges
+worklog: 845, 865
 ---
 
 # Blows, and the harm they do
@@ -44,6 +44,24 @@ something does 1 at least, unless the percentage is 0, and 9,999 at most. The nu
 one it hits is the new one.
 
 How strong a foe is in itself, its HP and its attack, is another thing: [foes.md](foes.md).
+
+## How fast it is swung
+
+```lua
+-- Kite and those with him strike a quarter faster than in the game.
+scale_pace({ who = "Party", percent = 125 })
+```
+
+A blow lands where its movement has it land, so one that is played faster strikes sooner, and
+the next can follow sooner. `who` is as above, without the poison, and left out it is
+everybody; `percent` is from 25 to 400, all the mods' together too. It stands as long as
+`scale_harm` does.
+
+It is for plain attacks: of the party's, the two swings and the 50 frames the game leaves
+before Kite swings on by himself; of a foe, whatever it attacks with, a spell of its own too.
+The party's arts and spells keep the game's time, since what they do is timed by itself and
+not by the movement, and so do the bosses. How long a foe waits between its attacks
+is its `pause` ([foes.md](foes.md)).
 
 ## A blow that has landed
 

@@ -26,6 +26,7 @@ mod save_edit;
 #[cfg(test)]
 mod spdx;
 mod theme;
+mod toolset;
 mod update;
 
 use std::ffi::OsString;
@@ -34,8 +35,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext, Bounds, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowDecorations,
-    WindowOptions, point, px, size,
+    App, AppContext, Bounds, Context, Render, TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowDecorations, WindowOptions, point, px, size,
 };
 use piney_data::home::{self, Places};
 use piney_data::volume::{Region, Volume};
@@ -57,6 +58,7 @@ piney-apples --page NAME     the window on library, database, achievements, save
 piney-apples --status        each volume's state and whether a rebuild is due
 piney-apples --build         the remembered discs built, the progress printed
 piney-apples --start N [-- GAME ARGS]  volume N played as its Play does, waited for: 1-4, or infection-jp, mutation-jp, outbreak-jp, quarantine-jp
+piney-apples --toolset [N]   the world of volume N in a window, for whoever makes a mod; the first that is built without N
 piney-apples --licenses FILE what it is built from and each licence, written to FILE
 piney-apples --play ARGS     game mode: the game itself (piney-game's arguments)
 Everything goes in piney-apples-data beside the program (an AppImage: beside the .AppImage file).";
@@ -76,6 +78,8 @@ enum Run {
         add: Vec<PathBuf>,
         page: app::Page,
     },
+    /// The toolset on a volume, else on the first that is built.
+    Toolset(Option<Volume>),
     /// No window: discs added, then the asked steps.
     Headless(Headless),
     /// The licences of everything built in, written to a file.
@@ -134,6 +138,10 @@ fn parse(args: Vec<OsString>) -> Result<Run, String> {
                 };
                 h.start = Some((v, extra));
             }
+            "--toolset" => {
+                let volume = it.next().map(|n| Volume::named(&n).filter(|v| v.played()).ok_or(n)).transpose();
+                return volume.map(Run::Toolset).map_err(|n| format!("--toolset wants a volume --help lists, not {n}"));
+            }
             "--licenses" => {
                 return it.next().map(|f| Run::Licenses(f.into())).ok_or("--licenses wants a file to write".into());
             }
@@ -174,6 +182,7 @@ fn main() -> ExitCode {
             builder::run(out, inputs)
         }
         Run::Window { add, page } => window(program, places, add, page),
+        Run::Toolset(volume) => toolset(program, places, volume),
         Run::Headless(h) => headless(&program, &places, h),
         Run::Licenses(file) => write_licenses(&file),
         Run::Help => {
@@ -213,60 +222,50 @@ pub(crate) fn first_size(screen: Option<(f32, f32)>) -> (f32, f32) {
     }
 }
 
-fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
-    let unwritable = config::writable(&places.root).err();
-    // Before the settings are read: a rule's line is taken once it is there.
-    piney_mods::load_to_show(&places.mods());
-    // For the Database and the save editor, whose items are then the game's.
-    piney_mods::use_tables();
-    piney_mods::load_shipped();
+/// A window of the program's, `title` in the system's lists.
+fn window_options(title: &str, cx: &App) -> WindowOptions {
+    // 1180 by 760, or less on a smaller screen (a Steam Deck desktop
+    // scaled to 1.25 or 1.5 is 1024 by 640 or 853 by 533).
+    // Wayland names no primary display (gpui 0.3.0): the smallest output.
+    let screen = cx.primary_display().map(|d| d.bounds().size).or_else(|| {
+        cx.displays().iter().map(|d| d.bounds().size).min_by(|a, b| {
+            (f32::from(a.width) * f32::from(a.height)).total_cmp(&(f32::from(b.width) * f32::from(b.height)))
+        })
+    });
+    let (w, h) = first_size(screen.map(|s| (f32::from(s.width), f32::from(s.height))));
+    let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
+    // In the Steam Deck's Game Mode the window is the whole screen;
+    // elsewhere a window of its own.
+    let bounds = match found::game_mode() {
+        true => WindowBounds::Fullscreen(bounds),
+        false => WindowBounds::Windowed(bounds),
+    };
+    WindowOptions {
+        window_bounds: Some(bounds),
+        // Our own frame (frame.rs): the system's bar made transparent
+        // (Windows, macOS) or left out (Linux, client decorations).
+        titlebar: Some(TitlebarOptions {
+            title: Some(title.to_string().into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(12.), px(10.))),
+        }),
+        window_decorations: Some(WindowDecorations::Client),
+        window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
+        app_id: Some("piney-apples".into()),
+        window_background: WindowBackgroundAppearance::Opaque,
+        ..Default::default()
+    }
+}
+
+/// The program's one window, `title`, on what `made` makes, until it is closed.
+fn one_window<V: Render + 'static>(
+    title: &'static str,
+    made: impl FnOnce(&mut Window, &mut Context<V>, Result<(), String>) -> V + 'static,
+) {
     gpui_platform::application().run(move |cx: &mut App| {
         let font = theme::load_fonts(cx);
-        // 1180 by 760, or less on a smaller screen (a Steam Deck desktop
-        // scaled to 1.25 or 1.5 is 1024 by 640 or 853 by 533).
-        // Wayland names no primary display (gpui 0.3.0): the smallest output.
-        let screen = cx.primary_display().map(|d| d.bounds().size).or_else(|| {
-            cx.displays().iter().map(|d| d.bounds().size).min_by(|a, b| {
-                (f32::from(a.width) * f32::from(a.height)).total_cmp(&(f32::from(b.width) * f32::from(b.height)))
-            })
-        });
-        let (w, h) = first_size(screen.map(|s| (f32::from(s.width), f32::from(s.height))));
-        let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
-        // In the Steam Deck's Game Mode the window is the whole screen;
-        // elsewhere a window of its own.
-        let gamescope = found::game_mode();
-        let options = WindowOptions {
-            window_bounds: Some(if gamescope {
-                WindowBounds::Fullscreen(bounds)
-            } else {
-                WindowBounds::Windowed(bounds)
-            }),
-            // Our own frame (frame.rs): the system's bar made transparent
-            // (Windows, macOS) or left out (Linux, client decorations).
-            titlebar: Some(TitlebarOptions {
-                title: Some("piney apples".into()),
-                appears_transparent: true,
-                traffic_light_position: Some(point(px(12.), px(10.))),
-            }),
-            window_decorations: Some(WindowDecorations::Client),
-            window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
-            app_id: Some("piney-apples".into()),
-            window_background: WindowBackgroundAppearance::Opaque,
-            ..Default::default()
-        };
-        let opened = cx.open_window(options, move |window, cx| {
-            cx.new(|cx| {
-                let mut l = app::Launcher::new(program, places, unwritable, window, cx);
-                l.show(page);
-                if let Err(e) = font {
-                    l.note(&format!("the built-in font: {e}"));
-                }
-                if !add.is_empty() {
-                    l.add_paths(add, cx);
-                }
-                l
-            })
-        });
+        let options = window_options(title, cx);
+        let opened = cx.open_window(options, move |window, cx| cx.new(|cx| made(window, cx, font)));
         // The window opens on the next turn of the loop (GPUI 0.3).
         cx.spawn(async move |cx| {
             if opened.await.is_err() {
@@ -282,6 +281,41 @@ fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) 
         .detach();
         cx.activate(true);
     });
+}
+
+fn window(program: PathBuf, places: Places, add: Vec<PathBuf>, page: app::Page) -> ExitCode {
+    let unwritable = config::writable(&places.root).err();
+    // Before the settings are read: a rule's line is taken once it is there.
+    piney_mods::load_to_show(&places.mods());
+    piney_mods::load_shipped();
+    // For the Database and the save editor, whose items are then the game's.
+    piney_mods::use_tables();
+    one_window("piney apples", move |window, cx, font| {
+        let mut l = app::Launcher::new(program, places, unwritable, window, cx);
+        l.show(page);
+        if let Err(e) = font {
+            l.note(&format!("the built-in font: {e}"));
+        }
+        if !add.is_empty() {
+            l.add_paths(add, cx);
+        }
+        l
+    });
+    ExitCode::SUCCESS
+}
+
+/// The toolset's window on volume `v`, else on the first that is built.
+fn toolset(program: PathBuf, places: Places, v: Option<Volume>) -> ExitCode {
+    let library = Library::load(places.clone());
+    let Some(v) = v.or_else(|| Volume::PLAYED.into_iter().find(|&v| library.is_built(v))) else {
+        eprintln!("piney-apples: no volume is built yet; add a disc in the launcher first");
+        return ExitCode::FAILURE;
+    };
+    if !library.is_built(v) {
+        eprintln!("piney-apples: {} is not built yet; add its disc in the launcher first", v.title());
+        return ExitCode::FAILURE;
+    }
+    one_window("piney apples toolset", move |window, cx, _| toolset::Toolset::new(program, places, v, window, cx));
     ExitCode::SUCCESS
 }
 

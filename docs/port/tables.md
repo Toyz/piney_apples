@@ -2,8 +2,8 @@
 title: The game's numbers and lists in your own version
 status: solid
 volumes: all
-covers: piney_data::edits (Edit, Said, Node, use_edits, made_like), piney_data::store (seen, Reader::under, Reader::part, Reader::variant, Reader::kind, Reader::fixed), the store mark fixed of piney-derive, piney_gen::shown (fixed), piney_mods::tables (Tables, use_tables), piney_mods::Mod::tables, piney_battle::Tables (skill_like, enemy_like, heals), piney_effect Spell::look, the question game_table of piney_mods, piney_game::extra::tables (--export-tables), mods/tougher-foes
-worklog: 807, 822, 837
+covers: piney_data::edits (Edit, Said, Node, Names, names, name_of, numbered, use_edits, made_like), piney_data::save (Rows, Moved), the question row of piney_mods, mods/lantern-word, piney_data::store (seen, Reader::under, Reader::part, Reader::variant, Reader::kind, Reader::fixed), the store mark fixed of piney-derive, piney_gen::shown (fixed), piney_mods::tables (Tables, use_tables), piney_mods::Mod::tables, piney_battle::Tables (skill_like, enemy_like, heals), piney_effect Spell::look, the question game_table of piney_mods, piney_game::extra::tables (--export-tables), mods/tougher-foes
+worklog: 807, 822, 837, 848, 857, 867, 869
 ---
 
 # The game's numbers and lists in your own version
@@ -110,9 +110,72 @@ keeps its length.
 
 An item or a piece of equipment added so goes into the bag, is sold, used and worn like
 any other, once something gives it: a shop's list, a foe's `item`, a script's `give_item`.
+The Item List of the later parts, which gathers what one has seen, is of the game's own and does not
+have it.
 
 The game finds things by their row, so what is added at the end leaves the others
 where they are; a list given whole, or shorter, moves them.
+
+### A row by a name
+
+The list may end at 23 on one disc and at 22 on another, and another mod may want row 24
+as well. So a new row can have **a name** in the place of the number:
+
+```toml
+[battle.item_r.cold-drink]
+like = 0
+name = "Cold Drink"
+price = 150
+
+[battle.skills.gan-ember]
+like = 193
+name = "Gan Ember"
+```
+
+Letters, digits, `-` and `_`, no digits alone and not `all`. Such rows follow on the game's own
+and on those added by a number, one after the other in the order of their names, those of
+every mod in use together. Two mods with the same name in the same list speak of the same row: a
+mod can change what another has added, and a name like `cold-drink` is better as
+`mymod-cold-drink` if it is to be nobody else's.
+
+Where the game wants a row's number, **its place in quotes stands for it**, with `item ` before it
+where an item has its category with it, on a shop's shelf and in a foe's `item`:
+
+```toml
+[battle.enemies.130]
+skill.mag0 = "battle.skills.gan-ember"
+param.item.0 = "item battle.item_r.cold-drink"
+```
+
+That goes for the game's own rows too, `"battle.skills.193"`. A script asks
+`row("battle.item_r.cold-drink")`, each time it wants it: with another mod beside it the
+number is another. `game_table("battle.item_r.cold-drink.price")` works as it is.
+
+**A save remembers the names.** Whatever has moved is put right as the save is loaded: in the
+bags, in Elf's Haven, worn and learned, in trades, the keywords and the key items, the areas
+gone to last. With the mod gone the item stays where it is without a name and does nothing;
+with it back it is what it was.
+
+**A keyword of your own** is a row of `area.words`:
+
+```toml
+[area.words.lantern]
+text = "Lantern-Lit"
+slot = 1  # 0, 1, 2: the first, the second or the third word of an address
+group = 1 # 1 to 4: which of the lists of its place it is in
+pri = 910 # where two of the three words say the same thing, the higher has it
+attrs = { field_type = 255, dungeon_size = 0, weather = 255, ground = 255, object = 255, area_level = 255, enemy_ofs = 255, item_ofs = 6, circle_ofs = 2 }
+```
+
+`attrs` is what it makes of an area, 255 for what it leaves alone and 0 for the size
+([area-words.md](../engine/area-words.md)). Its `id` needs no line: it is given its own, as a new row
+is in any list where every row has one. `give_word(row("area.words.lantern"))` puts it on Kite's list;
+[`area_made`](areas.md) can make the area another altogether. What an address with it leads to is the
+same area for everybody, whatever other mods they have.
+
+A save has room for 480 keywords and 320 kinds of key item, those of the game with them; the log says
+so when there are more. The example **A word of its own**
+([mods/lantern-word](../../mods/lantern-word)) is a keyword and the mail that brings it.
 
 **A foe, a skill, a weapon of your own** are rows too:
 
@@ -145,7 +208,7 @@ does, which goblin runs for Goblin Tag. For an added row it goes by the one the 
 | --- | --- | --- |
 | a foe | name, level, numbers, spoils, sight and pace, blows and spells | its kind, how it moves and fights, what a Data Drain makes of it; felled, it counts as one of those |
 | a skill | name, help, cost, range, power, the element of its blow | what it does (a heal, a cure, a condition), how it looks and sounds, what is said of it |
-| equipment | name, help, numbers, price, its three skills, its model: one of the disc's (`ccsname`) or [one of your own](models.md#a-weapon-with-a-look-of-its-own) | nothing |
+| equipment | name, help, numbers, price, its three skills, its model: one of the disc's (`ccsname`) or [one of your own](models.md#a-weapon-with-a-look-of-its-own); armour is [seen](models.md#armour-that-is-seen) if you give it a model | nothing |
 
 What equipment brings is in tenths: `p_atk = 30` is the 3 that Status shows for it. In
 `elm.battle_ability` it is the blows and spells (`p_hit` is the accuracy of a blow, `m_eva`
@@ -163,7 +226,9 @@ puts it ([foes.md](foes.md)).
 
 **For one disc alone** put the file in a folder of its name, `tables/quarantine/foes.toml`.
 It goes before what the mod says for all of them. The Japanese discs are discs of their
-own, `quarantine-jp`. Rows are not the same everywhere: row 30 of a list may be another
+own, `quarantine-jp`. For **all of one region** the folder is `tables/america` or
+`tables/japan`, as in the example **Town names** ([mods/town-names](../../mods/town-names)),
+nothing but tables: the Chaos Gate lists the Root Towns by their names. Rows are not the same everywhere: row 30 of a list may be another
 thing on another disc, or not there, and a list may end sooner (`item_r` ends at 23, on
 Japan's Infection at 22). Look it up in each export you mean it for.
 
@@ -227,9 +292,10 @@ area whose foe is row 5000, a model that is not on the disc: the port takes it a
 game would, and a game can end by it. Keep to rows and names that are there, on every
 disc the mod is for. Change a few things at a time and look.
 
-**What is in a save is there by its number.** An item the mod added goes into the bag as
+**What is in a save is there by its number.** An item added as row 24 goes into the bag as
 row 24; with the mod gone the save loads and the item has no name and does nothing
-(`items_no_table_has_do_no_harm`).
+(`items_no_table_has_do_no_harm`), and with another mod that adds a row 24 it is that one's.
+[A row by a name](#a-row-by-a-name) is kept apart from the others.
 
 ## For the port
 
@@ -244,6 +310,17 @@ A list whose rows are changed is gone through once to find where each begins, fo
 row that is like another is read from the other's bytes (`Reader::changed_rows`).
 Changes that make a table one that cannot be, a row named that a typed list does not
 have, are all left out, and the log says so.
+
+Rows with a name get their numbers when the first table with changes is read
+(`edits::Edit::number`): each group with changes is gone through as the disc has it, and
+what names a row becomes its number, so that the rest knows numbers alone. `edits::names` has
+which is which. An area with such a word is drawn from the word's name and not from its
+number (`AreaTables::seed`); kept, in the gate's records and as the area one is in, it is by
+the numbers. The save's [sidecar](rules.md#the-sidecar) has the names of those the save has with the
+numbers they had (`save::Rows`), and `Rows::put_right` moves everything in the save that has one. A row that is
+in no table then gets a number from 0x7000 on, where no list reaches, so that no other mod's is
+taken for it; what a save has a bit or a byte for by the number, the keywords and the key
+items, is kept beside.
 
 Which row each was made like is kept (`edits::made_like`), for the skills and the foes:
 code that asks for one by its number asks `Tables::skill_like` or `Tables::enemy_like`

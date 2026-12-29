@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { guide } from "./guide";
 
 /** The repository's worklog, read when the site is built. */
 const WORKLOG = resolve(__dirname, "../worklog");
@@ -111,7 +112,7 @@ function worklog(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [worklog()],
+  plugins: [worklog(), guide()],
   esbuild: {
     jsx: "automatic",
     jsxImportSource: "@toyz/loom",

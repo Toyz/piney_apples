@@ -11,16 +11,18 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::Mat4;
+use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
 use piney_data::light::{Kind, Light, SHADE};
 use piney_data::names;
+use piney_data::save::SaveData;
 use piney_data::vu0::M4;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::anm::model_lights;
 use piney_render::Lights;
 
-use crate::chara::body::{Body, Weapon};
+use crate::chara::body::{Body, Weapon, weapon_of};
 use crate::chara::motion::PLAYER_ANIM_TBL;
 use crate::chara::pose::Play;
 use crate::ee::V4;
@@ -60,10 +62,20 @@ impl Kite {
         Kite::read_armed(archive, &Weapon { file: WEAPON.into(), job: 0, row: 0 })
     }
 
+    /// As `save` has him: `ccPlayer::ccPlayer`'s `EquipWeapon` with its
+    /// blades, and what he wears.
+    pub fn equipped(archive: &Arc<Archive>, t: &Tables, save: &SaveData) -> Result<Kite> {
+        let mut kite = match weapon_of(t, save, 0) {
+            Some(w) => Kite::read_armed(archive, &w)?,
+            None => Kite::read(archive)?,
+        };
+        kite.body.wear(t, save, 0);
+        Ok(kite)
+    }
+
     /// With the blades `weapon` (`EquipWeapon`'s job 0: its file's `r` and
-    /// `l` models on the hands), the save's
-    /// ([`crate::chara::body::weapon_of`]).
-    pub fn read_armed(archive: &Arc<Archive>, weapon: &Weapon) -> Result<Kite> {
+    /// `l` models on the hands).
+    fn read_armed(archive: &Arc<Archive>, weapon: &Weapon) -> Result<Kite> {
         let file = SceneFile::read(archive, BODY)?;
         let (c, sc) = (&file.ccs, &file.scene);
         let clump = c.find_object(CLUMP).ok_or_else(|| Error::NotFound(CLUMP.into()))?;

@@ -24,6 +24,8 @@ pub mod gpu;
 // What a line of text says is the frame's, the rest what draws it.
 #[cfg_attr(not(feature = "gpu"), expect(dead_code))]
 pub mod letters;
+#[cfg(feature = "gpu")]
+mod moves;
 pub mod near;
 mod packs;
 mod paint;
@@ -42,16 +44,18 @@ pub use assets::Assets;
 pub use canvas::read_png;
 pub use enlarge::enlarged;
 #[cfg(feature = "gpu")]
-pub use figure::{Figure, Figures, Likeness, Places};
+pub use figure::{Figure, Figures, Likeness, Places, Worn};
 pub use frame::*;
 #[cfg(feature = "gpu")]
 pub use gpu::{Gpu, GpuError};
-pub use packs::{Packs, Pictures, Shown, picture_name, pictures_of};
+#[cfg(feature = "gpu")]
+pub use moves::Body;
+pub use packs::{Given, Packs, Pictures, Shown, picture_name, pictures_of};
 pub use paint::{Paint, Paints};
 #[cfg(feature = "gpu")]
 pub use present::{DISPLAY_ASPECT, Overlay, Pcrtc, Presenter, Shape};
 #[cfg(feature = "gpu")]
 pub use renderer::{GpuHeap, Memory, Picture, Renderer};
 #[cfg(feature = "gpu")]
-pub use shape::shape_of;
+pub use shape::{disc_picture, shape_of, triangles};
 pub use wide::{MAX_MARGIN, margin_of};

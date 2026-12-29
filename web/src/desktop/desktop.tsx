@@ -19,6 +19,7 @@ import {
 import { Releases } from "../releases";
 import { Cairns } from "../cairns";
 import { playTone } from "../sound";
+import { groups } from "virtual:guide";
 import { APP_LIST, APPS, appForPath, type AppId } from "./apps";
 import "../parts/gate";
 import "../parts/icon3d";
@@ -169,7 +170,7 @@ const desktopStyles = css`
     width: 100%;
     display: flex;
     flex-direction: column;
-    --row-h: 72px;
+    --row-h: clamp(58px, calc((100dvh - 5rem) / 7), 72px);
   }
 
   .track::before {
@@ -353,6 +354,8 @@ const desktopStyles = css`
     transition: opacity 180ms ease-out;
   }
   .panel-wrap[hidden] { display: none; }
+  /* A guide is read for a while: as much of the desktop as there is. */
+  .panel-wrap.reading { width: min(80rem, 100%); height: 100%; }
 
   .panel-inner {
     flex: 1;
@@ -427,6 +430,7 @@ const desktopStyles = css`
     :host(:not([reduced])) .ico-verify .v-right { animation: wiBarB 2.8s ease-in-out infinite; }
     :host(:not([reduced])) .ico-verify .v-core { animation: wiSeal 2.8s ease-in-out infinite; }
 
+    :host(:not([reduced])) .ico-modding .p-part { animation: wiFloat 3.4s ease-in-out infinite; }
     :host(:not([reduced])) .ico-data .d-p1 { animation: wiStack 3.6s ease-in-out 0s infinite; }
     :host(:not([reduced])) .ico-data .d-p2 { animation: wiStack 3.6s ease-in-out 0.3s infinite; }
     :host(:not([reduced])) .ico-data .d-p3 { animation: wiStack 3.6s ease-in-out 0.6s infinite; }
@@ -618,7 +622,7 @@ const desktopStyles = css`
       --icon-size: 34px;
     }
     .st-text { align-items: center; }
-    .st-label { font-size: 0.64rem; letter-spacing: 0.04em; }
+    .st-label { font-size: clamp(0.53rem, 2.35vw, 0.64rem); letter-spacing: 0; }
     .st-note { display: none; }
     .new-tag { top: -0.1rem; right: -0.15rem; font-size: 0.5rem; padding: 0 0.2rem; }
 
@@ -707,7 +711,7 @@ export class DesktopShell extends LoomElement {
       playTone("confirm");
       return;
     }
-    if (/^[1-6]$/.test(e.key)) {
+    if (/^[1-7]$/.test(e.key)) {
       const pick = APP_LIST[Number(e.key) - 1];
       if (pick) {
         e.preventDefault();
@@ -773,6 +777,7 @@ export class DesktopShell extends LoomElement {
       case "accessory": return WALLPAPERS.find((w) => w.key === wallpaper.value)?.name ?? wallpaper.value;
       case "verification": return "1,200+ tests";
       case "data": return "I · II · III · IV";
+      case "modding": return `${groups.reduce((n, g) => n + g.pages.length, 0)} pages`;
     }
   }
 
@@ -898,7 +903,7 @@ export class DesktopShell extends LoomElement {
 
           <main class="stage">
             <section
-              class="panel-wrap"
+              class={this.activeApp === "modding" ? "panel-wrap reading" : "panel-wrap"}
               hidden={this.peeking}
               style={`--accent: ${active.color}`}
               aria-label={active.title}

@@ -12,7 +12,7 @@ use piney_desktop::eef::from_int;
 
 use crate::Request;
 use crate::ctrl::{Cont, Ctx, Flow, MenuCtrl, SE_BACK, SE_OK};
-use crate::menus::breeder::{FOODS, Grunty, IMP_ITEM_LIST, SAVE_GROWTH, make_signed_num};
+use crate::menus::breeder::{FOODS, Grunty, IMP_ITEM_LIST, make_signed_num, record};
 use crate::menus::personal;
 use crate::menus::system::extract_menu;
 use crate::spr::{font_type, slot_rows};
@@ -458,14 +458,13 @@ pub fn inu_menu_disp(m: &mut MenuCtrl, x: &mut Ctx) {
         s0.dy = from_int(k * 20 + 52);
         s0.make_packet(k);
     }
-    let town = x.world.game.town.clamp(0, 4) as usize;
-    let g = |k: usize| i32::from(x.save.save.i16(SAVE_GROWTH + 24 * town + 2 * k));
+    let stats = record(x, x.world.game.town).shown().map(i32::from);
     font_type(&mut m.font, 1);
     m.font.set_colour(7);
     m.font.set_alpha(a);
     for (j, y) in [52.0, 72.0, 92.0, 112.0, 132.0, 152.0].into_iter().enumerate() {
         m.font.dx = 434.0;
         m.font.dy = y;
-        make_signed_num(&mut m.font, 3, g(j + 1));
+        make_signed_num(&mut m.font, 3, stats[j]);
     }
 }

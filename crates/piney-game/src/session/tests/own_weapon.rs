@@ -33,27 +33,27 @@ const SPLINTER: i16 = 304;
 const REPTH: i16 = 150;
 /// Pages of the menu.
 const STATUS: i16 = 8;
-const EQUIPMENT: i16 = 63;
+pub(super) const EQUIPMENT: i16 = 63;
 
 fn save_of(s: &mut Session) -> &mut SaveData {
     &mut nc::world_mut(s).state_mut().save
 }
 
-/// How many of the twin blades `row` Kite carries.
-fn has(s: &Session, row: i16) -> i32 {
-    bag::get_item_num(&nc::world(s).state().save, 0, 0, row.into())
+/// How many of row `row` of the kind `cat` Kite carries.
+pub(super) fn has(s: &Session, cat: i32, row: i16) -> i32 {
+    bag::get_item_num(&nc::world(s).state().save, 0, cat, row.into())
 }
 
-/// Row `row` in Kite's hands, as the Equipment menu puts it there.
-fn hold(s: &mut Session, row: i16) {
+/// Row `row` of the kind `cat` on Kite, as the Equipment menu puts it there.
+pub(super) fn put_on(s: &mut Session, cat: i32, row: i16) {
     let raw = EquipRaw::of(nc::world(s).volume(), &nc::world(s).combat().data.t);
     let w = nc::world_mut(s);
-    piney_fieldui::newgame::change_equipment(&mut w.state_mut().save, &raw, 0, 0, row.into());
-    w.change_equip(0, 0);
+    piney_fieldui::newgame::change_equipment(&mut w.state_mut().save, &raw, 0, cat, row.into());
+    w.change_equip(0, cat);
 }
 
 /// Off to the town `n` by the console, until he is there.
-fn go(s: &mut Session, pad: &mut Pad, n: i32) {
+pub(super) fn go(s: &mut Session, pad: &mut Pad, n: i32) {
     s.console(&format!("town {n}"));
     arrive(s, pad, (kind::TOWN, n, n));
 }
@@ -90,7 +90,7 @@ fn played(s: &mut Session, models: &Models, disc: &str) {
     let ours: Vec<i16> =
         (0..200).filter(|&n| t.job_weapon(0, n.into()).is_some_and(|w| w.skill_id[0] == SPLINTER)).collect();
     let [own] = ours[..] else { panic!("{disc}: its rows are {ours:?}") };
-    until(s, &mut pad, "no swords", |s| has(s, own) == 1);
+    until(s, &mut pad, "no swords", |s| has(s, 0, own) == 1);
 
     // What he has begun with is drawn as it was, and as wood if every pair is.
     let w = nc::world(s);
@@ -103,7 +103,7 @@ fn played(s: &mut Session, models: &Models, disc: &str) {
     assert_eq!(one, [0; 2], "{disc}: another pair is of wood");
 
     // The new pair is wood, and brings its skills.
-    hold(s, own);
+    put_on(s, 0, own);
     let frame = area15::hold_frame(s, 128, 128, 3);
     assert_eq!(blades(&frame), [Some(&*name(own)); 2], "{disc}");
     let wood = changed(s, models, &frame, &["on"], &format!("{disc}-own"));
@@ -127,7 +127,7 @@ fn played(s: &mut Session, models: &Models, disc: &str) {
 
     // Once for each save; and with no room in the bag, another time.
     go(s, &mut pad, 1);
-    assert_eq!(has(s, own), 1, "{disc}: given again");
+    assert_eq!(has(s, 0, own), 1, "{disc}: given again");
     let order = bag::category_order(s.env.volume);
     nc::world_mut(s).state_mut().rules.state_mut(RULE).set_saved(&());
     bag::del_item(save_of(s), 0, 0, own.into(), 99);
@@ -139,10 +139,10 @@ fn played(s: &mut Session, models: &Models, disc: &str) {
     }
     assert_eq!(bag::get_item_slot(save_of(s), 0), -1, "{disc}: room in the bag");
     go(s, &mut pad, 0);
-    assert_eq!(has(s, own), 0, "{disc}");
+    assert_eq!(has(s, 0, own), 0, "{disc}");
     (10..=60).for_each(|id| bag::del_item(save_of(s), 0, 0, id, 1));
     go(s, &mut pad, 1);
-    assert_eq!(has(s, own), 1, "{disc}: not given another time");
+    assert_eq!(has(s, 0, own), 1, "{disc}: not given another time");
 }
 
 #[test]

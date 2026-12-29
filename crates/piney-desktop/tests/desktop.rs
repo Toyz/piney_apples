@@ -731,7 +731,11 @@ fn a_rule_s_mail_is_read_and_replied() {
     config.apply_line(&piney_rules::Config::line(PEN_PAL.id, true)).unwrap();
     state.rules.configure(&config);
     let SaveState { rules, save, .. } = &mut state;
-    rules.tell(Volume::Inf, &piney_rules::Hook::DesktopEntered(DesktopEntered { first: true, areas: 0 }), save);
+    rules.tell(
+        Volume::Inf,
+        &piney_rules::Hook::DesktopEntered(DesktopEntered { first: true, areas: 0, ended: false }),
+        save,
+    );
     let slots =
         |s: &SaveState| -> Vec<u16> { s.rules.state("pen_pal").unwrap().mails().iter().map(|m| m.slot).collect() };
     assert_eq!(slots(&state), [511, 510], "the port's slots from the top");
@@ -760,6 +764,10 @@ fn a_rule_s_mail_is_read_and_replied() {
     assert_eq!(heard, ["replied 511 Some(\"letter\") 0"]);
     let mut state = r.d.state().clone();
     let SaveState { rules, save, .. } = &mut state;
-    rules.tell(Volume::Inf, &piney_rules::Hook::DesktopEntered(DesktopEntered { first: false, areas: 3 }), save);
+    rules.tell(
+        Volume::Inf,
+        &piney_rules::Hook::DesktopEntered(DesktopEntered { first: false, areas: 3, ended: false }),
+        save,
+    );
     assert_eq!(state.mail(510), MailState::Read, "the notice marked read");
 }

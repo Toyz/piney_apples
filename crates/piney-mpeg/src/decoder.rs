@@ -849,7 +849,7 @@ impl Ctx<'_> {
                     let comp = if i < 4 { 0 } else { i - 3 };
                     self.intra_block(&mut b, &mut block, comp, &mut dc[comp], qscale)?;
                     let (plane, at, stride) = self.block_at(cur, mx, my, i);
-                    idct::put(&mut block, plane, at, stride);
+                    idct::put(&block, plane, at, stride);
                 }
             } else {
                 dc = [dc_reset; 3];
@@ -863,7 +863,7 @@ impl Ctx<'_> {
                     if cbp & (0x20 >> i) != 0 {
                         self.non_intra_block(&mut b, &mut block, qscale)?;
                         let (plane, at, stride) = self.block_at(cur, mx, my, i);
-                        idct::add(&mut block, plane, at, stride);
+                        idct::add(&block, plane, at, stride);
                     }
                 }
             }

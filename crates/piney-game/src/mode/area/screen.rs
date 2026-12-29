@@ -36,6 +36,7 @@ impl AreaMode {
                 }
                 Action::HidePiece(piece) => screen.hide(piece),
                 Action::MovePiece { piece, by } => screen.shift(piece, by),
+                Action::SizePiece { piece, percent } => screen.resize(piece, percent),
                 a => tracing::warn!("{a:?} is not taken at ScreenDrawn"),
             }
         }
@@ -52,7 +53,9 @@ impl AreaMode {
         let others: Vec<Seen> = others.collect();
         ScreenDrawn {
             stage: Stage::Area,
-            page: None,
+            page: self.ui.ctrl.page(),
+            on: self.ui.ctrl.under_cursor(),
+            whose: self.ui.ctrl.whose(w),
             at: self.world.rules_place(),
             margin: self.ui.ctrl.margin.into(),
             scale: (self.ui.hud_scale * 100.0).round() as i32,

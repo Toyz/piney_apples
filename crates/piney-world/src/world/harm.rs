@@ -3,6 +3,7 @@
 //! [`piney_battle::harm`].
 
 use piney_battle::harm;
+use piney_battle::pace::Pace;
 use piney_rules::harm::{Fighter, Share, Side};
 use piney_rules::hook::BlowLanded;
 use piney_rules::{Action, Hook, HookKind};
@@ -13,9 +14,9 @@ use super::deeds::MOST;
 /// `EntryAffect`'s kind for a blow.
 const DAMAGE: i16 = 1;
 /// How much of the game's harm there can be, in percent.
-const SHARES: [i32; 2] = [0, 1000];
+pub(super) const SHARES: [i32; 2] = [0, 1000];
 
-fn side(s: Side) -> harm::Side {
+pub(super) fn side(s: Side) -> harm::Side {
     match s {
         Side::Any => harm::Side::Any,
         Side::Party => harm::Side::Party,
@@ -30,7 +31,7 @@ fn share(s: &Share) -> harm::Share {
 }
 
 impl World {
-    /// How much harm is done as the rules have it from here on, and whether
+    /// How much harm is done and how fast as the rules have it from here on, and whether
     /// one of them is to hear of the blows.
     pub(super) fn rules_harm(&mut self) {
         let rules = &self.carry.state.rules;
@@ -38,6 +39,9 @@ impl World {
         harm.told = rules.listening(HookKind::BlowLanded);
         harm.shares.clear();
         harm.shares.extend(rules.shares().map(share));
+        let paces = &mut self.combat.scene.paces;
+        paces.clear();
+        paces.extend(rules.paces().map(|p| Pace { who: side(p.who), percent: p.percent }));
     }
 
     /// The frame's blows told to the rules, in the order they fell.

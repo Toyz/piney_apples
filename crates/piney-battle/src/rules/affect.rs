@@ -8,13 +8,13 @@
 
 use crate::chara::{AffectFunc, Char, foe_of, spc_flag};
 use crate::event::{Event, Events, Who};
-use crate::harm;
 use crate::param::{cond, elm, ty};
 use crate::rand::Rng;
 use crate::rules::exp::Party;
 use crate::rules::skill::check_type_of;
 use crate::scene::Scene;
 use crate::tables::Tables;
+use crate::{harm, heal};
 use piney_data::volume::{Revision, Volume};
 use piney_data::vu0::ONE;
 
@@ -65,7 +65,8 @@ pub fn entry_affect(
         return;
     }
     // Not the game's: so much of it as a rule has it.
-    let given = harm::shared(scene, on, a);
+    let mut given = harm::shared(scene, on, a);
+    let healing = heal::given(scene, on, t.volume.first(), &mut given);
     let Affect { by, kind, p } = given;
     let ch = &mut scene.chars[on];
     if ch.ty() & ty::FOE != 0 && ch.affect.ty == 13 {
@@ -105,6 +106,9 @@ pub fn entry_affect(
         return;
     }
     harm::landed(scene, on, given);
+    if let Some(told) = &mut scene.care.healings {
+        told.extend(healing);
+    }
     match scene.chars[on].affect.func {
         AffectFunc::Enemy => enemy_influence(t, scene, on, ev),
         AffectFunc::Fellow => fellow_influence(scene, ctx, on, rng, ev),

@@ -112,11 +112,17 @@ fn town_card(t: &Texts, town: usize) -> Option<&[Vec<u8>; 2]> {
     t.town_cards.get(town).or(t.town_cards.last())
 }
 
-/// A town's row: its server, or the name on its loading card for one the
-/// game's page has no row for (Quarantine's sixth).
+/// A town's row: its server. Quarantine's sixth town has none on the game's
+/// page: the sign of the server it is on, the fifth's, and the name on its
+/// loading card, spaced as each region's rows are.
 fn town_row(t: &Texts, town: i32) -> Vec<u8> {
     let i = town.max(0) as usize;
-    t.gt_town_str.get(i).or(town_card(t, i).map(|c| &c[1])).cloned().unwrap_or_default()
+    if let Some(row) = t.gt_town_str.get(i) {
+        return row.clone();
+    }
+    let sign = t.server_str.last().map_or(&[][..], Vec::as_slice);
+    let name = town_card(t, i).map_or(&[][..], |card| &card[1]);
+    t.volume.region().pick([&b" "[..], sign, b" ", name], [sign, name, b"", b""]).concat()
 }
 
 /// The words of the list the save holds for a part (A 0, B 1, C 2), by ID.

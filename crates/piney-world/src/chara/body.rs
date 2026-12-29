@@ -11,12 +11,16 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::Mat4;
+use piney_battle::param::SpcParam;
+use piney_battle::tables::Tables;
 use piney_data::archive::Archive;
 use piney_data::ccs::ObjId;
 use piney_data::names;
+use piney_data::save::SaveData;
 use piney_data::{Error, Result};
 use piney_desktop::assets::SceneFile;
 use piney_desktop::draw::layers::Layers;
+use piney_render::Wears;
 
 use crate::chara::kite::light_matrix;
 use crate::chara::pose::{Play, Posed};
@@ -48,13 +52,23 @@ impl Weapon {
 /// Member `id`'s weapon as `ccAddRequestFileListEquip` (gcmn 0x005a14b0)
 /// finds it for [`Body::equip_weapon`]: `saveData.spcParam[id]`'s job (+0xd8)
 /// and weapon (+0xd0) through `ccGetJobWeaponParam`.
-pub fn weapon_of(t: &piney_battle::tables::Tables, save: &piney_data::save::SaveData, id: i32) -> Option<Weapon> {
+pub fn weapon_of(t: &Tables, save: &SaveData, id: i32) -> Option<Weapon> {
     let id = usize::try_from(id).ok().filter(|&i| i < t.chars.len())?;
-    let p = piney_battle::param::SpcParam::from_save(save, id);
+    let p = SpcParam::from_save(save, id);
     let (job, row) = (p.job, p.equipment[4]);
     let w = t.job_weapon(i32::from(job), i32::from(row))?;
     let file = String::from_utf8(w.ccsname.clone()).ok().filter(|s| !s.is_empty())?;
     Some(Weapon { file, job, row })
+}
+
+/// What member `id` has on in `save`, as a mod may call it ([`Body::wears`]).
+fn worn_by(t: &Tables, save: &SaveData, id: i32) -> Wears {
+    const LISTS: [(usize, &str); 4] = [(1, "body"), (0, "head"), (2, "arm"), (3, "leg")];
+    let id = usize::try_from(id).ok().filter(|&i| i < t.chars.len())?;
+    let on = SpcParam::from_save(save, id).equipment;
+    let pieces = LISTS.into_iter().filter(|&(slot, _)| on[slot] >= 0);
+    let names: Vec<String> = pieces.map(|(slot, list)| format!("{list}.{}", on[slot])).collect();
+    (!names.is_empty()).then(|| names.into())
 }
 
 /// How a body is drawn ([`Body::draw`]): its transparency and lights, and
@@ -111,6 +125,9 @@ pub struct Body {
     pub nodes: Vec<u32>,
     /// Models replacing their nodes' own.
     pub attached: Vec<Attached>,
+    /// Not the game's, which shows no armour: what a mod may draw it by
+    /// ([`piney_render::ModelDraw::wears`]).
+    pub wears: Wears,
     /// Materials drawn with another texture of the file (MAT_, TEX_):
     /// `ccClump::ChangeTex`, the walking PCs' `changeTEX`.
     pub tex_swaps: Vec<(u32, u32)>,
@@ -189,7 +206,17 @@ impl Body {
             .filter_map(|o| clumps.iter().find(|n| n.contains(&o)).map(|n| (o, n.clone())))
             .collect();
         let feet = file.ccs.obj(names::OBJ_T0_L_FOOT).zip(file.ccs.obj(names::OBJ_T0_R_FOOT)).map(|(l, r)| [l, r]);
-        Body { file, feet, nodes, attached: Vec::new(), tex_swaps: Vec::new(), blend: None, morphers, model_clumps }
+        Body {
+            file,
+            feet,
+            nodes,
+            attached: Vec::new(),
+            wears: None,
+            tex_swaps: Vec::new(),
+            blend: None,
+            morphers,
+            model_clumps,
+        }
     }
 
     /// The targets and weights `model` is bent by in `morph` (its
@@ -246,6 +273,19 @@ impl Body {
             self.attach(hand, file.clone(), &format!("MDL_{}{side}", weapon.file), Some(weapon.item()));
         }
         true
+    }
+
+    /// What `save` has member `id` wear, and the weapon in its hands as
+    /// `ccPlayer::ccPlayer` has `EquipWeapon` hang it: that weapon, if there
+    /// is one whose file can be read.
+    pub fn equip(&mut self, archive: &Arc<Archive>, t: &Tables, save: &SaveData, id: i32) -> Option<Weapon> {
+        self.wear(t, save, id);
+        weapon_of(t, save, id).filter(|w| self.equip_weapon(archive, w))
+    }
+
+    /// What `save` has member `id` wear.
+    pub fn wear(&mut self, t: &Tables, save: &SaveData, id: i32) {
+        self.wears = worn_by(t, save, id);
     }
 
     /// `ccStream::GetChunkAdrsF` of an Anime chunk in the body's file.
@@ -357,7 +397,8 @@ impl Body {
             // ChangeTex is the body's clump's: attached models keep theirs.
             let swaps: &[(u32, u32)] = if k.is_some() { &[] } else { &self.tex_swaps };
             let item = k.and_then(|k| self.attached[k].item.as_deref());
-            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend, item, ..Default::default() });
+            let wears = self.wears.as_ref().filter(|_| k.is_none());
+            draw::model(t, &d, &draw::ModelOpts { fog, tex_swaps: swaps, blend, item, wears, ..Default::default() });
         }
         // The shadow models: the instances', and each attached model's own
         // object's, at the node it rides.

@@ -793,6 +793,24 @@ impl SkillCall {
     }
 }
 
+/// Not the game's: a skill somebody has begun, for the rules that listen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SkillUse {
+    /// By their places in the scene.
+    pub by: usize,
+    pub on: Option<usize>,
+    pub sid: i32,
+}
+
+/// The normal attack, which is a skill to the game.
+const ATTACK: i32 = 1;
+
+/// Whether a skill of `stype` is `who`'s own and not an item's: a boss casts
+/// all of its as items do.
+pub(crate) fn is_own(scene: &Scene, who: usize, stype: i8) -> bool {
+    stype == crate::rules::flow::stype::SKILL || scene.chars[who].is_foe()
+}
+
 /// `_ccSkillRequest(cp, tp, sid, stype)`: `stype` 0 is a character's own
 /// skill, 1 an item's effect on the target alone, 2 an item used through the
 /// caster. `running_attack` is whether the caster has a normal attack running.
@@ -831,6 +849,9 @@ pub fn request(
     }
     if sid == 0 {
         return None;
+    }
+    if sid != ATTACK && is_own(scene, cp, call.stype) {
+        scene.uses.iter_mut().for_each(|uses| uses.push(SkillUse { by: cp, on: call.tp, sid }));
     }
     let sk = sk.unwrap_or_default();
     let first = t.volume.first();

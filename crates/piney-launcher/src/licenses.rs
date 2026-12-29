@@ -28,7 +28,7 @@ pub struct Part {
 include!(concat!(env!("OUT_DIR"), "/licenses.rs"));
 
 /// What stands over the list, on the page and in the file.
-pub const INTRO: &str = "piney apples' own code is free software, under the MIT or the Apache 2.0 license, whichever you prefer. The projects below are built into it, each under its own license; where one offers a choice, the license that asks least is taken.";
+pub const INTRO: &str = "piney apples' own code is free software, under the MIT or the Apache 2.0 license, whichever you prefer. The art of its city of Lia Fail is not: it may be used only in piney apples and its forks, with credit. The projects below are built into it, each under its own license; where one offers a choice, the license that asks least is taken.";
 
 impl Part {
     /// Its name and version.
@@ -62,9 +62,10 @@ pub struct Share {
 
 impl Share {
     /// Whether it asks for more than its notice kept: the MPL's changed
-    /// files published, the LGPL's source on offer.
+    /// files published, the LGPL's source on offer, the city's art used only
+    /// here.
     pub fn asks_more(self) -> bool {
-        self.license.is_some_and(|l| ["GPL", "MPL"].iter().any(|c| l.contains(c)))
+        self.license.is_some_and(|l| ["GPL", "MPL", "Lia Fail"].iter().any(|c| l.contains(c)))
     }
 }
 
@@ -133,6 +134,7 @@ mod tests {
         }
         assert!(PARTS.iter().all(|p| !p.name.starts_with("piney")), "the workspace's own crates are not listed");
         assert!(part("gpui").license.contains("Apache-2.0"));
+        assert!(part("The city of Lia Fail").texts().any(|(_, t)| t.contains("may not be used anywhere else")));
         assert!(part("Fira Sans").texts().any(|(_, t)| t.contains("SIL OPEN FONT LICENSE")));
         assert!(part("libwebp-sys2").texts().any(|(_, t)| t.contains("Google")), "libwebp's own notice");
         // Offered MIT or Apache-2.0: MIT's file alone.

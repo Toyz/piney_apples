@@ -1,7 +1,8 @@
 //! What the launcher is built from, for its Licenses page and the file the
 //! downloads carry (`--licenses`): every crate compiled into it for this
 //! platform (`cargo tree`), the C libraries and data some of them hold, the
-//! font and the Rust standard library, each with its licence's text. A build that is not a release goes on with an empty
+//! font, the art of the city of Lia Fail and the Rust standard library, each
+//! with its licence's text. A build that is not a release goes on with an empty
 //! list when it cannot be read; a release (`PINEY_RELEASE`) stops.
 
 use std::collections::{HashMap, HashSet};
@@ -47,6 +48,9 @@ const NOT_BUILT: [&str; 6] = ["tests", "test", "examples", "benches", "fixtures"
 const MAX_TEXT: u64 = 256 * 1024;
 const MIN_TEXT: usize = 100;
 
+/// The project's own, but not under its license.
+const CITY: &str = "Lia Fail City Art License";
+
 struct Part {
     name: String,
     version: String,
@@ -83,7 +87,16 @@ type Failed = Box<dyn std::error::Error>;
 fn main() -> Result<(), Failed> {
     let here = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
     println!("cargo:rerun-if-env-changed=PINEY_RELEASE");
-    for file in ["build.rs", "src/spdx.rs", "assets", "../../Cargo.lock", "../../LICENSE-MIT", "../../LICENSE-APACHE"] {
+    let read = [
+        "build.rs",
+        "src/spdx.rs",
+        "assets",
+        "../../Cargo.lock",
+        "../../LICENSE-MIT",
+        "../../LICENSE-APACHE",
+        "../../mods/lia-fail/LICENSE-ART.txt",
+    ];
+    for file in read {
         println!("cargo:rerun-if-changed={}", here.join(file).display());
     }
     let mut texts = Texts::default();
@@ -113,6 +126,18 @@ fn gather(here: &Path, texts: &mut Texts) -> Result<Vec<Part>, Failed> {
         source: "https://github.com/mozilla/Fira".into(),
         authors: "Carrois Corporate GbR and bBox Type GmbH".into(),
         texts: vec![("OFL.txt".into(), texts.add(&std::fs::read_to_string(here.join("assets/fonts/OFL.txt"))?))],
+    });
+    let city = here.join("../../mods/lia-fail/LICENSE-ART.txt");
+    parts.push(Part {
+        name: "The city of Lia Fail".into(),
+        version: String::new(),
+        offered: CITY.into(),
+        license: CITY.into(),
+        inside: "",
+        about: "The models and pictures of the town the mod Back to Lia Fail builds.".into(),
+        source: "https://github.com/Toyz/piney_apples/tree/main/mods/lia-fail".into(),
+        authors: "Toyz".into(),
+        texts: vec![("LICENSE-ART.txt".into(), texts.add(&std::fs::read_to_string(city)?))],
     });
     let rustc = Command::new(std::env::var("RUSTC")?).arg("--version").output()?.stdout;
     parts.push(Part {

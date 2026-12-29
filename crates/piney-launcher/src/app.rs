@@ -15,7 +15,7 @@ mod mods_page;
 mod packs;
 mod saves;
 mod settings_page;
-mod widgets;
+pub(crate) mod widgets;
 
 pub(crate) use import::time_text;
 

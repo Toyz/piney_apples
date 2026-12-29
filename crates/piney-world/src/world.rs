@@ -35,6 +35,7 @@ use crate::combat::{self, Arrival, BattleData, Combat, KiteBody, Look, MemberSpa
 use crate::dungeon::DungeonArea;
 use crate::ee::{self, F, ONE, V4};
 use crate::event::talk;
+use crate::eye::Eye;
 use crate::field::area::FieldArea;
 use crate::field::def::FieldDef;
 use crate::hit::Hits;
@@ -49,9 +50,13 @@ mod char_id;
 mod deeds;
 mod encounters;
 mod harm;
+mod healing;
 mod lights;
 pub mod people;
+mod ranch;
 mod ride;
+pub mod stood;
+mod walkers;
 
 pub use char_id::CharId;
 pub use deeds::Joined;
@@ -90,6 +95,7 @@ impl Carry {
         if !self.rule_away && self.rule_place.is_some() && self.rule_place != place(&self.scene, &self.world_man) {
             rules.nowhere();
             self.rule_away = true;
+            self.rule_made = None;
         }
     }
 }
@@ -290,6 +296,12 @@ pub struct World {
     pub(crate) noise: bool,
     /// `ccSys+0x358` at the set-up's `ccInitRand` ([`crate::Arrival`]).
     pub(crate) rand_count: u32,
+    /// Not the game's: the eye all is seen by in the camera's place while one
+    /// is open, and whether what is solid is shown ([`crate::eye`]).
+    #[serde(skip)]
+    eye: Option<Eye>,
+    #[serde(skip)]
+    solids: bool,
 }
 
 /// Kite as the world reads him ([`World::kite`]).
@@ -424,6 +436,8 @@ impl World {
             cast: cast::Lineup::Battle(Box::default()),
             noise: false,
             rand_count: 0,
+            eye: None,
+            solids: false,
         }
     }
 
@@ -609,11 +623,7 @@ impl World {
         // ccGetStartPositions: WORLD_MAN::SetCharPosition in the area.
         let (pos, rot, starts) = area.start(&scene);
         let data = piney_data::keyed::Keyed::made_by(iso.volume()?, |_| crate::combat::BattleData::read(iso))?;
-        // ccPlayer::ccPlayer's EquipWeapon: the blades the save has him hold.
-        let kite = match crate::chara::body::weapon_of(&data.t, &carry.state.save, 0) {
-            Some(w) => KiteModel::read_armed(&archive, &w)?,
-            None => KiteModel::read(&archive)?,
-        };
+        let kite = KiteModel::equipped(&archive, &data.t, &carry.state.save)?;
         let mut combat = Combat::new(data.clone());
         // The looks the entry control's enemies and portals may take: the
         // rows ccRegisterDifficultyEnemy registers (with their drained
@@ -697,6 +707,8 @@ impl World {
             cast: cast::Lineup::Battle(Box::default()),
             noise: false,
             rand_count,
+            eye: None,
+            solids: false,
         })
     }
 
@@ -866,10 +878,7 @@ impl World {
             let at = starts[slot - 1];
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    // ccPlayer::ccPlayer's EquipWeapon.
-                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) {
-                        b.equip_weapon(&self.archive, &w);
-                    }
+                    b.equip(&self.archive, &self.combat.data.t, &self.carry.state.save, id);
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
                     let spawn = MemberSpawn {
@@ -898,9 +907,7 @@ impl World {
             let Some(file) = self.char_files.get(r.id as usize).cloned() else { continue };
             match Body::read(&self.archive, &file, TRALL) {
                 Ok(mut b) => {
-                    if let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, r.id) {
-                        b.equip_weapon(&self.archive, &w);
-                    }
+                    b.equip(&self.archive, &self.combat.data.t, &self.carry.state.save, r.id);
                     let hits = &mut self.area.core_mut().hits;
                     let save = &self.carry.state.save;
                     let spawn = MemberSpawn {
@@ -1229,6 +1236,61 @@ impl World {
         &self.camera
     }
 
+    /// Not the game's: all is seen by `eye` from the next frame on, or by the
+    /// camera again. In a field it stays on Kite's side of the map's edge.
+    pub fn see_by(&mut self, eye: Option<Eye>) {
+        let lead = self.player().pos();
+        self.eye = eye.map(|e| {
+            let at = self.beside(crate::eye::raw(e.at), lead);
+            Eye { at: crate::eye::point(at), ..e }
+        });
+        self.camera.list.set_aside(self.eye.map(|e| [e.at, e.at + e.ahead() * 100.0].map(crate::eye::raw)));
+    }
+
+    /// Not the game's: whether what is solid is laid over the picture.
+    pub fn show_solids(&mut self, on: bool) {
+        self.solids = on;
+    }
+
+    /// The eye all is seen by: the open one, else where the camera is.
+    pub fn eye(&self) -> Eye {
+        self.eye.unwrap_or_else(|| {
+            let cam = self.camera.list.active();
+            let lead = self.player().pos();
+            let [at, to] = [cam.pos, cam.view].map(|p| crate::eye::point(self.beside(p, lead)));
+            Eye::between(at, to)
+        })
+    }
+
+    /// Not the game's: the one under the pad set down at a point, as the
+    /// events' `pc_put` does, with the land round him at once.
+    pub fn set_down(&mut self, at: glam::Vec3) {
+        let hits = &mut self.area.core_mut().hits;
+        let (at, _) = hits.w2m(crate::eye::raw(at));
+        if self.combat.put_lead(at) {
+            hits.centre_on(at);
+        }
+    }
+
+    /// A point as a script names it: on the map, in whole units.
+    pub fn on_the_map(&self, at: glam::Vec3) -> [i32; 3] {
+        let ([x, y, z, _], _) = self.area.core().hits.w2m(crate::eye::raw(at));
+        [x, y, z].map(|v| f32::from_bits(v).round() as i32)
+    }
+
+    /// The solid point straight ahead of [`World::eye`].
+    pub fn looked_at(&self) -> Option<crate::eye::Seen> {
+        let eye = self.eye();
+        crate::eye::seen(&eye, &self.area.core().hits.faces(eye.at))
+    }
+
+    /// The eye before a place of the map, looking at it from the side it is on
+    /// now ([`Eye::before`]).
+    pub fn eye_before(&self, eye: Eye, [x, y, z]: [i32; 3]) -> Eye {
+        let there = glam::Vec3::new(x as f32, y as f32, z as f32);
+        eye.before(crate::eye::point(self.beside(crate::eye::raw(there), crate::eye::raw(eye.at))))
+    }
+
     /// The area `GO` made.
     pub fn area(&self) -> &dyn AreaMap {
         &*self.area
@@ -1519,6 +1581,19 @@ impl World {
         Some((at, self.carry.rule_place.replace(at)))
     }
 
+    /// The rules' hook as another place is there, before any of it is drawn;
+    /// but not on a place's last frame, whose scene is the next one's already.
+    fn rules_place_made(&mut self) {
+        use piney_rules::Hook;
+        use piney_rules::hook::PlaceMade;
+        let Some(at) = self.rules_place().filter(|_| !self.scene_change_asked()) else { return };
+        if self.has_arrived() || self.carry.rule_made.replace(at) == Some(at) {
+            return;
+        }
+        let state = &mut self.carry.state;
+        state.rules.tell(self.volume, &Hook::PlaceMade(PlaceMade { at }), &mut state.save);
+    }
+
     /// Whether the rules have been told of the place the party is in
     /// ([`World::take_arrival`]).
     pub fn has_arrived(&self) -> bool {
@@ -1536,6 +1611,13 @@ impl World {
     pub fn may_open_menu(&self) -> bool {
         const PERSONAL: i32 = 11;
         self.targeting.free && !self.scene_change_asked() && self.carry.state.may_operate(self.volume, PERSONAL)
+    }
+
+    /// Not the game's: the same for CHAT, which Kite may open while he can do
+    /// nothing else.
+    pub fn may_open_chat(&self) -> bool {
+        const CHAT: i32 = 10;
+        self.targeting.heeds && !self.scene_change_asked() && self.carry.state.may_operate(self.volume, CHAT)
     }
 
     /// The rules' hooks as a dungeon's room is set up: which dungeon and
@@ -1643,6 +1725,7 @@ impl World {
         } else {
             self.carry.state.rules.nowhere();
             self.carry.rule_away = true;
+            self.carry.rule_made = None;
         }
         let mut carry = self.carry;
         self.area.keep(&mut carry.maps);
@@ -1695,6 +1778,9 @@ impl World {
         self.area.core_mut().lights.air = self.carry.state.rules.air();
         if let Some(field) = self.area.get_mut::<FieldArea>() {
             field.clear(self.carry.state.rules.cleared());
+        }
+        if let Some(town) = self.area.get_mut::<crate::Town>() {
+            town.give_map(&self.archive, self.volume, self.carry.state.rules.town_map());
         }
         match self.phase {
             Phase::FadeOut(k) => {
@@ -1763,6 +1849,7 @@ impl World {
     pub fn step_game_ctrl(&mut self, pad: &Pad) {
         self.targeting.map_test = false;
         self.targeting.free = false;
+        self.targeting.heeds = false;
         if let Phase::Play(f) = self.phase
             && f >= 1
             && !self.asleep
@@ -1852,7 +1939,7 @@ impl World {
         let input = talk::Input {
             pow_l: pad.pow_l,
             // checkCameraType(): activeCamPtr->type.
-            eye: self.camera.list.active().kind == crate::camera::kind::EYE,
+            eye: self.eye_view(),
             action: pushed(offset::ASSIGN_PAD_ACTION, crate::DEFAULT_ACTION),
             personal: pushed(offset::ASSIGN_PAD_ACTION + 2, B::TRIANGLE.bits() as u16),
             chat: pushed(offset::ASSIGN_PAD_ACTION + 4, B::SQUARE.bits() as u16),
@@ -2320,27 +2407,25 @@ impl World {
     /// the six jobs' kinds) goes through `ChangeWeapon`, which hangs the
     /// record's weapon file on the character's hands; the armour's
     /// `ChangeHelmet`, `ChangeArmor`, `ChangeGlove` and `ChangeBoots` show
-    /// nothing.
+    /// nothing, and only a mod may ([`Body::wears`]).
     pub fn change_equip(&mut self, id: i32, cat: i32) {
-        if !(0..=5).contains(&cat) {
-            return;
-        }
-        let Some(w) = crate::chara::body::weapon_of(&self.combat.data.t, &self.carry.state.save, id) else {
-            return;
-        };
+        let (t, save) = (&self.combat.data.t, &self.carry.state.save);
+        let weapon = crate::chara::body::weapon_of(t, save, id).filter(|_| (0..=5).contains(&cat));
         if id == 0 {
-            self.kite.arm(&self.archive, &w);
+            self.kite.body.wear(t, save, id);
+            if let Some(w) = &weapon {
+                self.kite.arm(&self.archive, w);
+            }
         }
         let Some(who) = self.combat.who(id) else { return };
-        if let Some(a) = self.combat.cast.actors.get_mut(&who) {
-            let mut b = (*a.ch.body).clone();
-            if b.equip_weapon(&self.archive, &w) {
-                a.ch.body = piney_data::keyed::Shared::new(b);
-                // EquipWeapon's dummies of the new file; the trails kept.
-                if let Some(arms) = a.weapon.as_mut() {
-                    arms.equip(&a.ch.body, w.job);
-                }
-            }
+        let Some(a) = self.combat.cast.actors.get_mut(&who) else { return };
+        let mut b = (*a.ch.body).clone();
+        b.wear(t, save, id);
+        let hung = weapon.filter(|w| b.equip_weapon(&self.archive, w));
+        a.ch.body = piney_data::keyed::Shared::new(b);
+        // EquipWeapon's dummies of the new file; the trails kept.
+        if let Some((w, arms)) = hung.zip(a.weapon.as_mut()) {
+            arms.equip(&a.ch.body, w.job);
         }
     }
 
@@ -2908,15 +2993,24 @@ impl World {
                 self.enter_place();
             }
         }
+        // Not the game's: an open eye's own matrices, whoever made the last.
+        if let Some(eye) = self.eye {
+            self.camera.set(crate::eye::raw(eye.at));
+        }
         // Optional Deck view only. Combat, collision and the listener have
         // already taken the stock camera. Restore it before particle updates.
         let base = (self.camera.world_view, self.camera.world_screen);
         let adjusted =
-            crate::deck_probe::projection(&self.camera, self.carry.scene.area, awake && drawn && !self.menu_open);
+            crate::deck_probe::projection(&self.camera, self.carry.scene.area, awake && drawn && !self.menu_open && self.eye.is_none());
         if let Some(m) = adjusted {
             (self.camera.world_view, self.camera.world_screen) = m;
         }
         let to_screen = draw::screen(&self.camera.world_screen);
+        if self.solids {
+            let eye = self.eye();
+            let shown = crate::eye::drawn(&self.area.core().hits.faces(eye.at), &eye, to_screen);
+            ctx.layers.prepend(draw::EFF_LAYER, shown.into_iter().collect());
+        }
         // WORLD_MAN::GO's shadow packets, the area's distant light their
         // direction (SetLightDirection, copied at GO), sysLayer's view.
         ctx.layers.shadows = draw::go_shadows(&self.area.core().lights, self.camera.sight());

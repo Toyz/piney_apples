@@ -144,6 +144,7 @@ pub(crate) fn placed(screen: &Screen, mut packets: Vec<Packet>) -> Vec<Packet> {
     }
     packets.retain_mut(|p| {
         let Some(by) = p.piece.map_or(Some([0.0; 2]), |of| screen.piece(of)) else { return false };
+        p.resize(p.piece.map_or(1.0, |of| screen.size(of)));
         (p.dx, p.dy) = (p.dx + by[0], p.dy + by[1]);
         true
     });
@@ -160,6 +161,7 @@ pub(crate) fn placed_since(screen: &Screen, piece: Piece, draws: &mut Vec<Draw>,
         match d {
             Draw::Send(packets) => packets.iter_mut().for_each(|p| (p.dx, p.dy) = (p.dx + x, p.dy + y)),
             Draw::Text { dx, dy, .. } => (*dx, *dy) = (*dx + x, *dy + y),
+            Draw::Msg(parts) => parts.iter_mut().for_each(|p| p.shift([x, y])),
             _ => {}
         }
     }
@@ -168,6 +170,7 @@ pub(crate) fn placed_since(screen: &Screen, piece: Piece, draws: &mut Vec<Draw>,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spr::Anchor;
 
     /// The frame's nine cells make one box of the size asked for, a small
     /// one's corners meeting.
@@ -200,5 +203,21 @@ mod tests {
             put.iter().map(|p| (p.piece, p.dx, p.dy)).collect::<Vec<_>>(),
             [(Some(Piece::FoeBars), packets[0].dx + 5.0, packets[0].dy - 7.0), (None, packets[2].dx, packets[2].dy),]
         );
+    }
+
+    /// Half as large it is in its corner still, and what it is moved by is not
+    /// halved with it.
+    #[test]
+    fn a_piece_is_as_large_as_the_rules_have_it() {
+        let mut s = Spr::new(Volume::Inf, Obj::MenuWindow, 4);
+        (s.piece, s.anchor) = (Some(Piece::Party), Anchor::BOTTOM_LEFT);
+        (s.dx, s.dy, s.sx, s.sy) = (20.0, 408.0, 60.0, 40.0);
+        s.make_packet(1);
+        let mut screen = Screen::default();
+        screen.resize(Piece::Party, 50);
+        screen.shift(Piece::Party, [3, 0]);
+        let [p] = &placed(&screen, s.take())[..] else { panic!("one packet") };
+        assert_eq!([p.dx, p.dy, p.sx, p.sy], [13.0, 428.0, 30.0, 20.0]);
+        assert!(p.resized);
     }
 }

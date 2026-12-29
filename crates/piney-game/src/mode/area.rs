@@ -902,6 +902,7 @@ impl AreaMode {
                 food_num: g.food_num,
                 chat_flag: g.chat_flag,
                 food_mode: g.food_mode,
+                own: g.own,
             }),
             // ccSpcManager.registry[registryNum]: PartyInMenu calls a member
             // only while fewer than five are loaded or when it is one of
@@ -1542,7 +1543,7 @@ impl AreaMode {
                 E::ChatClose => self.ui.close_chat(),
                 // Carried out by the world (its line as NpcEvent::Line, the
                 // listener as Show::Ear); off the lists (its own flag).
-                E::Chat(_) | E::Ear(_) | E::Player { .. } | E::Dropped | E::Debug(_) => {}
+                E::Chat(_) | E::Ear(_) | E::Player { .. } | E::Dropped | E::Debug(_) | E::Fed(_) => {}
             }
         }
     }
@@ -2030,6 +2031,7 @@ impl Mode for AreaMode {
             self.world.rules_encounters();
             self.rules_arrived();
             self.rules_use();
+            self.rules_order();
             self.rules_menu();
             self.rules_sounds();
             self.rules_go();
@@ -2194,7 +2196,8 @@ impl Mode for AreaMode {
             let moved = self.ui.ctrl.screen.piece(piney_rules::screen::Piece::Map);
             let map_ctx = if self.world_hidden || moved.is_none() { &mut unseen } else { &mut ctx };
             self.map_st.moved = moved.unwrap_or_default();
-            self.map_st.hud_scale = self.ui.hud_scale * self.ui.minimap_scale;
+            let size = self.ui.ctrl.screen.size(piney_rules::screen::Piece::Map);
+            self.map_st.hud_scale = self.ui.hud_scale * self.ui.minimap_scale * size;
             let (area, statics, signs) = self.world.map_parts();
             let mut f = piney_world::area::MapFrame {
                 st: &mut self.map_st,

@@ -13,7 +13,7 @@ use piney_data::model::{self, Model};
 use piney_data::scene::Scene;
 use piney_data::texture::{self, Clut, Texture};
 
-use crate::packs::{Pictures, picture_name};
+use crate::packs::{Given, Pictures, picture_name};
 use crate::paint::{Paint, Paints};
 use crate::{Rgba, Upload, UploadFormat};
 
@@ -131,6 +131,8 @@ pub struct Image {
 pub(crate) enum Stand {
     /// A mod's picture.
     Picture(Arc<Path>),
+    /// One the program brings.
+    Given(Given),
     /// The texture itself, larger: the hash of its texels, for the same one
     /// in another file.
     Larger { texels: u64, doublings: u32 },
@@ -263,7 +265,8 @@ impl Assets {
 
     /// The mods' own picture of this name.
     pub(crate) fn picture(&self, name: &str) -> Option<Stand> {
-        self.pictures.packs.find(name, 0).cloned().map(Stand::Picture)
+        let packs = &self.pictures.packs;
+        packs.find(name, 0).cloned().map(Stand::Picture).or_else(|| packs.given(name).map(Stand::Given))
     }
 
     /// What is drawn in place of `image`, texture `texture` of `stem`

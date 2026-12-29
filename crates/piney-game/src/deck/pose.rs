@@ -86,12 +86,13 @@ fn water_wrap_is_forward_only_and_single_axis() {
     }
 }
 
-fn compatible(a: &ModelDraw, b: &ModelDraw) -> bool {
+pub(super) fn compatible(a: &ModelDraw, b: &ModelDraw) -> bool {
     a.file == b.file
         && a.model == b.model
         && a.finer == b.finer
         && a.shape == b.shape
         && a.item == b.item
+        && a.wears == b.wears
         && a.nodes.len() == b.nodes.len()
         && a.mmats.iter().map(|m| m.index).eq(b.mmats.iter().map(|m| m.index))
         && a.state.scissor == b.state.scissor
@@ -644,10 +645,48 @@ mod tests {
             finer: Some(42),
             shape: None,
             item: None,
+            wears: None,
         }))
     }
     fn scene(cmds: Vec<Cmd>) -> Frame {
         Frame { cmds, ..Frame::new() }
+    }
+    #[test]
+    fn reflection_controls_are_independent_and_keep_the_input_frame() {
+        use super::super::prism;
+        use piney_render::{TexRef, VertexEdits};
+        let make = |x| {
+            let mut c = draw(4, 0.);
+            let Cmd::Model(m) = &mut c else { unreachable!() };
+            m.file = "wat1".into();
+            m.edits = Some(
+                VertexEdits {
+                    st: vec![(0, 0, [x, 41])],
+                    tex: Some(TexRef::SampledFrame { width: 128, height: 128 }),
+                    ..Default::default()
+                }
+                .into(),
+            );
+            scene(vec![c])
+        };
+        for fine in [false, true] {
+            for time in [false, true] {
+                let mut old = make(20);
+                let input = make(36);
+                let mut mid = input.clone();
+                if fine {
+                    prism::resolution(&mut old);
+                    prism::resolution(&mut mid);
+                }
+                assert_eq!(prism::water(&old, &mut mid, time), [1, 1, usize::from(time)]);
+                let Cmd::Model(m) = &mid.cmds[0] else { unreachable!() };
+                let e = m.edits.as_ref().unwrap();
+                let size = if fine { 512 } else { 128 };
+                assert_eq!(e.tex, Some(TexRef::SampledFrame { width: size, height: size }));
+                assert_eq!(e.st[0].2, [if time { 28 } else { 36 }, 41]);
+                assert_eq!(input, make(36));
+            }
+        }
     }
     #[test]
     fn only_scroll_wat1_and_reject_ambiguous_rows() {
@@ -993,6 +1032,9 @@ mod tests {
         b.shape = Some("replacement".into());
         assert!(!super::compatible(&a, &b));
         b.shape = None;
+        b.wears = Some(vec!["arm.30".into()].into());
+        assert!(!super::compatible(&a, &b));
+        b.wears = None;
         b.item = Some("weapon1.82".into());
         assert!(!super::compatible(&a, &b));
     }

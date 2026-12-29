@@ -75,6 +75,8 @@ pub struct GruntySeen {
     pub food_num: i32,
     pub chat_flag: u8,
     pub food_mode: u8,
+    /// Not the game's: the record of a rule's ranch, whose it is.
+    pub own: Option<piney_data::save::Growth>,
 }
 
 /// The Flag Race as the menus read it (its task, `0x0038bd44`).
