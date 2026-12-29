@@ -2,8 +2,8 @@
 title: Movements of a mod's, made in Blender or another person's
 status: partial
 volumes: all
-covers: piney_mods::moves (Moves, OwnMoves, Of), piney_glb::moves (read_moves, Move, Moves), piney_glb::write_moving, piney_render::moves (Body), piney_data::anim::write (Clip, remade, stretched), piney_data::archive::Versions, piney_game::moves (with_moves), mods/good-manners
-worklog: 874
+covers: piney_mods::moves (Moves, MoveSets, OwnMoves, Of, move_as), piney_rules Action::MoveAs, piney_world Char::move_as, piney_desktop SceneFile (sets, in_set, clip), piney_glb::moves (read_moves, Move, Moves), piney_glb::write_moving, piney_render::moves (Body), piney_data::anim::write (Clip, remade, stretched), piney_data::archive::Versions, piney_game::moves (with_moves), mods/good-manners, mods/other-schools
+worklog: 874, 880
 ---
 
 # Movements of a mod's, made in Blender or another person's
@@ -70,7 +70,8 @@ his belts, goes on as it did. It is as long as theirs is, and their steps, their
 
 With a body for each class ([models.md](models.md#a-look-for-every-class)) that is a class
 to look at: `models/ctu1body.glb` in plate, and `moves/ctu1body.toml` with the seventeen
-of `chb1body`. It is one for as long as the game runs; a rule cannot change it in play yet.
+of `chb1body`. What lies in `moves` itself is so for as long as the game runs; for one that comes
+and goes there are [sets](#sets-chosen-while-the-game-runs).
 
 ## One made in Blender
 
@@ -126,6 +127,43 @@ was wrong (`piney-apples-data/logs`). Mods with movements are read as the progra
 They are the game's movements that `--export-models` writes: work on them, and do not hand
 a file on that has them in it. Before you give a mod to others take out what you have not made.
 
+## Sets, chosen while the game runs
+
+A folder in `moves` is a set, with the same files in it. Nothing of it is seen until a rule asks
+for it by the folder's name:
+
+```
+moves/heavy_blade/ctu1body.toml
+moves/drunk/ctu1body.glb
+moves/drunk/cbu4body.toml
+```
+
+```lua
+function settings_changed(e)
+    move_as(0, "heavy_blade")
+end
+```
+
+`move_as(member, set)` is for one character, by their number, and any hook can say it. It holds
+until a rule says otherwise, with `move_as(0, nil)` the game's own; until the rule is off; or until
+another save is loaded, so say it at `settings_changed`, which comes then too. Of two rules that
+speak of one character the last to speak has it.
+
+- **He goes over at once.** Standing or running he goes on in the other movement as far into it as
+  he was. A swing, a spell or a fall he has begun he ends first, as he began it: the blow of it
+  lands when it was to.
+- **What a set does not name goes on as before**: as the mods' `moves` have it, or the game.
+- A set is for the bodies that are named in it. Somebody whose body is not moves as before.
+- Sets of one name are one, whichever mods they are in, a later mod's movement before an
+  earlier's. A name no mod has is told in the log, with those there are.
+- A state kept while a set was on goes on with the mod gone.
+
+What he wears, the weapons he can hold and his arts are his class's still, and a rule cannot
+change that yet.
+
+`mods/other-schools` has four sets and one setting: Kite moves as a Heavy Blade, a Blademaster, a
+Heavy Axeman or a Long Arm.
+
 ## For the port
 
 - The body's file is changed as the archive reads it, and everything that plays a clip plays
@@ -136,6 +174,12 @@ a file on that has them in it. Before you give a mod to others take out what you
   frames, a record of every object a frame, the notes) and puts it where the old one was.
   Nothing in a file says where something else in it is, so what comes after may move. A
   clip is found by its object and played by its frames, and a state file has both.
+- A set is the whole file made again, and its clips stand behind the file's own in
+  `SceneFile::anims`, all of them for each set, in the file's order. So a clip of a set is the
+  game's place for it and so many files on (`SceneFile::in_set`), its name is the game's, and what
+  asks for a clip by its name need not know. `Char::move_as` chooses, each frame before anything
+  moves; a place past the end, of a set that is not there now, is the file's own
+  (`SceneFile::clip`).
 - `piney_render::Body` goes between the two: the matrices of a body's nodes frame by frame,
   and those of a shape's bones. An author's is taken by how far a bone is from its rest, so
   that it does not matter how a program turns a bone at rest; another body's by the bones'
@@ -160,4 +204,6 @@ holds the file to be the disc's, byte for byte. `a_movement_made_is_the_one_play
 Kite's in the place of another and finds each joint within 0.2 units of there.
 `another_ones_movement_is_his` has him run as a Heavy Axeman and swing as BlackRose, every bone
 turned as theirs. `he_nods_on_his_own_legs` and `he_bows_where_he_stands` are the two rules for
-bones that are not there.
+bones that are not there. `a_set_is_chosen_while_he_moves` holds the stride and the swing on every
+disc, and `a_rule_has_him_run_by_a_set` has a rule do it in a town, gets him to the same places as
+ever, and goes on from a state with the mod and without.

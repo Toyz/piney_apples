@@ -210,6 +210,7 @@ impl World {
         }
         self.rules_place_made();
         self.rules_harm();
+        self.rules_moves();
         self.rules_healing();
         self.rules_portals();
         for (rule, put) in self.carry.state.rules.take_puts() {

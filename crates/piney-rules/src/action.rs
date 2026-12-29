@@ -273,6 +273,13 @@ pub enum Action {
         member: i32,
         on: bool,
     },
+    /// Any hook: this character moves as the set `set` of a mod's movements has
+    /// it (docs/port/moves.md), until a rule says otherwise or this one is off;
+    /// with none, as the game has it.
+    MoveAs {
+        member: i32,
+        set: Option<String>,
+    },
     /// The fog, the sky and the light of the place are these, until it is
     /// left or a rule says otherwise; the default is the game's own.
     Air(Air),

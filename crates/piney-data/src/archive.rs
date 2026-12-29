@@ -105,6 +105,13 @@ pub trait Versions: Send + Sync {
     /// the versions before made of that; None where it is that. `disc` reads
     /// another as the disc has it.
     fn of(&self, stem: &str, game: &[u8], disc: &Others) -> Option<Vec<u8>>;
+
+    /// `file`, what the file `stem` is read as, with some of its movements made
+    /// again, once for each set there is, by the sets' names. They are the whole
+    /// file each, with as many movements as it has, in its order.
+    fn sets(&self, _stem: &str, _file: &[u8], _disc: &Others) -> Vec<(String, Vec<u8>)> {
+        Vec::new()
+    }
 }
 
 /// An archive's files by their names, as they are on the disc.
@@ -222,6 +229,13 @@ impl Archive {
             out = versions.of(&m.stem(), &out, &disc).unwrap_or(out);
         }
         Ok(out)
+    }
+
+    /// The sets of movements there are for the file `stem`, which is read as
+    /// `file` ([`Versions::sets`]).
+    pub fn sets(&self, stem: &str, file: &[u8]) -> Vec<(String, Vec<u8>)> {
+        let disc = |name: &str| self.unpacked(self.find(name)?).ok();
+        self.versions.iter().flat_map(|versions| versions.sets(stem, file, &disc)).collect()
     }
 
     /// The file `m` as it is on the disc.

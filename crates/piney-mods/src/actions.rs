@@ -20,6 +20,7 @@ use crate::harm;
 use crate::healing;
 use crate::limits;
 use crate::menus::{self, Picked};
+use crate::moves;
 use crate::orders::order;
 use crate::placing;
 use crate::questions::Known;
@@ -129,7 +130,7 @@ fn all_of(n: Numbers) -> Vec<usize> {
 /// The most values a function or a question takes.
 pub(crate) const VALUES: usize = 4;
 
-pub(crate) const FUNCTIONS: [Function; 101] = [
+pub(crate) const FUNCTIONS: [Function; 102] = [
     Function { name: "signal", takes: 2, place: false, action: signal },
     Function { name: "menu", takes: 1, place: false, action: menus::menu },
     Function { name: "say", takes: 2, place: false, action: menus::say },
@@ -286,6 +287,7 @@ pub(crate) const FUNCTIONS: [Function; 101] = [
         place: false,
         action: |v| of(v).map(|(member, on)| Action::Unharmed { member, on }),
     },
+    Function { name: "move_as", takes: 2, place: false, action: moves::move_as },
     Function {
         name: "give_experience",
         takes: 2,
@@ -595,6 +597,7 @@ mod tests {
             Action::Heal { .. } => "heal",
             Action::Revive(_) => "revive",
             Action::Unharmed { .. } => "unharmed",
+            Action::MoveAs { .. } => "move_as",
             Action::Air(_) => "air",
             Action::PlayMusic(_) => "play_music",
             Action::PlaySound(_) => "play_sound",
@@ -754,6 +757,9 @@ mod tests {
         assert_eq!(does("heal", json!([0, 30, 5])), Ok(Action::Heal { member: 0, hp: 30, sp: 5 }));
         assert_eq!(does("revive", json!([1])), Ok(Action::Revive(1)));
         assert_eq!(does("unharmed", json!([0, true])), Ok(Action::Unharmed { member: 0, on: true }));
+        let sword = |set: Option<&str>| Ok(Action::MoveAs { member: 0, set: set.map(String::from) });
+        assert_eq!(does("move_as", json!([0, "Sword"])), sword(Some("sword")), "as its folder is called");
+        assert_eq!(does("move_as", json!([0, null])), sword(None));
         let foggy = Air { far: Some(900), ..Air::default() };
         assert_eq!(does("air", json!([{ "far": 900 }])), Ok(Action::Air(foggy)));
         let gone = |which: &[usize]| Ok(Action::ClearScenery { which: which.to_vec(), gone: true });

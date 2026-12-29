@@ -65,7 +65,7 @@ pub use fault::Fault;
 use files::Files;
 use manifest::{Need, Version};
 pub use models::{Models, OwnFile, Picture, Recipe, Shape};
-pub use moves::{Moves, Of, OwnMoves};
+pub use moves::{MoveSets, Moves, Of, OwnMoves};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};
@@ -146,6 +146,8 @@ pub struct Mod {
     pub models: Models,
     /// How it has the game's bodies move (docs/port/moves.md), likewise.
     pub moves: Moves,
+    /// The sets of them a rule can choose by their names.
+    pub move_sets: MoveSets,
     /// Its versions of the disc's files (docs/port/files.md), likewise.
     pub disc: Disc,
     /// Switched off ([`switch`]): nothing of it is loaded, though
@@ -187,7 +189,7 @@ impl std::fmt::Display for Mod {
                 if !self.models.is_empty() {
                     write!(f, ", models")?;
                 }
-                if !self.moves.is_empty() {
+                if !self.moves.is_empty() || !self.move_sets.is_empty() {
                     write!(f, ", movements")?;
                 }
                 if !self.disc.is_empty() {
@@ -396,12 +398,14 @@ impl Reading {
             Ok(made)
         };
         match made() {
-            Ok(Made { files: own, rules, brings: [textures, sounds, text], pictures, tables, models, moves, disc }) => {
+            Ok(made) => {
+                let Made { files: own, rules, brings: [textures, sounds, text], pictures, .. } = made;
                 files.insert(m.id.clone(), own.clone());
                 m.files = Some(own);
                 m.rules = rules.iter().map(|r| r.manifest()).collect();
                 (m.textures, m.pictures, m.sounds, m.text) = (textures, pictures, sounds, text);
-                (m.tables, m.models, m.moves, m.disc) = (tables, models, moves, disc);
+                (m.tables, m.models, m.disc) = (made.tables, made.models, made.disc);
+                (m.moves, m.move_sets) = made.moves;
             }
             Err(fault) => m.fault = Some(fault),
         }
@@ -423,7 +427,7 @@ struct Made {
     pictures: Vec<(&'static str, &'static [u8])>,
     tables: Tables,
     models: Models,
-    moves: Moves,
+    moves: (Moves, MoveSets),
     disc: Disc,
 }
 
@@ -445,8 +449,8 @@ impl Made {
         };
         let disc = folder(DISC).map(|dir| Disc::read(&dir)).transpose()?.unwrap_or_default();
         let moves = folder(MOVES).map(|dir| moves::read(&dir)).transpose()?.unwrap_or_default();
-        let none = [tables.is_empty(), models.is_empty(), moves.is_empty(), disc.is_empty()];
-        let nothing = brings.iter().all(Option::is_none) && none == [true; 4];
+        let none = [tables.is_empty(), models.is_empty(), moves.0.is_empty(), moves.1.is_empty(), disc.is_empty()];
+        let nothing = brings.iter().all(Option::is_none) && none == [true; 5];
         if said.rule.is_empty() && nothing && !files.has_scripts() {
             return Err(Fault::Empty);
         }

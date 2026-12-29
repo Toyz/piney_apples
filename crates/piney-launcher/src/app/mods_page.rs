@@ -605,7 +605,7 @@ fn brings(m: &Mod) -> impl Iterator<Item = &'static str> {
             "Brings textures of its own, drawn while Textures of mods is on (Settings, Display).",
         ),
         (!m.models.is_empty(), "Brings models of its own, drawn while Models of mods is on (Settings, Display)."),
-        (!m.moves.is_empty(), "Brings movements of its own."),
+        (!m.moves.is_empty() || !m.move_sets.is_empty(), "Brings movements of its own."),
         (m.sounds.is_some(), "Brings sounds of its own, played while Sounds of mods is on (Settings, Sound)."),
         (!m.tables.is_empty(), "Changes numbers of the game's own."),
         (!m.disc.is_empty(), "Brings its own versions of files of the disc."),

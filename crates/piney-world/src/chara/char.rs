@@ -10,6 +10,7 @@ use glam::Mat4;
 use piney_data::cc::{FREEZE_DIST, FadeBox};
 use piney_data::names;
 use piney_data::volume::{Revision, Volume};
+use piney_desktop::assets::MoveSet;
 use piney_desktop::draw::layers::Layers;
 
 use crate::camera::Sight;
@@ -224,6 +225,10 @@ pub struct Char {
     pub affect: AffectColour,
     /// The blend the last [`Char::fade`] set (`ccDrawEnv::SetFogBlend`).
     pub blend: Option<piney_render::Fog>,
+    /// Not the game's: whose movements it goes by ([`Char::move_as`]), said
+    /// anew each frame.
+    #[serde(skip)]
+    set: MoveSet,
 }
 
 /// `affectColorFix` (+0xa6), `affectColorCnt` (+0xa8), `affectColorRate`
@@ -287,13 +292,14 @@ impl Char {
             hit: hit::Body { pos, ..hit::Body::default() },
             affect: AffectColour::default(),
             blend: None,
+            set: MoveSet::default(),
         })
     }
 
     /// `ccAnm::SetAnm` of the named animation of the body's file: frame 0,
     /// the same frame speed. False when the file has none by that name.
     pub fn set_anim(&mut self, name: &str) -> bool {
-        match self.body.anim(name) {
+        match self.body.anim(name).map(|anim| self.body.file.in_set(self.set, anim)) {
             Some(anim) => {
                 self.play = Play { anim, time: 0, posed: 0, frame_spd: self.play.frame_spd, hidden: Vec::new() };
                 true
@@ -304,8 +310,26 @@ impl Char {
 
     /// The name of the animation playing.
     pub fn anim_name(&self) -> Option<&str> {
-        let a = self.body.file.anims.get(self.play.anim)?;
-        self.body.file.ccs.object_name(a.object)
+        self.body.file.ccs.object_name(self.body.file.clip(self.play.anim).object)
+    }
+
+    /// Not the game's: moves from here on as the set `name` of a mod's has it
+    /// (docs/port/moves.md), or as its file does. What goes round, he stands or
+    /// runs, goes over to the other at the same part of it; what ends, a swing,
+    /// is seen through first.
+    pub fn move_as(&mut self, name: Option<&str>) {
+        let file = &self.body.file;
+        self.set = name.and_then(|name| file.set(name)).unwrap_or_default();
+        let (was, anim) = (file.clip(self.play.anim), file.in_set(self.set, self.play.anim));
+        if anim == self.play.anim || !was.looping {
+            return;
+        }
+        let part = |time: u32| match was.last() {
+            0 => 0,
+            last => (u64::from(time) * u64::from(file.clip(anim).last()) / u64::from(last)) as u32,
+        };
+        (self.play.time, self.play.posed) = (part(self.play.time), part(self.play.posed));
+        self.play.anim = anim;
     }
 
     /// `ccAnm::_AnimateForward(frameSpd)`: true when a play-once animation

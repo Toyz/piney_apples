@@ -243,6 +243,8 @@ pub struct Book {
     deeds: Vec<Deed>,
     /// Those kept from harm, and the rule that asked for it.
     unharmed: BTreeMap<i32, String>,
+    /// Those who move by a set of a mod's, by the rule that asked for it.
+    moves: BTreeMap<i32, (String, String)>,
     /// How much harm is done, and the rule that has it so.
     shares: Vec<(String, Share)>,
     /// How much healing, likewise.
@@ -394,6 +396,7 @@ impl Book {
         self.menus.retain(|m| on(&m.by));
         self.orders.retain(|(by, _)| on(by));
         self.unharmed.retain(|_, by| on(by));
+        self.moves.retain(|_, (by, _)| on(by));
         self.shares.retain(|(by, _)| on(by));
         self.healing.retain(|(by, _)| on(by));
         self.paces.retain(|(by, _)| on(by));
@@ -488,6 +491,11 @@ impl Book {
     /// Whether character `member` is kept from harm ([`Action::Unharmed`]).
     pub fn is_unharmed(&self, member: i32) -> bool {
         self.unharmed.contains_key(&member)
+    }
+
+    /// The set of movements character `member` goes by ([`Action::MoveAs`]).
+    pub fn moves_as(&self, member: i32) -> Option<&str> {
+        self.moves.get(&member).map(|(_, set)| set.as_str())
     }
 
     /// How much harm the rules have done ([`Action::ScaleHarm`]).
@@ -878,6 +886,12 @@ impl Book {
             Some(Action::Unharmed { member, on: false }) => {
                 self.unharmed.remove(&member);
             }
+            Some(Action::MoveAs { member, set: Some(set) }) => {
+                self.moves.extend(known(member).map(|_| (member, (rule.to_string(), set))));
+            }
+            Some(Action::MoveAs { member, set: None }) => {
+                self.moves.remove(&member);
+            }
             Some(Action::ScaleHarm(s)) => {
                 self.shares.retain(|(by, had)| by != rule || (had.by, had.on) != (s.by, s.on));
                 self.shares.extend((s.percent != 100).then(|| (rule.to_string(), s)));
@@ -1045,6 +1059,7 @@ impl Book {
     fn drop_asked(&mut self) {
         self.deeds.clear();
         self.unharmed.clear();
+        self.moves.clear();
         self.shares.clear();
         self.healing.clear();
         self.paces.clear();

@@ -121,14 +121,13 @@ them whichever of the mods are on.
 
 Another, done: **movements** ([moves.md](../docs/port/moves.md)). `--export-models` writes how
 each body moves, a mod gives one made in Blender back, and a line of text has somebody move as
-somebody else.
+somebody else. A mod can have several sets of them, and a script says who moves by which.
 
 To come next:
 
-- **A class in play.** With a body for each class and movements for each, what is left is to
-  choose them while the game runs: a movement asked for by a script as a model is, and the class
-  itself, by which the weapons, the armour and the arts go. And a word on where in a movement
-  the steps and the blow are, for one that is not timed as the game's.
+- **A class in play.** With a body and movements for each class, both chosen by a script, what is
+  left is the class itself, by which the weapons, the armour and the arts go. And a word on where
+  in a movement the steps and the blow are, for one that is not timed as the game's.
 
 - **What a fork had to change the engine for.** A balance pass should be a mod. Most of one
   can be already: the experience a level takes and a foe gives, more of it for foes felled one

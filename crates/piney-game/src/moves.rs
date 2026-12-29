@@ -18,12 +18,19 @@ type Made = BTreeMap<String, (Anime, Clip)>;
 /// What the mods have for each file, and what each has become.
 struct All(HashMap<String, Own>);
 
+/// The movements of several mods for one file by the mods' folders, in the
+/// mods' order.
+type ByMod = Vec<(String, OwnMoves)>;
+
 #[derive(Default)]
 struct Own {
-    /// By the mods' folders, in the mods' order.
-    of: Vec<(String, OwnMoves)>,
+    of: ByMod,
     /// Once it has been read; None where it stays the game's.
     file: OnceLock<Option<Vec<u8>>>,
+    /// The sets by their names: those of one name are one.
+    sets: BTreeMap<String, ByMod>,
+    /// Once the file has been read.
+    set_files: OnceLock<Vec<(String, Vec<u8>)>>,
 }
 
 /// `archive` with the movements of `mods` in its bodies' files.
@@ -33,33 +40,54 @@ pub(crate) fn with_moves(archive: Archive, mods: &[Mod]) -> Archive {
         for (stem, moves) in &m.moves {
             all.entry(stem.clone()).or_default().of.push((m.folder.clone(), moves.clone()));
         }
+        for (set, moves) in &m.move_sets {
+            for (stem, moves) in moves {
+                let sets = &mut all.entry(stem.clone()).or_default().sets;
+                sets.entry(set.clone()).or_default().push((m.folder.clone(), moves.clone()));
+            }
+        }
     }
     if all.is_empty() { archive } else { archive.with_versions(std::sync::Arc::new(All(all))) }
 }
 
 impl Versions for All {
     fn of(&self, stem: &str, game: &[u8], disc: &Others) -> Option<Vec<u8>> {
-        let own = self.0.get(stem)?;
-        let made = || match made(stem, &own.of, game, disc) {
-            Ok(file) => file,
-            Err(why) => {
-                tracing::warn!("the movements for {stem}: {why}; it moves as the game has it");
-                None
-            }
-        };
-        own.file.get_or_init(made).clone()
+        let own = self.0.get(stem).filter(|own| !own.of.is_empty())?;
+        own.file.get_or_init(|| made_or_told(stem, "", &own.of, game, disc)).clone()
+    }
+
+    fn sets(&self, stem: &str, file: &[u8], disc: &Others) -> Vec<(String, Vec<u8>)> {
+        let Some(own) = self.0.get(stem) else { return Vec::new() };
+        let made =
+            |(set, of): (&String, &ByMod)| Some((set.clone(), made_or_told(stem, &format!("{set}/"), of, file, disc)?));
+        own.set_files.get_or_init(|| own.sets.iter().filter_map(made).collect()).clone()
     }
 }
 
+/// [`made`], or None and a line in the log.
+fn made_or_told(stem: &str, set: &str, own: &ByMod, file: &[u8], disc: &Others) -> Option<Vec<u8>> {
+    made(stem, set, own, file, disc).unwrap_or_else(|why| {
+        tracing::warn!("the movements for {set}{stem}: {why}; it moves as before");
+        None
+    })
+}
+
 /// The file `stem` with the clips `own` has made again, a later mod's before an
-/// earlier one's; None where none is another than the game's.
-fn made(stem: &str, own: &[(String, OwnMoves)], game: &[u8], disc: &Others) -> Result<Option<Vec<u8>>, String> {
+/// earlier one's; None where none is another than the game's. `set` is the
+/// folder in `moves` they are of, if any.
+fn made(
+    stem: &str,
+    set: &str,
+    own: &[(String, OwnMoves)],
+    game: &[u8],
+    disc: &Others,
+) -> Result<Option<Vec<u8>>, String> {
     let read = |bytes: Vec<u8>, name: &str| File::read(bytes).map_err(|e| format!("{name}: {e}"));
     let file = read(game.to_vec(), stem)?;
     let body = Body::of(&file).ok_or("it has no body that moves")?;
     let mut clips = Made::new();
     for (whose, moves) in own {
-        let told = |of: &str, why: String| tracing::warn!("mod {whose}, moves/{of}: {why}");
+        let told = |of: &str, why: String| tracing::warn!("mod {whose}, moves/{set}{of}: {why}");
         if let Some(file) = &moves.made {
             match in_glb(&body, file) {
                 Ok((new, faults)) => {
@@ -88,7 +116,7 @@ fn made(stem: &str, own: &[(String, OwnMoves)], game: &[u8], disc: &Others) -> R
     if clips.is_empty() {
         return Ok(None);
     }
-    tracing::info!("{stem} moves as mods have it: {}", clips.keys().cloned().collect::<Vec<_>>().join(", "));
+    tracing::info!("{set}{stem} moves as mods have it: {}", clips.keys().cloned().collect::<Vec<_>>().join(", "));
     let clips: Vec<_> = clips.into_values().collect();
     anim::remade(&file.ccs, &file.scene, &clips).map(Some).map_err(|e| e.to_string())
 }
@@ -126,9 +154,14 @@ fn called<'a>(own: &str, names: &[&'a str]) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use piney_data::anim::Animation;
+    use piney_data::keyed::Shared;
     use piney_data::volume::Volume;
     use piney_mods::{Of, OwnFile};
+    use piney_world::chara::body::Body as Drawn;
+    use piney_world::chara::char::Char;
 
     use super::*;
 
@@ -379,5 +412,54 @@ mod tests {
         assert_eq!(of("ctu1run0.001"), Some("ctu1run0"));
         assert_eq!(of("ctu1atc0_Skeleton"), Some("ctu1atc0"));
         assert_eq!((of("ctu1run01"), of("Action")), (None, None));
+    }
+
+    /// Chosen in the middle of a movement: a run goes over to the set's at the
+    /// same part of the stride, a swing is seen through as it was begun, and
+    /// the next is the set's. A set his file has not is his own.
+    #[test]
+    fn a_set_is_chosen_while_he_moves() {
+        const RUN: &str = "ANM_ctu1run0";
+        const SWING: &str = "ANM_ctu1atc0";
+        for (volume, archive) in discs() {
+            let of = |name: &str| Of { file: Some("cha1body".into()), name: name.into() };
+            let of = [("ctu1run0", of("cha1run0")), ("ctu1atc0", of("cha1atc0"))];
+            let own = OwnMoves { made: None, of: of.map(|(n, of)| (n.to_string(), of)).into() };
+            let mut m = Mod::default();
+            m.move_sets.insert("axe".into(), [("ctu1body".to_string(), own)].into());
+            let archive = Arc::new(with_moves(archive, &[m]));
+            let theirs = file(&archive, "cha1body");
+            let long = [clip(&theirs, "cha1run0").frames, clip(&theirs, "cha1atc0").frames];
+            let kite = |anim| {
+                let body = Drawn::read(&archive, "ctu1body", "CMP_trall").unwrap();
+                Char::new(Shared::new(body), anim, [0; 4], [0; 4], 0, 0).unwrap()
+            };
+            let frames = |ch: &Char| ch.body.file.clip(ch.play.anim).frames;
+
+            let mut ch = kite(RUN);
+            let his = frames(&ch);
+            (0..his / 2).for_each(|_| _ = ch.forward());
+            let part = |ch: &Char| ch.play.time as f32 / 256.0 / (frames(ch) - 1) as f32;
+            let was = part(&ch);
+            ch.move_as(Some("sword"));
+            assert_eq!(frames(&ch), his, "{volume:?}: there is no such set");
+            ch.move_as(Some("axe"));
+            assert_eq!((frames(&ch), ch.anim_name()), (long[0], Some(RUN)), "{volume:?}");
+            assert!((part(&ch) - was).abs() < 0.01, "{volume:?}: {was} and {}", part(&ch));
+            ch.move_as(None);
+            assert!(frames(&ch) == his && (part(&ch) - was).abs() < 0.01, "{volume:?}");
+
+            let mut ch = kite(SWING);
+            let his = frames(&ch);
+            assert_ne!(his, long[1], "{volume:?}: no test of anything");
+            (0..5).for_each(|_| _ = ch.forward());
+            let at = ch.play.clone();
+            ch.move_as(Some("axe"));
+            assert_eq!(ch.play, at, "{volume:?}: a swing begun goes on");
+            assert!(ch.set_anim(SWING) && frames(&ch) == long[1] && ch.play.time == 0, "{volume:?}");
+            ch.move_as(None);
+            assert_eq!(frames(&ch), long[1], "{volume:?}: and so does theirs");
+            assert!(ch.set_anim(SWING) && frames(&ch) == his, "{volume:?}");
+        }
     }
 }

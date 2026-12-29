@@ -49,7 +49,7 @@ impl Play {
 
     /// `_AnimateForward(frameSpd)`: true when a play-once animation ends.
     pub fn forward(&mut self, file: &SceneFile) -> bool {
-        let f = file.anims[self.anim].forward(self.time, self.frame_spd);
+        let f = file.clip(self.anim).forward(self.time, self.frame_spd);
         if let Some(t) = f.pose_at {
             self.posed = t;
         }
@@ -64,7 +64,7 @@ impl Play {
     /// `_AnimateForward`, so a caller that hands notes on after a clip change
     /// without a step in between should keep the last ones.
     pub fn forward_notes(&mut self, file: &SceneFile) -> (bool, Vec<(u32, u32)>) {
-        let (f, notes) = file.anims[self.anim].forward_notes(self.time, self.frame_spd);
+        let (f, notes) = file.clip(self.anim).forward_notes(self.time, self.frame_spd);
         if let Some(t) = f.pose_at {
             self.posed = t;
         }
@@ -80,7 +80,7 @@ impl Play {
     /// The anm's objects under `root`, and those of `nodes` (a clump's)
     /// that its index does not name.
     pub fn under<'a>(&self, file: &'a SceneFile, root: Mat4, nodes: &'a [u32]) -> Posed<'a> {
-        let anim = &file.anims[self.anim];
+        let anim = file.clip(self.anim);
         Posed {
             anim,
             scene: &file.scene,
@@ -104,7 +104,7 @@ impl Play {
 
     /// The animated `ccMaterial::u/v` as STROW values, by material.
     pub fn uv_rows(&self, file: &SceneFile) -> HashMap<u32, [u8; 2]> {
-        file.anims[self.anim]
+        file.clip(self.anim)
             .materials
             .iter()
             .map(|m| {
@@ -117,7 +117,7 @@ impl Play {
 
     /// The morph targets and weights of each morpher at the current frame.
     pub fn morph(&self, file: &SceneFile) -> Vec<(u32, Vec<(u32, f32)>)> {
-        file.anims[self.anim].morph_weights_at(self.frame()).into_iter().map(|(m, t)| (m, t.to_vec())).collect()
+        file.clip(self.anim).morph_weights_at(self.frame()).into_iter().map(|(m, t)| (m, t.to_vec())).collect()
     }
 }
 

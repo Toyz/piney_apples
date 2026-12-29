@@ -44,6 +44,20 @@ impl World {
         paces.extend(rules.paces().map(|p| Pace { who: side(p.who), percent: p.percent }));
     }
 
+    /// Everybody of the party moves by the set the rules have them move by, and
+    /// Kite on his Grunty by his.
+    pub(super) fn rules_moves(&mut self) {
+        let rules = &self.carry.state.rules;
+        for &(member, who) in &self.combat.members {
+            if let Some(actor) = self.combat.cast.get_mut(who) {
+                actor.ch.move_as(rules.moves_as(member));
+            }
+        }
+        if let Some(ride) = &mut self.combat.ride.obj {
+            ride.kite.move_as(rules.moves_as(0));
+        }
+    }
+
     /// The frame's blows told to the rules, in the order they fell.
     pub(super) fn rules_blows(&mut self) {
         let blows = std::mem::take(&mut self.combat.scene.harm.blows);
