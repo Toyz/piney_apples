@@ -15,7 +15,7 @@ use piney_battle::party::kite::{MapBounds, w2p_pos};
 use piney_battle::rules::skill::bits::MAGIC;
 use piney_battle::tables::Tables;
 use piney_events::Raised;
-use piney_rules::hook::{Foe, FoesChosen, Holds, Place, PortalOpened};
+use piney_rules::hook::{AreaCleared, Foe, FoesChosen, Holds, Place, PortalOpened};
 use piney_rules::put::{self, Monster, Powers, Put, Spot, Traits, What};
 use piney_rules::{Action, Hook, HookKind, Met, Point, Stand, happened};
 
@@ -212,6 +212,7 @@ impl World {
         self.rules_harm();
         self.rules_healing();
         self.rules_portals();
+        self.rules_cleared();
         for (rule, put) in self.carry.state.rules.take_puts() {
             let done = match &put.what {
                 What::Person(p) => {
@@ -268,6 +269,19 @@ impl World {
     pub(super) fn to_player(&self, from: V4) -> V4 {
         let [dx, dy, ..] = self.way_to(from).map(|v| -f32::from_bits(v));
         [0, 0, dx.atan2(-dy).to_bits(), ONE]
+    }
+
+    /// The rules told of every portal of the room being open, the frame after
+    /// the combat saw the last one open.
+    fn rules_cleared(&mut self) {
+        if !std::mem::take(&mut self.combat.area_cleared) || !self.carry.state.rules.listening(HookKind::AreaCleared) {
+            return;
+        }
+        let hook = Hook::AreaCleared(AreaCleared { at: self.rules_place() });
+        let state = &mut self.carry.state;
+        for a in state.rules.hook(self.volume, &hook, &mut state.save) {
+            tracing::warn!("{a:?} is not taken at AreaCleared");
+        }
     }
 
     fn rules_portals(&mut self) {

@@ -61,7 +61,7 @@ mod tests {
         book.configure(&config);
         assert_eq!(book.listening(HookKind::ExperienceGained), lines.contains(&"on"), "off by default");
         let by = EarnedBy::Felled { level: 20 };
-        let gain = ExperienceGained { member: 0, in_party: true, level: 12, experience: 300, gained, by };
+        let gain = ExperienceGained { member: 0, in_party: true, level: 12, experience: 300, gained, full: gained, by };
         book.hook(Volume::Inf, &Hook::ExperienceGained(gain), &mut piney_data::save::SaveData::new())
     }
 

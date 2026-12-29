@@ -59,7 +59,7 @@ use piney_battle::tables::Tables;
 use piney_battle::world::{AnmSlot, CharHit};
 use piney_data::iso::Iso;
 use piney_data::save::SaveData;
-use piney_data::volume::{Revision, Volume};
+use piney_data::volume::Revision;
 
 use crate::camera::{CamPad, Camera};
 use crate::chara::body::Body;
@@ -175,28 +175,27 @@ pub struct Tasks<'a> {
 }
 
 /// What the rules have the character `e` given for a foe of `level` felled.
-fn rules_experience(
-    book: &mut piney_rules::Book,
-    volume: Volume,
-    save: &mut SaveData,
-    e: &exp::Earner,
-    level: i16,
-) -> i32 {
+fn rules_experience(book: &mut piney_rules::Book, t: &Tables, save: &mut SaveData, e: &exp::Earner, level: i16) -> i32 {
     use piney_rules::hook::{EarnedBy, ExperienceGained};
     use piney_rules::{Action, Hook, HookKind};
     let mut given = e.gain.exp;
     if !book.listening(HookKind::ExperienceGained) {
         return given;
     }
+    // What this would be in the party, before a member out of it has its
+    // share cut: lets a rule compute its own share from the full amount,
+    // rather than scale a share already cut by the game's own fixed percent.
+    let full = if e.gain.in_party { given } else { exp::exp_for_kill(t, level, e.level, true) };
     let hook = Hook::ExperienceGained(ExperienceGained {
         member: e.gain.id,
         in_party: e.gain.in_party,
         level: e.level.into(),
         experience: e.exp.into(),
         gained: given,
+        full,
         by: EarnedBy::Felled { level: level.into() },
     });
-    for a in book.hook(volume, &hook, save) {
+    for a in book.hook(t.volume, &hook, save) {
         match a {
             // The game keeps it in 16 bits, and looks for new levels only
             // after all of a frame's foes.
@@ -529,6 +528,9 @@ pub struct Combat {
     stored: Vec<(i32, SpcParam)>,
     pub cast: Cast,
     pub shows: Vec<Show>,
+    /// Every portal of the room opened in a frame the rules have not yet been
+    /// told of ([`World::rules_cleared`]).
+    pub area_cleared: bool,
     /// The chat lines rules raised outside a member's frame (a hit's, an
     /// affect's), run by [`Combat::drain_chats`] where the frame has what
     /// they need ([`chat`]).
@@ -822,6 +824,7 @@ impl Combat {
             stored: Vec::new(),
             cast: Cast::default(),
             shows: Vec::new(),
+            area_cleared: false,
             chat_queue: Vec::new(),
             fx_seen: 0,
             dust: std::collections::HashMap::new(),
@@ -2453,12 +2456,19 @@ impl Combat {
         for level in exps {
             let rules = &mut x.rules;
             let mut given = |save: &mut SaveData, e: &exp::Earner| match rules {
-                Some(book) => rules_experience(book, t.volume, save, e, level),
+                Some(book) => rules_experience(book, t, save, e, level),
                 None => e.gain.exp,
             };
             for g in exp::exp_distributor(t, &mut self.scene, &party, x.save, level, x.count, &mut given) {
                 self.shows.push(Show::Exp(g));
             }
+        }
+        // Every portal of the current room opened (`entry::Out::AreaCleared`,
+        // pushed into `self.shows` by `frame_to_entry` earlier this same
+        // frame): the same moment the "all portals open" banner uses. The
+        // rules are told of it by the world, which knows the place.
+        if self.shows.iter().any(|s| matches!(s, Show::Entry(entry::Out::AreaCleared))) {
+            self.area_cleared = true;
         }
         // The party's weapon trails as their frames drew them.
         self.arms_shown(first_show);
