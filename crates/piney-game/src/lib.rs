@@ -2245,9 +2245,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         if let Some(dir) = mods.clone().or_else(own) {
             piney_mods::load(&dir);
             use_texts(&run);
-            piney_mods::use_tables();
         }
         piney_mods::load_shipped();
+        piney_mods::use_tables();
         piney_world::shape::read_by(figures::solids);
     }
     // Each volume's tables come from its disc's port data.

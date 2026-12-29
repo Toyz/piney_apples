@@ -3,7 +3,7 @@ title: The game's numbers and lists in your own version
 status: solid
 volumes: all
 covers: piney_data::edits (Edit, Said, Node, Names, names, name_of, numbered, use_edits, made_like), piney_data::save (Rows, Moved), the question row of piney_mods, mods/lantern-word, piney_data::store (seen, Reader::under, Reader::part, Reader::variant, Reader::kind, Reader::fixed), the store mark fixed of piney-derive, piney_gen::shown (fixed), piney_mods::tables (Tables, use_tables), piney_mods::Mod::tables, piney_battle::Tables (skill_like, enemy_like, heals), piney_effect Spell::look, the question game_table of piney_mods, piney_game::extra::tables (--export-tables), mods/tougher-foes
-worklog: 807, 822, 837, 848
+worklog: 807, 822, 837, 848, 857, 867, 869
 ---
 
 # The game's numbers and lists in your own version

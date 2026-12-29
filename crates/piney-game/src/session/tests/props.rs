@@ -285,7 +285,7 @@ fn a_wall_wears_a_picture_of_the_discs() {
     std::fs::write(&file, piney_glb::write(&shape)).unwrap();
     for volume in Volume::PLAYED {
         let Some(mut s) = mac_anu_with(volume.dir(), &[]) else { continue };
-        let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file.clone())))].into();
+        let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file.clone().into())))].into();
         let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, volume);
         let figure = figures.make.as_ref().unwrap()("wall").expect("a figure");
         let shape = figure.by_itself().expect("a shape");
@@ -328,7 +328,7 @@ fn a_wall_is_painted_with_light() {
     }
     let file = std::env::temp_dir().join(format!("piney-paint-{}.glb", std::process::id()));
     std::fs::write(&file, piney_glb::write(&shape)).unwrap();
-    let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file.clone())))].into();
+    let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file.clone().into())))].into();
     let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, Volume::Inf);
     let frame = before_the_wall(&mut s);
     for (by, pixels) in seen(&mut s, &frame, &figures, "paint") {
@@ -371,7 +371,7 @@ fn a_floor_of_two_triangles_lies_in_the_fog() {
     let frame = before_the_wall(&mut s);
     let seen_with = |s: &mut Session, cuts: u16| {
         std::fs::write(file(cuts), piney_glb::write(&floor(cuts))).unwrap();
-        let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file(cuts))))].into();
+        let models: Models = [("wall".to_string(), Recipe::of(Shape::Own(file(cuts).into())))].into();
         let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, Volume::Inf);
         seen(s, &frame, &figures, &format!("floor-{cuts}"))
     };

@@ -27,6 +27,20 @@ for, and is written down here as it is met.
   toolset draws floors, walls and what the camera passes in colours over the picture.
 - **A model again.** Scripts are read again as they are saved, a model only at the next
   start.
+- **A whole place.** The city of Lia Fail was laid out by a program of 450 lines that writes
+  its models: a street, a house or a stall is a line in it and is moved by another number. In
+  the toolset such a piece is picked from a list, put down and turned, and what it is made of
+  can be told to it again later.
+- **The ways.** 115 places and the ways between them, each tried against every wall by a second
+  program. The toolset draws them on the ground and says at once which one goes through a
+  house.
+- **Two faces in one place.** The game shows a face from both of its sides, so a wall that
+  has a second one behind it flickers. It is seen only in the picture; the toolset finds it.
+- **Lamps by numbers.** A lantern is a model, and its light a line in a script somewhere else.
+- **Letters the disc has not.** A Japanese text with a sign outside its 3,364 is refused as a
+  whole, and the row shows the one before it. The toolset marks the sign as it is typed.
+- **What a counter reaches.** One speaks to somebody no farther off than 300 and the widths of
+  both: a keeper too far behind the counter cannot be spoken to, and nothing says why.
 
 ## The first step, when it is its turn
 

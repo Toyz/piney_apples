@@ -1,7 +1,7 @@
 //! "Back to Lia Fail" (issue #103), a mod the program brings.
 
 use piney_rules::ground::{Ground, Kind};
-use piney_rules::hook::{Music, MusicChosen, TownsListed};
+use piney_rules::hook::{Draw, Music, MusicChosen, PlaceMade, Stage, TownsListed};
 use piney_rules::put::{Point, Put, Site, Solid, Spot, Thing, What};
 
 use super::*;
@@ -66,21 +66,22 @@ fn it_borrows_a_towns_music() {
     assert_eq!(chosen(&mut on(&["music none"]), of(LIA_FAIL, true), true), []);
 }
 
-/// Its ground is the town's own plaza and hill where they are drawn, but not
-/// in the story's scene, and nobody goes off it.
+/// What the rule puts there as the party comes to `at`.
+fn put_at(b: &mut Book, v: Volume, at: Place) -> Vec<Put> {
+    assert_eq!(b.hook(v, &Hook::PlaceMade(PlaceMade { at }), &mut SaveData::new()), []);
+    b.take_puts().into_iter().map(|(_, put)| put).collect()
+}
+
+/// Its ground as the disc has it is the town's own plaza and hill where they
+/// are drawn, but not in the story's scene, and nobody goes off it.
 #[test]
 fn it_has_a_ground() {
-    let mut b = on(&[]);
-    let mut come = |server, town| {
-        let at = Place::Town { server, town };
-        asked(&mut b, &Hook::Arrived(Arrived { at, from: None, hidden: Vec::new(), bag: Vec::new() }));
-        b.take_puts().into_iter().map(|(_, put)| put).collect::<Vec<_>>()
-    };
+    let come = |lines: &[&str], server, town| put_at(&mut on(lines), Volume::Qua, Place::Town { server, town });
     let thing = Thing { model: "lia-fail".into(), turn: Some(0), unseen: true, ..Thing::default() };
     let site = Site { who: "ground".into(), solid: Some(Solid::Shaped), thing: Some(thing), ..Site::default() };
     let at = Spot::At(Point { x: 0, y: 0, z: Some(0) });
-    assert_eq!(come(4, LIA_FAIL), [Put { what: What::Spot(site), at }]);
-    assert_eq!([come(LIA_FAIL, LIA_FAIL), come(4, 4)], [[], []]);
+    assert_eq!(come(&["town disc"], 4, LIA_FAIL), [Put { what: What::Spot(site), at }]);
+    assert_eq!([come(&[], LIA_FAIL, LIA_FAIL), come(&[], 4, 4)], [[], []]);
 
     let (_, given) = shipped::ALL.into_iter().find(|(id, _)| *id == "lia-fail").unwrap();
     let recipe = &models::given(given).unwrap()["lia-fail"];
@@ -89,4 +90,35 @@ fn it_has_a_ground() {
     let grass = Ground { kind: Kind::Grass, ..Ground::default() };
     assert_eq!(recipe.ground["TEX_sr6obj_4"], Some(grass));
     assert_eq!(recipe.ground["TEX_sr6obj_7"], None, "the leaves");
+}
+
+/// The city has a model in the program for each that it stands, a keeper at each
+/// of its counters, and the disc's hill, trees and moon are left out of it, for as
+/// long as it stands.
+#[test]
+fn it_is_a_city() {
+    let (_, given) = shipped::ALL.into_iter().find(|(id, _)| *id == "lia-fail").unwrap();
+    let models = models::given(given).unwrap();
+    let at = Place::Town { server: 4, town: LIA_FAIL };
+    for v in [Volume::Qua, Volume::QuaJp].into_iter().filter(|v| has_tables(*v)) {
+        let mut b = on(&[]);
+        let puts = put_at(&mut b, v, at);
+        let things = puts.iter().filter_map(|p| match &p.what {
+            What::Spot(site) => Some(&site.thing.as_ref()?.model),
+            _ => None,
+        });
+        assert!(things.clone().all(|name| models.contains_key(name)) && things.count() == 7, "{v}");
+        let keeps = |p: &&Put| matches!(&p.what, What::Person(site) if site.who.starts_with("stall-"));
+        assert_eq!(puts.iter().filter(keeps).count(), 8, "{v}");
+        let mut config = Config::none_on();
+        for line in ["rule lia_fail on", "rule lia_fail town disc"] {
+            config.apply_line(line).unwrap();
+        }
+        b.configure(&config);
+        let mut out = |at| {
+            let draw = Hook::Draw(Draw { stage: Stage::Area, at: Some(at) });
+            b.hook(v, &draw, &mut SaveData::new()).len()
+        };
+        assert_eq!([out(at), out(Place::Town { server: 4, town: 4 })], [3, 0], "{v}");
+    }
 }

@@ -12,7 +12,8 @@ The rule **Back to Lia Fail** goes there already. This makes it a town, as a mod
 brings (as Cheats and Cut scene models are), on hooks any mod has. Nothing of the disc is in
 it: its own meshes and textures are read from the player's copy, and what we add is ours.
 
-One worklog entry a step.
+One worklog entry a step. All six are done (2026-12-28), and what came of them is on
+[lia-fail.md](../docs/port/lia-fail.md); what a player says of it decides what is next.
 
 1. **Solid by its shape.** A thing of a mod's own is solid as the model says: what faces up is
    ground, what stands is a wall, and it may be a shape nobody sees. One of the disc's models
@@ -33,7 +34,7 @@ One worklog entry a step.
 5. **The city.** A whole town made in Blender on and round what is there, in its style, not a
    few stalls. First all of it in plain blocks, walked through and shown to the user, and only
    then in detail, a quarter at a time:
-   - the **plaza**: weapon, item and magic shop, Elf's Haven and the Recorder round the gate;
+   - the **plaza**: the Recorder and the Item Shop by the gate, the others at the market;
    - the **west and the east slope**, which are empty grass from the plaza to the summit:
      streets on terraces, houses, some to go into, small stairs between them and the long one;
    - the **summit**: a great stone gate at the second ring that frames the moon;

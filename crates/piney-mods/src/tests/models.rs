@@ -43,10 +43,10 @@ fn a_model_made_elsewhere_is_a_shape() {
     let models = of(&f);
     let at = |name: &str| f.0.join("own/models").join(name);
     assert_eq!(models.keys().collect::<Vec<_>>(), ["cbu4body", "ctu1body"]);
-    assert_eq!(models["cbu4body"], Recipe::of(Shape::Own(at("cbu4body.glb"))));
-    let pictures = [("TEX_a", Picture::Own(at("red.png"))), ("TEX_b", Picture::Named("TEX_c".into()))];
+    assert_eq!(models["cbu4body"], Recipe::of(Shape::Own(at("cbu4body.glb").into())));
+    let pictures = [("TEX_a", Picture::Own(at("red.png").into())), ("TEX_b", Picture::Named("TEX_c".into()))];
     let pictures = pictures.map(|(of, p)| (of.to_string(), p)).into();
-    assert_eq!(models["ctu1body"], Recipe { pictures, ..Recipe::of(Shape::Own(at("ctu1body.glb"))) });
+    assert_eq!(models["ctu1body"], Recipe { pictures, ..Recipe::of(Shape::Own(at("ctu1body.glb").into())) });
 }
 
 /// One that says what it is worn by stands in nobody's place.
@@ -57,7 +57,7 @@ fn a_hat_is_on_those_it_names() {
         .put("hat/models/straw.glb", "glb")
         .put("hat/models/straw.toml", "file = \"straw.glb\"\non = [\"ctu1body\", \"chb1body\"]\n");
     let models = of(&f);
-    let shape = Shape::Own(f.0.join("hat/models/straw.glb"));
+    let shape = Shape::Own(f.0.join("hat/models/straw.glb").into());
     let on = vec!["ctu1body".to_string(), "chb1body".to_string()];
     assert_eq!(models, [("straw".to_string(), Recipe { on, ..Recipe::of(shape) })].into());
 }
@@ -100,7 +100,7 @@ fn the_cut_scenes_models_have_a_switch_each() {
         let mut b = book("cutscene_models", &lines);
         let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
         let of = |a| match a {
-            Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),
+            Action::Look(piney_rules::Look::Model { name, instead: Some(instead) }) => (name, instead),
             a => panic!("{a:?}"),
         };
         let mut asked: Vec<_> = b.hook(Volume::Inf, &hook, &mut SaveData::new()).into_iter().map(of).collect();
@@ -130,7 +130,7 @@ fn the_wooden_swords_are_for_both_hands() {
     let mut b = book("wooden_swords", &["every_pair on".into()]);
     let hook = Hook::Draw(Draw { stage: Stage::Area, at: None });
     let of = |a| match a {
-        Action::Look(piney_rules::Look::Model { name, instead }) => (name, instead),
+        Action::Look(piney_rules::Look::Model { name, instead: Some(instead) }) => (name, instead),
         a => panic!("{a:?}"),
     };
     let asked: Vec<_> = b.hook(Volume::Inf, &hook, &mut SaveData::new()).into_iter().map(of).collect();

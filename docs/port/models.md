@@ -2,8 +2,8 @@
 title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
-covers: piney_mods::models (Models, Recipe, Shape, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/buckler, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848, 851
+covers: piney_mods::models (Models, Recipe, Shape, OwnFile, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/buckler, mods/straw-hats
+worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848, 851, 854, 855, 856, 860, 869
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -154,8 +154,8 @@ models = ["MDL_cwdhsw02l"]
 As such a one was made to stand somewhere on its own map, it is put with its middle over
 the place and its lowest point on the ground. A piece of a town or a dungeon that is to be
 where it is there has `in_place = true` in its recipe, and is put at `{ x = 0, y = 0, z = 0 }`
-with `turn = 0`: so [mods/lia-fail](../../mods/lia-fail) has the hill of its town, unseen, under
-the one that is drawn.
+with `turn = 0`: so [mods/lia-fail](../../mods/lia-fail) has the disc's hill, unseen, under
+the one that is drawn, where it leaves the town as the disc has it.
 
 ## A hat, a pair of wings
 
@@ -302,7 +302,8 @@ function draw()
 end
 ```
 
-is drawn as `models/kite.toml` while that switch is on. The game asks again where it may be answered
+is drawn as `models/kite.toml` while that switch is on, and `model("ctu1body", false)` leaves
+it out. The game asks again where it may be answered
 otherwise: in another place, which `e.at` has, or once something in `this.saved` or `this.run`
 has changed. `wear("ctu1body", "straw-hat")` has a
 shape worn in the same way, without an `on`, and every one that is asked for is: so a hat

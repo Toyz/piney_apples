@@ -3,7 +3,7 @@ title: Spots and things of a mod's own
 status: solid
 volumes: all
 covers: piney_rules::scenery (Landmark, near), the action ClearScenery, FieldArea::scenery, FieldArea::clear, piney_rules::put (Site, Solid, Thing, Lamp, Point, Circle), piney_rules::ground, piney_world::shape, Hits::own, piney_rules::hook (SpotEntered, SpotLeft, the target Spot), the action Put of a spot, piney_rules::Book (draw_circle, drop_circle, tread), piney_mods::placing (site), World::put_site, piney_world::draw::alone, piney_render::ModelDraw::alone
-worklog: 814, 835, 839, 851, 863
+worklog: 814, 835, 839, 851, 854, 858, 861, 863, 869
 ---
 
 # Spots and things of a mod's own
@@ -215,8 +215,8 @@ the ground below.
 
 `mods/lookout` is the example, a wooden lookout in every field with a stair to go up and a
 chest on its deck: `position("lookout")` says how high the ground is it stands on.
-`mods/lia-fail` has a town of the disc's own for one to walk on, which the disc has only
-drawn.
+`mods/lia-fail` walks on a town the disc has only drawn, or on a city of its own
+([lia-fail.md](lia-fail.md)).
 
 ## What the game has standing in a field
 

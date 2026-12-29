@@ -15,7 +15,7 @@ use piney_mods::{Recipe, Shape};
 use piney_render::{Cmd, Figures, Frame, Lights, Renderer};
 use piney_rules::hook::{Hook, HookKind, Place};
 use piney_rules::put::{Likeness, Monster, Person, Put, Spot, Traits, What};
-use piney_rules::{Action, Cx, Manifest, Rule, State};
+use piney_rules::{Action, Cx, Look, Manifest, Rule, State};
 
 use super::figures::{apart, back, bodies, drawn};
 use super::foe_habits::{ask, begin, drill, foe};
@@ -141,6 +141,60 @@ fn a_foe_has_a_model_no_other_has() {
     }
 }
 
+/// Has Kite's body left out.
+struct Unseen;
+
+static UNSEEN: Manifest = Manifest {
+    id: "unseen",
+    name: "Unseen",
+    about: "a test's",
+    on_by_default: false,
+    cheat: false,
+    carries: false,
+    hooks: &[HookKind::Draw],
+    settings: &[],
+};
+
+const KITE: &str = "ctu1body";
+
+impl Rule for Unseen {
+    fn manifest(&self) -> &'static Manifest {
+        &UNSEEN
+    }
+
+    fn hook(&self, _: &Cx<'_>, _: &Hook, _: &mut State) -> Vec<Action> {
+        vec![Action::Look(Look::Model { name: KITE.into(), instead: None })]
+    }
+}
+
+/// What a rule has left out is not drawn, by either renderer, and all the rest
+/// is as it was; with the models of mods off in the settings it is there.
+#[test]
+fn a_model_of_the_games_is_left_out() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| piney_rules::register(&Unseen).expect("the toy rule"));
+    let Some(mut s) = mac_anu_with("infection", &[BLACK_ROSE]) else { return };
+    let frame = area15::hold_frame(&mut s, 128, 255, 60);
+    let mut others = frame.clone();
+    others.cmds.retain(|c| !matches!(c, Cmd::Model(m) if m.file == KITE));
+    assert!(others.cmds.len() < frame.cmds.len());
+    for (kind, by) in [(Kind::Classic, "classic"), (Kind::Modern, "modern")] {
+        let Ok(mut gs) = kind.headless(s.env.archive.clone()) else { return };
+        let gs = gs.as_mut();
+        gs.set_scale(2);
+        let screen = crate::settings::Settings::default().display();
+        gs.set_figures(crate::figures::figures(&screen, true, &s.env.iso, &s.env.archive, s.env.volume));
+        s.console("rule unseen off");
+        let alone = drawn(&mut s, gs, &others, &["off"], &format!("unseen-{by}-others"));
+        let all = drawn(&mut s, gs, &frame, &["off"], &format!("unseen-{by}-all"));
+        s.console("rule unseen on");
+        assert!(drawn(&mut s, gs, &frame, &["off"], &format!("unseen-{by}")) == alone, "{by}: not as without him");
+        gs.set_figures(Figures::default());
+        assert!(drawn(&mut s, gs, &frame, &["off"], &format!("unseen-{by}-off")) == all, "{by}: switched off");
+        assert!(apart(&all, &alone) > 500, "{by}");
+    }
+}
+
 /// Fells whatever comes out of a portal: a foe that is by takes the button's
 /// target from the one to talk to.
 struct Calm;
@@ -188,7 +242,7 @@ fn the_scarecrow_asks_riddles() {
     until(&mut s, &mut pad, "not in his field", plays);
 
     // From the mod itself: the tests' copy of it is gone by now.
-    let shape = Shape::Own(Path::new(crate::test_mods::EXAMPLES).join("scarecrow/models/scarecrow.glb"));
+    let shape = Shape::Own(Path::new(crate::test_mods::EXAMPLES).join("scarecrow/models/scarecrow.glb").into());
     let recipe = Recipe::of(shape);
     let models = [("scarecrow".to_string(), recipe)].into();
     let figures = crate::figures::of(models, true, &s.env.iso, &s.env.archive, s.env.volume);

@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-868 entries: audio 67, battle 220, build 82, content 27, decomp 48, disc 10, engine 97, format 26, iop 4, render 194, save 44, script 124, test 335, tooling 117, ui 205, video 21, volumes 170, world 261. 273 entries still have open questions - [listed below](#still-open).
+869 entries: audio 67, battle 220, build 82, content 28, decomp 48, disc 10, engine 97, format 26, iop 4, render 195, save 44, script 125, test 335, tooling 117, ui 205, video 21, volumes 170, world 262. 274 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -880,9 +880,11 @@ The [reference](docs/README.md) says what is true now.
 | 866 | [Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) | 2026-12-28 | ui, script |
 | 867 | [Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) | 2026-12-28 | format, save, script |
 | 868 | [The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) | 2026-12-28 | script, ui |
+| 869 | [Lia Fail is a city](worklog/0869-lia-fail-is-a-city.md) | 2026-12-28 | world, script, content, render |
 
 ## Still open
 
+- [869. Lia Fail is a city](worklog/0869-lia-fail-is-a-city.md) (2 questions) - how the Japanese lines of the city read to a native reader
 - [868. The game's own counters for a mod's people](worklog/0868-the-game-s-own-counters-for-a-mod-s-people.md) - whether a mod wants the pages behind a target too, the Chaos Gate's above all
 - [867. Rows of the tables by a name, and a save that keeps them](worklog/0867-rows-of-the-tables-by-a-name-and-a-save-that-keeps-them.md) - whether what a rule saves for itself should have its rows' numbers put right as well.
 - [866. Sizes for parts of the display, and a time for scripts](worklog/0866-sizes-for-parts-of-the-display-and-a-time-for-scripts.md) - whether anyone wants a size for the names and life bars over the figures.

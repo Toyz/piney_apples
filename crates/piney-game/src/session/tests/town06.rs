@@ -128,7 +128,7 @@ fn shut(s: &mut Session, pad: &mut Pad, v: Volume) {
 }
 
 /// Quarantine's Fort Ouph with every server open, the story over or not.
-fn in_fort_ouph(disc: &str, ended: bool) -> Option<(Session, Pad, Volume)> {
+pub(super) fn in_fort_ouph(disc: &str, ended: bool) -> Option<(Session, Pad, Volume)> {
     let (mut s, _) = new_game_in_field(disc)?;
     let v = volume_of(&s.env.iso);
     let mut pad = Pad::default();
@@ -214,7 +214,7 @@ fn a_rule_goes_back_to_lia_fail() {
 
 /// Whether there is a floor at Kite's feet: where there is none, all that is
 /// asked for has the height one asks from.
-fn on_a_floor(s: &mut Session) -> bool {
+pub(super) fn on_a_floor(s: &mut Session) -> bool {
     let world = area_mut(s).world_mut();
     let mut at = world.kite().pos();
     let feet = f32::from_bits(at[2]);
@@ -223,8 +223,9 @@ fn on_a_floor(s: &mut Session) -> bool {
     (floor - feet).abs() < 1.0
 }
 
-/// By the same mod all of the town can be walked: from the gate up the long
-/// stair to the ring on the hill, and from there whichever way, but not off it.
+/// By the same mod all that the disc has of the town can be walked: from the gate up
+/// the long stair to the ring on the hill, and from there whichever way, but not
+/// off it. The city it builds there instead is in `lia_fail.rs`.
 #[test]
 fn all_of_lia_fail_can_be_walked() {
     read_solid();
@@ -232,6 +233,7 @@ fn all_of_lia_fail_can_be_walked() {
     for disc in ["quarantine", "quarantine-jp"] {
         let Some((mut s, mut pad, _)) = in_fort_ouph(disc, true) else { continue };
         s.console("rule lia_fail on");
+        s.console("rule lia_fail town disc");
         area_mut(&mut s).world_mut().change_area(kind::TOWN, 5);
         arrive(&mut s, &mut pad, (kind::TOWN, 5, 4));
         assert!(height(&s).abs() < 0.01, "{disc}: the plaza is {} up", height(&s));
@@ -266,6 +268,7 @@ fn lia_fail_shots() {
     for disc in ["quarantine", "quarantine-jp"] {
         let Some((mut s, mut pad, v)) = in_fort_ouph(disc, true) else { continue };
         s.console("rule lia_fail on");
+        s.console("rule lia_fail town disc");
         let mut g = Kind::Modern.headless(s.env.archive.clone()).unwrap();
         g.set_scale(3);
         let mut shot = |s: &mut Session, pad: &mut Pad, name: &str| {

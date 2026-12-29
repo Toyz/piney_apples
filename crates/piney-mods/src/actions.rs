@@ -229,7 +229,10 @@ pub(crate) const FUNCTIONS: [Function; 100] = [
         name: "model",
         takes: 2,
         place: false,
-        action: |v| of(v).map(|(name, instead)| Action::Look(Look::Model { name, instead })),
+        action: |v| {
+            let (name, instead) = of::<(_, Instead)>(v)?;
+            Ok(Action::Look(Look::Model { name, instead: instead.shape()? }))
+        },
     },
     Function {
         name: "wear",
@@ -435,6 +438,24 @@ const PHOTOS: std::ops::Range<i32> = 0..30;
 
 /// The photo the games' anonymous mails have: that there is none.
 const NOBODY: i32 = 18;
+
+/// What a model of the game's is drawn as.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a model is drawn as a shape of the mod's, by its name, or false for not at all")]
+enum Instead {
+    Shape(String),
+    Drawn(bool),
+}
+
+impl Instead {
+    fn shape(self) -> Result<Option<String>, serde_json::Error> {
+        match self {
+            Instead::Shape(name) => Ok(Some(name)),
+            Instead::Drawn(false) => Ok(None),
+            Instead::Drawn(true) => Err(serde_json::Error::custom("a model is drawn as it is without being asked")),
+        }
+    }
+}
 
 /// The sender's: one of the game's, or a picture of the mod's own.
 #[derive(Deserialize)]
@@ -671,8 +692,13 @@ mod tests {
         let picture = Look::Picture { name: "TEX_ctu1body".into(), paint };
         let given = json!(["TEX_ctu1body", { "hue": 120, "unlike": "TEX_ctu1bodyc1" }]);
         assert_eq!(does("picture", given), Ok(Action::Look(picture)));
-        let model = Look::Model { name: "ctu1body".into(), instead: "kite".into() };
-        assert_eq!(does("model", json!(["ctu1body", "kite"])), Ok(Action::Look(model)));
+        let model = |instead: Option<&str>| {
+            let (name, instead) = ("ctu1body".into(), instead.map(String::from));
+            Ok(Action::Look(Look::Model { name, instead }))
+        };
+        assert_eq!(does("model", json!(["ctu1body", "kite"])), model(Some("kite")));
+        assert_eq!(does("model", json!(["ctu1body", false])), model(None));
+        assert!(does("model", json!(["ctu1body", true])).is_err());
         let hat = Look::Beside { name: "ctu1body".into(), shape: "hat".into() };
         assert_eq!(does("wear", json!(["ctu1body", "hat"])), Ok(Action::Look(hat)));
         assert_eq!(does("colour", json!([[72, 128, 72]])), Ok(Action::Colour([72, 128, 72])));

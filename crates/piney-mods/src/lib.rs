@@ -62,7 +62,7 @@ pub use disc::with_versions;
 pub use fault::Fault;
 use files::Files;
 use manifest::{Need, Version};
-pub use models::{Models, Picture, Recipe, Shape};
+pub use models::{Models, OwnFile, Picture, Recipe, Shape};
 use piney_rules::{Manifest, Rule};
 pub use shipped::{load_shipped, shipped};
 pub use switches::{switch, switched_off};
@@ -283,7 +283,7 @@ impl Source {
         match self {
             Source::Folder(dir) => manifest::read(dir),
             Source::Given(files) => {
-                let text = files.iter().find(|f| f.0 == MANIFEST).map_or("", |f| f.1);
+                let text = files.iter().find(|f| f.0 == MANIFEST).map_or("", |f| shipped::text(f.1));
                 manifest::parsed(text)
             }
         }
@@ -414,10 +414,9 @@ impl Made {
             Source::Given(_) => None,
         };
         let brings = [TEXTURES, SOUNDS, TEXT].map(folder);
-        let tables = folder(TABLES).map(|dir| Tables::read(&dir)).transpose()?.unwrap_or_default();
-        let models = match at {
-            Source::Folder(_) => folder(MODELS).map(|dir| models::read(&dir)).transpose()?.unwrap_or_default(),
-            Source::Given(files) => models::given(files)?,
+        let (tables, models) = match at {
+            Source::Folder(dir) => (Tables::read(&dir.join(TABLES))?, models::read(&dir.join(MODELS))?),
+            Source::Given(files) => (Tables::given(files)?, models::given(files)?),
         };
         let disc = folder(DISC).map(|dir| Disc::read(&dir)).transpose()?.unwrap_or_default();
         let nothing = brings.iter().all(Option::is_none) && tables.is_empty() && models.is_empty() && disc.is_empty();

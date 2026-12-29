@@ -10,6 +10,7 @@ use piney_data::tables::NAMES;
 use piney_data::volume::{Region, Volume};
 use toml::{Table, Value};
 
+use crate::shipped::{Given, text};
 use crate::{Fault, TABLES};
 
 /// The largest one file may be: the export's own, of a whole group, fit.
@@ -68,6 +69,20 @@ impl Tables {
         Ok(all)
     }
 
+    /// Those among the files of a mod that is in the program itself.
+    pub(crate) fn given(files: Given) -> Result<Tables, Fault> {
+        let mut all = Tables::default();
+        let own = Discs::own().map(|(discs, name)| (discs, format!("{TABLES}/{name}")));
+        for (discs, folder) in std::iter::once((Discs::All, TABLES.to_string())).chain(own) {
+            for (name, bytes) in files {
+                if name.rsplit_once('/').is_some_and(|(dir, file)| dir == folder && file.ends_with(".toml")) {
+                    all.file(discs, name.to_string(), text(bytes))?;
+                }
+            }
+        }
+        Ok(all)
+    }
+
     fn folder(&mut self, dir: &Path, name: &str, discs: Discs) -> Result<(), Fault> {
         let fault = |file: &str, why| Fault::File { file: file.into(), why };
         let mut files = Vec::new();
@@ -93,13 +108,19 @@ impl Tables {
                 return Err(Fault::Large { file: name });
             }
             let text = std::fs::read_to_string(&path).map_err(|e| fault(&name, e))?;
-            let said = toml::from_str(&text).map_err(|e| {
-                let line = e.span().map_or(1, |s| text[..s.start.min(text.len())].matches('\n').count() + 1);
-                Fault::Table(format!("{name}:{line}: {}", e.message()))
-            })?;
-            sound(&said).map_err(|why| Fault::Table(format!("{name}: {why}")))?;
-            self.0.push(File { discs, name, said });
+            self.file(discs, name, &text)?;
         }
+        Ok(())
+    }
+
+    /// One more file, which says `text`.
+    fn file(&mut self, discs: Discs, name: String, text: &str) -> Result<(), Fault> {
+        let said = toml::from_str(text).map_err(|e| {
+            let line = e.span().map_or(1, |s| text[..s.start.min(text.len())].matches('\n').count() + 1);
+            Fault::Table(format!("{name}:{line}: {}", e.message()))
+        })?;
+        sound(&said).map_err(|why| Fault::Table(format!("{name}: {why}")))?;
+        self.0.push(File { discs, name, said });
         Ok(())
     }
 
@@ -157,12 +178,12 @@ fn say(edit: &mut Edit, place: String, value: &Value, from: &str) {
     edit.set(said, place, from.into());
 }
 
-/// What the mods loaded change in the game's tables, in use for whatever is
-/// read of them from here on.
+/// What the mods change in the game's tables, in use for whatever is read of
+/// them from here on: the program's own first, so that a player's hold.
 pub fn use_tables() {
     for v in Volume::PLAYED {
         let mut edit = Edit::default();
-        crate::loaded().iter().for_each(|m| m.tables.put(v, &m.folder, &mut edit));
+        crate::shipped().iter().chain(crate::loaded()).for_each(|m| m.tables.put(v, &m.folder, &mut edit));
         edits::use_edits(v, edit);
     }
 }

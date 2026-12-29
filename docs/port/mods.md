@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869
 ---
 
 # Mods
@@ -108,7 +108,7 @@ is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **
 Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
 [files.md](files.md)). Three the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
-gates with a ground to walk on ([spots.md](spots.md#solid-by-its-shape)), and **Cheats**
+gates, built by a mod from its ground to its shops ([lia-fail.md](lia-fail.md)), and **Cheats**
 ([cheats.md](cheats.md)), the largest, in two languages.
 
 ## The manifest
@@ -411,7 +411,7 @@ the log says so.
 | `size_piece(name, percent)` | `screen_drawn` | it is drawn so much smaller or larger, in its own corner ([screen.md](screen.md#the-games-own-parts)) |
 | `fade(drawn, { r, g, b })` | `draw` | what is `drawn` so (`"Opaque"`, `"Mixed"`, `"Added"`, `"Subtracted"`) fades far off into this colour, not into the fog's |
 | `picture(name, how)` | `draw` | the picture `name` ([its name](textures.md#what-a-picture-is-called), as `"TEX_ctu1body"`) drawn otherwise, everywhere. `how` is a table of any of: `instead`, another picture of the same file to draw; `hue`, by how many degrees its colours turn; `saturation` and `light`, in per cent, 100 as they are; `unlike`, another picture of the same file, to change only what plainly differs from it; `hues`, a list of two degrees, to change only the colours from the first up to the second: 330 to 30 are the reds, 90 to 150 the greens |
-| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`) or as a weapon by its row (`"weapon2.77"`), or a body with a piece of armour on (`"body.12+ctu1body"`), is drawn as the shape `instead` of the mod's folder `models` ([models.md](models.md)) |
+| `model(name, instead)` | `draw` | what the game draws from its file `name` (`"ctu1body"`), as one model of a file (`"cw1hsw00+MDL_cw1hsw00"`) or as a weapon by its row (`"weapon2.77"`), or a body with a piece of armour on (`"body.12+ctu1body"`), is drawn as the shape `instead` of the mod's folder `models`, or with `false` not at all ([models.md](models.md)) |
 | `wear(name, shape)` | `draw` | the shape `shape` of the mod's folder `models` is drawn beside what the game draws so called, on its bones: a hat, a pair of wings; or on whoever wears a piece of armour, by its row (`"arm.67"`, [models.md](models.md#armour-that-is-seen)). All that are asked for are ([models.md](models.md#a-hat-a-pair-of-wings)) |
 | `add_row{ }` | `menu_opened` | a row below the game's own ([menus.md](menus.md#a-row-in-personal)), or below those a menu of the mod's own was asked for with |
 | `menu{ }` | anywhere | a menu of the mod's own, a list or a question, whose answer comes to `menu_answered` ([menus.md](menus.md#menu)) |

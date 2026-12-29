@@ -70,7 +70,8 @@ pub struct Looks {
     pub paints: crate::Paints,
     /// The models drawn as another: a figure's name ([`crate::Figures`]) by
     /// the file's, or by the file's and the model's (`cw1hsw00+MDL_cw1hsw00`).
-    pub models: BTreeMap<String, String>,
+    /// None: not drawn.
+    pub models: BTreeMap<String, Option<String>>,
     /// The figures drawn beside a model, by the same names.
     pub beside: BTreeMap<String, Vec<String>>,
 }

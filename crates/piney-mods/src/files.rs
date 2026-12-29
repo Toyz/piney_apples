@@ -100,14 +100,14 @@ impl Files {
 
     /// Those of the mod `id` that are in the program: `given`, by their names.
     pub fn given(given: crate::shipped::Given, [id, version]: [String; 2]) -> Files {
-        let file = |&(name, text): &(&str, &str)| (name.into(), File { text: text.into(), data: OnceLock::new() });
-        Files { id, version, own: given.iter().map(file).collect(), needs: Vec::new() }
-    }
-
-    /// Its own files' names, in order.
-    #[cfg(test)]
-    pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.own.keys().map(String::as_str)
+        let own = given.iter().filter(|(name, _)| {
+            ENDINGS.contains(&ending(name)) && !name.split_once('/').is_some_and(|(top, _)| OTHERS.contains(&top))
+        });
+        let own = own.map(|&(name, bytes)| {
+            let text = crate::shipped::text(bytes).into();
+            (name.into(), File { text, data: OnceLock::new() })
+        });
+        Files { id, version, own: own.collect(), needs: Vec::new() }
     }
 
     /// The text of its own file `name`, if it has it by that very name.

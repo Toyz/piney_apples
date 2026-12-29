@@ -2,12 +2,12 @@ api = 1
 name = "Back to Lia Fail"
 version = "1.0"
 author = "piney apples"
-about = "Quarantine's sixth Root Town, which its story shows for one scene and never opens again: the Chaos Gates go there, and one can walk all of it, up the long stair to the ring on the hill."
+about = "Quarantine's sixth Root Town, which its story shows for one scene and never opens again: the Chaos Gates go there, and it is a whole city, with shops, players at the end of the game, a Grunty Ranch and keywords of its own."
 
 [[rule]]
 id = "lia_fail"
 name = "Back to Lia Fail"
-about = "on Quarantine the Chaos Gates go to the Lia Fail its story shows only once, and one can walk all of it"
+about = "on Quarantine the Chaos Gates go to the Lia Fail its story shows only once, a whole city now"
 script = "lia-fail.lua"
 
 [[rule.setting]]
@@ -17,6 +17,15 @@ help = "once the story is over, or from the start"
 choice = [
     { name = "after_the_end", label = "After the end" },
     { name = "always", label = "Always" },
+]
+
+[[rule.setting]]
+name = "town"
+label = "The town"
+help = "a city built round its plaza, with all a Root Town has, or the empty hill the disc has; from the next time you come there"
+choice = [
+    { name = "city", label = "The city" },
+    { name = "disc", label = "As on the disc" },
 ]
 
 [[rule.setting]]

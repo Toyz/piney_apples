@@ -424,12 +424,12 @@ impl Figure {
     }
 }
 
-/// The triangles of `shape` in the game's units and axes, each with the name
-/// of its material.
-pub fn triangles(shape: &glb::Shape) -> impl Iterator<Item = ([Vec3; 3], &str)> {
+/// The triangles of `shape` in the game's units and axes, each with its
+/// material.
+pub fn triangles(shape: &glb::Shape) -> impl Iterator<Item = ([Vec3; 3], Option<&glb::Material>)> {
     let to_game = upright().transpose() * METRE;
     shape.meshes.iter().flat_map(move |m| {
-        let of = m.material.and_then(|of| shape.materials.get(of)).map_or("", |of| &of.name[..]);
+        let of = m.material.and_then(|of| shape.materials.get(of));
         let place = move |i: u32| Some(to_game * m.vertices.get(i as usize)?.place);
         m.triangles.iter().filter_map(move |&[a, b, c]| Some(([place(a)?, place(b)?, place(c)?], of)))
     })

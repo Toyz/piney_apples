@@ -3,7 +3,7 @@ title: Blows, and the harm they do
 status: solid
 volumes: all
 covers: piney_rules::harm (Side, Share, Pace, Fighter), piney_rules::hook (BlowLanded), the actions ScaleHarm, ScalePace and Harm, piney_battle::harm (Harm, Blow, Share, Side), piney_battle::pace, piney_world::world::harm, piney_mods::harm, mods/sharp-edges
-worklog: 845
+worklog: 845, 865
 ---
 
 # Blows, and the harm they do

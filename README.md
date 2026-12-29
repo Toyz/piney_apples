@@ -674,9 +674,12 @@ them and build on them. You do not have to patch a binary.
 - **Back to Lia Fail** (the Mods page; off by default). Quarantine's disc has a
   sixth Root Town, which the story shows for one scene and never opens again.
   With this the Chaos Gates go there once the story is over, or always, by its
-  option, and CC Corporation writes to say so. The areas can be reached from its
-  own gate, and all of it can be walked, up the long stair to the ring on the
-  hill. The disc has no music for it: choose which town's plays there, or none.
+  option, and CC Corporation writes to say so. It is a whole city: two streets
+  round the hill and a stone gate on top of it, a market over the bridge, all the
+  shops, a Grunty Ranch, players who come and go with the best gear of the
+  game, and people who know keywords no disc has. Or have it as the disc does, an
+  empty plaza and a hill to walk up. The disc has no music for it: choose which
+  town's plays there, or none.
 - **Take the lead** (the Mods page; off by default). Hold L2 and press Triangle
   in a field or a dungeon to play as the next of your party: you walk, fight and
   use their skills, and Kite follows and fights on his own. The name of the one

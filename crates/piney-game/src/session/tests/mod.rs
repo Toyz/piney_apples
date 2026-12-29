@@ -6671,6 +6671,7 @@ mod wide;
 
 /// A pad log replayed with the game's events listened to and without:
 /// the same run.
+mod lia_fail;
 mod listening;
 
 /// Issue #76: the cures' sound.

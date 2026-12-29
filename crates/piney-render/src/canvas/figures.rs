@@ -25,8 +25,9 @@ enum Made {
 #[derive(Default)]
 pub(super) struct Wardrobe {
     given: Figures,
-    /// What the rules want in a model's place, by the names of both.
-    chosen: BTreeMap<String, String>,
+    /// What the rules want in a model's place, by the names of both; None:
+    /// nothing.
+    chosen: BTreeMap<String, Option<String>>,
     /// What they want beside one, by the name of that.
     worn: BTreeMap<String, Vec<String>>,
     made: HashMap<String, Made>,
@@ -42,7 +43,7 @@ impl Wardrobe {
         *self = Wardrobe { given, chosen, worn, ..Wardrobe::default() };
     }
 
-    pub fn choose(&mut self, chosen: BTreeMap<String, String>, worn: BTreeMap<String, Vec<String>>) {
+    pub fn choose(&mut self, chosen: BTreeMap<String, Option<String>>, worn: BTreeMap<String, Vec<String>>) {
         (self.chosen, self.worn) = (chosen, worn);
     }
 
@@ -101,7 +102,7 @@ impl Wardrobe {
                 self.named(&name).is_some() || !of(&name).is_empty()
             };
             let common = pieces_of(m).filter(|piece| !on_this(piece));
-            names.extend(common.flat_map(|p| of(p).into_iter().chain(self.named(p).map(String::from))));
+            names.extend(common.flat_map(|p| of(p).into_iter().chain(self.named(p).flatten().map(String::from))));
             names.extend(names_of(m).flat_map(|name| of(&name)));
         }
         if let Some(model) = model.filter(|_| begins(&file, m, false)) {
@@ -128,6 +129,7 @@ impl Wardrobe {
         }
         let file = assets.file(&m.file)?;
         let (name, all_of_it) = self.asked_for(&file, m)?;
+        let Some(name) = name else { return Some(Vec::new()) };
         let figure = self.figure(assets, &name)?;
         let worn = figure.worn(&Shown::of(&file, m));
         // One of its own is that whatever the model shows.
@@ -153,23 +155,25 @@ impl Wardrobe {
         fit.clone()
     }
 
-    /// The figure asked for in the place of `m`, a model of `file`, and
-    /// whether it is in that of the whole file: its own first, then what
-    /// goes by its item, then by its file.
-    fn asked_for(&self, file: &File, m: &ModelDraw) -> Option<(String, bool)> {
+    /// The figure asked for in the place of `m`, a model of `file` (None:
+    /// nothing is to be there), and whether it is in that of the whole file:
+    /// its own first, then what goes by its item, then by its file.
+    fn asked_for(&self, file: &File, m: &ModelDraw) -> Option<(Option<String>, bool)> {
         let model = file.ccs.object_name(m.model);
         let by_name = |name: &str| {
             let one = || self.named(&format!("{name}+{}", model?)).map(|figure| (figure, false));
             self.named(name).map(|figure| (figure, true)).or_else(one)
         };
-        let found = m.shape.as_deref().map(|shape| (shape, true));
+        let found = m.shape.as_deref().map(|shape| (Some(shape), true));
         let found = found.or_else(|| names_of(m).find_map(|name| by_name(&name)));
-        found.map(|(figure, all_of_it)| (figure.to_string(), all_of_it))
+        found.map(|(figure, all_of_it)| (figure.map(String::from), all_of_it))
     }
 
-    /// What stands for the file or the model called `name`.
-    fn named(&self, name: &str) -> Option<&str> {
-        self.chosen.get(name).or_else(|| self.given.names.get(name)).map(String::as_str)
+    /// What stands for the file or the model called `name`, where something
+    /// does or nothing is to.
+    fn named(&self, name: &str) -> Option<Option<&str>> {
+        let own = || self.given.names.get(name).map(|name| Some(name.as_str()));
+        self.chosen.get(name).map(Option::as_deref).or_else(own)
     }
 
     fn names_a_model_of(&self, file: &str) -> bool {

@@ -3,7 +3,7 @@ title: A mod's own shop and trades
 status: solid
 volumes: all
 covers: piney_rules::menu (Page, Counter, Swap, Sold), piney_mods::counters (shop, trade, open_page), piney_fieldui::menus::own (own_page, passed, dealt), piney_fieldui::menus::shop (wares), piney_fieldui::menus::trade (Trader::of_rule), mods/peddler, mods/pocket-haven
-worklog: 819
+worklog: 819, 868
 ---
 
 # A mod's own shop and trades

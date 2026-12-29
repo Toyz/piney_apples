@@ -8,13 +8,19 @@ use std::sync::{Arc, LazyLock, OnceLock};
 use crate::files::Files;
 use crate::{Mod, Reading, Source, loaded};
 
-/// A mod's files, each by its name from the mod's folder on, in order.
-pub(crate) type Given = &'static [(&'static str, &'static str)];
+/// A mod's files, each by its name from the mod's folder on, in order: its
+/// scripts, its models and its tables.
+pub(crate) type Given = &'static [(&'static str, &'static [u8])];
 
 macro_rules! given {
     ($id:literal: $($file:literal)*) => {
-        &[$(($file, include_str!(concat!("../../../mods/", $id, "/", $file)))),*]
+        &[$(($file, include_bytes!(concat!("../../../mods/", $id, "/", $file)))),*]
     };
+}
+
+/// What one of them says; nothing for one that is no text.
+pub(crate) fn text(bytes: &'static [u8]) -> &'static str {
+    std::str::from_utf8(bytes).unwrap_or_default()
 }
 
 /// Each by its id.
@@ -30,7 +36,14 @@ pub(crate) const ALL: [(&str, Given); 3] = [
         given!("cutscene-models": "mod.toml" "models.lua" "models/balmung.toml" "models/blackrose.toml"
             "models/elk.toml" "models/helba.toml" "models/kite.toml" "models/mia.toml"),
     ),
-    ("lia-fail", given!("lia-fail": "letter.lua" "lia-fail.lua" "mod.toml" "models/lia-fail.toml")),
+    (
+        "lia-fail",
+        given!("lia-fail": "city/layout.lua" "city/people.lua" "city/shops.lua" "city/town.lua" "city/words.lua"
+            "letter.lua" "lia-fail.lua" "mod.toml" "models/lia-deep.glb" "models/lia-fail.toml" "models/lia-moon.glb"
+            "models/lia-plaza.glb" "models/lia-ranch.glb" "models/lia-slopes.glb" "models/lia-south.glb"
+            "models/lia-ways.glb" "models/lia-ways.toml" "tables/quarantine-jp/words.toml"
+            "tables/quarantine/words.toml"),
+    ),
 ];
 
 static LOADED: OnceLock<Vec<Mod>> = OnceLock::new();

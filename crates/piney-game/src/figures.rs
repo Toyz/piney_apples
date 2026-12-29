@@ -12,7 +12,7 @@ use piney_data::keyed::Source;
 use piney_data::save::SaveData;
 use piney_data::scene::Scene;
 use piney_data::volume::Volume;
-use piney_mods::{Models, Picture, Recipe, Shape};
+use piney_mods::{Models, OwnFile, Picture, Recipe, Shape};
 use piney_render::assets::File;
 use piney_render::{Figure, Figures, Likeness, Places, Worn};
 use piney_rules::ground::Ground;
@@ -66,7 +66,7 @@ pub(crate) fn finer(iso: &Path, archive: &Arc<Archive>, volume: Volume) -> Vec<(
         figure.shape(&disc.file(body)?).ok_or_else(|| format!("it is not on the bones of {body}"))
     };
     let finer = looks.into_iter().filter_map(|a| {
-        let Action::Look(Look::Model { name: body, instead }) = a else { return None };
+        let Action::Look(Look::Model { name: body, instead: Some(instead) }) = a else { return None };
         let made = shape(&body, &instead).map_err(|why| tracing::warn!("the model {instead}: {why}"));
         made.ok().map(|shape| (body, shape))
     });
@@ -84,7 +84,7 @@ pub(crate) fn solids(name: &str, from: &Source) -> Result<Solids, String> {
 /// What of `recipe`, called `name`, is solid.
 pub(crate) fn solids_of(name: &str, recipe: &Recipe, from: &Source) -> Result<Solids, String> {
     let shape = match &recipe.shape {
-        Shape::Own(path) => read_shape(path)?,
+        Shape::Own(file) => read_shape(file)?,
         Shape::Disc { .. } => {
             let disc = Disc { iso: from.disc.map(Path::to_path_buf), archive: from.archive, volume: from.volume };
             // How it looks is nothing to this.
@@ -93,15 +93,21 @@ pub(crate) fn solids_of(name: &str, recipe: &Recipe, from: &Source) -> Result<So
             figure.by_itself().ok_or("it draws nothing")?
         }
     };
-    let ground = |of: &str| recipe.ground.get(of).copied().unwrap_or_else(|| Ground::named(of));
+    let ground = |of: Option<&piney_glb::Material>| {
+        let name = match &recipe.shape {
+            Shape::Own(_) => of.map(|m| &m.name),
+            // The disc's have numbers for names, so theirs is their picture's.
+            Shape::Disc { .. } => of.and_then(|m| Some(&shape.pictures.get(m.picture?)?.name)),
+        };
+        let name = name.map_or("", String::as_str);
+        recipe.ground.get(name).copied().unwrap_or_else(|| Ground::named(name))
+    };
     let faces = piney_render::triangles(&shape).filter_map(|(at, of)| Some(Face { at, ground: ground(of)? }));
     Ok(Solids { faces: faces.collect(), fenced: recipe.fenced, gaps: recipe.gaps.clone() })
 }
 
-fn read_shape(path: &Path) -> Result<piney_glb::Shape, String> {
-    let fault = |e: String| format!("{}: {e}", path.display());
-    let bytes = std::fs::read(path).map_err(|e| fault(e.to_string()))?;
-    piney_glb::read(&bytes).map_err(|e| fault(e.to_string()))
+fn read_shape(file: &OwnFile) -> Result<piney_glb::Shape, String> {
+    piney_glb::read(&file.read()?).map_err(|e| format!("{file}: {e}"))
 }
 
 impl Disc<Arc<Archive>> {
@@ -124,7 +130,7 @@ impl<A: Deref<Target = Archive>> Disc<A> {
         let Recipe { shape, pictures, in_place, .. } = models.get(name).ok_or("no mod has it")?;
         let (file, models) = match shape {
             Shape::Disc { file, models } => (file, models),
-            Shape::Own(path) => return made(name, path, pictures, |file| self.file(file)),
+            Shape::Own(own) => return made(name, own, pictures, |file| self.file(file)),
         };
         let pictures = pictures.iter().filter_map(|(of, picture)| match picture {
             Picture::Named(name) => Some((of, name)),
@@ -172,26 +178,26 @@ impl<A: Deref<Target = Archive>> Disc<A> {
     }
 }
 
-/// The figure `name` of a mod's own model at `path`, whose materials may have
+/// The figure `name` of a mod's `own` model, whose materials may have
 /// pictures of the disc's: `file` reads one of its files.
 fn made(
     name: &str,
-    path: &Path,
+    own: &OwnFile,
     pictures: &BTreeMap<String, Picture>,
     file: impl Fn(&str) -> Result<File, String>,
 ) -> Result<Figure, String> {
-    let mut shape = read_shape(path)?;
+    let mut shape = read_shape(own)?;
     let mut alike = Vec::new();
     for (of, picture) in pictures {
         let picture = match picture {
             Picture::Named(name) => name.clone(),
-            Picture::Own(path) => {
+            Picture::Own(png) => {
                 // Called as no picture in the file is.
-                let name = path.display().to_string();
+                let name = png.to_string();
                 shape.pictures.push(piney_glb::Picture {
                     name: name.clone(),
                     kind: piney_glb::Kind::Png,
-                    data: std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?,
+                    data: png.read()?.into_owned(),
                 });
                 name
             }
@@ -241,11 +247,16 @@ mod tests {
         let png = dir.join("green.png");
         std::fs::write(&png, piney_data::png::encode(1, 1, &[0, 255, 0, 255])).unwrap();
         let none = |file: &str| Err(format!("no file {file}"));
-        let why = |picture: Picture| made("ctu1body", &glb, &[("TEX_a".to_string(), picture)].into(), none).err();
-        assert_eq!(why(Picture::Own(png)), None);
+        let own = OwnFile::At(glb.clone());
+        let why = |picture: Picture| made("ctu1body", &own, &[("TEX_a".to_string(), picture)].into(), none).err();
+        assert_eq!(why(Picture::Own(png.into())), None);
+        // One in the program itself is the same.
+        let bytes: &'static [u8] = std::fs::read(&glb).unwrap().leak();
+        let given = OwnFile::Given("models/ctu1body.glb", bytes);
+        assert!(made("ctu1body", &given, &BTreeMap::new(), none).is_ok());
         assert_eq!(why(Picture::Named("TEX_b".into())).unwrap(), "no picture TEX_b");
         std::fs::write(&glb, "none").unwrap();
-        let broken = made("ctu1body", &glb, &BTreeMap::new(), none).err().unwrap();
+        let broken = made("ctu1body", &own, &BTreeMap::new(), none).err().unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(broken, format!("{}: it is no .glb file", glb.display()));
     }
@@ -262,7 +273,9 @@ mod tests {
         let all = || made.faces.iter().flat_map(|f| f.at);
         let (low, high) = (all().reduce(glam::Vec3::min).unwrap(), all().reduce(glam::Vec3::max).unwrap());
         let is = |p: glam::Vec3, x: f32, y: f32| (p.x - x).abs() < 5.0 && (p.y - y).abs() < 5.0;
-        assert!(is(low, -2359.0, -1200.0) && is(high, 2625.0, 4136.0), "{low} to {high}");
+        assert!(is(low, -2359.0, -1200.0) && is(high, 2625.0, 4299.0), "{low} to {high}");
         assert!(made.fenced && low.z.abs() < 0.1 && high.z > 1200.0, "{low} to {high}");
+        // The leaves of its trees are `TEX_sr6obj_7`, of 2,176 triangles.
+        assert!(made.faces.len() < 3000, "{} faces", made.faces.len());
     }
 }
