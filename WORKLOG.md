@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-872 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 97, format 26, iop 4, render 197, save 44, script 126, test 335, tooling 118, ui 206, video 21, volumes 170, world 264. 277 entries still have open questions - [listed below](#still-open).
+873 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 98, format 26, iop 4, render 197, save 44, script 126, test 335, tooling 119, ui 207, video 21, volumes 170, world 264. 278 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -884,9 +884,11 @@ The [reference](docs/README.md) says what is true now.
 | 870 | [A flying eye, and what is solid shown](worklog/0870-a-flying-eye-and-what-is-solid-shown.md) | 2026-12-28 | world, tooling, render |
 | 871 | [A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) | 2026-12-28 | world, script, render, ui |
 | 872 | [The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) | 2026-12-28 | content, build |
+| 873 | [A window to see the world and point at it, for making mods](worklog/0873-a-window-to-see-the-world-and-point-at-it-for-making-mods.md) | 2026-12-29 | tooling, ui, engine |
 
 ## Still open
 
+- [873. A window to see the world and point at it, for making mods](worklog/0873-a-window-to-see-the-world-and-point-at-it-for-making-mods.md) - whether what a mod has put there is to be moved by the pointer in the script itself, or whether the line to write is...
 - [872. The city's models have a license of their own](worklog/0872-the-city-s-models-have-a-license-of-their-own.md) - how far copyright protects models that an AI agent made to a person's directions; it differs from country to country...
 - [871. A map of a town for a mod, and Lia Fail's](worklog/0871-a-map-of-a-town-for-a-mod-and-lia-fail-s.md) - whether a mod wants a map for a field or a dungeon of its own as well.
 - [870. A flying eye, and what is solid shown](worklog/0870-a-flying-eye-and-what-is-solid-shown.md) - whether who makes mods wants round bodies (people, chests, foes) shown as well as faces.

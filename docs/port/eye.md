@@ -73,6 +73,9 @@ would be; the steps that move them ask for `driven`, the one the game has active
 camera needs no putting back, an event or a boss may take it meanwhile, and with no eye
 open the two are the same.
 
+With a mouse, in a window beside a list of the places taken, it is the
+[toolset](toolset.md).
+
 The faces are those a step is tried against (`Hits`): the collision model of the place,
 what the mods have put there, and a field's height map. The mark is where a line from the
 eye meets the first of them. They are drawn from their own numbers a hair nearer than they

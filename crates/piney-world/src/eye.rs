@@ -3,7 +3,7 @@
 //! mods (docs/port/eye.md). While it is open the game sees by it as it does by
 //! an event's camera, so that people, land and fog are there for it.
 
-use glam::{Mat4, Vec3, Vec4Swizzles};
+use glam::{Mat4, Vec2, Vec3, Vec4Swizzles};
 use piney_data::field::{CELL, MAP};
 use piney_data::vu0;
 use piney_render::{AlphaTest, Blend, Cmd, Depth, DrawState, Prim, PrimKind, Rgba, Scissor, Vertex, ZTest};
@@ -62,6 +62,12 @@ impl Eye {
         let aside = Vec3::new(self.turn.cos(), self.turn.sin(), 0.0);
         Eye { at: self.at + self.ahead() * ahead + aside * right + Vec3::Z * up, ..self }
     }
+
+    /// Before `there`, a little over it, on the side it is on now.
+    pub fn before(self, there: Vec3) -> Eye {
+        let level = Eye { tilt: 0.0, ..self }.ahead();
+        Eye::between(there - level * 650.0 + Vec3::Z * 350.0, there + Vec3::Z * 80.0)
+    }
 }
 
 /// What a solid face is to whoever comes to it.
@@ -82,8 +88,8 @@ pub struct Face {
     pub stands: Stands,
     /// The camera stops at it too.
     pub blinds: bool,
-    /// A mod has put it there.
-    pub own: bool,
+    /// Of what a mod has put there: whose, as the lists of bodies have them.
+    pub whose: Option<u32>,
 }
 
 /// Where the eye looks to: a point of a solid face.
@@ -121,8 +127,8 @@ impl Hits {
             let (low, high) = (at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]));
             eye.distance(eye.clamp(low, high)) < FAR
         };
-        let models = self.models.iter().map(|m| (m, false)).chain(self.own.iter().map(|m| (m, true)));
-        let of = |(m, own): (&crate::hit::HitModel, bool)| {
+        let models = self.models.iter().map(|m| (m, None)).chain(self.own.iter().map(|m| (m, Some(m.id))));
+        let of = |(m, whose): (&crate::hit::HitModel, Option<u32>)| {
             let to_world = vu0::to_mat4(&m.rm);
             let bounds = self.bounds;
             m.polys
@@ -136,7 +142,7 @@ impl Hits {
                         a if a & CEILING != 0 => Stands::Ceiling,
                         _ => return None,
                     };
-                    Some(Face { at: at.map(|v| v + by), stands, blinds: p.att & CAMERA_MASK != 0, own })
+                    Some(Face { at: at.map(|v| v + by), stands, blinds: p.att & CAMERA_MASK != 0, whose })
                 })
                 .collect::<Vec<_>>()
         };
@@ -158,7 +164,7 @@ impl Hits {
             let laps = Vec3::new((cell[0] - on_map[0]) as f32, (cell[1] - on_map[1]) as f32, 0.0) * CELL;
             let face = move |at: [[u32; 3]; 3]| {
                 let at = at.map(|v| Vec3::from_array(v.map(f32::from_bits)) + laps);
-                Face { at, stands: Stands::Floor, blinds: false, own: false }
+                Face { at, stands: Stands::Floor, blinds: false, whose: None }
             };
             self.heights.as_ref().and_then(|h| h.ground_in(on_map)).into_iter().flatten().map(face)
         };
@@ -166,9 +172,22 @@ impl Hits {
     }
 }
 
+/// The way from `eye` to what is seen at `at` of the frame buffer, 1 long:
+/// `to_screen` the other way round, at the depth of a point ahead.
+pub fn through(eye: &Eye, to_screen: Mat4, at: Vec2) -> Vec3 {
+    let to_screen = to_screen.as_dmat4();
+    let ahead = to_screen * (eye.at + eye.ahead() * FAR).as_dvec3().extend(1.0);
+    let there = to_screen.inverse() * at.as_dvec2().extend(ahead.z / ahead.w).extend(1.0);
+    ((there.xyz() / there.w).as_vec3() - eye.at).normalize_or_zero()
+}
+
 /// The nearest point of `faces` straight ahead of `eye`.
 pub fn seen(eye: &Eye, faces: &[Face]) -> Option<Seen> {
-    let way = eye.ahead();
+    met(eye.at, eye.ahead(), faces)
+}
+
+/// The nearest point of `faces` from `eye` the way `way`.
+pub fn met(eye: Vec3, way: Vec3, faces: &[Face]) -> Option<Seen> {
     let along = |f: &Face| {
         let [a, b, c] = f.at;
         let (ab, ac) = (b - a, c - a);
@@ -177,14 +196,33 @@ pub fn seen(eye: &Eye, faces: &[Face]) -> Option<Seen> {
         if of.abs() < 1e-6 {
             return None;
         }
-        let from = eye.at - a;
+        let from = eye - a;
         let (u, turned) = (from.dot(across) / of, from.cross(ab));
         let (v, far) = (way.dot(turned) / of, ac.dot(turned) / of);
         (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (NEAR..FAR).contains(&far)).then_some(far)
     };
     let found = faces.iter().filter_map(|f| Some((along(f)?, f)));
     let (far, face) = found.min_by(|a, b| a.0.total_cmp(&b.0))?;
-    Some(Seen { at: eye.at + way * far, face: *face })
+    Some(Seen { at: eye + way * far, face: *face })
+}
+
+/// How far from `eye` the way `way` one is met who stands upright at `foot`, so
+/// wide from the middle and so high; None within them.
+pub fn upright(eye: Vec3, way: Vec3, foot: Vec3, [width, height]: [f32; 2]) -> Option<f32> {
+    let from = eye - foot;
+    let (off, flat) = (from.truncate(), way.truncate());
+    let (a, b, c) = (flat.length_squared(), off.dot(flat), off.length_squared() - width * width);
+    let round = b * b - a * c;
+    if round < 0.0 || (a < 1e-9 && c > 0.0) {
+        return None;
+    }
+    let around = if a < 1e-9 { [f32::MIN, f32::MAX] } else { [-1.0, 1.0].map(|s| (s * round.sqrt() - b) / a) };
+    let mut along = [0.0, height].map(|z| (z - from.z) / way.z);
+    if way.z.abs() < 1e-6 {
+        along = if (0.0..=height).contains(&from.z) { [f32::MIN, f32::MAX] } else { return None };
+    }
+    let near = around[0].max(along[0].min(along[1]));
+    (near > NEAR && near <= around[1].min(along[0].max(along[1]))).then_some(near)
 }
 
 /// The colour of a face: green to stand on, red where one is stopped, yellow
@@ -196,7 +234,7 @@ fn colour(f: &Face) -> [u8; 3] {
         (Stands::Wall, false) => [220, 180, 30],
         (Stands::Ceiling, _) => [60, 90, 220],
     };
-    if f.own { c.map(|v| v / 2 + 110) } else { c }
+    if f.whose.is_some() { c.map(|v| v / 2 + 110) } else { c }
 }
 
 /// `faces` over what is drawn, each with a rim.
@@ -268,7 +306,7 @@ mod tests {
     use super::*;
 
     fn floor(at: [[f32; 3]; 3]) -> Face {
-        Face { at: at.map(Vec3::from_array), stands: Stands::Floor, blinds: false, own: false }
+        Face { at: at.map(Vec3::from_array), stands: Stands::Floor, blinds: false, whose: None }
     }
 
     #[test]
@@ -292,6 +330,44 @@ mod tests {
         assert!((from(300.0, 0.0).unwrap().at.z - 100.0).abs() < 0.1);
         assert!(from(-200.0, 0.0).unwrap().at.z.abs() < 0.1);
         assert_eq!(from(300.0, 900.0), None);
+    }
+
+    #[test]
+    fn who_stands_there_is_met() {
+        let foot = Vec3::new(100.0, 1000.0, 50.0);
+        let met = |eye: [f32; 3], to: [f32; 3]| {
+            let [eye, to] = [eye, to].map(Vec3::from_array);
+            upright(eye, (to - eye).normalize(), foot, [40.0, 160.0])
+        };
+        assert!((met([100.0, 0.0, 100.0], [100.0, 1.0, 100.0]).unwrap() - 960.0).abs() < 0.1);
+        // Beside them, over them, under their feet, behind one, and in them.
+        assert_eq!(met([145.0, 0.0, 100.0], [145.0, 1.0, 100.0]), None);
+        assert_eq!(met([100.0, 0.0, 215.0], [100.0, 1.0, 215.0]), None);
+        assert_eq!(met([100.0, 0.0, 45.0], [100.0, 1.0, 45.0]), None);
+        assert_eq!(met([100.0, 2000.0, 100.0], [100.0, 2001.0, 100.0]), None);
+        assert_eq!(met([100.0, 1000.0, 100.0], [100.0, 1001.0, 100.0]), None);
+        // From above, on the head: straight down, and a little aslant.
+        for to in [[100.0, 1001.0, 0.0], [110.0, 1010.0, 0.0]] {
+            let down = met([100.0, 1001.0, 1210.0], to).unwrap();
+            assert!((down - 1000.0).abs() < 1.0, "{down}");
+        }
+    }
+
+    #[test]
+    fn a_place_of_the_picture_is_a_way() {
+        let eye = Eye::between(Vec3::new(20_000.0, -300.0, 900.0), Vec3::new(20_400.0, 500.0, 0.0));
+        let view = glam::camera::rh::view::look_at_mat4(eye.at, eye.at + eye.ahead(), Vec3::Z);
+        // As the GS has it: y down, and what is near the largest depth.
+        let lens = glam::camera::rh::proj::directx::perspective(0.8, 1.2, 65_536.0, 1.0);
+        let screen =
+            Mat4::from_translation(Vec3::new(256.0, 224.0, 0.0)) * Mat4::from_scale(Vec3::new(256.0, -224.0, 1e6));
+        let to_screen = screen * lens * view;
+        for off in [Vec3::ZERO, Vec3::new(200.0, 100.0, -50.0), Vec3::new(-350.0, 200.0, 300.0)] {
+            let there = eye.at + eye.ahead() * 900.0 + off;
+            let p = to_screen * there.extend(1.0);
+            let way = through(&eye, to_screen, p.xy() / p.w);
+            assert!(way.distance((there - eye.at).normalize()) < 1e-3, "{off}: {way}");
+        }
     }
 
     #[test]

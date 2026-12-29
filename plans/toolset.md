@@ -49,6 +49,13 @@ for, and is written down here as it is met.
 In the game itself, and there: the eye that flies, the solid ground shown, the place under
 the mark written as a script has it, and somebody set down there.
 
-Next is the same in a window of the launcher's, with a pointer instead of a pad: the program
-runs a session without a window, and its frames are shown on a page. What stands there is in a
-list beside the picture, by the mod that put it.
+## The second
+
+The same in a window of its own, with a pointer instead of a pad
+([toolset.md](../docs/port/toolset.md)): `piney-apples --toolset` runs the game as a second
+process that is asked for each frame, so that a mod which brings it down leaves the window
+standing, and a tool of somebody else's could do the asking.
+
+Next, what stands there is in a list beside the picture, by the mod that put it, and what is
+under the pointer is named: a person, a spot, a piece of the scenery. Then one is picked up and
+put elsewhere, and the line that does so is shown.

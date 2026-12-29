@@ -24,6 +24,7 @@ piney-apples --page NAME         the window on library, database, achievements, 
 piney-apples --status            each volume's state, and whether a rebuild is due
 piney-apples --build             the remembered discs built, progress printed
 piney-apples --start N [-- ARGS] volume N (1-4, or infection-jp, mutation-jp, outbreak-jp, quarantine-jp) played as its row's Play does, waited for
+piney-apples --toolset [N]       the running world of volume N to fly through and point at (toolset.md)
 piney-apples --licenses FILE     what it is built from and each licence, written to FILE
 piney-apples --build-job DIR DISCS...  build mode, the window's own (not in --help)
 ```

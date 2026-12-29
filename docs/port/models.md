@@ -3,7 +3,7 @@ title: Models of a mod's, made in Blender or the cut scenes'
 status: partial
 volumes: all
 covers: piney_mods::models (Models, Recipe, Shape, OwnFile, Picture), piney_glb, piney_game::extra::models (--export-models), piney_render::shape (shape_of, Figure::of, Figure::shape), piney_render::rest, piney_render::figure (Figures, Figure, Places, Likeness), piney_render::canvas::figures (Dressed, Wardrobe), piney_game::figures, piney_stream::load::by_name, piney_data::scene::Scene::first_places, piney_rules::Look (Model, Beside), piney_render::Looks (models, beside), the mod_models setting row, mods/cutscene-models, mods/wooden-swords, mods/buckler, mods/straw-hats
-worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848, 851, 854, 855, 856, 860, 869
+worklog: 825, 828, 829, 830, 831, 833, 835, 837, 848, 851, 854, 855, 856, 860, 869, 873
 ---
 
 # Models of a mod's, made in Blender or the cut scenes'
@@ -85,7 +85,8 @@ What holds for a model that bends:
   bones is drawn out to them. And leave the skeleton in the pose it came in as its
   rest pose.
 - **Every part is on a bone**: by its weights, or an object put on a bone whole.
-- It has 256 bones at most. Its own animations and shape keys are not read.
+- It has 256 bones at most. Its own animations and shape keys are not read:
+  [how it moves](#how-it-moves) is the game's.
 
 And for any model:
 
@@ -131,6 +132,93 @@ TEX_ctu1bodyc1 = "green.png"
 
 `file` may be any `.glb` of the folder, so that several shapes can be made of one. What is
 wrong with a model is in the log (`piney-apples-data/logs`), and the game draws its own.
+
+## How it moves
+
+There is nothing to animate. A model that bends goes on the skeleton it was exported with and
+does whatever the game has that body do, each bone by its name: Kite's runs, swings, casts and
+falls as Kite does. An animation made in Blender is left out of it, and does no harm in the file.
+
+These are the movements in Kite's file, each called `ANM_ctu1` and what is below:
+
+| | when |
+| --- | --- |
+| `nut0`, `nut1` | he stands in a field or a dungeon, and what he does when he has stood a while |
+| `nut2`, `nut3`, `nut4` | the same in a town |
+| `run0`, `wal0` | running, walking |
+| `atc0`, `atc1` | the two swings of the plain attack |
+| `mag0`, `mag1` | spells |
+| `ski2`, `ski3`, `ski4` | the arts, by their kind |
+| `dmg0`, `dmg1`, `dwn0` | hurt, hurt badly, falling |
+| `hac4b` | the bracelet |
+| `dgn0`, `dgn1`, `dgr0`, `dgw0` | on a Grunty: standing, standing a while, running, walking |
+
+Everybody who can be in the party has the first seventeen in a file of their own
+(`ANM_cbu4atc0` is Orca's first swing), but for the Wavemasters, who have `mag2` and `mag3` and no
+arts. The bracelet and the Grunty are Kite's alone. All eighteen have the same 25 bones, and
+some have more, for hair, a cape or wings.
+
+| class | files |
+| --- | --- |
+| Twin Blade | `ctu1body` (Kite) to `ctu3body` |
+| Blademaster | `cbu1body` to `cbu5body` |
+| Heavy Blade | `chb1body`, `chb2body` |
+| Heavy Axeman | `cha1body`, `cha2body` |
+| Long Arm | `cla1body`, `cla2body` |
+| Wavemaster | `cwm1body` to `cwm4body` |
+
+So a blow lands when it always did, whatever the model looks like. A movement can be changed
+only the long way, in a version of the whole file ([files.md](files.md)), for which there is no
+editor. Movements out of a `.glb`, and one person's for another, are not there yet.
+
+## A look for every class
+
+Kite as a Heavy Blade or a Wavemaster is a body for each and a rule that chooses. Put
+each on his skeleton in Blender ([above](#one-made-in-blender)) and give it a name that is none
+of the game's files':
+
+```
+models/heavy-blade.glb
+models/wavemaster.glb
+classes.lua
+mod.toml
+```
+
+```toml
+api = 1
+name = "Kite's classes"
+
+[[rule]]
+id = "kite_class"
+name = "Kite's classes"
+about = "Kite is dressed as the class you choose"
+script = "classes.lua"
+
+[[rule.setting]]
+name = "class"
+label = "Kite looks like a"
+help = "what Kite is dressed as; he fights as he always does"
+choice = [
+    { name = "twin-blade", label = "Twin Blade" },
+    { name = "heavy-blade", label = "Heavy Blade" },
+    { name = "wavemaster", label = "Wavemaster" },
+]
+```
+
+```lua
+function draw()
+    local class = this.settings.class
+    if class ~= "twin-blade" then -- as that he is the game's own
+        model("ctu1body", class)
+    end
+end
+```
+
+The rule is switched on, and the class chosen, on the Mods page. To see it work before anything is
+modelled, let the disc's own people stand in: `models/heavy-blade.toml` with `file = "chb1body"`
+and `models = ["MDL_chb1body"]` is BlackRose. What he fights with is still the Twin Blade's: his
+class decides the weapons and the armour he can wear, and no rule changes it yet. A weapon can be
+given another look ([below](#a-weapon-with-a-look-of-its-own)).
 
 ## A thing that stands somewhere
 
@@ -271,9 +359,9 @@ sword's.
 | key | what it says |
 | --- | --- |
 | `file` | the file of the disc the models are in: one of `DATA.BIN`, without its ending (`ctu1body`), or a scene's (`str0610e`) |
-| `models` | their names, as the file has them. One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
+| `models` | their names, as the file has them (Elk's is `MDL_wm1body` in `cwm1body`; a name that is not there gets a line in the log with those that are). One **body** at most, the model that bends at its bones; the rest are rigid and go with the bone they are on, a head or a hand |
 | `on` | the files and models of the game's, or the pieces of armour, it is drawn [beside](#a-hat-a-pair-of-wings), and then in the place of none |
-| `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
+| `[pictures]` | which of the game's pictures its own stand for, by name ([textures.md](textures.md#what-a-picture-is-called)). Where the game's model changes its picture, the shape changes to the one that stands for it, and what a rule says of the game's (`picture`, Kite's outfit) goes for the shape's; where it changes to one that is not named here, the game's model is drawn. With none named at all, the shape keeps its own. One of another file has the file before it: `TEX_ctu1bodyc1 = "str0130e+TEX_ckitbodh2"` |
 | `[ground]` | what is solid of it where a thing is so [by its shape](spots.md#solid-by-its-shape), by the names of its materials |
 | `fenced` | `true`: nobody goes over the edges of what is solid of it [into nothing](spots.md#solid-by-its-shape) |
 | `gaps` | where it is not fenced, a list of `{ x, y, within }` |

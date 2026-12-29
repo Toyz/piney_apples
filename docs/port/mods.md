@@ -71,8 +71,8 @@ you like, the name and the rule's `id` first.
 `piney-apples --start 1 -- --new-mod "Trap saver"` begins one with a name of its own,
 `--new-rhai-mod` in its place one in Rhai.
 
-Twenty-nine more are in the repository's [mods/](../../mods) folder, to read or to
-copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
+Thirty-two more are in the repository's [mods/](../../mods) folder and, from 0.1.19 on, beside
+each release as `piney-apples-mods-VERSION.zip`, to read or to copy: **Map portals** (a view gone through, a switch), **Orb keeper** (the same
 in Rhai: a choice, a number, an item used), **Dungeon log** (a rule that
 remembers, and writes mail), **Second wind** (what happens in a fight, and
 the party healed after it) and **Small quest** (a riddle by mail, an item used in
@@ -106,7 +106,8 @@ swords** (a weapon of a mod's own, with its numbers, its skill and its look:
 disc: [tables.md](tables.md#a-row-by-a-name)), **Buckler** (a round shield, a piece of armour that
 is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
 Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Backwards gate** (a file of the disc, by a patch:
-[files.md](files.md)). Three the port brings itself: **Cut scene models**, which draws
+[files.md](files.md)), **Town names** (the Chaos Gate's rows with the towns' own names: the game's
+words changed and no script, [tables.md](tables.md)). Three the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
 gates, built by a mod from its ground to its shops ([lia-fail.md](lia-fail.md)), and **Cheats**
 ([cheats.md](cheats.md)), the largest, in two languages.
@@ -556,7 +557,8 @@ calls that fail are shown there.
 
 **Where something is** need not be found out by standing on it: `fly` at the console opens
 an eye that flies through the place by the pad and tells the numbers of whatever it looks
-at, and `solids` shows its floors and walls ([eye.md](eye.md)).
+at, and `solids` shows its floors and walls ([eye.md](eye.md)). `piney-apples --toolset`
+does both in a window with the mouse ([toolset.md](toolset.md)).
 
 A script can be changed **while the game runs**. `mods reload` at the console reads
 the mods' scripts and their data files again; `mods watch` does so by itself from

@@ -6,8 +6,11 @@ use piney_input::{Buttons, Pad};
 use piney_render::{SCREEN_HEIGHT, SCREEN_WIDTH};
 use piney_rules::screen::{Align, Drawing, Figure};
 use piney_world::eye::{Eye, Seen, Stands};
+use piney_world::world::World;
+use piney_world::world::stood::Stood;
 
 use super::*;
+use crate::extra::stage::{Here, Under};
 
 /// How far it goes in a frame with the stick right over, and how far it turns,
 /// in radians.
@@ -24,6 +27,8 @@ shows what is solid, circle ends it (or fly again)";
 pub(super) struct Flight {
     eye: Option<Eye>,
     solids: bool,
+    /// Another program flies it by its pointer, and wants no mark.
+    unmarked: bool,
 }
 
 /// A stick over by `pow` of 255 in the game's direction, to the right and up.
@@ -40,7 +45,13 @@ fn called(seen: &Seen) -> String {
         (Stands::Wall, false) => "Wall the camera passes",
         (Stands::Ceiling, _) => "Ceiling",
     };
-    if seen.face.own { format!("{what} of a mod") } else { what.into() }
+    if seen.face.whose.is_some() { format!("{what} of a mod") } else { what.into() }
+}
+
+/// Someone as another program is told of them.
+fn told(world: &World, s: Stood) -> Here {
+    let name = piney_data::tables::sjis::decode(&s.name);
+    Here { what: s.target, name, at: world.on_the_map(s.at) }
 }
 
 impl Session {
@@ -51,7 +62,49 @@ impl Session {
             None => Some(a.world().eye()),
             Some(_) => None,
         };
+        self.flight.unmarked = false;
         if self.flight.eye.is_some() { HOW.into() } else { "fly off".into() }
+    }
+
+    /// The eye turned to the left and up and flown ahead, to the right and up,
+    /// for another program ([`crate::extra::stage`]); opened if it is not.
+    pub(crate) fn fly_by(&mut self, turned: [f32; 2], flown: [f32; 3]) {
+        let Stage::Area(a) = &self.stage else { return };
+        let eye = self.flight.eye.unwrap_or_else(|| a.world().eye());
+        (self.flight.eye, self.flight.unmarked) = (Some(eye.turned(turned).flown(flown)), true);
+    }
+
+    pub(crate) fn flies(&self) -> bool {
+        self.flight.eye.is_some()
+    }
+
+    /// The eye before a place of the map, looking at it.
+    pub(crate) fn look_at(&mut self, there: [i32; 3]) {
+        let Stage::Area(a) = &self.stage else { return };
+        let eye = self.flight.eye.unwrap_or_else(|| a.world().eye());
+        (self.flight.eye, self.flight.unmarked) = (Some(a.world().eye_before(eye, there)), true);
+    }
+
+    /// Everybody and everything that is there.
+    pub(crate) fn here(&self) -> Vec<Here> {
+        let Stage::Area(a) = &self.stage else { return Vec::new() };
+        a.world().stood().into_iter().map(|s| told(a.world(), s)).collect()
+    }
+
+    /// What is at a place of `frame`, 0 to 1 across and down, which is the last
+    /// one made: who stands there, else the point of what is solid.
+    pub(crate) fn under(&self, [x, y]: [f32; 2], frame: &Frame) -> Option<Under> {
+        let Stage::Area(a) = &self.stage else { return None };
+        let [wide, high] = [frame.width, frame.height].map(f32::from);
+        let margin = (wide - f32::from(SCREEN_WIDTH)) / 2.0;
+        let world = a.world();
+        let there = world.pointed_at(glam::Vec2::new(x * wide - margin, y * high));
+        let whom = there.whom.map(|w| told(world, w));
+        match (whom, there.seen) {
+            (Some(whom), _) if there.before => Some(Under { at: whom.at, what: String::new(), whom: Some(whom) }),
+            (whom, Some(seen)) => Some(Under { at: world.on_the_map(seen.at), what: called(&seen), whom }),
+            _ => None,
+        }
     }
 
     /// The console's `solids`: whether what is solid is laid over the picture.
@@ -121,7 +174,7 @@ impl Session {
     /// The mark in the middle of the picture and what it is on.
     pub(super) fn flight_written(&mut self, frame: &mut Frame) {
         let Stage::Area(a) = &self.stage else { return };
-        if self.flight.eye.is_none() || self.leaving.is_some() {
+        if self.flight.eye.is_none() || self.flight.unmarked || self.leaving.is_some() {
             return;
         }
         let world = a.world();

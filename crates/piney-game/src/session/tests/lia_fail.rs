@@ -24,6 +24,7 @@ use super::props::{read_solid, walk_to};
 use super::quick_slots::{menus, until};
 use super::town06::{area_mut, arrive, down, in_fort_ouph, on_a_floor};
 use super::*;
+use crate::extra::stage::Ask;
 
 const LIA_FAIL: (i32, i32, i32) = (kind::TOWN, 5, 4);
 
@@ -125,6 +126,34 @@ fn its_recorder_is_in_sight() {
     assert!(before.is_none_or(|d| d > face.distance(from.at)), "something is {before:?} before {from:?}");
     // Well inside a picture that is 64 degrees wide.
     assert!((way.turn - from.turn).abs() < 0.4, "{} off the middle", way.turn - from.turn);
+}
+
+/// The toolset is told whose everything is: its people by what the mod calls
+/// them, and of what is solid by its shape which piece it is.
+#[test]
+#[ignore = "a run of its own: lia_fail_is_a_city"]
+fn its_pieces_are_known_by_name() {
+    use piney_rules::hook::Target;
+    let Some((mut s, mut pad, _)) = in_the_city("quarantine") else { return };
+    down(&mut s, &mut pad, Buttons::NONE, 100);
+    let here = fly::asked(&mut s, &Ask { here: true, ..Ask::default() }).here.unwrap();
+    let is = |what: &Target, name: &str| match what {
+        Target::Person { rule, who } | Target::Spot { rule, who } => rule == "lia_fail" && who == name,
+        _ => false,
+    };
+    let find = |name: &str| here.iter().find(|h| is(&h.what, name)).unwrap_or_else(|| panic!("no {name}: {here:?}"));
+    let mut under = |look: [i32; 3]| {
+        let ask = Ask { look: Some(look), point: Some([0.5, 0.5]), ..Ask::default() };
+        fly::asked(&mut s, &ask).under.unwrap()
+    };
+    let veteran = find("veteran");
+    let seen = under(veteran.at);
+    assert_eq!((&seen.what[..], seen.whom.as_ref()), ("", Some(veteran)));
+    assert!(!veteran.name.is_empty());
+    // What is solid of the plaza is the ground's.
+    let seen = under([600, -300, -80]);
+    assert!(seen.what.ends_with(" of a mod"), "{seen:?}");
+    assert!(seen.whom.is_some_and(|w| is(&w.what, "ground")));
 }
 
 /// Its map is its mod's: the picture under the arrow, the right way up in the
@@ -321,6 +350,7 @@ fn lia_fail_is_a_city() {
         "its_map_is_drawn",
         "its_counters_are_open",
         "its_people_tell_of_keywords",
+        "its_pieces_are_known_by_name",
     ] {
         alone(&format!("{}::{part}", module_path!()));
     }

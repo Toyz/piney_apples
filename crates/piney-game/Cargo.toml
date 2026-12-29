@@ -13,6 +13,7 @@ doctest = false
 
 [dependencies]
 serde.workspace = true
+serde_json = "1.0.151"
 postcard.workspace = true
 blake3 = "1"
 zstd = "0.14"
@@ -53,7 +54,6 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
-serde_json = "1.0.151"
 
 # The thread's CPU time, for the frame measurement.
 [target.'cfg(unix)'.dev-dependencies]

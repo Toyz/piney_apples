@@ -4824,6 +4824,7 @@ version = "0.1.19-beta.1"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "image",
  "piney-achievements",
  "piney-battle",
  "piney-build",

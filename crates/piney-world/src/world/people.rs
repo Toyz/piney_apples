@@ -156,6 +156,13 @@ impl Person {
         })
     }
 
+    /// Whether they are seen where their body is: not a spot that nothing marks,
+    /// nor one whose thing is solid by itself or as large as a place.
+    pub(crate) fn seen_there(&self) -> bool {
+        let thing = self.thing.as_ref().is_some_and(|t| !t.far && !t.unseen);
+        self.solid != Some(Solid::Shaped) && (!self.spot || !self.name.is_empty() || thing)
+    }
+
     fn leaves(&self) -> bool {
         self.pc.ev_act_num == LEAVES
     }

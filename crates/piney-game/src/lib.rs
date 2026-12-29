@@ -45,6 +45,7 @@ use crate::mode::{Event, Mode, TestCard};
 use crate::settings::{Key, Settings, Value};
 use crate::sound::Audio;
 
+pub use extra::stage;
 pub use launcher::{BUILD, version};
 
 /// A disc as the game opens it: its data files, never its boot executable
@@ -1962,6 +1963,8 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut args = args.into_iter().peekable();
     // `--shot` with no file after it: a headless run all the same.
     let mut shot_bare = false;
+    // For another program, by its asking ([`stage`]).
+    let mut staged = false;
     while let Some(a) = args.next() {
         match settings::cli::flag(&a, &mut args) {
             Some(Ok((key, v))) => {
@@ -2013,6 +2016,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--mail" => mail = args.next().unwrap_or_default().split(',').filter_map(|m| m.parse().ok()).collect(),
             "--no-events" => scripts = false,
             "--mute" => mute = true,
+            "--stage" => staged = true,
             "--pad-log" => pad_log = args.next(),
             "--mods" => mods = args.next().map(PathBuf::from),
             "--export-textures" => making = args.next().map(|dir| Make::Textures(dir.into())),
@@ -2229,7 +2233,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     // A window keeps the settings across the parts; a headless run leaves
     // the file alone and takes the defaults, under the flags.
-    let windowed = !(shot.is_some() || shot_bare || webp_out.is_some());
+    let windowed = !(shot.is_some() || shot_bare || webp_out.is_some() || staged);
     let settings_path = windowed.then(settings::path).flatten();
     let file = settings_path.as_deref().and_then(settings::Settings::load);
     let run = file.unwrap_or_default().with(&over);
@@ -2341,8 +2345,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     // for a pad log written now or later from the console.
     let record = padlog::Record::new(card.as_deref());
     let mut assets = Assets::new(archive.clone());
+    // The toolset's world has the player's switches, and writes none.
     let rule_lines = settings_path
-        .as_deref()
+        .clone()
+        .or_else(|| staged.then(settings::path).flatten())
         .and_then(|p| std::fs::read_to_string(p).ok())
         .map(|t| settings::rule_lines(&t))
         .unwrap_or_default();
@@ -2389,7 +2395,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     if shot.as_deref().is_some_and(|s| s.to_ascii_lowercase().ends_with(".webp")) {
         webp_out = shot.take();
     }
-    if shot.is_some() || shot_bare || webp_out.is_some() {
+    if !windowed {
         let out = shot.clone().unwrap_or_default();
         let presses = match parse_presses(&presses) {
             Ok(p) => p,
@@ -2412,6 +2418,17 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         mode.set_hud(display.hud(display.window));
         mode.set_rules(&rule_lines);
         mode.set_hands(&extra::hands::of(&settings::keys::bindings(&run)));
+        if staged {
+            let (asks, answers) = (std::io::stdin().lock(), std::io::stdout());
+            return match stage::run(mode.as_mut(), renderer.as_mut(), asks, answers) {
+                // Who asks may close while a frame is on its way.
+                Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => {
+                    tracing::error!("--stage: {e}");
+                    ExitCode::FAILURE
+                }
+                _ => ExitCode::SUCCESS,
+            };
+        }
         let mut pad = Pad::default();
         let mut replay = replay;
         if !frames_given && !replay.is_empty() {

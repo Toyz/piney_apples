@@ -56,6 +56,14 @@ impl Places {
     }
 }
 
+/// The names of the models of `file` one sees, by the letter.
+fn drawn_ones(file: &File) -> Vec<&str> {
+    let seen = file.models.iter().filter(|(_, m)| m.mmats.iter().any(|mm| mm.kind != Kind::Shadow));
+    let mut names: Vec<_> = seen.filter_map(|(&o, _)| file.ccs.object_name(o)).collect();
+    names.sort_unstable();
+    names
+}
+
 fn name_and_file(c: &Ccs, object: u32) -> Option<(String, String)> {
     Some((c.object_name(object)?.to_string(), c.object_file(object)?.to_string()))
 }
@@ -198,7 +206,7 @@ impl Figure {
     ) -> Result<Figure, String> {
         let model = |name: &String| -> Result<u32, String> {
             let found = file.ccs.find_object(name).filter(|m| file.models.contains_key(m));
-            found.ok_or_else(|| format!("no model {name}"))
+            found.ok_or_else(|| format!("no model {name}; there are {}", drawn_ones(&file).join(", ")))
         };
         let models = parts.iter().map(model).collect::<Result<Vec<_>, _>>()?;
         let mut bodies = models.iter().copied().filter(|m| file.models[m].bends());
@@ -397,12 +405,12 @@ impl Figure {
 
     /// The textures it is drawn with while the game draws its model as
     /// `shown`, by their materials. Where nothing is said of a picture, a
-    /// mod's own model keeps its own, and one of the disc's is better left
-    /// alone: None.
+    /// mod's own model keeps its own, and so does one of the disc's of whose
+    /// pictures nothing is said at all; any other is better left alone: None.
     pub(crate) fn worn(&self, shown: &Shown) -> Option<Vec<(u32, u32)>> {
         let Shown::Other { own, instead } = shown else { return Some(Vec::new()) };
         let (Some(from), Some(&to)) = (self.pictures.get(own), self.pictures.get(instead)) else {
-            return self.at_rest.then(Vec::new);
+            return (self.at_rest || self.pictures.is_empty()).then(Vec::new);
         };
         let materials = self.file.scene.materials.iter().filter(|(_, m)| m.texture == *from);
         Some(materials.map(|(&m, _)| (m, to)).collect())

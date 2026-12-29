@@ -55,6 +55,7 @@ mod lights;
 pub mod people;
 mod ranch;
 mod ride;
+pub mod stood;
 mod walkers;
 
 pub use char_id::CharId;
@@ -1281,6 +1282,13 @@ impl World {
     pub fn looked_at(&self) -> Option<crate::eye::Seen> {
         let eye = self.eye();
         crate::eye::seen(&eye, &self.area.core().hits.faces(eye.at))
+    }
+
+    /// The eye before a place of the map, looking at it from the side it is on
+    /// now ([`Eye::before`]).
+    pub fn eye_before(&self, eye: Eye, [x, y, z]: [i32; 3]) -> Eye {
+        let there = glam::Vec3::new(x as f32, y as f32, z as f32);
+        eye.before(crate::eye::point(self.beside(crate::eye::raw(there), crate::eye::raw(eye.at))))
     }
 
     /// The area `GO` made.

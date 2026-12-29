@@ -1,13 +1,16 @@
-//! Not the game's: the console's `fly` and `solids` (docs/port/eye.md).
+//! Not the game's: the console's `fly` and `solids` (docs/port/eye.md), and the eye
+//! of another program (docs/port/toolset.md).
 //! `PINEY_SHOTS=DIR` keeps `fly_shots`'.
 
 use glam::Vec3;
 use piney_battle::camera::CamId;
+use piney_rules::hook::Target;
 use piney_world::eye::{Eye, Stands};
 
 use super::no_cheese as nc;
 use super::ride::new_game_in_field;
 use super::*;
+use crate::extra::stage::{Ask, Held, Move, Told, answer, run};
 
 /// `n` frames of a pad with these held and the left stick so.
 fn held(s: &mut Session, pad: &mut Pad, buttons: Buttons, [lx, ly]: [u8; 2], n: u32) -> Frame {
@@ -208,4 +211,74 @@ fn fly_shots() {
     held(&mut s, &mut pad, Buttons::NONE, STILL, 60);
     s.console("solids");
     shot(&mut s, &mut pad, "dungeon");
+}
+
+/// The answers to the lines of another program.
+fn answers(s: &mut Session, asks: &str) -> Vec<(Told, Vec<u8>)> {
+    let mut screen = crate::render::Kind::Classic.headless(s.env.archive.clone()).unwrap();
+    let mut out = b"piney apples, and a \0piney of somebody else's\n".to_vec();
+    run(s, screen.as_mut(), asks.as_bytes(), &mut out).unwrap();
+    let mut from = &out[..];
+    let answers = asks.lines().map(|_| answer(&mut from).unwrap()).collect();
+    assert!(from.is_empty());
+    answers
+}
+
+pub(super) fn asked(s: &mut Session, ask: &Ask) -> Told {
+    answers(s, &serde_json::to_string(ask).unwrap()).remove(0).0
+}
+
+/// Another program asks for frames by lines and gets each with its picture and
+/// what is under any place of it: the way there is the one the eye would look.
+#[test]
+fn another_program_flies_it() {
+    let Some((mut s, _)) = new_game_in_field("infection") else { return };
+    held(&mut s, &mut Pad::default(), Buttons::NONE, STILL, 90);
+    let stood = kite(&s);
+
+    let all = answers(&mut s, "{\"lines\": [\"where\", \"gold 5\"]}\n{\"eyes\": 1}\n{\"eye\": {}}\n");
+    let [(plain, picture), (wrong, _), (open, _)] = &all[..] else { unreachable!() };
+    assert_eq!((plain.answers.len(), plain.fault.as_ref(), plain.flies, plain.blanks), (2, None, false, 2));
+    assert_eq!((plain.size, picture.len()), ([512, 448], 512 * 448 * 4));
+    assert!(picture.chunks(4).any(|p| p[..3] != picture[..3]), "a picture");
+    assert!(wrong.fault.as_ref().is_some_and(|f| f.contains("eyes")), "{wrong:?}");
+    assert!(open.flies && open.under.is_none() && !open.place.is_empty(), "{open:?}");
+
+    // Up, and down at the ground: the middle, and to either side of it. Kite
+    // stands, whatever the pad says.
+    s.flight_to(Eye::between(stood + Vec3::Z * 1500.0, stood + Vec3::new(900.0, 700.0, 0.0)));
+    for point in [[0.5, 0.5], [0.2, 0.7], [0.9, 0.55]] {
+        let eye = Some(Move::default());
+        let pad = Held { left: [128, 0], ..Held::default() };
+        let told = asked(&mut s, &Ask { eye, pad, point: Some(point), ..Ask::default() });
+        let under = told.under.unwrap_or_else(|| panic!("nothing at {point:?}"));
+        assert_eq!((&under.what[..], kite(&s)), ("Floor", stood));
+        let there = Vec3::from_array(under.at.map(|v| v as f32));
+        let before = nc::world(&s).eye();
+        s.flight_to(Eye::between(before.at, there));
+        held(&mut s, &mut Pad::default(), Buttons::NONE, STILL, 1);
+        let seen = nc::world(&s).looked_at().expect("the same place");
+        assert!(seen.at.distance(there) < 3.0, "{point:?}: {} and {there}", seen.at);
+        s.flight_to(before);
+    }
+
+    // Who is there: Kite, whom it goes to and sees in the middle.
+    let here = asked(&mut s, &Ask { here: true, ..Ask::default() }).here.unwrap();
+    let him = here.iter().find(|h| h.what == Target::Member(0)).expect("Kite").clone();
+    assert_eq!((&him.name[..], him.at), ("Kite", nc::world(&s).on_the_map(stood)));
+    let told = asked(&mut s, &Ask { look: Some(him.at), point: Some([0.5, 0.5]), ..Ask::default() });
+    let under = told.under.expect("him");
+    assert_eq!((&under.what[..], under.at, under.whom), ("", him.at, Some(him)));
+    assert!(told.here.is_none());
+
+    // It goes on from where it was, and `fly` ends it.
+    held(&mut s, &mut Pad::default(), Buttons::NONE, STILL, 1);
+    let before = nc::world(&s).eye();
+    let by = Move { turned: [0.0, 0.1], flown: [0.0, 300.0, 0.0] };
+    let told = asked(&mut s, &Ask { eye: Some(by), ..Ask::default() });
+    let after = nc::world(&s).eye();
+    assert!((after.at.distance(before.at) - 300.0).abs() < 1.0 && (after.tilt - before.tilt - 0.1).abs() < 1e-3);
+    assert!(told.flies && told.under.is_none());
+    let told = asked(&mut s, &Ask { lines: vec!["fly".into()], ..Ask::default() });
+    assert_eq!((told.flies, &told.answers[..]), (false, &["fly off".to_string()][..]));
 }

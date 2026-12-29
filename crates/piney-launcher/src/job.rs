@@ -329,14 +329,14 @@ pub fn remove_partial_build(build: &Path) {
 /// GUI-subsystem one, which opens none, but this says so where it counts;
 /// its piped stdin and stdout are its standard handles either way.
 #[cfg(windows)]
-fn no_console(c: &mut Command) {
+pub(crate) fn no_console(c: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     c.creation_flags(CREATE_NO_WINDOW);
 }
 
 #[cfg(not(windows))]
-fn no_console(_: &mut Command) {}
+pub(crate) fn no_console(_: &mut Command) {}
 
 /// A game being played: the child process and its log.
 pub struct Playing {

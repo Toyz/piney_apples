@@ -101,7 +101,7 @@ drawn over, not moved.
 Another, done: **things that are solid by their shape** ([spots.md](../docs/port/spots.md)):
 one goes up a mod's stair, over its bridge and into its house. It is the first step to Lia
 Fail as a town to live in ([lia-fail.md](lia-fail.md)), which a mod's own keywords and a
-town of one's own follow. A tool to do all this with a mouse comes after it
+town of one's own follow. The tool to do all this with a mouse has begun
 ([toolset.md](toolset.md)).
 
 Another, done: **mods that know of each other**

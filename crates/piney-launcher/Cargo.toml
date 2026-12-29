@@ -31,6 +31,8 @@ piney-controls.workspace = true
 # that picks its platform backend (X11 and Wayland on Linux).
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["x11", "wayland"] }
+# The toolset's pictures, as GPUI takes them.
+image = { version = "0.25.10", default-features = false }
 # The adapter the game would take, for the bug report (the game's own).
 wgpu.workspace = true
 pollster.workspace = true

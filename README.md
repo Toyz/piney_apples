@@ -310,7 +310,9 @@ quit, with the game, its picture and its sound, stopped while it asks;
 F1 or `` ` `` opens the console (`help` lists its commands; `items TEXT`
 finds the ids `item CAT ID [N]` takes, by name; `gate A B C` warps to
 three keywords' area; `fly` lets you fly through the place you are in and
-`solids` shows its floors and walls, [docs/port/eye.md](docs/port/eye.md)). Its
+`solids` shows its floors and walls, [docs/port/eye.md](docs/port/eye.md);
+`piney-apples --toolset` is the same in a window with the mouse, for making
+mods, [docs/port/toolset.md](docs/port/toolset.md)). Its
 history scrolls with Page Up / Page Down, the mouse wheel or its scroll
 bar; Tab completes a command and its arguments.
 
