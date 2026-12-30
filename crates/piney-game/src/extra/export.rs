@@ -113,7 +113,7 @@ pub(super) fn each(discs: &[PathBuf], what: Do) -> Result<(), String> {
 pub(super) type Seen = HashSet<(String, u32)>;
 
 /// `archive`'s, but for the `seen`.
-pub(super) fn each_of(archive: &Archive, seen: &Mutex<Seen>, what: Do) -> Result<(), String> {
+pub(crate) fn each_of(archive: &Archive, seen: &Mutex<Seen>, what: Do) -> Result<(), String> {
     let next = AtomicUsize::new(0);
     let work = || -> Result<(), String> {
         while let Some(m) = archive.members().get(next.fetch_add(1, Ordering::Relaxed)) {

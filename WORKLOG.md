@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-884 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 47, script 130, test 335, tooling 122, ui 210, video 22, volumes 170, world 267. 279 entries still have open questions - [listed below](#still-open).
+885 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 99, format 26, iop 4, render 199, save 47, script 130, test 335, tooling 122, ui 210, video 22, volumes 170, world 267. 279 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -896,6 +896,7 @@ The [reference](docs/README.md) says what is true now.
 | 882 | [A character's class changed in play, by a mod](worklog/0882-a-character-s-class-changed-in-play-by-a-mod.md) | 2026-12-29 | script, save, world |
 | 883 | [Three pull requests: the minimap alone, the camera turned round, the last portal told](worklog/0883-three-pull-requests-the-minimap-alone-the-camera-turned.md) | 2026-12-29 | ui, script, world |
 | 884 | [The D-Bus library's two advisories](worklog/0884-the-d-bus-library-s-two-advisories.md) | 2026-12-29 | build |
+| 885 | [Thin lines beside the signs of a pack](worklog/0885-thin-lines-beside-the-signs-of-a-pack.md) | 2026-12-30 | render |
 
 ## Still open
 

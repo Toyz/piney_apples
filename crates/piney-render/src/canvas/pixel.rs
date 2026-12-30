@@ -46,6 +46,8 @@ impl Params {
     /// a texel at a sheet's seam have some of its neighbour, and its mean
     /// only together: they are read from its middle.
     pub const DOUBLED: u32 = 28;
+    /// The most they hold.
+    pub const MOST_DOUBLED: u32 = 3;
     /// With [`Params::DEPTH_FOG`], and not the GS's: `VOut.fog_f` is F by the
     /// pixel's own depth, not times w, and `VOut.region` has the least and the
     /// most it may be ([`fog_ends`]). A triangle of a mod's model may be as

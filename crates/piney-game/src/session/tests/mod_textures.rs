@@ -183,6 +183,40 @@ fn enlarged_textures_make_the_games_picture() {
     }
 }
 
+/// The game's own textures at four times their size, as a mod's: the same
+/// picture as with the enlarging on, which nothing shows of a sheet's
+/// neighbours. A pack that was enlarged has as much of them in its texels.
+#[test]
+fn an_enlarged_pack_is_read_as_the_games_enlarged() {
+    for name in ["dungeon", "carmina-gadelica"] {
+        let Some((archive, overlay, frame)) = frame_of(name, 10) else { return };
+        let folders = Folders::new(&format!("enlarged-{name}"));
+        // The windows' sheets and the map's, which are all parts.
+        let wanted =
+            |p: &piney_render::Shown| ["TEX_xwin", "TEX_xmap", "TEX_map"].iter().any(|n| p.name.starts_with(n));
+        let larger = |p: piney_render::Shown| {
+            let to = folders.own.join(p.file_name());
+            let rgba = enlarged(&p.rgba, p.width as usize, 2);
+            let large = piney_render::Shown { width: p.width << 2, height: p.height << 2, rgba, ..p };
+            std::fs::write(to, large.png()).map_err(|e| e.to_string())
+        };
+        export::each_of(&archive, &Default::default(), &|p| if wanted(&p) { larger(p) } else { Ok(()) }).unwrap();
+        for kind in [Kind::Classic, Kind::Modern] {
+            let Ok(mut gs) = kind.headless(archive.clone()) else { return };
+            gs.set_overlay(overlay.clone());
+            let gs = gs.as_mut();
+            gs.set_scale(4);
+            let ours = Pictures { doublings: 2, ..Pictures::default() };
+            let (game, _) = shot(gs, &frame, ours.clone());
+            let (pack, _) = shot(gs, &frame, Pictures { packs: of(&folders.own).packs, ..ours });
+            keep(gs, name, kind, &[("enlarged", &game), ("enlarged-pack", &pack)]);
+            let off = game.chunks(4).zip(pack.chunks(4)).filter(|(a, b)| a != b).count();
+            println!("{name}, {kind:?}: {off} pixels are others");
+            assert_eq!(off, 0, "{name}, {kind:?}: a pack of the game's own enlarged makes another picture");
+        }
+    }
+}
+
 /// How far `a` is from `b`, in decibels: the more the closer.
 fn closeness(a: &[u8], b: &[u8]) -> f64 {
     let sum: f64 = a.iter().zip(b).map(|(a, b)| f64::from(a.abs_diff(*b)).powi(2)).sum();

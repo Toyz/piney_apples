@@ -9,7 +9,7 @@ use std::ops::Range;
 use wgpu::util::DeviceExt;
 
 use super::pictures::{self, MAKERS, Makers, OF_TEXT};
-use super::pixel::TARGET_FORMAT;
+use super::pixel::{Params, TARGET_FORMAT};
 use crate::assets::{Image, Stand};
 use crate::letters::{Letters, Line, Sheet, Text, sheet_name};
 use crate::{Assets, Filter, Gpu, Upload, Wrap};
@@ -208,8 +208,9 @@ impl Textures {
         }
     }
 
-    /// How often the picture in `key`'s place is `key` doubled, 0 for a
-    /// mod's. It is read by a [`smooth_sampler`]. None without one.
+    /// How often the picture in `key`'s place is `key` doubled, a mod's by the
+    /// two's sizes, and at most what [`Params::DOUBLED`] tells. It is read by
+    /// a [`smooth_sampler`]. None without one.
     pub(super) fn doubled(&self, key: &TexKey) -> Option<u32> {
         match key {
             TexKey::Picture(_) => return Some(0),
@@ -217,11 +218,9 @@ impl Textures {
             _ => {}
         }
         let t = self.held.get(key)?;
-        self.picture(t)?;
-        Some(match t.stand.as_ref()? {
-            Stand::Picture(_) | Stand::Given(_) => 0,
-            Stand::Larger { doublings, .. } => *doublings,
-        })
+        let ((w, h), (width, height)) = (t.size(), self.picture(t)?.size());
+        let times = (width / w).min(height / h);
+        Some(times.checked_ilog2().unwrap_or(0).min(Params::MOST_DOUBLED))
     }
 
     /// The picture read in `t`'s place.

@@ -171,8 +171,11 @@ picture is a texture made larger, with its colours nearly as they were.
   is none: such a pack has no letters, since the emulator meets each line as a
   picture of its own. **Sharper textures** draws them finer, or
   [a sheet](#letters) of your own.
-- Thin lines beside a button or a sign are in the pack: enlarging a texture with
-  several signs on it can smear one over the edge of the next.
+- Enlarging a texture with several signs on it smears one over the edge of the
+  next. The game's 2D pictures are read half a texel of the original's inside
+  each sign for that, two pixels of a picture four times the size. A thin line
+  beside a sign has been smeared further than that. In a picture you draw
+  yourself, keep what is to be seen out of those outermost pixels.
 
 Ask its maker before you give a converted pack away.
 
@@ -238,7 +241,9 @@ Sampling is where a picture differs from a texture:
   a texel, whichever is more (`Params::WITHIN`, the part in `VOut.region`). In an
   enlarged sheet the last texel's parts have some of the neighbour too, and only
   together its colour, so there it is half a texel of the game's
-  (`Params::DOUBLED`).
+  (`Params::DOUBLED`). A mod's picture is held as far in, by how much larger it is
+  than its texture (up to eight times): a pack that was enlarged has as much of
+  the neighbours.
 
 `the_games_own_textures_brought_back_make_its_picture` holds all of it to the
 game: a whole disc's textures exported and brought back make a dungeon's
