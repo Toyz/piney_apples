@@ -4820,7 +4820,7 @@ dependencies = [
 
 [[package]]
 name = "piney-launcher"
-version = "0.1.19-beta.1"
+version = "0.1.19"
 dependencies = [
  "gpui",
  "gpui_platform",
