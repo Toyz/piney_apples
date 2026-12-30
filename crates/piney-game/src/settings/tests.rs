@@ -166,6 +166,9 @@ disc_speed = 2.5 # a slow drive
     assert_eq!(s.display().render_scale, 1);
     assert_eq!(s.display().draw_distance, 1.0);
     assert!(s.display().vsync && !s.display().deflicker);
+    assert!(!s.display().smooth_motion);
+    assert!(Settings::read("smooth_motion = true").display().smooth_motion);
+    assert!(Key::SmoothMotion.setting().flags.is_empty());
     // A menu's change stored: the hand-written line kept as it was, the
     // options written as numbers an older piney reads.
     let dir = scratch("settings-old-file");

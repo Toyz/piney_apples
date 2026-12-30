@@ -111,6 +111,7 @@ pub struct Display {
     pub vsync: bool,
     /// 0 for no cap.
     pub fps_cap: u32,
+    pub smooth_motion: bool,
     pub hud_scale: f32,
     /// The minimap's share of the HUD's size.
     pub minimap_scale: f32,
@@ -332,6 +333,7 @@ impl Settings {
             },
             vsync: self.get(Key::Vsync).as_bool(),
             fps_cap: int(Key::FpsCap),
+            smooth_motion: self.get(Key::SmoothMotion).as_bool(),
             hud_scale: self.get(Key::HudScale).as_float() as f32,
             minimap_scale: self.get(Key::MinimapScale).as_float() as f32,
             minimap_alone: self.get(Key::MinimapAlone).as_bool(),
