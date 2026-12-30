@@ -481,6 +481,7 @@ given (by the file, a flag or a page), the rest taking their defaults;
 | `enlarge_textures` | Display | 0 off, 1 twice the size, 2 four times | 0 | `--enlarge-textures off`, `2x` or `4x` |
 | `vsync` | Display | `true` or `false` | true | `--no-vsync` |
 | `fps_cap` | Display | 0 (none), 30, 60, 90, 120, 144, 165, 240 (any N read) | 0 | `--fps-cap N` |
+| `smooth_motion` | Display | `true` or `false`: pictures on the PS2's beat of 59.94 a second; a cap under 60 goes before it | false | |
 | `deflicker` | Display | `true` or `false` | false | `--deflicker` |
 | `screen_x`, `screen_y` | Display | -48 to 48 by 3, -16 to 16 by 1 | 0 | |
 | `window_width`, `window_height` | (not shown) | 320 to 16384 logical pixels | 960, 720 | `--window-width N`, `--window-height N` |
@@ -584,11 +585,20 @@ closes (`window_width` and `window_height`, when the player resized it out
 of fullscreen and not maximised), and the launcher's Settings page. A flag
 gives its setting a value for that run only, over the file's, and is
 never written back; so do the console's commands (`fullscreen`,
-`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `minimap_alone`, `draw_distance`, `invert_camera_y`, `invert_eye_view_y`, `smooth_far_textures`, `mod_textures`, `mod_models`, `enlarge_textures`, `vsync`, `fps_cap`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
+`render_scale`, `picture_shape`, `hud_scale`, `minimap_scale`, `minimap_alone`, `draw_distance`, `invert_camera_y`, `invert_eye_view_y`, `smooth_far_textures`, `mod_textures`, `mod_models`, `enlarge_textures`, `vsync`, `fps_cap`, `smooth_motion`, `deflicker`, `voice_volume`, `ambience_volume`, `sound`, `mod_sounds`, `achievement_notices`, the four
 `fast_forward_*`, each refusing a value out of range, and `settings`, which lists every setting
 as the run has it). `--voice` goes through the game's voice override,
 over the save's own as well. A headless run (`--shot`, `--webp`) reads no
 file: the defaults, under its flags.
+
+**Smooth motion.** With `smooth_motion` on each picture has its place on a
+clock of the PS2's fields (`MotionClock`, 16,683,351 ns apart), and the program
+sleeps up to it before it presents. With it off a picture is shown once its
+step is done. The game's speed is the same, and there are no pictures in
+between: The World still has 30 of its own. It waits for no word from the
+desktop, so under Wayland, where a window nobody sees is asked for no
+pictures, the game goes on in a hidden window; with it off it stands still
+until it is seen. A cap under 60 and fast-forward at Max go before it.
 
 **The page.** A section per group of the table (Display, Sound, Controls,
 Keyboard, Gameplay), then the launcher's own: Saves and Updates, kept in

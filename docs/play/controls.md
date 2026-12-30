@@ -145,11 +145,12 @@ line with the one above. The port shows it sharp, as PCSX2 does by default;
 **Settings**, **TV softening** shows it as the console did. The picture's
 other settings (the renderer, render scale, picture shape, HUD size, minimap
 size, draw distance, smooth far textures, textures and models of mods, sharper
-textures, vsync, the frame rate cap), the sound quality and
+textures, vsync, the frame rate cap, smooth motion), the sound quality and
 the sounds of mods are on the Settings page too. The console changes all but the renderer, for the run only:
 `deflicker on`, `render_scale N` (1
 to 8), `picture_shape wide` (or `stretched`, `4:3`), `vsync off`,
-`fps_cap N` (0 for none), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
+`fps_cap N` (0 for none), `smooth_motion on` (pictures on the PS2's even beat
+of 59.94 a second, none added in between yet), `hud_scale N` (0.5 to 1), `minimap_scale N` (0.5
 to 1, a share of the HUD size), `minimap_alone on` (its size is its own and no
 share of the HUD's), `draw_distance N` (1 to 3, only what is drawn: the
 game is the same) and `fullscreen on`; `settings` lists them all as the run

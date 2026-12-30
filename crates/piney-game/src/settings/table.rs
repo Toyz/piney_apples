@@ -643,7 +643,7 @@ pub const TABLE: [Setting; 91] = [
         Switch,
         OFF,
         "Smooth motion",
-        "Pace the window at the game's 59.94 Hz. A lower frame rate cap takes priority. The game still runs at its original speed.",
+        "Show the pictures on an even beat, the PS2's 59.94 a second. It adds none in between yet, so The World still moves at 30. A lower frame rate cap goes before it.",
     )
     .live(),
     Setting::new(
