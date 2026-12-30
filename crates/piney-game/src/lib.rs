@@ -785,11 +785,13 @@ impl App {
     }
 
     /// After a frame of the game: a state kept for the rewind on every
-    /// [`rewind::EVERY`]th, `picture` the frame's.
+    /// [`rewind::EVERY`]th. The quit prompt supplies its own frame.
+    /// In play the latest frame can be borrowed in place.
     fn keep_rewind_state(&mut self, picture: Option<&piney_render::Frame>) {
         if !self.rewind.on || !self.frame_no.is_multiple_of(rewind::EVERY) {
             return;
         }
+        let picture = picture.or_else(|| self.undrawn.latest());
         let mut live = states::Live {
             mode: self.mode.as_mut(),
             pad: &mut self.pad,
@@ -1036,8 +1038,7 @@ impl App {
                     renderer.render(f);
                 });
             }
-            let picture = self.undrawn.latest().cloned();
-            self.keep_rewind_state(picture.as_ref());
+            self.keep_rewind_state(None);
         }
         self.tell_earned();
         self.draw();
