@@ -60,6 +60,7 @@ pub enum Key {
     EnlargeTextures,
     Vsync,
     FpsCap,
+    SmoothMotion,
     Deflicker,
     ScreenX,
     ScreenY,
@@ -460,7 +461,7 @@ const fn pad_button(
 }
 
 /// Every setting, grouped by section.
-pub const TABLE: [Setting; 90] = [
+pub const TABLE: [Setting; 91] = [
     Setting::new(
         Key::Fullscreen,
         "fullscreen",
@@ -634,6 +635,16 @@ pub const TABLE: [Setting; 90] = [
         "The most pictures a second the window shows. It adds none: the game makes 60 a second on the desktop and 30 in The World, as on the PS2.",
     )
     .flags(&[Flag::Takes("--fps-cap", "N")])
+    .live(),
+    Setting::new(
+        Key::SmoothMotion,
+        "smooth_motion",
+        Section::Display,
+        Switch,
+        OFF,
+        "Smooth motion",
+        "Pace the window at the game's 59.94 Hz. A lower frame rate cap takes priority. The game still runs at its original speed.",
+    )
     .live(),
     Setting::new(
         Key::Deflicker,

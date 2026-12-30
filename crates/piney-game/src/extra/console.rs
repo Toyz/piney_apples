@@ -741,6 +741,7 @@ mod tests {
                 "save_state_key",
                 "settings",
                 "smooth_far_textures",
+                "smooth_motion",
                 "sound",
                 "state_button",
                 "state_load",

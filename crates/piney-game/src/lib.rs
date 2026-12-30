@@ -18,7 +18,7 @@ mod session;
 pub mod settings;
 mod sound;
 
-use crate::extra::frame_cap::FrameCap;
+use crate::extra::frame_cap::{FrameCap, MotionClock};
 use crate::extra::texts::{Texts, Translated};
 use crate::extra::{
     catch_up, console, convert, dvd, earned, export, fast, files, fullscreen, lines, logging, models, padlog, quit,
@@ -124,6 +124,7 @@ struct App {
     window_size: (u32, u32),
     /// When the next picture may begin, by the cap.
     next_picture: FrameCap,
+    motion: MotionClock,
     /// Held until the window's device exists.
     assets: Option<Assets>,
     renderer: Option<Box<dyn Renderer>>,
@@ -895,8 +896,7 @@ impl App {
 
     /// Run the game frames that are due (more of them while fast-forward
     /// is on), and draw the newest.
-    fn tick(&mut self) {
-        let now = Instant::now();
+    fn tick(&mut self, now: Instant) {
         let elapsed = now - self.last;
         self.last = now;
         let rate = f64::from(self.mode.frame_rate().max(1));
@@ -1161,7 +1161,13 @@ impl App {
         }
     }
 
-    fn present(&mut self) {
+    fn paced(&self) -> bool {
+        self.screen.smooth_motion
+            && (self.screen.fps_cap == 0 || self.screen.fps_cap >= 60)
+            && !matches!(self.fast_speed(), Some(fast::Speed::Max))
+    }
+
+    fn present(&mut self, slot: Option<Instant>) {
         let speed = self.fast_speed();
         let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win) else { return };
         let frame = match w.surface.get_current_texture() {
@@ -1198,7 +1204,14 @@ impl App {
         let commands =
             w.presenter.present(renderer.as_ref(), &view, w.config.width, w.config.height, crtc, overlay.as_ref());
         renderer.gpu().queue.submit([commands]);
-        w.window.pre_present_notify();
+        if let Some(slot) = slot {
+            let delay = MotionClock::handoff(slot, Instant::now());
+            if !delay.is_zero() {
+                std::thread::sleep(delay);
+            }
+        } else {
+            w.window.pre_present_notify();
+        }
         renderer.gpu().queue.present(frame);
     }
 }
@@ -1233,6 +1246,7 @@ impl ApplicationHandler for App {
         }
         self.mode.set_hud(self.hud());
         self.last = Instant::now();
+        self.motion.next = None;
         window.request_redraw();
     }
 
@@ -1337,11 +1351,19 @@ impl ApplicationHandler for App {
                 MouseScrollDelta::PixelDelta(p) => (p.y / 40.0) as f32,
             }),
             WindowEvent::RedrawRequested => {
-                self.next_picture.begin(self.screen.fps_cap, Instant::now());
+                let now = Instant::now();
+                let slot = if self.paced() {
+                    let Some(slot) = self.motion.begin(now) else { return };
+                    Some(slot)
+                } else {
+                    self.motion.next = None;
+                    self.next_picture.begin(self.screen.fps_cap, now);
+                    None
+                };
                 self.renew_lost_device();
-                self.tick();
+                self.tick(slot.unwrap_or_else(Instant::now));
                 self.hold_pointer();
-                self.present();
+                self.present(slot);
                 if self.exit {
                     event_loop.exit();
                 }
@@ -1362,7 +1384,13 @@ impl ApplicationHandler for App {
 
     /// The next picture: at once, or with `fps_cap` when its time comes.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some(next) = self.next_picture.wait(self.screen.fps_cap, Instant::now()) {
+        let now = Instant::now();
+        let wait = if self.paced() {
+            self.motion.next.filter(|&next| now < next)
+        } else {
+            self.next_picture.wait(self.screen.fps_cap, now)
+        };
+        if let Some(next) = wait {
             event_loop.set_control_flow(ControlFlow::WaitUntil(next));
             return;
         }
@@ -2752,6 +2780,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         settings_path,
         window_size: display.window,
         next_picture: FrameCap::new(Instant::now()),
+        motion: MotionClock::default(),
         assets: Some(assets),
         renderer: None,
         adapter: None,

@@ -29,9 +29,79 @@ impl FrameCap {
     }
 }
 
+/// An absolute grid of presentation times. The game still decides how many
+/// ticks are due from elapsed time, including any skipped slots.
+#[derive(Default)]
+pub struct MotionClock {
+    pub next: Option<Instant>,
+}
+
+impl MotionClock {
+    // Round up so one slot never falls just short of a game vertical blank.
+    const SLOT: Duration = Duration::from_nanos(16_683_351);
+
+    /// Ignore early redraws. A late wake takes the latest slot, without
+    /// accumulating drift or drawing a burst of overdue pictures.
+    pub fn begin(&mut self, now: Instant) -> Option<Instant> {
+        let next = self.next.unwrap_or(now);
+        let late = now.checked_duration_since(next)?;
+        let slot = if late >= Duration::from_secs(1) {
+            now
+        } else {
+            let skipped = late.as_nanos() / Self::SLOT.as_nanos();
+            next + Self::SLOT * skipped as u32
+        };
+        self.next = Some(slot + Self::SLOT);
+        Some(slot)
+    }
+
+    /// The work is already on the GPU. Leave about 2 ms for the OS to
+    /// wake us and present. A late frame goes out immediately.
+    pub fn handoff(slot: Instant, ready: Instant) -> Duration {
+        (slot + Duration::from_micros(14_500)).saturating_duration_since(ready)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn motion_skips_slots_without_shifting_the_grid() {
+        let mut clock = MotionClock::default();
+        let t = Instant::now();
+        let beat = MotionClock::SLOT;
+        assert_eq!(clock.begin(t), Some(t));
+        assert_eq!(clock.begin(t + beat / 2), None);
+        assert_eq!(clock.begin(t + beat * 4 + Duration::from_millis(1)), Some(t + beat * 4));
+        assert_eq!(clock.next, Some(t + beat * 5));
+        let resumed = t + Duration::from_secs(5);
+        assert_eq!(clock.begin(resumed), Some(resumed));
+        assert_eq!(MotionClock::handoff(t, t + beat), Duration::ZERO);
+        assert_eq!(MotionClock::handoff(t, t + Duration::from_millis(4)), Duration::from_micros(10_500));
+    }
+
+    #[test]
+    fn motion_keeps_the_original_tick_rate_through_missed_slots() {
+        use crate::extra::fast::{Due, Pace};
+        for rate in [1, 2] {
+            let start = Instant::now();
+            let mut last = start;
+            let mut clock = MotionClock::default();
+            let mut pace = Pace::default();
+            let mut ticks = 0;
+            for i in 0..=600 {
+                if i % 7 == 3 {
+                    continue;
+                }
+                let slot = clock.begin(start + MotionClock::SLOT * i).unwrap();
+                let Due::Ticks(n) = pace.due(slot - last, f64::from(rate), None, slot) else { unreachable!() };
+                ticks += n;
+                last = slot;
+            }
+            assert_eq!(ticks, 600 / rate);
+        }
+    }
 
     /// The pictures begun in ten seconds, each taking `work`, the wait for
     /// each `late` over.
