@@ -3,12 +3,15 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::{Mutex, Once};
 
 use piney_data::volume::Volume;
 use piney_mods::{Mod, Of, OwnMoves};
 use piney_render::Cmd;
+use piney_rules::{Action, Cx, Hook, HookKind, Manifest, Rule, State};
 
 use super::area15::hold_frame;
+use super::no_cheese as nc;
 use super::party_call::mac_anu_with;
 use super::*;
 use crate::extra::states::{file, tests as st};
@@ -50,11 +53,11 @@ fn ran(s: &mut Session, n: u32) -> Ran {
     ran
 }
 
-/// `s` kept as a state, to be loaded with whatever mods there are.
-fn kept(iso: &Path, s: Session) -> PathBuf {
+/// `s` kept as the state `name`, to be loaded with whatever mods there are.
+fn kept(iso: &Path, s: Session, name: &str) -> PathBuf {
     let mut r = st::Run::new(Box::new(s), None);
     r.frame(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
-    let path = st::state_dir().join("own_moves.state");
+    let path = st::state_dir().join(format!("own_moves_{name}.state"));
     file::save(&path, &r.snapshot(), &file::Here::of(iso).unwrap()).unwrap();
     path
 }
@@ -80,7 +83,7 @@ fn he_runs_as_the_mod_has_it() {
         let mut m = Mod::default();
         m.moves.insert("ctu1body".to_string(), own);
         let modded = Arc::new(crate::moves::with_moves((*plain).clone(), &[m]));
-        let state = kept(&iso, s);
+        let state = kept(&iso, s, "always");
         let of = |archive| ran(loaded(&iso, &state, archive).mode.session().expect("a session"), 90);
         let (his, theirs) = (of(&plain), of(&modded));
         println!("{v:?}: {} frames of his, {} of theirs: {:?}", his.long, theirs.long, theirs.shown);
@@ -94,5 +97,116 @@ fn he_runs_as_the_mod_has_it() {
         file::save(&state, &r.snapshot(), &file::Here::of(&iso).unwrap()).unwrap();
         let back = ran(loaded(&iso, &state, &plain).mode.session().expect("a session"), 41);
         assert_eq!(back.long, his.long, "{v:?}");
+    }
+}
+
+/// Has Kite move as [`SET`] says.
+struct Fencer;
+
+static SET: Mutex<Option<&str>> = Mutex::new(None);
+
+static FENCER: Manifest = Manifest {
+    id: "fencer",
+    name: "Fencer",
+    about: "a test's",
+    on_by_default: false,
+    cheat: false,
+    carries: false,
+    hooks: &[HookKind::ScreenDrawn],
+    settings: &[],
+};
+
+impl Rule for Fencer {
+    fn manifest(&self) -> &'static Manifest {
+        &FENCER
+    }
+
+    fn hook(&self, _: &Cx<'_>, _: &Hook, _: &mut State) -> Vec<Action> {
+        vec![Action::MoveAs { member: 0, set: SET.lock().unwrap().map(String::from) }]
+    }
+}
+
+/// `n` frames of running: at each where he is, and how far into which of his
+/// runs, told by its length.
+fn strides(s: &mut Session, n: u32) -> Vec<([u32; 4], u32, u32)> {
+    let stride = |_| {
+        hold_frame(s, 128, 255, 1);
+        let Stage::Area(w) = &s.stage else { panic!("not in a town: {}", Mode::title(s)) };
+        let kite = w.world().combat().kite_ref().expect("Kite");
+        let ch = &kite.actor.expect("his body").ch;
+        assert_eq!(ch.anim_name(), Some(RUN));
+        (kite.ch.pos, ch.play.time >> 8, ch.body.file.clip(ch.play.anim).frames)
+    };
+    (0..n).map(stride).collect()
+}
+
+/// A rule has him run as a Heavy Axeman from one stride to the next, and as
+/// himself again. He gets as far as ever, and a state kept meanwhile goes on
+/// with the mod and without it.
+#[test]
+fn a_rule_has_him_run_by_a_set() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| piney_rules::register(&Fencer).expect("the toy rule"));
+    for v in [Volume::Inf, Volume::Qua, Volume::InfJp] {
+        *SET.lock().unwrap() = None;
+        let Some(s) = mac_anu_with(v.dir(), &[]) else { continue };
+        let iso = crate::check_image(v.dir());
+        let plain = s.env.archive.clone();
+        let of = Of { file: Some("cha1body".into()), name: "cha1run0".into() };
+        let own = OwnMoves { made: None, of: [("ctu1run0".to_string(), of)].into() };
+        let mut m = Mod::default();
+        m.move_sets.insert("axe".into(), [("ctu1body".to_string(), own)].into());
+        let modded = Arc::new(crate::moves::with_moves((*plain).clone(), &[m]));
+        let state = kept(&iso, s, "set");
+        // Which rules are on is the player's setting and not in the state.
+        let fenced = |archive| {
+            let mut r = loaded(&iso, &state, archive);
+            r.mode.session().expect("a session").console("rule fencer on");
+            r
+        };
+        // The state has him standing, and he takes a while to be on his way.
+        let running = |archive| {
+            let mut r = fenced(archive);
+            let s = r.mode.session().expect("a session");
+            let off = (0..100).position(|_| {
+                hold_frame(s, 128, 255, 1);
+                nc::world(s).combat().member_actor(0).is_some_and(|a| a.ch.anim_name() == Some(RUN))
+            });
+            println!("{v:?}: he runs from frame {off:?} on");
+            assert!(off.is_some(), "{v:?}: he does not run");
+            r
+        };
+        let his = strides(running(&plain).mode.session().expect("a session"), 120);
+        let long = his[60].2;
+
+        let mut r = running(&modded);
+        let s = r.mode.session().expect("a session");
+        let mut all = strides(s, 60);
+        assert!(all == his[..60], "{v:?}: a set nobody asks for changes nothing");
+        *SET.lock().unwrap() = Some("axe");
+        all.extend(strides(s, 30));
+        file::save(&state, &r.snapshot(), &file::Here::of(&iso).unwrap()).unwrap();
+        all.extend(strides(r.mode.session().expect("a session"), 10));
+        *SET.lock().unwrap() = None;
+        all.extend(strides(r.mode.session().expect("a session"), 20));
+        let as_ever = all.iter().zip(&his).all(|(a, b)| a.0 == b.0);
+        assert!(as_ever, "{v:?}: he gets somewhere else");
+        let runs: BTreeSet<u32> = all.iter().map(|a| a.2).collect();
+        println!("{v:?}: runs of {runs:?} frames, his of {long}: {:?}", all.iter().map(|a| a.1).collect::<Vec<_>>());
+        let theirs = *runs.iter().find(|&&n| n != long).expect("another's run");
+        assert!(all[63..100].iter().all(|a| a.2 == theirs) && all[103..].iter().all(|a| a.2 == long));
+        // From one frame to the next he is as far into the stride as he was.
+        for pair in all.windows(2).filter(|w| w[0].2 != w[1].2) {
+            let part = |(_, at, of): ([u32; 4], u32, u32)| at as f32 / (of - 1) as f32;
+            let on = (part(pair[1]) - part(pair[0])).rem_euclid(1.0);
+            assert!(on < 3.0 / theirs.min(long) as f32, "{v:?}: from {:?} to {:?}", pair[0], pair[1]);
+        }
+
+        *SET.lock().unwrap() = Some("axe");
+        let on = strides(fenced(&modded).mode.session().expect("a session"), 10);
+        assert!(on == all[90..100], "{v:?}: another way on from the state");
+        let without = strides(fenced(&plain).mode.session().expect("a session"), 10);
+        assert!(without.iter().all(|a| a.2 == long), "{v:?}: {without:?}");
+        *SET.lock().unwrap() = None;
     }
 }

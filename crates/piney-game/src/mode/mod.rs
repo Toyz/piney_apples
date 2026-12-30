@@ -323,6 +323,9 @@ pub trait Mode {
     }
 
     /// An uninterrupted field scene eligible for render-only extra poses.
+    fn gate_scene(&self) -> Option<crate::deck::Scene> {
+        None
+    }
     fn motion_scene(&self) -> Option<crate::deck::Scene> {
         self.motion_context().ok()
     }

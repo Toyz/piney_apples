@@ -34,11 +34,15 @@ pub(crate) struct Counts {
     pub spell_steps: usize,
     pub starts: usize,
     pub cursor: [usize; 3],
+    pub hud: [[usize; 3]; 5],
+    pub chat: [usize; 6],
+    pub flares: [usize; 3],
     pub ambiguous: usize,
     pub micros: u64,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
+    Flare,
     Smoke,
     Cloud([u32; 4]),
     Mist,
@@ -62,6 +66,7 @@ impl Id {
             },
             self.number,
             match self.kind {
+                Kind::Flare => 3,
                 Kind::Cloud(_) => 1,
                 Kind::Mist => 2,
                 _ => 0,
@@ -123,6 +128,9 @@ fn weather(number: usize, kind: Kind, generator: u32, layer: i16, prim: &Prim) {
             c.samples.push(Stamp { id, layer, file: 0, chunk: 0, prim: prim.clone() });
         }
     });
+}
+pub fn flare(slot: usize, s: &piney_world::sprite::EffSprite, p: &Prim) {
+    weather(slot, Kind::Flare, u32::from(s.pattern), s.layer, p);
 }
 pub fn cloud(slot: usize, s: &piney_world::sprite::EffSprite, p: &Prim) {
     weather(slot, Kind::Cloud(s.pos), u32::from(s.pattern), s.layer, p);
@@ -306,7 +314,7 @@ impl Frames {
         next.samples.clear();
         next.counts = Counts::default();
         CAP.set(Some(next));
-        let ((frame, cursor), bubbles) = piney_fieldui::bubble_sample::capture(|| {
+        let ((frame, cursor), bubbles, reasons) = piney_fieldui::bubble_sample::capture(|| {
             cursor_sample::capture(|| piney_world::deck_probe::with_masks(mask, step))
         });
         self.old = std::mem::replace(&mut self.new, CAP.take().unwrap_or_default());
@@ -323,6 +331,9 @@ impl Frames {
         self.new.counts.trail[0] = next.difference(&prev).count();
         self.new.counts.trail[1] = prev.difference(&next).count();
         self.new.cursor = cursor;
+        self.new.counts.chat[..4].copy_from_slice(&reasons);
+        self.new.counts.chat[4] = bubbles.iter().filter(|b| b.pieces.len() == 7).count();
+        self.new.counts.chat[5] = bubbles.iter().filter(|b| b.upload.is_some()).count();
         self.new.bubbles = bubbles;
         for (key, value) in &self.new.sources {
             if let (Some((a, x)), Some(Some((b, y)))) = (value, self.old.sources.get(key)) {
@@ -360,16 +371,21 @@ impl Frames {
     pub fn sample_prism(&self, frame: &mut Frame, mode: Pivot, ripple: bool, prism: bool) -> Counts {
         self.sample_ember(frame, mode, ripple, prism, false)
     }
+    #[cfg(test)]
     pub fn sample_ember(&self, frame: &mut Frame, mode: Pivot, ripple: bool, prism: bool, ember: bool) -> Counts {
+        self.beacon(frame, mode, ripple, super::prism::Options { smooth: prism, ember, ..Default::default() })
+    }
+    pub fn beacon(&self, frame: &mut Frame, mode: Pivot, ripple: bool, opt: super::prism::Options) -> Counts {
+        let (prism, ember) = (opt.smooth, opt.ember);
         let mut c = self.new.counts;
         if !self.has_samples() {
             return c;
         }
         let start = std::time::Instant::now();
         let show = mode == Pivot::Show;
-        c.bubble = super::prism::bubbles(frame, &self.old.bubbles, &self.new.bubbles, show && prism);
-        // Keep the overhead HUD as a measured control in Anchor 1.
-        cursor(frame, &self.old.cursor, &self.new.cursor, false, &mut c);
+        c.bubble =
+            super::prism::bubbles(frame, &self.old.bubbles, &self.new.bubbles, show && prism && !opt.bubbles_off);
+        cursor(frame, &self.old.cursor, &self.new.cursor, show && opt.hud, &mut c);
         // Only index commands once. Reject repeated origins conservatively.
         if !self.new.samples.is_empty() {
             let mut index = HashMap::new();
@@ -390,6 +406,7 @@ impl Frames {
             }
             for b in &self.new.samples {
                 let stats = match b.id.kind {
+                    Kind::Flare => &mut c.flares,
                     Kind::Smoke => &mut c.smoke,
                     Kind::Cloud(_) => &mut c.cloud,
                     Kind::Mist => &mut c.mist,
@@ -428,6 +445,9 @@ impl Frames {
                         usize::from(a.prim.verts.iter().zip(&b.prim.verts).any(|(x, y)| x.x != y.x || x.y != y.y));
                     c.trail[3] +=
                         usize::from(a.prim.verts.iter().zip(&b.prim.verts).any(|(x, y)| x.rgba.0[3] != y.rgba.0[3]));
+                }
+                if b.id.kind == Kind::Flare && !opt.field {
+                    continue;
                 }
                 if !ember && matches!(b.id.kind, Kind::Smoke | Kind::Cloud(_) | Kind::Mist) {
                     continue;
@@ -486,12 +506,12 @@ fn compatible(a: &Prim, b: &Prim) -> bool {
 // widescreen margin are already included. The pulsing diamond rotates
 // around its centre. The health bar's left side does not move with HP.
 fn point(g: &Group) -> Option<(f32, f32)> {
-    if g.kind == cursor_sample::Kind::Cursor {
+    if matches!(g.kind, cursor_sample::Kind::Cursor | cursor_sample::Kind::Attack) {
         let v = &g.pieces.last()?.verts;
-        if v.len() != 4 {
+        if v.len() != 4 && v.len() != 2 {
             return None;
         }
-        Some((v[0].x.midpoint(v[3].x), v[0].y.midpoint(v[3].y)))
+        Some((v[0].x.midpoint(v.last()?.x), v[0].y.midpoint(v.last()?.y)))
     } else {
         let v = g.pieces.first()?.verts.first()?;
         Some((v.x, v.y))
@@ -500,6 +520,15 @@ fn point(g: &Group) -> Option<(f32, f32)> {
 fn cursor(frame: &mut Frame, old: &[Group], new: &[Group], show: bool, c: &mut Counts) {
     let mut moves = Vec::new();
     for next in new {
+        use cursor_sample::Kind as Hud;
+        let bucket = match next.kind {
+            Hud::Cursor => 0,
+            Hud::Attack => 1,
+            Hud::Health => 2,
+            Hud::Broken => 3,
+            Hud::Protect(_) => 4,
+        };
+        c.hud[bucket][0] += 1;
         c.cursor[0] += 1;
         let same = |a: &&Group| a.kind == next.kind && a.id == next.id;
         let mut past = old.iter().filter(same);
@@ -521,25 +550,53 @@ fn cursor(frame: &mut Frame, old: &[Group], new: &[Group], show: bool, c: &mut C
         if groups.next().is_some() {
             continue;
         }
-        moves.push((i, i + n, (u - x) * 0.5, (v - y) * 0.5));
+        // HP geometry always uses the actual remaining health. For the
+        // pulsing reticle, also follow corners, scale and alpha. Do not
+        // connect the end of one pulse to a new expansion.
+        let pulse = matches!(next.kind, Hud::Cursor | Hud::Attack);
+        let shape = next.kind != Hud::Health
+            && prev.pieces.len() == n
+            && prev.pieces.iter().zip(&next.pieces).all(|(a, b)| {
+                a.kind == b.kind
+                    && a.verts.len() == b.verts.len()
+                    && a.verts.iter().zip(&b.verts).all(|(p, q)| {
+                        p.u == q.u
+                            && p.v == q.v
+                            && ((p.x - q.x) - (u - x)).abs() <= 24.
+                            && ((p.y - q.y) - (v - y)).abs() <= 24.
+                            && (!pulse || p.rgba.0[3].abs_diff(q.rgba.0[3]) <= 40)
+                    })
+            });
+        moves.push((i, i + n, (u - x) * 0.5, (v - y) * 0.5, bucket, prev, next, shape));
     }
-    for &(i, end, dx, dy) in &moves {
+    for &(i, end, dx, dy, bucket, prev, next, shape) in &moves {
         if moves.iter().filter(|&&(j, k, ..)| j < end && k > i).count() != 1 {
             continue;
         }
         c.cursor[1] += 1;
-        if !show || (dx == 0. && dy == 0.) {
+        c.hud[bucket][1] += 1;
+        if !show {
             continue;
         }
-        for cmd in &mut frame.cmds[i..end] {
+        let mut changed = false;
+        for (j, cmd) in frame.cmds[i..end].iter_mut().enumerate() {
             if let Cmd::Prim(p) = cmd {
-                for vert in &mut p.verts {
-                    vert.x += dx;
-                    vert.y += dy;
+                for (k, vert) in p.verts.iter_mut().enumerate() {
+                    if shape {
+                        let a = &prev.pieces[j].verts[k];
+                        vert.x = vert.x.midpoint(a.x);
+                        vert.y = vert.y.midpoint(a.y);
+                        vert.rgba.0[3] = vert.rgba.0[3].midpoint(a.rgba.0[3]);
+                    } else {
+                        vert.x += dx;
+                        vert.y += dy;
+                    }
                 }
+                changed |= *p != next.pieces[j];
             }
         }
-        c.cursor[2] += 1;
+        c.cursor[2] += usize::from(changed);
+        c.hud[bucket][2] += usize::from(changed);
     }
 }
 
@@ -677,6 +734,34 @@ mod tests {
         assert_eq!(h.sample_prism(&mut f, Pivot::Show, true, true).pickup, [1, 1, 1]);
         assert_eq!(first(&f, 0).x, 15.);
         assert_eq!(first(&f, 0).rgba.0[3], 60);
+    }
+    #[test]
+    fn attack_sprite_and_protect_follow_one_target_only() {
+        use cursor_sample::Kind as Hud;
+        for kind in [Hud::Attack, Hud::Cursor, Hud::Broken, Hud::Protect(2)] {
+            let group = |id, x, alpha| {
+                let mut p = quad(x, alpha);
+                for v in &mut p.verts {
+                    v.u = 0.;
+                }
+                if kind != Hud::Cursor {
+                    p.verts.truncate(2);
+                    p.kind = piney_render::PrimKind::Sprite;
+                }
+                Group { id, kind, pieces: vec![p] }
+            };
+            let b = group(7, 20., 80);
+            let mut f = Frame::new();
+            f.cmds.push(Cmd::Prim(b.pieces[0].clone()));
+            let mut c = Counts::default();
+            cursor(&mut f, &[group(8, 12., 60)], std::slice::from_ref(&b), true, &mut c);
+            assert_eq!(first(&f, 0).x, 20.);
+            cursor(&mut f, &[group(7, 12., 60)], std::slice::from_ref(&b), false, &mut c);
+            assert_eq!(first(&f, 0).x, 20.);
+            cursor(&mut f, &[group(7, 12., 60)], &[b], true, &mut c);
+            assert_eq!(first(&f, 0).x, 16.);
+            assert_eq!(first(&f, 0).rgba.0[3], 70);
+        }
     }
     #[test]
     fn bar_moves_as_a_unit_even_when_hp_changes() {

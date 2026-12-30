@@ -26,7 +26,7 @@ const LANTERN: &str = "area.words.lantern";
 /// The weapon in Kite's hand, in his record.
 const WEAPON: usize = 0xd0;
 
-const OWN: &str = r#"
+pub(super) const OWN: &str = r#"
 [battle.item_r.cold-drink]
 like = 0
 name = "Cold Drink"
@@ -62,7 +62,7 @@ name = "Another"
 "#;
 
 /// The mods with these tables in use for every disc, and the example's word.
-fn with(own: &[&str], word: bool) {
+pub(super) fn with(own: &[&str], word: bool) {
     let dir = std::env::temp_dir().join(format!("piney-named-{}", std::process::id()));
     for (n, tables) in own.iter().enumerate() {
         let to = dir.join(format!("mod-{n}"));

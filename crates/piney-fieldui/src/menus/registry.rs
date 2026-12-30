@@ -5,7 +5,7 @@
 //! wallpaper 56, BGM 51 and movies 90-96 and goes. Its page is
 //! [`item_list_menu_disp`] (0x0058edc0). Steps in docs/engine/field-ui.md.
 
-use piney_data::save::{by_id, offset};
+use piney_data::save::{by_id, is_a_mods, offset};
 use piney_data::tables::{fieldui, registry, sjis::encode, world};
 use piney_data::volume::Revision;
 use piney_desktop::draw::kanji::dec2sjis;
@@ -103,32 +103,30 @@ fn entries(x: &Ctx, at: usize, n: usize) -> Vec<(i32, i32)> {
     (0..n).map(|k| (i32::from(s.u8(at + 4 * k + 2) as i8), i32::from(s.i16(at + 4 * k)))).collect()
 }
 
-/// Whether item `id` of `cat` is listed and not registered. Not the game's:
-/// what a mod has added past the list's ids is not on it.
-fn is_new(x: &Ctx, cat: i32, id: i32) -> bool {
-    Shelf::of(cat).is_some_and(|s| id < s.ids) && !left_out(cat, id) && !x.save.save.registered(cat, id)
-}
-
 /// Item `id` of `cat` registered if it is listed and new; counted in `n`.
 fn take(x: &mut Ctx, cat: i32, id: i32, n: &mut i32) {
-    if is_new(x, cat, id) {
+    if !left_out(cat, id) && !x.save.save.registered(cat, id) {
         *n += 1;
         x.save.save.register(cat, id);
     }
 }
 
 /// `0x0058f930`: `cat`'s items in the bag and at Elf's Haven registered,
-/// then its registered and listed totals counted.
+/// then its registered and listed totals counted. Not the game's: what is a
+/// mod's has no place in the registry.
 fn count(x: &mut Ctx, cat: i32, c: &mut Counts) {
     let Some(shelf) = Shelf::of(cat).filter(|s| s.ids > 0) else { return };
-    let bag = entries(x, by_id::item_list(0), 40);
-    let haven: Vec<(i32, i32)> = storage::kept(x).iter().map(|it| (it.cat.into(), it.id.into())).collect();
+    let volume = x.texts.volume;
+    let own = |&(cat, id): &(i32, i32)| !is_a_mods(volume, cat, id);
+    let bag: Vec<(i32, i32)> = entries(x, by_id::item_list(0), 40).into_iter().filter(own).collect();
+    let haven = storage::kept(x).into_iter().map(|it| (it.cat.into(), it.id.into()));
+    let haven: Vec<(i32, i32)> = haven.filter(own).collect();
     let imp = |x: &Ctx, k: usize| x.save.save.u8(offset::IMP_ITEM_LIST + k) as i8;
     match cat {
         -2 => {
             for (list, n) in [(&bag, &mut c.bag), (&haven, &mut c.haven)] {
                 for &(ic, id) in list {
-                    if ic == 10 && (0..24).contains(&id) {
+                    if ic == 10 && id >= 0 {
                         take(x, cat, id, n);
                     }
                     if ic == 13 && id >= 0 {
@@ -362,7 +360,7 @@ pub fn item_list_menu(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
             let worn = [(0, 0xd0), (6, 0xc8), (7, 0xca), (8, 0xcc), (9, 0xce)];
             for (cat, at) in worn {
                 let id = i32::from(x.save.save.i16(p + at));
-                if is_new(x, cat, id) {
+                if !is_a_mods(x.texts.volume, cat, id) && !left_out(cat, id) && !x.save.save.registered(cat, id) {
                     c.bag += 1;
                     c.registered += 1;
                     x.save.save.register(cat, id);

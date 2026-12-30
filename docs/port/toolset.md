@@ -3,7 +3,7 @@ title: The toolset
 status: partial
 volumes: all
 covers: piney-apples --toolset (crates/piney-launcher/src/toolset.rs and toolset/world.rs), piney-game --stage (piney_game::stage: Ask, Move, Held, Told, Under, Here, answer), Session (fly_by, look_at, flies, here, under), piney_world::eye (through, met, upright), piney_world::world::stood (Stood, Pointed, World::stood, pointed_at)
-worklog: 870, 873
+worklog: 870, 873, 879
 ---
 
 # The toolset
@@ -55,7 +55,11 @@ four tabs:
 - **Go** has the Root Towns, and closes the eye behind Kite. **Read the scripts again** is
   `mods reload`; **Start anew** ends the world and begins another, which a changed model needs.
 - **Console** takes any line of the console: `gate Hidden Forbidden Holy Ground` goes to an
-  area, `rule my-mod off` ends a mod, `help` lists the rest.
+  area, `rule my-mod off` ends a mod. The keys go to its line as the tab is opened, and to the
+  eye again after a click in the picture. Under it is every command there is; as one is typed
+  those are left that it can still become, and the last one says all there is to know of it. A
+  click on a command says it, or types it where something has to follow. Tab completes it, Up
+  and Down go through the lines said before, and `help` clears the answers away.
 
 ## How it is done
 

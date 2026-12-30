@@ -80,6 +80,10 @@ impl ModelInfo {
     }
 }
 
+/// One of the sets of movements of a [`SceneFile`]; the default is its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MoveSet(usize);
+
 /// One CCSF file with what the desktop draws from it: disc data, held as
 /// a [`Keyed`] by its archive and stem ("" for [`SceneFile::empty`]).
 pub struct SceneFile {
@@ -89,7 +93,12 @@ pub struct SceneFile {
     origin: Origin,
     pub ccs: Ccs,
     pub scene: Scene,
+    /// The file's own, and behind them all of them again for each of `sets`.
     pub anims: Vec<Animation>,
+    /// How many are its own.
+    own: usize,
+    /// A mod's sets of movements for it, by their names (docs/port/moves.md).
+    sets: Vec<String>,
     anim_by_name: HashMap<String, usize>,
     /// Obj object -> its MDL_ object.
     pub obj_model: HashMap<u32, u32>,
@@ -125,12 +134,21 @@ impl SceneFile {
     fn parse(archive: &Archive, stem: &str) -> Result<Self> {
         let ccs = Ccs::parse(archive.inflate_named(stem)?)?;
         let scene = Scene::read(&ccs)?;
-        let anims = Animation::all(&ccs, &scene)?;
+        let mut anims = Animation::all(&ccs, &scene)?;
+        let own = anims.len();
         let anim_by_name = anims
             .iter()
             .enumerate()
             .filter_map(|(i, a)| ccs.object_name(a.object).map(|n| (n.to_string(), i)))
             .collect();
+        let mut sets = Vec::new();
+        for (name, file) in archive.sets(stem, &ccs.data) {
+            let again = Ccs::parse(file).and_then(|c| Animation::all(&c, &Scene::read(&c)?));
+            if let Some(again) = again.ok().filter(|again| again.len() == own) {
+                anims.extend(again);
+                sets.push(name);
+            }
+        }
         let mut obj_model = HashMap::new();
         for (&m, &o) in &scene.model_owner {
             // A model can be a shadow; the Obj's own model is the one named
@@ -167,7 +185,19 @@ impl SceneFile {
             models.insert(m.object, ModelInfo { mtype: m.mtype, blend_type: (m.flag & 3) as u8, mmats, vertex_box });
         }
         let origin = archive.origin().clone();
-        Ok(SceneFile { stem: stem.to_string(), origin, ccs, scene, anims, anim_by_name, obj_model, models, shadows })
+        Ok(SceneFile {
+            stem: stem.to_string(),
+            origin,
+            ccs,
+            scene,
+            anims,
+            own,
+            sets,
+            anim_by_name,
+            obj_model,
+            models,
+            shadows,
+        })
     }
 
     /// A file with nothing in it: the stream of a map that loads none
@@ -187,6 +217,8 @@ impl SceneFile {
             ccs,
             scene: Scene::default(),
             anims,
+            own: 0,
+            sets: Vec::new(),
             anim_by_name,
             obj_model,
             models,
@@ -197,6 +229,23 @@ impl SceneFile {
     /// `ccStream::GetChunkAdrsF(name)` for an Anime chunk.
     pub fn anim(&self, name: &str) -> Option<usize> {
         self.anim_by_name.get(name).copied()
+    }
+
+    /// The set of movements `name`; none by that name is None.
+    pub fn set(&self, name: &str) -> Option<MoveSet> {
+        self.sets.iter().position(|s| s == name).map(|k| MoveSet(k + 1))
+    }
+
+    /// The movement that goes in the place of `anim` in `set`, whichever set
+    /// that is of.
+    pub fn in_set(&self, set: MoveSet, anim: usize) -> usize {
+        anim % self.own.max(1) + set.0 * self.own
+    }
+
+    /// The movement `anim`. One of a set that is not there now, in a state kept
+    /// while it was, is the file's own.
+    pub fn clip(&self, anim: usize) -> &Animation {
+        self.anims.get(anim).unwrap_or_else(|| &self.anims[self.in_set(MoveSet::default(), anim)])
     }
 
     /// The model `ccObj::Draw` draws for the Obj `obj`: its chunk's, when

@@ -50,6 +50,7 @@ use crate::sound::Audio;
 
 pub use extra::stage;
 pub use launcher::{BUILD, version};
+pub use session::{Command, commands};
 
 /// A disc as the game opens it: its data files, never its boot executable
 /// ([`Iso::without_executable`]).
@@ -1213,7 +1214,11 @@ impl App {
             deck::Output::Repeat
         };
         if self.deck.rate == Some(deck::Rate::Smooth) && !self.deck.exact && steps > 0 {
-            let scene = if regular && submitted { self.mode.motion_scene() } else { None };
+            let scene = if regular && submitted {
+                self.mode.motion_scene().or_else(|| if self.deck.prism.gate { self.mode.gate_scene() } else { None })
+            } else {
+                None
+            };
             let continuous = steps == 1 && self.deck.missed == 0;
             let camera = if self.deck.camera && scene.is_some() {
                 self.deck.display_screen.or_else(|| self.mode.motion_camera())
@@ -1233,6 +1238,7 @@ impl App {
             self.deck.history.3.retry.partial_mode = self.deck.partial_mode;
             let mut result = self.deck.history.advance(scene, continuous, self.undrawn.pair(), camera, target);
             if self.deck.shadows
+                && !scene.is_some_and(|s| s[0] < 0)
                 && let Ok((mid, ..)) = &mut result
                 && let Some((old, _)) = self.undrawn.pair()
             {
@@ -2367,6 +2373,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             "--deck-models" => deck.models = true,
             "--deck-town" => deck.town = true,
             "--deck-journal" => journal.enabled = true,
+            "--deck-hud" => deck.prism.hud = true,
+            "--deck-gate" => deck.prism.gate = true,
+            "--deck-field-fx" => deck.prism.field = true,
+            "--deck-no-bubbles" => deck.prism.bubbles_off = true,
             "--deck-owners" => deck.prism.owners = true,
             "--deck-ember" => deck.prism.ember = true,
             "--deck-prism" => deck.prism.smooth = true,
@@ -2486,7 +2496,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!("--deck-models: recover nearby animated models in world space");
                 println!("--deck-town: extend Return to cleared town contacts");
                 println!(
-                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  History with Start + Select, L3 + Up or F4\n--deck-ember  Interpolate smoke, clouds and drifting masks\n--deck-owners  Require matching shadow owners\n--deck-prism  Smooth bubble groups and pickup particles\n--deck-water-time  Half-step canal coordinates\n--deck-water-fine  Sample the canal image at 512x512\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  History with Start + Select, L3 + Up or F4\n--deck-hud  Smooth actor-linked targeting and combat marks\n--deck-gate  Sample the Chaos Gate on stable gate pages\n--deck-field-fx  Smooth field fades and lens flares\n--deck-no-bubbles  Keep original NPC speech motion\n--deck-ember  Interpolate smoke, clouds and drifting masks\n--deck-owners  Require matching shadow owners\n--deck-prism  Smooth bubble groups and pickup particles\n--deck-water-time  Half-step canal coordinates\n--deck-water-fine  Sample the canal image at 512x512\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
                 );
                 println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
                 println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");

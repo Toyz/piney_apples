@@ -1,0 +1,40 @@
+Piney Deck • Beacon 1 • US Infection • Linux x86-64
+December 29, 2026
+
+Extract PineyDeck-Beacon60-Linux.tar.gz into a fresh directory.
+If you downloaded the GitHub branch ZIP, extract that first, then run
+    bash Unpack-Beacon.sh
+
+Open PineyDeckBeacon in Dolphin. Right-click inside, open a terminal and run
+
+    bash PlayBeacon.sh Wide
+
+Keep your game data and test cards in place. The first run may take a few
+minutes to prepare data. It copies an earlier test card, preferring Ember.
+All three launchers share the new Beacon copy. Earlier cards stay separate.
+
+One short run
+  1. Circle the three NPCs, facing them. If you expect speech but see none,
+     pause there for five seconds. Pan across the water.
+  2. At the Chaos Gate, leave Warp History highlighted through two bursts
+     of gold rings. Then move the menu selection.
+  3. In the field, pause near a flickering fixture. Turn slowly. Approach
+     and retreat from one distant object. In combat change targets, attack
+     and watch Protect Break, health bars and shadows.
+
+Double-tap fast-forward just AFTER a problem and resume normal speed.
+Quit normally within 15 minutes of entering play. Send the new ZIP next to
+PlayBeacon.sh and a few words per marker in order. If needed zip only that
+run's results folder. Keep private logs, saves and game data local.
+
+Optional comparisons
+    bash PlayBeacon.sh Wide StockBubbles   Only disable bubble smoothing
+    bash PlayControl.sh Wide               Disable new HUD, gate and field changes
+    bash PlayBeacon.sh Wide Shadows1x      Original shadow buffer size
+    bash PlayBeacon.sh Wide NoLog          Skip performance recording
+    bash PlayVanilla.sh                    No Deck motion, journal or logging flags
+
+Enhanced and Control use FineShadows (2x) and both Prism water changes.
+Omit Wide for 4:3. Start + Select opens history. Release both, then B closes.
+Remove any Escape mapping on that combination. F4 or L3 + D-pad Up also work.
+See README.md for overrides and known limits.

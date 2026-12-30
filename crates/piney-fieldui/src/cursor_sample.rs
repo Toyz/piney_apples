@@ -7,6 +7,7 @@ use std::cell::RefCell;
 #[derive(PartialEq, Eq, Clone, Copy)]
 pub enum Kind {
     Cursor,
+    Attack,
     Health,
     Broken,
     Protect(u8),
@@ -14,7 +15,7 @@ pub enum Kind {
 impl Kind {
     fn obj(self) -> Obj {
         match self {
-            Self::Cursor => Obj::TargetCursol,
+            Self::Cursor | Self::Attack => Obj::TargetCursol,
             Self::Health => Obj::EneLife,
             _ => Obj::MenuProtect,
         }
@@ -59,7 +60,7 @@ pub(crate) fn packets(obj: Obj, count: usize, p: &[Prim]) {
     SAMPLE.with_borrow_mut(|s| {
         if let Some(s) = s {
             for &(kind, id, start, end) in &s.ranges {
-                if kind.obj() != obj || (kind == Kind::Cursor && count != 5) {
+                if kind.obj() != obj || (matches!(kind, Kind::Cursor | Kind::Attack) && end - start != 5) {
                     continue;
                 }
                 if let Some(pieces) = p.get(start..end) {

@@ -135,6 +135,9 @@ impl ChatMsg {
     pub fn disp(&mut self, still: bool, at: &[ChatAt], player: Option<u32>, draws: &mut Vec<Draw>) {
         let mut shown = 0u8;
         for (i, s) in self.slots.iter_mut().enumerate() {
+            if s.cf == 1 && !still {
+                crate::bubble_sample::reason(0);
+            }
             if s.cf > 0 && !still {
                 s.cf -= 1;
             }
@@ -142,10 +145,15 @@ impl ChatMsg {
                 continue;
             }
             let Some(a) = at.iter().find(|a| a.who == s.who).filter(|a| a.listed) else {
+                crate::bubble_sample::reason(1);
                 s.cf = 0;
                 continue;
             };
-            let Some((x, y)) = a.at else { continue };
+            let Some((x, y)) = a.at else {
+                crate::bubble_sample::reason(2);
+                continue;
+            };
+            crate::bubble_sample::reason(3);
             s.scope[0] = x - i32::from(s.cn) / 3;
             s.scope[1] = y - 16;
             s.scope[2] = i32::from(s.cn);

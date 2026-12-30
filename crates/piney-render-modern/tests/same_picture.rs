@@ -214,3 +214,63 @@ fn a_kept_picture_comes_back() {
         }
     }
 }
+
+/// Run once per PINEY_SHADOW_SCALE value. The same world locations should stay covered at each resolution.
+#[test]
+fn shadows_darken_where_a_volume_meets_the_floor() {
+    use piney_render::{ShadowGroup, ShadowPass, ShadowTri};
+    let Some(both) = both() else { return };
+    let pixel = |rgba: &[u8], width: u32, x: u32, y: u32| -> [u8; 4] {
+        let i = ((y * width + x) * 4) as usize;
+        rgba[i..i + 4].try_into().unwrap()
+    };
+    for mut gs in both {
+        let mut frame = Frame::new();
+        let depth = piney_render::Depth { test: ZTest::Always, write: true };
+        let opaque = DrawState { blend: None, depth, ..DrawState::sprite(Blend::MIX, None) };
+        let v = |x, y| Vertex { x, y, z: 1000, rgba: Rgba::new(0x80, 0x80, 0x80, 0x80), ..Default::default() };
+        frame.cmds.push(Cmd::Prim(Prim {
+            kind: PrimKind::Sprite,
+            gouraud: false,
+            state: opaque,
+            verts: vec![v(0.0, 0.0), v(512.0, 448.0)],
+        }));
+        // Buffer pixels are 2 x 1.75 frame pixels.
+        let quad = |x0: f32, y0: f32, x1: f32, y1: f32, z: u32, add: bool| {
+            let [x0, y0, x1, y1] = [x0, y0, x1, y1].map(|v| (v * 16.0) as i32);
+            let tri = |xy| ShadowTri { xy, z: [z; 3], add };
+            [tri([[x0, y0], [x1, y0], [x1, y1]]), tri([[x0, y0], [x1, y1], [x0, y1]])]
+        };
+        let volume = [
+            quad(20.0, 20.0, 60.0, 60.0, 2000, true),
+            quad(20.0, 20.0, 40.0, 60.0, 500, false),
+            quad(40.0, 20.0, 60.0, 60.0, 1500, false),
+        ]
+        .concat();
+        let other = quad(100.0, 100.0, 140.0, 140.0, 2000, true).to_vec();
+        frame.cmds.push(Cmd::Shadow(Box::new(ShadowPass {
+            width: 256,
+            height: 256,
+            rect: [0.0, 0.0, 512.0, 448.0],
+            darkness: 0x30,
+            taps: vec![[0.0, 0.0]],
+            groups: vec![
+                ShadowGroup { alpha: 0x80, tris: volume },
+                ShadowGroup { alpha: 0x40, tris: other.clone() },
+                ShadowGroup { alpha: 0x80, tris: other },
+            ],
+        })));
+        gs.render(&frame);
+        let (w, _) = gs.target_size();
+        let rgba = gs.read_back();
+        // Buffer (30, 40) is frame (60, 70); (50, 40) is (100, 70).
+        let left = pixel(&rgba, w, 60, 70);
+        assert!((0x4f..=0x51).contains(&left[0]), "{left:x?}");
+        assert_eq!(pixel(&rgba, w, 100, 70)[0], 0x80);
+        assert_eq!(pixel(&rgba, w, 400, 400)[0], 0x80);
+        // Of the two groups over (120, 120), the earlier's 0x40:
+        // 0x80 - 0x80 * (0x40 * 0x30 / 0x80) / 0x80.
+        let both = pixel(&rgba, w, 240, 210);
+        assert!((0x67..=0x69).contains(&both[0]), "{both:x?}");
+    }
+}

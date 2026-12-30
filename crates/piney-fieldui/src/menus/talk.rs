@@ -21,7 +21,7 @@ use crate::menus::about_some;
 use crate::menus::system::{extract_menu, item_rows, push_msg_requests};
 use crate::menus::under;
 use crate::menus::{equip, merchant};
-use crate::room;
+use crate::room::{self, GAMES, Room};
 use crate::spr::{make_num, slot_rows};
 use crate::talk::{self, MenuTail, TalkReq, Then};
 use crate::window::SelectBox;
@@ -566,7 +566,7 @@ fn add_spc_item_sub(x: &mut Ctx, sid: i32, cat: i32, id: i32, num: i32, story: b
     let s1 = price_of(x, cat, id);
     let mut num = num;
     let n = bitem::get_item_num(&x.save.save, sid, cat, id);
-    let left = if story { room::GAMES - n } else { room::room_for(x, sid, cat, id).left.max(0) };
+    let left = if story { GAMES - n } else { room::room_for(x, sid, cat, id).left.max(0) };
     let over = num - left;
     if over > 0 {
         if town {
@@ -1075,11 +1075,14 @@ fn asked(m: &mut MenuCtrl, x: &mut Ctx) -> Flow {
     Flow::Done
 }
 
-/// How many of `it` the member given to may be given: a book is read at once
-/// and carried by nobody.
+/// How many of `it` a rule lets the member given to be given. The game itself
+/// takes any number: what is past its 99 is sold for them. A book is read at
+/// once and carried by nobody.
 fn member_room(m: &MenuCtrl, x: &Ctx, it: Item) -> i32 {
-    let (cat, id) = (i32::from(it.cat), i32::from(it.id));
-    if cat == 12 { i32::MAX } else { room::room_for(x, recipient(m, x).1, cat, id).left }
+    let (sid, cat, id) = (recipient(m, x).1, i32::from(it.cat), i32::from(it.id));
+    let games = Room { left: GAMES - bitem::get_item_num(&x.save.save, sid, cat, id), most: GAMES };
+    let room = room::room_for(x, sid, cat, id);
+    if cat == 12 || room == games { i32::MAX } else { room.left }
 }
 
 /// The member given to (`cmndTargetPrev`) and its id.

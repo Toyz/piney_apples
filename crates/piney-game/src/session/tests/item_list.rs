@@ -134,6 +134,28 @@ fn item_list(s: &mut Session, pad: &mut Pad, done: impl Fn(&Session) -> bool) {
     panic!("Item List did not get there: menu {:?}", menu(s));
 }
 
+/// A mod's drink comes after the game's 24, where the list has the first of the
+/// tools, of which none is held here.
+#[test]
+#[ignore = "a run of its own: a_drink_of_a_mods_is_not_on_the_list"]
+fn with_a_mods_drink() {
+    named_rows::with(&[named_rows::OWN], false);
+    let Some(mut s) = dun_loireag(&[(10, 5), (10, 24)], false, &[]) else { return };
+    let save = &mut super::town06::area_mut(&mut s).world_mut().state_mut().save;
+    (0..3).for_each(|id| bag::del_item(save, 0, 13, id, 99));
+    let mut pad = Pad::default();
+    assert!(speak_to_event_npc(&mut s, &mut pad), "the Event NPC's list did not open");
+    item_list(&mut s, &mut pad, |s| menu(s) == (MENU_ITEMS, 2, 41));
+    let save = &world(&s).world().state().save;
+    assert_eq!(bag::get_item_num(save, 0, 10, 24), 1, "it is in the bag");
+    assert_eq!([5, 24].map(|id| save.registered(-2, id)), [true, false]);
+}
+
+#[test]
+fn a_drink_of_a_mods_is_not_on_the_list() {
+    super::added_rows::alone(&format!("{}::with_a_mods_drink", module_path!()));
+}
+
 /// Item List registers what is new in Kite's bag and what he wears, shows
 /// its two windows and the groups with the count, and cancel goes back to
 /// the NPC's list. Before the port the list (90) shut at once.
@@ -142,14 +164,6 @@ fn the_event_npc_registers_the_bag() {
     // The last is a mod's that is in no table.
     let bag = [(0, 3), (10, 5), (14, 2), (11, 8), (0, 70), (9, 0x7000)];
     let Some(mut s) = dun_loireag(&bag, false, &[]) else { return };
-    // And a mod's drink after the disc's 24, put in the last place by hand, as
-    // the bag has none for what is not in the tables. The list has the tools
-    // after the drinks: none is held here.
-    let save = &mut super::town06::area_mut(&mut s).world_mut().state_mut().save;
-    (0..3).for_each(|id| bag::del_item(save, 0, 13, id, 99));
-    let last = by_id::item_list(0) + 4 * 39;
-    save.set_i16(last, 24);
-    [(2, 10), (3, 1)].into_iter().for_each(|(at, n)| save.set_u8(last + at, n));
     let mut pad = Pad::default();
     assert!(speak_to_event_npc(&mut s, &mut pad), "the Event NPC's list did not open");
     item_list(&mut s, &mut pad, |s| menu(s) == (MENU_ITEMS, 2, 41));
@@ -159,7 +173,6 @@ fn the_event_npc_registers_the_bag() {
     }
     // Past the weapons' listed ids: left out.
     assert!(!save.registered(0, 70), "(0, 70) registered");
-    assert_eq!((save.i16(last), save.registered(-2, 24)), (24, false), "a mod's drink registered as the first tool");
     let c = &world(&s).ui().ctrl;
     assert!(c.talk.temp[0] >= 4 && c.talk.temp[1] == 758, "the count: {:?}", &c.talk.temp[..2]);
     press(&mut s, &mut pad, Buttons::CIRCLE);

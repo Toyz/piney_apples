@@ -380,6 +380,12 @@ pub(super) fn midpoint_with_snow(
     // Try the same two immutable frames with only the travel limit lifted.
     // The observation mode pays for the same work but discards its output.
     let mut candidate = super::Motion {
+        // Retry only changes the camera guard. Keep requested visual options.
+        prism: stats.prism,
+        anchor_mode: stats.anchor_mode,
+        anchors: stats.anchors,
+        ripple: stats.ripple,
+        glow_mode: stats.glow_mode,
         stride: super::Stride { mode: stats.stride.mode, ..Default::default() },
         enabled: stats.enabled,
         // A partial retry must leave skinned draws on the same path as the
@@ -474,6 +480,83 @@ fn joint_reason(a: &Mat4, b: &Mat4) -> &'static str {
 fn margin(frame: &Frame) -> glam::Mat4 {
     glam::Mat4::from_translation(glam::Vec3::X * f32::from(frame.width.saturating_sub(piney_render::SCREEN_WIDTH) / 2))
 }
+// Only reuse proven model pairs. Don't interpolate a texture swap,
+// a sudden UV reset, alpha cutoff or the transition to a different mesh.
+fn materials(last: &ModelDraw, m: &mut ModelDraw, counts: &mut [usize; 4], show: bool) -> bool {
+    counts[0] += 1;
+    if last.clut_swaps != m.clut_swaps || last.tex_swaps != m.tex_swaps || last.state.depth != m.state.depth {
+        return false;
+    }
+    let mut changed = false;
+    for (a, b) in last.mmats.iter().zip(&mut m.mmats) {
+        if a.wrap != b.wrap {
+            continue;
+        }
+        if a.alpha != b.alpha && (a.alpha - b.alpha).abs() <= 0.25 && a.alpha_ref.abs_diff(b.alpha_ref) <= 32 {
+            counts[1] += 1;
+            if show {
+                b.alpha = a.alpha.midpoint(b.alpha);
+                b.alpha_ref = a.alpha_ref.midpoint(b.alpha_ref);
+                changed = true;
+            }
+        }
+        for k in 0..2 {
+            let delta = b.uv_row[k].wrapping_sub(a.uv_row[k]) as i8;
+            if delta != 0 && delta.unsigned_abs() <= 12 && !a.uv_half[k] && !b.uv_half[k] {
+                counts[2] += 1;
+                if show {
+                    b.uv_row[k] = a.uv_row[k].wrapping_add_signed(delta.div_euclid(2));
+                    b.uv_half[k] = delta % 2 != 0;
+                    changed = true;
+                }
+            }
+        }
+    }
+    counts[3] += usize::from(changed);
+    changed
+}
+
+// During a stable Chaos Gate page, leave the UI and all other draws exact.
+// No scene fallback, camera recovery or menu input on this path.
+pub(super) fn gate(
+    old: &Frame,
+    new: &Frame,
+    counts: &mut [usize; 4],
+) -> Result<(Frame, usize, usize, usize), &'static str> {
+    if (old.width, old.height) != (new.width, new.height)
+        || old.field_mode
+        || new.field_mode
+        || old.reads_previous()
+        || new.reads_previous()
+    {
+        return Err("gate_guard");
+    }
+    let mut mid = new.clone();
+    for (i, c) in mid.cmds.iter_mut().enumerate() {
+        let Cmd::Model(m) = c else { continue };
+        if !m.file.eq_ignore_ascii_case("chgate") {
+            continue;
+        }
+        counts[0] += 1;
+        let Some((_, last)) = nearest(m, old) else { continue };
+        if nearest(last, new).is_none_or(|(j, _)| i != j) {
+            continue;
+        }
+        let Some(screen) = between(&last.to_screen, &m.to_screen) else { continue };
+        let Some(nodes) = last.nodes.iter().zip(&m.nodes).map(|(a, b)| between(a, b)).collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        counts[1] += 1;
+        let changed = materials(last, m, &mut [0; 4], true);
+        counts[2] += usize::from(changed);
+        counts[3] += usize::from(changed || m.to_screen != screen || m.nodes != nodes);
+        m.to_screen = screen;
+        m.nodes = nodes;
+    }
+    if counts[3] > 0 { Ok((mid, counts[3], 0, 0)) } else { Err("gate_hold") }
+}
+
 fn sample(
     old: &Frame,
     new: &Frame,
@@ -530,7 +613,11 @@ fn sample(
                 continue;
             }
         };
+        let field = m.file.starts_with("field") && m.file != "field_eff";
         if m.to_screen == last.to_screen && m.nodes == last.nodes {
+            if field && materials(last, m, &mut stats.materials, stats.prism.field) {
+                changed += 1;
+            }
             matched += 1;
             stats.skinned_matched += skinned;
             continue;
@@ -592,6 +679,9 @@ fn sample(
                 stats.curved += 1;
             }
         }
+        if field {
+            materials(last, m, &mut stats.materials, stats.prism.field);
+        }
         m.nodes = nodes;
         matched += 1;
         changed += 1;
@@ -650,6 +740,50 @@ mod tests {
     }
     fn scene(cmds: Vec<Cmd>) -> Frame {
         Frame { cmds, ..Frame::new() }
+    }
+    #[test]
+    fn field_uv_wrap_and_fade_respect_cuts() {
+        let Cmd::Model(mut a) = draw(7, 0.) else { unreachable!() };
+        a.mmats.push(piney_render::MmatDraw {
+            index: 1,
+            alpha: 0.5,
+            alpha_ref: 32,
+            wrap: piney_render::Wrap::Repeat,
+            uv_row: [255, 0],
+            uv_half: [false; 2],
+        });
+        let mut b = a.clone();
+        b.mmats[0].uv_row = [0, 255];
+        b.mmats[0].alpha = 0.625;
+        let mut c = [0; 4];
+        assert!(!materials(&a, &mut b, &mut c, false));
+        assert_eq!(c, [1, 1, 2, 0]);
+        assert_eq!(b.mmats[0].alpha, 0.625);
+        assert!(materials(&a, &mut b, &mut c, true));
+        assert_eq!(b.mmats[0].alpha, 0.5625);
+        assert_eq!(b.mmats[0].uv_row, [255, 255]);
+        assert_eq!(b.mmats[0].uv_half, [true, true]);
+        b.mmats[0].uv_row = [90, 120];
+        b.mmats[0].uv_half = [false; 2];
+        b.mmats[0].alpha = 0.;
+        assert!(!materials(&a, &mut b, &mut c, true));
+    }
+    #[test]
+    fn gate_only_moves_matched_gate_models() {
+        let pair = |x| {
+            let mut a = draw(1, x);
+            if let Cmd::Model(m) = &mut a {
+                m.file = "chgate".into();
+            }
+            scene(vec![a, draw(2, x)])
+        };
+        let (a, b) = (pair(0.), pair(4.));
+        let mut c = [0; 4];
+        let (mid, ..) = gate(&a, &b, &mut c).unwrap();
+        assert_eq!(c, [1, 1, 0, 1]);
+        assert_eq!(mid.cmds[0], pair(2.).cmds[0]);
+        assert_eq!(mid.cmds[1], b.cmds[1]);
+        assert!(gate(&b, &b, &mut [0; 4]).is_err());
     }
     #[test]
     fn reflection_controls_are_independent_and_keep_the_input_frame() {

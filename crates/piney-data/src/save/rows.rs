@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{BAG_SLOTS, KEY_ITEMS, STORAGE_SLOTS, SaveData, WORD_BITS, by_id, offset};
-use crate::edits::{ITEM_LISTS, Names};
+use crate::edits::{self, ITEM_LISTS, Names};
+use crate::volume::Volume;
 
 /// Where the numbers begin of rows that are in no table: past any list's end,
 /// so that nothing takes one for another's.
@@ -27,6 +28,14 @@ const RECORDS: usize = 100;
 const WORN: usize = 0xc8;
 const WEAPON: usize = WORN + 8;
 const JOB: usize = 0xd8;
+
+/// Whether item `id` of category `cat` in a save of volume `v` is a mod's: one
+/// it has added to the list, or one that waits for its mod to be back.
+pub fn is_a_mods(v: Volume, cat: i32, id: i32) -> bool {
+    let list = usize::try_from(cat).ok().and_then(|cat| ITEM_LISTS.get(cat)?.split_once('.'));
+    let added = |(group, list)| usize::try_from(id).is_ok_and(|id| edits::added(v, group, list, id));
+    id >= NOWHERE || list.is_some_and(added)
+}
 
 /// What a save has of such rows.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

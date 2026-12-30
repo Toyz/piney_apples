@@ -36,6 +36,7 @@ mod state;
 mod title;
 mod transition;
 
+pub use console::{Command, commands};
 #[cfg(test)]
 use console::{ITEMS_SHOWN, items_answer};
 pub use state::{SessionState, SessionView};
@@ -886,6 +887,23 @@ impl Mode for Session {
         Some(([x, y], count, closest.is_finite().then(|| closest.sqrt().round() as u32)))
     }
 
+    // Gate pages animate the world while ordinary field interpolation is
+    // suspended. Use a distinct scene key per page, including on return.
+    fn gate_scene(&self) -> Option<crate::deck::Scene> {
+        let Stage::Area(a) = &self.stage else { return None };
+        if self.motion_context() != Err("menu") || a.scene_change().is_some() || self.archive().is_some() {
+            return None;
+        }
+        let menu = a.ui().menu_type();
+        if !matches!(menu, 28 | 57..=61) {
+            return None;
+        }
+        let s = a.world().scene();
+        if s.area != 0 {
+            return None;
+        }
+        Some([-menu, s.server, s.town, s.field, s.dungeon, s.floor])
+    }
     fn motion_context(&self) -> Result<crate::deck::Scene, &'static str> {
         if self.loading.is_some() {
             return Err("loading");

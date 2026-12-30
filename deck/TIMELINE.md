@@ -2,9 +2,16 @@
 
 **December 29, 2026 · US .hack//Infection · 3× render scale**
 
-[Ember test and measurements](ember/README.md) · [Prism test and measurements](prism/README.md) · [Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
+[Beacon test and measurements](beacon/README.md) · [Ember test and measurements](ember/README.md) · [Prism test and measurements](prism/README.md) · [Journal test](journal/README.md) · [Run Ripple](ripple/START-HERE.txt) · [Anchor results](ripple/README.md) · [Anchor](anchor/README.md) · [Run Orbit](orbit/START-HERE.txt) · [Orbit test notes](orbit/README.md) · [Test camera return](stride/RETURN.md) · [Run Stride](stride/README.md) · [Scenery measurements](stride/FINDINGS.md) · [Pivot measurements](shadow/PIVOT.md) · [Earlier experiments](../DECK.md) · [Development principles](../PHILOSOPHY.md)
 
 The first Deck photo showed **20 FPS and 49.2 ms** in Mac Anu. Dropping from 3× to 1× looked worse and felt about the same. The Stride Control run had **zero missed presentation slots in normal-speed field play**, yet the tester could still see occasional judder. The photo measured Gamescope output. The traces measure the application's submissions. They answer different questions.
+
+## Beacon 1 · December 29
+
+- **Enhanced defaults** now include Ember’s owner matching, smoke and mist, FineShadows at 2× per axis, and both Prism canal improvements. Shadow resolution is adjustable from 1× to 4× independently of render scale.
+- **Under test** are targeting and combat labels, Chaos Gate motion behind its menu, field fades and sun flares. Track where NPC speech fails to reach the screen. [Evidence and comparison switches](beacon/README.md).
+- **Player choice** starts with PlayVanilla and PlayBeacon sharing a separate Beacon card. Next, add a saved Vanilla or Enhanced choice in the settings UI, individual controls for every fork enhancement and a reset to stock. Cover pacing, camera and pose smoothing, draw distance and cache options, particles, lighting, water, shadow matching and scale, labels, bubbles, journal and shortcuts. Verify every disabled path against upstream and keep diagnostics optional.
+- **Still open** are the identity of the field lamp effect, separately drawn gate rings, possible speech loss before layout, distant texture quality and actual display pacing.
 
 ## Ember 1 · December 29
 

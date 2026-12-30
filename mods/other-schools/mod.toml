@@ -1,0 +1,22 @@
+api = 1
+name = "Other schools"
+version = "1.0"
+author = "piney apples"
+about = "Kite moves as another class does, chosen while the game runs: movements of the game's own in sets, and one function."
+
+[[rule]]
+id = "other_schools"
+name = "Other schools"
+about = "Kite stands, runs and fights as one of another class; what he can wear and do stays his"
+script = "schools.lua"
+
+[[rule.setting]]
+name = "school"
+label = "He moves as a"
+help = "his swings, and when they land, are theirs too"
+choice = [
+    { name = "heavy_blade", label = "Heavy Blade" },
+    { name = "blademaster", label = "Blademaster" },
+    { name = "heavy_axeman", label = "Heavy Axeman" },
+    { name = "long_arm", label = "Long Arm" },
+]

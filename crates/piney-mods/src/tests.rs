@@ -36,6 +36,7 @@ mod disc;
 mod files;
 mod lia_fail;
 mod models;
+mod moves;
 mod others;
 mod tables;
 mod world;
@@ -118,6 +119,7 @@ fn examples() {
                 "lookout",
                 "map-portals",
                 "orb-keeper",
+                "other-schools",
                 "peddler",
                 "pocket-haven",
                 "scarecrow",

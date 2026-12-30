@@ -19,7 +19,7 @@ mod rows;
 pub use fields::{BAG_SLOTS, GOLD_MAX, Held, KEY_ITEMS, NAME_FIELD, STORAGE_SLOTS, Stat, Stock, WORD_BITS};
 pub use growth::Growth;
 pub use init::{ASSIGN_PAD_DEFAULT, InitText, MAX_WAVE_NUM, ORIGINAL_WALL_1, SoundLevels};
-pub use rows::{Moved, Rows};
+pub use rows::{Moved, Rows, is_a_mods};
 
 /// `sizeof(ccSaveData)`: the constructor's clear loop bound, and Infection's
 /// slot file size.

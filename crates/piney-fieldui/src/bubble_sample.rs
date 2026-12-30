@@ -15,7 +15,16 @@ pub struct Bubble {
 }
 thread_local! { static ROWS: RefCell<Option<Vec<Bubble>>> = const { RefCell::new(None) }; }
 
-pub fn capture<T>(f: impl FnOnce() -> T) -> (T, Vec<Bubble>) {
+thread_local! { static REASONS: std::cell::Cell<[usize;4]> = const {std::cell::Cell::new([0;4])}; }
+pub(crate) fn reason(index: usize) {
+    if ROWS.with_borrow(Option::is_some) {
+        let mut r = REASONS.get();
+        r[index] += 1;
+        REASONS.set(r);
+    }
+}
+pub fn capture<T>(f: impl FnOnce() -> T) -> (T, Vec<Bubble>, [usize; 4]) {
+    REASONS.set([0; 4]);
     struct End;
     impl Drop for End {
         fn drop(&mut self) {
@@ -25,7 +34,7 @@ pub fn capture<T>(f: impl FnOnce() -> T) -> (T, Vec<Bubble>) {
     let _end = End;
     ROWS.set(Some(Vec::new()));
     let result = f();
-    (result, ROWS.take().unwrap_or_default())
+    (result, ROWS.take().unwrap_or_default(), REASONS.take())
 }
 pub(crate) fn layout(slot: u8, who: u32, life: i16, width: i16, lift: i32) {
     ROWS.with_borrow_mut(|v| {

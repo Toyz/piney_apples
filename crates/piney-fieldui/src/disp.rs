@@ -862,7 +862,11 @@ fn target_cursor(m: &mut MenuCtrl, x: &mut Ctx, target: Option<&CharInfo>) {
                 c.make_packet(0);
             }
             crate::cursor_sample::track(
-                crate::cursor_sample::Kind::Cursor,
+                if m.pl_attack != 0 && enemy && m.check_menu_type() == -1 {
+                    crate::cursor_sample::Kind::Attack
+                } else {
+                    crate::cursor_sample::Kind::Cursor
+                },
                 t.handle,
                 first_packet,
                 m.target.queue.len(),

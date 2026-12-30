@@ -436,12 +436,19 @@ impl ShadowGpu {
         let (w, h) = (u32::from(pass.width), u32::from(pass.height));
         // Optional GPU-only coverage experiment. Preserve the volume,
         // depth, screen rectangle and blur offsets in native screen units.
-        static FINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let factor = if w <= 256
-            && h <= 256
-            && *FINE.get_or_init(|| std::env::var("PINEY_EMBER_FINE_SHADOWS").as_deref() == Ok("1"))
-        {
-            2u32
+        static SCALE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+        let factor = if w <= 256 && h <= 256 {
+            *SCALE.get_or_init(|| {
+                let legacy = std::env::var("PINEY_EMBER_FINE_SHADOWS").as_deref() == Ok("1");
+                match std::env::var("PINEY_SHADOW_SCALE").as_deref() {
+                    Ok("1") => 1,
+                    Ok("2") => 2,
+                    Ok("3") => 3,
+                    Ok("4") => 4,
+                    _ if legacy => 2,
+                    _ => 1,
+                }
+            })
         } else {
             1
         };

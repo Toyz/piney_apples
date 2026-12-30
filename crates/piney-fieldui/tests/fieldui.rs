@@ -890,4 +890,6 @@ fn no_more_is_given_than_they_may_carry() {
     assert_eq!(all, [0, 7]);
     assert_eq!(given(4, 6), Some([1, 6]), "the rest stays with Kite");
     assert_eq!(given(4, 4), Some([3, 4]));
+    assert_eq!(given(98, 99), Some([0, 99]), "the game takes them all, and sells what is past 99");
+    assert_eq!(given(99, 99), Some([0, 99]));
 }

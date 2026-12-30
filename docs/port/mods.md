@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880
 ---
 
 # Mods
@@ -107,7 +107,8 @@ swords** (a weapon of a mod's own, with its numbers, its skill and its look:
 disc: [tables.md](tables.md#a-row-by-a-name)), **Buckler** (a round shield, a piece of armour that
 is seen on whoever wears it: [the same page](models.md#armour-that-is-seen)), **Straw hats** (a model made in
 Blender beside the game's: [the same page](models.md#a-hat-a-pair-of-wings)), **Good manners** (Kite
-bows, by a movement made in Blender: [moves.md](moves.md)), **Backwards gate** (a file of the disc, by a patch:
+bows, by a movement made in Blender: [moves.md](moves.md)), **Other schools** (Kite moves as one of another
+class, by a setting: [the same page](moves.md#sets-chosen-while-the-game-runs)), **Backwards gate** (a file of the disc, by a patch:
 [files.md](files.md)), **Town names** (the Chaos Gate's rows with the towns' own names: the game's
 words changed and no script, [tables.md](tables.md)). Three the port brings itself: **Cut scene models**, which draws
 six people as the cut scenes have them, **Back to Lia Fail**, a sixth town at Quarantine's
@@ -447,6 +448,7 @@ the log says so.
 | `part(member)` | anywhere | they leave the party |
 | `unharmed(member, on)` | anywhere | this one of the party is kept at their most HP and SP, and gets up at once where a blow took more than that, until `unharmed(member, false)`. It is not in the save: ask again at `arrived` |
 | `scale_harm({ by, on, percent })` | anywhere | what these do to those is so much of what the game says, until told otherwise: `by` and `on` are `"Party"`, `"Foes"`, a character's number or left out for anybody, and `by` can be `"Poison"` ([blows.md](blows.md#how-much-harm-is-done)) |
+| `move_as(member, set)` | anywhere | this character moves by a set of movements of a mod's, a folder in its `moves`, until `move_as(member, nil)` or the rule is off ([moves.md](moves.md#sets-chosen-while-the-game-runs)). It is not in the save: say it at `settings_changed` |
 | `scale_pace({ who, percent })` | anywhere | plain attacks of `"Party"`, `"Foes"`, a character by number or everybody are swung so much faster or slower, from 25 to 400 ([blows.md](blows.md#how-fast-it-is-swung)) |
 | `harm(whom, hp)` | `blow_landed` | the one whose blow it was, `"by"`, or the one it met, `"on"`, loses so much HP, as by a blow of the other's |
 | `scale_healing({ by, on, from, pool, percent })` | anywhere | healing gives so much of what the game says, until told otherwise: `by` and `on` as above, `from` and `pool` as `healed` has them, or `"Time"`, the SP that comes back by itself; each left out for any ([healing.md](healing.md#how-much-is-healed)) |

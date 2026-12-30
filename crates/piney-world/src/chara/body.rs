@@ -306,7 +306,7 @@ impl Body {
     /// So a root keyed to 0 (the d, f, l and w Gott statues' `OBJ_trall`
     /// as they fall) hides nothing under it.
     pub fn node_alphas(&self, play: &Play) -> HashMap<u32, f32> {
-        let a = &self.file.anims[play.anim];
+        let a = self.file.clip(play.anim);
         // The node is the last entry's object that names it (`SetAnm`).
         let local: HashMap<u32, f32> = a
             .objects

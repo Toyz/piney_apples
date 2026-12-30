@@ -98,6 +98,8 @@ pub(crate) struct Stride {
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Motion {
+    pub gate_sample: [usize; 4],
+    pub materials: [usize; 4],
     pub lamps: glow::Counts,
     pub anchors: anchor::Counts,
     pub anchor_mode: Pivot,
@@ -174,6 +176,9 @@ impl History {
             return Err("new_scene");
         }
         let (old, new) = pair.ok_or("no_pair")?;
+        if scene.is_some_and(|s| s[0] < 0) {
+            return pose::gate(old, new, &mut self.3.gate_sample);
+        }
         self.3.retry.target_travel = last.zip(target).map(|(a, b)| a.distance(b)).filter(|d| d.is_finite());
         let mut result = pose::midpoint_with_snow(old, new, old_camera.zip(camera), &self.2, &mut self.3);
         if self.3.glow_mode != Pivot::Off && scene.is_some_and(|s| s[0] == 2) {
@@ -195,13 +200,10 @@ impl History {
         if self.3.anchor_mode != Pivot::Off && self.7.has_samples() {
             let mode = self.3.anchor_mode;
             match &mut result {
-                Ok((mid, ..)) => {
-                    self.3.anchors =
-                        self.7.sample_ember(mid, mode, self.3.ripple, self.3.prism.smooth, self.3.prism.ember)
-                }
+                Ok((mid, ..)) => self.3.anchors = self.7.beacon(mid, mode, self.3.ripple, self.3.prism),
                 Err("unchanged") => {
                     let mut mid = new.clone();
-                    let c = self.7.sample_ember(&mut mid, mode, self.3.ripple, self.3.prism.smooth, self.3.prism.ember);
+                    let c = self.7.beacon(&mut mid, mode, self.3.ripple, self.3.prism);
                     self.3.anchors = c;
                     if c.paw[2]
                         + c.status[2]
@@ -212,6 +214,7 @@ impl History {
                         + c.smoke[2]
                         + c.cloud[2]
                         + c.mist[2]
+                        + c.flares[2]
                         > 0
                     {
                         result = Ok((mid, 0, self.3.locked, 0));

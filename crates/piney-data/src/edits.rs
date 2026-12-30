@@ -73,6 +73,8 @@ pub struct Edit {
     /// Which of the game's rows each row of the list is made like, once it is
     /// read.
     likes: OnceLock<Vec<usize>>,
+    /// How many rows the disc's list has, likewise.
+    own: OnceLock<usize>,
 }
 
 #[derive(Debug)]
@@ -301,8 +303,18 @@ pub fn numbered(v: Volume, place: &str) -> String {
 /// list of volume `v` with changes in use that has been read; empty for any
 /// other, whose rows are the game's own.
 pub fn made_like(v: Volume, group: &str, list: &str) -> &'static [usize] {
-    let at = |e: &'static Edit| e.below.get(group)?.below.get(list)?.likes.get();
-    of(v).and_then(at).map_or(&[], Vec::as_slice)
+    list_of(v, group, list).and_then(|e| e.likes.get()).map_or(&[], Vec::as_slice)
+}
+
+/// Whether row `n` of `list` in `group` is one that was added to volume `v`'s,
+/// once the list has been read. One past its end is not.
+pub fn added(v: Volume, group: &str, list: &str, n: usize) -> bool {
+    let own = list_of(v, group, list).and_then(|e| e.own.get());
+    own.is_some_and(|own| (*own..made_like(v, group, list).len()).contains(&n))
+}
+
+fn list_of(v: Volume, group: &str, list: &str) -> Option<&'static Edit> {
+    of(v)?.below.get(group)?.below.get(list)
 }
 
 /// The changes at the place being read, the closest first: a row's own go
@@ -382,10 +394,11 @@ impl Here {
         }
     }
 
-    /// The list has these rows, each made like that one of its own.
-    pub fn made(&self, likes: &[usize]) {
+    /// The list has these rows, each made like that one of its own `n`.
+    pub fn made(&self, likes: &[usize], n: usize) {
         for e in &self.0 {
             e.likes.get_or_init(|| likes.to_vec());
+            e.own.get_or_init(|| n);
         }
     }
 
