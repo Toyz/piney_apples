@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-877 entries: audio 67, battle 220, build 83, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 126, test 335, tooling 121, ui 207, video 22, volumes 170, world 264. 279 entries still have open questions - [listed below](#still-open).
+878 entries: audio 67, battle 220, build 84, content 29, decomp 48, disc 10, engine 99, format 26, iop 4, render 198, save 45, script 126, test 335, tooling 121, ui 207, video 22, volumes 170, world 264. 279 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -889,6 +889,7 @@ The [reference](docs/README.md) says what is true now.
 | 875 | [The modding guide is a part of the site](worklog/0875-the-modding-guide-is-a-part-of-the-site.md) | 2026-12-29 | tooling |
 | 876 | [The bag drops what the game drops](worklog/0876-the-bag-drops-what-the-game-drops.md) | 2026-12-29 | save |
 | 881 | [The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) | 2026-12-29 | video |
+| 884 | [The D-Bus library's two advisories](worklog/0884-the-d-bus-library-s-two-advisories.md) | 2026-12-29 | build |
 
 ## Still open
 
